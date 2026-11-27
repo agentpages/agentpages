@@ -1,0 +1,24 @@
+import type { HostCapability, Port, Timers } from "@agentpages/protocol";
+import type { Files } from "../files/files.js";
+import type { Identity } from "../identity/identity.js";
+import type { State } from "../state/types.js";
+
+/** Everything a client needs from outside itself. `browserPorts` makes them for a page in an iframe. */
+export interface ClientPorts {
+  port: Port;
+  timers: Timers;
+  clock: { now(): number };
+  /** A number from 0 to 1, 1 excluded. */
+  random: () => number;
+  /** A new UUID for every call (section 2.1). */
+  opId: () => string;
+}
+
+export interface Client {
+  /** What the host advertises. */
+  readonly capability: HostCapability;
+  /** Present exactly when the host advertises the feature (EXT-3). */
+  readonly state?: State;
+  readonly identity?: Identity;
+  readonly files?: Files;
+}
