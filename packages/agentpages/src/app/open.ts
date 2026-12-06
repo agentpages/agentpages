@@ -1,0 +1,27 @@
+import { ajvSchemaCompiler, createStore, unlimited } from "@agentpages/server";
+import { derived } from "../auth/secrets.js";
+import { exactOrigin } from "../frame/origin.js";
+import { seed } from "../types/seed.js";
+import { CAPABILITY } from "./capability.js";
+import { IDS } from "./ids.js";
+import type { App, Options } from "./options.js";
+import { serving } from "./serve.js";
+import { sitesOf } from "./sites.js";
+
+const SWEEP_LIMIT = 1000;
+
+/**
+ * A Store, its MCP server and its host, as one HTTP handler. It rejects when an option is not valid or a type cannot
+ * be published.
+ */
+export const open = async (options: Options): Promise<App> => {
+  const { storage, origin, secrets, clock, logger, types } = options;
+  const baseUrl = `${exactOrigin(origin)}/p/`;
+  const store = createStore(
+    { storage, clock, logger, ids: IDS, limiter: unlimited, compiler: ajvSchemaCompiler },
+    { capability: CAPABILITY, baseUrl, actorKey: derived(secrets.key, "actor").toString("base64url") },
+  );
+  const siteOf = sitesOf(options, store);
+  await Promise.all(types.map((type) => seed(store, type)));
+  return { fetch: serving({ clock, logger, siteOf }), sweep: () => store.sweep(SWEEP_LIMIT) };
+};
