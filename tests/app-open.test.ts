@@ -1,7 +1,7 @@
 import { open, type SeededType } from "agentpages";
 import { expect, test } from "vitest";
 import { called, DOWN, ORIGIN, published, type Server, started } from "./support/app.ts";
-import { declaring, op, PAGE } from "./support/store.ts";
+import { declaring, op, PAGE, world } from "./support/store.ts";
 
 test.each(["localhost:4747", "localhost", `${ORIGIN}/`, `${ORIGIN}/path`, "http://LOCALHOST:4747", "http://localhost:80", "http://127.0.0.1:4747", "http://[::1]:4747", ""])(
   "the origin '%s' is refused",
@@ -32,6 +32,18 @@ test("[TYPES-5] the types of the server are there for every agent, and owned by 
   await expect(called(server, ["types_get", { typeId: "deck" }])).resolves.toMatchObject({ ...DECK, version: 1 });
   await expect(versions(server)).resolves.toMatchObject({ types: [{ typeId: "deck" }, { typeId: "note" }] });
   await expect(called(server, ["types_publish", { ...declaring("deck", 3), baseVersion: 1 }])).resolves.toMatchObject({ error: "Forbidden" });
+});
+
+test("[REL-24] the types of the server are published by an agent called system", async () => {
+  const { options, logs } = await started({ types: [DECK] });
+  const system = { kind: "agent", subject: "system" } as const;
+  const answer = await world({ ports: { storage: options.storage } }).call({ tool: "types_publish", input: { ...declaring("deck", 3), baseVersion: 1, collections: {} }, principal: system });
+
+  expect(logs).toMatchObject([
+    { method: "types_get", actor: { kind: "agent" } },
+    { method: "types_publish", actor: { kind: "agent" } },
+  ]);
+  expect(answer).toMatchObject({ kind: "result", result: { version: 2 } });
 });
 
 test("[TYPES-4] a type that did not change is not published again", async () => {

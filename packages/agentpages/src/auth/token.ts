@@ -7,8 +7,6 @@ import { checked, derived, same, type Secrets } from "./secrets.js";
 
 const PATH = "/signin";
 
-const BEARER = /^Bearer (?<token>.+)$/iu;
-
 const COOKIE = "agentpages";
 
 const YEAR_SECONDS = 31_536_000;
@@ -20,16 +18,13 @@ const cookieName = (request: Request): string => (isSecure(request) ? `__Host-${
 const cookie = (request: Request, session: string): string =>
   `${cookieName(request)}=${session}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${YEAR_SECONDS}${isSecure(request) ? "; Secure" : ""}`;
 
-/** Every value a request carries under the name of the cookie. Another server of the same host can add one. */
-const cookies = (request: Request): string[] => {
-  const prefix = `${cookieName(request)}=`;
-  return (request.headers.get("cookie") ?? "")
-    .split("; ")
-    .filter((pair) => pair.startsWith(prefix))
-    .map((pair) => pair.slice(prefix.length));
-};
+const isAgent = (request: Request, token: string): boolean => same(String(request.headers.get("authorization")), `Bearer ${token}`);
 
-const presentedToken = (request: Request): string => BEARER.exec(request.headers.get("authorization") ?? "")?.groups?.token ?? "";
+/** Whether one of the cookies of a request is the session. Another server of the same host can add its own. */
+const isViewer = (request: Request, session: string): boolean =>
+  String(request.headers.get("cookie"))
+    .split("; ")
+    .some((pair) => same(pair, `${cookieName(request)}=${session}`));
 
 const signInPage = (): Promise<Response> =>
   Promise.resolve(
@@ -51,9 +46,9 @@ export const tokenAuthenticator = (secrets: Secrets): Authenticator => {
     [`POST ${PATH}`, signIn],
   ]);
   return {
-    agent: (request) => Promise.resolve(same(presentedToken(request), token) ? { kind: "agent", subject } : undefined),
+    agent: (request) => Promise.resolve(isAgent(request, token) ? { kind: "agent", subject } : undefined),
     visitor: (request) =>
-      Promise.resolve(cookies(request).some((value) => same(value, session)) ? { kind: "viewer", subject, name } : { kind: "anonymous" }),
+      Promise.resolve(isViewer(request, session) ? { kind: "viewer", subject, name } : { kind: "anonymous" }),
     respond: async (request) => {
       const answer = answers.get(`${request.method} ${new URL(request.url).pathname}`);
       return answer && (await answer(request));

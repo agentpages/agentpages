@@ -47,7 +47,7 @@ export const ticketsUnder = (secret: string): Tickets => {
     unseal: (pageId, sealed) => {
       const bytes = Buffer.from(sealed, "base64url");
       try {
-        const opener = createDecipheriv(CIPHER, key, bytes.subarray(0, IV_BYTES), { authTagLength: TAG_BYTES });
+        const opener = createDecipheriv(CIPHER, key, bytes.subarray(0, IV_BYTES));
         opener.setAAD(Buffer.from(pageId)).setAuthTag(bytes.subarray(IV_BYTES, HEAD_BYTES));
         const text = Buffer.concat([opener.update(bytes.subarray(HEAD_BYTES)), opener.final()]).toString();
         return v.parse(TicketSchema, JSON.parse(text));

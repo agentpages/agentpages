@@ -12,7 +12,7 @@ test("[FILES-11] a view may show an image, a sound or a film from a blob: or dat
   await expect(policyOf({})).resolves.toStrictEqual(expect.arrayContaining(["img-src 'self' data: blob:", "media-src 'self' data: blob:"]));
 });
 
-const SOURCES = "https://cdn.test wss://*.live.test:8443";
+const SOURCES = "https://cdn.test http://cdn.test:80 wss://*.live.test:8443 ws://live.test";
 
 test.each([
   ["resourceDomains", ["script-src 'self' 'unsafe-inline'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self'", "media-src 'self' data: blob:"]],

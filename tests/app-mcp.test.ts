@@ -77,13 +77,6 @@ test.each([
   expect(response.status).toBe(status);
 });
 
-test("a bearer scheme is read in any case", async () => {
-  const { app } = await started();
-  const response = await post(app, { path: "/mcp", body: LIST, headers: { ...AUTHORIZED, authorization: `bearer ${ALICE.token}` } });
-
-  expect(response.status).toBe(200);
-});
-
 const megabytes = (bytes: number): ReadableStream<Uint8Array> => {
   let left = bytes;
   return new ReadableStream({

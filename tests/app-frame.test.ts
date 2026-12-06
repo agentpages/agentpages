@@ -1,6 +1,7 @@
+import { createDecipheriv, createHmac } from "node:crypto";
 import { expect, test } from "vitest";
 import { ALICE, answerOf, BOB, called, DOWN, get, opened, opening, ORIGIN, POLICY, post, published, shown, signIn, started } from "./support/app.ts";
-import { declaring, HTML, op, PAGE, uuid } from "./support/store.ts";
+import { declaring, HTML, op, PAGE, START, uuid } from "./support/store.ts";
 
 const FRAME = `http://${PAGE}.localhost:4747`;
 
@@ -150,6 +151,23 @@ test("[SEC-3] a view is only read", async () => {
 });
 
 const textOf = async (response: Response): Promise<string> => JSON.stringify([...response.headers]) + (await response.text());
+
+/** What a ticket says to whoever knows the key of the server: AES-256-GCM after its iv and its tag. */
+const unsealed = (src: string): unknown => {
+  const bytes = Buffer.from(src.slice(`${FRAME}/frame/`.length), "base64url");
+  const cipher = createDecipheriv("aes-256-gcm", createHmac("sha256", ALICE.key).update("ticket").digest(), bytes.subarray(0, 12));
+  cipher.setAAD(Buffer.from(PAGE)).setAuthTag(bytes.subarray(12, 28));
+  return JSON.parse(Buffer.concat([cipher.update(bytes.subarray(28)), cipher.final()]).toString());
+};
+
+test("[SEC-3] only the key of the server opens a ticket, which names its page and its viewer", async () => {
+  const { server, src, url } = await shown();
+  const owned = await opened(server.app, { url, cookie: await signIn(server) });
+  const ticket = { url, version: 1, exp: START + 60_000 };
+
+  expect(unsealed(src)).toStrictEqual({ ...ticket, visitor: { kind: "anonymous" } });
+  expect(unsealed(owned.src)).toStrictEqual({ ...ticket, visitor: { kind: "viewer", subject: "user:alice", name: "Alice" } });
+});
 
 test("[SEC-3] nothing a frame is given has the token, the session, the key, the subject or the secret of the link", async () => {
   const server = await started();

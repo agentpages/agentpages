@@ -14,8 +14,6 @@ interface Served {
   cause?: string;
 }
 
-const none = (): void => {};
-
 const causeOf = (error: unknown): string => (error instanceof Error ? error.name : typeof error);
 
 /** What a route answers. One that fails answers 500 and says nothing of why. */
@@ -31,9 +29,7 @@ const served = async ({ answer }: Route, request: Request): Promise<Served> => {
 const write = (logger: AppLogger, record: HttpRecord): void => {
   try {
     logger.log(record);
-  } catch {
-    none();
-  }
+  } catch {}
 };
 
 /** Answers HTTP requests, and writes one log record for each. */

@@ -9,7 +9,7 @@ export type SeededType = Omit<TypesPublishParams, "opId" | "baseVersion">;
 /** The owner of the types the server publishes. No user can be it. */
 const SYSTEM: Agent = { kind: "agent", subject: "system" };
 
-const UUID_PARTS = /^(.{8})(.{4})(.{4})(.{4})(.{12}).*$/u;
+const UUID_PARTS = /(.{8})(.{4})(.{4})(.{4})(.{12}).*/u;
 
 /** The same `opId` for the same request, so that two processes that start together publish once. */
 const opIdOf = (request: unknown): string =>

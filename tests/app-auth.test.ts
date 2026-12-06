@@ -1,7 +1,8 @@
+import { createHmac } from "node:crypto";
 import { open, tokenAuthenticator } from "agentpages";
 import { expect, test } from "vitest";
 import { ALICE, answerOf, BOB, get, opened, opening, ORIGIN, post, published, type Server, signIn, started } from "./support/app.ts";
-import { COMMIT, committing, errorOf, op, PAGE, put } from "./support/store.ts";
+import { COMMIT, committing, errorOf, op, PAGE, put, viewerId } from "./support/store.ts";
 
 /** The server of alice, and one of bob over the same Store. */
 const both = async (): Promise<{ alice: Server; bob: Server }> => {
@@ -20,6 +21,18 @@ test("[SEC-3] signing in answers a cookie that only the main origin gets and no 
   expect(cookie).toMatch(SESSION);
   expect(cookie).not.toContain(ALICE.token);
   expect(cookie).not.toContain(ALICE.key);
+});
+
+const derived = (purpose: string): string => createHmac("sha256", ALICE.key).update(purpose).digest("base64url");
+
+test("a session and the id of a viewer stay what they were when the server starts again", async () => {
+  const server = await started();
+  const cookie = await signIn(server);
+  const url = await published(server);
+  const identity = await post(server.app, { path: "/view", body: { method: "agentpages/identity/get", params: {}, url, requestId: "request" }, headers: { cookie } });
+
+  expect(cookie).toBe(`agentpages=${derived("session")}`);
+  await expect(answerOf(identity)).resolves.toStrictEqual({ kind: "result", result: { viewer: { id: viewerId({ subject: "user:alice", pageId: PAGE, key: derived("actor") }), name: "Alice" } } });
 });
 
 test("[SEC-3] the cookie of an https deployment is bound to its host", async () => {

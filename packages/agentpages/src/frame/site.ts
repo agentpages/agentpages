@@ -1,4 +1,4 @@
-import type { Answer } from "@agentpages/protocol";
+import type { Answer, Failure } from "@agentpages/protocol";
 import { htmlResponse } from "../http/html.js";
 import { refusal } from "../http/refusal.js";
 import { routeIn, type Site } from "../http/site.js";
@@ -20,7 +20,11 @@ const STATUS: ReadonlyMap<string, number> = new Map([
   ["Forbidden", 403],
 ]);
 
-const statusOf = (answer: Answer): number => (answer.kind === "failure" ? STATUS.get(answer.failure.error) : undefined) ?? 503;
+const statusOf = (answer: Answer): number => {
+  const { failure }: { kind: string; failure?: Failure } = answer;
+  const { error }: Partial<Failure> = { ...failure };
+  return STATUS.get(String(error)) ?? 503;
+};
 
 const CSP = "content-security-policy";
 
