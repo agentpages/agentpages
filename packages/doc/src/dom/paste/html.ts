@@ -12,8 +12,8 @@ const collapsed = (html: string): string =>
     .replaceAll(/[ \t\r\n\f]+/gu, " ")
     .replaceAll(/ ?<br\b[^>]*> ?/giu, "\n")
     .replaceAll(AROUND_BLOCKS, "$1")
-    .replaceAll(/(<\/t[dh]>)(?=<t[dh]\b)/giu, "\t$1")
-    .replaceAll(/&nbsp;| /gu, " ");
+    .replaceAll(/(?<!<\/(?:p|div|li|ul|ol)>)(<\/t[dh]>)(?=<t[dh]\b)/giu, "\t$1")
+    .replaceAll(/&nbsp;|\u00A0/gu, " ");
 
 const codeLines = (html: string): string => html.replaceAll(/<br\b[^>]*>/giu, "\n");
 

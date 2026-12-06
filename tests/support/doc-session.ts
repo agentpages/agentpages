@@ -61,17 +61,23 @@ const scriptedState = (): Pick<Bench, "sent" | "follower" | "follows"> & { state
   return { state: { get: refuse, list: refuse, watchUnsent: refuse, commit, follow }, sent, follower, follows };
 };
 
-/** A session that has read nothing yet. */
-export const opened = (limits: Partial<DocLimits> = {}, plugins: DocPorts["plugins"] = []): Bench => {
+type Make = (ports: Omit<DocPorts, "plugins">) => DocSession;
+
+/** A session made some way, that has read nothing yet. */
+export const openedBy = (make: Make, limits: Partial<DocLimits> = {}): Bench => {
   const { state, ...scripted } = scriptedState();
   const timers = manualTimers();
-  const session = createDocSession({ state, limits: { ...LIMITS, ...limits }, timers, ids: counter("new-"), random: () => 0.5, plugins });
+  const session = make({ state, limits: { ...LIMITS, ...limits }, timers, ids: counter("new-"), random: () => 0.5 });
   const seen: DocStatus[] = [];
   session.watch((_editor, status) => {
     seen.push(status);
   });
   return { session, timers, ...scripted, store: new Map(), status: () => seen.at(-1) ?? refuse() };
 };
+
+/** A session that has read nothing yet. */
+export const opened = (limits: Partial<DocLimits> = {}, plugins: DocPorts["plugins"] = []): Bench =>
+  openedBy((ports) => createDocSession({ ...ports, plugins }), limits);
 
 const documentOf = ({ id, data }: Block, revision: number): Document => ({
   collection: "blocks",
@@ -120,14 +126,16 @@ export const list = (bench: Bench): void => {
   bench.follower().current(true);
 };
 
-/** A session of a page that has these blocks. */
-export const reading = (blocks: Block[], limits: Partial<DocLimits> = {}): Bench => {
-  const bench = opened(limits);
+/** Lets a session read a page that has these blocks. */
+export const read = (bench: Bench, blocks: Block[]): Bench => {
   writeUnseen(bench, ...blocks);
   list(bench);
   bench.timers.advance(SAVE_MS);
   return bench;
 };
+
+/** A session of a page that has these blocks. */
+export const reading = (blocks: Block[], limits: Partial<DocLimits> = {}): Bench => read(opened(limits), blocks);
 
 const writtenBy = (op: Op): Written => {
   if (op.op === "delete") return op.id;

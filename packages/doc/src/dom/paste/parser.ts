@@ -35,7 +35,7 @@ const link: AttrsOf = (element) => {
 
 /** Reads what was copied from a web page, another app or a document. An address the Store refuses is left out, and no id is read. */
 export const clipboardParser: DOMParser = new DOMParser(schema, [
-  { tag: "button, select, textarea", ignore: true },
+  { tag: "button, select, svg, textarea", ignore: true },
   block("h1, h2, h3, h4, h5, h6", ["heading", heading]),
   block("li > p:first-child", ["list-item", item]),
   block("blockquote p", ["quote", place]),

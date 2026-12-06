@@ -68,7 +68,7 @@ export interface Bench {
 }
 
 /** A view's ports and the fake host at their other end. Time moves only when a test moves it. */
-const bench = (): Bench => {
+export const bench = (): Bench => {
   const { port, peer } = scriptedPort();
   const timers = manualTimers();
   const time = { now: 1000 };

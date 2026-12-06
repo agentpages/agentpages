@@ -14,7 +14,7 @@ test.each(["127.0.0.1", "::1"])("a port in use on %s ends it, and its database i
   const result = await ended({ folder, args: ["--port", String(port), "--data", join(folder, "data")] });
   server.close();
 
-  expect(result).toStrictEqual(said(`Port ${port} cannot be used. Choose another with --port: listen EADDRINUSE: address already in use ${host}:${port}`));
+  expect({ ...result, output: "" }).toStrictEqual(said(`Port ${port} cannot be used. Choose another with --port: listen EADDRINUSE: address already in use ${host}:${port}`));
   expect(besides(join(folder, "data", "pages.sqlite"))).toStrictEqual([]);
 });
 

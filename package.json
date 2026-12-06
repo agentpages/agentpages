@@ -43,6 +43,11 @@
       "limit": "15 kB"
     },
     {
+      "path": "packages/doc/dist/view.html",
+      "limit": "90 kB",
+      "gzip": true
+    },
+    {
       "name": "protocol: METHODS and TOOLS only",
       "path": "packages/protocol/dist/index.js",
       "import": "{ METHODS, TOOLS }",

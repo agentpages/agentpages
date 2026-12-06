@@ -75,7 +75,7 @@ export interface Command extends Running {
   data: string;
   /** The path of the database. */
   database: string;
-  /** Everything it logged, oldest first. */
+  /** Everything it logged since it listens, oldest first. */
   logged: () => unknown[];
 }
 
@@ -120,7 +120,8 @@ export const newPlace = async (): Promise<Place> => {
         vi.useRealTimers();
         await stopped(command);
       });
-      const logged = (): unknown[] => command.output().split("\n").slice(0, -1).map((line): unknown => JSON.parse(line));
+      const starting = command.output().split("\n").length - 1;
+      const logged = (): unknown[] => command.output().split("\n").slice(starting, -1).map((line): unknown => JSON.parse(line));
       return { ...command, port, data, logged, database: join(data, "pages.sqlite") };
     },
   };

@@ -5,6 +5,7 @@
 ```ts
 
 import { Cancel } from '@agentpages/protocol';
+import { ClientPorts } from '@agentpages/client';
 import { Document as Document_2 } from '@agentpages/protocol';
 import { EditorState } from 'prosemirror-state';
 import { Node as Node_2 } from 'prosemirror-model';
@@ -93,6 +94,12 @@ export const editsBetween: (before: Node_2, after: Node_2) => Edits;
 
 // @public (undocumented)
 export type MarkName = "bold" | "italic" | "code" | "link";
+
+// @public
+export const mountDocEditor: (element: Element, ports: Omit<DocPorts, "plugins">) => DocSession;
+
+// @public
+export const mountDocView: (element: Element, ports: ClientPorts) => Promise<void>;
 
 // @public
 export const nodeOf: (input: Stored, depth: number) => Node_2;
