@@ -101,7 +101,7 @@ test("[STATE-22] a view applies its own commit as the host answers it, and not a
   expect(told).toStrictEqual(answered);
 });
 
-test("[VER-1] a view ignores a notification it does not know, whatever it carries, and a commit that is not one", async () => {
+test("a view ignores a notification it does not know, whatever it carries, and a commit that is not one", async () => {
   const made = await followed();
   await made.host.send({ jsonrpc: "2.0", method: "ui/notifications/tool-input", params: { scope: "page", commit: commitOf(6) } });
   await made.host.send({ jsonrpc: "2.0", method: COMMITTED, params: { scope: "page", commit: { seq: 6 } } });

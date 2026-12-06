@@ -1,5 +1,6 @@
 ---
 "@agentpages/client": minor
+"@agentpages/host": patch
 "@agentpages/protocol": minor
 ---
 
@@ -11,4 +12,4 @@ What a `Follower` or a `watchUnsent` listener throws goes to the `report` port a
 
 `browserPorts()` are the ports of a page in an iframe. The cores take ports, so they run without a DOM.
 
-In `@agentpages/protocol`, a handler of a peer can answer `{ result, last: true }`: the peer posts that answer, then closes.
+In `@agentpages/protocol`, a handler of a peer can answer `{ result, last: true }`: the peer posts that answer, then closes. `windowPort` and `browserTimers` are the browser ports the client and the host share.

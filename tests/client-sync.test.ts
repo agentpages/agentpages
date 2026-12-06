@@ -194,6 +194,13 @@ const CANCELLED: [string, (made: Followed) => Promise<unknown[]>][] = [
     },
   ],
   [
+    "a list that fails",
+    async (made) => {
+      await cancelBefore(made, { error: failed("Unavailable") });
+      return [];
+    },
+  ],
+  [
     "the wait before a list is sent again",
     async ({ host, stop }) => {
       await host.refuse(LIST, failed("Unavailable"));
@@ -223,9 +230,10 @@ const CANCELLED: [string, (made: Followed) => Promise<unknown[]>][] = [
 test.each(CANCELLED)("a follower cancelled during %s sends nothing more, arms no timer and is told nothing more", async (_what, run) => {
   const made = await following();
   const told = await run(made);
+  const cancelled = await rest(made);
   made.timers.advance(SYNC_MS * 2);
 
-  expect(await rest(made)).toStrictEqual(AT_REST);
+  expect([cancelled, await rest(made)]).toStrictEqual([AT_REST, AT_REST]);
   expect(made.told).toStrictEqual(told);
 });
 

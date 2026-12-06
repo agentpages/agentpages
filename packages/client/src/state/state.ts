@@ -21,6 +21,14 @@ export interface LiveState {
   close: () => void;
 }
 
+/** Tells a follower, once, that it is not current. Returns the cancel of one that follows nothing. */
+const end = (call: CallPage, to: Follower): (() => void) => {
+  call(() => {
+    to.current(false);
+  });
+  return () => {};
+};
+
 export const createState = ({ asking, requests, call, opId }: StatePorts): LiveState => {
   const follows = new Map<Follow, Follower>();
   const live = { open: true };
@@ -36,28 +44,24 @@ export const createState = ({ asking, requests, call, opId }: StatePorts): LiveS
       if (follows.delete(one)) one.stop();
     };
   };
-  const end = (to: Follower): (() => void) => {
-    call(() => {
-      to.current(false);
-    });
-    return () => {};
-  };
   return {
     state: {
       get: async (params) => mapped(await requests.ask({ method: "agentpages/state/get", params }), (got) => got.document),
       list: (params) => requests.ask({ method: "agentpages/state/list", params }),
       commit: ({ scope, ops }) => queue.add({ scope, opId: opId(), ops }),
       watchUnsent: queue.watch,
-      follow: (following, to) => (live.open ? begin(follow({ asking, call }, { following, to }), to) : end(to)),
+      follow: (following, to) => (live.open ? begin(follow({ asking, call }, { following, to }), to) : end(call, to)),
     },
     committed,
     close: () => {
       live.open = false;
-      follows.forEach((to, one) => {
+      [...follows.keys()].forEach((one) => {
         one.stop();
-        end(to);
       });
-      follows.clear();
+      follows.forEach((to, one) => {
+        follows.delete(one);
+        end(call, to);
+      });
     },
   };
 };

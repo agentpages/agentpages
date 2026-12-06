@@ -31,10 +31,9 @@ interface Line extends Queueing {
 }
 
 const announce = (line: Line): void => {
-  const unsent = line.waiting.length;
   line.watchers.forEach((listen) => {
     line.call(() => {
-      listen(unsent);
+      listen(line.waiting.length);
     });
   });
 };
@@ -59,8 +58,8 @@ const send = async (line: Line, first: Waiting): Promise<void> => {
   const { params, expiresAt } = first;
   const outcome = await line.requests.ask({ method: "agentpages/state/commit", params, expiresAt });
   if (outcome.ok) {
-    line.committed({ scope: params.scope, commit: outcome.value.commit });
     leave(line, { left: [first], outcome: succeeded(outcome.value.commit) });
+    line.committed({ scope: params.scope, commit: outcome.value.commit });
   } else if (isRetryable(outcome.fault)) await line.requests.pause(line.limits.syncIntervalMs);
   else leave(line, { left: line.waiting, outcome });
 };
@@ -80,8 +79,8 @@ export const createQueue = (queueing: Queueing): Queue => {
     add: (params) =>
       new Promise((settle) => {
         line.waiting.push({ params, settle });
-        announce(line);
         if (!line.sending) void drain(line);
+        announce(line);
       }),
     watch: (listen) => {
       line.watchers.add(listen);
