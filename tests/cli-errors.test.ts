@@ -69,6 +69,8 @@ test.each([
   expect(existsSync(resolve("here"))).toBe(false);
 });
 
+const endedAt = (folder: string, data: string): Promise<Ended> => ended({ folder, args: ["--data", data] });
+
 const GOOD = { subject: "s", name: "n", token: "t".repeat(32), key: "k".repeat(32) };
 
 test.each([
@@ -81,7 +83,7 @@ test.each([
   const folder = newFolder();
   const path = join(folder, "secrets.json");
   writeFileSync(path, text);
-  const result = await ended({ folder, args: ["--data", folder] });
+  const result = await endedAt(folder, folder);
 
   expect(result).toStrictEqual(
     said(`The data directory ${folder} cannot be used: ${path} does not hold the secrets of agentpages. Repair it, or move it away to start as a new user.`),
@@ -92,7 +94,7 @@ test.each([
 test("a data directory that cannot be made ends it", async () => {
   const folder = newFolder();
   const data = join(folder, "shell.js", "data");
-  const result = await ended({ folder, args: ["--data", data] });
+  const result = await endedAt(folder, data);
 
   expect(result).toStrictEqual(said(`The data directory ${data} cannot be used: ENOTDIR: not a directory, mkdir '${data}'`));
 });
@@ -102,7 +104,7 @@ test("a data directory that cannot be written ends it", async () => {
   const data = join(folder, "data");
   mkdirSync(data);
   chmodSync(data, 0o500);
-  const result = await ended({ folder, args: ["--data", data] });
+  const result = await endedAt(folder, data);
 
   expect(result).toStrictEqual(said(`The data directory ${data} cannot be used: EACCES: permission denied, open '${join(data, "secrets.json")}'`));
 });

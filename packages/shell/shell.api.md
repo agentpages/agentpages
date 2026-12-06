@@ -86,6 +86,9 @@ interface Screen_2 {
 }
 export { Screen_2 as Screen }
 
+// @public
+export const SESSION_SCHEME = "Session";
+
 // @public (undocumented)
 export interface Shell {
     open: () => void;
