@@ -16,16 +16,19 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./shell.css": "./shell.css",
     "./package.json": "./package.json"
   },
   "files": [
-    "dist"
+    "dist",
+    "shell.css"
   ],
   "scripts": {
     "build": "tsdown",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@agentpages/host": "workspace:^"
+    "@agentpages/host": "workspace:^",
+    "@agentpages/protocol": "workspace:^"
   }
 }

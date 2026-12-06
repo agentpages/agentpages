@@ -1,6 +1,6 @@
 import { ID_PATTERN } from "@agentpages/protocol";
 import { expect, test } from "vitest";
-import { answer, idOf, initialize, probe, PROBED, request, settle, subject, tick, TIMEOUT_MS } from "./support/host.ts";
+import { answer, COUNTED, idOf, initialize, probe, PROBED, request, settle, subject, tick, TIMEOUT_MS } from "./support/host.ts";
 
 const INITIALIZED = { jsonrpc: "2.0", method: "ui/notifications/initialized" };
 
@@ -17,7 +17,7 @@ test("[REL-33] a host pings an initialized view, and again requestTimeoutMs afte
   const second = await view.next();
   expect(second).toStrictEqual(request(idOf(second), { method: "ping" }));
   expect(idOf(second)).not.toBe(idOf(first));
-  expect(events).toStrictEqual([]);
+  expect(events).toStrictEqual([COUNTED]);
 });
 
 test("[REL-33] a view that answers a ping with an error is pinged again", async () => {
@@ -26,7 +26,7 @@ test("[REL-33] a view that answers a ping with an error is pinged again", async 
   await view.send({ jsonrpc: "2.0", id: idOf(first), error: { code: -32_601, message: "Method not found." } });
   timers.advance(TIMEOUT_MS);
   expect(await view.next()).toMatchObject({ method: "ping" });
-  expect(events).toStrictEqual([]);
+  expect(events).toStrictEqual([COUNTED]);
 });
 
 test("[REL-33] a view that says it is initialized twice is pinged once", async () => {
@@ -40,13 +40,13 @@ test("[REL-23] a host that gets no answer to a ping in requestTimeoutMs reports 
   const served = subject();
   await initialize(served.view);
   served.timers.advance(TIMEOUT_MS - 1);
-  expect(served.events).toStrictEqual([]);
+  expect(served.events).toStrictEqual([COUNTED]);
   await tick(served, 1);
-  expect(served.events).toStrictEqual([{ kind: "unresponsive" }]);
+  expect(served.events).toStrictEqual([COUNTED, { kind: "unresponsive" }]);
   const asked = served.hosts.length;
   await tick(served, 3 * TIMEOUT_MS);
   await tick(served);
-  expect(served.events).toStrictEqual([{ kind: "unresponsive" }]);
+  expect(served.events).toStrictEqual([COUNTED, { kind: "unresponsive" }]);
   expect(await probe(served.view)).toStrictEqual(PROBED);
   expect(served.hosts.length).toBeGreaterThan(asked);
 });
@@ -54,7 +54,7 @@ test("[REL-23] a host that gets no answer to a ping in requestTimeoutMs reports 
 test("[REL-23] a view that never initialized is never pinged and never reported", async () => {
   const served = subject();
   await tick(served, 3 * TIMEOUT_MS);
-  expect(served.events).toStrictEqual([]);
+  expect(served.events).toStrictEqual([COUNTED]);
   expect(await probe(served.view)).toStrictEqual(PROBED);
 });
 
@@ -99,7 +99,7 @@ test("[REL-23] a view that is being torn down is not reported for the ping it le
   await view.next();
   timers.advance(1);
   await settle();
-  expect(events).toStrictEqual([]);
+  expect(events).toStrictEqual([COUNTED]);
   timers.advance(TIMEOUT_MS);
   await closed;
   expect(timers.waiting()).toBe(0);

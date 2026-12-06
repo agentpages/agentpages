@@ -9,6 +9,7 @@ import {
   failed,
   failing,
   gate,
+  COUNTED,
   heads,
   idOf,
   initialize,
@@ -194,7 +195,7 @@ test("[REL-17] a host closed while the Store answers its view asks nothing more 
   slow.open({ kind: "result", result: { viewer: null } });
   timers.advance(10 * TIMEOUT_MS);
   await settle();
-  expect([views.length, hosts.length, events, timers.waiting()]).toStrictEqual([1, 1, [], 0]);
+  expect([views.length, hosts.length, events, timers.waiting()]).toStrictEqual([1, 1, [COUNTED], 0]);
 });
 
 test("[RPC-4] [REL-17] a host closed while the Store answers its view posts nothing when the answer comes", async () => {
@@ -234,7 +235,7 @@ test("[REL-17] a closed host hears its view no longer and asks the Store nothing
   await view.send(INITIALIZED);
   timers.advance(10 * TIMEOUT_MS);
   await settle();
-  expect([views, events]).toStrictEqual([[], []]);
+  expect([views, events]).toStrictEqual([[], [COUNTED]]);
   expect(hosts).toHaveLength(1);
   expect(timers.waiting()).toBe(0);
 });

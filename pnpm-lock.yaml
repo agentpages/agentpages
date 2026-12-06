@@ -26,6 +26,9 @@ importers:
       '@agentpages/server':
         specifier: workspace:*
         version: link:packages/server
+      '@agentpages/shell':
+        specifier: workspace:*
+        version: link:packages/shell
       '@agentpages/sqlite':
         specifier: workspace:*
         version: link:packages/sqlite
@@ -208,6 +211,9 @@ importers:
       '@agentpages/host':
         specifier: workspace:^
         version: link:../host
+      '@agentpages/protocol':
+        specifier: workspace:^
+        version: link:../protocol
 
   packages/sqlite:
     dependencies:

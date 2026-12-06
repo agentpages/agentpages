@@ -29,7 +29,7 @@ await mounted.close();
 |---|---|---|
 | `version` | The page has another current version | Mounts that version |
 | `closed` | `pages_heads` answered `NotFound` or `Forbidden` | Closes the view |
-| `comments` | The count of comments changed | Lists the threads again |
+| `comments` | The first count of comments came, or another one | Lists the threads |
 | `unresponsive` | A ping got no answer in `requestTimeoutMs` | Offers a reload |
 
 After `version` or `closed` the host asks for no more heads. After `unresponsive` it pings no more and keeps the rest going.
