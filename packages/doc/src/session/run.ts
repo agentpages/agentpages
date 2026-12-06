@@ -1,6 +1,7 @@
-import type { Cancel, Document, Op } from "@agentpages/protocol";
+import type { Cancel, Document } from "@agentpages/protocol";
 import type { Node } from "prosemirror-model";
 import type { EditorState } from "prosemirror-state";
+import type { BlockChange } from "./merge.js";
 import type { Refused } from "./outbox.js";
 import type { DocNotice, DocPorts, DocStatus } from "./types.js";
 
@@ -23,15 +24,24 @@ export interface Run {
   closed: boolean;
   /** Whether a commit has no answer yet. */
   sending: boolean;
-  /** The ops of the last commit, until it comes back as a change of the Store or is known to have failed. */
-  unlanded: Op[] | undefined;
+  /** What the last commit changes, until it comes back as a change of the Store or is known to have failed. */
+  unlanded: BlockChange[] | undefined;
+  /** The revisions that the last commit gave to blocks, if the Store is known to have taken it. */
+  accepted: Map<string, number>;
   refused: Refused;
   /** The most ops of the next commit. */
   batch: number;
   /** How many commits in a row failed for being based on stale blocks. */
   conflicts: number;
-  /** The ids of the blocks that the person made or deleted, and that no one else changed since. */
+  /** Whether nothing is sent until the follower next says whether it is current. */
+  paused: boolean;
+  /** The ids of the blocks that the person made or deleted, the only ones that undo and redo delete. */
   own: Set<string>;
+  /**
+   * The blocks that another changed or deleted, or that were made anew to show what another did. Each with how many of
+   * the edits that can be undone and redone are older than that: those leave the block alone.
+   */
+  guarded: Map<string, number>;
   notice: DocNotice | undefined;
   watchers: Set<(editor: EditorState, status: DocStatus) => void>;
   /** Ends the following of the Store. */

@@ -17,8 +17,8 @@ const typed = (): Bench => {
 
 const failure = (error: Exclude<ErrorName, "RateLimited">): ((bench: Bench) => Promise<void>) => (bench) => failWith(bench, error);
 
-const fault = (kind: "expired" | "malformed" | "not-sent") => (bench: Bench): Promise<void> => {
-  const faults: Record<string, Fault> = { expired: { kind: "expired" }, malformed: { kind: "malformed" }, "not-sent": { kind: "not-sent" } };
+const fault = (kind: "expired" | "malformed" | "not-sent" | "closed") => (bench: Bench): Promise<void> => {
+  const faults: Record<string, Fault> = { expired: { kind: "expired" }, malformed: { kind: "malformed" }, "not-sent": { kind: "not-sent" }, closed: { kind: "closed" } };
   return fail(bench, faults[kind] ?? { kind: "timeout" });
 };
 
@@ -91,7 +91,9 @@ test("conflicts count from the last commit that succeeded or was given up", asyn
 
 test.each<[string, (bench: Bench) => Promise<void>]>([
   ["the person may not write", failure("Forbidden")],
-  ["the host took the view down", fault("not-sent")],
+  ["the page is gone", failure("NotFound")],
+  ["the viewer is signed out", failure("Unauthenticated")],
+  ["the host took the view down", fault("closed")],
 ])("once %s the editor is read-only: it keeps their text and shows what others write, and sends nothing", async (_what, refuse) => {
   const bench = typed();
   await refuse(bench);
@@ -107,6 +109,35 @@ test.each<[string, (bench: Bench) => Promise<void>]>([
   expect(saving(bench)).toStrictEqual([]);
   expect(bench.follows.begun).toBe(1);
   expect(bench.timers.waiting()).toBe(0);
+});
+
+test("a commit that was not sent because another one failed is sent again", async () => {
+  const bench = typed();
+  await fault("not-sent")(bench);
+
+  expect(saving(bench)).toStrictEqual(["put a@1 a!"]);
+  expect(bench.status().readOnly).toBe(false);
+  expect(bench.follows.begun).toBe(1);
+});
+
+test("answers that are not of the protocol, again and again, put off saving until the next sync, and no block is refused", async () => {
+  const bench = typed();
+  await inTurn([1, 2, 3, 4, 5], async () => {
+    await fault("malformed")(bench);
+    list(bench);
+    saving(bench);
+  });
+  await fault("malformed")(bench);
+  typeIn(bench, ["b", "!"]);
+  const waiting = saving(bench);
+  bench.follower().current(false);
+  const sent = saving(bench);
+  await fault("malformed")(bench);
+
+  expect(waiting).toStrictEqual([]);
+  expect(sent).toStrictEqual(["put a@1 a!", "put b@1 b!"]);
+  expect(bench.status().refused).toStrictEqual([]);
+  expect(bench.follows.begun).toBe(7);
 });
 
 /** Refuses every commit with the block `bad`, and takes every other, until nothing is sent. */

@@ -1,3 +1,4 @@
+import { closeHistory } from "prosemirror-history";
 import type { Node } from "prosemirror-model";
 import { type EditorState, TextSelection, type Transaction } from "prosemirror-state";
 import { ReplaceStep, type Transform } from "prosemirror-transform";
@@ -24,6 +25,12 @@ const keptBetween = (before: Node, after: Node): Kept[] => {
     return was !== undefined && isKept({ was, now }) ? [{ was, now }] : [];
   });
   return inOrder(same, (one, other) => endOf(one.was) <= other.was.pos);
+};
+
+/** The ids of the blocks that are made anew when a document becomes another. */
+export const madeAnew = (before: Node, after: Node): string[] => {
+  const kept = new Set(keptBetween(before, after).map(({ now }) => now.id));
+  return rowsOf(after).map(({ id }) => id).filter((id) => !kept.has(id));
 };
 
 interface Neighbours {
@@ -80,7 +87,7 @@ const keepSelection = (edit: Transaction, { doc, selection }: EditorState): void
 
 /** What makes an editor show another document: no edit of the person's, and nothing they can undo. */
 export const showing = (editor: EditorState, doc: Node): Transaction => {
-  const edit = editor.tr.setMeta("addToHistory", false);
+  const edit = closeHistory(editor.tr).setMeta("addToHistory", false);
   reshape(edit, doc);
   keepSelection(edit, editor);
   return edit.setStoredMarks(editor.storedMarks);

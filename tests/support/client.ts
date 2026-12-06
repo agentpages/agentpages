@@ -208,7 +208,9 @@ export const commitOf = (seq: number, changes: Commit["changes"] = []): Commit =
 /** What `commit` resolves with for commits the Store accepted with these `seq`s. */
 export const accepted = (...seqs: number[]): unknown[] => seqs.map((seq) => ({ ok: true, value: commitOf(seq) }));
 
-/** What a call resolves with when its request was never sent, or the view was torn down before an answer. */
+/** What a call resolves with when the view was torn down before an answer. */
+export const CLOSED: unknown = { ok: false, fault: { kind: "closed" } };
+
 export const NOT_SENT: unknown = { ok: false, fault: { kind: "not-sent" } };
 
 const PENDING = "pending";

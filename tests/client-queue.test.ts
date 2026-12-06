@@ -3,6 +3,7 @@ import { UI_TEARDOWN } from "@agentpages/protocol";
 import { expect, test } from "vitest";
 import {
   accepted,
+  CLOSED,
   AT_REST,
   COMMIT,
   commitOf,
@@ -164,7 +165,7 @@ test("[REL-5] a commit's time runs from when it was first sent, not from when th
 test.each<[string, (made: WithState) => Promise<unknown>]>([
   ["being sent", ({ host }) => host.next()],
   ["waiting for the next syncIntervalMs", refuseAll],
-])("[EXT-8] when the view is torn down with a commit %s, every unsent commit is reported as not sent", async (_what, run) => {
+])("[EXT-8] when the view is torn down with a commit %s, every unsent commit is reported as closed", async (_what, run) => {
   const made = await withState();
   const { host, state } = made;
   const counts: number[] = [];
@@ -174,8 +175,8 @@ test.each<[string, (made: WithState) => Promise<unknown>]>([
   await host.ask(UI_TEARDOWN, { reason: "closed" });
   const after = await state.commit({ scope: "page", ops: put("c") });
 
-  expect(await Promise.all(commits)).toStrictEqual([NOT_SENT, NOT_SENT]);
-  expect(after).toStrictEqual(NOT_SENT);
+  expect(await Promise.all(commits)).toStrictEqual([CLOSED, CLOSED]);
+  expect(after).toStrictEqual(CLOSED);
   expect(counts).toStrictEqual([2, 0, 1, 0]);
   expect(await restAfterEnd(made)).toStrictEqual(AT_REST);
 });

@@ -64,6 +64,8 @@ export type Fault = {
 } | {
     kind: "not-sent";
 } | {
+    kind: "closed";
+} | {
     kind: "malformed";
 };
 
@@ -88,7 +90,7 @@ export interface Files {
 
 // @public
 export interface Follower {
-    apply(commit: Commit): void;
+    apply(commit: Commit, isOwn: boolean): void;
     current(current: boolean): void;
     reset(documents: Document_2[]): void;
 }

@@ -1,17 +1,20 @@
 import { history } from "prosemirror-history";
 import { EditorState, type Transaction } from "prosemirror-state";
 import { docOf } from "../model/blocks.js";
-import { edited } from "./editing.js";
+import { edit } from "./editing.js";
 import { refollow } from "./follow.js";
 import { announce, type Run, statusOf } from "./run.js";
 import { arm, save } from "./save.js";
 import type { DocPorts, DocSession } from "./types.js";
 
+/** How many edits can be undone. */
+const HISTORY_DEPTH = 1000;
+
 const newRun = (ports: DocPorts): Run => {
   const base = docOf([]);
   return {
     ports,
-    editor: EditorState.create({ doc: base, plugins: [history(), ...ports.plugins] }),
+    editor: EditorState.create({ doc: base, plugins: [history({ depth: HISTORY_DEPTH }), ...ports.plugins] }),
     base,
     documents: new Map(),
     ready: false,
@@ -21,10 +24,13 @@ const newRun = (ports: DocPorts): Run => {
     closed: false,
     sending: false,
     unlanded: undefined,
+    accepted: new Map(),
     refused: new Map(),
     batch: ports.limits.maxOpsPerCommit,
     conflicts: 0,
+    paused: false,
     own: new Set(),
+    guarded: new Map(),
     notice: undefined,
     watchers: new Set(),
     unfollow: () => {},
@@ -33,9 +39,9 @@ const newRun = (ports: DocPorts): Run => {
   };
 };
 
-const edit = (run: Run, transaction: Transaction): void => {
+const write = (run: Run, transaction: Transaction): void => {
   if (run.readOnly) return;
-  run.editor = edited(run, transaction);
+  edit(run, transaction);
   run.saved = false;
   arm(run);
 };
@@ -56,7 +62,7 @@ export const createDocSession = (ports: DocPorts): DocSession => {
   return {
     editor: () => run.editor,
     dispatch: (transaction) => {
-      if (transaction.docChanged) edit(run, transaction);
+      if (transaction.docChanged) write(run, transaction);
       else run.editor = run.editor.apply(transaction);
       announce(run);
     },
