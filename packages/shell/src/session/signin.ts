@@ -2,13 +2,12 @@ import { type Posted, postJson } from "../link/post.js";
 import { isRecord } from "../records.js";
 import { keepSession } from "./session.js";
 
-const keep = (session: string): string =>
-  keepSession(session) ? "You are signed in." : "This browser blocks storage, so you cannot sign in.";
+const WORDS = { kept: "You are signed in.", blocked: "This browser blocks storage, so you cannot sign in." };
 
 const outcomeOf = ({ status, body }: Posted): string => {
   if (status === 401) return "This sign-in link is not valid. Open the one agentpages printed last.";
   return isRecord(body) && typeof body.session === "string"
-    ? keep(body.session)
+    ? WORDS[keepSession(body.session)]
     : "The server cannot be reached. Open the sign-in link again.";
 };
 

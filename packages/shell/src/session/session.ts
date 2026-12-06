@@ -1,23 +1,23 @@
 const KEY = "agentpages.session";
 
-/** The session this browser keeps. Nothing when it keeps none, or blocks storage. */
-export const readSession = (): string | undefined => {
+/** What `use` makes of the storage of the browser, or `blocked` when the browser blocks it. */
+const withStorage = <T>(use: () => T, blocked: T): T => {
   try {
-    return localStorage.getItem(KEY) ?? undefined;
+    return use();
   } catch {
-    return undefined;
+    return blocked;
   }
 };
 
-/** Keeps a session, and says whether the browser let it. */
-export const keepSession = (session: string): boolean => {
-  try {
+/** The session this browser keeps. Nothing when it keeps none, or blocks storage. */
+export const readSession = (): string | undefined => withStorage(() => localStorage.getItem(KEY) ?? undefined, undefined);
+
+/** Keeps a session, if the browser lets it. */
+export const keepSession = (session: string): "kept" | "blocked" =>
+  withStorage(() => {
     localStorage.setItem(KEY, session);
-    return true;
-  } catch {
-    return false;
-  }
-};
+    return "kept";
+  }, "blocked");
 
 /** Forgets a session, unless the browser keeps another by now. */
 export const forgetSession = (session: string | undefined): void => {

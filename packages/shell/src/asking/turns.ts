@@ -5,7 +5,7 @@ export type Live = () => boolean;
 export type TakeTurn = () => Live;
 
 export const createTurns = (): TakeTurn => {
-  const turns = { last: {} };
+  const turns: { last?: object } = {};
   return () => {
     const turn = {};
     turns.last = turn;
