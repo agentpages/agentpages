@@ -12,7 +12,7 @@ import {
   FIRST_WAIT_MS,
   inTurn,
   LIST,
-  NOT_SENT,
+  CLOSED,
   rateLimited,
   rest,
   restAfterEnd,
@@ -246,6 +246,6 @@ test("[EXT-8] a request waiting to be retried when the view is torn down is repo
   await host.ask(UI_TEARDOWN, { reason: "closed" });
 
   expect(await answered).toStrictEqual({ ok: true, value: VIEWER.viewer });
-  expect(await Promise.all([unanswered, waiting])).toStrictEqual([NOT_SENT, NOT_SENT]);
+  expect(await Promise.all([unanswered, waiting])).toStrictEqual([CLOSED, CLOSED]);
   expect(await restAfterEnd(made)).toStrictEqual(AT_REST);
 });

@@ -8,7 +8,7 @@ import {
   doc,
   failed,
   LIST,
-  NOT_SENT,
+  CLOSED,
   rest,
   restAfterEnd,
   starve,
@@ -258,7 +258,7 @@ test("[EXT-8] after the view is torn down, a new follower is told once that it i
   });
   const read = await made.state.get({ scope: "page", collection: "tasks", id: "a" });
 
-  expect(read).toStrictEqual(NOT_SENT);
+  expect(read).toStrictEqual(CLOSED);
   expect(await restAfterEnd(made)).toStrictEqual(AT_REST);
   expect(late.told).toStrictEqual([["current", false]]);
 });

@@ -29,8 +29,27 @@ const end = (call: CallPage, to: Follower): (() => void) => {
   return () => {};
 };
 
+interface Owned {
+  /** An `opId` for a commit of this client's. */
+  next: () => string;
+  has: (opId: string) => boolean;
+}
+
+const owned = (opId: () => string): Owned => {
+  const own = new Set<string>();
+  return {
+    next: () => {
+      const id = opId();
+      own.add(id);
+      return id;
+    },
+    has: (id) => own.has(id),
+  };
+};
+
 export const createState = ({ asking, requests, call, opId }: StatePorts): LiveState => {
   const follows = new Map<Follow, Follower>();
+  const own = owned(opId);
   const live = { open: true };
   const committed = ({ scope, commit }: Committed): void => {
     [...follows.keys()].filter((one) => one.following.scope === scope).forEach((one) => {
@@ -48,9 +67,9 @@ export const createState = ({ asking, requests, call, opId }: StatePorts): LiveS
     state: {
       get: async (params) => mapped(await requests.ask({ method: "agentpages/state/get", params }), (got) => got.document),
       list: (params) => requests.ask({ method: "agentpages/state/list", params }),
-      commit: ({ scope, ops }) => queue.add({ scope, opId: opId(), ops }),
+      commit: ({ scope, ops }) => queue.add({ scope, opId: own.next(), ops }),
       watchUnsent: queue.watch,
-      follow: (following, to) => (live.open ? begin(follow({ asking, call }, { following, to }), to) : end(call, to)),
+      follow: (following, to) => (live.open ? begin(follow({ asking, call, isOwn: own.has }, { following, to }), to) : end(call, to)),
     },
     committed,
     close: () => {

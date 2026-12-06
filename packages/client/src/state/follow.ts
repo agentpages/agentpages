@@ -9,6 +9,8 @@ import type { Follower, Following } from "./types.js";
 export interface Syncing {
   asking: Asking;
   call: CallPage;
+  /** Whether an `opId` is of a commit this client made. */
+  isOwn: (opId: string) => boolean;
 }
 
 export interface Follow {
@@ -53,7 +55,7 @@ const take = (run: Run, commit: Commit): boolean => {
   const { gap, next } = offer(run.copy, commit);
   if (next !== undefined) {
     run.call(() => {
-      run.to.apply(next);
+      run.to.apply(next, run.isOwn(next.opId));
     });
   }
   return gap;

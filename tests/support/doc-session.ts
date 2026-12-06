@@ -17,6 +17,13 @@ export const B: Block = paragraph("b", [null, "a2"]);
 
 const LIMITS: DocLimits = { maxDocumentBytes: 1000, maxOpsPerCommit: 100, maxTreeDepth: 2, liveChanges: true, maxRequestBytes: 1_000_000 };
 
+export const C: Block = paragraph("c", ["b", "a1"]);
+
+export const D: Block = paragraph("d", ["b", "a2"]);
+
+/** A block that says something else. */
+export const saying = ({ id, data }: Block, text: string): Block => ({ id, data: { ...data, content: [{ text }] } });
+
 interface Sent {
   ops: Op[];
   answer: (outcome: Outcome<Commit>) => void;
@@ -106,11 +113,15 @@ const keep = ({ store }: Bench, { id, document }: Commit["changes"][number]): vo
 
 /** A commit of the Store's, which the session is told of. */
 export const write = (bench: Bench, ...written: Written[]): void => {
+  tell(bench, { written, isOwn: false });
+};
+
+const tell = (bench: Bench, { written, isOwn }: { written: Written[]; isOwn: boolean }): void => {
   const changes = written.map((one) => changeOf(bench, one));
   changes.forEach((change) => {
     keep(bench, change);
   });
-  bench.follower().apply(commitOf(changes));
+  bench.follower().apply(commitOf(changes), isOwn);
 };
 
 /** Changes the Store without telling the session. */
@@ -147,7 +158,7 @@ const last = ({ sent }: Bench): Sent => sent.at(-1) ?? refuse();
 
 /** Tells the session of its last commit, and of the blocks the Store deleted along with it. */
 export const land = (bench: Bench, ...cascade: string[]): void => {
-  write(bench, ...last(bench).ops.map(writtenBy), ...cascade);
+  tell(bench, { written: [...last(bench).ops.map(writtenBy), ...cascade], isOwn: true });
 };
 
 /** Answers the last commit. */
@@ -156,7 +167,11 @@ const answer = async (bench: Bench, outcome: Outcome<Commit>): Promise<void> => 
   await settle();
 };
 
-export const accept = (bench: Bench): Promise<void> => answer(bench, { ok: true, value: commitOf([]) });
+/** Takes the last commit, which gave blocks these revisions. */
+export const accept = (bench: Bench, revisions: Record<string, number> = {}): Promise<void> => {
+  const changes = Object.entries(revisions).map(([id, revision]) => ({ collection: "blocks", id, revision, document: null }));
+  return answer(bench, { ok: true, value: commitOf(changes) });
+};
 
 export const fail = (bench: Bench, fault: Fault): Promise<void> => answer(bench, { ok: false, fault });
 

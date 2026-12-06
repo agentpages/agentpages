@@ -1,20 +1,15 @@
-import { commitLimitProblem, type Document, type Op, type TreeNode, utf8Length } from "@agentpages/protocol";
+import { commitLimitProblem, type Document, type Op, utf8Length } from "@agentpages/protocol";
 import type { Edits } from "../model/blocks.js";
 import { COLLECTION } from "../kinds.js";
+import type { BlockChange } from "./merge.js";
 import type { DocLimits } from "./types.js";
-
-/** A block to put, or with no data to delete. */
-export interface Unsaved {
-  id: string;
-  data: TreeNode | null;
-}
 
 /** What the Store has not taken, each block that it refused with how the block was then. */
 export type Refused = Map<string, string | undefined>;
 
 export interface Outbox {
   /** Every change of a document, in an order in which the Store can take any number of them. */
-  unsaved: Unsaved[];
+  unsaved: BlockChange[];
   refused: Refused;
   documents: ReadonlyMap<string, Document>;
   limits: DocLimits;
@@ -26,23 +21,24 @@ export interface Outbox {
 const ENVELOPE_BYTES = 4096;
 
 /** A block comes after its parent, and every deletion after that, a block before its parent. */
-export const unsavedOf = ({ put, removed }: Edits): Unsaved[] => {
-  const deletions: Unsaved[] = [];
+export const unsavedOf = ({ put, removed }: Edits): BlockChange[] => {
+  const deletions: BlockChange[] = [];
   removed.forEach((id) => {
     deletions.unshift({ id, data: null });
   });
   return [...put, ...deletions];
 };
 
-const written = ({ data }: { data?: unknown }): string => JSON.stringify(data ?? null);
+const written = ({ data }: BlockChange): string => JSON.stringify(data);
 
-const opOf = ({ id, data }: Unsaved, documents: Outbox["documents"]): Op => {
+/** The op that makes a change, unless the block changed meanwhile. */
+export const opOf = ({ id, data }: BlockChange, documents: Outbox["documents"]): Op => {
   const on = { collection: COLLECTION, id, ifRevision: documents.get(id)?.revision ?? 0 };
   return data === null ? { op: "delete", ...on } : { op: "put", ...on, data };
 };
 
 /** Notes that the Store refuses a block as it is. */
-export const refuse = (refused: Refused, block: { id: string; data?: unknown }): void => {
+export const refuse = (refused: Refused, block: BlockChange): void => {
   refused.set(block.id, written(block));
 };
 
@@ -67,7 +63,7 @@ export const review = ({ unsaved, refused, documents, limits }: Outbox): void =>
 };
 
 /** Those of `wanted` that the Store can take: a block whose parent it has, or a deletion when no block is refused, whose text may be what is deleted. */
-const sendable = ({ unsaved, refused, documents }: Outbox, wanted: (one: Unsaved) => boolean): Unsaved[] => {
+const sendable = ({ unsaved, refused, documents }: Outbox, wanted: (one: BlockChange) => boolean): BlockChange[] => {
   const there = new Set<string | null>([null, ...documents.keys()]);
   const mayDelete = unsaved.every(({ id, data }) => data === null || !refused.has(id));
   return unsaved.filter((one) => {
@@ -77,19 +73,19 @@ const sendable = ({ unsaved, refused, documents }: Outbox, wanted: (one: Unsaved
   });
 };
 
-/** The first of these ops that fit in one commit, and always one. */
-const fitting = (ops: Op[], { limits, batch }: Outbox): Op[] => {
+/** The first of these changes that fit in one commit, and always one. */
+const fitting = (changes: BlockChange[], { documents, limits, batch }: Outbox): BlockChange[] => {
   let size = ENVELOPE_BYTES;
-  return ops.slice(0, batch).filter((op, at) => {
-    size += utf8Length(JSON.stringify(op));
+  return changes.slice(0, batch).filter((one, at) => {
+    size += utf8Length(JSON.stringify(opOf(one, documents)));
     return at === 0 || size <= limits.maxRequestBytes;
   });
 };
 
-/** The ops of the next commit. A block that the Store refused is sent alone, once it changed and nothing else is left to send. */
-export const nextOps = (outbox: Outbox): Op[] => {
-  const { refused, documents } = outbox;
+/** What the next commit changes. A block that the Store refused is sent alone, once it changed and nothing else is left to send. */
+export const nextChanges = (outbox: Outbox): BlockChange[] => {
+  const { refused } = outbox;
   const fresh = sendable(outbox, ({ id }) => !refused.has(id));
   const again = sendable(outbox, (one) => refused.get(one.id) !== written(one)).slice(0, 1);
-  return fitting((fresh.length > 0 ? fresh : again).map((one) => opOf(one, documents)), outbox);
+  return fitting(fresh.length > 0 ? fresh : again, outbox);
 };
