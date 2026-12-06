@@ -2,8 +2,9 @@ import { type Client, connect, type State } from "@agentpages/client";
 import { createDocSession, docType, type DocSession } from "@agentpages/doc";
 import { type Link, serve } from "@agentpages/host";
 import { type Answer, type Commit, type Document, METHOD_SCHEMAS, PROTOCOL_VERSION, TOOL_SCHEMAS, validate } from "@agentpages/protocol";
-import { counter, type ManualTimers, manualTimers, portPair } from "./bridge.ts";
-import { failed, settle } from "./host.ts";
+import { counter, type ManualTimers, manualTimers } from "./bridge.ts";
+import { createLine, type Line, wire } from "./line.ts";
+import { failed } from "./host.ts";
 import { ADVERTISED, call, declaring, inTurn, op, PAGE, publishing, resultOf, share, uuid, type World, world } from "./store.ts";
 
 /** Limits that edits of a small document reach. */
@@ -46,11 +47,14 @@ export interface LiveDoc {
   now: () => number;
   /** Moves the time on. */
   advance: (ms: number) => void;
+  /** Waits until everything on its way between the pages, their hosts and the Store arrived. */
+  arrive: () => Promise<void>;
   /** What callbacks of a page threw. */
   reported: unknown[];
 }
 
 interface Setting {
+  line: Line;
   target: World;
   url: string;
   timers: ManualTimers;
@@ -69,9 +73,6 @@ const docPage = async (): Promise<{ target: World; url: string }> => {
   await call(target, ["pages_publish", { ...publishing({ page: 1, baseVersion: 0, op: 1 }), content }]);
   return { target, url: await share(target) };
 };
-
-/** Waits until everything on its way between the pages, their hosts and the Store arrived. */
-export const arrive = (times = 8): Promise<unknown> => inTurn(Array.from({ length: times }), settle);
 
 const note = ({ log, heard }: Setting, logged: Logged): void => {
   if (log.some(({ commit }) => commit.seq === logged.commit.seq)) return;
@@ -110,10 +111,10 @@ const wayToStore = (): Travelling => {
 const linkOf = (setting: Setting, { key, over }: Travelling & { key: number }): Link => {
   const principal = { kind: "viewer", subject: `viewer-${String(key)}` } as const;
   return {
-    host: (request) => over(() => setting.target.host({ ...request, principal })),
+    host: (request) => over(() => setting.line.ask(() => setting.target.host({ ...request, principal }))),
     view: (request) =>
       over(async () => {
-        const answer = await setting.target.view({ ...request, principal });
+        const answer = await setting.line.ask(() => setting.target.view({ ...request, principal }));
         noteAnswer(setting, { who: key, params: request.params, answer });
         return answer;
       }),
@@ -128,7 +129,7 @@ const stateOf = ({ state }: Client): State => {
 const join = async (setting: Setting, key: number): Promise<Person> => {
   const { url, timers, random, clock } = setting;
   const way = wayToStore();
-  const [near, far] = portPair();
+  const [near, far] = wire();
   const capability = { version: PROTOCOL_VERSION, ...CAPABILITY };
   serve({ url, version: 1, capability, link: linkOf(setting, Object.assign(way, { key })), on: () => {} }, { port: far, timers, id: counter(`host-${String(key)}-`) });
   const opIds = counter();
@@ -148,7 +149,8 @@ const listed = async (target: World, cursor?: string): Promise<Document[]> => {
 const writeAs = (setting: Setting): LiveDoc["write"] => {
   const opIds = counter();
   return async (ops) => {
-    const answer = await call(setting.target, ["state_commit", { pageId: PAGE, scope: "page", opId: op(100 + opIds()), ops }]);
+    const request: [string, unknown] = ["state_commit", { pageId: PAGE, scope: "page", opId: op(100 + opIds()), ops }];
+    const answer = await setting.line.ask(() => call(setting.target, request));
     if (answer.kind !== "result") return false;
     const { commit } = resultOf(TOOL_SCHEMAS.state_commit.result, answer);
     note(setting, { who: "agent", commit, asked: ops.map(({ id }) => id) });
@@ -164,18 +166,18 @@ export interface Company {
 /** A document page in a real Store, open in the editors of some people, with an agent that writes the same page. */
 export const liveDoc = async ({ people, random }: Company): Promise<LiveDoc> => {
   const time = { now: 1_000_000 };
-  const setting: Setting = { ...(await docPage()), timers: manualTimers(), clock: { now: () => time.now }, random, log: [], heard: { by: () => {} }, reported: [] };
+  const setting: Setting = { ...(await docPage()), line: createLine(), timers: manualTimers(), clock: { now: () => time.now }, random, log: [], heard: { by: () => {} }, reported: [] };
   const joined = await inTurn(Array.from({ length: people }, (_, key) => key), (key) => join(setting, key));
   const advance = (ms: number): void => {
     time.now += ms;
     setting.target.driver.advance(ms);
     setting.timers.advance(ms);
   };
-  return { people: joined, log: setting.log, heard: setting.heard, read: () => listed(setting.target), write: writeAs(setting), now: setting.clock.now, advance, reported: setting.reported };
+  return { people: joined, log: setting.log, heard: setting.heard, read: () => listed(setting.target), write: writeAs(setting), now: setting.clock.now, advance, arrive: setting.line.quiet, reported: setting.reported };
 };
 
 /** Lets everyone's edits reach the Store, and the Store's changes everyone. */
-export const rest = async ({ advance, people }: LiveDoc, rounds: number): Promise<void> => {
+export const rest = async ({ advance, arrive, people }: LiveDoc, rounds: number): Promise<void> => {
   people.forEach((person) => { person.way = "up"; });
   await inTurn(Array.from({ length: rounds }), async () => {
     people.forEach(({ release }) => { release(Infinity); });

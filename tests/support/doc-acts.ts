@@ -4,7 +4,7 @@ import type { Node } from "prosemirror-model";
 import { AllSelection, type EditorState, TextSelection, type Transaction } from "prosemirror-state";
 import { canJoin } from "prosemirror-transform";
 import { before } from "./doc.ts";
-import { arrive, type LiveDoc, type Person, type Way } from "./live-doc.ts";
+import type { LiveDoc, Person, Way } from "./live-doc.ts";
 
 /** One thing that happens on a page: what, and four numbers that say where and how. */
 export type Step = readonly [act: string, a: number, b: number, c: number, who: number];
@@ -163,7 +163,7 @@ const wayOut: Act = ({ person, b }) => {
 
 const pass = (ms: number): Act => async ({ live }) => {
   live.advance(ms);
-  await arrive();
+  await live.arrive();
 };
 
 const ACTS: Record<string, Act> = {
@@ -185,7 +185,7 @@ const ACTS: Record<string, Act> = {
   redoall: travelTo("redo"),
   agent: actAsAgent,
   wait: ({ live, b }) => { live.advance(pick([50, 300, 300, 1000, 5000, 31_000], b) ?? 0); },
-  arrive: ({ b }) => arrive(1 + (b % 10)),
+  arrive: ({ live }) => live.arrive(),
   way: wayOut,
   up: ({ person }) => {
     person.way = "up";
