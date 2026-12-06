@@ -1,3 +1,6 @@
+/** The scheme of the `Authorization` header that carries a session. */
+export const SESSION_SCHEME = "Session";
+
 const KEY = "agentpages.session";
 
 /** What `use` makes of the storage of the browser, or `blocked` when the browser blocks it. */

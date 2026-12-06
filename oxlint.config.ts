@@ -34,6 +34,16 @@ const testsUsePublicApi: OxlintOverride = {
   ]),
 };
 
+const commandsLoadUntypedCode: OxlintOverride = {
+  files: ["packages/*/bin/*.js"],
+  rules: {
+    "typescript/no-unsafe-argument": "off",
+    "typescript/no-unsafe-assignment": "off",
+    "typescript/no-unsafe-call": "off",
+    "typescript/no-unsafe-member-access": "off",
+  },
+};
+
 export default defineConfig({
   plugins: ["eslint", "typescript", "unicorn", "oxc", "import", "promise", "node", "vitest"],
   options: { typeAware: true, reportUnusedDisableDirectives: "error" },
@@ -66,5 +76,6 @@ export default defineConfig({
     boundary("doc", [onlyThesePackages(["protocol", "client"])]),
     boundary("agentpages", [onlyThesePackages(["protocol", "storage", "server", "sqlite", "mcp", "doc", "shell"])]),
     testsUsePublicApi,
+    commandsLoadUntypedCode,
   ],
 });

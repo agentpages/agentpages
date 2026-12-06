@@ -1,4 +1,5 @@
 import { type Answer, AnswerSchema, failure, validate } from "@agentpages/protocol";
+import { SESSION_SCHEME } from "../session/session.js";
 import type { ShellLink } from "../types.js";
 import { type Posted, postJson } from "./post.js";
 
@@ -28,7 +29,7 @@ const post = ({ fetch, origin, timeoutMs, session }: Http, [route, body]: [strin
     fetch,
     address: `${origin}${route}`,
     body,
-    headers: session === undefined ? {} : { authorization: `Session ${session}` },
+    headers: session === undefined ? {} : { authorization: `${SESSION_SCHEME} ${session}` },
     signal: AbortSignal.timeout(timeoutMs),
   });
 
