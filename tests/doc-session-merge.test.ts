@@ -3,11 +3,9 @@ import { AllSelection, TextSelection } from "prosemirror-state";
 import { expect, test } from "vitest";
 import { paragraph } from "./support/doc.ts";
 import {
-  accept, type Bench, blockIn, cursor, editBlock, land, pasteAfter, reading, removeBlock, SAVE_MS, saved, saving, setDepth, shown, typeIn, undone, write, type Written,
+  A, accept, B, type Bench, blockIn, cursor, editBlock, land, pasteAfter, reading, removeBlock, SAVE_MS, saved, saving, setDepth, shown, typeIn, typeInAll, typingOn, undone, write, type Written,
 } from "./support/doc-session.ts";
 
-const A = paragraph("a", [null, "a1"]);
-const B = paragraph("b", [null, "a2"]);
 const C = paragraph("c", ["b", "a1"]);
 const D = paragraph("d", ["b", "a2"]);
 
@@ -122,35 +120,23 @@ test("a block that the Store deleted along with one the person deleted is put ba
   expect(await saved(bench)).toStrictEqual(["put new@0 new", "put under@0 under"]);
 });
 
-test("what the person undoes while it is being saved stays undone", async () => {
+test.each<[string, { edit: (bench: Bench) => void; sent: string[] }]>([
+  ["text", { edit: typed("b"), sent: ["put b@2 b"] }],
+  ["a deletion", { edit: removed("b"), sent: ["put b@0 b"] }],
+])("%s that the person undoes while it is being saved stays undone", async (_what, { edit, sent }) => {
   const bench = reading([A, B]);
-  typeIn(bench, ["a", "!"]);
+  edit(bench);
   saving(bench);
   undone(bench);
   land(bench);
   await accept(bench);
 
   expect(shown(bench)).toStrictEqual(["a: a", "b: b"]);
-  expect(await saved(bench)).toStrictEqual(["put a@2 a"]);
-});
-
-test("a block that comes back while its deletion is being saved stays", async () => {
-  const bench = reading([A, B]);
-  removeBlock(bench, "b");
-  saving(bench);
-  undone(bench);
-  land(bench);
-  await accept(bench);
-
-  expect(shown(bench)).toStrictEqual(["a: a", "b: b"]);
-  expect(await saved(bench)).toStrictEqual(["put b@0 b"]);
+  expect(await saved(bench)).toStrictEqual(sent);
 });
 
 test("a commit of the person's that comes back is no change of another's", async () => {
-  const bench = reading([A]);
-  typeIn(bench, ["a", "1"]);
-  saving(bench);
-  typeIn(bench, ["a", "2"]);
+  const bench = typingOn();
   land(bench);
   await accept(bench);
 
@@ -160,8 +146,7 @@ test("a commit of the person's that comes back is no change of another's", async
 
 test("part of a commit that another wrote is not the commit", () => {
   const bench = reading([A, B]);
-  typeIn(bench, ["a", "!"]);
-  typeIn(bench, ["b", "!"]);
+  typeInAll(bench, ["a", "b"]);
   saving(bench);
   undone(bench);
   write(bench, saying(A, "a!"));

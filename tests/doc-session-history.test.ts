@@ -49,24 +49,14 @@ test("undo of several new blocks leaves the one that another put between them, a
   expect(shown(bench)).toContain("theirs: theirs");
 });
 
-test("undo of several new blocks leaves the one of them that another wrote in", async () => {
+test.each([["wrote in", "new-1", "theirs"], ["moved", "new-3", "x"]])("undo of several new blocks leaves the one of them that another %s", async (...[, place, text]) => {
   const bench = reading([A, B]);
   pasteAfter(bench, ["a", "x", "y", "z"]);
   await saved(bench);
-  write(bench, { id: "new-1", data: { parent: null, index: String(bench.store.get("new-1")?.data.index), kind: "paragraph", content: [{ text: "theirs" }] } });
+  write(bench, { id: "new-1", data: { parent: null, index: between(bench, place), kind: "paragraph", content: [{ text }] } });
   undone(bench);
 
-  expect(shown(bench)).toStrictEqual(["a: a", "new-1: theirs", "b: b"]);
-});
-
-test("undo of several new blocks leaves the one of them that another moved", async () => {
-  const bench = reading([A, B]);
-  pasteAfter(bench, ["a", "x", "y", "z"]);
-  await saved(bench);
-  write(bench, { id: "new-1", data: { parent: null, index: between(bench, "new-3"), kind: "paragraph", content: [{ text: "x" }] } });
-  undone(bench);
-
-  expect(shown(bench)).toStrictEqual(["a: a", "new-1: x", "b: b"]);
+  expect(shown(bench)).toStrictEqual(["a: a", `new-1: ${text}`, "b: b"]);
 });
 
 test("a deletion can be undone and redone, though another wrote the block", async () => {

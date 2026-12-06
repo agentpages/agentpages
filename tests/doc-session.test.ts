@@ -5,10 +5,8 @@ import { expect, test } from "vitest";
 import { paragraph } from "./support/doc.ts";
 import { settle } from "./support/host.ts";
 import {
-  accept, blockIn, commits, editBlock, fail, land, list, opened, pasteAfter, reading, removeBlock, SAVE_MS, saved, saving, setDepth, shown, typeIn, write, writeUnseen,
+  A, accept, B, blockIn, commits, editBlock, fail, land, list, opened, pasteAfter, reading, removeBlock, SAVE_MS, saved, saving, setDepth, shown, typeIn, typingOn, write, writeUnseen,
 } from "./support/doc-session.ts";
-
-const [A, B] = [paragraph("a", [null, "a1"]), paragraph("b", [null, "a2"])];
 
 const NEW = { saved: true, current: false, readOnly: false, refused: [] };
 
@@ -84,12 +82,7 @@ test("an edit is saved 300 ms after it, on the block it was made to, however muc
 });
 
 test("a commit waits until the one before is answered and has come back", async () => {
-  const [answered, back] = [reading([A]), reading([A])];
-  [answered, back].forEach((bench) => {
-    typeIn(bench, ["a", "1"]);
-    saving(bench);
-    typeIn(bench, ["a", "2"]);
-  });
+  const [answered, back] = [typingOn(), typingOn()];
   await accept(answered);
   land(back);
   const waiting = [saving(answered), saving(back)];
@@ -246,10 +239,7 @@ test("closing sends what is unsaved and then nothing more happens", async () => 
 });
 
 test("closing while a commit is under way sends no other", async () => {
-  const bench = reading([A]);
-  typeIn(bench, ["a", "1"]);
-  saving(bench);
-  typeIn(bench, ["a", "2"]);
+  const bench = typingOn();
   bench.session.close();
   await settle();
 

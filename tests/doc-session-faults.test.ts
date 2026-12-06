@@ -3,12 +3,10 @@ import type { ErrorName } from "@agentpages/protocol";
 import { expect, test } from "vitest";
 import { paragraph } from "./support/doc.ts";
 import {
-  accept, type Bench, editBlock, fail, failWith, land, list, pasteAfter, reading, removeBlock, saved, saving, setDepth, shown, typeIn, write, writeUnseen,
+  A, accept, B, type Bench, editBlock, fail, failWith, land, list, pasteAfter, reading, removeBlock, saved, saving, setDepth, shown, typeIn, typeInAll, write, writeUnseen,
 } from "./support/doc-session.ts";
 import { inTurn } from "./support/store.ts";
 
-const A = paragraph("a", [null, "a1"]);
-const B = paragraph("b", [null, "a2"]);
 
 const typed = (): Bench => {
   const bench = reading([A, B]);
@@ -60,8 +58,7 @@ const conflict = async (bench: Bench): Promise<string[]> => {
 
 test("a commit that conflicts again and again is given up after the fifth time, and the rest is saved", async () => {
   const bench = reading([A, B]);
-  typeIn(bench, ["a", "!"]);
-  typeIn(bench, ["b", "!"]);
+  typeInAll(bench, ["a", "b"]);
   const first = saving(bench);
   const again = await inTurn([1, 2, 3, 4, 5], () => conflict(bench));
   await failWith(bench, "Conflict");
@@ -124,17 +121,13 @@ const refusing = async (bench: Bench, bad: string): Promise<string[][]> => {
   return [names, ...(await refusing(bench, bad))];
 };
 
-const FOUR = ["a", "b", "c", "d"].map((id, at) => paragraph(id, [null, `a${String(at + 1)}`]));
+const IDS = ["a", "b", "c", "d"];
 
-const typeInAll = (bench: Bench): void => {
-  FOUR.forEach(({ id }) => {
-    typeIn(bench, [id, "!"]);
-  });
-};
+const FOUR = IDS.map((id, at) => paragraph(id, [null, `a${String(at + 1)}`]));
 
 test("a block the Store refuses is found, and every other one is saved", async () => {
   const bench = reading(FOUR);
-  typeInAll(bench);
+  typeInAll(bench, IDS);
 
   expect(await refusing(bench, "b")).toStrictEqual([
     ["put a@1 a!", "put b@1 b!", "put c@1 c!", "put d@1 d!"],
@@ -152,7 +145,7 @@ test("a block the Store refuses is found, and every other one is saved", async (
 
 test("a refused block is sent alone, after the others, when it changes, and is as good as any once it is taken", async () => {
   const bench = reading(FOUR);
-  typeInAll(bench);
+  typeInAll(bench, IDS);
   await refusing(bench, "b");
   typeIn(bench, ["b", "?"]);
   typeIn(bench, ["d", "!"]);
@@ -164,7 +157,7 @@ test("a refused block is sent alone, after the others, when it changes, and is a
   await accept(bench);
   sent.push(saving(bench));
   const { refused } = bench.status();
-  typeInAll(bench);
+  typeInAll(bench, IDS);
 
   expect(sent).toStrictEqual([["put d@2 d!!"], ["put b@1 b!"], []]);
   expect(refused).toStrictEqual([]);
@@ -173,7 +166,7 @@ test("a refused block is sent alone, after the others, when it changes, and is a
 
 test("a refused block is sent again whenever the session is found to be current", async () => {
   const bench = reading(FOUR);
-  typeInAll(bench);
+  typeInAll(bench, IDS);
   await refusing(bench, "b");
   bench.follower().current(false);
   const idle = saving(bench);

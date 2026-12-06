@@ -5,11 +5,15 @@ import { redo, undo } from "prosemirror-history";
 import type { Node } from "prosemirror-model";
 import { TextSelection, type Transaction } from "prosemirror-state";
 import { counter, type ManualTimers, manualTimers } from "./bridge.ts";
-import { before } from "./doc.ts";
+import { before, paragraph } from "./doc.ts";
 import { gate, settle } from "./host.ts";
 import { uuid } from "./store.ts";
 
 export const SAVE_MS = 300;
+
+export const A: Block = paragraph("a", [null, "a1"]);
+
+export const B: Block = paragraph("b", [null, "a2"]);
 
 const LIMITS: DocLimits = { maxDocumentBytes: 1000, maxOpsPerCommit: 100, maxTreeDepth: 2, liveChanges: true, maxRequestBytes: 1_000_000 };
 
@@ -202,6 +206,22 @@ export const typeIn = (bench: Bench, [id, text]: [string, string]): void => {
     const end = pos + 1 + node.content.size;
     tr.insert(end, schema.text(text)).setSelection(TextSelection.create(tr.doc, end + text.length));
   });
+};
+
+/** Types `!` at the end of each of these blocks. */
+export const typeInAll = (bench: Bench, ids: string[]): void => {
+  ids.forEach((id) => {
+    typeIn(bench, [id, "!"]);
+  });
+};
+
+/** A session of a page with the block `a`, in which a person types on while what they typed is being saved. */
+export const typingOn = (): Bench => {
+  const bench = reading([A]);
+  typeIn(bench, ["a", "1"]);
+  saving(bench);
+  typeIn(bench, ["a", "2"]);
+  return bench;
 };
 
 export const removeBlock = (bench: Bench, id: string): void => {

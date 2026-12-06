@@ -1,14 +1,13 @@
 import { connect } from "@agentpages/client";
-import { blocksOf, createDocSession, docOf, docType, type DocSession, type Stored } from "@agentpages/doc";
+import { createDocSession, docType, type DocSession } from "@agentpages/doc";
 import { type Link, serve } from "@agentpages/host";
 import { type Answer, type Document, PROTOCOL_VERSION, TOOL_SCHEMAS } from "@agentpages/protocol";
-import type { Node } from "prosemirror-model";
 import { counter, manualTimers, portPair } from "./bridge.ts";
 import { failed, settle } from "./host.ts";
-import { ADVERTISED, call, declaring, inTurn, op, PAGE, publishing, resultOf, uuid, type World, world } from "./store.ts";
+import { ADVERTISED, call, declaring, inTurn, op, PAGE, publishing, resultOf, share, uuid, type World, world } from "./store.ts";
 
 /** Limits that edits of a small document reach. */
-export const LIMITS = { ...ADVERTISED.state, maxDocumentBytes: 4096, maxOpsPerCommit: 3, maxTreeDepth: 3, liveChanges: true };
+const LIMITS = { ...ADVERTISED.state, maxDocumentBytes: 4096, maxOpsPerCommit: 3, maxTreeDepth: 3, liveChanges: true };
 
 const CAPABILITY = { ...ADVERTISED, limits: { ...ADVERTISED.limits, maxSchemaBytes: 100_000 }, state: LIMITS };
 
@@ -34,8 +33,7 @@ const docPage = async (): Promise<{ target: World; url: string }> => {
   await call(target, ["types_publish", { ...declaring(typeId, 8), ...type }]);
   const content = { kind: "type", typeId, typeVersion: 1 };
   await call(target, ["pages_publish", { ...publishing({ page: 1, baseVersion: 0, op: 1 }), content }]);
-  const shared = await call(target, ["pages_set_access", { opId: op(2), pageId: PAGE, access: "link-write" }]);
-  return { target, url: resultOf(TOOL_SCHEMAS.pages_set_access.result, shared).url };
+  return { target, url: await share(target) };
 };
 
 const overWay = async (way: LiveDoc["way"], ask: () => Promise<Answer>): Promise<Answer> => {
@@ -82,9 +80,6 @@ export const liveDoc = async (): Promise<LiveDoc> => {
   };
   return { session, way, ...agentOf(target), advance, reported };
 };
-
-/** A document as both a Store and an editor can have it, to compare them. */
-export const same = (from: Node | readonly Stored[]): unknown => blocksOf("type" in from ? from : docOf(from));
 
 /** Lets the person's edits reach the Store, and the Store's changes the person. */
 export const rest = async ({ advance, way }: LiveDoc): Promise<void> => {
