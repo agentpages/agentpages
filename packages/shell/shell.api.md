@@ -4,9 +4,119 @@
 
 ```ts
 
-import { Mounted } from '@agentpages/host';
+import { Answer } from '@agentpages/protocol';
+import { Capability } from '@agentpages/protocol';
+import { HostEvent } from '@agentpages/host';
+import { Link } from '@agentpages/host';
+import { McpUiPermissions } from '@agentpages/protocol';
+import { PageInfo } from '@agentpages/protocol';
+import { Thread } from '@agentpages/protocol';
 
-export { Mounted }
+// @public (undocumented)
+export interface CommentsScreen {
+    problem?: string;
+    shown: boolean;
+    start: Draft;
+    threads: ThreadScreen[];
+}
+
+// @public
+export const createShell: (ports: ShellPorts) => Shell;
+
+// @public
+export interface Draft {
+    problem?: string;
+    sending: boolean;
+    // (undocumented)
+    text: string;
+}
+
+// @public
+export interface Embedded {
+    close(): Promise<void>;
+    remove(): void;
+}
+
+// @public
+export interface Framed {
+    permissions: McpUiPermissions;
+    // (undocumented)
+    src: string;
+    // (undocumented)
+    title: string;
+    // (undocumented)
+    version: number;
+}
+
+// @public (undocumented)
+export interface Http {
+    // (undocumented)
+    fetch: typeof fetch;
+    onReach: (reached: boolean) => void;
+    origin: string;
+    timeoutMs: number;
+}
+
+// @public
+export const httpLink: (http: Http) => ShellLink;
+
+// @public
+export const mountShell: (document: Document) => void;
+
+// @public
+export type Notice = "opening" | "reconnecting" | "private" | "not-found" | "removed" | "unresponsive" | "failed";
+
+// @public
+interface Screen_2 {
+    // (undocumented)
+    notice?: Notice;
+    page?: Pick<PageInfo, "title" | "access"> & {
+        comments: CommentsScreen;
+    };
+}
+export { Screen_2 as Screen }
+
+// @public (undocumented)
+export interface Shell {
+    open: () => void;
+    reach: (reached: boolean) => void;
+    resolve: (threadId: string) => void;
+    send: (target: Target) => void;
+    toggleComments: () => void;
+    write: (target: Target, text: string) => void;
+}
+
+// @public
+export interface ShellLink extends Link {
+    open(request: {
+        url: string;
+        requestId: string;
+    }): Promise<Answer>;
+}
+
+// @public (undocumented)
+export interface ShellPorts {
+    capability: Capability;
+    embed: (framed: Framed, on: (event: HostEvent) => void) => Embedded;
+    id: () => string;
+    // (undocumented)
+    link: ShellLink;
+    now: () => number;
+    show: (screen: Screen_2) => void;
+    url: string;
+    wait: (ms: number) => Promise<void>;
+}
+
+// @public
+export type Target = string | null;
+
+// @public (undocumented)
+export interface ThreadScreen {
+    // (undocumented)
+    reply: Draft;
+    // (undocumented)
+    thread: Thread;
+}
 
 // (No @packageDocumentation comment for this package)
 
