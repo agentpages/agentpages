@@ -1,7 +1,7 @@
 import { type Answer, TOOL_SCHEMAS } from "@agentpages/protocol";
 import { createMemoryStorage } from "@agentpages/server";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import { type App, open, type OpenedView, type Options, type Secrets } from "agentpages";
+import { type App, open, type OpenedView, type Options, type Secrets, SESSION_SCHEME } from "agentpages";
 import { isObject } from "./json.ts";
 import { HTML, op, PAGE, resultOf, START } from "./store.ts";
 
@@ -49,16 +49,18 @@ export const post = (app: App, { path, body, headers = {}, to = ORIGIN }: Post):
   return app.fetch(new Request(`${to}${path}`, { method: "POST", headers: all, body: typeof body === "string" ? new TextEncoder().encode(body) : JSON.stringify(body) }));
 };
 
-/** A GET with no headers, or with the cookie of a browser. */
-export const get = (app: App, [url, cookie]: [string, string?]): Promise<Response> =>
-  app.fetch(new Request(url, { headers: cookie === undefined ? {} : { cookie } }));
+/** A GET, which may carry the `Authorization` of a browser. */
+export const get = (app: App, [url, authorization]: [string, string?]): Promise<Response> =>
+  app.fetch(new Request(url, { headers: authorization === undefined ? {} : { authorization } }));
 
-/** The cookie of whoever signs in with this token, as a browser sends it back. */
-export const signIn = async ({ app, options }: Server): Promise<string> => {
-  const { origin, secrets } = options;
-  const response = await post(app, { path: "/signin", body: { token: secrets.token }, to: origin, headers: { origin } });
-  return (response.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
+/** The session of whoever signs in with the token of a server. */
+export const sessionOf = async ({ app, options }: Server): Promise<string> => {
+  const body: unknown = await (await post(app, { path: "/signin", body: { token: options.secrets.token } })).json();
+  return String(isObject(body) ? body.session : undefined);
 };
+
+/** The `Authorization` of a signed-in browser. */
+export const signIn = async (server: Server): Promise<string> => `${SESSION_SCHEME} ${await sessionOf(server)}`;
 
 const isAnswer = (value: unknown): value is Answer => isObject(value) && ["result", "failure", "unknown-method"].includes(String(value.kind));
 
@@ -73,15 +75,15 @@ const isOpened = (value: unknown): value is OpenedView => isObject(value) && typ
 
 export interface Viewing {
   url: string;
-  /** The cookie of a signed-in viewer. */
-  cookie?: string;
+  /** The `Authorization` of a signed-in viewer. */
+  authorization?: string;
   /** The main origin of the deployment, when it is not `ORIGIN`. */
   to?: string;
 }
 
 /** What `/open` answers a viewer. */
-export const opening = async (app: App, { url, cookie = "", to = ORIGIN }: Viewing): Promise<Answer> =>
-  answerOf(await post(app, { path: "/open", body: { url, requestId: "request" }, headers: { cookie, origin: to }, to }));
+export const opening = async (app: App, { url, authorization = "", to = ORIGIN }: Viewing): Promise<Answer> =>
+  answerOf(await post(app, { path: "/open", body: { url, requestId: "request" }, headers: { authorization, origin: to }, to }));
 
 /** A page opened for a viewer who may read it. */
 export const opened = async (app: App, viewing: Viewing): Promise<OpenedView> => {

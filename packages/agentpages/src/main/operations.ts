@@ -3,7 +3,9 @@ import type { Store, Visitor } from "@agentpages/server";
 import * as v from "valibot";
 import { frameOrigin } from "../frame/origin.js";
 import type { Tickets } from "../frame/ticket.js";
+import { SESSION_SCHEME } from "../auth/session.js";
 import { browserPost } from "../http/post.js";
+import { refusal } from "../http/refusal.js";
 import type { Route } from "../http/site.js";
 import type { Opening } from "../open/page.js";
 
@@ -21,6 +23,8 @@ export interface OpenedView {
   permissions?: McpUiPermissions;
   /** Where the iframe loads the view from, for the next minute. */
   src: string;
+  /** Who the page was opened for. */
+  visitor: Visitor["kind"];
 }
 
 export interface OperationsContext {
@@ -29,7 +33,7 @@ export interface OperationsContext {
   tickets: Tickets;
   now: () => number;
   openPage: Opening;
-  visitorOf: (request: Request) => Promise<Visitor>;
+  visitorOf: (request: Request) => Promise<Visitor | undefined>;
 }
 
 const OpenSchema: v.GenericSchema<unknown, OpenRequest> = v.object({ url: v.string(), requestId: v.string() });
@@ -40,27 +44,42 @@ const ViewSchema = v.object({ method: v.string(), params: v.optional(v.unknown()
 
 const TICKET_MS = 60_000;
 
-const opens = ({ origin, tickets, now, openPage, visitorOf }: OperationsContext): Route["answer"] =>
-  browserPost(OpenSchema, async ({ url, requestId }, request) => {
+interface Operation<T> {
+  schema: v.GenericSchema<unknown, T>;
+  /** The `Answer` to the body a visitor posted. */
+  answer: (body: T, principal: Visitor) => Promise<unknown>;
+}
+
+/** Answers what the shell posts for a visitor. A proof that is wrong is refused: it never makes a visitor anonymous. */
+const operation = <T>({ visitorOf }: OperationsContext, { schema, answer }: Operation<T>): Route["answer"] =>
+  browserPost(schema, async (body, request) => {
     const visitor = await visitorOf(request);
+    return visitor === undefined ? refusal(401, { "www-authenticate": SESSION_SCHEME }) : Response.json(await answer(body, visitor));
+  });
+
+const opens =
+  ({ origin, tickets, now, openPage }: OperationsContext): Operation<OpenRequest>["answer"] =>
+  async ({ url, requestId }, visitor) => {
     const { answer, opened } = await openPage({ url, visitor, requestId });
-    if (opened === undefined) return Response.json(answer);
+    if (opened === undefined) return answer;
     const { page, type, view } = opened;
     const ticket = tickets.seal(page.pageId, { url, visitor, version: page.version, exp: now() + TICKET_MS });
     const src = `${frameOrigin(origin, page.pageId)}/frame/${ticket}`;
-    return Response.json({ kind: "result", result: { page, type, permissions: view.permissions, src } });
-  });
+    return { kind: "result", result: { page, type, permissions: view.permissions, src, visitor: visitor.kind } };
+  };
 
 /** What the shell asks for the viewer, by path. */
 export const operationsOf = (context: OperationsContext): Record<"open" | "host" | "view", Route["answer"]> => {
-  const { store, visitorOf } = context;
+  const { store } = context;
   return {
-    open: opens(context),
-    host: browserPost(HostSchema, async ({ operation, input, requestId }, request) =>
-      Response.json(await store.host({ operation, input, requestId, principal: await visitorOf(request) })),
-    ),
-    view: browserPost(ViewSchema, async ({ method, params, url, requestId }, request) =>
-      Response.json(await store.view({ method, params, url, requestId, principal: await visitorOf(request) })),
-    ),
+    open: operation(context, { schema: OpenSchema, answer: opens(context) }),
+    host: operation(context, {
+      schema: HostSchema,
+      answer: ({ operation: name, input, requestId }, principal) => store.host({ operation: name, input, requestId, principal }),
+    }),
+    view: operation(context, {
+      schema: ViewSchema,
+      answer: ({ method, params, url, requestId }, principal) => store.view({ method, params, url, requestId, principal }),
+    }),
   };
 };

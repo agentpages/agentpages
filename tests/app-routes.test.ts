@@ -63,9 +63,9 @@ const CASES = POSTS.flatMap(([path, body]) => REFUSALS.map(([what, changed, stat
 
 test.each(CASES)("[SEC-7] a POST to $path $what answers $status and reaches no Store", async ({ request, status }) => {
   const server = await started();
-  const cookie = await signIn(server);
+  const authorization = await signIn(server);
   const before = server.logs.length;
-  const response = await post(server.app, { ...request, headers: { cookie, ...request.headers } });
+  const response = await post(server.app, { ...request, headers: { authorization, ...request.headers } });
 
   expect(response.status).toBe(status);
   expect(response.headers.get("set-cookie")).toBeNull();
@@ -77,17 +77,17 @@ test("a POST of JSON with a charset is one of JSON", async () => {
   const { app } = await started();
   const response = await post(app, { path: "/signin", body: { token: ALICE.token }, headers: { "content-type": "application/json; charset=utf-8" } });
 
-  expect(response.status).toBe(204);
+  expect(response.status).toBe(200);
 });
 
-test("the shell knows its capability and whether its viewer is signed in, and nothing else", async () => {
+test("the shell knows its capability and nothing else", async () => {
   const { app, logs } = await started();
   const response = await get(app, [URL_OF_PAGE]);
   const html = await response.text();
 
   expect(response.status).toBe(200);
   expect(Object.fromEntries(response.headers)).toStrictEqual({ ...MAIN_HEADERS, "content-type": "text/html; charset=utf-8" });
-  expect(html).toContain('<html lang="en" data-visitor="anonymous">');
+  expect(html).toContain('<html lang="en"><head>');
   expect(html).toContain("<title>agentpages</title>");
   expect(html).toContain('<link rel="stylesheet" href="/assets/shell.css">');
   expect(html).toContain('<script type="application/json" id="deployment">{"capability":{"version":"0.1","limits":');
@@ -173,15 +173,17 @@ const isHttp = (record: unknown): record is HttpRecord => JSON.stringify(record)
 test("[REL-28] each HTTP request is one log record, of its route and with no secret", async () => {
   const server = await started();
   const url = await published(server, { access: "link-read" });
-  const cookie = await signIn(server);
-  const { src } = await opened(server.app, { url, cookie });
+  const before = server.logs.length;
+  const authorization = await signIn(server);
+  const { src } = await opened(server.app, { url, authorization });
   await get(server.app, [src]);
-  await get(server.app, [url, cookie]);
+  await get(server.app, [url]);
   await post(server.app, { path: "/host", body: { operation: "pages_heads", input: { url }, requestId: "request" } });
   const text = JSON.stringify(server.logs);
-  const secrets = [ALICE.token, ALICE.key, cookie.split("=")[1], url.split("/").at(-1), src.split("/").at(-1)];
+  const secrets = [ALICE.token, ALICE.key, authorization.split(" ")[1], url.split("/").at(-1), src.split("/").at(-1)];
 
-  expect(new Set(server.logs.filter(isHttp).map(({ route }) => route))).toStrictEqual(new Set(["mcp", "other", "open", "frame", "page", "host"]));
+  expect(new Set(server.logs.slice(0, before).filter(isHttp).map(({ route }) => route))).toStrictEqual(new Set(["mcp"]));
+  expect(server.logs.slice(before).filter(isHttp).map(({ route }) => route)).toStrictEqual(["other", "open", "frame", "page", "host"]);
   expect(server.logs.at(-1)).toStrictEqual({ at: new Date(START).toISOString(), source: "http", route: "host", status: 200, durationMs: 0 });
   expect(secrets.filter((secret) => text.includes(String(secret)))).toStrictEqual([]);
 });

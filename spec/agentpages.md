@@ -652,7 +652,7 @@ These rules bind a view. An agent's tool descriptions tell it to repeat a failed
 
 ### 7.7 Logging
 
-A Store and a host emit one log record for every request they handle. `[REL-24]` A host that is one deployment with its Store emits no record of its own for a request it passes to the Store.
+A Store and a host emit one log record for every request they handle. `[REL-24]` A host that is one deployment with its Store need emit no record of its own for a request it passes to the Store.
 
 ```ts
 interface LogRecord {

@@ -48,7 +48,7 @@ export const mainSite = ({ assets, authenticator, ...context }: MainContext): Si
           name: "page",
           method: "GET",
           path: /^\/p\/[^/]+\/[^/]+$/u,
-          answer: async (request) => htmlResponse(shellPage(store.capability, await visitorOf(request))),
+          answer: () => htmlResponse(shellPage(store.capability)),
         },
         ...assetRoutes(assets),
       ],

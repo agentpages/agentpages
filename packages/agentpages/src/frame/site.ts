@@ -41,7 +41,7 @@ const view = async ({ origin, tickets, now, openPage }: FrameContext, { pageId, 
 
 const FOLDER = "/frame/";
 
-/** What the origin of one page serves: its view, and nothing else. It never looks at a cookie. */
+/** What the origin of one page serves: its view, and nothing else. It never looks at a proof. */
 const frameSite = (context: FrameContext, pageId: string): Site => ({
   headers: {
     [CSP]: framePolicy(context.origin),

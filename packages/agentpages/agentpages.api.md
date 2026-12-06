@@ -40,7 +40,7 @@ export interface Assets {
 export interface Authenticator {
     agent(request: Request): Promise<Agent | undefined>;
     respond(request: Request): Promise<Response | undefined>;
-    visitor(request: Request): Promise<Visitor>;
+    visitor(request: Request): Promise<Visitor | undefined>;
 }
 
 // @public
@@ -70,6 +70,7 @@ export interface OpenedView {
     src: string;
     // (undocumented)
     type?: TypeInfo;
+    visitor: Visitor["kind"];
 }
 
 // @public
@@ -106,6 +107,12 @@ export interface Secrets {
 
 // @public
 export type SeededType = Omit<TypesPublishParams, "opId" | "baseVersion">;
+
+// @public
+export const SESSION_SCHEME = "Session";
+
+// @public
+export const SESSION_STORAGE_KEY = "agentpages.session";
 
 // @public
 export const tokenAuthenticator: (secrets: Secrets) => Authenticator;

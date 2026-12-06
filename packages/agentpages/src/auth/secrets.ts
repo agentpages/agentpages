@@ -21,7 +21,7 @@ const strong = (secret: string): string => {
 
 export const checked = ({ token, key, ...named }: Secrets): Secrets => ({ ...named, token: strong(token), key: strong(key) });
 
-type Purpose = "actor" | "session" | "ticket";
+type Purpose = "actor" | "ticket" | `session ${string}`;
 
 /** The 32 bytes that serve one purpose. Those of one purpose say nothing of the key or of another purpose. */
 export const derived = (key: string, purpose: Purpose): Buffer => createHmac("sha256", key).update(purpose).digest();

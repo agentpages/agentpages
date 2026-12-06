@@ -106,34 +106,34 @@ test("a frame whose Store does not answer is unavailable", async () => {
   expect((await get(broken.app, [src])).status).toBe(503);
 });
 
-test("[SEC-3] the authority of a frame is its ticket's, whatever cookie it is sent with", async () => {
+test("[SEC-3] the authority of a frame is its ticket's, whatever proof it is sent with", async () => {
   const { server, src, url } = await shown();
   await called(server, ["pages_set_access", { opId: op(50), pageId: PAGE, access: "private" }]);
-  const cookie = await signIn(server);
-  const anonymous = await get(server.app, [src, cookie]);
-  const owner = await get(server.app, [(await opened(server.app, { url, cookie })).src]);
+  const authorization = await signIn(server);
+  const anonymous = await get(server.app, [src, authorization]);
+  const owner = await get(server.app, [(await opened(server.app, { url, authorization })).src]);
 
   expect([anonymous.status, owner.status]).toStrictEqual([403, 200]);
 });
 
-test("[SEC-3] a ticket of one viewer is not one of another", async () => {
+test("[SEC-3] a ticket is a bearer address, which opens the page as the viewer it was made for", async () => {
   const alice = await started();
   const url = await published(alice);
   const bob = await started({ storage: alice.options.storage, secrets: BOB });
-  const { src } = await opened(alice.app, { url, cookie: await signIn(alice) });
+  const { src } = await opened(alice.app, { url, authorization: await signIn(alice) });
 
   expect((await get(bob.app, [src])).status).toBe(200);
-  await expect(opening(bob.app, { url, cookie: await signIn(bob) })).resolves.toMatchObject({ failure: { error: "Forbidden" } });
+  await expect(opening(bob.app, { url, authorization: await signIn(bob) })).resolves.toMatchObject({ failure: { error: "Forbidden" } });
 });
 
 test.each(["/", "/frame", "/frame/", "/frame/a/b", "/x/frame/a", "/frame/a.b", "/open", "/host", "/view", "/mcp", "/signin", "/assets/shell.js", "/p/a/b"])(
   "[SEC-3] the origin of a page serves nothing but its view: not %s",
   async (path) => {
     const server = await started();
-    const cookie = await signIn(server);
+    const authorization = await signIn(server);
     const responses = [
-      await get(server.app, [`${FRAME}${path}`, cookie]),
-      await post(server.app, { path, body: { token: ALICE.token }, to: FRAME, headers: { cookie, origin: FRAME, authorization: `Bearer ${ALICE.token}` } }),
+      await get(server.app, [`${FRAME}${path}`, authorization]),
+      await post(server.app, { path, body: { token: ALICE.token }, to: FRAME, headers: { origin: FRAME, authorization } }),
     ];
 
     expect(responses.map(({ status }) => status)).toStrictEqual([404, 404]);
@@ -162,7 +162,7 @@ const unsealed = (src: string): unknown => {
 
 test("[SEC-3] only the key of the server opens a ticket, which names its page and its viewer", async () => {
   const { server, src, url } = await shown();
-  const owned = await opened(server.app, { url, cookie: await signIn(server) });
+  const owned = await opened(server.app, { url, authorization: await signIn(server) });
   const ticket = { url, version: 1, exp: START + 60_000 };
 
   expect(unsealed(src)).toStrictEqual({ ...ticket, visitor: { kind: "anonymous" } });
@@ -172,17 +172,17 @@ test("[SEC-3] only the key of the server opens a ticket, which names its page an
 test("[SEC-3] nothing a frame is given has the token, the session, the key, the subject or the secret of the link", async () => {
   const server = await started();
   const url = await published(server);
-  const cookie = await signIn(server);
-  const { src } = await opened(server.app, { url, cookie });
+  const authorization = await signIn(server);
+  const { src } = await opened(server.app, { url, authorization });
   const ticket = src.slice(`${FRAME}/frame/`.length);
   const told = [
     src,
     Buffer.from(ticket, "base64url").toString("latin1"),
-    await textOf(await get(server.app, [src, cookie])),
-    await textOf(await get(server.app, [`${src}x`, cookie])),
-    await textOf(await post(server.app, { path: "/open", body: { url, requestId: "r" }, headers: { origin: FRAME, cookie } })),
+    await textOf(await get(server.app, [src, authorization])),
+    await textOf(await get(server.app, [`${src}x`, authorization])),
+    await textOf(await post(server.app, { path: "/open", body: { url, requestId: "r" }, headers: { origin: FRAME, authorization } })),
   ].join("\n");
-  const secrets = [ALICE.token, ALICE.key, cookie.replace("agentpages=", ""), "alice", "Alice", String(url.split("/").at(-1))];
+  const secrets = [ALICE.token, ALICE.key, authorization.replace("Session ", ""), "alice", "Alice", String(url.split("/").at(-1))];
 
   expect(secrets.filter((secret) => told.includes(secret))).toStrictEqual([]);
   expect(told).toContain(HTML.replaceAll('"', String.raw`"`));
@@ -193,7 +193,7 @@ test("[HOST-3] [SEC-6] a typed page runs under the headers of any page, from the
   const content = { html: "<p>deck", csp: { connectDomains: ["https://api.test"] }, permissions: { camera: {} } };
   await called(server, ["types_publish", { ...declaring("deck", 8), content }]);
   const url = await published(server, { content: { kind: "type", typeId: "deck", typeVersion: 1 } });
-  const view = await opened(server.app, { url, cookie: await signIn(server) });
+  const view = await opened(server.app, { url, authorization: await signIn(server) });
   const response = await get(server.app, [view.src]);
 
   expect(view).toStrictEqual({
@@ -201,6 +201,7 @@ test("[HOST-3] [SEC-6] a typed page runs under the headers of any page, from the
     type: expect.objectContaining({ typeId: "deck", version: 1 }) as unknown,
     permissions: { camera: {} },
     src: expect.any(String) as unknown,
+    visitor: "viewer",
   });
   expect(Object.fromEntries(response.headers)).toStrictEqual({
     ...HTML_HEADERS,
@@ -215,5 +216,5 @@ test("an html page has no type, and the shell gets neither its html nor its poli
   const response = await post(server.app, { path: "/open", body: { url, requestId: "request" } });
   const answer = await answerOf(response);
 
-  expect(answer).toStrictEqual({ kind: "result", result: { page: expect.any(Object) as unknown, src: expect.any(String) as unknown } });
+  expect(answer).toStrictEqual({ kind: "result", result: { page: expect.any(Object) as unknown, src: expect.any(String) as unknown, visitor: "anonymous" } });
 });

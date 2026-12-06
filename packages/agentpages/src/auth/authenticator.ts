@@ -4,8 +4,8 @@ import type { Agent, Visitor } from "@agentpages/server";
 export interface Authenticator {
   /** The agent a request to `/mcp` is from. Undefined when it proves none. */
   agent(request: Request): Promise<Agent | undefined>;
-  /** The viewer a browser request is from. Anonymous without valid proof. */
-  visitor(request: Request): Promise<Visitor>;
+  /** The viewer a browser request is from. Anonymous without proof, and undefined when the proof is wrong. */
+  visitor(request: Request): Promise<Visitor | undefined>;
   /** Answers a request to a path the authenticator owns, such as `/signin`. Only the main origin asks it. */
   respond(request: Request): Promise<Response | undefined>;
 }
@@ -20,7 +20,7 @@ export const namespaced = (authenticator: Authenticator): Authenticator => ({
   },
   visitor: async (request) => {
     const principal = await authenticator.visitor(request);
-    return principal.kind === "viewer" ? asUser(principal) : principal;
+    return principal?.kind === "viewer" ? asUser(principal) : principal;
   },
   respond: (request) => authenticator.respond(request),
 });

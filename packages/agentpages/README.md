@@ -17,7 +17,8 @@ const response = await app.fetch(request);
 | At | What | For whom |
 |---|---|---|
 | `POST /mcp` | MCP, over [@agentpages/mcp](../mcp/README.md) | An agent with the token |
-| `/signin` | Exchanges the token for a cookie | A browser |
+| `GET /signin` | The page that signs a browser in | A browser |
+| `POST /signin` | Answers `{ token }` with `{ session }`, or 401 | The sign-in page |
 | `GET /p/{pageId}/{secret}` | The shell around a page | A browser |
 | `GET /assets/…` | The code of the shell | A browser |
 | `POST /open`, `/host`, `/view` | What the shell asks of the Store, as an `Answer` | A browser on the main origin |
@@ -27,10 +28,11 @@ Any other host is refused with 403.
 
 ## Security
 
-- **Origins.** A page runs on an origin of its own, `{pageId}.{host}`. The cookie belongs to the main origin alone, and a POST for a viewer must come from it.
+- **Origins.** A page runs on an origin of its own, `{pageId}.{host}`. A POST for a viewer must come from the main origin.
+- **The session.** The server sets no cookie: a browser sends those to every port of `localhost`. The sign-in page keeps the session in `localStorage` as `agentpages.session`, which only the main origin reads. The shell sends it as `Authorization: Session <session>`. Without the header a viewer is anonymous, and a header that is wrong is refused with 401. Another token ends every session and leaves the ids of viewers as they are.
 - **The ticket.** `/open` answers the address of the view, which holds a ticket. The link and the viewer are sealed in it with AES-256-GCM, so the page learns neither. It lasts a minute, for one version of one page, and access is checked again when it is used.
 - **The policy.** A view gets the content security policy MCP Apps builds from its `csp`. A source that is not a plain scheme, host and port is left out, and so is one that covers the deployment.
-- **Who is who.** An `Authenticator` says which person a request is from. `tokenAuthenticator` knows one person, as an agent by the token and as a viewer by the cookie, so they read and write in a browser what their agent published.
+- **Who is who.** An `Authenticator` says which person a request is from. `tokenAuthenticator` knows one person, as an agent by the token and as a viewer by the session, so they read and write in a browser what their agent published.
 - **Logs.** The logger gets every record of the Store, and one `HttpRecord` for each HTTP request, which names the route and never the path.
 
 ## Where things are

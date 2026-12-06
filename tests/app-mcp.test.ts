@@ -1,6 +1,6 @@
 import { CapabilitySchema, EXTENSION_ID, TOOL_SCHEMAS } from "@agentpages/protocol";
 import { expect, test } from "vitest";
-import { agentOf, ALICE, get, opened, ORIGIN, post, published, type Revision, signIn, started } from "./support/app.ts";
+import { agentOf, ALICE, get, opened, ORIGIN, post, published, type Revision, sessionOf, signIn, started } from "./support/app.ts";
 import { isObject } from "./support/json.ts";
 import { jsonExamples } from "./support/spec.ts";
 import { HTML, PAGE, publishing, resultOf } from "./support/store.ts";
@@ -19,7 +19,7 @@ test.each(REVISIONS)("[EXT-1] [ACCESS-3] an agent of MCP %s publishes a page, an
   const agent = await agentOf(server, revision);
   const answer = await agent.callTool({ name: "pages_publish", arguments: publishing({ page: 1, baseVersion: 0, op: 1 }) });
   const { url } = resultOf(TOOL_SCHEMAS.pages_publish.result, { kind: "result", result: answer.structuredContent });
-  const view = await opened(server.app, { url, cookie: await signIn(server) });
+  const view = await opened(server.app, { url, authorization: await signIn(server) });
   const frame = await get(server.app, [view.src]);
 
   expect(agent.getNegotiatedProtocolVersion()).toBe(revision);
@@ -43,6 +43,7 @@ test.each([
   ["another scheme", `Basic ${ALICE.token}`],
   ["a scheme that ends the same", `Not Bearer ${ALICE.token}`],
   ["an empty token", "Bearer "],
+  ["the token in capitals", `Bearer ${ALICE.token.toUpperCase()}`],
 ])("a request to /mcp with %s as its proof is refused with 401", async (_, authorization) => {
   const { app } = await started();
   const response = await post(app, { path: "/mcp", body: LIST, headers: { ...AUTHORIZED, authorization } });
@@ -52,12 +53,12 @@ test.each([
   await expect(response.text()).resolves.toBe("");
 });
 
-test("[SEC-3] the cookie of a viewer is no proof to /mcp", async () => {
+test("[SEC-3] the session of a viewer is no proof to /mcp", async () => {
   const server = await started();
-  const cookie = await signIn(server);
+  const session = await sessionOf(server);
   const responses = [
-    await post(server.app, { path: "/mcp", body: LIST, headers: { ...AUTHORIZED, authorization: "", cookie } }),
-    await post(server.app, { path: "/mcp", body: LIST, headers: { ...AUTHORIZED, authorization: `Bearer ${cookie.replace("agentpages=", "")}` } }),
+    await post(server.app, { path: "/mcp", body: LIST, headers: { ...AUTHORIZED, authorization: `Session ${session}` } }),
+    await post(server.app, { path: "/mcp", body: LIST, headers: { ...AUTHORIZED, authorization: `Bearer ${session}` } }),
   ];
 
   expect(responses.map(({ status }) => status)).toStrictEqual([401, 401]);
@@ -77,6 +78,13 @@ test.each([
   expect(response.status).toBe(status);
 });
 
+test.each(["bearer", "BEARER", "bEaReR"])("the scheme %s is one of a bearer token", async (scheme) => {
+  const { app } = await started();
+  const response = await post(app, { path: "/mcp", body: LIST, headers: { ...AUTHORIZED, authorization: `${scheme} ${ALICE.token}` } });
+
+  expect(response.status).toBe(200);
+});
+
 const megabytes = (bytes: number): ReadableStream<Uint8Array> => {
   let left = bytes;
   return new ReadableStream({
@@ -89,37 +97,49 @@ const megabytes = (bytes: number): ReadableStream<Uint8Array> => {
   });
 };
 
-const JSON_BODY = new TextEncoder().encode(JSON.stringify(LIST));
+/** The methods the Store was asked. */
+const methodsIn = (logs: unknown[]): unknown[] => logs.filter(isObject).flatMap(({ method }) => (method === undefined ? [] : [method]));
 
-const large = (path: string, bytes: number): Request => {
-  const padding = megabytes(bytes - JSON_BODY.length);
-  const body = new ReadableStream<Uint8Array>({
-    start: async (controller) => {
-      controller.enqueue(JSON_BODY);
-      await padding.pipeTo(
-        new WritableStream({
-          write: (chunk) => {
-            controller.enqueue(chunk);
-          },
-        }),
-      );
-      controller.close();
+interface Large {
+  path: string;
+  body: unknown;
+  bytes: number;
+}
+
+/** A POST of `body`, padded to `bytes`, that claims to be short. */
+const large = ({ path, body, bytes }: Large): Request => {
+  const json = new TextEncoder().encode(JSON.stringify(body));
+  const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>({
+    start: (controller) => {
+      controller.enqueue(json);
     },
   });
-  const init = { method: "POST", body, duplex: "half", headers: { ...AUTHORIZED, origin: ORIGIN, "content-type": "application/json" } };
+  const piped = megabytes(bytes - json.length).pipeTo(writable);
+  piped.catch(String);
+  const headers = { ...(path === "/mcp" ? AUTHORIZED : {}), origin: ORIGIN, "content-type": "application/json", "content-length": "1" };
+  const init = { method: "POST", body: readable, duplex: "half", headers };
   return new Request(`${ORIGIN}${path}`, init);
 };
 
-test.each([
-  ["/mcp", 200],
-  ["/host", 400],
-  ["/signin", 400],
-])("[STORE-6] a body of more than maxRequestBytes to %s answers 413, whatever length it claims, and reaches no Store", async (path, status) => {
-  const { app, logs } = await started();
-  const responses = [await app.fetch(large(path, maxRequestBytes)), await app.fetch(large(path, maxRequestBytes + 1))];
+const CALL = { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "pages_list", arguments: {} } };
 
-  expect(responses.map((response) => response.status)).toStrictEqual([status, 413]);
-  expect(logs.filter((record) => JSON.stringify(record).includes("requestId"))).toStrictEqual([]);
+const AT = { url: `${ORIGIN}/p/${PAGE}/secret`, requestId: "request" };
+
+test.each([
+  { path: "/mcp", body: CALL, methods: ["pages_list"] },
+  { path: "/open", body: AT, methods: ["pages_open"] },
+  { path: "/host", body: { operation: "pages_heads", input: AT, requestId: "request" }, methods: ["pages_heads"] },
+  { path: "/view", body: { method: "agentpages/identity/get", params: {}, ...AT }, methods: ["agentpages/identity/get"] },
+  { path: "/signin", body: { token: ALICE.token }, methods: [] },
+])("[STORE-6] a body of more than maxRequestBytes to $path answers 413, whatever length it claims, and reaches no Store", async ({ path, body, methods }) => {
+  const { app, logs } = await started();
+  const largest = await app.fetch(large({ path, body, bytes: maxRequestBytes }));
+  await largest.text();
+  const reached = methodsIn(logs);
+  const refused = await app.fetch(large({ path, body, bytes: maxRequestBytes + 1 }));
+
+  expect([largest.status, refused.status]).toStrictEqual([200, 413]);
+  expect([reached, methodsIn(logs)]).toStrictEqual([methods, methods]);
 });
 
 test("[STORE-6] a html of maxHtmlBytes is within maxRequestBytes", async () => {
