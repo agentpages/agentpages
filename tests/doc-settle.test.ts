@@ -62,6 +62,12 @@ test("a block placed by another client with the index of a sibling keeps it when
   expect([put, idsIn(after), blocksOf(after)[2]?.data.index]).toStrictEqual([["bb"], ["a", "b", "bb", "c", "d"], "b1"]);
 });
 
+test("new blocks whose index does not fit get another one, and the siblings they are put before keep theirs", () => {
+  const { put, after } = touched(LIST, (transform) => transform.insert(0, [schema.node("divider"), nodeOf(paragraph("other", [null, "a5"]), 0)]));
+
+  expect([put, idsIn(after)]).toStrictEqual([["fresh-1", "other"], ["fresh-1", "other", "a", "b", "c", "d"]]);
+});
+
 test("[TREE-3] a block inserted between siblings that share an index gives the later ones a new one, below the next", () => {
   const blocks = [paragraph("a", [null, "a"]), paragraph("b", [null, "m"]), paragraph("c", [null, "m"]), paragraph("d", [null, "n"])];
   const { put, after } = touched(blocks, (transform) => transform.insert(before(transform.doc, 2), schema.node("divider")));
