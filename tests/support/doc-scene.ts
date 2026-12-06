@@ -9,7 +9,7 @@ import { inTurn } from "./store.ts";
 
 /**
  * A person and an agent who write the same page, and what must be left of it. Each of them puts a mark in the text
- * whenever they write: `p1;` is the person's, `a2;` the agent's.
+ * whenever they write: `p1;` is the person's, `a2;` the agent's. A mark is noted with the id of its block: `one p1;`.
  */
 export interface Scene extends LiveDoc {
   marks: number;
@@ -17,12 +17,13 @@ export interface Scene extends LiveDoc {
   typed: Set<string>;
   /** The marks of the person's that the agent removed. When undo shows one again, the person did not type it. */
   taken: Set<string>;
-  /** The marks the agent wrote that nobody removed or typed over, each with the id of its block. */
-  written: Map<string, string>;
-  /** The ids of the blocks the agent deleted, and the person had not changed. */
+  /** The marks the agent wrote that nobody removed or typed over. */
+  written: Set<string>;
+  /** The ids of the blocks the agent deleted while everything was saved, and the person did not change since. */
   gone: Set<string>;
   /** The blocks in which the cursor moved by itself. */
   jumps: string[];
+  saved: boolean;
   /** Whether the person is editing right now. */
   editing: boolean;
 }
@@ -31,8 +32,11 @@ export interface Scene extends LiveDoc {
 const textsIn = (doc: Node): Map<string, string> =>
   new Map(blocksOf(doc).map(({ id, data }) => [id, JSON.stringify({ ...data, parent: null, index: "" })]));
 
+/** The marks in each block of a document, as `<id> <mark>`. */
 const marksIn = (doc: Node, who: "p" | "a"): Set<string> =>
-  new Set([...textsIn(doc).values()].join(" ").match(new RegExp(`${who}\\d+;`, "gu")));
+  new Set([...textsIn(doc)].flatMap(([id, text]) => (text.match(new RegExp(`${who}\\d+;`, "gu")) ?? []).map((mark) => `${id} ${mark}`)));
+
+const blockOf = (mark: string): string | undefined => mark.split(" ")[0];
 
 const lost = (was: Set<string>, now: Set<string>): string[] => [...was].filter((one) => !now.has(one));
 
@@ -51,7 +55,7 @@ const newMark = (scene: Scene, who: "p" | "a"): string => {
 const noteEdit = (scene: Scene, [was, now]: [Node, Node]): void => {
   const [old, texts, oldMarks] = [textsIn(was), textsIn(now), marksIn(was, "a")];
   const changed = [...texts].filter(([id, text]) => old.get(id) !== text).map(([id]) => id);
-  const unseen = [...scene.written].filter(([mark, id]) => changed.includes(id) && !oldMarks.has(mark)).map(([mark]) => mark);
+  const unseen = [...scene.written].filter((mark) => changed.some((id) => id === blockOf(mark)) && !oldMarks.has(mark));
   forget(scene.typed, lost(marksIn(was, "p"), marksIn(now, "p")));
   lost(marksIn(now, "p"), new Set([...marksIn(was, "p"), ...scene.taken])).forEach((mark) => scene.typed.add(mark));
   forget(scene.written, [...lost(oldMarks, marksIn(now, "a")), ...unseen]);
@@ -86,11 +90,11 @@ const commit = async (scene: Scene, ops: object[]): Promise<boolean> => {
   const old = docOf(await scene.read());
   const isTaken = await scene.write(ops);
   const now = docOf(await scene.read());
-  const [left, shown] = [textsIn(now), textsIn(scene.session.editor().doc)];
+  const left = textsIn(now);
   lost(marksIn(old, "p"), marksIn(now, "p")).forEach((mark) => scene.taken.add(mark));
   forget(scene.typed, [...scene.taken]);
   forget(scene.written, lost(marksIn(old, "a"), marksIn(now, "a")));
-  [...textsIn(old)].filter(([id, text]) => !left.has(id) && shown.get(id) === text).forEach(([id]) => scene.gone.add(id));
+  if (scene.saved) [...textsIn(old).keys()].filter((id) => !left.has(id)).forEach((id) => scene.gone.add(id));
   return isTaken;
 };
 
@@ -112,13 +116,13 @@ const rewrite = async ({ scene, documents, target: { id, data } }: Aim): Promise
   const mark = newMark(scene, "a");
   const isClean = textsIn(scene.session.editor().doc).get(id) === textsIn(docOf(documents)).get(id);
   const isTaken = await commit(scene, [put(id, paragraph({ parent: data.parent, index: data.index }, mark))]);
-  if (isTaken && isClean) scene.written.set(mark, id);
+  if (isTaken && isClean) scene.written.add(`${id} ${mark}`);
 };
 
 const add = async ({ scene, place }: Aim): Promise<void> => {
   const mark = newMark(scene, "a");
   const id = `agent-${mark.slice(0, -1)}`;
-  if (await commit(scene, [put(id, paragraph(place, mark))])) scene.written.set(mark, id);
+  if (await commit(scene, [put(id, paragraph(place, mark))])) scene.written.add(`${id} ${mark}`);
 };
 
 const move = ({ scene, target, place }: Aim): Promise<unknown> => commit(scene, [put(target.id, { ...target.data, ...place })]);
@@ -200,9 +204,10 @@ const cursorOf = ({ doc, selection: { $head } }: EditorState): Cursor => {
   return { id, offset: $head.parentOffset, text: textsIn(doc).get(id) };
 };
 
-const watchCursor = (scene: Scene): void => {
+const watchEditor = (scene: Scene): void => {
   let was = cursorOf(scene.session.editor());
-  scene.session.watch((editor) => {
+  scene.session.watch((editor, status) => {
+    scene.saved = status.saved;
     const now = cursorOf(editor);
     const stayed = was.text !== undefined && textsIn(editor.doc).get(was.id) === was.text;
     if (stayed && !scene.editing && JSON.stringify(was) !== JSON.stringify(now)) scene.jumps.push(was.id);
@@ -219,9 +224,9 @@ const START = [
 /** A scene in which all of it happened, and then everything came to rest. */
 export const played = async (all: Happening[]): Promise<Scene> => {
   const live = await liveDoc();
-  const noted = { typed: new Set<string>(), taken: new Set<string>(), written: new Map<string, string>(), gone: new Set<string>() };
-  const scene: Scene = { ...live, ...noted, marks: 0, jumps: [], editing: false };
-  watchCursor(scene);
+  const noted = { typed: new Set<string>(), taken: new Set<string>(), written: new Set<string>(), gone: new Set<string>() };
+  const scene: Scene = { ...live, ...noted, marks: 0, jumps: [], editing: false, saved: false };
+  watchEditor(scene);
   await scene.write(START);
   await rest(scene);
   await inTurn(all, (one) => happen(scene, one));
@@ -236,7 +241,7 @@ export const wrongs = async ({ typed, written, gone, jumps, session, reported, r
   return {
     differs: JSON.stringify(blocksOf(doc)) === JSON.stringify(blocksOf(session.editor().doc)) ? [] : [blocksOf(doc), blocksOf(session.editor().doc)],
     lostOfPerson: lost(typed, marksIn(doc, "p")),
-    lostOfAgent: lost(new Set(written.keys()), marksIn(doc, "a")),
+    lostOfAgent: lost(written, marksIn(doc, "a")),
     undeleted: documents.map(({ id }) => id).filter((id) => gone.has(id)),
     jumps,
     reported,
