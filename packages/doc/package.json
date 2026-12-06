@@ -27,9 +27,13 @@
   "dependencies": {
     "@agentpages/client": "workspace:^",
     "@agentpages/protocol": "workspace:^",
+    "prosemirror-commands": "^1.7.2",
     "prosemirror-history": "^1.5.3",
+    "prosemirror-inputrules": "^1.7.0",
+    "prosemirror-keymap": "^1.2.3",
     "prosemirror-model": "^1.25.13",
     "prosemirror-state": "^1.4.4",
-    "prosemirror-transform": "^1.12.8"
+    "prosemirror-transform": "^1.12.8",
+    "prosemirror-view": "^1.44.1"
   }
 }
