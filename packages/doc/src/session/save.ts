@@ -29,6 +29,7 @@ const fail = (run: Run, { fault, ops }: { fault: Fault; ops: Op[] }): void => {
   if (isLockedOut(fault)) run.readOnly = true;
   else if (needsReading(fault) && run.conflicts < MAX_CONFLICTS) {
     run.conflicts += 1;
+    run.ready = false;
     refollow(run, arm);
   } else narrow(run, ops);
 };

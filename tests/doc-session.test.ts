@@ -33,9 +33,10 @@ test("opening an empty page writes nothing, and neither does moving the cursor i
   const bench = reading([]);
   const { tr } = bench.session.editor();
   bench.session.dispatch(tr.setSelection(TextSelection.create(tr.doc, 1)));
+  const status = bench.status();
 
   expect(saving(bench)).toStrictEqual([]);
-  expect(bench.status()).toStrictEqual(SAVED);
+  expect([status, bench.status()]).toStrictEqual([SAVED, SAVED]);
   expect(shown(bench)).toStrictEqual([": "]);
 });
 
@@ -220,7 +221,7 @@ test("a watcher is told at once, and of every change until it is cancelled", () 
 test("closing sends what is unsaved and then nothing more happens", async () => {
   const bench = reading([A]);
   typeIn(bench, ["a", "1"]);
-  write(bench, paragraph("a", [null, "a1V"]));
+  write(bench, { id: "a", data: { ...A.data, content: [{ text: "theirs" }] } });
   const heard: unknown[] = [];
   bench.session.watch((_editor, status) => {
     heard.push(status);

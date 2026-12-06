@@ -1,20 +1,17 @@
 import { history } from "prosemirror-history";
-import { EditorState } from "prosemirror-state";
+import { EditorState, type Transaction } from "prosemirror-state";
 import { docOf } from "../model/blocks.js";
-import { editingPlugin } from "./editing.js";
+import { edited } from "./editing.js";
 import { refollow } from "./follow.js";
 import { announce, type Run, statusOf } from "./run.js";
 import { arm, save } from "./save.js";
 import type { DocPorts, DocSession } from "./types.js";
 
 const newRun = (ports: DocPorts): Run => {
-  const own = new Set<string>();
-  const { ids, random, plugins, limits } = ports;
-  const editing = editingPlugin({ ids, random, own, maxTreeDepth: limits.maxTreeDepth });
   const base = docOf([]);
   return {
     ports,
-    editor: EditorState.create({ doc: base, plugins: [history(), editing, ...plugins] }),
+    editor: EditorState.create({ doc: base, plugins: [history(), ...ports.plugins] }),
     base,
     documents: new Map(),
     ready: false,
@@ -25,15 +22,22 @@ const newRun = (ports: DocPorts): Run => {
     sending: false,
     unlanded: undefined,
     refused: new Map(),
-    batch: limits.maxOpsPerCommit,
+    batch: ports.limits.maxOpsPerCommit,
     conflicts: 0,
-    own,
+    own: new Set(),
     notice: undefined,
     watchers: new Set(),
     unfollow: () => {},
     unarm: undefined,
     keepNotice: () => {},
   };
+};
+
+const edit = (run: Run, transaction: Transaction): void => {
+  if (run.readOnly) return;
+  run.editor = edited(run, transaction);
+  run.saved = false;
+  arm(run);
 };
 
 const close = (run: Run): void => {
@@ -52,12 +56,8 @@ export const createDocSession = (ports: DocPorts): DocSession => {
   return {
     editor: () => run.editor,
     dispatch: (transaction) => {
-      if (run.readOnly && transaction.docChanged) return;
-      run.editor = run.editor.apply(transaction);
-      if (transaction.docChanged) {
-        run.saved = false;
-        arm(run);
-      }
+      if (transaction.docChanged) edit(run, transaction);
+      else run.editor = run.editor.apply(transaction);
       announce(run);
     },
     watch: (listen) => {

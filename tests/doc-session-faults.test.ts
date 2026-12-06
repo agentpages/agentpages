@@ -3,7 +3,7 @@ import type { ErrorName } from "@agentpages/protocol";
 import { expect, test } from "vitest";
 import { paragraph } from "./support/doc.ts";
 import {
-  A, accept, B, type Bench, editBlock, fail, failWith, land, list, pasteAfter, reading, removeBlock, saved, saving, setDepth, shown, typeIn, typeInAll, write, writeUnseen,
+  A, accept, B, type Bench, commits, editBlock, fail, failWith, land, list, pasteAfter, reading, removeBlock, saved, saving, setDepth, shown, typeIn, typeInAll, write, writeUnseen,
 } from "./support/doc-session.ts";
 import { inTurn } from "./support/store.ts";
 
@@ -198,6 +198,21 @@ test("nothing is deleted while a block is refused: its text may be what it got f
 
   expect(sent).toStrictEqual([["put a@1 ab", "delete b@1"], ["put a@1 ab"]]);
   expect([...bench.store.keys()]).toStrictEqual(["a"]);
+});
+
+test("refused blocks are sent again one at a time", async () => {
+  const bench = reading([A, B]);
+  typeIn(bench, ["a", "x".repeat(1000)]);
+  typeIn(bench, ["b", "x".repeat(1000)]);
+  saving(bench);
+  const { refused } = bench.status();
+  ["a", "b"].forEach((id) => {
+    editBlock([bench, id], ({ tr, pos }) => tr.delete(pos + 2, pos + 1002));
+    typeIn(bench, [id, "!"]);
+  });
+
+  expect(refused).toStrictEqual(["a", "b"]);
+  expect(await commits(bench)).toStrictEqual([["put a@1 a!"], ["put b@1 b!"]]);
 });
 
 test("a deletion the Store refuses is tried again", async () => {

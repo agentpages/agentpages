@@ -57,6 +57,10 @@ const CASES: Record<string, Case> = {
     edit: (bench) => { setDepth(bench, ["d", 0]); }, write: [movedTo(D, ["a", "a1"])],
     shown: ["a: a", "b: b", "  c: c", "d: d"], sent: ["put d@2 d"],
   },
+  "a block that the person put before its sibling stays there": {
+    edit: (bench) => { editBlock([bench, "d"], ({ tr, pos, node }) => tr.delete(pos, pos + node.nodeSize).insert(6, node)); }, write: [saying(C, "theirs")],
+    shown: ["a: a", "b: b", "  d: d", "  c: theirs"], sent: ["put d@1 d"],
+  },
   "a block with unsaved text outlives its deletion, and the person is told": {
     edit: typed("a"), write: ["a"],
     shown: ["a: a!", "b: b", "  c: c", "  d: d"], sent: ["put a@0 a!"], notice: "kept-yours",
@@ -149,6 +153,7 @@ test("part of a commit that another wrote is not the commit", () => {
   typeInAll(bench, ["a", "b"]);
   saving(bench);
   undone(bench);
+  undone(bench);
   write(bench, saying(A, "a!"));
 
   expect(shown(bench)[0]).toBe("a: a!");
@@ -186,6 +191,15 @@ test("a selection stays on its text when the blocks trade places", () => {
 
   expect(shown(bench)).toStrictEqual(["b: second", "  c: c", "a: first"]);
   expect([doc.resolve(selection.anchor).parent.textContent, selection.$anchor.parentOffset, cursor(bench)]).toStrictEqual(["first", 1, "b@3"]);
+});
+
+test.each<[string, [number, number]]>([["end", [2, 11]], ["start", [11, 2]]])("a selection whose %s is in a block that goes becomes a cursor at its other end", (_what, ends) => {
+  const bench = reading(WORDS);
+  putCursor(bench, ends);
+  write(bench, "b", "c");
+  const { from, to } = bench.session.editor().selection;
+
+  expect([from, to]).toStrictEqual([2, 2]);
 });
 
 test.each<[string, Written[]]>([

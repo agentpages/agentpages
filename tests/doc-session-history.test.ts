@@ -8,7 +8,14 @@ const B = paragraph("b", [null, "a3"]);
 /** An index between two blocks that are next to each other. */
 const between = ({ session }: Bench, id: string): string => `${String(session.editor().doc.children.find(({ attrs }) => attrs.id === id)?.attrs.index)}V`;
 
-const at = (bench: Bench, id: string): [null, string] => [null, between(bench, id)];
+/** A page on which a person pasted two blocks, and another put one between them. */
+const shared = async (): Promise<Bench> => {
+  const bench = reading([A, B]);
+  pasteAfter(bench, ["a", "x", "y"]);
+  await saved(bench);
+  write(bench, paragraph("theirs", [null, between(bench, "new-1")]));
+  return bench;
+};
 
 test("undo takes back the person's edit and leaves what another wrote before and after it", async () => {
   const bench = reading([A, B]);
@@ -32,10 +39,7 @@ test("undo does not touch a block that another wrote in since", async () => {
 });
 
 test("undo of several new blocks leaves the one that another put between them, and redo brings them back around it", async () => {
-  const bench = reading([A, B]);
-  pasteAfter(bench, ["a", "x", "y"]);
-  await saved(bench);
-  write(bench, paragraph("theirs", at(bench, "new-1")));
+  const bench = await shared();
   const all = shown(bench);
   undone(bench);
   const left = shown(bench);
@@ -49,14 +53,28 @@ test("undo of several new blocks leaves the one that another put between them, a
   expect(shown(bench)).toContain("theirs: theirs");
 });
 
-test.each([["wrote in", "new-1", "theirs"], ["moved", "new-3", "x"]])("undo of several new blocks leaves the one of them that another %s", async (...[, place, text]) => {
+const indexOf = (bench: Bench, id: string): string => String(bench.store.get(id)?.data.index);
+
+test.each<[string, { at: (bench: Bench) => string; text: string }]>([
+  ["wrote in", { at: (bench) => indexOf(bench, "new-1"), text: "theirs" }],
+  ["moved", { at: (bench) => between(bench, "new-3"), text: "w" }],
+])("undo of several new blocks leaves the one of them that another %s", async (_what, { at: placed, text }) => {
   const bench = reading([A, B]);
-  pasteAfter(bench, ["a", "x", "y", "z"]);
+  pasteAfter(bench, ["a", "w", "x", "y", "z"]);
   await saved(bench);
-  write(bench, { id: "new-1", data: { parent: null, index: between(bench, place), kind: "paragraph", content: [{ text }] } });
+  write(bench, { id: "new-1", data: { parent: null, index: placed(bench), kind: "paragraph", content: [{ text }] } });
   undone(bench);
 
   expect(shown(bench)).toStrictEqual(["a: a", `new-1: ${text}`, "b: b"]);
+});
+
+test("a block of another's does not become the person's by an edit elsewhere", async () => {
+  const bench = await shared();
+  typeIn(bench, ["b", "!"]);
+  undone(bench);
+  undone(bench);
+
+  expect(shown(bench)).toStrictEqual(["a: a", "theirs: theirs", "b: b"]);
 });
 
 test("a deletion can be undone and redone, though another wrote the block", async () => {

@@ -1,40 +1,30 @@
 import { isHistoryTransaction } from "prosemirror-history";
 import type { Node } from "prosemirror-model";
-import { Plugin } from "prosemirror-state";
-import type { Transform } from "prosemirror-transform";
+import type { EditorState, Transaction } from "prosemirror-state";
 import { docOf } from "../model/blocks.js";
 import { nested, parentsIn, rowsOf } from "../model/outline.js";
-import { settle } from "../model/settle.js";
+import { place, settle } from "../model/settle.js";
 import { blocksIn, merge } from "./merge.js";
-import { isFromStore, reshape } from "./show.js";
-import type { DocPorts } from "./types.js";
+import type { Run } from "./run.js";
+import { reshape } from "./show.js";
 
-interface Editing extends Pick<DocPorts, "ids" | "random"> {
-  maxTreeDepth: number;
-  /** The ids of the blocks that the person made or deleted, and that no one else changed since. */
-  own: Set<string>;
-}
-
-/** A change of a person's to a document. */
-interface Change {
-  edit: Transform;
+/** What ends an edit of a document that was `before`. */
+interface Ending {
+  edit: Transaction;
   before: Node;
 }
 
 const idsIn = (doc: Node): Set<string> => new Set(rowsOf(doc).map(({ id }) => id));
 
 /** Raises each block that the edit placed deeper than the Store takes. */
-const capDepth = ({ edit, before }: Change, maxTreeDepth: number): void => {
+const capDepth = ({ edit, before }: Ending, maxTreeDepth: number): void => {
   const parents = parentsIn(before);
-  nested(rowsOf(edit.doc))
-    .filter(({ id, parent, depth }) => depth > maxTreeDepth && parents.get(id) !== parent)
-    .forEach(({ pos }) => {
-      edit.setNodeAttribute(pos, "depth", maxTreeDepth);
-    });
+  const placed = nested(rowsOf(edit.doc)).filter(({ id, parent }) => parents.get(id) !== parent);
+  place(edit, placed.map((row) => Object.assign(row, { depth: Math.min(row.depth, maxTreeDepth) })));
 };
 
-/** Adds to `own` the blocks that an edit made or deleted. */
-const claim = ({ edit, before }: Change, own: Set<string>): void => {
+/** Notes the blocks that an edit made or deleted as the person's own. */
+const claim = ({ edit, before }: Ending, { own }: Run): void => {
   const [old, now] = [idsIn(before), idsIn(edit.doc)];
   [...old, ...now].filter((id) => !old.has(id) || !now.has(id)).forEach((id) => {
     own.add(id);
@@ -42,31 +32,28 @@ const claim = ({ edit, before }: Change, own: Set<string>): void => {
 };
 
 /** Puts back the blocks that an undo or a redo deleted though they are not the person's own. */
-const putBack = ({ edit, before }: Change, { own, maxTreeDepth }: Editing): void => {
+const putBack = ({ edit, before }: Ending, { own, ports }: Run): void => {
   const theirs = blocksIn(before);
   const was = new Map([...theirs].filter(([id]) => own.has(id)));
-  reshape(edit, docOf(merge({ was, theirs, mine: blocksIn(edit.doc) }, maxTreeDepth)));
+  reshape(edit, docOf(merge({ was, theirs, mine: blocksIn(edit.doc) }, ports.limits.maxTreeDepth)));
 };
 
 const isEmptyPage = (doc: Node): boolean => docOf([]).eq(doc);
 
-const finish = (editing: Editing, { edit, before }: Change): void => {
+/** Makes the document one of blocks that the Store can take. An empty page has none. */
+const tidy = ({ edit, before }: Ending, { ids, random, limits }: Run["ports"]): void => {
   if (isEmptyPage(edit.doc)) return;
-  settle(edit, { before, ...editing });
-  capDepth({ edit, before }, editing.maxTreeDepth);
-  settle(edit, { before, ...editing });
+  settle(edit, { before, ids, random });
+  capDepth({ edit, before }, limits.maxTreeDepth);
+  settle(edit, { before, ids, random });
 };
 
-/** Ends every edit of a person's as a document of blocks that the Store can take. */
-export const editingPlugin = (editing: Editing): Plugin =>
-  new Plugin({
-    appendTransaction: (...[transactions, { doc: before }, after]) => {
-      const edits = transactions.filter(({ docChanged }) => docChanged);
-      if (edits.length === 0 || edits.some(isFromStore)) return null;
-      const change = { edit: after.tr, before };
-      finish(editing, change);
-      if (transactions.some(isHistoryTransaction)) putBack(change, editing);
-      else claim(change, editing.own);
-      return change.edit.docChanged ? change.edit : null;
-    },
-  });
+/** The editor after an edit of the person's. What ends the edit is undone along with it. */
+export const edited = (run: Run, transaction: Transaction): EditorState => {
+  const after = run.editor.apply(transaction);
+  const ending = { edit: after.tr.setMeta("appendedTransaction", transaction), before: run.editor.doc };
+  tidy(ending, run.ports);
+  if (isHistoryTransaction(transaction)) putBack(ending, run);
+  else claim(ending, run);
+  return after.apply(ending.edit);
+};

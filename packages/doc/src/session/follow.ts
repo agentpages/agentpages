@@ -33,8 +33,7 @@ const takeIn = (run: Run): void => {
   changedByOther(versions).forEach((id) => {
     run.own.delete(id);
   });
-  const shown = showing(run.editor, docOf(merged));
-  if (shown.docChanged) run.editor = run.editor.apply(shown);
+  run.editor = run.editor.apply(showing(run.editor, docOf(merged)));
   run.base = base;
 };
 
@@ -76,6 +75,5 @@ const followerOf = (run: Run, arm: (run: Run) => void): Follower => ({
 /** Reads the Store's blocks and follows them, in place of any earlier following. */
 export const refollow = (run: Run, arm: (run: Run) => void): void => {
   run.unfollow();
-  run.ready = false;
   run.unfollow = run.ports.state.follow({ scope: "page", collections: [COLLECTION] }, followerOf(run, arm));
 };

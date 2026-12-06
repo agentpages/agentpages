@@ -10,7 +10,7 @@ export interface Unsaved {
 }
 
 /** What the Store has not taken, each block that it refused with how the block was then. */
-export type Refused = Map<string, string>;
+export type Refused = Map<string, string | undefined>;
 
 export interface Outbox {
   /** Every change of a document, in an order in which the Store can take any number of them. */
@@ -49,7 +49,7 @@ export const refuse = (refused: Refused, block: { id: string; data?: unknown }):
 /** Lets every block that the Store refused be sent once more. */
 export const forgive = (refused: Refused): void => {
   [...refused.keys()].forEach((id) => {
-    refused.set(id, "");
+    refused.set(id, undefined);
   });
 };
 

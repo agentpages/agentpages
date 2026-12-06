@@ -14,6 +14,8 @@ interface Kept {
 const isKept = ({ was: { node }, now }: Kept): boolean =>
   node.type.create({ ...node.attrs, depth: now.depth, index: now.index }, node.content).eq(now.node);
 
+const endOf = ({ pos, node }: Row): number => pos + node.nodeSize;
+
 /** The most blocks that can stay where they are while a document becomes another. */
 const keptBetween = (before: Node, after: Node): Kept[] => {
   const old = new Map(rowsOf(before).map((row) => [row.id, row]));
@@ -21,7 +23,7 @@ const keptBetween = (before: Node, after: Node): Kept[] => {
     const was = old.get(now.id);
     return was !== undefined && isKept({ was, now }) ? [{ was, now }] : [];
   });
-  return inOrder(same, (one, other) => one.was.pos < other.was.pos);
+  return inOrder(same, (one, other) => endOf(one.was) <= other.was.pos);
 };
 
 interface Neighbours {
@@ -31,7 +33,7 @@ interface Neighbours {
 
 /** Where the blocks between two others begin and end. */
 const gapBetween = ({ last, next }: Neighbours, doc: Node): [number, number] => [
-  last === undefined ? 0 : last.pos + last.node.nodeSize,
+  last === undefined ? 0 : endOf(last),
   next === undefined ? doc.content.size : next.pos,
 ];
 
@@ -69,22 +71,16 @@ const positionsOf = (doc: Node, { id, offset }: Spot): number[] =>
 export const cursorBlock = ({ doc, selection }: EditorState): unknown =>
   selection instanceof TextSelection ? spotAt(doc, selection.head).id : undefined;
 
-/** Keeps a selection of text in the blocks it is in, when they move. */
+/** Keeps a selection of text in the blocks it is in, when they move. When one goes, the end that is left is the cursor. */
 const keepSelection = (edit: Transaction, { doc, selection }: EditorState): void => {
   if (!(selection instanceof TextSelection)) return;
-  const [anchor] = positionsOf(edit.doc, spotAt(doc, selection.anchor));
-  const [head] = positionsOf(edit.doc, spotAt(doc, selection.head));
-  if (anchor !== undefined && head !== undefined) edit.setSelection(TextSelection.create(edit.doc, anchor, head));
+  const [anchor, head] = [selection.anchor, selection.head].flatMap((pos) => positionsOf(edit.doc, spotAt(doc, pos)));
+  if (anchor !== undefined) edit.setSelection(TextSelection.create(edit.doc, anchor, head));
 };
-
-const FROM_STORE = "agentpages-from-store";
-
-/** Whether a transaction shows what the Store has, so that it is no edit of the person's. */
-export const isFromStore = (transaction: Transaction): boolean => transaction.getMeta(FROM_STORE) === true;
 
 /** What makes an editor show another document: no edit of the person's, and nothing they can undo. */
 export const showing = (editor: EditorState, doc: Node): Transaction => {
-  const edit = editor.tr.setMeta(FROM_STORE, true).setMeta("addToHistory", false);
+  const edit = editor.tr.setMeta("addToHistory", false);
   reshape(edit, doc);
   keepSelection(edit, editor);
   return edit.setStoredMarks(editor.storedMarks);
