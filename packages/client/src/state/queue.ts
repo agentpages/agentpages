@@ -1,4 +1,5 @@
 import type { Cancel, Commit, Committed, Limits, StateCommitParams } from "@agentpages/protocol";
+import type { CallPage } from "../page/call.js";
 import type { Requests } from "../requests/ask.js";
 import { isRetryable, NOT_SENT, succeeded } from "../requests/outcomes.js";
 import type { Outcome } from "../requests/types.js";
@@ -6,6 +7,7 @@ import type { Outcome } from "../requests/types.js";
 export interface Queueing {
   requests: Requests;
   limits: Limits;
+  call: CallPage;
   /** Takes each commit the Store accepted. */
   committed: (committed: Committed) => void;
 }
@@ -29,8 +31,11 @@ interface Line extends Queueing {
 }
 
 const announce = (line: Line): void => {
+  const unsent = line.waiting.length;
   line.watchers.forEach((listen) => {
-    listen(line.waiting.length);
+    line.call(() => {
+      listen(unsent);
+    });
   });
 };
 
@@ -80,7 +85,9 @@ export const createQueue = (queueing: Queueing): Queue => {
       }),
     watch: (listen) => {
       line.watchers.add(listen);
-      listen(line.waiting.length);
+      line.call(() => {
+        listen(line.waiting.length);
+      });
       return () => {
         line.watchers.delete(listen);
       };

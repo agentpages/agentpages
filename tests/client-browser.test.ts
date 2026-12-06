@@ -53,6 +53,15 @@ test("the ports of a page post to its parent window and accept only messages who
   expect(listeners.size).toBe(0);
 });
 
+test("the ports of a page hand what page code threw to the browser's reportError", () => {
+  fakeWindow();
+  const reported: unknown[] = [];
+  vi.stubGlobal("reportError", keepIn(reported));
+  browserPorts().report(new Error("thrown by the page"));
+
+  expect(reported).toStrictEqual([new Error("thrown by the page")]);
+});
+
 test("the ports of a page take time, timers, randomness and opIds from the browser", () => {
   fakeWindow();
   vi.useFakeTimers({ now: 5000 });

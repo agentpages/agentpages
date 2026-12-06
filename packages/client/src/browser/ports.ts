@@ -27,4 +27,7 @@ export const browserPorts = (): ClientPorts => ({
   clock: { now: () => Date.now() },
   random: () => Math.random(),
   opId: () => crypto.randomUUID(),
+  report: (error) => {
+    reportError(error);
+  },
 });

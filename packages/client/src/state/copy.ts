@@ -4,25 +4,24 @@ import type { Commit, StateListResult } from "@agentpages/protocol";
 export interface Copy {
   collections: string[];
   applied: number;
-  revisions: ReadonlyMap<string, number>;
+  revisions: Map<string, number>;
 }
 
-/** What a commit offered to a copy is: the next one, with the copy it makes, one past a gap, or one already applied (STATE-22). */
+/** What a commit offered to a copy is: the next one, as the follower gets it, one past a gap, or one already applied (STATE-22). */
 export interface Offered {
   gap: boolean;
-  next?: { copy: Copy; commit: Commit };
+  next?: Commit;
 }
 
 const keyOf = ({ collection, id }: { collection: string; id: string }): string => `${collection}/${id}`;
 
 export const emptyCopy = (collections: string[]): Copy => ({ collections, applied: 0, revisions: new Map() });
 
-/** The copy that lists of every followed collection give. It starts at the smallest `seq` any of them returned (REL-14). */
-export const listedCopy = ({ collections }: Copy, lists: StateListResult[]): Copy => ({
-  collections,
-  applied: Math.min(...lists.map((list) => list.seq)),
-  revisions: new Map(lists.flatMap((list) => list.documents).map((document) => [keyOf(document), document.revision])),
-});
+/** Replaces the copy with lists of every followed collection. It starts at the smallest `seq` any of them returned (REL-14). */
+export const relist = (copy: Copy, lists: StateListResult[]): void => {
+  copy.applied = Math.min(...lists.map((list) => list.seq));
+  copy.revisions = new Map(lists.flatMap((list) => list.documents).map((document) => [keyOf(document), document.revision]));
+};
 
 /** The commit as the follower gets it: only followed collections, and only revisions the copy has not seen. */
 const unseen = (copy: Copy, commit: Commit): Commit => ({
@@ -33,14 +32,13 @@ const unseen = (copy: Copy, commit: Commit): Commit => ({
   ),
 });
 
-const applied = (copy: Copy, commit: Commit): Copy => ({
-  collections: copy.collections,
-  applied: commit.seq,
-  revisions: new Map([...copy.revisions, ...commit.changes.map((change): [string, number] => [keyOf(change), change.revision])]),
-});
-
+/** Takes a commit into the copy when it is the next one. */
 export const offer = (copy: Copy, commit: Commit): Offered => {
   if (commit.seq !== copy.applied + 1) return { gap: commit.seq > copy.applied };
   const next = unseen(copy, commit);
-  return { gap: false, next: { commit: next, copy: applied(copy, next) } };
+  copy.applied = commit.seq;
+  next.changes.forEach((change) => {
+    copy.revisions.set(keyOf(change), change.revision);
+  });
+  return { gap: false, next };
 };

@@ -2,6 +2,7 @@ import type { Op } from "@agentpages/protocol";
 import { UI_TEARDOWN } from "@agentpages/protocol";
 import { expect, test } from "vitest";
 import {
+  accepted,
   AT_REST,
   COMMIT,
   commitOf,
@@ -47,11 +48,7 @@ test("[REL-18] commits are sent one at a time, in the order the page made them, 
   expect(alone).toStrictEqual([]);
   expect(secondSent.params).toStrictEqual({ scope: "viewer", opId: uuid(2), ops: put("b") });
   expect(thirdSent.params).toStrictEqual({ scope: "page", opId: uuid(3), ops: [] });
-  expect(await Promise.all([first, second, third])).toStrictEqual([
-    { ok: true, value: commitOf(4) },
-    { ok: true, value: commitOf(1) },
-    { ok: true, value: commitOf(5) },
-  ]);
+  expect(await Promise.all([first, second, third])).toStrictEqual(accepted(4, 1, 5));
 });
 
 test.each<[string, (made: WithState) => Promise<unknown>]>([
@@ -73,10 +70,7 @@ test.each<[string, (made: WithState) => Promise<unknown>]>([
   expect(during).toBe("pending");
   expect(early).toStrictEqual([]);
   expect(again.params).toStrictEqual({ scope: "page", opId: uuid(1), ops: put("a") });
-  expect(await Promise.all([first, second])).toStrictEqual([
-    { ok: true, value: commitOf(1) },
-    { ok: true, value: commitOf(2) },
-  ]);
+  expect(await Promise.all([first, second])).toStrictEqual(accepted(1, 2));
 });
 
 test("[REL-20] a commit that fails for good is reported with its error and every commit behind it as not sent, and none of them is sent", async () => {
@@ -120,6 +114,22 @@ test("[REL-21] the page is told how many commits are unsent, now and on every ch
 
   expect(counts).toStrictEqual([0, 1, 2, 3, 4, 3, 0]);
   expect(late).toStrictEqual([3, 0, 1]);
+});
+
+test("[REL-21] a listener that throws is reported, and commits are queued, sent and settled as before", async () => {
+  const { host, state, reported } = await withState();
+  const counts: number[] = [];
+  state.watchUnsent((unsent) => {
+    counts.push(unsent);
+    throw new Error(`unsent ${String(unsent)}`);
+  });
+  const commits = ["a", "b"].map((id) => state.commit({ scope: "page", ops: put(id) }));
+  await host.answer(COMMIT, { commit: commitOf(1) });
+  await host.answer(COMMIT, { commit: commitOf(2) });
+
+  expect(await Promise.all(commits)).toStrictEqual(accepted(1, 2));
+  expect(counts).toStrictEqual([0, 1, 2, 1, 0]);
+  expect(reported).toStrictEqual(counts.map((unsent) => new Error(`unsent ${String(unsent)}`)));
 });
 
 test("[REL-34] a commit first sent more than opRetentionSeconds ago is reported as expired, with every commit behind it as not sent", async () => {

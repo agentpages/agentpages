@@ -11,9 +11,11 @@ const client = await connect(browserPorts());
 const viewer = await client.identity?.get();
 ```
 
-`connect` runs the `ui/initialize` handshake and rejects when the host does not answer it, within 30 seconds, as one that advertises agentpages. `client.capability` is what the host advertises. `state`, `identity` and `files` are on the client exactly when the host advertises the feature.
+`connect` runs the `ui/initialize` handshake and rejects when the host does not answer it, within 30 seconds, as one that advertises agentpages, or tears the view down first. `client.capability` is what the host advertises. `state`, `identity` and `files` are on the client exactly when the host advertises the feature.
 
-A call resolves with an `Outcome`: `{ ok: true, value }` or `{ ok: false, fault }`. It never rejects. A `Fault` is the host's `failure`, a `timeout`, `expired` for an `opId` too old to send, `not-sent`, or `malformed` for an answer that is not of the protocol. A request that times out or gets a retryable error is sent again, up to 6 times, as section 7.3 of the spec says. After the host tears the view down, every call is `not-sent`.
+A call resolves with an `Outcome`: `{ ok: true, value }` or `{ ok: false, fault }`. It never rejects. A `Fault` is the host's `failure`, a `timeout`, `expired` for an `opId` too old to send, `not-sent`, or `malformed` for an answer that is not of the protocol. A request that times out or gets a retryable error is sent again, up to 6 times, as section 7.3 of the spec says. After the host tears the view down, the view sends nothing more: every call is `not-sent`, and every follower is told once that it is not current.
+
+The client finishes its own work before it calls the page's code: a `Follower` or a `watchUnsent` listener. What that code throws goes to the `report` port and changes nothing the client does next.
 
 ## State
 
@@ -27,7 +29,7 @@ const stop = client.state.follow({ scope: "page", collections: ["tasks"] }, {
 const outcome = await client.state.commit({ scope: "page", ops: [{ op: "put", collection: "tasks", id, data }] });
 ```
 
-`follow` lists the collections, calls `reset` with every document, then calls `apply` with each commit once, in `seq` order, with only the changes of followed collections the page has not seen. It asks for `commits` every `syncIntervalMs` and whenever a commit arrives past a gap, and calls `current` after each try. On `ResyncRequired` it lists again and calls `reset`.
+`follow` lists the collections, calls `reset` with every document, then calls `apply` with each commit once, in `seq` order, with only the changes of followed collections the page has not seen. It asks for `commits` every `syncIntervalMs` and whenever a commit arrives past a gap, and calls `current` after each try. On `ResyncRequired` it lists again and calls `reset`. Cancelling stops it at once: it sends nothing more and is told nothing more.
 
 `commit` chooses the `opId` and sends commits one at a time, in order. A commit that runs out of attempts stays first in line and is tried again every `syncIntervalMs`, so its promise can stay pending for a long time: `watchUnsent` tells the page how many commits are unsent. A commit that fails for good takes every commit behind it with it, as `not-sent`. The page's own commits reach its followers as the host answers them.
 
@@ -39,7 +41,7 @@ const outcome = await client.state.commit({ scope: "page", ops: [{ op: "put", co
 
 ## Ports
 
-`connect` takes `ClientPorts`: a `Port` to the host, `Timers`, a clock, a random source and a source of `opId`s. `browserPorts()` makes them for a page in an iframe: it posts to `window.parent` and accepts only messages whose source is that window. Nothing else in the package touches the DOM, so a test drives a client with ports of its own.
+`connect` takes `ClientPorts`: a `Port` to the host, `Timers`, a clock, a random source, a source of `opId`s and `report`, which takes what the page's code threw. `browserPorts()` makes them for a page in an iframe: it posts to `window.parent`, accepts only messages whose source is that window, and reports with the browser's `reportError`. Nothing else in the package touches the DOM, so a test drives a client with ports of its own.
 
 ## Not built yet
 

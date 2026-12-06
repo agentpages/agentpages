@@ -1,14 +1,15 @@
-import type { Committed, Limits, Timers } from "@agentpages/protocol";
-import type { Requests } from "../requests/ask.js";
+import type { Committed } from "@agentpages/protocol";
+import type { CallPage } from "../page/call.js";
+import type { Asking, Requests } from "../requests/ask.js";
 import { mapped } from "../requests/outcomes.js";
 import { type Follow, follow } from "./follow.js";
 import { createQueue } from "./queue.js";
-import type { State } from "./types.js";
+import type { Follower, State } from "./types.js";
 
 export interface StatePorts {
+  asking: Asking;
   requests: Requests;
-  timers: Timers;
-  limits: Limits;
+  call: CallPage;
   opId: () => string;
 }
 
@@ -16,21 +17,30 @@ export interface LiveState {
   state: State;
   /** Takes a commit the host sent (STATE-21). */
   committed: (committed: Committed) => void;
-  /** Stops following. */
+  /** Stops every follower and tells each, once, that it is not current. A later follower is told the same and follows nothing. */
   close: () => void;
 }
 
-export const createState = ({ requests, timers, limits, opId }: StatePorts): LiveState => {
-  const follows = new Set<Follow>();
+export const createState = ({ asking, requests, call, opId }: StatePorts): LiveState => {
+  const follows = new Map<Follow, Follower>();
+  const live = { open: true };
   const committed = ({ scope, commit }: Committed): void => {
-    [...follows].filter((one) => one.following.scope === scope).forEach((one) => {
+    [...follows.keys()].filter((one) => one.following.scope === scope).forEach((one) => {
       one.offer(commit);
     });
   };
-  const queue = createQueue({ requests, limits, committed });
-  const stop = (one: Follow): void => {
-    one.stop();
-    follows.delete(one);
+  const queue = createQueue({ requests, limits: asking.limits, call, committed });
+  const begin = (one: Follow, to: Follower): (() => void) => {
+    follows.set(one, to);
+    return () => {
+      if (follows.delete(one)) one.stop();
+    };
+  };
+  const end = (to: Follower): (() => void) => {
+    call(() => {
+      to.current(false);
+    });
+    return () => {};
   };
   return {
     state: {
@@ -38,17 +48,16 @@ export const createState = ({ requests, timers, limits, opId }: StatePorts): Liv
       list: (params) => requests.ask({ method: "agentpages/state/list", params }),
       commit: ({ scope, ops }) => queue.add({ scope, opId: opId(), ops }),
       watchUnsent: queue.watch,
-      follow: (following, to) => {
-        const one = follow({ requests, timers, limits }, { following, to });
-        follows.add(one);
-        return () => {
-          stop(one);
-        };
-      },
+      follow: (following, to) => (live.open ? begin(follow({ asking, call }, { following, to }), to) : end(to)),
     },
     committed,
     close: () => {
-      follows.forEach(stop);
+      live.open = false;
+      follows.forEach((to, one) => {
+        one.stop();
+        end(to);
+      });
+      follows.clear();
     },
   };
 };

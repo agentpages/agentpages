@@ -17,7 +17,13 @@ export interface Call {
 }
 
 /** The answer to a request. A method the receiver does not have is `{ error: methodNotFound() }`. */
-export type Served = { result: unknown } | { error: JsonRpcFailed["error"] };
+export type Served =
+  | {
+      result: unknown;
+      /** Post this answer, then close the peer: nothing more is posted, and every pending request resolves `closed`. */
+      last?: true;
+    }
+  | { error: JsonRpcFailed["error"] };
 
 export interface PeerHandlers {
   request(message: { method: string; params: unknown }): Promise<Served>;
@@ -46,6 +52,7 @@ interface Line {
   ports: PeerPorts;
   pending: Pending;
   post: (message: JsonRpcMessage) => void;
+  close: () => void;
 }
 
 /** A call as it is sent: without `params` when it has none. */
@@ -55,8 +62,10 @@ const sentOf = ({ method, params }: { method: string; params?: unknown }): { met
 const replyOf = (answer: Exclude<JsonRpcMessage, { method: string }>): Reply =>
   "result" in answer ? { kind: "result", result: answer.result } : { kind: "error", error: answer.error };
 
-const serve = async ({ post }: Line, [handlers, { id, method, params }]: [PeerHandlers, JsonRpcRequest]): Promise<void> => {
-  post({ jsonrpc: JSONRPC_VERSION, id, ...(await handlers.request({ method, params })) });
+const serve = async ({ post, close }: Line, [handlers, { id, method, params }]: [PeerHandlers, JsonRpcRequest]): Promise<void> => {
+  const { last, ...answer }: Served & { last?: true } = await handlers.request({ method, params });
+  post({ jsonrpc: JSONRPC_VERSION, id, ...answer });
+  if (last === true) close();
 };
 
 const ask = ({ ports, pending, post }: Line, { timeoutMs, ...call }: Call): Promise<Reply> =>
@@ -86,6 +95,13 @@ export const createPeer = (ports: PeerPorts, handlers: PeerHandlers): Peer => {
     post: (message) => {
       if (state.open) ports.port.post(message);
     },
+    close: () => {
+      state.open = false;
+      stop();
+      [...line.pending.values()].forEach((resolve) => {
+        resolve({ kind: "closed" });
+      });
+    },
   };
   const receive = (message: JsonRpcMessage): void => {
     if (!("method" in message)) line.pending.get(message.id)?.(replyOf(message));
@@ -101,12 +117,6 @@ export const createPeer = (ports: PeerPorts, handlers: PeerHandlers): Peer => {
     notify: (message) => {
       line.post({ jsonrpc: JSONRPC_VERSION, ...sentOf(message) });
     },
-    close: () => {
-      state.open = false;
-      stop();
-      [...line.pending.values()].forEach((resolve) => {
-        resolve({ kind: "closed" });
-      });
-    },
+    close: line.close,
   };
 };

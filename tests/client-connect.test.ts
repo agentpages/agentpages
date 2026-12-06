@@ -101,10 +101,15 @@ test.each<[string, unknown]>([
   expect(await restAfterEnd(made)).toStrictEqual(AT_REST);
 });
 
-test("a view that is torn down before its handshake ends answers {}", async () => {
-  const { host } = await opening();
+test("[EXT-8] a view torn down before its handshake ends answers {}, connect rejects, and it sends nothing more", async () => {
+  const made = await opening();
+  const outcome = made.connecting.catch((error: unknown) => error);
+  const answer = await made.host.ask(UI_TEARDOWN, { reason: "closed" });
+  await admit(made);
 
-  expect(await host.ask(UI_TEARDOWN, { reason: "closed" })).toStrictEqual({ jsonrpc: "2.0", id: "host-1", result: {} });
+  expect(answer).toStrictEqual({ jsonrpc: "2.0", id: "host-1", result: {} });
+  expect(await outcome).toStrictEqual(new Error("The host tore the view down before it was connected."));
+  expect(await restAfterEnd(made)).toStrictEqual(AT_REST);
 });
 
 test("[TREE-3] the client hands out indexBetween of the protocol", () => {

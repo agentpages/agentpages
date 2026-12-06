@@ -1,24 +1,22 @@
 import { UI_TEARDOWN } from "@agentpages/protocol";
 import { expect, test } from "vitest";
 import {
-  applied,
   AT_REST,
   change,
   commitOf,
   COMMITS,
-  committed,
   doc,
   failed,
-  followed,
   LIST,
-  recorder,
+  NOT_SENT,
+  rest,
   restAfterEnd,
   starve,
   SYNC_MS,
-  TASKS,
   withState,
 } from "./support/client.ts";
 import type { Heard } from "./support/fake-host.ts";
+import { applied, committed, type Followed, followed, following, recorder, TASKS } from "./support/follow.ts";
 
 const paramsOf = (requests: Heard[]): unknown[] => requests.map((request) => request.params);
 
@@ -69,16 +67,17 @@ test("[REL-15] a view calls commits every syncIntervalMs, until none is left", a
   expect(timers.waiting()).toBe(1);
 });
 
-test.each<[string, unknown]>([
-  ["no commit though it says there are more", { commits: [], seq: 9 }],
-  ["only commits past a gap", { commits: [commitOf(8)], seq: 9 }],
-  ["commits up to a seq it has passed", { commits: [commitOf(6)], seq: 5 }],
-])("[REL-15] a view does not ask again in the same sync when commits returns %s", async (_what, result) => {
-  const { host, timers } = await followed();
+test.each<[string, { result: unknown; current: boolean }]>([
+  ["no commit though its seq is ahead: it is not current", { result: { commits: [], seq: 9 }, current: false }],
+  ["only commits past a gap: it is not current", { result: { commits: [commitOf(8)], seq: 9 }, current: false }],
+  ["commits up to a seq it has passed: it is current", { result: { commits: [commitOf(6)], seq: 5 }, current: true }],
+])("[REL-15] a view does not ask again in the same sync when commits returns %s", async (_what, { result, current }) => {
+  const { host, timers, told } = await followed();
   timers.advance(SYNC_MS);
   await host.answer(COMMITS, result);
 
   expect(await host.unread()).toStrictEqual([]);
+  expect(told.at(-1)).toStrictEqual(["current", current]);
 });
 
 test("[REL-15] after an interruption a view shows its state as not current until commits next succeeds", async () => {
@@ -153,34 +152,105 @@ test("[REL-16] a view told to resync twice in one sync is not current, and lists
   expect(told).toStrictEqual([["reset", []], ["current", false], ["reset", []], ["current", true]]);
 });
 
-test("a follower that was cancelled is told nothing more, and its sync stops", async () => {
+test("a follower that was cancelled is told nothing more and fetches nothing more, and another goes on", async () => {
   const made = await followed();
   const { host, timers, told, stop, state } = made;
   const other = recorder();
   state.follow(TASKS, other.follower);
   await host.answer(LIST, { documents: [], seq: 5 });
   await host.answer(COMMITS, { commits: [], seq: 5 });
-  await committed(made, { scope: "page", commit: commitOf(7) });
   stop();
-  await host.answer(COMMITS, { commits: [commitOf(6), commitOf(7)], seq: 7 });
-  await host.answer(COMMITS, { commits: [commitOf(6), commitOf(7)], seq: 7 });
-  await committed(made, { scope: "page", commit: commitOf(9) });
+  await committed(made, { scope: "page", commit: commitOf(7) });
   const fetching = await host.unread();
-  await host.answer(COMMITS, { commits: [commitOf(8), commitOf(9)], seq: 9 });
+  await host.answer(COMMITS, { commits: [commitOf(6), commitOf(7)], seq: 7 });
   await host.unread();
   timers.advance(SYNC_MS);
 
-  expect(paramsOf(fetching)).toStrictEqual([{ scope: "page", since: 7 }]);
+  expect(paramsOf(fetching)).toStrictEqual([{ scope: "page", since: 5 }]);
   expect(told).toStrictEqual([]);
-  expect(other.told).toStrictEqual([["reset", []], ["current", true], ...applied(6, 7), ["current", true], ...applied(8, 9), ["current", true]]);
-  expect(paramsOf(await host.unread())).toStrictEqual([{ scope: "page", since: 9 }]);
+  expect(other.told).toStrictEqual([["reset", []], ["current", true], ...applied(6, 7), ["current", true]]);
+  expect(paramsOf(await host.unread())).toStrictEqual([{ scope: "page", since: 7 }]);
   expect(timers.waiting()).toBe(2);
 });
 
-test("[EXT-8] a view that is torn down stops following", async () => {
+const MORE = { documents: [doc("a", 1)], seq: 5, nextCursor: "next" };
+
+const LISTED = [["reset", []]];
+
+/** Cancels the follower while its next request is unanswered, then answers that request. */
+const cancelBefore = async ({ host, stop }: Followed, answer: object): Promise<void> => {
+  const request = await host.next();
+  stop();
+  await host.reply(request, answer);
+};
+
+/** Each lets a follower get somewhere in a sync, cancels it there, and returns what it was told by then. */
+const CANCELLED: [string, (made: Followed) => Promise<unknown[]>][] = [
+  [
+    "its first list",
+    async (made) => {
+      await cancelBefore(made, { result: MORE });
+      return [];
+    },
+  ],
+  [
+    "the wait before a list is sent again",
+    async ({ host, stop }) => {
+      await host.refuse(LIST, failed("Unavailable"));
+      await host.unread();
+      stop();
+      return [];
+    },
+  ],
+  [
+    "a catch-up",
+    async (made) => {
+      await made.host.answer(LIST, { documents: [], seq: 5 });
+      await cancelBefore(made, { result: { commits: [commitOf(6)], seq: 9 } });
+      return LISTED;
+    },
+  ],
+  [
+    "a catch-up that ends in a resync",
+    async (made) => {
+      await made.host.answer(LIST, { documents: [], seq: 5 });
+      await cancelBefore(made, { error: failed("ResyncRequired") });
+      return LISTED;
+    },
+  ],
+];
+
+test.each(CANCELLED)("a follower cancelled during %s sends nothing more, arms no timer and is told nothing more", async (_what, run) => {
+  const made = await following();
+  const told = await run(made);
+  made.timers.advance(SYNC_MS * 2);
+
+  expect(await rest(made)).toStrictEqual(AT_REST);
+  expect(made.told).toStrictEqual(told);
+});
+
+test("[EXT-8] a view that is torn down tells each follower once that it is not current, and stops following", async () => {
   const made = await followed();
+  const other = recorder();
+  made.state.follow(TASKS, other.follower);
+  await made.host.next();
   await made.host.ask(UI_TEARDOWN, { reason: "closed" });
 
   expect(await restAfterEnd(made)).toStrictEqual(AT_REST);
-  expect(made.told).toStrictEqual([]);
+  expect([made.told, other.told]).toStrictEqual([[["current", false]], [["current", false]]]);
+});
+
+test("[EXT-8] after the view is torn down, a new follower is told once that it is not current, and nothing is sent or armed", async () => {
+  const made = await followed();
+  await made.host.ask(UI_TEARDOWN, { reason: "closed" });
+  const late = recorder();
+  const stops = [made.stop, made.state.follow(TASKS, late.follower)];
+  stops.forEach((stop) => {
+    stop();
+  });
+  const read = await made.state.get({ scope: "page", collection: "tasks", id: "a" });
+
+  expect(read).toStrictEqual(NOT_SENT);
+  expect(await restAfterEnd(made)).toStrictEqual(AT_REST);
+  expect(late.told).toStrictEqual([["current", false]]);
 });

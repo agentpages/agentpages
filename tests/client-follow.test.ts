@@ -1,16 +1,6 @@
 import { expect, test } from "vitest";
-import {
-  applied,
-  change,
-  COMMIT,
-  commitOf,
-  COMMITS,
-  COMMITTED,
-  committed,
-  followed,
-  following,
-  LIST,
-} from "./support/client.ts";
+import { accepted, change, COMMIT, commitOf, COMMITS, COMMITTED, LIST, SYNC_MS } from "./support/client.ts";
+import { applied, committed, followed, following, recorder, thrownFor } from "./support/follow.ts";
 
 test("[STATE-22] a view applies the next commit, and ignores one it has applied, whether the host sent it once or twice", async () => {
   const made = await followed();
@@ -24,6 +14,7 @@ test("[STATE-22] a view applies the next commit, and ignores one it has applied,
     ["apply", 7, ["tasks/b@1"]],
   ]);
   expect(await made.host.unread()).toStrictEqual([]);
+  expect(made.reported).toStrictEqual([]);
 });
 
 test("[STATE-22] a view that is sent a commit past a gap fetches the gap with commits, and applies each commit once, in order", async () => {
@@ -110,11 +101,31 @@ test("[STATE-22] a view applies its own commit as the host answers it, and not a
   expect(told).toStrictEqual(answered);
 });
 
-test("[EXT-6] a view waits for no tool notification, and ignores one, whatever it carries", async () => {
+test("[VER-1] a view ignores a notification it does not know, whatever it carries, and a commit that is not one", async () => {
   const made = await followed();
   await made.host.send({ jsonrpc: "2.0", method: "ui/notifications/tool-input", params: { scope: "page", commit: commitOf(6) } });
   await made.host.send({ jsonrpc: "2.0", method: COMMITTED, params: { scope: "page", commit: { seq: 6 } } });
 
   expect(await made.host.unread()).toStrictEqual([]);
   expect(made.told).toStrictEqual([]);
+});
+
+test("[STATE-22] a follower that throws is reported, and the view goes on applying, committing and syncing", async () => {
+  const made = await following(recorder(true));
+  const { host, timers, state, told, reported } = made;
+  await host.answer(LIST, { documents: [], seq: 5 });
+  await host.answer(COMMITS, { commits: [commitOf(6), commitOf(7)], seq: 7 });
+  const commits = [state.commit({ scope: "page", ops: [] }), state.commit({ scope: "page", ops: [] })];
+  await host.answer(COMMIT, { commit: commitOf(8) });
+  await host.answer(COMMIT, { commit: commitOf(9) });
+  await committed(made, { scope: "page", commit: commitOf(10) });
+  await host.unread();
+  timers.advance(SYNC_MS);
+  const syncing = await host.answer(COMMITS, { commits: [], seq: 10 });
+
+  expect(await Promise.all(commits)).toStrictEqual(accepted(8, 9));
+  expect(syncing.params).toStrictEqual({ scope: "page", since: 10 });
+  expect(await host.unread()).toStrictEqual([]);
+  expect(told).toStrictEqual([["reset", []], ...applied(6, 7), ["current", true], ...applied(8, 9, 10), ["current", true]]);
+  expect(reported).toStrictEqual(thrownFor(told));
 });

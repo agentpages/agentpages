@@ -6,6 +6,9 @@ export const faulted = (fault: Fault): Outcome<never> => ({ ok: false, fault });
 
 export const NOT_SENT: Outcome<never> = faulted({ kind: "not-sent" });
 
+/** The fault of an answer that is not one of this protocol. */
+export const MALFORMED: Fault = { kind: "malformed" };
+
 export const mapped = <T, U>(outcome: Outcome<T>, map: (value: T) => U): Outcome<U> =>
   outcome.ok ? succeeded(map(outcome.value)) : outcome;
 

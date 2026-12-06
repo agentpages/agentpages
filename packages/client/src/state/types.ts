@@ -10,13 +10,13 @@ import type {
 } from "@agentpages/protocol";
 import type { Outcome } from "../requests/types.js";
 
-/** What a page gives `follow` to keep its copy of some collections equal to the Store's. */
+/** What a page gives `follow` to keep its copy of some collections equal to the Store's. What a callback throws is reported, and changes nothing. */
 export interface Follower {
   /** Every followed document, after the first list and after a resync (REL-16). Replaces the page's copy. */
   reset(documents: Document[]): void;
   /** One commit, once, in `seq` order (STATE-22). `changes` holds only followed collections and unseen revisions. */
   apply(commit: Commit): void;
-  /** Called after every sync: false from an interruption until `commits` next succeeds (REL-15). */
+  /** Called after every sync: false from an interruption until `commits` next succeeds (REL-15), and once when the view is torn down. */
   current(current: boolean): void;
 }
 

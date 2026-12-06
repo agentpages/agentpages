@@ -12,7 +12,7 @@ import {
   type Timers,
   validate,
 } from "@agentpages/protocol";
-import { faulted, isRetryable, NOT_SENT, succeeded } from "./outcomes.js";
+import { faulted, isRetryable, MALFORMED, NOT_SENT, succeeded } from "./outcomes.js";
 import { createPauses } from "./pauses.js";
 import type { Outcome } from "./types.js";
 
@@ -33,7 +33,7 @@ export interface Requests {
   deadline(): number;
   /** Resolves after `ms`, or when the requests close. */
   pause(ms: number): Promise<void>;
-  /** Ends every request and pause as `not-sent`, stops every timer and stops listening. */
+  /** Ends every pause and sends nothing more: a request not answered yet, or made later, is `not-sent`. */
   close(): void;
 }
 
@@ -45,16 +45,14 @@ export interface Asking {
   limits: Limits;
 }
 
-const MALFORMED: Outcome<never> = faulted({ kind: "malformed" });
-
 const failureOutcome = (error: unknown): Outcome<never> => {
   const failure = fromJsonRpcError(error);
-  return failure === undefined ? MALFORMED : faulted({ kind: "failure", failure });
+  return faulted(failure === undefined ? MALFORMED : { kind: "failure", failure });
 };
 
 const resultOutcome = <M extends keyof Asked>(method: M, result: unknown): Outcome<Asked[M]["result"]> => {
   const read = validate<Asked[M]["result"]>(METHOD_SCHEMAS[method].result, result);
-  return read.ok ? succeeded(read.value) : MALFORMED;
+  return read.ok ? succeeded(read.value) : faulted(MALFORMED);
 };
 
 /** What one answer means. No answer in time is a `timeout` (REL-9), and none because the view closed is `not-sent`. */
@@ -87,7 +85,6 @@ export const createRequests = ({ peer, timers, clock, random, limits }: Asking):
     close: () => {
       state.open = false;
       pauses.end();
-      peer.close();
     },
   };
 };

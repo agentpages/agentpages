@@ -12,6 +12,8 @@ export interface ClientPorts {
   random: () => number;
   /** A new UUID for every call (section 2.1). */
   opId: () => string;
+  /** Takes what a callback of the page threw, so the page's own error handling sees it. */
+  report: (error: unknown) => void;
 }
 
 export interface Client {

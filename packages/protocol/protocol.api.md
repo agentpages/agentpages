@@ -1234,6 +1234,7 @@ export type Scope = "page" | "viewer";
 // @public
 export type Served = {
     result: unknown;
+    last?: true;
 } | {
     error: JsonRpcFailed["error"];
 };

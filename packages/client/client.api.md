@@ -45,6 +45,7 @@ export interface ClientPorts {
     // (undocumented)
     port: Port;
     random: () => number;
+    report: (error: unknown) => void;
     // (undocumented)
     timers: Timers;
 }

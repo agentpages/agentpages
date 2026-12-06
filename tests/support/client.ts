@@ -1,4 +1,4 @@
-import { type Client, type ClientPorts, connect, type Follower, type Following, type State } from "@agentpages/client";
+import { type Client, type ClientPorts, connect, type State } from "@agentpages/client";
 import {
   type Commit,
   type Document,
@@ -62,6 +62,8 @@ export interface Bench {
   host: FakeHost;
   timers: ManualTimers;
   clock: ManualClock;
+  /** What callbacks of the page threw, in order. */
+  reported: unknown[];
 }
 
 /** A view's ports and the fake host at their other end. Time moves only when a test moves it. */
@@ -76,7 +78,12 @@ const bench = (): Bench => {
     },
   };
   const ops = counter();
-  return { ports: { port, timers, clock, random: () => RANDOM, opId: () => uuid(ops()) }, host: fakeHost(peer), timers, clock };
+  const reported: unknown[] = [];
+  const report = (error: unknown): void => {
+    reported.push(error);
+  };
+  const ports = { port, timers, clock, random: () => RANDOM, opId: () => uuid(ops()), report };
+  return { ports, host: fakeHost(peer), timers, clock, reported };
 };
 
 export const initialized = (capability: unknown): unknown => ({
@@ -118,12 +125,13 @@ export const connected = async (capability: HostCapability = CAPABILITY): Promis
   return { ...made, client };
 };
 
-/** What a view at rest, or torn down, has: nothing sent that a test did not read, no timer waiting, none cancelled too late. */
-export const AT_REST: { unread: Heard[]; timers: number[] } = { unread: [], timers: [0, 0] };
+/** What a view at rest, or torn down, has: nothing sent that a test did not read, no timer waiting, none cancelled too late, nothing reported. */
+export const AT_REST: { unread: Heard[]; timers: number[]; reported: unknown[] } = { unread: [], timers: [0, 0], reported: [] };
 
-const restOf = ({ host, timers }: Bench): typeof AT_REST => ({
+const restOf = ({ host, timers, reported }: Bench): typeof AT_REST => ({
   unread: host.held(),
   timers: [timers.waiting(), timers.staleCancels()],
+  reported,
 });
 
 /** The rest of a view that still answers, once it has handled all that was sent to it. */
@@ -148,9 +156,6 @@ export const bounce = async ({ host, timers }: Bench, [method, wait]: [string, n
 /** Refuses the view's request of `method` as unavailable through every attempt (REL-13). */
 export const exhaust = (made: Bench, method: string): Promise<unknown> =>
   inTurn([...RETRY_WAITS_MS, 0], (wait) => bounce(made, [method, wait]));
-
-/** What a follower is told of commits without changes it follows. */
-export const applied = (...seqs: number[]): unknown[] => seqs.map((seq) => ["apply", seq, []]);
 
 export interface WithState extends Connected {
   state: State;
@@ -199,6 +204,9 @@ export const commitOf = (seq: number, changes: Commit["changes"] = []): Commit =
   changes,
 });
 
+/** What `commit` resolves with for commits the Store accepted with these `seq`s. */
+export const accepted = (...seqs: number[]): unknown[] => seqs.map((seq) => ({ ok: true, value: commitOf(seq) }));
+
 /** What a call resolves with when its request was never sent, or the view was torn down before an answer. */
 export const NOT_SENT: unknown = { ok: false, fault: { kind: "not-sent" } };
 
@@ -231,57 +239,6 @@ export const starve = async (made: Bench, method: string): Promise<Heard[]> => {
   return requests;
 };
 
-const nameOf = ({ collection, id, revision }: { collection: string; id: string; revision: number }): string =>
-  `${collection}/${id}@${String(revision)}`;
-
-/** A follower that keeps what it is told, in order. */
-export const recorder = (): { follower: Follower; told: unknown[] } => {
-  const told: unknown[] = [];
-  return {
-    told,
-    follower: {
-      reset: (documents) => {
-        told.push(["reset", documents.map(nameOf)]);
-      },
-      apply: (commit) => {
-        told.push(["apply", commit.seq, commit.changes.map(nameOf)]);
-      },
-      current: (current) => {
-        told.push(["current", current]);
-      },
-    },
-  };
-};
-
 /** Lets every microtask and message already on its way arrive. For a view that no longer answers. */
 export const later = (): Promise<unknown> =>
   inTurn([1, 2, 3], () => new Promise((resolve) => { setImmediate(resolve); }));
-
-export const TASKS: Following = { scope: "page", collections: ["tasks"] };
-
-export interface Followed extends WithState {
-  told: unknown[];
-  stop: () => void;
-}
-
-/** A view that began to follow `tasks`: its first list is not answered yet. */
-export const following = async (): Promise<Followed> => {
-  const made = await withState();
-  const { follower, told } = recorder();
-  return { ...made, told, stop: made.state.follow(TASKS, follower) };
-};
-
-/** A view that follows `tasks`: it listed document `a` at revision 1 and `seq` 5, and its first `commits` found nothing new. */
-export const followed = async (): Promise<Followed> => {
-  const made = await following();
-  const { told } = made;
-  await made.host.answer(LIST, { documents: [doc("a", 1)], seq: 5 });
-  await made.host.answer(COMMITS, { commits: [], seq: 5 });
-  await made.host.unread();
-  told.length = 0;
-  return made;
-};
-
-/** Sends the view an `agentpages/state/committed` notification. */
-export const committed = ({ host }: Bench, params: unknown): Promise<void> =>
-  host.send({ jsonrpc: "2.0", method: COMMITTED, params });
