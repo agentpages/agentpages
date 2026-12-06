@@ -39,7 +39,7 @@ const applyTo = ({ documents }: Run, { changes }: Commit): void => {
 const takeCommit = (run: Run, { changes, isOwn }: { changes: Commit["changes"]; isOwn: boolean }): void => {
   const own = changes.filter(() => isOwn);
   takeIn(run, (theirs) => own.map(({ id }) => theirs.get(id) ?? { id, data: null }));
-  if (isOwn) run.unlanded = [];
+  if (isOwn) run.unlanded = new Set();
 };
 
 /** Whether the list is newer than a change of the session's: the block is as the session put it, or as another left it since. */
@@ -52,9 +52,9 @@ const isListed = (run: Run, { change: { id, data }, theirs }: { change: BlockCha
 /** Ends a list: the commits after it made its blocks one tree. */
 const getReady = (run: Run): void => {
   const { unlanded } = run;
-  takeIn(run, (theirs) => unlanded.filter((change) => isListed(run, { change, theirs })));
+  takeIn(run, (theirs) => [...unlanded].filter((change) => isListed(run, { change, theirs })));
   run.ready = true;
-  run.unlanded = [];
+  run.unlanded = new Set();
 };
 
 const followerOf = (run: Run, arm: (run: Run) => void): Follower => ({

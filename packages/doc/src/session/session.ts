@@ -23,7 +23,7 @@ const newRun = (ports: DocPorts): Run => {
     readOnly: false,
     closed: false,
     sending: false,
-    unlanded: [],
+    unlanded: new Set(),
     accepted: new Map(),
     refused: new Map(),
     batch: ports.limits.maxOpsPerCommit,

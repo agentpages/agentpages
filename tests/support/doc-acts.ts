@@ -57,8 +57,8 @@ const split = ofText(({ edit, person, node, pos, b }) => {
   edit(person, ({ tr }) => tr.split(pos + 1 + offsetIn(node, b)));
 });
 
-const join: Act = ({ edit, person, doc, nth, pos }) => {
-  if (nth > 0 && canJoin(doc, pos)) edit(person, ({ tr }) => tr.join(pos));
+const join: Act = ({ edit, person, doc, node, nth, pos }) => {
+  if (nth > 0 && node.isTextblock && canJoin(doc, pos)) edit(person, ({ tr }) => tr.join(pos));
 };
 
 const deleteRange: Act = ({ edit, person, doc, nth, pos, b }) => {

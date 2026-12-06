@@ -25,7 +25,7 @@ export interface Run {
   /** Whether a commit has no answer yet. */
   sending: boolean;
   /** What the last commit changes, until it comes back as a change of the Store or is known to have failed. Then nothing. */
-  unlanded: readonly BlockChange[];
+  unlanded: ReadonlySet<BlockChange>;
   /** The revisions that the last commit gave to blocks, if the Store is known to have taken it. */
   accepted: Map<string, number>;
   refused: Refused;
