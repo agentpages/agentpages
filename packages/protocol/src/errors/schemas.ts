@@ -25,14 +25,14 @@ const named = <N extends OtherName>(error: N) => ({
   retryable: v.literal(ERRORS[error].retryable),
 });
 
-export const FailureSchema: Schema<Failure> = sealed(
-  v.variant("error", [
-    v.object({
-      ...detailEntries,
-      error: v.literal("RateLimited"),
-      retryable: v.literal(ERRORS.RateLimited.retryable),
-      retryAfterMs: CountSchema,
-    }),
-    ...ERROR_NAMES.filter(isOtherName).map((error) => v.object(named(error))),
-  ]),
-);
+export const FailureRaw: Raw<Failure> = v.variant("error", [
+  v.object({
+    ...detailEntries,
+    error: v.literal("RateLimited"),
+    retryable: v.literal(ERRORS.RateLimited.retryable),
+    retryAfterMs: CountSchema,
+  }),
+  ...ERROR_NAMES.filter(isOtherName).map((error) => v.object(named(error))),
+]);
+
+export const FailureSchema: Schema<Failure> = sealed(FailureRaw);

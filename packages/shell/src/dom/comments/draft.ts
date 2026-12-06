@@ -1,0 +1,37 @@
+import type { Draft, Shell, Target } from "../../types.js";
+import { createLive } from "../live.js";
+import type { Make } from "../make.js";
+import type { Part } from "../part.js";
+
+export interface Drafting {
+  shell: Shell;
+  target: Target;
+  /** What the viewer writes, which also says what it is for. */
+  label: string;
+  /** What the button that sends it says. */
+  action: string;
+}
+
+/** The box a viewer writes in. */
+export const createDraft = (make: Make, { shell, target, label, action }: Drafting): Part<Draft> => {
+  const text = make("textarea", { attributes: { "aria-label": label, placeholder: label, rows: "1", required: "" } });
+  const problem = createLive(make, "alert");
+  const button = make("button", { children: [action] });
+  const form = make("form", { children: [text, problem.element, button] });
+  text.addEventListener("input", () => {
+    shell.write(target, text.value);
+  });
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    shell.send(target);
+  });
+  return {
+    element: form,
+    show: (draft) => {
+      text.value = draft.text;
+      text.readOnly = draft.sending;
+      form.setAttribute("aria-busy", String(draft.sending));
+      problem.show(draft.problem);
+    },
+  };
+};

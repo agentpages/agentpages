@@ -61,6 +61,7 @@
     "@agentpages/mcp": "workspace:*",
     "@agentpages/protocol": "workspace:*",
     "@agentpages/server": "workspace:*",
+    "@agentpages/shell": "workspace:*",
     "@agentpages/sqlite": "workspace:*",
     "@agentpages/storage": "workspace:*",
     "@arethetypeswrong/cli": "^0.18.5",
