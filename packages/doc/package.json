@@ -25,6 +25,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@agentpages/protocol": "workspace:^"
+    "@agentpages/protocol": "workspace:^",
+    "prosemirror-model": "^1.25.13",
+    "prosemirror-transform": "^1.12.8"
   }
 }

@@ -4,9 +4,65 @@
 
 ```ts
 
-import { PROTOCOL_VERSION } from '@agentpages/protocol';
+import { Document as Document_2 } from '@agentpages/protocol';
+import { Node as Node_2 } from 'prosemirror-model';
+import { Schema } from 'prosemirror-model';
+import { Transform } from 'prosemirror-transform';
+import { TreeNode } from '@agentpages/protocol';
+import { TypesPublishParams } from '@agentpages/protocol';
 
-export { PROTOCOL_VERSION }
+// @public
+export interface Block {
+    // (undocumented)
+    data: TreeNode;
+    // (undocumented)
+    id: string;
+}
+
+// @public
+export type BlockNodeName = "paragraph" | "quote" | "heading" | "list-item" | "code-block" | "divider";
+
+// @public
+export const blocksOf: (doc: Node_2) => Block[];
+
+// @public
+export const docOf: (blocks: readonly Stored[]) => Node_2;
+
+// @public
+export const docType: (html: string) => Omit<TypesPublishParams, "opId" | "baseVersion">;
+
+// @public
+export interface Edits {
+    // (undocumented)
+    put: Block[];
+    // (undocumented)
+    removed: string[];
+}
+
+// @public
+export const editsBetween: (before: Node_2, after: Node_2) => Edits;
+
+// @public (undocumented)
+export type MarkName = "bold" | "italic" | "code" | "link";
+
+// @public
+export const nodeOf: (input: Stored, depth: number) => Node_2;
+
+// @public
+export const schema: Schema<BlockNodeName | "doc" | "text", MarkName>;
+
+// @public
+export const settle: (edit: Transform, settling: Settling) => void;
+
+// @public (undocumented)
+export interface Settling {
+    before: Node_2;
+    ids: () => string;
+    random: () => number;
+}
+
+// @public
+export type Stored = Pick<Document_2, "id" | "data">;
 
 // (No @packageDocumentation comment for this package)
 
