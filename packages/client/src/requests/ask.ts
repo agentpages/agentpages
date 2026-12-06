@@ -55,24 +55,27 @@ const resultOutcome = <M extends keyof Asked>(method: M, result: unknown): Outco
   return read.ok ? succeeded(read.value) : faulted(MALFORMED);
 };
 
-/** What one answer means. No answer in time is a `timeout` (REL-9), and none because the view closed is `not-sent`. */
+/** What one answer means. No answer in time is a `timeout` (REL-9). */
 const outcomeOf = <M extends keyof Asked>(method: M, reply: Reply): Outcome<Asked[M]["result"]> => {
   if (reply.kind === "result") return resultOutcome(method, reply.result);
   if (reply.kind === "error") return failureOutcome(reply.error);
-  return reply.kind === "timeout" ? faulted({ kind: "timeout" }) : NOT_SENT;
+  return faulted({ kind: "timeout" });
 };
 
 export const createRequests = ({ peer, timers, clock, random, limits }: Asking): Requests => {
   const pauses = createPauses(timers);
   const state = { open: true };
+  const send = async <M extends keyof Asked>({ method, params }: Request<M>): Promise<Outcome<Asked[M]["result"]>> => {
+    const reply = await peer.request({ method, params, timeoutMs: limits.requestTimeoutMs });
+    return state.open ? outcomeOf(method, reply) : NOT_SENT;
+  };
   const attempt = async <M extends keyof Asked>(
     request: Request<M>,
     made: number,
   ): Promise<Outcome<Asked[M]["result"]>> => {
     if (!state.open) return NOT_SENT;
     if (clock.now() > (request.expiresAt ?? Infinity)) return faulted({ kind: "expired" });
-    const { method, params } = request;
-    const outcome = outcomeOf(method, await peer.request({ method, params, timeoutMs: limits.requestTimeoutMs }));
+    const outcome = await send(request);
     if (outcome.ok || !isRetryable(outcome.fault) || made + 1 === MAX_ATTEMPTS) return outcome;
     const { failure }: { kind: string; failure?: { retryAfterMs?: number } } = outcome.fault;
     await pauses.wait(retryWaitMs({ ...failure, attempt: made }, random));
