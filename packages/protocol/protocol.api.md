@@ -32,6 +32,9 @@ export const base64Size: (blob: string) => number;
 // @public
 export const BODY_PATTERN: RegExp;
 
+// @public
+export const browserTimers: Timers;
+
 // @public (undocumented)
 export interface Call {
     // (undocumented)
@@ -1256,6 +1259,7 @@ export type Scope = "page" | "viewer";
 // @public
 export type Served = {
     result: unknown;
+    last?: true;
 } | {
     error: JsonRpcFailed["error"];
 };
@@ -1702,6 +1706,16 @@ export interface ViewRevealParams {
     // (undocumented)
     id: string;
 }
+
+// @public
+export interface WindowPort {
+    accepts: (event: MessageEvent<unknown>) => boolean;
+    // (undocumented)
+    post: Port["post"];
+}
+
+// @public
+export const windowPort: (input: WindowPort) => Port;
 
 // (No @packageDocumentation comment for this package)
 

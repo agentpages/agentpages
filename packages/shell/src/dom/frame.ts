@@ -1,5 +1,6 @@
 import { type Link, mount } from "@agentpages/host";
 import type { Capability, McpUiPermissions } from "@agentpages/protocol";
+import { isRecord } from "../records.js";
 import type { ShellPorts } from "../types.js";
 import type { Make } from "./make.js";
 
@@ -27,7 +28,7 @@ export interface Stage {
 
 const allowed = (permissions: McpUiPermissions, origin: string): string[] =>
   Object.entries(FEATURES)
-    .filter(([permission]) => permissions[permission] !== undefined)
+    .filter(([permission]) => isRecord(permissions[permission]))
     .map(([, feature]) => `${feature} ${origin}`);
 
 const allowOf = (permissions: McpUiPermissions, src: string): { allow?: string } => {

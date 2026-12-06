@@ -6,7 +6,7 @@ import { listThreads } from "./threads.js";
 
 export interface Comments extends Pick<Shell, "toggleComments" | "write" | "send" | "resolve"> {
   screen: () => CommentsScreen;
-  /** Lists the threads again. */
+  /** Lists the threads. */
   list: () => void;
 }
 
@@ -16,12 +16,21 @@ interface State {
   problem?: string;
 }
 
-/** The comments of the page. `changed` follows every change of their screen. */
-export const createComments = (ports: ShellPorts, changed: () => void): Comments => {
+interface Around {
+  /** Follows every change of the screen of the comments. */
+  changed: () => void;
+  /** Whether the viewer has the page. Nothing is listed while they do not. */
+  isOpen: () => boolean;
+}
+
+/** The comments of the page. */
+export const createComments = (ports: ShellPorts, { changed, isOpen }: Around): Comments => {
   const takeTurn = createTurns();
   const state: State = { shown: false, threads: [] };
   const list = async (): Promise<void> => {
-    const listed = await listThreads(ports, takeTurn());
+    if (!isOpen()) return;
+    const isLast = takeTurn();
+    const listed = await listThreads(ports, () => isLast() && isOpen());
     if (listed === undefined) return;
     delete state.problem;
     Object.assign(state, listed);

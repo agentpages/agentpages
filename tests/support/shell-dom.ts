@@ -1,6 +1,6 @@
 import type { Answer, HostRequest } from "@agentpages/protocol";
 import { mountShell } from "@agentpages/shell";
-import { expect, vi } from "vitest";
+import { expect, onTestFinished, vi } from "vitest";
 import { CAPABILITY, heads, settle } from "./host.ts";
 import { isObject, type JsonObject } from "./json.ts";
 import { listed, opened, openedResult, result, SRC, thread } from "./shell.ts";
@@ -46,7 +46,8 @@ export const keepSession = (session: string): void => {
   localStorage.setItem(SESSION_KEY, session);
 };
 
-const refuse = (): never => {
+/** What a browser that blocks storage does when it is used. */
+export const refuse = (): never => {
   throw new DOMException("Blocked.", "SecurityError");
 };
 
@@ -90,6 +91,12 @@ export const prepare = (): void => {
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
   history.replaceState(null, "", `${PATH}?query#hash`);
   deploy({ capability: CAPABILITY });
+  const listen = vi.spyOn(window, "addEventListener");
+  onTestFinished(() => {
+    listen.mock.calls.forEach(([event, listener]) => {
+      window.removeEventListener(event, listener);
+    });
+  });
 };
 
 export const discard = (): void => {

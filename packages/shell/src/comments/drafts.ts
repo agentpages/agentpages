@@ -1,20 +1,9 @@
 import type { HostOperationName } from "@agentpages/protocol";
 import { problemOf } from "../asking/problem.js";
 import type { Draft, Shell, ShellPorts, Target } from "../types.js";
+import { createOps } from "./ops.js";
 
 const TOO_LATE = "It is not known whether this was sent. Look for it above, and send it again if it is missing.";
-
-/** A change of the comments, under the id it was first sent with. */
-interface Op {
-  operation: HostOperationName;
-  opId: string;
-  firstSent: number;
-}
-
-interface Kept extends Draft {
-  /** The change that failed last, until the viewer writes on. */
-  op?: Op;
-}
 
 interface Submission {
   target: Target;
@@ -28,44 +17,41 @@ export interface Drafts extends Pick<Shell, "write" | "send" | "resolve"> {
   get: (target: Target) => Draft;
 }
 
-const EMPTY: Kept = { text: "", sending: false };
-
-const draftOf = ({ text, sending, problem }: Kept): Draft => ({ text, sending, ...(problem !== undefined && { problem }) });
+const EMPTY: Draft = { text: "", sending: false };
 
 const sending = (target: Target, body: string): Submission =>
   target === null
     ? { target, operation: "comments_start", input: { body }, left: "" }
     : { target, operation: "comments_reply", input: { threadId: target, body }, left: "" };
 
-/** Whether the Store may have forgotten the change, so that sending it again could make it twice. */
-const isForgotten = ({ firstSent }: Op, { now, capability }: ShellPorts): boolean =>
-  now() - firstSent > capability.limits.opRetentionSeconds * 1000;
-
 /** What the viewer writes and sends. `on.changed` follows every change of a draft, `on.sent` every success. */
 export const createDrafts = (ports: ShellPorts, on: { changed: () => void; sent: () => void }): Drafts => {
   const { link, url, id } = ports;
-  const drafts = new Map<Target, Kept>();
-  const get = (target: Target): Kept => drafts.get(target) ?? EMPTY;
-  const set = (target: Target, draft: Kept): void => {
+  const drafts = new Map<Target, Draft>();
+  const ops = createOps(ports);
+  const get = (target: Target): Draft => drafts.get(target) ?? EMPTY;
+  const set = (target: Target, draft: Draft): void => {
     drafts.set(target, draft);
     on.changed();
   };
   const submit = async ({ target, operation, input, left }: Submission): Promise<void> => {
-    const { text, op: failed } = get(target);
-    const op = failed?.operation === operation ? failed : { operation, opId: id(), firstSent: ports.now() };
-    if (isForgotten(op, ports)) {
+    const { text } = get(target);
+    const change = JSON.stringify([operation, input]);
+    const opId = ops.take(change);
+    if (opId === undefined) {
       set(target, { text, sending: false, problem: TOO_LATE });
       return;
     }
     set(target, { text, sending: true });
-    const answer = await link.host({ operation, input: { ...input, url, opId: op.opId }, requestId: id() });
+    const answer = await link.host({ operation, input: { ...input, url, opId }, requestId: id() });
     if (answer.kind === "result") {
+      ops.succeeded(change);
       set(target, { text: left, sending: false });
       on.sent();
-    } else set(target, { text, sending: false, problem: problemOf(answer), op });
+    } else set(target, { text, sending: false, problem: problemOf(answer) });
   };
   return {
-    get: (target) => draftOf(get(target)),
+    get,
     write: (target, text) => {
       if (!get(target).sending) set(target, { text, sending: false });
     },

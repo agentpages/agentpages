@@ -29,16 +29,70 @@ test("a shell knows an anonymous viewer by the answer to its opening", async () 
   expect(screen().page?.signedIn).toBe(false);
 });
 
-test("a viewer who is signed out loses the page, and an opening under way is over", async () => {
-  const { frame, frames, shell, screen } = await entered();
+test("a viewer who is signed out loses the frame, and keeps the comments and what they were writing", async () => {
+  const { frame, shell, screen } = await entered();
+  shell.toggleComments();
+  shell.write(null, "Half a thought");
   shell.signOut();
   expect(frame.calls).toStrictEqual(["remove"]);
-  expect(screen()).toStrictEqual({ notice: "signed-out" });
+  expect(screen()).toMatchObject({ notice: "signed-out", page: { comments: { shown: true, start: { text: "Half a thought" } } } });
+});
+
+test("a viewer who is signed out while the page opens stays so", async () => {
+  const { shell, screen, frames } = shellSubject();
   shell.open();
   shell.signOut();
+  shell.reach(false);
   await settle();
   expect(screen()).toStrictEqual({ notice: "signed-out" });
-  expect(frames).toHaveLength(1);
+  expect(frames).toStrictEqual([]);
+});
+
+test("a viewer who is signed out and whose page opens again has one frame to lose", async () => {
+  const { frame, frames, shell } = await entered();
+  shell.signOut();
+  shell.open();
+  await settle();
+  expect([frame.calls, frames[1]?.calls]).toStrictEqual([["remove"], []]);
+});
+
+/** Reports a version the frame does not show, and lets its view finish. */
+const outdate = async (frame: FrameSubject | undefined): Promise<void> => {
+  frame?.closed();
+  frame?.on({ kind: "version", version: 4 });
+  await settle();
+};
+
+test("a shell whose opening brought an outdated version, twice in a row, waits before it opens again", async () => {
+  const { frames, opens, waits, screen } = await entered();
+  await outdate(frames[0]);
+  expect([opens.length, waits.length]).toStrictEqual([2, 0]);
+  await outdate(frames[1]);
+  expect([opens.length, waits.map(({ ms }) => ms), frames[1]?.calls]).toStrictEqual([2, [1000], ["close", "remove"]]);
+  expect(screen().notice).toBe("opening");
+  waits[0]?.end();
+  await settle();
+  await outdate(frames[2]);
+  expect([opens.length, waits.length]).toStrictEqual([3, 2]);
+});
+
+test("a reload does not wait, and the next new version after it does not either", async () => {
+  const { frames, opens, waits, shell } = await entered();
+  await outdate(frames[0]);
+  await outdate(frames[1]);
+  shell.open();
+  waits[0]?.end();
+  await settle();
+  expect(opens).toHaveLength(3);
+  await outdate(frames[2]);
+  expect([opens.length, waits.length]).toStrictEqual([4, 1]);
+});
+
+test.each(["http://localhost:4747/a", "https://pages.test:8443/a"])("a frame may be at %s", async (src) => {
+  const subject = shellSubject();
+  subject.store.open = () => result({ ...openedResult(), src });
+  const { frame } = await entered(subject);
+  expect(frame.framed.src).toBe(src);
 });
 
 test("the frame gets the permissions of the version", async () => {
@@ -57,6 +111,12 @@ test.each<[string, Answer]>([
   ["failed", result(null)],
   ["failed", result({ ...openedResult(), page: { ...page(), version: -1 } })],
   ["failed", result({ ...openedResult(), src: 1 })],
+  ["failed", result({ ...openedResult(), src: "/frame/a-ticket" })],
+  ["failed", result({ ...openedResult(), src: "javascript:alert(1)" })],
+  ["failed", result({ ...openedResult(), src: "ftp://page-1.pages.test/frame" })],
+  ["failed", result({ ...openedResult(), src: `${new URL(LINK).origin}/frame` })],
+  ["failed", result({ ...openedResult(), type: {} })],
+  ["failed", result({ ...openedResult(), permissions: ["camera"] })],
   ["failed", result({ ...openedResult(), permissions: "all" })],
   ["failed", result({ ...openedResult(), visitor: "agent" })],
 ])("a page that cannot be opened is %s, for the answer %j", async (notice, answer) => {
@@ -174,7 +234,7 @@ test("a page that is open again after it was taken away gets a new frame, and th
 test("[REL-23] a view that stopped responding is told, and the rest of the page goes on", async () => {
   const { frame, screen, shell, hosts } = await entered();
   frame.on({ kind: "unresponsive" });
-  expect([frame.calls, hosts.length]).toStrictEqual([[], 1]);
+  expect([frame.calls, hosts.length]).toStrictEqual([[], 0]);
   expect(screen()).toMatchObject({ notice: "unresponsive", page: { title: "A plan" } });
   shell.toggleComments();
   expect(screen()).toMatchObject({ notice: "unresponsive", page: { comments: { shown: true } } });
