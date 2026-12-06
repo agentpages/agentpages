@@ -10,6 +10,7 @@
   "include": [
     "scripts",
     "tests",
+    "browser",
     "*.config.ts",
     "packages/*/tsdown.config.ts",
     "packages/*/bin"

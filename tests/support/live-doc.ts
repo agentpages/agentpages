@@ -1,10 +1,10 @@
-import { connect } from "@agentpages/client";
-import { createDocSession, docType, type DocSession } from "@agentpages/doc";
+import { docType } from "@agentpages/doc";
 import { type Link, serve } from "@agentpages/host";
 import { type Answer, type Document, PROTOCOL_VERSION, TOOL_SCHEMAS } from "@agentpages/protocol";
-import { counter, manualTimers, portPair } from "./bridge.ts";
+import { counter } from "./bridge.ts";
 import { failed, settle } from "./host.ts";
-import { ADVERTISED, call, declaring, inTurn, op, PAGE, publishing, resultOf, share, uuid, type World, world } from "./store.ts";
+import { ADVERTISED, call, declaring, inTurn, op, PAGE, publishing, resultOf, share, type World, world } from "./store.ts";
+import { viewDoc, type ViewedDoc } from "./viewed-doc.ts";
 
 /** Limits that edits of a small document reach. */
 const LIMITS = { ...ADVERTISED.state, maxDocumentBytes: 4096, maxOpsPerCommit: 3, maxTreeDepth: 3, liveChanges: true };
@@ -14,17 +14,12 @@ const CAPABILITY = { ...ADVERTISED, limits: { ...ADVERTISED.limits, maxSchemaByt
 /** What the way from the host to the Store does: nothing arrives while it is `down`, and no answer to a commit comes back while it is `deaf`. */
 export type Way = "up" | "down" | "deaf";
 
-export interface LiveDoc {
-  session: DocSession;
+export interface LiveDoc extends ViewedDoc {
   way: { now: Way };
   /** The blocks of the page, as an agent reads them. */
   read: () => Promise<Document[]>;
   /** A commit of the agent's. Resolves with whether the Store took it. */
   write: (ops: object[]) => Promise<boolean>;
-  /** Moves the time on. */
-  advance: (ms: number) => void;
-  /** What callbacks of the page threw. */
-  reported: unknown[];
 }
 
 const docPage = async (): Promise<{ target: World; url: string }> => {
@@ -59,26 +54,15 @@ const agentOf = (target: World): Pick<LiveDoc, "read" | "write"> => {
 export const liveDoc = async (): Promise<LiveDoc> => {
   const { target, url } = await docPage();
   const way: LiveDoc["way"] = { now: "up" };
-  const [near, far] = portPair();
-  const [timers, time, opIds] = [manualTimers(), { now: 0 }, counter()];
-  const reported: unknown[] = [];
   const link: Link = {
     host: (request) => overWay(way, () => target.host({ ...request, principal: PERSON })),
     view: (request) => overWay(way, () => target.view({ ...request, principal: PERSON })),
   };
   const capability = { version: PROTOCOL_VERSION, ...CAPABILITY };
-  serve({ url, version: 1, capability, link, on: () => {} }, { port: far, timers, id: counter("host-") });
-  const report = (error: unknown): void => { reported.push(error); };
-  const ports = { timers, random: () => 0.5 };
-  const { state } = await connect({ ...ports, port: near, clock: { now: () => time.now }, opId: () => uuid(opIds()), report });
-  if (state === undefined) throw new Error("The client has no state.");
-  const limits = { ...LIMITS, maxRequestBytes: 10_000 };
-  const session = createDocSession({ ...ports, state, limits, ids: counter("new-"), plugins: [] });
-  const advance = (ms: number): void => {
-    time.now += ms;
-    timers.advance(ms);
-  };
-  return { session, way, ...agentOf(target), advance, reported };
+  const view = await viewDoc((ports) => {
+    serve({ url, version: 1, capability, link, on: () => {} }, ports);
+  }, { maxRequestBytes: 10_000 });
+  return { ...view, way, ...agentOf(target) };
 };
 
 /** Lets the person's edits reach the Store, and the Store's changes the person. */

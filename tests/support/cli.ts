@@ -1,10 +1,11 @@
-import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import type { Client } from "@modelcontextprotocol/client";
 import { type CliProcess, run } from "agentpages";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { onTestFinished, vi } from "vitest";
+import { agentAt } from "./agent.ts";
 import { ASSETS } from "./app.ts";
 import { freePort } from "./sockets.ts";
 
@@ -131,9 +132,4 @@ export const newPlace = async (): Promise<Place> => {
 export const tokenOf = ({ said }: Command): string => String(said().split("/signin#")[1]).trim();
 
 /** The SDK's own client, as the agent of whoever runs the command. */
-export const clientOf = async (command: Command): Promise<Client> => {
-  const requestInit = { headers: { authorization: `Bearer ${tokenOf(command)}` } };
-  const client = new Client({ name: "agent", version: "1.0.0" });
-  await client.connect(new StreamableHTTPClientTransport(new URL(`http://localhost:${command.port}/mcp`), { requestInit }));
-  return client;
-};
+export const clientOf = (command: Command): Promise<Client> => agentAt({ origin: `http://localhost:${command.port}`, token: tokenOf(command) });

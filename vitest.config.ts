@@ -16,7 +16,7 @@ const sourceEntry = (folder: string): [string, string] => [
 export default defineConfig({
   resolve: { alias: Object.fromEntries(readdirSync(packagesDir).map(sourceEntry)) },
   test: {
-    exclude: ["**/node_modules/**", "**/dist/**", "reports/**"],
+    exclude: ["**/node_modules/**", "**/dist/**", "reports/**", "browser/**"],
     expect: { requireAssertions: true },
     testTimeout: 20_000,
     projects: [

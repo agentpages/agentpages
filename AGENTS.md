@@ -39,6 +39,7 @@ A test states a requirement from the spec, names its tag (`STATE-3`) in the titl
 
 - **Conformance tests** check one implementation against the spec. They are written once and run against every adapter.
 - **End-to-end tests** live in `tests/` and run the whole system in one process with in-memory adapters: an agent publishes over MCP, a page loads in a host, viewers write, the agent reads it back. No network, no external services.
+- **Browser tests** live in `browser/` and run the built command in Chromium, for what no test in Node can show. Install it once with `pnpm exec playwright install chromium`.
 - **Mutation testing** changes the code and reruns the tests. Every change must make a test fail.
 
 ## Rules and their enforcers
@@ -55,6 +56,7 @@ A test states a requirement from the spec, names its tag (`STATE-3`) in the titl
 | Functions: 40 lines, 2 parameters, depth 2, complexity 8 at most | `pnpm lint` |
 | Static imports only | `pnpm lint:source` |
 | Behavior | `pnpm test` |
+| Behavior that only a browser shows | CI, `pnpm test:browser` |
 | Tests detect every code change | `pnpm test:mutation` |
 | Spec and code agree on version and features | `pnpm test` |
 | Every spec requirement has a test or is listed as untested | `pnpm lint:spec` |
@@ -67,7 +69,7 @@ A test states a requirement from the spec, names its tag (`STATE-3`) in the titl
 | Pull request description within 250 words | CI |
 | Design rules 1 to 7 | review |
 
-`pnpm check` runs every command above except `check:upstream`. CI runs the same commands, with mutation testing split into parallel shards.
+`pnpm check` runs every command above except `check:upstream` and `test:browser`. CI runs the same commands and `test:browser`, with mutation testing split into parallel shards.
 
 ## Roles
 

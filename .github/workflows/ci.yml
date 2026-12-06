@@ -33,13 +33,29 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:mutation ${{ matrix.shard }}/16
-  check:
-    if: always()
-    needs: [quick, mutation]
+  browser:
     runs-on: ubuntu-latest
     steps:
-      - name: Every part of pnpm check passed
-        run: test "${{ needs.quick.result }}" = success && test "${{ needs.mutation.result }}" = success
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - run: pnpm exec playwright install --with-deps --only-shell chromium
+      - run: pnpm test:browser
+  check:
+    if: always()
+    needs: [quick, mutation, browser]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every part of pnpm check and the browser tests passed
+        run: test "${{ needs.quick.result }}" = success && test "${{ needs.mutation.result }}" = success && test "${{ needs.browser.result }}" = success
   pr-description:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
