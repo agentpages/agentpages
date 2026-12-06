@@ -28,7 +28,12 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@agentpages/protocol": "workspace:^"
+    "@agentpages/mcp": "workspace:^",
+    "@agentpages/protocol": "workspace:^",
+    "@agentpages/server": "workspace:^",
+    "@agentpages/storage": "workspace:^",
+    "@modelcontextprotocol/server": "^2.4.0",
+    "valibot": "^1.5.0"
   },
   "devDependencies": {
     "@types/node": "^22.20.7"
