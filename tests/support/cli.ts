@@ -86,12 +86,16 @@ export interface Place {
   start: (onSaid?: Starting["onSaid"]) => Promise<Command>;
 }
 
+/** The view of a document. */
+export const DOC_VIEW = "<!doctype html><title>Document</title>";
+
 /** A folder of browser code, until the test is finished. */
 export const newFolder = (): string => {
   const folder = mkdtempSync(join(tmpdir(), "agentpages-cli-"));
   writeFileSync(join(folder, "shell.js"), ASSETS.shellJs);
   writeFileSync(join(folder, "shell.css"), ASSETS.shellCss);
   writeFileSync(join(folder, "signin.js"), ASSETS.signinJs);
+  writeFileSync(join(folder, "view.html"), DOC_VIEW);
   onTestFinished(() => {
     rmSync(folder, { recursive: true });
   });

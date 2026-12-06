@@ -2,7 +2,7 @@ import { InputRule, inputRules } from "prosemirror-inputrules";
 import type { Attrs } from "prosemirror-model";
 import type { Plugin } from "prosemirror-state";
 import { type BlockNodeName, schema } from "../model/schema.js";
-import { placeOf } from "./blocks.js";
+import { depthOf, placeOf } from "./blocks.js";
 
 type Shape = [BlockNodeName, Attrs?];
 
@@ -18,7 +18,7 @@ const turning = (pattern: RegExp, shapeOf: (typed: string) => Shape): InputRule 
 /** Puts a divider in place of the dashes. Some systems make two of them one long dash. */
 const DIVIDER = new InputRule(/^(?:---|—-)$/u, (...[{ doc, tr }, , start, end]) => {
   const $start = doc.resolve(start);
-  return tr.delete(start, end).insert($start.before(), schema.node("divider", { depth: $start.parent.attrs.depth }));
+  return tr.delete(start, end).insert($start.before(), schema.node("divider", { depth: depthOf($start.parent) }));
 });
 
 /** What typing Markdown at the start of a paragraph does. */

@@ -1,0 +1,253 @@
+:root {
+  color-scheme: light dark;
+  --page: #ffffff;
+  --sunken: #f5f5f3;
+  --line: #e2e1dd;
+  --text: #232220;
+  --muted: #74726d;
+  --accent: #2b5fc7;
+  --danger: #b3261e;
+  --step: 1.625em;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #1b1b1c;
+    --sunken: #262628;
+    --line: #3a3a3c;
+    --text: #e4e3e0;
+    --muted: #9b9994;
+    --accent: #8ab0ff;
+    --danger: #ff9d94;
+  }
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+body {
+  background: var(--page);
+  color: var(--text);
+  font: 17px/1.65 system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+}
+
+.ProseMirror {
+  position: relative;
+  max-width: 768px;
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 72px 24px 30vh;
+  outline: none;
+  caret-color: var(--accent);
+  font-variant-ligatures: none;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  white-space: break-spaces;
+}
+
+.ProseMirror > * {
+  --shown-depth: min(var(--depth), 8);
+  margin-top: 0.7em;
+  margin-left: calc(var(--shown-depth) * var(--step));
+}
+
+.ProseMirror > :first-child {
+  margin-top: 0;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 650;
+  letter-spacing: -0.012em;
+  line-height: 1.25;
+  text-wrap: pretty;
+}
+
+.ProseMirror > h1 {
+  margin-top: 1.5em;
+  margin-bottom: 0.5em;
+  font-size: 2rem;
+  letter-spacing: -0.022em;
+}
+
+.ProseMirror > h2 {
+  margin-top: 1.6em;
+  font-size: 1.45rem;
+}
+
+.ProseMirror > h3 {
+  margin-top: 1.5em;
+  font-size: 1.15rem;
+}
+
+.ProseMirror > :is(h1, h2, h3):first-child {
+  margin-top: 0;
+}
+
+li {
+  position: relative;
+  display: block;
+  padding-left: var(--step);
+}
+
+.ProseMirror > li + li {
+  margin-top: 0.2em;
+}
+
+li::before {
+  position: absolute;
+  right: calc(100% - var(--step) + 0.45em);
+  color: var(--muted);
+  content: var(--marker);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+blockquote {
+  padding: 0.1em 0 0.1em 1em;
+  border-left: 3px solid var(--line);
+  color: var(--muted);
+}
+
+.ProseMirror > blockquote + blockquote {
+  margin-top: 0;
+}
+
+code {
+  padding: 0.15em 0.35em;
+  border-radius: 5px;
+  background: var(--sunken);
+  font: 0.875em/1.6 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+
+pre {
+  overflow-x: auto;
+  padding: 14px 18px;
+  border-radius: 10px;
+  background: var(--sunken);
+  overflow-wrap: normal;
+  tab-size: 2;
+  white-space: pre;
+}
+
+.ProseMirror > pre {
+  margin-top: 1em;
+  margin-bottom: 1em;
+}
+
+pre code {
+  padding: 0;
+  background: none;
+}
+
+hr {
+  height: 33px;
+  border: 0;
+  border-radius: 4px;
+  background: linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat;
+}
+
+.ProseMirror > hr {
+  margin-top: 1em;
+  margin-bottom: 1em;
+}
+
+strong {
+  font-weight: 650;
+}
+
+a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  text-decoration-thickness: 2px;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
+.ProseMirror-hideselection *::selection {
+  background: transparent;
+}
+
+.ProseMirror-selectednode {
+  outline: 2px solid var(--accent);
+}
+
+img.ProseMirror-separator {
+  display: inline !important;
+  margin: 0 !important;
+  border: none !important;
+}
+
+[data-refused] {
+  box-shadow: -12px 0 0 -9px var(--danger);
+}
+
+[contenteditable="true"][data-empty] > :first-child::before {
+  float: left;
+  height: 0;
+  color: var(--muted);
+  content: "Write something, or ask your agent to";
+  pointer-events: none;
+}
+
+[role="status"] {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  max-width: calc(100% - 32px);
+  padding: 5px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--page);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 10%);
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+  pointer-events: none;
+}
+
+[role="status"]:empty {
+  display: none;
+}
+
+[role="alert"] {
+  padding: 30vh 24px;
+  color: var(--muted);
+  text-align: center;
+}
+
+@media (max-width: 600px) {
+  .ProseMirror {
+    padding: 32px 20px 40vh;
+  }
+
+  .ProseMirror > * {
+    --shown-depth: min(var(--depth), 4);
+  }
+
+  .ProseMirror > h1 {
+    font-size: 1.7rem;
+  }
+}
+
+@media print {
+  .ProseMirror {
+    padding: 0;
+  }
+
+  [role="status"] {
+    display: none;
+  }
+}

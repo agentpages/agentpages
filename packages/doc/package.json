@@ -15,6 +15,7 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./view.html": "./dist/view.html",
     "./package.json": "./package.json"
   },
   "files": [

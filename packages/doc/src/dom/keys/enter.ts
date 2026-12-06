@@ -1,7 +1,8 @@
 import type { Node, ResolvedPos } from "prosemirror-model";
 import { type Command, type EditorState, NodeSelection, TextSelection, type Transaction } from "prosemirror-state";
+import { nested, rowsOf } from "../../model/outline.js";
 import { schema } from "../../model/schema.js";
-import { emptyBeside, placeOf } from "../blocks.js";
+import { depthOf, emptyBeside, placeOf } from "../blocks.js";
 
 const { paragraph, quote, "list-item": listItem } = schema.nodes;
 
@@ -11,20 +12,18 @@ const another = (block: Node): Node => {
   return type === listItem || type === quote ? type.create({ ...attrs, id: "", index: "" }) : emptyBeside(block);
 };
 
-/** Puts a block after another and the cursor into it. */
+/** Puts a block at a position and the cursor into it. */
 const goOn = (edit: Transaction, { pos, block }: { pos: number; block: Node }): Transaction => {
   edit.insert(pos, block);
   return edit.setSelection(TextSelection.create(edit.doc, pos + 1));
 };
 
-const depthOf = (block: Node | null | undefined): number => Number(block?.attrs.depth ?? 0);
-
 /** Starts a block at the end of one. When that has blocks under it, the new one is the first of them. */
 const startBlock = (edit: Transaction, $at: ResolvedPos): Transaction => {
-  const pos = $at.after();
-  const block = another($at.parent);
-  const isInside = depthOf(edit.doc.resolve(pos).nodeAfter) > depthOf(block);
-  return goOn(edit, { pos, block: block.type.create({ ...block.attrs, depth: depthOf(block) + Number(isInside) }) });
+  const next = edit.doc.maybeChild($at.index(0) + 1);
+  const isInside = next !== null && depthOf(next) > depthOf($at.parent);
+  const { type, attrs } = another($at.parent);
+  return goOn(edit, { pos: $at.after(), block: type.create({ ...attrs, depth: depthOf($at.parent) + Number(isInside) }) });
 };
 
 const split = (edit: Transaction, $at: ResolvedPos): Transaction => {
@@ -36,16 +35,18 @@ const split = (edit: Transaction, $at: ResolvedPos): Transaction => {
 const splitCode = (edit: Transaction, $at: ResolvedPos): Transaction => {
   const { parent, parentOffset, pos } = $at;
   if (parentOffset < parent.content.size || !parent.textContent.endsWith("\n")) return edit.insertText("\n");
-  return goOn(edit.delete(pos - 1, pos), { pos: $at.after() - 1, block: emptyBeside(parent) });
+  return goOn(edit.delete(pos - 1, pos), { pos, block: emptyBeside(parent) });
 };
 
-/** The block that the one at a position is nested under. */
-const parentOf = ($at: ResolvedPos): Node | undefined =>
-  $at.doc.children.slice(0, $at.index(0)).reverse().find((block) => depthOf(block) < depthOf($at.parent));
+const isUnderItem = ($at: ResolvedPos): boolean => {
+  const rows = nested(rowsOf($at.doc));
+  const parent = rows[$at.index(0)]?.parent;
+  return rows.some(({ id, node }) => id === parent && node.type === listItem);
+};
 
 /** Ends a list, a list within a list, a quote or a heading. */
 const leave = (edit: Transaction, $at: ResolvedPos): Transaction =>
-  $at.parent.type === listItem && parentOf($at)?.type === listItem
+  $at.parent.type === listItem && isUnderItem($at)
     ? edit.setNodeAttribute($at.before(), "depth", depthOf($at.parent) - 1)
     : edit.setNodeMarkup($at.before(), paragraph, placeOf($at.parent));
 

@@ -35,18 +35,21 @@ export const schema: Schema<BlockNodeName | "doc" | "text", MarkName> = new Sche
   nodes: {
     doc: { content: "block+" },
     paragraph: textBlock({ toDOM: ({ attrs }: Node) => ["p", domAttrs(attrs), 0] }),
-    quote: textBlock({ toDOM: ({ attrs }: Node) => ["blockquote", domAttrs(attrs), 0] }),
+    quote: textBlock({ defining: true, toDOM: ({ attrs }: Node) => ["blockquote", domAttrs(attrs), 0] }),
     heading: textBlock({
+      defining: true,
       attrs: { level: oneOf(LEVELS) },
       toDOM: ({ attrs }: Node) => [`h${attrs.level}`, domAttrs(attrs), 0],
     }),
     "list-item": textBlock({
+      defining: true,
       attrs: { list: oneOf(LISTS) },
       toDOM: ({ attrs }: Node) => ["li", { ...domAttrs(attrs), "data-list": String(attrs.list) }, 0],
     }),
     "code-block": textBlock({
       marks: "",
       code: true,
+      defining: true,
       toDOM: ({ attrs }: Node) => ["pre", domAttrs(attrs), ["code", 0]],
     }),
     divider: blockSpec({ toDOM: ({ attrs }: Node) => ["hr", domAttrs(attrs)] }),
@@ -56,6 +59,6 @@ export const schema: Schema<BlockNodeName | "doc" | "text", MarkName> = new Sche
     bold: { toDOM: () => ["strong", 0] },
     italic: { toDOM: () => ["em", 0] },
     code: { toDOM: () => ["code", 0] },
-    link: { attrs: { href }, inclusive: false, toDOM: ({ attrs }) => ["a", { ...attrs, target: "_blank", rel: "noopener noreferrer" }, 0] },
+    link: { attrs: { href }, inclusive: false, toDOM: ({ attrs }) => ["a", { ...attrs, title: String(attrs.href), target: "_blank", rel: "noopener noreferrer" }, 0] },
   },
 });

@@ -125,6 +125,9 @@ importers:
 
   packages/agentpages:
     dependencies:
+      '@agentpages/doc':
+        specifier: workspace:^
+        version: link:../doc
       '@agentpages/mcp':
         specifier: workspace:^
         version: link:../mcp

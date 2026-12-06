@@ -10,7 +10,10 @@ const asset: UserConfig = {
   dts: false,
   minify: true,
   deps: { alwaysBundle: /./u },
-  copy: [{ from: "node_modules/@agentpages/shell/shell.css", to: "dist/assets" }],
+  copy: [
+    { from: "node_modules/@agentpages/shell/shell.css", to: "dist/assets" },
+    { from: "node_modules/@agentpages/doc/dist/view.html", to: "dist/assets" },
+  ],
 };
 
 export default defineConfig([
