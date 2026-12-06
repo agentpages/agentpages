@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { type App, open, SESSION_SCHEME, SESSION_STORAGE_KEY, tokenAuthenticator } from "agentpages";
+import { type App, open, tokenAuthenticator } from "agentpages";
 import { expect, test } from "vitest";
 import { ALICE, answerOf, BOB, get, opened, opening, ORIGIN, post, published, type Server, sessionOf, signIn, started, type Viewing } from "./support/app.ts";
 import { COMMIT, committing, errorOf, op, PAGE, put, uuid, viewerId } from "./support/store.ts";
@@ -53,10 +53,6 @@ test("[IDENT-3] a new token ends every session, and leaves the id of a viewer as
   ]);
 });
 
-test("the sign-in page keeps a session where the README says", () => {
-  expect([SESSION_STORAGE_KEY, SESSION_SCHEME]).toStrictEqual(["agentpages.session", "Session"]);
-});
-
 test.each([["wrong"], [""], [`${ALICE.token}x`], [ALICE.token.slice(0, -1)]])("the token '%s' signs nobody in", async (token) => {
   const { app } = await started();
   const response = await post(app, { path: "/signin", body: { token } });
@@ -72,7 +68,7 @@ test("the sign-in page runs the sign-in script and nothing of the request", asyn
 
   expect(response.headers.get("content-type")).toBe("text/html; charset=utf-8");
   expect(html).toBe(
-    '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Sign in</title><script type="module" src="/assets/signin.js"></script></head><body><p role="status">Signing in.</p></body></html>',
+    '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sign in</title><link rel="stylesheet" href="/assets/shell.css"><script type="module" src="/assets/signin.js"></script></head><body></body></html>',
   );
 });
 

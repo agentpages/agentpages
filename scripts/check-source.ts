@@ -42,7 +42,8 @@ const lineOf = (source: string, offset: number): number => source.slice(0, offse
 const findingsIn = (file: string): string[] => {
   const source = readFileSync(file, "utf8");
   const { program, comments } = parseSync(file, source);
-  return [...comments.flatMap(commentFinding), ...nodesIn(program).flatMap(dynamicImportFinding)].map(
+  const written = comments.filter(({ start }) => start !== program.hashbang?.start);
+  return [...written.flatMap(commentFinding), ...nodesIn(program).flatMap(dynamicImportFinding)].map(
     (finding) => `${file}:${String(lineOf(source, finding.offset))}: ${finding.message}`,
   );
 };

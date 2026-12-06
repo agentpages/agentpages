@@ -53,6 +53,7 @@ export type * from "./render/types.js";
 export * from "./state/limits.js";
 export type * from "./state/methods.js";
 export type * from "./state/types.js";
+export { AnswerSchema } from "./store/schemas.js";
 export type * from "./store/types.js";
 export * from "./trees/index-between.js";
 export * from "./trees/schemas.js";

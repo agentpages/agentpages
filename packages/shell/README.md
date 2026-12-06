@@ -1,3 +1,55 @@
 # @agentpages/shell
 
-The browser shell around a view of the [agentpages protocol](../../spec/agentpages.md): the frame, its notices and its comments. It is private and ships inside [agentpages](../agentpages/README.md). A placeholder: it has no behavior yet.
+The browser shell around a view of the [agentpages protocol](../../spec/agentpages.md): the frame, its notices and its comments. It needs no framework. It is private and ships inside [agentpages](../agentpages/README.md).
+
+```ts
+import { mountShell } from "@agentpages/shell";
+
+mountShell(document);
+```
+
+## What the server sends
+
+`mountShell` fills the body of a document that holds no more than this, at the link the viewer presented:
+
+```html
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>agentpages</title>
+    <link rel="stylesheet" href="/assets/shell.css">
+    <script type="application/json" id="deployment">{ "capability": { } }</script>
+    <script type="module" src="/assets/shell.js"></script>
+  </head>
+  <body></body>
+</html>
+```
+
+`capability` is the one the Store advertises. The shell needs a policy of `script-src 'self'; style-src 'self'; connect-src 'self'` and the frames' origins in `frame-src`: it has no inline script or style.
+
+`shell.css` is the package's `@agentpages/shell/shell.css`.
+
+The page at `/signin` is the same without `deployment`, and its script calls `mountSignin(document)`. The sign-in link is `/signin#<token>`. `mountSignin` takes the token out of the address, posts `{ token }` to `/signin`, and keeps the `session` of the answer in `localStorage`, under `agentpages.session`.
+
+## What it does
+
+- `httpLink` posts to `/host`, `/view` and `/open`. It sends the session the browser keeps as `Authorization: Session <session>`. Status 401 signs the viewer out. Whatever else is not an `Answer` is `Unavailable`.
+- It opens the page, shows it in a sandboxed frame and serves it with [@agentpages/host](../host/README.md). The frame is allowed the browser features the version asks for, at its own origin.
+- A new version lets the old view finish, then takes the place of it, a second later if the last opening ended the same way. A reload takes its place at once.
+- An opening or a list that failed for now is asked again a second later. Of two openings, or two lists, only the last one counts.
+- It lists the threads when the host counts the comments, and stops when the viewer loses the page.
+- A comment with the same text keeps its `opId` until it succeeds, so sending it again never adds it twice.
+- A viewer who is signed out loses the frame, and keeps the comments with what they were writing.
+
+## Where things are
+
+| Folder | What it holds |
+|---|---|
+| `link` | `httpLink` |
+| `session` | The session the browser keeps, and signing in |
+| `machine` | `createShell`: the page's part of the state machine |
+| `comments` | The comments' part of it: the threads and the drafts |
+| `asking` | When to ask again, and which answer counts |
+| `dom` | `mountShell` and `mountSignin`, and what puts a `Screen` into the document |

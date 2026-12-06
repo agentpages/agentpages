@@ -87,11 +87,9 @@ test("the shell knows its capability and nothing else", async () => {
 
   expect(response.status).toBe(200);
   expect(Object.fromEntries(response.headers)).toStrictEqual({ ...MAIN_HEADERS, "content-type": "text/html; charset=utf-8" });
-  expect(html).toContain('<html lang="en"><head>');
-  expect(html).toContain("<title>agentpages</title>");
-  expect(html).toContain('<link rel="stylesheet" href="/assets/shell.css">');
-  expect(html).toContain('<script type="application/json" id="deployment">{"capability":{"version":"0.1","limits":');
-  expect(html).toContain('<script type="module" src="/assets/shell.js"></script></body>');
+  expect(html).toMatch(
+    /^<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>agentpages<\/title><link rel="stylesheet" href="\/assets\/shell\.css"><script type="application\/json" id="deployment">\{"capability":\{"version":"0\.1","limits":[^<]*\}\}<\/script><script type="module" src="\/assets\/shell\.js"><\/script><\/head><body><\/body><\/html>$/u,
+  );
   expect(html).not.toContain(PAGE);
   expect(logs).toMatchObject([{ route: "page" }]);
 });

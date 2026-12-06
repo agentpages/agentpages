@@ -9,6 +9,7 @@
   },
   "scripts": {
     "build": "pnpm -r build",
+    "start": "node --disable-warning=ExperimentalWarning packages/agentpages/bin/agentpages.js",
     "typecheck": "pnpm -r typecheck && tsc --noEmit",
     "lint:docs": "node scripts/check-markdown.ts",
     "lint:spec": "node scripts/check-requirements.ts",
@@ -38,6 +39,10 @@
       "limit": "10 kB"
     },
     {
+      "path": "packages/shell/dist/index.js",
+      "limit": "15 kB"
+    },
+    {
       "name": "protocol: METHODS and TOOLS only",
       "path": "packages/protocol/dist/index.js",
       "import": "{ METHODS, TOOLS }",
@@ -63,6 +68,7 @@
     "@agentpages/mcp": "workspace:*",
     "@agentpages/protocol": "workspace:*",
     "@agentpages/server": "workspace:*",
+    "@agentpages/shell": "workspace:*",
     "@agentpages/sqlite": "workspace:*",
     "@agentpages/storage": "workspace:*",
     "@arethetypeswrong/cli": "^0.18.5",

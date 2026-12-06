@@ -29,6 +29,9 @@ importers:
       '@agentpages/server':
         specifier: workspace:*
         version: link:packages/server
+      '@agentpages/shell':
+        specifier: workspace:*
+        version: link:packages/shell
       '@agentpages/sqlite':
         specifier: workspace:*
         version: link:packages/sqlite
@@ -131,6 +134,9 @@ importers:
       '@agentpages/server':
         specifier: workspace:^
         version: link:../server
+      '@agentpages/sqlite':
+        specifier: workspace:^
+        version: link:../sqlite
       '@agentpages/storage':
         specifier: workspace:^
         version: link:../storage
@@ -141,6 +147,9 @@ importers:
         specifier: ^1.5.0
         version: 1.5.0(typescript@7.0.2)
     devDependencies:
+      '@agentpages/shell':
+        specifier: workspace:^
+        version: link:../shell
       '@types/node':
         specifier: ^22.20.7
         version: 22.20.7
@@ -238,6 +247,9 @@ importers:
       '@agentpages/host':
         specifier: workspace:^
         version: link:../host
+      '@agentpages/protocol':
+        specifier: workspace:^
+        version: link:../protocol
 
   packages/sqlite:
     dependencies:

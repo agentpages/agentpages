@@ -1,7 +1,8 @@
 import { type Answer, TOOL_SCHEMAS } from "@agentpages/protocol";
 import { createMemoryStorage } from "@agentpages/server";
+import { SESSION_SCHEME } from "@agentpages/shell";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import { type App, open, type OpenedView, type Options, type Secrets, SESSION_SCHEME } from "agentpages";
+import { type App, open, type OpenedView, type Options, type Secrets } from "agentpages";
 import { isObject } from "./json.ts";
 import { HTML, op, PAGE, resultOf, START } from "./store.ts";
 

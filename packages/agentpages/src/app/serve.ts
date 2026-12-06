@@ -1,7 +1,7 @@
 import type { Clock } from "@agentpages/storage";
 import { refusal } from "../http/refusal.js";
 import { dressed, type Route, type Site } from "../http/site.js";
-import type { AppLogger, HttpRecord } from "./log.js";
+import { type AppLogger, causeOf, type HttpRecord } from "./log.js";
 
 interface Serving {
   clock: Clock;
@@ -13,8 +13,6 @@ interface Served {
   response: Response;
   cause?: string;
 }
-
-const causeOf = (error: unknown): string => (error instanceof Error ? error.name : typeof error);
 
 /** What a route answers. One that fails answers 500 and says nothing of why. */
 const served = async ({ answer }: Route, request: Request): Promise<Served> => {

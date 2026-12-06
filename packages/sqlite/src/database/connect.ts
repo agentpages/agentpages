@@ -1,4 +1,4 @@
-import { DatabaseSync } from "node:sqlite";
+import type { DatabaseSync } from "node:sqlite";
 
 const APPLICATION = 1095780179;
 
@@ -57,9 +57,12 @@ const prepare = (db: DatabaseSync, path: string): void => {
   db.exec(SETTINGS);
 };
 
-/** Opens the database with its tables. Throws when the file is not a storage of this version, and then closes it. */
+/**
+ * Opens the database with its tables. A Node without SQLite fails here, and not when it loads this package. Throws when the file is not a storage of this version, and then closes it.
+ */
 export const connect = ({ path, timeout }: Connection): DatabaseSync => {
-  const db = new DatabaseSync(path, { timeout });
+  const sqlite = process.getBuiltinModule("node:sqlite");
+  const db = new sqlite.DatabaseSync(path, { timeout });
   try {
     prepare(db, path);
     return db;
