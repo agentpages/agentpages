@@ -1,7 +1,7 @@
 import type { Node } from "prosemirror-model";
 import type { Transform } from "prosemirror-transform";
 import { ordered } from "./order.js";
-import { groupedBy, nested, type NestedRow, type Row, rowsOf } from "./outline.js";
+import { groupedBy, nested, type NestedRow, parentsIn, type Row, rowsOf } from "./outline.js";
 
 export interface Settling {
   /** The document before the edit, as `docOf` or `settle` left it. */
@@ -23,12 +23,13 @@ const identified = (rows: Row[], { before, ids }: Settling): Row[] => {
 };
 
 const sorted = (rows: NestedRow[], { before, random }: Settling): NestedRow[] => {
-  const parents = new Map(nested(rowsOf(before)).map(({ id, parent }) => [id, parent]));
+  const parents = parentsIn(before);
   const stayed = ({ id, parent }: NestedRow): boolean => parents.get(id) === parent;
   return [...groupedBy(rows, ({ parent }) => parent).values()].flatMap((siblings) => ordered(siblings, { stayed, random }));
 };
 
-const place = (edit: Transform, { node, pos, id, depth, index }: Row): void => {
+/** Gives the block that is at a row the id, depth and index of the row. */
+export const place = (edit: Transform, { node, pos, id, depth, index }: Row): void => {
   for (const [name, value] of Object.entries({ id, depth, index })) {
     if (node.attrs[name] !== value) edit.setNodeAttribute(pos, name, value);
   }

@@ -48,6 +48,9 @@ export const nested = (rows: Row[]): NestedRow[] => {
   });
 };
 
+/** The parent of every block of a document, by the id of the block. */
+export const parentsIn = (doc: Node): Map<string, string | null> => new Map(nested(rowsOf(doc)).map(({ id, parent }) => [id, parent]));
+
 /** Items by their key, those of one key in the order they came. */
 export const groupedBy = <T, K>(items: readonly T[], keyOf: (item: T) => K): Map<K, T[]> => {
   const groups = new Map<K, T[]>();

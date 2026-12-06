@@ -13,30 +13,29 @@ interface Sorted {
 export const precedes = (one: Sorted, other: Sorted): boolean =>
   one.index < other.index || (one.index === other.index && one.id < other.id);
 
-/** Blocks in the order they sort, last first. */
-interface Chain {
-  last: NestedRow;
-  rest: Chain | undefined;
+/** Items in the order they sort, last first. */
+interface Chain<T> {
+  last: T;
+  rest: Chain<T> | undefined;
 }
 
-const rowsIn = (chain: Chain | undefined): Set<NestedRow> => {
-  const rows = new Set<NestedRow>();
-  for (let link = chain; link !== undefined; link = link.rest) rows.add(link.last);
-  return rows;
+const itemsIn = <T>(chain: Chain<T> | undefined): Set<T> => {
+  const items = new Set<T>();
+  for (let link = chain; link !== undefined; link = link.rest) items.add(link.last);
+  return items;
 };
 
-const canEnd = (chain: Chain | undefined, row: NestedRow): boolean => chain === undefined || precedes(chain.last, row);
-
-/** The most of these blocks that already sort in the order they are in. */
-const inOrder = (rows: NestedRow[]): NestedRow[] => {
-  const byLength: Chain[] = [];
-  for (const row of rows) {
+/** The most of these items that already sort in the order they are in. */
+export const inOrder = <T>(items: T[], sortsBefore: (one: T, other: T) => boolean): T[] => {
+  const byLength: Chain<T>[] = [];
+  const canEnd = (chain: Chain<T> | undefined, item: T): boolean => chain === undefined || sortsBefore(chain.last, item);
+  for (const item of items) {
     let length = byLength.length;
-    while (!canEnd(byLength[length - 1], row)) length -= 1;
-    byLength[length] = { last: row, rest: byLength[length - 1] };
+    while (!canEnd(byLength[length - 1], item)) length -= 1;
+    byLength[length] = { last: item, rest: byLength[length - 1] };
   }
-  const kept = rowsIn(byLength.at(-1));
-  return rows.filter((row) => kept.has(row));
+  const kept = itemsIn(byLength.at(-1));
+  return items.filter((item) => kept.has(item));
 };
 
 const isPast = (row: NestedRow, next: Maybe): boolean => next !== undefined && precedes(next, row);
@@ -55,7 +54,7 @@ export interface Ordering {
 
 /** Siblings with the indexes that sort them in the order they are in. As few as possible of those that stayed get a new one. */
 export const ordered = (siblings: NestedRow[], { stayed, random }: Ordering): NestedRow[] => {
-  const ahead = inOrder(siblings.filter(stayed));
+  const ahead = inOrder(siblings.filter(stayed), precedes);
   const done: NestedRow[] = [];
   for (const row of siblings) {
     const last = done.at(-1);
