@@ -1,0 +1,93 @@
+import { expect, test } from "vitest";
+import { get, opened, POLICY, published, shown, started } from "./support/app.ts";
+import { PAGE } from "./support/store.ts";
+
+/** The policy of a page published with this `csp`. */
+const policyOf = async (csp: Record<string, unknown>): Promise<string[]> => {
+  const { server, src } = await shown({ csp });
+  return String((await get(server.app, [src])).headers.get("content-security-policy")).split("; ");
+};
+
+test("[FILES-11] a view may show an image, a sound or a film from a blob: or data: URL", async () => {
+  await expect(policyOf({})).resolves.toStrictEqual(expect.arrayContaining(["img-src 'self' data: blob:", "media-src 'self' data: blob:"]));
+});
+
+const SOURCES = "https://cdn.test wss://*.live.test:8443";
+
+test.each([
+  ["resourceDomains", ["script-src 'self' 'unsafe-inline'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self'", "media-src 'self' data: blob:"]],
+  ["connectDomains", ["connect-src 'self'"]],
+  ["frameDomains", ["frame-src"]],
+  ["baseUriDomains", ["base-uri"]],
+])("a page may name the %s of its policy", async (field, directives) => {
+  const policy = await policyOf({ [field]: SOURCES.split(" ") });
+  const unchanged = POLICY.split("; ").filter((directive) => !directives.some((start) => directive.startsWith(start)));
+
+  expect(policy).toHaveLength(12);
+  expect(policy).toStrictEqual(expect.arrayContaining([...unchanged, ...directives.map((start) => `${start} ${SOURCES}`)]));
+});
+
+test.each([
+  ["https://a.test; script-src *"],
+  ["https://a.test, default-src *"],
+  ["https://a.test https://b.test"],
+  ["https://a.test\r\nset-cookie: a=b"],
+  ["https://a.test\n"],
+  [" https://a.test"],
+  ["'unsafe-eval'"],
+  ["'none'"],
+  ["*"],
+  ["https:"],
+  ["https://*"],
+  ["https://*."],
+  ["https://a*.test"],
+  ["https://a.*"],
+  ["https://.test"],
+  ["https://a.test."],
+  ["https://a.test/path"],
+  ["https://a.test:*"],
+  ["https://a.test:8x"],
+  ["https://user@a.test"],
+  ["https://K.test"],
+  ["javascript://a.test"],
+  ["xhttps://a.test"],
+  ["data:"],
+  ["http://localhost"],
+  ["http://localhost:4747"],
+  ["http://LOCALHOST:4747"],
+  ["http://localhost:9999"],
+  ["ws://localhost:4747"],
+  ["http://*.localhost:4747"],
+  [`http://${PAGE}.localhost:4747`],
+  [7],
+  [["https://a.test"]],
+  [{ toString: "https://a.test" }],
+])("[SEC-3] the csp source %j, which could change the policy or reach the deployment, is dropped", async (source) => {
+  const csp = { resourceDomains: [source, "https://kept.test"], frameDomains: [source], baseUriDomains: [source], connectDomains: [source] };
+  const policy = await policyOf(csp);
+
+  expect(policy).toStrictEqual(POLICY.replaceAll(/(?<name>script|style|img|font|media)-src [^;]*/gu, "$& https://kept.test").split("; "));
+});
+
+test.each([
+  ["https://*.example.com", false],
+  ["https://*.pages.example.com", false],
+  ["https://*.com", false],
+  ["https://pages.example.com", false],
+  ["https://example.com", true],
+  ["https://*.other.example.com", true],
+  ["https://mypages.example.com", true],
+  ["https://*.ample.com", true],
+])("[SEC-3] a page of pages.example.com may load from %s: %s", async (source, allowed) => {
+  const server = await started({ origin: "https://pages.example.com" });
+  const url = await published(server, { access: "link-read", content: { csp: { connectDomains: [source] } } });
+  const { src } = await opened(server.app, { url, to: server.options.origin });
+  const policy = String((await get(server.app, [src])).headers.get("content-security-policy"));
+
+  expect(policy).toContain("frame-ancestors https://pages.example.com");
+  expect(policy.includes(`connect-src 'self' ${source};`)).toBe(allowed);
+});
+
+test("a csp field that is not a list of sources is none", async () => {
+  await expect(policyOf({ resourceDomains: { a: "https://a.test" }, connectDomains: null })).resolves.toStrictEqual(POLICY.split("; "));
+});

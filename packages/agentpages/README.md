@@ -1,3 +1,46 @@
 # agentpages
 
-A Store of the [agentpages protocol](../../spec/agentpages.md), its host and the document editor, as one local server. A placeholder: it has no behavior yet.
+A Store of the [agentpages protocol](../../spec/agentpages.md), its MCP server and its host, as one HTTP handler. The command that runs it is not built yet.
+
+```ts
+import { open } from "agentpages";
+
+const app = await open({ storage, origin: "http://localhost:4747", secrets, clock, logger, assets, types });
+
+const response = await app.fetch(request);
+```
+
+`open` opens no socket: an HTTP server passes it each request, with the host the request named in its URL. It publishes every type of `types` that is missing or changed, and rejects when it cannot. Two versions of this package that share one storage publish their types again at each start: do not run them together. `sweep` clears up to 1000 records that are past their retention; call it again until it resolves with 0.
+
+## What it serves
+
+| At | What | For whom |
+|---|---|---|
+| `POST /mcp` | MCP, over [@agentpages/mcp](../mcp/README.md) | An agent with the token |
+| `/signin` | Exchanges the token for a cookie | A browser |
+| `GET /p/{pageId}/{secret}` | The shell around a page | A browser |
+| `GET /assets/…` | The code of the shell | A browser |
+| `POST /open`, `/host`, `/view` | What the shell asks of the Store, as an `Answer` | A browser on the main origin |
+| `GET {pageId}.{host}/frame/{ticket}` | The view of a page, and nothing else | The iframe of the shell |
+
+Any other host is refused with 403.
+
+## Security
+
+- **Origins.** A page runs on an origin of its own, `{pageId}.{host}`. The cookie belongs to the main origin alone, and a POST for a viewer must come from it.
+- **The ticket.** `/open` answers the address of the view, which holds a ticket. The link and the viewer are sealed in it with AES-256-GCM, so the page learns neither. It lasts a minute, for one version of one page, and access is checked again when it is used.
+- **The policy.** A view gets the content security policy MCP Apps builds from its `csp`. A source that is not a plain scheme, host and port is left out, and so is one that covers the deployment.
+- **Who is who.** An `Authenticator` says which person a request is from. `tokenAuthenticator` knows one person, as an agent by the token and as a viewer by the cookie, so they read and write in a browser what their agent published.
+- **Logs.** The logger gets every record of the Store, and one `HttpRecord` for each HTTP request, which names the route and never the path.
+
+## Where things are
+
+| Folder | What it holds |
+|---|---|
+| `app` | `open`, its options, the log and the capability |
+| `auth` | The `Authenticator`, the token and the secrets |
+| `http` | Routes, refusals and the checks of a browser's POST |
+| `main` | What the main origin serves |
+| `frame` | What the origin of a page serves: the ticket and the policy |
+| `open` | Opening a page for a viewer |
+| `types` | Publishing the types of the server |
