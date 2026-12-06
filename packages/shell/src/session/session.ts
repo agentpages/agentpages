@@ -10,7 +10,7 @@ const withStorage = <T>(use: () => T, blocked: T): T => {
 };
 
 /** The session this browser keeps. Nothing when it keeps none, or blocks storage. */
-export const readSession = (): string | undefined => withStorage(() => localStorage.getItem(KEY) ?? undefined, undefined);
+export const readSession = (): string | undefined => withStorage(() => localStorage.getItem(KEY), null) ?? undefined;
 
 /** Keeps a session, if the browser lets it. */
 export const keepSession = (session: string): "kept" | "blocked" =>
