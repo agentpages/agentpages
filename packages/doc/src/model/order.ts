@@ -1,4 +1,4 @@
-import { indexBetween } from "@agentpages/protocol";
+import { indexesBetween } from "@agentpages/protocol";
 import type { NestedRow } from "./outline.js";
 
 type Maybe = NestedRow | undefined;
@@ -41,10 +41,10 @@ const inOrder = (rows: NestedRow[]): NestedRow[] => {
 
 const isPast = (row: NestedRow, next: Maybe): boolean => next !== undefined && precedes(next, row);
 
-const indexAfter = (last: Maybe, { ahead, random }: { ahead: NestedRow[]; random: () => number }): string => {
-  const after = last?.index ?? "";
-  const next = ahead.find(({ index }) => index > after);
-  return indexBetween(next === undefined ? { after } : { after, before: next.index }, random);
+/** Whether a block sorts after the last one that keeps its index. Between the two there must be room for blocks that need a new one. */
+const hasRoom = (row: NestedRow, { last, isNext }: { last: Maybe; isNext: boolean }): boolean => {
+  if (last === undefined) return true;
+  return isNext ? precedes(last, row) : last.index < row.index;
 };
 
 export interface Ordering {
@@ -53,15 +53,51 @@ export interface Ordering {
   random: () => number;
 }
 
-/** Siblings with the indexes that sort them in the order they are in. As few as possible of those that stayed get a new one. */
-export const ordered = (siblings: NestedRow[], { stayed, random }: Ordering): NestedRow[] => {
-  const ahead = inOrder(siblings.filter(stayed));
-  const done: NestedRow[] = [];
+/** The siblings that keep their index. */
+const keeping = (siblings: NestedRow[], anchors: NestedRow[]): Set<NestedRow> => {
+  const kept = new Set<NestedRow>();
+  const ahead = [...anchors];
+  let last: Maybe;
+  let previous: Maybe;
   for (const row of siblings) {
-    const last = done.at(-1);
-    const fits = row.index !== "" && (last === undefined || precedes(last, row)) && !isPast(row, ahead[0]);
-    done.push(fits ? row : { ...row, index: indexAfter(last, { ahead, random }) });
+    if (row.index !== "" && hasRoom(row, { last, isNext: last === previous }) && !isPast(row, ahead[0])) {
+      kept.add(row);
+      last = row;
+    }
     if (ahead[0] === row) ahead.shift();
+    previous = row;
   }
-  return done;
+  return kept;
+};
+
+/** Blocks between two siblings that keep their index, or before the first one or after the last. */
+interface Run {
+  rows: NestedRow[];
+  after: string | undefined;
+  before: string | undefined;
+}
+
+const runsIn = (siblings: NestedRow[], kept: Set<NestedRow>): Run[] => {
+  const first: Run = { rows: [], after: undefined, before: undefined };
+  const runs = [first];
+  let run = first;
+  for (const row of siblings) {
+    if (kept.has(row)) {
+      run.before = row.index;
+      run = { rows: [], after: row.index, before: undefined };
+      runs.push(run);
+    } else run.rows.push(row);
+  }
+  return runs.filter(({ rows }) => rows.length > 0);
+};
+
+const indexed = ({ rows, after, before }: Run, random: () => number): [NestedRow, string | undefined][] => {
+  const indexes = indexesBetween({ after, before }, { count: rows.length, random });
+  return rows.map((row, place) => [row, indexes[place]]);
+};
+
+/** The new indexes that sort siblings in the order they are in. As few as possible of those that stayed get one. */
+export const newIndexes = (siblings: NestedRow[], { stayed, random }: Ordering): [NestedRow, string | undefined][] => {
+  const kept = keeping(siblings, inOrder(siblings.filter(stayed)));
+  return runsIn(siblings, kept).flatMap((run) => indexed(run, random));
 };

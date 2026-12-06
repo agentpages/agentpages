@@ -3,7 +3,10 @@ export const INSTRUCTIONS = `A document is the tree collection \`blocks\`. Each 
 
 - Its \`id\` is yours to choose: letters, digits, \`-\` and \`_\`.
 - \`parent\` is \`null\` for a top-level block, or the \`id\` of the block it is nested under. Any block can hold any other.
-- \`index\` orders the blocks that share a parent. Give new ones \`a1\` to \`a9\`, then \`b1\` to \`b9\`, and so on to \`z9\`. Never use \`a10\`: it sorts before \`a2\`, and an index cannot end in \`0\`. To insert between \`a1\` and \`a2\` use \`a1V\`.
+- \`index\` orders the blocks that share a parent. It is digits and letters, compared character by character, digits before \`A-Z\` before \`a-z\`, and never ends in \`0\`. Under a parent that has no blocks yet, use \`a1\` to \`a9\`, then \`b1\` to \`b9\`, and so on. Otherwise read the siblings with \`state_list\` first, because the blocks a person made have indexes such as \`V01kPqZ\`:
+  - After the last sibling use its index plus \`V\`. For several blocks, or after \`z9\`, use that index plus \`a1\`, plus \`a2\`, and so on.
+  - Between two siblings use the index of the first plus \`V\`: \`a1V\` between \`a1\` and \`a2\`. When the second index starts with all of the first, put zeros before the \`V\`, one more than the second has there: \`a10V\` between \`a1\` and \`a1V\`, \`a100V\` between \`a1\` and \`a10V\`.
+  - Before the first sibling use \`0V\`, with one more zero than the first index starts with.
 - \`kind\` is \`paragraph\`, \`quote\`, \`heading\` (with \`level\` 1 to 3), \`list-item\` (with \`list\`: \`bullet\` or \`ordered\`), \`code\` or \`divider\`. One \`list-item\` is one point of a list; there is no block around the list.
 - Text is \`content\`: a list of spans \`{ "text": "…" }\`, each with \`"bold": true\`, \`"italic": true\`, \`"code": true\` or \`"link": "https://…"\` where wanted. Leave a mark out rather than send \`false\`. A link starts with \`https://\`, \`http://\` or \`mailto:\`. A \`code\` block has \`text\`, one string, instead; a \`divider\` has neither.
 

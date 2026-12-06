@@ -1,7 +1,10 @@
-import { blocksOf, docOf, docType } from "@agentpages/doc";
+import { type Block, blocksOf, docOf, docType, schema, settle } from "@agentpages/doc";
 import { TOOL_SCHEMAS } from "@agentpages/protocol";
+import { Transform } from "prosemirror-transform";
 import { expect, test } from "vitest";
+import { freshIds, paragraph } from "./support/doc.ts";
 import { isObject } from "./support/json.ts";
+import { examplesIn, RECIPES, recipeBetween } from "./support/recipes.ts";
 import { ADVERTISED, call, errorOf, HTML, inTurn, op, PAGE, publishing, resultOf, world, type World } from "./support/store.ts";
 
 const ROOMY = { ...ADVERTISED, limits: { ...ADVERTISED.limits, maxSchemaBytes: 65_536 } };
@@ -29,17 +32,16 @@ const example = (): Record<string, unknown> => {
   return isObject(parsed) ? parsed : {};
 };
 
-const outlineOf = async (target: World): Promise<unknown> => {
+const list = async (target: World): Promise<Block[]> => {
   const listed = await call(target, ["state_list", { pageId: PAGE, scope: "page", collection: "blocks" }]);
-  const { documents } = resultOf(TOOL_SCHEMAS.state_list.result, listed);
-  return blocksOf(docOf(documents)).map(({ id, data }) => [id, data.parent, data.kind]);
+  return blocksOf(docOf(resultOf(TOOL_SCHEMAS.state_list.result, listed).documents));
 };
 
 test("[TYPES-1] [TYPES-9] a Store takes the type, and the commit its instructions show, which the editor shows in that order", async () => {
   const target = await docPage();
   const done = await call(target, ["state_commit", { ...example(), pageId: PAGE, opId: op(2) }]);
 
-  expect([errorOf(done), await outlineOf(target)]).toStrictEqual([
+  expect([errorOf(done), (await list(target)).map(({ id, data }) => [id, data.parent, data.kind])]).toStrictEqual([
     undefined,
     [
       ["title", null, "heading"],
@@ -49,6 +51,60 @@ test("[TYPES-1] [TYPES-9] a Store takes the type, and the commit its instruction
       ["second", null, "list-item"],
     ],
   ]);
+});
+
+/** The error of a commit that puts these blocks. */
+const putting = async (target: World, [opNumber, blocks]: [number, Block[]]): Promise<string | undefined> =>
+  errorOf(await call(target, ["state_commit", { pageId: PAGE, scope: "page", opId: op(opNumber), ops: blocks.map((block) => ({ op: "put", collection: "blocks", ...block })) }]));
+
+/** Three blocks that a person wrote in the editor, one after the other. */
+const written = (random: () => number): Block[] => {
+  const ids = freshIds();
+  return blocksOf(
+    [0, 1, 2].reduce((doc) => {
+      const edit = new Transform(doc).insert(doc.content.size, schema.node("paragraph"));
+      settle(edit, { before: doc, ids, random });
+      return edit.doc;
+    }, docOf([])),
+  );
+};
+
+test("[TREE-3] the indexes that the instructions tell an agent to choose put blocks where it wants them in what a person wrote", async () => {
+  const target = await docPage();
+  const people = written(Math.random);
+  const [first = "", second = "", third = "", last = ""] = people.map(({ data }) => data.index);
+  const between = recipeBetween(first, second);
+  const closer = recipeBetween(first, between);
+  const errors = [
+    await putting(target, [2, people]),
+    await putting(target, [
+      3,
+      [
+        ["before", recipeBetween("", first)],
+        ["closest", recipeBetween(first, closer)],
+        ["closer", closer],
+        ["between", between],
+        ["later", recipeBetween(second, third)],
+        ["several-1", `${last}a1`],
+        ["several-2", `${last}a2`],
+      ].map(([id = "", index = ""]) => paragraph(id, [null, index])),
+    ]),
+    await putting(target, [4, [paragraph("appended", [null, `${last}a2V`])]]),
+  ];
+  const [one, two, three, four] = people.map(({ id }) => id);
+
+  expect(errors).toStrictEqual([undefined, undefined, undefined]);
+  expect((await list(target)).map(({ id }) => id)).toStrictEqual([
+    "before", one, "closest", "closer", "between", two, "later", three, four, "several-1", "several-2", "appended",
+  ]);
+});
+
+test("[TREE-3] the instructions say how to choose an index, with examples that do as they say", () => {
+  const { instructions } = docType(HTML);
+  const { said, made } = examplesIn(instructions);
+
+  expect(RECIPES.filter((recipe) => !recipe.test(instructions))).toStrictEqual([]);
+  expect([said, made]).toStrictEqual([["a1V", "a10V", "a100V"], ["a1V", "a10V", "a100V"]]);
 });
 
 test("the type has a title, says what it is for, shows the given html and exports nothing", () => {

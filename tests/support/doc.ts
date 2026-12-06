@@ -1,4 +1,4 @@
-import { type Block, blocksOf, type Edits, schema, settle } from "@agentpages/doc";
+import { type Block, blocksOf, docOf, type Edits, editsBetween, schema, settle } from "@agentpages/doc";
 import * as fc from "fast-check";
 import type { Node } from "prosemirror-model";
 import { canJoin, Transform } from "prosemirror-transform";
@@ -279,4 +279,15 @@ export const fewestReordered = (blocks: Block[]): number => {
   const parents = [...new Set(blocks.map(({ data }) => data.parent))];
   const runs = parents.map((parent) => longestRun(blocks.filter(({ data }) => data.parent === parent)));
   return blocks.length - runs.reduce((sum, run) => sum + run, 0);
+};
+
+export const idsIn = (doc: Node): string[] => blocksOf(doc).map((block) => block.id);
+
+/** The ids of the blocks an edit puts and of those it removes. */
+export const touched = (blocks: Block[], change: (transform: Transform) => unknown): { put: string[]; removed: string[]; after: Node } => {
+  const transform = new Transform(docOf(blocks));
+  change(transform);
+  const after = settled(transform);
+  const { put, removed } = editsBetween(docOf(blocks), after);
+  return { put: put.map((block) => block.id), removed, after };
 };
