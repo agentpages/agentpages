@@ -109,9 +109,9 @@ test("what a person copied from a web page is pasted as blocks, without a link t
   await source.keyboard.press("ControlOrMeta+c");
   await page.bringToFront();
   const pasted = editor.evaluate(
-    (element) =>
+    () =>
       new Promise((resolve) => {
-        element.addEventListener("paste", (event) => { resolve(event.clipboardData?.getData("text/html")); }, { capture: true });
+        document.addEventListener("paste", (event) => { resolve(event.clipboardData?.getData("text/html")); }, { capture: true });
       }),
   );
   await editor.click();

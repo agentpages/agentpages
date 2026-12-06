@@ -13,8 +13,8 @@ interface WorkerFixtures {
 /** A test with the running command, an agent of its user, and a page of a browser that the user signed in. */
 export const test = base.extend<Fixtures, WorkerFixtures>({
   command: [
-    async ({ browserName: _ }, use) => {
-      const command = await startCommand();
+    async ({ browserName }, use) => {
+      const command = await startCommand(browserName);
       await use(command);
       await command.stop();
     },
@@ -30,12 +30,10 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
   },
 });
 
-export const editorIn = (page: Page): Locator => page.frameLocator("iframe").getByRole("textbox", { name: "Document" });
-
 /** Opens a document, and resolves with its editor once it can be written in. */
 export const openDoc = async (page: Page, { url }: Doc): Promise<Locator> => {
   await page.goto(url);
-  const editor = editorIn(page);
+  const editor = page.frameLocator("iframe").getByRole("textbox", { name: "Document" });
   await expect(editor).toHaveAttribute("contenteditable", "true");
   return editor;
 };

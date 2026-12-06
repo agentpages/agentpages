@@ -23,7 +23,8 @@ test("[SEC-3] a view cannot reach into the shell around it", async ({ page, agen
     ];
     return attempts.map((attempt) => {
       try {
-        return String(attempt());
+        attempt();
+        return "allowed";
       } catch (error) {
         return error instanceof DOMException ? error.name : "another error";
       }

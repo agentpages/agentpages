@@ -33,9 +33,9 @@ const printedBy = (child: ChildProcess): Promise<RegExpExecArray> =>
     });
   });
 
-/** Runs the built command on a free port, with a data directory of its own. */
-export const startCommand = async (): Promise<Command> => {
-  const [port, data] = [await freePort(), mkdtempSync(join(tmpdir(), "agentpages-browser-"))];
+/** Runs the built command on a free port, with a new data directory whose name starts with `name`. */
+export const startCommand = async (name: string): Promise<Command> => {
+  const [port, data] = [await freePort(), mkdtempSync(join(tmpdir(), `agentpages-${name}-`))];
   const child = spawn(process.execPath, [BIN, "--port", String(port), "--data", data], { stdio: ["ignore", "pipe", "pipe"] });
   let logged = "";
   child.stdout.on("data", (text) => {
