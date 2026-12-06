@@ -1,0 +1,117 @@
+import { indexBetween } from "@agentpages/client";
+import { type HostCapability, METHOD_NOT_FOUND, PING, UI_INITIALIZE, UI_INITIALIZED, UI_TEARDOWN } from "@agentpages/protocol";
+import { expect, test } from "vitest";
+import { admit, AT_REST, CAPABILITY, connected, failed, FEATURES, initialized, later, NOT_SENT, opening, restAfterEnd } from "./support/client.ts";
+
+const { state, identity, files } = FEATURES;
+const NO_FEATURES: HostCapability = { version: CAPABILITY.version, limits: CAPABILITY.limits };
+
+test("[EXT-7] a view opens with ui/initialize at protocol version 2026-01-26, and says it is initialized once the host answered", async () => {
+  const made = await opening();
+  const { host } = made;
+  const early = await host.unread();
+  await admit(made);
+  const client = await made.connecting;
+
+  expect(made.opening).toStrictEqual({
+    jsonrpc: "2.0",
+    id: 1,
+    method: UI_INITIALIZE,
+    params: {
+      appInfo: { name: "@agentpages/client", version: "0.1" },
+      appCapabilities: {},
+      protocolVersion: "2026-01-26",
+    },
+  });
+  expect(early).toStrictEqual([]);
+  expect(await host.unread()).toStrictEqual([{ jsonrpc: "2.0", method: UI_INITIALIZED }]);
+  expect(client.capability).toStrictEqual(CAPABILITY);
+});
+
+test.each<[string, HostCapability]>([
+  ["capability,state,identity,files", CAPABILITY],
+  ["capability", NO_FEATURES],
+  ["capability,state", { ...NO_FEATURES, state }],
+  ["capability,identity", { ...NO_FEATURES, identity }],
+  ["capability,files", { ...NO_FEATURES, files }],
+])("[EXT-3] a client has exactly %s when its host advertises exactly those features", async (keys, capability) => {
+  const { client } = await connected(capability);
+
+  expect(Object.keys(client).join(",")).toBe(keys);
+  expect(client.capability).toStrictEqual(capability);
+});
+
+test.each<[string, object]>([
+  ["answers with an error", { error: failed("Internal") }],
+  ["advertises no agentpages", { result: initialized(null) }],
+  ["advertises what is no capability", { result: initialized({ version: "0.1" }) }],
+])("connect rejects when the host %s, and stops listening", async (_what, answer) => {
+  const made = await opening();
+  const { host } = made;
+  await host.reply(made.opening, answer);
+
+  await expect(made.connecting).rejects.toThrow(new Error("The host does not advertise agentpages."));
+  await host.send({ jsonrpc: "2.0", id: "host-1", method: PING });
+  expect(await restAfterEnd(made)).toStrictEqual(AT_REST);
+});
+
+test("connect rejects when the host has not answered ui/initialize after 30 seconds", async () => {
+  const { connecting, timers } = await opening();
+  const outcome = connecting.then(
+    () => "connected",
+    (error: unknown) => error,
+  );
+  timers.advance(29_999);
+  const before = await Promise.race([outcome, later()]);
+  timers.advance(1);
+
+  expect(before).toBeUndefined();
+  expect(await outcome).toStrictEqual(new Error("The host does not advertise agentpages."));
+});
+
+test("[RPC-1] a view answers ping, before and after the handshake, and -32601 to a request it does not implement", async () => {
+  const made = await opening();
+  const { host } = made;
+  const early = await host.ask(PING);
+  await admit(made);
+  await made.connecting;
+
+  expect(early).toStrictEqual({ jsonrpc: "2.0", id: "host-1", result: {} });
+  expect(await host.ask(PING)).toStrictEqual({ jsonrpc: "2.0", id: "host-2", result: {} });
+  expect(await host.ask("agentpages/view/reveal", { collection: "slides", id: "one" })).toStrictEqual({
+    jsonrpc: "2.0",
+    id: "host-3",
+    error: { code: METHOD_NOT_FOUND, message: expect.any(String) as unknown },
+  });
+});
+
+test.each<[string, unknown]>([
+  ["a reason", { reason: "closed" }],
+  ["no params", undefined],
+])("[EXT-8] a view answers ui/resource-teardown with %s by {}, then sends nothing and keeps no timer", async (_what, params) => {
+  const made = await connected();
+  const { host, client } = made;
+  const got = client.identity?.get();
+  await host.next();
+  const answer = await host.ask(UI_TEARDOWN, params);
+  const after = await client.identity?.get();
+
+  expect(answer).toStrictEqual({ jsonrpc: "2.0", id: "host-1", result: {} });
+  expect([await got, after]).toStrictEqual([NOT_SENT, NOT_SENT]);
+  expect(await restAfterEnd(made)).toStrictEqual(AT_REST);
+});
+
+test("[EXT-8] a view torn down before its handshake ends answers {}, connect rejects, and it sends nothing more", async () => {
+  const made = await opening();
+  const outcome = made.connecting.catch((error: unknown) => error);
+  const answer = await made.host.ask(UI_TEARDOWN, { reason: "closed" });
+  await admit(made);
+
+  expect(answer).toStrictEqual({ jsonrpc: "2.0", id: "host-1", result: {} });
+  expect(await outcome).toStrictEqual(new Error("The host tore the view down before it was connected."));
+  expect(await restAfterEnd(made)).toStrictEqual(AT_REST);
+});
+
+test("[TREE-3] the client hands out indexBetween of the protocol", () => {
+  expect(indexBetween({ after: "a", before: "c" }, () => 0).startsWith("b")).toBe(true);
+});

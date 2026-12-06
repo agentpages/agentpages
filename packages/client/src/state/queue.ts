@@ -1,0 +1,95 @@
+import type { Cancel, Commit, Committed, Limits, StateCommitParams } from "@agentpages/protocol";
+import type { CallPage } from "../page/call.js";
+import type { Requests } from "../requests/ask.js";
+import { isRetryable, NOT_SENT, succeeded } from "../requests/outcomes.js";
+import type { Outcome } from "../requests/types.js";
+
+export interface Queueing {
+  requests: Requests;
+  limits: Limits;
+  call: CallPage;
+  /** Takes each commit the Store accepted. */
+  committed: (committed: Committed) => void;
+}
+
+export interface Queue {
+  add: (params: StateCommitParams) => Promise<Outcome<Commit>>;
+  watch: (listen: (unsent: number) => void) => Cancel;
+}
+
+interface Waiting {
+  params: StateCommitParams;
+  /** Set when the commit is first sent (REL-5). */
+  expiresAt?: number;
+  settle: (outcome: Outcome<Commit>) => void;
+}
+
+interface Line extends Queueing {
+  waiting: Waiting[];
+  sending: boolean;
+  watchers: Set<(unsent: number) => void>;
+}
+
+const announce = (line: Line): void => {
+  line.watchers.forEach((listen) => {
+    line.call(() => {
+      listen(line.waiting.length);
+    });
+  });
+};
+
+/** Commits that leave the front of the line: the first with its outcome, and those behind it as `not-sent` (REL-20, REL-34). */
+interface Leaving {
+  left: Waiting[];
+  outcome: Outcome<Commit>;
+}
+
+const leave = (line: Line, { left, outcome }: Leaving): void => {
+  line.waiting = line.waiting.slice(left.length);
+  left.forEach((waiting, place) => {
+    waiting.settle(place === 0 ? outcome : NOT_SENT);
+  });
+  announce(line);
+};
+
+/** Sends the first commit once through its attempts. One whose attempts run out stays first until the next `syncIntervalMs` (REL-19). */
+const send = async (line: Line, first: Waiting): Promise<void> => {
+  first.expiresAt ??= line.requests.deadline();
+  const { params, expiresAt } = first;
+  const outcome = await line.requests.ask({ method: "agentpages/state/commit", params, expiresAt });
+  if (outcome.ok) {
+    leave(line, { left: [first], outcome: succeeded(outcome.value.commit) });
+    line.committed({ scope: params.scope, commit: outcome.value.commit });
+  } else if (isRetryable(outcome.fault)) await line.requests.pause(line.limits.syncIntervalMs);
+  else leave(line, { left: line.waiting, outcome });
+};
+
+/** Sends the commits one at a time, in order (REL-18). */
+const drain = async (line: Line): Promise<void> => {
+  const [first] = line.waiting;
+  line.sending = first !== undefined;
+  if (first === undefined) return;
+  await send(line, first);
+  await drain(line);
+};
+
+export const createQueue = (queueing: Queueing): Queue => {
+  const line: Line = { ...queueing, waiting: [], sending: false, watchers: new Set() };
+  return {
+    add: (params) =>
+      new Promise((settle) => {
+        line.waiting.push({ params, settle });
+        if (!line.sending) void drain(line);
+        announce(line);
+      }),
+    watch: (listen) => {
+      line.watchers.add(listen);
+      line.call(() => {
+        listen(line.waiting.length);
+      });
+      return () => {
+        line.watchers.delete(listen);
+      };
+    },
+  };
+};
