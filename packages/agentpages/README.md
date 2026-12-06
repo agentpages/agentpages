@@ -10,7 +10,7 @@ A Store of the [agentpages protocol](../../spec/agentpages.md), its MCP server a
 - The data directory holds `pages.sqlite` and `secrets.json`, which is made once. It is made for its user alone.
 - It writes how to connect an agent and a browser to the standard error, and the log to the standard output, as JSON, one object a line.
 
-`bin/agentpages.js` calls `run`. The build bundles `browser` with [@agentpages/shell](../shell/README.md) into `dist/assets`, which `run` reads at its start.
+`bin/agentpages.js` calls `run`. The build bundles `browser` with [@agentpages/shell](../shell/README.md) into `dist/assets`, and copies the view of [@agentpages/doc](../doc/README.md) there. `run` reads them at its start.
 
 ## The handler
 

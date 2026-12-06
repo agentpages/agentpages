@@ -45,6 +45,7 @@
     {
       "path": "packages/doc/dist/view.html",
       "limit": "90 kB",
+      "disablePlugins": ["@size-limit/esbuild"],
       "gzip": true
     },
     {
