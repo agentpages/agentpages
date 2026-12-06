@@ -3,7 +3,7 @@ import { AllSelection, TextSelection } from "prosemirror-state";
 import { expect, test } from "vitest";
 import { paragraph } from "./support/doc.ts";
 import {
-  A, accept, B, type Bench, blockIn, cursor, editBlock, land, pasteAfter, reading, removeBlock, SAVE_MS, saved, saving, setDepth, shown, typeIn, typeInAll, typingOn, undone, write, type Written,
+  A, accept, B, type Bench, blockIn, cursor, editBlock, land, list, pasteAfter, reading, removeBlock, SAVE_MS, saved, saving, setDepth, shown, typeIn, typeInAll, typingOn, undone, write, writeUnseen, type Written,
 } from "./support/doc-session.ts";
 
 const C = paragraph("c", ["b", "a1"]);
@@ -146,6 +146,16 @@ test("a commit of the person's that comes back is no change of another's", async
 
   expect(bench.status().notice).toBeUndefined();
   expect(await saved(bench)).toStrictEqual(["put a@2 a12"]);
+});
+
+test("a commit that came back in a new list does not hide what else is new in it", () => {
+  const bench = reading([A, B]);
+  typeIn(bench, ["a", "!"]);
+  saving(bench);
+  writeUnseen(bench, saying(A, "a!"), saying(B, "theirs"), C);
+  list(bench);
+
+  expect(shown(bench)).toStrictEqual(["a: a!", "b: theirs", "  c: c"]);
 });
 
 test("part of a commit that another wrote is not the commit", () => {

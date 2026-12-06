@@ -228,6 +228,7 @@ test("closing sends what is unsaved and then nothing more happens", async () => 
   });
   heard.length = 0;
   bench.session.close();
+  const waiting = bench.timers.waiting();
   const ops = bench.sent.map((sent) => sent.ops.length);
   await fail(bench, { kind: "expired" });
   typeIn(bench, ["a", "2"]);
@@ -236,7 +237,7 @@ test("closing sends what is unsaved and then nothing more happens", async () => 
   expect(ops).toStrictEqual([1]);
   expect(heard).toStrictEqual([]);
   expect(bench.follows).toStrictEqual({ begun: 1, ended: 1 });
-  expect([bench.sent.length, bench.timers.waiting(), bench.timers.staleCancels()]).toStrictEqual([1, 0, 0]);
+  expect([bench.sent.length, waiting, bench.timers.waiting(), bench.timers.staleCancels()]).toStrictEqual([1, 0, 0, 0]);
 });
 
 test("closing while a commit is under way sends no other", async () => {
