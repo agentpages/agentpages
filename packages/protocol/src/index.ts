@@ -1,5 +1,6 @@
 export type * from "./comments/tools.js";
 export type * from "./comments/types.js";
+export * from "./bridge/browser.js";
 export * from "./bridge/constants.js";
 export * from "./bridge/peer.js";
 export type * from "./bridge/ports.js";
