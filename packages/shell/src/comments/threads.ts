@@ -8,7 +8,8 @@ import type { ShellPorts } from "../types.js";
 export type Listed = { threads: Thread[] } | { problem: string };
 
 const readPage = (answer: Answer): CommentsListResult | undefined => {
-  const read = validate(HOST_OPERATION_SCHEMAS.comments_list.result, answer.kind === "result" ? answer.result : undefined);
+  const { result } = { result: undefined, ...answer };
+  const read = validate(HOST_OPERATION_SCHEMAS.comments_list.result, result);
   return read.ok ? read.value : undefined;
 };
 

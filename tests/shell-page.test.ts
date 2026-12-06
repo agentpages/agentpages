@@ -1,7 +1,7 @@
 import type { Answer } from "@agentpages/protocol";
 import { expect, test } from "vitest";
 import { failed, gate, LINK, settle, SHOWN, UNKNOWN } from "./support/host.ts";
-import { type FrameSubject, opened, page, rateLimited, result, type ShellSubject, shellSubject, SRC } from "./support/shell.ts";
+import { type FrameSubject, opened, openedResult, page, rateLimited, result, type ShellSubject, shellSubject, SRC } from "./support/shell.ts";
 
 const entered = async (subject: ShellSubject = shellSubject()): Promise<ShellSubject & { frame: FrameSubject }> => {
   subject.shell.open();
@@ -19,12 +19,31 @@ test("a shell opens the page at its link and shows the version it got", async ()
   expect(opens).toStrictEqual([{ url: LINK, requestId: "id-1" }]);
   expect(frames.map(({ framed }) => framed)).toStrictEqual([{ src: SRC, title: "A plan", version: SHOWN, permissions: {} }]);
   const comments = { shown: false, threads: [], start: { text: "", sending: false } };
-  expect(screen()).toStrictEqual({ page: { title: "A plan", access: "link-write", comments } });
+  expect(screen()).toStrictEqual({ page: { title: "A plan", access: "link-write", signedIn: true, comments } });
+});
+
+test("a shell knows an anonymous viewer by the answer to its opening", async () => {
+  const subject = shellSubject();
+  subject.store.open = () => result({ ...openedResult(), visitor: "anonymous" });
+  const { screen } = await entered(subject);
+  expect(screen().page?.signedIn).toBe(false);
+});
+
+test("a viewer who is signed out loses the page, and an opening under way is over", async () => {
+  const { frame, frames, shell, screen } = await entered();
+  shell.signOut();
+  expect(frame.calls).toStrictEqual(["remove"]);
+  expect(screen()).toStrictEqual({ notice: "signed-out" });
+  shell.open();
+  shell.signOut();
+  await settle();
+  expect(screen()).toStrictEqual({ notice: "signed-out" });
+  expect(frames).toHaveLength(1);
 });
 
 test("the frame gets the permissions of the version", async () => {
   const subject = shellSubject();
-  subject.store.open = () => result({ page: page(), src: SRC, permissions: { camera: {} } });
+  subject.store.open = () => result({ ...openedResult(), permissions: { camera: {} } });
   const { frame } = await entered(subject);
   expect(frame.framed.permissions).toStrictEqual({ camera: {} });
 });
@@ -36,9 +55,10 @@ test.each<[string, Answer]>([
   ["failed", UNKNOWN],
   ["failed", result("a page")],
   ["failed", result(null)],
-  ["failed", result({ page: { ...page(), version: -1 }, src: SRC })],
-  ["failed", result({ page: page() })],
-  ["failed", result({ page: page(), src: SRC, permissions: "all" })],
+  ["failed", result({ ...openedResult(), page: { ...page(), version: -1 } })],
+  ["failed", result({ ...openedResult(), src: 1 })],
+  ["failed", result({ ...openedResult(), permissions: "all" })],
+  ["failed", result({ ...openedResult(), visitor: "agent" })],
 ])("a page that cannot be opened is %s, for the answer %j", async (notice, answer) => {
   const { store, shell, screen, frames, waits } = shellSubject();
   store.open = () => answer;
@@ -152,9 +172,9 @@ test("a page that is open again after it was taken away gets a new frame, and th
 });
 
 test("[REL-23] a view that stopped responding is told, and the rest of the page goes on", async () => {
-  const { frame, screen, shell } = await entered();
+  const { frame, screen, shell, hosts } = await entered();
   frame.on({ kind: "unresponsive" });
-  expect(frame.calls).toStrictEqual([]);
+  expect([frame.calls, hosts.length]).toStrictEqual([[], 1]);
   expect(screen()).toMatchObject({ notice: "unresponsive", page: { title: "A plan" } });
   shell.toggleComments();
   expect(screen()).toMatchObject({ notice: "unresponsive", page: { comments: { shown: true } } });

@@ -5,10 +5,10 @@ export type Live = () => boolean;
 export type TakeTurn = () => Live;
 
 export const createTurns = (): TakeTurn => {
-  const turns = { last: 0 };
+  const turns = { last: {} };
   return () => {
-    turns.last += 1;
-    const turn = turns.last;
-    return () => turn === turns.last;
+    const turn = {};
+    turns.last = turn;
+    return () => turns.last === turn;
   };
 };

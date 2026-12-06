@@ -53,7 +53,9 @@ export interface Http {
     // (undocumented)
     fetch: typeof fetch;
     onReach: (reached: boolean) => void;
+    onSignedOut: () => void;
     origin: string;
+    session: string | undefined;
     timeoutMs: number;
 }
 
@@ -64,15 +66,23 @@ export const httpLink: (http: Http) => ShellLink;
 export const mountShell: (document: Document) => void;
 
 // @public
-export type Notice = "opening" | "reconnecting" | "private" | "not-found" | "removed" | "unresponsive" | "failed";
+export const mountSignin: (document: Document) => void;
+
+// @public
+export type Notice = "opening" | "reconnecting" | "private" | "not-found" | "removed" | "signed-out" | "unresponsive" | "failed";
+
+// @public (undocumented)
+export interface PageScreen extends Pick<PageInfo, "title" | "access"> {
+    // (undocumented)
+    comments: CommentsScreen;
+    signedIn: boolean;
+}
 
 // @public
 interface Screen_2 {
     // (undocumented)
     notice?: Notice;
-    page?: Pick<PageInfo, "title" | "access"> & {
-        comments: CommentsScreen;
-    };
+    page?: PageScreen;
 }
 export { Screen_2 as Screen }
 
@@ -82,6 +92,7 @@ export interface Shell {
     reach: (reached: boolean) => void;
     resolve: (threadId: string) => void;
     send: (target: Target) => void;
+    signOut: () => void;
     toggleComments: () => void;
     write: (target: Target, text: string) => void;
 }

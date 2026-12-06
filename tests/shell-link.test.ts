@@ -22,11 +22,14 @@ interface Subject {
   link: ShellLink;
   sent: [unknown, RequestInit | undefined][];
   reached: boolean[];
+  /** How often the link said that the viewer is signed out. */
+  signedOut: () => number;
 }
 
-const subject = (respond: typeof fetch, timeoutMs = 30_000): Subject => {
+const subject = (respond: typeof fetch, http: { timeoutMs?: number; session?: string } = {}): Subject => {
   const sent: Subject["sent"] = [];
   const reached: boolean[] = [];
+  const signedOut = { times: 0 };
   const recording: typeof fetch = (input, init) => {
     sent.push([input, init]);
     return respond(input, init);
@@ -34,7 +37,11 @@ const subject = (respond: typeof fetch, timeoutMs = 30_000): Subject => {
   const onReach = (reach: boolean): void => {
     reached.push(reach);
   };
-  return { link: httpLink({ fetch: recording, origin: ORIGIN, timeoutMs, onReach }), sent, reached };
+  const onSignedOut = (): void => {
+    signedOut.times += 1;
+  };
+  const link = httpLink({ fetch: recording, origin: ORIGIN, session: undefined, timeoutMs: 30_000, onReach, onSignedOut, ...http });
+  return { link, sent, reached, signedOut: () => signedOut.times };
 };
 
 const answering =
@@ -46,9 +53,10 @@ const DONE: Answer = { kind: "result", result: { some: "thing" } };
 
 const A_SIGNAL: unknown = expect.any(AbortSignal);
 
-const posting = (body: object): unknown => ({
+const posting = (body: object, headers: object = {}): unknown => ({
   method: "POST",
-  headers: { "content-type": "application/json" },
+  credentials: "omit",
+  headers: { "content-type": "application/json", ...headers },
   body: JSON.stringify(body),
   signal: A_SIGNAL,
 });
@@ -74,6 +82,26 @@ test("each function of the link posts its request as JSON to the route of its na
   ]);
 });
 
+test("[SEC-3] the link of a signed-in viewer sends their session in a header, and no other credential", async () => {
+  const { link, sent } = subject(answering(DONE), { session: "the-session" });
+  await link.open(REQUEST);
+  expect(sent).toStrictEqual([[`${ORIGIN}/open`, posting(REQUEST, { authorization: "Session the-session" })]]);
+});
+
+test.each(["host", "view", "open"] as const)("a session that %s refuses signs the viewer out, and the Store is reached", async (name) => {
+  const { link, reached, signedOut } = subject(() => Promise.resolve(new Response(null, { status: 401 })));
+  const answer = await link[name]({ ...REQUEST, operation: "o", input: {}, method: "m", params: {} });
+  const refused = { error: "Unauthenticated", requestId: "the-request", message: "You are signed out.", retryable: false };
+  expect(answer).toStrictEqual({ kind: "failure", failure: refused });
+  expect([reached, signedOut()]).toStrictEqual([[true], 1]);
+});
+
+test("a viewer whom the Store asks to sign in is not signed out", async () => {
+  const { link, signedOut } = subject(answering(failed("Unauthenticated")));
+  expect(await link.open(REQUEST)).toStrictEqual(failed("Unauthenticated"));
+  expect(signedOut()).toBe(0);
+});
+
 test.each([DONE, failed("Forbidden"), rateLimited(50), UNKNOWN])("the link returns the answer %j, which reached the Store", async (answer) => {
   const { link, reached } = subject(answering(answer));
   expect(await link.open(REQUEST)).toStrictEqual(answer);
@@ -89,6 +117,7 @@ test("an Unavailable of the Store itself is returned, and did not reach it", asy
 test.each<[string, typeof fetch]>([
   ["a network error", () => Promise.reject(new TypeError("Failed to fetch"))],
   ["a status other than 200", answering(DONE, 201)],
+  ["a status that refuses the request", answering(DONE, 403)],
   ["a body that is not JSON", () => Promise.resolve(new Response("<html>"))],
   ["a body that is null", answering(null)],
   ["a result without a result", answering({ kind: "result" })],
@@ -102,7 +131,7 @@ test.each<[string, typeof fetch]>([
 });
 
 test("a server that answers too late is Unavailable", async () => {
-  const { link, reached } = subject(silent, 1);
+  const { link, reached } = subject(silent, { timeoutMs: 1 });
   expect(await link.view({ method: "m", params: {}, url: "u", requestId: "the-request" })).toStrictEqual(UNAVAILABLE);
   expect(reached).toStrictEqual([false]);
 });

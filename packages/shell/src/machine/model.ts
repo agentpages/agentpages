@@ -1,11 +1,10 @@
-import type { PageInfo } from "@agentpages/protocol";
 import { type Comments, createComments } from "../comments/comments.js";
-import type { Embedded, Notice, Screen, ShellPorts } from "../types.js";
+import type { Embedded, Notice, PageScreen, Screen, ShellPorts } from "../types.js";
 
 interface State {
   reached: boolean;
   notice?: Notice | undefined;
-  page?: PageInfo | undefined;
+  page?: Omit<PageScreen, "comments"> | undefined;
   embedded?: Embedded | undefined;
 }
 
@@ -28,7 +27,7 @@ export const createModel = (ports: ShellPorts): Model => {
     const notice = noticeOf(state);
     return {
       ...(notice && { notice }),
-      ...(page && { page: { title: page.title, access: page.access, comments: comments.screen() } }),
+      ...(page && { page: { ...page, comments: comments.screen() } }),
     };
   };
   const change = (changed: Partial<State>): void => {

@@ -19,7 +19,7 @@ const commentsLabel = (open: number): string => (open === 0 ? "Comments" : `Comm
 export const createHeader = (make: Make, shell: Shell): Part<Screen> & { button: HTMLButtonElement } => {
   const title = make("h1", {});
   const access = make("p", {});
-  const button = makeButton(make, ["", shell.toggleComments]);
+  const button = makeButton(make, [commentsLabel(0), shell.toggleComments]);
   button.setAttribute("aria-controls", "comments");
   return {
     element: make("header", { children: [title, access, button] }),

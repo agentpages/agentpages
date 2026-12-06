@@ -1,9 +1,13 @@
 import type { Entry } from "@agentpages/protocol";
-import type { ThreadScreen } from "../../types.js";
+import type { Shell, ThreadScreen } from "../../types.js";
 import { type Make, makeButton } from "../make.js";
 import type { Part } from "../part.js";
-import type { Commenting } from "./commenting.js";
 import { createDraft } from "./draft.js";
+
+/** A thread as a viewer sees it. Only a signed-in one can answer and resolve it. */
+export interface ShownThread extends ThreadScreen {
+  signedIn: boolean;
+}
 
 const authorOf = ({ author }: Entry): string => (author === null ? "Agent" : (author.name ?? "Someone"));
 
@@ -19,20 +23,20 @@ const makeEntry = (make: Make, entry: Entry): HTMLElement =>
     ],
   });
 
-/** One thread. A signed-in viewer can answer it and resolve it. */
-export const createThread = (make: Make, [{ shell, signedIn }, id]: [Commenting, string]): Part<ThreadScreen> => {
+export const createThread = (make: Make, [shell, id]: [Shell, string]): Part<ShownThread> => {
   const entries = make("ol", {});
   const resolved = make("em", { children: ["Resolved"] });
   const reply = createDraft(make, { shell, target: id, label: "Reply", action: "Reply" });
   const resolve = makeButton(make, ["Resolve", () => { shell.resolve(id); }]);
   reply.element.append(resolve);
   return {
-    element: make("li", { children: [resolved, entries, ...(signedIn ? [reply.element] : [])] }),
-    show: ({ thread, reply: draft }) => {
+    element: make("li", { children: [resolved, entries, reply.element] }),
+    show: ({ thread, reply: draft, signedIn }) => {
       const added = thread.entries.slice(entries.children.length);
       entries.append(...added.map((entry) => makeEntry(make, entry)));
       resolved.hidden = thread.status === "open";
       resolve.hidden = thread.status === "resolved";
+      reply.element.hidden = !signedIn;
       reply.show(draft);
     },
   };

@@ -1,29 +1,33 @@
 import { httpLink } from "../link/http.js";
 import { createShell } from "../machine/shell.js";
-import { createPanel } from "./comments/panel.js";
+import { forgetSession, readSession } from "../session/session.js";
 import { readCapability } from "./deployment.js";
 import { embedOn } from "./frame.js";
-import { createHeader } from "./header.js";
+import { createLayout } from "./layout.js";
 import { maker } from "./make.js";
-import { createNotice } from "./notice.js";
 
 /**
- * Fills the document the server sent with the shell, and opens the page at its address. The document holds the Store's
- * capability as JSON in the element `deployment`, and `viewer` or `anonymous` as `data-visitor` of its root.
+ * Fills the document the server sent with the shell, and opens the page at its address, for the viewer whose session
+ * the browser keeps. The document holds the Store's capability as JSON in the element `deployment`.
  */
 export const mountShell = (document: Document): void => {
   const make = maker(document);
   const { origin, pathname } = document.location;
   const url = `${origin}${pathname}`;
-  const signedIn = document.documentElement.dataset.visitor === "viewer";
   const capability = readCapability(document);
+  const session = readSession();
   const stage = make("main", {});
   const link = httpLink({
     fetch,
     origin,
+    session,
     timeoutMs: capability.limits.requestTimeoutMs,
     onReach: (reached) => {
       shell.reach(reached);
+    },
+    onSignedOut: () => {
+      forgetSession(session);
+      shell.signOut();
     },
   });
   const shell = createShell({
@@ -35,17 +39,10 @@ export const mountShell = (document: Document): void => {
     wait: (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }),
     embed: embedOn(make, { element: stage, link, url, capability }),
     show: (screen) => {
-      [header, notice, panel].forEach((part) => { part.show(screen); });
+      layout.show(screen);
     },
   });
-  const header = createHeader(make, shell);
-  const notice = createNotice(make, { signedIn, reload: shell.open });
-  const close = (): void => {
-    shell.toggleComments();
-    header.button.focus();
-  };
-  const panel = createPanel(make, { shell, signedIn, close });
-  stage.append(notice.element);
-  document.body.append(header.element, stage, panel.element);
+  const layout = createLayout(make, { shell, stage, hasSession: session !== undefined });
+  document.body.append(...layout.elements);
   shell.open();
 };

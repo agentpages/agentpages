@@ -1,10 +1,11 @@
 import type { Notice, Screen } from "../types.js";
 import { createLive } from "./live.js";
-import { type Make,makeButton } from "./make.js";
+import { type Make, makeButton } from "./make.js";
 import type { Part } from "./part.js";
 
 export interface Noticing {
-  signedIn: boolean;
+  /** Whether the browser keeps a session, so that signing in would change nothing. */
+  hasSession: boolean;
   reload: () => void;
 }
 
@@ -18,6 +19,7 @@ const WORDS: Readonly<Record<Notice, string>> = {
   private: PRIVATE,
   "not-found": "There is no page at this address.",
   removed: "This page was removed.",
+  "signed-out": `You are signed out. ${SIGN_IN}`,
   unresponsive: "This page stopped responding.",
   failed: "This page could not be opened.",
 };
@@ -25,8 +27,8 @@ const WORDS: Readonly<Record<Notice, string>> = {
 const RELOADABLE: ReadonlySet<Notice | undefined> = new Set<Notice>(["unresponsive", "failed"]);
 
 /** What the viewer is told in place of the page, or above it. */
-export const createNotice = (make: Make, { signedIn, reload }: Noticing): Part<Screen> => {
-  const words = signedIn ? WORDS : { ...WORDS, private: `${PRIVATE} ${SIGN_IN}` };
+export const createNotice = (make: Make, { hasSession, reload }: Noticing): Part<Screen> => {
+  const words = hasSession ? WORDS : { ...WORDS, private: `${PRIVATE} ${SIGN_IN}` };
   const status = createLive(make, "status");
   const button = makeButton(make, ["Reload", reload]);
   const element = make("div", { children: [status.element, button] });

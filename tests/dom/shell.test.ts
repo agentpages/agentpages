@@ -1,8 +1,9 @@
 import { mountShell } from "@agentpages/shell";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { CAPABILITY, failed, heads, settle, SHOWN } from "../support/host.ts";
+import { isObject } from "../support/json.ts";
 import { opened, SRC } from "../support/shell.ts";
-import { A_UUID, ADDRESS, button, deploy, discard, find, FRAME_ORIGIN, frameView, mounted, pass, permitting, prepare, textOf } from "../support/shell-dom.ts";
+import { A_UUID, ADDRESS, button, deploy, discard, find, FRAME_ORIGIN, frameView, mounted, mountedAnonymously, pass, permitting, prepare, textOf } from "../support/shell-dom.ts";
 
 beforeEach(prepare);
 
@@ -16,7 +17,7 @@ test("the shell has one header, one main part, one named aside and one status", 
   await mounted();
   expect([...document.body.children].map(({ tagName }) => tagName)).toStrictEqual(["HEADER", "MAIN", "ASIDE"]);
   expect(find("aside").getAttribute("aria-label")).toBe("Comments");
-  expect(textOf("aside h2")).toBe("Comments");
+  expect([textOf("aside h2"), textOf("main")]).toStrictEqual(["Comments", "Reload"]);
   expect(document.querySelectorAll("[role=status]")).toHaveLength(1);
 });
 
@@ -87,6 +88,21 @@ test("[HOST-8] the shell follows the version it shows, by the link of the viewer
   expect(find("iframe").title).toBe("Newer");
 });
 
+test("[REL-17] the frame of an old version stays until its view has answered that it may go", async () => {
+  const server = await mounted();
+  const { say, posted } = frameView();
+  const first = find("iframe");
+  say({ jsonrpc: "2.0", method: "ui/notifications/initialized" });
+  server.heads = heads({ version: SHOWN + 1 });
+  server.open = opened({ version: SHOWN + 1 });
+  await pass();
+  const asked = posted.map(([message]) => message).filter(isObject);
+  expect(find("iframe")).toBe(first);
+  say({ jsonrpc: "2.0", id: asked.find(({ method }) => method === "ui/resource-teardown")?.id, result: {} });
+  await settle();
+  expect(find("iframe")).not.toBe(first);
+});
+
 test("[REL-17] a frame that is taken away is served no more", async () => {
   const server = await mounted();
   button("Reload").click();
@@ -97,11 +113,11 @@ test("[REL-17] a frame that is taken away is served no more", async () => {
 });
 
 test.each([
-  ["viewer", "Forbidden", "This page is private."],
-  ["anonymous", "Forbidden", "This page is private. Open the sign-in link that agentpages printed, then reload."],
-  ["viewer", "NotFound", "There is no page at this address."],
-] as const)("a %s whose page is %s reads: %s", async (...[visitor, error, words]) => {
-  await mounted({ open: failed(error) }, visitor);
+  [mounted, "Forbidden", "This page is private."],
+  [mountedAnonymously, "Forbidden", "This page is private. Open the sign-in link that agentpages printed, then reload."],
+  [mounted, "NotFound", "There is no page at this address."],
+] as const)("a viewer who %o and gets %s reads: %s", async (...[mountFor, error, words]) => {
+  await mountFor({ open: failed(error) });
   expect(textOf("[role=status]")).toBe(words);
   expect([textOf("h1"), document.title, textOf("header p")]).toStrictEqual(["agentpages", "agentpages", ""]);
   expect([button("Reload").hidden, button("Comments").hidden, find("aside").hidden]).toStrictEqual([true, true, true]);

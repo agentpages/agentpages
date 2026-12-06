@@ -6,9 +6,8 @@ import { createViewing } from "./viewing.js";
 export const createShell = (ports: ShellPorts): Shell => {
   const model = createModel(ports);
   const { toggleComments, write, send, resolve } = model.comments;
-  const open = createViewing(ports, model);
   return {
-    open: () => void open(),
+    ...createViewing(ports, model),
     reach: (reached) => {
       if (model.state.reached !== reached) model.change({ reached });
     },

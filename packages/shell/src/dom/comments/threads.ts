@@ -1,15 +1,14 @@
-import type { ThreadScreen } from "../../types.js";
+import type { Shell } from "../../types.js";
 import type { Make } from "../make.js";
 import type { Part } from "../part.js";
-import type { Commenting } from "./commenting.js";
-import { createThread } from "./thread.js";
+import { createThread, type ShownThread } from "./thread.js";
 
 /** Every thread, oldest first. A thread keeps its element, and so what the viewer does in it. */
-export const createThreads = (make: Make, commenting: Commenting): Part<ThreadScreen[]> => {
+export const createThreads = (make: Make, shell: Shell): Part<ShownThread[]> => {
   const element = make("ol", {});
-  const parts = new Map<string, Part<ThreadScreen>>();
-  const add = (id: string): Part<ThreadScreen> => {
-    const part = createThread(make, [commenting, id]);
+  const parts = new Map<string, Part<ShownThread>>();
+  const add = (id: string): Part<ShownThread> => {
+    const part = createThread(make, [shell, id]);
     parts.set(id, part);
     element.append(part.element);
     return part;

@@ -3,7 +3,7 @@ import { mountShell } from "@agentpages/shell";
 import { expect, vi } from "vitest";
 import { CAPABILITY, heads, settle } from "./host.ts";
 import { isObject, type JsonObject } from "./json.ts";
-import { listed, opened, page, result, SRC, thread } from "./shell.ts";
+import { listed, opened, openedResult, result, SRC, thread } from "./shell.ts";
 
 const PATH = "/p/1/the-secret";
 
@@ -28,8 +28,33 @@ export interface Server {
   heads: Scripted;
   list: Scripted;
   change: Scripted;
+  /** The status of every answer. */
+  status: number;
   asked: { address: unknown; body: JsonObject }[];
+  /** The `authorization` of every request. */
+  authorizations: (string | null)[];
 }
+
+const SESSION_KEY = "agentpages.session";
+
+const SESSION = "the-session";
+
+/** The session the browser keeps. */
+export const keptSession = (): string | null => localStorage.getItem(SESSION_KEY);
+
+export const keepSession = (session: string): void => {
+  localStorage.setItem(SESSION_KEY, session);
+};
+
+const refuse = (): never => {
+  throw new DOMException("Blocked.", "SecurityError");
+};
+
+/** Makes the browser throw at every use of its storage, as one that blocks it does. */
+export const blockStorage = (): void => {
+  vi.spyOn(Storage.prototype, "getItem").mockImplementation(refuse);
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(refuse);
+};
 
 const answerOf = (server: Server, { operation }: Partial<HostRequest>): Scripted => {
   if (operation === undefined) return server.open;
@@ -47,7 +72,8 @@ const fetchFrom =
   async (address, init) => {
     const body = bodyOf(init);
     server.asked.push({ address, body });
-    return Response.json(await answerOf(server, body));
+    server.authorizations.push(new Headers(init?.headers).get("authorization"));
+    return Response.json(await answerOf(server, body), { status: server.status });
   };
 
 /** Gives the document the deployment a server would write into it. */
@@ -69,22 +95,44 @@ export const prepare = (): void => {
 export const discard = (): void => {
   document.body.replaceChildren();
   vi.restoreAllMocks();
+  localStorage.clear();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 };
 
-/** Mounts the shell for a visitor, before a server that has one open thread unless `scripts` say otherwise. */
-export const mounted = async (scripts: Partial<Server> = {}, visitor = "viewer"): Promise<Server> => {
-  const server = { open: opened(), heads: heads(), list: listed(thread()), change: result(thread()), asked: [], ...scripts };
+/** A server that has a page with one open thread, unless `scripts` say otherwise. */
+const serverOf = (scripts: Partial<Server>): Server => ({
+  open: opened(),
+  heads: heads(),
+  list: listed(thread()),
+  change: result(thread()),
+  status: 200,
+  asked: [],
+  authorizations: [],
+  ...scripts,
+});
+
+/** Mounts the shell, for whomever the browser keeps the session of. */
+export const mountedHere = async (scripts: Partial<Server> = {}): Promise<Server> => {
+  const server = serverOf(scripts);
   vi.stubGlobal("fetch", fetchFrom(server));
-  document.documentElement.dataset.visitor = visitor;
   mountShell(document);
   await settle();
   return server;
 };
 
+/** Mounts the shell for a signed-in viewer. */
+export const mounted = (scripts: Partial<Server> = {}): Promise<Server> => {
+  keepSession(SESSION);
+  return mountedHere(scripts);
+};
+
+/** Mounts the shell for an anonymous viewer. */
+export const mountedAnonymously = (scripts: Partial<Server> = {}): Promise<Server> =>
+  mountedHere({ open: result({ ...openedResult(), visitor: "anonymous" }), ...scripts });
+
 /** The answer to an opening of a page with these permissions. */
-export const permitting = (permissions: object): Answer => result({ page: page(), src: SRC, permissions });
+export const permitting = (permissions: object): Answer => result({ ...openedResult(), permissions });
 
 /** Moves the time on, by one wait of the host's poll unless `ms` says otherwise, and lets what is due run. */
 export const pass = async (ms = 1000): Promise<void> => {

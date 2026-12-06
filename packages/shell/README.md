@@ -14,7 +14,7 @@ mountShell(document);
 
 ```html
 <!doctype html>
-<html lang="en" data-visitor="viewer">
+<html lang="en">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -26,13 +26,15 @@ mountShell(document);
 </html>
 ```
 
-`data-visitor` is `viewer` or `anonymous`. `capability` is the one the Store advertises, with `<` written as `<`. The shell needs a policy of `script-src 'self'; style-src 'self'; connect-src 'self'` and the frames' origins in `frame-src`: it has no inline script or style.
+`capability` is the one the Store advertises, with `<` written as `<`. The shell needs a policy of `script-src 'self'; style-src 'self'; connect-src 'self'` and the frames' origins in `frame-src`: it has no inline script or style.
 
 `shell.css` is the package's `@agentpages/shell/shell.css`.
 
+The page at `/signin` is the same without `deployment`, and its script calls `mountSignin(document)`. The sign-in link is `/signin#<token>`. `mountSignin` takes the token out of the address, posts `{ token }` to `/signin`, and keeps the `session` of the answer in `localStorage`, under `agentpages.session`.
+
 ## What it does
 
-- `httpLink` posts to `/host`, `/view` and `/open`. Whatever is not an `Answer` is `Unavailable`.
+- `httpLink` posts to `/host`, `/view` and `/open`. It sends the session the browser keeps as `Authorization: Session <session>`. Status 401 signs the viewer out. Whatever else is not an `Answer` is `Unavailable`.
 - It opens the page, shows it in a sandboxed frame and serves it with [@agentpages/host](../host/README.md). The frame is allowed the browser features the version asks for, at its own origin.
 - A new version lets the old view finish, then takes the place of it. A reload takes its place at once.
 - An opening or a list that failed for now is asked again a second later. Of two openings, or two lists, only the last one counts.
@@ -43,7 +45,8 @@ mountShell(document);
 | Folder | What it holds |
 |---|---|
 | `link` | `httpLink` |
+| `session` | The session the browser keeps, and signing in |
 | `machine` | `createShell`: the page's part of the state machine |
 | `comments` | The comments' part of it: the threads and the drafts |
 | `asking` | When to ask again, and which answer counts |
-| `dom` | `mountShell`, and what puts a `Screen` into the document |
+| `dom` | `mountShell` and `mountSignin`, and what puts a `Screen` into the document |

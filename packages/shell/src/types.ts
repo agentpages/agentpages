@@ -4,8 +4,8 @@ import type { Answer, Capability, McpUiPermissions, PageInfo, Thread } from "@ag
 /** The host's `Link`, and the way to open a page. No function rejects: a transport failure is `Unavailable`. */
 export interface ShellLink extends Link {
   /**
-   * Opens the page at `url` for the viewer. The result holds the page's `PageInfo` as `page`,
-   * the frame's `src` and the `permissions` of the version, if it has any.
+   * Opens the page at `url` for the viewer. The result holds the page's `PageInfo` as `page`, the frame's `src`, the
+   * `permissions` of the version, if it has any, and as `visitor` whether the viewer is a `viewer` or `anonymous`.
    */
   open(request: { url: string; requestId: string }): Promise<Answer>;
 }
@@ -46,7 +46,7 @@ export interface ShellPorts {
 }
 
 /** What the viewer must be told in place of the page, or above it. */
-export type Notice = "opening" | "reconnecting" | "private" | "not-found" | "removed" | "unresponsive" | "failed";
+export type Notice = "opening" | "reconnecting" | "private" | "not-found" | "removed" | "signed-out" | "unresponsive" | "failed";
 
 /** What a viewer is writing: the comment that starts a thread, or the next reply in one. */
 export interface Draft {
@@ -73,11 +73,17 @@ export interface CommentsScreen {
   problem?: string;
 }
 
+export interface PageScreen extends Pick<PageInfo, "title" | "access"> {
+  /** Whether the viewer is signed in. An anonymous one cannot comment. */
+  signedIn: boolean;
+  comments: CommentsScreen;
+}
+
 /** Everything the shell shows around the frame. */
 export interface Screen {
   notice?: Notice;
   /** The page, from when it opened until it is closed to the viewer. */
-  page?: Pick<PageInfo, "title" | "access"> & { comments: CommentsScreen };
+  page?: PageScreen;
 }
 
 /** The draft a viewer works on: the next reply in the thread with this id, or with `null` the start of a thread. */
@@ -86,6 +92,8 @@ export type Target = string | null;
 export interface Shell {
   /** Opens the page, anew if it is open: the start of the shell, and what a reload does. */
   open: () => void;
+  /** Takes the page away from a viewer whose session is no longer valid. */
+  signOut: () => void;
   /** Says whether the last call of the link reached the Store. */
   reach: (reached: boolean) => void;
   /** Opens the comments, or closes them. */

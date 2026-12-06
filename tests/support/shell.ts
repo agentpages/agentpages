@@ -24,7 +24,10 @@ export const page = (changed: Partial<PageInfo> = {}): PageInfo => ({
 
 export const result = (value: unknown): Answer => ({ kind: "result", result: value });
 
-export const opened = (changed: Partial<PageInfo> = {}): Answer => result({ page: page(changed), src: SRC });
+/** The result of an opening for a signed-in viewer. */
+export const openedResult = (changed: Partial<PageInfo> = {}): Record<string, unknown> => ({ page: page(changed), src: SRC, visitor: "viewer" });
+
+export const opened = (changed: Partial<PageInfo> = {}): Answer => result(openedResult(changed));
 
 export const thread = (changed: Partial<Thread> = {}): Thread => ({
   id: FIRST,

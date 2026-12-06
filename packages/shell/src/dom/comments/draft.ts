@@ -14,7 +14,8 @@ export interface Drafting {
 
 /** The box a viewer writes in. */
 export const createDraft = (make: Make, { shell, target, label, action }: Drafting): Part<Draft> => {
-  const text = make("textarea", { attributes: { "aria-label": label, placeholder: label, rows: "1", required: "" } });
+  const text = make("textarea", { attributes: { "aria-label": label, placeholder: label, rows: "1" } });
+  text.required = true;
   const problem = createLive(make, "alert");
   const button = make("button", { children: [action] });
   const form = make("form", { children: [text, problem.element, button] });

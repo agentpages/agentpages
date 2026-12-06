@@ -4,30 +4,35 @@ import type { Notice } from "../types.js";
 
 /** A page the viewer may enter. */
 export interface Entrance {
-  kind: "page";
   page: PageInfo;
   src: string;
   permissions: McpUiPermissions;
+  signedIn: boolean;
 }
 
 /** What an answer to `open` means: a page to show, or what to tell the viewer instead. */
-export type Opened = Entrance | { kind: "notice"; notice: Notice };
+export type Opened = Entrance | Notice;
 
-const FAILED: Opened = { kind: "notice", notice: "failed" };
+const SIGNED_IN: ReadonlyMap<unknown, boolean> = new Map([["viewer", true], ["anonymous", false]]);
 
-const readResult = (result: unknown): Opened => {
-  if (!isRecord(result)) return FAILED;
-  const { page, src, permissions = {} } = result;
-  const read = validate(TOOL_SCHEMAS.pages_publish.result, page);
-  return read.ok && typeof src === "string" && isRecord(permissions) ? { kind: "page", page: read.value, src, permissions } : FAILED;
+const readFrame = ({ src, permissions = {}, visitor }: Record<string, unknown>): Omit<Entrance, "page"> | undefined => {
+  const signedIn = SIGNED_IN.get(visitor);
+  return typeof src === "string" && isRecord(permissions) && signedIn !== undefined ? { src, permissions, signedIn } : undefined;
 };
 
-const readFailure = (error: string): Opened => {
-  if (error === "Forbidden") return { kind: "notice", notice: "private" };
-  return error === "NotFound" ? { kind: "notice", notice: "not-found" } : FAILED;
+const readResult = (result: unknown): Opened => {
+  if (!isRecord(result)) return "failed";
+  const page = validate(TOOL_SCHEMAS.pages_publish.result, result.page);
+  const frame = readFrame(result);
+  return page.ok && frame ? { page: page.value, ...frame } : "failed";
+};
+
+const readFailure = (error: string): Notice => {
+  if (error === "Forbidden") return "private";
+  return error === "NotFound" ? "not-found" : "failed";
 };
 
 export const readOpened = (answer: Answer): Opened => {
   if (answer.kind === "result") return readResult(answer.result);
-  return answer.kind === "failure" ? readFailure(answer.failure.error) : FAILED;
+  return answer.kind === "failure" ? readFailure(answer.failure.error) : "failed";
 };

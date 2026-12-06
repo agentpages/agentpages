@@ -87,8 +87,10 @@ test("a list that was overtaken by another is dropped", async () => {
   subject.store.list = () => listed(thread(), thread({ id: SECOND }));
   subject.frames[0]?.on({ kind: "comments", comments: 4 });
   await settle();
+  const before = subject.shows();
   late.open(listed());
   await settle();
+  expect(subject.shows()).toBe(before);
   expect(threadsOf(subject)).toStrictEqual([FIRST, SECOND]);
 });
 

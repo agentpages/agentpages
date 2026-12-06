@@ -2,7 +2,7 @@ import type { Answer, Entry } from "@agentpages/protocol";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { CAPABILITY, failed, gate, heads, settle } from "../support/host.ts";
 import { FIRST, listed, result, SECOND, thread } from "../support/shell.ts";
-import { A_UUID, ADDRESS, boxIn, button, changesOf, comment, discard, find, mounted, pass, prepare, REPLY, START, textOf, type } from "../support/shell-dom.ts";
+import { A_UUID, ADDRESS, boxIn, button, changesOf, comment, discard, find, mounted, mountedAnonymously, pass, prepare, REPLY, START, textOf, type } from "../support/shell-dom.ts";
 
 const CREATED = "2026-01-01T12:00:00.000Z";
 
@@ -79,6 +79,7 @@ test("[HOST-6] a viewer answers a thread", async () => {
   button("Reply", REPLY).click();
   await settle();
   expect(changesOf(server)).toMatchObject([{ operation: "comments_reply", input: { threadId: FIRST, body: "Yes" } }]);
+  expect(boxIn(REPLY).value).toBe("");
 });
 
 test("[HOST-6] a viewer resolves a thread", async () => {
@@ -115,14 +116,13 @@ test("[REL-5] a comment is too old to send again by the clock of the browser", a
 });
 
 test("[COMMENTS-11] an anonymous viewer reads the threads and is told to sign in to comment", async () => {
-  await mounted({}, "anonymous");
+  await mountedAnonymously();
   expect(textOf("li li p")).toBe("Is this right?");
-  expect(document.querySelectorAll("form")).toHaveLength(0);
-  expect(textOf("aside > p:last-child")).toBe("Sign in to comment.");
-  expect([...document.querySelectorAll("aside button")].map(({ textContent }) => textContent)).toStrictEqual(["Close"]);
+  expect([find(START).hidden, find(REPLY).hidden]).toStrictEqual([true, true]);
+  expect([textOf("aside > p:last-child"), find("aside > p:last-child").hidden]).toStrictEqual(["Sign in to comment.", false]);
 });
 
-test("a signed-in viewer is not told to sign in", async () => {
+test("a signed-in viewer can comment, and is not told to sign in", async () => {
   await mounted();
-  expect(textOf("aside")).not.toContain("Sign in");
+  expect([find(START).hidden, find(REPLY).hidden, find("aside > p:last-child").hidden]).toStrictEqual([false, false, true]);
 });
