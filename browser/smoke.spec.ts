@@ -62,6 +62,21 @@ test("a person undoes what they typed, and redoes it", async ({ page, agent }) =
   await expect.poll(doc.read).toEqual(["paragraph: First!"]);
 });
 
+test("undo takes back what the person typed, and nothing the agent wrote meanwhile", async ({ page, agent }) => {
+  const doc = await agent.publish({ a1: "First", a2: "Second" });
+  const editor = await openDoc(page, doc);
+  await placeCaret(editor.getByText("First"), 5);
+  await page.keyboard.type("!");
+  await expect.poll(doc.read).toContain("paragraph: First!");
+  await doc.write("a2", "Second, by the agent");
+  await expect(editor.locator("p")).toHaveText(["First!", "Second, by the agent"]);
+  await page.keyboard.press("ControlOrMeta+z");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(editor.locator("p")).toHaveText(["First", "Second, by the agent"]);
+
+  await expect.poll(doc.read).toEqual(["paragraph: First", "paragraph: Second, by the agent"]);
+});
+
 test("what a person types while the network is down is saved when it is back", async ({ page, agent, context }) => {
   const doc = await agent.publish({ a1: "First" });
   const editor = await openDoc(page, doc);

@@ -52,11 +52,11 @@ The editor always shows a three-way merge: what the Store has, with what the per
 - **Both changed the text of a block:** the person's unsaved text stays, and they are told (`kept-yours`).
 - **One deleted a block, the other wrote in it:** the text outlives the deletion, whoever wrote it. A block that was only moved goes.
 - **A block's parent is gone, under the block itself, or too deep:** the block goes right after the nearest ancestor it can have.
-- **The Store deleted a block along with one the person deleted (TREE-5):** the session puts it back.
-- **Undo and redo** never delete a block that the person neither made nor deleted, or that another changed since.
+- **The Store deleted a block along with one the person deleted (TREE-5):** the session puts it back when its own commit comes back to it.
+- **Undo and redo** leave every block alone that another changed or deleted after the edit they are about, and never delete a block that the person neither made nor deleted.
 - **The cursor** stays at its place in its block, wherever that goes. The person is told when the block goes (`removed-by-other`).
 
-After a `Conflict` the session reads the Store again and commits again, at most five times in a row. After `Forbidden`, or once the view is torn down, it is read-only for good and keeps the person's text on the screen. For any other failure it sends half as much until it finds the block the Store refuses, sets that block aside in `status.refused`, and saves the others. It tries the block again when it changes and at every sync. Deletions wait until no block is refused.
+After a `Conflict` the session reads the Store again and commits again, at most five times in a row. After `Forbidden`, `NotFound` or `Unauthenticated`, or once the view is torn down, it is read-only for good and keeps the person's text on the screen. When it still does not know whether a commit was made, it waits for the next sync. For any other failure it sends half as much until it finds the block the Store refuses, sets that block aside in `status.refused`, and saves the others. It tries the block again when it changes and at every sync. Deletions wait until no block is refused.
 
 ## The editor
 

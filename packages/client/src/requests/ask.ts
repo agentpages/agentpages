@@ -12,7 +12,7 @@ import {
   type Timers,
   validate,
 } from "@agentpages/protocol";
-import { faulted, isRetryable, MALFORMED, NOT_SENT, succeeded } from "./outcomes.js";
+import { CLOSED, faulted, isRetryable, MALFORMED, succeeded } from "./outcomes.js";
 import { createPauses } from "./pauses.js";
 import type { Outcome } from "./types.js";
 
@@ -33,7 +33,7 @@ export interface Requests {
   deadline(): number;
   /** Resolves after `ms`, or when the requests close. */
   pause(ms: number): Promise<void>;
-  /** Ends every pause and sends nothing more: a request not answered yet, or made later, is `not-sent`. */
+  /** Ends every pause and sends nothing more: a request not answered yet, or made later, is `closed`. */
   close(): void;
 }
 
@@ -67,13 +67,13 @@ export const createRequests = ({ peer, timers, clock, random, limits }: Asking):
   const state = { open: true };
   const send = async <M extends keyof Asked>({ method, params }: Request<M>): Promise<Outcome<Asked[M]["result"]>> => {
     const reply = await peer.request({ method, params, timeoutMs: limits.requestTimeoutMs });
-    return state.open ? outcomeOf(method, reply) : NOT_SENT;
+    return state.open ? outcomeOf(method, reply) : CLOSED;
   };
   const attempt = async <M extends keyof Asked>(
     request: Request<M>,
     made: number,
   ): Promise<Outcome<Asked[M]["result"]>> => {
-    if (!state.open) return NOT_SENT;
+    if (!state.open) return CLOSED;
     if (clock.now() > (request.expiresAt ?? Infinity)) return faulted({ kind: "expired" });
     const outcome = await send(request);
     if (outcome.ok || !isRetryable(outcome.fault) || made + 1 === MAX_ATTEMPTS) return outcome;

@@ -8,8 +8,10 @@ export type Fault =
   | { kind: "timeout" }
   /** The request's `opId` may no longer be sent. The outcome is unknown (REL-5). */
   | { kind: "expired" }
-  /** Never sent, or the host took the view down before an answer: a commit ahead of it failed (REL-20). */
+  /** Never sent: a commit ahead of it failed (REL-20, REL-34). */
   | { kind: "not-sent" }
+  /** The host took the view down before an answer (EXT-8). */
+  | { kind: "closed" }
   /** The answer is not one of this protocol. */
   | { kind: "malformed" };
 

@@ -1,5 +1,5 @@
 import { connect } from "@agentpages/client";
-import { createDocSession, type DocLimits, type DocSession } from "@agentpages/doc";
+import { createDocSession, type DocSession } from "@agentpages/doc";
 import type { HostPorts } from "@agentpages/host";
 import type { Port } from "@agentpages/protocol";
 import { counter, manualTimers, portPair } from "./bridge.ts";
@@ -28,7 +28,7 @@ const recordingPort = (port: Port, heard: unknown[]): Port => ({
 });
 
 /** The view of a document, connected to the host that `host` starts on the ports it gets. */
-export const viewDoc = async (host: (ports: HostPorts) => void, limits: Partial<DocLimits> = {}): Promise<ViewedDoc> => {
+export const viewDoc = async (host: (ports: HostPorts) => void): Promise<ViewedDoc> => {
   const [near, far] = portPair();
   const [timers, time, opIds] = [manualTimers(), { now: 0 }, counter()];
   const [heard, reported]: [unknown[], unknown[]] = [[], []];
@@ -37,7 +37,7 @@ export const viewDoc = async (host: (ports: HostPorts) => void, limits: Partial<
   const ports = { timers, random: () => 0.5 };
   const { state, identity, capability } = await connect({ ...ports, port: recordingPort(near, heard), clock: { now: () => time.now }, opId: () => uuid(opIds()), report });
   if (state === undefined || capability.state === undefined) throw new Error("The client has no state.");
-  const session = createDocSession({ ...ports, state, limits: { ...capability.state, ...capability.limits, ...limits }, ids: counter("new-"), plugins: [] });
+  const session = createDocSession({ ...ports, state, limits: { ...capability.state, ...capability.limits }, ids: counter("new-"), plugins: [] });
   const advance = (ms: number): void => {
     time.now += ms;
     timers.advance(ms);

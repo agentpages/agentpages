@@ -6,6 +6,9 @@ export const faulted = (fault: Fault): Outcome<never> => ({ ok: false, fault });
 
 export const NOT_SENT: Outcome<never> = faulted({ kind: "not-sent" });
 
+/** The outcome of a call that the host took the view down before. */
+export const CLOSED: Outcome<never> = faulted({ kind: "closed" });
+
 /** The fault of an answer that is not one of this protocol. */
 export const MALFORMED: Fault = { kind: "malformed" };
 

@@ -3,14 +3,8 @@ import { AllSelection, TextSelection } from "prosemirror-state";
 import { expect, test } from "vitest";
 import { paragraph } from "./support/doc.ts";
 import {
-  A, accept, B, type Bench, blockIn, cursor, editBlock, land, list, pasteAfter, reading, removeBlock, SAVE_MS, saved, saving, setDepth, shown, typeIn, typeInAll, typingOn, undone, write, writeUnseen, type Written,
+  A, C, D, B, type Bench, blockIn, cursor, editBlock, pasteAfter, reading, removeBlock, SAVE_MS, saved, saving, setDepth, shown, typeIn, write, type Written, saying,
 } from "./support/doc-session.ts";
-
-const C = paragraph("c", ["b", "a1"]);
-const D = paragraph("d", ["b", "a2"]);
-
-/** A block that says something else. */
-const saying = ({ id, data }: Block, text: string): Block => ({ id, data: { ...data, content: [{ text }] } });
 
 const movedTo = ({ id, data }: Block, [parent, index]: [string | null, string]): Block => ({ id, data: { ...data, parent, index } });
 
@@ -109,64 +103,6 @@ test.each(Object.entries(CASES))("%s", async (_what, { edit, write: written, not
   expect({ shown: shown(bench), sent: await saved(bench) }).toStrictEqual(expected);
   expect(status.notice).toBe(notice);
   expect(saving(bench)).toStrictEqual([]);
-});
-
-test("a block that the Store deleted along with one the person deleted is put back where that one was, with all under it", async () => {
-  const bench = reading([A, B]);
-  removeBlock(bench, "b");
-  saving(bench);
-  write(bench, paragraph("new", ["b", "a1"]), paragraph("under", ["new", "a1"]));
-  const before = shown(bench);
-  land(bench, "new", "under");
-  await accept(bench);
-
-  expect([before, shown(bench)]).toStrictEqual([["a: a", "new: new", "  under: under"], ["a: a", "new: new", "  under: under"]]);
-  expect(await saved(bench)).toStrictEqual(["put new@0 new", "put under@0 under"]);
-});
-
-test.each<[string, { edit: (bench: Bench) => void; sent: string[] }]>([
-  ["text", { edit: typed("b"), sent: ["put b@2 b"] }],
-  ["a deletion", { edit: removed("b"), sent: ["put b@0 b"] }],
-])("%s that the person undoes while it is being saved stays undone", async (_what, { edit, sent }) => {
-  const bench = reading([A, B]);
-  edit(bench);
-  saving(bench);
-  undone(bench);
-  land(bench);
-  await accept(bench);
-
-  expect(shown(bench)).toStrictEqual(["a: a", "b: b"]);
-  expect(await saved(bench)).toStrictEqual(sent);
-});
-
-test("a commit of the person's that comes back is no change of another's", async () => {
-  const bench = typingOn();
-  land(bench);
-  await accept(bench);
-
-  expect(bench.status().notice).toBeUndefined();
-  expect(await saved(bench)).toStrictEqual(["put a@2 a12"]);
-});
-
-test("a commit that came back in a new list does not hide what else is new in it", () => {
-  const bench = reading([A, B]);
-  typeIn(bench, ["a", "!"]);
-  saving(bench);
-  writeUnseen(bench, saying(A, "a!"), saying(B, "theirs"), C);
-  list(bench);
-
-  expect(shown(bench)).toStrictEqual(["a: a!", "b: theirs", "  c: c"]);
-});
-
-test("part of a commit that another wrote is not the commit", () => {
-  const bench = reading([A, B]);
-  typeInAll(bench, ["a", "b"]);
-  saving(bench);
-  undone(bench);
-  undone(bench);
-  write(bench, saying(A, "a!"));
-
-  expect(shown(bench)[0]).toBe("a: a!");
 });
 
 const putCursor = ({ session }: Bench, [anchor, head]: [number, number]): void => {

@@ -1,3 +1,4 @@
+import { closeHistory } from "prosemirror-history";
 import type { Node } from "prosemirror-model";
 import { type EditorState, TextSelection, type Transaction } from "prosemirror-state";
 import { ReplaceStep, type Transform } from "prosemirror-transform";
@@ -38,7 +39,7 @@ const gapBetween = ({ last, next }: Neighbours, doc: Node): [number, number] => 
 ];
 
 /** Makes the document of an edit into another one. The blocks they have in common stay, and those that move are made anew. */
-export const reshape = (edit: Transform, after: Node): void => {
+const reshape = (edit: Transform, after: Node): void => {
   const before = edit.doc;
   const kept = keptBetween(before, after);
   for (let at = kept.length; at >= 0; at -= 1) {
@@ -80,7 +81,7 @@ const keepSelection = (edit: Transaction, { doc, selection }: EditorState): void
 
 /** What makes an editor show another document: no edit of the person's, and nothing they can undo. */
 export const showing = (editor: EditorState, doc: Node): Transaction => {
-  const edit = editor.tr.setMeta("addToHistory", false);
+  const edit = closeHistory(editor.tr).setMeta("addToHistory", false);
   reshape(edit, doc);
   keepSelection(edit, editor);
   return edit.setStoredMarks(editor.storedMarks);

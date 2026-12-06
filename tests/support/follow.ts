@@ -25,8 +25,8 @@ export const recorder = (failing = false): Recorder => {
       reset: (documents) => {
         tell(["reset", documents.map(nameOf)]);
       },
-      apply: (commit) => {
-        tell(["apply", commit.seq, commit.changes.map(nameOf)]);
+      apply: (commit, isOwn) => {
+        tell(["apply", commit.seq, commit.changes.map(nameOf), ...(isOwn ? ["own"] : [])]);
       },
       current: (current) => {
         tell(["current", current]);

@@ -1,7 +1,13 @@
-import type { Op } from "@agentpages/protocol";
+import type { TreeNode } from "@agentpages/protocol";
 import type { Node } from "prosemirror-model";
 import { type Block, blocksOf } from "../model/blocks.js";
 import { moved, type Place, treeOf } from "./tree.js";
+
+/** A block to put, or with no data to delete. */
+export interface BlockChange {
+  id: string;
+  data: TreeNode | null;
+}
 
 /** Blocks by their id, a parent before its children. */
 export type Blocks = ReadonlyMap<string, Block>;
@@ -50,23 +56,17 @@ export const overrules = ({ was, theirs, mine }: Versions): boolean =>
     return other === undefined || (rewritten(old, other) && rewritten(other, own));
   });
 
-/** The ids of the blocks the other side made, wrote in or moved. */
-export const changedByOther = ({ was, theirs }: Versions): string[] =>
-  [...theirs.values()].filter((now) => rewritten(was.get(now.id), now) || moved(was.get(now.id), now)).map(({ id }) => id);
+/** The ids of the blocks the other side made, wrote in, moved or deleted. */
+export const changedByOther = ({ was, theirs }: Versions): string[] => {
+  const changed = [...theirs.values()].filter((now) => rewritten(was.get(now.id), now) || moved(was.get(now.id), now));
+  return [...changed.map(({ id }) => id), ...[...was.keys()].filter((id) => !theirs.has(id))];
+};
 
-const dataOf = ({ data }: { id?: string; data?: unknown }): string | undefined => JSON.stringify(data);
+const isPut = (change: BlockChange): change is Block => change.data !== null;
 
-/** Whether the other side has all of what `ops` do. */
-export const hasLanded = ({ theirs }: Versions, ops: readonly Op[]): boolean =>
-  ops.every((op) => dataOf({ ...theirs.get(op.id) }) === dataOf(op));
-
-/**
- * Versions whose other side is what `ops` of mine made of it: what they put, and what they deleted along with it
- * (TREE-5), is no change of the other side's.
- */
-export const afterLanding = ({ was, theirs, mine }: Versions, ops: readonly Op[]): Versions => {
-  const ids = new Set(ops.map(({ id }) => id));
-  const left = [...was].filter(([id]) => theirs.has(id));
-  const put = [...theirs].filter(([id]) => ids.has(id));
-  return { was: new Map([...left, ...put]), theirs, mine };
+/** Blocks after some of them were put or deleted. */
+export const after = (blocks: Blocks, changes: readonly BlockChange[]): Blocks => {
+  const ids = new Set(changes.map(({ id }) => id));
+  const left = [...blocks.values()].filter(({ id }) => !ids.has(id));
+  return new Map([...left, ...changes.filter(isPut)].map((block) => [block.id, block]));
 };

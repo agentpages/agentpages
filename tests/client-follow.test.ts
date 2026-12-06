@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { accepted, change, COMMIT, commitOf, COMMITS, COMMITTED, LIST, SYNC_MS } from "./support/client.ts";
 import { applied, committed, followed, following, recorder, thrownFor } from "./support/follow.ts";
+import { uuid } from "./support/store.ts";
 
 test("[STATE-22] a view applies the next commit, and ignores one it has applied, whether the host sent it once or twice", async () => {
   const made = await followed();
@@ -45,6 +46,17 @@ test("[STATE-22] a gap noticed while commits is being fetched is fetched right a
   expect(second.params).toStrictEqual({ scope: "page", since: 7 });
   expect(await host.unread()).toStrictEqual([]);
   expect(told).toStrictEqual([...applied(6, 7), ["current", true], ...applied(8, 9), ["current", true]]);
+});
+
+test("a follower is told which commits this client made, whoever else's come before and after", async () => {
+  const made = await followed();
+  const commit = made.state.commit({ scope: "page", ops: [] });
+  await committed(made, { scope: "page", commit: commitOf(6) });
+  await made.host.answer(COMMIT, { commit: { ...commitOf(7), opId: uuid(1) } });
+  await commit;
+  await committed(made, { scope: "page", commit: commitOf(8) });
+
+  expect(made.told).toStrictEqual([...applied(6), ["apply", 7, [], "own"], ...applied(8)]);
 });
 
 test("[STATE-22] a follower gets only changes of followed collections and of revisions it has not seen", async () => {
