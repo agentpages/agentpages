@@ -45,6 +45,8 @@ export interface DocSession {
   dispatch(transaction: Transaction): void;
   /** Calls `listen` now and whenever the editor or the status changes. */
   watch(listen: (editor: EditorState, status: DocStatus) => void): Cancel;
+  /** Sends now what would be sent in a while. A commit under way is waited for, and what is unsaved then follows it. */
+  flush(): void;
   /** Sends what is unsaved, unless a commit is under way, and stops. */
   close(): void;
 }

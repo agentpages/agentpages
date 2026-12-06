@@ -3,6 +3,7 @@ import { createDocSession } from "../session/session.js";
 import type { DocPorts, DocSession } from "../session/types.js";
 import { depthStyles } from "./depths.js";
 import { keys } from "./keys/keymap.js";
+import { watchLeaving } from "./leaving.js";
 import { marksOf, PROPS } from "./props.js";
 import { markdown } from "./rules.js";
 import { createStatusLine } from "./status.js";
@@ -20,6 +21,7 @@ export const mountDocEditor = (element: Element, ports: Omit<DocPorts, "plugins"
   const view = new EditorView(element, { ...PROPS, state: session.editor(), dispatchTransaction });
   element.append(styles, line);
   const statusLine = createStatusLine(line, ports.timers);
+  const stopWatching = watchLeaving(session);
   let loaded = false;
   session.watch((editor, status) => {
     loaded ||= status.current;
@@ -30,6 +32,7 @@ export const mountDocEditor = (element: Element, ports: Omit<DocPorts, "plugins"
   return {
     ...session,
     close: () => {
+      stopWatching();
       session.close();
       statusLine.close();
       view.destroy();

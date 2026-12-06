@@ -47,6 +47,12 @@ const write = (run: Run, transaction: Transaction): void => {
   arm(run);
 };
 
+const flush = (run: Run): void => {
+  if (run.closed || run.readOnly) return;
+  save(run);
+  announce(run);
+};
+
 const close = (run: Run): void => {
   save(run);
   run.closed = true;
@@ -73,6 +79,9 @@ export const createDocSession = (ports: DocPorts): DocSession => {
       return () => {
         run.watchers.delete(listen);
       };
+    },
+    flush: () => {
+      flush(run);
     },
     close: () => {
       close(run);

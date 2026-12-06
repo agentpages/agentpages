@@ -66,6 +66,7 @@ export interface DocSession {
     close(): void;
     dispatch(transaction: Transaction): void;
     editor(): EditorState;
+    flush(): void;
     watch(listen: (editor: EditorState, status: DocStatus) => void): Cancel;
 }
 
