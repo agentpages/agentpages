@@ -14,6 +14,9 @@ importers:
       '@agentpages/conformance':
         specifier: workspace:*
         version: link:packages/conformance
+      '@agentpages/doc':
+        specifier: workspace:*
+        version: link:packages/doc
       '@agentpages/host':
         specifier: workspace:*
         version: link:packages/host
@@ -92,6 +95,12 @@ importers:
       oxlint-tsgolint:
         specifier: ^7.0.2009
         version: 7.0.2009
+      prosemirror-model:
+        specifier: ^1.25.13
+        version: 1.25.13
+      prosemirror-transform:
+        specifier: ^1.12.8
+        version: 1.12.8
       publint:
         specifier: ^0.3.25
         version: 0.3.25
@@ -166,6 +175,12 @@ importers:
       '@agentpages/protocol':
         specifier: workspace:^
         version: link:../protocol
+      prosemirror-model:
+        specifier: ^1.25.13
+        version: 1.25.13
+      prosemirror-transform:
+        specifier: ^1.12.8
+        version: 1.12.8
 
   packages/host:
     dependencies:
@@ -2495,6 +2510,9 @@ packages:
     resolution: {integrity: sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw==}
     engines: {node: '>=12.20.0'}
 
+  orderedmap@2.1.1:
+    resolution: {integrity: sha512-TvAWxi0nDe1j/rtMcWcIj94+Ffe6n7zhow33h40SKxmsmozs6dz/e+EajymfoFcHd7sxNn8yHM8839uixMOV6g==}
+
   oxc-parser@0.156.0:
     resolution: {integrity: sha512-7JhjgOfZjrIFJH5TlHrpRua864Si5GvwrPr5+eIRCY2sszhKXo6pyhP0HQKOGTtfO4UowwZ72XTGba0+lZphOQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
@@ -2578,6 +2596,12 @@ packages:
   progress@2.0.3:
     resolution: {integrity: sha512-7PiHtLll5LdnKIMw100I+8xJXR5gW2QwWYkT6iJva0bXitZKa/XMrSbdmg3r2Xnaidz9Qumd0VPaMrZlF9V9sA==}
     engines: {node: '>=0.4.0'}
+
+  prosemirror-model@1.25.13:
+    resolution: {integrity: sha512-MlDMWGjYXaYOeCiO17jcybntCOzPnN+97U0809ke2QsgPtxW3n5/sD6ZKyJONUgMw1iP93ohZTjeKjnRJ7L6kQ==}
+
+  prosemirror-transform@1.12.8:
+    resolution: {integrity: sha512-OmqKxAqqZzJlkTqxV3VSd/6puAHDEpM3brVPGWDj5O4Ji+VTA+zFIN93nVfyzCY9aRppUj/ZI74pZqzSHa2XEg==}
 
   publint@0.3.25:
     resolution: {integrity: sha512-WMMbn/d7JqRlfXQL/JUI4n5skC8cJ5WVr8/wT5mmiYWkUdENkZr1I5rgs2+dQPVRgoJd+JRYtB46MTsuDylw9g==}
@@ -4984,6 +5008,8 @@ snapshots:
 
   obug@3.0.0: {}
 
+  orderedmap@2.1.1: {}
+
   oxc-parser@0.156.0:
     dependencies:
       '@oxc-project/types': 0.156.0
@@ -5129,6 +5155,14 @@ snapshots:
       parse-ms: 4.0.0
 
   progress@2.0.3: {}
+
+  prosemirror-model@1.25.13:
+    dependencies:
+      orderedmap: 2.1.1
+
+  prosemirror-transform@1.12.8:
+    dependencies:
+      prosemirror-model: 1.25.13
 
   publint@0.3.25:
     dependencies:

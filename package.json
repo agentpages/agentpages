@@ -63,6 +63,7 @@
   "devDependencies": {
     "@agentpages/client": "workspace:*",
     "@agentpages/conformance": "workspace:*",
+    "@agentpages/doc": "workspace:*",
     "@agentpages/host": "workspace:*",
     "@agentpages/mcp": "workspace:*",
     "@agentpages/protocol": "workspace:*",
@@ -89,6 +90,8 @@
     "oxc-parser": "^0.160.0",
     "oxlint": "^1.95.0",
     "oxlint-tsgolint": "^7.0.2009",
+    "prosemirror-model": "^1.25.13",
+    "prosemirror-transform": "^1.12.8",
     "publint": "^0.3.25",
     "size-limit": "^14.3.0",
     "tsdown": "^0.23.7",

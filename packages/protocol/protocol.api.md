@@ -582,6 +582,15 @@ export const indexBetween: (bounds: {
 }, random: () => number) => string;
 
 // @public
+export const indexesBetween: (bounds: {
+    after?: string | undefined;
+    before?: string | undefined;
+}, input: {
+    count: number;
+    random: () => number;
+}) => string[];
+
+// @public
 export interface InitializeParams {
     // (undocumented)
     appCapabilities: Empty;

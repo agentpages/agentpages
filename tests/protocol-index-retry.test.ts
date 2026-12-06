@@ -1,4 +1,4 @@
-import { indexBetween, retryWaitMs, TREE_INDEX_PATTERN } from "@agentpages/protocol";
+import { indexBetween, indexesBetween, retryWaitMs, TREE_INDEX_PATTERN } from "@agentpages/protocol";
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 import { counter } from "./support/bridge.ts";
@@ -38,32 +38,69 @@ const cycling = (values: number[]): (() => number) => {
   return () => values[(next() - 1) % values.length] ?? 0;
 };
 
-test("[TREE-3] an index between two siblings sorts strictly between them, and is an index of TREE-2 that grows by a few characters at most", () => {
+test("[TREE-3] an index between two siblings is made as many are", () => {
   fc.assert(
     fc.property(gap, draws, (bounds, values) => {
-      const made = indexBetween(bounds, cycling(values));
-      const { after = "", before = "~" } = bounds;
+      const one = indexBetween(bounds, cycling(values));
 
-      expect(made).toMatch(TREE_INDEX_PATTERN);
-      expect([after < made, made < before]).toStrictEqual([true, true]);
-      expect(made.length).toBeLessThanOrEqual(Math.max(after.length, before.length) + 5);
+      expect([one]).toStrictEqual(indexesBetween(bounds, { count: 1, random: cycling(values) }));
     }),
   );
 });
 
 test.each<[Bounds, string]>([
-  [{}, "V"],
+  [{}, "V01"],
   [{ after: "a", before: "b" }, "aV"],
   [{ after: "a", before: "a01" }, "a00V"],
   [{ after: "az", before: "b" }, "azV"],
-  [{ after: "z" }, "zV"],
-  [{ before: "1" }, "0V"],
-  [{ after: "", before: "3" }, "1"],
-])("[TREE-3] between %o the index starts with %s, the shortest that leaves room on both sides", (bounds, start) => {
+  [{ after: "az", before: "b5" }, "b2"],
+  [{ after: "a1" }, "a11"],
+  [{ after: "Vzz" }, "W00"],
+  [{ after: "zzy1" }, "zzy11"],
+  [{ before: "1" }, "0zzz"],
+  [{ before: "a1" }, "a0z"],
+])("[TREE-3] between %o the index starts with %s: the middle of the gap, or one step past the end", (bounds, start) => {
   expect([indexBetween(bounds, () => 0), indexBetween(bounds, () => 1 - Number.EPSILON)]).toStrictEqual([
     `${start}1111`,
     `${start}zzzz`,
   ]);
+});
+
+test("[TREE-3] many indexes between two siblings sort between them in the order given, and are as short as their number allows", () => {
+  fc.assert(
+    fc.property(gap, fc.record({ count: fc.constantFrom(0, 1, 2, 60, 61, 62, 5000), values: draws }), (bounds, { count, values }) => {
+      const made = indexesBetween(bounds, { count, random: cycling(values) });
+      const { after = "", before = "~" } = bounds;
+      const all = [after, ...made, before];
+
+      expect(made).toHaveLength(count);
+      expect(all.slice(1).filter((next, place) => next <= String(all[place]))).toStrictEqual([]);
+      expect(made.every((each) => TREE_INDEX_PATTERN.test(each))).toBe(true);
+      expect(Math.max(0, ...made.map(({ length }) => length))).toBeLessThanOrEqual(Math.max(after.length, before.length) + 7);
+    }),
+  );
+});
+
+test.each<[string, (last: string | undefined) => Bounds]>([
+  ["after the last", (last) => boundsOf([last, undefined])],
+  ["before the first", (last) => boundsOf([undefined, last])],
+])("[TREE-3] a thousand siblings added one by one %s have indexes of seven characters", (_, boundsFrom) => {
+  fc.assert(
+    fc.property(draws, (values) => {
+      const random = cycling(values);
+      let last: string | undefined;
+      const added = Array.from({ length: 1000 }, () => (last = indexBetween(boundsFrom(last), random)));
+
+      expect(added.filter(({ length }) => length !== 7)).toStrictEqual([]);
+    }),
+    { numRuns: 5 },
+  );
+});
+
+test("[TREE-3] an index can be far longer than any that is made", () => {
+  const long = `a${"z".repeat(20_000)}`;
+
+  expect(indexBetween({ after: long, before: "b" }, () => 0)).toBe(`${long}V1111`);
 });
 
 const ending = fc.array(fc.integer({ min: 0, max: 60 }), { minLength: 4, maxLength: 4 });
