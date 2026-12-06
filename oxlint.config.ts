@@ -1,6 +1,6 @@
 import { defineConfig, type OxlintOverride } from "oxlint";
 
-const packages = ["protocol", "storage", "client", "host", "react", "server", "sqlite", "mcp", "conformance"];
+const packages = ["protocol", "storage", "client", "host", "react", "server", "sqlite", "mcp", "conformance", "shell", "doc", "agentpages"];
 const uiFrameworks = ["react", "react-dom", "vue", "svelte"];
 
 const relativeIntoAnotherPackage = {
@@ -9,7 +9,7 @@ const relativeIntoAnotherPackage = {
 };
 
 const onlyThesePackages = (allowed: string[]) => ({
-  group: ["@agentpages/*", ...allowed.map((name) => `!@agentpages/${name}`)],
+  group: ["agentpages", "@agentpages/*", ...allowed.map((name) => `!@agentpages/${name}`)],
   message: "This package may not depend on that one. See the package table in README.md.",
 });
 
@@ -62,6 +62,9 @@ export default defineConfig({
     boundary("react", [onlyThesePackages(["protocol", "host"])]),
     boundary("mcp", [onlyThesePackages(["protocol", "server"])]),
     boundary("conformance", [onlyThesePackages(["protocol", "storage"]), noUiFramework]),
+    boundary("shell", [onlyThesePackages(["protocol", "host"]), noUiFramework]),
+    boundary("doc", [onlyThesePackages(["protocol", "client"])]),
+    boundary("agentpages", [onlyThesePackages(["protocol", "storage", "server", "sqlite", "mcp", "doc", "shell"])]),
     testsUsePublicApi,
   ],
 });

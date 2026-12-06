@@ -4,12 +4,24 @@ import { defineConfig } from "vitest/config";
 
 const packagesDir = new URL("./packages/", import.meta.url);
 
-const sourceEntry = (name: string): [string, string] => [
-  `@agentpages/${name}`,
-  fileURLToPath(new URL(`${name}/src/index.ts`, packagesDir)),
+const domTests = "tests/dom/**/*.test.ts";
+
+const packageName = (folder: string): string => (folder === "agentpages" ? folder : `@agentpages/${folder}`);
+
+const sourceEntry = (folder: string): [string, string] => [
+  packageName(folder),
+  fileURLToPath(new URL(`${folder}/src/index.ts`, packagesDir)),
 ];
 
 export default defineConfig({
   resolve: { alias: Object.fromEntries(readdirSync(packagesDir).map(sourceEntry)) },
-  test: { exclude: ["**/node_modules/**", "**/dist/**", "reports/**"], expect: { requireAssertions: true }, testTimeout: 20_000 },
+  test: {
+    exclude: ["**/node_modules/**", "**/dist/**", "reports/**"],
+    expect: { requireAssertions: true },
+    testTimeout: 20_000,
+    projects: [
+      { extends: true, test: { name: "node", exclude: [domTests] } },
+      { extends: true, test: { name: "dom", include: [domTests], environment: "jsdom" } },
+    ],
+  },
 });

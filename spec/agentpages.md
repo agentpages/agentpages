@@ -378,7 +378,7 @@ type PageContent =
 - `pages_delete` of a missing page succeeds. A `pageId` that never existed stays free to publish. `[PAGES-15]`
 - Each version of `kind: "html"` is an MCP resource at `ui://agentpages/{pageId}/{version}` with MIME type `text/html;profile=mcp-app` and its `csp` and `permissions` under `_meta.ui`. `[PAGES-16]`
 
-A host treats a version's `csp` and `permissions` as MCP Apps specifies.
+A host treats a version's `csp` and `permissions` as MCP Apps specifies. A host MAY leave out of a view's policy any `csp` source it does not accept.
 
 ### 5.3 State and files
 
@@ -652,7 +652,7 @@ These rules bind a view. An agent's tool descriptions tell it to repeat a failed
 
 ### 7.7 Logging
 
-A Store and a host emit one log record for every request they handle. `[REL-24]`
+A Store and a host emit one log record for every request they handle. `[REL-24]` A host that is one deployment with its Store emits no record of its own for a request it passes to the Store.
 
 ```ts
 interface LogRecord {
@@ -683,10 +683,11 @@ The sandbox, origin and CSP requirements of MCP Apps apply in full. In addition:
 
 - A host MUST serve each page from an origin shared with no other page. `[SEC-1]`
 - A host MUST derive the page of a view request from the sending iframe window, never from message content. `[SEC-2]`
-- A host MUST NOT give a view any credential of the viewer or of the Store. `[SEC-3]`
+- A host MUST NOT give a view any credential of the viewer or of the Store. `[SEC-3]` An address that lets a view's document load and grants nothing else is not a credential.
 - A Store MUST enforce section 5.1 on every tool call and every view request. `[SEC-4]`
 - `viewer` scope documents MUST NOT be readable by any other viewer or by agents. `[SEC-5]`
 - A type's `html` is as untrusted as any page's and runs under the same sandbox. `[SEC-6]`
+- A host MUST refuse a request made for a viewer unless it comes from the host's own origin. `[SEC-7]`
 
 ## 9. Versioning
 
@@ -706,3 +707,4 @@ A receiver MUST ignore fields it does not know. Such fields are not part of the 
 8. **Deleted documents.** A revision counter outlives its document, so a Store keeps a small record of every document ever deleted.
 9. **History of typed pages.** The commit log records every change, but restoring a typed page to an earlier point is not specified.
 10. **Quotas.** 0.1 sets no limit on how many files, documents or threads a page holds. A Store's rate limit (section 7.6) is the only control.
+11. **Large tool results.** `types_get` returns the editor's HTML twice (STORE-2). Letting a caller leave `content` out is not specified.
