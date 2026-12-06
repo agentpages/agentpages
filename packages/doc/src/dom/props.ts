@@ -11,7 +11,7 @@ const marksOn = (doc: Node, id: string): Decoration[] =>
     .map(({ pos, node }) => Decoration.node(pos, pos + node.nodeSize, { "data-refused": "true" }));
 
 /** The marks on the blocks that the Store refuses. */
-export const marksOf = (refused: readonly string[]): EditorProps["decorations"] => ({ doc }) =>
+export const marksOf = (refused: readonly string[]): ((state: EditorState) => DecorationSet) => ({ doc }) =>
   DecorationSet.create(doc, refused.flatMap((id) => marksOn(doc, id)));
 
 const attributesOf = ({ doc }: EditorState): Record<string, string> => ({
