@@ -1,0 +1,44 @@
+import { EXTENSION_ID, InitializeResultSchema, validate } from "@agentpages/protocol";
+import { expect, test } from "vitest";
+import { isObject, type JsonObject } from "./support/json.ts";
+import { capabilityExample } from "./support/spec.ts";
+
+const HOST_INFO = { name: "host", version: "1.0.0" };
+
+const withoutRender = (capability: unknown): unknown =>
+  isObject(capability) ? Object.fromEntries(Object.entries(capability).filter(([key]) => key !== "render")) : capability;
+
+const initializeResult = (experimental: unknown): JsonObject => ({
+  protocolVersion: "2026-01-26",
+  hostInfo: { ...HOST_INFO, title: "A host" },
+  hostCapabilities: { experimental, openLinks: {} },
+  hostContext: { theme: "dark" },
+  more: true,
+});
+
+test("[VER-1] the result of ui/initialize is read without render and without the fields this protocol does not know", () => {
+  const read = validate(InitializeResultSchema, initializeResult({ [EXTENSION_ID]: capabilityExample, other: {} }));
+
+  expect(read).toStrictEqual({
+    ok: true,
+    value: {
+      protocolVersion: "2026-01-26",
+      hostInfo: HOST_INFO,
+      hostCapabilities: { experimental: { [EXTENSION_ID]: withoutRender(capabilityExample) } },
+      hostContext: {},
+    },
+  });
+});
+
+const ADVERTISING = initializeResult({ [EXTENSION_ID]: capabilityExample });
+
+test.each<[string, unknown]>([
+  ["has no experimental capabilities", { ...initializeResult({}), hostCapabilities: {} }],
+  ["does not advertise the extension", initializeResult({ other: {} })],
+  ["advertises what is not a capability", initializeResult({ [EXTENSION_ID]: { version: "0.1" } })],
+  ["names no host", { ...ADVERTISING, hostInfo: { name: "host" } }],
+  ["has no version", { ...ADVERTISING, protocolVersion: 1 }],
+  ["has no context", { ...ADVERTISING, hostContext: null }],
+])("a result of ui/initialize that %s is not one of a host of this protocol", (_what, result) => {
+  expect(validate(InitializeResultSchema, result).ok).toBe(false);
+});
