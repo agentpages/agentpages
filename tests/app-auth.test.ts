@@ -68,7 +68,7 @@ test("the sign-in page runs the sign-in script and nothing of the request", asyn
 
   expect(response.headers.get("content-type")).toBe("text/html; charset=utf-8");
   expect(html).toBe(
-    '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Sign in</title><script type="module" src="/assets/signin.js"></script></head><body><p role="status">Signing in.</p></body></html>',
+    '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sign in</title><link rel="stylesheet" href="/assets/shell.css"><script type="module" src="/assets/signin.js"></script></head><body></body></html>',
   );
 });
 

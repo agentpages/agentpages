@@ -25,6 +25,10 @@ const parsed = (path: string): Secrets => {
 
 /** The secrets in the file, which is made the first time. It throws when the file holds none. */
 export const secretsAt = (path: string): Secrets => {
-  if (!existsSync(path)) writeFileSync(path, JSON.stringify(newSecrets()), { flag: "wx", mode: 0o600 });
+  try {
+    writeFileSync(path, JSON.stringify(newSecrets()), { flag: "wx", mode: 0o600 });
+  } catch (error) {
+    if (!existsSync(path)) throw error;
+  }
   return parsed(path);
 };

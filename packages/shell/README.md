@@ -18,6 +18,7 @@ mountShell(document);
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>agentpages</title>
     <link rel="stylesheet" href="/assets/shell.css">
     <script type="application/json" id="deployment">{ "capability": { } }</script>
     <script type="module" src="/assets/shell.js"></script>
@@ -26,7 +27,7 @@ mountShell(document);
 </html>
 ```
 
-`capability` is the one the Store advertises, with `<` written as `<`. The shell needs a policy of `script-src 'self'; style-src 'self'; connect-src 'self'` and the frames' origins in `frame-src`: it has no inline script or style.
+`capability` is the one the Store advertises. The shell needs a policy of `script-src 'self'; style-src 'self'; connect-src 'self'` and the frames' origins in `frame-src`: it has no inline script or style.
 
 `shell.css` is the package's `@agentpages/shell/shell.css`.
 

@@ -1,5 +1,6 @@
 import { messageOf } from "./attempt.js";
-import { flagsOf, HELP } from "./flags.js";
+import { flagsOf, helpOn } from "./flags.js";
+import { checkNode } from "./node.js";
 import type { CliProcess } from "./process.js";
 import { serve } from "./serve.js";
 
@@ -9,8 +10,9 @@ import { serve } from "./serve.js";
  */
 export const run = async (process: CliProcess, assets: URL): Promise<number> => {
   try {
+    checkNode(process.versions.node);
     const { help, ...flags } = flagsOf(process.argv.slice(2));
-    if (help) process.stdout.write(HELP);
+    if (help) process.stdout.write(helpOn(flags));
     else await serve(process, { ...flags, assets });
     return 0;
   } catch (error) {

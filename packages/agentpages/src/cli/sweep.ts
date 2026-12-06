@@ -15,15 +15,19 @@ const pass = async (app: App, logger: CliLogger): Promise<number> => {
 };
 
 /** Sweeps until it is stopped: again at once while there is something to clear, and else a minute later. */
-export const sweeping = (app: App, logger: CliLogger): (() => void) => {
-  const state: { running: boolean; timer?: NodeJS.Timeout } = { running: true };
+export const sweeping = (app: App, logger: CliLogger): (() => Promise<void>) => {
+  const state: { running: boolean; timer?: NodeJS.Timeout; last?: Promise<void> } = { running: true };
   const sweep = async (): Promise<void> => {
     const cleared = await pass(app, logger);
-    if (state.running) state.timer = setTimeout(() => void sweep(), cleared === 0 ? PAUSE_MS : 0);
+    if (state.running) state.timer = setTimeout(next, cleared === 0 ? PAUSE_MS : 0);
   };
-  void sweep();
-  return () => {
+  const next = (): void => {
+    state.last = sweep();
+  };
+  next();
+  return async () => {
     state.running = false;
     clearTimeout(state.timer);
+    await state.last;
   };
 };

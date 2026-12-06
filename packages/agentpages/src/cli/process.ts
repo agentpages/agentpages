@@ -2,6 +2,7 @@ import type { Output } from "./log.js";
 
 /** What the command uses of the `process` of Node. */
 export interface CliProcess {
+  versions: { node: string };
   argv: readonly string[];
   /** Takes the log, one JSON object a line. */
   stdout: Output;

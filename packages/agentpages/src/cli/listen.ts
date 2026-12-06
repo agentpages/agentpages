@@ -34,17 +34,17 @@ const serverOf = (app: App): Server =>
 
 export interface Listening {
   port: number;
-  /** Runs while the server listens, which it stops to do afterwards. */
+  /** Runs while the server listens, and then it stops. */
   meanwhile: () => Promise<void>;
 }
 
 /** Serves an app on this computer only. */
 export const listen = async (app: App, { port, meanwhile }: Listening): Promise<void> => {
-  const servers = LOOPBACK.map(() => serverOf(app));
+  const servers = LOOPBACK.map((host) => ({ host, server: serverOf(app) }));
   try {
-    await Promise.all(servers.map((server, at) => bound(server, { port, host: String(LOOPBACK[at]) })));
+    await Promise.all(servers.map(({ host, server }) => bound(server, { port, host })));
     await meanwhile();
   } finally {
-    await Promise.all(servers.map(closed));
+    await Promise.all(servers.map(({ server }) => closed(server)));
   }
 };
