@@ -1,0 +1,59 @@
+import type { HostEvent } from "@agentpages/host";
+import { persist, persistLater } from "../asking/persist.js";
+import { createTurns, type Live } from "../asking/turns.js";
+import type { Embedded, Notice, Shell, ShellPorts } from "../types.js";
+import type { Model } from "./model.js";
+import { type Entrance, type Opened, readOpened } from "./opened.js";
+
+interface Opening {
+  live: Live;
+  /** How many new versions in a row led to this opening. Nothing did to one the viewer asked for. */
+  versions: number;
+}
+
+/** Asks for the page: at once, or later when the version the last opening got was outdated as well. */
+const ask = async ({ link, url, id, wait }: ShellPorts, { live, versions }: Opening): Promise<Opened | undefined> => {
+  const asking = { ask: () => link.open({ url, requestId: id() }), live, wait };
+  const answer = await (versions > 1 ? persistLater(asking) : persist(asking));
+  return answer && readOpened(answer, url);
+};
+
+/** Shows the page to the viewer and follows what becomes of it. */
+export const createViewing = (ports: ShellPorts, { state, comments, change }: Model): Pick<Shell, "open" | "signOut"> => {
+  const takeTurn = createTurns();
+  const end = (notice: Notice): void => {
+    state.embedded?.remove();
+    change({ notice, page: undefined, embedded: undefined });
+  };
+  const enter = ({ page: { title, version, access }, src, permissions, signedIn }: Entrance, versions: number): void => {
+    const embedded: Embedded = ports.embed({ src, permissions, title, version }, (event) => {
+      if (event.kind === "version") void reopen(embedded, versions + 1);
+      else hear(event);
+    });
+    change({ notice: undefined, page: { title, access, signedIn }, embedded });
+  };
+  const open = async (versions: number): Promise<void> => {
+    const live = takeTurn();
+    state.embedded?.remove();
+    change({ notice: "opening", embedded: undefined });
+    const opened = await ask(ports, { live, versions });
+    if (typeof opened === "string") end(opened);
+    else if (opened) enter(opened, versions);
+  };
+  const reopen = async (embedded: Embedded, versions: number): Promise<void> => {
+    const live = takeTurn();
+    await embedded.close();
+    if (live()) await open(versions);
+  };
+  const hear = (event: Exclude<HostEvent, { kind: "version" }>): void => {
+    if (event.kind === "closed") end(event.error === "NotFound" ? "removed" : "private");
+    else if (event.kind === "comments") comments.list();
+    else change({ notice: "unresponsive" });
+  };
+  const signOut = (): void => {
+    takeTurn();
+    state.embedded?.remove();
+    change({ notice: "signed-out", embedded: undefined });
+  };
+  return { open: () => void open(0), signOut };
+};

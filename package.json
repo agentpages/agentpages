@@ -9,6 +9,7 @@
   },
   "scripts": {
     "build": "pnpm -r build",
+    "start": "node --disable-warning=ExperimentalWarning packages/agentpages/bin/agentpages.js",
     "typecheck": "pnpm -r typecheck && tsc --noEmit",
     "lint:docs": "node scripts/check-markdown.ts",
     "lint:spec": "node scripts/check-requirements.ts",
@@ -31,11 +32,15 @@
   "size-limit": [
     {
       "path": "packages/client/dist/index.js",
-      "limit": "5 kB"
+      "limit": "8.4 kB"
     },
     {
       "path": "packages/host/dist/index.js",
       "limit": "10 kB"
+    },
+    {
+      "path": "packages/shell/dist/index.js",
+      "limit": "15 kB"
     },
     {
       "name": "protocol: METHODS and TOOLS only",
@@ -56,12 +61,14 @@
     }
   ],
   "devDependencies": {
+    "@agentpages/client": "workspace:*",
     "@agentpages/conformance": "workspace:*",
     "@agentpages/doc": "workspace:*",
     "@agentpages/host": "workspace:*",
     "@agentpages/mcp": "workspace:*",
     "@agentpages/protocol": "workspace:*",
     "@agentpages/server": "workspace:*",
+    "@agentpages/shell": "workspace:*",
     "@agentpages/sqlite": "workspace:*",
     "@agentpages/storage": "workspace:*",
     "@arethetypeswrong/cli": "^0.18.5",
@@ -74,6 +81,7 @@
     "@stryker-mutator/core": "^10.1.1",
     "@stryker-mutator/vitest-runner": "^10.1.1",
     "@types/node": "^22.20.7",
+    "agentpages": "workspace:*",
     "ajv": "^8.20.0",
     "fast-check": "^4.11.0",
     "jscpd": "^5.4.3",

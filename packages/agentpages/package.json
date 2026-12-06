@@ -13,6 +13,9 @@
   "engines": {
     "node": ">=22.16"
   },
+  "bin": {
+    "agentpages": "./bin/agentpages.js"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -21,6 +24,7 @@
     "./package.json": "./package.json"
   },
   "files": [
+    "bin",
     "dist"
   ],
   "scripts": {
@@ -28,9 +32,16 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@agentpages/protocol": "workspace:^"
+    "@agentpages/mcp": "workspace:^",
+    "@agentpages/protocol": "workspace:^",
+    "@agentpages/server": "workspace:^",
+    "@agentpages/sqlite": "workspace:^",
+    "@agentpages/storage": "workspace:^",
+    "@modelcontextprotocol/server": "^2.4.0",
+    "valibot": "^1.5.0"
   },
   "devDependencies": {
+    "@agentpages/shell": "workspace:^",
     "@types/node": "^22.20.7"
   }
 }

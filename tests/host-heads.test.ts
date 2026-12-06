@@ -6,6 +6,7 @@ import {
   commit,
   commits,
   commitsByScope,
+  COUNTED,
   failed,
   gate,
   heads,
@@ -102,7 +103,7 @@ test("[HOST-8] a host asks pages_heads for the link of its viewer at once, and a
   await tick(served, 1);
   await tick(served);
   expect(served.hosts.map(({ requestId }) => requestId)).toStrictEqual(["host-1", "host-2", "host-3"]);
-  expect(served.events).toStrictEqual([]);
+  expect(served.events).toStrictEqual([COUNTED]);
 });
 
 test("[HOST-8] a host waits intervalMs between an answer and the next pages_heads, and never asks two at once", async () => {
@@ -129,7 +130,7 @@ test.each(ENDINGS)("[REL-17] $name is reported once, and the host asks for no mo
   await settle();
   served.store.heads = answered;
   await tick(served);
-  expect(await afterwards(served)).toStrictEqual({ events: [event], asked: 2, fetched: 0, waiting: 0 });
+  expect(await afterwards(served)).toStrictEqual({ events: [COUNTED, event], asked: 2, fetched: 0, waiting: 0 });
 });
 
 test.each([
@@ -142,20 +143,20 @@ test.each([
   await tick(served);
   await tick(served);
   expect(served.hosts).toHaveLength(3);
-  expect([served.events, served.views]).toStrictEqual([[], []]);
+  expect([served.events, served.views]).toStrictEqual([[COUNTED], []]);
   expect(await probe(served.view)).toStrictEqual(PROBED);
 });
 
-test("[HOST-8] a host reports comments when their count differs from the last it saw, and not the first", async () => {
+test("[HOST-8] a host reports the first count of comments it sees, and each that differs from the last", async () => {
   const served = subject();
   await settle();
-  expect(served.events).toStrictEqual([]);
+  expect(served.events).toStrictEqual([COUNTED]);
   served.store.heads = heads({ comments: 3 });
   await tick(served);
   await tick(served);
   served.store.heads = heads({ comments: 1 });
   await tick(served);
-  expect(served.events).toStrictEqual([{ kind: "comments", comments: 3 }, { kind: "comments", comments: 1 }]);
+  expect(served.events).toStrictEqual([COUNTED, { kind: "comments", comments: 3 }, { kind: "comments", comments: 1 }]);
 });
 
 test("[HOST-8] [STATE-21] a host fetches the commits after its first heads and sends each to the view, in order", async () => {
@@ -196,7 +197,7 @@ test.each([
   await tick(served);
   expect(fetches(served)).toStrictEqual([fetch("page", 5), fetch("page", 5)]);
   expect(await probe(served.view)).toStrictEqual(PROBED);
-  expect(served.events).toStrictEqual([]);
+  expect(served.events).toStrictEqual([COUNTED]);
 });
 
 test("[HOST-8] a host whose commits answer ResyncRequired goes on from the seq of that pages_heads and sends nothing", async () => {
@@ -258,7 +259,7 @@ test("[REL-23] a host keeps sending commits to a view that stopped answering pin
   served.timers.advance(TIMEOUT_MS);
   await settle();
   await commitSixth(served);
-  expect(served.events).toStrictEqual([{ kind: "unresponsive" }]);
+  expect(served.events).toStrictEqual([COUNTED, { kind: "unresponsive" }]);
   expect(await served.view.next()).toStrictEqual(committed("page", 6));
 });
 
@@ -270,7 +271,7 @@ test("[REL-17] a host closed while it waits for heads reports nothing and asks n
   await tick(served);
   await served.mounted.close();
   slow.open(heads({ version: 4 }));
-  expect(await afterwards(served)).toStrictEqual({ events: [], asked: 2, fetched: 0, waiting: 0 });
+  expect(await afterwards(served)).toStrictEqual({ events: [COUNTED],asked: 2, fetched: 0, waiting: 0 });
 });
 
 test("[REL-17] a host closed while it fetches commits sends none of them, fetches no more and asks for no more heads", async () => {
@@ -283,5 +284,5 @@ test("[REL-17] a host closed while it fetches commits sends none of them, fetche
   expect(await probe(served.view)).toStrictEqual(PROBED);
   await answer(served.view, teardown);
   await closed;
-  expect(await afterwards(served)).toStrictEqual({ events: [], asked: 2, fetched: 1, waiting: 0 });
+  expect(await afterwards(served)).toStrictEqual({ events: [COUNTED],asked: 2, fetched: 1, waiting: 0 });
 });

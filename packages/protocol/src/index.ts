@@ -1,5 +1,6 @@
 export type * from "./comments/tools.js";
 export type * from "./comments/types.js";
+export * from "./bridge/browser.js";
 export * from "./bridge/constants.js";
 export * from "./bridge/peer.js";
 export type * from "./bridge/ports.js";
@@ -52,6 +53,7 @@ export type * from "./render/types.js";
 export * from "./state/limits.js";
 export type * from "./state/methods.js";
 export type * from "./state/types.js";
+export { AnswerSchema } from "./store/schemas.js";
 export type * from "./store/types.js";
 export * from "./trees/index-between.js";
 export * from "./trees/schemas.js";

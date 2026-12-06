@@ -8,6 +8,9 @@ importers:
 
   .:
     devDependencies:
+      '@agentpages/client':
+        specifier: workspace:*
+        version: link:packages/client
       '@agentpages/conformance':
         specifier: workspace:*
         version: link:packages/conformance
@@ -26,6 +29,9 @@ importers:
       '@agentpages/server':
         specifier: workspace:*
         version: link:packages/server
+      '@agentpages/shell':
+        specifier: workspace:*
+        version: link:packages/shell
       '@agentpages/sqlite':
         specifier: workspace:*
         version: link:packages/sqlite
@@ -62,6 +68,9 @@ importers:
       '@types/node':
         specifier: ^22.20.7
         version: 22.20.7
+      agentpages:
+        specifier: workspace:*
+        version: link:packages/agentpages
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
@@ -110,10 +119,31 @@ importers:
 
   packages/agentpages:
     dependencies:
+      '@agentpages/mcp':
+        specifier: workspace:^
+        version: link:../mcp
       '@agentpages/protocol':
         specifier: workspace:^
         version: link:../protocol
+      '@agentpages/server':
+        specifier: workspace:^
+        version: link:../server
+      '@agentpages/sqlite':
+        specifier: workspace:^
+        version: link:../sqlite
+      '@agentpages/storage':
+        specifier: workspace:^
+        version: link:../storage
+      '@modelcontextprotocol/server':
+        specifier: ^2.4.0
+        version: 2.4.0
+      valibot:
+        specifier: ^1.5.0
+        version: 1.5.0(typescript@7.0.2)
     devDependencies:
+      '@agentpages/shell':
+        specifier: workspace:^
+        version: link:../shell
       '@types/node':
         specifier: ^22.20.7
         version: 22.20.7
@@ -202,6 +232,9 @@ importers:
       '@agentpages/host':
         specifier: workspace:^
         version: link:../host
+      '@agentpages/protocol':
+        specifier: workspace:^
+        version: link:../protocol
 
   packages/sqlite:
     dependencies:

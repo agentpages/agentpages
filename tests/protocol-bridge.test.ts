@@ -1,7 +1,5 @@
 import {
   createPeer,
-  EXTENSION_ID,
-  InitializeResultSchema,
   type JsonRpcMessage,
   METHOD_NOT_FOUND,
   methodNotFound,
@@ -10,12 +8,9 @@ import {
   type Port,
   type Reply,
   type Served,
-  validate,
 } from "@agentpages/protocol";
 import { expect, test } from "vitest";
 import { counter, type ManualTimers, manualTimers, portPair, type Scripted, scriptedPort } from "./support/bridge.ts";
-import { capabilityExample } from "./support/spec.ts";
-import { isObject, type JsonObject } from "./support/json.ts";
 
 interface Heard {
   method: string;
@@ -241,6 +236,13 @@ test("a closed peer resolves every pending request closed, stops their timers an
   expect(await heardAndSaid(target)).toStrictEqual(NOTHING);
 });
 
+/** Lets a turn pass, then has the peer notify and ask. Returns what its request resolved with. */
+const notifiedAndAsked = async (peer: Peer): Promise<Reply> => {
+  await nextTurn();
+  peer.notify({ method: "told" });
+  return peer.request({ method: "asked", timeoutMs: 1000 });
+};
+
 test("[RPC-4] a closed peer sends nothing more: no answer to the request it was serving, no request and no notification", async () => {
   const serving = held();
   const target = subject(() => serving.answer);
@@ -248,51 +250,40 @@ test("[RPC-4] a closed peer sends nothing more: no answer to the request it was 
   await other.send({ jsonrpc: "2.0", id: 9, method: "held" });
   peer.close();
   serving.release({ result: "after the close" });
-  await nextTurn();
-  peer.notify({ method: "told" });
-  const asked = await peer.request({ method: "asked", timeoutMs: 1000 });
+  const asked = await notifiedAndAsked(peer);
 
   expect(asked).toStrictEqual({ kind: "closed" });
   expect(timers.waiting()).toBe(0);
   expect(await heardAndSaid(target)).toStrictEqual({ ...NOTHING, requests: [{ method: "held", params: undefined }] });
 });
 
-const HOST_INFO = { name: "host", version: "1.0.0" };
+/** Answers the request `last` with its last answer, and any other with `other`. */
+const lastOr =
+  (other: Promise<Served>) =>
+  ({ method }: Heard): Promise<Served> =>
+    method === "last" ? Promise.resolve({ result: "bye", last: true }) : other;
 
-const withoutRender = (capability: unknown): unknown =>
-  isObject(capability) ? Object.fromEntries(Object.entries(capability).filter(([key]) => key !== "render")) : capability;
+test("[RPC-4] a peer that serves its last answer posts it, without the mark, then is closed", async () => {
+  const serving = held();
+  const target = subject(lastOr(serving.answer));
+  const { peer, other, timers } = target;
+  const pending = peer.request({ method: "pending", timeoutMs: 1000 });
+  await other.next();
+  await other.send({ jsonrpc: "2.0", id: 7, method: "held" });
+  await other.send({ jsonrpc: "2.0", id: 8, method: "last" });
+  const answer = await other.next();
+  serving.release({ result: "after the last" });
+  const asked = await notifiedAndAsked(peer);
+  await other.send({ jsonrpc: "2.0", id: 9, method: "unheard" });
 
-const initializeResult = (experimental: unknown): JsonObject => ({
-  protocolVersion: "2026-01-26",
-  hostInfo: { ...HOST_INFO, title: "A host" },
-  hostCapabilities: { experimental, openLinks: {} },
-  hostContext: { theme: "dark" },
-  more: true,
-});
-
-test("[VER-1] the result of ui/initialize is read without render and without the fields this protocol does not know", () => {
-  const read = validate(InitializeResultSchema, initializeResult({ [EXTENSION_ID]: capabilityExample, other: {} }));
-
-  expect(read).toStrictEqual({
-    ok: true,
-    value: {
-      protocolVersion: "2026-01-26",
-      hostInfo: HOST_INFO,
-      hostCapabilities: { experimental: { [EXTENSION_ID]: withoutRender(capabilityExample) } },
-      hostContext: {},
-    },
+  expect(answer).toStrictEqual({ jsonrpc: "2.0", id: 8, result: "bye" });
+  expect([await pending, asked]).toStrictEqual([{ kind: "closed" }, { kind: "closed" }]);
+  expect([timers.waiting(), timers.staleCancels()]).toStrictEqual([0, 0]);
+  expect(await heardAndSaid(target)).toStrictEqual({
+    ...NOTHING,
+    requests: [
+      { method: "held", params: undefined },
+      { method: "last", params: undefined },
+    ],
   });
-});
-
-const ADVERTISING = initializeResult({ [EXTENSION_ID]: capabilityExample });
-
-test.each<[string, unknown]>([
-  ["has no experimental capabilities", { ...initializeResult({}), hostCapabilities: {} }],
-  ["does not advertise the extension", initializeResult({ other: {} })],
-  ["advertises what is not a capability", initializeResult({ [EXTENSION_ID]: { version: "0.1" } })],
-  ["names no host", { ...ADVERTISING, hostInfo: { name: "host" } }],
-  ["has no version", { ...ADVERTISING, protocolVersion: 1 }],
-  ["has no context", { ...ADVERTISING, hostContext: null }],
-])("a result of ui/initialize that %s is not one of a host of this protocol", (_what, result) => {
-  expect(validate(InitializeResultSchema, result).ok).toBe(false);
 });

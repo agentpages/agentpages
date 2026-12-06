@@ -1,0 +1,117 @@
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join, resolve } from "node:path";
+import { expect, test } from "vitest";
+import { ended, type Ended, newFolder } from "./support/cli.ts";
+import { occupying } from "./support/sockets.ts";
+import { besides } from "./support/sqlite.ts";
+
+const said = (message: string): Ended => ({ code: 1, said: `agentpages: ${message}\n`, output: "" });
+
+test.each(["127.0.0.1", "::1"])("a port in use on %s ends it, and its database is closed", async (host) => {
+  const folder = newFolder();
+  const { server, port } = await occupying(host);
+  const result = await ended({ folder, args: ["--port", String(port), "--data", join(folder, "data")] });
+  server.close();
+
+  expect(result).toStrictEqual(said(`Port ${port} cannot be used. Choose another with --port: listen EADDRINUSE: address already in use ${host}:${port}`));
+  expect(besides(join(folder, "data", "pages.sqlite"))).toStrictEqual([]);
+});
+
+test.each(["22.15.1", "22.9.0", "8.0.0"])("Node %s is too old", async (node) => {
+  const result = await ended({ folder: newFolder(), args: ["--help"], node });
+
+  expect(result).toStrictEqual(said(`Node 22.16 or later is needed, and this is Node ${node}.`));
+});
+
+test.each(["22.16", "22.16.0", "23.0.0", "100.0.0"])("Node %s is not too old", async (node) => {
+  const { code } = await ended({ folder: newFolder(), args: ["--help"], node });
+
+  expect(code).toBe(0);
+});
+
+test.each(["0", "65536", "1.5", "a"])("--port %s ends it", async (port) => {
+  const result = await ended({ folder: newFolder(), args: ["--port", port] });
+
+  expect(result).toStrictEqual(said(`--port is a number from 1 to 65535, not '${port}'.`));
+});
+
+test.each([
+  [["--nope"], "Unknown option '--nope'"],
+  [["nope"], "Unexpected argument 'nope'"],
+  [["--port"], "Option '--port <value>' argument missing"],
+  [["--a\n\nb"], "Unknown option '--a b'"],
+])("the arguments %j end it, with one line", async (args, why) => {
+  const { code, said: line } = await ended({ folder: newFolder(), args });
+
+  expect(code).toBe(1);
+  expect(line.slice(0, -1)).toContain(`agentpages: Run agentpages --help: ${why}`);
+  expect(line.indexOf("\n")).toBe(line.length - 1);
+});
+
+const helpOn = (port: string, data: string): string => `Serves the pages that agents publish, on this computer.
+
+Usage: agentpages [--port <number>] [--data <directory>]
+
+  --port  The port to listen on: ${port}
+  --data  The directory of the pages and the secrets: ${data}
+  --help  Show this
+`;
+
+test.each([
+  [[], "4747", join(homedir(), ".agentpages")],
+  [["--port", "1", "--data", "here"], "1", resolve("here")],
+  [["--port", "65535"], "65535", join(homedir(), ".agentpages")],
+])("--help after %j shows the flags and starts nothing", async (args, ...[port, data]) => {
+  const result = await ended({ folder: newFolder(), args: [...args, "--help"] });
+
+  expect(result).toStrictEqual({ code: 0, said: "", output: helpOn(port, data) });
+  expect(existsSync(resolve("here"))).toBe(false);
+});
+
+const endedAt = (folder: string, data: string): Promise<Ended> => ended({ folder, args: ["--data", data] });
+
+const GOOD = { subject: "s", name: "n", token: "t".repeat(32), key: "k".repeat(32) };
+
+test.each([
+  ["nothing", ""],
+  ["what is not JSON", '{"token":"secret"'],
+  ["what is not an object", "[]"],
+  ["a short token", JSON.stringify({ ...GOOD, token: "secret" })],
+  ...Object.keys(GOOD).map((name): [string, string] => [`no ${name}`, JSON.stringify({ ...GOOD, [name]: undefined })]),
+])("a secrets.json of %s ends it, and stays as it is", async (_, text) => {
+  const folder = newFolder();
+  const path = join(folder, "secrets.json");
+  writeFileSync(path, text);
+  const result = await endedAt(folder, folder);
+
+  expect(result).toStrictEqual(
+    said(`The data directory ${folder} cannot be used: ${path} does not hold the secrets of agentpages. Repair it, or move it away to start as a new user.`),
+  );
+  expect(readFileSync(path, "utf8")).toBe(text);
+});
+
+test("a data directory that cannot be made ends it", async () => {
+  const folder = newFolder();
+  const data = join(folder, "shell.js", "data");
+  const result = await endedAt(folder, data);
+
+  expect(result).toStrictEqual(said(`The data directory ${data} cannot be used: ENOTDIR: not a directory, mkdir '${data}'`));
+});
+
+test("a data directory that cannot be written ends it", async () => {
+  const folder = newFolder();
+  const data = join(folder, "data");
+  mkdirSync(data);
+  chmodSync(data, 0o500);
+  const result = await endedAt(folder, data);
+
+  expect(result).toStrictEqual(said(`The data directory ${data} cannot be used: EACCES: permission denied, open '${join(data, "secrets.json")}'`));
+});
+
+test("browser code that is not there ends it", async () => {
+  const folder = join(newFolder(), "none");
+  const result = await ended({ folder, args: ["--data", folder] });
+
+  expect(result).toStrictEqual(said(`The browser code is not built: ENOENT: no such file or directory, open '${join(folder, "shell.js")}'`));
+});

@@ -1,4 +1,4 @@
-import type { Port, Timers } from "@agentpages/protocol";
+import { browserTimers, type Port, windowPort } from "@agentpages/protocol";
 import { serve } from "../serve/serve.js";
 import type { Mounted, Serving } from "../types.js";
 
@@ -11,29 +11,12 @@ export interface Frame {
 
 const framePort = (frame: Frame): Port => {
   const { origin } = new URL(frame.src);
-  return {
+  return windowPort({
     post: (message) => {
       frame.contentWindow?.postMessage(message, origin);
     },
-    listen: (receive) => {
-      const hear = (event: MessageEvent<unknown>): void => {
-        if (event.source === frame.contentWindow && event.origin === origin) receive(event.data);
-      };
-      window.addEventListener("message", hear);
-      return () => {
-        window.removeEventListener("message", hear);
-      };
-    },
-  };
-};
-
-const timers: Timers = {
-  after: (ms, run) => {
-    const timer = setTimeout(run, ms);
-    return () => {
-      clearTimeout(timer);
-    };
-  },
+    accepts: (event) => event.source === frame.contentWindow && event.origin === origin,
+  });
 };
 
 /**
@@ -41,4 +24,4 @@ const timers: Timers = {
  * is that of `frame.src`, and posts to that origin only (SEC-2).
  */
 export const mount = ({ frame, ...serving }: Serving & { frame: Frame }): Mounted =>
-  serve(serving, { port: framePort(frame), timers, id: () => crypto.randomUUID() });
+  serve(serving, { port: framePort(frame), timers: browserTimers, id: () => crypto.randomUUID() });

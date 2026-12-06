@@ -4,9 +4,135 @@
 
 ```ts
 
-import { PROTOCOL_VERSION } from '@agentpages/protocol';
+import { Agent } from '@agentpages/server';
+import { Clock } from '@agentpages/storage';
+import { LogRecord } from '@agentpages/protocol';
+import { McpUiPermissions } from '@agentpages/protocol';
+import { PageInfo } from '@agentpages/protocol';
+import { Storage as Storage_2 } from '@agentpages/storage';
+import { TypeInfo } from '@agentpages/protocol';
+import { TypesPublishParams } from '@agentpages/protocol';
+import { Visitor } from '@agentpages/server';
 
-export { PROTOCOL_VERSION }
+// @public (undocumented)
+export interface App {
+    fetch(request: Request): Promise<Response>;
+    sweep(): Promise<number>;
+}
+
+// @public (undocumented)
+export interface AppLogger {
+    // (undocumented)
+    log(record: LogRecord | HttpRecord): void;
+}
+
+// @public
+export interface Assets {
+    // (undocumented)
+    shellCss: string;
+    // (undocumented)
+    shellJs: string;
+    // (undocumented)
+    signinJs: string;
+}
+
+// @public
+export interface Authenticator {
+    agent(request: Request): Promise<Agent | undefined>;
+    respond(request: Request): Promise<Response | undefined>;
+    visitor(request: Request): Promise<Visitor | undefined>;
+}
+
+// @public
+export interface CliProcess {
+    // (undocumented)
+    argv: readonly string[];
+    // (undocumented)
+    once(signal: "SIGINT" | "SIGTERM", stop: () => void): unknown;
+    stderr: Output;
+    stdout: Output;
+    // (undocumented)
+    versions: {
+        node: string;
+    };
+}
+
+// @public
+export interface HttpRecord {
+    // (undocumented)
+    at: string;
+    cause?: string;
+    // (undocumented)
+    durationMs: number;
+    // (undocumented)
+    route: string;
+    // (undocumented)
+    source: "http";
+    // (undocumented)
+    status: number;
+}
+
+// @public
+const open_2: (options: Options) => Promise<App>;
+export { open_2 as open }
+
+// @public
+export interface OpenedView {
+    // (undocumented)
+    page: PageInfo;
+    permissions?: McpUiPermissions;
+    src: string;
+    // (undocumented)
+    type?: TypeInfo;
+    visitor: Visitor["kind"];
+}
+
+// @public
+export interface OpenRequest {
+    // (undocumented)
+    requestId: string;
+    // (undocumented)
+    url: string;
+}
+
+// @public (undocumented)
+export interface Options {
+    // (undocumented)
+    assets: Assets;
+    // (undocumented)
+    clock: Clock;
+    // (undocumented)
+    logger: AppLogger;
+    origin: string;
+    // (undocumented)
+    secrets: Secrets;
+    // (undocumented)
+    storage: Storage_2;
+    types: readonly SeededType[];
+}
+
+// @public
+export interface Output {
+    // (undocumented)
+    write(text: string): unknown;
+}
+
+// @public
+export const run: (process: CliProcess, assets: URL) => Promise<number>;
+
+// @public
+export interface Secrets {
+    key: string;
+    name: string;
+    subject: string;
+    token: string;
+}
+
+// @public
+export type SeededType = Omit<TypesPublishParams, "opId" | "baseVersion">;
+
+// @public
+export const tokenAuthenticator: (secrets: Secrets) => Authenticator;
 
 // (No @packageDocumentation comment for this package)
 
