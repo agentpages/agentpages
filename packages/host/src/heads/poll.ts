@@ -40,7 +40,7 @@ export const startPoll = ([serving, ports]: [Serving, HostPorts], view: Followed
     if (cursor > position.since) await pump({ ...position, since: cursor });
   };
   const follow = async (heads: Heads): Promise<void> => {
-    if (seen.comments !== undefined && seen.comments !== heads.comments) on({ kind: "comments", comments: heads.comments });
+    if (seen.comments !== heads.comments) on({ kind: "comments", comments: heads.comments });
     seen.comments = heads.comments;
     await Promise.all(positionsOf(heads, seen.sent).map(pump));
   };

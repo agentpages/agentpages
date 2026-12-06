@@ -24,8 +24,9 @@ export interface Serving {
   capability: Capability;
   link: Link;
   /**
-   * `version`: mount the new version. `closed`: close the view. `comments`: list the threads again. `unresponsive`:
-   * offer a reload. After `version` or `closed` the host no longer asks the Store for changes.
+   * `version`: mount the new version. `closed`: close the view. `comments`, which follows the first heads too: list
+   * the threads. `unresponsive`: offer a reload. After `version` or `closed` the host no longer asks the Store for
+   * changes.
    */
   on: (event: HostEvent) => void;
   /** How long the host waits between two `pages_heads`. Default 1000. */

@@ -49,6 +49,9 @@ export const heads = (changed: Partial<Heads> = {}): Answer => ({
   result: { version: SHOWN, seq: 5, comments: 2, ...changed },
 });
 
+/** What a host reports of the first `heads` it gets. */
+export const COUNTED: HostEvent = { kind: "comments", comments: 2 };
+
 export const failing = (error: Exclude<ErrorName, "RateLimited">): Failure =>
   failure({ error, message: `${error}.`, requestId: "store-request" });
 
