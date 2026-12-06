@@ -62,10 +62,11 @@ export const changedByOther = ({ was, theirs }: Versions): string[] => {
   return [...changed.map(({ id }) => id), ...[...was.keys()].filter((id) => !theirs.has(id))];
 };
 
+const isPut = (change: BlockChange): change is Block => change.data !== null;
+
 /** Blocks after some of them were put or deleted. */
 export const after = (blocks: Blocks, changes: readonly BlockChange[]): Blocks => {
   const ids = new Set(changes.map(({ id }) => id));
   const left = [...blocks.values()].filter(({ id }) => !ids.has(id));
-  const put = changes.flatMap(({ id, data }) => (data === null ? [] : [{ id, data }]));
-  return new Map([...left, ...put].map((block) => [block.id, block]));
+  return new Map([...left, ...changes.filter(isPut)].map((block) => [block.id, block]));
 };

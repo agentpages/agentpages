@@ -35,7 +35,7 @@ export const withoutCopies = (doc: Node, guarded: ReadonlySet<string>): Node => 
   const rows = rowsOf(doc).filter(({ id, node }) => {
     const isCopy = guarded.has(id) && seen.has(id);
     seen.add(id);
-    return !isCopy && EMPTY_PAGE.firstChild?.eq(node) !== true;
+    return !isCopy && !EMPTY_PAGE.child(0).eq(node);
   });
   return rows.length === 0 ? EMPTY_PAGE : schema.node("doc", null, rows.map(({ node }) => node));
 };

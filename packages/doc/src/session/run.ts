@@ -24,8 +24,8 @@ export interface Run {
   closed: boolean;
   /** Whether a commit has no answer yet. */
   sending: boolean;
-  /** What the last commit changes, until it comes back as a change of the Store or is known to have failed. */
-  unlanded: BlockChange[] | undefined;
+  /** What the last commit changes, until it comes back as a change of the Store or is known to have failed. Then nothing. */
+  unlanded: readonly BlockChange[];
   /** The revisions that the last commit gave to blocks, if the Store is known to have taken it. */
   accepted: Map<string, number>;
   refused: Refused;
@@ -33,13 +33,14 @@ export interface Run {
   batch: number;
   /** How many commits in a row failed for being based on stale blocks. */
   conflicts: number;
-  /** Whether nothing is sent until the follower next says whether it is current. */
-  paused: boolean;
+  /** How often the follower said whether it is current, and before which of those times nothing is sent. */
+  syncs: number;
+  resumeAt: number;
   /** The ids of the blocks that the person made or deleted, the only ones that undo and redo delete. */
   own: Set<string>;
   /**
-   * The blocks that another changed or deleted, or that were made anew to show what another did. Each with how many of
-   * the edits that can be undone and redone are older than that: those leave the block alone.
+   * The blocks that another changed or deleted, each with how many of the edits that can be undone and redone are older
+   * than that: those leave the block alone.
    */
   guarded: Map<string, number>;
   notice: DocNotice | undefined;

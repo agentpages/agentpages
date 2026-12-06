@@ -39,8 +39,8 @@ const narrow = (run: Run, changes: BlockChange[]): void => {
 /** Waits until the follower next says whether it is current. */
 const pause = (run: Run): void => {
   run.conflicts = 0;
-  run.unlanded = undefined;
-  run.paused = true;
+  run.unlanded = [];
+  run.resumeAt = run.syncs + 1;
 };
 
 const recover = (run: Run, { fault, changes }: Failed): void => {
@@ -54,7 +54,7 @@ const recover = (run: Run, { fault, changes }: Failed): void => {
 
 const fail = (run: Run, failed: Failed): void => {
   const { fault } = failed;
-  if (isUnmade(fault)) run.unlanded = undefined;
+  if (isUnmade(fault)) run.unlanded = [];
   if (isLockedOut(fault)) run.readOnly = true;
   else if (fault.kind !== "not-sent") recover(run, failed);
 };
@@ -81,7 +81,7 @@ const send = async (run: Run, changes: BlockChange[]): Promise<void> => {
 
 /** Sends what the Store does not have, as one commit. Waits for the last commit to be answered and to come back. */
 export const save = (run: Run): void => {
-  if (!run.ready || run.paused || run.sending || run.unlanded !== undefined) return;
+  if (!run.ready || run.syncs < run.resumeAt || run.sending || run.unlanded.length > 0) return;
   const unsaved = unsavedOf(editsBetween(run.base, run.editor.doc));
   const outbox: Outbox = { ...run, unsaved, limits: run.ports.limits };
   review(outbox);

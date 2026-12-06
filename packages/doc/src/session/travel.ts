@@ -5,14 +5,14 @@ import { Transform } from "prosemirror-transform";
 import { docOf } from "../model/blocks.js";
 import { blocksIn, merge } from "./merge.js";
 import type { Run } from "./run.js";
-import { madeAnew, showing } from "./show.js";
+import { showing } from "./show.js";
 import { tidy, withoutCopies } from "./tidy.js";
 
 /** How many edits can be undone. Each has a number: the first one is 1. */
 const undoable = (editor: EditorState): number => Number(undoDepth(editor));
 
 /** Sees to it that no edit up to now is undone or redone on these blocks. */
-export const guard = ({ editor, guarded }: Run, ids: readonly string[]): void => {
+export const guard = ({ editor, guarded }: Run, ids: string[]): void => {
   const events = undoable(editor) + Number(redoDepth(editor));
   ids.forEach((id) => {
     guarded.set(id, events);
@@ -45,7 +45,5 @@ export const travel = (run: Run, transaction: Transaction): void => {
   const after = run.editor.apply(transaction);
   const event = Math.max(undoable(run.editor), undoable(after));
   const guarded = new Set([...run.guarded].filter(([, events]) => events >= event).map(([id]) => id));
-  const doc = guardedDoc(run, { after: after.doc, guarded });
-  run.editor = after.apply(showing(after, doc));
-  guard(run, madeAnew(after.doc, doc));
+  run.editor = after.apply(showing(after, guardedDoc(run, { after: after.doc, guarded })));
 };

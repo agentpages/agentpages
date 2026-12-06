@@ -2,7 +2,7 @@ import type { Block } from "@agentpages/doc";
 import { closeHistory } from "prosemirror-history";
 import { expect, test } from "vitest";
 import { paragraph } from "./support/doc.ts";
-import { type Bench, blockIn, editBlock, pasteAfter, reading, redone, removeBlock, saved, shown, typeIn, undone, write } from "./support/doc-session.ts";
+import { type Bench, blockIn, editBlock, pasteAfter, reading, redone, removeBlock, saved, saying, shown, typeIn, undone, write } from "./support/doc-session.ts";
 
 const A = paragraph("a", [null, "a1"]);
 const B = paragraph("b", [null, "a3"]);
@@ -168,7 +168,7 @@ test("undo and redo leave a block whose text the person kept over another's", ()
   typeIn(bench, ["a", "!"]);
   undone(bench);
   redone(bench);
-  write(bench, inText("a", "theirs"));
+  write(bench, saying(A, "theirs"));
   undone(bench);
   const kept = shown(bench);
   redone(bench);
@@ -203,10 +203,11 @@ test("an edit that was undone is not redone on a block that another wrote in mea
   expect(shown(bench)).toStrictEqual(["a: theirs", "b: b", "last: last"]);
 });
 
-test("undo of a copy that took the place of what was copied deletes no block that the person did not make", () => {
+test("undo of a copy that took the place of what was copied deletes no block that the person did not make", async () => {
   const bench = reading([A, B]);
   const { tr } = bench.session.editor();
   bench.session.dispatch(tr.insert(0, tr.doc.child(0)));
+  await saved(bench);
   write(bench, "new-1");
   undone(bench);
 
@@ -219,6 +220,26 @@ test("undo of the first text of a page leaves no empty block among those of othe
   await saved(bench);
   write(bench, A);
   undone(bench);
+
+  expect(shown(bench)).toStrictEqual(["a: a"]);
+});
+
+test("undo leaves the blocks nested under one that another wrote in", async () => {
+  const bench = reading([A, B, paragraph("c", ["b", "a1"])]);
+  typeIn(bench, ["a", "!"]);
+  write(bench, saying(B, "theirs"));
+  undone(bench);
+
+  expect(shown(bench)).toStrictEqual(["a: a", "b: theirs", "  c: c"]);
+  expect(await saved(bench)).toStrictEqual([]);
+});
+
+test("hundreds of edits can be undone", () => {
+  const bench = reading([A]);
+  Array.from({ length: 300 }).forEach(() => {
+    bench.session.dispatch(closeHistory(bench.session.editor().tr).insertText("!", 1));
+  });
+  Array.from({ length: 300 }).forEach(() => { undone(bench); });
 
   expect(shown(bench)).toStrictEqual(["a: a"]);
 });

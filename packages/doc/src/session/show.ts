@@ -27,12 +27,6 @@ const keptBetween = (before: Node, after: Node): Kept[] => {
   return inOrder(same, (one, other) => endOf(one.was) <= other.was.pos);
 };
 
-/** The ids of the blocks that are made anew when a document becomes another. */
-export const madeAnew = (before: Node, after: Node): string[] => {
-  const kept = new Set(keptBetween(before, after).map(({ now }) => now.id));
-  return rowsOf(after).map(({ id }) => id).filter((id) => !kept.has(id));
-};
-
 interface Neighbours {
   last: Row | undefined;
   next: Row | undefined;
@@ -45,7 +39,7 @@ const gapBetween = ({ last, next }: Neighbours, doc: Node): [number, number] => 
 ];
 
 /** Makes the document of an edit into another one. The blocks they have in common stay, and those that move are made anew. */
-export const reshape = (edit: Transform, after: Node): void => {
+const reshape = (edit: Transform, after: Node): void => {
   const before = edit.doc;
   const kept = keptBetween(before, after);
   for (let at = kept.length; at >= 0; at -= 1) {

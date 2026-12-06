@@ -67,15 +67,19 @@ test("a section that another deleted stays deleted, though the person was deleti
   expect(await saved(bench)).toStrictEqual([]);
 });
 
-test.each([["made", "a!"], ["not made", "a"]])("what another deleted is not put back after a commit whose fate is unknown, if it was %s", async (_what, text) => {
+test.each<[string, { written: Written[]; expected: string[] }]>([
+  ["keeps what another deleted deleted, if it was made", { written: [saying(A, "a!"), "b", "c", "d"], expected: ["a: a!"] }],
+  ["keeps what another deleted deleted, if it was not made", { written: ["b", "c", "d"], expected: ["a: a!"] }],
+  ["keeps its text, though another deleted the block", { written: ["a"], expected: ["a: a!", "b: b", "  c: c", "  d: d"] }],
+])("a commit whose fate is unknown %s", async (_what, { written, expected }) => {
   const bench = reading(SECTION);
   typeIn(bench, ["a", "!"]);
   saving(bench);
-  writeUnseen(bench, saying(A, text), "b", "c", "d");
+  writeUnseen(bench, ...written);
   await fail(bench, { kind: "expired" });
   list(bench);
 
-  expect(shown(bench)).toStrictEqual(["a: a!"]);
+  expect(shown(bench)).toStrictEqual(expected);
 });
 
 test("a commit of another's that does the same as the person's is not theirs", () => {
@@ -85,6 +89,13 @@ test("a commit of another's that does the same as the person's is not theirs", (
 
   expect(shown(bench)).toStrictEqual(["a: a"]);
 });
+
+/** Takes the last commit, which gave `a` a revision, and lists the Store's blocks once this was written. */
+const listedAfter = async (bench: Bench, { written, a }: { written: Written[]; a: number }): Promise<void> => {
+  writeUnseen(bench, ...written);
+  await accept(bench, { a });
+  list(bench);
+};
 
 interface Listed {
   /** What another did to the block, once the Store took it from the person. */
@@ -98,9 +109,7 @@ test.each<[string, Listed]>([
   ["deleted", { since: [saying(A, "a!"), "a"], revision: 2, shown: ["b: b"] }],
 ])("a list in which another since %s what the Store took from the person is the newer one", async (_what, { since, revision, shown: expected }) => {
   const bench = sending((made) => { typeIn(made, ["a", "!"]); });
-  writeUnseen(bench, ...since);
-  await accept(bench, { a: revision });
-  list(bench);
+  await listedAfter(bench, { written: since, a: revision });
 
   expect(shown(bench)).toStrictEqual(expected);
 });
@@ -125,3 +134,21 @@ test("what the person undid stays undone when the list has it", () => {
   expect(shown(bench)).toStrictEqual(["a: a", "b: b"]);
 });
 
+test.each<[string, { edit: (bench: Bench) => void; written: Written }]>([
+  ["text", { edit: (bench) => { typeIn(bench, ["a", "!"]); }, written: saying(A, "a!") }],
+  ["a deletion", { edit: (bench) => { removeBlock(bench, "a"); }, written: "a" }],
+])("%s that the person undid stays undone when the Store took it and the list has it", async (_what, { edit, written }) => {
+  const bench = sending(edit);
+  undone(bench);
+  await listedAfter(bench, { written: [written], a: 2 });
+
+  expect(shown(bench)).toStrictEqual(["a: a", "b: b"]);
+});
+
+test("a commit of another's does not stand for one that has not come back", async () => {
+  const bench = sending((made) => { typeIn(made, ["a", "!"]); });
+  await accept(bench, { a: 2 });
+  write(bench, saying(B, "theirs"));
+
+  expect(saving(bench)).toStrictEqual([]);
+});
