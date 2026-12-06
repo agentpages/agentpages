@@ -1,0 +1,31 @@
+{
+  "name": "@agentpages/shell",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The browser shell around a view: the frame, its notices and its comments",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/agentpages/agentpages.git",
+    "directory": "packages/shell"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@agentpages/host": "workspace:^"
+  }
+}
