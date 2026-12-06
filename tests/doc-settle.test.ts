@@ -101,6 +101,12 @@ test("settling moves no position, so a cursor stays where it is", () => {
   expect(positions.map((at) => edit.mapping.slice(1).map(at))).toStrictEqual(positions);
 });
 
+test("settling leaves the node of a block it does not change as it is", () => {
+  const { edit, unsettled } = orphaned();
+
+  expect(edit.doc.child(0)).toBe(unsettled.child(0));
+});
+
 test("settling can be undone", () => {
   const { step, edit, unsettled } = orphaned();
 

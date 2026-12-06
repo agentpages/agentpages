@@ -68,7 +68,7 @@ const randomEnding = (random: () => number): string =>
 const isIndex = (index: string): boolean => TREE_INDEX_PATTERN.test(index);
 
 const areOrdered = ({ after, before }: Bounds): boolean =>
-  [after, before].every((index) => index === undefined || isIndex(index)) &&
+  [after, before].every((index) => isIndex(index ?? MIDDLE)) &&
   (after === undefined || before === undefined || after < before);
 
 /** What the indexes of `count` siblings start with, in order. */

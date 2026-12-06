@@ -77,14 +77,15 @@ interface Run {
   before: string | undefined;
 }
 
+const runAfter = (after?: string): Run => ({ rows: [], after, before: undefined });
+
 const runsIn = (siblings: NestedRow[], kept: Set<NestedRow>): Run[] => {
-  const first: Run = { rows: [], after: undefined, before: undefined };
-  const runs = [first];
-  let run = first;
+  let run = runAfter();
+  const runs = [run];
   for (const row of siblings) {
     if (kept.has(row)) {
       run.before = row.index;
-      run = { rows: [], after: row.index, before: undefined };
+      run = runAfter(row.index);
       runs.push(run);
     } else run.rows.push(row);
   }
