@@ -1,0 +1,56 @@
+import { type Answer, AnswerSchema, failure, validate } from "@agentpages/protocol";
+import type { ShellLink } from "../types.js";
+import { type Posted, postJson } from "./post.js";
+
+export interface Http {
+  fetch: typeof fetch;
+  /** The origin of the server, with no path. */
+  origin: string;
+  /** What proves who the viewer is. Nothing for an anonymous one. */
+  session: string | undefined;
+  /** How long the server may take to answer. */
+  timeoutMs: number;
+  /** Called after every request with whether its answer was anything but `Unavailable`. */
+  onReach: (reached: boolean) => void;
+  /** Called when the server refuses the session, before the request is answered. */
+  onSignedOut: () => void;
+}
+
+const failed = (error: "Unavailable" | "Unauthenticated", [requestId, message]: [string, string]): Answer => ({
+  kind: "failure",
+  failure: failure({ error, requestId, message }),
+});
+
+const isUnavailable = (answer: Answer): boolean => answer.kind === "failure" && answer.failure.error === "Unavailable";
+
+const post = ({ fetch, origin, timeoutMs, session }: Http, [route, body]: [string, object]): Promise<Posted> =>
+  postJson({
+    fetch,
+    address: `${origin}${route}`,
+    body,
+    headers: session === undefined ? {} : { authorization: `Session ${session}` },
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+
+const answerOf = ({ status, body }: Posted, requestId: string): Answer => {
+  if (status === 401) return failed("Unauthenticated", [requestId, "You are signed out."]);
+  const read = validate(AnswerSchema, body);
+  return read.ok ? read.value : failed("Unavailable", [requestId, "The server cannot be reached. Try again."]);
+};
+
+/**
+ * A link over the routes `/host`, `/view` and `/open` of a server. It never rejects: status 401 is `Unauthenticated`,
+ * and a network error, any other status but 200, a body that is not an `Answer` and a late answer are `Unavailable`.
+ */
+export const httpLink = (http: Http): ShellLink => {
+  const ask =
+    (route: string) =>
+    async (request: { requestId: string }): Promise<Answer> => {
+      const posted = await post(http, [route, request]);
+      const answer = answerOf(posted, request.requestId);
+      http.onReach(!isUnavailable(answer));
+      if (posted.status === 401) http.onSignedOut();
+      return answer;
+    };
+  return { host: ask("/host"), view: ask("/view"), open: ask("/open") };
+};

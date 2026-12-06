@@ -119,7 +119,7 @@ export const commitsByScope =
     JSON.stringify(params).includes("viewer") ? commits(...seqs) : commits(6);
 
 /** A Store that answers its first request with the first of `answers`, and so on. */
-export const inTurn = (...answers: Answer[]): Scripts["view"] => {
+export const inTurn = (...answers: Answer[]): (() => Answer) => {
   const left = [...answers];
   return () => left.shift() ?? failed("Internal");
 };

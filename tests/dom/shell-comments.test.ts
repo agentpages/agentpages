@@ -1,0 +1,128 @@
+import type { Answer, Entry } from "@agentpages/protocol";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { CAPABILITY, failed, gate, heads, settle } from "../support/host.ts";
+import { FIRST, listed, result, SECOND, thread } from "../support/shell.ts";
+import { A_UUID, ADDRESS, boxIn, button, changesOf, comment, discard, find, mounted, mountedAnonymously, pass, prepare, REPLY, START, textOf, type } from "../support/shell-dom.ts";
+
+const CREATED = "2026-01-01T12:00:00.000Z";
+
+const entry = (changed: Partial<Entry>): Entry => ({ id: FIRST, author: { id: "v1", name: "Ada" }, body: "Hi", createdAt: CREATED, ...changed });
+
+const RESOLVED = thread({ id: SECOND, status: "resolved" });
+
+beforeEach(prepare);
+
+afterEach(discard);
+
+test("the comments open and close by their button, which counts the threads that are open", async () => {
+  await mounted({ list: listed(thread(), RESOLVED) });
+  const toggle = button("Comments");
+  expect([toggle.textContent, toggle.hidden, toggle.getAttribute("aria-expanded"), find("aside").hidden]).toStrictEqual(["Comments (1)", false, "false", true]);
+  toggle.click();
+  expect([toggle.getAttribute("aria-expanded"), find("aside").hidden]).toStrictEqual(["true", false]);
+  expect(find(`#${String(toggle.getAttribute("aria-controls"))}`)).toBe(find("aside"));
+  button("Close").click();
+  expect(find("aside").hidden).toBe(true);
+  expect(document.activeElement).toBe(toggle);
+});
+
+test("a page without open threads counts none", async () => {
+  await mounted({ list: listed(RESOLVED) });
+  expect(button("Comments").textContent).toBe("Comments");
+});
+
+test("a thread shows who wrote what and when, as text", async () => {
+  const entries = [entry({ body: "<b>bold</b>" }), entry({ id: "2", author: null }), entry({ id: "3", author: { id: "v2" } })];
+  await mounted({ list: listed(thread({ entries })) });
+  const shown = [...document.querySelectorAll("li li")].map((item) => ["strong", "p"].map((part) => item.querySelector(part)?.textContent));
+  expect(shown).toStrictEqual([["Ada", "<b>bold</b>"], ["Agent", "Hi"], ["Someone", "Hi"]]);
+  const local = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(CREATED));
+  expect([find("time").getAttribute("datetime"), textOf("time")]).toStrictEqual([CREATED, local]);
+});
+
+test("a thread that gets an entry keeps its element and the entries it had", async () => {
+  const server = await mounted({ list: listed(thread({ entries: [entry({})] })) });
+  const [first, form] = [find("li li"), find(REPLY)];
+  server.list = listed(thread({ entries: [entry({}), entry({ id: SECOND })] }), RESOLVED);
+  server.heads = heads({ comments: 3 });
+  await pass();
+  expect(find("li li")).toBe(first);
+  expect(find(REPLY)).toBe(form);
+  expect([...document.querySelectorAll("aside > ol > li")].map((item) => item.querySelectorAll("li").length)).toStrictEqual([2, 1]);
+});
+
+test("only an open thread can be resolved, and a resolved one says it is", async () => {
+  await mounted({ list: listed(thread(), RESOLVED) });
+  const items = [...document.querySelectorAll("aside > ol > li")];
+  expect(items.map((item) => item.querySelector("em")?.hidden)).toStrictEqual([true, false]);
+  expect(textOf("em")).toBe("Resolved");
+  expect(items.map((item) => item.querySelector<HTMLElement>("button[type=button]")?.hidden)).toStrictEqual([false, true]);
+});
+
+test("[HOST-2] a viewer starts a thread", async () => {
+  const sent = gate<Answer>();
+  const server = await mounted({ change: sent.promise });
+  expect([boxIn(START).getAttribute("aria-label"), boxIn(START).placeholder, boxIn(START).rows]).toStrictEqual(["Add a comment", "Add a comment", 1]);
+  await comment("Hello");
+  const input = { url: ADDRESS, opId: A_UUID, body: "Hello" };
+  expect(changesOf(server)).toStrictEqual([{ operation: "comments_start", input, requestId: A_UUID }]);
+  expect([boxIn(START).readOnly, find(START).getAttribute("aria-busy")]).toStrictEqual([true, "true"]);
+  sent.open(result(thread()));
+  await settle();
+  expect([boxIn(START).value, boxIn(START).readOnly, find(START).getAttribute("aria-busy")]).toStrictEqual(["", false, "false"]);
+});
+
+test("[HOST-6] a viewer answers a thread", async () => {
+  const server = await mounted();
+  expect([boxIn(REPLY).getAttribute("aria-label"), boxIn(REPLY).placeholder]).toStrictEqual(["Reply", "Reply"]);
+  type(REPLY, "Yes");
+  button("Reply", REPLY).click();
+  await settle();
+  expect(changesOf(server)).toMatchObject([{ operation: "comments_reply", input: { threadId: FIRST, body: "Yes" } }]);
+  expect(boxIn(REPLY).value).toBe("");
+});
+
+test("[HOST-6] a viewer resolves a thread", async () => {
+  const server = await mounted();
+  button("Resolve", REPLY).click();
+  await settle();
+  expect(changesOf(server)).toMatchObject([{ operation: "comments_resolve", input: { threadId: FIRST } }]);
+});
+
+test("a box is required, and the browser never submits its form", async () => {
+  await mounted();
+  expect(boxIn(START).required).toBe(true);
+  const submit = new Event("submit", { cancelable: true });
+  find(START).dispatchEvent(submit);
+  expect(submit.defaultPrevented).toBe(true);
+});
+
+test("a comment that failed says why beside its box, and so does a list", async () => {
+  const server = await mounted({ change: failed("LimitExceeded") });
+  await comment("Hello");
+  expect([textOf(`${START} [role=alert]`), boxIn(START).value, textOf(`${REPLY} [role=alert]`)]).toStrictEqual(["LimitExceeded.", "Hello", ""]);
+  server.list = failed("Internal");
+  server.heads = heads({ comments: 3 });
+  await pass();
+  expect(textOf("aside > [role=alert]")).toBe("Internal.");
+});
+
+test("[REL-5] a comment is too old to send again by the clock of the browser", async () => {
+  await mounted({ change: failed("Unavailable") });
+  await comment("Hello");
+  vi.setSystemTime(Date.now() + CAPABILITY.limits.opRetentionSeconds * 1000 + 1);
+  button("Comment", START).click();
+  expect(textOf(`${START} [role=alert]`)).toContain("It is not known whether this was sent.");
+});
+
+test("[COMMENTS-11] an anonymous viewer reads the threads and is told to sign in to comment", async () => {
+  await mountedAnonymously();
+  expect(textOf("li li p")).toBe("Is this right?");
+  expect([find(START).hidden, find(REPLY).hidden]).toStrictEqual([true, true]);
+  expect([textOf("aside > p:last-child"), find("aside > p:last-child").hidden]).toStrictEqual(["Sign in to comment.", false]);
+});
+
+test("a signed-in viewer can comment, and is not told to sign in", async () => {
+  await mounted();
+  expect([find(START).hidden, find(REPLY).hidden, find("aside > p:last-child").hidden]).toStrictEqual([false, false, true]);
+});

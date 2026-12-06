@@ -20,6 +20,9 @@ export type Answer = Settled | {
     code: typeof METHOD_NOT_FOUND;
 };
 
+// @public (undocumented)
+export const AnswerSchema: Schema<Answer>;
+
 // @public
 export const base64Length: (bytes: number) => number;
 

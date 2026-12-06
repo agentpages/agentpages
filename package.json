@@ -38,6 +38,10 @@
       "limit": "10 kB"
     },
     {
+      "path": "packages/shell/dist/index.js",
+      "limit": "15 kB"
+    },
+    {
       "name": "protocol: METHODS and TOOLS only",
       "path": "packages/protocol/dist/index.js",
       "import": "{ METHODS, TOOLS }",
@@ -61,6 +65,7 @@
     "@agentpages/mcp": "workspace:*",
     "@agentpages/protocol": "workspace:*",
     "@agentpages/server": "workspace:*",
+    "@agentpages/shell": "workspace:*",
     "@agentpages/sqlite": "workspace:*",
     "@agentpages/storage": "workspace:*",
     "@arethetypeswrong/cli": "^0.18.5",
