@@ -9,11 +9,9 @@ interface Sorted {
   index: string;
 }
 
-/** TREE-3: whether two blocks sort in this order. A block that is not there is on either end. */
-export const precedes = (one: Sorted | undefined, other: Sorted | undefined): boolean => {
-  if (one === undefined || other === undefined) return true;
-  return one.index < other.index || (one.index === other.index && one.id < other.id);
-};
+/** TREE-3: whether two siblings sort in this order. */
+export const precedes = (one: Sorted, other: Sorted): boolean =>
+  one.index < other.index || (one.index === other.index && one.id < other.id);
 
 /** Blocks in the order they sort, last first. */
 interface Chain {
@@ -27,17 +25,21 @@ const rowsIn = (chain: Chain | undefined): Set<NestedRow> => {
   return rows;
 };
 
+const canEnd = (chain: Chain | undefined, row: NestedRow): boolean => chain === undefined || precedes(chain.last, row);
+
 /** The most of these blocks that already sort in the order they are in. */
 const inOrder = (rows: NestedRow[]): NestedRow[] => {
   const byLength: Chain[] = [];
   for (const row of rows) {
     let length = byLength.length;
-    while (!precedes(byLength[length - 1]?.last, row)) length -= 1;
+    while (!canEnd(byLength[length - 1], row)) length -= 1;
     byLength[length] = { last: row, rest: byLength[length - 1] };
   }
   const kept = rowsIn(byLength.at(-1));
   return rows.filter((row) => kept.has(row));
 };
+
+const isPast = (row: NestedRow, next: Maybe): boolean => next !== undefined && precedes(next, row);
 
 const indexAfter = (last: Maybe, { ahead, random }: { ahead: NestedRow[]; random: () => number }): string => {
   const after = last?.index ?? "";
@@ -56,10 +58,10 @@ export const ordered = (siblings: NestedRow[], { stayed, random }: Ordering): Ne
   const ahead = inOrder(siblings.filter(stayed));
   const done: NestedRow[] = [];
   for (const row of siblings) {
-    if (ahead[0] === row) ahead.shift();
     const last = done.at(-1);
-    const fits = row.index !== "" && precedes(last, row) && precedes(row, ahead[0]);
+    const fits = row.index !== "" && (last === undefined || precedes(last, row)) && !isPast(row, ahead[0]);
     done.push(fits ? row : { ...row, index: indexAfter(last, { ahead, random }) });
+    if (ahead[0] === row) ahead.shift();
   }
   return done;
 };

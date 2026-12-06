@@ -23,13 +23,28 @@ export const rowsOf = (doc: Node): Row[] => {
   return rows;
 };
 
+/** A block that others can be nested under, and the one it is nested under. */
+interface Branch {
+  row: Row;
+  /** The number of its ancestors, whatever the depth its row has. */
+  ancestors: number;
+  up: Branch | undefined;
+}
+
+const branchAbove = (last: Branch | undefined, { depth }: Row): Branch | undefined => {
+  let branch = last;
+  while (branch !== undefined && branch.row.depth >= depth) branch = branch.up;
+  return branch;
+};
+
 /** Every block under the nearest one before it that is less deep, as deep as that makes it. */
 export const nested = (rows: Row[]): NestedRow[] => {
-  let open: Row[] = [];
+  let last: Branch | undefined;
   return rows.map((row) => {
-    const ancestors = open.filter(({ depth }) => depth < row.depth);
-    open = [...ancestors, row];
-    return { ...row, parent: ancestors.at(-1)?.id ?? null, depth: ancestors.length };
+    const up = branchAbove(last, row);
+    const ancestors = up === undefined ? 0 : up.ancestors + 1;
+    last = { row, ancestors, up };
+    return { ...row, parent: up?.row.id ?? null, depth: ancestors };
   });
 };
 

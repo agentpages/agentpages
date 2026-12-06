@@ -12,7 +12,7 @@ const BLOCK_SCHEMA = docType("").collections.blocks?.schema ?? {};
 const compiled = ajvSchemaCompiler.compile(BLOCK_SCHEMA);
 
 /** What is wrong with the data of blocks, as the schema of the type has it. */
-const problemsOf = (blocks: readonly Block[]): unknown[] => blocks.flatMap(({ data }) => ("check" in compiled ? compiled.check(data) : [compiled]));
+const problemsOf = (blocks: readonly { data: object }[]): unknown[] => blocks.flatMap(({ data }) => ("check" in compiled ? compiled.check(data) : [compiled]));
 
 const NOTHING = { put: [], removed: [] };
 
@@ -29,6 +29,10 @@ test("every block the type allows comes back from the editor as it was, but for 
     }),
     { numRuns: 500 },
   );
+});
+
+test.each([{ parent: 1 }, { index: 1 }])("the schema of the type itself refuses a block at %j", (place) => {
+  expect(problemsOf([{ data: { parent: null, index: "a", kind: "divider", ...place } }])).not.toStrictEqual([]);
 });
 
 test("showing a document again, or settling it, is no edit", () => {
@@ -185,8 +189,9 @@ test("a page without blocks is an empty paragraph that is not a block until it i
   const empty = docOf([]);
   const { put, removed } = touched([], (transform) => transform.insert(1, schema.text("Hi")));
 
-  expect([empty.toString(), blocksOf(empty), put, removed]).toStrictEqual([
+  expect([empty.toString(), { ...empty.child(0).attrs }, blocksOf(empty), put, removed]).toStrictEqual([
     "doc(paragraph)",
+    { id: "", depth: 0, index: "" },
     [],
     ["fresh-1"],
     [],
