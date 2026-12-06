@@ -18,9 +18,14 @@ export const watchLeaving = (session: DocSession): Cancel => {
   const warn = (event: Event): void => {
     if (!saved) event.preventDefault();
   };
-  document.addEventListener("visibilitychange", flushHidden, { signal });
-  window.addEventListener("pagehide", flush, { signal });
-  window.addEventListener("beforeunload", warn, { signal });
+  const listeners: [EventTarget, string, (event: Event) => void][] = [
+    [document, "visibilitychange", flushHidden],
+    [window, "pagehide", flush],
+    [window, "beforeunload", warn],
+  ];
+  listeners.forEach(([target, name, listen]) => {
+    target.addEventListener(name, listen, { signal });
+  });
   return () => {
     listening.abort();
   };

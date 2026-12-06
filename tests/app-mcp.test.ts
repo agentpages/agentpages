@@ -9,10 +9,13 @@ const REVISIONS: Revision[] = ["2025-11-25", "2026-07-28"];
 
 const example = jsonExamples.find(isObject)?.[EXTENSION_ID];
 
-/** The capability the spec shows, without what this Store cannot do yet. */
-const { render: _render, ...CAPABILITY } = resultOf(CapabilitySchema, { kind: "result", result: example });
+/** The capability the spec shows. */
+const { render: _render, limits, ...features } = resultOf(CapabilitySchema, { kind: "result", result: example });
 
-const { maxRequestBytes } = CAPABILITY.limits;
+/** The same without what this Store cannot do yet, and with the interval it chose. */
+const CAPABILITY = { ...features, limits: { ...limits, syncIntervalMs: 5000 } };
+
+const { maxRequestBytes } = limits;
 
 test.each(REVISIONS)("[EXT-1] [ACCESS-3] an agent of MCP %s publishes a page, and its person opens it in a browser", async (revision) => {
   const server = await started();
