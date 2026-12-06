@@ -160,6 +160,7 @@ const DOWN = failed("Unavailable");
 test.each<[string, [number, Answer][], boolean[]]>([
   ["a failure after a newer request succeeded says nothing", [[1, DONE], [0, DOWN]], [true]],
   ["a failure of a newer request counts", [[1, DONE], [2, DOWN]], [true, false]],
+  ["a failure after a newer request failed counts", [[1, DOWN], [0, DOWN]], [false, false]],
   ["a success counts, however old its request", [[1, DOWN], [0, DONE]], [false, true]],
   ["an old success does not make a failure count", [[2, DONE], [0, DONE], [1, DOWN]], [true, true]],
 ])("whether the Store is reached: %s", async (...[, script, reached]) => {

@@ -49,9 +49,9 @@ export const httpLink = (http: Http): ShellLink => {
   const requests = { sent: 0, lastReached: 0 };
   const report = (answer: Answer, number: number): void => {
     const reached = !isUnavailable(answer);
-    if (!reached && number < requests.lastReached) return;
-    if (reached) requests.lastReached = Math.max(requests.lastReached, number);
-    http.onReach(reached);
+    const newest = Math.max(requests.lastReached, number);
+    if (reached) requests.lastReached = newest;
+    if (reached || number === newest) http.onReach(reached);
   };
   const ask =
     (route: string) =>
