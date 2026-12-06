@@ -69,5 +69,5 @@ const session = mountDocEditor(element, { state, limits, timers, ids, random });
 - **Keys.** Tab and Shift-Tab nest blocks. Enter on an empty list item, or after an empty line at the end of code, leaves it. Backspace at the start of a block makes it a paragraph. Escape leaves the editor, so that Tab goes on.
 - **Markdown.** `#`, `##`, `###`, `-`, `*`, `1.` and `>` with a space, three backticks and three dashes, at the start of a paragraph. Backspace right after takes it back.
 - **Pasting.** ProseMirror's parser reads the HTML, with rules of its own in [parser.ts](src/dom/paste/parser.ts). It cannot tell the cells of a table apart, and does not collapse the spaces of a page, so [html.ts](src/dom/paste/html.ts) does that first. An address is pasted as a link.
-- **Leaving.** The editor saves at once when the page is hidden, and has the browser warn a person who leaves with text unsaved.
+- **Leaving.** The editor saves at once when the page is hidden or left.
 - **Lists.** Blocks are siblings on the screen, so [depths.ts](src/dom/depths.ts) makes the CSS that indents and counts them.
