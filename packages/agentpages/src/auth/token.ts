@@ -1,10 +1,10 @@
+import { SESSION_SCHEME } from "@agentpages/shell";
 import * as v from "valibot";
 import { htmlResponse, htmlDocument } from "../http/html.js";
 import { browserPost } from "../http/post.js";
 import { refusal } from "../http/refusal.js";
 import type { Authenticator } from "./authenticator.js";
 import { checked, derived, same, type Secrets } from "./secrets.js";
-import { SESSION_SCHEME } from "./session.js";
 
 const PATH = "/signin";
 
@@ -19,10 +19,7 @@ const presents = (request: Request, { scheme, secret }: Proof): boolean => {
   return same(header.replace(new RegExp(`^${scheme} `, "iu"), `${scheme} `), `${scheme} ${secret}`);
 };
 
-const signInPage = (): Promise<Response> =>
-  Promise.resolve(
-    htmlResponse(htmlDocument({ title: "Sign in", head: '<script type="module" src="/assets/signin.js"></script>', body: '<p role="status">Signing in.</p>' })),
-  );
+const signInPage = (): Promise<Response> => Promise.resolve(htmlResponse(htmlDocument({ title: "Sign in", script: "signin.js" })));
 
 /**
  * One user, who has one token. An agent sends it as a bearer token. A browser exchanges it at `/signin` for a session,

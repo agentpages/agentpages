@@ -44,6 +44,20 @@ export interface Authenticator {
 }
 
 // @public
+export interface CliProcess {
+    // (undocumented)
+    argv: readonly string[];
+    // (undocumented)
+    once(signal: "SIGINT" | "SIGTERM", stop: () => void): unknown;
+    stderr: Output;
+    stdout: Output;
+    // (undocumented)
+    versions: {
+        node: string;
+    };
+}
+
+// @public
 export interface HttpRecord {
     // (undocumented)
     at: string;
@@ -98,6 +112,15 @@ export interface Options {
 }
 
 // @public
+export interface Output {
+    // (undocumented)
+    write(text: string): unknown;
+}
+
+// @public
+export const run: (process: CliProcess, assets: URL) => Promise<number>;
+
+// @public
 export interface Secrets {
     key: string;
     name: string;
@@ -107,12 +130,6 @@ export interface Secrets {
 
 // @public
 export type SeededType = Omit<TypesPublishParams, "opId" | "baseVersion">;
-
-// @public
-export const SESSION_SCHEME = "Session";
-
-// @public
-export const SESSION_STORAGE_KEY = "agentpages.session";
 
 // @public
 export const tokenAuthenticator: (secrets: Secrets) => Authenticator;

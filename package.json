@@ -9,6 +9,7 @@
   },
   "scripts": {
     "build": "pnpm -r build",
+    "start": "node --disable-warning=ExperimentalWarning packages/agentpages/bin/agentpages.js",
     "typecheck": "pnpm -r typecheck && tsc --noEmit",
     "lint:docs": "node scripts/check-markdown.ts",
     "lint:spec": "node scripts/check-requirements.ts",

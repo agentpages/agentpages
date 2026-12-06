@@ -11,11 +11,7 @@ export interface Assets {
 
 /** The shell around a view. It reads which page to open from its own address. */
 export const shellPage = (capability: Capability): string =>
-  htmlDocument({
-    title: "agentpages",
-    head: '<link rel="stylesheet" href="/assets/shell.css">',
-    body: `<script type="application/json" id="deployment">${JSON.stringify({ capability })}</script><script type="module" src="/assets/shell.js"></script>`,
-  });
+  htmlDocument({ title: "agentpages", script: "shell.js", data: { id: "deployment", value: { capability } } });
 
 const asset = (path: RegExp, { type, text }: { type: string; text: string }): PathRoute => ({
   name: "asset",

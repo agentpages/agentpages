@@ -1,9 +1,9 @@
 import type { McpUiPermissions, PageInfo, TypeInfo } from "@agentpages/protocol";
 import type { Store, Visitor } from "@agentpages/server";
+import { SESSION_SCHEME } from "@agentpages/shell";
 import * as v from "valibot";
 import { frameOrigin } from "../frame/origin.js";
 import type { Tickets } from "../frame/ticket.js";
-import { SESSION_SCHEME } from "../auth/session.js";
 import { browserPost } from "../http/post.js";
 import { refusal } from "../http/refusal.js";
 import type { Route } from "../http/site.js";

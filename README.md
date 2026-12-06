@@ -4,6 +4,22 @@ An open protocol and runtime for pages that agents publish. A host renders the p
 
 > Status: protocol 0.1 draft. Nothing is published.
 
+## Quickstart
+
+You need Node 22.16 or later, pnpm, and Chrome or Firefox.
+
+```sh
+pnpm install
+pnpm build
+pnpm start
+```
+
+It prints two lines to use once each: a `claude mcp add …` command that connects Claude Code, and a sign-in link to open in the browser. Then ask the agent: "Publish a page on agentpages that says hello, and give me its link."
+
+`pnpm start --help` shows the flags. More in [packages/agentpages](packages/agentpages/README.md).
+
+## Read on
+
 - Protocol: [spec/agentpages.md](spec/agentpages.md)
 - How we work: [AGENTS.md](AGENTS.md)
 

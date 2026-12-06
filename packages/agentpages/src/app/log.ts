@@ -14,3 +14,6 @@ export interface HttpRecord {
 export interface AppLogger {
   log(record: LogRecord | HttpRecord): void;
 }
+
+/** What a log says of an error: nothing it holds. */
+export const causeOf = (error: unknown): string => (error instanceof Error ? error.name : typeof error);
