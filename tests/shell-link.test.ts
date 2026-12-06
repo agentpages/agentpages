@@ -1,7 +1,7 @@
 import type { Answer } from "@agentpages/protocol";
 import { httpLink, type ShellLink } from "@agentpages/shell";
 import { expect, test } from "vitest";
-import { failed, failing, UNKNOWN } from "./support/host.ts";
+import { failed, failing, gate, settle, UNKNOWN } from "./support/host.ts";
 import { rateLimited } from "./support/shell.ts";
 
 const ORIGIN = "http://localhost:4747";
@@ -128,6 +128,42 @@ test.each<[string, typeof fetch]>([
   const { link, reached } = subject(respond);
   expect(await link.open(REQUEST)).toStrictEqual(UNAVAILABLE);
   expect(reached).toStrictEqual([false]);
+});
+
+/** A link to a server that answers each request when the test says so. */
+const gated = (): Subject & { answers: ((answer: Answer) => void)[] } => {
+  const answers: ((answer: Answer) => void)[] = [];
+  const respond: typeof fetch = async () => {
+    const { promise, open } = gate<Answer>();
+    answers.push(open);
+    return Response.json(await promise);
+  };
+  return { ...subject(respond), answers };
+};
+
+/** Sends three requests, and answers them in the order and with the answers of `script`. */
+const threeRequests = async (script: [number, Answer][]): Promise<boolean[]> => {
+  const { link, answers, reached } = gated();
+  void link.open(REQUEST);
+  void link.open(REQUEST);
+  void link.open(REQUEST);
+  await script.reduce(async (before, [number, answer]) => {
+    await before;
+    answers[number]?.(answer);
+    await settle();
+  }, Promise.resolve());
+  return reached;
+};
+
+const DOWN = failed("Unavailable");
+
+test.each<[string, [number, Answer][], boolean[]]>([
+  ["a failure after a newer request succeeded says nothing", [[1, DONE], [0, DOWN]], [true]],
+  ["a failure of a newer request counts", [[1, DONE], [2, DOWN]], [true, false]],
+  ["a success counts, however old its request", [[1, DOWN], [0, DONE]], [false, true]],
+  ["an old success does not make a failure count", [[2, DONE], [0, DONE], [1, DOWN]], [true, true]],
+])("whether the Store is reached: %s", async (...[, script, reached]) => {
+  expect(await threeRequests(script)).toStrictEqual(reached);
 });
 
 test("a server that answers too late is Unavailable", async () => {

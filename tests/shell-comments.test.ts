@@ -7,11 +7,18 @@ import { changes, draftIn, FIRST, listed, result, SECOND, type ShellSubject, she
 
 const RETENTION_MS = 3_600_000;
 
+/** Reports another count of comments as the host does, to a Store that answers the list with `answer`. */
+const relist = async (subject: ShellSubject, answer: Answer): Promise<void> => {
+  subject.store.list = () => answer;
+  subject.frames[0]?.on({ kind: "comments", comments: 1 });
+  await settle();
+};
+
 const commenting = async (): Promise<ShellSubject> => {
   const subject = shellSubject();
-  subject.store.list = () => listed(thread());
   subject.shell.open();
   await settle();
+  await relist(subject, listed(thread()));
   return subject;
 };
 
@@ -56,7 +63,39 @@ test("the comments open and close",async () => {
   expect(screen().page?.comments.shown).toBe(false);
 });
 
-test("[HOST-6] a shell that opened the page lists its threads by the link of the viewer", async () => {
+test("[HOST-8] a shell lists no threads before the host has counted the comments, so that it misses none", async () => {
+  const { shell, hosts } = shellSubject();
+  shell.open();
+  await settle();
+  expect(hosts).toStrictEqual([]);
+});
+
+/** Takes the page from the viewer, in each way there is. */
+const endings: [string, (subject: ShellSubject) => void][] = [
+  ["was closed", ({ frames }) => { frames[0]?.on({ kind: "closed", error: "Forbidden" }); }],
+  ["signed the viewer out", ({ shell }) => { shell.signOut(); }],
+];
+
+test.each(endings)("a list that failed for now is asked no more once the shell %s", async (_, end) => {
+  const subject = await commenting();
+  await relist(subject, failed("Unavailable"));
+  const asked = subject.hosts.length;
+  end(subject);
+  subject.waits[0]?.end();
+  await settle();
+  expect(subject.hosts).toHaveLength(asked);
+});
+
+test.each(endings)("a comment that is added after the shell %s lists nothing", async (_, end) => {
+  const { answer, ...subject } = await holding();
+  await write(subject, [null, "Hello"]);
+  end(subject);
+  answer(result(thread()));
+  await settle();
+  expect(subject.hosts.map(({ operation }) => operation)).toStrictEqual(["comments_list", "comments_start"]);
+});
+
+test("[HOST-6] a shell lists the threads of its page by the link of the viewer", async () => {
   const subject = await commenting();
   expect(subject.hosts).toStrictEqual([{ operation: "comments_list", input: { url: LINK }, requestId: "id-2" }]);
   expect(subject.screen().page?.comments.threads).toStrictEqual([{ thread: thread(), reply: { text: "", sending: false } }]);
@@ -67,15 +106,15 @@ test("every page of the threads is listed", async () => {
   subject.store.list = inTurn(result({ threads: [thread()], nextCursor: "next" }), listed(thread({ id: SECOND })));
   subject.shell.open();
   await settle();
+  subject.frames[0]?.on({ kind: "comments", comments: 1 });
+  await settle();
   expect(subject.hosts.map(({ input }) => input)).toStrictEqual([{ url: LINK }, { url: LINK, cursor: "next" }]);
   expect(threadsOf(subject)).toStrictEqual([FIRST, SECOND]);
 });
 
 test("[HOST-8] on new comments the threads are listed again", async () => {
   const subject = await commenting();
-  subject.store.list = () => listed(thread(), thread({ id: SECOND }));
-  subject.frames[0]?.on({ kind: "comments", comments: 3 });
-  await settle();
+  await relist(subject, listed(thread(), thread({ id: SECOND })));
   expect(threadsOf(subject)).toStrictEqual([FIRST, SECOND]);
 });
 
@@ -84,9 +123,7 @@ test("a list that was overtaken by another is dropped", async () => {
   const late = gate<Answer>();
   subject.store.list = () => late.promise;
   subject.frames[0]?.on({ kind: "comments", comments: 3 });
-  subject.store.list = () => listed(thread(), thread({ id: SECOND }));
-  subject.frames[0]?.on({ kind: "comments", comments: 4 });
-  await settle();
+  await relist(subject, listed(thread(), thread({ id: SECOND })));
   const before = subject.shows();
   late.open(listed());
   await settle();
@@ -96,9 +133,7 @@ test("a list that was overtaken by another is dropped", async () => {
 
 test("a list that failed for now is asked again", async () => {
   const subject = await commenting();
-  subject.store.list = () => failed("Unavailable");
-  subject.frames[0]?.on({ kind: "comments", comments: 3 });
-  await settle();
+  await relist(subject, failed("Unavailable"));
   subject.store.list = () => listed(thread({ id: SECOND }));
   expect(subject.waits.map(({ ms }) => ms)).toStrictEqual([1000]);
   subject.waits[0]?.end();
@@ -112,13 +147,9 @@ test.each<[string, Answer]>([
   ["The server sent an answer that cannot be read.", result({ threads: "none" })],
 ])("threads that could not be listed stay, beside the problem %j, until a list succeeds", async (problem, answer) => {
   const subject = await commenting();
-  subject.store.list = () => answer;
-  subject.frames[0]?.on({ kind: "comments", comments: 3 });
-  await settle();
+  await relist(subject, answer);
   expect(subject.screen().page?.comments).toMatchObject({ problem, threads: [{ thread: { id: FIRST } }] });
-  subject.store.list = () => listed();
-  subject.frames[0]?.on({ kind: "comments", comments: 4 });
-  await settle();
+  await relist(subject, listed());
   expect(subject.screen().page?.comments).not.toHaveProperty("problem");
   expect(threadsOf(subject)).toStrictEqual([]);
 });
@@ -207,6 +238,34 @@ test("[REL-3] a draft that was written on after it failed is a new request, and 
   expect(draftIn(subject.screen(), null)).toStrictEqual({ text: "Hello there", sending: false });
   subject.shell.send(null);
   expect(areTwo(subject)).toBe(true);
+});
+
+test("[REL-2] a draft that was changed and changed back is the same request, whatever the space around it", async () => {
+  const subject = await failedToSend(null);
+  await write(subject, [null, "Hello there"]);
+  await write(subject, [null, " Hello\n"]);
+  expect(opIds(subject)).toStrictEqual(["id-3", expect.not.stringMatching("id-3"), "id-3"]);
+});
+
+test("[REL-2] a reply that failed is the same request after its thread was resolved", async () => {
+  const subject = await failedToSend(FIRST);
+  subject.store.change = () => result(thread());
+  subject.shell.resolve(FIRST);
+  await settle();
+  subject.shell.send(FIRST);
+  await settle();
+  const [reply, resolved, again] = opIds(subject);
+  expect([again === reply, resolved === reply]).toStrictEqual([true, false]);
+});
+
+test("[REL-2] resolving a thread is the same request after a reply was begun in it", async () => {
+  const subject = await commenting();
+  subject.store.change = () => failed("Unavailable");
+  subject.shell.resolve(FIRST);
+  await settle();
+  subject.shell.write(FIRST, "Wait");
+  subject.shell.resolve(FIRST);
+  expect(areTwo(subject)).toBe(false);
 });
 
 test("[REL-3] resolving a thread after a reply in it failed is a new request", async () => {

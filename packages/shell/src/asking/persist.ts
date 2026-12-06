@@ -17,7 +17,13 @@ export const persist = async ({ ask, live, wait }: Persisting): Promise<Answer |
   const answer = await ask();
   if (!live()) return undefined;
   const ms = retryWait(answer);
-  if (ms === undefined) return answer;
-  await wait(ms);
-  return live() ? persist({ ask, live, wait }) : undefined;
+  return ms === undefined ? answer : after(ms, { ask, live, wait });
 };
+
+const after = async (ms: number, asking: Persisting): Promise<Answer | undefined> => {
+  await asking.wait(ms);
+  return asking.live() ? persist(asking) : undefined;
+};
+
+/** `persist`, after the wait it has before it asks again. */
+export const persistLater = (asking: Persisting): Promise<Answer | undefined> => after(RETRY_MS, asking);

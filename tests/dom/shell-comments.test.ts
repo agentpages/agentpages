@@ -89,6 +89,30 @@ test("[HOST-6] a viewer resolves a thread", async () => {
   expect(changesOf(server)).toMatchObject([{ operation: "comments_resolve", input: { threadId: FIRST } }]);
 });
 
+test("a viewer who resolved a thread by its button is at the thread, and any other stays where they are", async () => {
+  const server = await mounted({ list: listed(thread(), thread({ id: SECOND })) });
+  button("Comments").click();
+  button("Resolve", REPLY).focus();
+  server.list = listed(thread({ status: "resolved" }), thread({ id: SECOND }));
+  button("Resolve", REPLY).click();
+  await settle();
+  expect(document.activeElement).toBe(find("aside > ol > li"));
+  server.list = listed(thread({ status: "resolved" }), RESOLVED);
+  server.heads = heads({ comments: 4 });
+  boxIn(START).focus();
+  await pass();
+  expect(textOf("aside > ol > li:last-child em")).toBe("Resolved");
+  expect(document.activeElement).toBe(boxIn(START));
+});
+
+test("a viewer at the button of a thread that stays open stays there", async () => {
+  await mounted();
+  button("Comments").click();
+  button("Resolve", REPLY).focus();
+  type(START, "Hello");
+  expect(document.activeElement).toBe(button("Resolve", REPLY));
+});
+
 test("a box is required, and the browser never submits its form", async () => {
   await mounted();
   expect(boxIn(START).required).toBe(true);

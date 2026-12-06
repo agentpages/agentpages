@@ -34,8 +34,11 @@ export const createModel = (ports: ShellPorts): Model => {
     Object.assign(state, changed);
     ports.show(screen());
   };
-  const comments = createComments(ports, () => {
-    change({});
+  const comments = createComments(ports, {
+    changed: () => {
+      change({});
+    },
+    isOpen: () => state.page !== undefined && state.notice !== "signed-out",
   });
   return { state, comments, change };
 };

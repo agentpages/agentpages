@@ -19,7 +19,9 @@ export const keepSession = (session: string): "kept" | "blocked" =>
     return "kept";
   }, "blocked");
 
-/** Forgets a session, unless the browser keeps another by now. */
+/** Forgets a session, unless the browser keeps another by now or blocks storage. */
 export const forgetSession = (session: string | undefined): void => {
-  if (readSession() === session) localStorage.removeItem(KEY);
+  withStorage<unknown>(() => {
+    if (readSession() === session) localStorage.removeItem(KEY);
+  }, null);
 };

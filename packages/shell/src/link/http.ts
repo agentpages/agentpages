@@ -10,7 +10,10 @@ export interface Http {
   session: string | undefined;
   /** How long the server may take to answer. */
   timeoutMs: number;
-  /** Called after every request with whether its answer was anything but `Unavailable`. */
+  /**
+   * Called after a request with whether its answer was anything but `Unavailable`. An `Unavailable` says nothing once
+   * a request sent after it was answered.
+   */
   onReach: (reached: boolean) => void;
   /** Called when the server refuses the session, before the request is answered. */
   onSignedOut: () => void;
@@ -43,12 +46,21 @@ const answerOf = ({ status, body }: Posted, requestId: string): Answer => {
  * and a network error, any other status but 200, a body that is not an `Answer` and a late answer are `Unavailable`.
  */
 export const httpLink = (http: Http): ShellLink => {
+  const requests = { sent: 0, lastReached: 0 };
+  const report = (answer: Answer, number: number): void => {
+    const reached = !isUnavailable(answer);
+    if (!reached && number < requests.lastReached) return;
+    if (reached) requests.lastReached = Math.max(requests.lastReached, number);
+    http.onReach(reached);
+  };
   const ask =
     (route: string) =>
     async (request: { requestId: string }): Promise<Answer> => {
+      requests.sent += 1;
+      const number = requests.sent;
       const posted = await post(http, [route, request]);
       const answer = answerOf(posted, request.requestId);
-      http.onReach(!isUnavailable(answer));
+      report(answer, number);
       if (posted.status === 401) http.onSignedOut();
       return answer;
     };

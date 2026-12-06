@@ -128,7 +128,9 @@ iframe {
 }
 
 [data-notice="reconnecting"],
+[data-notice="signed-out"],
 [data-notice="unresponsive"] {
+  z-index: 3;
   top: 12px;
   left: 50%;
   width: max-content;
@@ -145,7 +147,6 @@ iframe {
 [data-notice="private"],
 [data-notice="not-found"],
 [data-notice="removed"],
-[data-notice="signed-out"],
 [data-notice="sign-in"],
 [data-notice="failed"] {
   inset: 0;

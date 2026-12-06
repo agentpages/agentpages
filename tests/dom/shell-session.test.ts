@@ -1,7 +1,7 @@
 import { mountSignin } from "@agentpages/shell";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { settle } from "../support/host.ts";
-import { blockStorage, discard, keepSession, keptSession, mounted, mountedAnonymously, mountedHere, pass, prepare, textOf } from "../support/shell-dom.ts";
+import { gate, settle } from "../support/host.ts";
+import { blockStorage, boxIn, button, discard, find, keepSession, keptSession, mounted, mountedAnonymously, mountedHere, pass, prepare, refuse, START, textOf, type } from "../support/shell-dom.ts";
 
 const SIGNED_OUT = "You are signed out. Open the sign-in link that agentpages printed, then reload.";
 
@@ -59,6 +59,23 @@ test("a refused session is not forgotten once the viewer signed in again elsewhe
   expect(keptSession()).toBe("a-newer-session");
 });
 
+test("a viewer who is signed out keeps the comment they were writing", async () => {
+  const server = await mounted();
+  button("Comments").click();
+  type(START, "Half a thought");
+  server.status = 401;
+  await pass();
+  expect([textOf("[role=status]"), find("aside").hidden, boxIn(START).value]).toStrictEqual([SIGNED_OUT, false, "Half a thought"]);
+});
+
+test("a viewer is signed out even when the browser blocks storage by then", async () => {
+  const server = await mounted();
+  vi.spyOn(Storage.prototype, "removeItem").mockImplementation(refuse);
+  server.status = 401;
+  await pass();
+  expect(textOf("[role=status]")).toBe(SIGNED_OUT);
+});
+
 test("a viewer whose browser blocks storage is anonymous", async () => {
   blockStorage();
   const { authorizations } = await mountedHere();
@@ -80,6 +97,34 @@ test("a sign-in link trades its token for a session, and its address loses the t
     body: JSON.stringify({ token: "the-token" }),
   });
   expect([textOf("[role=status]"), keptSession()]).toStrictEqual(["You are signed in.", "a-session"]);
+});
+
+/** Follows a link to another fragment of the same page. */
+const goTo = (hash: string): void => {
+  history.replaceState(null, "", `/signin${hash}`);
+  window.dispatchEvent(new Event("hashchange"));
+};
+
+test("a second sign-in link, opened where the first was, signs in too, and its token leaves the address", async () => {
+  const asked = await signingIn(granting({ session: "a-session" }));
+  goTo("#second");
+  expect(location.hash).toBe("");
+  expect(asked).toHaveBeenLastCalledWith(`${location.origin}/signin`, expect.objectContaining({ body: JSON.stringify({ token: "second" }) }));
+  await settle();
+  goTo("");
+  await settle();
+  expect([asked.mock.calls.length, textOf("[role=status]")]).toStrictEqual([2, "You are signed in."]);
+});
+
+test("of two sign-in links the last one is told, whichever is answered last", async () => {
+  const first = gate<Response>();
+  const asked = await signingIn(() => first.promise);
+  asked.mockImplementation(granting({ session: "a-session" }));
+  goTo("#second");
+  await settle();
+  first.open(new Response(null, { status: 401 }));
+  await settle();
+  expect(textOf("[role=status]")).toBe("You are signed in.");
 });
 
 test("a sign-in page is named, and says that it is signing in until it is", async () => {

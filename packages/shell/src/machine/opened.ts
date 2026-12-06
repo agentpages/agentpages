@@ -1,4 +1,4 @@
-import { type Answer, type McpUiPermissions, type PageInfo, TOOL_SCHEMAS, validate } from "@agentpages/protocol";
+import { type Answer, HOST_OPERATION_SCHEMAS, type McpUiPermissions, type PageInfo, validate } from "@agentpages/protocol";
 import { isRecord } from "../records.js";
 import type { Notice } from "../types.js";
 
@@ -15,16 +15,23 @@ export type Opened = Entrance | Notice;
 
 const SIGNED_IN: ReadonlyMap<unknown, boolean> = new Map([["viewer", true], ["anonymous", false]]);
 
-const readFrame = ({ src, permissions = {}, visitor }: Record<string, unknown>): Omit<Entrance, "page"> | undefined => {
-  const signedIn = SIGNED_IN.get(visitor);
-  return typeof src === "string" && isRecord(permissions) && signedIn !== undefined ? { src, permissions, signedIn } : undefined;
+const WEB: ReadonlySet<string> = new Set(["http:", "https:"]);
+
+/** Whether a frame may be at an address: on the web, and not where the shell is, whose session it could take. */
+const isForFrames = (address: string, shell: string): boolean => {
+  if (!URL.canParse(address)) return false;
+  const { protocol, origin } = new URL(address);
+  return WEB.has(protocol) && origin !== new URL(shell).origin;
 };
 
-const readResult = (result: unknown): Opened => {
+/** The result is an `Opened` of the protocol whose view has its address in place of its HTML. */
+const readResult = (result: unknown, url: string): Opened => {
   if (!isRecord(result)) return "failed";
-  const page = validate(TOOL_SCHEMAS.pages_publish.result, result.page);
-  const frame = readFrame(result);
-  return page.ok && frame ? { page: page.value, ...frame } : "failed";
+  const read = validate(HOST_OPERATION_SCHEMAS.pages_open.result, { ...result, view: { ...result, html: result.src } });
+  const signedIn = SIGNED_IN.get(result.visitor);
+  if (!read.ok || signedIn === undefined) return "failed";
+  const { page, view: { html: src, permissions = {} } } = read.value;
+  return isForFrames(src, url) ? { page, src, permissions, signedIn } : "failed";
 };
 
 const readFailure = (error: string): Notice => {
@@ -32,7 +39,8 @@ const readFailure = (error: string): Notice => {
   return error === "NotFound" ? "not-found" : "failed";
 };
 
-export const readOpened = (answer: Answer): Opened => {
-  if (answer.kind === "result") return readResult(answer.result);
+/** Reads an answer for a shell at `url`. */
+export const readOpened = (answer: Answer, url: string): Opened => {
+  if (answer.kind === "result") return readResult(answer.result, url);
   return answer.kind === "failure" ? readFailure(answer.failure.error) : "failed";
 };

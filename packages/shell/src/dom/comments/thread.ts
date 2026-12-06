@@ -29,11 +29,13 @@ export const createThread = (make: Make, [shell, id]: [Shell, string]): Part<Sho
   const reply = createDraft(make, { shell, target: id, label: "Reply", action: "Reply" });
   const resolve = makeButton(make, ["Resolve", () => { shell.resolve(id); }]);
   reply.element.append(resolve);
+  const element = make("li", { attributes: { tabindex: "-1" }, children: [resolved, entries, reply.element] });
   return {
-    element: make("li", { children: [resolved, entries, reply.element] }),
+    element,
     show: ({ thread, reply: draft, signedIn }) => {
       const added = thread.entries.slice(entries.children.length);
       entries.append(...added.map((entry) => makeEntry(make, entry)));
+      if (thread.status === "resolved" && resolve.ownerDocument.activeElement === resolve) element.focus();
       resolved.hidden = thread.status === "open";
       resolve.hidden = thread.status === "resolved";
       reply.element.hidden = !signedIn;

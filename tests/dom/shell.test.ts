@@ -60,8 +60,8 @@ test("a frame is allowed the features its version asks for, at its own origin, a
   expect(find("iframe").getAttribute("allow")).toBe(features.map((feature) => `${feature} ${FRAME_ORIGIN}`).join("; "));
 });
 
-test("a frame is allowed one feature alone", async () => {
-  await mounted({ open: permitting({ geolocation: {} }) });
+test("a frame is not allowed what its version refuses", async () => {
+  await mounted({ open: permitting({ camera: false, microphone: null, geolocation: {} }) });
   expect(find("iframe").getAttribute("allow")).toBe(`geolocation ${FRAME_ORIGIN}`);
 });
 
