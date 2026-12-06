@@ -59,3 +59,13 @@ test("a signal during a sweep waits for it, and no other follows", async () => {
   expect(logged()).toStrictEqual([]);
   expect(vi.getTimerCount()).toBe(0);
 });
+
+test("a signal between two sweeps calls the next one off", async () => {
+  const { start } = await newPlace();
+  fakeTime();
+  const command = await start();
+  await until(() => vi.getTimerCount() > 0);
+  await stopped(command);
+
+  expect(vi.getTimerCount()).toBe(0);
+});
