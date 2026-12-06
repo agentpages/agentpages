@@ -1,38 +1,32 @@
+import type { Node } from "prosemirror-model";
 import type { EditorState } from "prosemirror-state";
 import { Decoration, DecorationSet, type EditorProps } from "prosemirror-view";
 import { docOf } from "../model/blocks.js";
 import { rowsOf } from "../model/outline.js";
 import { pasting } from "./paste/paste.js";
 
-/** What the editor shows besides its document. */
-export interface Shown {
-  editable: boolean;
-  refused: readonly string[];
-}
+const marksOn = (doc: Node, id: string): Decoration[] =>
+  rowsOf(doc)
+    .filter((row) => row.id === id)
+    .map(({ pos, node }) => Decoration.node(pos, pos + node.nodeSize, { "data-refused": "true" }));
 
-const refusedIn = ({ doc }: EditorState, refused: readonly string[]): DecorationSet =>
-  DecorationSet.create(
-    doc,
-    rowsOf(doc)
-      .filter(({ id }) => refused.includes(id))
-      .map(({ pos, node }) => Decoration.node(pos, pos + node.nodeSize, { "data-refused": "" })),
-  );
+/** The marks on the blocks that the Store refuses. */
+export const marksOf = (refused: readonly string[]): EditorProps["decorations"] => ({ doc }) =>
+  DecorationSet.create(doc, refused.flatMap((id) => marksOn(doc, id)));
 
 const attributesOf = ({ doc }: EditorState): Record<string, string> => ({
   role: "textbox",
   "aria-multiline": "true",
   "aria-label": "Document",
-  ...(docOf([]).eq(doc) ? { "data-empty": "" } : {}),
+  ...(docOf([]).eq(doc) ? { "data-empty": "true" } : {}),
 });
 
-/** How the editor looks and is used, as `shown` is at the time. */
-export const propsOf = (shown: Shown): EditorProps => ({
+/** How every editor looks and is used. */
+export const PROPS: EditorProps = {
   ...pasting,
   attributes: attributesOf,
-  editable: () => shown.editable,
-  decorations: (state) => (shown.refused.length === 0 ? null : refusedIn(state, shown.refused)),
   handleKeyDown: ({ dom }, { key }) => {
     if (key === "Escape") dom.blur();
     return key === "Escape";
   },
-});
+};

@@ -4,10 +4,8 @@ import { type BlockNodeName, schema } from "../../model/schema.js";
 
 type AttrsOf = (element: HTMLElement) => Attrs | false;
 
-const listsAround = (element: Element): number => {
-  const list = element.parentElement?.closest("ul, ol");
-  return list ? listsAround(list) + 1 : 0;
-};
+const listsAround = (element: Element | null): number =>
+  element === null ? 0 : listsAround(element.parentElement) + Number(element.matches("ul, ol"));
 
 const place: AttrsOf = (element) => {
   const own = element.matches("li, li > :first-child") ? 1 : 0;
@@ -16,7 +14,7 @@ const place: AttrsOf = (element) => {
 
 const item: AttrsOf = (element) => ({
   ...place(element),
-  list: element.dataset.list === "ordered" || element.parentElement?.closest("ul, ol")?.matches("ol") === true ? "ordered" : "bullet",
+  list: element.dataset.list === "ordered" || element.closest("ul, ol")?.matches("ol") === true ? "ordered" : "bullet",
 });
 
 /** The attributes of an element, unless elements in it are blocks themselves. */
@@ -47,7 +45,7 @@ export const clipboardParser: DOMParser = new DOMParser(schema, [
   block("hr", ["divider", place]),
   { tag: "b[style*='font-weight:normal']", skip: true },
   { tag: "b, strong", mark: "bold" },
-  { style: "font-weight", mark: "bold", getAttrs: (weight) => /^bold|^[6-9]00/u.test(weight) && null },
+  { style: "font-weight", mark: "bold", getAttrs: (weight) => /bold|[6-9]00/u.test(weight) && null },
   { tag: "i, em", mark: "italic" },
   { style: "font-style=italic", mark: "italic" },
   { tag: "code, kbd, samp", mark: "code" },

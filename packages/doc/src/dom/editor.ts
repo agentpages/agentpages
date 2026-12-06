@@ -3,7 +3,7 @@ import { createDocSession } from "../session/session.js";
 import type { DocPorts, DocSession } from "../session/types.js";
 import { depthStyles } from "./depths.js";
 import { keys } from "./keys/keymap.js";
-import { propsOf, type Shown } from "./props.js";
+import { marksOf, PROPS } from "./props.js";
 import { markdown } from "./rules.js";
 import { createStatusLine } from "./status.js";
 
@@ -11,21 +11,20 @@ import { createStatusLine } from "./status.js";
 export const mountDocEditor = (element: Element, ports: Omit<DocPorts, "plugins">): DocSession => {
   const { maxTreeDepth } = ports.limits;
   const session = createDocSession({ ...ports, plugins: [markdown(), ...keys(maxTreeDepth)] });
-  const shown: Shown = { editable: false, refused: [] };
   const dispatchTransaction: EditorView["dispatch"] = (transaction) => {
     session.dispatch(transaction);
   };
   const [styles, line] = [element.ownerDocument.createElement("style"), element.ownerDocument.createElement("p")];
   styles.textContent = depthStyles(maxTreeDepth);
   line.setAttribute("role", "status");
-  const view = new EditorView(element, { ...propsOf(shown), state: session.editor(), dispatchTransaction });
+  const view = new EditorView(element, { ...PROPS, state: session.editor(), dispatchTransaction });
   element.append(styles, line);
   const statusLine = createStatusLine(line, ports.timers);
   let loaded = false;
   session.watch((editor, status) => {
     loaded ||= status.current;
-    Object.assign(shown, { editable: loaded && !status.readOnly, refused: status.refused });
-    view.updateState(editor);
+    const editable = loaded && !status.readOnly;
+    view.setProps({ state: editor, editable: () => editable, decorations: marksOf(status.refused) });
     statusLine.show(editor.doc, { status, loaded, focused: view.hasFocus() });
   });
   return {

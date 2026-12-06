@@ -7,7 +7,7 @@ interface WithState extends Client {
   capability: Client["capability"] & { state: StateLimits };
 }
 
-const hasState = (client: Client | null): client is WithState => client?.state !== undefined;
+const hasState = (client: Client | { state: undefined }): client is WithState => client.state !== undefined;
 
 const sayItFailed = (element: Element): void => {
   const message = element.ownerDocument.createElement("p");
@@ -18,7 +18,7 @@ const sayItFailed = (element: Element): void => {
 
 /** The view of the type `doc`: connects to the host and fills an element with the editor, or says that it cannot. */
 export const mountDocView = async (element: Element, ports: ClientPorts): Promise<void> => {
-  const client = await connect(ports).catch(() => null);
+  const client = await connect(ports).catch(() => ({ state: undefined }));
   if (!hasState(client)) {
     sayItFailed(element);
     return;

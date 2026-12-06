@@ -1,15 +1,16 @@
 import type { Node, ResolvedPos } from "prosemirror-model";
-import { type Command, type EditorState, NodeSelection, TextSelection, type Transaction } from "prosemirror-state";
-import { nested, rowsOf } from "../../model/outline.js";
+import { NodeSelection, TextSelection, type Transaction } from "prosemirror-state";
+import { parentsIn } from "../../model/outline.js";
 import { schema } from "../../model/schema.js";
 import { depthOf, emptyBeside, placeOf } from "../blocks.js";
+import type { Edit } from "./edits.js";
 
 const { paragraph, quote, "list-item": listItem } = schema.nodes;
 
 /** The empty block that goes before or after another one. Lists and quotes go on. */
 const another = (block: Node): Node => {
   const { type, attrs } = block;
-  return type === listItem || type === quote ? type.create({ ...attrs, id: "", index: "" }) : emptyBeside(block);
+  return type === listItem || type === quote ? type.create({ ...attrs, id: "" }) : emptyBeside(block);
 };
 
 /** Puts a block at a position and the cursor into it. */
@@ -39,9 +40,8 @@ const splitCode = (edit: Transaction, $at: ResolvedPos): Transaction => {
 };
 
 const isUnderItem = ($at: ResolvedPos): boolean => {
-  const rows = nested(rowsOf($at.doc));
-  const parent = rows[$at.index(0)]?.parent;
-  return rows.some(({ id, node }) => id === parent && node.type === listItem);
+  const parent = parentsIn($at.doc).get(String($at.parent.attrs.id));
+  return $at.doc.children.some(({ type, attrs }) => attrs.id === parent && type === listItem);
 };
 
 /** Ends a list, a list within a list, a quote or a heading. */
@@ -50,7 +50,8 @@ const leave = (edit: Transaction, $at: ResolvedPos): Transaction =>
     ? edit.setNodeAttribute($at.before(), "depth", depthOf($at.parent) - 1)
     : edit.setNodeMarkup($at.before(), paragraph, placeOf($at.parent));
 
-const entered = ({ tr: edit, selection }: EditorState): Transaction => {
+/** Ends a line. */
+export const enter: Edit = ({ tr: edit, selection }) => {
   if (!(selection instanceof NodeSelection)) edit.deleteSelection();
   const { $from, to } = edit.selection;
   const { parent } = $from;
@@ -59,14 +60,5 @@ const entered = ({ tr: edit, selection }: EditorState): Transaction => {
   return parent.content.size === 0 && parent.type !== paragraph ? leave(edit, $from) : split(edit, $from);
 };
 
-/** Ends a line. */
-export const enter: Command = (state, dispatch) => {
-  dispatch?.(entered(state).scrollIntoView());
-  return true;
-};
-
 /** Breaks a line within a block. */
-export const breakLine: Command = ({ tr, selection: { $from } }, dispatch) => {
-  if ($from.parent.isTextblock) dispatch?.(tr.insertText("\n").scrollIntoView());
-  return true;
-};
+export const breakLine: Edit = ({ tr, selection: { $from } }) => ($from.parent.isTextblock ? tr.insertText("\n") : tr);

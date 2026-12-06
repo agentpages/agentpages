@@ -128,7 +128,7 @@ export const press = (editor: Editor, name: string): boolean => {
   const held = name.split("-");
   const key = held.pop();
   return !box(editor).dispatchEvent(
-    new KeyboardEvent("keydown", { key: String(key), shiftKey: held.includes("Shift"), ctrlKey: held.includes("Ctrl"), bubbles: true, cancelable: true }),
+    new KeyboardEvent("keydown", { key: String(key), shiftKey: held.includes("Shift"), ctrlKey: held.includes("Ctrl"), altKey: held.includes("Alt"), metaKey: held.includes("Meta"), bubbles: true, cancelable: true }),
   );
 };
 

@@ -196,11 +196,11 @@ img.ProseMirror-separator {
   border: none !important;
 }
 
-[data-refused] {
+[data-refused="true"] {
   box-shadow: -12px 0 0 -9px var(--danger);
 }
 
-[contenteditable="true"][data-empty] > :first-child::before {
+[contenteditable="true"][data-empty="true"] > :first-child::before {
   float: left;
   height: 0;
   color: var(--muted);

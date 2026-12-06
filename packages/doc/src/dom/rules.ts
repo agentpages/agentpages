@@ -26,7 +26,7 @@ export const markdown = (): Plugin =>
   inputRules({
     rules: [
       turning(/^#{1,3} $/u, ({ length }) => ["heading", { level: length }]),
-      turning(/^[-*] $/u, () => ["list-item", { list: "bullet" }]),
+      turning(/^[-*] $/u, () => ["list-item"]),
       turning(/^\d+\. $/u, () => ["list-item", { list: "ordered" }]),
       turning(/^> $/u, () => ["quote"]),
       turning(/^```$/u, () => ["code-block"]),

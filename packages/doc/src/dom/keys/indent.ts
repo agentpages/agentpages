@@ -1,45 +1,39 @@
-import type { Command, EditorState } from "prosemirror-state";
+import type { EditorState } from "prosemirror-state";
 import { type Row, rowsOf } from "../../model/outline.js";
 import { place } from "../../model/settle.js";
-import { selectedBlock } from "../blocks.js";
+import { depthOf, selectedBlock } from "../blocks.js";
+import type { Edit } from "./edits.js";
 
-interface Selected {
-  /** The blocks of the selection, and those nested under the last one. */
-  blocks: Row[];
-  /** The block before them. */
-  previous: Row | undefined;
-}
-
-const selectedIn = ({ doc, selection: { $from, $to } }: EditorState): Selected => {
+/** The blocks of the selection, and those nested under the last one. */
+const selectedIn = ({ doc, selection: { $from, $to } }: EditorState): Row[] => {
   const rows = rowsOf(doc);
-  const [from, to] = [$from.index(0), $to.indexAfter(0)];
-  const lastDepth = Number(doc.child(to - 1).attrs.depth);
+  const to = $to.indexAfter(0);
+  const lastDepth = depthOf(doc.child(to - 1));
   const end = rows.findIndex(({ depth }, at) => at >= to && depth <= lastDepth);
-  return { blocks: rows.slice(from, end === -1 ? rows.length : end), previous: rows[from - 1] };
+  return rows.slice($from.index(0), end === -1 ? rows.length : end);
 };
 
-const canDeepen = ({ blocks: [first, ...rest], previous }: Selected, maxTreeDepth: number): boolean =>
-  first !== undefined && previous !== undefined && first.depth <= previous.depth && [first, ...rest].every(({ depth }) => depth < maxTreeDepth);
+const moved = (rows: Row[], by: number): Row[] => rows.map((row) => ({ ...row, depth: Math.max(0, row.depth + by) }));
 
-const moved = ({ blocks }: Selected, by: number): Row[] =>
-  blocks.map((row) => ({ ...row, depth: Math.max(0, row.depth + by) }));
+const canGoUnderPrevious = (state: EditorState): boolean => {
+  const previous = state.doc.maybeChild(state.selection.$from.index(0) - 1);
+  return previous !== null && depthOf(selectedBlock(state)) <= depthOf(previous);
+};
 
 /** Nests the selected blocks under the one before them. In code it indents the code. */
 export const indent =
-  (maxTreeDepth: number): Command =>
-  (state, dispatch) => {
+  (maxTreeDepth: number): Edit =>
+  (state) => {
     const { tr } = state;
-    const selected = selectedIn(state);
+    const blocks = selectedIn(state);
     if (selectedBlock(state).type.spec.code === true) tr.insertText("\t");
-    else if (canDeepen(selected, maxTreeDepth)) place(tr, moved(selected, 1));
-    dispatch?.(tr);
-    return true;
+    else if (canGoUnderPrevious(state) && blocks.every(({ depth }) => depth < maxTreeDepth)) place(tr, moved(blocks, 1));
+    return tr;
   };
 
 /** Takes the selected blocks out of the one they are nested under. */
-export const outdent: Command = (state, dispatch) => {
+export const outdent: Edit = (state) => {
   const { tr } = state;
   place(tr, moved(selectedIn(state), -1));
-  dispatch?.(tr);
-  return true;
+  return tr;
 };

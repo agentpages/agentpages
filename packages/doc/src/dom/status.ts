@@ -36,7 +36,7 @@ export interface StatusLine {
 /** Says in an element how a document is. What may be over soon, it says once the document has not changed for a while. */
 export const createStatusLine = (element: HTMLElement, timers: Timers): StatusLine => {
   let last: Node | undefined;
-  let isLong = false;
+  let isLong: boolean;
   let say: () => void;
   const wait = (): Cancel =>
     timers.after(PATIENCE_MS, () => {

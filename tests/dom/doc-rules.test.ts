@@ -49,6 +49,22 @@ test.each([
   expect(page(editor)).toStrictEqual(["a", to]);
 });
 
+test.each(["# ", "1. ", "> ", "- "])("%j that was brought back stays text, whatever is typed after it", async (typed) => {
+  const editor = editing(["a", "|"]);
+  await type(editor, typed);
+  press(editor, "Backspace");
+  await type(editor, "x");
+
+  expect(blockIn(editor, "b2")?.data).toMatchObject({ kind: "paragraph", content: [{ text: `${typed}x` }] });
+});
+
+test.each(["```", "\u2014-"])("%s that was there before stays text, whatever is typed after it", async (text) => {
+  const editor = editing(["a", `${text}|`]);
+  await type(editor, "x");
+
+  expect(page(editor)).toStrictEqual(["a", `${text}x|`]);
+});
+
 test("Backspace right after that brings back what was typed, and then it is only text", async () => {
   const editor = editing(["a", "|"]);
   await type(editor, "- ");

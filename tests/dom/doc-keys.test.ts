@@ -23,6 +23,7 @@ test.each<[string, Case]>([
   ["goes on with a quote", { from: ["> a|"], keys: ["Enter"], to: ["> a", "> |"] }],
   ["starts the first block under a block that has some", { from: ["a", "  - b|", "    - c", "d"], keys: ["Enter"], to: ["a", "  - b", "    - |", "    - c", "d"] }],
   ["starts a block that is not under the next one", { from: ["- a", "  - b|", "c"], keys: ["Enter"], to: ["- a", "  - b", "  - |", "c"] }],
+  ["starts a block before one that is as deep", { from: ["- a|", "- b"], keys: ["Enter"], to: ["- a", "- |", "- b"] }],
   ["splits a block", { from: ["a", "  ## b|c", "    d"], keys: ["Enter"], to: ["a", "  ## b", "  ## |c", "    d"] }],
   ["puts an empty paragraph before a heading", { from: ["a", "  ## |b"], keys: ["Enter"], to: ["a", "  ", "  ## |b"] }],
   ["puts an empty item before an item", { from: ["- |a"], keys: ["Enter"], to: ["- ", "- |a"] }],
@@ -69,6 +70,8 @@ test.each<[string, Case]>([
   ["Backspace within a block leaves it to the browser", { from: ["# a|b"], keys: ["Backspace"], to: ["# a|b"] }],
   ["Backspace removes what is selected", { from: ["# |a|b"], keys: ["Backspace"], to: ["# |b"] }],
   ["Tab nests blocks under the one before, with the blocks under them", { from: ["- a", "- |b", "- c|", "  - d", "- e", "  - f"], keys: ["Tab"], to: ["- a", "  - |b", "  - c|", "    - d", "- e", "  - f"] }],
+  ["Tab leaves the block after the selected one", { from: ["a", "b|", "c"], keys: ["Tab"], to: ["a", "  b|", "c"] }],
+  ["Alt-Tab, Meta-Tab and Ctrl-Tab are not Tab", { from: ["a", "b|"], keys: ["Alt-Tab", "Meta-Tab", "Ctrl-Tab"], to: ["a", "b|"] }],
   ["Tab nests the last block of a page", { from: ["a", "b|"], keys: ["Tab"], to: ["a", "  b|"] }],
   ["Tab does not nest the first block", { from: ["a|", "b"], keys: ["Tab"], to: ["a|", "b"] }],
   ["Tab does not nest a block twice under the one before", { from: ["a", "  b|"], keys: ["Tab"], to: ["a", "  b|"] }],
@@ -83,6 +86,13 @@ test.each<[string, Case]>([
   ["Ctrl-Shift-z redoes", { from: ["# |a"], keys: ["Backspace", "Ctrl-z", "Ctrl-Shift-z"], to: ["|a"] }],
 ])("%s", (_name, example) => {
   expect(run(example)).toStrictEqual(example.to);
+});
+
+test.each([[["a|", "b"]], [["a", "  b|"]]])("Tab in %j changes nothing to save", (from) => {
+  const editor = editing(from);
+  press(editor, "Tab");
+
+  expect(editor.status().saved).toBe(true);
 });
 
 test("Enter replaces a page that is selected", () => {

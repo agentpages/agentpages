@@ -38,10 +38,10 @@ test("a page cannot be typed in until it was read", () => {
 test("a page without text says so, for its placeholder", async () => {
   const editor = editing(["|"]);
   write(editor, "b1");
-  const empty = box(editor).matches("[data-empty]");
+  const empty = box(editor).matches('[data-empty="true"]');
   await type(editor, "a");
 
-  expect([empty, box(editor).matches("[data-empty]")]).toStrictEqual([true, false]);
+  expect([empty, box(editor).matches('[data-empty="true"]')]).toStrictEqual([true, false]);
 });
 
 /** The marker of every block, as CSS makes it from its attributes. */
@@ -112,7 +112,7 @@ test("a person who may not write is told, and their text stays", async () => {
   expect(page(editor)).toStrictEqual(["a1|"]);
 });
 
-const refusedIn = ({ element }: { element: HTMLElement }): string[] => [...element.querySelectorAll("[data-refused]")].map(({ textContent }) => textContent);
+const refusedIn = ({ element }: { element: HTMLElement }): string[] => [...element.querySelectorAll('[data-refused="true"]')].map(({ textContent }) => textContent);
 
 test("text the Store refuses is marked, until it is taken", async () => {
   const editor = editing(["a", "b"], { maxDocumentBytes: 100 });
@@ -155,6 +155,15 @@ test("the words change only when there are others to say", () => {
 
   expect(was).toBeInstanceOf(Text);
   expect(editor.element.querySelector("[role=status]")?.firstChild).toBe(was);
+});
+
+test("an editor that was closed does nothing about keys", () => {
+  const editor = editing(["a|"]);
+  const was = box(editor);
+  editor.session.close();
+  was.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
+
+  expect(page(editor)).toStrictEqual(["a|"]);
 });
 
 test("closing sends what is unsaved and empties the element", () => {

@@ -35,7 +35,11 @@ test.each<[string, string, string[]]>([
   ["quotes", "<blockquote><p>a</p>\n<p>b</p></blockquote><blockquote>c</blockquote>", ["> a", "> b", "> c|"]],
   ["code", "<p>a</p>\n<pre class='x'><code>if (a)<br>  b\n\n  c</code></pre>\n<p>d</p>", ["a", "$ if (a)\\n  b\\n\\n  c", "d|"]],
   ["dividers", "<p>a</p><hr><p>b</p>", ["a", "---", "b|"]],
-  ["line breaks", "<p>a<br>b <br/> c<br></p>", ["a\\nb\\nc|"]],
+  ["line breaks", "<p>a<br>b <br class='x'> c<br/>d<br></p>", ["a\\nb\\nc\\nd|"]],
+  ["blocks without the spaces around their text", "<div>a</div><p> b </p><h2 class='x'> c </h2><div> <!-- a comment --> d</div>", ["a", "b", "## c", "d|"]],
+  ["only code", "<pre>a</pre>", ["$ a|"]],
+  ["only an item", "<ul><li>a</li></ul>", ["- a|"]],
+  ["only a quote", "<blockquote>a</blockquote>", ["> a|"]],
   ["text in boxes", "<div>\n  a\n  <section> <div>b</div></section><article>c</article></div>", ["a", "b", "c|"]],
   ["a table, a paragraph for each row", "<table><tbody>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr><tr><td>c</td><td>d</td></tr></tbody></table>", ["a\\tb", "c\\td|"]],
   ["a table of paragraphs", "<table><tr><td><p>a</p></td><td><p>b</p></td></tr></table>", ["a", "b|"]],
@@ -151,6 +155,19 @@ test("what is copied from a document is pasted as it was, as new blocks", () => 
 
   expect(page(other).slice(0, DOCUMENT.length)).toStrictEqual(DOCUMENT);
   expect(idsIn(other).join()).not.toMatch(/b[2-9]/u);
+});
+
+test("what is copied from within a block is nested where it is pasted", () => {
+  const editor = editing(["x", "  - |a", "    - b|"]);
+  const html = copied(editor);
+  const other = editing(["z", "|"]);
+  paste(other, { html });
+
+  expect(page(other)).toStrictEqual(["z", "- a", "  - b|"]);
+});
+
+test("the name of ProseMirror's own attribute is never read, even where it is text", () => {
+  expect(pasted("<p>data-pm-slice</p>")).toStrictEqual(["data-pm slice|"]);
 });
 
 test("some text of one block is pasted into another", () => {
