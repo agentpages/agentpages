@@ -4,9 +4,132 @@
 
 ```ts
 
-import { PROTOCOL_VERSION } from '@agentpages/protocol';
+import { Cancel } from '@agentpages/protocol';
+import { Commit } from '@agentpages/protocol';
+import { Document as Document_2 } from '@agentpages/protocol';
+import { Failure } from '@agentpages/protocol';
+import { FileInfo } from '@agentpages/protocol';
+import { FilesListResult } from '@agentpages/protocol';
+import { HostCapability } from '@agentpages/protocol';
+import { indexBetween } from '@agentpages/protocol';
+import { Op } from '@agentpages/protocol';
+import { Paging } from '@agentpages/protocol';
+import { Port } from '@agentpages/protocol';
+import { Scope } from '@agentpages/protocol';
+import { StateGetParams } from '@agentpages/protocol';
+import { StateListParams } from '@agentpages/protocol';
+import { StateListResult } from '@agentpages/protocol';
+import { Timers } from '@agentpages/protocol';
+import { Viewer } from '@agentpages/protocol';
 
-export { PROTOCOL_VERSION }
+// @public
+export const browserPorts: () => ClientPorts;
+
+// @public (undocumented)
+export interface Client {
+    readonly capability: HostCapability;
+    // (undocumented)
+    readonly files?: Files;
+    // (undocumented)
+    readonly identity?: Identity;
+    readonly state?: State;
+}
+
+// @public
+export interface ClientPorts {
+    // (undocumented)
+    clock: {
+        now(): number;
+    };
+    opId: () => string;
+    // (undocumented)
+    port: Port;
+    random: () => number;
+    report: (error: unknown) => void;
+    // (undocumented)
+    timers: Timers;
+}
+
+// @public
+export const connect: (ports: ClientPorts) => Promise<Client>;
+
+// @public
+export type Fault = {
+    kind: "failure";
+    failure: Failure;
+} | {
+    kind: "timeout";
+} | {
+    kind: "expired";
+} | {
+    kind: "not-sent";
+} | {
+    kind: "malformed";
+};
+
+// @public (undocumented)
+export interface Files {
+    // (undocumented)
+    delete(id: string): Promise<Outcome<void>>;
+    // (undocumented)
+    get(id: string): Promise<Outcome<{
+        file: FileInfo;
+        bytes: Uint8Array;
+    }>>;
+    // (undocumented)
+    list(paging: Paging): Promise<Outcome<FilesListResult>>;
+    put(file: {
+        id: string;
+        name: string;
+        mimeType: string;
+        bytes: Uint8Array;
+    }): Promise<Outcome<FileInfo>>;
+}
+
+// @public
+export interface Follower {
+    apply(commit: Commit): void;
+    current(current: boolean): void;
+    reset(documents: Document_2[]): void;
+}
+
+// @public (undocumented)
+export interface Following {
+    // (undocumented)
+    collections: [string, ...string[]];
+    // (undocumented)
+    scope: Scope;
+}
+
+// @public (undocumented)
+export interface Identity {
+    get(): Promise<Outcome<Viewer | null>>;
+}
+
+export { indexBetween }
+
+// @public
+export type Outcome<T> = {
+    ok: true;
+    value: T;
+} | {
+    ok: false;
+    fault: Fault;
+};
+
+// @public (undocumented)
+export interface State {
+    commit(commit: {
+        scope: Scope;
+        ops: Op[];
+    }): Promise<Outcome<Commit>>;
+    follow(following: Following, to: Follower): Cancel;
+    // (undocumented)
+    get(params: StateGetParams): Promise<Outcome<Document_2 | null>>;
+    // (undocumented)
+    list(params: StateListParams): Promise<Outcome<StateListResult>>;
+    watchUnsent(listen: (unsent: number) => void): Cancel;
+}
 
 // (No @packageDocumentation comment for this package)
 

@@ -8,6 +8,9 @@ importers:
 
   .:
     devDependencies:
+      '@agentpages/client':
+        specifier: workspace:*
+        version: link:packages/client
       '@agentpages/conformance':
         specifier: workspace:*
         version: link:packages/conformance

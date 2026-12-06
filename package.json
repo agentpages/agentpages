@@ -31,7 +31,7 @@
   "size-limit": [
     {
       "path": "packages/client/dist/index.js",
-      "limit": "5 kB"
+      "limit": "8.4 kB"
     },
     {
       "path": "packages/host/dist/index.js",
@@ -60,6 +60,7 @@
     }
   ],
   "devDependencies": {
+    "@agentpages/client": "workspace:*",
     "@agentpages/conformance": "workspace:*",
     "@agentpages/host": "workspace:*",
     "@agentpages/mcp": "workspace:*",
