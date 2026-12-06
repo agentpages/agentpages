@@ -4,9 +4,16 @@
 
 ```ts
 
+import { Cancel } from '@agentpages/protocol';
 import { Document as Document_2 } from '@agentpages/protocol';
+import { EditorState } from 'prosemirror-state';
 import { Node as Node_2 } from 'prosemirror-model';
+import { Plugin as Plugin_2 } from 'prosemirror-state';
 import { Schema } from 'prosemirror-model';
+import { State } from '@agentpages/client';
+import { StateLimits } from '@agentpages/protocol';
+import { Timers } from '@agentpages/protocol';
+import { Transaction } from 'prosemirror-state';
 import { Transform } from 'prosemirror-transform';
 import { TreeNode } from '@agentpages/protocol';
 import { TypesPublishParams } from '@agentpages/protocol';
@@ -26,7 +33,49 @@ export type BlockNodeName = "paragraph" | "quote" | "heading" | "list-item" | "c
 export const blocksOf: (doc: Node_2) => Block[];
 
 // @public
+export const createDocSession: (ports: DocPorts) => DocSession;
+
+// @public
+export interface DocLimits extends StateLimits {
+    // (undocumented)
+    maxRequestBytes: number;
+}
+
+// @public
+export type DocNotice = "kept-yours" | "removed-by-other";
+
+// @public
 export const docOf: (blocks: readonly Stored[]) => Node_2;
+
+// @public (undocumented)
+export interface DocPorts {
+    ids: () => string;
+    // (undocumented)
+    limits: DocLimits;
+    plugins: readonly Plugin_2[];
+    random: () => number;
+    // (undocumented)
+    state: State;
+    // (undocumented)
+    timers: Timers;
+}
+
+// @public (undocumented)
+export interface DocSession {
+    close(): void;
+    dispatch(transaction: Transaction): void;
+    editor(): EditorState;
+    watch(listen: (editor: EditorState, status: DocStatus) => void): Cancel;
+}
+
+// @public (undocumented)
+export interface DocStatus {
+    current: boolean;
+    notice?: DocNotice;
+    readOnly: boolean;
+    refused: readonly string[];
+    saved: boolean;
+}
 
 // @public
 export const docType: (html: string) => Omit<TypesPublishParams, "opId" | "baseVersion">;

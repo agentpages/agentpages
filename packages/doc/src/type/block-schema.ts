@@ -1,5 +1,5 @@
 import type { JsonSchema } from "@agentpages/protocol";
-import { LEVELS, LINK_PATTERN, LISTS } from "../kinds.js";
+import { LEVELS, LINK_PATTERN, LISTS, MAX_INDEX_LENGTH } from "../kinds.js";
 
 type Fields = Record<string, JsonSchema>;
 
@@ -11,7 +11,7 @@ const object = (properties: Fields, required: string[]): JsonSchema => ({
 });
 
 const block = (kind: string, fields: Fields): JsonSchema => {
-  const properties = { parent: { type: ["string", "null"] }, index: { type: "string" }, kind: { const: kind }, ...fields };
+  const properties = { parent: { type: ["string", "null"] }, index: { type: "string", maxLength: MAX_INDEX_LENGTH }, kind: { const: kind }, ...fields };
   return object(properties, Object.keys(properties));
 };
 

@@ -1,6 +1,6 @@
 # @agentpages/doc
 
-The document type of the [agentpages protocol](../../spec/agentpages.md), and the model of its editor. The editor itself is not built yet.
+The document type of the [agentpages protocol](../../spec/agentpages.md), and the model of its editor. The editor itself is not built yet, but its session is.
 
 ## The type
 
@@ -31,8 +31,29 @@ settle(edit, { before, ids, random });
 const { put, removed } = editsBetween(before, edit.doc);
 ```
 
-- **Every edit is settled before its blocks are read.** `settle` adds steps that set attributes and nothing else, so it fits a ProseMirror plugin's `appendTransaction`.
+- **Every edit is settled before its blocks are read.** `settle` adds one step at most, which sets attributes of blocks and moves no position, so a cursor stays where it is. It fits a ProseMirror plugin's `appendTransaction`.
 - **Nothing is lost.** `docOf` throws when a document is not a block, or when the documents are not one tree. Compare documents with `editsBetween`, not nodes: deleting a block changes the parent of blocks whose nodes stay as they are.
 - **Reading is no edit.** Neighbouring spans with the same marks become one, which `editsBetween` does not count.
 - **As few blocks change as possible.** A block that moves is the only one to get a new index, unless siblings share one.
 - **A link cannot run script.** It starts with `https://`, `http://` or `mailto:`. The Store refuses a block with any other, and the editor's `schema` throws on one.
+
+## The session
+
+```ts
+const session = createDocSession({ state, limits: { ...capability.state, ...capability.limits }, timers, ids, random, plugins });
+const stop = session.watch((editor, status) => view.updateState(editor));
+session.dispatch(transaction);
+```
+
+`createDocSession` keeps a ProseMirror `EditorState` in step with the Store, while a person types and others write the same page. It has no DOM. It saves every 300 ms while there is something to save, one commit at a time, and a commit only once the last one is answered and has come back through the follower.
+
+The editor always shows a three-way merge: what the Store has, with what the person has not saved. A block's text and its place are merged each on their own.
+
+- **Both changed the text of a block:** the person's unsaved text stays, and they are told (`kept-yours`).
+- **One deleted a block, the other wrote in it:** the text outlives the deletion, whoever wrote it. A block that was only moved goes.
+- **A block's parent is gone, under the block itself, or too deep:** the block goes right after the nearest ancestor it can have.
+- **The Store deleted a block along with one the person deleted (TREE-5):** the session puts it back.
+- **Undo and redo** never delete a block that the person neither made nor deleted, or that another changed since.
+- **The cursor** stays at its place in its block, wherever that goes. The person is told when the block goes (`removed-by-other`).
+
+After a `Conflict` the session reads the Store again and commits again, at most five times in a row. After `Forbidden`, or once the view is torn down, it is read-only for good and keeps the person's text on the screen. For any other failure it sends half as much until it finds the block the Store refuses, sets that block aside in `status.refused`, and saves the others. It tries the block again when it changes and at every sync. Deletions wait until no block is refused.

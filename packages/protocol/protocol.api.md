@@ -579,6 +579,15 @@ export const indexBetween: (bounds: {
 }, random: () => number) => string;
 
 // @public
+export const indexesBetween: (bounds: {
+    after?: string | undefined;
+    before?: string | undefined;
+}, input: {
+    count: number;
+    random: () => number;
+}) => string[];
+
+// @public
 export interface InitializeParams {
     // (undocumented)
     appCapabilities: Empty;
@@ -1622,6 +1631,9 @@ export const UI_TEARDOWN = "ui/resource-teardown";
 
 // @public (undocumented)
 export type Underscored<Path extends string> = Path extends `${infer Head}/${infer Tail}` ? `${Head}_${Underscored<Tail>}` : Path;
+
+// @public (undocumented)
+export const utf8Length: (text: string) => number;
 
 // @public (undocumented)
 export const UUID_PATTERN: RegExp;

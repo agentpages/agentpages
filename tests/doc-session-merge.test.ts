@@ -1,12 +1,10 @@
-import type { Block } from "@agentpages/doc";
-import { schema } from "@agentpages/doc";
+import { type Block, schema } from "@agentpages/doc";
 import { AllSelection, TextSelection } from "prosemirror-state";
 import { expect, test } from "vitest";
 import { paragraph } from "./support/doc.ts";
 import {
-  accept, type Bench, blockIn, cursor, editBlock, land, pasteAfter, reading, removeBlock, SAVE_MS, saved, saving, setDepth, shown, typeIn, write, type Written,
+  accept, type Bench, blockIn, cursor, editBlock, land, pasteAfter, reading, removeBlock, SAVE_MS, saved, saving, setDepth, shown, typeIn, undone, write, type Written,
 } from "./support/doc-session.ts";
-import { undo } from "prosemirror-history";
 
 const A = paragraph("a", [null, "a1"]);
 const B = paragraph("b", [null, "a2"]);
@@ -128,7 +126,7 @@ test("what the person undoes while it is being saved stays undone", async () => 
   const bench = reading([A, B]);
   typeIn(bench, ["a", "!"]);
   saving(bench);
-  undo(bench.session.editor(), bench.session.dispatch);
+  undone(bench);
   land(bench);
   await accept(bench);
 
@@ -140,7 +138,7 @@ test("a block that comes back while its deletion is being saved stays", async ()
   const bench = reading([A, B]);
   removeBlock(bench, "b");
   saving(bench);
-  undo(bench.session.editor(), bench.session.dispatch);
+  undone(bench);
   land(bench);
   await accept(bench);
 
@@ -165,7 +163,7 @@ test("part of a commit that another wrote is not the commit", () => {
   typeIn(bench, ["a", "!"]);
   typeIn(bench, ["b", "!"]);
   saving(bench);
-  undo(bench.session.editor(), bench.session.dispatch);
+  undone(bench);
   write(bench, saying(A, "a!"));
 
   expect(shown(bench)[0]).toBe("a: a!");
@@ -178,15 +176,15 @@ const putCursor = ({ session }: Bench, [anchor, head]: [number, number]): void =
 
 const WORDS = [saying(A, "first"), saying(B, "second"), C];
 
-test.each<[string, Written[], string]>([
-  ["another block is written in", [saying(A, "much longer than it was")], "b@3"],
-  ["a block comes before it", [paragraph("0", [null, "a"])], "b@3"],
-  ["a block before it goes", ["a"], "b@3"],
-  ["its block moves", [movedTo(saying(B, "second"), [null, "A"])], "b@3"],
-  ["every block before and after it changes", [saying(A, "x"), saying(C, "x")], "b@3"],
-  ["its block is written in", [saying(B, "another")], "b@3"],
-  ["its block becomes too short", [saying(B, "x")], "b@1"],
-])("the cursor stays in its place when %s", (_what, written, expected) => {
+test.each<[string, { written: Written[]; expected: string }]>([
+  ["another block is written in", { written: [saying(A, "much longer than it was")], expected: "b@3" }],
+  ["a block comes before it", { written: [paragraph("0", [null, "a"])], expected: "b@3" }],
+  ["a block before it goes", { written: ["a"], expected: "b@3" }],
+  ["its block moves", { written: [movedTo(saying(B, "second"), [null, "A"])], expected: "b@3" }],
+  ["every block before and after it changes", { written: [saying(A, "x"), saying(C, "x")], expected: "b@3" }],
+  ["its block is written in", { written: [saying(B, "another")], expected: "b@3" }],
+  ["its block becomes too short", { written: [saying(B, "x")], expected: "b@1" }],
+])("the cursor stays in its place when %s", (_what, { written, expected }) => {
   const bench = reading(WORDS);
   putCursor(bench, [11, 11]);
   const was = cursor(bench);

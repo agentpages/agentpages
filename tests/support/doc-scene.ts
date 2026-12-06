@@ -1,10 +1,10 @@
 import { blocksOf, docOf, schema, type Stored } from "@agentpages/doc";
 import * as fc from "fast-check";
-import { redo, undo } from "prosemirror-history";
 import type { Node } from "prosemirror-model";
 import { type EditorState, TextSelection } from "prosemirror-state";
 import { asked, type Asked, before, edited } from "./doc.ts";
 import { arrive, type LiveDoc, liveDoc, rest, type Way } from "./live-doc.ts";
+import { redone, undone } from "./doc-session.ts";
 import { inTurn } from "./store.ts";
 
 /**
@@ -40,6 +40,12 @@ const blockOf = (mark: string): string | undefined => mark.split(" ")[0];
 
 const lost = (was: Set<string>, now: Set<string>): string[] => [...was].filter((one) => !now.has(one));
 
+const remember = (into: Set<string>, found: string[]): void => {
+  found.forEach((one) => {
+    into.add(one);
+  });
+};
+
 const forget = (from: { delete: (one: string) => boolean }, gone: string[]): void => {
   gone.forEach((one) => {
     from.delete(one);
@@ -57,7 +63,7 @@ const noteEdit = (scene: Scene, [was, now]: [Node, Node]): void => {
   const changed = [...texts].filter(([id, text]) => old.get(id) !== text).map(([id]) => id);
   const unseen = [...scene.written].filter((mark) => changed.some((id) => id === blockOf(mark)) && !oldMarks.has(mark));
   forget(scene.typed, lost(marksIn(was, "p"), marksIn(now, "p")));
-  lost(marksIn(now, "p"), new Set([...marksIn(was, "p"), ...scene.taken])).forEach((mark) => scene.typed.add(mark));
+  remember(scene.typed, lost(marksIn(now, "p"), new Set([...marksIn(was, "p"), ...scene.taken])));
   forget(scene.written, [...lost(oldMarks, marksIn(now, "a")), ...unseen]);
   forget(scene.gone, changed);
 };
@@ -81,7 +87,9 @@ const type = (scene: Scene, at: number): void => {
 
 const edit = ({ session }: Scene, what: Asked): void => {
   const { tr, doc } = session.editor();
-  edited(doc, what).steps.forEach((step) => tr.step(step));
+  edited(doc, what).steps.forEach((step) => {
+    tr.step(step);
+  });
   session.dispatch(tr);
 };
 
@@ -91,10 +99,10 @@ const commit = async (scene: Scene, ops: object[]): Promise<boolean> => {
   const isTaken = await scene.write(ops);
   const now = docOf(await scene.read());
   const left = textsIn(now);
-  lost(marksIn(old, "p"), marksIn(now, "p")).forEach((mark) => scene.taken.add(mark));
+  remember(scene.taken, lost(marksIn(old, "p"), marksIn(now, "p")));
   forget(scene.typed, [...scene.taken]);
   forget(scene.written, lost(marksIn(old, "a"), marksIn(now, "a")));
-  if (scene.saved) [...textsIn(old).keys()].filter((id) => !left.has(id)).forEach((id) => scene.gone.add(id));
+  if (scene.saved) remember(scene.gone, [...textsIn(old).keys()].filter((id) => !left.has(id)));
   return isTaken;
 };
 
@@ -156,7 +164,7 @@ export type Happening =
   | { arrive: number }
   | { way: Way };
 
-const HISTORY = { undo, redo };
+const HISTORY = { undo: undone, redo: redone };
 
 const number = fc.nat({ max: 30 });
 
@@ -180,7 +188,7 @@ export const happenings: fc.Arbitrary<Happening[]> = fc.array(
 const editOf = (scene: Scene, happening: Happening): void => {
   if ("type" in happening) type(scene, happening.type);
   if ("edit" in happening) edit(scene, happening.edit);
-  if ("history" in happening) HISTORY[happening.history](scene.session.editor(), scene.session.dispatch);
+  if ("history" in happening) HISTORY[happening.history](scene);
 };
 
 const happen = async (scene: Scene, happening: Happening): Promise<void> => {

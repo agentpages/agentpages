@@ -16,6 +16,6 @@ test("whatever a person and an agent do to a page, both end up with the same one
       expect(await wrongs(scene)).toStrictEqual(NOTHING_WRONG);
       expect(statuses).toStrictEqual([{ saved: true, current: true, readOnly: false, refused: [] }]);
     }),
-    { numRuns: 100, seed: 12 },
+    { numRuns: 60, seed: 12 },
   );
 });

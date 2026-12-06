@@ -46,9 +46,7 @@ export const reshape = (edit: Transform, after: Node): void => {
     if (step.to > step.from || step.slice.size > 0) edit.step(step);
   }
   const now = edit.doc;
-  rowsOf(after).forEach((row, at) => {
-    place(edit, { ...row, node: now.child(at) });
-  });
+  place(edit, rowsOf(after).map((row, at) => Object.assign(row, { node: now.child(at) })));
 };
 
 /** A place in the text of a block, whatever is before the block. */

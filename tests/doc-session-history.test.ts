@@ -1,18 +1,9 @@
-import { redo, undo } from "prosemirror-history";
 import { expect, test } from "vitest";
 import { paragraph } from "./support/doc.ts";
-import { type Bench, editBlock, pasteAfter, reading, removeBlock, saved, shown, typeIn, write } from "./support/doc-session.ts";
+import { type Bench, editBlock, pasteAfter, reading, redone, removeBlock, saved, shown, typeIn, undone, write } from "./support/doc-session.ts";
 
 const A = paragraph("a", [null, "a1"]);
 const B = paragraph("b", [null, "a3"]);
-
-const undone = ({ session }: Bench): void => {
-  undo(session.editor(), session.dispatch);
-};
-
-const redone = ({ session }: Bench): void => {
-  redo(session.editor(), session.dispatch);
-};
 
 /** An index between two blocks that are next to each other. */
 const between = ({ session }: Bench, id: string): string => `${String(session.editor().doc.children.find(({ attrs }) => attrs.id === id)?.attrs.index)}V`;

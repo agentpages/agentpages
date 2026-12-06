@@ -150,8 +150,7 @@ test("what is typed before the page is read is saved once it is", async () => {
 });
 
 test("a save larger than a commit may be is made of several: parents before children, then deletions, children before parents", async () => {
-  const blocks = ["a", "b", "c", "d"].map((id, at) => paragraph(id, [["a", "b"][at - 1] ?? null, `a${String(at + 1)}`]));
-  const bench = reading(blocks, { maxOpsPerCommit: 2, maxTreeDepth: 9 });
+  const bench = reading([A, paragraph("b", ["a", "a1"]), paragraph("c", ["b", "a1"]), paragraph("d", [null, "a2"])], { maxOpsPerCommit: 2, maxTreeDepth: 9 });
   const was = shown(bench);
   ["c", "b", "a"].forEach((id) => {
     removeBlock(bench, id);
@@ -165,13 +164,15 @@ test("a save larger than a commit may be is made of several: parents before chil
   expect(await commits(bench)).toStrictEqual([["put new-1@0 x", "put new-2@0 y"], ["put new-3@0 z", "delete c@1"], ["delete b@1", "delete a@1"]]);
 });
 
+/** The ops of the first commit of a paste, where a request may have so many bytes. */
+const sentWith = (maxRequestBytes: number): Op[] => {
+  const bench = reading([A], { maxRequestBytes });
+  pasteAfter(bench, ["a", "x\u00E9", "y", "z"]);
+  saving(bench);
+  return bench.sent.flatMap(({ ops }) => ops);
+};
+
 test("a commit is no larger than a request may be, and always has an op", () => {
-  const sentWith = (maxRequestBytes: number): Op[] => {
-    const bench = reading([A], { maxRequestBytes });
-    pasteAfter(bench, ["a", "x\u00E9", "y", "z"]);
-    saving(bench);
-    return bench.sent.flatMap(({ ops }) => ops);
-  };
   const two = sentWith(1_000_000).slice(0, 2);
   const bytes = 4096 + two.reduce((sum, op) => sum + Buffer.byteLength(JSON.stringify(op)), 0);
 

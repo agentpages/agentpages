@@ -1,6 +1,7 @@
 import type { Fault, Follower, Outcome, State } from "@agentpages/client";
 import { type Block, blocksOf, createDocSession, type DocLimits, type DocPorts, type DocSession, type DocStatus, schema } from "@agentpages/doc";
 import { type Commit, type Document, type ErrorName, failure, type Op } from "@agentpages/protocol";
+import { redo, undo } from "prosemirror-history";
 import type { Node } from "prosemirror-model";
 import { TextSelection, type Transaction } from "prosemirror-state";
 import { counter, type ManualTimers, manualTimers } from "./bridge.ts";
@@ -215,6 +216,19 @@ export const setDepth = (bench: Bench, [id, depth]: [string, number]): void => {
 export const pasteAfter = (bench: Bench, [id, ...texts]: [string, ...string[]]): void => {
   editBlock([bench, id], ({ tr, pos, node }) =>
     tr.insert(pos + node.nodeSize, texts.map((text) => schema.node("paragraph", null, schema.text(text)))));
+};
+
+/** Undoes the last edit of the person's. */
+export const undone = ({ session }: Pick<Bench, "session">): void => {
+  undo(session.editor(), (transaction) => {
+    session.dispatch(transaction);
+  });
+};
+
+export const redone = ({ session }: Pick<Bench, "session">): void => {
+  redo(session.editor(), (transaction) => {
+    session.dispatch(transaction);
+  });
 };
 
 /** The cursor, as the id of its block and the place in it. */

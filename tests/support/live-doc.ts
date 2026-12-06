@@ -47,7 +47,7 @@ const overWay = async (way: LiveDoc["way"], ask: () => Promise<Answer>): Promise
 const PERSON = { kind: "viewer", subject: "vera" } as const;
 
 /** Waits until everything on its way between the page, its host and the Store arrived. */
-export const arrive = (times = 12): Promise<unknown> => inTurn(Array.from({ length: times }), settle);
+export const arrive = (times = 8): Promise<unknown> => inTurn(Array.from({ length: times }), settle);
 
 const agentOf = (target: World): Pick<LiveDoc, "read" | "write"> => {
   const opIds = counter();
@@ -89,7 +89,7 @@ export const same = (from: Node | readonly Stored[]): unknown => blocksOf("type"
 /** Lets the person's edits reach the Store, and the Store's changes the person. */
 export const rest = async ({ advance, way }: LiveDoc): Promise<void> => {
   way.now = "up";
-  await inTurn(Array.from({ length: 60 }), async () => {
+  await inTurn(Array.from({ length: 45 }), async () => {
     advance(1000);
     await arrive();
   });
