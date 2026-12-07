@@ -11,7 +11,7 @@ const duplicates = (items: string[]): string[] => items.filter((item, index) => 
 
 const specTags = tagsIn(read("spec/agentpages.md").split("## 1. Scope")[1] ?? "");
 const required = new Set(specTags);
-const tested = new Set(trackedFiles("*.test.ts").flatMap((file) => tagsIn(read(file))));
+const tested = new Set(trackedFiles("*.test.ts", "*.spec.ts").flatMap((file) => tagsIn(read(file))));
 const untested = new Set(read("spec/untested.txt").split("\n").filter((line) => line !== ""));
 
 const problems = [

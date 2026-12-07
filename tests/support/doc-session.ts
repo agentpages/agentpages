@@ -202,7 +202,7 @@ export const commits = async (bench: Bench): Promise<string[][]> => {
 export const saved = async (bench: Bench): Promise<string[]> => (await commits(bench)).flat();
 
 /** The blocks of the editor, each with its text, under its parent: `a: text`, `  b: text`. */
-export const shown = ({ session }: Bench): string[] =>
+export const shown = ({ session }: Pick<Bench, "session">): string[] =>
   session.editor().doc.children.map(({ attrs, textContent }) => `${"  ".repeat(Number(attrs.depth))}${String(attrs.id)}: ${textContent}`);
 
 export const blockIn = ({ session }: Bench, id: string): Block | undefined => blocksOf(session.editor().doc).find((block) => block.id === id);
@@ -216,7 +216,7 @@ interface At {
 }
 
 /** Makes an edit of the block `id`. */
-export const editBlock = ([{ session }, id]: [Bench, string], change: (at: At) => unknown): void => {
+export const editBlock = ([{ session }, id]: [Pick<Bench, "session">, string], change: (at: At) => unknown): void => {
   const { tr, doc } = session.editor();
   const pos = placeOf(doc, id);
   change({ tr, pos, node: doc.child(doc.resolve(pos).index()) });
@@ -224,7 +224,7 @@ export const editBlock = ([{ session }, id]: [Bench, string], change: (at: At) =
 };
 
 /** Types at the end of a block and leaves the cursor there. */
-export const typeIn = (bench: Bench, [id, text]: [string, string]): void => {
+export const typeIn = (bench: Pick<Bench, "session">, [id, text]: [string, string]): void => {
   editBlock([bench, id], ({ tr, pos, node }) => {
     const end = pos + 1 + node.content.size;
     tr.insert(end, schema.text(text)).setSelection(TextSelection.create(tr.doc, end + text.length));

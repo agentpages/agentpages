@@ -1,5 +1,5 @@
 {
-  "path": ["packages", "scripts", "tests"],
+  "path": ["packages", "scripts", "tests", "browser"],
   "format": ["typescript", "javascript"],
   "ignore": ["**/dist/**", "**/node_modules/**"],
   "minLines": 4,

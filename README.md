@@ -14,7 +14,7 @@ pnpm build
 pnpm start
 ```
 
-It prints two lines to use once each: a `claude mcp add …` command that connects Claude Code, and a sign-in link to open in the browser. Then ask the agent: "Publish a page on agentpages that says hello, and give me its link."
+It prints two lines to use once each: a `claude mcp add …` command that connects Claude Code, and a sign-in link to open in the browser. Then ask the agent: "Make a document on agentpages with a launch plan, and give me its link." Open the link and type while it works.
 
 `pnpm start --help` shows the flags. More in [packages/agentpages](packages/agentpages/README.md).
 

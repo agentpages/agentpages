@@ -2,6 +2,7 @@
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
     "types": ["node"],
+    "lib": ["ES2023", "DOM"],
     "allowImportingTsExtensions": true,
     "allowJs": true,
     "isolatedDeclarations": false,
@@ -10,6 +11,7 @@
   "include": [
     "scripts",
     "tests",
+    "browser",
     "*.config.ts",
     "packages/*/tsdown.config.ts",
     "packages/*/bin"

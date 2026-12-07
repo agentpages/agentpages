@@ -1,0 +1,154 @@
+import { expect, type Page } from "@playwright/test";
+import { openDoc, placeCaret, test } from "./support/test.ts";
+
+test("a sign-in link leaves no token in the address or in the browser", async ({ page, command }) => {
+  const kept = await page.evaluate(() => JSON.stringify(Object.entries(localStorage)));
+
+  expect(page.url()).toBe(`${command.origin}/signin`);
+  expect(kept).toContain("agentpages.session");
+  expect(kept).not.toContain(command.token);
+});
+
+/** What goes wrong in a page and its frames from now on. */
+const errorsOf = (page: Page): string[] => {
+  const errors: string[] = [];
+  page.on("pageerror", ({ message }) => errors.push(message));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  return errors;
+};
+
+test("what a person types reaches the agent, and stays after a reload", async ({ page, agent }) => {
+  const errors = errorsOf(page);
+  const doc = await agent.publish({ a1: "First" });
+  const editor = await openDoc(page, doc);
+  await placeCaret(editor.getByText("First"), 5);
+  await page.keyboard.type(" thing");
+  await page.keyboard.press("Enter");
+  await page.keyboard.type("Second");
+  await expect.poll(doc.read).toEqual(["paragraph: First thing", "paragraph: Second"]);
+  await page.reload();
+
+  await expect(editor.locator("p")).toHaveText(["First thing", "Second"]);
+  expect(errors).toEqual([]);
+});
+
+test("what an agent writes appears without a reload, and leaves the caret where it is", async ({ page, agent }) => {
+  const doc = await agent.publish({ a2: "First", a3: "Second" });
+  const editor = await openDoc(page, doc);
+  const loaded = await editor.evaluate(() => performance.timeOrigin);
+  await placeCaret(editor.getByText("Second"), 3);
+  await doc.write("a1", "From the agent");
+  await doc.write("a2", "First, by the agent");
+  await expect(editor.locator("p")).toHaveText(["From the agent", "First, by the agent", "Second"]);
+  await page.keyboard.type("-");
+
+  await expect(editor.locator("p")).toHaveText(["From the agent", "First, by the agent", "Sec-ond"]);
+  await expect.poll(doc.read).toContain("paragraph: Sec-ond");
+  expect(await editor.evaluate(() => performance.timeOrigin)).toBe(loaded);
+});
+
+test("a person undoes what they typed, and redoes it", async ({ page, agent }) => {
+  const doc = await agent.publish({ a1: "First" });
+  const editor = await openDoc(page, doc);
+  await placeCaret(editor.getByText("First"), 5);
+  await page.keyboard.type("!");
+  await expect.poll(doc.read).toEqual(["paragraph: First!"]);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect.poll(doc.read).toEqual(["paragraph: First"]);
+  await page.keyboard.press("ControlOrMeta+Shift+z");
+
+  await expect.poll(doc.read).toEqual(["paragraph: First!"]);
+});
+
+test("undo takes back what the person typed, and nothing the agent wrote meanwhile", async ({ page, agent }) => {
+  const doc = await agent.publish({ a1: "First", a2: "Second" });
+  const editor = await openDoc(page, doc);
+  await placeCaret(editor.getByText("First"), 5);
+  await page.keyboard.type("!");
+  await expect.poll(doc.read).toContain("paragraph: First!");
+  await doc.write("a2", "Second, by the agent");
+  await expect(editor.locator("p")).toHaveText(["First!", "Second, by the agent"]);
+  await page.keyboard.press("ControlOrMeta+z");
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(editor.locator("p")).toHaveText(["First", "Second, by the agent"]);
+
+  await expect.poll(doc.read).toEqual(["paragraph: First", "paragraph: Second, by the agent"]);
+});
+
+test("what a person types while the network is down is saved when it is back", async ({ page, agent, context }) => {
+  const doc = await agent.publish({ a1: "First" });
+  const editor = await openDoc(page, doc);
+  await placeCaret(editor.getByText("First"), 5);
+  const refused = page.waitForEvent("requestfailed", (request) => request.url().endsWith("/view"));
+  await context.setOffline(true);
+  await page.keyboard.type(" offline");
+  await refused;
+  await expect(page.getByText("Reconnecting…")).toBeVisible();
+  await expect(doc.read()).resolves.toEqual(["paragraph: First"]);
+  await context.setOffline(false);
+
+  await expect.poll(doc.read).toEqual(["paragraph: First offline"]);
+  await expect(page.getByText("Reconnecting…")).toBeHidden();
+  await expect(editor.locator("p")).toHaveText(["First offline"]);
+});
+
+const COPIED = `
+  <h2>Plan</h2>
+  <p>See <a href="https://example.com/">the site</a>, not <a href="javascript:alert(1)">the trap</a>.</p>
+  <ul><li>One<ul><li>Inner</li></ul></li><li>Two</li></ul>
+`;
+
+test("what a person copied from a web page is pasted as blocks, without a link that runs script", async ({ page, agent, context }) => {
+  const doc = await agent.publish();
+  const editor = await openDoc(page, doc);
+  const source = await context.newPage();
+  await source.setContent(COPIED);
+  await source.keyboard.press("ControlOrMeta+a");
+  await source.keyboard.press("ControlOrMeta+c");
+  await page.bringToFront();
+  const pasted = editor.evaluate(
+    () =>
+      new Promise((resolve) => {
+        document.addEventListener("paste", (event) => { resolve(event.clipboardData?.getData("text/html")); }, { capture: true });
+      }),
+  );
+  await editor.click();
+  await page.keyboard.press("ControlOrMeta+v");
+
+  expect(await pasted).toContain("javascript:alert(1)");
+  await expect.poll(doc.read).toEqual([
+    "heading: Plan",
+    "list-item: Inner < One",
+    "list-item: One",
+    "list-item: Two",
+    "paragraph: See the site, not the trap.",
+  ]);
+  const links = [...JSON.stringify(await doc.documents()).matchAll(/"link":"(?<link>[^"]*)"/gu)].map(([, link]) => link);
+  expect(links).toEqual(["https://example.com/"]);
+  await expect(editor.locator("a")).toHaveText(["the site"]);
+});
+
+test("a person comments with the keyboard alone, and the agent reads it", async ({ page, agent }) => {
+  const doc = await agent.publish({ a1: "First" });
+  const editor = await openDoc(page, doc);
+  const { keyboard } = page;
+  await keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Comments" })).toBeFocused();
+  await keyboard.press("Enter");
+  await expect(page.getByRole("complementary", { name: "Comments" })).toBeVisible();
+  await keyboard.press("Tab");
+  await expect(editor).toBeFocused();
+  await keyboard.press("Escape");
+  await keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Close" })).toBeFocused();
+  await keyboard.press("Tab");
+  await expect(page.getByRole("textbox", { name: "Add a comment" })).toBeFocused();
+  await keyboard.type("Is this right?");
+  await keyboard.press("Tab");
+  await keyboard.press("Enter");
+
+  await expect(page.getByRole("listitem").filter({ hasText: "Is this right?" }).first()).toBeVisible();
+  expect((await doc.threads()).flatMap(({ entries }) => entries.map(({ body }) => body))).toEqual(["Is this right?"]);
+});

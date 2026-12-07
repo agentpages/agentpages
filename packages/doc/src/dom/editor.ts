@@ -21,7 +21,7 @@ export const mountDocEditor = (element: Element, ports: Omit<DocPorts, "plugins"
   const view = new EditorView(element, { ...PROPS, state: session.editor(), dispatchTransaction });
   element.append(styles, line);
   const statusLine = createStatusLine(line, ports.timers);
-  const stopWatching = watchLeaving(session);
+  watchLeaving(session);
   let loaded = false;
   session.watch((editor, status) => {
     loaded ||= status.current;
@@ -32,7 +32,6 @@ export const mountDocEditor = (element: Element, ports: Omit<DocPorts, "plugins"
   return {
     ...session,
     close: () => {
-      stopWatching();
       session.close();
       statusLine.close();
       view.destroy();

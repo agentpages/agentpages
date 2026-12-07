@@ -1,32 +1,16 @@
-import type { Cancel } from "@agentpages/protocol";
 import type { DocSession } from "../session/types.js";
 
-/** Saves at once when the person leaves the page, and has the browser warn them of what is unsaved. */
-export const watchLeaving = (session: DocSession): Cancel => {
-  const listening = new AbortController();
-  const { signal } = listening;
-  let saved: boolean;
-  session.watch((_editor, status) => {
-    saved = status.saved;
-  });
+/**
+ * Saves at once when the person leaves the page. It starts at `beforeunload`, since what a frame posts later finds its
+ * host gone. A sandboxed frame cannot have the browser ask them to stay.
+ */
+export const watchLeaving = (session: DocSession): void => {
   const flush = (): void => {
     session.flush();
   };
   const flushHidden = (): void => {
     if (document.visibilityState === "hidden") flush();
   };
-  const warn = (event: Event): void => {
-    if (!saved) event.preventDefault();
-  };
-  const listeners: [EventTarget, string, (event: Event) => void][] = [
-    [document, "visibilitychange", flushHidden],
-    [window, "pagehide", flush],
-    [window, "beforeunload", warn],
-  ];
-  listeners.forEach(([target, name, listen]) => {
-    target.addEventListener(name, listen, { signal });
-  });
-  return () => {
-    listening.abort();
-  };
+  document.addEventListener("visibilitychange", flushHidden);
+  window.addEventListener("beforeunload", flush);
 };
