@@ -6,7 +6,6 @@ import { openData } from "./data.js";
 import type { Flags } from "./flags.js";
 import { logTo } from "./log.js";
 import type { CliProcess } from "./process.js";
-import { TYPES } from "./types.js";
 
 const clock: Clock = { now: () => Date.now() };
 
@@ -19,10 +18,10 @@ export interface Serving extends Omit<Flags, "help"> {
 export const serve = async (process: CliProcess, { port, data, ...folders }: Serving): Promise<void> => {
   const { origin } = new URL(`http://localhost:${port}`);
   const logger = logTo(process.stdout);
-  const assets = readAssets(folders.assets);
+  const browser = readAssets(folders.assets);
   const { secrets, storage } = openData(data, clock);
   try {
-    const app = await open({ storage, origin, secrets, clock, logger, assets, types: TYPES });
+    const app = await open({ storage, origin, secrets, clock, logger, ...browser });
     await attend(app, { process, logger, port, origin, data, token: secrets.token });
   } finally {
     storage.close();

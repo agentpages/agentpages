@@ -15,6 +15,7 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./view.html": "./dist/view.html",
     "./package.json": "./package.json"
   },
   "files": [
@@ -25,8 +26,15 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@agentpages/client": "workspace:^",
     "@agentpages/protocol": "workspace:^",
+    "prosemirror-commands": "^1.7.2",
+    "prosemirror-history": "^1.5.3",
+    "prosemirror-inputrules": "^1.7.0",
+    "prosemirror-keymap": "^1.2.3",
     "prosemirror-model": "^1.25.13",
-    "prosemirror-transform": "^1.12.8"
+    "prosemirror-state": "^1.4.4",
+    "prosemirror-transform": "^1.12.8",
+    "prosemirror-view": "^1.44.1"
   }
 }

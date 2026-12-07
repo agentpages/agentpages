@@ -6,7 +6,7 @@ export * from "./bridge/peer.js";
 export type * from "./bridge/ports.js";
 export * from "./bridge/schemas.js";
 export type * from "./bridge/types.js";
-export { fromBase64, isBase64, toBase64 } from "./common/bytes.js";
+export { fromBase64, isBase64, toBase64, utf8Length } from "./common/bytes.js";
 export * from "./common/constants.js";
 export * from "./common/patterns.js";
 export * from "./common/retries.js";

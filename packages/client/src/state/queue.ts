@@ -1,7 +1,7 @@
 import type { Cancel, Commit, Committed, Limits, StateCommitParams } from "@agentpages/protocol";
 import type { CallPage } from "../page/call.js";
 import type { Requests } from "../requests/ask.js";
-import { isRetryable, NOT_SENT, succeeded } from "../requests/outcomes.js";
+import { CLOSED, isRetryable, NOT_SENT, succeeded } from "../requests/outcomes.js";
 import type { Outcome } from "../requests/types.js";
 
 export interface Queueing {
@@ -38,7 +38,7 @@ const announce = (line: Line): void => {
   });
 };
 
-/** Commits that leave the front of the line: the first with its outcome, and those behind it as `not-sent` (REL-20, REL-34). */
+/** Commits that leave the front of the line: the first with its outcome, and those behind it as `not-sent` (REL-20, REL-34). A view that is taken down leaves none behind. */
 interface Leaving {
   left: Waiting[];
   outcome: Outcome<Commit>;
@@ -47,7 +47,7 @@ interface Leaving {
 const leave = (line: Line, { left, outcome }: Leaving): void => {
   line.waiting = line.waiting.slice(left.length);
   left.forEach((waiting, place) => {
-    waiting.settle(place === 0 ? outcome : NOT_SENT);
+    waiting.settle(place === 0 || outcome === CLOSED ? outcome : NOT_SENT);
   });
   announce(line);
 };

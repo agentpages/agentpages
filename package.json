@@ -43,6 +43,12 @@
       "limit": "15 kB"
     },
     {
+      "path": "packages/doc/dist/view.html",
+      "limit": "90 kB",
+      "disablePlugins": ["@size-limit/esbuild"],
+      "gzip": true
+    },
+    {
       "name": "protocol: METHODS and TOOLS only",
       "path": "packages/protocol/dist/index.js",
       "import": "{ METHODS, TOOLS }",
@@ -90,7 +96,9 @@
     "oxc-parser": "^0.160.0",
     "oxlint": "^1.95.0",
     "oxlint-tsgolint": "^7.0.2009",
+    "prosemirror-history": "^1.5.3",
     "prosemirror-model": "^1.25.13",
+    "prosemirror-state": "^1.4.4",
     "prosemirror-transform": "^1.12.8",
     "publint": "^0.3.25",
     "size-limit": "^14.3.0",

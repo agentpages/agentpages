@@ -75,7 +75,7 @@ export interface Command extends Running {
   data: string;
   /** The path of the database. */
   database: string;
-  /** Everything it logged, oldest first. */
+  /** Everything it logged since it listens, oldest first. */
   logged: () => unknown[];
 }
 
@@ -86,12 +86,16 @@ export interface Place {
   start: (onSaid?: Starting["onSaid"]) => Promise<Command>;
 }
 
+/** The view of a document. */
+export const DOC_VIEW = "<!doctype html><title>Document</title>";
+
 /** A folder of browser code, until the test is finished. */
 export const newFolder = (): string => {
   const folder = mkdtempSync(join(tmpdir(), "agentpages-cli-"));
   writeFileSync(join(folder, "shell.js"), ASSETS.shellJs);
   writeFileSync(join(folder, "shell.css"), ASSETS.shellCss);
   writeFileSync(join(folder, "signin.js"), ASSETS.signinJs);
+  writeFileSync(join(folder, "view.html"), DOC_VIEW);
   onTestFinished(() => {
     rmSync(folder, { recursive: true });
   });
@@ -116,7 +120,8 @@ export const newPlace = async (): Promise<Place> => {
         vi.useRealTimers();
         await stopped(command);
       });
-      const logged = (): unknown[] => command.output().split("\n").slice(0, -1).map((line): unknown => JSON.parse(line));
+      const starting = command.output().split("\n").length - 1;
+      const logged = (): unknown[] => command.output().split("\n").slice(starting, -1).map((line): unknown => JSON.parse(line));
       return { ...command, port, data, logged, database: join(data, "pages.sqlite") };
     },
   };

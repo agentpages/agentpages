@@ -32,6 +32,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@agentpages/doc": "workspace:^",
     "@agentpages/mcp": "workspace:^",
     "@agentpages/protocol": "workspace:^",
     "@agentpages/server": "workspace:^",

@@ -283,10 +283,15 @@ export const callEach = (target: World, requests: [string, unknown][]): Promise<
 export const inTurn = <T, R>(items: T[], each: (item: T) => Promise<R>): Promise<R[]> =>
   items.reduce<Promise<R[]>>(async (earlier, item) => [...(await earlier), await each(item)], Promise.resolve([]));
 
+/** Shares `PAGE` for writing, and returns its link. */
+export const share = async (target: World): Promise<string> => {
+  const shared = await call(target, ["pages_set_access", { opId: op(2), pageId: PAGE, access: "link-write" }]);
+  return resultOf(TOOL_SCHEMAS.pages_set_access.result, shared).url;
+};
+
 /** A Store with `PAGE` published by alice and shared for writing, and the link of the page. */
 export const sharedPage = async (options: WorldOptions = {}): Promise<{ target: World; url: string }> => {
   const target = world(options);
   await call(target, PUBLISHED);
-  const shared = await call(target, ["pages_set_access", { opId: op(2), pageId: PAGE, access: "link-write" }]);
-  return { target, url: resultOf(TOOL_SCHEMAS.pages_set_access.result, shared).url };
+  return { target, url: await share(target) };
 };

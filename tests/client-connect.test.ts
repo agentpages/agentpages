@@ -1,7 +1,7 @@
 import { indexBetween } from "@agentpages/client";
 import { type HostCapability, METHOD_NOT_FOUND, PING, UI_INITIALIZE, UI_INITIALIZED, UI_TEARDOWN } from "@agentpages/protocol";
 import { expect, test } from "vitest";
-import { admit, AT_REST, CAPABILITY, connected, failed, FEATURES, initialized, later, NOT_SENT, opening, restAfterEnd } from "./support/client.ts";
+import { admit, AT_REST, CAPABILITY, connected, failed, FEATURES, initialized, later, CLOSED, opening, restAfterEnd } from "./support/client.ts";
 
 const { state, identity, files } = FEATURES;
 const NO_FEATURES: HostCapability = { version: CAPABILITY.version, limits: CAPABILITY.limits };
@@ -97,7 +97,7 @@ test.each<[string, unknown]>([
   const after = await client.identity?.get();
 
   expect(answer).toStrictEqual({ jsonrpc: "2.0", id: "host-1", result: {} });
-  expect([await got, after]).toStrictEqual([NOT_SENT, NOT_SENT]);
+  expect([await got, after]).toStrictEqual([CLOSED, CLOSED]);
   expect(await restAfterEnd(made)).toStrictEqual(AT_REST);
 });
 

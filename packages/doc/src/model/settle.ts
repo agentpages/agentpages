@@ -1,7 +1,7 @@
 import type { Node } from "prosemirror-model";
 import type { Transform } from "prosemirror-transform";
 import { newIndexes } from "./order.js";
-import { groupedBy, nested, type NestedRow, type Row, rowsOf } from "./outline.js";
+import { groupedBy, nested, type NestedRow, parentsIn, type Row, rowsOf } from "./outline.js";
 import { PlaceStep, type Placing } from "./place-step.js";
 
 export interface Settling {
@@ -24,7 +24,7 @@ const identified = (rows: Row[], { before, ids }: Settling): Row[] => {
 };
 
 const sorted = (rows: NestedRow[], { before, random }: Settling): NestedRow[] => {
-  const parents = new Map(nested(rowsOf(before)).map(({ id, parent }) => [id, parent]));
+  const parents = parentsIn(before);
   const stayed = ({ id, parent }: NestedRow): boolean => parents.get(id) === parent;
   const indexes = new Map([...groupedBy(rows, ({ parent }) => parent).values()].flatMap((siblings) => newIndexes(siblings, { stayed, random })));
   return rows.map((row) => ({ ...row, index: indexes.get(row) ?? row.index }));
@@ -35,12 +35,17 @@ const placingsOf = ({ node, pos, id, depth, index }: Row): Placing[] => {
   return changed.length === 0 ? [] : [{ pos, attrs: Object.fromEntries(changed) }];
 };
 
+/** Gives every block of an edit the id, depth and index of its row. */
+export const place = (edit: Transform, rows: Row[]): void => {
+  const placings = rows.flatMap(placingsOf);
+  if (placings.length > 0) edit.step(new PlaceStep(placings));
+};
+
 /**
  * Ends an edit of a document: gives every new block an id and an index, one of two blocks with the same id another
  * one, every block a depth it can have, and a new index to the blocks that no longer sort where they are. Nothing
  * else changes. It adds one step at most, which moves no position.
  */
 export const settle = (edit: Transform, settling: Settling): void => {
-  const placings = sorted(nested(identified(rowsOf(edit.doc), settling)), settling).flatMap(placingsOf);
-  if (placings.length > 0) edit.step(new PlaceStep(placings));
+  place(edit, sorted(nested(identified(rowsOf(edit.doc), settling)), settling));
 };

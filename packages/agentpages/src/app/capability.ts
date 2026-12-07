@@ -4,7 +4,7 @@ import type { HostCapability } from "@agentpages/protocol";
 export const CAPABILITY: Omit<HostCapability, "version"> = {
   limits: {
     requestTimeoutMs: 30_000,
-    syncIntervalMs: 30_000,
+    syncIntervalMs: 5000,
     exportTimeoutMs: 30_000,
     maxHtmlBytes: 1_048_576,
     maxSchemaBytes: 65_536,

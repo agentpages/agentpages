@@ -1636,6 +1636,9 @@ export const UI_TEARDOWN = "ui/resource-teardown";
 export type Underscored<Path extends string> = Path extends `${infer Head}/${infer Tail}` ? `${Head}_${Underscored<Tail>}` : Path;
 
 // @public (undocumented)
+export const utf8Length: (text: string) => number;
+
+// @public (undocumented)
 export const UUID_PATTERN: RegExp;
 
 // @public

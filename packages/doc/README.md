@@ -1,6 +1,6 @@
 # @agentpages/doc
 
-The document type of the [agentpages protocol](../../spec/agentpages.md), and the model of its editor. The editor itself is not built yet.
+The document type of the [agentpages protocol](../../spec/agentpages.md), and its editor.
 
 ## The type
 
@@ -36,3 +36,38 @@ const { put, removed } = editsBetween(before, edit.doc);
 - **Reading is no edit.** Neighbouring spans with the same marks become one, which `editsBetween` does not count.
 - **As few blocks change as possible.** A block that moves is the only one to get a new index, unless siblings share one.
 - **A link cannot run script.** It starts with `https://`, `http://` or `mailto:`. The Store refuses a block with any other, and the editor's `schema` throws on one.
+
+## The session
+
+```ts
+const session = createDocSession({ state, limits: { ...capability.state, ...capability.limits }, timers, ids, random, plugins });
+const stop = session.watch((editor, status) => view.updateState(editor));
+session.dispatch(transaction);
+```
+
+`createDocSession` keeps a ProseMirror `EditorState` in step with the Store, while a person types and others write the same page. It has no DOM. It saves every 300 ms while there is something to save, or at once on `flush()`, one commit at a time, and a commit only once the last one is answered and has come back through the follower.
+
+The editor always shows a three-way merge: what the Store has, with what the person has not saved. A block's text and its place are merged each on their own.
+
+- **Both changed the text of a block:** the person's unsaved text stays, and they are told (`kept-yours`).
+- **One deleted a block, the other wrote in it:** the text outlives the deletion, whoever wrote it. A block that was only moved goes.
+- **A block's parent is gone, under the block itself, or too deep:** the block goes right after the nearest ancestor it can have.
+- **The Store deleted a block along with one the person deleted (TREE-5):** the session puts it back when its own commit comes back to it.
+- **Undo and redo** leave every block alone that another changed or deleted after the edit they are about, and never delete a block that the person neither made nor deleted.
+- **The cursor** stays at its place in its block, wherever that goes. The person is told when the block goes (`removed-by-other`).
+
+After a `Conflict` the session reads the Store again and commits again, at most five times in a row. After `Forbidden`, `NotFound` or `Unauthenticated`, or once the view is torn down, it is read-only for good and keeps the person's text on the screen. When it still does not know whether a commit was made, it waits for the next sync. For any other failure it sends half as much until it finds the block the Store refuses, sets that block aside in `status.refused`, and saves the others. It tries the block again when it changes and at every sync. Deletions wait until no block is refused.
+
+## The editor
+
+```ts
+const session = mountDocEditor(element, { state, limits, timers, ids, random });
+```
+
+`mountDocEditor` makes a session and fills an element with an editor of it and a status line. `mountDocView` does so once the [client](../client/README.md) is connected. The build puts that, with [view.css](browser/view.css), into the one file `@agentpages/doc/view.html`, the `html` of `docType`. It loads nothing and runs under the default policy of MCP Apps.
+
+- **Keys.** Tab and Shift-Tab nest blocks. Enter on an empty list item, or after an empty line at the end of code, leaves it. Backspace at the start of a block makes it a paragraph. Escape leaves the editor, so that Tab goes on.
+- **Markdown.** `#`, `##`, `###`, `-`, `*`, `1.` and `>` with a space, three backticks and three dashes, at the start of a paragraph. Backspace right after takes it back.
+- **Pasting.** ProseMirror's parser reads the HTML, with rules of its own in [parser.ts](src/dom/paste/parser.ts). It cannot tell the cells of a table apart, and does not collapse the spaces of a page, so [html.ts](src/dom/paste/html.ts) does that first. An address is pasted as a link.
+- **Leaving.** The editor saves at once when the page is hidden, and has the browser warn a person who leaves with text unsaved.
+- **Lists.** Blocks are siblings on the screen, so [depths.ts](src/dom/depths.ts) makes the CSS that indents and counts them.

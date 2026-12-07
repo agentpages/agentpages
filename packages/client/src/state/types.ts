@@ -14,8 +14,11 @@ import type { Outcome } from "../requests/types.js";
 export interface Follower {
   /** Every followed document, after the first list and after a resync (REL-16). Replaces the page's copy. */
   reset(documents: Document[]): void;
-  /** One commit, once, in `seq` order (STATE-22). `changes` holds only followed collections and unseen revisions. */
-  apply(commit: Commit): void;
+  /**
+   * One commit, once, in `seq` order (STATE-22). `changes` holds only followed collections and unseen revisions.
+   * `isOwn` says whether this client made it.
+   */
+  apply(commit: Commit, isOwn: boolean): void;
   /** Called after every sync: false from an interruption until `commits` next succeeds (REL-15), and once when the view is torn down. */
   current(current: boolean): void;
 }
