@@ -1,17 +1,21 @@
 import { diffArrays } from "diff";
 import { Fragment, type Node } from "prosemirror-model";
 import { hashOf } from "../model/hash.js";
-import { type Block, depthOf, endOf, isKind, withAttrs } from "../model/places.js";
+import { type Block, depthOf, endOf, isKind, isTable, withAttrs } from "../model/places.js";
 import type { LetterRange, Splice } from "./change.js";
+import { tableSucceeding } from "./tables/successor.js";
 
 const hashes = (nodes: readonly Node[]): string[] => nodes.map((node) => hashOf([node]));
 
 /** An item that went on with a list still does, whatever number is written before it. */
 const goesOn = (node: Node, was: Node): boolean => isKind(node, "ordered") && isKind(was, "ordered") && was.attrs.start === null;
 
+/** A table written in the place of a table keeps what it can of it. */
+const succeeded = (node: Node, was: Node | undefined): Node => (was !== undefined && isTable(node) && isTable(was) ? tableSucceeding(node, was) : node);
+
 const namedAs = (node: Node, was: Node | undefined): Node => {
   const id: unknown = node.attrs.id ?? was?.attrs.id ?? null;
-  return withAttrs(node, was !== undefined && goesOn(node, was) ? { id, start: null } : { id });
+  return withAttrs(succeeded(node, was), was !== undefined && goesOn(node, was) ? { id, start: null } : { id });
 };
 
 /** New blocks with the ids of those they replace: the same blocks first, and then one by one what is between them. */

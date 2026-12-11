@@ -135,3 +135,17 @@ describe("rows and columns as an agent changes them", () => {
     expect(refused(doc, { op: "move", target: { blocks: [String(doc.child(0).attrs.id)] }, at: cells(2, 2), side: "after" }).code).toBe("wrong_target");
   });
 });
+
+describe("a table written anew as Markdown", () => {
+  const styled = done(doc, { op: "set", target: cells(2, 1), colspan: 2 }, { op: "set", target: cells(undefined, 3), width: 120 }, { op: "set", target: cells(3), color: "green" }).doc;
+
+  test("[PROSE-24] keeps its merged cells, fills and widths when its shape stays", () => {
+    const now = done(styled, { op: "replace", target: { blocks: [tableId] }, content: { markdown: "| Item | Owner | Due |\n|---|:-:|--:|\n| Ship it |  | Fri |\n| Test | Bob | Mon |" }, force: true });
+    expect([read(now.doc), now.notices]).toStrictEqual([expect.stringContaining("(col 3: width=120) (row 3: color=green) (row 2 col 1: colspan=2)\n| Item | Owner | Due |\n|---|:-:|--:|\n| Ship it |  | Fri |"), []]);
+  });
+
+  test("[PROSE-8] says what it could not keep", () => {
+    const now = done(styled, { op: "replace", target: { blocks: [tableId] }, content: { markdown: "| Item | Owner |\n|---|---|\n| Ship | Ann |" }, force: true });
+    expect(now.notices).toStrictEqual([expect.stringMatching(/^This dropped \(col 3: width=120\), \(row 3: color=green\), \(row 2 col 1: colspan=2\)/u)]);
+  });
+});

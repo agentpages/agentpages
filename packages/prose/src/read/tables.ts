@@ -44,10 +44,15 @@ const columnsIn = (grid: Grid): Look[] =>
     return widths.concat(aside.map(({ row, node }) => ({ of: `row ${String(row + 1)} ${of}`, value: `align=${String(node.attrs.align ?? "left")}` })));
   });
 
+const looksIn = (grid: Grid): Look[] => [...columnsIn(grid), ...colorsIn(grid), ...spansIn(grid)];
+
+/** Each thing that a pipe table does not say of a table, apart, as `(row 2 col 1: colspan=2)`. */
+export const lookLines = (table: Node): string[] => looksIn(gridOf(table)).map(({ of, value }) => `(${of}: ${value})`);
+
 /** What a pipe table does not say of a table: the widths, colours and merged cells in it, as `set` takes them. */
 export const tableLooks = (table: Node): string[] => {
   const grid = gridOf(table);
   const looks = new Map<string, string[]>();
-  for (const { of, value } of [...columnsIn(grid), ...colorsIn(grid), ...spansIn(grid)]) looks.set(of, [...(looks.get(of) ?? []), value]);
+  for (const { of, value } of looksIn(grid)) looks.set(of, [...(looks.get(of) ?? []), value]);
   return [...looks].map(([of, values]) => `(${of}: ${values.join(", ")})`);
 };
