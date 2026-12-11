@@ -1,0 +1,173 @@
+import { edit, type EditOp, hashOf, printMarkdown, schema, type Target } from "@agentpages/prose";
+import { expect, test } from "vitest";
+import { bare, blockTo, deleted, hash, left, PLAN, planWith, rewordedTo, shapes, tiny, without } from "./support/prose-plan.ts";
+import { containing, counting, docFrom, done, matching, refused } from "./support/prose.ts";
+
+test("what is inserted beside something stays beside what replaces it", () => {
+  const adds = (["before", "after"] as const).map((side): EditOp => ({ op: "insert", at: { blocks: ["a8"] }, side, content: { markdown: side } }));
+  const replace = blockTo("a8", { markdown: "x\n\ny" });
+  const remove: EditOp = { op: "delete", target: { blocks: ["a8"] }, force: true };
+
+  expect(left(replace, ...adds)).toStrictEqual(planWith(8, 1, "before", "x", "y", "after"));
+  expect(left(...adds, replace)).toStrictEqual(planWith(8, 1, "before", "x", "y", "after"));
+  expect(left(remove, ...adds.toReversed())).toStrictEqual(planWith(8, 1, "before", "after"));
+});
+
+test("ops are done at once, on the document as it was", () => {
+  expect(shapes(done(docFrom("a b"), rewordedTo("a", "b"), rewordedTo("b", "a")).doc)).toStrictEqual(["b a"]);
+  expect(shapes(done(docFrom("a a"), ...[1, 2].map((nth): EditOp => ({ op: "replace", target: { find: "a", nth }, content: { text: "Small" } }))).doc)).toStrictEqual(["Small Small"]);
+  expect(left({ op: "delete", target: { blocks: ["a0", "a10"] }, force: true }, tiny)).toStrictEqual(planWith(8, 1, "Small").slice(1, -1));
+});
+
+test("words are deleted with a space of theirs", () => {
+  expect(without("a b c", "b")).toStrictEqual(["a c"]);
+  expect(without("a b c", "a")).toStrictEqual(["b c"]);
+  expect(without("a b c", "c")).toStrictEqual(["a b"]);
+  expect(without("a b.", "b")).toStrictEqual(["a."]);
+  expect(without("a b, c", "b")).toStrictEqual(["a, c"]);
+  expect(without("abc", "b")).toStrictEqual(["ac"]);
+  expect(without("a bc", "b")).toStrictEqual(["a c"]);
+  expect(without("ab c", "b")).toStrictEqual(["a c"]);
+  expect(without("ab.", "b")).toStrictEqual(["a."]);
+  expect(without("ab, c d", "b")).toStrictEqual(["a, c d"]);
+  expect(without("x\n\na b", "a")).toStrictEqual(["x", "b"]);
+  expect(done(docFrom("a b c"), { op: "delete", target: { find: "c" } })).toMatchObject({ doc: docFrom("a b"), notices: [] });
+  expect(without("a b. c", "b. c")).toStrictEqual(["a"]);
+});
+
+test("words that are all of a block go with the block, and with nothing under it", () => {
+  expect(left({ op: "delete", target: { find: "Tiny" } })).toStrictEqual(planWith(8, 1));
+  expect(left({ op: "delete", target: { find: "Book the room" } })).toStrictEqual(planWith(2, 1));
+});
+
+test("blocks are deleted with what they hold", () => {
+  const { doc, text } = done(PLAN, { op: "delete", target: { blocks: ["a8", "a2"] }, ifHash: [hash(2, 3), hash(8)] });
+
+  expect(shapes(doc)).toStrictEqual(planWith(8, 1).toSpliced(2, 2));
+  expect(text).toBe("@gone a2\n@gone a3\n@gone a8");
+  expect(shapes(done(PLAN, { op: "delete", target: { blocks: ["a3", "a2"] }, force: true }).doc)).toStrictEqual(planWith(2, 2));
+  expect(left({ op: "delete", target: { root: true }, ifHash: hashOf(PLAN.children) })).toStrictEqual([]);
+});
+
+test.each<EditOp>([
+  { op: "replace", target: { blocks: ["a6"] }, content: { markdown: "Filled" } },
+  { op: "delete", target: { blocks: ["a6"] } },
+  { op: "insert", at: { blocks: ["a8"] }, side: "after", content: { markdown: "x" } },
+])("a pending block needs no guard", (op) => {
+  expect(done(PLAN, op).notices).toStrictEqual([]);
+});
+
+test("an empty paragraph needs no guard, but any other empty block does", () => {
+  const doc = schema.node("doc", null, [schema.nodes.textblock.create({ id: "e" }), schema.nodes.textblock.create({ id: "q", kind: "quote" })]);
+
+  expect(shapes(done(doc, { op: "delete", target: { blocks: ["e"] } }).doc)).toStrictEqual([">"]);
+  expect(refused(doc, { op: "delete", target: { blocks: ["q"] } }).code).toBe("guard_missing");
+  expect(refused(doc, { op: "delete", target: { blocks: ["e", "q"] } }).code).toBe("guard_missing");
+  expect(refused(doc, { op: "delete", target: { root: true } }).code).toBe("guard_missing");
+  expect(shapes(done(schema.node("doc", null, [doc.child(0)]), { op: "replace", target: { root: true }, content: { markdown: "x" } }).doc)).toStrictEqual(["x"]);
+  expect(shapes(done(schema.node("doc"), { op: "replace", target: { root: true }, content: { markdown: "x" } }).doc)).toStrictEqual(["x"]);
+});
+
+test("a whole block that changed since it was read is refused, with what it is now", () => {
+  expect(refused(PLAN, deleted("00000000"))).toStrictEqual({
+    error: "Conflict",
+    code: "guard_mismatch",
+    opIndex: 0,
+    message: `It changed since you read it. If what is there now may go, send ifHash: "${hash(8)}".`,
+    current: `@a8 ${hash(8)}\nTiny`,
+  });
+  expect(refused(PLAN, deleted([])).code).toBe("guard_mismatch");
+  expect(refused(PLAN, { op: "delete", target: { blocks: ["a8", "a1"] }, ifHash: [hash(8)] }).code).toBe("guard_mismatch");
+  expect(refused(PLAN, { op: "delete", target: { blocks: ["a2"] }, ifHash: hash(2) })).toMatchObject({ code: "guard_mismatch" });
+  expect(refused(PLAN, { op: "replace", target: { root: true }, content: { markdown: "" }, ifHash: hash(8) }).code).toBe("guard_mismatch");
+});
+
+test("a refusal is never long", () => {
+  const long = docFrom("word ".repeat(1000));
+  const { current } = refused(long, { op: "delete", target: { blocks: ["a0"] } });
+
+  expect(current).toHaveLength(736);
+  expect(current).toMatch(/…\n\(cut: read the block for the rest\)$/u);
+  expect(refused(docFrom("a".repeat(687)), { op: "delete", target: { blocks: ["a0"] } }).current).toMatch(/a$/u);
+});
+
+test("an edit says which blocks are new, changed or gone, and what each has now", () => {
+  const { text } = done(PLAN, { op: "insert", at: { blocks: ["a3"] }, side: "end", content: { markdown: "- deep" } }, tiny, { op: "delete", target: { blocks: ["a6"] } });
+
+  expect(bare(text)).toMatch(/^@a2 - Book the room\n@a3 {3}- Ask Ana\n@[a-z]\w{4} {5}- deep\n@a8 Small\n@gone a6$/u);
+});
+
+test("an edit that changes nothing says so", () => {
+  expect(done(PLAN, { op: "insert", at: { root: true }, side: "end", content: { markdown: "" } })).toMatchObject({ text: "", notices: ["Nothing changed."] });
+  expect(done(PLAN).notices).toStrictEqual(["Nothing changed."]);
+});
+
+test("what Markdown cannot say is a notice, once", () => {
+  const add: EditOp = { op: "insert", at: { root: true }, side: "end", content: { markdown: "<u>" } };
+  const inItem: EditOp = { op: "insert", at: { blocks: ["a2"] }, side: "end", content: { markdown: "<u>" } };
+
+  expect(done(PLAN, add, inItem).notices).toStrictEqual(["Not supported, so this is plain text: <u>"]);
+  expect(done(PLAN, inItem).notices).toHaveLength(1);
+  expect(done(schema.node("doc"), add).notices).toHaveLength(1);
+  expect(done(PLAN, { op: "replace", target: { find: "Tiny" }, content: { markdown: "<u>" } }).notices).toHaveLength(1);
+  expect(done(PLAN, { op: "replace", target: { find: "Tiny" }, content: { markdown: "# <u>" } }).notices).toHaveLength(1);
+  expect(done(PLAN, { op: "replace", target: { blocks: ["a6"] }, content: { markdown: "<u>" } }).notices).toHaveLength(1);
+  expect(done(PLAN, { op: "replace", target: { root: true }, force: true, content: { markdown: "**<u>**" } }).notices).toHaveLength(1);
+});
+
+test("a defect is not a refusal", () => {
+  const broken: EditOp = {
+    op: "delete",
+    get target(): Target {
+      throw new TypeError("broken");
+    },
+  };
+
+  expect(() => edit(PLAN, { ops: [broken], random: counting() })).toThrow(TypeError);
+});
+
+/** A document and some ops on its blocks. */
+
+/** What an edit leaves: what there was, when it was refused for ops on the same thing. */
+
+test("a document can be written as Markdown and put in another", () => {
+  expect(printMarkdown(done(schema.node("doc"), { op: "insert", at: { root: true }, side: "start", content: { markdown: printMarkdown(PLAN.children) } }).doc.children)).toBe(
+    printMarkdown(PLAN.children),
+  );
+});
+
+test.each<[EditOp, EditOp]>([
+  [tiny, tiny],
+  [tiny, { op: "delete", target: { blocks: ["a8"] }, force: true }],
+  [{ op: "delete", target: { blocks: ["a8"] }, force: true }, tiny],
+  [{ op: "delete", target: { root: true }, force: true }, tiny],
+  [{ op: "insert", at: { find: "Tin" }, side: "after", content: { text: "x" } }, tiny],
+  [{ op: "delete", target: { blocks: ["a1", "a8"] }, force: true }, tiny],
+  [tiny, { op: "delete", target: { blocks: ["a1", "a8"] }, force: true }],
+])("ops on the same thing are refused", (first, second) => {
+  expect(refused(PLAN, { op: "insert", at: { root: true }, side: "start", content: { text: "x" } }, first, second)).toStrictEqual({
+    error: "InvalidParams",
+    code: "overlap",
+    opIndex: 2,
+    message: "Ops 1 and 2 change the same words or blocks. Make them one op.",
+  });
+});
+
+test("either every op is done or none", () => {
+  expect(refused(PLAN, tiny, { op: "delete", target: { find: "nowhere" } })).toMatchObject({ code: "find_none", opIndex: 1 });
+});
+
+test("a whole block that is changed without a guard is refused, with what to send", () => {
+  expect(refused(PLAN, tiny, { op: "delete", target: { blocks: ["a2"] } })).toStrictEqual({
+    error: "InvalidParams",
+    code: "guard_missing",
+    opIndex: 1,
+    message: `Whole blocks need a guard. If what is there now may go, send ifHash: "${hash(2, 3)}".`,
+    current: `@a2 ${hash(2, 3)}\n- Book the room\n@a3 ${hash(3)}\n  - Ask Ana`,
+  });
+  expect(refused(PLAN, { op: "delete", target: { blocks: ["a8", "a2"] }, force: false }).message).toContain(`send ifHash: ["${hash(2, 3)}","${hash(8)}"].`);
+  expect(refused(PLAN, { op: "replace", target: { root: true }, content: { markdown: "x" } })).toMatchObject({
+    message: containing(`send ifHash: "${hashOf(PLAN.children)}".`),
+    current: matching(/^@a0 [0-9a-f]{8}\n# Launch plan\n@a1 /u),
+  });
+});

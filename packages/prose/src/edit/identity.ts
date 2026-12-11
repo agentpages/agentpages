@@ -1,0 +1,39 @@
+import { diffArrays } from "diff";
+import { Fragment, type Node } from "prosemirror-model";
+import { hashOf } from "../model/hash.js";
+import { type Block, depthOf, endOf, withAttrs } from "../model/places.js";
+import type { Range, Splice } from "./change.js";
+
+const hashes = (nodes: readonly Node[]): string[] => nodes.map((node) => hashOf([node]));
+
+const namedAs = (node: Node, was: Node | undefined): Node => {
+  const id: unknown = was?.attrs.id ?? null;
+  return withAttrs(node, { id });
+};
+
+/** New blocks with the ids of those they replace: the same blocks first, and then one by one what is between them. */
+const asSuccessors = (was: readonly Node[], now: readonly Node[]): Node[] => {
+  const all: Node[] = [];
+  let [wasAt, nowAt] = [0, 0];
+  let gone: Node[] = [];
+  for (const { count, added, removed } of diffArrays(hashes(was), hashes(now))) {
+    if (added) {
+      const before = gone;
+      all.push(...now.slice(nowAt, nowAt + count).map((node, at) => namedAs(node, before[at])));
+    } else if (!removed) all.push(...was.slice(wasAt, wasAt + count));
+    gone = removed ? was.slice(wasAt, wasAt + count) : [];
+    wasAt += added ? 0 : count;
+    nowAt += removed ? 0 : count;
+  }
+  return all;
+};
+
+export const deeper = (nodes: readonly Node[], by: number): Node[] => nodes.map((node) => withAttrs(node, { depth: depthOf(node) + by }));
+
+export const rangeOf = (blocks: readonly Block[]): Range => ({ from: Math.min(...blocks.map(({ pos }) => pos)), to: Math.max(...blocks.map(endOf)) });
+
+/** New blocks in the place of some that follow each other. */
+export const succeeding = (was: readonly Block[], nodes: readonly Node[]): Splice => ({
+  ...rangeOf(was),
+  content: Fragment.from(asSuccessors(was.map(({ node }) => node), nodes)),
+});

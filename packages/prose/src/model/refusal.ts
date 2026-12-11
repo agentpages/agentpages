@@ -1,0 +1,51 @@
+import type { ErrorName } from "@agentpages/protocol";
+
+/** What was wrong with an edit or a read. */
+export type RefusalCode = "guard_mismatch" | "find_none" | "block_gone" | "guard_missing" | "find_repeats" | "not_inline" | "blocks_apart" | "overlap";
+
+type RefusalError = Extract<ErrorName, "Conflict" | "InvalidParams">;
+
+const ERRORS: Record<RefusalCode, RefusalError> = {
+  guard_mismatch: "Conflict",
+  find_none: "Conflict",
+  block_gone: "Conflict",
+  guard_missing: "InvalidParams",
+  find_repeats: "InvalidParams",
+  not_inline: "InvalidParams",
+  blocks_apart: "InvalidParams",
+  overlap: "InvalidParams",
+};
+
+/** Why nothing was done, and what is needed to do it. */
+export interface Refusal {
+  error: RefusalError;
+  code: RefusalCode;
+  message: string;
+  /** What the document has now, where that helps: lines as a read returns them. */
+  current?: string;
+  /** The op that was refused. */
+  opIndex?: number;
+}
+
+const MAX_CURRENT = 700;
+
+const shortened = (text: string): string => (text.length <= MAX_CURRENT ? text : `${text.slice(0, MAX_CURRENT)}…\n(cut: read the block for the rest)`);
+
+export class Refused extends Error {
+  readonly refusal: Refusal;
+
+  constructor(code: RefusalCode, { message, current }: { message: string; current?: string }) {
+    super(message);
+    this.refusal = { error: ERRORS[code], code, message, ...(current === undefined ? {} : { current: shortened(current) }) };
+  }
+}
+
+/** What a function returns, or the refusal it throws. */
+export const orRefusal = <T>(run: () => T): T | { refusal: Refusal } => {
+  try {
+    return run();
+  } catch (error) {
+    if (error instanceof Refused) return { refusal: error.refusal };
+    throw error;
+  }
+};

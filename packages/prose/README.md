@@ -1,0 +1,50 @@
+# @agentpages/prose
+
+The document model of [agentpages](../../README.md), as functions on a plain [ProseMirror](https://prosemirror.net) document. It knows no engine, Store or DOM.
+
+```ts
+import { edit, read, repairIds, schema } from "@agentpages/prose";
+
+read(doc, { kind: "outline" });
+const result = edit(doc, { ops: [{ op: "replace", target: { find: "Friday" }, content: { text: "Monday" } }], random: Math.random });
+if ("transform" in result) save(result.transform, result.text, result.notices);
+else refuse(result.refusal);
+```
+
+## The document
+
+[schema.ts](src/model/schema.ts) is a flat list of blocks, valid in any order and at any depth. The deeper blocks right after an item or a quote are in it. Every block has an `id`; `repairIds(transform, random)` gives one to each block that lacks it, and another one to a block that repeats it. `h`, the hash of a block, covers the block and everything it holds. `hashOf(doc.children)` is the hash of a document.
+
+## Markdown
+
+`parseMarkdown(markdown)` never fails. What a document cannot hold becomes plain text and is named in `notices`. It differs from CommonMark on purpose: nothing is code for being indented, nothing is a heading for being underlined, and a list two spaces to the right of a number is in that item. `printMarkdown(blocks)` escapes only what would be read back as something else.
+
+| Component | Markdown |
+|---|---|
+| Headings, paragraphs, quotes, dividers, code, links | CommonMark |
+| Tasks, strike, bare addresses | GFM |
+| Line break | `\` at the end of a line, or `<br>` |
+| Pending block | `::pending[Risks: what could slip]` |
+
+## Reading
+
+`read(doc, view)` returns `text`. Before each block comes `@<id> <h>`.
+
+| View | Returns |
+|---|---|
+| `outline` | `@root <h>`, and then one short line a block |
+| `document` | The same with every block in full |
+| `block` | One block and what it holds, or the section of a heading |
+| `search` | One line a hit, numbered for `nth` |
+
+## Editing
+
+`edit(doc, { ops, random })` returns one `transform` for all ops, the changed blocks as lines, and notices of what was lost; or a `refusal`, and nothing is done.
+
+- **Targets are in the document as it was before the first op.** An op that changes what another one changes is refused (`overlap`). Inserts in one place land in the order of their ops.
+- **`find` is forgiving.** It looks for the words as they are, then whatever the case, spaces and quotation marks, then read as Markdown. When it takes the last, a replacement `text` is read as Markdown too.
+- **`text` goes in line, `markdown` goes in blocks.** Inserted next to quoted words, `text` joins them and `markdown` comes before or after their block. In a replace, Markdown that is only words goes in line too.
+- **A whole block holds what is under it.** Replacing or deleting an item takes its deeper items along. `end` of an item is the end of what it holds, and of a heading the end of its section.
+- **Ids last.** A block that replaces another one takes its id.
+
+The codes of a refusal are in [refusal.ts](src/model/refusal.ts).

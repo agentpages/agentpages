@@ -1,0 +1,54 @@
+import type { Node } from "prosemirror-model";
+import { hashIn, hashOf } from "../model/hash.js";
+import { type Block, blocksOf, depthOf, idOf, isKind } from "../model/places.js";
+import { schema } from "../model/schema.js";
+import { cut } from "../model/text.js";
+import { printMarkdown } from "../markdown/print.js";
+
+const SHORT = 48;
+
+const markerOf = (node: Node): string => {
+  if (isKind(node, "heading")) return `${"#".repeat(Number(node.attrs.level))} `;
+  if (isKind(node, "check")) return node.attrs.checked === true ? "- [x] " : "- [ ] ";
+  if (isKind(node, "code")) return `\`\`\`${cut(String(node.attrs.language), SHORT)} `;
+  const markers: Record<string, string> = { bullet: "- ", ordered: "1. ", quote: "> " };
+  return markers[String(node.attrs.kind)] ?? "";
+};
+
+const wordsOf = (node: Node): string => {
+  if (node.type === schema.nodes.divider) return "---";
+  if (node.type === schema.nodes.pending) return `::pending[${cut(String(node.attrs.intent), SHORT)}]`;
+  return markerOf(node) + cut(node.textContent, SHORT);
+};
+
+export const headOf = (blocks: readonly Block[], block: Block): string => `@${idOf(block.node)} ${hashIn(blocks, block)}`;
+
+const indentOf = ({ node }: Block): string => "  ".repeat(depthOf(node));
+
+/** A block in one line: its id, its hash and how it starts. */
+export const lineIn =
+  (blocks: readonly Block[]) =>
+  (block: Block): string =>
+    `${headOf(blocks, block)} ${indentOf(block)}${wordsOf(block.node)}`.trimEnd();
+
+const bodyOf = (block: Block): string[] => {
+  const markdown = printMarkdown([block.node]);
+  return markdown === "" ? [] : markdown.split("\n").map((line) => `${indentOf(block)}${line}`.trimEnd());
+};
+
+/** Blocks in full: before each one, a line with its id and hash. */
+export const viewIn = (blocks: readonly Block[], shown: readonly Block[]): string =>
+  shown.flatMap((block) => [headOf(blocks, block), ...bodyOf(block)]).join("\n");
+
+export const rootLine = (doc: Node): string => `@root ${hashOf(doc.children)}`;
+
+const hashesIn = (blocks: readonly Block[]): Map<string, string> => new Map(blocks.map((block) => [idOf(block.node), hashIn(blocks, block)]));
+
+/** The blocks that an edit made, changed or removed, a line each. */
+export const changeLines = (before: Node, after: Node): string => {
+  const was = hashesIn(blocksOf(before));
+  const blocks = blocksOf(after);
+  const now = hashesIn(blocks);
+  const changed = blocks.filter(({ node }) => was.get(idOf(node)) !== now.get(idOf(node)));
+  return [...changed.map(lineIn(blocks)), ...[...was.keys()].filter((id) => !now.has(id)).map((id) => `@gone ${id}`)].join("\n");
+};
