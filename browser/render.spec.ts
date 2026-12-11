@@ -183,11 +183,11 @@ test("[RENDER-19] a document of an agent is drawn with its content", async ({ ph
   });
 });
 
-/** Every process of a render that goes on until its deadline, once it has its browser. */
+/** Every process of a render that goes on until its deadline, once the page is open in its browser. */
 const rendering = async (command: Command, photographer: Photographer): Promise<{ pids: number[]; outcome: Promise<unknown> }> => {
   const pageId = await photographer.publish("<script>setInterval(() => fetch(\"/\" + Math.random()), 100)</script>");
   const outcome = photographer.render(pageId).then(({ error }) => error, String);
-  await expect.poll(() => below(command.pid).length).toBeGreaterThan(3);
+  await expect.poll(command.log).toContain('"route":"frame","status":200');
   return { pids: below(command.pid), outcome };
 };
 
