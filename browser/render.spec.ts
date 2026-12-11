@@ -2,9 +2,10 @@ import { expect, test as base } from "@playwright/test";
 import { createSocket } from "node:dgram";
 import { once } from "node:events";
 import { createServer } from "node:net";
+import { networkInterfaces } from "node:os";
 import { agentOn } from "./support/agent.ts";
 import { type Command, startCommand } from "./support/command.ts";
-import { alive, below } from "./support/processes.ts";
+import { alive, below, isConfined } from "./support/processes.ts";
 import { type Photographer, photographerOn, sizeOf } from "./support/render.ts";
 
 interface Fixtures {
@@ -85,56 +86,74 @@ test("[RENDER-19] [RENDER-21] a page in a render is in the sandbox of a host, an
   expect(said).toEqual([" | SecurityError | SecurityError | "]);
 });
 
-const listening = async (): Promise<{ port: number; heard: () => number; close: () => void }> => {
-  let count = 0;
+/** An address of this computer that is not a loopback one. */
+const LAN = Object.values(networkInterfaces())
+  .flat()
+  .find((one) => one?.family === "IPv4" && !one.internal)?.address;
+
+interface Heard {
+  port: number;
+  connections: () => number;
+  datagrams: () => number;
+  close: () => void;
+}
+
+/** Listens on every address of this computer, over TCP and over UDP at one port. */
+const listening = async (): Promise<Heard> => {
+  const heard = { connections: 0, datagrams: 0 };
   const server = createServer((socket) => {
-    count += 1;
+    heard.connections += 1;
     socket.destroy();
-  }).listen(0, "127.0.0.1");
+  }).listen(0, "0.0.0.0");
   await once(server, "listening");
   const address = server.address();
   const port = typeof address === "string" ? 0 : Number(address?.port);
-  const datagrams = createSocket("udp4", () => {
-    count += 1;
-  }).bind(port, "127.0.0.1");
-  await once(datagrams, "listening");
+  const udp = createSocket("udp4", () => {
+    heard.datagrams += 1;
+  }).bind(port, "0.0.0.0");
+  await once(udp, "listening");
   return {
     port,
-    heard: () => count,
+    connections: () => heard.connections,
+    datagrams: () => heard.datagrams,
     close: () => {
       server.close();
-      datagrams.close();
+      udp.close();
     },
   };
 };
 
-const reaching = (port: number): string => `
-  <link rel="preconnect" href="http://127.0.0.1:${port}"><link rel="dns-prefetch" href="http://127.0.0.1:${port}">
-  <img src="http://127.0.0.1:${port}/image"><script src="http://127.0.0.1:${port}/script"></script>
-  <link rel="stylesheet" href="http://127.0.0.1:${port}/style"><iframe src="http://127.0.0.1:${port}/frame"></iframe>
+const reaching = (here: string): string => `
+  <link rel="preconnect" href="http://${here}"><link rel="dns-prefetch" href="http://${here}">
+  <img src="http://${here}/image"><script src="http://${here}/script"></script>
+  <link rel="stylesheet" href="http://${here}/style"><iframe src="http://${here}/frame"></iframe>
   <script>
-    fetch("http://127.0.0.1:${port}/fetch").catch(() => {});
+    fetch("http://${here}/fetch").catch(() => {});
     fetch("http://169.254.169.254/latest/meta-data/").catch(() => {});
-    new WebSocket("ws://127.0.0.1:${port}/socket");
-    const peer = new RTCPeerConnection({ iceServers: [{ urls: ["stun:127.0.0.1:${port}", "stun:127.0.0.1:${port}?transport=tcp"] }, { urls: ["turn:127.0.0.1:${port}?transport=udp", "turn:127.0.0.1:${port}?transport=tcp"], username: "a", credential: "b" }] });
+    new WebSocket("ws://${here}/socket");
+    const peer = new RTCPeerConnection({ iceServers: [{ urls: "stun:${here}" }, { urls: ["turn:${here}?transport=udp", "turn:${here}?transport=tcp"], username: "a", credential: "b" }] });
     peer.createDataChannel("a");
     peer.createOffer().then((offer) => peer.setLocalDescription(offer));
   </script>`;
 
-test("[RENDER-22] a page whose policy lets it reach this computer reaches it in a browser and not in a render", async ({ photographer, page }) => {
-  const { port, heard, close } = await listening();
-  const here = `http://127.0.0.1:${port}`;
-  const csp = { resourceDomains: [here], frameDomains: [here], connectDomains: [here, `ws://127.0.0.1:${port}`, "http://169.254.169.254"] };
-  const { failed, result } = await photographer.render(await photographer.publish(reaching(port), csp));
-  const inRender = heard();
-  await page.setContent(reaching(port));
-  await expect.poll(heard).toBeGreaterThan(0);
-  close();
+["127.0.0.1", LAN].forEach((address) => {
+  test(`[RENDER-22] a page whose policy lets it reach ${address === LAN ? "this computer on its network" : "this computer"} does so in a browser and not in a render`, async ({ photographer, page }) => {
+    test.skip(address === undefined, "This computer is on no network.");
+    const { port, connections, datagrams, close } = await listening();
+    const here = `${address}:${port}`;
+    const csp = { resourceDomains: [`http://${here}`], frameDomains: [`http://${here}`], connectDomains: [`http://${here}`, `ws://${here}`, "http://169.254.169.254"] };
+    const { failed, result } = await photographer.render(await photographer.publish(reaching(here), csp));
+    const inRender = [connections(), datagrams()];
+    await page.setContent(reaching(here));
+    await expect.poll(connections).toBeGreaterThan(0);
+    await expect.poll(datagrams).toBeGreaterThan(0);
+    close();
 
-  expect(inRender).toBe(0);
-  expect(result?.settled).toBe(true);
-  expect(new Set(failed.map(({ reason }) => reason))).toEqual(new Set(["network"]));
-  expect(failed.map(({ url }) => url)).toEqual(expect.arrayContaining([...["image", "script", "style", "fetch", "frame"].map((path) => `${here}/${path}`), "http://169.254.169.254/latest/meta-data/"]));
+    expect(inRender).toEqual([0, 0]);
+    expect(result?.settled).toBe(true);
+    expect(new Set(failed.map(({ reason }) => reason))).toEqual(new Set(["network"]));
+    expect(failed.map(({ url }) => url)).toEqual(expect.arrayContaining([...["image", "script", "style", "fetch", "frame"].map((path) => `http://${here}/${path}`), "http://169.254.169.254/latest/meta-data/"]));
+  });
 });
 
 const REMEMBERS = `<script>
@@ -170,6 +189,7 @@ test("[RENDER-19] a document of an agent is drawn with its content", async ({ ph
 [
   { what: "hangs", html: "<script>setTimeout(() => { for (;;); }, 100)</script>" },
   { what: "fills the memory", html: "<script>const all = []; for (;;) all.push(new Array(1e7).fill(1));</script>" },
+  { what: "fills memory outside its heap", html: '<script>const all = []; setInterval(() => { all.push(crypto.getRandomValues(new Uint8Array(65536)).buffer, new Uint8Array(1e8).fill(all.length % 255 + 1)); fetch("/" + all.length); }, 20)</script>' },
   { what: "writes half a gigabyte to the console", html: '<script>console.error("x".repeat(2 ** 29 - 100))</script>' },
 ].forEach(({ what, html }) => {
   test(`[RENDER-17] a page that ${what} is beyond the limit, and stops neither the server nor the next render`, async ({ photographer, command }) => {
@@ -213,4 +233,29 @@ test("the process of a render that is killed takes its browser with it, and leav
   await expect.poll(() => alive(pids)).toEqual([]);
   expect(await outcome).toBe("LimitExceeded");
   expect((await photographer.render(await photographer.publish("<h1>Good</h1>"))).result?.settled).toBe(true);
+});
+
+test("[RENDER-19] the processes that run a page are in the sandbox of Chromium, as they are not in a browser without one", async ({ photographer, command, page }) => {
+  await page.goto("about:blank");
+  const { pids } = await rendering(command, photographer);
+
+  const confined = alive(below(process.pid)).filter((pid) => isConfined(pid));
+
+  expect(confined.filter((pid) => pids.includes(pid))).not.toEqual([]);
+  expect(confined.filter((pid) => !below(command.pid).includes(pid))).toEqual([]);
+});
+
+test("[RENDER-23] a page in a render starts no service worker", async ({ photographer }) => {
+  const registers = "<script>navigator.serviceWorker.register('/worker.js').then((worker) => console.error(String(worker)), (error) => console.error('tried: ' + error.name))</script>";
+  const { said } = await photographer.render(await photographer.publish(registers));
+
+  expect(said).toEqual(["undefined"]);
+});
+
+test("[RENDER-3] a computer whose folder for temporary files cannot be used has a server, without pictures, that says why", async () => {
+  const command = await startCommand("no-folder", { TMPDIR: "/no/such/folder", TEMP: "/no/such/folder" });
+  await command.stop();
+
+  expect(command.said).toMatch(/Pictures: off\. The browser does not start: Error: ENOENT.*\/no\/such\/folder/u);
+  expect(command.log()).toContain('"source":"browser","cause":"Error: ENOENT');
 });

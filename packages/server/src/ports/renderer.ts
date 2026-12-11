@@ -23,6 +23,9 @@ export type Rendered = { kind: "picture"; picture: Picture } | { kind: "busy"; r
 
 export interface Renderer {
   readonly limits: RenderLimits;
-  /** Opens a page in a browser as a viewer who may only read it. A rejection means that the browser failed. */
-  render(job: RenderJob): Promise<Rendered>;
+  /**
+   * Opens a page in a browser as a viewer who may only read it. It calls `begin` once, when the turn of the render has
+   * come. A rejection means that `begin` rejected or that the browser failed.
+   */
+  render(begin: () => Promise<RenderJob>): Promise<Rendered>;
 }

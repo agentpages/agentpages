@@ -12,10 +12,13 @@ export interface FakeProcess extends RenderProcess {
   got: unknown[];
   say: (report: Report) => void;
   end: (how?: "exit" | "error") => void;
+  /** How much memory it has, or why that cannot be told. */
+  uses: (memory: number | Error) => void;
 }
 
-/** A process that ends on these signals. */
-export const fakeProcess = (heeded: Signal[] = ["SIGTERM", "SIGKILL"]): FakeProcess => {
+/** A process that ends on these signals, and that wrote this as an error. */
+export const fakeProcess = (heeded: Signal[] = ["SIGTERM", "SIGKILL"], complaint = ""): FakeProcess => {
+  const state: { memory: number | Error } = { memory: 0 };
   const events = new Readable();
   const got: unknown[] = [];
   const end = (how: "exit" | "error" = "exit"): void => {
@@ -28,6 +31,11 @@ export const fakeProcess = (heeded: Signal[] = ["SIGTERM", "SIGKILL"]): FakeProc
     say: (report) => {
       events.emit("message", report);
     },
+    uses: (memory) => {
+      state.memory = memory;
+    },
+    complaint: () => complaint,
+    memory: () => (typeof state.memory === "number" ? Promise.resolve(state.memory) : Promise.reject(state.memory)),
     send: (task: Task) => got.push(task),
     kill: (signal: Signal) => {
       got.push(signal);
@@ -39,6 +47,8 @@ export const fakeProcess = (heeded: Signal[] = ["SIGTERM", "SIGKILL"]): FakeProc
 export const LIMITS = { maxWidth: 1568, maxHeight: 1568, settleTimeoutMs: 10_000 };
 
 export const JOB: RenderJob = { pageId: "page", url: "https://pages.test/p/page/secret", version: 3, viewport: { width: 800, height: 600 }, theme: "dark", y: 40 };
+
+export const begin = (): Promise<RenderJob> => Promise.resolve(JOB);
 
 export interface Rendering {
   renderer: ClosableRenderer;
@@ -72,7 +82,7 @@ interface Begun {
 /** A render whose process runs. */
 export const begun = async (heeded?: Signal[]): Promise<Begun> => {
   const rendering = renderingWith(heeded);
-  const rendered = rendering.renderer.render(JOB).catch(String);
+  const rendered = rendering.renderer.render(begin).catch(String);
   await pass();
   const child = current(rendering);
   const gotAfter = async (ms: number): Promise<unknown[]> => {

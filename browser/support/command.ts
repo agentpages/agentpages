@@ -14,6 +14,8 @@ export interface Command extends Deployment {
   pid: number;
   /** The link that signs a browser in. */
   signin: string;
+  /** What it told a person when it started. */
+  said: string;
   /** The log since the command started, one JSON object a line. */
   log: () => string;
   stop: () => Promise<void>;
@@ -35,19 +37,21 @@ const printedBy = (child: ChildProcess): Promise<RegExpExecArray> =>
     });
   });
 
-/** Runs the built command on a free port, with a new data directory whose name starts with `name`. */
-export const startCommand = async (name: string): Promise<Command> => {
+/** Runs the built command on a free port, with a new data directory whose name starts with `name`. What it is given of the environment can be changed. */
+export const startCommand = async (name: string, environment: NodeJS.ProcessEnv = {}): Promise<Command> => {
   const [port, data] = [await freePort(), mkdtempSync(join(tmpdir(), `agentpages-${name}-`))];
-  const child = spawn(process.execPath, [BIN, "--port", String(port), "--data", data], { stdio: ["ignore", "pipe", "pipe"] });
+  const child = spawn(process.execPath, [BIN, "--port", String(port), "--data", data], { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ...environment } });
   let logged = "";
   child.stdout.on("data", (text) => {
     logged += String(text);
   });
-  const [signin, token = ""] = await printedBy(child);
+  const printed = await printedBy(child);
+  const [signin, token = ""] = printed;
   return {
     pid: Number(child.pid),
     origin: `http://localhost:${port}`,
     signin: signin.trim(),
+    said: printed.input,
     token,
     log: () => logged,
     stop: async () => {

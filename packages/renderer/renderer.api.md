@@ -50,8 +50,10 @@ export interface RendererOptions extends Pick<Renderer, "limits"> {
 
 // @public
 export interface RenderProcess {
+    complaint(): string;
     // (undocumented)
     kill(signal: "SIGTERM" | "SIGKILL"): unknown;
+    memory(): Promise<number>;
     // (undocumented)
     on(event: "message", heard: (report: Report_2) => void): unknown;
     // (undocumented)
@@ -72,9 +74,6 @@ type Report_2 = {
 export { Report_2 as Report }
 
 // @public
-export const runs: (child: RenderProcess) => Promise<boolean>;
-
-// @public
 export const startProxy: (network: Network) => Promise<Server>;
 
 // Warning: (ae-forgotten-export) The symbol "Taking" needs to be exported by the entry point index.d.ts
@@ -88,6 +87,9 @@ export interface Task extends Pick<RenderJob, "viewport" | "theme" | "y"> {
     // (undocumented)
     settleTimeoutMs: number;
 }
+
+// @public
+export const treeMemory: (table: string, pid: number) => number;
 
 // @public (undocumented)
 export interface Watch {
@@ -121,6 +123,9 @@ export interface WatchedPage {
 
 // @public
 export const watchPage: (page: WatchedPage) => Watch;
+
+// @public
+export const whyNot: (child: RenderProcess) => Promise<string | undefined>;
 
 // (No @packageDocumentation comment for this package)
 

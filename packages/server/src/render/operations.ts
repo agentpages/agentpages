@@ -15,7 +15,7 @@ interface Beginning {
 }
 
 const REFUSALS: Record<"overrun" | "failed", Refusal> = {
-  overrun: { error: "LimitExceeded", message: "The page kept the browser busy, so no picture of it could be taken. Change the page, and render it again." },
+  overrun: { error: "LimitExceeded", message: "The page took too long or too much memory, so no picture of it could be taken. Change the page, and render it again." },
   failed: { error: "Unavailable", message: "The browser failed. Repeat the request." },
 };
 
@@ -32,6 +32,11 @@ const resultOf = ({ job, seq }: Beginning, rendered: Rendered | { kind: "failed"
   return { ...ok({ version: job.version, seq, image: { mimeType, ...job.viewport }, ...shown }), image: { mimeType, data: png } };
 };
 
+const jobOf = (found: Outcome<Beginning>): RenderJob => {
+  if (!found.ok) throw new Error("The page is gone.");
+  return found.value.job;
+};
+
 const pagesRender = (renderer: Renderer): Handler<RenderInput, RenderResult, Agent> =>
   slowQuery<RenderInput, Page, Beginning, RenderResult, Agent>(TOOL_SCHEMAS.pages_render, {
     target: existingPage(NEED.read),
@@ -40,7 +45,16 @@ const pagesRender = (renderer: Renderer): Handler<RenderInput, RenderResult, Age
       const seq = await seqOf(tx, pageScope(info.pageId));
       return ok({ job: { ...RENDER_DEFAULTS, ...params, url: info.url, version: info.version }, seq });
     },
-    after: async (beginning) => resultOf(beginning, await renderer.render(beginning.job).catch(failed)),
+    after: async (asked, again) => {
+      const turn: { found: Promise<Outcome<Beginning>> } = { found: Promise.resolve(ok(asked)) };
+      const begin = async (): Promise<RenderJob> => {
+        turn.found = again();
+        return jobOf(await turn.found);
+      };
+      const rendered = await renderer.render(begin).catch(failed);
+      const found = await turn.found;
+      return found.ok ? resultOf(found.value, rendered) : found;
+    },
   });
 
 export type RenderToolHandlers = {

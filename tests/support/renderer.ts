@@ -18,9 +18,9 @@ export const rendererOf = (answer: Picture | Exclude<Rendered, { kind: "picture"
   };
   const renderer: Renderer = {
     limits: { maxWidth: 1400, maxHeight: 900, settleTimeoutMs: 10_000 },
-    render: (job) => {
-      jobs.push(job);
-      return Promise.resolve().then(rendered);
+    render: async (begin) => {
+      jobs.push(await begin());
+      return rendered();
     },
   };
   return { renderer, jobs };

@@ -9,10 +9,11 @@ import { ask } from "./support/sockets.ts";
 import { PAGE, publishing } from "./support/store.ts";
 
 test.each([
-  [true, "on"],
-  [false, "off. Install the browser, about 100 MB: pnpm exec playwright install --only-shell chromium"],
-])("a command that listens says where, how to connect an agent and a browser, and whether pictures are on: %s", async (browser, pictures) => {
-  const { start } = await newPlace(browser);
+  ["on", undefined],
+  ["off. Install the browser, about 100 MB: pnpm exec playwright install --only-shell chromium", "browserType.launch: Executable doesn't exist at /there"],
+  ["off. The browser does not start: No usable sandbox!", "No usable sandbox!"],
+])("a command that listens says where, how to connect an agent and a browser, and whether pictures are on: %s", async (pictures, complaint) => {
+  const { start } = await newPlace(complaint);
   const command = await start();
   const origin = `http://localhost:${command.port}`;
   const token = tokenOf(command);
@@ -78,16 +79,20 @@ test.each([
   await expect(ask({ port, path: `/assets/${name}` })).resolves.toStrictEqual({ status: 200, text });
 });
 
-test.each([true, false])("[RENDER-3] an agent can take pictures exactly when a browser runs on the computer: %s", async (browser) => {
-  const { start } = await newPlace(browser);
-  const client = await clientOf(await start());
-  const { tools } = await client.listTools();
+test.each<[boolean, string | undefined, unknown[]]>([
+  [true, undefined, []],
+  [false, "No usable sandbox!", [{ at: expect.stringMatching(/Z$/u) as unknown, source: "browser", cause: "No usable sandbox!" }]],
+])("[RENDER-3] an agent can take pictures exactly when a browser runs on the computer, and the log says why none does: %s", async (able, ...[complaint, problems]) => {
+  const { start } = await newPlace(complaint);
+  const command = await start();
+  const { tools } = await (await clientOf(command)).listTools();
 
-  expect(tools.some(({ name }) => name === "pages_render")).toBe(browser);
+  expect(tools.some(({ name }) => name === "pages_render")).toBe(able);
+  expect(command.output().split("\n").filter((line) => line.includes('"browser"')).map((line): unknown => JSON.parse(line))).toStrictEqual(problems);
 });
 
 test("each picture is taken by a browser of its own, which may reach the origin of the server", async () => {
-  const { start } = await newPlace(true);
+  const { start } = await newPlace();
   const command = await start();
   const client = await clientOf(command);
   await client.callTool({ name: "pages_publish", arguments: publishing({ page: 1, baseVersion: 0, op: 1 }) });

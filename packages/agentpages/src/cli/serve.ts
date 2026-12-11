@@ -1,4 +1,4 @@
-import { type RenderProcess, runs } from "@agentpages/renderer";
+import { type RenderProcess, whyNot } from "@agentpages/renderer";
 import type { Clock } from "@agentpages/storage";
 import { open } from "../app/open.js";
 import { readAssets } from "./assets.js";
@@ -24,9 +24,10 @@ export const serve = async (process: CliProcess, { port, data, assets, startBrow
   const browser = readAssets(assets);
   const { secrets, storage } = openData(data, clock);
   try {
-    const pictures = await runs(startBrowser(origin));
-    const app = await open({ storage, origin, secrets, clock, logger, ...browser, ...(pictures && { startBrowser: () => startBrowser(origin) }) });
-    await attend(app, { process, logger, port, origin, data, pictures, token: secrets.token });
+    const problem = await whyNot(startBrowser(origin));
+    if (problem !== undefined) logger.log({ at: new Date(clock.now()).toISOString(), source: "browser", cause: problem });
+    const app = await open({ storage, origin, secrets, clock, logger, ...browser, ...(problem === undefined && { startBrowser: () => startBrowser(origin) }) });
+    await attend(app, { process, logger, port, origin, data, problem, token: secrets.token });
   } finally {
     storage.close();
   }

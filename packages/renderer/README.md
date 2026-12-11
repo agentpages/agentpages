@@ -3,28 +3,31 @@
 The `Renderer` of a Store of the [agentpages protocol](../../spec/agentpages.md). It takes pictures of pages in Chromium, through Playwright.
 
 ```ts
-import { createRenderer, runs } from "@agentpages/renderer";
+import { createRenderer, whyNot } from "@agentpages/renderer";
 import { startChromium } from "@agentpages/renderer/chromium";
 
 const start = () => startChromium(origin);
 
-const renderer = (await runs(start())) ? createRenderer({ limits, address, start }) : undefined;
+const problem = await whyNot(start());
+
+const renderer = problem === undefined ? createRenderer({ limits, address, start }) : undefined;
 ```
 
-`runs` resolves with whether a browser runs on this computer. `pnpm exec playwright-core install --only-shell chromium` installs the one that Playwright pins. `address` says where the document is that frames the page of a job: its only frame is the page. `close` ends the render that runs.
+`whyNot` resolves with why no browser runs on this computer, or with nothing when one does. `pnpm exec playwright-core install --only-shell chromium` installs the one that Playwright pins. `address` says where the document is that frames the page of a job: its only frame is the page. `close` ends the render that runs.
 
 ## A process for each render
 
-A page is untrusted, and Playwright reads whatever it says: one that writes 512 MB to its console stops the process that listens. So each render is a process of its own, with a bounded memory, a browser and a proxy of its own, and only a part of the environment. Nothing of one render is there for another.
+A page is untrusted, and Playwright reads whatever it says: one that writes 512 MB to its console stops the process that listens. So each render is a process of its own, with a browser and a proxy of its own, and only a part of the environment. Nothing of one render is there for another.
 
 - The process gets one task and sends one picture. What it sends of a page is a PNG and a few short strings.
-- One render runs at a time and four wait. A renderer answers more with `busy`.
+- The JavaScript heap of the process has at most 512 MB. The resident memory of the process and of all under it, the browser included, is added up with `ps` four times a second, and past 2 GB the process is killed. A page can go past it for that quarter of a second, and memory that the system has compressed or swapped out is not counted. What a page writes to the disk is not bounded.
+- One render runs at a time and four wait, and each learns its page and version when its turn comes. A renderer answers more with `busy`.
 - A process has 15 seconds to open the page, `settleTimeoutMs` for the page to settle and 5 more to take the picture. Then it is asked to end, and killed 5 seconds later. One that ends with the page open is an `overrun`, and one that never opened it rejects.
-- A process ends when the one that started it does, and its browser ends with it.
+- A process ends when the one that started it does, and its browser ends with it. The folder it writes to is removed, unless the one that started it was killed.
 
 ## The network of a page
 
-`startProxy(network)` starts the HTTP proxy through which a browser makes every connection. For each one it looks the name up once, checks the address, and dials that address. A connection to an address that is not of the public internet, or that is one of this computer, is closed without an answer. A redirect is a new connection, and the browser resolves no name itself, so neither a redirect nor a name that changes its address gets around the check. The one exception is the origin of the deployment and those under it, which are dialed on the loopback interface.
+`startProxy(network)` starts the HTTP proxy through which a browser makes every connection. For each one it looks the name up once, checks the address, and dials that address. A connection to an address that is not of the public internet, or that is one of this computer, is closed without an answer. A redirect is a new connection, and the browser connects to nothing itself, so neither a redirect nor a name that changes its address gets around the check. The one exception is the origin of the deployment and those under it, which are dialed on the loopback interface.
 
 ## Where things are
 

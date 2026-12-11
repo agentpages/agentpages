@@ -21,12 +21,12 @@ export const run = async (child: RenderProcess, task: Task): Promise<Rendered> =
   return state.rendered;
 };
 
-/** Whether a browser runs in a new process, which is then ended. */
-export const runs = async (child: RenderProcess): Promise<boolean> => {
+/** Nothing when a browser runs in a new process, which is then ended. Else why none does. */
+export const whyNot = async (child: RenderProcess): Promise<string | undefined> => {
   const state = { able: false };
   await ended(child, () => {
     state.able = true;
     end(child);
   });
-  return state.able;
+  return state.able ? undefined : child.complaint();
 };

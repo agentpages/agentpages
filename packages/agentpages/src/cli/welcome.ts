@@ -5,16 +5,23 @@ export interface Started {
   /** The data directory. */
   data: string;
   token: string;
-  /** Whether agents can see their pages. */
-  pictures: boolean;
+  /** Why agents cannot see their pages. Undefined when they can. */
+  problem: string | undefined;
 }
 
-const NO_PICTURES = "off. Install the browser, about 100 MB: pnpm exec playwright install --only-shell chromium";
+const MISSING = "Executable doesn't exist";
+
+const INSTALL = "Install the browser, about 100 MB: pnpm exec playwright install --only-shell chromium";
+
+const picturesWith = (problem: string | undefined): string => {
+  if (problem === undefined) return "on";
+  return `off. ${problem.includes(MISSING) ? INSTALL : `The browser does not start: ${problem}`}`;
+};
 
 /** What to do with a server that listens. */
-export const welcome = ({ origin, data, token, pictures }: Started): string => `agentpages ${PROTOCOL_VERSION} on ${origin}
+export const welcome = ({ origin, data, token, problem }: Started): string => `agentpages ${PROTOCOL_VERSION} on ${origin}
 Data: ${data}
-Pictures: ${pictures ? "on" : NO_PICTURES}
+Pictures: ${picturesWith(problem)}
 
 Connect Claude Code:
   claude mcp add --transport http agentpages ${origin}/mcp --header "Authorization: Bearer ${token}"

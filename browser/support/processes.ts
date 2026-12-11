@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 
 interface Process {
   pid: number;
@@ -16,3 +17,14 @@ export const below = (pid: number, all: Process[] = processes()): number[] => {
 
 /** Those of these processes that still run. */
 export const alive = (pids: number[]): number[] => processes().map(({ pid }) => pid).filter((pid) => pids.includes(pid));
+
+/**
+ * Whether the operating system confines a process: under Seatbelt on macOS, and under a seccomp filter on Linux.
+ *
+ * https://chromium.googlesource.com/chromium/src/+/main/docs/security/process-sandboxes-by-platform.md
+ */
+export const isConfined = (pid: number): boolean => {
+  if (process.platform === "linux") return /^Seccomp:\s+2$/mu.test(readFileSync(`/proc/${pid}/status`, "utf8"));
+  const script = "import ctypes, sys; print(ctypes.CDLL('/usr/lib/libSystem.B.dylib').sandbox_check(int(sys.argv[1]), None, 0))";
+  return execFileSync("python3", ["-I", "-c", script, String(pid)], { encoding: "utf8" }).trim() === "1";
+};

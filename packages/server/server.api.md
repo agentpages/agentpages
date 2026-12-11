@@ -165,7 +165,7 @@ export type Rendered = {
 export interface Renderer {
     // (undocumented)
     readonly limits: RenderLimits;
-    render(job: RenderJob): Promise<Rendered>;
+    render(begin: () => Promise<RenderJob>): Promise<Rendered>;
 }
 
 // @public

@@ -30,8 +30,8 @@ export const query = <P, T, R, Who extends Principal = Principal>(
 });
 
 interface Slow<P, T, Found, R, Who extends Principal> extends Spec<P, T, Found, Who> {
-  /** What the request comes to, from what the transaction found. It holds no lock. */
-  after: (found: Found) => Promise<Outcome<R>>;
+  /** What the request comes to, from what the transaction found. It holds no lock. `again` runs the transaction anew. */
+  after: (found: Found, again: () => Promise<Outcome<Found>>) => Promise<Outcome<R>>;
 }
 
 /** An operation that changes nothing, and that takes longer than a transaction may. */

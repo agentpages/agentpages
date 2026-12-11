@@ -90,9 +90,10 @@ test("a render holds no lock of its page while the browser takes the picture", a
     ports: {
       renderer: {
         ...renderer,
-        render: async (job) => {
+        render: async (begin) => {
+          const rendered = await renderer.render(begin);
           meanwhile.push(await call(target, committed(3, [put("b")])));
-          return renderer.render(job);
+          return rendered;
         },
       },
     },
@@ -102,6 +103,52 @@ test("a render holds no lock of its page while the browser takes the picture", a
 
   expect(meanwhile.map(({ kind }) => kind)).toStrictEqual(["result"]);
   expect(resultOf(TOOL_SCHEMAS.pages_render.result, answer).seq).toBe(0);
+});
+
+/** A Store that renders `PAGE`, and the answer to a render of which `meanwhile` happens while it waits for its turn. */
+const waited = async (meanwhile: (target: World) => Promise<unknown>): Promise<Answer> => {
+  const { renderer } = rendererOf(PICTURE);
+  const target: World = world({
+    ports: {
+      renderer: {
+        ...renderer,
+        render: async (begin) => {
+          await meanwhile(target);
+          return renderer.render(begin);
+        },
+      },
+    },
+  });
+  await call(target, PUBLISHED);
+  return rendering(target);
+};
+
+test("[RENDER-5] a render that waited shows the version and the seq of when its turn came", async () => {
+  const answer = await waited(async (target) => {
+    await call(target, ["pages_publish", publishing({ page: 1, baseVersion: 1, op: 5 })]);
+    await call(target, committed(6, [put("a")]));
+  });
+
+  expect(resultOf(TOOL_SCHEMAS.pages_render.result, answer)).toMatchObject({ version: 2, seq: 1 });
+});
+
+test("[RENDER-17] a render whose page was deleted while it waited is not found", async () => {
+  const answer = await waited((target) => call(target, ["pages_delete", { opId: op(5), pageId: PAGE }]));
+
+  expect(failureOf(answer)).toMatchObject({ error: "NotFound" });
+});
+
+test("[RENDER-17] a render whose storage fails or is corrupt when its turn comes is refused for that", async () => {
+  const down = await waited((target) => {
+    target.failAt("get");
+    return Promise.resolve();
+  });
+  const corrupt = await waited((target) => target.storage.transact([], (tx) => {
+    tx.put(`page/${PAGE}/meta`, {});
+    return Promise.resolve();
+  }));
+
+  expect([failureOf(down)?.message, failureOf(corrupt)?.error]).toStrictEqual([expect.stringContaining("The storage did not answer."), "Internal"]);
 });
 
 test("a render whose storage fails asks no browser", async () => {

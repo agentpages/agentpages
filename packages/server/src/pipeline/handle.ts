@@ -12,7 +12,7 @@ export interface Operation<P, T, R, Who extends Principal> {
   /** Everything that happens in the transaction, from finding the target on. */
   inside: (place: Place<P, T, Who>) => (request: Request<P, Who>, tx: Tx) => Promise<Outcome<R>>;
   /** What the request comes to once its transaction is over, when that is not what the transaction came to. */
-  after?: (found: R) => Promise<Outcome<unknown>>;
+  after?: (found: R, again: () => Promise<Outcome<R>>) => Promise<Outcome<unknown>>;
 }
 
 interface Attempt<P, T, R, Who extends Principal> {
@@ -92,9 +92,14 @@ const turnedAway = <P, T, R, Who extends Principal>(attempt: Attempt<P, T, R, Wh
   return stray === undefined ? held(attempt) : Promise.resolve(failed(attempt.requestId, stray));
 };
 
-/** What a request comes to after its transaction, which holds no lock any more. */
-const finished = <P, T, R, Who extends Principal>({ after }: Operation<P, T, R, Who>, outcome: Outcome<R>): Promise<Outcome<unknown>> =>
-  outcome.ok && after !== undefined ? after(outcome.value) : Promise.resolve(outcome);
+/** What a transaction comes to, and what the request then comes to with no lock held. */
+const finished = async <P, T, R, Who extends Principal>(
+  { after }: Operation<P, T, R, Who>,
+  once: () => Promise<Outcome<R>>,
+): Promise<{ outcome: Outcome<R>; last: Outcome<unknown> }> => {
+  const outcome = await once();
+  return { outcome, last: outcome.ok && after !== undefined ? await after(outcome.value, once) : outcome };
+};
 
 /** The checks of a request in the order the spec gives them. The first that fails decides the answer. */
 const decide = async <P, T, R, Who extends Principal>(attempt: Attempt<P, T, R, Who>): Promise<Decided> => {
@@ -108,8 +113,9 @@ const decide = async <P, T, R, Who extends Principal>(attempt: Attempt<P, T, R, 
   if (place === undefined) return plain(failed(requestId, nowhere()));
   const request = { deps, method, principal, requestId, at, params: checked.value };
   const run = (tx: Tx): Promise<Outcome<R>> => operation.inside(place)(request, tx);
-  const outcome = (await transact({ storage: deps.storage, locks: place.locks, run })) ?? STORAGE_DOWN;
-  return { answer: settled(requestId, await finished(operation, outcome)), noted: createdBy(operation.spec, outcome) };
+  const once = async (): Promise<Outcome<R>> => (await transact({ storage: deps.storage, locks: place.locks, run })) ?? STORAGE_DOWN;
+  const { outcome, last } = await finished(operation, once);
+  return { answer: settled(requestId, last), noted: createdBy(operation.spec, outcome) };
 };
 
 const causeOf = (error: unknown): string => (error instanceof Error ? error.name : typeof error);

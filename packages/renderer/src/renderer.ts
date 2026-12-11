@@ -21,8 +21,9 @@ export interface ClosableRenderer extends Renderer {
 export const createRenderer = ({ limits, address, start }: RendererOptions): ClosableRenderer => {
   const turns = turnsOf(MOST_WAITING);
   const state: { closed: boolean; child?: RenderProcess } = { closed: false };
-  const rendered = async (job: RenderJob): Promise<Rendered> => {
+  const rendered = async (begin: () => Promise<RenderJob>): Promise<Rendered> => {
     if (state.closed) throw new Error("The renderer is closed.");
+    const job = await begin();
     const { viewport, theme, y } = job;
     state.child = start();
     const outcome = run(state.child, { address: address(job), settleTimeoutMs: limits.settleTimeoutMs, viewport, theme, y });
@@ -32,7 +33,7 @@ export const createRenderer = ({ limits, address, start }: RendererOptions): Clo
   };
   return {
     limits,
-    render: (job) => turns.take(() => rendered(job)) ?? Promise.resolve({ kind: "busy", retryAfterMs: limits.settleTimeoutMs }),
+    render: (begin) => turns.take(() => rendered(begin)) ?? Promise.resolve({ kind: "busy", retryAfterMs: limits.settleTimeoutMs }),
     close: async () => {
       state.closed = true;
       if (state.child) end(state.child);

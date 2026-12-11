@@ -1,9 +1,11 @@
 import { type Report, startProxy, takePicture, type Task, watchPage } from "@agentpages/renderer";
 import { lookup } from "node:dns/promises";
 import { once } from "node:events";
+import { mkdirSync, rmSync, writeSync } from "node:fs";
 import { connect } from "node:net";
 import { networkInterfaces } from "node:os";
 import { type Browser, chromium, type Page } from "playwright-core";
+import { folderOf } from "./folder.js";
 
 interface Parent {
   once(event: "message", heard: (task: Task) => void): unknown;
@@ -21,7 +23,17 @@ const say = (report: Report): Promise<void> =>
     });
   });
 
+/** Makes the folder this process writes to, and nobody else reads. */
+const makeFolder = (): void => {
+  const folder = folderOf(process.pid);
+  rmSync(folder, { recursive: true, force: true });
+  mkdirSync(folder, { mode: 0o700 });
+  process.env.TMPDIR = folder;
+  process.env.TEMP = folder;
+};
+
 const launch = async (deployment: string): Promise<Browser> => {
+  makeFolder();
   const proxy = await startProxy({
     deployment,
     lookup: (name) => lookup(name, { order: "ipv4first" }),
@@ -39,7 +51,7 @@ const launch = async (deployment: string): Promise<Browser> => {
     handleSIGTERM: false,
     handleSIGHUP: false,
     proxy: { server: `http://127.0.0.1:${typeof address === "object" ? address?.port : 0}`, bypass: "<-loopback>" },
-    args: ["--disable-quic", "--force-webrtc-ip-handling-policy=disable_non_proxied_udp", "--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1"],
+    args: ["--force-webrtc-ip-handling-policy=disable_non_proxied_udp"],
   });
 };
 
@@ -84,7 +96,13 @@ const render = async (browser: Browser, task: Task): Promise<void> => {
   await say({ kind: "picture", picture });
 };
 
-const browser = await launch(String(process.argv[2]));
+/** Says why the browser does not start, on one line. */
+const fail = (error: unknown): never => {
+  writeSync(process.stderr.fd, String(error).replace(/\n.*/su, ""));
+  return process.exit(1);
+};
+
+const browser = await launch(String(process.argv[2])).catch(fail);
 const parent: Parent = process;
 const asked = new Promise<Task>((resolve) => {
   parent.once("message", resolve);

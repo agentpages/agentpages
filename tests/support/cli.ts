@@ -29,18 +29,18 @@ interface Starting {
   args: string[];
   /** The version of Node. */
   node?: string;
-  /** Whether a browser is installed. */
-  browser?: boolean;
+  /** Why no browser runs on the computer. */
+  complaint?: string | undefined;
   /** Called each time it says something, with the way to signal it. */
   onSaid?: (signal: Signal) => void;
 }
 
 /** Runs the command and resolves once it said something or ended. */
-const running = ({ folder, args, node = "22.16.0", browser = false, onSaid = () => {} }: Starting): Promise<Running> => {
+const running = ({ folder, args, node = "22.16.0", complaint, onSaid = () => {} }: Starting): Promise<Running> => {
   const [out, said, browsers]: [string[], string[], string[]] = [[], [], []];
   const startBrowser = (origin: string): ReturnType<typeof startedProcess> => {
     browsers.push(origin);
-    return startedProcess(browser);
+    return startedProcess(complaint);
   };
   const stops = new Map<string, () => void>();
   const signal: Signal = (name) => stops.get(name)?.();
@@ -118,14 +118,14 @@ export const stopped = ({ signal, exit }: Running): Promise<number> => {
 };
 
 /** A place for the command, on a computer with or without a browser. The command is stopped when the test is finished. */
-export const newPlace = async (browser = false): Promise<Place> => {
+export const newPlace = async (complaint?: string): Promise<Place> => {
   const folder = newFolder();
   const port = await freePort();
   const data = join(folder, "data");
   return {
     folder,
     start: async (onSaid = () => {}) => {
-      const command = await running({ folder, args: ["--port", String(port), "--data", data], onSaid, browser });
+      const command = await running({ folder, args: ["--port", String(port), "--data", data], onSaid, complaint });
       onTestFinished(async () => {
         vi.useRealTimers();
         await stopped(command);
