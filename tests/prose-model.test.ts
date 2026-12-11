@@ -2,6 +2,7 @@ import type { LiveDocument } from "@agentpages/protocol";
 import { proseModel } from "@agentpages/prose";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
+import { NAMES } from "./support/prose.ts";
 import { addTexts, blocksOf, changeIn, doneBy, editedIn, idsOf, kept, letterIds, mergedInto, noticesOf, readText, refusalOf, save, typedIn, wordsIn, worked, writtenAs } from "./support/prose-live.ts";
 
 const mergeOf = (document: LiveDocument, update: Uint8Array): unknown => refusalOf(proseModel.merge(document, update));
@@ -245,7 +246,7 @@ test("[PROSE-15] an edit of words in the last of several texts of a block leaves
 
 test("[PROSE-15] an edit that takes the place of an earlier one is made of the same bytes, whoever asks", () => {
   const asked = [{ op: "insert", at: { root: true }, side: "end", content: { markdown: "a\n\nb" } }];
-  const bytes = [kept(), kept(), { ...kept(), session: "other" }].map((document) => changeIn(worked(proseModel.edit(document, asked))).update);
+  const bytes = [kept(), kept(), { ...kept(), session: "other" }].map((document) => changeIn(worked(proseModel.edit(document, { ops: asked, names: NAMES }))).update);
   const clients = bytes.map((update) => [...new Set(Y.decodeUpdate(update).structs.map(({ id }) => id.client))]);
 
   expect(bytes[1]).toStrictEqual(bytes[0]);
@@ -278,20 +279,20 @@ test("[LIVE-9] a restore brings back what a revision held, with its ids, and lea
 test("[PROSE-10] an edit or a view in no known form is refused by its name, and one that cannot be made with its code", () => {
   const document = writtenAs("words");
   const refused = [
-    proseModel.edit(document, [{ op: "wrap" }]),
-    proseModel.edit(document, "x"),
-    proseModel.edit(document, [{ op: "delete", target: { blocks: ["none"] }, force: true }]),
-    proseModel.edit(document, [{ op: "insert", at: { root: true }, side: "end", content: { text: "x" } }, { op: "delete", target: { root: true } }]),
-    proseModel.read(document, { kind: "since" }),
-    proseModel.read(document, { kind: "block", id: "none" }),
+    proseModel.edit(document, { ops: [{ op: "wrap" }], names: NAMES }),
+    proseModel.edit(document, { ops: "x", names: NAMES }),
+    proseModel.edit(document, { ops: [{ op: "delete", target: { blocks: ["none"] }, force: true }], names: NAMES }),
+    proseModel.edit(document, { ops: [{ op: "insert", at: { root: true }, side: "end", content: { text: "x" } }, { op: "delete", target: { root: true } }], names: NAMES }),
+    proseModel.read(document, { view: { kind: "since" }, names: NAMES }),
+    proseModel.read(document, { view: { kind: "block", id: "none" }, names: NAMES }),
   ];
 
   expect(refused).toMatchObject([
-    { ok: false, refusal: { error: "InvalidParams", message: '0.op: Expected ("insert" | "replace" | "delete" | "move" | "set" | "format" | "split" | "join")' } },
-    { ok: false, refusal: { error: "InvalidParams", message: "Expected Array" } },
+    { ok: false, refusal: { error: "InvalidParams", message: 'ops.0.op: Expected ("insert" | "replace" | "delete" | "move" | "set" | "format" | "split" | "join")' } },
+    { ok: false, refusal: { error: "InvalidParams", message: "ops: Expected Array" } },
     { ok: false, refusal: { error: "Conflict", code: "block_gone", opIndex: 0 } },
     { ok: false, refusal: { error: "InvalidParams", code: "guard_missing", opIndex: 1, current: expect.stringContaining("words") as unknown } },
-    { ok: false, refusal: { error: "InvalidParams", message: 'kind: Expected ("outline" | "document" | "block" | "search")' } },
+    { ok: false, refusal: { error: "InvalidParams", message: 'view.revision: Expected "revision"' } },
     { ok: false, refusal: { error: "Conflict", code: "block_gone" } },
   ]);
 });

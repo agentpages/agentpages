@@ -130,9 +130,9 @@ test("[DOC-84] [PROSE-8] is told of the style an edit dropped, and of one that c
 test.each([
   [{ op: "wrap" }, 'params.ops.0.op: Expected ("insert" | "replace" | "delete" | "move" | "set" | "format" | "split" | "join")'],
   [{ op: "delete", target: { find: "a" }, style: 1 }, "params.ops.0.style: Expected one of op, target, ifHash, force"],
-  [{ op: "delete", target: { find: "a", nht: 2 } }, "params.ops.0.target: Expected { find, nth?, within? }, { blocks, row?, col? } or { root: true }"],
-  [{ op: "delete", target: { words: "a" } }, "params.ops.0.target: Expected { find, nth?, within? }, { blocks, row?, col? } or { root: true }"],
-  [{ op: "delete", target: { find: "a", blocks: ["b"] } }, "params.ops.0.target: Expected { find, nth?, within? }, { blocks, row?, col? } or { root: true }"],
+  [{ op: "delete", target: { find: "a", nht: 2 } }, "params.ops.0.target: Expected { find, nth?, all?, within? }, { blocks, row?, col? } or { root: true }"],
+  [{ op: "delete", target: { words: "a" } }, "params.ops.0.target: Expected { find, nth?, all?, within? }, { blocks, row?, col? } or { root: true }"],
+  [{ op: "delete", target: { find: "a", blocks: ["b"] } }, "params.ops.0.target: Expected { find, nth?, all?, within? }, { blocks, row?, col? } or { root: true }"],
   [{ op: "replace", target: { root: true }, content: "a" }, "params.ops.0.content: Expected { markdown } or { text }"],
   [{ op: "insert", at: { root: true }, side: "in", content: { text: "a" } }, 'params.ops.0.side: Expected ("before" | "after" | "start" | "end")'],
 ])("[DOC-83] [PROSE-10] is refused %j by name, with what there is", async (edit, message) => {
@@ -142,9 +142,9 @@ test.each([
 
 test("[PROSE-10] is refused an unknown view, and may send a field of a later version beside the ops", async () => {
   const server = await withDocument();
-  await expect(called(server, docRead({ kind: "since" }))).resolves.toMatchObject({ message: 'params.view.kind: Expected ("outline" | "document" | "block" | "search")' });
+  await expect(called(server, docRead({ kind: "changes" }))).resolves.toMatchObject({ message: 'params.view.kind: Expected ("outline" | "document" | "block" | "search" | "tabs" | "since")' });
   await expect(called(server, docRead({ kind: "outline", of: "x" }))).resolves.toMatchObject({ message: "params.view.of: Expected one of kind" });
-  await expect(called(server, ["doc_read", { pageId: PAGE, view: { kind: "outline" }, tab: "x" }])).resolves.toMatchObject({ revision: 0 });
+  await expect(called(server, ["doc_read", { pageId: PAGE, view: { kind: "outline" }, later: "x" }])).resolves.toMatchObject({ revision: 0 });
 });
 
 test("[DOC-79] [REL-2] [REL-26] makes an edit once however often it is sent, and the log says which commit it was", async () => {

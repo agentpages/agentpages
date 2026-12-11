@@ -1,8 +1,10 @@
+import type { DocNames } from "@agentpages/protocol";
 import type { Mark, Node } from "prosemirror-model";
 import type { Transform } from "prosemirror-transform";
 import { type Block, blocksOf, endOf, idOf, isFootnote, isKind, wholeOf } from "../model/places.js";
 import { type MarkName, schema } from "../model/schema.js";
 import { cut } from "../model/text.js";
+import { chipsSettled } from "./chips.js";
 
 /** Words that refer to a block. */
 interface Reference {
@@ -76,5 +78,8 @@ const notesSettled = (edit: Transform, was: Node): string[] => {
     });
 };
 
-/** Makes what refers to blocks right again after an edit, and says where it could not. */
-export const settled = (edit: Transform, was: Node): string[] => [jumpsSettled, numbersSettled, notesSettled].flatMap((settle) => settle(edit, was));
+/** Makes what refers to blocks, tabs, lists and people right again after an edit, and says where it could not. */
+export const settled = (edit: Transform, { was, names }: { was: Node; names: DocNames }): string[] => [
+  ...[jumpsSettled, numbersSettled, notesSettled].flatMap((settle) => settle(edit, was)),
+  ...chipsSettled(edit, { was, names }),
+];

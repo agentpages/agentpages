@@ -2,7 +2,7 @@ import type { DocOp } from "@agentpages/protocol";
 import { Fragment, type Node } from "prosemirror-model";
 import type { Written } from "../markdown/parse.js";
 import { blocksOf, isBlank, isKind } from "../model/places.js";
-import { FOOTNOTE_LETTER } from "../model/schema.js";
+import { ATOM_LETTER } from "../model/schema.js";
 import { changeOf, type OpChange, partsOf, withNotes } from "./change.js";
 import { blocksFrom, textNotices } from "./content.js";
 import { deeper } from "./identity.js";
@@ -16,7 +16,7 @@ const textInserted = (doc: Node, { anchor, pos, text }: { anchor: Anchor; pos: n
 
 /** The numbers of footnotes, when that is all there is. */
 const numbersIn = ([only, ...more]: readonly Node[]): Fragment | undefined =>
-  more.length === 0 && only?.textContent.replaceAll(FOOTNOTE_LETTER, "") === "" ? only.content : undefined;
+  more.length === 0 && only?.textContent.replaceAll(ATOM_LETTER, "") === "" ? only.content : undefined;
 
 const blocksInserted = (doc: Node, { op, written }: { op: Insert; written: Written }): OpChange => {
   const { text, notes } = partsOf(written);

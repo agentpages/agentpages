@@ -1,7 +1,9 @@
-import type { FootnoteReference, Link, LinkReference, PhrasingContent } from "mdast";
+import type { FootnoteReference, Link, LinkReference, PhrasingContent, Text } from "mdast";
 import type { Mark, Node } from "prosemirror-model";
 import { lettersOf } from "../model/places.js";
-import { FOOTNOTE_LETTER, LINK_PATTERN, type MarkName, schema } from "../model/schema.js";
+import { ATOM_LETTER, LINK_PATTERN, type MarkName, schema } from "../model/schema.js";
+import { cut } from "../model/text.js";
+import { CHIP_PATTERN, chipFrom } from "./chips.js";
 import { print } from "./dialect.js";
 import { noteFrom, NOTES } from "./notes.js";
 import { asText, type MarkdownReader, UNSUPPORTED } from "./reader.js";
@@ -21,14 +23,30 @@ const linkOf = (node: Link | LinkReference, { reader, marks }: Span): Node[] => 
   return node.children.length === 0 ? lettersOf(href, linked) : spansOf(node.children, { reader, marks: linked });
 };
 
-const footnoteOf = (note: string, { marks }: Span): Node[] => lettersOf(FOOTNOTE_LETTER, schema.mark("footnote", { note }).addToSet(marks));
+const footnoteOf = (note: string, { marks }: Span): Node[] => lettersOf(ATOM_LETTER, schema.mark("footnote", { note }).addToSet(marks));
 
-/** Some text, and the footnotes that it names by the ids of their blocks. */
-const lettersFrom = (text: string, span: Span): Node[] =>
-  text
+/** A chip, or what was written as it is when it is none. */
+const chipOf = (markdown: string, { reader, marks }: Span): Node[] => {
+  const chip = chipFrom(markdown);
+  if (typeof chip !== "string") return lettersOf(ATOM_LETTER, chip.addToSet(marks));
+  reader.notices.add(`${chip}, so this is plain text: ${cut(markdown, 60)}`);
+  return lettersOf(markdown, marks);
+};
+
+/** Whether a chip in a text was written as one, and not with a backslash before it. */
+const isWritten = (markdown: string, raw: string): boolean => raw.split(markdown).slice(0, -1).some((before) => !before.endsWith("\\"));
+
+const chipsFrom = (text: string, { span, raw }: { span: Span; raw: string }): Node[] =>
+  text.split(CHIP_PATTERN).flatMap((piece, at) => (at % 2 === 1 && isWritten(piece, raw) ? chipOf(piece, span) : lettersOf(piece, span.marks)));
+
+/** A text with the chips in it and the footnotes that it names by the ids of their blocks. */
+const lettersFrom = ({ value, position }: Text, span: Span): Node[] => {
+  const raw = span.reader.source.slice(position?.start.offset, position?.end.offset);
+  return value
     .replaceAll("\n", " ")
     .split(NOTES)
-    .flatMap((piece, at) => (at % 2 === 1 ? footnoteOf(piece, span) : lettersOf(piece, span.marks)));
+    .flatMap((piece, at) => (at % 2 === 1 ? footnoteOf(piece, span) : chipsFrom(piece, { span, raw })));
+};
 
 const otherSpan = (node: Exclude<PhrasingContent, FootnoteReference>, span: Span): Node[] => {
   if (node.type === "link" || node.type === "linkReference") return linkOf(node, span);
@@ -46,7 +64,7 @@ const styledOf = (node: PhrasingContent, span: Span): Node[] => {
 };
 
 const spanOf = (node: PhrasingContent, span: Span): Node[] => {
-  if (node.type === "text") return lettersFrom(node.value, span);
+  if (node.type === "text") return lettersFrom(node, span);
   if (node.type === "inlineCode") return lettersOf(node.value, marked("code", span).marks);
   return node.type === "break" ? lettersOf("\n", span.marks) : styledOf(node, span);
 };

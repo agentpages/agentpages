@@ -1,6 +1,7 @@
 import type { LiveChange, LiveDocument, LiveEdited, LiveVerdict } from "@agentpages/protocol";
 import { FRAGMENT, proseModel } from "@agentpages/prose";
 import * as Y from "yjs";
+import { NAMES } from "./prose.ts";
 
 /** What a verdict holds, of a request that must work. */
 export const worked = <T>(verdict: LiveVerdict<T>): T => {
@@ -26,7 +27,7 @@ export const save = (document: Kept, change: LiveChange | null): Uint8Array[] =>
 
 /** The text of a live document, as an agent reads all of it. */
 export const readText = (document: LiveDocument, kind = "document"): string => {
-  const shown = worked(proseModel.read(document, { kind }));
+  const shown = worked(proseModel.read(document, { view: { kind }, names: NAMES }));
   return isText(shown) ? shown.text : "";
 };
 
@@ -40,7 +41,7 @@ const docFrom = (state: Uint8Array): Y.Doc => {
 export const writtenAs = (markdown: string): Kept => {
   const document = kept();
   const edit = { op: "insert", at: { root: true }, side: "end", content: { markdown } };
-  save(document, worked(proseModel.edit(document, [edit])).change);
+  save(document, worked(proseModel.edit(document, { ops: [edit], names: NAMES })).change);
   return document;
 };
 
@@ -83,7 +84,7 @@ export const refusalOf = (verdict: LiveVerdict<unknown>): unknown => (verdict.ok
 
 /** An agent's edit, saved. */
 export const editedIn = (document: Kept, ...ops: unknown[]): LiveEdited => {
-  const made = worked(proseModel.edit(document, ops));
+  const made = worked(proseModel.edit(document, { ops, names: NAMES }));
   save(document, made.change);
   return made;
 };

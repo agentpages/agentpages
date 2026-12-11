@@ -1,57 +1,70 @@
 import * as v from "valibot";
-import { closed, CountSchema, described, oneOf, type Raw, UuidSchema } from "../common/schemas.js";
+import { closed, CountSchema, described, IdSchema, oneOf, type Raw, UuidSchema } from "../common/schemas.js";
 import { exchange, sealed } from "../common/seal.js";
 import type { ExchangeSchemas, Schema } from "../common/validate.js";
 import type { DocTools } from "./tools.js";
-import type { DocBlocks, DocColor, DocContent, DocOp, DocPlaces, DocQuote, DocSide, DocTarget, DocView } from "./types.js";
+import type {
+  DocBlocks,
+  DocColor,
+  DocContent,
+  DocEditing,
+  DocNames,
+  DocOp,
+  DocPlaces,
+  DocQuote,
+  DocReading,
+  DocSide,
+  DocTarget,
+  DocView,
+} from "./types.js";
 import { DOC_ALIGNS, DOC_COLORS, DOC_FONTS, DOC_KINDS, DOC_WIDTHS } from "./values.js";
 
 const words = (description: string): Raw<string> => described(v.string(), description);
 
 const QuoteSchema: Raw<DocQuote> = closed({
-  find: words("Words of one block, quoted as they are. Case, spacing and quotation marks may differ."),
-  nth: v.exactOptional(described(CountSchema, "Which of them, from 1, when the words are there more than once.")),
-  within: v.exactOptional(words("The id of the block, or of the heading of the section, to look in.")),
+  find: words("Words of one block, as they are."),
+  nth: v.exactOptional(described(CountSchema, "Which one, from 1, when they repeat.")),
+  all: v.exactOptional(described(v.literal(true), "Every place, instead of `nth`.")),
+  within: v.exactOptional(words("A block, or a heading's section, to look in.")),
 });
 
-const BLOCKS = described(v.array(v.string()), "Ids of whole blocks, such as `k3f9a`. An item takes the items under it along.");
+const BLOCKS = described(v.array(v.string()), "Block ids, such as `k3f9a`.");
 
 const BlocksSchema: Raw<DocBlocks> = closed({ blocks: BLOCKS });
 
 const PlacesSchema: Raw<DocPlaces> = closed({
   blocks: BLOCKS,
-  row: v.exactOptional(described(CountSchema, "With `row` or `col`, the cells of the table that `blocks` is, from 1: a row, a column or a cell.")),
+  row: v.exactOptional(described(CountSchema, "Cells of the table in `blocks`, from 1: a row, a column, or both for a cell.")),
   col: v.exactOptional(CountSchema),
 });
 
-const TargetSchema: Raw<DocTarget> = oneOf("{ find, nth?, within? }, { blocks, row?, col? } or { root: true }", [
+const TargetSchema: Raw<DocTarget> = oneOf("{ find, nth?, all?, within? }, { blocks, row?, col? } or { root: true }", [
   QuoteSchema,
   PlacesSchema,
   closed({ root: described(v.literal(true), "The whole document.") }),
 ]);
 
 const MARKDOWN =
-  "Headings, lists, tasks, quotes, code, links, `---`, `[^1]` footnotes, pipe tables, with `<br>` in a cell. `<u>`, `<mark color=\"green\">`, `<font color=\"red\">`, `<details><summary>` for a toggle, `::toc` for a table of contents. A link to `#some-heading` goes to that heading. `::pending[Risks: what could slip]` keeps a place for a section you write later.";
+  "CommonMark, tasks, `[^1]`, pipe tables (`<br>` in a cell), `<u>`, `<mark color=\"green\">`, `<font color=\"red\">`, `<details><summary>` toggles, `::toc`, links to `#a-heading`, `::pending[Risks: what could slip]` for a section to write later. Chips: `:date[2026-09-29]`, `:mention[me]`, `:pick[Done]{enum=status}`, `:tab[Budget]`.";
 
 const ContentSchema: Raw<DocContent> = oneOf("{ markdown } or { text }", [
   closed({ markdown: words(MARKDOWN) }),
-  closed({ text: words("Words as they are, in line. In a replace they keep the style of those they reword.") }),
+  closed({ text: words("Words in line. A replace keeps their style.") }),
 ]);
 
-const HASH = "Only for whole blocks: the 8 digits after the id of each, as you read them. Refused when someone changed the block since.";
+const HASH = "For whole blocks: the hash read after each id. Refused if the block changed since.";
 
 const guard = {
   ifHash: v.exactOptional(described(v.union([v.string(), v.array(v.string())]), HASH)),
   force: v.exactOptional(described(v.boolean(), "In place of `ifHash`: whatever the blocks hold now may go.")),
 };
 
-const SIDE =
-  "Next to it, or inside: `end` of a heading is the end of its section, of an item the end of what is under it, of `root` the end of the document.";
+const SIDE = "`end` of a heading is the end of its section, of an item the end of what it holds.";
 
 const SideSchema: Raw<DocSide> = described(v.picklist(["before", "after", "start", "end"]), SIDE);
 
 const attrs = {
-  kind: v.exactOptional(described(v.picklist(DOC_KINDS), "What the blocks become. They keep their ids, words and comments.")),
+  kind: v.exactOptional(described(v.picklist(DOC_KINDS), "What the blocks become, keeping ids and words.")),
   level: v.exactOptional(described(v.picklist([1, 2, 3, 4, 5, 6]), "Of a heading.")),
   checked: v.exactOptional(v.boolean()),
   start: v.exactOptional(described(CountSchema, "The first number of a numbered list.")),
@@ -61,7 +74,7 @@ const attrs = {
 
 const ColorSchema: Raw<DocColor | false> = v.union([v.picklist(DOC_COLORS), v.literal(false)]);
 
-const SPAN = "How many columns a cell is in. More than 1 merges, 1 splits.";
+const SPAN = "Columns a cell spans: more than 1 merges, 1 splits.";
 
 const cellAttrs = {
   color: v.exactOptional(described(ColorSchema, "Of cells.")),
@@ -71,7 +84,7 @@ const cellAttrs = {
 };
 
 const look = {
-  font: v.exactOptional(described(v.picklist(DOC_FONTS), "Of the document, like `headingFont` and `width`: its target is `root`.")),
+  font: v.exactOptional(described(v.picklist(DOC_FONTS), "Of the document: target `root`.")),
   headingFont: v.exactOptional(v.picklist(DOC_FONTS)),
   width: v.exactOptional(described(v.union([v.picklist(DOC_WIDTHS), CountSchema]), "Or of a column, in pixels.")),
 };
@@ -102,25 +115,47 @@ const OpsSchema: Raw<DocOp[]> = v.array(OpSchema);
 
 const kind = <K extends DocView["kind"]>(name: K, description: string): Raw<K> => described(v.literal(name), description);
 
+const SinceSchema = closed({ kind: kind("since", "What changed after a revision."), revision: CountSchema });
+
 const ViewSchema: Raw<DocView> = v.variant("kind", [
   closed({ kind: kind("outline", "Every block in one short line.") }),
   closed({ kind: kind("document", "Every block in full, as Markdown.") }),
-  closed({ kind: kind("block", "One block with what is under it, or the section of a heading."), id: v.string() }),
+  closed({ kind: kind("block", "One block and what it holds, or a heading's section."), id: v.string() }),
   closed({ kind: kind("search", "Where some words are, numbered for `nth`."), text: v.string() }),
+  closed({ kind: kind("tabs", "The tabs, by id.") }),
+  SinceSchema,
 ]);
 
-/** The ops of `doc_edit`, which are the form of an edit of the model `PROSE`. */
-export const DocOpsSchema: Schema<DocOp[]> = sealed(OpsSchema);
+const ColorOfSchema: Raw<DocColor> = v.picklist(DOC_COLORS);
 
-/** The view of `doc_read`, which is the form of a view of the model `PROSE`. */
-export const DocViewSchema: Schema<DocView> = sealed(ViewSchema);
+const NamesSchema: Raw<DocNames> = v.object({
+  tabs: v.array(v.object({ id: IdSchema, name: v.string(), parent: v.exactOptional(IdSchema) })),
+  enums: v.array(v.object({ id: IdSchema, name: v.string(), options: v.array(v.object({ id: v.string(), name: v.string(), color: v.exactOptional(ColorOfSchema) })) })),
+  people: v.array(v.object({ id: v.string(), name: v.string() })),
+  me: v.string(),
+});
+
+const PartsSchema: Raw<readonly Uint8Array[]> = v.array(v.instance(Uint8Array));
+
+const ReadingSchema: Raw<DocReading> = v.pipe(
+  v.object({ view: ViewSchema, names: NamesSchema, since: v.exactOptional(PartsSchema) }),
+  v.check(({ view, since }) => (view.kind === "since") === (since !== undefined), "Expected since with a since view, and only then"),
+);
+
+/** An edit of the model `PROSE`: the ops of `doc_edit`, with the names they may use. */
+export const DocEditingSchema: Schema<DocEditing> = sealed(v.object({ ops: OpsSchema, names: NamesSchema }));
+
+/** A view of the model `PROSE`: the view of `doc_read`, with the names it shows. */
+export const DocReadingSchema: Schema<DocReading> = sealed(ReadingSchema);
 
 /** The parts of documents' tools that their JSON Schemas name once and refer to. */
 export const DOC_DEFINITIONS: Record<string, Raw<unknown>> = { quote: QuoteSchema, blocks: BlocksSchema, target: TargetSchema, content: ContentSchema, side: SideSchema };
 
+const TAB = v.exactOptional(described(v.string(), "Default `main`."));
+
 export const DOC_TOOL_PARAMS: { readonly [T in keyof DocTools]: Raw<DocTools[T]["params"]> } = {
-  doc_edit: v.object({ opId: UuidSchema, pageId: UuidSchema, ops: OpsSchema }),
-  doc_read: v.object({ pageId: UuidSchema, view: ViewSchema }),
+  doc_edit: v.object({ opId: UuidSchema, pageId: UuidSchema, tab: TAB, ops: OpsSchema }),
+  doc_read: v.object({ pageId: UuidSchema, tab: TAB, revision: v.exactOptional(described(CountSchema, "To read the tab as it was then.")), view: ViewSchema }),
 };
 
 export const DOC_TOOL_SCHEMAS: ExchangeSchemas<DocTools> = {

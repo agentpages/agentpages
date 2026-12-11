@@ -3,6 +3,7 @@ import { hashIn, hashOf } from "../model/hash.js";
 import { type Block, blocksOf, depthOf, idOf, isKind, isTable, numberOf, withAttrs } from "../model/places.js";
 import { schema } from "../model/schema.js";
 import { cut } from "../model/text.js";
+import { textWithChips } from "../markdown/chips.js";
 import { printMarkdown } from "../markdown/print.js";
 import { tableLooks, tableStart } from "./tables.js";
 
@@ -24,7 +25,7 @@ const wordsOf = (blocks: readonly Block[], block: Block): string => {
   if (node.type === schema.nodes.contents) return "::toc";
   if (node.type === schema.nodes.pending) return `::pending[${cut(String(node.attrs.intent), SHORT)}]`;
   if (isTable(node)) return tableStart(node);
-  return markerOf(blocks, block) + cut(node.textContent, SHORT);
+  return markerOf(blocks, block) + cut(textWithChips(node), SHORT);
 };
 
 /** Attributes that Markdown has no words for. */

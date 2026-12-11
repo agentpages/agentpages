@@ -35,6 +35,8 @@ export interface Actors {
    * if they have one. Anyone else is nobody.
    */
   viewerOf(seen: Seen): Promise<Viewer | null>;
+  /** The id of the viewer that a subject is on a page. */
+  viewerIdOf(viewer: { subject: string; pageId: string }): Promise<string>;
 }
 
 const named = ({ name }: { name?: string }): { name?: string } => (name === undefined ? {} : { name });
@@ -49,5 +51,6 @@ export const actorsUnder = (actorKey: string): Actors => {
       principal.kind === "viewer" ? { kind: "viewer", id: await idOf(principal.subject, pageId) } : { kind: principal.kind },
     viewerOf: async ({ principal, pageId }) =>
       principal.kind === "viewer" ? { id: await idOf(principal.subject, pageId), ...named(principal) } : null,
+    viewerIdOf: ({ subject, pageId }) => idOf(subject, pageId),
   };
 };

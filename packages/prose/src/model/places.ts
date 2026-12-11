@@ -1,5 +1,5 @@
 import type { Attrs, Mark, Node } from "prosemirror-model";
-import { type Kind, schema } from "./schema.js";
+import { ATOMS, type Kind, schema } from "./schema.js";
 
 /** A block, and the position right before it. */
 export interface Block {
@@ -94,6 +94,15 @@ export const wholes = (blocks: readonly Block[], some: readonly Block[]): Block[
 };
 
 export const textblock = (attrs: Attrs, content: readonly Node[]): Node => schema.nodes.textblock.create(attrs, content);
+
+/** Whether a mark makes its letter an atom. */
+export const isAtomMark = ({ type }: Mark): boolean => ATOMS.some((name) => name === type.name);
+
+/** The mark of an atom that a letter is, if it is one. */
+export const atomOf = ({ marks }: Pick<Node, "marks">): Mark | undefined => marks.find(isAtomMark);
+
+/** Marks without those of atoms, which belong to one letter only. */
+export const withoutAtoms = (marks: readonly Mark[]): Mark[] => marks.filter((mark) => !isAtomMark(mark));
 
 export const lettersOf = (text: string, marks: readonly Mark[]): Node[] => (text === "" ? [] : [schema.text(text, marks)]);
 

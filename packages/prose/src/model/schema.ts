@@ -6,15 +6,26 @@ export type BlockName = "textblock" | "divider" | "contents" | "pending" | "tabl
 /** What a table is made of. */
 export type TablePart = "row" | "cell";
 
-export type MarkName = "link" | "underline" | "highlight" | "color" | "bold" | "italic" | "strike" | "code" | "footnote";
+export type MarkName = "link" | "underline" | "highlight" | "color" | "bold" | "italic" | "strike" | "code" | ChipName | "footnote";
+
+/** What a chip is: a day, a person, a choice of a list, or a tab. */
+export type ChipName = "date" | "mention" | "pick" | "tab";
+
+export const CHIPS: readonly ChipName[] = ["date", "mention", "pick", "tab"];
+
+/** The marks of a letter that is no word but stands for something: a chip, or the number of a footnote. */
+export const ATOMS: readonly MarkName[] = [...CHIPS, "footnote"];
 
 export type Kind = DocKind | "footnote";
 
 /** What a block of text is. */
 export const KINDS: readonly Kind[] = [...DOC_KINDS, "footnote"];
 
-/** The letter that stands for the number of a footnote. The mark `footnote` on it names the block of the note. */
-export const FOOTNOTE_LETTER = "\uFFFC";
+/** The letter that stands for a chip or the number of a footnote. The mark of an atom on it says what it is. */
+export const ATOM_LETTER = "\uFFFC";
+
+/** A day, as a date chip holds it. */
+export const DAY_PATTERN: RegExp = /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/u;
 
 /** What a link may point to. Any other address, `javascript:` above all, is not a link. */
 export const LINK_PATTERN: RegExp = /^(?:https?:\/\/|mailto:|#)\S+$/iu;
@@ -102,6 +113,10 @@ export const schema: Schema<BlockName | TablePart | "doc" | "text", MarkName> = 
     italic: {},
     strike: {},
     code: {},
+    date: { attrs: { day: valid((value) => DAY_PATTERN.test(String(value))) }, inclusive: false },
+    mention: { attrs: { id: { validate: "string" } }, inclusive: false },
+    pick: { attrs: { enum: { validate: "string" }, option: { validate: "string" } }, inclusive: false },
+    tab: { attrs: { tab: { validate: "string" } }, inclusive: false },
     footnote: { attrs: { note: { validate: "string" } }, inclusive: false },
   },
 });

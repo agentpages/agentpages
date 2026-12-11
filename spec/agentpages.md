@@ -562,10 +562,10 @@ interface Heads {
 
 ### 5.7 Documents
 
-A document is a page of a type whose collection `body` is live under the model `prose` (section 6.1). Its text is the document `main` of that collection. An agent reads and edits the text as Markdown.
+A document is a page of a type whose collection `body` is live under the model `prose` (section 6.1). Its text is in tabs, each a document of that collection. An agent reads and edits a tab as Markdown.
 
 ```ts
-type DocQuote = { find: string; nth?: number; within?: string };
+type DocQuote = { find: string; nth?: number; all?: true; within?: string };
 type DocBlocks = { blocks: string[] };
 type DocPlaces = { blocks: string[]; row?: number; col?: number };
 type DocTarget = DocQuote | DocPlaces | { root: true };
@@ -616,18 +616,27 @@ type DocView =
   | { kind: "outline" }
   | { kind: "document" }
   | { kind: "block"; id: string }
-  | { kind: "search"; text: string };
+  | { kind: "search"; text: string }
+  | { kind: "since"; revision: number }
+  | { kind: "tabs" };
+
+interface DocTabData { name: string; order: number; parent?: string }
+interface DocEnumData { name: string; options: { id: string; name: string; color?: DocColor }[] }
+interface DocPersonData { name: string }
 ```
 
 | Id | Tool | Input | Output |
 |---|---|---|---|
-| `[PROSE-1]` | `doc_edit` | `{ opId, pageId, ops: DocOp[] }` | `{ seq: number, revision: number, text: string, notices: string[] }` |
-| `[PROSE-2]` | `doc_read` | `{ pageId, view: DocView }` | `{ revision: number, text: string }` |
+| `[PROSE-1]` | `doc_edit` | `{ opId, pageId, tab?, ops: DocOp[] }` | `{ seq: number, revision: number, text: string, notices: string[] }` |
+| `[PROSE-2]` | `doc_read` | `{ pageId, tab?, revision?, view: DocView }` | `{ revision: number, text: string }` |
 
 - A Store lists both tools exactly when `state.models` has `prose`. `[PROSE-3]`
 - On a page that is no document they return `InvalidParams`, which says what to call instead. A document nobody has written yet is empty. `[PROSE-4]`
 - An edit is one commit of all its ops or none. Every target is the one in the document as it was before the first op. `[PROSE-5]`
-- `find` is words of one block. `nth`, from 1, says which when they are there more than once, and `within` names a block to look in. `blocks` is ids of blocks, and `root` is the whole document. `[PROSE-6]`
+- `find` is words of one block. `nth`, from 1, says which when they are there more than once, `all` takes every place they are, as if each were an op of its own, and `within` names a block to look in. `blocks` is ids of blocks, and `root` is the whole document. `[PROSE-6]`
+- The tabs of a document are `main`, which is always there, and each document of its collection `tabs`, a `DocTabData` under the id of the tab: in the order of `order` and then of the id, under the tab `parent` names. A tab without a document of `tabs` is called `Tab 1` and has the order 0. A `parent` that is no tab, or that is under the tab, is none. The text of a tab is the document of `body` with its id. `tab` names the tab to edit or read, `main` without it, and a tab that is not there returns `InvalidParams` with the code `tab_none`. The view `tabs` has a line for each tab, `@<id> <name>`, two spaces further in for each tab it is under. `[PROSE-26]`
+- A chip is a letter of a text that stands for a day, a person, a choice or a tab, written `:date[2026-09-29]`, `:mention[me]`, `:pick[Done]{enum=status}` and `:tab[Budget]{id=t2}`. `me` is the owner of the page. Another person is named by the id of their viewer, `{id=…}`, among those who wrote their own `DocPersonData` into the collection `people`. A choice is one of the `options` of a document of the collection `enums`, named by its id or its name, as is the list; one without a name, `:pick[]{enum=status}`, is not chosen yet. A tab is named by its id or its name. A chip is read under the names that it points to now, and one whose name is gone says `gone`, as in `:tab[]{id=t2 gone}`. A chip that an edit writes and that names nothing becomes text, with a notice. A chip that was there stays, and a replace of words keeps the chips among them. `[PROSE-27]`
+- `revision` reads the tab as that revision left it. The view `since` has the blocks that are new or changed after a revision in full, `@gap <count>` for each run of blocks that are not, and `@gone <id>` for each block that went, or `Nothing changed.`. A revision that is not in the history of the tab returns `NotFound`. `[PROSE-28]`
 - The `text` of an edit has a line for each block that it made or changed, `@<id> <hash> <start>`, and `@gone <id>` for each it removed. A line `@<id> <hash>` comes before each block that is read. `[PROSE-7]`
 - Markdown is CommonMark with tasks, strikethrough and footnotes. `<u>`, `<mark color="green">` and `<font color="red">` style words, `<details>` with a `<summary>` is a toggle, `::toc` is a table of contents, and a pipe table is a table. What a document does not hold, such as a picture, becomes plain text, and a notice names it. `[PROSE-16]`
 - A table is read as a pipe table. A table without a header row has an empty one. A place that a merged cell takes is empty, and `<br>` ends a line of a cell, which holds paragraphs and lists. Before the table, its line has what a pipe table cannot say, in the words of `set`, as in `(col 2: width=120) (row 3 col 1: colspan=2, color=green)`. `[PROSE-23]`
@@ -655,6 +664,7 @@ type DocView =
 | `wrong_target` | `InvalidParams` | What the op does cannot be done to its target. |
 | `bad_link` | `InvalidParams` | A link cannot have that address. |
 | `cell_none` | `Conflict` | The table has no such row or column. The message says how many it has. |
+| `tab_none` | `InvalidParams` | The document has no such tab. The message names those it has. |
 
 ## 6. Types
 
@@ -705,7 +715,7 @@ interface TypeContent {
 
 `prose` is the model of text. A state and an update are those of [Yjs](https://docs.yjs.dev) 13, in version 1 of its update format. The Yjs document has two roots: an `XmlFragment` named `prose`, the text, and a `Map` named `look`, how it looks.
 
-- The fragment is a list of blocks, each an element with attributes of the table below. A `textblock` holds its letters in `XmlText`, a `table` holds `row` elements, a `row` holds `cell` elements, a `cell` holds `textblock` elements, and no other block holds anything. The attributes of letters are the marks `bold`, `italic`, `underline`, `strike`, `code`, `highlight` and `color`, with a `color` each, `link`, with an `href`, and `footnote`, with the `note` it names. The number of a footnote is a letter U+FFFC with that mark. `look` has what `DocLook` has, and no more. A `merge` that would leave anything else returns `InvalidParams`. `[PROSE-12]`
+- The fragment is a list of blocks, each an element with attributes of the table below. A `textblock` holds its letters in `XmlText`, a `table` holds `row` elements, a `row` holds `cell` elements, a `cell` holds `textblock` elements, and no other block holds anything. The attributes of letters are the marks `bold`, `italic`, `underline`, `strike`, `code`, `highlight` and `color`, with a `color` each, `link`, with an `href`, `footnote`, with the `note` it names, and the chips `date`, with a `day` as `YYYY-MM-DD`, `mention`, with the `id` of a viewer, `pick`, with the ids of an `enum` and its `option`, and `tab`, with the id of a `tab`. The number of a footnote and a chip are each a letter U+FFFC with that mark. `look` has what `DocLook` has, and no more. A `merge` that would leave anything else returns `InvalidParams`. `[PROSE-12]`
 - A `merge` loses no words. Letters that are gone after it, though its update does not say that it deletes them, the Store puts back as paragraphs at the end, with a notice. `[PROSE-13]`
 - Words that are in a document twice, because two people split one block at once, are left there once, with a notice. `[PROSE-19]`
 - Every block has an `id` that no other block of the document has. The Store gives one to a block that has none, or one that an earlier block has. `[PROSE-14]`

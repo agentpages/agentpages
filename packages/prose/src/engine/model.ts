@@ -1,4 +1,4 @@
-import { DocOpsSchema, DocViewSchema, type LiveDocument, type LiveVerdict, type LiveModel, type Schema, validate } from "@agentpages/protocol";
+import { DocEditingSchema, DocReadingSchema, type LiveDocument, type LiveVerdict, type LiveModel, type Schema, validate } from "@agentpages/protocol";
 import * as Y from "yjs";
 import { edit } from "../edit/edit.js";
 import { read } from "../read/read.js";
@@ -62,11 +62,11 @@ const mergeOf: LiveModel["merge"] = (document, update) => {
 };
 
 const editOf: LiveModel["edit"] = (document, asked) => {
-  const ops = checked(DocOpsSchema, asked);
-  if (!ops.ok) return ops;
+  const editing = checked(DocEditingSchema, asked);
+  if (!editing.ok) return editing;
   const yjs = folded(document.parts);
   const was = documentIn(yjs);
-  const result = edit(was, { ops: ops.value, random: randomIn(yjs, document) });
+  const result = edit(was, { ...editing.value, random: randomIn(yjs, document) });
   if ("refusal" in result) return { ok: false, refusal: result.refusal };
   const { transform, text, notices } = result;
   const change = recorded(yjs);
@@ -83,9 +83,11 @@ const restoreOf: LiveModel["restore"] = (document, earlier) => {
 };
 
 const readOf: LiveModel["read"] = ({ parts }, asked) => {
-  const view = checked(DocViewSchema, asked);
-  if (!view.ok) return view;
-  const result = read(documentIn(folded(parts)), view.value);
+  const reading = checked(DocReadingSchema, asked);
+  if (!reading.ok) return reading;
+  const { view, names, since = [] } = reading.value;
+  const doc = documentIn(folded(parts));
+  const result = read(doc, view.kind === "since" ? { view, names, since: documentIn(folded(since)) } : { view, names });
   return "refusal" in result ? { ok: false, refusal: result.refusal } : { ok: true, value: result };
 };
 

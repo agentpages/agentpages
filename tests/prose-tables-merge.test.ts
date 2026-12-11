@@ -2,7 +2,7 @@ import { proseModel } from "@agentpages/prose";
 import type { DocOp } from "@agentpages/protocol";
 import { describe, expect, test } from "vitest";
 import { seeded } from "./support/doc-company.ts";
-import { matching } from "./support/prose.ts";
+import { matching, NAMES } from "./support/prose.ts";
 import { type Kept, readText, save, worked, writtenAs } from "./support/prose-live.ts";
 
 type Random = () => number;
@@ -53,7 +53,7 @@ const editsOf = (random: Random, { copy, name }: { copy: Kept; name: string }): 
   const count = 1 + Math.floor(random() * 3);
   for (let at = 0; at < count; at += 1) {
     const op = opFor(random, { text: readText(copy), word: `${name}${String(at)}z` });
-    const made = op === undefined ? undefined : proseModel.edit(copy, [op]);
+    const made = op === undefined ? undefined : proseModel.edit(copy, { ops: [op], names: NAMES });
     if (made?.ok === true) sent.push(...save(copy, made.value.change));
   }
   return sent;
@@ -96,7 +96,7 @@ const idOf = (document: Kept): string => shapeOf(readText(document)).id;
 const both = (first: DocOp, second: DocOp): string => {
   const store = writtenAs(START);
   const copies = ["p", "q"].map((name) => fork(store, name));
-  const sent = copies.flatMap((copy, at) => save(copy, worked(proseModel.edit(copy, [at === 0 ? first : second])).change));
+  const sent = copies.flatMap((copy, at) => save(copy, worked(proseModel.edit(copy, { ops: [at === 0 ? first : second], names: NAMES })).change));
   for (const update of sent) save(store, worked(proseModel.merge(store, update)));
   return readText(store).split("\n").slice(2).join("\n");
 };
@@ -129,7 +129,7 @@ describe("what the Store makes of tables that two people changed", () => {
     const id = table();
     expect(both({ op: "delete", target: { blocks: [id], row: 1 }, force: true }, { op: "delete", target: { blocks: [id], row: 2 }, force: true })).toContain("| c1 |");
     const two = writtenAs("| a |\n|---|\n| b |");
-    const sent = ["p", "q"].map((name) => fork(two, name)).flatMap((copy, at) => save(copy, worked(proseModel.edit(copy, [{ op: "delete", target: { blocks: [idOf(two)], row: at + 1 }, force: true }])).change));
+    const sent = ["p", "q"].map((name) => fork(two, name)).flatMap((copy, at) => save(copy, worked(proseModel.edit(copy, { ops: [{ op: "delete", target: { blocks: [idOf(two)], row: at + 1 }, force: true }], names: NAMES })).change));
     for (const update of sent) save(two, worked(proseModel.merge(two, update)));
     expect(readText(two)).not.toContain("|");
   });
@@ -139,7 +139,7 @@ describe("what the Store makes of tables that two people changed", () => {
     const id = idOf(store);
     const editedIn = (session: string, op: DocOp): Uint8Array[] => {
       const copy = fork(store, session);
-      return save(copy, worked(proseModel.edit(copy, [op])).change);
+      return save(copy, worked(proseModel.edit(copy, { ops: [op], names: NAMES })).change);
     };
     const columns = editedIn("p", { op: "insert", at: { blocks: [id], col: 60 }, side: "after", content: { markdown: line(60, "n") } });
     const rows = editedIn("q", { op: "insert", at: { blocks: [id], row: 1 }, side: "after", content: { markdown: Array.from({ length: 99 }, () => "| r |").join("\n") } });

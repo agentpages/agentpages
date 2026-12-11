@@ -11,7 +11,7 @@ const PUBLISHING: [string, unknown][] = [
 
 const { state } = ADVERTISED;
 
-const CAPABILITY = { ...ADVERTISED, ...(state && { state: { ...state, models: [PROSE] } }) };
+const CAPABILITY = { ...ADVERTISED, limits: { ...ADVERTISED.limits, maxSchemaBytes: 4096 }, ...(state && { state: { ...state, models: [PROSE] } }) };
 
 test("[TYPES-1] [TYPES-9] a Store that has the model takes the type, and a page of it", async () => {
   const target = world({ ports: { models: new Map([[PROSE, proseModel]]) }, config: { capability: CAPABILITY } });

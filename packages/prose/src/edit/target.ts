@@ -28,10 +28,15 @@ const notFound = (blocks: readonly Block[], quote: string): Refused => {
   return new Refused("find_none", { message, ...(alike.length > 0 ? { current: viewIn(blocks, outermost(alike)) } : {}) });
 };
 
+/** Every place that a quote is at. */
+export const hitsOf = (blocks: readonly Block[], { find: quote, within }: Words): Hit[] =>
+  find(within === undefined ? blocks : partOf(blocks, blockNamed(blocks, within)), quote);
+
 /** The one place that a quote is at. */
-export const hitOf = (blocks: readonly Block[], { find: quote, nth, within }: Words): Hit => {
+export const hitOf = (blocks: readonly Block[], words: Words): Hit => {
+  const { find: quote, nth, within } = words;
   const among = within === undefined ? blocks : partOf(blocks, blockNamed(blocks, within));
-  const hits = find(among, quote);
+  const hits = hitsOf(blocks, words);
   const hit = hits[(nth ?? 1) - 1];
   if (hits.length === 0) throw notFound(among, quote);
   if (hit === undefined || (nth === undefined && hits.length > 1)) {

@@ -2,7 +2,7 @@ import { hashOf, read, schema } from "@agentpages/prose";
 import * as fc from "fast-check";
 import type { Node } from "prosemirror-model";
 import { expect, test } from "vitest";
-import { anyDoc, containing, docFrom, done, textOf } from "./support/prose.ts";
+import { anyDoc, containing, docFrom, done, NAMES, textOf } from "./support/prose.ts";
 
 const PLAN = docFrom(`# Launch plan
 
@@ -132,10 +132,10 @@ test("[PROSE-2] the section of a heading in an item ends with the item", () => {
 });
 
 test("[PROSE-7] a block that is not there is refused", () => {
-  expect(read(PLAN, { kind: "block", id: "@gone 12" })).toStrictEqual({
+  expect(read(PLAN, { view: { kind: "block", id: "@gone 12" }, names: NAMES })).toStrictEqual({
     refusal: { error: "Conflict", code: "block_gone", message: "There is no block gone. It was removed or replaced; read the outline for the ids there are now." },
   });
-  expect(read(PLAN, { kind: "block", id: "@ " })).toMatchObject({ refusal: { message: containing("no block @ .") } });
+  expect(read(PLAN, { view: { kind: "block", id: "@ " }, names: NAMES })).toMatchObject({ refusal: { message: containing("no block @ .") } });
 });
 
 test("[PROSE-2] a search finds words whatever their style, and says which is which", () => {

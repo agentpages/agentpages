@@ -14,7 +14,7 @@ const changeOfOp = (doc: Node, { op, random }: { op: DocOp; random: Random }): O
 };
 
 /** What every op does to a document, or why one cannot be done. */
-export const changesFor = (doc: Node, { ops, random }: Edits): OpChange[] | { refusal: ProseRefusal } => {
+export const changesFor = (doc: Node, { ops, random }: Pick<Edits, "ops" | "random">): OpChange[] | { refusal: ProseRefusal } => {
   const changes: OpChange[] = [];
   for (const op of ops) {
     const change = orRefusal(() => changeOfOp(doc, { op, random }));
