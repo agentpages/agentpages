@@ -1,6 +1,6 @@
 import { type DocEditor, mountDocEditor } from "@agentpages/doc";
 import { onTestFinished } from "vitest";
-import { docRead } from "./documents.ts";
+import { docEdit, docRead } from "./documents.ts";
 import { isObject } from "./json.ts";
 import { type LiveDoc, liveDoc, type Person } from "./live-doc.ts";
 import { call } from "./store.ts";
@@ -49,6 +49,22 @@ export const aloneStoring = (random: Random): Promise<LiveDoc<Typist["opened"]>>
 export const asAgent = async ({ target }: Pick<LiveDoc<unknown>, "target">, request: [string, Record<string, unknown>]): Promise<string> => {
   const answer = await call(target, request);
   return answer.kind === "result" && isObject(answer.result) ? String(answer.result.text) : "";
+};
+
+/** An agent of the owner at a document: an edit, after which everything has arrived, and the Markdown it reads, a line each, without the lines of ids. */
+export const agentAt = (doc: Pick<LiveDoc<unknown>, "target" | "rest">, firstOp: number): { edit: (...ops: object[]) => Promise<void>; read: () => Promise<string[]> } => {
+  let edits = firstOp;
+  return {
+    edit: async (...ops) => {
+      edits += 1;
+      await asAgent(doc, docEdit(edits, ...ops));
+      await doc.rest();
+    },
+    read: async () => {
+      await doc.rest();
+      return (await readByAgent(doc)).split("\n").filter((line) => !line.startsWith("@"));
+    },
+  };
 };
 
 /** All of the document, as an agent reads it. */

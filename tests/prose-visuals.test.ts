@@ -1,16 +1,7 @@
 import { expect, test } from "vitest";
-import type { Node } from "prosemirror-model";
-import type { DocOp } from "@agentpages/protocol";
 import { chartOf, drawingOf, labelsOf, printMarkdown } from "@agentpages/prose";
-import { docFrom, done, idsIn, refused, textOf } from "./support/prose.ts";
-
-const markdownOf = (doc: Node): string => textOf(doc, { kind: "document" }).split("\n").filter((line) => !line.startsWith("@")).join("\n");
-
-const writing = (markdown: string): DocOp => ({ op: "insert", at: { root: true }, side: "end", content: { markdown } });
-
-const written = (markdown: string): Node => done(docFrom(""), writing(markdown)).doc;
-
-const fence = (language: string, source: string): string => `\`\`\`${language}\n${source}\n\`\`\``;
+import { atEnd as writing, fence } from "./support/documents.ts";
+import { done, idsIn, markdownOf, refused, textOf, written } from "./support/prose.ts";
 
 const errorsOf = (svg: string): string[] => {
   const read = drawingOf(svg);

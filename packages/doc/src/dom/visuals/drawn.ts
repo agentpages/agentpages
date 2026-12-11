@@ -7,7 +7,7 @@ import { gridOf } from "./grid.js";
 import { diagramOf, formulaOf } from "./loaded.js";
 
 /** What drawing a visual needs from around it. */
-export interface Around {
+export interface DrawPorts {
   files?: Files;
   /** The element the drawing goes in, where a box to type a label in goes too. */
   within: HTMLElement;
@@ -36,7 +36,7 @@ const chartWithData = (chart: Chart): Node => {
   return both;
 };
 
-const chartFrom = async (source: string, { files }: Around): Promise<Node> => {
+const chartFrom = async (source: string, { files }: DrawPorts): Promise<Node> => {
   const chart = checked(chartOf(source));
   const { file } = chart.spec;
   return chartWithData(file === undefined ? chart : checked(chartRows(chart.spec, await fileText(files, file))));
@@ -47,7 +47,7 @@ const gridFrom = (source: string): Node => {
   return gridOf("rows" in read ? read.rows : []);
 };
 
-const DRAWN: Record<VisualLanguage, (source: string, around: Around) => Node | Promise<Node>> = {
+const DRAWN: Record<VisualLanguage, (source: string, around: DrawPorts) => Node | Promise<Node>> = {
   chart: chartFrom,
   svg: (source, around) => drawingFrom(checked(drawingOf(source)), around),
   csv: gridFrom,
@@ -57,7 +57,7 @@ const DRAWN: Record<VisualLanguage, (source: string, around: Around) => Node | P
 };
 
 /** Draws the source of a visual, or throws an error that says why it cannot. */
-export const drawnOf = async (language: VisualLanguage, { source, around }: { source: string; around: Around }): Promise<Node> => {
+export const drawnOf = async (language: VisualLanguage, { source, around }: { source: string; around: DrawPorts }): Promise<Node> => {
   const errors = visualErrors(language, source);
   if (errors.length > 0) throw new Error(errors.join("\n"));
   const drawn = await DRAWN[language](source, around);

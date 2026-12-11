@@ -1,0 +1,41 @@
+import type { Node } from "prosemirror-model";
+import type { NodeView } from "prosemirror-view";
+
+/** Where a block is, while it is in the document. */
+export type PositionOf = () => number | undefined;
+
+/** A block that draws itself from its node, again each time the node changes, with parts of its own that the editor leaves alone. */
+export abstract class ShownBlock implements NodeView {
+  abstract readonly dom: HTMLElement;
+  protected node: Node;
+
+  constructor(node: Node) {
+    this.node = node;
+  }
+
+  update(node: Node): boolean {
+    if (!this.isShown(node)) return false;
+    const before = this.node;
+    this.node = node;
+    this.show(before);
+    return true;
+  }
+
+  stopEvent({ target }: Event): boolean {
+    return target instanceof globalThis.Node && this.ownParts().some((part) => part.contains(target));
+  }
+
+  /** Says on the element what the block is: its id, its depth and how it is aligned. */
+  protected placed(more: Record<string, string>): void {
+    const { id, depth, align } = this.node.attrs;
+    Object.assign(this.dom.dataset, { block: String(id), depth: String(depth), ...more });
+    this.dom.toggleAttribute("data-align", align !== null);
+    if (align !== null) this.dom.dataset.align = String(align);
+  }
+
+  protected abstract isShown(node: Node): boolean;
+
+  protected abstract ownParts(): Element[];
+
+  protected abstract show(before?: Node): void;
+}

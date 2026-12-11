@@ -41,19 +41,20 @@ const textsIn = (doc: Node, op: SetOp): Block[] => {
   return named;
 };
 
-const blocksSet = (doc: Node, { op, attrs }: { op: SetOp; attrs: DocAttrs }): OpChange => {
-  const named = textsIn(doc, op);
-  return {
-    reach: named.map(({ pos }) => ({ from: pos, to: pos + 1 })),
-    splices: [],
-    notices: [],
-    restyle: (edit) => {
-      for (const [at, { node, pos }] of named.entries()) {
-        for (const [name, value] of Object.entries<unknown>(attrsFor(attrs, { node, isFirst: at === 0 }))) edit.setNodeAttribute(pos, name, value);
-      }
-    },
-  };
-};
+/** A change of the attributes of whole blocks, and of no word. */
+export const attrsChange = (named: readonly Block[], attrsOf: (block: Block, at: number) => Attrs): OpChange => ({
+  reach: named.map(({ pos }) => ({ from: pos, to: pos + 1 })),
+  splices: [],
+  notices: [],
+  restyle: (edit) => {
+    for (const [at, block] of named.entries()) {
+      for (const [name, value] of Object.entries<unknown>(attrsOf(block, at))) edit.setNodeAttribute(block.pos, name, value);
+    }
+  },
+});
+
+const blocksSet = (doc: Node, { op, attrs }: { op: SetOp; attrs: DocAttrs }): OpChange =>
+  attrsChange(textsIn(doc, op), ({ node }, at) => attrsFor(attrs, { node, isFirst: at === 0 }));
 
 const rootSet = (op: SetOp, look: DocLook): OpChange => {
   if (!("root" in op.target)) throw wrong("`font`, `headingFont` and `width` are of the whole document. Send them with the target { \"root\": true }.");

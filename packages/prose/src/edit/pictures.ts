@@ -2,7 +2,7 @@ import type { Node } from "prosemirror-model";
 import { type Block, blocksOf } from "../model/places.js";
 import { COLUMN_WIDTHS, schema } from "../model/schema.js";
 import type { OpChange } from "./change.js";
-import { type SetOp, wrong } from "./set.js";
+import { attrsChange, type SetOp, wrong } from "./set.js";
 import { namedIn } from "./target.js";
 
 const KNOWN = new Set(["alt", "caption", "width", "align"]);
@@ -28,14 +28,5 @@ export const picturesSet = (pictures: Block[], { op: _op, target: _target, ...as
   if (stray !== undefined) throw wrong(`A picture has no \`${stray}\`. It has alt, caption, width and align.`);
   const width = widthOf(asked.width);
   const attrs = { ...asked, ...(width === undefined ? {} : { width }), ...(asked.align === "left" ? { align: null } : {}) };
-  return {
-    reach: pictures.map(({ pos }) => ({ from: pos, to: pos + 1 })),
-    splices: [],
-    notices: [],
-    restyle: (edit) => {
-      for (const { pos } of pictures) {
-        for (const [name, value] of Object.entries<unknown>(attrs)) edit.setNodeAttribute(pos, name, value);
-      }
-    },
-  };
+  return attrsChange(pictures, () => attrs);
 };

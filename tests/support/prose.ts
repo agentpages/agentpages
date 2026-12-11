@@ -131,3 +131,9 @@ export const idsIn = (doc: Node): string[] => doc.children.map(({ attrs }) => St
 export const matching = (pattern: RegExp): unknown => expect.stringMatching(pattern);
 
 export const containing = (text: string): unknown => expect.stringContaining(text);
+
+/** What an agent reads of a document, without the lines of ids. */
+export const markdownOf = (doc: Node): string => textOf(doc, { kind: "document" }).split("\n").filter((line) => !line.startsWith("@")).join("\n");
+
+/** An empty document after an agent wrote Markdown in it. */
+export const written = (markdown: string): Node => done(docFrom(""), { op: "insert", at: { root: true }, side: "end", content: { markdown } }).doc;

@@ -1,9 +1,8 @@
 import { expect } from "@playwright/test";
+import { atEnd, fence } from "../tests/support/documents.ts";
 import { openDoc, test } from "./support/test.ts";
 
-const fence = (language: string, source: string): string => `\`\`\`${language}\n${source}\n\`\`\``;
-
-const writing = (markdown: string): object => ({ op: "insert", at: { root: true }, side: "end", content: { markdown } });
+const writing = atEnd;
 
 /** A PNG of one red pixel. */
 const PIXEL = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==", "base64");

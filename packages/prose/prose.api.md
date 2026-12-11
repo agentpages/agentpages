@@ -29,7 +29,7 @@ export type Axis = "row" | "col";
 export const blankCell: (schema: Schema, attrs?: Attrs) => Node_2;
 
 // @public (undocumented)
-export type BlockName = "textblock" | "divider" | "contents" | "pending" | "table";
+export type BlockName = "textblock" | "divider" | "contents" | "pending" | "table" | "picture";
 
 // Warning: (ae-forgotten-export) The symbol "Block" needs to be exported by the entry point index.d.ts
 //
@@ -39,7 +39,56 @@ export const blocksOf: (doc: Node_2) => Block[];
 export { BODY }
 
 // @public
+export interface Chart {
+    // (undocumented)
+    header: string[];
+    // (undocumented)
+    rows: (string | number)[][];
+    // (undocumented)
+    spec: ChartSpec;
+}
+
+// @public
+export const CHART_MARKS: readonly ["bar", "line", "area", "point"];
+
+// @public (undocumented)
+export type ChartMark = (typeof CHART_MARKS)[number];
+
+// Warning: (ae-forgotten-export) The symbol "Checked" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const chartOf: (source: string) => Checked<Chart>;
+
+// @public
+export const chartRows: (spec: ChartSpec, csv: string) => Checked<Chart>;
+
+// @public
+export interface ChartSpec {
+    file?: string;
+    // (undocumented)
+    mark: ChartMark;
+    range?: [number, number];
+    stacked?: boolean;
+    // (undocumented)
+    title?: string;
+    x: string;
+    y: string[];
+}
+
+// @public
 export const COLUMN_WIDTHS: readonly [40, 1200];
+
+// Warning: (ae-forgotten-export) The symbol "Csv" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const csvOf: (text: string) => Csv;
+
+// @public
+export const drawingOf: (source: string) => {
+    ok: XmlElement;
+} | {
+    errors: string[];
+};
 
 // @public
 export const edit: (doc: Node_2, input: Edits) => EditResult;
@@ -62,6 +111,12 @@ export interface Edits {
 
 // @public (undocumented)
 export const endOf: (input: Block) => number;
+
+// @public
+export const escaped: (text: string) => string;
+
+// @public
+export const FILE = "file:";
 
 // @public
 export const FOOTNOTE_LETTER = "￼";
@@ -103,10 +158,28 @@ export const hashOf: (nodes: readonly Node_2[]) => string;
 export const isBlankCell: (cell: Node_2) => boolean;
 
 // @public (undocumented)
+export const isVisual: (language: unknown) => language is VisualLanguage;
+
+// @public (undocumented)
 export type Kind = DocKind | "footnote";
 
 // @public
 export const KINDS: readonly Kind[];
+
+// @public
+export interface Label {
+    // (undocumented)
+    from: number;
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    text: string;
+    // (undocumented)
+    to: number;
+}
+
+// @public
+export const labelsOf: (element: XmlElement) => Label[];
 
 // @public
 export interface Lines {
@@ -172,7 +245,7 @@ export type ReadResult = {
 };
 
 // @public
-export type RefusalCode = "guard_mismatch" | "find_none" | "block_gone" | "guard_missing" | "find_repeats" | "not_inline" | "blocks_apart" | "overlap" | "wrong_target" | "bad_link" | "cell_none";
+export type RefusalCode = "guard_mismatch" | "find_none" | "block_gone" | "guard_missing" | "find_repeats" | "not_inline" | "blocks_apart" | "overlap" | "wrong_target" | "bad_link" | "cell_none" | "visual_invalid";
 
 // @public
 export const repairIds: (edit: Transform, random: Random) => void;
@@ -198,6 +271,12 @@ export const slotAt: (input: Grid, place: GridPlace) => Slot | undefined;
 export const slotsIn: (input: Grid, area: Area) => Slot[];
 
 // @public
+export const SVG_ATTRIBUTES: readonly string[];
+
+// @public
+export const SVG_ELEMENTS: readonly string[];
+
+// @public
 export const tableOf: (table: Node_2, grid: Grid) => Node_2;
 
 // @public
@@ -205,6 +284,15 @@ export type TablePart = "row" | "cell";
 
 // @public
 export const unmerged: (grid: Grid, cell: Area) => Grid;
+
+// @public
+export const VISUAL_LANGUAGES: readonly ["chart", "svg", "csv", "latex", "mermaid", "markdown"];
+
+// @public
+export const visualErrors: (language: VisualLanguage, source: string) => string[];
+
+// @public (undocumented)
+export type VisualLanguage = (typeof VISUAL_LANGUAGES)[number];
 
 // @public
 export const withLines: (grid: Grid, lines: Lines) => Grid;
@@ -218,6 +306,30 @@ export interface Written {
     blocks: Node_2[];
     // (undocumented)
     notices: string[];
+}
+
+// @public (undocumented)
+export type XmlChild = XmlElement | XmlText;
+
+// @public
+export interface XmlElement {
+    at: number;
+    // (undocumented)
+    attrs: [string, string][];
+    // (undocumented)
+    children: XmlChild[];
+    // (undocumented)
+    name: string;
+}
+
+// @public
+export interface XmlText {
+    // (undocumented)
+    from: number;
+    // (undocumented)
+    text: string;
+    // (undocumented)
+    to: number;
 }
 
 // (No @packageDocumentation comment for this package)

@@ -1,12 +1,10 @@
 import { escaped, isVisual, type Label } from "@agentpages/prose";
 import type { Node } from "prosemirror-model";
 import { TextSelection } from "prosemirror-state";
-import type { EditorView, NodeView, ViewMutationRecord } from "prosemirror-view";
-import { type Around, drawnOf } from "./drawn.js";
+import type { EditorView, ViewMutationRecord } from "prosemirror-view";
+import { type DrawPorts, drawnOf } from "./drawn.js";
 import { LANGUAGES } from "./languages.js";
-
-/** Where a block is, while it is in the document. */
-export type Place = () => number | undefined;
+import { type PositionOf, ShownBlock } from "./shown.js";
 
 const optionOf = ([value, name]: [string, string]): HTMLOptionElement => {
   const option = document.createElement("option");
@@ -21,7 +19,7 @@ const languagesFor = (language: string): [string, string][] => (LANGUAGES.some((
  * A block of code: its language to pick, and its source. The source of a visual is drawn above it and shown only while
  * the caret is in it. While the source cannot be drawn, the last drawing that could stays, with what is wrong.
  */
-export class CodeView implements NodeView {
+export class CodeView extends ShownBlock {
   readonly dom: HTMLElement = document.createElement("pre");
   readonly contentDOM: HTMLElement = document.createElement("code");
   readonly #bar = document.createElement("div");
@@ -29,13 +27,13 @@ export class CodeView implements NodeView {
   readonly #drawn = document.createElement("div");
   readonly #problem = document.createElement("p");
   readonly #view: EditorView;
-  readonly #place: Place;
-  readonly #around: Omit<Around, "within" | "relabel">;
-  #node: Node;
+  readonly #place: PositionOf;
+  readonly #around: Omit<DrawPorts, "within" | "relabel">;
   #drawing = 0;
 
-  constructor(node: Node, { view, place, around }: { view: EditorView; place: Place; around: Omit<Around, "within" | "relabel"> }) {
-    [this.#node, this.#view, this.#place, this.#around] = [node, view, place, around];
+  constructor(node: Node, { view, place, around }: { view: EditorView; place: PositionOf; around: Omit<DrawPorts, "within" | "relabel"> }) {
+    super(node);
+    [this.#view, this.#place, this.#around] = [view, place, around];
     this.#bar.className = "code-bar";
     this.#drawn.className = "drawn";
     this.#problem.className = "problem";
@@ -50,19 +48,7 @@ export class CodeView implements NodeView {
     });
     this.#bar.append(this.#picker);
     this.dom.append(this.#bar, this.#drawn, this.contentDOM);
-    this.#show();
-  }
-
-  update(node: Node): boolean {
-    if (node.type !== this.#node.type || node.attrs.kind !== "code") return false;
-    const before = this.#node;
-    this.#node = node;
-    this.#show(before);
-    return true;
-  }
-
-  stopEvent(event: Event): boolean {
-    return event.target instanceof globalThis.Node && (this.#bar.contains(event.target) || this.#drawn.contains(event.target));
+    this.show();
   }
 
   ignoreMutation(mutation: ViewMutationRecord): boolean {
@@ -73,20 +59,26 @@ export class CodeView implements NodeView {
     this.#drawing += 1;
   }
 
-  #show(before?: Node): void {
-    const { id, depth, language, align } = this.#node.attrs;
-    Object.assign(this.dom.dataset, { block: String(id), depth: String(depth), kind: "code", language: String(language) });
-    this.dom.toggleAttribute("data-align", align !== null);
-    if (align !== null) this.dom.dataset.align = String(align);
+  protected isShown(node: Node): boolean {
+    return node.type === this.node.type && node.attrs.kind === "code";
+  }
+
+  protected ownParts(): Element[] {
+    return [this.#bar, this.#drawn];
+  }
+
+  protected show(before?: Node): void {
+    const { language } = this.node.attrs;
+    this.placed({ kind: "code", language: String(language) });
     if (before?.attrs.language !== language) this.#picker.replaceChildren(...languagesFor(String(language)).map(optionOf));
     this.#picker.value = String(language);
     this.dom.toggleAttribute("data-drawn", isVisual(language));
-    if (before === undefined || before.attrs.language !== language || before.textContent !== this.#node.textContent) void this.#draw();
+    if (before === undefined || before.attrs.language !== language || before.textContent !== this.node.textContent) void this.#draw();
   }
 
   async #draw(): Promise<void> {
     this.#drawing += 1;
-    const [drawing, language, source] = [this.#drawing, String(this.#node.attrs.language), this.#node.textContent];
+    const [drawing, language, source] = [this.#drawing, String(this.node.attrs.language), this.node.textContent];
     if (!isVisual(language)) {
       this.#drawn.replaceChildren();
       return;
@@ -112,7 +104,7 @@ export class CodeView implements NodeView {
     const pos = this.#place();
     if (pos === undefined) return;
     const { state } = this.#view;
-    this.#view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, pos + this.#node.nodeSize - 1)));
+    this.#view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, pos + this.node.nodeSize - 1)));
     this.#view.focus();
   }
 

@@ -1,9 +1,9 @@
 import { NodeSelection, TextSelection } from "prosemirror-state";
 import { docType } from "@agentpages/doc";
 import { expect, onTestFinished, test } from "vitest";
-import { aloneStoring, asAgent, readByAgent, seeded, type Typist } from "../support/doc-company.ts";
+import { agentAt, aloneStoring, seeded, type Typist } from "../support/doc-company.ts";
 import { box, type } from "../support/doc-editor.ts";
-import { docEdit } from "../support/documents.ts";
+import { atEnd, fence } from "../support/documents.ts";
 import { call, PAGE, uuid } from "../support/store.ts";
 
 interface Desk {
@@ -20,34 +20,28 @@ const desk = async (): Promise<Desk> => {
   const doc = await aloneStoring(seeded(3));
   const person = doc.people[0]?.opened;
   if (person === undefined) throw new Error("Nobody opened the document.");
-  let edits = 400;
+  const agent = agentAt(doc, 400);
   const settle = async (): Promise<void> => {
     await doc.rest();
     await new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
+      setTimeout(resolve, 0);
+    });
   };
   return {
     person,
     settle,
     agent: async (...ops) => {
-      edits += 1;
-      await asAgent(doc, docEdit(edits, ...ops));
+      await agent.edit(...ops);
       await settle();
     },
-    read: async () => {
-      await doc.rest();
-      return (await readByAgent(doc)).split("\n").filter((line) => !line.startsWith("@")).join("\n");
-    },
+    read: async () => (await agent.read()).join("\n"),
     stores: async (id, bytes) => {
       await call(doc.target, ["files_put", { opId: uuid(900), pageId: PAGE, id, name: `${id}.png`, mimeType: "image/png", blob: Buffer.from(bytes).toString("base64") }]);
     },
   };
 };
 
-const writing = (markdown: string): object => ({ op: "insert", at: { root: true }, side: "end", content: { markdown } });
-
-const fence = (language: string, source: string): string => `\`\`\`${language}\n${source}\n\`\`\``;
+const writing = atEnd;
 
 const shown = ({ element }: Typist["opened"], selector: string): Element[] => [...element.querySelectorAll(selector)];
 

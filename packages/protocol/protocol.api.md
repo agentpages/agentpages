@@ -357,7 +357,7 @@ export type DocOp = {
 } | ({
     op: "set";
     target: DocTarget;
-} & DocAttrs & DocCellAttrs & DocLook) | ({
+} & DocAttrs & DocCellAttrs & DocPictureAttrs & DocLook) | ({
     op: "format";
     target: DocTarget;
 } & DocStyles) | {
@@ -370,6 +370,14 @@ export type DocOp = {
 
 // @public
 export const DocOpsSchema: Schema<DocOp[]>;
+
+// @public
+export interface DocPictureAttrs {
+    // (undocumented)
+    alt?: string;
+    // (undocumented)
+    caption?: string;
+}
 
 // @public
 export interface DocPlaces extends DocBlocks {

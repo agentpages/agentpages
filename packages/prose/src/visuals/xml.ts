@@ -41,7 +41,7 @@ const entity = (name: string, at: number): string => {
 };
 
 /** Text with its entities read. */
-export const unescaped = (text: string, from: number): string => {
+const unescaped = (text: string, from: number): string => {
   let letters = "";
   let last = 0;
   for (const found of text.matchAll(/&([^;&\s<]*)(;?)/gu)) {

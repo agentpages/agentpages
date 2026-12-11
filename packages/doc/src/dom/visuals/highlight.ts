@@ -49,9 +49,6 @@ const GRAMMARS: Record<string, Grammar> = {
   latex: TEX,
 };
 
-/** The names of the languages that are highlighted. */
-export const HIGHLIGHTED: readonly string[] = Object.keys(GRAMMARS);
-
 const kindOf = (groups: Record<string, string | undefined>, keywords: ReadonlySet<string>): string | undefined => {
   const [kind] = Object.entries(groups).find(([, text]) => text !== undefined) ?? [];
   if (kind !== "word") return kind;
@@ -59,7 +56,7 @@ const kindOf = (groups: Record<string, string | undefined>, keywords: ReadonlySe
 };
 
 /** The words of some code that look different: comments, strings, numbers and keywords, where they are in it. */
-export const tokensOf = (code: string, language: string): { from: number; to: number; kind: string }[] => {
+const tokensOf = (code: string, language: string): { from: number; to: number; kind: string }[] => {
   const found = GRAMMARS[language.toLowerCase()];
   if (found === undefined) return [];
   return [...code.matchAll(found.pattern)].flatMap(({ index, 0: text, groups = {} }) => {

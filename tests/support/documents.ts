@@ -21,5 +21,11 @@ export const docEdit = (opNumber: number, ...ops: unknown[]): Call => ["doc_edit
 
 export const docRead = (view: unknown): Call => ["doc_read", { pageId: PAGE, view }];
 
+/** The op that writes Markdown at the end of a document. */
+export const atEnd = (markdown: string): { op: "insert"; at: { root: true }; side: "end"; content: { markdown: string } } => ({ op: "insert", at: { root: true }, side: "end", content: { markdown } });
+
 /** Writes Markdown at the end of `PAGE`. */
-export const writing = (opNumber: number, markdown: string): Call => docEdit(opNumber, { op: "insert", at: { root: true }, side: "end", content: { markdown } });
+export const writing = (opNumber: number, markdown: string): Call => docEdit(opNumber, atEnd(markdown));
+
+/** Code in a language, as Markdown. */
+export const fence = (language: string, source: string): string => `\`\`\`${language}\n${source}\n\`\`\``;

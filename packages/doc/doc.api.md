@@ -7,6 +7,7 @@
 import { Cancel } from '@agentpages/protocol';
 import { ClientPorts } from '@agentpages/client';
 import { EditorView } from 'prosemirror-view';
+import { Files } from '@agentpages/client';
 import { State } from '@agentpages/client';
 import { Timers } from '@agentpages/protocol';
 import { TypesPublishParams } from '@agentpages/protocol';
