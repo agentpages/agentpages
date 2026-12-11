@@ -71,11 +71,11 @@ const toolsOfSpec: [string, unknown][] = allTools.map((row) => [
   { requires: RENDERING[row.name] ?? featureOf(row.name.split("_")[0]), mutates: row.params.includes("opId") },
 ]);
 
-test("the spec is the version the package implements", () => {
+test("[PKG-1] the spec is the version the package implements", () => {
   expect(spec).toContain(`Version ${PROTOCOL_VERSION} `);
 });
 
-test("the spec advertises the package's extension, version and features", () => {
+test("[PKG-1] the spec advertises the package's extension, version and features", () => {
   const features = Object.fromEntries(FEATURES.map((feature) => [feature, expect.any(Object) as unknown]));
 
   expect(advertised).toStrictEqual({
@@ -83,24 +83,24 @@ test("the spec advertises the package's extension, version and features", () => 
   });
 });
 
-test("the spec's example capability is one", () => {
+test("[PKG-1] the spec's example capability is one", () => {
   expect(verdict(CapabilitySchema, capabilityExample)).toBe(true);
 });
 
-test("the registry has exactly the methods of the spec's tables, each with a tag", () => {
+test("[PKG-1] the registry has exactly the methods of the spec's tables, each with a tag", () => {
   expect(Object.entries(METHODS)).toStrictEqual(methodsOfSpec);
   expect(Object.keys(METHOD_SCHEMAS)).toStrictEqual(Object.keys(METHODS));
   expect(Object.keys(METHODS).filter((name) => !name.startsWith(METHOD_PREFIX))).toStrictEqual([]);
   expect(new Set(methodRows.map((row) => row.tag)).size).toBe(methodRows.length);
 });
 
-test("the registry has exactly the notification of the spec's example", () => {
+test("[PKG-1] the registry has exactly the notification of the spec's example", () => {
   expect(Object.keys(NOTIFICATIONS)).toStrictEqual(notificationExample);
   expect(Object.keys(NOTIFICATION_SCHEMAS)).toStrictEqual(notificationExample);
   expect(NOTIFICATIONS["agentpages/state/committed"]).toStrictEqual({ feature: "state", to: "view" });
 });
 
-test("the registry has exactly the tools of the spec's tables and of its state and files methods", () => {
+test("[PKG-1] the registry has exactly the tools of the spec's tables and of its state and files methods", () => {
   expect(new Map(Object.entries(TOOLS))).toStrictEqual(new Map(toolsOfSpec));
   expect(new Set(Object.keys(TOOL_SCHEMAS))).toStrictEqual(new Set(Object.keys(TOOLS)));
   expect(new Set(toolRows.map((row) => row.tag)).size).toBe(toolRows.length);
@@ -109,7 +109,7 @@ test("the registry has exactly the tools of the spec's tables and of its state a
 const HOST_SECTIONS = ["5.6 Host operations", "5.6 Host operations", "5.6 Host operations"];
 const COMMENTS_SECTIONS = ["5.4 Comments", "5.4 Comments", "5.4 Comments"];
 
-test("the registry has exactly the host operations of the spec, and only its comments tools are among them", () => {
+test("[PKG-1] the registry has exactly the host operations of the spec, and only its comments tools are among them", () => {
   const operationsOfSpec = hostRows.map((row) => [row.name, { mutates: row.params.includes("opId") }]);
 
   const commentsTools = ["comments_list", "comments_reply", "comments_resolve"];
@@ -122,7 +122,7 @@ test("the registry has exactly the host operations of the spec, and only its com
   expect(spec).toContain("They are not MCP tools");
 });
 
-test("the errors are exactly the rows of the spec's table", () => {
+test("[PKG-1] the errors are exactly the rows of the spec's table", () => {
   const rows = ERROR_NAMES.map((name) => ({ name, ...ERRORS[name], meaning: expect.any(String) as unknown }));
 
   expect(errorRows).toStrictEqual(rows);
@@ -130,7 +130,7 @@ test("the errors are exactly the rows of the spec's table", () => {
   expect(spec).toContain(`JSON-RPC error \`${METHOD_NOT_FOUND}\``);
 });
 
-test("the constants are the ones the spec states", () => {
+test("[PKG-1] the constants are the ones the spec states", () => {
   const resource = /MCP resource at `([^`]+)`/u.exec(spec)?.[1];
 
   expect(spec).toContain(`use the prefix \`${METHOD_PREFIX}\``);
@@ -145,7 +145,7 @@ test("the constants are the ones the spec states", () => {
   expect(spec).toContain(`| \`${PING}\` |`);
 });
 
-test("the numbers are the ones the spec states", () => {
+test("[PKG-1] the numbers are the ones the spec states", () => {
   expect(MAX_DIAGNOSTICS).toBe(numberIn(/At most (\d+) diagnostics/u));
   expect(MAX_DIAGNOSTIC_LENGTH).toBe(numberIn(/each string cut to (\d+) characters/u));
   expect(RENDER_DEFAULTS).toStrictEqual({ viewport: { width: numberIn(/`viewport` defaults to (\d+) by/u), height: numberIn(/`viewport` defaults to \d+ by (\d+)/u) }, theme: textIn(/`theme` to `(\w+)`/u), y: numberIn(/`y` to (\d+)/u) });
@@ -157,12 +157,12 @@ test("the numbers are the ones the spec states", () => {
   expect(MAX_COUNT).toBe(2 ** numberIn(/is an integer from 0 to 2\^(\d+) − 1/u) - 1);
 });
 
-test("the patterns are the ones the spec writes out", () => {
+test("[PKG-1] the patterns are the ones the spec writes out", () => {
   expect(spec).toContain(`match \`${ID_PATTERN.source}\`. \`[COMMON-1]\``);
   expect(spec).toContain(`\`index\` matches \`${TREE_INDEX_PATTERN.source}\``);
 });
 
-test("the patterns hold the numbers and the layouts the spec states", () => {
+test("[PKG-1] the patterns hold the numbers and the layouts the spec states", () => {
   const uuid = textIn(/in lowercase as `([\d-]+)` hexadecimal digits/u).split("-");
   const timestamp = textIn(/written as `(YYYY[^`]+)`/u).replaceAll(/[YMDHms]/gu, "1");
 
@@ -174,7 +174,7 @@ test("the patterns hold the numbers and the layouts the spec states", () => {
   expect(timestamp).toHaveLength(24);
 });
 
-test("the spec still words the rules the patterns encode", () => {
+test("[PKG-1] the spec still words the rules the patterns encode", () => {
   expect(spec).toContain("UUIDs chosen by the caller, written in lowercase");
   expect(spec).toContain("Timestamps are real UTC dates and times");
   expect(spec).toContain("A character is a Unicode code point.");

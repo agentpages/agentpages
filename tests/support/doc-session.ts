@@ -1,4 +1,4 @@
-import type { Fault, Follower, Outcome, State } from "@agentpages/client";
+import type { CallResult, Fault, Follower, State } from "@agentpages/client";
 import { type Block, blocksOf, createDocSession, type DocLimits, type DocPorts, type DocSession, type DocStatus, schema } from "@agentpages/doc";
 import { type Commit, type Document, type ErrorName, failure, type Op } from "@agentpages/protocol";
 import { redo, undo } from "prosemirror-history";
@@ -26,7 +26,7 @@ export const saying = ({ id, data }: Block, text: string): Block => ({ id, data:
 
 interface Sent {
   ops: Op[];
-  answer: (outcome: Outcome<Commit>) => void;
+  answer: (outcome: CallResult<Commit>) => void;
 }
 
 /** The Store a session under test talks to: it says only what the test tells it to. */
@@ -52,7 +52,7 @@ const scriptedState = (): Pick<Bench, "sent" | "follower" | "follows"> & { state
   const followers: Follower[] = [];
   const follows = { begun: 0, ended: 0 };
   const commit: State["commit"] = ({ ops }) => {
-    const { promise, open } = gate<Outcome<Commit>>();
+    const { promise, open } = gate<CallResult<Commit>>();
     sent.push({ ops, answer: open });
     return promise;
   };
@@ -162,7 +162,7 @@ export const land = (bench: Bench, ...cascade: string[]): void => {
 };
 
 /** Answers the last commit. */
-const answer = async (bench: Bench, outcome: Outcome<Commit>): Promise<void> => {
+const answer = async (bench: Bench, outcome: CallResult<Commit>): Promise<void> => {
   last(bench).answer(outcome);
   await settle();
 };

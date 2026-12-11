@@ -1,7 +1,7 @@
 import type { Block } from "../model/blocks.js";
 
 /** Where a block is among others. */
-export interface Place {
+export interface TreePlace {
   parent: string | null;
   index: string;
 }
@@ -10,12 +10,12 @@ export interface Place {
 export const moved = (was: Block | undefined, now: Block): boolean =>
   was?.data.parent !== now.data.parent || was.data.index !== now.data.index;
 
-type Places = Map<string | null, Place>;
+type Places = Map<string | null, TreePlace>;
 
 /** A block that looks for a place, `depth` at most the number of its ancestors there. */
 interface Seeking {
   id: string;
-  place: Place;
+  place: TreePlace;
   maxDepth: number;
 }
 
@@ -31,8 +31,8 @@ const fits = (places: Places, { id, place: { parent }, maxDepth }: Seeking): boo
 };
 
 /** The nearest place to the one a block seeks that it can have: there, or right after an ancestor of it. */
-const nearest = ([places, known]: [Places, Places], { id, place, maxDepth }: Seeking): Place => {
-  const placeOf = (parent: string | null): Place | undefined => places.get(parent) ?? known.get(parent);
+const nearest = ([places, known]: [Places, Places], { id, place, maxDepth }: Seeking): TreePlace => {
+  const placeOf = (parent: string | null): TreePlace | undefined => places.get(parent) ?? known.get(parent);
   let found = place;
   for (let up = placeOf(found.parent); up !== undefined && !fits(places, { id, place: found, maxDepth }); up = placeOf(found.parent)) {
     found = { parent: up.parent, index: up.index + found.index };

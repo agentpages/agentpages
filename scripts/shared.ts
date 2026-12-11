@@ -5,6 +5,8 @@ export const trackedFiles = (...patterns: string[]): string[] =>
     .split("\n")
     .filter((file) => file !== "");
 
+export const duplicates = (items: string[]): string[] => items.filter((item, index) => items.indexOf(item) !== index);
+
 export const failOn =(problems: string[]): void => {
   problems.forEach((problem) => {
     console.error(problem);

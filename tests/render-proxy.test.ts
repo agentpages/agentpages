@@ -126,7 +126,7 @@ test.each(["http://localhost/", "http://localhost:4748/", "http://notlocalhost:4
   },
 );
 
-test("a request is passed on as it came, and so is its answer", async () => {
+test("[RENDERER-4] a request is passed on as it came, and so is its answer", async () => {
   const seen: unknown[] = [];
   const proxy = await proxied({
     lookup: () => PUBLIC,
@@ -144,7 +144,7 @@ test("a request is passed on as it came, and so is its answer", async () => {
   expect(proxy.dialed).toStrictEqual([`${PUBLIC} 81`]);
 });
 
-test("each request has a connection of its own, so that none is answered by the host of another", async () => {
+test("[RENDERER-4] each request has a connection of its own, so that none is answered by the host of another", async () => {
   const proxy = await proxied({ lookup: (name) => name.replace("a.test", PUBLIC).replace("b.test", "1.1.1.1") });
   await fetched(proxy, ["http://a.test/"]);
   await fetched(proxy, ["http://b.test/"]);
@@ -153,7 +153,7 @@ test("each request has a connection of its own, so that none is answered by the 
   expect(proxy.dialed).toStrictEqual([`${PUBLIC} 80`, "1.1.1.1 80", `${PUBLIC} 80`]);
 });
 
-test("a host that goes away without an answer, or in the middle of one, leaves the proxy working", async () => {
+test("[RENDERER-4] a host that goes away without an answer, or in the middle of one, leaves the proxy working", async () => {
   const fates: ((outgoing: ServerResponse) => unknown)[] = [
     (outgoing): unknown => outgoing.destroy(),
     (outgoing): unknown => outgoing.writeHead(200, { "content-length": 100 }).write("half", () => { outgoing.destroy(); }),
@@ -165,7 +165,7 @@ test("a host that goes away without an answer, or in the middle of one, leaves t
   expect(got).toMatchObject(["refused", "refused", { text: "whole" }]);
 });
 
-test("a tunnel passes on what either side says, and ends when one side does", async () => {
+test("[RENDERER-4] a tunnel passes on what either side says, and ends when one side does", async () => {
   const proxy = await proxied({ lookup: () => PUBLIC, answer: (incoming, outgoing) => { outgoing.end(`answer to ${incoming.url}`); } });
   const { socket } = await tunneled(proxy, "site.test:443");
   const heard: string[] = [];
@@ -177,7 +177,7 @@ test("a tunnel passes on what either side says, and ends when one side does", as
   expect(proxy.dialed).toStrictEqual([`${PUBLIC} 443`]);
 });
 
-test("a tunnel whose browser goes away leaves the proxy working", async () => {
+test("[RENDERER-4] a tunnel whose browser goes away leaves the proxy working", async () => {
   const proxy = await proxied({ lookup: () => PUBLIC });
   const { outcome, socket } = await tunneled(proxy, "site.test:443");
   socket.destroy();

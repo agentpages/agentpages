@@ -83,7 +83,7 @@ test("[REL-24] a render has one log record, which says what became of it", async
   expect(target.logs.slice(before)).toMatchObject([{ method: "pages_render", pageId: PAGE, outcome: "error", error: "Unavailable", actor: { kind: "agent" } }]);
 });
 
-test("a render holds no lock of its page while the browser takes the picture", async () => {
+test("[SERVER-4] a render holds no lock of its page while the browser takes the picture", async () => {
   const { renderer } = rendererOf(PICTURE);
   const meanwhile: Answer[] = [];
   const target: World = world({
@@ -138,7 +138,7 @@ test("[RENDER-17] a render whose page was deleted while it waited is not found",
   expect(failureOf(answer)).toMatchObject({ error: "NotFound" });
 });
 
-test("a renderer whose turn comes for a page that was deleted is told so", async () => {
+test("[RENDER-5] a renderer whose turn comes for a page that was deleted is told so", async () => {
   const { target } = await withPage(PICTURE);
   const told: unknown[] = [];
   const { renderer } = rendererOf(PICTURE);
@@ -173,7 +173,7 @@ test("[RENDER-17] a render whose storage fails or is corrupt when its turn comes
   expect([failureOf(down)?.message, failureOf(corrupt)?.error]).toStrictEqual([expect.stringContaining("The storage did not answer."), "Internal"]);
 });
 
-test("a render whose storage fails asks no browser", async () => {
+test("[RENDER-17] a render whose storage fails asks no browser", async () => {
   const { target, jobs } = await withPage(PICTURE);
   target.failAt("get");
 
@@ -237,7 +237,7 @@ test("[RENDER-21] a render is answered nothing that only a real host has", async
   expect(answers).toStrictEqual(methods.map(() => ({ kind: "unknown-method", code: -32_601 })));
 });
 
-test("a Store without state renders too, at seq 0", async () => {
+test("[RENDER-5] a Store without state renders too, at seq 0", async () => {
   const { renderer } = rendererOf(PICTURE);
   const target = world({ ports: { renderer }, config: { capability: { limits: ADVERTISED.limits } } });
   await call(target, PUBLISHED);

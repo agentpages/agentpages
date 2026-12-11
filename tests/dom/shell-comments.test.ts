@@ -14,7 +14,7 @@ beforeEach(prepare);
 
 afterEach(discard);
 
-test("the comments open and close by their button, which counts the threads that are open", async () => {
+test("[SHELL-8] the comments open and close by their button, which counts the threads that are open", async () => {
   await mounted({ list: listed(thread(), RESOLVED) });
   const toggle = button("Comments");
   expect([toggle.textContent, toggle.hidden, toggle.getAttribute("aria-expanded"), find("aside").hidden]).toStrictEqual(["Comments (1)", false, "false", true]);
@@ -26,12 +26,12 @@ test("the comments open and close by their button, which counts the threads that
   expect(document.activeElement).toBe(toggle);
 });
 
-test("a page without open threads counts none", async () => {
+test("[SHELL-8] a page without open threads counts none", async () => {
   await mounted({ list: listed(RESOLVED) });
   expect(button("Comments").textContent).toBe("Comments");
 });
 
-test("a thread shows who wrote what and when, as text", async () => {
+test("[SHELL-8] a thread shows who wrote what and when, as text", async () => {
   const entries = [entry({ body: "<b>bold</b>" }), entry({ id: "2", author: null }), entry({ id: "3", author: { id: "v2" } })];
   await mounted({ list: listed(thread({ entries })) });
   const shown = [...document.querySelectorAll("li li")].map((item) => ["strong", "p"].map((part) => item.querySelector(part)?.textContent));
@@ -40,7 +40,7 @@ test("a thread shows who wrote what and when, as text", async () => {
   expect([find("time").getAttribute("datetime"), textOf("time")]).toStrictEqual([CREATED, local]);
 });
 
-test("a thread that gets an entry keeps its element and the entries it had", async () => {
+test("[SHELL-8] a thread that gets an entry keeps its element and the entries it had", async () => {
   const server = await mounted({ list: listed(thread({ entries: [entry({})] })) });
   const [first, form] = [find("li li"), find(REPLY)];
   server.list = listed(thread({ entries: [entry({}), entry({ id: SECOND })] }), RESOLVED);
@@ -51,7 +51,7 @@ test("a thread that gets an entry keeps its element and the entries it had", asy
   expect([...document.querySelectorAll("aside > ol > li")].map((item) => item.querySelectorAll("li").length)).toStrictEqual([2, 1]);
 });
 
-test("only an open thread can be resolved, and a resolved one says it is", async () => {
+test("[SHELL-10] only an open thread can be resolved, and a resolved one says it is", async () => {
   await mounted({ list: listed(thread(), RESOLVED) });
   const items = [...document.querySelectorAll("aside > ol > li")];
   expect(items.map((item) => item.querySelector("em")?.hidden)).toStrictEqual([true, false]);
@@ -89,7 +89,7 @@ test("[HOST-6] a viewer resolves a thread", async () => {
   expect(changesOf(server)).toMatchObject([{ operation: "comments_resolve", input: { threadId: FIRST } }]);
 });
 
-test("a viewer who resolved a thread by its button is at the thread, and any other stays where they are", async () => {
+test("[SHELL-10] a viewer who resolved a thread by its button is at the thread, and any other stays where they are", async () => {
   const server = await mounted({ list: listed(thread(), thread({ id: SECOND })) });
   button("Comments").click();
   button("Resolve", REPLY).focus();
@@ -105,7 +105,7 @@ test("a viewer who resolved a thread by its button is at the thread, and any oth
   expect(document.activeElement).toBe(boxIn(START));
 });
 
-test("a viewer at the button of a thread that stays open stays there", async () => {
+test("[SHELL-10] a viewer at the button of a thread that stays open stays there", async () => {
   await mounted();
   button("Comments").click();
   button("Resolve", REPLY).focus();
@@ -113,7 +113,7 @@ test("a viewer at the button of a thread that stays open stays there", async () 
   expect(document.activeElement).toBe(button("Resolve", REPLY));
 });
 
-test("a box is required, and the browser never submits its form", async () => {
+test("[SHELL-9] a box is required, and the browser never submits its form", async () => {
   await mounted();
   expect(boxIn(START).required).toBe(true);
   const submit = new Event("submit", { cancelable: true });
@@ -121,7 +121,7 @@ test("a box is required, and the browser never submits its form", async () => {
   expect(submit.defaultPrevented).toBe(true);
 });
 
-test("a comment that failed says why beside its box, and so does a list", async () => {
+test("[SHELL-9] a comment that failed says why beside its box, and so does a list", async () => {
   const server = await mounted({ change: failed("LimitExceeded") });
   await comment("Hello");
   expect([textOf(`${START} [role=alert]`), boxIn(START).value, textOf(`${REPLY} [role=alert]`)]).toStrictEqual(["LimitExceeded.", "Hello", ""]);
@@ -146,7 +146,7 @@ test("[COMMENTS-11] an anonymous viewer reads the threads and is told to sign in
   expect([textOf("aside > p:last-child"), find("aside > p:last-child").hidden]).toStrictEqual(["Sign in to comment.", false]);
 });
 
-test("a signed-in viewer can comment, and is not told to sign in", async () => {
+test("[SHELL-9] a signed-in viewer can comment, and is not told to sign in", async () => {
   await mounted();
   expect([find(START).hidden, find(REPLY).hidden, find("aside > p:last-child").hidden]).toStrictEqual([false, false, true]);
 });

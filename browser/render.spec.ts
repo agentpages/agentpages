@@ -211,14 +211,14 @@ const rendering = async (command: Command, photographer: Photographer): Promise<
   return { pids: below(command.pid), outcome };
 };
 
-test("a server that is killed takes the render that runs and its browser with it", async ({ photographer, command }) => {
+test("[RENDERER-2] a server that is killed takes the render that runs and its browser with it", async ({ photographer, command }) => {
   const { pids } = await rendering(command, photographer);
   process.kill(command.pid, "SIGKILL");
 
   await expect.poll(() => alive(pids)).toEqual([]);
 });
 
-test("a server that is stopped takes the render that runs and its browser with it", async ({ photographer, command }) => {
+test("[RENDERER-2] a server that is stopped takes the render that runs and its browser with it", async ({ photographer, command }) => {
   const { pids } = await rendering(command, photographer);
   await command.stop();
 
@@ -226,7 +226,7 @@ test("a server that is stopped takes the render that runs and its browser with i
   await expect.poll(() => alive(pids)).toEqual([]);
 });
 
-test("the process of a render that is killed takes its browser with it, and leaves the server working", async ({ photographer, command }) => {
+test("[RENDERER-2] the process of a render that is killed takes its browser with it, and leaves the server working", async ({ photographer, command }) => {
   const { pids, outcome } = await rendering(command, photographer);
   process.kill(Number(pids[0]), "SIGKILL");
 

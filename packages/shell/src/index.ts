@@ -4,4 +4,4 @@ export { mountSignin } from "./dom/signin.js";
 export { httpLink, type Http } from "./link/http.js";
 export { createShell } from "./machine/shell.js";
 export { SESSION_SCHEME } from "./session/session.js";
-export type { CommentsScreen, Draft, Embedded, Framed, Notice, PageScreen, Screen, Shell, ShellLink, ShellPorts, Target, ThreadScreen } from "./types.js";
+export type { CommentsScreen, Draft, DraftTarget, Embedded, Framed, Notice, PageScreen, Screen, Shell, ShellLink, ShellPorts, ThreadScreen } from "./types.js";

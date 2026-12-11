@@ -69,7 +69,7 @@ test("[RENDER-12] a picture of a page whose fonts never load is taken all the sa
   await expect(picture).resolves.toMatchObject({ settled: false });
 });
 
-test("a page that crashes fails its picture at once", async () => {
+test("[RENDER-17] a page that crashes fails its picture at once", async () => {
   const { picture } = taking({ loaded: () => Promise.reject(new Error("Target crashed")) });
   const failed = picture.catch(String);
   await pass(500);
@@ -82,7 +82,7 @@ test.each([
   [{ width: "800", height: -1 }, { width: 0, height: 0 }],
   [{ width: 1.5, height: Infinity }, { width: 0, height: 0 }],
   [{ width: null, height: { toString: () => "8" } }, { width: 0, height: 0 }],
-])("a page that lies about its size is taken to have none: %o", async (said, size) => {
+])("[RENDER-6] a page that lies about its size is taken to have none: %o", async (said, size) => {
   const { picture } = taking({ measure: () => Promise.resolve(said) });
   await pass(1000);
 

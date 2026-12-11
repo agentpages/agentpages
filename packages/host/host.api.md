@@ -43,12 +43,6 @@ export interface HostPorts {
 }
 
 // @public
-export interface Link {
-    host(request: HostRequest): Promise<Answer>;
-    view(request: ViewRequest): Promise<Answer>;
-}
-
-// @public
 export const mount: (input: Serving & {
     frame: Frame;
 }) => Mounted;
@@ -66,10 +60,16 @@ export interface Serving {
     capability: Capability;
     intervalMs?: number;
     // (undocumented)
-    link: Link;
+    link: StoreLink;
     on: (event: HostEvent) => void;
     url: string;
     version: number;
+}
+
+// @public
+export interface StoreLink {
+    host(request: HostRequest): Promise<Answer>;
+    view(request: ViewRequest): Promise<Answer>;
 }
 
 // (No @packageDocumentation comment for this package)

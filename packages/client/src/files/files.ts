@@ -1,14 +1,14 @@
 import { type FileInfo, type FilesListResult, fromBase64, type Paging, toBase64 } from "@agentpages/protocol";
 import type { Requests } from "../requests/ask.js";
 import { mapped } from "../requests/outcomes.js";
-import type { Outcome } from "../requests/types.js";
+import type { CallResult } from "../requests/types.js";
 
 export interface Files {
   /** Saves a file, replacing any with the same `id`. The client chooses the `opId`. */
-  put(file: { id: string; name: string; mimeType: string; bytes: Uint8Array }): Promise<Outcome<FileInfo>>;
-  get(id: string): Promise<Outcome<{ file: FileInfo; bytes: Uint8Array }>>;
-  list(paging: Paging): Promise<Outcome<FilesListResult>>;
-  delete(id: string): Promise<Outcome<void>>;
+  put(file: { id: string; name: string; mimeType: string; bytes: Uint8Array }): Promise<CallResult<FileInfo>>;
+  get(id: string): Promise<CallResult<{ file: FileInfo; bytes: Uint8Array }>>;
+  list(paging: Paging): Promise<CallResult<FilesListResult>>;
+  delete(id: string): Promise<CallResult<void>>;
 }
 
 export interface FilesPorts {

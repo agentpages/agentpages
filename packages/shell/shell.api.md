@@ -7,9 +7,9 @@
 import { Answer } from '@agentpages/protocol';
 import { Capability } from '@agentpages/protocol';
 import { HostEvent } from '@agentpages/host';
-import { Link } from '@agentpages/host';
 import { McpUiPermissions } from '@agentpages/protocol';
 import { PageInfo } from '@agentpages/protocol';
+import { StoreLink } from '@agentpages/host';
 import { Thread } from '@agentpages/protocol';
 
 // @public (undocumented)
@@ -30,6 +30,9 @@ export interface Draft {
     // (undocumented)
     text: string;
 }
+
+// @public
+export type DraftTarget = string | null;
 
 // @public
 export interface Embedded {
@@ -100,14 +103,14 @@ export interface Shell {
     open: () => void;
     reach: (reached: boolean) => void;
     resolve: (threadId: string) => void;
-    send: (target: Target) => void;
+    send: (target: DraftTarget) => void;
     signOut: () => void;
     toggleComments: () => void;
-    write: (target: Target, text: string) => void;
+    write: (target: DraftTarget, text: string) => void;
 }
 
 // @public
-export interface ShellLink extends Link {
+export interface ShellLink extends StoreLink {
     open(request: {
         url: string;
         requestId: string;
@@ -126,9 +129,6 @@ export interface ShellPorts {
     url: string;
     wait: (ms: number) => Promise<void>;
 }
-
-// @public
-export type Target = string | null;
 
 // @public (undocumented)
 export interface ThreadScreen {

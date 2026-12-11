@@ -47,10 +47,10 @@ export interface Authenticator {
     visitor(request: Request): Promise<Visitor | undefined>;
 }
 
-// Warning: (ae-forgotten-export) The symbol "Serving" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "ServeOptions" needs to be exported by the entry point index.d.ts
 //
 // @public (undocumented)
-export type Browser = Pick<Serving, "assets" | "startBrowser">;
+export type Browser = Pick<ServeOptions, "assets" | "startBrowser">;
 
 // @public
 export interface CliProcess {

@@ -229,7 +229,7 @@ const KINDS: Record<string, Kind> = {
 describe.each(Object.entries(KINDS))("a Store over the memory storage, with %s", (_, { features, titles }) => {
   storeSuite(() => world({ config: { capability: { limits, ...features } } }).driver);
 
-  test("the suite registered every test of such a Store", ({ task }) => {
+  test("[PKG-9] the suite registered every test of such a Store", ({ task }) => {
     expect(titlesBeside(task)).toStrictEqual(titles);
   });
 });
@@ -241,7 +241,7 @@ afterAll(databases.remove);
 describe("a Store over the SQLite storage, with every feature", () => {
   storeSuite(() => world({ ports: { renderer: rendererOf(PICTURE).renderer, storage: databases.open({ path: databases.path() }) } }).driver);
 
-  test("the suite registered every test of such a Store", ({ task }) => {
+  test("[PKG-9] the suite registered every test of such a Store", ({ task }) => {
     expect(titlesBeside(task)).toStrictEqual([...CORE, ...STATE, ...IDENTITY, ...IDENTITY_IN_STATE, ...FILES, ...RENDER]);
   });
 });

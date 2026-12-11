@@ -34,7 +34,7 @@ test("[RENDER-20] a render asks with its pass and with no session", async () => 
   expect(authorizations).toStrictEqual(["Render the.pass"]);
 });
 
-test("a page in a render is served as in the shell, and what it asks goes with the pass", async () => {
+test("[RENDER-19] a page in a render is served as in the shell, and what it asks goes with the pass", async () => {
   const { asked, authorizations } = await rendered();
   const { say, posted } = frameView();
   say({ jsonrpc: "2.0", id: 1, method: "agentpages/identity/get", params: {} });

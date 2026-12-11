@@ -36,7 +36,7 @@ test("[IDENT-5] a Store with another key gives the same viewer of the same page 
   expect(await shownTo(other, bob)).not.toBe(before);
 });
 
-test("the log record of a viewer's request names them by their id on the page the request names, even where no such page exists", async () => {
+test("[REL-24] the log record of a viewer's request names them by their id on the page the request names, even where no such page exists", async () => {
   const { target, url } = await sharedPage();
   const opening = (link: string): Promise<Answer> => open(target, { url: link, subject: "bob" });
   await opening(url).then(() => opening(`${BASE_URL}${uuid(7)}/secret`)).then(() => opening("https://elsewhere.test/p/1"));
@@ -51,7 +51,7 @@ test("the log record of a viewer's request names them by their id on the page th
   expect(new Set(target.logs.slice(2).map((record) => JSON.stringify(record.actor))).size).toBe(3);
 });
 
-test("a Store is not created with an actorKey of less than 32 bytes", () => {
+test("[SERVER-1] a Store is not created with an actorKey of less than 32 bytes", () => {
   const short = new RangeError("actorKey must be at least 32 bytes.");
 
   expect(() => world({ config: { actorKey: "k".repeat(31) } })).toThrow(short);

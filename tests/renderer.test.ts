@@ -10,7 +10,7 @@ beforeEach(() => {
 
 const taken = { kind: "picture", picture: PICTURE };
 
-test("a render is a process of its own, which is told what to do once its browser runs", async () => {
+test("[RENDERER-1] a render is a process of its own, which is told what to do once its browser runs", async () => {
   const { rendering, child, rendered } = await begun();
   const before = [...child.got];
   await succeed(rendering);
@@ -22,7 +22,7 @@ test("a render is a process of its own, which is told what to do once its browse
   expect(vi.getTimerCount()).toBe(0);
 });
 
-test("a render is over once its process has ended, and not before", async () => {
+test("[RENDERER-1] a render is over once its process has ended, and not before", async () => {
   const { child, rendered } = await begun();
   const ended = vi.fn<() => void>();
   void rendered.then(ended);
@@ -98,7 +98,7 @@ test("[RENDER-17] a browser that opens no page in 15 seconds is ended, and one t
   expect([inTime, asked, waited, last]).toStrictEqual([[], ["SIGTERM"], ["SIGTERM"], ["SIGTERM", "SIGKILL"]]);
 });
 
-test("a picture that was taken is kept when its process does not end by itself", async () => {
+test("[RENDERER-1] a picture that was taken is kept when its process does not end by itself", async () => {
   const { child, rendered } = await begun();
   child.say({ kind: "opened" });
   child.say({ kind: "picture", picture: PICTURE });
@@ -108,7 +108,7 @@ test("a picture that was taken is kept when its process does not end by itself",
   await expect(rendered).resolves.toMatchObject(taken);
 });
 
-test("a renderer that is closed ends its process, fails what waits, and starts no other", async () => {
+test("[RENDERER-2] a renderer that is closed ends its process, fails what waits, and starts no other", async () => {
   const { rendering, child, rendered } = await begun(["SIGKILL"]);
   const closed = vi.fn<() => void>();
   const waiting = rendering.renderer.render(begin).catch(String);
@@ -125,7 +125,7 @@ test("a renderer that is closed ends its process, fails what waits, and starts n
   await expect(rendering.renderer.render(begin)).rejects.toThrow("The renderer is closed.");
 });
 
-test("a renderer that is closed when nothing runs is closed at once", async () => {
+test("[RENDERER-2] a renderer that is closed when nothing runs is closed at once", async () => {
   const { rendering, child } = await begun();
   await succeed(rendering);
   await rendering.renderer.close();
@@ -134,7 +134,7 @@ test("a renderer that is closed when nothing runs is closed at once", async () =
   expect(vi.getTimerCount()).toBe(0);
 });
 
-test("a browser runs when its process says so, and the process is then ended", async () => {
+test("[RENDERER-3] a browser runs when its process says so, and the process is then ended", async () => {
   const child = fakeProcess();
   const problem = whyNot(child);
   child.say({ kind: "ready" });
@@ -144,7 +144,7 @@ test("a browser runs when its process says so, and the process is then ended", a
   expect(vi.getTimerCount()).toBe(0);
 });
 
-test.each(["exit", "error"] as const)("a browser whose process ends without being ready does not run, for the reason it wrote: %s", async (how) => {
+test.each(["exit", "error"] as const)("[RENDERER-3] a browser whose process ends without being ready does not run, for the reason it wrote: %s", async (how) => {
   const child = fakeProcess([], "No such file");
   const problem = whyNot(child);
   child.end(how);
@@ -153,7 +153,7 @@ test.each(["exit", "error"] as const)("a browser whose process ends without bein
   expect(vi.getTimerCount()).toBe(0);
 });
 
-test("a browser that says nothing for 15 seconds does not run", async () => {
+test("[RENDERER-3] a browser that says nothing for 15 seconds does not run", async () => {
   const child = fakeProcess();
   const problem = whyNot(child);
   await pass(14_999);
@@ -185,7 +185,7 @@ test("[RENDER-17] a page whose browser's memory cannot be measured is killed", a
   expect([await gotAfter(250), await rendered]).toStrictEqual([["SIGKILL"], { kind: "overrun" }]);
 });
 
-test("a process that ended is not killed for the memory it had", async () => {
+test("[RENDER-17] a process that ended is not killed for the memory it had", async () => {
   const { child, rendered } = await begun();
   child.memory = () => new Promise((resolve) => { setTimeout(resolve, 500, Infinity); });
   await pass(250);
@@ -195,7 +195,7 @@ test("a process that ended is not killed for the memory it had", async () => {
   expect([await rendered, child.got, vi.getTimerCount()]).toStrictEqual(["Error: The browser failed.", [], 0]);
 });
 
-test("the memory of a process is that of it and of every process under it", () => {
+test("[RENDER-17] the memory of a process is that of it and of every process under it", () => {
   const table = "    1     0   9999\n  100     1     10\n  101   100     20\n 1020   101     30\n  103     1   5000\n  104  1000   7000\n";
 
   expect([100, 101, 1020, 7].map((pid) => treeMemory(table, pid))).toStrictEqual([60 * 1024, 50 * 1024, 30 * 1024, 0]);
@@ -215,7 +215,7 @@ test("[RENDER-5] a render learns what to render when its turn comes", async () =
   await expect(waiting).resolves.toMatchObject(taken);
 });
 
-test("a render of a page that is gone when its turn comes starts no process, and the next one does", async () => {
+test("[RENDER-5] a render of a page that is gone when its turn comes starts no process, and the next one does", async () => {
   const rendering = renderingWith();
   const gone = rendering.renderer.render(() => Promise.reject(new Error("The page is gone."))).catch(String);
   const next = rendering.renderer.render(begin);

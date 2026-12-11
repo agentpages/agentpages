@@ -12,7 +12,7 @@ test.each([
   ["on", undefined],
   ["off. Install the browser, about 100 MB: pnpm exec playwright install --only-shell chromium", "browserType.launch: Executable doesn't exist at /there"],
   ["off. The browser does not start: No usable sandbox!", "No usable sandbox!"],
-])("a command that listens says where, how to connect an agent and a browser, and whether pictures are on: %s", async (pictures, complaint) => {
+])("[CMD-1] a command that listens says where, how to connect an agent and a browser, and whether pictures are on: %s", async (pictures, complaint) => {
   const { start } = await newPlace(complaint);
   const command = await start();
   const origin = `http://localhost:${command.port}`;
@@ -31,7 +31,7 @@ Sign in your browser, once:
 `);
 });
 
-test.each(["127.0.0.1", "::1"])("it listens on %s, and logs each request as a line of JSON", async (host) => {
+test.each(["127.0.0.1", "::1"])("[CMD-5] it listens on %s, and logs each request as a line of JSON", async (host) => {
   const { start } = await newPlace();
   const { port, logged } = await start();
   const { status } = await ask({ host, port, path: "/signin" });
@@ -58,7 +58,7 @@ test("[SEC-3] the secrets are made once, for this user alone", async () => {
   expect(readFileSync(path, "utf8")).toBe(text);
 });
 
-test("an agent lists the tools, and can use the type of a document", async () => {
+test("[CMD-12] an agent lists the tools, and can use the type of a document", async () => {
   const { start } = await newPlace();
   const agent = await clientOf(await start());
   const { tools } = await agent.listTools();
@@ -72,7 +72,7 @@ test.each([
   ["shell.js", ASSETS.shellJs],
   ["shell.css", ASSETS.shellCss],
   ["signin.js", ASSETS.signinJs],
-])("it serves the %s it finds at its start", async (name, text) => {
+])("[CMD-9] it serves the %s it finds at its start", async (name, text) => {
   const { start } = await newPlace();
   const { port } = await start();
 
@@ -91,7 +91,7 @@ test.each<[boolean, string | undefined, unknown[]]>([
   expect(command.output().split("\n").filter((line) => line.includes('"browser"')).map((line): unknown => JSON.parse(line))).toStrictEqual(problems);
 });
 
-test("each picture is taken by a browser of its own, which may reach the origin of the server", async () => {
+test("[RENDERER-1] each picture is taken by a browser of its own, which may reach the origin of the server", async () => {
   const { start } = await newPlace();
   const command = await start();
   const client = await clientOf(command);

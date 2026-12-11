@@ -2,9 +2,9 @@ import { messageOf } from "./attempt.js";
 import { flagsOf, helpOn } from "./flags.js";
 import { checkNode } from "./node.js";
 import type { CliProcess } from "./process.js";
-import { type Serving, serve } from "./serve.js";
+import { type ServeOptions, serve } from "./serve.js";
 
-export type Browser = Pick<Serving, "assets" | "startBrowser">;
+export type Browser = Pick<ServeOptions, "assets" | "startBrowser">;
 
 /**
  * The command `agentpages`, with the folder its browser code was built into and the way to start a browser. It serves until it gets a signal, and

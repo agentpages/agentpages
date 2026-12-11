@@ -52,7 +52,7 @@ test("[PAGES-17] a typed page has no html of its own to measure", async () => {
 
 const published = (baseVersion: number): [string, unknown] => ["pages_publish", publishing({ page: 1, baseVersion, op: baseVersion + 1 })];
 
-test("a Store that would forget commits before it forgets opIds is refused", () => {
+test("[SERVER-1] a Store that would forget commits before it forgets opIds is refused", () => {
   const shorter = { capability: { limits: { ...limits, commitRetentionSeconds: limits.opRetentionSeconds - 1 } } };
   const equal = { capability: { limits: { ...limits, commitRetentionSeconds: limits.opRetentionSeconds } } };
 
@@ -60,7 +60,7 @@ test("a Store that would forget commits before it forgets opIds is refused", () 
   expect(world({ config: equal }).driver.capability.limits.commitRetentionSeconds).toBe(3600);
 });
 
-test("a Store is not created with a capability that is not one of section 3, or with a baseUrl that is not a URL", () => {
+test("[SERVER-1] a Store is not created with a capability that is not one of section 3, or with a baseUrl that is not a URL", () => {
   const negative = { capability: { limits: { ...limits, maxHtmlBytes: -1 } } };
   const issues = JSON.stringify([{ message: "Expected >=0", path: ["limits", "maxHtmlBytes"] }]);
 
@@ -108,7 +108,7 @@ test("[REL-30] a repeat with the same params gets its first result before the li
 
 const TO_THE_VIEW = ["agentpages/view/reveal", "agentpages/view/export", "agentpages/state/committed"];
 
-test("a tool, host operation or view method the Store does not have is the JSON-RPC method not found", async () => {
+test("[SERVER-7] a tool, host operation or view method the Store does not have is the JSON-RPC method not found", async () => {
   const target = world();
   const later = ["pages_render"];
   const notTools = [...later, "pages_open", "comments_start", "agentpages/state/get", "pages", "toString", "constructor", ""];
@@ -132,7 +132,7 @@ const withPage = async (): Promise<{ target: World; url: string; openAs: (presen
   return { target, url, openAs: (presented) => open(target, { url: presented, subject: "alice" }) };
 };
 
-test("a tool is not a host operation, and a host operation is not a tool", async () => {
+test("[SERVER-7] a tool is not a host operation, and a host operation is not a tool", async () => {
   const { target, url, openAs } = await withPage();
   const principal = { kind: "viewer", subject: "alice" } as const;
 

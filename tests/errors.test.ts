@@ -134,7 +134,7 @@ test("[ERR-3] an issue without a path is about the params as a whole", () => {
   });
 });
 
-test("a schema is a Standard Schema that says where each issue is", () => {
+test("[PKG-2] a schema is a Standard Schema that says where each issue is", () => {
   const standard = METHOD_SCHEMAS["agentpages/state/commit"].params["~standard"];
   const params = { scope: "page", opId: OP_ID, ops: [{ op: "delete", collection: "tasks", id: "" }] };
   const issues = [{ message: `Expected ${String(ID_PATTERN)}`, path: ["ops", 0, "id"] }];
@@ -204,7 +204,7 @@ test.each(ERROR_NAMES)("[STORE-3] a failed tool call returns isError with { erro
   expect(verdict(FailureSchema, result.structuredContent)).toBe(true);
 });
 
-test("a JSON-RPC error carries the code of its name and reads back as the same failure", () => {
+test("[PKG-3] a JSON-RPC error carries the code of its name and reads back as the same failure", () => {
   fc.assert(
     fc.property(inputs, (input) => {
       const error = toJsonRpcError(failure(input));
@@ -216,7 +216,7 @@ test("a JSON-RPC error carries the code of its name and reads back as the same f
   );
 });
 
-test("an error that is not one of this protocol's is not a failure", () => {
+test("[PKG-3] an error that is not one of this protocol's is not a failure", () => {
   const data = { ...REQUEST, retryable: false };
 
   expect(fromJsonRpcError({ code: METHOD_NOT_FOUND, message: "Method not found" })).toBeUndefined();
@@ -225,7 +225,7 @@ test("an error that is not one of this protocol's is not a failure", () => {
   expect(fromJsonRpcError("Not found")).toBeUndefined();
 });
 
-test.each(ERROR_NAMES)("a %s failure must carry retryAfterMs exactly when the table says it carries it", (error) => {
+test.each(ERROR_NAMES)("[PKG-3] a %s failure must carry retryAfterMs exactly when the table says it carries it", (error) => {
   const { retryAfterMs: _carried, ...bare } = { retryAfterMs: 0, ...failure(inputOf(error)) };
 
   expect(verdict(FailureSchema, { ...bare, retryAfterMs: 1500 })).toBe(true);
@@ -233,7 +233,7 @@ test.each(ERROR_NAMES)("a %s failure must carry retryAfterMs exactly when the ta
   expect(verdict(FailureSchema, { ...bare, error: "Unknown" })).toBe(false);
 });
 
-test("a failure reads back without the fields the spec does not know", () => {
+test("[VER-1] a failure reads back without the fields the spec does not know", () => {
   fc.assert(
     fc.property(inputs, (input) => {
       const result = validate(FailureSchema, { ...failure(input), extra: 1 });

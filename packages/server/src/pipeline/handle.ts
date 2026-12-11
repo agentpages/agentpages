@@ -2,7 +2,7 @@ import { failure, ID_PATTERN, invalidParams, type LogRecord, type Settled, type 
 import type { Tx } from "@agentpages/storage";
 import type { Principal } from "../access/principal.js";
 import type { Logger } from "../ports/logger.js";
-import type { Call, Place, Request, Schemas, Spec } from "./operation.js";
+import type { CheckedRequest, IncomingRequest, Schemas, Spec, TargetLookup } from "./operation.js";
 import type { Outcome, Refusal } from "./outcome.js";
 import { transact } from "./transaction.js";
 
@@ -10,18 +10,18 @@ export interface Operation<P, T, R, Who extends Principal> {
   schemas: Pick<Schemas<P, R>, "params">;
   spec: Spec<P, T, R, Who>;
   /** Everything that happens in the transaction, from finding the target on. */
-  inside: (place: Place<P, T, Who>) => (request: Request<P, Who>, tx: Tx) => Promise<Outcome<R>>;
+  inside: (place: TargetLookup<P, T, Who>) => (request: CheckedRequest<P, Who>, tx: Tx) => Promise<Outcome<R>>;
   /** What the request comes to once its transaction is over, when that is not what the transaction came to. */
   after?: (found: R, again: () => Promise<Outcome<R>>) => Promise<Outcome<unknown>>;
 }
 
 interface Attempt<P, T, R, Who extends Principal> {
   operation: Operation<P, T, R, Who>;
-  call: Call<Who>;
+  call: IncomingRequest<Who>;
   requestId: string;
   at: string;
   checked: Validation<P>;
-  place: Place<P, T, Who> | undefined;
+  place: TargetLookup<P, T, Who> | undefined;
 }
 
 interface Decided {
@@ -70,7 +70,7 @@ const createdBy = <P, T, R, Who extends Principal>(spec: Spec<P, T, R, Who>, out
 const LONE_SURROGATE = /\p{Surrogate}/u;
 
 /** What is wrong with what the transport passed beside the input: who makes the request, and the id it goes by. */
-const strayEnvelope = ({ principal, requestId }: Call<Principal>): Refusal | undefined => {
+const strayEnvelope = ({ principal, requestId }: IncomingRequest<Principal>): Refusal | undefined => {
   if (Object.values(principal).some((text) => LONE_SURROGATE.test(text))) {
     return { error: "InvalidParams", message: "principal: Expected well-formed Unicode." };
   }
@@ -140,7 +140,7 @@ const written = (logger: Logger, record: LogRecord): Promise<unknown> =>
     .catch(none);
 
 interface Arrived<Who extends Principal> {
-  call: Call<Who>;
+  call: IncomingRequest<Who>;
   requestId: string;
   at: string;
 }
@@ -156,7 +156,7 @@ const answered = async <P, T, R, Who extends Principal>(operation: Operation<P, 
 /** Answers one request and writes its one log record. An id its host chose badly is replaced, and the request refused. */
 export const handle = async <P, T, R, Who extends Principal>(
   operation: Operation<P, T, R, Who>,
-  call: Call<Who>,
+  call: IncomingRequest<Who>,
 ): Promise<Settled> => {
   const { clock, ids, logger } = call.deps;
   const started = clock.now();

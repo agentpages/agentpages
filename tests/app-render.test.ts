@@ -151,7 +151,7 @@ test("[SEC-3] a pass names the page, its link and its version, and no person", a
   expect(unsealed(String(address.split("/").at(-1)))).toStrictEqual({ url, version: 1, exp: START + 60_000 });
 });
 
-test("a pass of another page, or one that was changed, is none", async () => {
+test("[CMD-14] a pass of another page, or one that was changed, is none", async () => {
   const { server, url, address } = await rendering();
   const { pass } = await framed(server.app, address);
   const passes = [pass.replace(PAGE, uuid(2)), pass.slice(0, -4), PAGE, ".", "x"];
@@ -159,7 +159,7 @@ test("a pass of another page, or one that was changed, is none", async () => {
   expect(await Promise.all(passes.map((changed) => presenting(server.app, [changed, url])))).toStrictEqual(passes.map(() => [404, 401]));
 });
 
-test("a pass lasts a minute", async () => {
+test("[CMD-14] a pass lasts a minute", async () => {
   const { server, url, address } = await rendering();
   const { pass } = await framed(server.app, address);
   server.clock.time += 60_000;
@@ -169,7 +169,7 @@ test("a pass lasts a minute", async () => {
   expect([last, await presenting(server.app, [pass, url])]).toStrictEqual([[200, 200], [404, 401]]);
 });
 
-test("a page that changed or went away since the render began is not framed", async () => {
+test("[CMD-14] a page that changed or went away since the render began is not framed", async () => {
   const { server, address } = await rendering();
   await published(server, { baseVersion: 1 });
   const changed = await get(server.app, [address]);
@@ -190,7 +190,7 @@ test("[REL-28] the log of a render holds neither its pass nor the link of the pa
   expect([pass, pass.split(".")[1], url.split("/").at(-1)].filter((secret) => text.includes(String(secret)))).toStrictEqual([]);
 });
 
-test("a server that closes ends the render that runs, and takes no other picture", async () => {
+test("[RENDERER-2] a server that closes ends the render that runs, and takes no other picture", async () => {
   const { server, child, children, asking } = await rendering();
   await server.app.close();
 

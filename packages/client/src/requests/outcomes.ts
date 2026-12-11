@@ -1,22 +1,22 @@
-import type { Fault, Outcome } from "./types.js";
+import type { CallResult, Fault } from "./types.js";
 
-export const succeeded = <T>(value: T): Outcome<T> => ({ ok: true, value });
+export const succeeded = <T>(value: T): CallResult<T> => ({ ok: true, value });
 
-export const faulted = (fault: Fault): Outcome<never> => ({ ok: false, fault });
+export const faulted = (fault: Fault): CallResult<never> => ({ ok: false, fault });
 
-export const NOT_SENT: Outcome<never> = faulted({ kind: "not-sent" });
+export const NOT_SENT: CallResult<never> = faulted({ kind: "not-sent" });
 
 /** The outcome of a call that the host took the view down before. */
-export const CLOSED: Outcome<never> = faulted({ kind: "closed" });
+export const CLOSED: CallResult<never> = faulted({ kind: "closed" });
 
 /** The fault of an answer that is not one of this protocol. */
 export const MALFORMED: Fault = { kind: "malformed" };
 
-export const mapped = <T, U>(outcome: Outcome<T>, map: (value: T) => U): Outcome<U> =>
+export const mapped = <T, U>(outcome: CallResult<T>, map: (value: T) => U): CallResult<U> =>
   outcome.ok ? succeeded(map(outcome.value)) : outcome;
 
 /** Every value of two outcomes, or the first fault. */
-export const joined = <T>(first: Outcome<T[]>, second: Outcome<T[]>): Outcome<T[]> => {
+export const joined = <T>(first: CallResult<T[]>, second: CallResult<T[]>): CallResult<T[]> => {
   if (!first.ok) return first;
   return mapped(second, (values) => [...first.value, ...values]);
 };
