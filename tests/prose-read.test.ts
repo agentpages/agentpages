@@ -2,7 +2,7 @@ import { hashOf, read, schema } from "@agentpages/prose";
 import * as fc from "fast-check";
 import type { Node } from "prosemirror-model";
 import { expect, test } from "vitest";
-import { anyDoc, containing, docFrom, textOf } from "./support/prose.ts";
+import { anyDoc, containing, docFrom, done, textOf } from "./support/prose.ts";
 
 const PLAN = docFrom(`# Launch plan
 
@@ -48,7 +48,7 @@ test("[PROSE-7] the outline has a short line for each block", () => {
       "@a2 - Book the room",
       "@a3   - Ask Ana",
       "@a4 - [x] Send invites",
-      "@a5 1. Third",
+      "@a5 3. Third",
       "@a6 ## Risks",
       "@a7 ::pending[Risks: what could slip]",
       "@a8 > Quoted",
@@ -161,6 +161,18 @@ const deep = (kind: string, depth: number): Node => schema.nodes.textblock.creat
 
 test("[PROSE-2] a search shows no dots where nothing is left out", () => {
   expect(textOf(docFrom(`${"a".repeat(24)}x${"b".repeat(24)}`), { kind: "search", text: "x" })).not.toContain("…");
+});
+
+test("[PROSE-7] the items of a numbered list have their numbers, in a line and in full, and an item that is replaced keeps its own", () => {
+  const doc = docFrom("1. one\n2. two\n    - in two\n    1. first\n    2. second\n3. three\n\ntext\n\n7. seven\n8. eight");
+  const outline = (of: Node): string[] => bare(textOf(of, { kind: "outline" })).split("\n").slice(1).map((line) => line.replace(/^@\w+ /u, ""));
+  const full = bare(textOf(doc, { kind: "document" })).split("\n").filter((line) => !line.startsWith("@"));
+  const id = String(doc.child(5).attrs.id);
+  const again = done(doc, { op: "replace", target: { blocks: [id] }, content: { markdown: "3. other" }, force: true }, { op: "delete", target: { blocks: [String(doc.child(0).attrs.id)] }, force: true }).doc;
+
+  expect(outline(doc)).toStrictEqual(["1. one", "2. two", "  - in two", "  1. first", "  2. second", "3. three", "text", "7. seven", "8. eight"]);
+  expect(full).toStrictEqual(outline(doc));
+  expect(outline(again)).toStrictEqual(["1. two", "  - in two", "  1. first", "  2. second", "2. other", "text", "7. seven", "8. eight"]);
 });
 
 test("[PROSE-2] a jump in depth is shown as it is", () => {

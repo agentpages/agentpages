@@ -90,6 +90,18 @@ test("[PROSE-6] a heading is told from the same words in a paragraph by its mark
   expect(shapes(replace("Launch plan", "Big plan"))).toStrictEqual(planWith(0, 1, "# Big plan"));
 });
 
+test("[PROSE-6] whole words win from the same letters in other words, which are found where there are no others", () => {
+  const doc = docFrom("Then the theory, and The others");
+  const found = (find: string): unknown => done(doc, { op: "replace", target: { find }, content: { text: "X" } }).doc.children.map(shapeOf);
+
+  expect(found("the")).toStrictEqual(["Then X theory, and The others"]);
+  expect(found("then")).toStrictEqual(["X the theory, and The others"]);
+  expect(found("eor")).toStrictEqual(["Then the thXy, and The others"]);
+  expect(found("THE OTHERS")).toStrictEqual(["Then the theory, and X"]);
+  expect(found("y, a")).toStrictEqual(["Then the theorXnd The others"]);
+  expect(refused(doc, { op: "delete", target: { find: "he" } }).message).toContain("is there 5 times");
+});
+
 test("[PROSE-6] the exact words win from words in another case", () => {
   expect(refused(PLAN, replace("risks", "x")).code).toBe("find_repeats");
   expect(refused(PLAN, replace("Risks", "x")).code).toBe("find_repeats");
@@ -105,7 +117,7 @@ test("[PROSE-11] words that are there more than once are refused, with each plac
   );
   expect(refused(PLAN, { op: "delete", target: { find: "plan", nth: 4 } }).code).toBe("find_repeats");
   expect(refused(PLAN, { op: "delete", target: { find: "plan", nth: 0 } }).code).toBe("find_repeats");
-  expect(refused(docFrom("a ".repeat(9)), replace("a", "b")).current?.split("\n")).toHaveLength(9);
+  expect(refused(docFrom("a ".repeat(9)), replace("a", "b")).current?.split("\n")).toHaveLength(6);
 });
 
 const remove = (target: DocTarget): string[] => shapes({ op: "delete", target });

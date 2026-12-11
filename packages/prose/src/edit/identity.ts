@@ -1,14 +1,18 @@
 import { diffArrays } from "diff";
 import { Fragment, type Node } from "prosemirror-model";
 import { hashOf } from "../model/hash.js";
-import { type Block, depthOf, endOf, withAttrs } from "../model/places.js";
+import { type Block, depthOf, endOf, isKind, withAttrs } from "../model/places.js";
 import type { LetterRange, Splice } from "./change.js";
 
 const hashes = (nodes: readonly Node[]): string[] => nodes.map((node) => hashOf([node]));
 
+/** An item that went on with a list still does, whatever number is written before it. */
+const goesOn = (node: Node, was: Node): boolean => isKind(node, "ordered") && isKind(was, "ordered") && was.attrs.start === null;
+
 const namedAs = (node: Node, was: Node | undefined): Node => {
-  const id: unknown = was?.attrs.id ?? null;
-  return withAttrs(node, { id });
+  if (was === undefined) return withAttrs(node, { id: null });
+  const id: unknown = was.attrs.id;
+  return withAttrs(node, goesOn(node, was) ? { id, start: null } : { id });
 };
 
 /** New blocks with the ids of those they replace: the same blocks first, and then one by one what is between them. */
