@@ -5,6 +5,7 @@ import { parse, print } from "./dialect.js";
 
 /** What reading a piece of Markdown knows of all of it. */
 export interface MarkdownReader {
+  source: string;
   columns: Map<unknown, number>;
   directives: Map<unknown, string>;
   /** Where the references in the document point to. */
@@ -39,6 +40,7 @@ export const readerOf = (markdown: string): { tree: Root; isCut: boolean; reader
   const nodes = everyNode(tree);
   const linked = new Set(nodes.filter((node) => node.type === "linkReference").map(({ identifier }) => identifier));
   const reader: MarkdownReader = {
+    source: markdown,
     columns,
     directives,
     addresses: new Map(nodes.flatMap((node): [string, string][] => (node.type === "definition" ? [[node.identifier, node.url]] : []))),

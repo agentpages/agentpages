@@ -3,10 +3,9 @@ import type { Attrs, Node } from "prosemirror-model";
 import * as Y from "yjs";
 import { hunksBetween } from "../edit/letters.js";
 import type { LetterRange } from "../edit/change.js";
-import { idOf } from "../model/places.js";
 import { schema } from "../model/schema.js";
-import { attributesOf, blockIn, elementOf, setChanged, textsIn } from "./blocks.js";
-import { elementsIn, fragmentOf, lookOf } from "./fold.js";
+import { attributesOf, blockIn, elementOf, elementsIn, setChanged, textsIn } from "./blocks.js";
+import { fragmentOf, lookOf } from "./fold.js";
 
 /** One text of a block, and which of the block's letters it holds. */
 interface Part extends LetterRange {
@@ -80,21 +79,35 @@ const blockWritten = (element: Y.XmlElement, now: Node): void => {
   styledIn(element, now);
 };
 
-/** Blocks are the same when they have one id. One of another type is another element to Yjs. */
-const keyOf = (node: Node): string => `${node.type.name} ${idOf(node)}`;
+/** Nodes are the same when they have one id, and cells when they are in one column. One of another type is another element to Yjs. */
+const keyOf = (node: Node): string => `${node.type.name} ${String(node.attrs.column ?? node.attrs.id)}`;
+
+/** Makes the elements in an element those of a node. */
+const childrenWritten = (parent: Y.XmlFragment, [was, now]: [Node, Node]): void => {
+  let at = 0;
+  for (const { count, added, removed } of diffArrays(was.children.map(keyOf), now.children.map(keyOf))) {
+    if (removed) parent.delete(at, count);
+    if (added) parent.insert(at, now.children.slice(at, at + count).map(elementOf));
+    at += removed ? 0 : count;
+  }
+  elementsIn(parent).forEach((element, index) => {
+    nodeWritten(element, now.child(index));
+  });
+};
+
+/** Makes an element a node. What both have stays the same to Yjs, letter by letter. */
+const nodeWritten = (element: Y.XmlElement, now: Node): void => {
+  if (now.isTextblock) blockWritten(element, now);
+  else {
+    const was = blockIn(element);
+    setChanged(element, [was, now]);
+    childrenWritten(element, [was, now]);
+  }
+};
 
 /** Writes what is different in a document into Yjs, so that whatever is the same merges with what others do. */
 export const written = (yjs: Y.Doc, [was, now]: [Node, Node]): void => {
-  const fragment = fragmentOf(yjs);
   const look = lookOf(yjs);
   setChanged({ setAttribute: (name, value) => { look.set(name, value); }, removeAttribute: (name) => { look.delete(name); } }, [was, now]);
-  let at = 0;
-  for (const { count, added, removed } of diffArrays(was.children.map(keyOf), now.children.map(keyOf))) {
-    if (removed) fragment.delete(at, count);
-    if (added) fragment.insert(at, now.children.slice(at, at + count).map(elementOf));
-    at += removed ? 0 : count;
-  }
-  elementsIn(yjs).forEach((element, index) => {
-    blockWritten(element, now.child(index));
-  });
+  childrenWritten(fragmentOf(yjs), [was, now]);
 };

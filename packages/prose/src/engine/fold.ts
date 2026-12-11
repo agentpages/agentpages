@@ -3,7 +3,8 @@ import type { Attrs, Node } from "prosemirror-model";
 import * as Y from "yjs";
 import { FRAGMENT, LOOK } from "../model/names.js";
 import { schema } from "../model/schema.js";
-import { blockIn, Unreadable } from "./blocks.js";
+import { MOST_CELLS } from "../model/tables/grid.js";
+import { blockIn, elementsIn, Unreadable } from "./blocks.js";
 
 export const fragmentOf = (yjs: Y.Doc): Y.XmlFragment => yjs.getXmlFragment(FRAGMENT);
 
@@ -26,23 +27,33 @@ export const folded = (parts: readonly Uint8Array[]): Y.Doc => {
   return yjs;
 };
 
-const asElement = (found: Y.XmlElement | Y.XmlText | Y.XmlHook): Y.XmlElement => {
-  if (found instanceof Y.XmlElement) return found;
-  throw new Unreadable("A document has no text outside a block.");
-};
-
 /** The elements of the blocks of a document, in their order. */
-export const elementsIn = (yjs: Y.Doc): Y.XmlElement[] => fragmentOf(yjs).toArray().map(asElement);
+export const blocksIn = (yjs: Y.Doc): Y.XmlElement[] => elementsIn(fragmentOf(yjs));
+
+/** The elements of every block of text, those in tables too. */
+export const textElementsIn = (parent: Y.XmlFragment): Y.XmlElement[] =>
+  elementsIn(parent).flatMap((element) => (element.nodeName === "textblock" ? [element] : textElementsIn(element)));
+
+/** Whether a table would have more cells than it can, once each row has one in each column. */
+const isTooLarge = (node: Node): boolean => {
+  const columns = new Set<unknown>();
+  node.descendants((cell) => {
+    if (cell.type === schema.nodes.cell) columns.add(cell.attrs.column);
+    return !cell.isTextblock;
+  });
+  return node.childCount * columns.size > MOST_CELLS;
+};
 
 /**
  * The document that Yjs holds, a block for each element. It changes nothing: what cannot be read is an error, and
  * never removed. A merge of two documents can always be read, for every block is valid beside any other.
  */
 export const documentIn = (yjs: Y.Doc): Node => {
-  const doc = schema.node("doc", lookIn(yjs), elementsIn(yjs).map(blockIn));
+  const doc = schema.node("doc", lookIn(yjs), blocksIn(yjs).map(blockIn));
   const stray = [...yjs.share.keys()].find((root) => root !== FRAGMENT && root !== LOOK);
   if (stray !== undefined) throw new Unreadable(`A document has no root ${stray}.`);
   doc.check();
+  if (doc.children.some(isTooLarge)) throw new Unreadable(`A table has at most ${String(MOST_CELLS)} cells.`);
   return doc;
 };
 

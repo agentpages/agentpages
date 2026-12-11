@@ -52,12 +52,13 @@ const mended = (yjs: Y.Doc, [document, suspect]: [LiveDocument, Suspect]): strin
 
 const mergeOf: LiveModel["merge"] = (document, update) => {
   const yjs = folded(document.parts);
+  const before = documentIn(yjs);
   const change = recorded(yjs);
   const outcome = arrived(yjs, update);
   if (!outcome.ok) return outcome;
   const { lost, suspect } = outcome.value;
   const doubled = mended(yjs, [document, suspect]);
-  return { ok: true, value: change([...doubled, ...repaired(yjs, { document, lost })]) };
+  return { ok: true, value: change([...doubled, ...repaired(yjs, { document, lost, before })]) };
 };
 
 const editOf: LiveModel["edit"] = (document, asked) => {

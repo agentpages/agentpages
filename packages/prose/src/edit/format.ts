@@ -1,19 +1,23 @@
-import type { DocOp, DocStyles, DocTarget } from "@agentpages/protocol";
+import type { DocOp, DocStyles } from "@agentpages/protocol";
 import { Mark, type MarkType, type Node } from "prosemirror-model";
 import type { Transform } from "prosemirror-transform";
-import { blocksOf, endOf, isKind, wholes } from "../model/places.js";
+import { type Block, blocksOf, endOf, isKind, wholes } from "../model/places.js";
 import { Refused } from "../model/refusal.js";
+import { textsAmong } from "../model/tables/cells.js";
 import { LINK_PATTERN, schema } from "../model/schema.js";
 import type { LetterRange, OpChange } from "./change.js";
 import { hitOf, namedIn } from "./target.js";
 
 type Format = Extract<DocOp, { op: "format" }>;
 
-const rangesOf = (doc: Node, target: DocTarget): LetterRange[] => {
+/** The words of blocks of text, but for code. */
+const wordsIn = (blocks: readonly Block[]): LetterRange[] =>
+  textsAmong(blocks).filter(({ node }) => node.isTextblock && !isKind(node, "code")).map((block) => ({ from: block.pos + 1, to: endOf(block) - 1 }));
+
+const rangesOf = (doc: Node, target: Format["target"]): LetterRange[] => {
   const blocks = blocksOf(doc);
   if ("find" in target) return [hitOf(blocks, target)].filter(({ block }) => !isKind(block.node, "code"));
-  const some = "root" in target ? blocks : wholes(blocks, namedIn(blocks, target.blocks));
-  return some.filter(({ node }) => node.isTextblock && !isKind(node, "code")).map((block) => ({ from: block.pos + 1, to: endOf(block) - 1 }));
+  return wordsIn("root" in target ? blocks : wholes(blocks, namedIn(blocks, target.blocks)));
 };
 
 const linkTo = (href: string): Mark => {
@@ -39,9 +43,7 @@ const restyled = (edit: Transform, { from, to, style }: LetterRange & { style: M
   else edit.removeMark(from, to, style);
 };
 
-/** What a format does. Code has no style. */
-export const formatted = (doc: Node, op: Format): OpChange => {
-  const ranges = rangesOf(doc, op.target);
+const restyledIn = (ranges: readonly LetterRange[], op: DocStyles): OpChange => {
   const styles = stylesOf(op);
   return {
     reach: ranges.map(({ from, to }) => ({ from, to })),
@@ -52,3 +54,9 @@ export const formatted = (doc: Node, op: Format): OpChange => {
     },
   };
 };
+
+/** Styles the words of some blocks. */
+export const styled = (blocks: readonly Block[], op: DocStyles): OpChange => restyledIn(wordsIn(blocks), op);
+
+/** What a format does. Code has no style. */
+export const formatted = (doc: Node, op: Format): OpChange => restyledIn(rangesOf(doc, op.target), op);

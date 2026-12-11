@@ -1,7 +1,7 @@
 import * as Y from "yjs";
 import { cut } from "../model/text.js";
-import { blockIn } from "./blocks.js";
-import { elementsIn, fragmentOf } from "./fold.js";
+import { blockIn, elementsIn } from "./blocks.js";
+import { fragmentOf, textElementsIn } from "./fold.js";
 import { onLetters } from "./write.js";
 
 const SHOWN = 80;
@@ -52,7 +52,7 @@ const isBeside = (one: Y.Item, other: Y.Item): boolean =>
 const placedIn = (yjs: Y.Doc): Placed[] => {
   const items = [...yjs.store.clients.values()].flat().filter(isBlock);
   const byElement = new Map(items.map((item): [unknown, Y.Item] => [item.content.type, item]));
-  return elementsIn(yjs).flatMap((element) => {
+  return textElementsIn(fragmentOf(yjs)).flatMap((element) => {
     const item = byElement.get(element);
     return item === undefined ? [] : [{ element, item }];
   });
@@ -75,7 +75,7 @@ const sharedIn = ([one, other]: [string, string], letters: number): string | und
   Array.from({ length: one.length - letters + 1 }, (_, at) => one.slice(at, at + letters)).findLast((words) => other.includes(words));
 
 /** Takes the words that two blocks share out of the first, and the block with them when they are all it has. */
-const onceIn = (yjs: Y.Doc, [pair, letters]: [Pair, number]): string[] => {
+const onceIn = ([pair, letters]: [Pair, number]): string[] => {
   const [first] = pair;
   const texts: [string, string] = [blockIn(pair[0]).textContent, blockIn(pair[1]).textContent];
   const words = sharedIn(texts, letters);
@@ -88,7 +88,8 @@ const onceIn = (yjs: Y.Doc, [pair, letters]: [Pair, number]): string[] => {
       text.delete(at, length);
     },
   });
-  if (texts[0] === words) fragmentOf(yjs).delete(elementsIn(yjs).indexOf(first), 1);
+  const { parent } = first;
+  if (texts[0] === words && parent instanceof Y.XmlFragment) parent.delete(elementsIn(parent).indexOf(first), 1);
   return [words];
 };
 
@@ -100,5 +101,5 @@ export const once = (yjs: Y.Doc, suspect: Suspect): string[] =>
   suspect.letters === 0
     ? []
     : pairsIn(yjs, suspect)
-        .flatMap((pair) => onceIn(yjs, [pair, suspect.letters]))
+        .flatMap((pair) => onceIn([pair, suspect.letters]))
         .map((words) => `Two people split a block at once. The words after the split were there twice: "${cut(words, SHOWN)}"`);

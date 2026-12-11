@@ -1,12 +1,13 @@
 import type { BlockContent, FootnoteDefinition, Heading, Link, ListItem, Nodes, Paragraph, Parents, PhrasingContent } from "mdast";
 import { defaultHandlers, type Info, type State } from "mdast-util-to-markdown";
 import { Fragment, type Node } from "prosemirror-model";
-import { depthOf, idOf, isFootnote, isHolder, isKind, lettersOf, runOf, withAttrs } from "../model/places.js";
+import { depthOf, idOf, isFootnote, isHolder, isKind, isTable, lettersOf, runOf, withAttrs } from "../model/places.js";
 import { schema } from "../model/schema.js";
 import { oneLine } from "../model/text.js";
 import { print, type Printer } from "./dialect.js";
 import { parseMarkdown, type Written } from "./parse.js";
 import { spansIn } from "./spans.js";
+import { tableLines } from "./tables.js";
 
 type Content = BlockContent | FootnoteDefinition;
 
@@ -104,6 +105,7 @@ const blockOf = (node: Node): BlockContent[] => {
   if (node.type === schema.nodes.divider) return [{ type: "thematicBreak" }];
   if (node.type === schema.nodes.contents) return [{ type: "leafDirective", name: "toc", children: [] }];
   if (node.type === schema.nodes.pending) return [{ type: "leafDirective", name: "pending", children: labelOf(oneLine(String(node.attrs.intent))) }];
+  if (isTable(node)) return [{ type: "html", value: tableLines(node, (text) => print({ type: "paragraph", children: spansIn(text) }, PRINTERS)) }];
   if (isKind(node, "code")) return [codeOf(node)];
   return isKind(node, "heading") ? headingOf(node) : paragraphsOf(spansIn(node));
 };

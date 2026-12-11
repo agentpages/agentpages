@@ -5,15 +5,27 @@ import { type Kind, schema } from "./schema.js";
 export interface Block {
   node: Node;
   pos: number;
+  /** The cell that a text in a table is in. */
+  cell?: CellPlace;
 }
 
-export const blocksOf = (doc: Node): Block[] => {
+/** A cell of a table: its row and column, from 0. */
+export interface CellPlace {
+  table: Block;
+  row: number;
+  col: number;
+}
+
+/** The blocks in a node, when its content starts at a position. */
+export const blocksIn = (parent: Node, start: number): Block[] => {
   const blocks: Block[] = [];
-  doc.forEach((node, pos) => {
-    blocks.push({ node, pos });
+  parent.forEach((node, offset) => {
+    blocks.push({ node, pos: start + offset });
   });
   return blocks;
 };
+
+export const blocksOf = (doc: Node): Block[] => blocksIn(doc, 0);
 
 export const endOf = ({ node, pos }: Block): number => pos + node.nodeSize;
 
@@ -22,6 +34,8 @@ export const idOf = (node: Node): string => String(node.attrs.id);
 export const depthOf = (node: Node): number => Number(node.attrs.depth);
 
 export const isKind = (node: Node, ...kinds: Kind[]): boolean => kinds.some((kind) => kind === node.attrs.kind);
+
+export const isTable = (node: Node): boolean => node.type === schema.nodes.table;
 
 export const isItem = (node: Node): boolean => isKind(node, "bullet", "ordered", "check", "toggle");
 

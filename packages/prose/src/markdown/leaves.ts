@@ -4,6 +4,7 @@ import { lettersOf, textblock } from "../model/places.js";
 import { schema } from "../model/schema.js";
 import { oneLine } from "../model/text.js";
 import { asText, type Level, type MarkdownReader, UNSUPPORTED } from "./reader.js";
+import { tableFrom } from "./tables.js";
 import { wordsOf } from "./words.js";
 
 const textOf = (node: RootContent, { reader, depth }: Level): Node => {
@@ -28,5 +29,6 @@ const directiveOf = (node: RootContent): ((node: RootContent, level: Level) => N
 export const leafOf = (node: RootContent, level: Level): Node[] => {
   if (node.type === "thematicBreak") return [schema.nodes.divider.create({ depth: level.depth })];
   if (level.reader.used.has(node)) return [];
+  if (node.type === "table") return [tableFrom(node, level)];
   return [(directiveOf(node) ?? textOf)(node, level)];
 };

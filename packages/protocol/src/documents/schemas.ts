@@ -3,7 +3,7 @@ import { closed, CountSchema, described, oneOf, type Raw, UuidSchema } from "../
 import { exchange, sealed } from "../common/seal.js";
 import type { ExchangeSchemas, Schema } from "../common/validate.js";
 import type { DocTools } from "./tools.js";
-import type { DocBlocks, DocColor, DocContent, DocOp, DocQuote, DocSide, DocTarget, DocView } from "./types.js";
+import type { DocBlocks, DocColor, DocContent, DocOp, DocPlaces, DocQuote, DocSide, DocTarget, DocView } from "./types.js";
 import { DOC_ALIGNS, DOC_COLORS, DOC_FONTS, DOC_KINDS, DOC_WIDTHS } from "./values.js";
 
 const words = (description: string): Raw<string> => described(v.string(), description);
@@ -14,18 +14,26 @@ const QuoteSchema: Raw<DocQuote> = closed({
   within: v.exactOptional(words("The id of the block, or of the heading of the section, to look in.")),
 });
 
-const BlocksSchema: Raw<DocBlocks> = closed({
-  blocks: described(v.array(v.string()), "Ids of whole blocks, such as `k3f9a`. An item takes the items under it along."),
+const BLOCKS = described(v.array(v.string()), "Ids of whole blocks, such as `k3f9a`. An item takes the items under it along.");
+
+const BlocksSchema: Raw<DocBlocks> = closed({ blocks: BLOCKS });
+
+const LINE = v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(10_000));
+
+const PlacesSchema: Raw<DocPlaces> = closed({
+  blocks: BLOCKS,
+  row: v.exactOptional(described(LINE, "With `row` or `col`, the cells of the table that `blocks` is, from 1: a row, a column or a cell.")),
+  col: v.exactOptional(LINE),
 });
 
-const TargetSchema: Raw<DocTarget> = oneOf("{ find, nth?, within? }, { blocks } or { root: true }", [
+const TargetSchema: Raw<DocTarget> = oneOf("{ find, nth?, within? }, { blocks, row?, col? } or { root: true }", [
   QuoteSchema,
-  BlocksSchema,
+  PlacesSchema,
   closed({ root: described(v.literal(true), "The whole document.") }),
 ]);
 
 const MARKDOWN =
-  "Headings, lists, tasks, quotes, code, links, `---`, `[^1]` footnotes. `<u>`, `<mark color=\"green\">`, `<font color=\"red\">`, `<details><summary>` for a toggle, `::toc` for a table of contents. A link to `#some-heading` goes to that heading. `::pending[Risks: what could slip]` keeps a place for a section you write later.";
+  "Headings, lists, tasks, quotes, code, links, `---`, `[^1]` footnotes, pipe tables, with `<br>` in a cell. `<u>`, `<mark color=\"green\">`, `<font color=\"red\">`, `<details><summary>` for a toggle, `::toc` for a table of contents. A link to `#some-heading` goes to that heading. `::pending[Risks: what could slip]` keeps a place for a section you write later.";
 
 const ContentSchema: Raw<DocContent> = oneOf("{ markdown } or { text }", [
   closed({ markdown: words(MARKDOWN) }),
@@ -53,13 +61,22 @@ const attrs = {
   align: v.exactOptional(v.picklist(DOC_ALIGNS)),
 };
 
+const ColorSchema: Raw<DocColor | false> = v.union([v.picklist(DOC_COLORS), v.literal(false)]);
+
+const SPAN = "How many columns a cell is in. More than 1 merges, 1 splits.";
+
+const cellAttrs = {
+  color: v.exactOptional(described(ColorSchema, "Of cells.")),
+  header: v.exactOptional(described(v.boolean(), "Whether the first row of a table is one.")),
+  colspan: v.exactOptional(described(CountSchema, SPAN)),
+  rowspan: v.exactOptional(CountSchema),
+};
+
 const look = {
   font: v.exactOptional(described(v.picklist(DOC_FONTS), "Of the document, like `headingFont` and `width`: its target is `root`.")),
   headingFont: v.exactOptional(v.picklist(DOC_FONTS)),
-  width: v.exactOptional(v.picklist(DOC_WIDTHS)),
+  width: v.exactOptional(described(v.union([v.picklist(DOC_WIDTHS), CountSchema]), "Or of a column, in pixels.")),
 };
-
-const ColorSchema: Raw<DocColor | false> = v.union([v.picklist(DOC_COLORS), v.literal(false)]);
 
 const styles = {
   bold: v.exactOptional(described(v.boolean(), "`false` takes a style away.")),
@@ -77,7 +94,7 @@ const OpSchema: Raw<DocOp> = v.variant("op", [
   closed({ op: v.literal("replace"), target: TargetSchema, content: ContentSchema, ...guard }),
   closed({ op: v.literal("delete"), target: TargetSchema, ...guard }),
   closed({ op: v.literal("move"), target: BlocksSchema, at: TargetSchema, side: SideSchema }),
-  closed({ op: v.literal("set"), target: TargetSchema, ...attrs, ...look }),
+  closed({ op: v.literal("set"), target: TargetSchema, ...attrs, ...cellAttrs, ...look }),
   closed({ op: v.literal("format"), target: TargetSchema, ...styles }),
   closed({ op: v.literal("split"), target: QuoteSchema }),
   closed({ op: v.literal("join"), target: BlocksSchema }),

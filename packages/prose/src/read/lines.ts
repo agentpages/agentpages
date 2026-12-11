@@ -1,9 +1,10 @@
 import type { Attrs, Node } from "prosemirror-model";
 import { hashIn, hashOf } from "../model/hash.js";
-import { type Block, blocksOf, depthOf, idOf, isKind, numberOf, withAttrs } from "../model/places.js";
+import { type Block, blocksOf, depthOf, idOf, isKind, isTable, numberOf, withAttrs } from "../model/places.js";
 import { schema } from "../model/schema.js";
 import { cut } from "../model/text.js";
 import { printMarkdown } from "../markdown/print.js";
+import { tableLooks, tableStart } from "./tables.js";
 
 const SHORT = 48;
 
@@ -22,13 +23,14 @@ const wordsOf = (blocks: readonly Block[], block: Block): string => {
   if (node.type === schema.nodes.divider) return "---";
   if (node.type === schema.nodes.contents) return "::toc";
   if (node.type === schema.nodes.pending) return `::pending[${cut(String(node.attrs.intent), SHORT)}]`;
+  if (isTable(node)) return tableStart(node);
   return markerOf(blocks, block) + cut(node.textContent, SHORT);
 };
 
 /** Attributes that Markdown has no words for. */
 const namedIn = (attrs: Attrs, ...names: string[]): string[] => names.filter((name) => typeof attrs[name] === "string").map((name) => `${name}=${String(attrs[name])}`);
 
-export const headOf = (blocks: readonly Block[], block: Block): string => [`@${idOf(block.node)}`, hashIn(blocks, block), ...namedIn(block.node.attrs, "align")].join(" ");
+export const headOf = (blocks: readonly Block[], block: Block): string => [`@${idOf(block.node)}`, hashIn(blocks, block), ...namedIn(block.node.attrs, "align"), ...(isTable(block.node) ? tableLooks(block.node) : [])].join(" ");
 
 const indentOf = ({ node }: Block): string => "  ".repeat(depthOf(node));
 

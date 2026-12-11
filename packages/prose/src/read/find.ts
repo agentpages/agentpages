@@ -1,5 +1,6 @@
 import { parseMarkdown } from "../markdown/parse.js";
 import { type Block, isKind } from "../model/places.js";
+import { textsAmong } from "../model/tables/cells.js";
 import { FOOTNOTE_LETTER, schema } from "../model/schema.js";
 
 /** Some letters of a text. */
@@ -91,8 +92,9 @@ const isWhole = ({ block, from, to }: Hit): boolean => {
  * Where a quote is: as it is, or else but for case, spaces and quotation marks, or else without its Markdown. Whole
  * words win from parts of words.
  */
-export const find = (blocks: readonly Block[], quote: string): Hit[] => {
+export const find = (among: readonly Block[], quote: string): Hit[] => {
   if (quote.trim() === "") return [];
+  const blocks = textsAmong(among);
   const exact = hitsIn(blocks, { spansIn: exactly(quote), isMarkdown: false });
   const loose = hitsIn(blocks, { spansIn: loosely(quote), isMarkdown: false });
   const found = [exact.filter(isWhole), loose.filter(isWhole), exact, loose].find((hits) => hits.length > 0);
@@ -107,7 +109,7 @@ export const pendingWith = (blocks: readonly Block[], quote: string): Block | un
 
 /** The blocks that a quote runs across. */
 export const runsAcross = (blocks: readonly Block[], quote: string): Block[] => {
-  const texts = blocks.map((block) => ({ block, text: fold(block.node.textContent).text })).filter(({ text }) => text !== "");
+  const texts = textsAmong(blocks).map((block) => ({ block, text: fold(block.node.textContent).text })).filter(({ text }) => text !== "");
   const words = fold(wordsIn(quote)).text;
   const start = texts.map(({ text }) => text).join(" ").indexOf(words);
   let at = 0;
@@ -121,7 +123,8 @@ export const runsAcross = (blocks: readonly Block[], quote: string): Block[] => 
 const wordsSet = (text: string): Set<string> => new Set(fold(text).text.split(/[^\p{L}\p{N}]/u).filter((word) => word !== ""));
 
 /** The blocks whose text is most like a quote, if any has half of its words. */
-export const closest = (blocks: readonly Block[], quote: string): Block[] => {
+export const closest = (among: readonly Block[], quote: string): Block[] => {
+  const blocks = textsAmong(among);
   const words = [...wordsSet(quote)];
   const shared = blocks.map(({ node }) => words.filter((word) => wordsSet(node.textContent).has(word)).length);
   const most = Math.max(...shared);

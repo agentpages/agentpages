@@ -1,0 +1,55 @@
+import type { Node } from "prosemirror-model";
+import { type Grid, gridOf, type Slot, upTo } from "../model/tables/grid.js";
+import { cut } from "../model/text.js";
+
+/** A value of something, and all that has it. */
+interface Look {
+  of: string;
+  value: string;
+}
+
+const SHORT = 16;
+
+/** How a table starts, in a few words. */
+export const tableStart = (table: Node): string => {
+  const { rows, slots } = gridOf(table);
+  const first = slots.filter(({ row }) => row === 0).map(({ node }) => cut(node.textBetween(0, node.content.size, " "), SHORT));
+  return `| ${cut(first.join(" | "), SHORT * 4)} | (${String(rows.length)} rows)`;
+};
+
+const isAll = (slots: readonly Slot[], color: unknown): boolean => slots.every(({ node }) => node.attrs.color === color);
+
+/** The cells of one colour: a row of them, or else a cell. */
+const colorsIn = (grid: Grid): Look[] =>
+  grid.rows.flatMap((_, row) => {
+    const line = grid.slots.filter((slot) => slot.row === row);
+    const colored = line.filter(({ node }) => node.attrs.color !== null);
+    const [first] = colored;
+    if (first !== undefined && isAll(line, first.node.attrs.color)) return [{ of: `row ${String(row + 1)}`, value: `color=${String(first.node.attrs.color)}` }];
+    return colored.map(({ node, col }) => ({ of: `row ${String(row + 1)} col ${String(col + 1)}`, value: `color=${String(node.attrs.color)}` }));
+  });
+
+const spansIn = ({ slots }: Grid): Look[] =>
+  slots.flatMap(({ row, col, ...spans }) =>
+    (["colspan", "rowspan"] as const).filter((name) => spans[name] > 1).map((name) => ({ of: `row ${String(row + 1)} col ${String(col + 1)}`, value: `${name}=${String(spans[name])}` })),
+  );
+
+const columnsIn = (grid: Grid): Look[] =>
+  upTo(grid.width).flatMap((col) => {
+    const [first, ...more] = grid.slots.filter((slot) => slot.col === col && slot.colspan === 1);
+    if (first === undefined) return [];
+    const of = `col ${String(col + 1)}`;
+    const aside = more.filter(({ node }) => node.attrs.align !== first.node.attrs.align);
+    return [
+      ...(first.node.attrs.width === null ? [] : [{ of, value: `width=${String(first.node.attrs.width)}` }]),
+      ...aside.map(({ row, node }) => ({ of: `row ${String(row + 1)} ${of}`, value: `align=${String(node.attrs.align ?? "left")}` })),
+    ];
+  });
+
+/** What a pipe table does not say of a table: the widths, colours and merged cells in it, as `set` takes them. */
+export const tableLooks = (table: Node): string[] => {
+  const grid = gridOf(table);
+  const looks = new Map<string, string[]>();
+  for (const { of, value } of [...columnsIn(grid), ...colorsIn(grid), ...spansIn(grid)]) looks.set(of, [...(looks.get(of) ?? []), value]);
+  return [...looks].map(([of, values]) => `(${of}: ${values.join(", ")})`);
+};

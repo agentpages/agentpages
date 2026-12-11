@@ -1,5 +1,4 @@
 import type { Transform } from "prosemirror-transform";
-import { blocksOf } from "./places.js";
 
 const LETTERS = "abcdefghjkmnpqrstuvwxyz";
 const CHARACTERS = `${LETTERS}23456789`;
@@ -21,17 +20,20 @@ export const freshId = (taken: ReadonlySet<unknown>, random: Random): string => 
   return taken.has(id) ? freshId(taken, random) : id;
 };
 
-/** Gives an id to every block that has none, and another one to a block whose id an earlier block has. No position moves. */
+/** Gives an id to every block and row that has none, and another one to one whose id an earlier one has. No position moves. */
 export const repairIds = (edit: Transform, random: Random): void => {
-  const blocks = blocksOf(edit.doc);
-  const taken = new Set<unknown>(blocks.map(({ node }): unknown => node.attrs.id));
+  const named: { id: unknown; pos: number }[] = [];
+  edit.doc.descendants(({ attrs }, pos) => {
+    if (attrs.id !== undefined) named.push({ id: attrs.id, pos });
+  });
+  const taken = new Set<unknown>(named.map(({ id }) => id));
   const seen = new Set<unknown>([null]);
-  for (const { node, pos } of blocks) {
-    if (seen.has(node.attrs.id)) {
-      const id = freshId(taken, random);
-      taken.add(id);
-      edit.setNodeAttribute(pos, "id", id);
+  for (const { id, pos } of named) {
+    if (seen.has(id)) {
+      const fresh = freshId(taken, random);
+      taken.add(fresh);
+      edit.setNodeAttribute(pos, "id", fresh);
     }
-    seen.add(node.attrs.id);
+    seen.add(id);
   }
 };

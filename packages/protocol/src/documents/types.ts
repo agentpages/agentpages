@@ -12,8 +12,14 @@ export interface DocBlocks {
   blocks: string[];
 }
 
-/** What an op is about: quoted words, whole blocks, or the document. */
-export type DocTarget = DocQuote | DocBlocks | { root: true };
+/** Whole blocks, or with `row` or `col` a row, a column or a cell of the table that is the one block, from 1. */
+export interface DocPlaces extends DocBlocks {
+  row?: number;
+  col?: number;
+}
+
+/** What an op is about: quoted words, whole blocks, cells, or the document. */
+export type DocTarget = DocQuote | DocPlaces | { root: true };
 
 /** Where, beside or in a target. */
 export type DocSide = "before" | "after" | "start" | "end";
@@ -42,11 +48,21 @@ export interface DocAttrs {
   align?: (typeof DOC_ALIGNS)[number];
 }
 
+/** What cells are, whatever their words are, beside their `align`. */
+export interface DocCellAttrs {
+  color?: DocColor | false;
+  /** Whether the first row is a header. */
+  header?: boolean;
+  colspan?: number;
+  rowspan?: number;
+}
+
 /** How a whole document looks. */
 export interface DocLook {
   font?: DocFont;
   headingFont?: DocFont;
-  width?: (typeof DOC_WIDTHS)[number];
+  /** Of the document, or of a column in pixels. */
+  width?: (typeof DOC_WIDTHS)[number] | number;
 }
 
 /** The styles of words: one that is on, or `false` for one that goes. */
@@ -66,7 +82,7 @@ export type DocOp =
   | ({ op: "replace"; target: DocTarget; content: DocContent } & DocGuard)
   | ({ op: "delete"; target: DocTarget } & DocGuard)
   | { op: "move"; target: DocBlocks; at: DocTarget; side: DocSide }
-  | ({ op: "set"; target: DocTarget } & DocAttrs & DocLook)
+  | ({ op: "set"; target: DocTarget } & DocAttrs & DocCellAttrs & DocLook)
   | ({ op: "format"; target: DocTarget } & DocStyles)
   | { op: "split"; target: DocQuote }
   | { op: "join"; target: DocBlocks };

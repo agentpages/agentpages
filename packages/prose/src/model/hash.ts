@@ -3,7 +3,11 @@ import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
 import type { Node } from "prosemirror-model";
 import { type Block, wholeOf } from "./places.js";
 
-const contentsOf = (node: Node): unknown => [node.type.name, { ...node.attrs, id: null }, node.content.toJSON()];
+const contentsOf = (node: Node): unknown => [
+  node.type.name,
+  { ...node.attrs, id: null, ...(node.attrs.column === undefined ? {} : { column: null }) },
+  node.isTextblock ? node.content.toJSON() : node.children.map(contentsOf),
+];
 
 /** The hash `h` of some blocks: eight digits of what is in them, ids aside. */
 export const hashOf = (nodes: readonly Node[]): string => bytesToHex(sha256(utf8ToBytes(JSON.stringify(nodes.map(contentsOf))))).slice(0, 8);

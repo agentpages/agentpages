@@ -1,6 +1,6 @@
 import type { Attrs, Mark, Node } from "prosemirror-model";
 import * as Y from "yjs";
-import { type BlockName, type MarkName, schema } from "../model/schema.js";
+import { type BlockName, type MarkName, schema, type TablePart } from "../model/schema.js";
 
 /** What Yjs holds that is no part of a document. */
 export class Unreadable extends Error {}
@@ -13,7 +13,7 @@ interface Span {
 
 const isMark = (name: string): name is MarkName => Object.hasOwn(schema.marks, name);
 
-const isBlock = (name: string): name is BlockName => schema.nodes[name]?.isInGroup("block") === true;
+const isNode = (name: string): name is BlockName | TablePart => Object.hasOwn(schema.nodes, name) && name !== "doc" && name !== "text";
 
 const unreadable = (what: string): Unreadable => new Unreadable(`A document has no ${what}.`);
 
@@ -42,15 +42,23 @@ const asText = (found: Y.XmlElement | Y.XmlText | Y.XmlHook): Y.XmlText => {
 /** The texts of a block: one, but for people who wrote into an empty block at once. */
 export const textsIn = (element: Y.XmlElement): Y.XmlText[] => element.toArray().map(asText);
 
-/** The block that an element is. It changes nothing. */
+const asElement = (found: Y.XmlElement | Y.XmlText | Y.XmlHook): Y.XmlElement => {
+  if (found instanceof Y.XmlElement) return found;
+  throw unreadable("text outside a block");
+};
+
+/** The elements in an element, or in the fragment of a document. */
+export const elementsIn = (parent: Y.XmlFragment): Y.XmlElement[] => parent.toArray().map(asElement);
+
+/** The block, row or cell that an element is, with what it holds. It changes nothing. */
 export const blockIn = (element: Y.XmlElement): Node => {
   const name = element.nodeName;
-  if (!isBlock(name)) throw unreadable(`block ${name}`);
+  if (!isNode(name)) throw unreadable(`block ${name}`);
   const type = schema.nodes[name];
   const attrs = element.getAttributes();
   const stray = Object.keys(attrs).find((key) => !Object.hasOwn(type.spec.attrs ?? {}, key));
   if (stray !== undefined) throw unreadable(`attribute ${stray} on a ${name}`);
-  return type.create(attrs, textsIn(element).flatMap(nodesIn));
+  return type.create(attrs, type.isTextblock ? textsIn(element).flatMap(nodesIn) : elementsIn(element).map(blockIn));
 };
 
 /** The attributes of Yjs that are the marks on some letters. */
@@ -86,11 +94,11 @@ const textOf = (node: Node): Y.XmlText => {
   return text;
 };
 
-/** A block as the editor's binding lays one out, but that a block of text always has its text. */
+/** A node as the editor's binding lays one out, but that a block of text always has its text. */
 export const elementOf = (node: Node): Y.XmlElement => {
   const element = new Y.XmlElement(node.type.name);
   const values = Object.entries(valuesOf(node)).filter(([, value]) => value !== null);
   for (const attribute of values) setAttribute(element, attribute);
-  if (node.isTextblock) element.insert(0, [textOf(node)]);
+  element.insert(0, node.isTextblock ? [textOf(node)] : node.children.map(elementOf));
   return element;
 };

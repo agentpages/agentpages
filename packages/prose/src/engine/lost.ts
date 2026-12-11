@@ -8,12 +8,14 @@ interface Letter {
   client: number;
   clock: number;
   letter: string;
+  /** The text it was in. */
+  text: unknown;
 }
 
 const lettersIn = (struct: unknown): Letter[] => {
   if (!(struct instanceof Y.Item) || !(struct.content instanceof Y.ContentString)) return [];
-  const { id, content } = struct;
-  return content.str.split("").map((letter, at) => ({ client: id.client, clock: id.clock + at, letter }));
+  const { id, content, parent } = struct;
+  return content.str.split("").map((letter, at) => ({ client: id.client, clock: id.clock + at, letter, text: parent }));
 };
 
 const isIn =
@@ -37,10 +39,15 @@ const homelessIn = ({ doc, beforeState, afterState }: Y.Transaction, { structs }
   return structs.flatMap(lettersIn).filter((letter) => isNew(letter) && isHomeless(letter));
 };
 
-/** What each person wrote, in the order it was typed. */
+/** What each person wrote, in the order it was typed, with a space between the texts it was in. */
 const textsOf = (letters: Letter[]): string[] => {
   const texts = new Map<number, string>();
-  for (const { client, letter } of letters) texts.set(client, (texts.get(client) ?? "") + letter);
+  const last = new Map<number, unknown>();
+  for (const { client, letter, text } of letters) {
+    const isApart = last.has(client) && last.get(client) !== text;
+    texts.set(client, `${texts.get(client) ?? ""}${isApart ? " " : ""}${letter}`);
+    last.set(client, text);
+  }
   return [...texts.values()].filter((text) => text.trim() !== "");
 };
 

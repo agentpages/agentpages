@@ -3,11 +3,13 @@ import type { Node } from "prosemirror-model";
 import { Transform } from "prosemirror-transform";
 import * as Y from "yjs";
 import { type Random, repairIds } from "../model/ids.js";
-import { idOf, lettersOf, textblock } from "../model/places.js";
+import { isTable, lettersOf, textblock } from "../model/places.js";
+import { repaired as tablesRepaired } from "../edit/tables/repair.js";
 import { cut } from "../model/text.js";
-import { elementOf } from "./blocks.js";
+import { elementsIn } from "./blocks.js";
 import { clientOf, randomFrom } from "./digest.js";
-import { documentIn, elementsIn, fragmentOf } from "./fold.js";
+import { documentIn, fragmentOf } from "./fold.js";
+import { written } from "./write.js";
 
 const SHOWN = 80;
 
@@ -24,27 +26,41 @@ const restored = (text: string): string => `Words typed into a block that someon
 
 const identified = (count: number): string => `Blocks without an id of their own got one: ${String(count)}.`;
 
-/** What a document becomes: with lost texts at its end, and an id of its own on every block. */
-const mended = (doc: Node, { lost, random }: { lost: string[]; random: Random }): Node => {
-  const edit = new Transform(doc);
-  edit.insert(doc.content.size, lost.map((text) => textblock({}, lettersOf(text, []))));
-  repairIds(edit, random);
-  return edit.doc;
-};
+const tablesMended = "Rows and columns that people changed at once were made whole again.";
 
-/** Repairs a live document after a merge, and says what was repaired. */
-export const repaired = (yjs: Y.Doc, { document, lost }: { document: LiveDocument; lost: string[] }): string[] => {
+/** Gives elements the ids of the nodes they are, nothing moving. It returns how many it gave. */
+const renamed = (parent: Y.XmlFragment, [was, now]: [Node, Node]): number =>
+  elementsIn(parent).reduce((count, element, at) => {
+    const [one, other] = [was.child(at), now.child(at)];
+    if (one.attrs.id !== other.attrs.id) element.setAttribute("id", String(other.attrs.id));
+    return count + Number(one.attrs.id !== other.attrs.id) + (other.isTextblock ? 0 : renamed(element, [one, other]));
+  }, 0);
+
+/** What is merged, and what a repair knows of it. */
+interface Merging {
+  document: LiveDocument;
+  lost: string[];
+  /** The document before the merge. */
+  before: Node;
+}
+
+/** Repairs a live document after a merge, and says what was repaired: lost texts go to its end, tables are made whole, and every block gets an id of its own. */
+export const repaired = (yjs: Y.Doc, { document, lost, before }: Merging): string[] => {
+  const random = randomIn(yjs, document);
   const was = documentIn(yjs);
-  const now = mended(was, { lost, random: randomIn(yjs, document) });
-  const renamed = elementsIn(yjs)
-    .map((element, at) => ({ element, before: idOf(was.child(at)), id: idOf(now.child(at)) }))
-    .filter(({ before, id }) => id !== before);
+  const named = new Transform(was);
+  repairIds(named, random);
+  const edit = new Transform(named.doc);
+  edit.insert(was.content.size, lost.map((text) => textblock({}, lettersOf(text, []))));
+  tablesRepaired(edit, { before, random });
+  const count = { ids: 0 };
   writing(yjs, [
     document,
     () => {
-      for (const { element, id } of renamed) element.setAttribute("id", id);
-      fragmentOf(yjs).push(now.children.slice(was.childCount).map(elementOf));
+      count.ids = renamed(fragmentOf(yjs), [was, named.doc]);
+      written(yjs, [named.doc, edit.doc]);
     },
   ]);
-  return [...lost.map(restored), ...(renamed.length > 0 ? [identified(renamed.length)] : [])];
+  const tables = edit.doc.children.filter(isTable).some((table) => !before.children.some((other) => other.eq(table)) && !named.doc.children.some((other) => other.eq(table)));
+  return [...lost.map(restored), ...(count.ids > 0 ? [identified(count.ids)] : []), ...(tables ? [tablesMended] : [])];
 };

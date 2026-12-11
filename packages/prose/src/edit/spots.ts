@@ -1,6 +1,6 @@
 import type { DocSide, DocTarget } from "@agentpages/protocol";
 import type { Node } from "prosemirror-model";
-import { type Block, blocksOf, depthOf, endOf, endOfText, isHolder, isKind, partOf, wholeOf } from "../model/places.js";
+import { type Block, blocksIn, blocksOf, depthOf, endOf, endOfText, isHolder, isKind, partOf, wholeOf } from "../model/places.js";
 import type { LetterRange } from "./change.js";
 import { hitOf, namedIn } from "./target.js";
 
@@ -20,6 +20,8 @@ export interface Anchor {
 export interface BlockSpot {
   pos: number;
   depth: number;
+  /** Whether it is in a cell of a table. */
+  isInCell: boolean;
 }
 
 const isHead = (node: Node): boolean => isHolder(node) || isKind(node, "heading");
@@ -52,7 +54,7 @@ export const lineSpot = ({ block, words }: Anchor, side: DocSide): number | unde
 const ends = (some: readonly Block[]): number => Math.max(...some.map(endOf));
 
 /** The spot beside or in a block. */
-const blockSpot = (blocks: readonly Block[], { block, side }: { block: Block; side: DocSide }): BlockSpot => {
+const blockSpot = (blocks: readonly Block[], { block, side }: { block: Block; side: DocSide }): Omit<BlockSpot, "isInCell"> => {
   const depth = depthOf(block.node);
   const inside = depth + (isHolder(block.node) ? 1 : 0);
   const spots = {
@@ -68,6 +70,9 @@ const blockSpot = (blocks: readonly Block[], { block, side }: { block: Block; si
 export const spotOf = (doc: Node, place: SpotPlace): BlockSpot => {
   const blocks = blocksOf(doc);
   const anchor = anchorOf(blocks, place);
-  if (anchor !== undefined) return blockSpot(blocks, { block: anchor.block, side: place.side });
-  return { pos: isFirst(place.side) ? 0 : endOfText(doc), depth: 0 };
+  if (anchor === undefined) return { pos: isFirst(place.side) ? 0 : endOfText(doc), depth: 0, isInCell: false };
+  const { block } = anchor;
+  const $block = doc.resolve(block.pos);
+  const siblings = block.cell === undefined ? blocks : blocksIn($block.parent, $block.start());
+  return { ...blockSpot(siblings, { block, side: place.side }), isInCell: block.cell !== undefined };
 };

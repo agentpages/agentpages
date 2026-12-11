@@ -7,6 +7,7 @@ import { type OpChange, changeOf, type LetterRange, partsOf, withNotes } from ".
 import { areWords, blocksFrom, codeFrom, isWritten, textNotices, wordsFrom } from "./content.js";
 import { deeper, succeeding } from "./identity.js";
 import { reworded } from "./letters.js";
+import { fitting } from "./tables/content.js";
 
 export const innerOf = (block: Block): LetterRange => ({ from: block.pos + 1, to: endOf(block) - 1 });
 
@@ -34,7 +35,7 @@ const rewritten = ({ block, from, to }: Hit, { doc, markdown }: { doc: Node; mar
   if (areWords(text)) return withNotes(changeOf({ from, to, content: Fragment.from(wordsFrom(text, textOf(markdown))) }, notices), { doc, notes });
   const inner = innerOf(block);
   if (from !== inner.from || to !== inner.to) throw notInline(block);
-  return withNotes(changeOf(succeeding([block], deeper(text, depthOf(block.node))), notices), { doc, notes });
+  return withNotes(changeOf(succeeding([block], deeper(block.cell === undefined ? text : fitting(text), depthOf(block.node))), notices), { doc, notes });
 };
 
 /** Puts other words in the place of quoted ones. */
