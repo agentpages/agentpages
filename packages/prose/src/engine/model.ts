@@ -5,7 +5,7 @@ import { read } from "../read/read.js";
 import { arrived, malformed } from "./admit.js";
 import { documentIn, folded, recorded } from "./fold.js";
 import { randomIn, repaired, writing } from "./repair.js";
-import { once, type Suspect } from "./twice.js";
+import { once } from "./splits.js";
 import { written } from "./write.js";
 
 const checked = <T>(schema: Schema<T>, input: unknown): LiveVerdict<T> => {
@@ -16,12 +16,12 @@ const checked = <T>(schema: Schema<T>, input: unknown): LiveVerdict<T> => {
 };
 
 /** Leaves once what is there twice, and says so. */
-const mended = (yjs: Y.Doc, [document, suspect]: [LiveDocument, Suspect]): string[] => {
+const mended = (yjs: Y.Doc, [document, transaction]: [LiveDocument, Y.Transaction]): string[] => {
   let notices: string[] = [];
   writing(yjs, [
     document,
     () => {
-      notices = once(yjs, suspect);
+      notices = once(yjs, transaction);
     },
   ]);
   return notices;
@@ -32,8 +32,8 @@ const mergeOf: LiveModel["merge"] = (document, update) => {
   const change = recorded(yjs);
   const outcome = arrived(yjs, update);
   if (!outcome.ok) return outcome;
-  const { lost, suspect } = outcome.value;
-  const doubled = mended(yjs, [document, suspect]);
+  const { lost, transaction } = outcome.value;
+  const doubled = mended(yjs, [document, transaction]);
   return { ok: true, value: change([...doubled, ...repaired(yjs, { document, lost })]) };
 };
 

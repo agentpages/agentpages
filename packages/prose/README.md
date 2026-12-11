@@ -55,5 +55,6 @@ The codes of a refusal are in [refusal.ts](src/model/refusal.ts).
 
 - **The reader never writes.** The reader of an editor's binding removes what it cannot show; a Store refuses it instead.
 - **Blocks are matched by id.** So an edit of one block leaves every other alone, and a block that is reworded keeps the letters that stay.
+- **Moved words are left once.** Yjs copies letters that move between blocks. A block an editor makes of moved letters says where they came from in `split` ([split.ts](src/model/split.ts)); when two blocks carried away the same letter, [splits.ts](src/engine/splits.ts) leaves it in the later one. It runs only when an update brings a `split`, linear in the blocks and `n log n` in the runs ([sweep.ts](src/engine/sweep.ts)).
 - **Lost words come back.** Yjs drops what is typed into a block that someone else removes or moves. The engine finds those letters in the update, and puts them at the end.
 - **The Store's Yjs client** comes from the session of the document, and is beyond 2^32, where no editor chooses its own. An update that writes as a Store, or reaches a clock beyond 2^32, is refused: the first would clash with what the Store writes next, and the second would push clocks past what a number holds exactly.

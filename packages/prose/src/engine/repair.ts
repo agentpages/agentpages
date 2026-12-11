@@ -1,13 +1,11 @@
 import type { LiveDocument } from "@agentpages/protocol";
-import type { Node } from "prosemirror-model";
-import { Transform } from "prosemirror-transform";
 import * as Y from "yjs";
-import { type Random, repairIds } from "../model/ids.js";
-import { idOf, lettersOf, textblock } from "../model/places.js";
+import { freshId, type Random } from "../model/ids.js";
 import { quoted } from "../model/text.js";
-import { elementOf } from "./blocks.js";
 import { clientOf, randomFrom } from "./digest.js";
-import { documentIn, elementsIn, fragmentOf } from "./fold.js";
+import { elementsIn, fragmentOf } from "./fold.js";
+import type { Lost } from "./lost.js";
+import { saysWhence } from "./splits.js";
 
 /** Ids for new blocks, the same whenever the same document is changed. */
 export const randomIn = (yjs: Y.Doc, { session }: LiveDocument): Random => randomFrom(`${session}/${Y.encodeStateVector(yjs).join(",")}`);
@@ -22,27 +20,57 @@ const restored = (text: string): string => `Words typed into a block that someon
 
 const identified = (count: number): string => `Blocks without an id of their own got one: ${String(count)}.`;
 
-/** What a document becomes: with lost texts at its end, and an id of its own on every block. */
-const mended = (doc: Node, { lost, random }: { lost: string[]; random: Random }): Node => {
-  const edit = new Transform(doc);
-  edit.insert(doc.content.size, lost.map((text) => textblock({}, lettersOf(text, []))));
-  repairIds(edit, random);
-  return edit.doc;
+/** The ids blocks have, and where new ones come from. */
+interface Naming {
+  taken: Set<unknown>;
+  random: Random;
+}
+
+const named = (naming: Naming): string => {
+  const id = freshId(naming.taken, naming.random);
+  naming.taken.add(id);
+  return id;
 };
 
-/** Repairs a live document after a merge, and says what was repaired. */
-export const repaired = (yjs: Y.Doc, { document, lost }: { document: LiveDocument; lost: string[] }): string[] => {
-  const was = documentIn(yjs);
-  const now = mended(was, { lost, random: randomIn(yjs, document) });
-  const renamed = elementsIn(yjs)
-    .map((element, at) => ({ element, before: idOf(was.child(at)), id: idOf(now.child(at)) }))
-    .filter(({ before, id }) => id !== before);
+/** A paragraph that puts lost letters back, and says where they came from. */
+const putBack = (fragment: Y.XmlFragment, [{ text, letters }, id]: [Lost, string]): void => {
+  const block = new Y.XmlElement("textblock");
+  block.setAttribute("id", id);
+  block.insert(0, [new Y.XmlText(text)]);
+  fragment.push([block]);
+  saysWhence(block, letters);
+};
+
+/**
+ * Gives an id to every block that has none, or one that an earlier block has, and returns how many it gave. A block
+ * with the id of another is a copy, whose letters came from nowhere: it loses its `split`.
+ */
+const identify = (blocks: readonly Y.XmlElement[], naming: Naming): number => {
+  const seen = new Set<unknown>();
+  const copies = blocks.filter((block) => {
+    const id: unknown = block.getAttribute("id");
+    const isCopy = typeof id !== "string" || seen.has(id);
+    seen.add(id);
+    return isCopy;
+  });
+  for (const block of copies) {
+    block.setAttribute("id", named(naming));
+    block.removeAttribute("split");
+  }
+  return copies.length;
+};
+
+/** Repairs a live document after a merge, and says what was repaired: an id of its own on every block, and lost texts at its end. */
+export const repaired = (yjs: Y.Doc, { document, lost }: { document: LiveDocument; lost: readonly Lost[] }): string[] => {
+  let given = 0;
   writing(yjs, [
     document,
     () => {
-      for (const { element, id } of renamed) element.setAttribute("id", id);
-      fragmentOf(yjs).push(now.children.slice(was.childCount).map(elementOf));
+      const blocks = elementsIn(yjs);
+      const naming = { taken: new Set<unknown>(blocks.map((block) => block.getAttribute("id"))), random: randomIn(yjs, document) };
+      given = identify(blocks, naming);
+      for (const each of lost) putBack(fragmentOf(yjs), [each, named(naming)]);
     },
   ]);
-  return [...lost.map(restored), ...(renamed.length > 0 ? [identified(renamed.length)] : [])];
+  return [...lost.map(({ text }) => restored(text)), ...(given > 0 ? [identified(given)] : [])];
 };

@@ -2,8 +2,7 @@ import type { LiveVerdict } from "@agentpages/protocol";
 import * as Y from "yjs";
 import { STORES } from "./digest.js";
 import { documentIn, fragmentOf, isComplete } from "./fold.js";
-import { merged } from "./lost.js";
-import { type Suspect, suspectIn } from "./twice.js";
+import { type Merged, merged } from "./lost.js";
 
 /**
  * The highest clock an update may reach. A clock counts what one editor ever wrote into a document, and an editor that
@@ -46,7 +45,7 @@ const unfitIn = (yjs: Y.Doc, update: Uint8Array): string | undefined => {
 };
 
 /** The structs a transaction brought, and those that they were merged into. */
-const broughtBy = ({ doc, beforeState, afterState }: Y.Transaction): Struct[] =>
+export const broughtBy = ({ doc, beforeState, afterState }: Y.Transaction): Struct[] =>
   [...afterState]
     .filter(([client, end]) => end > (beforeState.get(client) ?? 0))
     .flatMap(([client]) => {
@@ -80,23 +79,16 @@ const isMisplacedBy = (transaction: Y.Transaction): boolean => {
 
 export const malformed = (message: string): LiveVerdict<never> => ({ ok: false, refusal: { error: "InvalidParams", message } });
 
-/** What came with an update: the texts it lost, and what may be there twice. */
-export interface Brought {
-  lost: string[];
-  suspect: Suspect;
-}
-
 /** What came of an update, or why it cannot be merged. */
-export const arrived = (yjs: Y.Doc, update: Uint8Array): LiveVerdict<Brought> => {
+export const arrived = (yjs: Y.Doc, update: Uint8Array): LiveVerdict<Merged> => {
   try {
     const unfit = unfitIn(yjs, update);
     if (unfit !== undefined) return malformed(unfit);
-    const suspect = suspectIn(yjs, update);
     const { lost, transaction } = merged(yjs, update);
     if (!isComplete(yjs)) return malformed("The update builds on one that the document does not hold.");
     if (isMisplacedBy(transaction)) return malformed("The update is not one of a document: it puts something where a document has no place for it.");
     documentIn(yjs);
-    return { ok: true, value: { lost, suspect } };
+    return { ok: true, value: { lost, transaction } };
   } catch (error) {
     return malformed(`The update is not one of a document: ${String(error)}`);
   }

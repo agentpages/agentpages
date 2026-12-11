@@ -667,13 +667,13 @@ interface TypeContent {
 - The fragment is a list of blocks, each an element with attributes of the table below. A `textblock` holds its letters in `XmlText`, and no other block holds anything. A text holds letters and their attributes, which are the marks `bold`, `italic`, `strike`, `code` and `link`, the last with an `href`. A `merge` that would leave anything else, anywhere, returns `InvalidParams`. `[PROSE-12]`
 - A Yjs client of 2^32 or more is a Store's: Yjs gives an editor a smaller one. A `merge` whose update holds a struct of such a client that the document does not hold, or a clock or a delete beyond 2^32, which no editor reaches, returns `InvalidParams`. `[PROSE-20]`
 - A `merge` loses no words. Letters that are gone after it, though its update does not say that it deletes them, the Store puts back as paragraphs at the end, with a notice. `[PROSE-13]`
-- Words that are in a document twice, because two people split one block at once, are left there once, with a notice. `[PROSE-19]`
+- An editor that moves letters into a block it makes, as a split does, writes in its `split` where they came from: for each run of them, four numbers joined by dots, the Yjs client and clock of the first letter, the clock at which the block's maker wrote its copy, and how many follow. A letter that was a copy itself is named by where its copy came from. Two blocks that carried away the same letter, as when two people split one block at once, both hold a copy: the Store leaves it in the last of them and deletes the others, removes a block it leaves with nothing, and says so in a notice. A run whose first copy the block does not hold is not one it carried. The Store marks the letters it puts back under PROSE-13 the same way. `[PROSE-19]`
 - Every block has an `id` that no other block of the document has. The Store gives one to a block that has none, or one that an earlier block has. `[PROSE-14]`
 - An edit, or a `restore`, leaves every block and every letter that stays what it was to Yjs, so that it merges with what others write meanwhile. `[PROSE-15]`
 
 | Element | Attributes beside `id` and `depth`, a whole number from 0 to 23 |
 |---|---|
-| `textblock` | `kind` (`paragraph`, `heading`, `bullet`, `ordered`, `check`, `quote` or `code`), `level`, `checked`, `start`, `language` |
+| `textblock` | `kind` (`paragraph`, `heading`, `bullet`, `ordered`, `check`, `quote` or `code`), `level`, `checked`, `start`, `language`, `split` |
 | `divider` | none |
 | `pending` | `intent`, what is to be written there |
 

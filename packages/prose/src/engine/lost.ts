@@ -37,17 +37,27 @@ const homelessIn = ({ doc, beforeState }: Y.Transaction, { structs }: Structs): 
   return structs.flatMap(lettersIn).filter((letter) => isNew(letter) && isHomeless(letter));
 };
 
+/** Letters that are lost: the text they are, and where each of them is. */
+export interface Lost {
+  text: string;
+  letters: Letter[];
+}
+
 /** What each person wrote, in the order it was typed. */
-const textsOf = (letters: Letter[]): string[] => {
-  const texts = new Map<number, string>();
-  for (const { client, letter } of letters) texts.set(client, (texts.get(client) ?? "") + letter);
-  return [...texts.values()].filter((text) => text.trim() !== "");
+const textsOf = (letters: Letter[]): Lost[] => {
+  const texts = new Map<number, Letter[]>();
+  for (const letter of letters) {
+    const some = texts.get(letter.client) ?? [];
+    some.push(letter);
+    texts.set(letter.client, some);
+  }
+  return [...texts.values()].map((some) => ({ text: some.map(({ letter }) => letter).join(""), letters: some })).filter(({ text }) => text.trim() !== "");
 };
 
 /** What merging an update did: the transaction, and the texts that it lost. */
 export interface Merged {
   transaction: Y.Transaction;
-  lost: string[];
+  lost: Lost[];
 }
 
 /**

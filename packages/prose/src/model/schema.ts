@@ -1,4 +1,5 @@
 import { type AttributeSpec, Schema } from "prosemirror-model";
+import { SPLIT_PATTERN } from "./split.js";
 
 export type BlockName = "textblock" | "divider" | "pending";
 
@@ -42,14 +43,16 @@ const TEXT: Record<string, AttributeSpec> = {
   checked: oneOf([false, true]),
   start: { default: null, ...valid((value) => value === null || upTo(MAX_START)(value)) },
   language: { default: "", validate: "string" },
+  split: { default: null, ...valid((value) => value === null || (typeof value === "string" && SPLIT_PATTERN.test(value))) },
 };
 
 /**
  * The ProseMirror schema of a document: a flat list of blocks, valid in any order and at any depth, so that no merge
  * of two edits is ever invalid. The deeper blocks right after an item or a quote are in it. The kind of a text is an
  * attribute, so that it can change while the block stays the same: `level` is of a heading, `checked` of a check
- * item, `start` of the first item of a numbered list, `language` of code. A line break is a newline in the text. An
- * attribute that can be null is null by default.
+ * item, `start` of the first item of a numbered list, `language` of code. `split` says where the letters of a block
+ * came from, when an editor moved them there. A line break is a newline in the text. An attribute that can be null is
+ * null by default.
  */
 export const schema: Schema<BlockName | "doc" | "text", MarkName> = new Schema({
   nodes: {

@@ -1,5 +1,5 @@
 import type { Transform } from "prosemirror-transform";
-import { blocksOf } from "./places.js";
+import { type Block, blocksOf } from "./places.js";
 
 const LETTERS = "abcdefghjkmnpqrstuvwxyz";
 const CHARACTERS = `${LETTERS}23456789`;
@@ -12,22 +12,30 @@ const pick = (characters: string, random: Random): string => characters.charAt(M
 /** Five characters, the first a letter so that no id reads as a number. */
 const anId = (random: Random): string => pick(LETTERS, random) + Array.from({ length: 4 }, () => pick(CHARACTERS, random)).join("");
 
-const freshId = (taken: ReadonlySet<unknown>, random: Random): string => {
+/** An id that no block has. */
+export const freshId = (taken: ReadonlySet<unknown>, random: Random): string => {
   const id = anId(random);
   return taken.has(id) ? freshId(taken, random) : id;
 };
 
-/** Gives an id to every block that has none, and another one to a block whose id an earlier block has. No position moves. */
+/** Gives a block another id, and returns it. */
+const renamed = (edit: Transform, { block: { node, pos }, id }: { block: Block; id: string }): string => {
+  edit.setNodeAttribute(pos, "id", id);
+  if (typeof node.attrs.split === "string") edit.setNodeAttribute(pos, "split", null);
+  return id;
+};
+
+/**
+ * Gives an id to every block that has none, and another one to a block whose id an earlier block has. A block with the
+ * id of another is a copy, whose letters came from nowhere: it loses its `split`. No position moves.
+ */
 export const repairIds = (edit: Transform, random: Random): void => {
   const blocks = blocksOf(edit.doc);
   const taken = new Set<unknown>(blocks.map(({ node }): unknown => node.attrs.id));
   const seen = new Set<unknown>([null]);
-  for (const { node, pos } of blocks) {
-    if (seen.has(node.attrs.id)) {
-      const id = freshId(taken, random);
-      taken.add(id);
-      edit.setNodeAttribute(pos, "id", id);
-    }
-    seen.add(node.attrs.id);
+  for (const block of blocks) {
+    const { id } = block.node.attrs;
+    if (seen.has(id)) taken.add(renamed(edit, { block, id: freshId(taken, random) }));
+    seen.add(id);
   }
 };
