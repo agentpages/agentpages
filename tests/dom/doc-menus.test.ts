@@ -49,7 +49,7 @@ test("[DOC-4] [DOC-5] words are coloured and highlighted from a palette, and the
   click(editor, "Colour");
   click(editor, "Green highlight");
   click(editor, "Red text");
-  const colours = editor.view.state.doc.child(0).child(0).marks.map(({ type, attrs }) => `${type.name} ${String(attrs.color)}`);
+  const colours = editor.view.state.doc.child(0).child(0).marks.map((mark) => `${mark.type.name} ${String(mark.attrs.color)}`);
   click(editor, "No text colour");
 
   expect(colours).toStrictEqual(["highlight green", "color red"]);
@@ -211,13 +211,18 @@ test("[DOC-9] the menu of a block aligns it, and keys align it too", () => {
   const centred = attrsOf(editor, 0).align;
   press(editor, "Ctrl-Shift-r");
 
-  expect([centred, attrsOf(editor, 0).align, box(editor).firstElementChild?.getAttribute("data-align")]).toStrictEqual(["center", "right", "right"]);
+  expect([centred, attrsOf(editor, 0).align, box(editor).querySelector<HTMLElement>("[data-block]")?.dataset.align]).toStrictEqual(["center", "right", "right"]);
 });
+
+const numberIn = (menu: HTMLElement): HTMLInputElement => {
+  const input = menu.querySelector("input");
+  if (input === null) throw new Error("There is no number to set.");
+  return input;
+};
 
 test("[DOC-14] the menu of a numbered list sets its first number", () => {
   const editor = editing(["1. |a", "1. b"]);
-  const input = menuOf(editor).querySelector("input");
-  if (input === null) throw new Error("There is no number to set.");
+  const input = numberIn(menuOf(editor));
   input.value = "4";
   input.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter" }));
 
@@ -250,7 +255,7 @@ test("[DOC-15] a click on a box ticks a task, and Ctrl-Enter too", () => {
 
 test("[DOC-20] a table of contents lists the headings as they are, and leaves out the title", () => {
   const editor = editing(["# Title", "[toc]", "## One|", "### Two", "#### Small"]);
-  const entries = (): string[] => [...editor.element.querySelectorAll("nav a")].map((entry) => `${entry.getAttribute("href")} ${entry.getAttribute("data-level")} ${entry.textContent}`);
+  const entries = (): string[] => [...editor.element.querySelectorAll<HTMLElement>("nav a")].map((entry) => `${String(entry.getAttribute("href"))} ${String(entry.dataset.level)} ${entry.textContent}`);
   const first = entries();
   editor.view.dispatch(editor.view.state.tr.insertText("!"));
 
