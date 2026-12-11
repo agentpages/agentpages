@@ -3,7 +3,7 @@ import type { Node } from "prosemirror-model";
 import { depthOf, idOf, isFootnote, isTable, runOf } from "../../model/places.js";
 import { type Carried, lossesIn } from "../losses.js";
 import { type Making, plainBlocks } from "../plain.js";
-import { dividerParagraph, ORDERED, paragraphOf } from "./paragraphs.js";
+import { CODE, dividerParagraph, ORDERED, paragraphOf } from "./paragraphs.js";
 import type { Notes } from "./runs.js";
 import { tableOf } from "./tables.js";
 
@@ -32,6 +32,7 @@ const documentOf = (blocks: readonly Node[]): Document => {
   const paragraphsOf = (some: readonly Node[]): Paragraph[] => some.map((node) => paragraphOf(node, numbers));
   return new Document({
     numbering: NUMBERED,
+    styles: { paragraphStyles: [{ id: CODE, name: CODE, run: { font: "Courier New" } }] },
     footnotes: Object.fromEntries(notes.map((note, at) => [String(at + 1), { children: paragraphsOf(note) }])),
     sections: [{ children: blocks.filter((node) => !inNotes.has(node)).map((node) => childOf(node, numbers)) }],
   });

@@ -2,11 +2,30 @@ import { fromHtml } from "hast-util-from-html";
 import { type Handle, toMdast } from "hast-util-to-mdast";
 import mammoth from "mammoth";
 import { print } from "../markdown/dialect.js";
+import { WORD_HIGHLIGHTS } from "./word/colors.js";
+import { DIVIDER_STYLE, withDividers } from "./word/divided.js";
+import { CODE_RUN_STYLE, CODE_STYLE, shaped, TASK_STYLE } from "./word/shaped.js";
 
-const OPTIONS = { convertImage: mammoth.images.imgElement(() => Promise.resolve({ src: "" })), styleMap: ["u => u"], externalFileAccess: false };
+const IMAGES = "Images were dropped.";
+
+const STYLE_MAP = [
+  "u => u",
+  `p.${CODE_STYLE} => pre:separator('\\n')`,
+  `r.${CODE_RUN_STYLE} => code`,
+  `p.${TASK_STYLE} => ul > li:fresh`,
+  `p.${DIVIDER_STYLE} => hr`,
+  ...Object.entries(WORD_HIGHLIGHTS).map(([word, color]) => `highlight[color='${word}'] => mark.${color}`),
+];
 
 /** Underlined words stay underlined, as Markdown writes them. */
 const underlined: Handle = (state, element) => [{ type: "html", value: "<u>" }, ...state.all(element), { type: "html", value: "</u>" }];
+
+/** Highlighted words keep their colour, as Markdown writes them. */
+const highlighted: Handle = (state, element) => [
+  { type: "html", value: `<mark color=${String(element.properties.className)}>` },
+  ...state.all(element),
+  { type: "html", value: "</mark>" },
+];
 
 /** Word's footnotes as Markdown's: a numbered link to each, and a numbered item that links back. */
 const withFootnotes = (markdown: string): string =>
@@ -14,9 +33,20 @@ const withFootnotes = (markdown: string): string =>
     .replaceAll(/\[\\?\[(\d+)\\?\]\]\(#footnote-\1\)/gu, "[^note$1]")
     .replaceAll(/^(\d+)\. (.*) \[↑\]\(#footnote-ref-\1\)$/gmu, "[^note$1]: $2");
 
+const htmlOf = async (blob: Uint8Array): Promise<{ value: string; losses: string[] }> => {
+  const images: string[] = [];
+  const convertImage = mammoth.images.imgElement(() => {
+    images.push(IMAGES);
+    return Promise.resolve({ src: "" });
+  });
+  const options = { convertImage, styleMap: STYLE_MAP, transformDocument: shaped, ignoreEmptyParagraphs: false, externalFileAccess: false };
+  const { value, messages } = await mammoth.convertToHtml({ buffer: await withDividers(blob) }, options);
+  return { value, losses: [...messages.map(({ message }) => message), ...images] };
+};
+
 /** A Word file as Markdown, and what Word warned of. */
 export const fromWord = async (blob: Uint8Array): Promise<{ markdown: string; losses: string[] }> => {
-  const { value, messages } = await mammoth.convertToHtml({ buffer: Buffer.from(blob) }, OPTIONS);
-  const markdown = withFootnotes(print(toMdast(fromHtml(value, { fragment: true }), { handlers: { u: underlined } })));
-  return { markdown, losses: [...new Set(messages.map(({ message }) => message))] };
+  const { value, losses } = await htmlOf(blob);
+  const markdown = withFootnotes(print(toMdast(fromHtml(value, { fragment: true }), { handlers: { u: underlined, mark: highlighted } })));
+  return { markdown, losses: [...new Set(losses)] };
 };

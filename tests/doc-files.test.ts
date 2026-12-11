@@ -1,4 +1,5 @@
 import { fromBase64, toBase64 } from "@agentpages/protocol";
+import JSZip from "jszip";
 import { expect, test } from "vitest";
 import { type DocWorld, docWorld } from "./support/doc-world.ts";
 import { op } from "./support/store.ts";
@@ -14,6 +15,21 @@ const written = async ({ agent }: DocWorld): Promise<void> => {
 const bytesOf = async ({ agent }: DocWorld, id: string): Promise<Uint8Array> => {
   const got = await agent("files_get", { id });
   return fromBase64(typeof got === "object" && got !== null && "blob" in got ? String(got.blob) : "");
+};
+
+/** Paragraphs of Word that no export of ours writes: code in a monospace font, a rule, a box to tick, a page break with a line under it. */
+const WRITTEN_IN_WORD = [
+  '<w:p><w:r><w:rPr><w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/></w:rPr><w:t>let x = 1;</w:t></w:r></w:p>',
+  '<w:p><w:r><w:pict><v:rect o:hr="t" style="width:0;height:1.5pt"/></w:pict></w:r></w:p>',
+  '<w:p><w:sdt><w:sdtPr><w14:checkbox><w14:checked w14:val="1"/></w14:checkbox></w:sdtPr><w:sdtContent><w:r><w:t>☒</w:t></w:r></w:sdtContent></w:sdt><w:r><w:t xml:space="preserve"> Signed</w:t></w:r></w:p>',
+  '<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="6"/></w:pBdr></w:pPr><w:r><w:br w:type="page"/></w:r></w:p>',
+].join("");
+
+const writtenInWord = async (blob: Uint8Array): Promise<string> => {
+  const zip = await JSZip.loadAsync(blob);
+  const xml = (await zip.file("word/document.xml")?.async("string")) ?? "";
+  zip.file("word/document.xml", xml.replace("<w:sectPr", `${WRITTEN_IN_WORD}<w:sectPr`));
+  return toBase64(new Uint8Array(await zip.generateAsync({ type: "uint8array" })));
 };
 
 const asObject = (answer: unknown): object => (typeof answer === "object" && answer !== null ? answer : {});
@@ -45,7 +61,30 @@ test("[DOC-88] [DOC-89] [FILES-13] [FILES-15] [FILES-17] a tab exported to Word 
   expect(exported).toMatchObject({ file: { mimeType: DOCX }, losses: ["Chips became their labels.", "The table of contents was dropped."] });
   expect(imported).toMatchObject({ revision: 1, notices: [] });
   await expect(doc.agent("doc_read", { view: { kind: "tabs" } })).resolves.toMatchObject({ text: "@main Tab 1\n@t2 Plan" });
-  await expect(markdownOf(doc, "t2")).resolves.toMatch(/^# Plan\nShip <u>soon<\/u> on 2026-09-29, with \*\*care\*\*\.\[\^\w+\]\n☑ Draft\n\| Task \| Due \|/u);
+  await expect(markdownOf(doc, "t2")).resolves.toMatch(/^# Plan\nShip <u>soon<\/u> on 2026-09-29, with \*\*care\*\*\.\[\^\w+\]\n- \[x\] Draft\n\| Task \| Due \|/u);
+});
+
+test("[DOC-89] highlights, code, dividers and tasks of a Word file come back as themselves, with nothing lost", async () => {
+  const doc = await docWorld();
+  const markdown = "Ship <mark color=green>now</mark> with `care`.\n```\nconst a = 1;\nb();\n```\n---\n- [x] Draft\n- [ ] Review";
+  await doc.agent("doc_edit", { opId: op(1), ops: [{ op: "insert", at: { root: true }, side: "end", content: { markdown } }] });
+  await doc.agent("pages_export", { opId: op(2), fileId: "word", name: "Kept.docx", format: "docx" });
+  const imported = await doc.agent("doc_import", { opId: op(3), fileId: "word", id: "t2" });
+
+  expect(imported).toMatchObject({ notices: [] });
+  await expect(markdownOf(doc, "t2")).resolves.toBe(await markdownOf(doc, "main"));
+});
+
+test("[DOC-89] code in a monospace font, rules and ticked boxes that Word wrote come back as code, dividers and tasks", async () => {
+  const doc = await docWorld();
+  await doc.agent("doc_edit", { opId: op(1), ops: [{ op: "insert", at: { root: true }, side: "end", content: { markdown: "Start" } }] });
+  await doc.agent("pages_export", { opId: op(2), fileId: "word", name: "Start.docx", format: "docx" });
+  const blob = await writtenInWord(await bytesOf(doc, "word"));
+  await doc.agent("files_put", { opId: op(3), id: "edited", name: "Edited.docx", mimeType: DOCX, blob });
+  const imported = await doc.agent("doc_import", { opId: op(4), fileId: "edited", id: "t2" });
+
+  expect(imported).toMatchObject({ notices: [] });
+  await expect(markdownOf(doc, "t2")).resolves.toBe("Start\n```\nlet x = 1;\n```\n---\n- [x] Signed");
 });
 
 test("[FILES-15] [FILES-17] a format the type does not export, a tab that exists, a missing file and a file that is not Word are refused", async () => {

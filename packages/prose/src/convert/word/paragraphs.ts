@@ -6,6 +6,9 @@ import { type Notes, runsOf } from "./runs.js";
 /** The list of numbered items of a document. */
 export const ORDERED = "ordered";
 
+/** The style of a paragraph of code. */
+export const CODE = "Code";
+
 const STEP = 360;
 
 const HEADINGS = [HeadingLevel.HEADING_1, HeadingLevel.HEADING_2, HeadingLevel.HEADING_3, HeadingLevel.HEADING_4, HeadingLevel.HEADING_5, HeadingLevel.HEADING_6];
@@ -24,6 +27,7 @@ const KINDS: Record<string, (node: Node) => IParagraphOptions> = {
   check: (node) => indented(node, 1),
   quote: (node) => ({ ...indented(node, 1), border: { left: { style: BorderStyle.SINGLE, size: 12, color: "BBBBBB", space: 8 } } }),
   toggle: (node) => ({ ...indented(node), run: { bold: true } }),
+  code: (node) => ({ ...indented(node), style: CODE }),
 };
 
 const childrenOf = (node: Node, notes: Notes): ParagraphChild[] => [...(node.attrs.kind === "check" ? [boxOf(node)] : []), ...runsOf(node, notes)];

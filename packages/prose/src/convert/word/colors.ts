@@ -19,3 +19,22 @@ export const shadesOf = (value: unknown): Shades | undefined => {
   const color = DOC_COLORS.find((one) => one === value);
   return color === undefined ? undefined : COLORS[color];
 };
+
+/** Each highlight of Word as the nearest colour of a document. */
+export const WORD_HIGHLIGHTS: Readonly<Record<string, DocColor>> = {
+  yellow: "yellow",
+  darkYellow: "orange",
+  green: "green",
+  darkGreen: "green",
+  cyan: "blue",
+  blue: "blue",
+  darkBlue: "blue",
+  darkCyan: "blue",
+  magenta: "purple",
+  darkMagenta: "purple",
+  red: "red",
+  darkRed: "red",
+  lightGray: "gray",
+  darkGray: "gray",
+  black: "gray",
+};
