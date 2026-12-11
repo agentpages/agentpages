@@ -8,3 +8,5 @@ Object.assign(Range.prototype, { getClientRects: () => [], getBoundingClientRect
 Object.assign(window, { matchMedia: (query: string) => ({ matches: query.includes("coarse") && pointer.isCoarse }) });
 
 Object.assign(document, { elementFromPoint: () => null });
+
+Object.assign(Element.prototype, { scrollIntoView: () => {} });

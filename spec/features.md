@@ -8,32 +8,32 @@ The sections up to the page shell are about prose documents, as the [glossary](g
 
 | Tag | Feature | What a person can do | What an agent can do | Status |
 |---|---|---|---|---|
-| DOC-1 | Paragraphs | Type, split and join lines | Add, reword, remove a paragraph | Planned |
-| DOC-2 | Bold, italic, strike, inline code | Style selected words | Style quoted words, or write Markdown | Planned |
-| DOC-3 | Underline | Underline words | Underline quoted words | Planned |
-| DOC-4 | Highlight | Mark words in a colour | Mark quoted words in a named colour | Planned |
-| DOC-5 | Text colour | Colour words | Colour quoted words from a fixed set | Planned |
+| DOC-1 | Paragraphs | Type, split and join lines | Add, reword, remove a paragraph | Built |
+| DOC-2 | Bold, italic, strike, inline code | Style selected words | Style quoted words, or write Markdown | Built |
+| DOC-3 | Underline | Underline words | Underline quoted words | Built |
+| DOC-4 | Highlight | Mark words in a colour | Mark quoted words in a named colour | Built |
+| DOC-5 | Text colour | Colour words | Colour quoted words from a fixed set | Built |
 | DOC-6 | Links | Add, follow and edit a link | Write a link, change or remove its address | Planned |
-| DOC-7 | Links to a heading | Jump within the document | Link to a heading that keeps working after a rename | Planned |
-| DOC-8 | Line breaks inside a paragraph | Break a line without a new paragraph | Write and keep soft breaks | Planned |
-| DOC-9 | Alignment | Align a paragraph | Set alignment by block | Planned |
-| DOC-10 | Document font | Pick a font for text and headings | Set it when asked | Planned |
-| DOC-11 | Page width | Choose a normal or wide page | Set it when asked | Planned |
+| DOC-7 | Links to a heading | Jump within the document | Link to a heading that keeps working after a rename | Built |
+| DOC-8 | Line breaks inside a paragraph | Break a line without a new paragraph | Write and keep soft breaks | Built |
+| DOC-9 | Alignment | Align a paragraph | Set alignment by block | Built |
+| DOC-10 | Document font | Pick a font for text and headings | Set it when asked | Built |
+| DOC-11 | Page width | Choose a normal or wide page | Set it when asked | Built |
 
 ## Structure
 
 | Tag | Feature | What a person can do | What an agent can do | Status |
 |---|---|---|---|---|
-| DOC-12 | Headings | Make six levels | Write them and change a level in place | Planned |
-| DOC-13 | Bullet lists | Indent, reorder, nest | Write nested lists | Planned |
-| DOC-14 | Numbered lists | Edit, start at any number | Set the first number | Planned |
-| DOC-15 | Task lists | Tick items | Write tasks and tick them | Planned |
-| DOC-16 | Change a list's kind | Switch bullets, numbers, tasks | Switch in place, keeping comments | Planned |
-| DOC-17 | Toggles | Open and close hidden detail | Make a bullet a toggle | Planned |
-| DOC-18 | Quotes | Quote blocks | Wrap and unwrap blocks | Planned |
-| DOC-19 | Dividers | Insert a line | Insert a line | Planned |
-| DOC-20 | Table of contents | Click to a heading, always current | Place one; never type the list | Planned |
-| DOC-21 | Footnotes | Read numbered notes | Add and remove a note; numbers are automatic | Planned |
+| DOC-12 | Headings | Make six levels | Write them and change a level in place | Built |
+| DOC-13 | Bullet lists | Indent, reorder, nest | Write nested lists | Built |
+| DOC-14 | Numbered lists | Edit, start at any number | Set the first number | Built |
+| DOC-15 | Task lists | Tick items | Write tasks and tick them | Built |
+| DOC-16 | Change a list's kind | Switch bullets, numbers, tasks | Switch in place, keeping comments | Built |
+| DOC-17 | Toggles | Open and close hidden detail | Make a bullet a toggle | Built |
+| DOC-18 | Quotes | Quote blocks | Wrap and unwrap blocks | Built |
+| DOC-19 | Dividers | Insert a line | Insert a line | Built |
+| DOC-20 | Table of contents | Click to a heading, always current | Place one; never type the list | Built |
+| DOC-21 | Footnotes | Read numbered notes | Add and remove a note; numbers are automatic | Built |
 | DOC-22 | Tabs | Switch, rename, reorder tabs | Add, rename, order, delete tabs | Planned |
 | DOC-23 | Nested tabs | Group tabs under one | Nest and lift tabs | Planned |
 | DOC-24 | Links to a tab | Follow a chip to a tab | Insert a chip that carries the tab's current name | Planned |
@@ -113,8 +113,8 @@ The sections up to the page shell are about prose documents, as the [glossary](g
 | DOC-73 | Insert and edit by quote | See only those words change | Edit with no read first | Planned |
 | DOC-74 | Pick among repeated words | — | Choose which occurrence, or change all | Planned |
 | DOC-75 | Whole-block edits are guarded | Keep one's own recent typing | Be refused, with the current text, when a block changed | Planned |
-| DOC-76 | Move blocks | Drag a block | Move by id | Planned |
-| DOC-77 | Change a block's kind | Use a menu | Reshape without resending words | Planned |
+| DOC-76 | Move blocks | Drag a block | Move by id | Built |
+| DOC-77 | Change a block's kind | Use a menu | Reshape without resending words | Built |
 | DOC-78 | Several edits, all or nothing | Never see half a change | Send many edits in one call | Planned |
 | DOC-79 | Safe retry | Never see a change twice | Resend the same call safely | Planned |
 | DOC-80 | Outline read | — | Read a long document's shape cheaply | Planned |
