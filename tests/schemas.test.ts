@@ -141,7 +141,7 @@ test.each(TOOL_NAMES)("[STORE-1] the input schema of %s is one object, as MCP as
   const schema = toolInputSchema(tool);
 
   expect(schema.type).toBe("object");
-  expect(new Set(Object.keys(schema))).toStrictEqual(new Set(["$schema", "properties", "required", "type"]));
+  expect(Object.keys(schema).filter((key) => key !== "$defs").toSorted()).toStrictEqual(["$schema", "properties", "required", "type"]);
 });
 
 const EXCHANGES: [string, Record<string, { params: Schema<unknown> }>][] = [

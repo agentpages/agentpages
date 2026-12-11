@@ -100,6 +100,9 @@ export const DocOpsSchema: Schema<DocOp[]> = sealed(OpsSchema);
 /** The view of `doc_read`, which is the form of a view of the model `PROSE`. */
 export const DocViewSchema: Schema<DocView> = sealed(ViewSchema);
 
+/** The parts of documents' tools that their JSON Schemas name once and refer to. */
+export const DOC_DEFINITIONS: Record<string, Raw<unknown>> = { quote: QuoteSchema, blocks: BlocksSchema, target: TargetSchema, content: ContentSchema, side: SideSchema };
+
 export const DOC_TOOL_PARAMS: { readonly [T in keyof DocTools]: Raw<DocTools[T]["params"]> } = {
   doc_edit: v.object({ opId: UuidSchema, pageId: UuidSchema, ops: OpsSchema }),
   doc_read: v.object({ pageId: UuidSchema, view: ViewSchema }),
