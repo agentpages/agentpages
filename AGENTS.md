@@ -8,6 +8,7 @@ The standard for every change, whether a person or an agent writes it. Principle
 |---|---|
 | Wire protocol and behavior | [spec/agentpages.md](spec/agentpages.md) |
 | What the project is, package map | [README.md](README.md) |
+| What documents offer, and what is built | [spec/features.md](spec/features.md) |
 | How one package or folder works | a `README.md` in that folder |
 | How we work | this file |
 | Why a change was made | the pull request description |
@@ -60,6 +61,7 @@ A test states a requirement from the spec, names its tag (`STATE-3`) in the titl
 | Tests detect every code change | `pnpm test:mutation` |
 | Spec and code agree on version and features | `pnpm test` |
 | Every spec requirement has a test or is listed as untested | `pnpm lint:spec` |
+| A document feature is marked built exactly when a test names it | `pnpm lint:spec` |
 | Public API changes show up in the diff | `pnpm lint:api`, updated with `pnpm api:update` |
 | The MCP Apps text the spec builds on is unchanged | weekly CI, `pnpm check:upstream` |
 | Changes reach `main` only by pull request with CI passing | branch rules |
