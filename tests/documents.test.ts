@@ -40,7 +40,7 @@ const failureIn = async (server: Server, call: Call): Promise<Record<string, unk
 
 const firstIn = (text: unknown, pattern: RegExp): string => pattern.exec(String(text))?.[1] ?? "";
 
-test("[PROSE-5] writes it, rewords a quote and fills a pending block, and reads it back", async () => {
+test("[DOC-73] [DOC-78] [PROSE-5] writes it, rewords a quote and fills a pending block, and reads it back", async () => {
   const server = await withDocument();
   const first = await called(server, writing(2, START));
   const { id } = await lineWith(server, "pending");
@@ -74,7 +74,7 @@ test("[PROSE-4] reads a document that has no text yet as empty, and is told how 
   await expect(called(server, docEdit(2, { op: "replace", target: { find: "x" }, content: { text: "y" } }))).resolves.toMatchObject({ error: "Conflict", code: "find_none" });
 });
 
-test("[PROSE-9] [PROSE-11] [ERR-4] is refused what it has not read, sees what is there, and then does it", async () => {
+test("[DOC-75] [PROSE-9] [PROSE-11] [ERR-4] is refused what it has not read, sees what is there, and then does it", async () => {
   const server = await withDocument(START);
   const { id } = await lineWith(server, "Servers");
   const cut = { op: "delete", target: { blocks: [id] } };
@@ -118,7 +118,7 @@ test("[PROSE-6] finds words by their number, or in a block or a section", async 
   await expect(markdownOf(server)).resolves.toBe("one two\n# Part\nx x");
 });
 
-test("[PROSE-8] is told of the style an edit dropped, and of one that changed nothing", async () => {
+test("[DOC-84] [PROSE-8] is told of the style an edit dropped, and of one that changed nothing", async () => {
   const server = await withDocument(START);
   const dropped = await called(server, docEdit(3, { op: "replace", target: { find: "Friday" }, content: { markdown: "Monday" } }));
   const idle = await called(server, docEdit(4, { op: "replace", target: { find: "Monday" }, content: { text: "Monday" } }));
@@ -135,7 +135,7 @@ test.each([
   [{ op: "delete", target: { find: "a", blocks: ["b"] } }, "params.ops.0.target: Expected { find, nth?, within? }, { blocks } or { root: true }"],
   [{ op: "replace", target: { root: true }, content: "a" }, "params.ops.0.content: Expected { markdown } or { text }"],
   [{ op: "insert", at: { root: true }, side: "in", content: { text: "a" } }, 'params.ops.0.side: Expected ("before" | "after" | "start" | "end")'],
-])("[PROSE-10] is refused %j by name, with what there is", async (edit, message) => {
+])("[DOC-83] [PROSE-10] is refused %j by name, with what there is", async (edit, message) => {
   const server = await withDocument();
   await expect(called(server, docEdit(2, edit))).resolves.toMatchObject({ error: "InvalidParams", message, opIndex: 0 });
 });
@@ -147,7 +147,7 @@ test("[PROSE-10] is refused an unknown view, and may send a field of a later ver
   await expect(called(server, ["doc_read", { pageId: PAGE, view: { kind: "outline" }, tab: "x" }])).resolves.toMatchObject({ revision: 0 });
 });
 
-test("[REL-2] [REL-26] makes an edit once however often it is sent, and the log says which commit it was", async () => {
+test("[DOC-79] [REL-2] [REL-26] makes an edit once however often it is sent, and the log says which commit it was", async () => {
   const server = await withDocument();
   const [first, again] = [await called(server, writing(2, "once")), await called(server, writing(2, "once"))];
   const logged = server.logs.filter((record) => JSON.stringify(record).includes("doc_edit"));
