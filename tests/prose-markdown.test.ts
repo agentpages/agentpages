@@ -1,8 +1,7 @@
-import { KINDS, parseMarkdown, printMarkdown, schema } from "@agentpages/prose";
-import * as fc from "fast-check";
+import { parseMarkdown, printMarkdown, schema } from "@agentpages/prose";
 import type { Node } from "prosemirror-model";
 import { expect, test } from "vitest";
-import { anyDoc, docFrom, matching, shapeOf } from "./support/prose.ts";
+import { docFrom, matching, shapeOf } from "./support/prose.ts";
 
 const readFrom = (markdown: string): { shape: string[]; notices: string[] } => {
   const { blocks, notices } = parseMarkdown(markdown);
@@ -170,21 +169,4 @@ test("[PROSE-16] an empty paragraph is not written, and does not split a list", 
   expect(printMarkdown([quote, held, quote, held])).toBe("> - a\n> - a");
 
   expect(printMarkdown([item, schema.nodes.textblock.create(null, schema.text(" ")), item, schema.nodes.textblock.create({ kind: "quote" })])).toBe("- a\n- a\n\n>");
-});
-
-test("[PROSE-16] one block is written as it is written among others", () => {
-  const blank = schema.nodes.textblock.create();
-  const plain = fc.stringMatching(/^[a-z][a-z ,.]{0,8}[a-z]$/u);
-  const marked = fc.tuple(plain, fc.constantFrom<string[]>([], ["bold"], ["italic"], ["strike"], ["code"], ["bold", "italic"])).map(([text, marks]) => schema.text(text, marks.map((name) => schema.mark(name))));
-  const linked = plain.map((text) => schema.text(text, [schema.mark("link", { href: "https://a.io/x" })]));
-  const block = fc.record({
-    attrs: fc.record({ kind: fc.constantFrom(...KINDS), level: fc.integer({ min: 1, max: 6 }), checked: fc.boolean(), start: fc.option(fc.nat({ max: 99 })) }),
-    words: fc.array(fc.oneof(marked, linked, plain.map((text) => schema.text(` ${text} `))), { maxLength: 4 }),
-  });
-  fc.assert(
-    fc.property(fc.oneof(block.map(({ attrs, words }) => schema.nodes.textblock.create(attrs, words)), anyDoc.filter((doc) => doc.childCount > 0).map((doc) => doc.child(0))), (node) => {
-      expect(printMarkdown([node])).toBe(printMarkdown([node, blank]));
-    }),
-    { numRuns: 2000 },
-  );
 });

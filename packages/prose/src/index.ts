@@ -1,7 +1,7 @@
 export { edit } from "./edit/edit.js";
 export type { EditResult, Edits, Guard, Side } from "./edit/types.js";
 export { isComplete } from "./engine/fold.js";
-export { idOfType, letterIds, lettersShown, originsOf } from "./engine/items.js";
+export { idOfType, letterIds, lettersShown, originsOf, wordsOf } from "./engine/items.js";
 export { proseModel } from "./engine/model.js";
 export { parseMarkdown, type Written } from "./markdown/parse.js";
 export { printMarkdown } from "./markdown/print.js";

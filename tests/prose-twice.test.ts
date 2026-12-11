@@ -1,4 +1,4 @@
-import { type Carried, FRAGMENT, proseModel, splitOf } from "@agentpages/prose";
+import { carriedOf, FRAGMENT, proseModel, splitOf } from "@agentpages/prose";
 import type { LiveDocument } from "@agentpages/protocol";
 import { expect, test, vi } from "vitest";
 import * as Y from "yjs";
@@ -16,18 +16,6 @@ const blockOf = (words: string): Y.XmlElement => {
 
 const idsIn = (text: Y.XmlText, [from, to]: [number, number]): Y.ID[] =>
   Array.from({ length: to - from }, (_, at) => Y.createRelativePositionFromTypeIndex(text, from + at).item ?? Y.createID(0, 0));
-
-/** Runs of letters that follow each other, as an editor writes them in `split`. */
-const carriedOf = (originals: readonly Y.ID[], copies: readonly Y.ID[]): Carried[] => {
-  const runs: Carried[] = [];
-  for (const [at, { client, clock }] of originals.entries()) {
-    const copy = copies[at]?.clock ?? 0;
-    const last = runs.at(-1);
-    if (last?.client === client && last.clock + last.length === clock && last.copy + last.length === copy) last.length += 1;
-    else runs.push({ client, clock, copy, length: 1 });
-  }
-  return runs;
-};
 
 interface Splitting {
   at: number;

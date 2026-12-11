@@ -3,7 +3,7 @@ import { type Carried, carriedBy, carriedOf, type LetterId, splitOf } from "../m
 import { quoted } from "../model/text.js";
 import { broughtBy } from "./admit.js";
 import { elementsIn, fragmentOf } from "./fold.js";
-import { idOfType, itemsShown, letterIds, lettersShown, originsOf } from "./items.js";
+import { idOfType, itemsShown, letterIds, lettersShown, originsOf, wordsOf } from "./items.js";
 import { coveredIn, type Run } from "./sweep.js";
 
 /** A block that carried letters away from another, with its place among the blocks. */
@@ -154,8 +154,6 @@ export const once = (yjs: Y.Doc, transaction: Y.Transaction): string[] => (broug
 export const saysWhence = (block: Y.XmlElement, letters: readonly LetterId[]): void => {
   block.setAttribute("split", splitOf(carriedOf(letters, letterIds(lettersShown(block)))));
 };
-
-const wordsOf = (items: readonly Y.Item[]): string => items.map(({ content }) => (content instanceof Y.ContentString ? content.str : "")).join("");
 
 /**
  * Says in their `split` that the letters of blocks a restore made anew came from the blocks of the same id in the

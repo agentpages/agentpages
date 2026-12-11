@@ -31,3 +31,6 @@ const firstOf =
 /** Where some letters of a block came from first, by what the block says in its `split`, which may be gone with it. */
 export const originsOf = (block: Y.XmlElement, [items, split]: [readonly Y.Item[], unknown]): LetterId[] =>
   letterIds(items).map(firstOf({ creator: idOfType(block)?.client, carried: typeof split === "string" ? carriedBy(split) : [] }));
+
+/** The words that some items of a text hold. */
+export const wordsOf = (items: readonly Y.Item[]): string => items.map(({ content }) => (content instanceof Y.ContentString ? content.str : "")).join("");

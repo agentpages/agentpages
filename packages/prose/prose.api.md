@@ -173,6 +173,9 @@ export type Side = Extract<DocOp, {
 export const splitOf: (carried: readonly Carried[]) => string;
 
 // @public
+export const wordsOf: (items: readonly Y.Item[]) => string;
+
+// @public
 export interface Written {
     // (undocumented)
     blocks: Node_2[];

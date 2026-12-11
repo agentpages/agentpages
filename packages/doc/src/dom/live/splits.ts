@@ -1,4 +1,4 @@
-import { carriedOf, idOfType, type LetterId, letterIds, originsOf, splitOf } from "@agentpages/prose";
+import { carriedOf, idOfType, type LetterId, letterIds, originsOf, splitOf, wordsOf } from "@agentpages/prose";
 import { ySyncPluginKey } from "@tiptap/y-tiptap";
 import * as Y from "yjs";
 
@@ -6,8 +6,6 @@ import * as Y from "yjs";
 const SPLITS: unique symbol = Symbol("splits");
 
 const isLetters = (item: Y.Item): boolean => item.content instanceof Y.ContentString;
-
-const wordsOf = (items: readonly Y.Item[]): string => items.map(({ content }) => (content instanceof Y.ContentString ? content.str : "")).join("");
 
 /** Some items of a list, in their order. */
 const inOrder = (some: ReadonlySet<Y.Item>): Y.Item[] => {
