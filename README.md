@@ -21,6 +21,7 @@ It prints two lines to use once each: a `claude mcp add …` command that connec
 ## Read on
 
 - Protocol: [spec/agentpages.md](spec/agentpages.md)
+- Document features: [spec/features.md](spec/features.md)
 - How we work: [AGENTS.md](AGENTS.md)
 
 ## Packages
