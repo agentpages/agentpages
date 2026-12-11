@@ -14,9 +14,12 @@ export interface Limits {
 
 export interface StateLimits {
   maxDocumentBytes: number;
+  maxUpdateBytes: number;
+  maxLiveBytes: number;
   maxOpsPerCommit: number;
   maxTreeDepth: number;
   liveChanges: boolean;
+  models: string[];
 }
 
 export interface FilesLimits {

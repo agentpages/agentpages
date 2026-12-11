@@ -32,6 +32,7 @@ export const TOOLS: { readonly [T in ToolName]: ToolInfo<T> } = {
   state_list: { requires: ["state"], mutates: false },
   state_commit: { requires: ["state"], mutates: true },
   state_commits: { requires: ["state"], mutates: false },
+  state_history: { requires: ["state"], mutates: false },
   files_put: { requires: ["files"], mutates: true },
   files_get: { requires: ["files"], mutates: false },
   files_list: { requires: ["files"], mutates: false },

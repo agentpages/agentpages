@@ -13,13 +13,17 @@ export interface Document {
 
 export type Op =
   | { op: "put"; collection: string; id: string; data: Record<string, unknown>; ifRevision?: number }
-  | { op: "delete"; collection: string; id: string; ifRevision?: number };
+  | { op: "delete"; collection: string; id: string; ifRevision?: number }
+  | { op: "merge"; collection: string; id: string; update: string }
+  | { op: "restore"; collection: string; id: string; revision: number; ifRevision: number };
 
 export interface Change {
   collection: string;
   id: string;
   revision: number;
   document: Document | null;
+  update?: string;
+  notices?: string[];
 }
 
 export interface Commit {
@@ -28,6 +32,13 @@ export interface Commit {
   at: string;
   by: Actor;
   changes: Change[];
+}
+
+export interface Revision {
+  revision: number;
+  at: string;
+  by: Actor;
+  deleted: boolean;
 }
 
 export interface Committed {

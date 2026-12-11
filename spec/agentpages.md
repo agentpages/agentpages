@@ -69,7 +69,7 @@ The extension is `io.github.agentpages/agentpages`, following the MCP extension 
       "maxThreadEntries": 100,
       "maxRequestBytes": 16777216
     },
-    "state": { "maxDocumentBytes": 262144, "maxOpsPerCommit": 100, "maxTreeDepth": 64, "liveChanges": true },
+    "state": { "maxDocumentBytes": 262144, "maxUpdateBytes": 262144, "maxLiveBytes": 2097152, "maxOpsPerCommit": 100, "maxTreeDepth": 64, "liveChanges": true, "models": ["prose"] },
     "identity": {},
     "files": { "maxFileBytes": 10485760 },
     "render": { "maxWidth": 1920, "maxHeight": 1080, "maxDocumentHeight": 8000, "settleTimeoutMs": 10000 }
@@ -114,13 +114,17 @@ interface Document {
 
 type Op =
   | { op: "put"; collection: string; id: string; data: Record<string, unknown>; ifRevision?: number }
-  | { op: "delete"; collection: string; id: string; ifRevision?: number };
+  | { op: "delete"; collection: string; id: string; ifRevision?: number }
+  | { op: "merge"; collection: string; id: string; update: string }
+  | { op: "restore"; collection: string; id: string; revision: number; ifRevision: number };
 
 interface Change {
   collection: string;
   id: string;
   revision: number;
   document: Document | null;
+  update?: string;
+  notices?: string[];
 }
 
 interface Commit {
@@ -135,14 +139,22 @@ interface Committed {
   scope: Scope;
   commit: Commit;
 }
+
+interface Revision {
+  revision: number;
+  at: string;
+  by: Actor;
+  deleted: boolean;
+}
 ```
 
 | Id | Method | Params | Result |
 |---|---|---|---|
-| `[STATE-1]` | `agentpages/state/get` | `{ scope, collection, id }` | `{ document: Document \| null }` |
+| `[STATE-1]` | `agentpages/state/get` | `{ scope, collection, id, revision? }` | `{ document: Document \| null, state?: string }` |
 | `[STATE-2]` | `agentpages/state/list` | `{ scope, collection, cursor?, limit? }` | `{ documents: Document[], seq: number, nextCursor?: string }` |
 | `[STATE-3]` | `agentpages/state/commit` | `{ scope, opId, ops: Op[] }` | `{ commit: Commit }` |
 | `[STATE-4]` | `agentpages/state/commits` | `{ scope, since, limit? }` | `{ commits: Commit[], seq: number }` |
+| `[LIVE-1]` | `agentpages/state/history` | `{ scope, collection, id, cursor?, limit? }` | `{ revisions: Revision[], nextCursor?: string }` |
 
 **Scopes**
 
@@ -182,6 +194,24 @@ If `liveChanges` is `true`, the host sends each `page` scope commit to every ope
 ```
 
 Delivery is best effort: a commit can arrive more than once, out of order, or not at all. A view MUST apply commits in `seq` order, ignore a `seq` it has already applied, and fetch any gap with `commits`. `[STATE-22]`
+
+**Live documents**
+
+A type can declare a collection live, under a model (section 6). The rules below apply to that collection in the `page` scope. A live document holds a state instead of JSON: clients send updates, and the updates of several people merge. The model says what the bytes of a state and of an update mean.
+
+- The `data` of a live document is `{}`. `get` returns its state as `state`, and no other method returns it. `update` and `state` are base64. `[LIVE-2]`
+- A `merge` merges `update` into the document, which it creates if there is none. Updates that merge in another order leave the same state. `[LIVE-3]`
+- A `put` into a live collection, and a `merge` or a `restore` into any other, returns `InvalidParams`. `[LIVE-4]`
+- A `merge` whose `update` the model cannot read, or that builds on an update the document does not hold, returns `InvalidParams`. `[LIVE-5]`
+- A `merge` that brings nothing new, or a `restore` of what the document already holds, changes nothing and produces no `Change`. `[LIVE-6]`
+- The `Change` of a `merge` or a `restore` carries an `update`, and no other does. Whoever holds the document as the revision before left it merges `update` to hold it as this one leaves it. `[LIVE-7]`
+- A model may repair what a change would leave, in the same commit. The `update` then includes the repair, and `notices` says in words what was repaired. Without a repair there are no `notices`. `[LIVE-8]`
+- A `restore` makes the document what `revision` left it, as a new revision. It brings a deleted document back. `[LIVE-9]`
+- Every revision is kept for as long as the page: after its commit is no longer kept, and after its document is deleted. `history` returns them newest first. `deleted` says that the revision deleted the document. `[LIVE-10]`
+- `get` with a `revision` returns the document as that revision left it. A `revision` that is not in the history, or that deleted the document, returns `NotFound` from `get` and from `restore`, which decides it where it decides an `InvalidParams` of section 2.1 that depends on what the Store holds. A document that is not live has no history. `[LIVE-11]`
+- An `update` of more than `maxUpdateBytes` bytes returns `LimitExceeded`. `[LIVE-12]`
+- A commit that would leave a state of more than `maxLiveBytes` bytes returns `LimitExceeded`. `[LIVE-13]`
+- A view that follows a live document lists its collection and then gets the document, and starts from the `seq` of that list (REL-14). It ignores every `Change` up to the revision it got and merges the `update` of each later one. A document that is deleted is dropped, with every update of it. `[LIVE-14]`
 
 ### 4.2 Trees
 
@@ -312,7 +342,7 @@ The Store is an MCP server. MCP is the only agent interface.
 - Store tools declare no `outputSchema`. `[STORE-4]`
 - Every tool that changes anything takes an `opId`. `[STORE-5]`
 - A transport refuses a request body larger than `maxRequestBytes` with HTTP 413, before the Store and outside the order of section 2.1. `[STORE-6]`
-- `maxRequestBytes` is at least `maxHtmlBytes`, and at least the base64 length of a file of `maxFileBytes` bytes. `[STORE-7]`
+- `maxRequestBytes` is at least `maxHtmlBytes`, and at least the base64 length of a file of `maxFileBytes` bytes and of an update of `maxUpdateBytes` bytes. `[STORE-7]`
 
 ### 5.1 Access
 
@@ -565,7 +595,7 @@ interface TypeInfo {
   title: string;
   description: string;
   instructions: string;
-  collections: Record<string, { schema: JsonSchema; tree?: true }>;
+  collections: Record<string, { schema: JsonSchema; tree?: true } | { live: string }>;
   exports: Record<string, { title: string; mimeType: string; extension: string }>;
   updatedAt: string;
 }
@@ -577,7 +607,7 @@ interface TypeContent {
 }
 ```
 
-`instructions` tells an agent how to fill a page of this type. `schema` is a JSON Schema (2020-12) for the `data` of documents in that collection. `tree` makes the collection a tree (section 4.2). `exports` lists the file formats the type's page can produce, such as a deck as `pptx`. PDF is built in for every page and is not declared.
+`instructions` tells an agent how to fill a page of this type. `schema` is a JSON Schema (2020-12) for the `data` of documents in that collection. `tree` makes the collection a tree (section 4.2). `live` makes it live under the model it names (section 4.1), which says what its documents hold in place of a schema. `exports` lists the file formats the type's page can produce, such as a deck as `pptx`. PDF is built in for every page and is not declared.
 
 | Id | Tool | Input | Output |
 |---|---|---|---|
@@ -590,10 +620,11 @@ interface TypeContent {
 - `types_list` orders by `typeId`, ascending by code point. `[TYPES-6]`
 - A page whose content has `kind: "type"` renders that type version's `html`, `csp` and `permissions`. `[TYPES-7]`
 - `pages_publish` with a type or type version that does not exist returns `NotFound`. `[TYPES-8]`
-- In the `page` scope of a typed page, a commit that puts a document into a collection the type does not declare, or whose `data` does not match that collection's `schema`, returns `InvalidParams`. The type version is the one the page names when the commit arrives. `[TYPES-9]`
+- In the `page` scope of a typed page, a commit that puts or merges a document into a collection the type does not declare, or whose `data` does not match that collection's `schema`, returns `InvalidParams`. The type version is the one the page names when the commit arrives. `[TYPES-9]`
 - A page moves to a newer type version only by publishing a new page version that names it. `[TYPES-10]`
 - Documents already stored are not checked again when a page moves to another type version. `[TYPES-11]`
-- A collection is a tree in every version of a type or in none. `types_publish` that changes this returns `InvalidParams`. A version that leaves the collection out does not change it: its documents stay a tree. `[TYPES-12]`
+- A collection is a tree in every version of a type or in none, and live under one model in every version or in none. `types_publish` that changes this returns `InvalidParams`. A version that leaves the collection out does not change it: its documents stay a tree, or live. `[TYPES-12]`
+- `state.models` names the models a Store has. A `live` that is none of them returns `InvalidParams`. `[LIVE-15]`
 - A key of `exports` is an id, as in section 2.1, other than `pdf`. Any other key returns `InvalidParams`. `[TYPES-13]`
 - A `schema` that is not valid JSON Schema 2020-12, or that refers to anything outside itself, returns `InvalidParams`. `[TYPES-14]`
 - A `schema` larger than `maxSchemaBytes`, as UTF-8 JSON without whitespace, returns `LimitExceeded`. `[TYPES-15]`
@@ -701,10 +732,10 @@ A receiver MUST ignore fields it does not know. Such fields are not part of the 
 2. **Host to Store interface.** In 0.1 a host and its Store are one deployment. A wire interface that lets a host from one vendor use a Store from another is not specified.
 3. **Inline rendering in third-party hosts.** MCP Apps has no mechanism for a tool result to select a per-page `ui://` resource.
 4. **Comment delivery.** Agents poll `comments_list`. Push delivery depends on the harness and is not specified.
-5. **Text edited by two people at once.** A commit replaces whole documents, so two people typing in the same paragraph conflict. Merging inside a document is not specified.
+5. **Models.** What a live document holds is the business of its model. No model is specified yet.
 6. **Large files.** A file travels in one request. Resumable upload is not specified.
 7. **Looking before publishing.** An agent must publish a version before it can render it, so viewers can briefly see a broken one. Rendering unpublished content is not specified.
 8. **Deleted documents.** A revision counter outlives its document, so a Store keeps a small record of every document ever deleted.
-9. **History of typed pages.** The commit log records every change, but restoring a typed page to an earlier point is not specified.
+9. **History of typed pages.** A live document can be restored. Restoring a whole page to an earlier point is not specified.
 10. **Quotas.** 0.1 sets no limit on how many files, documents or threads a page holds. A Store's rate limit (section 7.6) is the only control.
 11. **Large tool results.** `types_get` returns the editor's HTML twice (STORE-2). Letting a caller leave `content` out is not specified.

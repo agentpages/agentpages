@@ -13,7 +13,7 @@ export const CAPABILITY: Omit<HostCapability, "version"> = {
     maxThreadEntries: 100,
     maxRequestBytes: 16_777_216,
   },
-  state: { maxDocumentBytes: 262_144, maxOpsPerCommit: 100, maxTreeDepth: 64, liveChanges: true },
+  state: { maxDocumentBytes: 262_144, maxUpdateBytes: 1_048_576, maxLiveBytes: 4_194_304, maxOpsPerCommit: 100, maxTreeDepth: 64, liveChanges: true, models: [] },
   identity: {},
   files: { maxFileBytes: 10_485_760 },
 };

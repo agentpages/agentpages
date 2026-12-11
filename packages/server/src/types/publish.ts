@@ -17,36 +17,48 @@ type Publishing = Context<TypesPublishParams, Type | null, Agent>;
 
 type Collections = TypeInfo["collections"];
 
-/** Section 6 of the spec: a schema that is not valid JSON Schema 2020-12, or refers to anything outside itself. */
-const invalidSchema = ({ collections }: TypesPublishParams, { compiler }: Deps): Problem | undefined =>
+type Collection = Collections[string];
+
+/** A model the Store does not have, a schema that is not valid JSON Schema 2020-12 or refers to anything outside itself. */
+const problemIn = (collection: Collection, { compiler, capability }: Deps): Problem | undefined => {
+  if ("live" in collection) {
+    const isKnown = capability.state?.models.includes(collection.live) === true;
+    return isKnown ? undefined : { error: "InvalidParams", message: `live: the Store has no model ${collection.live}` };
+  }
+  const compiled = compiler.compile(collection.schema);
+  return "error" in compiled ? { error: compiled.error, message: `schema: ${compiled.message}` } : undefined;
+};
+
+/** Section 6 of the spec: the first collection that cannot be declared so. */
+const invalidCollection = ({ collections }: TypesPublishParams, deps: Deps): Problem | undefined =>
   Object.entries(collections)
-    .map(([name, { schema }]) => {
-      const compiled = compiler.compile(schema);
-      return "error" in compiled
-        ? { error: compiled.error, message: `collections.${name}.schema: ${compiled.message}` }
-        : undefined;
+    .flatMap(([name, collection]): Problem[] => {
+      const problem = problemIn(collection, deps);
+      return problem === undefined ? [] : [{ ...problem, message: `collections.${name}.${problem.message}` }];
     })
-    .find(Boolean);
+    .at(0);
 
 /** Every collection a version of the type ever declared. */
 const declaredBy = async ({ params, target }: Publishing, tx: Tx): Promise<Collections> =>
   target === null ? {} : parsed(TypeInfoSchema, await tx.get(declaredKey(params.typeId))).collections;
 
-/** A collection is a tree in every version of a type or in none. */
-const treeChange = (declared: Collections, published: Collections): string | undefined =>
+/** What a collection is in every version of a type that declares it: a tree, live under one model, or neither. */
+const kindOf = (collection: Collection): string => ("live" in collection ? `live ${collection.live}` : String("tree" in collection));
+
+const changedKind = (declared: Collections, published: Collections): string | undefined =>
   Object.entries(declared)
     .filter(([name, was]) => {
       const collection = published[name];
-      return collection !== undefined && collection.tree !== was.tree;
+      return collection !== undefined && kindOf(collection) !== kindOf(was);
     })
     .map(([name]) => name)
     .at(0);
 
 const refusal = ({ params, target }: Publishing, declared: Collections): Outcome<never> | undefined => {
   const current = target?.info.version ?? 0;
-  const changed = treeChange(declared, params.collections);
+  const changed = changedKind(declared, params.collections);
   if (changed !== undefined) {
-    return refuse({ error: "InvalidParams", message: `The collection ${changed} cannot stop or start being a tree.` });
+    return refuse({ error: "InvalidParams", message: `The collection ${changed} cannot stop or start being a tree or live.` });
   }
   return params.baseVersion === current
     ? undefined
@@ -69,11 +81,11 @@ const publish = async (context: Publishing, tx: Tx): Promise<Outcome<TypeInfo>> 
 export const typesPublish: Handler<TypesPublishParams, TypeInfo, Agent> = mutation(TOOL_SCHEMAS.types_publish, {
   target: publishableType(),
   remembers: ({ typeId }) => rememberedBy(typeId),
-  malformed: invalidSchema,
+  malformed: invalidCollection,
   limits: ({ collections, content }, { limits }) =>
     htmlProblem({ html: content.html, limits }) ??
     Object.values(collections)
-      .map(({ schema }) => schemaProblem({ schema, limits }))
+      .map((collection) => ("schema" in collection ? schemaProblem({ schema: collection.schema, limits }) : undefined))
       .find(Boolean),
   run: publish,
 });

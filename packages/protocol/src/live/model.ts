@@ -1,0 +1,59 @@
+/** A live document as the Store keeps it. */
+export interface LiveDocument {
+  /**
+   * The same for as long as the document exists, and another once it was deleted and made again. A model names what
+   * it writes itself after it: the Store writes to a document under its lock, so no two writes share a session.
+   */
+  session: string;
+  /** A state, then the updates saved since, oldest first. None for a document that does not exist. */
+  parts: readonly Uint8Array[];
+}
+
+/** What a change makes of a live document. */
+export interface LiveChange {
+  /** What takes a holder of the document to `state`. It includes whatever the model repaired. */
+  update: Uint8Array;
+  /** The whole document after the change. */
+  state: Uint8Array;
+  /** What the model repaired, each in words for a person or an agent. Empty when it repaired nothing. */
+  notices: string[];
+}
+
+/** Why a model refuses what it was asked. `message` says it in words an agent can act on. */
+export interface LiveRefusal {
+  error: "NotFound" | "Conflict" | "InvalidParams" | "LimitExceeded";
+  message: string;
+}
+
+export type LiveVerdict<T> = { ok: true; value: T } | { ok: false; refusal: LiveRefusal };
+
+/** What a model made of an agent's edit: what it changed, if anything, and what it tells the agent. */
+export interface LiveEdited {
+  change: LiveChange | null;
+  answer: unknown;
+}
+
+/**
+ * What the bytes of a live collection mean. A Store keeps bytes and revisions, and a model makes sense of them.
+ *
+ * - It keeps nothing between two calls, changes no bytes it is given, and says the same of the same bytes.
+ * - It reads every state and every update it ever returned: a Store keeps them for as long as the page.
+ * - Updates merge: in whatever order they are merged, and however often, the document is the same.
+ * - A `null` change leaves the document as it is. Any other becomes a revision.
+ * - It throws only on a defect of its own, such as parts it never returned. What a client sent it refuses instead.
+ */
+export interface Model {
+  /** The whole of a document that exists. */
+  state(document: LiveDocument): Uint8Array;
+  /**
+   * The document with an update of a client merged in, and repaired if that leaves it broken. An update that cannot
+   * be read, or that builds on one the document does not hold, is `InvalidParams`: the client sends it no more.
+   */
+  merge(document: LiveDocument, update: Uint8Array): LiveVerdict<LiveChange | null>;
+  /** The document made what `earlier`, the parts of one of its revisions, hold. What `earlier` lacks is removed again. */
+  restore(document: LiveDocument, earlier: readonly Uint8Array[]): LiveChange | null;
+  /** The document after an agent's edit, whose form the model defines. */
+  edit(document: LiveDocument, edit: unknown): LiveVerdict<LiveEdited>;
+  /** What an agent asked to see of a document, which may not exist yet. The model defines the form of both. */
+  read(document: LiveDocument, view: unknown): LiveVerdict<unknown>;
+}

@@ -2,6 +2,7 @@ import type { SchemaCompiler } from "./compiler.js";
 import type { Ids } from "./ids.js";
 import type { RateLimiter } from "./limiter.js";
 import type { Logger } from "./logger.js";
+import type { Model } from "@agentpages/protocol";
 import type { Clock, Storage } from "@agentpages/storage";
 
 /** Everything a Store needs from the outside. */
@@ -12,4 +13,6 @@ export interface Ports {
   logger: Logger;
   limiter: RateLimiter;
   compiler: SchemaCompiler;
+  /** The models of live collections, by the names a type declares them under. */
+  models: ReadonlyMap<string, Model>;
 }

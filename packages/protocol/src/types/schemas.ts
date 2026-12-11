@@ -27,7 +27,7 @@ const describedEntries = {
   instructions: BodySchema,
   collections: mapOf({
     key: IdSchema,
-    value: v.object({ schema: JsonObjectSchema, tree: v.exactOptional(v.literal(true)) }),
+    value: v.union([v.object({ live: v.string() }), v.object({ schema: JsonObjectSchema, tree: v.exactOptional(v.literal(true)) })]),
   }),
   exports: mapOf({
     key: v.pipe(v.string(), v.regex(ID_PATTERN), v.notValue(PDF_FORMAT)),

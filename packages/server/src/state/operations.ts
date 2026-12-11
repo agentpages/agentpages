@@ -5,6 +5,7 @@ import type { Handler, Shown } from "../pipeline/index.js";
 import { stateCommit } from "./commit.js";
 import { stateCommits } from "./commits.js";
 import { stateGet } from "./get.js";
+import { stateHistory } from "./history.js";
 import { stateList } from "./list.js";
 
 type StateTools = ToolsOf<StateMethods>;
@@ -23,6 +24,7 @@ export const stateTools = (limits: StateLimits): StateToolHandlers => ({
   state_list: stateList({ schemas: TOOL_SCHEMAS.state_list, page: existingPage }),
   state_commit: stateCommit(limits)({ schemas: TOOL_SCHEMAS.state_commit, page: existingPage }),
   state_commits: stateCommits({ schemas: TOOL_SCHEMAS.state_commits, page: existingPage }),
+  state_history: stateHistory({ schemas: TOOL_SCHEMAS.state_history, page: existingPage }),
 });
 
 /** Section 4.1 of the spec: each state method of a view, whose page is the one its link names. */
@@ -33,4 +35,6 @@ export const stateMethods = (limits: StateLimits): StateMethodHandlers => ({
     stateCommit(limits)({ schemas: METHOD_SCHEMAS["agentpages/state/commit"], page: shownPage(url) }),
   "agentpages/state/commits": (url) =>
     stateCommits({ schemas: METHOD_SCHEMAS["agentpages/state/commits"], page: shownPage(url) }),
+  "agentpages/state/history": (url) =>
+    stateHistory({ schemas: METHOD_SCHEMAS["agentpages/state/history"], page: shownPage(url) }),
 });

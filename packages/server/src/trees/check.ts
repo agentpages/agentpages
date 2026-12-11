@@ -95,7 +95,7 @@ const climbed = async (hold: Hold, climbs: Climb[]): Promise<void> => {
 const begun =
   (hold: Hold) =>
   ({ op, stored }: Felling, opIndex: number): Climb[] => {
-    if (op.op === "delete" || !hold.trees.has(op.collection)) return [];
+    if (op.op !== "put" || !hold.trees.has(op.collection)) return [];
     const parent = parentIn(op.data);
     if (parent === null) return [];
     const climb = { opIndex, collection: op.collection, start: op.id, at: parent, seen: new Set<string>() };

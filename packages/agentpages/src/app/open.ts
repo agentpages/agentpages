@@ -18,7 +18,7 @@ export const open = async (options: Options): Promise<App> => {
   const { storage, origin, secrets, clock, logger, types } = options;
   const baseUrl = `${exactOrigin(origin)}/p/`;
   const store = createStore(
-    { storage, clock, logger, ids: IDS, limiter: unlimited, compiler: ajvSchemaCompiler },
+    { storage, clock, logger, ids: IDS, limiter: unlimited, compiler: ajvSchemaCompiler, models: new Map() },
     { capability: CAPABILITY, baseUrl, actorKey: derived(secrets.key, "actor").toString("base64url") },
   );
   const siteOf = sitesOf(options, store);
