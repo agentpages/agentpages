@@ -46,7 +46,7 @@ const textOf = (block: Node): DOMOutputSpec => {
 /** A picture as another editor reads it back: the file it shows is its `data-file`. */
 const pictureOf = (block: Node): DOMOutputSpec => {
   const { file, alt, caption, width } = attrsOf(block);
-  const style = width === null ? {} : { style: `width: ${String(width)}px` };
+  const style = width === null ? {} : { style: `width: ${String(Number(width))}px` };
   return ["figure", { ...placeOf(block), ...style, "data-kind": "picture", "data-file": file, "data-alt": alt }, ["figcaption", String(caption)]];
 };
 

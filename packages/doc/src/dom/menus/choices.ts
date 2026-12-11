@@ -3,6 +3,7 @@ import { insertContents, insertDivider, insertFootnote } from "../keys/insert.js
 import type { Edit } from "../keys/edits.js";
 import { become } from "../keys/kinds.js";
 import { insertTable } from "../tables/commands.js";
+import { visualChoices } from "../visuals/choices.js";
 import type { Choice } from "./make.js";
 
 /** Something a menu does to the document. */
@@ -39,7 +40,7 @@ export const KIND_CHOICES: readonly KindChoice[] = [
 ];
 
 /** What can be inserted at the caret. */
-export const insertChoices = (random: () => number): EditChoice[] => {
+export const insertChoices = ({ random, canStore }: { random: () => number; canStore: boolean }): EditChoice[] => {
   const isSmall = ({ label }: EditChoice): boolean => /Heading [4-6]/u.test(label);
   return [
     ...KIND_CHOICES.filter((choice) => !isSmall(choice)),
@@ -47,6 +48,7 @@ export const insertChoices = (random: () => number): EditChoice[] => {
     { label: "Divider", icon: "divider", words: "line rule", edit: insertDivider },
     { label: "Table of contents", icon: "contents", words: "toc outline", edit: insertContents },
     { label: "Footnote", sign: "1", words: "note reference", edit: insertFootnote(random) },
+    ...visualChoices(canStore),
     ...KIND_CHOICES.filter(isSmall),
   ];
 };

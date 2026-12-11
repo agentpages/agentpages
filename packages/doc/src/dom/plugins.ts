@@ -7,22 +7,23 @@ import { slash } from "./menus/slash.js";
 import { markdown } from "./rules.js";
 import { structure } from "./structure/structure.js";
 import { tables } from "./tables/editing.js";
+import { type VisualPorts, visuals } from "./visuals/visuals.js";
 
 /** What an editor does with what is outside it. */
-export interface Behavior {
-  random: () => number;
+export interface Behavior extends VisualPorts {
   /** Opens a link out of the document, where the host can. */
   openLink?: (url: string) => void;
 }
 
-/** All that an editor can do, with the toggles open that were in the state before. Menus take a key before the editor does. */
-export const pluginsOf = ({ random, openLink }: Behavior, before: EditorState): Plugin[] => [
-  slash(random),
-  links(openLink),
-  bubble(),
-  handles(),
+/** The menus: they take a key before the editor does. */
+const menus = ({ random, openLink, files }: Behavior): Plugin[] => [slash({ random, canStore: files !== undefined }), links(openLink), bubble(), handles()];
+
+/** All that an editor can do, with the toggles open that were in the state before. */
+export const pluginsOf = (behavior: Behavior, before: EditorState): Plugin[] => [
+  ...menus(behavior),
   ...structure(before),
   ...tables(),
+  ...visuals(behavior),
   markdown(),
   ...keys(),
 ];

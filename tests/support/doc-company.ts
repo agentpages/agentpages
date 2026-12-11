@@ -23,15 +23,14 @@ export const seeded = (seed: number): Random => {
 
 export type Typist = Person<DocEditor & { element: HTMLElement }>;
 
-/** A document that some people have open in their editors, with a host and a Store behind it. */
-export const together = (people: number, random: Random): Promise<LiveDoc<Typist["opened"]>> =>
+const company = (people: number, { random, storing }: { random: Random; storing: boolean }): Promise<LiveDoc<Typist["opened"]>> =>
   liveDoc({
     people,
     random,
-    open: (tools) => {
+    open: ({ files, ...tools }) => {
       const element = document.createElement("main");
       document.body.append(element);
-      const editor = mountDocEditor(element, tools);
+      const editor = mountDocEditor(element, storing ? { ...tools, files } : tools);
       onTestFinished(() => {
         editor.close();
         element.remove();
@@ -39,6 +38,12 @@ export const together = (people: number, random: Random): Promise<LiveDoc<Typist
       return { ...editor, element };
     },
   });
+
+/** A document that some people have open in their editors, with a host and a Store behind it. */
+export const together = (people: number, random: Random): Promise<LiveDoc<Typist["opened"]>> => company(people, { random, storing: false });
+
+/** A document that one person has open in an editor that can store files of the page. */
+export const aloneStoring = (random: Random): Promise<LiveDoc<Typist["opened"]>> => company(1, { random, storing: true });
 
 /** What the Store answers to an agent of the owner, as text. */
 export const asAgent = async ({ target }: Pick<LiveDoc<unknown>, "target">, request: [string, Record<string, unknown>]): Promise<string> => {

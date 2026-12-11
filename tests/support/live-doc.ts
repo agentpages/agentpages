@@ -1,4 +1,4 @@
-import { connect, type State } from "@agentpages/client";
+import { connect, type Files, type State } from "@agentpages/client";
 import { docType } from "@agentpages/doc";
 import { type StoreLink, serve } from "@agentpages/host";
 import { BODY, MAIN, proseModel } from "@agentpages/prose";
@@ -24,6 +24,8 @@ export type Way = "up" | "down" | "deaf" | "behind";
 /** What a person opens the document with. */
 interface Tools {
   state: State;
+  /** The files of the page. */
+  files: Files;
   timers: ManualTimers;
   random: () => number;
 }
@@ -88,9 +90,9 @@ const join = async <T>(setting: Setting, { key, open }: { key: number; open: (to
   serve({ url, version: 1, capability, link: linkOf(setting, { key, travel }), on: () => {}, intervalMs: 100 }, { port: far, timers, id: counter(`host-${key}-`) });
   const opIds = counter();
   const report = (error: unknown): void => { setting.reported.push(error); };
-  const { state } = await connect({ timers, random, clock, port: near, opId: () => uuid(1000 * (key + 1) + opIds()), report });
-  if (state === undefined) throw new Error("The client has no state.");
-  return Object.assign(travel, { opened: open({ state, timers, random }) });
+  const { state, files } = await connect({ timers, random, clock, port: near, opId: () => uuid(1000 * (key + 1) + opIds()), report });
+  if (state === undefined || files === undefined) throw new Error("The client has no state or no files.");
+  return Object.assign(travel, { opened: open({ state, files, timers, random }) });
 };
 
 const storedIn = async (target: World): Promise<Body | undefined> => {

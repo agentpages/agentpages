@@ -1,0 +1,141 @@
+import { NodeSelection, TextSelection } from "prosemirror-state";
+import { expect, test } from "vitest";
+import { aloneStoring, asAgent, readByAgent, seeded, type Typist } from "../support/doc-company.ts";
+import { box, type } from "../support/doc-editor.ts";
+import { docEdit } from "../support/documents.ts";
+import { call, PAGE, uuid } from "../support/store.ts";
+
+interface Desk {
+  person: Typist["opened"];
+  agent: (...ops: object[]) => Promise<void>;
+  /** The Markdown an agent reads, without the lines of ids. */
+  read: () => Promise<string>;
+  /** Lets everything drawn later be drawn. */
+  settle: () => Promise<void>;
+  stores: (id: string, bytes: Uint8Array) => Promise<void>;
+}
+
+const desk = async (): Promise<Desk> => {
+  const doc = await aloneStoring(seeded(3));
+  const person = doc.people[0]?.opened;
+  if (person === undefined) throw new Error("Nobody opened the document.");
+  let edits = 400;
+  const settle = async (): Promise<void> => {
+    await doc.rest();
+    await new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
+  };
+  return {
+    person,
+    settle,
+    agent: async (...ops) => {
+      edits += 1;
+      await asAgent(doc, docEdit(edits, ...ops));
+      await settle();
+    },
+    read: async () => {
+      await doc.rest();
+      return (await readByAgent(doc)).split("\n").filter((line) => !line.startsWith("@")).join("\n");
+    },
+    stores: async (id, bytes) => {
+      await call(doc.target, ["files_put", { opId: uuid(900), pageId: PAGE, id, name: `${id}.png`, mimeType: "image/png", blob: Buffer.from(bytes).toString("base64") }]);
+    },
+  };
+};
+
+const writing = (markdown: string): object => ({ op: "insert", at: { root: true }, side: "end", content: { markdown } });
+
+const fence = (language: string, source: string): string => `\`\`\`${language}\n${source}\n\`\`\``;
+
+const shown = ({ element }: Typist["opened"], selector: string): Element[] => [...element.querySelectorAll(selector)];
+
+const titlesIn = (person: Typist["opened"]): string[] => shown(person, ".chart .mark > title").map(({ textContent }) => textContent);
+
+/** Sets what a field of the page holds, as a person does who types in it or picks from it, and says so. */
+const filled = (field: Element | undefined, { value, event = "change" }: { value: string; event?: string }): void => {
+  if (!(field instanceof HTMLInputElement || field instanceof HTMLSelectElement)) throw new TypeError("There is no field.");
+  field.value = value;
+  field.dispatchEvent(event === "change" ? new Event("change") : new KeyboardEvent("keydown", { key: event }));
+};
+
+const caretInto = (person: Typist["opened"], at: number): void => {
+  const { view } = person;
+  box(person).focus();
+  view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, at)));
+};
+
+test("[DOC-40] a person picks a language and sees the code highlighted, and an agent reads it as fenced code", async () => {
+  const { person, agent, read } = await desk();
+  await agent(writing(fence("", "const a = 1; // one")));
+  filled(shown(person, "pre .code-bar select")[0], { value: "ts" });
+
+  await expect(read()).resolves.toBe("```ts\nconst a = 1; // one\n```");
+  expect(shown(person, ".tk-keyword").map(({ textContent }) => textContent)).toStrictEqual(["const"]);
+  expect(shown(person, ".tk-comment").map(({ textContent }) => textContent)).toStrictEqual(["// one"]);
+});
+
+test("[DOC-43] a person sees comma-separated text that an agent writes as a grid", async () => {
+  const { person, agent } = await desk();
+  await agent(writing(fence("csv", 'name,count\n"Smith, J",3')));
+
+  expect(shown(person, ".drawn table.grid tr").map((row) => [...row.children].map(({ textContent }) => textContent))).toStrictEqual([["name", "count"], ["Smith, J", "3"]]);
+});
+
+test("[DOC-47] [DOC-48] a person hovers the values of a chart and opens its data, and sees it follow when an agent changes one number", async () => {
+  const { person, agent } = await desk();
+  await agent(writing(fence("chart", '{"mark": "bar", "x": "Quarter", "y": ["Revenue"]}\n\nQuarter,Revenue\nQ1,10\nQ2,12')));
+  const id = String(person.view.state.doc.child(0).attrs.id);
+
+  expect(titlesIn(person)).toStrictEqual(["Q1 · Revenue: 10", "Q2 · Revenue: 12"]);
+  expect(shown(person, ".drawn details table.grid td").map(({ textContent }) => textContent)).toStrictEqual(["Q1", "10", "Q2", "12"]);
+  await agent({ op: "replace", target: { find: "12", within: id }, content: { text: "14" } });
+  expect(titlesIn(person)).toStrictEqual(["Q1 · Revenue: 10", "Q2 · Revenue: 14"]);
+});
+
+test("[DOC-51] a person who breaks the source of a chart keeps seeing the last good one, and what is wrong", async () => {
+  const { person, agent } = await desk();
+  await agent(writing(fence("chart", '{"mark": "bar", "x": "Q", "y": ["N"]}\n\nQ,N\na,1')));
+  caretInto(person, person.view.state.doc.child(0).nodeSize - 1);
+  await type(person, "x");
+  await new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
+
+  expect(titlesIn(person)).toStrictEqual(["a · N: 1"]);
+  expect(shown(person, ".drawn .problem").map(({ textContent }) => textContent)).toStrictEqual(['Row 1, `N`: "1x" is no number.']);
+  expect(shown(person, "pre.editing")).toHaveLength(1);
+});
+
+test("[DOC-49] [DOC-50] a person reads a drawing and rewords a label in place, and an agent changes one label by name", async () => {
+  const { person, agent, read, settle } = await desk();
+  await agent(writing(fence("svg", '<svg viewBox="0 0 100 40"><text id="title" x="10" y="25">Start</text></svg>')));
+  const [label] = shown(person, ".drawn svg text.label");
+  label?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  filled(shown(person, ".label-editor")[0], { value: "Go <now>", event: "Enter" });
+  await settle();
+
+  await expect(read()).resolves.toBe('```svg\n<svg viewBox="0 0 100 40"><text id="title" x="10" y="25">Go &lt;now&gt;</text></svg>\n```');
+  await agent({ op: "replace", target: { find: "Go &lt;now&gt;" }, content: { text: "Stop" } });
+  expect(shown(person, ".drawn svg text.label").map(({ textContent }) => textContent)).toStrictEqual(["Stop"]);
+});
+
+test("[DOC-45] [DOC-53] a person sees a picture an agent placed, and aligns it and changes its caption and alt text", async () => {
+  const { person, agent, read, stores, settle } = await desk();
+  await stores("dot-png", new Uint8Array([137, 80, 78, 71]));
+  await agent(writing('![A dot](file:dot-png "A caption")'));
+  const [image] = shown(person, "figure[data-kind=picture] img");
+
+  expect([image?.getAttribute("alt"), image?.getAttribute("src")]).toStrictEqual(["A dot", "data:image/png;base64,iVBORw=="]);
+  expect(shown(person, "figcaption").map(({ textContent }) => textContent)).toStrictEqual(["A caption"]);
+  person.view.dispatch(person.view.state.tr.setSelection(NodeSelection.create(person.view.state.doc, 0)));
+  const [, centre] = shown(person, ".picture-bar button");
+  centre?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  const [alt, caption] = shown(person, ".picture-bar input");
+  filled(alt, { value: "A red dot" });
+  filled(caption, { value: "One dot" });
+  await settle();
+
+  await expect(read()).resolves.toBe('![A red dot](file:dot-png "One dot")');
+  expect(shown(person, "figure[data-align=center]")).toHaveLength(1);
+});

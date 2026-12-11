@@ -46,7 +46,7 @@
     },
     {
       "path": "packages/doc/dist/view.html",
-      "limit": "150 kB",
+      "limit": "162 kB",
       "disablePlugins": [
         "@size-limit/esbuild"
       ],

@@ -116,8 +116,8 @@ const menuView = (view: EditorView): { update: () => void; destroy: () => void }
 };
 
 /** A menu of what to insert, where a person types a slash. */
-export const slash = (random: () => number): Plugin => {
-  const choices = insertChoices(random);
+export const slash = (inserting: { random: () => number; canStore: boolean }): Plugin => {
+  const choices = insertChoices(inserting);
   return new Plugin<Slash | null>({
     key,
     state: {
