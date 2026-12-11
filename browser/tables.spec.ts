@@ -102,6 +102,16 @@ test("[DOC-26] [DOC-56] what an agent writes in a cell appears while a person ty
 test.describe("on a phone", () => {
   test.use(PHONE);
 
+  test("[DOC-27] the grip of a row is beside the handle of the table's block, never over it", async ({ page, agent }) => {
+    const { editor } = await opened(page, agent);
+    await editor.getByText("Item").tap();
+    const frame = frameOf(page);
+    const [grip, handle] = await Promise.all([frame.getByRole("button", { name: "Row menu" }).boundingBox(), frame.getByRole("button", { name: "Block menu" }).boundingBox()]);
+    if (grip === null || handle === null) throw new Error("The controls are not on the screen.");
+
+    expect(grip.x >= handle.x + handle.width || handle.x >= grip.x + grip.width || grip.y >= handle.y + handle.height || handle.y >= grip.y + grip.height).toBe(true);
+  });
+
   test("[DOC-26] [DOC-27] a wide table scrolls in its own box, and a person adds a row from the grip of the row", async ({ page, agent }) => {
     const doc = await agent.publish();
     const columns = Array.from({ length: 8 }, (_, at) => `Column${String(at + 1)}`);
