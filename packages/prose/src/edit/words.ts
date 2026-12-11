@@ -3,7 +3,7 @@ import { type Block, depthOf, endOf, idOf, isKind } from "../model/places.js";
 import { Refused } from "../model/refusal.js";
 import type { Hit } from "../read/find.js";
 import { type Change, changeOf, type Range } from "./change.js";
-import { blocksFrom, codeFrom, textNotices, wordsFrom } from "./content.js";
+import { blocksFrom, codeFrom, isWritten, textNotices, wordsFrom } from "./content.js";
 import { deeper, succeeding } from "./identity.js";
 import { reworded } from "./letters.js";
 import type { Content } from "./types.js";
@@ -39,6 +39,6 @@ export const wordsReplaced = (doc: Node, { hit, content }: { hit: Hit; content: 
   const { block, from, to, isMarkdown } = hit;
   if (isKind(block.node, "code")) return rewording(doc, { block, from, to, text: codeFrom(content) });
   if ("markdown" in content) return rewritten(hit, content.markdown);
-  if (isMarkdown) return rewritten(hit, content.text);
+  if (isMarkdown && isWritten(content.text)) return rewritten(hit, content.text);
   return rewording(doc, { block, from, to, text: content.text });
 };

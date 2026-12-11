@@ -1,11 +1,11 @@
-import type { BlockContent, Heading, List, ListItem, Nodes, Paragraph, Parents, PhrasingContent } from "mdast";
+import type { BlockContent, Heading, Link, List, ListItem, Nodes, Paragraph, Parents, PhrasingContent } from "mdast";
 import { defaultHandlers, type Info, type State } from "mdast-util-to-markdown";
 import { Fragment, type Node } from "prosemirror-model";
 import { depthOf, isHolder, isItem, isKind, lettersOf, runOf } from "../model/places.js";
 import { schema } from "../model/schema.js";
 import { oneLine } from "../model/text.js";
 import { print, type Printer } from "./dialect.js";
-import { parseMarkdown } from "./parse.js";
+import { parseMarkdown, type Written } from "./parse.js";
 import { spansIn } from "./spans.js";
 
 /** A block and the blocks in it. */
@@ -33,7 +33,10 @@ const entriesOf = (nodes: readonly Node[]): Entry[] => {
   return entries;
 };
 
-const isOneWith = (head: Node, node: Node): boolean => head.attrs.kind === node.attrs.kind && isHolder(node) && node.attrs.start === null;
+/** The number of the first item of a list, or null for an item that goes on with one. */
+const startOf = (node: Node): number | null => (isKind(node, "ordered") && typeof node.attrs.start === "number" ? node.attrs.start : null);
+
+const isOneWith = (head: Node, node: Node): boolean => head.attrs.kind === node.attrs.kind && isHolder(node) && startOf(node) === null;
 
 const groupsOf = (entries: readonly Entry[]): Group[] => {
   const groups: Group[] = [];
@@ -53,7 +56,8 @@ const boxed = (words: PhrasingContent[], isChecked: unknown): PhrasingContent[] 
 ];
 
 /** Whether a list can come right after a line of text and still be a list. */
-const interrupts = (list: List): boolean => list.start === 1 && list.children.slice(0, 1).every((item) => item.children.length > 0);
+const interrupts = (list: List): boolean => 
+  list.start === 1 && list.children.slice(0, 1).every(({ children: [first] }) => first !== undefined && (first.type !== "list" || interrupts(first)));
 
 /** Whether an item can be written without blank lines. */
 const isTight = (children: readonly BlockContent[]): boolean =>
@@ -78,19 +82,19 @@ const headingOf = (node: Node): Heading[] => {
   return ([1, 2, 3, 4, 5, 6] as const).filter((level) => level === node.attrs.level).map(heading);
 };
 
+/** Text between brackets, which is not read as Markdown. */
+const labelOf = (text: string): PhrasingContent[] => [{ type: "html", value: text.replaceAll("[", "(").replaceAll("]", ")").replaceAll("\\", "/") }];
+
 const blockOf = (node: Node): BlockContent[] => {
   if (node.type === schema.nodes.divider) return [{ type: "thematicBreak" }];
-  if (node.type === schema.nodes.pending) {
-    const intent = oneLine(String(node.attrs.intent));
-    return [{ type: "leafDirective", name: "pending", children: intent === "" ? [] : [{ type: "text", value: intent }] }];
-  }
+  if (node.type === schema.nodes.pending) return [{ type: "leafDirective", name: "pending", children: labelOf(oneLine(String(node.attrs.intent))) }];
   if (isKind(node, "code")) return [codeOf(node)];
   return isKind(node, "heading") ? headingOf(node) : paragraphsOf(spansIn(node));
 };
 
 const groupOf = ({ head, entries }: Group): BlockContent[] => {
   if (isItem(head)) {
-    return [{ type: "list", ordered: isKind(head, "ordered"), start: Number(head.attrs.start ?? 1), spread: false, children: entries.map(itemOf) }];
+    return [{ type: "list", ordered: isKind(head, "ordered"), start: startOf(head) ?? 1, spread: false, children: entries.map(itemOf) }];
   }
   if (!isHolder(head)) return blockOf(head);
   return [{ type: "blockquote", children: entries.flatMap(({ node, held }) => [...paragraphsOf(spansIn(node)), ...flow(held)]) }];
@@ -102,17 +106,27 @@ const flow = (nodes: readonly Node[]): BlockContent[] => groupsOf(entriesOf(node
 
 type Around = [parent: Parents | undefined, state: State, info: Info];
 
-const readAsItem = (markdown: string): Fragment => Fragment.from(parseMarkdown(`- ${markdown.replaceAll("\n", "\n  ")}`).blocks);
+/** Reads Markdown as items of both sorts of list, which is where most of it can be something else. */
+const readAsItems = (markdown: string): Written => parseMarkdown(["- ", "* "].map((bullet) => bullet + markdown.replaceAll("\n", "\n  ")).join("\n\n"));
 
-const TEXT_AS_IT_IS: Record<string, Printer> = { text: ({ value }) => String(value) };
+const isSame = (one: Written, other: Written): boolean =>
+  one.notices.length === 0 && Fragment.from(one.blocks).eq(Fragment.from(other.blocks));
+
+/** An address, which is a link even when it is not written as one. */
+const isBare = ({ url, children }: Link): boolean =>
+  children.some((child) => child.type === "text" && (child.value === url || `mailto:${child.value}` === url));
+
+const plainLink = (...all: [Link, ...Around]): string => (isBare(all[0]) ? all[0].url.replace("mailto:", "") : defaultHandlers.link(...all));
+
+const AS_IT_IS: Record<string, Printer> = { text: ({ value }) => String(value), link: plainLink };
 
 /** Escapes only what would not be read back as it is. */
 const plainest =
   <T extends Nodes>(escaping: (...all: [T, ...Around]) => string) =>
   (...all: [T, ...Around]): string => {
     const safe = escaping(...all);
-    const plain = print(all[0], TEXT_AS_IT_IS);
-    return readAsItem(plain).eq(readAsItem(safe)) ? plain : safe;
+    const plain = print(all[0], AS_IT_IS);
+    return isSame(readAsItems(plain), readAsItems(safe)) ? plain : safe;
   };
 
 const PRINTERS: Record<string, Printer> = {

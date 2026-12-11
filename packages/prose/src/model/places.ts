@@ -56,8 +56,8 @@ export const partOf = (blocks: readonly Block[], block: Block): Block[] => {
 
 /** Some blocks with what they hold. */
 export const wholes = (blocks: readonly Block[], some: readonly Block[]): Block[] => {
-  const all = new Set(some.flatMap((block) => wholeOf(blocks, block)));
-  return blocks.filter((block) => all.has(block));
+  const all = new Set(some.flatMap((block) => wholeOf(blocks, block)).map(({ pos }) => pos));
+  return blocks.filter(({ pos }) => all.has(pos));
 };
 
 export const textblock = (attrs: Attrs, content: readonly Node[]): Node => schema.nodes.textblock.create(attrs, content);

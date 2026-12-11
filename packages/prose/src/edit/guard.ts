@@ -1,6 +1,6 @@
 import type { Node } from "prosemirror-model";
 import { hashIn, hashOf } from "../model/hash.js";
-import { type Block, blocksOf, isBlank } from "../model/places.js";
+import { type Block, blocksOf, isBlank, wholes } from "../model/places.js";
 import { Refused } from "../model/refusal.js";
 import { schema } from "../model/schema.js";
 import { viewIn } from "../read/lines.js";
@@ -21,7 +21,7 @@ const check = ({ ifHash, force }: Guard, { hashes, current }: { hashes: string[]
 export const guardedBlocks = (doc: Node, { ids, guard }: { ids: readonly string[]; guard: Guard }): Blocks => {
   const blocks = blocksOf(doc);
   const named = namedIn(blocks, ids);
-  if (!named.every(isSpare)) check(guard, { hashes: named.map((block) => hashIn(blocks, block)), current: viewIn(blocks, named) });
+  if (!named.every(isSpare)) check(guard, { hashes: named.map((block) => hashIn(blocks, block)), current: viewIn(blocks, wholes(blocks, named)) });
   return named;
 };
 

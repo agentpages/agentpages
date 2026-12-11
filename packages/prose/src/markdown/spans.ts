@@ -13,15 +13,28 @@ const piecesOf = (node: Node): Node[] =>
     ? [node]
     : node.textContent.split(/([^\S\n]*\n[^\S\n]*|^[^\S\n]+|[^\S\n]+$)/u).flatMap((piece) => lettersOf(piece, node.marks));
 
-const blanksAfter = (nodes: readonly Node[]): number => runOf(nodes.toReversed(), isBlank).length;
+const isBreak = (node: Node): boolean => isBlank(node) && node.textContent.includes("\n");
 
-const blanksBefore = (nodes: readonly Node[]): number => runOf(nodes, isBlank).length;
+/** Without the spaces right after a line break, and with no blank in a style that the words before it are not in. */
+const settled = (nodes: readonly Node[]): Node[] => {
+  const all: Node[] = [];
+  for (const node of nodes) {
+    const before = all.slice(-1);
+    const isIndent = isBlank(node) && !isBreak(node) && before.some(isBreak);
+    if (!isIndent) all.push(isBlank(node) ? node.mark(node.marks.filter((mark) => before.some(({ marks }) => mark.isInSet(marks)))) : node);
+  }
+  return all;
+};
 
-const trimmed = (nodes: readonly Node[]): Node[] => nodes.slice(blanksBefore(nodes), nodes.length - blanksAfter(nodes));
+const trimmed = (nodes: readonly Node[]): Node[] => nodes.slice(runOf(nodes, isBlank).length);
+
+const reversed = (nodes: readonly Node[]): Node[] => nodes.toReversed();
+
+const tidy = (nodes: readonly Node[]): Node[] => reversed(settled(trimmed(reversed(settled(trimmed(nodes))))));
 
 const leafOf = (node: Node): PhrasingContent => {
   if (isCode(node)) return { type: "inlineCode", value: node.textContent.replaceAll("\n", " ") };
-  return node.textContent.includes("\n") ? { type: "break" } : { type: "text", value: node.textContent };
+  return isBreak(node) ? { type: "break" } : { type: "text", value: node.textContent };
 };
 
 const wrapped = (mark: Mark, children: PhrasingContent[]): PhrasingContent[] => {
@@ -48,24 +61,12 @@ const nextMark = (nodes: readonly Node[], open: readonly Mark[]): Mark | undefin
     .flatMap(({ marks }) => marks.filter((mark) => mark.type !== schema.marks.code && !mark.isInSet(open)))
     .reduce<Mark | undefined>((best, mark) => (best !== undefined && runWith(best, nodes).length >= runWith(mark, nodes).length ? best : mark), NONE);
 
-/** A mark, without the blanks at its ends: Markdown has no bold space. */
-const spanFor = (mark: Mark, { run, open }: { run: readonly Node[]; open: readonly Mark[] }): PhrasingContent[] => {
-  const inside = [...open, mark];
-  const words = trimmed(run);
-  const start = blanksBefore(run);
-  return [
-    ...spansFrom(run.slice(0, start), inside),
-    ...(words.length === 0 ? [] : wrapped(mark, spansFrom(words, inside))),
-    ...spansFrom(run.slice(start + words.length), inside),
-  ];
-};
-
 const spansFrom = (nodes: readonly Node[], open: readonly Mark[]): PhrasingContent[] => {
   const mark = nextMark(nodes, open);
   const run = mark === undefined ? nodes.slice(0, 1) : runWith(mark, nodes);
-  const spans = mark === undefined ? run.map(leafOf) : spanFor(mark, { run, open });
+  const spans = mark === undefined ? run.map(leafOf) : wrapped(mark, spansFrom(run, [...open, mark]));
   return run.length === 0 ? [] : [...spans, ...spansFrom(nodes.slice(run.length), open)];
 };
 
-/** The words of a block of text as Markdown has them. */
-export const spansIn = (node: Node): PhrasingContent[] => spansFrom(trimmed(node.children.flatMap(piecesOf)), []);
+/** The words of a block of text as Markdown has them, which has no bold space. */
+export const spansIn = (node: Node): PhrasingContent[] => spansFrom(tidy(node.children.flatMap(piecesOf)), []);

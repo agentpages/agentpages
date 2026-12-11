@@ -14,6 +14,7 @@ export interface Written {
 
 interface Reader {
   columns: ReadonlyMap<unknown, number>;
+  directives: ReadonlyMap<unknown, string>;
   /** Where the references in the document point to. */
   addresses: ReadonlyMap<string, string>;
   /** The references that links use. */
@@ -74,18 +75,16 @@ const wordsOf = (nodes: PhrasingContent[], reader: Reader): Node[] => spansOf(no
 /** The text of an item or a quote: the paragraph at its start. */
 const leadOf = (held: readonly Node[]): Node | undefined => held.slice(0, 1).find((node) => isKind(node, "paragraph"));
 
-const CHECK_BOX = /^\[([ x])\]$/iu;
+const CHECK_BOX = /^\[([ x])\](?:\s|$)/iu;
 
-/** An item and what it holds. A box with no text after it is text in GFM, yet a box here. */
+/** An item and what it holds. */
 const itemOf = (node: ListItem, { level, attrs }: { level: Level; attrs: Attrs }): Node[] => {
   const held = flow(node.children, { ...level, depth: level.depth + 1 });
   const lead = leadOf(held);
-  const box = CHECK_BOX.exec(String(lead?.textContent));
-  const checked = box === null ? node.checked : box[1] !== " ";
-  return [
-    textblock({ ...attrs, ...(typeof checked === "boolean" ? { kind: "check", checked } : {}), depth: level.depth }, box === null && lead !== undefined ? lead.children : []),
-    ...held.filter((block) => block !== lead),
-  ];
+  const words = lead ?? textblock({}, []);
+  const [box = "", tick] = CHECK_BOX.exec(words.textContent) ?? [];
+  const kind = box === "" ? attrs : { kind: "check", checked: tick !== " " };
+  return [textblock({ ...kind, depth: level.depth }, words.cut(box.length).children), ...held.filter((block) => block !== lead)];
 };
 
 const startOf = ({ start }: List, before: RootContent | undefined): number | null =>
@@ -115,8 +114,8 @@ const otherBlock = (node: RootContent, level: Level): Node[] => {
   if (node.type === "thematicBreak") return [schema.nodes.divider.create({ depth: level.depth })];
   if (node.type === "definition" && level.reader.used.has(node.identifier)) return [];
   if (node.type !== "leafDirective" || node.name !== "pending") return [textOf(node, level)];
-  const intent = oneLine(textblock({}, wordsOf(node.children, level.reader)).textContent);
-  return [schema.nodes.pending.create({ depth: level.depth, intent })];
+  const [, intent = ""] = /\[(.*)\]/u.exec(String(level.reader.directives.get(node))) ?? [];
+  return [schema.nodes.pending.create({ depth: level.depth, intent: oneLine(intent) })];
 };
 
 const flow = (nodes: readonly RootContent[], level: Level): Node[] => {
@@ -138,10 +137,11 @@ const mistakesIn = (markdown: string, { blocks, isCut }: { blocks: readonly Node
 
 /** The blocks of some Markdown. Nothing is an error: what a document cannot hold is text, and a notice says so. */
 export const parseMarkdown = (markdown: string): Written => {
-  const { tree, columns, isCut } = parse(markdown);
+  const { tree, columns, directives, isCut } = parse(markdown);
   const nodes = everyNode(tree);
   const reader: Reader = {
     columns,
+    directives,
     addresses: new Map(nodes.flatMap((node): [string, string][] => (node.type === "definition" ? [[node.identifier, node.url]] : []))),
     used: new Set(nodes.flatMap((node) => (node.type === "linkReference" ? [node.identifier] : []))),
     notices: new Set(),

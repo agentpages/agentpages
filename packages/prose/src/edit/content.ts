@@ -1,4 +1,4 @@
-import type { Node } from "prosemirror-model";
+import { Fragment, type Node } from "prosemirror-model";
 import { type Written, parseMarkdown } from "../markdown/parse.js";
 import { depthOf, isKind, lettersOf, textblock } from "../model/places.js";
 import type { Content } from "./types.js";
@@ -8,6 +8,9 @@ const LOOKS_WRITTEN = /\*\*\S|^#{1,6} |^[-*] |`\S[^`]*`|\[[^\]]+\]\([^)]+\)/mu;
 const TEXT_NOTICE = "`text` is taken as it is, and this one has Markdown in it. Send it as `markdown` to have it read.";
 
 export const textNotices = (text: string): string[] => (LOOKS_WRITTEN.test(text) ? [TEXT_NOTICE] : []);
+
+/** Whether a text says something else as Markdown. */
+export const isWritten = (text: string): boolean => !Fragment.from(parseMarkdown(text).blocks).eq(Fragment.from(paragraphs(text)));
 
 /** Text as paragraphs. An empty line ends one. */
 const paragraphs = (text: string): Node[] =>
