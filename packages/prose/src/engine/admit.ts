@@ -94,6 +94,41 @@ const readTouched = (transaction: Y.Transaction): void => {
   for (const block of touched) if (isBlock(fragment, block)) blockIn(block).check();
 };
 
+/** The place of each item of the list that an item is in, deleted ones too. */
+const placesIn = (one: Y.Item): Map<Y.Item, number> => {
+  let first = one;
+  while (first.left !== null) first = first.left;
+  const places = new Map<Y.Item, number>();
+  for (let item: Y.Item | null = first; item !== null; item = item.right) places.set(item, places.size);
+  return places;
+};
+
+/** The place of a letter or block in its list, by its item and how far into it, or -1 for none of the list. */
+const placeOf = (places: ReadonlyMap<Y.Item, number>, [doc, id]: [Y.Doc, Y.ID | null]): number => {
+  const found = id === null ? undefined : Y.getItem(doc.store, id);
+  const at = found instanceof Y.Item ? places.get(found) : undefined;
+  return at === undefined || id === null || !(found instanceof Y.Item) ? -1 : at + (id.clock - found.id.clock) / found.length;
+};
+
+/**
+ * Whether an item of a list stands between the items it says were on its left and on its right when it was made. Yjs
+ * folds the same items in another order to another document when one says otherwise, and the log and the state of a
+ * document would then differ.
+ */
+const isBetween = ({ doc, beforeState }: Y.Transaction, lists: Map<unknown, Map<Y.Item, number>>) => (item: Y.Item): boolean => {
+  const places = lists.get(item.parent) ?? placesIn(item);
+  lists.set(item.parent, places);
+  const at = placeOf(places, [doc, Y.createID(item.id.client, Math.max(item.id.clock, beforeState.get(item.id.client) ?? 0))]);
+  const [left, right] = [placeOf(places, [doc, item.origin]), placeOf(places, [doc, item.rightOrigin])];
+  return (item.origin === null || (left !== -1 && left < at)) && (item.rightOrigin === null || right > at);
+};
+
+/** Whether an update brought an item that does not stand where it says it was made, in time linear in the lists it touched. */
+const isOutOfPlace = (transaction: Y.Transaction): boolean => {
+  const items = broughtBy(transaction).filter((struct): struct is Y.Item => struct instanceof Y.Item && struct.parentSub === null && struct.parent !== null);
+  return !items.every(isBetween(transaction, new Map()));
+};
+
 export const malformed = (message: string): LiveVerdict<never> => ({ ok: false, refusal: { error: "InvalidParams", message } });
 
 /** What came of an update, or why it cannot be merged. */
@@ -103,6 +138,7 @@ export const arrived = (yjs: Y.Doc, update: Uint8Array): LiveVerdict<Merged> => 
     if (unfit !== undefined) return malformed(unfit);
     const { lost, transaction } = merged(yjs, update);
     if (!isComplete(yjs)) return malformed("The update builds on one that the document does not hold.");
+    if (isOutOfPlace(transaction)) return malformed("The update is not one of a document: it puts letters or blocks where they say they were not.");
     if (isMisplacedBy(transaction)) return malformed("The update is not one of a document: it puts something where a document has no place for it.");
     readTouched(transaction);
     return { ok: true, value: { lost, transaction } };

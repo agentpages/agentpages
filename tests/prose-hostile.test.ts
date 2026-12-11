@@ -117,3 +117,17 @@ test("[PROSE-10] a find or a search without a letter is refused", () => {
 
   expect([...empty, ...searches]).toStrictEqual(Array.from({ length: 4 }, () => expect.objectContaining({ error: "InvalidParams" }) as unknown));
 });
+
+const letterAt = (document: Kept, at: number): Y.ID => {
+  const text = wordsIn(docFrom(proseModel.state(document)).getXmlFragment(FRAGMENT), 0);
+  return Y.createRelativePositionFromTypeIndex(text, at).item ?? Y.createID(0, 0);
+};
+
+test("[PROSE-12] letters that say they were made right of one letter and left of an earlier one are refused, and the log and the state agree", () => {
+  const document = writtenAs("words");
+  const [origin, right] = [letterAt(document, 3), letterAt(document, 1)];
+  const reversed = structUpdate({ client: 77, clock: 0, struct: [0xc0 | 4, ...varUint(origin.client), ...varUint(origin.clock), ...varUint(right.client), ...varUint(right.clock), ...varString("abc")] });
+
+  expect(refusalOf(proseModel.merge(document, reversed))).toStrictEqual({ error: "InvalidParams", message: expect.stringContaining("where they say they were not") as unknown });
+  expect(stillWorks(document)).toBe(true);
+});
