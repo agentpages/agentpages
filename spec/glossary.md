@@ -15,7 +15,7 @@ What each word means in the spec, the code and everything we write. A word has o
 | **View** | | A page running inside a host. A page open in two windows is two views. |
 | **Agent** | `Agent` | A program that works for a person and uses a Store through its tools. |
 | **Viewer** | `Viewer`, `Visitor` | The person looking at a view. A viewer the Store cannot identify is anonymous. `Viewer` is what a page learns of a signed-in one, and `Visitor` is any. |
-| **Principal** | `Principal` | Who a request comes from, as its transport established it: an agent, a signed-in viewer or an anonymous one. No page learns it. |
+| **Principal** | `Principal` | Who a request comes from, as its transport established it: an agent, a signed-in viewer, an anonymous one, or the browser of a render. No page learns it. |
 | **Actor** | `Actor` | How a commit or a log record names the principal behind it. A viewer's id is another on every page, so it tells no page who they are elsewhere. |
 | **Owner** | | The principal that created a page or a type, as an agent. The same person, as a viewer, owns it too. |
 | **Client** | `Client` | Whoever originates a request: a view or an agent. `Client` is the one in a view. |
@@ -30,7 +30,7 @@ What each word means in the spec, the code and everything we write. A word has o
 | **Prose document** | | What a person writes, such as a plan or a report: a page of the type that `@agentpages/doc` publishes. People and agents call it "a document", and so do texts for them. In the spec and the code a document is the next section's, and a prose document is made of many. |
 | **Access** | | Who may open a page besides its owner: nobody (`private`), or anyone with its link, to read or also to write. |
 | **Link** | | A page's `url`, which carries a secret. It stops working when the page becomes private. Not a link of a view, which leads to some other address, nor a `StoreLink`, which is how a host calls its Store. |
-| **Render** | `RenderInput`, `RenderResult`, `Target`, `Place`, `Diagnostic` | A picture of a page that the Store takes for an agent, with the problems it found. |
+| **Render** | `RenderInput`, `RenderResult`, `Diagnostic` | A picture of a page that the Store takes for an agent, with the problems it found. |
 
 ## State
 

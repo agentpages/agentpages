@@ -43,7 +43,6 @@ export const CapabilitySchema: Schema<Capability> = sealed(
       v.object({
         maxWidth: CountSchema,
         maxHeight: CountSchema,
-        maxDocumentHeight: CountSchema,
         settleTimeoutMs: CountSchema,
       }),
     ),

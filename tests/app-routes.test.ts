@@ -98,6 +98,7 @@ test.each([
   ["shell.js", "text/javascript; charset=utf-8", ASSETS.shellJs],
   ["shell.css", "text/css; charset=utf-8", ASSETS.shellCss],
   ["signin.js", "text/javascript; charset=utf-8", ASSETS.signinJs],
+  ["render.js", "text/javascript; charset=utf-8", ASSETS.renderJs],
 ])("[CMD-9] the main origin serves %s", async (name, ...[type, text]) => {
   const { app, logs } = await started();
   const response = await get(app, [`${ORIGIN}/assets/${name}`]);
@@ -116,6 +117,7 @@ test.each([
   ["OPTIONS", "/view", "POST"],
   ["POST", "/p/a/b", "GET"],
   ["POST", "/assets/shell.js", "GET"],
+  ["POST", "/render/pass", "GET"],
 ])("[CMD-9] %s %s answers 405", async (method, ...[path, allow]) => {
   const { app } = await started();
   const response = await app.fetch(new Request(`${ORIGIN}${path}`, { method }));
@@ -124,9 +126,9 @@ test.each([
   expect(Object.fromEntries(response.headers)).toStrictEqual({ ...MAIN_HEADERS, allow });
 });
 
-const PATHS = ["/", "/p", "/p/a", "/p/a/", "/p//b", "/p/a/b/c", "/x/p/a/b", "/mcp/", "/x/mcp", "/mcpx", "/openx", "/x/open", "/hostx", "/x/host", "/viewx", "/x/view", "/signin/"];
+const PATHS = ["/", "/p", "/p/a", "/p/a/", "/p//b", "/p/a/b/c", "/x/p/a/b", "/mcp/", "/x/mcp", "/mcpx", "/openx", "/x/open", "/hostx", "/x/host", "/viewx", "/x/view", "/signin/", "/render", "/render/", "/render/a/b", "/x/render/a"];
 
-const ASSET_PATHS = ["/assets/", "/assets/other.js", ...["shell.js", "shell.css", "signin.js"].flatMap((name) => [`/x/assets/${name}`, `/assets/${name}x`])];
+const ASSET_PATHS = ["/assets/", "/assets/other.js", ...["shell.js", "shell.css", "signin.js", "render.js"].flatMap((name) => [`/x/assets/${name}`, `/assets/${name}x`])];
 
 test.each([...PATHS, ...ASSET_PATHS])("[CMD-9] the main origin has nothing at %s", async (path) => {
   const { app } = await started();

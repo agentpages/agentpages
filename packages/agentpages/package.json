@@ -35,6 +35,7 @@
     "@agentpages/doc": "workspace:^",
     "@agentpages/mcp": "workspace:^",
     "@agentpages/protocol": "workspace:^",
+    "@agentpages/renderer": "workspace:^",
     "@agentpages/server": "workspace:^",
     "@agentpages/sqlite": "workspace:^",
     "@agentpages/storage": "workspace:^",

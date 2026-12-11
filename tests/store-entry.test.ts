@@ -108,9 +108,9 @@ test("[REL-30] a repeat with the same params gets its first result before the li
 
 const TO_THE_VIEW = ["agentpages/view/reveal", "agentpages/view/export", "agentpages/state/committed"];
 
-test("[SERVER-7] a tool, host operation or view method the Store does not have yet is the JSON-RPC method not found", async () => {
+test("[SERVER-7] a tool, host operation or view method the Store does not have is the JSON-RPC method not found", async () => {
   const target = world();
-  const later = ["pages_render", "pages_export"];
+  const later = ["pages_render"];
   const notTools = [...later, "pages_open", "comments_start", "agentpages/state/get", "pages", "toString", "constructor", ""];
   const operations = [...PAGE_TOOLS, ...TYPE_TOOLS, ...STATE_TOOLS, ...FILE_TOOLS, ...later, "toString", ""];
   const notMethods = [...TO_THE_VIEW, ...FILE_TOOLS, ...STATE_TOOLS, "pages_get", "pages_open", "agentpages/state", "toString", "constructor", ""];

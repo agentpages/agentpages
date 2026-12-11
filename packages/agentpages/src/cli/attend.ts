@@ -20,6 +20,7 @@ export const attend = (app: App, { process, logger, port, ...started }: Attendin
       const stop = stopped(process);
       process.stderr.write(welcome(started));
       await stop;
+      await app.close();
       await stopSweeping();
     },
   });

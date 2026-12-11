@@ -7,12 +7,15 @@
 import { Answer } from '@agentpages/protocol';
 import { Capability } from '@agentpages/protocol';
 import { Clock } from '@agentpages/storage';
+import { Diagnostic } from '@agentpages/protocol';
 import { HostRequest } from '@agentpages/protocol';
 import { Issue } from '@agentpages/protocol';
 import { JsonSchema } from '@agentpages/protocol';
 import { LogRecord } from '@agentpages/protocol';
 import { PageInfo } from '@agentpages/protocol';
 import { Problem } from '@agentpages/protocol';
+import { RenderInput } from '@agentpages/protocol';
+import { RenderLimits } from '@agentpages/protocol';
 import { Storage as Storage_2 } from '@agentpages/storage';
 import { ToolName } from '@agentpages/protocol';
 import { ViewRequest } from '@agentpages/protocol';
@@ -71,6 +74,7 @@ export interface Permit {
     need: Need;
     // (undocumented)
     page: {
+        pageId: string;
         owner: string;
         access: PageInfo["access"];
         url: string;
@@ -81,6 +85,21 @@ export interface Permit {
 
 // @public
 export const permits: (permit: Permit) => boolean;
+
+// @public (undocumented)
+export interface Picture {
+    // (undocumented)
+    diagnostics: Diagnostic[];
+    // (undocumented)
+    diagnosticsTruncated: boolean;
+    page: {
+        width: number;
+        height: number;
+    };
+    png: string;
+    // (undocumented)
+    settled: boolean;
+}
 
 // @public
 export interface Ports {
@@ -94,6 +113,7 @@ export interface Ports {
     limiter: RateLimiter;
     // (undocumented)
     logger: Logger;
+    renderer?: Renderer;
     // (undocumented)
     storage: Storage_2;
 }
@@ -108,6 +128,9 @@ export type Principal = {
     name?: string;
 } | {
     kind: "anonymous";
+} | {
+    kind: "render";
+    pageId: string;
 };
 
 // @public (undocumented)
@@ -124,6 +147,30 @@ export interface RateRequest {
     pageId: string | undefined;
     // (undocumented)
     principal: Principal;
+}
+
+// @public
+export type Rendered = {
+    kind: "picture";
+    picture: Picture;
+} | {
+    kind: "busy";
+    retryAfterMs: number;
+} | {
+    kind: "overrun";
+};
+
+// @public (undocumented)
+export interface Renderer {
+    // (undocumented)
+    readonly limits: RenderLimits;
+    render(begin: () => Promise<RenderJob>): Promise<Rendered>;
+}
+
+// @public
+export interface RenderJob extends Required<RenderInput> {
+    url: string;
+    version: number;
 }
 
 // @public (undocumented)

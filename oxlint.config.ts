@@ -1,6 +1,6 @@
 import { defineConfig, type OxlintOverride } from "oxlint";
 
-const packages = ["protocol", "storage", "client", "host", "react", "server", "sqlite", "mcp", "conformance", "shell", "doc", "agentpages"];
+const packages = ["protocol", "storage", "client", "host", "react", "server", "sqlite", "mcp", "conformance", "shell", "doc", "renderer", "agentpages"];
 const uiFrameworks = ["react", "react-dom", "vue", "svelte"];
 
 const relativeIntoAnotherPackage = {
@@ -64,7 +64,8 @@ export default defineConfig({
     boundary("conformance", [onlyThesePackages(["protocol", "storage"]), noUiFramework]),
     boundary("shell", [onlyThesePackages(["protocol", "host"]), noUiFramework]),
     boundary("doc", [onlyThesePackages(["protocol", "client"])]),
-    boundary("agentpages", [onlyThesePackages(["protocol", "storage", "server", "sqlite", "mcp", "doc", "shell"])]),
+    boundary("renderer", [onlyThesePackages(["protocol", "server", "renderer"]), noUiFramework]),
+    boundary("agentpages", [onlyThesePackages(["protocol", "storage", "server", "sqlite", "mcp", "doc", "shell", "renderer"])]),
     testsUsePublicApi,
   ],
 });

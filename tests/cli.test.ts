@@ -6,9 +6,14 @@ import { expect, test } from "vitest";
 import { ASSETS } from "./support/app.ts";
 import { clientOf, DOC_VIEW, newPlace, stopped, tokenOf } from "./support/cli.ts";
 import { ask } from "./support/sockets.ts";
+import { PAGE, publishing } from "./support/store.ts";
 
-test("[CMD-1] a command that listens says where, and how to connect an agent and a browser", async () => {
-  const { start } = await newPlace();
+test.each([
+  ["on", undefined],
+  ["off. Install the browser, about 100 MB: pnpm exec playwright install --only-shell chromium", "browserType.launch: Executable doesn't exist at /there"],
+  ["off. The browser does not start: No usable sandbox!", "No usable sandbox!"],
+])("[CMD-1] a command that listens says where, how to connect an agent and a browser, and whether pictures are on: %s", async (pictures, complaint) => {
+  const { start } = await newPlace(complaint);
   const command = await start();
   const origin = `http://localhost:${command.port}`;
   const token = tokenOf(command);
@@ -16,6 +21,7 @@ test("[CMD-1] a command that listens says where, and how to connect an agent and
   expect(token).toMatch(/^[\w-]{43}$/u);
   expect(command.said()).toBe(`agentpages 0.1 on ${origin}
 Data: ${command.data}
+Pictures: ${pictures}
 
 Connect Claude Code:
   claude mcp add --transport http agentpages ${origin}/mcp --header "Authorization: Bearer ${token}"
@@ -71,4 +77,28 @@ test.each([
   const { port } = await start();
 
   await expect(ask({ port, path: `/assets/${name}` })).resolves.toStrictEqual({ status: 200, text });
+});
+
+test.each<[boolean, string | undefined, unknown[]]>([
+  [true, undefined, []],
+  [false, "No usable sandbox!", [{ at: expect.stringMatching(/Z$/u) as unknown, source: "browser", cause: "No usable sandbox!" }]],
+])("[RENDER-3] an agent can take pictures exactly when a browser runs on the computer, and the log says why none does: %s", async (able, ...[complaint, problems]) => {
+  const { start } = await newPlace(complaint);
+  const command = await start();
+  const { tools } = await (await clientOf(command)).listTools();
+
+  expect(tools.some(({ name }) => name === "pages_render")).toBe(able);
+  expect(command.output().split("\n").filter((line) => line.includes('"browser"')).map((line): unknown => JSON.parse(line))).toStrictEqual(problems);
+});
+
+test("[RENDERER-1] each picture is taken by a browser of its own, which may reach the origin of the server", async () => {
+  const { start } = await newPlace();
+  const command = await start();
+  const client = await clientOf(command);
+  await client.callTool({ name: "pages_publish", arguments: publishing({ page: 1, baseVersion: 0, op: 1 }) });
+  const { structuredContent } = await client.callTool({ name: "pages_render", arguments: { pageId: PAGE } });
+  const origin = `http://localhost:${command.port}`;
+
+  expect(structuredContent).toMatchObject({ error: "Unavailable" });
+  expect(command.browsers).toStrictEqual([origin, origin]);
 });

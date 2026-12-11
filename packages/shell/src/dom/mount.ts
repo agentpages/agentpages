@@ -1,7 +1,7 @@
 import { httpLink } from "../link/http.js";
 import { createShell } from "../machine/shell.js";
 import { forgetSession, readSession } from "../session/session.js";
-import { readCapability } from "./deployment.js";
+import { readDeployment } from "./deployment.js";
 import { embedOn } from "./frame.js";
 import { createLayout } from "./layout.js";
 import { openLink } from "./link.js";
@@ -15,7 +15,7 @@ export const mountShell = (document: Document): void => {
   const make = maker(document);
   const { origin, pathname } = document.location;
   const url = `${origin}${pathname}`;
-  const capability = readCapability(document);
+  const { capability } = readDeployment(document);
   const session = readSession();
   const stage = make("main", {});
   const link = httpLink({

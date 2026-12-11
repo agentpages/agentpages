@@ -58,6 +58,7 @@ export type * from "./store/types.js";
 export * from "./trees/index-between.js";
 export * from "./trees/schemas.js";
 export type * from "./trees/types.js";
+export * from "./types/constants.js";
 export * from "./types/limits.js";
 export { TypeInfoSchema } from "./types/schemas.js";
 export type * from "./types/tools.js";

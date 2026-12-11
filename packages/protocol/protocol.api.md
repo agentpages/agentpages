@@ -207,23 +207,6 @@ export type Diagnostic = {
     url: string;
     reason: "csp" | "network" | "http";
     status?: number;
-} | {
-    kind: "image-broken";
-    at: Place;
-    src: string;
-} | {
-    kind: "clipped";
-    at: Place;
-    axis: "x" | "y";
-    overflowPx: number;
-} | {
-    kind: "outside-viewport";
-    at: Place;
-    overflowPx: number;
-} | {
-    kind: "bridge-error";
-    method: string;
-    error: string;
 };
 
 // @public
@@ -780,8 +763,11 @@ export const MAX_ATTEMPTS = 6;
 // @public (undocumented)
 export const MAX_COUNT: number;
 
+// @public
+export const MAX_DIAGNOSTIC_LENGTH = 300;
+
 // @public (undocumented)
-export const MAX_DIAGNOSTICS = 50;
+export const MAX_DIAGNOSTICS = 20;
 
 // @public (undocumented)
 export const MAX_LIMIT = 100;
@@ -951,27 +937,6 @@ export interface PagesDeleteParams {
 }
 
 // @public (undocumented)
-export interface PagesExportParams {
-    // (undocumented)
-    fileId: string;
-    // (undocumented)
-    format: string;
-    // (undocumented)
-    name: string;
-    // (undocumented)
-    opId: string;
-    // (undocumented)
-    pageId: string;
-    // (undocumented)
-    version?: number;
-}
-
-// @public (undocumented)
-export type PagesExportResult = Omit<RenderResult, "image"> & {
-    file: FileInfo;
-};
-
-// @public (undocumented)
 export interface PagesGetParams {
     // (undocumented)
     pageId: string;
@@ -1129,19 +1094,6 @@ export interface PeerPorts {
 // @public (undocumented)
 export const PING = "ping";
 
-// @public (undocumented)
-export interface Place {
-    // (undocumented)
-    node?: {
-        collection: string;
-        id: string;
-    };
-    // (undocumented)
-    selector: string;
-    // (undocumented)
-    text?: string;
-}
-
 // @public
 export interface Port {
     listen(receive: (data: unknown) => void): Cancel;
@@ -1168,27 +1120,26 @@ export interface Problem {
 // @public (undocumented)
 export const PROTOCOL_VERSION = "0.1";
 
+// @public
+export const RENDER_DEFAULTS: Required<Omit<RenderInput, "pageId">>;
+
 // @public (undocumented)
 export interface RenderInput {
     // (undocumented)
     pageId: string;
     // (undocumented)
-    target: Target;
+    theme?: "light" | "dark";
     // (undocumented)
-    theme: "light" | "dark";
-    // (undocumented)
-    version?: number;
-    // (undocumented)
-    viewport: {
+    viewport?: {
         width: number;
         height: number;
     };
+    // (undocumented)
+    y?: number;
 }
 
 // @public (undocumented)
 export interface RenderLimits {
-    // (undocumented)
-    maxDocumentHeight: number;
     // (undocumented)
     maxHeight: number;
     // (undocumented)
@@ -1210,6 +1161,11 @@ export interface RenderResult {
         height: number;
     };
     // (undocumented)
+    page: {
+        width: number;
+        height: number;
+    };
+    // (undocumented)
     seq: number;
     // (undocumented)
     settled: boolean;
@@ -1219,11 +1175,6 @@ export interface RenderResult {
 
 // @public (undocumented)
 export interface RenderTools {
-    // (undocumented)
-    pages_export: {
-        params: PagesExportParams;
-        result: PagesExportResult;
-    };
     // (undocumented)
     pages_render: {
         params: RenderInput;
@@ -1295,6 +1246,10 @@ export const SETTLE_QUIET_MS = 500;
 export type Settled = {
     kind: "result";
     result: unknown;
+    image?: {
+        mimeType: "image/png";
+        data: string;
+    };
 } | {
     kind: "failure";
     failure: Failure;
@@ -1407,18 +1362,6 @@ export interface StateMethods {
         result: StateListResult;
     };
 }
-
-// @public (undocumented)
-export type Target = {
-    kind: "viewport";
-    y: number;
-} | {
-    kind: "document";
-} | {
-    kind: "node";
-    collection: string;
-    id: string;
-};
 
 // @public
 export interface TeardownParams {
@@ -1716,7 +1659,10 @@ export interface ViewportCheck {
     // (undocumented)
     limits: RenderLimits;
     // (undocumented)
-    viewport: RenderInput["viewport"];
+    viewport: {
+        width: number;
+        height: number;
+    };
 }
 
 // @public

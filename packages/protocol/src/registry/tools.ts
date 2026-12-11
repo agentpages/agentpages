@@ -40,7 +40,6 @@ export const TOOLS: { readonly [T in ToolName]: ToolInfo<T> } = {
   comments_reply: { requires: [], mutates: true },
   comments_resolve: { requires: [], mutates: true },
   pages_render: { requires: ["render"], mutates: false },
-  pages_export: { requires: ["render", "files"], mutates: true },
   types_publish: { requires: [], mutates: true },
   types_get: { requires: [], mutates: false },
   types_list: { requires: [], mutates: false },
