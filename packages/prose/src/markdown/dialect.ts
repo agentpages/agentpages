@@ -53,7 +53,6 @@ export const parse = (markdown: string): Parsed => {
 const STYLE: Options = {
   bullet: "-",
   rule: "-",
-  listItemIndent: "one",
   resourceLink: true,
   extensions: [gfmToMarkdown(), directiveToMarkdown()],
 };

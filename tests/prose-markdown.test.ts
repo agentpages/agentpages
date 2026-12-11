@@ -1,4 +1,5 @@
-import { parseMarkdown, printMarkdown } from "@agentpages/prose";
+import { parseMarkdown, printMarkdown, schema } from "@agentpages/prose";
+import type { Node } from "prosemirror-model";
 import { expect, test } from "vitest";
 import { docFrom, matching, shapeOf } from "./support/prose.ts";
 
@@ -22,6 +23,9 @@ test.each<[string, string, string[]]>([
   ["bullets in bullets, by two spaces", "- a\n  - b\n    - c\n- d", ["- a", "  - b", "    - c", "- d"]],
   ["bullets in bullets, by four spaces", "- a\n    - b\n        - c", ["- a", "  - b", "    - c"]],
   ["bullets in numbers, by two spaces", "1. a\n  - b\n  - c\n2. d\n  - e", ["1. a", "  - b", "  - c", "1. d", "  - e"]],
+  ["bullets in numbers in a quote", "> 1. a\n>   - b", [">", "  1. a", "    - b"]],
+  ["numbers to the left of a list that took another", " 1. a\n   - b\n1) c", ["1. a", "  - b", "1(1). c"]],
+  ["links by reference, after what they refer to", "[1]: https://a.io\n\n[a][1]", ["a:https://a.io"]],
   ["bullets in numbers, by three spaces", "1. a\n   - b\n2. c", ["1. a", "  - b", "1. c"]],
   ["numbers in bullets", "- a\n  1. b\n  2. c", ["- a", "  1. b", "  1. c"]],
   ["two lists to the right of an item", "1. a\n  - b\n  1. c", ["1. a", "  - b", "  1. c"]],
@@ -43,6 +47,8 @@ test.each<[string, string, string[]]>([
   ["dividers", "a\n---\n***", ["a", "---", "---"]],
   ["code", "```ts title=a\na\n\n  b\n```\n~~~\n~~~", ["```ts title=a a||  b", "```"]],
   ["what is indented", "    a\n\n        # b", ["a", "# b"]],
+  ["pending blocks with brackets", "::pending[a [x] b]", ["::a [x] b"]],
+  ["a heading of two lines", "# a<br>b", ["# a|b"]],
   ["a pending block", "a\n::pending[Risks:  what *could* slip]\n::pending", ["a", "::Risks: what *could* slip", "::"]],
   ["words with colons", "key:value 10:30 :a[b] ::toc", ["key:value 10:30 :a[b] ::toc"]],
   ["words with dollars and tildes", "$x^2$ ~5~ to ~6", ["$x^2$ ~5~ to ~6"]],
@@ -70,6 +76,10 @@ test.each<[string, string[], string]>([
   ["<div>\n\na", ["<div>", "a"], "<div>"],
   ["| a | b |\n|---|---|\n| 1 | 2 |", ["| a | b ||| - | - ||| 1 | 2 |"], "| a | b | | - | - | | 1 | 2 |"],
   ["::toc", ["::toc"], "::toc"],
+  [":::pending[x]\n:::", [":::pending[x]|:::"], ":::pending[x] :::"],
+  ["a <!X <br> b", ["a <!X <br> b"], "<!X <br>"],
+  ["- a\n\n  <div>", ["- a", "  <div>"], "<div>"],
+  ["[1][1] a[^1]\n\n[1]: https://a.io\n\n[^1]: b", ["1:https://a.io  a[^1]", "[^1]: b"], "[^1]"],
   [":::note\na\n:::", [":::note|a|:::"], ":::note a :::"],
   ["a[^1]\n\n[^1]: b", ["a[^1]", "[^1]: b"], "[^1]"],
   ["[a]: https://a.io", ["[a]: https://a.io"], "[a]: https://a.io"],
@@ -89,7 +99,7 @@ test.each<[string, string, RegExp]>([
   ["a fence that is never closed", "a\n```ts\nb", /^A code fence is never closed/u],
   ["a fence around it all", "```markdown\n# a\n```", /^All of it is one block of code/u],
   ["a fence around it all", "```md\n# a\n```", /^All of it is one block of code/u],
-  ["new lines that are not", String.raw`# a\n\nb`, /^It has \\n as two characters/u],
+  ["new lines that are not", String.raw`# a\n\nbcd`, /^It has \\n as two characters/u],
 ])("%s has a notice", (...[, markdown, notice]) => {
   expect(parseMarkdown(markdown).notices).toStrictEqual([expect.stringMatching(notice)]);
 });
@@ -105,6 +115,11 @@ test.each([
   ["bare addresses", "https://a.io/b_c and a@b.io"],
   ["what needs no escape", "snake_case, 2 * 3, [x], key:value, a < b & c, #1, C# ~5"],
   ["what does", "\\*a\\*\n\n\\# a\n\n1\\. a\n\n\\- a\n\n\\> a\n\n\\`a\\`\n\n\\[a]\\(b)"],
+  ["what needs no escape beside a link", "snake_case [a](https://a.io) [https://a.io](https://b.io) https://a.io"],
+  ["a bare address beside what needs an escape", "\\*a\\* [https://a.io](https://a.io)"],
+  ["what would be a line with its bullet", "- \\--\n\n* [ ] a\n\n- b\n\n* [ ] c"],
+  ["what would be a line with the other bullet", "- [ ] a\n\n* \\*\\*"],
+  ["code with a title", "```ts a b\n```"],
   ["line breaks", "a\\\nb\\\n\\\nc"],
   ["lists", "- a\n- b\n  - c\n    1. d\n    2. e\n- [ ] f".replace("\n- [ ] f", "\n\n* [ ] f")],
   ["tasks", "- [ ] a\n- [x] b\n- [ ]\n- [x] *c*"],
@@ -112,7 +127,7 @@ test.each([
   ["lists after each other", "1. a\n\n1) b\n2) c"],
   ["nested lists that start at a number", "- a\n\n  3. b"],
   ["nested lists that start empty", "- a\n\n  -\n  - b"],
-  ["nested lists that start with lists", "- a\n  - - b\n- c\n\n  - -"],
+  ["nested lists that start with lists", "- a\n\n  - b\n  - - c\n- d\n\n  - -"],
   ["items with more in them", "- a\n\n  b\n\n  - c\n\n  ```\n  d\n  ```\n- e"],
   ["items that start with something else", "- ```\n  a\n  ```\n- # b\n-"],
   ["two lists in an item", "- a\n  - b\n  * [ ] c"],
@@ -121,4 +136,32 @@ test.each([
   ["the rest", "# a `b`\n\n###### c\n\n---\n\n::pending[Risks: what *could* slip]\n\n::pending[]\n\n#"],
 ])("%s are written as they were read", (_, markdown) => {
   expect(printMarkdown(docFrom(markdown).children)).toBe(markdown);
+});
+
+const bold = (text: string): Node => schema.text(text, [schema.mark("bold")]);
+
+const printed = (...nodes: Node[]): string => printMarkdown([schema.nodes.textblock.create(null, nodes)]);
+
+test("no blank at the end of a style is in it", () => {
+  expect(printed(schema.text("x"), bold("  a  "), schema.text("y"))).toBe("x  **a**  y");
+  expect(printed(bold("a"), schema.text("b"), bold(" "), schema.text("c"))).toBe("**a**b c");
+  expect(printed(bold("a b"))).toBe("**a b**");
+  expect(printed(schema.text("a"), bold(" "), bold("\n"), schema.text(" b"))).toBe("a\\\nb");
+  expect(printed(bold("a "), schema.text("\n"), bold(" b"))).toBe("**a**\\\n**b**");
+  expect(printed(schema.text(" \n a"), bold(" \n "))).toBe("a");
+  expect(printed(bold("a\n\nb"))).toBe("**a\\\n\\\nb**");
+});
+
+test("a heading is written on one line", () => {
+  expect(printMarkdown(docFrom("# a<br>b").children)).toBe("# a b");
+});
+
+test("a plan is written without what would end it", () => {
+  expect(printMarkdown([schema.nodes.pending.create({ intent: "a [b]\n\\c" })])).toBe("::pending[a (b) /c]");
+});
+
+test("an empty paragraph is not written, and does not split a list", () => {
+  const item = schema.nodes.textblock.create({ kind: "bullet" }, schema.text("a"));
+
+  expect(printMarkdown([item, schema.nodes.textblock.create(null, schema.text(" ")), item, schema.nodes.textblock.create({ kind: "quote" })])).toBe("- a\n- a\n\n>");
 });

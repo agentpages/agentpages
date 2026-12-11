@@ -1,10 +1,10 @@
-import type { Node } from "prosemirror-model";
+import { Fragment, type Node } from "prosemirror-model";
 import { blocksOf, depthOf, isItem, wholes, withAttrs } from "../model/places.js";
 import { Refused } from "../model/refusal.js";
 import { type Change, changeOf } from "./change.js";
-import { blocksFrom, wordsFrom } from "./content.js";
+import { areWords, blocksFrom } from "./content.js";
 import { guardedBlocks, guardedRoot } from "./guard.js";
-import { deeper, succeeding } from "./identity.js";
+import { deeper, rangeOf, succeeding } from "./identity.js";
 import { type Blocks, hitOf } from "./target.js";
 import type { Content, EditOp } from "./types.js";
 import { innerOf, rewording, wordsReplaced } from "./words.js";
@@ -13,13 +13,13 @@ type Replace = Extract<EditOp, { op: "replace" }>;
 
 /** An item stays one when what replaces it is only words. */
 const inKind = ([first, ...more]: Blocks, nodes: readonly Node[]): Node[] =>
-  more.length === 0 && isItem(first.node) && wordsFrom(nodes, "") !== null
+  more.length === 0 && isItem(first.node) && areWords(nodes)
     ? nodes.map((node) => withAttrs(node, { ...first.node.attrs, depth: 0 }))
     : [...nodes];
 
 const rewritten = (doc: Node, { named, content }: { named: Blocks; content: Content }): Change => {
   const was = wholes(blocksOf(doc), named);
-  const { from, to } = succeeding(was, []);
+  const { from, to } = rangeOf(was);
   if (was.reduce((size, { node }) => size + node.nodeSize, from) !== to) {
     throw new Refused("blocks_apart", { message: "These blocks do not follow each other. Replace each with an op of its own." });
   }
@@ -36,7 +36,7 @@ const blocksReplaced = (doc: Node, { named, content }: { named: Blocks; content:
 const rootReplaced = (doc: Node, { content, ...guard }: Replace): Change => {
   const was = guardedRoot(doc, guard);
   const { blocks, notices } = blocksFrom(content);
-  return changeOf(was.length === 0 ? { from: 0, to: 0, nodes: blocks } : succeeding(was, blocks), notices);
+  return changeOf(was.length === 0 ? { from: 0, to: 0, content: Fragment.from(blocks) } : succeeding(was, blocks), notices);
 };
 
 /** What a replace does. */

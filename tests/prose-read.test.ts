@@ -159,6 +159,10 @@ test("a search shows twenty places at most", () => {
 
 const deep = (kind: string, depth: number): Node => schema.nodes.textblock.create({ kind, depth, id: `${kind}${String(depth)}` }, schema.text("x"));
 
+test("a search shows no dots where nothing is left out", () => {
+  expect(textOf(docFrom(`${"a".repeat(24)}x${"b".repeat(24)}`), { kind: "search", text: "x" })).not.toContain("…");
+});
+
 test("a jump in depth is shown as it is", () => {
   const doc = schema.node("doc", null, [deep("bullet", 3), deep("check", 1), deep("paragraph", 2), deep("code", 1)]);
 
@@ -170,6 +174,11 @@ test("an empty document reads as its hash, and an empty paragraph as its line", 
   expect(bare(textOf(schema.node("doc"), { kind: "document" }))).toBe("@root");
   expect(bare(textOf(schema.node("doc"), { kind: "outline" }))).toBe("@root");
   expect(bare(textOf(schema.node("doc", null, [schema.nodes.textblock.create({ id: "e" })]), { kind: "document" }))).toBe("@root\n@e");
+
+  const doc = schema.node("doc", null, ["e", "f"].map((id) => schema.nodes.textblock.create({ id })));
+
+  expect(bare(textOf(doc, { kind: "document" }))).toBe("@root\n@e\n@f");
+  expect(textOf(doc, { kind: "outline" })).toMatch(/^@e \w{8}\n@f \w{8}$/mu);
 });
 
 test("any document has an outline of a line a block, none longer than a hundred letters", () => {

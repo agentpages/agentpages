@@ -1,8 +1,8 @@
 import { diffArrays } from "diff";
-import type { Node } from "prosemirror-model";
+import { Fragment, type Node } from "prosemirror-model";
 import { hashOf } from "../model/hash.js";
 import { type Block, depthOf, endOf, withAttrs } from "../model/places.js";
-import type { Splice } from "./change.js";
+import type { Range, Splice } from "./change.js";
 
 const hashes = (nodes: readonly Node[]): string[] => nodes.map((node) => hashOf([node]));
 
@@ -30,9 +30,10 @@ const asSuccessors = (was: readonly Node[], now: readonly Node[]): Node[] => {
 
 export const deeper = (nodes: readonly Node[], by: number): Node[] => nodes.map((node) => withAttrs(node, { depth: depthOf(node) + by }));
 
+export const rangeOf = (blocks: readonly Block[]): Range => ({ from: Math.min(...blocks.map(({ pos }) => pos)), to: Math.max(...blocks.map(endOf)) });
+
 /** New blocks in the place of some that follow each other. */
 export const succeeding = (was: readonly Block[], nodes: readonly Node[]): Splice => ({
-  from: Math.min(...was.map(({ pos }) => pos)),
-  to: Math.max(...was.map(endOf)),
-  nodes: asSuccessors(was.map(({ node }) => node), nodes),
+  ...rangeOf(was),
+  content: Fragment.from(asSuccessors(was.map(({ node }) => node), nodes)),
 });

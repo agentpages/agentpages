@@ -47,6 +47,8 @@ test.each<[string, string]>([
 test.each<[string, string]>([
   ["straight quotation marks", `we say "go"`],
   ["a hyphen for a dash", "go” - and"],
+  ["a longer dash", "go” — and"],
+  ["the wrong curly apostrophe", "it‘s"],
   ["a straight apostrophe", "it's"],
   ["dots for an ellipsis", "live..."],
   ["a style in the middle of it", "is short: we"],
@@ -150,6 +152,7 @@ test("words that run across blocks are refused, with the blocks", () => {
     message: 'Those words run across blocks. Quote words of one block, or send blocks: ["a2","a3"].',
     current: matching(/^@a2 .*\n- Book the room\n@a3 .*\n {2}- Ask Ana$/u),
   });
+  expect(refused(PLAN, replace("Ask Ana Send invites", "x")).message).toContain('["a3","a4"]');
   expect(refused(PLAN, replace("the room\n\n- Ask", "x")).message).toContain('["a2","a3"]');
   expect(refused(PLAN, replace("room\n  - Ask Ana\n- [ ] Send invites\n- Send", "x")).message).toContain('["a2","a3","a4","a5"]');
   expect(refused(PLAN, replace("Risks\n\nRisks are", "x")).message).toContain('["a6","a8"]');
@@ -159,6 +162,7 @@ test("the words of a plan are refused, with its block", () => {
   const message = 'Those words are the plan of pending block a7. Replace it with blocks: ["a7"], which needs no guard.';
 
   expect(refused(PLAN, replace("costs: what", "x"))).toStrictEqual({ error: "Conflict", code: "find_none", opIndex: 0, message });
+  expect(refused(PLAN, replace("define", "x")).message).toContain("Not found");
   expect(refused(PLAN, rewrite("::pending[Costs: what we pay]", "x")).message).toBe(message);
 });
 
@@ -197,6 +201,11 @@ test("a paragraph after a heading is not put in the heading", () => {
   expect(shapes(insert({ find: "## Risks" }, "Text"))).toStrictEqual(planWith(7, 0, "Text"));
 });
 
+test("a quote that is only in another case is not replaced in Markdown", () => {
+  expect(shapes(replace(" RISKS are low. ", "*x*"))).toStrictEqual(planWith(8, 1, "*x*"));
+  expect(shapes(replace("**short**", "long"))[1]).toMatch(/^The launch plan is {2}long:bold/u);
+});
+
 test("a quote in Markdown is replaced in Markdown", () => {
   expect(shapes(replace("**short**", "**long**"))[1]).toMatch(/^The launch plan is {2}long:bold/u);
   expect(shapes(replace("## Risks", "# *Big* risks"))).toStrictEqual(planWith(6, 1, "# Big:italic  risks"));
@@ -207,12 +216,15 @@ test("a heading is made a paragraph, and a paragraph a heading", () => {
   expect(shapes(rewrite("Risks are low.", "## Low risks"))).toStrictEqual(planWith(8, 1, "## Low risks"));
 });
 
-test.each(["**x**", "# x", "a\n## x", "- x", "* x", "`x`", "[x](y)"])("text with Markdown in it, %j, is taken as it is, and a notice says so", (text) => {
+test.each(["**x**", "# x", "a\n## x", "- x", "* x", "`xyz`", "[xy](yz)"])("text with Markdown in it, %j, is taken as it is, and a notice says so", (text) => {
   const { doc, notices } = done(PLAN, replace("Risks are low.", text));
 
   expect(doc.child(8).textContent).toBe(text);
   expect(notices).toStrictEqual(["`text` is taken as it is, and this one has Markdown in it. Send it as `markdown` to have it read."]);
   expect(done(PLAN, { op: "insert", at: { root: true }, side: "end", content: { text } }).notices).toHaveLength(1);
+  expect(done(PLAN, { op: "insert", at: { find: "low" }, side: "after", content: { text } }).notices).toHaveLength(1);
+  expect(done(PLAN, { op: "insert", at: { find: "const" }, side: "before", content: { text } }).notices).toStrictEqual([]);
+  expect(done(PLAN, { op: "insert", at: { find: "low" }, side: "after", content: { text: "x" } }).notices).toStrictEqual([]);
   expect(done(PLAN, { op: "replace", target: { blocks: ["a8"] }, content: { text }, force: true }).notices).toHaveLength(1);
 });
 
@@ -227,6 +239,8 @@ test("nothing in code is read as Markdown", () => {
   expect(code(rewrite("// plan", "# `x`"))).toBe('```ts const launch = "now"; # `x`');
   expect(code(rewrite('const launch = "now"; // plan', "```ts\nlet a;\nlet b;\n```"))).toBe("```ts let a;|let b;");
   expect(code(rewrite('const launch = "now"; // plan', "```\na\n```\n\n- b"))).toBe("```ts ```|a|```||- b");
+  expect(code(rewrite("// plan", ""))).toBe('```ts const launch = "now";');
+  expect(code(rewrite("// plan", "```\na\n```\n\n```\nb\n```"))).toContain("```|a|");
   expect(code(replace("```ts\nconst launch = \"now\"; // plan\n```", "let a;"))).toBe("```ts let a;");
   expect(done(PLAN, replace("// plan", "// **x**")).notices).toStrictEqual([]);
   expect(code({ op: "replace", target: { blocks: ["a10"] }, content: { markdown: "```js\nlet a;\n```" }, force: true })).toBe("```js let a;");

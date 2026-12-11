@@ -1,7 +1,7 @@
-import type { Node } from "prosemirror-model";
+import { Fragment, type Node } from "prosemirror-model";
 import { type Block, blocksOf, depthOf, endOf, isBlank, isHolder, isKind, partOf, wholeOf, withAttrs } from "../model/places.js";
 import { type Change, changeOf } from "./change.js";
-import { blocksFrom } from "./content.js";
+import { blocksFrom, textNotices } from "./content.js";
 import { typed } from "./letters.js";
 import { hitOf, namedIn } from "./target.js";
 import type { EditOp, Side, Target } from "./types.js";
@@ -48,9 +48,9 @@ const isFirst = (side: Side): boolean => side === "before" || side === "start";
 /** At the start or the end of a document, or in the place of the empty paragraph that is all it has. */
 const atRoot = (doc: Node, { side, content }: Insert): Change => {
   const { blocks, notices } = blocksFrom(content);
-  if (doc.children.every(isBlank)) return changeOf({ from: 0, to: doc.content.size, nodes: blocks }, notices);
+  if (doc.children.every(isBlank)) return changeOf({ from: 0, to: doc.content.size, content: Fragment.from(blocks) }, notices);
   const at = isFirst(side) ? 0 : doc.content.size;
-  return changeOf({ from: at, to: at, nodes: blocks }, notices);
+  return changeOf({ from: at, to: at, content: Fragment.from(blocks) }, notices);
 };
 
 const anchorOf = (blocks: readonly Block[], { at, side }: { at: Exclude<Target, { root: true }>; side: Side }): Anchor => {
@@ -59,7 +59,7 @@ const anchorOf = (blocks: readonly Block[], { at, side }: { at: Exclude<Target, 
     return { block, words: { from, to } };
   }
   const named = namedIn(blocks, at.blocks);
-  return { block: named.slice(1).reduce((first, last) => (isFirst(side) ? first : last), named[0]) };
+  return { block: named.reduce((first, last) => (isFirst(side) ? first : last)) };
 };
 
 const besides = (doc: Node, op: Insert & { at: Exclude<Target, { root: true }> }): Change => {
@@ -67,11 +67,13 @@ const besides = (doc: Node, op: Insert & { at: Exclude<Target, { root: true }> }
   const blocks = blocksOf(doc);
   const anchor = anchorOf(blocks, { at, side });
   const pos = "text" in content ? lineSpot(anchor, side) : undefined;
-  if (pos !== undefined && "text" in content) return changeOf(typed(doc, { from: pos, to: pos, text: content.text }), []);
+  if (pos !== undefined && "text" in content) {
+    return changeOf(typed(doc, { from: pos, to: pos, text: content.text }), isKind(anchor.block.node, "code") ? [] : textNotices(content.text));
+  }
   const spot = blockSpot(blocks, { block: anchor.block, side });
   const written = blocksFrom(content);
   const nodes = written.blocks.map((node) => withAttrs(node, { depth: depthOf(node) + spot.depth }));
-  return changeOf({ from: spot.pos, to: spot.pos, nodes }, written.notices);
+  return changeOf({ from: spot.pos, to: spot.pos, content: Fragment.from(nodes) }, written.notices);
 };
 
 /** What an insert does. */

@@ -1,4 +1,4 @@
-import { Fragment, type Node, Slice } from "prosemirror-model";
+import { type Node, Slice } from "prosemirror-model";
 import { ReplaceStep, Transform } from "prosemirror-transform";
 import type { Change, Range, Splice } from "./change.js";
 
@@ -6,10 +6,10 @@ const overlap = (one: Range, other: Range): boolean => one.from < other.to && ot
 
 const isInsert = ({ from, to }: Range): boolean => from === to;
 
-const splice = (edit: Transform, { from, to, nodes }: Splice): void => {
+const splice = (edit: Transform, { from, to, content }: Splice): void => {
   const start = edit.mapping.map(from, 1);
   const end = isInsert({ from, to }) ? start : edit.mapping.map(to, -1);
-  edit.step(new ReplaceStep(start, end, new Slice(Fragment.from([...nodes]), 0, 0)));
+  edit.step(new ReplaceStep(start, end, new Slice(content, 0, 0)));
 };
 
 const touch = (one: Change, other: Change): boolean => one.reach.some((range) => other.reach.some((another) => overlap(range, another)));

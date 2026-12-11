@@ -1,4 +1,4 @@
-import type { Node } from "prosemirror-model";
+import { Fragment, type Node } from "prosemirror-model";
 import { type Block, blocksOf, endOf, wholes } from "../model/places.js";
 import type { Hit } from "../read/find.js";
 import { type Change, changeOf, type Range, type Splice } from "./change.js";
@@ -21,11 +21,11 @@ const withSpace = (doc: Node, { block, from, to }: Hit): Range => {
 const wordsRemoved = (doc: Node, hit: Hit): Change => {
   const { block, from, to } = hit;
   const isAll = from === block.pos + 1 && to === endOf(block) - 1;
-  return changeOf({ ...(isAll ? { from: block.pos, to: endOf(block) } : withSpace(doc, hit)), nodes: [] }, []);
+  return changeOf({ ...(isAll ? { from: block.pos, to: endOf(block) } : withSpace(doc, hit)), content: Fragment.empty }, []);
 };
 
 const blocksRemoved = (doc: Node, named: readonly Block[]): Change => {
-  const splices = wholes(blocksOf(doc), named).map((block): Splice => ({ from: block.pos, to: endOf(block), nodes: [] }));
+  const splices = wholes(blocksOf(doc), named).map((block): Splice => ({ from: block.pos, to: endOf(block), content: Fragment.empty }));
   return { reach: splices, splices, notices: [] };
 };
 

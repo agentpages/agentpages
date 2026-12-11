@@ -1,9 +1,9 @@
-import type { Node } from "prosemirror-model";
+import { Fragment, type Node } from "prosemirror-model";
 import { type Block, depthOf, endOf, idOf, isKind } from "../model/places.js";
 import { Refused } from "../model/refusal.js";
 import type { Hit } from "../read/find.js";
 import { type Change, changeOf, type Range } from "./change.js";
-import { blocksFrom, codeFrom, isWritten, textNotices, wordsFrom } from "./content.js";
+import { areWords, blocksFrom, codeFrom, isWritten, textNotices, wordsFrom } from "./content.js";
 import { deeper, succeeding } from "./identity.js";
 import { reworded } from "./letters.js";
 import type { Content } from "./types.js";
@@ -27,8 +27,7 @@ const notInline = ({ node }: Block): Refused => {
 /** Writes quoted words anew. When they are all of their block, so can the block be. */
 const rewritten = ({ block, from, to }: Hit, markdown: string): Change => {
   const { blocks, notices } = blocksFrom({ markdown });
-  const words = wordsFrom(blocks, markdown);
-  if (words !== null) return changeOf({ from, to, nodes: words }, notices);
+  if (areWords(blocks)) return changeOf({ from, to, content: Fragment.from(wordsFrom(blocks, markdown)) }, notices);
   const inner = innerOf(block);
   if (from !== inner.from || to !== inner.to) throw notInline(block);
   return changeOf(succeeding([block], deeper(blocks, depthOf(block.node))), notices);

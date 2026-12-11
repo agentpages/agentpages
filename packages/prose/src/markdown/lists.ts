@@ -18,10 +18,9 @@ const joined = (list: List, rest: List): List => ({ ...list, children: [...list.
 
 /** The lists that are left of a list and the one right after it. */
 const merged = ({ list, column, hasMore }: Taken, next: Taken): Taken[] => {
-  if (next.column > column) return [{ list: withNested(list, next.list), column, hasMore: true }];
-  return hasMore && next.column === column && next.list.ordered === list.ordered
-    ? [{ list: joined(list, next.list), column, hasMore }]
-    : [{ list, column, hasMore }, next];
+  const goesOn = hasMore && next.column === column && next.list.ordered === list.ordered;
+  if (goesOn) return [{ list: joined(list, next.list), column, hasMore }];
+  return next.column <= column ? [{ list, column, hasMore }, next] : [{ list: withNested(list, next.list), column, hasMore: true }];
 };
 
 /**

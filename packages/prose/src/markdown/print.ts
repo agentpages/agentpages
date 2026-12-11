@@ -1,4 +1,4 @@
-import type { BlockContent, Heading, Link, List, ListItem, Nodes, Paragraph, Parents, PhrasingContent } from "mdast";
+import type { BlockContent, Heading, Link, ListItem, Nodes, Paragraph, Parents, PhrasingContent } from "mdast";
 import { defaultHandlers, type Info, type State } from "mdast-util-to-markdown";
 import { Fragment, type Node } from "prosemirror-model";
 import { depthOf, isHolder, isItem, isKind, lettersOf, runOf } from "../model/places.js";
@@ -34,7 +34,7 @@ const entriesOf = (nodes: readonly Node[]): Entry[] => {
 };
 
 /** The number of the first item of a list, or null for an item that goes on with one. */
-const startOf = (node: Node): number | null => (isKind(node, "ordered") && typeof node.attrs.start === "number" ? node.attrs.start : null);
+const startOf = (node: Node): unknown => (isKind(node, "ordered") ? node.attrs.start : null);
 
 const isOneWith = (head: Node, node: Node): boolean => head.attrs.kind === node.attrs.kind && isHolder(node) && startOf(node) === null;
 
@@ -51,18 +51,13 @@ const groupsOf = (entries: readonly Entry[]): Group[] => {
 const paragraphsOf = (children: PhrasingContent[]): Paragraph[] => (children.length === 0 ? [] : [{ type: "paragraph", children }]);
 
 const boxed = (words: PhrasingContent[], isChecked: unknown): PhrasingContent[] => [
-  { type: "html", value: (isChecked === true ? "[x] " : "[ ] ").slice(0, words.length === 0 ? -1 : 4) },
+  { type: "html", value: isChecked === true ? "[x] " : "[ ] " },
   ...words,
 ];
 
-/** Whether a list can come right after a line of text and still be a list. */
-const interrupts = (list: List): boolean => 
-  list.start === 1 && list.children.slice(0, 1).every(({ children: [first] }) => first !== undefined && (first.type !== "list" || interrupts(first)));
-
-/** Whether an item can be written without blank lines. */
-const isTight = (children: readonly BlockContent[]): boolean =>
-  children.length < 2 ||
-  (/^paragraph(?: list)+$/u.test(children.map(({ type }) => type).join(" ")) && children.every((child) => child.type !== "list" || interrupts(child)));
+/** Whether what is in an item can come right after its text and still be what it is. */
+const isTight = ([first, ...more]: readonly BlockContent[]): boolean =>
+  first?.type === "paragraph" && more.every((child) => child.type === "list" && child.children.every(({ children: [start] }) => start?.type !== "list"));
 
 const itemOf = ({ node, held }: Entry): ListItem => {
   const words = spansIn(node);
@@ -94,7 +89,7 @@ const blockOf = (node: Node): BlockContent[] => {
 
 const groupOf = ({ head, entries }: Group): BlockContent[] => {
   if (isItem(head)) {
-    return [{ type: "list", ordered: isKind(head, "ordered"), start: startOf(head) ?? 1, spread: false, children: entries.map(itemOf) }];
+    return [{ type: "list", ordered: isKind(head, "ordered"), start: Number(startOf(head) ?? 1), spread: false, children: entries.map(itemOf) }];
   }
   if (!isHolder(head)) return blockOf(head);
   return [{ type: "blockquote", children: entries.flatMap(({ node, held }) => [...paragraphsOf(spansIn(node)), ...flow(held)]) }];
@@ -112,11 +107,8 @@ const readAsItems = (markdown: string): Written => parseMarkdown(["- ", "* "].ma
 const isSame = (one: Written, other: Written): boolean =>
   one.notices.length === 0 && Fragment.from(one.blocks).eq(Fragment.from(other.blocks));
 
-/** An address, which is a link even when it is not written as one. */
-const isBare = ({ url, children }: Link): boolean =>
-  children.some((child) => child.type === "text" && (child.value === url || `mailto:${child.value}` === url));
-
-const plainLink = (...all: [Link, ...Around]): string => (isBare(all[0]) ? all[0].url.replace("mailto:", "") : defaultHandlers.link(...all));
+/** An address is a link even when it is not written as one. */
+const plainLink = (...all: [Link, ...Around]): string => defaultHandlers.link(...all).replace(/\[(.*)\]\((?:mailto\\:)?\1\)/u, "$1");
 
 const AS_IT_IS: Record<string, Printer> = { text: ({ value }) => String(value), link: plainLink };
 

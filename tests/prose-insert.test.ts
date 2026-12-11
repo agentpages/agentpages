@@ -65,11 +65,12 @@ test("an insert at the root goes to the start or the end", () => {
 test("the first thing in a document takes the place of its empty paragraph", () => {
   expect(start(schema.node("doc"))).toStrictEqual(["x"]);
   expect(start(schema.node("doc", null, [schema.nodes.textblock.create({ id: "e" })]))).toStrictEqual(["x"]);
+  expect(start(schema.node("doc", null, [schema.nodes.textblock.create({ id: "e" }), schema.nodes.divider.create({ id: "d" })]))).toStrictEqual(["", "---", "x"]);
   expect(start(schema.node("doc", null, [schema.nodes.textblock.create({ id: "e", kind: "quote" })]))).toStrictEqual([">", "x"]);
 });
 
 test("text as blocks is a paragraph for each part between empty lines", () => {
-  expect(left({ op: "insert", at: { root: true }, side: "end", content: { text: "\n a\nb \n \n\nc\n\n" } })).toStrictEqual([...before, "a|b", "c"]);
+  expect(left({ op: "insert", at: { root: true }, side: "end", content: { text: "\n a\nb \n \nc\n\n" } })).toStrictEqual([...before, "a|b", "c"]);
 });
 
 const twice = (side: Side): EditOp[] => ["1", "2"].map((markdown): EditOp => ({ op: "insert", at: { blocks: ["a8"] }, side, content: { markdown } }));

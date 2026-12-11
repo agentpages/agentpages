@@ -30,6 +30,8 @@ test("words are deleted with a space of theirs", () => {
   expect(without("ab c", "b")).toStrictEqual(["a c"]);
   expect(without("ab.", "b")).toStrictEqual(["a."]);
   expect(without("ab, c d", "b")).toStrictEqual(["a, c d"]);
+  expect(without("x\n\na b", "a")).toStrictEqual(["x", "b"]);
+  expect(done(docFrom("a b c"), { op: "delete", target: { find: "c" } })).toMatchObject({ doc: docFrom("a b"), notices: [] });
   expect(without("a b. c", "b. c")).toStrictEqual(["a"]);
 });
 
@@ -141,6 +143,7 @@ test.each<[EditOp, EditOp]>([
   [{ op: "delete", target: { root: true }, force: true }, tiny],
   [{ op: "insert", at: { find: "Tin" }, side: "after", content: { text: "x" } }, tiny],
   [{ op: "delete", target: { blocks: ["a1", "a8"] }, force: true }, tiny],
+  [tiny, { op: "delete", target: { blocks: ["a1", "a8"] }, force: true }],
 ])("ops on the same thing are refused", (first, second) => {
   expect(refused(PLAN, { op: "insert", at: { root: true }, side: "start", content: { text: "x" } }, first, second)).toStrictEqual({
     error: "InvalidParams",

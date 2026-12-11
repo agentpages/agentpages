@@ -1,5 +1,6 @@
 import { parseMarkdown } from "../markdown/parse.js";
 import { type Block, isKind } from "../model/places.js";
+import { schema } from "../model/schema.js";
 
 /** Some letters of a text. */
 interface Span {
@@ -73,7 +74,7 @@ const wordsIn = (quote: string): string => parseMarkdown(quote).blocks.map((node
 
 const writtenHits = (blocks: readonly Block[], quote: string): Hit[] => {
   const words = wordsIn(quote);
-  const isHeading = parseMarkdown(quote).blocks.every((node) => isKind(node, "heading"));
+  const isHeading = parseMarkdown(quote).blocks.map(({ attrs }) => String(attrs.kind)).join(" ") === "heading";
   const among = isHeading ? blocks.filter(({ node }) => isKind(node, "heading")) : blocks;
   return words === "" ? [] : hitsIn(among, { spansIn: loosely(words), isMarkdown: true });
 };
@@ -90,23 +91,23 @@ export const find = (blocks: readonly Block[], quote: string): Hit[] => {
 /** The pending block whose plan a quote is of. */
 export const pendingWith = (blocks: readonly Block[], quote: string): Block | undefined => {
   const words = fold(wordsIn(quote)).text;
-  return blocks.find(({ node }) => words !== "" && fold(String(node.attrs.intent ?? "")).text.includes(words));
+  return blocks.find(({ node }) => words !== "" && node.type === schema.nodes.pending && fold(String(node.attrs.intent)).text.includes(words));
 };
 
 /** The blocks that a quote runs across. */
 export const runsAcross = (blocks: readonly Block[], quote: string): Block[] => {
-  const texts = blocks.map((block) => ({ block, text: fold(block.node.textContent).text.trim() })).filter(({ text }) => text !== "");
-  const words = fold(wordsIn(quote)).text.trim();
+  const texts = blocks.map((block) => ({ block, text: fold(block.node.textContent).text })).filter(({ text }) => text !== "");
+  const words = fold(wordsIn(quote)).text;
   const start = texts.map(({ text }) => text).join(" ").indexOf(words);
   let at = 0;
   return texts.flatMap(({ block, text }) => {
     const from = at;
     at += text.length + 1;
-    return start !== -1 && from < start + words.length && from + text.length > start ? [block] : [];
+    return start !== -1 && from < start + words.length && at > start ? [block] : [];
   });
 };
 
-const wordsSet = (text: string): Set<string> => new Set(fold(text).text.split(/[^\p{L}\p{N}]+/u).filter((word) => word !== ""));
+const wordsSet = (text: string): Set<string> => new Set(fold(text).text.split(/[^\p{L}\p{N}]/u).filter((word) => word !== ""));
 
 /** The blocks whose text is most like a quote, if any has half of its words. */
 export const closest = (blocks: readonly Block[], quote: string): Block[] => {

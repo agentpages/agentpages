@@ -1,5 +1,5 @@
 import type { PhrasingContent } from "mdast";
-import type { Mark, Node } from "prosemirror-model";
+import { Mark, type Node } from "prosemirror-model";
 import { lettersOf, runOf } from "../model/places.js";
 import { schema } from "../model/schema.js";
 
@@ -7,30 +7,24 @@ const isCode = (node: Node): boolean => schema.marks.code.isInSet(node.marks) !=
 
 const isBlank = (node: Node): boolean => !isCode(node) && node.textContent.trim() === "";
 
-/** A text, with its line breaks and the spaces at its ends apart from its words. */
-const piecesOf = (node: Node): Node[] =>
-  isCode(node)
-    ? [node]
-    : node.textContent.split(/([^\S\n]*\n[^\S\n]*|^[^\S\n]+|[^\S\n]+$)/u).flatMap((piece) => lettersOf(piece, node.marks));
+/** A text, with every space and line break apart from its words. */
+const piecesOf = (node: Node): Node[] => (isCode(node) ? [node] : node.textContent.split(/(\s)/u).flatMap((piece) => lettersOf(piece, node.marks)));
 
-const isBreak = (node: Node): boolean => isBlank(node) && node.textContent.includes("\n");
+const isBreak = (node: Node): boolean => isBlank(node) && node.textContent === "\n";
 
-/** Without the spaces right after a line break, and with no blank in a style that the words before it are not in. */
+/** Without the blanks that come first in a line, and with no blank in a style that the words before it are not in. */
 const settled = (nodes: readonly Node[]): Node[] => {
   const all: Node[] = [];
   for (const node of nodes) {
     const before = all.slice(-1);
-    const isIndent = isBlank(node) && !isBreak(node) && before.some(isBreak);
-    if (!isIndent) all.push(isBlank(node) ? node.mark(node.marks.filter((mark) => before.some(({ marks }) => mark.isInSet(marks)))) : node);
+    if (!isBlank(node)) all.push(node);
+    else if (!before.every((one) => isBreak(one) && !isBreak(node))) all.push(node.mark(before.flatMap(({ marks }) => marks.filter((mark) => mark.isInSet(node.marks)))));
   }
   return all;
 };
 
-const trimmed = (nodes: readonly Node[]): Node[] => nodes.slice(runOf(nodes, isBlank).length);
-
-const reversed = (nodes: readonly Node[]): Node[] => nodes.toReversed();
-
-const tidy = (nodes: readonly Node[]): Node[] => reversed(settled(trimmed(reversed(settled(trimmed(nodes))))));
+/** Without blanks at either end of a line. */
+const tidy = (nodes: readonly Node[]): Node[] => settled(settled(nodes).toReversed()).toReversed();
 
 const leafOf = (node: Node): PhrasingContent => {
   if (isCode(node)) return { type: "inlineCode", value: node.textContent.replaceAll("\n", " ") };
@@ -69,4 +63,4 @@ const spansFrom = (nodes: readonly Node[], open: readonly Mark[]): PhrasingConte
 };
 
 /** The words of a block of text as Markdown has them, which has no bold space. */
-export const spansIn = (node: Node): PhrasingContent[] => spansFrom(tidy(node.children.flatMap(piecesOf)), []);
+export const spansIn = (node: Node): PhrasingContent[] => spansFrom(tidy(node.children.flatMap(piecesOf)), Mark.none);

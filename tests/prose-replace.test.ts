@@ -1,7 +1,7 @@
 import { type EditOp, hashOf } from "@agentpages/prose";
 import { expect, test } from "vitest";
-import { bare, blockTo, hash, left, PLAN, planWith, shapes } from "./support/prose-plan.ts";
-import { docFrom, done, idsIn, refused } from "./support/prose.ts";
+import { bare, blockTo, hash, left, PLAN, planWith, rewordedTo, shapes } from "./support/prose-plan.ts";
+import { docFrom, done, idsIn, matching, refused } from "./support/prose.ts";
 
 test("replacing text changes only the letters that differ", () => {
   const { transform, text, notices } = done(PLAN, { op: "replace", target: { find: "Friday" }, content: { text: "Monday" } });
@@ -20,6 +20,7 @@ const rewordings: [string, string, string, number][] = [
   ["a b c", "a c", "a c", 1],
   ["a b c", "a b", "a b", 1],
   ["abc", "abxc", "abxc", 1],
+  ["abc", "abcd", "abcd", 1],
   ["abc", "ac", "ac", 1],
   ["aa", "aaa", "aaa", 1],
   ["a", "", "", 1],
@@ -33,6 +34,10 @@ test.each(rewordings)("%j becomes %j", (...[was, now, shape, steps]) => {
 
   expect(shapes(transform.doc)).toStrictEqual([shape]);
   expect(transform.steps).toHaveLength(steps);
+});
+
+test("letters that are only added leave the others alone", () => {
+  expect(done(docFrom("abc"), rewordedTo("abc", "abcd")).transform.steps.map((step): unknown => step.toJSON())).toMatchObject([{ from: 4, to: 4 }]);
 });
 
 test("a letter of two halves is replaced whole", () => {
@@ -88,6 +93,7 @@ test("blocks that stay the same keep their ids, and others take those between th
   const ids = (markdown: string): string[] => idsIn(done(doc, { op: "replace", target: { blocks: ["a0", "a1", "a2", "a3", "a4"] }, content: { markdown }, force: true }).doc);
 
   expect(ids("- a\n- B\n- c\n- d\n- e")).toStrictEqual(["a0", "a1", "a2", "a3", "a4"]);
+  expect(ids("- a\n- b\n- new\n- c\n- d\n- e")).toStrictEqual(["a0", "a1", matching(/^\w{5}$/u), "a2", "a3", "a4"]);
   expect(ids("- a\n- c\n- d\n- e")).toStrictEqual(["a0", "a2", "a3", "a4"]);
   expect(ids("- a\n- d\n- E")).toStrictEqual(["a0", "a3", "a4"]);
   expect(ids("- x\n- a\n- B\n- y\n- c\n- d\n- e")).toStrictEqual([expect.stringMatching(/^\w{5}$/u), "a0", "a1", expect.stringMatching(/^\w{5}$/u), "a2", "a3", "a4"]);

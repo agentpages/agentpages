@@ -17,8 +17,8 @@ interface Reader {
   directives: ReadonlyMap<unknown, string>;
   /** Where the references in the document point to. */
   addresses: ReadonlyMap<string, string>;
-  /** The references that links use. */
-  used: ReadonlySet<string>;
+  /** The definitions that links use. */
+  used: ReadonlySet<Nodes>;
   notices: Set<string>;
 }
 
@@ -32,7 +32,7 @@ interface Level {
   depth: number;
 }
 
-const everyNode = (node: Nodes): Nodes[] => [node, ...("children" in node ? node.children.flatMap(everyNode) : [])];
+const everyNode = (node: Nodes): Nodes[] => [node, ...("children" in node ? node.children : []).flatMap(everyNode)];
 
 /** What a document cannot hold stays as it was written: text. */
 const asText = (node: Nodes, { reader, why }: { reader: Reader; why: string }): string => {
@@ -53,7 +53,7 @@ const linkOf = (node: Link | LinkReference, { reader, marks }: Span): Node[] => 
 
 const otherSpan = (node: PhrasingContent, span: Span): Node[] => {
   if (node.type === "link" || node.type === "linkReference") return linkOf(node, span);
-  if (node.type === "html" && /^<br\s*\/?>$/iu.test(node.value)) return lettersOf("\n", span.marks);
+  if (/^<br\s*\/?>/iu.test(print(node))) return lettersOf("\n", span.marks);
   return lettersOf(asText(node, { reader: span.reader, why: UNSUPPORTED }), span.marks);
 };
 
@@ -112,9 +112,9 @@ const textOf = (node: RootContent, { reader, depth }: Level): Node => {
 
 const otherBlock = (node: RootContent, level: Level): Node[] => {
   if (node.type === "thematicBreak") return [schema.nodes.divider.create({ depth: level.depth })];
-  if (node.type === "definition" && level.reader.used.has(node.identifier)) return [];
+  if (level.reader.used.has(node)) return [];
   if (node.type !== "leafDirective" || node.name !== "pending") return [textOf(node, level)];
-  const [, intent = ""] = /\[(.*)\]/u.exec(String(level.reader.directives.get(node))) ?? [];
+  const intent = String(level.reader.directives.get(node)).replace(/[^[]*\[?/u, "").replace(/\][^\]]*$/u, "");
   return [schema.nodes.pending.create({ depth: level.depth, intent: oneLine(intent) })];
 };
 
@@ -126,8 +126,8 @@ const flow = (nodes: readonly RootContent[], level: Level): Node[] => {
   });
 };
 
-const isFenced = (blocks: readonly Node[]): boolean =>
-  blocks.length === 1 && blocks.every((node) => isKind(node, "code") && /^(?:md|markdown)$/iu.test(String(node.attrs.language)));
+const isFenced = ([only, ...more]: readonly Node[]): boolean =>
+  only !== undefined && more.length === 0 && isKind(only, "code") && /^(?:md|markdown)$/iu.test(String(only.attrs.language));
 
 const mistakesIn = (markdown: string, { blocks, isCut }: { blocks: readonly Node[]; isCut: boolean }): string[] => [
   ...(isCut ? ["A code fence is never closed, so everything after it is code."] : []),
@@ -139,11 +139,12 @@ const mistakesIn = (markdown: string, { blocks, isCut }: { blocks: readonly Node
 export const parseMarkdown = (markdown: string): Written => {
   const { tree, columns, directives, isCut } = parse(markdown);
   const nodes = everyNode(tree);
+  const linked = new Set(nodes.filter((node) => node.type === "linkReference").map(({ identifier }) => identifier));
   const reader: Reader = {
     columns,
     directives,
     addresses: new Map(nodes.flatMap((node): [string, string][] => (node.type === "definition" ? [[node.identifier, node.url]] : []))),
-    used: new Set(nodes.flatMap((node) => (node.type === "linkReference" ? [node.identifier] : []))),
+    used: new Set(nodes.filter((node) => node.type === "definition" && linked.has(node.identifier))),
     notices: new Set(),
   };
   const blocks = flow(tree.children, { reader, depth: 0 });

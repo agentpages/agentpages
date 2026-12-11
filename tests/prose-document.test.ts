@@ -115,3 +115,7 @@ test("an id is not given twice", () => {
   expect(new Set(idsOf(doc)).size).toBe(3);
   expect(idsOf(withIds(schema.node("doc", null, [block({})]), () => 0.999_999))).toStrictEqual(["z9999"]);
 });
+
+test("the spaces of a text are kept as they are", () => {
+  expect(schema.nodes.textblock.whitespace).toBe("pre");
+});

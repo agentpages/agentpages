@@ -1,4 +1,4 @@
-import type { Node } from "prosemirror-model";
+import type { Fragment } from "prosemirror-model";
 
 /** Some of a document. */
 export interface Range {
@@ -6,9 +6,9 @@ export interface Range {
   to: number;
 }
 
-/** Puts nodes in the place of some of a document. */
+/** Puts something in the place of some of a document. */
 export interface Splice extends Range {
-  nodes: readonly Node[];
+  content: Fragment;
 }
 
 /** What one op does, all positions being those before any op. */
@@ -20,8 +20,8 @@ export interface Change {
 }
 
 /** A change of one range. */
-export const changeOf = ({ from, to, nodes }: Splice, notices: readonly string[]): Change => ({
+export const changeOf = ({ from, to, content }: Splice, notices: readonly string[]): Change => ({
   reach: [{ from, to }],
-  splices: [{ from, to, nodes }],
+  splices: [{ from, to, content }],
   notices,
 });
