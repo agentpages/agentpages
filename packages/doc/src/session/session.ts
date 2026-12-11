@@ -1,108 +1,134 @@
-import type { Outcome } from "@agentpages/client";
+import type { Live, Outcome } from "@agentpages/client";
 import { BODY, MAIN } from "@agentpages/prose";
 import type { Cancel, Commit } from "@agentpages/protocol";
 import * as Y from "yjs";
 import { copyOf, STORE } from "./copy.js";
-import { createGate } from "./gate.js";
-import { createOutbox } from "./outbox.js";
+import { createGate, type Gate } from "./gate.js";
+import { createOutbox, type Outbox } from "./outbox.js";
 import type { DocPorts, DocSession, DocStatus } from "./types.js";
-
-/** What to do about a save that ended. */
-type Verdict = "go on" | "start over" | "give up";
-
-/** A save whose outcome is unknown, or that does not fit the document of the Store, may fit what the Store has now. */
-const verdictOn = (outcome: Outcome<Commit>): Verdict => {
-  if (outcome.ok) return "go on";
-  const { fault } = outcome;
-  const isMisfit = fault.kind === "failure" ? fault.failure.error === "InvalidParams" : fault.kind !== "closed";
-  return isMisfit ? "start over" : "give up";
-};
 
 type Listen = Parameters<DocSession["watch"]>[0];
 
-const once = (act: () => void): (() => void) => {
-  let waits = false;
-  return () => {
-    if (waits) return;
-    waits = true;
-    queueMicrotask(() => {
-      waits = false;
-      act();
-    });
+interface Run {
+  live: Live;
+  outbox: Outbox;
+  gate: Gate;
+  listeners: Set<Listen>;
+  status: DocStatus;
+  body: Y.XmlFragment | null;
+  /** How many saves failed since the last that did not. */
+  failures: number;
+  /** Whether the listeners are about to be told. */
+  telling: boolean;
+  stop: Cancel;
+}
+
+const tell = (run: Run): void => {
+  run.status.saved = run.outbox.unsent().length === 0;
+  run.listeners.forEach((listen) => {
+    listen(run.body, { ...run.status });
+  });
+};
+
+/** Tells the listeners once the editor is done with the change it is making. */
+const tellSoon = (run: Run): void => {
+  if (run.telling) return;
+  run.telling = true;
+  queueMicrotask(() => {
+    run.telling = false;
+    tell(run);
+  });
+};
+
+/** Shows the document as the Store has it, with what the person has that the Store does not. */
+const open = (run: Run, stored: Uint8Array | null): void => {
+  const { body, unsent } = copyOf(stored, run.body === null ? undefined : { body: run.body, unsent: run.outbox.unsent() });
+  run.body = body;
+  if (!run.status.readOnly) run.outbox.resume(unsent);
+  body.doc?.on("update", (update: Uint8Array, origin: unknown) => {
+    if (origin === STORE || run.body !== body) return;
+    run.outbox.add(update);
+    tellSoon(run);
+  });
+  tell(run);
+};
+
+const follow = (run: Run): void => {
+  run.stop();
+  run.stop = run.live.follow({
+    reset: (stored) => {
+      run.gate.pass(() => {
+        open(run, stored);
+      });
+    },
+    merge: (update) => {
+      run.gate.pass(() => {
+        if (run.body?.doc) Y.applyUpdate(run.body.doc, update, STORE);
+      });
+    },
+    current: (current) => {
+      run.status.current = current;
+      tell(run);
+    },
+  });
+};
+
+/** Whether a save that failed may fit the document as it is now: its outcome is unknown, or it fitted an older one. */
+const isMisfit = (outcome: Outcome<Commit>): boolean => {
+  if (outcome.ok) return false;
+  const { fault } = outcome;
+  return fault.kind === "failure" ? fault.failure.error === "InvalidParams" : fault.kind !== "closed";
+};
+
+const ended = (run: Run, outcome: Outcome<Commit>): void => {
+  run.failures = outcome.ok ? 0 : run.failures + 1;
+  run.status.readOnly ||= !outcome.ok && (run.failures > 1 || !isMisfit(outcome));
+  if (!outcome.ok && !run.status.readOnly) follow(run);
+  tell(run);
+};
+
+const begin = ({ state, timers }: DocPorts): Run => {
+  const live = state.live({ collection: BODY, id: MAIN });
+  const run: Run = {
+    live,
+    outbox: createOutbox({
+      timers,
+      merge: (update) => live.merge(update),
+      ended: (outcome) => {
+        ended(run, outcome);
+      },
+    }),
+    gate: createGate(),
+    listeners: new Set(),
+    status: { saved: true, current: false, readOnly: false },
+    body: null,
+    failures: 0,
+    telling: false,
+    stop: () => {},
   };
+  follow(run);
+  return run;
 };
 
 /** Keeps a person's copy of the document of a page equal to the Store's, and saves what they type (REL-14 to REL-20). */
-export const createDocSession = ({ state, timers }: DocPorts): DocSession => {
-  const live = state.live({ collection: BODY, id: MAIN });
-  const status: DocStatus = { saved: true, current: false, readOnly: false };
-  const [listeners, gate] = [new Set<Listen>(), createGate()];
-  let body: Y.XmlFragment | null = null;
-  let failures = 0;
-  const tell = (): void => {
-    status.saved = outbox.unsent().length === 0;
-    listeners.forEach((listen) => {
-      listen(body, { ...status });
-    });
-  };
-  const tellSoon = once(tell);
-  const outbox = createOutbox({
-    merge: live.merge,
-    timers,
-    ended: (outcome) => {
-      failures = outcome.ok ? 0 : failures + 1;
-      const verdict = verdictOn(outcome);
-      status.readOnly ||= verdict === "give up" || failures > 1;
-      if (verdict === "start over" && !status.readOnly) follow();
-      tell();
-    },
-  });
-  const open = (stored: Uint8Array | null): void => {
-    const copy = copyOf(stored, body === null ? undefined : { body, unsent: outbox.unsent() });
-    body = copy.body;
-    if (!status.readOnly) outbox.resume(copy.unsent);
-    body.doc?.on("update", (update: Uint8Array, origin: unknown) => {
-      if (origin === STORE || body !== copy.body) return;
-      outbox.add(update);
-      tellSoon();
-    });
-    tell();
-  };
-  let stop: Cancel = () => {};
-  const follow = (): void => {
-    stop();
-    stop = live.follow({
-      reset: (stored) => {
-        gate.pass(() => {
-          open(stored);
-        });
-      },
-      merge: (update) => {
-        gate.pass(() => {
-          if (body?.doc) Y.applyUpdate(body.doc, update, STORE);
-        });
-      },
-      current: (current) => {
-        status.current = current;
-        tell();
-      },
-    });
-  };
-  follow();
+export const createDocSession = (ports: DocPorts): DocSession => {
+  const run = begin(ports);
   return {
     watch: (listen) => {
-      listeners.add(listen);
-      listen(body, { ...status });
+      run.listeners.add(listen);
+      listen(run.body, { ...run.status });
       return () => {
-        listeners.delete(listen);
+        run.listeners.delete(listen);
       };
     },
-    hold: gate.hold,
-    flush: outbox.send,
+    hold: () => run.gate.hold(),
+    flush: () => {
+      run.outbox.send();
+    },
     close: () => {
-      stop();
-      outbox.close();
-      listeners.clear();
+      run.stop();
+      run.outbox.close();
+      run.listeners.clear();
     },
   };
 };

@@ -1,22 +1,9 @@
 import { FRAGMENT } from "@agentpages/prose";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
-import { attrsOf, box, editing, type Editor, idsIn, mounted, OK, others, page, press, reset, savedIn, selectBlock, told, type, write } from "../support/doc-editor.ts";
-
-const textIn = (body: Y.XmlFragment, at: number): Y.XmlText => {
-  const block = body.get(at);
-  const text = block instanceof Y.XmlElement ? block.get(0) : undefined;
-  if (!(text instanceof Y.XmlText)) throw new Error(`Block ${at} has no text.`);
-  return text;
-};
-
-const answered = async ({ sent }: Editor): Promise<void> => {
-  await sent.at(-1)?.answer(OK);
-};
-
-const failing = async ({ sent }: Editor, error: "InvalidParams" | "LimitExceeded" | "Forbidden"): Promise<void> => {
-  await sent.at(-1)?.answer({ ok: false, fault: { kind: "failure", failure: { error, message: "", requestId: "", retryable: false } } });
-};
+import { textAt } from "../support/body.ts";
+import { attrsOf, box, editing, idsIn, mounted, others, page, press, refused, reset, savedIn, selectBlock, told, type } from "../support/doc-editor.ts";
+import { write } from "../support/written.ts";
 
 test("[VIEW-2] the editor says which document it shows, and every block which it is", () => {
   const { element } = editing(["# a", "b", "  1. c", "---", "::d"]);
@@ -40,7 +27,7 @@ test("a screen reader knows what the editor is", () => {
 test("what is typed is saved, and what others write is shown", async () => {
   const editor = editing(["a|"]);
   await type(editor, "bc");
-  others(editor, (body) => { textIn(body, 0).insert(0, "their "); });
+  others(editor, (body) => { textAt(body, 0).insert(0, "their "); });
 
   expect(page(editor)).toStrictEqual(["their abc|"]);
   expect(savedIn(editor)).toBe("their abc");
@@ -111,7 +98,7 @@ test("a block that this editor does not know stays in the document, and nothing 
 test("undo takes back what the person did, and nothing that others did", async () => {
   const editor = editing(["a|", "b"]);
   await type(editor, "1");
-  others(editor, (body) => { textIn(body, 1).insert(1, "2"); });
+  others(editor, (body) => { textAt(body, 1).insert(1, "2"); });
   press(editor, "Ctrl-z");
   const undone = page(editor);
   press(editor, "Ctrl-y");
@@ -124,7 +111,7 @@ test("undo of a new block keeps what others wrote in it", async () => {
   press(editor, "Enter");
   await type(editor, "b");
   savedIn(editor);
-  others(editor, (body) => { textIn(body, 1).insert(1, "theirs"); });
+  others(editor, (body) => { textAt(body, 1).insert(1, "theirs"); });
   press(editor, "Ctrl-z");
 
   expect(page(editor).join()).toContain("theirs");
@@ -147,13 +134,13 @@ test("a block is made with the one text that everybody types in", () => {
   press(editor, "Enter");
   savedIn(editor);
 
-  expect(textIn(editor.stored.getXmlFragment(FRAGMENT), 1).length).toBe(0);
+  expect(textAt(editor.stored.getXmlFragment(FRAGMENT), 1).length).toBe(0);
 });
 
-test("what others write waits while a person composes a character", async () => {
+test("what others write waits while a person composes a character", () => {
   const editor = editing(["a|"]);
   box(editor).dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
-  others(editor, (body) => { textIn(body, 0).insert(0, "x"); });
+  others(editor, (body) => { textAt(body, 0).insert(0, "x"); });
   const during = page(editor);
   box(editor).dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
   editor.timers.advance(99);
@@ -182,8 +169,7 @@ test("a click on a word, or on a page that is read only, ticks nothing", async (
   editor.element.querySelector("li > div")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
   const first = page(editor);
   await type(editor, "c");
-  editor.flush();
-  await failing(editor, "Forbidden");
+  await refused(editor, "Forbidden");
   editor.element.querySelector(".checkbox")?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
 
   expect([first, page(editor)]).toStrictEqual([["[ ] b|"], ["[ ] bc|"]]);
@@ -219,104 +205,4 @@ test("a list counts from the number it starts at", async () => {
 
   expect(attrsOf(editor, 1).start).toBe(7);
   expect(editor.element.querySelectorAll("li")[1]?.style.counterReset).toBe("at1 6 at2 0");
-});
-
-test("a person is told that a page loads only when it takes long", () => {
-  const editor = mounted();
-  editor.timers.advance(1999);
-  const early = told(editor);
-  editor.timers.advance(1);
-  const late = told(editor);
-  editor.follower().current(false);
-  const failingNow = told(editor);
-  reset(editor);
-
-  expect([early, late, failingNow, told(editor)]).toStrictEqual(["", "Loading…", "Loading…", ""]);
-});
-
-test("a person is told that they are offline, and that a save takes long", async () => {
-  const editor = editing(["a|"]);
-  editor.follower().current(false);
-  const offline = told(editor);
-  editor.follower().current(true);
-  await type(editor, "b");
-  editor.timers.advance(2000);
-  await answered(editor);
-  const taking = editor.sent.length;
-
-  expect([offline, taking, told(editor)]).toStrictEqual(["Offline, will save when reconnected", 1, ""]);
-});
-
-test("a person who types without a break is not told that it is being saved", async () => {
-  const editor = editing(["a|"]);
-  await type(editor, "b");
-  editor.timers.advance(1500);
-  await type(editor, "c");
-  editor.timers.advance(1500);
-  const soon = told(editor);
-  editor.timers.advance(500);
-
-  expect([soon, told(editor)]).toStrictEqual(["", "Saving…"]);
-});
-
-test.each(["LimitExceeded", "Forbidden"] as const)("after %s a page is read only, and keeps what was typed", async (error) => {
-  const editor = editing(["a|"]);
-  await type(editor, "b");
-  editor.flush();
-  await failing(editor, error);
-
-  expect([told(editor), page(editor), box(editor).getAttribute("contenteditable")]).toStrictEqual(["Read only. Your last changes are not saved.", ["ab|"], "false"]);
-});
-
-test("a page that is read again keeps what was typed, and the caret", async () => {
-  const editor = editing(["a", "b|c"]);
-  await type(editor, "1");
-  others({ ...editor, follower: () => ({ ...editor.follower(), merge: () => {} }) }, (body) => { textIn(body, 0).insert(1, "theirs"); });
-  reset(editor);
-
-  expect([page(editor), box(editor) === document.activeElement]).toStrictEqual([["atheirs", "b1|c"], true]);
-  expect(savedIn(editor)).toBe("atheirs\nb1c");
-});
-
-test("a page that others deleted keeps the block the person typed in, and that alone", async () => {
-  const editor = editing(["a", "# b|", "c"]);
-  await type(editor, "1");
-  editor.follower().reset(null);
-  const { sent } = editor;
-  editor.flush();
-  const stored = new Y.Doc();
-  sent.slice(-1).forEach(({ update }) => { Y.applyUpdate(stored, update); });
-
-  expect(page(editor)).toStrictEqual(["# b1|"]);
-  expect(stored.getXmlFragment(FRAGMENT).length).toBe(1);
-});
-
-test("a block that the Store cannot merge is put next to the one it was", async () => {
-  const editor = editing(["a", "b|", "c"]);
-  await type(editor, "1");
-  editor.flush();
-  await failing(editor, "InvalidParams");
-  const asked = editor.asked();
-  const rebuilt = new Y.Doc();
-  write(rebuilt.getXmlFragment(FRAGMENT), ["a", "B"]);
-  editor.follower().reset(Y.encodeStateAsUpdate(rebuilt));
-  editor.flush();
-  await answered(editor);
-
-  expect([asked, page(editor)]).toStrictEqual([2, ["a", "B|", "b1"]]);
-  expect(idsIn(editor)).toStrictEqual(["b1", "b2", "null"]);
-  expect(editor.sent.length).toBe(2);
-});
-
-test("a save that fails again after the page was read again makes it read only", async () => {
-  const editor = editing(["a|"]);
-  await type(editor, "b");
-  editor.flush();
-  await failing(editor, "InvalidParams");
-  const first = box(editor).getAttribute("contenteditable");
-  reset(editor);
-  editor.flush();
-  await failing(editor, "InvalidParams");
-
-  expect([first, box(editor).getAttribute("contenteditable"), editor.asked()]).toStrictEqual(["true", "false", 2]);
 });

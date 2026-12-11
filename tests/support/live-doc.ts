@@ -3,8 +3,7 @@ import { docType } from "@agentpages/doc";
 import { type Link, serve } from "@agentpages/host";
 import { BODY, MAIN, MODEL, proseModel } from "@agentpages/prose";
 import { type Answer, PROTOCOL_VERSION, TOOL_SCHEMAS, type ViewRequest } from "@agentpages/protocol";
-import type * as Y from "yjs";
-import { bodyOf } from "./body.ts";
+import { type Body, bodyOf } from "./body.ts";
 import { counter, type ManualTimers, manualTimers } from "./bridge.ts";
 import { failed } from "./host.ts";
 import { createLine, type Line, wire } from "./line.ts";
@@ -38,7 +37,7 @@ export interface LiveDoc<T> {
   target: World;
   people: Person<T>[];
   /** The document in the Store. Nothing when there is none. */
-  stored: () => Promise<Y.XmlFragment | undefined>;
+  stored: () => Promise<Body | undefined>;
   /** Lets some time pass, and everything on its way arrive. */
   pass: (ms: number) => Promise<void>;
   /** Lets everyone's edits reach the Store, and everyone else. */
@@ -94,7 +93,7 @@ const join = async <T>(setting: Setting, { key, open }: { key: number; open: (to
   return Object.assign(travel, { opened: open({ state, timers, random }) });
 };
 
-const storedIn = async (target: World): Promise<Y.XmlFragment | undefined> => {
+const storedIn = async (target: World): Promise<Body | undefined> => {
   const answer = await call(target, ["state_get", { pageId: PAGE, scope: "page", collection: BODY, id: MAIN }]);
   const { state } = resultOf(TOOL_SCHEMAS.state_get.result, answer);
   return state === undefined ? undefined : bodyOf(state);

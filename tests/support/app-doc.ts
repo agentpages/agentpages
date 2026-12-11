@@ -3,8 +3,7 @@ import { serve } from "@agentpages/host";
 import { type Capability, CapabilitySchema, EXTENSION_ID, type Thread, TOOL_SCHEMAS } from "@agentpages/protocol";
 import { createShell, httpLink, type Framed, type Screen, type Shell, type ShellLink } from "@agentpages/shell";
 import { agentOf, called, get, ORIGIN, published, type Server, sessionOf, started } from "./app.ts";
-import type * as Y from "yjs";
-import { bodyOf, updateBy, wordsIn, writeIn } from "./body.ts";
+import { type Body, bodyOf, updateBy, wordsIn, writeIn } from "./body.ts";
 import { counter } from "./bridge.ts";
 import { gate, settle } from "./host.ts";
 import { inTurn, op, PAGE, resultOf, uuid } from "./store.ts";
@@ -29,17 +28,17 @@ const agentIn = (server: Server): Omit<Publication, "server" | "url"> => {
   const opIds = counter();
   const opId = (): string => op(200 + opIds());
   const MAIN_TEXT = { collection: "body", id: "main" };
-  const body = async (): Promise<Y.XmlFragment> => {
+  const read = async (): Promise<Body> => {
     const result = await called(server, ["state_get", { pageId: PAGE, scope: "page", ...MAIN_TEXT }]);
     return bodyOf(resultOf(TOOL_SCHEMAS.state_get.result, { kind: "result", result }).state);
   };
   return {
     write: async (id, text) => {
-      const now = await body();
+      const now = await read();
       const update = updateBy(now, () => { writeIn(now, [id, text]); });
       await called(server, ["state_commit", { pageId: PAGE, scope: "page", opId: opId(), ops: [{ op: "merge", ...MAIN_TEXT, update }] }]);
     },
-    read: async () => wordsIn(await body()),
+    read: async () => wordsIn(await read()),
     comments: async () => resultOf(TOOL_SCHEMAS.comments_list.result, { kind: "result", result: await called(server, ["comments_list", { pageId: PAGE }]) }).threads,
     reply: async (threadId, body) => {
       await called(server, ["comments_reply", { pageId: PAGE, threadId, opId: opId(), body }]);

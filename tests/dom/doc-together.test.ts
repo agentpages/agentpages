@@ -6,7 +6,9 @@ import { type LiveDoc, liveDoc, type Person, type Way } from "../support/live-do
 import { inTurn } from "../support/store.ts";
 
 /** The bytes of Node, which the Store of the test and its storage both use, in place of those of the DOM. */
-Object.assign(globalThis, { Uint8Array: Object.getPrototypeOf(Buffer) });
+const BYTES: unknown = Object.getPrototypeOf(Buffer);
+
+Object.assign(globalThis, { Uint8Array: BYTES });
 
 type Random = () => number;
 
@@ -37,7 +39,10 @@ const together = (people: number, random: Random): Promise<LiveDoc<Typist["opene
     },
   });
 
-const lettersIn = ({ opened }: Typist): Set<string> => new Set([...opened.view.state.doc.textContent].filter((letter) => letter >= "㐀"));
+/** The letters that were typed: each is another one, and none is of an alphabet. */
+const typedIn = (text: string): string[] => Array.from(text).filter((letter) => (letter.codePointAt(0) ?? 0) >= 0x34_00);
+
+const lettersIn = ({ opened }: Typist): Set<string> => new Set(typedIn(opened.view.state.doc.textContent));
 
 const pageOf = ({ opened }: Typist): string[] => page(opened).map((line) => line.replaceAll("|", ""));
 
@@ -63,8 +68,8 @@ const placeCaret = ({ opened: { view } }: Typist, random: Random): void => {
 const typeLetter = ({ typed, random }: Play, person: Typist): void => {
   placeCaret(person, random);
   const { view } = person.opened;
-  Array.from({ length: 1 + below(random, 3) }, () => {
-    const letter = String.fromCodePoint(0x34_00 + typed.size);
+  const word = Array.from({ length: 1 + below(random, 3) }, (_each, at) => String.fromCodePoint(0x34_00 + typed.size + at));
+  word.forEach((letter) => {
     typed.add(letter);
     view.dispatch(view.state.tr.insertText(letter));
   });
@@ -131,16 +136,23 @@ const played = async (seed: number): Promise<Play> => {
   return play;
 };
 
+/** What of a play should be there in the end and is not. */
+const lostIn = ({ typed, removed }: Play, person: Typist): string[] => {
+  const there = lettersIn(person);
+  return [...typed].filter((letter) => !removed.has(letter) && !there.has(letter));
+};
+
+const storedIn = async ({ doc }: Play): Promise<string[]> => [...new Set(typedIn((await doc.stored())?.toJSON() ?? ""))].toSorted();
+
 const SEEDS = Array.from({ length: 20 }, (_each, seed) => seed * 7919 + 3);
 
 test.each(SEEDS)("two people write one document over a bad network, and both have all of it (play %i)", async (seed) => {
-  const { doc, typed, removed } = await played(seed);
-  const [ann, ben] = doc.people;
-  if (ann === undefined || ben === undefined) throw new Error("Nobody came.");
-  const stored = [...((await doc.stored())?.toString() ?? "")].filter((letter) => letter >= "㐀");
+  const play = await played(seed);
+  const { people, reported } = play.doc;
+  const [pages, stored] = [people.map(pageOf), await storedIn(play)];
 
-  expect(pageOf(ann)).toStrictEqual(pageOf(ben));
-  expect([...lettersIn(ann)].toSorted()).toStrictEqual([...new Set(stored)].toSorted());
-  expect([...typed].filter((letter) => !removed.has(letter) && !lettersIn(ann).has(letter))).toStrictEqual([]);
-  expect(doc.reported).toStrictEqual([]);
+  expect(pages[0]).toStrictEqual(pages[1]);
+  expect(people.map((person) => [...lettersIn(person)].toSorted())).toStrictEqual([stored, stored]);
+  expect(people.flatMap((person) => lostIn(play, person))).toStrictEqual([]);
+  expect(reported).toStrictEqual([]);
 });

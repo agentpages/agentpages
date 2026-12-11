@@ -8,9 +8,12 @@ const PUBLISHING: [string, unknown][] = [
   ["pages_publish", { ...publishing({ page: 1, baseVersion: 0, op: 1 }), content: { kind: "type", typeId: "doc", typeVersion: 1 } }],
 ];
 
+const { state } = ADVERTISED;
+
+const CAPABILITY = { ...ADVERTISED, ...(state && { state: { ...state, models: [MODEL] } }) };
+
 test("[TYPES-1] [TYPES-9] a Store that has the model takes the type, and a page of it", async () => {
-  const capability = { ...ADVERTISED, ...(ADVERTISED.state && { state: { ...ADVERTISED.state, models: [MODEL] } }) };
-  const target = world({ ports: { models: new Map([[MODEL, proseModel]]) }, config: { capability } });
+  const target = world({ ports: { models: new Map([[MODEL, proseModel]]) }, config: { capability: CAPABILITY } });
   const errors = await inTurn(PUBLISHING, async (request) => errorOf(await call(target, request)));
 
   expect(errors).toStrictEqual([undefined, undefined]);

@@ -33,13 +33,15 @@ interface Line extends OutboxPorts {
 
 const NOTHING: Cancel = () => {};
 
+const isOnItsWay = ({ sent }: Line, update: Uint8Array): boolean => sent === update;
+
 const send = async (line: Line): Promise<void> => {
   if (line.stopped || line.sent !== undefined || line.waiting.length === 0) return;
   line.cancel();
   const update = Y.mergeUpdates(line.waiting);
   Object.assign(line, { waiting: [], sent: update, cancel: NOTHING });
   const outcome = await line.merge(update);
-  if (line.sent !== update) return;
+  if (!isOnItsWay(line, update)) return;
   line.sent = undefined;
   line.stopped = !outcome.ok;
   if (!outcome.ok) line.waiting.unshift(update);

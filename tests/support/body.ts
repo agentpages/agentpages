@@ -2,10 +2,13 @@ import { FRAGMENT } from "@agentpages/prose";
 import { fromBase64, toBase64 } from "@agentpages/protocol";
 import * as Y from "yjs";
 
+/** The text of a document. */
+export type Body = Y.XmlFragment;
+
 const isBlock = (block: unknown): block is Y.XmlElement => block instanceof Y.XmlElement;
 
 /** The text of a block. */
-export const wordsOf = (block: Y.XmlElement): string => block.toString().replaceAll(/<[^>]*>/gu, "");
+export const wordsOf = (block: Y.XmlElement): string => block.toJSON().replaceAll(/<[^>]*>/gu, "");
 
 /** The text of every block of a document. */
 export const linesIn = (body: Y.XmlFragment | null | undefined): string[] => body?.toArray().filter(isBlock).map(wordsOf) ?? [];
@@ -18,7 +21,7 @@ export const wordsIn = (body: Y.XmlFragment): Record<string, string> =>
 export const textAt = (body: Y.XmlFragment | null | undefined, at: number): Y.XmlText => {
   const block = body?.get(at);
   const text = isBlock(block) ? block.get(0) : undefined;
-  if (!(text instanceof Y.XmlText)) throw new Error(`Block ${at} has no text.`);
+  if (!(text instanceof Y.XmlText)) throw new TypeError(`Block ${at} has no text.`);
   return text;
 };
 

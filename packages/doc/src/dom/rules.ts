@@ -28,7 +28,7 @@ const turning = (pattern: RegExp, shapeOf: (typed: Typed) => Attrs): InputRule =
 
 /** A numbered list starts at the number typed, unless it goes on with the one above. */
 const numbered = ({ state, match: [typed], start }: Typed): Attrs => {
-  const number = Number.parseInt(typed, 10);
+  const number = Number(/\d+/u.exec(typed)?.[0]);
   const $start = state.doc.resolve(start);
   const above = state.doc.maybeChild($start.index(0) - 1);
   const goesOn = above !== null && isKind(above, "ordered") && depthOf(above) === depthOf($start.parent);

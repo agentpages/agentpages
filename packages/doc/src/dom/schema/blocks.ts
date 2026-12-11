@@ -2,6 +2,9 @@ import type { Kind } from "@agentpages/prose";
 import type { Attrs, Node } from "prosemirror-model";
 import type { EditorState, Transaction } from "prosemirror-state";
 
+/** The attributes of a block, to pass on. */
+export const attrsOf = ({ attrs }: Node): Record<string, unknown> => attrs;
+
 export const depthOf = ({ attrs }: Node): number => Number(attrs.depth);
 
 export const isKind = ({ attrs }: Node, ...kinds: Kind[]): boolean => kinds.some((kind) => kind === attrs.kind);

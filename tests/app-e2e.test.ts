@@ -25,12 +25,14 @@ test("a person opens the document an agent published, in the editor of its type"
   expect(tale.reported).toStrictEqual([]);
 });
 
+const hasAll = (tale: Story): boolean => isSaved(tale) && linesIn(tale.body).length === 3;
+
 test("a person types in one block while an agent writes, and both have both", async () => {
   const tale = await story();
   textAt(tale.body, 1).insert(4, " of the person");
   await tale.write("a1", "Alpha of the agent");
   await tale.write("a3", "Gamma");
-  await tale.until(() => isSaved(tale) && linesIn(tale.body).length === 3);
+  await tale.until(() => hasAll(tale));
 
   expect(linesIn(tale.body)).toStrictEqual(["Alpha of the agent", "Beta of the person", "Gamma"]);
   await expect(tale.read()).resolves.toStrictEqual({ a1: "Alpha of the agent", a2: "Beta of the person", a3: "Gamma" });

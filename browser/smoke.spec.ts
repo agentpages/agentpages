@@ -125,8 +125,8 @@ test("what a person copied from a web page is pasted as blocks, without a link t
     "bullet: Inner < 1",
     "bullet: Two",
   ]);
-  expect((await doc.body()).toString()).toContain("https://example.com/");
-  expect((await doc.body()).toString()).not.toContain("javascript");
+  expect((await doc.body()).toJSON()).toContain("https://example.com/");
+  expect((await doc.body()).toJSON()).not.toContain("javascript");
   await expect(editor.locator("a")).toHaveText(["the site"]);
 });
 

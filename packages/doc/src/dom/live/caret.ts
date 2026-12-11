@@ -7,7 +7,8 @@ type Binding = SyncPluginState["binding"];
 /** Where a letter is now, unless the block it was in is gone. */
 const placeOf = ({ doc, type, mapping }: Binding, position: Y.RelativePosition): number | null => {
   const found = Y.createAbsolutePositionFromRelativePosition(position, doc);
-  if (found === null || !(found.type instanceof Y.XmlText) || found.type._item?.deleted !== false) return null;
+  const block = found?.type instanceof Y.XmlText ? found.type.parent : null;
+  if (!(block instanceof Y.XmlElement) || !type.toArray().includes(block)) return null;
   return relativePositionToAbsolutePosition(doc, type, position, mapping);
 };
 

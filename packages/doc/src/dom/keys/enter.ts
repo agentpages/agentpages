@@ -1,6 +1,6 @@
 import type { Attrs, Node, ResolvedPos } from "prosemirror-model";
 import { NodeSelection, TextSelection, type Transaction } from "prosemirror-state";
-import { depthOf, isCode, isHolder, isItem, isParagraph, reshape, selectedBlock, shape } from "../schema/blocks.js";
+import { attrsOf, depthOf, isCode, isHolder, isItem, isParagraph, reshape, selectedBlock, shape } from "../schema/blocks.js";
 import { schema } from "../schema/schema.js";
 import type { Edit } from "./edits.js";
 
@@ -9,7 +9,7 @@ const { textblock } = schema.nodes;
 /** What the block after or before another one is: lists and quotes go on. */
 const likeness = (block: Node): Attrs => ({
   ...shape("paragraph"),
-  ...(isHolder(block) ? { kind: block.attrs.kind } : {}),
+  ...(isHolder(block) ? { kind: attrsOf(block).kind } : {}),
   id: null,
   depth: depthOf(block),
 });

@@ -1,23 +1,18 @@
-import type { Live, LiveFollower, Outcome, State } from "@agentpages/client";
-import type { Commit } from "@agentpages/protocol";
+import type { LiveFollower } from "@agentpages/client";
 import { type DocEditor, mountDocEditor } from "@agentpages/doc";
-import { FRAGMENT, schema } from "@agentpages/prose";
-import { prosemirrorJSONToYXmlFragment } from "@tiptap/y-tiptap";
+import { FRAGMENT } from "@agentpages/prose";
 import type { Node } from "prosemirror-model";
 import { AllSelection, NodeSelection, type Selection, TextSelection } from "prosemirror-state";
 import { onTestFinished } from "vitest";
 import * as Y from "yjs";
+import { linesIn } from "./body.ts";
 import { type ManualTimers, manualTimers } from "./bridge.ts";
+import { accepted, fakeLive, refusedWith, type Sent } from "./fake-live.ts";
+import { CURSOR, KINDS, type Line, lineOf, write } from "./written.ts";
 
 const NO_RECT = { top: 0, bottom: 0, left: 0, right: 0 };
 
 Object.assign(Range.prototype, { getClientRects: () => [], getBoundingClientRect: () => NO_RECT });
-
-/** What the editor asked the Store to merge, and how the Store answered. */
-export interface Sent {
-  update: Uint8Array;
-  answer: (outcome: Outcome<Commit>) => Promise<void>;
-}
 
 /** An editor whose Store is the test. */
 export interface Editor extends DocEditor {
@@ -31,54 +26,17 @@ export interface Editor extends DocEditor {
   asked: () => number;
 }
 
-interface FakeLive {
-  live: Live;
-  sent: Sent[];
-  followers: LiveFollower[];
-}
-
-const fakeLive = (): FakeLive => {
-  const [sent, followers]: [Sent[], LiveFollower[]] = [[], []];
-  const refuse = (): Promise<never> => Promise.reject(new Error("An editor reads no history."));
-  const live: Live = {
-    follow: (to) => {
-      followers.push(to);
-      return () => {};
-    },
-    merge: (update) =>
-      new Promise((resolve) => {
-        sent.push({
-          update,
-          answer: async (outcome) => {
-            resolve(outcome);
-            await Promise.resolve();
-            await Promise.resolve();
-          },
-        });
-      }),
-    history: refuse,
-    at: refuse,
-  };
-  return { live, sent, followers };
-};
-
-const refusing = (): never => {
-  throw new Error("An editor only uses its live document.");
-};
-
-const stateWith = (live: Live): State => ({ get: refusing, list: refusing, commit: refusing, watchUnsent: refusing, follow: refusing, live: () => live });
-
 /** An editor that has read nothing yet. */
 export const mounted = (): Editor => {
   const element = document.createElement("main");
   document.body.append(element);
-  const [timers, { live, sent, followers }] = [manualTimers(), fakeLive()];
+  const [timers, { state, sent, followers }] = [manualTimers(), fakeLive()];
   let drawn = 0;
   const random = (): number => {
     drawn = (drawn * 48_271 + 11) % 2_147_483_647;
     return drawn / 2_147_483_647;
   };
-  const editor = mountDocEditor(element, { state: stateWith(live), timers, random });
+  const editor = mountDocEditor(element, { state, timers, random });
   onTestFinished(() => {
     editor.close();
     element.remove();
@@ -96,51 +54,6 @@ export const box = ({ element }: Pick<Editor, "element">): HTMLElement => {
   const found = element.querySelector<HTMLElement>(".ProseMirror");
   if (found === null) throw new Error("There is no editor.");
   return found;
-};
-
-const CURSOR = /\|/gu;
-
-/** The attributes of a block, by how its line begins. */
-const KINDS: [string, Record<string, unknown>][] = [
-  ...[6, 5, 4, 3, 2, 1].map((level): [string, Record<string, unknown>] => [`${"#".repeat(level)} `, { kind: "heading", level }]),
-  ["- ", { kind: "bullet" }],
-  ["1. ", { kind: "ordered" }],
-  ["[ ] ", { kind: "check" }],
-  ["[x] ", { kind: "check", checked: true }],
-  ["> ", { kind: "quote" }],
-  ["$ ", { kind: "code" }],
-  ["---", { kind: "divider" }],
-  ["::", { kind: "pending" }],
-  ["", { kind: "paragraph" }],
-];
-
-interface Line {
-  depth: number;
-  attrs: Record<string, unknown>;
-  text: string;
-}
-
-const lineOf = (line: string): Line => {
-  const trimmed = line.trimStart();
-  const [start, attrs] = KINDS.find(([begin]) => trimmed.startsWith(begin)) ?? ["", {}];
-  return { depth: (line.length - trimmed.length) / 2, attrs, text: trimmed.slice(start.length).replaceAll("\\n", "\n").replaceAll("\\t", "\t") };
-};
-
-/** A block as another editor has it. */
-const blockOf = ({ depth, attrs, text }: Line, at: number): object => {
-  const letters = text.replaceAll(CURSOR, "");
-  const place = { id: `b${at + 1}`, depth };
-  if (attrs.kind === "divider") return { type: "divider", attrs: place };
-  if (attrs.kind === "pending") return { type: "pending", attrs: { ...place, intent: text } };
-  return { type: "textblock", attrs: { ...place, ...attrs }, content: letters === "" ? [] : [{ type: "text", text: letters }] };
-};
-
-/** Writes blocks into a live document, each text with its one `XmlText`. */
-export const write = (body: Y.XmlFragment, lines: string[]): void => {
-  prosemirrorJSONToYXmlFragment(schema, { type: "doc", content: lines.map(lineOf).map(blockOf) }, body);
-  body.toArray().forEach((block) => {
-    if (block instanceof Y.XmlElement && block.nodeName === "textblock" && block.length === 0) block.insert(0, [new Y.XmlText()]);
-  });
 };
 
 export const before = (doc: Node, at: number): number => doc.children.slice(0, at).reduce((pos, { nodeSize }) => pos + nodeSize, 0);
@@ -195,7 +108,7 @@ export const editing = (written: string[]): Editor => {
 };
 
 const startOf = ({ type, attrs }: Node): string => {
-  const kind = type.name === "textblock" ? attrs.kind : type.name;
+  const kind: unknown = type.name === "textblock" ? attrs.kind : type.name;
   return KINDS.find(([, data]) => data.kind === kind && (data.level ?? 1) === (attrs.level ?? 1) && (data.checked ?? false) === (attrs.checked ?? false))?.[0] ?? "?";
 };
 
@@ -214,7 +127,7 @@ export const page = ({ view }: Pick<Editor, "view">): string[] => {
 
 /** The text of a block with its styles. */
 export const spansOf = ({ view }: Editor, at: number): unknown[] =>
-  view.state.doc.child(at).children.map(({ text, marks }) => [text, ...marks.map(({ type, attrs }) => attrs.href ?? type.name)]);
+  view.state.doc.child(at).children.map(({ text, marks }): unknown[] => [text].concat(marks.map(({ type, attrs }) => String(attrs.href ?? type.name))));
 
 export const attrsOf = ({ view }: Editor, at: number): Record<string, unknown> => view.state.doc.child(at).attrs;
 
@@ -226,10 +139,8 @@ export const savedIn = (editor: Editor): string => {
   editor.sent.forEach(({ update }) => {
     Y.applyUpdate(editor.stored, update);
   });
-  return editor.stored.getXmlFragment(FRAGMENT).toArray().map((block) => block.toString().replaceAll(/<[^>]*>/gu, "")).join("\n");
+  return linesIn(editor.stored.getXmlFragment(FRAGMENT)).join("\n");
 };
-
-export const OK: Outcome<Commit> = { ok: true, value: { seq: 1, at: "2026-01-01T00:00:00Z", by: { kind: "agent" }, opId: "op", changes: [] } };
 
 /** Presses a key: `Enter`, `Shift-Tab`, `Ctrl-b`. Returns whether the editor did something about it. */
 export const press = (editor: Pick<Editor, "element">, name: string): boolean => {
@@ -282,3 +193,14 @@ export const copied = (editor: Editor): string => {
 
 /** What the person is told. */
 export const told = ({ element }: Editor): string | null | undefined => element.querySelector("[role=status]")?.textContent;
+
+/** The Store takes the last save. */
+export const answered = async ({ sent }: Editor): Promise<void> => {
+  await sent.at(-1)?.answer(accepted);
+};
+
+/** Saves, and the Store refuses. */
+export const refused = async (editor: Editor, error: "InvalidParams" | "LimitExceeded" | "Forbidden"): Promise<void> => {
+  editor.flush();
+  await editor.sent.at(-1)?.answer(refusedWith(error));
+};

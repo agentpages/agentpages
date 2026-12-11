@@ -60,5 +60,5 @@ export const proseModel: Model = {
     });
   },
   edit: () => refuse("No edits yet."),
-  read: ({ parts }) => ({ ok: true, value: fold(parts).getXmlFragment(FRAGMENT).toString() }),
+  read: ({ parts }) => ({ ok: true, value: fold(parts).getXmlFragment(FRAGMENT).toJSON() }),
 };

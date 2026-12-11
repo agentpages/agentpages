@@ -18,7 +18,7 @@ const loading = (): View => {
     element.remove();
   });
   const made = bench();
-  return { ...made, element, mounting: mountDocView(element, made.ports) };
+  return { ...made, element, mounting: mountDocView(element, { ...made.ports, random: Math.random }) };
 };
 
 const loaded = async (capability: HostCapability): Promise<View> => {
