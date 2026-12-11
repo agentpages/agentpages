@@ -6,7 +6,7 @@ import type { Range } from "../edit/change.js";
 import { idOf } from "../model/places.js";
 import { schema } from "../model/schema.js";
 import { attributesOf, blockIn, elementOf, setAttribute, valuesOf } from "./blocks.js";
-import { fragmentOf } from "./fold.js";
+import { elementsIn, fragmentOf } from "./fold.js";
 
 /** One text of a block, and which of the block's letters it holds. */
 interface Part extends Range {
@@ -57,7 +57,7 @@ const rewordedIn = (element: Y.XmlElement, [was, now]: [string, string]): void =
         text.delete(letters.at, letters.length);
       },
     });
-    if (come !== "") insertLetters(element, { at, letters: come });
+    insertLetters(element, { at, letters: come });
   }
 };
 
@@ -82,11 +82,11 @@ const attributesIn = (element: Y.XmlElement, [was, now]: [Node, Node]): void => 
 };
 
 /** Makes a block another one. What both have stays the same to Yjs, letter by letter. */
-const blockWritten = (element: Y.XmlElement, [was, now]: [Node, Node]): void => {
+const blockWritten = (element: Y.XmlElement, now: Node): void => {
+  const was = blockIn(element);
   attributesIn(element, [was, now]);
-  if (!now.isTextblock) return;
   rewordedIn(element, [was.textContent, now.textContent]);
-  if (!blockIn(element).eq(now)) styledIn(element, now);
+  styledIn(element, now);
 };
 
 /** Blocks are the same when they have one id. One of another type is another element to Yjs. */
@@ -95,20 +95,16 @@ const keyOf = (node: Node): string => `${node.type.name} ${idOf(node)}`;
 /** Writes what is different in a document into Yjs, so that whatever is the same merges with what others do. */
 export const written = (yjs: Y.Doc, [was, now]: [Node, Node]): void => {
   const fragment = fragmentOf(yjs);
-  let [from, at] = [0, 0];
+  let at = 0;
   for (const { count, added, removed } of diffArrays(was.children.map(keyOf), now.children.map(keyOf))) {
-    const nodes = now.children.slice(at, at + count);
-    if (removed) fragment.delete(at, count);
-    else if (added) fragment.insert(at, nodes.map(elementOf));
-    else keptIn(fragment.slice(at, at + count), [was.children.slice(from, from + count), nodes]);
-    from += added ? 0 : count;
-    at += removed ? 0 : count;
+    if (removed) {
+      fragment.delete(at, count);
+    } else {
+      if (added) fragment.insert(at, now.children.slice(at, at + count).map(elementOf));
+      at += count;
+    }
   }
-};
-
-const keptIn = (elements: ReturnType<Y.XmlFragment["toArray"]>, [was, now]: [Node[], Node[]]): void => {
-  elements.forEach((element, at) => {
-    const [before, after] = [was[at], now[at]];
-    if (element instanceof Y.XmlElement && before && after) blockWritten(element, [before, after]);
+  elementsIn(yjs).forEach((element, index) => {
+    blockWritten(element, now.child(index));
   });
 };

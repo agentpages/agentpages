@@ -185,6 +185,21 @@ test("[PROSE-15] an edit changes the style and the kind of a block in place", ()
   expect(readText(document)).not.toContain("**");
 });
 
+test("[PROSE-15] an edit that adds and removes blocks rewords the one between them, and leaves the letters of the rest", () => {
+  const document = writtenAs("one\n\ntwo\n\nthree\n\nfour\n\n---");
+  const before = [2, 3].map((block) => letterIds(document, block));
+  editedIn(
+    document,
+    { op: "insert", at: { root: true }, side: "start", content: { markdown: "new\n\nnewer" } },
+    { op: "delete", target: { find: "one" } },
+    { op: "insert", at: { find: "three" }, side: "after", content: { text: " and more" } },
+    { op: "insert", at: { root: true }, side: "end", content: { markdown: "last" } },
+  );
+
+  expect(blocksOf(document)).toStrictEqual(["new", "newer", "two", "three and more", "four", "---", "last"]);
+  expect([letterIds(document, 3).slice(0, 5), letterIds(document, 4)]).toStrictEqual(before);
+});
+
 test("[PROSE-15] an edit of a block that Yjs holds in several texts, or in none, finds the right letters", () => {
   const document = writtenAs("first\n\nlast");
   mergedInto(

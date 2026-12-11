@@ -3,11 +3,11 @@ import type { Node } from "prosemirror-model";
 import { Transform } from "prosemirror-transform";
 import * as Y from "yjs";
 import { type Random, repairIds } from "../model/ids.js";
-import { lettersOf, textblock } from "../model/places.js";
+import { idOf, lettersOf, textblock } from "../model/places.js";
 import { cut } from "../model/text.js";
 import { elementOf } from "./blocks.js";
 import { clientOf, randomFrom } from "./digest.js";
-import { documentIn, fragmentOf } from "./fold.js";
+import { documentIn, elementsIn, fragmentOf } from "./fold.js";
 
 const SHOWN = 80;
 
@@ -36,11 +36,9 @@ const mended = (doc: Node, { lost, random }: { lost: string[]; random: Random })
 export const repaired = (yjs: Y.Doc, { document, lost }: { document: LiveDocument; lost: string[] }): string[] => {
   const was = documentIn(yjs);
   const now = mended(was, { lost, random: randomIn(yjs, document) });
-  const elements = fragmentOf(yjs).toArray();
-  const renamed = elements.flatMap((element, at) => {
-    const id: unknown = now.child(at).attrs.id;
-    return element instanceof Y.XmlElement && id !== was.child(at).attrs.id ? [{ element, id: String(id) }] : [];
-  });
+  const renamed = elementsIn(yjs)
+    .map((element, at) => ({ element, before: idOf(was.child(at)), id: idOf(now.child(at)) }))
+    .filter(({ before, id }) => id !== before);
   writing(yjs, [
     document,
     () => {

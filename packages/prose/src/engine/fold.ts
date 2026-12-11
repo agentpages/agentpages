@@ -16,20 +16,22 @@ export const folded = (parts: readonly Uint8Array[]): Y.Doc => {
   return yjs;
 };
 
-const blockOf = (found: Y.XmlElement | Y.XmlText | Y.XmlHook): Node => {
-  if (found instanceof Y.XmlElement) return blockIn(found);
+const asElement = (found: Y.XmlElement | Y.XmlText | Y.XmlHook): Y.XmlElement => {
+  if (found instanceof Y.XmlElement) return found;
   throw new Unreadable("A document has no text outside a block.");
 };
+
+/** The elements of the blocks of a document, in their order. */
+export const elementsIn = (yjs: Y.Doc): Y.XmlElement[] => fragmentOf(yjs).toArray().map(asElement);
 
 /**
  * The document that Yjs holds, a block for each element. It changes nothing: what cannot be read is an error, and
  * never removed. A merge of two documents can always be read, for every block is valid beside any other.
  */
 export const documentIn = (yjs: Y.Doc): Node => {
-  const elements = fragmentOf(yjs).toArray();
+  const doc = schema.node("doc", null, elementsIn(yjs).map(blockIn));
   const stray = [...yjs.share.keys()].find((root) => root !== FRAGMENT);
   if (stray !== undefined) throw new Unreadable(`A document has no root ${stray}.`);
-  const doc = schema.node("doc", null, elements.map(blockOf));
   doc.check();
   return doc;
 };
