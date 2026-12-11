@@ -10,7 +10,7 @@ const words = (description: string): Raw<string> => described(v.string(), descri
 
 const QuoteSchema: Raw<DocQuote> = closed({
   find: words("Words of one block, quoted as they are. Case, spacing and quotation marks may differ."),
-  nth: v.exactOptional(described(v.pipe(v.number(), v.integer()), "Which of them, from 1, when the words are there more than once.")),
+  nth: v.exactOptional(described(CountSchema, "Which of them, from 1, when the words are there more than once.")),
   within: v.exactOptional(words("The id of the block, or of the heading of the section, to look in.")),
 });
 

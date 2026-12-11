@@ -40,7 +40,7 @@ export interface LiveFollower {
   current(current: boolean): void;
 }
 
-/** One live document of the page scope (section 4.1). */
+/** One live document of the page scope (section 4.2). */
 export interface LiveHandle {
   /** Reads the document, then follows its updates until cancelled. */
   follow(to: LiveFollower): Cancel;

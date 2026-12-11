@@ -25,11 +25,11 @@ test.each<[string, DocOp, string[]]>([
   ["out of an item", move(["a2"], { at: { blocks: ["a1"] }, side: "after" }), ["a0 # A", "a1 - b", "a2 - c", "a3 - d", "a4 e"]],
   ["to the start", move(["a3", "a2"], { at: { root: true }, side: "start" }), ["a2   - c", "a3 - d", "a0 # A", "a1 - b", "a4 e"]],
   ["to the end", move(["a0"], { at: { root: true }, side: "end" }), ["a1 - b", "a2   - c", "a3 - d", "a4 e", "a0 # A"]],
-])("[PROSE-30] blocks move %s, with their ids and what they hold", (...[, op, shape]) => {
+])("[PROSE-20] blocks move %s, with their ids and what they hold", (...[, op, shape]) => {
   expect(Object.entries(after(LIST, op)).map(([id, line]) => `${id} ${line}`)).toStrictEqual(shape);
 });
 
-test("[PROSE-30] blocks do not move into themselves", () => {
+test("[PROSE-20] blocks do not move into themselves", () => {
   expect(refused(LIST, move(["a1"], { at: { blocks: ["a2"] }, side: "after" }))).toMatchObject({ code: "wrong_target", error: "InvalidParams" });
   expect(refused(LIST, move(["a1"], { at: { blocks: ["a3"] }, side: "after" }), { op: "replace", target: { find: "c" }, content: { text: "x" } })).toMatchObject({ code: "overlap" });
 });
@@ -43,11 +43,11 @@ test.each<[string, Omit<Extract<DocOp, { op: "set" }>, "op" | "target">, string]
   ["a number that is too high", { start: 9_999_999 }, "1(999999). e"],
   ["code", { language: "ts" }, "``` ts e".replace("``` ", "```")],
   ["a toggle", { kind: "toggle" }, "v e"],
-])("[PROSE-30] a block becomes %s and keeps its id", (...[, attrs, shape]) => {
+])("[PROSE-20] a block becomes %s and keeps its id", (...[, attrs, shape]) => {
   expect(after(LIST, { op: "set", target: { find: "e" }, ...attrs })).toMatchObject({ a4: shape });
 });
 
-test("[PROSE-30] a kind leaves nothing of the one before, and one attribute leaves the rest", () => {
+test("[PROSE-20] a kind leaves nothing of the one before, and one attribute leaves the rest", () => {
   const doc = docFrom("### a\n\n- [x] b\n\n3. c\n\n```ts\nd\n```");
   const plain = done(doc, { op: "set", target: { blocks: ["a0", "a1", "a2", "a3"] }, kind: "paragraph" }).doc;
   const aligned = done(doc, { op: "set", target: { blocks: ["a0"] }, align: "center" }).doc;
@@ -59,11 +59,11 @@ test("[PROSE-30] a kind leaves nothing of the one before, and one attribute leav
   expect(done(aligned, { op: "set", target: { blocks: ["a0"] }, align: "left" }).doc.eq(doc)).toBe(true);
 });
 
-test("[PROSE-30] only the first of some blocks starts a list at a number", () => {
+test("[PROSE-20] only the first of some blocks starts a list at a number", () => {
   expect(shapes(done(docFrom("a\n\nb"), { op: "set", target: { blocks: ["a1", "a0"] }, kind: "ordered", start: 3 }).doc)).toStrictEqual(["1(3). a", "1. b"]);
 });
 
-test("[PROSE-30] the look of a document is set on all of it, and read on its first line", () => {
+test("[PROSE-20] the look of a document is set on all of it, and read on its first line", () => {
   const { doc, text, notices } = done(LIST, { op: "set", target: { root: true }, font: "serif", width: "wide" });
 
   expect(text).toMatch(/^@root [0-9a-f]{8} font=serif width=wide$/u);
@@ -91,7 +91,7 @@ test("[PROSE-11] a divider has no kind, and no words to join", () => {
 
 const spans = (doc: Node, ...ops: DocOp[]): string[] => done(doc, ...ops).doc.children.map(shapeOf);
 
-test("[PROSE-31] words are styled, and more than one way", () => {
+test("[PROSE-21] words are styled, and more than one way", () => {
   const doc = docFrom("one two three");
 
   expect(spans(doc, { op: "format", target: { find: "two" }, bold: true, underline: true, highlight: "green", color: "red" })).toStrictEqual(["one  two:underline,highlight=green,color=red,bold  three"]);
@@ -100,27 +100,27 @@ test("[PROSE-31] words are styled, and more than one way", () => {
   expect(spans(doc, { op: "format", target: { find: "one" }, highlight: "blue" }, { op: "format", target: { find: "one" }, highlight: "gray" })).toStrictEqual(["one:highlight=gray  two three"]);
 });
 
-test("[PROSE-31] a style goes when it is false, and a style that is not named stays", () => {
+test("[PROSE-21] a style goes when it is false, and a style that is not named stays", () => {
   const doc = docFrom("<u>**one**</u> <mark>two</mark> <font color=\"red\">three</font> [four](https://a.io)");
 
   expect(spans(doc, { op: "format", target: { root: true }, bold: false, highlight: false, color: false, link: false })).toStrictEqual(["one:underline  two three four"]);
 });
 
-test("[PROSE-31] a link is added, changed and refused", () => {
+test("[PROSE-21] a link is added, changed and refused", () => {
   const doc = docFrom("a [b](https://a.io)");
 
   expect(spans(doc, { op: "format", target: { find: "b" }, link: "https://c.io" })).toStrictEqual(["a  b:https://c.io"]);
   expect(refused(doc, { op: "format", target: { find: "a" }, link: "javascript:alert(1)" })).toMatchObject({ code: "bad_link", error: "InvalidParams" });
 });
 
-test("[PROSE-31] code has no style", () => {
+test("[PROSE-21] code has no style", () => {
   const doc = docFrom("```\na b\n```\n\na");
 
   expect(spans(doc, { op: "format", target: { root: true }, bold: true })).toStrictEqual(["``` a b", "a:bold"]);
   expect(done(doc, { op: "format", target: { find: "a b" }, bold: true }).notices).toStrictEqual(["Nothing changed."]);
 });
 
-test("[PROSE-30] a block is split after some words, and joined again", () => {
+test("[PROSE-20] a block is split after some words, and joined again", () => {
   const doc = docFrom("- [x] one **two** three\n  - under");
   const split = done(doc, { op: "split", target: { find: "two" } }).doc;
   const [first = "", second = ""] = idsIn(split);
@@ -130,7 +130,7 @@ test("[PROSE-30] a block is split after some words, and joined again", () => {
   expect(done(split, { op: "join", target: { blocks: [second, first] } }).doc.eq(doc)).toBe(true);
 });
 
-test("[PROSE-30] joined blocks have a space between words, and code a new line", () => {
+test("[PROSE-20] joined blocks have a space between words, and code a new line", () => {
   expect(spans(docFrom("a\n\nb\n\nc"), { op: "join", target: { blocks: ["a0", "a1", "a2"] } })).toStrictEqual(["a b c"]);
   expect(spans(docFrom("```\na\n```\n\nb"), { op: "join", target: { blocks: ["a0", "a1"] } })).toStrictEqual(["``` a|b"]);
   expect(refused(docFrom("a\n\nb\n\nc"), { op: "join", target: { blocks: ["a0", "a2"] } })).toMatchObject({ code: "blocks_apart" });
@@ -143,7 +143,7 @@ const noted = (): Node => done(docFrom(""), { op: "insert", at: { root: true }, 
 
 const readOf = (doc: Node): string => textOf(doc, { kind: "document" }).split("\n").filter((line) => !line.startsWith("@")).join("\n");
 
-test("[PROSE-32] footnotes get ids, which their numbers name", () => {
+test("[PROSE-22] footnotes get ids, which their numbers name", () => {
   const doc = noted();
   const [, , first, second] = idsIn(doc);
 
@@ -152,14 +152,14 @@ test("[PROSE-32] footnotes get ids, which their numbers name", () => {
   expect(textOf(doc, { kind: "search", text: "one. two" })).toMatch(/^nth 1 @/u);
 });
 
-test("[PROSE-32] a footnote added in the middle goes to the end, and text added at the end goes before it", () => {
+test("[PROSE-22] a footnote added in the middle goes to the end, and text added at the end goes before it", () => {
   const { doc } = done(noted(), { op: "insert", at: { find: "end" }, side: "after", content: { markdown: "[^x]\n\n[^x]: Third" } }, { op: "insert", at: { root: true }, side: "end", content: { markdown: "last" } });
   const ids = idsIn(doc);
 
   expect(readOf(doc)).toBe(`One[^${ids[3]}]. Two[^${ids[4]}].\nend[^${ids[5]}]\nlast\n[^${ids[3]}]: First *note*\n[^${ids[4]}]: Second\n[^${ids[5]}]: Third`);
 });
 
-test("[PROSE-32] a footnote and its number go together", () => {
+test("[PROSE-22] a footnote and its number go together", () => {
   const doc = noted();
   const [, , first = ""] = idsIn(doc);
   const byNote = done(doc, { op: "delete", target: { blocks: [first] }, force: true });
@@ -171,7 +171,7 @@ test("[PROSE-32] a footnote and its number go together", () => {
   expect(byNumber.notices).toStrictEqual(['Footnote "First note" went with its number.']);
 });
 
-test("[PROSE-32] new words keep the number of a footnote, and Markdown keeps it by its name", () => {
+test("[PROSE-22] new words keep the number of a footnote, and Markdown keeps it by its name", () => {
   const doc = noted();
   const [, , first = ""] = idsIn(doc);
 
@@ -179,14 +179,14 @@ test("[PROSE-32] new words keep the number of a footnote, and Markdown keeps it 
   expect(readOf(done(doc, { op: "replace", target: { find: "One." }, content: { markdown: `Uno[^${first}]!` } }).doc)).toContain(`Uno[^${first}]! Two`);
 });
 
-test("[PROSE-32] a number without a footnote is plain text", () => {
+test("[PROSE-22] a number without a footnote is plain text", () => {
   const { doc, notices } = done(docFrom("a"), { op: "insert", at: { root: true }, side: "end", content: { markdown: "b[^abcde]" } });
 
   expect(shapes(doc)).toStrictEqual(["a", "b[^abcde]"]);
   expect(notices).toStrictEqual(["There is no footnote abcde, so [^abcde] is plain text."]);
 });
 
-test("[PROSE-31] a link to a heading by its words is one by its id, and one that leads nowhere has a notice", () => {
+test("[PROSE-21] a link to a heading by its words is one by its id, and one that leads nowhere has a notice", () => {
   const { doc, notices } = done(docFrom("a"), { op: "insert", at: { root: true }, side: "end", content: { markdown: "## The big Risks!\n\n[see](#the-big-risks) [x](#none)" } });
   const [, heading] = idsIn(doc);
 
@@ -213,7 +213,7 @@ test.each([["<u>a"], ["a</u>"], ['<mark color="mauve">a</mark>'], ["<details>\n\
   expect(docFrom(markdown).textContent.replaceAll(/\s/gu, "")).toBe(markdown.replaceAll(/\s/gu, ""));
 });
 
-test("[PROSE-30] the look of a document is written into Yjs, and goes back with a revision", () => {
+test("[PROSE-20] the look of a document is written into Yjs, and goes back with a revision", () => {
   const document = writtenAs("a");
   const then = [...document.parts];
   editedIn(document, { op: "set", target: { root: true }, font: "serif", width: "wide" });

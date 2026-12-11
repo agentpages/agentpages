@@ -79,13 +79,24 @@ const writtenHits = (blocks: readonly Block[], quote: string): Hit[] => {
   return words === "" ? [] : hitsIn(among, { spansIn: loosely(words), isMarkdown: true });
 };
 
-/** Where a quote is: as it is, or else but for case, spaces and quotation marks, or else without its Markdown. */
+const WITHIN_A_WORD = /^[\p{L}\p{N}_]{2}$/u;
+
+/** Whether a hit starts and ends no word in its middle. */
+const isWhole = ({ block, from, to }: Hit): boolean => {
+  const { textContent } = block.node;
+  return [from, to].map((at) => at - block.pos - 1).every((at) => !WITHIN_A_WORD.test(textContent.slice(Math.max(0, at - 1), at + 1)));
+};
+
+/**
+ * Where a quote is: as it is, or else but for case, spaces and quotation marks, or else without its Markdown. Whole
+ * words win from parts of words.
+ */
 export const find = (blocks: readonly Block[], quote: string): Hit[] => {
   if (quote.trim() === "") return [];
   const exact = hitsIn(blocks, { spansIn: exactly(quote), isMarkdown: false });
-  if (exact.length > 0) return exact;
   const loose = hitsIn(blocks, { spansIn: loosely(quote), isMarkdown: false });
-  return loose.length > 0 ? loose : writtenHits(blocks, quote);
+  const found = [exact.filter(isWhole), loose.filter(isWhole), exact, loose].find((hits) => hits.length > 0);
+  return found ?? writtenHits(blocks, quote);
 };
 
 /** The pending block whose plan a quote is of. */

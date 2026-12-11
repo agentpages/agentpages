@@ -12,7 +12,7 @@ import { ADVERTISED, call, declaring, HTML, inTurn, PAGE, publishing, resultOf, 
 const CAPABILITY = {
   ...ADVERTISED,
   limits: { ...ADVERTISED.limits, maxSchemaBytes: 100_000, syncIntervalMs: 1000 },
-  state: { maxDocumentBytes: 1024, maxUpdateBytes: 100_000, maxLiveBytes: 1_000_000, maxOpsPerCommit: 10, maxTreeDepth: 4, liveChanges: true, models: [PROSE] },
+  state: { maxDocumentBytes: 1024, maxUpdateBytes: 100_000, maxLiveBytes: 1_000_000, maxOpsPerCommit: 10, liveChanges: true, models: [PROSE] },
 };
 
 /**

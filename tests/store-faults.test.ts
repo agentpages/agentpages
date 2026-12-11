@@ -1,6 +1,6 @@
 import type { Answer } from "@agentpages/protocol";
 import { expect, test } from "vitest";
-import { ALICE, ask, BASE_URL, call, callEach, COMMIT, committed, committing, declaring, errorOf, node, op, PAGE, PUBLISHED, publishing, put, remove, saved, TREE_PAGE, TYPED_PAGE, uuid, world, type World } from "./support/store.ts";
+import { ALICE, ask, BASE_URL, call, callEach, COMMIT, committed, committing, declaring, errorOf, op, PAGE, PUBLISHED, publishing, put, saved, TYPED_PAGE, uuid, world, type World } from "./support/store.ts";
 import { editing, LIVE_PAGE, merge, REMOVE } from "./support/texts.ts";
 
 interface Scenario {
@@ -17,12 +17,6 @@ type Request = [string, unknown];
 const SHARED: Request[] = [PUBLISHED, ["pages_set_access", { opId: op(9), pageId: PAGE, access: "link-write" }]];
 
 const TYPED_COMMIT: Scenario = { tool: "state_commit", before: TYPED_PAGE, input: committed(2, [put("a")])[1] };
-
-/** Two trees: a chain of three tasks, and a task under another. */
-const GROWN: Request[] = [...TREE_PAGE, committed(3, [node("a", null), node("b", "a"), node("c", "b"), node("d", null), node("e", "d")])];
-
-/** A commit that deletes one tree with its descendants and puts a task into the other. */
-const TREE_COMMIT: Scenario = { tool: "state_commit", before: GROWN, input: committed(2, [remove("a"), node("f", "e")])[1] };
 
 const TEXT: Request[] = [...LIVE_PAGE, committed(3, [merge("a=h", "b=i")])];
 
@@ -47,7 +41,6 @@ const SCENARIOS: Scenario[] = [
   { tool: "state_commit", before: [PUBLISHED], input: committed(2, [put("a")])[1] },
   { tool: "state_commit", before: [PUBLISHED, committed(3, [put("a"), put("b")])], input: committed(2, [{ op: "delete", collection: "tasks", id: "a" }, put("b", { n: 2 })])[1] },
   TYPED_COMMIT,
-  TREE_COMMIT,
   LIVE_COMMIT,
   { tool: "state_commit", before: TEXT, input: committed(2, [REMOVE])[1] },
   { tool: "edit", before: LIVE_PAGE, input: editing(2, "hi") },
@@ -164,11 +157,10 @@ const lostReads = async (scenario: Scenario): Promise<Lost[]> => {
 };
 
 test("[REL-8] a commit that loses any one of the reads it makes is unavailable and changes nothing, and its repeat is applied once", async () => {
-  const [typed, tree, live] = [await lostReads(TYPED_COMMIT), await lostReads(TREE_COMMIT), await lostReads(LIVE_COMMIT)];
-  const lost = [...typed, ...tree, ...live];
+  const [typed, live] = [await lostReads(TYPED_COMMIT), await lostReads(LIVE_COMMIT)];
+  const lost = [...typed, ...live];
 
   expect(typed).toHaveLength(5);
-  expect(tree.length).toBeGreaterThan(typed.length);
   expect(live.length).toBeGreaterThan(typed.length);
   expect(lost.map((attempt) => attempt.held)).toStrictEqual(lost.map(() => [true, true, true]));
 });

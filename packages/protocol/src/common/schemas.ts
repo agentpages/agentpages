@@ -68,7 +68,7 @@ const keyProblems = (entry: Entry, key: Raw<string>): Finding[] =>
   }));
 
 /** What is wrong with one value of an object. */
-export const valueProblems = (entry: Entry, value: Raw<unknown>): Finding[] =>
+const valueProblems = (entry: Entry, value: Raw<unknown>): Finding[] =>
   underKey(entry, value).map((issue) => ({ expected: expectationOf(issue), path: issue.path }));
 
 /**

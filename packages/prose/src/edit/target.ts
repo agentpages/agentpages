@@ -9,7 +9,7 @@ import { viewIn } from "../read/lines.js";
 
 type Words = Extract<DocTarget, { find: string }>;
 
-const MOST_HITS = 8;
+const MOST_HITS = 5;
 
 const notFound = (blocks: readonly Block[], quote: string): Refused => {
   const pending = pendingWith(blocks, quote);

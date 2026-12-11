@@ -1,6 +1,6 @@
 import type { Html, RootContent } from "mdast";
 import { parse } from "./dialect.js";
-import type { Reader } from "./reader.js";
+import type { MarkdownReader } from "./reader.js";
 
 /** What opens and closes: `<details>` in Markdown. */
 export interface Toggle {
@@ -19,14 +19,14 @@ const TAGS = /(<details\b[^>]*>|<\/details>|<summary\b[^>]*>.*?<\/summary>)/isu;
 const isTag = (text: string): boolean => /^<\/?(?:details|summary)\b/iu.test(text);
 
 /** Markdown within a piece of HTML. */
-const within = (markdown: string, reader: Reader): RootContent[] => {
+const within = (markdown: string, reader: MarkdownReader): RootContent[] => {
   const { tree, columns, directives } = parse(markdown);
   for (const [node, column] of columns) reader.columns.set(node, column);
   for (const [node, source] of directives) reader.directives.set(node, source);
   return tree.children;
 };
 
-const partsOf = (node: Flowing, reader: Reader): Part[] => {
+const partsOf = (node: Flowing, reader: MarkdownReader): Part[] => {
   if (node.type !== "html" || !TAGS.test(node.value)) return [{ node }];
   return node.value
     .split(TAGS)
@@ -45,9 +45,9 @@ interface Open {
 /** What a toggle is when nothing closes it. */
 const unclosed = ({ tag, toggle }: Open): Flowing[] => [asHtml(tag), ...toggle.summary, ...toggle.children];
 
-const summaryIn = (tag: string, reader: Reader): RootContent[] => within(tag.replaceAll(/<\/?summary\b[^>]*>/giu, "").trim(), reader);
+const summaryIn = (tag: string, reader: MarkdownReader): RootContent[] => within(tag.replaceAll(/<\/?summary\b[^>]*>/giu, "").trim(), reader);
 
-const nested = (parts: readonly Part[], reader: Reader): Flowing[] => {
+const nested = (parts: readonly Part[], reader: MarkdownReader): Flowing[] => {
   const all: Flowing[] = [];
   const open: Open[] = [];
   const add = (...nodes: Flowing[]): void => {
@@ -69,4 +69,4 @@ const nested = (parts: readonly Part[], reader: Reader): Flowing[] => {
 };
 
 /** Finds the toggles among some nodes. */
-export const withToggles = (nodes: readonly Flowing[], reader: Reader): Flowing[] => nested(nodes.flatMap((node) => partsOf(node, reader)), reader);
+export const withToggles = (nodes: readonly Flowing[], reader: MarkdownReader): Flowing[] => nested(nodes.flatMap((node) => partsOf(node, reader)), reader);

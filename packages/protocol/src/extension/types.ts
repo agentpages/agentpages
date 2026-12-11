@@ -17,7 +17,6 @@ export interface StateLimits {
   maxUpdateBytes: number;
   maxLiveBytes: number;
   maxOpsPerCommit: number;
-  maxTreeDepth: number;
   liveChanges: boolean;
   models: string[];
 }

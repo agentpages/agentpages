@@ -11,7 +11,6 @@ import {
   type Schema,
   TIMESTAMP_PATTERN,
   toBase64,
-  TREE_INDEX_PATTERN,
   UUID_PATTERN,
   validate,
   VERSION_PATTERN,
@@ -147,11 +146,6 @@ test("[COMMON-8] canonical base64 is read as its bytes, and any other text is re
     }),
   );
   expect(fromBase64("")).toBeInstanceOf(Uint8Array);
-});
-
-test("[TREE-2] a tree index matches ^[0-9A-Za-z]*[1-9A-Za-z]$", () => {
-  expect(patternBreaking(TREE_INDEX_PATTERN, RULES.treeIndex)).toBeNull();
-  expect(fieldBreaking(RULES.treeIndex)).toBeNull();
 });
 
 test("[COMMON-4] every limit is 1 to 100", () => {

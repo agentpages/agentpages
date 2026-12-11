@@ -262,7 +262,7 @@ export interface DocAttrs {
     // (undocumented)
     language?: string;
     // (undocumented)
-    level?: number;
+    level?: 1 | 2 | 3 | 4 | 5 | 6;
     // (undocumented)
     start?: number;
 }
@@ -303,6 +303,9 @@ export interface DocEditResult {
 }
 
 // @public (undocumented)
+export type DocFont = (typeof DOC_FONTS)[number];
+
+// @public (undocumented)
 export interface DocGuard {
     // (undocumented)
     force?: boolean;
@@ -315,8 +318,6 @@ export type DocKind = (typeof DOC_KINDS)[number];
 
 // @public
 export interface DocLook {
-    // Warning: (ae-forgotten-export) The symbol "DocFont" needs to be exported by the entry point index.d.ts
-    //
     // (undocumented)
     font?: DocFont;
     // (undocumented)
@@ -790,21 +791,6 @@ export interface Implementation {
     // (undocumented)
     version: string;
 }
-
-// @public
-export const indexBetween: (bounds: {
-    after?: string;
-    before?: string;
-}, random: () => number) => string;
-
-// @public
-export const indexesBetween: (bounds: {
-    after?: string | undefined;
-    before?: string | undefined;
-}, input: {
-    count: number;
-    random: () => number;
-}) => string[];
 
 // @public
 export interface InitializeParams {
@@ -1735,8 +1721,6 @@ export interface StateLimits {
     // (undocumented)
     maxOpsPerCommit: number;
     // (undocumented)
-    maxTreeDepth: number;
-    // (undocumented)
     maxUpdateBytes: number;
     // (undocumented)
     models: string[];
@@ -1907,22 +1891,6 @@ export type ToolsOf<M> = { [K in keyof M & string as ToolNameOf<K>]: M[K] extend
 export const toToolError: (failed: Failure) => ToolError;
 
 // @public (undocumented)
-export const TREE_INDEX_PATTERN: RegExp;
-
-// @public (undocumented)
-export interface TreeNode {
-    // (undocumented)
-    [field: string]: unknown;
-    // (undocumented)
-    index: string;
-    // (undocumented)
-    parent: string | null;
-}
-
-// @public
-export const TreeNodeSchema: Schema<TreeNode>;
-
-// @public (undocumented)
 export interface TypeContent {
     // (undocumented)
     csp?: McpUiCsp;
@@ -1937,7 +1905,6 @@ export interface TypeInfo {
     // (undocumented)
     collections: Record<string, {
         schema: JsonSchema;
-        tree?: true;
     } | {
         live: string;
     }>;

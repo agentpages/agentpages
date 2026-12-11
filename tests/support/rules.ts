@@ -204,13 +204,6 @@ const looseBase64s: fc.Arbitrary<string> = fc
 
 const BASE64_EXTREMES = ["=", "==", "A===", "AA==", "AB==", "AAA=", "AAB=", "AAAA", "A", "AA", "AAA", "AA=A", "===="];
 
-const isTreeIndex = (text: string): boolean =>
-  text.length > 0 && madeOf(ALPHANUMERIC)(text) && !text.endsWith("0");
-
-const treeIndexes: fc.Arbitrary<string> = fc
-  .tuple(textOf(ALPHANUMERIC, { maxLength: 6 }), charactersOf(ALPHANUMERIC.slice(1)))
-  .map((parts) => parts.join(""));
-
 const numbers: fc.Arbitrary<unknown> = fc.oneof(
   fc.integer(),
   fc.double({ noNaN: true, noDefaultInfinity: true }),
@@ -246,7 +239,6 @@ export const RULES = {
   timestamp: stringRule({ accepts: isTimestamp, valid: timestamps, also: looseClocks, extremes: DATES }),
   clockReading: stringRule({ accepts: isClockReading, valid: timestamps, also: looseClocks, extremes: DATES }),
   base64: stringRule({ accepts: isBase64, valid: base64s, also: looseBase64s, extremes: BASE64_EXTREMES }),
-  treeIndex: stringRule({ accepts: isTreeIndex, valid: treeIndexes, extremes: ["0", "a0", "00"] }),
   version: stringRule({ accepts: isVersion, valid: versions, extremes: ["0.1", "1", "1.", ".1", "1.2.3"] }),
   name: sized(STATED.nameFrom, STATED.nameTo),
   description: sized(0, STATED.descriptionTo),

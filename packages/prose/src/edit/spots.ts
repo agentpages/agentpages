@@ -5,7 +5,7 @@ import type { LetterRange } from "./change.js";
 import { hitOf, namedIn } from "./target.js";
 
 /** What a spot is beside or in. */
-export interface Place {
+export interface SpotPlace {
   at: DocTarget;
   side: DocSide;
 }
@@ -17,7 +17,7 @@ export interface Anchor {
 }
 
 /** Where blocks go: a position between two others, and how deep. */
-export interface Spot {
+export interface BlockSpot {
   pos: number;
   depth: number;
 }
@@ -27,7 +27,7 @@ const isHead = (node: Node): boolean => isHolder(node) || isKind(node, "heading"
 const isFirst = (side: DocSide): boolean => side === "before" || side === "start";
 
 /** What a place is beside or in, unless it is the whole document. */
-export const anchorOf = (blocks: readonly Block[], { at, side }: Place): Anchor | undefined => {
+export const anchorOf = (blocks: readonly Block[], { at, side }: SpotPlace): Anchor | undefined => {
   if ("root" in at) return undefined;
   if ("find" in at) {
     const { block, from, to } = hitOf(blocks, at);
@@ -52,7 +52,7 @@ export const lineSpot = ({ block, words }: Anchor, side: DocSide): number | unde
 const ends = (some: readonly Block[]): number => Math.max(...some.map(endOf));
 
 /** The spot beside or in a block. */
-const blockSpot = (blocks: readonly Block[], { block, side }: { block: Block; side: DocSide }): Spot => {
+const blockSpot = (blocks: readonly Block[], { block, side }: { block: Block; side: DocSide }): BlockSpot => {
   const depth = depthOf(block.node);
   const inside = depth + (isHolder(block.node) ? 1 : 0);
   const spots = {
@@ -65,7 +65,7 @@ const blockSpot = (blocks: readonly Block[], { block, side }: { block: Block; si
 };
 
 /** Where blocks go that are put in a place. The end of a document is before its footnotes. */
-export const spotOf = (doc: Node, place: Place): Spot => {
+export const spotOf = (doc: Node, place: SpotPlace): BlockSpot => {
   const blocks = blocksOf(doc);
   const anchor = anchorOf(blocks, place);
   if (anchor !== undefined) return blockSpot(blocks, { block: anchor.block, side: place.side });

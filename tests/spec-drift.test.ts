@@ -39,7 +39,6 @@ import {
   TOOL_SCHEMAS,
   TOOL_VISIBILITY,
   TOOLS,
-  TREE_INDEX_PATTERN,
   UI_INITIALIZE,
   UI_INITIALIZED,
   UI_TEARDOWN,
@@ -163,7 +162,6 @@ test("[PKG-1] the numbers are the ones the spec states", () => {
 
 test("[PKG-1] the patterns are the ones the spec writes out", () => {
   expect(spec).toContain(`match \`${ID_PATTERN.source}\`. \`[COMMON-1]\``);
-  expect(spec).toContain(`\`index\` matches \`${TREE_INDEX_PATTERN.source}\``);
 });
 
 test("[PKG-1] the patterns hold the numbers and the layouts the spec states", () => {

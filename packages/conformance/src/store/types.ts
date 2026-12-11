@@ -28,17 +28,11 @@ import {
 /** The params that publish a version of type 1 with these collections. */
 const declaring = (baseVersion: number, collections: unknown): unknown => having(type(1, baseVersion), ["collections", collections]);
 
-const tree = { ...collection({}), tree: true };
-
 const flat = collection({});
-
-/** The collections of a first version, and the same with its tree no longer one. */
-const withTree = { outline: tree, notes: flat };
-const treeMadeFlat = { outline: flat, notes: flat };
 
 export const TYPES_CASES: Cases = {
   "[TYPES-1] types_publish creates a type and returns its TypeInfo": async (driver) => {
-    const collections = { slides: { schema: { type: "object", required: ["title"] }, tree: true }, notes: { schema: {} } };
+    const collections = { slides: { schema: { type: "object", required: ["title"] } }, notes: { schema: {} } };
     const exports = { pptx: { title: text(2), mimeType: text(3), extension: text(4) } };
     const deck = await actingAs(driver, agent(1)).ok(TYPE_PUBLISH, { ...type(1, 0), instructions: text(5), collections, exports });
     return {
@@ -49,7 +43,7 @@ export const TYPES_CASES: Cases = {
         title: "Text 1",
         description: "Text 1",
         instructions: "Text 5",
-        collections: { slides: { schema: { type: "object", required: ["title"] }, tree: true }, notes: { schema: {} } },
+        collections: { slides: { schema: { type: "object", required: ["title"] } }, notes: { schema: {} } },
         exports: { pptx: { title: "Text 2", mimeType: "Text 3", extension: "Text 4" } },
         updatedAt: deck.updatedAt,
       },
@@ -162,34 +156,6 @@ export const TYPES_CASES: Cases = {
     return {
       got: [before.view, before.type, after.view, after.type],
       want: [{ html: markup(1) }, first, { html: markup(2) }, second],
-    };
-  },
-
-  "[TYPES-12] a collection is a tree in every version of a type or in none": async (driver) => {
-    const alice = actingAs(driver, agent(1));
-    await alice.ok(TYPE_PUBLISH, declaring(0, withTree));
-    const noLongerTree = await alice.fails(TYPE_PUBLISH, declaring(1, treeMadeFlat));
-    const nowTree = await alice.fails(TYPE_PUBLISH, declaring(1, { outline: tree, notes: tree }));
-    const second = await alice.ok(TYPE_PUBLISH, declaring(1, { notes: flat, tags: tree }));
-    const declaredAgain = await alice.fails(TYPE_PUBLISH, declaring(2, { outline: flat }));
-    const third = await alice.ok(TYPE_PUBLISH, declaring(2, { outline: tree, extra: flat }));
-    return {
-      got: [[noLongerTree, nowTree, declaredAgain], second.collections, third.collections, third.version],
-      want: [
-        times(3, "InvalidParams"),
-        { notes: { schema: {} }, tags: { schema: {}, tree: true } },
-        { outline: { schema: {}, tree: true }, extra: { schema: {} } },
-        3,
-      ],
-    };
-  },
-
-  "[TYPES-12] a change of what is a tree is malformed, even when the baseVersion is stale": async (driver) => {
-    const alice = actingAs(driver, agent(1));
-    await alice.ok(TYPE_PUBLISH, declaring(0, withTree));
-    return {
-      got: await Promise.all([0, 2].map((baseVersion) => alice.fails(TYPE_PUBLISH, declaring(baseVersion, treeMadeFlat)))),
-      want: times(2, "InvalidParams"),
     };
   },
 

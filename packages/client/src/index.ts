@@ -1,4 +1,3 @@
-export { indexBetween } from "@agentpages/protocol";
 export { browserPorts } from "./browser/ports.js";
 export { connect } from "./connect/connect.js";
 export type { Client, ClientPorts } from "./connect/types.js";

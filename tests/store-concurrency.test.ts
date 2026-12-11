@@ -3,7 +3,7 @@ import type { Storage } from "@agentpages/storage";
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 import { savedRows } from "./support/results.ts";
-import { BOB, call, callEach, committed, declaring, errorOf, node, op, PAGE, PUBLISHED, publishing, put, transactingAs, resultOf, TREE_PAGE, TYPED_PAGE, world, type World } from "./support/store.ts";
+import { BOB, call, callEach, committed, declaring, errorOf, op, PAGE, PUBLISHED, publishing, put, transactingAs, resultOf, TYPED_PAGE, world, type World } from "./support/store.ts";
 
 type Request = [string, unknown];
 
@@ -84,29 +84,6 @@ test("[STATE-17] of the commits that expect one revision of a document exactly o
 });
 
 const LIST: Request = ["state_list", { pageId: PAGE, scope: "page", collection: "tasks" }];
-
-const GROWN: Request[] = [...TREE_PAGE, committed(3, [node("parent", null)])];
-
-const felling: Request = committed(4, [{ op: "delete", collection: "tasks", id: "parent" }]);
-
-const grafting: Request = committed(5, [node("child", "parent")]);
-
-/** The error of a commit, or the ids of the documents it changed. */
-const changedOrError = (answer: Answer): unknown =>
-  errorOf(answer) ?? resultOf(TOOL_SCHEMAS.state_commit.result, answer).commit.changes.map((change) => change.id);
-
-test.each([
-  { together: [felling, grafting], answered: [["parent"], "Conflict"], seq: 2 },
-  { together: [grafting, felling], answered: [["child"], ["parent", "child"]], seq: 3 },
-])("[TREE-4] a delete of a parent and a put of a child under it, each valid alone, end as one after the other does: $together.0.1.opId first", async ({ together, answered, seq }) => {
-  await interleaving({ before: GROWN, together }, async (answers, target) => {
-    const listed = resultOf(TOOL_SCHEMAS.state_list.result, await call(target, LIST));
-    await call(target, committed(6, [node("parent", null)]));
-    const again = changedOrError(await call(target, committed(7, [{ op: "delete", collection: "tasks", id: "parent" }])));
-
-    expect([answers.map(changedOrError), listed.seq, listed.documents, again]).toStrictEqual([answered, seq, [], ["parent"]]);
-  });
-});
 
 interface Pair {
   held: Request;

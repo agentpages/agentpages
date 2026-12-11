@@ -171,7 +171,7 @@ export const type = async (editor: Editor, text: string): Promise<void> => {
 };
 
 /** Pastes what another app put on the clipboard. */
-export const paste = (editor: Editor, { html = "", text = "" }: { html?: string; text?: string }): void => {
+export const paste = (editor: Pick<Editor, "element">, { html = "", text = "" }: { html?: string; text?: string }): void => {
   const event = new Event("paste", { bubbles: true, cancelable: true });
   const clipboardData = { getData: (kind: string) => ({ "text/html": html, "text/plain": text })[kind] ?? "" };
   box(editor).dispatchEvent(Object.assign(event, { clipboardData }));

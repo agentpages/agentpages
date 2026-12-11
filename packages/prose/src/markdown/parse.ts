@@ -5,7 +5,7 @@ import { MAX_START } from "../model/schema.js";
 import { leafOf } from "./leaves.js";
 import { nestLists } from "./lists.js";
 import { noteFrom } from "./notes.js";
-import { type Level, type Reader, readerOf } from "./reader.js";
+import { type Level, type MarkdownReader, readerOf } from "./reader.js";
 import { type Flowing, type Toggle, withToggles } from "./toggles.js";
 import { wordsOf } from "./words.js";
 
@@ -52,7 +52,7 @@ const toggleOf = ({ summary, children }: Toggle, { reader, depth }: Level): Node
   return [textblock({ kind: "toggle", depth }, words), ...flow(children, { reader, depth: depth + 1 })];
 };
 
-const noteOf = (node: FootnoteDefinition, reader: Reader): Node[] => {
+const noteOf = (node: FootnoteDefinition, reader: MarkdownReader): Node[] => {
   const held = flow(node.children, { reader, depth: 1 });
   const lead = leadOf(held);
   return [textblock({ kind: "footnote", id: noteFrom(node) }, lead?.children ?? []), ...held.filter((block) => block !== lead)];

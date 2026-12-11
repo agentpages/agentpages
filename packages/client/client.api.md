@@ -11,7 +11,6 @@ import { Failure } from '@agentpages/protocol';
 import { FileInfo } from '@agentpages/protocol';
 import { FilesListResult } from '@agentpages/protocol';
 import { HostCapability } from '@agentpages/protocol';
-import { indexBetween } from '@agentpages/protocol';
 import { Op } from '@agentpages/protocol';
 import { Paging } from '@agentpages/protocol';
 import { Port } from '@agentpages/protocol';
@@ -117,8 +116,6 @@ export interface Following {
 export interface Identity {
     get(): Promise<CallResult<Viewer | null>>;
 }
-
-export { indexBetween }
 
 // @public
 export interface LiveFollower {

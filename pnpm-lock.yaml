@@ -104,9 +104,6 @@ importers:
       oxlint-tsgolint:
         specifier: ^7.0.2009
         version: 7.0.2009
-      prosemirror-commands:
-        specifier: ^1.7.2
-        version: 1.7.2
       prosemirror-model:
         specifier: ^1.25.13
         version: 1.25.13

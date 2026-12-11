@@ -1,18 +1,16 @@
 import type { Actor, Change, Commit, Document } from "@agentpages/protocol";
 import type { Driver } from "../contract.js";
-import { cleared, regrown } from "./felled.js";
-import { brokenAt, malformedAt, type Parents, parentsOf, type Ruled, sweptBy } from "./grove.js";
 import { actingAs, agent, type Cases, type Check, having, inTurn, LINK_WRITE, met, page, pageId, PUBLISH, SET_ACCESS, sharing, tick, timeOf, type, TYPE_PUBLISH, typed, viewer } from "./kit.js";
-import { BOBS_OWN, type Caller, CAROLS_OWN, COLLECTIONS, type CommitRequest, everyRun, IDS, keyOf, type LogName, OWNER, RUNS, type Seat, type Step, STEPS, TREE } from "./runs.js";
+import { BOBS_OWN, type Caller, CAROLS_OWN, COLLECTIONS, type CommitRequest, everyRun, IDS, keyOf, type LogName, OWNER, RUNS, type Seat, type Step, STEPS } from "./runs.js";
 import { AGENT, COMMIT, COMMITS, type JsonOp, ownCommit, STATE_GET, STATE_LIST, type Surface, toolsOf, viewOf } from "./surface.js";
 
 /**
  * The checksum of the runs the generator makes: a change of the generator makes other runs, which need a look at what
  * they still reach.
  */
-const GENERATED = 482_745_456;
+const GENERATED = 73_071_456;
 const MODULUS = 1_000_000_007;
-const FINAL_CHECKS = 5;
+const FINAL_CHECKS = 3;
 const MS_PER_STEP = 1000;
 
 /** One scope as the model keeps it: what `list` returns, every counter, and the log. */
@@ -70,40 +68,11 @@ interface Sent extends Stamp {
 /** The error of an op and its position, when it has one. */
 const blamed = (error: string, opIndex: number): unknown[] => (opIndex === -1 ? [] : [[error, opIndex]]);
 
-/** The tree of a log: the parent of each of its documents. */
-const treeOf = (log: Log): Parents => parentsOf(documentsIn(log, TREE));
+/** Why a commit is refused: a condition that does not hold. */
+const refusalOf = (log: Log, sent: CommitRequest): unknown => blamed("Conflict", sent.ops.findIndex(isStale(log)))[0];
 
-/** The tree rules hold of the documents of the tree in the page scope, and of nothing in a viewer's own. */
-const ruledIn =
-  ({ seat }: CommitRequest): Ruled =>
-  (asked) =>
-    seat.log === "page" && asked.collection === TREE;
-
-/** Why a commit is refused: a put of what is no tree node, then a condition that does not hold, then a broken tree. */
-const refusalOf = (log: Log, sent: CommitRequest): unknown => {
-  const asked = { ops: sent.ops, ruled: ruledIn(sent) };
-  const [refusal] = [
-    ...blamed("InvalidParams", malformedAt(sent.ops, asked.ruled)),
-    ...blamed("Conflict", sent.ops.findIndex(isStale(log))),
-    ...blamed("Conflict", brokenAt(treeOf(log), asked)),
-  ];
-  return refusal;
-};
-
-/** The change that deletes a document of the tree. */
-const deleted =
-  (log: Log) =>
-  (id: string): Change => {
-    const named = { collection: TREE, id };
-    return { ...named, revision: revisionOf(log, named) + 1, document: null };
-  };
-
-/** The changes of a commit: those of each op in turn, each delete followed by the descendants it deletes. */
-const changesOf = (log: Log, { sent, ...stamp }: Omit<Sent, "opId">): Change[] => {
-  const swept = sweptBy(treeOf(log), { ops: sent.ops, ruled: ruledIn(sent) });
-  const own = changeOf(log, stamp);
-  return sent.ops.flatMap((asked, index) => own(asked).concat(swept.slice(index, index + 1).flat().map(deleted(log))));
-};
+/** The changes of a commit: those of each op in turn. */
+const changesOf = (log: Log, { sent, ...stamp }: Omit<Sent, "opId">): Change[] => sent.ops.flatMap(changeOf(log, stamp));
 
 /** A new commit of the model: its refusal, or else the next commit of its log. */
 const decided = (model: Model, { opId, ...asked }: Sent): unknown => {
@@ -221,13 +190,13 @@ const logOf = (first: Commit): Log => {
 };
 
 /**
- * Page `n` of agent 1, of a type whose tasks are a tree, which viewers 2 and 3 hold a link to that lets them write.
+ * Page `n` of agent 1, of a type with tasks and notes, which viewers 2 and 3 hold a link to that lets them write.
  * Each viewer has made one commit in their own scope, which says who the Store takes them for, and the model starts
  * from those two commits.
  */
 const staged = async (driver: Driver, n: number): Promise<Stage> => {
   const alice = actingAs(driver, agent(1));
-  await alice.ok(TYPE_PUBLISH, having(type(n, 0), ["collections", { [TREE]: { schema: {}, tree: true }, notes: { schema: {} } }]));
+  await alice.ok(TYPE_PUBLISH, having(type(n, 0), ["collections", { tasks: { schema: {} }, notes: { schema: {} } }]));
   await alice.ok(PUBLISH, having(page(n, 0), ["content", typed(n, 1)]));
   const { url } = await alice.ok(SET_ACCESS, sharing(n, LINK_WRITE));
   const [bob, carol] = [viewer(2, url), viewer(3, url)];
@@ -244,21 +213,20 @@ const staged = async (driver: Driver, n: number): Promise<Stage> => {
   };
 };
 
-/** One run on a page of its own: its steps in turn, then what each of the three logs came to, and the tree. */
+/** One run on a page of its own: its steps in turn, then what each of the three logs came to. */
 const run =
   (driver: Driver, checks: Check[]) =>
   async ([n, sequence]: [number, Step[]]): Promise<void> => {
     const stage = await staged(driver, n);
     await inTurn(sequence, async (step) => checks.push(await played(stage, step)));
     await inTurn([OWNER, BOBS_OWN, CAROLS_OWN], async (reached) => checks.push(await settled(stage, reached)));
-    checks.push(await cleared(stage.callers.agent.surface), await regrown(stage.callers.agent.surface));
   };
 
 /** A number that changes with any change of the text. */
 const checksum = (text: string): number => new TextEncoder().encode(text).reduce((sum, byte) => (sum * 31 + byte) % MODULUS, 7);
 
 export const MODEL_CASES: Cases = {
-  "[STATE-10] random commits and reads in the page scope, which has a tree, and the scopes of two viewers agree with a model of three logs": async (driver) => {
+  "[STATE-10] random commits and reads in the page scope and the scopes of two viewers agree with a model of three logs": async (driver) => {
     const checks: Check[] = [];
     const runs = everyRun();
     await inTurn(runs, run(driver, checks));

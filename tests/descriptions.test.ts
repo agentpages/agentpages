@@ -4,12 +4,10 @@ import {
   pageResourceUri,
   TOOL_DESCRIPTIONS,
   TOOLS,
-  TREE_INDEX_PATTERN,
   UUID_PATTERN,
 } from "@agentpages/protocol";
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
-import { examplesIn, RECIPES, recipeBetween } from "./support/recipes.ts";
 import { TOOL_NAMES } from "./support/subjects.ts";
 
 const quoted = (text: string): string[] => [...text.matchAll(/`([^`]+)`/gu)].map((match) => match[1] ?? "");
@@ -60,33 +58,6 @@ test("[TOOLS-2] the description of every state tool tells the agent to use the p
 
   expect(state.filter((tool) => TOOL_DESCRIPTIONS[tool].includes('Always send `scope: "page"`.'))).toStrictEqual(state);
   expect(TOOL_NAMES.filter((tool) => TOOL_DESCRIPTIONS[tool].includes("scope"))).toStrictEqual(state);
-});
-
-test("[TREE-2] [TREE-3] the description of state_commit says how to choose an index, with examples that do as it says", () => {
-  const description = TOOL_DESCRIPTIONS.state_commit;
-  const { said, made } = examplesIn(description);
-
-  expect(RECIPES.filter((recipe) => !recipe.test(description))).toStrictEqual([]);
-  expect([said, made]).toStrictEqual([["a1V", "a10V"], ["a1V", "a10V"]]);
-});
-
-const index = fc.stringMatching(/^[0-9A-Za-z]{0,4}[1-9A-Za-z]$/u);
-
-/** Two siblings in order, often with the index of one at the start of the other's. */
-const siblings = fc
-  .record({ first: fc.oneof(index, fc.constant("")), second: fc.oneof(index, fc.constantFrom("1", "01", "001")), nested: fc.boolean() })
-  .map(({ first, second, nested }) => ({ first, second: nested ? first + second : second }))
-  .filter(({ first, second }) => first < second);
-
-test("[TREE-2] [TREE-3] the index that state_commit tells an agent to choose sorts between any two siblings", () => {
-  fc.assert(
-    fc.property(siblings, ({ first, second }) => {
-      const made = recipeBetween(first, second);
-
-      expect([first < made, made < second]).toStrictEqual([true, true]);
-      expect(made).toMatch(TREE_INDEX_PATTERN);
-    }),
-  );
 });
 
 test("[PAGES-9] the description of pages_publish states the content security policy and how to allow an origin", () => {

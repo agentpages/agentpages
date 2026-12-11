@@ -3,7 +3,7 @@ import type { Node } from "prosemirror-model";
 import { lettersOf, textblock } from "../model/places.js";
 import { schema } from "../model/schema.js";
 import { oneLine } from "../model/text.js";
-import { asText, type Level, type Reader, UNSUPPORTED } from "./reader.js";
+import { asText, type Level, type MarkdownReader, UNSUPPORTED } from "./reader.js";
 import { wordsOf } from "./words.js";
 
 const textOf = (node: RootContent, { reader, depth }: Level): Node => {
@@ -13,7 +13,7 @@ const textOf = (node: RootContent, { reader, depth }: Level): Node => {
   return textblock({ depth }, lettersOf(asText(node, { reader, why: UNSUPPORTED }), []));
 };
 
-const intentOf = (node: RootContent, { directives }: Reader): string =>
+const intentOf = (node: RootContent, { directives }: MarkdownReader): string =>
   oneLine(String(directives.get(node)).replace(/[^[]*\[?/u, "").replace(/\][^\]]*$/u, ""));
 
 const DIRECTIVES: Record<string, (node: RootContent, level: Level) => Node> = {

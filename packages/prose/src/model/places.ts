@@ -27,6 +27,15 @@ export const isItem = (node: Node): boolean => isKind(node, "bullet", "ordered",
 
 export const isFootnote = (node: Node): boolean => isKind(node, "footnote");
 
+/** The number of an item of a numbered list. */
+export const numberOf = (blocks: readonly Block[], { node, pos }: Block): number => {
+  const before = blocks.filter((other) => other.pos <= pos).toReversed();
+  const around = runOf(before, (other) => depthOf(other.node) >= depthOf(node)).filter((other) => depthOf(other.node) === depthOf(node));
+  const list = runOf(around, (other) => isKind(other.node, "ordered"));
+  const first = list.findIndex((other) => other.node.attrs.start !== null);
+  return first === -1 ? list.length : Number(list[first]?.node.attrs.start) + first;
+};
+
 /** Whether a block is an empty line. */
 export const isBlank = (node: Node): boolean => isKind(node, "paragraph") && node.childCount === 0;
 

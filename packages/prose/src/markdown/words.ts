@@ -4,11 +4,11 @@ import { lettersOf } from "../model/places.js";
 import { FOOTNOTE_LETTER, LINK_PATTERN, type MarkName, schema } from "../model/schema.js";
 import { print } from "./dialect.js";
 import { noteFrom, NOTES } from "./notes.js";
-import { asText, type Reader, UNSUPPORTED } from "./reader.js";
+import { asText, type MarkdownReader, UNSUPPORTED } from "./reader.js";
 import { tagsIn } from "./tags.js";
 
 interface Span {
-  reader: Reader;
+  reader: MarkdownReader;
   marks: readonly Mark[];
 }
 
@@ -66,4 +66,4 @@ const spansOf = (nodes: PhrasingContent[], span: Span): Node[] => {
 };
 
 /** The words of a line of Markdown. */
-export const wordsOf = (nodes: PhrasingContent[], reader: Reader): Node[] => spansOf(nodes, { reader, marks: [] });
+export const wordsOf = (nodes: PhrasingContent[], reader: MarkdownReader): Node[] => spansOf(nodes, { reader, marks: [] });

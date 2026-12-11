@@ -30,12 +30,12 @@ export type DocKind = (typeof DOC_KINDS)[number];
 
 export type DocColor = (typeof DOC_COLORS)[number];
 
-type DocFont = (typeof DOC_FONTS)[number];
+export type DocFont = (typeof DOC_FONTS)[number];
 
 /** What a block is, whatever its words are. */
 export interface DocAttrs {
   kind?: DocKind;
-  level?: number;
+  level?: 1 | 2 | 3 | 4 | 5 | 6;
   checked?: boolean;
   start?: number;
   language?: string;

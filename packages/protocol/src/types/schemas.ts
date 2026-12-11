@@ -24,7 +24,7 @@ type Collection = TypeInfo["collections"][string];
 
 const LiveSchema: Raw<Collection> = v.object({ live: v.string() });
 
-const DataSchema: Raw<Collection> = v.object({ schema: JsonObjectSchema, tree: v.exactOptional(v.literal(true)) });
+const DataSchema: Raw<Collection> = v.object({ schema: JsonObjectSchema });
 
 const isLive = (input: unknown): boolean => typeof input === "object" && input !== null && "live" in input;
 

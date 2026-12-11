@@ -1,13 +1,12 @@
 import { parseSync, type TSSignature, type TSType, type TSTypeReference } from "oxc-parser";
 import { RULES, type RuleName } from "./rules.ts";
-import { ANYTHING, array, type Bounds, type Field, format, literal, object, type Openness, record, type Shape, simple, union } from "./values.ts";
+import { ANYTHING, array, type Bounds, type Field, format, literal, object, record, type Shape, simple, union } from "./values.ts";
 import { numberIn, typeBlocks } from "./spec.ts";
 
 /** Section 2.1 of the spec: the rule a field follows, by its name. Every number is a count unless named here. */
 const FIELD_RULES: Record<string, RuleName> = {
   collection: "id",
   id: "id",
-  parent: "id",
   typeId: "id",
   fileId: "id",
   threadId: "id",
@@ -30,7 +29,6 @@ const FIELD_RULES: Record<string, RuleName> = {
   state: "base64",
   limit: "limit",
   cursor: "cursor",
-  index: "treeIndex",
   "Capability.version": "version",
 };
 
@@ -38,7 +36,7 @@ const FIELD_RULES: Record<string, RuleName> = {
 const UNRULED = new Set(["DocView.id"]);
 
 /** Section 5.7: the types whose fields are all there are. */
-const CLOSED = new Set(["DocTarget", "DocContent", "DocOp", "DocView"]);
+const CLOSED = new Set(["DocTarget", "DocQuote", "DocBlocks", "DocContent", "DocOp", "DocView"]);
 
 /** The keys of these maps are ids. A key of `exports` is also not `pdf`. */
 const KEY_RULES: Record<string, RuleName> = { collections: "id", exports: "exportFormat" };
@@ -118,15 +116,10 @@ const fieldOf = (member: TSSignature, parent: string): Field[] => {
   return [{ name, optional: member.optional, shape: ruled(shape, rule) }];
 };
 
-const opennessOf = (members: TSSignature[], parent: string): Openness => {
-  if (CLOSED.has(parent)) return "closed";
-  return members.some((member) => member.type === "TSIndexSignature") ? "open" : "loose";
-};
-
 const objectOf = (members: TSSignature[], parent: string): Shape =>
   object(
     members.flatMap((member) => fieldOf(member, parent)),
-    opennessOf(members, parent),
+    CLOSED.has(parent),
   );
 
 const literalValue = (node: TSType | undefined): unknown =>
@@ -151,7 +144,7 @@ const referenceOf = (node: TSTypeReference, parent: string): Shape => {
 const compositeOf = (node: TSType, parent: string): Shape => {
   if (node.type === "TSArrayType") return array(shapeOf(node.elementType, parent));
   if (node.type === "TSUnionType") return union(node.types.map((option) => shapeOf(option, parent)));
-  if (node.type === "TSIntersectionType") return object(node.types.flatMap((part) => shapeOf(part, parent).fields));
+  if (node.type === "TSIntersectionType") return object(node.types.flatMap((part) => shapeOf(part, parent).fields), CLOSED.has(parent));
   if (node.type === "TSLiteralType") return literal(literalValue(node));
   if (node.type === "TSTypeLiteral") return objectOf(node.members, parent);
   if (node.type === "TSTypeReference") return referenceOf(node, parent);
