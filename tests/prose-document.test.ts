@@ -27,7 +27,7 @@ test("[PROSE-12] a block that does not say what it is, is a paragraph", () => {
 test.each([
   { id: "k3f9a" },
   { depth: 0 },
-  { depth: 123_456 },
+  { depth: 23 },
   { level: 6 },
   { kind: "quote" },
   { checked: true },
@@ -45,7 +45,7 @@ test.each([
   { depth: -1 },
   { depth: 1.5 },
   { depth: "1" },
-  { depth: 1_234_567 },
+  { depth: 24 },
   { depth: null },
   { level: 0 },
   { level: 7 },

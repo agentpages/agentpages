@@ -7,5 +7,5 @@ export { hashOf } from "./model/hash.js";
 export { repairIds } from "./model/ids.js";
 export { BODY, FRAGMENT, MAIN } from "./model/names.js";
 export type { ProseRefusal, RefusalCode } from "./model/refusal.js";
-export { type BlockName, KINDS, type Kind, LINK_PATTERN, type MarkName, schema } from "./model/schema.js";
+export { type BlockName, KINDS, type Kind, LINK_PATTERN, type MarkName, MAX_DEPTH, schema } from "./model/schema.js";
 export { read, type ReadResult } from "./read/read.js";

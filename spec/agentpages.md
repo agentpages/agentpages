@@ -670,7 +670,7 @@ interface TypeContent {
 - Every block has an `id` that no other block of the document has. The Store gives one to a block that has none, or one that an earlier block has. `[PROSE-14]`
 - An edit, or a `restore`, leaves every block and every letter that stays what it was to Yjs, so that it merges with what others write meanwhile. `[PROSE-15]`
 
-| Element | Attributes beside `id` and `depth` |
+| Element | Attributes beside `id` and `depth`, a whole number from 0 to 23 |
 |---|---|
 | `textblock` | `kind` (`paragraph`, `heading`, `bullet`, `ordered`, `check`, `quote` or `code`), `level`, `checked`, `start`, `language` |
 | `divider` | none |

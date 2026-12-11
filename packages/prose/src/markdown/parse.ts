@@ -1,6 +1,6 @@
 import type { Link, LinkReference, List, ListItem, Nodes, PhrasingContent, RootContent } from "mdast";
 import type { Attrs, Mark, Node } from "prosemirror-model";
-import { depthOf, isKind, lettersOf, textblock } from "../model/places.js";
+import { deeperBy, depthOf, isKind, lettersOf, textblock } from "../model/places.js";
 import { LINK_PATTERN, type MarkName, MAX_START, schema } from "../model/schema.js";
 import { cut, oneLine } from "../model/text.js";
 import { parse, print } from "./dialect.js";
@@ -79,7 +79,7 @@ const CHECK_BOX = /^\[([ x])\](?:\s|$)/iu;
 
 /** An item and what it holds. */
 const itemOf = (node: ListItem, { level, attrs }: { level: Level; attrs: Attrs }): Node[] => {
-  const held = flow(node.children, { ...level, depth: level.depth + 1 });
+  const held = flow(node.children, { ...level, depth: deeperBy(level.depth, 1) });
   const lead = leadOf(held);
   const words = lead ?? textblock({}, []);
   const [box = "", tick] = CHECK_BOX.exec(words.textContent) ?? [];
@@ -97,7 +97,7 @@ const listOf = (node: List, { level, before }: { level: Level; before: RootConte
 
 /** Every paragraph of a quote is a quote. Anything else in it is held by the one before. */
 const quoteOf = (children: RootContent[], { reader, depth }: Level): Node[] => {
-  const held = flow(children, { reader, depth: depth + 1 });
+  const held = flow(children, { reader, depth: deeperBy(depth, 1) });
   const isQuoted = (block: Node): boolean => isKind(block, "paragraph") && depthOf(block) === depth + 1;
   const blocks = held.map((block) => (isQuoted(block) ? textblock({ kind: "quote", depth }, block.children) : block));
   return leadOf(held) === undefined ? [textblock({ kind: "quote", depth }, []), ...blocks] : blocks;

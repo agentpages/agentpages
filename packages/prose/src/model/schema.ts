@@ -15,6 +15,9 @@ export const LINK_PATTERN: RegExp = /^(?:https?:\/\/|mailto:|#)\S+$/iu;
 /** The highest number a list can start at. */
 export const MAX_START = 999_999;
 
+/** The deepest a block can be. Each depth is two spaces before every line a block reads as. */
+export const MAX_DEPTH = 23;
+
 const valid = (isValid: (value: unknown) => boolean): Pick<AttributeSpec, "validate"> => ({
   validate: (value: unknown) => {
     if (!isValid(value)) throw new RangeError(`Not valid: ${String(value)}`);
@@ -23,18 +26,21 @@ const valid = (isValid: (value: unknown) => boolean): Pick<AttributeSpec, "valid
 
 const oneOf = (values: readonly unknown[]): AttributeSpec => ({ default: values[0], ...valid((value) => values.includes(value)) });
 
-const isCount = (value: unknown): boolean => typeof value === "number" && /^\d{1,6}$/u.test(String(value));
+const upTo =
+  (most: number) =>
+  (value: unknown): boolean =>
+    Number.isInteger(value) && Number(value) >= 0 && Number(value) <= most;
 
 const PLACE: Record<string, AttributeSpec> = {
   id: { default: null, validate: "string|null" },
-  depth: { default: 0, ...valid(isCount) },
+  depth: { default: 0, ...valid(upTo(MAX_DEPTH)) },
 };
 
 const TEXT: Record<string, AttributeSpec> = {
   kind: oneOf(KINDS),
   level: oneOf([1, 2, 3, 4, 5, 6]),
   checked: oneOf([false, true]),
-  start: { default: null, ...valid((value) => value === null || isCount(value)) },
+  start: { default: null, ...valid((value) => value === null || upTo(MAX_START)(value)) },
   language: { default: "", validate: "string" },
 };
 

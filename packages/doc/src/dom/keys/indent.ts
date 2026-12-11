@@ -1,3 +1,4 @@
+import { MAX_DEPTH } from "@agentpages/prose";
 import type { Node } from "prosemirror-model";
 import type { EditorState, Transaction } from "prosemirror-state";
 import { depthOf, isCode, isHolder, type Placed, selectedBlock, selectedBlocks } from "../schema/blocks.js";
@@ -18,7 +19,7 @@ const selectedWholes = (state: EditorState): Placed[] => {
 };
 
 const moved = (state: EditorState, by: number): Transaction =>
-  selectedWholes(state).reduce((edit, { node, pos }) => edit.setNodeAttribute(pos, "depth", Math.max(0, depthOf(node) + by)), state.tr);
+  selectedWholes(state).reduce((edit, { node, pos }) => edit.setNodeAttribute(pos, "depth", Math.min(MAX_DEPTH, Math.max(0, depthOf(node) + by))), state.tr);
 
 const deepestAfter = (block: Node): number => depthOf(block) + Number(isHolder(block));
 

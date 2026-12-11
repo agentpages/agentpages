@@ -1,5 +1,5 @@
 import type { Attrs, Mark, Node } from "prosemirror-model";
-import { type Kind, schema } from "./schema.js";
+import { type Kind, MAX_DEPTH, schema } from "./schema.js";
 
 /** A block, and the position right before it. */
 export interface Block {
@@ -74,3 +74,6 @@ export const textblock = (attrs: Attrs, content: readonly Node[]): Node => schem
 export const lettersOf = (text: string, marks: readonly Mark[]): Node[] => (text === "" ? [] : [schema.text(text, marks)]);
 
 export const withAttrs = (node: Node, attrs: Attrs): Node => node.type.create({ ...node.attrs, ...attrs }, node.content);
+
+/** A depth so many deeper, but no deeper than a block can be. */
+export const deeperBy = (depth: number, by: number): number => Math.min(MAX_DEPTH, depth + by);

@@ -1,4 +1,4 @@
-import { LINK_PATTERN } from "@agentpages/prose";
+import { LINK_PATTERN, MAX_DEPTH } from "@agentpages/prose";
 import { Fragment, type Node, Slice } from "prosemirror-model";
 import type { EditorState, Transaction } from "prosemirror-state";
 import type { EditorProps } from "prosemirror-view";
@@ -13,7 +13,7 @@ const contentOf = (block: Node): Fragment => (isCode(block) && block.childCount 
 /** Blocks nested among themselves as they were, in what the block they go to is in. */
 const beside = (block: Node, { content, openStart, openEnd }: Slice): Slice => {
   const by = depthOf(block) - Math.min(...content.content.map(depthOf));
-  const moved = content.content.map((one) => (one.isBlock ? one.type.create({ ...one.attrs, depth: depthOf(one) + by }, contentOf(one)) : one));
+  const moved = content.content.map((one) => (one.isBlock ? one.type.create({ ...one.attrs, depth: Math.min(MAX_DEPTH, depthOf(one) + by) }, contentOf(one)) : one));
   return new Slice(Fragment.from(moved), openStart, openEnd);
 };
 

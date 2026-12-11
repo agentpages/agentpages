@@ -1,7 +1,7 @@
 import type { DocOp, DocTarget } from "@agentpages/protocol";
 import { Fragment, type Node } from "prosemirror-model";
 import { most } from "../model/numbers.js";
-import { type Block, blocksOf, depthOf, endOf, isBlank, isHolder, isKind, partOf, wholeOf, withAttrs } from "../model/places.js";
+import { type Block, blocksOf, deeperBy, depthOf, endOf, isBlank, isHolder, isKind, partOf, wholeOf, withAttrs } from "../model/places.js";
 import { type OpChange, changeOf } from "./change.js";
 import { blocksFrom, textNotices } from "./content.js";
 import { typed } from "./letters.js";
@@ -74,7 +74,7 @@ const besides = (doc: Node, op: Insert & { at: Exclude<DocTarget, { root: true }
   }
   const spot = blockSpot(blocks, { block: anchor.block, side });
   const written = blocksFrom(content);
-  const nodes = written.blocks.map((node) => withAttrs(node, { depth: depthOf(node) + spot.depth }));
+  const nodes = written.blocks.map((node) => withAttrs(node, { depth: deeperBy(depthOf(node), spot.depth) }));
   return changeOf({ from: spot.pos, to: spot.pos, content: Fragment.from(nodes) }, written.notices);
 };
 
