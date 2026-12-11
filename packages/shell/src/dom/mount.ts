@@ -4,6 +4,7 @@ import { forgetSession, readSession } from "../session/session.js";
 import { readDeployment } from "./deployment.js";
 import { embedOn } from "./frame.js";
 import { createLayout } from "./layout.js";
+import { openLink } from "./link.js";
 import { maker } from "./make.js";
 
 /**
@@ -38,6 +39,7 @@ export const mountShell = (document: Document): void => {
     id: () => crypto.randomUUID(),
     wait: (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }),
     embed: embedOn(make, { element: stage, link, url, capability }),
+    openLink,
     show: (screen) => {
       layout.show(screen);
     },

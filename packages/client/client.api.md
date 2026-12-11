@@ -41,6 +41,7 @@ export interface Client {
     readonly files?: Files;
     // (undocumented)
     readonly identity?: Identity;
+    readonly openLink?: (url: string) => Promise<boolean>;
     readonly state?: State;
 }
 

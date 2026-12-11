@@ -1,5 +1,5 @@
 import type { State } from "@agentpages/client";
-import type { Cancel, StateLimits, Timers } from "@agentpages/protocol";
+import type { Cancel, StateLimits, Timers, ViewerAccess } from "@agentpages/protocol";
 import type { EditorState, Plugin, Transaction } from "prosemirror-state";
 
 /** The limits of the host that bound a commit. */
@@ -10,6 +10,8 @@ export interface DocLimits extends StateLimits {
 export interface DocPorts {
   state: State;
   limits: DocLimits;
+  /** What the person may do to the page. */
+  access: ViewerAccess;
   timers: Timers;
   /** An id that no block has. */
   ids: () => string;
@@ -30,7 +32,7 @@ export interface DocStatus {
   saved: boolean;
   /** Whether the document has all that the Store had at the last look. False until it is first read. */
   current: boolean;
-  /** Whether nothing can be saved any more: the person may not write, or the host took the view down. */
+  /** Whether nothing can be saved, or not any more: the person may not write, or the host took the view down. */
   readOnly: boolean;
   /** The ids of the blocks that the Store refuses as they are. They are unsaved, and so is every deletion until they are. */
   refused: readonly string[];
@@ -41,7 +43,7 @@ export interface DocStatus {
 export interface DocSession {
   /** The editor as it is now. Its history is its own: undo with `prosemirror-history`. */
   editor(): EditorState;
-  /** Makes a person's edit. Once the session is read-only, one that changes the document is dropped. */
+  /** Makes a person's edit. While the session is read-only, one that changes the document is dropped. */
   dispatch(transaction: Transaction): void;
   /** Calls `listen` now and whenever the editor or the status changes. */
   watch(listen: (editor: EditorState, status: DocStatus) => void): Cancel;

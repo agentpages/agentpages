@@ -43,6 +43,7 @@ The page a picture is taken of has `url`, `version`, `src` and `pass` beside the
 - An opening or a list that failed for now is asked again a second later. Of two openings, or two lists, only the last one counts.
 - It lists the threads when the host counts the comments, and stops when the viewer loses the page.
 - A comment with the same text keeps its `opId` until it succeeds, so sending it again never adds it twice.
+- It opens a link of the page in a new tab when the viewer has just clicked or typed (`navigator.userActivation`). Otherwise it shows the address over the page, one at a time, for them to open or dismiss.
 - A viewer who is signed out loses the frame, and keeps the comments with what they were writing.
 
 ## Where things are

@@ -8,7 +8,6 @@ import { Answer } from '@agentpages/protocol';
 import { Capability } from '@agentpages/protocol';
 import { Clock } from '@agentpages/storage';
 import { Diagnostic } from '@agentpages/protocol';
-import { HostCapability } from '@agentpages/protocol';
 import { HostRequest } from '@agentpages/protocol';
 import { Issue } from '@agentpages/protocol';
 import { JsonSchema } from '@agentpages/protocol';
@@ -193,7 +192,7 @@ export interface Store {
 export interface StoreConfig {
     actorKey: string;
     baseUrl: string;
-    capability: Omit<HostCapability, "version">;
+    capability: Omit<Capability, "version" | "render">;
 }
 
 // @public (undocumented)

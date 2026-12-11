@@ -27,5 +27,5 @@ export const mountRender = (document: Document): void => {
   const make = maker(document);
   const stage = make("main", {});
   document.body.append(stage);
-  embedOn(make, { element: stage, link, url, capability })({ src: String(held.src), title: "Page", version: Number(held.version), permissions: {} }, nothing);
+  embedOn(make, { element: stage, link, url, capability })({ src: String(held.src), title: "Page", version: Number(held.version), permissions: {}, access: "read" }, nothing);
 };

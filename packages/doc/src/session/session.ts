@@ -20,7 +20,7 @@ const newRun = (ports: DocPorts): Run => {
     ready: false,
     current: false,
     saved: true,
-    readOnly: false,
+    readOnly: ports.access === "read",
     closed: false,
     sending: false,
     unlanded: new Set(),

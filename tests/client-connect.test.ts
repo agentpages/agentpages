@@ -1,10 +1,10 @@
-import { indexBetween } from "@agentpages/client";
-import { type HostCapability, METHOD_NOT_FOUND, PING, UI_INITIALIZE, UI_INITIALIZED, UI_TEARDOWN } from "@agentpages/protocol";
+import { type Client, indexBetween } from "@agentpages/client";
+import { type HostCapability, METHOD_NOT_FOUND, PING, UI_INITIALIZE, UI_INITIALIZED, UI_OPEN_LINK, UI_TEARDOWN } from "@agentpages/protocol";
 import { expect, test } from "vitest";
-import { admit, AT_REST, CAPABILITY, connected, failed, FEATURES, initialized, later, CLOSED, opening, restAfterEnd } from "./support/client.ts";
+import { admit, AT_REST, CAPABILITY, connected, failed, FEATURES, initialized, later, CLOSED, opening, type Opening, restAfterEnd, TIMEOUT_MS } from "./support/client.ts";
 
 const { state, identity, files } = FEATURES;
-const NO_FEATURES: HostCapability = { version: CAPABILITY.version, limits: CAPABILITY.limits };
+const NO_FEATURES: HostCapability = { version: CAPABILITY.version, limits: CAPABILITY.limits, access: "read" };
 
 test("[EXT-7] a view opens with ui/initialize at protocol version 2026-01-26, and says it is initialized once the host answered", async () => {
   const made = await opening();
@@ -39,6 +39,29 @@ test.each<[string, HostCapability]>([
 
   expect(Object.keys(client).join(",")).toBe(keys);
   expect(client.capability).toStrictEqual(capability);
+});
+
+/** A client whose host opens links. */
+const linking = async (): Promise<Opening & { client: Client }> => {
+  const made = await opening();
+  await made.host.reply(made.opening, { result: initialized(NO_FEATURES, { openLinks: {} }) });
+  const client = await made.connecting;
+  await made.host.next();
+  return { ...made, client };
+};
+
+test("[EXT-9] a client asks its host once to open a link, and says whether the host took it", async () => {
+  const { client, host, timers } = await linking();
+  const taken = client.openLink?.("https://example.test/");
+  const asked = await host.answer(UI_OPEN_LINK, {});
+  const refused = client.openLink?.("https://example.test/");
+  await host.refuse(UI_OPEN_LINK, { code: -32_000, message: "Link opening denied by user" });
+  const unheard = client.openLink?.("https://example.test/");
+  timers.advance(TIMEOUT_MS);
+
+  expect(asked).toStrictEqual({ jsonrpc: "2.0", id: 2, method: "ui/open-link", params: { url: "https://example.test/" } });
+  expect([await taken, await refused, await unheard]).toStrictEqual([true, false, false]);
+  expect((await host.unread()).map(({ method }) => method)).toStrictEqual([UI_OPEN_LINK]);
 });
 
 test.each<[string, object]>([

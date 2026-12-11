@@ -1,4 +1,4 @@
-import type { McpUiPermissions, PageInfo, TypeInfo } from "@agentpages/protocol";
+import type { McpUiPermissions, PageInfo, TypeInfo, ViewerAccess } from "@agentpages/protocol";
 import type { Store, Visitor } from "@agentpages/server";
 import { SESSION_SCHEME } from "@agentpages/shell";
 import * as v from "valibot";
@@ -24,6 +24,8 @@ export interface OpenedView {
   src: string;
   /** Who the page was opened for. */
   visitor: Visitor["kind"];
+  /** What they may do to the page. */
+  viewerAccess: ViewerAccess;
 }
 
 export interface OperationsContext extends Addressing {
@@ -56,9 +58,9 @@ const opens =
   async ({ url, requestId }, visitor) => {
     const { answer, opened } = await openPage({ url, visitor, requestId });
     if (opened === undefined) return answer;
-    const { page, type, view } = opened;
+    const { page, type, view, viewerAccess } = opened;
     const src = frameSrc(addressing, { page, url, visitor });
-    return { kind: "result", result: { page, type, permissions: view.permissions, src, visitor: visitor.kind } };
+    return { kind: "result", result: { page, type, permissions: view.permissions, src, visitor: visitor.kind, viewerAccess } };
   };
 
 /** What the shell asks for the viewer, by path. */

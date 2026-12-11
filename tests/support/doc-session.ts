@@ -74,7 +74,7 @@ type Make = (ports: Omit<DocPorts, "plugins">) => DocSession;
 export const openedBy = (make: Make, limits: Partial<DocLimits> = {}): Bench => {
   const { state, ...scripted } = scriptedState();
   const timers = manualTimers();
-  const session = make({ state, limits: { ...LIMITS, ...limits }, timers, ids: counter("new-"), random: () => 0.5 });
+  const session = make({ state, limits: { ...LIMITS, ...limits }, access: "write", timers, ids: counter("new-"), random: () => 0.5 });
   const seen: DocStatus[] = [];
   session.watch((_editor, status) => {
     seen.push(status);

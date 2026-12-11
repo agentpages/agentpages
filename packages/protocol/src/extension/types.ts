@@ -29,7 +29,10 @@ export interface RenderLimits {
   settleTimeoutMs: number;
 }
 
-/** What a Store or a host advertises under the extension identifier. */
+/** What a viewer may do to a page: only read it, or write it too. */
+export type ViewerAccess = "read" | "write";
+
+/** What a Store advertises under the extension identifier. */
 export interface Capability {
   version: string;
   limits: Limits;

@@ -13,6 +13,7 @@ tests/doc-type.test.ts
 tests/dom/doc-editor.test.ts
 tests/dom/doc-keys.test.ts
 tests/dom/doc-leaving.test.ts
+tests/dom/doc-links.test.ts
 tests/dom/doc-paste.test.ts
 tests/dom/doc-render.test.ts
 tests/dom/doc-rules.test.ts
