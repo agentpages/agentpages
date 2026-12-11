@@ -4,8 +4,19 @@
 
 ```ts
 
+import { Picture } from '@agentpages/server';
+import { Renderer } from '@agentpages/server';
+import { RenderJob } from '@agentpages/server';
 import { Server } from 'node:http';
 import { Socket } from 'node:net';
+
+// @public (undocumented)
+export interface ClosableRenderer extends Renderer {
+    close(): Promise<void>;
+}
+
+// @public
+export const createRenderer: (input: RendererOptions) => ClosableRenderer;
 
 // @public (undocumented)
 export interface Network {
@@ -21,7 +32,95 @@ export interface Network {
 }
 
 // @public
+export interface OpenPage {
+    capture(): Promise<string>;
+    loaded(): Promise<unknown>;
+    measure(): Promise<{
+        width: unknown;
+        height: unknown;
+    }>;
+    scrollTo(y: number): Promise<unknown>;
+}
+
+// @public (undocumented)
+export interface RendererOptions extends Pick<Renderer, "limits"> {
+    address: (job: RenderJob) => string;
+    start: () => RenderProcess;
+}
+
+// @public
+export interface RenderProcess {
+    // (undocumented)
+    kill(signal: "SIGTERM" | "SIGKILL"): unknown;
+    // (undocumented)
+    on(event: "message", heard: (report: Report_2) => void): unknown;
+    // (undocumented)
+    on(event: "exit" | "error", ended: () => void): unknown;
+    // (undocumented)
+    send(task: Task): unknown;
+}
+
+// @public
+type Report_2 = {
+    kind: "ready";
+} | {
+    kind: "opened";
+} | {
+    kind: "picture";
+    picture: Picture;
+};
+export { Report_2 as Report }
+
+// @public
+export const runs: (child: RenderProcess) => Promise<boolean>;
+
+// @public
 export const startProxy: (network: Network) => Promise<Server>;
+
+// Warning: (ae-forgotten-export) The symbol "Taking" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const takePicture: (page: OpenPage, input: Taking) => Promise<Picture>;
+
+// @public
+export interface Task extends Pick<RenderJob, "viewport" | "theme" | "y"> {
+    address: string;
+    // (undocumented)
+    settleTimeoutMs: number;
+}
+
+// @public (undocumented)
+export interface Watch {
+    // Warning: (ae-forgotten-export) The symbol "Collected" needs to be exported by the entry point index.d.ts
+    //
+    // (undocumented)
+    collected: () => Collected;
+    // Warning: (ae-forgotten-export) The symbol "Quiet" needs to be exported by the entry point index.d.ts
+    //
+    // (undocumented)
+    quiet: Quiet["quiet"];
+}
+
+// @public
+export interface WatchedPage {
+    // Warning: (ae-forgotten-export) The symbol "PageRequest" needs to be exported by the entry point index.d.ts
+    //
+    // (undocumented)
+    on(event: "request" | "requestfinished" | "requestfailed", heard: (request: PageRequest) => void): unknown;
+    // Warning: (ae-forgotten-export) The symbol "PageResponse" needs to be exported by the entry point index.d.ts
+    //
+    // (undocumented)
+    on(event: "response", heard: (response: PageResponse) => void): unknown;
+    // Warning: (ae-forgotten-export) The symbol "ConsoleMessage" needs to be exported by the entry point index.d.ts
+    //
+    // (undocumented)
+    on(event: "console", heard: (message: ConsoleMessage) => void): unknown;
+    // (undocumented)
+    on(event: "pageerror", heard: (error: Error) => void): unknown;
+}
+
+// @public
+export const watchPage: (page: WatchedPage) => Watch;
 
 // (No @packageDocumentation comment for this package)
 

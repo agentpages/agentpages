@@ -252,6 +252,16 @@ importers:
         version: link:../host
 
   packages/renderer:
+    dependencies:
+      '@agentpages/protocol':
+        specifier: workspace:^
+        version: link:../protocol
+      '@agentpages/server':
+        specifier: workspace:^
+        version: link:../server
+      playwright-core:
+        specifier: 1.65.2
+        version: 1.65.2
     devDependencies:
       '@types/node':
         specifier: ^22.20.7

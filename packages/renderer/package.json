@@ -18,6 +18,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./chromium": {
+      "types": "./dist/chromium.d.ts",
+      "default": "./dist/chromium.js"
+    },
     "./package.json": "./package.json"
   },
   "files": [
@@ -26,6 +30,11 @@
   "scripts": {
     "build": "tsdown",
     "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@agentpages/protocol": "workspace:^",
+    "@agentpages/server": "workspace:^",
+    "playwright-core": "1.65.2"
   },
   "devDependencies": {
     "@types/node": "^22.20.7"

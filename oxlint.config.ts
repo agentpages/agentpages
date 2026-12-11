@@ -64,7 +64,7 @@ export default defineConfig({
     boundary("conformance", [onlyThesePackages(["protocol", "storage"]), noUiFramework]),
     boundary("shell", [onlyThesePackages(["protocol", "host"]), noUiFramework]),
     boundary("doc", [onlyThesePackages(["protocol", "client"])]),
-    boundary("renderer", [onlyThesePackages(["protocol", "server"]), noUiFramework]),
+    boundary("renderer", [onlyThesePackages(["protocol", "server", "renderer"]), noUiFramework]),
     boundary("agentpages", [onlyThesePackages(["protocol", "storage", "server", "sqlite", "mcp", "doc", "shell", "renderer"])]),
     testsUsePublicApi,
   ],
