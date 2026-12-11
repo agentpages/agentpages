@@ -25,7 +25,7 @@ const isIn =
 const removedBy = (transaction: Y.Transaction): Letter[] => {
   const letters: Letter[] = [];
   Y.iterateDeletedStructs(transaction, transaction.deleteSet, (struct) => {
-    letters.push(...lettersIn(struct));
+    for (const letter of lettersIn(struct)) letters.push(letter);
   });
   return letters;
 };
@@ -50,9 +50,9 @@ const textsOf = (letters: Letter[]): string[] => {
  */
 export const merged = (yjs: Y.Doc, update: Uint8Array): string[] => {
   const decoded = Y.decodeUpdate(update);
-  const lost: Letter[] = [];
+  let lost: Letter[] = [];
   const look = (transaction: Y.Transaction): void => {
-    lost.push(...[...removedBy(transaction), ...homelessIn(transaction, decoded)].filter((letter) => !isIn(decoded.ds)(letter)));
+    lost = [...removedBy(transaction), ...homelessIn(transaction, decoded)].filter((letter) => !isIn(decoded.ds)(letter));
   };
   yjs.once("beforeObserverCalls", look);
   Y.applyUpdate(yjs, update);

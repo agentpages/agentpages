@@ -40,11 +40,11 @@ const arrived = (yjs: Y.Doc, update: Uint8Array): LiveVerdict<Arrival> => {
 
 /** Leaves once what is there twice, and says so. */
 const mended = (yjs: Y.Doc, [document, suspect]: [LiveDocument, Suspect]): string[] => {
-  const notices: string[] = [];
+  let notices: string[] = [];
   writing(yjs, [
     document,
     () => {
-      notices.push(...once(yjs, suspect));
+      notices = once(yjs, suspect);
     },
   ]);
   return notices;

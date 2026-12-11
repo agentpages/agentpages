@@ -21,7 +21,7 @@ const valid = (isValid: (value: unknown) => boolean): Pick<AttributeSpec, "valid
   },
 });
 
-const oneOf = (...values: unknown[]): AttributeSpec => ({ default: values[0], ...valid((value) => values.includes(value)) });
+const oneOf = (values: readonly unknown[]): AttributeSpec => ({ default: values[0], ...valid((value) => values.includes(value)) });
 
 const isCount = (value: unknown): boolean => typeof value === "number" && /^\d{1,6}$/u.test(String(value));
 
@@ -31,9 +31,9 @@ const PLACE: Record<string, AttributeSpec> = {
 };
 
 const TEXT: Record<string, AttributeSpec> = {
-  kind: oneOf(...KINDS),
-  level: oneOf(1, 2, 3, 4, 5, 6),
-  checked: oneOf(false, true),
+  kind: oneOf(KINDS),
+  level: oneOf([1, 2, 3, 4, 5, 6]),
+  checked: oneOf([false, true]),
   start: { default: null, ...valid((value) => value === null || isCount(value)) },
   language: { default: "", validate: "string" },
 };

@@ -37,13 +37,29 @@ const dynamicImportFinding = (node: Record<string, unknown>): Finding[] =>
     ? [{ offset: node.start, message: "use a static import" }]
     : [];
 
+const isCall = (node: Record<string, unknown>): boolean => node.type === "CallExpression" || node.type === "NewExpression";
+
+const spreadArguments = (node: Record<string, unknown>): Record<string, unknown>[] =>
+  isCall(node) && Array.isArray(node.arguments) ? node.arguments.filter(isNode).filter((argument) => argument.type === "SpreadElement") : [];
+
+/** A call takes its arguments on the stack, so spreading a long list into one throws. Clients control what these packages read. */
+const SPREAD_FREE = /^packages\/(prose|server)\/src\//u;
+
+const spreadFinding =
+  (file: string) =>
+  (node: Record<string, unknown>): Finding[] =>
+    SPREAD_FREE.test(file)
+      ? spreadArguments(node).map((spread) => ({ offset: Number(spread.start), message: "pass the list itself; a spread argument overflows the stack on a long one" }))
+      : [];
+
 const lineOf = (source: string, offset: number): number => source.slice(0, offset).split("\n").length;
 
 const findingsIn = (file: string): string[] => {
   const source = readFileSync(file, "utf8");
   const { program, comments } = parseSync(file, source);
   const written = comments.filter(({ start }) => start !== program.hashbang?.start);
-  return [...written.flatMap(commentFinding), ...nodesIn(program).flatMap(dynamicImportFinding)].map(
+  const nodes = nodesIn(program);
+  return [...written.flatMap(commentFinding), ...nodes.flatMap(dynamicImportFinding), ...nodes.flatMap(spreadFinding(file))].map(
     (finding) => `${file}:${String(lineOf(source, finding.offset))}: ${finding.message}`,
   );
 };

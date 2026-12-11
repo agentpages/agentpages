@@ -108,16 +108,16 @@ const isSame = (one: Written, other: Written): boolean =>
   one.notices.length === 0 && Fragment.from(one.blocks).eq(Fragment.from(other.blocks));
 
 /** An address is a link even when it is not written as one. */
-const plainLink = (...all: [Link, ...Around]): string => defaultHandlers.link(...all).replace(/\[(.*)\]\((?:mailto\\:)?\1\)/u, "$1");
+const plainLink = (...[node, parent, state, info]: [Link, ...Around]): string => defaultHandlers.link(node, parent, state, info).replace(/\[(.*)\]\((?:mailto\\:)?\1\)/u, "$1");
 
 const AS_IT_IS: Record<string, Printer> = { text: ({ value }) => String(value), link: plainLink };
 
 /** Escapes only what would not be read back as it is. */
 const plainest =
   <T extends Nodes>(escaping: (...all: [T, ...Around]) => string) =>
-  (...all: [T, ...Around]): string => {
-    const safe = escaping(...all);
-    const plain = print(all[0], AS_IT_IS);
+  (...[node, parent, state, info]: [T, ...Around]): string => {
+    const safe = escaping(node, parent, state, info);
+    const plain = print(node, AS_IT_IS);
     return isSame(readAsItems(plain), readAsItems(safe)) ? plain : safe;
   };
 

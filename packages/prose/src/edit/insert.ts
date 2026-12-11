@@ -1,5 +1,6 @@
 import type { DocOp, DocTarget } from "@agentpages/protocol";
 import { Fragment, type Node } from "prosemirror-model";
+import { most } from "../model/numbers.js";
 import { type Block, blocksOf, depthOf, endOf, isBlank, isHolder, isKind, partOf, wholeOf, withAttrs } from "../model/places.js";
 import { type OpChange, changeOf } from "./change.js";
 import { blocksFrom, textNotices } from "./content.js";
@@ -29,7 +30,7 @@ const lineSpot = ({ block, words }: Anchor, side: Side): number | undefined => {
   return spots[side];
 };
 
-const ends = (some: readonly Block[]): number => Math.max(...some.map(endOf));
+const ends = (some: readonly Block[]): number => most(some.map(endOf));
 
 /** The position and depth of blocks beside or in a block. */
 const blockSpot = (blocks: readonly Block[], { block, side }: { block: Block; side: Side }): { pos: number; depth: number } => {
