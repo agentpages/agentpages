@@ -34,6 +34,7 @@ const made = async (tx: Tx, [{ params, principal, target, at, deps }, before]: [
 /** The first file that an op shows and the page does not have. */
 const missingFile = async (tx: Tx, { pageId, pending }: { pageId: string; pending: readonly Pending[] }): Promise<Refusal | undefined> => {
   const ids = [...new Set(pending.flatMap(({ files = [] }) => files))];
+  if (ids.length === 0) return undefined;
   const infos = await tx.getMany(ids.map((id) => fileKeys({ pageId, id })[0]));
   const missing = ids.find((_id, at) => infos[at] === undefined);
   return missing === undefined ? undefined : { error: "Conflict", code: "file_none", message: `The page has no file \`${missing}\`. Store it with \`files_put\` first, or name another.` };
