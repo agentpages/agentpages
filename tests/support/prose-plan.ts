@@ -1,5 +1,5 @@
-import { hashOf, type Side } from "@agentpages/prose";
-import type { DocContent, DocOp, DocTarget } from "@agentpages/protocol";
+import { hashOf } from "@agentpages/prose";
+import type { DocContent, DocOp, DocSide, DocTarget } from "@agentpages/protocol";
 import type { Node } from "prosemirror-model";
 import { docFrom, done, shapeOf } from "./prose.ts";
 
@@ -41,11 +41,11 @@ export const bare = (text: string): string => text.replaceAll(/^@(\w+) [0-9a-f]{
 
 export const X = { markdown: "x" };
 
-export const insertedAt = (at: DocTarget, content: DocContent) => (side: Side): string[] => left({ op: "insert", at, side, content });
+export const insertedAt = (at: DocTarget, content: DocContent) => (side: DocSide): string[] => left({ op: "insert", at, side, content });
 
-export const xAt = (id: string, side: Side): string[] => insertedAt({ blocks: [id] }, X)(side);
+export const xAt = (id: string, side: DocSide): string[] => insertedAt({ blocks: [id] }, X)(side);
 
-export const textAt = (id: string, side: Side): string[] => insertedAt({ blocks: [id] }, { text: "x" })(side);
+export const textAt = (id: string, side: DocSide): string[] => insertedAt({ blocks: [id] }, { text: "x" })(side);
 
 export const start = (doc: Node): string[] => shapes(done(doc, { op: "insert", at: { root: true }, side: "end", content: X }).doc);
 
@@ -57,7 +57,7 @@ export const without = (markdown: string, find: string): string[] => shapes(done
 
 export const deleted = (ifHash: string | string[]): DocOp => ({ op: "delete", target: { blocks: ["a8"] }, ifHash });
 
-export const opOf = ({ target, content, kind }: { target: DocTarget; content: DocContent; kind: Side | "replace" | "delete" }): DocOp => {
+export const opOf = ({ target, content, kind }: { target: DocTarget; content: DocContent; kind: DocSide | "replace" | "delete" }): DocOp => {
   if (kind === "replace") return { op: kind, target, content, force: true };
   return kind === "delete" ? { op: kind, target, force: true } : { op: "insert", at: target, side: kind, content };
 };

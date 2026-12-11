@@ -565,19 +565,49 @@ interface Heads {
 A document is a page of a type whose collection `body` is live under the model `prose` (section 6.1). Its text is the document `main` of that collection. An agent reads and edits the text as Markdown.
 
 ```ts
-type DocTarget =
-  | { find: string; nth?: number; within?: string }
-  | { blocks: string[] }
-  | { root: true };
+type DocQuote = { find: string; nth?: number; within?: string };
+type DocBlocks = { blocks: string[] };
+type DocTarget = DocQuote | DocBlocks | { root: true };
+type DocSide = "before" | "after" | "start" | "end";
+type DocGuard = { ifHash?: string | string[]; force?: boolean };
+type DocColor = "red" | "orange" | "yellow" | "green" | "blue" | "purple" | "gray";
+type DocFont = "sans" | "serif" | "rounded" | "mono";
 
 type DocContent =
   | { markdown: string }
   | { text: string };
 
+type DocAttrs = {
+  kind?: "paragraph" | "heading" | "bullet" | "ordered" | "check" | "toggle" | "quote" | "code";
+  level?: 1 | 2 | 3 | 4 | 5 | 6;
+  checked?: boolean;
+  start?: number;
+  language?: string;
+  align?: "left" | "center" | "right" | "justify";
+};
+
+type DocLook = { font?: DocFont; headingFont?: DocFont; width?: "normal" | "wide" };
+
+type DocStyles = {
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  strike?: boolean;
+  code?: boolean;
+  highlight?: DocColor | false;
+  color?: DocColor | false;
+  link?: string | false;
+};
+
 type DocOp =
-  | { op: "insert"; at: DocTarget; side: "before" | "after" | "start" | "end"; content: DocContent }
-  | { op: "replace"; target: DocTarget; content: DocContent; ifHash?: string | string[]; force?: boolean }
-  | { op: "delete"; target: DocTarget; ifHash?: string | string[]; force?: boolean };
+  | { op: "insert"; at: DocTarget; side: DocSide; content: DocContent }
+  | { op: "replace"; target: DocTarget; content: DocContent } & DocGuard
+  | { op: "delete"; target: DocTarget } & DocGuard
+  | { op: "move"; target: DocBlocks; at: DocTarget; side: DocSide }
+  | { op: "set"; target: DocTarget } & DocAttrs & DocLook
+  | { op: "format"; target: DocTarget } & DocStyles
+  | { op: "split"; target: DocQuote }
+  | { op: "join"; target: DocBlocks };
 
 type DocView =
   | { kind: "outline" }
@@ -596,9 +626,12 @@ type DocView =
 - An edit is one commit of all its ops or none. Every target is the one in the document as it was before the first op. `[PROSE-5]`
 - `find` is words of one block. `nth`, from 1, says which when they are there more than once, and `within` names a block to look in. `blocks` is ids of blocks, and `root` is the whole document. `[PROSE-6]`
 - The `text` of an edit has a line for each block that it made or changed, `@<id> <hash> <start>`, and `@gone <id>` for each it removed. A line `@<id> <hash>` comes before each block that is read. `[PROSE-7]`
-- Markdown is CommonMark with tasks and strikethrough. What a document does not hold, such as a table or a picture, becomes plain text, and a notice names it. `[PROSE-16]`
+- Markdown is CommonMark with tasks, strikethrough and footnotes. `<u>`, `<mark color="green">` and `<font color="red">` style words, `<details>` with a `<summary>` is a toggle, and `::toc` is a table of contents. What a document does not hold, such as a table or a picture, becomes plain text, and a notice names it. `[PROSE-16]`
 - An insert goes `before` or `after` what its target names, or to the `start` or `end` inside it: the end of a heading is the end of its section, and that of an item or a quote the end of what it holds. `[PROSE-17]`
 - `text` goes in line, and in place of words changes only the letters that differ. `markdown` beside words goes before or after their block. A block that takes the place of another has its `id`. `[PROSE-18]`
+- A block keeps its `id`, its words and their marks when it is moved or set. `move` puts blocks, with what they hold, where an insert would put them. `set` changes what blocks are: a list or a quote is the kind of each of its blocks, so to wrap or unwrap blocks is to set their kind. With the target `root` it changes how the document looks. `split` ends a block after some words, and what comes after them is a new block of the same kind. `join` makes blocks that follow each other the first of them. `[PROSE-20]`
+- `format` styles words: a style that is `true` or has a value is put on, one that is `false` goes, and any other stays. A link to `#` and the id of a block leads to that block. Markdown that links to `#` and the words of a heading, as in `#the-risks`, gets the id in their place. `[PROSE-21]`
+- The note of a footnote is a block at the end of the document, and Markdown names it by the id of that block, as in `[^k3f9a]`. A new one may have any name. When either the note or the last number of it goes, so does the other. `[PROSE-22]`
 - `notices` says in words what an edit did that the agent may not expect, such as dropping a style. `[PROSE-8]`
 - An op that replaces or deletes whole blocks takes the hash of each as `ifHash`, or `force: true`, unless the block is empty or pending. `[PROSE-9]`
 - In `ops` and in `view`, a field or a value that is not of these types returns `InvalidParams` that names it and those there are. VER-1 is of every other field. `[PROSE-10]`
@@ -614,6 +647,8 @@ type DocView =
 | `not_inline` | `InvalidParams` | Blocks cannot take the place of some words of one. |
 | `blocks_apart` | `InvalidParams` | The blocks do not follow each other. |
 | `overlap` | `InvalidParams` | Two ops change the same words or blocks. |
+| `wrong_target` | `InvalidParams` | What the op does cannot be done to its target. |
+| `bad_link` | `InvalidParams` | A link cannot have that address. |
 
 ## 6. Types
 
@@ -662,9 +697,9 @@ interface TypeContent {
 
 ### 6.1 The prose model
 
-`prose` is the model of text. A state and an update are those of [Yjs](https://docs.yjs.dev) 13, in version 1 of its update format. The Yjs document has one root, an `XmlFragment` named `prose`.
+`prose` is the model of text. A state and an update are those of [Yjs](https://docs.yjs.dev) 13, in version 1 of its update format. The Yjs document has two roots: an `XmlFragment` named `prose`, the text, and a `Map` named `look`, how it looks.
 
-- The fragment is a list of blocks, each an element with attributes of the table below. A `textblock` holds its letters in `XmlText`, and no other block holds anything. The attributes of letters are the marks `bold`, `italic`, `strike`, `code` and `link`, the last with an `href`. A `merge` that would leave anything else returns `InvalidParams`. `[PROSE-12]`
+- The fragment is a list of blocks, each an element with attributes of the table below. A `textblock` holds its letters in `XmlText`, and no other block holds anything. The attributes of letters are the marks `bold`, `italic`, `underline`, `strike`, `code`, `highlight` and `color`, with a `color` each, `link`, with an `href`, and `footnote`, with the `note` it names. The number of a footnote is a letter U+FFFC with that mark. `look` has what `DocLook` has, and no more. A `merge` that would leave anything else returns `InvalidParams`. `[PROSE-12]`
 - A `merge` loses no words. Letters that are gone after it, though its update does not say that it deletes them, the Store puts back as paragraphs at the end, with a notice. `[PROSE-13]`
 - Words that are in a document twice, because two people split one block at once, are left there once, with a notice. `[PROSE-19]`
 - Every block has an `id` that no other block of the document has. The Store gives one to a block that has none, or one that an earlier block has. `[PROSE-14]`
@@ -672,8 +707,8 @@ interface TypeContent {
 
 | Element | Attributes beside `id` and `depth` |
 |---|---|
-| `textblock` | `kind` (`paragraph`, `heading`, `bullet`, `ordered`, `check`, `quote` or `code`), `level`, `checked`, `start`, `language` |
-| `divider` | none |
+| `textblock` | `kind` (`paragraph`, `heading`, `bullet`, `ordered`, `check`, `toggle`, `quote`, `code` or `footnote`), `level`, `checked`, `start`, `language`, `align` |
+| `divider`, `contents` | none |
 | `pending` | `intent`, what is to be written there |
 
 ## 7. Reliability

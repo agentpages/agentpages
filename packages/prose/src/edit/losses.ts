@@ -1,11 +1,12 @@
 import type { Node } from "prosemirror-model";
+import { schema } from "../model/schema.js";
 import { applied } from "./apply.js";
 import type { OpChange, LetterRange } from "./change.js";
 
 const stylesIn = (doc: Node, { from, to }: LetterRange): Set<string> => {
   const styles = new Set<string>();
   doc.nodesBetween(from, to, (node) => {
-    for (const { type, attrs } of node.marks) styles.add(typeof attrs.href === "string" ? `the link to ${attrs.href}` : type.name);
+    for (const { type, attrs } of node.marks) if (type !== schema.marks.footnote) styles.add(typeof attrs.href === "string" ? `the link to ${attrs.href}` : type.name);
   });
   return styles;
 };

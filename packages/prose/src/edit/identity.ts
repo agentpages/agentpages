@@ -10,9 +10,8 @@ const hashes = (nodes: readonly Node[]): string[] => nodes.map((node) => hashOf(
 const goesOn = (node: Node, was: Node): boolean => isKind(node, "ordered") && isKind(was, "ordered") && was.attrs.start === null;
 
 const namedAs = (node: Node, was: Node | undefined): Node => {
-  if (was === undefined) return withAttrs(node, { id: null });
-  const id: unknown = was.attrs.id;
-  return withAttrs(node, goesOn(node, was) ? { id, start: null } : { id });
+  const id: unknown = node.attrs.id ?? was?.attrs.id ?? null;
+  return withAttrs(node, was !== undefined && goesOn(node, was) ? { id, start: null } : { id });
 };
 
 /** New blocks with the ids of those they replace: the same blocks first, and then one by one what is between them. */

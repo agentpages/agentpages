@@ -1,6 +1,7 @@
 import { diffWordsWithSpace } from "diff";
 import { Fragment, type Node } from "prosemirror-model";
 import { lettersOf } from "../model/places.js";
+import { schema } from "../model/schema.js";
 import type { LetterRange, Splice } from "./change.js";
 
 /** Letters that go, and those that come in their place. */
@@ -43,10 +44,14 @@ const trimmed = ({ at, gone, come }: Hunk): Hunk => {
 /** The letters that differ between two texts, first to last. */
 export const hunksBetween = (was: string, now: string): Hunk[] => hunksOf(was, now).map(trimmed);
 
-/** Letters in the style of those they replace, or else of those before them. */
+const isNumber = ({ marks }: Node): boolean => schema.marks.footnote.isInSet(marks) !== undefined;
+
+/** Letters in the style of those they replace, or else of those before them. The numbers of footnotes stay. */
 export const typed = (doc: Node, { from, to, text }: LetterRange & { text: string }): Splice => {
-  const marks = doc.slice(from, to).content.firstChild?.marks ?? doc.resolve(from).marks();
-  return { from, to, content: Fragment.from(lettersOf(text, marks)) };
+  const gone = doc.slice(from, to).content.content;
+  const marks = gone[0]?.marks ?? doc.resolve(from).marks();
+  const letters = lettersOf(text, schema.marks.footnote.removeFromSet(marks));
+  return { from, to, content: Fragment.from([...letters, ...gone.filter(isNumber)]) };
 };
 
 /** Makes the words in a range others, letter by letter where they differ. */

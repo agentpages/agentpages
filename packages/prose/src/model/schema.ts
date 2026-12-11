@@ -1,13 +1,17 @@
+import { DOC_ALIGNS, DOC_COLORS, DOC_FONTS, DOC_KINDS, DOC_WIDTHS, type DocKind } from "@agentpages/protocol";
 import { type AttributeSpec, Schema } from "prosemirror-model";
 
-export type BlockName = "textblock" | "divider" | "pending";
+export type BlockName = "textblock" | "divider" | "contents" | "pending";
 
-export type MarkName = "link" | "bold" | "italic" | "strike" | "code";
+export type MarkName = "link" | "underline" | "highlight" | "color" | "bold" | "italic" | "strike" | "code" | "footnote";
+
+export type Kind = DocKind | "footnote";
 
 /** What a block of text is. */
-export const KINDS = ["paragraph", "heading", "bullet", "ordered", "check", "quote", "code"] as const;
+export const KINDS: readonly Kind[] = [...DOC_KINDS, "footnote"];
 
-export type Kind = (typeof KINDS)[number];
+/** The letter that stands for the number of a footnote. The mark `footnote` on it names the block of the note. */
+export const FOOTNOTE_LETTER = "\uFFFC";
 
 /** What a link may point to. Any other address, `javascript:` above all, is not a link. */
 export const LINK_PATTERN: RegExp = /^(?:https?:\/\/|mailto:|#)\S+$/iu;
@@ -23,6 +27,8 @@ const valid = (isValid: (value: unknown) => boolean): Pick<AttributeSpec, "valid
 
 const oneOf = (...values: unknown[]): AttributeSpec => ({ default: values[0], ...valid((value) => values.includes(value)) });
 
+const COLORED = { attrs: { color: valid((value) => DOC_COLORS.some((color) => color === value)) } };
+
 const isCount = (value: unknown): boolean => typeof value === "number" && /^\d{1,6}$/u.test(String(value));
 
 const PLACE: Record<string, AttributeSpec> = {
@@ -36,22 +42,41 @@ const TEXT: Record<string, AttributeSpec> = {
   checked: oneOf(false, true),
   start: { default: null, ...valid((value) => value === null || isCount(value)) },
   language: { default: "", validate: "string" },
+  align: oneOf(null, ...DOC_ALIGNS),
+};
+
+const LOOKS: Record<string, AttributeSpec> = {
+  font: oneOf(null, ...DOC_FONTS),
+  headingFont: oneOf(null, ...DOC_FONTS),
+  width: oneOf(null, ...DOC_WIDTHS),
 };
 
 /**
  * The ProseMirror schema of a document: a flat list of blocks, valid in any order and at any depth, so that no merge
- * of two edits is ever invalid. The deeper blocks right after an item or a quote are in it. The kind of a text is an
- * attribute, so that it can change while the block stays the same: `level` is of a heading, `checked` of a check
- * item, `start` of the first item of a numbered list, `language` of code. A line break is a newline in the text. An
- * attribute that can be null is null by default.
+ * of two edits is ever invalid. The deeper blocks right after an item, a quote or a footnote are in it. The kind of a
+ * text is an attribute, so that it can change while the block stays the same: `level` is of a heading, `checked` of a
+ * check item, `start` of the first item of a numbered list, `language` of code. A line break is a newline in the
+ * text. What is in a line but is no word is one letter with a mark, so that it merges as letters do. An attribute that
+ * can be null is null by default.
  */
 export const schema: Schema<BlockName | "doc" | "text", MarkName> = new Schema({
   nodes: {
-    doc: { content: "block*" },
+    doc: { content: "block*", attrs: LOOKS },
     textblock: { group: "block", content: "inline*", whitespace: "pre", attrs: { ...PLACE, ...TEXT } },
     divider: { group: "block", attrs: PLACE },
+    contents: { group: "block", attrs: PLACE },
     pending: { group: "block", attrs: { ...PLACE, intent: { default: "", validate: "string" } } },
     text: { group: "inline" },
   },
-  marks: { link: { attrs: { href: valid((value) => LINK_PATTERN.test(String(value))) }, inclusive: false }, bold: {}, italic: {}, strike: {}, code: {} },
+  marks: {
+    link: { attrs: { href: valid((value) => LINK_PATTERN.test(String(value))) }, inclusive: false },
+    underline: {},
+    highlight: COLORED,
+    color: COLORED,
+    bold: {},
+    italic: {},
+    strike: {},
+    code: {},
+    footnote: { attrs: { note: { validate: "string" } }, inclusive: false },
+  },
 });

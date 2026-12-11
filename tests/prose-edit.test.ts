@@ -150,7 +150,7 @@ test.each<[DocOp, DocOp]>([
     error: "InvalidParams",
     code: "overlap",
     opIndex: 2,
-    message: "Ops 1 and 2 change the same words or blocks. Make them one op.",
+    message: "Ops 1 and 2 change the same words or blocks. Make them one op, or send one after the other.",
   });
 });
 

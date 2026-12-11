@@ -36,7 +36,7 @@ const FIELD_RULES: Record<string, RuleName> = {
 const UNRULED = new Set(["DocView.id"]);
 
 /** Section 5.7: the types whose fields are all there are. */
-const CLOSED = new Set(["DocTarget", "DocContent", "DocOp", "DocView"]);
+const CLOSED = new Set(["DocTarget", "DocQuote", "DocBlocks", "DocContent", "DocOp", "DocView"]);
 
 /** The keys of these maps are ids. A key of `exports` is also not `pdf`. */
 const KEY_RULES: Record<string, RuleName> = { collections: "id", exports: "exportFormat" };
@@ -144,7 +144,7 @@ const referenceOf = (node: TSTypeReference, parent: string): Shape => {
 const compositeOf = (node: TSType, parent: string): Shape => {
   if (node.type === "TSArrayType") return array(shapeOf(node.elementType, parent));
   if (node.type === "TSUnionType") return union(node.types.map((option) => shapeOf(option, parent)));
-  if (node.type === "TSIntersectionType") return object(node.types.flatMap((part) => shapeOf(part, parent).fields));
+  if (node.type === "TSIntersectionType") return object(node.types.flatMap((part) => shapeOf(part, parent).fields), CLOSED.has(parent));
   if (node.type === "TSLiteralType") return literal(literalValue(node));
   if (node.type === "TSTypeLiteral") return objectOf(node.members, parent);
   if (node.type === "TSTypeReference") return referenceOf(node, parent);

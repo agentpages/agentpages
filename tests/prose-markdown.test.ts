@@ -76,13 +76,10 @@ test.each<[string, string[], string]>([
   ["<u>", ["<u>"], "<u>"],
   ["<div>\n\na", ["<div>", "a"], "<div>"],
   ["| a | b |\n|---|---|\n| 1 | 2 |", ["| a | b ||| - | - ||| 1 | 2 |"], "| a | b | | - | - | | 1 | 2 |"],
-  ["::toc", ["::toc"], "::toc"],
   [":::pending[x]\n:::", [":::pending[x]|:::"], ":::pending[x] :::"],
   ["a <!X <br> b", ["a <!X <br> b"], "<!X <br>"],
   ["- a\n\n  <div>", ["- a", "  <div>"], "<div>"],
-  ["[1][1] a[^1]\n\n[1]: https://a.io\n\n[^1]: b", ["1:https://a.io  a[^1]", "[^1]: b"], "[^1]"],
   [":::note\na\n:::", [":::note|a|:::"], ":::note a :::"],
-  ["a[^1]\n\n[^1]: b", ["a[^1]", "[^1]: b"], "[^1]"],
   ["[a]: https://a.io", ["[a]: https://a.io"], "[a]: https://a.io"],
   [`<a ${"b".repeat(60)}>`, [`<a ${"b".repeat(60)}>`], `<a ${"b".repeat(57)}…`],
 ])("[PROSE-16] %s stays as text, and a notice says so", (...[markdown, shape, named]) => {

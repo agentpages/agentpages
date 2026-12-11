@@ -1,12 +1,14 @@
-import type { BlockContent, Heading, Link, ListItem, Nodes, Paragraph, Parents, PhrasingContent } from "mdast";
+import type { BlockContent, FootnoteDefinition, Heading, Link, ListItem, Nodes, Paragraph, Parents, PhrasingContent } from "mdast";
 import { defaultHandlers, type Info, type State } from "mdast-util-to-markdown";
 import { Fragment, type Node } from "prosemirror-model";
-import { depthOf, isHolder, isItem, isKind, lettersOf, runOf, withAttrs } from "../model/places.js";
+import { depthOf, idOf, isFootnote, isHolder, isKind, lettersOf, runOf, withAttrs } from "../model/places.js";
 import { schema } from "../model/schema.js";
 import { oneLine } from "../model/text.js";
 import { print, type Printer } from "./dialect.js";
 import { parseMarkdown, type Written } from "./parse.js";
 import { spansIn } from "./spans.js";
+
+type Content = BlockContent | FootnoteDefinition;
 
 /** A block and the blocks in it. */
 interface Entry {
@@ -56,7 +58,7 @@ const boxed = (words: PhrasingContent[], isChecked: unknown): PhrasingContent[] 
 ];
 
 /** Whether what is in an item can come right after its text and still be what it is. */
-const isTight = ([, ...more]: readonly BlockContent[]): boolean =>
+const isTight = ([, ...more]: readonly Content[]): boolean =>
   more.every((child) => child.type === "list" && child.children.every(({ children: [start] }) => start?.type !== "list"));
 
 const itemOf = ({ node, held }: Entry): ListItem => {
@@ -65,15 +67,33 @@ const itemOf = ({ node, held }: Entry): ListItem => {
   return { type: "listItem", spread: !isTight(children), children };
 };
 
+/** Words on one line, as Markdown. */
+const lineOf = (node: Node): string => print({ type: "paragraph", children: spansIn(inOneLine(node)) }, PRINTERS);
+
+/** What is hidden comes between the tags of a toggle. */
+const toggleOf = ({ node, held }: Entry): Content[] => {
+  const start = `<details><summary>${lineOf(node)}</summary>`;
+  if (held.length === 0) return [{ type: "html", value: `${start}</details>` }];
+  return [{ type: "html", value: start }, ...flow(held), { type: "html", value: "</details>" }];
+};
+
+const noteOf = ({ node, held }: Entry): FootnoteDefinition => ({
+  type: "footnoteDefinition",
+  identifier: idOf(node),
+  label: idOf(node),
+  children: [...paragraphsOf(spansIn(node)), ...flow(held)],
+});
+
 const codeOf = (node: Node): BlockContent => {
   const [lang, ...meta] = oneLine(String(node.attrs.language)).split(" ");
   return { type: "code", lang: lang ?? null, meta: meta.join(" "), value: node.textContent };
 };
 
-/** A heading is one line. */
+/** A heading or the words of a toggle are one line. */
+const inOneLine = (node: Node): Node => node.copy(Fragment.from(node.children.flatMap(({ textContent, marks }) => lettersOf(textContent.replaceAll("\n", " "), marks))));
+
 const headingOf = (node: Node): Heading[] => {
-  const line = node.children.flatMap(({ textContent, marks }) => lettersOf(textContent.replaceAll("\n", " "), marks));
-  const heading = (depth: Heading["depth"]): Heading => ({ type: "heading", depth, children: spansIn(node.copy(Fragment.from(line))) });
+  const heading = (depth: Heading["depth"]): Heading => ({ type: "heading", depth, children: spansIn(inOneLine(node)) });
   return ([1, 2, 3, 4, 5, 6] as const).filter((level) => level === node.attrs.level).map(heading);
 };
 
@@ -82,22 +102,25 @@ const labelOf = (text: string): PhrasingContent[] => [{ type: "html", value: tex
 
 const blockOf = (node: Node): BlockContent[] => {
   if (node.type === schema.nodes.divider) return [{ type: "thematicBreak" }];
+  if (node.type === schema.nodes.contents) return [{ type: "leafDirective", name: "toc", children: [] }];
   if (node.type === schema.nodes.pending) return [{ type: "leafDirective", name: "pending", children: labelOf(oneLine(String(node.attrs.intent))) }];
   if (isKind(node, "code")) return [codeOf(node)];
   return isKind(node, "heading") ? headingOf(node) : paragraphsOf(spansIn(node));
 };
 
-const groupOf = ({ head, entries }: Group): BlockContent[] => {
-  if (isItem(head)) {
+const groupOf = ({ head, entries }: Group): Content[] => {
+  if (isKind(head, "bullet", "ordered", "check")) {
     return [{ type: "list", ordered: isKind(head, "ordered"), start: Number(startOf(head) ?? 1), spread: false, children: entries.map(itemOf) }];
   }
+  if (isKind(head, "toggle")) return entries.flatMap(toggleOf);
+  if (isFootnote(head)) return entries.map(noteOf);
   if (!isHolder(head)) return blockOf(head);
   return [{ type: "blockquote", children: flow(entries.flatMap(({ node, held }) => [withAttrs(node, { kind: "paragraph" }), ...held])) }];
 };
 
 const isNothing = (node: Node): boolean => isKind(node, "paragraph") && spansIn(node).length === 0;
 
-const flow = (nodes: readonly Node[]): BlockContent[] => groupsOf(entriesOf(nodes.filter((node) => !isNothing(node)))).flatMap(groupOf);
+const flow = (nodes: readonly Node[]): Content[] => groupsOf(entriesOf(nodes.filter((node) => !isNothing(node)))).flatMap(groupOf);
 
 type Around = [parent: Parents | undefined, state: State, info: Info];
 

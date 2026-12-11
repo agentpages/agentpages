@@ -1,8 +1,8 @@
 import type { DocContent, DocOp } from "@agentpages/protocol";
 import { Fragment, type Node } from "prosemirror-model";
-import { blocksOf, depthOf, isItem, wholes, withAttrs } from "../model/places.js";
+import { blocksOf, depthOf, isFootnote, isItem, wholes, withAttrs } from "../model/places.js";
 import { Refused } from "../model/refusal.js";
-import { type OpChange, changeOf } from "./change.js";
+import { type OpChange, changeOf, partsOf, withNotes } from "./change.js";
 import { areWords, blocksFrom } from "./content.js";
 import { guardedBlocks, guardedRoot } from "./guard.js";
 import { deeper, rangeOf, succeeding } from "./identity.js";
@@ -13,7 +13,7 @@ type Replace = Extract<DocOp, { op: "replace" }>;
 
 /** An item stays one when what replaces it is only words. */
 const inKind = ([first, ...more]: Blocks, nodes: readonly Node[]): Node[] =>
-  more.length === 0 && isItem(first.node) && areWords(nodes)
+  more.length === 0 && (isItem(first.node) || isFootnote(first.node)) && areWords(nodes)
     ? nodes.map((node) => withAttrs(node, { ...first.node.attrs, depth: 0 }))
     : [...nodes];
 
@@ -24,7 +24,8 @@ const rewritten = (doc: Node, { named, content }: { named: Blocks; content: DocC
     throw new Refused("blocks_apart", { message: "These blocks do not follow each other. Replace each with an op of its own." });
   }
   const { blocks, notices } = blocksFrom(content);
-  return changeOf(succeeding(was, deeper(inKind(named, blocks), depthOf(named[0].node))), notices);
+  const { text, notes } = partsOf({ blocks });
+  return withNotes(changeOf(succeeding(was, deeper(inKind(named, text), depthOf(named[0].node))), notices), { doc, notes });
 };
 
 const blocksReplaced = (doc: Node, { named, content }: { named: Blocks; content: DocContent }): OpChange => {

@@ -233,8 +233,48 @@ export type Diagnostic = {
     error: string;
 };
 
+// @public (undocumented)
+export const DOC_ALIGNS: readonly ["left", "center", "right", "justify"];
+
 // @public
 export const DOC_ATTRIBUTE = "data-agentpages-doc";
+
+// @public
+export const DOC_COLORS: readonly ["red", "orange", "yellow", "green", "blue", "purple", "gray"];
+
+// @public
+export const DOC_FONTS: readonly ["sans", "serif", "rounded", "mono"];
+
+// @public
+export const DOC_KINDS: readonly ["paragraph", "heading", "bullet", "ordered", "check", "toggle", "quote", "code"];
+
+// @public
+export const DOC_WIDTHS: readonly ["normal", "wide"];
+
+// @public
+export interface DocAttrs {
+    // (undocumented)
+    align?: (typeof DOC_ALIGNS)[number];
+    // (undocumented)
+    checked?: boolean;
+    // (undocumented)
+    kind?: DocKind;
+    // (undocumented)
+    language?: string;
+    // (undocumented)
+    level?: 1 | 2 | 3 | 4 | 5 | 6;
+    // (undocumented)
+    start?: number;
+}
+
+// @public
+export interface DocBlocks {
+    // (undocumented)
+    blocks: string[];
+}
+
+// @public (undocumented)
+export type DocColor = (typeof DOC_COLORS)[number];
 
 // @public
 export type DocContent = {
@@ -263,26 +303,73 @@ export interface DocEditResult {
 }
 
 // @public (undocumented)
+export type DocFont = (typeof DOC_FONTS)[number];
+
+// @public (undocumented)
+export interface DocGuard {
+    // (undocumented)
+    force?: boolean;
+    // (undocumented)
+    ifHash?: string | string[];
+}
+
+// @public (undocumented)
+export type DocKind = (typeof DOC_KINDS)[number];
+
+// @public
+export interface DocLook {
+    // (undocumented)
+    font?: DocFont;
+    // (undocumented)
+    headingFont?: DocFont;
+    // (undocumented)
+    width?: (typeof DOC_WIDTHS)[number];
+}
+
+// @public (undocumented)
 export type DocOp = {
     op: "insert";
     at: DocTarget;
-    side: "before" | "after" | "start" | "end";
+    side: DocSide;
     content: DocContent;
-} | {
+} | ({
     op: "replace";
     target: DocTarget;
     content: DocContent;
-    ifHash?: string | string[];
-    force?: boolean;
-} | {
+} & DocGuard) | ({
     op: "delete";
     target: DocTarget;
-    ifHash?: string | string[];
-    force?: boolean;
+} & DocGuard) | {
+    op: "move";
+    target: DocBlocks;
+    at: DocTarget;
+    side: DocSide;
+} | ({
+    op: "set";
+    target: DocTarget;
+} & DocAttrs & DocLook) | ({
+    op: "format";
+    target: DocTarget;
+} & DocStyles) | {
+    op: "split";
+    target: DocQuote;
+} | {
+    op: "join";
+    target: DocBlocks;
 };
 
 // @public
 export const DocOpsSchema: Schema<DocOp[]>;
+
+// @public
+export interface DocQuote {
+    // (undocumented)
+    find: string;
+    // (undocumented)
+    nth?: number;
+    // (undocumented)
+    within?: string;
+}
 
 // @public (undocumented)
 export interface DocReadParams {
@@ -300,13 +387,30 @@ export interface DocReadResult {
 }
 
 // @public
-export type DocTarget = {
-    find: string;
-    nth?: number;
-    within?: string;
-} | {
-    blocks: string[];
-} | {
+export type DocSide = "before" | "after" | "start" | "end";
+
+// @public
+export interface DocStyles {
+    // (undocumented)
+    bold?: boolean;
+    // (undocumented)
+    code?: boolean;
+    // (undocumented)
+    color?: DocColor | false;
+    // (undocumented)
+    highlight?: DocColor | false;
+    // (undocumented)
+    italic?: boolean;
+    // (undocumented)
+    link?: string | false;
+    // (undocumented)
+    strike?: boolean;
+    // (undocumented)
+    underline?: boolean;
+}
+
+// @public
+export type DocTarget = DocQuote | DocBlocks | {
     root: true;
 };
 

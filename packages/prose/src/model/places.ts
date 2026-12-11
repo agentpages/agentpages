@@ -23,7 +23,9 @@ export const depthOf = (node: Node): number => Number(node.attrs.depth);
 
 export const isKind = (node: Node, ...kinds: Kind[]): boolean => kinds.some((kind) => kind === node.attrs.kind);
 
-export const isItem = (node: Node): boolean => isKind(node, "bullet", "ordered", "check");
+export const isItem = (node: Node): boolean => isKind(node, "bullet", "ordered", "check", "toggle");
+
+export const isFootnote = (node: Node): boolean => isKind(node, "footnote");
 
 /** The number of an item of a numbered list. */
 export const numberOf = (blocks: readonly Block[], { node, pos }: Block): number => {
@@ -38,7 +40,7 @@ export const numberOf = (blocks: readonly Block[], { node, pos }: Block): number
 export const isBlank = (node: Node): boolean => isKind(node, "paragraph") && node.childCount === 0;
 
 /** Whether the deeper blocks right after a block are in it. */
-export const isHolder = (node: Node): boolean => isItem(node) || isKind(node, "quote");
+export const isHolder = (node: Node): boolean => isItem(node) || isKind(node, "quote", "footnote");
 
 /** The blocks before the first that is not in. */
 export const runOf = <T>(all: readonly T[], isIn: (one: T) => boolean): T[] => {
@@ -49,7 +51,7 @@ export const runOf = <T>(all: readonly T[], isIn: (one: T) => boolean): T[] => {
 const isDeeperThan = (block: Block) => ({ node }: Block): boolean => depthOf(node) > depthOf(block.node);
 
 const isUnder = (heading: Block) => ({ node }: Block): boolean =>
-  depthOf(node) >= depthOf(heading.node) && !(isKind(node, "heading") && Number(node.attrs.level) <= Number(heading.node.attrs.level));
+  depthOf(node) >= depthOf(heading.node) && !isFootnote(node) && !(isKind(node, "heading") && Number(node.attrs.level) <= Number(heading.node.attrs.level));
 
 /** A block and what it holds. */
 export const wholeOf = (blocks: readonly Block[], block: Block): Block[] => {
@@ -61,6 +63,14 @@ export const wholeOf = (blocks: readonly Block[], block: Block): Block[] => {
 export const partOf = (blocks: readonly Block[], block: Block): Block[] => {
   const after = blocks.filter(({ pos }) => pos > block.pos);
   return isKind(block.node, "heading") ? [block, ...runOf(after, isUnder(block))] : wholeOf(blocks, block);
+};
+
+/** Where the footnotes at the end of a document start. */
+export const endOfText = (doc: Node): number => {
+  const blocks = blocksOf(doc);
+  const last = blocks.findLast(({ node }) => !isFootnote(node) && depthOf(node) === 0);
+  const note = blocks.find(({ node, pos }) => isFootnote(node) && (last === undefined || pos > last.pos));
+  return note?.pos ?? doc.content.size;
 };
 
 /** Some blocks with what they hold. */

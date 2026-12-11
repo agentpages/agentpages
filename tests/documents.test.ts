@@ -128,7 +128,7 @@ test("[DOC-84] [PROSE-8] is told of the style an edit dropped, and of one that c
 });
 
 test.each([
-  [{ op: "move" }, 'params.ops.0.op: Expected ("insert" | "replace" | "delete")'],
+  [{ op: "wrap" }, 'params.ops.0.op: Expected ("insert" | "replace" | "delete" | "move" | "set" | "format" | "split" | "join")'],
   [{ op: "delete", target: { find: "a" }, style: 1 }, "params.ops.0.style: Expected one of op, target, ifHash, force"],
   [{ op: "delete", target: { find: "a", nht: 2 } }, "params.ops.0.target: Expected { find, nth?, within? }, { blocks } or { root: true }"],
   [{ op: "delete", target: { words: "a" } }, "params.ops.0.target: Expected { find, nth?, within? }, { blocks } or { root: true }"],
@@ -242,6 +242,6 @@ test("[PROSE-1] the instructions and the text of the tools of documents are shor
   const bytes = Object.fromEntries(tools.filter(({ name }) => name.startsWith("doc_")).map((tool) => [tool.name, JSON.stringify(tool).length]));
 
   expect(agent.getInstructions()?.length).toBeLessThan(1100);
-  expect(Number(bytes.doc_edit)).toBeLessThan(6500);
+  expect(Number(bytes.doc_edit)).toBeLessThan(9000);
   expect(Number(bytes.doc_read)).toBeLessThan(1700);
 });

@@ -5,6 +5,7 @@
 ```ts
 
 import { BODY } from '@agentpages/protocol';
+import { DocKind } from '@agentpages/protocol';
 import { DocOp } from '@agentpages/protocol';
 import { DocView } from '@agentpages/protocol';
 import { ErrorName } from '@agentpages/protocol';
@@ -15,7 +16,7 @@ import { Schema } from 'prosemirror-model';
 import { Transform } from 'prosemirror-transform';
 
 // @public (undocumented)
-export type BlockName = "textblock" | "divider" | "pending";
+export type BlockName = "textblock" | "divider" | "contents" | "pending";
 
 export { BODY }
 
@@ -39,29 +40,30 @@ export interface Edits {
 }
 
 // @public
-export const FRAGMENT = "prose";
+export const FOOTNOTE_LETTER = "￼";
 
 // @public
-export type Guard = Pick<Extract<DocOp, {
-    op: "replace";
-}>, "ifHash" | "force">;
+export const FRAGMENT = "prose";
 
 // @public
 export const hashOf: (nodes: readonly Node_2[]) => string;
 
 // @public (undocumented)
-export type Kind = (typeof KINDS)[number];
+export type Kind = DocKind | "footnote";
 
 // @public
-export const KINDS: readonly ["paragraph", "heading", "bullet", "ordered", "check", "quote", "code"];
+export const KINDS: readonly Kind[];
 
 // @public
 export const LINK_PATTERN: RegExp;
 
+// @public
+export const LOOK = "look";
+
 export { MAIN }
 
 // @public (undocumented)
-export type MarkName = "link" | "bold" | "italic" | "strike" | "code";
+export type MarkName = "link" | "underline" | "highlight" | "color" | "bold" | "italic" | "strike" | "code" | "footnote";
 
 // @public
 export const parseMarkdown: (markdown: string) => Written;
@@ -97,7 +99,7 @@ export type ReadResult = {
 };
 
 // @public
-export type RefusalCode = "guard_mismatch" | "find_none" | "block_gone" | "guard_missing" | "find_repeats" | "not_inline" | "blocks_apart" | "overlap";
+export type RefusalCode = "guard_mismatch" | "find_none" | "block_gone" | "guard_missing" | "find_repeats" | "not_inline" | "blocks_apart" | "overlap" | "wrong_target" | "bad_link";
 
 // Warning: (ae-forgotten-export) The symbol "Random" needs to be exported by the entry point index.d.ts
 //
@@ -106,11 +108,6 @@ export const repairIds: (edit: Transform, random: Random) => void;
 
 // @public
 export const schema: Schema<BlockName | "doc" | "text", MarkName>;
-
-// @public (undocumented)
-export type Side = Extract<DocOp, {
-    op: "insert";
-}>["side"];
 
 // @public
 export interface Written {
