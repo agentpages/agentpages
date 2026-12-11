@@ -2,12 +2,21 @@ import { BODY } from "@agentpages/prose";
 import { PROSE, type TypesPublishParams } from "@agentpages/protocol";
 import { SCRIPTS_ORIGIN } from "../dom/visuals/scripts.js";
 
+const INSTRUCTIONS = `Write and change the text of a document with \`doc_edit\`, and read it with \`doc_read\`.
+
+## Visuals
+Each is a fenced code block that people see drawn. An edit whose visual would not be drawn is refused with \`visual_invalid\`, saying what is wrong and where; mend it and send again.
+- \`chart\`: a JSON object, an empty line, then comma-separated rows with a header. \`{"mark": "bar", "x": "Month", "y": ["Sales", "Costs"]}\`; \`mark\` is bar, line, area or point; \`title\`, \`stacked\` and \`range\` (\`[0, 100]\`) may be added. With \`"file": "<id>"\` the rows are a CSV file of the page instead. To change a number, replace it with \`{ find, within: <block id> }\`.
+- \`svg\`: one \`<svg>\` with a \`viewBox\`, of shapes, paths, text and gradients. No script, foreignObject, style attribute, event or outside link: \`href\` and \`url()\` lead only to \`#id\`. Use \`currentColor\` to fit both themes. A \`<text id="name">\` is a label people can reword; to change it, replace its words. Write \`&amp;\` and \`&lt;\`.
+- \`latex\`: one display formula, no \`$\`. \`mermaid\`: a diagram, its kind on the first line. \`csv\`: a grid. \`markdown\`: an example shown rendered.
+- Pictures: store the bytes with \`files_put\`, then write \`![what it shows](file:<id> "caption")\` in a paragraph of its own. \`set\` gives it \`alt\`, \`caption\`, \`width\` in pixels and \`align\`.`;
+
 /** What publishes the type `doc`, whose pages show `html`: the input of `types_publish` without its `opId` and `baseVersion`. */
 export const docType = (html: string): Omit<TypesPublishParams, "opId" | "baseVersion"> => ({
   typeId: "doc",
   title: "Document",
   description: "Text that people and agents write together: headings, lists, tasks, tables, code, pictures, charts, drawings, formulas and diagrams.",
-  instructions: "Write and change the text of a document with `doc_edit`, and read it with `doc_read`.",
+  instructions: INSTRUCTIONS,
   collections: { [BODY]: { live: PROSE } },
   exports: {},
   content: { html, csp: { resourceDomains: [SCRIPTS_ORIGIN] } },

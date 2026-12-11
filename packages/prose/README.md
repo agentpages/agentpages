@@ -65,6 +65,14 @@ A table is a block of rows of cells, and a cell holds paragraphs and lists. [gri
 - **The Store squares a table after a merge** ([square.ts](src/model/tables/square.ts)): every place in one cell, overlapping merged cells shrunk, missing cells added, a column that someone removed while another added a row removed from that row too. An editor only names its own new cells (`namedCells`), so a repair is never made twice.
 - **What changes in a table, and no more,** is written ([between.ts](src/edit/tables/between.ts)): rows by id, cells by column, so that typing in one cell merges with a column added elsewhere.
 
+## Visuals
+
+Code in the languages of `VISUAL_LANGUAGES` is drawn by an editor; [check.ts](src/visuals/check.ts) says why a source would not be. `edit` refuses an op that leaves a visual that would not be drawn, or a picture without `alt` (`visual_invalid`), so what an agent sends is drawn or not saved. What a person types is not checked: their editor shows the last drawing that worked.
+
+- **Charts** ([chart.ts](src/visuals/chart.ts)): a JSON spec, an empty line, and rows as comma-separated text ([csv.ts](src/visuals/csv.ts)), or a CSV file of the page.
+- **Drawings** ([svg.ts](src/visuals/svg.ts)): read by a small XML reader of our own ([xml.ts](src/visuals/xml.ts)), the same in the Store and in the browser, and kept to an allow-list. A `<text>` with an `id` is a label, and the reader knows where its words are in the source.
+- **Pictures** are `picture` blocks that name a file of the page.
+
 ## The engine
 
 `proseModel` is the `Model` of live documents named `prose`. [The spec](../../spec/agentpages.md#61-the-prose-model) says what its bytes are.

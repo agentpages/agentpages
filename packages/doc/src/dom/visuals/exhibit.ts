@@ -13,19 +13,22 @@ const isMarked = (value: unknown): value is Marked => typeof value === "object" 
 
 const isAllowed = ([name, value]: [string, string]): boolean => name !== "href" || (LINK_PATTERN.test(value) && !value.startsWith("#"));
 
-/** A copy of what HTML holds that keeps only the tags and attributes of Markdown, and links out of the page. */
-const kept = (node: ChildNode): Node[] => {
-  if (node.nodeType === Node.TEXT_NODE) return [document.createTextNode(node.textContent ?? "")];
-  if (!(node instanceof Element)) return [];
-  const children = [...node.childNodes].flatMap(kept);
-  const tag = node.localName;
-  if (!TAGS.has(tag)) return children;
+const copyOf = (element: Element, children: Node[]): Element => {
+  const tag = element.localName;
   const copy = document.createElement(tag);
-  const attrs = (ATTRIBUTES[tag] ?? []).flatMap((name): [string, string][] => (node.hasAttribute(name) ? [[name, node.getAttribute(name) ?? ""]] : []));
+  const attrs = (ATTRIBUTES[tag] ?? []).flatMap((name): [string, string][] => (element.hasAttribute(name) ? [[name, element.getAttribute(name) ?? ""]] : []));
   for (const [name, value] of attrs.filter(isAllowed)) copy.setAttribute(name, value);
   if (tag === "input") copy.setAttribute("disabled", "");
   copy.append(...children);
-  return [copy];
+  return copy;
+};
+
+/** A copy of what HTML holds that keeps only the tags and attributes of Markdown, and links out of the page. */
+const kept = (node: ChildNode): Node[] => {
+  if (node.nodeType === Node.TEXT_NODE) return [document.createTextNode(node.textContent ?? "")];
+  if (!(node instanceof Element) || ["script", "style"].includes(node.localName)) return [];
+  const children = [...node.childNodes].flatMap(kept);
+  return TAGS.has(node.localName) ? [copyOf(node, children)] : children;
 };
 
 /** Markdown as a page shows it, drawn by marked. Nothing in it runs or loads. */

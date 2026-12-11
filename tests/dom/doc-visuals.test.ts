@@ -1,5 +1,6 @@
 import { NodeSelection, TextSelection } from "prosemirror-state";
-import { expect, test } from "vitest";
+import { docType } from "@agentpages/doc";
+import { expect, onTestFinished, test } from "vitest";
 import { aloneStoring, asAgent, readByAgent, seeded, type Typist } from "../support/doc-company.ts";
 import { box, type } from "../support/doc-editor.ts";
 import { docEdit } from "../support/documents.ts";
@@ -138,4 +139,56 @@ test("[DOC-45] [DOC-53] a person sees a picture an agent placed, and aligns it a
 
   await expect(read()).resolves.toBe('![A red dot](file:dot-png "One dot")');
   expect(shown(person, "figure[data-align=center]")).toHaveLength(1);
+});
+
+/** Scripts the page asks for, which the test answers: with what the library would put on the page, or as a network that is down. */
+const answering = (answer: (script: HTMLScriptElement) => unknown): HTMLScriptElement[] => {
+  const asked: HTMLScriptElement[] = [];
+  const watcher = new MutationObserver((changes) => {
+    for (const script of changes.flatMap(({ addedNodes }) => [...addedNodes]).filter((node) => node instanceof HTMLScriptElement)) {
+      asked.push(script);
+      const global = answer(script);
+      Object.assign(globalThis, global ?? {});
+      script.dispatchEvent(new Event(global === null ? "error" : "load"));
+    }
+  });
+  watcher.observe(document.head, { childList: true });
+  onTestFinished(() => {
+    watcher.disconnect();
+  });
+  return asked;
+};
+
+const KATEX = { katex: { renderToString: (tex: string) => `<math display="block"><mi>${tex}</mi></math>` } };
+
+test("[DOC-41] a person sees the formula an agent writes, drawn by a library loaded once, from one origin, with its hash, and only when there is a formula", async () => {
+  const asked = answering(() => KATEX);
+  const { person, agent } = await desk();
+  await agent(writing("words"));
+  const before = asked.length;
+  await agent(writing([fence("latex", "x"), fence("latex", "y")].join("\n\n")));
+
+  expect(before).toBe(0);
+  expect(asked.map(({ src, integrity, crossOrigin }) => [src, integrity.slice(0, 7), crossOrigin])).toStrictEqual([[expect.stringMatching(/^https:\/\/cdn\.jsdelivr\.net\/npm\/katex@/u), "sha256-", "anonymous"]]);
+  expect(shown(person, ".drawn .formula math").map(({ textContent }) => textContent)).toStrictEqual(["x", "y"]);
+  expect(docType("").content.csp).toStrictEqual({ resourceDomains: ["https://cdn.jsdelivr.net"] });
+});
+
+test("[DOC-42] [DOC-44] without a network, a diagram or an exhibit shows its source and says why it is not drawn", async () => {
+  answering(() => null);
+  const { person, agent } = await desk();
+  await agent(writing([fence("mermaid", "flowchart LR\n  A --> B"), fence("markdown", "# Hi")].join("\n\n")));
+
+  expect(shown(person, ".drawn .problem").map(({ textContent }) => textContent)).toStrictEqual([
+    "It could not be loaded from https://cdn.jsdelivr.net. Its source is shown instead.",
+    "It could not be loaded from https://cdn.jsdelivr.net. Its source is shown instead.",
+  ]);
+});
+
+test("[DOC-44] a Markdown exhibit is shown with only the tags of Markdown, and links out of the page", async () => {
+  answering(() => ({ marked: { parse: () => '<h1 onclick="x()">Hi</h1><script>bad()</script><a href="javascript:x()">a</a><a href="https://example.com">b</a><img src="https://example.com/x.png">' } }));
+  const { person, agent } = await desk();
+  await agent(writing(fence("markdown", "# Hi")));
+
+  expect(shown(person, ".drawn .exhibit")[0]?.innerHTML).toBe('<h1>Hi</h1><a>a</a><a href="https://example.com">b</a>');
 });

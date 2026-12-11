@@ -31,7 +31,7 @@ const TargetSchema: Raw<DocTarget> = oneOf("{ find, nth?, within? }, { blocks, r
 ]);
 
 const MARKDOWN =
-  "Headings, lists, tasks, quotes, code, links, `---`, `[^1]` footnotes, pipe tables, with `<br>` in a cell. `<u>`, `<mark color=\"green\">`, `<font color=\"red\">`, `<details><summary>` for a toggle, `::toc` for a table of contents. A link to `#some-heading` goes to that heading. `::pending[Risks: what could slip]` keeps a place for a section you write later.";
+  "Headings, lists, tasks, quotes, code, links, `---`, `[^1]` footnotes, pipe tables, with `<br>` in a cell. `<u>`, `<mark color=\"green\">`, `<font color=\"red\">`, `<details><summary>` for a toggle, `::toc` for a table of contents. A link to `#some-heading` goes to that heading. `::pending[Risks: what could slip]` keeps a place for a section you write later. `![alt](file:<id>)` is a picture. Code in chart, svg, csv, latex or mermaid is drawn: `types_get` doc says how.";
 
 const ContentSchema: Raw<DocContent> = oneOf("{ markdown } or { text }", [
   closed({ markdown: words(MARKDOWN) }),
@@ -71,8 +71,8 @@ const cellAttrs = {
 };
 
 const pictureAttrs = {
-  alt: v.exactOptional(described(v.string(), "Of a picture: what it shows, for those who cannot see it.")),
-  caption: v.exactOptional(described(v.string(), "Of a picture: the words under it.")),
+  alt: v.exactOptional(described(v.string(), "Of a picture, what it shows.")),
+  caption: v.exactOptional(v.string()),
 };
 
 const look = {
