@@ -1,6 +1,5 @@
 import {
   type Answer,
-  type Capability,
   EXTENSION_ID,
   failure,
   type HostCapability,
@@ -21,18 +20,19 @@ import { addressIn } from "./address.js";
 
 const HOST_INFO: Implementation = { name: "@agentpages/host", version: PROTOCOL_VERSION };
 
-const advertised = ({ version, limits, state, identity, files }: Capability): HostCapability => ({
+const advertised = ({ access, capability: { version, limits, state, identity, files } }: Serving): HostCapability => ({
   version,
   limits,
+  access,
   ...(state && { state }),
   ...(identity && { identity }),
   ...(files && { files }),
 });
 
-const initialized = (capability: Capability): InitializeResult => ({
+const initialized = (serving: Serving): InitializeResult => ({
   protocolVersion: MCP_APPS_VERSION,
   hostInfo: HOST_INFO,
-  hostCapabilities: { openLinks: {}, experimental: { [EXTENSION_ID]: advertised(capability) } },
+  hostCapabilities: { openLinks: {}, experimental: { [EXTENSION_ID]: advertised(serving) } },
   hostContext: {},
 });
 
@@ -57,8 +57,8 @@ const linked = (params: unknown, [{ on }, { id }]: [Serving, HostPorts]): Served
 export const answering =
   (serving: Serving, ports: HostPorts): PeerHandlers["request"] =>
   async ({ method, params }) => {
-    const { capability, link, url } = serving;
-    if (method === UI_INITIALIZE) return { result: initialized(capability) };
+    const { link, url } = serving;
+    if (method === UI_INITIALIZE) return { result: initialized(serving) };
     if (method === PING) return { result: {} };
     if (method === UI_OPEN_LINK) return linked(params, [serving, ports]);
     return servedOf(await link.view({ method, params, url, requestId: ports.id() }));

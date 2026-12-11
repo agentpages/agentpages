@@ -35,6 +35,7 @@ export const CAPABILITY: HostCapability = {
     commitRetentionSeconds: 600,
     maxThreadEntries: 10,
   },
+  access: "write",
   ...FEATURES,
 };
 

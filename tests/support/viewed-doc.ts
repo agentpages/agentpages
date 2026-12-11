@@ -37,7 +37,7 @@ export const viewDoc = async (host: (ports: HostPorts) => void): Promise<ViewedD
   const ports = { timers, random: () => 0.5 };
   const { state, identity, capability } = await connect({ ...ports, port: recordingPort(near, heard), clock: { now: () => time.now }, opId: () => uuid(opIds()), report });
   if (state === undefined || capability.state === undefined) throw new Error("The client has no state.");
-  const session = createDocSession({ ...ports, state, limits: { ...capability.state, ...capability.limits }, ids: counter("new-"), plugins: [] });
+  const session = createDocSession({ ...ports, state, limits: { ...capability.state, ...capability.limits }, access: capability.access, ids: counter("new-"), plugins: [] });
   const advance = (ms: number): void => {
     time.now += ms;
     timers.advance(ms);

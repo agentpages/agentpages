@@ -11,6 +11,7 @@ import { Link } from '@agentpages/host';
 import { McpUiPermissions } from '@agentpages/protocol';
 import { PageInfo } from '@agentpages/protocol';
 import { Thread } from '@agentpages/protocol';
+import { ViewerAccess } from '@agentpages/protocol';
 
 // @public (undocumented)
 export interface CommentsScreen {
@@ -39,6 +40,7 @@ export interface Embedded {
 
 // @public
 export interface Framed {
+    access: ViewerAccess;
     permissions: McpUiPermissions;
     // (undocumented)
     src: string;

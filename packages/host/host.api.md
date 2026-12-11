@@ -9,6 +9,7 @@ import { Capability } from '@agentpages/protocol';
 import { HostRequest } from '@agentpages/protocol';
 import { Port } from '@agentpages/protocol';
 import { Timers } from '@agentpages/protocol';
+import { ViewerAccess } from '@agentpages/protocol';
 import { ViewRequest } from '@agentpages/protocol';
 
 // @public
@@ -66,6 +67,7 @@ export const serve: (serving: Serving, ports: HostPorts) => Mounted;
 
 // @public (undocumented)
 export interface Serving {
+    access: ViewerAccess;
     capability: Capability;
     intervalMs?: number;
     // (undocumented)

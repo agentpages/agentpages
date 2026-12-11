@@ -25,8 +25,9 @@ export const createViewing = (ports: ShellPorts, { state, comments, links, chang
     state.embedded?.remove();
     change({ notice, page: undefined, embedded: undefined, link: undefined });
   };
-  const enter = ({ page: { title, version, access }, src, permissions, signedIn }: Entrance, versions: number): void => {
-    const embedded: Embedded = ports.embed({ src, permissions, title, version }, (event) => {
+  const enter = ({ page, signedIn, ...shown }: Entrance, versions: number): void => {
+    const { title, version, access } = page;
+    const embedded: Embedded = ports.embed({ ...shown, title, version }, (event) => {
       if (event.kind === "version") void reopen(embedded, versions + 1);
       else hear(event);
     });

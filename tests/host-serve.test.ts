@@ -47,15 +47,21 @@ const initializedWith = (capability: unknown): JsonRpcMessage => ({
 test("[EXT-2] [EXT-7] a host advertises the capability of its Store without render, under MCP Apps 2026-01-26", async () => {
   const { view, views } = subject();
   await view.send(INITIALIZE);
-  expect(await view.next()).toStrictEqual(initializedWith(WITHOUT_RENDER));
+  expect(await view.next()).toStrictEqual(initializedWith({ ...WITHOUT_RENDER, access: "write" }));
   expect(views).toStrictEqual([]);
+});
+
+test("[EXT-10] a host tells a view whose viewer may only read the page so, as it starts", async () => {
+  const { view } = subject({ access: "read" });
+  await view.send(INITIALIZE);
+  expect(await view.next()).toStrictEqual(initializedWith({ ...WITHOUT_RENDER, access: "read" }));
 });
 
 test("[EXT-2] a host advertises no feature its Store lacks", async () => {
   const { version, limits } = CAPABILITY;
   const { view } = subject({ capability: { version, limits } });
   await view.send(INITIALIZE);
-  expect(await view.next()).toStrictEqual(initializedWith({ version, limits }));
+  expect(await view.next()).toStrictEqual(initializedWith({ version, limits, access: "write" }));
 });
 
 test("[EXT-6] a host sends a view nothing of its own before it is initialized, and then a ping and no tool notification", async () => {
@@ -259,7 +265,7 @@ test("[RPC-4] [REL-17] a host closed while the Store answers its view posts noth
     return slow.promise;
   };
   const link = { host: () => Promise.resolve(heads()), view };
-  const mounted = serve({ url: LINK, version: SHOWN, capability: CAPABILITY, link, on: () => {} }, { port, timers: manualTimers(), id: counter("host-") });
+  const mounted = serve({ url: LINK, version: SHOWN, capability: CAPABILITY, access: "write", link, on: () => {} }, { port, timers: manualTimers(), id: counter("host-") });
   hear.forEach((receive) => {
     receive(request(1, { method: "agentpages/identity/get" }));
   });

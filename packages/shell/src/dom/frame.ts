@@ -39,12 +39,12 @@ const allowOf = (permissions: McpUiPermissions, src: string): { allow?: string }
 /** Puts a page into a sandboxed frame on the stage and serves it there. */
 export const embedOn =
   (make: Make, { element, ...serving }: Stage): ShellPorts["embed"] =>
-  ({ src, title, version, permissions }, on) => {
+  ({ src, title, version, permissions, access }, on) => {
     const frame = make("iframe", {
       attributes: { title, sandbox: SANDBOX, referrerpolicy: "no-referrer", ...allowOf(permissions, src), src },
     });
     element.append(frame);
-    const mounted = mount({ ...serving, frame, version, on });
+    const mounted = mount({ ...serving, frame, version, access, on });
     return {
       close: () => mounted.close(),
       remove: () => {

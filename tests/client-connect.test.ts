@@ -4,7 +4,7 @@ import { expect, test } from "vitest";
 import { admit, AT_REST, CAPABILITY, connected, failed, FEATURES, initialized, later, CLOSED, opening, type Opening, restAfterEnd, TIMEOUT_MS } from "./support/client.ts";
 
 const { state, identity, files } = FEATURES;
-const NO_FEATURES: HostCapability = { version: CAPABILITY.version, limits: CAPABILITY.limits };
+const NO_FEATURES: HostCapability = { version: CAPABILITY.version, limits: CAPABILITY.limits, access: "read" };
 
 test("[EXT-7] a view opens with ui/initialize at protocol version 2026-01-26, and says it is initialized once the host answered", async () => {
   const made = await opening();

@@ -5,8 +5,11 @@ import { capabilityExample } from "./support/spec.ts";
 
 const HOST_INFO = { name: "host", version: "1.0.0" };
 
-const withoutRender = (capability: unknown): unknown =>
-  isObject(capability) ? Object.fromEntries(Object.entries(capability).filter(([key]) => key !== "render")) : capability;
+const withoutRender = (capability: JsonObject): JsonObject => Object.fromEntries(Object.entries(capability).filter(([key]) => key !== "render"));
+
+const CAPABILITY = isObject(capabilityExample) ? capabilityExample : {};
+
+const HOST_CAPABILITY: JsonObject = { ...CAPABILITY, access: "read" };
 
 const initializeResult = (experimental: unknown): JsonObject => ({
   protocolVersion: "2026-01-26",
@@ -17,20 +20,24 @@ const initializeResult = (experimental: unknown): JsonObject => ({
 });
 
 test("[VER-1] the result of ui/initialize is read without render and without the fields this protocol does not know", () => {
-  const read = validate(InitializeResultSchema, initializeResult({ [EXTENSION_ID]: capabilityExample, other: {} }));
+  const read = validate(InitializeResultSchema, initializeResult({ [EXTENSION_ID]: HOST_CAPABILITY, other: {} }));
 
   expect(read).toStrictEqual({
     ok: true,
     value: {
       protocolVersion: "2026-01-26",
       hostInfo: HOST_INFO,
-      hostCapabilities: { openLinks: {}, experimental: { [EXTENSION_ID]: withoutRender(capabilityExample) } },
+      hostCapabilities: { openLinks: {}, experimental: { [EXTENSION_ID]: withoutRender(HOST_CAPABILITY) } },
       hostContext: {},
     },
   });
 });
 
-const ADVERTISING = initializeResult({ [EXTENSION_ID]: capabilityExample });
+const ADVERTISING = initializeResult({ [EXTENSION_ID]: HOST_CAPABILITY });
+
+test.each<[unknown, boolean]>([["read", true], ["write", true], ["owner", false], [undefined, false]])("[EXT-10] a host whose access is %s is one of this protocol: %s", (access, ok) => {
+  expect(validate(InitializeResultSchema, initializeResult({ [EXTENSION_ID]: { ...CAPABILITY, access } })).ok).toBe(ok);
+});
 
 test.each<[string, unknown]>([
   ["has no experimental capabilities", { ...initializeResult({}), hostCapabilities: {} }],

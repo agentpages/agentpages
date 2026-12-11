@@ -1,9 +1,11 @@
 import type { Empty } from "../common/types.js";
 import type { EXTENSION_ID } from "../extension/constants.js";
-import type { Capability } from "../extension/types.js";
+import type { Capability, ViewerAccess } from "../extension/types.js";
 
-/** What a host advertises: the capability of its Store without `render`. */
-export type HostCapability = Omit<Capability, "render">;
+/** What a host advertises: the capability of its Store without `render`, and what the viewer may do to the page. */
+export interface HostCapability extends Omit<Capability, "render"> {
+  access: ViewerAccess;
+}
 
 export interface Implementation {
   name: string;

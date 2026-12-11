@@ -114,7 +114,7 @@ export const visit = async ({ server, url }: Publication): Promise<Visit> => {
       wait: (ms) => new Promise((resolve) => { ports.timers.after(ms, resolve); }),
       embed: (framed, on) => {
         frames.push(framed);
-        const mounted = serve({ link, url, capability, on, version: framed.version }, ports);
+        const mounted = serve({ link, url, capability, on, version: framed.version, access: framed.access }, ports);
         return { close: () => mounted.close(), remove: () => void mounted.close() };
       },
       openLink: () => false,

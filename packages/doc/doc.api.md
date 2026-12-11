@@ -18,6 +18,7 @@ import { Transaction } from 'prosemirror-state';
 import { Transform } from 'prosemirror-transform';
 import { TreeNode } from '@agentpages/protocol';
 import { TypesPublishParams } from '@agentpages/protocol';
+import { ViewerAccess } from '@agentpages/protocol';
 
 // @public
 export interface Block {
@@ -50,6 +51,7 @@ export const docOf: (blocks: readonly Stored[]) => Node_2;
 
 // @public (undocumented)
 export interface DocPorts {
+    access: ViewerAccess;
     ids: () => string;
     // (undocumented)
     limits: DocLimits;

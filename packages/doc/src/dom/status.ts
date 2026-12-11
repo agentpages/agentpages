@@ -16,9 +16,9 @@ interface Telling {
 /** What a person is told about a document. Nothing when all is well. */
 const wordsOf = ({ status: { readOnly, saved, current, refused, notice }, loaded, focused }: Telling, isLong: boolean): string => {
   const told: [boolean, string][] = [
-    [readOnly, "Read only. Your last changes are not saved."],
+    [readOnly && !saved, "Read only. Your last changes are not saved."],
     [!loaded, isLong ? "Loading…" : ""],
-    [!current, "Offline, will save when reconnected"],
+    [!current, readOnly ? "Offline" : "Offline, will save when reconnected"],
     [refused.length > 0, "The marked text cannot be saved. It may be too long."],
     [notice === "removed-by-other" && focused, "Someone else deleted the text you were in."],
     [notice === "kept-yours", "Someone else changed this text too. Yours was kept."],

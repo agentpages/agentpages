@@ -28,6 +28,7 @@ export const mountDocView = async (element: Element, ports: ClientPorts): Promis
     ...ports,
     state,
     limits: { ...capability.state, ...capability.limits },
+    access: capability.access,
     ids: ports.opId,
     openLink: (url) => void openLink?.(url),
   });

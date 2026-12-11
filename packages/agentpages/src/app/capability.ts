@@ -1,7 +1,7 @@
-import type { HostCapability } from "@agentpages/protocol";
+import type { Capability } from "@agentpages/protocol";
 
 /** What the Store of the server advertises. */
-export const CAPABILITY: Omit<HostCapability, "version"> = {
+export const CAPABILITY: Omit<Capability, "version" | "render"> = {
   limits: {
     requestTimeoutMs: 30_000,
     syncIntervalMs: 5000,

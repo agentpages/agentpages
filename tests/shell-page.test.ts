@@ -9,7 +9,7 @@ test("a shell opens the page at its link and shows the version it got", async ()
   expect(screen()).toStrictEqual({ notice: "opening" });
   await settle();
   expect(opens).toStrictEqual([{ url: LINK, requestId: "id-1" }]);
-  expect(frames.map(({ framed }) => framed)).toStrictEqual([{ src: SRC, title: "A plan", version: SHOWN, permissions: {} }]);
+  expect(frames.map(({ framed }) => framed)).toStrictEqual([{ src: SRC, title: "A plan", version: SHOWN, permissions: {}, access: "write" }]);
   const comments = { shown: false, threads: [], start: { text: "", sending: false } };
   expect(screen()).toStrictEqual({ page: { title: "A plan", access: "link-write", signedIn: true, comments } });
 });
@@ -87,11 +87,11 @@ test.each(["http://localhost:4747/a", "https://pages.test:8443/a"])("a frame may
   expect(frame.framed.src).toBe(src);
 });
 
-test("the frame gets the permissions of the version", async () => {
+test("[EXT-10] the frame gets the permissions of the version, and what the viewer may do", async () => {
   const subject = shellSubject();
-  subject.store.open = () => result({ ...openedResult(), permissions: { camera: {} } });
+  subject.store.open = () => result({ ...openedResult(), permissions: { camera: {} }, viewerAccess: "read" });
   const { frame } = await entered(subject);
-  expect(frame.framed.permissions).toStrictEqual({ camera: {} });
+  expect(frame.framed).toMatchObject({ permissions: { camera: {} }, access: "read" });
 });
 
 test.each<[string, Answer]>([
@@ -111,6 +111,7 @@ test.each<[string, Answer]>([
   ["failed", result({ ...openedResult(), permissions: ["camera"] })],
   ["failed", result({ ...openedResult(), permissions: "all" })],
   ["failed", result({ ...openedResult(), visitor: "agent" })],
+  ["failed", result({ ...openedResult(), viewerAccess: "owner" })],
 ])("a page that cannot be opened is %s, for the answer %j", async (notice, answer) => {
   const { store, shell, screen, frames, waits } = shellSubject();
   store.open = () => answer;

@@ -40,7 +40,7 @@ const { put, removed } = editsBetween(before, edit.doc);
 ## The session
 
 ```ts
-const session = createDocSession({ state, limits: { ...capability.state, ...capability.limits }, timers, ids, random, plugins });
+const session = createDocSession({ state, limits: { ...capability.state, ...capability.limits }, access: capability.access, timers, ids, random, plugins });
 const stop = session.watch((editor, status) => view.updateState(editor));
 session.dispatch(transaction);
 ```
@@ -56,12 +56,12 @@ The editor always shows a three-way merge: what the Store has, with what the per
 - **Undo and redo** leave every block alone that another changed or deleted after the edit they are about, and never delete a block that the person neither made nor deleted.
 - **The cursor** stays at its place in its block, wherever that goes. The person is told when the block goes (`removed-by-other`).
 
-After a `Conflict` the session reads the Store again and commits again, at most five times in a row. After `Forbidden`, `NotFound` or `Unauthenticated`, or once the view is torn down, it is read-only for good and keeps the person's text on the screen. When it still does not know whether a commit was made, it waits for the next sync. For any other failure it sends half as much until it finds the block the Store refuses, sets that block aside in `status.refused`, and saves the others. It tries the block again when it changes and at every sync. Deletions wait until no block is refused.
+With the `access` `"read"` the session is read-only from the start. After a `Conflict` it reads the Store again and commits again, at most five times in a row. After `Forbidden`, `NotFound` or `Unauthenticated`, or once the view is torn down, it is read-only for good and keeps the person's text on the screen. When it still does not know whether a commit was made, it waits for the next sync. For any other failure it sends half as much until it finds the block the Store refuses, sets that block aside in `status.refused`, and saves the others. It tries the block again when it changes and at every sync. Deletions wait until no block is refused.
 
 ## The editor
 
 ```ts
-const session = mountDocEditor(element, { state, limits, timers, ids, random, openLink });
+const session = mountDocEditor(element, { state, limits, access, timers, ids, random, openLink });
 ```
 
 `mountDocEditor` makes a session and fills an element with an editor of it and a status line. `mountDocView` does so once the [client](../client/README.md) is connected. The build puts that, with [view.css](browser/view.css), into the one file `@agentpages/doc/view.html`, the `html` of `docType`. It loads nothing and runs under the default policy of MCP Apps.

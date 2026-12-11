@@ -86,6 +86,7 @@ The extension is `io.github.agentpages/agentpages`, following the MCP extension 
 - A view and a host send `protocolVersion` `2026-01-26`. `[EXT-7]`
 - A host sends `ui/resource-teardown` with params `{ reason: string }`. A view ignores `reason`. `[EXT-8]`
 - A host advertises `openLinks` and answers `ui/open-link` with `{}` when its `url` is an absolute `https:`, `http:` or `mailto:` URL with no username and no password, and with `InvalidParams` otherwise. It opens the link as section 8 says. `[EXT-9]`
+- A host's object also has `access`, the `viewerAccess` of `Opened` (section 5.6): `"read"` when the viewer may only read the page as the view starts, `"write"` otherwise. `[EXT-10]`
 
 ## 4. View extension
 
@@ -531,6 +532,7 @@ interface Opened {
   page: PageInfo;
   view: TypeContent;
   type?: TypeInfo;
+  viewerAccess: "read" | "write";
 }
 
 interface Heads {
@@ -550,6 +552,7 @@ interface Heads {
 | `[HOST-7]` | `pages_heads` | `{ url }` | `Heads` |
 
 - `view` is what the host renders: the page's own `html`, `csp` and `permissions`, or those of its type version. `type` is present for a typed page. `[HOST-3]`
+- `viewerAccess` is what section 5.1 lets the viewer do to the page: `"write"` when they may write it, `"read"` when they may only read it. `[HOST-12]`
 - `pages_open` with a `url` that names no page returns `NotFound`. A `url` that is not current, presented by anyone but the owner, returns `Forbidden`. `[HOST-4]`
 - `comments_start` records the page's current version. The `id` of the thread and of its first entry is the `opId`. `[HOST-5]`
 - A host also uses `comments_list`, `comments_reply` and `comments_resolve` for a viewer, with `url` in place of `pageId`, under the access rules of section 5.1, with the viewer as `author`. `[HOST-6]`

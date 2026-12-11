@@ -498,7 +498,10 @@ export const HOST_OPERATION_SCHEMAS: ExchangeSchemas<HostOperations>;
 export const HOST_OPERATIONS: { readonly [O in HostOperationName]: HostOperationInfo<O>; };
 
 // @public
-export type HostCapability = Omit<Capability, "render">;
+export interface HostCapability extends Omit<Capability, "render"> {
+    // (undocumented)
+    access: ViewerAccess;
+}
 
 // @public (undocumented)
 export interface HostOperationInfo<O extends HostOperationName> {
@@ -876,6 +879,8 @@ export interface Opened {
     type?: TypeInfo;
     // (undocumented)
     view: TypeContent;
+    // (undocumented)
+    viewerAccess: ViewerAccess;
 }
 
 // @public
@@ -1676,6 +1681,9 @@ export interface Viewer {
     // (undocumented)
     name?: string;
 }
+
+// @public
+export type ViewerAccess = "read" | "write";
 
 // @public (undocumented)
 export interface ViewExportParams {

@@ -1,11 +1,12 @@
 import type { HostEvent, Link } from "@agentpages/host";
-import type { Answer, Capability, McpUiPermissions, PageInfo, Thread } from "@agentpages/protocol";
+import type { Answer, Capability, McpUiPermissions, PageInfo, Thread, ViewerAccess } from "@agentpages/protocol";
 
 /** The host's `Link`, and the way to open a page. No function rejects: a transport failure is `Unavailable`. */
 export interface ShellLink extends Link {
   /**
    * Opens the page at `url` for the viewer. The result holds the page's `PageInfo` as `page`, the frame's `src`, the
-   * `permissions` of the version, if it has any, and as `visitor` whether the viewer is a `viewer` or `anonymous`.
+   * `permissions` of the version, if it has any, as `visitor` whether the viewer is a `viewer` or `anonymous`, and as
+   * `viewerAccess` whether they may `read` the page or `write` it.
    */
   open(request: { url: string; requestId: string }): Promise<Answer>;
 }
@@ -17,6 +18,8 @@ export interface Framed {
   version: number;
   /** What the page may ask the browser for. */
   permissions: McpUiPermissions;
+  /** What the viewer may do to the page. */
+  access: ViewerAccess;
 }
 
 /** A frame with a served view in it. */

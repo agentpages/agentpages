@@ -209,6 +209,7 @@ test("[HOST-3] [SEC-6] a typed page runs under the headers of any page, from the
     permissions: { camera: {} },
     src: expect.any(String) as unknown,
     visitor: "viewer",
+    viewerAccess: "write",
   });
   expect(Object.fromEntries(response.headers)).toStrictEqual({
     ...HTML_HEADERS,
@@ -223,5 +224,5 @@ test("an html page has no type, and the shell gets neither its html nor its poli
   const response = await post(server.app, { path: "/open", body: { url, requestId: "request" } });
   const answer = await answerOf(response);
 
-  expect(answer).toStrictEqual({ kind: "result", result: { page: expect.any(Object) as unknown, src: expect.any(String) as unknown, visitor: "anonymous" } });
+  expect(answer).toStrictEqual({ kind: "result", result: { page: expect.any(Object) as unknown, src: expect.any(String) as unknown, visitor: "anonymous", viewerAccess: "read" } });
 });

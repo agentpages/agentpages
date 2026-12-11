@@ -5,16 +5,16 @@ The host's half of the page bridge of the [agentpages protocol](../../spec/agent
 ```ts
 import { mount } from "@agentpages/host";
 
-const mounted = mount({ frame, url, version, capability, link, on });
+const mounted = mount({ frame, url, version, capability, access, link, on });
 
 await mounted.close();
 ```
 
-`url` is the link the viewer presented, `version` the version the frame shows, and `capability` the one the Store advertises. `link` is the way to the Store for this viewer: `host` runs a host operation and `view` a method the view called. Neither rejects: a transport failure is an `Unavailable` answer.
+`url` is the link the viewer presented, `version` the version the frame shows, `capability` the one the Store advertises, and `access` the `viewerAccess` that `pages_open` answered. `link` is the way to the Store for this viewer: `host` runs a host operation and `view` a method the view called. Neither rejects: a transport failure is an `Unavailable` answer.
 
 ## What it does
 
-- It answers `ui/initialize` with the capability, without `render`, and a `ping` with `{}`.
+- It answers `ui/initialize` with the capability, without `render` and with `access`, and a `ping` with `{}`.
 - It answers `ui/open-link` with `{}` and a `link` event, or with `InvalidParams` when the `url` is not one to open.
 - It passes every other request of the view to `link.view`, once, with the `url` and a `requestId` it chose. The Store decides which methods exist. The view never gets the `url`.
 - It asks `link.host` for `pages_heads` at once, and again `intervalMs` after each answer, so two never overlap. Answers that say nothing of the page are skipped.

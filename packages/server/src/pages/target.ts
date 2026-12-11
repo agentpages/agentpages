@@ -1,6 +1,7 @@
 import { NEED, type Need, permits } from "../access/permits.js";
 import type { Principal } from "../access/principal.js";
 import { ok, type Outcome, type Place, refuse, type Target } from "../pipeline/index.js";
+import type { ViewerAccess } from "@agentpages/protocol";
 import type { Key, Value } from "@agentpages/storage";
 import { goneKey, metaKey } from "./keys.js";
 import { type Page, pageOf } from "./records.js";
@@ -38,6 +39,10 @@ const admitted = <T = never>(stored: Value | undefined, { absent, ...asked }: Ar
 /** A page as it is stored, for a caller who presents `link` and may read the page. */
 export const readPage = (stored: Value | undefined, asked: { principal: Principal; link: string }): Outcome<Page> =>
   admitted(stored, { ...asked, need: NEED.read, absent: missing });
+
+/** What a viewer who presents `link`, and may read the page, may do to it. */
+export const accessTo = (page: Page, asked: { principal: Principal; link: string }): ViewerAccess =>
+  permits({ ...asked, need: NEED.write, page: { ...page.info, owner: page.owner } }) ? "write" : "read";
 
 /** What `url` names in this Store, as `at` finds it by its `pageId`. Nothing when it names no page that could exist. */
 const namedBy =

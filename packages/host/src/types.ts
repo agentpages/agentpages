@@ -1,4 +1,4 @@
-import type { Answer, Capability, HostRequest, Port, Timers, ViewRequest } from "@agentpages/protocol";
+import type { Answer, Capability, HostRequest, Port, Timers, ViewerAccess, ViewRequest } from "@agentpages/protocol";
 
 /** The way to the Store, for one viewer. Neither function rejects: a transport failure is `Unavailable`. */
 export interface Link {
@@ -23,6 +23,8 @@ export interface Serving {
   version: number;
   /** The capability of the Store. */
   capability: Capability;
+  /** What the viewer may do to the page. The view is told once, as it starts. */
+  access: ViewerAccess;
   link: Link;
   /**
    * `version`: mount the new version. `closed`: close the view. `comments`, which follows the first heads too: list

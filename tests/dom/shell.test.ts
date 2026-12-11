@@ -2,7 +2,7 @@ import { mountShell } from "@agentpages/shell";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { CAPABILITY, failed, heads, settle, SHOWN } from "../support/host.ts";
 import { isObject } from "../support/json.ts";
-import { opened, SRC } from "../support/shell.ts";
+import { opened, openedResult, result, SRC } from "../support/shell.ts";
 import { A_UUID, ADDRESS, button, deploy, discard, find, FRAME_ORIGIN, frameView, mounted, mountedAnonymously, pass, permitting, prepare, textOf } from "../support/shell-dom.ts";
 
 beforeEach(prepare);
@@ -65,14 +65,14 @@ test("a frame is not allowed what its version refuses", async () => {
   expect(find("iframe").getAttribute("allow")).toBe(`geolocation ${FRAME_ORIGIN}`);
 });
 
-test("[SEC-2] the view in the frame is served, with the capability of the deployment", async () => {
-  await mounted();
+test("[SEC-2] [EXT-10] the view in the frame is served, with the capability of the deployment and the access of the viewer", async () => {
+  await mounted({ open: result({ ...openedResult(), viewerAccess: "read" }) });
   const { say, posted } = frameView();
   const params = { appInfo: { name: "page", version: "1" }, appCapabilities: {}, protocolVersion: "2026-01-26" };
   say({ jsonrpc: "2.0", id: 1, method: "ui/initialize", params });
   await settle();
   expect(posted.map(([, origin]) => origin)).toStrictEqual([FRAME_ORIGIN]);
-  expect(JSON.stringify(posted)).toContain(JSON.stringify(CAPABILITY.limits));
+  expect(JSON.stringify(posted)).toContain(`${JSON.stringify(CAPABILITY.limits)},"access":"read"`);
 });
 
 test("[HOST-8] the shell follows the version it shows, by the link of the viewer", async () => {

@@ -1,4 +1,5 @@
 import { type Block, type DocLimits, mountDocEditor } from "@agentpages/doc";
+import type { ViewerAccess } from "@agentpages/protocol";
 import type { Node } from "prosemirror-model";
 import { AllSelection, NodeSelection, type Selection, TextSelection } from "prosemirror-state";
 import { onTestFinished } from "vitest";
@@ -18,14 +19,14 @@ export interface Editor extends Bench {
 }
 
 /** An editor that has read nothing yet. */
-export const mounted = (limits: Partial<DocLimits> = {}): Editor => {
+export const mounted = (limits: Partial<DocLimits> = {}, access: ViewerAccess = "write"): Editor => {
   const element = document.createElement("main");
   document.body.append(element);
   const links: string[] = [];
   const openLink = (url: string): void => {
     links.push(url);
   };
-  const bench = openedBy((ports) => mountDocEditor(element, { ...ports, openLink }), limits);
+  const bench = openedBy((ports) => mountDocEditor(element, { ...ports, access, openLink }), limits);
   onTestFinished(() => {
     bench.session.close();
     element.remove();

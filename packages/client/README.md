@@ -11,7 +11,7 @@ const client = await connect(browserPorts());
 const viewer = await client.identity?.get();
 ```
 
-`connect` runs the `ui/initialize` handshake and rejects when the host does not answer it, within 30 seconds, as one that advertises agentpages, or tears the view down first. `client.capability` is what the host advertises. `state`, `identity` and `files` are on the client exactly when the host advertises the feature.
+`connect` runs the `ui/initialize` handshake and rejects when the host does not answer it, within 30 seconds, as one that advertises agentpages, or tears the view down first. `client.capability` is what the host advertises, with `access`: `"read"` or `"write"`, what the viewer may do to the page. `state`, `identity` and `files` are on the client exactly when the host advertises the feature.
 
 A call resolves with an `Outcome`: `{ ok: true, value }` or `{ ok: false, fault }`. It never rejects. A `Fault` is the host's `failure`, a `timeout`, `expired` for an `opId` too old to send, `not-sent` for a commit behind one that failed, `closed` once the host took the view down, or `malformed` for an answer that is not of the protocol. A request that times out or gets a retryable error is sent again, up to 6 times, as section 7.3 of the spec says. After the host tears the view down, the view sends nothing more: every call is `closed`, and every follower is told once that it is not current.
 
