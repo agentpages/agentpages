@@ -16,7 +16,7 @@ const story = async (): Promise<Story> => {
 
 const isSaved = ({ status }: Story): boolean => status.saved;
 
-test("a person opens the document an agent published, in the editor of its type", async () => {
+test("[TYPES-7] a person opens the document an agent published, in the editor of its type", async () => {
   const tale = await story();
 
   expect(tale.screen().page).toMatchObject({ title: "Page", access: "private", signedIn: true });
@@ -27,7 +27,7 @@ test("a person opens the document an agent published, in the editor of its type"
 
 const hasAll = (tale: Story): boolean => isSaved(tale) && linesIn(tale.body).length === 3;
 
-test("a person types in one block while an agent writes, and both have both", async () => {
+test("[STATE-21] a person types in one block while an agent writes, and both have both", async () => {
   const tale = await story();
   textAt(tale.body, 1).insert(4, " of the person");
   await tale.write("a1", "Alpha of the agent");
@@ -41,7 +41,7 @@ test("a person types in one block while an agent writes, and both have both", as
 const bodiesOn = ({ screen }: Story): string[] =>
   screen().page?.comments.threads.flatMap(({ thread }) => thread.entries.map(({ body }) => body)) ?? [];
 
-test("a person comments, the agent reads it and replies, and the person sees the reply", async () => {
+test("[COMMENTS-2] a person comments, the agent reads it and replies, and the person sees the reply", async () => {
   const tale = await story();
   tale.shell.write(null, "Is this right?");
   tale.shell.send(null);

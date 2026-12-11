@@ -3,7 +3,7 @@ import { NEED, type Need } from "../access/permits.js";
 import type { Principal } from "../access/principal.js";
 import { rememberedBy } from "../pages/keys.js";
 import type { Page } from "../pages/records.js";
-import { ok, type Outcome, refuse, type Remembered, type Schemas, type Target } from "../pipeline/index.js";
+import { type FindTarget, ok, type Outcome, refuse, type Remembered, type Schemas } from "../pipeline/index.js";
 import type { Key } from "@agentpages/storage";
 import { pageScope, viewerScope } from "./keys.js";
 
@@ -14,7 +14,7 @@ export interface Scoped {
 /** How a state request arrives: with which schemas, and how it names its page. */
 export interface Arrival<P, R> {
   schemas: Schemas<P, R>;
-  page: (need: Need) => Target<P, Page>;
+  page: (need: Need) => FindTarget<P, Page>;
 }
 
 /** The scope a state request works in: its page, and what the keys of the scope start with. */
@@ -51,7 +51,7 @@ export const toChange = (scope: Scope): Need => (scope === "page" ? NEED.write :
 
 /** The scope of a state request, on a page the caller has the access that `need` says the scope takes. */
 export const scopeOf =
-  <P extends Scoped, R>({ page }: Arrival<P, R>, need: (scope: Scope) => Need): Target<P, Within> =>
+  <P extends Scoped, R>({ page }: Arrival<P, R>, need: (scope: Scope) => Need): FindTarget<P, Within> =>
   (params, deps) => {
     const place = page(need(params.scope))(params, deps);
     return (

@@ -26,6 +26,15 @@ import { Viewer } from '@agentpages/protocol';
 // @public
 export const browserPorts: () => ClientPorts;
 
+// @public
+export type CallResult<T> = {
+    ok: true;
+    value: T;
+} | {
+    ok: false;
+    fault: Fault;
+};
+
 // @public (undocumented)
 export interface Client {
     readonly capability: HostCapability;
@@ -73,20 +82,20 @@ export type Fault = {
 // @public (undocumented)
 export interface Files {
     // (undocumented)
-    delete(id: string): Promise<Outcome<void>>;
+    delete(id: string): Promise<CallResult<void>>;
     // (undocumented)
-    get(id: string): Promise<Outcome<{
+    get(id: string): Promise<CallResult<{
         file: FileInfo;
         bytes: Uint8Array;
     }>>;
     // (undocumented)
-    list(paging: Paging): Promise<Outcome<FilesListResult>>;
+    list(paging: Paging): Promise<CallResult<FilesListResult>>;
     put(file: {
         id: string;
         name: string;
         mimeType: string;
         bytes: Uint8Array;
-    }): Promise<Outcome<FileInfo>>;
+    }): Promise<CallResult<FileInfo>>;
 }
 
 // @public
@@ -106,7 +115,7 @@ export interface Following {
 
 // @public (undocumented)
 export interface Identity {
-    get(): Promise<Outcome<Viewer | null>>;
+    get(): Promise<CallResult<Viewer | null>>;
 }
 
 export { indexBetween }
@@ -140,10 +149,10 @@ export interface State {
     commit(commit: {
         scope: Scope;
         ops: Op[];
-    }): Promise<Outcome<Commit>>;
+    }): Promise<CallResult<Commit>>;
     follow(following: Following, to: Follower): Cancel;
     // (undocumented)
-    get(params: StateGetParams): Promise<Outcome<Document_2 | null>>;
+    get(params: StateGetParams): Promise<CallResult<Document_2 | null>>;
     // (undocumented)
     list(params: StateListParams): Promise<Outcome<StateListResult>>;
     live(document: {

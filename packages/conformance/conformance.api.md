@@ -48,10 +48,13 @@ export interface Durable {
 export const durableSuite: (make: MakeDurable) => void;
 
 // @public
+export type FaultPlan = (point: FaultPoint, touched: Touched) => unknown;
+
+// @public
 export type FaultPoint = "get" | "getMany" | "scan" | "commit" | "committed";
 
 // @public
-export const faulty: (storage: Storage_2, plan: Plan) => Storage_2;
+export const faulty: (storage: Storage_2, plan: FaultPlan) => Storage_2;
 
 // @public
 export const LETTERS = "letters";
@@ -67,9 +70,6 @@ export type MakeDurable = () => Durable;
 
 // @public (undocumented)
 export type MakeStorage = () => Storage_2 | Promise<Storage_2>;
-
-// @public
-export type Plan = (point: FaultPoint, touched: Touched) => unknown;
 
 // @public
 export const storageSuite: (make: MakeStorage) => void;

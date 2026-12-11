@@ -9,11 +9,7 @@ beforeEach(prepare);
 
 afterEach(discard);
 
-test("these tests run in jsdom", () => {
-  expect(navigator.userAgent).toContain("jsdom");
-});
-
-test("the shell has one header, one main part, one named aside and one status", async () => {
+test("[SHELL-1] the shell has one header, one main part, one named aside and one status", async () => {
   await mounted();
   expect([...document.body.children].map(({ tagName }) => tagName)).toStrictEqual(["HEADER", "MAIN", "ASIDE"]);
   expect(find("aside").getAttribute("aria-label")).toBe("Comments");
@@ -21,17 +17,17 @@ test("the shell has one header, one main part, one named aside and one status", 
   expect(document.querySelectorAll("[role=status]")).toHaveLength(1);
 });
 
-test("nothing in the shell has a style of its own, which its policy would refuse", async () => {
+test("[SHELL-11] nothing in the shell has a style of its own, which its policy would refuse", async () => {
   await mounted();
   expect(document.querySelectorAll("[style], style")).toHaveLength(0);
 });
 
-test("the shell opens the page at the address of the document, without its query", async () => {
+test("[SHELL-1] the shell opens the page at the address of the document, without its query", async () => {
   const { asked } = await mounted();
   expect(asked[0]).toStrictEqual({ address: `${location.origin}/open`, body: { url: ADDRESS, requestId: A_UUID } });
 });
 
-test("the shell shows the title of the page, its access and its frame", async () => {
+test("[SHELL-1] the shell shows the title of the page, its access and its frame", async () => {
   await mounted();
   expect([textOf("h1"), document.title, textOf("header p")]).toStrictEqual(["A plan", "A plan", "Anyone with the link can edit"]);
   const attributes = [...find("main iframe").attributes].map(({ name, value }) => [name, value]);
@@ -43,24 +39,24 @@ test("the shell shows the title of the page, its access and its frame", async ()
   });
 });
 
-test.each([["private", "Private"], ["link-read", "Anyone with the link can view"]] as const)("the access %s reads %s", async (access, words) => {
+test.each([["private", "Private"], ["link-read", "Anyone with the link can view"]] as const)("[SHELL-1] the access %s reads %s", async (access, words) => {
   await mounted({ open: opened({ access }) });
   expect(textOf("header p")).toBe(words);
 });
 
-test("the title of a page is text, whatever it holds", async () => {
+test("[SHELL-11] the title of a page is text, whatever it holds", async () => {
   await mounted({ open: opened({ title: "<img src=x>" }) });
   expect(textOf("h1")).toBe("<img src=x>");
   expect(document.querySelectorAll("img")).toHaveLength(0);
 });
 
-test("a frame is allowed the features its version asks for, at its own origin, and no other", async () => {
+test("[SHELL-2] a frame is allowed the features its version asks for, at its own origin, and no other", async () => {
   await mounted({ open: permitting({ camera: {}, microphone: {}, geolocation: {}, clipboardWrite: {}, "display-capture": {} }) });
   const features = ["camera", "microphone", "geolocation", "clipboard-write"];
   expect(find("iframe").getAttribute("allow")).toBe(features.map((feature) => `${feature} ${FRAME_ORIGIN}`).join("; "));
 });
 
-test("a frame is not allowed what its version refuses", async () => {
+test("[SHELL-2] a frame is not allowed what its version refuses", async () => {
   await mounted({ open: permitting({ camera: false, microphone: null, geolocation: {} }) });
   expect(find("iframe").getAttribute("allow")).toBe(`geolocation ${FRAME_ORIGIN}`);
 });
@@ -116,7 +112,7 @@ test.each([
   [mounted, "Forbidden", "This page is private."],
   [mountedAnonymously, "Forbidden", "This page is private. Open the sign-in link that agentpages printed, then reload."],
   [mounted, "NotFound", "There is no page at this address."],
-] as const)("a viewer who %o and gets %s reads: %s", async (...[mountFor, error, words]) => {
+] as const)("[SHELL-4] a viewer who %o and gets %s reads: %s", async (...[mountFor, error, words]) => {
   await mountFor({ open: failed(error) });
   expect(textOf("[role=status]")).toBe(words);
   expect([textOf("h1"), document.title, textOf("header p")]).toStrictEqual(["agentpages", "agentpages", ""]);
@@ -124,7 +120,7 @@ test.each([
   expect(button("Comments").getAttribute("aria-expanded")).toBe("false");
 });
 
-test("an open page has no notice, and one that was removed says so", async () => {
+test("[SHELL-4] an open page has no notice, and one that was removed says so", async () => {
   const server = await mounted();
   expect([textOf("[role=status]"), find("main > div").dataset.notice]).toStrictEqual(["", "none"]);
   server.heads = failed("NotFound");
@@ -133,7 +129,7 @@ test("an open page has no notice, and one that was removed says so", async () =>
   expect(document.querySelector("iframe")).toBeNull();
 });
 
-test("a page that failed to open offers a reload, which opens it", async () => {
+test("[SHELL-4] a page that failed to open offers a reload, which opens it", async () => {
   const server = await mounted({ open: failed("Internal") });
   expect([textOf("[role=status]"), button("Reload").hidden]).toStrictEqual(["This page could not be opened.", false]);
   server.open = opened();
@@ -154,7 +150,7 @@ test("[REL-23] a view that stopped responding is told, with a reload that shows 
   expect(find("iframe")).not.toBe(first);
 });
 
-test("a server that cannot be reached is reconnecting, and the page opens a second after it can", async () => {
+test("[SHELL-5] a server that cannot be reached is reconnecting, and the page opens a second after it can", async () => {
   const server = await mounted({ open: failed("Unavailable") });
   expect(textOf("[role=status]")).toBe("Reconnecting…");
   server.open = opened();
@@ -164,28 +160,28 @@ test("a server that cannot be reached is reconnecting, and the page opens a seco
   expect([textOf("[role=status]"), textOf("h1")]).toStrictEqual(["", "A plan"]);
 });
 
-test("a notice is written once, so that it is read out once", async () => {
+test("[SHELL-4] a notice is written once, so that it is read out once", async () => {
   await mounted({ open: failed("Internal") });
   const written = find("[role=status]").firstChild;
   button("Comments").click();
   expect(find("[role=status]").firstChild).toBe(written);
 });
 
-test("a request may take as long as the Store says", () => {
+test("[SHELL-12] a request may take as long as the Store says", () => {
   const timeout = vi.spyOn(AbortSignal, "timeout");
   vi.stubGlobal("fetch", () => new Promise(() => {}));
   mountShell(document);
   expect(timeout).toHaveBeenCalledWith(CAPABILITY.limits.requestTimeoutMs);
 });
 
-test.each([null, {}, { capability: {} }])("a document whose deployment is %j is refused", (deployment) => {
+test.each([null, {}, { capability: {} }])("[SHELL-12] a document whose deployment is %j is refused", (deployment) => {
   deploy(deployment);
   expect(() => {
     mountShell(document);
   }).toThrow("The element `deployment` holds no capability.");
 });
 
-test("a document without a deployment is refused", () => {
+test("[SHELL-12] a document without a deployment is refused", () => {
   document.head.replaceChildren();
   expect(() => {
     mountShell(document);

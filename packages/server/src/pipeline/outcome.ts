@@ -12,6 +12,7 @@ export interface Refusal {
   current?: string;
 }
 
+/** A value, or why the Store refuses the request. */
 export type Outcome<T> = { ok: true; value: T } | { ok: false; refusal: Refusal };
 
 export const ok = <T>(value: T): Outcome<T> => ({ ok: true, value });

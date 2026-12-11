@@ -17,14 +17,14 @@ export interface Notifications {
 export type NotificationName = keyof Notifications;
 
 /** Which feature a message belongs to, if any, and which side receives it. */
-export interface Route {
+export interface MethodRoute {
   readonly feature: Feature | null;
   readonly to: "host" | "view";
 }
 
 export type Mutates<Params> = Params extends { opId: string } ? true : false;
 
-export interface MethodInfo<M extends MethodName> extends Route {
+export interface MethodInfo<M extends MethodName> extends MethodRoute {
   readonly mutates: Mutates<Methods[M]["params"]>;
 }
 
@@ -43,6 +43,6 @@ export const METHODS: { readonly [M in MethodName]: MethodInfo<M> } = {
   "agentpages/view/export": { feature: null, to: "view", mutates: false },
 };
 
-export const NOTIFICATIONS: { readonly [N in NotificationName]: Route } = {
+export const NOTIFICATIONS: { readonly [N in NotificationName]: MethodRoute } = {
   "agentpages/state/committed": { feature: "state", to: "view" },
 };

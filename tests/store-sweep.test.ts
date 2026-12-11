@@ -68,7 +68,7 @@ test("[STATE-20] a since before a commit that was swept between two that are kep
   expect([await target.sweep(100), await followingEach(target)]).toStrictEqual([5, ["ResyncRequired", "ResyncRequired", [[3], 3]]]);
 });
 
-test("a sweep clears no more than its limit of remembered requests, and no more than its limit of commits", async () => {
+test("[SERVER-2] a sweep clears no more than its limit of remembered requests, and no more than its limit of commits", async () => {
   const target = world();
   await callEach(target, [PUBLISHED, EMPTY_COMMIT, committed(3, [])]);
   target.driver.advance(COMMIT_KEPT_MS + 1);
@@ -76,7 +76,7 @@ test("a sweep clears no more than its limit of remembered requests, and no more 
   expect([await target.sweep(1), await target.sweep(2), await target.sweep(2)]).toStrictEqual([2, 3, 0]);
 });
 
-test.each([0, -1, Number.NaN, 1.5, Number.MAX_SAFE_INTEGER + 1])("a sweep with the limit %d throws", (limit) => {
+test.each([0, -1, Number.NaN, 1.5, Number.MAX_SAFE_INTEGER + 1])("[SERVER-2] a sweep with the limit %d throws", (limit) => {
   const target = world();
 
   expect(() => target.sweep(limit)).toThrow(new RangeError("limit must be a positive safe integer."));
@@ -101,7 +101,7 @@ const drained = async (target: World, limit: number): Promise<number[]> => {
 
 const total = (counts: number[]): number => counts.reduce((sum, count) => sum + count, 0);
 
-test("sweeps with a small limit until one resolves with 0 leave what one large sweep leaves, also after a page was deleted", async () => {
+test("[SERVER-2] sweeps with a small limit until one resolves with 0 leave what one large sweep leaves, also after a page was deleted", async () => {
   const [small, large] = [world(), world()];
   await callEach(small, HISTORY);
   await callEach(large, HISTORY);
@@ -216,7 +216,7 @@ const holding = async (target: World, { held, free }: { held: string; free: stri
   return { swept: swept.sent, release: released.send };
 };
 
-test("a sweep clears what one page remembers while a request holds the lock of another page, whose records it leaves until the request is done", async () => {
+test("[SERVER-2] a sweep clears what one page remembers while a request holds the lock of another page, whose records it leaves until the request is done", async () => {
   const target = world();
   await callEach(target, [PUBLISHED, EMPTY_COMMIT, OTHER_PAGE]);
   target.driver.advance(OP_KEPT_MS + 1);
@@ -237,7 +237,7 @@ const damaging = (storage: Storage): Storage => ({
   scan: async (range) => (await storage.scan(range)).map(([key]) => [key, {}]),
 });
 
-test("a sweep that reads a note the storage damaged fails, and deletes nothing", async () => {
+test("[SERVER-2] a sweep that reads a note the storage damaged fails, and deletes nothing", async () => {
   const target = world({ ports: { storage: damaging(world().storage) } });
   await call(target, PUBLISHED);
   target.driver.advance(OP_KEPT_MS + 1);

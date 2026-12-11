@@ -4,7 +4,7 @@ import type { Page } from "../pages/records.js";
 import type { Context } from "../pipeline/index.js";
 import { fileKeys } from "./keys.js";
 
-export interface Saving {
+export interface FileToSave {
   /** The request that saves the file, on the page that gets it. */
   context: Context<unknown, Page>;
   named: Pick<FileInfo, "id" | "name" | "mimeType">;
@@ -12,7 +12,7 @@ export interface Saving {
 }
 
 /** Section 4.4 of the spec: writes a file of a page in place of any with its `id`, and returns it as `put` does. */
-export const saveFile = async (tx: Tx, { context, named, bytes }: Saving): Promise<FileInfo> => {
+export const saveFile = async (tx: Tx, { context, named, bytes }: FileToSave): Promise<FileInfo> => {
   const { principal, target, at, deps } = context;
   const { pageId } = target.info;
   const { id, name, mimeType } = named;

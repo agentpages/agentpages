@@ -3,7 +3,7 @@ import type { Driver } from "../contract.js";
 import { cleared, regrown } from "./felled.js";
 import { brokenAt, malformedAt, type Parents, parentsOf, type Ruled, sweptBy } from "./grove.js";
 import { actingAs, agent, type Cases, type Check, having, inTurn, LINK_WRITE, met, page, pageId, PUBLISH, SET_ACCESS, sharing, tick, timeOf, type, TYPE_PUBLISH, typed, viewer } from "./kit.js";
-import { BOBS_OWN, type Caller, CAROLS_OWN, COLLECTIONS, everyRun, IDS, keyOf, type LogName, OWNER, type Request, RUNS, type Seat, type Step, STEPS, TREE } from "./runs.js";
+import { BOBS_OWN, type Caller, CAROLS_OWN, COLLECTIONS, type CommitRequest, everyRun, IDS, keyOf, type LogName, OWNER, RUNS, type Seat, type Step, STEPS, TREE } from "./runs.js";
 import { AGENT, COMMIT, COMMITS, type JsonOp, ownCommit, STATE_GET, STATE_LIST, type Surface, toolsOf, viewOf } from "./surface.js";
 
 /**
@@ -63,7 +63,7 @@ const record = (log: Log, commit: Commit): void => {
 };
 
 interface Sent extends Stamp {
-  sent: Request;
+  sent: CommitRequest;
   opId: string;
 }
 
@@ -75,12 +75,12 @@ const treeOf = (log: Log): Parents => parentsOf(documentsIn(log, TREE));
 
 /** The tree rules hold of the documents of the tree in the page scope, and of nothing in a viewer's own. */
 const ruledIn =
-  ({ seat }: Request): Ruled =>
+  ({ seat }: CommitRequest): Ruled =>
   (asked) =>
     seat.log === "page" && asked.collection === TREE;
 
 /** Why a commit is refused: a put of what is no tree node, then a condition that does not hold, then a broken tree. */
-const refusalOf = (log: Log, sent: Request): unknown => {
+const refusalOf = (log: Log, sent: CommitRequest): unknown => {
   const asked = { ops: sent.ops, ruled: ruledIn(sent) };
   const [refusal] = [
     ...blamed("InvalidParams", malformedAt(sent.ops, asked.ruled)),

@@ -1017,7 +1017,7 @@ export const METHOD_PREFIX = "agentpages/";
 export const METHOD_SCHEMAS: ExchangeSchemas<Methods>;
 
 // @public (undocumented)
-export interface MethodInfo<M extends MethodName> extends Route {
+export interface MethodInfo<M extends MethodName> extends MethodRoute {
     // (undocumented)
     readonly mutates: Mutates<Methods[M]["params"]>;
 }
@@ -1027,6 +1027,14 @@ export type MethodName = keyof Methods;
 
 // @public
 export const methodNotFound: () => JsonRpcFailed["error"];
+
+// @public
+export interface MethodRoute {
+    // (undocumented)
+    readonly feature: Feature | null;
+    // (undocumented)
+    readonly to: "host" | "view";
+}
 
 // @public (undocumented)
 export const METHODS: { readonly [M in MethodName]: MethodInfo<M>; };
@@ -1077,7 +1085,7 @@ export const NOTIFICATION_SCHEMAS: { readonly [N in NotificationName]: {
 export type NotificationName = keyof Notifications;
 
 // @public (undocumented)
-export const NOTIFICATIONS: { readonly [N in NotificationName]: Route; };
+export const NOTIFICATIONS: { readonly [N in NotificationName]: MethodRoute; };
 
 // @public (undocumented)
 export interface Notifications {
@@ -1488,14 +1496,6 @@ export interface Revision {
     deleted: boolean;
     // (undocumented)
     revision: number;
-}
-
-// @public
-export interface Route {
-    // (undocumented)
-    readonly feature: Feature | null;
-    // (undocumented)
-    readonly to: "host" | "view";
 }
 
 // @public

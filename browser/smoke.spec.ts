@@ -2,7 +2,7 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import type { Agent, Doc } from "./support/agent.ts";
 import { openDoc, placeCaret, test } from "./support/test.ts";
 
-test("a sign-in link leaves no token in the address or in the browser", async ({ page, command }) => {
+test("[SHELL-6] a sign-in link leaves no token in the address or in the browser", async ({ page, command }) => {
   const kept = await page.evaluate(() => JSON.stringify(Object.entries(localStorage)));
 
   expect(page.url()).toBe(`${command.origin}/signin`);
@@ -28,7 +28,7 @@ const errorsOf = (page: Page): string[] => {
   return errors;
 };
 
-test("what a person types reaches the agent, and stays after a reload", async ({ page, agent }) => {
+test("[STATE-5] what a person types reaches the agent, and stays after a reload", async ({ page, agent }) => {
   const errors = errorsOf(page);
   const { doc, editor } = await typing(page, agent);
   await page.keyboard.type(" thing");
@@ -41,7 +41,7 @@ test("what a person types reaches the agent, and stays after a reload", async ({
   expect(errors).toEqual([]);
 });
 
-test("what an agent writes appears without a reload, and leaves the caret where it is", async ({ page, agent }) => {
+test("[STATE-21] what an agent writes appears without a reload, and leaves the caret where it is", async ({ page, agent }) => {
   const doc = await agent.publish({ a2: "First", a3: "Second" });
   const editor = await openDoc(page, doc);
   const loaded = await editor.evaluate(() => performance.timeOrigin);
@@ -82,7 +82,7 @@ test("undo takes back what the person typed, and nothing the agent wrote meanwhi
   await expect.poll(doc.read).toEqual(["paragraph: First", "paragraph: Second, by the agent"]);
 });
 
-test("what a person types while the network is down is saved when it is back", async ({ page, agent, context }) => {
+test("[REL-19] what a person types while the network is down is saved when it is back", async ({ page, agent, context }) => {
   const { doc, editor } = await typing(page, agent);
   const refused = page.waitForEvent("requestfailed", (request) => request.url().endsWith("/view"));
   await context.setOffline(true);
@@ -178,7 +178,7 @@ test("what a person composes is not broken off by what an agent writes in the sa
   await expect.poll(doc.read).toEqual(["paragraph: First日本", "paragraph: by the agent"]);
 });
 
-test("a person comments with the keyboard alone, and the agent reads it", async ({ page, agent }) => {
+test("[SHELL-9] a person comments with the keyboard alone, and the agent reads it", async ({ page, agent }) => {
   const doc = await agent.publish({ a1: "First" });
   const editor = await openDoc(page, doc);
   const { keyboard } = page;

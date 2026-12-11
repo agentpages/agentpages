@@ -48,7 +48,7 @@ test("[STATE-22] a gap noticed while commits is being fetched is fetched right a
   expect(told).toStrictEqual([...applied(6, 7), ["current", true], ...applied(8, 9), ["current", true]]);
 });
 
-test("a follower is told which commits this client made, whoever else's come before and after", async () => {
+test("[PKG-7] a follower is told which commits this client made, whoever else's come before and after", async () => {
   const made = await followed();
   const commit = made.state.commit({ scope: "page", ops: [] });
   await committed(made, { scope: "page", commit: commitOf(6) });
@@ -113,7 +113,7 @@ test("[STATE-22] a view applies its own commit as the host answers it, and not a
   expect(told).toStrictEqual(answered);
 });
 
-test("a view ignores a notification it does not know, whatever it carries, and a commit that is not one", async () => {
+test("[PKG-7] a view ignores a notification it does not know, whatever it carries, and a commit that is not one", async () => {
   const made = await followed();
   await made.host.send({ jsonrpc: "2.0", method: "ui/notifications/tool-input", params: { scope: "page", commit: commitOf(6) } });
   await made.host.send({ jsonrpc: "2.0", method: COMMITTED, params: { scope: "page", commit: { seq: 6 } } });

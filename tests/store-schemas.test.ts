@@ -49,7 +49,7 @@ const commitTo = async (target: World, [page, opNumber, ops]: [number, number, u
 
 const inNotes = (id: string, data: Record<string, unknown> = {}): Record<string, unknown> => ({ ...put(id, data), collection: "notes" });
 
-test("a commit to a typed page compiles the schema of each collection its puts name, the first time one names it", async () => {
+test("[SERVER-3] a commit to a typed page compiles the schema of each collection its puts name, the first time one names it", async () => {
   const { target, compiled } = await after([
     ["types_publish", { ...declaring("deck", 10), collections: { tasks: { schema: TITLED }, notes: { schema: NUMBERED }, never: { schema: DONE } } }],
     typedPage(1, { typeId: "deck", typeVersion: 1 }),
@@ -68,7 +68,7 @@ test("a commit to a typed page compiles the schema of each collection its puts n
   expect([afterTasks, compiled]).toStrictEqual([[TITLED], [TITLED, NUMBERED, TITLED]]);
 });
 
-test("a compiled schema is that of one collection of one version of one type", async () => {
+test("[SERVER-3] a compiled schema is that of one collection of one version of one type", async () => {
   const { target, compiled } = await after([
     ["types_publish", { ...declaring("deck", 10), collections: { tasks: { schema: TITLED } } }],
     ["types_publish", { ...declaring("deck", 11), baseVersion: 1, collections: { tasks: { schema: NUMBERED } } }],
@@ -97,7 +97,7 @@ const SCHEMAS = Array.from({ length: KEPT + 1 }, (_, n) => ({ title: numbered(n)
 
 const inCollection = (n: number): Record<string, unknown> => ({ ...put("a"), collection: numbered(n) });
 
-test("the Store keeps the 1024 compiled schemas it used last, and compiles another again when a commit needs it", async () => {
+test("[SERVER-3] the Store keeps the 1024 compiled schemas it used last, and compiles another again when a commit needs it", async () => {
   const collections = Object.fromEntries(SCHEMAS.map((schema, n) => [numbered(n), { schema }]));
   const requests: [string, unknown][] = [["types_publish", { ...declaring("deck", 10), collections }], typedPage(1, { typeId: "deck", typeVersion: 1 })];
   const { target, compiled } = await after(requests, { compile: () => ({ check: () => [] }) });

@@ -4,7 +4,7 @@ import { fingerprint } from "./digest.js";
 import { handle } from "./handle.js";
 import { keep } from "./kept.js";
 import { segment } from "./keys.js";
-import type { Context, Handler, Place, Request, Schemas, Spec, Target } from "./operation.js";
+import type { CheckedRequest, Context, FindTarget, Handler, Schemas, Spec, TargetLookup } from "./operation.js";
 import { ok, type Outcome, refuse } from "./outcome.js";
 import { settle } from "./query.js";
 import { parsed, recordOf } from "./records.js";
@@ -31,7 +31,7 @@ export interface Memory<P, T, R, Who extends Principal = Agent> {
   recalled: (tx: Tx, first: First<P, T, Who>) => Promise<R>;
 }
 
-export interface Change<P, T, R, Who extends Principal = Agent> extends Spec<P, T, R, Who> {
+export interface Mutation<P, T, R, Who extends Principal = Agent> extends Spec<P, T, R, Who> {
   remembers: (params: P, target: T) => Remembered;
   /** Without it the record holds the whole result. A change whose results grow with what it changes keeps less. */
   memory?: Memory<P, T, R, Who>;
@@ -66,9 +66,9 @@ const callerOf = ({ kind, subject }: { kind: string; subject?: string }): string
  * limits, as the memory of the change recalls it. An `opId` that was used for other params is refused after them.
  */
 const once =
-  <P extends { opId: string }, T, R, Who extends Principal>(schemas: Schemas<P, R>, change: Change<P, T, R, Who>) =>
-  (place: Place<P, T, Who>) =>
-  async (request: Request<P, Who>, tx: Tx): Promise<Outcome<R>> => {
+  <P extends { opId: string }, T, R, Who extends Principal>(schemas: Schemas<P, R>, change: Mutation<P, T, R, Who>) =>
+  (place: TargetLookup<P, T, Who>) =>
+  async (request: CheckedRequest<P, Who>, tx: Tx): Promise<Outcome<R>> => {
     const { method, params, principal, at } = request;
     const found = await place.find(request, tx);
     if (!found.ok) return found;
@@ -87,7 +87,7 @@ const once =
   };
 
 const withOpId =
-  <P extends { opId: string }, T, Who extends Principal>(target: Target<P, T, Who>): Target<P, T, Who> =>
+  <P extends { opId: string }, T, Who extends Principal>(target: FindTarget<P, T, Who>): FindTarget<P, T, Who> =>
   (params, deps) => {
     const place = target(params, deps);
     return place && { ...place, names: { opId: params.opId, ...place.names } };
@@ -96,7 +96,7 @@ const withOpId =
 /** An operation that changes something, and so happens once however often its request arrives. */
 export const mutation = <P extends { opId: string }, T, R, Who extends Principal = Agent>(
   schemas: Schemas<P, R>,
-  change: Change<P, T, R, Who>,
+  change: Mutation<P, T, R, Who>,
 ): Handler<P, R, Who> => ({
   schemas,
   answer: (call) => handle({ schemas, spec: { ...change, target: withOpId(change.target) }, inside: once(schemas, change) }, call),

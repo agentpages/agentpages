@@ -2,7 +2,7 @@ import { type Heads, HOST_OPERATION_SCHEMAS, type Presented } from "@agentpages/
 import type { Visitor } from "../access/principal.js";
 import { headKey as commentsHead } from "../comments/keys.js";
 import { changesIn } from "../comments/records.js";
-import { type Handler, ok, type Place, query } from "../pipeline/index.js";
+import { type Handler, ok, query, type TargetLookup } from "../pipeline/index.js";
 import { headKey, pageScope, viewerScope } from "../state/keys.js";
 import { seqIn } from "../state/records.js";
 import { metaKey } from "./keys.js";
@@ -12,7 +12,7 @@ import { linked, readPage } from "./target.js";
  * Where the page with this `pageId` stands, for a viewer who presents `url` and may read the page. It is one read of
  * the page and its heads, under no lock: a host asks often, and no writer waits for it.
  */
-const headsAt = (pageId: string, url: string): Place<Presented, Heads, Visitor> => ({
+const headsAt = (pageId: string, url: string): TargetLookup<Presented, Heads, Visitor> => ({
   names: { pageId },
   locks: [],
   find: async ({ principal }, tx) => {

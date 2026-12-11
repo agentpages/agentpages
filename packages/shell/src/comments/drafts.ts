@@ -1,12 +1,12 @@
 import type { HostOperationName } from "@agentpages/protocol";
 import { problemOf } from "../asking/problem.js";
-import type { Draft, Shell, ShellPorts, Target } from "../types.js";
+import type { Draft, DraftTarget, Shell, ShellPorts } from "../types.js";
 import { createOps } from "./ops.js";
 
 const TOO_LATE = "It is not known whether this was sent. Look for it above, and send it again if it is missing.";
 
 interface Submission {
-  target: Target;
+  target: DraftTarget;
   operation: HostOperationName;
   input: object;
   /** The text to keep once it succeeded. */
@@ -14,12 +14,12 @@ interface Submission {
 }
 
 export interface Drafts extends Pick<Shell, "write" | "send" | "resolve"> {
-  get: (target: Target) => Draft;
+  get: (target: DraftTarget) => Draft;
 }
 
 const EMPTY: Draft = { text: "", sending: false };
 
-const sending = (target: Target, body: string): Submission =>
+const sending = (target: DraftTarget, body: string): Submission =>
   target === null
     ? { target, operation: "comments_start", input: { body }, left: "" }
     : { target, operation: "comments_reply", input: { threadId: target, body }, left: "" };
@@ -27,10 +27,10 @@ const sending = (target: Target, body: string): Submission =>
 /** What the viewer writes and sends. `on.changed` follows every change of a draft, `on.sent` every success. */
 export const createDrafts = (ports: ShellPorts, on: { changed: () => void; sent: () => void }): Drafts => {
   const { link, url, id } = ports;
-  const drafts = new Map<Target, Draft>();
+  const drafts = new Map<DraftTarget, Draft>();
   const ops = createOps(ports);
-  const get = (target: Target): Draft => drafts.get(target) ?? EMPTY;
-  const set = (target: Target, draft: Draft): void => {
+  const get = (target: DraftTarget): Draft => drafts.get(target) ?? EMPTY;
+  const set = (target: DraftTarget, draft: Draft): void => {
     drafts.set(target, draft);
     on.changed();
   };

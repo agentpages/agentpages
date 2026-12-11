@@ -1,6 +1,6 @@
 import * as fc from "fast-check";
 import type { Storage } from "@agentpages/storage";
-import { ALL, arriving, type Cases, change, changing, everyKey, type Gate, gate, key, keysUnder, locks, numbered, put, register, RUNS, settled, value, write } from "./kit.js";
+import { ALL, arriving, change, changing, everyKey, type Gate, gate, key, keysUnder, locks, numbered, put, register, RUNS, settled, type StorageCases, value, write } from "./kit.js";
 
 export type MakeStorage = () => Storage | Promise<Storage>;
 
@@ -19,7 +19,7 @@ const holding = (storage: Storage): Held => {
 
 const MIB = 1_048_576;
 
-const CASES: Cases<MakeStorage> = {
+const CASES: StorageCases<MakeStorage> = {
   "[REL-6] what a transaction put is read back once it resolves": async (make) => {
     const storage = await make();
     await write(storage, (tx) => {

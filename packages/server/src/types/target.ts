@@ -1,5 +1,5 @@
 import { type TypeInfo, TypeInfoSchema } from "@agentpages/protocol";
-import { ok, type Owned, owned, refuse, type Target } from "../pipeline/index.js";
+import { type FindTarget, ok, type Owned, owned, refuse } from "../pipeline/index.js";
 import type { Agent } from "../access/principal.js";
 import type { Value } from "@agentpages/storage";
 import { typeKey } from "./keys.js";
@@ -14,7 +14,7 @@ const typeOf = (stored: Value): Type => owned(TypeInfoSchema, stored);
 
 /** A type that must exist. Every MCP principal may read it. */
 export const existingType =
-  <P extends TypeId>(): Target<P, Type> =>
+  <P extends TypeId>(): FindTarget<P, Type> =>
   ({ typeId }) => ({
     names: {},
     locks: [typeKey(typeId)],
@@ -28,7 +28,7 @@ export const existingType =
 
 /** The type of `types_publish`: a new one, or one the caller owns. */
 export const publishableType =
-  <P extends TypeId>(): Target<P, Type | null, Agent> =>
+  <P extends TypeId>(): FindTarget<P, Type | null, Agent> =>
   ({ typeId }) => ({
     names: {},
     locks: [typeKey(typeId)],

@@ -7,8 +7,9 @@ The standard for every change, whether a person or an agent writes it. Principle
 | Fact | Lives in |
 |---|---|
 | Wire protocol and behavior | [spec/agentpages.md](spec/agentpages.md) |
+| What a word means | [spec/glossary.md](spec/glossary.md) |
 | What the project is, package map | [README.md](README.md) |
-| What documents offer, and what is built | [spec/features.md](spec/features.md) |
+| What agentpages offers beyond the protocol, and what is built | [spec/features.md](spec/features.md) |
 | How one package or folder works | a `README.md` in that folder |
 | How we work | this file |
 | Why a change was made | the pull request description |
@@ -36,7 +37,7 @@ A fact is written once, next to what it describes. Link to it; do not restate it
 
 ## Tests
 
-A test states a requirement from the spec, names its tag (`STATE-3`) in the title, and checks it through a package's public API. [spec/untested.txt](spec/untested.txt) lists the requirements no test covers yet. It must fail when the behavior breaks and survive a rewrite of the internals. No tests of private functions, no mocks of our own packages, no assertions that restate the implementation.
+A test states a requirement from the spec or a feature from [spec/features.md](spec/features.md), starts its title with the tag (`[STATE-3]`), and checks it through a package's public API. [spec/untested.txt](spec/untested.txt) lists the requirements no test covers yet, and [spec/untagged.txt](spec/untagged.txt) the files whose tests go with the document editor that is being replaced. It must fail when the behavior breaks and survive a rewrite of the internals. No tests of private functions, no mocks of our own packages, no assertions that restate the implementation.
 
 - **Conformance tests** check one implementation against the spec. They are written once and run against every adapter.
 - **End-to-end tests** live in `tests/` and run the whole system in one process with in-memory adapters: an agent publishes over MCP, a page loads in a host, viewers write, the agent reads it back. No network, no external services.
@@ -53,6 +54,7 @@ A test states a requirement from the spec, names its tag (`STATE-3`) in the titl
 | No duplicated code | `pnpm lint:duplicates` |
 | Strict types, no casts, no `any`, no suppressions | `pnpm typecheck`, `pnpm lint` |
 | No comments beyond API docs and external links, no inline suppressions | `pnpm lint:source` |
+| An exported type has a name of its own, and the glossary and the types agree | `pnpm lint:names` |
 | No guards for states the types rule out | `pnpm lint` |
 | Functions: 40 lines, 2 parameters, depth 2, complexity 8 at most | `pnpm lint` |
 | Static imports only | `pnpm lint:source` |
@@ -60,8 +62,8 @@ A test states a requirement from the spec, names its tag (`STATE-3`) in the titl
 | Behavior that only a browser shows | CI, `pnpm test:browser` |
 | Tests detect every code change | `pnpm test:mutation` |
 | Spec and code agree on version and features | `pnpm test` |
-| Every spec requirement has a test or is listed as untested | `pnpm lint:spec` |
-| A document feature is marked built exactly when a test names it | `pnpm lint:spec` |
+| Every spec requirement has a test or is listed as untested, and every test starts with a known tag | `pnpm lint:spec` |
+| A feature is marked built exactly when a test names it | `pnpm lint:spec` |
 | Public API changes show up in the diff | `pnpm lint:api`, updated with `pnpm api:update` |
 | The MCP Apps text the spec builds on is unchanged | weekly CI, `pnpm check:upstream` |
 | Changes reach `main` only by pull request with CI passing | branch rules |
@@ -87,4 +89,4 @@ A test states a requirement from the spec, names its tag (`STATE-3`) in the titl
 
 ## Writing
 
-Plain, short sentences. One name per concept. No filler, no summaries that repeat the text above them.
+Plain, short sentences. One name per concept, as the [glossary](spec/glossary.md) has it. No filler, no summaries that repeat the text above them.

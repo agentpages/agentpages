@@ -1,7 +1,7 @@
 import type { StateListResult } from "@agentpages/protocol";
 import type { Requests } from "../requests/ask.js";
 import { joined, mapped, succeeded } from "../requests/outcomes.js";
-import type { Outcome } from "../requests/types.js";
+import type { CallResult } from "../requests/types.js";
 import type { Followed } from "./follow.js";
 import type { Follower, Following } from "./types.js";
 
@@ -9,7 +9,7 @@ import type { Follower, Following } from "./types.js";
 const pagesOf = async (
   requests: Requests,
   params: { scope: Following["scope"]; collection: string; cursor?: string },
-): Promise<Outcome<StateListResult[]>> => {
+): Promise<CallResult<StateListResult[]>> => {
   const page = await requests.ask({ method: "agentpages/state/list", params });
   if (!page.ok || page.value.nextCursor === undefined) return mapped(page, (only) => [only]);
   const rest = await pagesOf(requests, { ...params, cursor: page.value.nextCursor });

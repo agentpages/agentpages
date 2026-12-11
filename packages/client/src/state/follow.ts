@@ -2,7 +2,7 @@ import type { Cancel, Commit, StateListResult } from "@agentpages/protocol";
 import type { CallPage } from "../page/call.js";
 import { type Asking, createRequests, type Requests } from "../requests/ask.js";
 import { MALFORMED } from "../requests/outcomes.js";
-import type { Fault, Outcome } from "../requests/types.js";
+import type { CallResult, Fault } from "../requests/types.js";
 import { type Copy, emptyCopy, offer, relist } from "./copy.js";
 import type { Follower, Following } from "./types.js";
 
@@ -30,7 +30,7 @@ interface Start {
 /** What to follow: how to read it, and whom to tell of what changes after. */
 export interface Followed {
   following: Following;
-  read: (requests: Requests) => Promise<Outcome<Start>>;
+  read: (requests: Requests) => Promise<CallResult<Start>>;
   to: Omit<Follower, "reset">;
 }
 

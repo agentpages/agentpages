@@ -31,7 +31,7 @@ test("[ACCESS-2] any other MCP principal does nothing, whatever the access", () 
   expect(grantedTo({ principal: { kind: "agent", subject: "bob" }, link: URL })).toStrictEqual([[], [], []]);
 });
 
-test("the owner, as a viewer, reads and writes whatever the access and the link", () => {
+test("[ACCESS-3] the owner, as a viewer, reads and writes whatever the access and the link", () => {
   const both = [["read", "write"], ["read", "write"], ["read", "write"]];
 
   expect(grantedTo({ principal: ALICE })).toStrictEqual(both);
@@ -39,7 +39,7 @@ test("the owner, as a viewer, reads and writes whatever the access and the link"
 });
 
 test.each<Principal>([BOB, NOBODY])(
-  "a link holder does nothing on a private page, reads with link-read, and reads and writes with link-write: $kind",
+  "[ACCESS-4] a link holder does nothing on a private page, reads with link-read, and reads and writes with link-write: $kind",
   (principal) => {
     expect(grantedTo({ principal, link: URL })).toStrictEqual([[], ["read"], ["read", "write"]]);
   },
@@ -50,6 +50,6 @@ test.each<Asking>([
   { principal: BOB, link: "https://pages.test/p/1/old" },
   { principal: NOBODY },
   { principal: NOBODY, link: `${URL}x` },
-])("a viewer who does not present the current url does nothing: %o", (stranger) => {
+])("[ACCESS-8] a viewer who does not present the current url does nothing: %o", (stranger) => {
   expect(grantedTo(stranger)).toStrictEqual([[], [], []]);
 });

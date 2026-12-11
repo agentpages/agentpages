@@ -83,7 +83,7 @@ test("[TREE-4] a root is under no document, not even under one whose id reads as
   expect(await changedBy(target, committed(5, [remove("top")]))).toStrictEqual(["top", "start"]);
 });
 
-test("a commit to a tree writes and deletes no row outside its page", async () => {
+test("[TREE-5] a commit to a tree writes and deletes no row outside its page", async () => {
   const touched: string[] = [];
   const recorded = transactingAs(world().storage, (tx) => ({
     put: (key, value) => {
@@ -172,7 +172,7 @@ test("[TREE-9] the puts of a commit climb together: as many reads for five docum
   expect(five[0]).toBeUndefined();
 });
 
-test("a commit outside a tree reads the storage as often as on a page without trees, whatever its ops are", async () => {
+test("[SERVER-4] a commit outside a tree reads the storage as often as on a page without trees, whatever its ops are", async () => {
   const [typed, plain] = [await withTree({ maxOpsPerCommit: 5, maxTreeDepth: 4 }), world()];
   const label = { ...put("a"), collection: "labels" };
   await callEach(typed, [committed(2, [node("a", null), node("b", "a")]), committed(3, [label])]);

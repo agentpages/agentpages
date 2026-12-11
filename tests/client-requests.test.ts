@@ -197,7 +197,7 @@ test.each<[string, object]>([
   ["a result that is not the method's", { result: { viewer: { name: "Ada" } } }],
   ["an error that is not of the protocol", { error: { code: METHOD_NOT_FOUND, message: "Method not found." } }],
   ["an error with a code of the protocol and no data", { error: { code: -32_055, message: "Unavailable." } }],
-])("an answer with %s is malformed and is not retried", async (_what, answer) => {
+])("[PKG-6] an answer with %s is malformed and is not retried", async (_what, answer) => {
   const made = await withFeatures();
   const got = made.identity.get();
   await made.host.reply(await made.host.next(), answer);

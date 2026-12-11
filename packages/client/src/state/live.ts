@@ -1,7 +1,7 @@
 import { type Cancel, fromBase64, type StateGetResult, toBase64 } from "@agentpages/protocol";
 import type { Requests } from "../requests/ask.js";
 import { mapped } from "../requests/outcomes.js";
-import type { Outcome } from "../requests/types.js";
+import type { CallResult } from "../requests/types.js";
 import type { Followed } from "./follow.js";
 import type { Live, LiveFollower, State } from "./types.js";
 
@@ -12,7 +12,7 @@ interface Named {
 
 const stateIn = ({ state }: StateGetResult): Uint8Array | null => (state === undefined ? null : fromBase64(state));
 
-const get = (requests: Requests, params: Named & { revision?: number }): Promise<Outcome<StateGetResult>> =>
+const get = (requests: Requests, params: Named & { revision?: number }): Promise<CallResult<StateGetResult>> =>
   requests.ask({ method: "agentpages/state/get", params: { scope: "page", ...params } });
 
 /**

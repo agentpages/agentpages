@@ -2,7 +2,7 @@ import { type PageContent, type PageInfo, type PagesGetResult, TOOL_SCHEMAS } fr
 import { type Owned, owned, parsed, recordOf } from "../pipeline/index.js";
 import type { Reader, Tx, Value } from "@agentpages/storage";
 import { contentKey, metaKey, ownedKey } from "./keys.js";
-import { type Link, urlOf } from "./url.js";
+import { urlOf, type UrlParts } from "./url.js";
 
 export type Page = Owned<PageInfo>;
 
@@ -31,7 +31,7 @@ export const currentContent = async (tx: Reader, page: Page): Promise<PageConten
 export type Kept = Pick<PageInfo, "pageId" | "version" | "access" | "url" | "updatedAt">;
 
 /** A page before its first version. It is private, and its link has a secret from the start. */
-export const unpublished = (link: Link, at: string): Kept => ({
+export const unpublished = (link: UrlParts, at: string): Kept => ({
   pageId: link.pageId,
   version: 0,
   access: "private",

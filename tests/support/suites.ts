@@ -22,7 +22,7 @@ export const whole = ({ of, register, titles }: Suite): void => {
   describe.each([of])("%s", () => {
     register();
 
-    test("the suite registered every test it has", ({ task }) => {
+    test("[PKG-9] the suite registered every test it has", ({ task }) => {
       expect(titlesBeside(task)).toStrictEqual(titles);
     });
   });

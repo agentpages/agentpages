@@ -7,7 +7,7 @@ import { ASSETS } from "./support/app.ts";
 import { clientOf, DOC_VIEW, newPlace, stopped, tokenOf } from "./support/cli.ts";
 import { ask } from "./support/sockets.ts";
 
-test("a command that listens says where, and how to connect an agent and a browser", async () => {
+test("[CMD-1] a command that listens says where, and how to connect an agent and a browser", async () => {
   const { start } = await newPlace();
   const command = await start();
   const origin = `http://localhost:${command.port}`;
@@ -25,7 +25,7 @@ Sign in your browser, once:
 `);
 });
 
-test.each(["127.0.0.1", "::1"])("it listens on %s, and logs each request as a line of JSON", async (host) => {
+test.each(["127.0.0.1", "::1"])("[CMD-5] it listens on %s, and logs each request as a line of JSON", async (host) => {
   const { start } = await newPlace();
   const { port, logged } = await start();
   const { status } = await ask({ host, port, path: "/signin" });
@@ -52,7 +52,7 @@ test("[SEC-3] the secrets are made once, for this user alone", async () => {
   expect(readFileSync(path, "utf8")).toBe(text);
 });
 
-test("an agent lists the tools, and can use the type of a document", async () => {
+test("[CMD-12] an agent lists the tools, and can use the type of a document", async () => {
   const { start } = await newPlace();
   const agent = await clientOf(await start());
   const { tools } = await agent.listTools();
@@ -66,7 +66,7 @@ test.each([
   ["shell.js", ASSETS.shellJs],
   ["shell.css", ASSETS.shellCss],
   ["signin.js", ASSETS.signinJs],
-])("it serves the %s it finds at its start", async (name, text) => {
+])("[CMD-9] it serves the %s it finds at its start", async (name, text) => {
   const { start } = await newPlace();
   const { port } = await start();
 

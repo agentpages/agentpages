@@ -10,7 +10,7 @@ import type {
   StateListParams,
   StateListResult,
 } from "@agentpages/protocol";
-import type { Outcome } from "../requests/types.js";
+import type { CallResult } from "../requests/types.js";
 
 /** What a page gives `follow` to keep its copy of some collections equal to the Store's. What a callback throws is reported, and changes nothing. */
 export interface Follower {
@@ -45,18 +45,18 @@ export interface Live {
   /** Reads the document, then follows its updates until cancelled. */
   follow(to: LiveFollower): Cancel;
   /** Queues an update behind earlier commits (REL-18). The update comes back to the followers as the Store saved it. */
-  merge(update: Uint8Array): Promise<Outcome<Commit>>;
+  merge(update: Uint8Array): Promise<CallResult<Commit>>;
   /** The revisions of the document, newest first. */
-  history(paging: Paging): Promise<Outcome<StateHistoryResult>>;
+  history(paging: Paging): Promise<CallResult<StateHistoryResult>>;
   /** The state a revision left the document in. */
-  at(revision: number): Promise<Outcome<Uint8Array | null>>;
+  at(revision: number): Promise<CallResult<Uint8Array | null>>;
 }
 
 export interface State {
-  get(params: StateGetParams): Promise<Outcome<Document | null>>;
-  list(params: StateListParams): Promise<Outcome<StateListResult>>;
+  get(params: StateGetParams): Promise<CallResult<Document | null>>;
+  list(params: StateListParams): Promise<CallResult<StateListResult>>;
   /** Queues a commit behind earlier ones (REL-18). The client chooses the `opId`. */
-  commit(commit: { scope: Scope; ops: Op[] }): Promise<Outcome<Commit>>;
+  commit(commit: { scope: Scope; ops: Op[] }): Promise<CallResult<Commit>>;
   /** Calls `listen` now and on every change with the number of unsent commits (REL-21). */
   watchUnsent(listen: (unsent: number) => void): Cancel;
   /** Lists `collections`, then follows their commits until cancelled. */

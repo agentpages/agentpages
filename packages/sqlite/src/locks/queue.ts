@@ -12,7 +12,7 @@ export interface Lease {
 }
 
 /** The runs of every connection to the database, in the order they came. Each step is one write transaction. */
-export interface Queue {
+export interface LockQueue {
   /** Takes a ticket behind every run that waits for one of the locks or holds it. */
   enter(locks: readonly Key[]): Ticket;
   /** Whether a run ahead holds one of the locks of the ticket. Renews the ticket, and throws when it expired. */
@@ -30,7 +30,7 @@ const held = ({ changes }: StatementResultingChanges): void => {
   if (changes === 0) throw new Error("The lease of the run expired.");
 };
 
-export const queueOf = (db: DatabaseSync, { clock, leaseMs }: Lease): Queue => {
+export const queueOf = (db: DatabaseSync, { clock, leaseMs }: Lease): LockQueue => {
   const reap = db.prepare("DELETE FROM runs WHERE expires<=?");
   const join = db.prepare("INSERT INTO runs(expires) VALUES(?)");
   const wait = db.prepare("INSERT OR IGNORE INTO waits(lock,ticket) SELECT value,?2 FROM json_each(?1)");

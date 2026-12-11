@@ -11,7 +11,7 @@ export interface Entrance {
 }
 
 /** What an answer to `open` means: a page to show, or what to tell the viewer instead. */
-export type Opened = Entrance | Notice;
+export type OpenResult = Entrance | Notice;
 
 const SIGNED_IN: ReadonlyMap<unknown, boolean> = new Map([["viewer", true], ["anonymous", false]]);
 
@@ -25,7 +25,7 @@ const isForFrames = (address: string, shell: string): boolean => {
 };
 
 /** The result is an `Opened` of the protocol whose view has its address in place of its HTML. */
-const readResult = (result: unknown, url: string): Opened => {
+const readResult = (result: unknown, url: string): OpenResult => {
   if (!isRecord(result)) return "failed";
   const read = validate(HOST_OPERATION_SCHEMAS.pages_open.result, { ...result, view: { ...result, html: result.src } });
   const signedIn = SIGNED_IN.get(result.visitor);
@@ -40,7 +40,7 @@ const readFailure = (error: string): Notice => {
 };
 
 /** Reads an answer for a shell at `url`. */
-export const readOpened = (answer: Answer, url: string): Opened => {
+export const readOpened = (answer: Answer, url: string): OpenResult => {
   if (answer.kind === "result") return readResult(answer.result, url);
   return answer.kind === "failure" ? readFailure(answer.failure.error) : "failed";
 };
