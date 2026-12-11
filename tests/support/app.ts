@@ -80,11 +80,13 @@ export interface Viewing {
   authorization?: string;
   /** The main origin of the deployment, when it is not `ORIGIN`. */
   to?: string;
+  /** The frame origin of the view that shows the page in a frame of its own. */
+  within?: string;
 }
 
 /** What `/open` answers a viewer. */
-export const opening = async (app: App, { url, authorization = "", to = ORIGIN }: Viewing): Promise<Answer> =>
-  answerOf(await post(app, { path: "/open", body: { url, requestId: "request" }, headers: { authorization, origin: to }, to }));
+export const opening = async (app: App, { url, authorization = "", to = ORIGIN, within }: Viewing): Promise<Answer> =>
+  answerOf(await post(app, { path: "/open", body: { url, requestId: "request", ...(within === undefined ? {} : { within }) }, headers: { authorization, origin: to }, to }));
 
 /** A page opened for a viewer who may read it. */
 export const opened = async (app: App, viewing: Viewing): Promise<OpenedView> => {
@@ -134,7 +136,7 @@ export const published = async (server: Server, { pageId = PAGE, baseVersion = 0
 
 /** The policy of a page that asks for nothing. */
 export const POLICY =
-  "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' data: blob:; connect-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors http://localhost:4747";
+  "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' data: blob:; connect-src 'self'; frame-src http://*.localhost:4747; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors http://localhost:4747";
 
 /** A server with a page anyone with the link may read, opened. */
 export const shown = async (content: Record<string, unknown> = {}): Promise<{ server: Server; url: string; src: string }> => {

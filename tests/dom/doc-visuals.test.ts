@@ -2,7 +2,8 @@ import { NodeSelection, TextSelection } from "prosemirror-state";
 import { docType } from "@agentpages/doc";
 import { expect, onTestFinished, test } from "vitest";
 import { agentAt, aloneStoring, seeded, type Typist } from "../support/doc-company.ts";
-import { box, type } from "../support/doc-editor.ts";
+import type { FrameOpening } from "@agentpages/host";
+import { box, press, type } from "../support/doc-editor.ts";
 import { atEnd, fence } from "../support/documents.ts";
 import { call, PAGE, uuid } from "../support/store.ts";
 
@@ -16,8 +17,8 @@ interface Desk {
   stores: (id: string, bytes: Uint8Array) => Promise<void>;
 }
 
-const desk = async (): Promise<Desk> => {
-  const doc = await aloneStoring(seeded(3));
+const desk = async (opening?: (url: string) => Promise<FrameOpening>): Promise<Desk> => {
+  const doc = await aloneStoring(seeded(3), opening);
   const person = doc.people[0]?.opened;
   if (person === undefined) throw new Error("Nobody opened the document.");
   const agent = agentAt(doc, 400);
@@ -200,4 +201,57 @@ test("[DOC-49] two drawings with the same ids each lead to their own parts, and 
   expect(first).toStrictEqual([expect.stringMatching(/^drawing-\w+-g$/u), `url(#${String(first?.[0])})`, `#${String(first?.[0])}`]);
   expect(second?.[0]).not.toBe(first?.[0]);
   expect(second).toStrictEqual([second?.[0], `url(#${String(second?.[0])})`, `#${String(second?.[0])}`]);
+});
+
+const SALES = "https://pages.test/p/sales#secret";
+
+/** A host that opens one page, shared by its link, and no other. */
+const opening = (url: string): Promise<FrameOpening> =>
+  Promise.resolve(url === SALES ? { page: { title: "Sales", access: "link-read", version: 1 }, src: "https://page-2.pages.test/" } : { error: "Forbidden" });
+
+/** Sends a form with one field, as a person does who types in it and presses Enter. */
+const sent = (form: Element | undefined, value: string): void => {
+  const field = form?.querySelector("input");
+  if (field === null || field === undefined) throw new TypeError("There is no form.");
+  field.value = value;
+  form?.dispatchEvent(new Event("submit", { cancelable: true }));
+};
+
+const embedsOf = (person: Typist["opened"]): (string | null | undefined)[][] =>
+  shown(person, "[data-kind=embed]").map((embed) => [embed.querySelector(".embed-title")?.textContent, embed.querySelector("iframe")?.getAttribute("src") ?? embed.querySelector(".embed-refused")?.textContent]);
+
+test("[DOC-54] a person sees a page an agent shows under its title and who may open it, in a sandboxed frame of its own, and a page not shared with them says so", async () => {
+  const { person, agent, settle } = await desk(opening);
+  await agent(writing(`::page{url="${SALES}"}\n\n::page{url="https://pages.test/p/private"}`));
+  await settle();
+
+  expect(embedsOf(person)).toStrictEqual([
+    ["Sales · Anyone with the link can view it", "https://page-2.pages.test/"],
+    ["https://pages.test/p/private", "This page is not shared with you, or its link no longer works."],
+  ]);
+  expect(shown(person, "iframe").map((frame) => [frame.getAttribute("sandbox"), frame.getAttribute("referrerpolicy")])).toStrictEqual([["allow-scripts allow-same-origin", "no-referrer"]]);
+});
+
+test("[DOC-54] a person pastes the link of a page after a slash, told that it shares the link, and an agent reads it", async () => {
+  const { person, read, settle } = await desk(opening);
+  caretInto(person, 1);
+  await type(person, "/page");
+  press(person, "Enter");
+  const [form] = shown(person, "form.embed-ask");
+  sent(form, SALES);
+  await settle();
+
+  expect(form?.textContent).toContain("shares its link with everyone who can read this document");
+  await expect(read()).resolves.toBe(`::page{url="${SALES}"}`);
+  expect(embedsOf(person)).toStrictEqual([["Sales · Anyone with the link can view it", "https://page-2.pages.test/"]]);
+});
+
+test("[DOC-54] where the host shows no pages, a page says so and a person is offered none", async () => {
+  const { person, agent } = await desk();
+  await agent(writing(`::page{url="${SALES}"}`));
+  caretInto(person, person.view.state.doc.content.size - 1);
+  await type(person, "/page");
+
+  expect(embedsOf(person)).toStrictEqual([[SALES, "Pages can be shown here only where they are hosted."]]);
+  expect(shown(person, "[role=option]").map(({ textContent }) => textContent)).not.toContain("Page");
 });

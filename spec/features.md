@@ -81,8 +81,8 @@ The sections up to the page shell are about prose documents, as the [glossary](g
 | DOC-51 | Check a visual's code | Never see a broken visual | Get exact errors before anything is saved | Built |
 | DOC-52 | See a visual rendered | See it fit either theme | Get a picture of it | Planned |
 | DOC-53 | Captions and size | Read a caption, resize | Set caption, width, alignment | Built |
-| DOC-54 | Interactive widgets | Press and type in a widget | Write a small program | Planned |
-| DOC-55 | Draft and publish a visual | See the last good one | Stage, look, publish | Planned |
+| DOC-54 | Interactive widgets | Use another page in its own frame, opened as themselves | Show a page it owns by its id, which shares its link with readers | Built |
+| DOC-55 | Draft and publish a visual | See the last good one | Stage, look, publish | Planned: a draft is a second copy of each visual and a second way to commit; DOC-51 already keeps the last good one |
 
 ## Working together
 

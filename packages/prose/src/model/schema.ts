@@ -1,7 +1,7 @@
 import { DOC_ALIGNS, ID_PATTERN, DOC_COLORS, DOC_FONTS, DOC_KINDS, DOC_WIDTHS, type DocKind } from "@agentpages/protocol";
 import { type AttributeSpec, Schema } from "prosemirror-model";
 
-export type BlockName = "textblock" | "divider" | "contents" | "pending" | "table" | "picture";
+export type BlockName = "textblock" | "divider" | "contents" | "pending" | "table" | "picture" | "embed";
 
 /** What a table is made of. */
 export type TablePart = "row" | "cell";
@@ -57,6 +57,9 @@ const isWidth = (value: unknown): boolean => isCount(value) && Number(value) >= 
 
 const isSpan = (value: unknown): boolean => isCount(value) && Number(value) > 0;
 
+/** What the link of a page that a document shows in a frame looks like. Whether it opens is for its Store to say. */
+export const PAGE_LINK: RegExp = /^https?:\/\/[^\s"'<>]{1,2040}$/u;
+
 /** How Markdown and a link name a file of the page, before its id. */
 export const FILE = "file:";
 
@@ -91,7 +94,7 @@ const LOOKS: Record<string, AttributeSpec> = {
  * text. What is in a line but is no word is one letter with a mark, so that it merges as letters do. An attribute that
  * can be null is null by default. A table has rows of cells of texts, any number of each. Every cell says which column it
  * is in, so that a row and a column that two people add at once can be told to lack a cell. A picture shows a file of
- * the page, with words that say what it shows.
+ * the page, with words that say what it shows. An embed shows another page, by its link.
  */
 export const schema: Schema<BlockName | TablePart | "doc" | "text", MarkName> = new Schema({
   nodes: {
@@ -101,6 +104,7 @@ export const schema: Schema<BlockName | TablePart | "doc" | "text", MarkName> = 
     contents: { group: "block", attrs: PLACE },
     pending: { group: "block", attrs: { ...PLACE, intent: { default: "", validate: "string" } } },
     picture: { group: "block", attrs: { ...PLACE, ...PICTURE } },
+    embed: { group: "block", attrs: { ...PLACE, url: valid((value) => typeof value === "string" && PAGE_LINK.test(value)) } },
     table: { group: "block", content: "row*", attrs: { ...PLACE, header: oneOf(true, false) } },
     row: { content: "cell*", attrs: { id: ID } },
     cell: { content: "textblock*", attrs: CELL },

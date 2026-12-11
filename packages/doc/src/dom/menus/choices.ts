@@ -40,7 +40,7 @@ export const KIND_CHOICES: readonly KindChoice[] = [
 ];
 
 /** What can be inserted at the caret. */
-export const insertChoices = ({ random, canStore }: { random: () => number; canStore: boolean }): EditChoice[] => {
+export const insertChoices = ({ random, ...can }: { random: () => number; canStore: boolean; canFrame: boolean }): EditChoice[] => {
   const isSmall = ({ label }: EditChoice): boolean => /Heading [4-6]/u.test(label);
   return [
     ...KIND_CHOICES.filter((choice) => !isSmall(choice)),
@@ -48,7 +48,7 @@ export const insertChoices = ({ random, canStore }: { random: () => number; canS
     { label: "Divider", icon: "divider", words: "line rule", edit: insertDivider },
     { label: "Table of contents", icon: "contents", words: "toc outline", edit: insertContents },
     { label: "Footnote", sign: "1", words: "note reference", edit: insertFootnote(random) },
-    ...visualChoices(canStore),
+    ...visualChoices(can),
     ...KIND_CHOICES.filter(isSmall),
   ];
 };

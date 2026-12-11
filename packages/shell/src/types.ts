@@ -5,9 +5,10 @@ import type { Answer, Capability, McpUiPermissions, PageInfo, Thread } from "@ag
 export interface ShellLink extends StoreLink {
   /**
    * Opens the page at `url` for the viewer. The result holds the page's `PageInfo` as `page`, the frame's `src`, the
-   * `permissions` of the version, if it has any, and as `visitor` whether the viewer is a `viewer` or `anonymous`.
+   * `permissions` of the version, if it has any, and as `visitor` whether the viewer is a `viewer` or `anonymous`. With
+   * `within`, the origin of the frame of a view, the page is for a frame inside that view.
    */
-  open(request: { url: string; requestId: string }): Promise<Answer>;
+  open(request: { url: string; requestId: string; within?: string }): Promise<Answer>;
 }
 
 /** What a frame shows: one version of a page. */

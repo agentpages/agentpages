@@ -36,7 +36,7 @@ The page at `/signin` is the same without `deployment`, and its script calls `mo
 ## What it does
 
 - `httpLink` posts to `/host`, `/view` and `/open`. It sends the session the browser keeps as `Authorization: Session <session>`. Status 401 signs the viewer out. Whatever else is not an `Answer` is `Unavailable`.
-- It opens the page, shows it in a sandboxed frame and serves it with [@agentpages/host](../host/README.md). The frame is allowed the browser features the version asks for, at its own origin.
+- It opens the page, shows it in a sandboxed frame and serves it with [@agentpages/host](../host/README.md). The frame is allowed the browser features the version asks for, at its own origin. A page shown in it opens through `/open` with `within`, the frame's origin, which may then frame it.
 - A new version lets the old view finish, then takes the place of it, a second later if the last opening ended the same way. A reload takes its place at once.
 - An opening or a list that failed for now is asked again a second later. Of two openings, or two lists, only the last one counts.
 - It lists the threads when the host counts the comments, and stops when the viewer loses the page.

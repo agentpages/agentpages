@@ -93,6 +93,7 @@ export interface OpenRequest {
     requestId: string;
     // (undocumented)
     url: string;
+    within?: string;
 }
 
 // @public (undocumented)

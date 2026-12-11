@@ -1,5 +1,6 @@
 import {
   type FilesMethods,
+  type FramesMethods,
   fromJsonRpcError,
   type IdentityMethods,
   type Limits,
@@ -17,7 +18,7 @@ import { createPauses } from "./pauses.js";
 import type { CallResult } from "./types.js";
 
 /** The methods a view calls on its host. */
-interface Asked extends StateMethods, IdentityMethods, FilesMethods {}
+interface Asked extends StateMethods, IdentityMethods, FilesMethods, FramesMethods {}
 
 interface Request<M extends keyof Asked> {
   method: M;

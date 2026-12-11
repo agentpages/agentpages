@@ -2,8 +2,9 @@ import type { Files } from "@agentpages/client";
 import { COLUMN_WIDTHS } from "@agentpages/prose";
 import { toBase64 } from "@agentpages/protocol";
 import type { Node } from "prosemirror-model";
-import type { EditorView, ViewMutationRecord } from "prosemirror-view";
-import { type PositionOf, ShownBlock } from "./shown.js";
+import type { EditorView } from "prosemirror-view";
+import { AtomBlock } from "./atom.js";
+import type { PositionOf } from "./shown.js";
 
 const [NARROWEST, WIDEST] = COLUMN_WIDTHS;
 
@@ -27,7 +28,7 @@ const field = (name: string, change: (value: string) => void): HTMLInputElement 
  * A picture of a file of the page. Selected, it has a bar to align it and to change what it says, and a grip at its
  * right edge to make it wider or narrower.
  */
-export class PictureView extends ShownBlock {
+export class PictureView extends AtomBlock {
   readonly dom: HTMLElement = document.createElement("figure");
   readonly #image = document.createElement("img");
   readonly #caption = document.createElement("figcaption");
@@ -51,14 +52,6 @@ export class PictureView extends ShownBlock {
     this.dom.append(this.#image, this.#caption, this.#bar, this.#grip);
     this.dom.dataset.kind = "picture";
     this.show();
-  }
-
-  ignoreMutation(_mutation: ViewMutationRecord): boolean {
-    return true;
-  }
-
-  protected isShown(node: Node): boolean {
-    return node.type === this.node.type;
   }
 
   protected ownParts(): Element[] {

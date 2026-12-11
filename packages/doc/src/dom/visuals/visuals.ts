@@ -1,9 +1,10 @@
-import type { Files } from "@agentpages/client";
+import type { Files, Frames } from "@agentpages/client";
 import { DOMSerializer, type Node } from "prosemirror-model";
 import { type EditorState, Plugin } from "prosemirror-state";
 import { Decoration, DecorationSet, type NodeView } from "prosemirror-view";
 import { isCode, selectedBlock } from "../schema/blocks.js";
 import { CodeView } from "./code-view.js";
+import { embeds } from "./embed-insert.js";
 import { highlight } from "./highlight.js";
 import { PictureView } from "./picture-view.js";
 import { pictures } from "./pictures.js";
@@ -27,11 +28,14 @@ const editingOf = (state: EditorState): DecorationSet => {
 export interface VisualPorts {
   random: () => number;
   files?: Files;
+  /** Other pages to show in frames, where the host has them. */
+  frames?: Frames;
 }
 
 /** Code drawn as what it describes, highlighted words, and pictures. */
-export const visuals = ({ files, random }: VisualPorts): Plugin[] => [
+export const visuals = ({ files, random, frames }: VisualPorts): Plugin[] => [
   highlight(),
+  embeds(frames),
   ...pictures({ files, random }),
   new Plugin({
     props: {

@@ -1,17 +1,20 @@
 import type { Feature } from "../extension/constants.js";
 import type { FilesMethods } from "../files/methods.js";
+import type { FrameMessage, FramesMethods } from "../frames/methods.js";
 import type { IdentityMethods } from "../identity/methods.js";
 import type { StateMethods } from "../state/methods.js";
 import type { Committed } from "../state/types.js";
 import type { ViewMethods } from "../view/methods.js";
 
 /** Every request of the view extension, in either direction. */
-export interface Methods extends StateMethods, IdentityMethods, FilesMethods, ViewMethods {}
+export interface Methods extends StateMethods, IdentityMethods, FilesMethods, ViewMethods, FramesMethods {}
 
 export type MethodName = keyof Methods;
 
 export interface Notifications {
   "agentpages/state/committed": { params: Committed };
+  "agentpages/frames/send": { params: FrameMessage };
+  "agentpages/frames/receive": { params: FrameMessage };
 }
 
 export type NotificationName = keyof Notifications;
@@ -41,8 +44,11 @@ export const METHODS: { readonly [M in MethodName]: MethodInfo<M> } = {
   "agentpages/files/delete": { feature: "files", to: "host", mutates: true },
   "agentpages/view/reveal": { feature: null, to: "view", mutates: false },
   "agentpages/view/export": { feature: null, to: "view", mutates: false },
+  "agentpages/frames/open": { feature: "frames", to: "host", mutates: false },
 };
 
 export const NOTIFICATIONS: { readonly [N in NotificationName]: MethodRoute } = {
   "agentpages/state/committed": { feature: "state", to: "view" },
+  "agentpages/frames/send": { feature: "frames", to: "host" },
+  "agentpages/frames/receive": { feature: "frames", to: "view" },
 };

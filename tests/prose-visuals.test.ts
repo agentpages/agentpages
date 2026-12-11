@@ -80,3 +80,11 @@ test("[DOC-45] [DOC-53] [PROSE-26] an agent places a picture with alt text and a
   expect(refused(doc, writing("![](file:other-png)"))).toMatchObject({ code: "visual_invalid", message: expect.stringContaining("A picture needs words") as unknown });
   expect(refused(doc, { op: "set", target: { blocks: [id] }, level: 2 })).toMatchObject({ code: "wrong_target" });
 });
+
+test("[DOC-54] [PROSE-31] a page shown in a document is written and read by its link", () => {
+  const doc = written('::page{url="https://pages.test/p/00000000-0000-4000-8000-000000000002/secret"}');
+
+  expect(markdownOf(doc)).toBe('::page{url="https://pages.test/p/00000000-0000-4000-8000-000000000002/secret"}');
+  expect(textOf(doc, { kind: "outline" })).toContain("::page{url=https://pages.test/p/");
+  expect(written('::page{url="javascript:alert(1)"}').child(0).type.name).toBe("textblock");
+});

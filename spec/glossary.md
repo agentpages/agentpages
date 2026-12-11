@@ -13,6 +13,7 @@ What each word means in the spec, the code and everything we write. A word has o
 | **Host** | | The application that renders a page in a sandboxed iframe. It is bound to exactly one Store and keeps no page data of its own. Not the machine it runs on. |
 | **Shell** | `Shell` | Our own host's interface: what a person sees around a page, such as its title, its notices and its comments. |
 | **View** | | A page running inside a host. A page open in two windows is two views. |
+| **Embed** | `FramesOpenResult`, `FrameMessage` | Another page that a view shows inside it, opened by its link for the same viewer and served by the same host. Its frame is not the iframe a host puts a view in. |
 | **Agent** | `Agent` | A program that works for a person and uses a Store through its tools. |
 | **Viewer** | `Viewer`, `Visitor` | The person looking at a view. A viewer the Store cannot identify is anonymous. `Viewer` is what a page learns of a signed-in one, and `Visitor` is any. |
 | **Principal** | `Principal` | Who a request comes from, as its transport established it: an agent, a signed-in viewer or an anonymous one. No page learns it. |

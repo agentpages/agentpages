@@ -10,6 +10,7 @@ import { Document as Document_2 } from '@agentpages/protocol';
 import { Failure } from '@agentpages/protocol';
 import { FileInfo } from '@agentpages/protocol';
 import { FilesListResult } from '@agentpages/protocol';
+import { FramesOpenResult } from '@agentpages/protocol';
 import { HostCapability } from '@agentpages/protocol';
 import { Op } from '@agentpages/protocol';
 import { Paging } from '@agentpages/protocol';
@@ -39,6 +40,8 @@ export interface Client {
     readonly capability: HostCapability;
     // (undocumented)
     readonly files?: Files;
+    // (undocumented)
+    readonly frames?: Frames;
     // (undocumented)
     readonly identity?: Identity;
     readonly state?: State;
@@ -110,6 +113,21 @@ export interface Following {
     collections: [string, ...string[]];
     // (undocumented)
     scope: Scope;
+}
+
+// @public
+export interface FrameChannel {
+    // (undocumented)
+    listen(receive: (message: unknown) => void): Cancel;
+    // (undocumented)
+    send(message: unknown): void;
+}
+
+// @public (undocumented)
+export interface Frames {
+    open(url: string): Promise<CallResult<Omit<FramesOpenResult, "frame"> & {
+        channel: FrameChannel;
+    }>>;
 }
 
 // @public (undocumented)

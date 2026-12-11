@@ -31,6 +31,7 @@ const hostEntries = {
   ),
   identity: v.exactOptional(EmptySchema),
   files: v.exactOptional(v.object({ maxFileBytes: CountSchema })),
+  frames: v.exactOptional(EmptySchema),
 };
 
 /** What a host advertises: a capability whose `render`, if it came with one, is left out. */

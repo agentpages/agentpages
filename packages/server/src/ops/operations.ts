@@ -1,4 +1,4 @@
-import type { Capability, HostOperationName, HostOperations, MethodName, Methods, ViewMethods } from "@agentpages/protocol";
+import type { Capability, FramesMethods, HostOperationName, HostOperations, MethodName, Methods, ViewMethods } from "@agentpages/protocol";
 import type { Visitor } from "../access/principal.js";
 import { COMMENTS_HOST_OPERATIONS } from "../comments/operations.js";
 import { type FilesMethodHandlers, filesMethods } from "../files/operations.js";
@@ -7,8 +7,8 @@ import { PAGES_HOST_OPERATIONS } from "../pages/host.js";
 import type { Handler, Shown } from "../pipeline/index.js";
 import { type StateMethodHandlers, stateMethods } from "../state/operations.js";
 
-/** Methods of later units, and the requests that go to a view and never to a Store. */
-type MethodNotYet = keyof ViewMethods;
+/** The requests that go to a view, and those its host answers itself: neither reaches a Store. */
+type MethodNotYet = keyof ViewMethods | keyof FramesMethods;
 
 type Always = Exclude<MethodName, MethodNotYet | keyof StateMethodHandlers | keyof FilesMethodHandlers | "agentpages/identity/get">;
 

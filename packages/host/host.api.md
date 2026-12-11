@@ -7,6 +7,7 @@
 import { Answer } from '@agentpages/protocol';
 import { Capability } from '@agentpages/protocol';
 import { HostRequest } from '@agentpages/protocol';
+import { PageInfo } from '@agentpages/protocol';
 import { Port } from '@agentpages/protocol';
 import { Timers } from '@agentpages/protocol';
 import { ViewRequest } from '@agentpages/protocol';
@@ -19,6 +20,14 @@ export interface Frame {
     } | null;
     readonly src: string;
 }
+
+// @public
+export type FrameOpening = {
+    page: Pick<PageInfo, "title" | "access" | "version">;
+    src: string;
+} | {
+    error: "NotFound" | "Forbidden" | "Unavailable";
+};
 
 // @public
 export type HostEvent = {
@@ -62,6 +71,7 @@ export interface Serving {
     // (undocumented)
     link: StoreLink;
     on: (event: HostEvent) => void;
+    open?: (url: string) => Promise<FrameOpening>;
     url: string;
     version: number;
 }

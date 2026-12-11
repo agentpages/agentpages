@@ -20,6 +20,7 @@ await mounted.close();
 - When the Store advertises `liveChanges`, it fetches the commits after the last `seq` it sent an initialized view and sends each as `agentpages/state/committed`, page after page until it has sent the `seq` of the heads. A failed fetch is asked again from the same `seq` at the next heads. `ResyncRequired` skips to the `seq` of the heads: the view resyncs itself.
 - It pings an initialized view, and again `requestTimeoutMs` after each answer.
 - Before `ui/notifications/initialized` it sends nothing of its own.
+- Given `open`, it advertises `frames`: `agentpages/frames/open` opens another page by its link for the same viewer, and the host serves that page as a view of its own, without frames, over the messages the view passes along. `close` closes those too.
 
 ## Events
 

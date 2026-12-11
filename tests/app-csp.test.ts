@@ -17,7 +17,7 @@ const SOURCES = "https://cdn.test http://cdn.test:80 wss://*.live.test:8443 ws:/
 test.each([
   ["resourceDomains", ["script-src 'self' 'unsafe-inline'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "font-src 'self'", "media-src 'self' data: blob:"]],
   ["connectDomains", ["connect-src 'self'"]],
-  ["frameDomains", ["frame-src"]],
+  ["frameDomains", ["frame-src http://*.localhost:4747"]],
   ["baseUriDomains", ["base-uri"]],
 ])("[CMD-11] a page may name the %s of its policy", async (field, directives) => {
   const policy = await policyOf({ [field]: SOURCES.split(" ") });
@@ -86,6 +86,21 @@ test.each([
 
   expect(policy).toContain("frame-ancestors https://pages.example.com");
   expect(policy.includes(`connect-src 'self' ${source};`)).toBe(allowed);
+});
+
+test.each([
+  [`http://${PAGE.replace("1", "2")}.localhost:4747`, true],
+  ["http://localhost:4747", false],
+  ["https://elsewhere.test", false],
+  ["not an origin", false],
+])("[FRAME-5] a page opened within the frame origin %s may be framed by it: %s", async (within, framed) => {
+  const server = await started();
+  const url = await published(server, { access: "link-read" });
+  const { src } = await opened(server.app, { url, within });
+  const policy = String((await get(server.app, [src])).headers.get("content-security-policy"));
+
+  expect(policy.endsWith(`frame-ancestors http://localhost:4747 ${within}`)).toBe(framed);
+  expect(policy).toContain("frame-src http://*.localhost:4747;");
 });
 
 test("[CMD-11] a csp field that is not a list of sources is none", async () => {

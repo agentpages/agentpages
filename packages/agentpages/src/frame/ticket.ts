@@ -11,6 +11,8 @@ interface Ticket {
   version: number;
   /** When it ends, in milliseconds since the Unix epoch. */
   exp: number;
+  /** The frame origin of the view whose frame this page is in, which may frame it too. */
+  within?: string;
 }
 
 export interface Tickets {
@@ -28,6 +30,7 @@ const TicketSchema: v.GenericSchema<unknown, Ticket> = v.object({
   ]),
   version: v.number(),
   exp: v.number(),
+  within: v.exactOptional(v.string()),
 });
 
 const CIPHER = "aes-256-gcm";

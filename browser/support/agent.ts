@@ -76,6 +76,8 @@ const docAt = (call: Call, { pageId, url }: Pick<Doc, "pageId" | "url">): Doc =>
 export interface Agent {
   /** Publishes a document with these paragraphs, by their ids. */
   publish: (paragraphs?: Record<string, string>) => Promise<Doc>;
+  /** Publishes a page of HTML, and resolves with its id. */
+  publishHtml: (html: string) => Promise<string>;
 }
 
 export const agentOn = async (deployment: Deployment): Promise<Agent> => {
@@ -88,6 +90,11 @@ export const agentOn = async (deployment: Deployment): Promise<Agent> => {
       const doc = docAt(call, { pageId, url });
       await Object.entries(paragraphs).reduce((before, [id, text]) => before.then(() => doc.write(id, text)), Promise.resolve());
       return doc;
+    },
+    publishHtml: async (html) => {
+      const pageId = randomUUID();
+      await call(TOOL_SCHEMAS.pages_publish.result, ["pages_publish", { opId: randomUUID(), pageId, baseVersion: 0, title: "Sales", content: { kind: "html", html } }]);
+      return pageId;
     },
   };
 };

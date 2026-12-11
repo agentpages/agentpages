@@ -76,15 +76,18 @@ const subjectsOf = (rows: Exchange[], registry: Record<string, Schemas>): Subjec
     rows.filter((row) => row.name === name).flatMap((row) => exchangeSubjects(row, schemas)),
   );
 
-/** The method of the spec's example notification. Section 4.1: its params are a `Committed`. */
+/** The methods of the spec's example notifications. */
 export const notificationExample: unknown[] = jsonExamples
   .filter(isObject)
   .filter((example) => "method" in example)
   .map((example) => example.method);
 
+/** Section 4.1: the params of `committed` are a `Committed`. Section 4.7: those of the frames are a `FrameMessage`. */
+const notified = (name: string): string => (name.startsWith("agentpages/frames/") ? "FrameMessage" : "Committed");
+
 const notificationSubjects: Subject[] = Object.entries(NOTIFICATION_SCHEMAS).map(([name, schemas]) => ({
   name: `${name} params`,
-  shape: shapeOfType("Committed"),
+  shape: shapeOfType(notified(name)),
   schema: schemas.params,
 }));
 

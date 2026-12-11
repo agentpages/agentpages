@@ -32,7 +32,7 @@ Because the Store is the single owner of data, a write through a view is visible
 
 ### 2.1 Common rules
 
-- Ids (`collection`, document `id`, file `id`, `typeId`, an export `format`, `requestId`, and every id the Store chooses) match `^[A-Za-z0-9_-]{1,128}$`. `[COMMON-1]`
+- Ids (`collection`, document `id`, file `id`, `typeId`, an export `format`, `requestId`, a `frame`, and every id the Store chooses) match `^[A-Za-z0-9_-]{1,128}$`. `[COMMON-1]`
 - A `pageId` and an `opId` are UUIDs chosen by the caller, written in lowercase as `8-4-4-4-12` hexadecimal digits. `[COMMON-2]`
 - Timestamps are real UTC dates and times, written as `YYYY-MM-DDTHH:mm:ss.sssZ`. `[COMMON-3]`
 - Every `limit` is 1 to 100 and defaults to 100. A method that takes `cursor?` returns `nextCursor` exactly when more items exist. A `cursor` is opaque: the caller sends back a `nextCursor` unchanged, with the same other parameters. A cursor is printable ASCII. `[COMMON-4]`
@@ -64,15 +64,16 @@ The extension is `io.github.agentpages/agentpages`, following the MCP extension 
     "state": { "maxDocumentBytes": 262144, "maxUpdateBytes": 262144, "maxLiveBytes": 2097152, "maxOpsPerCommit": 100, "liveChanges": true, "models": ["prose"] },
     "identity": {},
     "files": { "maxFileBytes": 10485760 },
-    "render": { "maxWidth": 1920, "maxHeight": 1080, "maxDocumentHeight": 8000, "settleTimeoutMs": 10000 }
+    "render": { "maxWidth": 1920, "maxHeight": 1080, "maxDocumentHeight": 8000, "settleTimeoutMs": 10000 },
+    "frames": {}
   }
 }
 ```
 
 - A Store advertises this object under `capabilities.extensions`. `[EXT-1]`
 - The numbers above are examples. Each Store chooses its own and advertises them. `[EXT-5]`
-- A host advertises the same object, without `render`, in the `ui/initialize` result under `hostCapabilities.experimental`. `[EXT-2]`
-- `state`, `identity`, `files` and `render` are features. A feature is available exactly when its key is present. `[EXT-3]`
+- A host advertises the same object, without `render`, in the `ui/initialize` result under `hostCapabilities.experimental`. `frames` is the host's own: a host advertises it exactly when it shows pages in frames of a view (section 4.7), whatever its Store advertises. `[EXT-2]`
+- `state`, `identity`, `files`, `render` and `frames` are features. A feature is available exactly when its key is present. `[EXT-3]`
 - A host MUST answer a method of an absent feature with JSON-RPC error `-32601`. `[EXT-4]`
 - A view and a host send `protocolVersion` `2026-01-26`. `[EXT-7]`
 - A host sends `ui/resource-teardown` with params `{ reason: string }`. A view ignores `reason`. `[EXT-8]`
@@ -303,6 +304,44 @@ interface ErrorData {
 - `message` says what was wrong in words a developer or an agent can act on. `opIndex` is the position of the failing op in a commit. `[ERR-3]`
 - `code` names the rule a request broke, where a section of this spec names its rules, and `current` is what is there now, where that helps to decide again. `[ERR-4]`
 
+
+### 4.7 Frames
+
+A view shows another page, such as a document showing a chart that is a page of its own, in a frame inside it. The host opens that page by its link for the same viewer, who gets what the link gives them and no more, and serves the page in the frame as it serves any view. The view only passes the messages of the frame along.
+
+```ts
+interface FramesOpenResult {
+  frame: string;
+  src: string;
+  title: string;
+  access: "private" | "link-read" | "link-write";
+}
+
+interface FrameMessage {
+  frame: string;
+  message: unknown;
+}
+```
+
+| Id | Method | Params | Result |
+|---|---|---|---|
+| `[FRAME-1]` | `agentpages/frames/open` | `{ url }` | `FramesOpenResult` |
+
+The view sends each message that the frame posts to the host as a notification whose params are a `FrameMessage`. `[FRAME-2]`
+
+```json
+{ "method": "agentpages/frames/send", "params": { "frame": "…", "message": {} } }
+```
+
+The host sends each message to the frame to the view the same way. `[FRAME-3]`
+
+```json
+{ "method": "agentpages/frames/receive", "params": { "frame": "…", "message": {} } }
+```
+
+- The host opens `url` as `pages_open` does for the viewer, and answers with its error when that fails: `NotFound` for a page that is gone, `Forbidden` for one that is not shared with the viewer or a link that no longer works. `[FRAME-4]`
+- `src` loads the page at its own origin, under its own policy, which lets the view's origin frame it. A view puts it in an iframe with the sandbox of a host's own frames and no `allow`. `[FRAME-5]`
+- The view passes each message that the frame posts, and only those, as `send`, and posts the `message` of each `receive` to the frame, at the origin of `src`. The host serves the page in the frame as a view of its own, over those messages, without frames of its own, and stops when the view is torn down. `[FRAME-6]`
 ## 5. Store
 
 The Store is an MCP server. MCP is the only agent interface.
@@ -637,6 +676,7 @@ type DocView =
 - A `chart` is a JSON object, then an empty line and its rows: comma-separated, a header first. The object has `mark` (`bar`, `line`, `area` or `point`), `x`, the column along the bottom, and `y`, the columns of numbers, and may have `title`, `stacked`, `range` (the lowest and highest number shown) and `file`, a CSV file of the page that holds the rows in their place. `[PROSE-28]`
 - An `svg` is one `<svg>` element of the elements and attributes that `@agentpages/prose` exports as `SVG_ELEMENTS` and `SVG_ATTRIBUTES`. An `href`, and a `url()` in any attribute, leads only to an `#id` in it. A `<text>` with an `id` that holds only words is a label. `[PROSE-29]`
 - An edit that makes or changes a picture, or a chart with a `file`, of a file the page does not have is refused with the code `file_none`, and its message names the file. `[PROSE-30]`
+- `::page{url="…"}` shows the page of that link in a frame (section 4.7), opened by whoever reads the document as themselves. In an edit, `::page{id=<pageId>}` of a page the agent owns is written with that page's link, and of any other is refused with the code `page_none`. Showing a page shares its link with everyone who can read the document. `[PROSE-31]`
 - A table is read as a pipe table. A table without a header row has an empty one. A place that a merged cell takes is empty, and `<br>` ends a line of a cell, which holds paragraphs and lists. Before the table, its line has what a pipe table cannot say, in the words of `set`, as in `(col 2: width=120) (row 3 col 1: colspan=2, color=green)`. `[PROSE-23]`
 - `blocks` with the id of a table and `row`, `col` or both names a row, a column or a cell, counted from 1 and the header row first. A place that a merged cell takes names that cell. Rows and columns are inserted `before` or `after` one, as lines of a pipe table or plain lines, a line for each row; inserted at the `start` or `end` of a table they are rows, and of a cell they are words in it. A replace or delete of cells, rows or columns takes the hash of the table as `ifHash`, unless a cell is empty. `set` gives cells `align` and `color`, the columns of cells `width` in pixels, a table `header`, and a cell `colspan` and `rowspan`: more than 1 merges, and the words of all are in it, and 1 splits. `[PROSE-24]`
 - An insert goes `before` or `after` what its target names, or to the `start` or `end` inside it: the end of a heading is the end of its section, and that of an item or a quote the end of what it holds. `[PROSE-17]`
@@ -664,6 +704,7 @@ type DocView =
 | `cell_none` | `Conflict` | The table has no such row or column. The message says how many it has. |
 | `visual_invalid` | `InvalidParams` | A visual would not be drawn. |
 | `file_none` | `Conflict` | The page has no such file. The message names it. |
+| `page_none` | `NotFound` | The agent owns no page with that id. |
 
 ## 6. Types
 
@@ -727,6 +768,7 @@ interface TypeContent {
 | `divider`, `contents` | none |
 | `pending` | `intent`, what is to be written there |
 | `picture` | `file`, the id of a file of the page; `alt`, `caption`, `width`, `align` |
+| `embed` | `url`, the link of the page it shows |
 | `table` | `header`, whether its first row is one |
 | `row` | `id`, and no `depth` |
 | `cell` | `column`, its id among the columns of its table; `colspan`, `rowspan`, `align` (`center`, `right`), `color`, `width`; no `id` or `depth` |

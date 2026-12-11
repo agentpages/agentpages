@@ -1,6 +1,6 @@
-import { connect, type Files, type State } from "@agentpages/client";
+import { connect, type Files, type Frames, type State } from "@agentpages/client";
 import { docType } from "@agentpages/doc";
-import { type StoreLink, serve } from "@agentpages/host";
+import { type Serving, type StoreLink, serve } from "@agentpages/host";
 import { BODY, MAIN, proseModel } from "@agentpages/prose";
 import { PROSE, type Answer, PROTOCOL_VERSION, TOOL_SCHEMAS, type ViewRequest } from "@agentpages/protocol";
 import { type Body, bodyOf } from "./body.ts";
@@ -26,6 +26,8 @@ interface Tools {
   state: State;
   /** The files of the page. */
   files: Files;
+  /** Other pages to show, where the host can open them. */
+  frames?: Frames;
   timers: ManualTimers;
   random: () => number;
 }
@@ -56,6 +58,7 @@ interface Setting {
   clock: { now: () => number };
   random: () => number;
   reported: unknown[];
+  opening?: Serving["open"];
 }
 
 const docPage = async (): Promise<Pick<Setting, "target" | "url">> => {
@@ -83,16 +86,16 @@ const linkOf = ({ target, line }: Setting, { key, travel }: { key: number; trave
 };
 
 const join = async <T>(setting: Setting, { key, open }: { key: number; open: (tools: Tools) => T }): Promise<Person<T>> => {
-  const { url, timers, random, clock } = setting;
+  const { url, timers, random, clock, opening } = setting;
   const travel: Pick<Person<T>, "way"> = { way: "up" };
   const [near, far] = wire();
   const capability = { version: PROTOCOL_VERSION, ...CAPABILITY };
-  serve({ url, version: 1, capability, link: linkOf(setting, { key, travel }), on: () => {}, intervalMs: 100 }, { port: far, timers, id: counter(`host-${key}-`) });
+  serve({ url, version: 1, capability, link: linkOf(setting, { key, travel }), on: () => {}, intervalMs: 100, ...(opening === undefined ? {} : { open: opening }) }, { port: far, timers, id: counter(`host-${key}-`) });
   const opIds = counter();
   const report = (error: unknown): void => { setting.reported.push(error); };
-  const { state, files } = await connect({ timers, random, clock, port: near, opId: () => uuid(1000 * (key + 1) + opIds()), report });
+  const { state, files, frames } = await connect({ timers, random, clock, port: near, opId: () => uuid(1000 * (key + 1) + opIds()), report });
   if (state === undefined || files === undefined) throw new Error("The client has no state or no files.");
-  return Object.assign(travel, { opened: open({ state, files, timers, random }) });
+  return Object.assign(travel, { opened: open({ state, files, timers, random, ...(frames === undefined ? {} : { frames }) }) });
 };
 
 const storedIn = async (target: World): Promise<Body | undefined> => {
@@ -105,12 +108,14 @@ export interface Company<T> {
   people: number;
   random: () => number;
   open: (tools: Tools) => T;
+  /** How the hosts of the people open other pages to show in frames. Without it, they show none. */
+  opening?: Serving["open"];
 }
 
 /** A document page in a real Store, open in the hosts of some people. */
-export const liveDoc = async <T>({ people, random, open }: Company<T>): Promise<LiveDoc<T>> => {
+export const liveDoc = async <T>({ people, random, open, opening }: Company<T>): Promise<LiveDoc<T>> => {
   const time = { now: 1_000_000 };
-  const setting: Setting = { ...(await docPage()), line: createLine(), timers: manualTimers(), clock: { now: () => time.now }, random, reported: [] };
+  const setting: Setting = { ...(await docPage()), line: createLine(), timers: manualTimers(), clock: { now: () => time.now }, random, reported: [], ...(opening === undefined ? {} : { opening }) };
   const joined = await inTurn(Array.from({ length: people }, (_each, key) => key), (key) => join(setting, { key, open }));
   const pass = async (ms: number): Promise<void> => {
     await setting.line.quiet();

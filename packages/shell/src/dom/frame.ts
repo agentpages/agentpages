@@ -1,7 +1,8 @@
-import { mount, type StoreLink } from "@agentpages/host";
+import { type FrameOpening, mount } from "@agentpages/host";
 import type { Capability, McpUiPermissions } from "@agentpages/protocol";
 import { isRecord } from "../records.js";
-import type { ShellPorts } from "../types.js";
+import { readOpened } from "../machine/opened.js";
+import type { ShellLink, ShellPorts } from "../types.js";
 import type { Make } from "./make.js";
 
 /**
@@ -21,10 +22,24 @@ const SANDBOX = "allow-scripts allow-same-origin";
 export interface Stage {
   /** Where the frame goes. */
   element: HTMLElement;
-  link: StoreLink;
+  link: ShellLink;
   url: string;
   capability: Capability;
+  id: () => string;
 }
+
+const FAILURES: ReadonlyMap<string, Extract<FrameOpening, { error: string }>> = new Map([
+  ["not-found", { error: "NotFound" }],
+  ["private", { error: "Forbidden" }],
+]);
+
+/** Opens a page by its link for the viewer, to be shown in a frame of the view at `within`, the origin of its frame. */
+const opener =
+  ({ link, url, id }: Pick<Stage, "link" | "url" | "id">, within: string) =>
+  async (embedded: string): Promise<FrameOpening> => {
+    const opened = readOpened(await link.open({ url: embedded, requestId: id(), within }), url);
+    return typeof opened === "string" ? (FAILURES.get(opened) ?? { error: "Unavailable" }) : { page: opened.page, src: opened.src };
+  };
 
 const allowed = (permissions: McpUiPermissions, origin: string): string[] =>
   Object.entries(FEATURES)
@@ -38,13 +53,13 @@ const allowOf = (permissions: McpUiPermissions, src: string): { allow?: string }
 
 /** Puts a page into a sandboxed frame on the stage and serves it there. */
 export const embedOn =
-  (make: Make, { element, ...serving }: Stage): ShellPorts["embed"] =>
+  (make: Make, { element, id, ...serving }: Stage): ShellPorts["embed"] =>
   ({ src, title, version, permissions }, on) => {
     const frame = make("iframe", {
       attributes: { title, sandbox: SANDBOX, referrerpolicy: "no-referrer", ...allowOf(permissions, src), src },
     });
     element.append(frame);
-    const mounted = mount({ ...serving, frame, version, on });
+    const mounted = mount({ ...serving, frame, version, on, open: opener({ ...serving, id }, new URL(src).origin) });
     return {
       close: () => mounted.close(),
       remove: () => {

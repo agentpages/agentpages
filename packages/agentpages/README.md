@@ -43,7 +43,7 @@ Any other host is refused with 403.
 - **Origins.** A page runs on an origin of its own, `{pageId}.{host}`. A POST for a viewer must come from the main origin.
 - **The session.** The server sets no cookie: a browser sends those to every port of `localhost`. The [shell](../shell/README.md) keeps the session in `localStorage`, which only the main origin reads, and sends it as `Authorization: Session <session>`. Without the header a viewer is anonymous, and a header that is wrong is refused with 401. Another token ends every session and leaves the ids of viewers as they are.
 - **The ticket.** `/open` answers the address of the view, which holds a ticket. The link and the viewer are sealed in it with AES-256-GCM, so the page learns neither. It lasts a minute, for one version of one page, and access is checked again when it is used.
-- **The policy.** A view gets the content security policy MCP Apps builds from its `csp`. A source that is not a plain scheme, host and port is left out, and so is one that covers the deployment.
+- **The policy.** A view gets the content security policy MCP Apps builds from its `csp`. A source that is not a plain scheme, host and port is left out, and so is one that covers the deployment. Every page may frame the origins of pages, and may be framed by the origin of the page it was opened `within`.
 - **Who is who.** An `Authenticator` says which person a request is from. `tokenAuthenticator` knows one person, as an agent by the token and as a viewer by the session, so they read and write in a browser what their agent published.
 - **Logs.** The logger gets every record of the Store, and one `HttpRecord` for each HTTP request, which names the route and never the path.
 

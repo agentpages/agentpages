@@ -5,9 +5,9 @@ import { edited } from "../live/edit.js";
 import { rememberedBy } from "../pages/keys.js";
 import type { Page } from "../pages/records.js";
 import { existingPage } from "../pages/target.js";
-import { countIn, type Handler, mutation, ok, parsed } from "../pipeline/index.js";
-import { pageScope, revisionKey } from "../state/keys.js";
-import { textOf } from "./text.js";
+import { type Handler, mutation, ok, parsed } from "../pipeline/index.js";
+import { linkedOps } from "./embeds.js";
+import { revisionOf, textOf } from "./text.js";
 
 const { doc_edit: SCHEMAS } = TOOL_SCHEMAS;
 
@@ -20,8 +20,10 @@ export const docEdit = (limits: StateLimits): Handler<DocEditParams, DocEditResu
     run: async (context, tx) => {
       const text = await textOf(tx, context.target);
       if (!text.ok) return text;
-      const before = countIn(await tx.get(revisionKey(pageScope(context.params.pageId), text.value)), "revision");
-      const made = await edited(tx, { context, limits, named: text.value, edit: context.params.ops });
+      const before = await revisionOf(tx, { page: context.target, named: text.value });
+      const ops = await linkedOps(tx, { principal: context.principal, ops: context.params.ops });
+      if (!ops.ok) return ops;
+      const made = await edited(tx, { context, limits, named: text.value, edit: ops.value });
       if (!made.ok) return made;
       const { commit, answer } = made.value;
       return ok(parsed(SCHEMAS.result, Object.assign({}, answer, { seq: commit.seq, revision: commit.changes[0]?.revision ?? before })));

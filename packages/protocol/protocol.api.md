@@ -55,6 +55,7 @@ export type Cancel = () => void;
 export interface Capability {
     // (undocumented)
     files?: FilesLimits;
+    frames?: Empty;
     // (undocumented)
     identity?: Empty;
     // (undocumented)
@@ -601,7 +602,7 @@ export const FailureSchema: Schema<Failure>;
 export type Feature = (typeof FEATURES)[number];
 
 // @public (undocumented)
-export const FEATURES: readonly ["state", "identity", "files", "render"];
+export const FEATURES: readonly ["state", "identity", "files", "render", "frames"];
 
 // @public (undocumented)
 export interface FileInfo {
@@ -711,6 +712,38 @@ export interface ForViewer<T extends keyof CommentsTools> {
     params: Omit<CommentsTools[T]["params"], "pageId"> & Presented;
     // (undocumented)
     result: CommentsTools[T]["result"];
+}
+
+// @public
+export interface FrameMessage {
+    // (undocumented)
+    frame: string;
+    // (undocumented)
+    message: unknown;
+}
+
+// @public (undocumented)
+export interface FramesMethods {
+    // (undocumented)
+    "agentpages/frames/open": {
+        params: FramesOpenParams;
+        result: FramesOpenResult;
+    };
+}
+
+// @public (undocumented)
+export interface FramesOpenParams {
+    url: string;
+}
+
+// @public (undocumented)
+export interface FramesOpenResult {
+    // (undocumented)
+    access: PageInfo["access"];
+    frame: string;
+    src: string;
+    // (undocumented)
+    title: string;
 }
 
 // @public
@@ -1003,6 +1036,7 @@ export interface LiveEdited {
     answer: unknown;
     // (undocumented)
     change: LiveChange | null;
+    files?: string[];
 }
 
 // @public
@@ -1164,7 +1198,7 @@ export interface MethodRoute {
 export const METHODS: { readonly [M in MethodName]: MethodInfo<M>; };
 
 // @public
-export interface Methods extends StateMethods, IdentityMethods, FilesMethods, ViewMethods {}
+export interface Methods extends StateMethods, IdentityMethods, FilesMethods, ViewMethods, FramesMethods {}
 
 // @public (undocumented)
 export type Mutates<Params> = Params extends {
@@ -1204,6 +1238,14 @@ export const NOTIFICATIONS: { readonly [N in NotificationName]: MethodRoute; };
 
 // @public (undocumented)
 export interface Notifications {
+    // (undocumented)
+    "agentpages/frames/receive": {
+        params: FrameMessage;
+    };
+    // (undocumented)
+    "agentpages/frames/send": {
+        params: FrameMessage;
+    };
     // (undocumented)
     "agentpages/state/committed": {
         params: Committed;

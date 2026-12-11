@@ -2,6 +2,7 @@ import type { Edit } from "../keys/edits.js";
 import { become } from "../keys/kinds.js";
 import type { EditChoice } from "../menus/choices.js";
 import { selectedBlock } from "../schema/blocks.js";
+import { askForPage } from "./embed-insert.js";
 import { pickPicture } from "./pictures.js";
 import { STARTERS } from "./languages.js";
 
@@ -24,7 +25,8 @@ const VISUALS: [string, string, string][] = [
 ];
 
 /** The visuals a person can insert, and a picture where the page can store one. */
-export const visualChoices = (canStore: boolean): EditChoice[] => [
+export const visualChoices = ({ canStore, canFrame }: { canStore: boolean; canFrame: boolean }): EditChoice[] => [
   ...(canStore ? [{ label: "Picture", icon: "picture", words: "image photo upload", edit: pickPicture } satisfies EditChoice] : []),
+  ...(canFrame ? [{ label: "Page", icon: "open", words: "embed widget frame link", edit: askForPage } satisfies EditChoice] : []),
   ...VISUALS.map(([label, language, words]): EditChoice => ({ label, icon: "code", words, edit: visual(language) })),
 ];

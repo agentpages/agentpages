@@ -16,7 +16,7 @@ export interface Behavior extends VisualPorts {
 }
 
 /** The menus: they take a key before the editor does. */
-const menus = ({ random, openLink, files }: Behavior): Plugin[] => [slash({ random, canStore: files !== undefined }), links(openLink), bubble(), handles()];
+const menus = ({ random, openLink, files, frames }: Behavior): Plugin[] => [slash({ random, canStore: files !== undefined, canFrame: frames !== undefined }), links(openLink), bubble(), handles()];
 
 /** All that an editor can do, with the toggles open that were in the state before. */
 export const pluginsOf = (behavior: Behavior, before: EditorState): Plugin[] => [

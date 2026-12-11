@@ -33,10 +33,11 @@ const view = async ({ origin, tickets, now, openPage }: FrameContext, { pageId, 
   const ticket = tickets.unseal(pageId, sealed);
   if (ticket === null) return refusal(404);
   if (now() > ticket.exp) return refusal(410);
-  const { answer, opened } = await openPage({ ...ticket, requestId: IDS.id() });
+  const { within, ...asked } = ticket;
+  const { answer, opened } = await openPage({ ...asked, requestId: IDS.id() });
   if (opened === undefined) return refusal(statusOf(answer));
   if (opened.page.version !== ticket.version) return refusal(409);
-  return htmlResponse(opened.view.html, { [CSP]: framePolicy(origin, opened.view.csp) });
+  return htmlResponse(opened.view.html, { [CSP]: framePolicy(origin, { csp: opened.view.csp, within }) });
 };
 
 const FOLDER = "/frame/";

@@ -2,7 +2,7 @@ import type { McpUiPermissions, PageInfo, TypeInfo } from "@agentpages/protocol"
 import type { Store, Visitor } from "@agentpages/server";
 import { SESSION_SCHEME } from "@agentpages/shell";
 import * as v from "valibot";
-import { frameOrigin } from "../frame/origin.js";
+import { frameOrigin, pageOfOrigin } from "../frame/origin.js";
 import type { Tickets } from "../frame/ticket.js";
 import { browserPost } from "../http/post.js";
 import { refusal } from "../http/refusal.js";
@@ -13,6 +13,8 @@ import type { Opening } from "../open/page.js";
 export interface OpenRequest {
   url: string;
   requestId: string;
+  /** The frame origin of the page whose view shows this one in a frame of its own. */
+  within?: string;
 }
 
 /** The result of `POST /open`. */
@@ -36,7 +38,7 @@ export interface OperationsContext {
   visitorOf: (request: Request) => Promise<Visitor | undefined>;
 }
 
-const OpenSchema: v.GenericSchema<unknown, OpenRequest> = v.object({ url: v.string(), requestId: v.string() });
+const OpenSchema: v.GenericSchema<unknown, OpenRequest> = v.object({ url: v.string(), requestId: v.string(), within: v.exactOptional(v.string()) });
 
 const HostSchema = v.object({ operation: v.string(), input: v.optional(v.unknown()), requestId: v.string() });
 
@@ -59,11 +61,13 @@ const operation = <T>({ visitorOf }: OperationsContext, { schema, answer }: Oper
 
 const opens =
   ({ origin, tickets, now, openPage }: OperationsContext): Operation<OpenRequest>["answer"] =>
-  async ({ url, requestId }, visitor) => {
+  async ({ url, requestId, within }, visitor) => {
     const { answer, opened } = await openPage({ url, visitor, requestId });
     if (opened === undefined) return answer;
     const { page, type, view } = opened;
-    const ticket = tickets.seal(page.pageId, { url, visitor, version: page.version, exp: now() + TICKET_MS });
+    const parent = within === undefined || !URL.canParse(within) ? undefined : pageOfOrigin(origin, new URL(within));
+    const framer = parent === undefined ? {} : { within: frameOrigin(origin, parent) };
+    const ticket = tickets.seal(page.pageId, { url, visitor, version: page.version, exp: now() + TICKET_MS, ...framer });
     const src = `${frameOrigin(origin, page.pageId)}/frame/${ticket}`;
     return { kind: "result", result: { page, type, permissions: view.permissions, src, visitor: visitor.kind } };
   };

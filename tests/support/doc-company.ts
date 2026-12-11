@@ -1,4 +1,5 @@
 import { type DocEditor, mountDocEditor } from "@agentpages/doc";
+import type { Serving } from "@agentpages/host";
 import { onTestFinished } from "vitest";
 import { docEdit, docRead } from "./documents.ts";
 import { isObject } from "./json.ts";
@@ -23,10 +24,17 @@ export const seeded = (seed: number): Random => {
 
 export type Typist = Person<DocEditor & { element: HTMLElement }>;
 
-const company = (people: number, { random, storing }: { random: Random; storing: boolean }): Promise<LiveDoc<Typist["opened"]>> =>
+interface Desk {
+  random: Random;
+  storing: boolean;
+  opening?: Serving["open"];
+}
+
+const company = (people: number, { random, storing, opening }: Desk): Promise<LiveDoc<Typist["opened"]>> =>
   liveDoc({
     people,
     random,
+    ...(opening === undefined ? {} : { opening }),
     open: ({ files, ...tools }) => {
       const element = document.createElement("main");
       document.body.append(element);
@@ -42,8 +50,9 @@ const company = (people: number, { random, storing }: { random: Random; storing:
 /** A document that some people have open in their editors, with a host and a Store behind it. */
 export const together = (people: number, random: Random): Promise<LiveDoc<Typist["opened"]>> => company(people, { random, storing: false });
 
-/** A document that one person has open in an editor that can store files of the page. */
-export const aloneStoring = (random: Random): Promise<LiveDoc<Typist["opened"]>> => company(1, { random, storing: true });
+/** A document that one person has open in an editor that can store files of the page, and show the pages its host opens. */
+export const aloneStoring = (random: Random, opening?: Serving["open"]): Promise<LiveDoc<Typist["opened"]>> =>
+  company(1, { random, storing: true, ...(opening === undefined ? {} : { opening }) });
 
 /** What the Store answers to an agent of the owner, as text. */
 export const asAgent = async ({ target }: Pick<LiveDoc<unknown>, "target">, request: [string, Record<string, unknown>]): Promise<string> => {

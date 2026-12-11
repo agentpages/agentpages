@@ -40,4 +40,6 @@ export interface Capability {
   identity?: Empty;
   files?: FilesLimits;
   render?: RenderLimits;
+  /** A host that shows other pages in frames of a view. A Store never has it. */
+  frames?: Empty;
 }

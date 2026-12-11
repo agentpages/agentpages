@@ -23,6 +23,7 @@ const wordsOf = (blocks: readonly Block[], block: Block): string => {
   if (node.type === schema.nodes.divider) return "---";
   if (node.type === schema.nodes.contents) return "::toc";
   if (node.type === schema.nodes.pending) return `::pending[${cut(String(node.attrs.intent), SHORT)}]`;
+  if (node.type === schema.nodes.embed) return `::page{url=${String(node.attrs.url)}}`;
   if (node.type === schema.nodes.picture) return `![${cut(String(node.attrs.alt), SHORT)}](${FILE}${String(node.attrs.file)})`;
   if (isTable(node)) return tableStart(node);
   return markerOf(blocks, block) + cut(node.textContent, SHORT);

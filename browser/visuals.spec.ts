@@ -64,3 +64,20 @@ test("[DOC-53] a person sizes a picture by its grip, and the agent reads its wid
 
   await expect.poll(doc.text).toMatch(/^@ width=\d+\n!\[A dot\]\(file:dot-png\)$/u);
 });
+
+/** A page that asks its host to begin, and says when it was answered. */
+const GREETING = `<p id="said">Waiting</p><script>
+addEventListener("message", ({ data }) => { if (data.id === 1 && data.result) document.getElementById("said").textContent = "Answered"; });
+parent.postMessage({ jsonrpc: "2.0", id: 1, method: "ui/initialize", params: { protocolVersion: "2026-01-26" } }, "*");
+</script>`;
+
+test("[DOC-54] [FRAME-5] [FRAME-6] a person sees a page an agent showed by its id, in a frame of its own that its host answers", async ({ page, agent }) => {
+  const doc = await agent.publish();
+  const shownId = await agent.publishHtml(GREETING);
+  await doc.edit(writing(`::page{id=${shownId}}`));
+  const editor = await openDoc(page, doc);
+
+  await expect(editor.locator(".embed-title")).toHaveText("Sales · Only its owner can open it");
+  await expect(page.frameLocator("iframe").frameLocator("iframe").locator("#said")).toHaveText("Answered");
+  await expect.poll(doc.markdown).toMatch(/^::page\{url="http[^"]+"\}$/u);
+});

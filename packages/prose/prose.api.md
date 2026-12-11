@@ -29,7 +29,7 @@ export type Axis = "row" | "col";
 export const blankCell: (schema: Schema, attrs?: Attrs) => Node_2;
 
 // @public (undocumented)
-export type BlockName = "textblock" | "divider" | "contents" | "pending" | "table" | "picture";
+export type BlockName = "textblock" | "divider" | "contents" | "pending" | "table" | "picture" | "embed";
 
 // Warning: (ae-forgotten-export) The symbol "Block" needs to be exported by the entry point index.d.ts
 //
@@ -98,6 +98,7 @@ export type EditResult = {
     transform: Transform;
     text: string;
     notices: string[];
+    files: string[];
 } | {
     refusal: ProseRefusal;
 };
@@ -210,6 +211,9 @@ export const MOST_CELLS = 1e4;
 
 // @public
 export const namedCells: (edit: Transform, random: Random) => void;
+
+// @public
+export const PAGE_LINK: RegExp;
 
 // @public
 export const parseMarkdown: (markdown: string) => Written;

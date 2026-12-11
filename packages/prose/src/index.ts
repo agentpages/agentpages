@@ -14,7 +14,7 @@ export { namedCells } from "./edit/tables/repair.js";
 export { blankCell, type Grid, type GridPlace, gridOf, isBlankCell, MOST_CELLS, type Slot, slotAt, tableOf } from "./model/tables/grid.js";
 export { type Area, areaOf, type Axis, type Lines, merged, slotsIn, unmerged, withLines, withoutLines } from "./model/tables/shape.js";
 export { COLUMN_WIDTHS, type TablePart } from "./model/schema.js";
-export { FILE } from "./model/schema.js";
+export { FILE, PAGE_LINK } from "./model/schema.js";
 export { type Chart, CHART_MARKS, type ChartMark, chartOf, chartRows, type ChartSpec } from "./visuals/chart.js";
 export { isVisual, VISUAL_LANGUAGES, type VisualLanguage, visualErrors } from "./visuals/check.js";
 export { csvOf } from "./visuals/csv.js";

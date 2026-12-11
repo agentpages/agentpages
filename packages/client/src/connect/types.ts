@@ -1,5 +1,6 @@
 import type { HostCapability, Port, Timers } from "@agentpages/protocol";
 import type { Files } from "../files/files.js";
+import type { Frames } from "../frames/frames.js";
 import type { Identity } from "../identity/identity.js";
 import type { State } from "../state/types.js";
 
@@ -23,4 +24,5 @@ export interface Client {
   readonly state?: State;
   readonly identity?: Identity;
   readonly files?: Files;
+  readonly frames?: Frames;
 }

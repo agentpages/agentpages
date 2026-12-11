@@ -2,7 +2,7 @@ import { ID_PATTERN } from "@agentpages/protocol";
 import type { Image, RootContent } from "mdast";
 import type { Node } from "prosemirror-model";
 import { lettersOf, textblock } from "../model/places.js";
-import { FILE, schema } from "../model/schema.js";
+import { FILE, PAGE_LINK, schema } from "../model/schema.js";
 import { oneLine } from "../model/text.js";
 import { asText, type Level, type MarkdownReader, UNSUPPORTED } from "./reader.js";
 import { tableFrom } from "./tables.js";
@@ -31,8 +31,14 @@ const textOf = (node: RootContent, { reader, depth }: Level): Node => {
 const intentOf = (node: RootContent, { directives }: MarkdownReader): string =>
   oneLine(String(directives.get(node)).replace(/[^[]*\[?/u, "").replace(/\][^\]]*$/u, ""));
 
+const embedOf = (node: RootContent, level: Level): Node => {
+  const url = node.type === "leafDirective" ? node.attributes?.url : undefined;
+  return url !== undefined && url !== null && PAGE_LINK.test(url) ? schema.nodes.embed.create({ depth: level.depth, url }) : textOf(node, level);
+};
+
 const DIRECTIVES: Record<string, (node: RootContent, level: Level) => Node> = {
   toc: (_, { depth }) => schema.nodes.contents.create({ depth }),
+  page: embedOf,
   pending: (node, { reader, depth }) => schema.nodes.pending.create({ depth, intent: intentOf(node, reader) }),
 };
 

@@ -12,6 +12,7 @@ const FIELD_RULES: Record<string, RuleName> = {
   threadId: "id",
   format: "id",
   requestId: "id",
+  frame: "id",
   pageId: "uuid",
   opId: "uuid",
   updatedAt: "timestamp",

@@ -56,6 +56,7 @@ const SHOWN: Record<Exclude<BlockName, "table">, Pick<NodeSpec, "toDOM" | "defin
   contents: { toDOM: (block) => ["nav", { ...placeOf(block), "data-kind": "contents", "aria-label": "Table of contents" }] },
   pending: { toDOM: (block) => ["div", { ...placeOf(block), "data-kind": "pending", "data-intent": attrsOf(block).intent }, String(block.attrs.intent)] },
   picture: { toDOM: pictureOf },
+  embed: { toDOM: (block) => ["div", { ...placeOf(block), "data-kind": "embed", "data-url": attrsOf(block).url }] },
 };
 
 const NODES: Record<BlockName | TablePart | "doc" | "text", NodeSpec> = {
@@ -65,6 +66,7 @@ const NODES: Record<BlockName | TablePart | "doc" | "text", NodeSpec> = {
   contents: { ...base.nodes.contents.spec, ...SHOWN.contents },
   pending: { ...base.nodes.pending.spec, ...SHOWN.pending },
   picture: { ...base.nodes.picture.spec, ...SHOWN.picture },
+  embed: { ...base.nodes.embed.spec, ...SHOWN.embed },
   table: { ...base.nodes.table.spec, ...TABLE_SHOWN.table },
   row: { ...base.nodes.row.spec, ...TABLE_SHOWN.row },
   cell: { ...base.nodes.cell.spec, ...TABLE_SHOWN.cell },
