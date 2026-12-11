@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { agentAt, type Deployment } from "../../tests/support/agent.ts";
 import { isObject } from "../../tests/support/json.ts";
 
-export interface Rendered {
+interface Rendered {
   /** The result, when there is one. */
   result: RenderResult | undefined;
   /** The error, when there is one. */
