@@ -664,7 +664,8 @@ interface TypeContent {
 
 `prose` is the model of text. A state and an update are those of [Yjs](https://docs.yjs.dev) 13, in version 1 of its update format. The Yjs document has one root, an `XmlFragment` named `prose`.
 
-- The fragment is a list of blocks, each an element with attributes of the table below. A `textblock` holds its letters in `XmlText`, and no other block holds anything. The attributes of letters are the marks `bold`, `italic`, `strike`, `code` and `link`, the last with an `href`. A `merge` that would leave anything else returns `InvalidParams`. `[PROSE-12]`
+- The fragment is a list of blocks, each an element with attributes of the table below. A `textblock` holds its letters in `XmlText`, and no other block holds anything. A text holds letters and their attributes, which are the marks `bold`, `italic`, `strike`, `code` and `link`, the last with an `href`. A `merge` that would leave anything else, anywhere, returns `InvalidParams`. `[PROSE-12]`
+- A Yjs client of 2^32 or more is a Store's: Yjs gives an editor a smaller one. A `merge` whose update holds a struct of such a client that the document does not hold, or a clock or a delete beyond 2^32, which no editor reaches, returns `InvalidParams`. `[PROSE-20]`
 - A `merge` loses no words. Letters that are gone after it, though its update does not say that it deletes them, the Store puts back as paragraphs at the end, with a notice. `[PROSE-13]`
 - Words that are in a document twice, because two people split one block at once, are left there once, with a notice. `[PROSE-19]`
 - Every block has an `id` that no other block of the document has. The Store gives one to a block that has none, or one that an earlier block has. `[PROSE-14]`

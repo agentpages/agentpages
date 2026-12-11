@@ -1,0 +1,106 @@
+import type { LiveVerdict } from "@agentpages/protocol";
+import * as Y from "yjs";
+import { STORES } from "./digest.js";
+import { documentIn, fragmentOf } from "./fold.js";
+import { merged } from "./lost.js";
+import { type Suspect, suspectIn } from "./twice.js";
+
+/**
+ * The highest clock an update may reach. A clock counts what one editor ever wrote into a document, and an editor that
+ * types ten letters a second for a year reaches 2^29: this leaves room eight times over, and keeps every sum of a clock
+ * and a length a safe integer.
+ */
+const MOST_CLOCK = 2 ** 32;
+
+type Struct = Y.Item | Y.GC | Y.Skip;
+
+type Content = Y.Item["content"];
+
+const CONTENTS = [Y.ContentString, Y.ContentFormat, Y.ContentAny, Y.ContentDeleted];
+
+const isElementOrText = (type: unknown): boolean => type instanceof Y.XmlElement || type instanceof Y.XmlText;
+
+const isKnown = ({ content }: Y.Item): boolean =>
+  CONTENTS.some((kind) => content instanceof kind) || (content instanceof Y.ContentType && isElementOrText(content.type));
+
+const endOf = ({ id, length }: Struct): number => id.clock + length;
+
+/** Whether a struct is one of a Store, beyond 2^32 where no editor's client is, and new to the document. */
+const isTheStores = (yjs: Y.Doc, struct: Struct): boolean => struct.id.client >= STORES && endOf(struct) > Y.getState(yjs.store, struct.id.client);
+
+const structFault =
+  (yjs: Y.Doc) =>
+  (struct: Struct): string | undefined => {
+    if (isTheStores(yjs, struct)) return "It writes as a Store, which no editor does.";
+    if (endOf(struct) > MOST_CLOCK) return "It has a clock beyond 2^32, which no editor reaches.";
+    return struct instanceof Y.Item && !isKnown(struct) ? "The update is not one of a document: it holds content that a document has not." : undefined;
+  };
+
+const isFar = ({ clock, len }: { clock: number; len: number }): boolean => clock + len > MOST_CLOCK;
+
+/** What is wrong with an update before it is merged: a struct of the Store, a clock no editor reaches, or what a document never holds. */
+const unfitIn = (yjs: Y.Doc, update: Uint8Array): string | undefined => {
+  const { structs, ds } = Y.decodeUpdate(update);
+  const far = [...ds.clients.values()].some((ranges) => ranges.some(isFar));
+  return far ? "It deletes at a clock beyond 2^32, which no editor reaches." : structs.map(structFault(yjs)).find((fault) => fault !== undefined);
+};
+
+/** The structs a transaction brought, and those that they were merged into. */
+const broughtBy = ({ doc, beforeState, afterState }: Y.Transaction): Struct[] =>
+  [...afterState]
+    .filter(([client, end]) => end > (beforeState.get(client) ?? 0))
+    .flatMap(([client]) => {
+      const structs = doc.store.clients.get(client) ?? [];
+      return structs.slice(Y.findIndexSS(structs, beforeState.get(client) ?? 0));
+    });
+
+const isBlock = (fragment: Y.XmlFragment, type: unknown): boolean => type instanceof Y.XmlElement && type.parent === fragment;
+
+const holds = (content: Content, kind: typeof Y.XmlElement | typeof Y.XmlText): boolean => content instanceof Y.ContentType && content.type instanceof kind;
+
+const isInBlock = (content: Content, parentSub: string | null): boolean => (parentSub === null ? holds(content, Y.XmlText) : content instanceof Y.ContentAny);
+
+const isLetters = (content: Content): boolean => content instanceof Y.ContentString || content instanceof Y.ContentFormat;
+
+const isInText = (fragment: Y.XmlFragment, { parent, parentSub, content }: Y.Item): boolean =>
+  parent instanceof Y.XmlText && isBlock(fragment, parent.parent) && parentSub === null && isLetters(content);
+
+/** Whether an item is where a document holds what it is: a block in the fragment, an attribute or a text in a block, letters or marks in a text. */
+const isPlaced = (fragment: Y.XmlFragment, item: Y.Item): boolean => {
+  const { parent, parentSub, content } = item;
+  if (parent === fragment) return parentSub === null && holds(content, Y.XmlElement);
+  return isBlock(fragment, parent) ? isInBlock(content, parentSub) : isInText(fragment, item);
+};
+
+/** Whether a transaction brought anything that stays where a document has no place for it. */
+const isMisplacedBy = (transaction: Y.Transaction): boolean => {
+  const fragment = fragmentOf(transaction.doc);
+  return broughtBy(transaction).some((struct) => struct instanceof Y.Item && !struct.deleted && !isPlaced(fragment, struct));
+};
+
+export const malformed = (message: string): LiveVerdict<never> => ({ ok: false, refusal: { error: "InvalidParams", message } });
+
+const isIncomplete = ({ store }: Y.Doc): boolean => store.pendingStructs !== null || store.pendingDs !== null;
+
+/** What came with an update: the texts it lost, and what may be there twice. */
+export interface Arrival {
+  lost: string[];
+  suspect: Suspect;
+}
+
+/** What came of an update, or why it cannot be merged. */
+export const arrived = (yjs: Y.Doc, update: Uint8Array): LiveVerdict<Arrival> => {
+  try {
+    const unfit = unfitIn(yjs, update);
+    if (unfit !== undefined) return malformed(unfit);
+    const suspect = suspectIn(yjs, update);
+    const { lost, transaction } = merged(yjs, update);
+    if (isIncomplete(yjs)) return malformed("The update builds on one that the document does not hold.");
+    if (isMisplacedBy(transaction)) return malformed("The update is not one of a document: it puts something where a document has no place for it.");
+    documentIn(yjs);
+    return { ok: true, value: { lost, suspect } };
+  } catch (error) {
+    return malformed(`The update is not one of a document: ${String(error)}`);
+  }
+};
+
