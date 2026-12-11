@@ -1,10 +1,12 @@
 export { edit } from "./edit/edit.js";
 export type { EditResult, Edits, Guard, Side } from "./edit/types.js";
+export { isComplete } from "./engine/fold.js";
 export { proseModel } from "./engine/model.js";
 export { parseMarkdown, type Written } from "./markdown/parse.js";
 export { printMarkdown } from "./markdown/print.js";
 export { hashOf } from "./model/hash.js";
 export { repairIds } from "./model/ids.js";
+export { depthOf, isHolder, isItem, isKind } from "./model/places.js";
 export { BODY, FRAGMENT, MAIN } from "./model/names.js";
 export type { ProseRefusal, RefusalCode } from "./model/refusal.js";
 export { type BlockName, KINDS, type Kind, LINK_PATTERN, type MarkName, MAX_DEPTH, schema } from "./model/schema.js";

@@ -1,10 +1,8 @@
 import * as Y from "yjs";
-import { cut } from "../model/text.js";
+import { quoted } from "../model/text.js";
 import { blockIn } from "./blocks.js";
 import { elementsIn, fragmentOf } from "./fold.js";
 import { onLetters } from "./write.js";
-
-const SHOWN = 80;
 
 /** What an update may bring that is there already. */
 export interface Suspect {
@@ -101,4 +99,4 @@ export const once = (yjs: Y.Doc, suspect: Suspect): string[] =>
     ? []
     : pairsIn(yjs, suspect)
         .flatMap((pair) => onceIn(yjs, [pair, suspect.letters]))
-        .map((words) => `Two people split a block at once. The words after the split were there twice: "${cut(words, SHOWN)}"`);
+        .map((words) => `Two people split a block at once. The words after the split were there twice: ${quoted(words)}`);

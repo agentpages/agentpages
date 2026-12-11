@@ -4,12 +4,10 @@ import { Transform } from "prosemirror-transform";
 import * as Y from "yjs";
 import { type Random, repairIds } from "../model/ids.js";
 import { idOf, lettersOf, textblock } from "../model/places.js";
-import { cut } from "../model/text.js";
+import { quoted } from "../model/text.js";
 import { elementOf } from "./blocks.js";
 import { clientOf, randomFrom } from "./digest.js";
 import { documentIn, elementsIn, fragmentOf } from "./fold.js";
-
-const SHOWN = 80;
 
 /** Ids for new blocks, the same whenever the same document is changed. */
 export const randomIn = (yjs: Y.Doc, { session }: LiveDocument): Random => randomFrom(`${session}/${Y.encodeStateVector(yjs).join(",")}`);
@@ -20,7 +18,7 @@ export const writing = (yjs: Y.Doc, [{ session }, write]: [LiveDocument, () => v
   yjs.transact(write);
 };
 
-const restored = (text: string): string => `Words typed into a block that someone else removed or moved were put back at the end: "${cut(text, SHOWN)}"`;
+const restored = (text: string): string => `Words typed into a block that someone else removed or moved were put back at the end: ${quoted(text)}`;
 
 const identified = (count: number): string => `Blocks without an id of their own got one: ${String(count)}.`;
 

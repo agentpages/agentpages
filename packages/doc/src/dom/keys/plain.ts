@@ -1,5 +1,6 @@
+import { depthOf } from "@agentpages/prose";
 import type { Attrs, Node } from "prosemirror-model";
-import { depthOf, isParagraph, reshape, shape } from "../schema/blocks.js";
+import { isParagraph, reshape, shape } from "../schema/blocks.js";
 import type { Edit } from "./edits.js";
 
 const plainer = (block: Node): Attrs => (isParagraph(block) ? { depth: depthOf(block) - 1 } : shape("paragraph"));

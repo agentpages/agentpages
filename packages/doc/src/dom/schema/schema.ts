@@ -1,6 +1,6 @@
-import { type BlockName, type MarkName, schema as base } from "@agentpages/prose";
+import { type BlockName, depthOf, isKind, type MarkName, schema as base } from "@agentpages/prose";
 import { type Attrs, type DOMOutputSpec, type MarkSpec, type Node, type NodeSpec, Schema } from "prosemirror-model";
-import { attrsOf, depthOf, isKind } from "./blocks.js";
+import { attrsOf } from "./blocks.js";
 
 /** What every block says in the DOM: the id it is addressed by, and all that another editor needs to read it back. */
 const placeOf = (block: Node): Attrs => ({ "data-block": attrsOf(block).id, "data-depth": depthOf(block) });

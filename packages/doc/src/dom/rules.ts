@@ -1,8 +1,8 @@
-import { LINK_PATTERN, type MarkName } from "@agentpages/prose";
+import { depthOf, isKind, LINK_PATTERN, type MarkName } from "@agentpages/prose";
 import { InputRule, inputRules } from "prosemirror-inputrules";
 import type { Attrs } from "prosemirror-model";
 import type { EditorState, Plugin, Transaction } from "prosemirror-state";
-import { depthOf, isCode, isKind, isParagraph, reshape, selectedBlock, shape } from "./schema/blocks.js";
+import { isCode, isParagraph, reshape, selectedBlock, shape } from "./schema/blocks.js";
 import { schema } from "./schema/schema.js";
 
 /** What was typed: the match, and where it starts and ends in the document, which lacks the last letter. */

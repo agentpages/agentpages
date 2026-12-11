@@ -1,7 +1,7 @@
 import { FRAGMENT, proseModel } from "@agentpages/prose";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
-import { blocksOf, doneBy, editedIn, type Kept, kept, mergedInto, readText, refusalOf, wordsIn, writtenAs } from "./support/prose-live.ts";
+import { blocksOf, docFrom, doneBy, editedIn, type Kept, kept, mergedInto, readText, refusalOf, wordsIn, writtenAs } from "./support/prose-live.ts";
 
 const LONG = 200_000;
 
@@ -54,16 +54,10 @@ const GC = (length: number): number[] => [0, ...varUint(length)];
 /** The info of a struct that names the struct on its left, and the content that comes after that. */
 const after = ({ client, clock }: Y.ID, [content, ...bytes]: number[]): number[] => [0x80 | (content ?? 0), ...varUint(client), ...varUint(clock), ...bytes];
 
-const yjsOf = (state: Uint8Array): Y.Doc => {
-  const yjs = new Y.Doc();
-  Y.applyUpdate(yjs, state);
-  return yjs;
-};
-
-const storeOf = (document: Kept): number => Math.max(...yjsOf(proseModel.state(document)).store.clients.keys());
+const storeOf = (document: Kept): number => Math.max(...docFrom(proseModel.state(document)).store.clients.keys());
 
 const lastLetter = (document: Kept): Y.ID => {
-  const text = wordsIn(yjsOf(proseModel.state(document)).getXmlFragment(FRAGMENT), 0);
+  const text = wordsIn(docFrom(proseModel.state(document)).getXmlFragment(FRAGMENT), 0);
   const item = Y.createRelativePositionFromTypeIndex(text, text.length - 1).item;
   if (item === null) throw new Error("The block has no letters.");
   return item;
@@ -72,17 +66,19 @@ const lastLetter = (document: Kept): Y.ID => {
 /** What a document reads as, and what its state reads as when it is all a document holds. */
 const readings = (document: Kept): string[] => [readText(document), readText({ session: document.session, parts: [proseModel.state(document)] })];
 
-const stillWorks = (document: Kept): string[] => {
+/** Whether an agent and a person can still write, and what they wrote is read from the log and from the state alike. */
+const stillWorks = (document: Kept): boolean => {
   editedIn(document, { op: "insert", at: { root: true }, side: "end", content: { markdown: "by an agent" } });
   mergedInto(document, doneBy(document, (fragment) => { wordsIn(fragment, 0).insert(0, "By a person: "); }));
-  return readings(document);
+  const [log, state] = readings(document);
+  return log === state && log.includes("By a person: words") && log.includes("by an agent");
 };
 
 test("[PROSE-20] an update that writes as the Store, or at a clock that no editor reaches, is refused, and the document stays as it was", () => {
   const document = writtenAs("words");
   const store = storeOf(document);
-  const clock = Y.getState(yjsOf(proseModel.state(document)).store, store);
-  const asStore = yjsOf(proseModel.state(document));
+  const clock = Y.getState(docFrom(proseModel.state(document)).store, store);
+  const asStore = docFrom(proseModel.state(document));
   asStore.clientID = store;
   wordsIn(asStore.getXmlFragment(FRAGMENT), 0).insert(0, "forged ");
   const hostile = [
@@ -90,13 +86,13 @@ test("[PROSE-20] an update that writes as the Store, or at a clock that no edito
     structUpdate({ client: 77, clock: 0, struct: GC(2 ** 32 + 1) }),
     structUpdate({ client: 77, clock: 2 ** 32, struct: GC(1) }),
     Uint8Array.from([0, 1, ...varUint(77), 1, 0, ...varUint(2 ** 40)]),
-    Y.encodeStateAsUpdate(asStore, Y.encodeStateVector(yjsOf(proseModel.state(document)))),
+    Y.encodeStateAsUpdate(asStore, Y.encodeStateVector(docFrom(proseModel.state(document)))),
   ];
   const before = readings(document);
 
   expect(hostile.map((update) => proseModel.merge(document, update).ok)).toStrictEqual([false, false, false, false, false]);
   expect(readings(document)).toStrictEqual(before);
-  expect(stillWorks(document)).toStrictEqual(Array.from({ length: 2 }, () => expect.stringContaining("By a person: words") as unknown));
+  expect(stillWorks(document)).toBe(true);
 });
 
 test("[PROSE-12] a merge that brings bytes, JSON or a value among letters, attributes of a text or of the fragment, is refused", () => {
@@ -112,7 +108,7 @@ test("[PROSE-12] a merge that brings bytes, JSON or a value among letters, attri
   const refusals = hostile.map((update) => refusalOf(proseModel.merge(document, update)));
 
   expect(refusals).toStrictEqual(Array.from({ length: 5 }, () => ({ error: "InvalidParams", message: expect.stringContaining("is not one of a document") as unknown })));
-  expect(stillWorks(document)).toStrictEqual(Array.from({ length: 2 }, () => expect.stringContaining("By a person: words") as unknown));
+  expect(stillWorks(document)).toBe(true);
 });
 
 test("[PROSE-10] a find or a search without a letter is refused", () => {

@@ -1,7 +1,7 @@
 import type { LiveVerdict } from "@agentpages/protocol";
 import * as Y from "yjs";
 import { STORES } from "./digest.js";
-import { documentIn, fragmentOf } from "./fold.js";
+import { documentIn, fragmentOf, isComplete } from "./fold.js";
 import { merged } from "./lost.js";
 import { type Suspect, suspectIn } from "./twice.js";
 
@@ -80,22 +80,20 @@ const isMisplacedBy = (transaction: Y.Transaction): boolean => {
 
 export const malformed = (message: string): LiveVerdict<never> => ({ ok: false, refusal: { error: "InvalidParams", message } });
 
-const isIncomplete = ({ store }: Y.Doc): boolean => store.pendingStructs !== null || store.pendingDs !== null;
-
 /** What came with an update: the texts it lost, and what may be there twice. */
-export interface Arrival {
+export interface Brought {
   lost: string[];
   suspect: Suspect;
 }
 
 /** What came of an update, or why it cannot be merged. */
-export const arrived = (yjs: Y.Doc, update: Uint8Array): LiveVerdict<Arrival> => {
+export const arrived = (yjs: Y.Doc, update: Uint8Array): LiveVerdict<Brought> => {
   try {
     const unfit = unfitIn(yjs, update);
     if (unfit !== undefined) return malformed(unfit);
     const suspect = suspectIn(yjs, update);
     const { lost, transaction } = merged(yjs, update);
-    if (isIncomplete(yjs)) return malformed("The update builds on one that the document does not hold.");
+    if (!isComplete(yjs)) return malformed("The update builds on one that the document does not hold.");
     if (isMisplacedBy(transaction)) return malformed("The update is not one of a document: it puts something where a document has no place for it.");
     documentIn(yjs);
     return { ok: true, value: { lost, suspect } };

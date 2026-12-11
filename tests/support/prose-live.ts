@@ -30,7 +30,8 @@ export const readText = (document: LiveDocument, kind = "document"): string => {
   return isText(shown) ? shown.text : "";
 };
 
-const docFrom = (state: Uint8Array): Y.Doc => {
+/** A Yjs document that holds a state. */
+export const docFrom = (state: Uint8Array): Y.Doc => {
   const yjs = new Y.Doc();
   Y.applyUpdate(yjs, state);
   return yjs;

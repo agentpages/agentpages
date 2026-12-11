@@ -1,8 +1,9 @@
+import { isKind } from "@agentpages/prose";
 import type { Kind, MarkName } from "@agentpages/prose";
 import { toggleMark } from "prosemirror-commands";
 import type { Attrs, Node } from "prosemirror-model";
 import type { Command, EditorState } from "prosemirror-state";
-import { isCode, isKind, type Placed, reshape, selectedBlock, selectedBlocks, shape } from "../schema/blocks.js";
+import { isCode, type Placed, reshape, selectedBlock, selectedBlocks, shape } from "../schema/blocks.js";
 import { schema } from "../schema/schema.js";
 import type { Edit } from "./edits.js";
 

@@ -1,7 +1,7 @@
-import { MAX_DEPTH } from "@agentpages/prose";
+import { depthOf, isHolder, MAX_DEPTH } from "@agentpages/prose";
 import type { Node } from "prosemirror-model";
 import type { EditorState, Transaction } from "prosemirror-state";
-import { depthOf, isCode, isHolder, type Placed, selectedBlock, selectedBlocks } from "../schema/blocks.js";
+import { isCode, type Placed, selectedBlock, selectedBlocks } from "../schema/blocks.js";
 import type { Edit } from "./edits.js";
 
 /** The blocks of the selection, and those in the last one. */

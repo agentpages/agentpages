@@ -1,8 +1,8 @@
-import { LINK_PATTERN, MAX_DEPTH } from "@agentpages/prose";
+import { depthOf, LINK_PATTERN, MAX_DEPTH } from "@agentpages/prose";
 import { Fragment, type Node, Slice } from "prosemirror-model";
 import type { EditorState, Transaction } from "prosemirror-state";
 import type { EditorProps } from "prosemirror-view";
-import { depthOf, isCode, selectedBlock } from "../schema/blocks.js";
+import { isCode, selectedBlock } from "../schema/blocks.js";
 import { schema } from "../schema/schema.js";
 import { tidyHtml } from "./html.js";
 import { clipboardParser } from "./parser.js";

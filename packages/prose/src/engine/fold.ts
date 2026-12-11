@@ -7,6 +7,9 @@ import { blockIn, Unreadable } from "./blocks.js";
 
 export const fragmentOf = (yjs: Y.Doc): Y.XmlFragment => yjs.getXmlFragment(FRAGMENT);
 
+/** Whether a Yjs document holds every update that what it was given builds on. */
+export const isComplete = ({ store }: Y.Doc): boolean => store.pendingStructs === null && store.pendingDs === null;
+
 /** A live document as Yjs holds it. */
 export const folded = (parts: readonly Uint8Array[]): Y.Doc => {
   const yjs = new Y.Doc();
