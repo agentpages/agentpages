@@ -29,7 +29,9 @@ export interface MapRules<T> {
   value: Raw<T>;
 }
 
-export const expectationOf = (issue: v.BaseIssue<unknown>): string => issue.expected ?? issue.type;
+const isStray = ({ type, expected }: v.BaseIssue<unknown>): boolean => type === "strict_object" && expected === "never";
+
+export const expectationOf = (issue: v.BaseIssue<unknown>): string => (isStray(issue) ? issue.message : (issue.expected ?? issue.type));
 
 const isJsonObject = (input: unknown): input is JsonObject =>
   typeof input === "object" && input !== null && !Array.isArray(input);
@@ -86,6 +88,19 @@ export const mapOf = <T>({ key, value }: MapRules<T>): Raw<Record<string, T>> =>
         : Object.fromEntries(entries.map((entry) => [entry.name, v.parse(value, entry.item)]));
     }),
   );
+
+/** An object with no field but these. A field it does not have is refused with the names of those it has. */
+export const closed = <Entries extends v.ObjectEntries>(entries: Entries): v.StrictObjectSchema<Entries, string> =>
+  v.strictObject(entries, `one of ${Object.keys(entries).join(", ")}`);
+
+/** One of several objects. `expects` names them all, for a value that is none of them. */
+export const oneOf = <Options extends v.UnionOptions>(expects: string, options: Options): v.UnionSchema<Options, undefined> => ({
+  ...v.union(options),
+  expects,
+});
+
+/** A schema that says in its JSON Schema what a value is for. */
+export const described = <T>(schema: Raw<T>, description: string): Raw<T> => v.pipe(schema, v.description(description));
 
 const isRealDay = (timestamp: string): boolean =>
   new Date(timestamp).getUTCDate() === Number(timestamp.slice(8, 10));

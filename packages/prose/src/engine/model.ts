@@ -1,0 +1,71 @@
+import { DocOpsSchema, DocViewSchema, type LiveDocument, type LiveVerdict, type Model, type Schema, validate } from "@agentpages/protocol";
+import * as Y from "yjs";
+import { edit } from "../edit/edit.js";
+import { read } from "../read/read.js";
+import { documentIn, folded, recorded } from "./fold.js";
+import { merged } from "./lost.js";
+import { randomIn, repaired, writing } from "./repair.js";
+import { written } from "./write.js";
+
+const malformed = (message: string): LiveVerdict<never> => ({ ok: false, refusal: { error: "InvalidParams", message } });
+
+const checked = <T>(schema: Schema<T>, input: unknown): LiveVerdict<T> => {
+  const result = validate(schema, input);
+  if (result.ok) return result;
+  const [{ message, path = [] }] = result.issues;
+  return malformed([path.join("."), message].filter(Boolean).join(": "));
+};
+
+const isIncomplete = ({ store }: Y.Doc): boolean => store.pendingStructs !== null || store.pendingDs !== null;
+
+/** What came of an update: the texts it lost, or why it cannot be merged. */
+const arrived = (yjs: Y.Doc, update: Uint8Array): LiveVerdict<string[]> => {
+  try {
+    const lost = merged(yjs, update);
+    if (isIncomplete(yjs)) return malformed("The update builds on one that the document does not hold.");
+    documentIn(yjs);
+    return { ok: true, value: lost };
+  } catch (error) {
+    return malformed(`The update is not one of a document: ${String(error)}`);
+  }
+};
+
+const mergeOf: Model["merge"] = (document, update) => {
+  const yjs = folded(document.parts);
+  const change = recorded(yjs);
+  const outcome = arrived(yjs, update);
+  return outcome.ok ? { ok: true, value: change(repaired(yjs, { document, lost: outcome.value })) } : outcome;
+};
+
+const editOf: Model["edit"] = (document, asked) => {
+  const ops = checked(DocOpsSchema, asked);
+  if (!ops.ok) return ops;
+  const yjs = folded(document.parts);
+  const was = documentIn(yjs);
+  const result = edit(was, { ops: ops.value, random: randomIn(yjs, document) });
+  if ("refusal" in result) return { ok: false, refusal: result.refusal };
+  const { transform, text, notices } = result;
+  const change = recorded(yjs);
+  writing(yjs, [document, () => { written(yjs, [was, transform.doc]); }]);
+  return { ok: true, value: { change: change([]), answer: { text, notices } } };
+};
+
+const restoreOf: Model["restore"] = (document, earlier) => {
+  const yjs = folded(document.parts);
+  const change = recorded(yjs);
+  const now = documentIn(yjs);
+  writing(yjs, [document, () => { written(yjs, [now, documentIn(folded(earlier))]); }]);
+  return change([]);
+};
+
+const readOf: Model["read"] = ({ parts }, asked) => {
+  const view = checked(DocViewSchema, asked);
+  if (!view.ok) return view;
+  const result = read(documentIn(folded(parts)), view.value);
+  return "refusal" in result ? { ok: false, refusal: result.refusal } : { ok: true, value: result };
+};
+
+const stateOf = ({ parts }: LiveDocument): Uint8Array => Y.encodeStateAsUpdate(folded(parts));
+
+/** The model of a document: Yjs updates, checked and repaired, which an agent edits and reads as Markdown. */
+export const proseModel: Model = { state: stateOf, merge: mergeOf, restore: restoreOf, edit: editOf, read: readOf };

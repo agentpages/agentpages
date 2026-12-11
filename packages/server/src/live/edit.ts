@@ -9,20 +9,23 @@ import { type Context, type Handler, mutation, ok, type Outcome } from "../pipel
 import { type DocumentId, pageScope } from "../state/keys.js";
 import { proposed } from "../state/propose.js";
 
-interface Editing {
+/** An edit of one live document, in the form the model of its collection defines. */
+export interface Edit {
+  named: DocumentId;
+  edit: unknown;
+}
+
+interface Editing extends Edit {
   /** The request that edits, on the page it edits. */
   context: Context<{ opId: string }, Page>;
   limits: StateLimits;
-  named: DocumentId;
-  /** The edit, in the form the model of the collection defines. */
-  edit: unknown;
 }
 
 /**
  * An agent's edit of a live document, in the transaction of its request: the model makes it of the document as it is,
  * and what that changes is a commit like that of a `merge`.
  */
-const edited = async (tx: Tx, { context, limits, named, edit }: Editing): Promise<Outcome<LiveEditResult>> => {
+export const edited = async (tx: Tx, { context, limits, named, edit }: Editing): Promise<Outcome<LiveEditResult>> => {
   const page = context.target;
   const within = { ...context, target: { page, scope: pageScope(page.info.pageId) } };
   const made = await proposed(tx, { context: within, scope: "page", limits, ops: [{ op: "edit", ...named, edit }] });

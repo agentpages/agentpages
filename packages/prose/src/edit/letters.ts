@@ -40,6 +40,9 @@ const trimmed = ({ at, gone, come }: Hunk): Hunk => {
   return { at: at + start, gone: goneRest.slice(0, goneRest.length - end), come: comeRest.slice(0, comeRest.length - end) };
 };
 
+/** The letters that differ between two texts, first to last. */
+export const hunksBetween = (was: string, now: string): Hunk[] => hunksOf(was, now).map(trimmed);
+
 /** Letters in the style of those they replace, or else of those before them. */
 export const typed = (doc: Node, { from, to, text }: Range & { text: string }): Splice => {
   const marks = doc.slice(from, to).content.firstChild?.marks ?? doc.resolve(from).marks();
@@ -48,6 +51,6 @@ export const typed = (doc: Node, { from, to, text }: Range & { text: string }): 
 
 /** Makes the words in a range others, letter by letter where they differ. */
 export const reworded = (doc: Node, { from, to, text }: Range & { text: string }): Splice[] =>
-  hunksOf(doc.textBetween(from, to), text)
-    .map(trimmed)
-    .map(({ at, gone, come }) => typed(doc, { from: from + at, to: from + at + gone.length, text: come }));
+  hunksBetween(doc.textBetween(from, to), text).map(({ at, gone, come }) =>
+    typed(doc, { from: from + at, to: from + at + gone.length, text: come }),
+  );

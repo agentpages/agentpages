@@ -6,6 +6,10 @@ export interface Refusal {
   message: string;
   /** The op of a commit that is to blame. */
   opIndex?: number;
+  /** Which rule of a live document's model the request broke. */
+  code?: string;
+  /** What is there now. */
+  current?: string;
 }
 
 export type Outcome<T> = { ok: true; value: T } | { ok: false; refusal: Refusal };

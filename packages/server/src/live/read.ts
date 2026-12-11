@@ -9,7 +9,7 @@ import { type DocumentId, pageScope, revisionKey } from "../state/keys.js";
 import { liveModels } from "../types/conform.js";
 import { found, foundAt, modelOf } from "./find.js";
 
-interface Reading {
+export interface Reading {
   deps: Deps;
   page: Page;
   named: DocumentId;
@@ -20,7 +20,7 @@ interface Reading {
 }
 
 /** What an agent reads of a live document: what its model shows of it, as it is or as a revision left it. */
-const shown = async (tx: Reader, { deps, page, named, revision, view }: Reading): Promise<Outcome<LiveReadResult>> => {
+export const shown = async (tx: Reader, { deps, page, named, revision, view }: Reading): Promise<Outcome<LiveReadResult>> => {
   const models = await liveModels(tx, page);
   const model = models.get(named.collection);
   if (model === undefined) return refuse({ error: "InvalidParams", message: `The collection ${named.collection} is not live.` });

@@ -1,19 +1,17 @@
+import type { DocContent, DocOp, DocTarget } from "@agentpages/protocol";
 import type { Transform } from "prosemirror-transform";
 import type { Refusal } from "../model/refusal.js";
 
-/** What an op is about: quoted words, whole blocks, or the document. `within` is a block to look for the words in. */
-export type Target = { find: string; nth?: number; within?: string } | { blocks: readonly string[] } | { root: true };
+/** What an op is about: quoted words, whole blocks, or the document. */
+export type Target = DocTarget;
 
-export type Side = "before" | "after" | "start" | "end";
+export type Side = Extract<DocOp, { op: "insert" }>["side"];
 
 /** Markdown is read. Text is taken as it is. */
-export type Content = { markdown: string } | { text: string };
+export type Content = DocContent;
 
 /** Needed to replace or delete whole blocks, unless they are pending or empty: the hash of each, as read, or force. */
-export interface Guard {
-  ifHash?: string | readonly string[];
-  force?: boolean;
-}
+export type Guard = Pick<Extract<DocOp, { op: "replace" }>, "ifHash" | "force">;
 
 /**
  * - `insert`: `text` next to or into words goes in line. `markdown` is blocks of their own, before or after the block
@@ -22,10 +20,7 @@ export interface Guard {
  *   the words or blocks anew.
  * - `delete`: words that are all of a block go with the block.
  */
-export type EditOp =
-  | { op: "insert"; at: Target; side: Side; content: Content }
-  | ({ op: "replace"; target: Target; content: Content } & Guard)
-  | ({ op: "delete"; target: Target } & Guard);
+export type EditOp = DocOp;
 
 export interface Edits {
   ops: readonly EditOp[];

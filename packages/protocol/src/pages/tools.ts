@@ -1,5 +1,5 @@
 import type { Empty, Paging } from "../common/types.js";
-import type { PageContent, PageInfo } from "./types.js";
+import type { NewContent, PageContent, PageInfo } from "./types.js";
 
 export interface PagesPublishParams {
   opId: string;
@@ -7,7 +7,7 @@ export interface PagesPublishParams {
   baseVersion: number;
   title: string;
   description?: string;
-  content: PageContent;
+  content: NewContent;
 }
 
 export interface PagesGetParams {

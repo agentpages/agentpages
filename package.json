@@ -89,6 +89,7 @@
     "@size-limit/file": "^14.3.0",
     "@stryker-mutator/core": "^10.1.1",
     "@stryker-mutator/vitest-runner": "^10.1.1",
+    "@tiptap/y-tiptap": "^3.3.2",
     "@types/node": "^22.20.7",
     "agentpages": "workspace:*",
     "ajv": "^8.20.0",
@@ -99,6 +100,7 @@
     "oxc-parser": "^0.160.0",
     "oxlint": "^1.95.0",
     "oxlint-tsgolint": "^7.0.2009",
+    "prosemirror-commands": "^1.7.2",
     "prosemirror-history": "^1.5.3",
     "prosemirror-model": "^1.25.13",
     "prosemirror-state": "^1.4.4",
@@ -107,6 +109,7 @@
     "size-limit": "^14.3.0",
     "tsdown": "^0.23.7",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "yjs": "^13.6.33"
   }
 }

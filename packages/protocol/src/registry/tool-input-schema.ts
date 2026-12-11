@@ -1,22 +1,7 @@
 import { toJsonSchema } from "@valibot/to-json-schema";
-import { COMMENTS_TOOL_PARAMS } from "../comments/schemas.js";
-import type { Raw } from "../common/schemas.js";
 import type { JsonObject } from "../common/types.js";
-import { FILES_TOOL_PARAMS } from "../files/schemas.js";
-import { PAGES_TOOL_PARAMS } from "../pages/schemas.js";
-import { RENDER_TOOL_PARAMS } from "../render/schemas.js";
-import { STATE_TOOL_PARAMS } from "../state/schemas.js";
-import { TYPES_TOOL_PARAMS } from "../types/schemas.js";
-import type { ToolName, Tools } from "./tools.js";
-
-const TOOL_PARAMS: { readonly [T in ToolName]: Raw<Tools[T]["params"]> } = {
-  ...STATE_TOOL_PARAMS,
-  ...FILES_TOOL_PARAMS,
-  ...PAGES_TOOL_PARAMS,
-  ...COMMENTS_TOOL_PARAMS,
-  ...RENDER_TOOL_PARAMS,
-  ...TYPES_TOOL_PARAMS,
-};
+import { TOOL_PARAMS } from "./tool-params.js";
+import type { ToolName } from "./tools.js";
 
 /** What JSON Schema says of the checks it cannot make itself: an object, or a text that holds base64. */
 const STANDS_FOR: Record<string, JsonObject> = { raw_transform: { type: "object" }, raw_check: { type: "string", contentEncoding: "base64" } };

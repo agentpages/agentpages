@@ -1,0 +1,87 @@
+import type { Attrs, Mark, Node } from "prosemirror-model";
+import * as Y from "yjs";
+import { type BlockName, type MarkName, schema } from "../model/schema.js";
+
+/** What Yjs holds that is no part of a document. */
+export class Unreadable extends Error {}
+
+/** Some letters of a Yjs text, and the marks on them. */
+interface Span {
+  insert: unknown;
+  attributes?: Record<string, Attrs>;
+}
+
+const isMark = (name: string): name is MarkName => Object.hasOwn(schema.marks, name);
+
+const isBlock = (name: string): name is BlockName => schema.nodes[name]?.isInGroup("block") === true;
+
+const unreadable = (what: string): Unreadable => new Unreadable(`A document has no ${what}.`);
+
+const markIn = ([name, attrs]: [string, Attrs]): Mark => {
+  if (!isMark(name)) throw unreadable(`mark ${name}`);
+  return schema.mark(name, attrs);
+};
+
+const lettersIn = ({ insert, attributes = {} }: Span): Node => {
+  if (typeof insert !== "string") throw unreadable("object in a text");
+  return schema.text(insert, Object.entries(attributes).map(markIn));
+};
+
+/** A Yjs text, whose delta Yjs leaves without a type. */
+interface Spans {
+  toDelta(): Span[];
+}
+
+const nodesIn = (text: Spans): Node[] => text.toDelta().map(lettersIn);
+
+const contentIn = (element: Y.XmlElement): Node[] =>
+  element.toArray().flatMap((text) => {
+    if (!(text instanceof Y.XmlText)) throw unreadable("block in a block");
+    return nodesIn(text);
+  });
+
+/** The block that an element is. It changes nothing. */
+export const blockIn = (element: Y.XmlElement): Node => {
+  const name = element.nodeName;
+  if (!isBlock(name)) throw unreadable(`block ${name}`);
+  const type = schema.nodes[name];
+  const attrs = element.getAttributes();
+  const stray = Object.keys(attrs).find((key) => !Object.hasOwn(type.spec.attrs ?? {}, key));
+  if (stray !== undefined) throw unreadable(`attribute ${stray} on a ${name}`);
+  return type.create(attrs, contentIn(element));
+};
+
+/** The attributes of Yjs that are the marks on some letters. */
+export const attributesOf = (marks: readonly Mark[]): Record<string, Attrs> => Object.fromEntries(marks.map(({ type, attrs }) => [type.name, attrs]));
+
+type Value = string | number | boolean;
+
+/** What has attributes of any value, where Yjs takes them all for texts. */
+interface Attributed {
+  setAttribute(name: string, value: Value): void;
+  removeAttribute(name: string): void;
+}
+
+/** Sets an attribute, or removes it when it is null. */
+export const setAttribute = (element: Attributed, [name, value]: [string, Value | null]): void => {
+  if (value === null) element.removeAttribute(name);
+  else element.setAttribute(name, value);
+};
+
+/** The attributes of a block. The schema has none of another type. */
+export const valuesOf = ({ attrs }: Node): Record<string, Value | null> => attrs;
+
+const textOf = (node: Node): Y.XmlText => {
+  const text = new Y.XmlText();
+  text.applyDelta(node.children.map(({ text: insert, marks }) => ({ insert, attributes: attributesOf(marks) })));
+  return text;
+};
+
+/** A block as the editor's binding lays one out, but that a block of text always has its text. */
+export const elementOf = (node: Node): Y.XmlElement => {
+  const element = new Y.XmlElement(node.type.name);
+  const values = Object.entries(valuesOf(node)).filter(([, value]) => value !== null);
+  for (const attribute of values) setAttribute(element, attribute);
+  if (node.isTextblock) element.insert(0, [textOf(node)]);
+  return element;
+};

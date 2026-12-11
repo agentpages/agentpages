@@ -74,7 +74,7 @@ const oversized = (pending: Pending[], limits: StateLimits): Refusal[] =>
 export const revise = async (tx: Reader, { before, ...revising }: Revising & { before: Before }): Promise<Outcome<Before>> => {
   const outcomes = await inTurn(before.pending, pended({ ...revising, tx }));
   const pending = outcomes.flatMap((outcome) => (outcome.ok ? [outcome.value] : []));
-  const wrong = outcomes.flatMap((outcome, opIndex): Refusal[] => (outcome.ok ? [] : [{ ...outcome.refusal, opIndex }]));
+  const wrong = outcomes.flatMap((outcome, opIndex): Refusal[] => (outcome.ok ? [] : [{ opIndex, ...outcome.refusal }]));
   const [refused] = [...wrong, ...oversized(pending, revising.limits)];
   return refused === undefined ? ok({ ...before, pending }) : refuse(refused);
 };

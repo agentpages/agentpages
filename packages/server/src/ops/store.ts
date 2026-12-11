@@ -20,7 +20,8 @@ import { liveHandlersOf } from "../live/operations.js";
 import type { Ports } from "../ports/ports.js";
 import { type Handler, type Shown, sweep } from "../pipeline/index.js";
 import { checksWith } from "../types/checks.js";
-import { HOST_HANDLERS, methodsOf, toolsOf } from "./operations.js";
+import { HOST_HANDLERS, methodsOf } from "./operations.js";
+import { toolsOf } from "./tools.js";
 
 export interface StoreConfig {
   /** The limits and the features the Store advertises. It has no `render`: a Store does not render yet. */
@@ -85,10 +86,12 @@ const byName = <H>(handlers: Record<string, H>): Map<string, H> => new Map(Objec
 
 const unknownMethod = (): Promise<Answer> => Promise.resolve({ kind: "unknown-method", code: METHOD_NOT_FOUND });
 
+const hasModel = ({ state }: Capability, { model }: { model?: string }): boolean => model === undefined || state?.models.includes(model) === true;
+
 const lists =
   (capability: Capability) =>
   (tool: string): tool is ToolName =>
-    isToolName(tool) && TOOLS[tool].requires.every((feature) => hasFeature(capability, feature));
+    isToolName(tool) && TOOLS[tool].requires.every((feature) => hasFeature(capability, feature)) && hasModel(capability, TOOLS[tool]);
 
 const listed = (capability: Capability): ToolName[] => Object.keys(TOOLS).filter(lists(capability));
 

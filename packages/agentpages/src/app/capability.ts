@@ -1,4 +1,8 @@
-import type { HostCapability } from "@agentpages/protocol";
+import { proseModel } from "@agentpages/prose";
+import { type HostCapability, type Model, PROSE } from "@agentpages/protocol";
+
+/** What the live documents of the server are. */
+export const MODELS: ReadonlyMap<string, Model> = new Map([[PROSE, proseModel]]);
 
 /** What the Store of the server advertises. */
 export const CAPABILITY: Omit<HostCapability, "version"> = {
@@ -13,7 +17,7 @@ export const CAPABILITY: Omit<HostCapability, "version"> = {
     maxThreadEntries: 100,
     maxRequestBytes: 16_777_216,
   },
-  state: { maxDocumentBytes: 262_144, maxUpdateBytes: 262_144, maxLiveBytes: 2_097_152, maxOpsPerCommit: 100, maxTreeDepth: 64, liveChanges: true, models: [] },
+  state: { maxDocumentBytes: 262_144, maxUpdateBytes: 262_144, maxLiveBytes: 2_097_152, maxOpsPerCommit: 100, maxTreeDepth: 64, liveChanges: true, models: [...MODELS.keys()] },
   identity: {},
   files: { maxFileBytes: 10_485_760 },
 };

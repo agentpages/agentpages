@@ -23,6 +23,12 @@ export interface LiveChange {
 export interface LiveRefusal {
   error: "NotFound" | "Conflict" | "InvalidParams" | "LimitExceeded";
   message: string;
+  /** Which rule of the model, for an agent that can act on it. */
+  code?: string;
+  /** What the document holds now, where that helps. */
+  current?: string;
+  /** Which part of the edit is to blame. Without it, all of it is. */
+  opIndex?: number;
 }
 
 export type LiveVerdict<T> = { ok: true; value: T } | { ok: false; refusal: LiveRefusal };
