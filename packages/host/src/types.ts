@@ -33,7 +33,7 @@ export interface Serving {
    * asks the Store for changes.
    */
   on: (event: HostEvent) => void;
-  /** How long the host waits between two `pages_heads`. Default 1000. */
+  /** How long the host waits between two `pages_heads`, at least. Default 1000. */
   intervalMs?: number;
 }
 
@@ -43,6 +43,8 @@ export interface HostPorts {
   timers: Timers;
   /** A new id of section 2.1 of the spec on every call: a `requestId`, or the `id` of a request to the view. */
   id: () => string;
+  /** A number from 0 to 1, 1 excluded. */
+  random: () => number;
 }
 
 export interface Mounted {

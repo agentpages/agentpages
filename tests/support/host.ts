@@ -95,7 +95,7 @@ export const subject = (serving: Partial<Serving> = {}): Subject => {
     events.push(event);
   };
   const served: Serving = { url: LINK, version: SHOWN, capability: CAPABILITY, access: "write", link, on, ...serving };
-  const mounted = serve(served, { port, timers, id: counter("host-") });
+  const mounted = serve(served, { port, timers, id: counter("host-"), random: () => 0.5 });
   return { mounted, view, timers, events, hosts, views, store };
 };
 

@@ -42,6 +42,7 @@ export type HostEvent = {
 export interface HostPorts {
     id: () => string;
     port: Port;
+    random: () => number;
     // (undocumented)
     timers: Timers;
 }

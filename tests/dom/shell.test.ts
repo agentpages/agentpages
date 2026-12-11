@@ -4,6 +4,7 @@ import { CAPABILITY, failed, heads, settle, SHOWN } from "../support/host.ts";
 import { isObject } from "../support/json.ts";
 import { opened, openedResult, result, SRC } from "../support/shell.ts";
 import { A_UUID, ADDRESS, button, deploy, discard, find, FRAME_ORIGIN, frameView, mounted, mountedAnonymously, pass, permitting, prepare, textOf } from "../support/shell-dom.ts";
+import { inTurn } from "../support/store.ts";
 
 beforeEach(prepare);
 
@@ -162,6 +163,21 @@ test("a server that cannot be reached is reconnecting, and the page opens a seco
   expect(textOf("[role=status]")).toBe("Reconnecting…");
   await pass(1);
   expect([textOf("[role=status]"), textOf("h1")]).toStrictEqual(["", "A plan"]);
+});
+
+test("[HOST-10] a page that is open is reconnecting while the server cannot be reached, which is asked less and less often", async () => {
+  vi.spyOn(Math, "random").mockReturnValue(0.5);
+  const server = await mounted();
+  server.heads = failed("Unavailable");
+  const asked: [number, string | null][] = [];
+  await inTurn([1000, 999, 1, 1000, 1000, 1000, 1000, 1000], async (ms) => {
+    await pass(ms);
+    asked.push([server.asked.filter(({ body }) => body.operation === "pages_heads").length, textOf("[role=status]")]);
+  });
+  expect(asked).toStrictEqual([2, 2, 3, 4, 5, 6, 6, 7].map((times) => [times, "Reconnecting…"]));
+  server.heads = heads();
+  await pass(4000);
+  expect([textOf("[role=status]"), document.querySelectorAll("iframe").length]).toStrictEqual(["", 1]);
 });
 
 test("a notice is written once, so that it is read out once", async () => {

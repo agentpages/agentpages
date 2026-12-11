@@ -24,4 +24,4 @@ const framePort = (frame: Frame): Port => {
  * is that of `frame.src`, and posts to that origin only (SEC-2).
  */
 export const mount = ({ frame, ...serving }: Serving & { frame: Frame }): Mounted =>
-  serve(serving, { port: framePort(frame), timers: browserTimers, id: () => crypto.randomUUID() });
+  serve(serving, { port: framePort(frame), timers: browserTimers, id: () => crypto.randomUUID(), random: () => Math.random() });
