@@ -1,4 +1,4 @@
-import type { Kind } from "@agentpages/prose";
+import { blocksOf, type Kind } from "@agentpages/prose";
 import type { Attrs, Node } from "prosemirror-model";
 import type { EditorState, Transaction } from "prosemirror-state";
 
@@ -47,16 +47,6 @@ export const selectedBlocks = ({ doc, selection: { $from, $to } }: Pick<EditorSt
   return blocks;
 };
 
-/** Every block of a document. */
-export const blocksOf = (doc: Node): Placed[] => {
-  const blocks: Placed[] = [];
-  doc.forEach((node, pos) => {
-    blocks.push({ node, pos });
-  });
-  return blocks;
-};
-
-export const endOf = ({ node, pos }: Placed): number => pos + node.nodeSize;
 
 /** The block of an id. */
 export const blockWith = (doc: Node, id: unknown): Placed | undefined => blocksOf(doc).find(({ node }) => attrsOf(node).id === id);
@@ -68,3 +58,5 @@ export const wholeOf = (blocks: readonly Placed[], at: number): Placed[] => {
   const end = isHolder(first.node) ? after.findIndex(({ node }) => depthOf(node) <= depthOf(first.node)) : 0;
   return [first, ...after.slice(0, end === -1 ? after.length : end)];
 };
+
+export { blocksOf, endOf } from "@agentpages/prose";

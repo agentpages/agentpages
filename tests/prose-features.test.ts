@@ -1,8 +1,8 @@
-import type { DocOp } from "@agentpages/protocol";
-import type { Node } from "prosemirror-model";
 import { expect, test } from "vitest";
-import { shapes } from "./support/prose-plan.ts";
+import type { Node } from "prosemirror-model";
+import type { DocOp } from "@agentpages/protocol";
 import { docFrom, done, idsIn, textOf } from "./support/prose.ts";
+import { shapes } from "./support/prose-plan.ts";
 
 /** What an agent reads of a document, without the lines of ids. */
 const markdownOf = (doc: Node): string => textOf(doc, { kind: "document" }).split("\n").filter((line) => !line.startsWith("@")).join("\n");

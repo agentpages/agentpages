@@ -18,6 +18,11 @@ import { Transform } from 'prosemirror-transform';
 // @public (undocumented)
 export type BlockName = "textblock" | "divider" | "contents" | "pending";
 
+// Warning: (ae-forgotten-export) The symbol "Block" needs to be exported by the entry point index.d.ts
+//
+// @public (undocumented)
+export const blocksOf: (doc: Node_2) => Block[];
+
 export { BODY }
 
 // @public
@@ -39,11 +44,19 @@ export interface Edits {
     random: () => number;
 }
 
+// @public (undocumented)
+export const endOf: (input: Block) => number;
+
 // @public
 export const FOOTNOTE_LETTER = "￼";
 
 // @public
 export const FRAGMENT = "prose";
+
+// Warning: (ae-forgotten-export) The symbol "Random" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const freshId: (taken: ReadonlySet<unknown>, random: Random) => string;
 
 // @public
 export const hashOf: (nodes: readonly Node_2[]) => string;
@@ -101,8 +114,6 @@ export type ReadResult = {
 // @public
 export type RefusalCode = "guard_mismatch" | "find_none" | "block_gone" | "guard_missing" | "find_repeats" | "not_inline" | "blocks_apart" | "overlap" | "wrong_target" | "bad_link";
 
-// Warning: (ae-forgotten-export) The symbol "Random" needs to be exported by the entry point index.d.ts
-//
 // @public
 export const repairIds: (edit: Transform, random: Random) => void;
 

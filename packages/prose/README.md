@@ -13,7 +13,7 @@ else refuse(result.refusal);
 
 ## The document
 
-[schema.ts](src/model/schema.ts) is a flat list of blocks, valid in any order and at any depth. The deeper blocks right after an item or a quote are in it. Every block has an `id`; `repairIds(transform, random)` gives one to each block that lacks it, and another one to a block that repeats it. `h`, the hash of a block, covers the block and everything it holds. `hashOf(doc.children)` is the hash of a document.
+[schema.ts](src/model/schema.ts) is a flat list of blocks, valid in any order and at any depth. The deeper blocks right after an item, a quote or a footnote are in it. A list or a quote is the kind of each of its blocks, so wrapping and unwrapping is setting a kind. What is in a line and is no word, such as the number of a footnote, is one letter with a mark, so that it merges as letters do. How the document looks is the attributes of its root. Every block has an `id`; `repairIds(transform, random)` gives one to each block that lacks it, and another one to a block that repeats it. `h`, the hash of a block, covers the block and everything it holds. `hashOf(doc.children)` is the hash of a document.
 
 ## Markdown
 
@@ -24,7 +24,13 @@ else refuse(result.refusal);
 | Headings, paragraphs, quotes, dividers, code, links | CommonMark |
 | Tasks, strike, bare addresses | GFM |
 | Line break | `\` at the end of a line, or `<br>` |
+| Underline, highlight, text colour | `<u>`, `<mark color="green">`, `<font color="red">` |
+| Toggle | `<details><summary>…</summary>` and what it hides |
+| Footnote | `[^k3f9a]` and `[^k3f9a]: …`, named by the id of the note's block |
+| Table of contents | `::toc` |
 | Pending block | `::pending[Risks: what could slip]` |
+
+What has no Markdown, alignment and the look of the document, is on the line of ids, as `align=center` or `font=serif`.
 
 ## Reading
 
@@ -45,7 +51,8 @@ else refuse(result.refusal);
 - **`find` is forgiving.** It looks for the words as they are, then whatever the case, spaces and quotation marks, then read as Markdown. When it takes the last, a replacement `text` is read as Markdown too.
 - **`text` goes in line, `markdown` goes in blocks.** Inserted next to quoted words, `text` joins them and `markdown` comes before or after their block. In a replace, Markdown that is only words goes in line too.
 - **A whole block holds what is under it.** Replacing or deleting an item takes its deeper items along. `end` of an item is the end of what it holds, and of a heading the end of its section.
-- **Ids last.** A block that replaces another one takes its id.
+- **Ids last.** A block that replaces another one takes its id. `move`, `set`, `split` (the first half) and `join` (the first block) keep ids.
+- **References are settled after the ops.** A link to `#` and the words of a heading gets the heading's id. A new footnote gets an id. A footnote and its last number go together.
 
 The codes of a refusal are in [refusal.ts](src/model/refusal.ts).
 
