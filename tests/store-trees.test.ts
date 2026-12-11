@@ -28,7 +28,7 @@ interface TreeLimits {
 
 /** A Store with these limits, with `PAGE` as a page whose tasks are a tree. */
 const withTree = async (limits: TreeLimits): Promise<World> => {
-  const target = world({ config: { capability: { ...ADVERTISED, state: { maxDocumentBytes: 1024, liveChanges: true, ...limits } } } });
+  const target = world({ config: { capability: { ...ADVERTISED, state: { maxDocumentBytes: 1024, maxUpdateBytes: 256, maxLiveBytes: 4096, models: [], liveChanges: true, ...limits } } } });
   await callEach(target, TREE_PAGE);
   return target;
 };

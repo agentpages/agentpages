@@ -1,7 +1,7 @@
 import type { Change, JsonObject, Op, PageContent } from "@agentpages/protocol";
 import type { Driver } from "../contract.js";
 import { collection, having, type Session, type, TYPE_PUBLISH, typed } from "./kit.js";
-import { type Acting, COMMIT, committing, limitsOf, put, retyped, STATE_LIST, type Surface } from "./surface.js";
+import { type Acting, COMMIT, committing, type JsonOp, limitsOf, put, retyped, STATE_LIST, type Surface } from "./surface.js";
 
 const tree = { ...collection({}), tree: true };
 
@@ -15,7 +15,7 @@ export const ofTrees = async (alice: Session, n: number): Promise<PageContent> =
 export const place = (parent: unknown, index: unknown = "a"): JsonObject => ({ parent, index });
 
 /** A put of a task under a parent, or as a root. */
-export const node = (id: string, parent: string | null): Op => put(id, place(parent));
+export const node = (id: string, parent: string | null): JsonOp => put(id, place(parent));
 
 /** `op`, a put, with other data. */
 export const holding = (op: Op, data: JsonObject): unknown => having(op, ["data", data]);

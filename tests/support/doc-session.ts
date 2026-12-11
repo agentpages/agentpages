@@ -15,7 +15,7 @@ export const A: Block = paragraph("a", [null, "a1"]);
 
 export const B: Block = paragraph("b", [null, "a2"]);
 
-const LIMITS: DocLimits = { maxDocumentBytes: 1000, maxOpsPerCommit: 100, maxTreeDepth: 2, liveChanges: true, maxRequestBytes: 1_000_000 };
+const LIMITS: DocLimits = { maxDocumentBytes: 1000, maxOpsPerCommit: 100, maxTreeDepth: 2, liveChanges: true, maxUpdateBytes: 256, maxLiveBytes: 4096, models: [], maxRequestBytes: 1_000_000 };
 
 export const C: Block = paragraph("c", ["b", "a1"]);
 
@@ -65,7 +65,7 @@ const scriptedState = (): Pick<Bench, "sent" | "follower" | "follows"> & { state
     };
   };
   const follower = (): Follower => followers.at(-1) ?? refuse();
-  return { state: { get: refuse, list: refuse, watchUnsent: refuse, commit, follow }, sent, follower, follows };
+  return { state: { get: refuse, list: refuse, watchUnsent: refuse, live: refuse, commit, follow }, sent, follower, follows };
 };
 
 type Make = (ports: Omit<DocPorts, "plugins">) => DocSession;
@@ -149,7 +149,7 @@ export const read = (bench: Bench, blocks: Block[]): Bench => {
 export const reading = (blocks: Block[], limits: Partial<DocLimits> = {}): Bench => read(opened(limits), blocks);
 
 const writtenBy = (op: Op): Written => {
-  if (op.op === "delete") return op.id;
+  if (op.op !== "put") return op.id;
   const { parent, index } = op.data;
   return { id: op.id, data: { ...op.data, parent: typeof parent === "string" ? parent : null, index: String(index) } };
 };
@@ -187,7 +187,7 @@ export const saving = ({ sent, timers }: Bench): string[] => {
 
 const said = (data: Record<string, unknown>): string => JSON.stringify(data.content ?? data.text ?? "").replaceAll(/[^a-zA-Z0-9! ]|text/gu, "");
 
-const opName = (op: Op): string => `${op.op} ${op.id}@${String(op.ifRevision)}${op.op === "put" ? ` ${said(op.data)}` : ""}`;
+const opName = (op: Op): string => `${op.op} ${op.id}@${String("ifRevision" in op ? op.ifRevision : undefined)}${op.op === "put" ? ` ${said(op.data)}` : ""}`;
 
 /** Saves and lets the Store take it, until nothing is left. Returns what each commit had. */
 export const commits = async (bench: Bench): Promise<string[][]> => {

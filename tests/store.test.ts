@@ -153,6 +153,34 @@ const STATE = [
   "[HOST-7] seq moves with a commit to the page scope, and viewerSeq with a commit to the viewer's own scope, and with no other",
 ];
 
+/** What it proves of one that also has the model `letters`. */
+const LIVE = [
+  "[LIVE-2] the data of a live document is empty, and get alone returns its state",
+  "[LIVE-3] a merge creates a live document or merges into it, and the order of updates leaves the same state",
+  "[LIVE-4] a put into a live collection, and a merge or a restore into any other, is malformed",
+  "[LIVE-5] an update the model cannot read, or that builds on one the document does not hold, is malformed",
+  "[LIVE-6] a merge that brings nothing new, or a restore of what the document holds, changes nothing",
+  "[LIVE-7] the change of a merge carries its update, and that of a put or a delete carries none",
+  "[LIVE-7] the update of a restore takes a holder of the revision before to the one it makes",
+  "[LIVE-8] what the model repairs is in the update and in the notices of the change",
+  "[LIVE-12] an update of more than maxUpdateBytes is beyond the limit, which is decided before the update is read",
+  "[LIVE-13] a state of more than maxLiveBytes is beyond the limit, after what is wrong with an op and before a conflict",
+  "[REL-2] [REL-3] a merge repeated with its opId is applied once and gets the first commit again, and other ops under it are malformed",
+  "[STATE-9] a commit that is refused makes no revision of a live document",
+  "[TYPES-12] a type version that leaves a live collection out does not change it: its documents stay live",
+  "[LIVE-1] history returns each revision of a live document with who made it and when, and nothing of one that is not live",
+  "[LIVE-9] a restore makes a document what a revision left it, as a new revision, also after a delete",
+  "[LIVE-9] [STATE-17] a restore whose ifRevision no longer holds is a conflict",
+  "[LIVE-10] every revision is kept, newest first, after its commit no longer is, and through a delete",
+  "[LIVE-10] a document of hundreds of revisions can be read at each of them",
+  "[LIVE-11] get with a revision returns a live document as that revision left it",
+  "[LIVE-11] a revision that is not in the history, or that deleted the document, is not found",
+  "[LIVE-11] [COMMON-5] a restore of a revision that is not in the history is decided after the limits and before a conflict",
+  "[LIVE-4] a page of html, and a viewer's own scope, hold nothing live",
+  "[LIVE-1] [ACCESS-4] a link holder who may read a page reads its history, and may not merge",
+  "[LIVE-15] [TYPES-12] a collection is live under a model the Store has, in every version of its type or in none",
+];
+
 /** What it proves of a Store that advertises `identity`. */
 const IDENTITY = [
   "[IDENT-1] identity/get returns the viewer: an id, and a name when they have one",
@@ -207,12 +235,12 @@ interface Kind {
 }
 
 const KINDS: Record<string, Kind> = {
-  "state and identity": { features: { state, identity }, titles: [...CORE, ...STATE, ...IDENTITY, ...IDENTITY_IN_STATE, ...WITHOUT_FILES] },
+  "state and identity": { features: { state, identity }, titles: [...CORE, ...STATE, ...LIVE, ...IDENTITY, ...IDENTITY_IN_STATE, ...WITHOUT_FILES] },
   "neither state nor identity": { features: {}, titles: [...CORE, ...WITHOUT_STATE, ...WITHOUT_IDENTITY, ...WITHOUT_FILES] },
-  "state and no identity": { features: { state }, titles: [...CORE, ...STATE, ...WITHOUT_IDENTITY, ...WITHOUT_FILES] },
+  "state and no identity": { features: { state }, titles: [...CORE, ...STATE, ...LIVE, ...WITHOUT_IDENTITY, ...WITHOUT_FILES] },
   "identity and no state": { features: { identity }, titles: [...CORE, ...WITHOUT_STATE, ...IDENTITY, ...WITHOUT_FILES] },
   "files alone": { features: { files }, titles: [...CORE, ...WITHOUT_STATE, ...WITHOUT_IDENTITY, ...FILES] },
-  "state, identity and files": { features: { state, identity, files }, titles: [...CORE, ...STATE, ...IDENTITY, ...IDENTITY_IN_STATE, ...FILES] },
+  "state, identity and files": { features: { state, identity, files }, titles: [...CORE, ...STATE, ...LIVE, ...IDENTITY, ...IDENTITY_IN_STATE, ...FILES] },
 };
 
 describe.each(Object.entries(KINDS))("a Store over the memory storage, with %s", (_, { features, titles }) => {
@@ -231,6 +259,6 @@ describe("a Store over the SQLite storage, with state, identity and files", () =
   storeSuite(() => world({ ports: { storage: databases.open({ path: databases.path() }) } }).driver);
 
   test("the suite registered every test of such a Store", ({ task }) => {
-    expect(titlesBeside(task)).toStrictEqual([...CORE, ...STATE, ...IDENTITY, ...IDENTITY_IN_STATE, ...FILES]);
+    expect(titlesBeside(task)).toStrictEqual([...CORE, ...STATE, ...LIVE, ...IDENTITY, ...IDENTITY_IN_STATE, ...FILES]);
   });
 });

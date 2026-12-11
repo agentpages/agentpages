@@ -7,7 +7,7 @@ import { Transform } from "prosemirror-transform";
 import { expect, test } from "vitest";
 import { anyTree, asked, byId, committed, distinctTree, edited, fewestReordered, freshIds, idsIn, paragraph, settled, shownIn, sortsBefore, touched, unmoved } from "./support/doc.ts";
 
-const BLOCK_SCHEMA = docType("").collections.blocks?.schema ?? {};
+const BLOCK_SCHEMA = Object.assign({ schema: {} }, docType("").collections.blocks).schema;
 
 const compiled = ajvSchemaCompiler.compile(BLOCK_SCHEMA);
 

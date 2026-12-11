@@ -22,10 +22,10 @@ export interface Place extends Edited {
 
 /** A live document as a revision left it. */
 export const foundAt = async (tx: Reader, { scope, ...edited }: Place): Promise<Outcome<Past>> => {
-  const stored = await tx.get(editionKey(scope, edited));
-  const held = stored && heldIn(stored);
+  const stored = (await tx.get(editionKey(scope, edited))) ?? {};
+  const held = heldIn(stored);
   if (held === undefined) return refuse({ error: "NotFound", message: `The document does not exist at revision ${edited.revision}.` });
-  const { at, by } = recordOf(stored ?? {});
+  const { at, by } = recordOf(stored);
   return ok({ held, at, by, document: await folded(tx, { scope, ...edited, held }) });
 };
 

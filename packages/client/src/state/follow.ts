@@ -1,7 +1,7 @@
 import type { Cancel, Commit, StateListResult } from "@agentpages/protocol";
 import type { CallPage } from "../page/call.js";
 import { type Asking, createRequests, type Requests } from "../requests/ask.js";
-import { joined, MALFORMED, mapped, succeeded } from "../requests/outcomes.js";
+import { MALFORMED } from "../requests/outcomes.js";
 import type { Fault, Outcome } from "../requests/types.js";
 import { type Copy, emptyCopy, offer, relist } from "./copy.js";
 import type { Follower, Following } from "./types.js";
@@ -21,12 +21,23 @@ export interface Follow {
   stop: () => void;
 }
 
+/** What a view reads before it follows commits: the lists its copy starts from, and how the page is given what was read. */
+export interface Start {
+  lists: StateListResult[];
+  reset: () => void;
+}
+
+/** What to follow: how to read it, and whom to tell of what changes after. */
+export interface Followed {
+  following: Following;
+  read: (requests: Requests) => Promise<Outcome<Start>>;
+  to: Omit<Follower, "reset">;
+}
+
 /** One followed set of collections: what the view has of it and what it is doing about it. */
-interface Run extends Syncing {
+interface Run extends Syncing, Followed {
   /** The follower's own requests, so that stopping it ends them and no others. */
   requests: Requests;
-  following: Following;
-  to: Follower;
   copy: Copy;
   listed: boolean;
   /** How many syncs were asked for since the running one began, itself included. */
@@ -34,21 +45,10 @@ interface Run extends Syncing {
   cancel: Cancel;
 }
 
-const SILENT: Follower = { reset: () => {}, apply: () => {}, current: () => {} };
+const SILENT: Followed["to"] = { apply: () => {}, current: () => {} };
 
 const isResync = (fault: Fault | undefined): boolean =>
   fault?.kind === "failure" && fault.failure.error === "ResyncRequired";
-
-/** Every page of a collection's list. */
-const pagesOf = async (
-  requests: Requests,
-  params: { scope: Following["scope"]; collection: string; cursor?: string },
-): Promise<Outcome<StateListResult[]>> => {
-  const page = await requests.ask({ method: "agentpages/state/list", params });
-  if (!page.ok || page.value.nextCursor === undefined) return mapped(page, (only) => [only]);
-  const rest = await pagesOf(requests, { ...params, cursor: page.value.nextCursor });
-  return joined(succeeded([page.value]), rest);
-};
 
 /** Applies a commit when it is the next one. Returns whether commits before it are missing (STATE-22). */
 const take = (run: Run, commit: Commit): boolean => {
@@ -61,17 +61,13 @@ const take = (run: Run, commit: Commit): boolean => {
   return gap;
 };
 
-/** Lists every followed collection and replaces the copy (REL-14, REL-16). Returns what stopped it, if anything. */
-const list = async (run: Run): Promise<Fault | undefined> => {
-  const { scope, collections } = run.following;
-  const pages = await Promise.all(collections.map((collection) => pagesOf(run.requests, { scope, collection })));
-  const lists = pages.reduce(joined);
-  if (!lists.ok) return lists.fault;
-  relist(run.copy, lists.value);
+/** Reads what is followed and replaces the copy (REL-14, REL-16). Returns what stopped it, if anything. */
+const start = async (run: Run): Promise<Fault | undefined> => {
+  const read = await run.read(run.requests);
+  if (!read.ok) return read.fault;
+  relist(run.copy, read.value.lists);
   run.listed = true;
-  run.call(() => {
-    run.to.reset(lists.value.flatMap((listed) => listed.documents));
-  });
+  run.call(read.value.reset);
   return undefined;
 };
 
@@ -93,7 +89,7 @@ const catchUp = async (run: Run): Promise<Fault | undefined> => {
 
 /** Lists if the view has no copy, then catches up. On `ResyncRequired` the copy is given up (REL-16). */
 const pass = async (run: Run): Promise<Fault | undefined> => {
-  const fault = (run.listed ? undefined : await list(run)) ?? (await catchUp(run));
+  const fault = (run.listed ? undefined : await start(run)) ?? (await catchUp(run));
   run.listed &&= !isResync(fault);
   return fault;
 };
@@ -119,10 +115,11 @@ const tick = (run: Run): void => {
   void sync(run);
 };
 
-export const follow = (syncing: Syncing, { following, to }: { following: Following; to: Follower }): Follow => {
+export const follow = (syncing: Syncing, followed: Followed): Follow => {
+  const { following } = followed;
   const requests = createRequests(syncing.asking);
   const copy = emptyCopy(following.collections);
-  const run: Run = { ...syncing, requests, following, to, copy, listed: false, wanted: 0, cancel: () => {} };
+  const run: Run = { ...syncing, ...followed, requests, copy, listed: false, wanted: 0, cancel: () => {} };
   tick(run);
   return {
     following,

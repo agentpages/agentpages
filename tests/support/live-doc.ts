@@ -8,7 +8,7 @@ import { failed } from "./host.ts";
 import { ADVERTISED, call, declaring, inTurn, op, PAGE, publishing, resultOf, share, uuid, type World, world } from "./store.ts";
 
 /** Limits that edits of a small document reach. */
-const LIMITS = { ...ADVERTISED.state, maxDocumentBytes: 4096, maxOpsPerCommit: 3, maxTreeDepth: 3, liveChanges: true };
+const LIMITS = { maxUpdateBytes: 256, maxLiveBytes: 4096, models: [], maxDocumentBytes: 4096, maxOpsPerCommit: 3, maxTreeDepth: 3, liveChanges: true };
 
 const CAPABILITY = { ...ADVERTISED, limits: { ...ADVERTISED.limits, maxSchemaBytes: 100_000 }, state: LIMITS };
 

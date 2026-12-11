@@ -1,0 +1,49 @@
+import { actingAs, agent, type Cases, collection, having, LINK_READ, page, PUBLISH, readingType, SET_ACCESS, sharing, times, type, TYPE_GET, TYPE_PUBLISH, viewer } from "../store/kit.js";
+import { COMMIT, committing, mine, put, toolsOf, viewOf } from "../store/surface.js";
+import { LETTERS } from "./letters.js";
+import { HISTORY, historyOf, merge, ofTexts, text } from "./texts.js";
+
+/** The params that publish a version of type 1 which declares these collections. */
+const declaring = (baseVersion: number, collections: object): unknown => having(type(1, baseVersion), ["collections", collections]);
+
+/** What live documents have to do with pages, with their viewers and with types. */
+export const TEXT_PAGE_CASES: Cases = {
+  "[LIVE-4] a page of html, and a viewer's own scope, hold nothing live": async (driver) => {
+    const alice = actingAs(driver, agent(1));
+    await alice.ok(PUBLISH, page(1, 0));
+    const { url } = await alice.ok(PUBLISH, having(page(2, 0), ["content", await ofTexts(alice, 2)]));
+    const ops = [put("b", {}), merge("a", "1=h")];
+    return {
+      got: [
+        await toolsOf(driver, { by: 1, on: 1 }).answers(COMMIT, committing(ops)),
+        await viewOf(driver, viewer(1, url)).answers(COMMIT, mine(committing(ops))),
+      ],
+      want: [["InvalidParams", 1], ["InvalidParams", 1]],
+    };
+  },
+
+  "[LIVE-1] [ACCESS-4] a link holder who may read a page reads its history, and may not merge": async (driver) => {
+    const alice = actingAs(driver, agent(1));
+    await alice.ok(PUBLISH, having(page(1, 0), ["content", await ofTexts(alice, 1)]));
+    const { url } = await alice.ok(SET_ACCESS, sharing(1, LINK_READ));
+    const [owner, bob] = [viewOf(driver, viewer(1, url)), viewOf(driver, viewer(2, url))];
+    await owner.ok(COMMIT, committing([merge("a", "1=h")]));
+    return {
+      got: [await bob.fails(COMMIT, committing([merge("a", "2=i")])), await historyOf(bob, "a"), await viewOf(driver, viewer(2, `${url}x`)).fails(HISTORY, text("a"))],
+      want: ["Forbidden", [[1, false]], "Forbidden"],
+    };
+  },
+
+  "[LIVE-15] [TYPES-12] a collection is live under a model the Store has, in every version of its type or in none": async (driver) => {
+    const alice = actingAs(driver, agent(1));
+    const [live, plain] = [{ live: LETTERS }, collection({})];
+    const unknown = await alice.fails(TYPE_PUBLISH, declaring(0, { fine: live, texts: { live: "none" } }));
+    await alice.ok(TYPE_PUBLISH, declaring(0, { texts: live, tasks: plain }));
+    const changed = await Promise.all([{ texts: plain }, { tasks: live }].map((collections) => alice.fails(TYPE_PUBLISH, declaring(1, collections))));
+    await alice.ok(TYPE_PUBLISH, declaring(1, { texts: live, notes: live }));
+    return {
+      got: [unknown, changed, (await alice.ok(TYPE_GET, readingType(1))).collections],
+      want: ["InvalidParams", times(2, "InvalidParams"), { texts: live, notes: live }],
+    };
+  },
+};

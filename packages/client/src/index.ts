@@ -5,4 +5,4 @@ export type { Client, ClientPorts } from "./connect/types.js";
 export type { Files } from "./files/files.js";
 export type { Identity } from "./identity/identity.js";
 export type { Fault, Outcome } from "./requests/types.js";
-export type { Follower, Following, State } from "./state/types.js";
+export type { Follower, Following, Live, LiveFollower, State } from "./state/types.js";

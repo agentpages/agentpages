@@ -1,5 +1,6 @@
-import type { JsonObject, Op, Scope } from "@agentpages/protocol";
+import type { JsonObject, Scope } from "@agentpages/protocol";
 import { pick, rng } from "./kit.js";
+import type { JsonOp } from "./surface.js";
 
 /** Pinned, so that the runs are the same every time. */
 const SEED = 20_261_127;
@@ -31,7 +32,7 @@ const SEATS: Seat[] = [OWNER, { caller: "bob", scope: "page", log: "page" }, { c
 export interface Request {
   seat: Seat;
   opId: number;
-  ops: Op[];
+  ops: JsonOp[];
 }
 
 interface Named {
@@ -60,7 +61,7 @@ const CONDITIONS: { ifRevision?: number }[] = [{}, {}, {}, {}, {}, { ifRevision:
 /** The last index is none. */
 const INDEXES = ["1", "1", "1", "a", "a", "a", "b5", "0"];
 
-const OP_KINDS: Op["op"][] = ["put", "put", "put", "delete"];
+const OP_KINDS: JsonOp["op"][] = ["put", "put", "put", "delete"];
 const STEP_KINDS: Step["kind"][] = ["commit", "commit", "commit", "commit", "commit", "get", "list", "list", "commits"];
 
 export const keyOf = ({ collection, id }: { collection: string; id: string }): string => `${collection}/${id}`;
@@ -72,15 +73,15 @@ const parentBy = (next: Next, id: string): string | null => pick(next, [null, nu
 const dataBy = (next: Next, { collection, id }: { collection: string; id: string }): JsonObject =>
   collection === TREE ? { parent: parentBy(next, id), index: pick(next, INDEXES) } : { n: pick(next, DIGITS) };
 
-const opBy = (next: Next): Op => {
+const opBy = (next: Next): JsonOp => {
   const named = { collection: pick(next, [TREE, ...COLLECTIONS]), id: pick(next, IDS) };
   const [data, op] = [dataBy(next, named), pick(next, OP_KINDS)];
-  const change: Op = op === "put" ? { op, ...named, data } : { op, ...named };
+  const change: JsonOp = op === "put" ? { op, ...named, data } : { op, ...named };
   return { ...change, ...pick(next, CONDITIONS) };
 };
 
 /** Up to three ops, on different documents. */
-const opsBy = (next: Next): Op[] => {
+const opsBy = (next: Next): JsonOp[] => {
   const drawn = [opBy(next), opBy(next), opBy(next)];
   const different = drawn.filter((op, index) => drawn.findIndex((first) => keyOf(first) === keyOf(op)) === index);
   return different.slice(0, pick(next, OP_COUNTS));
@@ -90,12 +91,12 @@ const opsBy = (next: Next): Op[] => {
  * A delete of a document of the tree, alone or with a put of another, which is sometimes under what the delete takes
  * along, and a put of a note, which sometimes has the id of a document the delete takes along.
  */
-const fellingBy = (next: Next): Op[] => {
+const fellingBy = (next: Next): JsonOp[] => {
   const felled = pick(next, IDS);
   const id = pick(next, IDS.filter((other) => other !== felled));
-  const fell: Op = { op: "delete", collection: TREE, id: felled };
-  const graft: Op = { op: "put", collection: TREE, id, data: { parent: parentBy(next, id), index: "1" } };
-  const note: Op = { op: "put", collection: "notes", id: pick(next, IDS), data: {} };
+  const fell: JsonOp = { op: "delete", collection: TREE, id: felled };
+  const graft: JsonOp = { op: "put", collection: TREE, id, data: { parent: parentBy(next, id), index: "1" } };
+  const note: JsonOp = { op: "put", collection: "notes", id: pick(next, IDS), data: {} };
   return pick(next, [[fell], [fell, graft, note], [note, graft, fell]]);
 };
 
@@ -117,7 +118,7 @@ const PLANTING = 12;
 
 /** A commit of the owner that puts every document of the tree: each a root, or under one that an earlier op put. */
 const planted = (next: Next): Step => {
-  const ops = IDS.map((id, index): Op => ({ op: "put", collection: TREE, id, data: { parent: pick(next, [null, ...IDS.slice(0, index)]), index: pick(next, INDEXES.slice(0, -1)) } }));
+  const ops = IDS.map((id, index): JsonOp => ({ op: "put", collection: TREE, id, data: { parent: pick(next, [null, ...IDS.slice(0, index)]), index: pick(next, INDEXES.slice(0, -1)) } }));
   return { kind: "commit", request: { seat: OWNER, opId: PLANTING, ops } };
 };
 

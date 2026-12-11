@@ -125,11 +125,14 @@ export const limitsOf = (driver: Driver): StateLimits => Object.assign({}, drive
 
 const TASKS = "tasks";
 
-export const put = (id: string, data: JsonObject): Op => ({ op: "put", collection: TASKS, id, data });
+/** An op on a document of JSON. */
+export type JsonOp = Extract<Op, { op: "put" | "delete" }>;
 
-export const remove = (id: string): Op => ({ op: "delete", collection: TASKS, id });
+export const put = (id: string, data: JsonObject): JsonOp => ({ op: "put", collection: TASKS, id, data });
 
-export const onlyIf = (op: Op, ifRevision: number): Op => ({ ...op, ifRevision });
+export const remove = (id: string): JsonOp => ({ op: "delete", collection: TASKS, id });
+
+export const onlyIf = (op: JsonOp, ifRevision: number): JsonOp => ({ ...op, ifRevision });
 
 /** `named`, which names a document, in another collection. */
 export const within = <N extends { collection: string }>(collection: string, named: N): N => ({ ...named, collection });

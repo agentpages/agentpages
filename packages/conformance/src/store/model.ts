@@ -1,10 +1,10 @@
-import type { Actor, Change, Commit, Document, Op } from "@agentpages/protocol";
+import type { Actor, Change, Commit, Document } from "@agentpages/protocol";
 import type { Driver } from "../contract.js";
 import { cleared, regrown } from "./felled.js";
 import { brokenAt, malformedAt, type Parents, parentsOf, type Ruled, sweptBy } from "./grove.js";
 import { actingAs, agent, type Cases, type Check, having, inTurn, LINK_WRITE, met, page, pageId, PUBLISH, SET_ACCESS, sharing, tick, timeOf, type, TYPE_PUBLISH, typed, viewer } from "./kit.js";
 import { BOBS_OWN, type Caller, CAROLS_OWN, COLLECTIONS, everyRun, IDS, keyOf, type LogName, OWNER, type Request, RUNS, type Seat, type Step, STEPS, TREE } from "./runs.js";
-import { AGENT, COMMIT, COMMITS, ownCommit, STATE_GET, STATE_LIST, type Surface, toolsOf, viewOf } from "./surface.js";
+import { AGENT, COMMIT, COMMITS, type JsonOp, ownCommit, STATE_GET, STATE_LIST, type Surface, toolsOf, viewOf } from "./surface.js";
 
 /**
  * The checksum of the runs the generator makes: a change of the generator makes other runs, which need a look at what
@@ -34,7 +34,7 @@ const revisionOf = (log: Log, asked: { collection: string; id: string }): number
 
 const isStale =
   (log: Log) =>
-  (asked: Op): boolean => {
+  (asked: JsonOp): boolean => {
     if (asked.ifRevision === undefined) return false;
     return asked.ifRevision === 0 ? log.documents.has(keyOf(asked)) : asked.ifRevision !== revisionOf(log, asked);
   };
@@ -46,7 +46,7 @@ interface Stamp {
 
 const changeOf =
   (log: Log, { at, by }: Stamp) =>
-  (asked: Op): Change[] => {
+  (asked: JsonOp): Change[] => {
     const counted = { collection: asked.collection, id: asked.id, revision: revisionOf(log, asked) + 1 };
     if (asked.op === "put") return [{ ...counted, document: { ...counted, data: asked.data, updatedAt: at, updatedBy: by } }];
     return log.documents.has(keyOf(asked)) ? [{ ...counted, document: null }] : [];
