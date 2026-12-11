@@ -16,7 +16,7 @@ const desks = (people: number): Promise<LiveDoc<Desk>> =>
     people,
     random: () => 0.5,
     open: (tools) => {
-      const session = createDocSession(tools);
+      const session = createDocSession({ ...tools, access: "write" });
       const desk: Desk = { session, body: null };
       session.watch((body, status) => {
         Object.assign(desk, { body, status });

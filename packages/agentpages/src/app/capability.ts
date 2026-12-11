@@ -1,11 +1,11 @@
 import { proseModel } from "@agentpages/prose";
-import { type HostCapability, type LiveModel, PROSE } from "@agentpages/protocol";
+import { type Capability, type LiveModel, PROSE } from "@agentpages/protocol";
 
 /** What the live documents of the server are. */
 export const MODELS: ReadonlyMap<string, LiveModel> = new Map([[PROSE, proseModel]]);
 
 /** What the Store of the server advertises. */
-export const CAPABILITY: Omit<HostCapability, "version"> = {
+export const CAPABILITY: Omit<Capability, "version" | "render"> = {
   limits: {
     requestTimeoutMs: 30_000,
     syncIntervalMs: 5000,

@@ -22,6 +22,9 @@ const itemOf = (block: Node): DOMOutputSpec => {
   return ["li", { ...attrs, ...(isKind(block, "ordered") ? startOf(block) : {}) }, 0];
 };
 
+/** Where the element of a link opens it: never in place of the document. */
+export const NEW_TAB = { target: "_blank", rel: "noopener noreferrer" };
+
 const TAGS: Record<string, string> = { paragraph: "p", quote: "blockquote" };
 
 const textOf = (block: Node): DOMOutputSpec => {
@@ -48,7 +51,7 @@ const NODES: Record<BlockName | "doc" | "text", NodeSpec> = {
 };
 
 const MARKS: Record<MarkName, MarkSpec> = {
-  link: { ...base.marks.link.spec, toDOM: ({ attrs }) => ["a", { href: String(attrs.href), title: String(attrs.href), target: "_blank", rel: "noopener noreferrer" }, 0] },
+  link: { ...base.marks.link.spec, toDOM: ({ attrs }) => ["a", { href: String(attrs.href), ...NEW_TAB }, 0] },
   bold: { ...base.marks.bold.spec, toDOM: () => ["strong", 0] },
   italic: { ...base.marks.italic.spec, toDOM: () => ["em", 0] },
   strike: { ...base.marks.strike.spec, toDOM: () => ["s", 0] },

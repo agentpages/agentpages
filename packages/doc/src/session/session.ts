@@ -46,7 +46,7 @@ const open = (run: Run, stored: Uint8Array | null): void => {
   run.body = body;
   if (!run.status.readOnly) run.outbox.resume(unsent);
   body.doc?.on("update", (update: Uint8Array, origin: unknown) => {
-    if (origin === STORE || run.body !== body) return;
+    if (origin === STORE || run.body !== body || run.status.readOnly) return;
     run.outbox.add(update);
     tellSoon(run);
   });
@@ -90,7 +90,7 @@ const ended = (run: Run, [outcome, update]: [CallResult<Commit>, Uint8Array]): v
   tell(run);
 };
 
-const begin = ({ state, timers }: DocPorts): Run => {
+const begin = ({ state, timers, access }: DocPorts): Run => {
   const live = state.live({ collection: BODY, id: MAIN });
   const run: Run = {
     live,
@@ -103,7 +103,7 @@ const begin = ({ state, timers }: DocPorts): Run => {
     }),
     gate: createGate(),
     listeners: new Set(),
-    status: { saved: true, current: false, readOnly: false },
+    status: { saved: true, current: false, readOnly: access === "read" },
     body: null,
     failed: null,
     telling: false,

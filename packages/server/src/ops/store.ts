@@ -4,7 +4,6 @@ import {
   type Capability,
   CapabilitySchema,
   hasFeature,
-  type HostCapability,
   type HostRequest,
   isToolName,
   METHOD_NOT_FOUND,
@@ -25,7 +24,7 @@ import { toolsOf } from "./tools.js";
 
 export interface StoreConfig {
   /** The limits and the features the Store advertises. It has no `render`: a Store does not render yet. */
-  capability: Omit<HostCapability, "version">;
+  capability: Omit<Capability, "version" | "render">;
   /** What every page `url` starts with: a URL, such as `https://pages.example/p/`. */
   baseUrl: string;
   /**

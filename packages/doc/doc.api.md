@@ -10,6 +10,7 @@ import { EditorView } from 'prosemirror-view';
 import { State } from '@agentpages/client';
 import { Timers } from '@agentpages/protocol';
 import { TypesPublishParams } from '@agentpages/protocol';
+import { ViewerAccess } from '@agentpages/protocol';
 import * as Y from 'yjs';
 
 // @public
@@ -23,6 +24,7 @@ export interface DocEditor extends Pick<DocSession, "close" | "flush"> {
 
 // @public
 export interface DocPorts {
+    access: ViewerAccess;
     // (undocumented)
     state: State;
     // (undocumented)
@@ -49,7 +51,9 @@ export interface DocStatus {
 export const docType: (html: string) => Omit<TypesPublishParams, "opId" | "baseVersion">;
 
 // @public
-export type EditorPorts = DocPorts & Pick<ClientPorts, "random">;
+export interface EditorPorts extends DocPorts, Pick<ClientPorts, "random"> {
+    openLink: (url: string) => void;
+}
 
 // @public
 export const mountDocEditor: (element: Element, input: EditorPorts) => DocEditor;

@@ -2,7 +2,7 @@ import type { HostEvent } from "@agentpages/host";
 import { type Answer, failure, type HostRequest, type PageInfo, type Thread } from "@agentpages/protocol";
 import { createShell, type DraftTarget, type Framed, type Screen, type Shell, type ShellPorts } from "@agentpages/shell";
 import { counter } from "./bridge.ts";
-import { CAPABILITY, gate, LINK, SHOWN } from "./host.ts";
+import { CAPABILITY, gate, LINK, settle, SHOWN } from "./host.ts";
 import { op, PAGE } from "./store.ts";
 
 export const SRC = "https://page-1.pages.test/frame/a-ticket";
@@ -25,7 +25,7 @@ export const page = (changed: Partial<PageInfo> = {}): PageInfo => ({
 export const result = (value: unknown): Answer => ({ kind: "result", result: value });
 
 /** The result of an opening for a signed-in viewer. */
-export const openedResult = (changed: Partial<PageInfo> = {}): Record<string, unknown> => ({ page: page(changed), src: SRC, visitor: "viewer" });
+export const openedResult = (changed: Partial<PageInfo> = {}): Record<string, unknown> => ({ page: page(changed), src: SRC, visitor: "viewer", viewerAccess: "write" });
 
 export const opened = (changed: Partial<PageInfo> = {}): Answer => result(openedResult(changed));
 
@@ -72,6 +72,8 @@ export interface ShellSubject {
   /** The waits of the shell that are not over, by their lengths in milliseconds. */
   waits: { ms: number; end: () => void }[];
   clock: { now: number };
+  /** Whether the viewer has just clicked, and the links the shell opened. */
+  tabs: { clicked: boolean; opened: string[] };
 }
 
 const frameOver = (frames: FrameSubject[]): ShellPorts["embed"] => (framed, on) => {
@@ -120,6 +122,7 @@ export const shellSubject = (): ShellSubject => {
     hosts: [],
     waits: [],
     clock: { now: 0 },
+    tabs: { clicked: true, opened: [] },
     store: { open: () => opened(), list: () => listed(), change: () => result(thread()) },
   };
   const shell = createShell({
@@ -130,11 +133,28 @@ export const shellSubject = (): ShellSubject => {
     id: counter("id-"),
     wait: waitIn(kept.waits),
     embed: frameOver(kept.frames),
+    openLink: (url) => {
+      if (kept.tabs.clicked) kept.tabs.opened.push(url);
+      return kept.tabs.clicked;
+    },
     show: (screen) => {
       screens.push(screen);
     },
   });
   return { ...kept, shell };
+};
+
+export interface EnteredShell extends ShellSubject {
+  frame: FrameSubject;
+}
+
+/** A shell that shows its page. */
+export const entered = async (subject: ShellSubject = shellSubject()): Promise<EnteredShell> => {
+  subject.shell.open();
+  await settle();
+  const [frame] = subject.frames;
+  if (frame === undefined) throw new Error("The shell shows no frame.");
+  return { ...subject, frame };
 };
 
 /** The draft of `target` as it is on the screen. */

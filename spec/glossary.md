@@ -29,7 +29,7 @@ What each word means in the spec, the code and everything we write. A word has o
 | **Type** | `Type`, `TypeInfo`, `TypeContent` | A published editor plus the schemas of the data it edits. Many pages share one. Not a TypeScript type. |
 | **Prose document** | `DocOp`, `DocTarget`, `DocContent`, `DocView` | What a person writes, such as a plan or a report: a page of the type that `@agentpages/doc` publishes. People and agents call it "a document", and so do texts for them. In the spec and the code a document is the next section's, and the text of a prose document is one that is live. The types are what an agent asks to be changed or shown. |
 | **Access** | | Who may open a page besides its owner: nobody (`private`), or anyone with its link, to read or also to write. |
-| **Link** | | A page's `url`, which carries a secret. It stops working when the page becomes private. Not a `StoreLink`, which is how a host calls its Store. |
+| **Link** | | A page's `url`, which carries a secret. It stops working when the page becomes private. Not a link of a view, which leads to some other address, nor a `StoreLink`, which is how a host calls its Store. |
 | **Render** | `RenderInput`, `RenderResult`, `Target`, `Place`, `Diagnostic` | A picture of a page that the Store takes for an agent, with the problems it found. |
 
 ## State

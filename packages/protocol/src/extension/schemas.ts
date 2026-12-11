@@ -4,7 +4,7 @@ import { CountSchema, EmptySchema, type Raw } from "../common/schemas.js";
 import { sealed } from "../common/seal.js";
 import type { Schema } from "../common/validate.js";
 import type { HostCapability } from "../bridge/types.js";
-import type { Capability } from "./types.js";
+import type { Capability, ViewerAccess } from "./types.js";
 
 const hostEntries = {
   version: v.pipe(v.string(), v.regex(VERSION_PATTERN)),
@@ -33,8 +33,10 @@ const hostEntries = {
   files: v.exactOptional(v.object({ maxFileBytes: CountSchema })),
 };
 
+export const ViewerAccessSchema: Raw<ViewerAccess> = v.picklist(["read", "write"]);
+
 /** What a host advertises: a capability whose `render`, if it came with one, is left out. */
-export const HostCapabilitySchema: Raw<HostCapability> = v.object(hostEntries);
+export const HostCapabilitySchema: Raw<HostCapability> = v.object({ ...hostEntries, access: ViewerAccessSchema });
 
 export const CapabilitySchema: Schema<Capability> = sealed(
   v.object({

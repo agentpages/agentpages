@@ -1,10 +1,12 @@
 import type { State } from "@agentpages/client";
-import type { Cancel, Timers } from "@agentpages/protocol";
+import type { Cancel, Timers, ViewerAccess } from "@agentpages/protocol";
 import type * as Y from "yjs";
 
 /** What a session works with: the state of the page, as a client has it. */
 export interface DocPorts {
   state: State;
+  /** What the person may do to the page. */
+  access: ViewerAccess;
   timers: Timers;
 }
 
@@ -14,7 +16,7 @@ export interface DocStatus {
   saved: boolean;
   /** Whether what others write arrives. */
   current: boolean;
-  /** Whether nothing typed is saved any more. */
+  /** Whether nothing typed is saved, or not any more: the person may not write, or the host took the view down. */
   readOnly: boolean;
 }
 

@@ -5,18 +5,19 @@ The host's half of the page bridge of the [agentpages protocol](../../spec/agent
 ```ts
 import { mount } from "@agentpages/host";
 
-const mounted = mount({ frame, url, version, capability, link, on });
+const mounted = mount({ frame, url, version, capability, access, link, on });
 
 await mounted.close();
 ```
 
-`url` is the link the viewer presented, `version` the version the frame shows, and `capability` the one the Store advertises. `link` is the way to the Store for this viewer: `host` runs a host operation and `view` a method the view called. Neither rejects: a transport failure is an `Unavailable` answer.
+`url` is the link the viewer presented, `version` the version the frame shows, `capability` the one the Store advertises, and `access` the `viewerAccess` that `pages_open` answered. `link` is the way to the Store for this viewer: `host` runs a host operation and `view` a method the view called. Neither rejects: a transport failure is an `Unavailable` answer.
 
 ## What it does
 
-- It answers `ui/initialize` with the capability, without `render`, and a `ping` with `{}`.
+- It answers `ui/initialize` with the capability, without `render` and with `access`, and a `ping` with `{}`.
+- It answers `ui/open-link` with `{}` and a `link` event, or with `InvalidParams` when the `url` is not one to open.
 - It passes every other request of the view to `link.view`, once, with the `url` and a `requestId` it chose. The Store decides which methods exist. The view never gets the `url`.
-- It asks `link.host` for `pages_heads` at once, and again `intervalMs` after each answer, so two never overlap. Answers that say nothing of the page are skipped.
+- It asks `link.host` for `pages_heads` at once, and again `intervalMs` after each answer, so two never overlap. After each retryable failure in a row it waits longer, up to about `syncIntervalMs`, and the first answer ends that. Answers that say nothing of the page are skipped.
 - When the Store advertises `liveChanges`, it fetches the commits after the last `seq` it sent an initialized view and sends each as `agentpages/state/committed`, page after page until it has sent the `seq` of the heads. A failed fetch is asked again from the same `seq` at the next heads. `ResyncRequired` skips to the `seq` of the heads: the view resyncs itself.
 - It pings an initialized view, and again `requestTimeoutMs` after each answer.
 - Before `ui/notifications/initialized` it sends nothing of its own.
@@ -31,6 +32,9 @@ await mounted.close();
 | `closed` | `pages_heads` answered `NotFound` or `Forbidden` | Closes the view |
 | `comments` | The first count of comments came, or another one | Lists the threads |
 | `unresponsive` | A ping got no answer in `requestTimeoutMs` | Offers a reload |
+| `link` | The view asks to open a web or mail address | Opens it if the viewer has just clicked, or shows it to them |
+
+A page is untrusted, so whether a `link` is opened is up to the shell (SEC-8, SEC-9 of the spec).
 
 After `version` or `closed` the host asks for no more heads. After `unresponsive` it pings no more and keeps the rest going.
 
@@ -38,7 +42,7 @@ After `version` or `closed` the host asks for no more heads. After `unresponsive
 
 ## Ports
 
-`serve(serving, ports)` is the same without a DOM: `ports` are a `Port` to the view, `Timers` and a source of ids. `mount` is `serve` with the ports of a browser. It hears only messages whose source is `frame.contentWindow` and whose origin is that of `frame.src`, and posts to that origin only.
+`serve(serving, ports)` is the same without a DOM: `ports` are a `Port` to the view, `Timers`, a source of ids and a random source. `mount` is `serve` with the ports of a browser. It hears only messages whose source is `frame.contentWindow` and whose origin is that of `frame.src`, and posts to that origin only.
 
 ## Where things are
 

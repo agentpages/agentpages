@@ -39,6 +39,7 @@ const CORE = [
   "[PAGES-20] updatedAt changes when a version is published or the access changes, and at no other time",
   "[HOST-1] pages_open returns the page and what the host renders",
   "[HOST-3] the view is the page's own html, or that of its type version, with the type",
+  "[HOST-12] pages_open says whether the viewer may write the page or only read it",
   "[HOST-4] a url that names no page is not found, and one that is not current opens only for the owner",
   "[REL-25] a failure of a host operation carries the requestId its host chose",
   "[TYPES-1] types_publish creates a type and returns its TypeInfo",

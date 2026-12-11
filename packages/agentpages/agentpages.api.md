@@ -12,6 +12,7 @@ import { PageInfo } from '@agentpages/protocol';
 import { Storage as Storage_2 } from '@agentpages/storage';
 import { TypeInfo } from '@agentpages/protocol';
 import { TypesPublishParams } from '@agentpages/protocol';
+import { ViewerAccess } from '@agentpages/protocol';
 import { Visitor } from '@agentpages/server';
 
 // @public (undocumented)
@@ -84,6 +85,7 @@ export interface OpenedView {
     src: string;
     // (undocumented)
     type?: TypeInfo;
+    viewerAccess: ViewerAccess;
     visitor: Visitor["kind"];
 }
 

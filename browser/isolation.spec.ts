@@ -11,6 +11,37 @@ test("[SEC-1] [SEC-6] a view runs in a sandbox, on an origin of its page's own",
   await expect(page.locator("iframe")).toHaveAttribute("sandbox", "allow-scripts allow-same-origin");
 });
 
+test("[SEC-10] a view does not load in a tab of its own", async ({ page, agent, context }) => {
+  const doc = await agent.publish();
+  const editor = await openDoc(page, doc);
+  const address = await editor.evaluate(() => location.href);
+  const response = await (await context.newPage()).goto(address);
+
+  expect(response?.status()).toBe(403);
+});
+
+/** Asks the shell for a link, as a view that does what it wants. */
+const askFor = (editor: Locator, urls: string[]): Promise<void> =>
+  editor.evaluate((_, all) => {
+    all.forEach((url, at) => { parent.postMessage({ jsonrpc: "2.0", id: `link-${at}`, method: "ui/open-link", params: { url } }, "*"); });
+  }, urls);
+
+test("[SEC-8] a click opens one link however many a view asks for, and the shell shows the next for the viewer to click", async ({ page, agent, command, context }) => {
+  const doc = await agent.publish();
+  const editor = await openDoc(page, doc);
+  const first = context.waitForEvent("page");
+  await editor.click();
+  await askFor(editor, ["first", "second", "third"].map((path) => `${command.origin}/${path}`));
+  const shown = page.getByRole("group", { name: "Link" });
+  await expect(shown).toContainText(`This page wants to open ${command.origin}/second`);
+  const opened = [(await first).url(), context.pages().length];
+  const second = context.waitForEvent("page");
+  await shown.getByRole("link").click();
+
+  expect([...opened, (await second).url(), context.pages().length]).toEqual([`${command.origin}/first`, 2, `${command.origin}/second`, 3]);
+  await expect(shown).toBeHidden();
+});
+
 test("[SEC-3] a view cannot reach into the shell around it", async ({ page, agent, command }) => {
   const doc = await agent.publish();
   const editor = await openDoc(page, doc);

@@ -20,7 +20,8 @@ import {
 } from "@agentpages/protocol";
 import { createFiles } from "../files/files.js";
 import { createIdentity } from "../identity/identity.js";
-import { pageCaller } from "../page/call.js";
+import { linkOpener } from "../links/open.js";
+import { pageCaller }from "../page/call.js";
 import { createRequests } from "../requests/ask.js";
 import { createState } from "../state/state.js";
 import type { Client, ClientPorts } from "./types.js";
@@ -57,14 +58,22 @@ const handlersOf = (session: Session): PeerHandlers => ({
   },
 });
 
-const initialize = async (peer: Peer): Promise<HostCapability> => {
+interface Host {
+  capability: HostCapability;
+  opensLinks: boolean;
+}
+
+const initialize = async (peer: Peer): Promise<Host> => {
   const call = { method: UI_INITIALIZE, params: INITIALIZE, timeoutMs: INITIALIZE_TIMEOUT_MS };
   const reply: { kind: string; result?: unknown } = await peer.request(call);
   if (reply.kind === "closed") throw new Error("The host tore the view down before it was connected.");
   const result = validate(InitializeResultSchema, reply.result);
-  if (result.ok) return result.value.hostCapabilities.experimental[EXTENSION_ID];
-  peer.close();
-  throw new Error("The host does not advertise agentpages.");
+  if (!result.ok) {
+    peer.close();
+    throw new Error("The host does not advertise agentpages.");
+  }
+  const { experimental, openLinks } = result.value.hostCapabilities;
+  return { capability: experimental[EXTENSION_ID], opensLinks: openLinks !== undefined };
 };
 
 /**
@@ -79,7 +88,7 @@ export const connect = async (ports: ClientPorts): Promise<Client> => {
     return sent.requests;
   };
   const peer = createPeer({ port: ports.port, timers: ports.timers, id }, handlersOf(session));
-  const capability = await initialize(peer);
+  const { capability, opensLinks } = await initialize(peer);
   const asking = { ...ports, peer, limits: capability.limits };
   const requests = createRequests(asking);
   const live = createState({ asking, requests, call: pageCaller(ports.report), opId: ports.opId });
@@ -94,5 +103,6 @@ export const connect = async (ports: ClientPorts): Promise<Client> => {
     ...(capability.state === undefined ? {} : { state: live.state }),
     ...(capability.identity === undefined ? {} : { identity: createIdentity(requests) }),
     ...(capability.files === undefined ? {} : { files: createFiles({ requests, opId: ports.opId }) }),
+    ...(opensLinks ? { openLink: linkOpener(peer, capability.limits.requestTimeoutMs) } : {}),
   };
 };
