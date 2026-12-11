@@ -1,3 +1,4 @@
+import { EXTENSION_ID, MCP_APPS_VERSION, UI_INITIALIZE } from "@agentpages/protocol";
 import { mountRender } from "@agentpages/shell";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { CAPABILITY, settle } from "../support/host.ts";
@@ -43,4 +44,13 @@ test("[RENDER-19] a page in a render is served as in the shell, and what it asks
   expect(asked.at(-1)).toMatchObject({ address: `${location.origin}/view`, body: { method: "agentpages/identity/get", params: {}, url: RENDERED.url } });
   expect(authorizations).toStrictEqual(["Render the.pass", "Render the.pass"]);
   expect(posted).toMatchObject([[{ id: 1 }, FRAME_ORIGIN]]);
+});
+
+test("[RENDER-19] [EXT-10] a page in a render is told it may only read", async () => {
+  await rendered();
+  const { say, posted } = frameView();
+  say({ jsonrpc: "2.0", id: 1, method: UI_INITIALIZE, params: { protocolVersion: MCP_APPS_VERSION, appInfo: { name: "page", version: "1" }, appCapabilities: {} } });
+  await settle();
+
+  expect(posted).toMatchObject([[{ id: 1, result: { hostCapabilities: { experimental: { [EXTENSION_ID]: { access: "read" } } } } }, FRAME_ORIGIN]]);
 });
