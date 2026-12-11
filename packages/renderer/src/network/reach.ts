@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import type { Socket } from "node:net";
 import { isPublic } from "./public.js";
 
@@ -14,7 +15,7 @@ export interface Network {
 
 const LOOPBACK = "127.0.0.1";
 
-const BRACKETS = /^\[|\]$/gu;
+const BRACKETS = /[[\]]/gu;
 
 /** Whether a URL is of the deployment: its host or one under it, at its port. */
 const isDeployment = ({ hostname, port }: URL, deployment: URL): boolean =>
@@ -24,7 +25,7 @@ const isDeployment = ({ hostname, port }: URL, deployment: URL): boolean =>
 const addressOf = async (url: URL, { deployment, lookup, own }: Network): Promise<string> => {
   if (isDeployment(url, new URL(deployment))) return LOOPBACK;
   const { address } = await lookup(url.hostname.replaceAll(BRACKETS, ""));
-  if (!isPublic(address) || own().includes(address)) throw new Error("A page may not reach this address.");
+  assert.ok(isPublic(address) && !own().includes(address));
   return address;
 };
 

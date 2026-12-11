@@ -27,7 +27,7 @@ const late = (ms: number): Promise<false> =>
     setTimeout(resolve, ms, false);
   });
 
-const countOf = (value: unknown): number => (typeof value === "number" && Number.isSafeInteger(value) && value >= 0 ? value : 0);
+const countOf = (value: unknown): number => (Number.isSafeInteger(value) ? Math.max(Number(value), 0) : 0);
 
 interface Taking extends Pick<Task, "y" | "settleTimeoutMs"> {
   watch: Watch;

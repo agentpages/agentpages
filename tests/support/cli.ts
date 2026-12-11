@@ -17,6 +17,8 @@ interface Running {
   /** Everything it wrote to its standard output. */
   output: () => string;
   signal: Signal;
+  /** The origin of each browser it started. */
+  browsers: string[];
   /** Resolves with its exit code. */
   exit: Promise<number>;
 }
@@ -35,7 +37,11 @@ interface Starting {
 
 /** Runs the command and resolves once it said something or ended. */
 const running = ({ folder, args, node = "22.16.0", browser = false, onSaid = () => {} }: Starting): Promise<Running> => {
-  const [out, said]: [string[], string[]] = [[], []];
+  const [out, said, browsers]: [string[], string[], string[]] = [[], [], []];
+  const startBrowser = (origin: string): ReturnType<typeof startedProcess> => {
+    browsers.push(origin);
+    return startedProcess(browser);
+  };
   const stops = new Map<string, () => void>();
   const signal: Signal = (name) => stops.get(name)?.();
   return new Promise((resolve) => {
@@ -44,8 +50,8 @@ const running = ({ folder, args, node = "22.16.0", browser = false, onSaid = () 
       onSaid(signal);
       resolve(command);
     };
-    const exit = Promise.resolve().then(() => run(ran, { assets: pathToFileURL(`${folder}/`), startBrowser: () => startedProcess(browser) }));
-    const command: Running = { said: () => said.join(""), output: () => out.join(""), signal, exit };
+    const exit = Promise.resolve().then(() => run(ran, { assets: pathToFileURL(`${folder}/`), startBrowser }));
+    const command: Running = { said: () => said.join(""), output: () => out.join(""), signal, browsers, exit };
     const ran: CliProcess = {
       versions: { node },
       argv: ["node", "agentpages", ...args],

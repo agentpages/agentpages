@@ -157,9 +157,11 @@ test("[RENDER-16] each string is cut to 300 characters, and diagnostics that are
   emit("console", message(`a${face.repeat(400)}`, { args: [1] }));
   emit("console", message(`a${face.repeat(401)}`, { args: [1] }));
   emit("response", answered(`https://a.test/${"x".repeat(400)}`, 404));
+  emit("pageerror", `${"y".repeat(299)}\n\ny`);
 
   expect(watch.collected().diagnostics).toStrictEqual([
     { kind: "script-error", message: `a${face.repeat(299)}` },
     { kind: "request-failed", url: `https://a.test/${"x".repeat(285)}`, reason: "http", status: 404 },
+    { kind: "script-error", message: `${"y".repeat(299)}\n` },
   ]);
 });

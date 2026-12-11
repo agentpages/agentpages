@@ -20,7 +20,8 @@ const standIn = async (answer: (incoming: IncomingMessage, outgoing: ServerRespo
 };
 
 export interface Proxied {
-  /** The port of the proxy. */
+  /** Where the proxy listens. */
+  listens: unknown;
   port: number;
   /** Every address the proxy dialed, and its port. */
   dialed: string[];
@@ -58,7 +59,7 @@ export const proxied = async ({ lookup = (name) => name, answer = (_, outgoing) 
     server.closeAllConnections();
     server.close();
   });
-  return { port: portOf(server), dialed, asked };
+  return { listens: server.address(), port: portOf(server), dialed, asked };
 };
 
 export interface Got {

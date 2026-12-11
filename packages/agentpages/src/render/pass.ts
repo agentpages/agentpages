@@ -7,7 +7,10 @@ const PassSchema = v.object({ url: v.string(), version: v.number(), exp: v.numbe
 
 const PASS_MS = 60_000;
 
-const HEADER = new RegExp(`^${RENDER_SCHEME} `, "u");
+/** How many characters a `pageId` has. The seal comes after it and a dot. */
+const PAGE_ID_LENGTH = 36;
+
+const SCHEME = `${RENDER_SCHEME} `;
 
 /** A render the server admitted: of which version of which page, and as whom it asks. */
 interface Admission {
@@ -34,8 +37,8 @@ interface PassOptions {
 export const passesUnder = ({ secret, now }: PassOptions): Passes => {
   const seals = sealsOf({ secret, purpose: "pass", schema: PassSchema });
   const admit: Passes["admit"] = (pass) => {
-    const [pageId = "", sealed = ""] = pass.split(".");
-    const held = seals.unseal(pageId, sealed);
+    const pageId = pass.slice(0, PAGE_ID_LENGTH);
+    const held = seals.unseal(pageId, pass.slice(PAGE_ID_LENGTH + 1));
     return held === null || now() > held.exp ? undefined : { url: held.url, version: held.version, visitor: { kind: "render", pageId } };
   };
   return {
@@ -43,7 +46,7 @@ export const passesUnder = ({ secret, now }: PassOptions): Passes => {
     passFor: ({ pageId, url, version }) => `${pageId}.${seals.seal(pageId, { url, version, exp: now() + PASS_MS })}`,
     presented: (request) => {
       const header = String(request.headers.get("authorization"));
-      return HEADER.test(header) ? admit(header.replace(HEADER, "")) : undefined;
+      return header.startsWith(SCHEME) ? admit(header.slice(SCHEME.length)) : undefined;
     },
   };
 };

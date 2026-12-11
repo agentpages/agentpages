@@ -185,3 +185,9 @@ test("a tunnel whose browser goes away leaves the proxy working", async () => {
   expect(outcome).toBe("200");
   expect(await fetched(proxy, ["http://site.test/"])).toMatchObject({ text: "reached" });
 });
+
+test("[RENDER-22] the proxy itself is for this computer only", async () => {
+  const { listens } = await proxied();
+
+  expect(listens).toMatchObject({ address: "127.0.0.1" });
+});

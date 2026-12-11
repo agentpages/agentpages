@@ -31,9 +31,9 @@ export interface Watch {
 }
 
 /** What Chromium says of a request that the policy of a page blocked. */
-const BLOCKED = /'(?<url>[^']+)' violates the following Content Security Policy directive/u;
+const BLOCKED = /'([^']+)' violates the following Content Security Policy directive/u;
 
-const blockedIn = (text: string): string | undefined => BLOCKED.exec(text)?.groups?.url;
+const blockedIn = (text: string): string | undefined => BLOCKED.exec(text)?.at(1);
 
 /**
  * Follows a page from before it opens. A console message with arguments is one the page wrote. One without is of the

@@ -1,11 +1,12 @@
 import { type App } from "agentpages";
+import { createDecipheriv, createHmac } from "node:crypto";
 import { expect, test } from "vitest";
-import { agentOf, answerOf, called, get, opened, ORIGIN, POLICY, post, published, signIn, started } from "./support/app.ts";
+import { agentOf, ALICE, answerOf, called, get, opened, ORIGIN, POLICY, post, published, signIn, started } from "./support/app.ts";
 import { isObject } from "./support/json.ts";
 import { PICTURE } from "./support/renderer.ts";
 import { fakeProcess, type FakeProcess } from "./support/render-process.ts";
 import { until } from "./support/sockets.ts";
-import { HTML, op, PAGE, uuid } from "./support/store.ts";
+import { HTML, op, PAGE, START, uuid } from "./support/store.ts";
 
 interface Frame {
   url: string;
@@ -78,7 +79,7 @@ test("[RENDER-19] the browser gets a document of the main origin, which frames t
 
   expect(response.status).toBe(200);
   expect(Object.fromEntries(response.headers)).toStrictEqual(Object.fromEntries(shell.headers));
-  await expect(response.text()).resolves.toContain(`<script type="module" src="/assets/render.js"></script></head><body></body>`);
+  await expect(response.text()).resolves.toMatch(/<title>agentpages<\/title>.*<script type="module" src="\/assets\/render\.js"><\/script><\/head><body><\/body>/u);
   expect(frame).toStrictEqual({ capability: expect.objectContaining({ version: "0.1" }) as unknown, url, version: 1, src: expect.any(String) as unknown, pass: address.split("/").at(-1) });
   expect(new URL(frame.src).origin).toBe(`http://${PAGE}.localhost:4747`);
   expect(view.headers.get("content-security-policy")).toBe(POLICY.replace("connect-src 'self'", "connect-src 'self' https://api.test"));
@@ -134,6 +135,20 @@ test("[SEC-3] a pass is no ticket, no session and no token", async () => {
   expect((await get(server.app, [`http://${PAGE}.localhost:4747/frame/${String(pass.split(".")[1])}`])).status).toBe(404);
   expect(await Promise.all(statuses)).toStrictEqual([401, 401, 401, 401, 401]);
   expect((await post(server.app, { path: "/mcp", body: {}, headers: { authorization: `Bearer ${pass}` } })).status).toBe(401);
+});
+
+/** What a pass holds, as anyone with the key of the server can read it. */
+const unsealed = (pass: string): unknown => {
+  const bytes = Buffer.from(pass.slice(37), "base64url");
+  const key = createHmac("sha256", ALICE.key).update("pass").digest();
+  const opener = createDecipheriv("aes-256-gcm", key, bytes.subarray(0, 12)).setAAD(Buffer.from(PAGE)).setAuthTag(bytes.subarray(12, 28));
+  return JSON.parse(Buffer.concat([opener.update(bytes.subarray(28)), opener.final()]).toString());
+};
+
+test("[SEC-3] a pass names the page, its link and its version, and no person", async () => {
+  const { url, address } = await rendering();
+
+  expect(unsealed(String(address.split("/").at(-1)))).toStrictEqual({ url, version: 1, exp: START + 60_000 });
 });
 
 test("a pass of another page, or one that was changed, is none", async () => {

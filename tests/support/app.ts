@@ -16,12 +16,12 @@ export const BOB: Secrets = { ...ALICE, subject: "bob", name: "Bob", token: "tok
 
 export const ASSETS: Options["assets"] = { shellJs: "shell()", shellCss: "main { color: red }", signinJs: "signin()", renderJs: "render()" };
 
-/** A process that says that its browser runs, or that ends because none does. */
+/** A process that ends at once, after it said that its browser runs when one does. */
 export const startedProcess = (able: boolean): FakeProcess => {
   const child = fakeProcess();
   setImmediate(() => {
     if (able) child.say({ kind: "ready" });
-    else child.end();
+    child.end();
   });
   return child;
 };

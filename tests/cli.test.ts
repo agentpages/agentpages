@@ -6,6 +6,7 @@ import { expect, test } from "vitest";
 import { ASSETS } from "./support/app.ts";
 import { clientOf, DOC_VIEW, newPlace, stopped, tokenOf } from "./support/cli.ts";
 import { ask } from "./support/sockets.ts";
+import { PAGE, publishing } from "./support/store.ts";
 
 test.each([
   [true, "on"],
@@ -83,4 +84,16 @@ test.each([true, false])("[RENDER-3] an agent can take pictures exactly when a b
   const { tools } = await client.listTools();
 
   expect(tools.some(({ name }) => name === "pages_render")).toBe(browser);
+});
+
+test("each picture is taken by a browser of its own, which may reach the origin of the server", async () => {
+  const { start } = await newPlace(true);
+  const command = await start();
+  const client = await clientOf(command);
+  await client.callTool({ name: "pages_publish", arguments: publishing({ page: 1, baseVersion: 0, op: 1 }) });
+  const { structuredContent } = await client.callTool({ name: "pages_render", arguments: { pageId: PAGE } });
+  const origin = `http://localhost:${command.port}`;
+
+  expect(structuredContent).toMatchObject({ error: "Unavailable" });
+  expect(command.browsers).toStrictEqual([origin, origin]);
 });

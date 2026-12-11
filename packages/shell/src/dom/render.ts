@@ -18,9 +18,10 @@ export const mountRender = (document: Document): void => {
   const { origin } = document.location;
   const url = String(held.url);
   const authorized: typeof fetch = (address, init) => {
-    const headers = new Headers(init?.headers);
-    headers.set("authorization", `${RENDER_SCHEME} ${String(held.pass)}`);
-    return fetch(address, { ...init, headers });
+    const { headers, ...rest } = { ...init };
+    const all = new Headers(headers);
+    all.set("authorization", `${RENDER_SCHEME} ${String(held.pass)}`);
+    return fetch(address, { ...rest, headers: all });
   };
   const link = httpLink({ fetch: authorized, origin, session: undefined, timeoutMs: capability.limits.requestTimeoutMs, onReach: nothing, onSignedOut: nothing });
   const make = maker(document);
