@@ -1,3 +1,4 @@
+import { MODEL, proseModel } from "@agentpages/prose";
 import { ajvSchemaCompiler, createStore, unlimited } from "@agentpages/server";
 import { derived } from "../auth/secrets.js";
 import { exactOrigin } from "../frame/origin.js";
@@ -18,7 +19,7 @@ export const open = async (options: Options): Promise<App> => {
   const { storage, origin, secrets, clock, logger, types } = options;
   const baseUrl = `${exactOrigin(origin)}/p/`;
   const store = createStore(
-    { storage, clock, logger, ids: IDS, limiter: unlimited, compiler: ajvSchemaCompiler, models: new Map() },
+    { storage, clock, logger, ids: IDS, limiter: unlimited, compiler: ajvSchemaCompiler, models: new Map([[MODEL, proseModel]]) },
     { capability: CAPABILITY, baseUrl, actorKey: derived(secrets.key, "actor").toString("base64url") },
   );
   const siteOf = sitesOf(options, store);

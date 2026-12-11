@@ -1,11 +1,16 @@
 import { expect, test } from "vitest";
-import { editing, idsIn, page, press, type } from "../support/doc-editor.ts";
-import { blockIn, saved } from "../support/doc-session.ts";
+import { attrsOf, editing, idsIn, page, press, savedIn, spansOf, type } from "../support/doc-editor.ts";
 
 test.each([
   ["# ", "# |x"],
   ["## ", "## |x"],
   ["### ", "### |x"],
+  ["###### ", "###### |x"],
+  ["+ ", "- |x"],
+  ["2) ", "1. |x"],
+  ["[] ", "[ ] |x"],
+  ["[ ] ", "[ ] |x"],
+  ["[x] ", "[x] |x"],
   ["- ", "- |x"],
   ["* ", "- |x"],
   ["1. ", "1. |x"],
@@ -13,26 +18,25 @@ test.each([
   ["> ", "> |x"],
   ["```", "$ |x"],
 ])("typing %j at the start of a paragraph makes it another block, the same one in the same place", async (typed, line) => {
-  const editor = editing(["a", "  |x"]);
-  const was = blockIn(editor, "b2")?.data;
+  const editor = editing(["- a", "  |x"]);
   await type(editor, typed);
 
-  expect(page(editor)).toStrictEqual(["a", `  ${line}`]);
-  expect(blockIn(editor, "b2")?.data).toMatchObject({ parent: was?.parent, index: was?.index });
-  expect(await saved(editor)).toStrictEqual(["put b2@1 x"]);
+  expect(page(editor)).toStrictEqual(["- a", `  ${line}`]);
+  expect(attrsOf(editor, 1)).toMatchObject({ id: "b2", depth: 1 });
+  expect(savedIn(editor)).toBe("a\nx");
 });
 
 test.each(["---", "—-"])("typing %s puts a divider before the paragraph", async (typed) => {
-  const editor = editing(["a", "  |x"]);
+  const editor = editing(["- a", "  |x"]);
   await type(editor, typed);
 
-  expect(page(editor)).toStrictEqual(["a", "  ---", "  |x"]);
-  expect(idsIn(editor)).toStrictEqual(["b1", "new-1", "b2"]);
+  expect(page(editor)).toStrictEqual(["- a", "  ---", "  |x"]);
+  expect(idsIn(editor)).toMatchObject({ length: 3, 0: "b1", 2: "b2" });
 });
 
 test.each([
   ["x|", "# ", "x# |"],
-  ["|", "#### ", "#### |"],
+  ["|", "####### ", "####### |"],
   ["|", "a. ", "a. |"],
   ["x|", "---", "x---|"],
   ["x|", "```", "x```|"],
@@ -55,7 +59,7 @@ test.each(["# ", "1. ", "> ", "- "])("%j that was brought back stays text, whate
   press(editor, "Backspace");
   await type(editor, "x");
 
-  expect(blockIn(editor, "b2")?.data).toMatchObject({ kind: "paragraph", content: [{ text: `${typed}x` }] });
+  expect([attrsOf(editor, 1).kind, spansOf(editor, 1)]).toStrictEqual(["paragraph", [[`${typed}x`]]]);
 });
 
 test.each(["```", "\u2014-"])("%s that was there before stays text, whatever is typed after it", async (text) => {
@@ -73,5 +77,48 @@ test("Backspace right after that brings back what was typed, and then it is only
   await type(editor, "x");
 
   expect(back).toStrictEqual(["a", "- |"]);
-  expect(blockIn(editor, "b2")?.data).toMatchObject({ kind: "paragraph", content: [{ text: "- x" }] });
+  expect([attrsOf(editor, 1).kind, spansOf(editor, 1)]).toStrictEqual(["paragraph", [["- x"]]]);
+});
+
+test.each([
+  ["1. ", ["a", "|"], null],
+  ["7. ", ["a", "|"], 7],
+  ["7. ", ["1. a", "|"], null],
+])("%j in %j starts a list at the number typed, unless it goes on with one", async (typed, ...[from, start]) => {
+  const editor = editing(from);
+  await type(editor, typed);
+
+  expect(attrsOf(editor, 1)).toMatchObject({ kind: "ordered", start });
+});
+
+test("a box typed in a bullet makes it a task", async () => {
+  const editor = editing(["- |a"]);
+  await type(editor, "[ ] ");
+
+  expect(page(editor)).toStrictEqual(["[ ] |a"]);
+});
+
+test.each<[string, string[][]]>([
+  ["a **b c** d", [["a "], ["b c", "bold"], [" d"]]],
+  ["__b__ d", [["b", "bold"], [" d"]]],
+  ["a *b* d", [["a "], ["b", "italic"], [" d"]]],
+  ["a _b_ d", [["a "], ["b", "italic"], [" d"]]],
+  ["a ~~b~~ d", [["a "], ["b", "strike"], [" d"]]],
+  ["a `b * c*` d", [["a "], ["b * c*", "code"], [" d"]]],
+  ["2 * 3 * 4", [["2 * 3 * 4"]]],
+  ["a_b_c", [["a_b_c"]]],
+  ["see https://a.test/b. d", [["see "], ["https://a.test/b", "https://a.test/b"], [". d"]]],
+  ["https:// d", [["https:// d"]]],
+])("typing %j in a paragraph styles words", async (typed, spans) => {
+  const editor = editing(["|"]);
+  await type(editor, typed);
+
+  expect(spansOf(editor, 0)).toStrictEqual(spans);
+});
+
+test("nothing typed in code is a sign", async () => {
+  const editor = editing(["$ |"]);
+  await type(editor, "**b** https://a.test ");
+
+  expect(spansOf(editor, 0)).toStrictEqual([["**b** https://a.test "]]);
 });

@@ -1,90 +1,108 @@
-import { history } from "prosemirror-history";
-import { EditorState, type Transaction } from "prosemirror-state";
-import { docOf } from "../model/blocks.js";
-import { edit } from "./editing.js";
-import { refollow } from "./follow.js";
-import { announce, type Run, statusOf } from "./run.js";
-import { arm, save } from "./save.js";
-import type { DocPorts, DocSession } from "./types.js";
+import type { Outcome } from "@agentpages/client";
+import { BODY, MAIN } from "@agentpages/prose";
+import type { Cancel, Commit } from "@agentpages/protocol";
+import * as Y from "yjs";
+import { copyOf, STORE } from "./copy.js";
+import { createGate } from "./gate.js";
+import { createOutbox } from "./outbox.js";
+import type { DocPorts, DocSession, DocStatus } from "./types.js";
 
-/** How many edits can be undone. */
-const HISTORY_DEPTH = 1000;
+/** What to do about a save that ended. */
+type Verdict = "go on" | "start over" | "give up";
 
-const newRun = (ports: DocPorts): Run => {
-  const base = docOf([]);
-  return {
-    ports,
-    editor: EditorState.create({ doc: base, plugins: [history({ depth: HISTORY_DEPTH }), ...ports.plugins] }),
-    base,
-    documents: new Map(),
-    ready: false,
-    current: false,
-    saved: true,
-    readOnly: false,
-    closed: false,
-    sending: false,
-    unlanded: new Set(),
-    accepted: new Map(),
-    refused: new Map(),
-    batch: ports.limits.maxOpsPerCommit,
-    conflicts: 0,
-    syncs: 0,
-    resumeAt: 0,
-    own: new Set(),
-    guarded: new Map(),
-    notice: undefined,
-    watchers: new Set(),
-    unfollow: () => {},
-    unarm: undefined,
-    keepNotice: () => {},
+/** A save whose outcome is unknown, or that does not fit the document of the Store, may fit what the Store has now. */
+const verdictOn = (outcome: Outcome<Commit>): Verdict => {
+  if (outcome.ok) return "go on";
+  const { fault } = outcome;
+  const isMisfit = fault.kind === "failure" ? fault.failure.error === "InvalidParams" : fault.kind !== "closed";
+  return isMisfit ? "start over" : "give up";
+};
+
+type Listen = Parameters<DocSession["watch"]>[0];
+
+const once = (act: () => void): (() => void) => {
+  let waits = false;
+  return () => {
+    if (waits) return;
+    waits = true;
+    queueMicrotask(() => {
+      waits = false;
+      act();
+    });
   };
 };
 
-const write = (run: Run, transaction: Transaction): void => {
-  if (run.readOnly) return;
-  edit(run, transaction);
-  run.saved = false;
-  arm(run);
-};
-
-const flush = (run: Run): void => {
-  if (run.closed || run.readOnly) return;
-  save(run);
-  announce(run);
-};
-
-const close = (run: Run): void => {
-  save(run);
-  run.closed = true;
-  run.watchers.clear();
-  run.unfollow();
-  run.unarm?.();
-  run.keepNotice();
-};
-
-/** An editor of the blocks of a page, in step with the Store while a person types and others write the same page. */
-export const createDocSession = (ports: DocPorts): DocSession => {
-  const run = newRun(ports);
-  refollow(run, arm);
-  return {
-    editor: () => run.editor,
-    dispatch: (transaction) => {
-      if (transaction.docChanged) write(run, transaction);
-      else run.editor = run.editor.apply(transaction);
-      announce(run);
+/** Keeps a person's copy of the document of a page equal to the Store's, and saves what they type (REL-14 to REL-20). */
+export const createDocSession = ({ state, timers }: DocPorts): DocSession => {
+  const live = state.live({ collection: BODY, id: MAIN });
+  const status: DocStatus = { saved: true, current: false, readOnly: false };
+  const [listeners, gate] = [new Set<Listen>(), createGate()];
+  let body: Y.XmlFragment | null = null;
+  let failures = 0;
+  const tell = (): void => {
+    status.saved = outbox.unsent().length === 0;
+    listeners.forEach((listen) => {
+      listen(body, { ...status });
+    });
+  };
+  const tellSoon = once(tell);
+  const outbox = createOutbox({
+    merge: live.merge,
+    timers,
+    ended: (outcome) => {
+      failures = outcome.ok ? 0 : failures + 1;
+      const verdict = verdictOn(outcome);
+      status.readOnly ||= verdict === "give up" || failures > 1;
+      if (verdict === "start over" && !status.readOnly) follow();
+      tell();
     },
+  });
+  const open = (stored: Uint8Array | null): void => {
+    const copy = copyOf(stored, body === null ? undefined : { body, unsent: outbox.unsent() });
+    body = copy.body;
+    if (!status.readOnly) outbox.resume(copy.unsent);
+    body.doc?.on("update", (update: Uint8Array, origin: unknown) => {
+      if (origin === STORE || body !== copy.body) return;
+      outbox.add(update);
+      tellSoon();
+    });
+    tell();
+  };
+  let stop: Cancel = () => {};
+  const follow = (): void => {
+    stop();
+    stop = live.follow({
+      reset: (stored) => {
+        gate.pass(() => {
+          open(stored);
+        });
+      },
+      merge: (update) => {
+        gate.pass(() => {
+          if (body?.doc) Y.applyUpdate(body.doc, update, STORE);
+        });
+      },
+      current: (current) => {
+        status.current = current;
+        tell();
+      },
+    });
+  };
+  follow();
+  return {
     watch: (listen) => {
-      run.watchers.add(listen);
-      listen(run.editor, statusOf(run));
+      listeners.add(listen);
+      listen(body, { ...status });
       return () => {
-        run.watchers.delete(listen);
+        listeners.delete(listen);
       };
     },
-    flush: () => {
-      flush(run);
-    },
+    hold: gate.hold,
+    flush: outbox.send,
     close: () => {
-      close(run);
+      stop();
+      outbox.close();
+      listeners.clear();
     },
   };
 };

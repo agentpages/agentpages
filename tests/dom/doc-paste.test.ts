@@ -1,6 +1,5 @@
 import { expect, test } from "vitest";
-import { copied, editing, idsIn, page, paste, press, selectAll, selectBlock } from "../support/doc-editor.ts";
-import { blockIn, saved, shown } from "../support/doc-session.ts";
+import { copied, editing, idsIn, page, paste, press, selectAll, selectBlock, spansOf } from "../support/doc-editor.ts";
 
 const pasted = (html: string, into = ["|"]): string[] => {
   const editor = editing(["x", ...into]);
@@ -25,7 +24,7 @@ const WIKI = `<html>
 </html>`;
 
 test.each<[string, string, string[]]>([
-  ["headings of every level", "<h1>a</h1><h2>b</h2><h3>c</h3><h4>d</h4><h6>e</h6>", ["# a", "## b", "### c", "### d", "### e|"]],
+  ["headings of every level", "<h1>a</h1><h2>b</h2><h3>c</h3><h4>d</h4><h6>e</h6>", ["# a", "## b", "### c", "#### d", "###### e|"]],
   ["a list within a list", "<ul><li>a<ol><li>b</li><li>c<ul><li>d</li></ul></li></ol></li><li>e</li></ul>", ["- a", "  1. b", "  1. c", "    - d", "- e|"]],
   ["a list as it is written in a page", "<ul>\n  <li>a\n    <ul>\n      <li>b</li>\n    </ul>\n  </li>\n</ul>", ["- a", "  - b|"]],
   ["items that hold paragraphs", "<ol><li><p>a</p><p>more</p></li><li><p>b</p></li></ol>", ["1. a", "  more", "1. b|"]],
@@ -44,38 +43,39 @@ test.each<[string, string, string[]]>([
   ["a table, a paragraph for each row", "<table><tbody>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr><tr><td>c</td><td>d</td></tr></tbody></table>", ["a\\tb", "c\\td|"]],
   ["a table of paragraphs", "<table><tr><td><p>a</p></td><td><p>b</p></td></tr></table>", ["a", "b|"]],
   ["what it does not know, as paragraphs", "<custom-element>a</custom-element><p>b</p><figure><svg><text>no</text></svg><figcaption>c</figcaption></figure>", ["a", "b", "c|"]],
+  ["tasks", "<ul><li><input type=checkbox>a</li><li><label><input type=checkbox checked> b</label></li></ul>", ["[ ] a", "[x] b|"]],
   ["no controls", "<p>a<button>Copy</button><select><option>no</option></select><textarea>no</textarea></p><script>no()</script><style>no{}</style>", ["a|"]],
 ])("pasting brings %s", (_name, ...[html, lines]) => {
   expect(pasted(html)).toStrictEqual(lines);
 });
 
-const contentAfter = (html: string): unknown => {
-  const editor = editing(["x", "|"]);
-  paste(editor, { html });
-  return blockIn(editor, "b2")?.data.content;
-};
-
-test.each<[string, unknown]>([
-  ["<b>a</b>", { bold: true }],
-  ["<strong>a</strong>", { bold: true }],
-  ["<span style='font-weight: bold'>a</span>", { bold: true }],
-  ["<span style='font-weight: 700'>a</span>", { bold: true }],
-  ["<span style='font-weight: 400'>a</span>", {}],
-  ["<b style='font-weight:normal'>a</b>", {}],
-  ["<i>a</i>", { italic: true }],
-  ["<em>a</em>", { italic: true }],
-  ["<span style='font-style: italic'>a</span>", { italic: true }],
-  ["<code>a</code>", { code: true }],
-  ["<kbd>a</kbd>", { code: true }],
-  ["<samp>a</samp>", { code: true }],
-  ["<a href='https://a.test/b?c=d'>a</a>", { link: "https://a.test/b?c=d" }],
-  ["<a href='mailto:a@a.test'>a</a>", { link: "mailto:a@a.test" }],
-  ["<a href='javascript:alert(1)'>a</a>", {}],
-  ["<a href='/a'>a</a>", {}],
-  ["<a>a</a>", {}],
-  ["<u>a</u>", {}],
+test.each<[string, string[]]>([
+  ["<b>a</b>", ["bold"]],
+  ["<strong>a</strong>", ["bold"]],
+  ["<span style='font-weight: bold'>a</span>", ["bold"]],
+  ["<span style='font-weight: 700'>a</span>", ["bold"]],
+  ["<span style='font-weight: 400'>a</span>", []],
+  ["<b style='font-weight:normal'>a</b>", []],
+  ["<i>a</i>", ["italic"]],
+  ["<em>a</em>", ["italic"]],
+  ["<span style='font-style: italic'>a</span>", ["italic"]],
+  ["<code>a</code>", ["code"]],
+  ["<kbd>a</kbd>", ["code"]],
+  ["<samp>a</samp>", ["code"]],
+  ["<a href='https://a.test/b?c=d'>a</a>", ["https://a.test/b?c=d"]],
+  ["<a href='mailto:a@a.test'>a</a>", ["mailto:a@a.test"]],
+  ["<a href='javascript:alert(1)'>a</a>", []],
+  ["<a href='/a'>a</a>", []],
+  ["<a>a</a>", []],
+  ["<s>a</s>", ["strike"]],
+  ["<del>a</del>", ["strike"]],
+  ["<span style='text-decoration: line-through'>a</span>", ["strike"]],
+  ["<u>a</u>", []],
 ])("pasting %s keeps what the document can hold", (html, marks) => {
-  expect(contentAfter(`<p>${html}</p>`)).toStrictEqual([Object.assign({ text: "a" }, marks)]);
+  const editor = editing(["x", "|"]);
+  paste(editor, { html: `<p>${html}</p>` });
+
+  expect(spansOf(editor, 1)).toStrictEqual([["a", ...marks]]);
 });
 
 test("pasting text goes on in the block the cursor is in, and replaces what is selected", () => {
@@ -95,12 +95,12 @@ test("pasting on a divider replaces it, as deep as it was", () => {
   expect(page(editor)).toStrictEqual(["a", "  b|", "c"]);
 });
 
-test("pasting what holds no text changes nothing", async () => {
+test("pasting what holds no text changes nothing", () => {
   const editor = editing(["a|b|"]);
   paste(editor, { html: "<img src='https://a.test/i.png'>" });
 
   expect(page(editor)).toStrictEqual(["a|b|"]);
-  expect(await saved(editor)).toStrictEqual([]);
+  expect(editor.sent).toStrictEqual([]);
 });
 
 test("text becomes a paragraph for each line, spaces and all", () => {
@@ -125,15 +125,15 @@ test("pasting an address makes what is selected a link, or is one", () => {
   paste(selected, { text: "https://a.test" });
   paste(empty, { text: " https://a.test\n" });
 
-  expect(blockIn(selected, "b1")?.data.content).toStrictEqual([{ text: "a" }, { text: "b", link: "https://a.test" }]);
-  expect(blockIn(empty, "b1")?.data.content).toStrictEqual([{ text: "a" }, { text: "https://a.test", link: "https://a.test" }]);
+  expect(spansOf(selected, 0)).toStrictEqual([["a"], ["b", "https://a.test"]]);
+  expect(spansOf(empty, 0)).toStrictEqual([["a"], ["https://a.test", "https://a.test"]]);
 });
 
-test.each(["see https://a.test", "https://a.test and more", "https://a.test\nhttps://b.test", "javascript:alert(1)"])("%j is no address", (text) => {
+test.each(["see https://a.test", "https://a.test and more", "https://a.test\nhttps://b.test", "javascript:alert(1)", "#anchor"])("%j is no address", (text) => {
   const editor = editing(["a|b|"]);
   paste(editor, { text });
 
-  expect(JSON.stringify(editor.session.editor().doc)).not.toContain("link");
+  expect(JSON.stringify(editor.view.state.doc)).not.toContain("link");
 });
 
 test("pasting an address on a divider replaces it", () => {
@@ -144,7 +144,7 @@ test("pasting an address on a divider replaces it", () => {
   expect(page(editor)).toStrictEqual(["a", "https://a.test|"]);
 });
 
-const DOCUMENT = ["# a  b", "- c", "  1. d\\n e", "> f", "$ g\\n\\th", "---", "i"];
+const DOCUMENT = ["# a  b", "##### x", "[ ] t", "  [x] u", "::soon", "- c", "  1. d\\n e", "> f", "$ g\\n\\th", "---", "i"];
 
 test("what is copied from a document is pasted as it was, as new blocks", () => {
   const editor = editing([...DOCUMENT, "|"]);
@@ -154,7 +154,7 @@ test("what is copied from a document is pasted as it was, as new blocks", () => 
   paste(other, { html });
 
   expect(page(other).slice(0, DOCUMENT.length)).toStrictEqual(DOCUMENT);
-  expect(idsIn(other).join()).not.toMatch(/b[2-9]/u);
+  expect(idsIn(other).join()).not.toMatch(/\bb\d+\b/u);
 });
 
 test("what is copied from within a block is nested where it is pasted", () => {
@@ -182,15 +182,15 @@ test("some text of one block is pasted into another", () => {
 test.each([
   `<p data-pm-slice='1 1 ["heading",{"level":"<"}]'>a</p>`,
   `<p DATA-PM-SLICE='1 1 ["paragraph",{"id":"b1","depth":"x"}]'>a</p>`,
-  `<p data-agentpages-doc="blocks/b1" data-depth="x">a</p>`,
-  `<p data-agentpages-doc="blocks/b1" data-depth="-7">a</p>`,
-  `<li data-agentpages-doc="blocks/b1" data-depth="1e999" data-list="javascript">a</li>`,
-  `<h1 data-agentpages-doc="blocks/b1" id="b1">a</h1>`,
+  `<p data-block="b1" data-kind="paragraph" data-depth="x">a</p>`,
+  `<p data-block="b1" data-kind="made up" data-depth="-7">a</p>`,
+  `<li data-block="b1" data-depth="1e999" data-kind="javascript">a</li>`,
+  `<h1 data-block="b1" id="b1">a</h1>`,
 ])("what a page made up is pasted as text: %s", (html) => {
   const editor = editing(["x", "y|"]);
   paste(editor, { html });
 
-  expect(shown(editor)).toStrictEqual(["b1: x", "b2: ya"]);
+  expect([page(editor), idsIn(editor)]).toStrictEqual([["x", "ya|"], ["b1", "b2"]]);
 });
 
 test("a paste is undone at once", () => {

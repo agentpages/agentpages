@@ -34,6 +34,7 @@
   "dependencies": {
     "@agentpages/doc": "workspace:^",
     "@agentpages/mcp": "workspace:^",
+    "@agentpages/prose": "workspace:^",
     "@agentpages/protocol": "workspace:^",
     "@agentpages/server": "workspace:^",
     "@agentpages/sqlite": "workspace:^",
