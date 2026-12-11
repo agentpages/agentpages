@@ -7,8 +7,11 @@ import { ASSETS } from "./support/app.ts";
 import { clientOf, DOC_VIEW, newPlace, stopped, tokenOf } from "./support/cli.ts";
 import { ask } from "./support/sockets.ts";
 
-test("a command that listens says where, and how to connect an agent and a browser", async () => {
-  const { start } = await newPlace();
+test.each([
+  [true, "on"],
+  [false, "off. Install the browser, about 100 MB: pnpm exec playwright install --only-shell chromium"],
+])("a command that listens says where, how to connect an agent and a browser, and whether pictures are on: %s", async (browser, pictures) => {
+  const { start } = await newPlace(browser);
   const command = await start();
   const origin = `http://localhost:${command.port}`;
   const token = tokenOf(command);
@@ -16,6 +19,7 @@ test("a command that listens says where, and how to connect an agent and a brows
   expect(token).toMatch(/^[\w-]{43}$/u);
   expect(command.said()).toBe(`agentpages 0.1 on ${origin}
 Data: ${command.data}
+Pictures: ${pictures}
 
 Connect Claude Code:
   claude mcp add --transport http agentpages ${origin}/mcp --header "Authorization: Bearer ${token}"
@@ -71,4 +75,12 @@ test.each([
   const { port } = await start();
 
   await expect(ask({ port, path: `/assets/${name}` })).resolves.toStrictEqual({ status: 200, text });
+});
+
+test.each([true, false])("[RENDER-3] an agent can take pictures exactly when a browser runs on the computer: %s", async (browser) => {
+  const { start } = await newPlace(browser);
+  const client = await clientOf(await start());
+  const { tools } = await client.listTools();
+
+  expect(tools.some(({ name }) => name === "pages_render")).toBe(browser);
 });

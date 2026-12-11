@@ -63,6 +63,9 @@ export interface Http {
 export const httpLink: (http: Http) => ShellLink;
 
 // @public
+export const mountRender: (document: Document) => void;
+
+// @public
 export const mountShell: (document: Document) => void;
 
 // @public
@@ -77,6 +80,9 @@ export interface PageScreen extends Pick<PageInfo, "title" | "access"> {
     comments: CommentsScreen;
     signedIn: boolean;
 }
+
+// @public
+export const RENDER_SCHEME = "Render";
 
 // @public
 interface Screen_2 {

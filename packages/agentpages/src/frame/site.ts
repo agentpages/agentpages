@@ -6,12 +6,9 @@ import type { Opening } from "../open/page.js";
 import { IDS } from "../app/ids.js";
 import { framePolicy } from "./csp.js";
 import { pageOfOrigin } from "./origin.js";
-import type { Tickets } from "./ticket.js";
+import type { Addressing } from "./ticket.js";
 
-export interface FrameContext {
-  origin: string;
-  tickets: Tickets;
-  now: () => number;
+export interface FrameContext extends Addressing {
   openPage: Opening;
 }
 

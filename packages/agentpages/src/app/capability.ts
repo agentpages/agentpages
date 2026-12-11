@@ -1,4 +1,4 @@
-import type { HostCapability } from "@agentpages/protocol";
+import type { HostCapability, RenderLimits } from "@agentpages/protocol";
 
 /** What the Store of the server advertises. */
 export const CAPABILITY: Omit<HostCapability, "version"> = {
@@ -17,3 +17,6 @@ export const CAPABILITY: Omit<HostCapability, "version"> = {
   identity: {},
   files: { maxFileBytes: 10_485_760 },
 };
+
+/** Of a picture that is larger, a model sees a smaller copy. */
+export const RENDER_LIMITS: RenderLimits = { maxWidth: 1568, maxHeight: 1568, settleTimeoutMs: 10_000 };

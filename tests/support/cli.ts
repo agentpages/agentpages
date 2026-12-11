@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { onTestFinished, vi } from "vitest";
 import { agentAt } from "./agent.ts";
-import { ASSETS } from "./app.ts";
+import { ASSETS, startedProcess } from "./app.ts";
 import { freePort } from "./sockets.ts";
 
 type Signal = (name: "SIGINT" | "SIGTERM") => void;
@@ -27,12 +27,14 @@ interface Starting {
   args: string[];
   /** The version of Node. */
   node?: string;
+  /** Whether a browser is installed. */
+  browser?: boolean;
   /** Called each time it says something, with the way to signal it. */
   onSaid?: (signal: Signal) => void;
 }
 
 /** Runs the command and resolves once it said something or ended. */
-const running = ({ folder, args, node = "22.16.0", onSaid = () => {} }: Starting): Promise<Running> => {
+const running = ({ folder, args, node = "22.16.0", browser = false, onSaid = () => {} }: Starting): Promise<Running> => {
   const [out, said]: [string[], string[]] = [[], []];
   const stops = new Map<string, () => void>();
   const signal: Signal = (name) => stops.get(name)?.();
@@ -42,7 +44,7 @@ const running = ({ folder, args, node = "22.16.0", onSaid = () => {} }: Starting
       onSaid(signal);
       resolve(command);
     };
-    const exit = Promise.resolve().then(() => run(ran, pathToFileURL(`${folder}/`)));
+    const exit = Promise.resolve().then(() => run(ran, { assets: pathToFileURL(`${folder}/`), startBrowser: () => startedProcess(browser) }));
     const command: Running = { said: () => said.join(""), output: () => out.join(""), signal, exit };
     const ran: CliProcess = {
       versions: { node },
@@ -96,6 +98,7 @@ export const newFolder = (): string => {
   writeFileSync(join(folder, "shell.js"), ASSETS.shellJs);
   writeFileSync(join(folder, "shell.css"), ASSETS.shellCss);
   writeFileSync(join(folder, "signin.js"), ASSETS.signinJs);
+  writeFileSync(join(folder, "render.js"), ASSETS.renderJs);
   writeFileSync(join(folder, "view.html"), DOC_VIEW);
   onTestFinished(() => {
     rmSync(folder, { recursive: true });
@@ -108,15 +111,15 @@ export const stopped = ({ signal, exit }: Running): Promise<number> => {
   return exit;
 };
 
-/** A place for the command, which is stopped when the test is finished. */
-export const newPlace = async (): Promise<Place> => {
+/** A place for the command, on a computer with or without a browser. The command is stopped when the test is finished. */
+export const newPlace = async (browser = false): Promise<Place> => {
   const folder = newFolder();
   const port = await freePort();
   const data = join(folder, "data");
   return {
     folder,
     start: async (onSaid = () => {}) => {
-      const command = await running({ folder, args: ["--port", String(port), "--data", data], onSaid });
+      const command = await running({ folder, args: ["--port", String(port), "--data", data], onSaid, browser });
       onTestFinished(async () => {
         vi.useRealTimers();
         await stopped(command);

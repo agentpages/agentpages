@@ -14,6 +14,8 @@ pnpm build
 pnpm start
 ```
 
+`pnpm exec playwright install --only-shell chromium` before `pnpm start` lets the agent see its pages.
+
 It prints two lines to use once each: a `claude mcp add …` command that connects Claude Code, and a sign-in link to open in the browser. Then ask the agent: "Make a document on agentpages with a launch plan, and give me its link." Open the link and type while it works.
 
 `pnpm start --help` shows the flags. More in [packages/agentpages](packages/agentpages/README.md).

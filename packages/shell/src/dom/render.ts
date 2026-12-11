@@ -1,0 +1,30 @@
+import { httpLink } from "../link/http.js";
+import { readDeployment } from "./deployment.js";
+import { embedOn } from "./frame.js";
+import { maker } from "./make.js";
+
+/** The scheme of the `Authorization` header that carries the pass of a render. */
+export const RENDER_SCHEME = "Render";
+
+const nothing = (): void => {};
+
+/**
+ * Fills the document the server sent with one page, for a picture of it: the same frame as in the shell, with nothing
+ * around it. The element `deployment` holds the capability of the Store, the `url`, the `version` and the `src` of the page,
+ * and the `pass` that proves it is a render.
+ */
+export const mountRender = (document: Document): void => {
+  const { capability, held } = readDeployment(document);
+  const { origin } = document.location;
+  const url = String(held.url);
+  const authorized: typeof fetch = (address, init) => {
+    const headers = new Headers(init?.headers);
+    headers.set("authorization", `${RENDER_SCHEME} ${String(held.pass)}`);
+    return fetch(address, { ...init, headers });
+  };
+  const link = httpLink({ fetch: authorized, origin, session: undefined, timeoutMs: capability.limits.requestTimeoutMs, onReach: nothing, onSignedOut: nothing });
+  const make = maker(document);
+  const stage = make("main", {});
+  document.body.append(stage);
+  embedOn(make, { element: stage, link, url, capability })({ src: String(held.src), title: "Page", version: Number(held.version), permissions: {} }, nothing);
+};

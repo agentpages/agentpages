@@ -140,6 +140,9 @@ importers:
       '@agentpages/protocol':
         specifier: workspace:^
         version: link:../protocol
+      '@agentpages/renderer':
+        specifier: workspace:^
+        version: link:../renderer
       '@agentpages/server':
         specifier: workspace:^
         version: link:../server

@@ -1,0 +1,46 @@
+import { mountRender } from "@agentpages/shell";
+import { afterEach, beforeEach, expect, test } from "vitest";
+import { CAPABILITY, settle } from "../support/host.ts";
+import { SRC } from "../support/shell.ts";
+import { deploy, discard, find, FRAME_ORIGIN, frameView, prepare, serving, type Server } from "../support/shell-dom.ts";
+
+beforeEach(prepare);
+
+afterEach(discard);
+
+const RENDERED = { capability: CAPABILITY, url: "https://pages.test/p/page/secret", version: 3, src: SRC, pass: "the.pass" };
+
+const rendered = async (): Promise<Server> => {
+  deploy(RENDERED);
+  const server = serving();
+  mountRender(document);
+  await settle();
+  return server;
+};
+
+test("[RENDER-19] [RENDER-21] a render is the frame of the page, as the shell makes it, with no feature allowed and nothing around it", async () => {
+  await rendered();
+  const attributes = [...find("body > main > iframe").attributes].map(({ name, value }) => [name, value]);
+
+  expect(document.body.querySelectorAll("*")).toHaveLength(2);
+  expect(Object.fromEntries(attributes)).toStrictEqual({ title: "Page", src: SRC, sandbox: "allow-scripts allow-same-origin", referrerpolicy: "no-referrer" });
+});
+
+test("[RENDER-20] a render asks with its pass and with no session", async () => {
+  localStorage.setItem("agentpages.session", "a-session");
+  const { asked, authorizations } = await rendered();
+
+  expect(asked).toMatchObject([{ address: `${location.origin}/host`, body: { operation: "pages_heads", input: { url: RENDERED.url } } }]);
+  expect(authorizations).toStrictEqual(["Render the.pass"]);
+});
+
+test("a page in a render is served as in the shell, and what it asks goes with the pass", async () => {
+  const { asked, authorizations } = await rendered();
+  const { say, posted } = frameView();
+  say({ jsonrpc: "2.0", id: 1, method: "agentpages/identity/get", params: {} });
+  await settle();
+
+  expect(asked.at(-1)).toMatchObject({ address: `${location.origin}/view`, body: { method: "agentpages/identity/get", params: {}, url: RENDERED.url } });
+  expect(authorizations).toStrictEqual(["Render the.pass", "Render the.pass"]);
+  expect(posted).toMatchObject([[{ id: 1 }, FRAME_ORIGIN]]);
+});

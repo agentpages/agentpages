@@ -1,3 +1,4 @@
+import { type RenderProcess, runs } from "@agentpages/renderer";
 import type { Clock } from "@agentpages/storage";
 import { open } from "../app/open.js";
 import { readAssets } from "./assets.js";
@@ -12,17 +13,20 @@ const clock: Clock = { now: () => Date.now() };
 export interface Serving extends Omit<Flags, "help"> {
   /** The folder of the browser code. */
   assets: URL;
+  /** Starts the process of one picture of a page of an origin. */
+  startBrowser: (origin: string) => RenderProcess;
 }
 
 /** Serves what the data directory keeps, until the process is told to stop. */
-export const serve = async (process: CliProcess, { port, data, ...folders }: Serving): Promise<void> => {
+export const serve = async (process: CliProcess, { port, data, assets, startBrowser }: Serving): Promise<void> => {
   const { origin } = new URL(`http://localhost:${port}`);
   const logger = logTo(process.stdout);
-  const browser = readAssets(folders.assets);
+  const browser = readAssets(assets);
   const { secrets, storage } = openData(data, clock);
   try {
-    const app = await open({ storage, origin, secrets, clock, logger, ...browser });
-    await attend(app, { process, logger, port, origin, data, token: secrets.token });
+    const pictures = await runs(startBrowser(origin));
+    const app = await open({ storage, origin, secrets, clock, logger, ...browser, ...(pictures && { startBrowser: () => startBrowser(origin) }) });
+    await attend(app, { process, logger, port, origin, data, pictures, token: secrets.token });
   } finally {
     storage.close();
   }

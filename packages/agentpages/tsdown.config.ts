@@ -20,4 +20,5 @@ export default defineConfig([
   { ...base, platform: "node" },
   { ...asset, entry: "browser/shell.ts" },
   { ...asset, entry: "browser/signin.ts" },
+  { ...asset, entry: "browser/render.ts" },
 ]);

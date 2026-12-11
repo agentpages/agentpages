@@ -2,6 +2,8 @@ import type { Authenticator } from "../auth/authenticator.js";
 import { htmlResponse } from "../http/html.js";
 import { refusal } from "../http/refusal.js";
 import { routeIn, type Site } from "../http/site.js";
+import type { Passes } from "../render/pass.js";
+import { renderRoute } from "../render/page.js";
 import { type Assets, assetRoutes, shellPage } from "./documents.js";
 import { mcpAnswer } from "./mcp.js";
 import { type OperationsContext, operationsOf } from "./operations.js";
@@ -9,6 +11,7 @@ import { type OperationsContext, operationsOf } from "./operations.js";
 export interface MainContext extends Omit<OperationsContext, "visitorOf"> {
   assets: Assets;
   authenticator: Authenticator;
+  passes: Passes;
 }
 
 const policy = (origin: string): string =>
@@ -24,10 +27,10 @@ const policy = (origin: string): string =>
   ].join("; ");
 
 /** What the main origin serves: MCP for agents, and the shell and what it asks for browsers. */
-export const mainSite = ({ assets, authenticator, ...context }: MainContext): Site => {
+export const mainSite = ({ assets, authenticator, passes, ...context }: MainContext): Site => {
   const { origin, store } = context;
   const agentOf: Authenticator["agent"] = (request) => authenticator.agent(request);
-  const visitorOf: Authenticator["visitor"] = (request) => authenticator.visitor(request);
+  const visitorOf: Authenticator["visitor"] = async (request) => passes.presented(request)?.visitor ?? (await authenticator.visitor(request));
   const { open, host, view } = operationsOf({ ...context, visitorOf });
   return {
     headers: {
@@ -50,6 +53,7 @@ export const mainSite = ({ assets, authenticator, ...context }: MainContext): Si
           path: /^\/p\/[^/]+\/[^/]+$/u,
           answer: () => htmlResponse(shellPage(store.capability)),
         },
+        renderRoute({ ...context, passes }),
         ...assetRoutes(assets),
       ],
       { name: "other", answer: async (request) => (await authenticator.respond(request)) ?? refusal(404) },

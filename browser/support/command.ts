@@ -10,6 +10,8 @@ import { freePort } from "../../tests/support/sockets.ts";
 const BIN = fileURLToPath(new URL("../../packages/agentpages/bin/agentpages.js", import.meta.url));
 
 export interface Command extends Deployment {
+  /** The process. */
+  pid: number;
   /** The link that signs a browser in. */
   signin: string;
   /** The log since the command started, one JSON object a line. */
@@ -43,15 +45,15 @@ export const startCommand = async (name: string): Promise<Command> => {
   });
   const [signin, token = ""] = await printedBy(child);
   return {
+    pid: Number(child.pid),
     origin: `http://localhost:${port}`,
     signin: signin.trim(),
     token,
     log: () => logged,
     stop: async () => {
       const exit = once(child, "exit");
-      child.kill("SIGTERM");
-      await exit;
-      rmSync(data, { recursive: true });
+      if (child.kill("SIGTERM")) await exit;
+      rmSync(data, { recursive: true, force: true });
     },
   };
 };
