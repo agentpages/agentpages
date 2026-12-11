@@ -12,6 +12,8 @@ export interface DrawPorts {
   /** The element the drawing goes in, where a box to type a label in goes too. */
   within: HTMLElement;
   relabel: Relabel;
+  /** What every id of a drawing begins with: the drawing's own. */
+  scope: string;
 }
 
 const checked = <T>(read: { ok: T } | { errors: string[] }): T => {

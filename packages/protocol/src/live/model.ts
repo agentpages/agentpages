@@ -37,6 +37,8 @@ export type LiveVerdict<T> = { ok: true; value: T } | { ok: false; refusal: Live
 export interface LiveEdited {
   change: LiveChange | null;
   answer: unknown;
+  /** The files of the page that what the edit wrote shows. The Store refuses the edit when one of them is not there. */
+  files?: string[];
 }
 
 /**

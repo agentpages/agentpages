@@ -45,8 +45,8 @@ const revised = async (live: Live, [pending, op]: [Pending, Changing]): Promise<
   const now = await found(tx, { deps, sought: { scope, named: op, revision, models } });
   const outcome = await changed(live, [op, now]);
   if (!outcome.ok) return outcome;
-  const { change, answer } = outcome.value;
-  return ok({ ...pending, answer, ...(change && { edition: editionOf(now, { change, revision }) }) });
+  const { change, answer, files } = outcome.value;
+  return ok({ ...pending, answer, ...(files && { files }), ...(change && { edition: editionOf(now, { change, revision }) }) });
 };
 
 /** An op, with what it makes of its document when that is a live one. */

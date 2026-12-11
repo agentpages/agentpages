@@ -1,16 +1,23 @@
-import { type Label, labelsOf, type XmlChild, type XmlElement } from "@agentpages/prose";
+import { type Label, labelsOf, type XmlElement } from "@agentpages/prose";
 import { svgElement } from "./svg.js";
 
 /** Gives a label other words. */
 export type Relabel = (label: Label, words: string) => void;
 
-const elementOf = ({ name, attrs, children }: XmlElement): SVGElement => {
-  const element = svgElement(name, Object.fromEntries(attrs));
-  element.append(...children.map(built));
-  return element;
+/** An attribute with its ids, and the references to them, made those of one drawing alone: `prose` lets them lead nowhere else. */
+const scopedAttr = ([name, value]: [string, string], scope: string): [string, string] => {
+  if (name === "id") return [name, scope + value];
+  if (name === "href" || name === "xlink:href") return [name, value.replace("#", `#${scope}`)];
+  return [name, value.replaceAll(/url\(\s*(['"]?)#/giu, `url($1#${scope}`)];
 };
 
-const built = (child: XmlChild): Node => ("name" in child ? elementOf(child) : document.createTextNode(child.text));
+const elementOf = ({ name, attrs, children }: XmlElement, scope: string): SVGElement => {
+  const element = svgElement(name, Object.fromEntries(attrs.map((attr) => scopedAttr(attr, scope))));
+  const label = attrs.find(([key]) => key === "id")?.[1];
+  if (name === "text" && label !== undefined) element.dataset.label = label;
+  element.append(...children.map((child) => ("name" in child ? elementOf(child, scope) : document.createTextNode(child.text))));
+  return element;
+};
 
 const editorOf = (label: Label, { within, relabel }: { within: HTMLElement; relabel: Relabel }): HTMLInputElement => {
   const input = document.createElement("input");
@@ -45,18 +52,18 @@ const editLabel = (target: Element, { label, within, relabel }: { label: Label; 
 
 /**
  * Draws a drawing that `drawingOf` read, element by element, so that nothing in it is read as HTML. A person clicks the
- * words of a label to type others.
+ * words of a label to type others. Its ids begin with `scope`, so that they are those of no other drawing and nothing else on the page.
  */
-export const drawingFrom = (root: XmlElement, { within, relabel }: { within: HTMLElement; relabel: Relabel }): SVGElement => {
-  const svg = elementOf(root);
+export const drawingFrom = (root: XmlElement, { within, relabel, scope }: { within: HTMLElement; relabel: Relabel; scope: string }): SVGElement => {
+  const svg = elementOf(root, scope);
   const labels = new Map(labelsOf(root).map((label) => [label.id, label]));
   svg.addEventListener("click", (event) => {
-    const target = event.target instanceof Element ? event.target.closest("text[id]") : null;
-    const label = labels.get(target?.id ?? "");
+    const target = event.target instanceof SVGElement ? event.target.closest<SVGElement>("text[data-label]") : null;
+    const label = labels.get(target?.dataset.label ?? "");
     if (target === null || label === undefined) return;
     event.preventDefault();
     editLabel(target, { label, within, relabel });
   });
-  for (const text of svg.querySelectorAll("text[id]")) text.classList.toggle("label", labels.has(text.id));
+  for (const text of svg.querySelectorAll<SVGElement>("text[data-label]")) text.classList.toggle("label", labels.has(text.dataset.label ?? ""));
   return svg;
 };

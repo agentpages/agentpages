@@ -636,6 +636,7 @@ type DocView =
 - Code in the languages `chart`, `svg`, `csv`, `latex`, `mermaid` and `markdown` is a visual, which an editor shows drawn. An edit that makes or changes a visual that would not be drawn, or a picture without `alt`, is refused with the code `visual_invalid`, and its message says what is wrong and where. `[PROSE-27]`
 - A `chart` is a JSON object, then an empty line and its rows: comma-separated, a header first. The object has `mark` (`bar`, `line`, `area` or `point`), `x`, the column along the bottom, and `y`, the columns of numbers, and may have `title`, `stacked`, `range` (the lowest and highest number shown) and `file`, a CSV file of the page that holds the rows in their place. `[PROSE-28]`
 - An `svg` is one `<svg>` element of the elements and attributes that `@agentpages/prose` exports as `SVG_ELEMENTS` and `SVG_ATTRIBUTES`. An `href`, and a `url()` in any attribute, leads only to an `#id` in it. A `<text>` with an `id` that holds only words is a label. `[PROSE-29]`
+- An edit that makes or changes a picture, or a chart with a `file`, of a file the page does not have is refused with the code `file_none`, and its message names the file. `[PROSE-30]`
 - A table is read as a pipe table. A table without a header row has an empty one. A place that a merged cell takes is empty, and `<br>` ends a line of a cell, which holds paragraphs and lists. Before the table, its line has what a pipe table cannot say, in the words of `set`, as in `(col 2: width=120) (row 3 col 1: colspan=2, color=green)`. `[PROSE-23]`
 - `blocks` with the id of a table and `row`, `col` or both names a row, a column or a cell, counted from 1 and the header row first. A place that a merged cell takes names that cell. Rows and columns are inserted `before` or `after` one, as lines of a pipe table or plain lines, a line for each row; inserted at the `start` or `end` of a table they are rows, and of a cell they are words in it. A replace or delete of cells, rows or columns takes the hash of the table as `ifHash`, unless a cell is empty. `set` gives cells `align` and `color`, the columns of cells `width` in pixels, a table `header`, and a cell `colspan` and `rowspan`: more than 1 merges, and the words of all are in it, and 1 splits. `[PROSE-24]`
 - An insert goes `before` or `after` what its target names, or to the `start` or `end` inside it: the end of a heading is the end of its section, and that of an item or a quote the end of what it holds. `[PROSE-17]`
@@ -662,6 +663,7 @@ type DocView =
 | `bad_link` | `InvalidParams` | A link cannot have that address. |
 | `cell_none` | `Conflict` | The table has no such row or column. The message says how many it has. |
 | `visual_invalid` | `InvalidParams` | A visual would not be drawn. |
+| `file_none` | `Conflict` | The page has no such file. The message names it. |
 
 ## 6. Types
 

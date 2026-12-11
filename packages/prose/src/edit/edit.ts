@@ -6,7 +6,7 @@ import { changesFor } from "./changes.js";
 import { settled } from "./references.js";
 import { repaired } from "./tables/repair.js";
 import type { EditResult, Edits } from "./types.js";
-import { visualRefusal } from "./visuals.js";
+import { filesShown, visualRefusal } from "./visuals.js";
 
 const clashRefusal = ([first, second]: [number, number]): ProseRefusal => {
   const message = `Ops ${String(first)} and ${String(second)} change the same words or blocks. Make them one op, or send one after the other.`;
@@ -28,5 +28,5 @@ export const edit = (doc: Node, { ops, random }: Edits): EditResult => {
   if (broken !== undefined) return { refusal: broken };
   const notices = new Set([...changes.flatMap((change) => change.notices), ...settled(transform, doc)]);
   if (transform.doc.eq(doc)) notices.add("Nothing changed.");
-  return { transform, text: changeLines(doc, transform.doc), notices: [...notices] };
+  return { transform, text: changeLines(doc, transform.doc), notices: [...notices], files: filesShown(doc, transform.doc) };
 };

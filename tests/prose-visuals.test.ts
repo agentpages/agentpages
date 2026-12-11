@@ -33,6 +33,7 @@ test("[DOC-51] [PROSE-27] an agent's broken visual is refused with exact errors,
   const doc = written("text");
 
   expect(refused(doc, writing(fence("latex", String.raw`\frac{1}{2`)))).toMatchObject({ code: "visual_invalid", message: expect.stringContaining("1 { is never closed.") as unknown });
+  expect(refused(doc, writing(fence("latex", String.raw`x = \notacommand`)))).toMatchObject({ message: expect.stringContaining(String.raw`Undefined control sequence: \notacommand`) as unknown });
   expect(refused(doc, writing(fence("csv", "a,b\n1")))).toMatchObject({ message: expect.stringContaining("Line 2 has 1 values, the first 2.") as unknown });
   expect(refused(doc, writing(fence("mermaid", "A --> B")))).toMatchObject({ message: expect.stringContaining("names no kind of diagram") as unknown });
   expect(refused(doc, writing(fence("chart", '{"mark": "pie", "x": "a", "y": ["b"]}\n\na,b\nx,1')))).toMatchObject({ message: expect.stringContaining('`mark` is "pie": it is one of bar, line, area, point.') as unknown });

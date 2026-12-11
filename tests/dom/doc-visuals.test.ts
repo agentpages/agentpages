@@ -43,6 +43,9 @@ const desk = async (): Promise<Desk> => {
 
 const writing = atEnd;
 
+/** The id of a drawing's gradient, and how its rectangle and its copy name it. */
+const partsOf = (drawing: Element): (string | null | undefined)[] => [drawing.querySelector("linearGradient")?.id, drawing.querySelector("rect")?.getAttribute("fill"), drawing.querySelector("use")?.getAttribute("href")];
+
 const shown = ({ element }: Typist["opened"], selector: string): Element[] => [...element.querySelectorAll(selector)];
 
 const titlesIn = (person: Typist["opened"]): string[] => shown(person, ".chart .mark > title").map(({ textContent }) => textContent);
@@ -185,4 +188,16 @@ test("[DOC-44] a Markdown exhibit is shown with only the tags of Markdown, and l
   await agent(writing(fence("markdown", "# Hi")));
 
   expect(shown(person, ".drawn .exhibit")[0]?.innerHTML).toBe('<h1>Hi</h1><a>a</a><a href="https://example.com">b</a>');
+});
+
+test("[DOC-49] two drawings with the same ids each lead to their own parts, and to nothing else on the page", async () => {
+  const { person, agent } = await desk();
+  const svg = '<svg><defs><linearGradient id="g"/></defs><rect fill="url(#g)"/><use href="#g"/></svg>';
+  await agent(writing([fence("svg", svg), fence("svg", svg)].join("\n\n")));
+  const drawings = shown(person, ".drawn svg");
+  const [first, second] = drawings.map(partsOf);
+
+  expect(first).toStrictEqual([expect.stringMatching(/^drawing-\w+-g$/u), `url(#${String(first?.[0])})`, `#${String(first?.[0])}`]);
+  expect(second?.[0]).not.toBe(first?.[0]);
+  expect(second).toStrictEqual([second?.[0], `url(#${String(second?.[0])})`, `#${String(second?.[0])}`]);
 });

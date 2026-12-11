@@ -244,3 +244,17 @@ test("[PROSE-1] [PROSE-2] what an agent loads to make a document, the instructio
   expect(loaded).toHaveLength(3);
   expect(loaded.reduce((sum, bytes) => sum + bytes, String(agent.getInstructions()).length)).toBeLessThan(12_000);
 });
+
+const store = (id: string, opNumber: number): Call => ["files_put", { opId: op(opNumber), pageId: PAGE, id, name: id, mimeType: "text/csv", blob: "YQ==" }];
+
+test("[DOC-45] [DOC-47] [PROSE-30] a picture or a chart of a file that the page does not have is refused with the id of the file, and saved once it has it", async () => {
+  const server = await withDocument("start");
+  const picture = docEdit(3, { op: "insert", at: { root: true }, side: "end", content: { markdown: "![A dot](file:dot-png)" } });
+  const chart = docEdit(4, { op: "insert", at: { root: true }, side: "end", content: { markdown: '```chart\n{"mark": "line", "x": "Month", "y": ["Sales"], "file": "sales-csv"}\n```' } });
+
+  await expect(failureIn(server, picture)).resolves.toMatchObject({ error: "Conflict", code: "file_none", message: expect.stringContaining("no file `dot-png`") as unknown });
+  await expect(failureIn(server, chart)).resolves.toMatchObject({ message: expect.stringContaining("no file `sales-csv`") as unknown });
+  await inTurn([store("dot-png", 5), store("sales-csv", 6)], (call) => called(server, call));
+  await expect(called(server, picture)).resolves.toMatchObject({ revision: 2 });
+  await expect(called(server, chart)).resolves.toMatchObject({ revision: 3 });
+});

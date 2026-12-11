@@ -68,10 +68,10 @@ const editOf: LiveModel["edit"] = (document, asked) => {
   const was = documentIn(yjs);
   const result = edit(was, { ops: ops.value, random: randomIn(yjs, document) });
   if ("refusal" in result) return { ok: false, refusal: result.refusal };
-  const { transform, text, notices } = result;
+  const { transform, text, notices, files } = result;
   const change = recorded(yjs);
   writing(yjs, [document, () => { written(yjs, [was, transform.doc]); }]);
-  return { ok: true, value: { change: change([]), answer: { text, notices } } };
+  return { ok: true, value: { change: change([]), answer: { text, notices }, files } };
 };
 
 const restoreOf: LiveModel["restore"] = (document, earlier) => {
