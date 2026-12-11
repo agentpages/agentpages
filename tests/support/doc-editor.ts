@@ -92,7 +92,7 @@ export const mounted = (): Editor => {
 };
 
 /** The element a person types in. */
-export const box = ({ element }: Editor): HTMLElement => {
+export const box = ({ element }: Pick<Editor, "element">): HTMLElement => {
   const found = element.querySelector<HTMLElement>(".ProseMirror");
   if (found === null) throw new Error("There is no editor.");
   return found;
@@ -232,7 +232,7 @@ export const savedIn = (editor: Editor): string => {
 export const OK: Outcome<Commit> = { ok: true, value: { seq: 1, at: "2026-01-01T00:00:00Z", by: { kind: "agent" }, opId: "op", changes: [] } };
 
 /** Presses a key: `Enter`, `Shift-Tab`, `Ctrl-b`. Returns whether the editor did something about it. */
-export const press = (editor: Editor, name: string): boolean => {
+export const press = (editor: Pick<Editor, "element">, name: string): boolean => {
   const held = name.split("-");
   const key = held.pop();
   return !box(editor).dispatchEvent(

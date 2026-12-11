@@ -1,0 +1,129 @@
+import { connect, type State } from "@agentpages/client";
+import { docType } from "@agentpages/doc";
+import { type Link, serve } from "@agentpages/host";
+import { BODY, FRAGMENT, MAIN, MODEL, proseModel } from "@agentpages/prose";
+import { type Answer, fromBase64, PROTOCOL_VERSION, TOOL_SCHEMAS, type ViewRequest } from "@agentpages/protocol";
+import * as Y from "yjs";
+import { counter, type ManualTimers, manualTimers } from "./bridge.ts";
+import { failed } from "./host.ts";
+import { createLine, type Line, wire } from "./line.ts";
+import { ADVERTISED, call, declaring, HTML, inTurn, PAGE, publishing, resultOf, share, uuid, type World, world } from "./store.ts";
+
+const CAPABILITY = {
+  ...ADVERTISED,
+  limits: { ...ADVERTISED.limits, maxSchemaBytes: 100_000, syncIntervalMs: 1000 },
+  state: { maxDocumentBytes: 1024, maxUpdateBytes: 100_000, maxLiveBytes: 1_000_000, maxOpsPerCommit: 10, maxTreeDepth: 4, liveChanges: true, models: [MODEL] },
+};
+
+/**
+ * What the way from a person's host to the Store does. Nothing arrives while it is `down`, and no answer comes back while
+ * it is `deaf`. When it is `behind`, the Store no longer has the commits the person missed.
+ */
+export type Way = "up" | "down" | "deaf" | "behind";
+
+/** What a person opens the document with. */
+export interface Tools {
+  state: State;
+  timers: ManualTimers;
+  random: () => number;
+}
+
+export interface Person<T> {
+  opened: T;
+  way: Way;
+}
+
+export interface LiveDoc<T> {
+  target: World;
+  people: Person<T>[];
+  /** The document in the Store. Nothing when there is none. */
+  stored: () => Promise<Y.XmlFragment | undefined>;
+  /** Lets some time pass, and everything on its way arrive. */
+  pass: (ms: number) => Promise<void>;
+  /** Lets everyone's edits reach the Store, and everyone else. */
+  rest: () => Promise<void>;
+  /** What callbacks of a page threw. */
+  reported: unknown[];
+}
+
+interface Setting {
+  target: World;
+  url: string;
+  line: Line;
+  timers: ManualTimers;
+  clock: { now: () => number };
+  random: () => number;
+  reported: unknown[];
+}
+
+const docPage = async (): Promise<Pick<Setting, "target" | "url">> => {
+  const target = world({ ports: { models: new Map([[MODEL, proseModel]]) }, config: { capability: CAPABILITY } });
+  const { typeId, ...type } = docType(HTML);
+  await call(target, ["types_publish", { ...declaring(typeId, 8), ...type }]);
+  await call(target, ["pages_publish", { ...publishing({ page: 1, baseVersion: 0, op: 1 }), content: { kind: "type", typeId, typeVersion: 1 } }]);
+  return { target, url: await share(target) };
+};
+
+/** Sends a request of a person's over their way to the Store. */
+const over = async ({ way }: Pick<Person<unknown>, "way">, { method, ask }: { method?: string; ask: () => Promise<Answer> }): Promise<Answer> => {
+  if (way === "down") return failed("Unavailable");
+  if (way === "behind" && method === "agentpages/state/commits") return failed("ResyncRequired");
+  const answer = await ask();
+  return way === "deaf" ? failed("Unavailable") : answer;
+};
+
+const linkOf = ({ target, line }: Setting, { key, travel }: { key: number; travel: Pick<Person<unknown>, "way"> }): Link => {
+  const principal = { kind: "viewer", subject: `viewer-${key}` } as const;
+  return {
+    host: (request) => over(travel, { ask: () => line.ask(() => target.host({ ...request, principal })) }),
+    view: (request: ViewRequest) => over(travel, { method: request.method, ask: () => line.ask(() => target.view({ ...request, principal })) }),
+  };
+};
+
+const join = async <T>(setting: Setting, { key, open }: { key: number; open: (tools: Tools) => T }): Promise<Person<T>> => {
+  const { url, timers, random, clock } = setting;
+  const travel: Pick<Person<T>, "way"> = { way: "up" };
+  const [near, far] = wire();
+  const capability = { version: PROTOCOL_VERSION, ...CAPABILITY };
+  serve({ url, version: 1, capability, link: linkOf(setting, { key, travel }), on: () => {}, intervalMs: 100 }, { port: far, timers, id: counter(`host-${key}-`) });
+  const opIds = counter();
+  const report = (error: unknown): void => { setting.reported.push(error); };
+  const { state } = await connect({ timers, random, clock, port: near, opId: () => uuid(1000 * (key + 1) + opIds()), report });
+  if (state === undefined) throw new Error("The client has no state.");
+  return Object.assign(travel, { opened: open({ state, timers, random }) });
+};
+
+const storedIn = async (target: World): Promise<Y.XmlFragment | undefined> => {
+  const answer = await call(target, ["state_get", { pageId: PAGE, scope: "page", collection: BODY, id: MAIN }]);
+  const { state } = resultOf(TOOL_SCHEMAS.state_get.result, answer);
+  if (state === undefined) return undefined;
+  const doc = new Y.Doc();
+  Y.applyUpdate(doc, fromBase64(state));
+  return doc.getXmlFragment(FRAGMENT);
+};
+
+export interface Company<T> {
+  people: number;
+  random: () => number;
+  open: (tools: Tools) => T;
+}
+
+/** A document page in a real Store, open in the hosts of some people. */
+export const liveDoc = async <T>({ people, random, open }: Company<T>): Promise<LiveDoc<T>> => {
+  const time = { now: 1_000_000 };
+  const setting: Setting = { ...(await docPage()), line: createLine(), timers: manualTimers(), clock: { now: () => time.now }, random, reported: [] };
+  const joined = await inTurn(Array.from({ length: people }, (_each, key) => key), (key) => join(setting, { key, open }));
+  const pass = async (ms: number): Promise<void> => {
+    await setting.line.quiet();
+    time.now += ms;
+    setting.target.driver.advance(ms);
+    setting.timers.advance(ms);
+    await setting.line.quiet();
+  };
+  const rest = async (): Promise<void> => {
+    joined.forEach((person) => { person.way = "up"; });
+    await inTurn(Array.from({ length: 12 }, () => 1100), pass);
+  };
+  await rest();
+  return { target: setting.target, people: joined, stored: () => storedIn(setting.target), pass, rest, reported: setting.reported };
+};
