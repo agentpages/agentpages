@@ -1,17 +1,11 @@
-import { CHIPS } from "@agentpages/prose";
-import type { Mark, Node } from "prosemirror-model";
+import { type Chip, chipsIn } from "@agentpages/prose";
+import type { Node } from "prosemirror-model";
 import { type EditorState, Plugin, PluginKey, type Transaction } from "prosemirror-state";
 import { Decoration, DecorationSet, type EditorView } from "prosemirror-view";
 import type { Names, Shelf } from "../../shelf/shelf.js";
 import { createFloating, type Floating, onOutside } from "../menus/floating.js";
 import { labelOf } from "./labels.js";
 import { menuOf } from "./menu.js";
-
-/** A chip in a document: its mark, and where its letter is. */
-export interface Chip {
-  mark: Mark;
-  from: number;
-}
 
 interface Chips {
   decorations: DecorationSet;
@@ -28,17 +22,6 @@ export interface ChipSetup {
 }
 
 const chipsKey: PluginKey<Chips> = new PluginKey("chips");
-
-const markOf = (node: Node): Mark | undefined => node.marks.find(({ type }) => CHIPS.some((name) => name === type.name));
-
-const chipsIn = (doc: Node): Chip[] => {
-  const all: Chip[] = [];
-  doc.descendants((node, from) => {
-    const mark = markOf(node);
-    if (mark !== undefined) all.push(...Array.from(node.textContent, (_, at) => ({ mark, from: from + at })));
-  });
-  return all;
-};
 
 /** The chip at a place, or right before it. */
 const chipAt = (doc: Node, pos: number): Chip | undefined => chipsIn(doc).find(({ from }) => from === pos || from === pos - 1);

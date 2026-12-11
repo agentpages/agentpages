@@ -1,28 +1,11 @@
 import type { DocNames } from "@agentpages/protocol";
 import type { Attrs, Mark, Node } from "prosemirror-model";
 import type { Transform } from "prosemirror-transform";
-import { withoutAtoms } from "../model/places.js";
-import { CHIPS, schema } from "../model/schema.js";
-
-/** A chip in a document. */
-interface Chip {
-  mark: Mark;
-  /** The marks of its letter. */
-  marks: readonly Mark[];
-  from: number;
-}
+import { chipsIn, withoutAtoms } from "../model/places.js";
+import { schema } from "../model/schema.js";
 
 /** What a chip that was written points to: the same, other ids for the names it has, or nothing that exists. */
 type Settled = Attrs | string;
-
-const chipsIn = (doc: Node): Chip[] => {
-  const all: Chip[] = [];
-  doc.descendants((node, from) => {
-    const mark = node.marks.find(({ type }) => CHIPS.some((name) => name === type.name));
-    if (mark !== undefined) all.push(...Array.from(node.textContent, (_, at) => ({ mark, marks: node.marks, from: from + at })));
-  });
-  return all;
-};
 
 const keyOf = ({ type, attrs }: Mark): string => JSON.stringify([type.name, attrs]);
 

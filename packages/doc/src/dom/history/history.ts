@@ -94,11 +94,11 @@ const toggle = (panel: Panel): void => {
 /** A button that opens the versions of the tab that is open, beside the editor. */
 export const createHistory = (editor: HTMLElement, setup: HistorySetup): History => {
   const [list, preview] = [make("ol", { attributes: { class: "versions" } }), make("div", { attributes: { class: "preview" } })];
-  const aside = make("aside", { attributes: { class: "history", "aria-label": "Batch history", hidden: "" }, children: [make("h2", { children: ["Batch history"] }), list, preview] });
+  const aside = make("aside", { attributes: { class: "history", "aria-label": "Version history", hidden: "" }, children: [make("h2", { children: ["Version history"] }), list, preview] });
   const panel: Panel = { ...setup, aside, list, preview, latest: 0 };
   const closing = iconButton({ label: "Close history", sign: "×", act: () => { close(panel); } });
   aside.prepend(closing);
-  const button = iconButton({ label: "Batch history", sign: "↺", act: () => { toggle(panel); } });
+  const button = iconButton({ label: "Version history", sign: "↺", act: () => { toggle(panel); } });
   button.className = "history-button";
   button.removeAttribute("tabindex");
   editor.after(button, aside);

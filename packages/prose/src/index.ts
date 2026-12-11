@@ -5,7 +5,7 @@ export { parseMarkdown, type Written } from "./markdown/parse.js";
 export { printMarkdown } from "./markdown/print.js";
 export { hashOf } from "./model/hash.js";
 export { freshId, repairIds } from "./model/ids.js";
-export { blocksOf, endOf } from "./model/places.js";
+export { blocksOf, type Chip, chipsIn, endOf } from "./model/places.js";
 export { BODY, FRAGMENT, LOOK, MAIN } from "./model/names.js";
 export type { ProseRefusal, RefusalCode } from "./model/refusal.js";
 export { ATOM_LETTER, type BlockName, type ChipName, CHIPS, DAY_PATTERN, KINDS, type Kind, LINK_PATTERN, type MarkName, schema } from "./model/schema.js";

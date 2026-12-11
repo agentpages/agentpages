@@ -13,6 +13,7 @@ import { DocView } from '@agentpages/protocol';
 import { ErrorName } from '@agentpages/protocol';
 import { LiveModel } from '@agentpages/protocol';
 import { MAIN } from '@agentpages/protocol';
+import { Mark } from 'prosemirror-model';
 import { Node as Node_2 } from 'prosemirror-model';
 import { Schema } from 'prosemirror-model';
 import { Transform } from 'prosemirror-transform';
@@ -43,10 +44,23 @@ export const blocksOf: (doc: Node_2) => Block[];
 export { BODY }
 
 // @public
+export interface Chip {
+    // (undocumented)
+    from: number;
+    // (undocumented)
+    mark: Mark;
+    // (undocumented)
+    marks: readonly Mark[];
+}
+
+// @public
 export type ChipName = "date" | "mention" | "pick" | "tab";
 
 // @public (undocumented)
 export const CHIPS: readonly ChipName[];
+
+// @public
+export const chipsIn: (doc: Node_2) => Chip[];
 
 // @public
 export const COLUMN_WIDTHS: readonly [40, 1200];

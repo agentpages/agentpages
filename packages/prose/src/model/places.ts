@@ -1,5 +1,5 @@
 import type { Attrs, Mark, Node } from "prosemirror-model";
-import { ATOMS, type Kind, schema } from "./schema.js";
+import { ATOMS, CHIPS, type Kind, schema } from "./schema.js";
 
 /** A block, and the position right before it. */
 export interface Block {
@@ -107,3 +107,20 @@ export const withoutAtoms = (marks: readonly Mark[]): Mark[] => marks.filter((ma
 export const lettersOf = (text: string, marks: readonly Mark[]): Node[] => (text === "" ? [] : [schema.text(text, marks)]);
 
 export const withAttrs = (node: Node, attrs: Attrs): Node => node.type.create({ ...node.attrs, ...attrs }, node.content);
+
+/** A chip in a document: the letter at `from`, its mark, and every mark of its letter. */
+export interface Chip {
+  mark: Mark;
+  marks: readonly Mark[];
+  from: number;
+}
+
+/** Every chip of a document, a letter each. */
+export const chipsIn = (doc: Node): Chip[] => {
+  const all: Chip[] = [];
+  doc.descendants((node, from) => {
+    const mark = node.marks.find(({ type }) => CHIPS.some((name) => name === type.name));
+    if (mark !== undefined) all.push(...Array.from(node.textContent, (_, at) => ({ mark, marks: node.marks, from: from + at })));
+  });
+  return all;
+};

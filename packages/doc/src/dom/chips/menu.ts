@@ -1,10 +1,10 @@
-import { DAY_PATTERN, freshId } from "@agentpages/prose";
+import { type Chip, DAY_PATTERN, freshId } from "@agentpages/prose";
 import { DOC_COLORS, type DocEnum, type DocOption, ENUMS } from "@agentpages/protocol";
 import type { Attrs } from "prosemirror-model";
 import type { EditorView } from "prosemirror-view";
 import type { Shelf } from "../../shelf/shelf.js";
 import { lineButton, make, press } from "../menus/make.js";
-import type { Chip, ChipSetup } from "./chips.js";
+import type { ChipSetup } from "./chips.js";
 
 interface Menu extends ChipSetup {
   view: EditorView;
