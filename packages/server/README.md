@@ -60,7 +60,7 @@ A storage that fails, or a rate limiter whose promise rejects, makes the answer 
 
 A commit folds each live document it changes, lets the model change it, and saves what the model returns. Every revision is two rows under its scope that are never deleted but with the page: `h/`, who made it and when and how its document is kept, and `b/`, the bytes of the update it brought, or of the whole state when the revision is a checkpoint. A revision is a checkpoint when it creates the document, and once 255 updates follow the last one, so a fold is one scan of at most 256 rows. A deleted document has its first row and no second, and is made again with another `session`.
 
-`edit` and `read` of a `Store` are the ground of the tools that edit documents. An edit takes the same path as a commit, as an op whose update the model makes: inside the Store, `edited` in `src/live/edit.ts` runs it in the transaction of any request, and `shown` in `src/live/read.ts` reads.
+`doc_edit` and `doc_read` name a tab, whose text is the document of `body` with its id. They read the tabs, the lists of choices and the people of the page in the same transaction, and give the model those names with the ops or the view, so chips are written and read under the names there are now. `me` is the viewer that the owner of the page is on it. `edit` and `read` of a `Store` are the ground of the tools that edit documents. An edit takes the same path as a commit, as an op whose update the model makes: inside the Store, `edited` in `src/live/edit.ts` runs it in the transaction of any request, and `shown` in `src/live/read.ts` reads.
 
 ## Files
 

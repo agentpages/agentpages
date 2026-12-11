@@ -193,7 +193,7 @@ const markersOf = (element: HTMLElement): string[] =>
 
 test("the items of a list have a marker for each depth, and count on their own at each", () => {
   const { element } = editing(["1. a", "  1. b", "    1. c", "      1. d", "- e", "  - f", "    - g", "      - h"]);
-  const items = [...element.querySelectorAll("li")].map((item) => getComputedStyle(item));
+  const items = [...element.querySelectorAll(".ProseMirror li")].map((item) => getComputedStyle(item));
 
   expect(markersOf(element)).toStrictEqual([
     'counter(at0, decimal) "."', 'counter(at1, lower-alpha) "."', 'counter(at2, lower-roman) "."', 'counter(at3, decimal) "."', '"•"', '"◦"', '"▪"', '"•"',
@@ -207,5 +207,5 @@ test("a list counts from the number it starts at", async () => {
   await type(editor, "7. ");
 
   expect(attrsOf(editor, 1).start).toBe(7);
-  expect(editor.element.querySelectorAll("li")[1]?.style.counterReset).toBe("at1 6 at2 0");
+  expect(editor.element.querySelectorAll<HTMLElement>(".ProseMirror li")[1]?.style.counterReset).toBe("at1 6 at2 0");
 });

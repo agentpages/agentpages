@@ -1,7 +1,7 @@
 import { mountDocView } from "@agentpages/doc";
 import { type HostCapability, UI_INITIALIZE } from "@agentpages/protocol";
 import { expect, onTestFinished, test } from "vitest";
-import { answerNothing, type Bench, bench, CAPABILITY, COMMIT, initialized, later, SYNC_MS } from "../support/client.ts";
+import { type Bench, bench, CAPABILITY, COMMIT, COMMITS, initialized, later, LIST, SYNC_MS } from "../support/client.ts";
 
 interface View extends Bench {
   element: HTMLElement;
@@ -27,11 +27,20 @@ const loaded = async (capability: HostCapability): Promise<View> => {
   return view;
 };
 
+const NOTHING: Record<string, unknown> = { [LIST]: { documents: [], seq: 0 }, [COMMITS]: { commits: [], seq: 0 }, "agentpages/state/get": { document: null }, "agentpages/identity/get": { viewer: null } };
+
+/** Answers what a view asks as it opens, its text, the collections beside it and who reads, until it read its text. */
+const answerOpening = async (host: Bench["host"]): Promise<void> => {
+  const heard = await host.next();
+  await host.reply(heard, { result: NOTHING[String(heard.method)] });
+  if (heard.method !== "agentpages/state/get") await answerOpening(host);
+};
+
 const FAILED = '<p role="alert">This document could not be opened. Reload the page to try again.</p>';
 
 test("a view connects to its host, shows the page and saves what is done to it", async () => {
   const { element, host, timers } = await loaded(CAPABILITY);
-  await answerNothing(host);
+  await answerOpening(host);
   await host.unread();
   const box = element.querySelector(".ProseMirror");
   box?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));

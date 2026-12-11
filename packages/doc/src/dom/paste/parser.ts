@@ -1,4 +1,4 @@
-import { type Kind, KINDS, LINK_PATTERN } from "@agentpages/prose";
+import { DAY_PATTERN, type Kind, KINDS, LINK_PATTERN } from "@agentpages/prose";
 import { DOC_ALIGNS, DOC_COLORS } from "@agentpages/protocol";
 import { type Attrs, DOMParser, type TagParseRule } from "prosemirror-model";
 import { TABLE_RULES } from "../tables/paste.js";
@@ -106,4 +106,8 @@ export const clipboardParser: DOMParser = new DOMParser(schema, [
   { tag: "mark", mark: "highlight", getAttrs: ({ dataset }) => ({ color: colorIn(dataset.color) ?? "yellow" }) },
   { tag: "span[data-color]", mark: "color", getAttrs: ({ dataset }) => colorIn(dataset.color) !== undefined && { color: dataset.color } },
   { tag: "sup[data-note]", mark: "footnote", getAttrs: ({ dataset }) => ({ note: dataset.note }) },
+  { tag: "span[data-chip=date]", mark: "date", getAttrs: ({ dataset }) => DAY_PATTERN.test(String(dataset.day)) && { day: dataset.day } },
+  { tag: "span[data-chip=mention]", mark: "mention", getAttrs: ({ dataset }) => ({ id: String(dataset.id) }) },
+  { tag: "span[data-chip=pick]", mark: "pick", getAttrs: ({ dataset }) => ({ enum: String(dataset.enum), option: String(dataset.option) }) },
+  { tag: "span[data-chip=tab]", mark: "tab", getAttrs: ({ dataset }) => ({ tab: String(dataset.tab) }) },
 ]);

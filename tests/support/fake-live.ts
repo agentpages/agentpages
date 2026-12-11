@@ -20,7 +20,14 @@ const refusing = (): never => {
   throw new Error("An editor only uses its live document.");
 };
 
-const stateWith = (live: LiveHandle): State => ({ get: refusing, list: refusing, commit: refusing, watchUnsent: refusing, follow: refusing, live: () => live });
+/** Collections beside the text, which hold nothing. */
+const nothingBeside: State["follow"] = (_following, to) => {
+  to.reset([]);
+  to.current(true);
+  return () => {};
+};
+
+const stateWith = (live: LiveHandle): State => ({ get: refusing, list: refusing, commit: refusing, watchUnsent: refusing, follow: nothingBeside, live: () => live });
 
 export const fakeLive = (): FakeLive => {
   const [sent, followers]: [Sent[], LiveFollower[]] = [[], []];

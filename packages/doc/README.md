@@ -10,16 +10,16 @@ import { docType } from "@agentpages/doc";
 const { typeId, title, description, instructions, collections, exports, content } = docType(html);
 ```
 
-`docType(html)` is the input of `types_publish` without its `opId` and `baseVersion`. A page of the type has one live collection, `body`, under the model of [@agentpages/prose](../prose/README.md). Its one document, `main`, is the text of the page.
+`docType(html)` is the input of `types_publish` without its `opId` and `baseVersion`. A page of the type has one live collection, `body`, under the model of [@agentpages/prose](../prose/README.md), with a document for each tab. Beside it, `tabs`, `enums` and `people` hold the tabs, the lists of choices of dropdowns, and the names of those who opened the page.
 
 ## The session
 
 ```ts
-const session = createDocSession({ state, timers });
+const session = createDocSession({ state, timers }, "main");
 const stop = session.watch((body, status) => show(body, status));
 ```
 
-`createDocSession` keeps a [Yjs](https://yjs.dev) document equal to the Store's, and saves every change made in it. It has no DOM. `body` is the fragment that holds the blocks; it is null until the document was read, and another one after each time it was read again.
+`createDocSession` keeps a [Yjs](https://yjs.dev) document of one tab equal to the Store's, and saves every change made in it. It has no DOM. `body` is the fragment that holds the blocks; it is null until the document was read, and another one after each time it was read again.
 
 - **Saving.** Changes are gathered for 250 ms and saved one update at a time: what is made meanwhile is merged into the next. `flush()` saves at once.
 - **Reading again.** After a resync, a delete, or a save that does not fit, the copy is made anew from what the Store has and what it does not have yet. Where that can no longer be merged, the blocks it was typed in are put back as blocks of their own.
@@ -29,10 +29,10 @@ const stop = session.watch((body, status) => show(body, status));
 ## The editor
 
 ```ts
-const editor = mountDocEditor(element, { state, timers, random, openLink });
+const editor = mountDocEditor(element, { state, timers, random, openLink, identity });
 ```
 
-`mountDocEditor` makes a session and fills an element with a [ProseMirror](https://prosemirror.net) editor of it and a status line. `mountDocView` does so once the [client](../client/README.md) is connected. The build puts that, with [view.css](browser/view.css) and [menus.css](browser/menus.css), into the one file `@agentpages/doc/view.html`, the `html` of `docType`. It loads nothing and runs under the default policy of MCP Apps.
+`mountDocEditor` makes a session of the open tab and fills an element with a [ProseMirror](https://prosemirror.net) editor of it, the tabs, a status line and the versions. `mountDocView` does so once the [client](../client/README.md) is connected. The build puts that, with [view.css](browser/view.css), [menus.css](browser/menus.css), [tables.css](browser/tables.css) and [beside.css](browser/beside.css), into the one file `@agentpages/doc/view.html`, the `html` of `docType`. It loads nothing and runs under the default policy of MCP Apps.
 
 - **Keys.** Tab and Shift-Tab put items into others and take them out. Enter on an empty item, or after an empty line at the end of code, leaves it. Backspace at the start of a block makes it a paragraph. Mod-Enter ticks a task. Mod-Alt-1 to 6 make headings, and Mod-Shift-7, 8 and 9 lists. Mod-U underlines, Mod-Shift-H highlights, Mod-K links, Mod-Shift-L, E and R align, Shift-Alt-Up and Down move blocks, Mod-D duplicates them. Mod-/ opens the menu of a block and Alt-F10 the bubble. Escape leaves the editor, so that Tab goes on.
 - **Markdown.** `#` to `######`, `-`, `1.`, `[ ]` and `>` with a space, three backticks and three dashes, at the start of a paragraph; signs around words; an address before a space. Backspace right after takes a block back.
@@ -42,4 +42,7 @@ const editor = mountDocEditor(element, { state, timers, random, openLink });
 - **Links.** A link out of the document opens through `openLink`, which the host may not have. A link to a heading goes to it.
 - **Tables.** [tables](src/dom/tables) shows a table in a box that scrolls sideways, with the widths of its columns. Tab and Shift-Tab go from cell to cell, and Tab in the last one adds a row. A selection across cells selects the cells, as [prosemirror-tables](https://github.com/ProseMirror/prosemirror-tables) does, without the repair it makes of tables: the Store makes that. Grips above the column and before the row of the caret open their menus; bars at the edges add a column or a row; a border is dragged to make a column wider.
 - **Lists.** Blocks are siblings on the screen, so [depths.ts](src/dom/depths.ts) makes the CSS that indents and counts them.
+- **Tabs.** [shelf](src/shelf) follows `tabs`, `enums` and `people`, and puts the reader's own name in `people`. [tabs](src/dom/tabs) lists the tabs beside the text, or above it on a phone, after it in the order of keys: a tab is added, renamed by a double click, dragged, moved and nested from its menu, and deleted with a while to undo it. Its text stays in `body`, so undo brings it back whole. Another tab is another session.
+- **Chips.** [chips](src/dom/chips) shows each chip under the names there are now, with decorations, and opens a menu when one is pressed: a day to pick, people, the choices of the list and their names and colours, or the tab to open. The slash menu inserts them.
+- **Versions.** [history](src/dom/history) lists the revisions of the open tab, one version for each run of one author with no ten minutes between, shows the tab as one left it, and restores it with `ifRevision`, so a tab that changed since is not overwritten.
 - **Writing together.** [live](src/dom/live) is what the editor adds to [y-tiptap](https://www.npmjs.com/package/@tiptap/y-tiptap): ids for new blocks, one `XmlText` in each, the caret's place, and what undo leaves alone. A block that the editor does not know is left as it is, and pauses the typing.

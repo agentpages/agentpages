@@ -5,12 +5,12 @@ import type { DocStatus } from "../session/types.js";
 import { caretIn, placeCaret } from "./caret.js";
 import { isForeign, openState } from "./live/live.js";
 import type { Look } from "./menus/look.js";
-import { type Behavior, pluginsOf } from "./plugins.js";
+import { type Abilities, pluginsOf } from "./plugins.js";
 import { schema } from "./schema/schema.js";
 import type { StatusLine } from "./status.js";
 
 /** An editor and what it shows. */
-export interface Editor extends Behavior {
+export interface Editor extends Abilities {
   view: EditorView;
   line: StatusLine;
   look: Look;
@@ -44,6 +44,12 @@ const open = (editor: Editor, body: Y.XmlFragment): void => {
   editor.body = body;
   view.updateState(openState(body, { random, emptied, plugins: [...pluginsOf(editor, view.state), telling] }));
   view.dispatch(placeCaret(view.state, caret));
+};
+
+/** Shows nothing, until the document of another tab is read. */
+export const unshown = (editor: Editor): void => {
+  editor.body = null;
+  editor.view.updateState(blank());
 };
 
 /** Shows a document as it is now. */

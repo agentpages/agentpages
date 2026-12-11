@@ -20,6 +20,10 @@ export interface Doc {
   text: () => Promise<string>;
   /** Edits the document as an agent does, and returns the lines of what changed. */
   edit: (...ops: unknown[]) => Promise<string>;
+  /** Reads the document as an agent does: a view of a tab, or of `main`. */
+  view: (view: unknown, tab?: string) => Promise<string>;
+  /** Changes documents beside the text, such as tabs and lists of choices, in one commit. */
+  commit: (...ops: unknown[]) => Promise<void>;
 }
 
 type Call = <T>(schema: Schema<T>, request: [string, Record<string, unknown>]) => Promise<T>;
@@ -55,6 +59,10 @@ const docAt = (call: Call, { pageId, url }: Pick<Doc, "pageId" | "url">): Doc =>
       await call(TOOL_SCHEMAS.state_commit.result, ["state_commit", { pageId, scope: "page", opId: randomUUID(), ops: [{ op: "merge", ...MAIN_TEXT, update }] }]);
     },
     threads: async () => (await call(TOOL_SCHEMAS.comments_list.result, ["comments_list", { pageId }])).threads,
+    view: async (view, tab) => (await call(TOOL_SCHEMAS.doc_read.result, ["doc_read", { pageId, view, ...(tab === undefined ? {} : { tab }) }])).text,
+    commit: async (...ops) => {
+      await call(TOOL_SCHEMAS.state_commit.result, ["state_commit", { pageId, scope: "page", opId: randomUUID(), ops }]);
+    },
     edit: async (...ops) => (await call(TOOL_SCHEMAS.doc_edit.result, ["doc_edit", { opId: randomUUID(), pageId, ops }])).text,
     text: async () => {
       const { text } = await call(TOOL_SCHEMAS.doc_read.result, ["doc_read", { pageId, view: { kind: "document" } }]);

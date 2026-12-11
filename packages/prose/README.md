@@ -5,8 +5,8 @@ The document model of [agentpages](../../README.md): functions on a plain [Prose
 ```ts
 import { edit, read, repairIds, schema } from "@agentpages/prose";
 
-read(doc, { kind: "outline" });
-const result = edit(doc, { ops: [{ op: "replace", target: { find: "Friday" }, content: { text: "Monday" } }], random: Math.random });
+read(doc, { view: { kind: "outline" }, names });
+const result = edit(doc, { ops: [{ op: "replace", target: { find: "Friday" }, content: { text: "Monday" } }], random: Math.random, names });
 if ("transform" in result) save(result.transform, result.text, result.notices);
 else refuse(result.refusal);
 ```
@@ -29,13 +29,18 @@ else refuse(result.refusal);
 | Footnote | `[^k3f9a]` and `[^k3f9a]: …`, named by the id of the note's block |
 | Table of contents | `::toc` |
 | Pending block | `::pending[Risks: what could slip]` |
+| Chips | `:date[2026-09-29]`, `:mention[me]`, `:pick[Done]{enum=status}`, `:tab[Budget]{id=t2}` |
 | Table | GFM pipe table, `<br>` between the lines of a cell; widths, colours and merged cells on the line of its id |
 
 What has no Markdown, alignment and the look of the document, is on the line of ids, as `align=center` or `font=serif`.
 
+## Chips
+
+A chip is one letter with the mark of what it names: a day, a person, a choice of a list, or a tab. Only the day is in the document. The rest is named by ids, and `names`, which the Store reads beside the text, says what they are called now. So a read prints a chip under its name now, or says `gone`, and a list renamed in one place renames every chip of it. A chip that an edit writes is settled after the ops, as links are: its names become ids, and one that names nothing becomes text with a notice.
+
 ## Reading
 
-`read(doc, view)` returns `text`. Before each block comes `@<id> <h>`.
+`read(doc, { view, names })` returns `text`. Before each block comes `@<id> <h>`.
 
 | View | Returns |
 |---|---|
@@ -43,12 +48,15 @@ What has no Markdown, alignment and the look of the document, is on the line of 
 | `document` | The same with every block in full |
 | `block` | One block and what it holds, or the section of a heading |
 | `search` | One line a hit, numbered for `nth` |
+| `since` | What changed after a revision, given the document then as `since`: changed blocks in full, `@gap` and `@gone` |
+| `tabs` | The tabs of `names`, a line each |
 
 ## Editing
 
-`edit(doc, { ops, random })` returns one `transform` for all ops, the changed blocks as lines, and notices of what was lost; or a `refusal`, and nothing is done.
+`edit(doc, { ops, random, names })` returns one `transform` for all ops, the changed blocks as lines, and notices of what was lost; or a `refusal`, and nothing is done.
 
 - **Targets are in the document as it was before the first op.** An op that changes what another one changes is refused (`overlap`). Inserts in one place land in the order of their ops.
+- **`all` is an op for each place.** A quote with `all` becomes the same op with `nth` for each place the words are.
 - **`find` is forgiving.** It looks for the words as they are, then whatever the case, spaces and quotation marks, then read as Markdown. When it takes the last, a replacement `text` is read as Markdown too.
 - **`text` goes in line, `markdown` goes in blocks.** Inserted next to quoted words, `text` joins them and `markdown` comes before or after their block. In a replace, Markdown that is only words goes in line too.
 - **A whole block holds what is under it.** Replacing or deleting an item takes its deeper items along. `end` of an item is the end of what it holds, and of a heading the end of its section.

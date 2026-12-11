@@ -1,4 +1,5 @@
 import type { EditorState, Plugin } from "prosemirror-state";
+import { type ChipSetup, chips } from "./chips/chips.js";
 import { keys } from "./keys/keymap.js";
 import { bubble } from "./menus/bubble.js";
 import { handles } from "./menus/handle.js";
@@ -15,9 +16,15 @@ export interface Behavior {
   openLink?: (url: string) => void;
 }
 
+/** What an editor does, and what its chips point to. */
+export interface Abilities extends Behavior {
+  chipSetup: ChipSetup;
+}
+
 /** All that an editor can do, with the toggles open that were in the state before. Menus take a key before the editor does. */
-export const pluginsOf = ({ random, openLink }: Behavior, before: EditorState): Plugin[] => [
-  slash(random),
+export const pluginsOf = ({ openLink, chipSetup }: Abilities, before: EditorState): Plugin[] => [
+  slash(chipSetup),
+  chips(chipSetup),
   links(openLink),
   bubble(),
   handles(),

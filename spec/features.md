@@ -34,10 +34,10 @@ The sections up to the page shell are about prose documents, as the [glossary](g
 | DOC-19 | Dividers | Insert a line | Insert a line | Built |
 | DOC-20 | Table of contents | Click to a heading, always current | Place one; never type the list | Built |
 | DOC-21 | Footnotes | Read numbered notes | Add and remove a note; numbers are automatic | Built |
-| DOC-22 | Tabs | Switch, rename, reorder tabs | Add, rename, order, delete tabs | Planned |
-| DOC-23 | Nested tabs | Group tabs under one | Nest and lift tabs | Planned |
-| DOC-24 | Links to a tab | Follow a chip to a tab | Insert a chip that carries the tab's current name | Planned |
-| DOC-25 | Deleted tab links | See that a link leads nowhere | Be told which links broke | Planned |
+| DOC-22 | Tabs | Switch, rename, reorder tabs | Add, rename, order, delete tabs | Built |
+| DOC-23 | Nested tabs | Group tabs under one | Nest and lift tabs | Built |
+| DOC-24 | Links to a tab | Follow a chip to a tab | Insert a chip that carries the tab's current name | Built |
+| DOC-25 | Deleted tab links | See that a link leads nowhere | Be told which links broke | Built |
 
 ## Tables
 
@@ -58,10 +58,10 @@ The sections up to the page shell are about prose documents, as the [glossary](g
 
 | Tag | Feature | What a person can do | What an agent can do | Status |
 |---|---|---|---|---|
-| DOC-36 | Date chips | Pick a day | Insert and change a date | Planned |
-| DOC-37 | Person chips | Mention someone | Mention the person it acts for, others only by known identity | Planned |
-| DOC-38 | Dropdown chips | Pick from shared options | Define options, insert and set a pick | Planned |
-| DOC-39 | Edit dropdown options | Rename, colour, add options | Change the option list in one place | Planned |
+| DOC-36 | Date chips | Pick a day | Insert and change a date | Built |
+| DOC-37 | Person chips | Mention someone | Mention the person it acts for, others only by known identity | Built |
+| DOC-38 | Dropdown chips | Pick from shared options | Define options, insert and set a pick | Built |
+| DOC-39 | Edit dropdown options | Rename, colour, add options | Change the option list in one place | Built |
 
 ## Visuals
 
@@ -111,7 +111,7 @@ The sections up to the page shell are about prose documents, as the [glossary](g
 | DOC-71 | Create a document | Open it at once | Create with a title and outline in one call | Planned |
 | DOC-72 | Planned sections | Watch the plan fill; delete one to refuse it | Plant placeholders that say what comes, then fill | Built |
 | DOC-73 | Insert and edit by quote | See only those words change | Edit with no read first | Built |
-| DOC-74 | Pick among repeated words | — | Choose which occurrence, or change all | Planned |
+| DOC-74 | Pick among repeated words | — | Choose which occurrence, or change all | Built |
 | DOC-75 | Whole-block edits are guarded | Keep one's own recent typing | Be refused, with the current text, when a block changed | Built |
 | DOC-76 | Move blocks | Drag a block | Move by id | Built |
 | DOC-77 | Change a block's kind | Use a menu | Reshape without resending words | Built |
@@ -119,7 +119,7 @@ The sections up to the page shell are about prose documents, as the [glossary](g
 | DOC-79 | Safe retry | Never see a change twice | Resend the same call safely | Built |
 | DOC-80 | Outline read | — | Read a long document's shape cheaply | Built |
 | DOC-81 | Read one section | — | Read one block, or search | Built |
-| DOC-82 | Read what changed | — | Read only changes since last time | Planned |
+| DOC-82 | Read what changed | — | Read only changes since last time | Built |
 | DOC-83 | Clear errors | — | Learn the fix from the refusal | Built |
 | DOC-84 | Loss notices | — | Learn which chips or styles an edit removed | Built |
 
@@ -127,8 +127,8 @@ The sections up to the page shell are about prose documents, as the [glossary](g
 
 | Tag | Feature | What a person can do | What an agent can do | Status |
 |---|---|---|---|---|
-| DOC-85 | Version history | View earlier versions | Read the document at an earlier version | Planned |
-| DOC-86 | Restore | Return to a version | Return to a version, refused if the document moved on | Planned |
+| DOC-85 | Version history | View earlier versions | Read the document at an earlier version | Built |
+| DOC-86 | Restore | Return to a version | Return to a version, refused if the document moved on | Built |
 | DOC-87 | Export to Markdown | Save a copy | Get the text, with a list of what did not carry | Planned |
 | DOC-88 | Export to Word and PDF | Save a copy | Get the file | Planned |
 | DOC-89 | Import a Word file | Turn a file into a document | Import without retyping, and report losses | Planned |

@@ -71,6 +71,10 @@ const MARKS: Record<MarkName, MarkSpec> = {
   italic: { ...base.marks.italic.spec, toDOM: () => ["em", 0] },
   strike: { ...base.marks.strike.spec, toDOM: () => ["s", 0] },
   code: { ...base.marks.code.spec, toDOM: () => ["code", 0] },
+  date: { ...base.marks.date.spec, toDOM: ({ attrs }) => ["span", { "data-chip": "date", "data-day": String(attrs.day) }, 0] },
+  mention: { ...base.marks.mention.spec, toDOM: ({ attrs }) => ["span", { "data-chip": "mention", "data-id": String(attrs.id) }, 0] },
+  pick: { ...base.marks.pick.spec, toDOM: ({ attrs }) => ["span", { "data-chip": "pick", "data-enum": String(attrs.enum), "data-option": String(attrs.option) }, 0] },
+  tab: { ...base.marks.tab.spec, toDOM: ({ attrs }) => ["span", { "data-chip": "tab", "data-tab": String(attrs.tab) }, 0] },
   footnote: { ...base.marks.footnote.spec, toDOM: ({ attrs }) => ["sup", { "data-note": String(attrs.note) }, 0] },
 };
 
