@@ -37,7 +37,7 @@ const unknown = (): number => Infinity;
 
 /** Kills a process whose memory grows too large. It stops looking once the process has ended. */
 const boundMemory = (child: RenderProcess): (() => void) => {
-  const state: { ended: boolean; timer?: NodeJS.Timeout } = { ended: false };
+  const state: { ended?: true; timer?: NodeJS.Timeout } = {};
   const look = async (): Promise<void> => {
     const bytes = await child.memory().catch(unknown);
     if (state.ended) return;

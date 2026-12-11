@@ -20,7 +20,7 @@ export interface ClosableRenderer extends Renderer {
 /** A renderer that runs one render at a time, each in a process and a browser of its own. */
 export const createRenderer = ({ limits, address, start }: RendererOptions): ClosableRenderer => {
   const turns = turnsOf(MOST_WAITING);
-  const state: { closed: boolean; child?: RenderProcess } = { closed: false };
+  const state: { closed?: true; child?: RenderProcess } = {};
   const rendered = async (begin: () => Promise<RenderJob>): Promise<Rendered> => {
     if (state.closed) throw new Error("The renderer is closed.");
     const job = await begin();

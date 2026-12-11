@@ -138,6 +138,28 @@ test("[RENDER-17] a render whose page was deleted while it waited is not found",
   expect(failureOf(answer)).toMatchObject({ error: "NotFound" });
 });
 
+test("a renderer whose turn comes for a page that was deleted is told so", async () => {
+  const { target } = await withPage(PICTURE);
+  const told: unknown[] = [];
+  const { renderer } = rendererOf(PICTURE);
+  const deleting: World = world({
+    ports: {
+      storage: target.storage,
+      renderer: {
+        ...renderer,
+        render: async (begin) => {
+          await call(target, ["pages_delete", { opId: op(5), pageId: PAGE }]);
+          told.push(await begin().catch(String));
+          return { kind: "overrun" };
+        },
+      },
+    },
+  });
+  await rendering(deleting);
+
+  expect(told).toStrictEqual(["Error: The page is gone."]);
+});
+
 test("[RENDER-17] a render whose storage fails or is corrupt when its turn comes is refused for that", async () => {
   const down = await waited((target) => {
     target.failAt("get");

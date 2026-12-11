@@ -23,7 +23,7 @@ export const run = async (child: RenderProcess, task: Task): Promise<Rendered> =
 
 /** Nothing when a browser runs in a new process, which is then ended. Else why none does. */
 export const whyNot = async (child: RenderProcess): Promise<string | undefined> => {
-  const state = { able: false };
+  const state: { able?: true } = {};
   await ended(child, () => {
     state.able = true;
     end(child);
