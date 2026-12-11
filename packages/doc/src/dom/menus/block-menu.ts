@@ -75,8 +75,8 @@ const fill = (view: EditorView, floating: Floating): void => {
   if (block === undefined) return;
   const pressed: Pressed = (edit) => {
     floating.hide();
-    commandOf(edit)(view.state, view.dispatch);
     view.focus();
+    commandOf(edit)(view.state, view.dispatch);
   };
   floating.element.replaceChildren(...partsOf(block, pressed));
 };

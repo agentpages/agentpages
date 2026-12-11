@@ -88,7 +88,7 @@ The sections up to the page shell are about prose documents, as the [glossary](g
 
 | Tag | Feature | What a person can do | What an agent can do | Status |
 |---|---|---|---|---|
-| DOC-56 | Live editing | Type at once with others, see changes arrive | Edit while someone types, without losing their words | Planned |
+| DOC-56 | Live editing | Type at once with others, see changes arrive | Edit while someone types, without losing their words | Built |
 | DOC-57 | Comment on words | Select and comment | Anchor a comment by quoting | Planned |
 | DOC-58 | Comment on a cell | Comment in a table | Anchor to a cell | Planned |
 | DOC-59 | Comment on part of a visual | Click a bar or box and comment | Find which data or part was meant | Planned |
@@ -109,19 +109,19 @@ The sections up to the page shell are about prose documents, as the [glossary](g
 | Tag | Feature | What a person can do | What an agent can do | Status |
 |---|---|---|---|---|
 | DOC-71 | Create a document | Open it at once | Create with a title and outline in one call | Planned |
-| DOC-72 | Planned sections | Watch the plan fill; delete one to refuse it | Plant placeholders that say what comes, then fill | Planned |
-| DOC-73 | Insert and edit by quote | See only those words change | Edit with no read first | Planned |
+| DOC-72 | Planned sections | Watch the plan fill; delete one to refuse it | Plant placeholders that say what comes, then fill | Built |
+| DOC-73 | Insert and edit by quote | See only those words change | Edit with no read first | Built |
 | DOC-74 | Pick among repeated words | — | Choose which occurrence, or change all | Planned |
-| DOC-75 | Whole-block edits are guarded | Keep one's own recent typing | Be refused, with the current text, when a block changed | Planned |
+| DOC-75 | Whole-block edits are guarded | Keep one's own recent typing | Be refused, with the current text, when a block changed | Built |
 | DOC-76 | Move blocks | Drag a block | Move by id | Built |
 | DOC-77 | Change a block's kind | Use a menu | Reshape without resending words | Built |
-| DOC-78 | Several edits, all or nothing | Never see half a change | Send many edits in one call | Planned |
-| DOC-79 | Safe retry | Never see a change twice | Resend the same call safely | Planned |
-| DOC-80 | Outline read | — | Read a long document's shape cheaply | Planned |
-| DOC-81 | Read one section | — | Read one block, or search | Planned |
+| DOC-78 | Several edits, all or nothing | Never see half a change | Send many edits in one call | Built |
+| DOC-79 | Safe retry | Never see a change twice | Resend the same call safely | Built |
+| DOC-80 | Outline read | — | Read a long document's shape cheaply | Built |
+| DOC-81 | Read one section | — | Read one block, or search | Built |
 | DOC-82 | Read what changed | — | Read only changes since last time | Planned |
-| DOC-83 | Clear errors | — | Learn the fix from the refusal | Planned |
-| DOC-84 | Loss notices | — | Learn which chips or styles an edit removed | Planned |
+| DOC-83 | Clear errors | — | Learn the fix from the refusal | Built |
+| DOC-84 | Loss notices | — | Learn which chips or styles an edit removed | Built |
 
 ## History, in and out
 

@@ -14,7 +14,7 @@ export const make = <T extends keyof HTMLElementTagNameMap>(tag: T, { attributes
 
 const SVG = "http://www.w3.org/2000/svg";
 
-export const iconOf = (name: IconName): SVGElement => {
+const iconOf = (name: IconName): SVGElement => {
   const icon = document.createElementNS(SVG, "svg");
   icon.setAttribute("viewBox", "0 0 20 20");
   icon.setAttribute("aria-hidden", "true");

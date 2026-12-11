@@ -14,6 +14,8 @@ export interface Doc {
   read: () => Promise<string[]>;
   body: () => Promise<XmlFragment>;
   threads: () => Promise<Thread[]>;
+  /** The document as an agent reads it, without the lines of ids. */
+  markdown: () => Promise<string>;
 }
 
 type Call = <T>(schema: Schema<T>, request: [string, Record<string, unknown>]) => Promise<T>;
@@ -49,6 +51,10 @@ const docAt = (call: Call, { pageId, url }: Pick<Doc, "pageId" | "url">): Doc =>
       await call(TOOL_SCHEMAS.state_commit.result, ["state_commit", { pageId, scope: "page", opId: randomUUID(), ops: [{ op: "merge", ...MAIN_TEXT, update }] }]);
     },
     threads: async () => (await call(TOOL_SCHEMAS.comments_list.result, ["comments_list", { pageId }])).threads,
+    markdown: async () => {
+      const { text } = await call(TOOL_SCHEMAS.doc_read.result, ["doc_read", { pageId, view: { kind: "document" } }]);
+      return text.split("\n").filter((line) => !line.startsWith("@")).join("\n");
+    },
   };
 };
 

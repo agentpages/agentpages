@@ -29,13 +29,16 @@ const stop = session.watch((body, status) => show(body, status));
 ## The editor
 
 ```ts
-const editor = mountDocEditor(element, { state, timers, random });
+const editor = mountDocEditor(element, { state, timers, random, openLink });
 ```
 
-`mountDocEditor` makes a session and fills an element with a [ProseMirror](https://prosemirror.net) editor of it and a status line. `mountDocView` does so once the [client](../client/README.md) is connected. The build puts that, with [view.css](browser/view.css), into the one file `@agentpages/doc/view.html`, the `html` of `docType`. It loads nothing and runs under the default policy of MCP Apps.
+`mountDocEditor` makes a session and fills an element with a [ProseMirror](https://prosemirror.net) editor of it and a status line. `mountDocView` does so once the [client](../client/README.md) is connected. The build puts that, with [view.css](browser/view.css) and [menus.css](browser/menus.css), into the one file `@agentpages/doc/view.html`, the `html` of `docType`. It loads nothing and runs under the default policy of MCP Apps.
 
-- **Keys.** Tab and Shift-Tab put items into others and take them out. Enter on an empty item, or after an empty line at the end of code, leaves it. Backspace at the start of a block makes it a paragraph. Mod-Enter ticks a task. Mod-Alt-1 to 6 make headings, and Mod-Shift-7, 8 and 9 lists. Escape leaves the editor, so that Tab goes on.
+- **Keys.** Tab and Shift-Tab put items into others and take them out. Enter on an empty item, or after an empty line at the end of code, leaves it. Backspace at the start of a block makes it a paragraph. Mod-Enter ticks a task. Mod-Alt-1 to 6 make headings, and Mod-Shift-7, 8 and 9 lists. Mod-U underlines, Mod-Shift-H highlights, Mod-K links, Mod-Shift-L, E and R align, Shift-Alt-Up and Down move blocks, Mod-D duplicates them. Mod-/ opens the menu of a block and Alt-F10 the bubble. Escape leaves the editor, so that Tab goes on.
 - **Markdown.** `#` to `######`, `-`, `1.`, `[ ]` and `>` with a space, three backticks and three dashes, at the start of a paragraph; signs around words; an address before a space. Backspace right after takes a block back.
 - **Pasting.** ProseMirror's parser reads the HTML, with rules of its own in [parser.ts](src/dom/paste/parser.ts). It cannot tell the cells of a table apart, and does not collapse the spaces of a page, so [html.ts](src/dom/paste/html.ts) does that first. An address is pasted as a link.
+- **Menus.** [menus](src/dom/menus) are plain DOM beside the editor: a bubble over selected words, a handle at the start of the block under the pointer (or of the caret, on a phone) to drag it by or open its menu, a slash menu of what to insert, a box for the link at the caret, and the page's style. A menu takes a key before the editor does. Arrow keys go from button to button, and Escape goes back.
+- **Structure.** [structure](src/dom/structure) numbers footnotes and keeps tables of contents current with decorations, and keeps which toggles are open, which is the reader's own and is never saved. The caret opens a toggle it goes into.
+- **Links.** A link out of the document opens through `openLink`, which the host may not have. A link to a heading goes to it.
 - **Lists.** Blocks are siblings on the screen, so [depths.ts](src/dom/depths.ts) makes the CSS that indents and counts them.
 - **Writing together.** [live](src/dom/live) is what the editor adds to [y-tiptap](https://www.npmjs.com/package/@tiptap/y-tiptap): ids for new blocks, one `XmlText` in each, the caret's place, and what undo leaves alone. A block that the editor does not know is left as it is, and pauses the typing.
