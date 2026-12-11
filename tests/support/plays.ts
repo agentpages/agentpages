@@ -30,7 +30,7 @@ export const newWord = ({ typed, random }: Play): string[] => {
 };
 
 /** Notes what is gone of what was there: whoever acted took it away. */
-export const note = ({ removed }: Play, [before, after]: [Iterable<string>, Set<string>]): void => {
+const note = ({ removed }: Play, [before, after]: [Iterable<string>, Set<string>]): void => {
   for (const letter of before) if (!after.has(letter)) removed.add(letter);
 };
 

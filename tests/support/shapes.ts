@@ -36,7 +36,7 @@ const FIELD_RULES: Record<string, RuleName> = {
 const UNRULED = new Set(["DocView.id"]);
 
 /** Section 5.7: the types whose fields are all there are. */
-const CLOSED = new Set(["DocTarget", "DocQuote", "DocBlocks", "DocContent", "DocOp", "DocView"]);
+const CLOSED = new Set(["DocTarget", "DocQuote", "DocBlocks", "DocPlaces", "DocContent", "DocOp", "DocView"]);
 
 /** The keys of these maps are ids. A key of `exports` is also not `pdf`. */
 const KEY_RULES: Record<string, RuleName> = { collections: "id", exports: "exportFormat" };

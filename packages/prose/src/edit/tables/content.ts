@@ -32,7 +32,7 @@ export const rowsFrom = (content: DocContent): CellRows => {
 };
 
 /** Whether a cell can hold a block. */
-export const canBeInCell = (node: Node): boolean => isKind(node, "paragraph", "bullet", "ordered", "check", "toggle");
+const canBeInCell = (node: Node): boolean => isKind(node, "paragraph", "bullet", "ordered", "check", "toggle");
 
 /** Blocks that go into a cell. */
 export const fitting = (nodes: readonly Node[]): Node[] => {

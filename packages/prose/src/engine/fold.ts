@@ -28,7 +28,7 @@ export const folded = (parts: readonly Uint8Array[]): Y.Doc => {
 };
 
 /** The elements of the blocks of a document, in their order. */
-export const blocksIn = (yjs: Y.Doc): Y.XmlElement[] => elementsIn(fragmentOf(yjs));
+const blocksIn = (yjs: Y.Doc): Y.XmlElement[] => elementsIn(fragmentOf(yjs));
 
 /** The elements of every block of text, those in tables too. */
 export const textElementsIn = (parent: Y.XmlFragment): Y.XmlElement[] =>

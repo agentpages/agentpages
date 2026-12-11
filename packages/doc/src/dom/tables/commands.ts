@@ -44,7 +44,7 @@ export const addLine = (axis: "row" | "col", side: Side): Edit =>
   });
 
 /** Adds a row after that of the caret, and puts the caret at its start. */
-export const addRowAfter: Edit = onTable((around, state) => {
+const addRowAfter: Edit = onTable((around, state) => {
   const row = around.area.row + around.area.rowspan;
   return changed(state, { around, grid: withLines(around.grid, { axis: "row", at: row, count: 1 }), focus: { row, col: 0 } });
 });
@@ -92,7 +92,7 @@ export const toggleHeader: Edit = onTable((around, state) => changed(state, { ar
 export const removeTable: Edit = onTable(({ pos, table }, state) => state.tr.delete(pos, pos + table.nodeSize));
 
 /** A table of empty cells with a header row. */
-export const tableNode = ({ rows, cols }: { rows: number; cols: number }): Node =>
+const tableNode = ({ rows, cols }: { rows: number; cols: number }): Node =>
   schema.nodes.table.create(
     { header: true },
     Array.from({ length: rows }, () => schema.nodes.row.create(null, Array.from({ length: cols }, () => blankCell(schema)))),

@@ -18,12 +18,10 @@ const BLOCKS = described(v.array(v.string()), "Ids of whole blocks, such as `k3f
 
 const BlocksSchema: Raw<DocBlocks> = closed({ blocks: BLOCKS });
 
-const LINE = v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(10_000));
-
 const PlacesSchema: Raw<DocPlaces> = closed({
   blocks: BLOCKS,
-  row: v.exactOptional(described(LINE, "With `row` or `col`, the cells of the table that `blocks` is, from 1: a row, a column or a cell.")),
-  col: v.exactOptional(LINE),
+  row: v.exactOptional(described(CountSchema, "With `row` or `col`, the cells of the table that `blocks` is, from 1: a row, a column or a cell.")),
+  col: v.exactOptional(CountSchema),
 });
 
 const TargetSchema: Raw<DocTarget> = oneOf("{ find, nth?, within? }, { blocks, row?, col? } or { root: true }", [

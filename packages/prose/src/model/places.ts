@@ -10,7 +10,7 @@ export interface Block {
 }
 
 /** A cell of a table: its row and column, from 0. */
-export interface CellPlace {
+interface CellPlace {
   table: Block;
   row: number;
   col: number;

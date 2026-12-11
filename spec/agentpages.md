@@ -567,7 +567,7 @@ A document is a page of a type whose collection `body` is live under the model `
 ```ts
 type DocQuote = { find: string; nth?: number; within?: string };
 type DocBlocks = { blocks: string[] };
-type DocPlaces = DocBlocks & { row?: number; col?: number };
+type DocPlaces = { blocks: string[]; row?: number; col?: number };
 type DocTarget = DocQuote | DocPlaces | { root: true };
 type DocSide = "before" | "after" | "start" | "end";
 type DocGuard = { ifHash?: string | string[]; force?: boolean };

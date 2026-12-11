@@ -11,6 +11,13 @@ import { TableView } from "./view.js";
 /** Whether some cells cannot be selected as a rectangle: their table lacks cells where someone else changed it, until the Store repairs it. */
 const isUneven = ({ $anchorCell }: CellSelection): boolean => TableMap.get($anchorCell.node(-1)).problems !== null;
 
+/** The cells that a selection of text runs across, from one cell into another of the same table. */
+const acrossCells = ({ tr }: EditorState, { $anchor, $head }: TextSelection): Transaction | null => {
+  const [anchor, head] = [cellAround($anchor), cellAround($head)];
+  if (anchor === null || head === null || anchor.pos === head.pos || !inSameTable(anchor, head)) return null;
+  return tr.setSelection(new CellSelection(anchor, head));
+};
+
 /**
  * Cells from one to another, when a selection of text runs from one cell into another of the same table. Of a table that
  * is uneven for a moment, no cells are selected, but the text where the selection ends.
@@ -18,10 +25,7 @@ const isUneven = ({ $anchorCell }: CellSelection): boolean => TableMap.get($anch
 const cellsSelected = (state: EditorState): Transaction | null => {
   const { selection } = state;
   if (selection instanceof CellSelection && isUneven(selection)) return state.tr.setSelection(TextSelection.near(selection.$headCell));
-  if (!(selection instanceof TextSelection) || selection.empty) return null;
-  const [anchor, head] = [cellAround(selection.$anchor), cellAround(selection.$head)];
-  if (anchor === null || head === null || anchor.pos === head.pos || !inSameTable(anchor, head)) return null;
-  return state.tr.setSelection(new CellSelection(anchor, head));
+  return selection instanceof TextSelection && !selection.empty ? acrossCells(state, selection) : null;
 };
 
 /** Typing over selected cells empties them, and writes in the cell where the selection ends. */

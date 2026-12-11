@@ -6,7 +6,7 @@ import type { NodeView, ViewMutationRecord } from "prosemirror-view";
 const USUAL_WIDTH = 160;
 
 /** The width of each column of a table, where it has one. */
-export const widthsOf = (table: Node): (number | null)[] => {
+const widthsOf = (table: Node): (number | null)[] => {
   const { width, slots } = gridOf(table);
   return Array.from({ length: width }, (_, col) => {
     const found = slots.find((slot) => slot.col === col && slot.colspan === 1 && slot.node.attrs.width !== null);
