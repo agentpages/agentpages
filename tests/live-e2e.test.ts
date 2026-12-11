@@ -66,16 +66,16 @@ const rest = ({ timers }: Meeting): Promise<unknown> =>
   });
 
 const textOf = ({ seen }: Person): string => {
-  const ids = [...seen.keys()];
-  ids.sort();
-  return ids.map((id) => seen.get(id)).join("");
+  const lines = [...seen].map(([id, letter]) => `${id}=${letter}`);
+  lines.sort();
+  return lines.map((line) => line.slice(-1)).join("");
 };
 
 test("[LIVE-3] [LIVE-7] [STATE-21] two people and an agent write one live document at once, and everyone ends with all of it", async () => {
   const meeting = await opened();
   const people = [await joins(meeting, 1), await joins(meeting, 2)];
   await rest(meeting);
-  const sent = people.map(({ live }, key) => live.merge(bytesOf(`${key}=${key === 0 ? "h" : "("}`)));
+  const sent = people.map(({ live }, key) => live.merge(bytesOf(`${key}=${"h(".charAt(key)}`)));
   const edited = meeting.target.edit({ input: editing(50, "!"), principal: ALICE });
   await rest(meeting);
   const late = await joins(meeting, 3);

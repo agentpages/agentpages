@@ -17,6 +17,7 @@ import { Paging } from '@agentpages/protocol';
 import { Port } from '@agentpages/protocol';
 import { Scope } from '@agentpages/protocol';
 import { StateGetParams } from '@agentpages/protocol';
+import { StateHistoryResult } from '@agentpages/protocol';
 import { StateListParams } from '@agentpages/protocol';
 import { StateListResult } from '@agentpages/protocol';
 import { Timers } from '@agentpages/protocol';
@@ -111,6 +112,21 @@ export interface Identity {
 export { indexBetween }
 
 // @public
+export interface Live {
+    at(revision: number): Promise<Outcome<Uint8Array | null>>;
+    follow(to: LiveFollower): Cancel;
+    history(paging: Paging): Promise<Outcome<StateHistoryResult>>;
+    merge(update: Uint8Array): Promise<Outcome<Commit>>;
+}
+
+// @public
+export interface LiveFollower {
+    current(current: boolean): void;
+    merge(update: Uint8Array): void;
+    reset(state: Uint8Array | null): void;
+}
+
+// @public
 export type Outcome<T> = {
     ok: true;
     value: T;
@@ -130,6 +146,10 @@ export interface State {
     get(params: StateGetParams): Promise<Outcome<Document_2 | null>>;
     // (undocumented)
     list(params: StateListParams): Promise<Outcome<StateListResult>>;
+    live(document: {
+        collection: string;
+        id: string;
+    }): Live;
     watchUnsent(listen: (unsent: number) => void): Cancel;
 }
 

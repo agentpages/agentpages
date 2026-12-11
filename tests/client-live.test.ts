@@ -98,15 +98,16 @@ test("[LIVE-14] [REL-16] on ResyncRequired a view reads the live document again"
   expect(told).toStrictEqual([["reset", ["1=h"]], ["reset", null], ["current", true]]);
 });
 
-test.each([LIST, GET])("a view whose %s of a live document fails is not current, and reads it at the next sync", async (method) => {
+test.each([[[], LIST], [[LIST], GET]])("after %s, a view whose %s of a live document fails is not current, and reads it at the next sync", async (answered, refused) => {
   const { host, told, timers } = await reading();
-  if (method === GET) await host.answer(LIST, { documents: [], seq: 5 });
-  await host.refuse(method, failed("NotFound"));
+  await Promise.all(answered.map((method) => host.answer(method, { documents: [], seq: 5 })));
+  await host.refuse(refused, failed("NotFound"));
   await host.unread();
   const before = [...told];
   timers.advance(SYNC_MS);
   await host.answer(LIST, { documents: [], seq: 5 });
   await host.answer(GET, gotten(2));
+  await host.unread();
 
   expect(before).toStrictEqual([["current", false]]);
   expect(told).toStrictEqual([...before, ["reset", ["1=h"]]]);

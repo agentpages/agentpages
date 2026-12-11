@@ -45,19 +45,19 @@ test("a restore removes what came since and brings back what was lost under new 
   expect(lettersModel.restore(now, now.parts)).toBeNull();
 });
 
-test("an agent's edit adds a text under the session, unless the text is closed", () => {
-  const edit = (document: LiveDocument, text: unknown): unknown => {
-    const verdict = lettersModel.edit(document, text);
-    return verdict.ok ? { change: told(verdict.value.change), answer: verdict.value.answer } : verdict.refusal;
-  };
+const editing = (document: LiveDocument, text: unknown): unknown => {
+  const verdict = lettersModel.edit(document, text);
+  return verdict.ok ? { change: told(verdict.value.change), answer: verdict.value.answer } : verdict.refusal;
+};
 
-  expect(edit(documentOf(["a=h"]), "i(")).toStrictEqual({
+test("an agent's edit adds a text under the session, unless the text is closed", () => {
+  expect(editing(documentOf(["a=h"]), "i(")).toStrictEqual({
     change: { update: ["s-1=i", "s-2.=)", "s-2=("], state: ["a=h", "s-1=i", "s-2.=)", "s-2=("], notices: ["The bracket at s-2 was closed."] },
     answer: "hi)(",
   });
-  expect(edit(documentOf(), "")).toStrictEqual({ change: null, answer: "" });
-  expect(edit(documentOf(["a=!"]), "x")).toStrictEqual({ error: "Conflict", message: "The text takes no more letters." });
-  expect(edit(documentOf(["a=!", "b=h"]), ["x"])).toStrictEqual({ error: "InvalidParams", message: "An edit is a text." });
+  expect(editing(documentOf(), "")).toStrictEqual({ change: null, answer: "" });
+  expect(editing(documentOf(["a=!"]), "x")).toStrictEqual({ error: "Conflict", message: "The text takes no more letters." });
+  expect(editing(documentOf(["a=!", "b=h"]), ["x"])).toStrictEqual({ error: "InvalidParams", message: "An edit is a text." });
 });
 
 test("the one view of a document is its text, and its state is all of its letters", () => {

@@ -22,7 +22,7 @@ export interface Follow {
 }
 
 /** What a view reads before it follows commits: the lists its copy starts from, and how the page is given what was read. */
-export interface Start {
+interface Start {
   lists: StateListResult[];
   reset: () => void;
 }

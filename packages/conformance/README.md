@@ -36,6 +36,8 @@ The core cases of comments start threads through `host`, as a host does for a vi
 
 The cases of `state` read `maxOpsPerCommit` and `maxTreeDepth` from the capability and reach both exactly. They need a `maxOpsPerCommit` of at least 5 and a `maxTreeDepth` of at least 4, and commit more documents the larger the two are.
 
+A Store that advertises the model `letters` gets the cases of live documents. Give it `lettersModel` under that name, `LETTERS`: a small model of letters with ids, whose updates can be refused and repaired. The cases reach `maxUpdateBytes` and `maxLiveBytes` exactly, so keep them small.
+
 ## How the suites are written
 
 The suites are mutation tested like any other code, so nothing in them is there for show:

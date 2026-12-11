@@ -76,7 +76,11 @@ export interface Change {
     // (undocumented)
     id: string;
     // (undocumented)
+    notices?: string[];
+    // (undocumented)
     revision: number;
+    // (undocumented)
+    update?: string;
 }
 
 // @public (undocumented)
@@ -740,6 +744,103 @@ export interface Limits {
 }
 
 // @public (undocumented)
+export const LIVE_SCHEMAS: ExchangeSchemas<LiveCalls>;
+
+// @public
+export interface LiveCalls {
+    // (undocumented)
+    edit: {
+        params: LiveEditParams;
+        result: LiveEditResult;
+    };
+    // (undocumented)
+    read: {
+        params: LiveReadParams;
+        result: LiveReadResult;
+    };
+}
+
+// @public
+export interface LiveChange {
+    notices: string[];
+    state: Uint8Array;
+    update: Uint8Array;
+}
+
+// @public
+export interface LiveDocument {
+    parts: readonly Uint8Array[];
+    session: string;
+}
+
+// @public
+export interface LiveEdited {
+    // (undocumented)
+    answer: unknown;
+    // (undocumented)
+    change: LiveChange | null;
+}
+
+// @public
+export interface LiveEditParams {
+    // (undocumented)
+    collection: string;
+    // (undocumented)
+    edit: unknown;
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    opId: string;
+    // (undocumented)
+    pageId: string;
+}
+
+// @public (undocumented)
+export interface LiveEditResult {
+    // (undocumented)
+    answer: unknown;
+    // (undocumented)
+    commit: Commit;
+}
+
+// @public
+export interface LiveReadParams {
+    // (undocumented)
+    collection: string;
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    pageId: string;
+    revision?: number;
+    // (undocumented)
+    view: unknown;
+}
+
+// @public (undocumented)
+export interface LiveReadResult {
+    // (undocumented)
+    answer: unknown;
+    revision: number;
+}
+
+// @public
+export interface LiveRefusal {
+    // (undocumented)
+    error: "NotFound" | "Conflict" | "InvalidParams" | "LimitExceeded";
+    // (undocumented)
+    message: string;
+}
+
+// @public (undocumented)
+export type LiveVerdict<T> = {
+    ok: true;
+    value: T;
+} | {
+    ok: false;
+    refusal: LiveRefusal;
+};
+
+// @public (undocumented)
 export interface LogRecord {
     // (undocumented)
     actor: Actor;
@@ -818,6 +919,15 @@ export const METHODS: { readonly [M in MethodName]: MethodInfo<M>; };
 // @public
 export interface Methods extends StateMethods, IdentityMethods, FilesMethods, ViewMethods {}
 
+// @public
+export interface Model {
+    edit(document: LiveDocument, edit: unknown): LiveVerdict<LiveEdited>;
+    merge(document: LiveDocument, update: Uint8Array): LiveVerdict<LiveChange | null>;
+    read(document: LiveDocument, view: unknown): LiveVerdict<unknown>;
+    restore(document: LiveDocument, earlier: readonly Uint8Array[]): LiveChange | null;
+    state(document: LiveDocument): Uint8Array;
+}
+
 // @public (undocumented)
 export type Mutates<Params> = Params extends {
     opId: string;
@@ -865,6 +975,17 @@ export type Op = {
     collection: string;
     id: string;
     ifRevision?: number;
+} | {
+    op: "merge";
+    collection: string;
+    id: string;
+    update: string;
+} | {
+    op: "restore";
+    collection: string;
+    id: string;
+    revision: number;
+    ifRevision: number;
 };
 
 // @public
@@ -1230,6 +1351,18 @@ export const retryWaitMs: (retry: {
     retryAfterMs?: number;
 }, random: () => number) => number;
 
+// @public (undocumented)
+export interface Revision {
+    // (undocumented)
+    at: string;
+    // (undocumented)
+    by: Actor;
+    // (undocumented)
+    deleted: boolean;
+    // (undocumented)
+    revision: number;
+}
+
 // @public
 export interface Route {
     // (undocumented)
@@ -1326,6 +1459,8 @@ export interface StateGetParams {
     // (undocumented)
     id: string;
     // (undocumented)
+    revision?: number;
+    // (undocumented)
     scope: Scope;
 }
 
@@ -1333,6 +1468,30 @@ export interface StateGetParams {
 export interface StateGetResult {
     // (undocumented)
     document: Document_2 | null;
+    // (undocumented)
+    state?: string;
+}
+
+// @public (undocumented)
+export interface StateHistoryParams {
+    // (undocumented)
+    collection: string;
+    // (undocumented)
+    cursor?: string;
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    limit?: number;
+    // (undocumented)
+    scope: Scope;
+}
+
+// @public (undocumented)
+export interface StateHistoryResult {
+    // (undocumented)
+    nextCursor?: string;
+    // (undocumented)
+    revisions: Revision[];
 }
 
 // @public (undocumented)
@@ -1342,9 +1501,15 @@ export interface StateLimits {
     // (undocumented)
     maxDocumentBytes: number;
     // (undocumented)
+    maxLiveBytes: number;
+    // (undocumented)
     maxOpsPerCommit: number;
     // (undocumented)
     maxTreeDepth: number;
+    // (undocumented)
+    maxUpdateBytes: number;
+    // (undocumented)
+    models: string[];
 }
 
 // @public (undocumented)
@@ -1385,6 +1550,11 @@ export interface StateMethods {
     "agentpages/state/get": {
         params: StateGetParams;
         result: StateGetResult;
+    };
+    // (undocumented)
+    "agentpages/state/history": {
+        params: StateHistoryParams;
+        result: StateHistoryResult;
     };
     // (undocumented)
     "agentpages/state/list": {
@@ -1537,6 +1707,8 @@ export interface TypeInfo {
     collections: Record<string, {
         schema: JsonSchema;
         tree?: true;
+    } | {
+        live: string;
     }>;
     // (undocumented)
     description: string;
