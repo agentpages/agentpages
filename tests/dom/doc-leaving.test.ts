@@ -1,14 +1,13 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { editing, type Editor } from "../support/doc-editor.ts";
-import { typeIn } from "../support/doc-session.ts";
+import { editing, type Editor, type } from "../support/doc-editor.ts";
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const typing = (): Editor => {
-  const editor = editing(["a"]);
-  typeIn(editor, ["b1", "1"]);
+const typing = async (): Promise<Editor> => {
+  const editor = editing(["a|"]);
+  await type(editor, "1");
   return editor;
 };
 
@@ -25,25 +24,25 @@ const leave = (): void => {
   window.dispatchEvent(new Event("beforeunload"));
 };
 
-test.each([["is hidden", hide], ["is left", leave]])("a page that %s is saved at once", (_name, go) => {
-  const editor = typing();
+test.each([["is hidden", hide], ["is left", leave]])("a page that %s is saved at once", async (_name, go) => {
+  const editor = await typing();
   go();
 
   expect(editor.sent.length).toBe(1);
 });
 
-test("a page that is shown again is saved when it would be anyway", () => {
-  const editor = typing();
+test("a page that is shown again is saved when it would be anyway", async () => {
+  const editor = await typing();
   become("visible");
 
   expect(editor.sent.length).toBe(0);
 });
 
-test("an editor that was closed does nothing when the page is left", () => {
-  const editor = typing();
-  editor.session.close();
+test("an editor that was closed does nothing when the page is left", async () => {
+  const editor = await typing();
+  editor.close();
   hide();
   leave();
 
-  expect(editor.sent.length).toBe(1);
+  expect(editor.sent.length).toBe(0);
 });

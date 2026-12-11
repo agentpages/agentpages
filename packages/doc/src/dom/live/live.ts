@@ -3,6 +3,7 @@ import { EditorState, type Plugin } from "prosemirror-state";
 import type * as Y from "yjs";
 import { schema } from "../schema/schema.js";
 import { giveTexts } from "./births.js";
+import { caretKeeping } from "./caret.js";
 import { ids } from "./ids.js";
 import { undoing } from "./undo.js";
 
@@ -20,7 +21,7 @@ export const openState = (body: Y.XmlFragment, { random, plugins, emptied }: Ope
   const onInvalidContent = (): void => {
     if (body.length === 0) queueMicrotask(emptied);
   };
-  return EditorState.create({ schema, plugins: [ySyncPlugin(body, { onInvalidContent }), undoing(body), ids(random), ...plugins] });
+  return EditorState.create({ schema, plugins: [ySyncPlugin(body, { onInvalidContent }), undoing(body), caretKeeping(), ids(random), ...plugins] });
 };
 
 /** Whether the document holds something that this editor does not know. */
