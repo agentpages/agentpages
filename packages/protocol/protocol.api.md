@@ -1386,6 +1386,9 @@ export const PROSE = "prose";
 // @public (undocumented)
 export const PROTOCOL_VERSION = "0.1";
 
+// @public
+export const QUOTE_PATTERN: RegExp;
+
 // @public (undocumented)
 export interface RenderInput {
     // (undocumented)
