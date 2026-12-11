@@ -1,11 +1,10 @@
 import { connect, type Live } from "@agentpages/client";
-import { serve } from "@agentpages/host";
+import { type Link, serve } from "@agentpages/host";
 import { PROTOCOL_VERSION } from "@agentpages/protocol";
 import { expect, test } from "vitest";
 import { counter, type ManualTimers, manualTimers } from "./support/bridge.ts";
 import { inTurn } from "./support/client.ts";
-import { settle } from "./support/host.ts";
-import { wire } from "./support/line.ts";
+import { createLine, type Line, wire } from "./support/line.ts";
 import { ADVERTISED, ALICE, callEach, share, uuid, world, type World } from "./support/store.ts";
 import { bytesOf, editing, linesIn, LIVE_PAGE, reading } from "./support/texts.ts";
 
@@ -18,13 +17,15 @@ interface Person {
 interface Meeting {
   target: World;
   timers: ManualTimers;
+  /** The way to the Store. */
+  line: Line;
   url: string;
 }
 
 const opened = async (): Promise<Meeting> => {
   const target = world();
   await callEach(target, LIVE_PAGE);
-  return { target, timers: manualTimers(), url: await share(target) };
+  return { target, timers: manualTimers(), line: createLine(), url: await share(target) };
 };
 
 const lay = (seen: Map<string, string>, bytes: Uint8Array): void => {
@@ -35,10 +36,13 @@ const lay = (seen: Map<string, string>, bytes: Uint8Array): void => {
 };
 
 /** A person who opens the page: a view in a host, both over the Store of the meeting. */
-const joins = async ({ target, timers, url }: Meeting, key: number): Promise<Person> => {
+const joins = async ({ target, timers, line, url }: Meeting, key: number): Promise<Person> => {
   const [near, far] = wire();
   const principal = { kind: "viewer", subject: `viewer-${key}` } as const;
-  const link = { host: (request: object) => target.host({ operation: "", input: {}, requestId: "", ...request, principal }), view: (request: object) => target.view({ method: "", params: {}, url, requestId: "", ...request, principal }) };
+  const link: Link = {
+    host: (request) => line.ask(() => target.host({ ...request, principal })),
+    view: (request) => line.ask(() => target.view({ ...request, principal })),
+  };
   serve({ url, version: 1, capability: { version: PROTOCOL_VERSION, ...ADVERTISED }, link, on: () => {}, intervalMs: 100 }, { port: far, timers, id: counter(`host-${key}-`) });
   const opIds = counter();
   const { state } = await connect({ port: near, timers, clock: { now: () => 0 }, random: () => 0, opId: () => uuid(1000 * key + opIds()), report: () => {} });
@@ -58,11 +62,11 @@ const joins = async ({ target, timers, url }: Meeting, key: number): Promise<Per
 };
 
 /** Lets everything on its way arrive. */
-const rest = ({ timers }: Meeting): Promise<unknown> =>
+const rest = ({ timers, line }: Meeting): Promise<unknown> =>
   inTurn([1, 2, 3, 4], async () => {
-    await settle();
+    await line.quiet();
     timers.advance(100);
-    await settle();
+    await line.quiet();
   });
 
 const textOf = ({ seen }: Person): string => {
@@ -76,7 +80,7 @@ test("[LIVE-3] [LIVE-7] [STATE-21] two people and an agent write one live docume
   const people = [await joins(meeting, 1), await joins(meeting, 2)];
   await rest(meeting);
   const sent = people.map(({ live }, key) => live.merge(bytesOf(`${key}=${"h(".charAt(key)}`)));
-  const edited = meeting.target.edit({ input: editing(50, "!"), principal: ALICE });
+  const edited = meeting.line.ask(() => meeting.target.edit({ input: editing(50, "!"), principal: ALICE }));
   await rest(meeting);
   const late = await joins(meeting, 3);
   await rest(meeting);
