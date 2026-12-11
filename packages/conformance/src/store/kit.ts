@@ -211,13 +211,13 @@ export const linkOf = async (driver: Driver, [n, access]: [number, string]): Pro
 /** `params` with one field given another value. */
 export const having = (params: object, [name, value]: [string, unknown]): unknown => ({ ...params, [name]: value });
 
-export interface Owned {
+export interface OwnedPage {
   alice: Session;
   published: PageInfo;
 }
 
 /** Agent 1, with the first version of page 1 published. */
-export const withPage = async (driver: Driver): Promise<Owned> => {
+export const withPage = async (driver: Driver): Promise<OwnedPage> => {
   const alice = actingAs(driver, agent(1));
   return { alice, published: await alice.ok(PUBLISH, page(1, 0)) };
 };

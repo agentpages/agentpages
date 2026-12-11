@@ -1,6 +1,6 @@
 import type { Clock, Storage, Tx } from "@agentpages/storage";
 import { connect } from "../database/connect.js";
-import { type Queue, queueOf, type Ticket } from "../locks/queue.js";
+import { type LockQueue, queueOf, type Ticket } from "../locks/queue.js";
 import { waitersOf } from "../locks/waiters.js";
 import { readerOf } from "../rows/reads.js";
 import { save, txFor, type Write } from "../rows/writes.js";
@@ -30,7 +30,7 @@ interface Run<T> {
 
 /** What a run that failed with `error` rejects with, once its ticket is given back. */
 const releasing =
-  (queue: Queue) =>
+  (queue: LockQueue) =>
   (ticket: Ticket, error: unknown): unknown => {
     try {
       queue.abandon(ticket);

@@ -9,13 +9,13 @@ import type { CliProcess } from "./process.js";
 
 const clock: Clock = { now: () => Date.now() };
 
-export interface Serving extends Omit<Flags, "help"> {
+export interface ServeOptions extends Omit<Flags, "help"> {
   /** The folder of the browser code. */
   assets: URL;
 }
 
 /** Serves what the data directory keeps, until the process is told to stop. */
-export const serve = async (process: CliProcess, { port, data, ...folders }: Serving): Promise<void> => {
+export const serve = async (process: CliProcess, { port, data, ...folders }: ServeOptions): Promise<void> => {
   const { origin } = new URL(`http://localhost:${port}`);
   const logger = logTo(process.stdout);
   const browser = readAssets(folders.assets);

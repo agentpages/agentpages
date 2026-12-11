@@ -3,7 +3,7 @@ import type { Tx } from "@agentpages/storage";
 import type { Principal } from "../access/principal.js";
 import { toChange } from "../pages/arrival.js";
 import type { Page } from "../pages/records.js";
-import { type Context, countIn, type Handler, type Memory, mutation, type Outcome, parsed, refuse, type Target } from "../pipeline/index.js";
+import { type Context, countIn, type FindTarget, type Handler, type Memory, mutation, type Outcome, parsed, refuse } from "../pipeline/index.js";
 import type { Arrival } from "../state/scope.js";
 import { findThread } from "./records.js";
 
@@ -19,7 +19,7 @@ export const entryOf = async ({ params, principal, target, at, deps }: Context<{
 
 /** Section 5.4 of the spec: a viewer who may write is asked to sign in before they change a thread. */
 const signedIn =
-  <P>(target: Target<P, Page>): Target<P, Page> =>
+  <P>(target: FindTarget<P, Page>): FindTarget<P, Page> =>
   (params, deps) => {
     const place = target(params, deps);
     return (

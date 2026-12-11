@@ -77,7 +77,7 @@ interface Sizes {
 
 const fits = ({ width, height, maxWidth, maxHeight }: Sizes): boolean => width <= maxWidth && height <= maxHeight;
 
-test("a commit is malformed when it has too many ops or two on one document, and too large apart from that", () => {
+test("[STATE-14] a commit is malformed when it has too many ops or two on one document, and too large apart from that", () => {
   const limits = fc.record({ maxOpsPerCommit: fc.nat(6), maxDocumentBytes: fc.integer({ min: 9, max: 30 }) });
 
   fc.assert(
@@ -91,7 +91,7 @@ test("a commit is malformed when it has too many ops or two on one document, and
   );
 });
 
-test("a commit's problem names the limit it broke", () => {
+test("[ERR-3] a commit's problem names the limit it broke", () => {
   const big: Op = { op: "put", collection: "a", id: "x", data: { text: "four" } };
   const limits = { maxOpsPerCommit: 1, maxDocumentBytes: 14, maxTreeDepth: 4, liveChanges: false };
 
@@ -100,7 +100,7 @@ test("a commit's problem names the limit it broke", () => {
   expect(commitLimitProblem({ ops: [big], limits: { ...limits, maxDocumentBytes: 15 } })).toBeUndefined();
 });
 
-test("the size of a file is the decoded length of its blob", () => {
+test("[FILES-5] the size of a file is the decoded length of its blob", () => {
   fc.assert(
     fc.property(fc.uint8Array({ maxLength: 40 }), fc.nat(40), (bytes, maxFileBytes) => {
       const blob = Buffer.from(bytes).toString("base64");
@@ -112,7 +112,7 @@ test("the size of a file is the decoded length of its blob", () => {
   );
 });
 
-test("a file larger than the Store's limit exceeds it", () => {
+test("[FILES-7] a file larger than the Store's limit exceeds it", () => {
   const problem = fileProblem({ blob: "AAAAAA==", limits: { maxFileBytes: 3 } });
 
   expect(problem).toStrictEqual({ error: "LimitExceeded", message: about("4 bytes") });
@@ -120,7 +120,7 @@ test("a file larger than the Store's limit exceeds it", () => {
   expect(fileProblem({ blob: "AAAAAA==", limits: { maxFileBytes: 4 } })).toBeUndefined();
 });
 
-test("html larger than the Store's limit, in UTF-8 bytes, exceeds it", () => {
+test("[PAGES-17] html larger than the Store's limit, in UTF-8 bytes, exceeds it", () => {
   fc.assert(
     fc.property(texts, fc.nat(24), (html, maxHtmlBytes) => {
       const problem = htmlProblem({ html, limits: { ...LIMITS, maxHtmlBytes } });
@@ -136,7 +136,7 @@ test("html larger than the Store's limit, in UTF-8 bytes, exceeds it", () => {
   expect(htmlProblem({ html: "éé", limits: { ...LIMITS, maxHtmlBytes: 4 } })).toBeUndefined();
 });
 
-test("a schema larger than the Store's limit, as UTF-8 JSON without whitespace, exceeds it", () => {
+test("[TYPES-15] a schema larger than the Store's limit, as UTF-8 JSON without whitespace, exceeds it", () => {
   fc.assert(
     fc.property(texts, fc.nat(40), (title, maxSchemaBytes) => {
       const schema = { title, type: "object" };
@@ -153,7 +153,7 @@ test("a schema larger than the Store's limit, as UTF-8 JSON without whitespace, 
   expect(schemaProblem({ schema: { title: "é" }, limits: { ...LIMITS, maxSchemaBytes: 14 } })).toBeUndefined();
 });
 
-test("a viewport wider or taller than the Store's limit exceeds it", () => {
+test("[PKG-4] a viewport wider or taller than the Store's limit exceeds it", () => {
   const sizes = fc.record({ width: fc.nat(4), height: fc.nat(4), maxWidth: fc.nat(4), maxHeight: fc.nat(4) });
 
   fc.assert(
@@ -166,7 +166,7 @@ test("a viewport wider or taller than the Store's limit exceeds it", () => {
   );
 });
 
-test("a viewport's problem names both sizes", () => {
+test("[ERR-3] a viewport's problem names both sizes", () => {
   const limits = { maxWidth: 1920, maxHeight: 1080, maxDocumentHeight: 1, settleTimeoutMs: 1 };
 
   expect(viewportProblem({ viewport: { width: 1921, height: 600 }, limits })).toStrictEqual({

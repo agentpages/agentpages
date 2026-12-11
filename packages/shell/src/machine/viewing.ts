@@ -3,7 +3,7 @@ import { persist, persistLater } from "../asking/persist.js";
 import { createTurns, type Live } from "../asking/turns.js";
 import type { Embedded, Notice, Shell, ShellPorts } from "../types.js";
 import type { Model } from "./model.js";
-import { type Entrance, type Opened, readOpened } from "./opened.js";
+import { type Entrance, type OpenResult, readOpened } from "./opened.js";
 
 interface Opening {
   live: Live;
@@ -12,7 +12,7 @@ interface Opening {
 }
 
 /** Asks for the page: at once, or later when the version the last opening got was outdated as well. */
-const ask = async ({ link, url, id, wait }: ShellPorts, { live, versions }: Opening): Promise<Opened | undefined> => {
+const ask = async ({ link, url, id, wait }: ShellPorts, { live, versions }: Opening): Promise<OpenResult | undefined> => {
   const asking = { ask: () => link.open({ url, requestId: id() }), live, wait };
   const answer = await (versions > 1 ? persistLater(asking) : persist(asking));
   return answer && readOpened(answer, url);

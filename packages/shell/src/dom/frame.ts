@@ -1,4 +1,4 @@
-import { type Link, mount } from "@agentpages/host";
+import { mount, type StoreLink } from "@agentpages/host";
 import type { Capability, McpUiPermissions } from "@agentpages/protocol";
 import { isRecord } from "../records.js";
 import type { ShellPorts } from "../types.js";
@@ -21,7 +21,7 @@ const SANDBOX = "allow-scripts allow-same-origin";
 export interface Stage {
   /** Where the frame goes. */
   element: HTMLElement;
-  link: Link;
+  link: StoreLink;
   url: string;
   capability: Capability;
 }

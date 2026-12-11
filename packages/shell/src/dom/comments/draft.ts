@@ -1,11 +1,11 @@
-import type { Draft, Shell, Target } from "../../types.js";
+import type { Draft, DraftTarget, Shell } from "../../types.js";
 import { createLive } from "../live.js";
 import type { Make } from "../make.js";
 import type { Part } from "../part.js";
 
 export interface Drafting {
   shell: Shell;
-  target: Target;
+  target: DraftTarget;
   /** What the viewer writes, which also says what it is for. */
   label: string;
   /** What the button that sends it says. */

@@ -46,6 +46,6 @@ test.each<[string, unknown]>([
   ["names no host", { ...ADVERTISING, hostInfo: { name: "host" } }],
   ["has no version", { ...ADVERTISING, protocolVersion: 1 }],
   ["has no context", { ...ADVERTISING, hostContext: null }],
-])("a result of ui/initialize that %s is not one of a host of this protocol", (_what, result) => {
+])("[EXT-2] a result of ui/initialize that %s is not one of a host of this protocol", (_what, result) => {
   expect(validate(InitializeResultSchema, result).ok).toBe(false);
 });

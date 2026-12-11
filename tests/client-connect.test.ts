@@ -68,7 +68,7 @@ test.each<[string, object]>([
   ["answers with an error", { error: failed("Internal") }],
   ["advertises no agentpages", { result: initialized(null) }],
   ["advertises what is no capability", { result: initialized({ version: "0.1" }) }],
-])("connect rejects when the host %s, and stops listening", async (_what, answer) => {
+])("[PKG-6] connect rejects when the host %s, and stops listening", async (_what, answer) => {
   const made = await opening();
   const { host } = made;
   await host.reply(made.opening, answer);
@@ -78,7 +78,7 @@ test.each<[string, object]>([
   expect(await restAfterEnd(made)).toStrictEqual(AT_REST);
 });
 
-test("connect rejects when the host has not answered ui/initialize after 30 seconds", async () => {
+test("[PKG-6] connect rejects when the host has not answered ui/initialize after 30 seconds", async () => {
   const { connecting, timers } = await opening();
   const outcome = connecting.then(
     () => "connected",

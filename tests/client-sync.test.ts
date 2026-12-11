@@ -152,7 +152,7 @@ test("[REL-16] a view told to resync twice in one sync is not current, and lists
   expect(told).toStrictEqual([["reset", []], ["current", false], ["reset", []], ["current", true]]);
 });
 
-test("a follower that was cancelled is told nothing more and fetches nothing more, and another goes on", async () => {
+test("[PKG-7] a follower that was cancelled is told nothing more and fetches nothing more, and another goes on", async () => {
   const made = await followed();
   const { host, timers, told, stop, state } = made;
   const other = recorder();
@@ -227,7 +227,7 @@ const CANCELLED: [string, (made: Followed) => Promise<unknown[]>][] = [
   ],
 ];
 
-test.each(CANCELLED)("a follower cancelled during %s sends nothing more, arms no timer and is told nothing more", async (_what, run) => {
+test.each(CANCELLED)("[PKG-7] a follower cancelled during %s sends nothing more, arms no timer and is told nothing more", async (_what, run) => {
   const made = await following();
   const told = await run(made);
   const cancelled = await rest(made);

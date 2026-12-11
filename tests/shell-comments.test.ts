@@ -1,5 +1,5 @@
 import type { Answer, HostRequest } from "@agentpages/protocol";
-import type { Target } from "@agentpages/shell";
+import type { DraftTarget } from "@agentpages/shell";
 import { expect, test } from "vitest";
 import { failed, gate, inTurn, LINK, settle, UNKNOWN } from "./support/host.ts";
 import { isObject } from "./support/json.ts";
@@ -26,14 +26,14 @@ const threadsOf = ({ screen }: ShellSubject): unknown => screen().page?.comments
 
 const opIds = (subject: ShellSubject): unknown[] => changes(subject).map(([, input]) => isObject(input) && input.opId);
 
-const write = async (subject: ShellSubject, [target, text]: [Target, string]): Promise<void> => {
+const write = async (subject: ShellSubject, [target, text]: [DraftTarget, string]): Promise<void> => {
   subject.shell.write(target, text);
   subject.shell.send(target);
   await settle();
 };
 
 /** A shell that just failed to send a draft. */
-const failedToSend = async (target: Target, answer = failed("Unavailable")): Promise<ShellSubject> => {
+const failedToSend = async (target: DraftTarget, answer = failed("Unavailable")): Promise<ShellSubject> => {
   const subject = await commenting();
   subject.clock.now = 500;
   subject.store.change = () => answer;
@@ -55,7 +55,7 @@ const areTwo = (subject: ShellSubject): boolean => {
   return second !== undefined && first !== second;
 };
 
-test("the comments open and close",async () => {
+test("[SHELL-8] the comments open and close",async () => {
   const { shell, screen } = await commenting();
   shell.toggleComments();
   expect(screen().page?.comments.shown).toBe(true);
@@ -76,7 +76,7 @@ const endings: [string, (subject: ShellSubject) => void][] = [
   ["signed the viewer out", ({ shell }) => { shell.signOut(); }],
 ];
 
-test.each(endings)("a list that failed for now is asked no more once the shell %s", async (_, end) => {
+test.each(endings)("[SHELL-8] a list that failed for now is asked no more once the shell %s", async (_, end) => {
   const subject = await commenting();
   await relist(subject, failed("Unavailable"));
   const asked = subject.hosts.length;
@@ -86,7 +86,7 @@ test.each(endings)("a list that failed for now is asked no more once the shell %
   expect(subject.hosts).toHaveLength(asked);
 });
 
-test.each(endings)("a comment that is added after the shell %s lists nothing", async (_, end) => {
+test.each(endings)("[SHELL-8] a comment that is added after the shell %s lists nothing", async (_, end) => {
   const { answer, ...subject } = await holding();
   await write(subject, [null, "Hello"]);
   end(subject);
@@ -101,7 +101,7 @@ test("[HOST-6] a shell lists the threads of its page by the link of the viewer",
   expect(subject.screen().page?.comments.threads).toStrictEqual([{ thread: thread(), reply: { text: "", sending: false } }]);
 });
 
-test("every page of the threads is listed", async () => {
+test("[SHELL-8] every page of the threads is listed", async () => {
   const subject = shellSubject();
   subject.store.list = inTurn(result({ threads: [thread()], nextCursor: "next" }), listed(thread({ id: SECOND })));
   subject.shell.open();
@@ -118,7 +118,7 @@ test("[HOST-8] on new comments the threads are listed again", async () => {
   expect(threadsOf(subject)).toStrictEqual([FIRST, SECOND]);
 });
 
-test("a list that was overtaken by another is dropped", async () => {
+test("[SHELL-8] a list that was overtaken by another is dropped", async () => {
   const subject = await commenting();
   const late = gate<Answer>();
   subject.store.list = () => late.promise;
@@ -131,7 +131,7 @@ test("a list that was overtaken by another is dropped", async () => {
   expect(threadsOf(subject)).toStrictEqual([FIRST, SECOND]);
 });
 
-test("a list that failed for now is asked again", async () => {
+test("[SHELL-8] a list that failed for now is asked again", async () => {
   const subject = await commenting();
   await relist(subject, failed("Unavailable"));
   subject.store.list = () => listed(thread({ id: SECOND }));
@@ -145,7 +145,7 @@ test.each<[string, Answer]>([
   ["Internal.", failed("Internal")],
   ["The server sent an answer that cannot be read.", UNKNOWN],
   ["The server sent an answer that cannot be read.", result({ threads: "none" })],
-])("threads that could not be listed stay, beside the problem %j, until a list succeeds", async (problem, answer) => {
+])("[SHELL-8] threads that could not be listed stay, beside the problem %j, until a list succeeds", async (problem, answer) => {
   const subject = await commenting();
   await relist(subject, answer);
   expect(subject.screen().page?.comments).toMatchObject({ problem, threads: [{ thread: { id: FIRST } }] });
@@ -154,7 +154,7 @@ test.each<[string, Answer]>([
   expect(threadsOf(subject)).toStrictEqual([]);
 });
 
-test.each<[Target, string, object]>([
+test.each<[DraftTarget, string, object]>([
   [null, "comments_start", { body: "Hello" }],
   [FIRST, "comments_reply", { threadId: FIRST, body: "Hello" }],
 ])("[HOST-2] a draft for %s is sent by %s, emptied, and the threads listed again", async (...[target, operation, input]) => {
@@ -171,7 +171,7 @@ test.each<[Target, string, object]>([
   expect(subject.hosts.map(({ operation: asked }) => asked)).toStrictEqual(["comments_list", operation, "comments_list"]);
 });
 
-test("a thread is resolved, and the reply that was begun in it stays", async () => {
+test("[SHELL-10] a thread is resolved, and the reply that was begun in it stays", async () => {
   const subject = await commenting();
   subject.shell.write(FIRST, "Wait");
   subject.shell.resolve(FIRST);
@@ -181,13 +181,13 @@ test("a thread is resolved, and the reply that was begun in it stays", async () 
   expect(draftIn(subject.screen(), FIRST)).toStrictEqual({ text: "Wait", sending: false });
 });
 
-test.each(["", " \n"])("the draft %j is not sent", async (text) => {
+test.each(["", " \n"])("[SHELL-9] the draft %j is not sent", async (text) => {
   const subject = await commenting();
   await write(subject, [null, text]);
   expect(changes(subject)).toStrictEqual([]);
 });
 
-test("while a draft is sent it cannot be changed, sent again or resolved", async () => {
+test("[SHELL-9] while a draft is sent it cannot be changed, sent again or resolved", async () => {
   const subject = await holding();
   await write(subject, [FIRST, "Once"]);
   await write(subject, [FIRST, "Twice"]);
@@ -198,7 +198,7 @@ test("while a draft is sent it cannot be changed, sent again or resolved", async
   expect(changes(subject)).toHaveLength(2);
 });
 
-test("an answer that comes after the page was closed and opened again finds its draft", async () => {
+test("[SHELL-9] an answer that comes after the page was closed and opened again finds its draft", async () => {
   const { answer, ...subject } = await holding();
   await write(subject, [FIRST, "Hello"]);
   subject.frames[0]?.on({ kind: "closed", error: "Forbidden" });
@@ -214,7 +214,7 @@ test.each<[string, Answer]>([
   ["Unavailable.", failed("Unavailable")],
   ["LimitExceeded.", failed("LimitExceeded")],
   ["The server sent an answer that cannot be read.", UNKNOWN],
-])("a draft that failed is kept with the problem %j", async (problem, answer) => {
+])("[SHELL-9] a draft that failed is kept with the problem %j", async (problem, answer) => {
   const subject = await failedToSend(null, answer);
   expect(draftIn(subject.screen(), null)).toStrictEqual({ text: "Hello", sending: false, problem });
   expect(subject.hosts).toHaveLength(2);
@@ -274,7 +274,7 @@ test("[REL-3] resolving a thread after a reply in it failed is a new request", a
   expect(areTwo(subject)).toBe(true);
 });
 
-test("a draft that succeeded leaves no opId for the next", async () => {
+test("[SHELL-9] a draft that succeeded leaves no opId for the next", async () => {
   const subject = await commenting();
   await write(subject, [null, "Hello"]);
   await write(subject, [null, "Hello"]);

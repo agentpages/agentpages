@@ -25,7 +25,7 @@ const exact = TOOL_NAMES.filter((tool) => !HAS_ID_KEYED_MAPS.has(tool) && !HAS_B
 
 const standalone = ["TreeNode", "TypeInfo", "LogRecord", "Capability", "agentpages/state/committed params"];
 
-test("every method, notification, tool and host operation of the spec has a schema", () => {
+test("[PKG-1] every method, notification, tool and host operation of the spec has a schema", () => {
   const exchanges = [...methodRows, ...toolRows, ...methodToolRows, ...hostRows].flatMap((row) => [
     `${row.name} params`,
     `${row.name} result`,
@@ -35,7 +35,7 @@ test("every method, notification, tool and host operation of the spec has a sche
   expect(SUBJECTS).toHaveLength(standalone.length + exchanges.length);
 });
 
-test.each(SUBJECTS)("the schema of $name accepts exactly what the spec declares", ({ shape, schema }) => {
+test.each(SUBJECTS)("[PKG-1] the schema of $name accepts exactly what the spec declares", ({ shape, schema }) => {
   fc.assert(
     fc.property(near(shape), (value) => {
       expect(verdict(schema, value)).toBe(shape.accepts(value));
@@ -43,7 +43,7 @@ test.each(SUBJECTS)("the schema of $name accepts exactly what the spec declares"
   );
 });
 
-test.each(SUBJECTS)("the schema of $name returns a valid value as it was given", ({ shape, schema }) => {
+test.each(SUBJECTS)("[PKG-1] the schema of $name returns a valid value as it was given", ({ shape, schema }) => {
   fc.assert(
     fc.property(shape.valid, (value) => {
       expect(parsed(schema, structuredClone(value))).toEqual(value);
@@ -51,7 +51,7 @@ test.each(SUBJECTS)("the schema of $name returns a valid value as it was given",
   );
 });
 
-test.each(exact)("the input schema of %s accepts exactly what the spec declares", (tool) => {
+test.each(exact)("[PKG-1] the input schema of %s accepts exactly what the spec declares", (tool) => {
   const { shape } = subject(`${tool} params`);
   const accepts = inputSchemaVerdict(tool);
 
@@ -62,7 +62,7 @@ test.each(exact)("the input schema of %s accepts exactly what the spec declares"
   );
 });
 
-test.each(TOOL_NAMES)("the input schema of %s is JSON Schema 2020-12 and accepts every valid input", (tool) => {
+test.each(TOOL_NAMES)("[PKG-1] the input schema of %s is JSON Schema 2020-12 and accepts every valid input", (tool) => {
   const { shape } = subject(`${tool} params`);
   const accepts = inputSchemaVerdict(tool);
 
@@ -91,7 +91,7 @@ const listed = (result: string, item: string) => (counts: number[]): fc.Arbitrar
 const withList = ({ value, item, count }: Listed, field: string): unknown =>
   withChange(value, { path: [field], replacement: Array.from({ length: count }, () => item), remove: false });
 
-test("a thread has at least one entry", () => {
+test("[COMMENTS-4] a thread has at least one entry", () => {
   const { schema } = subject("comments_reply result");
 
   fc.assert(
@@ -101,7 +101,7 @@ test("a thread has at least one entry", () => {
   );
 });
 
-test("a render returns no more diagnostics than the spec allows", () => {
+test("[PKG-1] a render returns no more diagnostics than the spec allows", () => {
   const most = numberIn(/At most (\d+) diagnostics are returned/u);
   const { schema } = subject("pages_render result");
 
@@ -114,7 +114,7 @@ test("a render returns no more diagnostics than the spec allows", () => {
 
 const OP_ID = "0b1f4c7e-52a9-4d38-8e6f-a1c2d3e4f5a6";
 
-test("an input schema says that document data and a map of collections are objects", () => {
+test("[PKG-1] an input schema says that document data and a map of collections are objects", () => {
   const commit = inputSchemaVerdict("state_commit");
   const publish = inputSchemaVerdict("types_publish");
   const type = subject("types_publish params").shape.valid;

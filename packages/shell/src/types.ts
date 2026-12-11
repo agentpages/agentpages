@@ -1,8 +1,8 @@
-import type { HostEvent, Link } from "@agentpages/host";
+import type { HostEvent, StoreLink } from "@agentpages/host";
 import type { Answer, Capability, McpUiPermissions, PageInfo, Thread, ViewerAccess } from "@agentpages/protocol";
 
-/** The host's `Link`, and the way to open a page. No function rejects: a transport failure is `Unavailable`. */
-export interface ShellLink extends Link {
+/** The host's `StoreLink`, and the way to open a page. No function rejects: a transport failure is `Unavailable`. */
+export interface ShellLink extends StoreLink {
   /**
    * Opens the page at `url` for the viewer. The result holds the page's `PageInfo` as `page`, the frame's `src`, the
    * `permissions` of the version, if it has any, as `visitor` whether the viewer is a `viewer` or `anonymous`, and as
@@ -94,7 +94,7 @@ export interface Screen {
 }
 
 /** The draft a viewer works on: the next reply in the thread with this id, or with `null` the start of a thread. */
-export type Target = string | null;
+export type DraftTarget = string | null;
 
 export interface Shell {
   /** Opens the page, anew if it is open: the start of the shell, and what a reload does. */
@@ -108,9 +108,9 @@ export interface Shell {
   /** Opens the comments, or closes them. */
   toggleComments: () => void;
   /** Sets the text of a draft. */
-  write: (target: Target, text: string) => void;
+  write: (target: DraftTarget, text: string) => void;
   /** Sends a draft. Sent again as it is after a failure, it is the same request. */
-  send: (target: Target) => void;
+  send: (target: DraftTarget) => void;
   /** Resolves a thread. */
   resolve: (threadId: string) => void;
 }

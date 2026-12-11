@@ -1,7 +1,7 @@
 import type { Answer, Capability, HostRequest, Port, Timers, ViewerAccess, ViewRequest } from "@agentpages/protocol";
 
 /** The way to the Store, for one viewer. Neither function rejects: a transport failure is `Unavailable`. */
-export interface Link {
+export interface StoreLink {
   /** A host operation for the viewer. */
   host(request: HostRequest): Promise<Answer>;
   /** A method the view called. */
@@ -25,7 +25,7 @@ export interface Serving {
   capability: Capability;
   /** What the viewer may do to the page. The view is told once, as it starts. */
   access: ViewerAccess;
-  link: Link;
+  link: StoreLink;
   /**
    * `version`: mount the new version. `closed`: close the view. `comments`, which follows the first heads too: list
    * the threads. `unresponsive`: offer a reload. `link`: the view asks to open this `https:`, `http:` or `mailto:` URL;

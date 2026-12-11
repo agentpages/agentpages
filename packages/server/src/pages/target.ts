@@ -1,6 +1,6 @@
 import { NEED, type Need, permits } from "../access/permits.js";
 import type { Principal } from "../access/principal.js";
-import { ok, type Outcome, type Place, refuse, type Target } from "../pipeline/index.js";
+import { type FindTarget, ok, type Outcome, refuse, type TargetLookup } from "../pipeline/index.js";
 import type { ViewerAccess } from "@agentpages/protocol";
 import type { Key, Value } from "@agentpages/storage";
 import { goneKey, metaKey } from "./keys.js";
@@ -46,7 +46,7 @@ export const accessTo = (page: Page, asked: { principal: Principal; link: string
 
 /** What `url` names in this Store, as `at` finds it by its `pageId`. Nothing when it names no page that could exist. */
 const namedBy =
-  <P, T, Who extends Principal>(url: string, at: (pageId: string) => Place<P, T, Who>): Target<P, T, Who> =>
+  <P, T, Who extends Principal>(url: string, at: (pageId: string) => TargetLookup<P, T, Who>): FindTarget<P, T, Who> =>
   (_, { baseUrl }) => {
     const pageId = pageIdIn(url, baseUrl);
     return pageId === undefined ? undefined : at(pageId);
@@ -54,12 +54,12 @@ const namedBy =
 
 /** What the `url` of a request names in this Store, as `at` finds it by its `pageId` for whoever presents the `url`. */
 export const linked =
-  <P extends { url: string }, T, Who extends Principal>(at: (pageId: string, url: string) => Place<P, T, Who>): Target<P, T, Who> =>
+  <P extends { url: string }, T, Who extends Principal>(at: (pageId: string, url: string) => TargetLookup<P, T, Who>): FindTarget<P, T, Who> =>
   (params, deps) =>
     namedBy<P, T, Who>(params.url, (pageId) => at(pageId, params.url))(params, deps);
 
 /** The page with this `pageId`, for a caller who has the access the operation needs. */
-const pageAt = <P, T = never>(pageId: string, entry: Entry<T>): Place<P, Page | T, Principal> => ({
+const pageAt = <P, T = never>(pageId: string, entry: Entry<T>): TargetLookup<P, Page | T, Principal> => ({
   names: { pageId },
   locks: [metaKey(pageId)],
   find: async ({ principal }, tx) => admitted(await tx.get(metaKey(pageId)), { ...entry, principal }),
@@ -67,25 +67,25 @@ const pageAt = <P, T = never>(pageId: string, entry: Entry<T>): Place<P, Page | 
 
 /** A page that must exist. */
 export const existingPage =
-  <P extends PageId>(need: Need): Target<P, Page> =>
+  <P extends PageId>(need: Need): FindTarget<P, Page> =>
   ({ pageId }) =>
     pageAt(pageId, { need, absent: missing });
 
 /** The page a view shows: the one the link its host holds names, for a viewer who presents that link. */
 export const shownPage =
   (url: string) =>
-  <P>(need: Need): Target<P, Page> =>
+  <P>(need: Need): FindTarget<P, Page> =>
     namedBy(url, (pageId) => pageAt(pageId, { need, link: url, absent: missing }));
 
 /** The page a `url` of this Store names, for a caller who presents that `url`. */
 export const linkedPage =
-  <P extends { url: string }>(need: Need): Target<P, Page> =>
+  <P extends { url: string }>(need: Need): FindTarget<P, Page> =>
   (params, deps) =>
     shownPage(params.url)<P>(need)(params, deps);
 
 /** The page of `pages_delete`, which may be gone already. */
 export const removablePage =
-  <P extends PageId>(): Target<P, Page | null> =>
+  <P extends PageId>(): FindTarget<P, Page | null> =>
   ({ pageId }) =>
     pageAt(pageId, { need: NEED.owner, absent: none });
 
@@ -94,7 +94,7 @@ export const removablePage =
  * else the request names, such as the version of a type, must exist too.
  */
 export const publishablePage =
-  <P extends PageId>(alsoNamed: (params: P) => Key[]): Target<P, Page | null> =>
+  <P extends PageId>(alsoNamed: (params: P) => Key[]): FindTarget<P, Page | null> =>
   (params) => {
     const page = pageAt<P, null>(params.pageId, { need: NEED.owner, absent: none });
     return {

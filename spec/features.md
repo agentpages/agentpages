@@ -1,0 +1,212 @@
+# Features
+
+What agentpages offers beyond the [protocol](agentpages.md), and how much of it is built. A feature is `Built` exactly when a test names its tag, such as `[DOC-1]`; `pnpm lint:spec` checks it.
+
+The sections up to the page shell are about prose documents, as the [glossary](glossary.md) has them.
+
+## Text
+
+| Tag | Feature | What a person can do | What an agent can do | Status |
+|---|---|---|---|---|
+| DOC-1 | Paragraphs | Type, split and join lines | Add, reword, remove a paragraph | Planned |
+| DOC-2 | Bold, italic, strike, inline code | Style selected words | Style quoted words, or write Markdown | Planned |
+| DOC-3 | Underline | Underline words | Underline quoted words | Planned |
+| DOC-4 | Highlight | Mark words in a colour | Mark quoted words in a named colour | Planned |
+| DOC-5 | Text colour | Colour words | Colour quoted words from a fixed set | Planned |
+| DOC-6 | Links | Add, follow and edit a link | Write a link, change or remove its address | Planned |
+| DOC-7 | Links to a heading | Jump within the document | Link to a heading that keeps working after a rename | Planned |
+| DOC-8 | Line breaks inside a paragraph | Break a line without a new paragraph | Write and keep soft breaks | Planned |
+| DOC-9 | Alignment | Align a paragraph | Set alignment by block | Planned |
+| DOC-10 | Document font | Pick a font for text and headings | Set it when asked | Planned |
+| DOC-11 | Page width | Choose a normal or wide page | Set it when asked | Planned |
+
+## Structure
+
+| Tag | Feature | What a person can do | What an agent can do | Status |
+|---|---|---|---|---|
+| DOC-12 | Headings | Make six levels | Write them and change a level in place | Planned |
+| DOC-13 | Bullet lists | Indent, reorder, nest | Write nested lists | Planned |
+| DOC-14 | Numbered lists | Edit, start at any number | Set the first number | Planned |
+| DOC-15 | Task lists | Tick items | Write tasks and tick them | Planned |
+| DOC-16 | Change a list's kind | Switch bullets, numbers, tasks | Switch in place, keeping comments | Planned |
+| DOC-17 | Toggles | Open and close hidden detail | Make a bullet a toggle | Planned |
+| DOC-18 | Quotes | Quote blocks | Wrap and unwrap blocks | Planned |
+| DOC-19 | Dividers | Insert a line | Insert a line | Planned |
+| DOC-20 | Table of contents | Click to a heading, always current | Place one; never type the list | Planned |
+| DOC-21 | Footnotes | Read numbered notes | Add and remove a note; numbers are automatic | Planned |
+| DOC-22 | Tabs | Switch, rename, reorder tabs | Add, rename, order, delete tabs | Planned |
+| DOC-23 | Nested tabs | Group tabs under one | Nest and lift tabs | Planned |
+| DOC-24 | Links to a tab | Follow a chip to a tab | Insert a chip that carries the tab's current name | Planned |
+| DOC-25 | Deleted tab links | See that a link leads nowhere | Be told which links broke | Planned |
+
+## Tables
+
+| Tag | Feature | What a person can do | What an agent can do | Status |
+|---|---|---|---|---|
+| DOC-26 | Tables | Type in cells | Write a Markdown table | Planned |
+| DOC-27 | Add and remove rows | Use row controls | Insert or delete rows by position | Planned |
+| DOC-28 | Add and remove columns | Use column controls | Add a column to every row in one step | Planned |
+| DOC-29 | Header row | Mark the first row | Mark the first row | Planned |
+| DOC-30 | Cell alignment | Align a column | Set alignment | Planned |
+| DOC-31 | Cell colour | Fill cells | Fill cells from a palette | Planned |
+| DOC-32 | Column widths | Drag a border | Set a width | Planned |
+| DOC-33 | Merged cells | Merge and split | Merge and split | Planned |
+| DOC-34 | Lists and chips in cells | Put blocks in a cell | Write and edit a cell's contents | Planned |
+| DOC-35 | Edit one cell | Click and type | Name a cell by row and column | Planned |
+
+## Chips
+
+| Tag | Feature | What a person can do | What an agent can do | Status |
+|---|---|---|---|---|
+| DOC-36 | Date chips | Pick a day | Insert and change a date | Planned |
+| DOC-37 | Person chips | Mention someone | Mention the person it acts for, others only by known identity | Planned |
+| DOC-38 | Dropdown chips | Pick from shared options | Define options, insert and set a pick | Planned |
+| DOC-39 | Edit dropdown options | Rename, colour, add options | Change the option list in one place | Planned |
+
+## Visuals
+
+| Tag | Feature | What a person can do | What an agent can do | Status |
+|---|---|---|---|---|
+| DOC-40 | Code blocks | Edit highlighted code | Write code with a language | Planned |
+| DOC-41 | Display formulas | See rendered math, edit the source | Write a formula block | Planned |
+| DOC-42 | Diagrams from text | See the drawing, edit the source | Write a diagram in a text language | Planned |
+| DOC-43 | Data grids | See comma-separated text as a grid | Write one | Planned |
+| DOC-44 | Rendered Markdown exhibits | See an example rendered | Write one | Planned |
+| DOC-45 | Pictures | Insert, size and align | Upload and place with alt text | Planned |
+| DOC-46 | Look at a picture | Zoom | Fetch a picture or a cropped part | Planned |
+| DOC-47 | Charts from rows | Hover values, see the data | Write rows and a drawing | Planned |
+| DOC-48 | Change a chart's data | See marks, labels and totals move | Change one number | Planned |
+| DOC-49 | Drawings | Read and edit label words | Draw with vector shapes | Planned |
+| DOC-50 | Edit a label in a drawing | Click the words and type | Change one label by name | Planned |
+| DOC-51 | Check a visual's code | Never see a broken visual | Get exact errors before anything is saved | Planned |
+| DOC-52 | See a visual rendered | See it fit either theme | Get a picture of it | Planned |
+| DOC-53 | Captions and size | Read a caption, resize | Set caption, width, alignment | Planned |
+| DOC-54 | Interactive widgets | Press and type in a widget | Write a small program | Planned |
+| DOC-55 | Draft and publish a visual | See the last good one | Stage, look, publish | Planned |
+
+## Working together
+
+| Tag | Feature | What a person can do | What an agent can do | Status |
+|---|---|---|---|---|
+| DOC-56 | Live editing | Type at once with others, see changes arrive | Edit while someone types, without losing their words | Planned |
+| DOC-57 | Comment on words | Select and comment | Anchor a comment by quoting | Planned |
+| DOC-58 | Comment on a cell | Comment in a table | Anchor to a cell | Planned |
+| DOC-59 | Comment on part of a visual | Click a bar or box and comment | Find which data or part was meant | Planned |
+| DOC-60 | Comment on a whole tab | Leave a general note | Leave a general note | Planned |
+| DOC-61 | Replies | Discuss in a thread | Reply in a thread | Planned |
+| DOC-62 | Resolve and reopen | Close and reopen a thread | Do so when asked | Planned |
+| DOC-63 | Reactions | React with an emoji | React when asked | Planned |
+| DOC-64 | Comments survive edits | See a thread stay on its words | Reword around a comment; be stopped before detaching one | Planned |
+| DOC-65 | Detached threads | Find a thread whose words are gone | Be told which threads detached | Planned |
+| DOC-66 | Ask an agent in a comment | Send a comment to an agent | Wake with the thread, make the change, answer there | Planned |
+| DOC-67 | Suggestions | Turn on suggesting, see proposed changes | Propose an edit as one change set | Planned |
+| DOC-68 | Accept or reject | Decide on a card | Decide only when its person says so | Planned |
+| DOC-69 | Withdraw a suggestion | Take one's own back | Take its own back | Planned |
+| DOC-70 | Who wrote what | See the author of a change | Read authors of comments and suggestions | Planned |
+
+## Agent editing
+
+| Tag | Feature | What a person can do | What an agent can do | Status |
+|---|---|---|---|---|
+| DOC-71 | Create a document | Open it at once | Create with a title and outline in one call | Planned |
+| DOC-72 | Planned sections | Watch the plan fill; delete one to refuse it | Plant placeholders that say what comes, then fill | Planned |
+| DOC-73 | Insert and edit by quote | See only those words change | Edit with no read first | Planned |
+| DOC-74 | Pick among repeated words | — | Choose which occurrence, or change all | Planned |
+| DOC-75 | Whole-block edits are guarded | Keep one's own recent typing | Be refused, with the current text, when a block changed | Planned |
+| DOC-76 | Move blocks | Drag a block | Move by id | Planned |
+| DOC-77 | Change a block's kind | Use a menu | Reshape without resending words | Planned |
+| DOC-78 | Several edits, all or nothing | Never see half a change | Send many edits in one call | Planned |
+| DOC-79 | Safe retry | Never see a change twice | Resend the same call safely | Planned |
+| DOC-80 | Outline read | — | Read a long document's shape cheaply | Planned |
+| DOC-81 | Read one section | — | Read one block, or search | Planned |
+| DOC-82 | Read what changed | — | Read only changes since last time | Planned |
+| DOC-83 | Clear errors | — | Learn the fix from the refusal | Planned |
+| DOC-84 | Loss notices | — | Learn which chips or styles an edit removed | Planned |
+
+## History, in and out
+
+| Tag | Feature | What a person can do | What an agent can do | Status |
+|---|---|---|---|---|
+| DOC-85 | Version history | View earlier versions | Read the document at an earlier version | Planned |
+| DOC-86 | Restore | Return to a version | Return to a version, refused if the document moved on | Planned |
+| DOC-87 | Export to Markdown | Save a copy | Get the text, with a list of what did not carry | Planned |
+| DOC-88 | Export to Word and PDF | Save a copy | Get the file | Planned |
+| DOC-89 | Import a Word file | Turn a file into a document | Import without retyping, and report losses | Planned |
+
+## Once hosted
+
+These need other people to be able to reach a document, so they come after it is hosted.
+
+| Tag | Feature | What a person can do | What an agent can do | Status |
+|---|---|---|---|---|
+| DOC-90 | Mention people by email | Mention someone by their email address, and they hear of it | Mention someone when its person asks it to | Planned |
+
+## The page shell
+
+What a person sees around a page in the host we ship.
+
+| Tag | Feature | What it does | Status |
+|---|---|---|---|
+| SHELL-1 | Open a page | Opens the page at its link, and shows its title and who has access | Built |
+| SHELL-2 | The page's frame | Shows the page in a frame of its own, with the permissions its version asks for and no others | Built |
+| SHELL-3 | New versions | Shows a new version as soon as there is one, and keeps the rest of the screen as it was | Built |
+| SHELL-4 | Say what is wrong | Tells a person why a page cannot be shown, and offers to load it again | Built |
+| SHELL-5 | Reconnect | Says that the server cannot be reached, and goes on by itself once it can | Built |
+| SHELL-6 | Sign in by a link | Signs the browser in, and leaves the link's token nowhere | Built |
+| SHELL-7 | Sign out | Takes the page away from a person whose session ended, and keeps the comment they were writing | Built |
+| SHELL-8 | Read comments | Lists the threads of a page, and keeps the list current | Built |
+| SHELL-9 | Write comments | Keeps what a person types until it was sent, and sends it once | Built |
+| SHELL-10 | Resolve a thread | Closes a thread without moving the person elsewhere | Built |
+| SHELL-11 | Show a page's words as text | Runs nothing a title or a comment holds | Built |
+| SHELL-12 | Talk to its server | Sends each request where it belongs, and calls an answer it cannot read unavailable | Built |
+
+## The command
+
+What `agentpages` does for the person who runs it.
+
+| Tag | Feature | What it does | Status |
+|---|---|---|---|
+| CMD-1 | Start | Says where it listens, and how to connect an agent and a browser | Built |
+| CMD-2 | Flags | Explains its flags, and says in one line what is wrong with one | Built |
+| CMD-3 | Refuse to start | Says why it cannot start, and leaves every file as it was | Built |
+| CMD-4 | Stop | Finishes what it is doing, then closes its database | Built |
+| CMD-5 | Log requests | Writes a line of JSON for each request | Built |
+| CMD-6 | Clean up | Removes records that are no longer needed, at its start and every minute | Built |
+| CMD-7 | Keep pages | Still has every page after a restart | Built |
+| CMD-8 | Let in only its person | Answers an agent or a browser only with the right token | Built |
+| CMD-9 | Serve the shell | Serves the shell and its scripts, and nothing else | Built |
+| CMD-10 | Lock the page's address | Serves a page to its frame at an address that works for a minute | Built |
+| CMD-11 | Keep to the page's policy | Lets a page reach the sites its version names, and no others | Built |
+| CMD-12 | Bring the document editor | Has the type of prose documents ready for an agent | Built |
+| CMD-13 | Survive bad connections | Goes on when a request is broken or its sender goes away | Built |
+
+## Running a Store
+
+What `@agentpages/server` and `@agentpages/sqlite` offer a developer who runs a Store.
+
+| Tag | Feature | What it does | Status |
+|---|---|---|---|
+| SERVER-1 | Refuse a bad setup | Throws when the settings cannot make a Store that follows the spec | Built |
+| SERVER-2 | Sweep | Removes old records, a limited number at a time | Built |
+| SERVER-3 | Keep compiled schemas | Compiles the schema of a collection once while it is in use | Built |
+| SERVER-4 | Stay fast | Makes no request wait for another page, or read what it does not need | Built |
+| SERVER-5 | A SQLite file | Keeps a Store in one file, and opens no file that is not one | Built |
+| SERVER-6 | Share a SQLite file | Lets several connections use the file at once | Built |
+| SERVER-7 | Say what it does not offer | Answers that a tool, a method or a host operation is unknown | Built |
+
+## Building with the packages
+
+What `@agentpages/protocol`, `@agentpages/client` and `@agentpages/conformance` offer a developer.
+
+| Tag | Feature | What it does | Status |
+|---|---|---|---|
+| PKG-1 | The spec as code | Has the types, schemas and numbers of the spec, exactly | Built |
+| PKG-2 | Check a value | Says where a value is wrong, as a Standard Schema | Built |
+| PKG-3 | Read and write errors | Turns an error into what the protocol sends, and back | Built |
+| PKG-4 | Check a limit | Says whether a request is within a Store's limits | Built |
+| PKG-5 | Talk between frames | Carries messages between a view and its host | Built |
+| PKG-6 | Connect a page | Gives up on a host that does not answer, or not in the protocol | Built |
+| PKG-7 | Follow state | Tells a page of every change, until it asks to stop | Built |
+| PKG-8 | Run in a browser | Supplies a browser's clock, ids and messages to a page | Built |
+| PKG-9 | Conformance tests | Proves that another Store or storage follows the spec | Built |
+| PKG-10 | Cause failures | Makes a storage fail at a chosen step, for tests | Built |

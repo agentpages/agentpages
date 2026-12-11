@@ -78,7 +78,7 @@ const typeErrors = (): string => {
   return spawnSync(process.execPath, [compiler, "--project", fileURLToPath(folder)], { encoding: "utf8" }).stdout;
 };
 
-test("the exported types are the types the spec declares, and a schema is a Standard Schema", () => {
+test("[PKG-1] the exported types are the types the spec declares, and a schema is a Standard Schema", () => {
   expect(source).toContain("Equal<Document, Protocol.Document>");
   expect(source).toContain("Equal<Committed, Protocol.Committed>");
   expect(typeErrors()).toBe("");

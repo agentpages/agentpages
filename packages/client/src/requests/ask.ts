@@ -14,7 +14,7 @@ import {
 } from "@agentpages/protocol";
 import { CLOSED, faulted, isRetryable, MALFORMED, succeeded } from "./outcomes.js";
 import { createPauses } from "./pauses.js";
-import type { Outcome } from "./types.js";
+import type { CallResult } from "./types.js";
 
 /** The methods a view calls on its host. */
 interface Asked extends StateMethods, IdentityMethods, FilesMethods {}
@@ -28,7 +28,7 @@ interface Request<M extends keyof Asked> {
 
 export interface Requests {
   /** Sends a request until it is answered for good or its attempts run out (section 7.3). */
-  ask<M extends keyof Asked>(request: Request<M>): Promise<Outcome<Asked[M]["result"]>>;
+  ask<M extends keyof Asked>(request: Request<M>): Promise<CallResult<Asked[M]["result"]>>;
   /** The `expiresAt` of a request whose `opId` is first sent now. */
   deadline(): number;
   /** Resolves after `ms`, or when the requests close. */
@@ -45,18 +45,18 @@ export interface Asking {
   limits: Limits;
 }
 
-const failureOutcome = (error: unknown): Outcome<never> => {
+const failureOutcome = (error: unknown): CallResult<never> => {
   const failure = fromJsonRpcError(error);
   return faulted(failure === undefined ? MALFORMED : { kind: "failure", failure });
 };
 
-const resultOutcome = <M extends keyof Asked>(method: M, result: unknown): Outcome<Asked[M]["result"]> => {
+const resultOutcome = <M extends keyof Asked>(method: M, result: unknown): CallResult<Asked[M]["result"]> => {
   const read = validate<Asked[M]["result"]>(METHOD_SCHEMAS[method].result, result);
   return read.ok ? succeeded(read.value) : faulted(MALFORMED);
 };
 
 /** What one answer means. No answer in time is a `timeout` (REL-9). */
-const outcomeOf = <M extends keyof Asked>(method: M, reply: Reply): Outcome<Asked[M]["result"]> => {
+const outcomeOf = <M extends keyof Asked>(method: M, reply: Reply): CallResult<Asked[M]["result"]> => {
   if (reply.kind === "result") return resultOutcome(method, reply.result);
   if (reply.kind === "error") return failureOutcome(reply.error);
   return faulted({ kind: "timeout" });
@@ -65,14 +65,14 @@ const outcomeOf = <M extends keyof Asked>(method: M, reply: Reply): Outcome<Aske
 export const createRequests = ({ peer, timers, clock, random, limits }: Asking): Requests => {
   const pauses = createPauses(timers);
   const state = { open: true };
-  const send = async <M extends keyof Asked>({ method, params }: Request<M>): Promise<Outcome<Asked[M]["result"]>> => {
+  const send = async <M extends keyof Asked>({ method, params }: Request<M>): Promise<CallResult<Asked[M]["result"]>> => {
     const reply = await peer.request({ method, params, timeoutMs: limits.requestTimeoutMs });
     return state.open ? outcomeOf(method, reply) : CLOSED;
   };
   const attempt = async <M extends keyof Asked>(
     request: Request<M>,
     made: number,
-  ): Promise<Outcome<Asked[M]["result"]>> => {
+  ): Promise<CallResult<Asked[M]["result"]>> => {
     if (!state.open) return CLOSED;
     if (clock.now() > (request.expiresAt ?? Infinity)) return faulted({ kind: "expired" });
     const outcome = await send(request);

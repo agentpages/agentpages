@@ -142,7 +142,7 @@ const holdingFirst = (target: World): (() => void) => {
   };
 };
 
-test.each(INDEPENDENT)("a request does not wait for one on another page or type: $held.0 and $free.0", async ({ held, free }) => {
+test.each(INDEPENDENT)("[SERVER-4] a request does not wait for one on another page or type: $held.0 and $free.0", async ({ held, free }) => {
   const target = world();
   await call(target, PUBLISHED);
   await call(target, ["types_publish", declaring("sheet", 2)]);

@@ -2,7 +2,7 @@ import type { Cancel, Commit, StateListResult } from "@agentpages/protocol";
 import type { CallPage } from "../page/call.js";
 import { type Asking, createRequests, type Requests } from "../requests/ask.js";
 import { joined, MALFORMED, mapped, succeeded } from "../requests/outcomes.js";
-import type { Fault, Outcome } from "../requests/types.js";
+import type { CallResult, Fault } from "../requests/types.js";
 import { type Copy, emptyCopy, offer, relist } from "./copy.js";
 import type { Follower, Following } from "./types.js";
 
@@ -43,7 +43,7 @@ const isResync = (fault: Fault | undefined): boolean =>
 const pagesOf = async (
   requests: Requests,
   params: { scope: Following["scope"]; collection: string; cursor?: string },
-): Promise<Outcome<StateListResult[]>> => {
+): Promise<CallResult<StateListResult[]>> => {
   const page = await requests.ask({ method: "agentpages/state/list", params });
   if (!page.ok || page.value.nextCursor === undefined) return mapped(page, (only) => [only]);
   const rest = await pagesOf(requests, { ...params, cursor: page.value.nextCursor });

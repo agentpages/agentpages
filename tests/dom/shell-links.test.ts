@@ -51,7 +51,7 @@ test.each([
   expect([find("#link").hidden, find("#link a").getAttribute("href")]).toStrictEqual([true, ADDRESS]);
 });
 
-test("no link is shown of a page that asks for none", async () => {
+test("[SEC-8] no link is shown of a page that asks for none", async () => {
   await mounted();
 
   expect(find("#link").hidden).toBe(true);
