@@ -1,9 +1,13 @@
 import { type DocEditor, mountDocEditor } from "@agentpages/doc";
+import type { DocOp } from "@agentpages/protocol";
+import type { Node } from "prosemirror-model";
 import { TextSelection } from "prosemirror-state";
 import { expect, onTestFinished, test } from "vitest";
-import { page, press } from "../support/doc-editor.ts";
+import { page, paste, press } from "../support/doc-editor.ts";
+import { docEdit, docRead } from "../support/documents.ts";
+import { isObject } from "../support/json.ts";
 import { type LiveDoc, liveDoc, type Person, type Way } from "../support/live-doc.ts";
-import { inTurn } from "../support/store.ts";
+import { call, inTurn } from "../support/store.ts";
 
 /** The bytes of Node, which the Store of the test and its storage both use, in place of those of the DOM. */
 const BYTES: unknown = Object.getPrototypeOf(Buffer);
@@ -65,23 +69,92 @@ const placeCaret = ({ opened: { view } }: Typist, random: Random): void => {
   view.dispatch(view.state.tr.setSelection(TextSelection.create(doc, pos)));
 };
 
-const typeLetter = ({ typed, random }: Play, person: Typist): void => {
-  placeCaret(person, random);
-  const { view } = person.opened;
+/** Letters that nobody typed yet. */
+const newWord = ({ typed, random }: Play): string[] => {
   const word = Array.from({ length: 1 + below(random, 3) }, (_each, at) => String.fromCodePoint(0x34_00 + typed.size + at));
-  word.forEach((letter) => {
-    typed.add(letter);
+  word.forEach((letter) => { typed.add(letter); });
+  return word;
+};
+
+const typeLetter = (play: Play, person: Typist): void => {
+  placeCaret(person, play.random);
+  const { view } = person.opened;
+  newWord(play).forEach((letter) => {
     view.dispatch(view.state.tr.insertText(letter));
   });
 };
 
-const undo = ({ removed }: Play, person: Typist): void => {
-  const before = lettersIn(person);
-  press(person.opened, "Ctrl-z");
-  const after = lettersIn(person);
+const pasteBlocks = (play: Play, person: Typist): void => {
+  placeCaret(person, play.random);
+  const [first, second] = [newWord(play), newWord(play)].map((word) => word.join(""));
+  paste(person.opened, { html: `<p>${first}</p><ul><li>${second}</li></ul>` });
+};
+
+/** Notes what is gone of what was there: whoever acted took it away. */
+const note = ({ removed }: Play, [before, after]: [Set<string>, Set<string>]): void => {
   before.forEach((letter) => {
     if (!after.has(letter)) removed.add(letter);
   });
+};
+
+const taking =
+  (act: (play: Play, person: Typist) => void) =>
+  (play: Play, person: Typist): void => {
+    const before = lettersIn(person);
+    act(play, person);
+    note(play, [before, lettersIn(person)]);
+  };
+
+const undo = taking((_, { opened }) => {
+  press(opened, "Ctrl-z");
+});
+
+const erase = taking(({ random }, person) => {
+  placeCaret(person, random);
+  const { view } = person.opened;
+  const { $from } = view.state.selection;
+  view.dispatch(view.state.tr.delete($from.pos, Math.min($from.end(), $from.pos + 2)));
+});
+
+const posOf = (doc: Node, at: number): number => doc.children.slice(0, at).reduce((pos, { nodeSize }) => pos + nodeSize, 0);
+
+const moveBlock = ({ random }: Play, { opened: { view } }: Typist): void => {
+  const { doc } = view.state;
+  const block = doc.child(below(random, doc.childCount));
+  const start = posOf(doc, doc.children.indexOf(block));
+  const edit = view.state.tr.delete(start, start + block.nodeSize);
+  view.dispatch(edit.insert(posOf(edit.doc, below(random, edit.doc.childCount + 1)), block));
+};
+
+const asAgent = async ({ doc: { target } }: Play, request: [string, Record<string, unknown>]): Promise<string> => {
+  const answer = await call(target, request);
+  return answer.kind === "result" && isObject(answer.result) ? String(answer.result.text) : "";
+};
+
+const readByAgent = (play: Play): Promise<string> => asAgent(play, docRead({ kind: "document" }));
+
+/** What an agent may do, with words nobody wrote yet. */
+const editsOf = (play: Play, blocks: string[]): DocOp[] => {
+  const [word, more] = [newWord(play).join(""), newWord(play).join("")];
+  const target = { blocks };
+  return [
+    { op: "insert", at: { root: true }, side: "end", content: { markdown: `- ${word}\n- ${more}` } },
+    { op: "replace", target, content: { text: `${word} and ${more}` }, force: true },
+    { op: "replace", target, content: { markdown: `## ${word}\n\n**${more}**` }, force: true },
+    { op: "insert", at: target, side: "after", content: { markdown: `> ${word}\n\n${more}` } },
+    { op: "delete", target, force: true },
+  ];
+};
+
+/** An agent edits what it reads. What it offers to write and does not is as gone as what it takes away. */
+const actAsAgent = async (play: Play): Promise<void> => {
+  const before = await readByAgent(play);
+  const ids = [...before.matchAll(/^@(\w+) [0-9a-f]{8}$/gmu)].map(([, id = ""]) => id).filter((id) => id !== "root");
+  const earlier = new Set(play.typed);
+  const ops = editsOf(play, [ids[below(play.random, ids.length)] ?? "none"]);
+  await asAgent(play, docEdit(5000 + play.typed.size, ops[below(play.random, ops.length)]));
+  const offered = [...play.typed].filter((letter) => !earlier.has(letter));
+  note(play, [new Set([...typedIn(before), ...offered]), new Set(typedIn(await readByAgent(play)))]);
 };
 
 const pressing =
@@ -116,6 +189,9 @@ const ACTS: ((play: Play, person: Typist) => void)[] = [
   joining,
   undo,
   undo,
+  erase,
+  pasteBlocks,
+  moveBlock,
   ({ random }, person) => {
     person.way = WAYS[below(random, WAYS.length)] ?? "up";
   },
@@ -124,7 +200,8 @@ const ACTS: ((play: Play, person: Typist) => void)[] = [
 const turn = async (play: Play): Promise<void> => {
   const { doc, random } = play;
   const person = doc.people[below(random, doc.people.length)];
-  if (person !== undefined) ACTS[below(random, ACTS.length)]?.(play, person);
+  if (random() < 0.1) await actAsAgent(play);
+  else if (person !== undefined) ACTS[below(random, ACTS.length)]?.(play, person);
   if (random() < 0.5) await doc.pass(below(random, 400));
 };
 
@@ -146,7 +223,7 @@ const storedIn = async ({ doc }: Play): Promise<string[]> => [...new Set(typedIn
 
 const SEEDS = Array.from({ length: 20 }, (_each, seed) => seed * 7919 + 3);
 
-test.each(SEEDS)("[LIVE-3] two people write one document over a bad network, and both have all of it (play %i)", async (seed) => {
+test.each(SEEDS)("[LIVE-3] two people and an agent write one document over a bad network, and everyone has all of it (play %i)", async (seed) => {
   const play = await played(seed);
   const { people, reported } = play.doc;
   const [pages, stored] = [people.map(pageOf), await storedIn(play)];

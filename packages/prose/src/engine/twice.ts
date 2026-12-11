@@ -70,9 +70,9 @@ const pairsIn = (yjs: Y.Doc, { blocks }: Suspect): Pair[] => {
   );
 };
 
-/** The words of so many letters that two texts share. */
+/** The last words of so many letters that two texts share. */
 const sharedIn = ([one, other]: [string, string], letters: number): string | undefined =>
-  Array.from({ length: one.length - letters + 1 }, (_, at) => one.slice(at, at + letters)).find((words) => other.includes(words));
+  Array.from({ length: one.length - letters + 1 }, (_, at) => one.slice(at, at + letters)).findLast((words) => other.includes(words));
 
 /** Takes the words that two blocks share out of the first, and the block with them when they are all it has. */
 const onceIn = (yjs: Y.Doc, [pair, letters]: [Pair, number]): string[] => {
@@ -80,7 +80,7 @@ const onceIn = (yjs: Y.Doc, [pair, letters]: [Pair, number]): string[] => {
   const texts: [string, string] = [blockIn(pair[0]).textContent, blockIn(pair[1]).textContent];
   const words = sharedIn(texts, letters);
   if (words === undefined) return [];
-  const from = texts[0].indexOf(words);
+  const from = texts[0].lastIndexOf(words);
   onLetters(first, {
     from,
     to: from + letters,
