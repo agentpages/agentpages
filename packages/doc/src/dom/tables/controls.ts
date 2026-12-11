@@ -22,14 +22,14 @@ const GRIP = 22;
 const capital = (word: string): string => word.charAt(0).toUpperCase() + word.slice(1);
 
 const run = (view: EditorView, edit: Edit): void => {
-  commandOf(edit)(view.state, view.dispatch);
   view.focus();
+  commandOf(edit)(view.state, view.dispatch);
 };
 
 const swatches = (view: EditorView, { around, axis }: { around: Around; axis: Axis }): HTMLElement => {
   const shown: unknown = around.cell.node.attrs.color;
   const buttons = [null, ...DOC_COLORS].map((color) => {
-    const button = iconButton({ label: color === null ? "No fill" : `${capital(color)} fill`, sign: "", act: () => { run(view, setCells({ color }, { isColumn: axis === "col" })); } });
+    const button = iconButton({ label: color === null ? "No fill" : `${capital(color)} fill`, sign: "", act: () => { run(view, setCells({ color }, { line: axis })); } });
     if (color !== null) button.dataset.highlight = color;
     press(button, color === shown);
     return button;
@@ -40,7 +40,7 @@ const swatches = (view: EditorView, { around, axis }: { around: Around; axis: Ax
 const aligns = (view: EditorView, around: Around): HTMLElement => {
   const shown: unknown = around.cell.node.attrs.align;
   const buttons = (["left", "center", "right"] as const).map((to) => {
-    const button = iconButton({ label: `Align ${to === "center" ? "centre" : to}`, icon: `align-${to}`, act: () => { run(view, setCells({ align: to === "left" ? null : to }, { isColumn: true })); } });
+    const button = iconButton({ label: `Align ${to === "center" ? "centre" : to}`, icon: `align-${to}`, act: () => { run(view, setCells({ align: to === "left" ? null : to }, { line: "col" })); } });
     press(button, (shown ?? "left") === to);
     return button;
   });
@@ -76,6 +76,7 @@ const openMenu = (controls: Controls, axis: Axis): void => {
   const around = aroundIn(view.state);
   if (around === undefined) return;
   menu.element.replaceChildren(...itemsOf(view, { around, axis }));
+  menu.element.addEventListener("click", () => { menu.hide(); }, { once: true });
   menu.show(grips[axis].getBoundingClientRect(), "below");
   menu.element.querySelector("button")?.focus();
   const stop = onOutside([menu.element, grips[axis]], () => {

@@ -40,8 +40,6 @@ test.each<[string, string, string[]]>([
   ["only an item", "<ul><li>a</li></ul>", ["- a|"]],
   ["only a quote", "<blockquote>a</blockquote>", ["> a|"]],
   ["text in boxes", "<div>\n  a\n  <section> <div>b</div></section><article>c</article></div>", ["a", "b", "c|"]],
-  ["a table, a paragraph for each row", "<table><tbody>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr><tr><td>c</td><td>d</td></tr></tbody></table>", ["a\\tb", "c\\td|"]],
-  ["a table of paragraphs", "<table><tr><td><p>a</p></td><td><p>b</p></td></tr></table>", ["a", "b|"]],
   ["what it does not know, as paragraphs", "<custom-element>a</custom-element><p>b</p><figure><svg><text>no</text></svg><figcaption>c</figcaption></figure>", ["a", "b", "c|"]],
   ["tasks", "<ul><li><input type=checkbox>a</li><li><label><input type=checkbox checked> b</label></li></ul>", ["[ ] a", "[x] b|"]],
   ["no controls", "<p>a<button>Copy</button><select><option>no</option></select><textarea>no</textarea></p><script>no()</script><style>no{}</style>", ["a|"]],

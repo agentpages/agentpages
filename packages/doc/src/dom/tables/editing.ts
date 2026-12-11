@@ -5,7 +5,7 @@ import { type Command, Plugin, type Transaction } from "prosemirror-state";
 import { goToNextCell, tableEditing } from "prosemirror-tables";
 import { commandOf } from "../keys/edits.js";
 import { aroundIn } from "./around.js";
-import { addLine } from "./commands.js";
+import { addRowAfter } from "./commands.js";
 import { controls } from "./controls.js";
 import { resizing } from "./resize.js";
 import { TableView } from "./view.js";
@@ -29,7 +29,7 @@ const selecting = (): Plugin => new Plugin({ ...tableEditing().spec, appendTrans
 const nextOrNew: Command = (state, dispatch) => {
   if (goToNextCell(1)(state, dispatch)) return true;
   const around = aroundIn(state);
-  return around !== undefined && commandOf(addLine("row", "after"))(state, dispatch);
+  return around !== undefined && commandOf(addRowAfter)(state, dispatch);
 };
 
 /** Tables: their views, their keys, selecting cells, controls at their edges, and borders to drag. */

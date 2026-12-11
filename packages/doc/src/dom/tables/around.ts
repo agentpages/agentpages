@@ -11,7 +11,7 @@ export interface Around {
   grid: Grid;
   /** The cell of the caret, or the last that is selected. */
   cell: Slot;
-  /** The cells selected, or the one of the caret. */
+  /** The cells selected, or the one of the caret, and every cell between the ends of a selection. */
   area: Area;
 }
 
@@ -32,5 +32,5 @@ export const aroundIn = ({ selection }: Pick<EditorState, "selection">): Around 
   const found = { grid: gridOf(table), pos: $head.before(depth) };
   const [first, cell] = [slotOf(found, cellStart($anchor, depth)), slotOf(found, cellStart($head, depth))];
   if (first === undefined || cell === undefined) return undefined;
-  return { table, ...found, cell, area: selection instanceof CellSelection ? areaOf(found.grid, [first, cell]) : cell };
+  return { table, ...found, cell, area: areaOf(found.grid, [first, cell]) };
 };

@@ -42,6 +42,12 @@ export const addLine = (axis: "row" | "col", side: Side): Edit =>
     return changed(state, { around, grid, focus: { ...around.cell, [at]: place } });
   });
 
+/** Adds a row after that of the caret, and puts the caret at its start. */
+export const addRowAfter: Edit = onTable((around, state) => {
+  const row = around.area.row + around.area.rowspan;
+  return changed(state, { around, grid: withLines(around.grid, { axis: "row", at: row, count: 1 }), focus: { row, col: 0 } });
+});
+
 /** Adds a row after the last, or a column after the last. */
 export const addLast = (axis: "row" | "col"): Edit =>
   onTable((around, state) => {
@@ -69,11 +75,12 @@ export const splitCell: Edit = onTable((around, state) =>
   isSplittable(around) ? changed(state, { around, grid: unmerged(around.grid, around.cell), focus: around.cell }) : undefined,
 );
 
-/** Sets attributes of the cells selected, or of every cell in their columns. */
-export const setCells = (attrs: Attrs, { isColumn = false }: { isColumn?: boolean } = {}): Edit =>
+/** Sets attributes of the cells selected, or of every cell in their rows or their columns. */
+export const setCells = (attrs: Attrs, { line }: { line?: "row" | "col" } = {}): Edit =>
   onTable((around, state) => {
     const { grid, area } = around;
-    const named: Area = isColumn ? { ...area, row: 0, rowspan: grid.rows.length } : area;
+    const lines: Record<string, Area> = { row: { ...area, col: 0, colspan: grid.width }, col: { ...area, row: 0, rowspan: grid.rows.length } };
+    const named = line === undefined ? area : (lines[line] ?? area);
     const cells = new Set(slotsIn(grid, named).map(({ node }) => node));
     const slots = grid.slots.map((slot) => (cells.has(slot.node) ? { ...slot, node: slot.node.type.create({ ...slot.node.attrs, ...attrs }, slot.node.content) } : slot));
     return changed(state, { around, grid: { ...grid, slots }, focus: around.cell });
