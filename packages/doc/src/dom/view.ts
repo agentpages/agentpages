@@ -12,5 +12,5 @@ const sayItFailed = (element: Element): void => {
 export const mountDocView = async (element: Element, ports: ClientPorts): Promise<void> => {
   const client = await connect(ports).catch((): Partial<Client> => ({}));
   if (client.state === undefined) sayItFailed(element);
-  else mountDocEditor(element, { ...ports, state: client.state, ...(client.identity === undefined ? {} : { identity: client.identity }) });
+  else mountDocEditor(element, { ...ports, state: client.state, ...(client.identity === undefined ? {} : { identity: client.identity }), ...(client.files === undefined ? {} : { files: client.files }) });
 };

@@ -4,6 +4,7 @@ import {
   type DocNames,
   type DocPerson,
   DocPersonDataSchema,
+  type DocTabData,
   DocTabDataSchema,
   docTabs,
   ENUMS,
@@ -40,11 +41,15 @@ const isActor = (by: unknown, id: string): boolean => typeof by === "object" && 
 const peopleOf = (named: readonly Named<{ name: string }>[]): DocPerson[] =>
   named.filter(({ id, by }) => isActor(by, id)).map(({ id, data: { name } }) => ({ id, name }));
 
+/** The documents of `TABS` of a page. */
+export const tabRecordsOf = (tx: Reader, page: Page): Promise<Named<DocTabData>[]> =>
+  documentsOf(tx, { scope: pageScope(page.info.pageId), collection: TABS, schema: DocTabDataSchema });
+
 /** What the chips of a document may point to, as its collections beside the text hold it now. */
 export const namesOf = async (tx: Reader, { deps, page }: { deps: Deps; page: Page }): Promise<DocNames> => {
   const scope = pageScope(page.info.pageId);
   const [tabs, enums, people] = await Promise.all([
-    documentsOf(tx, { scope, collection: TABS, schema: DocTabDataSchema }),
+    tabRecordsOf(tx, page),
     documentsOf(tx, { scope, collection: ENUMS, schema: DocEnumDataSchema }),
     documentsOf(tx, { scope, collection: PEOPLE, schema: DocPersonDataSchema }),
   ]);

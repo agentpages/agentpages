@@ -108,7 +108,7 @@ The sections up to the page shell are about prose documents, as the [glossary](g
 
 | Tag | Feature | What a person can do | What an agent can do | Status |
 |---|---|---|---|---|
-| DOC-71 | Create a document | Open it at once | Create with a title and outline in one call | Planned |
+| DOC-71 | Create a document | Open it at once | Create with a title and outline in one call, which would make `pages_publish` a second way to write text, or `doc_edit` a second way to publish | Planned |
 | DOC-72 | Planned sections | Watch the plan fill; delete one to refuse it | Plant placeholders that say what comes, then fill | Built |
 | DOC-73 | Insert and edit by quote | See only those words change | Edit with no read first | Built |
 | DOC-74 | Pick among repeated words | — | Choose which occurrence, or change all | Built |
@@ -129,9 +129,10 @@ The sections up to the page shell are about prose documents, as the [glossary](g
 |---|---|---|---|---|
 | DOC-85 | Version history | View earlier versions | Read the document at an earlier version | Built |
 | DOC-86 | Restore | Return to a version | Return to a version, refused if the document moved on | Built |
-| DOC-87 | Export to Markdown | Save a copy | Get the text, with a list of what did not carry | Planned |
-| DOC-88 | Export to Word and PDF | Save a copy | Get the file | Planned |
-| DOC-89 | Import a Word file | Turn a file into a document | Import without retyping, and report losses | Planned |
+| DOC-87 | Export to Markdown | Save a copy | Get the text, with a list of what did not carry | Built |
+| DOC-88 | Export to Word | Save a copy | Get the file | Built |
+| DOC-89 | Import a Word file | Turn a file into a document | Import without retyping, and report losses | Built |
+| DOC-91 | Export to PDF | Save a copy | Get the file, once the render tool can print a page | Planned |
 
 ## Once hosted
 

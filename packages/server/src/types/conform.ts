@@ -57,11 +57,22 @@ type Collections = TypeInfo["collections"];
 const modelsIn = (collections: Collections): Map<string, string> =>
   new Map(Object.entries(collections).flatMap(([name, collection]): [string, string][] => ("live" in collection ? [[name, collection.live]] : [])));
 
+/** The type of a page as it was declared last, if the page is of one. */
+const declaredType = async (tx: Reader, page: Page): Promise<TypeInfo | undefined> => {
+  const content = await currentContent(tx, page);
+  return content.kind === "type" ? parsed(TypeInfoSchema, await tx.get(declaredKey(content.typeId))) : undefined;
+};
+
 /** The model of each live collection of a page. */
 export const liveModels = async (tx: Reader, page: Page): Promise<ReadonlyMap<string, string>> => {
-  const content = await currentContent(tx, page);
-  if (content.kind !== "type") return new Map();
-  return modelsIn(parsed(TypeInfoSchema, await tx.get(declaredKey(content.typeId))).collections);
+  const type = await declaredType(tx, page);
+  return type === undefined ? new Map() : modelsIn(type.collections);
+};
+
+/** A format that the type of a page exports, as the type declares it. */
+export const declaredExport = async (tx: Reader, { page, format }: { page: Page; format: string }): Promise<TypeInfo["exports"][string] | undefined> => {
+  const exports = (await declaredType(tx, page))?.exports ?? {};
+  return Object.hasOwn(exports, format) ? exports[format] : undefined;
 };
 
 /**

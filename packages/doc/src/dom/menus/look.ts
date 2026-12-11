@@ -70,12 +70,12 @@ const lookButton = (editor: HTMLElement, floating: Floating): HTMLButtonElement 
 };
 
 /** Makes what shows how a document looks: the fonts of its editor, the width of its page, and a menu of both. */
-export const createLook = (editor: HTMLElement): Look => {
+export const createLook = (editor: HTMLElement, more: readonly HTMLElement[]): Look => {
   const shown: { look: LookMap | undefined } = { look: undefined };
   const floating = createFloating({ editor, attributes: { role: "dialog", "aria-label": "Page style", class: "floating look" }, leave: () => { button.focus(); } });
   const rows = ROWS.map((row) => rowOf(row, (name, value) => { shown.look?.set(name, value); }));
   const button = lookButton(editor, floating);
-  floating.element.append(...rows.map(({ element }) => element));
+  floating.element.append(...rows.map(({ element }) => element), ...more);
   const stop = onOutside([floating.element, button], () => { floating.hide(); });
   const draw = (): void => {
     drawn(editor, shown.look);

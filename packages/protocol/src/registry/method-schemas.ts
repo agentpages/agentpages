@@ -1,4 +1,5 @@
 import type { ExchangeSchemas, Schema } from "../common/validate.js";
+import { CONVERT_METHOD_SCHEMAS } from "../convert/schemas.js";
 import { FILES_METHOD_SCHEMAS } from "../files/schemas.js";
 import { IDENTITY_METHOD_SCHEMAS } from "../identity/schemas.js";
 import { CommittedSchema, STATE_METHOD_SCHEMAS } from "../state/schemas.js";
@@ -9,6 +10,7 @@ export const METHOD_SCHEMAS: ExchangeSchemas<Methods> = {
   ...STATE_METHOD_SCHEMAS,
   ...IDENTITY_METHOD_SCHEMAS,
   ...FILES_METHOD_SCHEMAS,
+  ...CONVERT_METHOD_SCHEMAS,
   ...VIEW_METHOD_SCHEMAS,
 };
 

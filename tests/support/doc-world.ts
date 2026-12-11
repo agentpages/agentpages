@@ -5,8 +5,15 @@ import { ADVERTISED, ask, call, HTML, op, PAGE, publishing, resultOf, type World
 
 const { state } = ADVERTISED;
 
-/** What a Store with the model of text advertises, with room for the schemas of a document. */
-export const DOC_CAPABILITY = { ...ADVERTISED, limits: { ...ADVERTISED.limits, maxSchemaBytes: 4096 }, ...(state && { state: { ...state, models: [PROSE] } }) };
+const ROOM = 262_144;
+
+/** What a Store with the model of text advertises, with room for the schemas of a document and for files of Word. */
+export const DOC_CAPABILITY = {
+  ...ADVERTISED,
+  limits: { ...ADVERTISED.limits, maxSchemaBytes: 4096 },
+  files: { maxFileBytes: ROOM },
+  ...(state && { state: { ...state, maxUpdateBytes: ROOM, maxLiveBytes: ROOM, models: [PROSE] } }),
+};
 
 /** A Store with `PAGE`, a document of the type that agentpages brings, shared for writing. */
 export interface DocWorld {

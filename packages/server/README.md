@@ -66,6 +66,10 @@ A commit folds each live document it changes, lets the model change it, and save
 
 A files operation is declared once, as a state operation is. A file is two rows under its page: its `FileInfo`, and its bytes as the storage takes them, so a list reads no bytes and deleting the page deletes its files with it. `maxFileBytes` is the largest value the storage must take. A put decodes the `blob` once, and what the Store remembers of it is the `FileInfo` alone. The Store keeps `name` and `mimeType` as they came and serves no file by URL.
 
+## Exports and imports
+
+`pages_export` and `doc_import` live in [convert](src/convert). An export runs only formats the page's type lists in `exports` that its model makes, and saves the bytes with the files operations. An import reads a page file, lets the model make the text of a tab, and commits the tab and its text in one commit. A view's download and import call these same operations through its host.
+
 ## Sweep
 
 A files operation is declared once, as a state operation is. A file is two rows under its page: its `FileInfo`, and its bytes as the storage takes them, so a list reads no bytes and deleting the page deletes its files with it. `maxFileBytes` is the largest value the storage must take. A put decodes the `blob` once, and what the Store remembers of it is the `FileInfo` alone. The Store keeps `name` and `mimeType` as they came and serves no file by URL.

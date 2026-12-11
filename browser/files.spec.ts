@@ -1,0 +1,24 @@
+import { expect } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import { openDoc, test } from "./support/test.ts";
+
+const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+
+test("[DOC-87] [DOC-89] a person downloads a tab as Markdown from the document's menu, and imports a Word file as a new tab", async ({ page, agent }) => {
+  const doc = await agent.publish();
+  await doc.edit({ op: "insert", at: { root: true }, side: "end", content: { markdown: "We ship on <u>Friday</u>" } });
+  const word = await doc.file("docx");
+  const editor = await openDoc(page, doc);
+  await expect(editor.locator("p")).toHaveText(["We ship on Friday"]);
+  const frame = page.frameLocator("iframe");
+  await frame.getByRole("button", { name: "Page style" }).click();
+  const [download] = await Promise.all([page.waitForEvent("download"), frame.getByRole("button", { name: "Download Markdown" }).click()]);
+  const saved = await readFile(await download.path(), "utf8");
+  await expect(frame.getByText("Downloaded Tab 1.md. Underlines were dropped.")).toBeVisible();
+  await frame.locator('input[type="file"]').setInputFiles({ name: "Notes.docx", mimeType: DOCX, buffer: Buffer.from(word) });
+
+  expect([download.suggestedFilename(), saved]).toStrictEqual(["Tab 1.md", "We ship on Friday"]);
+  await expect(frame.getByText("Imported Notes.docx.")).toBeVisible();
+  await expect(frame.locator(".tab[aria-current=page]")).toHaveText("Notes");
+  await expect(editor.locator("p")).toHaveText(["We ship on Friday"]);
+});

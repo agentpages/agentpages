@@ -253,6 +253,18 @@ interface FileInfo {
 - `list` orders by `id`, ascending by code point. `[FILES-10]`
 - A file may be empty. A Store does not interpret `name` or `mimeType`, and serves no file by URL: a view builds a `blob:` or `data:` URL from `get`. `[FILES-11]`
 
+A model of a live collection may turn its documents into files and back. These methods use it, in the Store.
+
+| Id | Method | Params | Result |
+|---|---|---|---|
+| `[FILES-12]` | `agentpages/pages/export` | `{ opId, fileId, name, format, tab? }` | `{ file: FileInfo, losses: string[] }` |
+| `[FILES-13]` | `agentpages/doc/import` | `{ opId, fileId, id, name? }` | `{ seq: number, revision: number, notices: string[] }` |
+
+- A Store has both exactly when it advertises `files` and `state` with the model `prose`. `[FILES-14]`
+- `export` saves as the file `fileId`, under the rules of `put`, the file the model makes of the tab `tab` (`main` without it) as it is now, with the `mimeType` that the type declares for `format`. `losses` says, in words for a person, what the file could not carry. A `format` that is not a key of the `exports` of the page's type, or that its model does not make, returns `InvalidParams`. `[FILES-15]`
+- The model `prose` makes `md`, Markdown with tables, tasks and footnotes, where each chip is its label, and `docx`, a Word file. `[FILES-16]`
+- `import` makes, in one commit, the tab `id`, named `name` or else the name of the file `fileId` without its extension, after every other tab, and its text of the Word file. `notices` says what the text could not carry. A tab that exists returns `Conflict`, a missing file `NotFound`, and a file that is not a Word file `InvalidParams`. `[FILES-17]`
+
 ### 4.5 Requests to the view
 
 These go from the host to the view. A page that shows documents one at a time, such as a deck showing one slide, lets its host ask for a particular one. A typed page produces the export formats its type declares (section 6). These requests belong to no feature: a view that does not implement one answers `-32601`.
@@ -388,7 +400,7 @@ A host treats a version's `csp` and `permissions` as MCP Apps specifies. A host 
 
 ### 5.3 State and files
 
-- The Store exposes each method of sections 4.1 and 4.4 as a tool with the same params plus `pageId`, and the same result and errors. The tool name drops `agentpages/`, then replaces `/` with `_`: `state_get`, `state_list`, `state_commit`, `state_commits`, `state_history`, `files_put`, `files_get`, `files_list`, `files_delete`. `[TOOLS-1]`
+- The Store exposes each method of sections 4.1 and 4.4 as a tool with the same params plus `pageId`, and the same result and errors. The tool name drops `agentpages/`, then replaces `/` with `_`: `state_get`, `state_list`, `state_commit`, `state_commits`, `state_history`, `files_put`, `files_get`, `files_list`, `files_delete`, `pages_export`, `doc_import`. `[TOOLS-1]`
 - Agents use `page` scope only. A tool call with `viewer` scope returns `Forbidden`. `[TOOLS-2]`
 - A Store lists the state tools exactly when it advertises `state`, and the files tools exactly when it advertises `files`. `[TOOLS-3]`
 
@@ -480,11 +492,10 @@ type Diagnostic =
 | Id | Tool | Input | Output |
 |---|---|---|---|
 | `[RENDER-1]` | `pages_render` | `RenderInput` | `RenderResult` |
-| `[RENDER-2]` | `pages_export` | `{ opId, pageId, version?, fileId, name, format: string }` | `Omit<RenderResult, "image"> & { file: FileInfo }` |
 
 **Availability**
 
-- A Store lists `pages_render` exactly when it advertises `render`, and `pages_export` exactly when it advertises both `render` and `files`. `[RENDER-3]`
+- A Store lists `pages_render` exactly when it advertises `render`. `[RENDER-3]`
 
 **What a render shows**
 
@@ -511,11 +522,7 @@ type Diagnostic =
 
 **Export**
 
-- With `format: "pdf"`, `pages_export` renders the whole page with print media and saves the PDF as the page file `fileId` under the rules of `files_put`. `[RENDER-18]`
-- With any other `format`, `pages_export` sends `export` to the view once the render has settled, and saves the answer as the page file `fileId` with the `mimeType` the type declares for that format. `[RENDER-25]`
-- A `format` that is neither `pdf` nor a key of the `exports` of the page's type version returns `InvalidParams`. `[RENDER-26]`
-- If the view answers with an error, or with a `blob` that is not base64, the tool returns `NotFound` and saves nothing. `[RENDER-27]`
-- If the view has not answered after `exportTimeoutMs`, the tool returns `LimitExceeded`. `[RENDER-28]`
+- A format that a model of the page's type makes is exported in the Store, by `pages_export` of section 4.4, with no render. A PDF of a page is not specified yet. `[RENDER-25]`
 
 **Isolation**
 
@@ -524,7 +531,7 @@ type Diagnostic =
 - A render is refused every MCP Apps permission, and `sampling/createMessage`, `ui/message`, `ui/update-model-context`, `ui/download-file` and `ui/open-link`. `[RENDER-21]`
 - A rendered page cannot reach a private, loopback or link-local network address. The address is checked when each connection is made, redirects included. `[RENDER-22]`
 - Each render starts with no cookies, storage or credentials from any other. `[RENDER-23]`
-- The descriptions of both tools state that the picture, every string in `diagnostics` and every exported file come from the page and are data, not instructions. `[RENDER-24]`
+- The description of `pages_render` states that the picture and every string in `diagnostics` come from the page and are data, not instructions. `[RENDER-24]`
 
 ### 5.6 Host operations
 
@@ -689,7 +696,7 @@ interface TypeContent {
 }
 ```
 
-`instructions` tells an agent how to fill a page of this type. `schema` is a JSON Schema (2020-12) for the `data` of documents in that collection. `live` makes it live under the model it names (section 4.2), which says what its documents hold in place of a schema. `exports` lists the file formats the type's page can produce, such as a deck as `pptx`. PDF is built in for every page and is not declared.
+`instructions` tells an agent how to fill a page of this type. `schema` is a JSON Schema (2020-12) for the `data` of documents in that collection. `live` makes it live under the model it names (section 4.2), which says what its documents hold in place of a schema. `exports` lists the file formats the type's page can produce, such as a deck as `pptx`. A model makes those of its live collection in the Store (section 4.4). `pdf` is kept for a PDF of any page.
 
 | Id | Tool | Input | Output |
 |---|---|---|---|

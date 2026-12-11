@@ -39,6 +39,30 @@ export interface LiveEdited {
   answer: unknown;
 }
 
+/** A file that a model made of a document, and what the file could not carry, each in words for a person or an agent. */
+export interface LiveFile {
+  blob: Uint8Array;
+  losses: string[];
+}
+
+/** An update that makes a new document of a file, as a client would send it, and what the document could not carry. */
+export interface LiveImport {
+  update: Uint8Array;
+  losses: string[];
+}
+
+/** How a model turns documents into files and back. A format is a key of the `exports` of a type. */
+export interface LiveFiles {
+  /** The formats it makes files of. */
+  exports: readonly string[];
+  /** The formats it makes documents of. */
+  imports: readonly string[];
+  /** A file of a document. `asked` names one of `exports`, in a form the model defines. */
+  export(document: LiveDocument, asked: unknown): Promise<LiveVerdict<LiveFile>>;
+  /** A new document of a file of one of `imports`. A file that is not of that format is `InvalidParams`. */
+  import(file: { format: string; blob: Uint8Array }): Promise<LiveVerdict<LiveImport>>;
+}
+
 /**
  * What the bytes of a live collection mean. A Store keeps bytes and revisions, and a model makes sense of them.
  *
@@ -62,4 +86,6 @@ export interface LiveModel {
   edit(document: LiveDocument, edit: unknown): LiveVerdict<LiveEdited>;
   /** What an agent asked to see of a document, which may not exist yet. The model defines the form of both. */
   read(document: LiveDocument, view: unknown): LiveVerdict<unknown>;
+  /** How it turns documents into files and back. A model without it makes no files. */
+  files?: LiveFiles;
 }

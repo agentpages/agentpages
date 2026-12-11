@@ -1,4 +1,4 @@
-import { type Schema, type Thread, TOOL_SCHEMAS, validate } from "@agentpages/protocol";
+import { fromBase64, type Schema, type Thread, TOOL_SCHEMAS, validate } from "@agentpages/protocol";
 import { randomUUID } from "node:crypto";
 import { XmlElement, type XmlFragment } from "yjs";
 import { agentAt, type Deployment } from "../../tests/support/agent.ts";
@@ -24,6 +24,8 @@ export interface Doc {
   view: (view: unknown, tab?: string) => Promise<string>;
   /** Changes documents beside the text, such as tabs and lists of choices, in one commit. */
   commit: (...ops: unknown[]) => Promise<void>;
+  /** The bytes of `main` exported in a format of the type. */
+  file: (format: string) => Promise<Uint8Array>;
 }
 
 type Call = <T>(schema: Schema<T>, request: [string, Record<string, unknown>]) => Promise<T>;
@@ -62,6 +64,11 @@ const docAt = (call: Call, { pageId, url }: Pick<Doc, "pageId" | "url">): Doc =>
     view: async (view, tab) => (await call(TOOL_SCHEMAS.doc_read.result, ["doc_read", { pageId, view, ...(tab === undefined ? {} : { tab }) }])).text,
     commit: async (...ops) => {
       await call(TOOL_SCHEMAS.state_commit.result, ["state_commit", { pageId, scope: "page", opId: randomUUID(), ops }]);
+    },
+    file: async (format) => {
+      const fileId = `export-${format}`;
+      await call(TOOL_SCHEMAS.pages_export.result, ["pages_export", { opId: randomUUID(), pageId, fileId, name: `Plan.${format}`, format }]);
+      return fromBase64((await call(TOOL_SCHEMAS.files_get.result, ["files_get", { pageId, id: fileId }])).blob);
     },
     edit: async (...ops) => (await call(TOOL_SCHEMAS.doc_edit.result, ["doc_edit", { opId: randomUUID(), pageId, ops }])).text,
     text: async () => {

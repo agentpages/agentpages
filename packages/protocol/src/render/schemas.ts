@@ -1,8 +1,7 @@
 import * as v from "valibot";
-import { CountSchema, IdSchema, NameSchema, type Raw, UuidSchema } from "../common/schemas.js";
+import { CountSchema, IdSchema, type Raw, UuidSchema } from "../common/schemas.js";
 import { exchange } from "../common/seal.js";
 import type { ExchangeSchemas } from "../common/validate.js";
-import { FileInfoSchema } from "../files/schemas.js";
 import { MAX_DIAGNOSTICS } from "./constants.js";
 import type { RenderTools } from "./tools.js";
 import type { Diagnostic, Place } from "./types.js";
@@ -47,14 +46,6 @@ export const RENDER_TOOL_PARAMS: { readonly [T in keyof RenderTools]: Raw<Render
       v.object({ kind: v.literal("node"), collection: IdSchema, id: IdSchema }),
     ]),
   }),
-  pages_export: v.object({
-    opId: UuidSchema,
-    pageId: UuidSchema,
-    version: v.exactOptional(CountSchema),
-    fileId: IdSchema,
-    name: NameSchema,
-    format: IdSchema,
-  }),
 };
 
 export const RENDER_TOOL_SCHEMAS: ExchangeSchemas<RenderTools> = {
@@ -65,5 +56,4 @@ export const RENDER_TOOL_SCHEMAS: ExchangeSchemas<RenderTools> = {
       image: v.object({ mimeType: v.literal("image/png"), width: CountSchema, height: CountSchema }),
     }),
   ),
-  pages_export: exchange(RENDER_TOOL_PARAMS.pages_export, v.object({ ...outcomeEntries, file: FileInfoSchema })),
 };

@@ -1,0 +1,31 @@
+import { DOC_IMPORT, type DocNames, type LiveFiles, type LiveImport, type LiveVerdict } from "@agentpages/protocol";
+import * as Y from "yjs";
+import { fromWord } from "../convert/word-import.js";
+import { edit } from "../edit/edit.js";
+import { schema } from "../model/schema.js";
+import { randomFrom } from "./digest.js";
+import { written } from "./write.js";
+
+const NOT_WORD: LiveVerdict<never> = { ok: false, refusal: { error: "InvalidParams", message: "The file is not a Word file (.docx)." } };
+
+/** A file names nothing a chip could point to. */
+const NO_NAMES: DocNames = { tabs: [], enums: [], people: [], me: "" };
+
+/** An update that writes Markdown into a new document, as a client would, and what the document could not hold. */
+const tabOf = (markdown: string, losses: readonly string[]): LiveVerdict<LiveImport> => {
+  const random = randomFrom(markdown);
+  const empty = schema.node("doc");
+  const result = edit(empty, { ops: [{ op: "insert", at: { root: true }, side: "end", content: { markdown } }], random, names: NO_NAMES });
+  if ("refusal" in result) return { ok: false, refusal: result.refusal };
+  const yjs = new Y.Doc();
+  yjs.clientID = Math.floor(random() * 2 ** 31);
+  written(yjs, [empty, result.transform.doc]);
+  return { ok: true, value: { update: Y.encodeStateAsUpdate(yjs), losses: [...losses, ...result.notices] } };
+};
+
+/** A new tab of a Word file. */
+export const importOf: LiveFiles["import"] = async ({ format, blob }) => {
+  if (format !== DOC_IMPORT) return NOT_WORD;
+  const read = await fromWord(blob).catch(() => null);
+  return read === null ? NOT_WORD : tabOf(read.markdown, read.losses);
+};

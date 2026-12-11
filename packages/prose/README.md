@@ -73,6 +73,10 @@ A table is a block of rows of cells, and a cell holds paragraphs and lists. [gri
 - **The Store squares a table after a merge** ([square.ts](src/model/tables/square.ts)): every place in one cell, overlapping merged cells shrunk, missing cells added, a column that someone removed while another added a row removed from that row too. An editor only names its own new cells (`namedCells`), so a repair is never made twice.
 - **What changes in a table, and no more,** is written ([between.ts](src/edit/tables/between.ts)): rows by id, cells by column, so that typing in one cell merges with a column added elsewhere.
 
+## Files
+
+[convert](src/convert) turns a tab into Markdown or a Word file and a Word file into a tab, through [docx](https://www.npmjs.com/package/docx) and [mammoth](https://www.npmjs.com/package/mammoth). Each names in words what did not carry. An import is Markdown that `edit` inserts into an empty document, so ids and footnotes are made as an agent's are. They run in the Store, never in an editor.
+
 ## The engine
 
 `proseModel` is the `Model` of live documents named `prose`. [The spec](../../spec/agentpages.md#61-the-prose-model) says what its bytes are.

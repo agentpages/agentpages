@@ -1,0 +1,21 @@
+import { DOC_COLORS, type DocColor } from "@agentpages/protocol";
+import { HighlightColor } from "docx";
+
+/** Each colour of a document as Word has it: for text, behind words, and behind a cell. */
+const COLORS: Record<DocColor, { text: string; highlight: (typeof HighlightColor)[keyof typeof HighlightColor]; fill: string }> = {
+  red: { text: "C5221F", highlight: HighlightColor.RED, fill: "FCE8E6" },
+  orange: { text: "E37400", highlight: HighlightColor.DARK_YELLOW, fill: "FEEFE3" },
+  yellow: { text: "B06000", highlight: HighlightColor.YELLOW, fill: "FEF7E0" },
+  green: { text: "188038", highlight: HighlightColor.GREEN, fill: "E6F4EA" },
+  blue: { text: "1967D2", highlight: HighlightColor.CYAN, fill: "E8F0FE" },
+  purple: { text: "8430CE", highlight: HighlightColor.MAGENTA, fill: "F3E8FD" },
+  gray: { text: "5F6368", highlight: HighlightColor.LIGHT_GRAY, fill: "F1F3F4" },
+};
+
+type Shades = (typeof COLORS)[DocColor];
+
+/** The shades of a colour that a mark or a cell holds. */
+export const shadesOf = (value: unknown): Shades | undefined => {
+  const color = DOC_COLORS.find((one) => one === value);
+  return color === undefined ? undefined : COLORS[color];
+};

@@ -1,3 +1,4 @@
+import type { DOC_FORMATS } from "./tools.js";
 import type { DOC_ALIGNS, DOC_COLORS, DOC_FONTS, DOC_KINDS, DOC_WIDTHS } from "./values.js";
 
 /** Quoted words of one block. `within` is a block to look for them in, and `all` takes every place they are. */
@@ -140,6 +141,12 @@ export interface DocNames {
 /** What the model `PROSE` edits: an agent's ops, and the names that they may use. */
 export interface DocEditing {
   ops: DocOp[];
+  names: DocNames;
+}
+
+/** What the model `PROSE` makes a file of a tab in: a key of `DOC_EXPORTS`, with the names its chips show. */
+export interface DocExporting {
+  format: (typeof DOC_FORMATS)[number];
   names: DocNames;
 }
 

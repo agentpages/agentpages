@@ -1,4 +1,4 @@
-import { type FileInfo, type FilesListResult, fromBase64, type Paging, toBase64 } from "@agentpages/protocol";
+import { type DocImportParams, type DocImportResult, type FileInfo, type FilesListResult, fromBase64, type PagesExportParams, type PagesExportResult, type Paging, toBase64 } from "@agentpages/protocol";
 import type { Requests } from "../requests/ask.js";
 import { mapped } from "../requests/outcomes.js";
 import type { CallResult } from "../requests/types.js";
@@ -9,6 +9,10 @@ export interface Files {
   get(id: string): Promise<CallResult<{ file: FileInfo; bytes: Uint8Array }>>;
   list(paging: Paging): Promise<CallResult<FilesListResult>>;
   delete(id: string): Promise<CallResult<void>>;
+  /** Saves a file that the Store makes of the page, in a format of its type's `exports`. */
+  export(file: Omit<PagesExportParams, "opId">): Promise<CallResult<PagesExportResult>>;
+  /** Makes a new tab of a document of a file of the page. */
+  import(file: Omit<DocImportParams, "opId">): Promise<CallResult<DocImportResult>>;
 }
 
 export interface FilesPorts {
@@ -33,4 +37,6 @@ export const createFiles = ({ requests, opId }: FilesPorts): Files => ({
     const deleted = await requests.ask({ method: "agentpages/files/delete", params, expiresAt: requests.deadline() });
     return mapped(deleted, () => {});
   },
+  export: (file) => requests.ask({ method: "agentpages/pages/export", params: { opId: opId(), ...file }, expiresAt: requests.deadline() }),
+  import: (file) => requests.ask({ method: "agentpages/doc/import", params: { opId: opId(), ...file }, expiresAt: requests.deadline() }),
 });

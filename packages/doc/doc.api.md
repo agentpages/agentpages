@@ -7,6 +7,7 @@
 import { Cancel } from '@agentpages/protocol';
 import { ClientPorts } from '@agentpages/client';
 import { EditorView } from 'prosemirror-view';
+import { Files } from '@agentpages/client';
 import { Identity } from '@agentpages/client';
 import { State } from '@agentpages/client';
 import { Timers } from '@agentpages/protocol';
@@ -53,6 +54,8 @@ export const docType: (html: string) => Omit<TypesPublishParams, "opId" | "baseV
 //
 // @public
 export interface EditorPorts extends DocPorts, Behavior {
+    // (undocumented)
+    files?: Files;
     // (undocumented)
     identity?: Identity;
 }

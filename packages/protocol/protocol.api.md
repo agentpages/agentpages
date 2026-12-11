@@ -194,6 +194,20 @@ export interface Committed {
 }
 
 // @public
+export interface ConvertMethods {
+    // (undocumented)
+    "agentpages/doc/import": {
+        params: DocImportParams;
+        result: DocImportResult;
+    };
+    // (undocumented)
+    "agentpages/pages/export": {
+        params: PagesExportParams;
+        result: PagesExportResult;
+    };
+}
+
+// @public
 export const createPeer: (ports: PeerPorts, handlers: PeerHandlers) => Peer;
 
 // @public
@@ -243,7 +257,20 @@ export const DOC_ATTRIBUTE = "data-agentpages-doc";
 export const DOC_COLORS: readonly ["red", "orange", "yellow", "green", "blue", "purple", "gray"];
 
 // @public
+export const DOC_EXPORTS: Record<(typeof DOC_FORMATS)[number], {
+    title: string;
+    mimeType: string;
+    extension: string;
+}>;
+
+// @public
 export const DOC_FONTS: readonly ["sans", "serif", "rounded", "mono"];
+
+// @public
+export const DOC_FORMATS: readonly ["md", "docx"];
+
+// @public
+export const DOC_IMPORT = "docx";
 
 // @public
 export const DOC_KINDS: readonly ["paragraph", "heading", "bullet", "ordered", "check", "toggle", "quote", "code"];
@@ -355,6 +382,17 @@ export interface DocEnumData {
 // @public (undocumented)
 export const DocEnumDataSchema: Schema<DocEnumData>;
 
+// @public
+export interface DocExporting {
+    // (undocumented)
+    format: (typeof DOC_FORMATS)[number];
+    // (undocumented)
+    names: DocNames;
+}
+
+// @public
+export const DocExportingSchema: Schema<DocExporting>;
+
 // @public (undocumented)
 export type DocFont = (typeof DOC_FONTS)[number];
 
@@ -364,6 +402,23 @@ export interface DocGuard {
     force?: boolean;
     // (undocumented)
     ifHash?: string | string[];
+}
+
+// @public (undocumented)
+export interface DocImportParams {
+    fileId: string;
+    id: string;
+    name?: string;
+    // (undocumented)
+    opId: string;
+}
+
+// @public (undocumented)
+export interface DocImportResult {
+    notices: string[];
+    revision: number;
+    // (undocumented)
+    seq: number;
 }
 
 // @public (undocumented)
@@ -1145,8 +1200,36 @@ export interface LiveEditResult {
 }
 
 // @public
+export interface LiveFile {
+    // (undocumented)
+    blob: Uint8Array;
+    // (undocumented)
+    losses: string[];
+}
+
+// @public
+export interface LiveFiles {
+    export(document: LiveDocument, asked: unknown): Promise<LiveVerdict<LiveFile>>;
+    exports: readonly string[];
+    import(file: {
+        format: string;
+        blob: Uint8Array;
+    }): Promise<LiveVerdict<LiveImport>>;
+    imports: readonly string[];
+}
+
+// @public
+export interface LiveImport {
+    // (undocumented)
+    losses: string[];
+    // (undocumented)
+    update: Uint8Array;
+}
+
+// @public
 export interface LiveModel {
     edit(document: LiveDocument, edit: unknown): LiveVerdict<LiveEdited>;
+    files?: LiveFiles;
     merge(document: LiveDocument, update: Uint8Array): LiveVerdict<LiveChange | null>;
     read(document: LiveDocument, view: unknown): LiveVerdict<unknown>;
     restore(document: LiveDocument, earlier: readonly Uint8Array[]): LiveChange | null;
@@ -1284,7 +1367,7 @@ export interface MethodRoute {
 export const METHODS: { readonly [M in MethodName]: MethodInfo<M>; };
 
 // @public
-export interface Methods extends StateMethods, IdentityMethods, FilesMethods, ViewMethods {}
+export interface Methods extends StateMethods, IdentityMethods, FilesMethods, ConvertMethods, ViewMethods {}
 
 // @public (undocumented)
 export type Mutates<Params> = Params extends {
@@ -1417,24 +1500,21 @@ export interface PagesDeleteParams {
 
 // @public (undocumented)
 export interface PagesExportParams {
-    // (undocumented)
     fileId: string;
-    // (undocumented)
     format: string;
     // (undocumented)
     name: string;
     // (undocumented)
     opId: string;
-    // (undocumented)
-    pageId: string;
-    // (undocumented)
-    version?: number;
+    tab?: string;
 }
 
 // @public (undocumented)
-export type PagesExportResult = Omit<RenderResult, "image"> & {
+export interface PagesExportResult {
+    // (undocumented)
     file: FileInfo;
-};
+    losses: string[];
+}
 
 // @public (undocumented)
 export interface PagesGetParams {
@@ -1690,11 +1770,6 @@ export interface RenderResult {
 
 // @public (undocumented)
 export interface RenderTools {
-    // (undocumented)
-    pages_export: {
-        params: PagesExportParams;
-        result: PagesExportResult;
-    };
     // (undocumented)
     pages_render: {
         params: RenderInput;
@@ -2004,7 +2079,7 @@ export interface ToolInfo<T extends ToolName> {
     readonly model?: string;
     // (undocumented)
     readonly mutates: Mutates<Tools[T]["params"]>;
-    readonly requires: readonly Feature[];
+    readonly requires: readonly NonNullable<MethodRoute["feature"]>[];
 }
 
 // @public
@@ -2029,7 +2104,7 @@ export type ToolNameOf<M extends string> = M extends `${typeof METHOD_PREFIX}${i
 export const TOOLS: { readonly [T in ToolName]: ToolInfo<T>; };
 
 // @public
-export interface Tools extends ToolsOf<StateMethods>, ToolsOf<FilesMethods>, PagesTools, CommentsTools, RenderTools, TypesTools, DocTools {}
+export interface Tools extends ToolsOf<StateMethods>, ToolsOf<FilesMethods>, ToolsOf<ConvertMethods>, PagesTools, CommentsTools, RenderTools, TypesTools, DocTools {}
 
 // @public
 export type ToolsOf<M> = { [K in keyof M & string as ToolNameOf<K>]: M[K] extends Exchange ? {

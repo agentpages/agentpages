@@ -16,7 +16,7 @@ const FEATURES = {
   clipboardWrite: "clipboard-write",
 };
 
-const SANDBOX = "allow-scripts allow-same-origin";
+const SANDBOX = "allow-scripts allow-same-origin allow-downloads";
 
 export interface Stage {
   /** Where the frame goes. */

@@ -1,16 +1,16 @@
 import type { CommentsTools } from "../comments/tools.js";
+import type { ConvertMethods } from "../convert/methods.js";
 import { type DocTools, PROSE } from "../documents/tools.js";
-import type { Feature } from "../extension/constants.js";
 import type { ToolsOf } from "../extension/names.js";
 import type { FilesMethods } from "../files/methods.js";
 import type { PagesTools } from "../pages/tools.js";
 import type { RenderTools } from "../render/tools.js";
 import type { StateMethods } from "../state/methods.js";
 import type { TypesTools } from "../types/tools.js";
-import type { Mutates } from "./methods.js";
+import type { MethodRoute, Mutates } from "./methods.js";
 
 /** Every tool of a Store. */
-export interface Tools extends ToolsOf<StateMethods>, ToolsOf<FilesMethods>, PagesTools, CommentsTools, RenderTools, TypesTools, DocTools {}
+export interface Tools extends ToolsOf<StateMethods>, ToolsOf<FilesMethods>, ToolsOf<ConvertMethods>, PagesTools, CommentsTools, RenderTools, TypesTools, DocTools {}
 
 export type ToolName = keyof Tools;
 
@@ -18,7 +18,7 @@ export const isToolName = (name: string): name is ToolName => Object.hasOwn(TOOL
 
 export interface ToolInfo<T extends ToolName> {
   /** The Store lists the tool exactly when it advertises all of these. */
-  readonly requires: readonly Feature[];
+  readonly requires: readonly NonNullable<MethodRoute["feature"]>[];
   /** The model of live documents it must also have. */
   readonly model?: string;
   readonly mutates: Mutates<Tools[T]["params"]>;
@@ -44,10 +44,11 @@ export const TOOLS: { readonly [T in ToolName]: ToolInfo<T> } = {
   comments_reply: { requires: [], mutates: true },
   comments_resolve: { requires: [], mutates: true },
   pages_render: { requires: ["render"], mutates: false },
-  pages_export: { requires: ["render", "files"], mutates: true },
   types_publish: { requires: [], mutates: true },
   types_get: { requires: [], mutates: false },
   types_list: { requires: [], mutates: false },
   doc_edit: { requires: ["state"], model: PROSE, mutates: true },
   doc_read: { requires: ["state"], model: PROSE, mutates: false },
+  pages_export: { requires: ["state", "files"], model: PROSE, mutates: true },
+  doc_import: { requires: ["state", "files"], model: PROSE, mutates: true },
 };

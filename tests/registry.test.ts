@@ -28,6 +28,8 @@ const STORE_METHODS = [
   "agentpages/files/get",
   "agentpages/files/list",
   "agentpages/files/delete",
+  "agentpages/pages/export",
+  "agentpages/doc/import",
 ] as const;
 
 const listedToolNames: string[] = (/replaces `\/` with `_`: (.+)\. `\[TOOLS-1\]`/u.exec(spec)?.[1] ?? "")

@@ -8,7 +8,7 @@ test("[SEC-1] [SEC-6] a view runs in a sandbox, on an origin of its page's own",
   const inside = await editor.evaluate(() => ({ origin: self.origin, opened: window.open("about:blank") }));
 
   expect(inside).toEqual({ origin: command.origin.replace("//", `//${doc.pageId}.`), opened: null });
-  await expect(page.locator("iframe")).toHaveAttribute("sandbox", "allow-scripts allow-same-origin");
+  await expect(page.locator("iframe")).toHaveAttribute("sandbox", "allow-scripts allow-same-origin allow-downloads");
 });
 
 test("[SEC-3] a view cannot reach into the shell around it", async ({ page, agent, command }) => {
