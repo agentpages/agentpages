@@ -16,7 +16,7 @@ const quoted = (text: string): string[] => [...text.matchAll(/`([^`]+)`/gu)].map
 
 const CHANGING = TOOL_NAMES.filter((tool) => TOOLS[tool].mutates);
 const READING = TOOL_NAMES.filter((tool) => !TOOLS[tool].mutates);
-const PAGED = TOOL_NAMES.filter((tool) => tool.endsWith("_list") || tool === "pages_versions");
+const PAGED = TOOL_NAMES.filter((tool) => tool.endsWith("_list") || tool === "pages_versions" || tool === "state_history");
 
 test.each(TOOL_NAMES)("[STORE-1] the description of %s says what the tool does, in one paragraph an agent can read", (tool) => {
   const description = TOOL_DESCRIPTIONS[tool];
@@ -51,7 +51,7 @@ test("[COMMON-4] a tool that does not page says nothing of a cursor", () => {
   const others = TOOL_NAMES.filter((tool) => !PAGED.includes(tool));
 
   expect(others.filter((tool) => TOOL_DESCRIPTIONS[tool].includes("Cursor"))).toStrictEqual([]);
-  expect(PAGED).toStrictEqual(["pages_list", "pages_versions", "state_list", "files_list", "comments_list", "types_list"]);
+  expect(PAGED).toStrictEqual(["pages_list", "pages_versions", "state_list", "state_history", "files_list", "comments_list", "types_list"]);
   expect(TOOL_DESCRIPTIONS.state_commits).toContain("`limit` is 1 to 100.");
 });
 

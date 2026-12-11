@@ -18,10 +18,10 @@ import { near, withChange } from "./support/values.ts";
 /** A map keyed by id is a plain object in JSON Schema, which cannot say what its keys and values are. */
 const HAS_ID_KEYED_MAPS = new Set(["types_publish"]);
 
-/** A blob is a string in JSON Schema, which says that it holds base64 and not that the base64 is canonical. */
-const HAS_BLOBS = new Set(["files_put"]);
+/** Bytes are a string in JSON Schema, which says that it holds base64 and not that the base64 is canonical. */
+const HAS_BYTES = new Set(["files_put", "state_commit"]);
 
-const exact = TOOL_NAMES.filter((tool) => !HAS_ID_KEYED_MAPS.has(tool) && !HAS_BLOBS.has(tool));
+const exact = TOOL_NAMES.filter((tool) => !HAS_ID_KEYED_MAPS.has(tool) && !HAS_BYTES.has(tool));
 
 const standalone = ["TreeNode", "TypeInfo", "LogRecord", "Capability", "agentpages/state/committed params"];
 

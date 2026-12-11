@@ -10,10 +10,10 @@ const REVISIONS: Revision[] = ["2025-11-25", "2026-07-28"];
 const example = jsonExamples.find(isObject)?.[EXTENSION_ID];
 
 /** The capability the spec shows. */
-const { render: _render, limits, ...features } = resultOf(CapabilitySchema, { kind: "result", result: example });
+const { render: _render, limits, state, ...features } = resultOf(CapabilitySchema, { kind: "result", result: example });
 
 /** The same without what this Store cannot do yet, and with the interval it chose. */
-const CAPABILITY = { ...features, limits: { ...limits, syncIntervalMs: 5000 } };
+const CAPABILITY = { ...features, state: { ...state, models: [] }, limits: { ...limits, syncIntervalMs: 5000 } };
 
 const { maxRequestBytes } = limits;
 

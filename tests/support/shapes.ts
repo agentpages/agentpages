@@ -26,6 +26,8 @@ const FIELD_RULES: Record<string, RuleName> = {
   body: "body",
   instructions: "body",
   blob: "base64",
+  update: "base64",
+  state: "base64",
   limit: "limit",
   cursor: "cursor",
   index: "treeIndex",

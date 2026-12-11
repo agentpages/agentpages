@@ -1,0 +1,69 @@
+import { lettersModel } from "@agentpages/conformance";
+import type { LiveChange, LiveDocument } from "@agentpages/protocol";
+import { expect, test } from "vitest";
+import { bytesOf, linesIn } from "./support/texts.ts";
+
+const documentOf = (...parts: string[][]): LiveDocument => ({ session: "s", parts: parts.map((lines) => bytesOf(...lines)) });
+
+/** A change with its bytes as lines. */
+const told = (change: LiveChange | null): unknown => change && { ...change, update: linesIn(change.update), state: linesIn(change.state) };
+
+const merging = (document: LiveDocument, ...lines: string[]): unknown => {
+  const verdict = lettersModel.merge(document, bytesOf(...lines));
+  return verdict.ok ? told(verdict.value) : verdict.refusal;
+};
+
+test("a merge brings letters in the order of their ids, and what it repairs", () => {
+  const document = documentOf(["b=i"], ["c="]);
+
+  expect(merging(document, "a=h", "c=x", "b=i")).toStrictEqual({ update: ["a=h"], state: ["a=h", "b=i", "c="], notices: [] });
+  expect(merging(document, "d=(", "e.f-g=(")).toStrictEqual({
+    update: ["d.=)", "d=(", "e.f-g.=)", "e.f-g=("],
+    state: ["b=i", "c=", "d.=)", "d=(", "e.f-g.=)", "e.f-g=("],
+    notices: ["The bracket at d was closed.", "The bracket at e.f-g was closed."],
+  });
+  expect(merging(document, "d=(", "d.=]")).toMatchObject({ update: ["d.=]", "d=("], notices: [] });
+  expect(merging(document, "b=i")).toBeNull();
+});
+
+test("an update that holds no letters, or builds on one that is not there, is refused", () => {
+  const document = documentOf(["a=h"]);
+
+  expect(merging(document, "=x", "a", "b=xy", " c=x", "d=x<", "e=x<f ")).toStrictEqual({ error: "InvalidParams", message: "The update holds no letters." });
+  expect(merging(document, "b=i<a", "c=o<x-.y")).toStrictEqual({ error: "InvalidParams", message: "The letter at c builds on one the document does not hold." });
+  expect(merging(document, "b=i<c", "c=o<a")).toMatchObject({ update: ["b=i", "c=o"] });
+});
+
+test("a restore removes what came since and brings back what was lost under new ids", () => {
+  const now = documentOf(["a=h", "b=i", "c=("], ["a=", "d=x", "e="]);
+
+  expect(told(lettersModel.restore(now, [bytesOf("a=h"), bytesOf("c=(")]))).toStrictEqual({
+    update: ["a.5=h", "b=", "d="],
+    state: ["a.5=h", "a=", "b=", "c=(", "d=", "e="],
+    notices: [],
+  });
+  expect(lettersModel.restore(now, now.parts)).toBeNull();
+});
+
+test("an agent's edit adds a text under the session, unless the text is closed", () => {
+  const edit = (document: LiveDocument, text: unknown): unknown => {
+    const verdict = lettersModel.edit(document, text);
+    return verdict.ok ? { change: told(verdict.value.change), answer: verdict.value.answer } : verdict.refusal;
+  };
+
+  expect(edit(documentOf(["a=h"]), "i(")).toStrictEqual({
+    change: { update: ["s-1=i", "s-2.=)", "s-2=("], state: ["a=h", "s-1=i", "s-2.=)", "s-2=("], notices: ["The bracket at s-2 was closed."] },
+    answer: "hi)(",
+  });
+  expect(edit(documentOf(), "")).toStrictEqual({ change: null, answer: "" });
+  expect(edit(documentOf(["a=!"]), "x")).toStrictEqual({ error: "Conflict", message: "The text takes no more letters." });
+  expect(edit(documentOf(["a=!", "b=h"]), ["x"])).toStrictEqual({ error: "InvalidParams", message: "An edit is a text." });
+});
+
+test("the one view of a document is its text, and its state is all of its letters", () => {
+  const document = documentOf(["b=i", "a=h"], ["c="]);
+
+  expect(lettersModel.read(document, "text")).toStrictEqual({ ok: true, value: "hi" });
+  expect(lettersModel.read(document, "letters")).toStrictEqual({ ok: false, refusal: { error: "InvalidParams", message: "The only view is text." } });
+  expect(linesIn(lettersModel.state(document))).toStrictEqual(["a=h", "b=i", "c="]);
+});

@@ -8,7 +8,7 @@ const { limits } = ADVERTISED;
 const UNKNOWN = { kind: "unknown-method", code: METHOD_NOT_FOUND };
 
 const PAGE_TOOLS = ["pages_publish", "pages_get", "pages_list", "pages_versions", "pages_set_access", "pages_delete"];
-const STATE_TOOLS = ["state_get", "state_list", "state_commit", "state_commits"];
+const STATE_TOOLS = ["state_get", "state_list", "state_commit", "state_commits", "state_history"];
 const FILE_TOOLS = ["files_put", "files_get", "files_list", "files_delete"];
 const COMMENT_TOOLS = ["comments_list", "comments_reply", "comments_resolve"];
 const TYPE_TOOLS = ["types_publish", "types_get", "types_list"];
@@ -82,11 +82,13 @@ test("[TOOLS-3] the Store lists a tool exactly when it advertises the features t
 
 const withRequest = (maxRequestBytes: number, files: object): object => ({ config: { capability: { limits: { ...limits, maxRequestBytes }, ...files } } });
 
-test("[STORE-7] a Store whose maxRequestBytes is below its html or the base64 of its files is refused", () => {
-  const refused = new RangeError("maxRequestBytes must be at least maxHtmlBytes and the base64 length of maxFileBytes.");
+test("[STORE-7] a Store whose maxRequestBytes is below its html or the base64 of its files or updates is refused", () => {
+  const refused = new RangeError("maxRequestBytes must be at least maxHtmlBytes and the base64 length of maxFileBytes and maxUpdateBytes.");
 
   expect(() => world(withRequest(399, {}))).toThrow(refused);
   expect(() => world(withRequest(1367, { files: { maxFileBytes: 1024 } }))).toThrow(refused);
+  expect(() => world(withRequest(1367, { state: { ...ADVERTISED.state, maxUpdateBytes: 1024 } }))).toThrow(refused);
+  expect(world(withRequest(1368, { state: { ...ADVERTISED.state, maxUpdateBytes: 1024 } })).driver.capability.limits.maxRequestBytes).toBe(1368);
   expect(world(withRequest(400, {})).driver.capability.limits.maxRequestBytes).toBe(400);
   expect(world(withRequest(1368, { files: { maxFileBytes: 1024 } })).driver.capability.limits.maxRequestBytes).toBe(1368);
   expect(world(withRequest(400, { files: { maxFileBytes: 299 } })).driver.capability.files).toStrictEqual({ maxFileBytes: 299 });

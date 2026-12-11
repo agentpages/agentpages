@@ -131,7 +131,7 @@ const driverOf = (running: { store: Store }, advance: (ms: number) => void): Dri
 });
 
 export const world = ({ ports = {}, config = {} }: WorldOptions = {}): World => {
-  const kept = { storage: createMemoryStorage(), logs: [] };
+  const kept = { storage: ports.storage ?? createMemoryStorage(), logs: [] };
   const state: State = { now: START, plan: calm };
   const all = { ...portsOf(state, kept), ...ports };
   const start = (): Store => createStore(all, { capability: ADVERTISED, baseUrl: BASE_URL, actorKey: ACTOR_KEY, ...config });
@@ -260,7 +260,7 @@ export const committed = (opNumber: number, ops: unknown[]): [string, unknown] =
 export const COMMIT = "agentpages/state/commit";
 
 /** The requests that make `PAGE` a page of the type `deck`, whose first version declares these collections. */
-const pageOfType = (collections: object): [string, unknown][] => [
+export const pageOfType = (collections: object): [string, unknown][] => [
   ["types_publish", { ...declaring("deck", 8), collections }],
   ["pages_publish", { ...publishing({ page: 1, baseVersion: 0, op: 1 }), content: { kind: "type", typeId: "deck", typeVersion: 1 } }],
 ];

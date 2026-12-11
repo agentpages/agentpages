@@ -412,7 +412,7 @@ A host treats a version's `csp` and `permissions` as MCP Apps specifies. A host 
 
 ### 5.3 State and files
 
-- The Store exposes each method of sections 4.1 and 4.4 as a tool with the same params plus `pageId`, and the same result and errors. The tool name drops `agentpages/`, then replaces `/` with `_`: `state_get`, `state_list`, `state_commit`, `state_commits`, `files_put`, `files_get`, `files_list`, `files_delete`. `[TOOLS-1]`
+- The Store exposes each method of sections 4.1 and 4.4 as a tool with the same params plus `pageId`, and the same result and errors. The tool name drops `agentpages/`, then replaces `/` with `_`: `state_get`, `state_list`, `state_commit`, `state_commits`, `state_history`, `files_put`, `files_get`, `files_list`, `files_delete`. `[TOOLS-1]`
 - Agents use `page` scope only. A tool call with `viewer` scope returns `Forbidden`. `[TOOLS-2]`
 - A Store lists the state tools exactly when it advertises `state`, and the files tools exactly when it advertises `files`. `[TOOLS-3]`
 

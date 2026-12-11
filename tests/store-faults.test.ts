@@ -1,6 +1,7 @@
 import type { Answer } from "@agentpages/protocol";
 import { expect, test } from "vitest";
-import { ask, BASE_URL, call, callEach, COMMIT, committed, committing, declaring, errorOf, node, op, PAGE, PUBLISHED, publishing, put, remove, saved, TREE_PAGE, TYPED_PAGE, uuid, world, type World } from "./support/store.ts";
+import { ALICE, ask, BASE_URL, call, callEach, COMMIT, committed, committing, declaring, errorOf, node, op, PAGE, PUBLISHED, publishing, put, remove, saved, TREE_PAGE, TYPED_PAGE, uuid, world, type World } from "./support/store.ts";
+import { editing, LIVE_PAGE, merge, REMOVE } from "./support/texts.ts";
 
 interface Scenario {
   tool: string;
@@ -23,6 +24,15 @@ const GROWN: Request[] = [...TREE_PAGE, committed(3, [node("a", null), node("b",
 /** A commit that deletes one tree with its descendants and puts a task into the other. */
 const TREE_COMMIT: Scenario = { tool: "state_commit", before: GROWN, input: committed(2, [remove("a"), node("f", "e")])[1] };
 
+const TEXT: Request[] = [...LIVE_PAGE, committed(3, [merge("a=h", "b=i")])];
+
+/** A commit that merges into one live document, restores another and puts a task. */
+const LIVE_COMMIT: Scenario = {
+  tool: "state_commit",
+  before: [...TEXT, committed(4, [{ ...merge("a=x"), id: "b" }])],
+  input: committed(2, [merge("c=!"), { op: "restore", collection: "texts", id: "b", revision: 1, ifRevision: 1 }, { ...merge("a=y"), id: "c" }, put("a")])[1],
+};
+
 /** A put of the file `a`, of three bytes. */
 const FILE = { opId: op(2), id: "a", name: "a.bin", mimeType: "application/octet-stream", blob: "AP8H" };
 
@@ -38,6 +48,10 @@ const SCENARIOS: Scenario[] = [
   { tool: "state_commit", before: [PUBLISHED, committed(3, [put("a"), put("b")])], input: committed(2, [{ op: "delete", collection: "tasks", id: "a" }, put("b", { n: 2 })])[1] },
   TYPED_COMMIT,
   TREE_COMMIT,
+  LIVE_COMMIT,
+  { tool: "state_commit", before: TEXT, input: committed(2, [REMOVE])[1] },
+  { tool: "edit", before: LIVE_PAGE, input: editing(2, "hi") },
+  { tool: "edit", before: TEXT, input: editing(2, "hi") },
   { tool: COMMIT, viewer: "bob", before: SHARED, input: committing(2, [put("a")]) },
   { tool: COMMIT, viewer: "bob", before: SHARED, input: { ...committing(2, [put("a")]), scope: "viewer" } },
   { tool: "files_put", before: [PUBLISHED], input: { pageId: PAGE, ...FILE } },
@@ -48,8 +62,10 @@ const SCENARIOS: Scenario[] = [
 /** The link of `PAGE` in a Store whose every secret is the same. */
 const LINK = `${BASE_URL}${PAGE}/secret`;
 
-const send = (target: World, { tool, input, viewer }: Scenario): Promise<Answer> =>
-  viewer === undefined ? call(target, [tool, input]) : ask(target, { url: LINK, subject: viewer, method: tool, params: input });
+const send = (target: World, { tool, input, viewer }: Scenario): Promise<Answer> => {
+  if (tool === "edit") return target.edit({ input, principal: ALICE });
+  return viewer === undefined ? call(target, [tool, input]) : ask(target, { url: LINK, subject: viewer, method: tool, params: input });
+};
 
 /** A repeat draws the same secret as the request it repeats, so that what the two save can be compared. */
 const ids = { id: (): string => "request", secret: (): string => "secret" };
@@ -148,11 +164,12 @@ const lostReads = async (scenario: Scenario): Promise<Lost[]> => {
 };
 
 test("[REL-8] a commit that loses any one of the reads it makes is unavailable and changes nothing, and its repeat is applied once", async () => {
-  const [typed, tree] = [await lostReads(TYPED_COMMIT), await lostReads(TREE_COMMIT)];
-  const lost = [...typed, ...tree];
+  const [typed, tree, live] = [await lostReads(TYPED_COMMIT), await lostReads(TREE_COMMIT), await lostReads(LIVE_COMMIT)];
+  const lost = [...typed, ...tree, ...live];
 
   expect(typed).toHaveLength(5);
   expect(tree.length).toBeGreaterThan(typed.length);
+  expect(live.length).toBeGreaterThan(typed.length);
   expect(lost.map((attempt) => attempt.held)).toStrictEqual(lost.map(() => [true, true, true]));
 });
 

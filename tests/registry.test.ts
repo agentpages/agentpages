@@ -23,6 +23,7 @@ const STORE_METHODS = [
   "agentpages/state/list",
   "agentpages/state/commit",
   "agentpages/state/commits",
+  "agentpages/state/history",
   "agentpages/files/put",
   "agentpages/files/get",
   "agentpages/files/list",
