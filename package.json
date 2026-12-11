@@ -45,15 +45,21 @@
     },
     {
       "path": "packages/doc/dist/view.html",
-      "limit": "90 kB",
-      "disablePlugins": ["@size-limit/esbuild"],
+      "limit": "120 kB",
+      "disablePlugins": [
+        "@size-limit/esbuild"
+      ],
       "gzip": true
     },
     {
       "name": "prose: what an editor imports, with Yjs and ProseMirror left out",
       "path": "packages/prose/dist/index.js",
       "import": "{ BODY, FRAGMENT, LINK_PATTERN, MAIN, schema }",
-      "ignore": ["prosemirror-model", "prosemirror-transform", "yjs"],
+      "ignore": [
+        "prosemirror-model",
+        "prosemirror-transform",
+        "yjs"
+      ],
       "limit": "1.5 kB"
     },
     {
@@ -80,8 +86,8 @@
     "@agentpages/doc": "workspace:*",
     "@agentpages/host": "workspace:*",
     "@agentpages/mcp": "workspace:*",
-    "@agentpages/protocol": "workspace:*",
     "@agentpages/prose": "workspace:*",
+    "@agentpages/protocol": "workspace:*",
     "@agentpages/server": "workspace:*",
     "@agentpages/shell": "workspace:*",
     "@agentpages/sqlite": "workspace:*",
@@ -108,7 +114,6 @@
     "oxlint": "^1.95.0",
     "oxlint-tsgolint": "^7.0.2009",
     "prosemirror-commands": "^1.7.2",
-    "prosemirror-history": "^1.5.3",
     "prosemirror-model": "^1.25.13",
     "prosemirror-state": "^1.4.4",
     "prosemirror-transform": "^1.12.8",
@@ -118,6 +123,7 @@
     "tsdown": "^0.23.7",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2",
+    "y-protocols": "^1.0.7",
     "yjs": "^13.6.33"
   }
 }

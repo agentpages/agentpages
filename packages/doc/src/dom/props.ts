@@ -1,30 +1,26 @@
+import { BODY, MAIN } from "@agentpages/prose";
 import type { Node } from "prosemirror-model";
 import type { EditorState } from "prosemirror-state";
-import { Decoration, DecorationSet, type EditorProps } from "prosemirror-view";
-import { docOf } from "../model/blocks.js";
-import { rowsOf } from "../model/outline.js";
+import type { EditorProps } from "prosemirror-view";
+import { clickBox } from "./checkbox.js";
 import { pasting } from "./paste/paste.js";
+import { depthOf, isParagraph } from "./schema/blocks.js";
 
-const marksOn = (doc: Node, id: string): Decoration[] =>
-  rowsOf(doc)
-    .filter((row) => row.id === id)
-    .map(({ pos, node }) => Decoration.node(pos, pos + node.nodeSize, { "data-refused": "true" }));
-
-/** The marks on the blocks that the Store refuses. */
-export const marksOf = (refused: readonly string[]): ((state: EditorState) => DecorationSet) => ({ doc }) =>
-  DecorationSet.create(doc, refused.flatMap((id) => marksOn(doc, id)));
+const isBlank = (doc: Node): boolean => doc.children.length === 1 && doc.children.every((block) => isParagraph(block) && depthOf(block) === 0 && block.childCount === 0);
 
 const attributesOf = ({ doc }: EditorState): Record<string, string> => ({
   role: "textbox",
   "aria-multiline": "true",
   "aria-label": "Document",
-  ...(docOf([]).eq(doc) ? { "data-empty": "true" } : {}),
+  "data-agentpages-doc": `${BODY}/${MAIN}`,
+  ...(isBlank(doc) ? { "data-empty": "true" } : {}),
 });
 
 /** How every editor looks and is used. */
 export const PROPS: EditorProps = {
   ...pasting,
   attributes: attributesOf,
+  handleDOMEvents: { click: clickBox },
   handleKeyDown: ({ dom }, { key }) => {
     if (key === "Escape") dom.blur();
     return key === "Escape";

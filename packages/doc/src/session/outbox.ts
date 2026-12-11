@@ -1,91 +1,84 @@
-import { commitLimitProblem, type Document, type Op, utf8Length } from "@agentpages/protocol";
-import type { Edits } from "../model/blocks.js";
-import { COLLECTION } from "../kinds.js";
-import type { BlockChange } from "./merge.js";
-import type { DocLimits } from "./types.js";
+import type { Live, Outcome } from "@agentpages/client";
+import type { Cancel, Commit, Timers } from "@agentpages/protocol";
+import * as Y from "yjs";
 
-/** What the Store has not taken, each block that it refused with how the block was then. */
-export type Refused = Map<string, string | undefined>;
+/** How long typing is gathered before it is saved. */
+const SAVE_MS = 250;
 
-export interface Outbox {
-  /** Every change of a document, in an order in which the Store can take any number of them. */
-  unsaved: BlockChange[];
-  refused: Refused;
-  documents: ReadonlyMap<string, Document>;
-  limits: DocLimits;
-  /** The most ops of a commit. */
-  batch: number;
+export interface OutboxPorts {
+  merge: Live["merge"];
+  timers: Timers;
+  /** Is told of every save that ended. After one that failed nothing is sent until `resume`. */
+  ended: (outcome: Outcome<Commit>) => void;
 }
 
-/** What a commit's request has besides its ops. */
-const ENVELOPE_BYTES = 4096;
+/** The updates a person makes, on their way to the Store. */
+export interface Outbox {
+  add: (update: Uint8Array) => void;
+  /** Every update that the Store is not known to have, oldest first. */
+  unsent: () => Uint8Array[];
+  send: () => void;
+  /** Sends again, starting with these updates in place of the unsent ones. */
+  resume: (updates: Uint8Array[]) => void;
+  close: () => void;
+}
 
-/** A block comes after its parent, and every deletion after that, a block before its parent. */
-export const unsavedOf = ({ put, removed }: Edits): BlockChange[] => {
-  const deletions: BlockChange[] = [];
-  removed.forEach((id) => {
-    deletions.unshift({ id, data: null });
-  });
-  return [...put, ...deletions];
+interface Line extends OutboxPorts {
+  waiting: Uint8Array[];
+  /** What is on its way. */
+  sent: Uint8Array | undefined;
+  stopped: boolean;
+  cancel: Cancel;
+}
+
+const NOTHING: Cancel = () => {};
+
+const isOnItsWay = ({ sent }: Line, update: Uint8Array): boolean => sent === update;
+
+const send = async (line: Line): Promise<void> => {
+  if (line.stopped || line.sent !== undefined || line.waiting.length === 0) return;
+  line.cancel();
+  const update = Y.mergeUpdates(line.waiting);
+  Object.assign(line, { waiting: [], sent: update, cancel: NOTHING });
+  const outcome = await line.merge(update);
+  if (!isOnItsWay(line, update)) return;
+  line.sent = undefined;
+  line.stopped = !outcome.ok;
+  if (!outcome.ok) line.waiting.unshift(update);
+  if (line.waiting.length > 0) gather(line);
+  line.ended(outcome);
 };
 
-const written = ({ data }: BlockChange): string => JSON.stringify(data);
-
-/** The op that makes a change, unless the block changed meanwhile. */
-export const opOf = ({ id, data }: BlockChange, documents: Outbox["documents"]): Op => {
-  const on = { collection: COLLECTION, id, ifRevision: documents.get(id)?.revision ?? 0 };
-  return data === null ? { op: "delete", ...on } : { op: "put", ...on, data };
-};
-
-/** Notes that the Store refuses a block as it is. */
-export const refuse = (refused: Refused, block: BlockChange): void => {
-  refused.set(block.id, written(block));
-};
-
-/** Lets every block that the Store refused be sent once more. */
-export const forgive = (refused: Refused): void => {
-  [...refused.keys()].forEach((id) => {
-    refused.set(id, undefined);
-  });
-};
-
-/** Forgets the refused blocks that have nothing unsaved now, and refuses those that are larger than the Store takes. */
-export const review = ({ unsaved, refused, documents, limits }: Outbox): void => {
-  const ids = new Set(unsaved.map(({ id }) => id));
-  [...refused.keys()].filter((id) => !ids.has(id)).forEach((id) => {
-    refused.delete(id);
-  });
-  unsaved
-    .filter((one) => commitLimitProblem({ ops: [opOf(one, documents)], limits }) !== undefined)
-    .forEach((one) => {
-      refuse(refused, one);
-    });
-};
-
-/** Those of `wanted` that the Store can take: a block whose parent it has, or a deletion when no block is refused, whose text may be what is deleted. */
-const sendable = ({ unsaved, refused, documents }: Outbox, wanted: (one: BlockChange) => boolean): BlockChange[] => {
-  const there = new Set<string | null>([null, ...documents.keys()]);
-  const mayDelete = unsaved.every(({ id, data }) => data === null || !refused.has(id));
-  return unsaved.filter((one) => {
-    const able = wanted(one) && (one.data === null ? mayDelete : there.has(one.data.parent));
-    if (able) there.add(one.id);
-    return able;
+/** Sends what waits, a while after the first of it. */
+const gather = (line: Line): void => {
+  if (line.cancel !== NOTHING || line.sent !== undefined || line.stopped) return;
+  line.cancel = line.timers.after(SAVE_MS, () => {
+    line.cancel = NOTHING;
+    void send(line);
   });
 };
 
-/** The first of these changes that fit in one commit, and always one. */
-const fitting = (changes: BlockChange[], { documents, limits, batch }: Outbox): BlockChange[] => {
-  let size = ENVELOPE_BYTES;
-  return changes.slice(0, batch).filter((one, at) => {
-    size += utf8Length(JSON.stringify(opOf(one, documents)));
-    return at === 0 || size <= limits.maxRequestBytes;
-  });
-};
-
-/** What the next commit changes. A block that the Store refused is sent alone, once it changed and nothing else is left to send. */
-export const nextChanges = (outbox: Outbox): BlockChange[] => {
-  const { refused } = outbox;
-  const fresh = sendable(outbox, ({ id }) => !refused.has(id));
-  const again = sendable(outbox, (one) => refused.get(one.id) !== written(one)).slice(0, 1);
-  return fitting(fresh.length > 0 ? fresh : again, outbox);
+/** Sends one update at a time. What is made meanwhile is merged into the next one. */
+export const createOutbox = (ports: OutboxPorts): Outbox => {
+  const line: Line = { ...ports, waiting: [], sent: undefined, stopped: false, cancel: NOTHING };
+  const close = (): void => {
+    line.cancel();
+    Object.assign(line, { cancel: NOTHING, stopped: true });
+  };
+  return {
+    add: (update) => {
+      line.waiting.push(update);
+      gather(line);
+    },
+    unsent: () => [...(line.sent === undefined ? [] : [line.sent]), ...line.waiting],
+    send: () => {
+      void send(line);
+    },
+    resume: (updates) => {
+      close();
+      Object.assign(line, { waiting: updates, sent: undefined, stopped: false });
+      if (updates.length > 0) gather(line);
+    },
+    close,
+  };
 };

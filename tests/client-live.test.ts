@@ -1,7 +1,7 @@
 import type { Live } from "@agentpages/client";
 import type { Commit, Document } from "@agentpages/protocol";
 import { expect, test } from "vitest";
-import { accepted, AT, change, COMMIT, commitOf, COMMITS, doc, failed, LIST, restAfterEnd, SYNC_MS, type WithState, withState } from "./support/client.ts";
+import { answerNothing, accepted, AT, change, COMMIT, commitOf, COMMITS, doc, failed, LIST, restAfterEnd, SYNC_MS, type WithState, withState } from "./support/client.ts";
 import { committed } from "./support/follow.ts";
 import { base64Of, bytesOf, linesIn } from "./support/texts.ts";
 import { uuid } from "./support/store.ts";
@@ -75,9 +75,7 @@ test("[LIVE-14] a view that follows a live document lists its collection, gets i
 test("[LIVE-14] a view is told of a live document that does not exist, and of a delete", async () => {
   const made = await reading();
   const { host, told } = made;
-  await host.answer(LIST, { documents: [], seq: 0 });
-  await host.answer(GET, { document: null });
-  await host.answer(COMMITS, { commits: [], seq: 0 });
+  await answerNothing(host);
   await committed(made, { scope: "page", commit: commitOf(1, [merged(1, "1=h")]) });
   await committed(made, { scope: "page", commit: commitOf(2, [gone(2)]) });
   await host.unread();

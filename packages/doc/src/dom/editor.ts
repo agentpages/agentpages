@@ -1,39 +1,40 @@
+import type { ClientPorts } from "@agentpages/client";
 import { EditorView } from "prosemirror-view";
 import { createDocSession } from "../session/session.js";
 import type { DocPorts, DocSession } from "../session/types.js";
-import { depthStyles } from "./depths.js";
-import { keys } from "./keys/keymap.js";
+import { holdWhileComposing } from "./composing.js";
+import { addFrame } from "./frame.js";
 import { watchLeaving } from "./leaving.js";
-import { marksOf, PROPS } from "./props.js";
-import { markdown } from "./rules.js";
+import { PROPS } from "./props.js";
+import { blank, type Editor, show } from "./show.js";
 import { createStatusLine } from "./status.js";
 
+/** What an editor works with: what its session does, and a source of random numbers for the ids of blocks. */
+export type EditorPorts = DocPorts & Pick<ClientPorts, "random">;
+
+export interface DocEditor extends Pick<DocSession, "close" | "flush"> {
+  view: EditorView;
+}
+
 /** Fills an element with the editor of a page's document, and with what there is to say about it. */
-export const mountDocEditor = (element: Element, ports: Omit<DocPorts, "plugins">): DocSession => {
-  const { maxTreeDepth } = ports.limits;
-  const session = createDocSession({ ...ports, plugins: [markdown(), ...keys(maxTreeDepth)] });
-  const dispatchTransaction: EditorView["dispatch"] = (transaction) => {
-    session.dispatch(transaction);
-  };
-  const [styles, line] = [element.ownerDocument.createElement("style"), element.ownerDocument.createElement("p")];
-  styles.textContent = depthStyles(maxTreeDepth);
-  line.setAttribute("role", "status");
-  const view = new EditorView(element, { ...PROPS, state: session.editor(), dispatchTransaction });
-  element.append(styles, line);
-  const statusLine = createStatusLine(line, ports.timers);
+export const mountDocEditor = (element: Element, { random, state, timers }: EditorPorts): DocEditor => {
+  const session = createDocSession({ state, timers });
+  const view = new EditorView(element, { ...PROPS, state: blank(), editable: () => false });
+  const line = createStatusLine(addFrame(element), timers);
+  const editor: Editor = { view, line, random, body: null, status: { saved: true, current: false, readOnly: false }, typable: false };
+  holdWhileComposing(view.dom, { session, timers });
   watchLeaving(session);
-  let loaded = false;
-  session.watch((editor, status) => {
-    loaded ||= status.current;
-    const editable = loaded && !status.readOnly;
-    view.setProps({ state: editor, editable: () => editable, decorations: marksOf(status.refused) });
-    statusLine.show(editor.doc, { status, loaded, focused: view.hasFocus() });
+  session.watch((body, status) => {
+    show(editor, { body, status });
   });
   return {
-    ...session,
+    view,
+    flush: () => {
+      session.flush();
+    },
     close: () => {
       session.close();
-      statusLine.close();
+      line.close();
       view.destroy();
       element.replaceChildren();
     },

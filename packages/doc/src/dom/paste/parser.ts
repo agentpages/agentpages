@@ -1,53 +1,94 @@
+import { type Kind, KINDS, LINK_PATTERN } from "@agentpages/prose";
 import { type Attrs, DOMParser, type TagParseRule } from "prosemirror-model";
-import { LINK_PATTERN } from "../../kinds.js";
-import { type BlockNodeName, schema } from "../../model/schema.js";
+import { shape } from "../schema/blocks.js";
+import { schema } from "../schema/schema.js";
 
 type AttrsOf = (element: HTMLElement) => Attrs | false;
 
 const listsAround = (element: Element | null): number =>
   element === null ? 0 : listsAround(element.parentElement) + Number(element.matches("ul, ol"));
 
-const place: AttrsOf = (element) => {
+const numberIn = (text: string | null | undefined): number => Number(/^\d{1,6}$/u.exec(text ?? "")?.[0] ?? 0);
+
+const place = (element: HTMLElement): Attrs => {
   const own = element.matches("li, li > :first-child") ? 1 : 0;
-  return { depth: Number(element.dataset.depth ?? Math.max(0, listsAround(element) - own)) || 0 };
+  return { depth: numberIn(element.dataset.depth) || Math.max(0, listsAround(element) - own) };
 };
 
-const item: AttrsOf = (element) => ({
-  ...place(element),
-  list: element.dataset.list === "ordered" || element.closest("ul, ol")?.matches("ol") === true ? "ordered" : "bullet",
-});
+/** A block of a kind. */
+const being =
+  (kind: Kind, more: (element: HTMLElement) => Attrs = () => ({})): AttrsOf =>
+  (element) => ({ ...place(element), ...shape(kind, more(element)) });
+
+const BOX = "input[type=checkbox], [role=checkbox]";
+
+/** The box of a task, when the element is one. */
+const boxIn = (element: HTMLElement): Element | null =>
+  element.closest("li")?.querySelector(`:scope > :is(${BOX}), :scope > :is(p, label, span) > :is(${BOX})`) ?? null;
+
+/** The number that a list starts at, for its first item. */
+const startIn = (list: Element, item: Element | null): number | null => (list.firstElementChild === item ? numberIn(list.getAttribute("start")) || null : null);
+
+const item: AttrsOf = (element) => {
+  const box = boxIn(element);
+  if (box !== null) return being("check", () => ({ checked: box.matches("[checked], [aria-checked=true]") }))(element);
+  const list = element.closest("ul, ol");
+  if (list?.matches("ol") !== true) return being("bullet")(element);
+  return being("ordered", () => ({ start: startIn(list, element.closest("li")) }))(element);
+};
 
 /** The attributes of an element, unless elements in it are blocks themselves. */
 const unless =
   (inner: string, attrsOf: AttrsOf): AttrsOf =>
   (element) => element.querySelector(inner) === null && attrsOf(element);
 
-const block = (tag: string, [node, getAttrs]: [BlockNodeName, AttrsOf]): TagParseRule => ({ tag, node, getAttrs });
+const block = (tag: string, getAttrs: AttrsOf): TagParseRule => ({ tag, node: "textblock", getAttrs });
 
-const heading: AttrsOf = (element) => ({ ...place(element), level: Math.min(3, Number(element.localName.slice(1))) });
+const heading: AttrsOf = being("heading", ({ localName }) => ({ level: Number(localName.slice(1)) }));
+
+const languageOf = (element: HTMLElement): string => element.dataset.language ?? /\blanguage-(?<name>\S+)/u.exec(element.querySelector("code")?.className ?? "")?.groups?.name ?? "";
+
+const code: AttrsOf = being("code", (element) => ({ language: languageOf(element) }));
+
+/** A block of this editor, which says itself what it is. */
+const own: AttrsOf = ({ dataset, localName }) => {
+  const kind = KINDS.find((one) => one === dataset.kind);
+  if (kind === undefined) return false;
+  const level = /^h[1-6]$/u.test(localName) ? Number(localName.slice(1)) : 1;
+  const start = numberIn(dataset.start) || null;
+  return { depth: numberIn(dataset.depth), ...shape(kind, { level, start, checked: dataset.checked === "true", language: dataset.language ?? "" }) };
+};
+
+const pending: AttrsOf = ({ dataset }) => ({ depth: numberIn(dataset.depth), intent: dataset.intent ?? "" });
 
 const link: AttrsOf = (element) => {
   const href = String(element.getAttribute("href"));
   return LINK_PATTERN.test(href) && { href };
 };
 
-/** Reads what was copied from a web page, another app or a document. An address the Store refuses is left out, and no id is read. */
+/** Reads what was copied from a web page, another app or a document. A link that is none is left out, and no id is read. */
 export const clipboardParser: DOMParser = new DOMParser(schema, [
-  { tag: "button, select, svg, textarea", ignore: true },
-  block("h1, h2, h3, h4, h5, h6", ["heading", heading]),
-  block("li > p:first-child", ["list-item", item]),
-  block("blockquote p", ["quote", place]),
-  block("p", ["paragraph", place]),
-  block("tr", ["paragraph", unless("p, li", place)]),
-  block("li", ["list-item", unless(":scope > p:first-child", item)]),
-  block("blockquote", ["quote", unless("p", place)]),
-  block("pre", ["code-block", place]),
-  block("hr", ["divider", place]),
+  { tag: "button, select, svg, textarea, input, [role=checkbox]", ignore: true },
+  { tag: "div[data-kind=pending]", node: "pending", getAttrs: pending },
+  block("[data-block][data-kind]", own),
+  block("h1, h2, h3, h4, h5, h6", heading),
+  block("li > p:first-child", item),
+  block("blockquote p", being("quote")),
+  block("p", being("paragraph")),
+  block("tr", unless("p, li", being("paragraph"))),
+  block("li", unless(":scope > p:first-child", item)),
+  block("blockquote", unless("p", being("quote"))),
+  block("pre", code),
+  { tag: "hr", node: "divider", getAttrs: place },
   { tag: "b[style*='font-weight:normal']", skip: true },
+  { tag: "pre code", skip: true },
   { tag: "b, strong", mark: "bold" },
   { style: "font-weight", mark: "bold", getAttrs: (weight) => /bold|[6-9]00/u.test(weight) && null },
   { tag: "i, em", mark: "italic" },
   { style: "font-style=italic", mark: "italic" },
+  { tag: "s, del, strike", mark: "strike" },
+  { style: "text-decoration=line-through", mark: "strike" },
+  { style: "text-decoration-line=line-through", mark: "strike" },
   { tag: "code, kbd, samp", mark: "code" },
   { tag: "a", mark: "link", getAttrs: link },
 ]);

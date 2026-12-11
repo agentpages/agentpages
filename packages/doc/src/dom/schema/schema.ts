@@ -1,0 +1,59 @@
+import { type BlockName, type MarkName, schema as base } from "@agentpages/prose";
+import { type Attrs, type DOMOutputSpec, type MarkSpec, type Node, type NodeSpec, Schema } from "prosemirror-model";
+import { attrsOf, depthOf, isKind } from "./blocks.js";
+
+/** What every block says in the DOM: the id it is addressed by, and all that another editor needs to read it back. */
+const placeOf = (block: Node): Attrs => ({ "data-block": attrsOf(block).id, "data-depth": depthOf(block) });
+
+/** What sets the number of the first item of a list. The style sheet counts on from it. */
+const startOf = (block: Node): Attrs => {
+  const [{ start }, depth] = [attrsOf(block), depthOf(block)];
+  return start === null ? {} : { "data-start": start, style: `counter-reset: at${depth} ${Number(start) - 1} at${depth + 1}` };
+};
+
+const boxOf = ({ attrs }: Node): DOMOutputSpec => [
+  "span",
+  { class: "checkbox", role: "checkbox", contenteditable: "false", "aria-label": "Done", "aria-checked": String(attrs.checked) },
+];
+
+const itemOf = (block: Node): DOMOutputSpec => {
+  const attrs = { ...placeOf(block), "data-kind": attrsOf(block).kind };
+  if (isKind(block, "check")) return ["li", { ...attrs, "data-checked": String(block.attrs.checked) }, boxOf(block), ["div", 0]];
+  return ["li", { ...attrs, ...(isKind(block, "ordered") ? startOf(block) : {}) }, 0];
+};
+
+const TAGS: Record<string, string> = { paragraph: "p", quote: "blockquote" };
+
+const textOf = (block: Node): DOMOutputSpec => {
+  const { kind, level, language } = attrsOf(block);
+  const attrs = { ...placeOf(block), "data-kind": kind };
+  if (kind === "heading") return [`h${Number(level)}`, attrs, 0];
+  if (kind === "code") return ["pre", { ...attrs, "data-language": language }, ["code", 0]];
+  const tag = TAGS[String(kind)];
+  return tag === undefined ? itemOf(block) : [tag, attrs, 0];
+};
+
+const SHOWN: Record<BlockName, Pick<NodeSpec, "toDOM" | "defining">> = {
+  textblock: { defining: true, toDOM: textOf },
+  divider: { toDOM: (block) => ["hr", placeOf(block)] },
+  pending: { toDOM: (block) => ["div", { ...placeOf(block), "data-kind": "pending", "data-intent": attrsOf(block).intent }, String(block.attrs.intent)] },
+};
+
+const NODES: Record<BlockName | "doc" | "text", NodeSpec> = {
+  doc: { content: "block+" },
+  textblock: { ...base.nodes.textblock.spec, ...SHOWN.textblock },
+  divider: { ...base.nodes.divider.spec, ...SHOWN.divider },
+  pending: { ...base.nodes.pending.spec, ...SHOWN.pending },
+  text: base.nodes.text.spec,
+};
+
+const MARKS: Record<MarkName, MarkSpec> = {
+  link: { ...base.marks.link.spec, toDOM: ({ attrs }) => ["a", { href: String(attrs.href), title: String(attrs.href), target: "_blank", rel: "noopener noreferrer" }, 0] },
+  bold: { ...base.marks.bold.spec, toDOM: () => ["strong", 0] },
+  italic: { ...base.marks.italic.spec, toDOM: () => ["em", 0] },
+  strike: { ...base.marks.strike.spec, toDOM: () => ["s", 0] },
+  code: { ...base.marks.code.spec, toDOM: () => ["code", 0] },
+};
+
+/** The schema of `@agentpages/prose`, as the editor shows it. A document to type in has a block to type in. */
+export const schema: Schema<BlockName | "doc" | "text", MarkName> = new Schema({ nodes: NODES, marks: MARKS });
