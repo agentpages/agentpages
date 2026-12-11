@@ -1,9 +1,7 @@
 import { mountDocView } from "@agentpages/doc";
 import { type HostCapability, UI_INITIALIZE } from "@agentpages/protocol";
 import { expect, onTestFinished, test } from "vitest";
-import { type Bench, bench, CAPABILITY, COMMIT, COMMITS, initialized, later, LIST, SYNC_MS } from "../support/client.ts";
-
-const GET = "agentpages/state/get";
+import { answerNothing, type Bench, bench, CAPABILITY, COMMIT, initialized, later, SYNC_MS } from "../support/client.ts";
 
 interface View extends Bench {
   element: HTMLElement;
@@ -33,9 +31,7 @@ const FAILED = '<p role="alert">This document could not be opened. Reload the pa
 
 test("a view connects to its host, shows the page and saves what is done to it", async () => {
   const { element, host, timers } = await loaded(CAPABILITY);
-  await host.answer(LIST, { documents: [], seq: 0 });
-  await host.answer(GET, { document: null });
-  await host.answer(COMMITS, { commits: [], seq: 0 });
+  await answerNothing(host);
   await host.unread();
   const box = element.querySelector(".ProseMirror");
   box?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));

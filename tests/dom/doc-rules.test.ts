@@ -1,5 +1,12 @@
 import { expect, test } from "vitest";
-import { attrsOf, editing, idsIn, page, press, savedIn, spansOf, type } from "../support/doc-editor.ts";
+import { attrsOf, editing, type Editor, idsIn, page, press, savedIn, spansOf, type } from "../support/doc-editor.ts";
+
+/** An editor after something was typed at the start of a paragraph in an item. */
+const typedInItem = async (typed: string): Promise<Editor> => {
+  const editor = editing(["- a", "  |x"]);
+  await type(editor, typed);
+  return editor;
+};
 
 test.each([
   ["# ", "# |x"],
@@ -18,8 +25,7 @@ test.each([
   ["> ", "> |x"],
   ["```", "$ |x"],
 ])("typing %j at the start of a paragraph makes it another block, the same one in the same place", async (typed, line) => {
-  const editor = editing(["- a", "  |x"]);
-  await type(editor, typed);
+  const editor = await typedInItem(typed);
 
   expect(page(editor)).toStrictEqual(["- a", `  ${line}`]);
   expect(attrsOf(editor, 1)).toMatchObject({ id: "b2", depth: 1 });
@@ -27,8 +33,7 @@ test.each([
 });
 
 test.each(["---", "—-"])("typing %s puts a divider before the paragraph", async (typed) => {
-  const editor = editing(["- a", "  |x"]);
-  await type(editor, typed);
+  const editor = await typedInItem(typed);
 
   expect(page(editor)).toStrictEqual(["- a", "  ---", "  |x"]);
   expect(idsIn(editor)).toMatchObject({ length: 3, 0: "b1", 2: "b2" });

@@ -1,7 +1,6 @@
-import { FRAGMENT } from "@agentpages/prose";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
-import { textAt } from "../support/body.ts";
+import { textAt, textIn } from "../support/body.ts";
 import { answered, box, editing, idsIn, mounted, others, page, refused, reset, savedIn, told, type } from "../support/doc-editor.ts";
 import { write } from "../support/written.ts";
 
@@ -71,7 +70,7 @@ test("a page that others deleted keeps the block the person typed in, and that a
   sent.slice(-1).forEach(({ update }) => { Y.applyUpdate(stored, update); });
 
   expect(page(editor)).toStrictEqual(["# b1|"]);
-  expect(stored.getXmlFragment(FRAGMENT).length).toBe(1);
+  expect(textIn(stored).length).toBe(1);
 });
 
 test("a block that the Store cannot merge is put next to the one it was", async () => {
@@ -80,7 +79,7 @@ test("a block that the Store cannot merge is put next to the one it was", async 
   await refused(editor, "InvalidParams");
   const asked = editor.asked();
   const rebuilt = new Y.Doc();
-  write(rebuilt.getXmlFragment(FRAGMENT), ["a", "B"]);
+  write(textIn(rebuilt), ["a", "B"]);
   editor.follower().reset(Y.encodeStateAsUpdate(rebuilt));
   editor.flush();
   await answered(editor);

@@ -1,5 +1,5 @@
 import { type BlockName, type MarkName, schema as base } from "@agentpages/prose";
-import { type Attrs, type DOMOutputSpec, type Node, type NodeSpec, Schema } from "prosemirror-model";
+import { type Attrs, type DOMOutputSpec, type MarkSpec, type Node, type NodeSpec, Schema } from "prosemirror-model";
 import { attrsOf, depthOf, isKind } from "./blocks.js";
 
 /** What every block says in the DOM: the id it is addressed by, and all that another editor needs to read it back. */
@@ -39,20 +39,21 @@ const SHOWN: Record<BlockName, Pick<NodeSpec, "toDOM" | "defining">> = {
   pending: { toDOM: (block) => ["div", { ...placeOf(block), "data-kind": "pending", "data-intent": attrsOf(block).intent }, String(block.attrs.intent)] },
 };
 
+const NODES: Record<BlockName | "doc" | "text", NodeSpec> = {
+  doc: { content: "block+" },
+  textblock: { ...base.nodes.textblock.spec, ...SHOWN.textblock },
+  divider: { ...base.nodes.divider.spec, ...SHOWN.divider },
+  pending: { ...base.nodes.pending.spec, ...SHOWN.pending },
+  text: base.nodes.text.spec,
+};
+
+const MARKS: Record<MarkName, MarkSpec> = {
+  link: { ...base.marks.link.spec, toDOM: ({ attrs }) => ["a", { href: String(attrs.href), title: String(attrs.href), target: "_blank", rel: "noopener noreferrer" }, 0] },
+  bold: { ...base.marks.bold.spec, toDOM: () => ["strong", 0] },
+  italic: { ...base.marks.italic.spec, toDOM: () => ["em", 0] },
+  strike: { ...base.marks.strike.spec, toDOM: () => ["s", 0] },
+  code: { ...base.marks.code.spec, toDOM: () => ["code", 0] },
+};
+
 /** The schema of `@agentpages/prose`, as the editor shows it. A document to type in has a block to type in. */
-export const schema: Schema<BlockName | "doc" | "text", MarkName> = new Schema({
-  nodes: {
-    doc: { content: "block+" },
-    textblock: { ...base.nodes.textblock.spec, ...SHOWN.textblock },
-    divider: { ...base.nodes.divider.spec, ...SHOWN.divider },
-    pending: { ...base.nodes.pending.spec, ...SHOWN.pending },
-    text: base.nodes.text.spec,
-  },
-  marks: {
-    link: { ...base.marks.link.spec, toDOM: ({ attrs }) => ["a", { href: String(attrs.href), title: String(attrs.href), target: "_blank", rel: "noopener noreferrer" }, 0] },
-    bold: { ...base.marks.bold.spec, toDOM: () => ["strong", 0] },
-    italic: { ...base.marks.italic.spec, toDOM: () => ["em", 0] },
-    strike: { ...base.marks.strike.spec, toDOM: () => ["s", 0] },
-    code: { ...base.marks.code.spec, toDOM: () => ["code", 0] },
-  },
-});
+export const schema: Schema<BlockName | "doc" | "text", MarkName> = new Schema({ nodes: NODES, marks: MARKS });

@@ -5,7 +5,7 @@ import type { DocStatus } from "../session/types.js";
 /** How long a person waits for something before they are told of it. */
 const PATIENCE_MS = 2000;
 
-export interface Telling extends DocStatus {
+interface Telling extends DocStatus {
   /** Whether the document was read. */
   loaded: boolean;
   /** Whether it holds something this editor does not know. */

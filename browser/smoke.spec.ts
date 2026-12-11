@@ -1,4 +1,5 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
+import type { Agent, Doc } from "./support/agent.ts";
 import { openDoc, placeCaret, test } from "./support/test.ts";
 
 test("a sign-in link leaves no token in the address or in the browser", async ({ page, command }) => {
@@ -8,6 +9,14 @@ test("a sign-in link leaves no token in the address or in the browser", async ({
   expect(kept).toContain("agentpages.session");
   expect(kept).not.toContain(command.token);
 });
+
+/** A document that says "First", with the caret at its end. */
+const typing = async (page: Page, agent: Agent): Promise<{ doc: Doc; editor: Locator }> => {
+  const doc = await agent.publish({ a1: "First" });
+  const editor = await openDoc(page, doc);
+  await placeCaret(editor.getByText("First"), 5);
+  return { doc, editor };
+};
 
 /** What goes wrong in a page and its frames from now on. */
 const errorsOf = (page: Page): string[] => {
@@ -21,9 +30,7 @@ const errorsOf = (page: Page): string[] => {
 
 test("what a person types reaches the agent, and stays after a reload", async ({ page, agent }) => {
   const errors = errorsOf(page);
-  const doc = await agent.publish({ a1: "First" });
-  const editor = await openDoc(page, doc);
-  await placeCaret(editor.getByText("First"), 5);
+  const { doc, editor } = await typing(page, agent);
   await page.keyboard.type(" thing");
   await page.keyboard.press("Enter");
   await page.keyboard.type("Second");
@@ -50,9 +57,7 @@ test("what an agent writes appears without a reload, and leaves the caret where 
 });
 
 test("a person undoes what they typed, and redoes it", async ({ page, agent }) => {
-  const doc = await agent.publish({ a1: "First" });
-  const editor = await openDoc(page, doc);
-  await placeCaret(editor.getByText("First"), 5);
+  const { doc } = await typing(page, agent);
   await page.keyboard.type("!");
   await expect.poll(doc.read).toEqual(["paragraph: First!"]);
   await page.keyboard.press("ControlOrMeta+z");
@@ -78,9 +83,7 @@ test("undo takes back what the person typed, and nothing the agent wrote meanwhi
 });
 
 test("what a person types while the network is down is saved when it is back", async ({ page, agent, context }) => {
-  const doc = await agent.publish({ a1: "First" });
-  const editor = await openDoc(page, doc);
-  await placeCaret(editor.getByText("First"), 5);
+  const { doc, editor } = await typing(page, agent);
   const refused = page.waitForEvent("requestfailed", (request) => request.url().endsWith("/view"));
   await context.setOffline(true);
   await page.keyboard.type(" offline");
@@ -163,9 +166,7 @@ test("Markdown typed in an empty page makes headings, lists and tasks, numbered 
 });
 
 test("what a person composes is not broken off by what an agent writes in the same paragraph", async ({ page, agent, context }) => {
-  const doc = await agent.publish({ a1: "First" });
-  const editor = await openDoc(page, doc);
-  await placeCaret(editor.getByText("First"), 5);
+  const { doc, editor } = await typing(page, agent);
   const devtools = await context.newCDPSession(page);
   await devtools.send("Input.imeSetComposition", { text: "に", selectionStart: 1, selectionEnd: 1 });
   await doc.write("a2", "by the agent");

@@ -1,8 +1,7 @@
-import { FRAGMENT } from "@agentpages/prose";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
-import { textAt } from "../support/body.ts";
-import { attrsOf, box, editing, idsIn, mounted, others, page, press, refused, reset, savedIn, selectBlock, told, type } from "../support/doc-editor.ts";
+import { attrsOf, box, editing, type Editor, idsIn, mounted, others, page, press, refused, reset, savedIn, selectBlock, told, type } from "../support/doc-editor.ts";
+import { textAt, textIn } from "../support/body.ts";
 import { write } from "../support/written.ts";
 
 test("[VIEW-2] the editor says which document it shows, and every block which it is", () => {
@@ -43,8 +42,8 @@ test("a page cannot be typed in until it was read", () => {
 
 test("opening a document saves nothing, whatever is in it", () => {
   const editor = mounted();
-  write(editor.stored.getXmlFragment(FRAGMENT), ["# a", "1. b", "::c", "---", "", "[x] d"]);
-  editor.stored.getXmlFragment(FRAGMENT).push([new Y.XmlElement("textblock")]);
+  write(textIn(editor.stored), ["# a", "1. b", "::c", "---", "", "[x] d"]);
+  textIn(editor.stored).push([new Y.XmlElement("textblock")]);
   reset(editor);
   editor.flush();
   editor.timers.advance(60_000);
@@ -95,12 +94,17 @@ test("a block that this editor does not know stays in the document, and nothing 
   expect(editor.sent).toStrictEqual([]);
 });
 
+/** The page after an undo. */
+const undo = (editor: Editor): string[] => {
+  press(editor, "Ctrl-z");
+  return page(editor);
+};
+
 test("undo takes back what the person did, and nothing that others did", async () => {
   const editor = editing(["a|", "b"]);
   await type(editor, "1");
   others(editor, (body) => { textAt(body, 1).insert(1, "2"); });
-  press(editor, "Ctrl-z");
-  const undone = page(editor);
+  const undone = undo(editor);
   press(editor, "Ctrl-y");
 
   expect([undone, page(editor)]).toStrictEqual([["a|", "b2"], ["a1|", "b2"]]);
@@ -112,9 +116,8 @@ test("undo of a new block keeps what others wrote in it", async () => {
   await type(editor, "b");
   savedIn(editor);
   others(editor, (body) => { textAt(body, 1).insert(1, "theirs"); });
-  press(editor, "Ctrl-z");
 
-  expect(page(editor).join()).toContain("theirs");
+  expect(undo(editor).join()).toContain("theirs");
 });
 
 test("undo of the first words of a page leaves an empty page, and redo brings them back", async () => {
@@ -122,11 +125,11 @@ test("undo of the first words of a page leaves an empty page, and redo brings th
   editor.follower().reset(null);
   editor.view.focus();
   await type(editor, "ab");
-  press(editor, "Ctrl-z");
-  const undone = page(editor);
-  press(editor, "Ctrl-y");
+  const undone = undo(editor);
+  press(editor, "Ctrl-Shift-z");
 
-  expect([undone, page(editor)]).toStrictEqual([["|"], ["ab|"]]);
+  expect(undone).toStrictEqual(["|"]);
+  expect(page(editor)).toStrictEqual(["ab|"]);
 });
 
 test("a block is made with the one text that everybody types in", () => {
@@ -134,7 +137,7 @@ test("a block is made with the one text that everybody types in", () => {
   press(editor, "Enter");
   savedIn(editor);
 
-  expect(textAt(editor.stored.getXmlFragment(FRAGMENT), 1).length).toBe(0);
+  expect(textAt(textIn(editor.stored), 1).length).toBe(0);
 });
 
 test("what others write waits while a person composes a character", () => {

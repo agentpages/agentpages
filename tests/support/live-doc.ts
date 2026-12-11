@@ -22,7 +22,7 @@ const CAPABILITY = {
 export type Way = "up" | "down" | "deaf" | "behind";
 
 /** What a person opens the document with. */
-export interface Tools {
+interface Tools {
   state: State;
   timers: ManualTimers;
   random: () => number;

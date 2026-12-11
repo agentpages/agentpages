@@ -1,11 +1,10 @@
 import type { LiveFollower } from "@agentpages/client";
 import { type DocEditor, mountDocEditor } from "@agentpages/doc";
-import { FRAGMENT } from "@agentpages/prose";
 import type { Node } from "prosemirror-model";
 import { AllSelection, NodeSelection, type Selection, TextSelection } from "prosemirror-state";
 import { onTestFinished } from "vitest";
 import * as Y from "yjs";
-import { linesIn } from "./body.ts";
+import { linesIn, textIn } from "./body.ts";
 import { type ManualTimers, manualTimers } from "./bridge.ts";
 import { accepted, fakeLive, refusedWith, type Sent } from "./fake-live.ts";
 import { CURSOR, KINDS, type Line, lineOf, write } from "./written.ts";
@@ -56,7 +55,7 @@ export const box = ({ element }: Pick<Editor, "element">): HTMLElement => {
   return found;
 };
 
-export const before = (doc: Node, at: number): number => doc.children.slice(0, at).reduce((pos, { nodeSize }) => pos + nodeSize, 0);
+const before = (doc: Node, at: number): number => doc.children.slice(0, at).reduce((pos, { nodeSize }) => pos + nodeSize, 0);
 
 const cursorsOf = (doc: Node, lines: Line[]): number[] =>
   lines.flatMap(({ text }, at) => [...text.matchAll(CURSOR)].map(({ index }, earlier) => before(doc, at) + 1 + index - earlier));
@@ -74,11 +73,6 @@ export const selectBlock = (editor: Editor, at: number): void => {
   select(editor, (doc) => NodeSelection.create(doc, before(doc, at)));
 };
 
-/** Selects from one position to another. */
-export const selectFrom = (editor: Editor, ...[from, to]: [number, number]): void => {
-  select(editor, (doc) => TextSelection.create(doc, from, to));
-};
-
 /** Lets the editor read the document as the Store has it, anew. */
 export const reset = ({ follower, stored }: Editor): void => {
   follower().reset(Y.encodeStateAsUpdate(stored));
@@ -88,7 +82,7 @@ export const reset = ({ follower, stored }: Editor): void => {
 /** What others do to the document, as the editor hears of it. */
 export const others = ({ follower, stored }: Editor, act: (body: Y.XmlFragment) => void): void => {
   const known = Y.encodeStateVector(stored);
-  stored.transact(() => { act(stored.getXmlFragment(FRAGMENT)); });
+  stored.transact(() => { act(textIn(stored)); });
   follower().merge(Y.encodeStateAsUpdate(stored, known));
 };
 
@@ -99,7 +93,7 @@ export const others = ({ follower, stored }: Editor, act: (body: Y.XmlFragment) 
 export const editing = (written: string[]): Editor => {
   const editor = mounted();
   const lines = written.map(lineOf);
-  write(editor.stored.getXmlFragment(FRAGMENT), written);
+  write(textIn(editor.stored), written);
   reset(editor);
   box(editor).focus();
   const [anchor, head] = cursorsOf(editor.view.state.doc, lines);
@@ -139,7 +133,7 @@ export const savedIn = (editor: Editor): string => {
   editor.sent.forEach(({ update }) => {
     Y.applyUpdate(editor.stored, update);
   });
-  return linesIn(editor.stored.getXmlFragment(FRAGMENT)).join("\n");
+  return linesIn(textIn(editor.stored)).join("\n");
 };
 
 /** Presses a key: `Enter`, `Shift-Tab`, `Ctrl-b`. Returns whether the editor did something about it. */

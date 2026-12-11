@@ -42,11 +42,14 @@ export const writeIn = (body: Y.XmlFragment | null | undefined, [id, words]: [st
   });
 };
 
+/** The text of a live document. */
+export const textIn = (doc: Y.Doc): Body => doc.getXmlFragment(FRAGMENT);
+
 /** The document of a state, as the Store answers it. */
 export const bodyOf = (state: string | undefined): Y.XmlFragment => {
   const doc = new Y.Doc();
   if (state !== undefined) Y.applyUpdate(doc, fromBase64(state));
-  return doc.getXmlFragment(FRAGMENT);
+  return textIn(doc);
 };
 
 /** What an act on a document changes, as a `merge` takes it. */
