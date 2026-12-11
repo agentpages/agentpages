@@ -125,3 +125,16 @@ export const insertTable: Edit = (state) => (aroundIn(state) === undefined && st
 
 /** Tab in the last cell adds a row. */
 export const nextOrNew: Command = (state, dispatch) => goToNextCell(1)(state, dispatch) || (aroundIn(state) !== undefined && commandOf(addRowAfter)(state, dispatch));
+
+/** Typing over selected cells empties them, and writes in the cell where the selection ends. */
+export const typedOver = (text: string): Edit =>
+  onTable((around, state) => {
+    const edit = state.tr;
+    const slots = slotsIn(around.grid, around.area).toSorted((one, other) => Number(other.at) - Number(one.at));
+    for (const { at, node } of slots) {
+      const pos = around.pos + 1 + Number(at);
+      edit.replaceWith(pos + 1, pos + node.nodeSize - 1, schema.nodes.textblock.create());
+    }
+    const head = edit.mapping.map(around.pos + 1 + Number(around.cell.at));
+    return edit.setSelection(TextSelection.create(edit.doc, head + 2)).insertText(text);
+  });

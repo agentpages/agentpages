@@ -2,7 +2,7 @@ import type { DocOp } from "@agentpages/protocol";
 import { asAgent, type Random, readByAgent, seeded, together, type Typist } from "./doc-company.ts";
 import { docEdit } from "./documents.ts";
 import type { LiveDoc, Way } from "./live-doc.ts";
-import { inTurn } from "./store.ts";
+import { call, inTurn, op, PAGE } from "./store.ts";
 
 /** The letters that were typed: each is another one, and none is of an alphabet. */
 export const typedIn = (text: string): string[] => Array.from(text).filter((letter) => (letter.codePointAt(0) ?? 0) >= 0x34_00);
@@ -73,12 +73,36 @@ export interface Plot {
   turns: number;
   /** What the agent writes before the play starts. */
   start?: string;
+  /** How often the owner deletes the document and brings it back while people type, in place of the agent. */
+  restores?: number;
 }
 
-const turn = async (play: Play, { acts, agent, agentShare }: Plot): Promise<void> => {
+const MAIN_TEXT = { pageId: PAGE, scope: "page", collection: "body", id: "main" };
+
+const revisionOf = (answer: unknown): number => Number(/"revision":(\d+)/u.exec(JSON.stringify(answer))?.[1] ?? 0);
+
+/** The owner deletes the document and brings it back as it was, at once, so that every person reads it again. */
+const deletedAndRestored = async ({ doc, typed }: Play): Promise<void> => {
+  const ways = doc.people.map(({ way }) => way);
+  for (const person of doc.people) person.way = "down";
+  const revision = revisionOf(await call(doc.target, ["state_get", MAIN_TEXT]));
+  await call(doc.target, ["state_commit", { pageId: PAGE, scope: "page", opId: op(7000 + typed.size), ops: [{ op: "delete", collection: "body", id: "main" }] }]);
+  await call(doc.target, ["state_commit", { pageId: PAGE, scope: "page", opId: op(8000 + typed.size), ops: [{ op: "restore", collection: "body", id: "main", revision, ifRevision: revision + 1 }] }]);
+  doc.people.forEach((person, at) => {
+    person.way = ways[at] ?? "up";
+  });
+};
+
+/** The agent acts, or now and then the owner, in place of the agent. */
+const agentActs = async (play: Play, { agent, restores = 0 }: Plot): Promise<void> => {
+  await (restores > 0 && play.random() < restores ? deletedAndRestored(play) : agent(play));
+};
+
+const turn = async (play: Play, plot: Plot): Promise<void> => {
+  const { acts, agentShare } = plot;
   const { doc, random } = play;
   const person = doc.people[below(random, doc.people.length)];
-  if (random() < agentShare) await agent(play);
+  if (random() < agentShare) await agentActs(play, plot);
   else if (person !== undefined) acts[below(random, acts.length)]?.(play, person);
   if (random() < 0.5) await doc.pass(below(random, 400));
 };
@@ -99,3 +123,10 @@ export const lostIn = ({ typed, removed }: Play, person: Typist): string[] => {
   const there = lettersIn(person);
   return [...typed].filter((letter) => !removed.has(letter) && !there.has(letter));
 };
+
+/** The letters that someone has more than once. Nothing that was typed once is ever there twice. */
+export const doubledIn = ({ opened }: Typist): string[] => {
+  const letters = typedIn(opened.view.state.doc.textContent);
+  return letters.filter((letter, at) => letters.indexOf(letter) !== at);
+};
+

@@ -2,7 +2,7 @@ import type { LiveHandle, CallResult } from "@agentpages/client";
 import { BODY, MAIN } from "@agentpages/prose";
 import type { Cancel, Commit } from "@agentpages/protocol";
 import * as Y from "yjs";
-import { copyOf, STORE } from "./copy.js";
+import { type BodyCopy, copyOf, STORE } from "./copy.js";
 import { createGate, type ActGate } from "./gate.js";
 import { createOutbox, type Outbox } from "./outbox.js";
 import type { DocPorts, DocSession, DocStatus } from "./types.js";
@@ -20,6 +20,8 @@ interface Run {
   failures: number;
   /** Whether the listeners are about to be told. */
   telling: boolean;
+  /** The copy the person had when the document was deleted, until the Store has the document again from them or from someone else. */
+  orphan: BodyCopy | undefined;
   stop: Cancel;
 }
 
@@ -40,9 +42,9 @@ const tellSoon = (run: Run): void => {
   });
 };
 
-/** Shows the document as the Store has it, with what the person has that the Store does not. */
-const open = (run: Run, stored: Uint8Array | null): void => {
-  const { body, unsent } = copyOf(stored, run.body === null ? undefined : { body: run.body, unsent: run.outbox.unsent() });
+/** Shows the document as the Store has it, with what the person has that the Store does not, as of a copy of theirs. */
+const open = (run: Run, { stored, last }: { stored: Uint8Array | null; last: BodyCopy | undefined }): void => {
+  const { body, unsent } = copyOf(stored, last);
   run.body = body;
   if (!run.status.readOnly) run.outbox.resume(unsent);
   body.doc?.on("update", (update: Uint8Array, origin: unknown) => {
@@ -53,17 +55,32 @@ const open = (run: Run, stored: Uint8Array | null): void => {
   tell(run);
 };
 
+const copyNow = ({ body, outbox }: Run): BodyCopy | undefined => (body === null ? undefined : { body, unsent: outbox.unsent() });
+
+/**
+ * Merges what the Store has now. A document that was deleted and that the Store has again, without what the person has
+ * not saved yet, is made anew from what they had before the delete: so that nothing they wrote is there twice.
+ */
+const merged = (run: Run, update: Uint8Array): void => {
+  const { orphan } = run;
+  run.orphan = undefined;
+  if (orphan !== undefined && run.outbox.unsent().length > 0) open(run, { stored: update, last: orphan });
+  else if (run.body?.doc) Y.applyUpdate(run.body.doc, update, STORE);
+};
+
 const follow = (run: Run): void => {
   run.stop();
   run.stop = run.live.follow({
     reset: (stored) => {
       run.gate.pass(() => {
-        open(run, stored);
+        const last = copyNow(run);
+        run.orphan = stored === null ? last : undefined;
+        open(run, { stored, last });
       });
     },
     merge: (update) => {
       run.gate.pass(() => {
-        if (run.body?.doc) Y.applyUpdate(run.body.doc, update, STORE);
+        merged(run, update);
       });
     },
     current: (current) => {
@@ -104,6 +121,7 @@ const begin = ({ state, timers }: DocPorts): Run => {
     body: null,
     failures: 0,
     telling: false,
+    orphan: undefined,
     stop: () => {},
   };
   follow(run);

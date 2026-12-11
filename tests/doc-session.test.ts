@@ -1,8 +1,9 @@
 import { createDocSession, type DocSession, type DocStatus } from "@agentpages/doc";
 import { expect, test } from "vitest";
-import type * as Y from "yjs";
+import * as Y from "yjs";
 import { linesIn, textAt, writeIn } from "./support/body.ts";
 import { type LiveDoc, liveDoc, type Person } from "./support/live-doc.ts";
+import { writing } from "./support/documents.ts";
 import { call, inTurn, op, PAGE } from "./support/store.ts";
 
 interface Desk {
@@ -33,15 +34,24 @@ const add = ({ opened }: Person<Desk>, block: [string, string]): void => {
   writeIn(opened.body, block);
 };
 
-const two = async (): Promise<{ doc: LiveDoc<Desk>; ann: Person<Desk>; ben: Person<Desk> }> => {
+type Two = { doc: LiveDoc<Desk>; ann: Person<Desk>; ben: Person<Desk> };
+
+/** Two people at a document that one of them begins. */
+const twoWith = async (begin: (two: Two) => Promise<void>): Promise<Two> => {
   const doc = await desks(2);
   const [ann, ben] = doc.people;
   if (ann === undefined || ben === undefined) throw new Error("Nobody came.");
-  add(ann, ["a", "one"]);
-  add(ann, ["b", "two"]);
+  await begin({ doc, ann, ben });
   await doc.rest();
   return { doc, ann, ben };
 };
+
+const two = (): Promise<Two> =>
+  twoWith(async ({ ann }) => {
+    add(ann, ["a", "one"]);
+    add(ann, ["b", "two"]);
+    await Promise.resolve();
+  });
 
 const DELETE: [string, unknown] = ["state_commit", { pageId: PAGE, scope: "page", opId: op(77), ops: [{ op: "delete", collection: "body", id: "main" }] }];
 
@@ -182,4 +192,63 @@ test("what others write waits while the session is held, also a page that is rea
   release();
 
   expect([held, read(ann)]).toStrictEqual([["one", "two"], ["Bone", "two"]]);
+});
+
+/** The revision of the document of the page now. */
+const revisionNow = async ({ target }: LiveDoc<Desk>): Promise<number> =>
+  Number(/"revision":(\d+)/u.exec(JSON.stringify(await call(target, ["state_get", { pageId: PAGE, scope: "page", collection: "body", id: "main" }])))?.[1]);
+
+/** Deletes the document of the page, and brings it back as it was, while someone who cannot reach the Store types. */
+const deletedAndRestored = async ({ doc, ann }: Pick<Two, "doc" | "ann">, typing: () => void): Promise<void> => {
+  ann.way = "down";
+  typing();
+  const revision = await revisionNow(doc);
+  await call(doc.target, DELETE);
+  await call(doc.target, ["state_commit", { pageId: PAGE, scope: "page", opId: op(78), ops: [{ op: "restore", collection: "body", id: "main", revision, ifRevision: revision + 1 }] }]);
+};
+
+test("a block that was typed in while its document was deleted and brought back is there once, as the person left it", async () => {
+  const { doc, ann, ben } = await two();
+  await deletedAndRestored({ doc, ann }, () => {
+    textOf(ann, 1).insert(0, "my ");
+  });
+  await doc.rest();
+
+  expect([read(ann), read(ben)]).toStrictEqual([["one", "my two"], ["one", "my two"]]);
+});
+
+/** The text of the first block of a cell of the table that is the first block. */
+const childOf = (parent: unknown, at: number): unknown => (parent instanceof Y.XmlElement ? parent.get(at) : undefined);
+
+const cellText = ({ opened }: Person<Desk>, [row, col]: [number, number]): Y.XmlText => {
+  const text = childOf(childOf(childOf(childOf(opened.body?.get(0), row), col), 0), 0);
+  if (!(text instanceof Y.XmlText)) throw new TypeError("There is no such cell.");
+  return text;
+};
+
+/** A table that two people have, which one of them types in while the owner deletes the document and brings it back. */
+const tableRestored = async (): Promise<Two> => {
+  const people = await twoWith(async ({ doc }) => {
+    await call(doc.target, writing(70, "| a | b |\n|---|---|\n| c | d |"));
+  });
+  await deletedAndRestored(people, () => {
+    cellText(people.ann, [1, 1]).insert(1, "x");
+  });
+  return people;
+};
+
+test("a table that was typed in while its document was deleted and brought back is there once, with what was typed in its cell", async () => {
+  const { doc, ann, ben } = await tableRestored();
+  await doc.rest();
+
+  expect([read(ann), read(ben)]).toStrictEqual([["abcdx"], ["abcdx"]]);
+});
+
+test("a cell that someone else changed while the person's typing could not be merged keeps both: theirs in the table, the person's after it", async () => {
+  const { doc, ann, ben } = await tableRestored();
+  await doc.pass(2000);
+  cellText(ben, [1, 1]).insert(0, "y");
+  await doc.rest();
+
+  expect([read(ann), read(ben)]).toStrictEqual([["abcyd", "dx"], ["abcyd", "dx"]]);
 });

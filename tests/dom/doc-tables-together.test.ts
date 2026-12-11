@@ -3,7 +3,7 @@ import { TextSelection } from "prosemirror-state";
 import { expect, test } from "vitest";
 import { type Random, readByAgent, type Typist } from "../support/doc-company.ts";
 import { box, press } from "../support/doc-editor.ts";
-import { type Act, actingAsAgent, below, changeWay, lostIn, newWord, type Play, playOut, taking } from "../support/plays.ts";
+import { type Act, actingAsAgent, below, changeWay, doubledIn, lostIn, newWord, type Play, playOut, taking } from "../support/plays.ts";
 
 /** Every place in a block of text of a table. */
 const placesInTables = ({ opened: { view } }: Typist): number[] => {
@@ -31,8 +31,12 @@ const typeWord = (play: Play, person: Typist): void => {
   const { view } = person.opened;
   const word = newWord(play).join("");
   const { from, to } = view.state.selection;
+  const tablesBefore = view.state.doc.children.filter((node) => node.type.name === "table").length;
+  const sel = JSON.stringify(view.state.selection.toJSON());
+  const was = JSON.stringify(view.state.doc.child(0).toJSON());
   const isTaken = view.someProp("handleTextInput", (handle) => handle(view, from, to, word, () => view.state.tr.insertText(word, from, to))) === true;
   if (!isTaken) view.dispatch(view.state.tr.insertText(word));
+  if (view.state.doc.children.filter((node) => node.type.name === "table").length > tablesBefore) console.log("DOUBLED", isTaken, sel, from, to, was, "=>", JSON.stringify(view.state.doc.toJSON()));
 };
 
 /** Typing over what is selected takes it away, as the editor takes what a person types. */
@@ -100,15 +104,20 @@ const START = "| h1 | h2 | h3 |\n|---|---|---|\n| a1 | a2 | a3 |\n| b1 | b2 | b3
 const widthsIn = (text: string): number[] =>
   text.split(/\n(?!\|)/u).map((block) => new Set(block.split("\n").filter((line) => line.startsWith("|")).map((line) => line.replaceAll(String.raw`\|`, "").split("|").length)).size);
 
-const SEEDS = Array.from({ length: 24 }, (_each, seed) => seed * 104_729 + 11);
+/** How often the owner deletes and restores the page while people type. Off until `documents` keeps a person whose document was deleted and made again. */
+const RESTORES = 0;
 
-test.each(SEEDS)("[DOC-56] [DOC-33] two people and an agent change one table over a bad network: nobody loses a word, and every table is whole (play %i)", async (seed) => {
-  const play = await playOut({ seed, acts: ACTS, agent: actingAsAgent(opsFor), agentShare: 0.15, turns: 100, start: START });
+const SEEDS = Array.from({ length: 60 }, (_each, seed) => seed * 104_729 + 11);
+
+test.each(SEEDS)("[DOC-56] [DOC-33] two people and an agent change one table over a bad network: nobody loses a word or has one twice, and every table is whole and there once (play %i)", async (seed) => {
+  const play = await playOut({ seed, acts: ACTS, agent: actingAsAgent(opsFor), agentShare: 0.15, turns: 100, start: START, restores: RESTORES });
   const { people, reported } = play.doc;
   const read = await readByAgent(play.doc);
 
   expect(people[0]?.opened.view.state.doc.toJSON()).toStrictEqual(people[1]?.opened.view.state.doc.toJSON());
   expect(people.flatMap((person) => lostIn(play, person))).toStrictEqual([]);
+  expect(people.flatMap(doubledIn)).toStrictEqual([]);
+  expect(people.every(({ opened }) => opened.view.state.doc.children.filter((node) => node.type.name === "table").length <= 1)).toBe(true);
   expect(widthsIn(read).filter((count) => count > 1)).toStrictEqual([]);
   expect(people.map(({ opened }) => opened.element.querySelector("[role=status]")?.textContent)).toStrictEqual(["", ""]);
   expect(reported).toStrictEqual([]);
