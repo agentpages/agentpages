@@ -38,7 +38,8 @@ It prints two lines to use once each: a `claude mcp add …` command that connec
 | `@agentpages/mcp` | MCP server of a Store, for agents | protocol, server |
 | `@agentpages/shell` | The browser shell around a view. Private: it ships inside `agentpages` | protocol, host |
 | `@agentpages/doc` | The document type and its editor | protocol, client |
-| `agentpages` | A Store, its host and the document editor as one local server | protocol, storage, server, sqlite, mcp, doc, shell |
+| `@agentpages/renderer` | The renderer of a Store: pictures of pages, taken in Chromium | protocol, server |
+| `agentpages` | A Store, its host and the document editor as one local server | protocol, storage, server, sqlite, mcp, doc, shell, renderer |
 
 ## License
 

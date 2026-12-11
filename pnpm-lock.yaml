@@ -26,6 +26,9 @@ importers:
       '@agentpages/protocol':
         specifier: workspace:*
         version: link:packages/protocol
+      '@agentpages/renderer':
+        specifier: workspace:*
+        version: link:packages/renderer
       '@agentpages/server':
         specifier: workspace:*
         version: link:packages/server
@@ -247,6 +250,12 @@ importers:
       '@agentpages/host':
         specifier: workspace:^
         version: link:../host
+
+  packages/renderer:
+    devDependencies:
+      '@types/node':
+        specifier: ^22.20.7
+        version: 22.20.7
 
   packages/server:
     dependencies:
