@@ -1,16 +1,18 @@
-import { type Document, type Schema, type Thread, TOOL_SCHEMAS, validate } from "@agentpages/protocol";
+import { type Schema, type Thread, TOOL_SCHEMAS, validate } from "@agentpages/protocol";
 import { randomUUID } from "node:crypto";
+import { XmlElement, type XmlFragment } from "yjs";
 import { agentAt, type Deployment } from "../../tests/support/agent.ts";
+import { bodyOf, updateBy, wordsOf, writeIn } from "../../tests/support/body.ts";
 
 /** A document that an agent published. */
 export interface Doc {
   pageId: string;
   url: string;
-  /** Puts a top-level paragraph. Paragraphs are in the order of their ids. */
+  /** Writes a paragraph: at the end, or in place of the one with its id. */
   write: (id: string, text: string) => Promise<void>;
-  /** Every block, by what it says: `paragraph: text`, and `paragraph: text < parent` for a nested one. */
+  /** Every block: its kind, its text and, when it is deeper than others, how deep. */
   read: () => Promise<string[]>;
-  documents: () => Promise<Document[]>;
+  body: () => Promise<XmlFragment>;
   threads: () => Promise<Thread[]>;
 }
 
@@ -26,28 +28,25 @@ const callerAt = async (deployment: Deployment): Promise<Call> => {
   };
 };
 
-const textOf = ({ data }: Document): string => [...JSON.stringify(data).matchAll(/"text":"(?<text>[^"]*)"/gu)].map(([, text]) => text).join("");
+const MAIN_TEXT = { collection: "body", id: "main" };
 
-const outlineOf = (documents: Document[]): string[] => {
-  const texts = new Map(documents.map((document) => [document.id, textOf(document)]));
-  return documents.map(({ id, data }) => {
-    const parent = texts.get(String(data.parent));
-    return `${String(data.kind)}: ${String(texts.get(id))}${parent === undefined ? "" : ` < ${parent}`}`;
-  });
+const lineOf = (block: XmlElement): string => {
+  const [kind, depth] = [block.getAttribute("kind") ?? "paragraph", Number(block.getAttribute("depth") ?? 0)];
+  return `${kind}: ${wordsOf(block)}${depth === 0 ? "" : ` < ${depth}`}`;
 };
 
 const docAt = (call: Call, { pageId, url }: Pick<Doc, "pageId" | "url">): Doc => {
-  const documents = async (): Promise<Document[]> =>
-    (await call(TOOL_SCHEMAS.state_list.result, ["state_list", { pageId, scope: "page", collection: "blocks" }])).documents;
+  const body = async (): Promise<XmlFragment> =>
+    bodyOf((await call(TOOL_SCHEMAS.state_get.result, ["state_get", { pageId, scope: "page", ...MAIN_TEXT }])).state);
   return {
     pageId,
     url,
-    documents,
-    read: async () => outlineOf(await documents()).toSorted(),
+    body,
+    read: async () => (await body()).toArray().filter((block) => block instanceof XmlElement).map(lineOf),
     write: async (id, text) => {
-      const data = { parent: null, index: id, kind: "paragraph", content: [{ text }] };
-      const ops = [{ op: "put", collection: "blocks", id, data }];
-      await call(TOOL_SCHEMAS.state_commit.result, ["state_commit", { pageId, scope: "page", opId: randomUUID(), ops }]);
+      const now = await body();
+      const update = updateBy(now, () => { writeIn(now, [id, text]); });
+      await call(TOOL_SCHEMAS.state_commit.result, ["state_commit", { pageId, scope: "page", opId: randomUUID(), ops: [{ op: "merge", ...MAIN_TEXT, update }] }]);
     },
     threads: async () => (await call(TOOL_SCHEMAS.comments_list.result, ["comments_list", { pageId }])).threads,
   };
@@ -67,7 +66,7 @@ export const agentOn = async (deployment: Deployment): Promise<Agent> => {
       const content = { kind: "type", typeId: "doc", typeVersion: 1 };
       const { url } = await call(TOOL_SCHEMAS.pages_publish.result, ["pages_publish", { opId: randomUUID(), pageId, baseVersion: 0, title: "Plan", content }]);
       const doc = docAt(call, { pageId, url });
-      await Promise.all(Object.entries(paragraphs).map(([id, text]) => doc.write(id, text)));
+      await Object.entries(paragraphs).reduce((before, [id, text]) => before.then(() => doc.write(id, text)), Promise.resolve());
       return doc;
     },
   };

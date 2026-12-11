@@ -1,9 +1,10 @@
 import { connect, type State } from "@agentpages/client";
 import { docType } from "@agentpages/doc";
 import { type Link, serve } from "@agentpages/host";
-import { BODY, FRAGMENT, MAIN, MODEL, proseModel } from "@agentpages/prose";
-import { type Answer, fromBase64, PROTOCOL_VERSION, TOOL_SCHEMAS, type ViewRequest } from "@agentpages/protocol";
-import * as Y from "yjs";
+import { BODY, MAIN, MODEL, proseModel } from "@agentpages/prose";
+import { type Answer, PROTOCOL_VERSION, TOOL_SCHEMAS, type ViewRequest } from "@agentpages/protocol";
+import type * as Y from "yjs";
+import { bodyOf } from "./body.ts";
 import { counter, type ManualTimers, manualTimers } from "./bridge.ts";
 import { failed } from "./host.ts";
 import { createLine, type Line, wire } from "./line.ts";
@@ -96,10 +97,7 @@ const join = async <T>(setting: Setting, { key, open }: { key: number; open: (to
 const storedIn = async (target: World): Promise<Y.XmlFragment | undefined> => {
   const answer = await call(target, ["state_get", { pageId: PAGE, scope: "page", collection: BODY, id: MAIN }]);
   const { state } = resultOf(TOOL_SCHEMAS.state_get.result, answer);
-  if (state === undefined) return undefined;
-  const doc = new Y.Doc();
-  Y.applyUpdate(doc, fromBase64(state));
-  return doc.getXmlFragment(FRAGMENT);
+  return state === undefined ? undefined : bodyOf(state);
 };
 
 export interface Company<T> {

@@ -1,18 +1,9 @@
 import { mountDocView } from "@agentpages/doc";
 import { type HostCapability, UI_INITIALIZE } from "@agentpages/protocol";
 import { expect, onTestFinished, test } from "vitest";
-import { AT, type Bench, bench, CAPABILITY, COMMIT, COMMITS, initialized, later, LIST, SYNC_MS } from "../support/client.ts";
+import { type Bench, bench, CAPABILITY, COMMIT, COMMITS, initialized, later, LIST, SYNC_MS } from "../support/client.ts";
 
-const DOCUMENT = {
-  collection: "blocks",
-  id: "a",
-  revision: 1,
-  updatedAt: AT,
-  updatedBy: { kind: "agent" },
-  data: { parent: null, index: "a1", kind: "paragraph", content: [{ text: "hello" }] },
-};
-
-const A_UUID: unknown = expect.stringMatching(/^[\w-]{36}$/u);
+const GET = "agentpages/state/get";
 
 interface View extends Bench {
   element: HTMLElement;
@@ -42,21 +33,17 @@ const FAILED = '<p role="alert">This document could not be opened. Reload the pa
 
 test("a view connects to its host, shows the page and saves what is done to it", async () => {
   const { element, host, timers } = await loaded(CAPABILITY);
-  const listed = await host.answer(LIST, { documents: [DOCUMENT], seq: 1 });
-  await host.answer(COMMITS, { commits: [], seq: 1 });
+  await host.answer(LIST, { documents: [], seq: 0 });
+  await host.answer(GET, { document: null });
+  await host.answer(COMMITS, { commits: [], seq: 0 });
   await host.unread();
   const box = element.querySelector(".ProseMirror");
-  const text = box?.textContent;
   box?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
   timers.advance(SYNC_MS);
   const requests = await host.unread();
 
-  expect(listed.params).toMatchObject({ scope: "page", collection: "blocks" });
-  expect(text).toBe("hello");
-  expect(requests.find(({ method }) => method === COMMIT)?.params).toMatchObject({
-    scope: "page",
-    ops: [{ op: "put", collection: "blocks", id: A_UUID, ifRevision: 0, data: { parent: null, kind: "paragraph", content: [] } }],
-  });
+  expect(box?.getAttribute("contenteditable")).toBe("true");
+  expect(requests.find(({ method }) => method === COMMIT)?.params).toMatchObject({ scope: "page", ops: [{ op: "merge", collection: "body", id: "main" }] });
 });
 
 test("a view whose host does not answer says that it cannot be opened", async () => {

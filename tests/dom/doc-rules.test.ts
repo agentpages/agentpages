@@ -80,7 +80,7 @@ test("Backspace right after that brings back what was typed, and then it is only
   expect([attrsOf(editor, 1).kind, spansOf(editor, 1)]).toStrictEqual(["paragraph", [["- x"]]]);
 });
 
-test.each([
+test.each<[string, string[], number | null]>([
   ["1. ", ["a", "|"], null],
   ["7. ", ["a", "|"], 7],
   ["7. ", ["1. a", "|"], null],

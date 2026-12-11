@@ -39,12 +39,12 @@ test("what an agent writes appears without a reload, and leaves the caret where 
   const editor = await openDoc(page, doc);
   const loaded = await editor.evaluate(() => performance.timeOrigin);
   await placeCaret(editor.getByText("Second"), 3);
-  await doc.write("a1", "From the agent");
   await doc.write("a2", "First, by the agent");
-  await expect(editor.locator("p")).toHaveText(["From the agent", "First, by the agent", "Second"]);
+  await doc.write("a4", "From the agent");
+  await expect(editor.locator("p")).toHaveText(["First, by the agent", "Second", "From the agent"]);
   await page.keyboard.type("-");
 
-  await expect(editor.locator("p")).toHaveText(["From the agent", "First, by the agent", "Sec-ond"]);
+  await expect(editor.locator("p")).toHaveText(["First, by the agent", "Sec-ond", "From the agent"]);
   await expect.poll(doc.read).toContain("paragraph: Sec-ond");
   expect(await editor.evaluate(() => performance.timeOrigin)).toBe(loaded);
 });
@@ -120,14 +120,61 @@ test("what a person copied from a web page is pasted as blocks, without a link t
   expect(await pasted).toContain("javascript:alert(1)");
   await expect.poll(doc.read).toEqual([
     "heading: Plan",
-    "list-item: Inner < One",
-    "list-item: One",
-    "list-item: Two",
     "paragraph: See the site, not the trap.",
+    "bullet: One",
+    "bullet: Inner < 1",
+    "bullet: Two",
   ]);
-  const links = [...JSON.stringify(await doc.documents()).matchAll(/"link":"(?<link>[^"]*)"/gu)].map(([, link]) => link);
-  expect(links).toEqual(["https://example.com/"]);
+  expect((await doc.body()).toString()).toContain("https://example.com/");
+  expect((await doc.body()).toString()).not.toContain("javascript");
   await expect(editor.locator("a")).toHaveText(["the site"]);
+});
+
+test("two people type in one paragraph, letter by letter, and an agent before them", async ({ page, agent, context }) => {
+  const doc = await agent.publish({ a1: "First" });
+  const editor = await openDoc(page, doc);
+  const other = await context.newPage();
+  const theirs = await openDoc(other, doc);
+  await placeCaret(theirs.getByText("First"), 5);
+  await placeCaret(editor.getByText("First"), 0);
+  await page.keyboard.type("The ");
+  await other.keyboard.type(" day");
+  await expect(theirs.locator("p")).toHaveText(["The First day"]);
+  await expect(editor.locator("p")).toHaveText(["The First day"]);
+  await other.keyboard.type("!");
+  await page.keyboard.type("very ");
+
+  await expect.poll(doc.read).toEqual(["paragraph: The very First day!"]);
+});
+
+test("Markdown typed in an empty page makes headings, lists and tasks, numbered and ticked", async ({ page, agent }) => {
+  const doc = await agent.publish();
+  const editor = await openDoc(page, doc);
+  await editor.click();
+  await page.keyboard.type("# Plan\n3. three\nfour\n");
+  await page.keyboard.press("Tab");
+  await page.keyboard.type("a\n\n\n[ ] do it");
+  await editor.getByRole("checkbox").click();
+  const numbers = await editor.locator("li").evaluateAll((items) => items.map((item) => getComputedStyle(item, "::before").content));
+
+  await expect.poll(doc.read).toEqual(["heading: Plan", "ordered: three", "ordered: four", "ordered: a < 1", "check: do it"]);
+  expect(numbers).toEqual(['counter(at0) "."', 'counter(at0) "."', 'counter(at1, lower-alpha) "."', "none"]);
+  await expect(editor.getByRole("checkbox")).toHaveAttribute("aria-checked", "true");
+});
+
+test("what a person composes is not broken off by what an agent writes in the same paragraph", async ({ page, agent, context }) => {
+  const doc = await agent.publish({ a1: "First" });
+  const editor = await openDoc(page, doc);
+  await placeCaret(editor.getByText("First"), 5);
+  const devtools = await context.newCDPSession(page);
+  await devtools.send("Input.imeSetComposition", { text: "に", selectionStart: 1, selectionEnd: 1 });
+  await doc.write("a2", "by the agent");
+  await page.waitForTimeout(1500);
+  await devtools.send("Input.imeSetComposition", { text: "にほ", selectionStart: 2, selectionEnd: 2 });
+  await devtools.send("Input.insertText", { text: "日本" });
+
+  await expect(editor.locator("p")).toHaveText(["First日本", "by the agent"]);
+  await expect.poll(doc.read).toEqual(["paragraph: First日本", "paragraph: by the agent"]);
 });
 
 test("a person comments with the keyboard alone, and the agent reads it", async ({ page, agent }) => {
