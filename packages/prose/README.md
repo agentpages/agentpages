@@ -57,7 +57,7 @@ A chip is one letter with the mark of what it names: a day, a person, a choice o
 
 - **Targets are in the document as it was before the first op.** An op that changes what another one changes is refused (`overlap`). Inserts in one place land in the order of their ops.
 - **`all` is an op for each place.** A quote with `all` becomes the same op with `nth` for each place the words are.
-- **`find` is forgiving.** It looks for the words as they are, then whatever the case, spaces and quotation marks, then read as Markdown. When it takes the last, a replacement `text` is read as Markdown too.
+- **`find` is forgiving.** It looks for the words as they are, then whatever the case, spaces and quotation marks, then read as Markdown. When it takes the last, a replacement `text` is read as Markdown too. Last, each chip reads as its label, and the quote becomes one of the letters it covers, with the `nth` that finds them.
 - **`text` goes in line, `markdown` goes in blocks.** Inserted next to quoted words, `text` joins them and `markdown` comes before or after their block. In a replace, Markdown that is only words goes in line too.
 - **A whole block holds what is under it.** Replacing or deleting an item takes its deeper items along. `end` of an item is the end of what it holds, and of a heading the end of its section.
 - **Ids last.** A block that replaces another one takes its id. `move`, `set`, `split` (the first half) and `join` (the first block) keep ids.

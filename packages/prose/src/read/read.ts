@@ -2,9 +2,9 @@ import type { DocNames, DocTab, DocView } from "@agentpages/protocol";
 import type { Node } from "prosemirror-model";
 import { named } from "../markdown/naming.js";
 import { blockNamed } from "../model/named.js";
-import { blocksOf, partOf } from "../model/places.js";
+import { type Block, blocksOf, partOf } from "../model/places.js";
 import { orRefusal, type ProseRefusal } from "../model/refusal.js";
-import { find } from "./find.js";
+import { find, findLabelled, type Hit } from "./find.js";
 import { hitLines } from "./hits.js";
 import { lineIn, rootLine, viewIn } from "./lines.js";
 import { sinceLines } from "./since.js";
@@ -25,18 +25,23 @@ const depthOf = (tabs: readonly DocTab[], { parent }: DocTab): number => {
 
 const tabLines = ({ tabs }: DocNames): string => tabs.map((tab) => `${"  ".repeat(depthOf(tabs, tab))}@${tab.id} ${tab.name}`).join("\n");
 
-const textOfBlocks = (doc: Node, view: Exclude<DocView, { kind: "since" | "tabs" }>): string => {
+const hitsFor = (blocks: readonly Block[], { quote, names }: { quote: string; names: DocNames }): Hit[] => {
+  const hits = find(blocks, quote);
+  return hits.length === 0 ? findLabelled(blocks, { quote, names }) : hits;
+};
+
+const textOfBlocks = (doc: Node, { view, names }: { view: Exclude<DocView, { kind: "since" | "tabs" }>; names: DocNames }): string => {
   const blocks = blocksOf(doc);
   if (blocks.length === 0 && (view.kind === "outline" || view.kind === "document")) return `${rootLine(doc)}\n${EMPTY}`;
   if (view.kind === "outline") return [rootLine(doc), ...blocks.map(lineIn(blocks))].join("\n");
   if (view.kind === "document") return `${rootLine(doc)}\n${viewIn(blocks, blocks)}`.trimEnd();
   if (view.kind === "block") return viewIn(blocks, partOf(blocks, blockNamed(blocks, view.id)));
-  const hits = find(blocks, view.text);
+  const hits = hitsFor(blocks, { quote: view.text, names });
   return hits.length === 0 ? "Not found." : hitLines(blocks, { hits, most: MOST_HITS });
 };
 
 const textNow = (doc: Node, { view, names }: { view: Exclude<DocView, { kind: "since" }>; names: DocNames }): string =>
-  view.kind === "tabs" ? tabLines(names) : textOfBlocks(doc, view);
+  view.kind === "tabs" ? tabLines(names) : textOfBlocks(doc, { view, names });
 
 const textFor = (doc: Node, reading: Reads): string => ("since" in reading ? sinceLines(reading.since, doc) : textNow(doc, reading));
 

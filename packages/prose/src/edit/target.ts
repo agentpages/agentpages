@@ -28,23 +28,27 @@ const notFound = (blocks: readonly Block[], quote: string): Refused => {
   return new Refused("find_none", { message, ...(alike.length > 0 ? { current: viewIn(blocks, outermost(alike)) } : {}) });
 };
 
-/** Every place that a quote is at. */
-export const hitsOf = (blocks: readonly Block[], { find: quote, within }: Words): Hit[] =>
-  find(within === undefined ? blocks : partOf(blocks, blockNamed(blocks, within)), quote);
+/** The blocks a quote is looked for in. */
+export const amongOf = (blocks: readonly Block[], { within }: Pick<Words, "within">): readonly Block[] =>
+  within === undefined ? blocks : partOf(blocks, blockNamed(blocks, within));
 
-/** The one place that a quote is at. */
-export const hitOf = (blocks: readonly Block[], words: Words): Hit => {
-  const { find: quote, nth, within } = words;
-  const among = within === undefined ? blocks : partOf(blocks, blockNamed(blocks, within));
-  const hits = hitsOf(blocks, words);
+/** Every place that a quote is at. */
+export const hitsOf = (blocks: readonly Block[], words: Words): Hit[] => find(amongOf(blocks, words), words.find);
+
+/** The one of some places of a quote that it means: its `nth`, or its only one. */
+export const hitAmong = (blocks: readonly Block[], { words, hits }: { words: Words; hits: readonly Hit[] }): Hit => {
+  const { find: quote, nth } = words;
   const hit = hits[(nth ?? 1) - 1];
-  if (hits.length === 0) throw notFound(among, quote);
+  if (hits.length === 0) throw notFound(amongOf(blocks, words), quote);
   if (hit === undefined || (nth === undefined && hits.length > 1)) {
     const message = `"${cut(quote, 60)}" is there ${String(hits.length)} times. Send nth, 1 to ${String(hits.length)}, or a longer quote.`;
     throw new Refused("find_repeats", { message, current: hitLines(blocks, { hits, most: MOST_HITS }) });
   }
   return hit;
 };
+
+/** The one place that a quote is at. */
+export const hitOf = (blocks: readonly Block[], words: Words): Hit => hitAmong(blocks, { words, hits: hitsOf(blocks, words) });
 
 /** At least one block. */
 export type Blocks = [Block, ...Block[]];

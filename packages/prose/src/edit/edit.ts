@@ -31,6 +31,6 @@ const done = (doc: Node, { placed, random, names }: Omit<Edits, "ops"> & { place
  * first op, so that an op can neither see nor change what another one writes. Either every op is done or none.
  */
 export const edit = (doc: Node, { ops, random, names }: Edits): EditResult => {
-  const placed = orRefusal(() => everyPlace(doc, ops));
+  const placed = orRefusal(() => everyPlace(doc, { ops, names }));
   return "refusal" in placed ? placed : done(doc, { placed, random, names });
 };

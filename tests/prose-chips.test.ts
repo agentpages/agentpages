@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { docFrom, done, idsIn, markdownOf, textOf } from "./support/prose.ts";
+import { docFrom, done, idsIn, markdownOf, refused, textOf } from "./support/prose.ts";
 
 const CHIPPED = "Ship :date[2026-09-29] with :mention[me], :pick[Done]{enum=status} in :tab[Budget]";
 
@@ -35,4 +35,23 @@ test("[PROSE-27] text that only looks like a chip stays text", () => {
 
   expect(markdownOf(doc)).toBe(escaped);
   expect(markdownOf(done(docFrom("x"), { op: "replace", target: { find: "x" }, content: { markdown: escaped } }).doc)).toBe(escaped);
+});
+
+test("[PROSE-27] a quote finds a chip by its label, and a replace changes the chip without the words around it", () => {
+  const doc = written(CHIPPED);
+  const [, id = ""] = idsIn(doc);
+  const moved = done(doc, { op: "replace", target: { find: "2026-09-29" }, content: { markdown: ":date[2026-10-01]" } });
+  const picked = done(moved.doc, { op: "replace", target: { find: "done in budget" }, content: { markdown: ":pick[To do]{enum=status} in :tab[Budget]" } }).doc;
+
+  expect(markdownOf(picked)).toBe("Plan\nShip :date[2026-10-01] with :mention[me], :pick[To do]{enum=status} in :tab[Budget]{id=t2}");
+  expect(idsIn(picked)).toContain(id);
+  expect(textOf(doc, { kind: "search", text: "Budget" })).toContain(":tab[Budget]{id=t2}");
+});
+
+test("[PROSE-27] a label quoted twice needs nth, and all changes every chip it names", () => {
+  const doc = written("On :pick[Done]{enum=status} and :pick[Done]{enum=status}");
+
+  expect(refused(doc, { op: "replace", target: { find: "Done" }, content: { markdown: ":pick[To do]{enum=status}" } }).code).toBe("find_repeats");
+  expect(markdownOf(done(doc, { op: "replace", target: { find: "Done", nth: 2 }, content: { markdown: ":pick[To do]{enum=status}" } }).doc)).toBe("Plan\nOn :pick[Done]{enum=status} and :pick[To do]{enum=status}");
+  expect(markdownOf(done(doc, { op: "replace", target: { find: "Done", all: true }, content: { markdown: ":pick[To do]{enum=status}" } }).doc)).toBe("Plan\nOn :pick[To do]{enum=status} and :pick[To do]{enum=status}");
 });
