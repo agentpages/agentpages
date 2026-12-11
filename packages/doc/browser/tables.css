@@ -1,0 +1,150 @@
+.ProseMirror > .table {
+  margin-top: 1em;
+  margin-bottom: 0.3em;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.table > table {
+  min-width: 100%;
+  border-collapse: collapse;
+  border-spacing: 0;
+  font-size: 0.94em;
+  line-height: 1.5;
+}
+
+.table > table.sized {
+  min-width: 0;
+  table-layout: fixed;
+}
+
+td {
+  position: relative;
+  min-width: 6.5em;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  vertical-align: top;
+  overflow-wrap: break-word;
+}
+
+.sized td {
+  min-width: 0;
+}
+
+td > * + * {
+  margin-top: 0.3em;
+}
+
+td li {
+  margin-left: calc(var(--depth) * var(--step));
+}
+
+table[data-header] > tbody > tr:first-child > td {
+  background: var(--sunken);
+  font-weight: 600;
+}
+
+td[data-align="center"] {
+  text-align: center;
+}
+
+td[data-align="right"] {
+  text-align: right;
+}
+
+td[data-color="red"] { background: var(--mark-red) !important; }
+td[data-color="orange"] { background: var(--mark-orange) !important; }
+td[data-color="yellow"] { background: var(--mark-yellow) !important; }
+td[data-color="green"] { background: var(--mark-green) !important; }
+td[data-color="blue"] { background: var(--mark-blue) !important; }
+td[data-color="purple"] { background: var(--mark-purple) !important; }
+td[data-color="gray"] { background: var(--mark-gray) !important; }
+
+.selectedCell::after {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  content: "";
+  pointer-events: none;
+}
+
+.ProseMirror.on-border,
+.ProseMirror.resizing {
+  cursor: col-resize;
+}
+
+.ProseMirror.resizing * {
+  user-select: none;
+}
+
+.table-grip,
+.table-add {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--raised);
+  color: var(--muted);
+  cursor: pointer;
+  opacity: 0.55;
+  transition: opacity 120ms;
+}
+
+.table-grip:hover,
+.table-add:hover,
+.table-grip:focus-visible {
+  color: var(--text);
+  opacity: 1;
+}
+
+.table-grip {
+  width: 22px;
+  height: 22px;
+}
+
+.table-grip.col svg {
+  transform: rotate(90deg);
+}
+
+.table-grip svg,
+.table-add svg {
+  width: 14px;
+  height: 14px;
+}
+
+.table-add {
+  border-style: dashed;
+  background: none;
+}
+
+.table-add.col {
+  width: 16px;
+}
+
+.table-add.row {
+  height: 16px;
+}
+
+.table-menu .swatches > button[data-highlight] {
+  border: 1px solid var(--line);
+}
+
+@media (pointer: coarse) {
+  .table-grip {
+    width: 30px;
+    height: 30px;
+    opacity: 0.8;
+  }
+
+  .table-add.col {
+    width: 24px;
+  }
+
+  .table-add.row {
+    height: 24px;
+  }
+}

@@ -21,7 +21,7 @@ const rowIn = (node: Node): Row => {
   for (const cell of node.children) {
     const column = String(columnOf(cell));
     const had = row.get(column);
-    row.set(column, had === undefined ? cell : had.copy(textsOf([{ node: had }, { node: cell }])));
+    row.set(column, had === undefined ? cell : had.copy(textsOf([{ node: had }, { node: cell }], cell.type.schema)));
   }
   return row;
 };
@@ -95,8 +95,9 @@ const without = (row: Row, { columns, removed }: { columns: string[]; removed: s
     const node = row.get(column);
     const at = columns.indexOf(column);
     const beside = [...columns.slice(0, at).toReversed(), ...columns.slice(at)].find((other) => !removed.includes(other)) ?? column;
-    const cell = kept.get(beside) ?? blankCell({ column: beside });
-    if (node !== undefined) kept.set(beside, cell.copy(textsOf([{ node: cell }, { node }])));
+    if (node === undefined) continue;
+    const cell = kept.get(beside) ?? blankCell(node.type.schema, { column: beside });
+    kept.set(beside, cell.copy(textsOf([{ node: cell }, { node }], node.type.schema)));
   }
   return kept;
 };
@@ -131,7 +132,7 @@ export const columned = (table: Node, random: Random): Node => {
 
 /** A cell with a place to write in, in its column. */
 const completed = (slot: Slot, column: string | undefined): Slot => {
-  const node = slot.node.childCount === 0 ? slot.node.copy(textsOf([])) : slot.node;
+  const node = slot.node.childCount === 0 ? slot.node.copy(textsOf([], slot.node.type.schema)) : slot.node;
   return { ...slot, node: columnOf(node) === column ? node : withAttrs(node, { column }) };
 };
 
@@ -146,7 +147,7 @@ export const squared = (table: Node, { before, random }: Squaring): Node | undef
   const all = { rows, columns: orderIn(rows) };
   const { rows: kept, columns } = before === undefined ? all : withoutRemoved(known, { ...all, before });
   if (kept.length === 0 || columns.length === 0) return undefined;
-  const grid = filled({ rows: known.children, width: columns.length, slots: placed({ rows: kept, columns }) });
+  const grid = filled({ schema: known.type.schema, rows: known.children, width: columns.length, slots: placed({ rows: kept, columns }) });
   const now = tableOf(known, { ...grid, slots: grid.slots.map((slot) => completed(slot, columns[slot.col])) });
   return now.eq(table) ? table : now;
 };

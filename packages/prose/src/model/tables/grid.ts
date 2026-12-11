@@ -1,6 +1,5 @@
-import { type Attrs, Fragment, type Node } from "prosemirror-model";
-import { isBlank, textblock, withAttrs } from "../places.js";
-import { schema } from "../schema.js";
+import { type Attrs, Fragment, type Node, type Schema } from "prosemirror-model";
+import { isBlank, withAttrs } from "../places.js";
 
 /** A row and a column, from 0. */
 export interface GridPlace {
@@ -19,6 +18,8 @@ export interface Slot extends GridPlace {
 
 /** A table as it is laid out. */
 export interface Grid {
+  /** The schema of the table, which new cells are of. */
+  schema: Schema;
   rows: readonly Node[];
   width: number;
   slots: readonly Slot[];
@@ -73,12 +74,12 @@ export const gridOf = (table: Node): Grid => {
       slots.push(slot);
     });
   });
-  return { rows: table.children, width: Math.max(0, ...slots.map(({ col, colspan }) => col + colspan)), slots };
+  return { schema: table.type.schema, rows: table.children, width: Math.max(0, ...slots.map(({ col, colspan }) => col + colspan)), slots };
 };
 
 export const slotAt = ({ slots }: Grid, place: GridPlace): Slot | undefined => slots.find((slot) => covers(slot, place));
 
-export const blankCell = (attrs: Attrs = {}): Node => schema.nodes.cell.create(attrs, textblock({}, []));
+export const blankCell = (schema: Schema, attrs: Attrs = {}): Node => schema.node("cell", attrs, schema.node("textblock"));
 
 export const isBlankCell = (cell: Node): boolean => cell.children.every(isBlank);
 
@@ -96,7 +97,7 @@ export const filled = (grid: Grid): Grid => {
   const taken = new Taken(grid.slots);
   const likeness = likenessIn(grid);
   const free = grid.rows.flatMap((_, row) => upTo(grid.width).map((col) => ({ row, col }))).filter((place) => !taken.has(place));
-  return { ...grid, slots: [...grid.slots, ...free.map((place) => ({ ...place, node: blankCell(likeness(place.col)), rowspan: 1, colspan: 1 }))] };
+  return { ...grid, slots: [...grid.slots, ...free.map((place) => ({ ...place, node: blankCell(grid.schema, likeness(place.col)), rowspan: 1, colspan: 1 }))] };
 };
 
 const spanned = ({ node, rowspan, colspan }: Slot): Node =>

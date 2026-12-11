@@ -2,6 +2,7 @@ import type { Attrs } from "prosemirror-model";
 import { insertContents, insertDivider, insertFootnote } from "../keys/insert.js";
 import type { Edit } from "../keys/edits.js";
 import { become } from "../keys/kinds.js";
+import { insertTable } from "../tables/commands.js";
 import type { Choice } from "./make.js";
 
 /** Something a menu does to the document. */
@@ -42,6 +43,7 @@ export const insertChoices = (random: () => number): EditChoice[] => {
   const isSmall = ({ label }: EditChoice): boolean => /Heading [4-6]/u.test(label);
   return [
     ...KIND_CHOICES.filter((choice) => !isSmall(choice)),
+    { label: "Table", icon: "table", words: "grid rows columns cells", edit: insertTable },
     { label: "Divider", icon: "divider", words: "line rule", edit: insertDivider },
     { label: "Table of contents", icon: "contents", words: "toc outline", edit: insertContents },
     { label: "Footnote", sign: "1", words: "note reference", edit: insertFootnote(random) },

@@ -4,11 +4,14 @@ import * as Y from "yjs";
 
 type Binding = SyncPluginState["binding"];
 
+/** Whether a block is in a fragment, in a table or not. */
+const isWithin = (block: Y.XmlElement, body: Y.XmlFragment): boolean => block.parent === body || (block.parent instanceof Y.XmlElement && isWithin(block.parent, body));
+
 /** Where a letter is now, unless the block it was in is gone. */
 const placeOf = ({ doc, type, mapping }: Binding, position: Y.RelativePosition): number | null => {
   const found = Y.createAbsolutePositionFromRelativePosition(position, doc);
   const block = found?.type instanceof Y.XmlText ? found.type.parent : null;
-  if (!(block instanceof Y.XmlElement) || !type.toArray().includes(block)) return null;
+  if (!(block instanceof Y.XmlElement) || !isWithin(block, type)) return null;
   return relativePositionToAbsolutePosition(doc, type, position, mapping);
 };
 

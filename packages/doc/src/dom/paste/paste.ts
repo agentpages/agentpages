@@ -4,6 +4,7 @@ import type { EditorState, Transaction } from "prosemirror-state";
 import type { EditorProps } from "prosemirror-view";
 import { depthOf, isCode, selectedBlock } from "../schema/blocks.js";
 import { schema } from "../schema/schema.js";
+import { tabbedTable } from "../tables/paste.js";
 import { tidyHtml } from "./html.js";
 import { clipboardParser } from "./parser.js";
 
@@ -34,6 +35,10 @@ const coding = ({ tr, selection: { $from, $to } }: EditorState, { clipboardData 
     ? tr.insertText(clipboardData.getData("text/plain").replaceAll(/\r\n?/gu, "\n"))
     : undefined;
 
+/** Text from a spreadsheet, when nothing else came with it, is a table. */
+const tabbed = (state: EditorState, { clipboardData }: ClipboardEvent): Transaction | undefined =>
+  clipboardData === null || clipboardData.getData("text/html") !== "" ? undefined : tabbedTable(state, clipboardData.getData("text/plain"));
+
 /** How the editor pastes, and what it copies as text. */
 export const pasting: Pick<EditorProps, "clipboardParser" | "clipboardTextSerializer" | "transformPastedHTML" | "transformPasted" | "handlePaste"> = {
   clipboardParser,
@@ -41,7 +46,7 @@ export const pasting: Pick<EditorProps, "clipboardParser" | "clipboardTextSerial
   transformPastedHTML: (html) => tidyHtml(html),
   transformPasted: (slice, { state }) => beside(selectedBlock(state), slice),
   handlePaste: (view, ...[event, slice]) => {
-    const edit = coding(view.state, event) ?? linking(view.state, slice);
+    const edit = coding(view.state, event) ?? tabbed(view.state, event) ?? linking(view.state, slice);
     if (edit !== undefined) view.dispatch(edit.scrollIntoView());
     return edit !== undefined || slice.size === 0;
   },

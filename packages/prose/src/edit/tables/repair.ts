@@ -1,8 +1,9 @@
-import { type Node, Slice } from "prosemirror-model";
+import { Fragment, type Node, Slice } from "prosemirror-model";
 import { ReplaceStep, type Transform } from "prosemirror-transform";
 import { type Random, repairIds } from "../../model/ids.js";
-import { blocksOf, endOf, isTable } from "../../model/places.js";
-import { squared } from "../../model/tables/square.js";
+import { type Block, blocksOf, endOf, isTable } from "../../model/places.js";
+import { columned, squared } from "../../model/tables/square.js";
+import { textsOf } from "../../model/tables/shape.js";
 import { between, withAttrsSet } from "./between.js";
 
 /** What a document is repaired with: what it was before a merge, and a source of new ids. */
@@ -10,6 +11,13 @@ export interface Repairing {
   before?: Node;
   random: Random;
 }
+
+/** Makes a table another, from its end to its start, so that no position moves before it is used. */
+const changedTo = (edit: Transform, { table, now }: { table: Block; now: Node }): void => {
+  const { splices, attrs } = between({ was: table, now });
+  withAttrsSet(edit, attrs);
+  for (const { from, to, content } of splices.toSorted((one, other) => other.from - one.from)) edit.step(new ReplaceStep(from, to, new Slice(content, 0, 0)));
+};
 
 const tableIn = (doc: Node | undefined, id: unknown): Node | undefined => doc?.children.find((node) => isTable(node) && node.attrs.id === id);
 
@@ -23,10 +31,22 @@ export const repaired = (edit: Transform, { before, random }: Repairing): void =
     const now = squared(table.node, { before: tableIn(before, table.node.attrs.id), random });
     if (now === undefined) edit.delete(table.pos, endOf(table));
     else if (now !== table.node) {
-      const { splices, attrs } = between({ was: table, now });
-      withAttrsSet(edit, attrs);
-      for (const { from, to, content } of splices.toSorted((one, other) => other.from - one.from)) edit.step(new ReplaceStep(from, to, new Slice(content, 0, 0)));
+      changedTo(edit, { table, now });
     }
   }
   repairIds(edit, random);
+};
+
+/**
+ * Gives every cell that a person made a column, and every empty cell a text to type in. It changes nothing else, so an
+ * editor runs it on its own changes and leaves the rest of a repair to the Store.
+ */
+export const namedCells = (edit: Transform, random: Random): void => {
+  for (const table of blocksOf(edit.doc).filter(({ node }) => isTable(node)).toReversed()) {
+    const named = columned(table.node, random);
+    const now = named.copy(Fragment.from(named.children.map((row) => row.copy(Fragment.from(row.children.map((cell) => (cell.childCount === 0 ? cell.copy(textsOf([], cell.type.schema)) : cell)))))));
+    if (!now.eq(table.node)) {
+      changedTo(edit, { table, now });
+    }
+  }
 };

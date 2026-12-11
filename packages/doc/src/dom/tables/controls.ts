@@ -1,0 +1,161 @@
+import { DOC_COLORS } from "@agentpages/protocol";
+import { Plugin } from "prosemirror-state";
+import type { EditorView } from "prosemirror-view";
+import { commandOf, type Edit } from "../keys/edits.js";
+import { createFloating, type Floating, listen, onOutside } from "../menus/floating.js";
+import { iconButton, lineButton, make, press } from "../menus/make.js";
+import { type Around, aroundIn } from "./around.js";
+import { addLast, addLine, isMergeable, isSplittable, mergeCells, removeLines, removeTable, setCells, splitCell, toggleHeader } from "./commands.js";
+
+type Axis = "row" | "col";
+
+/** The controls at the edges of the table of the caret. */
+interface Controls {
+  view: EditorView;
+  grips: Record<Axis, HTMLButtonElement>;
+  adds: Record<Axis, HTMLButtonElement>;
+  menu: Floating;
+}
+
+const GRIP = 22;
+
+const capital = (word: string): string => word.charAt(0).toUpperCase() + word.slice(1);
+
+const run = (view: EditorView, edit: Edit): void => {
+  commandOf(edit)(view.state, view.dispatch);
+  view.focus();
+};
+
+const swatches = (view: EditorView, { around, axis }: { around: Around; axis: Axis }): HTMLElement => {
+  const shown: unknown = around.cell.node.attrs.color;
+  const buttons = [null, ...DOC_COLORS].map((color) => {
+    const button = iconButton({ label: color === null ? "No fill" : `${capital(color)} fill`, sign: "", act: () => { run(view, setCells({ color }, { isColumn: axis === "col" })); } });
+    if (color !== null) button.dataset.highlight = color;
+    press(button, color === shown);
+    return button;
+  });
+  return make("div", { attributes: { role: "group", "aria-label": "Fill", class: "swatches" }, children: [make("small", { children: ["Fill"] }), ...buttons] });
+};
+
+const aligns = (view: EditorView, around: Around): HTMLElement => {
+  const shown: unknown = around.cell.node.attrs.align;
+  const buttons = (["left", "center", "right"] as const).map((to) => {
+    const button = iconButton({ label: `Align ${to === "center" ? "centre" : to}`, icon: `align-${to}`, act: () => { run(view, setCells({ align: to === "left" ? null : to }, { isColumn: true })); } });
+    press(button, (shown ?? "left") === to);
+    return button;
+  });
+  return make("div", { attributes: { role: "group", "aria-label": "Align", class: "swatches" }, children: [make("small", { children: ["Align"] }), ...buttons] });
+};
+
+const LINES: Record<Axis, { before: string; after: string; remove: string }> = {
+  row: { before: "Insert row above", after: "Insert row below", remove: "Delete row" },
+  col: { before: "Insert column left", after: "Insert column right", remove: "Delete column" },
+};
+
+/** What a menu of a row or a column has. */
+const itemsOf = (view: EditorView, { around, axis }: { around: Around; axis: Axis }): HTMLElement[] => {
+  const words = LINES[axis];
+  const line = (label: string, edit: Edit, icon?: "trash"): HTMLElement => lineButton({ label, ...(icon === undefined ? {} : { icon }), act: () => { run(view, edit); } });
+  const header = axis === "row" && around.area.row === 0 ? [line(around.table.attrs.header === true ? "Plain first row" : "Header row", toggleHeader)] : [];
+  const cells = [...(isMergeable(around) ? [line("Merge cells", mergeCells)] : []), ...(isSplittable(around) ? [line("Split cell", splitCell)] : [])];
+  return [
+    line(words.before, addLine(axis, "before")),
+    line(words.after, addLine(axis, "after")),
+    ...header,
+    ...cells,
+    ...(axis === "col" ? [aligns(view, around)] : []),
+    swatches(view, { around, axis }),
+    make("hr"),
+    line(words.remove, removeLines(axis), "trash"),
+    line("Delete table", removeTable, "trash"),
+  ];
+};
+
+const openMenu = (controls: Controls, axis: Axis): void => {
+  const { view, menu, grips } = controls;
+  const around = aroundIn(view.state);
+  if (around === undefined) return;
+  menu.element.replaceChildren(...itemsOf(view, { around, axis }));
+  menu.show(grips[axis].getBoundingClientRect(), "below");
+  menu.element.querySelector("button")?.focus();
+  const stop = onOutside([menu.element, grips[axis]], () => {
+    stop();
+    menu.hide();
+  });
+};
+
+const place = (element: HTMLElement, { top, left, width, height }: { top: number; left: number; width?: number; height?: number }): void => {
+  element.hidden = false;
+  element.style.top = `${String(top + scrollY)}px`;
+  element.style.left = `${String(left + scrollX)}px`;
+  element.style.width = width === undefined ? "" : `${String(width)}px`;
+  element.style.height = height === undefined ? "" : `${String(height)}px`;
+};
+
+const hideAll = ({ grips, adds }: Controls): void => {
+  for (const element of [grips.row, grips.col, adds.row, adds.col]) element.hidden = true;
+};
+
+/** Puts the controls at the edges of the table of the caret, and of its row and column. */
+const follow = (controls: Controls): void => {
+  const { view, grips, adds } = controls;
+  const around = view.editable && view.hasFocus() ? aroundIn(view.state) : undefined;
+  const box = around === undefined ? null : view.nodeDOM(around.pos);
+  const cell = around === undefined ? null : view.nodeDOM(around.pos + 1 + Number(around.cell.at));
+  const table = box instanceof HTMLElement ? box.querySelector("table") : null;
+  if (!(box instanceof HTMLElement) || !(cell instanceof HTMLElement) || table === null) {
+    hideAll(controls);
+    return;
+  }
+  const [shown, whole, at] = [box.getBoundingClientRect(), table.getBoundingClientRect(), cell.getBoundingClientRect()];
+  const right = Math.min(whole.right, shown.right);
+  place(grips.col, { top: whole.top - GRIP / 2 - 2, left: Math.min(Math.max(at.left + at.width / 2, shown.left), right) - GRIP / 2 });
+  place(grips.row, { top: at.top + at.height / 2 - GRIP / 2, left: shown.left - GRIP - 2 });
+  place(adds.col, { top: whole.top, left: right + 4, height: whole.height });
+  place(adds.row, { top: whole.bottom + 4, left: shown.left, width: right - shown.left });
+};
+
+const controlsOf = (view: EditorView): Controls => {
+  const menu = createFloating({ editor: view.dom, attributes: { role: "menu", "aria-label": "Table", class: "floating lines table-menu" }, leave: () => { view.focus(); } });
+  const holder: { controls?: Controls } = {};
+  const grip = (axis: Axis): HTMLButtonElement => {
+    const button = iconButton({ label: axis === "row" ? "Row menu" : "Column menu", icon: "grip", act: () => { if (holder.controls !== undefined) openMenu(holder.controls, axis); } });
+    button.className = `table-grip ${axis}`;
+    return button;
+  };
+  const add = (axis: Axis): HTMLButtonElement => {
+    const button = iconButton({ label: axis === "row" ? "Add a row" : "Add a column", icon: "plus", act: () => { run(view, addLast(axis)); } });
+    button.className = `table-add ${axis}`;
+    return button;
+  };
+  const controls: Controls = { view, menu, grips: { row: grip("row"), col: grip("col") }, adds: { row: add("row"), col: add("col") } };
+  holder.controls = controls;
+  for (const element of [controls.grips.row, controls.grips.col, controls.adds.row, controls.adds.col]) {
+    element.addEventListener("mousedown", (event) => { event.preventDefault(); });
+    view.dom.after(element);
+  }
+  hideAll(controls);
+  return controls;
+};
+
+/** Quiet controls at the edges of a table: a grip above the column and before the row of the caret, with a menu each, and a bar to add a column or a row at the end. */
+export const controls = (): Plugin =>
+  new Plugin({
+    view: (view) => {
+      const shown = controlsOf(view);
+      const again = (): void => { follow(shown); };
+      const stop = listen(window, { resize: again, scroll: again });
+      const scrolled = listen(view.dom, { scroll: again, focusin: again, focusout: again });
+      view.dom.addEventListener("scroll", again, { capture: true });
+      return {
+        update: again,
+        destroy: () => {
+          stop();
+          scrolled();
+          view.dom.removeEventListener("scroll", again, { capture: true });
+          shown.menu.remove();
+          for (const element of [shown.grips.row, shown.grips.col, shown.adds.row, shown.adds.col]) element.remove();
+        },
+      };
+    },
+  });

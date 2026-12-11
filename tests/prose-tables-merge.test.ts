@@ -27,15 +27,15 @@ const opFor = (random: Random, { text, word }: { text: string; word: string }): 
   const [row, col] = [pick(random, rows), pick(random, cols)];
   const side = random() < 0.5 ? "before" : "after";
   const ops: DocOp[] = [
-    { op: "replace", target: { table: id, row, col }, content: { text: word }, force: true },
-    { op: "insert", at: { table: id, row, col }, side: "end", content: { text: ` ${word}` } },
-    { op: "insert", at: { table: id, row }, side, content: { markdown: `| ${word} |` } },
-    { op: "insert", at: { table: id, col }, side, content: { markdown: word } },
-    { op: "delete", target: { table: id, row }, force: true },
-    { op: "delete", target: { table: id, col }, force: true },
-    { op: "set", target: { table: id, row, col }, colspan: Math.min(2, cols - col + 1), rowspan: Math.min(2, rows - row + 1) },
-    { op: "set", target: { table: id, row, col }, colspan: 1, rowspan: 1 },
-    { op: "set", target: { table: id, col }, color: "green", align: "center" },
+    { op: "replace", target: { blocks: [id], row, col }, content: { text: word }, force: true },
+    { op: "insert", at: { blocks: [id], row, col }, side: "end", content: { text: ` ${word}` } },
+    { op: "insert", at: { blocks: [id], row }, side, content: { markdown: `| ${word} |` } },
+    { op: "insert", at: { blocks: [id], col }, side, content: { markdown: word } },
+    { op: "delete", target: { blocks: [id], row }, force: true },
+    { op: "delete", target: { blocks: [id], col }, force: true },
+    { op: "set", target: { blocks: [id], row, col }, colspan: Math.min(2, cols - col + 1), rowspan: Math.min(2, rows - row + 1) },
+    { op: "set", target: { blocks: [id], row, col }, colspan: 1, rowspan: 1 },
+    { op: "set", target: { blocks: [id], col }, color: "green", align: "center" },
   ];
   return ops[Math.floor(random() * ops.length)];
 };

@@ -8,6 +8,7 @@ import { markdown } from "./rules.js";
 import { contents } from "./structure/contents.js";
 import { footnotes } from "./structure/footnotes.js";
 import { openIn, toggles } from "./structure/toggles.js";
+import { tables } from "./tables/editing.js";
 
 /** What an editor does with what is outside it. */
 export interface Behavior {
@@ -25,6 +26,7 @@ export const pluginsOf = ({ random, openLink }: Behavior, before: EditorState): 
   toggles(openIn(before)),
   footnotes(),
   contents(),
+  ...tables(random),
   markdown(),
   ...keys(),
 ];

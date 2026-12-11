@@ -1,0 +1,65 @@
+import { COLUMN_WIDTHS, gridOf } from "@agentpages/prose";
+import type { Node } from "prosemirror-model";
+import type { NodeView, ViewMutationRecord } from "prosemirror-view";
+
+/** How wide a column is that has no width of its own, once another has one. */
+const USUAL_WIDTH = 160;
+
+/** The width of each column of a table, where it has one. */
+export const widthsOf = (table: Node): (number | null)[] => {
+  const { width, slots } = gridOf(table);
+  return Array.from({ length: width }, (_, col) => {
+    const found = slots.find((slot) => slot.col === col && slot.colspan === 1 && slot.node.attrs.width !== null);
+    return found === undefined ? null : Math.max(COLUMN_WIDTHS[0], Number(found.node.attrs.width));
+  });
+};
+
+/** A table in a box of its own that scrolls when the table is wider than the page. */
+export class TableView implements NodeView {
+  readonly dom: HTMLElement;
+  readonly contentDOM: HTMLElement;
+  readonly #table: HTMLTableElement;
+  readonly #columns: HTMLTableColElement;
+  #node: Node;
+
+  constructor(node: Node) {
+    this.#node = node;
+    this.dom = document.createElement("div");
+    this.dom.className = "table";
+    this.#table = document.createElement("table");
+    this.#columns = document.createElement("colgroup");
+    this.contentDOM = document.createElement("tbody");
+    this.#table.append(this.#columns, this.contentDOM);
+    this.dom.append(this.#table);
+    this.#draw();
+  }
+
+  update(node: Node): boolean {
+    if (node.type !== this.#node.type) return false;
+    this.#node = node;
+    this.#draw();
+    return true;
+  }
+
+  ignoreMutation(mutation: ViewMutationRecord): boolean {
+    return mutation.type === "attributes" && (mutation.target === this.dom || mutation.target === this.#table || this.#columns.contains(mutation.target));
+  }
+
+  #draw(): void {
+    const { id, depth, header } = this.#node.attrs;
+    const widths = widthsOf(this.#node);
+    const isSized = widths.some((width) => width !== null);
+    this.dom.dataset.block = String(id);
+    this.dom.dataset.depth = String(depth);
+    this.#table.toggleAttribute("data-header", header === true);
+    this.#table.style.width = isSized ? `${String(widths.reduce<number>((sum, width) => sum + (width ?? USUAL_WIDTH), 0))}px` : "";
+    this.#table.classList.toggle("sized", isSized);
+    this.#columns.replaceChildren(
+      ...widths.map((width) => {
+        const column = document.createElement("col");
+        if (isSized) column.style.width = `${String(width ?? USUAL_WIDTH)}px`;
+        return column;
+      }),
+    );
+  }
+}

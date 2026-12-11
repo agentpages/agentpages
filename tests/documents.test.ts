@@ -130,9 +130,9 @@ test("[DOC-84] [PROSE-8] is told of the style an edit dropped, and of one that c
 test.each([
   [{ op: "wrap" }, 'params.ops.0.op: Expected ("insert" | "replace" | "delete" | "move" | "set" | "format" | "split" | "join")'],
   [{ op: "delete", target: { find: "a" }, style: 1 }, "params.ops.0.style: Expected one of op, target, ifHash, force"],
-  [{ op: "delete", target: { find: "a", nht: 2 } }, "params.ops.0.target: Expected { find, nth?, within? }, { blocks } or { root: true }"],
-  [{ op: "delete", target: { words: "a" } }, "params.ops.0.target: Expected { find, nth?, within? }, { blocks } or { root: true }"],
-  [{ op: "delete", target: { find: "a", blocks: ["b"] } }, "params.ops.0.target: Expected { find, nth?, within? }, { blocks } or { root: true }"],
+  [{ op: "delete", target: { find: "a", nht: 2 } }, "params.ops.0.target: Expected { find, nth?, within? }, { blocks, row?, col? } or { root: true }"],
+  [{ op: "delete", target: { words: "a" } }, "params.ops.0.target: Expected { find, nth?, within? }, { blocks, row?, col? } or { root: true }"],
+  [{ op: "delete", target: { find: "a", blocks: ["b"] } }, "params.ops.0.target: Expected { find, nth?, within? }, { blocks, row?, col? } or { root: true }"],
   [{ op: "replace", target: { root: true }, content: "a" }, "params.ops.0.content: Expected { markdown } or { text }"],
   [{ op: "insert", at: { root: true }, side: "in", content: { text: "a" } }, 'params.ops.0.side: Expected ("before" | "after" | "start" | "end")'],
 ])("[DOC-83] [PROSE-10] is refused %j by name, with what there is", async (edit, message) => {

@@ -5,14 +5,13 @@ const CODE = /(<pre\b.*?<\/pre>)/isu;
 const AROUND_BLOCKS =
   /\s*(<\/?(?:address|article|aside|blockquote|body|br|dd|div|dl|dt|figcaption|figure|footer|h[1-6]|header|hr|html|li|main|nav|ol|p|pre|section|table|tbody|td|th|thead|tr|ul)\b[^>]*>)\s*/giu;
 
-/** HTML with only the spaces that a browser shows, and a tab between the cells of a table. */
+/** HTML with only the spaces that a browser shows. */
 const collapsed = (html: string): string =>
   html
     .replaceAll(/<!--.*?-->/gsu, "")
     .replaceAll(/[ \t\r\n\f]+/gu, " ")
     .replaceAll(AROUND_BLOCKS, "$1")
     .replaceAll(/(<input\b[^>]*>) /giu, "$1")
-    .replaceAll(/(?<!<\/(?:p|div|li|ul|ol)>)(<\/t[dh]>)(?=<t[dh]\b)/giu, "\t$1")
     .replaceAll(/&nbsp;|\u00A0/gu, " ");
 
 const tidied = (html: string): string =>

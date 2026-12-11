@@ -1,5 +1,5 @@
 import type { Kind } from "@agentpages/prose";
-import type { Attrs, Node } from "prosemirror-model";
+import type { Attrs, Node, ResolvedPos } from "prosemirror-model";
 import type { EditorState, Transaction } from "prosemirror-state";
 
 /** The attributes of a block, to pass on. */
@@ -22,8 +22,16 @@ export const isCode = (block: Node): boolean => isKind(block, "code");
 /** Whether the deeper blocks right after a block are in it. */
 export const isHolder = (block: Node): boolean => isItem(block) || isFootnote(block) || isKind(block, "quote");
 
-/** The block that a selection begins in, or that it selects. */
-export const selectedBlock = ({ doc, selection }: Pick<EditorState, "doc" | "selection">): Node => doc.child(Math.min(selection.$from.index(0), doc.childCount - 1));
+/** How deep the blocks are among which a position is: those of the document, or of the cell of a table it is in. */
+const flowDepth = ($pos: ResolvedPos): number =>
+  Array.from({ length: $pos.depth }, (_, at) => $pos.depth - 1 - at).find((depth) => $pos.node(depth).type.name === "cell") ?? 0;
+
+/** The block that a selection begins in, or that it selects. In a table, that is a block of a cell. */
+export const selectedBlock = ({ doc, selection: { $from } }: Pick<EditorState, "doc" | "selection">): Node => {
+  const depth = flowDepth($from);
+  const flow = $from.node(depth);
+  return depth === 0 ? doc.child(Math.min($from.index(0), doc.childCount - 1)) : flow.child(Math.min($from.index(depth), flow.childCount - 1));
+};
 
 /** The attributes of a text of some kind, its place aside. */
 export const shape = (kind: Kind, attrs: Attrs = {}): Attrs => ({ kind, level: 1, checked: false, start: null, language: "", ...attrs });
@@ -38,11 +46,14 @@ export interface Placed {
   pos: number;
 }
 
-/** The blocks a selection touches. */
-export const selectedBlocks = ({ doc, selection: { $from, $to } }: Pick<EditorState, "doc" | "selection">): Placed[] => {
+/** The blocks a selection touches: those of one cell when it is in one, or else those of the document. */
+export const selectedBlocks = ({ selection: { $from, $to } }: Pick<EditorState, "doc" | "selection">): Placed[] => {
+  const inner = flowDepth($from);
+  const depth = inner > 0 && flowDepth($to) === inner && $from.before(inner) === $to.before(inner) ? inner : 0;
   const blocks: Placed[] = [];
-  doc.forEach((node, ...[pos, index]) => {
-    if (index >= $from.index(0) && index < $to.indexAfter(0)) blocks.push({ node, pos });
+  const start = depth === 0 ? 0 : $from.start(depth);
+  $from.node(depth).forEach((node, ...[offset, index]) => {
+    if (index >= $from.index(depth) && index < $to.indexAfter(depth)) blocks.push({ node, pos: start + offset });
   });
   return blocks;
 };

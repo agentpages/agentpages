@@ -58,7 +58,7 @@ const textsOf = (nodes: readonly PhrasingContent[], reader: MarkdownReader): Nod
 
 const cellOf = ({ children }: TableCell, reader: MarkdownReader): Node => {
   const texts = textsOf(children, reader);
-  return texts.length === 0 ? blankCell() : schema.nodes.cell.create(null, texts);
+  return texts.length === 0 ? blankCell(schema) : schema.nodes.cell.create(null, texts);
 };
 
 /** A pipe table. One whose header is empty has none. */

@@ -1,6 +1,7 @@
 import { type Kind, KINDS, LINK_PATTERN } from "@agentpages/prose";
 import { DOC_ALIGNS, DOC_COLORS } from "@agentpages/protocol";
 import { type Attrs, DOMParser, type TagParseRule } from "prosemirror-model";
+import { TABLE_RULES } from "../tables/paste.js";
 import { shape } from "../schema/blocks.js";
 import { schema } from "../schema/schema.js";
 
@@ -85,11 +86,11 @@ export const clipboardParser: DOMParser = new DOMParser(schema, [
   block("li > p:first-child", item),
   block("blockquote p", being("quote")),
   block("p", being("paragraph")),
-  block("tr", unless("p, li", being("paragraph"))),
   block("li", unless(":scope > p:first-child", item)),
   block("blockquote", unless("p", being("quote"))),
   block("pre", code),
   { tag: "hr", node: "divider", getAttrs: place },
+  ...TABLE_RULES,
   { tag: "b[style*='font-weight:normal']", skip: true },
   { tag: "pre code", skip: true },
   { tag: "b, strong", mark: "bold" },

@@ -1,6 +1,5 @@
-import { Fragment } from "prosemirror-model";
-import { isBlank, textblock } from "../places.js";
-import { schema } from "../schema.js";
+import { Fragment, type Schema } from "prosemirror-model";
+import { isBlank } from "../places.js";
 import { blankCell, covers, filled, type Grid, isBlankCell, placesOf, type Slot } from "./grid.js";
 
 export type Axis = "row" | "col";
@@ -14,10 +13,10 @@ export interface Lines {
 
 const SPANS = { row: "rowspan", col: "colspan" } as const;
 
-const resized = (grid: Grid, { axis, at, count }: Lines): Pick<Grid, "rows" | "width"> => {
-  if (axis === "col") return { rows: grid.rows, width: grid.width + count };
-  const come = Array.from({ length: count }, () => schema.node("row"));
-  return { rows: grid.rows.toSpliced(at, Math.max(0, -count), ...come), width: grid.width };
+const resized = (grid: Grid, { axis, at, count }: Lines): Omit<Grid, "slots"> => {
+  if (axis === "col") return { schema: grid.schema, rows: grid.rows, width: grid.width + count };
+  const come = Array.from({ length: count }, () => grid.schema.node("row"));
+  return { schema: grid.schema, rows: grid.rows.toSpliced(at, Math.max(0, -count), ...come), width: grid.width };
 };
 
 const pushed = (slot: Slot, { axis, at, count }: Lines): Slot => {
@@ -61,16 +60,16 @@ export const slotsIn = ({ slots }: Grid, area: Area): Slot[] =>
   slots.filter((slot) => slot.row < area.row + area.rowspan && area.row < slot.row + slot.rowspan && slot.col < area.col + area.colspan && area.col < slot.col + slot.colspan);
 
 /** The texts of some cells in one. */
-export const textsOf = (slots: readonly Pick<Slot, "node">[]): Fragment => {
+export const textsOf = (slots: readonly Pick<Slot, "node">[], schema: Schema): Fragment => {
   const texts = slots.filter(({ node }) => !isBlankCell(node)).flatMap(({ node }) => node.children.filter((block) => !isBlank(block)));
-  return Fragment.from(texts.length === 0 ? [textblock({}, [])] : texts);
+  return Fragment.from(texts.length === 0 ? [schema.node("textblock")] : texts);
 };
 
 /** Makes the cells of an area one, which is the first of them and has the texts of all. */
 export const merged = (grid: Grid, area: Area): Grid => {
   const [first, ...more] = slotsIn(grid, area).toSorted((one, other) => one.row - other.row || one.col - other.col);
   if (first === undefined) return grid;
-  const node = more.every((slot) => isBlankCell(slot.node)) ? first.node : first.node.copy(textsOf([first, ...more]));
+  const node = more.every((slot) => isBlankCell(slot.node)) ? first.node : first.node.copy(textsOf([first, ...more], grid.schema));
   return { ...grid, slots: [...grid.slots.filter((slot) => slot !== first && !more.includes(slot)), { ...first, ...area, node }] };
 };
 
@@ -79,6 +78,6 @@ export const unmerged = (grid: Grid, cell: Area): Grid => ({
   ...grid,
   slots: [
     ...grid.slots.map((slot) => (covers(slot, cell) ? { ...slot, rowspan: 1, colspan: 1 } : slot)),
-    ...placesOf(cell).slice(1).map((place) => ({ ...place, node: blankCell(), rowspan: 1, colspan: 1 })),
+    ...placesOf(cell).slice(1).map((place) => ({ ...place, node: blankCell(grid.schema), rowspan: 1, colspan: 1 })),
   ],
 });

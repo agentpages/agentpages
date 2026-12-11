@@ -32,7 +32,8 @@ const nested = (name: string, child: Y.XmlElement | Y.XmlText): Y.XmlElement => 
 };
 
 test.each<[string, (fragment: Y.XmlFragment, yjs: Y.Doc) => void]>([
-  ["a block of no known type", pushing(() => element("table"))],
+  ["a block of no known type", pushing(() => element("widget"))],
+  ["a table without a row", pushing(() => nested("table", element("cell")))],
   ["a document in a document", pushing(() => element("doc"))],
   ["a text as a block", pushing(() => element("text"))],
   ["the name of an object's own field", pushing(() => element("constructor"))],

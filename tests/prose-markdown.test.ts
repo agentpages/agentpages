@@ -75,7 +75,6 @@ test.each<[string, string[], string]>([
   ["**![a](https://a.io)**", ["![a](https://a.io):bold"], "![a](https://a.io)"],
   ["<u>", ["<u>"], "<u>"],
   ["<div>\n\na", ["<div>", "a"], "<div>"],
-  ["| a | b |\n|---|---|\n| 1 | 2 |", ["| a | b ||| - | - ||| 1 | 2 |"], "| a | b | | - | - | | 1 | 2 |"],
   [":::pending[x]\n:::", [":::pending[x]|:::"], ":::pending[x] :::"],
   ["a <!X <br> b", ["a <!X <br> b"], "<!X <br>"],
   ["- a\n\n  <div>", ["- a", "  <div>"], "<div>"],

@@ -1,5 +1,6 @@
-import { type BlockName, type MarkName, schema as base } from "@agentpages/prose";
+import { type BlockName, type MarkName, schema as base, type TablePart } from "@agentpages/prose";
 import { type Attrs, type DOMOutputSpec, type MarkSpec, type Node, type NodeSpec, Schema } from "prosemirror-model";
+import { TABLE_SHOWN } from "../tables/schema.js";
 import { attrsOf, depthOf, isFootnote, isKind, isToggle } from "./blocks.js";
 
 /** What every block says in the DOM: the id it is addressed by, and all that another editor needs to read it back. */
@@ -42,19 +43,22 @@ const textOf = (block: Node): DOMOutputSpec => {
   return tag === undefined ? itemOf(block) : [tag, attrs, 0];
 };
 
-const SHOWN: Record<BlockName, Pick<NodeSpec, "toDOM" | "defining">> = {
+const SHOWN: Record<Exclude<BlockName, "table">, Pick<NodeSpec, "toDOM" | "defining">> = {
   textblock: { defining: true, toDOM: textOf },
   divider: { toDOM: (block) => ["hr", placeOf(block)] },
   contents: { toDOM: (block) => ["nav", { ...placeOf(block), "data-kind": "contents", "aria-label": "Table of contents" }] },
   pending: { toDOM: (block) => ["div", { ...placeOf(block), "data-kind": "pending", "data-intent": attrsOf(block).intent }, String(block.attrs.intent)] },
 };
 
-const NODES: Record<BlockName | "doc" | "text", NodeSpec> = {
+const NODES: Record<BlockName | TablePart | "doc" | "text", NodeSpec> = {
   doc: { content: "block+" },
   textblock: { ...base.nodes.textblock.spec, ...SHOWN.textblock },
   divider: { ...base.nodes.divider.spec, ...SHOWN.divider },
   contents: { ...base.nodes.contents.spec, ...SHOWN.contents },
   pending: { ...base.nodes.pending.spec, ...SHOWN.pending },
+  table: { ...base.nodes.table.spec, ...TABLE_SHOWN.table },
+  row: { ...base.nodes.row.spec, ...TABLE_SHOWN.row },
+  cell: { ...base.nodes.cell.spec, ...TABLE_SHOWN.cell },
   text: base.nodes.text.spec,
 };
 
@@ -71,4 +75,4 @@ const MARKS: Record<MarkName, MarkSpec> = {
 };
 
 /** The schema of `@agentpages/prose`, as the editor shows it. A document to type in has a block to type in. */
-export const schema: Schema<BlockName | "doc" | "text", MarkName> = new Schema({ nodes: NODES, marks: MARKS });
+export const schema: Schema<BlockName | TablePart | "doc" | "text", MarkName> = new Schema({ nodes: NODES, marks: MARKS });

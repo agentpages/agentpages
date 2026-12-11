@@ -15,6 +15,8 @@ export type IconName =
   | "open"
   | "ordered"
   | "pen"
+  | "table"
+  | "plus"
   | "quote"
   | "toggle"
   | "trash"
@@ -38,6 +40,8 @@ export const ICONS: Readonly<Record<IconName, string>> = {
   link: "M8.5 11.5l3-3M9 6l1.5-1.5a3.2 3.2 0 0 1 4.5 4.5L13.5 10.5M11 14l-1.5 1.5A3.2 3.2 0 0 1 5 11l1.5-1.5",
   open: "M8 5H5v10h10v-3M11 4h5v5M16 4l-7 7",
   ordered: "M9 5h8M9 10h8M9 15h8M3 4l1.5-.8V8M3 12.4c.3-1.2 2.4-1 2.2.3C5 13.700 3 14.600 3 16h2.400",
+  plus: "M10 4v12M4 10h12",
+  table: "M3 4h14v12H3zM3 8h14M3 12h14M8 4v12",
   pen: "M4 16l.7-3.300L13 4.400l2.600 2.600-8.300 8.300z",
   quote: "M4 4v12M8 6h9M8 10h9M8 14h6",
   toggle: "M4 7l3 3-3 3zM10 6h7M10 10h7M10 14h5",

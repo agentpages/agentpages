@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { defineConfig, type Rolldown, type UserConfig } from "tsdown";
 import base from "../../tsdown.config.ts";
 
-const styles = ["view", "menus"].map((name) => readFileSync(new URL(`browser/${name}.css`, import.meta.url), "utf8")).join("\n");
+const styles = ["view", "menus", "tables"].map((name) => readFileSync(new URL(`browser/${name}.css`, import.meta.url), "utf8")).join("\n");
 
 const page = (script: string): string => `<!doctype html>
 <html lang="en">
