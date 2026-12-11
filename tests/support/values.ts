@@ -2,9 +2,6 @@ import * as fc from "fast-check";
 import { isObject, type JsonObject } from "./json.ts";
 import { RULES, type RuleName } from "./rules.ts";
 
-/** An open object carries other fields, as a tree node does. A loose one ignores them, and a closed one is refused for them. */
-export type Openness = "open" | "loose" | "closed";
-
 /** What the spec allows in one place, written without the package under test. */
 export interface Shape {
   kind: string;
@@ -13,8 +10,8 @@ export interface Shape {
   fields: Field[];
   item?: Shape;
   options?: Shape[];
-  /** What the object makes of fields the spec does not name. */
-  openness?: Openness;
+  /** Whether the object is refused for fields the spec does not name, where others ignore them. */
+  closed?: boolean;
 }
 
 export interface Field {
@@ -97,23 +94,14 @@ const known = (fields: Field[]): fc.Arbitrary<JsonObject> =>
     noNullPrototype: true,
   });
 
-const extras: fc.Arbitrary<JsonObject> = fc.dictionary(validKey(anyKey), fc.jsonValue(), {
-  maxKeys: 2,
-  noNullPrototype: true,
-});
-
-const merged = ([extra, named]: [JsonObject, JsonObject]): JsonObject => ({ ...extra, ...named });
-
-const withExtras = (fields: Field[]): fc.Arbitrary<JsonObject> => fc.tuple(extras, known(fields)).map(merged);
-
 const hasOnly = (value: JsonObject, fields: Field[]): boolean => Object.keys(value).every((name) => fields.some((field) => field.name === name));
 
-export const object = (fields: Field[], openness: Openness = "loose"): Shape => ({
+export const object = (fields: Field[], closed = false): Shape => ({
   kind: "object",
-  accepts: (value) => isObject(value) && fields.every((field) => hasField(value, field)) && (openness !== "closed" || hasOnly(value, fields)),
-  valid: openness === "open" ? withExtras(fields) : known(fields),
+  accepts: (value) => isObject(value) && fields.every((field) => hasField(value, field)) && (!closed || hasOnly(value, fields)),
+  valid: known(fields),
   fields,
-  openness,
+  closed,
 });
 
 export const union = (options: Shape[]): Shape => ({

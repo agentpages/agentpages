@@ -244,7 +244,7 @@ test("[STATE-21] a host sends no commit to a view before it is initialized, and 
 });
 
 const NOT_LIVE: [string, Capability][] = [
-  ["liveChanges is false", { ...CAPABILITY, state: { maxDocumentBytes: 1024, maxOpsPerCommit: 10, maxTreeDepth: 4, liveChanges: false, maxUpdateBytes: 256, maxLiveBytes: 4096, models: [] } }],
+  ["liveChanges is false", { ...CAPABILITY, state: { maxDocumentBytes: 1024, maxOpsPerCommit: 10, liveChanges: false, maxUpdateBytes: 256, maxLiveBytes: 4096, models: [] } }],
   ["it has no state", { version: CAPABILITY.version, limits: CAPABILITY.limits }],
 ];
 

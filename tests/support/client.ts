@@ -16,7 +16,7 @@ import { type FakeHost, fakeHost, type Heard } from "./fake-host.ts";
 import { uuid } from "./store.ts";
 
 export const FEATURES: Required<Pick<HostCapability, "state" | "identity" | "files">> = {
-  state: { maxDocumentBytes: 1024, maxOpsPerCommit: 10, maxTreeDepth: 8, liveChanges: true, maxUpdateBytes: 256, maxLiveBytes: 4096, models: [] },
+  state: { maxDocumentBytes: 1024, maxOpsPerCommit: 10, liveChanges: true, maxUpdateBytes: 256, maxLiveBytes: 4096, models: [] },
   identity: {},
   files: { maxFileBytes: 1024 },
 };

@@ -188,7 +188,7 @@ test("[TYPES-12] a collection that stops being live is named", async () => {
   const target = await withTexts();
   const answer = await call(target, ["types_publish", { ...declaring("deck", 9), baseVersion: 1, collections: { texts: { schema: {} } } }]);
 
-  expect(failureOf(answer)).toMatchObject({ error: "InvalidParams", message: "The collection texts cannot stop or start being a tree or live." });
+  expect(failureOf(answer)).toMatchObject({ error: "InvalidParams", message: "The collection texts cannot stop or start being live, or change its model." });
 });
 
 test("[REL-27] a live document whose model the Store no longer has, or whose bytes the storage damaged, is an Internal error", async () => {

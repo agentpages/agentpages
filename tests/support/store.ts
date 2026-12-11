@@ -28,7 +28,7 @@ export const ADVERTISED: StoreConfig["capability"] = {
     maxThreadEntries: 3,
     maxRequestBytes: 16_777_216,
   },
-  state: { maxDocumentBytes: 1024, maxUpdateBytes: 256, maxLiveBytes: 4096, maxOpsPerCommit: 10, maxTreeDepth: 4, liveChanges: true, models: [LETTERS] },
+  state: { maxDocumentBytes: 1024, maxUpdateBytes: 256, maxLiveBytes: 4096, maxOpsPerCommit: 10, liveChanges: true, models: [LETTERS] },
   identity: {},
   files: { maxFileBytes: 1024 },
 };
@@ -267,15 +267,6 @@ export const pageOfType = (collections: object): [string, unknown][] => [
 
 /** `PAGE` as a page of a type that declares tasks of any shape. */
 export const TYPED_PAGE: [string, unknown][] = pageOfType({ tasks: { schema: {} } });
-
-/** `PAGE` as a page of a type whose tasks are a tree and whose labels are not. */
-export const TREE_PAGE: [string, unknown][] = pageOfType({ tasks: { schema: {}, tree: true }, labels: { schema: {} } });
-
-/** A put of a task under a parent, or as a root. */
-export const node = (id: string, parent: string | null): Record<string, unknown> => put(id, { parent, index: "a" });
-
-/** A delete of a task. */
-export const remove = (id: string): Record<string, unknown> => ({ op: "delete", collection: "tasks", id });
 
 /** Tool calls of alice, one after the other. */
 export const callEach = (target: World, requests: [string, unknown][]): Promise<unknown> =>

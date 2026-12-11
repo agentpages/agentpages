@@ -6,8 +6,6 @@ export const UUID_PATTERN: RegExp = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-
 export const TIMESTAMP_PATTERN: RegExp =
   /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d\.\d{3}Z$/u;
 
-export const TREE_INDEX_PATTERN: RegExp = /^[0-9A-Za-z]*[1-9A-Za-z]$/u;
-
 /** `title`, `name` and `mimeType`: 1 to 255 characters, counted as Unicode code points. */
 export const NAME_PATTERN: RegExp = /^[\s\S]{1,255}$/u;
 

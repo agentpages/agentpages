@@ -24,10 +24,10 @@ What each word means in the spec, the code and everything we write. A word has o
 
 | Word | In code | Meaning |
 |---|---|---|
-| **Page** | `Page`, `PageInfo`, `PageContent` | Something an agent published, identified by a `pageId`. Its content is either its own HTML or a type. |
+| **Page** | `Page`, `PageInfo`, `PageContent`, `NewContent` | Something an agent published, identified by a `pageId`. Its content is either its own HTML or a type. |
 | **Version** | | An immutable snapshot of a page's content, numbered from 1. Agents publish versions. State has none: it changes by commits. |
 | **Type** | `Type`, `TypeInfo`, `TypeContent` | A published editor plus the schemas of the data it edits. Many pages share one. Not a TypeScript type. |
-| **Prose document** | | What a person writes, such as a plan or a report: a page of the type that `@agentpages/doc` publishes. People and agents call it "a document", and so do texts for them. In the spec and the code a document is the next section's, and a prose document is made of many. |
+| **Prose document** | `DocOp`, `DocTarget`, `DocContent`, `DocView` | What a person writes, such as a plan or a report: a page of the type that `@agentpages/doc` publishes. People and agents call it "a document", and so do texts for them. In the spec and the code a document is the next section's, and the text of a prose document is one that is live. The types are what an agent asks to be changed or shown. |
 | **Access** | | Who may open a page besides its owner: nobody (`private`), or anyone with its link, to read or also to write. |
 | **Link** | | A page's `url`, which carries a secret. It stops working when the page becomes private. Not a `StoreLink`, which is how a host calls its Store. |
 | **Render** | `RenderInput`, `RenderResult`, `Target`, `Place`, `Diagnostic` | A picture of a page that the Store takes for an agent, with the problems it found. |
@@ -37,15 +37,16 @@ What each word means in the spec, the code and everything we write. A word has o
 | Word | In code | Meaning |
 |---|---|---|
 | **State** | `State` | The documents of a page. They outlive its versions. Files and threads are not state. |
-| **Document** | `Document` | One JSON object of a page's state, with an id in a collection. Not what a person writes: that is a prose document. |
+| **Document** | `Document` | One JSON object of a page's state, or the content of a live one, with an id in a collection. Not what a person writes: that is a prose document. |
 | **Collection** | | A named set of documents of one page. A type says what the documents of each hold. |
-| **Tree** | `TreeNode` | A collection whose documents have a place: a parent, and an order among its children. |
+| **Live document** | `LiveDocument` | A document that several people change at once: what each sends is merged. |
+| **Live model** | `LiveModel` | What the bytes of a live document mean. `prose` is the one for text. |
 | **Scope** | `Scope` | Whose documents they are: `page`, shared by every viewer of the page, or `viewer`, private to one. |
-| **Op** | `Op` | What someone asks to be done to one document: put it or delete it. |
+| **Op** | `Op` | What someone asks to be done to one document: put it, delete it, merge into it or restore it. |
 | **Commit** | `Commit`, `Committed` | A list of ops, applied all or none, and kept as one entry of a log. |
 | **Change** | `Change` | What a commit did to one document. One op can cause none, or several. |
 | **Log** | | The commits of one scope in order, each with its `seq`. Not the log of requests. |
-| **Revision** | | How often one document has changed. A version counts for a page, and a `seq` for a log. |
+| **Revision** | `Revision` | How often one document has changed, and the one of a live document that a change made. A version counts for a page, and a `seq` for a log. |
 | **Heads** | `Heads` | The numbers that tell a host whether a page changed since it last looked. |
 
 ## Files and comments

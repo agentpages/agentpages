@@ -1,3 +1,4 @@
+import { LETTERS } from "@agentpages/conformance";
 import { type Answer, METHOD_NOT_FOUND, PROTOCOL_VERSION, TOOL_SCHEMAS } from "@agentpages/protocol";
 import { expect, test } from "vitest";
 import { rowsOfDeleted, savedRows } from "./support/results.ts";
@@ -98,7 +99,7 @@ test("[REL-30] a repeat with the same params gets its first result before the li
   const roomy = world();
   const requests: [string, unknown][] = [published(0), committed(2, [put("a", { title: "Quarterly plan" })])];
   const first = await inTurn(requests, (request) => call(roomy, request));
-  const capability = { limits: { ...limits, maxHtmlBytes: 5 }, state: { maxDocumentBytes: 5, maxOpsPerCommit: 10, maxTreeDepth: 4, liveChanges: true, maxUpdateBytes: 256, maxLiveBytes: 4096, models: [] } };
+  const capability = { limits: { ...limits, maxHtmlBytes: 5 }, state: { maxDocumentBytes: 5, maxOpsPerCommit: 10, liveChanges: true, maxUpdateBytes: 256, maxLiveBytes: 4096, models: [] } };
   const strict = world({ ports: { storage: roomy.storage }, config: { capability } });
   const repeated = await inTurn(requests, (request) => call(strict, request));
   const others = [await call(strict, published(1)), await call(strict, committed(3, [put("b", { title: "Quarterly plan" })]))];
@@ -201,8 +202,8 @@ const second = (typeId: string, tasks: object): [string, unknown] => [
 
 test("[TYPES-12] each type keeps to its own collections", async () => {
   const target = world();
-  await call(target, declared("deck", { schema: {}, tree: true })).then(() => call(target, declared("board", { schema: {} })));
-  const answers = [await call(target, second("deck", { schema: {} })), await call(target, second("deck", { schema: {}, tree: true }))];
+  await call(target, declared("deck", { live: LETTERS })).then(() => call(target, declared("board", { schema: {} })));
+  const answers = [await call(target, second("deck", { schema: {} })), await call(target, second("board", { schema: {} }))];
 
   expect(answers.map((answer) => errorOf(answer))).toStrictEqual(["InvalidParams", undefined]);
 });

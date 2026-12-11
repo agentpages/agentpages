@@ -1,4 +1,4 @@
-import { type Problem, type Scope, TOOL_SCHEMAS, type TypeInfo, TreeNodeSchema, TypeInfoSchema, validate } from "@agentpages/protocol";
+import { type Problem, type Scope, TOOL_SCHEMAS, type TypeInfo, TypeInfoSchema } from "@agentpages/protocol";
 import type { Reader } from "@agentpages/storage";
 import { currentContent, type Page } from "../pages/records.js";
 import { parsed } from "../pipeline/index.js";
@@ -43,33 +43,16 @@ export interface Fitting {
 export interface Typed {
   /** The first op it does not allow. */
   wrong: Problem | undefined;
-  /** Its collections that are trees. */
-  trees: ReadonlySet<string>;
   /** The model of each of its live collections. */
   models: ReadonlyMap<string, string>;
 }
 
 const ANYTHING: CompiledSchema = { check: () => [] };
 
-/** A page of html, and a viewer's own scope, hold whatever is put there, with no trees and nothing live. */
-const untyped = (ops: StoreOp[]): Typed => ({ wrong: firstMisfit(ops, () => ANYTHING), trees: new Set(), models: new Map() });
-
-/** Section 4.2 of the spec: the data of a tree document carries its position. */
-const asNode = (schema: CompiledSchema): CompiledSchema => ({
-  check: (data) => {
-    const node = validate(TreeNodeSchema, data);
-    return [...schema.check(data), ...(node.ok ? [] : node.issues)];
-  },
-});
+/** A page of html, and a viewer's own scope, hold whatever is put there, and nothing live. */
+const untyped = (ops: StoreOp[]): Typed => ({ wrong: firstMisfit(ops, () => ANYTHING), models: new Map() });
 
 type Collections = TypeInfo["collections"];
-
-const treesIn = (collections: Collections): Set<string> =>
-  new Set(
-    Object.entries(collections)
-      .filter(([, collection]) => "tree" in collection)
-      .map(([name]) => name),
-  );
 
 const modelsIn = (collections: Collections): Map<string, string> =>
   new Map(Object.entries(collections).flatMap(([name, collection]): [string, string][] => ("live" in collection ? [[name, collection.live]] : [])));
@@ -84,9 +67,8 @@ export const liveModels = async (tx: Reader, page: Page): Promise<ReadonlyMap<st
 /**
  * Section 6 of the spec: the first op that the type version the page names now does not allow, because the type does
  * not declare its collection, the collection is live and the op is not, or the other way round, or its data does not
- * match the schema or is no tree node in a collection that is a tree. A collection is a tree, or live, in every
- * version of its type, so it is one even while the version of the page leaves it out. Only the schemas of the
- * collections that the puts name are compiled.
+ * match the schema. A collection is live in every version of its type, so it is so even while the version of the page
+ * leaves it out. Only the schemas of the collections that the puts name are compiled.
  */
 export const misfit = async (tx: Reader, { page, scope, ops, checks }: Fitting): Promise<Typed> => {
   if (scope === "viewer") return untyped(ops);
@@ -95,13 +77,11 @@ export const misfit = async (tx: Reader, { page, scope, ops, checks }: Fitting):
   const [named, every] = await tx.getMany([typeVersionKey(content), declaredKey(content.typeId)]);
   const { typeId, version, collections } = parsed(TOOL_SCHEMAS.types_get.result, named);
   const ever = parsed(TypeInfoSchema, every).collections;
-  const trees = treesIn(ever);
   const declared = new Map(Object.entries(collections));
   const wrong = firstMisfit(ops, (collection) => {
     const found = declared.get(collection);
     if (found === undefined || "live" in found) return found && "live";
-    const check = checks.of({ typeId, version, collection }, found.schema);
-    return trees.has(collection) ? asNode(check) : check;
+    return checks.of({ typeId, version, collection }, found.schema);
   });
-  return { wrong, trees, models: modelsIn(ever) };
+  return { wrong, models: modelsIn(ever) };
 };

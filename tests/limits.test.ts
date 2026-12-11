@@ -90,7 +90,7 @@ test("[STATE-14] a commit is malformed when it has too many ops or two on one do
 
   fc.assert(
     fc.property(ops, limits, (commit, chosen) => {
-      const check = { ops: commit, limits: { ...chosen, maxTreeDepth: 4, liveChanges: true, maxLiveBytes: 4096, models: [] } };
+      const check = { ops: commit, limits: { ...chosen, liveChanges: true, maxLiveBytes: 4096, models: [] } };
 
       expect(commitProblem(check)).toStrictEqual(expectedProblem(commit, chosen));
       expect(commitLimitProblem(check)).toStrictEqual(expectedLimitProblem(commit, chosen));
@@ -101,7 +101,7 @@ test("[STATE-14] a commit is malformed when it has too many ops or two on one do
 
 test("[ERR-3] a commit's problem names the limit it broke", () => {
   const big: Op = { op: "put", collection: "a", id: "x", data: { text: "four" } };
-  const limits = { maxOpsPerCommit: 1, maxDocumentBytes: 14, maxTreeDepth: 4, liveChanges: false, maxUpdateBytes: 256, maxLiveBytes: 4096, models: [] };
+  const limits = { maxOpsPerCommit: 1, maxDocumentBytes: 14, liveChanges: false, maxUpdateBytes: 256, maxLiveBytes: 4096, models: [] };
 
   expect(commitProblem({ ops: [big, big], limits })?.message).toContain("maxOpsPerCommit 1");
   expect(commitLimitProblem({ ops: [big], limits })?.message).toContain("maxDocumentBytes 14");

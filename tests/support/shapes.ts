@@ -1,13 +1,12 @@
 import { parseSync, type TSSignature, type TSType, type TSTypeReference } from "oxc-parser";
 import { RULES, type RuleName } from "./rules.ts";
-import { ANYTHING, array, type Bounds, type Field, format, literal, object, type Openness, record, type Shape, simple, union } from "./values.ts";
+import { ANYTHING, array, type Bounds, type Field, format, literal, object, record, type Shape, simple, union } from "./values.ts";
 import { numberIn, typeBlocks } from "./spec.ts";
 
 /** Section 2.1 of the spec: the rule a field follows, by its name. Every number is a count unless named here. */
 const FIELD_RULES: Record<string, RuleName> = {
   collection: "id",
   id: "id",
-  parent: "id",
   typeId: "id",
   fileId: "id",
   threadId: "id",
@@ -30,7 +29,6 @@ const FIELD_RULES: Record<string, RuleName> = {
   state: "base64",
   limit: "limit",
   cursor: "cursor",
-  index: "treeIndex",
   "Capability.version": "version",
 };
 
@@ -118,15 +116,10 @@ const fieldOf = (member: TSSignature, parent: string): Field[] => {
   return [{ name, optional: member.optional, shape: ruled(shape, rule) }];
 };
 
-const opennessOf = (members: TSSignature[], parent: string): Openness => {
-  if (CLOSED.has(parent)) return "closed";
-  return members.some((member) => member.type === "TSIndexSignature") ? "open" : "loose";
-};
-
 const objectOf = (members: TSSignature[], parent: string): Shape =>
   object(
     members.flatMap((member) => fieldOf(member, parent)),
-    opennessOf(members, parent),
+    CLOSED.has(parent),
   );
 
 const literalValue = (node: TSType | undefined): unknown =>

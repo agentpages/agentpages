@@ -42,8 +42,8 @@ const invalidCollection = ({ collections }: TypesPublishParams, deps: Deps): Pro
 const declaredBy = async ({ params, target }: Publishing, tx: Tx): Promise<Collections> =>
   target === null ? {} : parsed(TypeInfoSchema, await tx.get(declaredKey(params.typeId))).collections;
 
-/** What a collection is in every version of a type that declares it: a tree, live under one model, or neither. */
-const kindOf = (collection: Collection): string => ("live" in collection ? `live ${collection.live}` : String("tree" in collection));
+/** The model a collection is live under in every version of a type that declares it, if any. */
+const kindOf = (collection: Collection): string | undefined => ("live" in collection ? collection.live : undefined);
 
 const changedKind = (declared: Collections, published: Collections): string | undefined =>
   Object.entries(declared)
@@ -58,7 +58,7 @@ const refusal = ({ params, target }: Publishing, declared: Collections): Outcome
   const current = target?.info.version ?? 0;
   const changed = changedKind(declared, params.collections);
   if (changed !== undefined) {
-    return refuse({ error: "InvalidParams", message: `The collection ${changed} cannot stop or start being a tree or live.` });
+    return refuse({ error: "InvalidParams", message: `The collection ${changed} cannot stop or start being live, or change its model.` });
   }
   return params.baseVersion === current
     ? undefined

@@ -23,7 +23,7 @@ const HAS_BYTES = new Set(["files_put", "state_commit"]);
 
 const exact = TOOL_NAMES.filter((tool) => !HAS_ID_KEYED_MAPS.has(tool) && !HAS_BYTES.has(tool));
 
-const standalone = ["TreeNode", "TypeInfo", "LogRecord", "Capability", "agentpages/state/committed params"];
+const standalone = ["TypeInfo", "LogRecord", "Capability", "agentpages/state/committed params"];
 
 test("[PKG-1] every method, notification, tool and host operation of the spec has a schema", () => {
   const exchanges = [...methodRows, ...toolRows, ...methodToolRows, ...hostRows].flatMap((row) => [

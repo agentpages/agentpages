@@ -25,7 +25,6 @@ const hostEntries = {
       maxUpdateBytes: CountSchema,
       maxLiveBytes: CountSchema,
       maxOpsPerCommit: CountSchema,
-      maxTreeDepth: CountSchema,
       liveChanges: v.boolean(),
       models: v.array(v.string()),
     }),
