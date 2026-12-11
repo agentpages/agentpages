@@ -17,9 +17,10 @@ const bytesOf = async ({ agent }: DocWorld, id: string): Promise<Uint8Array> => 
   return fromBase64(typeof got === "object" && got !== null && "blob" in got ? String(got.blob) : "");
 };
 
-/** Paragraphs of Word that no export of ours writes: code in a monospace font, a rule, a box to tick, a page break with a line under it. */
+/** Paragraphs of Word that no export of ours writes: code in a monospace font, words in red and in black, a rule, a box to tick, a page break with a line under it. */
 const WRITTEN_IN_WORD = [
   '<w:p><w:r><w:rPr><w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/></w:rPr><w:t>let x = 1;</w:t></w:r></w:p>',
+  '<w:p><w:r><w:rPr><w:color w:val="FF0000"/></w:rPr><w:t>Urgent</w:t></w:r><w:r><w:rPr><w:color w:val="000000"/></w:rPr><w:t xml:space="preserve"> now</w:t></w:r></w:p>',
   '<w:p><w:r><w:pict><v:rect o:hr="t" style="width:0;height:1.5pt"/></w:pict></w:r></w:p>',
   '<w:p><w:sdt><w:sdtPr><w14:checkbox><w14:checked w14:val="1"/></w14:checkbox></w:sdtPr><w:sdtContent><w:r><w:t>☒</w:t></w:r></w:sdtContent></w:sdt><w:r><w:t xml:space="preserve"> Signed</w:t></w:r></w:p>',
   '<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="6"/></w:pBdr></w:pPr><w:r><w:br w:type="page"/></w:r></w:p>',
@@ -66,7 +67,7 @@ test("[DOC-88] [DOC-89] [FILES-13] [FILES-15] [FILES-17] a tab exported to Word 
 
 test("[DOC-89] highlights, code, dividers and tasks of a Word file come back as themselves, with nothing lost", async () => {
   const doc = await docWorld();
-  const markdown = "Ship <mark color=green>now</mark> with `care`.\n```\nconst a = 1;\nb();\n```\n---\n- [x] Draft\n- [ ] Review";
+  const markdown = "Ship <mark color=green>now</mark> with `care` and <font color=red>haste</font>.\n```\nconst a = 1;\nb();\n```\n---\n- [x] Draft\n- [ ] Review";
   await doc.agent("doc_edit", { opId: op(1), ops: [{ op: "insert", at: { root: true }, side: "end", content: { markdown } }] });
   await doc.agent("pages_export", { opId: op(2), fileId: "word", name: "Kept.docx", format: "docx" });
   const imported = await doc.agent("doc_import", { opId: op(3), fileId: "word", id: "t2" });
@@ -75,7 +76,7 @@ test("[DOC-89] highlights, code, dividers and tasks of a Word file come back as 
   await expect(markdownOf(doc, "t2")).resolves.toBe(await markdownOf(doc, "main"));
 });
 
-test("[DOC-89] code in a monospace font, rules and ticked boxes that Word wrote come back as code, dividers and tasks", async () => {
+test("[DOC-89] code in a monospace font, coloured words, rules and ticked boxes that Word wrote come back as code, colours, dividers and tasks", async () => {
   const doc = await docWorld();
   await doc.agent("doc_edit", { opId: op(1), ops: [{ op: "insert", at: { root: true }, side: "end", content: { markdown: "Start" } }] });
   await doc.agent("pages_export", { opId: op(2), fileId: "word", name: "Start.docx", format: "docx" });
@@ -84,7 +85,7 @@ test("[DOC-89] code in a monospace font, rules and ticked boxes that Word wrote 
   const imported = await doc.agent("doc_import", { opId: op(4), fileId: "edited", id: "t2" });
 
   expect(imported).toMatchObject({ notices: [] });
-  await expect(markdownOf(doc, "t2")).resolves.toBe("Start\n```\nlet x = 1;\n```\n---\n- [x] Signed");
+  await expect(markdownOf(doc, "t2")).resolves.toBe('Start\n```\nlet x = 1;\n```\n<font color="red">Urgent</font> now\n---\n- [x] Signed');
 });
 
 test("[FILES-15] [FILES-17] a format the type does not export, a tab that exists, a missing file and a file that is not Word are refused", async () => {

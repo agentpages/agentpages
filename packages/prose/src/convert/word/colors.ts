@@ -38,3 +38,20 @@ export const WORD_HIGHLIGHTS: Readonly<Record<string, DocColor>> = {
   darkGray: "gray",
   black: "gray",
 };
+
+const BLACK = "000000" as const;
+
+const channelsOf = (hex: string): number[] => [0, 2, 4].map((at) => Number.parseInt(hex.slice(at, at + 2), 16));
+
+const distance = (one: string, other: string): number => {
+  const [mine, theirs] = [channelsOf(one), channelsOf(other)];
+  return mine.map((channel, at) => (channel - (theirs[at] ?? 0)) ** 2).reduce((sum, square) => sum + square, 0);
+};
+
+const textOf = (color: DocColor | typeof BLACK): string => (color === BLACK ? BLACK : COLORS[color].text);
+
+/** The colour of a document nearest to a colour of Word's text, or none when black is nearer. */
+export const nearestColor = (hex: string): DocColor | undefined => {
+  const [nearest] = [BLACK, ...DOC_COLORS].toSorted((one, other) => distance(hex, textOf(one)) - distance(hex, textOf(other)));
+  return nearest === BLACK ? undefined : nearest;
+};
