@@ -267,3 +267,20 @@ figcaption {
   width: 10px;
   cursor: ew-resize;
 }
+
+.exhibit ul,
+.exhibit ol {
+  padding-left: 1.5em;
+}
+
+.exhibit ul {
+  list-style: disc;
+}
+
+.exhibit ol {
+  list-style: decimal;
+}
+
+.exhibit li {
+  display: list-item;
+}

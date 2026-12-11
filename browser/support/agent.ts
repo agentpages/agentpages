@@ -18,6 +18,8 @@ export interface Doc {
   markdown: () => Promise<string>;
   /** The document as an agent reads it, with the lines of ids but not their hashes. */
   text: () => Promise<string>;
+  /** Stores a file of the page as an agent does. */
+  put: (file: { id: string; mimeType: string; bytes: Uint8Array }) => Promise<void>;
   /** Edits the document as an agent does, and returns the lines of what changed. */
   edit: (...ops: unknown[]) => Promise<string>;
 }
@@ -55,6 +57,9 @@ const docAt = (call: Call, { pageId, url }: Pick<Doc, "pageId" | "url">): Doc =>
       await call(TOOL_SCHEMAS.state_commit.result, ["state_commit", { pageId, scope: "page", opId: randomUUID(), ops: [{ op: "merge", ...MAIN_TEXT, update }] }]);
     },
     threads: async () => (await call(TOOL_SCHEMAS.comments_list.result, ["comments_list", { pageId }])).threads,
+    put: async ({ id, mimeType, bytes }) => {
+      await call(TOOL_SCHEMAS.files_put.result, ["files_put", { opId: randomUUID(), pageId, id, name: id, mimeType, blob: Buffer.from(bytes).toString("base64") }]);
+    },
     edit: async (...ops) => (await call(TOOL_SCHEMAS.doc_edit.result, ["doc_edit", { opId: randomUUID(), pageId, ops }])).text,
     text: async () => {
       const { text } = await call(TOOL_SCHEMAS.doc_read.result, ["doc_read", { pageId, view: { kind: "document" } }]);
