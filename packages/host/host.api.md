@@ -32,6 +32,9 @@ export type HostEvent = {
     comments: number;
 } | {
     kind: "unresponsive";
+} | {
+    kind: "link";
+    url: string;
 };
 
 // @public (undocumented)

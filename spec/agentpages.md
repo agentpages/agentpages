@@ -18,6 +18,7 @@ A page is an MCP Apps View. Everything MCP Apps already defines is used unchange
 |---|---|
 | Lifecycle, sandbox, CSP, permissions | `ui/initialize`, `ui/notifications/initialized`, `ui/resource-teardown`, `_meta.ui.csp`, `_meta.ui.permissions` |
 | Model calls from the page | `sampling/createMessage` |
+| Opening a link | `ui/open-link` |
 | Saving a file to the viewer's device | `ui/download-file` |
 | Sending an action to the chat | `ui/message`, `ui/update-model-context` |
 | Checking that a view is alive | `ping` |
@@ -84,6 +85,7 @@ The extension is `io.github.agentpages/agentpages`, following the MCP extension 
 - A host MUST answer a method of an absent feature with JSON-RPC error `-32601`. `[EXT-4]`
 - A view and a host send `protocolVersion` `2026-01-26`. `[EXT-7]`
 - A host sends `ui/resource-teardown` with params `{ reason: string }`. A view ignores `reason`. `[EXT-8]`
+- A host advertises `openLinks` and answers `ui/open-link` with `{}` when its `url` is an absolute `https:`, `http:` or `mailto:` URL with no username and no password, and with `InvalidParams` otherwise. It opens the link as section 8 says. `[EXT-9]`
 
 ## 4. View extension
 
@@ -688,6 +690,9 @@ The sandbox, origin and CSP requirements of MCP Apps apply in full. In addition:
 - `viewer` scope documents MUST NOT be readable by any other viewer or by agents. `[SEC-5]`
 - A type's `html` is as untrusted as any page's and runs under the same sandbox. `[SEC-6]`
 - A host MUST refuse a request made for a viewer unless it comes from the host's own origin. `[SEC-7]`
+- A host opens a link for a view only when the viewer has just clicked or typed, and at most one each time they do. Otherwise it shows the whole address outside the view, for the viewer to open or dismiss, and the view cannot change what is shown. `[SEC-8]`
+- A host opens a link in a new browsing context, with no opener and no referrer. `[SEC-9]`
+- A host MUST NOT let a view's document load outside its sandbox, such as in a tab of its own. `[SEC-10]`
 
 ## 9. Versioning
 

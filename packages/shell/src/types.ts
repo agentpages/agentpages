@@ -41,6 +41,8 @@ export interface ShellPorts {
   id: () => string;
   /** Puts a page on the screen and serves it. `on` hears of it until it is closed or removed. */
   embed: (framed: Framed, on: (event: HostEvent) => void) => Embedded;
+  /** Opens an address in a new tab if the viewer has just clicked or typed. Returns whether it did. */
+  openLink: (url: string) => boolean;
   /** Called with the new screen after every change. */
   show: (screen: Screen) => void;
 }
@@ -84,6 +86,8 @@ export interface Screen {
   notice?: Notice;
   /** The page, from when it opened until it is closed to the viewer. */
   page?: PageScreen;
+  /** The address that the page asked to open without the viewer's doing, for them to open or dismiss. */
+  link?: string;
 }
 
 /** The draft a viewer works on: the next reply in the thread with this id, or with `null` the start of a thread. */
@@ -96,6 +100,8 @@ export interface Shell {
   signOut: () => void;
   /** Says whether the last call of the link reached the Store. */
   reach: (reached: boolean) => void;
+  /** Takes the link that is shown away. */
+  dismissLink: () => void;
   /** Opens the comments, or closes them. */
   toggleComments: () => void;
   /** Sets the text of a draft. */

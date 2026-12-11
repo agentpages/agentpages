@@ -23,6 +23,12 @@ export const mountDocView = async (element: Element, ports: ClientPorts): Promis
     sayItFailed(element);
     return;
   }
-  const { state, capability } = client;
-  mountDocEditor(element, { ...ports, state, limits: { ...capability.state, ...capability.limits }, ids: ports.opId });
+  const { state, capability, openLink } = client;
+  mountDocEditor(element, {
+    ...ports,
+    state,
+    limits: { ...capability.state, ...capability.limits },
+    ids: ports.opId,
+    openLink: (url) => void openLink?.(url),
+  });
 };

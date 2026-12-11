@@ -13,7 +13,8 @@ export type HostEvent =
   | { kind: "version"; version: number }
   | { kind: "closed"; error: "NotFound" | "Forbidden" }
   | { kind: "comments"; comments: number }
-  | { kind: "unresponsive" };
+  | { kind: "unresponsive" }
+  | { kind: "link"; url: string };
 
 export interface Serving {
   /** The link the viewer presented. Sent to the Store, never to the view. */
@@ -25,8 +26,9 @@ export interface Serving {
   link: Link;
   /**
    * `version`: mount the new version. `closed`: close the view. `comments`, which follows the first heads too: list
-   * the threads. `unresponsive`: offer a reload. After `version` or `closed` the host no longer asks the Store for
-   * changes.
+   * the threads. `unresponsive`: offer a reload. `link`: the view asks to open this `https:`, `http:` or `mailto:` URL;
+   * open it only if the viewer has just clicked, and with no opener. After `version` or `closed` the host no longer
+   * asks the Store for changes.
    */
   on: (event: HostEvent) => void;
   /** How long the host waits between two `pages_heads`. Default 1000. */

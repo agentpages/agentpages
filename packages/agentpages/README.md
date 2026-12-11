@@ -40,7 +40,7 @@ Any other host is refused with 403.
 
 ## Security
 
-- **Origins.** A page runs on an origin of its own, `{pageId}.{host}`. A POST for a viewer must come from the main origin.
+- **Origins.** A page runs on an origin of its own, `{pageId}.{host}`. A POST for a viewer must come from the main origin. A view that a browser loads in a tab, by its `Sec-Fetch-Dest`, is refused: there it would have no sandbox.
 - **The session.** The server sets no cookie: a browser sends those to every port of `localhost`. The [shell](../shell/README.md) keeps the session in `localStorage`, which only the main origin reads, and sends it as `Authorization: Session <session>`. Without the header a viewer is anonymous, and a header that is wrong is refused with 401. Another token ends every session and leaves the ids of viewers as they are.
 - **The ticket.** `/open` answers the address of the view, which holds a ticket. The link and the viewer are sealed in it with AES-256-GCM, so the page learns neither. It lasts a minute, for one version of one page, and access is checked again when it is used.
 - **The policy.** A view gets the content security policy MCP Apps builds from its `csp`. A source that is not a plain scheme, host and port is left out, and so is one that covers the deployment.

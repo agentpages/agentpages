@@ -80,6 +80,7 @@ export interface PageScreen extends Pick<PageInfo, "title" | "access"> {
 
 // @public
 interface Screen_2 {
+    link?: string;
     // (undocumented)
     notice?: Notice;
     page?: PageScreen;
@@ -91,6 +92,7 @@ export const SESSION_SCHEME = "Session";
 
 // @public (undocumented)
 export interface Shell {
+    dismissLink: () => void;
     open: () => void;
     reach: (reached: boolean) => void;
     resolve: (threadId: string) => void;
@@ -116,6 +118,7 @@ export interface ShellPorts {
     // (undocumented)
     link: ShellLink;
     now: () => number;
+    openLink: (url: string) => boolean;
     show: (screen: Screen_2) => void;
     url: string;
     wait: (ms: number) => Promise<void>;

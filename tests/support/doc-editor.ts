@@ -7,22 +7,30 @@ import { type Bench, openedBy, read } from "./doc-session.ts";
 
 const NO_RECT = { top: 0, bottom: 0, left: 0, right: 0 };
 
-Object.assign(Range.prototype, { getClientRects: () => [], getBoundingClientRect: () => NO_RECT });
+Object.assign(globalThis.Selection.prototype, { modify: () => {} });
+
+Object.assign(Range.prototype,{ getClientRects: () => [], getBoundingClientRect: () => NO_RECT });
 
 export interface Editor extends Bench {
   element: HTMLElement;
+  /** The links the editor asked to open, in order. */
+  links: string[];
 }
 
 /** An editor that has read nothing yet. */
 export const mounted = (limits: Partial<DocLimits> = {}): Editor => {
   const element = document.createElement("main");
   document.body.append(element);
-  const bench = openedBy((ports) => mountDocEditor(element, ports), limits);
+  const links: string[] = [];
+  const openLink = (url: string): void => {
+    links.push(url);
+  };
+  const bench = openedBy((ports) => mountDocEditor(element, { ...ports, openLink }), limits);
   onTestFinished(() => {
     bench.session.close();
     element.remove();
   });
-  return { ...bench, element };
+  return { ...bench, element, links };
 };
 
 /** The element a person types in. */

@@ -2,12 +2,15 @@ import { type Document, type Schema, type Thread, TOOL_SCHEMAS, validate } from 
 import { randomUUID } from "node:crypto";
 import { agentAt, type Deployment } from "../../tests/support/agent.ts";
 
+/** What a paragraph says. */
+type Said = string | { text: string; link: string };
+
 /** A document that an agent published. */
 export interface Doc {
   pageId: string;
   url: string;
   /** Puts a top-level paragraph. Paragraphs are in the order of their ids. */
-  write: (id: string, text: string) => Promise<void>;
+  write: (id: string, said: Said) => Promise<void>;
   /** Every block, by what it says: `paragraph: text`, and `paragraph: text < parent` for a nested one. */
   read: () => Promise<string[]>;
   documents: () => Promise<Document[]>;
@@ -44,8 +47,8 @@ const docAt = (call: Call, { pageId, url }: Pick<Doc, "pageId" | "url">): Doc =>
     url,
     documents,
     read: async () => outlineOf(await documents()).toSorted(),
-    write: async (id, text) => {
-      const data = { parent: null, index: id, kind: "paragraph", content: [{ text }] };
+    write: async (id, said) => {
+      const data = { parent: null, index: id, kind: "paragraph", content: [typeof said === "string" ? { text: said } : said] };
       const ops = [{ op: "put", collection: "blocks", id, data }];
       await call(TOOL_SCHEMAS.state_commit.result, ["state_commit", { pageId, scope: "page", opId: randomUUID(), ops }]);
     },
@@ -56,7 +59,7 @@ const docAt = (call: Call, { pageId, url }: Pick<Doc, "pageId" | "url">): Doc =>
 /** Publishes documents as the agent of a deployment's user. */
 export interface Agent {
   /** Publishes a document with these paragraphs, by their ids. */
-  publish: (paragraphs?: Record<string, string>) => Promise<Doc>;
+  publish: (paragraphs?: Record<string, Said>) => Promise<Doc>;
 }
 
 export const agentOn = async (deployment: Deployment): Promise<Agent> => {

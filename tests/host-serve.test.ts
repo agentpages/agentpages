@@ -1,4 +1,4 @@
-import { type Answer, EXTENSION_ID, type Port, ID_PATTERN, type JsonRpcMessage, methodNotFound, toJsonRpcError } from "@agentpages/protocol";
+import { type Answer, EXTENSION_ID, failure, type Port, ID_PATTERN, type JsonRpcMessage, methodNotFound, toJsonRpcError } from "@agentpages/protocol";
 import { serve } from "@agentpages/host";
 import { expect, test } from "vitest";
 import { counter, manualTimers } from "./support/bridge.ts";
@@ -39,7 +39,7 @@ const initializedWith = (capability: unknown): JsonRpcMessage => ({
   result: {
     protocolVersion: "2026-01-26",
     hostInfo: { name: "@agentpages/host", version: "0.1" },
-    hostCapabilities: { experimental: { [EXTENSION_ID]: capability } },
+    hostCapabilities: { openLinks: {}, experimental: { [EXTENSION_ID]: capability } },
     hostContext: {},
   },
 });
@@ -113,9 +113,51 @@ test("[EXT-4] a host answers a method its Store does not have with -32601", asyn
 test("[EXT-4] a host passes an MCP Apps request it does not speak to the Store, which decides", async () => {
   const { view, views, store } = subject();
   store.view = () => UNKNOWN;
-  await view.send(request(9, { method: "ui/open-link", params: { url: "https://example.test" } }));
+  await view.send(request(9, { method: "ui/download-file", params: {} }));
   expect(await view.next()).toStrictEqual({ jsonrpc: "2.0", id: 9, error: methodNotFound() });
-  expect(views.map(({ method }) => method)).toStrictEqual(["ui/open-link"]);
+  expect(views.map(({ method }) => method)).toStrictEqual(["ui/download-file"]);
+});
+
+test.each([
+  ["https://example.test/a?b#c", "https://example.test/a?b#c"],
+  ["http://example.test", "http://example.test/"],
+  ["HTTPS://EXAMPLE.test", "https://example.test/"],
+  ["https://exаmple.test/", "https://xn--exmple-4nf.test/"],
+  ["mailto:ann@example.test", "mailto:ann@example.test"],
+])("[EXT-9] a host that is asked to open %s answers {} and reports it, as %s", async (url, href) => {
+  const { view, views, events } = subject();
+  await settle();
+  await view.send(request(9, { method: "ui/open-link", params: { url } }));
+  expect(await view.next()).toStrictEqual({ jsonrpc: "2.0", id: 9, result: {} });
+  expect([events, views]).toStrictEqual([[COUNTED, { kind: "link", url: href }], []]);
+});
+
+test.each([
+  { url: "javascript:alert(1)" },
+  { url: " JavaScript:alert(1)" },
+  { url: "java\nscript:alert(1)" },
+  { url: "data:text/html,<script>alert(1)</script>" },
+  { url: "file:///etc/passwd" },
+  { url: "blob:https://example.test/1" },
+  { url: "vscode://file/etc/passwd" },
+  { url: "/signin" },
+  { url: "//example.test" },
+  { url: "" },
+  { url: "https://" },
+  { url: "https://bank.test@example.test/" },
+  { url: "https://:secret@example.test/" },
+  { url: 7 },
+  { url: null },
+  {},
+  undefined,
+])("[EXT-9] a host refuses to open %j", async (params) => {
+  const { view, views, events } = subject();
+  await settle();
+  await view.send(request(9, { method: "ui/open-link", params }));
+  const message = "url must be an absolute https, http or mailto URL without a username or a password.";
+  const error = toJsonRpcError(failure({ error: "InvalidParams", requestId: "host-2", message }));
+  expect(await view.next()).toStrictEqual({ jsonrpc: "2.0", id: 9, error });
+  expect([events, views]).toStrictEqual([[COUNTED], []]);
 });
 
 test("[RPC-2] a host drops what is not JSON-RPC, and a notification it does not know", async () => {

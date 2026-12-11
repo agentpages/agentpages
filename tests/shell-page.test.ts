@@ -1,15 +1,7 @@
 import type { Answer } from "@agentpages/protocol";
 import { expect, test } from "vitest";
 import { failed, gate, LINK, settle, SHOWN, UNKNOWN } from "./support/host.ts";
-import { type FrameSubject, opened, openedResult, page, rateLimited, result, type ShellSubject, shellSubject, SRC } from "./support/shell.ts";
-
-const entered = async (subject: ShellSubject = shellSubject()): Promise<ShellSubject & { frame: FrameSubject }> => {
-  subject.shell.open();
-  await settle();
-  const [frame] = subject.frames;
-  if (frame === undefined) throw new Error("The shell shows no frame.");
-  return { ...subject, frame };
-};
+import { entered, type FrameSubject, opened, openedResult, page, rateLimited, result, shellSubject, SRC } from "./support/shell.ts";
 
 test("a shell opens the page at its link and shows the version it got", async () => {
   const { opens, frames, screen, shell } = shellSubject();

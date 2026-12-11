@@ -36,6 +36,13 @@ test("[SEC-1] the frame of a page answers its html with the policy of a page, an
   await expect(response.text()).resolves.toBe(HTML);
 });
 
+test.each([["document", 403], ["iframe", 200]])("[SEC-10] a view that a browser asks for as a %s is answered %i", async (destination, status) => {
+  const { server, src } = await shown();
+  const response = await server.app.fetch(new Request(src, { headers: { "sec-fetch-dest": destination } }));
+
+  expect(response.status).toBe(status);
+});
+
 test("[SEC-1] a ticket opens the page it is for, and is nothing at the origin of another page or the main one", async () => {
   const { server, src } = await shown();
   await published(server, { pageId: uuid(2), access: "link-read" });

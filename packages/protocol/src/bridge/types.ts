@@ -21,8 +21,17 @@ export interface InitializeParams {
 export interface InitializeResult {
   protocolVersion: string;
   hostInfo: Implementation;
-  hostCapabilities: { experimental: Record<typeof EXTENSION_ID, HostCapability> };
+  hostCapabilities: {
+    /** Present when the host answers `ui/open-link`. */
+    openLinks?: Empty;
+    experimental: Record<typeof EXTENSION_ID, HostCapability>;
+  };
   hostContext: Empty;
+}
+
+/** The params of `ui/open-link`, which a view sends. */
+export interface OpenLinkParams {
+  url: string;
 }
 
 /** The params of `ui/resource-teardown`, which a host sends. */

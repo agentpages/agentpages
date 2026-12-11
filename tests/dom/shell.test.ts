@@ -17,7 +17,7 @@ test("the shell has one header, one main part, one named aside and one status", 
   await mounted();
   expect([...document.body.children].map(({ tagName }) => tagName)).toStrictEqual(["HEADER", "MAIN", "ASIDE"]);
   expect(find("aside").getAttribute("aria-label")).toBe("Comments");
-  expect([textOf("aside h2"), textOf("main")]).toStrictEqual(["Comments", "Reload"]);
+  expect([textOf("aside h2"), textOf("main > [data-notice]")]).toStrictEqual(["Comments", "Reload"]);
   expect(document.querySelectorAll("[role=status]")).toHaveLength(1);
 });
 

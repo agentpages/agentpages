@@ -117,6 +117,7 @@ export const visit = async ({ server, url }: Publication): Promise<Visit> => {
         const mounted = serve({ link, url, capability, on, version: framed.version }, ports);
         return { close: () => mounted.close(), remove: () => void mounted.close() };
       },
+      openLink: () => false,
       show: (screen) => { screens.push(screen); },
     });
     shell.open();

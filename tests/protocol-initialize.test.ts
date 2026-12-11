@@ -11,7 +11,7 @@ const withoutRender = (capability: unknown): unknown =>
 const initializeResult = (experimental: unknown): JsonObject => ({
   protocolVersion: "2026-01-26",
   hostInfo: { ...HOST_INFO, title: "A host" },
-  hostCapabilities: { experimental, openLinks: {} },
+  hostCapabilities: { experimental, openLinks: {}, logging: {} },
   hostContext: { theme: "dark" },
   more: true,
 });
@@ -24,7 +24,7 @@ test("[VER-1] the result of ui/initialize is read without render and without the
     value: {
       protocolVersion: "2026-01-26",
       hostInfo: HOST_INFO,
-      hostCapabilities: { experimental: { [EXTENSION_ID]: withoutRender(capabilityExample) } },
+      hostCapabilities: { openLinks: {}, experimental: { [EXTENSION_ID]: withoutRender(capabilityExample) } },
       hostContext: {},
     },
   });

@@ -39,6 +39,10 @@ const outcome = await client.state.commit({ scope: "page", ops: [{ op: "put", co
 
 `files.put` and `files.get` take and give a `Uint8Array`. The client turns it into the `blob` of the wire.
 
+## Links
+
+The sandbox of a page lets it open no window. `client.openLink(url)` asks the host to open a web or mail address. Call it when the viewer clicks: a host opens nothing by itself otherwise. It is on the client exactly when the host advertises `openLinks`, and resolves with whether the host took the address.
+
 ## Ports
 
 `connect` takes `ClientPorts`: a `Port` to the host, `Timers`, a clock, a random source, a source of `opId`s and `report`, which takes what the page's code threw. `browserPorts()` makes them for a page in an iframe: it posts to `window.parent`, accepts only messages whose source is that window, and reports with the browser's `reportError`. Nothing else in the package touches the DOM, so a test drives a client with ports of its own.
