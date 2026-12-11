@@ -2,6 +2,7 @@ import type { LiveDocument } from "@agentpages/protocol";
 import * as Y from "yjs";
 import { freshId, type Random } from "../model/ids.js";
 import { quoted } from "../model/text.js";
+import { broughtBy } from "./admit.js";
 import { clientOf, randomFrom } from "./digest.js";
 import { elementsIn, fragmentOf } from "./fold.js";
 import type { Lost } from "./lost.js";
@@ -60,9 +61,14 @@ const identify = (blocks: readonly Y.XmlElement[], naming: Naming): number => {
   return copies.length;
 };
 
+/** Whether a transaction brought a block or an id, the only things that can leave a block without an id of its own. */
+const bringsIds = (transaction: Y.Transaction): boolean =>
+  broughtBy(transaction).some((struct) => struct instanceof Y.Item && (struct.parentSub === "id" || (struct.content instanceof Y.ContentType && struct.parent === fragmentOf(transaction.doc))));
+
 /** Repairs a live document after a merge, and says what was repaired: an id of its own on every block, and lost texts at its end. */
-export const repaired = (yjs: Y.Doc, { document, lost }: { document: LiveDocument; lost: readonly Lost[] }): string[] => {
+export const repaired = (yjs: Y.Doc, { document, lost, transaction }: { document: LiveDocument; lost: readonly Lost[]; transaction: Y.Transaction }): string[] => {
   let given = 0;
+  if (lost.length === 0 && !bringsIds(transaction)) return [];
   writing(yjs, [
     document,
     () => {

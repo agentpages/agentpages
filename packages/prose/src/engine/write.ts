@@ -99,7 +99,8 @@ export const written = (yjs: Y.Doc, [was, now]: [Node, Node]): void => {
     if (added) fragment.insert(at, now.children.slice(at, at + count).map(elementOf));
     at += removed ? 0 : count;
   }
+  const same = new Set(was.children);
   elementsIn(yjs).forEach((element, index) => {
-    blockWritten(element, now.child(index));
+    if (!same.has(now.child(index))) blockWritten(element, now.child(index));
   });
 };

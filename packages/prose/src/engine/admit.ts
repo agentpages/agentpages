@@ -1,7 +1,9 @@
 import type { LiveVerdict } from "@agentpages/protocol";
 import * as Y from "yjs";
 import { STORES } from "./digest.js";
-import { documentIn, fragmentOf, isComplete } from "./fold.js";
+import { blockIn, Unreadable } from "./blocks.js";
+import { fragmentOf, isComplete } from "./fold.js";
+import { FRAGMENT } from "../model/names.js";
 import { type Merged, merged } from "./lost.js";
 
 /**
@@ -53,7 +55,7 @@ export const broughtBy = ({ doc, beforeState, afterState }: Y.Transaction): Stru
       return structs.slice(Y.findIndexSS(structs, beforeState.get(client) ?? 0));
     });
 
-const isBlock = (fragment: Y.XmlFragment, type: unknown): boolean => type instanceof Y.XmlElement && type.parent === fragment;
+const isBlock = (fragment: Y.XmlFragment, type: unknown): type is Y.XmlElement => type instanceof Y.XmlElement && type.parent === fragment;
 
 const holds = (content: Content, kind: typeof Y.XmlElement | typeof Y.XmlText): boolean => content instanceof Y.ContentType && content.type instanceof kind;
 
@@ -77,6 +79,21 @@ const isMisplacedBy = (transaction: Y.Transaction): boolean => {
   return broughtBy(transaction).some((struct) => struct instanceof Y.Item && !struct.deleted && !isPlaced(fragment, struct));
 };
 
+/** The block that an item is in, or is. */
+const blockOf = (fragment: Y.XmlFragment, { parent, content }: Y.Item): unknown => {
+  if (parent === fragment) return content instanceof Y.ContentType ? content.type : undefined;
+  return parent instanceof Y.XmlText ? parent.parent : parent;
+};
+
+/** Reads every block that a transaction brought something into, which is all it can leave unreadable. It changes nothing. */
+const readTouched = (transaction: Y.Transaction): void => {
+  const fragment = fragmentOf(transaction.doc);
+  const stray = [...transaction.doc.share.keys()].find((root) => root !== FRAGMENT);
+  if (stray !== undefined) throw new Unreadable(`A document has no root ${stray}.`);
+  const touched = new Set(broughtBy(transaction).flatMap((struct) => (struct instanceof Y.Item && !struct.deleted ? [blockOf(fragment, struct)] : [])));
+  for (const block of touched) if (isBlock(fragment, block)) blockIn(block).check();
+};
+
 export const malformed = (message: string): LiveVerdict<never> => ({ ok: false, refusal: { error: "InvalidParams", message } });
 
 /** What came of an update, or why it cannot be merged. */
@@ -87,7 +104,7 @@ export const arrived = (yjs: Y.Doc, update: Uint8Array): LiveVerdict<Merged> => 
     const { lost, transaction } = merged(yjs, update);
     if (!isComplete(yjs)) return malformed("The update builds on one that the document does not hold.");
     if (isMisplacedBy(transaction)) return malformed("The update is not one of a document: it puts something where a document has no place for it.");
-    documentIn(yjs);
+    readTouched(transaction);
     return { ok: true, value: { lost, transaction } };
   } catch (error) {
     return malformed(`The update is not one of a document: ${String(error)}`);

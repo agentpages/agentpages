@@ -31,7 +31,7 @@ const wordsOf = (block: Node): string | undefined => {
   const spans = block.children;
   const words = spans.map(({ text = "", marks }) => spanOf(text, marks));
   const all = words.join("");
-  const fits = isApart(spans) && words.every((each) => each !== undefined) && /^[\p{L}].*[^ ]$/u.test(all);
+  const fits = isApart(spans) && words.every((each) => each !== undefined) && /^[\p{L}].*[^ ]$/u.test(all) && !/www\./iu.test(all);
   return fits ? all : undefined;
 };
 

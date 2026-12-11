@@ -31,19 +31,23 @@ export const elementsIn = (yjs: Y.Doc): Y.XmlElement[] => fragmentOf(yjs).toArra
  * The document that Yjs holds, a block for each element. It changes nothing: what cannot be read is an error, and
  * never removed. A merge of two documents can always be read, for every block is valid beside any other.
  */
-export const documentIn = (yjs: Y.Doc): Node => {
-  const doc = schema.node("doc", null, elementsIn(yjs).map(blockIn));
+export const documentIn = (yjs: Y.Doc, read: (element: Y.XmlElement) => Node = blockIn): Node => {
+  const doc = schema.node("doc", null, elementsIn(yjs).map(read));
   const stray = [...yjs.share.keys()].find((root) => root !== FRAGMENT);
   if (stray !== undefined) throw new Unreadable(`A document has no root ${stray}.`);
   doc.check();
   return doc;
 };
 
-/** What is done to a live document from now on. */
+/** What is done to a live document from now on, until it is asked for. */
 export const recorded = (yjs: Y.Doc): ((notices: string[]) => LiveChange | null) => {
   const updates: Uint8Array[] = [];
-  yjs.on("update", (update: Uint8Array) => {
+  const record = (update: Uint8Array): void => {
     updates.push(update);
-  });
-  return (notices) => (updates.length === 0 ? null : { update: Y.mergeUpdates(updates), state: Y.encodeStateAsUpdate(yjs), notices });
+  };
+  yjs.on("update", record);
+  return (notices) => {
+    yjs.off("update", record);
+    return updates.length === 0 ? null : { update: Y.mergeUpdates(updates), state: Y.encodeStateAsUpdate(yjs), notices };
+  };
 };
