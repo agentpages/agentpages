@@ -158,7 +158,7 @@ test("a viewport wider or taller than the Store's limit exceeds it", () => {
 
   fc.assert(
     fc.property(sizes, (chosen) => {
-      const limits = { ...chosen, maxDocumentHeight: 1, settleTimeoutMs: 1 };
+      const limits = { ...chosen, settleTimeoutMs: 1 };
       const problem = viewportProblem({ viewport: chosen, limits });
 
       expect(problem === undefined).toBe(fits(chosen));
@@ -167,7 +167,7 @@ test("a viewport wider or taller than the Store's limit exceeds it", () => {
 });
 
 test("a viewport's problem names both sizes", () => {
-  const limits = { maxWidth: 1920, maxHeight: 1080, maxDocumentHeight: 1, settleTimeoutMs: 1 };
+  const limits = { maxWidth: 1920, maxHeight: 1080, settleTimeoutMs: 1 };
 
   expect(viewportProblem({ viewport: { width: 1921, height: 600 }, limits })).toStrictEqual({
     error: "LimitExceeded",

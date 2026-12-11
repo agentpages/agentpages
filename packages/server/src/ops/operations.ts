@@ -10,9 +10,7 @@ import { type StateMethodHandlers, stateMethods, type StateToolHandlers, stateTo
 import { TYPES_TOOLS } from "../types/operations.js";
 
 /** Tools of later units. `call` answers them with "method not found" until their unit takes them off this list. */
-type ToolNotYet =
-  | "pages_render"
-  | "pages_export";
+type ToolNotYet = "pages_render";
 
 /** Methods of later units, and the requests that go to a view and never to a Store. */
 type MethodNotYet = keyof ViewMethods;

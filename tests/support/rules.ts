@@ -253,6 +253,7 @@ export const RULES = {
   body: sized(0, STATED.bodyTo),
   cursor: stringRule({ accepts: isCursor, valid: fc.string(), extremes: [" ~", "\u001F", "\u007F", "\u00E9"] }),
   count: integerRule(0, MAX_COUNT),
+  side: integerRule(1, MAX_COUNT),
   limit: integerRule(STATED.limitFrom, STATED.limitTo),
 } satisfies Record<string, Rule>;
 

@@ -9,7 +9,6 @@ const FIELD_RULES: Record<string, RuleName> = {
   id: "id",
   parent: "id",
   typeId: "id",
-  fileId: "id",
   threadId: "id",
   format: "id",
   requestId: "id",
@@ -30,6 +29,8 @@ const FIELD_RULES: Record<string, RuleName> = {
   cursor: "cursor",
   index: "treeIndex",
   "Capability.version": "version",
+  "viewport.width": "side",
+  "viewport.height": "side",
 };
 
 /** The keys of these maps are ids. A key of `exports` is also not `pdf`. */
@@ -49,7 +50,6 @@ const UNDECLARED_FIELDS: Record<string, string> = {
   blob: "string",
   baseVersion: "number",
   threadId: "string",
-  fileId: "string",
   format: "string",
 };
 
