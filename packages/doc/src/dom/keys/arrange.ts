@@ -1,0 +1,102 @@
+import { Fragment, type Node } from "prosemirror-model";
+import { type EditorState, NodeSelection, TextSelection, type Transaction } from "prosemirror-state";
+import { attrsOf, blocksOf, depthOf, endOf, type Placed, wholeOf } from "../schema/blocks.js";
+import type { Edit } from "./edits.js";
+
+/** Blocks that follow each other, with what they hold. */
+export interface Run {
+  from: number;
+  to: number;
+  nodes: Node[];
+  /** How deep the least deep is. */
+  depth: number;
+}
+
+/** Where blocks go, and how deep. */
+export interface Destination {
+  pos: number;
+  depth: number;
+}
+
+const runOf = (blocks: readonly Placed[]): Run => ({
+  from: blocks[0]?.pos ?? 0,
+  to: Math.max(0, ...blocks.map(endOf)),
+  nodes: blocks.map(({ node }) => node),
+  depth: Math.min(...blocks.map(({ node }) => depthOf(node))),
+});
+
+/** The selected blocks and what they hold. */
+export const selectedRun = ({ doc, selection: { $from, $to } }: Pick<EditorState, "doc" | "selection">): Run => {
+  const blocks = blocksOf(doc);
+  const first = Math.min($from.index(0), blocks.length - 1);
+  const last = Math.max(first, $to.indexAfter(0) - 1);
+  const ends = Array.from({ length: last - first + 1 }, (_each, at) => first + at + wholeOf(blocks, first + at).length);
+  return runOf(blocks.slice(first, Math.max(...ends)));
+};
+
+const deeper = (node: Node, by: number): Node => (by === 0 ? node : node.type.create({ ...attrsOf(node), depth: depthOf(node) + by }, node.content));
+
+/** Puts blocks somewhere else, with the caret in them where it was. */
+export const relocate = ({ tr: edit, selection }: EditorState, { run, pos, depth }: Destination & { run: Run }): Transaction | undefined => {
+  const { from, to } = run;
+  const isThere = pos === from || pos === to;
+  if ((pos > from && pos < to) || (isThere && depth === run.depth)) return undefined;
+  const start = pos <= from ? pos : pos - (to - from);
+  const nodes = run.nodes.map((node) => deeper(node, depth - run.depth));
+  edit.delete(from, to).insert(start, Fragment.from(nodes));
+  const within = (place: number): number => Math.min(Math.max(place, from), to) - from + start;
+  if (selection instanceof NodeSelection) return edit.setSelection(NodeSelection.create(edit.doc, within(selection.from)));
+  return edit.setSelection(TextSelection.between(edit.doc.resolve(within(selection.anchor)), edit.doc.resolve(within(selection.head))));
+};
+
+const above = (blocks: readonly Placed[], { from, depth }: Run): Destination | undefined => {
+  const before = blocks.findLast(({ node, pos }) => pos < from && depthOf(node) <= depth);
+  return before && { pos: before.pos, depth: depthOf(before.node) };
+};
+
+const below = (blocks: readonly Placed[], { to }: Run): Destination | undefined => {
+  const at = blocks.findIndex(({ pos }) => pos === to);
+  const last = wholeOf(blocks, at).at(-1);
+  return at === -1 || blocks[at] === undefined || last === undefined ? undefined : { pos: endOf(last), depth: depthOf(blocks[at].node) };
+};
+
+/** Moves the selected blocks past the one above or below. */
+export const move =
+  (to: "up" | "down"): Edit =>
+  (state) => {
+    const run = selectedRun(state);
+    const blocks = blocksOf(state.doc);
+    const destination = to === "up" ? above(blocks, run) : below(blocks, run);
+    return destination && relocate(state, { run, ...destination });
+  };
+
+/** Puts a copy of the selected blocks after them. */
+export const duplicate: Edit = (state) => {
+  const { nodes, to } = selectedRun(state);
+  return state.tr.insert(to, nodes.map((node) => node.type.create({ ...attrsOf(node), id: null }, node.content)));
+};
+
+/** Removes the selected blocks. */
+export const removeBlocks: Edit = (state) => {
+  const { from, to } = selectedRun(state);
+  const edit = state.tr.delete(from, to);
+  return edit.setSelection(TextSelection.near(edit.doc.resolve(from)));
+};
+
+const setAll = (state: EditorState, [name, valueOf]: [string, (at: number) => unknown]): Transaction => {
+  const { $from, $to } = state.selection;
+  const texts = blocksOf(state.doc).slice($from.index(0), $to.indexAfter(0)).filter(({ node }) => node.isTextblock);
+  return texts.reduce((edit, ...[{ pos }, at]) => edit.setNodeAttribute(pos, name, valueOf(at)), state.tr);
+};
+
+/** Aligns the selected blocks. */
+export const align =
+  (to: string): Edit =>
+  (state) =>
+    setAll(state, ["align", () => (to === "left" ? null : to)]);
+
+/** Starts the selected list at a number. */
+export const startAt =
+  (number: number): Edit =>
+  (state) =>
+    setAll(state, ["start", (at) => (at === 0 ? number : null)]);

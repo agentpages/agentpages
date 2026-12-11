@@ -70,7 +70,7 @@ test.each<[string, string[]]>([
   ["<s>a</s>", ["strike"]],
   ["<del>a</del>", ["strike"]],
   ["<span style='text-decoration: line-through'>a</span>", ["strike"]],
-  ["<u>a</u>", []],
+  ["<u>a</u>", ["underline"]],
 ])("pasting %s keeps what the document can hold", (html, marks) => {
   const editor = editing(["x", "|"]);
   paste(editor, { html: `<p>${html}</p>` });

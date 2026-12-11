@@ -1,9 +1,12 @@
 import { type BlockName, type MarkName, schema as base } from "@agentpages/prose";
 import { type Attrs, type DOMOutputSpec, type MarkSpec, type Node, type NodeSpec, Schema } from "prosemirror-model";
-import { attrsOf, depthOf, isKind } from "./blocks.js";
+import { attrsOf, depthOf, isFootnote, isKind, isToggle } from "./blocks.js";
 
 /** What every block says in the DOM: the id it is addressed by, and all that another editor needs to read it back. */
-const placeOf = (block: Node): Attrs => ({ "data-block": attrsOf(block).id, "data-depth": depthOf(block) });
+const placeOf = (block: Node): Attrs => {
+  const { id, align = null } = attrsOf(block);
+  return { "data-block": id, "data-depth": depthOf(block), ...(align === null ? {} : { "data-align": align }) };
+};
 
 /** What sets the number of the first item of a list. The style sheet counts on from it. */
 const startOf = (block: Node): Attrs => {
@@ -16,8 +19,14 @@ const boxOf = ({ attrs }: Node): DOMOutputSpec => [
   { class: "checkbox", role: "checkbox", contenteditable: "false", "aria-label": "Done", "aria-checked": String(attrs.checked) },
 ];
 
+const ARROW: DOMOutputSpec = ["span", { class: "arrow", role: "button", contenteditable: "false", "aria-label": "Open or close" }];
+
+const NUMBER: DOMOutputSpec = ["span", { class: "back", role: "link", contenteditable: "false", "aria-label": "Back to the text" }];
+
 const itemOf = (block: Node): DOMOutputSpec => {
   const attrs = { ...placeOf(block), "data-kind": attrsOf(block).kind };
+  if (isToggle(block)) return ["li", attrs, ARROW, ["div", 0]];
+  if (isFootnote(block)) return ["li", attrs, NUMBER, ["div", 0]];
   if (isKind(block, "check")) return ["li", { ...attrs, "data-checked": String(block.attrs.checked) }, boxOf(block), ["div", 0]];
   return ["li", { ...attrs, ...(isKind(block, "ordered") ? startOf(block) : {}) }, 0];
 };
@@ -36,6 +45,7 @@ const textOf = (block: Node): DOMOutputSpec => {
 const SHOWN: Record<BlockName, Pick<NodeSpec, "toDOM" | "defining">> = {
   textblock: { defining: true, toDOM: textOf },
   divider: { toDOM: (block) => ["hr", placeOf(block)] },
+  contents: { toDOM: (block) => ["nav", { ...placeOf(block), "data-kind": "contents", "aria-label": "Table of contents" }] },
   pending: { toDOM: (block) => ["div", { ...placeOf(block), "data-kind": "pending", "data-intent": attrsOf(block).intent }, String(block.attrs.intent)] },
 };
 
@@ -43,16 +53,21 @@ const NODES: Record<BlockName | "doc" | "text", NodeSpec> = {
   doc: { content: "block+" },
   textblock: { ...base.nodes.textblock.spec, ...SHOWN.textblock },
   divider: { ...base.nodes.divider.spec, ...SHOWN.divider },
+  contents: { ...base.nodes.contents.spec, ...SHOWN.contents },
   pending: { ...base.nodes.pending.spec, ...SHOWN.pending },
   text: base.nodes.text.spec,
 };
 
 const MARKS: Record<MarkName, MarkSpec> = {
-  link: { ...base.marks.link.spec, toDOM: ({ attrs }) => ["a", { href: String(attrs.href), title: String(attrs.href), target: "_blank", rel: "noopener noreferrer" }, 0] },
+  link: { ...base.marks.link.spec, toDOM: ({ attrs }) => ["a", { href: String(attrs.href), rel: "noopener noreferrer" }, 0] },
+  underline: { ...base.marks.underline.spec, toDOM: () => ["u", 0] },
+  highlight: { ...base.marks.highlight.spec, toDOM: ({ attrs }) => ["mark", { "data-color": String(attrs.color) }, 0] },
+  color: { ...base.marks.color.spec, toDOM: ({ attrs }) => ["span", { "data-color": String(attrs.color) }, 0] },
   bold: { ...base.marks.bold.spec, toDOM: () => ["strong", 0] },
   italic: { ...base.marks.italic.spec, toDOM: () => ["em", 0] },
   strike: { ...base.marks.strike.spec, toDOM: () => ["s", 0] },
   code: { ...base.marks.code.spec, toDOM: () => ["code", 0] },
+  footnote: { ...base.marks.footnote.spec, toDOM: ({ attrs }) => ["sup", { "data-note": String(attrs.note) }, 0] },
 };
 
 /** The schema of `@agentpages/prose`, as the editor shows it. A document to type in has a block to type in. */

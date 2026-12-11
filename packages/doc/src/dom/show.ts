@@ -3,17 +3,17 @@ import type { EditorView } from "prosemirror-view";
 import type * as Y from "yjs";
 import type { DocStatus } from "../session/types.js";
 import { caretIn, placeCaret } from "./caret.js";
-import { keys } from "./keys/keymap.js";
 import { isForeign, openState } from "./live/live.js";
-import { markdown } from "./rules.js";
+import type { Look } from "./menus/look.js";
+import { type Behavior, pluginsOf } from "./plugins.js";
 import { schema } from "./schema/schema.js";
 import type { StatusLine } from "./status.js";
 
 /** An editor and what it shows. */
-export interface Editor {
+export interface Editor extends Behavior {
   view: EditorView;
   line: StatusLine;
-  random: () => number;
+  look: Look;
   body: Y.XmlFragment | null;
   status: DocStatus;
   /** Whether a person can type. */
@@ -42,7 +42,7 @@ const open = (editor: Editor, body: Y.XmlFragment): void => {
     if (editor.body === body) open(editor, body);
   };
   editor.body = body;
-  view.updateState(openState(body, { random, emptied, plugins: [markdown(), ...keys(), telling] }));
+  view.updateState(openState(body, { random, emptied, plugins: [...pluginsOf(editor, view.state), telling] }));
   view.dispatch(placeCaret(view.state, caret));
 };
 
@@ -53,5 +53,6 @@ export const show = (editor: Editor, { body, status }: Pick<Editor, "body" | "st
   if (body !== null && body !== editor.body) open(editor, body);
   if (editor.typable !== typable) editor.view.setProps({ editable: () => typable });
   editor.typable = typable;
+  if (body !== null) editor.look.show(body, typable);
   tell(editor);
 };

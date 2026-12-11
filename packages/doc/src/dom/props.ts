@@ -2,7 +2,7 @@ import { BODY, MAIN } from "@agentpages/prose";
 import type { Node } from "prosemirror-model";
 import type { EditorState } from "prosemirror-state";
 import type { EditorProps } from "prosemirror-view";
-import { clickBox } from "./checkbox.js";
+import { clickOn } from "./clicks.js";
 import { pasting } from "./paste/paste.js";
 import { depthOf, isParagraph } from "./schema/blocks.js";
 
@@ -20,9 +20,5 @@ const attributesOf = ({ doc }: EditorState): Record<string, string> => ({
 export const PROPS: EditorProps = {
   ...pasting,
   attributes: attributesOf,
-  handleDOMEvents: { click: clickBox },
-  handleKeyDown: ({ dom }, { key }) => {
-    if (key === "Escape") dom.blur();
-    return key === "Escape";
-  },
+  handleDOMEvents: { click: clickOn },
 };

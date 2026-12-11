@@ -1,0 +1,306 @@
+.floating,
+.handle,
+.look-button,
+.drop {
+  position: absolute;
+  z-index: 2;
+}
+
+.floating {
+  max-width: calc(100vw - 16px);
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--raised);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 12%);
+  font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
+  user-select: none;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+.floating button,
+.look-button,
+.handle {
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.floating button:hover,
+.look-button:hover,
+.handle:hover,
+[role="option"][aria-selected="true"] {
+  background: var(--sunken) !important;
+}
+
+.floating :is(button, input):focus-visible,
+.look-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.floating [aria-pressed="true"] {
+  color: var(--accent);
+}
+
+svg {
+  display: block;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.tools > button {
+  display: grid;
+  min-width: 32px;
+  height: 32px;
+  padding: 0 6px;
+  place-items: center;
+}
+
+.tools > button:has(> span + span, > svg + span) {
+  display: flex;
+  max-width: 300px;
+  gap: 8px;
+}
+
+.tools > button > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-style="bold"] {
+  font-weight: 700 !important;
+}
+
+[data-style="italic"] {
+  font-style: italic !important;
+}
+
+[data-style="underline"] {
+  text-decoration: underline !important;
+}
+
+[data-style="strike"] {
+  text-decoration: line-through !important;
+}
+
+[data-style="code"] {
+  font: 12px/1 ui-monospace, Menlo, monospace !important;
+}
+
+.color-button > span {
+  border-bottom: 3px solid var(--text-red);
+  line-height: 1.1;
+}
+
+.swatches {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 4px;
+}
+
+small {
+  width: 5.2em;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.swatches > button {
+  width: 24px;
+  height: 24px;
+  font-weight: 600;
+}
+
+.swatches > [aria-pressed="true"],
+.look [aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1.5px var(--accent);
+}
+
+.lines:not([hidden]) {
+  display: flex;
+  overflow-y: auto;
+  width: 248px;
+  max-height: min(420px, 70vh);
+  flex-direction: column;
+}
+
+.lines > button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding: 6px 8px;
+  gap: 10px;
+  text-align: left;
+}
+
+.lines > button > span:not(.sign) {
+  overflow: hidden;
+  flex: 1;
+  color: var(--text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lines > [aria-pressed="true"] > span:not(.sign) {
+  color: var(--accent);
+}
+
+.lines svg {
+  flex: none;
+}
+
+.sign {
+  width: 18px;
+  flex: none;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+
+kbd {
+  color: var(--muted);
+  font: 12px/1 system-ui, -apple-system, sans-serif;
+}
+
+.headings {
+  padding: 0 2px;
+}
+
+.headings > button {
+  flex: 1;
+  font-weight: 600;
+}
+
+.floating hr {
+  height: 9px;
+  flex: none;
+}
+
+.floating input {
+  width: 260px;
+  height: 32px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+.floating .start {
+  display: flex;
+  align-items: center;
+  padding: 4px 8px;
+  gap: 10px;
+}
+
+.floating .start input {
+  width: 84px;
+  border: 1px solid var(--line);
+}
+
+.floating input[aria-invalid="true"] {
+  color: var(--danger);
+}
+
+.handle {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  color: var(--muted);
+  cursor: grab;
+  place-items: center;
+  touch-action: none;
+}
+
+.handle svg {
+  stroke-width: 2.4;
+}
+
+.drop {
+  height: 3px;
+  margin-top: -2px;
+  border-radius: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.look-button {
+  position: fixed;
+  top: 10px;
+  right: 12px;
+  width: 32px;
+  height: 32px;
+  background: var(--page);
+  color: var(--muted);
+  font: 500 15px/1 system-ui, sans-serif;
+}
+
+.floating.look {
+  position: fixed;
+}
+
+.look > [role="group"] {
+  display: flex;
+  align-items: center;
+  padding: 3px 6px;
+  gap: 4px;
+}
+
+.look button {
+  padding: 4px 10px;
+}
+
+.look [data-font] > span {
+  font-family: var(--font);
+}
+
+@media (max-width: 600px) {
+  .look-button {
+    top: 2px;
+    right: 2px;
+  }
+
+  .lines > button {
+    padding: 9px 8px;
+  }
+
+  .tools > button {
+    min-width: 36px;
+    height: 38px;
+  }
+}
+
+@media print {
+  .floating,
+  .handle,
+  .look-button {
+    display: none;
+  }
+}
+
+@media (pointer: coarse) {
+  kbd {
+    display: none;
+  }
+}
