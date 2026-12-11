@@ -24,7 +24,7 @@ test("[PROSE-13] letters by the hundred thousand that a person removes, or a blo
 const deepBlock = (depth: number) => (fragment: Y.XmlFragment): void => {
   const block = new Y.XmlElement("textblock");
   block.setAttribute("id", "deep1");
-  block.setAttribute("depth", depth);
+  Reflect.apply(block.setAttribute.bind(block), undefined, ["depth", depth]);
   block.insert(0, [new Y.XmlText("deep")]);
   fragment.push([block]);
 };
@@ -70,7 +70,7 @@ const readings = (document: Kept): string[] => [readText(document), readText({ s
 const stillWorks = (document: Kept): boolean => {
   editedIn(document, { op: "insert", at: { root: true }, side: "end", content: { markdown: "by an agent" } });
   mergedInto(document, doneBy(document, (fragment) => { wordsIn(fragment, 0).insert(0, "By a person: "); }));
-  const [log, state] = readings(document);
+  const [log = "", state] = readings(document);
   return log === state && log.includes("By a person: words") && log.includes("by an agent");
 };
 
