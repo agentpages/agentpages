@@ -26,15 +26,7 @@ A view opened from a page `url` was started by no tool call. Its host sends no `
 
 ## 2. Model
 
-- **Page**: something an agent published, identified by a `pageId`. Its content is either its own HTML or a type.
-- **Version**: an immutable snapshot of a page's content, numbered from 1.
-- **Type**: a published editor plus the schemas of the data it edits.
-- **Store**: the MCP server that owns pages, types and all their state, files and comments.
-- **Host**: the application that renders a page in a sandboxed iframe. A host is bound to exactly one Store and keeps no page data of its own.
-- **View**: a page running inside a host.
-- **Viewer**: the person looking at a view. A viewer the Store cannot identify is anonymous.
-- **Owner**: the authenticated MCP principal that created the page or type.
-- **Client**: whoever originates a request: a view, or an agent.
+The words of this spec, such as page, document and viewer, are defined in the [glossary](glossary.md).
 
 Because the Store is the single owner of data, a write through a view is visible to Store tools and the reverse. The wire interface between a host and its Store is not part of 0.1 (section 10).
 

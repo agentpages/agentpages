@@ -30,18 +30,18 @@ test("[SEC-3] every request of a signed-in viewer carries their session, and the
   expect(document.body.innerHTML).not.toContain("the-session");
 });
 
-test("an anonymous viewer carries no session", async () => {
+test("[SHELL-7] an anonymous viewer carries no session", async () => {
   const { authorizations } = await mountedAnonymously();
   expect(new Set(authorizations)).toStrictEqual(new Set([null]));
 });
 
-test("a viewer whose session is refused while the page opens is signed out, and the session forgotten", async () => {
+test("[SHELL-7] a viewer whose session is refused while the page opens is signed out, and the session forgotten", async () => {
   await mounted({ status: 401 });
   expect(textOf("[role=status]")).toBe(SIGNED_OUT);
   expect(keptSession()).toBeNull();
 });
 
-test("a viewer whose session is refused later loses the page", async () => {
+test("[SHELL-7] a viewer whose session is refused later loses the page", async () => {
   const server = await mounted();
   server.status = 401;
   await pass();
@@ -50,7 +50,7 @@ test("a viewer whose session is refused later loses the page", async () => {
   expect(keptSession()).toBeNull();
 });
 
-test("a refused session is not forgotten once the viewer signed in again elsewhere", async () => {
+test("[SHELL-7] a refused session is not forgotten once the viewer signed in again elsewhere", async () => {
   const server = await mounted();
   server.status = 401;
   keepSession("a-newer-session");
@@ -59,7 +59,7 @@ test("a refused session is not forgotten once the viewer signed in again elsewhe
   expect(keptSession()).toBe("a-newer-session");
 });
 
-test("a viewer who is signed out keeps the comment they were writing", async () => {
+test("[SHELL-7] a viewer who is signed out keeps the comment they were writing", async () => {
   const server = await mounted();
   button("Comments").click();
   type(START, "Half a thought");
@@ -68,7 +68,7 @@ test("a viewer who is signed out keeps the comment they were writing", async () 
   expect([textOf("[role=status]"), find("aside").hidden, boxIn(START).value]).toStrictEqual([SIGNED_OUT, false, "Half a thought"]);
 });
 
-test("a viewer is signed out even when the browser blocks storage by then", async () => {
+test("[SHELL-7] a viewer is signed out even when the browser blocks storage by then", async () => {
   const server = await mounted();
   vi.spyOn(Storage.prototype, "removeItem").mockImplementation(refuse);
   server.status = 401;
@@ -76,14 +76,14 @@ test("a viewer is signed out even when the browser blocks storage by then", asyn
   expect(textOf("[role=status]")).toBe(SIGNED_OUT);
 });
 
-test("a viewer whose browser blocks storage is anonymous", async () => {
+test("[SHELL-7] a viewer whose browser blocks storage is anonymous", async () => {
   blockStorage();
   const { authorizations } = await mountedHere();
   expect(new Set(authorizations)).toStrictEqual(new Set([null]));
   expect(textOf("h1")).toBe("A plan");
 });
 
-test("a sign-in link trades its token for a session, and its address loses the token first", async () => {
+test("[SHELL-6] a sign-in link trades its token for a session, and its address loses the token first", async () => {
   const addresses: string[] = [];
   const asked = await signingIn((...request) => {
     addresses.push(location.href);
@@ -105,7 +105,7 @@ const goTo = (hash: string): void => {
   window.dispatchEvent(new Event("hashchange"));
 };
 
-test("a second sign-in link, opened where the first was, signs in too, and its token leaves the address", async () => {
+test("[SHELL-6] a second sign-in link, opened where the first was, signs in too, and its token leaves the address", async () => {
   const asked = await signingIn(granting({ session: "a-session" }));
   goTo("#second");
   expect(location.hash).toBe("");
@@ -116,7 +116,7 @@ test("a second sign-in link, opened where the first was, signs in too, and its t
   expect([asked.mock.calls.length, textOf("[role=status]")]).toStrictEqual([2, "You are signed in."]);
 });
 
-test("of two sign-in links the last one is told, whichever is answered last", async () => {
+test("[SHELL-6] of two sign-in links the last one is told, whichever is answered last", async () => {
   const first = gate<Response>();
   const asked = await signingIn(() => first.promise);
   asked.mockImplementation(granting({ session: "a-session" }));
@@ -127,7 +127,7 @@ test("of two sign-in links the last one is told, whichever is answered last", as
   expect(textOf("[role=status]")).toBe("You are signed in.");
 });
 
-test("a sign-in page is named, and says that it is signing in until it is", async () => {
+test("[SHELL-6] a sign-in page is named, and says that it is signing in until it is", async () => {
   await signingIn(() => new Promise(() => {}));
   expect([document.title, textOf("header h1"), textOf("main > [data-notice=sign-in] > [role=status]")]).toStrictEqual(["Sign in", "agentpages", "Signing in…"]);
 });
@@ -138,18 +138,18 @@ test.each<[string, typeof fetch]>([
   [UNREACHABLE, () => Promise.resolve(Response.json({ session: "a-session" }, { status: 500 }))],
   [UNREACHABLE, granting(null)],
   [UNREACHABLE, granting({ session: 1 })],
-])("a sign-in that failed reads: %s", async (words, respond) => {
+])("[SHELL-6] a sign-in that failed reads: %s", async (words, respond) => {
   await signingIn(respond);
   expect([textOf("[role=status]"), keptSession()]).toStrictEqual([words, null]);
 });
 
-test("a sign-in page without a token asks for the link, and the server for nothing", async () => {
+test("[SHELL-6] a sign-in page without a token asks for the link, and the server for nothing", async () => {
   const asked = await signingIn(granting({ session: "a-session" }), "");
   expect(textOf("[role=status]")).toBe("Open the sign-in link that agentpages printed.");
   expect(asked).not.toHaveBeenCalled();
 });
 
-test("a browser that blocks storage cannot sign in", async () => {
+test("[SHELL-6] a browser that blocks storage cannot sign in", async () => {
   blockStorage();
   await signingIn(granting({ session: "a-session" }));
   expect(textOf("[role=status]")).toBe("This browser blocks storage, so you cannot sign in.");

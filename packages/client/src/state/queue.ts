@@ -2,7 +2,7 @@ import type { Cancel, Commit, Committed, Limits, StateCommitParams } from "@agen
 import type { CallPage } from "../page/call.js";
 import type { Requests } from "../requests/ask.js";
 import { CLOSED, isRetryable, NOT_SENT, succeeded } from "../requests/outcomes.js";
-import type { Outcome } from "../requests/types.js";
+import type { CallResult } from "../requests/types.js";
 
 export interface Queueing {
   requests: Requests;
@@ -12,8 +12,8 @@ export interface Queueing {
   committed: (committed: Committed) => void;
 }
 
-export interface Queue {
-  add: (params: StateCommitParams) => Promise<Outcome<Commit>>;
+export interface CommitQueue {
+  add: (params: StateCommitParams) => Promise<CallResult<Commit>>;
   watch: (listen: (unsent: number) => void) => Cancel;
 }
 
@@ -21,7 +21,7 @@ interface Waiting {
   params: StateCommitParams;
   /** Set when the commit is first sent (REL-5). */
   expiresAt?: number;
-  settle: (outcome: Outcome<Commit>) => void;
+  settle: (outcome: CallResult<Commit>) => void;
 }
 
 interface Line extends Queueing {
@@ -41,7 +41,7 @@ const announce = (line: Line): void => {
 /** Commits that leave the front of the line: the first with its outcome, and those behind it as `not-sent` (REL-20, REL-34). A view that is taken down leaves none behind. */
 interface Leaving {
   left: Waiting[];
-  outcome: Outcome<Commit>;
+  outcome: CallResult<Commit>;
 }
 
 const leave = (line: Line, { left, outcome }: Leaving): void => {
@@ -73,7 +73,7 @@ const drain = async (line: Line): Promise<void> => {
   await drain(line);
 };
 
-export const createQueue = (queueing: Queueing): Queue => {
+export const createQueue = (queueing: Queueing): CommitQueue => {
   const line: Line = { ...queueing, waiting: [], sending: false, watchers: new Set() };
   return {
     add: (params) =>

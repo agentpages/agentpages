@@ -37,7 +37,7 @@ test("[REL-26] the log record of a state request carries its scope, and that of 
   expect(JSON.stringify(target.logs)).not.toMatch(/Quarterly|tasks|secret/u);
 });
 
-test("the page of a view request is the one its link names, whatever its params say", async () => {
+test("[ACCESS-8] the page of a view request is the one its link names, whatever its params say", async () => {
   const { target, url } = await sharedPage();
   await call(target, ["pages_publish", publishing({ page: 2, baseVersion: 0, op: 9 })]);
   const smuggled = { ...committing(3, [put("a")]), pageId: uuid(2), url: `${BASE_URL}${uuid(2)}/secret` };

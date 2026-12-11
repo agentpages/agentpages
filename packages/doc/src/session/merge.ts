@@ -1,7 +1,7 @@
 import type { TreeNode } from "@agentpages/protocol";
 import type { Node } from "prosemirror-model";
 import { type Block, blocksOf } from "../model/blocks.js";
-import { moved, type Place, treeOf } from "./tree.js";
+import { moved, treeOf, type TreePlace } from "./tree.js";
 
 /** A block to put, or with no data to delete. */
 export interface BlockChange {
@@ -21,7 +21,7 @@ export interface Versions {
 
 export const blocksIn = (doc: Node): Blocks => new Map(blocksOf(doc).map((block) => [block.id, block]));
 
-const placeOf = ({ data: { parent, index } }: Block): Place => ({ parent, index });
+const placeOf = ({ data: { parent, index } }: Block): TreePlace => ({ parent, index });
 
 /** A block with the place of another one. */
 const at = ({ id, data }: Block, place: Block): Block => ({ id, data: { ...data, ...placeOf(place) } });

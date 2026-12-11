@@ -14,7 +14,7 @@ const saveChange =
     else tx.put(documentKey(scope, change), { ...change.document });
   };
 
-export interface Saving {
+export interface CommitToSave {
   whole: Planned;
   commit: Commit;
   /** The page of the scope. */
@@ -25,7 +25,7 @@ export interface Saving {
  * Writes a commit: every counter and document it changes, where its tree documents are, its place in the log with a
  * note of when, and the new head.
  */
-export const saveCommit = (tx: Tx, { whole, commit, pageId }: Saving): void => {
+export const saveCommit = (tx: Tx, { whole, commit, pageId }: CommitToSave): void => {
   const { scope } = whole.grove;
   commit.changes.forEach(saveChange(tx, scope));
   saveRows(tx, whole);

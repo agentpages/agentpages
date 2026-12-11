@@ -28,7 +28,7 @@ export const CAROLS_OWN: Seat = { caller: "carol", scope: "viewer", log: "carol"
 const SEATS: Seat[] = [OWNER, { caller: "bob", scope: "page", log: "page" }, { caller: "carol", scope: "page", log: "page" }, BOBS_OWN, CAROLS_OWN];
 
 /** A commit as it is sent, any number of times: its `opId` is one of a few, so that some are used twice. */
-export interface Request {
+export interface CommitRequest {
   seat: Seat;
   opId: number;
   ops: Op[];
@@ -40,7 +40,7 @@ interface Named {
 }
 
 export type Step =
-  | { kind: "commit"; request: Request }
+  | { kind: "commit"; request: CommitRequest }
   | ({ kind: "get"; id: string } & Named)
   | ({ kind: "list"; limit: number } & Named)
   | { kind: "commits"; seat: Seat; since: number; limit: number };
@@ -101,9 +101,9 @@ const fellingBy = (next: Next): Op[] => {
 
 const OPS = [opsBy, opsBy, opsBy, fellingBy];
 
-const requestBy = (next: Next): Request => ({ seat: pick(next, SEATS), opId: pick(next, OP_IDS), ops: pick(next, OPS)(next) });
+const requestBy = (next: Next): CommitRequest => ({ seat: pick(next, SEATS), opId: pick(next, OP_IDS), ops: pick(next, OPS)(next) });
 
-const stepBy = (next: Next, requests: Request[]): Step => {
+const stepBy = (next: Next, requests: CommitRequest[]): Step => {
   const kind = pick(next, STEP_KINDS);
   const [seat, collection] = [pick(next, SEATS), pick(next, COLLECTIONS)];
   if (kind === "commit") return { kind, request: pick(next, requests) };

@@ -101,7 +101,7 @@ const askedByStrays = (target: World, url: string): Promise<Answer>[] => [
   target.call({ tool: "pages_publish", input: publishing({ page: 3, baseVersion: 0, op: 3 }), principal: { kind: "agent", subject: "\u{1F600}" } }),
 ];
 
-test("a principal whose text is not well-formed Unicode is malformed, and the request does nothing", async () => {
+test("[COMMON-5] a principal whose text is not well-formed Unicode is malformed, and the request does nothing", async () => {
   const target = world();
   const { url } = await publish(target);
   const answers = await Promise.all(askedByStrays(target, url));

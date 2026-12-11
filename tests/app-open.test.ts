@@ -4,7 +4,7 @@ import { called, DOWN, ORIGIN, published, type Server, started } from "./support
 import { declaring, op, PAGE, world } from "./support/store.ts";
 
 test.each(["localhost:4747", "localhost", `${ORIGIN}/`, `${ORIGIN}/path`, "http://LOCALHOST:4747", "http://localhost:80", "http://127.0.0.1:4747", "http://[::1]:4747", ""])(
-  "the origin '%s' is refused",
+  "[CMD-3] the origin '%s' is refused",
   async (origin) => {
     const { options } = await started();
 
@@ -74,14 +74,14 @@ test("[REL-2] two servers that start together publish a type once", async () => 
   await expect(Promise.all(both.map(versions))).resolves.toMatchObject([{ types: [{ version: 1 }] }, { types: [{ version: 1 }] }]);
 });
 
-test("a server whose type belongs to someone else does not start", async () => {
+test("[CMD-3] a server whose type belongs to someone else does not start", async () => {
   const server = await started();
   await called(server, ["types_publish", declaring("deck", 1)]);
 
   await expect(started({ storage: server.options.storage, types: [DECK] })).rejects.toThrow("The type deck cannot be published: Forbidden");
 });
 
-test("a server whose Store does not answer does not start", async () => {
+test("[CMD-3] a server whose Store does not answer does not start", async () => {
   await expect(started({ storage: DOWN, types: [DECK] })).rejects.toThrow("The type deck cannot be read: Unavailable");
 });
 

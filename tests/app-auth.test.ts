@@ -53,7 +53,7 @@ test("[IDENT-3] a new token ends every session, and leaves the id of a viewer as
   ]);
 });
 
-test.each([["wrong"], [""], [`${ALICE.token}x`], [ALICE.token.slice(0, -1)]])("the token '%s' signs nobody in", async (token) => {
+test.each([["wrong"], [""], [`${ALICE.token}x`], [ALICE.token.slice(0, -1)]])("[CMD-8] the token '%s' signs nobody in", async (token) => {
   const { app } = await started();
   const response = await post(app, { path: "/signin", body: { token } });
 
@@ -61,7 +61,7 @@ test.each([["wrong"], [""], [`${ALICE.token}x`], [ALICE.token.slice(0, -1)]])("t
   expect(response.headers.has("set-cookie")).toBe(false);
 });
 
-test("the sign-in page runs the sign-in script and nothing of the request", async () => {
+test("[CMD-8] the sign-in page runs the sign-in script and nothing of the request", async () => {
   const { app } = await started();
   const response = await get(app, [`${ORIGIN}/signin`]);
   const html = await response.text();
@@ -99,7 +99,7 @@ test.each(PATHS.flatMap((path) => FORGERIES.map(([what, forge]) => ({ path, what
   expect(server.logs.slice(before)).toMatchObject([{ route: "other" }, { source: "http", status: 401 }]);
 });
 
-test.each(["Session", "session", "SESSION"])("the scheme %s is one of a session", async (scheme) => {
+test.each(["Session", "session", "SESSION"])("[CMD-8] the scheme %s is one of a session", async (scheme) => {
   const server = await started();
   const url = await published(server);
 
@@ -118,7 +118,7 @@ test("[SEC-3] a cookie proves nothing, and no response sets one", async () => {
   await expect(Promise.all(all.slice(0, 2).map(answerOf))).resolves.toMatchObject([{ failure: { error: "Forbidden" } }, { result: { visitor: "anonymous" } }]);
 });
 
-test.each([["token"], ["key"]])("a %s short enough to guess is refused", async (name) => {
+test.each([["token"], ["key"]])("[CMD-8] a %s short enough to guess is refused", async (name) => {
   const { options } = await started();
   const short = { ...ALICE, [name]: "x".repeat(31) };
   const enough = { ...ALICE, [name]: "x".repeat(32) };
@@ -128,7 +128,7 @@ test.each([["token"], ["key"]])("a %s short enough to guess is refused", async (
   expect(tokenAuthenticator(enough)).toBeTypeOf("object");
 });
 
-test("a token authenticator knows one person, as an agent and as a viewer", async () => {
+test("[CMD-8] a token authenticator knows one person, as an agent and as a viewer", async () => {
   const server = await started();
   const authenticator = tokenAuthenticator(ALICE);
   const request = new Request(`${ORIGIN}/`, { headers: { authorization: `Bearer ${ALICE.token}` } });
@@ -238,7 +238,7 @@ test("[COMMENTS-11] a comment in a browser is its signed-in viewer's, and an ano
   expect(errorOf(unsigned)).toBe("Unauthenticated");
 });
 
-test("a method whose params the shell leaves out reaches the Store, which says what is wrong", async () => {
+test("[ERR-3] a method whose params the shell leaves out reaches the Store, which says what is wrong", async () => {
   const server = await started();
   const url = await published(server);
   const headers = { authorization: await signIn(server) };

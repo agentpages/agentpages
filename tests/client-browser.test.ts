@@ -35,7 +35,7 @@ const keepIn = (heard: unknown[]) => (data: unknown): void => {
   heard.push(data);
 };
 
-test("the ports of a page post to its parent window and accept only messages whose source is that window", () => {
+test("[PKG-8] the ports of a page post to its parent window and accept only messages whose source is that window", () => {
   const { posted, listeners, parent } = fakeWindow();
   const heard: unknown[] = [];
   const { port } = browserPorts();
@@ -53,7 +53,7 @@ test("the ports of a page post to its parent window and accept only messages who
   expect(listeners.size).toBe(0);
 });
 
-test("the ports of a page hand what page code threw to the browser's reportError", () => {
+test("[PKG-8] the ports of a page hand what page code threw to the browser's reportError", () => {
   fakeWindow();
   const reported: unknown[] = [];
   vi.stubGlobal("reportError", keepIn(reported));
@@ -62,7 +62,7 @@ test("the ports of a page hand what page code threw to the browser's reportError
   expect(reported).toStrictEqual([new Error("thrown by the page")]);
 });
 
-test("the ports of a page take time, timers, randomness and opIds from the browser", () => {
+test("[PKG-8] the ports of a page take time, timers, randomness and opIds from the browser", () => {
   fakeWindow();
   vi.useFakeTimers({ now: 5000 });
   vi.spyOn(Math, "random").mockReturnValue(0.25);

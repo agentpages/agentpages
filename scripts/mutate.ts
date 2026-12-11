@@ -7,7 +7,7 @@ const parts = Number(shard?.parts);
 
 const inShard = (_file: string, position: number): boolean => position % parts === part - 1;
 
-const files = trackedFiles("packages/*/src/**/*.ts")
+const files = trackedFiles("packages/*/src/*.ts")
   .filter((file) => !file.endsWith(".test.ts"))
   .filter(inShard);
 

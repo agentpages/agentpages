@@ -47,7 +47,7 @@ test.each([
   ["a scheme that ends the same", `Not Bearer ${ALICE.token}`],
   ["an empty token", "Bearer "],
   ["the token in capitals", `Bearer ${ALICE.token.toUpperCase()}`],
-])("a request to /mcp with %s as its proof is refused with 401", async (_, authorization) => {
+])("[CMD-8] a request to /mcp with %s as its proof is refused with 401", async (_, authorization) => {
   const { app } = await started();
   const response = await post(app, { path: "/mcp", body: LIST, headers: { ...AUTHORIZED, authorization } });
 
@@ -81,7 +81,7 @@ test.each([
   expect(response.status).toBe(status);
 });
 
-test.each(["bearer", "BEARER", "bEaReR"])("the scheme %s is one of a bearer token", async (scheme) => {
+test.each(["bearer", "BEARER", "bEaReR"])("[CMD-8] the scheme %s is one of a bearer token", async (scheme) => {
   const { app } = await started();
   const response = await post(app, { path: "/mcp", body: LIST, headers: { ...AUTHORIZED, authorization: `${scheme} ${ALICE.token}` } });
 

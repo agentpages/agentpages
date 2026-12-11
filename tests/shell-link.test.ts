@@ -68,7 +68,7 @@ const silent: typeof fetch = (_, init) =>
     });
   });
 
-test("each function of the link posts its request as JSON to the route of its name", async () => {
+test("[SHELL-12] each function of the link posts its request as JSON to the route of its name", async () => {
   const { link, sent } = subject(answering(DONE));
   const host = { operation: "pages_heads", input: {}, requestId: "1" };
   const view = { method: "m", params: {}, url: "u", requestId: "2" };
@@ -88,7 +88,7 @@ test("[SEC-3] the link of a signed-in viewer sends their session in a header, an
   expect(sent).toStrictEqual([[`${ORIGIN}/open`, posting(REQUEST, { authorization: "Session the-session" })]]);
 });
 
-test.each(["host", "view", "open"] as const)("a session that %s refuses signs the viewer out, and the Store is reached", async (name) => {
+test.each(["host", "view", "open"] as const)("[SHELL-7] a session that %s refuses signs the viewer out, and the Store is reached", async (name) => {
   const { link, reached, signedOut } = subject(() => Promise.resolve(new Response(null, { status: 401 })));
   const answer = await link[name]({ ...REQUEST, operation: "o", input: {}, method: "m", params: {} });
   const refused = { error: "Unauthenticated", requestId: "the-request", message: "You are signed out.", retryable: false };
@@ -96,19 +96,19 @@ test.each(["host", "view", "open"] as const)("a session that %s refuses signs th
   expect([reached, signedOut()]).toStrictEqual([[true], 1]);
 });
 
-test("a viewer whom the Store asks to sign in is not signed out", async () => {
+test("[SHELL-7] a viewer whom the Store asks to sign in is not signed out", async () => {
   const { link, signedOut } = subject(answering(failed("Unauthenticated")));
   expect(await link.open(REQUEST)).toStrictEqual(failed("Unauthenticated"));
   expect(signedOut()).toBe(0);
 });
 
-test.each([DONE, failed("Forbidden"), rateLimited(50), UNKNOWN])("the link returns the answer %j, which reached the Store", async (answer) => {
+test.each([DONE, failed("Forbidden"), rateLimited(50), UNKNOWN])("[SHELL-12] the link returns the answer %j, which reached the Store", async (answer) => {
   const { link, reached } = subject(answering(answer));
   expect(await link.open(REQUEST)).toStrictEqual(answer);
   expect(reached).toStrictEqual([true]);
 });
 
-test("an Unavailable of the Store itself is returned, and did not reach it", async () => {
+test("[SHELL-12] an Unavailable of the Store itself is returned, and did not reach it", async () => {
   const { link, reached } = subject(answering(failed("Unavailable")));
   expect(await link.open(REQUEST)).toStrictEqual(failed("Unavailable"));
   expect(reached).toStrictEqual([false]);
@@ -124,7 +124,7 @@ test.each<[string, typeof fetch]>([
   ["a failure that breaks the spec", answering({ kind: "failure", failure: { ...failing("Conflict"), retryable: true } })],
   ["a method that is unknown under another code", answering({ kind: "unknown-method", code: -32_600 })],
   ["an answer of no kind", answering({ kind: "other", result: {} })],
-])("%s is Unavailable under the id of the request", async (_, respond) => {
+])("[SHELL-12] %s is Unavailable under the id of the request", async (_, respond) => {
   const { link, reached } = subject(respond);
   expect(await link.open(REQUEST)).toStrictEqual(UNAVAILABLE);
   expect(reached).toStrictEqual([false]);
@@ -163,11 +163,11 @@ test.each<[string, [number, Answer][], boolean[]]>([
   ["a failure after a newer request failed counts", [[1, DOWN], [0, DOWN]], [false, false]],
   ["a success counts, however old its request", [[1, DOWN], [0, DONE]], [false, true]],
   ["an old success does not make a failure count", [[2, DONE], [0, DONE], [1, DOWN]], [true, true]],
-])("whether the Store is reached: %s", async (...[, script, reached]) => {
+])("[SHELL-5] whether the Store is reached: %s", async (...[, script, reached]) => {
   expect(await threeRequests(script)).toStrictEqual(reached);
 });
 
-test("a server that answers too late is Unavailable", async () => {
+test("[SHELL-12] a server that answers too late is Unavailable", async () => {
   const { link, reached } = subject(silent, { timeoutMs: 1 });
   expect(await link.view({ method: "m", params: {}, url: "u", requestId: "the-request" })).toStrictEqual(UNAVAILABLE);
   expect(reached).toStrictEqual([false]);

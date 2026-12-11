@@ -1,4 +1,4 @@
-import { type Driver, type FaultPoint, faulty, type Plan, type Viewing } from "@agentpages/conformance";
+import { type Driver, type FaultPlan, type FaultPoint, faulty, type Viewing } from "@agentpages/conformance";
 import { type Answer, type Failure, type LogRecord, type Schema, TOOL_SCHEMAS, validate } from "@agentpages/protocol";
 import {
   ajvSchemaCompiler,
@@ -72,7 +72,7 @@ export interface World {
   /** Makes the storage fail the next time it reaches `point`. */
   failAt: (point: FaultPoint) => void;
   /** Replaces what happens at every point of the storage. */
-  plan: (plan: Plan) => void;
+  plan: (plan: FaultPlan) => void;
 }
 
 export interface WorldOptions {
@@ -90,13 +90,13 @@ const counter = (): (() => number) => {
 
 interface State {
   now: number;
-  plan: Plan;
+  plan: FaultPlan;
 }
 
-const calm: Plan = () => "go on";
+const calm: FaultPlan = () => "go on";
 
 /** Fails once, the next time the storage reaches `point`. */
-const failingOnceAt = (state: State, point: FaultPoint): Plan => (reached) => {
+const failingOnceAt = (state: State, point: FaultPoint): FaultPlan => (reached) => {
   if (reached !== point) return;
   state.plan = calm;
   throw new Error("The storage crashed.");

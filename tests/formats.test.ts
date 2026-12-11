@@ -149,16 +149,16 @@ test("[COMMON-8] canonical base64 is read as its bytes, and any other text is re
   expect(fromBase64("")).toBeInstanceOf(Uint8Array);
 });
 
-test("a tree index matches ^[0-9A-Za-z]*[1-9A-Za-z]$", () => {
+test("[TREE-2] a tree index matches ^[0-9A-Za-z]*[1-9A-Za-z]$", () => {
   expect(patternBreaking(TREE_INDEX_PATTERN, RULES.treeIndex)).toBeNull();
   expect(fieldBreaking(RULES.treeIndex)).toBeNull();
 });
 
-test("every limit is 1 to 100", () => {
+test("[COMMON-4] every limit is 1 to 100", () => {
   expect(fieldBreaking(RULES.limit)).toBeNull();
 });
 
-test("a key of exports is an id other than pdf", () => {
+test("[TYPES-13] a key of exports is an id other than pdf", () => {
   const { schema, shape } = subject("TypeInfo");
   const format = { title: "Deck", mimeType: "application/zip", extension: "pptx" };
 
@@ -173,7 +173,7 @@ test("a key of exports is an id other than pdf", () => {
   );
 });
 
-test("the version of a capability is major.minor", () => {
+test("[PKG-1] the version of a capability is major.minor", () => {
   expect(patternBreaking(VERSION_PATTERN, RULES.version)).toBeNull();
   fc.assert(
     fc.property(RULES.version.near, (version) => {
@@ -184,7 +184,7 @@ test("the version of a capability is major.minor", () => {
   );
 });
 
-test.each(["csp", "permissions"])("the %s of a type is a JSON object, not null, a list or text", (field) => {
+test.each(["csp", "permissions"])("[PKG-1] the %s of a type is a JSON object, not null, a list or text", (field) => {
   const { schema, shape } = subject("types_publish params");
 
   fc.assert(

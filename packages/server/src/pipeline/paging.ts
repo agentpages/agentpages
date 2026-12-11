@@ -8,14 +8,14 @@ export interface Listing {
   reverse?: true;
 }
 
-export interface Listed {
+export interface ListedRows {
   rows: [Key, Value][];
   /** Present exactly when more rows exist: the key of the last row, without the prefix. */
   next: { nextCursor: string } | undefined;
 }
 
 /** One page of the rows under `prefix`. It reads one row more than it returns, to know whether more exist. */
-export const list = async ({ tx, prefix, paging, ...direction }: Listing): Promise<Listed> => {
+export const list = async ({ tx, prefix, paging, ...direction }: Listing): Promise<ListedRows> => {
   const { cursor, limit = DEFAULT_LIMIT } = paging;
   const from = cursor === undefined ? {} : { after: `${prefix}${cursor}` };
   const rows = await tx.scan({ prefix, limit: limit + 1, ...from, ...direction });

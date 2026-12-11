@@ -201,7 +201,7 @@ test.each([
   { point: "scan", request: ["pages_list", {}] },
   { point: "getMany", request: ["pages_publish", publishing({ page: 1, baseVersion: 1, op: 2 })] },
   { point: "get", request: ["types_publish", declaring("deck", 2)] },
-] as const)("a storage that fails at $point makes $request.0 unavailable, and changes nothing", async ({ point, request }) => {
+] as const)("[REL-7] a storage that fails at $point makes $request.0 unavailable, and changes nothing", async ({ point, request }) => {
   const target = await prepared({ tool: "", before: [PUBLISHED], input: {} });
   const before = await saved(target.storage);
   target.failAt(point);

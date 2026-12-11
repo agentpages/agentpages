@@ -52,21 +52,21 @@ const tampered = (src: string): string[] => {
   return [...flipped, ...shortened].map((changed) => `${start}${Buffer.from(changed).toString("base64url")}`);
 };
 
-test("a ticket that was changed opens nothing", async () => {
+test("[CMD-10] a ticket that was changed opens nothing", async () => {
   const { server, src } = await shown();
   const statuses = tampered(src).map(async (url) => (await get(server.app, [url])).status);
 
   await expect(Promise.all(statuses)).resolves.toStrictEqual(tampered(src).map(() => 404));
 });
 
-test("a ticket of a server with another key opens nothing", async () => {
+test("[CMD-10] a ticket of a server with another key opens nothing", async () => {
   const { server, src } = await shown();
   const other = await started({ storage: server.options.storage, secrets: { ...ALICE, key: ALICE.key.toUpperCase() } });
 
   expect((await get(other.app, [src])).status).toBe(404);
 });
 
-test("a ticket lasts a minute, and the same page never gets the same one twice", async () => {
+test("[CMD-10] a ticket lasts a minute, and the same page never gets the same one twice", async () => {
   const { server, src, url } = await shown();
   server.clock.time += 60_000;
   const last = await get(server.app, [src]);
@@ -87,7 +87,7 @@ test("[PAGES-19] a ticket for a version that is no longer current opens nothing,
   await expect(current.text()).resolves.toBe("<p>2");
 });
 
-test("a ticket opens nothing once its viewer may no longer read the page", async () => {
+test("[CMD-10] a ticket opens nothing once its viewer may no longer read the page", async () => {
   const { server, src } = await shown();
   await called(server, ["pages_set_access", { opId: op(50), pageId: PAGE, access: "private" }]);
   const closed = await get(server.app, [src]);
@@ -99,7 +99,7 @@ test("a ticket opens nothing once its viewer may no longer read the page", async
   await expect(closed.text()).resolves.toBe("");
 });
 
-test("a frame whose Store does not answer is unavailable", async () => {
+test("[CMD-10] a frame whose Store does not answer is unavailable", async () => {
   const { src } = await shown();
   const broken = await started({ storage: DOWN });
 
@@ -210,7 +210,7 @@ test("[HOST-3] [SEC-6] a typed page runs under the headers of any page, from the
   await expect(response.text()).resolves.toBe("<p>deck");
 });
 
-test("an html page has no type, and the shell gets neither its html nor its policy", async () => {
+test("[HOST-3] an html page has no type, and the shell gets neither its html nor its policy", async () => {
   const server = await started();
   const url = await published(server, { access: "link-read", content: { csp: { connectDomains: ["https://api.test"] } } });
   const response = await post(server.app, { path: "/open", body: { url, requestId: "request" } });

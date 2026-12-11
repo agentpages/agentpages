@@ -17,7 +17,7 @@ export interface Deps extends Ports {
 }
 
 /** A request as it arrives. */
-export interface Call<Who extends Principal> {
+export interface IncomingRequest<Who extends Principal> {
   deps: Deps;
   method: string;
   input: unknown;
@@ -27,7 +27,7 @@ export interface Call<Who extends Principal> {
 }
 
 /** A well-formed request. */
-export interface Request<P, Who extends Principal = Principal> {
+export interface CheckedRequest<P, Who extends Principal = Principal> {
   deps: Deps;
   method: string;
   params: P;
@@ -38,7 +38,7 @@ export interface Request<P, Who extends Principal = Principal> {
 }
 
 /** A request with the page or type it names, which the caller may use as the operation needs. */
-export interface Context<P, T, Who extends Principal = Principal> extends Request<P, Who> {
+export interface Context<P, T, Who extends Principal = Principal> extends CheckedRequest<P, Who> {
   target: T;
 }
 
@@ -50,19 +50,19 @@ interface Names {
 }
 
 /** Where a request points. */
-export interface Place<P, T, Who extends Principal> {
+export interface TargetLookup<P, T, Who extends Principal> {
   names: Names;
   /** One lock per page or type. */
   locks: Key[];
   /** The target, once it exists and the caller has access. */
-  find(request: Request<P, Who>, tx: Tx): Promise<Outcome<T>>;
+  find(request: CheckedRequest<P, Who>, tx: Tx): Promise<Outcome<T>>;
 }
 
 /** The page or type a request names. Nothing when its params name none that could exist. */
-export type Target<P, T, Who extends Principal = Principal> = (params: P, deps: Deps) => Place<P, T, Who> | undefined;
+export type FindTarget<P, T, Who extends Principal = Principal> = (params: P, deps: Deps) => TargetLookup<P, T, Who> | undefined;
 
 export interface Spec<P, T, R, Who extends Principal> {
-  target: Target<P, T, Who>;
+  target: FindTarget<P, T, Who>;
   /** What makes well-formed params malformed all the same. */
   malformed?: (params: P, deps: Deps) => Problem | undefined;
   /** The limit the request breaks. */
@@ -80,7 +80,7 @@ export interface Schemas<P, R> {
 /** One operation of the Store, ready to answer requests. */
 export interface Handler<P, R, Who extends Principal> {
   readonly schemas: Schemas<P, R>;
-  readonly answer: (call: Call<Who>) => Promise<Answer>;
+  readonly answer: (call: IncomingRequest<Who>) => Promise<Answer>;
 }
 
 /** A method of a view, ready to answer for the page behind the link its host holds. */
