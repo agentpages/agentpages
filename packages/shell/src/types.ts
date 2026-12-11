@@ -1,11 +1,12 @@
 import type { HostEvent, StoreLink } from "@agentpages/host";
-import type { Answer, Capability, McpUiPermissions, PageInfo, Thread } from "@agentpages/protocol";
+import type { Answer, Capability, McpUiPermissions, PageInfo, Thread, ViewerAccess } from "@agentpages/protocol";
 
 /** The host's `StoreLink`, and the way to open a page. No function rejects: a transport failure is `Unavailable`. */
 export interface ShellLink extends StoreLink {
   /**
    * Opens the page at `url` for the viewer. The result holds the page's `PageInfo` as `page`, the frame's `src`, the
-   * `permissions` of the version, if it has any, and as `visitor` whether the viewer is a `viewer` or `anonymous`.
+   * `permissions` of the version, if it has any, as `visitor` whether the viewer is a `viewer` or `anonymous`, and as
+   * `viewerAccess` whether they may `read` the page or `write` it.
    */
   open(request: { url: string; requestId: string }): Promise<Answer>;
 }
@@ -17,6 +18,8 @@ export interface Framed {
   version: number;
   /** What the page may ask the browser for. */
   permissions: McpUiPermissions;
+  /** What the viewer may do to the page. */
+  access: ViewerAccess;
 }
 
 /** A frame with a served view in it. */
@@ -41,6 +44,8 @@ export interface ShellPorts {
   id: () => string;
   /** Puts a page on the screen and serves it. `on` hears of it until it is closed or removed. */
   embed: (framed: Framed, on: (event: HostEvent) => void) => Embedded;
+  /** Opens an address in a new tab if the viewer has just clicked or typed. Returns whether it did. */
+  openLink: (url: string) => boolean;
   /** Called with the new screen after every change. */
   show: (screen: Screen) => void;
 }
@@ -84,6 +89,8 @@ export interface Screen {
   notice?: Notice;
   /** The page, from when it opened until it is closed to the viewer. */
   page?: PageScreen;
+  /** The address that the page asked to open without the viewer's doing, for them to open or dismiss. */
+  link?: string;
 }
 
 /** The draft a viewer works on: the next reply in the thread with this id, or with `null` the start of a thread. */
@@ -96,6 +103,8 @@ export interface Shell {
   signOut: () => void;
   /** Says whether the last call of the link reached the Store. */
   reach: (reached: boolean) => void;
+  /** Takes the link that is shown away. */
+  dismissLink: () => void;
   /** Opens the comments, or closes them. */
   toggleComments: () => void;
   /** Sets the text of a draft. */

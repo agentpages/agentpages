@@ -20,7 +20,10 @@ const href: AttributeSpec = {
   },
 };
 
-/** Where a block is: `index` is of its document, `depth` the number of its ancestors. A block that is new has no id. */
+/** Where the element of a link opens it: never in place of the document. */
+export const NEW_TAB = { target: "_blank", rel: "noopener noreferrer" };
+
+/** Where a block is:`index` is of its document, `depth` the number of its ancestors. A block that is new has no id. */
 export const PLACE: Record<"id" | "depth" | "index", AttributeSpec> = { id: { default: "" }, depth: { default: 0 }, index: { default: "" } };
 
 const domAttrs = ({ id, depth }: Attrs): Record<string, unknown> => ({ "data-agentpages-doc": `${COLLECTION}/${id}`, "data-depth": depth });
@@ -59,6 +62,6 @@ export const schema: Schema<BlockNodeName | "doc" | "text", MarkName> = new Sche
     bold: { toDOM: () => ["strong", 0] },
     italic: { toDOM: () => ["em", 0] },
     code: { toDOM: () => ["code", 0] },
-    link: { attrs: { href }, inclusive: false, toDOM: ({ attrs }) => ["a", { ...attrs, title: String(attrs.href), target: "_blank", rel: "noopener noreferrer" }, 0] },
+    link: { attrs: { href }, inclusive: false, toDOM: ({ attrs }) => ["a", { ...attrs, ...NEW_TAB }, 0] },
   },
 });

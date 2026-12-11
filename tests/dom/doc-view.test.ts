@@ -59,6 +59,37 @@ test("a view connects to its host, shows the page and saves what is done to it",
   });
 });
 
+test.each([["read", "false"], ["write", "true"]] as const)("[EXT-10] a view whose viewer may %s can be typed in: %s", async (access, editable) => {
+  const { element, host } = await loaded({ ...CAPABILITY, access });
+  await host.answer(LIST, { documents: [DOCUMENT], seq: 1 });
+  await host.answer(COMMITS, { commits: [], seq: 1 });
+  await host.unread();
+
+  expect(element.querySelector(".ProseMirror")?.getAttribute("contenteditable")).toBe(editable);
+});
+
+const ADDRESS = "https://example.test/";
+
+const LINKED = { ...DOCUMENT, data: { ...DOCUMENT.data, content: [{ text: "hello", link: ADDRESS }] } };
+
+/** A view of a document with a link, for a reader who clicks it. Resolves with what the host is asked then. */
+const clicking = async (more: { openLinks?: object }): Promise<unknown[]> => {
+  const { element, host, mounting } = loading();
+  await host.answer(UI_INITIALIZE, initialized({ ...CAPABILITY, access: "read" }, more));
+  await mounting;
+  await host.next();
+  await host.answer(LIST, { documents: [LINKED], seq: 1 });
+  await host.answer(COMMITS, { commits: [], seq: 1 });
+  await host.unread();
+  element.querySelector("a")?.click();
+  return (await host.unread()).map(({ method, params }) => [method, params]);
+};
+
+test("[EXT-9] a view asks a host that opens links to open the one that is clicked", async () => {
+  expect(await clicking({ openLinks: {} })).toStrictEqual([["ui/open-link", { url: ADDRESS }]]);
+  expect(await clicking({})).toStrictEqual([]);
+});
+
 test("a view whose host does not answer says that it cannot be opened", async () => {
   const { element, mounting, timers } = loading();
   await later();

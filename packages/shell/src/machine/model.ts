@@ -1,16 +1,19 @@
 import { type Comments, createComments } from "../comments/comments.js";
 import type { Embedded, Notice, PageScreen, Screen, ShellPorts } from "../types.js";
+import { createLinks, type Links } from "./links.js";
 
 interface State {
   reached: boolean;
   notice?: Notice | undefined;
   page?: Omit<PageScreen, "comments"> | undefined;
   embedded?: Embedded | undefined;
+  link?: string | undefined;
 }
 
 export interface Model {
   state: Readonly<State>;
   comments: Comments;
+  links: Links;
   /** Changes the state and shows what it looks like now. */
   change: (changed: Partial<State>) => void;
 }
@@ -23,9 +26,10 @@ const noticeOf = ({ reached, notice }: State): Notice | undefined => (!reached &
 export const createModel = (ports: ShellPorts): Model => {
   const state: State = { reached: true };
   const screen = (): Screen => {
-    const { page } = state;
+    const { page, link } = state;
     const notice = noticeOf(state);
     return {
+      ...(link !== undefined && { link }),
       ...(notice && { notice }),
       ...(page && { page: { ...page, comments: comments.screen() } }),
     };
@@ -40,5 +44,5 @@ export const createModel = (ports: ShellPorts): Model => {
     },
     isOpen: () => state.page !== undefined && state.notice !== "signed-out",
   });
-  return { state, comments, change };
+  return { state, comments, links: createLinks(ports, { state, change }), change };
 };

@@ -9,6 +9,23 @@ test("[SHELL-6] a sign-in link leaves no token in the address or in the browser"
   expect(kept).not.toContain(command.token);
 });
 
+test("a person who edits clicks into a link to type there, and opens it in a new tab with Mod", async ({ page, agent, command, context }) => {
+  const address = `${command.origin}/elsewhere`;
+  const doc = await agent.publish({ a1: { text: "the site", link: address } });
+  const editor = await openDoc(page, doc);
+  const link = editor.getByRole("link");
+  await link.click();
+  const opening = context.waitForEvent("page");
+  await link.click({ modifiers: ["ControlOrMeta"] });
+  const opened = await opening;
+  await page.bringToFront();
+  await page.keyboard.type("!");
+
+  expect([opened.url(), await opened.evaluate((): unknown => window.opener),context.pages().length]).toEqual([address, null, 2]);
+  await expect(link).toHaveText(/^\w+ ?\w*!\w* ?\w*$/u);
+  expect((await link.textContent())?.replace("!", "")).toBe("the site");
+});
+
 /** What goes wrong in a page and its frames from now on. */
 const errorsOf = (page: Page): string[] => {
   const errors: string[] = [];

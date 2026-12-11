@@ -19,14 +19,15 @@ const ask = async ({ link, url, id, wait }: ShellPorts, { live, versions }: Open
 };
 
 /** Shows the page to the viewer and follows what becomes of it. */
-export const createViewing = (ports: ShellPorts, { state, comments, change }: Model): Pick<Shell, "open" | "signOut"> => {
+export const createViewing = (ports: ShellPorts, { state, comments, links, change }: Model): Pick<Shell, "open" | "signOut"> => {
   const takeTurn = createTurns();
   const end = (notice: Notice): void => {
     state.embedded?.remove();
-    change({ notice, page: undefined, embedded: undefined });
+    change({ notice, page: undefined, embedded: undefined, link: undefined });
   };
-  const enter = ({ page: { title, version, access }, src, permissions, signedIn }: Entrance, versions: number): void => {
-    const embedded: Embedded = ports.embed({ src, permissions, title, version }, (event) => {
+  const enter = ({ page, signedIn, ...shown }: Entrance, versions: number): void => {
+    const { title, version, access } = page;
+    const embedded: Embedded = ports.embed({ ...shown, title, version }, (event) => {
       if (event.kind === "version") void reopen(embedded, versions + 1);
       else hear(event);
     });
@@ -35,7 +36,7 @@ export const createViewing = (ports: ShellPorts, { state, comments, change }: Mo
   const open = async (versions: number): Promise<void> => {
     const live = takeTurn();
     state.embedded?.remove();
-    change({ notice: "opening", embedded: undefined });
+    change({ notice: "opening", embedded: undefined, link: undefined });
     const opened = await ask(ports, { live, versions });
     if (typeof opened === "string") end(opened);
     else if (opened) enter(opened, versions);
@@ -48,12 +49,13 @@ export const createViewing = (ports: ShellPorts, { state, comments, change }: Mo
   const hear = (event: Exclude<HostEvent, { kind: "version" }>): void => {
     if (event.kind === "closed") end(event.error === "NotFound" ? "removed" : "private");
     else if (event.kind === "comments") comments.list();
+    else if (event.kind === "link") links.openLink(event.url);
     else change({ notice: "unresponsive" });
   };
   const signOut = (): void => {
     takeTurn();
     state.embedded?.remove();
-    change({ notice: "signed-out", embedded: undefined });
+    change({ notice: "signed-out", embedded: undefined, link: undefined });
   };
   return { open: () => void open(0), signOut };
 };

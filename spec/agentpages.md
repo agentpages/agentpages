@@ -18,6 +18,7 @@ A page is an MCP Apps View. Everything MCP Apps already defines is used unchange
 |---|---|
 | Lifecycle, sandbox, CSP, permissions | `ui/initialize`, `ui/notifications/initialized`, `ui/resource-teardown`, `_meta.ui.csp`, `_meta.ui.permissions` |
 | Model calls from the page | `sampling/createMessage` |
+| Opening a link | `ui/open-link` |
 | Saving a file to the viewer's device | `ui/download-file` |
 | Sending an action to the chat | `ui/message`, `ui/update-model-context` |
 | Checking that a view is alive | `ping` |
@@ -76,6 +77,8 @@ The extension is `io.github.agentpages/agentpages`, following the MCP extension 
 - A host MUST answer a method of an absent feature with JSON-RPC error `-32601`. `[EXT-4]`
 - A view and a host send `protocolVersion` `2026-01-26`. `[EXT-7]`
 - A host sends `ui/resource-teardown` with params `{ reason: string }`. A view ignores `reason`. `[EXT-8]`
+- A host advertises `openLinks` and answers `ui/open-link` with `{}` when its `url` is an absolute `https:`, `http:` or `mailto:` URL with no username and no password, and with `InvalidParams` otherwise. It opens the link as section 8 says. `[EXT-9]`
+- A host's object also has `access`, the `viewerAccess` of `Opened` (section 5.6): `"read"` when the viewer may only read the page as the view starts, `"write"` otherwise. `[EXT-10]`
 
 ## 4. View extension
 
@@ -521,6 +524,7 @@ interface Opened {
   page: PageInfo;
   view: TypeContent;
   type?: TypeInfo;
+  viewerAccess: "read" | "write";
 }
 
 interface Heads {
@@ -540,11 +544,13 @@ interface Heads {
 | `[HOST-7]` | `pages_heads` | `{ url }` | `Heads` |
 
 - `view` is what the host renders: the page's own `html`, `csp` and `permissions`, or those of its type version. `type` is present for a typed page. `[HOST-3]`
+- `viewerAccess` is what section 5.1 lets the viewer do to the page: `"write"` when they may write it, `"read"` when they may only read it. `[HOST-12]`
 - `pages_open` with a `url` that names no page returns `NotFound`. A `url` that is not current, presented by anyone but the owner, returns `Forbidden`. `[HOST-4]`
 - `comments_start` records the page's current version. The `id` of the thread and of its first entry is the `opId`. `[HOST-5]`
 - A host also uses `comments_list`, `comments_reply` and `comments_resolve` for a viewer, with `url` in place of `pageId`, under the access rules of section 5.1, with the viewer as `author`. `[HOST-6]`
 - A host learns of every change to a page it shows by calling `pages_heads`. On a new `version` it reloads the view. On `NotFound` or `Forbidden` it closes it. On a new `seq` or `viewerSeq` it fetches `commits` from the last `seq` it sent the view. Before it has sent any, that is the `seq` of its first `pages_heads`. When `commits` answers `ResyncRequired`, it goes on from the `seq` of that `pages_heads`; the view resyncs by section 7.4. On a new `comments` it lists the threads again. `[HOST-8]`
 - A Store answers `pages_heads` without waiting for a change to the page that is in progress. `[HOST-9]`
+- After a `pages_heads` that gets no answer or a retryable error, a host waits before the next as a view does before a retry (REL-12), with a random time of at most `syncIntervalMs`, and never less than after an answer. While its requests get no answer it tells the viewer that it is reconnecting. `[HOST-10]`
 
 ## 6. Types
 
@@ -680,6 +686,9 @@ The sandbox, origin and CSP requirements of MCP Apps apply in full. In addition:
 - `viewer` scope documents MUST NOT be readable by any other viewer or by agents. `[SEC-5]`
 - A type's `html` is as untrusted as any page's and runs under the same sandbox. `[SEC-6]`
 - A host MUST refuse a request made for a viewer unless it comes from the host's own origin. `[SEC-7]`
+- A host opens a link for a view only when the viewer has just clicked or typed, and at most one each time they do. Otherwise it shows the whole address outside the view, for the viewer to open or dismiss, and the view cannot change what is shown. `[SEC-8]`
+- A host opens a link in a new browsing context, with no opener and no referrer. `[SEC-9]`
+- A host MUST NOT let a view's document load outside its sandbox, such as in a tab of its own. `[SEC-10]`
 
 ## 9. Versioning
 

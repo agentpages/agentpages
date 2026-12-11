@@ -25,7 +25,7 @@ test("[VIEW-2] every block is an element that carries its collection and id, and
   expect(rendered(doc)).toBe(
     [
       '<h2 data-agentpages-doc="blocks/a" data-depth="0">A &lt;b&gt;</h2>',
-      '<p data-agentpages-doc="blocks/b" data-depth="0"><strong>b</strong><em>i</em><code>c</code><a href="https://a.test" title="https://a.test" target="_blank" rel="noopener noreferrer">l</a></p>',
+      '<p data-agentpages-doc="blocks/b" data-depth="0"><strong>b</strong><em>i</em><code>c</code><a href="https://a.test" target="_blank" rel="noopener noreferrer">l</a></p>',
       '<blockquote data-agentpages-doc="blocks/c" data-depth="0"></blockquote>',
       '<li data-agentpages-doc="blocks/d" data-depth="0" data-list="ordered"></li>',
       '<pre data-agentpages-doc="blocks/e" data-depth="1"><code>x\ny</code></pre>',

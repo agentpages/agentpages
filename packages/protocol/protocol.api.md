@@ -498,7 +498,10 @@ export const HOST_OPERATION_SCHEMAS: ExchangeSchemas<HostOperations>;
 export const HOST_OPERATIONS: { readonly [O in HostOperationName]: HostOperationInfo<O>; };
 
 // @public
-export type HostCapability = Omit<Capability, "render">;
+export interface HostCapability extends Omit<Capability, "render"> {
+    // (undocumented)
+    access: ViewerAccess;
+}
 
 // @public (undocumented)
 export interface HostOperationInfo<O extends HostOperationName> {
@@ -604,6 +607,7 @@ export interface InitializeParams {
 export interface InitializeResult {
     // (undocumented)
     hostCapabilities: {
+        openLinks?: Empty;
         experimental: Record<typeof EXTENSION_ID, HostCapability>;
     };
     // (undocumented)
@@ -883,7 +887,18 @@ export interface Opened {
     type?: TypeInfo;
     // (undocumented)
     view: TypeContent;
+    // (undocumented)
+    viewerAccess: ViewerAccess;
 }
+
+// @public
+export interface OpenLinkParams {
+    // (undocumented)
+    url: string;
+}
+
+// @public (undocumented)
+export const OpenLinkParamsSchema: Schema<OpenLinkParams>;
 
 // @public (undocumented)
 export const PAGE_RESOURCE_MIME_TYPE = "text/html;profile=mcp-app";
@@ -1630,6 +1645,9 @@ export const UI_INITIALIZE = "ui/initialize";
 export const UI_INITIALIZED = "ui/notifications/initialized";
 
 // @public (undocumented)
+export const UI_OPEN_LINK = "ui/open-link";
+
+// @public (undocumented)
 export const UI_TEARDOWN = "ui/resource-teardown";
 
 // @public (undocumented)
@@ -1663,6 +1681,9 @@ export interface Viewer {
     // (undocumented)
     name?: string;
 }
+
+// @public
+export type ViewerAccess = "read" | "write";
 
 // @public (undocumented)
 export interface ViewExportParams {

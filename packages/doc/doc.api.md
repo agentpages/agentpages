@@ -18,6 +18,7 @@ import { Transaction } from 'prosemirror-state';
 import { Transform } from 'prosemirror-transform';
 import { TreeNode } from '@agentpages/protocol';
 import { TypesPublishParams } from '@agentpages/protocol';
+import { ViewerAccess } from '@agentpages/protocol';
 
 // @public
 export interface Block {
@@ -50,6 +51,7 @@ export const docOf: (blocks: readonly Stored[]) => Node_2;
 
 // @public (undocumented)
 export interface DocPorts {
+    access: ViewerAccess;
     ids: () => string;
     // (undocumented)
     limits: DocLimits;
@@ -82,6 +84,11 @@ export interface DocStatus {
 // @public
 export const docType: (html: string) => Omit<TypesPublishParams, "opId" | "baseVersion">;
 
+// @public (undocumented)
+export interface EditorPorts extends Omit<DocPorts, "plugins"> {
+    openLink: (url: string) => void;
+}
+
 // @public
 export interface Edits {
     // (undocumented)
@@ -97,7 +104,7 @@ export const editsBetween: (before: Node_2, after: Node_2) => Edits;
 export type MarkName = "bold" | "italic" | "code" | "link";
 
 // @public
-export const mountDocEditor: (element: Element, ports: Omit<DocPorts, "plugins">) => DocSession;
+export const mountDocEditor: (element: Element, ports: EditorPorts) => DocSession;
 
 // @public
 export const mountDocView: (element: Element, ports: ClientPorts) => Promise<void>;

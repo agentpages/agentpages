@@ -131,12 +131,12 @@ const join = async (setting: Setting, key: number): Promise<Person> => {
   const way = wayToStore();
   const [near, far] = wire();
   const capability = { version: PROTOCOL_VERSION, ...CAPABILITY };
-  serve({ url, version: 1, capability, link: linkOf(setting, Object.assign(way, { key })), on: () => {} }, { port: far, timers, id: counter(`host-${String(key)}-`) });
+  serve({ url, version: 1, capability, access: "write", link: linkOf(setting, Object.assign(way, { key })), on: () => {} }, { port: far, timers, random, id: counter(`host-${String(key)}-`) });
   const opIds = counter();
   const report = (error: unknown): void => { setting.reported.push(error); };
   const state = stateOf(await connect({ timers, random, clock, port: near, opId: () => uuid(1000 * (key + 1) + opIds()), report }));
   const limits = { ...LIMITS, maxRequestBytes: 10_000 };
-  const session = createDocSession({ timers, random, state, limits, ids: counter(`new-${String(key)}-`), plugins: [] });
+  const session = createDocSession({ timers, random, state, limits, access: "write", ids: counter(`new-${String(key)}-`), plugins: [] });
   return Object.assign(way, { key, session, state });
 };
 
