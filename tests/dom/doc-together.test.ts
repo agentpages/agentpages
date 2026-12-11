@@ -3,28 +3,12 @@ import type { Node, ResolvedPos } from "prosemirror-model";
 import { TextSelection } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { expect, test } from "vitest";
-import { asAgent, type Random, readByAgent, seeded, together, type Typist } from "../support/doc-company.ts";
+import { type Random, seeded, together, type Typist } from "../support/doc-company.ts";
 import { page, paste, press } from "../support/doc-editor.ts";
-import { docEdit } from "../support/documents.ts";
-import type { LiveDoc, Way } from "../support/live-doc.ts";
-import { inTurn } from "../support/store.ts";
-
-/** The letters that were typed: each is another one, and none is of an alphabet. */
-const typedIn = (text: string): string[] => Array.from(text).filter((letter) => (letter.codePointAt(0) ?? 0) >= 0x34_00);
-
-const lettersIn = ({ opened }: Typist): Set<string> => new Set(typedIn(opened.view.state.doc.textContent));
+import type { LiveDoc } from "../support/live-doc.ts";
+import { type Act, actingAsAgent, below, changeWay, lettersIn, lostIn, newWord, type Play, playOut, taking, typedIn } from "../support/plays.ts";
 
 const pageOf = ({ opened }: Typist): string[] => page(opened).map((line) => line.replaceAll("|", ""));
-
-/** A play: what was typed, and what was taken back by whoever saw it. */
-interface Play {
-  doc: LiveDoc<Typist["opened"]>;
-  random: Random;
-  typed: Set<string>;
-  removed: Set<string>;
-}
-
-const below = (random: Random, count: number): number => Math.floor(random() * count);
 
 const posOf = (doc: Node, at: number): number => doc.children.slice(0, at).reduce((pos, { nodeSize }) => pos + nodeSize, 0);
 
@@ -35,13 +19,6 @@ const placeCaret = ({ opened: { view } }: Typist, random: Random): void => {
   const inBlock = [0, doc.child(at).content.size, below(random, doc.child(at).content.size + 1)];
   const pos = start + (inBlock[below(random, 3)] ?? 0);
   view.dispatch(view.state.tr.setSelection(TextSelection.create(doc, pos)));
-};
-
-/** Letters that nobody typed yet. */
-const newWord = ({ typed, random }: Play): string[] => {
-  const word = Array.from({ length: 1 + below(random, 3) }, (_each, at) => String.fromCodePoint(0x34_00 + typed.size + at));
-  word.forEach((letter) => { typed.add(letter); });
-  return word;
 };
 
 const typeLetter = (play: Play, person: Typist): void => {
@@ -57,21 +34,6 @@ const pasteBlocks = (play: Play, person: Typist): void => {
   const [first, second] = [newWord(play), newWord(play)].map((word) => word.join(""));
   paste(person.opened, { html: `<p>${first}</p><ul><li>${second}</li></ul>` });
 };
-
-/** Notes what is gone of what was there: whoever acted took it away. */
-const note = ({ removed }: Play, [before, after]: [Set<string>, Set<string>]): void => {
-  before.forEach((letter) => {
-    if (!after.has(letter)) removed.add(letter);
-  });
-};
-
-const taking =
-  (act: (play: Play, person: Typist) => void) =>
-  (play: Play, person: Typist): void => {
-    const before = lettersIn(person);
-    act(play, person);
-    note(play, [before, lettersIn(person)]);
-  };
 
 const undo = taking((_, { opened }) => {
   press(opened, "Ctrl-z");
@@ -110,15 +72,10 @@ const editsOf = (play: Play, blocks: string[]): DocOp[] => {
   ];
 };
 
-/** An agent edits what it reads. What it offers to write and does not is as gone as what it takes away. */
-const actAsAgent = async (play: Play): Promise<void> => {
-  const before = await readByAgent(play.doc);
-  const ids = [...before.matchAll(/^@(\w+) [0-9a-f]{8}$/gmu)].map(([, id = ""]) => id).filter((id) => id !== "root");
-  const earlier = new Set(play.typed);
-  const ops = editsOf(play, [ids[below(play.random, ids.length)] ?? "none"]);
-  await asAgent(play.doc, docEdit(5000 + play.typed.size, ops[below(play.random, ops.length)]));
-  const offered = [...play.typed].filter((letter) => !earlier.has(letter));
-  note(play, [new Set([...typedIn(before), ...offered]), new Set(typedIn(await readByAgent(play.doc)))]);
+/** What an agent may do to a block that it read. */
+const opsFor = (play: Play, read: string): DocOp[] => {
+  const ids = [...read.matchAll(/^@(\w+) [0-9a-f]{8}$/gmu)].map(([, id = ""]) => id).filter((id) => id !== "root");
+  return editsOf(play, [ids[below(play.random, ids.length)] ?? "none"]);
 };
 
 const pressing =
@@ -136,9 +93,7 @@ const joining = ({ random }: Play, person: Typist): void => {
   press(person.opened, "Backspace");
 };
 
-const WAYS: Way[] = ["up", "up", "up", "down", "deaf", "behind"];
-
-const ACTS: ((play: Play, person: Typist) => void)[] = [
+const ACTS: Act[] = [
   ...Array.from({ length: 10 }, () => typeLetter),
   pressing("Enter"),
   pressing("Enter", "Tab"),
@@ -154,32 +109,10 @@ const ACTS: ((play: Play, person: Typist) => void)[] = [
   erase,
   pasteBlocks,
   moveBlock,
-  ({ random }, person) => {
-    person.way = WAYS[below(random, WAYS.length)] ?? "up";
-  },
+  changeWay,
 ];
 
-const turn = async (play: Play): Promise<void> => {
-  const { doc, random } = play;
-  const person = doc.people[below(random, doc.people.length)];
-  if (random() < 0.1) await actAsAgent(play);
-  else if (person !== undefined) ACTS[below(random, ACTS.length)]?.(play, person);
-  if (random() < 0.5) await doc.pass(below(random, 400));
-};
-
-const played = async (seed: number): Promise<Play> => {
-  const random = seeded(seed);
-  const play: Play = { doc: await together(2, random), random, typed: new Set(), removed: new Set() };
-  await inTurn(Array.from({ length: 120 }), () => turn(play));
-  await play.doc.rest();
-  return play;
-};
-
-/** What of a play should be there in the end and is not. */
-const lostIn = ({ typed, removed }: Play, person: Typist): string[] => {
-  const there = lettersIn(person);
-  return [...typed].filter((letter) => !removed.has(letter) && !there.has(letter));
-};
+const played = (seed: number): Promise<Play> => playOut({ seed, acts: ACTS, agent: actingAsAgent(opsFor), agentShare: 0.1, turns: 120 });
 
 const storedIn = async ({ doc }: Play): Promise<string[]> => [...new Set(typedIn((await doc.stored())?.toJSON() ?? ""))].toSorted();
 

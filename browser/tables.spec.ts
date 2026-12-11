@@ -1,6 +1,6 @@
-import { expect, type FrameLocator, type Page } from "@playwright/test";
-import type { Doc } from "./support/agent.ts";
-import { openDoc, test } from "./support/test.ts";
+import { expect, type FrameLocator, type Locator, type Page } from "@playwright/test";
+import type { Agent, Doc } from "./support/agent.ts";
+import { openDoc, PHONE, test } from "./support/test.ts";
 
 const TABLE = "| Item | Owner |\n|---|---|\n| Ship | Ann |\n| Test | Bob |";
 
@@ -12,10 +12,23 @@ const withTable = async (doc: Doc, markdown = TABLE): Promise<string> => {
 
 const frameOf = (page: Page): FrameLocator => page.frameLocator("iframe");
 
-test("[DOC-26] [DOC-35] a person types in the cells of a table an agent wrote, going on with Tab, and the agent reads them in place", async ({ page, agent }) => {
+/** A document with the table, open in the editor. */
+const opened = async (page: Page, agent: Agent): Promise<{ doc: Doc; editor: Locator }> => {
   const doc = await agent.publish();
   await withTable(doc);
-  const editor = await openDoc(page, doc);
+  return { doc, editor: await openDoc(page, doc) };
+};
+
+/** Drags the mouse from one point to another. */
+const drag = async (page: Page, [from, to]: [{ x: number; y: number }, { x: number; y: number }]): Promise<void> => {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 6 });
+  await page.mouse.up();
+};
+
+test("[DOC-26] [DOC-35] a person types in the cells of a table an agent wrote, going on with Tab, and the agent reads them in place", async ({ page, agent }) => {
+  const { doc, editor } = await opened(page, agent);
   await editor.getByText("Ann").click();
   await page.keyboard.press("End");
   await page.keyboard.type(" and Cara");
@@ -30,9 +43,7 @@ test("[DOC-26] [DOC-35] a person types in the cells of a table an agent wrote, g
 });
 
 test("[DOC-28] [DOC-31] [DOC-30] a person adds a column from the grip above it, and fills and aligns it", async ({ page, agent }) => {
-  const doc = await agent.publish();
-  await withTable(doc);
-  const editor = await openDoc(page, doc);
+  const { doc, editor } = await opened(page, agent);
   await editor.getByText("Owner").click();
   const frame = frameOf(page);
   await frame.getByRole("button", { name: "Column menu" }).click();
@@ -48,16 +59,11 @@ test("[DOC-28] [DOC-31] [DOC-30] a person adds a column from the grip above it, 
 });
 
 test("[DOC-32] a person drags the border of a column, and the agent reads its width", async ({ page, agent }) => {
-  const doc = await agent.publish();
-  await withTable(doc);
-  const editor = await openDoc(page, doc);
+  const { doc, editor } = await opened(page, agent);
   const cell = await editor.locator("td", { hasText: "Item" }).boundingBox();
   if (cell === null) throw new Error("The cell is not on the screen.");
   const [x, y] = [cell.x + cell.width - 2, cell.y + cell.height / 2];
-  await page.mouse.move(x, y);
-  await page.mouse.down();
-  await page.mouse.move(x - 60, y, { steps: 6 });
-  await page.mouse.up();
+  await drag(page, [{ x, y }, { x: x - 60, y }]);
 
   await expect.poll(doc.text).toMatch(/^@ \(col 1: width=\d+\) \(col 2: width=\d+\)\n\| Item/u);
   const width = Number(/col 1: width=(\d+)/u.exec(await doc.text())?.[1]);
@@ -65,15 +71,10 @@ test("[DOC-32] a person drags the border of a column, and the agent reads its wi
 });
 
 test("[DOC-33] a person selects two cells by dragging across them, merges them and splits them again", async ({ page, agent }) => {
-  const doc = await agent.publish();
-  await withTable(doc);
-  const editor = await openDoc(page, doc);
+  const { doc, editor } = await opened(page, agent);
   const [from, to] = await Promise.all([editor.getByText("Ship").boundingBox(), editor.getByText("Ann").boundingBox()]);
   if (from === null || to === null) throw new Error("The cells are not on the screen.");
-  await page.mouse.move(from.x + 2, from.y + from.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(to.x + to.width, to.y + to.height / 2, { steps: 6 });
-  await page.mouse.up();
+  await drag(page, [{ x: from.x + 2, y: from.y + from.height / 2 }, { x: to.x + to.width, y: to.y + to.height / 2 }]);
   const frame = frameOf(page);
   await frame.getByRole("button", { name: "Row menu" }).click();
   await frame.getByRole("button", { name: "Merge cells" }).click();
@@ -99,7 +100,7 @@ test("[DOC-26] [DOC-56] what an agent writes in a cell appears while a person ty
 });
 
 test.describe("on a phone", () => {
-  test.use({ viewport: { width: 390, height: 760 }, isMobile: true, hasTouch: true });
+  test.use(PHONE);
 
   test("[DOC-26] [DOC-27] a wide table scrolls in its own box, and a person adds a row from the grip of the row", async ({ page, agent }) => {
     const doc = await agent.publish();

@@ -1,19 +1,15 @@
-import type { DocAttrs, DocCellAttrs, DocLook, DocOp, DocStyles } from "@agentpages/protocol";
+import type { DocAttrs, DocCellAttrs, DocLook, DocStyles } from "@agentpages/protocol";
 import type { Attrs } from "prosemirror-model";
 import { withAttrs } from "../../model/places.js";
-import { Refused } from "../../model/refusal.js";
 import { type Grid, type Slot, textsIn } from "../../model/tables/grid.js";
 import { type Area, areaOf, merged, slotsIn, unmerged } from "../../model/tables/shape.js";
 import { COLUMN_WIDTHS } from "../../model/schema.js";
 import type { OpChange } from "../change.js";
+import { type SetOp, wrong } from "../set.js";
 import { styled } from "../format.js";
 import { type Cells, shapeOf, tableChange } from "./place.js";
 
 type Asked = DocAttrs & DocCellAttrs & DocLook;
-
-type SetOp = Extract<DocOp, { op: "set" }>;
-
-const wrong = (message: string): Refused => new Refused("wrong_target", { message });
 
 const KNOWN = new Set(["align", "color", "header", "width", "colspan", "rowspan"]);
 

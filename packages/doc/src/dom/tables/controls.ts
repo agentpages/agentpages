@@ -19,8 +19,6 @@ interface Controls {
 
 const GRIP = 22;
 
-const capital = (word: string): string => word.charAt(0).toUpperCase() + word.slice(1);
-
 const run = (view: EditorView, edit: Edit): void => {
   view.focus();
   commandOf(edit)(view.state, view.dispatch);
@@ -29,7 +27,7 @@ const run = (view: EditorView, edit: Edit): void => {
 const swatches = (view: EditorView, { around, axis }: { around: Around; axis: Axis }): HTMLElement => {
   const shown: unknown = around.cell.node.attrs.color;
   const buttons = [null, ...DOC_COLORS].map((color) => {
-    const button = iconButton({ label: color === null ? "No fill" : `${capital(color)} fill`, sign: "", act: () => { run(view, setCells({ color }, { line: axis })); } });
+    const button = iconButton({ label: color === null ? "No fill" : `${color.charAt(0).toUpperCase()}${color.slice(1)} fill`, sign: "", act: () => { run(view, setCells({ color }, { line: axis })); } });
     if (color !== null) button.dataset.highlight = color;
     press(button, color === shown);
     return button;

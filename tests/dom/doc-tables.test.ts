@@ -43,6 +43,12 @@ const readBack = async (editor: Editor): Promise<string> => {
   return readText({ session: "s", parts: [Y.encodeStateAsUpdate(editor.stored)] }).replace(/^@root.*\n/u, "").replaceAll(/^@\w+ [0-9a-f]{8}(?:\n| )/gmu, "");
 };
 
+/** Puts the caret after some words, and chooses from a menu of the table. */
+const choose = (editor: Editor, { after, names }: { after: string; names: string[] }): void => {
+  caretAfter(editor, after);
+  for (const name of names) click(editor, name);
+};
+
 const click = ({ element }: Editor, name: string): void => {
   const found = [...element.ownerDocument.querySelectorAll("button")].find((button) => button.getAttribute("aria-label") === name && button.closest("[hidden]") === null);
   if (found === undefined) throw new Error(`There is no button "${name}".`);
@@ -74,11 +80,7 @@ test("[DOC-26] Tab and Shift-Tab go from cell to cell, and Tab in the last cell 
 
 test("[DOC-27] [DOC-28] the menus of a row and a column add and remove them", async () => {
   const editor = editingTable();
-  caretAfter(editor, "a");
-  click(editor, "Row menu");
-  click(editor, "Insert row below");
-  click(editor, "Column menu");
-  click(editor, "Insert column right");
+  choose(editor, { after: "a", names: ["Row menu", "Insert row below", "Column menu", "Insert column right"] });
   const added = await readBack(editor);
   caretAfter(editor, "c");
   click(editor, "Row menu");
@@ -101,9 +103,7 @@ test("[DOC-27] [DOC-28] the bars at the edges add a column and a row at the end"
 
 test("[DOC-29] [DOC-30] [DOC-31] the header row, the alignment of a column and the fill of cells", async () => {
   const editor = editingTable();
-  caretAfter(editor, "a");
-  click(editor, "Row menu");
-  click(editor, "Plain first row");
+  choose(editor, { after: "a", names: ["Row menu", "Plain first row"] });
   caretAfter(editor, "b");
   click(editor, "Column menu");
   click(editor, "Align centre");
@@ -155,4 +155,13 @@ test("[DOC-34] a person makes a list in a cell as anywhere else, and an agent re
   await type(editor, "two");
 
   expect(await readBack(editor)).toBe("| a | b |\n|---|---|\n| c | d<br>- one<br>- two |");
+});
+
+test("[DOC-33] typing over selected cells empties them and writes where the selection ends", async () => {
+  const editor = editingTable();
+  cellsBetween(editor, ["a", "d"]);
+  const { view } = editor;
+  view.someProp("handleTextInput", (handle) => handle(view, view.state.selection.from, view.state.selection.to, "x", () => view.state.tr));
+
+  expect(await readBack(editor)).toBe("|  |  |\n|---|---|\n|  | x |");
 });

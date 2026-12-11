@@ -6,9 +6,9 @@ import { MAX_START } from "../model/schema.js";
 import type { OpChange } from "./change.js";
 import { hitOf, namedIn } from "./target.js";
 
-type SetOp = Extract<DocOp, { op: "set" }>;
+export type SetOp = Extract<DocOp, { op: "set" }>;
 
-const wrong = (message: string): Refused => new Refused("wrong_target", { message });
+export const wrong = (message: string): Refused => new Refused("wrong_target", { message });
 
 /** What a block has that is of no kind in particular. */
 const PLAIN: Attrs = { level: 1, checked: false, start: null, language: "" };

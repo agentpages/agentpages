@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { openDoc, placeCaret, test } from "./support/test.ts";
+import { openDoc, PHONE, placeCaret, test } from "./support/test.ts";
 
 test("[DOC-3] [DOC-5] a person styles selected words from the bubble, and the agent reads the styles", async ({ page, agent }) => {
   const doc = await agent.publish({ a1: "We ship on Friday" });
@@ -49,7 +49,7 @@ test("[DOC-12] [DOC-17] a person makes a toggle from the slash menu by keyboard,
 });
 
 test.describe("on a phone", () => {
-  test.use({ viewport: { width: 390, height: 760 }, isMobile: true, hasTouch: true });
+  test.use(PHONE);
 
   test("[DOC-9] [DOC-12] a person opens the menu of a block by its handle, which is beside the caret", async ({ page, agent }) => {
     const doc = await agent.publish({ a1: "First", a2: "Second" });

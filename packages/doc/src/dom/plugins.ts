@@ -22,7 +22,7 @@ export const pluginsOf = ({ random, openLink }: Behavior, before: EditorState): 
   bubble(),
   handles(),
   ...structure(before),
-  ...tables(random),
+  ...tables(),
   markdown(),
   ...keys(),
 ];
