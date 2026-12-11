@@ -1,7 +1,7 @@
 import type { BlockContent, Heading, Link, ListItem, Nodes, Paragraph, Parents, PhrasingContent } from "mdast";
 import { defaultHandlers, type Info, type State } from "mdast-util-to-markdown";
 import { Fragment, type Node } from "prosemirror-model";
-import { depthOf, isHolder, isItem, isKind, lettersOf, runOf } from "../model/places.js";
+import { depthOf, isHolder, isItem, isKind, lettersOf, runOf, withAttrs } from "../model/places.js";
 import { schema } from "../model/schema.js";
 import { oneLine } from "../model/text.js";
 import { print, type Printer } from "./dialect.js";
@@ -56,8 +56,8 @@ const boxed = (words: PhrasingContent[], isChecked: unknown): PhrasingContent[] 
 ];
 
 /** Whether what is in an item can come right after its text and still be what it is. */
-const isTight = ([first, ...more]: readonly BlockContent[]): boolean =>
-  first?.type === "paragraph" && more.every((child) => child.type === "list" && child.children.every(({ children: [start] }) => start?.type !== "list"));
+const isTight = ([, ...more]: readonly BlockContent[]): boolean =>
+  more.every((child) => child.type === "list" && child.children.every(({ children: [start] }) => start?.type !== "list"));
 
 const itemOf = ({ node, held }: Entry): ListItem => {
   const words = spansIn(node);
@@ -92,7 +92,7 @@ const groupOf = ({ head, entries }: Group): BlockContent[] => {
     return [{ type: "list", ordered: isKind(head, "ordered"), start: Number(startOf(head) ?? 1), spread: false, children: entries.map(itemOf) }];
   }
   if (!isHolder(head)) return blockOf(head);
-  return [{ type: "blockquote", children: entries.flatMap(({ node, held }) => [...paragraphsOf(spansIn(node)), ...flow(held)]) }];
+  return [{ type: "blockquote", children: flow(entries.flatMap(({ node, held }) => [withAttrs(node, { kind: "paragraph" }), ...held])) }];
 };
 
 const isNothing = (node: Node): boolean => isKind(node, "paragraph") && spansIn(node).length === 0;

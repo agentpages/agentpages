@@ -74,7 +74,7 @@ const wordsIn = (quote: string): string => parseMarkdown(quote).blocks.map((node
 
 const writtenHits = (blocks: readonly Block[], quote: string): Hit[] => {
   const words = wordsIn(quote);
-  const isHeading = parseMarkdown(quote).blocks.map(({ attrs }) => String(attrs.kind)).join(" ") === "heading";
+  const isHeading = parseMarkdown(quote).blocks.map(({ attrs }) => String(attrs.kind)).join() === "heading";
   const among = isHeading ? blocks.filter(({ node }) => isKind(node, "heading")) : blocks;
   return words === "" ? [] : hitsIn(among, { spansIn: loosely(words), isMarkdown: true });
 };

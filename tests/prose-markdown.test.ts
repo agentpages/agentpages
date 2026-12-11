@@ -48,6 +48,7 @@ test.each<[string, string, string[]]>([
   ["code", "```ts title=a\na\n\n  b\n```\n~~~\n~~~", ["```ts title=a a||  b", "```"]],
   ["what is indented", "    a\n\n        # b", ["a", "# b"]],
   ["pending blocks with brackets", "::pending[a [x] b]", ["::a [x] b"]],
+  ["pending blocks with something after them", "::pending[a]{b=c}", ["::a"]],
   ["a heading of two lines", "# a<br>b", ["# a|b"]],
   ["a pending block", "a\n::pending[Risks:  what *could* slip]\n::pending", ["a", "::Risks: what *could* slip", "::"]],
   ["words with colons", "key:value 10:30 :a[b] ::toc", ["key:value 10:30 :a[b] ::toc"]],
@@ -162,6 +163,10 @@ test("a plan is written without what would end it", () => {
 
 test("an empty paragraph is not written, and does not split a list", () => {
   const item = schema.nodes.textblock.create({ kind: "bullet" }, schema.text("a"));
+  const held = item.type.create({ ...item.attrs, depth: 1 }, item.content);
+  const quote = schema.nodes.textblock.create({ kind: "quote" });
+
+  expect(printMarkdown([quote, held, quote, held])).toBe("> - a\n> - a");
 
   expect(printMarkdown([item, schema.nodes.textblock.create(null, schema.text(" ")), item, schema.nodes.textblock.create({ kind: "quote" })])).toBe("- a\n- a\n\n>");
 });
