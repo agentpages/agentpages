@@ -3,7 +3,7 @@ import { type Carried, carriedBy, carriedOf, type LetterId, splitOf } from "../m
 import { quoted } from "../model/text.js";
 import { broughtBy } from "./admit.js";
 import { elementsIn, fragmentOf } from "./fold.js";
-import { idOfType, itemsShown } from "./items.js";
+import { idOfType, itemsShown, letterIds, lettersShown, originsOf } from "./items.js";
 import { coveredIn, type Run } from "./sweep.js";
 
 /** A block that carried letters away from another, with its place among the blocks. */
@@ -152,7 +152,22 @@ export const once = (yjs: Y.Doc, transaction: Y.Transaction): string[] => (broug
 
 /** Says in its `split` where the letters of a block that the Store made of others came from, so that a copy of them elsewhere goes. */
 export const saysWhence = (block: Y.XmlElement, letters: readonly LetterId[]): void => {
-  const copies = textsOf(block).flatMap(itemsShown);
-  const ids = copies.flatMap(({ id, length }) => Array.from({ length }, (_, at) => ({ client: id.client, clock: id.clock + at })));
-  block.setAttribute("split", splitOf(carriedOf(letters, ids)));
+  block.setAttribute("split", splitOf(carriedOf(letters, letterIds(lettersShown(block)))));
+};
+
+const wordsOf = (items: readonly Y.Item[]): string => items.map(({ content }) => (content instanceof Y.ContentString ? content.str : "")).join("");
+
+/**
+ * Says in their `split` that the letters of blocks a restore made anew came from the blocks of the same id in the
+ * revision it restored, so that a copy of them that a person put back elsewhere goes.
+ */
+export const restoredFrom = (made: readonly Y.XmlElement[], earlier: Y.Doc): void => {
+  const then = new Map(elementsIn(earlier).map((element): [unknown, Y.XmlElement] => [element.getAttribute("id"), element]));
+  for (const block of made) {
+    const [copies, source] = [lettersShown(block), then.get(block.getAttribute("id"))];
+    const letters = source === undefined ? [] : lettersShown(source);
+    if (source !== undefined && copies.length > 0 && wordsOf(copies) === wordsOf(letters)) {
+      block.setAttribute("split", splitOf(carriedOf(originsOf(source, [letters, source.getAttribute("split")]), letterIds(copies))));
+    }
+  }
 };

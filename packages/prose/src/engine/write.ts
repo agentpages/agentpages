@@ -72,9 +72,10 @@ const styledIn = (element: Y.XmlElement, now: Node): void => {
   });
 };
 
+/** Writes the attributes that changed. Where letters came from is the Store's to say, never an agent's. */
 const attributesIn = (element: Y.XmlElement, [was, now]: [Node, Node]): void => {
   const before = valuesOf(was);
-  const changed = Object.entries(valuesOf(now)).filter(([name, value]) => value !== before[name]);
+  const changed = Object.entries(valuesOf(now)).filter(([name, value]) => name !== "split" && value !== before[name]);
   for (const attribute of changed) setAttribute(element, attribute);
 };
 

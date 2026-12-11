@@ -22,8 +22,8 @@ const stop = session.watch((body, status) => show(body, status));
 `createDocSession` keeps a [Yjs](https://yjs.dev) document equal to the Store's, and saves every change made in it. It has no DOM. `body` is the fragment that holds the blocks; it is null until the document was read, and another one after each time it was read again.
 
 - **Saving.** Changes are gathered for 250 ms and saved one update at a time: what is made meanwhile is merged into the next. `flush()` saves at once.
-- **Reading again.** After a resync, a delete, or a save that does not fit, the copy is made anew from what the Store has and what it does not have yet. Where that can no longer be merged, the blocks it was typed in are put back as blocks of their own.
-- **Read only.** After `Forbidden`, `NotFound` or `LimitExceeded`, once the view is torn down, or when a save fails twice in a row, nothing more is saved and the person's text stays on the screen.
+- **Reading again.** After a resync, a delete, or a save that does not fit, the copy is made anew from what the Store has and what it does not have yet. Where that can no longer be merged, the blocks it was typed in are put back as blocks of their own, which say in `split` that their letters are copies, so that the Store leaves once what it has of them too.
+- **Read only.** After `Forbidden`, `NotFound` or `LimitExceeded`, once the view is torn down, or when the same update fails twice, nothing more is saved, the person's text stays on the screen, and what the Store has is no longer shown in its place.
 - **Holding.** Between `hold()` and the cancel it returns, what others write waits.
 
 ## The editor

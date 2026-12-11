@@ -1,4 +1,4 @@
-import { type Carried, carriedBy, carriedOf, idOfType, splitOf } from "@agentpages/prose";
+import { carriedOf, idOfType, type LetterId, letterIds, originsOf, splitOf } from "@agentpages/prose";
 import { ySyncPluginKey } from "@tiptap/y-tiptap";
 import * as Y from "yjs";
 
@@ -8,8 +8,6 @@ const SPLITS: unique symbol = Symbol("splits");
 const isLetters = (item: Y.Item): boolean => item.content instanceof Y.ContentString;
 
 const wordsOf = (items: readonly Y.Item[]): string => items.map(({ content }) => (content instanceof Y.ContentString ? content.str : "")).join("");
-
-const idsOf = (items: readonly Y.Item[]): Y.ID[] => items.flatMap(({ id, length }) => Array.from({ length }, (_, at) => Y.createID(id.client, id.clock + at)));
 
 /** Some items of a list, in their order. */
 const inOrder = (some: ReadonlySet<Y.Item>): Y.Item[] => {
@@ -39,20 +37,12 @@ const deletedIn = (transaction: Y.Transaction): Deleted => {
   return { letters: new Map([...byText].map(([text, items]) => [text, inOrder(items)])), splits };
 };
 
-/** Where a letter came from first: a letter its block holds as a copy came from where the block says. */
-const firstOf =
-  ({ creator, carried }: { creator: number | undefined; carried: readonly Carried[] }) =>
-  (letter: Y.ID): Y.ID => {
-    const run = carried.find(({ copy, length }) => letter.client === creator && letter.clock >= copy && letter.clock < copy + length);
-    return run === undefined ? letter : Y.createID(run.client, run.clock + letter.clock - run.copy);
-  };
+const isBlock = (type: unknown): type is Y.XmlElement => type instanceof Y.XmlElement;
 
 /** The letters a block carried away from another, by where each came from first. A block that it moved is gone, with what it said. */
-const originsIn = (text: Y.XmlText, { items, splits }: { items: readonly Y.Item[]; splits: Deleted["splits"] }): Y.ID[] => {
-  const block = text.parent;
-  const split: unknown = block instanceof Y.XmlElement ? (splits.get(block) ?? block.getAttribute("split")) : undefined;
-  const carried = typeof split === "string" ? carriedBy(split) : [];
-  return idsOf(items).map(firstOf({ creator: block instanceof Y.XmlElement ? idOfType(block)?.client : undefined, carried }));
+const originsIn = (text: Y.XmlText, { items, splits }: { items: readonly Y.Item[]; splits: Deleted["splits"] }): LetterId[] => {
+  const block: unknown = text.parent;
+  return isBlock(block) ? originsOf(block, [items, splits.get(block) ?? block.getAttribute("split")]) : letterIds(items);
 };
 
 /** The text that a struct is letters of, if it is. */
@@ -82,8 +72,8 @@ const splitIn = (transaction: Y.Transaction, [text, copies, { letters, splits }]
   const words = wordsOf(copies);
   const [from, items = []] = [...letters].find(([moved, some]) => moved !== text && wordsOf(some) === words) ?? [];
   const parent: unknown = text.parent;
-  const made = (parent instanceof Y.XmlElement ? [parent] : []).filter((block: Y.XmlElement) => isNew(block, transaction));
-  return from === undefined ? [] : made.map((block) => ({ block, split: splitOf(carriedOf(originsIn(from, { items, splits }), idsOf(copies))) }));
+  const made = (isBlock(parent) ? [parent] : []).filter((block) => isNew(block, transaction));
+  return from === undefined ? [] : made.map((block) => ({ block, split: splitOf(carriedOf(originsIn(from, { items, splits }), letterIds(copies))) }));
 };
 
 /**
