@@ -1,6 +1,6 @@
 import type { HostEvent } from "@agentpages/host";
 import { type Answer, failure, type HostRequest, type PageInfo, type Thread } from "@agentpages/protocol";
-import { createShell, type Framed, type Screen, type Shell, type ShellPorts, type Target } from "@agentpages/shell";
+import { createShell, type DraftTarget, type Framed, type Screen, type Shell, type ShellPorts } from "@agentpages/shell";
 import { counter } from "./bridge.ts";
 import { CAPABILITY, gate, LINK, SHOWN } from "./host.ts";
 import { op, PAGE } from "./store.ts";
@@ -138,7 +138,7 @@ export const shellSubject = (): ShellSubject => {
 };
 
 /** The draft of `target` as it is on the screen. */
-export const draftIn = ({ page: shown }: Screen, target: Target): unknown =>
+export const draftIn = ({ page: shown }: Screen, target: DraftTarget): unknown =>
   target === null ? shown?.comments.start : shown?.comments.threads.find((at) => at.thread.id === target)?.reply;
 
 /** The operations that were not a listing, with their inputs. */

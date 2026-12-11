@@ -16,4 +16,4 @@ export type Fault =
   | { kind: "malformed" };
 
 /** What a call resolves with. A call never rejects. */
-export type Outcome<T> = { ok: true; value: T } | { ok: false; fault: Fault };
+export type CallResult<T> = { ok: true; value: T } | { ok: false; fault: Fault };

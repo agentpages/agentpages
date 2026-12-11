@@ -3,10 +3,10 @@ import { expect, test } from "vitest";
 import { type Check, met } from "../store/kit.js";
 
 /** What each case finds of the storages that `make` makes. */
-export type Cases<M> = Record<string, (make: M) => Promise<Check>>;
+export type StorageCases<M> = Record<string, (make: M) => Promise<Check>>;
 
 /** Registers a test for each case. It passes when the case got what it wants. */
-export const register = <M>(cases: Cases<M>, make: M): void => {
+export const register = <M>(cases: StorageCases<M>, make: M): void => {
   test.each(Object.entries(cases))("%s", async (_, run) => {
     const check = await run(make);
 
@@ -98,7 +98,7 @@ export const numbered =
     tx.put(`${RUNS}${earlier.length}`, {});
   };
 
-export interface Arrival {
+export interface ArrivingRun {
   /** Where the run notes that it started. */
   arrived: string[];
   name: string;
@@ -106,7 +106,7 @@ export interface Arrival {
 }
 
 /** A run that says it arrived, then waits for `until`. */
-export const arriving = ({ arrived, name, until }: Arrival): ((tx: Tx) => Promise<void>) =>
+export const arriving = ({ arrived, name, until }: ArrivingRun): ((tx: Tx) => Promise<void>) =>
   numbered(() => {
     arrived.push(name);
     return Promise.resolve(until);

@@ -10,10 +10,10 @@ export interface Touched {
 }
 
 /** Decides what happens at a point: throw to fail there, return a promise to wait there. */
-export type Plan = (point: FaultPoint, touched: Touched) => unknown;
+export type FaultPlan = (point: FaultPoint, touched: Touched) => unknown;
 
 interface Watch {
-  plan: Plan;
+  plan: FaultPlan;
   locks: readonly Key[];
 }
 
@@ -49,7 +49,7 @@ const writing = (tx: Tx, watch: Watch): Tx => ({
  * `storage`, failing or waiting where `plan` says. A failure at `commit` loses the whole transaction. One at
  * `committed` loses only the answer: the transaction is saved.
  */
-export const faulty = (storage: Storage, plan: Plan): Storage => ({
+export const faulty = (storage: Storage, plan: FaultPlan): Storage => ({
   ...reading(storage, { plan, locks: [] }),
   transact: async (locks, run) => {
     const result = await storage.transact(locks, async (tx) => {

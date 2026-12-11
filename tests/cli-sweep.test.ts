@@ -19,7 +19,7 @@ const nextIn = async (): Promise<number> => {
   return Date.now() - now;
 };
 
-test("it sweeps at its start, at once again while that cleared something, and else every minute", async () => {
+test("[CMD-6] it sweeps at its start, at once again while that cleared something, and else every minute", async () => {
   const { start } = await newPlace();
   const first = await start();
   const agent = await clientOf(first);
@@ -48,7 +48,7 @@ test("[REL-27] a sweep that fails is logged with its cause, and the next one com
   expect(logged()).toStrictEqual([failed, failed + 60_000].map((time) => ({ at: new Date(time).toISOString(), source: "sweep", cause: "Error" })));
 });
 
-test("a signal during a sweep waits for it, and no other follows", async () => {
+test("[CMD-4] a signal during a sweep waits for it, and no other follows", async () => {
   const { start } = await newPlace();
   fakeTime();
   const { exit, logged } = await start((signal) => {
@@ -60,7 +60,7 @@ test("a signal during a sweep waits for it, and no other follows", async () => {
   expect(vi.getTimerCount()).toBe(0);
 });
 
-test("a signal between two sweeps calls the next one off", async () => {
+test("[CMD-4] a signal between two sweeps calls the next one off", async () => {
   const { start } = await newPlace();
   fakeTime();
   const command = await start();

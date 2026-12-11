@@ -1,6 +1,8 @@
-# Document features
+# Features
 
-What a document offers a person and an agent, and how much of it is built. A feature is `Built` exactly when a test names its tag, such as `[DOC-1]`; `pnpm lint:spec` checks it.
+What agentpages offers beyond the [protocol](agentpages.md), and how much of it is built. A feature is `Built` exactly when a test names its tag, such as `[DOC-1]`; `pnpm lint:spec` checks it.
+
+The sections up to the page shell are about prose documents, as the [glossary](glossary.md) has them.
 
 ## Text
 
@@ -138,3 +140,73 @@ These need other people to be able to reach a document, so they come after it is
 | Tag | Feature | What a person can do | What an agent can do | Status |
 |---|---|---|---|---|
 | DOC-90 | Mention people by email | Mention someone by their email address, and they hear of it | Mention someone when its person asks it to | Planned |
+
+## The page shell
+
+What a person sees around a page in the host we ship.
+
+| Tag | Feature | What it does | Status |
+|---|---|---|---|
+| SHELL-1 | Open a page | Opens the page at its link, and shows its title and who has access | Built |
+| SHELL-2 | The page's frame | Shows the page in a frame of its own, with the permissions its version asks for and no others | Built |
+| SHELL-3 | New versions | Shows a new version as soon as there is one, and keeps the rest of the screen as it was | Built |
+| SHELL-4 | Say what is wrong | Tells a person why a page cannot be shown, and offers to load it again | Built |
+| SHELL-5 | Reconnect | Says that the server cannot be reached, and goes on by itself once it can | Built |
+| SHELL-6 | Sign in by a link | Signs the browser in, and leaves the link's token nowhere | Built |
+| SHELL-7 | Sign out | Takes the page away from a person whose session ended, and keeps the comment they were writing | Built |
+| SHELL-8 | Read comments | Lists the threads of a page, and keeps the list current | Built |
+| SHELL-9 | Write comments | Keeps what a person types until it was sent, and sends it once | Built |
+| SHELL-10 | Resolve a thread | Closes a thread without moving the person elsewhere | Built |
+| SHELL-11 | Show a page's words as text | Runs nothing a title or a comment holds | Built |
+| SHELL-12 | Talk to its server | Sends each request where it belongs, and calls an answer it cannot read unavailable | Built |
+
+## The command
+
+What `agentpages` does for the person who runs it.
+
+| Tag | Feature | What it does | Status |
+|---|---|---|---|
+| CMD-1 | Start | Says where it listens, and how to connect an agent and a browser | Built |
+| CMD-2 | Flags | Explains its flags, and says in one line what is wrong with one | Built |
+| CMD-3 | Refuse to start | Says why it cannot start, and leaves every file as it was | Built |
+| CMD-4 | Stop | Finishes what it is doing, then closes its database | Built |
+| CMD-5 | Log requests | Writes a line of JSON for each request | Built |
+| CMD-6 | Clean up | Removes records that are no longer needed, at its start and every minute | Built |
+| CMD-7 | Keep pages | Still has every page after a restart | Built |
+| CMD-8 | Let in only its person | Answers an agent or a browser only with the right token | Built |
+| CMD-9 | Serve the shell | Serves the shell and its scripts, and nothing else | Built |
+| CMD-10 | Lock the page's address | Serves a page to its frame at an address that works for a minute | Built |
+| CMD-11 | Keep to the page's policy | Lets a page reach the sites its version names, and no others | Built |
+| CMD-12 | Bring the document editor | Has the type of prose documents ready for an agent | Built |
+| CMD-13 | Survive bad connections | Goes on when a request is broken or its sender goes away | Built |
+
+## Running a Store
+
+What `@agentpages/server` and `@agentpages/sqlite` offer a developer who runs a Store.
+
+| Tag | Feature | What it does | Status |
+|---|---|---|---|
+| SERVER-1 | Refuse a bad setup | Throws when the settings cannot make a Store that follows the spec | Built |
+| SERVER-2 | Sweep | Removes old records, a limited number at a time | Built |
+| SERVER-3 | Keep compiled schemas | Compiles the schema of a collection once while it is in use | Built |
+| SERVER-4 | Stay fast | Makes no request wait for another page, or read what it does not need | Built |
+| SERVER-5 | A SQLite file | Keeps a Store in one file, and opens no file that is not one | Built |
+| SERVER-6 | Share a SQLite file | Lets several connections use the file at once | Built |
+| SERVER-7 | Say what it does not offer | Answers that a tool, a method or a host operation is unknown | Built |
+
+## Building with the packages
+
+What `@agentpages/protocol`, `@agentpages/client` and `@agentpages/conformance` offer a developer.
+
+| Tag | Feature | What it does | Status |
+|---|---|---|---|
+| PKG-1 | The spec as code | Has the types, schemas and numbers of the spec, exactly | Built |
+| PKG-2 | Check a value | Says where a value is wrong, as a Standard Schema | Built |
+| PKG-3 | Read and write errors | Turns an error into what the protocol sends, and back | Built |
+| PKG-4 | Check a limit | Says whether a request is within a Store's limits | Built |
+| PKG-5 | Talk between frames | Carries messages between a view and its host | Built |
+| PKG-6 | Connect a page | Gives up on a host that does not answer, or not in the protocol | Built |
+| PKG-7 | Follow state | Tells a page of every change, until it asks to stop | Built |
+| PKG-8 | Run in a browser | Supplies a browser's clock, ids and messages to a page | Built |
+| PKG-9 | Conformance tests | Proves that another Store or storage follows the spec | Built |
+| PKG-10 | Cause failures | Makes a storage fail at a chosen step, for tests | Built |

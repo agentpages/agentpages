@@ -1,6 +1,6 @@
 import { type Client, connect, type State } from "@agentpages/client";
 import { createDocSession, docType, type DocSession } from "@agentpages/doc";
-import { type Link, serve } from "@agentpages/host";
+import { serve, type StoreLink } from "@agentpages/host";
 import { type Answer, type Commit, type Document, METHOD_SCHEMAS, PROTOCOL_VERSION, TOOL_SCHEMAS, validate } from "@agentpages/protocol";
 import { counter, type ManualTimers, manualTimers } from "./bridge.ts";
 import { createLine, type Line, wire } from "./line.ts";
@@ -108,7 +108,7 @@ const wayToStore = (): Travelling => {
   return travelling;
 };
 
-const linkOf = (setting: Setting, { key, over }: Travelling & { key: number }): Link => {
+const linkOf = (setting: Setting, { key, over }: Travelling & { key: number }): StoreLink => {
   const principal = { kind: "viewer", subject: `viewer-${String(key)}` } as const;
   return {
     host: (request) => over(() => setting.line.ask(() => setting.target.host({ ...request, principal }))),

@@ -11,7 +11,7 @@ const entered = async (subject: ShellSubject = shellSubject()): Promise<ShellSub
   return { ...subject, frame };
 };
 
-test("a shell opens the page at its link and shows the version it got", async () => {
+test("[SHELL-1] a shell opens the page at its link and shows the version it got", async () => {
   const { opens, frames, screen, shell } = shellSubject();
   shell.open();
   expect(screen()).toStrictEqual({ notice: "opening" });
@@ -22,14 +22,14 @@ test("a shell opens the page at its link and shows the version it got", async ()
   expect(screen()).toStrictEqual({ page: { title: "A plan", access: "link-write", signedIn: true, comments } });
 });
 
-test("a shell knows an anonymous viewer by the answer to its opening", async () => {
+test("[SHELL-1] a shell knows an anonymous viewer by the answer to its opening", async () => {
   const subject = shellSubject();
   subject.store.open = () => result({ ...openedResult(), visitor: "anonymous" });
   const { screen } = await entered(subject);
   expect(screen().page?.signedIn).toBe(false);
 });
 
-test("a viewer who is signed out loses the frame, and keeps the comments and what they were writing", async () => {
+test("[SHELL-7] a viewer who is signed out loses the frame, and keeps the comments and what they were writing", async () => {
   const { frame, shell, screen } = await entered();
   shell.toggleComments();
   shell.write(null, "Half a thought");
@@ -38,7 +38,7 @@ test("a viewer who is signed out loses the frame, and keeps the comments and wha
   expect(screen()).toMatchObject({ notice: "signed-out", page: { comments: { shown: true, start: { text: "Half a thought" } } } });
 });
 
-test("a viewer who is signed out while the page opens stays so", async () => {
+test("[SHELL-7] a viewer who is signed out while the page opens stays so", async () => {
   const { shell, screen, frames } = shellSubject();
   shell.open();
   shell.signOut();
@@ -48,7 +48,7 @@ test("a viewer who is signed out while the page opens stays so", async () => {
   expect(frames).toStrictEqual([]);
 });
 
-test("a viewer who is signed out and whose page opens again has one frame to lose", async () => {
+test("[SHELL-7] a viewer who is signed out and whose page opens again has one frame to lose", async () => {
   const { frame, frames, shell } = await entered();
   shell.signOut();
   shell.open();
@@ -63,7 +63,7 @@ const outdate = async (frame: FrameSubject | undefined): Promise<void> => {
   await settle();
 };
 
-test("a shell whose opening brought an outdated version, twice in a row, waits before it opens again", async () => {
+test("[SHELL-3] a shell whose opening brought an outdated version, twice in a row, waits before it opens again", async () => {
   const { frames, opens, waits, screen } = await entered();
   await outdate(frames[0]);
   expect([opens.length, waits.length]).toStrictEqual([2, 0]);
@@ -76,7 +76,7 @@ test("a shell whose opening brought an outdated version, twice in a row, waits b
   expect([opens.length, waits.length]).toStrictEqual([3, 2]);
 });
 
-test("a reload does not wait, and the next new version after it does not either", async () => {
+test("[SHELL-3] a reload does not wait, and the next new version after it does not either", async () => {
   const { frames, opens, waits, shell } = await entered();
   await outdate(frames[0]);
   await outdate(frames[1]);
@@ -88,14 +88,14 @@ test("a reload does not wait, and the next new version after it does not either"
   expect([opens.length, waits.length]).toStrictEqual([4, 1]);
 });
 
-test.each(["http://localhost:4747/a", "https://pages.test:8443/a"])("a frame may be at %s", async (src) => {
+test.each(["http://localhost:4747/a", "https://pages.test:8443/a"])("[SHELL-2] a frame may be at %s", async (src) => {
   const subject = shellSubject();
   subject.store.open = () => result({ ...openedResult(), src });
   const { frame } = await entered(subject);
   expect(frame.framed.src).toBe(src);
 });
 
-test("the frame gets the permissions of the version", async () => {
+test("[SHELL-2] the frame gets the permissions of the version", async () => {
   const subject = shellSubject();
   subject.store.open = () => result({ ...openedResult(), permissions: { camera: {} } });
   const { frame } = await entered(subject);
@@ -119,7 +119,7 @@ test.each<[string, Answer]>([
   ["failed", result({ ...openedResult(), permissions: ["camera"] })],
   ["failed", result({ ...openedResult(), permissions: "all" })],
   ["failed", result({ ...openedResult(), visitor: "agent" })],
-])("a page that cannot be opened is %s, for the answer %j", async (notice, answer) => {
+])("[SHELL-4] a page that cannot be opened is %s, for the answer %j", async (notice, answer) => {
   const { store, shell, screen, frames, waits } = shellSubject();
   store.open = () => answer;
   shell.open();
@@ -131,7 +131,7 @@ test.each<[string, Answer]>([
 test.each<[number, Answer]>([
   [1000, failed("Unavailable")],
   [1250, rateLimited(250)],
-])("a shell asks again after %i milliseconds, for the answer %j", async (ms, answer) => {
+])("[SHELL-5] a shell asks again after %i milliseconds, for the answer %j", async (ms, answer) => {
   const { store, shell, waits, opens, frames } = shellSubject();
   store.open = () => answer;
   shell.open();
@@ -144,7 +144,7 @@ test.each<[number, Answer]>([
   expect(frames).toHaveLength(1);
 });
 
-test("a wait that was overtaken by another opening asks nothing more", async () => {
+test("[SHELL-5] a wait that was overtaken by another opening asks nothing more", async () => {
   const { store, shell, waits, opens, frames } = shellSubject();
   store.open = () => failed("Unavailable");
   shell.open();
@@ -158,7 +158,7 @@ test("a wait that was overtaken by another opening asks nothing more", async () 
   expect(frames).toHaveLength(1);
 });
 
-test("an answer to an opening that was overtaken by another is dropped, whichever comes first", async () => {
+test("[SHELL-1] an answer to an opening that was overtaken by another is dropped, whichever comes first", async () => {
   const { store, shell, frames, screen } = shellSubject();
   const [late, early] = [gate<Answer>(), gate<Answer>()];
   store.open = () => late.promise;
@@ -187,7 +187,7 @@ test("[PAGES-19] on a new version the shell lets the view finish, then shows the
   expect(screen().page?.title).toBe("Version four");
 });
 
-test("while a new version opens, the old frame is gone and the rest of the page stays", async () => {
+test("[SHELL-3] while a new version opens, the old frame is gone and the rest of the page stays", async () => {
   const { frame, store, shell, screen } = await entered();
   shell.toggleComments();
   store.open = () => gate<Answer>().promise;
@@ -198,7 +198,7 @@ test("while a new version opens, the old frame is gone and the rest of the page 
   expect(screen()).toMatchObject({ notice: "opening", page: { title: "A plan", comments: { shown: true } } });
 });
 
-test("a reload while the view of an old version finishes is the only opening", async () => {
+test("[SHELL-3] a reload while the view of an old version finishes is the only opening", async () => {
   const { frame, frames, shell, opens } = await entered();
   frame.on({ kind: "version", version: 4 });
   shell.open();
@@ -221,7 +221,7 @@ test.each([["NotFound", "removed"], ["Forbidden", "private"]] as const)(
   },
 );
 
-test("a page that is open again after it was taken away gets a new frame, and the old one is left alone", async () => {
+test("[SHELL-2] a page that is open again after it was taken away gets a new frame, and the old one is left alone", async () => {
   const { frame, frames, shell } = await entered();
   frame.on({ kind: "closed", error: "Forbidden" });
   shell.open();
@@ -249,7 +249,7 @@ test("[REL-23] a reload shows the page in a new frame", async () => {
   expect(screen().notice).toBeUndefined();
 });
 
-test("a shell whose last call did not reach the Store is reconnecting, until one does", async () => {
+test("[SHELL-5] a shell whose last call did not reach the Store is reconnecting, until one does", async () => {
   const { shell, screen, shows } = await entered();
   shell.reach(false);
   expect(screen().notice).toBe("reconnecting");
@@ -260,7 +260,7 @@ test("a shell whose last call did not reach the Store is reconnecting, until one
   expect(screen().notice).toBeUndefined();
 });
 
-test("a page that cannot be reached is reconnecting while it opens", () => {
+test("[SHELL-5] a page that cannot be reached is reconnecting while it opens", () => {
   const { shell, screen, store } = shellSubject();
   store.open = () => gate<Answer>().promise;
   shell.open();
@@ -270,7 +270,7 @@ test("a page that cannot be reached is reconnecting while it opens", () => {
   expect(screen()).toStrictEqual({ notice: "opening" });
 });
 
-test("a shell starts as one that reaches the Store", async () => {
+test("[SHELL-5] a shell starts as one that reaches the Store", async () => {
   const { shell, shows } = await entered();
   const before = shows();
   shell.reach(true);

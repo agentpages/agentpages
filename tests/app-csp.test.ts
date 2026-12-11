@@ -19,7 +19,7 @@ test.each([
   ["connectDomains", ["connect-src 'self'"]],
   ["frameDomains", ["frame-src"]],
   ["baseUriDomains", ["base-uri"]],
-])("a page may name the %s of its policy", async (field, directives) => {
+])("[CMD-11] a page may name the %s of its policy", async (field, directives) => {
   const policy = await policyOf({ [field]: SOURCES.split(" ") });
   const unchanged = POLICY.split("; ").filter((directive) => !directives.some((start) => directive.startsWith(start)));
 
@@ -88,6 +88,6 @@ test.each([
   expect(policy.includes(`connect-src 'self' ${source};`)).toBe(allowed);
 });
 
-test("a csp field that is not a list of sources is none", async () => {
+test("[CMD-11] a csp field that is not a list of sources is none", async () => {
   await expect(policyOf({ resourceDomains: { a: "https://a.test" }, connectDomains: null })).resolves.toStrictEqual(POLICY.split("; "));
 });

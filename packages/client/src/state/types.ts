@@ -8,7 +8,7 @@ import type {
   StateListParams,
   StateListResult,
 } from "@agentpages/protocol";
-import type { Outcome } from "../requests/types.js";
+import type { CallResult } from "../requests/types.js";
 
 /** What a page gives `follow` to keep its copy of some collections equal to the Store's. What a callback throws is reported, and changes nothing. */
 export interface Follower {
@@ -29,10 +29,10 @@ export interface Following {
 }
 
 export interface State {
-  get(params: StateGetParams): Promise<Outcome<Document | null>>;
-  list(params: StateListParams): Promise<Outcome<StateListResult>>;
+  get(params: StateGetParams): Promise<CallResult<Document | null>>;
+  list(params: StateListParams): Promise<CallResult<StateListResult>>;
   /** Queues a commit behind earlier ones (REL-18). The client chooses the `opId`. */
-  commit(commit: { scope: Scope; ops: Op[] }): Promise<Outcome<Commit>>;
+  commit(commit: { scope: Scope; ops: Op[] }): Promise<CallResult<Commit>>;
   /** Calls `listen` now and on every change with the number of unsent commits (REL-21). */
   watchUnsent(listen: (unsent: number) => void): Cancel;
   /** Lists `collections`, then follows their commits until cancelled. */

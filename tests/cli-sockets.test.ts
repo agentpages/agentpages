@@ -17,7 +17,7 @@ test.each([
   await expect(ask(options)).resolves.toStrictEqual({ status: 403, text: "" });
 });
 
-test("a request whose host is none ends its connection", async () => {
+test("[CMD-13] a request whose host is none ends its connection", async () => {
   const { start } = await newPlace();
   const { port } = await start();
   const socket = await socketTo(port, "GET /signin HTTP/1.1\r\nHost: a b\r\n\r\n");
@@ -38,7 +38,7 @@ const head = (port: number, length: string): string =>
     "\r\n",
   ].join("\r\n");
 
-test("a request whose sender goes away leaves the server as it is", async () => {
+test("[CMD-13] a request whose sender goes away leaves the server as it is", async () => {
   const { start } = await newPlace();
   const { port, logged } = await start();
   const socket = await socketTo(port, `${head(port, "content-length: 9")}{`);
@@ -70,7 +70,7 @@ test.each([
   expect(received.join("").match(/HTTP\/1.1 \d+/gu)).toStrictEqual(["HTTP/1.1 413", "HTTP/1.1 200"]);
 });
 
-test.each(["SIGINT", "SIGTERM"] as const)("%s ends it at once while its connections are idle, and closes its database", async (name) => {
+test.each(["SIGINT", "SIGTERM"] as const)("[CMD-4] %s ends it at once while its connections are idle, and closes its database", async (name) => {
   const { start } = await newPlace();
   const { port, database, signal, exit } = await start();
   const agent = new Agent({ keepAlive: true });
@@ -88,7 +88,7 @@ test.each(["SIGINT", "SIGTERM"] as const)("%s ends it at once while its connecti
   expect(vi.getTimerCount()).toBe(0);
 });
 
-test("it gives a request that came before the signal 5 seconds to end", async () => {
+test("[CMD-4] it gives a request that came before the signal 5 seconds to end", async () => {
   const { start } = await newPlace();
   const { port, signal, exit } = await start();
   const socket = await socketTo(port, "POST /open HTTP/1.1\r\n");

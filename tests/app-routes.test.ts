@@ -73,14 +73,14 @@ test.each(CASES)("[SEC-7] a POST to $path $what answers $status and reaches no S
   expect(server.logs.slice(before)).toMatchObject([{ source: "http", status }]);
 });
 
-test("a POST of JSON with a charset is one of JSON", async () => {
+test("[CMD-9] a POST of JSON with a charset is one of JSON", async () => {
   const { app } = await started();
   const response = await post(app, { path: "/signin", body: { token: ALICE.token }, headers: { "content-type": "application/json; charset=utf-8" } });
 
   expect(response.status).toBe(200);
 });
 
-test("the shell knows its capability and nothing else", async () => {
+test("[CMD-9] the shell knows its capability and nothing else", async () => {
   const { app, logs } = await started();
   const response = await get(app, [URL_OF_PAGE]);
   const html = await response.text();
@@ -98,7 +98,7 @@ test.each([
   ["shell.js", "text/javascript; charset=utf-8", ASSETS.shellJs],
   ["shell.css", "text/css; charset=utf-8", ASSETS.shellCss],
   ["signin.js", "text/javascript; charset=utf-8", ASSETS.signinJs],
-])("the main origin serves %s", async (name, ...[type, text]) => {
+])("[CMD-9] the main origin serves %s", async (name, ...[type, text]) => {
   const { app, logs } = await started();
   const response = await get(app, [`${ORIGIN}/assets/${name}`]);
 
@@ -116,7 +116,7 @@ test.each([
   ["OPTIONS", "/view", "POST"],
   ["POST", "/p/a/b", "GET"],
   ["POST", "/assets/shell.js", "GET"],
-])("%s %s answers 405", async (method, ...[path, allow]) => {
+])("[CMD-9] %s %s answers 405", async (method, ...[path, allow]) => {
   const { app } = await started();
   const response = await app.fetch(new Request(`${ORIGIN}${path}`, { method }));
 
@@ -128,7 +128,7 @@ const PATHS = ["/", "/p", "/p/a", "/p/a/", "/p//b", "/p/a/b/c", "/x/p/a/b", "/mc
 
 const ASSET_PATHS = ["/assets/", "/assets/other.js", ...["shell.js", "shell.css", "signin.js"].flatMap((name) => [`/x/assets/${name}`, `/assets/${name}x`])];
 
-test.each([...PATHS, ...ASSET_PATHS])("the main origin has nothing at %s", async (path) => {
+test.each([...PATHS, ...ASSET_PATHS])("[CMD-9] the main origin has nothing at %s", async (path) => {
   const { app } = await started();
   const responses = [await get(app, [`${ORIGIN}${path}`]), await app.fetch(new Request(`${ORIGIN}${path}`, { method: "PUT" }))];
 
@@ -136,7 +136,7 @@ test.each([...PATHS, ...ASSET_PATHS])("the main origin has nothing at %s", async
   expect(responses.map(({ headers }) => Object.fromEntries(headers))).toStrictEqual([MAIN_HEADERS, MAIN_HEADERS]);
 });
 
-test("the main origin has nothing at /signin for another method", async () => {
+test("[CMD-9] the main origin has nothing at /signin for another method", async () => {
   const { app } = await started();
   const response = await app.fetch(new Request(`${ORIGIN}/signin`, { method: "PUT" }));
 
@@ -186,7 +186,7 @@ test("[REL-28] each HTTP request is one log record, of its route and with no sec
   expect(secrets.filter((secret) => text.includes(String(secret)))).toStrictEqual([]);
 });
 
-test("a record says when its request came and how long it took", async () => {
+test("[CMD-5] a record says when its request came and how long it took", async () => {
   const times = [START + 5, START + 12].values();
   const server = await started({ clock: { now: () => Number(times.next().value) } });
   await get(server.app, [ORIGIN]);

@@ -8,7 +8,7 @@ const ALL: Range = { prefix: "", limit: 9 };
 
 wholeStorageSuite("the memory storage", createMemoryStorage);
 
-test("faulty tells its plan every point the storage reaches, with the keys and the locks of the call", async () => {
+test("[PKG-10] faulty tells its plan every point the storage reaches, with the keys and the locks of the call", async () => {
   const reached: unknown[] = [];
   const storage = faulty(createMemoryStorage(), (point, touched) => reached.push([point, touched]));
   await storage.get("a");
@@ -43,7 +43,7 @@ const putting =
     return Promise.resolve(key);
   };
 
-test("across sends each call to the next of its storages in turn, and starts again after the last", async () => {
+test("[PKG-10] across sends each call to the next of its storages in turn, and starts again after the last", async () => {
   const [first, second] = [createMemoryStorage(), createMemoryStorage()];
   const both = across([first, second]);
   const answers = [await both.transact([], putting("a")), await both.transact([], putting("b")), await both.transact([], putting("c"))];

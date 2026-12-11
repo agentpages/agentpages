@@ -27,7 +27,7 @@ const savedWith = (tale: Story, line: string): boolean => isSaved(tale) && shown
 
 const keptText = (tale: Story): boolean => isSaved(tale) && tale.statuses.some(({ notice }) => notice === "kept-yours");
 
-test("a person opens the document an agent published, in the editor of its type", async () => {
+test("[TYPES-7] a person opens the document an agent published, in the editor of its type", async () => {
   const tale = await story();
 
   expect(tale.screen().page).toMatchObject({ title: "Page", access: "private", signedIn: true });
@@ -36,7 +36,7 @@ test("a person opens the document an agent published, in the editor of its type"
   expect(tale.reported).toStrictEqual([]);
 });
 
-test("a person edits one block while an agent edits another, and both see both", async () => {
+test("[STATE-21] a person edits one block while an agent edits another, and both see both", async () => {
   const tale = await story();
   typeIn(tale, ["a2", " of the person"]);
   await tale.write("a1", "Alpha of the agent");
@@ -59,7 +59,7 @@ test("an agent rewrites the block a person is typing in, and the text of the per
 const bodiesOn = ({ screen }: Story): string[] =>
   screen().page?.comments.threads.flatMap(({ thread }) => thread.entries.map(({ body }) => body)) ?? [];
 
-test("a person comments, the agent reads it and replies, and the person sees the reply", async () => {
+test("[COMMENTS-2] a person comments, the agent reads it and replies, and the person sees the reply", async () => {
   const tale = await story();
   tale.shell.write(null, "Is this right?");
   tale.shell.send(null);

@@ -1,5 +1,5 @@
 import type { Storage } from "@agentpages/storage";
-import { type Cases, changing, everyKey, type Gate, gate, key, locks, numbered, put, register, settled } from "./kit.js";
+import { changing, everyKey, type Gate, gate, key, locks, numbered, put, register, settled, type StorageCases } from "./kit.js";
 
 /** A storage that outlives the process that opened it. */
 export interface Durable {
@@ -36,7 +36,7 @@ const losing = async ({ open, expire }: Durable): Promise<Lost> => {
   return { stale, other, held, late };
 };
 
-const CASES: Cases<MakeDurable> = {
+const CASES: StorageCases<MakeDurable> = {
   "[REL-6] what a transaction saved is read through a later opening": async (make) => {
     const { open } = make();
     await put(open(), [key(1)]);

@@ -138,7 +138,7 @@ test("[RPC-1] a request is answered under its id with what the handler made of i
   expect(methodNotFound()).toStrictEqual({ code: METHOD_NOT_FOUND, message: "Method not found." });
 });
 
-test("a notification reaches its handler and gets no answer", async () => {
+test("[PKG-5] a notification reaches its handler and gets no answer", async () => {
   const { peer, other, requests, notifications } = subject();
   await other.send({ jsonrpc: "2.0", method: "agentpages/state/committed", params: { scope: "page" } });
   await other.send({ jsonrpc: "2.0", method: "bare" });
@@ -221,7 +221,7 @@ test("[RPC-3] a request with no answer after timeoutMs resolves timeout, and an 
   expect([timers.waiting(), timers.staleCancels()]).toStrictEqual([0, 0]);
 });
 
-test("a closed peer resolves every pending request closed, stops their timers and hears nothing more", async () => {
+test("[RPC-4] a closed peer resolves every pending request closed, stops their timers and hears nothing more", async () => {
   const target = subject();
   const { peer, other, timers } = target;
   const pending = [peer.request({ method: "one", timeoutMs: 1000 }), peer.request({ method: "two", timeoutMs: 2000 })];

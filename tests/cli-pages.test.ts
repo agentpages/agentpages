@@ -25,7 +25,7 @@ const frameOf = async (port: number, url: string): Promise<URL> => {
 test.each([
   ["a page", { text: HTML, content: { kind: "html", html: HTML } }],
   ["a document", { text: DOC_VIEW, content: { kind: "type", typeId: "doc", typeVersion: 1 } }],
-])("%s an agent published is there for a browser, after a restart too", async (_, { text, content }) => {
+])("[CMD-7] %s an agent published is there for a browser, after a restart too", async (_, { text, content }) => {
   const { start } = await newPlace();
   const first = await start();
   const url = await publish(first, content);

@@ -163,7 +163,7 @@ test("[COMMON-4] a prefix is taken letter by letter: %, _ and / stand for themse
   expect(await keysOf(storage)).toStrictEqual(["_", "a%/1", "a//1", "ab/1"]);
 });
 
-test("a file that is not a SQLite database is not opened", () => {
+test("[SERVER-5] a file that is not a SQLite database is not opened", () => {
   const path = files.path();
   writeFileSync(path, "not a database".repeat(100));
 
@@ -187,14 +187,14 @@ const madeBy = (sql: string): string => {
   return path;
 };
 
-test("a file that holds another version of the storage is not opened, and stays as it is", () => {
+test("[SERVER-5] a file that holds another version of the storage is not opened, and stays as it is", () => {
   const path = madeBy("PRAGMA user_version=7");
 
   expect(() => files.open({ path })).toThrow(`${path} is not a storage of this version.`);
   expect(holdingOf(path)).toStrictEqual([0, 7, "delete"]);
 });
 
-test("a database of another program is not opened, and stays as it is", () => {
+test("[SERVER-5] a database of another program is not opened, and stays as it is", () => {
   const path = madeBy("PRAGMA journal_mode=WAL; CREATE TABLE theirs(a)");
 
   expect(() => files.open({ path })).toThrow(`${path} is not a storage of this version.`);
@@ -202,14 +202,14 @@ test("a database of another program is not opened, and stays as it is", () => {
   expect(holdingOf(path)).toStrictEqual(["theirs", 0, 0, "wal"]);
 });
 
-test("a new file is put in WAL mode, which every later connection to it keeps", () => {
+test("[SERVER-6] a new file is put in WAL mode, which every later connection to it keeps", () => {
   const path = files.path();
   files.open({ path });
 
   expect(holdingOf(path).at(-1)).toBe("wal");
 });
 
-test("a storage opens while another connection writes to the file", async () => {
+test("[SERVER-6] a storage opens while another connection writes to the file", async () => {
   const path = files.path();
   await files.open({ path }).transact([], putting("a"));
   const writer = new DatabaseSync(path);
@@ -220,7 +220,7 @@ test("a storage opens while another connection writes to the file", async () => 
   expect(await keysOf(storage)).toStrictEqual(["a"]);
 });
 
-test("a row that another program wrote as 1, null or [1] is not read", async () => {
+test("[SERVER-5] a row that another program wrote as 1, null or [1] is not read", async () => {
   const path = files.path();
   const storage = files.open({ path });
   const other = new DatabaseSync(path);
@@ -234,7 +234,7 @@ test("a row that another program wrote as 1, null or [1] is not read", async () 
   expect(await storage.get("d")).toStrictEqual({});
 });
 
-test("a closed SQLite storage rejects every call", async () => {
+test("[SERVER-5] a closed SQLite storage rejects every call", async () => {
   const closed = sqliteFiles();
   const storage = closed.open({ path: closed.path() });
   closed.remove();
