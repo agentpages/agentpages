@@ -37,12 +37,10 @@ const homelessIn = ({ doc, beforeState, afterState }: Y.Transaction, { structs }
   return structs.flatMap(lettersIn).filter((letter) => isNew(letter) && isHomeless(letter));
 };
 
-const inOrder = (letters: Letter[]): Letter[] => letters.toSorted((one, other) => one.client - other.client || one.clock - other.clock);
-
 /** What each person wrote, in the order it was typed. */
 const textsOf = (letters: Letter[]): string[] => {
   const texts = new Map<number, string>();
-  for (const { client, letter } of inOrder(letters)) texts.set(client, (texts.get(client) ?? "") + letter);
+  for (const { client, letter } of letters) texts.set(client, (texts.get(client) ?? "") + letter);
   return [...texts.values()].filter((text) => text.trim() !== "");
 };
 
@@ -56,8 +54,7 @@ export const merged = (yjs: Y.Doc, update: Uint8Array): string[] => {
   const look = (transaction: Y.Transaction): void => {
     lost.push(...[...removedBy(transaction), ...homelessIn(transaction, decoded)].filter((letter) => !isIn(decoded.ds)(letter)));
   };
-  yjs.on("beforeObserverCalls", look);
+  yjs.once("beforeObserverCalls", look);
   Y.applyUpdate(yjs, update);
-  yjs.off("beforeObserverCalls", look);
   return textsOf(lost);
 };

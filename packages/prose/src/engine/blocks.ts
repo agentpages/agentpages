@@ -34,11 +34,13 @@ interface Spans {
 
 const nodesIn = (text: Spans): Node[] => text.toDelta().map(lettersIn);
 
-const contentIn = (element: Y.XmlElement): Node[] =>
-  element.toArray().flatMap((text) => {
-    if (!(text instanceof Y.XmlText)) throw unreadable("block in a block");
-    return nodesIn(text);
-  });
+const asText = (found: Y.XmlElement | Y.XmlText | Y.XmlHook): Y.XmlText => {
+  if (found instanceof Y.XmlText) return found;
+  throw unreadable("block in a block");
+};
+
+/** The texts of a block: one, but for people who wrote into an empty block at once. */
+export const textsIn = (element: Y.XmlElement): Y.XmlText[] => element.toArray().map(asText);
 
 /** The block that an element is. It changes nothing. */
 export const blockIn = (element: Y.XmlElement): Node => {
@@ -48,7 +50,7 @@ export const blockIn = (element: Y.XmlElement): Node => {
   const attrs = element.getAttributes();
   const stray = Object.keys(attrs).find((key) => !Object.hasOwn(type.spec.attrs ?? {}, key));
   if (stray !== undefined) throw unreadable(`attribute ${stray} on a ${name}`);
-  return type.create(attrs, contentIn(element));
+  return type.create(attrs, textsIn(element).flatMap(nodesIn));
 };
 
 /** The attributes of Yjs that are the marks on some letters. */

@@ -5,7 +5,7 @@ import { hunksBetween } from "../edit/letters.js";
 import type { Range } from "../edit/change.js";
 import { idOf } from "../model/places.js";
 import { schema } from "../model/schema.js";
-import { attributesOf, blockIn, elementOf, setAttribute, valuesOf } from "./blocks.js";
+import { attributesOf, blockIn, elementOf, setAttribute, textsIn, valuesOf } from "./blocks.js";
 import { elementsIn, fragmentOf } from "./fold.js";
 
 /** One text of a block, and which of the block's letters it holds. */
@@ -13,14 +13,12 @@ interface Part extends Range {
   text: Y.XmlText;
 }
 
-/** The texts of a block: one, but for people who wrote into an empty block at once. */
 const partsOf = (element: Y.XmlElement): Part[] => {
   let from = 0;
-  return element.toArray().flatMap((text) => {
-    if (!(text instanceof Y.XmlText)) return [];
+  return textsIn(element).map((text) => {
     const part = { text, from, to: from + text.length };
     from = part.to;
-    return [part];
+    return part;
   });
 };
 
@@ -32,8 +30,7 @@ interface Act extends Range {
 const onLetters = (element: Y.XmlElement, { from, to, act }: Act): void => {
   for (const part of partsOf(element).toReversed()) {
     const at = Math.max(from, part.from);
-    const length = Math.min(to, part.to) - at;
-    if (length > 0) act(part.text, { at: at - part.from, length });
+    act(part.text, { at: at - part.from, length: Math.max(0, Math.min(to, part.to) - at) });
   }
 };
 
@@ -97,12 +94,9 @@ export const written = (yjs: Y.Doc, [was, now]: [Node, Node]): void => {
   const fragment = fragmentOf(yjs);
   let at = 0;
   for (const { count, added, removed } of diffArrays(was.children.map(keyOf), now.children.map(keyOf))) {
-    if (removed) {
-      fragment.delete(at, count);
-    } else {
-      if (added) fragment.insert(at, now.children.slice(at, at + count).map(elementOf));
-      at += count;
-    }
+    if (removed) fragment.delete(at, count);
+    if (added) fragment.insert(at, now.children.slice(at, at + count).map(elementOf));
+    at += removed ? 0 : count;
   }
   elementsIn(yjs).forEach((element, index) => {
     blockWritten(element, now.child(index));

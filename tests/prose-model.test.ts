@@ -2,7 +2,7 @@ import type { LiveDocument } from "@agentpages/protocol";
 import { proseModel } from "@agentpages/prose";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
-import { addText, blocksOf, changeIn, doneBy, editedIn, idsOf, kept, letterIds, mergedInto, noticesOf, readText, refusalOf, save, typedIn, worked, writtenAs } from "./support/prose-live.ts";
+import { addText, blocksOf, changeIn, doneBy, editedIn, idsOf, kept, letterIds, mergedInto, noticesOf, readText, refusalOf, save, typedIn, wordsIn, worked, writtenAs } from "./support/prose-live.ts";
 
 const mergeOf = (document: LiveDocument, update: Uint8Array): unknown => refusalOf(proseModel.merge(document, update));
 
@@ -141,6 +141,23 @@ test("[PROSE-13] letters that whoever sends them removed again, and spaces, are 
   expect(blocksOf(document)).toStrictEqual(["above", "os", "other"]);
 });
 
+test("[PROSE-13] whoever removes a block removes the words they saw in it, and only the others are put back", () => {
+  const document = writtenAs("above\n\ngone");
+  const early: Uint8Array[] = [];
+  const all = doneBy(document, (fragment, yjs) => {
+    wordsIn(fragment, 1).insert(0, "se");
+    wordsIn(fragment, 0).insert(0, "from ");
+    wordsIn(fragment, 1).insert(2, "en, ");
+    early.push(Y.encodeStateAsUpdate(yjs));
+    wordsIn(fragment, 1).insert(6, "unseen, ");
+  });
+  noticesOf(document, ...early);
+  const removed = removing(document);
+  noticesOf(document, all, removed);
+
+  expect(blocksOf(document)).toStrictEqual(["from above", "unseen,"]);
+});
+
 test("[PROSE-14] a block without an id gets one, and so does a block with that of an earlier one", () => {
   const document = writtenAs("first");
   const [id = ""] = idsOf(document);
@@ -214,6 +231,17 @@ test("[PROSE-15] an edit of a block that Yjs holds in several texts, or in none,
   editedIn(document, { op: "replace", target: { blocks: [id] }, content: { markdown: "fir**nd**ird" }, force: true }, { op: "replace", target: { blocks: ["bare"] }, content: { text: "new" }, force: true });
 
   expect(readText(document).replaceAll(/@\w+ \w{8}/gu, "@")).toBe("@\n@\nfir**nd**ird\n@\n> new\n@\nlast");
+});
+
+test("[PROSE-15] an edit of words in the last of several texts of a block leaves the others alone", () => {
+  const document = writtenAs("first ");
+  noticesOf(document, doneBy(document, (fragment) => {
+    addText(fragment, { block: 0, text: "third" });
+    addText(fragment, { block: 0, text: "second " });
+  }));
+  editedIn(document, { op: "replace", target: { find: "third" }, content: { text: "bird" } }, { op: "replace", target: { find: "econ" }, content: { markdown: "**all**" } });
+
+  expect(readText(document)).toContain("firsts**all**d bird");
 });
 
 test("an edit that takes the place of an earlier one is made of the same bytes, whoever asks", () => {

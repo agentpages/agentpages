@@ -97,7 +97,7 @@ export const addText = (fragment: Y.XmlFragment, { block, text }: { block: numbe
 };
 
 /** The text of a block, as a person holds it. */
-const wordsIn = (fragment: Y.XmlFragment, block: number): Y.XmlText => {
+export const wordsIn = (fragment: Y.XmlFragment, block: number): Y.XmlText => {
   const text = elementIn(fragment, block).get(0);
   if (!(text instanceof Y.XmlText)) throw new TypeError(`Block ${block} has no text.`);
   return text;
