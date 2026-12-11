@@ -91,9 +91,9 @@ const elementIn = (fragment: Y.XmlFragment, block: number): Y.XmlElement => {
   return element;
 };
 
-/** Another text in a block, as of a person who wrote into it while it was empty. */
-export const addText = (fragment: Y.XmlFragment, { block, text }: { block: number; text: string }): void => {
-  elementIn(fragment, block).insertAfter(wordsIn(fragment, block), [new Y.XmlText(text)]);
+/** More texts in the first block, as of people who wrote into it while it was empty. */
+export const addTexts = (fragment: Y.XmlFragment, ...texts: string[]): void => {
+  elementIn(fragment, 0).insertAfter(wordsIn(fragment, 0), texts.map((text) => new Y.XmlText(text)));
 };
 
 /** The text of a block, as a person holds it. */

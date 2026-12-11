@@ -2,7 +2,7 @@ import type { LiveDocument } from "@agentpages/protocol";
 import { proseModel } from "@agentpages/prose";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
-import { addText, blocksOf, changeIn, doneBy, editedIn, idsOf, kept, letterIds, mergedInto, noticesOf, readText, refusalOf, save, typedIn, wordsIn, worked, writtenAs } from "./support/prose-live.ts";
+import { addTexts, blocksOf, changeIn, doneBy, editedIn, idsOf, kept, letterIds, mergedInto, noticesOf, readText, refusalOf, save, typedIn, wordsIn, worked, writtenAs } from "./support/prose-live.ts";
 
 const mergeOf = (document: LiveDocument, update: Uint8Array): unknown => refusalOf(proseModel.merge(document, update));
 
@@ -222,8 +222,7 @@ test("[PROSE-15] an edit of a block that Yjs holds in several texts, or in none,
   mergedInto(
     document,
     doneBy(document, (fragment) => {
-      addText(fragment, { block: 0, text: "third" });
-      addText(fragment, { block: 0, text: "second" });
+      addTexts(fragment, "second", "third");
       fragment.insert(1, [element("textblock", { id: "bare", kind: "quote" })]);
     }),
   );
@@ -236,8 +235,7 @@ test("[PROSE-15] an edit of a block that Yjs holds in several texts, or in none,
 test("[PROSE-15] an edit of words in the last of several texts of a block leaves the others alone", () => {
   const document = writtenAs("first ");
   noticesOf(document, doneBy(document, (fragment) => {
-    addText(fragment, { block: 0, text: "third" });
-    addText(fragment, { block: 0, text: "second " });
+    addTexts(fragment, "second ", "third");
   }));
   editedIn(document, { op: "replace", target: { find: "third" }, content: { text: "bird" } }, { op: "replace", target: { find: "econ" }, content: { markdown: "**all**" } });
 
