@@ -1,0 +1,116 @@
+import type { LiveChange, LiveDocument, LiveEdited, LiveVerdict } from "@agentpages/protocol";
+import { FRAGMENT, proseModel } from "@agentpages/prose";
+import * as Y from "yjs";
+
+/** What a verdict holds, of a request that must work. */
+export const worked = <T>(verdict: LiveVerdict<T>): T => {
+  if (!verdict.ok) throw new Error(verdict.refusal.message);
+  return verdict.value;
+};
+
+const isText = (value: unknown): value is { text: string } => typeof value === "object" && value !== null && "text" in value;
+
+/** A live document as a Store keeps it, over the model. */
+export interface Kept extends LiveDocument {
+  parts: Uint8Array[];
+}
+
+export const kept = (): Kept => ({ session: "session", parts: [] });
+
+/** Saves a change as a Store does, and returns its update. */
+export const save = (document: Kept, change: LiveChange | null): Uint8Array[] => {
+  if (change === null) return [];
+  document.parts.push(change.update);
+  return [change.update];
+};
+
+/** The text of a live document, as an agent reads all of it. */
+export const readText = (document: LiveDocument, kind = "document"): string => {
+  const shown = worked(proseModel.read(document, { kind }));
+  return isText(shown) ? shown.text : "";
+};
+
+const docFrom = (state: Uint8Array): Y.Doc => {
+  const yjs = new Y.Doc();
+  Y.applyUpdate(yjs, state);
+  return yjs;
+};
+
+/** A live document that an agent wrote as Markdown. */
+export const writtenAs = (markdown: string): Kept => {
+  const document = kept();
+  const edit = { op: "insert", at: { root: true }, side: "end", content: { markdown } };
+  save(document, worked(proseModel.edit(document, [edit])).change);
+  return document;
+};
+
+/** What a person does to the blocks of a document, as an update. They have not seen what comes later. */
+export const doneBy = (document: LiveDocument, change: (fragment: Y.XmlFragment, yjs: Y.Doc) => void): Uint8Array => {
+  const yjs = docFrom(proseModel.state(document));
+  const before = Y.encodeStateVector(yjs);
+  yjs.transact(() => {
+    change(yjs.getXmlFragment(FRAGMENT), yjs);
+  });
+  return Y.encodeStateAsUpdate(yjs, before);
+};
+
+/** A change that a person's update makes. It is saved. */
+export const mergedInto = (document: Kept, update: Uint8Array): LiveChange | null => {
+  const change = worked(proseModel.merge(document, update));
+  save(document, change);
+  return change;
+};
+
+/** Merges updates, and returns what was repaired after each. */
+export const noticesOf = (document: Kept, ...updates: Uint8Array[]): (string[] | undefined)[] => updates.map((update) => mergedInto(document, update)?.notices);
+
+/** What a person does to the text of a block. */
+export const typedIn = (document: LiveDocument, [block, type]: [number, (text: Y.XmlText) => void]): Uint8Array =>
+  doneBy(document, (fragment) => {
+    type(wordsIn(fragment, block));
+  });
+
+/** The update and the state of an edit that changed something. */
+export const changeIn = ({ change }: LiveEdited): LiveChange => {
+  if (change === null) throw new Error("It changed nothing.");
+  return change;
+};
+
+export const refusalOf = (verdict: LiveVerdict<unknown>): unknown => (verdict.ok ? "done" : verdict.refusal);
+
+/** An agent's edit, saved. */
+export const editedIn = (document: Kept, ...ops: unknown[]): LiveEdited => {
+  const made = worked(proseModel.edit(document, ops));
+  save(document, made.change);
+  return made;
+};
+
+const elementIn = (fragment: Y.XmlFragment, block: number): Y.XmlElement => {
+  const element = fragment.toArray()[block];
+  if (!(element instanceof Y.XmlElement)) throw new TypeError(`There is no block ${block}.`);
+  return element;
+};
+
+/** Another text in a block, as of a person who wrote into it while it was empty. */
+export const addText = (fragment: Y.XmlFragment, { block, text }: { block: number; text: string }): void => {
+  elementIn(fragment, block).insertAfter(wordsIn(fragment, block), [new Y.XmlText(text)]);
+};
+
+/** The text of a block, as a person holds it. */
+const wordsIn = (fragment: Y.XmlFragment, block: number): Y.XmlText => {
+  const text = elementIn(fragment, block).get(0);
+  if (!(text instanceof Y.XmlText)) throw new TypeError(`Block ${block} has no text.`);
+  return text;
+};
+
+/** The ids Yjs gave the letters of a block. */
+export const letterIds = (document: LiveDocument, block: number): string[] => {
+  const text = wordsIn(docFrom(proseModel.state(document)).getXmlFragment(FRAGMENT), block);
+  return Array.from({ length: text.length }, (_, at) => JSON.stringify(Y.createRelativePositionFromTypeIndex(text, at).item));
+};
+
+/** The blocks of a document, without their ids and hashes. */
+export const blocksOf = (document: LiveDocument): string[] =>
+  readText(document, "outline").split("\n").slice(1).map((line) => line.replace(/^@\w+ [0-9a-f]{8} ?/u, ""));
+
+export const idsOf = (document: LiveDocument): string[] => [...readText(document, "outline").matchAll(/^@(\w+)/gmu)].map(([, id = ""]) => id).slice(1);

@@ -1,6 +1,6 @@
 # @agentpages/prose
 
-The document model of [agentpages](../../README.md), as functions on a plain [ProseMirror](https://prosemirror.net) document. It knows no engine, Store or DOM.
+The document model of [agentpages](../../README.md): functions on a plain [ProseMirror](https://prosemirror.net) document, and the model of live documents that a Store keeps as [Yjs](https://docs.yjs.dev) updates. It knows no Store or DOM.
 
 ```ts
 import { edit, read, repairIds, schema } from "@agentpages/prose";
@@ -48,3 +48,12 @@ else refuse(result.refusal);
 - **Ids last.** A block that replaces another one takes its id.
 
 The codes of a refusal are in [refusal.ts](src/model/refusal.ts).
+
+## The engine
+
+`proseModel` is the `Model` of live documents named `prose`. [The spec](../../spec/agentpages.md#61-the-prose-model) says what its bytes are.
+
+- **The reader never writes.** The reader of an editor's binding removes what it cannot show; a Store refuses it instead.
+- **Blocks are matched by id.** So an edit of one block leaves every other alone, and a block that is reworded keeps the letters that stay.
+- **Lost words come back.** Yjs drops what is typed into a block that someone else removes or moves. The engine finds those letters in the update, and puts them at the end.
+- **The Store's Yjs client** comes from the session of the document, and is beyond 2^32, where no editor chooses its own.

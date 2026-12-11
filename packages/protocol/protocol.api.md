@@ -30,6 +30,9 @@ export const base64Length: (bytes: number) => number;
 export const base64Size: (blob: string) => number;
 
 // @public
+export const BODY = "body";
+
+// @public
 export const BODY_PATTERN: RegExp;
 
 // @public
@@ -233,6 +236,94 @@ export type Diagnostic = {
 // @public
 export const DOC_ATTRIBUTE = "data-agentpages-doc";
 
+// @public
+export type DocContent = {
+    markdown: string;
+} | {
+    text: string;
+};
+
+// @public (undocumented)
+export interface DocEditParams {
+    // (undocumented)
+    opId: string;
+    // (undocumented)
+    ops: DocOp[];
+    // (undocumented)
+    pageId: string;
+}
+
+// @public (undocumented)
+export interface DocEditResult {
+    // (undocumented)
+    notices: string[];
+    revision: number;
+    seq: number;
+    text: string;
+}
+
+// @public (undocumented)
+export type DocOp = {
+    op: "insert";
+    at: DocTarget;
+    side: "before" | "after" | "start" | "end";
+    content: DocContent;
+} | {
+    op: "replace";
+    target: DocTarget;
+    content: DocContent;
+    ifHash?: string | string[];
+    force?: boolean;
+} | {
+    op: "delete";
+    target: DocTarget;
+    ifHash?: string | string[];
+    force?: boolean;
+};
+
+// @public
+export const DocOpsSchema: Schema<DocOp[]>;
+
+// @public (undocumented)
+export interface DocReadParams {
+    // (undocumented)
+    pageId: string;
+    // (undocumented)
+    view: DocView;
+}
+
+// @public (undocumented)
+export interface DocReadResult {
+    revision: number;
+    // (undocumented)
+    text: string;
+}
+
+// @public
+export type DocTarget = {
+    find: string;
+    nth?: number;
+    within?: string;
+} | {
+    blocks: string[];
+} | {
+    root: true;
+};
+
+// @public (undocumented)
+export interface DocTools {
+    // (undocumented)
+    doc_edit: {
+        params: DocEditParams;
+        result: DocEditResult;
+    };
+    // (undocumented)
+    doc_read: {
+        params: DocReadParams;
+        result: DocReadResult;
+    };
+}
+
 // @public (undocumented)
 interface Document_2 {
     // (undocumented)
@@ -249,6 +340,22 @@ interface Document_2 {
     updatedBy: Actor;
 }
 export { Document_2 as Document }
+
+// @public
+export type DocView = {
+    kind: "outline";
+} | {
+    kind: "document";
+} | {
+    kind: "block";
+    id: string;
+} | {
+    kind: "search";
+    text: string;
+};
+
+// @public
+export const DocViewSchema: Schema<DocView>;
 
 // @public
 export type Empty = Record<string, never>;
@@ -270,6 +377,8 @@ export const ERROR_NAMES: readonly ["NotFound", "Conflict", "Unauthenticated", "
 
 // @public (undocumented)
 export interface ErrorData {
+    code?: string;
+    current?: string;
     // (undocumented)
     message: string;
     // (undocumented)
@@ -825,10 +934,13 @@ export interface LiveReadResult {
 
 // @public
 export interface LiveRefusal {
+    code?: string;
+    current?: string;
     // (undocumented)
     error: "NotFound" | "Conflict" | "InvalidParams" | "LimitExceeded";
     // (undocumented)
     message: string;
+    opIndex?: number;
 }
 
 // @public (undocumented)
@@ -870,6 +982,9 @@ export interface LogRecord {
 
 // @public (undocumented)
 export const LogRecordSchema: Schema<LogRecord>;
+
+// @public
+export const MAIN = "main";
 
 // @public
 export const MAX_ATTEMPTS = 6;
@@ -943,6 +1058,15 @@ export type Named<Data> = (Data & {
 }) | (Data & {
     error: Exclude<ErrorName, "RateLimited">;
 });
+
+// @public
+export type NewContent = Extract<PageContent, {
+    kind: "html";
+}> | {
+    kind: "type";
+    typeId: string;
+    typeVersion?: number;
+};
 
 // @public (undocumented)
 export const NOTIFICATION_SCHEMAS: { readonly [N in NotificationName]: {
@@ -1095,7 +1219,7 @@ export interface PagesPublishParams {
     // (undocumented)
     baseVersion: number;
     // (undocumented)
-    content: PageContent;
+    content: NewContent;
     // (undocumented)
     description?: string;
     // (undocumented)
@@ -1262,6 +1386,9 @@ export interface Problem {
     // (undocumented)
     opIndex?: number;
 }
+
+// @public
+export const PROSE = "prose";
 
 // @public (undocumented)
 export const PROTOCOL_VERSION = "0.1";
@@ -1635,6 +1762,7 @@ export interface ToolError {
 
 // @public (undocumented)
 export interface ToolInfo<T extends ToolName> {
+    readonly model?: string;
     // (undocumented)
     readonly mutates: Mutates<Tools[T]["params"]>;
     readonly requires: readonly Feature[];
@@ -1662,7 +1790,7 @@ export type ToolNameOf<M extends string> = M extends `${typeof METHOD_PREFIX}${i
 export const TOOLS: { readonly [T in ToolName]: ToolInfo<T>; };
 
 // @public
-export interface Tools extends ToolsOf<StateMethods>, ToolsOf<FilesMethods>, PagesTools, CommentsTools, RenderTools, TypesTools {}
+export interface Tools extends ToolsOf<StateMethods>, ToolsOf<FilesMethods>, PagesTools, CommentsTools, RenderTools, TypesTools, DocTools {}
 
 // @public
 export type ToolsOf<M> = { [K in keyof M & string as ToolNameOf<K>]: M[K] extends Exchange ? {

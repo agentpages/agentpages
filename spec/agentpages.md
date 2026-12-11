@@ -313,6 +313,8 @@ interface ErrorData {
   retryable: boolean;
   retryAfterMs?: number;
   opIndex?: number;
+  code?: string;
+  current?: string;
 }
 ```
 
@@ -331,6 +333,7 @@ interface ErrorData {
 
 - `retryable` MUST equal the table. `[ERR-2]`
 - `message` says what was wrong in words a developer or an agent can act on. `opIndex` is the position of the failing op in a commit. `[ERR-3]`
+- `code` names the rule a request broke, where a section of this spec names its rules, and `current` is what is there now, where that helps to decide again. `[ERR-4]`
 
 ## 5. Store
 
@@ -379,13 +382,17 @@ interface PageInfo {
 type PageContent =
   | { kind: "html"; html: string; csp?: McpUiCsp; permissions?: McpUiPermissions }
   | { kind: "type"; typeId: string; typeVersion: number };
+
+type NewContent =
+  | { kind: "html"; html: string; csp?: McpUiCsp; permissions?: McpUiPermissions }
+  | { kind: "type"; typeId: string; typeVersion?: number };
 ```
 
 `html` is a complete HTML document. `csp` and `permissions` are the MCP Apps `_meta.ui.csp` and `_meta.ui.permissions` objects. The protocol carries them, and the `JsonSchema` of a type, as JSON objects it does not interpret.
 
 | Id | Tool | Input | Output |
 |---|---|---|---|
-| `[PAGES-1]` | `pages_publish` | `{ opId, pageId, baseVersion, title, description?, content: PageContent }` | `PageInfo` |
+| `[PAGES-1]` | `pages_publish` | `{ opId, pageId, baseVersion, title, description?, content: NewContent }` | `PageInfo` |
 | `[PAGES-2]` | `pages_get` | `{ pageId, version? }` | `PageInfo & { content: PageContent }` |
 | `[PAGES-3]` | `pages_list` | `{ cursor?, limit? }` | `{ pages: PageInfo[], nextCursor?: string }` |
 | `[PAGES-4]` | `pages_versions` | `{ pageId, cursor?, limit? }` | `{ versions: { version: number, createdAt: string }[], nextCursor?: string }` |
@@ -400,6 +407,7 @@ type PageContent =
 - `csp` and `permissions` belong to a version: a version published without them has none. `[PAGES-9]`
 - A new page is `private`. `[PAGES-10]`
 - A page keeps its `kind`, and its `typeId` if it has one, in every version. `pages_publish` that changes either returns `InvalidParams`. `[PAGES-21]`
+- `pages_publish` without a `typeVersion` takes the current version of the type. `[PAGES-22]`
 - `pages_get` without `version` returns the current version. With a `version` the page does not have, it returns `NotFound`, as `types_get` does for a type. `[PAGES-11]`
 - `pages_list` returns the caller's pages, most recently updated first. `[PAGES-12]`
 - A page's `updatedAt` changes when a version is published or its `access` changes to a different value, and at no other time. `[PAGES-20]`
@@ -584,6 +592,58 @@ interface Heads {
 - A host learns of every change to a page it shows by calling `pages_heads`. On a new `version` it reloads the view. On `NotFound` or `Forbidden` it closes it. On a new `seq` or `viewerSeq` it fetches `commits` from the last `seq` it sent the view. Before it has sent any, that is the `seq` of its first `pages_heads`. When `commits` answers `ResyncRequired`, it goes on from the `seq` of that `pages_heads`; the view resyncs by section 7.4. On a new `comments` it lists the threads again. `[HOST-8]`
 - A Store answers `pages_heads` without waiting for a change to the page that is in progress. `[HOST-9]`
 
+### 5.7 Documents
+
+A document is a page of a type whose collection `body` is live under the model `prose` (section 6.1). Its text is the document `main` of that collection. An agent reads and edits the text as Markdown.
+
+```ts
+type DocTarget =
+  | { find: string; nth?: number; within?: string }
+  | { blocks: string[] }
+  | { root: true };
+
+type DocContent =
+  | { markdown: string }
+  | { text: string };
+
+type DocOp =
+  | { op: "insert"; at: DocTarget; side: "before" | "after" | "start" | "end"; content: DocContent }
+  | { op: "replace"; target: DocTarget; content: DocContent; ifHash?: string | string[]; force?: boolean }
+  | { op: "delete"; target: DocTarget; ifHash?: string | string[]; force?: boolean };
+
+type DocView =
+  | { kind: "outline" }
+  | { kind: "document" }
+  | { kind: "block"; id: string }
+  | { kind: "search"; text: string };
+```
+
+| Id | Tool | Input | Output |
+|---|---|---|---|
+| `[PROSE-1]` | `doc_edit` | `{ opId, pageId, ops: DocOp[] }` | `{ seq: number, revision: number, text: string, notices: string[] }` |
+| `[PROSE-2]` | `doc_read` | `{ pageId, view: DocView }` | `{ revision: number, text: string }` |
+
+- A Store lists both tools exactly when `state.models` has `prose`. `[PROSE-3]`
+- On a page that is no document they return `InvalidParams`, which says what to call instead. A document nobody has written yet is empty. `[PROSE-4]`
+- An edit is one commit of all its ops or none. Every target is the one in the document as it was before the first op. `[PROSE-5]`
+- `find` is words of one block. `nth`, from 1, says which when they are there more than once, and `within` names a block to look in. `blocks` is ids of blocks, and `root` is the whole document. `[PROSE-6]`
+- The `text` of an edit has a line for each block that it made or changed, `@<id> <hash> <start>`, and `@gone <id>` for each it removed. A line `@<id> <hash>` comes before each block that is read. `[PROSE-7]`
+- `notices` says in words what an edit did that the agent may not expect, such as dropping a style. `[PROSE-8]`
+- An op that replaces or deletes whole blocks takes the hash of each as `ifHash`, or `force: true`, unless the block is empty or pending. `[PROSE-9]`
+- In `ops` and in `view`, a field or a value that is not of these types returns `InvalidParams` that names it and those there are. VER-1 is of every other field. `[PROSE-10]`
+- An op that cannot be made is refused with one of these as its `code`. `[PROSE-11]`
+
+| Code | Error | Meaning |
+|---|---|---|
+| `find_none` | `Conflict` | The words are not there. |
+| `find_repeats` | `InvalidParams` | The words are there more than once. |
+| `block_gone` | `Conflict` | No block has the id. |
+| `guard_missing` | `InvalidParams` | The op needs an `ifHash`. |
+| `guard_mismatch` | `Conflict` | A block changed since it was read. |
+| `not_inline` | `InvalidParams` | Blocks cannot take the place of some words of one. |
+| `blocks_apart` | `InvalidParams` | The blocks do not follow each other. |
+| `overlap` | `InvalidParams` | Two ops change the same words or blocks. |
+
 ## 6. Types
 
 A type is an editor that many pages share. Its page is ordinary HTML that reads and writes state through section 4. Its schemas say what that state may contain, so a person using the editor and an agent using Store tools work on the same validated data.
@@ -628,6 +688,21 @@ interface TypeContent {
 - A key of `exports` is an id, as in section 2.1, other than `pdf`. Any other key returns `InvalidParams`. `[TYPES-13]`
 - A `schema` that is not valid JSON Schema 2020-12, or that refers to anything outside itself, returns `InvalidParams`. `[TYPES-14]`
 - A `schema` larger than `maxSchemaBytes`, as UTF-8 JSON without whitespace, returns `LimitExceeded`. `[TYPES-15]`
+
+### 6.1 The prose model
+
+`prose` is the model of text. A state and an update are those of [Yjs](https://docs.yjs.dev) 13, in version 1 of its update format. The Yjs document has one root, an `XmlFragment` named `prose`.
+
+- The fragment is a list of blocks, each an element with attributes of the table below. A `textblock` holds its letters in `XmlText`, and no other block holds anything. The attributes of letters are the marks `bold`, `italic`, `strike`, `code` and `link`, the last with an `href`. A `merge` that would leave anything else returns `InvalidParams`. `[PROSE-12]`
+- A `merge` loses no words. Letters that are gone after it, though its update does not say that it deletes them, the Store puts back as paragraphs at the end, with a notice. `[PROSE-13]`
+- Every block has an `id` that no other block of the document has. The Store gives one to a block that has none, or one that an earlier block has. `[PROSE-14]`
+- An edit, or a `restore`, leaves every block and every letter that stays what it was to Yjs, so that it merges with what others write meanwhile. `[PROSE-15]`
+
+| Element | Attributes beside `id` and `depth` |
+|---|---|
+| `textblock` | `kind` (`paragraph`, `heading`, `bullet`, `ordered`, `check`, `quote` or `code`), `level`, `checked`, `start`, `language` |
+| `divider` | none |
+| `pending` | `intent`, what is to be written there |
 
 ## 7. Reliability
 
@@ -732,7 +807,7 @@ A receiver MUST ignore fields it does not know. Such fields are not part of the 
 2. **Host to Store interface.** In 0.1 a host and its Store are one deployment. A wire interface that lets a host from one vendor use a Store from another is not specified.
 3. **Inline rendering in third-party hosts.** MCP Apps has no mechanism for a tool result to select a per-page `ui://` resource.
 4. **Comment delivery.** Agents poll `comments_list`. Push delivery depends on the harness and is not specified.
-5. **Models.** What a live document holds is the business of its model. No model is specified yet.
+5. **Models.** What a live document holds is the business of its model. `prose` is the only one specified.
 6. **Large files.** A file travels in one request. Resumable upload is not specified.
 7. **Looking before publishing.** An agent must publish a version before it can render it, so viewers can briefly see a broken one. Rendering unpublished content is not specified.
 8. **Deleted documents.** A revision counter outlives its document, so a Store keeps a small record of every document ever deleted.

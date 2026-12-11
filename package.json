@@ -50,6 +50,13 @@
       "gzip": true
     },
     {
+      "name": "prose: what an editor imports, with Yjs and ProseMirror left out",
+      "path": "packages/prose/dist/index.js",
+      "import": "{ BODY, FRAGMENT, LINK_PATTERN, MAIN, schema }",
+      "ignore": ["prosemirror-model", "prosemirror-transform", "yjs"],
+      "limit": "1.5 kB"
+    },
+    {
       "name": "protocol: METHODS and TOOLS only",
       "path": "packages/protocol/dist/index.js",
       "import": "{ METHODS, TOOLS }",
@@ -105,6 +112,7 @@
     "prosemirror-model": "^1.25.13",
     "prosemirror-state": "^1.4.4",
     "prosemirror-transform": "^1.12.8",
+    "prosemirror-view": "^1.44.1",
     "publint": "^0.3.25",
     "size-limit": "^14.3.0",
     "tsdown": "^0.23.7",

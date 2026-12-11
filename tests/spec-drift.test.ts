@@ -31,6 +31,7 @@ import {
   pageResourceUri,
   PDF_FORMAT,
   PING,
+  PROSE,
   PROTOCOL_VERSION,
   RETRY_BASE_MS,
   SETTLE_QUIET_MS,
@@ -64,9 +65,15 @@ const methodsOfSpec: [string, unknown][] = methodRows.map((row) => [
 /** Section 5.5: `pages_render` needs `render`, and `pages_export` needs `render` and `files`. */
 const RENDERING: Record<string, Feature[]> = { pages_render: ["render"], pages_export: ["render", "files"] };
 
+/** Section 5.7: the tools of documents need the model `prose` of live documents. */
+const NEEDING_PROSE = { requires: ["state"], model: PROSE };
+
+const neededBy = ({ name, section }: Exchange): object =>
+  section.includes("Documents") ? NEEDING_PROSE : { requires: RENDERING[name] ?? featureOf(name.split("_")[0]) };
+
 const toolsOfSpec: [string, unknown][] = allTools.map((row) => [
   row.name,
-  { requires: RENDERING[row.name] ?? featureOf(row.name.split("_")[0]), mutates: row.params.includes("opId") },
+  { ...neededBy(row), mutates: row.params.includes("opId") },
 ]);
 
 test("the spec is the version the package implements", () => {

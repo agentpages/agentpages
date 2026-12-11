@@ -10,7 +10,7 @@ import { type DocumentId, pageScope } from "../state/keys.js";
 import { proposed } from "../state/propose.js";
 
 /** An edit of one live document, in the form the model of its collection defines. */
-export interface Edit {
+interface Edit {
   named: DocumentId;
   edit: unknown;
 }

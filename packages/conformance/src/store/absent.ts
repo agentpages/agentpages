@@ -36,7 +36,7 @@ const methodAnswers = async (driver: Driver, feature: Feature): Promise<Record<s
 export const WITHOUT_STATE_CASES: Cases = {
   "[EXT-3] a Store without state answers every tool that requires state as a tool it does not know, and the others as ever": async (driver) => ({
     got: await toolAnswers(driver, "state"),
-    want: { state_get: UNKNOWN, state_list: UNKNOWN, state_commit: UNKNOWN, state_commits: UNKNOWN, state_history: UNKNOWN, pages_list: { kind: "result", result: { pages: [] } } },
+    want: { state_get: UNKNOWN, state_list: UNKNOWN, state_commit: UNKNOWN, state_commits: UNKNOWN, state_history: UNKNOWN, doc_edit: UNKNOWN, doc_read: UNKNOWN, pages_list: { kind: "result", result: { pages: [] } } },
   }),
 
   "[EXT-3] a Store without state answers every state method of a view as a method it does not know": async (driver) => ({

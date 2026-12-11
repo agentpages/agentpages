@@ -4,7 +4,14 @@
 
 ```ts
 
+import { BODY } from '@agentpages/protocol';
+import { DocContent } from '@agentpages/protocol';
+import { DocOp } from '@agentpages/protocol';
+import { DocTarget } from '@agentpages/protocol';
+import { DocView } from '@agentpages/protocol';
 import { ErrorName } from '@agentpages/protocol';
+import { MAIN } from '@agentpages/protocol';
+import { Model } from '@agentpages/protocol';
 import { Node as Node_2 } from 'prosemirror-model';
 import { Schema } from 'prosemirror-model';
 import { Transform } from 'prosemirror-transform';
@@ -12,30 +19,16 @@ import { Transform } from 'prosemirror-transform';
 // @public (undocumented)
 export type BlockName = "textblock" | "divider" | "pending";
 
+export { BODY }
+
 // @public
-export type Content = {
-    markdown: string;
-} | {
-    text: string;
-};
+export type Content = DocContent;
 
 // @public
 export const edit: (doc: Node_2, input: Edits) => EditResult;
 
 // @public
-export type EditOp = {
-    op: "insert";
-    at: Target;
-    side: Side;
-    content: Content;
-} | ({
-    op: "replace";
-    target: Target;
-    content: Content;
-} & Guard) | ({
-    op: "delete";
-    target: Target;
-} & Guard);
+export type EditOp = DocOp;
 
 // @public (undocumented)
 export type EditResult = {
@@ -54,12 +47,12 @@ export interface Edits {
 }
 
 // @public
-export interface Guard {
-    // (undocumented)
-    force?: boolean;
-    // (undocumented)
-    ifHash?: string | readonly string[];
-}
+export const FRAGMENT = "prose";
+
+// @public
+export type Guard = Pick<Extract<DocOp, {
+    op: "replace";
+}>, "ifHash" | "force">;
 
 // @public
 export const hashOf: (nodes: readonly Node_2[]) => string;
@@ -70,6 +63,11 @@ export type Kind = (typeof KINDS)[number];
 // @public
 export const KINDS: readonly ["paragraph", "heading", "bullet", "ordered", "check", "quote", "code"];
 
+// @public
+export const LINK_PATTERN: RegExp;
+
+export { MAIN }
+
 // @public (undocumented)
 export type MarkName = "link" | "bold" | "italic" | "strike" | "code";
 
@@ -78,6 +76,9 @@ export const parseMarkdown: (markdown: string) => Written;
 
 // @public
 export const printMarkdown: (blocks: readonly Node_2[]) => string;
+
+// @public
+export const proseModel: Model;
 
 // @public
 export const read: (doc: Node_2, view: ReadView) => ReadResult;
@@ -90,17 +91,7 @@ export type ReadResult = {
 };
 
 // @public
-export type ReadView = {
-    kind: "outline";
-} | {
-    kind: "document";
-} | {
-    kind: "block";
-    id: string;
-} | {
-    kind: "search";
-    text: string;
-};
+export type ReadView = DocView;
 
 // @public
 export interface Refusal {
@@ -128,18 +119,12 @@ export const repairIds: (edit: Transform, random: Random) => void;
 export const schema: Schema<BlockName | "doc" | "text", MarkName>;
 
 // @public (undocumented)
-export type Side = "before" | "after" | "start" | "end";
+export type Side = Extract<DocOp, {
+    op: "insert";
+}>["side"];
 
 // @public
-export type Target = {
-    find: string;
-    nth?: number;
-    within?: string;
-} | {
-    blocks: readonly string[];
-} | {
-    root: true;
-};
+export type Target = DocTarget;
 
 // @public
 export interface Written {

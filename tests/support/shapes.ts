@@ -1,6 +1,6 @@
 import { parseSync, type TSSignature, type TSType, type TSTypeReference } from "oxc-parser";
 import { RULES, type RuleName } from "./rules.ts";
-import { ANYTHING, array, type Bounds, type Field, format, literal, object, record, type Shape, simple, union } from "./values.ts";
+import { ANYTHING, array, type Bounds, type Field, format, literal, object, type Openness, record, type Shape, simple, union } from "./values.ts";
 import { numberIn, typeBlocks } from "./spec.ts";
 
 /** Section 2.1 of the spec: the rule a field follows, by its name. Every number is a count unless named here. */
@@ -33,6 +33,12 @@ const FIELD_RULES: Record<string, RuleName> = {
   index: "treeIndex",
   "Capability.version": "version",
 };
+
+/** Section 5.7: the id of a block is what the Store finds it by, and any text can be looked for. */
+const UNRULED = new Set(["DocView.id"]);
+
+/** Section 5.7: the types whose fields are all there are. */
+const CLOSED = new Set(["DocTarget", "DocContent", "DocOp", "DocView"]);
 
 /** The keys of these maps are ids. A key of `exports` is also not `pdf`. */
 const KEY_RULES: Record<string, RuleName> = { collections: "id", exports: "exportFormat" };
@@ -107,13 +113,20 @@ const fieldOf = (member: TSSignature, parent: string): Field[] => {
   const { name } = member.key;
   const declared = shapeOf(member.typeAnnotation.typeAnnotation, name);
   const shape = bounded(keyed(declared, KEY_RULES[name]), LIST_BOUNDS[name]);
-  return [{ name, optional: member.optional, shape: ruled(shape, FIELD_RULES[`${parent}.${name}`] ?? FIELD_RULES[name]) }];
+  const path = `${parent}.${name}`;
+  const rule = UNRULED.has(path) ? undefined : (FIELD_RULES[path] ?? FIELD_RULES[name]);
+  return [{ name, optional: member.optional, shape: ruled(shape, rule) }];
+};
+
+const opennessOf = (members: TSSignature[], parent: string): Openness => {
+  if (CLOSED.has(parent)) return "closed";
+  return members.some((member) => member.type === "TSIndexSignature") ? "open" : "loose";
 };
 
 const objectOf = (members: TSSignature[], parent: string): Shape =>
   object(
     members.flatMap((member) => fieldOf(member, parent)),
-    members.some((member) => member.type === "TSIndexSignature"),
+    opennessOf(members, parent),
   );
 
 const literalValue = (node: TSType | undefined): unknown =>

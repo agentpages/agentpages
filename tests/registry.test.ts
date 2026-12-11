@@ -112,7 +112,7 @@ const withUnknownFields = (value: unknown, { shape, extra }: Unknowns): unknown 
     name,
     withUnknownFields(child, { shape: shapeUnder(chosen, name), extra }),
   ]);
-  return { ...Object.fromEntries(known), ...(chosen.kind === "object" && chosen.open !== true ? extra : {}) };
+  return { ...Object.fromEntries(known), ...(chosen.kind === "object" && chosen.openness === "loose" ? extra : {}) };
 };
 
 test.each(SUBJECTS)("[VER-1] fields the spec does not know never change whether $name is valid", ({ shape, schema }) => {

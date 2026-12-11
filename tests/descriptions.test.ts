@@ -40,7 +40,7 @@ test.each(CHANGING)("[REL-2] [COMMON-2] the description of %s says how to choose
 
 test("[STORE-5] only the description of a tool that changes something speaks of an opId", () => {
   expect(READING.filter((tool) => TOOL_DESCRIPTIONS[tool].includes("opId"))).toStrictEqual([]);
-  expect(CHANGING).toHaveLength(10);
+  expect(CHANGING).toHaveLength(11);
 });
 
 test.each(PAGED)("[COMMON-4] the description of %s says how to page", (tool) => {

@@ -31,10 +31,11 @@ const removedBy = (transaction: Y.Transaction): Letter[] => {
 };
 
 /** The letters of an update that have no place: their block was removed before they came. */
-const homelessIn = ({ doc, beforeState }: Y.Transaction, { structs }: Structs): Letter[] =>
-  structs
-    .flatMap(lettersIn)
-    .filter(({ client, clock }) => clock >= (beforeState.get(client) ?? 0) && Y.getItem(doc.store, Y.createID(client, clock)) instanceof Y.GC);
+const homelessIn = ({ doc, beforeState, afterState }: Y.Transaction, { structs }: Structs): Letter[] => {
+  const isNew = ({ client, clock }: Letter): boolean => clock >= (beforeState.get(client) ?? 0) && clock < (afterState.get(client) ?? 0);
+  const isHomeless = ({ client, clock }: Letter): boolean => Y.getItem(doc.store, Y.createID(client, clock)) instanceof Y.GC;
+  return structs.flatMap(lettersIn).filter((letter) => isNew(letter) && isHomeless(letter));
+};
 
 const inOrder = (letters: Letter[]): Letter[] => letters.toSorted((one, other) => one.client - other.client || one.clock - other.clock);
 

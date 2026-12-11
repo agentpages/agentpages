@@ -170,9 +170,9 @@ test("a jump in depth is shown as it is", () => {
   expect(bare(textOf(doc, { kind: "outline" }))).toBe("@root\n@bullet3       - x\n@check1   - [ ] x\n@paragraph2     x\n@code1   ``` x");
 });
 
-test("an empty document reads as its hash, and an empty paragraph as its line", () => {
-  expect(bare(textOf(schema.node("doc"), { kind: "document" }))).toBe("@root");
-  expect(bare(textOf(schema.node("doc"), { kind: "outline" }))).toBe("@root");
+test("an empty document reads as its hash and how to write in it, and an empty paragraph as its line", () => {
+  expect(bare(textOf(schema.node("doc"), { kind: "document" }))).toBe('@root\nThe document has no text yet. Insert some at { "root": true }.');
+  expect(bare(textOf(schema.node("doc"), { kind: "outline" }))).toBe('@root\nThe document has no text yet. Insert some at { "root": true }.');
   expect(bare(textOf(schema.node("doc", null, [schema.nodes.textblock.create({ id: "e" })]), { kind: "document" }))).toBe("@root\n@e");
 
   const doc = schema.node("doc", null, ["e", "f"].map((id) => schema.nodes.textblock.create({ id })));
@@ -186,7 +186,7 @@ test("any document has an outline of a line a block, none longer than a hundred 
     fc.property(anyDoc, (doc) => {
       const outline = textOf(doc, { kind: "outline" }).split("\n");
 
-      expect(outline).toHaveLength(doc.childCount + 1);
+      expect(outline).toHaveLength(Math.max(doc.childCount, 1) + 1);
       expect(outline.every(({ length }) => length < 100)).toBe(true);
     }),
   );

@@ -2,6 +2,9 @@ import * as fc from "fast-check";
 import { isObject, type JsonObject } from "./json.ts";
 import { RULES, type RuleName } from "./rules.ts";
 
+/** An open object carries other fields, as a tree node does. A loose one ignores them, and a closed one is refused for them. */
+export type Openness = "open" | "loose" | "closed";
+
 /** What the spec allows in one place, written without the package under test. */
 export interface Shape {
   kind: string;
@@ -10,8 +13,8 @@ export interface Shape {
   fields: Field[];
   item?: Shape;
   options?: Shape[];
-  /** Whether the object also carries fields the spec does not name, as a tree node does. */
-  open?: boolean;
+  /** What the object makes of fields the spec does not name. */
+  openness?: Openness;
 }
 
 export interface Field {
@@ -103,12 +106,14 @@ const merged = ([extra, named]: [JsonObject, JsonObject]): JsonObject => ({ ...e
 
 const withExtras = (fields: Field[]): fc.Arbitrary<JsonObject> => fc.tuple(extras, known(fields)).map(merged);
 
-export const object = (fields: Field[], open = false): Shape => ({
+const hasOnly = (value: JsonObject, fields: Field[]): boolean => Object.keys(value).every((name) => fields.some((field) => field.name === name));
+
+export const object = (fields: Field[], openness: Openness = "loose"): Shape => ({
   kind: "object",
-  accepts: (value) => isObject(value) && fields.every((field) => hasField(value, field)),
-  valid: open ? withExtras(fields) : known(fields),
+  accepts: (value) => isObject(value) && fields.every((field) => hasField(value, field)) && (openness !== "closed" || hasOnly(value, fields)),
+  valid: openness === "open" ? withExtras(fields) : known(fields),
   fields,
-  open,
+  openness,
 });
 
 export const union = (options: Shape[]): Shape => ({
