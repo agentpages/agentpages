@@ -1,81 +1,41 @@
-import type { DocOp, DocTarget } from "@agentpages/protocol";
+import type { DocOp } from "@agentpages/protocol";
 import { Fragment, type Node } from "prosemirror-model";
-import { type Block, blocksOf, depthOf, endOf, isBlank, isHolder, isKind, partOf, wholeOf, withAttrs } from "../model/places.js";
-import { type OpChange, changeOf } from "./change.js";
+import type { Written } from "../markdown/parse.js";
+import { blocksOf, isBlank, isKind } from "../model/places.js";
+import { FOOTNOTE_LETTER } from "../model/schema.js";
+import { changeOf, type OpChange, partsOf, withNotes } from "./change.js";
 import { blocksFrom, textNotices } from "./content.js";
+import { deeper } from "./identity.js";
 import { typed } from "./letters.js";
-import { hitOf, namedIn } from "./target.js";
-import type { Side } from "./types.js";
+import { type Anchor, anchorOf, lineSpot, spotOf } from "./spots.js";
 
 type Insert = Extract<DocOp, { op: "insert" }>;
 
-/** A block, and where in it some words are. */
-interface Anchor {
-  block: Block;
-  words?: { from: number; to: number };
-}
+const textInserted = (doc: Node, { anchor, pos, text }: { anchor: Anchor; pos: number; text: string }): OpChange =>
+  changeOf(typed(doc, { from: pos, to: pos, text }), isKind(anchor.block.node, "code") ? [] : textNotices(text));
 
-const isHead = (node: Node): boolean => isHolder(node) || isKind(node, "heading");
+/** The numbers of footnotes, when that is all there is. */
+const numbersIn = ([only, ...more]: readonly Node[]): Fragment | undefined =>
+  more.length === 0 && only?.textContent.replaceAll(FOOTNOTE_LETTER, "") === "" ? only.content : undefined;
 
-/** The position of letters that go in line, or undefined for content that does not. */
-const lineSpot = ({ block, words }: Anchor, side: Side): number | undefined => {
-  const isInside = block.node.isTextblock && !isHead(block.node);
-  const spots: Record<Side, number | undefined> = {
-    before: words?.from,
-    after: words?.to,
-    start: isInside ? block.pos + 1 : undefined,
-    end: isInside ? endOf(block) - 1 : undefined,
-  };
-  return spots[side];
+const blocksInserted = (doc: Node, { op, written }: { op: Insert; written: Written }): OpChange => {
+  const { text, notes } = partsOf(written);
+  const anchor = anchorOf(blocksOf(doc), op);
+  const numbers = numbersIn(text);
+  const pos = anchor === undefined || numbers === undefined ? undefined : lineSpot(anchor, op.side);
+  const spot = spotOf(doc, op);
+  const at = pos ?? spot.pos;
+  const content = pos === undefined ? Fragment.from(deeper(text, spot.depth)) : numbers;
+  return withNotes(changeOf({ from: at, to: at, content: Fragment.from(content) }, written.notices), { doc, notes });
 };
 
-const ends = (some: readonly Block[]): number => Math.max(...some.map(endOf));
-
-/** The position and depth of blocks beside or in a block. */
-const blockSpot = (blocks: readonly Block[], { block, side }: { block: Block; side: Side }): { pos: number; depth: number } => {
-  const depth = depthOf(block.node);
-  const inside = depth + (isHolder(block.node) ? 1 : 0);
-  const spots = {
-    before: { pos: block.pos, depth },
-    after: { pos: ends(wholeOf(blocks, block)), depth },
-    start: { pos: isHead(block.node) ? endOf(block) : block.pos, depth: inside },
-    end: { pos: ends(partOf(blocks, block)), depth: inside },
-  };
-  return spots[side];
-};
-
-const isFirst = (side: Side): boolean => side === "before" || side === "start";
-
-/** At the start or the end of a document, or in the place of the empty paragraph that is all it has. */
-const atRoot = (doc: Node, { side, content }: Insert): OpChange => {
-  const { blocks, notices } = blocksFrom(content);
-  if (doc.children.every(isBlank)) return changeOf({ from: 0, to: doc.content.size, content: Fragment.from(blocks) }, notices);
-  const at = isFirst(side) ? 0 : doc.content.size;
-  return changeOf({ from: at, to: at, content: Fragment.from(blocks) }, notices);
-};
-
-const anchorOf = (blocks: readonly Block[], { at, side }: { at: Exclude<DocTarget, { root: true }>; side: Side }): Anchor => {
-  if ("find" in at) {
-    const { block, from, to } = hitOf(blocks, at);
-    return { block, words: { from, to } };
-  }
-  const named = namedIn(blocks, at.blocks);
-  return { block: named.reduce((first, last) => (isFirst(side) ? first : last)) };
-};
-
-const besides = (doc: Node, op: Insert & { at: Exclude<DocTarget, { root: true }> }): OpChange => {
+/** What an insert does. In a document that is an empty paragraph, it takes the place of that. */
+export const inserted = (doc: Node, op: Insert): OpChange => {
   const { at, side, content } = op;
-  const blocks = blocksOf(doc);
-  const anchor = anchorOf(blocks, { at, side });
-  const pos = "text" in content ? lineSpot(anchor, side) : undefined;
-  if (pos !== undefined && "text" in content) {
-    return changeOf(typed(doc, { from: pos, to: pos, text: content.text }), isKind(anchor.block.node, "code") ? [] : textNotices(content.text));
-  }
-  const spot = blockSpot(blocks, { block: anchor.block, side });
+  const anchor = anchorOf(blocksOf(doc), { at, side });
+  const pos = anchor === undefined ? undefined : lineSpot(anchor, side);
+  if ("text" in content && anchor !== undefined && pos !== undefined) return textInserted(doc, { anchor, pos, text: content.text });
   const written = blocksFrom(content);
-  const nodes = written.blocks.map((node) => withAttrs(node, { depth: depthOf(node) + spot.depth }));
-  return changeOf({ from: spot.pos, to: spot.pos, content: Fragment.from(nodes) }, written.notices);
+  if (anchor !== undefined || !doc.children.every(isBlank)) return blocksInserted(doc, { op, written });
+  return changeOf({ from: 0, to: doc.content.size, content: Fragment.from(written.blocks) }, written.notices);
 };
-
-/** What an insert does. */
-export const inserted = (doc: Node, op: Insert): OpChange => ("root" in op.at ? atRoot(doc, op) : besides(doc, { ...op, at: op.at }));

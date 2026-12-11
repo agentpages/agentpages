@@ -1,11 +1,21 @@
 import type { LiveChange } from "@agentpages/protocol";
-import type { Node } from "prosemirror-model";
+import type { Attrs, Node } from "prosemirror-model";
 import * as Y from "yjs";
-import { FRAGMENT } from "../model/names.js";
+import { FRAGMENT, LOOK } from "../model/names.js";
 import { schema } from "../model/schema.js";
 import { blockIn, Unreadable } from "./blocks.js";
 
 export const fragmentOf = (yjs: Y.Doc): Y.XmlFragment => yjs.getXmlFragment(FRAGMENT);
+
+/** How the document looks: the attributes of its root. */
+export const lookOf = (yjs: Y.Doc): Y.Map<string | number | boolean> => yjs.getMap(LOOK);
+
+const lookIn = (yjs: Y.Doc): Attrs => {
+  const look = lookOf(yjs).toJSON();
+  const stray = Object.keys(look).find((key) => !Object.hasOwn(schema.topNodeType.spec.attrs ?? {}, key));
+  if (stray !== undefined) throw new Unreadable(`A document has no look ${stray}.`);
+  return look;
+};
 
 /** A live document as Yjs holds it. */
 export const folded = (parts: readonly Uint8Array[]): Y.Doc => {
@@ -29,8 +39,8 @@ export const elementsIn = (yjs: Y.Doc): Y.XmlElement[] => fragmentOf(yjs).toArra
  * never removed. A merge of two documents can always be read, for every block is valid beside any other.
  */
 export const documentIn = (yjs: Y.Doc): Node => {
-  const doc = schema.node("doc", null, elementsIn(yjs).map(blockIn));
-  const stray = [...yjs.share.keys()].find((root) => root !== FRAGMENT);
+  const doc = schema.node("doc", lookIn(yjs), elementsIn(yjs).map(blockIn));
+  const stray = [...yjs.share.keys()].find((root) => root !== FRAGMENT && root !== LOOK);
   if (stray !== undefined) throw new Unreadable(`A document has no root ${stray}.`);
   doc.check();
   return doc;

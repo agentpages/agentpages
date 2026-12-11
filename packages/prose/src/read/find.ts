@@ -1,6 +1,6 @@
 import { parseMarkdown } from "../markdown/parse.js";
 import { type Block, isKind } from "../model/places.js";
-import { schema } from "../model/schema.js";
+import { FOOTNOTE_LETTER, schema } from "../model/schema.js";
 
 /** Some letters of a text. */
 interface Span {
@@ -21,7 +21,7 @@ interface Folded {
   spans: Span[];
 }
 
-const SAME: Record<string, string> = { "‘": "'", "’": "'", "“": '"', "”": '"', "–": "-", "—": "-", "…": "..." };
+const SAME: Record<string, string> = { "‘": "'", "’": "'", "“": '"', "”": '"', "–": "-", "—": "-", "…": "...", [FOOTNOTE_LETTER]: "" };
 
 const foldedLetter = (letter: string): string => (/\s/u.test(letter) ? " " : (SAME[letter] ?? letter.toLowerCase()));
 

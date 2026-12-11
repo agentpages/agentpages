@@ -65,13 +65,20 @@ interface Attributed {
 }
 
 /** Sets an attribute, or removes it when it is null. */
-export const setAttribute = (element: Attributed, [name, value]: [string, Value | null]): void => {
+const setAttribute = (element: Attributed, [name, value]: [string, Value | null]): void => {
   if (value === null) element.removeAttribute(name);
   else element.setAttribute(name, value);
 };
 
-/** The attributes of a block. The schema has none of another type. */
-export const valuesOf = ({ attrs }: Node): Record<string, Value | null> => attrs;
+/** The attributes of a block, or of a document. The schema has none of another type. */
+const valuesOf = ({ attrs }: Node): Record<string, Value | null> => attrs;
+
+/** Sets the attributes that differ between two nodes. */
+export const setChanged = (element: Attributed, [was, now]: [Node, Node]): void => {
+  const before = valuesOf(was);
+  const changed = Object.entries(valuesOf(now)).filter(([name, value]) => value !== before[name]);
+  for (const attribute of changed) setAttribute(element, attribute);
+};
 
 const textOf = (node: Node): Y.XmlText => {
   const text = new Y.XmlText();

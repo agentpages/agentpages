@@ -1,0 +1,54 @@
+import type { DocOp, DocStyles, DocTarget } from "@agentpages/protocol";
+import { Mark, type MarkType, type Node } from "prosemirror-model";
+import type { Transform } from "prosemirror-transform";
+import { blocksOf, endOf, isKind, wholes } from "../model/places.js";
+import { Refused } from "../model/refusal.js";
+import { LINK_PATTERN, schema } from "../model/schema.js";
+import type { LetterRange, OpChange } from "./change.js";
+import { hitOf, namedIn } from "./target.js";
+
+type Format = Extract<DocOp, { op: "format" }>;
+
+const rangesOf = (doc: Node, target: DocTarget): LetterRange[] => {
+  const blocks = blocksOf(doc);
+  if ("find" in target) return [hitOf(blocks, target)].filter(({ block }) => !isKind(block.node, "code"));
+  const some = "root" in target ? blocks : wholes(blocks, namedIn(blocks, target.blocks));
+  return some.filter(({ node }) => node.isTextblock && !isKind(node, "code")).map((block) => ({ from: block.pos + 1, to: endOf(block) - 1 }));
+};
+
+const linkTo = (href: string): Mark => {
+  if (!LINK_PATTERN.test(href)) throw new Refused("bad_link", { message: "A link must start with https://, http://, mailto: or #. Nothing else can be followed." });
+  return schema.mark("link", { href });
+};
+
+/** The styles to put on, and those to take away. */
+const stylesOf = ({ bold, italic, underline, strike, code, highlight, color, link }: DocStyles): (Mark | MarkType)[] => {
+  const plain = Object.entries({ bold, italic, underline, strike, code }).flatMap(([name, isOn]) => {
+    const type = schema.marks[name];
+    return isOn === undefined || type === undefined ? [] : [isOn ? type.create() : type];
+  });
+  const colored = Object.entries({ highlight, color }).flatMap(([name, shade]) => {
+    const type = schema.marks[name];
+    return shade === undefined || type === undefined ? [] : [shade === false ? type : type.create({ color: shade })];
+  });
+  return [...plain, ...colored, ...(link === undefined ? [] : [link === false ? schema.marks.link : linkTo(link)])];
+};
+
+const restyled = (edit: Transform, { from, to, style }: LetterRange & { style: Mark | MarkType }): void => {
+  if (style instanceof Mark) edit.addMark(from, to, style);
+  else edit.removeMark(from, to, style);
+};
+
+/** What a format does. Code has no style. */
+export const formatted = (doc: Node, op: Format): OpChange => {
+  const ranges = rangesOf(doc, op.target);
+  const styles = stylesOf(op);
+  return {
+    reach: ranges.map(({ from, to }) => ({ from, to })),
+    splices: [],
+    notices: [],
+    restyle: (edit) => {
+      for (const range of ranges) for (const style of styles) restyled(edit, { ...range, style });
+    },
+  };
+};

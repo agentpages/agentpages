@@ -1,7 +1,7 @@
 import type { ErrorName } from "@agentpages/protocol";
 
 /** What was wrong with an edit or a read. */
-export type RefusalCode = "guard_mismatch" | "find_none" | "block_gone" | "guard_missing" | "find_repeats" | "not_inline" | "blocks_apart" | "overlap";
+export type RefusalCode = "guard_mismatch" | "find_none" | "block_gone" | "guard_missing" | "find_repeats" | "not_inline" | "blocks_apart" | "overlap" | "wrong_target" | "bad_link";
 
 type RefusalError = Extract<ErrorName, "Conflict" | "InvalidParams">;
 
@@ -14,6 +14,8 @@ const ERRORS: Record<RefusalCode, RefusalError> = {
   not_inline: "InvalidParams",
   blocks_apart: "InvalidParams",
   overlap: "InvalidParams",
+  wrong_target: "InvalidParams",
+  bad_link: "InvalidParams",
 };
 
 /** Why nothing was done, and what is needed to do it. */

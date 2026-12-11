@@ -3,24 +3,32 @@ import { closed, CountSchema, described, oneOf, type Raw, UuidSchema } from "../
 import { exchange, sealed } from "../common/seal.js";
 import type { ExchangeSchemas, Schema } from "../common/validate.js";
 import type { DocTools } from "./tools.js";
-import type { DocContent, DocOp, DocTarget, DocView } from "./types.js";
+import type { DocBlocks, DocColor, DocContent, DocOp, DocQuote, DocSide, DocTarget, DocView } from "./types.js";
+import { DOC_ALIGNS, DOC_COLORS, DOC_FONTS, DOC_KINDS, DOC_WIDTHS } from "./values.js";
 
 const words = (description: string): Raw<string> => described(v.string(), description);
 
+const QuoteSchema: Raw<DocQuote> = closed({
+  find: words("Words of one block, quoted as they are. Case, spacing and quotation marks may differ."),
+  nth: v.exactOptional(described(v.pipe(v.number(), v.integer()), "Which of them, from 1, when the words are there more than once.")),
+  within: v.exactOptional(words("The id of the block, or of the heading of the section, to look in.")),
+});
+
+const BlocksSchema: Raw<DocBlocks> = closed({
+  blocks: described(v.array(v.string()), "Ids of whole blocks, such as `k3f9a`. An item takes the items under it along."),
+});
+
 const TargetSchema: Raw<DocTarget> = oneOf("{ find, nth?, within? }, { blocks } or { root: true }", [
-  closed({
-    find: words("Words of one block, quoted as they are. Case, spacing and quotation marks may differ."),
-    nth: v.exactOptional(described(CountSchema, "Which of them, from 1, when the words are there more than once.")),
-    within: v.exactOptional(words("The id of the block, or of the heading of the section, to look in.")),
-  }),
-  closed({ blocks: described(v.array(v.string()), "Ids of whole blocks, such as `k3f9a`. An item takes the items under it along.") }),
+  QuoteSchema,
+  BlocksSchema,
   closed({ root: described(v.literal(true), "The whole document.") }),
 ]);
 
+const MARKDOWN =
+  "Headings, lists, tasks, quotes, code, links, `---`, `[^1]` footnotes. `<u>`, `<mark color=\"green\">`, `<font color=\"red\">`, `<details><summary>` for a toggle, `::toc` for a table of contents. A link to `#some-heading` goes to that heading. `::pending[Risks: what could slip]` keeps a place for a section you write later.";
+
 const ContentSchema: Raw<DocContent> = oneOf("{ markdown } or { text }", [
-  closed({
-    markdown: words("Headings, lists, tasks, quotes, code, links, `---`. `::pending[Risks: what could slip]` keeps a place for a section you write later."),
-  }),
+  closed({ markdown: words(MARKDOWN) }),
   closed({ text: words("Words as they are, in line. In a replace they keep the style of those they reword.") }),
 ]);
 
@@ -34,10 +42,45 @@ const guard = {
 const SIDE =
   "Next to it, or inside: `end` of a heading is the end of its section, of an item the end of what is under it, of `root` the end of the document.";
 
+const SideSchema: Raw<DocSide> = described(v.picklist(["before", "after", "start", "end"]), SIDE);
+
+const attrs = {
+  kind: v.exactOptional(described(v.picklist(DOC_KINDS), "What the blocks become. They keep their ids, words and comments.")),
+  level: v.exactOptional(described(v.picklist([1, 2, 3, 4, 5, 6]), "Of a heading.")),
+  checked: v.exactOptional(v.boolean()),
+  start: v.exactOptional(described(CountSchema, "The first number of a numbered list.")),
+  language: v.exactOptional(v.string()),
+  align: v.exactOptional(v.picklist(DOC_ALIGNS)),
+};
+
+const look = {
+  font: v.exactOptional(described(v.picklist(DOC_FONTS), "Of the document, like `headingFont` and `width`: its target is `root`.")),
+  headingFont: v.exactOptional(v.picklist(DOC_FONTS)),
+  width: v.exactOptional(v.picklist(DOC_WIDTHS)),
+};
+
+const ColorSchema: Raw<DocColor | false> = v.union([v.picklist(DOC_COLORS), v.literal(false)]);
+
+const styles = {
+  bold: v.exactOptional(described(v.boolean(), "`false` takes a style away.")),
+  italic: v.exactOptional(v.boolean()),
+  underline: v.exactOptional(v.boolean()),
+  strike: v.exactOptional(v.boolean()),
+  code: v.exactOptional(v.boolean()),
+  highlight: v.exactOptional(ColorSchema),
+  color: v.exactOptional(ColorSchema),
+  link: v.exactOptional(described(v.union([v.string(), v.literal(false)]), "An address, or `#` and the id of a heading.")),
+};
+
 const OpSchema: Raw<DocOp> = v.variant("op", [
-  closed({ op: v.literal("insert"), at: TargetSchema, side: described(v.picklist(["before", "after", "start", "end"]), SIDE), content: ContentSchema }),
+  closed({ op: v.literal("insert"), at: TargetSchema, side: SideSchema, content: ContentSchema }),
   closed({ op: v.literal("replace"), target: TargetSchema, content: ContentSchema, ...guard }),
   closed({ op: v.literal("delete"), target: TargetSchema, ...guard }),
+  closed({ op: v.literal("move"), target: BlocksSchema, at: TargetSchema, side: SideSchema }),
+  closed({ op: v.literal("set"), target: TargetSchema, ...attrs, ...look }),
+  closed({ op: v.literal("format"), target: TargetSchema, ...styles }),
+  closed({ op: v.literal("split"), target: QuoteSchema }),
+  closed({ op: v.literal("join"), target: BlocksSchema }),
 ]);
 
 const OpsSchema: Raw<DocOp[]> = v.array(OpSchema);

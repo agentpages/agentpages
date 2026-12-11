@@ -1,9 +1,9 @@
-import { schema, type Side } from "@agentpages/prose";
-import type { DocOp } from "@agentpages/protocol";
+import { schema } from "@agentpages/prose";
+import type { DocOp, DocSide } from "@agentpages/protocol";
 import { expect, test } from "vitest";
 import { before, insertedAt, left, planWith, start, textAt, X, xAt } from "./support/prose-plan.ts";
 
-test.each<{ side: Side; at: number; come: string }>([
+test.each<{ side: DocSide; at: number; come: string }>([
   { side: "before", at: 2, come: "x" },
   { side: "after", at: 4, come: "x" },
   { side: "start", at: 3, come: "  x" },
@@ -74,7 +74,7 @@ test("[PROSE-17] text as blocks is a paragraph for each part between empty lines
   expect(left({ op: "insert", at: { root: true }, side: "end", content: { text: "\n a\nb \n \nc\n\n" } })).toStrictEqual([...before, "a|b", "c"]);
 });
 
-const twice = (side: Side): DocOp[] => ["1", "2"].map((markdown): DocOp => ({ op: "insert", at: { blocks: ["a8"] }, side, content: { markdown } }));
+const twice = (side: DocSide): DocOp[] => ["1", "2"].map((markdown): DocOp => ({ op: "insert", at: { blocks: ["a8"] }, side, content: { markdown } }));
 
 test("[PROSE-5] inserts in one place land in the order of their ops", () => {
   expect(left(...twice("after"))).toStrictEqual(planWith(9, 0, "1", "2"));

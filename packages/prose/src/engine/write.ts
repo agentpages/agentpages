@@ -5,8 +5,8 @@ import { hunksBetween } from "../edit/letters.js";
 import type { LetterRange } from "../edit/change.js";
 import { idOf } from "../model/places.js";
 import { schema } from "../model/schema.js";
-import { attributesOf, blockIn, elementOf, setAttribute, textsIn, valuesOf } from "./blocks.js";
-import { elementsIn, fragmentOf } from "./fold.js";
+import { attributesOf, blockIn, elementOf, setChanged, textsIn } from "./blocks.js";
+import { elementsIn, fragmentOf, lookOf } from "./fold.js";
 
 /** One text of a block, and which of the block's letters it holds. */
 interface Part extends LetterRange {
@@ -72,16 +72,10 @@ const styledIn = (element: Y.XmlElement, now: Node): void => {
   });
 };
 
-const attributesIn = (element: Y.XmlElement, [was, now]: [Node, Node]): void => {
-  const before = valuesOf(was);
-  const changed = Object.entries(valuesOf(now)).filter(([name, value]) => value !== before[name]);
-  for (const attribute of changed) setAttribute(element, attribute);
-};
-
 /** Makes a block another one. What both have stays the same to Yjs, letter by letter. */
 const blockWritten = (element: Y.XmlElement, now: Node): void => {
   const was = blockIn(element);
-  attributesIn(element, [was, now]);
+  setChanged(element, [was, now]);
   rewordedIn(element, [was.textContent, now.textContent]);
   styledIn(element, now);
 };
@@ -92,6 +86,8 @@ const keyOf = (node: Node): string => `${node.type.name} ${idOf(node)}`;
 /** Writes what is different in a document into Yjs, so that whatever is the same merges with what others do. */
 export const written = (yjs: Y.Doc, [was, now]: [Node, Node]): void => {
   const fragment = fragmentOf(yjs);
+  const look = lookOf(yjs);
+  setChanged({ setAttribute: (name, value) => { look.set(name, value); }, removeAttribute: (name) => { look.delete(name); } }, [was, now]);
   let at = 0;
   for (const { count, added, removed } of diffArrays(was.children.map(keyOf), now.children.map(keyOf))) {
     if (removed) fragment.delete(at, count);

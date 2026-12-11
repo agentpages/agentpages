@@ -15,6 +15,7 @@ export * from "./common/validate.js";
 export { DocOpsSchema, DocViewSchema } from "./documents/schemas.js";
 export * from "./documents/tools.js";
 export type * from "./documents/types.js";
+export * from "./documents/values.js";
 export * from "./errors/failure.js";
 export * from "./errors/projections.js";
 export { FailureSchema } from "./errors/schemas.js";

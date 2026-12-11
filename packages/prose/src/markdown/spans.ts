@@ -2,6 +2,7 @@ import type { PhrasingContent } from "mdast";
 import { Mark, type Node } from "prosemirror-model";
 import { lettersOf, runOf } from "../model/places.js";
 import { schema } from "../model/schema.js";
+import { tagged } from "./tags.js";
 
 const isCode = (node: Node): boolean => schema.marks.code.isInSet(node.marks) !== undefined;
 
@@ -27,6 +28,8 @@ const settled = (nodes: readonly Node[]): Node[] => {
 const tidy = (nodes: readonly Node[]): Node[] => settled(settled(nodes).toReversed()).toReversed();
 
 const leafOf = (node: Node): PhrasingContent => {
+  const note = schema.marks.footnote.isInSet(node.marks);
+  if (note !== undefined) return { type: "html", value: `[^${String(note.attrs.note)}]` };
   if (isCode(node)) return { type: "inlineCode", value: node.textContent.replaceAll("\n", " ") };
   return isBreak(node) ? { type: "break" } : { type: "text", value: node.textContent };
 };
@@ -39,8 +42,10 @@ const wrapped = (mark: Mark, children: PhrasingContent[]): PhrasingContent[] => 
       return [{ type: "strong", children }];
     case schema.marks.italic:
       return [{ type: "emphasis", children }];
-    default:
+    case schema.marks.strike:
       return [{ type: "delete", children }];
+    default:
+      return tagged(mark, children);
   }
 };
 
@@ -52,7 +57,7 @@ const NONE: Mark | undefined = undefined;
 const nextMark = (nodes: readonly Node[], open: readonly Mark[]): Mark | undefined =>
   nodes
     .slice(0, 1)
-    .flatMap(({ marks }) => marks.filter((mark) => mark.type !== schema.marks.code && !mark.isInSet(open)))
+    .flatMap(({ marks }) => marks.filter((mark) => mark.type !== schema.marks.code && mark.type !== schema.marks.footnote && !mark.isInSet(open)))
     .reduce<Mark | undefined>((best, mark) => (best !== undefined && runWith(best, nodes).length >= runWith(mark, nodes).length ? best : mark), NONE);
 
 const spansFrom = (nodes: readonly Node[], open: readonly Mark[]): PhrasingContent[] => {

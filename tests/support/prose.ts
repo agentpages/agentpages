@@ -1,5 +1,5 @@
-import { edit, type EditResult, KINDS, parseMarkdown, read, repairIds, schema } from "@agentpages/prose";
-import type { DocOp } from "@agentpages/protocol";
+import { edit, type EditResult, FOOTNOTE_LETTER, parseMarkdown, read, repairIds, schema } from "@agentpages/prose";
+import { DOC_COLORS, DOC_KINDS, type DocOp } from "@agentpages/protocol";
 import * as fc from "fast-check";
 import type { Node } from "prosemirror-model";
 import { Transform } from "prosemirror-transform";
@@ -50,14 +50,17 @@ export const textOf = (doc: Node, view: Parameters<typeof read>[1]): string => {
   return "text" in result ? result.text : result.refusal.message;
 };
 
-const WORDS = ["plan", " ", "a", " b ", "*", "**", "_", "snake_case", "`", "``", "~", "~~", "#", "# ", "- ", "+ ", "1. ", "2) ", "> ", "[x]", "[ ] ", "](", "[", "]", "(", ")", "<", "<b>", "&amp;", "&", "\\", "!", ":", "::pending[x]", ":a", "|", "---", "===", "```", "https://a.io/b", "www.a.io", "a@b.io", "^1", "\n", ".", ",", "é", "😀", "$x$", "\t", "“"];
+const WORDS = ["plan", " ", "a", " b ", "*", "**", "_", "snake_case", "`", "``", "~", "~~", "#", "# ", "- ", "+ ", "1. ", "2) ", "> ", "[x]", "[ ] ", "](", "[", "]", "(", ")", "<", "<b>", "<u>", "</u>", "<mark>", "<details>", "</details>", "[^1]", "::toc", "&amp;", "&", "\\", "!", ":", "::pending[x]", ":a", "|", "---", "===", "```", "https://a.io/b", "www.a.io", "a@b.io", "^1", "\n", ".", ",", "é", "😀", "$x$", "\t", "“"];
 
 const links = ["https://a.io", "https://a.io/(b)", "mailto:a@b.io", "#k3f9a", "http://x/y_z*"];
 
-const marks = fc.record({ bold: fc.boolean(), italic: fc.boolean(), strike: fc.boolean(), code: fc.boolean(), link: fc.option(fc.constantFrom(...links)) }).map(({ link, ...styles }) =>
-  (["bold", "italic", "strike", "code"] as const)
+const colors = fc.option(fc.constantFrom(...DOC_COLORS));
+
+const marks = fc.record({ bold: fc.boolean(), italic: fc.boolean(), underline: fc.boolean(), strike: fc.boolean(), code: fc.boolean(), highlight: colors, color: colors, link: fc.option(fc.constantFrom(...links)) }).map(({ link, highlight, color, ...styles }) =>
+  (["bold", "italic", "underline", "strike", "code"] as const)
     .filter((name) => styles[name])
     .map((name) => schema.mark(name))
+    .concat(highlight === null ? [] : [schema.mark("highlight", { color: highlight })], color === null ? [] : [schema.mark("color", { color })])
     .concat(link === null ? [] : [schema.mark("link", { href: link })]),
 );
 
@@ -71,13 +74,14 @@ const depth = fc.nat({ max: 3 });
 
 const textblock = fc
   .record({
-    attrs: fc.record({ kind: fc.constantFrom(...KINDS), depth, level: fc.integer({ min: 1, max: 6 }), checked: fc.boolean(), start: fc.option(fc.nat({ max: 99 })), language: fc.constantFrom("", "ts", "ts title", "a`b") }),
+    attrs: fc.record({ kind: fc.constantFrom(...DOC_KINDS), depth, level: fc.integer({ min: 1, max: 6 }), checked: fc.boolean(), start: fc.option(fc.nat({ max: 99 })), language: fc.constantFrom("", "ts", "ts title", "a`b") }),
     words: fc.array(inline, { maxLength: 4 }),
   })
   .map(({ attrs, words }) => schema.nodes.textblock.create(attrs, words));
 
 const otherBlock = fc.oneof(
   depth.map((at) => schema.nodes.divider.create({ depth: at })),
+  depth.map((at) => schema.nodes.contents.create({ depth: at })),
   fc.tuple(depth, letters).map(([at, intent]) => schema.nodes.pending.create({ depth: at, intent })),
 );
 
@@ -93,12 +97,12 @@ export const anyDoc: fc.Arbitrary<Node> = fc
 /** Markdown of any sort. */
 export const anyMarkdown: fc.Arbitrary<string> = fc.array(fc.constantFrom(...WORDS, "\n\n", "\n- ", "\n  - ", "\n    ", "\n> ", "\n1. ", "[a](x)", "![a](b)", "[a]: b\n", "[^1]", "<br>", "\n| a |\n|-|\n", "<div>\n", ":::n\n"), { maxLength: 14 }).map((words) => words.join(""));
 
-const marksOf = (node: Node): string => node.marks.map(({ type, attrs }) => String(attrs.href ?? type.name)).join(",");
+const marksOf = (node: Node): string => node.marks.map(({ type, attrs }) => String(attrs.href ?? attrs.note ?? (attrs.color === undefined ? type.name : `${type.name}=${String(attrs.color)}`))).join(",");
 
 /** The text of a block, with the marks of each part of it and a bar for a line break. */
 const spansOf = (node: Node): string =>
   node.children
-    .map((child) => `${child.textContent}${child.marks.length === 0 ? "" : `:${marksOf(child)}`}`)
+    .map((child) => `${child.textContent.replaceAll(FOOTNOTE_LETTER, "^")}${child.marks.length === 0 ? "" : `:${marksOf(child)}`}`)
     .join(" ")
     .replaceAll("\n", "|");
 
@@ -108,6 +112,8 @@ const MARKERS: Record<string, (node: Node) => string> = {
   bullet: () => "- ",
   ordered: ({ attrs }) => `1${attrs.start === null ? "" : `(${String(attrs.start)})`}. `,
   check: ({ attrs }) => (attrs.checked === true ? "- [x] " : "- [ ] "),
+  toggle: () => "v ",
+  footnote: ({ attrs }) => `[${String(attrs.id)}] `,
   quote: () => "> ",
   code: ({ attrs }) => `\`\`\`${String(attrs.language)} `,
 };
@@ -115,7 +121,8 @@ const MARKERS: Record<string, (node: Node) => string> = {
 /** A block on one line. */
 export const shapeOf = (node: Node): string => {
   const { kind, intent } = node.attrs;
-  const start = node.type === schema.nodes.divider ? "---" : (MARKERS[String(kind)]?.(node) ?? `::${String(intent)}`);
+  const named = { divider: "---", contents: "::toc" }[node.type.name];
+  const start = named ?? (MARKERS[String(kind)]?.(node) ?? `::${String(intent)}`);
   return `${"  ".repeat(Number(node.attrs.depth))}${start}${spansOf(node)}`.trimEnd();
 };
 

@@ -277,7 +277,7 @@ test("[LIVE-9] a restore brings back what a revision held, with its ids, and lea
 test("[PROSE-10] an edit or a view in no known form is refused by its name, and one that cannot be made with its code", () => {
   const document = writtenAs("words");
   const refused = [
-    proseModel.edit(document, [{ op: "move" }]),
+    proseModel.edit(document, [{ op: "wrap" }]),
     proseModel.edit(document, "x"),
     proseModel.edit(document, [{ op: "delete", target: { blocks: ["none"] }, force: true }]),
     proseModel.edit(document, [{ op: "insert", at: { root: true }, side: "end", content: { text: "x" } }, { op: "delete", target: { root: true } }]),
@@ -286,7 +286,7 @@ test("[PROSE-10] an edit or a view in no known form is refused by its name, and 
   ];
 
   expect(refused).toMatchObject([
-    { ok: false, refusal: { error: "InvalidParams", message: '0.op: Expected ("insert" | "replace" | "delete")' } },
+    { ok: false, refusal: { error: "InvalidParams", message: '0.op: Expected ("insert" | "replace" | "delete" | "move" | "set" | "format" | "split" | "join")' } },
     { ok: false, refusal: { error: "InvalidParams", message: "Expected Array" } },
     { ok: false, refusal: { error: "Conflict", code: "block_gone", opIndex: 0 } },
     { ok: false, refusal: { error: "InvalidParams", code: "guard_missing", opIndex: 1, current: expect.stringContaining("words") as unknown } },

@@ -1,15 +1,24 @@
 import type { DocOp } from "@agentpages/protocol";
 import type { Node } from "prosemirror-model";
 import type { OpChange } from "./change.js";
+import { formatted } from "./format.js";
+import { joined, split } from "./halves.js";
 import { inserted } from "./insert.js";
-import { lossesOf } from "./losses.js";
+import { moved } from "./move.js";
 import { removed } from "./remove.js";
 import { replaced } from "./replace.js";
+import { set } from "./set.js";
+
+const OPS: { readonly [O in DocOp["op"]]: (doc: Node, op: Extract<DocOp, { op: O }>) => OpChange } = {
+  insert: inserted,
+  replace: replaced,
+  delete: removed,
+  move: moved,
+  set,
+  format: formatted,
+  split,
+  join: joined,
+};
 
 /** What one op does to a document. */
-export const changeFor = (doc: Node, op: DocOp): OpChange => {
-  if (op.op === "insert") return inserted(doc, op);
-  if (op.op === "delete") return removed(doc, op);
-  const change = replaced(doc, op);
-  return { ...change, notices: [...change.notices, ...lossesOf(doc, change)] };
-};
+export const changeFor = <O extends DocOp["op"]>(doc: Node, op: Extract<DocOp, { op: O }>): OpChange => OPS[op.op](doc, op);

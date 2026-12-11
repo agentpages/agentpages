@@ -7,7 +7,7 @@ import type { LetterRange, Splice } from "./change.js";
 const hashes = (nodes: readonly Node[]): string[] => nodes.map((node) => hashOf([node]));
 
 const namedAs = (node: Node, was: Node | undefined): Node => {
-  const id: unknown = was?.attrs.id ?? null;
+  const id: unknown = node.attrs.id ?? was?.attrs.id ?? null;
   return withAttrs(node, { id });
 };
 

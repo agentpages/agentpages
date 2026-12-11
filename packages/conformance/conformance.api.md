@@ -7,7 +7,7 @@
 import { Answer } from '@agentpages/protocol';
 import { Capability } from '@agentpages/protocol';
 import { Key } from '@agentpages/storage';
-import { Model } from '@agentpages/protocol';
+import { LiveModel } from '@agentpages/protocol';
 import { Storage as Storage_2 } from '@agentpages/storage';
 
 // @public
@@ -60,7 +60,7 @@ export const faulty: (storage: Storage_2, plan: FaultPlan) => Storage_2;
 export const LETTERS = "letters";
 
 // @public
-export const lettersModel: Model;
+export const lettersModel: LiveModel;
 
 // @public (undocumented)
 export type MakeDriver = () => Driver;

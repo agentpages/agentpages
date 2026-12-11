@@ -12,7 +12,10 @@ const splice = (edit: Transform, { from, to, content }: Splice): void => {
   edit.step(new ReplaceStep(start, end, new Slice(content, 0, 0)));
 };
 
-const touch = (one: OpChange, other: OpChange): boolean => one.reach.some((range) => other.reach.some((another) => overlap(range, another)));
+const isStyle = ({ splices }: OpChange): boolean => splices.length === 0;
+
+const touch = (one: OpChange, other: OpChange): boolean =>
+  !(isStyle(one) && isStyle(other)) && one.reach.some((range) => other.reach.some((another) => overlap(range, another)));
 
 /** Two changes of the same words or blocks, if there are two. */
 export const clashIn = (changes: readonly OpChange[]): [number, number] | undefined =>
@@ -23,6 +26,7 @@ export const clashIn = (changes: readonly OpChange[]): [number, number] | undefi
 /** Applies changes of one document. What is inserted goes first, so that it stays beside what another change replaces. */
 export const applied = (doc: Node, changes: readonly OpChange[]): Transform => {
   const edit = new Transform(doc);
+  for (const { restyle } of changes) restyle?.(edit);
   const splices = changes.flatMap((change) => change.splices);
   for (const one of [...splices.filter(isInsert), ...splices.filter((other) => !isInsert(other))]) splice(edit, one);
   return edit;

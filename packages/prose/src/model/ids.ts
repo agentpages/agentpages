@@ -9,10 +9,14 @@ export type Random = () => number;
 
 const pick = (characters: string, random: Random): string => characters.charAt(Math.floor(random() * characters.length));
 
+/** What an id looks like. */
+export const ID: string = `[${LETTERS}][${CHARACTERS}]{4}`;
+
 /** Five characters, the first a letter so that no id reads as a number. */
 const anId = (random: Random): string => pick(LETTERS, random) + Array.from({ length: 4 }, () => pick(CHARACTERS, random)).join("");
 
-const freshId = (taken: ReadonlySet<unknown>, random: Random): string => {
+/** An id that is not taken. */
+export const freshId = (taken: ReadonlySet<unknown>, random: Random): string => {
   const id = anId(random);
   return taken.has(id) ? freshId(taken, random) : id;
 };
