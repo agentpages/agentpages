@@ -1,5 +1,5 @@
-import { connect, type Live } from "@agentpages/client";
-import { type Link, serve } from "@agentpages/host";
+import { connect, type LiveHandle } from "@agentpages/client";
+import { type StoreLink, serve } from "@agentpages/host";
 import { PROTOCOL_VERSION } from "@agentpages/protocol";
 import { expect, test } from "vitest";
 import { counter, type ManualTimers, manualTimers } from "./support/bridge.ts";
@@ -9,7 +9,7 @@ import { ADVERTISED, ALICE, callEach, share, uuid, world, type World } from "./s
 import { bytesOf, editing, linesIn, LIVE_PAGE, reading } from "./support/texts.ts";
 
 interface Person {
-  live: Live;
+  live: LiveHandle;
   /** The letters the person sees, by id, as a follower that only merges what it is told keeps them. */
   seen: Map<string, string>;
 }
@@ -39,7 +39,7 @@ const lay = (seen: Map<string, string>, bytes: Uint8Array): void => {
 const joins = async ({ target, timers, line, url }: Meeting, key: number): Promise<Person> => {
   const [near, far] = wire();
   const principal = { kind: "viewer", subject: `viewer-${key}` } as const;
-  const link: Link = {
+  const link: StoreLink = {
     host: (request) => line.ask(() => target.host({ ...request, principal })),
     view: (request) => line.ask(() => target.view({ ...request, principal })),
   };

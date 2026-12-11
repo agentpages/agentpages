@@ -1,18 +1,18 @@
-import type { Live, Outcome } from "@agentpages/client";
+import type { LiveHandle, CallResult } from "@agentpages/client";
 import { BODY, MAIN } from "@agentpages/prose";
 import type { Cancel, Commit } from "@agentpages/protocol";
 import * as Y from "yjs";
 import { copyOf, STORE } from "./copy.js";
-import { createGate, type Gate } from "./gate.js";
+import { createGate, type ActGate } from "./gate.js";
 import { createOutbox, type Outbox } from "./outbox.js";
 import type { DocPorts, DocSession, DocStatus } from "./types.js";
 
 type Listen = Parameters<DocSession["watch"]>[0];
 
 interface Run {
-  live: Live;
+  live: LiveHandle;
   outbox: Outbox;
-  gate: Gate;
+  gate: ActGate;
   listeners: Set<Listen>;
   status: DocStatus;
   body: Y.XmlFragment | null;
@@ -74,13 +74,13 @@ const follow = (run: Run): void => {
 };
 
 /** Whether a save that failed may fit the document as it is now: its outcome is unknown, or it fitted an older one. */
-const isMisfit = (outcome: Outcome<Commit>): boolean => {
+const isMisfit = (outcome: CallResult<Commit>): boolean => {
   if (outcome.ok) return false;
   const { fault } = outcome;
   return fault.kind === "failure" ? fault.failure.error === "InvalidParams" : fault.kind !== "closed";
 };
 
-const ended = (run: Run, outcome: Outcome<Commit>): void => {
+const ended = (run: Run, outcome: CallResult<Commit>): void => {
   run.failures = outcome.ok ? 0 : run.failures + 1;
   run.status.readOnly ||= !outcome.ok && (run.failures > 1 || !isMisfit(outcome));
   if (!outcome.ok && !run.status.readOnly) follow(run);

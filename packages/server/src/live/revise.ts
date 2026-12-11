@@ -3,11 +3,11 @@ import type { Key, Reader } from "@agentpages/storage";
 import { type Deps, inTurn, ok, type Outcome, type Refusal, refuse } from "../pipeline/index.js";
 import type { Before, Pending, StoreOp } from "../state/records.js";
 import type { Edition } from "./edition.js";
-import { type Found, found, foundAt, modelOf } from "./find.js";
+import { type FoundLive, found, foundAt, modelOf } from "./find.js";
 import { FOLDED } from "./fold.js";
 
 /** A change of a live document as its next revision, which is a checkpoint once as many rows as a fold reads follow the last. */
-const editionOf = ({ held }: Found, { change, revision }: { change: LiveChange; revision: number }): Edition => {
+const editionOf = ({ held }: FoundLive, { change, revision }: { change: LiveChange; revision: number }): Edition => {
   const next = revision + 1;
   const from = next - held.from < FOLDED ? held.from : next;
   return { deleted: false, held: { ...held, from }, bytes: from === next ? change.state : change.update, change };
@@ -28,7 +28,7 @@ type Changing = Extract<StoreOp, { op: "merge" | "restore" | "edit" }>;
 const silent = (change: LiveChange | null): Outcome<LiveEdited> => ok({ change, answer: null });
 
 /** What an op makes of a live document. */
-const changed = async ({ deps, scope, tx }: Live, [op, { held, document }]: [Changing, Found]): Promise<Outcome<LiveEdited>> => {
+const changed = async ({ deps, scope, tx }: Live, [op, { held, document }]: [Changing, FoundLive]): Promise<Outcome<LiveEdited>> => {
   const model = modelOf(deps, held.model);
   if (op.op === "edit") return model.edit(document, op.edit);
   if (op.op === "restore") {

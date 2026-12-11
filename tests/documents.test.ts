@@ -236,7 +236,7 @@ test("[PROSE-1] [PROSE-2] an agent that does just what the instructions of the s
   expect(made).toMatchObject({ revision: 1, text: expect.stringMatching(/^@\w+ [0-9a-f]{8} …$/u) as unknown, notices: [] });
 });
 
-test("the instructions and the text of the tools of documents are short", async () => {
+test("[PROSE-1] the instructions and the text of the tools of documents are short", async () => {
   const agent = await agentOf(await started());
   const { tools } = await agent.listTools();
   const bytes = Object.fromEntries(tools.filter(({ name }) => name.startsWith("doc_")).map((tool) => [tool.name, JSON.stringify(tool).length]));

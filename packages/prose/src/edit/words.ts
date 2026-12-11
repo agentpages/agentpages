@@ -1,17 +1,17 @@
+import type { DocContent } from "@agentpages/protocol";
 import { Fragment, type Node } from "prosemirror-model";
 import { type Block, depthOf, endOf, idOf, isKind } from "../model/places.js";
 import { Refused } from "../model/refusal.js";
 import type { Hit } from "../read/find.js";
-import { type Change, changeOf, type Range } from "./change.js";
+import { type OpChange, changeOf, type LetterRange } from "./change.js";
 import { areWords, blocksFrom, codeFrom, isWritten, textNotices, wordsFrom } from "./content.js";
 import { deeper, succeeding } from "./identity.js";
 import { reworded } from "./letters.js";
-import type { Content } from "./types.js";
 
-export const innerOf = (block: Block): Range => ({ from: block.pos + 1, to: endOf(block) - 1 });
+export const innerOf = (block: Block): LetterRange => ({ from: block.pos + 1, to: endOf(block) - 1 });
 
 /** Makes the words in a range others. */
-export const rewording = (doc: Node, { block, from, to, text }: Range & { block: Block; text: string }): Change => ({
+export const rewording = (doc: Node, { block, from, to, text }: LetterRange & { block: Block; text: string }): OpChange => ({
   reach: [{ from, to }],
   splices: reworded(doc, { from, to, text }),
   notices: isKind(block.node, "code") ? [] : textNotices(text),
@@ -25,7 +25,7 @@ const notInline = ({ node }: Block): Refused => {
 };
 
 /** Writes quoted words anew. When they are all of their block, so can the block be. */
-const rewritten = ({ block, from, to }: Hit, markdown: string): Change => {
+const rewritten = ({ block, from, to }: Hit, markdown: string): OpChange => {
   const { blocks, notices } = blocksFrom({ markdown });
   if (areWords(blocks)) return changeOf({ from, to, content: Fragment.from(wordsFrom(blocks, markdown)) }, notices);
   const inner = innerOf(block);
@@ -34,7 +34,7 @@ const rewritten = ({ block, from, to }: Hit, markdown: string): Change => {
 };
 
 /** Puts other words in the place of quoted ones. */
-export const wordsReplaced = (doc: Node, { hit, content }: { hit: Hit; content: Content }): Change => {
+export const wordsReplaced = (doc: Node, { hit, content }: { hit: Hit; content: DocContent }): OpChange => {
   const { block, from, to, isMarkdown } = hit;
   if (isKind(block.node, "code")) return rewording(doc, { block, from, to, text: codeFrom(content) });
   if ("markdown" in content) return rewritten(hit, content.markdown);

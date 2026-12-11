@@ -41,7 +41,7 @@ export interface LiveFollower {
 }
 
 /** One live document of the page scope (section 4.1). */
-export interface Live {
+export interface LiveHandle {
   /** Reads the document, then follows its updates until cancelled. */
   follow(to: LiveFollower): Cancel;
   /** Queues an update behind earlier commits (REL-18). The update comes back to the followers as the Store saved it. */
@@ -62,5 +62,5 @@ export interface State {
   /** Lists `collections`, then follows their commits until cancelled. */
   follow(following: Following, to: Follower): Cancel;
   /** A live document, whether or not it exists yet. */
-  live(document: { collection: string; id: string }): Live;
+  live(document: { collection: string; id: string }): LiveHandle;
 }

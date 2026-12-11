@@ -1,12 +1,13 @@
+import type { DocOp, DocTarget } from "@agentpages/protocol";
 import { Fragment, type Node } from "prosemirror-model";
 import { type Block, blocksOf, depthOf, endOf, isBlank, isHolder, isKind, partOf, wholeOf, withAttrs } from "../model/places.js";
-import { type Change, changeOf } from "./change.js";
+import { type OpChange, changeOf } from "./change.js";
 import { blocksFrom, textNotices } from "./content.js";
 import { typed } from "./letters.js";
 import { hitOf, namedIn } from "./target.js";
-import type { EditOp, Side, Target } from "./types.js";
+import type { Side } from "./types.js";
 
-type Insert = Extract<EditOp, { op: "insert" }>;
+type Insert = Extract<DocOp, { op: "insert" }>;
 
 /** A block, and where in it some words are. */
 interface Anchor {
@@ -46,14 +47,14 @@ const blockSpot = (blocks: readonly Block[], { block, side }: { block: Block; si
 const isFirst = (side: Side): boolean => side === "before" || side === "start";
 
 /** At the start or the end of a document, or in the place of the empty paragraph that is all it has. */
-const atRoot = (doc: Node, { side, content }: Insert): Change => {
+const atRoot = (doc: Node, { side, content }: Insert): OpChange => {
   const { blocks, notices } = blocksFrom(content);
   if (doc.children.every(isBlank)) return changeOf({ from: 0, to: doc.content.size, content: Fragment.from(blocks) }, notices);
   const at = isFirst(side) ? 0 : doc.content.size;
   return changeOf({ from: at, to: at, content: Fragment.from(blocks) }, notices);
 };
 
-const anchorOf = (blocks: readonly Block[], { at, side }: { at: Exclude<Target, { root: true }>; side: Side }): Anchor => {
+const anchorOf = (blocks: readonly Block[], { at, side }: { at: Exclude<DocTarget, { root: true }>; side: Side }): Anchor => {
   if ("find" in at) {
     const { block, from, to } = hitOf(blocks, at);
     return { block, words: { from, to } };
@@ -62,7 +63,7 @@ const anchorOf = (blocks: readonly Block[], { at, side }: { at: Exclude<Target, 
   return { block: named.reduce((first, last) => (isFirst(side) ? first : last)) };
 };
 
-const besides = (doc: Node, op: Insert & { at: Exclude<Target, { root: true }> }): Change => {
+const besides = (doc: Node, op: Insert & { at: Exclude<DocTarget, { root: true }> }): OpChange => {
   const { at, side, content } = op;
   const blocks = blocksOf(doc);
   const anchor = anchorOf(blocks, { at, side });
@@ -77,4 +78,4 @@ const besides = (doc: Node, op: Insert & { at: Exclude<Target, { root: true }> }
 };
 
 /** What an insert does. */
-export const inserted = (doc: Node, op: Insert): Change => ("root" in op.at ? atRoot(doc, op) : besides(doc, { ...op, at: op.at }));
+export const inserted = (doc: Node, op: Insert): OpChange => ("root" in op.at ? atRoot(doc, op) : besides(doc, { ...op, at: op.at }));

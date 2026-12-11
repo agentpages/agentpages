@@ -28,14 +28,14 @@ interface Start {
 }
 
 /** What to follow: how to read it, and whom to tell of what changes after. */
-export interface Followed {
+export interface FollowedState {
   following: Following;
   read: (requests: Requests) => Promise<CallResult<Start>>;
   to: Omit<Follower, "reset">;
 }
 
 /** One followed set of collections: what the view has of it and what it is doing about it. */
-interface Run extends Syncing, Followed {
+interface Run extends Syncing, FollowedState {
   /** The follower's own requests, so that stopping it ends them and no others. */
   requests: Requests;
   copy: Copy;
@@ -45,7 +45,7 @@ interface Run extends Syncing, Followed {
   cancel: Cancel;
 }
 
-const SILENT: Followed["to"] = { apply: () => {}, current: () => {} };
+const SILENT: FollowedState["to"] = { apply: () => {}, current: () => {} };
 
 const isResync = (fault: Fault | undefined): boolean =>
   fault?.kind === "failure" && fault.failure.error === "ResyncRequired";
@@ -115,7 +115,7 @@ const tick = (run: Run): void => {
   void sync(run);
 };
 
-export const follow = (syncing: Syncing, followed: Followed): Follow => {
+export const follow = (syncing: Syncing, followed: FollowedState): Follow => {
   const { following } = followed;
   const requests = createRequests(syncing.asking);
   const copy = emptyCopy(following.collections);

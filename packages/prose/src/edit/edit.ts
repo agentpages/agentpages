@@ -1,14 +1,15 @@
+import type { DocOp } from "@agentpages/protocol";
 import type { Node } from "prosemirror-model";
 import { repairIds } from "../model/ids.js";
-import { orRefusal, type Refusal, Refused } from "../model/refusal.js";
+import { orRefusal, type ProseRefusal, Refused } from "../model/refusal.js";
 import { changeLines } from "../read/lines.js";
 import { applied, clashIn } from "./apply.js";
-import type { Change } from "./change.js";
+import type { OpChange } from "./change.js";
 import { changeFor } from "./ops.js";
-import type { EditOp, EditResult, Edits } from "./types.js";
+import type { EditResult, Edits } from "./types.js";
 
-const changesFor = (doc: Node, ops: readonly EditOp[]): Change[] | { refusal: Refusal } => {
-  const changes: Change[] = [];
+const changesFor = (doc: Node, ops: readonly DocOp[]): OpChange[] | { refusal: ProseRefusal } => {
+  const changes: OpChange[] = [];
   for (const op of ops) {
     const change = orRefusal(() => changeFor(doc, op));
     if ("refusal" in change) return { refusal: { ...change.refusal, opIndex: changes.length } };
@@ -17,7 +18,7 @@ const changesFor = (doc: Node, ops: readonly EditOp[]): Change[] | { refusal: Re
   return changes;
 };
 
-const clashRefusal = ([first, second]: [number, number]): Refusal => {
+const clashRefusal = ([first, second]: [number, number]): ProseRefusal => {
   const message = `Ops ${String(first)} and ${String(second)} change the same words or blocks. Make them one op.`;
   return { ...new Refused("overlap", { message }).refusal, opIndex: second };
 };

@@ -13,7 +13,7 @@ const merging = (document: LiveDocument, ...lines: string[]): unknown => {
   return verdict.ok ? told(verdict.value) : verdict.refusal;
 };
 
-test("a merge brings letters in the order of their ids, and what it repairs", () => {
+test("[PKG-9] a merge brings letters in the order of their ids, and what it repairs", () => {
   const document = documentOf(["b=i"], ["c="]);
 
   expect(merging(document, "a=h", "c=x", "b=i")).toStrictEqual({ update: ["a=h"], state: ["a=h", "b=i", "c="], notices: [] });
@@ -26,7 +26,7 @@ test("a merge brings letters in the order of their ids, and what it repairs", ()
   expect(merging(document, "b=i")).toBeNull();
 });
 
-test("an update that holds no letters, or builds on one that is not there, is refused", () => {
+test("[PKG-9] an update that holds no letters, or builds on one that is not there, is refused", () => {
   const document = documentOf(["a=h"]);
 
   expect(merging(document, "=x", "a", "b=xy", " c=x", "d=x<", "e=x<f ")).toStrictEqual({ error: "InvalidParams", message: "The update holds no letters." });
@@ -34,7 +34,7 @@ test("an update that holds no letters, or builds on one that is not there, is re
   expect(merging(document, "b=i<c", "c=o<a")).toMatchObject({ update: ["b=i", "c=o"] });
 });
 
-test("a restore removes what came since and brings back what was lost under new ids", () => {
+test("[PKG-9] a restore removes what came since and brings back what was lost under new ids", () => {
   const now = documentOf(["a=h", "b=i", "c=("], ["a=", "d=x", "e="]);
 
   expect(told(lettersModel.restore(now, [bytesOf("a=h"), bytesOf("c=(")]))).toStrictEqual({
@@ -50,7 +50,7 @@ const editing = (document: LiveDocument, text: unknown): unknown => {
   return verdict.ok ? { change: told(verdict.value.change), answer: verdict.value.answer } : verdict.refusal;
 };
 
-test("an agent's edit adds a text under the session, unless the text is closed", () => {
+test("[PKG-9] an agent's edit adds a text under the session, unless the text is closed", () => {
   expect(editing(documentOf(["a=h"]), "i(")).toStrictEqual({
     change: { update: ["s-1=i", "s-2.=)", "s-2=("], state: ["a=h", "s-1=i", "s-2.=)", "s-2=("], notices: ["The bracket at s-2 was closed."] },
     answer: "hi)(",
@@ -60,7 +60,7 @@ test("an agent's edit adds a text under the session, unless the text is closed",
   expect(editing(documentOf(["a=!", "b=h"]), ["x"])).toStrictEqual({ error: "InvalidParams", message: "An edit is a text." });
 });
 
-test("the one view of a document is its text, and its state is all of its letters", () => {
+test("[PKG-9] the one view of a document is its text, and its state is all of its letters", () => {
   const document = documentOf(["b=i", "a=h"], ["c="]);
 
   expect(lettersModel.read(document, "text")).toStrictEqual({ ok: true, value: "hi" });

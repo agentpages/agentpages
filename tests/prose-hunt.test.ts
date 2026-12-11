@@ -3,13 +3,14 @@ import { opOf } from "./support/prose-plan.ts";
 import { expect, test } from "vitest";
 import type { Node } from "prosemirror-model";
 import * as fc from "fast-check";
-import { type Content, edit, type EditOp, parseMarkdown, printMarkdown, schema, type Target } from "@agentpages/prose";
+import { edit, parseMarkdown, printMarkdown, schema } from "@agentpages/prose";
+import type { DocContent, DocOp, DocTarget } from "@agentpages/protocol";
 
 const again = (markdown: string): string => printMarkdown(parseMarkdown(markdown).blocks);
 
 const lettersIn = (text: string): string => text.replaceAll(/[\s\\]+/gu, "");
 
-test("any document, as Markdown, comes back as the same Markdown", () => {
+test("[PROSE-16] any document, as Markdown, comes back as the same Markdown", () => {
   fc.assert(
     fc.property(anyDoc, (doc) => {
       const markdown = printMarkdown(doc.children);
@@ -20,7 +21,7 @@ test("any document, as Markdown, comes back as the same Markdown", () => {
   );
 });
 
-test("any document keeps its text as Markdown", () => {
+test("[PROSE-16] any document keeps its text as Markdown", () => {
   fc.assert(
     fc.property(anyDoc, (doc) => {
       const back = parseMarkdown(printMarkdown(doc.children)).blocks;
@@ -31,7 +32,7 @@ test("any document keeps its text as Markdown", () => {
   );
 });
 
-test("any text is Markdown, and after one reading it is the same for good", () => {
+test("[PROSE-16] any text is Markdown, and after one reading it is the same for good", () => {
   fc.assert(
     fc.property(anyMarkdown, (markdown) => {
       const { blocks } = parseMarkdown(markdown);
@@ -45,7 +46,7 @@ test("any text is Markdown, and after one reading it is the same for good", () =
   );
 });
 
-const anyContent: fc.Arbitrary<Content> = fc.oneof(
+const anyContent: fc.Arbitrary<DocContent> = fc.oneof(
   anyMarkdown.map((markdown) => ({ markdown })),
   anyMarkdown.map((text) => ({ text })),
 );
@@ -56,7 +57,7 @@ const anyEdit = anyDoc.chain((doc) =>
     ops: fc.array(
       fc
         .record({
-          target: fc.constantFrom<Target>({ root: true }, ...idsIn(doc).map((id) => ({ blocks: [id] }))),
+          target: fc.constantFrom<DocTarget>({ root: true }, ...idsIn(doc).map((id) => ({ blocks: [id] }))),
           content: anyContent,
           kind: fc.constantFrom("before", "after", "start", "end", "replace", "delete"),
         })
@@ -66,14 +67,14 @@ const anyEdit = anyDoc.chain((doc) =>
   }),
 );
 
-const docAfter = (doc: Node, ops: EditOp[]): Node => {
+const docAfter = (doc: Node, ops: DocOp[]): Node => {
   const result = edit(doc, { ops, random: counting() });
   if ("text" in result) return result.transform.doc;
   if (result.refusal.code === "overlap") return doc;
   throw new Error(result.refusal.message);
 };
 
-test("any edit leaves a valid document with an id for every block", () => {
+test("[PROSE-5] any edit leaves a valid document with an id for every block", () => {
   fc.assert(
     fc.property(anyEdit, ({ doc, ops }) => {
       const after = docAfter(doc, ops);

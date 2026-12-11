@@ -1,10 +1,10 @@
-import type { Live, LiveFollower, Outcome, State } from "@agentpages/client";
+import type { LiveHandle, LiveFollower, CallResult, State } from "@agentpages/client";
 import type { Commit } from "@agentpages/protocol";
 
 /** What the editor asked the Store to merge, and how the Store answered. */
 export interface Sent {
   update: Uint8Array;
-  answer: (outcome: Outcome<Commit>) => Promise<void>;
+  answer: (outcome: CallResult<Commit>) => Promise<void>;
 }
 
 /** A live document whose Store is the test. */
@@ -20,11 +20,11 @@ const refusing = (): never => {
   throw new Error("An editor only uses its live document.");
 };
 
-const stateWith = (live: Live): State => ({ get: refusing, list: refusing, commit: refusing, watchUnsent: refusing, follow: refusing, live: () => live });
+const stateWith = (live: LiveHandle): State => ({ get: refusing, list: refusing, commit: refusing, watchUnsent: refusing, follow: refusing, live: () => live });
 
 export const fakeLive = (): FakeLive => {
   const [sent, followers]: [Sent[], LiveFollower[]] = [[], []];
-  const live: Live = {
+  const live: LiveHandle = {
     follow: (to) => {
       followers.push(to);
       return () => {};
@@ -47,10 +47,10 @@ export const fakeLive = (): FakeLive => {
 };
 
 /** The outcome of a save that the Store took. */
-export const accepted: Outcome<Commit> = { ok: true, value: { seq: 1, at: "2026-01-01T00:00:00Z", by: { kind: "agent" }, opId: "op", changes: [] } };
+export const accepted: CallResult<Commit> = { ok: true, value: { seq: 1, at: "2026-01-01T00:00:00Z", by: { kind: "agent" }, opId: "op", changes: [] } };
 
 /** The outcome of a save that the Store refused. */
-export const refusedWith = (error: "InvalidParams" | "LimitExceeded" | "Forbidden"): Outcome<never> => ({
+export const refusedWith = (error: "InvalidParams" | "LimitExceeded" | "Forbidden"): CallResult<never> => ({
   ok: false,
   fault: { kind: "failure", failure: { error, message: "", requestId: "", retryable: false } },
 });

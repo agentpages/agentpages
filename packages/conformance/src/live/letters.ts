@@ -1,4 +1,4 @@
-import type { LiveChange, LiveDocument, LiveVerdict, Model } from "@agentpages/protocol";
+import type { LiveChange, LiveDocument, LiveVerdict, LiveModel } from "@agentpages/protocol";
 
 /** The letter at each id. One that was removed is empty. */
 type Letters = ReadonlyMap<string, string>;
@@ -90,7 +90,7 @@ const restore = ({ parts }: LiveDocument, earlier: readonly Uint8Array[]): LiveC
  * a text to add at ids that start with the session, which a text that ends in `!` takes no more of, and the one view
  * is `text`.
  */
-export const lettersModel: Model = {
+export const lettersModel: LiveModel = {
   state: ({ parts }) => bytesOf(folded(parts)),
   merge,
   restore,

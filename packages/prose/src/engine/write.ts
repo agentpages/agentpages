@@ -2,14 +2,14 @@ import { diffArrays } from "diff";
 import type { Attrs, Node } from "prosemirror-model";
 import * as Y from "yjs";
 import { hunksBetween } from "../edit/letters.js";
-import type { Range } from "../edit/change.js";
+import type { LetterRange } from "../edit/change.js";
 import { idOf } from "../model/places.js";
 import { schema } from "../model/schema.js";
 import { attributesOf, blockIn, elementOf, setAttribute, textsIn, valuesOf } from "./blocks.js";
 import { elementsIn, fragmentOf } from "./fold.js";
 
 /** One text of a block, and which of the block's letters it holds. */
-interface Part extends Range {
+interface Part extends LetterRange {
   text: Y.XmlText;
 }
 
@@ -22,7 +22,7 @@ const partsOf = (element: Y.XmlElement): Part[] => {
   });
 };
 
-interface Act extends Range {
+interface Act extends LetterRange {
   act: (text: Y.XmlText, letters: { at: number; length: number }) => void;
 }
 

@@ -7,7 +7,7 @@ import { caretKeeping } from "./caret.js";
 import { ids } from "./ids.js";
 import { undoing } from "./undo.js";
 
-export interface Opening {
+export interface EditorOpening {
   random: () => number;
   /** What else the editor does. */
   plugins: readonly Plugin[];
@@ -16,7 +16,7 @@ export interface Opening {
 }
 
 /** The state of an editor of a live document. What it cannot show it leaves as it is, and the person cannot type. */
-export const openState = (body: Y.XmlFragment, { random, plugins, emptied }: Opening): EditorState => {
+export const openState = (body: Y.XmlFragment, { random, plugins, emptied }: EditorOpening): EditorState => {
   giveTexts(body);
   const onInvalidContent = (): void => {
     if (body.length === 0) queueMicrotask(emptied);

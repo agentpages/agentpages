@@ -1,6 +1,6 @@
 import { connect, type State } from "@agentpages/client";
 import { docType } from "@agentpages/doc";
-import { type Link, serve } from "@agentpages/host";
+import { type StoreLink, serve } from "@agentpages/host";
 import { BODY, MAIN, proseModel } from "@agentpages/prose";
 import { PROSE, type Answer, PROTOCOL_VERSION, TOOL_SCHEMAS, type ViewRequest } from "@agentpages/protocol";
 import { type Body, bodyOf } from "./body.ts";
@@ -72,7 +72,7 @@ const over = async ({ way }: Pick<Person<unknown>, "way">, { method, ask }: { me
   return way === "deaf" ? failed("Unavailable") : answer;
 };
 
-const linkOf = ({ target, line }: Setting, { key, travel }: { key: number; travel: Pick<Person<unknown>, "way"> }): Link => {
+const linkOf = ({ target, line }: Setting, { key, travel }: { key: number; travel: Pick<Person<unknown>, "way"> }): StoreLink => {
   const principal = { kind: "viewer", subject: `viewer-${key}` } as const;
   return {
     host: (request) => over(travel, { ask: () => line.ask(() => target.host({ ...request, principal })) }),

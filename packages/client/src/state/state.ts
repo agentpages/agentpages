@@ -3,7 +3,7 @@ import type { CallPage } from "../page/call.js";
 import type { Asking, Requests } from "../requests/ask.js";
 import { mapped } from "../requests/outcomes.js";
 import { listing } from "./documents.js";
-import { type Follow, follow, type Followed } from "./follow.js";
+import { type Follow, follow, type FollowedState } from "./follow.js";
 import { liveOf } from "./live.js";
 import { createQueue } from "./queue.js";
 import type { State } from "./types.js";
@@ -24,7 +24,7 @@ export interface LiveState {
 }
 
 /** Tells a follower, once, that it is not current. Returns the cancel of one that follows nothing. */
-const end = (call: CallPage, to: Followed["to"]): (() => void) => {
+const end = (call: CallPage, to: FollowedState["to"]): (() => void) => {
   call(() => {
     to.current(false);
   });
@@ -50,14 +50,14 @@ const owned = (opId: () => string): Owned => {
 };
 
 export const createState = ({ asking, requests, call, opId }: StatePorts): LiveState => {
-  const [follows, own, live] = [new Map<Follow, Followed["to"]>(), owned(opId), { open: true }];
+  const [follows, own, live] = [new Map<Follow, FollowedState["to"]>(), owned(opId), { open: true }];
   const committed = ({ scope, commit }: Committed): void => {
     [...follows.keys()].filter((one) => one.following.scope === scope).forEach((one) => {
       one.offer(commit);
     });
   };
   const queue = createQueue({ requests, limits: asking.limits, call, committed });
-  const begin = (followed: Followed): Cancel => {
+  const begin = (followed: FollowedState): Cancel => {
     if (!live.open) return end(call, followed.to);
     const one = follow({ asking, call, isOwn: own.has }, followed);
     follows.set(one, followed.to);

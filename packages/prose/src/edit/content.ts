@@ -1,7 +1,7 @@
+import type { DocContent } from "@agentpages/protocol";
 import { Fragment, type Node } from "prosemirror-model";
 import { type Written, parseMarkdown } from "../markdown/parse.js";
 import { isKind, lettersOf, textblock } from "../model/places.js";
-import type { Content } from "./types.js";
 
 const LOOKS_WRITTEN = /\*\*\S|^#{1,6} |^[-*] |`\S[^`]*`|\[[^\]]+\]\([^)]+\)/mu;
 
@@ -20,7 +20,7 @@ const paragraphs = (text: string): Node[] =>
     .filter((paragraph) => paragraph !== "")
     .map((paragraph) => textblock({}, lettersOf(paragraph, [])));
 
-export const blocksFrom = (content: Content): Written =>
+export const blocksFrom = (content: DocContent): Written =>
   "markdown" in content ? parseMarkdown(content.markdown) : { blocks: paragraphs(content.text), notices: textNotices(content.text) };
 
 /** Whether blocks are only words: at most one paragraph. */
@@ -34,7 +34,7 @@ export const wordsFrom = (blocks: readonly Node[], markdown: string): Node[] => 
 ];
 
 /** What goes into a block of code: it is never read, and a fence around it is not part of it. */
-export const codeFrom = (content: Content): string => {
+export const codeFrom = (content: DocContent): string => {
   if ("text" in content) return content.text;
   const [only, ...more] = parseMarkdown(content.markdown).blocks;
   return only !== undefined && more.length === 0 && isKind(only, "code") ? only.textContent : content.markdown;

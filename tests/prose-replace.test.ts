@@ -1,9 +1,10 @@
-import { type EditOp, hashOf } from "@agentpages/prose";
+import { hashOf } from "@agentpages/prose";
+import type { DocOp } from "@agentpages/protocol";
 import { expect, test } from "vitest";
 import { bare, blockTo, hash, left, PLAN, planWith, rewordedTo, shapes } from "./support/prose-plan.ts";
 import { docFrom, done, idsIn, matching, refused } from "./support/prose.ts";
 
-test("replacing text changes only the letters that differ", () => {
+test("[PROSE-18] replacing text changes only the letters that differ", () => {
   const { transform, text, notices } = done(PLAN, { op: "replace", target: { find: "Friday" }, content: { text: "Monday" } });
 
   expect(shapes(transform.doc)).toStrictEqual(planWith(1, 1, "We ship on  Monday:bold  if the checks pass."));
@@ -29,18 +30,18 @@ const rewordings: [string, string, string, number][] = [
   ["a", "a\nb", "a|b", 1],
 ];
 
-test.each(rewordings)("%j becomes %j", (...[was, now, shape, steps]) => {
+test.each(rewordings)("[PROSE-18] %j becomes %j", (...[was, now, shape, steps]) => {
   const { transform } = done(docFrom(was), { op: "replace", target: { find: was }, content: { text: now } });
 
   expect(shapes(transform.doc)).toStrictEqual([shape]);
   expect(transform.steps).toHaveLength(steps);
 });
 
-test("letters that are only added leave the others alone", () => {
+test("[PROSE-18] letters that are only added leave the others alone", () => {
   expect(done(docFrom("abc"), rewordedTo("abc", "abcd")).transform.steps.map((step): unknown => step.toJSON())).toMatchObject([{ from: 4, to: 4 }]);
 });
 
-test("a letter of two halves is replaced whole", () => {
+test("[PROSE-18] a letter of two halves is replaced whole", () => {
   const { transform } = done(docFrom("a😀b"), { op: "replace", target: { find: "a😀b" }, content: { text: "a😁b" } });
 
   expect(transform.steps.map((step): unknown => step.toJSON())).toMatchObject([{ from: 2, to: 4, slice: { content: [{ text: "😁" }] } }]);
@@ -50,24 +51,24 @@ test.each<[string, string, string]>([
   ["See [the docs](https://a.io) now", "the docs", "See  the guide:https://a.io  now"],
   ["See **a b** now", "b now", "See  a the:bold  guide"],
   ["**a** b", "a b", "the:bold  guide"],
-])("in %s the words keep their style", (...[markdown, quote, shape]) => {
+])("[PROSE-18] in %s the words keep their style", (...[markdown, quote, shape]) => {
   expect(shapes(done(docFrom(markdown), { op: "replace", target: { find: quote }, content: { text: "the guide" } }).doc)).toStrictEqual([shape]);
 });
 
-test("Markdown in the place of words goes in line, with the spaces around it", () => {
+test("[PROSE-18] Markdown in the place of words goes in line, with the spaces around it", () => {
   const { doc, notices } = done(PLAN, { op: "replace", target: { find: "on Friday if" }, content: { markdown: " *soon*, if\t" } });
 
   expect(shapes(doc)[1]).toBe("We ship   soon:italic , if\t the checks pass.");
   expect(notices).toStrictEqual(["This dropped bold. `text` keeps the style of words it changes."]);
 });
 
-test("Markdown in the place of all the words of a block can make it another block", () => {
+test("[PROSE-15] Markdown in the place of all the words of a block can make it another block", () => {
   expect(left({ op: "replace", target: { find: "Tiny" }, content: { markdown: "# Big\n\n- list" } })).toStrictEqual(planWith(8, 1, "# Big", "- list"));
   expect(left({ op: "replace", target: { find: "Ask Ana" }, content: { markdown: "- Ask Bo\n  - and Cy" } })).toStrictEqual(planWith(3, 1, "  - Ask Bo", "    - and Cy"));
   expect(idsIn(done(PLAN, { op: "replace", target: { find: "Tiny" }, content: { markdown: "# Big" } }).doc)).toStrictEqual(idsIn(PLAN));
 });
 
-test.each(["iny", "Tin", "in"])("Markdown that is blocks does not go within a block, as for %s", (quote) => {
+test.each(["iny", "Tin", "in"])("[PROSE-15] Markdown that is blocks does not go within a block, as for %s", (quote) => {
   expect(refused(PLAN, { op: "replace", target: { find: quote, within: "a8" }, content: { markdown: "# Big" } })).toStrictEqual({
     error: "InvalidParams",
     code: "not_inline",
@@ -76,11 +77,11 @@ test.each(["iny", "Tin", "in"])("Markdown that is blocks does not go within a bl
   });
 });
 
-test("Markdown of nothing deletes words", () => {
+test("[PROSE-18] Markdown of nothing deletes words", () => {
   expect(left({ op: "replace", target: { find: "Tiny" }, content: { markdown: "" } })).toStrictEqual(planWith(8, 1, ""));
 });
 
-test("a block is replaced with what it holds, and the new one has its id", () => {
+test("[PROSE-15] a block is replaced with what it holds, and the new one has its id", () => {
   const { doc, text } = done(PLAN, { op: "replace", target: { blocks: ["a2"] }, content: { markdown: "- New\n- Newer" }, ifHash: hash(2, 3) });
 
   expect(shapes(doc)).toStrictEqual(planWith(2, 2, "- New", "- Newer"));
@@ -88,7 +89,7 @@ test("a block is replaced with what it holds, and the new one has its id", () =>
   expect(bare(text)).toBe("@a2 - New\n@a3 - Newer");
 });
 
-test("blocks that stay the same keep their ids, and others take those between them", () => {
+test("[PROSE-15] blocks that stay the same keep their ids, and others take those between them", () => {
   const doc = docFrom("- a\n- b\n- c\n- d\n- e");
   const ids = (markdown: string): string[] => idsIn(done(doc, { op: "replace", target: { blocks: ["a0", "a1", "a2", "a3", "a4"] }, content: { markdown }, force: true }).doc);
 
@@ -100,11 +101,11 @@ test("blocks that stay the same keep their ids, and others take those between th
   expect(idsIn(done(doc, { op: "replace", target: { root: true }, content: { markdown: "- b\n- c" }, force: true }).doc)).toStrictEqual(["a1", "a2"]);
 });
 
-test("a deeper block is replaced at its depth", () => {
+test("[PROSE-15] a deeper block is replaced at its depth", () => {
   expect(left({ op: "replace", target: { blocks: ["a3"] }, content: { markdown: "# x\n\n- y\n  - z" }, force: true })).toStrictEqual(planWith(3, 1, "  # x", "  - y", "    - z"));
 });
 
-test("an item that is replaced by words only stays an item", () => {
+test("[PROSE-18] an item that is replaced by words only stays an item", () => {
   expect(left({ op: "replace", target: { blocks: ["a3"] }, content: { markdown: "Ask *Bo*" }, force: true })).toStrictEqual(planWith(3, 1, "  - Ask  Bo:italic"));
   expect(left({ op: "replace", target: { blocks: ["a4"] }, content: { markdown: "x" }, force: true })).toStrictEqual(planWith(4, 1, "- [ ] x"));
   expect(left({ op: "replace", target: { blocks: ["a3"] }, content: { markdown: "x\n\ny" }, force: true })).toStrictEqual(planWith(3, 1, "  x", "  y"));
@@ -112,19 +113,19 @@ test("an item that is replaced by words only stays an item", () => {
   expect(left({ op: "replace", target: { blocks: ["a2", "a4"] }, content: { markdown: "x" }, force: true })).toStrictEqual(planWith(2, 3, "x"));
 });
 
-test("text in the place of a block keeps the block, what it is and what it holds", () => {
+test("[PROSE-15] text in the place of a block keeps the block, what it is and what it holds", () => {
   expect(left(blockTo("a0", { text: "Plan" }))).toStrictEqual(planWith(0, 1, "# Plan"));
   expect(left(blockTo("a1", { text: "We ship on Monday." }))).toStrictEqual(planWith(1, 1, "We ship on  Monday:bold ."));
   expect(left(blockTo("a2", { text: "Book" }))).toStrictEqual(planWith(2, 1, "- Book"));
   expect(left(blockTo("a10", { text: "let a;\nlet b;" }))).toStrictEqual(planWith(10, 1, "```ts let a;|let b;"));
 });
 
-test("text in the place of several blocks, or of one that has none, is paragraphs", () => {
+test("[PROSE-15] text in the place of several blocks, or of one that has none, is paragraphs", () => {
   expect(left({ op: "replace", target: { blocks: ["a6"] }, content: { text: "x" } })).toStrictEqual(planWith(6, 1, "x"));
   expect(left({ op: "replace", target: { blocks: ["a7", "a8"] }, content: { text: "x\n\ny" }, force: true })).toStrictEqual(planWith(7, 2, "x", "y"));
 });
 
-test("blocks that do not follow each other are not replaced by one thing", () => {
+test("[PROSE-11] blocks that do not follow each other are not replaced by one thing", () => {
   expect(refused(PLAN, { op: "replace", target: { blocks: ["a0", "a8"] }, content: { markdown: "x" }, force: true })).toStrictEqual({
     error: "InvalidParams",
     code: "blocks_apart",
@@ -133,9 +134,9 @@ test("blocks that do not follow each other are not replaced by one thing", () =>
   });
 });
 
-test("styles that a replacement drops are named", () => {
+test("[PROSE-8] styles that a replacement drops are named", () => {
   const doc = docFrom("**a** *b* [c](https://c.io) [d](https://d.io) `e`\n\n*f*");
-  const notices = (...ops: EditOp[]): string[] => done(doc, ...ops).notices;
+  const notices = (...ops: DocOp[]): string[] => done(doc, ...ops).notices;
 
   expect(notices(blockTo("a0", { markdown: "**x** [c](https://c.io)" }))).toStrictEqual(["This dropped italic, the link to https://d.io, code. `text` keeps the style of words it changes."]);
   expect(notices(blockTo("a0", { markdown: "**a** *b* [c](https://c.io) [d](https://d.io) `e`!" }))).toStrictEqual([]);

@@ -54,7 +54,7 @@ test.each<[string, string, string[]]>([
   ["words with colons", "key:value 10:30 :a[b] ::toc", ["key:value 10:30 :a[b] ::toc"]],
   ["words with dollars and tildes", "$x^2$ ~5~ to ~6", ["$x^2$ ~5~ to ~6"]],
   ["nothing", " \n\n", []],
-])("%s are read", (...[, markdown, shape]) => {
+])("[PROSE-16] %s are read", (...[, markdown, shape]) => {
   expect(readFrom(markdown)).toStrictEqual({ shape, notices: [] });
 });
 
@@ -66,7 +66,7 @@ test.each<[string, string[]]>([
   ["[a](./b.md)", ["[a](./b.md)"]],
   ["**[a](b)**", ["[a](b):bold"]],
   ["[a][1]\n\n[1]: b", ["[a][1]"]],
-])("%s is no link, and a notice says so", (markdown, shape) => {
+])("[PROSE-16] %s is no link, and a notice says so", (markdown, shape) => {
   expect(readFrom(markdown)).toStrictEqual({ shape, notices: [matching(/^A link must start with https:\/\/, http:\/\/, mailto: or #, so this is plain text: \[a\]/u)] });
 });
 
@@ -85,14 +85,14 @@ test.each<[string, string[], string]>([
   ["a[^1]\n\n[^1]: b", ["a[^1]", "[^1]: b"], "[^1]"],
   ["[a]: https://a.io", ["[a]: https://a.io"], "[a]: https://a.io"],
   [`<a ${"b".repeat(60)}>`, [`<a ${"b".repeat(60)}>`], `<a ${"b".repeat(57)}…`],
-])("%s stays as text, and a notice says so", (...[markdown, shape, named]) => {
+])("[PROSE-16] %s stays as text, and a notice says so", (...[markdown, shape, named]) => {
   const read = readFrom(markdown);
 
   expect(read.shape).toStrictEqual(shape);
   expect(read.notices).toContain(`Not supported, so this is plain text: ${named}`);
 });
 
-test("a notice is there once", () => {
+test("[PROSE-16] a notice is there once", () => {
   expect(parseMarkdown("<u>a<u>").notices).toStrictEqual(["Not supported, so this is plain text: <u>"]);
 });
 
@@ -101,11 +101,11 @@ test.each<[string, string, RegExp]>([
   ["a fence around it all", "```markdown\n# a\n```", /^All of it is one block of code/u],
   ["a fence around it all", "```md\n# a\n```", /^All of it is one block of code/u],
   ["new lines that are not", String.raw`# a\n\nbcd`, /^It has \\n as two characters/u],
-])("%s has a notice", (...[, markdown, notice]) => {
+])("[PROSE-16] %s has a notice", (...[, markdown, notice]) => {
   expect(parseMarkdown(markdown).notices).toStrictEqual([expect.stringMatching(notice)]);
 });
 
-test.each(["```md\na\n```\n\nb", "```markdowns\na\n```", "```amd\na\n```", "```ts\na\n```", "a\\nb\nc", "a\nb\\nc", "a\\nb\nc\\nd\n", "# md"])("%j has no notice", (markdown) => {
+test.each(["```md\na\n```\n\nb", "```markdowns\na\n```", "```amd\na\n```", "```ts\na\n```", "a\\nb\nc", "a\nb\\nc", "a\\nb\nc\\nd\n", "# md"])("[PROSE-16] %j has no notice", (markdown) => {
   expect(parseMarkdown(markdown).notices).toStrictEqual([]);
 });
 
@@ -135,7 +135,7 @@ test.each([
   ["quotes", "> a\n>\n> b\n>\n> - c\n>\n> d\n>\n> > e"],
   ["code", "```ts title=a\na\n\n  b\n```\n\n```\n```\n\n````md\n```\n````"],
   ["the rest", "# a `b`\n\n###### c\n\n---\n\n::pending[Risks: what *could* slip]\n\n::pending[]\n\n#"],
-])("%s are written as they were read", (_, markdown) => {
+])("[PROSE-16] %s are written as they were read", (_, markdown) => {
   expect(printMarkdown(docFrom(markdown).children)).toBe(markdown);
 });
 
@@ -143,7 +143,7 @@ const bold = (text: string): Node => schema.text(text, [schema.mark("bold")]);
 
 const printed = (...nodes: Node[]): string => printMarkdown([schema.nodes.textblock.create(null, nodes)]);
 
-test("no blank at the end of a style is in it", () => {
+test("[PROSE-16] no blank at the end of a style is in it", () => {
   expect(printed(schema.text("x"), bold("  a  "), schema.text("y"))).toBe("x  **a**  y");
   expect(printed(bold("a"), schema.text("b"), bold(" "), schema.text("c"))).toBe("**a**b c");
   expect(printed(bold("a b"))).toBe("**a b**");
@@ -153,15 +153,15 @@ test("no blank at the end of a style is in it", () => {
   expect(printed(bold("a\n\nb"))).toBe("**a\\\n\\\nb**");
 });
 
-test("a heading is written on one line", () => {
+test("[PROSE-16] a heading is written on one line", () => {
   expect(printMarkdown(docFrom("# a<br>b").children)).toBe("# a b");
 });
 
-test("a plan is written without what would end it", () => {
+test("[PROSE-16] a plan is written without what would end it", () => {
   expect(printMarkdown([schema.nodes.pending.create({ intent: "a [b]\n\\c" })])).toBe("::pending[a (b) /c]");
 });
 
-test("an empty paragraph is not written, and does not split a list", () => {
+test("[PROSE-16] an empty paragraph is not written, and does not split a list", () => {
   const item = schema.nodes.textblock.create({ kind: "bullet" }, schema.text("a"));
   const held = item.type.create({ ...item.attrs, depth: 1 }, item.content);
   const quote = schema.nodes.textblock.create({ kind: "quote" });

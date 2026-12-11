@@ -146,7 +146,7 @@ const storedIn = async ({ doc }: Play): Promise<string[]> => [...new Set(typedIn
 
 const SEEDS = Array.from({ length: 20 }, (_each, seed) => seed * 7919 + 3);
 
-test.each(SEEDS)("two people write one document over a bad network, and both have all of it (play %i)", async (seed) => {
+test.each(SEEDS)("[LIVE-3] two people write one document over a bad network, and both have all of it (play %i)", async (seed) => {
   const play = await played(seed);
   const { people, reported } = play.doc;
   const [pages, stored] = [people.map(pageOf), await storedIn(play)];

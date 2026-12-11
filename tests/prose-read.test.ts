@@ -39,7 +39,7 @@ const bare = (text: string): string => text.replaceAll(/^(nth \d+ )?@(\w+) [0-9a
 
 const hash = (...at: number[]): string => hashOf(at.map((one) => PLAN.child(one)));
 
-test("the outline has a short line for each block", () => {
+test("[PROSE-7] the outline has a short line for each block", () => {
   expect(bare(textOf(PLAN, { kind: "outline" }))).toBe(
     [
       "@root",
@@ -61,7 +61,7 @@ test("the outline has a short line for each block", () => {
   );
 });
 
-test("a document is read in full, as Markdown with a line before each block", () => {
+test("[PROSE-7] a document is read in full, as Markdown with a line before each block", () => {
   expect(bare(textOf(PLAN, { kind: "document" }))).toBe(`@root
 @a0
 # Launch plan
@@ -97,7 +97,7 @@ const b = 2;
 ## Last`);
 });
 
-test("the hash of a block is of what it holds too, and that of the root of everything", () => {
+test("[PROSE-7] the hash of a block is of what it holds too, and that of the root of everything", () => {
   const lines = textOf(PLAN, { kind: "outline" }).split("\n");
 
   expect(lines[0]).toBe(`@root ${hashOf(PLAN.children)}`);
@@ -119,26 +119,26 @@ test.each<[string, string[]]>([
   ["@a1", ["a1"]],
   [`@a1 ${"0".repeat(8)}`, ["a1"]],
   ["  a1 ", ["a1"]],
-])("block %s is read with what it holds, or its section", (id, shown) => {
+])("[PROSE-7] block %s is read with what it holds, or its section", (id, shown) => {
   const text = textOf(PLAN, { kind: "block", id });
 
   expect([...text.matchAll(/^@(\w+)/gmu)].map((match) => match[1])).toStrictEqual(shown);
 });
 
-test("the section of a heading in an item ends with the item", () => {
+test("[PROSE-2] the section of a heading in an item ends with the item", () => {
   const doc = docFrom("- a\n\n  # b\n\n  c\n- d");
 
   expect(bare(textOf(doc, { kind: "block", id: "a1" }))).toBe("@a1\n  # b\n@a2\n  c");
 });
 
-test("a block that is not there is refused", () => {
+test("[PROSE-7] a block that is not there is refused", () => {
   expect(read(PLAN, { kind: "block", id: "@gone 12" })).toStrictEqual({
     refusal: { error: "Conflict", code: "block_gone", message: "There is no block gone. It was removed or replaced; read the outline for the ids there are now." },
   });
   expect(read(PLAN, { kind: "block", id: "@ " })).toMatchObject({ refusal: { message: containing("no block @ .") } });
 });
 
-test("a search finds words whatever their style, and says which is which", () => {
+test("[PROSE-2] a search finds words whatever their style, and says which is which", () => {
   const found = (text: string): string => bare(textOf(PLAN, { kind: "search", text }));
 
   expect(found("friday if")).toBe("nth 1 @a1 We ship on Friday if the checks pass, and we…");
@@ -151,7 +151,7 @@ test("a search finds words whatever their style, and says which is which", () =>
 
 const lines = (count: number): string[] => textOf(docFrom("a ".repeat(count)), { kind: "search", text: "a" }).split("\n");
 
-test("a search shows twenty places at most", () => {
+test("[PROSE-2] a search shows twenty places at most", () => {
   expect(lines(20)).toHaveLength(20);
   expect(lines(22)).toHaveLength(21);
   expect(lines(22).at(-1)).toBe("… and 2 more");
@@ -159,18 +159,18 @@ test("a search shows twenty places at most", () => {
 
 const deep = (kind: string, depth: number): Node => schema.nodes.textblock.create({ kind, depth, id: `${kind}${String(depth)}` }, schema.text("x"));
 
-test("a search shows no dots where nothing is left out", () => {
+test("[PROSE-2] a search shows no dots where nothing is left out", () => {
   expect(textOf(docFrom(`${"a".repeat(24)}x${"b".repeat(24)}`), { kind: "search", text: "x" })).not.toContain("…");
 });
 
-test("a jump in depth is shown as it is", () => {
+test("[PROSE-2] a jump in depth is shown as it is", () => {
   const doc = schema.node("doc", null, [deep("bullet", 3), deep("check", 1), deep("paragraph", 2), deep("code", 1)]);
 
   expect(bare(textOf(doc, { kind: "document" }))).toBe("@root\n@bullet3\n      - x\n@check1\n  - [ ] x\n@paragraph2\n    x\n@code1\n  ```\n  x\n  ```");
   expect(bare(textOf(doc, { kind: "outline" }))).toBe("@root\n@bullet3       - x\n@check1   - [ ] x\n@paragraph2     x\n@code1   ``` x");
 });
 
-test("an empty document reads as its hash and how to write in it, and an empty paragraph as its line", () => {
+test("[PROSE-7] an empty document reads as its hash and how to write in it, and an empty paragraph as its line", () => {
   expect(bare(textOf(schema.node("doc"), { kind: "document" }))).toBe('@root\nThe document has no text yet. Insert some at { "root": true }.');
   expect(bare(textOf(schema.node("doc"), { kind: "outline" }))).toBe('@root\nThe document has no text yet. Insert some at { "root": true }.');
   expect(bare(textOf(schema.node("doc", null, [schema.nodes.textblock.create({ id: "e" })]), { kind: "document" }))).toBe("@root\n@e");
@@ -181,7 +181,7 @@ test("an empty document reads as its hash and how to write in it, and an empty p
   expect(textOf(doc, { kind: "outline" })).toMatch(/^@e \w{8}\n@f \w{8}$/mu);
 });
 
-test("any document has an outline of a line a block, none longer than a hundred letters", () => {
+test("[PROSE-7] any document has an outline of a line a block, none longer than a hundred letters", () => {
   fc.assert(
     fc.property(anyDoc, (doc) => {
       const outline = textOf(doc, { kind: "outline" }).split("\n");
@@ -194,7 +194,7 @@ test("any document has an outline of a line a block, none longer than a hundred 
 
 const line = (text: string): string => bare(textOf(docFrom(text), { kind: "outline" })).split("\n").slice(1).join();
 
-test("a line is cut after 48 letters, and between two of them", () => {
+test("[PROSE-2] a line is cut after 48 letters, and between two of them", () => {
   expect(line("a".repeat(48))).toBe(`@a0 ${"a".repeat(48)}`);
   expect(line("a".repeat(49))).toBe(`@a0 ${"a".repeat(48)}…`);
   expect(line(`${"a".repeat(47)}😀b`)).toBe(`@a0 ${"a".repeat(47)}😀…`);

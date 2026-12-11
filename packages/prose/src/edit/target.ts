@@ -1,3 +1,4 @@
+import type { DocTarget } from "@agentpages/protocol";
 import { blockNamed } from "../model/named.js";
 import { type Block, idOf, partOf } from "../model/places.js";
 import { Refused } from "../model/refusal.js";
@@ -5,9 +6,8 @@ import { cut } from "../model/text.js";
 import { closest, find, type Hit, pendingWith, runsAcross } from "../read/find.js";
 import { hitLines } from "../read/hits.js";
 import { viewIn } from "../read/lines.js";
-import type { Target } from "./types.js";
 
-type Words = Extract<Target, { find: string }>;
+type Words = Extract<DocTarget, { find: string }>;
 
 const MOST_HITS = 8;
 

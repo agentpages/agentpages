@@ -1,12 +1,12 @@
 import type { Cancel } from "@agentpages/protocol";
 
 /** Lets acts through, or keeps them waiting while anyone holds it. */
-export interface Gate {
+export interface ActGate {
   pass: (act: () => void) => void;
   hold: () => Cancel;
 }
 
-export const createGate = (): Gate => {
+export const createGate = (): ActGate => {
   const holders = new Set<symbol>();
   let waiting: (() => void)[] = [];
   return {

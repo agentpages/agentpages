@@ -1,7 +1,7 @@
 import { diffWordsWithSpace } from "diff";
 import { Fragment, type Node } from "prosemirror-model";
 import { lettersOf } from "../model/places.js";
-import type { Range, Splice } from "./change.js";
+import type { LetterRange, Splice } from "./change.js";
 
 /** Letters that go, and those that come in their place. */
 interface Hunk {
@@ -44,13 +44,13 @@ const trimmed = ({ at, gone, come }: Hunk): Hunk => {
 export const hunksBetween = (was: string, now: string): Hunk[] => hunksOf(was, now).map(trimmed);
 
 /** Letters in the style of those they replace, or else of those before them. */
-export const typed = (doc: Node, { from, to, text }: Range & { text: string }): Splice => {
+export const typed = (doc: Node, { from, to, text }: LetterRange & { text: string }): Splice => {
   const marks = doc.slice(from, to).content.firstChild?.marks ?? doc.resolve(from).marks();
   return { from, to, content: Fragment.from(lettersOf(text, marks)) };
 };
 
 /** Makes the words in a range others, letter by letter where they differ. */
-export const reworded = (doc: Node, { from, to, text }: Range & { text: string }): Splice[] =>
+export const reworded = (doc: Node, { from, to, text }: LetterRange & { text: string }): Splice[] =>
   hunksBetween(doc.textBetween(from, to), text).map(({ at, gone, come }) =>
     typed(doc, { from: from + at, to: from + at + gone.length, text: come }),
   );

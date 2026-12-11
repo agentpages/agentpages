@@ -17,7 +17,7 @@ const ERRORS: Record<RefusalCode, RefusalError> = {
 };
 
 /** Why nothing was done, and what is needed to do it. */
-export interface Refusal {
+export interface ProseRefusal {
   error: RefusalError;
   code: RefusalCode;
   message: string;
@@ -32,7 +32,7 @@ const MAX_CURRENT = 700;
 const shortened = (text: string): string => (text.length <= MAX_CURRENT ? text : `${text.slice(0, MAX_CURRENT)}…\n(cut: read the block for the rest)`);
 
 export class Refused extends Error {
-  readonly refusal: Refusal;
+  readonly refusal: ProseRefusal;
 
   constructor(code: RefusalCode, { message, current }: { message: string; current?: string }) {
     super(message);
@@ -41,7 +41,7 @@ export class Refused extends Error {
 }
 
 /** What a function returns, or the refusal it throws. */
-export const orRefusal = <T>(run: () => T): T | { refusal: Refusal } => {
+export const orRefusal = <T>(run: () => T): T | { refusal: ProseRefusal } => {
   try {
     return run();
   } catch (error) {

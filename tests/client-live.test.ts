@@ -1,4 +1,4 @@
-import type { Live } from "@agentpages/client";
+import type { LiveHandle } from "@agentpages/client";
 import type { Commit, Document } from "@agentpages/protocol";
 import { expect, test } from "vitest";
 import { answerNothing, accepted, AT, change, COMMIT, commitOf, COMMITS, doc, failed, LIST, restAfterEnd, SYNC_MS, type WithState, withState } from "./support/client.ts";
@@ -13,7 +13,7 @@ const TEXT = { collection: "texts", id: "a" };
 const TEXT_PARAMS = { scope: "page", ...TEXT };
 
 interface Reading extends WithState {
-  live: Live;
+  live: LiveHandle;
   /** What the follower was told, in order: the lines of a state or of an update, or whether the copy is current. */
   told: unknown[];
   stop: () => void;
@@ -96,7 +96,7 @@ test("[LIVE-14] [REL-16] on ResyncRequired a view reads the live document again"
   expect(told).toStrictEqual([["reset", ["1=h"]], ["reset", null], ["current", true]]);
 });
 
-test.each([[[], LIST], [[LIST], GET]])("after %s, a view whose %s of a live document fails is not current, and reads it at the next sync", async (answered, refused) => {
+test.each([[[], LIST], [[LIST], GET]])("[LIVE-14] after %s, a view whose %s of a live document fails is not current, and reads it at the next sync", async (answered, refused) => {
   const { host, told, timers } = await reading();
   await Promise.all(answered.map((method) => host.answer(method, { documents: [], seq: 5 })));
   await host.refuse(refused, failed("NotFound"));
@@ -124,7 +124,7 @@ test("[REL-18] an update goes out as a commit behind the ones before it, and com
   expect(told).toStrictEqual([["merge", ["2=i, repaired"]]]);
 });
 
-test("a follower of a live document that stops, or whose view is torn down, is told nothing more of it", async () => {
+test("[LIVE-14] a follower of a live document that stops, or whose view is torn down, is told nothing more of it", async () => {
   const stopped = await followed();
   stopped.stop();
   await committed(stopped, { scope: "page", commit: commitOf(6, [merged(3, "2=i")]) });

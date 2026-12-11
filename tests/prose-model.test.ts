@@ -242,7 +242,7 @@ test("[PROSE-15] an edit of words in the last of several texts of a block leaves
   expect(readText(document)).toContain("firsts**all**d bird");
 });
 
-test("an edit that takes the place of an earlier one is made of the same bytes, whoever asks", () => {
+test("[PROSE-15] an edit that takes the place of an earlier one is made of the same bytes, whoever asks", () => {
   const asked = [{ op: "insert", at: { root: true }, side: "end", content: { markdown: "a\n\nb" } }];
   const bytes = [kept(), kept(), { ...kept(), session: "other" }].map((document) => changeIn(worked(proseModel.edit(document, asked))).update);
   const clients = bytes.map((update) => [...new Set(Y.decodeUpdate(update).structs.map(({ id }) => id.client))]);
@@ -255,7 +255,7 @@ test("an edit that takes the place of an earlier one is made of the same bytes, 
   expect(clients[2]).not.toStrictEqual(clients[0]);
 });
 
-test("the ids of new blocks differ between one edit and the next", () => {
+test("[PROSE-14] the ids of new blocks differ between one edit and the next", () => {
   const document = writtenAs("a");
   editedIn(document, { op: "insert", at: { root: true }, side: "end", content: { markdown: "b\n\nc" } });
 
@@ -274,7 +274,7 @@ test("[LIVE-9] a restore brings back what a revision held, with its ids, and lea
   expect(proseModel.restore(document, then)).toBeNull();
 });
 
-test("an edit or a view in no known form is refused by its name, and one that cannot be made with its code", () => {
+test("[PROSE-10] an edit or a view in no known form is refused by its name, and one that cannot be made with its code", () => {
   const document = writtenAs("words");
   const refused = [
     proseModel.edit(document, [{ op: "move" }]),

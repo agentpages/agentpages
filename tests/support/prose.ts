@@ -1,4 +1,5 @@
-import { edit, type EditOp, type EditResult, KINDS, parseMarkdown, read, repairIds, schema } from "@agentpages/prose";
+import { edit, type EditResult, KINDS, parseMarkdown, read, repairIds, schema } from "@agentpages/prose";
+import type { DocOp } from "@agentpages/protocol";
 import * as fc from "fast-check";
 import type { Node } from "prosemirror-model";
 import { Transform } from "prosemirror-transform";
@@ -30,7 +31,7 @@ type Done = Extract<EditResult, { text: string }>;
 type Refused = Extract<EditResult, { refusal: object }>;
 
 /** An edit that must work. */
-export const done = (doc: Node, ...ops: EditOp[]): Done & { doc: Node } => {
+export const done = (doc: Node, ...ops: DocOp[]): Done & { doc: Node } => {
   const result = edit(doc, { ops, random: counting() });
   if ("refusal" in result) throw new Error(result.refusal.message);
   result.transform.doc.check();
@@ -38,7 +39,7 @@ export const done = (doc: Node, ...ops: EditOp[]): Done & { doc: Node } => {
 };
 
 /** An edit that must not. */
-export const refused = (doc: Node, ...ops: EditOp[]): Refused["refusal"] => {
+export const refused = (doc: Node, ...ops: DocOp[]): Refused["refusal"] => {
   const result = edit(doc, { ops, random: counting() });
   if ("text" in result) throw new Error(`It did: ${result.text}`);
   return result.refusal;

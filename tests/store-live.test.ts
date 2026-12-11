@@ -97,7 +97,7 @@ test("[LIVE-10] a sweep of the commits of a live document leaves every revision 
   expect([await read(target, { revision: 1 }), await read(target)]).toStrictEqual([{ revision: 1, answer: "o" }, { revision: 2, answer: "oh" }]);
 });
 
-test("the Store writes to a document in one session for as long as it exists, and in another once it was deleted and made again", async () => {
+test("[LIVE-3] the Store writes to a document in one session for as long as it exists, and in another once it was deleted and made again", async () => {
   const target = await withTexts();
   const [first, second] = [await edit(target, editing(2, "a")), await edit(target, editing(3, "b"))];
   await call(target, committed(4, [REMOVE]));
@@ -117,7 +117,7 @@ test("[LIVE-8] what a model repairs of an agent's edit is in its commit, and an 
   expect(target.logs.slice(2)).toMatchObject([{ method: "live_edit", seq: 1, opId: op(2), pageId: PAGE, outcome: "ok" }, { method: "live_edit", seq: 2 }]);
 });
 
-test("an agent's edit that cannot be made changes nothing, and its model says why", async () => {
+test("[REL-8] an agent's edit that cannot be made changes nothing, and its model says why", async () => {
   const target = await withTexts();
   await callEach(target, [committed(2, [merge("z=!")]), OTHER_PAGE]);
   const before = await saved(target.storage);
@@ -145,7 +145,7 @@ test("[REL-3] the opId of an edit used again for another edit is malformed", asy
   expect(await editFails(target, editing(2, "b"))).toBe("InvalidParams");
 });
 
-test("an agent reads a live document as it is, as a revision left it, and before it exists", async () => {
+test("[LIVE-11] an agent reads a live document as it is, as a revision left it, and before it exists", async () => {
   const target = await withTexts();
   const missing = await read(target);
   await callEach(target, [committed(2, [merge("a=o")]), committed(3, [merge("b=h")]), committed(4, [REMOVE])]);
@@ -154,7 +154,7 @@ test("an agent reads a live document as it is, as a revision left it, and before
   expect([await read(target, { revision: 3 }), await read(target, { revision: 4 })]).toStrictEqual(["NotFound", "NotFound"]);
 });
 
-test("an agent's read of what is not a live document of a page of theirs, or of no view of the model, fails", async () => {
+test("[LIVE-4] an agent's read of what is not a live document of a page of theirs, or of no view of the model, fails", async () => {
   const target = await withTexts();
   await call(target, OTHER_PAGE);
   const failures = [await read(target, { view: "outline" }), await read(target, { collection: "tasks" }), await read(target, { pageId: uuid(2) }), await read(target, { pageId: uuid(3) }), await read(target, { revision: -1 })];

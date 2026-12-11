@@ -1,4 +1,4 @@
-import { DocOpsSchema, DocViewSchema, type LiveDocument, type LiveVerdict, type Model, type Schema, validate } from "@agentpages/protocol";
+import { DocOpsSchema, DocViewSchema, type LiveDocument, type LiveVerdict, type LiveModel, type Schema, validate } from "@agentpages/protocol";
 import * as Y from "yjs";
 import { edit } from "../edit/edit.js";
 import { read } from "../read/read.js";
@@ -30,14 +30,14 @@ const arrived = (yjs: Y.Doc, update: Uint8Array): LiveVerdict<string[]> => {
   }
 };
 
-const mergeOf: Model["merge"] = (document, update) => {
+const mergeOf: LiveModel["merge"] = (document, update) => {
   const yjs = folded(document.parts);
   const change = recorded(yjs);
   const outcome = arrived(yjs, update);
   return outcome.ok ? { ok: true, value: change(repaired(yjs, { document, lost: outcome.value })) } : outcome;
 };
 
-const editOf: Model["edit"] = (document, asked) => {
+const editOf: LiveModel["edit"] = (document, asked) => {
   const ops = checked(DocOpsSchema, asked);
   if (!ops.ok) return ops;
   const yjs = folded(document.parts);
@@ -50,7 +50,7 @@ const editOf: Model["edit"] = (document, asked) => {
   return { ok: true, value: { change: change([]), answer: { text, notices } } };
 };
 
-const restoreOf: Model["restore"] = (document, earlier) => {
+const restoreOf: LiveModel["restore"] = (document, earlier) => {
   const yjs = folded(document.parts);
   const change = recorded(yjs);
   const now = documentIn(yjs);
@@ -58,7 +58,7 @@ const restoreOf: Model["restore"] = (document, earlier) => {
   return change([]);
 };
 
-const readOf: Model["read"] = ({ parts }, asked) => {
+const readOf: LiveModel["read"] = ({ parts }, asked) => {
   const view = checked(DocViewSchema, asked);
   if (!view.ok) return view;
   const result = read(documentIn(folded(parts)), view.value);
@@ -68,4 +68,4 @@ const readOf: Model["read"] = ({ parts }, asked) => {
 const stateOf = ({ parts }: LiveDocument): Uint8Array => Y.encodeStateAsUpdate(folded(parts));
 
 /** The model of a document: Yjs updates, checked and repaired, which an agent edits and reads as Markdown. */
-export const proseModel: Model = { state: stateOf, merge: mergeOf, restore: restoreOf, edit: editOf, read: readOf };
+export const proseModel: LiveModel = { state: stateOf, merge: mergeOf, restore: restoreOf, edit: editOf, read: readOf };

@@ -1,4 +1,4 @@
-import type { Live, Outcome } from "@agentpages/client";
+import type { LiveHandle, CallResult } from "@agentpages/client";
 import type { Cancel, Commit, Timers } from "@agentpages/protocol";
 import * as Y from "yjs";
 
@@ -6,10 +6,10 @@ import * as Y from "yjs";
 const SAVE_MS = 250;
 
 export interface OutboxPorts {
-  merge: Live["merge"];
+  merge: LiveHandle["merge"];
   timers: Timers;
   /** Is told of every save that ended. After one that failed nothing is sent until `resume`. */
-  ended: (outcome: Outcome<Commit>) => void;
+  ended: (outcome: CallResult<Commit>) => void;
 }
 
 /** The updates a person makes, on their way to the Store. */

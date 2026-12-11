@@ -1,8 +1,8 @@
 import { proseModel } from "@agentpages/prose";
-import { type HostCapability, type Model, PROSE } from "@agentpages/protocol";
+import { type HostCapability, type LiveModel, PROSE } from "@agentpages/protocol";
 
 /** What the live documents of the server are. */
-export const MODELS: ReadonlyMap<string, Model> = new Map([[PROSE, proseModel]]);
+export const MODELS: ReadonlyMap<string, LiveModel> = new Map([[PROSE, proseModel]]);
 
 /** What the Store of the server advertises. */
 export const CAPABILITY: Omit<HostCapability, "version"> = {

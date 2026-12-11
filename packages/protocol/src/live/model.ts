@@ -48,7 +48,7 @@ export interface LiveEdited {
  * - A `null` change leaves the document as it is. Any other becomes a revision.
  * - It throws only on a defect of its own, such as parts it never returned. What a client sent it refuses instead.
  */
-export interface Model {
+export interface LiveModel {
   /** The whole of a document that exists. */
   state(document: LiveDocument): Uint8Array;
   /**

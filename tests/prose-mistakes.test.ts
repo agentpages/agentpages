@@ -1,4 +1,5 @@
-import { type EditOp, schema, type Target } from "@agentpages/prose";
+import { schema } from "@agentpages/prose";
+import type { DocOp, DocTarget } from "@agentpages/protocol";
 import { expect, test } from "vitest";
 import { containing, docFrom, done, matching, refused, shapeOf } from "./support/prose.ts";
 
@@ -23,24 +24,24 @@ Risks are low.
 const launch = "now"; // plan
 \`\`\``);
 
-const shapes = (...ops: EditOp[]): string[] => done(PLAN, ...ops).doc.children.map(shapeOf);
+const shapes = (...ops: DocOp[]): string[] => done(PLAN, ...ops).doc.children.map(shapeOf);
 
 const before = shapes();
 
 const planWith = (...[at, gone, ...come]: [number, number, ...string[]]): string[] => before.toSpliced(at, gone, ...come);
 
-const replace = (find: string, text: string): EditOp => ({ op: "replace", target: { find }, content: { text } });
+const replace = (find: string, text: string): DocOp => ({ op: "replace", target: { find }, content: { text } });
 
-const rewrite = (find: string, markdown: string): EditOp => ({ op: "replace", target: { find }, content: { markdown } });
+const rewrite = (find: string, markdown: string): DocOp => ({ op: "replace", target: { find }, content: { markdown } });
 
-const insert = (at: Target, markdown: string): EditOp => ({ op: "insert", at, side: "after", content: { markdown } });
+const insert = (at: DocTarget, markdown: string): DocOp => ({ op: "insert", at, side: "after", content: { markdown } });
 
 test.each<[string, string]>([
   ["Markdown marks", "**short**"],
   ["another case", "SHORT"],
   ["spaces around it", "  short\n"],
   ["Markdown of another sort", "__short__"],
-])("a quote with %s is found", (_, quote) => {
+])("[PROSE-6] a quote with %s is found", (_, quote) => {
   expect(shapes(replace(quote, "long"))).toStrictEqual(planWith(1, 1, "The launch plan is  long:bold : we say “go” – and it’s  live:https://a.io …"));
 });
 
@@ -66,15 +67,15 @@ test.each<[string, string]>([
   ["its escapes", String.raw`Book the room\.`.slice(0, -2)],
   ["the marks of its heading", "## Risks"],
   ["other marks of a heading", "### risks"],
-])("a quote with %s is found", (_, quote) => {
+])("[PROSE-6] a quote with %s is found", (_, quote) => {
   expect(done(PLAN, { op: "delete", target: { find: quote } }).text).not.toBe("");
 });
 
-test("a quote in curly marks finds straight ones", () => {
+test("[PROSE-6] a quote in curly marks finds straight ones", () => {
   expect(done(PLAN, replace("= “now”", '= "then"')).doc.child(10).textContent).toBe('const launch = "then"; // plan');
 });
 
-test("letters that fold into more than one are found whole", () => {
+test("[PROSE-6] letters that fold into more than one are found whole", () => {
   const doc = docFrom("a… İb ﬁ 😀c d");
   const without = (find: string): string => done(doc, { op: "delete", target: { find } }).doc.textContent;
 
@@ -83,19 +84,19 @@ test("letters that fold into more than one are found whole", () => {
   expect(without("C D")).toBe("a… İb ﬁ 😀");
 });
 
-test("a heading is told from the same words in a paragraph by its marks", () => {
+test("[PROSE-6] a heading is told from the same words in a paragraph by its marks", () => {
   expect(refused(PLAN, replace("LAUNCH PLAN", "x"))).toMatchObject({ code: "find_repeats" });
   expect(shapes(replace("# Launch plan", "# Big plan"))).toStrictEqual(planWith(0, 1, "# Big plan"));
   expect(shapes(replace("Launch plan", "Big plan"))).toStrictEqual(planWith(0, 1, "# Big plan"));
 });
 
-test("the exact words win from words in another case", () => {
+test("[PROSE-6] the exact words win from words in another case", () => {
   expect(refused(PLAN, replace("risks", "x")).code).toBe("find_repeats");
   expect(refused(PLAN, replace("Risks", "x")).code).toBe("find_repeats");
   expect(shapes(replace("launch plan is", "plan is"))[1]).toMatch(/^The plan is/u);
 });
 
-test("words that are there more than once are refused, with each place and its number", () => {
+test("[PROSE-11] words that are there more than once are refused, with each place and its number", () => {
   const refusal = refused(PLAN, replace("plan", "x"));
 
   expect(refusal).toMatchObject({ error: "InvalidParams", code: "find_repeats", message: '"plan" is there 3 times. Send nth, 1 to 3, or a longer quote.' });
@@ -107,9 +108,9 @@ test("words that are there more than once are refused, with each place and its n
   expect(refused(docFrom("a ".repeat(9)), replace("a", "b")).current?.split("\n")).toHaveLength(9);
 });
 
-const remove = (target: Target): string[] => shapes({ op: "delete", target });
+const remove = (target: DocTarget): string[] => shapes({ op: "delete", target });
 
-test("a number or a block says which of the words are meant", () => {
+test("[PROSE-6] a number or a block says which of the words are meant", () => {
   expect(remove({ find: "plan", nth: 1 })).toStrictEqual(planWith(0, 1, "# Launch"));
   expect(remove({ find: "plan", nth: 3 })).toStrictEqual(planWith(10, 1, '```ts const launch = "now"; //'));
   expect(remove({ find: "plan", within: "a1" })).toStrictEqual(planWith(1, 1, String(before[1]).replace(" plan", "")));
@@ -119,7 +120,7 @@ test("a number or a block says which of the words are meant", () => {
   expect(refused(PLAN, { op: "delete", target: { find: "Ask Ana", within: "gone" } }).code).toBe("block_gone");
 });
 
-test("words that are not there are refused, with the text that is most like them", () => {
+test("[PROSE-11] words that are not there are refused, with the text that is most like them", () => {
   expect(refused(PLAN, replace("The launch plan was short", "x"))).toMatchObject({
     error: "Conflict",
     code: "find_none",
@@ -141,11 +142,11 @@ test("words that are not there are refused, with the text that is most like them
   expect(refused(PLAN, replace("x".repeat(80), "x")).message).toBe(`Not found: "${"x".repeat(60)}…". Read the document and quote it as it is.`);
 });
 
-test.each(["", " \n", "****", "[](#a)".slice(0, 4)])("a quote of nothing, %j, is refused", (quote) => {
+test.each(["", " \n", "****", "[](#a)".slice(0, 4)])("[PROSE-11] a quote of nothing, %j, is refused", (quote) => {
   expect(refused(PLAN, replace(quote, "x"))).toMatchObject({ code: "find_none", message: containing("Read the document") });
 });
 
-test("words that run across blocks are refused, with the blocks", () => {
+test("[PROSE-11] words that run across blocks are refused, with the blocks", () => {
   expect(refused(PLAN, replace("Book the room Ask Ana", "x"))).toMatchObject({
     error: "Conflict",
     code: "find_none",
@@ -158,7 +159,7 @@ test("words that run across blocks are refused, with the blocks", () => {
   expect(refused(PLAN, replace("Risks\n\nRisks are", "x")).message).toContain('["a6","a8"]');
 });
 
-test("the words of a plan are refused, with its block", () => {
+test("[PROSE-11] the words of a plan are refused, with its block", () => {
   const message = 'Those words are the plan of pending block a7. Replace it with blocks: ["a7"], which needs no guard.';
 
   expect(refused(PLAN, replace("costs: what", "x"))).toStrictEqual({ error: "Conflict", code: "find_none", opIndex: 0, message });
@@ -166,7 +167,7 @@ test("the words of a plan are refused, with its block", () => {
   expect(refused(PLAN, rewrite("::pending[Costs: what we pay]", "x")).message).toBe(message);
 });
 
-test("a block that is gone is refused", () => {
+test("[PROSE-11] a block that is gone is refused", () => {
   const gone = { error: "Conflict", code: "block_gone", message: matching(/^There is no block (k3f9a|null)\. It was removed or replaced/u) };
 
   expect(refused(PLAN, insert({ blocks: ["k3f9a"] }, "x"))).toMatchObject(gone);
@@ -175,11 +176,11 @@ test("a block that is gone is refused", () => {
   expect(refused(PLAN, { op: "delete", target: { blocks: [] } })).toMatchObject({ code: "block_gone", message: "`blocks` is empty. Send the id of a block." });
 });
 
-test.each(["a8", "@a8", "@a8 1f2e3d4c", " a8 "])("a block is found by %j", (id) => {
+test.each(["a8", "@a8", "@a8 1f2e3d4c", " a8 "])("[PROSE-6] a block is found by %j", (id) => {
   expect(shapes({ op: "delete", target: { blocks: [id] }, force: true })).toStrictEqual(planWith(8, 1));
 });
 
-test("a task is ticked by quoting it", () => {
+test("[PROSE-6] a task is ticked by quoting it", () => {
   const ticked = planWith(4, 1, "- [x] Send invites");
 
   expect(shapes(rewrite("- [ ] Send invites", "- [x] Send invites"))).toStrictEqual(ticked);
@@ -187,36 +188,36 @@ test("a task is ticked by quoting it", () => {
   expect(shapes(replace("- [ ] Send invites", "- [x] Send invites"))).toStrictEqual(ticked);
 });
 
-test("an item is added by quoting the one before it, whatever its mark", () => {
+test("[PROSE-6] an item is added by quoting the one before it, whatever its mark", () => {
   expect(shapes(insert({ find: "Book the room" }, "* Pay"))).toStrictEqual(planWith(4, 0, "- Pay"));
   expect(shapes(insert({ find: "Ask Ana" }, "- Ask Bo\n  - and Cy"))).toStrictEqual(planWith(4, 0, "  - Ask Bo", "    - and Cy"));
   expect(shapes(insert({ find: "Send invites" }, "- [ ] Pay"))).toStrictEqual(planWith(5, 0, "- [ ] Pay"));
 });
 
-test("one item is changed, and the rest of its list stays", () => {
+test("[PROSE-6] one item is changed, and the rest of its list stays", () => {
   expect(shapes(rewrite("Book the room", "- Book *a* room"))).toStrictEqual(planWith(2, 1, "- Book  a:italic  room"));
 });
 
-test("a paragraph after a heading is not put in the heading", () => {
+test("[PROSE-6] a paragraph after a heading is not put in the heading", () => {
   expect(shapes(insert({ find: "## Risks" }, "Text"))).toStrictEqual(planWith(7, 0, "Text"));
 });
 
-test("a quote that is only in another case is not replaced in Markdown", () => {
+test("[PROSE-6] a quote that is only in another case is not replaced in Markdown", () => {
   expect(shapes(replace(" RISKS are low. ", "*x*"))).toStrictEqual(planWith(8, 1, "*x*"));
   expect(shapes(replace("**short**", "long"))[1]).toMatch(/^The launch plan is {2}long:bold/u);
 });
 
-test("a quote in Markdown is replaced in Markdown", () => {
+test("[PROSE-6] a quote in Markdown is replaced in Markdown", () => {
   expect(shapes(replace("**short**", "**long**"))[1]).toMatch(/^The launch plan is {2}long:bold/u);
   expect(shapes(replace("## Risks", "# *Big* risks"))).toStrictEqual(planWith(6, 1, "# Big:italic  risks"));
 });
 
-test("a heading is made a paragraph, and a paragraph a heading", () => {
+test("[PROSE-6] a heading is made a paragraph, and a paragraph a heading", () => {
   expect(shapes({ op: "replace", target: { blocks: ["a6"] }, content: { markdown: "Risks" }, force: true })).toStrictEqual(planWith(6, 1, "Risks"));
   expect(shapes(rewrite("Risks are low.", "## Low risks"))).toStrictEqual(planWith(8, 1, "## Low risks"));
 });
 
-test.each(["**x**", "# x", "a\n## x", "- x", "* x", "`xyz`", "[xy](yz)"])("text with Markdown in it, %j, is taken as it is, and a notice says so", (text) => {
+test.each(["**x**", "# x", "a\n## x", "- x", "* x", "`xyz`", "[xy](yz)"])("[PROSE-16] text with Markdown in it, %j, is taken as it is, and a notice says so", (text) => {
   const { doc, notices } = done(PLAN, replace("Risks are low.", text));
 
   expect(doc.child(8).textContent).toBe(text);
@@ -228,13 +229,13 @@ test.each(["**x**", "# x", "a\n## x", "- x", "* x", "`xyz`", "[xy](yz)"])("text 
   expect(done(PLAN, { op: "replace", target: { blocks: ["a8"] }, content: { text }, force: true }).notices).toHaveLength(1);
 });
 
-test.each(["2 ** 3", "a #x", "#x", "a - x", "-x", "it`s", "``", "[x] (y)", "[](y)", "[x]()", "####### x"])("text that only looks like Markdown, %j, has no notice", (text) => {
+test.each(["2 ** 3", "a #x", "#x", "a - x", "-x", "it`s", "``", "[x] (y)", "[](y)", "[x]()", "####### x"])("[PROSE-16] text that only looks like Markdown, %j, has no notice", (text) => {
   expect(done(PLAN, replace("Risks are low.", text)).notices).toStrictEqual([]);
 });
 
-const code = (op: EditOp): string => String(shapes(op)[10]);
+const code = (op: DocOp): string => String(shapes(op)[10]);
 
-test("nothing in code is read as Markdown", () => {
+test("[PROSE-16] nothing in code is read as Markdown", () => {
   expect(code(replace("// plan", "// **x**"))).toBe('```ts const launch = "now"; // **x**');
   expect(code(rewrite("// plan", "# `x`"))).toBe('```ts const launch = "now"; # `x`');
   expect(code(rewrite('const launch = "now"; // plan', "```ts\nlet a;\nlet b;\n```"))).toBe("```ts let a;|let b;");
@@ -246,10 +247,10 @@ test("nothing in code is read as Markdown", () => {
   expect(code({ op: "replace", target: { blocks: ["a10"] }, content: { markdown: "```js\nlet a;\n```" }, force: true })).toBe("```js let a;");
 });
 
-test("a fence that is never closed is told", () => {
+test("[PROSE-16] a fence that is never closed is told", () => {
   expect(done(PLAN, insert({ root: true }, "```ts\na\n\n# b")).notices).toStrictEqual([expect.stringMatching(/^A code fence is never closed/u)]);
 });
 
-test("a link that runs script is text", () => {
+test("[PROSE-16] a link that runs script is text", () => {
   expect(shapes(rewrite("Risks are low.", "[x](javascript:alert)"))).toStrictEqual(planWith(8, 1, "[x](javascript\\:alert)"));
 });

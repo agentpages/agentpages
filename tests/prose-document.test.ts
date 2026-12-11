@@ -9,7 +9,7 @@ const block = (attrs: object): Node => schema.nodes.textblock.create(attrs, sche
 
 const linkTo = (href: unknown): Node => schema.nodes.textblock.create(null, schema.text("a", [schema.mark("link", { href })]));
 
-test("blocks are valid in any order and at any depth", () => {
+test("[PROSE-14] blocks are valid in any order and at any depth", () => {
   fc.assert(
     fc.property(anyDoc, (doc) => {
       expect(() => {
@@ -19,7 +19,7 @@ test("blocks are valid in any order and at any depth", () => {
   );
 });
 
-test("a block that does not say what it is, is a paragraph", () => {
+test("[PROSE-12] a block that does not say what it is, is a paragraph", () => {
   expect({ ...schema.nodes.textblock.create().attrs }).toStrictEqual({ id: null, depth: 0, kind: "paragraph", level: 1, checked: false, start: null, language: "" });
   expect({ ...schema.nodes.pending.create().attrs }).toStrictEqual({ id: null, depth: 0, intent: "" });
 });
@@ -34,7 +34,7 @@ test.each([
   { start: 0 },
   { start: null },
   { language: "ts" },
-])("a block can have %j", (attrs) => {
+])("[PROSE-12] a block can have %j", (attrs) => {
   expect(() => {
     block(attrs).check();
   }).not.toThrow();
@@ -54,31 +54,31 @@ test.each([
   { start: -1 },
   { start: "1" },
   { language: 1 },
-])("a block cannot have %j", (attrs) => {
+])("[PROSE-12] a block cannot have %j", (attrs) => {
   expect(() => {
     block(attrs).check();
   }).toThrow(RangeError);
 });
 
-test.each(["https://a.io", "http://a.io", "HTTPS://a.io", "mailto:a@b.io", "#k3f9a"])("a link can go to %s", (href) => {
+test.each(["https://a.io", "http://a.io", "HTTPS://a.io", "mailto:a@b.io", "#k3f9a"])("[PROSE-12] a link can go to %s", (href) => {
   expect(() => {
     linkTo(href).check();
   }).not.toThrow();
 });
 
-test.each(["javascript:alert(1)", "xhttps://a.io", "//a.io", "a.io", "https://", "https://a b", "https://a\n", " https://a", 1])("a link cannot go to %j", (href) => {
+test.each(["javascript:alert(1)", "xhttps://a.io", "//a.io", "a.io", "https://", "https://a b", "https://a\n", " https://a", 1])("[PROSE-12] a link cannot go to %j", (href) => {
   expect(() => {
     linkTo(href).check();
   }).toThrow(`Not valid: ${String(href)}`);
 });
 
-test("the end of a link is not in it", () => {
+test("[PROSE-12] the end of a link is not in it", () => {
   const doc = schema.node("doc", null, [linkTo("https://a.io")]);
 
   expect(doc.resolve(2).marks()).toStrictEqual([]);
 });
 
-test("the hash is eight digits of everything in a block, but its id", () => {
+test("[PROSE-7] the hash is eight digits of everything in a block, but its id", () => {
   const hash = hashOf([block({ id: "a" })]);
 
   expect(hash).toBe("262eb228");
@@ -93,7 +93,7 @@ test("the hash is eight digits of everything in a block, but its id", () => {
 
 const idsOf = (doc: Node): unknown[] => doc.children.map(({ attrs }): unknown => attrs.id);
 
-test("blocks without an id get one, and of two with the same one the second", () => {
+test("[PROSE-14] blocks without an id get one, and of two with the same one the second", () => {
   const doc = schema.node("doc", null, [block({ id: "same" }), block({}), block({ id: "same" }), block({ id: "own" })]);
   const transform = new Transform(doc);
   repairIds(transform, counting());
@@ -104,7 +104,7 @@ test("blocks without an id get one, and of two with the same one the second", ()
   expect(transform.steps).toHaveLength(2);
 });
 
-test("an id is not given twice", () => {
+test("[PROSE-14] an id is not given twice", () => {
   const taken = docFrom("a");
   const first = withIds(schema.node("doc", null, [schema.nodes.divider.create()]), () => 0);
   const random = [0, 0, 0, 0, 0, 0.999, 0.5, 0.5, 0.5, 0.5, 0.999, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5].values();
@@ -116,6 +116,6 @@ test("an id is not given twice", () => {
   expect(idsOf(withIds(schema.node("doc", null, [block({})]), () => 0.999_999))).toStrictEqual(["z9999"]);
 });
 
-test("the spaces of a text are kept as they are", () => {
+test("[PROSE-12] the spaces of a text are kept as they are", () => {
   expect(schema.nodes.textblock.whitespace).toBe("pre");
 });
