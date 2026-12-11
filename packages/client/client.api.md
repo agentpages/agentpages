@@ -11,7 +11,6 @@ import { Failure } from '@agentpages/protocol';
 import { FileInfo } from '@agentpages/protocol';
 import { FilesListResult } from '@agentpages/protocol';
 import { HostCapability } from '@agentpages/protocol';
-import { indexBetween } from '@agentpages/protocol';
 import { Op } from '@agentpages/protocol';
 import { Paging } from '@agentpages/protocol';
 import { Port } from '@agentpages/protocol';
@@ -118,16 +117,6 @@ export interface Identity {
     get(): Promise<CallResult<Viewer | null>>;
 }
 
-export { indexBetween }
-
-// @public
-export interface Live {
-    at(revision: number): Promise<Outcome<Uint8Array | null>>;
-    follow(to: LiveFollower): Cancel;
-    history(paging: Paging): Promise<Outcome<StateHistoryResult>>;
-    merge(update: Uint8Array): Promise<Outcome<Commit>>;
-}
-
 // @public
 export interface LiveFollower {
     current(current: boolean): void;
@@ -136,13 +125,12 @@ export interface LiveFollower {
 }
 
 // @public
-export type Outcome<T> = {
-    ok: true;
-    value: T;
-} | {
-    ok: false;
-    fault: Fault;
-};
+export interface LiveHandle {
+    at(revision: number): Promise<CallResult<Uint8Array | null>>;
+    follow(to: LiveFollower): Cancel;
+    history(paging: Paging): Promise<CallResult<StateHistoryResult>>;
+    merge(update: Uint8Array): Promise<CallResult<Commit>>;
+}
 
 // @public (undocumented)
 export interface State {
@@ -154,11 +142,11 @@ export interface State {
     // (undocumented)
     get(params: StateGetParams): Promise<CallResult<Document_2 | null>>;
     // (undocumented)
-    list(params: StateListParams): Promise<Outcome<StateListResult>>;
+    list(params: StateListParams): Promise<CallResult<StateListResult>>;
     live(document: {
         collection: string;
         id: string;
-    }): Live;
+    }): LiveHandle;
     watchUnsent(listen: (unsent: number) => void): Cancel;
 }
 

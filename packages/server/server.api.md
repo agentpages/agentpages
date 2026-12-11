@@ -11,8 +11,8 @@ import { HostCapability } from '@agentpages/protocol';
 import { HostRequest } from '@agentpages/protocol';
 import { Issue } from '@agentpages/protocol';
 import { JsonSchema } from '@agentpages/protocol';
+import { LiveModel } from '@agentpages/protocol';
 import { LogRecord } from '@agentpages/protocol';
-import { Model } from '@agentpages/protocol';
 import { PageInfo } from '@agentpages/protocol';
 import { Problem } from '@agentpages/protocol';
 import { Storage as Storage_2 } from '@agentpages/storage';
@@ -104,7 +104,7 @@ export interface Ports {
     limiter: RateLimiter;
     // (undocumented)
     logger: Logger;
-    models: ReadonlyMap<string, Model>;
+    models: ReadonlyMap<string, LiveModel>;
     // (undocumented)
     storage: Storage_2;
 }

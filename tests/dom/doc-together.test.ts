@@ -1,47 +1,13 @@
-import { type DocEditor, mountDocEditor } from "@agentpages/doc";
 import type { DocOp } from "@agentpages/protocol";
-import type { Node } from "prosemirror-model";
+import type { Node, ResolvedPos } from "prosemirror-model";
 import { TextSelection } from "prosemirror-state";
-import { expect, onTestFinished, test } from "vitest";
+import type { EditorView } from "prosemirror-view";
+import { expect, test } from "vitest";
+import { asAgent, type Random, readByAgent, seeded, together, type Typist } from "../support/doc-company.ts";
 import { page, paste, press } from "../support/doc-editor.ts";
-import { docEdit, docRead } from "../support/documents.ts";
-import { isObject } from "../support/json.ts";
-import { type LiveDoc, liveDoc, type Person, type Way } from "../support/live-doc.ts";
-import { call, inTurn } from "../support/store.ts";
-
-/** The bytes of Node, which the Store of the test and its storage both use, in place of those of the DOM. */
-const BYTES: unknown = Object.getPrototypeOf(Buffer);
-
-Object.assign(globalThis, { Uint8Array: BYTES });
-
-type Random = () => number;
-
-/** Numbers that look random and are the same in every run. */
-const seeded = (seed: number): Random => {
-  let state = seed + 1;
-  return () => {
-    state = (state * 48_271) % 2_147_483_647;
-    return state / 2_147_483_647;
-  };
-};
-
-type Typist = Person<DocEditor & { element: HTMLElement }>;
-
-const together = (people: number, random: Random): Promise<LiveDoc<Typist["opened"]>> =>
-  liveDoc({
-    people,
-    random,
-    open: (tools) => {
-      const element = document.createElement("main");
-      document.body.append(element);
-      const editor = mountDocEditor(element, tools);
-      onTestFinished(() => {
-        editor.close();
-        element.remove();
-      });
-      return { ...editor, element };
-    },
-  });
+import { docEdit } from "../support/documents.ts";
+import type { LiveDoc, Way } from "../support/live-doc.ts";
+import { inTurn } from "../support/store.ts";
 
 /** The letters that were typed: each is another one, and none is of an alphabet. */
 const typedIn = (text: string): string[] => Array.from(text).filter((letter) => (letter.codePointAt(0) ?? 0) >= 0x34_00);
@@ -60,10 +26,12 @@ interface Play {
 
 const below = (random: Random, count: number): number => Math.floor(random() * count);
 
+const posOf = (doc: Node, at: number): number => doc.children.slice(0, at).reduce((pos, { nodeSize }) => pos + nodeSize, 0);
+
 const placeCaret = ({ opened: { view } }: Typist, random: Random): void => {
   const { doc } = view.state;
   const at = below(random, Math.min(4, doc.childCount));
-  const start = doc.children.slice(0, at).reduce((pos, { nodeSize }) => pos + nodeSize, 1);
+  const start = posOf(doc, at) + 1;
   const inBlock = [0, doc.child(at).content.size, below(random, doc.child(at).content.size + 1)];
   const pos = start + (inBlock[below(random, 3)] ?? 0);
   view.dispatch(view.state.tr.setSelection(TextSelection.create(doc, pos)));
@@ -109,14 +77,17 @@ const undo = taking((_, { opened }) => {
   press(opened, "Ctrl-z");
 });
 
-const erase = taking(({ random }, person) => {
+/** Puts the caret somewhere, and says where. */
+const caretIn = (person: Typist, random: Random): { view: EditorView; $from: ResolvedPos } => {
   placeCaret(person, random);
   const { view } = person.opened;
-  const { $from } = view.state.selection;
+  return { view, $from: view.state.selection.$from };
+};
+
+const erase = taking(({ random }, person) => {
+  const { view, $from } = caretIn(person, random);
   view.dispatch(view.state.tr.delete($from.pos, Math.min($from.end(), $from.pos + 2)));
 });
-
-const posOf = (doc: Node, at: number): number => doc.children.slice(0, at).reduce((pos, { nodeSize }) => pos + nodeSize, 0);
 
 const moveBlock = ({ random }: Play, { opened: { view } }: Typist): void => {
   const { doc } = view.state;
@@ -125,13 +96,6 @@ const moveBlock = ({ random }: Play, { opened: { view } }: Typist): void => {
   const edit = view.state.tr.delete(start, start + block.nodeSize);
   view.dispatch(edit.insert(posOf(edit.doc, below(random, edit.doc.childCount + 1)), block));
 };
-
-const asAgent = async ({ doc: { target } }: Play, request: [string, Record<string, unknown>]): Promise<string> => {
-  const answer = await call(target, request);
-  return answer.kind === "result" && isObject(answer.result) ? String(answer.result.text) : "";
-};
-
-const readByAgent = (play: Play): Promise<string> => asAgent(play, docRead({ kind: "document" }));
 
 /** What an agent may do, with words nobody wrote yet. */
 const editsOf = (play: Play, blocks: string[]): DocOp[] => {
@@ -148,13 +112,13 @@ const editsOf = (play: Play, blocks: string[]): DocOp[] => {
 
 /** An agent edits what it reads. What it offers to write and does not is as gone as what it takes away. */
 const actAsAgent = async (play: Play): Promise<void> => {
-  const before = await readByAgent(play);
+  const before = await readByAgent(play.doc);
   const ids = [...before.matchAll(/^@(\w+) [0-9a-f]{8}$/gmu)].map(([, id = ""]) => id).filter((id) => id !== "root");
   const earlier = new Set(play.typed);
   const ops = editsOf(play, [ids[below(play.random, ids.length)] ?? "none"]);
-  await asAgent(play, docEdit(5000 + play.typed.size, ops[below(play.random, ops.length)]));
+  await asAgent(play.doc, docEdit(5000 + play.typed.size, ops[below(play.random, ops.length)]));
   const offered = [...play.typed].filter((letter) => !earlier.has(letter));
-  note(play, [new Set([...typedIn(before), ...offered]), new Set(typedIn(await readByAgent(play)))]);
+  note(play, [new Set([...typedIn(before), ...offered]), new Set(typedIn(await readByAgent(play.doc)))]);
 };
 
 const pressing =
@@ -167,9 +131,7 @@ const pressing =
   };
 
 const joining = ({ random }: Play, person: Typist): void => {
-  placeCaret(person, random);
-  const { view } = person.opened;
-  const { $from } = view.state.selection;
+  const { view, $from } = caretIn(person, random);
   view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, $from.start())));
   press(person.opened, "Backspace");
 };
@@ -223,7 +185,7 @@ const storedIn = async ({ doc }: Play): Promise<string[]> => [...new Set(typedIn
 
 const SEEDS = Array.from({ length: 20 }, (_each, seed) => seed * 7919 + 3);
 
-test.each(SEEDS)("[LIVE-3] two people and an agent write one document over a bad network, and everyone has all of it (play %i)", async (seed) => {
+test.each(SEEDS)("[DOC-56] [LIVE-3] two people and an agent write one document over a bad network, and everyone has all of it (play %i)", async (seed) => {
   const play = await played(seed);
   const { people, reported } = play.doc;
   const [pages, stored] = [people.map(pageOf), await storedIn(play)];

@@ -47,14 +47,14 @@ export const writtenAs = (markdown: string): Kept => {
 /** What a person does to the blocks of a document, as an update. They have not seen what comes later. */
 export const doneBy = (document: LiveDocument, change: (fragment: Y.XmlFragment, yjs: Y.Doc) => void): Uint8Array => {
   const yjs = docFrom(proseModel.state(document));
-  const updates: Uint8Array[] = [];
-  yjs.on("update", (update: Uint8Array) => {
-    updates.push(update);
+  const made: { update: Uint8Array } = { update: new Uint8Array() };
+  yjs.once("update", (update: Uint8Array) => {
+    made.update = update;
   });
   yjs.transact(() => {
     change(yjs.getXmlFragment(FRAGMENT), yjs);
   });
-  return Y.mergeUpdates(updates);
+  return made.update;
 };
 
 /** A change that a person's update makes. It is saved. */

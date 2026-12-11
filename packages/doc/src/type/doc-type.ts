@@ -6,7 +6,7 @@ export const docType = (html: string): Omit<TypesPublishParams, "opId" | "baseVe
   typeId: "doc",
   title: "Document",
   description: "Text that people and agents write together: headings, paragraphs, lists, tasks, quotes, code and links.",
-  instructions: "A document is one live text that people may be typing in.",
+  instructions: "Write and change the text of a document with `doc_edit`, and read it with `doc_read`.",
   collections: { [BODY]: { live: PROSE } },
   exports: {},
   content: { html },

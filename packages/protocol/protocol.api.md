@@ -689,21 +689,6 @@ export interface Implementation {
 }
 
 // @public
-export const indexBetween: (bounds: {
-    after?: string;
-    before?: string;
-}, random: () => number) => string;
-
-// @public
-export const indexesBetween: (bounds: {
-    after?: string | undefined;
-    before?: string | undefined;
-}, input: {
-    count: number;
-    random: () => number;
-}) => string[];
-
-// @public
 export interface InitializeParams {
     // (undocumented)
     appCapabilities: Empty;
@@ -913,6 +898,15 @@ export interface LiveEditResult {
 }
 
 // @public
+export interface LiveModel {
+    edit(document: LiveDocument, edit: unknown): LiveVerdict<LiveEdited>;
+    merge(document: LiveDocument, update: Uint8Array): LiveVerdict<LiveChange | null>;
+    read(document: LiveDocument, view: unknown): LiveVerdict<unknown>;
+    restore(document: LiveDocument, earlier: readonly Uint8Array[]): LiveChange | null;
+    state(document: LiveDocument): Uint8Array;
+}
+
+// @public
 export interface LiveReadParams {
     // (undocumented)
     collection: string;
@@ -1041,15 +1035,6 @@ export const METHODS: { readonly [M in MethodName]: MethodInfo<M>; };
 
 // @public
 export interface Methods extends StateMethods, IdentityMethods, FilesMethods, ViewMethods {}
-
-// @public
-export interface Model {
-    edit(document: LiveDocument, edit: unknown): LiveVerdict<LiveEdited>;
-    merge(document: LiveDocument, update: Uint8Array): LiveVerdict<LiveChange | null>;
-    read(document: LiveDocument, view: unknown): LiveVerdict<unknown>;
-    restore(document: LiveDocument, earlier: readonly Uint8Array[]): LiveChange | null;
-    state(document: LiveDocument): Uint8Array;
-}
 
 // @public (undocumented)
 export type Mutates<Params> = Params extends {
@@ -1632,8 +1617,6 @@ export interface StateLimits {
     // (undocumented)
     maxOpsPerCommit: number;
     // (undocumented)
-    maxTreeDepth: number;
-    // (undocumented)
     maxUpdateBytes: number;
     // (undocumented)
     models: string[];
@@ -1804,22 +1787,6 @@ export type ToolsOf<M> = { [K in keyof M & string as ToolNameOf<K>]: M[K] extend
 export const toToolError: (failed: Failure) => ToolError;
 
 // @public (undocumented)
-export const TREE_INDEX_PATTERN: RegExp;
-
-// @public (undocumented)
-export interface TreeNode {
-    // (undocumented)
-    [field: string]: unknown;
-    // (undocumented)
-    index: string;
-    // (undocumented)
-    parent: string | null;
-}
-
-// @public
-export const TreeNodeSchema: Schema<TreeNode>;
-
-// @public (undocumented)
 export interface TypeContent {
     // (undocumented)
     csp?: McpUiCsp;
@@ -1834,7 +1801,6 @@ export interface TypeInfo {
     // (undocumented)
     collections: Record<string, {
         schema: JsonSchema;
-        tree?: true;
     } | {
         live: string;
     }>;

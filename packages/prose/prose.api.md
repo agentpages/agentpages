@@ -5,13 +5,11 @@
 ```ts
 
 import { BODY } from '@agentpages/protocol';
-import { DocContent } from '@agentpages/protocol';
 import { DocOp } from '@agentpages/protocol';
-import { DocTarget } from '@agentpages/protocol';
 import { DocView } from '@agentpages/protocol';
 import { ErrorName } from '@agentpages/protocol';
+import { LiveModel } from '@agentpages/protocol';
 import { MAIN } from '@agentpages/protocol';
-import { Model } from '@agentpages/protocol';
 import { Node as Node_2 } from 'prosemirror-model';
 import { Schema } from 'prosemirror-model';
 import { Transform } from 'prosemirror-transform';
@@ -22,13 +20,7 @@ export type BlockName = "textblock" | "divider" | "pending";
 export { BODY }
 
 // @public
-export type Content = DocContent;
-
-// @public
 export const edit: (doc: Node_2, input: Edits) => EditResult;
-
-// @public
-export type EditOp = DocOp;
 
 // @public (undocumented)
 export type EditResult = {
@@ -36,13 +28,13 @@ export type EditResult = {
     text: string;
     notices: string[];
 } | {
-    refusal: Refusal;
+    refusal: ProseRefusal;
 };
 
 // @public (undocumented)
 export interface Edits {
     // (undocumented)
-    ops: readonly EditOp[];
+    ops: readonly DocOp[];
     random: () => number;
 }
 
@@ -78,23 +70,10 @@ export const parseMarkdown: (markdown: string) => Written;
 export const printMarkdown: (blocks: readonly Node_2[]) => string;
 
 // @public
-export const proseModel: Model;
+export const proseModel: LiveModel;
 
 // @public
-export const read: (doc: Node_2, view: ReadView) => ReadResult;
-
-// @public (undocumented)
-export type ReadResult = {
-    text: string;
-} | {
-    refusal: Refusal;
-};
-
-// @public
-export type ReadView = DocView;
-
-// @public
-export interface Refusal {
+export interface ProseRefusal {
     // (undocumented)
     code: RefusalCode;
     current?: string;
@@ -106,6 +85,16 @@ export interface Refusal {
     message: string;
     opIndex?: number;
 }
+
+// @public
+export const read: (doc: Node_2, view: DocView) => ReadResult;
+
+// @public (undocumented)
+export type ReadResult = {
+    text: string;
+} | {
+    refusal: ProseRefusal;
+};
 
 // @public
 export type RefusalCode = "guard_mismatch" | "find_none" | "block_gone" | "guard_missing" | "find_repeats" | "not_inline" | "blocks_apart" | "overlap";
@@ -122,9 +111,6 @@ export const schema: Schema<BlockName | "doc" | "text", MarkName>;
 export type Side = Extract<DocOp, {
     op: "insert";
 }>["side"];
-
-// @public
-export type Target = DocTarget;
 
 // @public
 export interface Written {

@@ -146,7 +146,7 @@ export const press = (editor: Pick<Editor, "element">, name: string): boolean =>
 };
 
 /** Changes the text at the cursor as a browser does, and lets the editor see it. */
-const typeOne = (editor: Editor, character: string): Promise<void> => {
+const typeOne = (character: string): Promise<void> => {
   const selection = getSelection();
   if (selection === null || selection.anchorNode === null) throw new Error("There is no cursor.");
   const { anchorNode, anchorOffset } = selection;
@@ -162,10 +162,10 @@ const typeOne = (editor: Editor, character: string): Promise<void> => {
 };
 
 /** Types text, one character after another. */
-export const type = async (editor: Editor, text: string): Promise<void> => {
+export const type = async (_editor: Pick<Editor, "element">, text: string): Promise<void> => {
   await Array.from(text).reduce(async (earlier, character) => {
     await earlier;
-    await typeOne(editor, character);
+    await typeOne(character);
     await Promise.resolve();
   }, Promise.resolve());
 };

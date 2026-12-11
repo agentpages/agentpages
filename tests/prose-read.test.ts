@@ -39,7 +39,7 @@ const bare = (text: string): string => text.replaceAll(/^(nth \d+ )?@(\w+) [0-9a
 
 const hash = (...at: number[]): string => hashOf(at.map((one) => PLAN.child(one)));
 
-test("[PROSE-7] the outline has a short line for each block", () => {
+test("[DOC-80] [PROSE-7] the outline has a short line for each block", () => {
   expect(bare(textOf(PLAN, { kind: "outline" }))).toBe(
     [
       "@root",
@@ -119,7 +119,7 @@ test.each<[string, string[]]>([
   ["@a1", ["a1"]],
   [`@a1 ${"0".repeat(8)}`, ["a1"]],
   ["  a1 ", ["a1"]],
-])("[PROSE-7] block %s is read with what it holds, or its section", (id, shown) => {
+])("[DOC-81] [PROSE-7] block %s is read with what it holds, or its section", (id, shown) => {
   const text = textOf(PLAN, { kind: "block", id });
 
   expect([...text.matchAll(/^@(\w+)/gmu)].map((match) => match[1])).toStrictEqual(shown);
