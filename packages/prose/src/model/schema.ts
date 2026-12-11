@@ -1,7 +1,7 @@
-import { DOC_ALIGNS, DOC_COLORS, DOC_FONTS, DOC_KINDS, DOC_WIDTHS, type DocKind } from "@agentpages/protocol";
+import { DOC_ALIGNS, ID_PATTERN, DOC_COLORS, DOC_FONTS, DOC_KINDS, DOC_WIDTHS, type DocKind } from "@agentpages/protocol";
 import { type AttributeSpec, Schema } from "prosemirror-model";
 
-export type BlockName = "textblock" | "divider" | "contents" | "pending" | "table";
+export type BlockName = "textblock" | "divider" | "contents" | "pending" | "table" | "picture";
 
 /** What a table is made of. */
 export type TablePart = "row" | "cell";
@@ -57,6 +57,17 @@ const isWidth = (value: unknown): boolean => isCount(value) && Number(value) >= 
 
 const isSpan = (value: unknown): boolean => isCount(value) && Number(value) > 0;
 
+/** How Markdown and a link name a file of the page, before its id. */
+export const FILE = "file:";
+
+const PICTURE: Record<string, AttributeSpec> = {
+  file: valid((value) => typeof value === "string" && ID_PATTERN.test(value)),
+  alt: { default: "", validate: "string" },
+  caption: { default: "", validate: "string" },
+  width: { default: null, ...valid((value) => value === null || isWidth(value)) },
+  align: oneOf(null, ...DOC_ALIGNS),
+};
+
 const CELL: Record<string, AttributeSpec> = {
   column: ID,
   colspan: { default: 1, ...valid(isSpan) },
@@ -79,7 +90,8 @@ const LOOKS: Record<string, AttributeSpec> = {
  * check item, `start` of the first item of a numbered list, `language` of code. A line break is a newline in the
  * text. What is in a line but is no word is one letter with a mark, so that it merges as letters do. An attribute that
  * can be null is null by default. A table has rows of cells of texts, any number of each. Every cell says which column it
- * is in, so that a row and a column that two people add at once can be told to lack a cell.
+ * is in, so that a row and a column that two people add at once can be told to lack a cell. A picture shows a file of
+ * the page, with words that say what it shows.
  */
 export const schema: Schema<BlockName | TablePart | "doc" | "text", MarkName> = new Schema({
   nodes: {
@@ -88,6 +100,7 @@ export const schema: Schema<BlockName | TablePart | "doc" | "text", MarkName> = 
     divider: { group: "block", attrs: PLACE },
     contents: { group: "block", attrs: PLACE },
     pending: { group: "block", attrs: { ...PLACE, intent: { default: "", validate: "string" } } },
+    picture: { group: "block", attrs: { ...PLACE, ...PICTURE } },
     table: { group: "block", content: "row*", attrs: { ...PLACE, header: oneOf(true, false) } },
     row: { content: "cell*", attrs: { id: ID } },
     cell: { content: "textblock*", attrs: CELL },

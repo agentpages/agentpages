@@ -1,8 +1,8 @@
-import type { BlockContent, FootnoteDefinition, Heading, Link, ListItem, Nodes, Paragraph, Parents, PhrasingContent } from "mdast";
+import type { BlockContent, FootnoteDefinition, Heading, Image, Link, ListItem, Nodes, Paragraph, Parents, PhrasingContent } from "mdast";
 import { defaultHandlers, type Info, type State } from "mdast-util-to-markdown";
 import { Fragment, type Node } from "prosemirror-model";
 import { depthOf, idOf, isFootnote, isHolder, isKind, isTable, lettersOf, runOf, withAttrs } from "../model/places.js";
-import { schema } from "../model/schema.js";
+import { FILE, schema } from "../model/schema.js";
 import { oneLine } from "../model/text.js";
 import { print, type Printer } from "./dialect.js";
 import { parseMarkdown, type Written } from "./parse.js";
@@ -101,10 +101,16 @@ const headingOf = (node: Node): Heading[] => {
 /** Text between brackets, which is not read as Markdown. */
 const labelOf = (text: string): PhrasingContent[] => [{ type: "html", value: text.replaceAll("[", "(").replaceAll("]", ")").replaceAll("\\", "/") }];
 
+const pictureOf = ({ attrs }: Node): Paragraph => {
+  const caption = String(attrs.caption);
+  return { type: "paragraph", children: [{ type: "image", url: `${FILE}${String(attrs.file)}`, alt: String(attrs.alt), title: caption === "" ? null : caption }] };
+};
+
 const blockOf = (node: Node): BlockContent[] => {
   if (node.type === schema.nodes.divider) return [{ type: "thematicBreak" }];
   if (node.type === schema.nodes.contents) return [{ type: "leafDirective", name: "toc", children: [] }];
   if (node.type === schema.nodes.pending) return [{ type: "leafDirective", name: "pending", children: labelOf(oneLine(String(node.attrs.intent))) }];
+  if (node.type === schema.nodes.picture) return [pictureOf(node)];
   if (isTable(node)) return [{ type: "html", value: tableLines(node, (text) => print({ type: "paragraph", children: spansIn(text) }, PRINTERS)) }];
   if (isKind(node, "code")) return [codeOf(node)];
   return isKind(node, "heading") ? headingOf(node) : paragraphsOf(spansIn(node));
@@ -135,7 +141,13 @@ const isSame = (one: Written, other: Written): boolean =>
 /** An address is a link even when it is not written as one. */
 const plainLink = (...all: [Link, ...Around]): string => defaultHandlers.link(...all).replace(/\[(.*)\]\((?:mailto\\:)?\1\)/u, "$1");
 
-const AS_IT_IS: Record<string, Printer> = { text: ({ value }) => String(value), link: plainLink };
+/** A picture, with only what would end its parts escaped. */
+const imagePrinted = ({ alt, url, title }: Image): string => {
+  const caption = title === null || title === undefined || title === "" ? "" : ` "${title.replaceAll(/["\\]/gu, String.raw`\$&`)}"`;
+  return `![${(alt ?? "").replaceAll(/[[\]\\]/gu, String.raw`\$&`)}](${url}${caption})`;
+};
+
+const AS_IT_IS: Record<string, Printer> = { text: ({ value }) => String(value), link: plainLink, image: imagePrinted };
 
 /** Escapes only what would not be read back as it is. */
 const plainest =
@@ -147,6 +159,7 @@ const plainest =
   };
 
 const PRINTERS: Record<string, Printer> = {
+  image: imagePrinted,
   paragraph: plainest(defaultHandlers.paragraph),
   heading: plainest(defaultHandlers.heading),
 };

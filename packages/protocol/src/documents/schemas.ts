@@ -70,10 +70,15 @@ const cellAttrs = {
   rowspan: v.exactOptional(CountSchema),
 };
 
+const pictureAttrs = {
+  alt: v.exactOptional(described(v.string(), "Of a picture: what it shows, for those who cannot see it.")),
+  caption: v.exactOptional(described(v.string(), "Of a picture: the words under it.")),
+};
+
 const look = {
   font: v.exactOptional(described(v.picklist(DOC_FONTS), "Of the document, like `headingFont` and `width`: its target is `root`.")),
   headingFont: v.exactOptional(v.picklist(DOC_FONTS)),
-  width: v.exactOptional(described(v.union([v.picklist(DOC_WIDTHS), CountSchema]), "Or of a column, in pixels.")),
+  width: v.exactOptional(described(v.union([v.picklist(DOC_WIDTHS), CountSchema]), "Or of a column or a picture, in pixels.")),
 };
 
 const styles = {
@@ -92,7 +97,7 @@ const OpSchema: Raw<DocOp> = v.variant("op", [
   closed({ op: v.literal("replace"), target: TargetSchema, content: ContentSchema, ...guard }),
   closed({ op: v.literal("delete"), target: TargetSchema, ...guard }),
   closed({ op: v.literal("move"), target: BlocksSchema, at: TargetSchema, side: SideSchema }),
-  closed({ op: v.literal("set"), target: TargetSchema, ...attrs, ...cellAttrs, ...look }),
+  closed({ op: v.literal("set"), target: TargetSchema, ...attrs, ...cellAttrs, ...pictureAttrs, ...look }),
   closed({ op: v.literal("format"), target: TargetSchema, ...styles }),
   closed({ op: v.literal("split"), target: QuoteSchema }),
   closed({ op: v.literal("join"), target: BlocksSchema }),

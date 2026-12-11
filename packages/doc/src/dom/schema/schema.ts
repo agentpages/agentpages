@@ -43,11 +43,19 @@ const textOf = (block: Node): DOMOutputSpec => {
   return tag === undefined ? itemOf(block) : [tag, attrs, 0];
 };
 
+/** A picture as another editor reads it back: the file it shows is its `data-file`. */
+const pictureOf = (block: Node): DOMOutputSpec => {
+  const { file, alt, caption, width } = attrsOf(block);
+  const style = width === null ? {} : { style: `width: ${String(width)}px` };
+  return ["figure", { ...placeOf(block), ...style, "data-kind": "picture", "data-file": file, "data-alt": alt }, ["figcaption", String(caption)]];
+};
+
 const SHOWN: Record<Exclude<BlockName, "table">, Pick<NodeSpec, "toDOM" | "defining">> = {
   textblock: { defining: true, toDOM: textOf },
   divider: { toDOM: (block) => ["hr", placeOf(block)] },
   contents: { toDOM: (block) => ["nav", { ...placeOf(block), "data-kind": "contents", "aria-label": "Table of contents" }] },
   pending: { toDOM: (block) => ["div", { ...placeOf(block), "data-kind": "pending", "data-intent": attrsOf(block).intent }, String(block.attrs.intent)] },
+  picture: { toDOM: pictureOf },
 };
 
 const NODES: Record<BlockName | TablePart | "doc" | "text", NodeSpec> = {
@@ -56,6 +64,7 @@ const NODES: Record<BlockName | TablePart | "doc" | "text", NodeSpec> = {
   divider: { ...base.nodes.divider.spec, ...SHOWN.divider },
   contents: { ...base.nodes.contents.spec, ...SHOWN.contents },
   pending: { ...base.nodes.pending.spec, ...SHOWN.pending },
+  picture: { ...base.nodes.picture.spec, ...SHOWN.picture },
   table: { ...base.nodes.table.spec, ...TABLE_SHOWN.table },
   row: { ...base.nodes.row.spec, ...TABLE_SHOWN.row },
   cell: { ...base.nodes.cell.spec, ...TABLE_SHOWN.cell },

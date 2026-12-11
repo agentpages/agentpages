@@ -589,6 +589,8 @@ type DocAttrs = {
 
 type DocCellAttrs = { color?: DocColor | false; header?: boolean; colspan?: number; rowspan?: number };
 
+type DocPictureAttrs = { alt?: string; caption?: string };
+
 type DocLook = { font?: DocFont; headingFont?: DocFont; width?: "normal" | "wide" | number };
 
 type DocStyles = {
@@ -607,7 +609,7 @@ type DocOp =
   | { op: "replace"; target: DocTarget; content: DocContent } & DocGuard
   | { op: "delete"; target: DocTarget } & DocGuard
   | { op: "move"; target: DocBlocks; at: DocTarget; side: DocSide }
-  | { op: "set"; target: DocTarget } & DocAttrs & DocCellAttrs & DocLook
+  | { op: "set"; target: DocTarget } & DocAttrs & DocCellAttrs & DocPictureAttrs & DocLook
   | { op: "format"; target: DocTarget } & DocStyles
   | { op: "split"; target: DocQuote }
   | { op: "join"; target: DocBlocks };
@@ -629,7 +631,11 @@ type DocView =
 - An edit is one commit of all its ops or none. Every target is the one in the document as it was before the first op. `[PROSE-5]`
 - `find` is words of one block. `nth`, from 1, says which when they are there more than once, and `within` names a block to look in. `blocks` is ids of blocks, and `root` is the whole document. `[PROSE-6]`
 - The `text` of an edit has a line for each block that it made or changed, `@<id> <hash> <start>`, and `@gone <id>` for each it removed. A line `@<id> <hash>` comes before each block that is read. `[PROSE-7]`
-- Markdown is CommonMark with tasks, strikethrough and footnotes. `<u>`, `<mark color="green">` and `<font color="red">` style words, `<details>` with a `<summary>` is a toggle, `::toc` is a table of contents, and a pipe table is a table. What a document does not hold, such as a picture, becomes plain text, and a notice names it. `[PROSE-16]`
+- Markdown is CommonMark with tasks, strikethrough and footnotes. `<u>`, `<mark color="green">` and `<font color="red">` style words, `<details>` with a `<summary>` is a toggle, `::toc` is a table of contents, and a pipe table is a table. What a document does not hold, such as a picture from outside the page, becomes plain text, and a notice names it. `[PROSE-16]`
+- A paragraph that is only `![alt](file:<id> "caption")` is a picture of the file `<id>` of the page. `set` gives a picture `alt`, `caption`, `width` in pixels and `align`, and its line has `width` and `align`. `[PROSE-26]`
+- Code in the languages `chart`, `svg`, `csv`, `latex`, `mermaid` and `markdown` is a visual, which an editor shows drawn. An edit that makes or changes a visual that would not be drawn, or a picture without `alt`, is refused with the code `visual_invalid`, and its message says what is wrong and where. `[PROSE-27]`
+- A `chart` is a JSON object, then an empty line and its rows: comma-separated, a header first. The object has `mark` (`bar`, `line`, `area` or `point`), `x`, the column along the bottom, and `y`, the columns of numbers, and may have `title`, `stacked`, `range` (the lowest and highest number shown) and `file`, a CSV file of the page that holds the rows in their place. `[PROSE-28]`
+- An `svg` is one `<svg>` element of the elements and attributes that `@agentpages/prose` exports as `SVG_ELEMENTS` and `SVG_ATTRIBUTES`. An `href`, and a `url()` in any attribute, leads only to an `#id` in it. A `<text>` with an `id` that holds only words is a label. `[PROSE-29]`
 - A table is read as a pipe table. A table without a header row has an empty one. A place that a merged cell takes is empty, and `<br>` ends a line of a cell, which holds paragraphs and lists. Before the table, its line has what a pipe table cannot say, in the words of `set`, as in `(col 2: width=120) (row 3 col 1: colspan=2, color=green)`. `[PROSE-23]`
 - `blocks` with the id of a table and `row`, `col` or both names a row, a column or a cell, counted from 1 and the header row first. A place that a merged cell takes names that cell. Rows and columns are inserted `before` or `after` one, as lines of a pipe table or plain lines, a line for each row; inserted at the `start` or `end` of a table they are rows, and of a cell they are words in it. A replace or delete of cells, rows or columns takes the hash of the table as `ifHash`, unless a cell is empty. `set` gives cells `align` and `color`, the columns of cells `width` in pixels, a table `header`, and a cell `colspan` and `rowspan`: more than 1 merges, and the words of all are in it, and 1 splits. `[PROSE-24]`
 - An insert goes `before` or `after` what its target names, or to the `start` or `end` inside it: the end of a heading is the end of its section, and that of an item or a quote the end of what it holds. `[PROSE-17]`
@@ -655,6 +661,7 @@ type DocView =
 | `wrong_target` | `InvalidParams` | What the op does cannot be done to its target. |
 | `bad_link` | `InvalidParams` | A link cannot have that address. |
 | `cell_none` | `Conflict` | The table has no such row or column. The message says how many it has. |
+| `visual_invalid` | `InvalidParams` | A visual would not be drawn. |
 
 ## 6. Types
 
@@ -717,6 +724,7 @@ interface TypeContent {
 | `textblock` | `kind` (`paragraph`, `heading`, `bullet`, `ordered`, `check`, `toggle`, `quote`, `code` or `footnote`), `level`, `checked`, `start`, `language`, `align` |
 | `divider`, `contents` | none |
 | `pending` | `intent`, what is to be written there |
+| `picture` | `file`, the id of a file of the page; `alt`, `caption`, `width`, `align` |
 | `table` | `header`, whether its first row is one |
 | `row` | `id`, and no `depth` |
 | `cell` | `column`, its id among the columns of its table; `colspan`, `rowspan`, `align` (`center`, `right`), `color`, `width`; no `id` or `depth` |

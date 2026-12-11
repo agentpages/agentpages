@@ -1,0 +1,90 @@
+import { expect, test } from "vitest";
+import type { Node } from "prosemirror-model";
+import type { DocOp } from "@agentpages/protocol";
+import { chartOf, drawingOf, labelsOf, printMarkdown } from "@agentpages/prose";
+import { docFrom, done, idsIn, refused, textOf } from "./support/prose.ts";
+
+const markdownOf = (doc: Node): string => textOf(doc, { kind: "document" }).split("\n").filter((line) => !line.startsWith("@")).join("\n");
+
+const writing = (markdown: string): DocOp => ({ op: "insert", at: { root: true }, side: "end", content: { markdown } });
+
+const written = (markdown: string): Node => done(docFrom(""), writing(markdown)).doc;
+
+const fence = (language: string, source: string): string => `\`\`\`${language}\n${source}\n\`\`\``;
+
+const errorsOf = (svg: string): string[] => {
+  const read = drawingOf(svg);
+  return "errors" in read ? read.errors : [];
+};
+
+const labelsIn = (svg: string): string[][] => {
+  const read = drawingOf(svg);
+  return "ok" in read ? labelsOf(read.ok).map(({ id, text }) => [id, text]) : [];
+};
+
+const CHART = fence("chart", '{"mark": "bar", "x": "Quarter", "y": ["Revenue", "Cost"]}\n\nQuarter,Revenue,Cost\nQ1,10,8\nQ2,12,9');
+
+const DRAWING = fence("svg", '<svg viewBox="0 0 100 40"><rect width="100" height="40" fill="none" stroke="currentColor"/><text id="title" x="10" y="25">Start</text></svg>');
+
+test("[DOC-40] [DOC-41] [DOC-42] [DOC-43] [DOC-44] an agent writes code, a formula, a diagram, a grid and a Markdown exhibit, and reads them back as it wrote them", () => {
+  const markdown = [
+    fence("ts", "const a = 1;"),
+    fence("latex", String.raw`\int_0^1 x^2 \, dx = \frac{1}{3}`),
+    fence("mermaid", "flowchart LR\n  A --> B"),
+    fence("csv", "name,count\napples,3"),
+    fence("markdown", "# Title\n\n- an item"),
+  ].join("\n\n");
+
+  expect(printMarkdown(written(markdown).children)).toBe(markdown);
+});
+
+test("[DOC-51] [PROSE-27] an agent's broken visual is refused with exact errors, and nothing is saved", () => {
+  const doc = written("text");
+
+  expect(refused(doc, writing(fence("latex", String.raw`\frac{1}{2`)))).toMatchObject({ code: "visual_invalid", message: expect.stringContaining("1 { is never closed.") as unknown });
+  expect(refused(doc, writing(fence("csv", "a,b\n1")))).toMatchObject({ message: expect.stringContaining("Line 2 has 1 values, the first 2.") as unknown });
+  expect(refused(doc, writing(fence("mermaid", "A --> B")))).toMatchObject({ message: expect.stringContaining("names no kind of diagram") as unknown });
+  expect(refused(doc, writing(fence("chart", '{"mark": "pie", "x": "a", "y": ["b"]}\n\na,b\nx,1')))).toMatchObject({ message: expect.stringContaining('`mark` is "pie": it is one of bar, line, area, point.') as unknown });
+  expect(refused(doc, writing(fence("chart", '{"mark": "bar", "x": "a", "y": ["b"]}\n\na,b\nx,ten')))).toMatchObject({ message: expect.stringContaining('Row 1, `b`: "ten" is no number.') as unknown });
+  expect(refused(doc, writing(fence("svg", '<svg>\n  <script>alert(1)</script>\n</svg>')))).toMatchObject({ message: expect.stringContaining("At line 2, column 3: <script> is no element a drawing may have.") as unknown });
+});
+
+test("[DOC-49] [PROSE-29] a drawing has only what the allow-list has: no script, no foreignObject, no outside references", () => {
+  expect(errorsOf('<svg><foreignObject><div>hi</div></foreignObject></svg>')[0]).toContain("<foreignObject> is no element");
+  expect(errorsOf('<svg><rect onclick="x()"/></svg>')[0]).toContain("onclick= is not allowed");
+  expect(errorsOf('<svg><use href="https://example.com/a.svg#x"/></svg>')[0]).toContain("leads outside the drawing");
+  expect(errorsOf('<svg><rect fill="url(https://example.com/x)"/></svg>')[0]).toContain("leads outside the drawing");
+  expect(errorsOf('<svg><rect style="fill:red"/></svg>')[0]).toContain("style= is not allowed");
+  expect(errorsOf("<!DOCTYPE svg><svg/>")[0]).toContain("Only elements are allowed here");
+  expect(errorsOf('<svg><defs><linearGradient id="g"/></defs><rect fill="url(#g)"/><use href="#g"/></svg>')).toStrictEqual([]);
+});
+
+test("[DOC-47] [DOC-48] [PROSE-28] an agent writes a chart of rows and changes one number, and the chart follows", () => {
+  const doc = written(CHART);
+  const changed = done(doc, { op: "replace", target: { find: "12", within: String(idsIn(doc)[0]) }, content: { text: "14" } }).doc;
+  const chart = chartOf(changed.child(0).textContent);
+
+  expect(chart).toMatchObject({ ok: { spec: { mark: "bar", x: "Quarter", y: ["Revenue", "Cost"] }, header: ["Quarter", "Revenue", "Cost"], rows: [["Q1", 10, 8], ["Q2", 14, 9]] } });
+});
+
+test("[DOC-47] a chart may take its rows from a CSV file of the page", () => {
+  expect(chartOf('{"mark": "line", "x": "Month", "y": ["Sales"], "file": "sales-csv"}')).toMatchObject({ ok: { spec: { file: "sales-csv" }, rows: [] } });
+});
+
+test("[DOC-49] [DOC-50] an agent draws with vector shapes and changes one label by name", () => {
+  const doc = written(DRAWING);
+  const relabelled = done(doc, { op: "replace", target: { find: "Start", within: String(idsIn(doc)[0]) }, content: { text: "Begin &amp; go" } }).doc;
+
+  expect(labelsIn(relabelled.child(0).textContent)).toStrictEqual([["title", "Begin & go"]]);
+});
+
+test("[DOC-45] [DOC-53] [PROSE-26] an agent places a picture with alt text and a caption, then sizes and aligns it", () => {
+  const doc = written('![A bar chart of sales](file:sales-png "Sales by month")');
+  const [id = ""] = idsIn(doc);
+  const sized = done(doc, { op: "set", target: { blocks: [id] }, width: 480, align: "center", caption: "Sales, 2026" }).doc;
+
+  expect(markdownOf(doc)).toBe('![A bar chart of sales](file:sales-png "Sales by month")');
+  expect(textOf(sized, { kind: "block", id })).toMatch(/^@\w+ [0-9a-f]{8} align=center width=480\n!\[A bar chart of sales\]\(file:sales-png "Sales, 2026"\)$/u);
+  expect(refused(doc, writing("![](file:other-png)"))).toMatchObject({ code: "visual_invalid", message: expect.stringContaining("A picture needs words") as unknown });
+  expect(refused(doc, { op: "set", target: { blocks: [id] }, level: 2 })).toMatchObject({ code: "wrong_target" });
+});
