@@ -145,3 +145,14 @@ test("[DOC-26] a slash makes a table", async () => {
 
   expect(await readBack(editor)).toBe("| h |  |  |\n|---|---|---|\n|  |  |  |\n|  |  |  |");
 });
+
+test("[DOC-34] a person makes a list in a cell as anywhere else, and an agent reads it there", async () => {
+  const editor = editingTable();
+  caretAfter(editor, "d");
+  press(editor, "Enter");
+  await type(editor, "- one");
+  press(editor, "Enter");
+  await type(editor, "two");
+
+  expect(await readBack(editor)).toBe("| a | b |\n|---|---|\n| c | d<br>- one<br>- two |");
+});

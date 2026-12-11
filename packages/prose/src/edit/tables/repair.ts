@@ -1,7 +1,7 @@
 import { Fragment, type Node, Slice } from "prosemirror-model";
-import { ReplaceStep, type Transform } from "prosemirror-transform";
+import { ReplaceStep, Transform } from "prosemirror-transform";
 import { type Random, repairIds } from "../../model/ids.js";
-import { type Block, blocksOf, endOf, isTable } from "../../model/places.js";
+import { type Block, blocksOf, endOf, isTable, lettersOf, textblock } from "../../model/places.js";
 import { columned, squared } from "../../model/tables/square.js";
 import { textsOf } from "../../model/tables/shape.js";
 import { between, withAttrsSet } from "./between.js";
@@ -49,4 +49,14 @@ export const namedCells = (edit: Transform, random: Random): void => {
       changedTo(edit, { table, now });
     }
   }
+};
+
+/** What a document becomes after a merge: first every block with an id of its own, and then with lost texts at its end and its tables whole. */
+export const mendedAfterMerge = (doc: Node, { lost, before, random }: Repairing & { lost: readonly string[] }): { named: Node; now: Node } => {
+  const named = new Transform(doc);
+  repairIds(named, random);
+  const edit = new Transform(named.doc);
+  edit.insert(doc.content.size, lost.map((text) => textblock({}, lettersOf(text, []))));
+  repaired(edit, { ...(before === undefined ? {} : { before }), random });
+  return { named: named.doc, now: edit.doc };
 };

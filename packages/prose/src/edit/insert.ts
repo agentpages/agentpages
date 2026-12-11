@@ -6,9 +6,8 @@ import { FOOTNOTE_LETTER } from "../model/schema.js";
 import { changeOf, type OpChange, partsOf, withNotes } from "./change.js";
 import { blocksFrom, textNotices } from "./content.js";
 import { deeper } from "./identity.js";
-import { fitting } from "./tables/content.js";
 import { typed } from "./letters.js";
-import { type Anchor, anchorOf, lineSpot, spotOf } from "./spots.js";
+import { type Anchor, anchorOf, contentAt, lineSpot, spotOf } from "./spots.js";
 
 type Insert = Extract<DocOp, { op: "insert" }>;
 
@@ -26,7 +25,7 @@ const blocksInserted = (doc: Node, { op, written }: { op: Insert; written: Writt
   const pos = anchor === undefined || numbers === undefined ? undefined : lineSpot(anchor, op.side);
   const spot = spotOf(doc, op);
   const at = pos ?? spot.pos;
-  const content = pos === undefined ? Fragment.from(deeper(spot.isInCell ? fitting(text) : text, spot.depth)) : numbers;
+  const content = pos === undefined ? Fragment.from(deeper(contentAt(spot, text), spot.depth)) : numbers;
   return withNotes(changeOf({ from: at, to: at, content: Fragment.from(content) }, written.notices), { doc, notes });
 };
 

@@ -1,11 +1,12 @@
-import type { DocTarget } from "@agentpages/protocol";
+import type { DocGuard, DocTarget } from "@agentpages/protocol";
 import { Fragment, type Node } from "prosemirror-model";
 import { blockNamed } from "../../model/named.js";
 import { type Block, blocksOf, endOf, idOf, isTable } from "../../model/places.js";
 import { Refused } from "../../model/refusal.js";
 import { type Area, type Lines, slotsIn } from "../../model/tables/shape.js";
-import { type Grid, gridOf, MOST_CELLS, type Slot, tableOf } from "../../model/tables/grid.js";
+import { type Grid, gridOf, isBlankCell, MOST_CELLS, type Slot, tableOf } from "../../model/tables/grid.js";
 import { changeOf, type OpChange } from "../change.js";
+import { guardedBlocks } from "../guard.js";
 import { between, withAttrsSet } from "./between.js";
 
 /** A table, and a row, a column or a cell of it, from 1. */
@@ -85,4 +86,14 @@ export const tableChange = ({ table }: Pick<Cells, "table">, { grid, attrs = {} 
       withAttrsSet(edit, difference.attrs);
     },
   };
+};
+
+/** Cells that are one. */
+export const isCell = (cells: Cells): cells is Cells & { cell: Slot } => cells.cell !== undefined;
+
+/** The cells that an op may change: what is in a table is guarded by the hash of the table, and what is empty is not. */
+export const guarded = (doc: Node, { cells, guard }: { cells: TableCells; guard: DocGuard }): Cells => {
+  const named = cellsNamed(doc, cells);
+  if (!isCell(named) || !isBlankCell(named.cell.node)) guardedBlocks(doc, { ids: [cells.table], guard });
+  return named;
 };

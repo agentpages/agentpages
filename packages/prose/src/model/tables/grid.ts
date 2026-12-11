@@ -1,5 +1,5 @@
 import { type Attrs, Fragment, type Node, type Schema } from "prosemirror-model";
-import { isBlank, withAttrs } from "../places.js";
+import { type Block, blocksIn, isBlank, isTable, withAttrs } from "../places.js";
 
 /** A row and a column, from 0. */
 export interface GridPlace {
@@ -87,8 +87,8 @@ export const isBlankCell = (cell: Node): boolean => cell.children.every(isBlank)
 const likenessIn = ({ slots }: Grid): ((col: number) => Attrs) => {
   const byCol = new Map(slots.filter(({ colspan }) => colspan === 1).toReversed().map(({ col, node }) => [col, node.attrs]));
   return (col) => {
-    const { column = null, align = null, width = null } = byCol.get(col) ?? {};
-    return { column, align, width };
+    const attrs: Attrs = byCol.get(col) ?? {};
+    return Object.fromEntries(["column", "align", "width"].map((name): [string, unknown] => [name, attrs[name] ?? null]));
   };
 };
 
@@ -97,7 +97,7 @@ export const filled = (grid: Grid): Grid => {
   const taken = new Taken(grid.slots);
   const likeness = likenessIn(grid);
   const free = grid.rows.flatMap((_, row) => upTo(grid.width).map((col) => ({ row, col }))).filter((place) => !taken.has(place));
-  return { ...grid, slots: [...grid.slots, ...free.map((place) => ({ ...place, node: blankCell(grid.schema, likeness(place.col)), rowspan: 1, colspan: 1 }))] };
+  return { ...grid, slots: [...grid.slots, ...free.map((place) => Object.assign(place, { node: blankCell(grid.schema, likeness(place.col)), rowspan: 1, colspan: 1 }))] };
 };
 
 const spanned = ({ node, rowspan, colspan }: Slot): Node =>
@@ -112,3 +112,17 @@ export const rowsOf = ({ rows, slots }: Grid): Node[] => {
 
 /** A table laid out as a grid is. */
 export const tableOf = (table: Node, grid: Grid): Node => table.copy(Fragment.from(rowsOf(grid)));
+
+/** The texts of a cell. */
+export const textsIn = (table: Block, { node, row, col, at = 0 }: Slot): Block[] =>
+  blocksIn(node, table.pos + at + 2).map((block) => Object.assign(block, { cell: { table, row, col } }));
+
+/** Blocks, with the texts of a table in place of it. */
+export const textsAmong = (blocks: readonly Block[]): Block[] =>
+  blocks.flatMap((block) => (isTable(block.node) ? gridOf(block.node).slots.flatMap((slot) => textsIn(block, slot)) : [block]));
+
+/** The blocks that some texts are in or are, each once. */
+export const outermost = (blocks: readonly Block[]): Block[] => {
+  const all = new Map(blocks.map((block) => block.cell?.table ?? block).map((block) => [block.pos, block]));
+  return [...all.values()];
+};

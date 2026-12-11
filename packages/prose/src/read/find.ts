@@ -1,6 +1,6 @@
 import { parseMarkdown } from "../markdown/parse.js";
 import { type Block, isKind } from "../model/places.js";
-import { textsAmong } from "../model/tables/cells.js";
+import { textsAmong } from "../model/tables/grid.js";
 import { FOOTNOTE_LETTER, schema } from "../model/schema.js";
 
 /** Some letters of a text. */

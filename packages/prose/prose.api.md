@@ -4,6 +4,7 @@
 
 ```ts
 
+import { Attrs } from 'prosemirror-model';
 import { BODY } from '@agentpages/protocol';
 import { DocKind } from '@agentpages/protocol';
 import { DocOp } from '@agentpages/protocol';
@@ -15,8 +16,20 @@ import { Node as Node_2 } from 'prosemirror-model';
 import { Schema } from 'prosemirror-model';
 import { Transform } from 'prosemirror-transform';
 
+// @public
+export type Area = Omit<Slot, "node" | "at">;
+
+// @public
+export const areaOf: (grid: Grid, slots: readonly Area[]) => Area;
+
 // @public (undocumented)
-export type BlockName = "textblock" | "divider" | "contents" | "pending";
+export type Axis = "row" | "col";
+
+// @public (undocumented)
+export const blankCell: (schema: Schema, attrs?: Attrs) => Node_2;
+
+// @public (undocumented)
+export type BlockName = "textblock" | "divider" | "contents" | "pending" | "table";
 
 // Warning: (ae-forgotten-export) The symbol "Block" needs to be exported by the entry point index.d.ts
 //
@@ -24,6 +37,9 @@ export type BlockName = "textblock" | "divider" | "contents" | "pending";
 export const blocksOf: (doc: Node_2) => Block[];
 
 export { BODY }
+
+// @public
+export const COLUMN_WIDTHS: readonly [40, 1200];
 
 // @public
 export const edit: (doc: Node_2, input: Edits) => EditResult;
@@ -59,13 +75,48 @@ export const FRAGMENT = "prose";
 export const freshId: (taken: ReadonlySet<unknown>, random: Random) => string;
 
 // @public
+export interface Grid {
+    // (undocumented)
+    rows: readonly Node_2[];
+    schema: Schema;
+    // (undocumented)
+    slots: readonly Slot[];
+    // (undocumented)
+    width: number;
+}
+
+// @public
+export const gridOf: (table: Node_2) => Grid;
+
+// @public
+export interface GridPlace {
+    // (undocumented)
+    col: number;
+    // (undocumented)
+    row: number;
+}
+
+// @public
 export const hashOf: (nodes: readonly Node_2[]) => string;
+
+// @public (undocumented)
+export const isBlankCell: (cell: Node_2) => boolean;
 
 // @public (undocumented)
 export type Kind = DocKind | "footnote";
 
 // @public
 export const KINDS: readonly Kind[];
+
+// @public
+export interface Lines {
+    // (undocumented)
+    at: number;
+    // (undocumented)
+    axis: Axis;
+    // (undocumented)
+    count: number;
+}
 
 // @public
 export const LINK_PATTERN: RegExp;
@@ -77,6 +128,15 @@ export { MAIN }
 
 // @public (undocumented)
 export type MarkName = "link" | "underline" | "highlight" | "color" | "bold" | "italic" | "strike" | "code" | "footnote";
+
+// @public
+export const merged: (grid: Grid, area: Area) => Grid;
+
+// @public
+export const MOST_CELLS = 1e4;
+
+// @public
+export const namedCells: (edit: Transform, random: Random) => void;
 
 // @public
 export const parseMarkdown: (markdown: string) => Written;
@@ -112,13 +172,45 @@ export type ReadResult = {
 };
 
 // @public
-export type RefusalCode = "guard_mismatch" | "find_none" | "block_gone" | "guard_missing" | "find_repeats" | "not_inline" | "blocks_apart" | "overlap" | "wrong_target" | "bad_link";
+export type RefusalCode = "guard_mismatch" | "find_none" | "block_gone" | "guard_missing" | "find_repeats" | "not_inline" | "blocks_apart" | "overlap" | "wrong_target" | "bad_link" | "cell_none";
 
 // @public
 export const repairIds: (edit: Transform, random: Random) => void;
 
 // @public
-export const schema: Schema<BlockName | "doc" | "text", MarkName>;
+export const schema: Schema<BlockName | TablePart | "doc" | "text", MarkName>;
+
+// @public
+export interface Slot extends GridPlace {
+    at?: number;
+    // (undocumented)
+    colspan: number;
+    // (undocumented)
+    node: Node_2;
+    // (undocumented)
+    rowspan: number;
+}
+
+// @public (undocumented)
+export const slotAt: (input: Grid, place: GridPlace) => Slot | undefined;
+
+// @public
+export const slotsIn: (input: Grid, area: Area) => Slot[];
+
+// @public
+export const tableOf: (table: Node_2, grid: Grid) => Node_2;
+
+// @public
+export type TablePart = "row" | "cell";
+
+// @public
+export const unmerged: (grid: Grid, cell: Area) => Grid;
+
+// @public
+export const withLines: (grid: Grid, lines: Lines) => Grid;
+
+// @public
+export const withoutLines: (grid: Grid, lines: Lines) => Grid;
 
 // @public
 export interface Written {

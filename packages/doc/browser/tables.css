@@ -81,7 +81,7 @@ td[data-color="gray"] { background: var(--mark-gray) !important; }
 .table-grip,
 .table-add {
   position: absolute;
-  z-index: 2;
+  z-index: 3;
   display: grid;
   place-items: center;
   padding: 0;
@@ -104,6 +104,11 @@ td[data-color="gray"] { background: var(--mark-gray) !important; }
 .table-grip {
   width: 22px;
   height: 22px;
+}
+
+.table-grip.row {
+  width: 12px;
+  border-radius: 4px;
 }
 
 .table-grip.col svg {
@@ -138,6 +143,10 @@ td[data-color="gray"] { background: var(--mark-gray) !important; }
     width: 30px;
     height: 30px;
     opacity: 0.8;
+  }
+
+  .table-grip.row {
+    width: 18px;
   }
 
   .table-add.col {

@@ -1,11 +1,9 @@
 import { namedCells } from "@agentpages/prose";
 import { ySyncPluginKey } from "@tiptap/y-tiptap";
 import { keymap } from "prosemirror-keymap";
-import { type Command, type EditorState, Plugin, TextSelection, type Transaction } from "prosemirror-state";
+import { type EditorState, Plugin, TextSelection, type Transaction } from "prosemirror-state";
 import { CellSelection, cellAround, goToNextCell, inSameTable, tableEditing } from "prosemirror-tables";
-import { commandOf } from "../keys/edits.js";
-import { aroundIn } from "./around.js";
-import { addRowAfter } from "./commands.js";
+import { nextOrNew } from "./commands.js";
 import { controls } from "./controls.js";
 import { resizing } from "./resize.js";
 import { TableView } from "./view.js";
@@ -33,13 +31,6 @@ const cellsSelected = (state: EditorState): Transaction | null => {
 
 /** Selecting cells, and what `prosemirror-tables` does with keys and pasted cells, without the repair it makes of tables: the Store makes that. */
 const selecting = (): Plugin => new Plugin({ ...tableEditing().spec, appendTransaction: (...[, , state]) => cellsSelected(state) });
-
-/** Tab in the last cell adds a row. */
-const nextOrNew: Command = (state, dispatch) => {
-  if (goToNextCell(1)(state, dispatch)) return true;
-  const around = aroundIn(state);
-  return around !== undefined && commandOf(addRowAfter)(state, dispatch);
-};
 
 /** Tables: their views, their keys, selecting cells, controls at their edges, and borders to drag. */
 export const tables = (random: () => number): Plugin[] => [

@@ -2,7 +2,7 @@ import type { DocTarget } from "@agentpages/protocol";
 import { blockNamed } from "../model/named.js";
 import { type Block, idOf, partOf } from "../model/places.js";
 import { Refused } from "../model/refusal.js";
-import { outermost } from "../model/tables/cells.js";
+import { outermost } from "../model/tables/grid.js";
 import { cut } from "../model/text.js";
 import { closest, find, type Hit, pendingWith, runsAcross } from "../read/find.js";
 import { hitLines } from "../read/hits.js";

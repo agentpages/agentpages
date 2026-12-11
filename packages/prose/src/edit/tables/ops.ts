@@ -1,27 +1,14 @@
-import type { DocGuard, DocOp } from "@agentpages/protocol";
+import type { DocOp } from "@agentpages/protocol";
 import type { Node } from "prosemirror-model";
-import { isBlankCell } from "../../model/tables/grid.js";
-import { textsIn } from "../../model/tables/cells.js";
 import type { OpChange } from "../change.js";
-import { styled } from "../format.js";
-import { guardedBlocks } from "../guard.js";
 import { removed } from "../remove.js";
 import { replaced } from "../replace.js";
-import { cellAdded, cellCleared, cellReplaced, type OneCell } from "./cell.js";
+import { cellAdded, cellCleared, cellReplaced } from "./cell.js";
 import { linesInserted, linesRemoved, linesReplaced, type Row } from "./lines.js";
-import { type Cells, cellsNamed, type TableCells } from "./place.js";
-import { cellsSet } from "./set.js";
-
-const isCell = (cells: Cells): cells is OneCell => cells.cell !== undefined;
+import { type Cells, cellsNamed, guarded, isCell, type TableCells } from "./place.js";
+import { cellsFormatted, cellsSet } from "./set.js";
 
 const isRow = (cells: Cells): cells is Row => cells.lines !== undefined;
-
-/** The cells that an op may change: what is in a table is guarded by the hash of the table, and what is empty is not. */
-const guarded = (doc: Node, { cells, guard }: { cells: TableCells; guard: DocGuard }): Cells => {
-  const named = cellsNamed(doc, cells);
-  if (!isCell(named) || !isBlankCell(named.cell.node)) guardedBlocks(doc, { ids: [cells.table], guard });
-  return named;
-};
 
 type On<O extends DocOp["op"]> = { op: Extract<DocOp, { op: O }>; cells: TableCells };
 
@@ -44,12 +31,9 @@ const removedIn = (doc: Node, { op, cells }: On<"delete">): OpChange => {
   return isRow(named) ? linesRemoved(named) : removed(doc, { ...op, target: { blocks: [cells.table] } });
 };
 
-const setIn = (doc: Node, { op: { op: _, target: __, ...asked }, cells }: On<"set">): OpChange => cellsSet(cellsNamed(doc, cells), asked);
+const setIn = (doc: Node, { op, cells }: On<"set">): OpChange => cellsSet(cellsNamed(doc, cells), op);
 
-const formatted = (doc: Node, { op, cells }: On<"format">): OpChange => {
-  const { table, slots } = cellsNamed(doc, cells);
-  return styled(slots.flatMap((slot) => textsIn(table, slot)), op);
-};
+const formattedIn = (doc: Node, { op, cells }: On<"format">): OpChange => cellsFormatted(cellsNamed(doc, cells), op);
 
 /** An op on cells, and the cells. */
 export interface OnCells {
@@ -59,16 +43,8 @@ export interface OnCells {
 
 /** What an op on cells does. */
 export const cellsChanged = (doc: Node, { op, cells }: OnCells): OpChange => {
-  switch (op.op) {
-    case "insert":
-      return inserted(doc, { op, cells });
-    case "replace":
-      return replacedIn(doc, { op, cells });
-    case "delete":
-      return removedIn(doc, { op, cells });
-    case "set":
-      return setIn(doc, { op, cells });
-    case "format":
-      return formatted(doc, { op, cells });
-  }
+  if (op.op === "insert") return inserted(doc, { op, cells });
+  if (op.op === "replace") return replacedIn(doc, { op, cells });
+  if (op.op === "delete") return removedIn(doc, { op, cells });
+  return op.op === "set" ? setIn(doc, { op, cells }) : formattedIn(doc, { op, cells });
 };

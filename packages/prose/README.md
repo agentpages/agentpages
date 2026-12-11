@@ -29,6 +29,7 @@ else refuse(result.refusal);
 | Footnote | `[^k3f9a]` and `[^k3f9a]: …`, named by the id of the note's block |
 | Table of contents | `::toc` |
 | Pending block | `::pending[Risks: what could slip]` |
+| Table | GFM pipe table, `<br>` between the lines of a cell; widths, colours and merged cells on the line of its id |
 
 What has no Markdown, alignment and the look of the document, is on the line of ids, as `align=center` or `font=serif`.
 
@@ -55,6 +56,14 @@ What has no Markdown, alignment and the look of the document, is on the line of 
 - **References are settled after the ops.** A link to `#` and the words of a heading gets the heading's id. A new footnote gets an id. A footnote and its last number go together.
 
 The codes of a refusal are in [refusal.ts](src/model/refusal.ts).
+
+## Tables
+
+A table is a block of rows of cells, and a cell holds paragraphs and lists. [grid.ts](src/model/tables/grid.ts) lays a table out as a browser does; [shape.ts](src/model/tables/shape.ts) inserts, removes, merges and splits rows and columns of the layout, for an agent's ops and a person's editor alike.
+
+- **Every cell names its column.** So a row and a column that two people add at once can be told apart: the row lacks a cell, it does not have one too many.
+- **The Store squares a table after a merge** ([square.ts](src/model/tables/square.ts)): every place in one cell, overlapping merged cells shrunk, missing cells added, a column that someone removed while another added a row removed from that row too. An editor only names its own new cells (`namedCells`), so a repair is never made twice.
+- **What changes in a table, and no more,** is written ([between.ts](src/edit/tables/between.ts)): rows by id, cells by column, so that typing in one cell merges with a column added elsewhere.
 
 ## The engine
 

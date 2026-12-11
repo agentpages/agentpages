@@ -40,10 +40,8 @@ const columnsIn = (grid: Grid): Look[] =>
     if (first === undefined) return [];
     const of = `col ${String(col + 1)}`;
     const aside = more.filter(({ node }) => node.attrs.align !== first.node.attrs.align);
-    return [
-      ...(first.node.attrs.width === null ? [] : [{ of, value: `width=${String(first.node.attrs.width)}` }]),
-      ...aside.map(({ row, node }) => ({ of: `row ${String(row + 1)} ${of}`, value: `align=${String(node.attrs.align ?? "left")}` })),
-    ];
+    const widths = first.node.attrs.width === null ? [] : [{ of, value: `width=${String(first.node.attrs.width)}` }];
+    return widths.concat(aside.map(({ row, node }) => ({ of: `row ${String(row + 1)} ${of}`, value: `align=${String(node.attrs.align ?? "left")}` })));
   });
 
 /** What a pipe table does not say of a table: the widths, colours and merged cells in it, as `set` takes them. */

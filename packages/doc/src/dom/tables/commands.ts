@@ -1,7 +1,8 @@
 import { type Area, blankCell, type Grid, type GridPlace, gridOf, merged, slotAt, slotsIn, tableOf, unmerged, withLines, withoutLines } from "@agentpages/prose";
 import type { Attrs, Node } from "prosemirror-model";
-import { type EditorState, TextSelection, type Transaction } from "prosemirror-state";
-import type { Edit } from "../keys/edits.js";
+import { type Command, type EditorState, TextSelection, type Transaction } from "prosemirror-state";
+import { goToNextCell } from "prosemirror-tables";
+import { commandOf, type Edit } from "../keys/edits.js";
 import { schema } from "../schema/schema.js";
 import { type Around, aroundIn } from "./around.js";
 
@@ -109,10 +110,8 @@ export const setWidths = (state: EditorState, { pos, widths }: { pos: number; wi
   return edit;
 };
 
-/** Puts a table of three rows and three columns after the block of the caret, or in its place when that is empty, and the caret in its first cell. */
-export const insertTable: Edit = (state) => {
+const tableAfter = (state: EditorState): Transaction => {
   const { $from } = state.selection;
-  if (aroundIn(state) !== undefined || $from.depth === 0) return undefined;
   const block = $from.node(1);
   const isBlank = block.isTextblock && block.content.size === 0 && block.attrs.kind === "paragraph";
   const pos = isBlank ? $from.before(1) : $from.after(1);
@@ -120,3 +119,9 @@ export const insertTable: Edit = (state) => {
   const edit = isBlank ? state.tr.replaceWith(pos, pos + block.nodeSize, table) : state.tr.insert(pos, table);
   return edit.setSelection(TextSelection.near(edit.doc.resolve(pos + 4)));
 };
+
+/** Puts a table of three rows and three columns after the block of the caret, or in its place when that is empty, and the caret in its first cell. */
+export const insertTable: Edit = (state) => (aroundIn(state) === undefined && state.selection.$from.depth > 0 ? tableAfter(state) : undefined);
+
+/** Tab in the last cell adds a row. */
+export const nextOrNew: Command = (state, dispatch) => goToNextCell(1)(state, dispatch) || (aroundIn(state) !== undefined && commandOf(addRowAfter)(state, dispatch));

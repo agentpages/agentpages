@@ -2,6 +2,7 @@ import { proseModel } from "@agentpages/prose";
 import type { DocOp } from "@agentpages/protocol";
 import { describe, expect, it } from "vitest";
 import { seeded } from "./support/doc-company.ts";
+import { matching } from "./support/prose.ts";
 import { type Kept, readText, save, worked, writtenAs } from "./support/prose-live.ts";
 
 type Random = () => number;
@@ -64,7 +65,7 @@ const run = (seed: number): { lost: string[]; doubled: string[]; text: string } 
   const store = writtenAs(START);
   const people = ["p", "q"].map((name) => ({ name, copy: fork(store, `${name}-${String(seed)}`) }));
   const sent = people.map((person) => editsOf(random, person));
-  const [first = [], second = []] = people.map(({ copy }) => new Set(wordsIn(readText(copy))));
+  const [first = new Set<string>(), second = new Set<string>()] = people.map(({ copy }) => new Set(wordsIn(readText(copy))));
   for (const update of sent.flat()) save(store, worked(proseModel.merge(store, update)));
   const text = readText(store);
   const words = wordsIn(text);
@@ -78,11 +79,72 @@ const widthsOf = (text: string): Set<number> =>
 describe("tables that two people change at once", () => {
   const runs = Array.from({ length: 400 }, (_, seed) => ({ seed, ...run(seed) }));
 
-  it("[DOC-56] lose no word", () => {
+  it("[DOC-56] [PROSE-25] lose no word", () => {
     expect(runs.filter(({ lost }) => lost.length > 0)).toStrictEqual([]);
   });
 
-  it("[DOC-56] leave every row as wide as the others", () => {
+  it("[PROSE-25] leave every row as wide as the others", () => {
     expect(runs.filter(({ text }) => widthsOf(text).size > 1)).toStrictEqual([]);
+  });
+});
+
+const line = (count: number, word: string): string => `| ${Array.from({ length: count }, () => word).join(" | ")} |`;
+
+const idOf = (document: Kept): string => shapeOf(readText(document)).id;
+
+/** Two people edit their copies of one document, and the Store merges what both did. */
+const both = (first: DocOp, second: DocOp): string => {
+  const store = writtenAs(START);
+  const copies = ["p", "q"].map((name) => fork(store, name));
+  const sent = copies.flatMap((copy, at) => save(copy, worked(proseModel.edit(copy, [at === 0 ? first : second])).change));
+  for (const update of sent) save(store, worked(proseModel.merge(store, update)));
+  return readText(store).split("\n").slice(2).join("\n");
+};
+
+const table = (): string => idOf(writtenAs(START));
+
+describe("what the Store makes of tables that two people changed", () => {
+  it("[PROSE-25] a row that one adds gets a cell in the column that the other adds", () => {
+    const id = table();
+    expect(both({ op: "insert", at: { blocks: [id], row: 2 }, side: "after", content: { markdown: "| r1 | r2 | r3 |" } }, { op: "insert", at: { blocks: [id], col: 1 }, side: "after", content: { markdown: "n0\nn1\nn2\nn3" } })).toBe(
+      "| h1 | n0 | h2 | h3 |\n|---|---|---|---|\n| a1 | n1 | a2 | a3 |\n| r1 |  | r2 | r3 |\n| b1 | n2 | b2 | b3 |\n| c1 | n3 | c2 | c3 |",
+    );
+  });
+
+  it("[PROSE-25] a column that one removes goes from the row that the other adds, and its words go beside it", () => {
+    const id = table();
+    expect(both({ op: "insert", at: { blocks: [id], row: 2 }, side: "after", content: { markdown: "| r1 | r2 | r3 |" } }, { op: "delete", target: { blocks: [id], col: 2 }, force: true })).toBe(
+      "| h1 | h3 |\n|---|---|\n| a1 | a3 |\n| r1<br><br>r2 | r3 |\n| b1 | b3 |\n| c1 | c3 |",
+    );
+  });
+
+  it("[PROSE-25] cells that two people merge over each other shrink until none covers another", () => {
+    const id = table();
+    const text = both({ op: "set", target: { blocks: [id], row: 2, col: 1 }, colspan: 2 }, { op: "set", target: { blocks: [id], row: 2, col: 2 }, colspan: 2 });
+    expect(widthsOf(text).size).toBe(1);
+    expect(wordsIn(text)).toStrictEqual(expect.arrayContaining(["a1", "a2", "a3"]));
+  });
+
+  it("[PROSE-25] a table without rows is removed", () => {
+    const id = table();
+    expect(both({ op: "delete", target: { blocks: [id], row: 1 }, force: true }, { op: "delete", target: { blocks: [id], row: 2 }, force: true })).toContain("| c1 |");
+    const two = writtenAs("| a |\n|---|\n| b |");
+    const sent = ["p", "q"].map((name) => fork(two, name)).flatMap((copy, at) => save(copy, worked(proseModel.edit(copy, [{ op: "delete", target: { blocks: [idOf(two)], row: at + 1 }, force: true }])).change));
+    for (const update of sent) save(two, worked(proseModel.merge(two, update)));
+    expect(readText(two)).not.toContain("|");
+  });
+
+  it("[PROSE-25] a merge that would leave a table of more than 10,000 cells is refused", () => {
+    const store = writtenAs(`${line(60, "c")}\n|${"---|".repeat(60)}`);
+    const id = idOf(store);
+    const editedIn = (session: string, op: DocOp): Uint8Array[] => {
+      const copy = fork(store, session);
+      return save(copy, worked(proseModel.edit(copy, [op])).change);
+    };
+    const columns = editedIn("p", { op: "insert", at: { blocks: [id], col: 60 }, side: "after", content: { markdown: line(60, "n") } });
+    const rows = editedIn("q", { op: "insert", at: { blocks: [id], row: 1 }, side: "after", content: { markdown: Array.from({ length: 99 }, () => "| r |").join("\n") } });
+    for (const update of columns) save(store, worked(proseModel.merge(store, update)));
+
+    expect(rows.map((update) => proseModel.merge(store, update))).toStrictEqual([{ ok: false, refusal: { error: "InvalidParams", message: matching(/at most 10000 cells/u) } }]);
   });
 });

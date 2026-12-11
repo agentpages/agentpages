@@ -43,16 +43,16 @@ The sections up to the page shell are about prose documents, as the [glossary](g
 
 | Tag | Feature | What a person can do | What an agent can do | Status |
 |---|---|---|---|---|
-| DOC-26 | Tables | Type in cells | Write a Markdown table | Planned |
-| DOC-27 | Add and remove rows | Use row controls | Insert or delete rows by position | Planned |
-| DOC-28 | Add and remove columns | Use column controls | Add a column to every row in one step | Planned |
-| DOC-29 | Header row | Mark the first row | Mark the first row | Planned |
-| DOC-30 | Cell alignment | Align a column | Set alignment | Planned |
-| DOC-31 | Cell colour | Fill cells | Fill cells from a palette | Planned |
-| DOC-32 | Column widths | Drag a border | Set a width | Planned |
-| DOC-33 | Merged cells | Merge and split | Merge and split | Planned |
-| DOC-34 | Lists and chips in cells | Put blocks in a cell | Write and edit a cell's contents | Planned |
-| DOC-35 | Edit one cell | Click and type | Name a cell by row and column | Planned |
+| DOC-26 | Tables | Type in cells | Write a Markdown table | Built |
+| DOC-27 | Add and remove rows | Use row controls | Insert or delete rows by position | Built |
+| DOC-28 | Add and remove columns | Use column controls | Add a column to every row in one step | Built |
+| DOC-29 | Header row | Mark the first row | Mark the first row | Built |
+| DOC-30 | Cell alignment | Align a column | Set alignment | Built |
+| DOC-31 | Cell colour | Fill cells | Fill cells from a palette | Built |
+| DOC-32 | Column widths | Drag a border | Set a width | Built |
+| DOC-33 | Merged cells | Merge and split | Merge and split | Built |
+| DOC-34 | Lists and chips in cells | Put blocks in a cell | Write and edit a cell's contents | Built |
+| DOC-35 | Edit one cell | Click and type | Name a cell by row and column | Built |
 
 ## Chips
 

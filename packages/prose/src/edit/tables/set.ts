@@ -1,14 +1,17 @@
-import type { DocAttrs, DocCellAttrs, DocLook } from "@agentpages/protocol";
+import type { DocAttrs, DocCellAttrs, DocLook, DocOp, DocStyles } from "@agentpages/protocol";
 import type { Attrs } from "prosemirror-model";
 import { withAttrs } from "../../model/places.js";
 import { Refused } from "../../model/refusal.js";
-import type { Grid, Slot } from "../../model/tables/grid.js";
+import { type Grid, type Slot, textsIn } from "../../model/tables/grid.js";
 import { type Area, areaOf, merged, slotsIn, unmerged } from "../../model/tables/shape.js";
 import { COLUMN_WIDTHS } from "../../model/schema.js";
 import type { OpChange } from "../change.js";
+import { styled } from "../format.js";
 import { type Cells, shapeOf, tableChange } from "./place.js";
 
 type Asked = DocAttrs & DocCellAttrs & DocLook;
+
+type SetOp = Extract<DocOp, { op: "set" }>;
 
 const wrong = (message: string): Refused => new Refused("wrong_target", { message });
 
@@ -48,7 +51,7 @@ const spansSet = ({ grid, cell }: Cells, { colspan, rowspan }: Asked): Grid => {
 };
 
 /** Sets what cells are: their colour, how they are aligned, how wide their columns are, and how many places they take. */
-export const cellsSet = (cells: Cells, asked: Asked): OpChange => {
+export const cellsSet = (cells: Cells, { op: _op, target: _target, ...asked }: SetOp): OpChange => {
   const stray = Object.keys(asked).find((name) => !KNOWN.has(name));
   if (stray !== undefined) throw wrong(`Cells have no \`${stray}\`. They have align, color, width, colspan and rowspan, and a table has header.`);
   const named = new Set(cells.slots.map(({ node }) => node));
@@ -60,3 +63,6 @@ export const cellsSet = (cells: Cells, asked: Asked): OpChange => {
   const { slots, ...grid } = spansSet(cells, asked);
   return tableChange(cells, { grid: { ...grid, slots: slots.map(restyled) }, ...(asked.header === undefined ? {} : { attrs: { header: asked.header } }) });
 };
+
+/** Styles the words of cells. */
+export const cellsFormatted = ({ table, slots }: Cells, styles: DocStyles): OpChange => styled(slots.flatMap((slot) => textsIn(table, slot)), styles);

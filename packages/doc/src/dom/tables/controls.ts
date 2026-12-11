@@ -55,7 +55,8 @@ const LINES: Record<Axis, { before: string; after: string; remove: string }> = {
 /** What a menu of a row or a column has. */
 const itemsOf = (view: EditorView, { around, axis }: { around: Around; axis: Axis }): HTMLElement[] => {
   const words = LINES[axis];
-  const line = (label: string, edit: Edit, icon?: "trash"): HTMLElement => lineButton({ label, ...(icon === undefined ? {} : { icon }), act: () => { run(view, edit); } });
+  const line = (label: string, edit: Edit): HTMLElement => lineButton({ label, act: () => { run(view, edit); } });
+  const removing = (label: string, edit: Edit): HTMLElement => lineButton({ label, icon: "trash", act: () => { run(view, edit); } });
   const header = axis === "row" && around.area.row === 0 ? [line(around.table.attrs.header === true ? "Plain first row" : "Header row", toggleHeader)] : [];
   const cells = [...(isMergeable(around) ? [line("Merge cells", mergeCells)] : []), ...(isSplittable(around) ? [line("Split cell", splitCell)] : [])];
   return [
@@ -66,8 +67,8 @@ const itemsOf = (view: EditorView, { around, axis }: { around: Around; axis: Axi
     ...(axis === "col" ? [aligns(view, around)] : []),
     swatches(view, { around, axis }),
     make("hr"),
-    line(words.remove, removeLines(axis), "trash"),
-    line("Delete table", removeTable, "trash"),
+    removing(words.remove, removeLines(axis)),
+    removing("Delete table", removeTable),
   ];
 };
 
@@ -97,21 +98,27 @@ const hideAll = ({ grips, adds }: Controls): void => {
   for (const element of [grips.row, grips.col, adds.row, adds.col]) element.hidden = true;
 };
 
+/** Where on the screen the table of the caret is: the box it scrolls in, all of it, and the cell of the caret. */
+const rectsOf = (view: EditorView): [DOMRect, DOMRect, DOMRect] | undefined => {
+  const around = view.editable && view.hasFocus() ? aroundIn(view.state) : undefined;
+  if (around === undefined) return undefined;
+  const [box, cell] = [view.nodeDOM(around.pos), view.nodeDOM(around.pos + 1 + Number(around.cell.at))];
+  const table = box instanceof HTMLElement ? box.querySelector("table") : null;
+  return box instanceof HTMLElement && cell instanceof HTMLElement && table !== null ? [box.getBoundingClientRect(), table.getBoundingClientRect(), cell.getBoundingClientRect()] : undefined;
+};
+
 /** Puts the controls at the edges of the table of the caret, and of its row and column. */
 const follow = (controls: Controls): void => {
   const { view, grips, adds } = controls;
-  const around = view.editable && view.hasFocus() ? aroundIn(view.state) : undefined;
-  const box = around === undefined ? null : view.nodeDOM(around.pos);
-  const cell = around === undefined ? null : view.nodeDOM(around.pos + 1 + Number(around.cell.at));
-  const table = box instanceof HTMLElement ? box.querySelector("table") : null;
-  if (!(box instanceof HTMLElement) || !(cell instanceof HTMLElement) || table === null) {
+  const rects = rectsOf(view);
+  if (rects === undefined) {
     hideAll(controls);
     return;
   }
-  const [shown, whole, at] = [box.getBoundingClientRect(), table.getBoundingClientRect(), cell.getBoundingClientRect()];
+  const [shown, whole, at] = rects;
   const right = Math.min(whole.right, shown.right);
   place(grips.col, { top: whole.top - GRIP / 2 - 2, left: Math.min(Math.max(at.left + at.width / 2, shown.left), right) - GRIP / 2 });
-  place(grips.row, { top: at.top + at.height / 2 - GRIP / 2, left: shown.left - GRIP - 2 });
+  place(grips.row, { top: at.top + at.height / 2 - GRIP / 2, left: shown.left + 1 });
   place(adds.col, { top: whole.top, left: right + 4, height: whole.height });
   place(adds.row, { top: whole.bottom + 4, left: shown.left, width: right - shown.left });
 };

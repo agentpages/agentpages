@@ -5,9 +5,7 @@ import { handles } from "./menus/handle.js";
 import { links } from "./menus/link.js";
 import { slash } from "./menus/slash.js";
 import { markdown } from "./rules.js";
-import { contents } from "./structure/contents.js";
-import { footnotes } from "./structure/footnotes.js";
-import { openIn, toggles } from "./structure/toggles.js";
+import { structure } from "./structure/structure.js";
 import { tables } from "./tables/editing.js";
 
 /** What an editor does with what is outside it. */
@@ -23,9 +21,7 @@ export const pluginsOf = ({ random, openLink }: Behavior, before: EditorState): 
   links(openLink),
   bubble(),
   handles(),
-  toggles(openIn(before)),
-  footnotes(),
-  contents(),
+  ...structure(before),
   ...tables(random),
   markdown(),
   ...keys(),

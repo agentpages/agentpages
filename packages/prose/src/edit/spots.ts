@@ -1,7 +1,9 @@
 import type { DocSide, DocTarget } from "@agentpages/protocol";
 import type { Node } from "prosemirror-model";
 import { type Block, blocksIn, blocksOf, depthOf, endOf, endOfText, isHolder, isKind, partOf, wholeOf } from "../model/places.js";
+import { Refused } from "../model/refusal.js";
 import type { LetterRange } from "./change.js";
+import { fitting } from "./tables/content.js";
 import { hitOf, namedIn } from "./target.js";
 
 /** What a spot is beside or in. */
@@ -35,6 +37,7 @@ export const anchorOf = (blocks: readonly Block[], { at, side }: SpotPlace): Anc
     const { block, from, to } = hitOf(blocks, at);
     return { block, words: { from, to } };
   }
+  if (at.row !== undefined || at.col !== undefined) throw new Refused("wrong_target", { message: "Blocks cannot go into a table. Insert their words into a cell." });
   const named = namedIn(blocks, at.blocks);
   return { block: named.reduce((first, last) => (isFirst(side) ? first : last)) };
 };
@@ -76,3 +79,6 @@ export const spotOf = (doc: Node, place: SpotPlace): BlockSpot => {
   const siblings = block.cell === undefined ? blocks : blocksIn($block.parent, $block.start());
   return { ...blockSpot(siblings, { block, side: place.side }), isInCell: block.cell !== undefined };
 };
+
+/** What goes into a spot: in a cell of a table, only what a cell can hold. */
+export const contentAt = ({ isInCell }: BlockSpot, nodes: readonly Node[]): Node[] => (isInCell ? fitting(nodes) : [...nodes]);

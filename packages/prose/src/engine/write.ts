@@ -111,3 +111,14 @@ export const written = (yjs: Y.Doc, [was, now]: [Node, Node]): void => {
   setChanged({ setAttribute: (name, value) => { look.set(name, value); }, removeAttribute: (name) => { look.delete(name); } }, [was, now]);
   childrenWritten(fragmentOf(yjs), [was, now]);
 };
+
+/** Gives elements the ids of the nodes they are, nothing moving. It returns how many it gave. */
+export const renamed = (parent: Y.XmlFragment, [was, now]: [Node, Node]): number => {
+  let count = 0;
+  for (const [at, element] of elementsIn(parent).entries()) {
+    const [one, other] = [was.child(at), now.child(at)];
+    if (one.attrs.id !== other.attrs.id) element.setAttribute("id", String(other.attrs.id));
+    count += Number(one.attrs.id !== other.attrs.id) + (other.isTextblock ? 0 : renamed(element, [one, other]));
+  }
+  return count;
+};

@@ -78,6 +78,6 @@ export const unmerged = (grid: Grid, cell: Area): Grid => ({
   ...grid,
   slots: [
     ...grid.slots.map((slot) => (covers(slot, cell) ? { ...slot, rowspan: 1, colspan: 1 } : slot)),
-    ...placesOf(cell).slice(1).map((place) => ({ ...place, node: blankCell(grid.schema), rowspan: 1, colspan: 1 })),
+    ...placesOf(cell).slice(1).map((place) => Object.assign(place, { node: blankCell(grid.schema), rowspan: 1, colspan: 1 })),
   ],
 });

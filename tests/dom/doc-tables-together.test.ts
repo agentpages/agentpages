@@ -33,8 +33,9 @@ const newWord = ({ typed, random }: Play): string => {
 /** Every place in a block of text of a table. */
 const placesInTables = ({ opened: { view } }: Typist): number[] => {
   const places: number[] = [];
-  view.state.doc.descendants((node, pos, parent) => {
-    if (node.isTextblock && parent?.type.name === "cell") places.push(...Array.from({ length: node.content.size + 1 }, (_, at) => pos + 1 + at));
+  view.state.doc.descendants((node, pos) => {
+    const isInCell = node.isTextblock && view.state.doc.resolve(pos).parent.type.name === "cell";
+    if (isInCell) places.push(...Array.from({ length: node.content.size + 1 }, (_, at) => pos + 1 + at));
     return !node.isTextblock;
   });
   return places;
@@ -184,6 +185,6 @@ test.each(SEEDS)("[DOC-56] [DOC-33] two people and an agent change one table ove
   expect(people[0]?.opened.view.state.doc.toJSON()).toStrictEqual(people[1]?.opened.view.state.doc.toJSON());
   expect(people.flatMap((person) => lostIn(play, person))).toStrictEqual([]);
   expect(widthsIn(read).size).toBeLessThanOrEqual(1);
-  expect(people.map(({ opened }) => opened.element.querySelector("[role=status]")?.textContent ?? "")).toStrictEqual(["", ""]);
+  expect(people.map(({ opened }) => opened.element.querySelector("[role=status]")?.textContent)).toStrictEqual(["", ""]);
   expect(reported).toStrictEqual([]);
 });

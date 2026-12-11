@@ -3,7 +3,7 @@ import { Mark, type MarkType, type Node } from "prosemirror-model";
 import type { Transform } from "prosemirror-transform";
 import { type Block, blocksOf, endOf, isKind, wholes } from "../model/places.js";
 import { Refused } from "../model/refusal.js";
-import { textsAmong } from "../model/tables/cells.js";
+import { textsAmong } from "../model/tables/grid.js";
 import { LINK_PATTERN, schema } from "../model/schema.js";
 import type { LetterRange, OpChange } from "./change.js";
 import { hitOf, namedIn } from "./target.js";

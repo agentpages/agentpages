@@ -1,5 +1,5 @@
 import type { PhrasingContent, Table, TableCell } from "mdast";
-import { Fragment, type Node } from "prosemirror-model";
+import { type Attrs, Fragment, type Node } from "prosemirror-model";
 import { blocksIn, depthOf, isBlank, isKind, lettersOf, numberOf, textblock, withAttrs } from "../model/places.js";
 import { schema } from "../model/schema.js";
 import { blankCell, filled, gridOf, isBlankCell, rowsOf, slotAt } from "../model/tables/grid.js";
@@ -23,16 +23,24 @@ const linesOf = (nodes: readonly PhrasingContent[]): PhrasingContent[][] => {
 
 const isEscaped = ([first]: readonly PhrasingContent[], { source }: MarkdownReader): boolean => source[first?.position?.start.offset ?? 0] === "\\";
 
+/** How deep an item is: as its indent says, but at most one deeper than the item before it. */
+const depthFor = (indent: string, before: Node | undefined): number =>
+  Math.min(Math.ceil(indent.length / 2), before === undefined || isKind(before, "paragraph") ? 0 : depthOf(before) + 1);
+
+/** What an item is: a task, a bullet, or a number that starts a list unless it goes on with one. */
+const kindFor = ({ number, box }: { number?: string | undefined; box?: string | undefined }, before: Node | undefined): Attrs => {
+  if (box !== undefined) return { kind: "check", checked: box !== " " };
+  if (number === undefined) return { kind: "bullet" };
+  const goesOn = before !== undefined && isKind(before, "ordered");
+  return { kind: "ordered", start: goesOn || number === "1" ? null : Number(number) };
+};
+
 /** A line that is an item of a list. */
 const itemOf = (line: Node, before: Node | undefined): Node | undefined => {
   const match = ITEM.exec(line.textContent);
   if (match === null) return undefined;
-  const { indent = "", number, box } = match.groups ?? {};
-  const depth = Math.min(Math.ceil(indent.length / 2), before === undefined || isKind(before, "paragraph") ? 0 : depthOf(before) + 1);
-  const isFirst = before === undefined || !isKind(before, "ordered");
-  const kind = number === undefined ? "bullet" : "ordered";
-  const attrs = box === undefined ? { kind, start: kind === "ordered" && isFirst && number !== "1" ? Number(number) : null } : { kind: "check", checked: box !== " " };
-  return textblock({ ...attrs, depth }, line.cut(match[0].length).children);
+  const { indent = "", ...signs } = match.groups ?? {};
+  return textblock({ ...kindFor(signs, before), depth: depthFor(indent, before) }, line.cut(match[0].length).children);
 };
 
 const trimmed = (line: Node): Node => line.cut(line.textContent.length - line.textContent.trimStart().length, line.textContent.trimEnd().length);
@@ -40,21 +48,25 @@ const trimmed = (line: Node): Node => line.cut(line.textContent.length - line.te
 /** A paragraph that goes on in another line. */
 const continued = (paragraph: Node, line: Node): Node => paragraph.copy(Fragment.from([...paragraph.children, ...lettersOf("\n", []), ...line.children]));
 
-/** What is in a cell: paragraphs and lists. */
-const textsOf = (nodes: readonly PhrasingContent[], reader: MarkdownReader): Node[] => {
-  const texts: Node[] = [];
-  let isOpen = false;
-  for (const line of linesOf(nodes)) {
-    const words = textblock({}, wordsOf(line, reader));
-    const last = texts.at(-1);
-    const item = isEscaped(line, reader) ? undefined : itemOf(words, last);
-    if (item !== undefined) texts.push(item);
-    else if (isOpen && last !== undefined && !isBlank(trimmed(words))) texts.splice(-1, 1, continued(last, trimmed(words)));
-    else if (!isBlank(trimmed(words))) texts.push(trimmed(words));
-    isOpen = item === undefined && !isBlank(trimmed(words));
-  }
-  return texts;
+/** The texts of a cell with one more line: an item, the next line of the paragraph before, or a paragraph. An empty line ends a paragraph. */
+const withLine = ({ texts, isOpen }: { texts: Node[]; isOpen: boolean }, { line, item }: { line: Node; item: Node | undefined }): { texts: Node[]; isOpen: boolean } => {
+  const last = texts.at(-1);
+  if (item !== undefined) return { texts: [...texts, item], isOpen: false };
+  if (isBlank(line)) return { texts, isOpen: false };
+  return { texts: isOpen && last !== undefined ? [...texts.slice(0, -1), continued(last, line)] : [...texts, line], isOpen: true };
 };
+
+const NO_TEXTS: Node[] = [];
+
+/** What is in a cell: paragraphs and lists. */
+const textsOf = (nodes: readonly PhrasingContent[], reader: MarkdownReader): Node[] =>
+  linesOf(nodes).reduce(
+    (made, line) => {
+      const words = textblock({}, wordsOf(line, reader));
+      return withLine(made, { line: trimmed(words), item: isEscaped(line, reader) ? undefined : itemOf(words, made.texts.at(-1)) });
+    },
+    { texts: NO_TEXTS, isOpen: false },
+  ).texts;
 
 const cellOf = ({ children }: TableCell, reader: MarkdownReader): Node => {
   const texts = textsOf(children, reader);

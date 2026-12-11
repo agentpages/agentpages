@@ -1,4 +1,5 @@
-import { gridOf } from "@agentpages/prose";
+import { blocksOf, gridOf } from "@agentpages/prose";
+import type { Node } from "prosemirror-model";
 import { Plugin } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { listen } from "../menus/floating.js";
@@ -15,10 +16,11 @@ interface Border {
   col: number;
 }
 
-const tableAt = (view: EditorView, cell: HTMLTableCellElement): { table: HTMLElement; pos: number } | undefined => {
+/** The table that a cell is in, and the position right before it. */
+const tableAt = (view: EditorView, cell: HTMLTableCellElement): { table: HTMLElement; pos: number; node: Node } | undefined => {
   const table = cell.closest<HTMLElement>("div.table");
-  if (table === null || !view.dom.contains(table)) return undefined;
-  return { table, pos: view.posAtDOM(table, 0) - 1 };
+  const found = blocksOf(view.state.doc).find(({ pos }) => view.nodeDOM(pos) === table);
+  return table === null || found === undefined ? undefined : { table, ...found };
 };
 
 /** The border right of a pointer, if it is near one. */
@@ -26,11 +28,8 @@ const borderAt = (view: EditorView, { target, clientX }: MouseEvent): Border | u
   const cell = target instanceof Element ? target.closest("td") : null;
   if (cell === null || clientX < cell.getBoundingClientRect().right - NEAR) return undefined;
   const found = tableAt(view, cell);
-  const node = found === undefined ? null : view.state.doc.nodeAt(found.pos);
-  if (found === undefined || node?.type.name !== "table") return undefined;
-  const at = view.posAtDOM(cell, 0) - 1 - found.pos - 1;
-  const slot = gridOf(node).slots.find((one) => one.at === at);
-  return slot === undefined ? undefined : { ...found, col: slot.col + slot.colspan - 1 };
+  const slot = found === undefined ? undefined : gridOf(found.node).slots.find(({ at }) => view.nodeDOM(found.pos + 1 + Number(at)) === cell);
+  return found === undefined || slot === undefined ? undefined : { table: found.table, pos: found.pos, col: slot.col + slot.colspan - 1 };
 };
 
 /** How wide each column of a table is on the screen. */

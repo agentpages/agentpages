@@ -5,7 +5,7 @@ import * as Y from "yjs";
 type Binding = SyncPluginState["binding"];
 
 /** Whether a block is in a fragment, in a table or not. */
-const isWithin = (block: Y.XmlElement, body: Y.XmlFragment): boolean => block.parent === body || (block.parent instanceof Y.XmlElement && isWithin(block.parent, body));
+const isWithin = (block: unknown, body: Y.XmlFragment): boolean => block instanceof Y.XmlElement && (block.parent === body || isWithin(block.parent, body));
 
 /** Where a letter is now, unless the block it was in is gone. */
 const placeOf = ({ doc, type, mapping }: Binding, position: Y.RelativePosition): number | null => {

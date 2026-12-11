@@ -26,17 +26,17 @@ const rowIn = (node: Node): Row => {
   return row;
 };
 
+/** Puts a column in the order after the one before it in a row, unless it is there. Returns where the next one goes. */
+const ordered = (columns: string[], { column, at }: { column: string; at: number }): number => {
+  const found = columns.indexOf(column);
+  if (found === -1) columns.splice(at, 0, column);
+  return (found === -1 ? at : found) + 1;
+};
+
 /** Where each column is, in an order that all rows agree on. */
 const orderIn = (rows: readonly Row[]): string[] => {
   const columns: string[] = [];
-  for (const row of rows) {
-    let at = 0;
-    for (const column of row.keys()) {
-      const found = columns.indexOf(column);
-      if (found === -1) columns.splice(at, 0, column);
-      at = (found === -1 ? at : found) + 1;
-    }
-  }
+  for (const row of rows) [...row.keys()].reduce((at, column) => ordered(columns, { column, at }), 0);
   return columns;
 };
 

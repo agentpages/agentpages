@@ -16,6 +16,10 @@ export interface Doc {
   threads: () => Promise<Thread[]>;
   /** The document as an agent reads it, without the lines of ids. */
   markdown: () => Promise<string>;
+  /** The document as an agent reads it, with the lines of ids but not their hashes. */
+  text: () => Promise<string>;
+  /** Edits the document as an agent does, and returns the lines of what changed. */
+  edit: (...ops: unknown[]) => Promise<string>;
 }
 
 type Call = <T>(schema: Schema<T>, request: [string, Record<string, unknown>]) => Promise<T>;
@@ -51,6 +55,11 @@ const docAt = (call: Call, { pageId, url }: Pick<Doc, "pageId" | "url">): Doc =>
       await call(TOOL_SCHEMAS.state_commit.result, ["state_commit", { pageId, scope: "page", opId: randomUUID(), ops: [{ op: "merge", ...MAIN_TEXT, update }] }]);
     },
     threads: async () => (await call(TOOL_SCHEMAS.comments_list.result, ["comments_list", { pageId }])).threads,
+    edit: async (...ops) => (await call(TOOL_SCHEMAS.doc_edit.result, ["doc_edit", { opId: randomUUID(), pageId, ops }])).text,
+    text: async () => {
+      const { text } = await call(TOOL_SCHEMAS.doc_read.result, ["doc_read", { pageId, view: { kind: "document" } }]);
+      return text.split("\n").slice(1).map((line) => line.replace(/^@\w+ [0-9a-f]{8} ?/u, "@ ").trimEnd()).join("\n");
+    },
     markdown: async () => {
       const { text } = await call(TOOL_SCHEMAS.doc_read.result, ["doc_read", { pageId, view: { kind: "document" } }]);
       return text.split("\n").filter((line) => !line.startsWith("@")).join("\n");

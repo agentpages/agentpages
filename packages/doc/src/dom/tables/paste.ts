@@ -1,5 +1,5 @@
 import { DOC_COLORS } from "@agentpages/protocol";
-import type { Attrs, TagParseRule } from "prosemirror-model";
+import type { Attrs, Node, TagParseRule } from "prosemirror-model";
 import { type EditorState, TextSelection, type Transaction } from "prosemirror-state";
 import { schema } from "../schema/schema.js";
 import { aroundIn } from "./around.js";
@@ -38,12 +38,13 @@ const isTabbed = (text: string): boolean => {
   return lines.length > 1 && lines.every((line) => line.includes("\t"));
 };
 
+const cellOf = (words = ""): Node => schema.node("cell", null, schema.node("textblock", null, words.trim() === "" ? [] : [schema.text(words.trim())]));
+
 /** A table of what a spreadsheet copies as text: a row a line, and a tab between cells. */
 export const tabbedTable = (state: EditorState, text: string): Transaction | undefined => {
   if (!isTabbed(text) || aroundIn(state) !== undefined) return undefined;
   const lines = text.trim().split(/\r?\n/u).map((line) => line.split("\t"));
   const width = Math.max(...lines.map((line) => line.length));
-  const cellOf = (words = ""): ReturnType<typeof schema.node> => schema.node("cell", null, schema.node("textblock", null, words.trim() === "" ? [] : [schema.text(words.trim())]));
   const rows = lines.map((line) => schema.node("row", null, Array.from({ length: width }, (_, at) => cellOf(line[at]))));
   const edit = state.tr.replaceSelectionWith(schema.node("table", { header: true }, rows));
   return edit.setSelection(TextSelection.near(edit.doc.resolve(edit.selection.from)));

@@ -2,12 +2,12 @@ import { ySyncPluginKey } from "@tiptap/y-tiptap";
 import * as Y from "yjs";
 
 /** The blocks of text in what was added: itself, or those in a table, a row or a cell. */
-const textsIn = (type: unknown): Y.XmlElement[] => {
+const textsIn = (type: unknown): unknown[] => {
   if (!(type instanceof Y.XmlElement)) return [];
   return type.nodeName === "textblock" ? [type] : type.toArray().flatMap(textsIn);
 };
 
-const isBare = (block: Y.XmlElement): boolean => block.length === 0;
+const isBare = (block: unknown): block is Y.XmlElement => block instanceof Y.XmlElement && block.length === 0;
 
 /**
  * Gives every block of text that the editor makes its `XmlText` at once, in a table too. Without it, two people who

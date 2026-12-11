@@ -2,7 +2,7 @@ import type { TablePart } from "@agentpages/prose";
 import type { Attrs, DOMOutputSpec, Node, NodeSpec } from "prosemirror-model";
 
 const cellOf = ({ attrs }: Node): DOMOutputSpec => {
-  const { colspan, rowspan, color, align } = attrs;
+  const { colspan, rowspan, color, align }: Record<string, unknown> = attrs;
   const shown: Attrs = {
     ...(colspan === 1 ? {} : { colspan }),
     ...(rowspan === 1 ? {} : { rowspan }),

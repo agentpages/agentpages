@@ -273,6 +273,17 @@ export interface DocBlocks {
     blocks: string[];
 }
 
+// @public
+export interface DocCellAttrs {
+    // (undocumented)
+    color?: DocColor | false;
+    // (undocumented)
+    colspan?: number;
+    header?: boolean;
+    // (undocumented)
+    rowspan?: number;
+}
+
 // @public (undocumented)
 export type DocColor = (typeof DOC_COLORS)[number];
 
@@ -322,8 +333,7 @@ export interface DocLook {
     font?: DocFont;
     // (undocumented)
     headingFont?: DocFont;
-    // (undocumented)
-    width?: (typeof DOC_WIDTHS)[number];
+    width?: (typeof DOC_WIDTHS)[number] | number;
 }
 
 // @public (undocumented)
@@ -347,7 +357,7 @@ export type DocOp = {
 } | ({
     op: "set";
     target: DocTarget;
-} & DocAttrs & DocLook) | ({
+} & DocAttrs & DocCellAttrs & DocLook) | ({
     op: "format";
     target: DocTarget;
 } & DocStyles) | {
@@ -360,6 +370,14 @@ export type DocOp = {
 
 // @public
 export const DocOpsSchema: Schema<DocOp[]>;
+
+// @public
+export interface DocPlaces extends DocBlocks {
+    // (undocumented)
+    col?: number;
+    // (undocumented)
+    row?: number;
+}
 
 // @public
 export interface DocQuote {
@@ -410,7 +428,7 @@ export interface DocStyles {
 }
 
 // @public
-export type DocTarget = DocQuote | DocBlocks | {
+export type DocTarget = DocQuote | DocPlaces | {
     root: true;
 };
 

@@ -46,6 +46,8 @@ export const textsFrom = (content: DocContent): { texts: Node[]; notices: string
   return { texts: fitting(blocks), notices };
 };
 
+const idAt = (cell: Node, at: number): unknown => cell.maybeChild(at)?.attrs.id ?? null;
+
 /** A cell with other texts, which take the place of those it had one by one. */
 export const retexted = (cell: Node, texts: readonly Node[]): Node =>
-  cell.copy(Fragment.from(texts.map((text, at) => withAttrs(text, { id: cell.maybeChild(at)?.attrs.id ?? null }))));
+  cell.copy(Fragment.from(texts.map((text, at) => withAttrs(text, { id: idAt(cell, at) }))));
