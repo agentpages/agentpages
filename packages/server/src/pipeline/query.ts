@@ -1,6 +1,6 @@
 import type { Principal } from "../access/principal.js";
 import type { Tx } from "@agentpages/storage";
-import { handle } from "./handle.js";
+import { handle, type Operation } from "./handle.js";
 import type { Context, Handler, Schemas, Spec } from "./operation.js";
 import { type Outcome, refuse } from "./outcome.js";
 
@@ -12,22 +12,33 @@ export const settle =
     return beyond === undefined ? spec.run(context, tx) : Promise.resolve(refuse(beyond));
   };
 
+const reading =
+  <P, T, R, Who extends Principal>(spec: Spec<P, T, R, Who>): Operation<P, T, R, Who>["inside"] =>
+  (place) =>
+  async (request, tx) => {
+    const found = await place.find(request, tx);
+    return found.ok ? settle(spec)({ ...request, target: found.value }, tx) : found;
+  };
+
 /** An operation that changes nothing. */
 export const query = <P, T, R, Who extends Principal = Principal>(
   schemas: Schemas<P, R>,
   spec: Spec<P, T, R, Who>,
 ): Handler<P, R, Who> => ({
   schemas,
-  answer: (call) =>
-    handle(
-      {
-        schemas,
-        spec,
-        inside: (place) => async (request, tx) => {
-          const found = await place.find(request, tx);
-          return found.ok ? settle(spec)({ ...request, target: found.value }, tx) : found;
-        },
-      },
-      call,
-    ),
+  answer: (call) => handle({ schemas, spec, inside: reading(spec) }, call),
+});
+
+interface Slow<P, T, Found, R, Who extends Principal> extends Spec<P, T, Found, Who> {
+  /** What the request comes to, from what the transaction found. It holds no lock. */
+  after: (found: Found) => Promise<Outcome<R>>;
+}
+
+/** An operation that changes nothing, and that takes longer than a transaction may. */
+export const slowQuery = <P, T, Found, R, Who extends Principal = Principal>(
+  schemas: Schemas<P, R>,
+  { after, ...spec }: Slow<P, T, Found, R, Who>,
+): Handler<P, R, Who> => ({
+  schemas,
+  answer: (call) => handle({ schemas, spec, inside: reading(spec), after }, call),
 });

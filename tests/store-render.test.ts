@@ -1,0 +1,177 @@
+import { type Answer, type Diagnostic, TOOL_SCHEMAS } from "@agentpages/protocol";
+import { expect, test } from "vitest";
+import { PICTURE, rendererOf } from "./support/renderer.ts";
+import { ADVERTISED, call, COMMIT, committed, committing, failureOf, HOST_REQUEST, op, PAGE, PUBLISHED, publishing, put, resultOf, uuid, world, type World } from "./support/store.ts";
+
+const urlOf = (answer: Answer): string => resultOf(TOOL_SCHEMAS.pages_publish.result, answer).url;
+
+const rendering = (target: World, chosen: object = {}): Promise<Answer> => call(target, ["pages_render", { pageId: PAGE, ...chosen }]);
+
+/** A Store that renders, with a page that has one commit. */
+const withPage = async (answer: Parameters<typeof rendererOf>[0]): Promise<{ target: World; url: string; jobs: unknown[] }> => {
+  const { renderer, jobs } = rendererOf(answer);
+  const target = world({ ports: { renderer } });
+  const url = urlOf(await call(target, PUBLISHED));
+  await call(target, committed(2, [put("a")]));
+  return { target, url, jobs };
+};
+
+test("[RENDER-3] a Store advertises the limits of its renderer, and lists pages_render exactly when it has one", () => {
+  const { renderer } = rendererOf(PICTURE);
+  const [able, unable] = [world({ ports: { renderer } }), world()];
+
+  expect(able.driver.capability).toStrictEqual({ version: "0.1", ...ADVERTISED, render: { maxWidth: 1400, maxHeight: 900, settleTimeoutMs: 10_000 } });
+  expect(able.tools).toContain("pages_render");
+  expect([Object.keys(unable.driver.capability), unable.tools].flat()).not.toContain("render");
+  expect(unable.tools).not.toContain("pages_render");
+});
+
+test("[RENDER-1] [RENDER-4] [RENDER-5] a render answers its result with the picture beside it, and the seq of the page scope", async () => {
+  const diagnostics: Diagnostic[] = [{ kind: "script-error", message: "Error: no" }];
+  const { target, url, jobs } = await withPage({ ...PICTURE, settled: false, diagnostics, diagnosticsTruncated: true });
+  const answer = await rendering(target, { viewport: { width: 400, height: 300 }, theme: "dark", y: 50 });
+
+  expect(answer).toStrictEqual({
+    kind: "result",
+    result: {
+      version: 1,
+      seq: 1,
+      settled: false,
+      image: { mimeType: "image/png", width: 400, height: 300 },
+      page: { width: 1280, height: 2400 },
+      diagnostics,
+      diagnosticsTruncated: true,
+    },
+    image: { mimeType: "image/png", data: "UE5H" },
+  });
+  expect(jobs).toStrictEqual([{ pageId: PAGE, url, version: 1, viewport: { width: 400, height: 300 }, theme: "dark", y: 50 }]);
+});
+
+test("[RENDER-6] a render is of the top of the page in a light window of 1280 by 800, when the agent does not say", async () => {
+  const { target, url, jobs } = await withPage(PICTURE);
+  const answer = await rendering(target);
+
+  expect(jobs).toStrictEqual([{ pageId: PAGE, url, version: 1, viewport: { width: 1280, height: 800 }, theme: "light", y: 0 }]);
+  expect(resultOf(TOOL_SCHEMAS.pages_render.result, answer).image).toStrictEqual({ mimeType: "image/png", width: 1280, height: 800 });
+});
+
+test("[RENDER-9] the 1280 by 800 of a render that names no viewport is within the limits or beyond them", async () => {
+  const { renderer, jobs } = rendererOf(PICTURE);
+  const target = world({ ports: { renderer: { ...renderer, limits: { ...renderer.limits, maxWidth: 1279 } } } });
+  await call(target, PUBLISHED);
+
+  expect(failureOf(await rendering(target))).toMatchObject({ error: "LimitExceeded", message: "viewport 1280x800 is larger than 1279x900" });
+  expect(jobs).toStrictEqual([]);
+});
+
+test("[RENDER-17] a full queue, a page that stops the browser and a browser that fails are each an error of their own", async () => {
+  const outcomes = [{ kind: "busy", retryAfterMs: 700 } as const, { kind: "overrun" } as const, new Error("The browser is gone.")];
+  const failures = await Promise.all(outcomes.map(async (outcome) => failureOf(await rendering((await withPage(outcome)).target))));
+
+  expect(failures).toMatchObject([
+    { error: "RateLimited", retryable: true, retryAfterMs: 700, message: "Too many renders wait. Wait 700 ms." },
+    { error: "LimitExceeded", retryable: false, message: expect.stringContaining("no picture of it could be taken") as unknown },
+    { error: "Unavailable", retryable: true, message: expect.stringContaining("The browser failed.") as unknown },
+  ]);
+});
+
+test("[REL-24] a render has one log record, which says what became of it", async () => {
+  const { target } = await withPage(new Error("The browser is gone."));
+  const before = target.logs.length;
+  await rendering(target);
+
+  expect(target.logs.slice(before)).toMatchObject([{ method: "pages_render", pageId: PAGE, outcome: "error", error: "Unavailable", actor: { kind: "agent" } }]);
+});
+
+test("a render holds no lock of its page while the browser takes the picture", async () => {
+  const { renderer } = rendererOf(PICTURE);
+  const meanwhile: Answer[] = [];
+  const target: World = world({
+    ports: {
+      renderer: {
+        ...renderer,
+        render: async (job) => {
+          meanwhile.push(await call(target, committed(3, [put("b")])));
+          return renderer.render(job);
+        },
+      },
+    },
+  });
+  await call(target, PUBLISHED);
+  const answer = await rendering(target);
+
+  expect(meanwhile.map(({ kind }) => kind)).toStrictEqual(["result"]);
+  expect(resultOf(TOOL_SCHEMAS.pages_render.result, answer).seq).toBe(0);
+});
+
+test("a render whose storage fails asks no browser", async () => {
+  const { target, jobs } = await withPage(PICTURE);
+  target.failAt("get");
+
+  expect(failureOf(await rendering(target))).toMatchObject({ error: "Unavailable" });
+  expect(jobs).toStrictEqual([]);
+});
+
+/** What the browser that renders `PAGE` is answered, by the method or the operation it asks for. */
+const askedByRender = (target: World, url: string) => {
+  const envelope = { principal: { kind: "render", pageId: PAGE } as const, requestId: HOST_REQUEST };
+  return {
+    view: (method: string, params: unknown): Promise<Answer> => target.view({ method, params, url, ...envelope }),
+    host: (operation: string, input: object = {}): Promise<Answer> => target.host({ operation, input: { url, ...input }, ...envelope }),
+  };
+};
+
+test("[RENDER-20] a render reads a private page, as a viewer whom nobody knows", async () => {
+  const { target, url } = await withPage(PICTURE);
+  const { view, host } = askedByRender(target, url);
+  const listed = await view("agentpages/state/list", { scope: "page", collection: "tasks" });
+  const before = target.logs.length;
+
+  expect(listed).toMatchObject({ kind: "result", result: { documents: [{ id: "a" }] } });
+  expect(await view("agentpages/identity/get", {})).toStrictEqual({ kind: "result", result: { viewer: null } });
+  expect(await host("pages_open")).toMatchObject({ kind: "result", result: { page: { pageId: PAGE, access: "private" } } });
+  expect(await host("pages_heads")).toStrictEqual({ kind: "result", result: { version: 1, seq: 1, comments: 0 } });
+  expect(target.logs.slice(before).map(({ actor }) => actor)).toStrictEqual([{ kind: "anonymous" }, { kind: "anonymous" }, { kind: "anonymous" }]);
+});
+
+test("[RENDER-20] a render changes nothing, also of a page anyone may write, and has no scope of its own", async () => {
+  const { target } = await withPage(PICTURE);
+  const url = urlOf(await call(target, ["pages_set_access", { opId: op(5), pageId: PAGE, access: "link-write" }]));
+  const { view, host } = askedByRender(target, url);
+  const commit = committing(6, [put("b")]);
+  const file = { opId: op(7), id: "f", name: "f", mimeType: "f", blob: "" };
+  const answers = [
+    await view(COMMIT, commit),
+    await view("agentpages/files/put", file),
+    await view("agentpages/files/delete", { opId: op(8), id: "f" }),
+    await host("comments_start", { opId: op(9), body: "Hi" }),
+    await view(COMMIT, { ...commit, scope: "viewer" }),
+    await view("agentpages/state/list", { scope: "viewer", collection: "tasks" }),
+  ];
+
+  expect(answers.map((answer) => failureOf(answer)?.error)).toStrictEqual(["Forbidden", "Forbidden", "Forbidden", "Forbidden", "Unauthenticated", "Unauthenticated"]);
+});
+
+test("[RENDER-20] a render of one page reads no other, whoever its owner is", async () => {
+  const { target } = await withPage(PICTURE);
+  const other = urlOf(await call(target, ["pages_publish", publishing({ page: 2, baseVersion: 0, op: 4 })]));
+
+  expect(failureOf(await askedByRender(target, other).host("pages_open"))).toMatchObject({ error: "Forbidden" });
+  expect(failureOf(await askedByRender(target, other.replace(uuid(2), uuid(3))).host("pages_open"))).toMatchObject({ error: "NotFound" });
+});
+
+test("[RENDER-21] a render is answered nothing that only a real host has", async () => {
+  const { target, url } = await withPage(PICTURE);
+  const methods = ["sampling/createMessage", "ui/message", "ui/update-model-context", "ui/download-file", "ui/open-link"];
+  const answers = await Promise.all(methods.map((method) => askedByRender(target, url).view(method, {})));
+
+  expect(answers).toStrictEqual(methods.map(() => ({ kind: "unknown-method", code: -32_601 })));
+});
+
+test("a Store without state renders too, at seq 0", async () => {
+  const { renderer } = rendererOf(PICTURE);
+  const target = world({ ports: { renderer }, config: { capability: { limits: ADVERTISED.limits } } });
+  await call(target, PUBLISHED);
+
+  expect(resultOf(TOOL_SCHEMAS.pages_render.result, await rendering(target)).seq).toBe(0);
+});

@@ -1,0 +1,28 @@
+import type { Diagnostic, RenderInput, RenderLimits } from "@agentpages/protocol";
+
+/** What to take a picture of, and how. */
+export interface RenderJob extends Required<RenderInput> {
+  /** The page's current `url`. */
+  url: string;
+  /** The page's current version. */
+  version: number;
+}
+
+export interface Picture {
+  /** The PNG, as base64. */
+  png: string;
+  settled: boolean;
+  /** The size of the whole page. */
+  page: { width: number; height: number };
+  diagnostics: Diagnostic[];
+  diagnosticsTruncated: boolean;
+}
+
+/** A picture, or why there is none: too many renders wait, or the page kept the browser from taking it in time. */
+export type Rendered = { kind: "picture"; picture: Picture } | { kind: "busy"; retryAfterMs: number } | { kind: "overrun" };
+
+export interface Renderer {
+  readonly limits: RenderLimits;
+  /** Opens a page in a browser as a viewer who may only read it. A rejection means that the browser failed. */
+  render(job: RenderJob): Promise<Rendered>;
+}
