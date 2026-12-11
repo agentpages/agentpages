@@ -130,3 +130,11 @@ What a document offers a person and an agent, and how much of it is built. A fea
 | DOC-87 | Export to Markdown | Save a copy | Get the text, with a list of what did not carry | Planned |
 | DOC-88 | Export to Word and PDF | Save a copy | Get the file | Planned |
 | DOC-89 | Import a Word file | Turn a file into a document | Import without retyping, and report losses | Planned |
+
+## Once hosted
+
+These need other people to be able to reach a document, so they come after it is hosted.
+
+| Tag | Feature | What a person can do | What an agent can do | Status |
+|---|---|---|---|---|
+| DOC-90 | Mention people by email | Mention someone by their email address, and they hear of it | Mention someone when its person asks it to | Planned |
