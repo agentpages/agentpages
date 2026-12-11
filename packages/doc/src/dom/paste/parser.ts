@@ -1,4 +1,5 @@
 import { type Kind, KINDS, LINK_PATTERN } from "@agentpages/prose";
+import { DOC_ALIGNS, DOC_COLORS } from "@agentpages/protocol";
 import { type Attrs, DOMParser, type TagParseRule } from "prosemirror-model";
 import { shape } from "../schema/blocks.js";
 import { schema } from "../schema/schema.js";
@@ -10,9 +11,14 @@ const listsAround = (element: Element | null): number =>
 
 const numberIn = (text: string | null | undefined): number => Number(/^\d{1,6}$/u.exec(text ?? "")?.[0] ?? 0);
 
+const alignOf = ({ dataset, style }: HTMLElement): Attrs => {
+  const align = DOC_ALIGNS.find((one) => one !== "left" && (one === dataset.align || one === style.textAlign));
+  return align === undefined ? {} : { align };
+};
+
 const place = (element: HTMLElement): Attrs => {
   const own = element.matches("li, li > :first-child") ? 1 : 0;
-  return { depth: numberIn(element.dataset.depth) || Math.max(0, listsAround(element) - own) };
+  return { ...alignOf(element), depth: numberIn(element.dataset.depth) || Math.max(0, listsAround(element) - own) };
 };
 
 /** A block of a kind. */
@@ -51,12 +57,13 @@ const languageOf = (element: HTMLElement): string => element.dataset.language ??
 const code: AttrsOf = being("code", (element) => ({ language: languageOf(element) }));
 
 /** A block of this editor, which says itself what it is. */
-const own: AttrsOf = ({ dataset, localName }) => {
+const own: AttrsOf = (element) => {
+  const { dataset, localName } = element;
   const kind = KINDS.find((one) => one === dataset.kind);
   if (kind === undefined) return false;
   const level = /^h[1-6]$/u.test(localName) ? Number(localName.slice(1)) : 1;
   const start = numberIn(dataset.start) || null;
-  return { depth: numberIn(dataset.depth), ...shape(kind, { level, start, checked: dataset.checked === "true", language: dataset.language ?? "" }) };
+  return { depth: numberIn(dataset.depth), ...alignOf(element), ...shape(kind, { level, start, checked: dataset.checked === "true", language: dataset.language ?? "" }) };
 };
 
 const pending: AttrsOf = ({ dataset }) => ({ depth: numberIn(dataset.depth), intent: dataset.intent ?? "" });
@@ -66,9 +73,12 @@ const link: AttrsOf = (element) => {
   return LINK_PATTERN.test(href) && { href };
 };
 
+const colorIn = (color: string | undefined): string | undefined => DOC_COLORS.find((one) => one === color);
+
 /** Reads what was copied from a web page, another app or a document. A link that is none is left out, and no id is read. */
 export const clipboardParser: DOMParser = new DOMParser(schema, [
-  { tag: "button, select, svg, textarea, input, [role=checkbox]", ignore: true },
+  { tag: "button, select, svg, textarea, input, [role=checkbox], [role=button], .back", ignore: true },
+  { tag: "nav[data-kind=contents]", node: "contents", getAttrs: place, priority: 60 },
   { tag: "div[data-kind=pending]", node: "pending", getAttrs: pending },
   block("[data-block][data-kind]", own),
   block("h1, h2, h3, h4, h5, h6", heading),
@@ -91,4 +101,8 @@ export const clipboardParser: DOMParser = new DOMParser(schema, [
   { style: "text-decoration-line=line-through", mark: "strike" },
   { tag: "code, kbd, samp", mark: "code" },
   { tag: "a", mark: "link", getAttrs: link },
+  { tag: "u", mark: "underline" },
+  { tag: "mark", mark: "highlight", getAttrs: ({ dataset }) => ({ color: colorIn(dataset.color) ?? "yellow" }) },
+  { tag: "span[data-color]", mark: "color", getAttrs: ({ dataset }) => colorIn(dataset.color) !== undefined && { color: dataset.color } },
+  { tag: "sup[data-note]", mark: "footnote", getAttrs: ({ dataset }) => ({ note: dataset.note }) },
 ]);

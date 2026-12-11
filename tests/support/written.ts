@@ -13,6 +13,9 @@ export const KINDS: [string, Record<string, unknown>][] = [
   ["[ ] ", { kind: "check" }],
   ["[x] ", { kind: "check", checked: true }],
   ["> ", { kind: "quote" }],
+  ["v ", { kind: "toggle" }],
+  ["^ ", { kind: "footnote" }],
+  ["[toc]", { kind: "contents" }],
   ["$ ", { kind: "code" }],
   ["---", { kind: "divider" }],
   ["::", { kind: "pending" }],
@@ -36,7 +39,7 @@ export const lineOf = (line: string): Line => {
 const blockOf = ({ depth, attrs, text }: Line, at: number): object => {
   const letters = text.replaceAll(CURSOR, "");
   const place = { id: `b${at + 1}`, depth };
-  if (attrs.kind === "divider") return { type: "divider", attrs: place };
+  if (attrs.kind === "divider" || attrs.kind === "contents") return { type: attrs.kind, attrs: place };
   if (attrs.kind === "pending") return { type: "pending", attrs: { ...place, intent: text } };
   return { type: "textblock", attrs: { ...place, ...attrs }, content: letters === "" ? [] : [{ type: "text", text: letters }] };
 };

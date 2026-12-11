@@ -236,12 +236,11 @@ test("[PROSE-1] [PROSE-2] an agent that does just what the instructions of the s
   expect(made).toMatchObject({ revision: 1, text: expect.stringMatching(/^@\w+ [0-9a-f]{8} …$/u) as unknown, notices: [] });
 });
 
-test("[PROSE-1] the instructions and the text of the tools of documents are short", async () => {
+test("[PROSE-1] [PROSE-2] what an agent loads to make a document, the instructions and three tools, is under 12 kB", async () => {
   const agent = await agentOf(await started());
   const { tools } = await agent.listTools();
-  const bytes = Object.fromEntries(tools.filter(({ name }) => name.startsWith("doc_")).map((tool) => [tool.name, JSON.stringify(tool).length]));
+  const loaded = tools.filter(({ name }) => ["doc_edit", "doc_read", "pages_publish"].includes(name)).map((tool) => JSON.stringify(tool).length);
 
-  expect(agent.getInstructions()?.length).toBeLessThan(1100);
-  expect(Number(bytes.doc_edit)).toBeLessThan(9000);
-  expect(Number(bytes.doc_read)).toBeLessThan(1700);
+  expect(loaded).toHaveLength(3);
+  expect(loaded.reduce((sum, bytes) => sum + bytes, String(agent.getInstructions()).length)).toBeLessThan(12_000);
 });

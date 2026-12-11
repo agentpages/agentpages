@@ -9,10 +9,6 @@ import { type ManualTimers, manualTimers } from "./bridge.ts";
 import { accepted, fakeLive, refusedWith, type Sent } from "./fake-live.ts";
 import { CURSOR, KINDS, type Line, lineOf, write } from "./written.ts";
 
-const NO_RECT = { top: 0, bottom: 0, left: 0, right: 0 };
-
-Object.assign(Range.prototype, { getClientRects: () => [], getBoundingClientRect: () => NO_RECT });
-
 /** An editor whose Store is the test. */
 export interface Editor extends DocEditor {
   element: HTMLElement;
