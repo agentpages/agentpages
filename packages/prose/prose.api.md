@@ -5,12 +5,16 @@
 ```ts
 
 import { ErrorName } from '@agentpages/protocol';
+import { Model } from '@agentpages/protocol';
 import { Node as Node_2 } from 'prosemirror-model';
 import { Schema } from 'prosemirror-model';
 import { Transform } from 'prosemirror-transform';
 
 // @public (undocumented)
 export type BlockName = "textblock" | "divider" | "pending";
+
+// @public
+export const BODY = "body";
 
 // @public
 export type Content = {
@@ -54,6 +58,9 @@ export interface Edits {
 }
 
 // @public
+export const FRAGMENT = "prose";
+
+// @public
 export interface Guard {
     // (undocumented)
     force?: boolean;
@@ -70,14 +77,26 @@ export type Kind = (typeof KINDS)[number];
 // @public
 export const KINDS: readonly ["paragraph", "heading", "bullet", "ordered", "check", "quote", "code"];
 
+// @public
+export const LINK_PATTERN: RegExp;
+
+// @public
+export const MAIN = "main";
+
 // @public (undocumented)
 export type MarkName = "link" | "bold" | "italic" | "strike" | "code";
+
+// @public
+export const MODEL = "prose";
 
 // @public
 export const parseMarkdown: (markdown: string) => Written;
 
 // @public
 export const printMarkdown: (blocks: readonly Node_2[]) => string;
+
+// @public
+export const proseModel: Model;
 
 // @public
 export const read: (doc: Node_2, view: ReadView) => ReadResult;

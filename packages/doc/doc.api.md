@@ -6,76 +6,42 @@
 
 import { Cancel } from '@agentpages/protocol';
 import { ClientPorts } from '@agentpages/client';
-import { Document as Document_2 } from '@agentpages/protocol';
-import { EditorState } from 'prosemirror-state';
-import { Node as Node_2 } from 'prosemirror-model';
-import { Plugin as Plugin_2 } from 'prosemirror-state';
-import { Schema } from 'prosemirror-model';
+import { EditorView } from 'prosemirror-view';
 import { State } from '@agentpages/client';
-import { StateLimits } from '@agentpages/protocol';
 import { Timers } from '@agentpages/protocol';
-import { Transaction } from 'prosemirror-state';
-import { Transform } from 'prosemirror-transform';
-import { TreeNode } from '@agentpages/protocol';
 import { TypesPublishParams } from '@agentpages/protocol';
-
-// @public
-export interface Block {
-    // (undocumented)
-    data: TreeNode;
-    // (undocumented)
-    id: string;
-}
-
-// @public
-export type BlockNodeName = "paragraph" | "quote" | "heading" | "list-item" | "code-block" | "divider";
-
-// @public
-export const blocksOf: (doc: Node_2) => Block[];
+import * as Y from 'yjs';
 
 // @public
 export const createDocSession: (ports: DocPorts) => DocSession;
 
-// @public
-export interface DocLimits extends StateLimits {
+// @public (undocumented)
+export interface DocEditor extends Pick<DocSession, "close" | "flush"> {
     // (undocumented)
-    maxRequestBytes: number;
+    view: EditorView;
 }
 
 // @public
-export type DocNotice = "kept-yours" | "removed-by-other";
-
-// @public
-export const docOf: (blocks: readonly Stored[]) => Node_2;
-
-// @public (undocumented)
 export interface DocPorts {
-    ids: () => string;
-    // (undocumented)
-    limits: DocLimits;
-    plugins: readonly Plugin_2[];
-    random: () => number;
     // (undocumented)
     state: State;
     // (undocumented)
     timers: Timers;
 }
 
-// @public (undocumented)
+// @public
 export interface DocSession {
+    // (undocumented)
     close(): void;
-    dispatch(transaction: Transaction): void;
-    editor(): EditorState;
     flush(): void;
-    watch(listen: (editor: EditorState, status: DocStatus) => void): Cancel;
+    hold(): Cancel;
+    watch(listen: (body: Y.XmlFragment | null, status: DocStatus) => void): Cancel;
 }
 
-// @public (undocumented)
+// @public
 export interface DocStatus {
     current: boolean;
-    notice?: DocNotice;
     readOnly: boolean;
-    refused: readonly string[];
     saved: boolean;
 }
 
@@ -83,43 +49,13 @@ export interface DocStatus {
 export const docType: (html: string) => Omit<TypesPublishParams, "opId" | "baseVersion">;
 
 // @public
-export interface Edits {
-    // (undocumented)
-    put: Block[];
-    // (undocumented)
-    removed: string[];
-}
+export type EditorPorts = DocPorts & Pick<ClientPorts, "random">;
 
 // @public
-export const editsBetween: (before: Node_2, after: Node_2) => Edits;
-
-// @public (undocumented)
-export type MarkName = "bold" | "italic" | "code" | "link";
-
-// @public
-export const mountDocEditor: (element: Element, ports: Omit<DocPorts, "plugins">) => DocSession;
+export const mountDocEditor: (element: Element, input: EditorPorts) => DocEditor;
 
 // @public
 export const mountDocView: (element: Element, ports: ClientPorts) => Promise<void>;
-
-// @public
-export const nodeOf: (input: Stored, depth: number) => Node_2;
-
-// @public
-export const schema: Schema<BlockNodeName | "doc" | "text", MarkName>;
-
-// @public
-export const settle: (edit: Transform, settling: Settling) => void;
-
-// @public (undocumented)
-export interface Settling {
-    before: Node_2;
-    ids: () => string;
-    random: () => number;
-}
-
-// @public
-export type Stored = Pick<Document_2, "id" | "data">;
 
 // (No @packageDocumentation comment for this package)
 
