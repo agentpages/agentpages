@@ -27,11 +27,11 @@ export interface ChipSetup {
   openTab: (tab: string) => void;
 }
 
-export const chipsKey: PluginKey<Chips> = new PluginKey("chips");
+const chipsKey: PluginKey<Chips> = new PluginKey("chips");
 
 const markOf = (node: Node): Mark | undefined => node.marks.find(({ type }) => CHIPS.some((name) => name === type.name));
 
-export const chipsIn = (doc: Node): Chip[] => {
+const chipsIn = (doc: Node): Chip[] => {
   const all: Chip[] = [];
   doc.descendants((node, from) => {
     const mark = markOf(node);
@@ -41,7 +41,7 @@ export const chipsIn = (doc: Node): Chip[] => {
 };
 
 /** The chip at a place, or right before it. */
-export const chipAt = (doc: Node, pos: number): Chip | undefined => chipsIn(doc).find(({ from }) => from === pos || from === pos - 1);
+const chipAt = (doc: Node, pos: number): Chip | undefined => chipsIn(doc).find(({ from }) => from === pos || from === pos - 1);
 
 const decorated = (doc: Node, names: Names): DecorationSet =>
   DecorationSet.create(

@@ -1,13 +1,7 @@
 import { expect } from "@playwright/test";
+import { STATUS } from "../tests/support/lists.ts";
 import { openDoc, placeCaret, test } from "./support/test.ts";
 
-const STATUS = { op: "put", collection: "enums", id: "status", data: { name: "Status", options: [{ id: "o1", name: "To do" }, { id: "o2", name: "Done", color: "green" }] } };
-
-const bare = (text: string): string =>
-  text
-    .split("\n")
-    .filter((line) => !line.startsWith("@"))
-    .join("\n");
 
 test("[DOC-36] a person inserts a date and picks another day, and the agent reads it as a date", async ({ page, agent }) => {
   const doc = await agent.publish({ a1: "Due" });
@@ -18,7 +12,7 @@ test("[DOC-36] a person inserts a date and picks another day, and the agent read
   await page.frameLocator("iframe").getByRole("textbox", { name: "Date" }).fill("2026-09-29");
 
   await expect(editor.locator('.chip[data-chip="date"]')).toHaveAttribute("data-label", /Sep 29, 2026|29 Sept? 2026/u);
-  await expect.poll(async () => bare(await doc.view({ kind: "document" }))).toBe("Due :date[2026-09-29]");
+  await expect.poll(() => doc.markdown()).toBe("Due :date[2026-09-29]");
 });
 
 test("[DOC-37] a person mentions themself, and the agent reads the mention as the person it acts for", async ({ page, agent }) => {
@@ -29,7 +23,7 @@ test("[DOC-37] a person mentions themself, and the agent reads the mention as th
   await page.keyboard.press("Enter");
 
   await expect(editor.locator('.chip[data-chip="mention"]')).toHaveAttribute("data-label", /^@\S/u);
-  await expect.poll(async () => bare(await doc.view({ kind: "document" }))).toBe("Ask :mention[me]");
+  await expect.poll(() => doc.markdown()).toBe("Ask :mention[me]");
 });
 
 test("[DOC-38] [DOC-39] a person picks a choice and renames it once in its list, and every dropdown follows", async ({ page, agent }) => {
@@ -51,5 +45,5 @@ test("[DOC-38] [DOC-39] a person picks a choice and renames it once in its list,
   await expect(first).toHaveAttribute("data-label", "Shipped");
   await expect(inCell).toHaveAttribute("data-label", "Shipped");
   await expect(inCell).toHaveAttribute("data-tint", "green");
-  await expect.poll(async () => bare(await doc.view({ kind: "document" }))).toBe("Ship :pick[Shipped]{enum=status}\n| Task | State |\n|---|---|\n| Test | :pick[Shipped]{enum=status} |");
+  await expect.poll(() => doc.markdown()).toBe("Ship :pick[Shipped]{enum=status}\n| Task | State |\n|---|---|\n| Test | :pick[Shipped]{enum=status} |");
 });

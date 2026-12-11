@@ -3,7 +3,7 @@ import { type DocTab, type DocTabData, MAIN_NAME, type Op, TABS } from "@agentpa
 import type { Names } from "./shelf.js";
 
 /** What a tab holds in `TABS`, or would hold: the first tab has its name and place without a document. */
-export const recordOf = ({ records }: Names, id: string): DocTabData => records.get(id) ?? { name: MAIN_NAME, order: 0 };
+const recordOf = ({ records }: Names, id: string): DocTabData => records.get(id) ?? { name: MAIN_NAME, order: 0 };
 
 const put = (id: string, data: DocTabData): Op => ({ op: "put", collection: TABS, id, data: { ...data } });
 

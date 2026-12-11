@@ -5,7 +5,7 @@ import type { Names } from "../../shelf/shelf.js";
 const RUN_MS = 10 * 60 * 1000;
 
 /** Revisions of one author, each at most ten minutes after the one before: one version to a person. */
-export interface Version {
+export interface Batch {
   /** Newest first. */
   revisions: Revision[];
   author: string;
@@ -23,8 +23,8 @@ const authorOf = (by: Actor, { people, viewer }: Names): string => {
 const isNear = (newer: Revision, older: Revision): boolean => Date.parse(newer.at) - Date.parse(older.at) <= RUN_MS;
 
 /** Revisions, newest first, as versions. */
-export const versionsOf = (revisions: readonly Revision[], names: Names): Version[] => {
-  const versions: Version[] = [];
+export const versionsOf = (revisions: readonly Revision[], names: Names): Batch[] => {
+  const versions: Batch[] = [];
   for (const revision of revisions) {
     const last = versions.at(-1);
     const oldest = last?.revisions.at(-1);
@@ -37,7 +37,7 @@ export const versionsOf = (revisions: readonly Revision[], names: Names): Versio
 const timeOf = (at: string): string => new Date(at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
 /** When a version was made, from its first revision to its last. */
-export const whenOf = ({ revisions }: Version): string => {
+export const whenOf = ({ revisions }: Batch): string => {
   const [newest, oldest] = [timeOf(revisions[0]?.at ?? ""), timeOf(revisions.at(-1)?.at ?? "")];
   return newest === oldest ? newest : `${oldest} – ${newest}`;
 };

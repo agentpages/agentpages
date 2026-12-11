@@ -28,6 +28,8 @@ What each word means in the spec, the code and everything we write. A word has o
 | **Version** | | An immutable snapshot of a page's content, numbered from 1. Agents publish versions. State has none: it changes by commits. |
 | **Type** | `Type`, `TypeInfo`, `TypeContent` | A published editor plus the schemas of the data it edits. Many pages share one. Not a TypeScript type. |
 | **Prose document** | `DocOp`, `DocTarget`, `DocQuote`, `DocBlocks`, `DocPlaces`, `DocSide`, `DocContent`, `DocGuard`, `DocAttrs`, `DocCellAttrs`, `DocLook`, `DocStyles`, `DocColor`, `DocFont`, `DocView` | What a person writes, such as a plan or a report: a page of the type that `@agentpages/doc` publishes. People and agents call it "a document", and so do texts for them. In the spec and the code a document is the next section's, and the text of a prose document is one that is live. The types are what an agent asks to be changed or shown. |
+| **Tab** | `DocTab`, `DocTabData` | One part of a prose document, with a name and a text of its own. A tab can be under another. |
+| **Chip** | `Chip`, `DocNames`, `DocEnum`, `DocEnumData`, `DocOption`, `DocPerson`, `DocPersonData` | A letter of a text that stands for a day, a person, a choice of a list or a tab, and shows the name it points to now. |
 | **Access** | | Who may open a page besides its owner: nobody (`private`), or anyone with its link, to read or also to write. |
 | **Link** | | A page's `url`, which carries a secret. It stops working when the page becomes private. Not a `StoreLink`, which is how a host calls its Store. |
 | **Render** | `RenderInput`, `RenderResult`, `Target`, `Place`, `Diagnostic` | A picture of a page that the Store takes for an agent, with the problems it found. |

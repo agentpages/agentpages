@@ -9,7 +9,7 @@ export { blocksOf, endOf } from "./model/places.js";
 export { BODY, FRAGMENT, LOOK, MAIN } from "./model/names.js";
 export type { ProseRefusal, RefusalCode } from "./model/refusal.js";
 export { ATOM_LETTER, type BlockName, type ChipName, CHIPS, DAY_PATTERN, KINDS, type Kind, LINK_PATTERN, type MarkName, schema } from "./model/schema.js";
-export { read, type Reading, type ReadResult } from "./read/read.js";
+export { read, type Reads, type ReadResult } from "./read/read.js";
 export { namedCells } from "./edit/tables/repair.js";
 export { blankCell, type Grid, type GridPlace, gridOf, isBlankCell, MOST_CELLS, type Slot, slotAt, tableOf } from "./model/tables/grid.js";
 export { type Area, areaOf, type Axis, type Lines, merged, slotsIn, unmerged, withLines, withoutLines } from "./model/tables/shape.js";

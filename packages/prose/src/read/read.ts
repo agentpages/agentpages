@@ -12,7 +12,7 @@ import { sinceLines } from "./since.js";
 export type ReadResult = { text: string } | { refusal: ProseRefusal };
 
 /** What to read of a document, and the names its chips point to. `since` is the document that a `since` view compares with. */
-export type Reading = { view: Exclude<DocView, { kind: "since" }>; names: DocNames } | { view: Extract<DocView, { kind: "since" }>; names: DocNames; since: Node };
+export type Reads = { view: Exclude<DocView, { kind: "since" }>; names: DocNames } | { view: Extract<DocView, { kind: "since" }>; names: DocNames; since: Node };
 
 const MOST_HITS = 20;
 
@@ -38,7 +38,7 @@ const textOfBlocks = (doc: Node, view: Exclude<DocView, { kind: "since" | "tabs"
 const textNow = (doc: Node, { view, names }: { view: Exclude<DocView, { kind: "since" }>; names: DocNames }): string =>
   view.kind === "tabs" ? tabLines(names) : textOfBlocks(doc, view);
 
-const textFor = (doc: Node, reading: Reading): string => ("since" in reading ? sinceLines(reading.since, doc) : textNow(doc, reading));
+const textFor = (doc: Node, reading: Reads): string => ("since" in reading ? sinceLines(reading.since, doc) : textNow(doc, reading));
 
 /** Reads a document, every block of which has an id. */
-export const read = (doc: Node, reading: Reading): ReadResult => orRefusal(() => ({ text: named(textFor(doc, reading), reading.names) }));
+export const read = (doc: Node, reading: Reads): ReadResult => orRefusal(() => ({ text: named(textFor(doc, reading), reading.names) }));

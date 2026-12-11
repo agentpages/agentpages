@@ -284,6 +284,11 @@ export interface DocCellAttrs {
     rowspan?: number;
 }
 
+// @public
+export const docCollections: () => Record<typeof TABS | typeof ENUMS | typeof PEOPLE, {
+    schema: JsonSchema;
+}>;
+
 // @public (undocumented)
 export type DocColor = (typeof DOC_COLORS)[number];
 
@@ -294,6 +299,17 @@ export type DocContent = {
     text: string;
 };
 
+// @public
+export interface DocEditing {
+    // (undocumented)
+    names: DocNames;
+    // (undocumented)
+    ops: DocOp[];
+}
+
+// @public
+export const DocEditingSchema: Schema<DocEditing>;
+
 // @public (undocumented)
 export interface DocEditParams {
     // (undocumented)
@@ -302,6 +318,7 @@ export interface DocEditParams {
     ops: DocOp[];
     // (undocumented)
     pageId: string;
+    tab?: string;
 }
 
 // @public (undocumented)
@@ -312,6 +329,31 @@ export interface DocEditResult {
     seq: number;
     text: string;
 }
+
+// @public
+export interface DocEnum {
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    name: string;
+    // (undocumented)
+    options: DocOption[];
+}
+
+// @public
+export interface DocEnumData {
+    // (undocumented)
+    name: string;
+    // (undocumented)
+    options: {
+        id: string;
+        name: string;
+        color?: DocColor;
+    }[];
+}
+
+// @public (undocumented)
+export const DocEnumDataSchema: Schema<DocEnumData>;
 
 // @public (undocumented)
 export type DocFont = (typeof DOC_FONTS)[number];
@@ -334,6 +376,17 @@ export interface DocLook {
     // (undocumented)
     headingFont?: DocFont;
     width?: (typeof DOC_WIDTHS)[number] | number;
+}
+
+// @public
+export interface DocNames {
+    // (undocumented)
+    enums: DocEnum[];
+    me: string;
+    // (undocumented)
+    people: DocPerson[];
+    // (undocumented)
+    tabs: DocTab[];
 }
 
 // @public (undocumented)
@@ -369,7 +422,31 @@ export type DocOp = {
 };
 
 // @public
-export const DocOpsSchema: Schema<DocOp[]>;
+export interface DocOption {
+    // (undocumented)
+    color?: DocColor;
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    name: string;
+}
+
+// @public
+export interface DocPerson {
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    name: string;
+}
+
+// @public
+export interface DocPersonData {
+    // (undocumented)
+    name: string;
+}
+
+// @public (undocumented)
+export const DocPersonDataSchema: Schema<DocPersonData>;
 
 // @public
 export interface DocPlaces extends DocBlocks {
@@ -382,6 +459,8 @@ export interface DocPlaces extends DocBlocks {
 // @public
 export interface DocQuote {
     // (undocumented)
+    all?: true;
+    // (undocumented)
     find: string;
     // (undocumented)
     nth?: number;
@@ -389,10 +468,25 @@ export interface DocQuote {
     within?: string;
 }
 
+// @public
+export interface DocReading {
+    // (undocumented)
+    names: DocNames;
+    // (undocumented)
+    since?: readonly Uint8Array[];
+    // (undocumented)
+    view: DocView;
+}
+
+// @public
+export const DocReadingSchema: Schema<DocReading>;
+
 // @public (undocumented)
 export interface DocReadParams {
     // (undocumented)
     pageId: string;
+    revision?: number;
+    tab?: string;
     // (undocumented)
     view: DocView;
 }
@@ -426,6 +520,32 @@ export interface DocStyles {
     // (undocumented)
     underline?: boolean;
 }
+
+// @public
+export interface DocTab {
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    name: string;
+    parent?: string;
+}
+
+// @public
+export interface DocTabData {
+    // (undocumented)
+    name: string;
+    order: number;
+    parent?: string;
+}
+
+// @public (undocumented)
+export const DocTabDataSchema: Schema<DocTabData>;
+
+// @public
+export const docTabs: (documents: readonly {
+    id: string;
+    data: DocTabData;
+}[]) => DocTab[];
 
 // @public
 export type DocTarget = DocQuote | DocPlaces | {
@@ -474,10 +594,12 @@ export type DocView = {
 } | {
     kind: "search";
     text: string;
+} | {
+    kind: "since";
+    revision: number;
+} | {
+    kind: "tabs";
 };
-
-// @public
-export const DocViewSchema: Schema<DocView>;
 
 // @public
 export type Empty = Record<string, never>;
@@ -493,6 +615,9 @@ export interface Entry {
     // (undocumented)
     id: string;
 }
+
+// @public
+export const ENUMS = "enums";
 
 // @public (undocumented)
 export const ERROR_NAMES: readonly ["NotFound", "Conflict", "Unauthenticated", "Forbidden", "LimitExceeded", "Unavailable", "RateLimited", "ResyncRequired", "InvalidParams", "Internal"];
@@ -1103,6 +1228,9 @@ export const LogRecordSchema: Schema<LogRecord>;
 export const MAIN = "main";
 
 // @public
+export const MAIN_NAME = "Tab 1";
+
+// @public
 export const MAX_ATTEMPTS = 6;
 
 // @public (undocumented)
@@ -1463,6 +1591,9 @@ export interface PeerPorts {
     timers: Timers;
 }
 
+// @public
+export const PEOPLE = "people";
+
 // @public (undocumented)
 export const PING = "ping";
 
@@ -1794,6 +1925,9 @@ export interface StateMethods {
         result: StateListResult;
     };
 }
+
+// @public
+export const TABS = "tabs";
 
 // @public (undocumented)
 export type Target = {

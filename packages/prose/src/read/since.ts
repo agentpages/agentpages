@@ -1,9 +1,6 @@
 import type { Node } from "prosemirror-model";
-import { hashIn } from "../model/hash.js";
 import { type Block, blocksOf, idOf } from "../model/places.js";
-import { rootLine, viewIn } from "./lines.js";
-
-const hashesIn = (blocks: readonly Block[]): Map<string, string> => new Map(blocks.map((block) => [idOf(block.node), hashIn(blocks, block)]));
+import { hashesIn, rootLine, viewIn } from "./lines.js";
 
 /** Runs of blocks that did not change, as one line for each run. */
 const withGaps = (blocks: readonly Block[], isChanged: (block: Block) => boolean): string[] => {

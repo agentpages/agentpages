@@ -5,7 +5,8 @@ import { ADVERTISED, ask, call, HTML, op, PAGE, publishing, resultOf, type World
 
 const { state } = ADVERTISED;
 
-const CAPABILITY = { ...ADVERTISED, limits: { ...ADVERTISED.limits, maxSchemaBytes: 4096 }, ...(state && { state: { ...state, models: [PROSE] } }) };
+/** What a Store with the model of text advertises, with room for the schemas of a document. */
+export const DOC_CAPABILITY = { ...ADVERTISED, limits: { ...ADVERTISED.limits, maxSchemaBytes: 4096 }, ...(state && { state: { ...state, models: [PROSE] } }) };
 
 /** A Store with `PAGE`, a document of the type that agentpages brings, shared for writing. */
 export interface DocWorld {
@@ -20,7 +21,7 @@ export interface DocWorld {
 const outcomeOf = (answer: Answer): unknown => (answer.kind === "result" ? answer.result : answer.kind === "failure" ? answer.failure : answer);
 
 export const docWorld = async (): Promise<DocWorld> => {
-  const target = world({ ports: { models: new Map([[PROSE, proseModel]]) }, config: { capability: CAPABILITY } });
+  const target = world({ ports: { models: new Map([[PROSE, proseModel]]) }, config: { capability: DOC_CAPABILITY } });
   await call(target, ["types_publish", { ...docType(HTML), opId: op(90), baseVersion: 0 }]);
   const published = await call(target, ["pages_publish", { ...publishing({ page: 1, baseVersion: 0, op: 91 }), content: { kind: "type", typeId: "doc" } }]);
   resultOf(TOOL_SCHEMAS.pages_publish.result, published);

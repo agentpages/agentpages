@@ -56,7 +56,8 @@ export const viewIn = (blocks: readonly Block[], shown: readonly Block[]): strin
 
 export const rootLine = (doc: Node): string => [`@root`, hashOf(doc.children), ...namedIn(doc.attrs, "font", "headingFont", "width")].join(" ");
 
-const hashesIn = (blocks: readonly Block[]): Map<string, string> => new Map(blocks.map((block) => [idOf(block.node), hashIn(blocks, block)]));
+/** The hash of each block, by its id. */
+export const hashesIn = (blocks: readonly Block[]): Map<string, string> => new Map(blocks.map((block) => [idOf(block.node), hashIn(blocks, block)]));
 
 /** The blocks that an edit made, changed or removed, a line each. */
 export const changeLines = (before: Node, after: Node): string => {

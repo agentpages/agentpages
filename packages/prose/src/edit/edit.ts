@@ -4,7 +4,7 @@ import { orRefusal, type ProseRefusal, Refused } from "../model/refusal.js";
 import { changeLines } from "../read/lines.js";
 import { applied, clashIn } from "./apply.js";
 import { changesFor } from "./changes.js";
-import { everyPlace, type Placed, sentRefusal } from "./places.js";
+import { everyPlace, type Aimed, sentRefusal } from "./places.js";
 import { settled } from "./references.js";
 import { repaired } from "./tables/repair.js";
 import type { EditResult, Edits } from "./types.js";
@@ -14,7 +14,7 @@ const clashRefusal = ([first, second]: [number, number]): ProseRefusal => {
   return { ...new Refused("overlap", { message }).refusal, opIndex: second };
 };
 
-const done = (doc: Node, { placed, random, names }: Omit<Edits, "ops"> & { placed: readonly Placed[] }): EditResult => {
+const done = (doc: Node, { placed, random, names }: Omit<Edits, "ops"> & { placed: readonly Aimed[] }): EditResult => {
   const changes = changesFor(doc, { ops: placed.map(({ op }) => op), random });
   if ("refusal" in changes) return sentRefusal(changes.refusal, { placed, names });
   const clash = clashIn(changes);

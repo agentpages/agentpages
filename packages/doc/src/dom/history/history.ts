@@ -7,7 +7,7 @@ import * as Y from "yjs";
 import type { Shelf } from "../../shelf/shelf.js";
 import { iconButton, lineButton, make } from "../menus/make.js";
 import { schema } from "../schema/schema.js";
-import { type Version, versionsOf, whenOf } from "./groups.js";
+import { type Batch, versionsOf, whenOf } from "./groups.js";
 
 /** The earlier versions of the tab that is open, to look at and to bring back. */
 export interface History {
@@ -47,7 +47,7 @@ const restore = async (panel: Panel, revision: number): Promise<void> => {
   else await load(panel, "Someone changed the tab since. Here are its versions as they are now.");
 };
 
-const look = async (panel: Panel, { version, isCurrent }: { version: Version; isCurrent: boolean }): Promise<void> => {
+const look = async (panel: Panel, { version, isCurrent }: { version: Batch; isCurrent: boolean }): Promise<void> => {
   const [newest] = version.revisions;
   if (newest === undefined) return;
   const state = await panel.state.live({ collection: BODY, id: panel.tab() }).at(newest.revision);
@@ -61,7 +61,7 @@ const look = async (panel: Panel, { version, isCurrent }: { version: Version; is
   panel.preview.replaceChildren(page, ...(isCurrent ? [] : [back]));
 };
 
-const versionButton = (panel: Panel, { version, isCurrent }: { version: Version; isCurrent: boolean }): HTMLElement => {
+const versionButton = (panel: Panel, { version, isCurrent }: { version: Batch; isCurrent: boolean }): HTMLElement => {
   const count = version.revisions.length;
   const button = make("button", { attributes: { type: "button", class: "version" }, children: [make("strong", { children: [isCurrent ? "Now" : version.author] }), make("span", { children: [`${whenOf(version)} · ${String(count)} ${count === 1 ? "change" : "changes"}${isCurrent ? ` by ${version.author}` : ""}`] })] });
   button.addEventListener("click", () => { void look(panel, { version, isCurrent }); });
@@ -94,11 +94,11 @@ const toggle = (panel: Panel): void => {
 /** A button that opens the versions of the tab that is open, beside the editor. */
 export const createHistory = (editor: HTMLElement, setup: HistorySetup): History => {
   const [list, preview] = [make("ol", { attributes: { class: "versions" } }), make("div", { attributes: { class: "preview" } })];
-  const aside = make("aside", { attributes: { class: "history", "aria-label": "Version history", hidden: "" }, children: [make("h2", { children: ["Version history"] }), list, preview] });
+  const aside = make("aside", { attributes: { class: "history", "aria-label": "Batch history", hidden: "" }, children: [make("h2", { children: ["Batch history"] }), list, preview] });
   const panel: Panel = { ...setup, aside, list, preview, latest: 0 };
   const closing = iconButton({ label: "Close history", sign: "×", act: () => { close(panel); } });
   aside.prepend(closing);
-  const button = iconButton({ label: "Version history", sign: "↺", act: () => { toggle(panel); } });
+  const button = iconButton({ label: "Batch history", sign: "↺", act: () => { toggle(panel); } });
   button.className = "history-button";
   button.removeAttribute("tabindex");
   editor.after(button, aside);

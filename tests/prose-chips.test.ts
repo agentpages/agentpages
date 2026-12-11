@@ -1,13 +1,7 @@
 import { expect, test } from "vitest";
-import { docFrom, done, idsIn, textOf } from "./support/prose.ts";
+import { docFrom, done, idsIn, markdownOf, textOf } from "./support/prose.ts";
 
 const CHIPPED = "Ship :date[2026-09-29] with :mention[me], :pick[Done]{enum=status} in :tab[Budget]";
-
-const markdownOf = (doc: Parameters<typeof textOf>[0]): string =>
-  textOf(doc, { kind: "document" })
-    .split("\n")
-    .filter((line) => !line.startsWith("@"))
-    .join("\n");
 
 const written = (markdown: string): ReturnType<typeof done>["doc"] => done(docFrom("Plan"), { op: "insert", at: { root: true }, side: "end", content: { markdown } }).doc;
 

@@ -7,6 +7,7 @@
 import { Attrs } from 'prosemirror-model';
 import { BODY } from '@agentpages/protocol';
 import { DocKind } from '@agentpages/protocol';
+import { DocNames } from '@agentpages/protocol';
 import { DocOp } from '@agentpages/protocol';
 import { DocView } from '@agentpages/protocol';
 import { ErrorName } from '@agentpages/protocol';
@@ -21,6 +22,9 @@ export type Area = Omit<Slot, "node" | "at">;
 
 // @public
 export const areaOf: (grid: Grid, slots: readonly Area[]) => Area;
+
+// @public
+export const ATOM_LETTER = "￼";
 
 // @public (undocumented)
 export type Axis = "row" | "col";
@@ -39,7 +43,16 @@ export const blocksOf: (doc: Node_2) => Block[];
 export { BODY }
 
 // @public
+export type ChipName = "date" | "mention" | "pick" | "tab";
+
+// @public (undocumented)
+export const CHIPS: readonly ChipName[];
+
+// @public
 export const COLUMN_WIDTHS: readonly [40, 1200];
+
+// @public
+export const DAY_PATTERN: RegExp;
 
 // @public
 export const edit: (doc: Node_2, input: Edits) => EditResult;
@@ -55,6 +68,7 @@ export type EditResult = {
 
 // @public (undocumented)
 export interface Edits {
+    names: DocNames;
     // (undocumented)
     ops: readonly DocOp[];
     random: () => number;
@@ -62,9 +76,6 @@ export interface Edits {
 
 // @public (undocumented)
 export const endOf: (input: Block) => number;
-
-// @public
-export const FOOTNOTE_LETTER = "￼";
 
 // @public
 export const FRAGMENT = "prose";
@@ -127,7 +138,7 @@ export const LOOK = "look";
 export { MAIN }
 
 // @public (undocumented)
-export type MarkName = "link" | "underline" | "highlight" | "color" | "bold" | "italic" | "strike" | "code" | "footnote";
+export type MarkName = "link" | "underline" | "highlight" | "color" | "bold" | "italic" | "strike" | "code" | ChipName | "footnote";
 
 // @public
 export const merged: (grid: Grid, area: Area) => Grid;
@@ -162,13 +173,27 @@ export interface ProseRefusal {
 }
 
 // @public
-export const read: (doc: Node_2, view: DocView) => ReadResult;
+export const read: (doc: Node_2, reading: Reads) => ReadResult;
 
 // @public (undocumented)
 export type ReadResult = {
     text: string;
 } | {
     refusal: ProseRefusal;
+};
+
+// @public
+export type Reads = {
+    view: Exclude<DocView, {
+        kind: "since";
+    }>;
+    names: DocNames;
+} | {
+    view: Extract<DocView, {
+        kind: "since";
+    }>;
+    names: DocNames;
+    since: Node_2;
 };
 
 // @public

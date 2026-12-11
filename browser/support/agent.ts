@@ -14,8 +14,8 @@ export interface Doc {
   read: () => Promise<string[]>;
   body: () => Promise<XmlFragment>;
   threads: () => Promise<Thread[]>;
-  /** The document as an agent reads it, without the lines of ids. */
-  markdown: () => Promise<string>;
+  /** A tab as an agent reads it, `main` without one, without the lines of ids. */
+  markdown: (tab?: string) => Promise<string>;
   /** The document as an agent reads it, with the lines of ids but not their hashes. */
   text: () => Promise<string>;
   /** Edits the document as an agent does, and returns the lines of what changed. */
@@ -68,8 +68,8 @@ const docAt = (call: Call, { pageId, url }: Pick<Doc, "pageId" | "url">): Doc =>
       const { text } = await call(TOOL_SCHEMAS.doc_read.result, ["doc_read", { pageId, view: { kind: "document" } }]);
       return text.split("\n").slice(1).map((line) => line.replace(/^@\w+ [0-9a-f]{8} ?/u, "@ ").trimEnd()).join("\n");
     },
-    markdown: async () => {
-      const { text } = await call(TOOL_SCHEMAS.doc_read.result, ["doc_read", { pageId, view: { kind: "document" } }]);
+    markdown: async (tab) => {
+      const { text } = await call(TOOL_SCHEMAS.doc_read.result, ["doc_read", { pageId, view: { kind: "document" }, ...(tab === undefined ? {} : { tab }) }]);
       return text.split("\n").filter((line) => !line.startsWith("@")).join("\n");
     },
   };

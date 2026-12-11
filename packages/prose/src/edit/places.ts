@@ -6,7 +6,7 @@ import { type ProseRefusal, Refused } from "../model/refusal.js";
 import { hitsOf } from "./target.js";
 
 /** An op, and the op of the edit it comes from. */
-export interface Placed {
+export interface Aimed {
   op: DocOp;
   from: number;
 }
@@ -22,7 +22,7 @@ const aimed = (op: DocOp, { find, within, nth }: DocQuote): DocOp => {
   return op.op === "join" ? op : { ...op, target: quote };
 };
 
-const placesOf = (doc: Node, { op, from }: Placed): Placed[] => {
+const placesOf = (doc: Node, { op, from }: Aimed): Aimed[] => {
   const target = targetOf(op);
   if (!isEvery(target)) return [{ op, from }];
   if (target.nth !== undefined) throw new Refused("wrong_target", { message: `Op ${String(from)} has both nth and all. Send one of them.` });
@@ -32,10 +32,10 @@ const placesOf = (doc: Node, { op, from }: Placed): Placed[] => {
 };
 
 /** The ops of an edit, with an op for each place where the words of a quote with `all` are. */
-export const everyPlace = (doc: Node, ops: readonly DocOp[]): Placed[] => ops.flatMap((op, from) => placesOf(doc, { op, from }));
+export const everyPlace = (doc: Node, ops: readonly DocOp[]): Aimed[] => ops.flatMap((op, from) => placesOf(doc, { op, from }));
 
 /** A refusal in the words of the names now, and of the op of the edit as it was sent. */
-export const sentRefusal = (refusal: ProseRefusal, { placed, names }: { placed: readonly Placed[]; names: DocNames }): { refusal: ProseRefusal } => {
+export const sentRefusal = (refusal: ProseRefusal, { placed, names }: { placed: readonly Aimed[]; names: DocNames }): { refusal: ProseRefusal } => {
   const { message, current, opIndex } = refusal;
   const from = opIndex === undefined ? {} : { opIndex: placed[opIndex]?.from ?? opIndex };
   return { refusal: { ...refusal, ...from, message: named(message, names), ...(current === undefined ? {} : { current: named(current, names) }) } };

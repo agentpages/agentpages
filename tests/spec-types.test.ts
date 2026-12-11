@@ -13,6 +13,7 @@ const TSCONFIG = {
   compilerOptions: {
     isolatedDeclarations: false,
     declaration: false,
+    lib: ["ES2023", "DOM"],
     paths: { "@agentpages/protocol": ["../../packages/protocol/src/index.ts"] },
   },
   files: ["check.ts"],

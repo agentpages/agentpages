@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { type DocWorld, docWorld } from "./support/doc-world.ts";
+import { STATUS } from "./support/lists.ts";
 import { op, PAGE, viewerId } from "./support/store.ts";
 
 const textOf = (answer: unknown): string => (typeof answer === "object" && answer !== null && "text" in answer ? String(answer.text) : JSON.stringify(answer));
@@ -30,7 +31,6 @@ const commit = (opNumber: number, ...ops: unknown[]): [string, Record<string, un
 
 const putTab = (id: string, data: Record<string, unknown>): Record<string, unknown> => ({ op: "put", collection: "tabs", id, data });
 
-const STATUS = { op: "put", collection: "enums", id: "status", data: { name: "Status", options: [{ id: "o1", name: "To do" }, { id: "o2", name: "Done", color: "green" }] } };
 
 test("[DOC-22] [PROSE-26] an agent adds, renames and orders tabs, writes in one, and is told of a tab that is not there", async () => {
   const doc = await docWorld();

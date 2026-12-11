@@ -6,12 +6,6 @@ const TABS = [
   { op: "put", collection: "tabs", id: "t3", data: { name: "Risks", order: 2 } },
 ];
 
-const bare = (text: string): string =>
-  text
-    .split("\n")
-    .filter((line) => !line.startsWith("@"))
-    .join("\n");
-
 test("[DOC-22] a person adds a tab, names it and writes in it, and the agent reads it", async ({ page, agent }) => {
   const doc = await agent.publish({ a1: "Plan" });
   const editor = await openDoc(page, doc);
@@ -26,7 +20,7 @@ test("[DOC-22] a person adds a tab, names it and writes in it, and the agent rea
   await expect(frame.getByRole("navigation", { name: "Tabs" }).getByRole("button", { name: "Budget", exact: true })).toHaveAttribute("aria-current", "page");
   await expect.poll(() => doc.view({ kind: "tabs" })).toMatch(/^@main Tab 1\n@\w+ Budget$/u);
   const id = /@(\w+) Budget/u.exec(await doc.view({ kind: "tabs" }))?.[1];
-  await expect.poll(async () => bare(await doc.view({ kind: "document" }, id))).toBe("Costs");
+  await expect.poll(() => doc.markdown(id)).toBe("Costs");
   await frame.getByRole("button", { name: "Tab 1", exact: true }).click();
   await expect(editor.locator("p")).toHaveText(["Plan"]);
 });
@@ -75,7 +69,7 @@ test("[DOC-24] [DOC-25] a link to a tab shows its name now, opens it, and says w
   await doc.commit({ op: "delete", collection: "tabs", id: "t2" });
   await expect(page.frameLocator("iframe").getByRole("button", { name: "Tab 1", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(chip).toHaveAttribute("data-broken", "true");
-  await expect.poll(async () => bare(await doc.view({ kind: "document" }))).toBe("See :tab[]{id=t2 gone}\nMoney");
+  await expect.poll(() => doc.markdown()).toBe("See :tab[]{id=t2 gone}\nMoney");
 });
 
 test.describe("on a phone", () => {
@@ -92,6 +86,6 @@ test.describe("on a phone", () => {
     await page.keyboard.type("Late");
 
     expect((strip?.y ?? 0) + (strip?.height ?? 0)).toBeLessThanOrEqual(text?.y ?? 0);
-    await expect.poll(async () => bare(await doc.view({ kind: "document" }, "t3"))).toBe("Late");
+    await expect.poll(() => doc.markdown("t3")).toBe("Late");
   });
 });
