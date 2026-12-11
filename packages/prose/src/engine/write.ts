@@ -27,7 +27,7 @@ interface Act extends LetterRange {
 }
 
 /** Does something to some letters of a block, from the last to the first. */
-const onLetters = (element: Y.XmlElement, { from, to, act }: Act): void => {
+export const onLetters = (element: Y.XmlElement, { from, to, act }: Act): void => {
   for (const part of partsOf(element).toReversed()) {
     const at = Math.max(from, part.from);
     act(part.text, { at: at - part.from, length: Math.max(0, Math.min(to, part.to) - at) });

@@ -156,3 +156,29 @@ test.each(SEEDS)("[LIVE-3] two people write one document over a bad network, and
   expect(people.flatMap((person) => lostIn(play, person))).toStrictEqual([]);
   expect(reported).toStrictEqual([]);
 });
+
+/** Every person splits the first block at once, each after so many letters. */
+const splitAll = ({ people }: LiveDoc<Typist["opened"]>, offsets: number[]): void => {
+  people.forEach(({ opened }, at) => {
+    const { view } = opened;
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1 + (offsets[at] ?? 0))));
+    press(opened, "Enter");
+  });
+};
+
+/** A page with one line that two people see. */
+const withLine = async (words: string): Promise<LiveDoc<Typist["opened"]>> => {
+  const doc = await together(2, seeded(5));
+  const [first] = doc.people;
+  first?.opened.view.dispatch(first.opened.view.state.tr.insertText(words, 1));
+  await doc.rest();
+  return doc;
+};
+
+test.each([[4, 4], [4, 8], [8, 4], [0, 4]])("[PROSE-19] two people who split one block at once, after %i and %i letters, do not see its words twice", async (...offsets) => {
+  const doc = await withLine("one two three four");
+  splitAll(doc, offsets);
+  await doc.rest();
+
+  expect(doc.people.map((person) => person.opened.view.state.doc.textContent)).toStrictEqual(Array.from({ length: 2 }, () => "one two three four"));
+});

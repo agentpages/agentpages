@@ -666,6 +666,7 @@ interface TypeContent {
 
 - The fragment is a list of blocks, each an element with attributes of the table below. A `textblock` holds its letters in `XmlText`, and no other block holds anything. The attributes of letters are the marks `bold`, `italic`, `strike`, `code` and `link`, the last with an `href`. A `merge` that would leave anything else returns `InvalidParams`. `[PROSE-12]`
 - A `merge` loses no words. Letters that are gone after it, though its update does not say that it deletes them, the Store puts back as paragraphs at the end, with a notice. `[PROSE-13]`
+- Words that are in a document twice, because two people split one block at once, are left there once, with a notice. `[PROSE-19]`
 - Every block has an `id` that no other block of the document has. The Store gives one to a block that has none, or one that an earlier block has. `[PROSE-14]`
 - An edit, or a `restore`, leaves every block and every letter that stays what it was to Yjs, so that it merges with what others write meanwhile. `[PROSE-15]`
 
