@@ -6,6 +6,7 @@ import { schema } from "../model/schema.js";
 import { oneLine } from "../model/text.js";
 import { print, type Printer } from "./dialect.js";
 import { parseMarkdown, type Written } from "./parse.js";
+import { quickly } from "./quick.js";
 import { spansIn } from "./spans.js";
 
 /** A block and the blocks in it. */
@@ -127,4 +128,8 @@ const PRINTERS: Record<string, Printer> = {
 };
 
 /** Blocks as Markdown. */
-export const printMarkdown = (blocks: readonly Node[]): string => print({ type: "root", children: flow(blocks) }, PRINTERS);
+export const printMarkdown = (blocks: readonly Node[]): string => {
+  const [only, ...more] = blocks;
+  const quick = only === undefined || more.length > 0 ? undefined : quickly(only);
+  return quick ?? print({ type: "root", children: flow(blocks) }, PRINTERS);
+};
