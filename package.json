@@ -74,6 +74,7 @@
     "@agentpages/host": "workspace:*",
     "@agentpages/mcp": "workspace:*",
     "@agentpages/protocol": "workspace:*",
+    "@agentpages/prose": "workspace:*",
     "@agentpages/server": "workspace:*",
     "@agentpages/shell": "workspace:*",
     "@agentpages/sqlite": "workspace:*",

@@ -1,0 +1,151 @@
+import type { Link, LinkReference, List, ListItem, Nodes, PhrasingContent, RootContent } from "mdast";
+import type { Attrs, Mark, Node } from "prosemirror-model";
+import { depthOf, isKind, lettersOf, textblock } from "../model/places.js";
+import { LINK_PATTERN, type MarkName, MAX_START, schema } from "../model/schema.js";
+import { cut, oneLine } from "../model/text.js";
+import { parse, print } from "./dialect.js";
+import { nestLists } from "./lists.js";
+
+/** The blocks of some Markdown, without ids, and what its author should know about them. */
+export interface Written {
+  blocks: Node[];
+  notices: string[];
+}
+
+interface Reader {
+  columns: ReadonlyMap<unknown, number>;
+  /** Where the references in the document point to. */
+  addresses: ReadonlyMap<string, string>;
+  /** The references that links use. */
+  used: ReadonlySet<string>;
+  notices: Set<string>;
+}
+
+interface Span {
+  reader: Reader;
+  marks: readonly Mark[];
+}
+
+interface Level {
+  reader: Reader;
+  depth: number;
+}
+
+const everyNode = (node: Nodes): Nodes[] => [node, ...("children" in node ? node.children.flatMap(everyNode) : [])];
+
+/** What a document cannot hold stays as it was written: text. */
+const asText = (node: Nodes, { reader, why }: { reader: Reader; why: string }): string => {
+  const source = print(node);
+  reader.notices.add(`${why}, so this is plain text: ${cut(source, 60)}`);
+  return source;
+};
+
+const BAD_LINK = "A link must start with https://, http://, mailto: or #";
+const UNSUPPORTED = "Not supported";
+
+const linkOf = (node: Link | LinkReference, { reader, marks }: Span): Node[] => {
+  const href = node.type === "link" ? node.url : String(reader.addresses.get(node.identifier));
+  if (!LINK_PATTERN.test(href)) return lettersOf(asText(node, { reader, why: BAD_LINK }), marks);
+  const linked = schema.marks.link.create({ href }).addToSet(marks);
+  return node.children.length === 0 ? lettersOf(href, linked) : spansOf(node.children, { reader, marks: linked });
+};
+
+const otherSpan = (node: PhrasingContent, span: Span): Node[] => {
+  if (node.type === "link" || node.type === "linkReference") return linkOf(node, span);
+  if (node.type === "html" && /^<br\s*\/?>$/iu.test(node.value)) return lettersOf("\n", span.marks);
+  return lettersOf(asText(node, { reader: span.reader, why: UNSUPPORTED }), span.marks);
+};
+
+const marked = (mark: MarkName, { reader, marks }: Span): Span => ({ reader, marks: schema.marks[mark].create().addToSet(marks) });
+
+const spanOf = (node: PhrasingContent, span: Span): Node[] => {
+  if (node.type === "text") return lettersOf(node.value.replaceAll("\n", " "), span.marks);
+  if (node.type === "inlineCode") return lettersOf(node.value, marked("code", span).marks);
+  if (node.type === "break") return lettersOf("\n", span.marks);
+  if (node.type === "strong") return spansOf(node.children, marked("bold", span));
+  if (node.type === "emphasis") return spansOf(node.children, marked("italic", span));
+  return node.type === "delete" ? spansOf(node.children, marked("strike", span)) : otherSpan(node, span);
+};
+
+const spansOf = (nodes: PhrasingContent[], span: Span): Node[] => nodes.flatMap((node) => spanOf(node, span));
+
+const wordsOf = (nodes: PhrasingContent[], reader: Reader): Node[] => spansOf(nodes, { reader, marks: [] });
+
+/** The text of an item or a quote: the paragraph at its start. */
+const leadOf = (held: readonly Node[]): Node | undefined => held.slice(0, 1).find((node) => isKind(node, "paragraph"));
+
+const CHECK_BOX = /^\[([ x])\]$/iu;
+
+/** An item and what it holds. A box with no text after it is text in GFM, yet a box here. */
+const itemOf = (node: ListItem, { level, attrs }: { level: Level; attrs: Attrs }): Node[] => {
+  const held = flow(node.children, { ...level, depth: level.depth + 1 });
+  const lead = leadOf(held);
+  const box = CHECK_BOX.exec(String(lead?.textContent));
+  const checked = box === null ? node.checked : box[1] !== " ";
+  return [
+    textblock({ ...attrs, ...(typeof checked === "boolean" ? { kind: "check", checked } : {}), depth: level.depth }, box === null && lead !== undefined ? lead.children : []),
+    ...held.filter((block) => block !== lead),
+  ];
+};
+
+const startOf = ({ start }: List, before: RootContent | undefined): number | null =>
+  typeof start === "number" && (start !== 1 || (before?.type === "list" && before.ordered === true)) ? Math.min(start, MAX_START) : null;
+
+const listOf = (node: List, { level, before }: { level: Level; before: RootContent | undefined }): Node[] => {
+  const kind = node.ordered === true ? "ordered" : "bullet";
+  return node.children.flatMap((item, at) => itemOf(item, { level, attrs: { kind, start: at === 0 ? startOf(node, before) : null } }));
+};
+
+/** Every paragraph of a quote is a quote. Anything else in it is held by the one before. */
+const quoteOf = (children: RootContent[], { reader, depth }: Level): Node[] => {
+  const held = flow(children, { reader, depth: depth + 1 });
+  const isQuoted = (block: Node): boolean => isKind(block, "paragraph") && depthOf(block) === depth + 1;
+  const blocks = held.map((block) => (isQuoted(block) ? textblock({ kind: "quote", depth }, block.children) : block));
+  return leadOf(held) === undefined ? [textblock({ kind: "quote", depth }, []), ...blocks] : blocks;
+};
+
+const textOf = (node: RootContent, { reader, depth }: Level): Node => {
+  if (node.type === "paragraph") return textblock({ depth }, wordsOf(node.children, reader));
+  if (node.type === "heading") return textblock({ depth, kind: "heading", level: node.depth }, wordsOf(node.children, reader));
+  if (node.type === "code") return textblock({ depth, kind: "code", language: oneLine([node.lang, node.meta].join(" ")) }, lettersOf(node.value, []));
+  return textblock({ depth }, lettersOf(asText(node, { reader, why: UNSUPPORTED }), []));
+};
+
+const otherBlock = (node: RootContent, level: Level): Node[] => {
+  if (node.type === "thematicBreak") return [schema.nodes.divider.create({ depth: level.depth })];
+  if (node.type === "definition" && level.reader.used.has(node.identifier)) return [];
+  if (node.type !== "leafDirective" || node.name !== "pending") return [textOf(node, level)];
+  const intent = oneLine(textblock({}, wordsOf(node.children, level.reader)).textContent);
+  return [schema.nodes.pending.create({ depth: level.depth, intent })];
+};
+
+const flow = (nodes: readonly RootContent[], level: Level): Node[] => {
+  const all = nestLists(nodes, level.reader.columns);
+  return all.flatMap((node, at) => {
+    if (node.type === "list") return listOf(node, { level, before: all[at - 1] });
+    return node.type === "blockquote" ? quoteOf(node.children, level) : otherBlock(node, level);
+  });
+};
+
+const isFenced = (blocks: readonly Node[]): boolean =>
+  blocks.length === 1 && blocks.every((node) => isKind(node, "code") && /^(?:md|markdown)$/iu.test(String(node.attrs.language)));
+
+const mistakesIn = (markdown: string, { blocks, isCut }: { blocks: readonly Node[]; isCut: boolean }): string[] => [
+  ...(isCut ? ["A code fence is never closed, so everything after it is code."] : []),
+  ...(isFenced(blocks) ? ["All of it is one block of code. For text, send the Markdown without a fence around it."] : []),
+  ...(/^[^\n]*\\n[^\n]*$/u.test(markdown) ? [String.raw`It has \n as two characters, which is not a new line.`] : []),
+];
+
+/** The blocks of some Markdown. Nothing is an error: what a document cannot hold is text, and a notice says so. */
+export const parseMarkdown = (markdown: string): Written => {
+  const { tree, columns, isCut } = parse(markdown);
+  const nodes = everyNode(tree);
+  const reader: Reader = {
+    columns,
+    addresses: new Map(nodes.flatMap((node): [string, string][] => (node.type === "definition" ? [[node.identifier, node.url]] : []))),
+    used: new Set(nodes.flatMap((node) => (node.type === "linkReference" ? [node.identifier] : []))),
+    notices: new Set(),
+  };
+  const blocks = flow(tree.children, { reader, depth: 0 });
+  return { blocks, notices: [...reader.notices, ...mistakesIn(markdown, { blocks, isCut })] };
+};
