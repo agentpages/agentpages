@@ -58,7 +58,7 @@ test("[DOC-1] a person types, splits and joins paragraphs, and an agent adds, re
   await types("one<Enter>two<Enter>three<Enter><Backspace>");
 
   await expect(read()).resolves.toStrictEqual(["one", "two", "three"]);
-  await expect(agent(writing("four"), { op: "replace", target: { find: "two" }, content: { text: "two words" } }, { op: "delete", target: { find: "one" } })).resolves.toStrictEqual(["two words", "three", "four"]);
+  await expect(agent(writing("four"), { op: "replace", target: { find: "two" }, content: { text: "two words" } }, { op: "delete", target: { find: "one" }, force: true })).resolves.toStrictEqual(["two words", "three", "four"]);
   expect(sees()).toStrictEqual(["two words", "three", "four"]);
 });
 

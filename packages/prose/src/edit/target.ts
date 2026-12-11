@@ -7,7 +7,7 @@ import { closest, find, type Hit, pendingWith, runsAcross } from "../read/find.j
 import { hitLines } from "../read/hits.js";
 import { viewIn } from "../read/lines.js";
 
-type Words = Extract<DocTarget, { find: string }>;
+export type Words = Extract<DocTarget, { find: string }>;
 
 const MOST_HITS = 5;
 

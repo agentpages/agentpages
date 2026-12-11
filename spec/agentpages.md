@@ -594,13 +594,13 @@ type DocView =
 - A Store lists both tools exactly when `state.models` has `prose`. `[PROSE-3]`
 - On a page that is no document they return `InvalidParams`, which says what to call instead. A document nobody has written yet is empty. `[PROSE-4]`
 - An edit is one commit of all its ops or none. Every target is the one in the document as it was before the first op. `[PROSE-5]`
-- `find` is words of one block. `nth`, from 1, says which when they are there more than once, and `within` names a block to look in. `blocks` is ids of blocks, and `root` is the whole document. `[PROSE-6]`
+- `find` is words of one block, and the `text` of a search some words: each has a letter that is not a space. `nth`, from 1, says which when they are there more than once, and `within` names a block to look in. `blocks` is ids of blocks, and `root` is the whole document. `[PROSE-6]`
 - The `text` of an edit has a line for each block that it made or changed, `@<id> <hash> <start>`, and `@gone <id>` for each it removed. A line `@<id> <hash>` comes before each block that is read. `[PROSE-7]`
 - Markdown is CommonMark with tasks and strikethrough. What a document does not hold, such as a table or a picture, becomes plain text, and a notice names it. `[PROSE-16]`
 - An insert goes `before` or `after` what its target names, or to the `start` or `end` inside it: the end of a heading is the end of its section, and that of an item or a quote the end of what it holds. `[PROSE-17]`
 - `text` goes in line, and in place of words changes only the letters that differ. `markdown` beside words goes before or after their block. A block that takes the place of another has its `id`. `[PROSE-18]`
 - `notices` says in words what an edit did that the agent may not expect, such as dropping a style. `[PROSE-8]`
-- An op that replaces or deletes whole blocks takes the hash of each as `ifHash`, or `force: true`, unless the block is empty or pending. `[PROSE-9]`
+- An op that replaces or deletes whole blocks, or deletes all the words of a block and so the block, takes the hash of each as `ifHash`, or `force: true`, unless the block is empty or pending. `[PROSE-9]`
 - In `ops` and in `view`, a field or a value that is not of these types returns `InvalidParams` that names it and those there are. VER-1 is of every other field. `[PROSE-10]`
 - An op that cannot be made is refused with one of these as its `code`. `[PROSE-11]`
 
@@ -610,7 +610,7 @@ type DocView =
 | `find_repeats` | `InvalidParams` | The words are there more than once. |
 | `block_gone` | `Conflict` | No block has the id. |
 | `guard_missing` | `InvalidParams` | The op needs an `ifHash`. |
-| `guard_mismatch` | `Conflict` | A block changed since it was read. |
+| `guard_mismatch` | `Conflict` | A hash does not match the block as it is now. |
 | `not_inline` | `InvalidParams` | Blocks cannot take the place of some words of one. |
 | `blocks_apart` | `InvalidParams` | The blocks do not follow each other. |
 | `overlap` | `InvalidParams` | Two ops change the same words or blocks. |

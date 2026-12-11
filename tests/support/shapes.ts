@@ -30,6 +30,8 @@ const FIELD_RULES: Record<string, RuleName> = {
   limit: "limit",
   cursor: "cursor",
   "Capability.version": "version",
+  "DocTarget.find": "quote",
+  "DocView.text": "quote",
 };
 
 /** Section 5.7: the id of a block is what the Store finds it by, and any text can be looked for. */

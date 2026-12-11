@@ -114,3 +114,10 @@ test("[PROSE-12] a merge that brings bytes, JSON or a value among letters, attri
   expect(refusals).toStrictEqual(Array.from({ length: 5 }, () => ({ error: "InvalidParams", message: expect.stringContaining("is not one of a document") as unknown })));
   expect(stillWorks(document)).toStrictEqual(Array.from({ length: 2 }, () => expect.stringContaining("By a person: words") as unknown));
 });
+
+test("[PROSE-10] a find or a search without a letter is refused", () => {
+  const empty = [{ op: "delete", target: { find: "" } }, { op: "delete", target: { find: "  \n" } }].map((op) => refusalOf(proseModel.edit(kept(), [op])));
+  const searches = ["", " "].map((text) => refusalOf(proseModel.read(kept(), { kind: "search", text })));
+
+  expect([...empty, ...searches]).toStrictEqual(Array.from({ length: 4 }, () => expect.objectContaining({ error: "InvalidParams" }) as unknown));
+});
