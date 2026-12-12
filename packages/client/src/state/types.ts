@@ -42,6 +42,8 @@ export interface LiveFollower {
 
 /** One live document of the page scope (section 4.2). */
 export interface LiveHandle {
+  /** The bytes of the largest update that the Store takes (LIVE-12). */
+  readonly maxUpdateBytes: number;
   /** Reads the document, then follows its updates until cancelled. */
   follow(to: LiveFollower): Cancel;
   /** Queues an update behind earlier commits (REL-18). The update comes back to the followers as the Store saved it. */

@@ -1,14 +1,13 @@
 import { treeMemory, whyNot } from "@agentpages/renderer";
 import { beforeEach, expect, test, vi } from "vitest";
 import { begin, begun, current, fakeProcess, JOB, LIMITS, pass, renderingWith, succeed } from "./support/render-process.ts";
-import { PICTURE } from "./support/renderer.ts";
+import { TAKEN } from "./support/renderer.ts";
 
 beforeEach(() => {
   vi.useFakeTimers();
   return () => vi.useRealTimers();
 });
 
-const taken = { kind: "picture", picture: PICTURE };
 
 test("[RENDERER-1] a render is a process of its own, which is told what to do once its browser runs", async () => {
   const { rendering, child, rendered } = await begun();
@@ -18,7 +17,7 @@ test("[RENDERER-1] a render is a process of its own, which is told what to do on
   expect(rendering.renderer.limits).toStrictEqual(LIMITS);
   expect(before).toStrictEqual([]);
   expect(current(rendering).got).toStrictEqual([{ address: "https://pages.test/render/page/3", settleTimeoutMs: 10_000, viewport: JOB.viewport, theme: "dark", y: 40 }]);
-  await expect(rendered).resolves.toMatchObject(taken);
+  await expect(rendered).resolves.toMatchObject(TAKEN);
   expect(vi.getTimerCount()).toBe(0);
 });
 
@@ -36,7 +35,7 @@ test("[RENDERER-1] a render is over once its process has ended, and not before",
   const ended = vi.fn<() => void>();
   void rendered.then(ended);
   child.say({ kind: "opened" });
-  child.say({ kind: "picture", picture: PICTURE });
+  child.say(TAKEN);
   await pass();
 
   expect(ended).not.toHaveBeenCalled();
@@ -53,7 +52,7 @@ test("[RENDER-23] every render has a process that no other had", async () => {
   await succeed(rendering);
   await succeed(rendering);
 
-  await expect(Promise.all(both)).resolves.toMatchObject([taken, taken]);
+  await expect(Promise.all(both)).resolves.toMatchObject([TAKEN, TAKEN]);
   expect([alone, rendering.processes.length]).toStrictEqual([1, 2]);
 });
 
@@ -65,7 +64,7 @@ test("[RENDER-17] one render runs and four wait, and the next one is told that i
   asked.push(rendering.renderer.render(begin));
   await [1, 2, 3, 4, 5].reduce<Promise<unknown>>((earlier) => earlier.then(() => succeed(rendering)), Promise.resolve());
 
-  await expect(Promise.all([...asked.slice(0, 5), ...asked.slice(7)])).resolves.toMatchObject(Array.from({ length: 6 }, () => taken));
+  await expect(Promise.all([...asked.slice(0, 5), ...asked.slice(7)])).resolves.toMatchObject(Array.from({ length: 6 }, () => TAKEN));
   expect(rendering.processes).toHaveLength(6);
 });
 
@@ -78,7 +77,7 @@ test.each(["exit", "error"] as const)("[RENDER-17] a process that never opened t
   await expect(rendered).resolves.toBe("Error: The browser failed.");
   await succeed(rendering);
 
-  await expect(others).resolves.toMatchObject(taken);
+  await expect(others).resolves.toMatchObject(TAKEN);
 });
 
 test("[RENDER-17] a process that ends by itself while the page is open was stopped by the page", async () => {
@@ -110,11 +109,11 @@ test("[RENDER-17] a browser that opens no page in 15 seconds is ended, and one t
 test("[RENDERER-1] a picture that was taken is kept when its process does not end by itself", async () => {
   const { child, rendered } = await begun();
   child.say({ kind: "opened" });
-  child.say({ kind: "picture", picture: PICTURE });
+  child.say(TAKEN);
   await pass(15_000);
 
   expect(child.got).toStrictEqual(["SIGTERM"]);
-  await expect(rendered).resolves.toMatchObject(taken);
+  await expect(rendered).resolves.toMatchObject(TAKEN);
 });
 
 test("[RENDERER-2] a renderer that is closed ends its process, fails what waits, and starts no other", async () => {
@@ -221,7 +220,7 @@ test("[RENDER-5] a render learns what to render when its turn comes", async () =
   expect(second).toHaveBeenCalledTimes(1);
   await succeed(rendering);
 
-  await expect(waiting).resolves.toMatchObject(taken);
+  await expect(waiting).resolves.toMatchObject(TAKEN);
 });
 
 test("[RENDER-5] a render of a page that is gone when its turn comes starts no process, and the next one does", async () => {
@@ -231,6 +230,6 @@ test("[RENDER-5] a render of a page that is gone when its turn comes starts no p
   await pass();
   await succeed(rendering);
 
-  await expect(Promise.all([gone, next])).resolves.toMatchObject(["Error: The page is gone.", taken]);
+  await expect(Promise.all([gone, next])).resolves.toMatchObject(["Error: The page is gone.", TAKEN]);
   expect(rendering.processes).toHaveLength(1);
 });

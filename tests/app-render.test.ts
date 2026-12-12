@@ -3,7 +3,7 @@ import { createDecipheriv, createHmac } from "node:crypto";
 import { expect, test } from "vitest";
 import { agentOf, ALICE, answerOf, called, get, opened, ORIGIN, POLICY, post, published, signIn, started } from "./support/app.ts";
 import { isObject } from "./support/json.ts";
-import { PICTURE } from "./support/renderer.ts";
+import { PICTURE, TAKEN } from "./support/renderer.ts";
 import { fakeProcess, type FakeProcess } from "./support/render-process.ts";
 import { until } from "./support/sockets.ts";
 import { HTML, op, PAGE, START, uuid } from "./support/store.ts";
@@ -38,7 +38,7 @@ const rendering = async (content: Record<string, unknown> = {}) => {
 
 const finish = (child: FakeProcess): void => {
   child.say({ kind: "opened" });
-  child.say({ kind: "picture", picture: { ...PICTURE, size: { width: 400, height: 300 } } });
+  child.say(TAKEN);
   child.end();
 };
 

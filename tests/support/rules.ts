@@ -218,6 +218,14 @@ const integerRule = (min: number, max: number): Rule => ({
   near: numbers,
 });
 
+/** Section 5.5: a share of a width or a height, from 0 to 1. */
+const shareRule: Rule = {
+  base: "number",
+  accepts: (value) => typeof value === "number" && value >= 0 && value <= 1,
+  valid: fc.double({ min: 0, max: 1, noNaN: true }),
+  near: numbers,
+};
+
 const isVersion = (text: string): boolean => {
   const parts = text.split(".");
   return parts.length === 2 && parts.every((part) => part.length > 0 && madeOf(DIGITS)(part));
@@ -247,6 +255,7 @@ export const RULES = {
   quote: stringRule({ accepts: (text) => /\S/u.test(text), valid: fc.string().map((text) => `${text}a`), extremes: [" ", "\n\t", " a "] }),
   count: integerRule(0, MAX_COUNT),
   side: integerRule(1, MAX_COUNT),
+  share: shareRule,
   limit: integerRule(STATED.limitFrom, STATED.limitTo),
 } satisfies Record<string, Rule>;
 

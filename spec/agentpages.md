@@ -807,7 +807,7 @@ These rules bind a view. An agent's tool descriptions tell it to repeat a failed
 
 ### 7.5 Unsent commits
 
-- A view sends its commits one at a time, in the order the page made them. `[REL-18]`
+- A view sends its commits one at a time, in the order the page made them. A view that merges updates of a live document that wait into one merges no more than fit in `maxUpdateBytes`, and sends the others after it: a Store that refuses the one would refuse everything in it. `[REL-18]`
 - A commit that exhausts its attempts stays first in line. The view tries it again at the next `syncIntervalMs`. `[REL-19]`
 - When a commit returns an error that is not retryable, the view reports that commit and every commit behind it to the page as failed, and removes them. None is dropped silently and none is sent. `[REL-20]`
 - A view tells the page whether it has unsent commits. They do not survive a reload. `[REL-21]`

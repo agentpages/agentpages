@@ -34,6 +34,11 @@ const FIELD_RULES: Record<string, RuleName> = {
   "DocView.text": "quote",
   "viewport.width": "side",
   "viewport.height": "side",
+  "part.block": "id",
+  "crop.x": "share",
+  "crop.y": "share",
+  "crop.width": "share",
+  "crop.height": "share",
 };
 
 /** Section 5.7: the id of a block is what the Store finds it by, and any text can be looked for. */
