@@ -2,7 +2,6 @@ import { againOf, blockOf, groupsIn, type Run, spansOf, stepsWritten, typeOfGrou
 import { Fragment, type Node } from "prosemirror-model";
 import { type EditorState, Plugin, PluginKey, type Transaction } from "prosemirror-state";
 import { ReplaceStep } from "prosemirror-transform";
-import type { EditorView } from "prosemirror-view";
 import * as Y from "yjs";
 import { followed } from "../caret.js";
 import { schema } from "../schema/schema.js";
@@ -127,26 +126,26 @@ const touchedBlocks = (text: Y.Text, [events, doc]: [Events, Node]): [number, nu
 const allBlocks = (text: Y.Text, doc: Node): [number, number, Node[]] => [0, doc.childCount - 1, blocksOf(shownIn(text))];
 
 /**
- * Shows in the editor what others changed in the text: the blocks it touched, and of them only what differs. What it
- * cannot read stops it until the whole text can be read again.
+ * Makes an editor show what changed in the text without it: the blocks it touched, and of them only what differs. What
+ * it cannot read stops it until the whole text can be read again.
  */
-const shownChange = (view: EditorView, [text, events]: [Y.Text, Events | "all"]): void => {
-  const { doc } = view.state;
-  const touched = readOrNull(() => (events === "all" || isForeign(view.state) ? allBlocks(text, doc) : touchedBlocks(text, [events, doc])));
-  const tr = touched === null ? view.state.tr.setMeta(BINDING, true) : followed(cellsFollowed(replaced(view.state, touched), view.state), view.state).setMeta(BINDING, false);
-  view.dispatch(tr.setMeta("addToHistory", false));
+const shownChange = (state: EditorState, [text, events]: [Y.Text, Events | "all"]): Transaction => {
+  const { doc } = state;
+  const touched = readOrNull(() => (events === "all" || isForeign(state) ? allBlocks(text, doc) : touchedBlocks(text, [events, doc])));
+  const tr = touched === null ? state.tr.setMeta(BINDING, true) : followed(cellsFollowed(replaced(state, touched), state), state).setMeta(BINDING, false);
+  return tr.setMeta("addToHistory", false);
 };
 
 /** Whether a transaction is a change of the person. */
 export const isOwn = (transaction: Transaction): boolean => transaction.docChanged && transaction.getMeta(BINDING) === undefined;
 
-/** Writes into the text what the person did. */
-const written = (text: Y.Text, transactions: readonly Transaction[]): void => {
+/** Writes into the text what the person did. Returns whether more went from the text than from the editor. */
+const written = (text: Y.Text, transactions: readonly Transaction[]): boolean => {
   const own = transactions.filter(isOwn);
-  if (own.length === 0) return;
-  text.doc?.transact((transaction) => {
+  if (own.length === 0) return false;
+  return yjsOf(text).transact((transaction) => {
     transaction.meta.set("addToHistory", own.some((one) => one.getMeta("addToHistory") !== false));
-    for (const one of own) stepsWritten(text, one);
+    return own.map((one) => stepsWritten(text, one)).some(Boolean);
   }, BINDING);
 };
 
@@ -162,17 +161,14 @@ export const binding = (text: Y.Text): Plugin<boolean> =>
       },
     },
     filterTransaction: (transaction, state) => !isForeign(state) || !isOwn(transaction),
-    appendTransaction: (transactions) => {
-      written(text, transactions);
-      return null;
-    },
+    appendTransaction: (...[transactions, , state]) => (written(text, transactions) ? shownChange(state, [text, "all"]) : null),
     view: (view) => {
       const observe = (events: Y.YEvent<Y.AbstractType<unknown>>[], transaction: Y.Transaction): void => {
-        if (transaction.origin !== BINDING) shownChange(view, [text, events]);
+        if (transaction.origin !== BINDING) view.dispatch(shownChange(view.state, [text, events]));
       };
       const [spans, again] = [spansOf(yjsOf(text)), againOf(yjsOf(text))];
       const observeMarks = (event: Y.YMapEvent<unknown>, transaction: Y.Transaction): void => {
-        if (transaction.origin !== BINDING && (event.target === spans || spans.size > 0)) shownChange(view, [text, "all"]);
+        if (transaction.origin !== BINDING && (event.target === spans || spans.size > 0)) view.dispatch(shownChange(view.state, [text, "all"]));
       };
       text.observeDeep(observe);
       spans.observe(observeMarks);

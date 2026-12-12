@@ -1,8 +1,8 @@
 import type { LiveDocument } from "@agentpages/protocol";
 import * as Y from "yjs";
-import { againOf, isOfWords, onceEach } from "../model/again.js";
+import { onceEach } from "../model/copies.js";
 import { isTextMarker, runsIn } from "../model/flat.js";
-import { broughtBy, type Merged } from "./admit.js";
+import { bringsAgain, broughtBy, type Merged } from "./admit.js";
 import { clientOf, randomFrom } from "./digest.js";
 import { textOf } from "./fold.js";
 import { home } from "./home.js";
@@ -21,6 +21,9 @@ export const writing = (yjs: Y.Doc, [{ session }, write]: [LiveDocument, () => v
 /** The countable item after another one in the text, past the ones that are gone. */
 const rightOf = ({ right }: Y.Item): Y.Item | null => (right === null || (!right.deleted && right.countable) ? right : rightOf(right));
 
+/** Whether the content of an item is letters or an atom, and no marker. */
+const isOfWords = (content: Y.Item["content"]): content is Y.ContentString | Y.ContentEmbed => content instanceof Y.ContentString || content instanceof Y.ContentEmbed;
+
 /** Whether letters are ended by no marker of a block of text. */
 const isHomeless = (item: Y.Item): boolean => {
   const right = rightOf(item);
@@ -35,10 +38,6 @@ const isRepairing = ({ transaction, unmarks }: Merged): boolean => {
   const brought = broughtBy(transaction).filter((struct): struct is Y.Item => struct instanceof Y.Item && !struct.deleted);
   return unmarks || brought.some((item) => isMarking(text, item) || (isOfWords(item.content) && isHomeless(item)));
 };
-
-/** Whether a merge brought letters that say which letters they are written again of. */
-const bringsAgain = ({ transaction }: Merged): boolean =>
-  broughtBy(transaction).some((struct) => struct instanceof Y.Item && struct.parent === againOf(transaction.doc));
 
 /** Gives every block an id of its own, and letters that no block holds a paragraph, makes every table whole, and says what it did. */
 export const mended = (yjs: Y.Doc, { document, isNew }: { document: LiveDocument; isNew: (id: Y.ID) => boolean }): string[] => {

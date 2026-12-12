@@ -2,9 +2,10 @@ import type { Node } from "prosemirror-model";
 import { ReplaceStep, type Step, type Transform } from "prosemirror-transform";
 import type * as Y from "yjs";
 import { type Rewritten, sayAgain, yjsOf } from "./again.js";
+import { othersOut } from "./copies.js";
 import { spansWritten } from "./cover.js";
 import { startOf } from "./flat.js";
-import { andThen, type HeldPiece, heldAt, type Moves, noMoves } from "./moves.js";
+import { andThen, type HeldPiece, heldAt, type Moves, noMoves, pairedIn } from "./moves.js";
 import { insertPieces, lengthOfAll, piecesOf } from "./pieces.js";
 import { sharedIn, stepWritten, tokensOf } from "./steps.js";
 
@@ -37,25 +38,9 @@ const pairsOf = (was: HeldPiece, now: HeldPiece): Rewritten[] => {
   });
 };
 
-/** The pieces found by each key, first to last. Two blocks have one key until the Store gives one of them another id. */
-const byKey = (held: readonly HeldPiece[]): Map<string, HeldPiece[]> => {
-  const found = new Map<string, HeldPiece[]>();
-  for (const one of held) {
-    const alike = found.get(one.piece.key);
-    if (alike === undefined) found.set(one.piece.key, [one]);
-    else alike.push(one);
-  }
-  return found;
-};
-
 /** Says of what a change took out and put in again, which is all Yjs knows of a move, which letters and markers it is. */
-const sayMoved = (text: Y.Text, { gone, come }: Moves): void => {
-  const left = byKey(gone);
-  const copies = come.flatMap((now) => {
-    const was = left.get(now.piece.key)?.shift();
-    return was === undefined ? [] : pairsOf(was, now);
-  });
-  sayAgain(yjsOf(text), copies);
+const sayMoved = (text: Y.Text, moves: Moves): void => {
+  sayAgain(yjsOf(text), pairedIn(moves).flatMap(([was, now]) => pairsOf(was, now)));
 };
 
 /** Says what cannot be seen in a text that a change was written into: which blocks it moved, and then which letters have spans. */
@@ -64,12 +49,16 @@ export const changeSaid = (text: Y.Text, { moves, was, now }: { moves: Moves; wa
   spansWritten(text, [was, now]);
 };
 
-/** Writes into a text what an editor did, step by step, and says which blocks it moved and which letters have spans. */
-export const stepsWritten = (text: Y.Text, { steps, docs, before, doc }: Transform): void => {
+/**
+ * Writes into a text what an editor did, step by step, and says which blocks it moved and which letters have spans. What
+ * it took away goes with every copy of it. Returns whether copies went that the editor still shows.
+ */
+export const stepsWritten = (text: Y.Text, { steps, docs, before, doc }: Transform): boolean => {
   let moves = noMoves();
   for (const [at, step] of steps.entries()) {
     const [was, now] = [docs[at] ?? doc, docs[at + 1] ?? doc];
     moves = andThen(moves, isWhole(step, was) ? wholeWritten(text, [step, was]) : stepWritten(text, [was, now]));
   }
   changeSaid(text, { moves, was: before, now: doc });
+  return yjsOf(text).transact((transaction) => othersOut(text, transaction));
 };

@@ -1,9 +1,11 @@
 import type { Mark, Node } from "prosemirror-model";
 import * as Y from "yjs";
-import { yjsOf, idsAt, itemOf, rootsOf } from "./again.js";
+import { yjsOf, idsAt, itemOf } from "./again.js";
 import { startOf } from "./flat.js";
 import { lengthOf, piecesOf } from "./pieces.js";
-import { entryOf, type IdRun, isSpanName, type Span, spanIn, type Spanned, spannedIn, spansOf } from "./spans.js";
+import type { IdRun } from "./ranges.js";
+import { rootsOf } from "./roots.js";
+import { entryOf, isSpanName, type Span, spanIn, type Spanned, spannedIn, spansOf } from "./spans.js";
 import { blocksBetween } from "./steps.js";
 
 type Cover = Spanned[number];

@@ -190,21 +190,35 @@ test("[PROSE-13] [PROSE-19] words typed into one of two copies of a block are in
   expect(idsIn(one)).not.toContain("");
 });
 
-test("[PROSE-19] a person who undoes a move of a block that another one moved on has its words once at once, where the other put them", async () => {
-  const { one, two, rest } = await bothInFirst();
-  drop(one, ["one", 1]);
-  await rest();
-  drop(two, ["one", 2]);
-  await rest();
-  press(one, "Ctrl-z");
+/** A block that one person moved, another moved on, and the first one put back: they see it twice until the Store answers. */
+const movedOnAndBack = async (): ReturnType<typeof three> => {
+  const company = await bothInFirst();
+  drop(company.one, ["one", 1]);
+  await company.rest();
+  drop(company.two, ["one", 2]);
+  await company.rest();
+  press(company.one, "Ctrl-z");
+  return company;
+};
 
-  expect(linesOf(one)).toStrictEqual(["two", "three", "one"]);
-
-  press(one, "Ctrl-y");
+test("[PROSE-19] a block that one person moved on and another put back by undo is there once when the Store has answered", async () => {
+  const { one, two, rest } = await movedOnAndBack();
   await rest();
 
-  expect(linesOf(one)).toStrictEqual(["two", "three", "one"]);
+  expect(linesOf(one)).toStrictEqual(["one", "two", "three"]);
   expect(linesOf(two)).toStrictEqual(linesOf(one));
+});
+
+test("[PROSE-19] a person who removes a block that they see twice removes every copy of it at once", async () => {
+  const { one, two, rest } = await movedOnAndBack();
+  caretAfter(one, "one");
+  removeBlockOf(one);
+
+  expect(linesOf(one)).toStrictEqual(["two", "three"]);
+
+  await rest();
+
+  expect([linesOf(one), linesOf(two)]).toStrictEqual([["two", "three"], ["two", "three"]]);
 });
 
 /** A document of three blocks, of which the first two have one id: the Store did not give the second another one yet. */

@@ -1,5 +1,6 @@
 ---
-"@agentpages/prose": patch
+"@agentpages/prose": minor
+"@agentpages/doc": patch
 ---
 
-Undoing a move of a block that someone else has moved on leaves the block where they put it, and never shows it twice. Two blocks that briefly have one id keep all their words when they are moved together.
+No word is lost when people move, undo and delete one block at once. What is said of letters written again names the copy they replace, only the Store chooses among copies, and a person who deletes a letter that they see twice deletes every copy of it. Two blocks that briefly have one id keep all their words when they are moved together.
