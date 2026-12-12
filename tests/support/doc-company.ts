@@ -2,6 +2,7 @@ import { passForYjs, sameYjs } from "./same-yjs.ts";
 import { type DocEditor, mountDocEditor } from "@agentpages/doc";
 import type { Serving } from "@agentpages/host";
 import { onTestFinished } from "vitest";
+import { SCRIPTS_ORIGIN } from "./bridge.ts";
 import { docEdit, docRead } from "./documents.ts";
 import { isObject } from "./json.ts";
 import { type LiveDoc, liveDoc, type Person } from "./live-doc.ts";
@@ -37,7 +38,7 @@ const company = (viewers: readonly number[], { random, storing, opening, access 
     open: ({ files, ...tools }) => {
       const element = document.createElement("main");
       document.body.append(element);
-      const editor = mountDocEditor(element, { ...tools, ...(storing ? { files } : {}), access, openLink: () => {} });
+      const editor = mountDocEditor(element, { ...tools, ...(storing ? { files } : {}), access, scriptsOrigin: SCRIPTS_ORIGIN, openLink: () => {} });
       onTestFinished(() => {
         editor.close();
         element.remove();

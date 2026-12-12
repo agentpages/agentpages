@@ -1,10 +1,10 @@
 import { connect, type Files, type Frames, type State } from "@agentpages/client";
-import { docType } from "@agentpages/doc";
 import { type Serving, type StoreLink, serve } from "@agentpages/host";
 import { BODY, MAIN, proseModel } from "@agentpages/prose";
 import { PROSE, type Answer, PROTOCOL_VERSION, TOOL_SCHEMAS, type ViewRequest } from "@agentpages/protocol";
 import { type Body, bodyOf } from "./body.ts";
 import { counter, type ManualTimers, manualTimers } from "./bridge.ts";
+import { docTypeOf } from "./doc-type.ts";
 import { failed } from "./host.ts";
 import { createLine, type Line, wire } from "./line.ts";
 import { ADVERTISED, call, declaring, HTML, inTurn, PAGE, publishing, resultOf, share, uuid, type World, world } from "./store.ts";
@@ -64,7 +64,7 @@ interface Setting {
 
 const docPage = async (): Promise<Pick<Setting, "target" | "url">> => {
   const target = world({ ports: { models: new Map([[PROSE, proseModel]]) }, config: { capability: CAPABILITY } });
-  const { typeId, ...type } = docType(HTML);
+  const { typeId, ...type } = docTypeOf(HTML);
   await call(target, ["types_publish", { ...declaring(typeId, 8), ...type }]);
   await call(target, ["pages_publish", { ...publishing({ page: 1, baseVersion: 0, op: 1 }), content: { kind: "type", typeId, typeVersion: 1 } }]);
   return { target, url: await share(target) };

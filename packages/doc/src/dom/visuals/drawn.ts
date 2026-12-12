@@ -5,9 +5,10 @@ import { drawingFrom, type Labelling } from "./drawing.js";
 import { exhibitOf } from "./exhibit.js";
 import { gridOf } from "./grid.js";
 import { diagramOf, formulaOf } from "./loaded.js";
+import type { ScriptSource } from "./scripts.js";
 
 /** What drawing a visual needs from around it. */
-export interface DrawPorts extends Labelling {
+export interface DrawPorts extends Labelling, ScriptSource {
   files?: Files;
   /** The element the drawing goes in, where a box to type a label in goes too. */
   within: HTMLElement;

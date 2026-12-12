@@ -7,10 +7,12 @@ The document type of the [agentpages protocol](../../spec/agentpages.md), and it
 ```ts
 import { docType } from "@agentpages/doc";
 
-const { typeId, title, description, instructions, collections, exports, content } = docType(html);
+const { typeId, title, description, instructions, collections, exports, content } = docType(html, { scriptsOrigin: "https://cdn.jsdelivr.net" });
 ```
 
-`docType(html)` is the input of `types_publish` without its `opId` and `baseVersion`. A page of the type has one live collection, `body`, under the model of [@agentpages/prose](../prose/README.md). Its one document, `main`, is the text of the page.
+`docType` is the input of `types_publish` without its `opId` and `baseVersion`. A page of the type has one live collection, `body`, under the model of [@agentpages/prose](../prose/README.md). Its one document, `main`, is the text of the page.
+
+`scriptsOrigin` is the one origin that documents load code from: the policy of the type allows it, and the view is told it in the page. To run your own, serve the files of [scripts.ts](src/dom/visuals/scripts.ts) there at the same paths, with `Access-Control-Allow-Origin`, since each is pinned by its hash. It is outside the domain of the deployment, where no page may load code from.
 
 ## The session
 
@@ -29,10 +31,10 @@ const stop = session.watch((body, status) => show(body, status));
 ## The editor
 
 ```ts
-const editor = mountDocEditor(element, { state, timers, random, access, maxUpdateBytes, openLink });
+const editor = mountDocEditor(element, { state, timers, random, access, maxUpdateBytes, scriptsOrigin, openLink });
 ```
 
-`mountDocEditor` makes a session and fills an element with a [ProseMirror](https://prosemirror.net) editor of it and a status line. `mountDocView` does so once the [client](../client/README.md) is connected. The build puts that, with [view.css](browser/view.css) and [menus.css](browser/menus.css), into the one file `@agentpages/doc/view.html`, the `html` of `docType`. It runs under the default policy of MCP Apps, and loads nothing but the library that draws a formula, a diagram or a Markdown exhibit, from the one origin that the type's policy names, the first time a document has one, pinned by its hash ([scripts.ts](src/dom/visuals/scripts.ts)).
+`mountDocEditor` makes a session and fills an element with a [ProseMirror](https://prosemirror.net) editor of it and a status line. `mountDocView` does so once the [client](../client/README.md) is connected. The build puts that, with [view.css](browser/view.css) and [menus.css](browser/menus.css), into the one file `@agentpages/doc/view.html`, the `html` of `docType`. It runs under the default policy of MCP Apps, and loads nothing but the library that draws a formula, a diagram or a Markdown exhibit, from `scriptsOrigin`, the first time a document has one, pinned by its hash ([scripts.ts](src/dom/visuals/scripts.ts)).
 
 - **Keys.** Tab and Shift-Tab put items into others and take them out. Enter on an empty item, or after an empty line at the end of code, leaves it. Backspace at the start of a block makes it a paragraph. Mod-Enter ticks a task. Mod-Alt-1 to 6 make headings, and Mod-Shift-7, 8 and 9 lists. Mod-U underlines, Mod-Shift-H highlights, Mod-K links, Mod-Shift-L, E and R align, Shift-Alt-Up and Down move blocks, Mod-D duplicates them. Mod-/ opens the menu of a block and Alt-F10 the bubble. Escape leaves the editor, so that Tab goes on.
 - **Markdown.** `#` to `######`, `-`, `1.`, `[ ]` and `>` with a space, three backticks and three dashes, at the start of a paragraph; signs around words; an address before a space. Backspace right after takes a block back.

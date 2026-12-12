@@ -2,6 +2,9 @@ import { MessageChannel, type MessagePort } from "node:worker_threads";
 import { type Cancel, type JsonRpcMessage, JsonRpcMessageSchema, type Port, type Timers, validate } from "@agentpages/protocol";
 import { onTestFinished } from "vitest";
 
+/** Where the documents of the tests load their scripts from. */
+export const SCRIPTS_ORIGIN = "https://scripts.test";
+
 const portOver = (end: MessagePort): Port => ({
   post: (message) => {
     end.postMessage(message, []);

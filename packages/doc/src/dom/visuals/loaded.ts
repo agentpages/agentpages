@@ -1,4 +1,4 @@
-import { loadScript } from "./scripts.js";
+import { loadScript, type ScriptSource } from "./scripts.js";
 
 interface Katex {
   renderToString: (tex: string, options: { displayMode: true; output: "mathml"; throwOnError: true }) => string;
@@ -16,8 +16,8 @@ const isMermaid = (value: unknown): value is Mermaid => typeof value === "object
 const UNEXPECTED = "The library that draws it is not what was expected.";
 
 /** A display formula, as MathML that the browser draws in the page's fonts. */
-export const formulaOf = async (tex: string): Promise<Node> => {
-  const katex = await loadScript("katex");
+export const formulaOf = async (tex: string, { scriptsOrigin }: ScriptSource): Promise<Node> => {
+  const katex = await loadScript("katex", scriptsOrigin);
   if (!isKatex(katex)) throw new Error(UNEXPECTED);
   const html = new DOMParser().parseFromString(katex.renderToString(tex, { displayMode: true, output: "mathml", throwOnError: true }), "text/html");
   const formula = document.createElement("div");
@@ -31,8 +31,8 @@ let drawn = 0;
 const isDark = (): boolean => globalThis.matchMedia("(prefers-color-scheme: dark)").matches;
 
 /** A diagram that Mermaid draws, shown as a picture, so that nothing in it runs. */
-export const diagramOf = async (source: string): Promise<Node> => {
-  const loaded = await loadScript("mermaid");
+export const diagramOf = async (source: string, { scriptsOrigin }: ScriptSource): Promise<Node> => {
+  const loaded = await loadScript("mermaid", scriptsOrigin);
   const mermaid: unknown = isMermaid(loaded) ? loaded : typeof loaded === "object" && loaded !== null ? Reflect.get(loaded, "default") : undefined;
   if (!isMermaid(mermaid)) throw new Error(UNEXPECTED);
   mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: isDark() ? "dark" : "default", flowchart: { htmlLabels: false } });

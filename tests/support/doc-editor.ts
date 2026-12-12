@@ -5,7 +5,7 @@ import { AllSelection, NodeSelection, type Selection, TextSelection } from "pros
 import { onTestFinished } from "vitest";
 import * as Y from "yjs";
 import { linesIn, textIn } from "./body.ts";
-import { type ManualTimers, manualTimers } from "./bridge.ts";
+import { type ManualTimers, manualTimers, SCRIPTS_ORIGIN } from "./bridge.ts";
 import { accepted, fakeLive, refusedWith, type Sent } from "./fake-live.ts";
 import { CURSOR, KINDS, type Line, lineOf, write } from "./written.ts";
 
@@ -42,7 +42,7 @@ export const mounted = (access: Parameters<typeof mountDocEditor>[1]["access"] =
   const openLink = (url: string): void => {
     links.push(url);
   };
-  const editor = mountDocEditor(element, { state, timers, random, access, openLink, maxUpdateBytes: MAX_UPDATE_BYTES });
+  const editor = mountDocEditor(element, { state, timers, random, access, openLink, scriptsOrigin: SCRIPTS_ORIGIN, maxUpdateBytes: MAX_UPDATE_BYTES });
   onTestFinished(() => {
     editor.close();
     element.remove();

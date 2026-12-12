@@ -1,5 +1,4 @@
 import { NodeSelection, TextSelection } from "prosemirror-state";
-import { docType } from "@agentpages/doc";
 import { expect, onTestFinished, test } from "vitest";
 import { agentAt, aloneStoring, seeded, type Typist } from "../support/doc-company.ts";
 import type { FrameOpening } from "@agentpages/host";
@@ -182,9 +181,8 @@ test("[DOC-41] a person sees the formula an agent writes, drawn by a library loa
   await agent(writing([fence("latex", "x"), fence("latex", "y")].join("\n\n")));
 
   expect(before).toBe(0);
-  expect(asked.map(({ src, integrity, crossOrigin }) => [src, integrity.slice(0, 7), crossOrigin])).toStrictEqual([[expect.stringMatching(/^https:\/\/cdn\.jsdelivr\.net\/npm\/katex@/u), "sha256-", "anonymous"]]);
+  expect(asked.map(({ src, integrity, crossOrigin }) => [src, integrity.slice(0, 7), crossOrigin])).toStrictEqual([[expect.stringMatching(/^https:\/\/scripts\.test\/npm\/katex@/u), "sha256-", "anonymous"]]);
   expect(shown(person, ".drawn .formula math").map(({ textContent }) => textContent)).toStrictEqual(["x", "y"]);
-  expect(docType("").content.csp).toStrictEqual({ resourceDomains: ["https://cdn.jsdelivr.net"] });
 });
 
 test("[DOC-42] [DOC-44] without a network, a diagram or an exhibit shows its source and says why it is not drawn", async () => {
@@ -193,8 +191,8 @@ test("[DOC-42] [DOC-44] without a network, a diagram or an exhibit shows its sou
   await agent(writing([fence("mermaid", "flowchart LR\n  A --> B"), fence("markdown", "# Hi")].join("\n\n")));
 
   expect(shown(person, ".drawn .problem").map(({ textContent }) => textContent)).toStrictEqual([
-    "It could not be loaded from https://cdn.jsdelivr.net. Its source is shown instead.",
-    "It could not be loaded from https://cdn.jsdelivr.net. Its source is shown instead.",
+    "It could not be loaded from https://scripts.test. Its source is shown instead.",
+    "It could not be loaded from https://scripts.test. Its source is shown instead.",
   ]);
 });
 

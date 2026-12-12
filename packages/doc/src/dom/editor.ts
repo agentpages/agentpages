@@ -1,10 +1,10 @@
 import { EditorView } from "prosemirror-view";
 import { createDocSession } from "../session/session.js";
 import type { DocPorts, DocSession } from "../session/types.js";
+import type { Behavior } from "./behavior.js";
 import { holdWhileComposing } from "./composing.js";
 import { addFrame } from "./frame.js";
 import { watchLeaving } from "./leaving.js";
-import type { Behavior } from "./plugins.js";
 import { blank, PROPS } from "./props.js";
 import { createShow } from "./show.js";
 

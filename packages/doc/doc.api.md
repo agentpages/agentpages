@@ -51,7 +51,12 @@ export interface DocStatus {
 }
 
 // @public
-export const docType: (html: string) => Omit<TypesPublishParams, "opId" | "baseVersion">;
+export const docType: (html: string, input: DocTypeOptions) => Omit<TypesPublishParams, "opId" | "baseVersion">;
+
+// @public
+export interface DocTypeOptions {
+    scriptsOrigin: string;
+}
 
 // Warning: (ae-forgotten-export) The symbol "Behavior" needs to be exported by the entry point index.d.ts
 //

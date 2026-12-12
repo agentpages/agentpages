@@ -1,15 +1,18 @@
-import { docType } from "@agentpages/doc";
 import { serve } from "@agentpages/host";
 import { type Capability, CapabilitySchema, EXTENSION_ID, type Thread, TOOL_SCHEMAS } from "@agentpages/protocol";
 import { createShell, httpLink, type Framed, type Screen, type Shell, type ShellLink } from "@agentpages/shell";
 import { agentOf, called, get, ORIGIN, published, type Server, sessionOf, started } from "./app.ts";
 import { type Body, bodyOf, updateBy, wordsIn, writeIn } from "./body.ts";
 import { counter } from "./bridge.ts";
+import { docTypeOf } from "./doc-type.ts";
 import { gate, settle } from "./host.ts";
 import { inTurn, op, PAGE, resultOf, uuid } from "./store.ts";
 import { type ViewedDoc, viewDoc } from "./viewed-doc.ts";
 
-export const DOC_HTML = "<!doctype html><title>Document</title>";
+const DOC = docTypeOf("<!doctype html><title>Document</title>");
+
+/** What the view of a document is served as. */
+export const DOC_HTML = DOC.content.html;
 
 /** A server whose user's agent published a document with these paragraphs, by their ids. */
 export interface Publication {
@@ -47,7 +50,7 @@ const agentIn = (server: Server): Omit<Publication, "server" | "url"> => {
 };
 
 export const publication = async (texts: Record<string, string>): Promise<Publication> => {
-  const server = await started({ types: [docType(DOC_HTML)] });
+  const server = await started({ types: [DOC] });
   const { types } = resultOf(TOOL_SCHEMAS.types_list.result, { kind: "result", result: await called(server, ["types_list", {}]) });
   const { typeId, version: typeVersion } = types[0] ?? { typeId: "none", version: 0 };
   const url = await published(server, { content: { kind: "type", typeId, typeVersion } });

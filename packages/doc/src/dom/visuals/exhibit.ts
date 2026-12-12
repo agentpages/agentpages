@@ -1,5 +1,5 @@
 import { LINK_PATTERN } from "@agentpages/prose";
-import { loadScript } from "./scripts.js";
+import { loadScript, type ScriptSource } from "./scripts.js";
 
 const TAGS = new Set(["p", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "em", "strong", "del", "code", "pre", "blockquote", "a", "hr", "br", "table", "thead", "tbody", "tr", "th", "td", "input"]);
 
@@ -32,8 +32,8 @@ const kept = (node: ChildNode): Node[] => {
 };
 
 /** Markdown as a page shows it, drawn by marked. Nothing in it runs or loads. */
-export const exhibitOf = async (markdown: string): Promise<Node> => {
-  const marked = await loadScript("marked");
+export const exhibitOf = async (markdown: string, { scriptsOrigin }: ScriptSource): Promise<Node> => {
+  const marked = await loadScript("marked", scriptsOrigin);
   if (!isMarked(marked)) throw new Error("The library that shows Markdown is not what was expected.");
   const parsed = new DOMParser().parseFromString(marked.parse(markdown, { async: false }), "text/html");
   const exhibit = document.createElement("div");

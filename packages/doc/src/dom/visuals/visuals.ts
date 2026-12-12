@@ -1,7 +1,7 @@
-import type { Files, Frames } from "@agentpages/client";
 import { DOMSerializer, type Node } from "prosemirror-model";
 import { type EditorState, Plugin } from "prosemirror-state";
 import { Decoration, DecorationSet, type NodeView } from "prosemirror-view";
+import type { VisualPorts } from "../behavior.js";
 import { isCode, selectedBlock } from "../schema/blocks.js";
 import { CodeView } from "./code-view.js";
 import { embeds } from "./embed-insert.js";
@@ -24,16 +24,8 @@ const editingOf = (state: EditorState): DecorationSet => {
   return DecorationSet.create(state.doc, [Decoration.node(pos, pos + block.nodeSize, { class: "editing" })]);
 };
 
-/** What visuals need: the files of the page, where the host stores them, and random numbers to name new ones. */
-export interface VisualPorts {
-  random: () => number;
-  files?: Files;
-  /** Other pages to show in frames, where the host has them. */
-  frames?: Frames;
-}
-
 /** Code drawn as what it describes, highlighted words, and pictures. */
-export const visuals = ({ files, random, frames }: VisualPorts): Plugin[] => [
+export const visuals = ({ files, random, frames, scriptsOrigin }: VisualPorts): Plugin[] => [
   highlight(),
   embeds(frames),
   ...pictures({ files, random }),
@@ -41,7 +33,7 @@ export const visuals = ({ files, random, frames }: VisualPorts): Plugin[] => [
     props: {
       decorations: editingOf,
       nodeViews: {
-        textblock: (node, ...[view, getPos]) => (isCode(node) ? new CodeView(node, { view, place: getPos, around: files === undefined ? {} : { files } }) : plainView(node)),
+        textblock: (node, ...[view, getPos]) => (isCode(node) ? new CodeView(node, { view, place: getPos, around: { scriptsOrigin, ...(files && { files }) } }) : plainView(node)),
         picture: (node, ...[view, getPos]) => new PictureView(node, { view, place: getPos, files }),
       },
     },

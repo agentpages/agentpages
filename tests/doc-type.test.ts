@@ -1,11 +1,11 @@
 import { PROSE } from "@agentpages/protocol";
-import { docType } from "@agentpages/doc";
 import { proseModel } from "@agentpages/prose";
 import { expect, test } from "vitest";
+import { docTypeOf } from "./support/doc-type.ts";
 import { ADVERTISED, call, errorOf, HTML, inTurn, op, publishing, world } from "./support/store.ts";
 
 const PUBLISHING: [string, unknown][] = [
-  ["types_publish", { ...docType(HTML), opId: op(8), baseVersion: 0 }],
+  ["types_publish", { ...docTypeOf(HTML), opId: op(8), baseVersion: 0 }],
   ["pages_publish", { ...publishing({ page: 1, baseVersion: 0, op: 1 }), content: { kind: "type", typeId: "doc", typeVersion: 1 } }],
 ];
 

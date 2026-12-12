@@ -1,10 +1,10 @@
-import { docType } from "@agentpages/doc";
 import { readFileSync, statSync } from "node:fs";
 import { userInfo } from "node:os";
 import { join } from "node:path";
 import { expect, test } from "vitest";
 import { ASSETS } from "./support/app.ts";
 import { clientOf, DOC_VIEW, newPlace, stopped, tokenOf } from "./support/cli.ts";
+import { docTypeOfCommand } from "./support/doc-type.ts";
 import { ask } from "./support/sockets.ts";
 import { PAGE, publishing } from "./support/store.ts";
 
@@ -65,7 +65,7 @@ test("[CMD-12] an agent lists the tools, and can use the type of a document", as
   const { structuredContent } = await agent.callTool({ name: "types_get", arguments: { typeId: "doc" } });
 
   expect(tools.map(({ name }) => name)).toContain("pages_publish");
-  expect(structuredContent).toMatchObject(docType(DOC_VIEW));
+  expect(structuredContent).toMatchObject(docTypeOfCommand(DOC_VIEW));
 });
 
 test.each([

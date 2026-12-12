@@ -2,18 +2,16 @@ import { Plugin } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import type * as Y from "yjs";
 import type { DocStatus } from "../session/types.js";
+import type { Behavior } from "./behavior.js";
 import { caretIn, placeCaret } from "./caret.js";
+import type { EditorFrame } from "./frame.js";
 import { isForeign, openState } from "./live/live.js";
-import type { Look } from "./menus/look.js";
-import { type Behavior, pluginsOf } from "./plugins.js";
+import { pluginsOf } from "./plugins.js";
 import { typing } from "./props.js";
-import type { StatusLine } from "./status.js";
 
 /** What shows a document, and says how it is. */
-export interface Showing extends Behavior {
+export interface Showing extends Behavior, EditorFrame {
   view: EditorView;
-  line: StatusLine;
-  look: Look;
   /** The most bytes of one change that the Store takes. */
   most: number;
 }

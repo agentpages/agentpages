@@ -2,7 +2,7 @@ import { ajvSchemaCompiler, createStore, unlimited } from "@agentpages/server";
 import { derived } from "../auth/secrets.js";
 import { exactOrigin } from "../frame/origin.js";
 import { picturesIn } from "../render/pictures.js";
-import { seed } from "../types/seed.js";
+import { requireSources, seed } from "../types/seed.js";
 import { CAPABILITY, MODELS } from "./capability.js";
 import { IDS } from "./ids.js";
 import type { App, Options } from "./options.js";
@@ -18,6 +18,7 @@ const SWEEP_LIMIT = 1000;
 export const open = async (options: Options): Promise<App> => {
   const { storage, origin, secrets, clock, logger, types } = options;
   const baseUrl = `${exactOrigin(origin)}/p/`;
+  types.forEach((type) => { requireSources(origin, type); });
   const pictures = picturesIn(options);
   const store = createStore(
     { storage, clock, logger, ids: IDS, limiter: unlimited, compiler: ajvSchemaCompiler, models: MODELS, ...pictures },

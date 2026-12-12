@@ -16,6 +16,12 @@ const accepts =
     return !isWithin(named, deployment) && !(parts.wildcard !== undefined && isWithin(deployment, named));
   };
 
+/** The sources of a `csp` that the policy of a view leaves out. */
+export const droppedSources = (origin: string, csp: McpUiCsp = {}): unknown[] => {
+  const accepted = accepts(new URL(origin).hostname);
+  return Object.values(csp).flat().filter((source) => !accepted(source));
+};
+
 /**
  * The policy of a view, as MCP Apps builds it from the `csp` of its version, and with `blob:` for the files of the page. It
  * may load from the deployment only the frames of other pages. Only the main origin may frame it, and the frame origin of

@@ -23,7 +23,7 @@ const app = await open({ storage, origin: "http://localhost:4747", secrets, cloc
 const response = await app.fetch(request);
 ```
 
-`open` opens no socket: an HTTP server passes it each request, with the host the request named in its URL. It publishes every type of `types` that is missing or changed, and rejects when it cannot. Two versions of this package that share one storage publish their types again at each start: do not run them together. With `startBrowser` it renders pages, through [@agentpages/renderer](../renderer/README.md), and `close` ends the render that runs. `sweep` clears up to 1000 records that are past their retention; call it again until it resolves with 0.
+`open` opens no socket: an HTTP server passes it each request, with the host the request named in its URL. It publishes every type of `types` that is missing or changed, and rejects when it cannot, or when one names a source that [its policy](#security) would leave out. Two versions of this package that share one storage publish their types again at each start: do not run them together. With `startBrowser` it renders pages, through [@agentpages/renderer](../renderer/README.md), and `close` ends the render that runs. `sweep` clears up to 1000 records that are past their retention; call it again until it resolves with 0.
 
 ## What it serves
 
@@ -59,7 +59,7 @@ Any other host is refused with 403.
 | Folder | What it holds |
 |---|---|
 | `app` | `open`, its options, the log and the capability |
-| `cli` | `run`, and the types it publishes: `types.ts` |
+| `cli` | `run`, and the types it publishes, with the origin their scripts come from: `types.ts` |
 | `auth` | The `Authenticator`, the token and the secrets |
 | `http` | Routes, refusals and the checks of a browser's POST |
 | `main` | What the main origin serves |
