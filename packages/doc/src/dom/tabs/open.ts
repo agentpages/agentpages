@@ -35,10 +35,13 @@ const opened = ({ show }: Shown, { ports, tab }: { ports: DocPorts; tab: string 
   return { tab, session, stop: session.watch(show) };
 };
 
+/** Saves a tab that is left, and closes its session once nothing of it is left to save. */
 const left = ({ session, stop }: Open): void => {
   stop();
   session.flush();
-  session.close();
+  session.watch((_body, { saved, readOnly }) => {
+    if (saved || readOnly) session.close();
+  });
 };
 
 /** A session that is always that of the tab that is open. */
