@@ -2,7 +2,7 @@
 
 What agentpages offers beyond the [protocol](agentpages.md), and how much of it is built. A feature is `Built` exactly when a test names its tag, such as `[DOC-1]`; `pnpm lint:spec` checks it.
 
-The sections up to the page shell are about prose documents, as the [glossary](glossary.md) has them.
+The sections up to The deck are about prose documents, and those from there to The page shell about decks, as the [glossary](glossary.md) has them.
 
 ## Text
 
@@ -140,6 +140,83 @@ These need other people to be able to reach a document, so they come after it is
 | Tag | Feature | What a person can do | What an agent can do | Status |
 |---|---|---|---|---|
 | DOC-90 | Mention people by email | Mention someone by their email address, and they hear of it | Mention someone when its person asks it to | Planned |
+
+## The deck
+
+| Tag | Feature | What a person can do | What an agent can do | Status |
+|---|---|---|---|---|
+| SLIDE-1 | Create a deck | Start blank or from a layout | Publish, then fill theme and slides in one call | Planned |
+| SLIDE-2 | Title, size | Rename; choose 16:9 or 4:3 | Set both | Planned |
+| SLIDE-3 | Add slides | Add from a layout at a place | Insert slides as HTML | Planned |
+| SLIDE-4 | Reorder | Drag one or many | Move slides in one op | Planned |
+| SLIDE-5 | Duplicate | Duplicate a slide or element | Copy with new ids | Planned |
+| SLIDE-6 | Delete, skip | Delete; leave out of the show | Delete under a guard; set skipped | Planned |
+| SLIDE-7 | Sections, cover | Group, name, pick the cover | Set sections and cover | Planned |
+
+## Layout of a slide
+
+| Tag | Feature | What a person can do | What an agent can do | Status |
+|---|---|---|---|---|
+| SLIDE-8 | Flow layout | Reorder in rows, columns, grids | Write flex and grid groups | Planned |
+| SLIDE-9 | Pinned elements | Drag, resize, rotate | Set position and size | Planned |
+| SLIDE-10 | Snap and guides | Snap to canvas and siblings | — | Planned |
+| SLIDE-11 | Paint order | Forward, back | Move among siblings | Planned |
+| SLIDE-12 | Group, lock | Group, ungroup, lock | Move into a group; set locked | Planned |
+
+## What is on a slide
+
+| Tag | Feature | What a person can do | What an agent can do | Status |
+|---|---|---|---|---|
+| SLIDE-13 | Text, lists, code, links | Type in place, as in documents | Insert, reword by quote, format | Planned |
+| SLIDE-14 | Tables | Rows, columns, widths, fills | Write a table; edit one cell | Planned |
+| SLIDE-15 | Shapes | Insert, fill, stroke, type inside | Add and style a shape | Planned |
+| SLIDE-16 | Bound lines | Draw; ends follow shapes | Connect two elements by id | Planned |
+| SLIDE-17 | Pictures | Upload, replace, crop, describe | Place a file; alt required | Planned |
+| SLIDE-18 | Video | Add, set a still, sound, loop | Place a clip | Planned |
+| SLIDE-19 | Charts | Edit the data | Write rows; change one number | Planned |
+| SLIDE-20 | Drawings | Move, resize, edit a label | Write checked SVG | Planned |
+| SLIDE-21 | Free HTML | Place a framed page | Publish a page and frame it | Planned |
+| SLIDE-22 | Background | Colour or gradient | Set on a slide or in a style | Planned |
+
+## Look and motion
+
+| Tag | Feature | What a person can do | What an agent can do | Status |
+|---|---|---|---|---|
+| SLIDE-23 | Theme | Edit colours, fonts, styles | Restyle the deck in one op | Planned |
+| SLIDE-24 | Restyle by selector | Apply to all alike | `set` with `where` | Planned |
+| SLIDE-25 | Transitions | Fade, push, move | Set per slide | Planned |
+| SLIDE-26 | Click steps | Order reveals | Set `step` and `enter` | Planned |
+
+## Presenting
+
+| Tag | Feature | What a person can do | What an agent can do | Status |
+|---|---|---|---|---|
+| SLIDE-27 | Speaker notes | Write under the slide | Read and write notes | Planned |
+| SLIDE-28 | Present | Full screen, keys, click | Link to a slide | Planned |
+| SLIDE-29 | Presenter view, phone | Second window with notes, next, timer; a phone as remote | — | Planned |
+| SLIDE-30 | Presence, follow | See who is where; follow | Read a person's slide and selection | Planned |
+
+## Decks together
+
+| Tag | Feature | What a person can do | What an agent can do | Status |
+|---|---|---|---|---|
+| SLIDE-31 | Live editing | Edit one slide together | Edit while people edit | Planned |
+| SLIDE-32 | Comments | On a slide, element or words | Read, reply, resolve; anchors survive | Planned |
+| SLIDE-33 | History | Browse and restore a slide | Read a revision; restore | Planned |
+| SLIDE-34 | Batches, guards, retry | Their edit is kept | Many ops, all or nothing; hash guard; `opId` | Planned |
+| SLIDE-35 | Cheap reads | — | Outline, slide, element, search, since | Planned |
+| SLIDE-36 | Validation | Never a broken slide | Refusal with field, received, allowed, place | Planned |
+| SLIDE-37 | Layout report | A warning on a slide | Findings in every ack | Planned |
+| SLIDE-38 | See a slide | — | `pages_render` of one slide | Planned |
+| SLIDE-39 | Repairs | Nothing lost or doubled | Notices of what the Store mended | Planned |
+
+## Decks in and out
+
+| Tag | Feature | What a person can do | What an agent can do | Status |
+|---|---|---|---|---|
+| SLIDE-40 | PNG, PDF, PowerPoint out | Download, with a loss list | Export, with notices | Planned |
+| SLIDE-41 | Markdown in and out | Download; paste an outline | Export; build a deck from Markdown | Planned |
+| SLIDE-42 | PowerPoint in | Open a file as a deck | Import a file, with a loss report | Planned |
 
 ## The page shell
 

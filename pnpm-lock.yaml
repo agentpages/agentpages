@@ -14,6 +14,9 @@ importers:
       '@agentpages/conformance':
         specifier: workspace:*
         version: link:packages/conformance
+      '@agentpages/deck':
+        specifier: workspace:*
+        version: link:packages/deck
       '@agentpages/doc':
         specifier: workspace:*
         version: link:packages/doc
@@ -193,6 +196,12 @@ importers:
       vitest:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@22.20.7)(jsdom@31.0.1(@noble/hashes@2.5.0))(vite@8.4.0(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/deck:
+    dependencies:
+      '@agentpages/protocol':
+        specifier: workspace:^
+        version: link:../protocol
 
   packages/doc:
     dependencies:

@@ -593,6 +593,30 @@ type DocView =
 | `blocks_apart` | `InvalidParams` | The blocks do not follow each other. |
 | `overlap` | `InvalidParams` | Two ops change the same words or blocks. |
 
+### 5.8 Decks
+
+A deck is a page of a type whose collection `deck` is live under the model `deck` and whose collection `slides` is live under the model `slide` (section 6.2). An agent reads and writes slides as HTML and CSS, and edits them by op. `deck_edit` takes `{ opId, pageId, ops }` and `deck_read` takes `{ pageId, view }`, as `doc_edit` and `doc_read` do.
+
+| Op | Takes | Does |
+|---|---|---|
+| `insert` | a place and HTML | Adds slides, or elements to a slide |
+| `replace` | slides, elements, notes or quoted words, and what takes their place | Writes them anew, or only the words |
+| `delete` | slides or elements | Removes them, with what they hold |
+| `move` | slides or elements, and a place | Reorders or regroups them |
+| `copy` | slides or elements, and a place | Adds others like them, with ids of their own |
+| `set` | slides, elements, the deck or the theme, and properties | Changes those properties and no others |
+| `format` | quoted words and marks | Styles words |
+| `restore` | a slide or the deck, and a `revision` | Makes it what it was |
+
+- A Store lists both tools exactly when `state.models` has `deck` and `slide`. `[DECK-1]`
+- An edit is one commit of all its ops or none, over as many slides as they name. Every target is the one in the deck as it was before the first op, or one that an earlier op of the edit names. `[DECK-2]`
+- An agent writes HTML and CSS: elements, a `<style>` of rules, and shorthands. The Store resolves them into the properties of section 6.2 and keeps no stylesheet. What cannot be stored is refused: the message names it, where in the HTML it is, and what may stand there. `[DECK-3]`
+- A look that elements share, by a class or by what they are, becomes a style of the theme. An element stores only what differs from its styles. `[DECK-4]`
+- New slides never change a style that the deck has. A style of the same name and the same look is that style. One of another look gets a free name, and a notice says which. Only a `set` of the theme changes what the deck shares. `[DECK-5]`
+- A read of a slide is HTML that gives the same slide when it is written again. Every element in it has its `id`, its classes, and the properties in which it differs from them. `[DECK-6]`
+- A `replace` or a `delete` of a whole slide or element takes its hash as `ifHash`, or `force: true`. Every other op merges with what others do, and takes none. `[DECK-7]`
+- An op that cannot be made is refused with a `code`. The message says what was received and what is allowed. `[DECK-8]`
+
 ## 6. Types
 
 A type is an editor that many pages share. Its page is ordinary HTML that reads and writes state through section 4. Its schemas say what that state may contain, so a person using the editor and an agent using Store tools work on the same validated data.
@@ -655,6 +679,75 @@ interface TypeContent {
 | `textblock` | `kind` (`paragraph`, `heading`, `bullet`, `ordered`, `check`, `quote` or `code`), `level`, `checked`, `start`, `language` |
 | `divider` | none |
 | `pending` | `intent`, what is to be written there |
+
+### 6.2 The deck and slide models
+
+`deck` is the model of what the slides of a deck share, and `slide` the model of one slide. The collection `deck` holds one document, `main`, and the collection `slides` one for each slide, whose id is that of the slide. A state and an update are those of Yjs 13, as in section 6.1, and here every root is a `Map` whose entries hold one JSON value each.
+
+| Model | Root | Key | Holds |
+|---|---|---|---|
+| `deck` | `deck` | `title`, `size`, `cover` | The title, `16:9` (1920 × 1080 px) or `4:3` (1440 × 1080 px), and the id of the slide that stands for the deck |
+| | `tokens` | a name | `{ color }` or `{ font }`, which a property names as `var(--name)` |
+| | `kinds` | `kind/property` | The look of every element of a kind, such as `h1/font-size` |
+| | `styles` | `id/property` | The styles that elements name, in the order they apply: the `name` and the look of each |
+| | `outline` | `id/property` | The slides, which may be `skipped`, and the sections, each with a `title` |
+| `slide` | `slide` | a property | The look of the slide, its `transition`, `lang` and `dir` |
+| | `elements` | `id/property` | What is on the slide |
+
+**Things.** The roots `styles`, `outline` and `elements` hold things.
+
+- A thing is there when it has a `kind` and a `place`, and is not `gone`. Other entries of one that is not there are kept and have no effect. `[DECK-9]`
+- A `place` is `{ parent?, order }`. Things with one `parent`, and those with none, stand in the order of their `order`, compared by code unit, and then of their id. An `order` is letters and digits and does not end in `0`, so there is always another between two. `[DECK-10]`
+- A move writes a `place` and nothing else, so whatever else is written to the thing at the same time stays. Of two moves of one thing one stands, whole. `[DECK-11]`
+- A delete sets `gone` on the thing and on all that is in it. An undo of it takes `gone` away again. `[DECK-12]`
+- A section holds slides, and a `group` or a `shape` holds elements. A thing whose parent is gone, is not there or holds nothing reads as if it stood right after that parent, or last when that parent has no place. Nothing is written, so it is back in its parent when the parent is back. `[DECK-13]`
+- A `merge` that would leave things in each other puts each of them that it moved back where it was, with a notice. `[DECK-14]`
+- The `kind` of a thing does not change. A `merge` that gives a thing that is there another one returns `InvalidParams` with the `code` `id_taken`. `[DECK-15]`
+- A `restore` leaves every entry as the revision has it. What others write meanwhile merges with that. `[DECK-16]`
+
+**Checks.**
+
+- A `merge` that brings a root, a key or a value that is not of this section returns `InvalidParams`. Its message names the entry, what it holds and what it may hold. `[DECK-17]`
+- PROSE-20 holds for both models, and so does its `writer_taken` for a value in place of a letter. `[DECK-18]`
+- A Store may limit how many elements a slide holds, how many slides and sections a deck, and how many styles a theme. A `merge` that leaves more than it found and more than that returns `LimitExceeded`. `[DECK-19]`
+- The hash of a thing is eight digits of its properties and of what it holds, in order. Its id and its place are no part of it. `[DECK-20]`
+
+**Looks.** A look is a set of properties named as in CSS. Each value has one form, which is CSS too.
+
+| Properties | Values |
+|---|---|
+| `position` | `relative`, in the flow, or `absolute` |
+| `left` `top` `right` `bottom` `width` `height` `max-width` | px or %; `auto`, `fit-content` or `none` where CSS has it |
+| `z-index` | a whole number, for an element in the flow |
+| `margin-top` and the other three, `padding-top` and the other three | px |
+| `display` `flex-direction` `row-gap` `column-gap` `justify-content` `align-items` `align-self` `flex-grow` `flex-shrink` `flex-basis` `grid-template-columns` `grid-column` | as in CSS; `display` is `block`, `flex` or `grid` |
+| `background` | a colour, or gradients, each with a place and a size, and then a colour |
+| `border-top` and the other three | a width, `solid`, `dashed` or `dotted`, and a colour |
+| `border-top-left-radius` and the other three | px or % |
+| `box-shadow` `opacity` `filter` `transform` `mix-blend-mode` | one shadow; 0 to 1; `blur()`; `rotate()`; a mode |
+| `object-fit` `object-position` | how a picture fills its box |
+| `color` `font-family` `font-size` `font-weight` `font-style` `font-variant-numeric` `line-height` `letter-spacing` `text-align` `text-transform` `text-decoration` `text-decoration-color` `text-decoration-thickness` `white-space` `writing-mode` | as in CSS |
+| `vertical-align` | of a cell of a table |
+
+- A length is in px of the canvas, a colour is hex in lowercase or `var(--name)`, and a shorthand is no property: each side and each corner is one of its own, so two people who change two of them both keep theirs. `[DECK-21]`
+- An element has a look of its own over the styles it names. An entry `class/<id of a style>`, which is `true`, names one, so two people can each add one. Styles apply in the order of the theme, the look of its kind before them. `[DECK-22]`
+- Two styles of one `name` read with different names: a later one has `-2`, or the next free number, after its own. `[DECK-23]`
+
+**Elements.** Every element may have `step`, from 1, the click it appears at, `enter` (`fade`, `rise` or `pop`), `locked`, `lang` and `dir`. An attribute that is not of its kind is refused as DECK-17 says. `[DECK-24]`
+
+| Kind | Attributes |
+|---|---|
+| `text` | `tag`: `h1`, `h2`, `h3`, `p`, `ul`, `ol`, `pre` or `table` |
+| `group` | none |
+| `picture` | `file`, `alt`, `crop-top` and the other three, in % of the picture |
+| `video` | `file`, `poster`, `alt`, `sound`, `loop`, `start` (`click` or `auto`) |
+| `shape` | `shape` (`rect`, `rounded`, `ellipse`, `diamond`, `triangle`, `arrow`, `star` or `callout`), `alt` |
+| `line` | `from` and `to`, each `{ element, side? }` or `{ x, y }`, `route` (`straight`, `elbow` or `curve`), `head` (`none`, `start`, `end` or `both`), `alt`. Its `border-top` draws it |
+| `chart` | `mark` (`bar`, `line`, `area` or `point`), `x`, `y`, `title`, `stacked`, `range`, `colors`, `labels`, `axis`, `unit`, `highlight`, `alt` |
+| `drawing` | `alt` |
+| `frame` | `page`, the `pageId` of another page, `alt` |
+
+The words of a text, the rows of a chart and the source of a drawing are not part of this version of the model.
 
 ## 7. Reliability
 
