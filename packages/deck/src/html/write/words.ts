@@ -33,17 +33,25 @@ const groupedBy = (mark: Mark, runs: readonly SlideWords[]): SlideWords[][] => {
   return groups;
 };
 
+const isPreLook = (look: Style | undefined): boolean => look?.["white-space"]?.startsWith("pre") === true;
+
 const isMarked = (run: SlideWords, marks: readonly Mark[]): boolean => marks.some((mark) => run[mark] !== undefined);
 
 const plainText = ({ text }: SlideWords, isPre: boolean): string => (isPre ? escaped(text) : escaped(text).replaceAll("\n", "<br>"));
 
 const bare = (run: SlideWords, isPre: boolean): string => {
   const style = run.look && styleText(run.look);
-  const text = plainText(run, isPre || run.look?.["white-space"]?.startsWith("pre") === true);
+  const text = plainText(run, isPre || isPreLook(run.look));
   return style === undefined ? text : element("span", { attributes: { style }, inner: text });
 };
 
-const withoutLook = ({ look: _, ...run }: SlideWords): SlideWords => run;
+/** Runs whose look is said around them already. */
+const withoutLook = (runs: readonly SlideWords[]): SlideWords[] =>
+  runs.map((run) => {
+    const plain = { ...run };
+    delete plain.look;
+    return plain;
+  });
 
 const marked = (runs: readonly SlideWords[], { marks, isPre }: { marks: readonly Mark[]; isPre: boolean }): string => {
   const [mark, ...rest] = marks;
@@ -58,15 +66,16 @@ const wrapped = (group: readonly SlideWords[], { mark, rest, isPre }: { mark: Ma
   const [first] = group;
   if (first?.[mark] === undefined) return marked(group, { marks: rest, isPre });
   const look = group.some((run) => isMarked(run, rest)) ? undefined : commonLook(group);
-  const isInner = isPre || look?.["white-space"]?.startsWith("pre") === true;
-  const inner = marked(look === undefined ? group : group.map(withoutLook), { marks: rest, isPre: isInner });
+  const inner = marked(look === undefined ? group : withoutLook(group), { marks: rest, isPre: isPre || isPreLook(look) });
   const attributes: Attributes = { ...(mark === "href" && { href: first.href }), style: look && styleText(look) };
   return element(tagOf(mark, first), { attributes, inner });
 };
 
 /** HTML shows no break that nothing follows, so the last one needs another after it. */
-const withLastBreak = (runs: readonly SlideWords[]): SlideWords[] =>
-  runs.length === 0 || runs.at(-1)?.text.endsWith("\n") === true ? [...runs.slice(0, -1), ...runs.slice(-1).map((run) => ({ ...run, text: `${run.text}\n` }))] : [...runs];
+const withLastBreak = (runs: readonly SlideWords[]): readonly SlideWords[] => {
+  const last = runs.at(-1);
+  return last?.text.endsWith("\n") === true ? [...runs.slice(0, -1), { ...last, text: `${last.text}\n` }] : runs;
+};
 
 /** Words as HTML. Where each space counts, a break is a new line. */
 export const wordsHtml = (runs: readonly SlideWords[], { isPre }: { isPre: boolean }): string => marked(withLastBreak(runs), { marks: MARKS, isPre });

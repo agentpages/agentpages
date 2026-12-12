@@ -68,11 +68,13 @@ const isSumSign = (part: CssPart): boolean => isOperator(part, "+") || isOperato
 
 const sumOf = (parts: readonly CssPart[], around: Surroundings): Amount => {
   const signs = [...parts.entries()].filter(([, part]) => isSumSign(part)).map(([at]) => at);
-  return [-1, ...signs].reduce((total, at, position) => {
-    const term = productOf(parts.slice(at + 1, signs[position]), around);
+  let total = NONE;
+  for (const [position, at] of [-1, ...signs].entries()) {
     const sign = parts[at];
-    return combined(total, { other: term, sign: sign !== undefined && isOperator(sign, "-") ? -1 : 1 });
-  }, NONE);
+    const other = productOf(parts.slice(at + 1, signs[position]), around);
+    total = combined(total, { other, sign: sign !== undefined && isOperator(sign, "-") ? -1 : 1 });
+  }
+  return total;
 };
 
 /** The one unit that some amounts are in. */

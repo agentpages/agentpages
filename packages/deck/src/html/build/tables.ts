@@ -6,7 +6,8 @@ import { reportAttributes } from "./attributes.js";
 import { type Box, type Inside, isBlank, isBox, isWords } from "./boxes.js";
 import { type DraftCell, rebased } from "./draft.js";
 import { type Making, refuse, reportLook } from "./making.js";
-import { lookBeside, WORD_LOOK, type Wording } from "./words.js";
+import { lookBeside, WORD_LOOK } from "./marks.js";
+import type { Wording } from "./words.js";
 
 /** What a cell may look like, beside its words. */
 const CELL_LOOK: readonly StyleName[] = [
@@ -34,6 +35,9 @@ const handedDown = ({ box, outer }: Row, { at, count }: { at: number; count: num
   });
   return [...lines, ...behind.map((entry): [StyleName, LookEntry] => ["background", entry])];
 };
+
+/** What a row hands down is no look that the cells share by a rule for them. */
+const ofNoRule = ({ value, isOwn, declaration }: LookEntry): LookEntry => ({ value, isOwn, ...(declaration && { declaration }) });
 
 /** Reads the rows of a table. */
 export class Tables {
@@ -76,7 +80,7 @@ export class Tables {
   #cell(box: Box, { given, around }: { given: [StyleName, LookEntry][]; around: Environment }): DraftCell {
     const { node, look } = box;
     this.#report(box);
-    const entries: Entries = new Map([...given.map(([name, { rule: _, ...entry }]): [StyleName, LookEntry] => [name, entry]), ...look.entries].filter(([name]) => isOfCell(name)));
+    const entries: Entries = new Map([...given.map(([name, entry]): [StyleName, LookEntry] => [name, ofNoRule(entry)]), ...look.entries].filter(([name]) => isOfCell(name)));
     const header = node.tag === "th";
     const dressed = { node, entries, themed: header ? ("th" as const) : ("td" as const), tagLook: look.tagLook, around: look.around };
     return { ...rebased(dressed, around), header, words: this.#words(box), ...this.#span(box, "colspan"), ...this.#span(box, "rowspan") };

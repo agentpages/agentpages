@@ -1,0 +1,62 @@
+import type { Style, StyleName } from "../../properties/styles.js";
+import type { SlideWords } from "../content.js";
+import { INITIAL, isInherited } from "../look/base.js";
+import { baseIn } from "../look/environment.js";
+import type { Box } from "./boxes.js";
+
+/** What words in a line may look like. */
+export const WORD_LOOK: readonly StyleName[] = [
+  "color", "font-family", "font-size", "font-weight", "font-style", "font-variant-numeric", "line-height", "letter-spacing", "text-transform", "white-space",
+  "background", "text-decoration", "text-decoration-color", "text-decoration-thickness",
+];
+
+/** What words have beside their text. */
+export type Marks = Omit<SlideWords, "text">;
+
+const MARKS: Readonly<Record<string, Marks>> = {
+  b: { bold: true },
+  strong: { bold: true },
+  i: { italic: true },
+  em: { italic: true },
+  cite: { italic: true },
+  dfn: { italic: true },
+  var: { italic: true },
+  u: { underline: true },
+  ins: { underline: true },
+  s: { strike: true },
+  del: { strike: true },
+  code: { code: true },
+  kbd: { code: true },
+  samp: { code: true },
+  sup: { script: "super" },
+  sub: { script: "sub" },
+};
+
+const isBold = (weight: string | undefined): boolean => Number(weight) >= 600;
+
+/** What a tag makes of its words. A `<b>` that is not bold and an `<i>` that does not lean are only a look. */
+export const marksOf = ({ node: { tag }, look: { entries } }: Box): Marks => {
+  const marks = MARKS[tag] ?? {};
+  const valueIn = (name: StyleName): string | undefined => entries.get(name)?.value;
+  const isOnlyALook = (marks.bold === true && !isBold(valueIn("font-weight"))) || (marks.italic === true && valueIn("font-style") !== "italic");
+  return isOnlyALook ? {} : marks;
+};
+
+const isLink = ({ tag, attributes }: Box["node"]): boolean => tag === "a" && attributes.has("href");
+
+/** What the marks of a tag say of its look, which is then not said again. */
+export const impliedBy = (box: Box, marks: Marks): Style => {
+  const isMarked = Object.keys(marks).length > 0 || isLink(box.node);
+  return isMarked ? baseIn(box.look.tagLook, box.look.around) : {};
+};
+
+/** In what an element differs from the words around it. */
+export const lookBeside = ({ look: { entries, around } }: { look: Pick<Box["look"], "entries" | "around"> }, { names, implied }: { names: readonly StyleName[]; implied: Style }): Style => {
+  const style: Style = {};
+  for (const name of names) {
+    const entry = entries.get(name);
+    const given = implied[name] ?? (isInherited(name) ? around.inherited[name] : INITIAL[name]);
+    if (entry !== undefined && (entry.isOwn || entry.value !== given)) style[name] = entry.value;
+  }
+  return style;
+};

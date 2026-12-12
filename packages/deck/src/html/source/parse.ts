@@ -143,3 +143,6 @@ export const treeOf = (html: string): TagNode => {
   parser.end(html);
   return tree.body;
 };
+
+/** The `<style>` tags in an element, in their order. */
+export const sheetsIn = (node: TagNode): TagNode[] => node.children.filter(isTag).flatMap((child) => (child.tag === "style" ? [child] : sheetsIn(child)));

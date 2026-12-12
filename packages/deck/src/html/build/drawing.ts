@@ -28,7 +28,7 @@ const ATTRIBUTES = new Set([
 /** What says nothing about the picture, or is said in another way. */
 const DROPPED = /^(?:class|style|xmlns(?::.+)?|xml:space|data-.+|aria-.+|role|version|focusable)$/u;
 
-const isOutside = (name: string, value: string): boolean => (/href$/u.test(name) ? !value.trim().startsWith("#") : /url\(\s*['"]?(?!#)/iu.test(value));
+const isOutside = (name: string, value: string): boolean => (name.endsWith("href") ? !value.trim().startsWith("#") : /url\(\s*['"]?(?!#)/iu.test(value));
 
 const PX_ONLY = /^(-?[\d.]+)px$/u;
 

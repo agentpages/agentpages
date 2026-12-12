@@ -22,6 +22,9 @@ const isSet = (value: string | undefined, nothing: string): boolean => value !==
 
 const isContainer = (look: Style): boolean => isPinned(look) || isSet(look.transform, "none") || isSet(look.filter, "none");
 
+/** Whether CSS paints an element over what only flows. */
+const isPaintedLate = (look: Style): boolean => isContainer(look) || isSet(look.opacity, "1");
+
 const hasLevel = (look: Style): boolean => isSet(look["z-index"], "auto");
 
 /** Whether an element must say that it is placed, for what it says of its offsets, or for what is pinned in it. */
@@ -34,17 +37,12 @@ const needsPlace = (theme: Theme, { element, look }: { element: SlideElement; lo
  */
 export const placesOf = (theme: Theme, elements: readonly SlideElement[]): Style[] => {
   const all = elements.map((element) => ({ element, look: lookOfElement(theme, element) }));
-  const firstInFlow = all.findIndex(({ look }) => !isPinned(look));
-  const isLevel = all.every(({ look }) => !hasLevel(look));
+  const firstInFlow = all.some(({ look }) => hasLevel(look)) ? 0 : all.findIndex(({ look }) => !isPinned(look));
   let isRaised = false;
-  return all.map(({ element, look }, at): Style => {
-    if (isPinned(look)) {
-      if (isLevel && at < firstInFlow) return { "z-index": "-1" };
-      isRaised = true;
-      return {};
-    }
-    const isPlaced = isRaised || needsPlace(theme, { element, look });
-    isRaised ||= isPlaced || isContainer(look) || isSet(look.opacity, "1");
+  return all.map((one, at): Style => {
+    if (at < firstInFlow) return { "z-index": "-1" };
+    const isPlaced = !isPinned(one.look) && (isRaised || needsPlace(theme, one));
+    isRaised ||= isPlaced || isPaintedLate(one.look);
     return isPlaced ? { position: "relative" } : {};
   });
 };

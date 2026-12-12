@@ -15,7 +15,6 @@ export interface Styling {
   sheets: readonly TagNode[];
   canvas: Surroundings["canvas"];
   faults: Faults;
-  budget: Budget;
 }
 
 /** What a rule must find on an element, to look up those that may fit it. */
@@ -41,7 +40,7 @@ export class RuleBook {
   readonly #byKey = new Map<string, { rule: SheetRule; order: number }[]>();
   readonly #matcher: Matcher;
 
-  constructor({ theme, sheets, faults, budget }: Styling) {
+  constructor({ theme, sheets, faults }: Styling, budget: Budget) {
     this.#matcher = new Matcher(budget);
     this.own = sheets.flatMap(({ children }) => children.flatMap((child) => ("text" in child ? rulesIn({ css: child.text, place: child.place, faults }) : [])));
     const ofTheme = rulesIn({ css: themeCss({ ...theme, colors: {}, fonts: {} }), place: { line: 1, column: 1 }, faults });

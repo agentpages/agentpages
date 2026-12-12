@@ -5,6 +5,7 @@ import type { ElementDraft, DraftCell, DraftContent, Dressed, DraftSlide } from 
 import { type Making, refuse } from "../build/making.js";
 import type { ElementContent, TableCell, SlideWords } from "../content.js";
 import { cut } from "../faults/faults.js";
+import { attributeOf, type TagNode } from "../source/nodes.js";
 import type { Shared } from "./share.js";
 
 /** A slide that was read, with the id it was given and what the speaker says. */
@@ -75,16 +76,17 @@ export class Stored {
 
   /** The id that the HTML gives an element, or a new one. */
   #idOf(draft: ElementDraft): string {
-    const { making, taken } = this.#storing;
-    const { node } = draft;
-    const written = node?.attributes.get("id")?.value;
-    if (node !== undefined && written !== undefined) {
-      if (!ID_PATTERN.test(written)) refuse(making, { node, code: "attribute_value", property: "id", reason: `id is "${cut(written)}", and takes 1 to 128 letters, digits, _ and -` });
-      if (taken.has(written) || this.#ids.has(written)) refuse(making, { node, code: "id_taken", property: "id", reason: `Another element has the id "${cut(written)}". Give this one another, or none` });
-    }
+    const written = draft.node && attributeOf(draft.node, "id");
+    if (draft.node !== undefined && written !== undefined) this.#checkId(draft.node, written);
     const id = written ?? this.#freshId();
     this.#ids.set(id, draft);
     return id;
+  }
+
+  #checkId(node: TagNode, id: string): void {
+    const { making, taken } = this.#storing;
+    if (!ID_PATTERN.test(id)) refuse(making, { node, code: "attribute_value", property: "id", reason: `id is "${cut(id)}", and takes 1 to 128 letters, digits, _ and -` });
+    if (taken.has(id) || this.#ids.has(id)) refuse(making, { node, code: "id_taken", property: "id", reason: `Another element has the id "${cut(id)}". Give this one another, or none` });
   }
 
   #freshId(): string {

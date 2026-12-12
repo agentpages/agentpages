@@ -1,5 +1,9 @@
+import { INITIAL } from "../look/base.js";
+import { pxOf } from "../look/environment.js";
+import type { Environment } from "../look/look.js";
 import { type Box, type Inside, isBlank, isBox, isDrawn, isPre, isWords } from "./boxes.js";
 import { isPinned } from "./draft.js";
+import { WORD_LOOK } from "./marks.js";
 
 /** Words that stand together, or one box. */
 export type LineRun = { words: Inside[] } | { box: Box };
@@ -45,4 +49,24 @@ export const asBlock = (box: Box, parent: Box): Box => {
   if (/^(?:center|right|end)$/u.test(align)) entries.set("margin-left", AUTO);
   if (align === "center") entries.set("margin-right", AUTO);
   return { ...box, look: { ...box.look, entries } };
+};
+
+/** About how many px tall a line is. `normal` is a little more than the size of the font. */
+const heightOf = ({ inherited }: Environment): number => {
+  const [leading, size] = [inherited["line-height"], pxOf(inherited["font-size"])];
+  if (leading.endsWith("px")) return pxOf(leading);
+  return size * (leading === "normal" ? 1.37 : Number(leading));
+};
+
+/** Whether an element of words fills the line it is in, or says more of its look than words in a line can. */
+const isTall = ({ node, look }: Box, parent: Box): boolean => {
+  if (node.tag === "br") return false;
+  const isOnlyWords = [...look.entries].every(([name, { value }]) => WORD_LOOK.includes(name) || value === INITIAL[name]);
+  return !isOnlyWords || heightOf(look.environment) >= heightOf(parent.look.environment);
+};
+
+/** The one element of words in a line, when it is as tall as the line and so is a text itself. */
+export const loneIn = (words: readonly Inside[], parent: Box): Box | undefined => {
+  const [only, ...more] = words.filter((word) => !isBlank(word));
+  return only !== undefined && more.length === 0 && isBox(only) && isTall(only, parent) ? { ...only, display: "block" } : undefined;
 };

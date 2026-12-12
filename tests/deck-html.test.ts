@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
-import { accepted, counter, decks, NO_THEME, refused } from "./support/deck-html.js";
+import { accepted, counter, deckOf, decks, NO_THEME, refused } from "./support/deck-html.js";
 
 const REFUSED = new Set(["p2f", "p3f", "p6f"]);
 
-const passing = [...decks].filter(([name]) => !REFUSED.has(name));
+const passing = decks.filter(([name]) => !REFUSED.has(name));
 
 const slide = (style: string, inner: string): string => `<style>${style}</style><section>${inner}</section>`;
 
@@ -12,7 +12,7 @@ test.for(passing)("[DECK-3] the deck %s is read whole", ([, html]) => {
 });
 
 test("[DECK-3] one answer names all that the deck p2f has and a slide cannot keep", () => {
-  expect(refused(decks.get("p2f") ?? "").map((message) => message.split(": ")[0])).toEqual([
+  expect(refused(deckOf("p2f")).map((message) => message.split(": ")[0])).toEqual([
     "line 32, column 70, .leg i",
     "line 51, column 102, .risk-c h3",
     "line 75, column 24, <i>",
@@ -24,11 +24,11 @@ test("[DECK-3] one answer names all that the deck p2f has and a slide cannot kee
 
 test("[DECK-3] each picture of the deck p3f without alt is named with what to write", () => {
   const reason = '<img> has no alt. Write alt="what it shows", or alt="" when it only decorates';
-  expect(refused(decks.get("p3f") ?? "")).toEqual([`line 38, column 1, <img class="abs bg">: ${reason}`, `line 58, column 1, <img class="abs photo">: ${reason}`]);
+  expect(refused(deckOf("p3f"))).toEqual([`line 38, column 1, <img class="abs bg">: ${reason}`, `line 58, column 1, <img class="abs photo">: ${reason}`]);
 });
 
 test("[DECK-3] the shadows of words and the loose drawing of the deck p6f are refused", () => {
-  expect(refused(decks.get("p6f") ?? "").map((message) => message.slice(0, message.indexOf(". ")))).toEqual([
+  expect(refused(deckOf("p6f")).map((message) => message.slice(0, message.indexOf(". ")))).toEqual([
     "line 13, column 92, #s1 h1: text-shadow is not kept",
     "line 35, column 109, #s3 .big: text-shadow is not kept",
     "line 52, column 1, <svg>: <svg> is in no slide",

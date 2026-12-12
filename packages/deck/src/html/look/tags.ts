@@ -1,5 +1,6 @@
 import type { Weight } from "../css/selector.js";
-import type { Declaration } from "../css/sheet.js";
+import { type Declaration, inlineIn } from "../css/sheet.js";
+import type { Faults } from "../faults/faults.js";
 import { type TagNode, tagText } from "../source/nodes.js";
 import type { Reaching } from "./winners.js";
 
@@ -16,7 +17,7 @@ export const displayOfTag = (tag: string): string => {
 const SIZED = new Set(["svg", "img", "video", "frame", "table", "th", "td"]);
 
 /** Any rule has more. */
-export const LIGHTEST: Weight = [-1, 0, 0];
+const LIGHTEST: Weight = [-1, 0, 0];
 
 /** The size that `width` and `height` of a tag give it, under every rule. */
 export const sizeOf = (node: TagNode): Reaching[] =>
@@ -27,3 +28,10 @@ export const sizeOf = (node: TagNode): Reaching[] =>
     const declaration: Declaration = { name, text, isImportant: false, place: attribute.place, element: tagText(node) };
     return [{ declaration, weight: LIGHTEST, isOwn: false }];
   });
+
+/** What an element says in its own `style`. */
+export const ownOf = (node: TagNode, faults: Faults): Reaching[] => {
+  const style = node.attributes.get("style");
+  if (style === undefined) return [];
+  return inlineIn({ css: style.value, place: style.valuePlace, faults }, tagText(node)).map((declaration) => ({ declaration, weight: LIGHTEST, isOwn: true }));
+};

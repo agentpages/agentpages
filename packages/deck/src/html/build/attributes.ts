@@ -115,14 +115,13 @@ export const isOfKind = (kind: ElementKind, written: Record<string, unknown>): w
 
 const isMissingFile = (files: ReadonlySet<string>, { file: id, poster = id }: ElementAttributes): boolean => poster !== undefined && !files.has(poster);
 
-const read = (making: Making, { node, kind, name, reading }: Written & { name: string; reading: Reading }): ElementAttributes => {
-  const text = node.attributes.get(name)?.value;
-  const value = text === undefined ? undefined : reading.read(text);
-  if (text === undefined || value === undefined) return {};
+const read = (making: Making, { node, kind, name, text, reading }: Written & { name: string; text: string; reading: Reading }): ElementAttributes => {
+  const value = reading.read(text);
+  if (value === undefined) return {};
   const written = { [reading.property]: value };
   if (!isOfKind(kind, written)) {
-    const allowed = reading.allowed ?? elementFault(kind, [reading.property, value])?.allowed;
-    refuse(making, { node, code: "attribute_value", property: name, reason: `${name} is "${cut(text)}", and takes ${String(allowed)}` });
+    const allowed = reading.allowed ?? elementFault(kind, [reading.property, value])?.allowed ?? "";
+    refuse(making, { node, code: "attribute_value", property: name, reason: `${name} is "${cut(text)}", and takes ${allowed}` });
     return {};
   }
   if (isMissingFile(making.files, written)) missingFile(making, { node, property: name, id: text });
@@ -136,7 +135,12 @@ export const attributesOf = (making: Making, { node, kind, known = [] }: Written
   for (const [name, reason] of Object.entries(NEEDED[kind] ?? {})) {
     if (!node.attributes.has(name)) refuse(making, { node, code: "attribute_missing", property: name, reason: `<${node.tag}> has no ${name}. ${reason}` });
   }
-  return Object.entries(readings).reduce<ElementAttributes>((all, [name, reading]) => ({ ...all, ...read(making, { node, kind, name, reading }) }), {});
+  const found: ElementAttributes = {};
+  for (const [name, reading] of Object.entries(readings)) {
+    const text = node.attributes.get(name)?.value;
+    if (text !== undefined) Object.assign(found, read(making, { node, kind, name, text, reading }));
+  }
+  return found;
 };
 
 const OF_SLIDE = ["transition", "lang", "dir"] as const;

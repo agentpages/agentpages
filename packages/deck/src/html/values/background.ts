@@ -1,6 +1,6 @@
 import { isFunction, isOperator, type CssPart, splitAt, textOfAll, wordOf } from "../css/nodes.js";
 import { Unfit } from "../faults/unfit.js";
-import { amountText, type Surroundings } from "./amount.js";
+import { type Surroundings } from "./amount.js";
 import { colourText } from "./colour.js";
 import { positionText } from "./position.js";
 import { printed } from "./print.js";
@@ -82,18 +82,21 @@ export const backingOf = (parts: BackgroundParts, around: Surroundings): Backing
 };
 
 const IMAGE = /^(?:[\w-]*gradient|url|image-set|element|cross-fade)$/iu;
-const PLACES = /^(?:left|right|top|bottom|center)$/u;
+const PLACES = /^(?:left|right|top|bottom|center|cover|contain|auto)$/u;
 const REPEATS = /^(?:no-repeat|repeat|repeat-x|repeat-y|round|space)$/u;
-const FITS = /^(?:cover|contain|auto)$/u;
 const IGNORED = /^(?:scroll|local|fixed|border-box|padding-box|content-box)$/u;
+
+const isImage = (part: CssPart): boolean => part.type === "Url" || isFunction(part, IMAGE) || wordOf(part) === "none";
+
+const isLength = (part: CssPart): boolean =>
+  PLACES.test(wordOf(part) ?? "") || ["Number", "Dimension", "Percentage"].includes(part.type) || isFunction(part, /^(?:calc|min|max|clamp)$/iu);
 
 const kindOfPart = (part: CssPart, isAfterSlash: boolean): keyof BackgroundParts | "ignored" => {
   const word = wordOf(part) ?? "";
-  if (part.type === "Url" || isFunction(part, IMAGE) || word === "none") return "image";
+  if (isImage(part)) return "image";
   if (REPEATS.test(word)) return "repeat";
   if (IGNORED.test(word)) return "ignored";
-  const isPlace = PLACES.test(word) || FITS.test(word) || ["Number", "Dimension", "Percentage"].includes(part.type) || isFunction(part, /^(?:calc|min|max|clamp)$/iu);
-  if (!isPlace) return "color";
+  if (!isLength(part)) return "color";
   return isAfterSlash ? "size" : "position";
 };
 

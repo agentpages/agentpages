@@ -1,10 +1,11 @@
+import { isStyleName } from "../../properties/check.js";
 import type { Style } from "../../properties/styles.js";
-import { numberText } from "../values/amount.js";
+import { numberText, type Surroundings } from "../values/amount.js";
 import { INHERITED, type InheritedName, INITIAL } from "./base.js";
 import type { Environment, Look } from "./look.js";
 import type { Variables } from "./variables.js";
 
-export const pxOf = (value: string): number => Number.parseFloat(value);
+export const pxOf = (value: string): number => Number(value.replace("px", ""));
 
 /** What a value is for the elements in the one that has it: em are of its own font's size. */
 const passedOn = (name: InheritedName, { value, size }: { value: string; size: number }): string => (name === "letter-spacing" && value.endsWith("em") ? `${numberText(pxOf(value) * size)}px` : value);
@@ -24,13 +25,26 @@ export const environmentOf = ({ entries, around }: Look, variables: Variables): 
 };
 
 /** The inherited properties, each as a function gives it. */
-export const inheritedFrom = (valueFor: (name: InheritedName) => string): Record<InheritedName, string> => {
+const inheritedFrom = (valueFor: (name: InheritedName) => string): Record<InheritedName, string> => {
   const inherited = Object.fromEntries(INHERITED.map((name) => [name, valueFor(name)]));
   return { ...INITIAL, ...inherited };
 };
+
+/** What the page around the slides is read against. */
+export const outermostWith = (variables: Variables): Environment => ({ inherited: inheritedFrom((name) => INITIAL[name]), own: {}, variables });
 
 /** What HTML says of a tag, with its sizes in px of the words around it. */
 export const baseIn = (tagLook: Style, around: Environment): Style => {
   const size = tagLook["font-size"];
   return size === undefined ? tagLook : { ...tagLook, "font-size": `${numberText(pxOf(size) * pxOf(around.inherited["font-size"]))}px` };
 };
+
+/** Gives a look what HTML says of its tag, wherever nothing else is said. */
+export const withBase = (look: Look): void => {
+  for (const [name, value] of Object.entries(baseIn(look.tagLook, look.around))) {
+    if (isStyleName(name) && !look.entries.has(name)) look.entries.set(name, { value, isOwn: false });
+  }
+};
+
+/** What lengths and colours in an element are read against. */
+export const surroundingsIn = ({ inherited }: Environment, canvas: Surroundings["canvas"]): Surroundings => ({ size: pxOf(inherited["font-size"]), colour: inherited.color, canvas });

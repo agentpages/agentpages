@@ -99,7 +99,7 @@ export class Expander {
   }
 }
 
-interface Setting {
+export interface Setting {
   variables: Variables;
   declarations: readonly Declaration[];
   /** Where the names of the theme are kept, when these are set on the whole page. */

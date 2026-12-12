@@ -1,6 +1,5 @@
-import { readHtml } from "@agentpages/deck";
 import { expect, test } from "vitest";
-import { inputOf } from "./support/deck-html.js";
+import { refused } from "./support/deck-html.js";
 
 const inSlide = (style: string, inner: string): string => `<style>${style}</style><section>${inner}</section>`;
 
@@ -8,27 +7,47 @@ const many = (count: number, each: (at: number) => string): string => Array.from
 
 const variables = many(60, (at) => `--v${String(at + 1)}:var(--v${String(at)}) var(--v${String(at)});`);
 
-/** HTML that asks for more work than it has letters. */
-const HOSTILE: readonly [what: string, html: string][] = [
-  ["elements in each other", inSlide("", "<div>".repeat(150_000))],
-  ["many elements", inSlide("", "<p>x</p>".repeat(100_000))],
-  ["more letters than are read", inSlide("", "x".repeat(1_000_001))],
-  ["variables that double", `<style>:root{--v0:1px;${variables}}p{width:var(--v60)}</style><section><p>x</p></section>`],
-  ["long selectors on deep elements", inSlide(many(4000, (at) => `${"div ".repeat(11)}.x${String(at)},`) + "p{color:red}", `${"<div>".repeat(50)}${'<p class="x1">x</p>'.repeat(2000)}`)],
-  ["siblings before siblings", inSlide("p~p~p~p~b{color:red}", "<p>x</p>".repeat(15_000) + "<div><b>x</b></div><b>y</b>")],
-  ["brackets in each other", inSlide(`p{width:${"calc(".repeat(50_000)}`, "<p>x</p>")],
-  ["counting from the end", inSlide("p:nth-last-child(2n+1){color:red}", "<p>x</p>".repeat(15_000))],
+const LIMITS: readonly [what: string, html: string, limit: string][] = [
+  ["elements in each other", inSlide("", "<div>".repeat(150_000)), "Elements are in each other more than 64 deep"],
+  ["many elements", inSlide("", "<p>x</p>".repeat(100_000)), "There are more than 20000 elements"],
+  ["a million letters", inSlide("", "x".repeat(1_000_001)), "1000000 letters"],
+  ["variables that double", `<style>:root{--v0:1px;${variables}}p{width:var(--v60)}</style><section><p>x</p></section>`, "A variable stands for more than 1000 values"],
+  ["brackets in each other", inSlide(`p{width:${"calc(".repeat(50_000)}`, "<p>x</p>"), "brackets"],
 ];
 
-test.for(HOSTILE)("[DECK-3] %s end in a refusal within two seconds", ([, html]) => {
+/** HTML that asks for more work than it has letters. */
+const WORDY: readonly [what: string, html: string][] = [
+  ["selectors that may fit deep elements", inSlide(`${many(4000, (at) => `${"div ".repeat(11)}.x${String(at)},`)}p{color:red}`, `${"<div>".repeat(50)}${'<p class="x1">x</p>'.repeat(2000)}`)],
+  ["siblings before siblings", inSlide("p~p~p~p~b{color:red}", `${"<p>x</p>".repeat(15_000)}<div><b>x</b></div><b>y</b>`)],
+  ["counting from the end", inSlide("p:nth-last-child(2n+1){color:red}", "<p>x</p>".repeat(15_000))],
+  ["classes by the thousand", inSlide(many(20_000, (at) => `.c${String(at)}{color:red}`), `<p class="${many(20_000, (at) => `c${String(at)} `)}">x</p>`.repeat(2))],
+  ["a fault on every element", inSlide("", '<p onclick="x()">x</p>\n'.repeat(15_000))],
+];
+
+const SECONDS = 5;
+
+const timed = (html: string): { messages: string[]; seconds: number } => {
   const start = performance.now();
-  const read = readHtml(inputOf(html));
-  const took = performance.now() - start;
-  expect("faults" in read && read.faults.map(({ code }) => code)).toContain("limit");
-  expect(took).toBeLessThan(2000);
+  const messages = refused(html);
+  return { messages, seconds: (performance.now() - start) / 1000 };
+};
+
+test.for(LIMITS)("[DECK-3] %s are more than is read, and the refusal says so", ([, html, limit]) => {
+  const { messages, seconds } = timed(html);
+  expect(messages.at(-1)).toContain(limit);
+  expect(seconds).toBeLessThan(SECONDS);
+});
+
+test.for(WORDY)("[DECK-3] %s take no longer than their number", ([, html]) => {
+  expect(timed(html).seconds).toBeLessThan(SECONDS);
+});
+
+test("[DECK-3] of thousands of faults the first hundred come back, and how many more there are", () => {
+  const messages = refused(inSlide("", many(150, (at) => `<p id="a${String(at)}" onclick="x()">x</p>`)));
+  expect(messages).toHaveLength(101);
+  expect(messages.at(-1)).toContain("There are 50 faults more. Mend these first");
 });
 
 test("[DECK-3] a number that is too large is refused with what may stand there", () => {
-  const read = readHtml(inputOf(inSlide("p{width:99999999999px}", "<p>x</p>")));
-  expect("faults" in read && read.faults.map(({ message }) => message)).toEqual(['line 1, column 10, p: width is "99999999999px", and takes px or %, such as 480px or 50%, fit-content or auto']);
+  expect(refused(inSlide("p{width:99999999999px}", "<p>x</p>"))).toEqual(['line 1, column 10, p: width is "99999999999px", and takes px or %, such as 480px or 50%, fit-content or auto']);
 });

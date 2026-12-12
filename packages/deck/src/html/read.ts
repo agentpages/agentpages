@@ -2,14 +2,12 @@ import type { Theme } from "../theme/theme.js";
 import type { Making } from "./build/making.js";
 import { Slides, wrapped } from "./build/slides.js";
 import type { ElementContent } from "./content.js";
-import { Budget } from "./faults/budget.js";
-import { TooMuch } from "./faults/too-much.js";
 import { Faults, type HtmlFault } from "./faults/faults.js";
+import { TooMuch } from "./faults/too-much.js";
 import { Styler } from "./look/styler.js";
 import { Shared } from "./share/share.js";
 import { dressedIn, type HtmlSlide, Stored } from "./share/store.js";
-import { isTag, type TagNode } from "./source/nodes.js";
-import { treeOf } from "./source/parse.js";
+import { sheetsIn, treeOf } from "./source/parse.js";
 
 /** Some slides, or elements of one, as an agent writes them, and the deck they are for. */
 export interface HtmlInput {
@@ -41,13 +39,11 @@ export interface HtmlResult {
   notices: string[];
 }
 
-const sheetsIn = (node: TagNode): TagNode[] => node.children.filter(isTag).flatMap((child) => (child.tag === "style" ? [child] : sheetsIn(child)));
-
 const readAll = ({ html, as, canvas, theme, hasSlides, taken, files, newId }: HtmlInput, faults: Faults): HtmlResult => {
   const body = treeOf(html);
   const sheets = sheetsIn(body);
   if (as === "elements") wrapped(body);
-  const styler = new Styler({ theme, sheets, canvas, faults, budget: new Budget() });
+  const styler = new Styler({ theme, sheets, canvas, faults });
   const making: Making = { styler, faults, notices: new Set(), files };
   const drafts = new Slides(making, canvas).in(body);
   const shared = new Shared({ theme, hasSlides, styler, notices: making.notices, newId }, dressedIn(drafts));
