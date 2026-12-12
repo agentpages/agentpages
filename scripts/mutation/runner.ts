@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import type { Worker } from "node:worker_threads";
 import { commonTokens, declareFactoryPlugin, type Injector, type PluginContext, PluginKind, tokens } from "@stryker-mutator/api/plugin";
-import { type DryRunOptions, type DryRunResult, DryRunStatus, type MutantRunOptions, type MutantRunResult, MutantRunStatus, type TestRunner } from "@stryker-mutator/api/test-runner";
+import { type DryRunOptions, type DryRunResult, DryRunStatus, type ErrorMutantRunResult, type MutantRunOptions, type MutantRunResult, MutantRunStatus, type TestRunner } from "@stryker-mutator/api/test-runner";
 import { strykerPlugins as vitestPlugins } from "@stryker-mutator/vitest-runner";
 import { FOLDER, learn, mutantName, type Outcome, remembered } from "./memory.ts";
 import { fileOf, isTimed, likeliestFirst, noticedBefore, type Timed, timeOf } from "./order.ts";
@@ -46,6 +46,9 @@ process.on("worker", (thread) => {
     threads.delete(thread);
   });
 });
+
+/** Vitest did not run the file, which says nothing of the mutant. Stryker starts a runner anew that throws, and tests the mutant again. */
+const isOfPool = (result: MutantRunResult): result is ErrorMutantRunResult => result.status === MutantRunStatus.Error && result.errorMessage.includes("[vitest-pool]");
 
 interface Noticed {
   result: MutantRunResult;
@@ -119,7 +122,9 @@ class LikeliestTestFirst implements TestRunner {
     }, 250);
     try {
       const result = await this.#vitest.mutantRun({ ...options, testFilter: batch.map(({ id }) => id) });
-      return endless.signal.aborted ? { status: MutantRunStatus.Timeout } : result;
+      if (endless.signal.aborted) return { status: MutantRunStatus.Timeout };
+      if (isOfPool(result)) throw new Error(result.errorMessage);
+      return result;
     } finally {
       clearInterval(watch);
     }
