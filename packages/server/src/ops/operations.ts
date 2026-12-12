@@ -7,19 +7,18 @@ import { PAGES_HOST_OPERATIONS } from "../pages/host.js";
 import type { Handler, Shown } from "../pipeline/index.js";
 import { type StateMethodHandlers, stateMethods } from "../state/operations.js";
 
-/** Methods of later units, and the requests that go to a view and never to a Store. */
-type MethodNotYet = keyof ViewMethods;
-
-type Always = Exclude<MethodName, MethodNotYet | keyof StateMethodHandlers | keyof FilesMethodHandlers | "agentpages/identity/get">;
-
 type HostHandlers = {
   readonly [O in HostOperationName]: Handler<HostOperations[O]["params"], HostOperations[O]["result"], Visitor>;
 };
 
+type FeatureMethodHandlers = StateMethodHandlers & FilesMethodHandlers & { readonly "agentpages/identity/get": typeof identityGet };
+
+/** The view methods that go to a Store. The others go to a view. */
+type StoreMethodName = Exclude<MethodName, keyof ViewMethods>;
+
 type MethodHandlers = {
-  readonly [M in Always]: Shown<Methods[M]["params"], Methods[M]["result"]>;
-} & Partial<StateMethodHandlers> &
-  Partial<FilesMethodHandlers> & { readonly "agentpages/identity/get"?: typeof identityGet };
+  readonly [M in Exclude<StoreMethodName, keyof FeatureMethodHandlers>]: Shown<Methods[M]["params"], Methods[M]["result"]>;
+} & Partial<FeatureMethodHandlers>;
 
 export const HOST_HANDLERS: HostHandlers = { ...PAGES_HOST_OPERATIONS, ...COMMENTS_HOST_OPERATIONS };
 

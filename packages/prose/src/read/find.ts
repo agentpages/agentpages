@@ -1,4 +1,5 @@
 import { parseMarkdown } from "../markdown/parse.js";
+import { least, most } from "../model/numbers.js";
 import { type Block, isKind } from "../model/places.js";
 import { FOOTNOTE_LETTER, schema } from "../model/schema.js";
 
@@ -25,6 +26,11 @@ const SAME: Record<string, string> = { "‘": "'", "’": "'", "“": '"', "”"
 
 const foldedLetter = (letter: string): string => (/\s/u.test(letter) ? " " : (SAME[letter] ?? letter.toLowerCase()));
 
+/** The span of a letter, once for each unit of what it folds to. */
+const spanEach = (spans: Span[], { span, units }: { span: Span; units: number }): void => {
+  for (let unit = 0; unit < units; unit += 1) spans.push(span);
+};
+
 /** Without the difference between cases, between straight and curly quotes, and between one space and more. */
 const fold = (text: string): Folded => {
   const spans: Span[] = [];
@@ -35,7 +41,7 @@ const fold = (text: string): Folded => {
     const plain = foldedLetter(letter);
     if (plain !== " " || !folded.endsWith(" ")) {
       folded += plain;
-      spans.push(...plain.split("").map(() => span));
+      spanEach(spans, { span, units: plain.length });
     }
     at = span.to;
   }
@@ -59,7 +65,7 @@ const loosely = (quote: string) => {
     const folded = fold(text);
     return placesOf(words, folded.text).map((at) => {
       const spans = folded.spans.slice(at, at + words.length);
-      return { from: Math.min(...spans.map(({ from }) => from)), to: Math.max(...spans.map(({ to }) => to)) };
+      return { from: least(spans.map(({ from }) => from)), to: most(spans.map(({ to }) => to)) };
     });
   };
 };
@@ -124,6 +130,6 @@ const wordsSet = (text: string): Set<string> => new Set(fold(text).text.split(/[
 export const closest = (blocks: readonly Block[], quote: string): Block[] => {
   const words = [...wordsSet(quote)];
   const shared = blocks.map(({ node }) => words.filter((word) => wordsSet(node.textContent).has(word)).length);
-  const most = Math.max(...shared);
-  return most * 2 < words.length || most === 0 ? [] : blocks.filter((_, at) => shared[at] === most).slice(0, 2);
+  const best = most(shared);
+  return best * 2 < words.length || best === 0 ? [] : blocks.filter((_, at) => shared[at] === best).slice(0, 2);
 };

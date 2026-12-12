@@ -14,6 +14,7 @@ import { MAIN } from '@agentpages/protocol';
 import { Node as Node_2 } from 'prosemirror-model';
 import { Schema } from 'prosemirror-model';
 import { Transform } from 'prosemirror-transform';
+import * as Y from 'yjs';
 
 // @public (undocumented)
 export type BlockName = "textblock" | "divider" | "contents" | "pending";
@@ -24,6 +25,27 @@ export type BlockName = "textblock" | "divider" | "contents" | "pending";
 export const blocksOf: (doc: Node_2) => Block[];
 
 export { BODY }
+
+// @public
+export interface Carried {
+    // (undocumented)
+    client: number;
+    // (undocumented)
+    clock: number;
+    // (undocumented)
+    copy: number;
+    // (undocumented)
+    length: number;
+}
+
+// @public
+export const carriedBy: (split: string) => Carried[];
+
+// @public
+export const carriedOf: (origins: readonly LetterId[], copies: readonly LetterId[]) => Carried[];
+
+// @public (undocumented)
+export const depthOf: (node: Node_2) => number;
 
 // @public
 export const edit: (doc: Node_2, input: Edits) => EditResult;
@@ -45,7 +67,7 @@ export interface Edits {
 }
 
 // @public (undocumented)
-export const endOf: (input: Block) => number;
+export const endOf: (input: Pick<Block, "node" | "pos">) => number;
 
 // @public
 export const FOOTNOTE_LETTER = "￼";
@@ -61,11 +83,40 @@ export const freshId: (taken: ReadonlySet<unknown>, random: Random) => string;
 // @public
 export const hashOf: (nodes: readonly Node_2[]) => string;
 
+// @public
+export const idOfType: (type: Y.XmlElement | Y.XmlText) => Y.ID | null;
+
+// @public
+export const isComplete: (input: Y.Doc) => boolean;
+
+// @public
+export const isHolder: (node: Node_2) => boolean;
+
+// @public (undocumented)
+export const isItem: (node: Node_2) => boolean;
+
+// @public (undocumented)
+export const isKind: (node: Node_2, ...kinds: Kind[]) => boolean;
+
 // @public (undocumented)
 export type Kind = DocKind | "footnote";
 
 // @public
 export const KINDS: readonly Kind[];
+
+// @public
+export interface LetterId {
+    // (undocumented)
+    client: number;
+    // (undocumented)
+    clock: number;
+}
+
+// @public
+export const letterIds: (items: readonly Y.Item[]) => LetterId[];
+
+// @public
+export const lettersShown: (block: Y.XmlElement) => Y.Item[];
 
 // @public
 export const LINK_PATTERN: RegExp;
@@ -77,6 +128,12 @@ export { MAIN }
 
 // @public (undocumented)
 export type MarkName = "link" | "underline" | "highlight" | "color" | "bold" | "italic" | "strike" | "code" | "footnote";
+
+// @public
+export const MAX_DEPTH = 23;
+
+// @public
+export const originsOf: (block: Y.XmlElement, input: [readonly Y.Item[], unknown]) => LetterId[];
 
 // @public
 export const parseMarkdown: (markdown: string) => Written;
@@ -119,6 +176,12 @@ export const repairIds: (edit: Transform, random: Random) => void;
 
 // @public
 export const schema: Schema<BlockName | "doc" | "text", MarkName>;
+
+// @public
+export const splitOf: (carried: readonly Carried[]) => string;
+
+// @public
+export const wordsOf: (items: readonly Y.Item[]) => string;
 
 // @public
 export interface Written {

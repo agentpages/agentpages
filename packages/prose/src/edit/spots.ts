@@ -1,5 +1,6 @@
 import type { DocSide, DocTarget } from "@agentpages/protocol";
 import type { Node } from "prosemirror-model";
+import { most } from "../model/numbers.js";
 import { type Block, blocksOf, depthOf, endOf, endOfText, isHolder, isKind, partOf, wholeOf } from "../model/places.js";
 import type { LetterRange } from "./change.js";
 import { hitOf, namedIn } from "./target.js";
@@ -49,7 +50,7 @@ export const lineSpot = ({ block, words }: Anchor, side: DocSide): number | unde
   return spots[side];
 };
 
-const ends = (some: readonly Block[]): number => Math.max(...some.map(endOf));
+const ends = (some: readonly Block[]): number => most(some.map(endOf));
 
 /** The spot beside or in a block. */
 const blockSpot = (blocks: readonly Block[], { block, side }: { block: Block; side: DocSide }): BlockSpot => {

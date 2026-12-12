@@ -25,19 +25,27 @@ export const textAt = (body: Y.XmlFragment | null | undefined, at: number): Y.Xm
   return text;
 };
 
+/** What a paragraph says: words, or words that are a link. */
+export type Said = string | { text: string; link: string };
+
+const delta = (said: Said): { insert: string; attributes?: Record<string, { href: string }> }[] =>
+  typeof said === "string" ? [{ insert: said }] : [{ insert: said.text, attributes: { link: { href: said.link } } }];
+
 /** Writes the paragraph of an id: at the end of the document, or in place of what it says. */
-export const writeIn = (body: Y.XmlFragment | null | undefined, [id, words]: [string, string]): void => {
+export const writeIn = (body: Y.XmlFragment | null | undefined, [id, said]: [string, Said]): void => {
   const at = body?.toArray().findIndex((block) => isBlock(block) && block.getAttribute("id") === id) ?? -1;
   if (at !== -1) {
     const text = textAt(body, at);
     text.delete(0, text.length);
-    text.insert(0, words);
+    text.applyDelta(delta(said));
     return;
   }
   body?.doc?.transact(() => {
     const block = new Y.XmlElement("textblock");
+    const text = new Y.XmlText();
+    text.applyDelta(delta(said));
     block.setAttribute("id", id);
-    block.insert(0, [new Y.XmlText(words)]);
+    block.insert(0, [text]);
     body.push([block]);
   });
 };

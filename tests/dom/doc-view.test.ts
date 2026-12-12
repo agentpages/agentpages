@@ -1,7 +1,10 @@
 import { mountDocView } from "@agentpages/doc";
-import { type HostCapability, UI_INITIALIZE } from "@agentpages/protocol";
+import { FRAGMENT } from "@agentpages/prose";
+import { type HostCapability, toBase64, UI_INITIALIZE } from "@agentpages/protocol";
 import { expect, onTestFinished, test } from "vitest";
-import { answerNothing, type Bench, bench, CAPABILITY, COMMIT, initialized, later, SYNC_MS } from "../support/client.ts";
+import * as Y from "yjs";
+import { writeIn } from "../support/body.ts";
+import { answerNothing, type Bench, bench, CAPABILITY, COMMIT, COMMITS, doc, initialized, later, LIST, SYNC_MS } from "../support/client.ts";
 
 interface View extends Bench {
   element: HTMLElement;
@@ -40,6 +43,42 @@ test("a view connects to its host, shows the page and saves what is done to it",
 
   expect(box?.getAttribute("contenteditable")).toBe("true");
   expect(requests.find(({ method }) => method === COMMIT)?.params).toMatchObject({ scope: "page", ops: [{ op: "merge", collection: "body", id: "main" }] });
+});
+
+test.each([["read", "false"], ["write", "true"]] as const)("[EXT-10] a view whose viewer may %s can be typed in: %s", async (access, editable) => {
+  const { element, host } = await loaded({ ...CAPABILITY, access });
+  await answerNothing(host);
+  await host.unread();
+
+  expect(element.querySelector(".ProseMirror")?.getAttribute("contenteditable")).toBe(editable);
+});
+
+const ADDRESS = "https://example.test/";
+
+/** The state of a document of one paragraph that is a link. */
+const linked = (): string => {
+  const yjs = new Y.Doc();
+  writeIn(yjs.getXmlFragment(FRAGMENT), ["a1", { text: "hello", link: ADDRESS }]);
+  return toBase64(Y.encodeStateAsUpdate(yjs));
+};
+
+/** A view of a document with a link, for a reader who clicks it. Resolves with what the host is asked then. */
+const clicking = async (more: { openLinks?: object }): Promise<unknown[]> => {
+  const { element, host, mounting } = loading();
+  await host.answer(UI_INITIALIZE, initialized({ ...CAPABILITY, access: "read" }, more));
+  await mounting;
+  await host.next();
+  await host.answer(LIST, { documents: [], seq: 1 });
+  await host.answer("agentpages/state/get", { document: { ...doc("body/main", 1), data: {} }, state: linked() });
+  await host.answer(COMMITS, { commits: [], seq: 1 });
+  await host.unread();
+  element.querySelector("a")?.click();
+  return (await host.unread()).map(({ method, params }) => [method, params]);
+};
+
+test("[EXT-9] a view asks a host that opens links to open the one that is clicked", async () => {
+  expect(await clicking({ openLinks: {} })).toStrictEqual([["ui/open-link", { url: ADDRESS }]]);
+  expect(await clicking({})).toStrictEqual([]);
 });
 
 test("a view whose host does not answer says that it cannot be opened", async () => {

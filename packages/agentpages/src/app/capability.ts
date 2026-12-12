@@ -1,11 +1,11 @@
 import { proseModel } from "@agentpages/prose";
-import { type HostCapability, type LiveModel, PROSE } from "@agentpages/protocol";
+import { type Capability, type LiveModel, PROSE, type RenderLimits } from "@agentpages/protocol";
 
 /** What the live documents of the server are. */
 export const MODELS: ReadonlyMap<string, LiveModel> = new Map([[PROSE, proseModel]]);
 
 /** What the Store of the server advertises. */
-export const CAPABILITY: Omit<HostCapability, "version"> = {
+export const CAPABILITY: Omit<Capability, "version" | "render"> = {
   limits: {
     requestTimeoutMs: 30_000,
     syncIntervalMs: 5000,
@@ -17,7 +17,10 @@ export const CAPABILITY: Omit<HostCapability, "version"> = {
     maxThreadEntries: 100,
     maxRequestBytes: 16_777_216,
   },
-  state: { maxDocumentBytes: 262_144, maxUpdateBytes: 262_144, maxLiveBytes: 2_097_152, maxOpsPerCommit: 100, liveChanges: true, models: [...MODELS.keys()] },
+  state: { maxDocumentBytes: 262_144, maxUpdateBytes: 262_144, maxLiveBytes: 33_554_432, maxOpsPerCommit: 100, liveChanges: true, models: [...MODELS.keys()] },
   identity: {},
   files: { maxFileBytes: 10_485_760 },
 };
+
+/** Of a picture that is larger, a model sees a smaller copy. */
+export const RENDER_LIMITS: RenderLimits = { maxWidth: 1568, maxHeight: 1568, settleTimeoutMs: 10_000 };

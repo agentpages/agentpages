@@ -179,6 +179,18 @@ What `agentpages` does for the person who runs it.
 | CMD-11 | Keep to the page's policy | Lets a page reach the sites its version names, and no others | Built |
 | CMD-12 | Bring the document editor | Has the type of prose documents ready for an agent | Built |
 | CMD-13 | Survive bad connections | Goes on when a request is broken or its sender goes away | Built |
+| CMD-14 | Lock a picture's address | Frames a page for its picture at an address that works for a minute, for that page alone | Built |
+
+## Taking pictures
+
+What `@agentpages/renderer` offers a developer who runs a Store that renders pages.
+
+| Tag | Feature | What it does | Status |
+|---|---|---|---|
+| RENDERER-1 | One process for each picture | Takes a picture in a process and a browser of its own, one after the other | Built |
+| RENDERER-2 | Leave nothing running | Ends the processes of a picture with the picture, and with the server | Built |
+| RENDERER-3 | Say whether a browser runs | Tries the browser, and says why it does not start | Built |
+| RENDERER-4 | Carry a page's requests | Passes on what a page asks of the internet, and goes on when either side goes away | Built |
 
 ## Running a Store
 

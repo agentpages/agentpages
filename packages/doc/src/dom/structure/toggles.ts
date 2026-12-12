@@ -1,7 +1,8 @@
+import { depthOf } from "@agentpages/prose";
 import type { Node } from "prosemirror-model";
 import { type EditorState, Plugin, PluginKey, TextSelection, type Transaction } from "prosemirror-state";
 import { Decoration, DecorationSet, type EditorView } from "prosemirror-view";
-import { attrsOf, blocksOf, depthOf, endOf, isToggle, type Placed } from "../schema/blocks.js";
+import { attrsOf, blocksOf, endOf, isToggle, type Placed } from "../schema/blocks.js";
 
 type Ids = ReadonlySet<unknown>;
 

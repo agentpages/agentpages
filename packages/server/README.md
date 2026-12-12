@@ -17,11 +17,11 @@ const answer = await store.call({ tool: "pages_publish", input, principal: { kin
 
 `call` answers a tool call of an agent. `host` answers an operation a host runs for a viewer, and `view` a method a view calls on its host, both under the `requestId` the host chose. An `Answer` is a result, a failure of the spec, or `unknown-method` for what the Store does not have. `createStore` throws when its capability is not one of section 3 of the spec, its `baseUrl` is not a URL, or its `actorKey` is shorter than 32 bytes. `capability` is what the Store advertises, and `tools` the tools it lists. All the Store knows is in the storage. In memory it keeps only the 1024 compiled schemas it used last.
 
-This package has the pages tools, the types tools, `pages_open`, the comments tools and host operations, `pages_heads`, the state tools and methods, the document tools, `identity/get`, and the files tools and methods. The tools and methods of a feature exist exactly when the capability has the feature. Comments are no feature: every Store has them. Rendering is not built yet: the capability of a Store takes no `render`, so its tools are never listed. `createStore` also throws when `maxRequestBytes` is below `maxHtmlBytes` below the base64 length of `maxFileBytes` or of `maxUpdateBytes`, or when the capability names a model that `models` lacks.
+This package has the pages tools, the types tools, `pages_open`, the comments tools and host operations, `pages_heads`, the state tools and methods, the document tools, `identity/get`, and the files tools and methods. The tools and methods of a feature exist exactly when the capability has the feature. Comments are no feature: every Store has them. A Store given a `renderer` advertises its limits as `render` and lists `pages_render`. `createStore` also throws when `maxRequestBytes` is below `maxHtmlBytes` or below the base64 length of `maxFileBytes` or of `maxUpdateBytes`, or when the capability names a model that `models` lacks.
 
 ## Ports
 
-A Store depends on seven interfaces, and on nothing else outside the protocol.
+A Store depends on seven interfaces, and on nothing else outside the protocol. With an eighth it renders pages.
 
 | Port | What it gives the Store | Adapter here |
 |---|---|---|
@@ -32,8 +32,9 @@ A Store depends on seven interfaces, and on nothing else outside the protocol.
 | `RateLimiter` | Whether a request must wait | `unlimited` |
 | `SchemaCompiler` | Whether a JSON Schema is valid, and whether data matches it | `ajvSchemaCompiler` |
 | `Model` | What the bytes of a live collection mean. A map holds one for each name a type can declare. Its contract is its doc comment in `@agentpages/protocol` | |
+| `Renderer` | A picture of a page, taken in a browser | |
 
-Who makes a request is not a port but a value the transport passes: a `Principal`. Agents and viewers share one namespace of subjects. The page link a viewer presents is the `url` in the input of a host operation, or the `url` beside the params of a view method, and nowhere else. It names the page, and makes the viewer a link holder when it is the page's current one. What a view sends is never trusted to name a page.
+Who makes a request is not a port but a value the transport passes: a `Principal`. Agents and viewers share one namespace of subjects. The page link a viewer presents is the `url` in the input of a host operation, or the `url` beside the params of a view method, and nowhere else. It names the page, and makes the viewer a link holder when it is the page's current one. What a view sends is never trusted to name a page. A `render` principal is the browser that renders one page: it reads that page whatever its access, changes nothing, and is anonymous to the page.
 
 The `id` of a viewer is the HMAC-SHA-256 of the `pageId`, a slash and the subject under `actorKey`, as base64url. `identity/get`, commits and log records name a viewer by it. It is the same on one page, another on every other page, and another under another key, so keep the key secret and never change it. The log record of a request that names no page takes the `pageId` to be empty.
 
@@ -46,7 +47,8 @@ Every request takes the same steps, in the order the spec gives its checks:
 1. The principal and the `requestId` are checked, then the rate limiter is asked.
 2. The params are validated, then checked for what a schema cannot say.
 3. In one transaction that holds the lock of the page or type: the target is found, the caller's access is checked with `permits`, a repeat with the same params gets its first result again, the limits are checked, an `opId` that was used with other params is refused, and the operation runs.
-4. One log record is written. A logger that throws loses the record and leaves the answer as it is.
+4. A render hands what it found to the `Renderer`, under no lock.
+5. One log record is written. A logger that throws loses the record and leaves the answer as it is.
 
 An operation declares its target, the access it needs and its checks, and brings what it does. A state operation is declared once, and answers both as a tool that names its page by `pageId` and as a view method whose page is behind its link. Every state request holds the lock of its page, reads included, so a commit never interleaves with a publish, a delete or a list of the same page. A commit to a typed page compiles the schemas of the collections its puts name and no others, and only those the Store does not keep compiled.
 
@@ -81,7 +83,7 @@ With every remembered request and every commit, the Store writes a note of when,
 | `ports` | The interfaces above |
 | `access` | `Principal`, the access table, and who a log record names |
 | `pipeline` | The steps of a request, shared by every operation, and the sweep |
-| `pages`, `types`, `state`, `identity`, `files`, `comments` | The operations, and the keys and records of what they store |
+| `pages`, `types`, `state`, `identity`, `files`, `comments`, `render` | The operations, and the keys and records of what they store |
 | `documents` | What `doc_edit` and `doc_read` answer, over `live` |
 | `ops` | The table of operations, and `createStore` |
 | `memory`, `schema` | The two adapters |

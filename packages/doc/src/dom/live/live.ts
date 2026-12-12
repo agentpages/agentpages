@@ -5,6 +5,7 @@ import { schema } from "../schema/schema.js";
 import { giveTexts } from "./births.js";
 import { caretKeeping } from "./caret.js";
 import { ids } from "./ids.js";
+import { recordSplits } from "./splits.js";
 import { undoing } from "./undo.js";
 
 export interface EditorOpening {
@@ -18,6 +19,7 @@ export interface EditorOpening {
 /** The state of an editor of a live document. What it cannot show it leaves as it is, and the person cannot type. */
 export const openState = (body: Y.XmlFragment, { random, plugins, emptied }: EditorOpening): EditorState => {
   giveTexts(body);
+  recordSplits(body);
   const onInvalidContent = (): void => {
     if (body.length === 0) queueMicrotask(emptied);
   };

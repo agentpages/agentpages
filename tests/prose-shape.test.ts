@@ -192,7 +192,7 @@ test("[PROSE-21] a link to a heading by its words is one by its id, and one that
 
   expect(shapeOf(doc.child(2))).toBe(`see:#${heading}   x:#none`);
   expect(notices).toStrictEqual([containing("No heading is #none")]);
-  expect(done(doc, { op: "delete", target: { find: "a" } }).notices).toStrictEqual([]);
+  expect(done(doc, { op: "delete", target: { find: "a" }, force: true }).notices).toStrictEqual([]);
 });
 
 test.each<[string, string, string[]]>([

@@ -10,6 +10,7 @@ import { EditorView } from 'prosemirror-view';
 import { State } from '@agentpages/client';
 import { Timers } from '@agentpages/protocol';
 import { TypesPublishParams } from '@agentpages/protocol';
+import { ViewerAccess } from '@agentpages/protocol';
 import * as Y from 'yjs';
 
 // @public
@@ -23,6 +24,7 @@ export interface DocEditor extends Pick<DocSession, "close" | "flush"> {
 
 // @public
 export interface DocPorts {
+    access: ViewerAccess;
     // (undocumented)
     state: State;
     // (undocumented)

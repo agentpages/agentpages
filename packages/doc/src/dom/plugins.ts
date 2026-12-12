@@ -12,8 +12,8 @@ import { openIn, toggles } from "./structure/toggles.js";
 /** What an editor does with what is outside it. */
 export interface Behavior {
   random: () => number;
-  /** Opens a link out of the document, where the host can. */
-  openLink?: (url: string) => void;
+  /** Opens a link out of the document that the person clicked. */
+  openLink: (url: string) => void;
 }
 
 /** All that an editor can do, with the toggles open that were in the state before. Menus take a key before the editor does. */

@@ -1,10 +1,11 @@
+import { depthOf } from "@agentpages/prose";
 import { Fragment, type Node } from "prosemirror-model";
 import { type EditorState, NodeSelection, TextSelection, type Transaction } from "prosemirror-state";
-import { attrsOf, blocksOf, depthOf, endOf, type Placed, wholeOf } from "../schema/blocks.js";
+import { attrsOf, blocksOf, endOf, type Placed, wholeOf } from "../schema/blocks.js";
 import type { Edit } from "./edits.js";
 
 /** Blocks that follow each other, with what they hold. */
-export interface Run {
+export interface BlockRun {
   from: number;
   to: number;
   nodes: Node[];
@@ -18,7 +19,7 @@ export interface Destination {
   depth: number;
 }
 
-const runOf = (blocks: readonly Placed[]): Run => ({
+const runOf = (blocks: readonly Placed[]): BlockRun => ({
   from: blocks[0]?.pos ?? 0,
   to: Math.max(0, ...blocks.map(endOf)),
   nodes: blocks.map(({ node }) => node),
@@ -26,7 +27,7 @@ const runOf = (blocks: readonly Placed[]): Run => ({
 });
 
 /** The selected blocks and what they hold. */
-export const selectedRun = ({ doc, selection: { $from, $to } }: Pick<EditorState, "doc" | "selection">): Run => {
+export const selectedRun = ({ doc, selection: { $from, $to } }: Pick<EditorState, "doc" | "selection">): BlockRun => {
   const blocks = blocksOf(doc);
   const first = Math.min($from.index(0), blocks.length - 1);
   const last = Math.max(first, $to.indexAfter(0) - 1);
@@ -37,7 +38,7 @@ export const selectedRun = ({ doc, selection: { $from, $to } }: Pick<EditorState
 const deeper = (node: Node, by: number): Node => (by === 0 ? node : node.type.create({ ...attrsOf(node), depth: depthOf(node) + by }, node.content));
 
 /** Puts blocks somewhere else, with the caret in them where it was. */
-export const relocate = ({ tr: edit, selection }: EditorState, { run, pos, depth }: Destination & { run: Run }): Transaction | undefined => {
+export const relocate = ({ tr: edit, selection }: EditorState, { run, pos, depth }: Destination & { run: BlockRun }): Transaction | undefined => {
   const { from, to } = run;
   const isThere = pos === from || pos === to;
   if ((pos > from && pos < to) || (isThere && depth === run.depth)) return undefined;
@@ -49,12 +50,12 @@ export const relocate = ({ tr: edit, selection }: EditorState, { run, pos, depth
   return edit.setSelection(TextSelection.between(edit.doc.resolve(within(selection.anchor)), edit.doc.resolve(within(selection.head))));
 };
 
-const above = (blocks: readonly Placed[], { from, depth }: Run): Destination | undefined => {
+const above = (blocks: readonly Placed[], { from, depth }: BlockRun): Destination | undefined => {
   const before = blocks.findLast(({ node, pos }) => pos < from && depthOf(node) <= depth);
   return before && { pos: before.pos, depth: depthOf(before.node) };
 };
 
-const below = (blocks: readonly Placed[], { to }: Run): Destination | undefined => {
+const below = (blocks: readonly Placed[], { to }: BlockRun): Destination | undefined => {
   const at = blocks.findIndex(({ pos }) => pos === to);
   const last = wholeOf(blocks, at).at(-1);
   return at === -1 || blocks[at] === undefined || last === undefined ? undefined : { pos: endOf(last), depth: depthOf(blocks[at].node) };

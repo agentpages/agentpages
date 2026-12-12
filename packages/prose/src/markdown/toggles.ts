@@ -50,21 +50,22 @@ const summaryIn = (tag: string, reader: MarkdownReader): RootContent[] => within
 const nested = (parts: readonly Part[], reader: MarkdownReader): Flowing[] => {
   const all: Flowing[] = [];
   const open: Open[] = [];
-  const add = (...nodes: Flowing[]): void => {
-    (open.at(-1)?.toggle.children ?? all).push(...nodes);
+  const add = (nodes: readonly Flowing[]): void => {
+    const into = open.at(-1)?.toggle.children ?? all;
+    for (const node of nodes) into.push(node);
   };
   const take = (tag: string): void => {
     const last = open.at(-1);
     if (/^<details/iu.test(tag)) open.push({ tag, toggle: { type: "toggle", summary: [], children: [] } });
-    else if (last === undefined) add(asHtml(tag));
+    else if (last === undefined) add([asHtml(tag)]);
     else if (/^<summary/iu.test(tag)) last.toggle.summary = summaryIn(tag, reader);
-    else add(...open.splice(-1).map(({ toggle }) => toggle));
+    else add(open.splice(-1).map(({ toggle }) => toggle));
   };
   for (const part of parts) {
     if ("tag" in part) take(part.tag);
-    else add(part.node);
+    else add([part.node]);
   }
-  while (open.length > 0) add(...open.splice(-1).flatMap(unclosed));
+  while (open.length > 0) add(open.splice(-1).flatMap(unclosed));
   return all;
 };
 

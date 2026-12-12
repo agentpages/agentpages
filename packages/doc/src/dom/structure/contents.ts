@@ -1,7 +1,8 @@
+import { isKind } from "@agentpages/prose";
 import type { Node } from "prosemirror-model";
 import { Plugin } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
-import { attrsOf, blocksOf, isKind, type Placed } from "../schema/blocks.js";
+import { attrsOf, blocksOf, type Placed } from "../schema/blocks.js";
 
 const DEEPEST = 3;
 

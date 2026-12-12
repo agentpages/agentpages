@@ -1,6 +1,6 @@
 import type { FootnoteDefinition, List, ListItem, RootContent } from "mdast";
 import type { Attrs, Node } from "prosemirror-model";
-import { depthOf, isKind, textblock } from "../model/places.js";
+import { deeperBy, depthOf, isKind, textblock } from "../model/places.js";
 import { MAX_START } from "../model/schema.js";
 import { leafOf } from "./leaves.js";
 import { nestLists } from "./lists.js";
@@ -22,7 +22,7 @@ const CHECK_BOX = /^\[([ x])\](?:\s|$)/iu;
 
 /** An item and what it holds. */
 const itemOf = (node: ListItem, { level, attrs }: { level: Level; attrs: Attrs }): Node[] => {
-  const held = flow(node.children, { ...level, depth: level.depth + 1 });
+  const held = flow(node.children, { ...level, depth: deeperBy(level.depth, 1) });
   const lead = leadOf(held);
   const words = lead ?? textblock({}, []);
   const [box = "", tick] = CHECK_BOX.exec(words.textContent) ?? [];
@@ -40,7 +40,7 @@ const listOf = (node: List, { level, before }: { level: Level; before: Flowing |
 
 /** Every paragraph of a quote is a quote. Anything else in it is held by the one before. */
 const quoteOf = (children: RootContent[], { reader, depth }: Level): Node[] => {
-  const held = flow(children, { reader, depth: depth + 1 });
+  const held = flow(children, { reader, depth: deeperBy(depth, 1) });
   const isQuoted = (block: Node): boolean => isKind(block, "paragraph") && depthOf(block) === depth + 1;
   const blocks = held.map((block) => (isQuoted(block) ? textblock({ kind: "quote", depth }, block.children) : block));
   return leadOf(held) === undefined ? [textblock({ kind: "quote", depth }, []), ...blocks] : blocks;
@@ -49,7 +49,7 @@ const quoteOf = (children: RootContent[], { reader, depth }: Level): Node[] => {
 /** A toggle and what it hides. */
 const toggleOf = ({ summary, children }: Toggle, { reader, depth }: Level): Node[] => {
   const words = summary.flatMap((node) => (node.type === "paragraph" || node.type === "heading" ? wordsOf(node.children, reader) : []));
-  return [textblock({ kind: "toggle", depth }, words), ...flow(children, { reader, depth: depth + 1 })];
+  return [textblock({ kind: "toggle", depth }, words), ...flow(children, { reader, depth: deeperBy(depth, 1) })];
 };
 
 const noteOf = (node: FootnoteDefinition, reader: MarkdownReader): Node[] => {
@@ -58,14 +58,19 @@ const noteOf = (node: FootnoteDefinition, reader: MarkdownReader): Node[] => {
   return [textblock({ kind: "footnote", id: noteFrom(node) }, lead?.children ?? []), ...held.filter((block) => block !== lead)];
 };
 
+/** Keeps a footnote for the end, where footnotes go. */
+const noted = (node: FootnoteDefinition, reader: MarkdownReader): Node[] => {
+  for (const block of noteOf(node, reader)) reader.notes.push(block);
+  return [];
+};
+
 const flow = (nodes: readonly Flowing[], level: Level): Node[] => {
   const all = nestLists(withToggles(nodes, level.reader), level.reader.columns);
   return all.flatMap((node, at) => {
     if (node.type === "list") return listOf(node, { level, before: all[at - 1] });
     if (node.type === "toggle") return toggleOf(node, level);
-    if (node.type === "footnoteDefinition") level.reader.notes.push(...noteOf(node, level.reader));
-    else return node.type === "blockquote" ? quoteOf(node.children, level) : leafOf(node, level);
-    return [];
+    if (node.type === "footnoteDefinition") return noted(node, level.reader);
+    return node.type === "blockquote" ? quoteOf(node.children, level) : leafOf(node, level);
   });
 };
 

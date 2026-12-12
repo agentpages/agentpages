@@ -31,6 +31,11 @@ test("[SHELL-8] a page without open threads counts none", async () => {
   expect(button("Comments").textContent).toBe("Comments");
 });
 
+test("[SHELL-8] a page without threads shows an empty list, which says so", async () => {
+  await mounted({ list: listed() });
+  expect(find("aside > ol").childNodes).toHaveLength(0);
+});
+
 test("[SHELL-8] a thread shows who wrote what and when, as text", async () => {
   const entries = [entry({ body: "<b>bold</b>" }), entry({ id: "2", author: null }), entry({ id: "3", author: { id: "v2" } })];
   await mounted({ list: listed(thread({ entries })) });

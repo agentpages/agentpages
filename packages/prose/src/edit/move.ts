@@ -1,5 +1,6 @@
 import type { DocOp } from "@agentpages/protocol";
 import { Fragment, type Node } from "prosemirror-model";
+import { least } from "../model/numbers.js";
 import { blocksOf, depthOf, endOf, wholes } from "../model/places.js";
 import { Refused } from "../model/refusal.js";
 import type { OpChange, Splice } from "./change.js";
@@ -18,6 +19,6 @@ export const moved = (doc: Node, op: Move): OpChange => {
   const { pos, depth } = spotOf(doc, op);
   const nodes = was.map(({ node }) => node);
   const gone = was.map((block): Splice => ({ from: block.pos, to: endOf(block), content: Fragment.empty }));
-  const come = { from: pos, to: pos, content: Fragment.from(deeper(nodes, depth - Math.min(...nodes.map(depthOf)))) };
+  const come = { from: pos, to: pos, content: Fragment.from(deeper(nodes, depth - least(nodes.map(depthOf)))) };
   return { reach: gone, splices: [come, ...gone], notices: [] };
 };

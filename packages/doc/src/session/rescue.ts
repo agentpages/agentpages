@@ -1,3 +1,4 @@
+import { carriedOf, letterIds, lettersShown, originsOf, splitOf } from "@agentpages/prose";
 import * as Y from "yjs";
 
 type Place = Y.Item["parent"];
@@ -42,6 +43,14 @@ const putBack = (to: Y.XmlFragment, blocks: readonly unknown[]): void => {
   const copy = block.clone();
   to.insert((nearest ?? -1) + 1, [copy]);
   if (own !== -1) copy.removeAttribute("id");
+  saysWhence(copy, block);
+};
+
+/** Says in its `split` that the letters of a copy came from those of the block it copies, so that the Store leaves them once. */
+const saysWhence = (copy: Y.XmlElement, block: Y.XmlElement): void => {
+  const letters = lettersShown(block);
+  if (letters.length === 0) copy.removeAttribute("split");
+  else copy.setAttribute("split", splitOf(carriedOf(originsOf(block, [letters, block.getAttribute("split")]), letterIds(lettersShown(copy)))));
 };
 
 /**

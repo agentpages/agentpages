@@ -8,8 +8,8 @@ const SAVE_MS = 250;
 export interface OutboxPorts {
   merge: LiveHandle["merge"];
   timers: Timers;
-  /** Is told of every save that ended. After one that failed nothing is sent until `resume`. */
-  ended: (outcome: CallResult<Commit>) => void;
+  /** Is told of every save that ended, and of the update it sent. After one that failed nothing is sent until `resume`. */
+  ended: (outcome: CallResult<Commit>, update: Uint8Array) => void;
 }
 
 /** The updates a person makes, on their way to the Store. */
@@ -46,7 +46,7 @@ const send = async (line: Line): Promise<void> => {
   line.stopped = !outcome.ok;
   if (!outcome.ok) line.waiting.unshift(update);
   if (line.waiting.length > 0) gather(line);
-  line.ended(outcome);
+  line.ended(outcome, update);
 };
 
 /** Sends what waits, a while after the first of it. */

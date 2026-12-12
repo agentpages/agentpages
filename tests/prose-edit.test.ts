@@ -37,8 +37,9 @@ test("[PROSE-5] words are deleted with a space of theirs", () => {
 });
 
 test("[PROSE-5] words that are all of a block go with the block, and with nothing under it", () => {
-  expect(left({ op: "delete", target: { find: "Tiny" } })).toStrictEqual(planWith(8, 1));
-  expect(left({ op: "delete", target: { find: "Book the room" } })).toStrictEqual(planWith(2, 1));
+  expect(left({ op: "delete", target: { find: "Tiny" }, ifHash: hash(8) })).toStrictEqual(planWith(8, 1));
+  expect(left({ op: "delete", target: { find: "Book the room" }, force: true })).toStrictEqual(planWith(2, 1));
+  expect(refused(PLAN, { op: "delete", target: { find: "Tiny" } }).code).toBe("guard_missing");
 });
 
 test("[PROSE-5] blocks are deleted with what they hold", () => {
@@ -74,7 +75,7 @@ test("[PROSE-9] a whole block that changed since it was read is refused, with wh
     error: "Conflict",
     code: "guard_mismatch",
     opIndex: 0,
-    message: `It changed since you read it. If what is there now may go, send ifHash: "${hash(8)}".`,
+    message: `The hash does not match what is there now. If what is there now may go, send ifHash: "${hash(8)}".`,
     current: `@a8 ${hash(8)}\nTiny`,
   });
   expect(refused(PLAN, deleted([])).code).toBe("guard_mismatch");

@@ -3,12 +3,17 @@ import { type Agent, type IncomingMessage, request, type RequestOptions } from "
 import { connect, createServer, type Server, type Socket } from "node:net";
 import { setImmediate } from "node:timers/promises";
 
+/** The port of a server that listens. */
+export const portOf = (server: Server): number => {
+  const address = server.address();
+  return typeof address === "string" ? 0 : Number(address?.port);
+};
+
 /** A server of something else, which keeps a port to itself. */
 export const occupying = async (host: string): Promise<{ server: Server; port: number }> => {
   const server = createServer().listen(0, host);
   await once(server, "listening");
-  const address = server.address();
-  return { server, port: typeof address === "string" ? 0 : Number(address?.port) };
+  return { server, port: portOf(server) };
 };
 
 /** A port nothing listens on. */

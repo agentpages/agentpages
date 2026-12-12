@@ -1,4 +1,5 @@
 import * as v from "valibot";
+import { QUOTE_PATTERN } from "../common/patterns.js";
 import { closed, CountSchema, described, oneOf, type Raw, UuidSchema } from "../common/schemas.js";
 import { exchange, sealed } from "../common/seal.js";
 import type { ExchangeSchemas, Schema } from "../common/validate.js";
@@ -8,8 +9,10 @@ import { DOC_ALIGNS, DOC_COLORS, DOC_FONTS, DOC_KINDS, DOC_WIDTHS } from "./valu
 
 const words = (description: string): Raw<string> => described(v.string(), description);
 
+const quote = (description: string): Raw<string> => described(v.pipe(v.string(), v.regex(QUOTE_PATTERN)), description);
+
 const QuoteSchema: Raw<DocQuote> = closed({
-  find: words("Words of one block, quoted as they are. Case, spacing and quotation marks may differ."),
+  find: quote("Words of one block, quoted as they are. Case, spacing and quotation marks may differ."),
   nth: v.exactOptional(described(CountSchema, "Which of them, from 1, when the words are there more than once.")),
   within: v.exactOptional(words("The id of the block, or of the heading of the section, to look in.")),
 });
@@ -32,7 +35,7 @@ const ContentSchema: Raw<DocContent> = oneOf("{ markdown } or { text }", [
   closed({ text: words("Words as they are, in line. In a replace they keep the style of those they reword.") }),
 ]);
 
-const HASH = "Only for whole blocks: the 8 digits after the id of each, as you read them. Refused when someone changed the block since.";
+const HASH = "For whole blocks, and for deleting all the words of one: the 8 digits after the id of each, as you read them. Refused when they do not match the block as it is now.";
 
 const guard = {
   ifHash: v.exactOptional(described(v.union([v.string(), v.array(v.string())]), HASH)),
@@ -91,7 +94,7 @@ const ViewSchema: Raw<DocView> = v.variant("kind", [
   closed({ kind: kind("outline", "Every block in one short line.") }),
   closed({ kind: kind("document", "Every block in full, as Markdown.") }),
   closed({ kind: kind("block", "One block with what is under it, or the section of a heading."), id: v.string() }),
-  closed({ kind: kind("search", "Where some words are, numbered for `nth`."), text: v.string() }),
+  closed({ kind: kind("search", "Where some words are, numbered for `nth`."), text: quote("The words.") }),
 ]);
 
 /** The ops of `doc_edit`, which are the form of an edit of the model `PROSE`. */

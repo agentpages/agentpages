@@ -15,10 +15,10 @@ interface Telling extends DocStatus {
 /** What a person is told about a document. Nothing when all is well. */
 const wordsOf = ({ readOnly, loaded, current, foreign, saved }: Telling, isLong: boolean): string => {
   const told: [boolean, string][] = [
-    [readOnly, "Read only. Your last changes are not saved."],
+    [readOnly && !saved, "Read only. Your last changes are not saved."],
     [!loaded, isLong ? "Loading…" : ""],
     [foreign, "This page is newer than its editor. Reload to write."],
-    [!current, "Offline, will save when reconnected"],
+    [!current, readOnly ? "Offline" : "Offline, will save when reconnected"],
     [!saved && isLong, "Saving…"],
   ];
   return told.find(([applies]) => applies)?.[1] ?? "";

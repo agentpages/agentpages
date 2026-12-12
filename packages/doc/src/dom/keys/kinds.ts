@@ -1,7 +1,7 @@
-import type { Kind } from "@agentpages/prose";
+import { isKind, type Kind } from "@agentpages/prose";
 import type { Attrs, Node } from "prosemirror-model";
 import type { EditorState } from "prosemirror-state";
-import { isKind, type Placed, reshape, selectedBlocks, shape } from "../schema/blocks.js";
+import { type Placed, reshape, selectedBlocks, shape } from "../schema/blocks.js";
 import { flip } from "../structure/toggles.js";
 import type { Edit } from "./edits.js";
 
