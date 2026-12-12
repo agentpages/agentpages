@@ -38,8 +38,9 @@ export class Copy {
 
   /** Takes a document as it is. Resolves with whether it could be read. */
   async add(document: Document): Promise<boolean> {
-    if (document.collection !== WORDS) return this.#made(document).open(this.#state.live(document), document.revision);
-    this.#words.set(document.id, contentsIn(document.data));
+    const { collection, id, revision, data } = document;
+    if (collection !== WORDS) return this.#made(document).open(this.#state.live({ collection, id }), revision);
+    this.#words.set(id, contentsIn(data));
     return true;
   }
 

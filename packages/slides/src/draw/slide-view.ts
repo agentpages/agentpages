@@ -33,7 +33,7 @@ export class SlideView {
   constructor() {
     this.#root.append(this.#sheet, this.#section);
     this.#root.addEventListener("load", () => {
-      this.settle();
+      this.#settle();
     }, true);
   }
 
@@ -48,12 +48,19 @@ export class SlideView {
     if (this.#sheet.textContent !== css) this.#sheet.textContent = css;
     this.#section.replaceWith(section);
     [this.#section, this.#drawn, this.#late] = [section, drawing.drawn, drawing.late];
-    this.settle();
+    this.#settle();
   }
 
-  /** Draws what goes by the layout of the slide. */
-  settle(): void {
-    if (this.#late.length === 0) return;
+  /** Makes the slide as large as a box lets it be. */
+  fit({ width, height }: Canvas): void {
+    const { element } = this;
+    element.style.setProperty("--scale", String(Math.min(width / element.offsetWidth, height / element.offsetHeight)));
+    this.#settle();
+  }
+
+  /** Draws what goes by the layout of the slide, once it has one. */
+  #settle(): void {
+    if (this.#late.length === 0 || this.#section.getBoundingClientRect().width === 0) return;
     const layout = this.#layout();
     for (const draw of this.#late) draw(layout);
   }

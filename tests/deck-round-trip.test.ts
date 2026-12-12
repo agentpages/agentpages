@@ -1,7 +1,8 @@
 import { type HtmlSlide, type HtmlResult, type Theme, writeSlide, writeTheme } from "@agentpages/deck";
 import { expect, test } from "vitest";
 import { randomDeck } from "./support/random-slides.js";
-import { accepted, decks, NO_THEME, refused } from "./support/deck-html.js";
+import { accepted, NO_THEME, refused } from "./support/deck-html.js";
+import { decks } from "./support/trial-decks.js";
 
 const merged = ({ added }: HtmlResult): Theme => ({ ...NO_THEME, ...added });
 

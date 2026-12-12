@@ -3,7 +3,7 @@ import type { Cancel, Timers } from "@agentpages/protocol";
 /** How long a pointer rests in a show before it hides, and the buttons with it. */
 const REST_MS = 2000;
 
-/** Sets `data-idle` on an element while the pointer over it rests. */
+/** Sets `data-idle` on an element while the pointer over it rests, until it is cancelled. */
 export const watchPointer = (element: HTMLElement, timers: Timers): Cancel => {
   let stop: Cancel = () => {};
   const moved = (): void => {
@@ -17,6 +17,7 @@ export const watchPointer = (element: HTMLElement, timers: Timers): Cancel => {
   moved();
   return () => {
     stop();
+    delete element.dataset.idle;
     element.removeEventListener("pointermove", moved);
   };
 };

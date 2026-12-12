@@ -92,7 +92,7 @@ export class Strip {
     });
     const thumb = { item: make("li", { children: [button] }), button, number, box, view };
     this.#thumbs.set(id, thumb);
-    this.#ports.fitting.add(box);
+    this.#ports.fitting.add(box, view);
     return thumb;
   }
 

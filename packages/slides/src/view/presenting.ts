@@ -1,15 +1,6 @@
 import type { Cancel, Timers } from "@agentpages/protocol";
-
-/** How long a pointer rests in a show before it hides, and the buttons with it. */
-const REST_MS = 2000;
-
-const enter = async (): Promise<void> => {
-  if (document.fullscreenEnabled) await document.documentElement.requestFullscreen({ navigationUI: "hide" });
-};
-
-const leave = async (): Promise<void> => {
-  if (document.fullscreenElement !== null) await document.exitFullscreen();
-};
+import { enterFullScreen, leaveFullScreen, onFullScreenLeft } from "./full-screen.js";
+import { watchPointer } from "./idle.js";
 
 export interface PresentingPorts {
   element: HTMLElement;
@@ -18,44 +9,30 @@ export interface PresentingPorts {
   left: () => void;
 }
 
-/** Gives a show all of the screen. Where the browser gives none, the show fills the view. */
+/** Gives a show all of the screen, and hides a pointer that rests in it. */
 export class Presenting {
   readonly #ports: PresentingPorts;
-  #isShow = false;
-  #stop: Cancel = () => {};
+  #stops: Cancel[] = [];
 
   constructor(ports: PresentingPorts) {
     this.#ports = ports;
-    document.addEventListener("fullscreenchange", this.#changed);
-    ports.element.addEventListener("pointermove", () => {
-      this.#wake();
-    });
+  }
+
+  get #isShow(): boolean {
+    return this.#stops.length > 0;
   }
 
   set(isShow: boolean): void {
     if (isShow === this.#isShow) return;
-    this.#isShow = isShow;
-    this.#ports.element.dataset.mode = isShow ? "show" : "browse";
-    this.#wake();
-    void (isShow ? enter() : leave());
+    const { element, timers, left } = this.#ports;
+    element.dataset.mode = isShow ? "show" : "browse";
+    this.close();
+    if (isShow) this.#stops = [watchPointer(element, timers), onFullScreenLeft(left)];
+    void (isShow ? enterFullScreen() : leaveFullScreen());
   }
 
   close(): void {
-    this.#stop();
-    document.removeEventListener("fullscreenchange", this.#changed);
-  }
-
-  readonly #changed = (): void => {
-    if (this.#isShow && document.fullscreenElement === null) this.#ports.left();
-  };
-
-  #wake(): void {
-    const { element, timers } = this.#ports;
-    this.#stop();
-    delete element.dataset.idle;
-    if (!this.#isShow) return;
-    this.#stop = timers.after(REST_MS, () => {
-      element.dataset.idle = "true";
-    });
+    for (const stop of this.#stops) stop();
+    this.#stops = [];
   }
 }

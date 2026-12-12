@@ -160,6 +160,7 @@ body {
   width: calc(var(--slide-width) * 1px);
   height: calc(var(--slide-height) * 1px);
   contain: strict;
+  visibility: inherit;
   transform: translate(-50%, -50%) scale(var(--scale, 0));
 }
 
@@ -180,6 +181,10 @@ main {
   position: relative;
   min-width: 0;
   min-height: 0;
+}
+
+.box:focus {
+  outline: none;
 }
 
 .box .slide {
@@ -331,7 +336,7 @@ main {
   cursor: none;
 }
 
-[data-mode="show"][data-idle] .bar:not(:focus-within) {
+[data-mode="show"][data-idle] .bar:not(:has(:focus-visible)) {
   opacity: 0;
 }
 

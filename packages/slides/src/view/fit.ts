@@ -1,28 +1,30 @@
-/** Keeps the slides in some boxes as large as each box lets them be. The size of a slide is set in CSS. */
+import type { SlideView } from "../draw/slide-view.js";
+
+/** Keeps slides as large as the boxes that they are in let them be. */
 export interface Fitting {
-  add: (box: HTMLElement) => void;
-  /** Fits a slide anew, as when the canvas of the deck changed. */
+  add: (box: HTMLElement, view: SlideView) => void;
+  /** Fits the slide of a box now, as when the size of the slides of the deck changed. */
   fit: (box: HTMLElement) => void;
   drop: (box: HTMLElement) => void;
   close: () => void;
 }
 
-const fit = (box: HTMLElement): void => {
-  const slide = box.firstElementChild;
-  if (!(slide instanceof HTMLElement)) return;
-  box.style.setProperty("--scale", String(Math.min(box.clientWidth / slide.offsetWidth, box.clientHeight / slide.offsetHeight)));
-};
-
 export const createFitting = (): Fitting => {
+  const views = new Map<Element, SlideView>();
+  const fit = (box: Element): void => {
+    views.get(box)?.fit({ width: box.clientWidth, height: box.clientHeight });
+  };
   const observer = new ResizeObserver((entries) => {
-    for (const { target } of entries) if (target instanceof HTMLElement) fit(target);
+    for (const { target } of entries) fit(target);
   });
   return {
-    add: (box) => {
+    add: (box, view) => {
+      views.set(box, view);
       observer.observe(box);
     },
     fit,
     drop: (box) => {
+      views.delete(box);
       observer.unobserve(box);
     },
     close: () => {

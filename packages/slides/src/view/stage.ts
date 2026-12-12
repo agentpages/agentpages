@@ -28,9 +28,9 @@ export class Stage {
 
   constructor(ports: StagePorts) {
     this.#ports = ports;
-    this.#box = make("div", { attributes: { class: "box", role: "group", "aria-roledescription": "slide" }, children: [this.#view.element] });
+    this.#box = make("div", { attributes: { class: "box", role: "group", "aria-roledescription": "slide", tabindex: -1 }, children: [this.#view.element] });
     this.element = make("div", { attributes: { class: "stage" }, children: [this.#box, this.#note] });
-    ports.fitting.add(this.#box);
+    ports.fitting.add(this.#box, this.#view);
     this.element.addEventListener("click", (event) => {
       const address = linkAt(event);
       if (address === undefined || address === null) return;
@@ -46,11 +46,16 @@ export class Stage {
     });
   }
 
+  /** Takes the keys, so that they work before a person clicks anything. */
+  focus(): void {
+    this.#box.focus({ preventScroll: true });
+  }
+
   show(deck: ShownDeck, at: Where | undefined): void {
     const isSlide = at !== undefined && at !== "end";
     this.#box.hidden = !isSlide;
     this.#note.hidden = isSlide;
-    this.#note.textContent = at === "end" ? "End of the show" : "No slides yet. Ask your agent to write some.";
+    this.#note.textContent = at === "end" ? "End of the show. Go on to leave it." : "No slides yet. Ask your agent to write some.";
     if (!isSlide) return;
     this.#box.setAttribute("aria-label", nameOf(deck, at));
     this.#view.draw({ ...deck.slide(at.id), theme: deck.theme, pictures: this.#ports.pictures, isStill: false });

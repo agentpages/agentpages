@@ -14,6 +14,9 @@ export interface ScreenPorts extends StagePorts {
   timers: Timers;
 }
 
+/** Whether a key presses the button that it is on. */
+const isForButton = ({ target, key }: KeyboardEvent): boolean => target instanceof HTMLButtonElement && (key === " " || key === "Enter");
+
 /** A deck that is read: the strip, the stage and the buttons, and where a person is in it. */
 export class Screen {
   readonly element: HTMLElement;
@@ -53,6 +56,7 @@ export class Screen {
   }
 
   show(now: DeckNow): void {
+    const isFirst = this.#deck === undefined;
     this.#deck = shownDeck(now, this.#deck);
     const { canvas, slides } = this.#deck;
     this.element.style.setProperty("--slide-width", String(canvas.width));
@@ -61,6 +65,7 @@ export class Screen {
     const { at } = this.#position;
     this.#strip.show(this.#deck, at === "end" ? undefined : at);
     this.#draw(this.#deck);
+    if (isFirst) this.#stage.focus();
   }
 
   close(): void {
@@ -69,8 +74,8 @@ export class Screen {
   }
 
   readonly #pressed = (event: KeyboardEvent): void => {
-    const act = event.defaultPrevented ? undefined : actOf(event, this.#position.isShow);
-    if (act === undefined) return;
+    const act = actOf(event, this.#position.isShow);
+    if (act === undefined || isForButton(event)) return;
     event.preventDefault();
     this.#act(act);
   };
@@ -90,10 +95,11 @@ export class Screen {
 
   #go(position: Position): void {
     if (this.#deck === undefined) return;
+    const isStart = position.isShow && !this.#position.isShow;
     this.#position = position;
-    this.#presenting.set(position.isShow);
     if (position.at !== "end") this.#strip.mark(position.at);
     this.#draw(this.#deck);
+    if (isStart) this.#stage.focus();
     if (position.at !== undefined) this.#said.textContent = position.at === "end" ? "End of the show" : nameOf(this.#deck, position.at);
   }
 

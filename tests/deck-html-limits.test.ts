@@ -1,6 +1,7 @@
 import { cpuUsage } from "node:process";
 import { expect, test } from "vitest";
-import { decks, refused } from "./support/deck-html.js";
+import { refused } from "./support/deck-html.js";
+import { decks } from "./support/trial-decks.js";
 
 const inSlide = (style: string, inner: string): string => `<style>${style}</style><section>${inner}</section>`;
 
