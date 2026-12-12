@@ -2,50 +2,38 @@ import type { LiveDocument } from "@agentpages/protocol";
 import { proseModel } from "@agentpages/prose";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
-import { addTexts, blocksOf, changeIn, doneBy, editedIn, idsOf, kept, letterIds, mergedInto, noticesOf, readText, refusalOf, save, typedIn, wordsIn, worked, writtenAs } from "./support/prose-live.ts";
+import { blocksOf, changeIn, doneBy, editedIn, idsOf, kept, letterIds, markerOf, mergedInto, noticesOf, readText, refusalOf, removeBlock, save, typedIn, worked, writtenAs } from "./support/prose-live.ts";
 
 const mergeOf = (document: LiveDocument, update: Uint8Array): unknown => refusalOf(proseModel.merge(document, update));
 
-const element = (name: string, attributes: Record<string, string> = {}): Y.XmlElement => {
-  const made = new Y.XmlElement(name);
-  for (const [key, value] of Object.entries(attributes)) made.setAttribute(key, value);
-  return made;
-};
-
-const textOf = (insert: (text: Y.XmlText) => void): Y.XmlElement => {
-  const [made, text] = [element("textblock", { id: "new" }), new Y.XmlText()];
-  insert(text);
-  made.insert(0, [text]);
-  return made;
-};
-
 const pushing =
-  (make: () => Y.XmlElement | Y.XmlText) =>
-  (fragment: Y.XmlFragment): void => {
-    fragment.push([make()]);
+  (attributes: Record<string, unknown>) =>
+  (text: Y.Text): void => {
+    text.insertEmbed(text.length, markerOf({ id: "new", ...attributes }));
   };
 
-const nested = (name: string, child: Y.XmlElement | Y.XmlText): Y.XmlElement => {
-  const made = element(name, { id: "new" });
-  made.insert(0, [child]);
-  return made;
-};
+const typing =
+  (insert: (text: Y.Text, at: number) => void) =>
+  (text: Y.Text): void => {
+    pushing({ type: "textblock" })(text);
+    insert(text, text.length);
+  };
 
-test.each<[string, (fragment: Y.XmlFragment, yjs: Y.Doc) => void]>([
-  ["a block of no known type", pushing(() => element("table"))],
-  ["a document in a document", pushing(() => element("doc"))],
-  ["a text as a block", pushing(() => element("text"))],
-  ["the name of an object's own field", pushing(() => element("constructor"))],
-  ["letters outside a block", pushing(() => new Y.XmlText("x"))],
-  ["a block in a block", pushing(() => nested("textblock", element("textblock")))],
-  ["letters in a divider", pushing(() => nested("divider", new Y.XmlText("x")))],
-  ["an attribute no block has", pushing(() => element("textblock", { color: "red" }))],
-  ["an attribute of another block", pushing(() => element("divider", { level: "1" }))],
-  ["an attribute that is not valid", pushing(() => element("textblock", { kind: "table" }))],
-  ["a mark of no known type", pushing(() => textOf((text) => { text.insert(0, "x", { blink: {} }); }))],
-  ["a link to a script", pushing(() => textOf((text) => { text.insert(0, "x", { link: { href: "javascript:alert(1)" } }); }))],
-  ["a link to nowhere", pushing(() => textOf((text) => { text.insert(0, "x", { link: {} }); }))],
-  ["an object in a text", pushing(() => textOf((text) => { text.insertEmbed(0, { image: "x" }); }))],
+test.each<[string, (text: Y.Text, yjs: Y.Doc) => void]>([
+  ["a block of no known type", pushing({ type: "table" })],
+  ["a document in a document", pushing({ type: "doc" })],
+  ["a text as a block", pushing({ type: "text" })],
+  ["the name of an object's own field", pushing({ type: "constructor" })],
+  ["a block that does not say what it is", pushing({})],
+  ["a text among letters", (text) => { text.insertEmbed(text.length, new Y.Text("x")); }],
+  ["a map in a block", (text) => { text.insertEmbed(text.length, markerOf({ type: "textblock", id: "new", more: new Y.Map() })); }],
+  ["an attribute no block has", pushing({ type: "textblock", color: "red" })],
+  ["an attribute of another block", pushing({ type: "divider", level: 1 })],
+  ["an attribute that is not valid", pushing({ type: "textblock", kind: "table" })],
+  ["a mark of no known type", typing((text, at) => { text.insert(at, "x", { blink: {} }); })],
+  ["a link to a script", typing((text, at) => { text.insert(at, "x", { link: { href: "javascript:alert(1)" } }); })],
+  ["a link to nowhere", typing((text, at) => { text.insert(at, "x", { link: {} }); })],
+  ["an object in a text", typing((text, at) => { text.insertEmbed(at, { image: "x" }); })],
   ["another root", (_, yjs) => { yjs.getMap("other").set("a", 1); }],
 ])("[PROSE-12] a merge that brings %s is refused, for a document and for none", (_, change) => {
   const refused = { error: "InvalidParams", message: expect.stringContaining("is not one of a document") as unknown };
@@ -94,68 +82,62 @@ test("[LIVE-2] [LIVE-7] the state is the whole document, and the update of a cha
   expect(stepped).toStrictEqual(whole);
 });
 
-const typing = (document: LiveDocument, words: string): Uint8Array =>
-  typedIn(document, [1, (text) => { text.insert(0, words); }]);
+const typingIn = (document: LiveDocument, [block, words]: [number, string]): Uint8Array => typedIn(document, [block, (text) => { text.insert(0, words); }]);
 
-const removing = (document: LiveDocument): Uint8Array =>
-  doneBy(document, (fragment) => {
-    fragment.delete(1, 1);
+const removing = (document: LiveDocument, block: number): Uint8Array =>
+  doneBy(document, (text) => {
+    removeBlock(text, block);
   });
 
 const asIs = (updates: Uint8Array[]): Uint8Array[] => updates;
 
 const reversed = (updates: Uint8Array[]): Uint8Array[] => updates.toReversed();
 
-test.each([["first", asIs], ["last", reversed]])("[PROSE-13] words typed into a block that another person removes are put back at the end, when they come %s", (_, inOrder) => {
+test.each([["first", asIs], ["last", reversed]])("[LIVE-3] words typed into a block that another person removes stay at the end of the block before, when they come %s", (_, inOrder) => {
   const document = writtenAs("above\n\ngone\n\nbelow");
-  const updates = [typing(document, "kept words "), removing(document)];
-  const notices = noticesOf(document, ...inOrder(updates));
+  const notices = noticesOf(document, ...inOrder([typingIn(document, [1, "kept words "]), removing(document, 1)]));
 
-  expect(blocksOf(document)).toStrictEqual(["above", "below", "kept words"]);
-  expect(notices).toStrictEqual([[], ['Words typed into a block that someone else removed or moved were put back at the end: "kept words"']]);
+  expect(blocksOf(document)).toStrictEqual(["abovekept words", "below"]);
+  expect(notices).toStrictEqual([[], []]);
+});
+
+test.each([["first", asIs], ["last", reversed]])("[PROSE-13] words that follow no block of text, at the start or after a divider, get a paragraph with a notice, when they come %s", (_, inOrder) => {
+  const document = writtenAs("gone\n\n---\n\nalso gone");
+  const updates = [typingIn(document, [0, "first "]), typingIn(document, [2, "second "]), doneBy(document, (text) => { removeBlock(text, 2); removeBlock(text, 0); })];
+  const notices = noticesOf(document, ...inOrder(updates)).flat();
+  const said = ['Words that followed no block of text were given a paragraph: "first"', 'Words that followed no block of text were given a paragraph: "second"'];
+
+  expect(blocksOf(document)).toStrictEqual(["first", "---", "second"]);
+  expect(notices.toSorted()).toStrictEqual(said);
   expect(new Set(idsOf(document)).size).toBe(3);
 });
 
-test("[PROSE-13] an agent that rewords a block leaves what a person types there meanwhile where it is, and removing the block puts it at the end", () => {
+test("[PROSE-15] an agent that rewords a block leaves what a person types there meanwhile where it is, and removing a block leaves it at the end of the one before", () => {
   const document = writtenAs("above\n\nwe ship on Friday\n\nbelow");
-  const [early, late] = [typing(document, "Yes, "), typedIn(document, [2, (text) => { text.insert(5, " it"); }])];
+  const [early, late] = [typingIn(document, [1, "Yes, "]), typedIn(document, [2, (text) => { text.insert(5, " it"); }])];
   const [, id = "", last = ""] = idsOf(document);
   editedIn(document, { op: "replace", target: { blocks: [id] }, content: { markdown: "We **ship** on Monday" }, force: true }, { op: "delete", target: { blocks: [last] }, force: true });
   const notices = noticesOf(document, early, late);
 
-  expect(readText(document)).toContain("Yes, We **ship** on Monday");
-  expect(blocksOf(document)).toStrictEqual(["above", "Yes, We ship on Monday", "it"]);
-  expect(notices).toStrictEqual([[], [expect.stringContaining("put back at the end") as unknown]]);
+  expect(readText(document)).toContain("Yes, We **ship** on Monday it");
+  expect(notices).toStrictEqual([[], []]);
 });
 
-test("[PROSE-13] letters that whoever sends them removed again, and spaces, are not put back, and what two people lose stays apart", () => {
-  const document = writtenAs("above\n\ngone");
-  const spaces = typing(document, "   ");
-  const unsaid = typedIn(document, [1, (text) => { text.insert(0, "oops"); text.delete(1, 2); }]);
-  const again = typing(document, "other");
-  mergedInto(document, removing(document));
-
-  expect(noticesOf(document, spaces, unsaid)).toStrictEqual([[], [expect.stringContaining('"os"') as unknown]]);
-  expect(blocksOf(document)).toStrictEqual(["above", "os"]);
-  mergedInto(document, Y.mergeUpdates([again, unsaid]));
-  expect(blocksOf(document)).toStrictEqual(["above", "os", "other"]);
-});
-
-test("[PROSE-13] whoever removes a block removes the words they saw in it, and only the others are put back", () => {
+test("[LIVE-3] whoever removes a block removes the words they saw in it, and the others stay", () => {
   const document = writtenAs("above\n\ngone");
   const early: Uint8Array[] = [];
-  const all = doneBy(document, (fragment, yjs) => {
-    wordsIn(fragment, 1).insert(0, "se");
-    wordsIn(fragment, 0).insert(0, "from ");
-    wordsIn(fragment, 1).insert(2, "en, ");
-    early.push(Y.encodeStateAsUpdate(yjs));
-    wordsIn(fragment, 1).insert(6, "unseen, ");
+  const all = doneBy(document, (text) => {
+    text.insert(7, "se");
+    text.insert(1, "from ");
+    text.insert(14, "en, ");
+    early.push(Y.encodeStateAsUpdate(text.doc ?? new Y.Doc()));
+    text.insert(18, "unseen, ");
   });
   noticesOf(document, ...early);
-  const removed = removing(document);
+  const removed = removing(document, 1);
   noticesOf(document, all, removed);
 
-  expect(blocksOf(document)).toStrictEqual(["from above", "unseen,"]);
+  expect(blocksOf(document)).toStrictEqual(["from aboveunseen,"]);
 });
 
 test("[PROSE-14] a block without an id gets one, and so does a block with that of an earlier one", () => {
@@ -163,8 +145,8 @@ test("[PROSE-14] a block without an id gets one, and so does a block with that o
   const [id = ""] = idsOf(document);
   const change = mergedInto(
     document,
-    doneBy(document, (fragment) => {
-      fragment.push([element("textblock"), element("divider", { id }), element("divider", { id: "mine" })]);
+    doneBy(document, (text) => {
+      for (const marker of [markerOf({ type: "textblock" }), markerOf({ type: "divider", id }), markerOf({ type: "divider", id: "mine" })]) text.insertEmbed(text.length, marker);
     }),
   );
   const ids = idsOf(document);
@@ -215,31 +197,6 @@ test("[PROSE-15] an edit that adds and removes blocks rewords the one between th
 
   expect(blocksOf(document)).toStrictEqual(["new", "newer", "two", "three and more", "four", "---", "last"]);
   expect([letterIds(document, 3).slice(0, 5), letterIds(document, 4)]).toStrictEqual(before);
-});
-
-test("[PROSE-15] an edit of a block that Yjs holds in several texts, or in none, finds the right letters", () => {
-  const document = writtenAs("first\n\nlast");
-  mergedInto(
-    document,
-    doneBy(document, (fragment) => {
-      addTexts(fragment, "second", "third");
-      fragment.insert(1, [element("textblock", { id: "bare", kind: "quote" })]);
-    }),
-  );
-  const [id = ""] = idsOf(document);
-  editedIn(document, { op: "replace", target: { blocks: [id] }, content: { markdown: "fir**nd**ird" }, force: true }, { op: "replace", target: { blocks: ["bare"] }, content: { text: "new" }, force: true });
-
-  expect(readText(document).replaceAll(/@\w+ \w{8}/gu, "@")).toBe("@\n@\nfir**nd**ird\n@\n> new\n@\nlast");
-});
-
-test("[PROSE-15] an edit of words in the last of several texts of a block leaves the others alone", () => {
-  const document = writtenAs("first ");
-  noticesOf(document, doneBy(document, (fragment) => {
-    addTexts(fragment, "second ", "third");
-  }));
-  editedIn(document, { op: "replace", target: { find: "third" }, content: { text: "bird" } }, { op: "replace", target: { find: "econ" }, content: { markdown: "**all**" } });
-
-  expect(readText(document)).toContain("firsts**all**d bird");
 });
 
 test("[PROSE-15] an edit that takes the place of an earlier one is made of the same bytes, whoever asks", () => {

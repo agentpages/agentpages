@@ -1,33 +1,28 @@
-import { FRAGMENT, proseModel } from "@agentpages/prose";
+import { proseModel, runsIn, TEXT } from "@agentpages/prose";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
-import { blocksOf, docFrom, doneBy, editedIn, type Kept, kept, mergedInto, readText, refusalOf, wordsIn, writtenAs } from "./support/prose-live.ts";
+import { blocksOf, docFrom, doneBy, editedIn, type Kept, kept, markerOf, mergedInto, readText, refusalOf, removeBlock, writtenAs } from "./support/prose-live.ts";
 import { seeded } from "./support/random.ts";
 
 const LONG = 200_000;
 
-const longBlock = (fragment: Y.XmlFragment): void => {
-  const block = new Y.XmlElement("textblock");
-  block.setAttribute("id", "long1");
-  block.insert(0, [new Y.XmlText(`${"x".repeat(LONG)} end`)]);
-  fragment.push([block]);
+const longBlock = (text: Y.Text): void => {
+  text.insertEmbed(0, markerOf({ type: "textblock", id: "long1" }));
+  text.insert(1, `${"x".repeat(LONG)} end`);
 };
 
-test("[PROSE-13] letters by the hundred thousand that a person removes, or a block of them, merge", () => {
+test("[LIVE-3] letters by the hundred thousand that a person removes, or a block of them, merge", () => {
   const [byLetters, byBlock] = [kept(), kept()];
   for (const document of [byLetters, byBlock]) mergedInto(document, doneBy(document, longBlock));
-  mergedInto(byLetters, doneBy(byLetters, (fragment) => { wordsIn(fragment, 0).delete(0, LONG); }));
-  mergedInto(byBlock, doneBy(byBlock, (fragment) => { fragment.delete(0, 1); }));
+  mergedInto(byLetters, doneBy(byLetters, (text) => { text.delete(1, LONG); }));
+  mergedInto(byBlock, doneBy(byBlock, (text) => { removeBlock(text, 0); }));
 
   expect([blocksOf(byLetters), readText(byBlock)]).toStrictEqual([["end"], expect.stringContaining("no text yet")]);
 });
 
-const deepBlock = (depth: number) => (fragment: Y.XmlFragment): void => {
-  const block = new Y.XmlElement("textblock");
-  block.setAttribute("id", "deep1");
-  Reflect.apply(block.setAttribute.bind(block), undefined, ["depth", depth]);
-  block.insert(0, [new Y.XmlText("deep")]);
-  fragment.push([block]);
+const deepBlock = (depth: number) => (text: Y.Text): void => {
+  text.insertEmbed(text.length, markerOf({ type: "textblock", id: "deep1", depth }));
+  text.insert(text.length, "deep");
 };
 
 test("[PROSE-12] a block deeper than 23 is refused, and an agent's lists nest no deeper", () => {
@@ -57,11 +52,10 @@ const after = ({ client, clock }: Y.ID, [content, ...bytes]: number[]): number[]
 
 const storeOf = (document: Kept): number => Math.max(...docFrom(proseModel.state(document)).store.clients.keys());
 
-const lastLetter = (document: Kept): Y.ID => {
-  const text = wordsIn(docFrom(proseModel.state(document)).getXmlFragment(FRAGMENT), 0);
-  const item = Y.createRelativePositionFromTypeIndex(text, text.length - 1).item;
-  if (item === null) throw new Error("The block has no letters.");
-  return item;
+/** The id of a letter of the first block. */
+const letterAt = (document: Kept, at: number): Y.ID => {
+  const text = docFrom(proseModel.state(document)).getText(TEXT);
+  return Y.createRelativePositionFromTypeIndex(text, 1 + at).item ?? Y.createID(0, 0);
 };
 
 /** What a document reads as, and what its state reads as when it is all a document holds. */
@@ -70,7 +64,7 @@ const readings = (document: Kept): string[] => [readText(document), readText({ s
 /** Whether an agent and a person can still write, and what they wrote is read from the log and from the state alike. */
 const stillWorks = (document: Kept): boolean => {
   editedIn(document, { op: "insert", at: { root: true }, side: "end", content: { markdown: "by an agent" } });
-  mergedInto(document, doneBy(document, (fragment) => { wordsIn(fragment, 0).insert(0, "By a person: "); }));
+  mergedInto(document, doneBy(document, (text) => { text.insert(1, "By a person: "); }));
   const [log = "", state] = readings(document);
   return log === state && log.includes("By a person: words") && log.includes("by an agent");
 };
@@ -81,7 +75,7 @@ test("[PROSE-20] an update that writes as the Store, or at a clock that no edito
   const clock = Y.getState(docFrom(proseModel.state(document)).store, store);
   const asStore = docFrom(proseModel.state(document));
   asStore.clientID = store;
-  wordsIn(asStore.getXmlFragment(FRAGMENT), 0).insert(0, "forged ");
+  asStore.getText(TEXT).insert(1, "forged ");
   const hostile = [
     structUpdate({ client: store, clock, struct: GC(Number.MAX_SAFE_INTEGER - clock - 5) }),
     structUpdate({ client: 77, clock: 0, struct: GC(2 ** 32 + 1) }),
@@ -96,15 +90,15 @@ test("[PROSE-20] an update that writes as the Store, or at a clock that no edito
   expect(stillWorks(document)).toBe(true);
 });
 
-test("[PROSE-12] a merge that brings bytes, JSON or a value among letters, attributes of a text or of the fragment, is refused", () => {
+test("[PROSE-12] a merge that brings bytes, JSON or a value among letters, or attributes of the text, is refused", () => {
   const document = writtenAs("words");
-  const letter = lastLetter(document);
+  const letter = letterAt(document, 4);
   const hostile = [
     structUpdate({ client: 77, clock: 0, struct: after(letter, [3, 2, 1, 2]) }),
     structUpdate({ client: 77, clock: 0, struct: after(letter, [2, 1, ...varString("1")]) }),
     structUpdate({ client: 77, clock: 0, struct: after(letter, [8, 1, 120]) }),
-    structUpdate({ client: 77, clock: 0, struct: [0x20 | 8, 1, ...varString(FRAGMENT), ...varString("hidden"), 1, 120] }),
-    doneBy(document, (fragment) => { wordsIn(fragment, 0).setAttribute("color", "red"); }),
+    structUpdate({ client: 77, clock: 0, struct: [0x20 | 8, 1, ...varString(TEXT), ...varString("hidden"), 1, 120] }),
+    doneBy(document, (text) => { text.setAttribute("color", "red"); }),
   ];
   const refusals = hostile.map((update) => refusalOf(proseModel.merge(document, update)));
 
@@ -118,11 +112,6 @@ test("[PROSE-10] a find or a search without a letter is refused", () => {
 
   expect([...empty, ...searches]).toStrictEqual(Array.from({ length: 4 }, () => expect.objectContaining({ error: "InvalidParams" }) as unknown));
 });
-
-const letterAt = (document: Kept, at: number): Y.ID => {
-  const text = wordsIn(docFrom(proseModel.state(document)).getXmlFragment(FRAGMENT), 0);
-  return Y.createRelativePositionFromTypeIndex(text, at).item ?? Y.createID(0, 0);
-};
 
 test("[PROSE-12] letters that say they were made right of one letter and left of an earlier one are refused, and the log and the state agree", () => {
   const document = writtenAs("words");
@@ -142,7 +131,7 @@ test("[PROSE-12] letters that name neighbours with letters between them that the
   const writer = docFrom(proseModel.state(document));
   writer.clientID = 78;
   const before = Y.encodeStateVector(writer);
-  wordsIn(writer.getXmlFragment(FRAGMENT), 0).insert(4, "uv");
+  writer.getText(TEXT).insert(5, "uv");
   const own = Y.encodeStateAsUpdate(writer, before);
   const pastOwn = Y.mergeUpdates([own, structUpdate({ client: 78, clock: 2, struct: [0x40 | 4, ...varUint(78), 0, ...varString("xy")] })]);
 
@@ -154,7 +143,7 @@ test("[PROSE-12] letters that name neighbours with letters between them that the
 const undoerOf = (document: Kept, client: number) => {
   const yjs = docFrom(proseModel.state(document));
   yjs.clientID = client;
-  const fragment = yjs.getXmlFragment(FRAGMENT);
+  const text = yjs.getText(TEXT);
   let synced = Y.encodeStateVector(yjs);
   const sync = (): boolean => {
     const verdict = proseModel.merge(document, Y.encodeStateAsUpdate(yjs, synced));
@@ -163,39 +152,32 @@ const undoerOf = (document: Kept, client: number) => {
     synced = Y.encodeStateVector(yjs);
     return verdict.ok;
   };
-  return { yjs, fragment, undo: new Y.UndoManager(fragment, { captureTimeout: 0 }), sync };
+  return { yjs, text, undo: new Y.UndoManager(text, { captureTimeout: 0 }), sync };
 };
 
 type Undoer = ReturnType<typeof undoerOf>;
 
-const textAt = (fragment: Y.XmlFragment, at: number): Y.XmlText | undefined => {
-  const block = fragment.get(at);
-  const text = block instanceof Y.XmlElement ? block.get(0) : undefined;
-  return text instanceof Y.XmlText ? text : undefined;
-};
-
-/** Joins a block to the one before it, as an editor does: its letters are written anew at the end of that one. */
-const join = ({ yjs, fragment }: Undoer, at: number): void => {
-  const [into, from] = [textAt(fragment, at), textAt(fragment, at + 1)];
-  if (into !== undefined && from !== undefined) yjs.transact(() => { into.insert(into.length, from.toJSON()); fragment.delete(at + 1); });
-};
-
-const removeSome = (text: Y.XmlText, [from, count]: [number, number]): void => {
-  if (text.length > 0) text.delete(from % text.length, 1 + count % Math.min(3, text.length - from % text.length));
-};
-
 const below = (random: () => number, count: number): number => Math.floor(random() * count);
+
+/** Where a block is in the text, and how many places it takes. */
+const placeOf = (text: Y.Text, block: number): { start: number; size: number } => {
+  const runs = runsIn(text);
+  const start = runs[block]?.start ?? 0;
+  return { start, size: (runs[block + 1]?.start ?? text.length) - start };
+};
 
 /** One thing a person does, at random. Whether what they sent, if they synced, merged. */
 const actOf = (random: () => number) => (person: Undoer): boolean => {
-  const [act, text, block] = [below(random, 7), textAt(person.fragment, below(random, person.fragment.length)), below(random, person.fragment.length - 1)];
+  const { text } = person;
+  const count = runsIn(text).length;
+  const [act, { start, size }] = [below(random, 7), placeOf(text, below(random, count))];
   const acts: (() => unknown)[] = [
-    () => { text?.insert(below(random, text.length + 1), "xy"); },
-    () => { if (text !== undefined) removeSome(text, [below(random, 9), below(random, 3)]); },
-    () => { join(person, block); },
+    () => { text.insert(start + 1 + below(random, size), "xy"); },
+    () => { if (size > 1) text.delete(start + 1 + below(random, size - 1), 1); },
+    () => { if (start > 0) text.delete(start, 1); },
     () => person.undo.undo(),
     () => person.undo.redo(),
-    () => { if (person.fragment.length > 1) person.fragment.delete(block); },
+    () => { if (count > 1) text.delete(start, size); },
   ];
   return act === 6 ? person.sync() : (acts[act]?.(), true);
 };
@@ -207,7 +189,7 @@ const undoPlay = (seed: number): boolean => {
   const random = seeded(seed);
   const merged = Array.from({ length: 40 }, () => people.filter(() => random() < 0.5).every(actOf(random))).every(Boolean);
   const synced = [...people, ...people].map((person) => person.sync()).every(Boolean);
-  const shown = [...people.map(({ fragment }) => fragment.toJSON()), docFrom(proseModel.state(document)).getXmlFragment(FRAGMENT).toJSON()];
+  const shown = [...people.map(({ text }) => JSON.stringify(text.toDelta())), JSON.stringify(docFrom(proseModel.state(document)).getText(TEXT).toDelta())];
   return merged && synced && new Set(shown).size === 1 && new Set(readings(document)).size === 1;
 };
 

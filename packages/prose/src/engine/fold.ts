@@ -1,11 +1,11 @@
 import type { LiveChange } from "@agentpages/protocol";
 import type { Node } from "prosemirror-model";
 import * as Y from "yjs";
-import { FRAGMENT } from "../model/names.js";
+import { blocksIn, Unreadable } from "../model/flat.js";
+import { TEXT } from "../model/names.js";
 import { schema } from "../model/schema.js";
-import { blockIn, Unreadable } from "./blocks.js";
 
-export const fragmentOf = (yjs: Y.Doc): Y.XmlFragment => yjs.getXmlFragment(FRAGMENT);
+export const textOf = (yjs: Y.Doc): Y.Text => yjs.getText(TEXT);
 
 /** Whether a Yjs document holds every update that what it was given builds on. */
 export const isComplete = ({ store }: Y.Doc): boolean => store.pendingStructs === null && store.pendingDs === null;
@@ -19,24 +19,19 @@ export const folded = (parts: readonly Uint8Array[]): Y.Doc => {
   return yjs;
 };
 
-const asElement = (found: Y.XmlElement | Y.XmlText | Y.XmlHook): Y.XmlElement => {
-  if (found instanceof Y.XmlElement) return found;
-  throw new Unreadable("A document has no text outside a block.");
+/** Refuses a Yjs document with a root other than the text. */
+export const checkRoots = (yjs: Y.Doc): void => {
+  const stray = [...yjs.share.keys()].find((root) => root !== TEXT);
+  if (stray !== undefined) throw new Unreadable(`A document has no root ${stray}.`);
 };
 
-/** The elements of the blocks of a document, in their order. */
-export const elementsIn = (yjs: Y.Doc): Y.XmlElement[] => fragmentOf(yjs).toArray().map(asElement);
-
 /**
- * The document that Yjs holds, a block for each element. It changes nothing: what cannot be read is an error, and
- * never removed. A merge of two documents can always be read, for every block is valid beside any other.
+ * The document that Yjs holds. It changes nothing: what cannot be read is an error, and never removed. A merge of two
+ * documents can always be read, for every block is valid beside any other.
  */
-export const documentIn = (yjs: Y.Doc, read: (element: Y.XmlElement) => Node = blockIn): Node => {
-  const doc = schema.node("doc", null, elementsIn(yjs).map(read));
-  const stray = [...yjs.share.keys()].find((root) => root !== FRAGMENT);
-  if (stray !== undefined) throw new Unreadable(`A document has no root ${stray}.`);
-  doc.check();
-  return doc;
+export const documentIn = (yjs: Y.Doc): Node => {
+  checkRoots(yjs);
+  return schema.node("doc", null, blocksIn(textOf(yjs)));
 };
 
 /** What is done to a live document from now on, until it is asked for. */

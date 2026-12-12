@@ -1,16 +1,16 @@
 import { proseModel } from "@agentpages/prose";
 import { expect, test, vi } from "vitest";
 import * as Y from "yjs";
-import { doneBy, editedIn, type Kept, mergedInto, readText, wordsIn, writtenAs } from "./support/prose-live.ts";
+import { doneBy, editedIn, type Kept, mergedInto, readText, writtenAs } from "./support/prose-live.ts";
 
 const documentOf = (blocks: number): Kept => writtenAs(Array.from({ length: blocks }, (_, at) => `Paragraph ${String(at)} with **some** words.`).join("\n\n"));
 
-/** How many times Yjs is asked for what a block holds while something is done. */
+/** How many times Yjs is asked for what the text holds while something is done. */
 const readsIn = (act: () => void): number => {
-  const reads = [vi.spyOn(Y.XmlElement.prototype, "getAttribute"), vi.spyOn(Y.XmlElement.prototype, "getAttributes"), vi.spyOn(Y.XmlText.prototype, "toDelta"), vi.spyOn(Y.XmlFragment.prototype, "toArray")];
+  const read = vi.spyOn(Y.Text.prototype, "toDelta");
   act();
-  const count = reads.reduce((sum, read) => sum + read.mock.calls.length, 0);
-  for (const read of reads) read.mockRestore();
+  const count = read.mock.calls.length;
+  read.mockRestore();
   return count;
 };
 
@@ -19,7 +19,7 @@ const costsIn = (blocks: number): number[] => {
   const document = documentOf(blocks);
   readText(document);
   const typing = (): void => {
-    mergedInto(document, doneBy(document, (fragment) => { wordsIn(fragment, 1).insert(0, "x"); }));
+    mergedInto(document, doneBy(document, (text) => { text.insert(text.length - 3, "x"); }));
   };
   typing();
   return [
@@ -35,7 +35,7 @@ test("[LIVE-3] a keystroke, an edit of one block and a read of a document cost a
 
 test("[LIVE-2] the state of a document is the same from the log, however many calls came before", () => {
   const document = documentOf(3);
-  const typed = doneBy(document, (fragment) => { wordsIn(fragment, 0).insert(0, "x"); });
+  const typed = doneBy(document, (text) => { text.insert(1, "x"); });
   proseModel.edit({ ...document, parts: [...document.parts] }, [{ op: "insert", at: { root: true }, side: "end", content: { text: "never saved" } }]);
   mergedInto(document, typed);
 

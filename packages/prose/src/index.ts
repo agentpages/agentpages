@@ -1,15 +1,13 @@
 export { edit } from "./edit/edit.js";
 export type { EditResult, Edits, Guard, Side } from "./edit/types.js";
-export { isComplete } from "./engine/fold.js";
-export { idOfType, letterIds, lettersShown, originsOf, wordsOf } from "./engine/items.js";
 export { proseModel } from "./engine/model.js";
 export { parseMarkdown, type Written } from "./markdown/parse.js";
 export { printMarkdown } from "./markdown/print.js";
+export { attributesOf, blockOf, blocksIn, hasMarker, insertBlocks, markerAt, type Run, runsIn, setAttrs, sizeOf, startOf, Unreadable } from "./model/flat.js";
 export { hashOf } from "./model/hash.js";
 export { repairIds } from "./model/ids.js";
-export { type Carried, carriedBy, carriedOf, type LetterId, splitOf } from "./model/split.js";
 export { depthOf, isHolder, isItem, isKind } from "./model/places.js";
-export { BODY, FRAGMENT, MAIN } from "./model/names.js";
+export { BODY, MAIN, TEXT } from "./model/names.js";
 export type { ProseRefusal, RefusalCode } from "./model/refusal.js";
 export { type BlockName, KINDS, type Kind, LINK_PATTERN, type MarkName, MAX_DEPTH, schema } from "./model/schema.js";
 export { read, type ReadResult } from "./read/read.js";

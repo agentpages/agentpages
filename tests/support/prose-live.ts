@@ -1,6 +1,7 @@
 import type { LiveChange, LiveDocument, LiveEdited, LiveVerdict } from "@agentpages/protocol";
-import { FRAGMENT, proseModel } from "@agentpages/prose";
+import { proseModel, runsIn, TEXT } from "@agentpages/prose";
 import * as Y from "yjs";
+import { type Letters, textAt } from "./body.ts";
 
 /** What a verdict holds, of a request that must work. */
 export const worked = <T>(verdict: LiveVerdict<T>): T => {
@@ -45,15 +46,15 @@ export const writtenAs = (markdown: string): Kept => {
   return document;
 };
 
-/** What a person does to the blocks of a document, as an update. They have not seen what comes later. */
-export const doneBy = (document: LiveDocument, change: (fragment: Y.XmlFragment, yjs: Y.Doc) => void): Uint8Array => {
+/** What a person does to the text of a document, as an update. They have not seen what comes later. */
+export const doneBy = (document: LiveDocument, change: (text: Y.Text, yjs: Y.Doc) => void): Uint8Array => {
   const yjs = docFrom(proseModel.state(document));
   const made: { update: Uint8Array } = { update: new Uint8Array() };
   yjs.once("update", (update: Uint8Array) => {
     made.update = update;
   });
   yjs.transact(() => {
-    change(yjs.getXmlFragment(FRAGMENT), yjs);
+    change(yjs.getText(TEXT), yjs);
   });
   return made.update;
 };
@@ -69,10 +70,20 @@ export const mergedInto = (document: Kept, update: Uint8Array): LiveChange | nul
 export const noticesOf = (document: Kept, ...updates: Uint8Array[]): (string[] | undefined)[] => updates.map((update) => mergedInto(document, update)?.notices);
 
 /** What a person does to the text of a block. */
-export const typedIn = (document: LiveDocument, [block, type]: [number, (text: Y.XmlText) => void]): Uint8Array =>
-  doneBy(document, (fragment) => {
-    type(wordsIn(fragment, block));
+export const typedIn = (document: LiveDocument, [block, type]: [number, (letters: Letters) => void]): Uint8Array =>
+  doneBy(document, (text) => {
+    type(textAt(text, block));
   });
+
+/** A marker of a block with some attributes, `type` among them. */
+export const markerOf = (attributes: Record<string, unknown>): Y.Map<unknown> => new Y.Map(Object.entries(attributes));
+
+/** Removes a block, its marker and its letters. */
+export const removeBlock = (text: Y.Text, block: number): void => {
+  const runs = runsIn(text);
+  const start = runs[block]?.start ?? 0;
+  text.delete(start, (runs[block + 1]?.start ?? text.length) - start);
+};
 
 /** The update and the state of an edit that changed something. */
 export const changeIn = ({ change }: LiveEdited): LiveChange => {
@@ -89,28 +100,13 @@ export const editedIn = (document: Kept, ...ops: unknown[]): LiveEdited => {
   return made;
 };
 
-const elementIn = (fragment: Y.XmlFragment, block: number): Y.XmlElement => {
-  const element = fragment.toArray()[block];
-  if (!(element instanceof Y.XmlElement)) throw new TypeError(`There is no block ${block}.`);
-  return element;
-};
-
-/** More texts in the first block, as of people who wrote into it while it was empty. */
-export const addTexts = (fragment: Y.XmlFragment, ...texts: string[]): void => {
-  elementIn(fragment, 0).insertAfter(wordsIn(fragment, 0), texts.map((text) => new Y.XmlText(text)));
-};
-
-/** The text of a block, as a person holds it. */
-export const wordsIn = (fragment: Y.XmlFragment, block: number): Y.XmlText => {
-  const text = elementIn(fragment, block).get(0);
-  if (!(text instanceof Y.XmlText)) throw new TypeError(`Block ${block} has no text.`);
-  return text;
-};
-
 /** The ids Yjs gave the letters of a block. */
 export const letterIds = (document: LiveDocument, block: number): string[] => {
-  const text = wordsIn(docFrom(proseModel.state(document)).getXmlFragment(FRAGMENT), block);
-  return Array.from({ length: text.length }, (_, at) => JSON.stringify(Y.createRelativePositionFromTypeIndex(text, at).item));
+  const text = docFrom(proseModel.state(document)).getText(TEXT);
+  const run = runsIn(text)[block];
+  const start = (run?.start ?? 0) + 1;
+  const length = run?.ops.reduce((sum, { insert }) => sum + String(insert).length, 0) ?? 0;
+  return Array.from({ length }, (_, at) => JSON.stringify(Y.createRelativePositionFromTypeIndex(text, start + at).item));
 };
 
 /** The blocks of a document, without their ids and hashes. */

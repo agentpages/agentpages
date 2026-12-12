@@ -1,5 +1,4 @@
 import * as Y from "yjs";
-import { idOfType } from "./items.js";
 
 /** The items of a list, deleted ones too, in their order, and the place of each. */
 interface List {
@@ -75,18 +74,8 @@ const wasKnown = ({ doc }: Y.Transaction, item: Y.Item): ((span: Span) => boolea
   return ({ client, from }) => client !== item.id.client && known.some((id) => id.client === client && from <= id.clock);
 };
 
-/** Whether a type was made by a transaction, so that only what the same update holds can be in it. */
-const isNewIn = ({ beforeState }: Y.Transaction, type: unknown): boolean => {
-  const made = type instanceof Y.XmlElement || type instanceof Y.XmlText ? idOfType(type) : null;
-  return made !== null && made.clock >= (beforeState.get(made.client) ?? 0);
-};
-
-/**
- * Whether an item stands where Yjs puts it on every replica: in a list that its own update made, where nothing else can
- * be when Yjs places it, or between the items it names with nothing between them that its maker had.
- */
+/** Whether an item stands where Yjs puts it on every replica: between the items it names, with nothing between them that its maker had. */
 const isPlaced = (transaction: Y.Transaction, lists: Map<unknown, List>) => (item: Y.Item): boolean => {
-  if (isNewIn(transaction, item.parent)) return true;
   const list = lists.get(item.parent) ?? listOf(item);
   lists.set(item.parent, list);
   return isInOrder(transaction, [list, item]) && !spansBetween(transaction, [list, item]).some(wasKnown(transaction, item));

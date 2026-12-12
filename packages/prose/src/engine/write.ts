@@ -1,106 +1,88 @@
 import { diffArrays } from "diff";
-import type { Attrs, Node } from "prosemirror-model";
-import * as Y from "yjs";
+import type { Node } from "prosemirror-model";
+import type * as Y from "yjs";
 import { hunksBetween } from "../edit/letters.js";
-import type { LetterRange } from "../edit/change.js";
+import { attributesOf, hasMarker, insertBlocks, markerAt, setAttrs, sizeOf, startOf } from "../model/flat.js";
 import { idOf } from "../model/places.js";
-import { schema } from "../model/schema.js";
-import { attributesOf, blockIn, elementOf, setAttribute, textsIn, valuesOf } from "./blocks.js";
-import { elementsIn, fragmentOf } from "./fold.js";
+import { textOf } from "./fold.js";
 
-/** One text of a block, and which of the block's letters it holds. */
-interface Part extends LetterRange {
-  text: Y.XmlText;
-}
-
-const partsOf = (element: Y.XmlElement): Part[] => {
-  let from = 0;
-  return textsIn(element).map((text) => {
-    const part = { text, from, to: from + text.length };
-    from = part.to;
-    return part;
-  });
-};
-
-interface Act extends LetterRange {
-  act: (text: Y.XmlText, letters: { at: number; length: number }) => void;
-}
-
-/** Does something to some letters of a block, from the last to the first. */
-const onLetters = (element: Y.XmlElement, { from, to, act }: Act): void => {
-  for (const part of partsOf(element).toReversed()) {
-    const at = Math.max(from, part.from);
-    act(part.text, { at: at - part.from, length: Math.max(0, Math.min(to, part.to) - at) });
+/** Makes the letters of a block that begin at a place of the text other letters. What both have stays the same to Yjs, letter by letter. */
+const rewordedIn = (text: Y.Text, [at, was, now]: [number, string, string]): void => {
+  for (const { at: offset, gone, come } of hunksBetween(was, now).toReversed()) {
+    text.delete(at + offset, gone.length);
+    text.insert(at + offset, come);
   }
 };
 
-const firstText = (element: Y.XmlElement): Part => {
-  const text = new Y.XmlText();
-  element.insert(0, [text]);
-  return { text, from: 0, to: 0 };
-};
-
-const insertLetters = (element: Y.XmlElement, { at, letters }: { at: number; letters: string }): void => {
-  const { text, from } = partsOf(element).find(({ to }) => at <= to) ?? firstText(element);
-  text.insert(at - from, letters);
-};
-
-const rewordedIn = (element: Y.XmlElement, [was, now]: [string, string]): void => {
-  for (const { at, gone, come } of hunksBetween(was, now).toReversed()) {
-    onLetters(element, {
-      from: at,
-      to: at + gone.length,
-      act: (text, letters) => {
-        text.delete(letters.at, letters.length);
-      },
-    });
-    insertLetters(element, { at, letters: come });
-  }
-};
-
-const NO_MARKS: Attrs = Object.fromEntries(Object.keys(schema.marks).map((name) => [name, null]));
-
-const styledIn = (element: Y.XmlElement, now: Node): void => {
-  now.forEach((letters, from) => {
-    onLetters(element, {
-      from,
-      to: from + letters.nodeSize,
-      act: (text, { at, length }) => {
-        text.format(at, length, { ...NO_MARKS, ...attributesOf(letters.marks) });
-      },
-    });
+const styledIn = (text: Y.Text, [at, now]: [number, Node]): void => {
+  now.forEach((letters, offset) => {
+    text.format(at + offset, letters.nodeSize, attributesOf(letters.marks));
   });
 };
 
-/** Writes the attributes that changed. Where letters came from is the Store's to say, never an agent's. */
-const attributesIn = (element: Y.XmlElement, [was, now]: [Node, Node]): void => {
-  const before = valuesOf(was);
-  const changed = Object.entries(valuesOf(now)).filter(([name, value]) => name !== "split" && value !== before[name]);
-  for (const attribute of changed) setAttribute(element, attribute);
+/** Makes a block whose marker is at a place of the text another one. */
+const blockWritten = (text: Y.Text, [at, was, now]: [number, Node, Node]): void => {
+  if (hasMarker(now) && !now.hasMarkup(now.type, was.attrs)) setAttrs(markerAt(text, at), [was, now]);
+  const letters = at + Number(hasMarker(now));
+  rewordedIn(text, [letters, was.textContent, now.textContent]);
+  styledIn(text, [letters, now]);
 };
 
-/** Makes a block another one. What both have stays the same to Yjs, letter by letter. */
-const blockWritten = (element: Y.XmlElement, now: Node): void => {
-  const was = blockIn(element);
-  attributesIn(element, [was, now]);
-  rewordedIn(element, [was.textContent, now.textContent]);
-  styledIn(element, now);
-};
-
-/** Blocks are the same when they have one id. One of another type is another element to Yjs. */
+/** Blocks are the same when they have one id. One of another type is another marker to Yjs. */
 const keyOf = (node: Node): string => `${node.type.name} ${idOf(node)}`;
+
+/** Where a write is: in the text, and in the blocks before and after it. */
+interface Places {
+  at: number;
+  was: number;
+  now: number;
+}
+
+/** Writes blocks that both documents have, and moves past them. */
+const keptIn = (text: Y.Text, [places, was, now]: [Places, Node, Node]): void => {
+  const [before, after] = [was.child(places.was), now.child(places.now)];
+  if (!before.eq(after)) blockWritten(text, [places.at, before, after]);
+  places.at += sizeOf(after);
+  places.was += 1;
+  places.now += 1;
+};
+
+/** Some blocks that one document has and the other one not, or that both have. */
+interface Part {
+  count: number;
+  added?: boolean;
+  removed?: boolean;
+}
+
+type Writing = [text: Y.Text, places: Places, was: Node, now: Node];
+
+const removedIn = ([text, places, was]: Writing, count: number): void => {
+  text.delete(places.at, startOf(was.children.slice(places.was, places.was + count)));
+  places.was += count;
+};
+
+const addedIn = ([text, places, , now]: Writing, count: number): void => {
+  const come = now.children.slice(places.now, places.now + count);
+  insertBlocks(text, [places.at, come]);
+  places.at += startOf(come);
+  places.now += count;
+};
+
+const keptAll = ([text, places, was, now]: Writing, count: number): void => {
+  for (let left = count; left > 0; left -= 1) keptIn(text, [places, was, now]);
+};
+
+/** Writes one part of the difference of two documents, and moves past it. */
+const partWritten =
+  (writing: Writing) =>
+  ({ count, added = false, removed = false }: Part): void => {
+    if (removed) removedIn(writing, count);
+    else if (added) addedIn(writing, count);
+    else keptAll(writing, count);
+  };
 
 /** Writes what is different in a document into Yjs, so that whatever is the same merges with what others do. */
 export const written = (yjs: Y.Doc, [was, now]: [Node, Node]): void => {
-  const fragment = fragmentOf(yjs);
-  let at = 0;
-  for (const { count, added, removed } of diffArrays(was.children.map(keyOf), now.children.map(keyOf))) {
-    if (removed) fragment.delete(at, count);
-    if (added) fragment.insert(at, now.children.slice(at, at + count).map(elementOf));
-    at += removed ? 0 : count;
-  }
-  const same = new Set(was.children);
-  elementsIn(yjs).forEach((element, index) => {
-    if (!same.has(now.child(index))) blockWritten(element, now.child(index));
-  });
+  const places: Places = { at: 0, was: 0, now: 0 };
+  diffArrays(was.children.map(keyOf), now.children.map(keyOf)).forEach(partWritten([textOf(yjs), places, was, now]));
 };

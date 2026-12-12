@@ -19,16 +19,12 @@ export const freshId = (taken: ReadonlySet<unknown>, random: Random): string => 
 };
 
 /** Gives a block another id, and returns it. */
-const renamed = (edit: Transform, { block: { node, pos }, id }: { block: Block; id: string }): string => {
+const renamed = (edit: Transform, { block: { pos }, id }: { block: Block; id: string }): string => {
   edit.setNodeAttribute(pos, "id", id);
-  if (typeof node.attrs.split === "string") edit.setNodeAttribute(pos, "split", null);
   return id;
 };
 
-/**
- * Gives an id to every block that has none, and another one to a block whose id an earlier block has. A block with the
- * id of another is a copy, whose letters came from nowhere: it loses its `split`. No position moves.
- */
+/** Gives an id to every block that has none, and another one to a block whose id an earlier block has. No position moves. */
 export const repairIds = (edit: Transform, random: Random): void => {
   const blocks = blocksOf(edit.doc);
   const taken = new Set<unknown>(blocks.map(({ node }): unknown => node.attrs.id));

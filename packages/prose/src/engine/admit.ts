@@ -1,10 +1,8 @@
 import type { LiveVerdict } from "@agentpages/protocol";
 import * as Y from "yjs";
 import { STORES } from "./digest.js";
-import { blockIn, Unreadable } from "./blocks.js";
-import { fragmentOf, isComplete } from "./fold.js";
-import { FRAGMENT } from "../model/names.js";
-import { type Merged, merged } from "./lost.js";
+import { blockOf, marksIn } from "../model/flat.js";
+import { checkRoots, isComplete, textOf } from "./fold.js";
 import { isOutOfPlace } from "./order.js";
 
 /**
@@ -16,14 +14,9 @@ const MOST_CLOCK = 2 ** 32;
 
 type Struct = Y.Item | Y.GC | Y.Skip;
 
-type Content = Y.Item["content"];
-
 const CONTENTS = [Y.ContentString, Y.ContentFormat, Y.ContentAny, Y.ContentDeleted];
 
-const isElementOrText = (type: unknown): boolean => type instanceof Y.XmlElement || type instanceof Y.XmlText;
-
-const isKnown = ({ content }: Y.Item): boolean =>
-  CONTENTS.some((kind) => content instanceof kind) || (content instanceof Y.ContentType && isElementOrText(content.type));
+const isKnown = ({ content }: Y.Item): boolean => CONTENTS.some((kind) => content instanceof kind) || (content instanceof Y.ContentType && content.type instanceof Y.Map);
 
 const endOf = ({ id, length }: Struct): number => id.clock + length;
 
@@ -56,48 +49,58 @@ export const broughtBy = ({ doc, beforeState, afterState }: Y.Transaction): Stru
       return structs.slice(Y.findIndexSS(structs, beforeState.get(client) ?? 0));
     });
 
-const isBlock = (fragment: Y.XmlFragment, type: unknown): type is Y.XmlElement => type instanceof Y.XmlElement && type.parent === fragment;
+const isMarker = (text: Y.Text, type: unknown): type is Y.Map<unknown> => type instanceof Y.Map && type.parent === text;
 
-const holds = (content: Content, kind: typeof Y.XmlElement | typeof Y.XmlText): boolean => content instanceof Y.ContentType && content.type instanceof kind;
-
-const isInBlock = (content: Content, parentSub: string | null): boolean => (parentSub === null ? holds(content, Y.XmlText) : content instanceof Y.ContentAny);
-
-const isLetters = (content: Content): boolean => content instanceof Y.ContentString || content instanceof Y.ContentFormat;
-
-const isInText = (fragment: Y.XmlFragment, { parent, parentSub, content }: Y.Item): boolean =>
-  parent instanceof Y.XmlText && isBlock(fragment, parent.parent) && parentSub === null && isLetters(content);
-
-/** Whether an item is where a document holds what it is: a block in the fragment, an attribute or a text in a block, letters or marks in a text. */
-const isPlaced = (fragment: Y.XmlFragment, item: Y.Item): boolean => {
-  const { parent, parentSub, content } = item;
-  if (parent === fragment) return parentSub === null && holds(content, Y.XmlElement);
-  return isBlock(fragment, parent) ? isInBlock(content, parentSub) : isInText(fragment, item);
+/** Whether an item is where a document holds what it is: letters, marks and markers in the text, attributes in a marker. */
+const isPlaced = (text: Y.Text, { parent, parentSub, content }: Y.Item): boolean => {
+  if (parent === text) return parentSub === null && !(content instanceof Y.ContentAny);
+  return isMarker(text, parent) && parentSub !== null && content instanceof Y.ContentAny;
 };
+
+/** The items that a transaction brought and that are there. */
+const liveBy = (transaction: Y.Transaction): Y.Item[] => broughtBy(transaction).filter((struct): struct is Y.Item => struct instanceof Y.Item && !struct.deleted);
 
 /** Whether a transaction brought anything that stays where a document has no place for it. */
-const isMisplacedBy = (transaction: Y.Transaction): boolean => {
-  const fragment = fragmentOf(transaction.doc);
-  return broughtBy(transaction).some((struct) => struct instanceof Y.Item && !struct.deleted && !isPlaced(fragment, struct));
+const isMisplacedBy = (transaction: Y.Transaction): boolean => !liveBy(transaction).every((item) => isPlaced(textOf(transaction.doc), item));
+
+/** Reads the marks that a format sets. One that ends a mark sets none. */
+const marksOf = ({ key, value }: Y.ContentFormat): void => {
+  const set: unknown = value;
+  if (set !== null) marksIn({ [key]: set });
 };
 
-/** The block that an item is in, or is. */
-const blockOf = (fragment: Y.XmlFragment, { parent, content }: Y.Item): unknown => {
-  if (parent === fragment) return content instanceof Y.ContentType ? content.type : undefined;
-  return parent instanceof Y.XmlText ? parent.parent : parent;
-};
+/** The marker that an item is, or is an attribute of. */
+const markerOf = ({ parent, content }: Y.Item): unknown => (content instanceof Y.ContentType ? content.type : parent);
 
-/** Reads every block that a transaction brought something into, which is all it can leave unreadable. It changes nothing. */
+/** Reads every marker and every mark that a transaction brought, which is all it can leave unreadable. It changes nothing. */
 const readTouched = (transaction: Y.Transaction): void => {
-  const fragment = fragmentOf(transaction.doc);
-  const stray = [...transaction.doc.share.keys()].find((root) => root !== FRAGMENT);
-  if (stray !== undefined) throw new Unreadable(`A document has no root ${stray}.`);
-  const touched = new Set(broughtBy(transaction).flatMap((struct) => (struct instanceof Y.Item && !struct.deleted ? [blockOf(fragment, struct)] : [])));
-  for (const block of touched) if (isBlock(fragment, block)) blockIn(block).check();
+  checkRoots(transaction.doc);
+  const text = textOf(transaction.doc);
+  const brought = liveBy(transaction);
+  for (const { content } of brought) if (content instanceof Y.ContentFormat) marksOf(content);
+  const markers = new Set(brought.map(markerOf).filter((marker) => isMarker(text, marker)));
+  for (const marker of markers) blockOf({ marker, ops: [], start: 0 });
 };
 
-/** The items a transaction brought into lists: letters into texts, texts into blocks, blocks into the fragment. */
+/** The items a transaction brought into the text. */
 const listedBy = (transaction: Y.Transaction): Y.Item[] =>
   broughtBy(transaction).filter((struct): struct is Y.Item => struct instanceof Y.Item && struct.parentSub === null && struct.parent !== null);
+
+/** Whether a transaction removes a marker. It is known only before the transaction ends, when Yjs forgets what it removed. */
+const removesMarker = (transaction: Y.Transaction): boolean => {
+  const removed: unknown[] = [];
+  Y.iterateDeletedStructs(transaction, transaction.deleteSet, (struct) => {
+    if (struct instanceof Y.Item && struct.content instanceof Y.ContentType) removed.push(struct);
+  });
+  return removed.length > 0;
+};
+
+/** What merging an update did. */
+export interface Merged {
+  transaction: Y.Transaction;
+  /** Whether it removed a marker. */
+  unmarks: boolean;
+}
 
 export const malformed = (message: string): LiveVerdict<never> => ({ ok: false, refusal: { error: "InvalidParams", message } });
 
@@ -106,12 +109,16 @@ export const arrived = (yjs: Y.Doc, update: Uint8Array): LiveVerdict<Merged> => 
   try {
     const unfit = unfitIn(yjs, update);
     if (unfit !== undefined) return malformed(unfit);
-    const { lost, transaction } = merged(yjs, update);
+    const merged = yjs.transact((transaction) => {
+      Y.applyUpdate(yjs, update);
+      return { transaction, unmarks: removesMarker(transaction) };
+    });
+    const { transaction } = merged;
     if (!isComplete(yjs)) return malformed("The update builds on one that the document does not hold.");
     if (isOutOfPlace(transaction, listedBy(transaction))) return malformed("The update is not one of a document: it puts letters or blocks where they say they were not.");
     if (isMisplacedBy(transaction)) return malformed("The update is not one of a document: it puts something where a document has no place for it.");
     readTouched(transaction);
-    return { ok: true, value: { lost, transaction } };
+    return { ok: true, value: merged };
   } catch (error) {
     return malformed(`The update is not one of a document: ${String(error)}`);
   }

@@ -1,12 +1,12 @@
 import type { LiveDocument } from "@agentpages/protocol";
 import * as Y from "yjs";
+import { entriesOf, isTextMarker, type Run, runsIn } from "../model/flat.js";
 import { freshId, type Random } from "../model/ids.js";
+import { schema } from "../model/schema.js";
 import { quoted } from "../model/text.js";
-import { broughtBy } from "./admit.js";
+import { broughtBy, type Merged } from "./admit.js";
 import { clientOf, randomFrom } from "./digest.js";
-import { elementsIn, fragmentOf } from "./fold.js";
-import type { Lost } from "./lost.js";
-import { saysWhence } from "./splits.js";
+import { textOf } from "./fold.js";
 
 /** Ids for new blocks, the same whenever the same document is changed. */
 export const randomIn = (yjs: Y.Doc, { session }: LiveDocument): Random => randomFrom(`${session}/${Y.encodeStateVector(yjs).join(",")}`);
@@ -17,9 +17,9 @@ export const writing = (yjs: Y.Doc, [{ session }, write]: [LiveDocument, () => v
   yjs.transact(write);
 };
 
-const restored = (text: string): string => `Words typed into a block that someone else removed or moved were put back at the end: ${quoted(text)}`;
-
 const identified = (count: number): string => `Blocks without an id of their own got one: ${String(count)}.`;
+
+const homed = (words: string): string => `Words that followed no block of text were given a paragraph: ${quoted(words)}`;
 
 /** The ids blocks have, and where new ones come from. */
 interface Naming {
@@ -33,50 +33,62 @@ const named = (naming: Naming): string => {
   return id;
 };
 
-/** A paragraph that puts lost letters back, and says where they came from. */
-const putBack = (fragment: Y.XmlFragment, [{ text, letters }, id]: [Lost, string]): void => {
-  const block = new Y.XmlElement("textblock");
-  block.setAttribute("id", id);
-  block.insert(0, [new Y.XmlText(text)]);
-  fragment.push([block]);
-  saysWhence(block, letters);
-};
+const markersIn = (runs: readonly Run[]): Y.Map<unknown>[] => runs.flatMap(({ marker }) => (marker === null ? [] : [marker]));
 
-/**
- * Gives an id to every block that has none, or one that an earlier block has, and returns how many it gave. A block
- * with the id of another is a copy, whose letters came from nowhere: it loses its `split`.
- */
-const identify = (blocks: readonly Y.XmlElement[], naming: Naming): number => {
+/** Gives an id to every block that has none, or one that an earlier block has, and returns how many it gave. */
+const identify = (markers: readonly Y.Map<unknown>[], naming: Naming): number => {
   const seen = new Set<unknown>();
-  const copies = blocks.filter((block) => {
-    const id: unknown = block.getAttribute("id");
+  const copies = markers.filter((marker) => {
+    const id = marker.get("id");
     const isCopy = typeof id !== "string" || seen.has(id);
     seen.add(id);
     return isCopy;
   });
-  for (const block of copies) {
-    block.setAttribute("id", named(naming));
-    block.removeAttribute("split");
-  }
+  for (const marker of copies) marker.set("id", named(naming));
   return copies.length;
 };
 
-/** Whether a transaction brought a block or an id, the only things that can leave a block without an id of its own. */
-const bringsIds = (transaction: Y.Transaction): boolean =>
-  broughtBy(transaction).some((struct) => struct instanceof Y.Item && (struct.parentSub === "id" || (struct.content instanceof Y.ContentType && struct.parent === fragmentOf(transaction.doc))));
+const wordsOf = ({ ops }: Run): string => ops.map(({ insert }) => String(insert)).join("");
 
-/** Repairs a live document after a merge, and says what was repaired: an id of its own on every block, and lost texts at its end. */
-export const repaired = (yjs: Y.Doc, { document, lost, transaction }: { document: LiveDocument; lost: readonly Lost[]; transaction: Y.Transaction }): string[] => {
-  let given = 0;
-  if (lost.length === 0 && !bringsIds(transaction)) return [];
+/** Gives letters that follow no marker of a block of text a paragraph, from the last to the first, and returns their words. */
+const home = (text: Y.Text, [runs, naming]: [readonly Run[], Naming]): string[] => {
+  const homeless = runs.filter(({ marker }) => marker === null).toReversed();
+  for (const { start } of homeless) text.insertEmbed(start, new Y.Map(entriesOf(schema.nodes.textblock.create({ id: named(naming) }))));
+  return homeless.toReversed().map(wordsOf);
+};
+
+/** The countable item before another one in the text, past the ones that are gone. */
+const leftOf = ({ left }: Y.Item): Y.Item | null => (left === null || (!left.deleted && left.countable) ? left : leftOf(left));
+
+/** Whether letters follow no marker of a block of text. */
+const isHomeless = (item: Y.Item): boolean => {
+  const left = leftOf(item);
+  return left === null || (left.content instanceof Y.ContentType && !isTextMarker(left.content.type));
+};
+
+const isMarking = (text: Y.Text, { parent, content }: Y.Item): boolean => parent !== text || content instanceof Y.ContentType;
+
+/** Whether a merge brought or removed a marker or its attributes, or letters that may follow none: all that a repair mends. */
+const isRepairing = ({ transaction, unmarks }: Merged): boolean => {
+  const text = textOf(transaction.doc);
+  const brought = broughtBy(transaction).filter((struct): struct is Y.Item => struct instanceof Y.Item && !struct.deleted);
+  return unmarks || brought.some((item) => isMarking(text, item) || (item.content instanceof Y.ContentString && isHomeless(item)));
+};
+
+/** Repairs a live document after a merge, and says what was repaired: an id of its own on every block, and a block for every letter. */
+export const repaired = (yjs: Y.Doc, { document, merged }: { document: LiveDocument; merged: Merged }): string[] => {
+  if (!isRepairing(merged)) return [];
+  const notices: string[] = [];
   writing(yjs, [
     document,
     () => {
-      const blocks = elementsIn(yjs);
-      const naming = { taken: new Set<unknown>(blocks.map((block) => block.getAttribute("id"))), random: randomIn(yjs, document) };
-      given = identify(blocks, naming);
-      for (const each of lost) putBack(fragmentOf(yjs), [each, named(naming)]);
+      const text = textOf(yjs);
+      const runs = runsIn(text);
+      const markers = markersIn(runs);
+      const naming = { taken: new Set<unknown>(markers.map((marker) => marker.get("id"))), random: randomIn(yjs, document) };
+      const given = identify(markers, naming);
+      notices.push(...home(text, [runs, naming]).map(homed), ...(given > 0 ? [identified(given)] : []));
     },
   ]);
-  return [...lost.map(({ text }) => restored(text)), ...(given > 0 ? [identified(given)] : [])];
+  return notices;
 };

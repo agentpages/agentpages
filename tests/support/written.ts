@@ -1,6 +1,5 @@
-import { schema } from "@agentpages/prose";
-import { prosemirrorJSONToYXmlFragment } from "@tiptap/y-tiptap";
-import * as Y from "yjs";
+import { insertBlocks, schema } from "@agentpages/prose";
+import type * as Y from "yjs";
 
 /** Where the cursor is in what is written. */
 export const CURSOR = /\|/gu;
@@ -41,10 +40,7 @@ const blockOf = ({ depth, attrs, text }: Line, at: number): object => {
   return { type: "textblock", attrs: { ...place, ...attrs }, content: letters === "" ? [] : [{ type: "text", text: letters }] };
 };
 
-/** Writes blocks into a live document, each text with its one `XmlText`. */
-export const write = (body: Y.XmlFragment, lines: string[]): void => {
-  prosemirrorJSONToYXmlFragment(schema, { type: "doc", content: lines.map(lineOf).map(blockOf) }, body);
-  body.toArray().forEach((block) => {
-    if (block instanceof Y.XmlElement && block.nodeName === "textblock" && block.length === 0) block.insert(0, [new Y.XmlText()]);
-  });
+/** Writes blocks at the end of a live document. */
+export const write = (body: Y.Text, lines: string[]): void => {
+  insertBlocks(body, [body.length, lines.map(lineOf).map(blockOf).map((json) => schema.nodeFromJSON(json))]);
 };
