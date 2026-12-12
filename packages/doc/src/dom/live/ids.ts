@@ -1,4 +1,4 @@
-import { namedCells, repairIds } from "@agentpages/prose";
+import { complete } from "@agentpages/prose";
 import { Plugin } from "prosemirror-state";
 import { COMPLETING, isOwn } from "./binding.js";
 
@@ -7,8 +7,7 @@ export const ids = (random: () => number): Plugin =>
   new Plugin({
     appendTransaction: ([first], ...[, { tr }]) => {
       if (!isOwn(first ?? tr)) return null;
-      namedCells(tr, random);
-      repairIds(tr, random);
+      complete(tr, random);
       return tr.docChanged ? tr.setMeta(COMPLETING, true) : null;
     },
   });

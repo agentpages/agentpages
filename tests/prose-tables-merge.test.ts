@@ -4,8 +4,9 @@ import { Transform } from "prosemirror-transform";
 import { describe, expect, test } from "vitest";
 import { seeded } from "./support/doc-company.ts";
 import { seedsOf } from "./support/play.ts";
+import { bullet, cell, END, partsPut, rowPart, TABLE } from "./support/table-parts.ts";
 import { matching } from "./support/prose.ts";
-import { byEditor, clientIn, docFrom, doneBy, editedIn, kept, type Kept, markerOf, mergedInto, readText, save, worked, writtenAs, MAX_UPDATE_BYTES } from "./support/prose-live.ts";
+import { byEditor, clientIn, docFrom, doneBy, editedIn, kept, type Kept, mergedInto, readText, save, worked, writtenAs, MAX_UPDATE_BYTES } from "./support/prose-live.ts";
 
 type Random = () => number;
 
@@ -155,42 +156,36 @@ describe("what the Store makes of tables that two people changed", () => {
 });
 
 /** What a document reads as once an editor put markers at its end. */
-const withMarkers = (...markers: Record<string, unknown>[]): string => {
+const withMarkers = (...markers: (Record<string, unknown> | string)[]): string => {
   const store = writtenAs("before");
-  mergedInto(store, doneBy(store, (text) => {
-    for (const marker of markers) text.insertEmbed(text.length, markerOf(marker));
-  }));
+  mergedInto(store, doneBy(store, (text) => { partsPut(text, markers); }));
   return readText(store).split("\n").filter((shown) => !shown.startsWith("@")).join("\n");
 };
 
-const [TABLE, END] = [{ type: "table", id: "t1" }, { type: "end" }];
-
-const row = (id: string): Record<string, unknown> => ({ type: "row", id });
-
-const cell = (column: string): Record<string, unknown> => ({ type: "cell", column });
-
-const bullet = (id: string): Record<string, unknown> => ({ type: "textblock", id, kind: "bullet" });
-
 describe("markers of tables, which editors write in any order", () => {
   test("[PROSE-27] a table is the markers of its parts, each before what it holds, up to its end", () => {
-    expect(withMarkers(TABLE, row("r1"), cell("c1"), bullet("b1"), cell("c2"), row("r2"), cell("c1"), END)).toBe("before\n| -  |  |\n|---|---|\n|  |  |");
+    expect(withMarkers(TABLE, rowPart("r1"), cell("c1"), bullet("b1"), cell("c2"), rowPart("r2"), cell("c1"), END)).toBe("before\n| -  |  |\n|---|---|\n|  |  |");
   });
 
   test.each<[string, Record<string, unknown>[]]>([
-    ["a table without an end", [TABLE, row("r1"), cell("c1")]],
+    ["a table without an end", [TABLE, rowPart("r1"), cell("c1")]],
     ["an end without a table", [END]],
-    ["a row and a cell of no table", [row("r1"), cell("c1")]],
-    ["a table without cells", [TABLE, row("r1"), END]],
+    ["a row and a cell of no table", [rowPart("r1"), cell("c1")]],
+    ["a table without cells", [TABLE, rowPart("r1"), END]],
   ])("[PROSE-25] %s is taken away", (_, markers) => {
     expect(withMarkers(...markers)).toBe("before");
   });
 
   test("[PROSE-27] what is before the first row and cell of a table goes into the first cell", () => {
-    expect(withMarkers(TABLE, bullet("b1"), row("r1"), bullet("b2"), cell("c1"), bullet("b3"), END)).toBe("before\n| - <br>- <br>-  |\n|---|");
+    expect(withMarkers(TABLE, bullet("b1"), rowPart("r1"), bullet("b2"), cell("c1"), bullet("b3"), END)).toBe("before\n| - <br>- <br>-  |\n|---|");
+  });
+
+  test("[PROSE-25] what is written in a table stays when all its rows are gone", () => {
+    expect(withMarkers(TABLE, "left", bullet("b1"), cell("c1"), bullet("b2"), END)).toContain("before\n- left\n");
   });
 
   test("[PROSE-25] two cells of one column in a row are one, and one whose column is empty gets a column", () => {
-    expect(withMarkers(TABLE, row("r1"), cell("c1"), bullet("b1"), cell("c1"), bullet("b2"), cell(""), END)).toBe("before\n| - <br>-  |  |\n|---|---|");
+    expect(withMarkers(TABLE, rowPart("r1"), cell("c1"), bullet("b1"), cell("c1"), bullet("b2"), cell(""), END)).toBe("before\n| - <br>-  |  |\n|---|---|");
   });
 });
 

@@ -5,7 +5,7 @@ import { lettersAt, sayAgain, yjsOf } from "./again.js";
 import { othersOf, type LetterRead, takenOut } from "./copies.js";
 import { spansWritten } from "./cover.js";
 import { type Editing, editsWrites, endsOf } from "./edits.js";
-import { type Moves, noMoves } from "./moves.js";
+import { type Moves, noMoves } from "./held.js";
 import { movedIn } from "./paired.js";
 import { allWritten, type TextWrite, type YjsWrite, type Writing } from "./writing.js";
 

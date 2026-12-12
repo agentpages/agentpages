@@ -1,12 +1,12 @@
 import { Fragment, type Node } from "prosemirror-model";
 import { type ProseRefusal, Refused } from "../model/refusal.js";
 import { changeLines } from "../read/lines.js";
-import { identified, namingIn, type Random, repairIds } from "../model/ids.js";
+import { identified, namingIn, type Random } from "../model/ids.js";
 import { applied, clashIn } from "./apply.js";
 import type { OpChange } from "./change.js";
+import { complete } from "./complete.js";
 import { changesFor } from "./changes.js";
 import { settled } from "./references.js";
-import { namedCells } from "./tables/repair.js";
 import type { EditResult, Edits } from "./types.js";
 
 const clashRefusal = ([first, second]: [number, number]): ProseRefusal => {
@@ -31,8 +31,7 @@ export const edit = (doc: Node, { ops, random }: Edits): EditResult => {
   const clash = clashIn(changes);
   if (clash !== undefined) return { refusal: clashRefusal(clash) };
   const transform = applied(doc, namedIn(doc, { changes, random }));
-  namedCells(transform, random);
-  repairIds(transform, random);
+  complete(transform, random);
   const notices = new Set([...changes.flatMap((change) => change.notices), ...settled(transform, doc)]);
   if (transform.doc.eq(doc)) notices.add("Nothing changed.");
   return { transform, text: changeLines(doc, transform.doc), notices: [...notices] };

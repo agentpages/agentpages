@@ -63,7 +63,7 @@ A table is a block of rows of cells, and a cell holds paragraphs and lists. [gri
 
 - **A table is markers in the text.** `table`, `row` and `cell` stand before what they hold and `end` after the last, so what people type in cells is letters like any others. [nested.ts](src/model/nested.ts) reads the text as nodes, and [pieces.ts](src/model/pieces.ts) takes nodes apart into what one marker is of.
 - **Every cell names its column.** So a row and a column that two people add at once can be told apart: the row lacks a cell, it does not have one too many.
-- **The Store squares a table after a merge** ([square.ts](src/model/tables/square.ts)): every place in one cell, overlapping merged cells shrunk, missing cells added, a column that someone removed while another added a row removed from that row too. An editor only names its own new cells (`namedCells`), so a repair is never made twice.
+- **The Store squares a table after a merge** ([square.ts](src/model/tables/square.ts)): every place in one cell, overlapping merged cells shrunk, missing cells added, a column that someone removed while another added a row removed from that row too. An editor only names its own new cells (`complete`), so a repair is never made twice.
 - **What changes in a table, and no more,** is written ([between.ts](src/edit/tables/between.ts)): rows by id, cells by column, so that typing in one cell merges with a column added elsewhere. Markers move around the texts that stay ([written.ts](src/model/written.ts)), and a text that goes to another cell is said in `again`.
 
 ## The engine

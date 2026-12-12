@@ -1,12 +1,13 @@
 import type { Node } from "prosemirror-model";
 import { ReplaceStep, type Step, type Transform } from "prosemirror-transform";
 import type * as Y from "yjs";
-import { blocksBetween } from "./between.js";
-import { startOf } from "./flat.js";
-import { isWhole, type Moves, noMoves, wholeWrites } from "./moves.js";
+import { heldAt, type HeldPiece, type Moves, noMoves } from "./held.js";
+import { isWhole, wholeWrites } from "./moves.js";
 import { stepWrites } from "./steps.js";
-import { blocksWrites } from "./tables/written.js";
+import { type EditsOutcome, outcomeOf } from "./survived.js";
+import { tableWrites } from "./tables/written.js";
 import { areWithin, bytesIn, type TextWrite } from "./writing.js";
+import { piecesWrites } from "./written.js";
 
 /** Some edits, each on the document that the one before it left, and how to write them. */
 export interface Editing {
@@ -30,17 +31,23 @@ export const endsOf = (edits: readonly Transform[]): [Node, Node] | null => {
   return first === undefined || last === undefined ? null : [first.before, last.doc];
 };
 
+/** What goes of a text, by what it is found by if it comes back. */
+const goingOf = (text: Y.Text, { at, was, stay }: EditsOutcome): ReadonlyMap<string, HeldPiece> =>
+  new Map(heldAt(text, [at, was]).flatMap((held): [string, HeldPiece][] => (stay.has(held.piece.key) ? [] : [[held.piece.key, held]])));
+
 /**
- * What writes some edits. Those of a table that are too large for one change are written by what they came to, for
- * between two steps of them no table needs to be whole.
+ * What writes some edits. When that is too large for one change, each change says which letters it writes again, and a
+ * table is written by what the edits came to, for between two steps of them it needs not be whole.
  */
 export const editsWrites = (text: Y.Text, editing: Editing): TextWrite[] => {
   const writes = stepsWrites(text, editing);
-  if (bytesIn(writes) <= editing.most || writes.every(({ whole }) => whole === undefined)) return writes;
   const ends = endsOf(editing.edits);
-  const between = ends === null ? null : blocksBetween(ends[0], ends[1]);
-  if (ends === null || between === null) return writes;
-  return blocksWrites(text, { at: startOf(ends[0].children.slice(0, between.first)), blocks: between.blocks, moves: editing.moves, most: editing.most });
+  const outcome = bytesIn(writes) <= editing.most || ends === null ? null : outcomeOf(ends, editing.edits);
+  if (outcome === null) return writes;
+  editing.moves.before = goingOf(text, outcome);
+  if (writes.every(({ whole }) => whole === undefined)) return stepsWrites(text, editing);
+  const change = { ...outcome, moves: editing.moves, most: editing.most };
+  return tableWrites(text, change) ?? piecesWrites(text, change);
 };
 
 /** Whether a step writes letters in one block, as typing does. */
@@ -50,6 +57,8 @@ const isInBlock = (step: Step, doc: Node): boolean => {
   return from.parent.isTextblock && from.sameParent(doc.resolve(step.to)) && step.slice.content.content.every(({ isInline }) => isInline);
 };
 
-/** Whether what an editor did can be written with no change above so many bytes. Letters always can, however many. */
-export const canWrite = (text: Y.Text, [edit, most]: [Transform, number]): boolean =>
-  edit.steps.every((step, at) => isInBlock(step, edit.docs[at] ?? edit.doc)) || areWithin(editsWrites(text, { edits: [edit], moves: noMoves(), most }), most);
+/** Whether an edit only writes letters in one block. However many they are, they can be written. */
+export const isTyping = ({ steps, docs, doc }: Transform): boolean => steps.every((step, at) => isInBlock(step, docs[at] ?? doc));
+
+/** Whether some edits can be written with no change above so many bytes. */
+export const canWrite = (text: Y.Text, [edits, most]: [readonly Transform[], number]): boolean => areWithin(editsWrites(text, { edits, moves: noMoves(), most }), most);

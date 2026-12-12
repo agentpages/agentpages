@@ -54,7 +54,7 @@ const tableUnits = (table: readonly Token[], from: number): Unit[] => {
 };
 
 const unitsOf = (part: Token[], from: number): Unit[] => {
-  if (typeOf(part[0]) === "table") return tableUnits(part, from);
+  if (typeOf(part[0]) === "table" && typeOf(part.at(-1)) === "end") return tableUnits(part, from);
   return typeOf(part[0]) === "row" ? inOrder(rowsIn(part), [from, true]) : inOrder([part], [from, false]);
 };
 

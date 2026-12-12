@@ -56,10 +56,15 @@ export const blocksOf: (doc: Node_2) => Block[];
 export { BODY }
 
 // @public
-export const canWrite: (text: Y.Text, input: [Transform, number]) => boolean;
+export const canWrite: (text: Y.Text, input: [readonly Transform[], number]) => boolean;
 
 // @public
 export const COLUMN_WIDTHS: readonly [40, 1200];
+
+// Warning: (ae-forgotten-export) The symbol "Random" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const complete: (edit: Transform, random: Random) => void;
 
 // @public
 export const depthOf: (node: Node_2) => number;
@@ -102,8 +107,6 @@ export interface Edits {
 // @public (undocumented)
 export const endOf: (input: Pick<Block, "node" | "pos">) => number;
 
-// Warning: (ae-forgotten-export) The symbol "Random" needs to be exported by the entry point index.d.ts
-//
 // @public
 export const freshId: (taken: ReadonlySet<unknown>, random: Random) => string;
 
@@ -150,6 +153,9 @@ export const isItem: (node: Node_2) => boolean;
 // @public (undocumented)
 export const isKind: (node: Node_2, ...kinds: Kind[]) => boolean;
 
+// @public
+export const isTyping: (input: Transform) => boolean;
+
 // @public (undocumented)
 export type Kind = DocKind | "footnote";
 
@@ -188,9 +194,6 @@ export const merged: (grid: Grid, area: Area) => Grid;
 
 // @public
 export const MOST_CELLS = 1e4;
-
-// @public
-export const namedCells: (edit: Transform, random: Random) => void;
 
 // @public
 export const parseMarkdown: (markdown: string) => Written;

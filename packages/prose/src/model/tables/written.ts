@@ -1,7 +1,6 @@
-import type { Node } from "prosemirror-model";
 import type * as Y from "yjs";
 import { trimmed } from "../letters.js";
-import { type Piece, piecesOf } from "../pieces.js";
+import type { Piece } from "../pieces.js";
 import { isOfTable } from "../tokens.js";
 import { asWhole, bytesIn, type TextWrite } from "../writing.js";
 import { type PieceChange, piecesWrites } from "../written.js";
@@ -23,9 +22,8 @@ const changesTable = ([was, now]: [readonly Piece[], readonly Piece[]]): boolean
   return was.some(({ key }) => tables.has(key)) && differing(was, now).some(({ node }) => isOfTable(node));
 };
 
-/** Blocks that begin at a place of a text, and those that they are to be, and the most bytes that one change is to take. */
-interface TableChange extends Pick<PieceChange, "at" | "moves"> {
-  blocks: [was: readonly Node[], now: readonly Node[]];
+/** Pieces of a text and those that they are to be, and the most bytes that one change is to take. */
+export interface TableChange extends PieceChange {
   most: number;
 }
 
@@ -34,17 +32,10 @@ interface TableChange extends Pick<PieceChange, "at" | "moves"> {
  * after each change: what comes or goes by rows is one change for each, and anything else that is too large for one goes
  * column by column where that can be.
  */
-export const tableWrites = (text: Y.Text, { at, blocks: [before, after], moves, most }: TableChange): TextWrite[] | null => {
-  const change = { at, was: piecesOf(before), now: piecesOf(after), moves };
-  const sides: [Piece[], Piece[]] = [change.was, change.now];
+export const tableWrites = (text: Y.Text, change: TableChange): TextWrite[] | null => {
+  const sides: [readonly Piece[], readonly Piece[]] = [change.was, change.now];
   if (!changesTable(sides)) return null;
   const writes = piecesWrites(text, change);
   if (isByRows(sides)) return writes;
-  return (bytesIn(writes) > most ? columnWrites(text, change) : null) ?? asWhole(writes);
-};
-
-/** What makes some blocks others, by their names. */
-export const blocksWrites = (text: Y.Text, change: TableChange): TextWrite[] => {
-  const { at, blocks: [was, now], moves } = change;
-  return tableWrites(text, change) ?? piecesWrites(text, { at, was: piecesOf(was), now: piecesOf(now), moves });
+  return (bytesIn(writes) > change.most ? columnWrites(text, change) : null) ?? asWhole(writes);
 };

@@ -1,37 +1,13 @@
 import type { Node } from "prosemirror-model";
 import { ReplaceStep, type Step } from "prosemirror-transform";
 import type * as Y from "yjs";
-import { idsAt } from "./again.js";
 import { startOf } from "./flat.js";
-import { lengthOf, lengthOfAll, type Piece, piecesOf } from "./pieces.js";
+import { heldAt, type Moves } from "./held.js";
+import { againIn } from "./paired.js";
+import { type Piece, piecesOf } from "./pieces.js";
 import { tokensIn } from "./tokens.js";
 import { inserted, removed } from "./writes.js";
 import { noting, type TextWrite } from "./writing.js";
-
-/** A piece that a change took out of a text or put into it, and the ids of its places there. */
-export interface HeldPiece {
-  piece: Piece;
-  ids: Y.ID[];
-}
-
-/** The whole pieces that a change took out of a text, and those that it put into it. */
-export interface Moves {
-  gone: HeldPiece[];
-  come: HeldPiece[];
-}
-
-export const noMoves = (): Moves => ({ gone: [], come: [] });
-
-/** Pieces that begin at a place of a text, with their ids there. */
-const heldAt = (text: Y.Text, [start, pieces]: [number, readonly Piece[]]): HeldPiece[] => {
-  const ids = idsAt(text, [start, lengthOfAll(pieces)]);
-  let at = 0;
-  return pieces.map((piece) => {
-    const from = at;
-    at += lengthOf(piece);
-    return { piece, ids: ids.slice(from, at) };
-  });
-};
 
 /** Notes pieces that a change is about to take out of a text. */
 export const goneNoted = (text: Y.Text, [at, pieces, moves]: [number, readonly Piece[], Moves]): TextWrite =>
@@ -47,7 +23,7 @@ export const piecesTaken = (text: Y.Text, [at, pieces, moves]: [number, readonly
 
 /** What puts pieces into a text at a place. It notes them. */
 export const piecesPut = (text: Y.Text, [at, pieces, moves]: [number, readonly Piece[], Moves]): TextWrite[] =>
-  [...inserted(text, [at, tokensIn(pieces)]), comeNoted(text, [at, pieces, moves])];
+  [...inserted(text, [at, againIn(pieces, moves)]), comeNoted(text, [at, pieces, moves])];
 
 /** Whether a step takes whole blocks out, puts them in, or puts others in their place. */
 export const isWhole = (step: Step, doc: Node): step is ReplaceStep => {

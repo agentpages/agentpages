@@ -39,7 +39,7 @@ test.each(SEEDS)("[DOC-33] [PROSE-19] [PROSE-25] three people who change tables 
 
 const SMALL = { start: TABLE, maxUpdateBytes: 5000 };
 
-test.each(seedsOf([991_316, 1_500_751, ...SEEDS.slice(0, 10)]))("[LIVE-18] [PROSE-46] [PROSE-25] tables of more than the Store takes at once are moved, removed and brought back, and nobody is stopped (play %i)", async (seed) => {
+test.each(seedsOf([991_316, 1_500_751, 1_700_132, 1_700_487, 1_700_610, 1_700_746, 1_800_145, 1_800_149, 1_900_803, ...SEEDS.slice(0, 10)]))("[LIVE-18] [PROSE-46] [PROSE-25] tables of more than the Store takes at once are moved, removed and brought back, and nobody is stopped (play %i)", async (seed) => {
   expect(await allFaultsOf(await played({ ...SMALL, seed, viewers: [0, 1], turn: inTable, alphabet: HAN }))).toStrictEqual(NONE);
   expect(await allFaultsOf(await played({ ...SMALL, seed, viewers: [0, 1, 2], turn: anywhere, alphabet: HAN }))).toStrictEqual(NONE);
 });

@@ -1,7 +1,7 @@
-import { againOf, blockOf, canWrite, differenceOf, groupsIn, type Run, spansOf, stepsWritten, typeOfGroup, Unreadable, yjsOf } from "@agentpages/prose";
+import { againOf, blockOf, canWrite, complete, differenceOf, groupsIn, isTyping, type Run, spansOf, stepsWritten, typeOfGroup, Unreadable, yjsOf } from "@agentpages/prose";
 import { Fragment, type Node } from "prosemirror-model";
 import { type EditorState, Plugin, PluginKey, type Transaction } from "prosemirror-state";
-import { ReplaceStep } from "prosemirror-transform";
+import { ReplaceStep, Transform } from "prosemirror-transform";
 import * as Y from "yjs";
 import { followed } from "../caret.js";
 import { schema } from "../schema/schema.js";
@@ -160,9 +160,16 @@ const written = ({ text, most }: Bound, transactions: readonly Transaction[]): b
   return own.length > 0 && stepsWritten(text, [own, { origin: BINDING, most }]);
 };
 
+/** What the editor adds to a change that left a document, under other names: every name is as long. */
+const addedTo = (doc: Node): Transform => {
+  const edit = new Transform(doc);
+  complete(edit, Math.random);
+  return edit;
+};
+
 /** Whether a change of the person can be written, and says so when it cannot. What the editor adds to one is written with it. */
 const isWritable = ({ text, most, stopped }: Bound, transaction: Transaction): boolean => {
-  const can = transaction.getMeta(COMPLETING) === true || canWrite(text, [transaction, most]);
+  const can = transaction.getMeta(COMPLETING) === true || isTyping(transaction) || canWrite(text, [[transaction, addedTo(transaction.doc)], most]);
   if (!can) stopped();
   return can;
 };
