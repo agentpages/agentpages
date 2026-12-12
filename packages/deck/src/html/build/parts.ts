@@ -2,7 +2,7 @@ import type { ElementKind } from "../../elements/elements.js";
 import type { ElementAttributes } from "../../properties/attributes.js";
 import { THEMED_KINDS, type ThemedKind } from "../../theme/theme.js";
 import { lookOfTag } from "../look/base.js";
-import type { Entries, Environment } from "../look/look.js";
+import type { LookEntries, Environment } from "../look/look.js";
 import type { Box } from "./boxes.js";
 import type { DraftContent, ElementDraft } from "./draft.js";
 import { isRaised } from "./place.js";
@@ -11,7 +11,7 @@ const isThemed = (kind: string): kind is ThemedKind => THEMED_KINDS.some((one) =
 
 interface Parts {
   kind: ElementKind;
-  entries?: Entries;
+  entries?: LookEntries;
   attributes?: ElementAttributes;
   children?: ElementDraft[];
   content?: DraftContent;

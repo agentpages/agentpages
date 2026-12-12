@@ -1,7 +1,7 @@
 import type { SlideWords } from "../content.js";
 import { keyOf } from "../look/base.js";
 import { pxOf } from "../look/environment.js";
-import type { Entries } from "../look/look.js";
+import type { LookEntries } from "../look/look.js";
 import { numberText } from "../values/amount.js";
 
 /** Some words as they were written. */
@@ -68,7 +68,7 @@ const withMargin = (piece: Piece | undefined, { name, margin }: { name: "margin-
 };
 
 /** The space before and after an element is that of its first words and of its last. */
-export const spaced = (pieces: Piece[], entries: Entries): Piece[] => {
+export const spaced = (pieces: Piece[], entries: LookEntries): Piece[] => {
   withMargin(pieces[0], { name: "margin-left", margin: marginOf(entries.get("margin-left")?.value) });
   withMargin(pieces.at(-1), { name: "margin-right", margin: marginOf(entries.get("margin-right")?.value) });
   return pieces;

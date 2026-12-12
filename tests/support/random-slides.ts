@@ -4,7 +4,8 @@ const pick = <T>(random: Random, from: readonly [T, ...T[]]): T => from[Math.flo
 
 const whole = (random: Random, most: number): number => Math.floor(random() * (most + 1));
 
-const repeated = (random: Random, most: number, each: () => string): string => Array.from({ length: whole(random, most) }, each).join("");
+/** What `each` gives, up to `most` times. */
+const repeated = (random: Random, { most, each }: { most: number; each: () => string }): string => Array.from({ length: whole(random, most) }, each).join("");
 
 const COLOURS = ["red", "#123", "#12345680", "var(--ink)", "rgb(10 20 30 / 40%)", "hsl(200 50% 40%)"] as const;
 
@@ -91,7 +92,7 @@ class Slides {
   }
 
   #look(looks: readonly [Look, ...Look[]] = LOOKS): string {
-    return repeated(this.#random, 4, () => `${pick(this.#random, looks)(this.#random)};`);
+    return repeated(this.#random, { most: 4, each: () => `${pick(this.#random, looks)(this.#random)};` });
   }
 
   #attributes(extra = ""): string {
@@ -101,7 +102,7 @@ class Slides {
   }
 
   #words(): string {
-    return `${pick(this.#random, WORDS)}${repeated(this.#random, 4, () => this.#marked())}x`;
+    return `${pick(this.#random, WORDS)}${repeated(this.#random, { most: 4, each: () => this.#marked() })}x`;
   }
 
   #marked(): string {
@@ -111,7 +112,7 @@ class Slides {
   }
 
   #elements(depth: number): string {
-    return repeated(this.#random, 4, () => this.#element(depth));
+    return repeated(this.#random, { most: 4, each: () => this.#element(depth) });
   }
 
   #element(depth: number): string {
@@ -131,14 +132,14 @@ class Slides {
   }
 
   #list(): string {
-    const inner = repeated(this.#random, 2, () => `<li>${this.#words()}</li>`);
+    const inner = repeated(this.#random, { most: 2, each: () => `<li>${this.#words()}</li>` });
     const nested = pick(this.#random, ["", `<ol><li>${this.#words()}</li></ol>`]);
     return `<ul style="row-gap:${pick(this.#random, LENGTHS)}"><li>${this.#words()}${nested}</li>${inner}</ul>`;
   }
 
   #table(): string {
     const row = (): string => `<tr><th>${this.#words()}</th><td style="text-align:right;padding:4px">${this.#words()}</td></tr>`;
-    return `<table>${row()}${repeated(this.#random, 2, row)}</table>`;
+    return `<table>${row()}${repeated(this.#random, { most: 2, each: row })}</table>`;
   }
 
   #whole(): string {

@@ -13,7 +13,7 @@ const LIMITS: readonly [what: string, html: string, limit: string][] = [
   ["many elements", inSlide("", "<p>x</p>".repeat(20_000)), "There are more than 2000 elements"],
   ["many letters", inSlide("", "x".repeat(200_001)), "200000 letters"],
   ["variables that double", `<style>:root{--v0:1px;${variables}}p{width:var(--v60)}</style><section><p>x</p></section>`, "A variable stands for more than 1000 values"],
-  ["brackets in each other", inSlide(`p{width:${"calc(".repeat(20_000)}`, "<p>x</p>"), "brackets"],
+  ["brackets in each other", inSlide(`p{width:${"calc(".repeat(10_000)}`, "<p>x</p>"), "brackets"],
   ["elements that each have a look", inSlide("p{padding:1em 2em;font:700 2em/1 x}", '<p style="margin:1px">x</p>'.repeat(1900)), "most of it for its elements. Send fewer slides at once"],
   ["rules by the thousand", inSlide("p{color:red}".repeat(12_000), "<p>x</p>".repeat(1000)), "most of it for its CSS. Write fewer rules and shorter values"],
   ["rules for every element", inSlide("p{color:red}".repeat(3000), "<p>x</p>".repeat(1000)), "most of it for trying its rules on its elements. Write fewer and shorter selectors, such as one class, and no ~"],

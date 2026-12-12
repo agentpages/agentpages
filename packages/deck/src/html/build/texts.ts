@@ -1,5 +1,5 @@
 import type { ElementAttributes } from "../../properties/attributes.js";
-import type { Entries } from "../look/look.js";
+import type { LookEntries } from "../look/look.js";
 import { type Box, type Inside, isBlank, isBox, isFlex, isPre, isWords } from "./boxes.js";
 import type { ElementDraft } from "./draft.js";
 import { isList, type Lists } from "./lists.js";
@@ -47,7 +47,7 @@ export class Texts {
   #list(box: Box, attributes: ElementAttributes): ElementDraft {
     const { entries } = box.look;
     const gap = entries.has("row-gap") ? undefined : this.#lists.gapOf(box);
-    const spaced: Entries = new Map(entries);
+    const spaced: LookEntries = new Map(entries);
     if (gap !== undefined) spaced.set("row-gap", gap);
     const tag = box.node.tag === "ol" ? "ol" : "ul";
     return draftOf(box, { kind: "text", entries: spaced, attributes: { tag, ...attributes }, content: { items: this.#lists.itemsOf(box) } });

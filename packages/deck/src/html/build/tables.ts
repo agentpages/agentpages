@@ -1,7 +1,7 @@
 import type { StyleName } from "../../properties/styles.js";
 import type { SlideWords } from "../content.js";
 import { INITIAL, isInherited } from "../look/base.js";
-import type { Entries, LookEntry, Environment } from "../look/look.js";
+import type { LookEntries, LookEntry, Environment } from "../look/look.js";
 import { reportAttributes } from "./attributes.js";
 import { type Box, type Inside, isBlank, isBox, isWords } from "./boxes.js";
 import { type DraftCell, rebased } from "./draft.js";
@@ -72,7 +72,7 @@ export class Tables extends WordReader {
   #cell(box: Box, { given, around }: { given: [StyleName, LookEntry][]; around: Environment }): DraftCell {
     const { node, look } = box;
     this.#report(box);
-    const entries: Entries = new Map([...given.map(([name, entry]): [StyleName, LookEntry] => [name, ofNoRule(entry)]), ...look.entries].filter(([name]) => isOfCell(name)));
+    const entries: LookEntries = new Map([...given.map(([name, entry]): [StyleName, LookEntry] => [name, ofNoRule(entry)]), ...look.entries].filter(([name]) => isOfCell(name)));
     const header = node.tag === "th";
     const dressed = { node, entries, themed: header ? ("th" as const) : ("td" as const), tagLook: look.tagLook, around: look.around };
     return { ...rebased(dressed, around), header, words: this.#words(box), ...this.#span(box, "colspan"), ...this.#span(box, "rowspan") };
