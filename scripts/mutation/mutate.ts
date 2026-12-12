@@ -13,9 +13,12 @@ const chosenBy = (wanted: string[]): string[] => {
   return mutatedSources().filter((source) => files.has(source));
 };
 
+/** The run without a mutant takes every test, so it spreads over threads. A run with a mutant has one test file at a time, so it stays on one. */
+const env = { ...process.env, VITEST_MAX_WORKERS: "4" };
+
 const mutate = (sources: string[]): string[] => {
   try {
-    execFileSync("stryker", ["run", "--testRunner", "likeliest-test-first", "--mutate", sources.join(",")], { stdio: "inherit" });
+    execFileSync("stryker", ["run", "--testRunner", "likeliest-test-first", "--mutate", sources.join(",")], { stdio: "inherit", env });
     return [];
   } catch {
     return ["Mutation testing failed."];
