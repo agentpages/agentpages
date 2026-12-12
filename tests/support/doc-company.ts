@@ -29,9 +29,9 @@ interface Desk extends Hosted {
   storing: boolean;
 }
 
-const company = (people: number, { random, storing, opening, access = "write" }: Desk): Promise<LiveDoc<Typist["opened"]>> =>
+const company = (viewers: readonly number[], { random, storing, opening, access = "write" }: Desk): Promise<LiveDoc<Typist["opened"]>> =>
   liveDoc({
-    people,
+    viewers,
     random,
     ...(opening === undefined ? {} : { opening }),
     open: ({ files, ...tools }) => {
@@ -47,11 +47,11 @@ const company = (people: number, { random, storing, opening, access = "write" }:
   });
 
 /** A document that some people have open in their editors, with a host and a Store behind it. */
-export const together = (people: number, random: Random): Promise<LiveDoc<Typist["opened"]>> => company(people, { random, storing: false });
+export const together = (viewers: readonly number[], random: Random): Promise<LiveDoc<Typist["opened"]>> => company(viewers, { random, storing: false });
 
 /** A document that one person has open in an editor that can store files of the page, and show the pages its host opens. */
 export const aloneStoring = (random: Random, hosted: Hosted = {}): Promise<LiveDoc<Typist["opened"]>> =>
-  company(1, { random, storing: true, ...hosted });
+  company([0], { random, storing: true, ...hosted });
 
 /** What the Store answers to an agent of the owner, as text. */
 export const asAgent = async ({ target }: Pick<LiveDoc<unknown>, "target">, request: [string, Record<string, unknown>]): Promise<string> => {

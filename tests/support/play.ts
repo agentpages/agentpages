@@ -1,5 +1,6 @@
-import { runsIn } from "@agentpages/prose";
 import { asAgent, passForYjs, type Random, readByAgent, sameYjs, seeded, together, type Typist } from "./doc-company.ts";
+import { runsIn } from "@agentpages/prose";
+import * as Y from "yjs";
 import { page } from "./doc-editor.ts";
 import { docEdit } from "./documents.ts";
 import { isObject } from "./json.ts";
@@ -11,8 +12,11 @@ export type Alphabet = (count: number) => string;
 
 export const HAN: Alphabet = (count) => String.fromCodePoint(0x34_00 + count);
 
+/** Emoji that share the first of their two halves, as those that a person picks from one palette do. */
+export const EMOJI: Alphabet = (count) => String.fromCodePoint(0x1_f3_00 + count);
+
 /** Every fourth letter is an emoji, which is two places of a text. */
-const WITH_EMOJI: Alphabet = (count) => (count % 4 === 3 ? String.fromCodePoint(0x1_f3_00 + count) : HAN(count));
+const WITH_EMOJI: Alphabet = (count) => (count % 4 === 3 ? EMOJI(count) : HAN(count));
 
 /** The letters that were typed. Markdown writes some of them as numbers. */
 export const wordsIn = (text: string): string[] => text.replaceAll(/&#x([0-9a-f]+);/giu, (...[, code]) => String.fromCodePoint(Number.parseInt(String(code), 16))).match(/[\u{3400}-\u{9FFF}\u{1F300}-\u{1FAFF}]/gu) ?? [];
@@ -86,23 +90,34 @@ export const turnOf =
     await doc.pass(ms);
   };
 
-/** A play to run. The same seed is the same play. */
+/** A play to run: who has the document open, for how many turns, and what happens in each. The same seed is the same play. */
 export interface Setting {
   seed: number;
-  people: number;
-  turn: (play: Play) => Promise<void>;
+  /** The viewer of each page. The same one twice has it open in two tabs. */
+  viewers: readonly number[];
+  turns?: number;
+  turn: (play: Play, at: number) => Promise<void>;
   alphabet?: Alphabet;
   /** What the agent writes before anyone else does. */
   start?: string;
 }
 
-/** Plays 120 turns, and lets everything arrive. */
-export const played = async ({ seed, people, turn, alphabet = WITH_EMOJI, start }: Setting): Promise<Play> => {
+/** Makes Yjs the same in every run. It cannot be when it was loaded before what makes it so. */
+const sameFrom = (seed: number): void => {
   sameYjs(seed);
+  const { clientID } = new Y.Doc();
+  sameYjs(seed);
+  if (new Y.Doc().clientID !== clientID) throw new Error("Import the play before Yjs, or it is another one in every run.");
+  sameYjs(seed);
+};
+
+/** Plays all turns, and lets everything arrive. */
+export const played = async ({ seed, viewers, turns = 120, turn, alphabet = WITH_EMOJI, start }: Setting): Promise<Play> => {
+  sameFrom(seed);
   const random = seeded(seed);
-  const play: Play = { doc: await together(people, random), random, alphabet, typed: new Set(), removed: new Set(), commits: 0 };
+  const play: Play = { doc: await together(viewers, random), random, alphabet, typed: new Set(), removed: new Set(), commits: 0 };
   if (start !== undefined) await asAgent(play.doc, docEdit(4999, { op: "insert", at: { root: true }, side: "end", content: { markdown: start } }));
-  await inTurn(Array.from({ length: 120 }), () => turn(play));
+  await inTurn([...Array.from({ length: turns }).keys()], (at) => turn(play, at));
   await play.doc.rest();
   return play;
 };
@@ -127,12 +142,16 @@ interface Faults {
   unread: string[];
   /** Whether people see different pages. */
   apart: boolean;
+  /** How many people may not write any more. */
+  readOnly: number;
+  /** What callbacks of a page threw. */
+  reported: unknown[];
 }
 
-export const NO_FAULTS: Faults = { lost: [], doubled: [], unread: [], apart: false };
+export const NO_FAULTS: Faults = { lost: [], doubled: [], unread: [], apart: false, readOnly: 0, reported: [] };
 
 export const faultsOf = async (play: Play): Promise<Faults> => {
-  const { people } = play.doc;
+  const { people, reported } = play.doc;
   const kept = await storedIn(play);
   const read = new Set(typedIn(await readByAgent(play.doc)));
   return {
@@ -140,6 +159,8 @@ export const faultsOf = async (play: Play): Promise<Faults> => {
     doubled: [...people.map(textOf), kept].flatMap(doubledIn),
     unread: typedIn(kept).filter((letter) => !read.has(letter)),
     apart: new Set(people.map((person) => pageOf(person).join("\n"))).size > 1,
+    readOnly: people.filter(({ opened }) => !opened.view.editable).length,
+    reported,
   };
 };
 

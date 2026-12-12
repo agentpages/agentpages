@@ -96,18 +96,18 @@ export const connect = async (ports: ClientPorts): Promise<Client> => {
   const { capability, opensLinks } = await initialize(peer);
   const asking = { ...ports, peer, limits: capability.limits };
   const requests = createRequests(asking);
-  const live = capability.state && createState({ asking, requests, call: pageCaller(ports.report), opId: ports.opId, maxUpdateBytes: capability.state.maxUpdateBytes });
-  if (live !== undefined) session.committed = live.committed;
+  const live = createState({ asking, requests, call: pageCaller(ports.report), opId: ports.opId });
+  session.committed = live.committed;
   const frames = createFrames({ requests, peer });
   session.received = frames.received;
   session.end = () => {
     requests.close();
-    live?.close();
+    live.close();
   };
   peer.notify({ method: UI_INITIALIZED });
   return {
     capability,
-    ...(live === undefined ? {} : { state: live.state }),
+    ...(capability.state === undefined ? {} : { state: live.state }),
     ...(capability.identity === undefined ? {} : { identity: createIdentity(requests) }),
     ...(capability.files === undefined ? {} : { files: createFiles({ requests, opId: ports.opId }) }),
     ...(capability.frames === undefined ? {} : { frames: { open: (url: string) => frames.open(url) } }),

@@ -10,6 +10,7 @@ import { DocKind } from '@agentpages/protocol';
 import { DocOp } from '@agentpages/protocol';
 import { DocView } from '@agentpages/protocol';
 import { ErrorName } from '@agentpages/protocol';
+import { Fragment } from 'prosemirror-model';
 import { LiveModel } from '@agentpages/protocol';
 import { MAIN } from '@agentpages/protocol';
 import { Node as Node_2 } from 'prosemirror-model';
@@ -101,6 +102,19 @@ export const csvOf: (text: string) => Csv;
 
 // @public
 export const depthOf: (node: Node_2) => number;
+
+// @public
+export interface Difference {
+    // (undocumented)
+    now: number;
+    // (undocumented)
+    start: number;
+    // (undocumented)
+    was: number;
+}
+
+// @public
+export const differenceOf: (was: Fragment, now: Fragment) => Difference | null;
 
 // @public
 export type DocSchema = Schema<BlockName | TablePart | AtomName | "doc" | "text", MarkName>;
@@ -337,7 +351,7 @@ export const spansOf: (yjs: Y.Doc) => Y.Map<unknown>;
 export const startOf: (nodes: readonly Node_2[]) => number;
 
 // @public
-export const stepsWritten: (text: Y.Text, edits: readonly Transform[]) => boolean;
+export const stepsWritten: (text: Y.Text, input: [readonly Transform[], Writing]) => boolean;
 
 // @public
 export const SVG_ATTRIBUTES: readonly string[];
@@ -377,6 +391,14 @@ export const withLines: (grid: Grid, lines: Lines) => Grid;
 
 // @public
 export const withoutLines: (grid: Grid, lines: Lines) => Grid;
+
+// @public
+export interface Writing {
+    // (undocumented)
+    most: number;
+    // (undocumented)
+    origin?: unknown;
+}
 
 // @public
 export interface Written {

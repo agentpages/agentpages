@@ -1,15 +1,11 @@
 import type { Command } from "prosemirror-state";
-import { redo, undo } from "../live/undo.js";
 import { align, duplicate, move } from "./arrange.js";
 import { commandOf } from "./edits.js";
 import { toggleKind } from "./kinds.js";
 import { toggleHighlight, toggleWords } from "./styles.js";
 
-/** The keys that undo, style words, make blocks of a kind, and move them. */
+/** The keys that style words, make blocks of a kind, and move them. */
 export const SHORTCUTS: Record<string, Command> = {
-  "Mod-z": undo,
-  "Mod-y": redo,
-  "Shift-Mod-z": redo,
   "Mod-b": toggleWords("bold"),
   "Mod-i": toggleWords("italic"),
   "Mod-u": toggleWords("underline"),

@@ -170,6 +170,12 @@ test("[ERR-3] the message of a commit that the type of its page does not allow n
   ]);
 });
 
+test("[ERR-3] the message of a type with a schema that is not one names the collection and its schema", async () => {
+  const answer = await call(world(), ["types_publish", { ...declaring("deck", 1), collections: { tasks: { schema: { type: "text" } } } }]);
+
+  expect(failureOf(answer)).toMatchObject({ error: "InvalidParams", message: expect.stringMatching(/^collections\.tasks\.schema\b/u) as unknown });
+});
+
 test("[ERR-3] an issue of the schema compiler that names no place is about the data as a whole", async () => {
   const target = world({ ports: { compiler: { compile: () => ({ check: () => [{ message: "is not wanted" }] }) } } });
   await callEach(target, TITLED);

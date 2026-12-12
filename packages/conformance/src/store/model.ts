@@ -1,6 +1,6 @@
 import type { Actor, Change, Commit, Document } from "@agentpages/protocol";
 import type { Driver } from "../contract.js";
-import { actingAs, agent, type Cases, type Check, having, inTurn, LINK_WRITE, met, page, pageId, PUBLISH, SET_ACCESS, sharing, tick, timeOf, type, TYPE_PUBLISH, typed, viewer } from "./kit.js";
+import { actingAs, agent, type Cases, type Check, inTurn, LINK_WRITE, met, page, pageId, PUBLISH, SET_ACCESS, sharing, tick, timeOf, viewer } from "./kit.js";
 import { BOBS_OWN, type Caller, CAROLS_OWN, COLLECTIONS, type CommitRequest, everyRun, IDS, keyOf, type LogName, OWNER, RUNS, type Seat, type Step, STEPS } from "./runs.js";
 import { AGENT, COMMIT, COMMITS, type JsonOp, ownCommit, STATE_GET, STATE_LIST, type Surface, toolsOf, viewOf } from "./surface.js";
 
@@ -190,14 +190,13 @@ const logOf = (first: Commit): Log => {
 };
 
 /**
- * Page `n` of agent 1, of a type with tasks and notes, which viewers 2 and 3 hold a link to that lets them write.
+ * Page `n` of agent 1, which viewers 2 and 3 hold a link to that lets them write.
  * Each viewer has made one commit in their own scope, which says who the Store takes them for, and the model starts
  * from those two commits.
  */
 const staged = async (driver: Driver, n: number): Promise<Stage> => {
   const alice = actingAs(driver, agent(1));
-  await alice.ok(TYPE_PUBLISH, having(type(n, 0), ["collections", { tasks: { schema: {} }, notes: { schema: {} } }]));
-  await alice.ok(PUBLISH, having(page(n, 0), ["content", typed(n, 1)]));
+  await alice.ok(PUBLISH, page(n, 0));
   const { url } = await alice.ok(SET_ACCESS, sharing(n, LINK_WRITE));
   const [bob, carol] = [viewer(2, url), viewer(3, url)];
   const [bobs, carols] = [await ownCommit(driver, bob), await ownCommit(driver, carol)];

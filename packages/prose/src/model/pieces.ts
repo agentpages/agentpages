@@ -1,6 +1,5 @@
 import type { Node } from "prosemirror-model";
-import * as Y from "yjs";
-import { entriesOf, hasMarker, insertWords, nameOf, type Run, sizeOf, typeIn } from "./flat.js";
+import { hasMarker, nameOf, type Run, sizeOf, typeIn } from "./flat.js";
 
 /**
  * What one marker of a text is of: a block with its letters, or a table, a row, a cell or the end of a table, without
@@ -66,22 +65,3 @@ export const lengthOf = ({ node }: Piece): number => (node.isTextblock ? sizeOf(
 
 /** How many places of the text some pieces take. */
 export const lengthOfAll = (pieces: readonly Piece[]): number => pieces.reduce((sum, piece) => sum + lengthOf(piece), 0);
-
-/** Writes a piece into a text at a place, its letters and its marker. */
-const insertPiece = (text: Y.Text, [at, { node }]: [number, Piece]): void => {
-  const place = node.isTextblock ? node.children.reduce((before, words) => insertWords(text, [before, words]), at) : at;
-  if (hasMarker(node)) text.insertEmbed(place, new Y.Map(entriesOf(node)));
-};
-
-/** Writes pieces into a text at a place. */
-export const insertPieces = (text: Y.Text, [at, pieces]: [number, readonly Piece[]]): void => {
-  pieces.reduce((place, piece) => {
-    insertPiece(text, [place, piece]);
-    return place + lengthOf(piece);
-  }, at);
-};
-
-/** Writes blocks into a text at a place. */
-export const insertBlocks = (text: Y.Text, [at, nodes]: [number, readonly Node[]]): void => {
-  insertPieces(text, [at, piecesOf(nodes)]);
-};

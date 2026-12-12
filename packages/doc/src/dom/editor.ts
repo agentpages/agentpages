@@ -16,13 +16,13 @@ export interface DocEditor extends Pick<DocSession, "close" | "flush"> {
 }
 
 /** Fills an element with the editor of a page's document, and with what there is to say about it. */
-export const mountDocEditor = (element: Element, { state, timers, access, ...behavior }: EditorPorts): DocEditor => {
-  const session = createDocSession({ state, timers, access });
+export const mountDocEditor = (element: Element, { state, timers, access, maxUpdateBytes, ...behavior }: EditorPorts): DocEditor => {
+  const session = createDocSession({ state, timers, access, maxUpdateBytes });
   const view = new EditorView(element, { ...PROPS, state: blank() });
   const { line, look } = addFrame(element, { editor: view.dom, timers });
   holdWhileComposing(view.dom, { session, timers });
   watchLeaving(session);
-  session.watch(createShow({ ...behavior, view, line, look }));
+  session.watch(createShow({ ...behavior, view, line, look, most: maxUpdateBytes }));
   return {
     view,
     flush: () => {

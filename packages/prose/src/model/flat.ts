@@ -209,13 +209,8 @@ const NO_MARKS: Record<string, null> = Object.fromEntries(Object.keys(schema.mar
 /** The attributes of Yjs that are some marks, and no others. A span is no attribute. */
 export const attributesOf = (marks: readonly Mark[]): Record<string, Attrs | null> => ({ ...NO_MARKS, ...Object.fromEntries(marks.filter(({ type }) => isFormat(type.name)).map(({ type, attrs }) => [type.name, attrs])) });
 
-/** Writes letters or an atom into a text at a place, and returns the place after them. */
-export const insertWords = (text: Y.Text, [at, words]: [number, Node]): number => {
-  const { text: letters, marks, type, attrs, nodeSize } = words;
-  if (letters === undefined) text.insertEmbed(at, { [KIND]: type.name, ...attrs }, attributesOf(marks));
-  else text.insert(at, letters, attributesOf(marks));
-  return at + nodeSize;
-};
+/** What an embed holds that is an atom. */
+export const embedOf = ({ type, attrs }: Node): Attrs => ({ [KIND]: type.name, ...attrs });
 
 /** The marker at a place of the text. */
 export const markerAt = (text: Y.Text, at: number): Y.Map<unknown> => {

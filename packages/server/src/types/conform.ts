@@ -71,7 +71,7 @@ export const liveModels = async (tx: Reader, page: Page): Promise<ReadonlyMap<st
  * leaves it out. Only the schemas of the collections that the puts name are compiled.
  */
 export const misfit = async (tx: Reader, { page, scope, ops, checks }: Fitting): Promise<Typed> => {
-  if (scope === "viewer") return untyped(ops);
+  if (scope !== "page") return untyped(ops);
   const content = await currentContent(tx, page);
   if (content.kind !== "type") return untyped(ops);
   const [named, every] = await tx.getMany([typeVersionKey(content), declaredKey(content.typeId)]);

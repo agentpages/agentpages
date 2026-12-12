@@ -13,8 +13,6 @@ export interface StatePorts {
   requests: Requests;
   call: CallPage;
   opId: () => string;
-  /** The largest update that the Store takes. */
-  maxUpdateBytes: number;
 }
 
 export interface LiveState {
@@ -51,7 +49,7 @@ const owned = (opId: () => string): Owned => {
   };
 };
 
-export const createState = ({ asking, requests, call, opId, maxUpdateBytes }: StatePorts): LiveState => {
+export const createState = ({ asking, requests, call, opId }: StatePorts): LiveState => {
   const [follows, own, live] = [new Map<Follow, FollowedState["to"]>(), owned(opId), { open: true }];
   const committed = ({ scope, commit }: Committed): void => {
     [...follows.keys()].filter((one) => one.following.scope === scope).forEach((one) => {
@@ -75,7 +73,7 @@ export const createState = ({ asking, requests, call, opId, maxUpdateBytes }: St
       commit,
       watchUnsent: queue.watch,
       follow: (following, to) => begin(listing(following, to)),
-      live: (document) => liveOf(document, { requests, commit, begin, maxUpdateBytes }),
+      live: (document) => liveOf(document, { requests, commit, begin }),
     },
     committed,
     close: () => {

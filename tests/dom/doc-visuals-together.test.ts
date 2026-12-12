@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { faultsOf, HAN, NO_FAULTS, type Play, played, seedsOf, turnOf } from "../support/play.ts";
+import { faultsOf, NO_FAULTS, type Play, played, seedsOf, turnOf } from "../support/play.ts";
 import { drawAsAgent, shownIn, STORED, VISUAL_ACTS } from "../support/visual-acts.ts";
 import { removeBlocks, RICH_ACTS, shapeAsAgent } from "../support/rich-acts.ts";
 import { actAsAgent, deleteDoc, restoreDoc } from "../support/play-agent.ts";
@@ -19,7 +19,7 @@ const documentsIn = ({ doc: { people } }: Play): number => new Set(people.map(({
 const placedIn = ({ doc: { people } }: Play): unknown[] => people.slice(0, 1).flatMap((person) => shownIn(person, "picture")).filter((file) => file !== STORED);
 
 test("[PROSE-50] [PROSE-55] these plays end with pictures that people placed, and with pages in frames", async () => {
-  const plays = await inTurn([11, 12, 13], (seed) => played({ seed, people: 3, turn, alphabet: HAN }));
+  const plays = await inTurn([11, 12, 13], (seed) => played({ seed, viewers: [0, 1, 2], turn }));
   const embeds = plays.flatMap(({ doc: { people } }) => people.flatMap((person) => shownIn(person, "embed")));
 
   expect(plays.flatMap(placedIn)).not.toStrictEqual([]);
@@ -27,7 +27,7 @@ test("[PROSE-50] [PROSE-55] these plays end with pictures that people placed, an
 });
 
 test.each(seedsOf(Array.from({ length: 20 }, (_each, seed) => seed * 32_452_843 + 11)))("[PROSE-33] [PROSE-50] [PROSE-55] three people who place, set, move and remove pictures, pages and visuals while an agent writes and sets them, lose and double no letter and see the same (play %i)", async (seed) => {
-  const play = await played({ seed, people: 3, turn, alphabet: HAN });
+  const play = await played({ seed, viewers: [0, 1, 2], turn });
 
   expect(await faultsOf(play)).toStrictEqual(NO_FAULTS);
   expect(placedIn(play)).toHaveLength(new Set(placedIn(play)).size);

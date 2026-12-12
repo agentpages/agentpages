@@ -1,10 +1,11 @@
-import { proseModel } from "@agentpages/prose";
+import { blocksIn, proseModel, schema, stepsWritten, TEXT } from "@agentpages/prose";
 import type { DocOp } from "@agentpages/protocol";
+import { Transform } from "prosemirror-transform";
 import { describe, expect, test } from "vitest";
 import { seeded } from "./support/doc-company.ts";
 import { seedsOf } from "./support/play.ts";
 import { matching } from "./support/prose.ts";
-import { byEditor, clientIn, doneBy, type Kept, markerOf, mergedInto, readText, save, worked, writtenAs } from "./support/prose-live.ts";
+import { byEditor, clientIn, docFrom, doneBy, kept, type Kept, markerOf, mergedInto, readText, save, worked, writtenAs } from "./support/prose-live.ts";
 
 type Random = () => number;
 
@@ -71,8 +72,8 @@ const run = (seed: number): { lost: string[]; doubled: string[]; text: string } 
   for (const update of sent.flat()) save(store, worked(proseModel.merge(store, update)));
   const text = readText(store);
   const words = wordsIn(text);
-  const kept = [...new Set([...first, ...second])].filter((word) => /^[pq]/u.test(word) || (first.has(word) && second.has(word)));
-  return { lost: kept.filter((word) => !words.includes(word)), doubled: words.filter((word, at) => words.indexOf(word) !== at), text };
+  const stay = [...new Set([...first, ...second])].filter((word) => /^[pq]/u.test(word) || (first.has(word) && second.has(word)));
+  return { lost: stay.filter((word) => !words.includes(word)), doubled: words.filter((word, at) => words.indexOf(word) !== at), text };
 };
 
 const widthsOf = (text: string): Set<number> =>
@@ -191,4 +192,38 @@ describe("markers of tables, which editors write in any order", () => {
   test("[PROSE-25] two cells of one column in a row are one, and one whose column is empty gets a column", () => {
     expect(withMarkers(TABLE, row("r1"), cell("c1"), bullet("b1"), cell("c1"), bullet("b2"), cell(""), END)).toBe("before\n| - <br>-  |  |\n|---|---|");
   });
+});
+
+/** The updates that an editor whose Store takes few bytes makes of a change to a document. */
+const updatesOf = (document: Kept, change: (edit: Transform) => void): Uint8Array[] => {
+  const yjs = docFrom(proseModel.state(document));
+  const text = yjs.getText(TEXT);
+  const edit = new Transform(schema.node("doc", null, blocksIn(text)));
+  const updates: Uint8Array[] = [];
+  yjs.on("update", (update: Uint8Array) => { updates.push(update); });
+  change(edit);
+  stepsWritten(text, [[edit], { most: 400 }]);
+  return updates;
+};
+
+const rowsAdded = (edit: Transform): void => {
+  const before = edit.doc.child(0);
+  const rows = Array.from({ length: 5 }, (_each, at) => {
+    const second = before.child(1);
+    return second.type.create({ id: `added${at}` }, second.children.map(({ type, attrs }) => type.create(attrs, schema.node("textblock", { id: `${String(attrs.column)}${at}` }, schema.text(`n${at}`)))));
+  });
+  edit.insert(before.nodeSize - 1, rows);
+};
+
+const tableAdded = (edit: Transform): void => {
+  edit.insert(edit.doc.content.size, blocksIn(docFrom(proseModel.state(writtenAs(START))).getText(TEXT)));
+};
+
+test.each([
+  { name: "rows are added to a table", change: rowsAdded, document: writtenAs(START) },
+  { name: "a table is added", change: tableAdded, document: kept() },
+])("[PROSE-27] [PROSE-25] when $name by one edit that is more than the Store takes, no update leaves a part that the Store removes", ({ change, document }) => {
+  const notices = updatesOf(document, change).map((update) => mergedInto(document, update)?.notices);
+  expect(new Set(notices.flat())).toStrictEqual(new Set());
+  expect(blocksIn(docFrom(proseModel.state(document)).getText(TEXT)).filter(({ type }) => type.name === "table")).toHaveLength(1);
 });

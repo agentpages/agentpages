@@ -37,7 +37,7 @@ const updatesOf = (named: Named, to: LiveFollower): FollowedState => ({
     const listed = await requests.ask({ method: "agentpages/state/list", params: { scope: "page", collection: named.collection, limit: 1 } });
     if (!listed.ok) return listed;
     return mapped(await get(requests, named), (got) => ({
-      lists: [{ seq: listed.value.seq, documents: got.document === null ? [] : [got.document] }],
+      lists: [{ seq: listed.value.seq, documents: [got.document].filter((document) => document !== null) }],
       reset: () => {
         to.reset(stateIn(got));
       },
@@ -49,11 +49,9 @@ export interface LivePorts {
   requests: Requests;
   commit: State["commit"];
   begin: (followed: FollowedState) => Cancel;
-  maxUpdateBytes: number;
 }
 
-export const liveOf = (named: Named, { requests, commit, begin, maxUpdateBytes }: LivePorts): LiveHandle => ({
-  maxUpdateBytes,
+export const liveOf = (named: Named, { requests, commit, begin }: LivePorts): LiveHandle => ({
   follow: (to) => begin(updatesOf(named, to)),
   merge: (update) => commit({ scope: "page", ops: [{ op: "merge", ...named, update: toBase64(update) }] }),
   history: (paging) => requests.ask({ method: "agentpages/state/history", params: { scope: "page", ...named, ...paging } }),
