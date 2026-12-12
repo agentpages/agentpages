@@ -200,7 +200,7 @@ export const copied = (editor: Editor, kind = "text/html"): string => {
 };
 
 /** What the person is told. */
-export const told = ({ element }: Editor): string | null | undefined => element.querySelector("[role=status]")?.textContent;
+export const told = ({ element }: Pick<Editor, "element">): string | null | undefined => element.querySelector("[role=status]")?.textContent;
 
 /** The Store takes the last save. */
 export const answered = async ({ sent }: Editor): Promise<void> => {

@@ -70,7 +70,7 @@ const changed = async (live: Live, [op, { held, document }]: [Changing, FoundLiv
   const { deps, scope, tx } = live;
   const model = modelOf(deps, held.model);
   if (op.op === "merge") return merged(live, { model, document, op });
-  if (op.op === "edit") return edited(model.edit(document, op.edit));
+  if (op.op === "edit") return edited(model.edit(document, { edit: op.edit, maxUpdateBytes: live.limits.maxUpdateBytes }));
   if (op.op === "delete") return silent(model.restore(document, []));
   const earlier = await foundAt(tx, { scope, named: op, revision: op.revision });
   return earlier.ok ? silent(model.restore(document, earlier.value.document.parts)) : earlier;

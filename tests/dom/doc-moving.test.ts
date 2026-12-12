@@ -31,7 +31,7 @@ const typeAt = (opened: Opened, words: string): void => {
 
 /** Two people at a document with some lines, and an agent who edits it. */
 const three = async (markdown: string): Promise<{ one: Opened; two: Opened; rest: () => Promise<void>; pass: (ms: number) => Promise<void>; agent: (op: object) => Promise<string> }> => {
-  const doc = await together([0, 1], seeded(5));
+  const doc = await together({ viewers: [0, 1], random: seeded(5) });
   const [one, two] = doc.people;
   if (one === undefined || two === undefined) throw new Error("Nobody opened the document.");
   let edits = 300;

@@ -1,4 +1,5 @@
 import type { Mark, Node } from "prosemirror-model";
+import type * as Y from "yjs";
 import { hasMarker, nameOf } from "./flat.js";
 import { lettersIn } from "./letters.js";
 import { type Piece, piecesOf } from "./pieces.js";
@@ -7,7 +8,10 @@ import { type Piece, piecesOf } from "./pieces.js";
 type Letter = string | Node;
 
 /** One place of the text: a marker, or a letter or an atom with its marks. */
-export type Token = { node: Node } | { letter: Letter; marks: readonly Mark[] };
+export type Token = ({ node: Node } | { letter: Letter; marks: readonly Mark[] }) & {
+  /** The first place of the same letter or marker that this one is written again for. */
+  again?: Y.ID | undefined;
+};
 
 /** How many places of the text a letter or an atom takes. */
 export const widthOf = (letter: Letter): number => (typeof letter === "string" ? letter.length : 1);

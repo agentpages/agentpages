@@ -1,12 +1,11 @@
-import type { Node } from "prosemirror-model";
 import type * as Y from "yjs";
 import { trimmed } from "../letters.js";
-import type { Moves } from "../moves.js";
-import { type Piece, piecesOf } from "../pieces.js";
-import { isOfTable, tokensIn } from "../tokens.js";
-import { inserted } from "../writes.js";
-import { asWhole, BARE, bytesIn, type TextWrite } from "../writing.js";
-import { piecesWrites } from "../written.js";
+import type { Piece } from "../pieces.js";
+import { isOfTable } from "../tokens.js";
+import { asWhole, bytesIn, type TextWrite } from "../writing.js";
+import { type PieceChange, piecesWrites } from "../written.js";
+import { columnWrites } from "./columns.js";
+import { isByRows } from "./rows.js";
 
 const isSamePiece = (one: Piece | undefined, other: Piece | undefined): boolean =>
   one !== undefined && other !== undefined && one.key === other.key && one.node.eq(other.node);
@@ -23,17 +22,20 @@ const changesTable = ([was, now]: [readonly Piece[], readonly Piece[]]): boolean
   return was.some(({ key }) => tables.has(key)) && differing(was, now).some(({ node }) => isOfTable(node));
 };
 
-/** Blocks that begin at a place of a text, and those that they are to be. */
-interface Change {
-  at: number;
-  blocks: [was: readonly Node[], now: readonly Node[]];
-  moves: Moves;
+/** Pieces of a text and those that they are to be, and the most bytes that one change is to take. */
+export interface TableChange extends PieceChange {
+  most: number;
 }
 
-/** What makes the table among some blocks another one, as one, or null when none has other parts than it had. */
-export const tableWrites = (text: Y.Text, { at, blocks: [before, after], moves }: Change): Iterable<TextWrite> | null => {
-  const [was, now] = [piecesOf(before), piecesOf(after)];
-  if (!changesTable([was, now])) return null;
-  const bytes = BARE * tokensIn(was).length + bytesIn(inserted(text, [at, tokensIn(now)]));
-  return asWhole([piecesWrites(text, { at, was, now, moves }), bytes]);
+/**
+ * What makes the table among some blocks another one, or null when none has other parts than it had. A table is whole
+ * after each change: what comes or goes by rows is one change for each, and anything else that is too large for one goes
+ * column by column where that can be.
+ */
+export const tableWrites = (text: Y.Text, change: TableChange): TextWrite[] | null => {
+  const sides: [readonly Piece[], readonly Piece[]] = [change.was, change.now];
+  if (!changesTable(sides)) return null;
+  const writes = piecesWrites(text, change);
+  if (isByRows(sides)) return writes;
+  return (bytesIn(writes) > change.most ? columnWrites(text, change) : null) ?? asWhole(writes);
 };

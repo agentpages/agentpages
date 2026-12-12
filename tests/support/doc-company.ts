@@ -5,7 +5,7 @@ import { onTestFinished } from "vitest";
 import { SCRIPTS_ORIGIN } from "./bridge.ts";
 import { docEdit, docRead } from "./documents.ts";
 import { isObject } from "./json.ts";
-import { type LiveDoc, liveDoc, type Person } from "./live-doc.ts";
+import { type Company, type LiveDoc, liveDoc, type Person } from "./live-doc.ts";
 import type { Random } from "./random.ts";
 import { call } from "./store.ts";
 
@@ -19,22 +19,18 @@ Object.assign(globalThis, { Uint8Array: BYTES });
 
 export type Typist = Person<DocEditor & { element: HTMLElement }>;
 
-/** How the host of a person opens pages in frames, and what the person may do to the document. */
-interface Hosted {
-  opening?: Serving["open"];
+/** How the host of a person opens pages in frames, what its Store takes, and what the person may do to the document. */
+interface Hosted extends Pick<Company<unknown>, "opening" | "maxUpdateBytes"> {
   access?: Serving["access"];
 }
 
-interface Desk extends Hosted {
-  random: Random;
+interface Desk extends Hosted, Omit<Company<unknown>, "open"> {
   storing: boolean;
 }
 
-const company = (viewers: readonly number[], { random, storing, opening, access = "write" }: Desk): Promise<LiveDoc<Typist["opened"]>> =>
+const company = ({ storing, access = "write", ...hosts }: Desk): Promise<LiveDoc<Typist["opened"]>> =>
   liveDoc({
-    viewers,
-    random,
-    ...(opening === undefined ? {} : { opening }),
+    ...hosts,
     open: ({ files, ...tools }) => {
       const element = document.createElement("main");
       document.body.append(element);
@@ -48,11 +44,11 @@ const company = (viewers: readonly number[], { random, storing, opening, access 
   });
 
 /** A document that some people have open in their editors, with a host and a Store behind it. */
-export const together = (viewers: readonly number[], random: Random): Promise<LiveDoc<Typist["opened"]>> => company(viewers, { random, storing: false });
+export const together = (hosts: Omit<Company<unknown>, "open">): Promise<LiveDoc<Typist["opened"]>> => company({ ...hosts, storing: false });
 
 /** A document that one person has open in an editor that can store files of the page, and show the pages its host opens. */
 export const aloneStoring = (random: Random, hosted: Hosted = {}): Promise<LiveDoc<Typist["opened"]>> =>
-  company([0], { random, storing: true, ...hosted });
+  company({ viewers: [0], random, storing: true, ...hosted });
 
 /** What the Store answers to an agent of the owner, as text. */
 export const asAgent = async ({ target }: Pick<LiveDoc<unknown>, "target">, request: [string, Record<string, unknown>]): Promise<string> => {

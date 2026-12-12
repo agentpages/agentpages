@@ -125,9 +125,26 @@ const runsOf = (copies: readonly Rewritten[]): Again[] =>
       return runs;
     }, []);
 
+const entryOf = (yjs: Y.Doc, { by, copy, length, client, clock }: Again): YjsWrite =>
+  entryWritten(againOf(yjs), [keyOf(Y.createID(by, copy)), `${String(length)}.${String(client)}.${String(clock)}`]);
+
+/** The first letter, atom or marker that a document has written since a clock of its own. */
+const firstSince = (yjs: Y.Doc, clock: number): Y.ID => {
+  let item = Y.getItem(yjs.store, Y.createID(yjs.clientID, clock));
+  while (item instanceof Y.Item && !item.countable) item = Y.getItem(yjs.store, Y.createID(yjs.clientID, item.id.clock + item.length));
+  return item.id;
+};
+
+/** Writes letters, and says at once which they are written again for. */
+export const writtenAgain = (yjs: Y.Doc, [write, { length, original }]: [() => void, { length: number; original: Y.ID }]): void => {
+  const since = Y.getState(yjs.store, yjs.clientID);
+  write();
+  entryOf(yjs, { by: yjs.clientID, copy: firstSince(yjs, since).clock, length, client: original.client, clock: original.clock }).act();
+};
+
 /** What says of letters written again in place of which they are. What is said of a letter stays said. */
 export const sayAgain = (yjs: Y.Doc, copies: readonly Rewritten[]): YjsWrite[] => {
   const isSaid = isWithin(entriesIn(yjs).map(({ by, copy, length }) => ({ client: by, from: copy, to: copy + length })));
   const unsaid = copies.filter(({ now, was }) => !isSaid(now) && !isSame(now, was));
-  return runsOf(unsaid).map(({ by, copy, length, client, clock }) => entryWritten(againOf(yjs), [keyOf(Y.createID(by, copy)), `${String(length)}.${String(client)}.${String(clock)}`]));
+  return runsOf(unsaid).map((again) => entryOf(yjs, again));
 };

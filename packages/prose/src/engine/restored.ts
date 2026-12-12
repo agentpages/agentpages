@@ -2,7 +2,7 @@ import type { Node } from "prosemirror-model";
 import * as Y from "yjs";
 import { type Rewritten, lettersIn, sayAgain } from "../model/again.js";
 import { spansWritten } from "../model/cover.js";
-import { noMoves } from "../model/moves.js";
+import { noMoves } from "../model/held.js";
 import { allWritten, AT_ONCE } from "../model/writing.js";
 import { documentIn, textOf } from "./fold.js";
 import { written } from "./write.js";

@@ -1,20 +1,41 @@
 import { keyOf, type Rewritten } from "./again.js";
+import type * as Y from "yjs";
 import { trimmed } from "./letters.js";
-import type { HeldPiece, Moves } from "./moves.js";
+import type { HeldPiece, Moves } from "./held.js";
+import type { Piece } from "./pieces.js";
 import { byKey } from "./ranges.js";
-import { isSame, sizeIn, type Token, tokensIn } from "./tokens.js";
+import { isSame, sizeIn, sizeOf, type Token, tokensIn } from "./tokens.js";
 
-/** The places of a piece that are in its copy: those at its start and at its end that read the same. */
-const pairsOf = (was: HeldPiece, now: HeldPiece): Rewritten[] => {
-  const tokens: [Token[], Token[]] = [tokensIn([was.piece]), tokensIn([now.piece])];
+/** The places of a piece that those of its copy are: those at its start and at its end that read the same. */
+const originalsOf = (was: HeldPiece, now: Piece): (Y.ID | undefined)[] => {
+  const tokens: [Token[], Token[]] = [tokensIn([was.piece]), tokensIn([now])];
   const differs = trimmed(tokens, isSame)({ was: 0, gone: tokens[0].length, now: 0, come: tokens[1].length });
-  const [start, end] = [sizeIn(tokens[0].slice(0, differs.was)), sizeIn(tokens[0].slice(differs.was + differs.gone))];
-  const shift = now.ids.length - was.ids.length;
-  return was.ids.flatMap((id, at): Rewritten[] => {
-    const copy = now.ids[at < start ? at : at + shift];
-    return copy !== undefined && (at < start || at >= was.ids.length - end) ? [{ now: copy, was: id }] : [];
+  const [start, end] = [sizeIn(tokens[1].slice(0, differs.now)), sizeIn(tokens[1].slice(differs.now + differs.come))];
+  const size = sizeIn(tokens[1]);
+  return Array.from({ length: size }, (_, at) => (at < start ? was.ids[at] : at < size - end ? undefined : was.ids[at + was.ids.length - size]));
+};
+
+const pairsOf = (was: HeldPiece, now: HeldPiece): Rewritten[] => {
+  const originals = originalsOf(was, now.piece);
+  return now.ids.flatMap((id, at): Rewritten[] => {
+    const original = originals[at];
+    return original === undefined ? [] : [{ now: id, was: original }];
   });
 };
+
+/** The places of pieces that come into a text, each with the one that it is written again for. */
+export const againIn = (pieces: readonly Piece[], { before }: Moves): Token[] =>
+  pieces.flatMap((piece) => {
+    const [tokens, was] = [tokensIn([piece]), before?.get(piece.key)];
+    if (was === undefined) return tokens;
+    const originals = originalsOf(was, piece);
+    let at = 0;
+    for (const token of tokens) {
+      token.again = originals[at];
+      at += sizeOf(token);
+    }
+    return tokens;
+  });
 
 /** The marker that a piece ends with, or is. It stays when letters of the piece change. */
 const markOf = ({ ids }: HeldPiece): string => ids.slice(-1).map(keyOf).join("");

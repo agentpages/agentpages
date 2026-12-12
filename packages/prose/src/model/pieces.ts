@@ -65,3 +65,6 @@ export const lengthOf = ({ node }: Piece): number => (node.isTextblock ? sizeOf(
 
 /** How many places of the text some pieces take. */
 export const lengthOfAll = (pieces: readonly Piece[]): number => pieces.reduce((sum, piece) => sum + lengthOf(piece), 0);
+
+/** What all of some pieces are found by. */
+export const keySetOf = (pieces: readonly Piece[]): Set<string> => new Set(pieces.map(({ key }) => key));

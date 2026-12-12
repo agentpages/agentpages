@@ -25,7 +25,7 @@ interface Pair {
 
 /** Two people at a document in which the first one wrote some words, and made one of them a link. */
 const pair = async (seed: number): Promise<Pair> => {
-  const doc = await together([0, 1], seeded(seed));
+  const doc = await together({ viewers: [0, 1], random: seeded(seed) });
   const [one, other] = doc.people.map(({ opened }) => opened);
   if (one === undefined || other === undefined) throw new Error("Nobody opened the document.");
   one.view.dispatch(one.view.state.tr.insertText("one two three", 1));

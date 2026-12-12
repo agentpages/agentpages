@@ -1,0 +1,25 @@
+import { TextSelection } from "prosemirror-state";
+import type { Editor } from "./doc-editor.ts";
+
+/** Where some words are. */
+export const posOf = ({ view }: Editor, words: string): number => {
+  let found = -1;
+  view.state.doc.descendants((node, pos) => {
+    if (found === -1 && node.isText && node.text?.includes(words) === true) found = pos + node.text.indexOf(words);
+  });
+  return found;
+};
+
+/** Puts the caret after some words. */
+export const caretAfter = (editor: Editor, words: string): void => {
+  const pos = posOf(editor, words) + words.length;
+  editor.view.dispatch(editor.view.state.tr.setSelection(TextSelection.create(editor.view.state.doc, pos)));
+};
+
+/** Presses a button that is there to be seen. */
+export const click = ({ element }: Editor, name: string): void => {
+  const found = [...element.ownerDocument.querySelectorAll("button")].find((button) => button.getAttribute("aria-label") === name && button.closest("[hidden]") === null);
+  if (found === undefined) throw new Error(`There is no button "${name}".`);
+  found.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+  found.click();
+};

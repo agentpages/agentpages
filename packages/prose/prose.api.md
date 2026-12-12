@@ -56,6 +56,9 @@ export const blocksOf: (doc: Node_2) => Block[];
 export { BODY }
 
 // @public
+export const canWrite: (text: Y.Text, input: [readonly Transform[], number]) => boolean;
+
+// @public
 export interface Chart {
     // (undocumented)
     header: string[];
@@ -94,6 +97,11 @@ export interface ChartSpec {
 
 // @public
 export const COLUMN_WIDTHS: readonly [40, 1200];
+
+// Warning: (ae-forgotten-export) The symbol "Random" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const complete: (edit: Transform, random: Random) => void;
 
 // Warning: (ae-forgotten-export) The symbol "Csv" needs to be exported by the entry point index.d.ts
 //
@@ -155,8 +163,6 @@ export const escaped: (text: string) => string;
 // @public
 export const FILE = "file:";
 
-// Warning: (ae-forgotten-export) The symbol "Random" needs to be exported by the entry point index.d.ts
-//
 // @public
 export const freshId: (taken: ReadonlySet<unknown>, random: Random) => string;
 
@@ -202,6 +208,9 @@ export const isItem: (node: Node_2) => boolean;
 
 // @public (undocumented)
 export const isKind: (node: Node_2, ...kinds: Kind[]) => boolean;
+
+// @public
+export const isTyping: (input: Transform) => boolean;
 
 // @public (undocumented)
 export const isVisual: (language: unknown) => language is VisualLanguage;
@@ -261,9 +270,6 @@ export const merged: (grid: Grid, area: Area) => Grid;
 export const MOST_CELLS = 1e4;
 
 // @public
-export const namedCells: (edit: Transform, random: Random) => void;
-
-// @public
 export const PAGE_LINK: RegExp;
 
 // @public
@@ -300,7 +306,7 @@ export type ReadResult = {
 };
 
 // @public
-export type RefusalCode = "guard_mismatch" | "find_none" | "block_gone" | "guard_missing" | "find_repeats" | "not_inline" | "blocks_apart" | "overlap" | "wrong_target" | "bad_link" | "cell_none" | "visual_invalid";
+export type RefusalCode = "guard_mismatch" | "find_none" | "block_gone" | "guard_missing" | "find_repeats" | "not_inline" | "blocks_apart" | "overlap" | "wrong_target" | "bad_link" | "cell_none" | "visual_invalid" | "row_too_large";
 
 // @public
 export const repairIds: (edit: Transform, random: Random) => void;
@@ -385,6 +391,9 @@ export const visualErrors: (language: VisualLanguage, source: string) => string[
 
 // @public (undocumented)
 export type VisualLanguage = (typeof VISUAL_LANGUAGES)[number];
+
+// @public
+export const weightOf: (transaction: Y.Transaction) => number;
 
 // @public
 export const withLines: (grid: Grid, lines: Lines) => Grid;

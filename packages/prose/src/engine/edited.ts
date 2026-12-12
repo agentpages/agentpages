@@ -2,7 +2,8 @@ import type { Node } from "prosemirror-model";
 import { ReplaceStep, type Step, type Transform } from "prosemirror-transform";
 import type * as Y from "yjs";
 import { changeSaid } from "../model/moved.js";
-import { isWhole, type Moves, noMoves, wholeWrites } from "../model/moves.js";
+import { type Moves, noMoves } from "../model/held.js";
+import { isWhole, wholeWrites } from "../model/moves.js";
 import { stepWrites } from "../model/steps.js";
 import { allWritten, AT_ONCE, type YjsWrite } from "../model/writing.js";
 import { textOf } from "./fold.js";
@@ -14,7 +15,7 @@ const isSeam = ({ from, to, slice }: ReplaceStep, doc: Node): boolean => slice.o
 /** What writes a step that says more than the documents before and after it, if it does. */
 const writesOf = (text: Y.Text, { step, was, now, moves }: { step: Step; was: Node; now: Node; moves: Moves }): Iterable<YjsWrite> | undefined => {
   if (isWhole(step, was)) return wholeWrites(text, { step, doc: was, moves });
-  return step instanceof ReplaceStep && isSeam(step, was) ? stepWrites(text, { was, now, map: step.getMap(), moves }) : undefined;
+  return step instanceof ReplaceStep && isSeam(step, was) ? stepWrites(text, { was, now, map: step.getMap(), moves, most: Infinity }) : undefined;
 };
 
 /** Writes an edit into Yjs. No letter is written again, but those of blocks that move. */

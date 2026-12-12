@@ -2,7 +2,7 @@ import { proseModel } from "@agentpages/prose";
 import { Fragment } from "prosemirror-model";
 import { expect, test, vi } from "vitest";
 import * as Y from "yjs";
-import { doneBy, editedIn, kept, type Kept, markerOf, mergedInto, readText, writtenAs } from "./support/prose-live.ts";
+import { doneBy, editedIn, kept, type Kept, markerOf, mergedInto, readText, writtenAs, MAX_UPDATE_BYTES } from "./support/prose-live.ts";
 
 const documentOf = (blocks: number): Kept => writtenAs(Array.from({ length: blocks }, (_, at) => `Paragraph ${String(at)} with **some** words.`).join("\n\n"));
 
@@ -37,7 +37,7 @@ test("[LIVE-3] a keystroke, an edit of one block and a read of a document cost a
 test("[LIVE-2] the state of a document is the same from the log, however many calls came before", () => {
   const document = documentOf(3);
   const typed = doneBy(document, (text) => { text.insert(1, "x"); });
-  proseModel.edit({ ...document, parts: [...document.parts] }, [{ op: "insert", at: { root: true }, side: "end", content: { text: "never saved" } }]);
+  proseModel.edit({ ...document, parts: [...document.parts] }, { edit: [{ op: "insert", at: { root: true }, side: "end", content: { text: "never saved" } }], maxUpdateBytes: MAX_UPDATE_BYTES });
   mergedInto(document, typed);
 
   expect(readText(document)).not.toContain("never saved");

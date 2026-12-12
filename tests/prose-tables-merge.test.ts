@@ -4,8 +4,9 @@ import { Transform } from "prosemirror-transform";
 import { describe, expect, test } from "vitest";
 import { seeded } from "./support/doc-company.ts";
 import { seedsOf } from "./support/play.ts";
+import { bullet, cell, END, partsPut, rowPart, TABLE } from "./support/table-parts.ts";
 import { matching } from "./support/prose.ts";
-import { byEditor, clientIn, docFrom, doneBy, kept, type Kept, markerOf, mergedInto, readText, save, worked, writtenAs } from "./support/prose-live.ts";
+import { byEditor, clientIn, docFrom, doneBy, editedIn, kept, type Kept, mergedInto, readText, save, worked, writtenAs, MAX_UPDATE_BYTES } from "./support/prose-live.ts";
 
 type Random = () => number;
 
@@ -56,7 +57,7 @@ const editsOf = (random: Random, { copy, name }: { copy: Kept; name: string }): 
   const count = 1 + Math.floor(random() * 3);
   for (let at = 0; at < count; at += 1) {
     const op = opFor(random, { text: readText(copy), word: `${name}${String(at)}z` });
-    const made = op === undefined ? undefined : proseModel.edit(copy, [op]);
+    const made = op === undefined ? undefined : proseModel.edit(copy, { edit: [op], maxUpdateBytes: MAX_UPDATE_BYTES });
     if (made?.ok === true) sent.push(...save(copy, made.value.change));
   }
   return sent;
@@ -98,7 +99,7 @@ const idOf = (document: Kept): string => shapeOf(readText(document)).id;
 /** What a person sends from an editor of their own, who does something to their copy of a document. */
 const editedBy = (store: Kept, { client, op }: { client: number; op: DocOp }): Uint8Array[] => {
   const copy = fork(store, `person-${String(client)}`);
-  const sent = save(copy, worked(proseModel.edit(copy, [op])).change);
+  const sent = save(copy, worked(proseModel.edit(copy, { edit: [op], maxUpdateBytes: MAX_UPDATE_BYTES })).change);
   return sent.map((update) => byEditor(update, [clientIn(copy, store), client]));
 };
 
@@ -155,42 +156,36 @@ describe("what the Store makes of tables that two people changed", () => {
 });
 
 /** What a document reads as once an editor put markers at its end. */
-const withMarkers = (...markers: Record<string, unknown>[]): string => {
+const withMarkers = (...markers: (Record<string, unknown> | string)[]): string => {
   const store = writtenAs("before");
-  mergedInto(store, doneBy(store, (text) => {
-    for (const marker of markers) text.insertEmbed(text.length, markerOf(marker));
-  }));
+  mergedInto(store, doneBy(store, (text) => { partsPut(text, markers); }));
   return readText(store).split("\n").filter((shown) => !shown.startsWith("@")).join("\n");
 };
 
-const [TABLE, END] = [{ type: "table", id: "t1" }, { type: "end" }];
-
-const row = (id: string): Record<string, unknown> => ({ type: "row", id });
-
-const cell = (column: string): Record<string, unknown> => ({ type: "cell", column });
-
-const bullet = (id: string): Record<string, unknown> => ({ type: "textblock", id, kind: "bullet" });
-
 describe("markers of tables, which editors write in any order", () => {
   test("[PROSE-27] a table is the markers of its parts, each before what it holds, up to its end", () => {
-    expect(withMarkers(TABLE, row("r1"), cell("c1"), bullet("b1"), cell("c2"), row("r2"), cell("c1"), END)).toBe("before\n| -  |  |\n|---|---|\n|  |  |");
+    expect(withMarkers(TABLE, rowPart("r1"), cell("c1"), bullet("b1"), cell("c2"), rowPart("r2"), cell("c1"), END)).toBe("before\n| -  |  |\n|---|---|\n|  |  |");
   });
 
   test.each<[string, Record<string, unknown>[]]>([
-    ["a table without an end", [TABLE, row("r1"), cell("c1")]],
+    ["a table without an end", [TABLE, rowPart("r1"), cell("c1")]],
     ["an end without a table", [END]],
-    ["a row and a cell of no table", [row("r1"), cell("c1")]],
-    ["a table without cells", [TABLE, row("r1"), END]],
+    ["a row and a cell of no table", [rowPart("r1"), cell("c1")]],
+    ["a table without cells", [TABLE, rowPart("r1"), END]],
   ])("[PROSE-25] %s is taken away", (_, markers) => {
     expect(withMarkers(...markers)).toBe("before");
   });
 
   test("[PROSE-27] what is before the first row and cell of a table goes into the first cell", () => {
-    expect(withMarkers(TABLE, bullet("b1"), row("r1"), bullet("b2"), cell("c1"), bullet("b3"), END)).toBe("before\n| - <br>- <br>-  |\n|---|");
+    expect(withMarkers(TABLE, bullet("b1"), rowPart("r1"), bullet("b2"), cell("c1"), bullet("b3"), END)).toBe("before\n| - <br>- <br>-  |\n|---|");
+  });
+
+  test("[PROSE-25] what is written in a table stays when all its rows are gone", () => {
+    expect(withMarkers(TABLE, "left", bullet("b1"), cell("c1"), bullet("b2"), END)).toContain("before\n- left\n");
   });
 
   test("[PROSE-25] two cells of one column in a row are one, and one whose column is empty gets a column", () => {
-    expect(withMarkers(TABLE, row("r1"), cell("c1"), bullet("b1"), cell("c1"), bullet("b2"), cell(""), END)).toBe("before\n| - <br>-  |  |\n|---|---|");
+    expect(withMarkers(TABLE, rowPart("r1"), cell("c1"), bullet("b1"), cell("c1"), bullet("b2"), cell(""), END)).toBe("before\n| - <br>-  |  |\n|---|---|");
   });
 });
 
@@ -222,8 +217,26 @@ const tableAdded = (edit: Transform): void => {
 test.each([
   { name: "rows are added to a table", change: rowsAdded, document: writtenAs(START) },
   { name: "a table is added", change: tableAdded, document: kept() },
-])("[PROSE-27] [PROSE-25] when $name by one edit that is more than the Store takes, no update leaves a part that the Store removes", ({ change, document }) => {
+])("[PROSE-46] [PROSE-25] when $name by one edit that is more than the Store takes, no update leaves a part that the Store removes", ({ change, document }) => {
   const notices = updatesOf(document, change).map((update) => mergedInto(document, update)?.notices);
   expect(new Set(notices.flat())).toStrictEqual(new Set());
   expect(blocksIn(docFrom(proseModel.state(document)).getText(TEXT)).filter(({ type }) => type.name === "table")).toHaveLength(1);
+});
+
+const tall = (rowspan: number): unknown[] => [{ op: "set", target: { blocks: [idOf(writtenAs(START))], row: 2, col: 1 }, rowspan }];
+
+const asked = (document: Kept, [ops, maxUpdateBytes]: [unknown[], number]): unknown => {
+  const verdict = proseModel.edit(document, { edit: ops, maxUpdateBytes });
+  return verdict.ok ? "done" : verdict.refusal.code;
+};
+
+const typed = (length: number): unknown[] => [{ op: "insert", at: { blocks: [idOf(writtenAs(START))], row: 2, col: 1 }, side: "end", content: { text: "w".repeat(length) } }];
+
+test("[PROSE-46] [PROSE-11] an agent's edit that makes a row too large for one update is refused, however large the table is", () => {
+  const large = writtenAs(START);
+  editedIn(large, ...typed(5000));
+
+  expect([asked(writtenAs(START), [typed(5000), 4000]), asked(writtenAs(START), [typed(500), 4000]), asked(writtenAs(START), [tall(3), 2000]), asked(writtenAs(START), [tall(1), 2000])]).toStrictEqual(["row_too_large", "done", "row_too_large", "done"]);
+  expect(asked(large, [[{ op: "delete", target: { find: "w" }, force: true }], 4000])).not.toBe("row_too_large");
+  expect(asked(large, [[{ op: "set", target: { blocks: [idOf(large)], row: 1 }, color: "green" }], 4000])).toBe("done");
 });

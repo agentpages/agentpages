@@ -1,7 +1,8 @@
 import { diffArrays } from "diff";
 import type * as Y from "yjs";
-import { hunksBetween } from "./letters.js";
-import { type Moves, piecesPut, piecesTaken } from "./moves.js";
+import { type Hunk, hunksBetween } from "./letters.js";
+import type { Moves } from "./held.js";
+import { piecesPut, piecesTaken } from "./moves.js";
 import { lengthOf, lengthOfAll, type Piece } from "./pieces.js";
 import { readingOf, type Token, tokensIn } from "./tokens.js";
 import { hunksWritten } from "./writes.js";
@@ -9,11 +10,18 @@ import type { TextWrite } from "./writing.js";
 
 const wordsOf = (tokens: readonly Token[]): string[] => tokens.flatMap((token) => ("letter" in token ? [readingOf(token.letter)] : []));
 
+/** The marker of a piece that comes or goes after its letters, for only one of the two has one. */
+const markerHunk = ([was, now]: [readonly Token[], readonly Token[]], [wasAt, nowAt]: [number, number]): Hunk[] => {
+  const [gone, come] = [was.length - wasAt, now.length - nowAt];
+  return gone === come ? [] : [{ was: wasAt, gone, now: nowAt, come }];
+};
+
 /** What makes a piece that begins at a place of the text another one: of its letters and atoms, all that both have stay. */
 const pieceWrites = (text: Y.Text, [at, before, after]: [number, Piece, Piece]): TextWrite[] => {
   if (before.node.eq(after.node)) return [];
   const [was, now] = [tokensIn([before]), tokensIn([after])];
-  return hunksWritten(text, { at, was, now, hunks: hunksBetween(wordsOf(was), wordsOf(now)) });
+  const [wordsWas, wordsNow] = [wordsOf(was), wordsOf(now)];
+  return hunksWritten(text, { at, was, now, hunks: hunksBetween(wordsWas, wordsNow).concat(markerHunk([was, now], [wordsWas.length, wordsNow.length])) });
 };
 
 /** Some pieces that one list has and the other one not, or that both have. */
@@ -71,16 +79,27 @@ const partsBetween = (was: readonly Piece[], now: readonly Piece[]): PlacedPart[
 };
 
 /** What makes pieces that stay, and begin at a place of the text, the ones they are now. */
-const keptWrites = function* (text: Y.Text, [start, was, now]: [number, readonly Piece[], readonly Piece[]]): Generator<TextWrite> {
+const keptWrites = (text: Y.Text, [start, was, now]: [number, readonly Piece[], readonly Piece[]]): TextWrite[] => {
   let at = start;
-  for (const [offset, piece] of now.entries()) {
-    yield* pieceWrites(text, [at, was[offset] ?? piece, piece]);
+  return now.flatMap((piece, offset) => {
+    const writes = pieceWrites(text, [at, was[offset] ?? piece, piece]);
     at += lengthOf(piece);
-  }
+    return writes;
+  });
+};
+
+/** Where each of some pieces begins in a text. */
+const placesOf = (pieces: readonly Piece[], start: number): number[] => {
+  let at = start;
+  return pieces.map((piece) => {
+    const place = at;
+    at += lengthOf(piece);
+    return place;
+  });
 };
 
 /** Some pieces that begin at a place of a text, and those that they are to be. */
-interface Change {
+export interface PieceChange {
   at: number;
   was: readonly Piece[];
   now: readonly Piece[];
@@ -88,14 +107,22 @@ interface Change {
   moves: Moves;
 }
 
-/** What makes pieces of a text others, so that whatever is the same stays what it is to Yjs. */
-export const piecesWrites = function* (text: Y.Text, { at: start, was, now, moves }: Change): Generator<TextWrite> {
+/**
+ * What makes pieces of a text others, so that whatever is the same stays what it is to Yjs. All that goes is gone before
+ * anything comes, so that no piece is there twice between two changes.
+ */
+export const piecesWrites = (text: Y.Text, { at: start, was, now, moves }: PieceChange): TextWrite[] => {
+  const parts = partsBetween(was, now);
+  const gone = parts.filter(({ removed }) => removed === true).toReversed();
+  const places = placesOf(was, start);
   let at = start;
-  for (const part of partsBetween(was, now)) {
-    const [before, after] = [was.slice(part.was, part.was + part.count), now.slice(part.now, part.now + part.count)];
-    if (part.removed === true) yield* piecesTaken(text, [at, before, moves]);
-    else if (part.added === true) yield* piecesPut(text, [at, after, moves]);
-    else yield* keptWrites(text, [at, before, after]);
-    at += part.removed === true ? 0 : lengthOfAll(after);
-  }
+  return [
+    ...gone.flatMap((part) => piecesTaken(text, [places[part.was] ?? start, was.slice(part.was, part.was + part.count), moves])),
+    ...parts.filter(({ removed }) => removed !== true).flatMap((part) => {
+      const [before, after] = [was.slice(part.was, part.was + part.count), now.slice(part.now, part.now + part.count)];
+      const place = at;
+      at += lengthOfAll(after);
+      return part.added === true ? piecesPut(text, [place, after, moves]) : keptWrites(text, [place, before, after]);
+    }),
+  ];
 };

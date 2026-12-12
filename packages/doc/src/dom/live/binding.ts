@@ -1,7 +1,7 @@
-import { againOf, blockOf, differenceOf, groupsIn, type Run, spansOf, stepsWritten, typeOfGroup, Unreadable, yjsOf } from "@agentpages/prose";
+import { againOf, blockOf, canWrite, complete, differenceOf, groupsIn, isTyping, type Run, spansOf, stepsWritten, typeOfGroup, Unreadable, yjsOf } from "@agentpages/prose";
 import { Fragment, type Node } from "prosemirror-model";
 import { type EditorState, Plugin, PluginKey, type Transaction } from "prosemirror-state";
-import { ReplaceStep } from "prosemirror-transform";
+import { ReplaceStep, Transform } from "prosemirror-transform";
 import * as Y from "yjs";
 import { followed } from "../caret.js";
 import { schema } from "../schema/schema.js";
@@ -12,6 +12,9 @@ import { cellsFollowed } from "../tables/selected.js";
  * what this editor cannot show, so that it shows no more of it.
  */
 export const BINDING: PluginKey<boolean> = new PluginKey<boolean>();
+
+/** What says of a transaction that the editor completes with it what the person did. */
+export const COMPLETING = "completing";
 
 /** The runs of one block of a text: one, or all those of a table. */
 type Group = readonly Run[];
@@ -147,12 +150,28 @@ export const isOwn = (transaction: Transaction): boolean => transaction.docChang
 export interface Bound {
   text: Y.Text;
   most: number;
+  /** Is told when a change is stopped, for a part of it that cannot be parted is larger than that. */
+  stopped: () => void;
 }
 
 /** Writes into the text what the person did. Returns whether more went from the text than from the editor. */
 const written = ({ text, most }: Bound, transactions: readonly Transaction[]): boolean => {
   const own = transactions.filter(isOwn);
   return own.length > 0 && stepsWritten(text, [own, { origin: BINDING, most }]);
+};
+
+/** What the editor adds to a change that left a document, under other names: every name is as long. */
+const addedTo = (doc: Node): Transform => {
+  const edit = new Transform(doc);
+  complete(edit, Math.random);
+  return edit;
+};
+
+/** Whether a change of the person can be written, and says so when it cannot. What the editor adds to one is written with it. */
+const isWritable = ({ text, most, stopped }: Bound, transaction: Transaction): boolean => {
+  const can = transaction.getMeta(COMPLETING) === true || isTyping(transaction) || canWrite(text, [[transaction, addedTo(transaction.doc)], most]);
+  if (!can) stopped();
+  return can;
 };
 
 /** Keeps an editor and a Yjs text the same: what the person does goes to the text, and what others do to the editor. */
@@ -166,7 +185,7 @@ export const binding = (bound: Bound, foreign: boolean): Plugin<boolean> =>
         return typeof said === "boolean" ? said : known;
       },
     },
-    filterTransaction: (transaction, state) => !isForeign(state) || !isOwn(transaction),
+    filterTransaction: (transaction, state) => !isOwn(transaction) || (!isForeign(state) && isWritable(bound, transaction)),
     appendTransaction: (...[transactions, , state]) => (written(bound, transactions) ? shownChange(state, [bound.text, "all"]) : null),
     view: (view) => {
       const observe = (events: Y.YEvent<Y.AbstractType<unknown>>[], transaction: Y.Transaction): void => {

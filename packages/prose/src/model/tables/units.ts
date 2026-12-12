@@ -1,0 +1,65 @@
+import { sizeIn, type Token } from "../tokens.js";
+
+/** Places in a row that go into a text, or out of it, and how far from the first of all they begin. */
+export interface Unit {
+  from: number;
+  tokens: Token[];
+  /** Whether a table is only whole with all of it or without it. */
+  isWhole: boolean;
+}
+
+const typeOf = (token: Token | undefined): string => (token !== undefined && "node" in token ? token.node.type.name : "");
+
+const rowspanOf = (token: Token): number => (typeOf(token) === "cell" && "node" in token ? Number(token.node.attrs.rowspan) : 1);
+
+/** Places in a row, cut before each that begins a part. */
+const cutAt = (tokens: readonly Token[], begins: (token: Token, before: Token | undefined) => boolean): Token[][] => {
+  const parts: Token[][] = [];
+  for (const [at, token] of tokens.entries()) {
+    if (at === 0 || begins(token, tokens[at - 1])) parts.push([token]);
+    else parts.at(-1)?.push(token);
+  }
+  return parts;
+};
+
+/** The rows among some places, those together that a merged cell holds together. */
+export const rowsIn = (tokens: readonly Token[]): Token[][] => {
+  const groups: Token[][][] = [];
+  let reach = 0;
+  for (const [at, row] of cutAt(tokens, (token) => typeOf(token) === "row").entries()) {
+    if (at < reach) groups.at(-1)?.push(row);
+    else groups.push([row]);
+    reach = row.reduce((most, token) => Math.max(most, at + rowspanOf(token)), reach);
+  }
+  return groups.map((rows) => rows.flat());
+};
+
+/** Places cut into tables, rows of a table that stays, and what stands between. */
+const partsIn = (tokens: readonly Token[]): Token[][] => cutAt(tokens, (token, before) => typeOf(token) === "table" || typeOf(before) === "end");
+
+/** Units that follow each other. */
+const inOrder = (parts: readonly Token[][], [start, isWhole]: [number, boolean]): Unit[] => {
+  let from = start;
+  return parts.map((tokens) => {
+    const unit = { from, tokens, isWhole };
+    from += sizeIn(tokens);
+    return unit;
+  });
+};
+
+/** A table as its first row with the beginning and the end around it, and then each other row before that end. */
+const tableUnits = (table: readonly Token[], from: number): Unit[] => {
+  const [first = [], ...rest] = rowsIn(table.slice(1, -1));
+  return [{ from, tokens: [...table.slice(0, 1), ...first, ...table.slice(-1)], isWhole: true }, ...inOrder(rest, [from + 1 + sizeIn(first), true])];
+};
+
+const unitsOf = (part: Token[], from: number): Unit[] => {
+  if (typeOf(part[0]) === "table" && typeOf(part.at(-1)) === "end") return tableUnits(part, from);
+  return typeOf(part[0]) === "row" ? inOrder(rowsIn(part), [from, true]) : inOrder([part], [from, false]);
+};
+
+/**
+ * Places in a row as units, in the order that they can go into a text. Once each is there, or once it is gone again when
+ * they go out from the last to the first, every table is whole.
+ */
+export const unitsIn = (tokens: readonly Token[]): Unit[] => inOrder(partsIn(tokens), [0, false]).flatMap((part) => unitsOf(part.tokens, part.from));

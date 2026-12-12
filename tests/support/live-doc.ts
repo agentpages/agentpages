@@ -9,11 +9,11 @@ import { failed } from "./host.ts";
 import { createLine, type Line, wire } from "./line.ts";
 import { ADVERTISED, call, declaring, HTML, inTurn, PAGE, publishing, resultOf, share, uuid, type World, world } from "./store.ts";
 
-const CAPABILITY = {
+const capabilityOf = (maxUpdateBytes: number) => ({
   ...ADVERTISED,
   limits: { ...ADVERTISED.limits, maxSchemaBytes: 100_000, syncIntervalMs: 1000 },
-  state: { maxDocumentBytes: 1024, maxUpdateBytes: 100_000, maxLiveBytes: 1_000_000, maxOpsPerCommit: 10, liveChanges: true, models: [PROSE] },
-};
+  state: { maxDocumentBytes: 1024, maxUpdateBytes, maxLiveBytes: 1_000_000, maxOpsPerCommit: 10, liveChanges: true, models: [PROSE] },
+});
 
 /**
  * What the way from a person's host to the Store does. Nothing arrives while it is `down`, and no answer comes back while
@@ -52,6 +52,7 @@ export interface LiveDoc<T> {
 }
 
 interface Setting {
+  capability: ReturnType<typeof capabilityOf>;
   target: World;
   url: string;
   line: Line;
@@ -62,8 +63,8 @@ interface Setting {
   opening?: Serving["open"];
 }
 
-const docPage = async (): Promise<Pick<Setting, "target" | "url">> => {
-  const target = world({ ports: { models: new Map([[PROSE, proseModel]]) }, config: { capability: CAPABILITY } });
+const docPage = async (capability: Setting["capability"]): Promise<Pick<Setting, "target" | "url">> => {
+  const target = world({ ports: { models: new Map([[PROSE, proseModel]]) }, config: { capability } });
   const { typeId, ...type } = docTypeOf(HTML);
   await call(target, ["types_publish", { ...declaring(typeId, 8), ...type }]);
   await call(target, ["pages_publish", { ...publishing({ page: 1, baseVersion: 0, op: 1 }), content: { kind: "type", typeId, typeVersion: 1 } }]);
@@ -90,13 +91,13 @@ const join = async <T>(setting: Setting, { key, viewer, open }: { key: number; v
   const { url, timers, random, clock, opening } = setting;
   const travel: Pick<Person<T>, "way"> = { way: "up" };
   const [near, far] = wire();
-  const capability = { version: PROTOCOL_VERSION, ...CAPABILITY };
+  const capability = { version: PROTOCOL_VERSION, ...setting.capability };
   serve({ url, version: 1, capability, access: "write", link: linkOf(setting, { viewer, travel }), on: () => {}, intervalMs: 100, ...(opening === undefined ? {} : { open: opening }) }, { port: far, timers, random, id: counter(`host-${key}-`) });
   const opIds = counter();
   const report = (error: unknown): void => { setting.reported.push(error); };
   const { state, files, frames } = await connect({ timers, random, clock, port: near, opId: () => uuid(1000 * (key + 1) + opIds()), report });
   if (state === undefined || files === undefined) throw new Error("The client has no state or no files.");
-  return Object.assign(travel, { opened: open({ state, files, timers, random, maxUpdateBytes: CAPABILITY.state.maxUpdateBytes, ...(frames === undefined ? {} : { frames }) }) });
+  return Object.assign(travel, { opened: open({ state, files, timers, random, maxUpdateBytes: setting.capability.state.maxUpdateBytes, ...(frames === undefined ? {} : { frames }) }) });
 };
 
 const storedIn = async (target: World): Promise<Body | undefined> => {
@@ -110,14 +111,17 @@ export interface Company<T> {
   viewers: readonly number[];
   random: () => number;
   open: (tools: Tools) => T;
+  /** The most bytes of an update that the Store takes. */
+  maxUpdateBytes?: number;
   /** How the hosts of the people open other pages to show in frames. Without it, they show none. */
   opening?: Serving["open"];
 }
 
 /** A document page in a real Store, open in the hosts of some people. */
-export const liveDoc = async <T>({ viewers, random, open, opening }: Company<T>): Promise<LiveDoc<T>> => {
+export const liveDoc = async <T>({ viewers, random, open, opening, maxUpdateBytes = 100_000 }: Company<T>): Promise<LiveDoc<T>> => {
   const time = { now: 1_000_000 };
-  const setting: Setting = { ...(await docPage()), line: createLine(), timers: manualTimers(), clock: { now: () => time.now }, random, reported: [], ...(opening === undefined ? {} : { opening }) };
+  const capability = capabilityOf(maxUpdateBytes);
+  const setting: Setting = { capability, ...(await docPage(capability)), line: createLine(), timers: manualTimers(), clock: { now: () => time.now }, random, reported: [], ...(opening === undefined ? {} : { opening }) };
   const joined = await inTurn([...viewers.entries()], ([key, viewer]) => join(setting, { key, viewer, open }));
   const pass = async (ms: number): Promise<void> => {
     await setting.line.quiet();

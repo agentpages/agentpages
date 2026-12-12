@@ -6,7 +6,7 @@ import { lengthOf, piecesOf } from "./pieces.js";
 import type { IdRun } from "./ranges.js";
 import { rootsOf } from "./roots.js";
 import { entryOf, isSpanName, type Span, spanIn, type Spanned, spannedIn, spansOf } from "./spans.js";
-import { blocksBetween } from "./steps.js";
+import { blocksBetween } from "./between.js";
 import { BARE, entryWritten, type YjsWrite } from "./writing.js";
 
 type Cover = Spanned[number];

@@ -1,11 +1,13 @@
 import { asAgent, passForYjs, type Random, readByAgent, sameYjs, seeded, together, type Typist } from "./doc-company.ts";
 import { runsIn } from "@agentpages/prose";
 import * as Y from "yjs";
-import { page } from "./doc-editor.ts";
+import { page, told } from "./doc-editor.ts";
 import { docEdit } from "./documents.ts";
 import { isObject } from "./json.ts";
 import type { LiveDoc } from "./live-doc.ts";
 import { inTurn } from "./store.ts";
+import { notingUncaught, rejectionsSaid } from "./uncaught.ts";
+import { onTestFinished } from "vitest";
 
 /** The letter that is typed after some others: each is another one, and none is of an alphabet. */
 export type Alphabet = (count: number) => string;
@@ -78,13 +80,24 @@ export interface Turns {
   often: number;
 }
 
+/** A person does something. What they offered to write and were told is too large was never there. */
+const actedBy = (play: Play, { person, act }: { person: Typist; act: Turns["people"][number] | undefined }): void => {
+  const earlier = new Set(play.typed);
+  act?.(play, person);
+  if (told(person.opened)?.includes("too large") !== true) return;
+  const there = lettersIn(person);
+  play.typed.forEach((letter) => {
+    if (!earlier.has(letter) && !there.has(letter)) play.removed.add(letter);
+  });
+};
+
 export const turnOf =
   ({ agent, people, often }: Turns) =>
   async (play: Play): Promise<void> => {
     const { doc, random } = play;
     const person = doc.people[below(random, doc.people.length)];
     if (random() < often) await agent[below(random, agent.length)]?.(play);
-    else if (person !== undefined) people[below(random, people.length)]?.(play, person);
+    else if (person !== undefined) actedBy(play, { person, act: people[below(random, people.length)] });
     const ms = random() < 0.5 ? below(random, 400) : 0;
     passForYjs(ms);
     await doc.pass(ms);
@@ -100,6 +113,8 @@ export interface Setting {
   alphabet?: Alphabet;
   /** What the agent writes before anyone else does. */
   start?: string;
+  /** The most bytes of an update that the Store takes. */
+  maxUpdateBytes?: number;
 }
 
 /** Makes Yjs the same in every run. It cannot be when it was loaded before what makes it so. */
@@ -111,14 +126,16 @@ const sameFrom = (seed: number): void => {
   sameYjs(seed);
 };
 
-/** Plays all turns, and lets everything arrive. */
-export const played = async ({ seed, viewers, turns = 120, turn, alphabet = WITH_EMOJI, start }: Setting): Promise<Play> => {
+/** Plays all turns, and lets everything arrive. What nobody caught until the test ends is among what was reported. */
+export const played = async ({ seed, viewers, turns = 120, turn, alphabet = WITH_EMOJI, start, maxUpdateBytes }: Setting): Promise<Play> => {
   sameFrom(seed);
   const random = seeded(seed);
-  const play: Play = { doc: await together(viewers, random), random, alphabet, typed: new Set(), removed: new Set(), commits: 0 };
+  const play: Play = { doc: await together({ viewers, random, ...(maxUpdateBytes !== undefined && { maxUpdateBytes }) }), random, alphabet, typed: new Set(), removed: new Set(), commits: 0 };
+  onTestFinished(notingUncaught(play.doc.reported));
   if (start !== undefined) await asAgent(play.doc, docEdit(4999, { op: "insert", at: { root: true }, side: "end", content: { markdown: start } }));
   await inTurn([...Array.from({ length: turns }).keys()], (at) => turn(play, at));
   await play.doc.rest();
+  await rejectionsSaid();
   return play;
 };
 
@@ -144,7 +161,7 @@ interface Faults {
   apart: boolean;
   /** How many people may not write any more. */
   readOnly: number;
-  /** What callbacks of a page threw. */
+  /** What callbacks of a page threw, and what nobody caught. */
   reported: unknown[];
 }
 

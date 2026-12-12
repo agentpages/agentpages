@@ -1064,7 +1064,10 @@ export interface LiveEditResult {
 
 // @public
 export interface LiveModel {
-    edit(document: LiveDocument, edit: unknown): LiveVerdict<LiveEdited>;
+    edit(document: LiveDocument, asked: {
+        edit: unknown;
+        maxUpdateBytes: number;
+    }): LiveVerdict<LiveEdited>;
     merge(document: LiveDocument, update: Uint8Array): LiveVerdict<LiveChange | null>;
     read(document: LiveDocument, view: unknown): LiveVerdict<unknown>;
     restore(document: LiveDocument, earlier: readonly Uint8Array[]): LiveChange | null;
