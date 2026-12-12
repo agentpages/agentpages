@@ -844,7 +844,6 @@ export interface LiveCalls {
 // @public
 export interface LiveChange {
     notices: string[];
-    state: Uint8Array;
     update: Uint8Array;
 }
 

@@ -56,5 +56,6 @@ The codes of a refusal are in [refusal.ts](src/model/refusal.ts).
 - **The reader never writes.** What it cannot read is an error. The editor's binding reads with the same code.
 - **Blocks are matched by id.** So an edit of one block leaves every other alone, and a block that is reworded keeps the letters that stay.
 - **Letters always have a block.** Letters that no marker of a block of text ends get one, with a notice.
+- **One of each letter.** Yjs's undo and redo, and a restore, write new letters for those they bring back. Those say in `again` which letters they are ([again.ts](src/model/again.ts), [redone.ts](src/model/redone.ts)), and the Store leaves the first of letters that are the same letter.
 - **Folds are kept.** [cache.ts](src/engine/cache.ts) keeps the last eight documents folded, keyed by session and last part: the parts of a revision never change, so a keystroke costs what its update holds, in any process.
 - **The Store's Yjs client** comes from the session of the document, and is beyond 2^32, where no editor chooses its own. An update that writes as a Store, or reaches a clock beyond 2^32, is refused: the first would clash with what the Store writes next, and the second would push clocks past what a number holds exactly.
