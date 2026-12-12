@@ -13,7 +13,7 @@ const WORK = {
 type Work = keyof typeof WORK;
 
 /** What takes about a tenth of a second. Thirty full slides need less. */
-const MOST_STEPS = 500_000;
+const MOST_STEPS = 400_000;
 
 /** How much work some HTML may cause, whatever is in it: a step is a rule that is tried on an element, and what takes longer is several. */
 export class Budget {

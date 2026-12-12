@@ -15,7 +15,7 @@ export interface LookEntry {
   declaration?: Declaration;
 }
 
-export type Entries = Map<StyleName, LookEntry>;
+export type LookEntries = Map<StyleName, LookEntry>;
 
 /** What the elements in an element are read against. */
 export interface Environment {
@@ -43,7 +43,7 @@ export interface Misfit {
 
 /** All that the CSS says of one element. */
 export interface Look {
-  entries: Entries;
+  entries: LookEntries;
   strays: Map<string, Stray>;
   misfits: Misfit[];
   /** As CSS has it: more than a slide keeps. */

@@ -1,4 +1,5 @@
 import { textOfAll } from "../css/nodes.js";
+import { DRAWING_LOOKS, DRAWING_TAGS, isDrawingName, isDrawingTag, leadsOutside } from "../drawing.js";
 import { orUnfit, Unfit } from "../faults/unfit.js";
 import { INITIAL } from "../look/base.js";
 import { isIdle } from "../look/idle.js";
@@ -7,29 +8,8 @@ import { isTag, type TagNode } from "../source/nodes.js";
 import { quoted, escaped } from "../write/escape.js";
 import { type Making, refuse } from "./making.js";
 
-/** What a drawing may be made of. */
-const TAGS = new Set([
-  "svg", "g", "defs", "title", "desc", "symbol", "use", "path", "rect", "circle", "ellipse", "line", "polyline", "polygon", "text", "tspan",
-  "linearGradient", "radialGradient", "stop", "marker", "clipPath", "mask", "pattern",
-]);
-
-const LOOKS = [
-  "fill", "fill-opacity", "fill-rule", "stroke", "stroke-width", "stroke-opacity", "stroke-dasharray", "stroke-dashoffset", "stroke-linecap", "stroke-linejoin",
-  "stroke-miterlimit", "opacity", "clip-path", "clip-rule", "mask", "font-family", "font-size", "font-weight", "font-style", "text-anchor", "dominant-baseline",
-  "letter-spacing", "stop-color", "stop-opacity", "marker-start", "marker-mid", "marker-end", "vector-effect", "paint-order", "visibility",
-];
-
-const ATTRIBUTES = new Set([
-  ...LOOKS,
-  "id", "viewBox", "preserveAspectRatio", "width", "height", "x", "y", "x1", "y1", "x2", "y2", "cx", "cy", "r", "rx", "ry", "fx", "fy", "d", "points", "transform",
-  "dx", "dy", "rotate", "textLength", "offset", "gradientUnits", "gradientTransform", "spreadMethod", "markerWidth", "markerHeight", "refX", "refY", "orient", "markerUnits",
-  "patternUnits", "patternTransform", "maskUnits", "clipPathUnits", "href", "xlink:href",
-]);
-
 /** What says nothing about the picture, or is said in another way. */
 const DROPPED = /^(?:class|style|xmlns(?::.+)?|xml:space|data-.+|aria-.+|role|version|focusable)$/u;
-
-const isOutside = (name: string, value: string): boolean => (name.endsWith("href") ? !value.trim().startsWith("#") : /url\(\s*['"]?(?!#)/iu.test(value));
 
 const PX_ONLY = /^(-?[\d.]+)px$/u;
 
@@ -72,8 +52,8 @@ export class Drawings {
 
   #inner(node: TagNode, around: Environment): string {
     if (node.tag === "style") return "";
-    if (!TAGS.has(node.tag)) {
-      refuse(this.#making, { node, code: "drawing_form", reason: `A drawing has no <${node.tag}>. There are: ${[...TAGS].join(", ")}` });
+    if (!isDrawingTag(node.tag)) {
+      refuse(this.#making, { node, code: "drawing_form", reason: `A drawing has no <${node.tag}>. There are: ${DRAWING_TAGS.join(", ")}` });
       return "";
     }
     const look = this.#making.styler.lookOf(node, { around });
@@ -96,11 +76,11 @@ export class Drawings {
   }
 
   #isKept(node: TagNode, { name, value }: { name: string; value: string }): boolean {
-    if (!ATTRIBUTES.has(name)) {
-      refuse(this.#making, { node, code: "drawing_form", property: name, reason: `A drawing has no ${name}. Its look is in attributes such as ${LOOKS.slice(0, 12).join(", ")}` });
+    if (!isDrawingName(name)) {
+      refuse(this.#making, { node, code: "drawing_form", property: name, reason: `A drawing has no ${name}. Its look is in attributes such as ${DRAWING_LOOKS.slice(0, 12).join(", ")}` });
       return false;
     }
-    if (!isOutside(name, value)) return true;
+    if (!leadsOutside(name, value)) return true;
     refuse(this.#making, { node, code: "drawing_form", property: name, reason: `${name} leads out of the drawing. It takes only #id, of something in the same <svg>` });
     return false;
   }
@@ -109,7 +89,7 @@ export class Drawings {
   #entries(node: TagNode, { entries }: Look): [string, string][] {
     return [...entries].flatMap(([name, { value, declaration }]): [string, string][] => {
       if (declaration === undefined) return [];
-      if (ATTRIBUTES.has(name)) return [[name, drawn(value)]];
+      if (isDrawingName(name)) return [[name, drawn(value)]];
       if (LOST.test(name) && value !== INITIAL[name]) this.#refuseLook(node, { name, declaration });
       return [];
     });
@@ -117,18 +97,18 @@ export class Drawings {
 
   /** What CSS says with properties that only a drawing has. */
   #strays(node: TagNode, { look: { strays, misfits }, isOuter }: { look: Look; isOuter: boolean }): [string, string][] {
-    for (const { name, declaration } of isOuter ? [] : misfits.filter((misfit) => LOST.test(misfit.name) || ATTRIBUTES.has(misfit.name))) this.#refuseLook(node, { name, declaration });
+    for (const { name, declaration } of isOuter ? [] : misfits.filter((misfit) => LOST.test(misfit.name) || isDrawingName(misfit.name))) this.#refuseLook(node, { name, declaration });
     return [...strays.values()].flatMap((stray): [string, string][] => {
       const { name, parts, declaration } = stray;
       const value = drawn(textOfAll(parts));
-      if (LOOKS.includes(name) && !isOutside(name, value)) return [[name, value]];
+      if (DRAWING_LOOKS.includes(name) && !leadsOutside(name, value)) return [[name, value]];
       if (!IDLE.test(name) && !isIdle(stray)) this.#refuseLook(node, { name, declaration });
       return [];
     });
   }
 
   #refuseLook(node: TagNode, { name, declaration: { place, element } }: Pick<Look["misfits"][number], "name" | "declaration">): void {
-    const instead = INSTEAD[name] ?? `There are ${LOOKS.join(", ")}`;
+    const instead = INSTEAD[name] ?? `There are ${DRAWING_LOOKS.join(", ")}`;
     refuse(this.#making, { node, code: "drawing_form", property: name, place, reason: `${name} of ${element} is not kept in a drawing. ${instead}` });
   }
 }

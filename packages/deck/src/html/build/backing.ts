@@ -1,5 +1,5 @@
 import type { Style, StyleName } from "../../properties/styles.js";
-import type { Entries, Look } from "../look/look.js";
+import type { LookEntries, Look } from "../look/look.js";
 import type { BackedPicture, Layer } from "../values/background.js";
 import { CORNERS } from "../values/shorthands.js";
 import { type ElementDraft, entriesOf, valueOf } from "./draft.js";
@@ -40,7 +40,7 @@ export const behindOf = (look: Look): ElementDraft[] => look.behind.toReversed()
 const AXES: readonly [StyleName, StyleName, StyleName][] = [["left", "right", "width"], ["top", "bottom", "height"]];
 
 /** One that is pinned to both edges is as wide as what it is in, which a picture must be told. */
-const stretched = (entries: Entries): Entries => {
+const stretched = (entries: LookEntries): LookEntries => {
   const sized = new Map(entries);
   for (const [start, end, size] of AXES) {
     if (sized.has(size) || sized.get(start)?.value !== "0px" || sized.get(end)?.value !== "0px") continue;
@@ -51,7 +51,7 @@ const stretched = (entries: Entries): Entries => {
 };
 
 /** The look of a picture, when an element is nothing more than the one behind it. */
-export const pictureEntries = (look: Look): { source: string; entries: Entries } | undefined => {
+export const pictureEntries = (look: Look): { source: string; entries: LookEntries } | undefined => {
   const [layer, ...more] = look.behind;
   const entries = stretched(look.entries);
   if (layer === undefined || more.length > 0 || "gradient" in layer || valueOf(look, "background") !== "transparent") return undefined;

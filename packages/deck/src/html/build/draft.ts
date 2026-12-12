@@ -4,14 +4,14 @@ import type { Style, StyleName } from "../../properties/styles.js";
 import type { ThemedKind } from "../../theme/theme.js";
 import type { ElementContent, TableCell, SlideWords } from "../content.js";
 import { INHERITED, STYLE_NAMES } from "../look/base.js";
-import type { Entries, Environment } from "../look/look.js";
+import type { LookEntries, Environment } from "../look/look.js";
 import type { TagNode } from "../source/nodes.js";
 
 /** Something with a look, before it is known which looks the deck shares. */
 export interface Dressed {
   /** What was written, if it was an element of its own. */
   node: TagNode | undefined;
-  entries: Entries;
+  entries: LookEntries;
   /** The kind whose look of the theme it has. */
   themed: ThemedKind | undefined;
   /** What HTML says of the look of its tag. */
@@ -56,7 +56,7 @@ export const pinnedAxes = (dressed: Pick<Dressed, "entries">): { across: boolean
 export const hasOffsets = (dressed: Pick<Dressed, "entries">): boolean => OFFSETS.some((name) => isSet(dressed, name));
 
 /** Entries for values that no rule gives. */
-export const entriesOf = (style: Style): Entries =>
+export const entriesOf = (style: Style): LookEntries =>
   new Map(
     STYLE_NAMES.flatMap((name) => {
       const value = style[name];

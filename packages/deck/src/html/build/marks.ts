@@ -45,7 +45,7 @@ export const marksOf = ({ node: { tag }, look: { entries } }: Box): Marks => {
 const isLink = ({ tag, attributes }: Box["node"]): boolean => tag === "a" && attributes.has("href");
 
 /** What the marks of a tag say of its look, which is then not said again. */
-export const impliedBy = (box: Box, marks: Marks): Style => {
+const impliedBy = (box: Box, marks: Marks): Style => {
   const isMarked = Object.keys(marks).length > 0 || isLink(box.node);
   return isMarked ? baseIn(box.look.tagLook, box.look.around) : {};
 };
@@ -59,4 +59,18 @@ export const lookBeside = ({ look: { entries, around } }: { look: Pick<Box["look
     if (entry !== undefined && (entry.isOwn || entry.value !== given)) style[name] = entry.value;
   }
   return style;
+};
+
+/** In what words of an element differ from those around the line: what its tag says takes the place of what was said around it. */
+export const lookIn = (box: Box, outer: Style = {}): Style => {
+  const implied = impliedBy(box, marksOf(box));
+  const kept = Object.entries(outer).filter(([name]) => !Object.hasOwn(implied, name));
+  return { ...Object.fromEntries(kept), ...lookBeside(box, { names: WORD_LOOK, implied }) };
+};
+
+/** The marks of some words and those of an element in them, without a look that says nothing. */
+export const marksIn = (outer: Marks, inner: Marks): Marks => {
+  const marks = { ...outer, ...inner };
+  if (marks.look !== undefined && Object.keys(marks.look).length === 0) delete marks.look;
+  return marks;
 };

@@ -1,9 +1,14 @@
 export { ELEMENT_KINDS, type ElementKind, elementFault, holdsElements, type Slide, type SlideAttributes, type SlideElement, slideFault } from "./elements/elements.js";
 export type { ElementContent, ListItem, SlideWords, TableCell } from "./html/content.js";
+export { isDrawingAttribute, isDrawingTag } from "./html/drawing.js";
 export type { HtmlFault, HtmlFaultCode, Place } from "./html/faults/faults.js";
+export { type ItemBranch, type ItemList, itemTree } from "./html/item-tree.js";
 export { type HtmlInput, type HtmlResult, readHtml } from "./html/read.js";
 export type { HtmlSlide } from "./html/share/store.js";
+export { TAG_OF_KIND, themeCss } from "./html/write/css.js";
 export type { HtmlSource } from "./html/write/elements.js";
+export { themedKindOf } from "./html/write/kinds.js";
+export { lookOfElement, placesOf } from "./html/write/place.js";
 export { writeElements, writeSlide, writeTheme } from "./html/write/write.js";
 export type { ElementAttributes, LineEnd } from "./properties/attributes.js";
 export { faultMessage, isStyleName, type PropertyCode, type PropertyFault, styleFault, type PropertyWrite } from "./properties/check.js";

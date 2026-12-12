@@ -53,7 +53,7 @@ export class RuleBook {
     const texts = sheets.flatMap(({ children }) => children).filter((child) => "text" in child);
     for (const { text } of texts) budget.spend("css", text.length * STEPS_OF_LETTER);
     this.own = texts.flatMap(({ text, place }) => rulesIn({ css: text, place, faults }));
-    const ofTheme = rulesIn({ css: themeCss({ ...theme, colors: {}, fonts: {} }), place: { line: 1, column: 1 }, faults });
+    const ofTheme = rulesIn({ css: themeCss({ ...theme, colors: {}, fonts: {} }, ":root"), place: { line: 1, column: 1 }, faults });
     const held = ofTheme.filter((rule) => !this.own.some((own) => defines(own, rule)));
     for (const [order, rule] of [...held, ...this.own].entries()) this.#held(keyOf(rule)).push({ rule, order });
   }
