@@ -159,20 +159,44 @@ const namedIn = (yjs: Y.Doc): Set<unknown> => {
   return items;
 };
 
+const nameOf = ({ client, clock }: Y.ID): string => `${String(client)}.${String(clock)}`;
+
+/** A letter that entries name, and which it is. */
+interface Same extends Letter {
+  same: string;
+}
+
 /**
- * Leaves the first of letters that are the same letter, and deletes the others. One that is said to be another letter
- * than it reads is not the same, so that no entry deletes the words of others.
+ * The letters of a text that entries name. One that is said to be another letter than it reads is not the same as that
+ * one, so that no entry deletes the words of others.
  */
+const samesIn = (text: Y.Text): Same[] => {
+  const [rootOf, named] = [rootsOf(yjsOf(text)), namedIn(yjsOf(text))];
+  return lettersIn(text, (item) => named.has(item)).map(({ id, at, letter }) => ({ id, at, letter, same: `${nameOf(rootOf(id))} ${letter}` }));
+};
+
+const takenOut = (text: Y.Text, copies: readonly Letter[]): void => {
+  for (const { at } of copies.toReversed()) text.delete(at, 1);
+};
+
+/** Leaves the first of letters that are the same letter, and deletes the others. */
 export const onceEach = (text: Y.Text): void => {
-  const [seen, rootOf, named] = [new Set<string>(), rootsOf(yjsOf(text)), namedIn(yjsOf(text))];
-  const copies = lettersIn(text, (item) => named.has(item)).filter(({ id, letter }) => {
-    const { client, clock } = rootOf(id);
-    const key = `${String(client)}.${String(clock)} ${letter}`;
-    const isCopy = seen.has(key);
-    seen.add(key);
+  const seen = new Set<string>();
+  const copies = samesIn(text).filter(({ same }) => {
+    const isCopy = seen.has(same);
+    seen.add(same);
     return isCopy;
   });
-  for (const { at } of copies.toReversed()) text.delete(at, 1);
+  takenOut(text, copies);
+};
+
+/** Deletes of some letters those that stand elsewhere in the text too. */
+export const onlyMissing = (text: Y.Text, ids: readonly Y.ID[]): void => {
+  const asked = new Set(ids.map(nameOf));
+  const isAsked = ({ id }: Letter): boolean => asked.has(nameOf(id));
+  const letters = samesIn(text);
+  const standing = new Set(letters.filter((letter) => !isAsked(letter)).map(({ same }) => same));
+  takenOut(text, letters.filter((letter) => isAsked(letter) && standing.has(letter.same)));
 };
 
 /** A letter written again, and the letter it was, which may be written again itself. */

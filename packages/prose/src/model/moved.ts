@@ -37,12 +37,22 @@ const pairsOf = (was: HeldPiece, now: HeldPiece): Rewritten[] => {
   });
 };
 
+/** The pieces found by each key, first to last. Two blocks have one key until the Store gives one of them another id. */
+const byKey = (held: readonly HeldPiece[]): Map<string, HeldPiece[]> => {
+  const found = new Map<string, HeldPiece[]>();
+  for (const one of held) {
+    const alike = found.get(one.piece.key);
+    if (alike === undefined) found.set(one.piece.key, [one]);
+    else alike.push(one);
+  }
+  return found;
+};
+
 /** Says of what a change took out and put in again, which is all Yjs knows of a move, which letters and markers it is. */
 const sayMoved = (text: Y.Text, { gone, come }: Moves): void => {
-  const left = new Map(gone.map((held) => [held.piece.key, held]));
+  const left = byKey(gone);
   const copies = come.flatMap((now) => {
-    const was = left.get(now.piece.key);
-    left.delete(now.piece.key);
+    const was = left.get(now.piece.key)?.shift();
     return was === undefined ? [] : pairsOf(was, now);
   });
   sayAgain(yjsOf(text), copies);
