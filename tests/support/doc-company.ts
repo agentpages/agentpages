@@ -3,23 +3,15 @@ import { onTestFinished } from "vitest";
 import { docRead } from "./documents.ts";
 import { isObject } from "./json.ts";
 import { type LiveDoc, liveDoc, type Person } from "./live-doc.ts";
+import type { Random } from "./random.ts";
+
+export { type Random, seeded } from "./random.ts";
 import { call } from "./store.ts";
 
 /** The bytes of Node, which the Store of the test and its storage both use, in place of those of the DOM. */
 const BYTES: unknown = Object.getPrototypeOf(Buffer);
 
 Object.assign(globalThis, { Uint8Array: BYTES });
-
-export type Random = () => number;
-
-/** Numbers that look random and are the same in every run. */
-export const seeded = (seed: number): Random => {
-  let state = seed + 1;
-  return () => {
-    state = (state * 48_271) % 2_147_483_647;
-    return state / 2_147_483_647;
-  };
-};
 
 export type Typist = Person<DocEditor & { element: HTMLElement }>;
 

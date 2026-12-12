@@ -2,6 +2,7 @@ import { FRAGMENT, proseModel } from "@agentpages/prose";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
 import { blocksOf, docFrom, doneBy, editedIn, type Kept, kept, mergedInto, readText, refusalOf, wordsIn, writtenAs } from "./support/prose-live.ts";
+import { seeded } from "./support/random.ts";
 
 const LONG = 200_000;
 
@@ -130,4 +131,86 @@ test("[PROSE-12] letters that say they were made right of one letter and left of
 
   expect(refusalOf(proseModel.merge(document, reversed))).toStrictEqual({ error: "InvalidParams", message: expect.stringContaining("where they say they were not") as unknown });
   expect(stillWorks(document)).toBe(true);
+});
+
+const OUT_OF_PLACE = { error: "InvalidParams", message: expect.stringContaining("where they say they were not") as unknown };
+
+test("[PROSE-12] letters that name neighbours with letters between them that their writer had are refused", () => {
+  const document = writtenAs("words");
+  const right = letterAt(document, 2);
+  const skipping = structUpdate({ client: 77, clock: 0, struct: [0x40 | 4, ...varUint(right.client), ...varUint(right.clock), ...varString("abc")] });
+  const writer = docFrom(proseModel.state(document));
+  writer.clientID = 78;
+  const before = Y.encodeStateVector(writer);
+  wordsIn(writer.getXmlFragment(FRAGMENT), 0).insert(4, "uv");
+  const own = Y.encodeStateAsUpdate(writer, before);
+  const pastOwn = Y.mergeUpdates([own, structUpdate({ client: 78, clock: 2, struct: [0x40 | 4, ...varUint(78), 0, ...varString("xy")] })]);
+
+  expect([skipping, pastOwn].map((update) => refusalOf(proseModel.merge(document, update)))).toStrictEqual([OUT_OF_PLACE, OUT_OF_PLACE]);
+  expect(stillWorks(document)).toBe(true);
+});
+
+/** A person whose editor undoes and redoes what they did, as Yjs's UndoManager does, and syncs with the Store. */
+const undoerOf = (document: Kept, client: number) => {
+  const yjs = docFrom(proseModel.state(document));
+  yjs.clientID = client;
+  const fragment = yjs.getXmlFragment(FRAGMENT);
+  let synced = Y.encodeStateVector(yjs);
+  const sync = (): boolean => {
+    const verdict = proseModel.merge(document, Y.encodeStateAsUpdate(yjs, synced));
+    if (verdict.ok) document.parts.push(...(verdict.value === null ? [] : [verdict.value.update]));
+    Y.applyUpdate(yjs, proseModel.state(document));
+    synced = Y.encodeStateVector(yjs);
+    return verdict.ok;
+  };
+  return { yjs, fragment, undo: new Y.UndoManager(fragment, { captureTimeout: 0 }), sync };
+};
+
+type Undoer = ReturnType<typeof undoerOf>;
+
+const textAt = (fragment: Y.XmlFragment, at: number): Y.XmlText | undefined => {
+  const block = fragment.get(at);
+  const text = block instanceof Y.XmlElement ? block.get(0) : undefined;
+  return text instanceof Y.XmlText ? text : undefined;
+};
+
+/** Joins a block to the one before it, as an editor does: its letters are written anew at the end of that one. */
+const join = ({ yjs, fragment }: Undoer, at: number): void => {
+  const [into, from] = [textAt(fragment, at), textAt(fragment, at + 1)];
+  if (into !== undefined && from !== undefined) yjs.transact(() => { into.insert(into.length, from.toJSON()); fragment.delete(at + 1); });
+};
+
+const removeSome = (text: Y.XmlText, [from, count]: [number, number]): void => {
+  if (text.length > 0) text.delete(from % text.length, 1 + count % Math.min(3, text.length - from % text.length));
+};
+
+const below = (random: () => number, count: number): number => Math.floor(random() * count);
+
+/** One thing a person does, at random. Whether what they sent, if they synced, merged. */
+const actOf = (random: () => number) => (person: Undoer): boolean => {
+  const [act, text, block] = [below(random, 7), textAt(person.fragment, below(random, person.fragment.length)), below(random, person.fragment.length - 1)];
+  const acts: (() => unknown)[] = [
+    () => { text?.insert(below(random, text.length + 1), "xy"); },
+    () => { if (text !== undefined) removeSome(text, [below(random, 9), below(random, 3)]); },
+    () => { join(person, block); },
+    () => person.undo.undo(),
+    () => person.undo.redo(),
+    () => { if (person.fragment.length > 1) person.fragment.delete(block); },
+  ];
+  return act === 6 ? person.sync() : (acts[act]?.(), true);
+};
+
+/** Two people join, delete, undo and redo at random, at once or not. Whether every update merged, and the people, the state and the log agree. */
+const undoPlay = (seed: number): boolean => {
+  const document = writtenAs("abcdef\n\nghijkl\n\nmnop");
+  const people = [undoerOf(document, 1), undoerOf(document, 2)];
+  const random = seeded(seed);
+  const merged = Array.from({ length: 40 }, () => people.filter(() => random() < 0.5).every(actOf(random))).every(Boolean);
+  const synced = [...people, ...people].map((person) => person.sync()).every(Boolean);
+  const shown = [...people.map(({ fragment }) => fragment.toJSON()), docFrom(proseModel.state(document)).getXmlFragment(FRAGMENT).toJSON()];
+  return merged && synced && new Set(shown).size === 1 && new Set(readings(document)).size === 1;
+};
+
+test("[PROSE-12] what Yjs's UndoManager writes to undo a join or a delete merges, and everyone has the same document", () => {
+  expect(Array.from({ length: 700 }, (_, seed) => seed).filter((seed) => !undoPlay(seed))).toStrictEqual([]);
 });
