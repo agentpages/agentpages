@@ -1,12 +1,14 @@
+import { passForYjs, sameYjs } from "./same-yjs.ts";
 import { type DocEditor, mountDocEditor } from "@agentpages/doc";
 import { onTestFinished } from "vitest";
 import { docRead } from "./documents.ts";
 import { isObject } from "./json.ts";
 import { type LiveDoc, liveDoc, type Person } from "./live-doc.ts";
 import type { Random } from "./random.ts";
+import { call } from "./store.ts";
 
 export { type Random, seeded } from "./random.ts";
-import { call } from "./store.ts";
+export { passForYjs, sameYjs };
 
 /** The bytes of Node, which the Store of the test and its storage both use, in place of those of the DOM. */
 const BYTES: unknown = Object.getPrototypeOf(Buffer);

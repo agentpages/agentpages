@@ -2,7 +2,7 @@ import type { DocOp } from "@agentpages/protocol";
 import type { Node, ResolvedPos } from "prosemirror-model";
 import { TextSelection } from "prosemirror-state";
 import { expect, test } from "vitest";
-import { asAgent, type Random, readByAgent, seeded, together, type Typist } from "../support/doc-company.ts";
+import { asAgent, passForYjs, type Random, readByAgent, sameYjs, seeded, together, type Typist } from "../support/doc-company.ts";
 import { page, paste, press } from "../support/doc-editor.ts";
 import { docEdit } from "../support/documents.ts";
 import type { LiveDoc, Way } from "../support/live-doc.ts";
@@ -175,12 +175,15 @@ const turnOf =
     const person = doc.people[below(random, doc.people.length)];
     if (random() < often) await agent[below(random, agent.length)]?.(play);
     else if (person !== undefined) people[below(random, people.length)]?.(play, person);
-    if (random() < 0.5) await doc.pass(below(random, 400));
+    const ms = random() < 0.5 ? below(random, 400) : 0;
+    passForYjs(ms);
+    await doc.pass(ms);
   };
 
 const turn = turnOf({ agent: [actAsAgent], people: ACTS, often: 0.1 });
 
 const played = async (seed: number): Promise<Play> => {
+  sameYjs(seed);
   const random = seeded(seed);
   const play: Play = { doc: await together(2, random), random, typed: new Set(), removed: new Set(), commits: 0 };
   await inTurn(Array.from({ length: 120 }), () => turn(play));
@@ -250,6 +253,7 @@ const doubledIn = (text: string): string[] => {
 };
 
 const playOfThree = async (seed: number): Promise<{ lost: string[]; doubled: string[] }> => {
+  sameYjs(seed);
   const random = seeded(seed);
   const play: Play = { doc: await together(3, random), random, typed: new Set(), removed: new Set(), commits: 0 };
   await inTurn(Array.from({ length: 120 }), () => turnOfThree(play));
