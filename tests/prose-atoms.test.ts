@@ -69,3 +69,11 @@ test("[PROSE-15] an agent that puts one footnote in the place of another changes
 
   expect(linesOf(document)).toStrictEqual(["onxe[n2] two[n1]", "[n1]: why", "[n2]: how"]);
 });
+
+test("[PROSE-12] the number of a footnote has the marks of the words around it, in whatever order they came", () => {
+  const document = writtenAs(NOTED);
+  mergedInto(document, doneBy(document, (text) => { text.format(0, 8, { highlight: { color: "green" } }); }));
+  mergedInto(document, doneBy(document, (text) => { text.format(0, 8, { bold: {} }); }));
+
+  expect(linesOf(document)[0]).toBe('<mark color="green">**one[n2] two**</mark>');
+});

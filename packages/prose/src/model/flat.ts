@@ -114,16 +114,16 @@ const attrsOf = (entries: Iterable<[string, unknown]>, type: NodeType): Attrs =>
   return attrs;
 };
 
-const atomIn = ({ [KIND]: kind, ...fields }: Attrs, into: Into): Node => {
+const atomIn = ({ [KIND]: kind, ...fields }: Attrs, { into, marks }: { into: Into; marks: readonly Mark[] }): Node => {
   if (!isAtomName(kind)) throw unreadable(`atom ${String(kind)}`);
   const type = into.nodes[kind];
-  return type.create(attrsOf(Object.entries(fields), type));
+  return type.create(attrsOf(Object.entries(fields), type), null, marks);
 };
 
 /** Reads an atom that an update brings. */
 export const checkAtom = (embed: unknown): void => {
   if (!isRecord(embed)) throw unreadable(`atom ${String(embed)}`);
-  atomIn(embed, schema).check();
+  atomIn(embed, { into: schema, marks: [] }).check();
 };
 
 /** Letters or an atom, with their marks. */
@@ -131,7 +131,7 @@ const wordsIn =
   (into: Into) =>
   ({ insert, attributes }: Op): Node => {
     const marks = marksIn(attributes, into);
-    return isRecord(insert) ? atomIn(insert, into).mark(marks) : into.text(String(insert), marks);
+    return isRecord(insert) ? atomIn(insert, { into, marks }) : into.text(String(insert), marks);
   };
 
 /** The attributes of the block of a marker. */
