@@ -4,7 +4,7 @@ import { ReplaceStep, type Step, type Transform } from "prosemirror-transform";
 import type * as Y from "yjs";
 import { hunksBetween } from "../edit/letters.js";
 import { attributesOf, hasMarker, insertBlocks, insertWords, markerAt, setAttrs, sizeOf, startOf } from "../model/flat.js";
-import { isWhole, type Moves, noMoves, sayMoved, wholeWritten } from "../model/moved.js";
+import { changeSaid, isWhole, type Moves, noMoves, wholeWritten } from "../model/moved.js";
 import { idOf, isAtom } from "../model/places.js";
 import { stepWritten } from "../model/steps.js";
 import { lookOf, textOf } from "./fold.js";
@@ -113,7 +113,7 @@ const writerOf = (step: Step, { doc, moves }: { doc: Node; moves: Moves }): ((te
 };
 
 /** Writes an edit into Yjs. No letter is written again, but those of blocks that move. */
-export const editWritten = (yjs: Y.Doc, { steps, docs, doc }: Transform): void => {
+export const editWritten = (yjs: Y.Doc, { steps, docs, before, doc }: Transform): void => {
   const docAt = (at: number): Node => docs[at] ?? doc;
   const moves = noMoves();
   let done = 0;
@@ -125,5 +125,5 @@ export const editWritten = (yjs: Y.Doc, { steps, docs, doc }: Transform): void =
     done = at + 1;
   }
   written(yjs, [docAt(done), doc]);
-  sayMoved(textOf(yjs), moves);
+  changeSaid(textOf(yjs), { moves, was: before, now: doc });
 };

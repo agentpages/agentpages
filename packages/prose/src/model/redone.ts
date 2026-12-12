@@ -1,5 +1,5 @@
 import * as Y from "yjs";
-import { type Rewritten, docOf, idsOf, itemOf, sayAgain } from "./again.js";
+import { type Rewritten, yjsOf, idsOf, itemOf, sayAgain } from "./again.js";
 import { AGAIN } from "./names.js";
 
 /** What Yjs's undo keeps of one change: what it deleted. */
@@ -27,7 +27,7 @@ const standingNow = (yjs: Y.Doc, id: Y.ID): Y.ID => {
 
 /** Says of the letters that Yjs's undo or redo wrote again which letters they are, in a change of their own. */
 export const sayRedone = (text: Y.Text, undone: Undone): void => {
-  const yjs = docOf(text);
+  const yjs = yjsOf(text);
   const copies = rewrittenIn(yjs, undone).map((was): Rewritten => ({ now: standingNow(yjs, was), was }));
   yjs.transact(() => {
     sayAgain(yjs, copies);

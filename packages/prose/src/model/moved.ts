@@ -1,7 +1,8 @@
 import type { Node } from "prosemirror-model";
 import { ReplaceStep, type Step, type Transform } from "prosemirror-transform";
 import * as Y from "yjs";
-import { docOf, idsAt, type Rewritten, sayAgain } from "./again.js";
+import { yjsOf, idsAt, type Rewritten, sayAgain } from "./again.js";
+import { spansWritten } from "./cover.js";
 import { insertBlocks, sizeOf, startOf } from "./flat.js";
 import { sharedIn, stepWritten, tokensOf } from "./steps.js";
 
@@ -34,10 +35,10 @@ export const isWhole = (step: Step, doc: Node): step is ReplaceStep => {
 export const wholeWritten = (text: Y.Text, { step, doc, moves }: { step: ReplaceStep; doc: Node; moves: Moves }): void => {
   const [from, to] = [doc.resolve(step.from).index(), doc.resolve(step.to).index()];
   const [start, gone, come] = [startOf(doc.children.slice(0, from)), doc.children.slice(from, to), step.slice.content.content];
-  moves.gone.push(...heldAt(text, [start, gone]));
+  moves.gone = [...moves.gone, ...heldAt(text, [start, gone])];
   text.delete(start, startOf(gone));
   insertBlocks(text, [start, come]);
-  moves.come.push(...heldAt(text, [start, come]));
+  moves.come = [...moves.come, ...heldAt(text, [start, come])];
 };
 
 /** The places of a block that are in its copy: those at its start and at its end that read the same. */
@@ -51,22 +52,28 @@ const pairsOf = (was: Held, now: Held): Rewritten[] => {
 };
 
 /** Says of the blocks that a change took out and put in again, which is all Yjs knows of a move, which letters and markers they are. */
-export const sayMoved = (text: Y.Text, { gone, come }: Moves): void => {
+const sayMoved = (text: Y.Text, { gone, come }: Moves): void => {
   const left = [...gone];
   const copies = come.flatMap((now) => {
     const at = left.findIndex(({ node }) => node.attrs.id === now.node.attrs.id);
     return left.splice(at, Number(at >= 0)).flatMap((was) => pairsOf(was, now));
   });
-  sayAgain(docOf(text), copies);
+  sayAgain(yjsOf(text), copies);
 };
 
-/** Writes into a text what an editor did, step by step, and says which blocks it moved. */
-export const stepsWritten = (text: Y.Text, { steps, docs, doc }: Transform): void => {
+/** Says what cannot be seen in a text that a change was written into: which blocks it moved, and then which letters have spans. */
+export const changeSaid = (text: Y.Text, { moves, was, now }: { moves: Moves; was: Node; now: Node }): void => {
+  sayMoved(text, moves);
+  spansWritten(text, [was, now]);
+};
+
+/** Writes into a text what an editor did, step by step, and says which blocks it moved and which letters have spans. */
+export const stepsWritten = (text: Y.Text, { steps, docs, before, doc }: Transform): void => {
   const moves = noMoves();
   for (const [at, step] of steps.entries()) {
     const [was, now] = [docs[at] ?? doc, docs[at + 1] ?? doc];
     if (isWhole(step, was)) wholeWritten(text, { step, doc: was, moves });
     else stepWritten(text, [was, now]);
   }
-  sayMoved(text, moves);
+  changeSaid(text, { moves, was: before, now: doc });
 };

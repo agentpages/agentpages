@@ -1,6 +1,7 @@
 import type { Node } from "prosemirror-model";
 import * as Y from "yjs";
 import { type Rewritten, type Letter, lettersIn, onceEach, sayAgain } from "../model/again.js";
+import { spansWritten } from "../model/cover.js";
 import { lengthOf, type Run, runsIn } from "../model/flat.js";
 import { documentIn, textOf } from "./fold.js";
 import { written } from "./write.js";
@@ -23,10 +24,12 @@ const standingIn = (now: Y.Text, earlier: Y.Text): Rewritten[] => {
   });
 };
 
-/** Makes a document what an earlier one was, says of the letters it writes again which they are, and leaves one of each. */
+/** Makes a document what an earlier one was, says of the letters it writes again which they are and which spans they have, and leaves one of each. */
 export const restoreWritten = (yjs: Y.Doc, [now, past]: [Node, Y.Doc]): void => {
   const first = Y.getState(yjs.store, yjs.clientID);
-  written(yjs, [now, documentIn(past)]);
+  const then = documentIn(past);
+  written(yjs, [now, then]);
   sayAgain(yjs, standingIn(textOf(yjs), textOf(past)).filter(({ now: { client, clock } }) => client === yjs.clientID && clock >= first));
+  spansWritten(textOf(yjs), [now, then]);
   onceEach(textOf(yjs));
 };

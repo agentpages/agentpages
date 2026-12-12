@@ -5,6 +5,11 @@ export type BlockName = "textblock" | "divider" | "contents" | "pending";
 
 export type MarkName = "link" | "underline" | "highlight" | "color" | "bold" | "italic" | "strike" | "code";
 
+/** The marks that stay with their letters whatever others write. The rest are attributes of letters in a Yjs text. */
+export const SPAN_NAMES = ["link"] as const;
+
+export type SpanName = (typeof SPAN_NAMES)[number];
+
 /** What stands in a line for itself and is no word. `footnote` is the number of one, and `note` the id of its block. */
 export type AtomName = "footnote";
 

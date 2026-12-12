@@ -2,9 +2,11 @@ import type { LiveChange } from "@agentpages/protocol";
 import type { Attrs, Node } from "prosemirror-model";
 import * as Y from "yjs";
 import { againOf } from "../model/again.js";
-import { blocksIn, Unreadable } from "../model/flat.js";
-import { AGAIN, LOOK, TEXT } from "../model/names.js";
+import { blocksIn } from "../model/flat.js";
+import { AGAIN, LOOK, SPANS, TEXT } from "../model/names.js";
 import { schema } from "../model/schema.js";
+import { spansOf } from "../model/spans.js";
+import { Unreadable } from "../model/unreadable.js";
 
 export const textOf = (yjs: Y.Doc): Y.Text => yjs.getText(TEXT);
 
@@ -31,6 +33,7 @@ export const folded = (parts: readonly Uint8Array[]): Y.Doc => {
   const yjs = new Y.Doc();
   textOf(yjs);
   againOf(yjs);
+  spansOf(yjs);
   lookOf(yjs);
   yjs.transact(() => {
     for (const part of parts) Y.applyUpdate(yjs, part);
@@ -38,9 +41,9 @@ export const folded = (parts: readonly Uint8Array[]): Y.Doc => {
   return yjs;
 };
 
-/** Refuses a Yjs document with a root other than the text, what is written again, and the look. */
+/** Refuses a Yjs document with a root other than the text, what is written again, the spans and the look. */
 export const checkRoots = (yjs: Y.Doc): void => {
-  const stray = [...yjs.share.keys()].find((root) => ![TEXT, AGAIN, LOOK].includes(root));
+  const stray = [...yjs.share.keys()].find((root) => ![TEXT, AGAIN, SPANS, LOOK].includes(root));
   if (stray !== undefined) throw new Unreadable(`A document has no root ${stray}.`);
 };
 

@@ -102,16 +102,28 @@ const blockBefore = (doc: Node, pos: number): number => {
   return resolved.depth === 0 ? resolved.index(0) - 1 : resolved.index(0);
 };
 
+/** The blocks that differ between two documents: the first, and the last in each. */
+interface Between {
+  first: number;
+  lastWas: number;
+  lastNow: number;
+}
+
+export const blocksBetween = (was: Node, now: Node): Between | undefined => {
+  const start = was.content.findDiffStart(now.content);
+  const end = was.content.findDiffEnd(now.content);
+  if (start === null || end === null) return undefined;
+  const overlap = Math.max(0, start - Math.min(end.a, end.b));
+  return { first: blockAt(was, start), lastWas: blockBefore(was, end.a + overlap), lastNow: blockBefore(now, end.b + overlap) };
+};
+
 /**
  * Writes into the text what a step changed, from the document before it to the one after: the blocks it touched, and
  * of them only what differs.
  */
 export const stepWritten = (text: Y.Text, [was, now]: [Node, Node]): void => {
-  const start = was.content.findDiffStart(now.content);
-  const end = was.content.findDiffEnd(now.content);
-  if (start === null || end === null) return;
-  const overlap = Math.max(0, start - Math.min(end.a, end.b));
-  const first = blockAt(was, start);
-  const [lastWas, lastNow] = [blockBefore(was, end.a + overlap), blockBefore(now, end.b + overlap)];
+  const between = blocksBetween(was, now);
+  if (between === undefined) return;
+  const { first, lastWas, lastNow } = between;
   blocksWritten(text, [startOf(was.children.slice(0, first)), was.children.slice(first, lastWas + 1), now.children.slice(first, lastNow + 1)]);
 };

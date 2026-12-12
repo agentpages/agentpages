@@ -1,4 +1,4 @@
-import { blockOf, type Run, runsIn, stepsWritten, Unreadable } from "@agentpages/prose";
+import { againOf, blockOf, type Run, runsIn, spansOf, stepsWritten, Unreadable, yjsOf } from "@agentpages/prose";
 import { Fragment, type Node } from "prosemirror-model";
 import { type EditorState, Plugin, PluginKey, type Transaction } from "prosemirror-state";
 import { ReplaceStep } from "prosemirror-transform";
@@ -106,9 +106,9 @@ const allBlocks = (text: Y.Text, doc: Node): [number, number, Node[]] => [0, doc
  * Shows in the editor what others changed in the text: the blocks it touched, and of them only what differs. What it
  * cannot read stops it until the whole text can be read again.
  */
-const shownChange = (view: EditorView, [text, events]: [Y.Text, Events]): void => {
+const shownChange = (view: EditorView, [text, events]: [Y.Text, Events | "all"]): void => {
   const { doc } = view.state;
-  const touched = readOrNull(() => (isForeign(view.state) ? allBlocks(text, doc) : touchedBlocks(text, [events, doc])));
+  const touched = readOrNull(() => (events === "all" || isForeign(view.state) ? allBlocks(text, doc) : touchedBlocks(text, [events, doc])));
   const tr = touched === null ? view.state.tr.setMeta(BINDING, true) : followed(replaced(view.state, touched), view.state).setMeta(BINDING, false);
   view.dispatch(tr.setMeta("addToHistory", false));
 };
@@ -146,8 +146,20 @@ export const binding = (text: Y.Text): Plugin<boolean> =>
       const observe = (events: Y.YEvent<Y.AbstractType<unknown>>[], transaction: Y.Transaction): void => {
         if (transaction.origin !== BINDING) shownChange(view, [text, events]);
       };
+      const [spans, again] = [spansOf(yjsOf(text)), againOf(yjsOf(text))];
+      const observeMarks = (event: Y.YMapEvent<unknown>, transaction: Y.Transaction): void => {
+        if (transaction.origin !== BINDING && (event.target === spans || spans.size > 0)) shownChange(view, [text, "all"]);
+      };
       text.observeDeep(observe);
-      return { destroy: () => { text.unobserveDeep(observe); } };
+      spans.observe(observeMarks);
+      again.observe(observeMarks);
+      return {
+        destroy: () => {
+          text.unobserveDeep(observe);
+          spans.unobserve(observeMarks);
+          again.unobserve(observeMarks);
+        },
+      };
     },
   });
 

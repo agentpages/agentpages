@@ -88,6 +88,8 @@ export const shapeAsAgent = actingAsAgent({
       { op: "join", target: both },
       { op: "join", target: both },
       { op: "set", target, kind: "toggle", align: "right" },
+      { op: "format", target: { find: words.slice(0, 2).join(""), within: id }, link: "https://a.io" },
+      { op: "format", target, link: false },
       { op: "set", target, level: 3 },
       { op: "set", target: { root: true }, font: "serif" },
       { op: "format", target, bold: true, highlight: "green" },

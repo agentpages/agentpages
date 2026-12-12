@@ -4,6 +4,7 @@
 
 ```ts
 
+import { Attrs } from 'prosemirror-model';
 import { BODY } from '@agentpages/protocol';
 import { DocKind } from '@agentpages/protocol';
 import { DocOp } from '@agentpages/protocol';
@@ -15,6 +16,9 @@ import { Node as Node_2 } from 'prosemirror-model';
 import { Schema } from 'prosemirror-model';
 import { Transform } from 'prosemirror-transform';
 import * as Y from 'yjs';
+
+// @public
+export const againOf: (yjs: Y.Doc) => Y.Map<unknown>;
 
 // @public
 export const ATOM_LETTER = "￼";
@@ -30,10 +34,8 @@ export type BlockName = "textblock" | "divider" | "contents" | "pending";
 // @public
 export const blockOf: (run: Run, into?: Into) => Node_2;
 
-// Warning: (ae-forgotten-export) The symbol "Ops" needs to be exported by the entry point index.d.ts
-//
 // @public
-export const blocksIn: (text: Ops, into?: Into) => Node_2[];
+export const blocksIn: (text: Y.Text, into?: Into) => Node_2[];
 
 // Warning: (ae-forgotten-export) The symbol "Block" needs to be exported by the entry point index.d.ts
 //
@@ -41,9 +43,6 @@ export const blocksIn: (text: Ops, into?: Into) => Node_2[];
 export const blocksOf: (doc: Node_2) => Block[];
 
 export { BODY }
-
-// @public
-export const copiesWritten: (text: Y.Text, input: [Node_2, Move]) => void;
 
 // @public (undocumented)
 export const depthOf: (node: Node_2) => number;
@@ -114,14 +113,6 @@ export type MarkName = "link" | "underline" | "highlight" | "color" | "bold" | "
 export const MAX_DEPTH = 23;
 
 // @public
-export interface Move {
-    // (undocumented)
-    index: number;
-    // (undocumented)
-    nodes: readonly Node_2[];
-}
-
-// @public
 export const parseMarkdown: (markdown: string) => Written;
 
 // @public
@@ -172,7 +163,7 @@ export interface Run {
 }
 
 // @public
-export const runsIn: (text: Ops) => Run[];
+export const runsIn: (text: Y.Text) => Run[];
 
 // Warning: (ae-forgotten-export) The symbol "Undone" needs to be exported by the entry point index.d.ts
 //
@@ -183,10 +174,13 @@ export const sayRedone: (text: Y.Text, undone: Undone) => void;
 export const schema: Schema<BlockName | AtomName | "doc" | "text", MarkName>;
 
 // @public
+export const spansOf: (yjs: Y.Doc) => Y.Map<unknown>;
+
+// @public
 export const startOf: (nodes: readonly Node_2[]) => number;
 
 // @public
-export const stepWritten: (text: Y.Text, input: [Node_2, Node_2]) => void;
+export const stepsWritten: (text: Y.Text, input: Transform) => void;
 
 // @public
 export const TEXT = "prose";
@@ -201,6 +195,9 @@ export interface Written {
     // (undocumented)
     notices: string[];
 }
+
+// @public
+export const yjsOf: (input: Y.Text) => Y.Doc;
 
 // (No @packageDocumentation comment for this package)
 

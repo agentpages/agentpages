@@ -1,9 +1,9 @@
 import type { Attrs, Mark, Node, NodeType, Schema } from "prosemirror-model";
 import * as Y from "yjs";
-import { type AtomName, type BlockName, type MarkName, schema } from "./schema.js";
-
-/** What Yjs holds that is no part of a document. */
-export class Unreadable extends Error {}
+import { KIND } from "./names.js";
+import { type AtomName, type BlockName, type MarkName, schema, type SpanName } from "./schema.js";
+import { isSpanName, type Spanned, stretchesIn } from "./spans.js";
+import { unreadable, Unreadable } from "./unreadable.js";
 
 /** The key of a marker that names its block. */
 const TYPE = "type";
@@ -11,19 +11,15 @@ const TYPE = "type";
 /** The id of letters that no marker of a block of text ends, as they read. Every other block has a marker. */
 export const LOOSE = "";
 
-/** The key of an atom that names it. */
-const KIND = "kind";
-
-/** Some of a text as Yjs gives it: letters or an atom, with their attributes, or a marker. */
+/** Some of a text: letters or an atom, with their attributes as Yjs gives them, and their spans, or a marker. */
 interface Op {
   insert: unknown;
   attributes?: Record<string, unknown>;
+  spans?: Spanned;
 }
 
-/** A Yjs text, whose delta Yjs leaves without a type. */
-interface Ops {
-  toDelta(): Op[];
-}
+/** What Yjs gives of a text, which it leaves without a type. */
+const deltaOf = (text: { toDelta(): Op[] }): Op[] => text.toDelta();
 
 /** The marker of a block, or none for letters that no marker of a block of text ends, and the letters before it. */
 export interface Run {
@@ -33,9 +29,8 @@ export interface Run {
   start: number;
 }
 
-const unreadable = (what: string): Unreadable => new Unreadable(`A document has no ${what}.`);
-
-const isMark = (name: string): name is MarkName => Object.hasOwn(schema.marks, name);
+/** Whether a mark is an attribute of letters in a Yjs text. */
+const isFormat = (name: string): name is Exclude<MarkName, SpanName> => Object.hasOwn(schema.marks, name) && !isSpanName(name);
 
 const isBlock = (name: unknown): name is BlockName => typeof name === "string" && schema.nodes[name]?.isInGroup("block") === true;
 
@@ -49,7 +44,7 @@ type Into = Schema<BlockName | AtomName | "doc" | "text", MarkName>;
 const markIn =
   (into: Into) =>
   ([name, attrs]: [string, unknown]): Mark => {
-    if (!isMark(name) || !isRecord(attrs)) throw unreadable(`mark ${name}`);
+    if (!isFormat(name) || !isRecord(attrs)) throw unreadable(`mark ${name}`);
     return into.mark(name, attrs);
   };
 
@@ -87,14 +82,41 @@ const endedBy = (marker: Y.Map<unknown>, [ops, start]: [Op[], number]): Run[] =>
   return ops.length === 0 ? [own] : [{ marker: null, ops, start }, own];
 };
 
+/** The part of letters or an atom that begins at a place, up to another, with some spans. */
+const partOf = ({ insert, attributes }: Op, { from, to, spans }: { from: number; to: number; spans: Spanned }): Op => ({
+  insert: typeof insert === "string" ? insert.slice(from, to) : insert,
+  ...(attributes === undefined ? {} : { attributes }),
+  spans,
+});
+
+/** What a text holds, in parts that each have the same spans. */
+const opsIn = (text: Y.Text): Op[] => {
+  const ops = deltaOf(text);
+  const stretches = stretchesIn(text);
+  if (stretches.length === 0) return ops;
+  let [at, next, spans]: [number, number, Spanned] = [0, 0, []];
+  return ops.flatMap((op) => {
+    const [parts, end]: [Op[], number] = [[], at + sizeOfOp(op)];
+    const start = at;
+    while (at < end) {
+      const stretch = stretches[next];
+      if (stretch !== undefined && stretch.at <= at) [spans, next] = [stretch.spans, next + 1];
+      const until = Math.min(end, stretches[next]?.at ?? end);
+      parts.push(partOf(op, { from: at - start, to: until - start, spans }));
+      at = until;
+    }
+    return parts;
+  });
+};
+
 /**
  * The runs of a text: a run for each marker, with the letters since the one before. Letters that no marker of a block
  * of text ends, at the end or before a block that holds none, are a run without a marker.
  */
-export const runsIn = (text: Ops): Run[] => {
+export const runsIn = (text: Y.Text): Run[] => {
   const runs: Run[][] = [];
   let [ops, start, at]: [Op[], number, number] = [[], 0, 0];
-  for (const op of text.toDelta()) {
+  for (const op of opsIn(text)) {
     const marker = markerIn(op.insert);
     at += sizeOfOp(op);
     if (marker === null) ops.push(op);
@@ -129,8 +151,8 @@ export const checkAtom = (embed: unknown): void => {
 /** Letters or an atom, with their marks. */
 const wordsIn =
   (into: Into) =>
-  ({ insert, attributes }: Op): Node => {
-    const marks = marksIn(attributes, into);
+  ({ insert, attributes, spans = [] }: Op): Node => {
+    const marks = spans.reduce<readonly Mark[]>((all, { kind, fields }) => into.mark(kind, fields).addToSet(all), marksIn(attributes, into));
     return isRecord(insert) ? atomIn(insert, { into, marks }) : into.text(String(insert), marks);
   };
 
@@ -154,7 +176,7 @@ export const blockOf = (run: Run, into: Into = schema): Node => {
 };
 
 /** The blocks of a text. It changes nothing: what cannot be read is an error, and never removed. */
-export const blocksIn = (text: Ops, into: Into = schema): Node[] => runsIn(text).map((run) => blockOf(run, into));
+export const blocksIn = (text: Y.Text, into: Into = schema): Node[] => runsIn(text).map((run) => blockOf(run, into));
 
 /** Whether a block has a marker in the text: all but letters that no marker ends. */
 export const hasMarker = ({ isTextblock, attrs }: Node): boolean => !isTextblock || attrs.id !== LOOSE;
@@ -173,10 +195,10 @@ export const entriesOf = (node: Node): [string, Value][] => [
   ...Object.entries<Value | null>(node.attrs).filter((entry): entry is [string, Value] => entry[1] !== null),
 ];
 
-const NO_MARKS: Record<string, null> = Object.fromEntries(Object.keys(schema.marks).map((name) => [name, null]));
+const NO_MARKS: Record<string, null> = Object.fromEntries(Object.keys(schema.marks).filter(isFormat).map((name) => [name, null]));
 
-/** The attributes of Yjs that are some marks, and no others. */
-export const attributesOf = (marks: readonly Mark[]): Record<string, Attrs | null> => ({ ...NO_MARKS, ...Object.fromEntries(marks.map(({ type, attrs }) => [type.name, attrs])) });
+/** The attributes of Yjs that are some marks, and no others. A span is no attribute. */
+export const attributesOf = (marks: readonly Mark[]): Record<string, Attrs | null> => ({ ...NO_MARKS, ...Object.fromEntries(marks.filter(({ type }) => isFormat(type.name)).map(({ type, attrs }) => [type.name, attrs])) });
 
 /** Writes letters or an atom into a text at a place, and returns the place after them. */
 export const insertWords = (text: Y.Text, [at, words]: [number, Node]): number => {

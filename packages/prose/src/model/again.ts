@@ -25,7 +25,8 @@ export const againIn = (key: unknown, value: unknown): Again | null => {
   return { by, copy, length, client, clock };
 };
 
-export const docOf = ({ doc }: Y.Text): Y.Doc => {
+/** The Yjs document that a text is in. */
+export const yjsOf = ({ doc }: Y.Text): Y.Doc => {
   if (doc === null) throw new TypeError("The text is in no document.");
   return doc;
 };
@@ -49,22 +50,23 @@ const saidIn = (yjs: Y.Doc): Map<number, Again[]> => {
   return byClient;
 };
 
-/** The last of some entries that begins at a clock or before it. */
-const entryAt = (entries: readonly Again[], clock: number): Again | undefined => {
-  let [low, high] = [0, entries.length];
+/** The last of some things in order that begins at a clock or before it. */
+export const lastUpTo = <T>(things: readonly T[], [clock, startOf]: [number, (thing: T) => number]): T | undefined => {
+  let [low, high] = [0, things.length];
   while (low < high) {
     const middle = Math.floor((low + high) / 2);
-    if ((entries[middle]?.copy ?? 0) <= clock) low = middle + 1;
+    const thing = things[middle];
+    if (thing !== undefined && startOf(thing) <= clock) low = middle + 1;
     else high = middle;
   }
-  return entries[low - 1];
+  return things[low - 1];
 };
 
 /** Reads which letter each letter of a document is. */
-const rootsOf = (yjs: Y.Doc): RootOf => {
+export const rootsOf = (yjs: Y.Doc): RootOf => {
   const entries = saidIn(yjs);
   return (id) => {
-    const again = entryAt(entries.get(id.client) ?? [], id.clock);
+    const again = lastUpTo(entries.get(id.client) ?? [], [id.clock, ({ copy }) => copy]);
     const isSaid = again !== undefined && id.clock < again.copy + again.length;
     return isSaid ? Y.createID(again.client, again.clock + id.clock - again.copy) : id;
   };
@@ -84,7 +86,7 @@ export const idsAt = (text: Y.Text, [at, length]: [number, number]): Y.ID[] => {
   const { item: first } = Y.createRelativePositionFromTypeIndex(text, at);
   const ids: Y.ID[][] = [];
   let left = length;
-  for (let item = first === null ? null : itemOf(docOf(text), first); item !== null && left > 0; item = item.right) {
+  for (let item = first === null ? null : itemOf(yjsOf(text), first); item !== null && left > 0; item = item.right) {
     if (item.deleted || !item.countable) continue;
     const skipped = ids.length === 0 && first !== null ? first.clock - item.id.clock : 0;
     const some = idsOf(item).slice(skipped, skipped + left);
@@ -104,7 +106,7 @@ export interface Letter {
 /** The first item of a text, gone or not. */
 const firstOf = (text: Y.Text): Y.Item | null => {
   const { item } = Y.createRelativePositionFromTypeIndex(text, 0);
-  let first = item === null ? null : itemOf(docOf(text), item);
+  let first = item === null ? null : itemOf(yjsOf(text), item);
   while (first?.left) first = first.left;
   return first;
 };
@@ -162,7 +164,7 @@ const namedIn = (yjs: Y.Doc): Set<unknown> => {
  * than it reads is not the same, so that no entry deletes the words of others.
  */
 export const onceEach = (text: Y.Text): void => {
-  const [seen, rootOf, named] = [new Set<string>(), rootsOf(docOf(text)), namedIn(docOf(text))];
+  const [seen, rootOf, named] = [new Set<string>(), rootsOf(yjsOf(text)), namedIn(yjsOf(text))];
   const copies = lettersIn(text, (item) => named.has(item)).filter(({ id, letter }) => {
     const { client, clock } = rootOf(id);
     const key = `${String(client)}.${String(clock)} ${letter}`;

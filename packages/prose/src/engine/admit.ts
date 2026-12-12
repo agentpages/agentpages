@@ -4,6 +4,7 @@ import { STORES } from "./digest.js";
 import { type Again, againIn, againOf } from "../model/again.js";
 import { blockOf, checkAtom, marksIn } from "../model/flat.js";
 import { checkLook, checkRoots, isComplete, lookOf, textOf } from "./fold.js";
+import { spanIn, spansOf } from "../model/spans.js";
 import { isOutOfPlace } from "./order.js";
 
 /**
@@ -52,11 +53,11 @@ export const broughtBy = ({ doc, beforeState, afterState }: Y.Transaction): Stru
 
 const isMarker = (text: Y.Text, type: unknown): type is Y.Map<unknown> => type instanceof Y.Map && type.parent === text;
 
-/** Whether an item is where a document holds what it is: letters, marks and markers in the text, and the rest in a marker, in the look or among what is written again. */
+/** Whether an item is where a document holds what it is: letters, marks and markers in the text, and the rest in a marker, in the look, among the spans or among what is written again. */
 const isPlaced = (yjs: Y.Doc, { parent, parentSub, content }: Y.Item): boolean => {
   const text = textOf(yjs);
   if (parent === text) return parentSub === null && !(content instanceof Y.ContentAny);
-  return (isMarker(text, parent) || parent === againOf(yjs) || parent === lookOf(yjs)) && parentSub !== null && content instanceof Y.ContentAny;
+  return (isMarker(text, parent) || [againOf(yjs), spansOf(yjs), lookOf(yjs)].some((root) => root === parent)) && parentSub !== null && content instanceof Y.ContentAny;
 };
 
 /** The items that a transaction brought and that are there. */
@@ -86,6 +87,12 @@ const isUnsound =
     const again = againIn(item.parentSub, againOf(yjs).get(String(item.parentSub)));
     return again === null || !isSound(yjs, [item, again]);
   };
+
+/** Whether an item that a transaction brought is a span of letters that the document has never had. One that is no span is an error. */
+const isOfNone =
+  (yjs: Y.Doc) =>
+  ({ parent, parentSub }: Y.Item): boolean =>
+    parent === spansOf(yjs) && !spanIn(spansOf(yjs).get(String(parentSub))).runs.every(({ client, to }) => isHeld(yjs, [client, to]));
 
 /** The marker that an item is, or is an attribute of. */
 const markerOf = ({ parent, content }: Y.Item): unknown => (content instanceof Y.ContentType ? content.type : parent);
@@ -128,6 +135,16 @@ export interface Merged {
 
 export const malformed = (message: string): LiveVerdict<never> => ({ ok: false, refusal: { error: "InvalidParams", message } });
 
+/** What an update did that no update of a document does. */
+const wrongIn = ({ transaction, unsays }: Merged): string | undefined => {
+  const { doc } = transaction;
+  if (!isComplete(doc)) return "builds on one that the document does not hold.";
+  if (isOutOfPlace(transaction, listedBy(transaction))) return "is not one of a document: it puts letters or blocks where they say they were not.";
+  if (isMisplacedBy(transaction)) return "is not one of a document: it puts something where a document has no place for it.";
+  if (unsays || liveBy(transaction).some(isUnsound(doc))) return "is not one of a document: it says what it may not of letters written again.";
+  return liveBy(transaction).some(isOfNone(doc)) ? "is not one of a document: it marks letters that the document does not have." : undefined;
+};
+
 /** What came of an update, or why it cannot be merged. */
 export const arrived = (yjs: Y.Doc, update: Uint8Array): LiveVerdict<Merged> => {
   try {
@@ -139,10 +156,8 @@ export const arrived = (yjs: Y.Doc, update: Uint8Array): LiveVerdict<Merged> => 
       return { transaction, unmarks: removed.some(({ content }) => content instanceof Y.ContentType), unsays: removed.some(({ parent }) => parent === againOf(yjs)) };
     });
     const { transaction } = merged;
-    if (!isComplete(yjs)) return malformed("The update builds on one that the document does not hold.");
-    if (isOutOfPlace(transaction, listedBy(transaction))) return malformed("The update is not one of a document: it puts letters or blocks where they say they were not.");
-    if (isMisplacedBy(transaction)) return malformed("The update is not one of a document: it puts something where a document has no place for it.");
-    if (merged.unsays || liveBy(transaction).some(isUnsound(yjs))) return malformed("The update is not one of a document: it says what it may not of letters written again.");
+    const wrong = wrongIn(merged);
+    if (wrong !== undefined) return malformed(`The update ${wrong}`);
     readTouched(transaction);
     return { ok: true, value: merged };
   } catch (error) {
