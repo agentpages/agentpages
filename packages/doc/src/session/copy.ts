@@ -21,6 +21,6 @@ export interface Resync {
 
 /** The person's copy brought up to the Store's, or a new one when theirs holds what the Store has no longer, as after a delete. */
 export const readInto = ({ had, stored, unsent }: Resync): Y.Doc => {
-  const made = brought(new Y.Doc(), [stored, ...unsent]);
+  const made = brought(new Y.Doc({ gc: false }), [stored, ...unsent]);
   return had !== null && holds(made, had) ? brought(had, [stored]) : made;
 };
