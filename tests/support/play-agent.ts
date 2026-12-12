@@ -27,7 +27,7 @@ export interface BlockRead {
   days: string[];
 }
 
-const daysIn = (words: string): string[] => (words.startsWith("```") ? [] : [...words.matchAll(/:date\[([\d-]+)\]/gu)].map(([, day = ""]) => day));
+const daysIn = (words: string): string[] => (words.trimStart().startsWith("```") ? [] : [...words.matchAll(/:date\[([\d-]+)\]/gu)].map(([, day = ""]) => day));
 
 const blocksRead = (text: string): BlockRead[] =>
   text.split(/^@/mu).flatMap((block) => {
