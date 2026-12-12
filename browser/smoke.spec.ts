@@ -1,3 +1,4 @@
+import { runsIn } from "@agentpages/prose";
 import { expect, type Locator, type Page } from "@playwright/test";
 import type { Agent, Doc } from "./support/agent.ts";
 import { openDoc, placeCaret, test } from "./support/test.ts";
@@ -145,8 +146,10 @@ test("what a person copied from a web page is pasted as blocks, without a link t
     "bullet: Inner < 1",
     "bullet: Two",
   ]);
-  expect((await doc.body()).toJSON()).toContain("https://example.com/");
-  expect((await doc.body()).toJSON()).not.toContain("javascript");
+  const words = JSON.stringify(runsIn(await doc.body()).map(({ ops }) => ops));
+
+  expect(words).toContain("https://example.com/");
+  expect(words).not.toContain("javascript");
   await expect(editor.locator("a")).toHaveText(["the site"]);
 });
 

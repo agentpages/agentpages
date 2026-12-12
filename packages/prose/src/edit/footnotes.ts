@@ -1,34 +1,37 @@
 import { Fragment, type Node } from "prosemirror-model";
 import { NEW_NOTE } from "../markdown/notes.js";
-import { freshId, type Random } from "../model/ids.js";
-import { blocksOf, idOf, withAttrs } from "../model/places.js";
+import { named, type Naming } from "../model/ids.js";
+import { withAttrs } from "../model/places.js";
 import { schema } from "../model/schema.js";
 import type { OpChange } from "./change.js";
 
 const idIn = ({ attrs }: Node): unknown => attrs.id;
 
-const isNew = (name: unknown): name is string => typeof name === "string" && name.startsWith(NEW_NOTE);
+const isNewNote = (name: unknown): name is string => typeof name === "string" && name.startsWith(NEW_NOTE);
 
-/** A node in which every new footnote is named by the id of its block. */
-const renamed = (node: Node, ids: ReadonlyMap<unknown, string>): Node => {
-  const number = schema.marks.footnote.isInSet(node.marks);
-  const note = ids.get(number?.attrs.note);
-  if (note !== undefined) return node.mark(schema.mark("footnote", { note }).addToSet(node.marks));
-  if (node.isText) return node;
-  return withAttrs(node.copy(Fragment.from(node.children.map((child) => renamed(child, ids)))), { id: ids.get(node.attrs.id) ?? idIn(node) });
+/** Where the ids of new blocks come from, and those that new footnotes got, by their names. */
+interface Names extends Naming {
+  notes: ReadonlyMap<unknown, string>;
+}
+
+/** Words in which the number of a new footnote names the block of the note. */
+const numbered = (words: Node, { notes }: Names): Node => {
+  const note = words.type === schema.nodes.footnote ? notes.get(words.attrs.note) : undefined;
+  return note === undefined ? words : words.type.create({ note }, null, words.marks);
 };
 
-/** Gives an id to every footnote that a change writes. */
-export const identified = (doc: Node, { change, random }: { change: OpChange; random: Random }): OpChange => {
-  const taken = new Set(blocksOf(doc).map(({ node }) => idOf(node)));
-  const ids = new Map<unknown, string>();
-  const names = change.splices.flatMap(({ content }) => content.content.map(idIn)).filter(isNew);
-  for (const name of names) {
-    const id = freshId(taken, random);
-    taken.add(id);
-    ids.set(name, id);
-  }
-  if (ids.size === 0) return change;
-  const splices = change.splices.map(({ content, ...range }) => ({ ...range, content: Fragment.from(content.content.map((node) => renamed(node, ids))) }));
-  return { ...change, splices };
+const identifiedIn =
+  (names: Names) =>
+  (node: Node): Node => {
+    if (node.isInline) return numbered(node, names);
+    const block = node.copy(Fragment.from(node.children.map((words) => numbered(words, names))));
+    return withAttrs(block, { id: names.notes.get(idIn(node)) ?? idIn(node) ?? named(names) });
+  };
+
+/** Gives an id to every new block that a change writes. A footnote has a name until then. */
+export const identified = (change: OpChange, naming: Naming): OpChange => {
+  const ids = change.splices.flatMap(({ content }) => content.content.map(idIn));
+  const notes = new Map(ids.filter(isNewNote).map((name) => [name, named(naming)]));
+  const identify = identifiedIn({ ...naming, notes });
+  return { ...change, splices: change.splices.map(({ content, ...range }) => ({ ...range, content: Fragment.from(content.content.map(identify)) })) };
 };

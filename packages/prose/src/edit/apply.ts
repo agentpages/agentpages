@@ -6,10 +6,12 @@ const overlap = (one: LetterRange, other: LetterRange): boolean => one.from < ot
 
 const isInsert = ({ from, to }: LetterRange): boolean => from === to;
 
+/** Does one change. Blocks in the place of letters split the block of those: the first and the last are its halves. */
 const splice = (edit: Transform, { from, to, content }: Splice): void => {
   const start = edit.mapping.map(from, 1);
   const end = isInsert({ from, to }) ? start : edit.mapping.map(to, -1);
-  edit.step(new ReplaceStep(start, end, new Slice(content, 0, 0)));
+  const open = Number(content.firstChild?.isTextblock === true && edit.doc.resolve(start).parent.isTextblock);
+  edit.step(new ReplaceStep(start, end, new Slice(content, open, open)));
 };
 
 const isStyle = ({ splices }: OpChange): boolean => splices.length === 0;

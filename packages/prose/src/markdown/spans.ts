@@ -1,15 +1,18 @@
 import type { PhrasingContent } from "mdast";
 import { Mark, type Node } from "prosemirror-model";
-import { lettersOf, runOf } from "../model/places.js";
+import { isAtom, lettersOf, runOf } from "../model/places.js";
 import { schema } from "../model/schema.js";
 import { tagged } from "./tags.js";
 
+/** The number of a footnote as Markdown has it. */
+export const numberOf = ({ attrs }: Node): string => `[^${String(attrs.note)}]`;
+
 const isCode = (node: Node): boolean => schema.marks.code.isInSet(node.marks) !== undefined;
 
-const isBlank = (node: Node): boolean => !isCode(node) && node.textContent.trim() === "";
+const isBlank = (node: Node): boolean => node.isText && !isCode(node) && node.textContent.trim() === "";
 
 /** A text, with every space and line break apart from its words. */
-const piecesOf = (node: Node): Node[] => (isCode(node) ? [node] : node.textContent.split(/(\s)/u).flatMap((piece) => lettersOf(piece, node.marks)));
+const piecesOf = (node: Node): Node[] => (isAtom(node) || isCode(node) ? [node] : node.textContent.split(/(\s)/u).flatMap((piece) => lettersOf(piece, node.marks)));
 
 const isBreak = (node: Node): boolean => isBlank(node) && node.textContent === "\n";
 
@@ -28,8 +31,7 @@ const settled = (nodes: readonly Node[]): Node[] => {
 const tidy = (nodes: readonly Node[]): Node[] => settled(settled(nodes).toReversed()).toReversed();
 
 const leafOf = (node: Node): PhrasingContent => {
-  const note = schema.marks.footnote.isInSet(node.marks);
-  if (note !== undefined) return { type: "html", value: `[^${String(note.attrs.note)}]` };
+  if (node.type === schema.nodes.footnote) return { type: "html", value: numberOf(node) };
   if (isCode(node)) return { type: "inlineCode", value: node.textContent.replaceAll("\n", " ") };
   return isBreak(node) ? { type: "break" } : { type: "text", value: node.textContent };
 };
@@ -57,7 +59,7 @@ const NONE: Mark | undefined = undefined;
 const nextMark = (nodes: readonly Node[], open: readonly Mark[]): Mark | undefined =>
   nodes
     .slice(0, 1)
-    .flatMap(({ marks }) => marks.filter((mark) => mark.type !== schema.marks.code && mark.type !== schema.marks.footnote && !mark.isInSet(open)))
+    .flatMap(({ marks }) => marks.filter((mark) => mark.type !== schema.marks.code && !mark.isInSet(open)))
     .reduce<Mark | undefined>((best, mark) => (best !== undefined && runWith(best, nodes).length >= runWith(mark, nodes).length ? best : mark), NONE);
 
 const spansFrom = (nodes: readonly Node[], open: readonly Mark[]): PhrasingContent[] => {

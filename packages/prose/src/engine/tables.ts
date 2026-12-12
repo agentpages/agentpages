@@ -1,41 +1,32 @@
-import type { LiveDocument } from "@agentpages/protocol";
 import type { Node } from "prosemirror-model";
-import * as Y from "yjs";
-import { mendedAfterMerge } from "../edit/tables/repair.js";
-import { isTable } from "../model/places.js";
-import { broughtBy } from "./admit.js";
-import { documentIn, fragmentOf } from "./fold.js";
-import { tableAround } from "./touched.js";
-import { renamed, written } from "./write.js";
-import { identified, randomIn, writing } from "./writing.js";
-
-/** Whether a transaction brought something into a table, or deleted something in one. */
-export const changesTable = (transaction: Y.Transaction): boolean => {
-  const fragment = fragmentOf(transaction.doc);
-  const touched: (Y.Item | Y.GC | Y.Skip)[] = broughtBy(transaction);
-  Y.iterateDeletedStructs(transaction, transaction.deleteSet, (struct) => {
-    touched.push(struct);
-  });
-  return touched.some((struct) => struct instanceof Y.Item && tableAround(fragment, struct.parent) !== undefined);
-};
+import type * as Y from "yjs";
+import { identified, type Naming } from "../model/ids.js";
+import { changeSaid } from "../model/moved.js";
+import { isBlank, isTable } from "../model/places.js";
+import { squared } from "../model/tables/square.js";
+import { broughtIn } from "./brought.js";
+import { documentIn, textOf } from "./fold.js";
+import { written } from "./write.js";
 
 const TABLES_MENDED = "Rows and columns that people changed at once were made whole again.";
 
+const isEnd = ({ type }: Node): boolean => type.name === "end";
+
+/** Whether a block is what is left of a table, or an empty cell of one. */
+const isRest = (node: Node, before: Node | undefined): boolean => isEnd(node) || (isBlank(node) && before !== undefined && isEnd(before));
+
 /**
- * Makes whole the tables that people changed at once, by the tables as they were before, and gives an id of its own to
- * every block and row, and says what it did.
+ * Makes every table whole, takes away what is left of one that someone removed while another person changed it, and
+ * says what it did. Every block has an id by then.
  */
-export const tablesMended = (yjs: Y.Doc, { document, before }: { document: LiveDocument; before: readonly Node[] }): string[] => {
-  const was = documentIn(yjs);
-  const { named, now } = mendedAfterMerge(was, { lost: [], before, random: randomIn(yjs, document) });
-  let given = 0;
-  writing(yjs, [
-    document,
-    () => {
-      given = renamed(fragmentOf(yjs), [was, named]);
-      written(yjs, [named, now]);
-    },
-  ]);
-  const isMended = now.children.filter(isTable).some((table) => !before.some((other) => other.eq(table)) && !named.children.some((other) => other.eq(table)));
-  return [...(given > 0 ? [identified(given)] : []), ...(isMended ? [TABLES_MENDED] : [])];
+export const tablesMended = (yjs: Y.Doc, { naming, isNew }: { naming: Naming; isNew: (id: Y.ID) => boolean }): string[] => {
+  const [was, text] = [documentIn(yjs), textOf(yjs)];
+  if (!was.children.some((node) => isTable(node) || isEnd(node))) return [];
+  const squaring = { brought: broughtIn(text, isNew), random: naming.random };
+  const stay = was.children.filter((node, at) => !isRest(node, was.children[at - 1]));
+  const blocks = stay.flatMap((node) => (isTable(node) ? squared(node, squaring).map((one) => identified(one, naming)) : [node]));
+  const now = was.type.create(was.attrs, blocks);
+  if (now.eq(was)) return [];
+  changeSaid(text, { moves: written(yjs, [was, now]), was, now });
+  return blocks.every((node) => was.children.some((other) => other.eq(node))) ? [] : [TABLES_MENDED];
 };

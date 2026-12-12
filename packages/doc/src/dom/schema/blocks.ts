@@ -18,24 +18,31 @@ const flowDepth = ($pos: ResolvedPos): number =>
   Array.from({ length: $pos.depth }, (_, at) => $pos.depth - 1 - at).find((depth) => $pos.node(depth).type.name === "cell") ?? 0;
 
 /** The block that a selection begins in, or that it selects. In a table, that is a block of a cell. */
-export const selectedBlock = ({ doc, selection: { $from } }: Pick<EditorState, "doc" | "selection">): Node => {
+export const selectedBlock = ({ selection: { $from } }: Pick<EditorState, "selection">): Node => {
   const depth = flowDepth($from);
-  const flow = $from.node(depth);
-  return depth === 0 ? doc.child(Math.min($from.index(0), doc.childCount - 1)) : flow.child(Math.min($from.index(depth), flow.childCount - 1));
+  return $from.node(depth).child($from.index(depth));
 };
 
 /** The attributes of a text of some kind, its place aside. */
 export const shape = (kind: Kind, attrs: Attrs = {}): Attrs => ({ kind, level: 1, checked: false, start: null, language: "", ...attrs });
-
-/** Makes the block at a position one of another kind. It stays the same block. */
-export const reshape = (edit: Transaction, { pos, attrs }: { pos: number; attrs: Attrs }): Transaction =>
-  edit.setNodeMarkup(pos, undefined, { ...edit.doc.nodeAt(pos)?.attrs, ...attrs });
 
 /** A block and the position right before it. */
 export interface Placed {
   node: Node;
   pos: number;
 }
+
+/** Makes the block at a position one of another kind. It stays the same block. */
+export const reshape = (edit: Transaction, { pos, node, attrs }: Placed & { attrs: Attrs }): Transaction => edit.setNodeMarkup(pos, undefined, { ...attrsOf(node), ...attrs });
+
+/** The blocks of a document from one to the one before another. */
+export const blocksFrom = (doc: Node, [first, end]: [number, number]): Placed[] => {
+  const blocks: Placed[] = [];
+  doc.forEach((node, ...[pos, index]) => {
+    if (index >= first && index < end) blocks.push({ node, pos });
+  });
+  return blocks;
+};
 
 /** The blocks a selection touches: those of one cell when it is in one, or else those of the document. */
 export const selectedBlocks = ({ selection: { $from, $to } }: Pick<EditorState, "doc" | "selection">): Placed[] => {
@@ -48,7 +55,6 @@ export const selectedBlocks = ({ selection: { $from, $to } }: Pick<EditorState, 
   });
   return blocks;
 };
-
 
 /** The block of an id. */
 export const blockWith = (doc: Node, id: unknown): Placed | undefined => blocksOf(doc).find(({ node }) => attrsOf(node).id === id);

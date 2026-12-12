@@ -1,7 +1,7 @@
 import type { FootnoteReference, Link, LinkReference, PhrasingContent } from "mdast";
 import type { Mark, Node } from "prosemirror-model";
 import { lettersOf } from "../model/places.js";
-import { FOOTNOTE_LETTER, LINK_PATTERN, type MarkName, schema } from "../model/schema.js";
+import { LINK_PATTERN, type MarkName, schema } from "../model/schema.js";
 import { print } from "./dialect.js";
 import { noteFrom, NOTES } from "./notes.js";
 import { asText, type MarkdownReader, UNSUPPORTED } from "./reader.js";
@@ -21,7 +21,7 @@ const linkOf = (node: Link | LinkReference, { reader, marks }: Span): Node[] => 
   return node.children.length === 0 ? lettersOf(href, linked) : spansOf(node.children, { reader, marks: linked });
 };
 
-const footnoteOf = (note: string, { marks }: Span): Node[] => lettersOf(FOOTNOTE_LETTER, schema.mark("footnote", { note }).addToSet(marks));
+const footnoteOf = (note: string, { marks }: Span): Node[] => [schema.nodes.footnote.create({ note }, null, marks)];
 
 /** Some text, and the footnotes that it names by the ids of their blocks. */
 const lettersFrom = (text: string, span: Span): Node[] =>

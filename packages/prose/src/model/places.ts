@@ -36,11 +36,14 @@ export const depthOf = (node: Node): number => Number(node.attrs.depth);
 
 export const isKind = (node: Node, ...kinds: Kind[]): boolean => kinds.some((kind) => kind === node.attrs.kind);
 
-export const isTable = (node: Node): boolean => node.type === schema.nodes.table;
+export const isTable = (node: Node): boolean => node.type.name === "table";
 
 export const isItem = (node: Node): boolean => isKind(node, "bullet", "ordered", "check", "toggle");
 
 export const isFootnote = (node: Node): boolean => isKind(node, "footnote");
+
+/** Whether something in a line is no word. */
+export const isAtom = (node: Node): boolean => node.isInline && !node.isText;
 
 /** The blocks from one on, while they are in. */
 const runFrom = (all: readonly Block[], { from, step, isIn }: { from: number; step: 1 | -1; isIn: (one: Block) => boolean }): Block[] => {

@@ -17,7 +17,7 @@ const get = (requests: Requests, params: Named & { revision?: number }): Promise
 
 /**
  * A live document, as a view follows it (LIVE-14): it reads the `seq` of a list, then the document, which is at least as
- * new. A change without an update is the delete of the document.
+ * new. A change without an update changed nothing of it.
  */
 const updatesOf = (named: Named, to: LiveFollower): FollowedState => ({
   following: { scope: "page", collections: [named.collection] },
@@ -26,8 +26,7 @@ const updatesOf = (named: Named, to: LiveFollower): FollowedState => ({
       changes
         .filter(({ id }) => id === named.id)
         .forEach(({ update }) => {
-          if (update === undefined) to.reset(null);
-          else to.merge(fromBase64(update));
+          if (update !== undefined) to.merge(fromBase64(update));
         });
     },
     current: (current) => {

@@ -1,35 +1,20 @@
 import type { LiveChange, LiveDocument } from "@agentpages/protocol";
 import type { Node } from "prosemirror-model";
 import * as Y from "yjs";
-import { blockIn } from "./blocks.js";
-import { blockAround, documentIn, folded, fragmentOf } from "./fold.js";
+import { documentIn, folded } from "./fold.js";
 
-/** A document folded from so many parts, the last of them this one, and what each block reads as once it was read. */
+/** A document folded from so many parts, the last of them this one. */
 interface Folded {
   session: string;
   count: number;
   last: Uint8Array;
   yjs: Y.Doc;
-  blocks: WeakMap<Y.XmlElement, Node>;
 }
 
 /** How many documents stay folded: a document of a year of heavy editing folds into some tens of megabytes. */
 const MOST = 8;
 
 const folds = new Map<string, Folded>();
-
-/** What each block reads as, which a block forgets when anything in it, or in a row or a cell of it, changes. */
-const forgetting = (yjs: Y.Doc): WeakMap<Y.XmlElement, Node> => {
-  const blocks = new WeakMap<Y.XmlElement, Node>();
-  const fragment = fragmentOf(yjs);
-  fragment.observeDeep((events) => {
-    for (const { target } of events) {
-      const block = blockAround(fragment, target);
-      if (block !== undefined) blocks.delete(block);
-    }
-  });
-  return blocks;
-};
 
 const isSame = (one: Uint8Array, other: Uint8Array | undefined): boolean =>
   other !== undefined && one.length === other.length && one.every((byte, at) => byte === other[at]);
@@ -53,8 +38,7 @@ const foldOf = (document: LiveDocument): Folded => {
   folds.delete(document.session);
   if (cached !== undefined && isStartOf(document, cached)) return caughtUp(document, cached);
   const { session, parts } = document;
-  const yjs = folded(parts);
-  return { session, count: parts.length, last: parts.at(-1) ?? new Uint8Array(), yjs, blocks: forgetting(yjs) };
+  return { session, count: parts.length, last: parts.at(-1) ?? new Uint8Array(), yjs: folded(parts) };
 };
 
 const keep = (fold: Folded): void => {
@@ -64,25 +48,14 @@ const keep = (fold: Folded): void => {
 };
 
 /** A document as Yjs holds it, to read and not change. */
-const peeked = (document: LiveDocument): Y.Doc => {
+export const peeked = (document: LiveDocument): Y.Doc => {
   const fold = foldOf(document);
   keep(fold);
   return fold.yjs;
 };
 
-/** What a document holds, as one update. */
-export const stateOf = (document: LiveDocument): Uint8Array => Y.encodeStateAsUpdate(peeked(document));
-
 /** What a document reads as. */
-export const readIn = (document: LiveDocument): Node => {
-  const fold = foldOf(document);
-  keep(fold);
-  return documentIn(fold.yjs, (element) => {
-    const read = fold.blocks.get(element) ?? blockIn(element);
-    fold.blocks.set(element, read);
-    return read;
-  });
-};
+export const readIn = (document: LiveDocument): Node => documentIn(peeked(document));
 
 /** What a change made of a folded document: nothing, a change, or a document that is no longer one of the parts. */
 export type Made = LiveChange | null | "spoiled";

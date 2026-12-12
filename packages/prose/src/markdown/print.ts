@@ -1,12 +1,12 @@
 import type { BlockContent, FootnoteDefinition, Heading, Link, ListItem, Nodes, Paragraph, Parents, PhrasingContent } from "mdast";
 import { defaultHandlers, type Info, type State } from "mdast-util-to-markdown";
 import { Fragment, type Node } from "prosemirror-model";
-import { depthOf, idOf, isFootnote, isHolder, isKind, isTable, lettersOf, runOf, withAttrs } from "../model/places.js";
+import { depthOf, idOf, isAtom, isFootnote, isHolder, isKind, isTable, lettersOf, runOf, withAttrs } from "../model/places.js";
 import { schema } from "../model/schema.js";
 import { oneLine } from "../model/text.js";
 import { print, type Printer } from "./dialect.js";
 import { parseMarkdown, type Written } from "./parse.js";
-import { spansIn } from "./spans.js";
+import { numberOf, spansIn } from "./spans.js";
 import { tableLines } from "./tables.js";
 
 type Content = BlockContent | FootnoteDefinition;
@@ -87,11 +87,11 @@ const noteOf = ({ node, held }: Entry): FootnoteDefinition => ({
 
 const codeOf = (node: Node): BlockContent => {
   const [lang, ...meta] = oneLine(String(node.attrs.language)).split(" ");
-  return { type: "code", lang: lang ?? null, meta: meta.join(" "), value: node.textContent };
+  return { type: "code", lang: lang ?? null, meta: meta.join(" "), value: node.textBetween(0, node.content.size, "", numberOf) };
 };
 
 /** A heading or the words of a toggle are one line. */
-const inOneLine = (node: Node): Node => node.copy(Fragment.from(node.children.flatMap(({ textContent, marks }) => lettersOf(textContent.replaceAll("\n", " "), marks))));
+const inOneLine = (node: Node): Node => node.copy(Fragment.from(node.children.flatMap((words) => (isAtom(words) ? [words] : lettersOf(words.textContent.replaceAll("\n", " "), words.marks)))));
 
 const headingOf = (node: Node): Heading[] => {
   const heading = (depth: Heading["depth"]): Heading => ({ type: "heading", depth, children: spansIn(inOneLine(node)) });
@@ -151,5 +151,5 @@ const PRINTERS: Record<string, Printer> = {
   heading: plainest(defaultHandlers.heading),
 };
 
-/** Blocks as Markdown, through the printer. */
+/** Blocks as Markdown, through the tree of it. */
 export const printed = (blocks: readonly Node[]): string => print({ type: "root", children: flow(blocks) }, PRINTERS);

@@ -61,7 +61,7 @@ export const slotsIn = ({ slots }: Grid, area: Area): Slot[] =>
   slots.filter((slot) => slot.row < area.row + area.rowspan && area.row < slot.row + slot.rowspan && slot.col < area.col + area.colspan && area.col < slot.col + slot.colspan);
 
 /** The texts of some cells in one. */
-export const textsOf = (slots: readonly Pick<Slot, "node">[], schema: Schema): Fragment => {
+const textsOf = (slots: readonly Pick<Slot, "node">[], schema: Schema): Fragment => {
   const texts = slots.filter(({ node }) => !isBlankCell(node)).flatMap(({ node }) => node.children.filter((block) => !isBlank(block)));
   return Fragment.from(texts.length === 0 ? [schema.node("textblock")] : texts);
 };

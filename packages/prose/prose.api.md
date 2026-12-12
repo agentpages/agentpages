@@ -18,10 +18,19 @@ import { Transform } from 'prosemirror-transform';
 import * as Y from 'yjs';
 
 // @public
+export const againOf: (yjs: Y.Doc) => Y.Map<unknown>;
+
+// @public
 export type Area = Omit<Slot, "node" | "at">;
 
 // @public
 export const areaOf: (grid: Grid, slots: readonly Area[]) => Area;
+
+// @public
+export const ATOM_LETTER = "￼";
+
+// @public
+export type AtomName = "footnote";
 
 // @public (undocumented)
 export type Axis = "row" | "col";
@@ -30,7 +39,13 @@ export type Axis = "row" | "col";
 export const blankCell: (schema: Schema, attrs?: Attrs) => Node_2;
 
 // @public (undocumented)
-export type BlockName = "textblock" | "divider" | "contents" | "pending" | "table";
+export type BlockName = "textblock" | "divider" | "contents" | "pending" | "table" | "end";
+
+// @public
+export const blockOf: (group: readonly Run[], into?: DocSchema) => Node_2;
+
+// @public
+export const blocksIn: (text: Y.Text, into?: DocSchema) => Node_2[];
 
 // Warning: (ae-forgotten-export) The symbol "Block" needs to be exported by the entry point index.d.ts
 //
@@ -40,28 +55,13 @@ export const blocksOf: (doc: Node_2) => Block[];
 export { BODY }
 
 // @public
-export interface Carried {
-    // (undocumented)
-    client: number;
-    // (undocumented)
-    clock: number;
-    // (undocumented)
-    copy: number;
-    // (undocumented)
-    length: number;
-}
-
-// @public
-export const carriedBy: (split: string) => Carried[];
-
-// @public
-export const carriedOf: (origins: readonly LetterId[], copies: readonly LetterId[]) => Carried[];
-
-// @public
 export const COLUMN_WIDTHS: readonly [40, 1200];
 
 // @public (undocumented)
 export const depthOf: (node: Node_2) => number;
+
+// @public
+export type DocSchema = Schema<BlockName | TablePart | AtomName | "doc" | "text", MarkName>;
 
 // @public
 export const edit: (doc: Node_2, input: Edits) => EditResult;
@@ -84,12 +84,6 @@ export interface Edits {
 
 // @public (undocumented)
 export const endOf: (input: Pick<Block, "node" | "pos">) => number;
-
-// @public
-export const FOOTNOTE_LETTER = "￼";
-
-// @public
-export const FRAGMENT = "prose";
 
 // Warning: (ae-forgotten-export) The symbol "Random" needs to be exported by the entry point index.d.ts
 //
@@ -119,16 +113,16 @@ export interface GridPlace {
 }
 
 // @public
+export const groupsIn: (text: Y.Text) => Run[][];
+
+// @public
 export const hashOf: (nodes: readonly Node_2[]) => string;
 
 // @public
-export const idOfType: (type: Y.XmlElement | Y.XmlText) => Y.ID | null;
+export const insertBlocks: (text: Y.Text, input: [number, readonly Node_2[]]) => void;
 
 // @public (undocumented)
 export const isBlankCell: (cell: Node_2) => boolean;
-
-// @public
-export const isComplete: (input: Y.Doc) => boolean;
 
 // @public
 export const isHolder: (node: Node_2) => boolean;
@@ -146,20 +140,6 @@ export type Kind = DocKind | "footnote";
 export const KINDS: readonly Kind[];
 
 // @public
-export interface LetterId {
-    // (undocumented)
-    client: number;
-    // (undocumented)
-    clock: number;
-}
-
-// @public
-export const letterIds: (items: readonly Y.Item[]) => LetterId[];
-
-// @public
-export const lettersShown: (block: Y.XmlElement) => Y.Item[];
-
-// @public
 export interface Lines {
     // (undocumented)
     at: number;
@@ -175,10 +155,13 @@ export const LINK_PATTERN: RegExp;
 // @public
 export const LOOK = "look";
 
+// @public
+export const LOOSE = "";
+
 export { MAIN }
 
 // @public (undocumented)
-export type MarkName = "link" | "underline" | "highlight" | "color" | "bold" | "italic" | "strike" | "code" | "footnote";
+export type MarkName = "link" | "underline" | "highlight" | "color" | "bold" | "italic" | "strike" | "code";
 
 // @public
 export const MAX_DEPTH = 23;
@@ -191,9 +174,6 @@ export const MOST_CELLS = 1e4;
 
 // @public
 export const namedCells: (edit: Transform, random: Random) => void;
-
-// @public
-export const originsOf: (block: Y.XmlElement, input: [readonly Y.Item[], unknown]) => LetterId[];
 
 // @public
 export const parseMarkdown: (markdown: string) => Written;
@@ -235,7 +215,26 @@ export type RefusalCode = "guard_mismatch" | "find_none" | "block_gone" | "guard
 export const repairIds: (edit: Transform, random: Random) => void;
 
 // @public
-export const schema: Schema<BlockName | TablePart | "doc" | "text", MarkName>;
+export interface Run {
+    // (undocumented)
+    marker: Y.Map<unknown> | null;
+    // Warning: (ae-forgotten-export) The symbol "Op" needs to be exported by the entry point index.d.ts
+    //
+    // (undocumented)
+    ops: Op[];
+    start: number;
+}
+
+// @public
+export const runsIn: (text: Y.Text) => Run[];
+
+// Warning: (ae-forgotten-export) The symbol "Undone" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const sayRedone: (text: Y.Text, undone: Undone) => void;
+
+// @public
+export const schema: DocSchema;
 
 // @public
 export interface Slot extends GridPlace {
@@ -255,7 +254,13 @@ export const slotAt: (input: Grid, place: GridPlace) => Slot | undefined;
 export const slotsIn: (input: Grid, area: Area) => Slot[];
 
 // @public
-export const splitOf: (carried: readonly Carried[]) => string;
+export const spansOf: (yjs: Y.Doc) => Y.Map<unknown>;
+
+// @public
+export const startOf: (nodes: readonly Node_2[]) => number;
+
+// @public
+export const stepsWritten: (text: Y.Text, input: Transform) => void;
 
 // @public
 export const tableOf: (table: Node_2, grid: Grid) => Node_2;
@@ -264,7 +269,16 @@ export const tableOf: (table: Node_2, grid: Grid) => Node_2;
 export type TablePart = "row" | "cell";
 
 // @public
+export const TEXT = "prose";
+
+// @public
+export const typeOfGroup: (group: readonly Run[]) => string;
+
+// @public
 export const unmerged: (grid: Grid, cell: Area) => Grid;
+
+// @public
+export class Unreadable extends Error {}
 
 // @public
 export const withLines: (grid: Grid, lines: Lines) => Grid;
@@ -273,15 +287,15 @@ export const withLines: (grid: Grid, lines: Lines) => Grid;
 export const withoutLines: (grid: Grid, lines: Lines) => Grid;
 
 // @public
-export const wordsOf: (items: readonly Y.Item[]) => string;
-
-// @public
 export interface Written {
     // (undocumented)
     blocks: Node_2[];
     // (undocumented)
     notices: string[];
 }
+
+// @public
+export const yjsOf: (input: Y.Text) => Y.Doc;
 
 // (No @packageDocumentation comment for this package)
 

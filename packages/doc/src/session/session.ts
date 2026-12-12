@@ -2,7 +2,7 @@ import type { LiveHandle, CallResult } from "@agentpages/client";
 import { BODY, MAIN } from "@agentpages/prose";
 import type { Cancel, Commit } from "@agentpages/protocol";
 import * as Y from "yjs";
-import { type BodyCopy, copyOf, STORE } from "./copy.js";
+import { copyOf, STORE } from "./copy.js";
 import { createGate, type ActGate } from "./gate.js";
 import { createOutbox, type Outbox } from "./outbox.js";
 import type { DocPorts, DocSession, DocStatus } from "./types.js";
@@ -15,13 +15,11 @@ interface Run {
   gate: ActGate;
   listeners: Set<Listen>;
   status: DocStatus;
-  body: Y.XmlFragment | null;
+  body: Y.Text | null;
   /** The update of the last save, if it failed. */
   failed: Uint8Array | null;
   /** Whether the listeners are about to be told. */
   telling: boolean;
-  /** The copy the person had when the document was deleted, until the Store has the document again from them or from someone else. */
-  orphan: BodyCopy | undefined;
   stop: Cancel;
 }
 
@@ -42,9 +40,9 @@ const tellSoon = (run: Run): void => {
   });
 };
 
-/** Shows the document as the Store has it, with what the person has that the Store does not, as of a copy of theirs. */
-const open = (run: Run, { stored, last }: { stored: Uint8Array | null; last: BodyCopy | undefined }): void => {
-  const { body, unsent } = copyOf(stored, last);
+/** Shows the document as the Store has it, with what the person has that the Store does not. */
+const open = (run: Run, stored: Uint8Array | null): void => {
+  const { body, unsent } = copyOf(stored, run.outbox.unsent());
   run.body = body;
   if (!run.status.readOnly) run.outbox.resume(unsent);
   body.doc?.on("update", (update: Uint8Array, origin: unknown) => {
@@ -55,37 +53,17 @@ const open = (run: Run, { stored, last }: { stored: Uint8Array | null; last: Bod
   tell(run);
 };
 
-const copyNow = ({ body, outbox }: Run): BodyCopy | undefined => (body === null ? undefined : { body, unsent: outbox.unsent() });
-
-/**
- * Merges what the Store has now. A document that was deleted and that the Store has again, without what the person has
- * not saved yet, is made anew from what they had before the delete: so that nothing they wrote is there twice.
- */
-const merged = (run: Run, update: Uint8Array): void => {
-  const { orphan } = run;
-  run.orphan = undefined;
-  if (orphan !== undefined && run.outbox.unsent().length > 0) open(run, { stored: update, last: orphan });
-  else if (run.body?.doc) Y.applyUpdate(run.body.doc, update, STORE);
-};
-
-/** Shows the document as the Store has it now, and keeps the person's copy while the Store has none. */
-const reopened = (run: Run, stored: Uint8Array | null): void => {
-  const last = copyNow(run);
-  run.orphan = stored === null ? last : undefined;
-  open(run, { stored, last });
-};
-
 const follow = (run: Run): void => {
   run.stop();
   run.stop = run.live.follow({
     reset: (stored) => {
       run.gate.pass(() => {
-        if (!run.status.readOnly || run.body === null) reopened(run, stored);
+        if (!run.status.readOnly || run.body === null) open(run, stored);
       });
     },
     merge: (update) => {
       run.gate.pass(() => {
-        merged(run, update);
+        if (run.body?.doc) Y.applyUpdate(run.body.doc, update, STORE);
       });
     },
     current: (current) => {
@@ -129,7 +107,6 @@ const begin = ({ state, timers, access }: DocPorts): Run => {
     body: null,
     failed: null,
     telling: false,
-    orphan: undefined,
     stop: () => {},
   };
   follow(run);
