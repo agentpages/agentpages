@@ -60,11 +60,6 @@ class Feed {
     );
   }
 
-  close(): void {
-    this.#stop();
-    this.#renewed();
-  }
-
   /** A copy that holds nothing yet. What is on its way to the one before is dropped. */
   #renewed(): Copy {
     this.#copy = new Copy(this.#ports.state);
@@ -80,19 +75,16 @@ class Feed {
 
   /** Reads the deck anew after a while. */
   #again(): void {
-    this.close();
+    this.#stop();
+    this.#renewed();
     this.#to.current(false);
-    this.#stop = this.#ports.timers.after(this.#ports.retryMs, () => {
+    this.#ports.timers.after(this.#ports.retryMs, () => {
       this.follow();
     });
   }
 }
 
-/** Tells what a deck is, and each time that it changes, until it is cancelled. */
-export const followDeck = (ports: FeedPorts, to: FeedListener): Cancel => {
-  const feed = new Feed(ports, to);
-  feed.follow();
-  return () => {
-    feed.close();
-  };
+/** Tells what a deck is, and each time that it changes. */
+export const followDeck = (ports: FeedPorts, to: FeedListener): void => {
+  new Feed(ports, to).follow();
 };

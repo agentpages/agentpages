@@ -6,16 +6,11 @@ export interface Crop {
   left: number;
 }
 
-const blobOf = (canvas: HTMLCanvasElement): Promise<Blob> =>
-  new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => {
-      if (blob === null) reject(new Error("The picture is too large to crop."));
-      else resolve(blob);
-    });
-  });
-
-/** What a crop leaves of a picture, as a picture of its own. So it fills a box as any other does, in every browser. */
-export const cut = async (address: string, { top, right, bottom, left }: Crop): Promise<Blob> => {
+/**
+ * The address of what a crop leaves of a picture, as a picture of its own. So it fills a box as any other does, in every
+ * browser. It is made at once, because a canvas makes a blob only when the browser is idle, up to a second later.
+ */
+export const cut = async (address: string, { top, right, bottom, left }: Crop): Promise<string> => {
   const whole = new Image();
   whole.src = address;
   await whole.decode();
@@ -24,5 +19,5 @@ export const cut = async (address: string, { top, right, bottom, left }: Crop): 
   const canvas = document.createElement("canvas");
   [canvas.width, canvas.height] = [Math.round(width), Math.round(height)];
   canvas.getContext("2d")?.drawImage(whole, naturalWidth * left, naturalHeight * top, width, height, 0, 0, canvas.width, canvas.height);
-  return blobOf(canvas);
+  return canvas.toDataURL();
 };

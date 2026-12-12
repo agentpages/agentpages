@@ -199,6 +199,9 @@ export const createPeer: (ports: PeerPorts, handlers: PeerHandlers) => Peer;
 // @public
 export const CURSOR_PATTERN: RegExp;
 
+// @public
+export const DECK = "deck";
+
 // @public (undocumented)
 export const DEFAULT_LIMIT = 100;
 
@@ -1502,6 +1505,12 @@ export type Settled = {
     kind: "failure";
     failure: Failure;
 };
+
+// @public
+export const SLIDE = "slide";
+
+// @public
+export const SLIDES = "slides";
 
 // @public (undocumented)
 export interface StateCommitParams {

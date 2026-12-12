@@ -14,15 +14,19 @@ const MOVES: Readonly<Record<string, Move>> = {
   End: "last",
 };
 
-/** What keys do only in a show, where no button has them. */
-const IN_SHOW: Readonly<Record<string, Act>> = { " ": "next", Enter: "next", Backspace: "back", Escape: "leave", f: "leave" };
+/** What keys do where a deck is read. ⌘ counts as Ctrl. */
+const IN_STRIP: Readonly<Record<string, Act>> = { ...MOVES, f: "present", "Ctrl+Enter": "present" };
+
+/** What keys do in a show. */
+const IN_SHOW: Readonly<Record<string, Act>> = { ...MOVES, " ": "next", "Shift+ ": "back", Enter: "next", Backspace: "back", Escape: "leave", f: "leave" };
 
 type Key = Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey">;
 
-/** What a key does, if it does anything. */
-export const actOf = ({ key, ctrlKey, metaKey, altKey, shiftKey }: Key, isShow: boolean): Act | undefined => {
-  if (altKey) return undefined;
-  if (ctrlKey || metaKey) return key === "Enter" && !isShow ? "present" : undefined;
-  if (isShow && key === " " && shiftKey) return "back";
-  return MOVES[key] ?? (isShow ? IN_SHOW[key] : key === "f" ? "present" : undefined);
+/** A key with those held with it, such as `Ctrl+Enter`. Shift counts only for Space: with the others it changes nothing here. */
+const chordOf = ({ key, ctrlKey, metaKey, altKey, shiftKey }: Key): string => {
+  const held = [...(ctrlKey || metaKey ? ["Ctrl"] : []), ...(altKey ? ["Alt"] : []), ...(shiftKey && key === " " ? ["Shift"] : [])];
+  return [...held, key].join("+");
 };
+
+/** What a key does, if it does anything. */
+export const actOf = (key: Key, isShow: boolean): Act | undefined => (isShow ? IN_SHOW : IN_STRIP)[chordOf(key)];

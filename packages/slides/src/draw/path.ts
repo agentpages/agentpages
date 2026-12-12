@@ -7,7 +7,7 @@ export interface LinePoint {
 }
 
 /** A box on a slide, in px of the slide. */
-export interface Box {
+export interface SlideArea {
   left: number;
   top: number;
   width: number;
@@ -18,15 +18,15 @@ type Side = "top" | "right" | "bottom" | "left";
 
 const WAYS: Readonly<Record<Side, { dx: number; dy: number }>> = { top: { dx: 0, dy: -1 }, right: { dx: 1, dy: 0 }, bottom: { dx: 0, dy: 1 }, left: { dx: -1, dy: 0 } };
 
-export interface Spot {
+export interface SlideSpot {
   x: number;
   y: number;
 }
 
-export const middleOf = ({ left, top, width, height }: Box): Spot => ({ x: left + width / 2, y: top + height / 2 });
+export const middleOf = ({ left, top, width, height }: SlideArea): SlideSpot => ({ x: left + width / 2, y: top + height / 2 });
 
 /** The side of a box that looks at a spot. A spot is a box of no size. */
-const sideTo = (box: Box, to: Spot): Side => {
+const sideTo = (box: SlideArea, to: SlideSpot): Side => {
   const { x, y } = middleOf(box);
   const [across, down] = [to.x - x, to.y - y];
   const isAcross = Math.abs(across) * Math.max(box.height, 1) > Math.abs(down) * Math.max(box.width, 1);
@@ -35,7 +35,7 @@ const sideTo = (box: Box, to: Spot): Side => {
 };
 
 /** The end of a line at the side of a box, or at the side that looks at where the line goes. */
-export const pointAt = (box: Box, { side, to }: { side: Side | undefined; to: Spot }): LinePoint => {
+export const pointAt = (box: SlideArea, { side, to }: { side: Side | undefined; to: SlideSpot }): LinePoint => {
   const way = WAYS[side ?? sideTo(box, to)];
   const { x, y } = middleOf(box);
   return { x: x + (way.dx * box.width) / 2, y: y + (way.dy * box.height) / 2, ...way };
@@ -62,10 +62,10 @@ const curve = (from: LinePoint, to: LinePoint): string => {
   return `C${String(near)} ${String(far)} ${String(to.x)} ${String(to.y)}`;
 };
 
-export type Route = "straight" | "elbow" | "curve";
+export type LineRoute = "straight" | "elbow" | "curve";
 
 /** The path of SVG between two ends. */
-export const pathOf = ([from, to]: [LinePoint, LinePoint], route: Route): string => {
+export const pathOf = ([from, to]: [LinePoint, LinePoint], route: LineRoute): string => {
   const start = `M${String(from.x)} ${String(from.y)}`;
   if (route === "elbow") return `${start}${elbow(from, to)}`;
   return `${start}${route === "curve" ? curve(from, to) : `L${String(to.x)} ${String(to.y)}`}`;

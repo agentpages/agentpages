@@ -2,13 +2,13 @@ import { make } from "../dom/make.js";
 import type { Pictures } from "../draw/pictures.js";
 import { SlideView } from "../draw/slide-view.js";
 import type { Where } from "../place/moves.js";
-import type { Fitting } from "./fit.js";
+import type { SlideFitting } from "./fit.js";
 import { nameOf } from "./name.js";
 import type { ShownDeck } from "./shown.js";
 
 export interface StagePorts {
   pictures: Pictures;
-  fitting: Fitting;
+  fitting: SlideFitting;
   /** Opens a link of a slide. */
   openLink: (address: string) => void;
 }

@@ -1,103 +1,102 @@
-import { createDeckDocument, createSlideDocument } from "@agentpages/deck";
 import { serve, type StoreLink } from "@agentpages/host";
-import { DECK, type Op, PROTOCOL_VERSION, SLIDE } from "@agentpages/protocol";
-import { mountSlidesView, slidesType } from "@agentpages/slides";
-import { expect, onTestFinished } from "vitest";
+import { PROTOCOL_VERSION } from "@agentpages/protocol";
+import { mountSlidesView } from "@agentpages/slides";
+import { onTestFinished, vi } from "vitest";
 import { counter, type ManualTimers, manualTimers, portPair } from "./bridge.ts";
 import { failed, settle } from "./host.ts";
 import { layOut, resized } from "./layout.ts";
-import { deckOps, type DeckSaid } from "./slides.ts";
-import { ADVERTISED, call, declaring, HTML, inTurn, op, PAGE, publishing, share, uuid, type World, world } from "./store.ts";
-
-const CAPABILITY = {
-  ...ADVERTISED,
-  limits: { ...ADVERTISED.limits, maxSchemaBytes: 100_000, syncIntervalMs: 5000 },
-  state: { maxDocumentBytes: 1_000_000, maxUpdateBytes: 1_000_000, maxLiveBytes: 10_000_000, maxOpsPerCommit: 100, liveChanges: true, models: [DECK, SLIDE] },
-  files: { maxFileBytes: 100_000 },
-};
-
-const MODELS = new Map([
-  [DECK, createDeckDocument({ maxSlides: 100, maxStyles: 100 }).model],
-  [SLIDE, createSlideDocument({ maxElements: 1000 }).model],
-]);
+import { uuid } from "./store.ts";
+import { CAPABILITY, type DeckToStore, storeDeck, type StoredDeck } from "./stored-deck.ts";
 
 /** A deck in a real Store, open in the view of someone who reads it. */
-export interface ViewedDeck {
+export interface ViewedDeck extends StoredDeck {
   element: HTMLElement;
   timers: ManualTimers;
-  /** The methods that the Store does not answer. A test changes them. */
+  /** The methods that the Store fails at. A test changes them. */
   refused: Set<string>;
   /** What the view asked of the Store, by method. */
   asked: string[];
   /** The links that the view asked the host to open. */
   links: string[];
-  commit: (...ops: Op[]) => Promise<void>;
-  putFile: (file: { id: string; mimeType: string; text: string }) => Promise<void>;
-  /** Lets everything on its way arrive. */
+  /** Lets some time pass, and everything on its way arrive. */
   pass: (ms?: number) => Promise<void>;
 }
 
-const succeeding = async (target: World, request: [string, unknown]): Promise<void> => {
-  expect(await call(target, request)).toMatchObject({ kind: "result" });
-};
+/** How many requests of a view have no answer yet. */
+interface Waiting {
+  count: number;
+}
 
-const deckPage = async (): Promise<{ target: World; url: string }> => {
-  const target = world({ ports: { models: MODELS }, config: { capability: CAPABILITY } });
-  const { typeId, ...type } = slidesType(HTML);
-  await succeeding(target, ["types_publish", { ...declaring(typeId, 8), ...type }]);
-  await succeeding(target, ["pages_publish", { ...publishing({ page: 1, baseVersion: 0, op: 1 }), content: { kind: "type", typeId, typeVersion: 1 } }]);
-  return { target, url: await share(target) };
-};
-
-const linkTo = (target: World, { refused, asked }: Pick<ViewedDeck, "refused" | "asked">): StoreLink => {
+const linkTo = ({ target }: StoredDeck, { refused, asked, waiting }: Pick<ViewedDeck, "refused" | "asked"> & { waiting: Waiting }): StoreLink => {
   const principal = { kind: "viewer", subject: "reader" } as const;
   return {
     host: (request) => target.host({ ...request, principal }),
     view: async (request) => {
       asked.push(request.method);
-      return refused.has(request.method) ? failed("Unavailable") : target.view({ ...request, principal });
+      waiting.count += 1;
+      const answer = refused.has(request.method) ? failed("Internal") : await target.view({ ...request, principal });
+      waiting.count -= 1;
+      return answer;
     },
   };
 };
 
-/** Lets messages go back and forth between the view, its host and the Store. */
-const settled = (rounds = 30): Promise<void> => inTurn(Array.from({ length: rounds }), settle).then(() => {});
+/** Lets messages go back and forth between the view, its host and the Store, until a while after the last answer. */
+const settled = async (waiting: Waiting, rounds = 30): Promise<void> => {
+  await settle();
+  if (waiting.count > 0) await settled(waiting);
+  else if (rounds > 0) await settled(waiting, rounds - 1);
+};
 
-export interface Viewing extends DeckSaid {
-  /** Without any, nobody wrote the deck yet. */
-  html?: string;
-  files?: { id: string; mimeType: string; text: string }[];
-  /** What the Store refuses from the start. */
+/** Takes away at the end of the test what a view listens to on the document, as closing its page does. */
+const forgetListeners = (): void => {
+  const added = vi.spyOn(document, "addEventListener");
+  onTestFinished(() => {
+    for (const [type, listener] of added.mock.calls) document.removeEventListener(type, listener);
+    added.mockRestore();
+  });
+};
+
+const placed = (): HTMLElement => {
+  const element = document.createElement("div");
+  document.body.append(element);
+  onTestFinished(() => { element.remove(); });
+  return element;
+};
+
+/** Opens a view of a deck and resolves once it shows. `refuses` is what the Store fails at from the start. */
+export const openStored = async (stored: StoredDeck, refuses: readonly string[] = []): Promise<ViewedDeck> => {
+  forgetListeners();
+  const [opIds, waiting, near, far] = [counter(), { count: 0 }, ...portPair()];
+  const kept = { refused: new Set(refuses), asked: new Array<string>(), links: new Array<string>(), timers: manualTimers(), element: placed() };
+  const ports = { timers: kept.timers, random: () => 0.5 };
+  const on: Parameters<typeof serve>[0]["on"] = (event) => {
+    if (event.kind === "link") kept.links.push(event.url);
+  };
+  const capability = { version: PROTOCOL_VERSION, ...CAPABILITY };
+  serve({ url: stored.url, version: 1, capability, access: "read", link: linkTo(stored, { ...kept, waiting }), on, intervalMs: 100 }, { ...ports, port: far, id: counter("host-") });
+  await mountSlidesView(kept.element, { ...ports, port: near, clock: { now: () => 0 }, opId: () => uuid(opIds()), report: (error) => { throw error; } });
+  await settled(waiting);
+  resized();
+  const pass = async (ms = 100): Promise<void> => {
+    kept.timers.advance(ms);
+    await settled(waiting);
+  };
+  const edit: StoredDeck["edit"] = async (...ops) => {
+    await stored.edit(...ops);
+    await pass();
+  };
+  return { ...stored, ...kept, pass, edit };
+};
+
+export interface Viewing extends DeckToStore {
   refuses?: string[];
 }
 
-/** Opens the view of a deck and resolves once it shows. */
-export const viewDeck = async ({ html, files = [], refuses = [], ...said }: Viewing = {}): Promise<ViewedDeck> => {
+/** Stores a deck and opens a view of it. */
+export const viewDeck = async ({ refuses, ...deck }: Viewing = {}): Promise<ViewedDeck> => {
   layOut();
-  const { target, url } = await deckPage();
-  const opIds = counter();
-  const deck = { refused: new Set(refuses), asked: [] as string[], links: [] as string[], timers: manualTimers(), element: document.createElement("div") };
-  const commit: ViewedDeck["commit"] = (...ops) => succeeding(target, ["state_commit", { pageId: PAGE, scope: "page", opId: op(100 + opIds()), ops }]);
-  const putFile: ViewedDeck["putFile"] = ({ id, mimeType, text }) => succeeding(target, ["files_put", { pageId: PAGE, opId: op(100 + opIds()), id, name: id, mimeType, blob: btoa(text) }]);
-  await inTurn(files, putFile);
-  if (html !== undefined) await commit(...deckOps(html, said));
-  const [near, far] = portPair();
-  const ports = { timers: deck.timers, random: () => 0.5 };
-  const on: Parameters<typeof serve>[0]["on"] = (event) => {
-    if (event.kind === "link") deck.links.push(event.url);
-  };
-  serve({ url, version: 1, capability: { version: PROTOCOL_VERSION, ...CAPABILITY }, access: "read", link: linkTo(target, deck), on, intervalMs: 100 }, { ...ports, port: far, id: counter("host-") });
-  document.body.append(deck.element);
-  onTestFinished(() => { deck.element.remove(); });
-  const mounting = mountSlidesView(deck.element, { ...ports, port: near, clock: { now: () => 0 }, opId: () => uuid(opIds()), report: (error) => { throw error; } });
-  await mounting;
-  await settled();
-  resized();
-  const pass = async (ms = 100): Promise<void> => {
-    deck.timers.advance(ms);
-    await settled();
-  };
-  return { ...deck, commit, putFile, pass };
+  return openStored(await storeDeck(deck), refuses);
 };
 
 const inside = (element: HTMLElement, selector: string): HTMLElement => {
@@ -115,3 +114,34 @@ export const sectionIn = (deck: ViewedDeck, box = ".box"): Element => {
 
 /** What a slide is drawn as, without the ids of its elements. */
 export const drawnIn = (deck: ViewedDeck, box?: string): string => sectionIn(deck, box).innerHTML.replaceAll(/ data-element="[^"]*"/gu, "");
+
+/** What the one slide of a deck is drawn as, from the HTML that its elements were written in. */
+export const drawnFrom = async (html: string, said: Viewing = {}): Promise<string> => drawnIn(await viewDeck({ html: `<section>${html}</section>`, ...said }));
+
+const rounded = (text: string): string => text.replaceAll(/\d+\.\d+/gu, (number) => String(Math.round(Number(number) * 100) / 100));
+
+/** What a chart or a line is drawn of: the tag of each part, its attributes, and what it says. */
+export const partsFrom = async (html: string): Promise<string[]> => {
+  const drawn = sectionIn(await viewDeck({ html: `<section>${html}</section>` }));
+  const parts = [...drawn.querySelectorAll(":is(chart, line) svg :is(text, rect, path, line, circle), :is(chart, line) > p")];
+  return parts.map((part) => [part.localName, ...[...part.attributes].map(({ name, value }) => `${name}=${rounded(value)}`), part.textContent].join(" ").trim());
+};
+
+/** Four slides with a heading each, and some words more on the second. */
+export const FOUR = "<section><h1>One</h1></section><section><p>small</p><h2>Two <b>b</b></h2></section><section><p>Three\nlines</p></section><section></section>";
+
+/** Presses a key on whatever has the focus, and resolves with whether the view took it. */
+export const press = (key: string, held: KeyboardEventInit = {}): boolean => !(document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...held }));
+
+/** Where a person is: `2 / 4`, with what the view is doing. */
+export const placeIn = ({ element }: ViewedDeck): string => `${inside(element, ".count").textContent} ${String(inside(element, ".screen").dataset.mode)}`;
+
+/** A button by its name. */
+export const buttonIn = ({ element }: ViewedDeck, name: string): HTMLButtonElement => {
+  const found = [...element.querySelectorAll("button")].find((button) => button.getAttribute("aria-label")?.startsWith(name) === true);
+  if (found === undefined) throw new Error(`There is no button ${name}.`);
+  return found;
+};
+
+/** What the strip has, in order: the titles, and the slides by what a screen reader is told of them. */
+export const stripOf = ({ element }: ViewedDeck): string[] => [...element.querySelectorAll(".strip ol > *")].map((item) => item.querySelector("button")?.getAttribute("aria-label") ?? `# ${item.textContent}`);

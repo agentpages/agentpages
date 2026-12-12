@@ -1,7 +1,6 @@
-import { createDeckDocument, createSlideDocument, type DeckReading, readDeck, readSlide, type SlideElement, type SlideReading } from "@agentpages/deck";
+import { createDeckDocument, createSlideDocument, type DeckReading, readDeck, readSlide, type SlideReading } from "@agentpages/deck";
+import { idsIn } from "./deck-html.ts";
 import type { Stage } from "./deck-play.ts";
-
-const idsIn = (elements: readonly SlideElement[]): string[] => elements.flatMap(({ id, children }) => [id, ...idsIn(children)]);
 
 /** A slide: people move, restyle and regroup what is on it. */
 export const SLIDE_STAGE: Stage<SlideReading> = {

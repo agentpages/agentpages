@@ -1,5 +1,5 @@
 import type { Files, State } from "@agentpages/client";
-import type { Cancel, Timers } from "@agentpages/protocol";
+import type { Timers } from "@agentpages/protocol";
 import { make } from "../dom/make.js";
 import { createPictures } from "../draw/pictures.js";
 import { followDeck } from "../live/feed.js";
@@ -16,13 +16,12 @@ export interface DeckViewPorts {
   openLink: (address: string) => void;
 }
 
-/** Shows a deck in an element, as it is and as it changes, until it is cancelled. */
-export const mountDeckView = (parent: Element, { state, files, timers, retryMs, openLink }: DeckViewPorts): Cancel => {
+/** Shows a deck in an element, as it is and as it changes. */
+export const mountDeckView = (parent: Element, { state, files, timers, retryMs, openLink }: DeckViewPorts): void => {
   const [pictures, fitting, status] = [createPictures(files), createFitting(), new Status(timers)];
   const screen = new Screen({ pictures, fitting, timers, openLink });
-  const element = make("div", { attributes: { class: "deck" }, children: [screen.element, status.element] });
-  parent.append(element);
-  const stop = followDeck(
+  parent.append(make("div", { attributes: { class: "deck" }, children: [screen.element, status.element] }));
+  followDeck(
     { state, timers, retryMs },
     {
       show: (now) => {
@@ -34,9 +33,4 @@ export const mountDeckView = (parent: Element, { state, files, timers, retryMs, 
       },
     },
   );
-  return () => {
-    stop();
-    for (const one of [screen, pictures, fitting, status]) one.close();
-    element.remove();
-  };
 };

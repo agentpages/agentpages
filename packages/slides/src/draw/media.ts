@@ -3,7 +3,7 @@ import { make } from "../dom/make.js";
 import type { Crop } from "./crop.js";
 import type { Draw } from "./source.js";
 
-const shareOf = (part: string | undefined): number => Number.parseFloat(part ?? "0") / 100;
+const shareOf = (part = "0%"): number => Number(part.slice(0, -1)) / 100;
 
 const cropOf = (attributes: ElementAttributes): Crop | undefined => {
   const crop = {
@@ -36,12 +36,16 @@ export const drawPicture: Draw = ({ id, attributes }, { before, pictures }) => {
   return picture;
 };
 
-export const drawVideo: Draw = ({ id, attributes }, { before, pictures, isStill }) => {
-  const { file, poster, alt, sound = false, loop = false, start } = attributes;
-  const last = before.get(id);
-  const video = last instanceof HTMLVideoElement ? cleared(last) : make("video");
+/** How a video plays: never in the strip, and by its own buttons unless it starts by itself. */
+const playOf = ({ sound = false, loop = false, start }: ElementAttributes, isStill: boolean): Partial<HTMLVideoElement> => {
   const isAuto = start === "auto";
-  Object.assign(video, { muted: isStill || !sound, loop, playsInline: true, preload: "metadata", autoplay: !isStill && isAuto, controls: !isStill && !isAuto });
+  return { muted: isStill || !sound, loop, playsInline: true, preload: "metadata", autoplay: !isStill && isAuto, controls: !isStill && !isAuto };
+};
+
+export const drawVideo: Draw = ({ id, attributes }, { before, pictures, isStill }) => {
+  const { file, poster, alt } = attributes;
+  const last = before.get(id);
+  const video = Object.assign(last instanceof HTMLVideoElement ? cleared(last) : make("video"), playOf(attributes, isStill));
   if (alt !== undefined) video.setAttribute("aria-label", alt);
   void show(video, { name: "src", address: file === undefined ? undefined : pictures.address(file) });
   void show(video, { name: "poster", address: poster === undefined ? undefined : pictures.address(poster) });

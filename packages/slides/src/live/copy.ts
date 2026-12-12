@@ -37,21 +37,21 @@ export class Copy {
   }
 
   /** Takes a document as it is. Resolves with whether it could be read. */
-  async add(document: Document): Promise<boolean> {
+  add(document: Document): Promise<boolean> {
     const { collection, id, revision, data } = document;
     if (collection !== WORDS) return this.#made(document).open(this.#state.live({ collection, id }), revision);
     this.#words.set(id, contentsIn(data));
-    return true;
+    return Promise.resolve(true);
   }
 
   /** Takes a change of a document. Resolves with whether the document could be read, if this is the first of it. */
-  async change(change: Change): Promise<boolean> {
+  change(change: Change): Promise<boolean> {
     const { document, update } = change;
     const held = this.#held(change);
     if (held !== undefined && update !== undefined) held.merge(update);
     if (held === undefined && document !== null) return this.add(document);
     if (change.collection === WORDS) this.#words.delete(change.id);
-    return true;
+    return Promise.resolve(true);
   }
 
   #held({ collection, id }: Named): Held | undefined {

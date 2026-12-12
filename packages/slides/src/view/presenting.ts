@@ -26,13 +26,9 @@ export class Presenting {
     if (isShow === this.#isShow) return;
     const { element, timers, left } = this.#ports;
     element.dataset.mode = isShow ? "show" : "browse";
-    this.close();
-    if (isShow) this.#stops = [watchPointer(element, timers), onFullScreenLeft(left)];
-    void (isShow ? enterFullScreen() : leaveFullScreen());
-  }
-
-  close(): void {
     for (const stop of this.#stops) stop();
     this.#stops = [];
+    if (isShow) this.#stops = [watchPointer(element, timers), onFullScreenLeft(left)];
+    void (isShow ? enterFullScreen() : leaveFullScreen());
   }
 }

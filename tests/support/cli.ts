@@ -98,7 +98,7 @@ export interface Place {
 /** The view of a document. */
 export const DOC_VIEW = "<!doctype html><title>Document</title>";
 
-const SLIDES_VIEW = "<!doctype html><title>Slides</title>";
+export const SLIDES_VIEW = "<!doctype html><title>Slides</title>";
 
 /** A folder of browser code, until the test is finished. */
 export const newFolder = (): string => {

@@ -2,7 +2,7 @@ import { createDeckDocument, createSlideDocument, type DeckDocument, type Elemen
 import { DECK, MAIN, type Op, SLIDES, toBase64 } from "@agentpages/protocol";
 import { WORDS } from "@agentpages/slides";
 import * as Y from "yjs";
-import { accepted, NO_THEME } from "./deck-html.ts";
+import { accepted, idsIn, NO_THEME } from "./deck-html.ts";
 import { seeded } from "./random.ts";
 
 const SLIDE_DOCUMENT = createSlideDocument({ maxElements: 1000 });
@@ -12,7 +12,7 @@ const DECK_DOCUMENT = createDeckDocument({ maxSlides: 100, maxStyles: 200 });
 type Contents = ReadonlyMap<string, ElementContent>;
 
 /** What some edits change in a document, as an update. */
-export const editOf = (document: DeckDocument, { yjs, ops }: { yjs: Y.Doc; ops: readonly ThingOp[] }): string => {
+const editOf = (document: DeckDocument, { yjs, ops }: { yjs: Y.Doc; ops: readonly ThingOp[] }): string => {
   const known = Y.encodeStateVector(yjs);
   const verdict = document.edit(yjs, { ops, random: seeded(ops.length) });
   if (!verdict.ok) throw new Error(JSON.stringify(verdict));
@@ -31,8 +31,6 @@ const classesOf = (classes: readonly string[]): Record<string, true> => Object.f
 
 const thingOf = ({ id, kind, classes, style, attributes, children }: SlideElement): NewThing => ({ id, kind, set: { ...classesOf(classes), ...style, ...attributes }, holds: children.map(thingOf) });
 
-const idsIn = (elements: readonly SlideElement[]): string[] => elements.flatMap(({ id, children }) => [id, ...idsIn(children)]);
-
 const slideOps = ({ classes, style, attributes, elements }: HtmlSlide["slide"]): ThingOp[] => [
   { op: "set", root: "slide", set: { ...classesOf(classes), ...style, ...attributes } },
   { op: "insert", root: "elements", things: elements.map(thingOf), at: { side: "end" } },
@@ -46,11 +44,13 @@ export const wordsOf = (id: string, { contents, notes = [] }: { contents: Conten
   data: { contents: Object.fromEntries(contents), notes },
 });
 
-const named = (kind: string, look: Style): [string, unknown][] => Object.entries(look).map(([name, value]) => [`${kind}/${name}`, value]);
+const named = (kind: string, look: Style): [string, string][] => Object.entries<string>(look).map(([name, value]) => [`${kind}/${name}`, value]);
+
+const tokensOf = (key: "color" | "font", values: Record<string, string>): Record<string, object> => Object.fromEntries(Object.entries(values).map(([name, value]) => [name, { [key]: value }]));
 
 const themeOps = ({ colors, fonts, kinds, styles }: Theme): ThingOp[] => [
-  { op: "set", root: "tokens", set: Object.fromEntries([...Object.entries(colors).map(([name, color]) => [name, { color }]), ...Object.entries(fonts).map(([name, font]) => [name, { font }])]) },
-  { op: "set", root: "kinds", set: Object.fromEntries(Object.entries(kinds).flatMap(([kind, look]) => named(kind, look))) },
+  { op: "set", root: "tokens", set: { ...tokensOf("color", colors), ...tokensOf("font", fonts) } },
+  { op: "set", root: "kinds", set: Object.fromEntries(Object.entries<Style>(kinds).flatMap(([kind, look]) => named(kind, look))) },
   { op: "insert", root: "styles", things: styles.map(({ id, name, style }) => ({ id, kind: "style", set: { name, ...style } })), at: { side: "end" } },
 ];
 
@@ -65,7 +65,7 @@ export interface DeckSaid {
 /** The ops that write a deck from HTML, all in one commit. */
 export const deckOps = (html: string, { set = {}, outline }: DeckSaid = {}): Op[] => {
   const { slides, contents, added } = accepted(html);
-  const written = slides.map((one, at) => ({ ...one, id: `s${String(at + 1)}` }));
+  const written = slides.map(({ slide, notes }, at) => ({ slide, notes, id: `s${String(at + 1)}` }));
   const things = outline ?? written.map(({ id }) => ({ id, kind: "slide" }));
   const held = (slide: HtmlSlide["slide"]): Contents => {
     const ids = new Set(idsIn(slide.elements));

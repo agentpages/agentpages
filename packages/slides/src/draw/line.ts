@@ -1,12 +1,12 @@
 import type { ElementAttributes, LineEnd } from "@agentpages/deck";
 import { makeSvg } from "../dom/make.js";
-import { type Box, facing, type LinePoint, middleOf, pathOf, pointAt, type Route, type Spot } from "./path.js";
+import { type SlideArea, facing, type LinePoint, middleOf, pathOf, pointAt, type LineRoute, type SlideSpot } from "./path.js";
 import type { Stroke } from "./stroke.js";
 
 /** The box of an element of the slide. Undefined when there is none with the id. */
-export type BoxOf = (id: string) => Box | undefined;
+export type BoxOf = (id: string) => SlideArea | undefined;
 
-const boxAt = (end: LineEnd, boxOf: BoxOf): Box | undefined => ("x" in end ? { left: end.x, top: end.y, width: 0, height: 0 } : boxOf(end.element));
+const boxAt = (end: LineEnd, boxOf: BoxOf): SlideArea | undefined => ("x" in end ? { left: end.x, top: end.y, width: 0, height: 0 } : boxOf(end.element));
 
 const sideOf = (end: LineEnd): Parameters<typeof pointAt>[1]["side"] => ("x" in end ? undefined : end.side);
 
@@ -34,21 +34,36 @@ export interface LineLook {
   attributes: ElementAttributes;
   stroke: Stroke | undefined;
   /** Where the drawing begins on the slide. */
-  origin: Spot;
+  origin: SlideSpot;
   boxOf: BoxOf;
 }
+
+type Ends = [LinePoint, LinePoint];
+
+/** The ends as they are drawn: a straight line leaves each of them for the other. */
+const routed = ([from, to]: Ends, route: LineRoute): Ends => (route === "straight" ? [facing(from, to), facing(to, from)] : [from, to]);
+
+/** Says which ends have a head. */
+const HEADS: Readonly<Record<NonNullable<ElementAttributes["head"]>, { start: boolean; end: boolean }>> = {
+  none: { start: false, end: false },
+  start: { start: true, end: false },
+  end: { start: false, end: true },
+  both: { start: true, end: true },
+};
+
+/** The line, which stops before the tips of its heads, and the heads. */
+const partsOf = ([from, to]: Ends, { attributes: { head = "end", route = "straight" }, stroke }: { attributes: ElementAttributes; stroke: Stroke }): SVGElement[] => {
+  const { start, end } = HEADS[head];
+  const size = 10 + stroke.width * 3;
+  const path = pathOf([start ? beforeHead(from, size * 0.9) : from, end ? beforeHead(to, size * 0.9) : to], route);
+  const heads = [...(start ? [from] : []), ...(end ? [to] : [])];
+  return [makeSvg("path", { attributes: { d: path, ...stroke.attributes } }), ...heads.map((tip) => headAt(tip, { size, colour: stroke.colour }))];
+};
 
 /** Draws a line between its ends, as the parts of an `<svg>`. */
 export const lineOf = ({ attributes, stroke, origin, boxOf }: LineLook): SVGElement | undefined => {
   const ends = endsOf(attributes, boxOf);
   if (ends === undefined || stroke === undefined) return undefined;
-  const route: Route = attributes.route ?? "straight";
-  const [from, to] = route === "straight" ? [facing(ends[0], ends[1]), facing(ends[1], ends[0])] : ends;
-  const head = attributes.head ?? "end";
-  const [hasStart, hasEnd] = [head === "start" || head === "both", head === "end" || head === "both"];
-  const size = 10 + stroke.width * 3;
-  const path = pathOf([hasStart ? beforeHead(from, size * 0.9) : from, hasEnd ? beforeHead(to, size * 0.9) : to], route);
-  const tip = { size, colour: stroke.colour };
-  const parts = [makeSvg("path", { attributes: { d: path, ...stroke.attributes } }), ...(hasStart ? [headAt(from, tip)] : []), ...(hasEnd ? [headAt(to, tip)] : [])];
+  const parts = partsOf(routed(ends, attributes.route ?? "straight"), { attributes, stroke });
   return makeSvg("g", { attributes: { transform: `translate(${String(-origin.x)} ${String(-origin.y)})` }, children: parts });
 };

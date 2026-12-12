@@ -62,7 +62,7 @@ The extension is `io.github.agentpages/agentpages`, following the MCP extension 
       "maxThreadEntries": 100,
       "maxRequestBytes": 16777216
     },
-    "state": { "maxDocumentBytes": 262144, "maxUpdateBytes": 262144, "maxLiveBytes": 33554432, "maxOpsPerCommit": 100, "liveChanges": true, "models": ["prose"] },
+    "state": { "maxDocumentBytes": 262144, "maxUpdateBytes": 262144, "maxLiveBytes": 33554432, "maxOpsPerCommit": 100, "liveChanges": true, "models": ["prose", "deck", "slide"] },
     "identity": {},
     "files": { "maxFileBytes": 10485760 },
     "render": { "maxWidth": 1568, "maxHeight": 1568, "settleTimeoutMs": 10000 }
@@ -389,6 +389,8 @@ type NewContent =
 - Each version of `kind: "html"` is an MCP resource at `ui://agentpages/{pageId}/{version}` with MIME type `text/html;profile=mcp-app` and its `csp` and `permissions` under `_meta.ui`. `[PAGES-16]`
 
 A host treats a version's `csp` and `permissions` as MCP Apps specifies. A host MAY leave out of a view's policy any `csp` source it does not accept.
+
+- `permissions` may also have `fullscreen: {}`, which MCP Apps does not name: the view asks to fill the screen. A host that allows it adds `fullscreen` to the `allow` of the frame. A view works without it. `[PAGES-23]`
 
 ### 5.3 State and files
 
@@ -765,6 +767,17 @@ interface TypeContent {
 | `frame` | `page`, the `pageId` of another page, `alt` |
 
 The words of a text, the rows of a chart and the source of a drawing are not part of this version of the model.
+
+### 6.3 The type of slides
+
+A page of the type `slides` is a deck. Its collections are `deck` and `slides` (section 6.2), and `words`, which holds what the model does not have yet: one document for each slide, with the id of the slide. Its `contents` says by the id of an element what that holds, as `{ words }`, `{ items }`, `{ rows }`, `{ csv }` or `{ svg }`, and its `notes` is a list of paragraphs.
+
+- The view draws a slide from its documents alone, at the size of the deck, and then scales it to the room there is. So a slide looks the same on the stage, in a show, in the strip of slides and in a picture of `pages_render`. `[DECK-25]`
+- Nothing of a slide runs, is loaded from an address, or has an effect on the view around it. A drawing keeps only what a drawing may have. A `frame` shows its `alt` in place of the page. `[DECK-26]`
+- A line ends at the boxes of the elements it names, as they are laid out. It is not drawn while one of them is not there. `[DECK-27]`
+- A view shows a commit as one change, over however many slides. It stays at the slide that a person is at, or at the one that takes its place when that is deleted. `[DECK-28]`
+- A view that could not read a document reads the deck anew after `syncIntervalMs`, and shows what it had until then. `[DECK-29]`
+- A show passes over the slides that are `skipped`. After the last one it shows that it ended, and goes on from there to leave. `[DECK-30]`
 
 ## 7. Reliability
 

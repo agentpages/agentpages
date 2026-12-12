@@ -2,11 +2,11 @@ import type { DeckReading, Slide, Theme } from "@agentpages/deck";
 import type { Canvas } from "../draw/slide-view.js";
 import { titleOf } from "../draw/title.js";
 import type { DeckNow } from "../live/feed.js";
-import { type Placed, type Run, runsOf } from "../place/order.js";
+import { type PlacedSlide, type SlideRun, runsOf } from "../place/order.js";
 import type { Contents } from "../words/words.js";
 
 /** A slide as it is now. */
-export interface SlideNow {
+interface SlideNow {
   slide: Slide;
   contents: Contents;
 }
@@ -15,8 +15,8 @@ export interface SlideNow {
 export interface ShownDeck {
   canvas: Canvas;
   theme: Theme;
-  runs: Run[];
-  slides: Placed[];
+  runs: SlideRun[];
+  slides: PlacedSlide[];
   slide: (id: string) => SlideNow;
   title: (id: string) => string;
 }

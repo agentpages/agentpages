@@ -192,7 +192,7 @@ These need other people to be able to reach a document, so they come after it is
 | Tag | Feature | What a person can do | What an agent can do | Status |
 |---|---|---|---|---|
 | SLIDE-27 | Speaker notes | Write under the slide | Read and write notes | Planned |
-| SLIDE-28 | Present | Full screen, keys, click | Link to a slide | Planned |
+| SLIDE-28 | Present | Full screen, keys, click | — | Built |
 | SLIDE-29 | Presenter view, phone | Second window with notes, next, timer; a phone as remote | — | Planned |
 | SLIDE-30 | Presence, follow | See who is where; follow | Read a person's slide and selection | Planned |
 
@@ -207,7 +207,7 @@ These need other people to be able to reach a document, so they come after it is
 | SLIDE-35 | Cheap reads | — | Outline, slide, element, search, since | Planned |
 | SLIDE-36 | Validation | Never a broken slide | Refusal with field, received, allowed, place | Planned |
 | SLIDE-37 | Layout report | A warning on a slide | Findings in every ack | Planned |
-| SLIDE-38 | See a slide | — | `pages_render` of one slide | Planned |
+| SLIDE-38 | See a slide | Open a link to one slide | `pages_render` of one slide; link to it | Planned |
 | SLIDE-39 | Repairs | Nothing lost or doubled | Notices of what the Store mended | Planned |
 
 ## Decks in and out

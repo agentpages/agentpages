@@ -13,7 +13,7 @@ export const room = { stage: { width: 960, height: 540 }, thumb: { width: 192, h
 
 const NOTHING: Area = { left: 0, top: 0, width: 0, height: 0 };
 
-const px = (value: string): number => Number.parseFloat(value) || 0;
+const px = (value: string): number => Number(value.replace("px", ""));
 
 /** The slide that something is in, at its full size. */
 const hostOf = (element: Element): HTMLElement | undefined => {
@@ -75,13 +75,13 @@ class Observer implements ResizeObserver {
 }
 
 /** Everything whose size is watched. */
-export const watchedElements = (): Element[] => [...watched].flatMap(({ targets }) => [...targets]);
+export const watchedElements = (): Element[] => [...watched].flatMap(({ targets }) => Array.from(targets));
 
 const entryOf = (target: Element): ResizeObserverEntry => ({ target, contentRect: rectOf(target), borderBoxSize: [], contentBoxSize: [], devicePixelContentBoxSize: [] });
 
 /** Tells everyone who watches the size of something, as a browser does after it laid out a page. */
 export const resized = (): void => {
-  for (const { targets, changed, observer } of watched) changed([...targets].map(entryOf), observer);
+  for (const { targets, changed, observer } of watched) changed(Array.from(targets, entryOf), observer);
 };
 
 const sized = (name: "clientWidth" | "offsetWidth" | "clientHeight" | "offsetHeight", side: "width" | "height"): void => {
@@ -96,13 +96,18 @@ const sized = (name: "clientWidth" | "offsetWidth" | "clientHeight" | "offsetHei
 /** What was scrolled into view, in order. */
 export const scrolledTo: Element[] = [];
 
+function measured(this: Element): DOMRect {
+  return rectOf(this);
+}
+
 /** Gives jsdom, which lays nothing out, the layout of what is pinned on a slide, and the bytes that the Store runs on. */
 export const layOut = (): void => {
   vi.stubGlobal("Uint8Array", Object.getPrototypeOf(Buffer));
   vi.stubGlobal("ResizeObserver", Observer);
-  Element.prototype.getBoundingClientRect = function rect(this: Element) {
-    return rectOf(this);
-  };
+  watched.clear();
+  scrolledTo.length = 0;
+  Object.defineProperty(document, "fullscreenElement", { configurable: true, value: null });
+  Element.prototype.getBoundingClientRect = measured;
   Element.prototype.scrollIntoView = function scroll(this: Element) {
     scrolledTo.push(this);
   };

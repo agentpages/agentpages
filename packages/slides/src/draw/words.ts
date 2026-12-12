@@ -19,7 +19,7 @@ const tagsOf = (words: SlideWords): (keyof HTMLElementTagNameMap)[] => [
 ];
 
 /** The lines of a text, with a break between two of them. */
-const linesOf = (text: string): Node[] => text.split("\n").flatMap((line, at) => [...(at === 0 ? [] : [make("br")]), document.createTextNode(line)]);
+const linesOf = (text: string): Node[] => text.split("\n").flatMap((line, at) => (at === 0 ? [document.createTextNode(line)] : [make("br"), document.createTextNode(line)]));
 
 /** Some words in the tags of their marks. Their look is that of the innermost, which underlines a link unless the look says otherwise. */
 const runOf = (words: SlideWords): Node[] => {

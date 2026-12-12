@@ -1,5 +1,5 @@
 import { make, makeSvg } from "../dom/make.js";
-import type { Placed } from "../place/order.js";
+import type { PlacedSlide } from "../place/order.js";
 import type { Where } from "../place/moves.js";
 import type { Act } from "./keys.js";
 
@@ -37,7 +37,7 @@ export class Bar {
     this.element = make("div", { attributes: { class: "bar", role: "group", "aria-label": "Show" }, children: [this.#back, this.#count, this.#next, this.#present, leave] });
   }
 
-  show({ slides, at, isShow }: { slides: readonly Placed[]; at: Where | undefined; isShow: boolean }): void {
+  show({ slides, at, isShow }: { slides: readonly PlacedSlide[]; at: Where | undefined; isShow: boolean }): void {
     const number = at === "end" ? slides.length : (at?.number ?? 0);
     this.#count.textContent = `${String(number)} / ${String(slides.length)}`;
     this.#back.disabled = number <= 1 && at !== "end";

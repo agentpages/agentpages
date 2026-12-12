@@ -1,5 +1,5 @@
 import { makeSvg } from "../../dom/make.js";
-import { heightOf, middleAt, type Plot, said, widthOf } from "./plot.js";
+import { heightOf, middleAt, type ChartPlot, said, widthOf } from "./plot.js";
 
 interface Words {
   at: [x: number, y: number];
@@ -13,10 +13,10 @@ interface Words {
 export const wordsAt = (text: string, { at: [x, y], anchor, weight, opacity, fill = "currentColor" }: Words): SVGElement =>
   makeSvg("text", { attributes: { x, y, "text-anchor": anchor, fill, "font-weight": weight, opacity }, children: [text] });
 
-const titleOf = ({ attributes: { title }, font }: Plot): SVGElement[] => (title === undefined ? [] : [wordsAt(title, { at: [0, font], anchor: "start", weight: 600 })]);
+const titleOf = ({ attributes: { title }, font }: ChartPlot): SVGElement[] => (title === undefined ? [] : [wordsAt(title, { at: [0, font], anchor: "start", weight: 600 })]);
 
 /** The name of each column beside its colour, when there is more than one. */
-const legendOf = ({ series, attributes, font, left }: Plot): SVGElement[] => {
+const legendOf = ({ series, attributes, font, left }: ChartPlot): SVGElement[] => {
   if (series.length < 2) return [];
   const y = (attributes.title === undefined ? 0 : font * 1.9) + font;
   let x = left;
@@ -30,7 +30,7 @@ const legendOf = ({ series, attributes, font, left }: Plot): SVGElement[] => {
   });
 };
 
-const sideOf = (plot: Plot): SVGElement[] => {
+const sideOf = (plot: ChartPlot): SVGElement[] => {
   const { attributes, scale, left, width, font } = plot;
   if (attributes.axis === false) return [];
   return scale.ticks.flatMap((tick) => {
@@ -41,11 +41,11 @@ const sideOf = (plot: Plot): SVGElement[] => {
 };
 
 /** The names along the bottom, as many as there is room for. */
-const bottomOf = (plot: Plot): SVGElement[] => {
+const bottomOf = (plot: ChartPlot): SVGElement[] => {
   const { names, band, font, height } = plot;
   const every = Math.ceil(Math.max(band, ...names.map((name) => widthOf(name, font))) / band);
   return names.flatMap((name, row) => (row % every === 0 ? [wordsAt(name, { at: [middleAt(plot, row), height - font * 0.4], anchor: "middle", opacity: 0.85 })] : []));
 };
 
 /** All of a chart but its numbers. */
-export const aroundOf = (plot: Plot): SVGElement[] => [...titleOf(plot), ...legendOf(plot), ...sideOf(plot), ...bottomOf(plot)];
+export const aroundOf = (plot: ChartPlot): SVGElement[] => [...titleOf(plot), ...legendOf(plot), ...sideOf(plot), ...bottomOf(plot)];

@@ -3,8 +3,8 @@ import { make } from "../dom/make.js";
 import { BASE_CSS } from "./base-css.js";
 import { classesOf } from "./blocks.js";
 import { drawElements } from "./elements.js";
-import type { Spot } from "./path.js";
-import type { Drawing, Late, Layout, Source } from "./source.js";
+import type { SlideSpot } from "./path.js";
+import type { Drawing, Late, SlideLayout, Source } from "./source.js";
 import { dress } from "./style.js";
 
 /** The size of a slide in px. */
@@ -65,17 +65,15 @@ export class SlideView {
     for (const draw of this.#late) draw(layout);
   }
 
-  #layout(): Layout {
+  #layout(): SlideLayout {
     const slide = this.#section.getBoundingClientRect();
     const scale = slide.width / this.#section.offsetWidth;
-    const spotOf = ({ left, top }: DOMRect): Spot => ({ x: (left - slide.left) / scale, y: (top - slide.top) / scale });
+    const spotOf = ({ left, top }: DOMRect): SlideSpot => ({ x: (left - slide.left) / scale, y: (top - slide.top) / scale });
     return {
       originOf: (element) => spotOf(element.getBoundingClientRect()),
       boxOf: (id) => {
         const box = this.#drawn.get(id)?.getBoundingClientRect();
-        if (box === undefined) return undefined;
-        const { x, y } = spotOf(box);
-        return { left: x, top: y, width: box.width / scale, height: box.height / scale };
+        return box && { left: spotOf(box).x, top: spotOf(box).y, width: box.width / scale, height: box.height / scale };
       },
     };
   }

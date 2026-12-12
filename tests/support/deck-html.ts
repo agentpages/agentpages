@@ -1,4 +1,4 @@
-import { type HtmlInput, type HtmlResult, readHtml, type Theme } from "@agentpages/deck";
+import { type HtmlInput, type HtmlResult, readHtml, type Theme, type SlideElement } from "@agentpages/deck";
 
 export const NO_THEME: Theme = { colors: {}, fonts: {}, kinds: {}, styles: [] };
 
@@ -36,3 +36,6 @@ export const accepted = (html: string, deck?: Partial<HtmlInput>): HtmlResult =>
   if ("faults" in read) throw new Error(read.faults.map(({ message }) => message).join("\n"));
   return read.ok;
 };
+
+/** The ids of some elements and of all that is in them. */
+export const idsIn = (elements: readonly SlideElement[]): string[] => elements.flatMap(({ id, children }) => [id, ...idsIn(children)]);

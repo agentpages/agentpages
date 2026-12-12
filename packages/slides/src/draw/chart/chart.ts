@@ -4,13 +4,14 @@ import { aroundOf } from "./around.js";
 import { marksOf } from "./marks.js";
 import { plotOf, type Room } from "./plot.js";
 
-const sizeOf = (element: HTMLElement): Room => {
+const px = (length: string): number => Number(length.replace("px", ""));
+
+const roomOf = (element: HTMLElement): Room => {
   const look = getComputedStyle(element);
-  const inner = (whole: number, sides: readonly string[]): number => sides.reduce((left, side) => left - Number.parseFloat(side), whole);
   return {
-    width: inner(element.clientWidth, [look.paddingLeft, look.paddingRight]),
-    height: inner(element.clientHeight, [look.paddingTop, look.paddingBottom]),
-    font: Number.parseFloat(look.fontSize),
+    width: element.clientWidth - px(look.paddingLeft) - px(look.paddingRight),
+    height: element.clientHeight - px(look.paddingTop) - px(look.paddingBottom),
+    font: px(look.fontSize),
   };
 };
 
@@ -23,7 +24,7 @@ export interface ChartSource {
 /** Draws a chart into an element, as large as the element is. */
 export const drawChart = (element: HTMLElement, { csv, attributes, theme }: ChartSource): void => {
   element.replaceChildren();
-  const plot = plotOf(csv, { attributes, theme, room: sizeOf(element) });
+  const plot = plotOf(csv, { attributes, theme, room: roomOf(element) });
   if (plot === undefined) {
     element.append(make("p", { attributes: { class: "missing" }, children: ["This chart has no numbers yet."] }));
     return;

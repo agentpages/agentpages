@@ -22,7 +22,7 @@ const namedColour = (colour: string, { colors }: Theme): string => colors[colour
 
 /** The colours of a chart, as hex. They go round when there are more columns than colours. */
 export const coloursOf = ({ colors }: ElementAttributes, theme: Theme): ((at: number) => string) => {
-  const all = colors === undefined || colors.length === 0 ? COLOURS : colors.map((colour) => namedColour(colour, theme));
+  const all = colors === undefined ? COLOURS : colors.map((colour) => namedColour(colour, theme));
   return (at) => all[at % all.length] ?? COLOURS[0];
 };
 

@@ -9,15 +9,16 @@ export interface PublishedDeck {
   pageId: string;
   url: string;
   commit: (ops: Op[]) => Promise<void>;
-  /** The picture an agent gets of the page. */
-  render: (size: { width: number; height: number }) => Promise<Buffer>;
+  /** The picture an agent gets of the page, at the size that it has when the agent names none. */
+  render: () => Promise<Buffer>;
 }
 
 type Client = Awaited<ReturnType<typeof agentAt>>;
 
 const called = async (agent: Client, [name, input]: [string, Record<string, unknown>]): Promise<Awaited<ReturnType<Client["callTool"]>>> => {
   const answer = await agent.callTool({ name, arguments: input });
-  if (answer.isError === true) throw new Error(`${name} failed: ${JSON.stringify(answer.structuredContent)}`);
+  const { isError = false, structuredContent } = answer;
+  if (isError) throw new Error(`${name} failed: ${JSON.stringify(structuredContent)}`);
   return answer;
 };
 
@@ -54,8 +55,8 @@ export const publishDeck = async (deployment: Deployment, { html, title = "Deck"
     pageId,
     url: published.value.url,
     commit,
-    render: async (size) => {
-      const { content } = await called(agent, ["pages_render", { pageId, ...size }]);
+    render: async () => {
+      const { content } = await called(agent, ["pages_render", { pageId }]);
       return Buffer.from(content.flatMap((one) => (one.type === "image" ? [one.data] : [])).join(""), "base64");
     },
   };

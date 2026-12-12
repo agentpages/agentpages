@@ -1,17 +1,17 @@
 import type { SlideElement, Theme } from "@agentpages/deck";
 import type { Contents } from "../words/words.js";
 import type { BoxOf } from "./line.js";
-import type { Spot } from "./path.js";
+import type { SlideSpot } from "./path.js";
 import type { Pictures } from "./pictures.js";
 
 /** Where things are on a slide once it is laid out, in px of the slide. */
-export interface Layout {
+export interface SlideLayout {
   boxOf: BoxOf;
-  originOf: (element: Element) => Spot;
+  originOf: (element: Element) => SlideSpot;
 }
 
 /** Draws what goes by where other things are, or by its own size, once the slide is laid out. */
-export type Late = (layout: Layout) => void;
+export type Late = (layout: SlideLayout) => void;
 
 /** What a slide is drawn from beside its elements. */
 export interface Source {

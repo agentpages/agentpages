@@ -1,8 +1,8 @@
 import { make } from "../dom/make.js";
 import type { Pictures } from "../draw/pictures.js";
 import { SlideView } from "../draw/slide-view.js";
-import type { Placed, Run } from "../place/order.js";
-import type { Fitting } from "./fit.js";
+import type { PlacedSlide, SlideRun } from "../place/order.js";
+import type { SlideFitting } from "./fit.js";
 import { nameOf } from "./name.js";
 import type { ShownDeck } from "./shown.js";
 
@@ -16,14 +16,21 @@ interface Thumb {
 
 interface StripPorts {
   pictures: Pictures;
-  fitting: Fitting;
+  fitting: SlideFitting;
   /** Called when a person picks a slide. */
   pick: (id: string) => void;
 }
 
-const headingOf = ({ title }: Run): HTMLElement[] => (title === undefined ? [] : [make("li", { attributes: { class: "section" }, children: [make("h2", { children: [title] })] })]);
+const headingOf = ({ title }: SlideRun): HTMLElement[] => (title === undefined ? [] : [make("li", { attributes: { class: "section" }, children: [make("h2", { children: [title] })] })]);
 
 const isSameList = (held: HTMLCollection, wanted: readonly HTMLElement[]): boolean => held.length === wanted.length && wanted.every((one, at) => held[at] === one);
+
+/** The button of the slide that a person is at is the one that Tab leads to. */
+const markAs = (button: HTMLButtonElement, isCurrent: boolean): void => {
+  button.tabIndex = isCurrent ? 0 : -1;
+  if (isCurrent) button.setAttribute("aria-current", "true");
+  else button.removeAttribute("aria-current");
+};
 
 /** The slides of a deck in order, each small, under the titles of their sections. */
 export class Strip {
@@ -39,7 +46,7 @@ export class Strip {
     this.element.append(this.#list);
   }
 
-  show(deck: ShownDeck, at: Placed | undefined): void {
+  show(deck: ShownDeck, at: PlacedSlide | undefined): void {
     this.#drop(deck);
     this.#arrange(deck.runs);
     for (const placed of deck.slides) this.#draw(deck, { placed, thumb: this.#thumb(placed.id) });
@@ -47,17 +54,13 @@ export class Strip {
   }
 
   /** Marks the slide that a person is at, and brings it into view. */
-  mark(at: Placed | undefined): void {
+  mark(at: PlacedSlide | undefined): void {
     const hadFocus = this.element.contains(document.activeElement);
-    for (const [id, { button }] of this.#thumbs) {
-      const isCurrent = id === at?.id;
-      button.tabIndex = isCurrent ? 0 : -1;
-      if (isCurrent) button.setAttribute("aria-current", "true");
-      else button.removeAttribute("aria-current");
-    }
+    for (const [id, { button }] of this.#thumbs) markAs(button, id === at?.id);
     const current = this.#thumbs.get(at?.id ?? "");
-    if (hadFocus) current?.button.focus({ preventScroll: true });
-    current?.item.scrollIntoView({ block: "nearest", inline: "nearest" });
+    if (current === undefined) return;
+    if (hadFocus) current.button.focus({ preventScroll: true });
+    current.item.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
 
   #drop({ slides }: ShownDeck): void {
@@ -69,7 +72,7 @@ export class Strip {
     }
   }
 
-  #draw(deck: ShownDeck, { placed, thumb: { item, button, number, box, view } }: { placed: Placed; thumb: Thumb }): void {
+  #draw(deck: ShownDeck, { placed, thumb: { item, button, number, box, view } }: { placed: PlacedSlide; thumb: Thumb }): void {
     number.textContent = String(placed.number);
     item.classList.toggle("skipped", placed.isSkipped);
     button.setAttribute("aria-label", nameOf(deck, placed));
@@ -97,7 +100,7 @@ export class Strip {
   }
 
   /** Puts everything in order, and touches nothing that is in order already. */
-  #arrange(runs: readonly Run[]): void {
+  #arrange(runs: readonly SlideRun[]): void {
     const titles = JSON.stringify(runs.map(({ id, title }) => [id, title]));
     if (titles !== this.#sections) this.#headings = new Map(runs.map((run) => [run.id, headingOf(run)]));
     this.#sections = titles;

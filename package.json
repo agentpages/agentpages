@@ -53,6 +53,14 @@
       "gzip": true
     },
     {
+      "path": "packages/slides/dist/view.html",
+      "limit": "124 kB",
+      "disablePlugins": [
+        "@size-limit/esbuild"
+      ],
+      "gzip": true
+    },
+    {
       "name": "prose: what an editor imports, with Yjs and ProseMirror left out",
       "path": "packages/prose/dist/index.js",
       "import": "{ BODY, TEXT, LINK_PATTERN, MAIN, schema }",

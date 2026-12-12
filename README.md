@@ -44,8 +44,9 @@ It prints two lines to use once each: a `claude mcp add …` command that connec
 | `@agentpages/prose` | The document model: its schema, Markdown, and how an agent reads and edits it | protocol |
 | `@agentpages/deck` | The model of slides: their elements, properties and theme, and how edits merge | protocol, prose |
 | `@agentpages/doc` | The document type and its editor | protocol, client, prose |
+| `@agentpages/slides` | The type of slides and the view that shows them | protocol, client, prose, deck |
 | `@agentpages/renderer` | The renderer of a Store: pictures of pages, taken in Chromium | protocol, server |
-| `agentpages` | A Store, its host and the document editor as one local server | protocol, storage, server, sqlite, mcp, prose, doc, shell, renderer |
+| `agentpages` | A Store, its host, the document editor and the view of slides as one local server | protocol, storage, server, sqlite, mcp, prose, deck, doc, slides, shell, renderer |
 
 ## License
 

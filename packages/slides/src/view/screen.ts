@@ -1,18 +1,15 @@
-import type { Timers } from "@agentpages/protocol";
 import { make } from "../dom/make.js";
 import type { DeckNow } from "../live/feed.js";
-import { kept, moved, type Position, turned } from "../place/moves.js";
+import { kept, moved, type ShowPosition, turned } from "../place/moves.js";
 import { Bar } from "./bar.js";
 import { type Act, actOf } from "./keys.js";
 import { nameOf } from "./name.js";
-import { Presenting } from "./presenting.js";
+import { Presenting, type PresentingPorts } from "./presenting.js";
 import { type ShownDeck, shownDeck } from "./shown.js";
 import { Stage, type StagePorts } from "./stage.js";
 import { Strip } from "./strip.js";
 
-export interface ScreenPorts extends StagePorts {
-  timers: Timers;
-}
+export type ScreenPorts = StagePorts & Pick<PresentingPorts, "timers">;
 
 /** Whether a key presses the button that it is on. */
 const isForButton = ({ target, key }: KeyboardEvent): boolean => target instanceof HTMLButtonElement && (key === " " || key === "Enter");
@@ -26,7 +23,7 @@ export class Screen {
   readonly #presenting: Presenting;
   readonly #said = make("p", { attributes: { class: "said", "aria-live": "polite" } });
   #deck: ShownDeck | undefined;
-  #position: Position = { isShow: false, at: undefined };
+  #position: ShowPosition = { isShow: false, at: undefined };
 
   constructor(ports: ScreenPorts) {
     const does = (act: Act): void => {
@@ -68,11 +65,6 @@ export class Screen {
     if (isFirst) this.#stage.focus();
   }
 
-  close(): void {
-    document.removeEventListener("keydown", this.#pressed);
-    this.#presenting.close();
-  }
-
   readonly #pressed = (event: KeyboardEvent): void => {
     const act = actOf(event, this.#position.isShow);
     if (act === undefined || isForButton(event)) return;
@@ -93,7 +85,7 @@ export class Screen {
     if (at !== undefined) this.#go({ isShow: false, at });
   }
 
-  #go(position: Position): void {
+  #go(position: ShowPosition): void {
     if (this.#deck === undefined) return;
     const isStart = position.isShow && !this.#position.isShow;
     this.#position = position;

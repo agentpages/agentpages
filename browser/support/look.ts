@@ -1,5 +1,10 @@
 import { expect, type Page, type TestInfo } from "@playwright/test";
+import { refused } from "../../tests/support/deck-html.ts";
+import { decks } from "../../tests/support/trial-decks.ts";
 import { PHOTO } from "./deck.ts";
+
+/** The decks of the trial that can be stored, by name. */
+export const STORED = decks.filter(([, html]) => refused(html).length === 0);
 
 const photo = `data:${PHOTO.mimeType};base64,${PHOTO.blob}`;
 
@@ -14,7 +19,7 @@ ul[style*="row-gap"],ol[style*="row-gap"]{display:flex;flex-direction:column}`;
 export const pageOf = (sheet: string, html: string): string => `<!doctype html><meta charset="utf-8"><style>${sheet}</style>${html}`.replaceAll(/file:(?:dusk|arches)/gu, photo);
 
 /** Authors who knew of the base look left out a reset of their own. */
-export const sheetOf = (html: string): string => (html.includes("box-sizing") ? FRAME : FRAME + BASE);
+const sheetOf = (html: string): string => (html.includes("box-sizing") ? FRAME : FRAME + BASE);
 
 /** A picture of each slide of a page, kept beside the report when the test fails. */
 export const picturesOf = async (page: Page, { html, name, info }: { html: string; name: string; info: TestInfo }): Promise<string[]> => {
@@ -24,6 +29,9 @@ export const picturesOf = async (page: Page, { html, name, info }: { html: strin
   const pictures = await Promise.all(slides.map((slide, at) => slide.screenshot({ path: info.outputPath(`slide-${String(at + 1)}-${name}.png`) })));
   return pictures.map((picture) => picture.toString("base64"));
 };
+
+/** The pictures of the slides of a deck as a browser shows the HTML that they were written in. */
+export const originalsOf = (page: Page, { html, info }: { html: string; info: TestInfo }): Promise<string[]> => picturesOf(page, { html: pageOf(sheetOf(html), html), name: "written", info });
 
 /** The share of the pixels of two pictures that differ by more than the eye sees, in %. */
 const differenceOf = (page: Page, pictures: readonly string[]): Promise<number> =>

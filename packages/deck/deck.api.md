@@ -12,12 +12,12 @@ import * as Y from 'yjs';
 export const createDeckDocument: (input: {
     maxSlides: number;
     maxStyles: number;
-}) => DeckDocument<DeckReading>;
+}) => DeckDocument;
 
 // @public
 export const createSlideDocument: (input: {
     maxElements: number;
-}) => DeckDocument<SlideReading>;
+}) => DeckDocument;
 
 // @public
 export interface DeckAttributes {
@@ -28,14 +28,13 @@ export interface DeckAttributes {
 }
 
 // @public
-export interface DeckDocument<T> {
+export interface DeckDocument {
     edit: (yjs: Y.Doc, edit: {
         ops: readonly ThingOp[];
         random: () => number;
     }) => LiveVerdict<null>;
     // (undocumented)
     model: LiveModel;
-    read: (yjs: Y.Doc) => T;
 }
 
 // @public
@@ -317,11 +316,17 @@ export interface PropertyFault {
 export type PropertyWrite = [property: string, value: unknown];
 
 // @public
+export const readDeck: (yjs: Y.Doc) => DeckReading;
+
+// @public
 export const readHtml: (input: HtmlInput) => {
     ok: HtmlResult;
 } | {
     faults: HtmlFault[];
 };
+
+// @public
+export const readSlide: (yjs: Y.Doc) => SlideReading;
 
 // @public
 export interface Rule<T> {

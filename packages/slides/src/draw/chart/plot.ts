@@ -11,10 +11,9 @@ export interface Room {
 }
 
 /** A chart as it is drawn: what it says, and where that goes. */
-export interface Plot extends Room {
+export interface ChartPlot extends Room {
   attributes: ElementAttributes;
   series: Series[];
-  colourAt: (at: number) => string;
   /** What stands along the bottom. */
   names: string[];
   scale: Scale;
@@ -26,7 +25,10 @@ export interface Plot extends Room {
 }
 
 /** A number as it is read, with what stands before and after it. */
-export const said = (value: number, { unit: [before, after] = ["", ""] }: ElementAttributes): string => `${before}${Number(value.toFixed(4)).toLocaleString("en-US")}${after}`;
+export const said = (value: number, { unit: [before, after] = ["", ""] }: ElementAttributes): string => {
+  const size = Math.abs(value).toLocaleString("en-US", { maximumFractionDigits: 4 });
+  return `${value < 0 && size !== "0" ? "-" : ""}${before}${size}${after}`;
+};
 
 /** About how wide some words are. */
 export const widthOf = (words: string, font: number): number => words.length * font * 0.6;
@@ -38,11 +40,10 @@ const topOf = ({ title, labels }: ElementAttributes, { font, isMany }: { font: n
   font * ((title === undefined ? 0.7 : 1.9) + (isMany ? 1.7 : 0) + (labels === true ? 1 : 0));
 
 /** Lays a chart out. Undefined when it has no numbers to show. */
-export const plotOf = (csv: string, { attributes, theme, room }: { attributes: ElementAttributes; theme: Theme; room: Room }): Plot | undefined => {
+export const plotOf = (csv: string, { attributes, theme, room }: { attributes: ElementAttributes; theme: Theme; room: Room }): ChartPlot | undefined => {
   const table = tableOf(csv);
   const { x = table.header[0], y = table.header.filter((name) => name !== x), stacked = false, range } = attributes;
-  const colourAt = coloursOf(attributes, theme);
-  const series = seriesOf(table, { names: y, isStacked: stacked, colourAt });
+  const series = seriesOf(table, { names: y, isStacked: stacked, colourAt: coloursOf(attributes, theme) });
   const ends = series.flatMap(({ bars }) => bars.map(({ to }) => to));
   if (ends.length === 0) return undefined;
   const scale = scaleOf(ends, range);
@@ -51,7 +52,6 @@ export const plotOf = (csv: string, { attributes, theme, room }: { attributes: E
     ...room,
     attributes,
     series,
-    colourAt,
     names: table.rows.map((cells) => cells[table.header.indexOf(x ?? "")] ?? ""),
     scale,
     left,
@@ -62,7 +62,7 @@ export const plotOf = (csv: string, { attributes, theme, room }: { attributes: E
 };
 
 /** Where a number is, from the top. One outside the scale is at its edge. */
-export const heightOf = ({ scale: { low, high }, top, bottom }: Plot, value: number): number => bottom - ((Math.min(high, Math.max(low, value)) - low) / (high - low)) * (bottom - top);
+export const heightOf = ({ scale: { low, high }, top, bottom }: ChartPlot, value: number): number => bottom - ((Math.min(high, Math.max(low, value)) - low) / (high - low)) * (bottom - top);
 
 /** The middle of the place of a row. */
-export const middleAt = ({ left, band }: Plot, row: number): number => left + band * (row + 0.5);
+export const middleAt = ({ left, band }: ChartPlot, row: number): number => left + band * (row + 0.5);
