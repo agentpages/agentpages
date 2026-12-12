@@ -155,7 +155,7 @@ test("[DECK-25] an area reaches down to zero, for the columns that were chosen",
 test("[DECK-25] points have no line, and stand on the ones before them when they are stacked", async () => {
   const parts = await chart({ said: { mark: "point", stacked: true, axis: false }, rows: "m,A,B\nx,1,1\ny,2,2" });
 
-  expect(parts).toHaveLength(6);
+  expect(parts).toHaveLength(10);
   expect(only(parts, "circle")).toMatchInlineSnapshot(`
     [
       "cx=105 cy=142.5 r=7 fill=#3366cc",
