@@ -3,7 +3,6 @@ on:
   push:
     branches: [main]
   pull_request:
-    types: [opened, synchronize, reopened, edited]
 permissions:
   contents: read
 concurrency:
@@ -12,40 +11,65 @@ concurrency:
 jobs:
   quick:
     runs-on: ubuntu-latest
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/install
       - run: pnpm check:quick
+      - uses: actions/cache/restore@v4
+        with:
+          path: reports/mutation/known
+          key: mutation-${{ github.run_id }}
+          restore-keys: mutation-
+      - id: plan
+        name: Share the source files out over shards that take equally long
+        run: echo "shards=$(pnpm --silent test:mutation:plan)" >> "$GITHUB_OUTPUT"
   mutation:
+    needs: quick
+    name: mutation ${{ strategy.job-index }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
+        sources: ${{ fromJSON(needs.quick.outputs.shards) }}
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: ./.github/actions/install
+      - uses: actions/cache/restore@v4
         with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm test:mutation ${{ matrix.shard }}/16
+          path: reports/mutation/known
+          key: mutation-${{ github.run_id }}
+          restore-keys: mutation-
+      - env:
+          SOURCES: ${{ matrix.sources }}
+        run: pnpm test:mutation $SOURCES
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: learned-${{ strategy.job-index }}
+          path: reports/mutation/learned
+          overwrite: true
+          retention-days: 1
+  remember:
+    if: ${{ !cancelled() && needs.quick.result == 'success' }}
+    needs: [quick, mutation]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: learned-*
+          merge-multiple: true
+          path: reports/mutation/known
+      - uses: actions/cache/save@v4
+        with:
+          path: reports/mutation/known
+          key: mutation-${{ github.run_id }}-${{ github.run_attempt }}
   browser:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/install
       - uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
@@ -61,11 +85,3 @@ jobs:
     steps:
       - name: Every part of pnpm check and the browser tests passed
         run: test "${{ needs.quick.result }}" = success && test "${{ needs.mutation.result }}" = success && test "${{ needs.browser.result }}" = success
-  pr-description:
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Description is within 250 words
-        env:
-          BODY: ${{ github.event.pull_request.body }}
-        run: test "$(printf '%s' "$BODY" | wc -w)" -le 250

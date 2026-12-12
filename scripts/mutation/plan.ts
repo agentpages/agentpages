@@ -1,0 +1,39 @@
+import { statSync } from "node:fs";
+import { remembered } from "./memory.ts";
+import { mutatedSources } from "./sources.ts";
+
+interface Shard {
+  ms: number;
+  sources: string[];
+}
+
+/** How long the tests of the mutants of one shard take, over the four processes of a machine. */
+const SHARD_MS = 4 * 150_000;
+
+/** The measured mean, for a source that no run has measured. */
+const MS_PER_BYTE = 5;
+
+const measured = new Map<string, number>();
+remembered().forEach(({ source, ms }) => {
+  measured.set(source, (measured.get(source) ?? 0) + ms);
+});
+
+const costOf = (source: string): number => measured.get(source) ?? statSync(source).size * MS_PER_BYTE;
+
+const costs = mutatedSources()
+  .map((source) => ({ source, ms: costOf(source) }))
+  .toSorted((a, b) => b.ms - a.ms);
+
+const total = costs.reduce((sum, { ms }) => sum + ms, 0);
+
+const shards = Array.from({ length: Math.ceil(total / SHARD_MS) }, (): Shard => ({ ms: 0, sources: [] }));
+
+const lightest = (): Shard => shards.reduce((least, shard) => (shard.ms < least.ms ? shard : least));
+
+costs.forEach(({ source, ms }) => {
+  const shard = lightest();
+  shard.ms += ms;
+  shard.sources.push(source);
+});
+
+console.log(JSON.stringify(shards.map(({ sources }) => sources.join(" "))));

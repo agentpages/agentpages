@@ -65,6 +65,9 @@ importers:
       '@size-limit/file':
         specifier: ^14.3.0
         version: 14.3.0(size-limit@14.3.0)
+      '@stryker-mutator/api':
+        specifier: ^10.1.1
+        version: 10.1.1
       '@stryker-mutator/core':
         specifier: ^10.1.1
         version: 10.1.1(@types/node@22.20.7)
