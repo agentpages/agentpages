@@ -127,7 +127,7 @@ export const spansOf = ({ view }: Editor, at: number): unknown[] =>
 
 export const attrsOf = ({ view }: Editor, at: number): Record<string, unknown> => view.state.doc.child(at).attrs;
 
-export const idsIn = ({ view }: Editor): string[] => view.state.doc.children.map(({ attrs }) => String(attrs.id));
+export const idsIn = ({ view }: Pick<Editor, "view">): string[] => view.state.doc.children.map(({ attrs }) => String(attrs.id));
 
 /** Saves, and returns the text of the Store's document then. */
 export const savedIn = (editor: Editor): string => {
