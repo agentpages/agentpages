@@ -79,6 +79,21 @@ export const itemOf = (yjs: Y.Doc, id: Y.ID): Y.Item | null => {
 
 export const idsOf = ({ id, length }: Y.Item): Y.ID[] => Array.from({ length }, (_, offset) => Y.createID(id.client, id.clock + offset));
 
+/** The ids of so many letters of a text from a place on, all of one block. */
+export const idsAt = (text: Y.Text, [at, length]: [number, number]): Y.ID[] => {
+  const { item: first } = Y.createRelativePositionFromTypeIndex(text, at);
+  const ids: Y.ID[][] = [];
+  let left = length;
+  for (let item = first === null ? null : itemOf(docOf(text), first); item !== null && left > 0; item = item.right) {
+    if (item.deleted || !item.countable) continue;
+    const skipped = ids.length === 0 && first !== null ? first.clock - item.id.clock : 0;
+    const some = idsOf(item).slice(skipped, skipped + left);
+    ids.push(some);
+    left -= some.length;
+  }
+  return ids.flat();
+};
+
 /** A letter of a text, and where it is. */
 export interface Letter {
   id: Y.ID;

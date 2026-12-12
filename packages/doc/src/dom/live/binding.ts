@@ -1,11 +1,11 @@
-import { blockOf, type Run, runsIn, Unreadable } from "@agentpages/prose";
+import { blockOf, copiesWritten, type Move, type Run, runsIn, startOf, stepWritten, Unreadable } from "@agentpages/prose";
 import { Fragment, type Node } from "prosemirror-model";
 import { type EditorState, Plugin, PluginKey, type Transaction } from "prosemirror-state";
 import { ReplaceStep } from "prosemirror-transform";
 import type { EditorView } from "prosemirror-view";
 import * as Y from "yjs";
+import { followed } from "../caret.js";
 import { schema } from "../schema/schema.js";
-import { LOOSE, stepWritten } from "./steps.js";
 
 /**
  * The origin of what the editor writes into the text, and the key of what the binding knows: whether the text holds
@@ -21,12 +21,7 @@ const shownIn = (text: Y.Text): Run[] => {
 
 const docOf = (nodes: readonly Node[]): Node => schema.node("doc", null, nodes);
 
-const shownOf = (run: Run): Node => {
-  const block = blockOf(run, schema);
-  return run.marker === null ? block.type.create({ ...block.attrs, id: LOOSE }, block.content) : block;
-};
-
-const blocksOf = (runs: readonly Run[]): Node[] => runs.map(shownOf);
+const blocksOf = (runs: readonly Run[]): Node[] => runs.map((run) => blockOf(run, schema));
 
 /** What a read gives, or null when the text holds what this editor does not know. */
 const readOrNull = <T>(read: () => T): T | null => {
@@ -114,20 +109,48 @@ const allBlocks = (text: Y.Text, doc: Node): [number, number, Node[]] => [0, doc
 const shownChange = (view: EditorView, [text, events]: [Y.Text, Events]): void => {
   const { doc } = view.state;
   const touched = readOrNull(() => (isForeign(view.state) ? allBlocks(text, doc) : touchedBlocks(text, [events, doc])));
-  const tr = touched === null ? view.state.tr.setMeta(BINDING, true) : replaced(view.state, touched).setMeta(BINDING, false);
+  const tr = touched === null ? view.state.tr.setMeta(BINDING, true) : followed(replaced(view.state, touched), view.state).setMeta(BINDING, false);
   view.dispatch(tr.setMeta("addToHistory", false));
 };
 
 /** Whether a transaction is a change of the person. */
 export const isOwn = (transaction: Transaction): boolean => transaction.docChanged && transaction.getMeta(BINDING) === undefined;
 
-/** Writes into the text what the person did, step by step. */
+/** Blocks in a row, the first of them `from`, that the person moves before another one. */
+export interface Moving extends Move {
+  from: number;
+}
+
+const MOVING = "moving";
+
+/** Marks a transaction as one that only moves blocks, so that their letters are known to be the same. */
+export const moving = (transaction: Transaction, move: Moving): Transaction => transaction.setMeta(MOVING, move);
+
+const isMoving = (said: unknown): said is Moving => typeof said === "object" && said !== null;
+
+/** Writes the blocks where they go, and takes them away from where they were. */
+const moveWritten = (text: Y.Text, [doc, move]: [Node, Moving]): void => {
+  const { from, index, nodes } = move;
+  copiesWritten(text, [doc, move]);
+  const start = startOf(doc.children.slice(0, from));
+  text.delete(start + (index <= from ? startOf(nodes) : 0), startOf(nodes));
+};
+
+/** Writes what a transaction of the person did, step by step. */
+const transactionWritten = (text: Y.Text, transaction: Transaction): void => {
+  const { steps, docs, doc, before } = transaction;
+  const move: unknown = transaction.getMeta(MOVING);
+  if (isMoving(move)) moveWritten(text, [before, move]);
+  else steps.forEach((_, at) => { stepWritten(text, [docs[at] ?? doc, docs[at + 1] ?? doc]); });
+};
+
+/** Writes into the text what the person did. */
 const written = (text: Y.Text, transactions: readonly Transaction[]): void => {
   const own = transactions.filter(isOwn);
   if (own.length === 0) return;
   text.doc?.transact((transaction) => {
     transaction.meta.set("addToHistory", own.some((one) => one.getMeta("addToHistory") !== false));
-    for (const { steps, docs, doc } of own) steps.forEach((_, at) => { stepWritten(text, [docs[at] ?? doc, docs[at + 1] ?? doc]); });
+    for (const one of own) transactionWritten(text, one);
   }, BINDING);
 };
 

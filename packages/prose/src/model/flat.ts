@@ -8,6 +8,9 @@ export class Unreadable extends Error {}
 /** The key of a marker that names its block. */
 const TYPE = "type";
 
+/** The id of letters that no marker of a block of text ends, as they read. Every other block has a marker. */
+export const LOOSE = "";
+
 /** Some of a text as Yjs gives it: letters with their attributes, or a marker. */
 interface Op {
   insert: unknown;
@@ -112,7 +115,7 @@ const lettersIn =
 
 const made = ({ marker, ops }: Run, into: Into): Node => {
   const type = into.nodes[marker === null ? "textblock" : nameOf(marker)];
-  const node = type.create(marker === null ? null : attrsOf(marker, type), ops.map(lettersIn(into)));
+  const node = type.create(marker === null ? { id: LOOSE } : attrsOf(marker, type), ops.map(lettersIn(into)));
   node.check();
   return node;
 };
@@ -129,8 +132,8 @@ export const blockOf = (run: Run, into: Into = schema): Node => {
 /** The blocks of a text. It changes nothing: what cannot be read is an error, and never removed. */
 export const blocksIn = (text: Ops, into: Into = schema): Node[] => runsIn(text).map((run) => blockOf(run, into));
 
-/** Whether a block has a marker in the text: all but a block of text without an id, as letters that no marker ends read. */
-export const hasMarker = ({ isTextblock, attrs }: Node): boolean => !isTextblock || attrs.id !== null;
+/** Whether a block has a marker in the text: all but letters that no marker ends. */
+export const hasMarker = ({ isTextblock, attrs }: Node): boolean => !isTextblock || attrs.id !== LOOSE;
 
 /** How many places of the text a block takes: its letters, and its marker. */
 export const sizeOf = (node: Node): number => Number(hasMarker(node)) + node.content.size;

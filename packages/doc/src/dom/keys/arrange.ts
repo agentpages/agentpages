@@ -1,6 +1,7 @@
 import { depthOf } from "@agentpages/prose";
 import { Fragment, type Node } from "prosemirror-model";
 import { type EditorState, NodeSelection, TextSelection, type Transaction } from "prosemirror-state";
+import { moving } from "../live/binding.js";
 import { attrsOf, blocksOf, endOf, type Placed, wholeOf } from "../schema/blocks.js";
 import type { Edit } from "./edits.js";
 
@@ -37,17 +38,31 @@ export const selectedRun = ({ doc, selection: { $from, $to } }: Pick<EditorState
 
 const deeper = (node: Node, by: number): Node => (by === 0 ? node : node.type.create({ ...attrsOf(node), depth: depthOf(node) + by }, node.content));
 
-/** Puts blocks somewhere else, with the caret in them where it was. */
-export const relocate = ({ tr: edit, selection }: EditorState, { run, pos, depth }: Destination & { run: BlockRun }): Transaction | undefined => {
-  const { from, to } = run;
-  const isThere = pos === from || pos === to;
-  if ((pos > from && pos < to) || (isThere && depth === run.depth)) return undefined;
-  const start = pos <= from ? pos : pos - (to - from);
-  const nodes = run.nodes.map((node) => deeper(node, depth - run.depth));
+const deepened = ({ tr }: EditorState, { run: { nodes, from }, by }: { run: BlockRun; by: number }): Transaction => {
+  let pos = from;
+  for (const node of nodes) {
+    tr.setNodeAttribute(pos, "depth", depthOf(node) + by);
+    pos += node.nodeSize;
+  }
+  return tr;
+};
+
+/** Takes a run of blocks to another place, with the caret in them where it was. */
+const transplanted = ({ tr: edit, selection }: EditorState, { run: { from, to, nodes }, pos }: { run: BlockRun; pos: number }): Transaction => {
+  const start = pos < from ? pos : pos - (to - from);
+  moving(edit, { nodes, from: edit.doc.resolve(from).index(), index: edit.doc.resolve(pos).index() });
   edit.delete(from, to).insert(start, Fragment.from(nodes));
   const within = (place: number): number => Math.min(Math.max(place, from), to) - from + start;
   if (selection instanceof NodeSelection) return edit.setSelection(NodeSelection.create(edit.doc, within(selection.from)));
   return edit.setSelection(TextSelection.between(edit.doc.resolve(within(selection.anchor)), edit.doc.resolve(within(selection.head))));
+};
+
+/** Puts blocks somewhere else. Where they are already, only their depth changes. */
+export const relocate = (state: EditorState, { run, pos, depth }: Destination & { run: BlockRun }): Transaction | undefined => {
+  const by = depth - run.depth;
+  if (pos < run.from || pos > run.to) return transplanted(state, { run: { ...run, nodes: run.nodes.map((node) => deeper(node, by)) }, pos });
+  const isEdge = pos === run.from || pos === run.to;
+  return isEdge && by !== 0 ? deepened(state, { run, by }) : undefined;
 };
 
 const above = (blocks: readonly Placed[], { from, depth }: BlockRun): Destination | undefined => {

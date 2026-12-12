@@ -7,7 +7,7 @@ import { changing, type Made, peeked, readIn } from "./cache.js";
 import { folded, recorded } from "./fold.js";
 import { randomIn, repaired, writing } from "./repair.js";
 import { restoreWritten } from "./restored.js";
-import { written } from "./write.js";
+import { editWritten } from "./write.js";
 
 const checked = <T>(schema: Schema<T>, input: unknown): LiveVerdict<T> => {
   const result = validate(schema, input);
@@ -34,7 +34,7 @@ const editOf: LiveModel["edit"] = (document, asked) => {
     if ("refusal" in result) return [null, { ok: false, refusal: result.refusal }];
     const { transform, text, notices } = result;
     const change = recorded(yjs);
-    writing(yjs, [document, () => { written(yjs, [was, transform.doc]); }]);
+    writing(yjs, [document, () => { editWritten(yjs, transform); }]);
     const made = change([]);
     return [made, { ok: true, value: { change: made, answer: { text, notices } } }];
   });

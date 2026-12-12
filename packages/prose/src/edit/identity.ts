@@ -36,6 +36,12 @@ export const deeper = (nodes: readonly Node[], by: number): Node[] => nodes.map(
 
 export const rangeOf = (blocks: readonly Block[]): LetterRange => ({ from: least(blocks.map(({ pos }) => pos)), to: most(blocks.map(endOf)) });
 
+/** Whether some blocks follow each other. */
+export const areTogether = (blocks: readonly Block[]): boolean => {
+  const { from, to } = rangeOf(blocks);
+  return blocks.reduce((at, { node }) => at + node.nodeSize, from) === to;
+};
+
 /** New blocks in the place of some that follow each other. */
 export const succeeding = (was: readonly Block[], nodes: readonly Node[]): Splice => ({
   ...rangeOf(was),

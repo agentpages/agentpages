@@ -4,7 +4,6 @@
 
 ```ts
 
-import { Attrs } from 'prosemirror-model';
 import { BODY } from '@agentpages/protocol';
 import { DocKind } from '@agentpages/protocol';
 import { DocOp } from '@agentpages/protocol';
@@ -12,14 +11,10 @@ import { DocView } from '@agentpages/protocol';
 import { ErrorName } from '@agentpages/protocol';
 import { LiveModel } from '@agentpages/protocol';
 import { MAIN } from '@agentpages/protocol';
-import { Mark } from 'prosemirror-model';
 import { Node as Node_2 } from 'prosemirror-model';
 import { Schema } from 'prosemirror-model';
 import { Transform } from 'prosemirror-transform';
 import * as Y from 'yjs';
-
-// @public
-export const attributesOf: (marks: readonly Mark[]) => Record<string, Attrs | null>;
 
 // @public (undocumented)
 export type BlockName = "textblock" | "divider" | "contents" | "pending";
@@ -40,6 +35,9 @@ export const blocksIn: (text: Ops, into?: Into) => Node_2[];
 export const blocksOf: (doc: Node_2) => Block[];
 
 export { BODY }
+
+// @public
+export const copiesWritten: (text: Y.Text, input: [Node_2, Move]) => void;
 
 // @public (undocumented)
 export const depthOf: (node: Node_2) => number;
@@ -65,11 +63,6 @@ export interface Edits {
 
 // @public (undocumented)
 export const endOf: (input: Pick<Block, "node" | "pos">) => number;
-
-// Warning: (ae-forgotten-export) The symbol "Value" needs to be exported by the entry point index.d.ts
-//
-// @public
-export const entriesOf: (node: Node_2) => [string, Value][];
 
 // @public
 export const FOOTNOTE_LETTER = "￼";
@@ -106,16 +99,24 @@ export const LINK_PATTERN: RegExp;
 // @public
 export const LOOK = "look";
 
-export { MAIN }
-
 // @public
-export const markerAt: (text: Y.Text, at: number) => Y.Map<unknown>;
+export const LOOSE = "";
+
+export { MAIN }
 
 // @public (undocumented)
 export type MarkName = "link" | "underline" | "highlight" | "color" | "bold" | "italic" | "strike" | "code" | "footnote";
 
 // @public
 export const MAX_DEPTH = 23;
+
+// @public
+export interface Move {
+    // (undocumented)
+    index: number;
+    // (undocumented)
+    nodes: readonly Node_2[];
+}
 
 // @public
 export const parseMarkdown: (markdown: string) => Written;
@@ -179,7 +180,10 @@ export const sayRedone: (text: Y.Text, undone: Undone) => void;
 export const schema: Schema<BlockName | "doc" | "text", MarkName>;
 
 // @public
-export const setAttrs: (marker: Y.Map<unknown>, input: [Node_2, Node_2]) => void;
+export const startOf: (nodes: readonly Node_2[]) => number;
+
+// @public
+export const stepWritten: (text: Y.Text, input: [Node_2, Node_2]) => void;
 
 // @public
 export const TEXT = "prose";

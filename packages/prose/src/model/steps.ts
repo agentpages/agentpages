@@ -1,13 +1,6 @@
-import { attributesOf, entriesOf, markerAt, setAttrs } from "@agentpages/prose";
 import { Mark, type Node } from "prosemirror-model";
 import * as Y from "yjs";
-
-/** The id the editor shows letters with that no marker of a block of text ends. Every other block has a marker. */
-export const LOOSE = "";
-
-const hasMarker = ({ isTextblock, attrs }: Node): boolean => !isTextblock || attrs.id !== LOOSE;
-
-const sizeOf = (node: Node): number => Number(hasMarker(node)) + node.content.size;
+import { attributesOf, entriesOf, hasMarker, markerAt, setAttrs, startOf } from "./flat.js";
 
 /** One place of the text: the marker of a block, or a letter with its marks. */
 type Token = { node: Node } | { letter: string; marks: readonly Mark[] };
@@ -61,10 +54,28 @@ const pairsOf = (was: readonly Token[], now: readonly Token[]): [Token, Token][]
     return other === undefined ? [] : [[token, other]];
   });
 
-/** Writes the marks of a letter, or the attributes of a block, that differ from what the text holds. */
-const restyle = (text: Y.Text, [at, was, now]: [number, Token, Token]): void => {
-  if ("letter" in was && "letter" in now && !Mark.sameSet(was.marks, now.marks)) text.format(at, 1, attributesOf(now.marks));
-  if ("node" in was && "node" in now && !now.node.hasMarkup(now.node.type, was.node.attrs)) setAttrs(markerAt(text, at), [was.node, now.node]);
+/** Letters in a row whose marks change, and to which. */
+interface Restyled {
+  at: number;
+  length: number;
+  marks: readonly Mark[];
+}
+
+const restyledIn = (pairs: readonly [Token, Token][], start: number): Restyled[] =>
+  pairs.reduce<Restyled[]>((all, [was, now], offset) => {
+    if (!("letter" in was && "letter" in now) || Mark.sameSet(was.marks, now.marks)) return all;
+    const last = all.at(-1);
+    if (last !== undefined && last.at + last.length === start + offset && Mark.sameSet(last.marks, now.marks)) last.length += 1;
+    else all.push({ at: start + offset, length: 1, marks: now.marks });
+    return all;
+  }, []);
+
+/** Writes the marks of letters, and the attributes of blocks, that differ from what the text holds from a place on. */
+const restyle = (text: Y.Text, [start, pairs]: [number, readonly [Token, Token][]]): void => {
+  for (const { at, length, marks } of restyledIn(pairs, start)) text.format(at, length, attributesOf(marks));
+  for (const [offset, [was, now]] of pairs.entries()) {
+    if ("node" in was && "node" in now && !now.node.hasMarkup(now.node.type, was.node.attrs)) setAttrs(markerAt(text, start + offset), [was.node, now.node]);
+  }
 };
 
 /** Writes into the text what differs between two runs of blocks that begin at a place: what is the same stays to Yjs. */
@@ -73,12 +84,8 @@ const blocksWritten = (text: Y.Text, [at, was, now]: [number, readonly Node[], r
   const [start, end] = sharedIn(before, after);
   text.delete(at + start, before.length - start - end);
   insertTokens(text, [at + start, after.slice(start, after.length - end)]);
-  pairsOf(before.slice(0, start), after).forEach(([one, other], offset) => {
-    restyle(text, [at + offset, one, other]);
-  });
-  pairsOf(before.slice(before.length - end), after.slice(after.length - end)).forEach(([one, other], offset) => {
-    restyle(text, [at + after.length - end + offset, one, other]);
-  });
+  restyle(text, [at, pairsOf(before.slice(0, start), after)]);
+  restyle(text, [at + after.length - end, pairsOf(before.slice(before.length - end), after.slice(after.length - end))]);
 };
 
 /** The block a position is in, or the one after it. */
@@ -101,5 +108,5 @@ export const stepWritten = (text: Y.Text, [was, now]: [Node, Node]): void => {
   const overlap = Math.max(0, start - Math.min(end.a, end.b));
   const first = blockAt(was, start);
   const [lastWas, lastNow] = [blockBefore(was, end.a + overlap), blockBefore(now, end.b + overlap)];
-  blocksWritten(text, [was.children.slice(0, first).reduce((at, node) => at + sizeOf(node), 0), was.children.slice(first, lastWas + 1), now.children.slice(first, lastNow + 1)]);
+  blocksWritten(text, [startOf(was.children.slice(0, first)), was.children.slice(first, lastWas + 1), now.children.slice(first, lastNow + 1)]);
 };

@@ -1,8 +1,8 @@
 import type { LiveDocument } from "@agentpages/protocol";
 import * as Y from "yjs";
 import { againOf, onceEach } from "../model/again.js";
-import { entriesOf, isTextMarker, type Run, runsIn } from "../model/flat.js";
-import { freshId, type Random } from "../model/ids.js";
+import { entriesOf, isTextMarker, LOOSE, type Run, runsIn } from "../model/flat.js";
+import { named, type Naming, type Random } from "../model/ids.js";
 import { schema } from "../model/schema.js";
 import { quoted } from "../model/text.js";
 import { broughtBy, type Merged } from "./admit.js";
@@ -22,23 +22,11 @@ const identified = (count: number): string => `Blocks without an id of their own
 
 const homed = (words: string): string => `Words that no block of text held were given a paragraph: ${quoted(words)}`;
 
-/** The ids blocks have, and where new ones come from. */
-interface Naming {
-  taken: Set<unknown>;
-  random: Random;
-}
-
-const named = (naming: Naming): string => {
-  const id = freshId(naming.taken, naming.random);
-  naming.taken.add(id);
-  return id;
-};
-
 const markersIn = (runs: readonly Run[]): Y.Map<unknown>[] => runs.flatMap(({ marker }) => (marker === null ? [] : [marker]));
 
 /** Gives an id to every block that has none, or one that an earlier block has, and returns how many it gave. */
 const identify = (markers: readonly Y.Map<unknown>[], naming: Naming): number => {
-  const seen = new Set<unknown>();
+  const seen = new Set<unknown>([LOOSE]);
   const copies = markers.filter((marker) => {
     const id = marker.get("id");
     const isCopy = typeof id !== "string" || seen.has(id);

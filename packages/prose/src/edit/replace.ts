@@ -5,7 +5,7 @@ import { Refused } from "../model/refusal.js";
 import { type OpChange, changeOf, partsOf, withNotes } from "./change.js";
 import { areWords, blocksFrom } from "./content.js";
 import { guardedBlocks, guardedRoot } from "./guard.js";
-import { deeper, rangeOf, succeeding } from "./identity.js";
+import { areTogether, deeper, succeeding } from "./identity.js";
 import { type Blocks, hitOf } from "./target.js";
 import { innerOf, rewording, wordsReplaced } from "./words.js";
 
@@ -19,10 +19,7 @@ const inKind = ([first, ...more]: Blocks, nodes: readonly Node[]): Node[] =>
 
 const rewritten = (doc: Node, { named, content }: { named: Blocks; content: DocContent }): OpChange => {
   const was = wholes(blocksOf(doc), named);
-  const { from, to } = rangeOf(was);
-  if (was.reduce((size, { node }) => size + node.nodeSize, from) !== to) {
-    throw new Refused("blocks_apart", { message: "These blocks do not follow each other. Replace each with an op of its own." });
-  }
+  if (!areTogether(was)) throw new Refused("blocks_apart", { message: "These blocks do not follow each other. Replace each with an op of its own." });
   const { blocks, notices } = blocksFrom(content);
   const { text, notes } = partsOf({ blocks });
   return withNotes(changeOf(succeeding(was, deeper(inKind(named, text), depthOf(named[0].node))), notices), { doc, notes });

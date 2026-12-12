@@ -1,9 +1,12 @@
 import { diffArrays } from "diff";
 import type { Node } from "prosemirror-model";
+import { ReplaceStep, type Step, type Transform } from "prosemirror-transform";
 import type * as Y from "yjs";
 import { hunksBetween } from "../edit/letters.js";
 import { attributesOf, hasMarker, insertBlocks, markerAt, setAttrs, sizeOf, startOf } from "../model/flat.js";
+import { copiesWritten } from "../model/moved.js";
 import { idOf } from "../model/places.js";
+import { stepWritten } from "../model/steps.js";
 import { lookOf, textOf } from "./fold.js";
 
 /** Makes the letters of a block that begin at a place of the text other letters. What both have stays the same to Yjs, letter by letter. */
@@ -82,7 +85,39 @@ const partWritten =
 
 /** Writes what is different in a document into Yjs, so that whatever is the same merges with what others do. */
 export const written = (yjs: Y.Doc, [was, now]: [Node, Node]): void => {
+  if (was === now) return;
   setAttrs(lookOf(yjs), [was, now]);
   const places: Places = { at: 0, was: 0, now: 0 };
   diffArrays(was.children.map(keyOf), now.children.map(keyOf)).forEach(partWritten([textOf(yjs), places, was, now]));
+};
+
+/** Whether a step splits a block or joins two: a marker comes or goes, and the letters around it stay. */
+const isSeam = ({ from, to, slice }: ReplaceStep, doc: Node): boolean => slice.openStart > 0 || !doc.resolve(from).sameParent(doc.resolve(to));
+
+/** Whether a step puts blocks that the document has somewhere else, before they go from where they were. */
+const isCopying = ({ from, to, slice }: ReplaceStep, doc: Node): boolean => {
+  const id: unknown = slice.content.firstChild?.attrs.id;
+  return from === to && id !== undefined && doc.children.some(({ attrs }) => attrs.id === id);
+};
+
+/** How a step is written that says more than the documents before and after it, if it does. */
+const writerOf = (step: Step, doc: Node): ((text: Y.Text, after: Node) => void) | undefined => {
+  if (!(step instanceof ReplaceStep)) return undefined;
+  if (isSeam(step, doc)) return (text, after) => { stepWritten(text, [doc, after]); };
+  if (!isCopying(step, doc)) return undefined;
+  return (text) => { copiesWritten(text, [doc, { nodes: step.slice.content.content, index: doc.resolve(step.from).index() }]); };
+};
+
+/** Writes an edit into Yjs. No letter is written again, but those of blocks that move. */
+export const editWritten = (yjs: Y.Doc, { steps, docs, doc }: Transform): void => {
+  const docAt = (at: number): Node => docs[at] ?? doc;
+  let done = 0;
+  for (const [at, step] of steps.entries()) {
+    const write = writerOf(step, docAt(at));
+    if (write === undefined) continue;
+    written(yjs, [docAt(done), docAt(at)]);
+    write(textOf(yjs), docAt(at + 1));
+    done = at + 1;
+  }
+  written(yjs, [docAt(done), doc]);
 };
