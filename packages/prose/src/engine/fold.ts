@@ -48,6 +48,6 @@ export const recorded = (yjs: Y.Doc): ((notices: string[]) => LiveChange | null)
   yjs.on("update", record);
   return (notices) => {
     yjs.off("update", record);
-    return updates.length === 0 ? null : { update: Y.mergeUpdates(updates), state: Y.encodeStateAsUpdate(yjs), notices };
+    return updates.length === 0 ? null : { update: Y.mergeUpdates(updates), notices };
   };
 };

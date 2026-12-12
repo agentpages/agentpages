@@ -88,10 +88,10 @@ test("[LIVE-2] [LIVE-7] the state is the whole document, and the update of a cha
   const document = writtenAs("# Plan\n\n- one");
   const before = proseModel.state(document);
   const made = editedIn(document, { op: "replace", target: { find: "one" }, content: { text: "two" } });
-  const [whole, stepped, marked] = [[proseModel.state(document)], [before, changeIn(made).update], [changeIn(made).state]].map((parts) => readText({ session: "s", parts }));
+  const [whole, stepped] = [[proseModel.state(document)], [before, changeIn(made).update]].map((parts) => readText({ session: "s", parts }));
 
   expect(whole).toContain("- two");
-  expect([stepped, marked]).toStrictEqual([whole, whole]);
+  expect(stepped).toStrictEqual(whole);
 });
 
 const typing = (document: LiveDocument, words: string): Uint8Array =>

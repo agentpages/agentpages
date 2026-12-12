@@ -53,7 +53,7 @@ interface Step {
 
 const changeOf = ({ before, after, notices }: Step): LiveChange | null => {
   const fresh = [...after].filter(([id, letter]) => before.get(id) !== letter);
-  return fresh.length === 0 ? null : { update: bytesOf(fresh), state: bytesOf(after), notices };
+  return fresh.length === 0 ? null : { update: bytesOf(fresh), notices };
 };
 
 /** Letters after more of them, with every bracket that they open closed. */

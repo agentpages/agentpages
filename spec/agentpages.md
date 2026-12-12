@@ -205,7 +205,7 @@ A type can declare a collection live, under a model (section 6). The rules below
 - Every revision is kept for as long as the page: after its commit is no longer kept, and after its document is deleted. `history` returns them newest first. `deleted` says that the revision deleted the document. `[LIVE-10]`
 - `get` with a `revision` returns the document as that revision left it. A `revision` that is not in the history, or that deleted the document, returns `NotFound` from `get` and from `restore`, which decides it where it decides an `InvalidParams` of section 2.1 that depends on what the Store holds. A document that is not live has no history. `[LIVE-11]`
 - An `update` of more than `maxUpdateBytes` bytes returns `LimitExceeded`. `[LIVE-12]`
-- A commit that would leave a state of more than `maxLiveBytes` bytes returns `LimitExceeded`. `[LIVE-13]`
+- A commit that would leave a state of more than `maxLiveBytes` bytes returns `LimitExceeded`. A Store may take the bytes it keeps of a document since its last state for the size of the state. It measures the state before it refuses. `[LIVE-13]`
 - A view that follows a live document lists its collection and then gets the document, and starts from the `seq` of that list (REL-14). It ignores every `Change` up to the revision it got and merges the `update` of each later one. A document that is deleted is dropped, with every update of it. `[LIVE-14]`
 
 ### 4.3 Identity

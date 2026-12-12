@@ -43,5 +43,5 @@ export const found = async (tx: Reader, { deps, sought: { models, ...place } }: 
   const now = await foundAt(tx, place);
   if (now.ok) return now.value;
   const session = deps.ids.id();
-  return { held: { model: models.get(place.named.collection) ?? corrupt(), session, from: place.revision + 1 }, document: { session, parts: [] } };
+  return { held: { model: models.get(place.named.collection) ?? corrupt(), session, from: place.revision + 1, bytes: 0 }, document: { session, parts: [] } };
 };

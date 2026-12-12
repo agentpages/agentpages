@@ -114,11 +114,11 @@ const ON_BOTH: ActingCases = {
 
   "[LIVE-13] a state of more than maxLiveBytes is beyond the limit, after what is wrong with an op and before a conflict": async (acting, driver) => {
     const { maxUpdateBytes, maxLiveBytes } = limitsOf(driver);
-    const row = maxUpdateBytes + 1;
-    const rows = Math.ceil((maxLiveBytes - maxUpdateBytes) / row);
-    await Promise.all(Array.from({ length: rows }, (_, n) => acting.ok(COMMIT, committing([merge("a", lineOf(maxUpdateBytes, n))]))));
-    const left = maxLiveBytes - rows * row;
-    const tooLarge = merge("a", lineOf(left + 1, rows));
+    const rows = Math.ceil(maxLiveBytes / maxUpdateBytes);
+    const length = Math.floor((maxLiveBytes - 3 - rows) / rows);
+    await Promise.all(Array.from({ length: rows }, (_, n) => acting.ok(COMMIT, committing([merge("a", lineOf(length, n))]))));
+    const left = maxLiveBytes - rows * (length + 1);
+    const tooLarge = merge("a", lineOf(maxLiveBytes - rows * length + 1, rows));
     return {
       got: [
         await acting.answers(COMMIT, committing([tooLarge, merge("b", "?")])),

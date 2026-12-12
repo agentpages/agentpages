@@ -6,11 +6,16 @@ import type { Edition } from "./edition.js";
 import { type FoundLive, found, foundAt, modelOf } from "./find.js";
 import { FOLDED } from "./fold.js";
 
-/** A change of a live document as its next revision, which is a checkpoint once as many rows as a fold reads follow the last. */
-const editionOf = ({ held }: FoundLive, { change, revision }: { change: LiveChange; revision: number }): Edition => {
+/**
+ * A change of a live document as its next revision. It is a checkpoint once as many rows as a fold reads follow the
+ * last, or once the bytes kept since the last may be more than `maxLiveBytes`: then the state is measured.
+ */
+const editionOf = (live: Live, [{ held, document }, { change, revision }]: [FoundLive, { change: LiveChange; revision: number }]): Edition => {
   const next = revision + 1;
-  const from = next - held.from < FOLDED ? held.from : next;
-  return { deleted: false, held: { ...held, from }, bytes: from === next ? change.state : change.update, change };
+  const bytes = held.bytes + change.update.length;
+  if (next - held.from < FOLDED && bytes <= live.limits.maxLiveBytes) return { deleted: false, held: { ...held, bytes }, bytes: change.update, change };
+  const state = modelOf(live.deps, held.model).state({ ...document, parts: [...document.parts, change.update] });
+  return { deleted: false, held: { ...held, from: next, bytes: state.length }, bytes: state, change };
 };
 
 export interface Revising {
@@ -46,7 +51,7 @@ const revised = async (live: Live, [pending, op]: [Pending, Changing]): Promise<
   const outcome = await changed(live, [op, now]);
   if (!outcome.ok) return outcome;
   const { change, answer } = outcome.value;
-  return ok({ ...pending, answer, ...(change && { edition: editionOf(now, { change, revision }) }) });
+  return ok({ ...pending, answer, ...(change && { edition: editionOf(live, [now, { change, revision }]) }) });
 };
 
 /** An op, with what it makes of its document when that is a live one. */
@@ -62,7 +67,7 @@ const pended =
 const isOversized =
   ({ maxLiveBytes }: StateLimits) =>
   ({ edition }: Pending): boolean =>
-    edition?.deleted === false && edition.change.state.length > maxLiveBytes;
+    edition?.deleted === false && edition.held.bytes > maxLiveBytes;
 
 /** Section 4.1 of the spec: the first document a commit would leave larger than `maxLiveBytes`. */
 const oversized = (pending: Pending[], limits: StateLimits): Refusal[] =>

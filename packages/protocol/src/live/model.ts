@@ -11,10 +11,8 @@ export interface LiveDocument {
 
 /** What a change makes of a live document. */
 export interface LiveChange {
-  /** What takes a holder of the document to `state`. It includes whatever the model repaired. */
+  /** What takes a holder of the document as it was to the document after the change. It includes whatever the model repaired. */
   update: Uint8Array;
-  /** The whole document after the change. */
-  state: Uint8Array;
   /** What the model repaired, each in words for a person or an agent. Empty when it repaired nothing. */
   notices: string[];
 }
