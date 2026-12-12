@@ -38,13 +38,13 @@ export const documentOf = (text: Y.Text): Node | null => readOrNull(() => docOf(
 
 type Events = readonly Y.YEvent<Y.AbstractType<unknown>>[];
 
-/** The places of the text that a change of its letters and markers touched, as they are after it. */
+/** The places of the text that a change of its letters and markers touched, as they are after it, each from the one before it: what came or went there may have ended that block. */
 const changedIn = ({ delta }: Y.YEvent<Y.AbstractType<unknown>>): number[] => {
   const places: number[] = [];
   let at = 0;
   for (const { retain = 0, insert, delete: removed = 0, attributes } of delta) {
     const length = retain + (typeof insert === "string" ? insert.length : Number(insert !== undefined));
-    if (attributes !== undefined || insert !== undefined || removed > 0) places.push(at, at + Math.max(0, length - 1));
+    if (attributes !== undefined || insert !== undefined || removed > 0) places.push(Math.max(0, at - 1), at + Math.max(0, length - 1));
     at += length;
   }
   return places;
