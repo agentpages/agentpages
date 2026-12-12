@@ -12,6 +12,8 @@ export interface FakeLive {
   state: State;
   sent: Sent[];
   followers: LiveFollower[];
+  /** How many of them were stopped. */
+  stopped: () => number;
 }
 
 const refuse = (): Promise<never> => Promise.reject(new Error("An editor reads no history."));
@@ -24,10 +26,13 @@ const stateWith = (live: LiveHandle): State => ({ get: refusing, list: refusing,
 
 export const fakeLive = (): FakeLive => {
   const [sent, followers]: [Sent[], LiveFollower[]] = [[], []];
+  let stopped = 0;
   const live: LiveHandle = {
     follow: (to) => {
       followers.push(to);
-      return () => {};
+      return () => {
+        stopped += 1;
+      };
     },
     merge: (update) =>
       new Promise((resolve) => {
@@ -43,7 +48,7 @@ export const fakeLive = (): FakeLive => {
     history: refuse,
     at: refuse,
   };
-  return { state: stateWith(live), sent, followers };
+  return { state: stateWith(live), sent, followers, stopped: () => stopped };
 };
 
 /** The outcome of a save that the Store took. */

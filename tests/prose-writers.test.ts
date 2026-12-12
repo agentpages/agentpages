@@ -70,3 +70,26 @@ test("[PROSE-20] letters that are sent again are the same letters, also once the
   mergedInto(document, Y.mergeUpdates([typed, more]));
   expect(blocksOf(document)).toStrictEqual(held.map((block) => `x${block}`));
 });
+
+/** A document with the letters `abcdef`, typed as `ab` and `cdef`, with another's letter before the one at `parted`, and what was typed last. */
+const partedAt = (parted: number, last: string): { document: Kept; typed: Uint8Array } => {
+  const document = writtenAs("One");
+  const [ann, again] = [editorOf(document, 777), editorOf(document, 777)];
+  const [first] = [doneIn(ann, inserting("ab")), doneIn(again, inserting("ab"))];
+  mergedInto(document, first);
+  mergedInto(document, doneIn(ann, (text) => { text.insert(3, "cdef"); }));
+  mergedInto(document, doneIn(editorOf(document, 888), (text) => { text.insert(1 + parted, "z"); }));
+  return { document, typed: doneIn(again, (text) => { text.insert(3, last); }) };
+};
+
+/** The verdicts on what was typed last, for each place where another's letter parts the letters that the document has. */
+const verdictsOn = (last: string): unknown[] =>
+  [0, 1, 2, 3, 4, 5].map((parted) => {
+    const { document, typed } = partedAt(parted, last);
+    return refusalOf(proseModel.merge(document, typed));
+  });
+
+test("[PROSE-20] letters are compared with those that the document has, however they are parted", () => {
+  expect(verdictsOn("cdef")).toStrictEqual(Array.from({ length: 6 }, () => "done"));
+  expect(verdictsOn("cdeX")).toStrictEqual(Array.from({ length: 6 }, (): unknown => expect.objectContaining(taken)));
+});

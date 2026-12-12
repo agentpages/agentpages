@@ -4,7 +4,7 @@ import { createMemoryStorage, type StoreConfig } from "@agentpages/server";
 import type { Storage } from "@agentpages/storage";
 import { afterAll, describe, expect, test } from "vitest";
 import { sqliteFiles } from "./support/sqlite.ts";
-import { ADVERTISED, ALICE, BOB, call, callEach, committed, declaring, errorOf, failureOf, inTurn, op, PAGE, publishing, put, resultOf, saved, transactingAs, uuid, world, type World } from "./support/store.ts";
+import { ADVERTISED, ALICE, ask, BOB, call, callEach, committed, declaring, errorOf, failureOf, inTurn, op, PAGE, publishing, put, resultOf, saved, share, transactingAs, uuid, world, type World } from "./support/store.ts";
 import { editing, linesOf, LIVE_PAGE, merge, reading, REMOVE } from "./support/texts.ts";
 
 const databases = sqliteFiles();
@@ -202,4 +202,14 @@ test("[REL-27] a live document whose model the Store no longer has, or whose byt
   expect(answers.map((answer) => errorOf(answer))).toStrictEqual(["Internal", "Internal", "Internal", "Internal"]);
   expect([...bare.logs, ...damaged.logs].map(({ cause }) => cause)).toStrictEqual(["CorruptRecord", "CorruptRecord", "CorruptRecord", "CorruptRecord"]);
   expect((await call(bare, committed(5, [put("t")]))).kind).toBe("result");
+});
+
+test("[LIVE-16] [ERR-4] a merge under another's name is refused with a code and in words", async () => {
+  const target = await withTexts();
+  const url = await share(target);
+  const asking = { url, subject: "ben", method: "agentpages/state/commit" };
+  await call(target, committed(3, [merge("ann_1=h")]));
+  const answer = await ask(target, { ...asking, params: { opId: op(4), scope: "page", ops: [merge("ann_2=i")] } });
+
+  expect(failureOf(answer)).toMatchObject({ error: "InvalidParams", code: "writer_taken", message: "The update writes under a name that someone else wrote under first." });
 });

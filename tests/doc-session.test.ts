@@ -1,7 +1,9 @@
 import { createDocSession, type DocSession, type DocStatus } from "@agentpages/doc";
 import { expect, test } from "vitest";
-import type * as Y from "yjs";
+import * as Y from "yjs";
 import { type Letters, linesIn, textAt, writeIn } from "./support/body.ts";
+import { type ManualTimers, manualTimers } from "./support/bridge.ts";
+import { accepted, fakeLive, type FakeLive } from "./support/fake-live.ts";
 import { type LiveDoc, liveDoc, type Person } from "./support/live-doc.ts";
 import { call, inTurn, op, PAGE } from "./support/store.ts";
 
@@ -201,4 +203,76 @@ test("what others write waits while the session is held, also a page that is rea
   release();
 
   expect([held, read(ann)]).toStrictEqual([["one", "two"], ["Bone", "two"]]);
+});
+
+/** A session whose Store is the test, once it read an empty document, with how often it told of it. */
+const lone = (maxUpdateBytes: number): { live: FakeLive; timers: ManualTimers; body: Y.Text; told: () => number; stop: () => void; close: () => void } => {
+  const [live, timers] = [fakeLive(), manualTimers()];
+  const session = createDocSession({ state: live.state, timers, access: "write", maxUpdateBytes });
+  live.followers[0]?.reset(null);
+  const seen: (Y.Text | null)[] = [];
+  const stop = session.watch((body) => { seen.push(body); });
+  const [body] = seen;
+  if (body === null || body === undefined) throw new Error("Nothing was read.");
+  return { live, timers, body, stop, close: () => { session.close(); }, told: () => seen.length };
+};
+
+/** How many bytes the updates of some letters have, one after another. Every letter after them costs one more. */
+const sizesOf = (body: Y.Text, words: string[]): number[] => {
+  const sizes: number[] = [];
+  const note = (update: Uint8Array): void => { sizes.push(update.length); };
+  body.doc?.on("update", note);
+  words.forEach((word) => { body.insert(body.length, word); });
+  body.doc?.off("update", note);
+  return sizes;
+};
+
+const lettersOf = (update: Uint8Array): string =>
+  Y.decodeUpdate(update).structs.map((struct) => (struct instanceof Y.Item && struct.content instanceof Y.ContentString ? struct.content.str : "")).join("");
+
+const MOST = 2000;
+
+test.each([{ over: 0, saves: [3, 1] }, { over: 1, saves: [2, 2] }])("[LIVE-12] a save has as many updates as make at most maxUpdateBytes ($over over)", async ({ over, saves }) => {
+  const { live, timers, body } = lone(MOST);
+  const [first = 0, second = 0] = sizesOf(body, ["a".repeat(300), "b".repeat(300)]);
+  const left = MOST - first - second;
+  const sizes = sizesOf(body, ["c".repeat(left - (second - 300) + over), "d".repeat(300)]);
+  timers.advance(250);
+  await live.sent[0]?.answer(accepted);
+  timers.advance(250);
+
+  expect(sizes[0]).toBe(left + over);
+  expect(live.sent.map(({ update }) => new Set(Array.from(lettersOf(update))).size)).toStrictEqual(saves);
+});
+
+test("[DOC-56] who watches a document is told once of changes made together, and not at all after they stop", async () => {
+  const { body, told, stop } = lone(MOST);
+  const before = told();
+  body.insert(0, "a");
+  body.insert(1, "b");
+  await Promise.resolve();
+  const after = told();
+  stop();
+  body.insert(2, "c");
+  await Promise.resolve();
+
+  expect([after - before, told() - after]).toStrictEqual([1, 0]);
+});
+
+test("[DOC-56] a session that was closed tells nobody of anything", async () => {
+  const { body, told, close } = lone(MOST);
+  const before = told();
+  close();
+  body.insert(0, "a");
+  await Promise.resolve();
+
+  expect(told()).toBe(before);
+});
+
+test("[REL-15] [REL-21] a document that was not read yet is not current, and has nothing unsaved", () => {
+  const session = createDocSession({ state: fakeLive().state, timers: manualTimers(), access: "write", maxUpdateBytes: MOST });
+  const seen: unknown[] = [];
+  session.watch((...told) => { seen.push(told); });
+
+  expect(seen).toStrictEqual([[null, { saved: true, current: false, readOnly: false }]]);
 });
