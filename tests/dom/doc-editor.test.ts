@@ -79,6 +79,10 @@ test.each([["# |"], ["- |"], ["  |"], ["---"]])("a page of %j alone is not empty
   expect(box(editing([line])).matches("[data-empty]")).toBe(false);
 });
 
+test("a page of two empty lines is not empty", () => {
+  expect(box(editing(["", ""])).matches("[data-empty]")).toBe(false);
+});
+
 test("a page that others emptied can be typed in", async () => {
   const editor = editing(["a", "b|"]);
   others(editor, (body) => { body.delete(0, body.length); });
@@ -201,6 +205,18 @@ test("what others write waits while a person composes a character", () => {
   editor.timers.advance(1);
 
   expect([during, right, page(editor)]).toStrictEqual([["a|"], ["a|"], ["xa|"]]);
+});
+
+test("what others write while a person composes comes once, however often they compose", () => {
+  const editor = editing(["a|"]);
+  for (const letter of ["x", "y"]) {
+    box(editor).dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+    others(editor, (body) => { textAt(body, 0).insert(0, letter); });
+    box(editor).dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
+    editor.timers.advance(100);
+  }
+
+  expect(page(editor)).toStrictEqual(["yxa|"]);
 });
 
 test("a click on the box of a task ticks it, and another unticks it", () => {

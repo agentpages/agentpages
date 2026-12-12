@@ -173,3 +173,11 @@ test("[PROSE-9] a whole block that is changed without a guard is refused, with w
     current: matching(/^@a0 [0-9a-f]{8}\n# Launch plan\n@a1 /u),
   });
 });
+
+test("[PROSE-9] a delete of all the words of a block is refused with the block and its hash", () => {
+  expect(refused(PLAN, { op: "delete", target: { find: "Tiny" } })).toMatchObject({ current: `@a8 ${hash(8)}\nTiny`, message: expect.stringContaining(`"${hash(8)}"`) as unknown });
+});
+
+test("[PROSE-6] letters as they are win from letters in another case, in parts of words too", () => {
+  expect(shapes(done(docFrom("others Them"), { op: "replace", target: { find: "the" }, content: { text: "x" } }).doc)).toStrictEqual(["oxrs Them"]);
+});

@@ -38,8 +38,8 @@ export const numberOf = (blocks: readonly Block[], { node, index }: Block): numb
   const before = runFrom(blocks, { from: index, step: -1, isIn: (other) => depthOf(other.node) >= depthOf(node) });
   const around = before.filter((other) => depthOf(other.node) === depthOf(node));
   const list = runOf(around, (other) => isKind(other.node, "ordered"));
-  const first = list.findIndex((other) => other.node.attrs.start !== null);
-  return first === -1 ? list.length : Number(list[first]?.node.attrs.start) + first;
+  const first = list.find((other) => other.node.attrs.start !== null);
+  return first === undefined ? list.length : Number(first.node.attrs.start) + list.indexOf(first);
 };
 
 /** Whether a block is an empty line. */

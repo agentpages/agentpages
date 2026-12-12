@@ -1,4 +1,5 @@
 import { proseModel } from "@agentpages/prose";
+import { Fragment } from "prosemirror-model";
 import { expect, test, vi } from "vitest";
 import * as Y from "yjs";
 import { doneBy, editedIn, type Kept, mergedInto, readText, writtenAs } from "./support/prose-live.ts";
@@ -41,4 +42,23 @@ test("[LIVE-2] the state of a document is the same from the log, however many ca
 
   expect(readText(document)).not.toContain("never saved");
   expect(proseModel.state(document)).toStrictEqual(proseModel.state({ session: document.session, parts: [...document.parts] }));
+});
+
+/** How many times one document is compared with another while something is done, as it is when Markdown is read back. */
+const comparisonsIn = (act: () => void): number => {
+  const compare = vi.spyOn(Fragment.prototype, "eq");
+  act();
+  const count = compare.mock.calls.length;
+  compare.mockRestore();
+  return count;
+};
+
+const LEADS = ["", "## ", "- ", "- [ ] ", "- [x] ", "1. ", "> "];
+
+const SPANS = ["some plain words, 4 of them.", "some **bold 2** words", "some *italic* words", "some ~~gone~~ words", "some `a` words", "some [linked](http://a.io/b) words", "some **two** bold **words**"];
+
+test.each(LEADS.flatMap((lead) => SPANS.map((words) => lead + words)))("[LIVE-3] %j is read without reading its Markdown back", (markdown) => {
+  const document = writtenAs(markdown);
+
+  expect(comparisonsIn(() => { expect(readText(document)).toContain(markdown); })).toBe(0);
 });

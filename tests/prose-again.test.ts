@@ -37,6 +37,9 @@ const LIES: [string, Say][] = [
   ["under a key that is no letter", ({ other }) => ["x", `1.${keyOf(other)}`]],
   ["a value that is no letters", ({ own }) => [keyOf(own), "x"]],
   ["a value that is no text", ({ own }) => [keyOf(own), 5]],
+  ["a list of letters", ({ own, other }) => [keyOf(own), [`1.${keyOf(other)}`]]],
+  ["more than a key", ({ own, other }) => [`x${keyOf(own)}`, `1.${keyOf(other)}`]],
+  ["more than letters", ({ own, other }) => [keyOf(own), `1.${keyOf(other)}x`]],
 ];
 
 test.each(LIES)("[PROSE-26] an update that says %s is refused, and the document stays as it was", (_what, say) => {
@@ -111,4 +114,62 @@ test("[PROSE-19] letters that each say they are the other stay, and the document
   mergedInto(document, Y.mergeUpdates([one, two].map((person) => Y.encodeStateAsUpdate(person))));
 
   expect(blocksOf(document)).toStrictEqual(["xxwords"]);
+});
+
+/** What a person writes who writes the first two letters again, the second first, and says of each which it is, the last that they wrote first. */
+const inTwoItems = (document: Kept): Uint8Array =>
+  doneBy(document, (text, yjs) => {
+    const { client, clock } = letterAt(text, 0);
+    text.insert(0, "o");
+    text.insert(0, "w");
+    againOf(yjs).set(keyOf(letterAt(text, 0)), `1.${String(client)}.${String(clock)}`);
+    againOf(yjs).set(keyOf(letterAt(text, 1)), `1.${String(client)}.${String(clock + 1)}`);
+  });
+
+test("[PROSE-19] what is said of the letters of one person counts in whatever order they say it", () => {
+  const document = writtenAs("words");
+  mergedInto(document, inTwoItems(document));
+
+  expect(blocksOf(document)).toStrictEqual(["words"]);
+});
+
+test("[PROSE-19] a letter right after those that are written again is a letter of its own", () => {
+  const document = writtenAs("words");
+  mergedInto(document, saying([document, "wor"], ({ own, other }) => [keyOf(own), `2.${keyOf(other)}`]));
+
+  expect(blocksOf(document)).toStrictEqual(["worrds"]);
+});
+
+/** A person with Yjs's undo, who says which letters it writes again. */
+const undoerOf = (document: Kept): { person: Y.Doc; text: Y.Text; undo: Y.UndoManager } => {
+  const person = docFrom(proseModel.state(document));
+  const text = person.getText("prose");
+  const undo = new Y.UndoManager(text, { captureTimeout: 0 });
+  undo.on("stack-item-popped", ({ stackItem }) => { sayRedone(text, stackItem); });
+  return { person, text, undo };
+};
+
+const saidBy = (person: Y.Doc): string[] => [...againOf(person).values()].map(String);
+
+test("[PROSE-19] an undo says once of all the letters it writes again which they are, and nothing of markers", () => {
+  const document = writtenAs("one\n\ntwo");
+  const { person, text, undo } = undoerOf(document);
+  const { client, clock } = letterAt(text, 0);
+  text.delete(0, 4);
+  undo.undo();
+
+  expect(saidBy(person)).toStrictEqual([`3.${String(client)}.${String(clock)}`]);
+});
+
+test("[PROSE-19] letters that an undo writes again, of two that were apart, are said apart", () => {
+  const document = writtenAs("one two");
+  const { person, text, undo } = undoerOf(document);
+  const { client, clock } = letterAt(text, 0);
+  person.transact(() => {
+    text.delete(4, 2);
+    text.delete(0, 2);
+  });
+  undo.undo();
+
+  expect(saidBy(person).toSorted()).toStrictEqual([`2.${String(client)}.${String(clock)}`, `2.${String(client)}.${String(clock + 4)}`]);
 });
