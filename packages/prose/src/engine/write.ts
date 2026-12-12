@@ -3,18 +3,30 @@ import type { Node } from "prosemirror-model";
 import { ReplaceStep, type Step, type Transform } from "prosemirror-transform";
 import type * as Y from "yjs";
 import { hunksBetween } from "../edit/letters.js";
-import { attributesOf, hasMarker, insertBlocks, markerAt, setAttrs, sizeOf, startOf } from "../model/flat.js";
+import { attributesOf, hasMarker, insertBlocks, insertWords, markerAt, setAttrs, sizeOf, startOf } from "../model/flat.js";
 import { copiesWritten } from "../model/moved.js";
-import { idOf } from "../model/places.js";
+import { idOf, isAtom } from "../model/places.js";
 import { stepWritten } from "../model/steps.js";
 import { lookOf, textOf } from "./fold.js";
 
+/** Puts every atom of a block where a letter or another atom stands in the text. */
+const atomsWritten = (text: Y.Text, [at, was, now]: [number, readonly (Node | null)[], Node]): void => {
+  now.forEach((atom, offset) => {
+    if (!isAtom(atom) || was[offset]?.hasMarkup(atom.type, atom.attrs, was[offset].marks) === true) return;
+    text.delete(at + offset, 1);
+    insertWords(text, [at + offset, atom]);
+  });
+};
+
 /** Makes the letters of a block that begin at a place of the text other letters. What both have stays the same to Yjs, letter by letter. */
-const rewordedIn = (text: Y.Text, [at, was, now]: [number, string, string]): void => {
-  for (const { at: offset, gone, come } of hunksBetween(was, now).toReversed()) {
+const rewordedIn = (text: Y.Text, [at, was, now]: [number, Node, Node]): void => {
+  let places: (Node | null)[] = was.children.flatMap((words) => Array.from({ length: words.nodeSize }, () => (words.isText ? null : words)));
+  for (const { at: offset, gone, come } of hunksBetween(was.textContent, now.textContent).toReversed()) {
     text.delete(at + offset, gone.length);
     text.insert(at + offset, come);
+    places = [...places.slice(0, offset), ...Array.from({ length: come.length }, () => null), ...places.slice(offset + gone.length)];
   }
+  atomsWritten(text, [at, places, now]);
 };
 
 const styledIn = (text: Y.Text, [at, now]: [number, Node]): void => {
@@ -25,7 +37,7 @@ const styledIn = (text: Y.Text, [at, now]: [number, Node]): void => {
 
 /** Makes a block that begins at a place of the text another one. */
 const blockWritten = (text: Y.Text, [at, was, now]: [number, Node, Node]): void => {
-  rewordedIn(text, [at, was.textContent, now.textContent]);
+  rewordedIn(text, [at, was, now]);
   styledIn(text, [at, now]);
   if (hasMarker(now) && !now.hasMarkup(now.type, was.attrs)) setAttrs(markerAt(text, at + now.content.size), [was, now]);
 };

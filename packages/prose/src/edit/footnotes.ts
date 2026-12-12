@@ -16,14 +16,14 @@ interface Names extends Naming {
 
 /** Words in which the number of a new footnote names the block of the note. */
 const numbered = (words: Node, { notes }: Names): Node => {
-  const note = notes.get(schema.marks.footnote.isInSet(words.marks)?.attrs.note);
-  return note === undefined ? words : words.mark(schema.mark("footnote", { note }).addToSet(words.marks));
+  const note = words.type === schema.nodes.footnote ? notes.get(words.attrs.note) : undefined;
+  return note === undefined ? words : words.type.create({ note }, null, words.marks);
 };
 
 const identifiedIn =
   (names: Names) =>
   (node: Node): Node => {
-    if (node.isText) return numbered(node, names);
+    if (node.isInline) return numbered(node, names);
     const block = node.copy(Fragment.from(node.children.map((words) => numbered(words, names))));
     return withAttrs(block, { id: names.notes.get(idIn(node)) ?? idIn(node) ?? named(names) });
   };

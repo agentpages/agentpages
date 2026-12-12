@@ -16,6 +16,12 @@ import { Schema } from 'prosemirror-model';
 import { Transform } from 'prosemirror-transform';
 import * as Y from 'yjs';
 
+// @public
+export const ATOM_LETTER = "￼";
+
+// @public
+export type AtomName = "footnote";
+
 // @public (undocumented)
 export type BlockName = "textblock" | "divider" | "contents" | "pending";
 
@@ -64,9 +70,6 @@ export interface Edits {
 // @public (undocumented)
 export const endOf: (input: Pick<Block, "node" | "pos">) => number;
 
-// @public
-export const FOOTNOTE_LETTER = "￼";
-
 // Warning: (ae-forgotten-export) The symbol "Random" needs to be exported by the entry point index.d.ts
 //
 // @public
@@ -105,7 +108,7 @@ export const LOOSE = "";
 export { MAIN }
 
 // @public (undocumented)
-export type MarkName = "link" | "underline" | "highlight" | "color" | "bold" | "italic" | "strike" | "code" | "footnote";
+export type MarkName = "link" | "underline" | "highlight" | "color" | "bold" | "italic" | "strike" | "code";
 
 // @public
 export const MAX_DEPTH = 23;
@@ -177,7 +180,7 @@ export const runsIn: (text: Ops) => Run[];
 export const sayRedone: (text: Y.Text, undone: Undone) => void;
 
 // @public
-export const schema: Schema<BlockName | "doc" | "text", MarkName>;
+export const schema: Schema<BlockName | AtomName | "doc" | "text", MarkName>;
 
 // @public
 export const startOf: (nodes: readonly Node_2[]) => number;

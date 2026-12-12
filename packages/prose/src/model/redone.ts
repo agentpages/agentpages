@@ -1,5 +1,5 @@
 import * as Y from "yjs";
-import { type Rewritten, docOf, idsOf, itemOf, sayAgain } from "./again.js";
+import { type Rewritten, docOf, idsOf, isOfWords, itemOf, sayAgain } from "./again.js";
 import { AGAIN } from "./names.js";
 
 /** What Yjs's undo keeps of one change: what it deleted. */
@@ -12,7 +12,7 @@ const rewrittenIn = (yjs: Y.Doc, { deletions }: Undone): Y.ID[] => {
   const ids: Y.ID[][] = [];
   yjs.transact((transaction) => {
     Y.iterateDeletedStructs(transaction, deletions, (struct) => {
-      if (struct instanceof Y.Item && struct.content instanceof Y.ContentString && struct.redone !== null) ids.push(idsOf(struct));
+      if (struct instanceof Y.Item && isOfWords(struct.content) && struct.redone !== null) ids.push(idsOf(struct));
     });
   });
   return ids.flat();

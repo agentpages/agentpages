@@ -13,7 +13,7 @@ else refuse(result.refusal);
 
 ## The document
 
-[schema.ts](src/model/schema.ts) is a flat list of blocks, valid in any order and at any depth. The deeper blocks right after an item, a quote or a footnote are in it. A list or a quote is the kind of each of its blocks, so wrapping and unwrapping is setting a kind. What is in a line and is no word, such as the number of a footnote, is one letter with a mark, so that it merges as letters do. How the document looks is the attributes of its root, and a Yjs map `look` beside the text. Every block has an `id`; `repairIds(transform, random)` gives one to each block that lacks it, and another one to a block that repeats it. `h`, the hash of a block, covers the block and everything it holds. `hashOf(doc.children)` is the hash of a document.
+[schema.ts](src/model/schema.ts) is a flat list of blocks, valid in any order and at any depth. The deeper blocks right after an item, a quote or a footnote are in it. A list or a quote is the kind of each of its blocks, so wrapping and unwrapping is setting a kind. What is in a line and is no word, such as the number of a footnote, is an atom: an inline node here and an embed in Yjs, named by its `kind` with its fields beside it. It is no letter with a mark, since Yjs can move a mark to the letters beside it when people edit at once. A new kind is a node in the schema and a row in the spec. How the document looks is the attributes of its root, and a Yjs map `look` beside the text. Every block has an `id`; `repairIds(transform, random)` gives one to each block that lacks it, and another one to a block that repeats it. `h`, the hash of a block, covers the block and everything it holds. `hashOf(doc.children)` is the hash of a document.
 
 ## Markdown
 

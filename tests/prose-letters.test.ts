@@ -1,8 +1,6 @@
 import type { DocOp } from "@agentpages/protocol";
-import { proseModel, sayRedone, TEXT } from "@agentpages/prose";
 import { expect, test } from "vitest";
-import * as Y from "yjs";
-import { blocksOf, docFrom, editedIn, idsOf, type Kept, letterIds, mergedInto, removeBlock, typedIn, writtenAs } from "./support/prose-live.ts";
+import { blocksOf, editedIn, idsOf, type Kept, letterIds, mergedInto, personAt, removeBlock, typedIn, writtenAs } from "./support/prose-live.ts";
 
 const lettersIn = (document: Kept): string[] => idsOf(document).flatMap((_id, at) => letterIds(document, at));
 
@@ -58,14 +56,11 @@ test("[PROSE-33] a move writes only the letters of the blocks that move, and wha
 
 test("[PROSE-33] [PROSE-19] words that a person takes away and brings back while an agent moves their block are there once", () => {
   const document = writtenAs("one\n\ntwo\n\nthree");
-  const person = docFrom(proseModel.state(document));
-  const text = person.getText(TEXT);
-  const history = new Y.UndoManager(text);
-  history.on("stack-item-popped", ({ stackItem }) => { sayRedone(text, stackItem); });
-  removeBlock(text, 0);
-  history.undo();
+  const person = personAt(document);
+  removeBlock(person.text, 0);
+  person.history.undo();
   edited(document, moveFirst);
-  mergedInto(document, Y.encodeStateAsUpdate(person, Y.encodeStateVector(docFrom(proseModel.state(document)))));
+  person.save();
 
   expect(blocksOf(document).filter((line) => line.includes("one"))).toHaveLength(1);
 });

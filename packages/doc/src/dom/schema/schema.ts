@@ -1,4 +1,4 @@
-import { type BlockName, depthOf, isKind, type MarkName, schema as base } from "@agentpages/prose";
+import { type AtomName, type BlockName, depthOf, isKind, type MarkName, schema as base } from "@agentpages/prose";
 import { type Attrs, type DOMOutputSpec, type MarkSpec, type Node, type NodeSpec, Schema } from "prosemirror-model";
 import { attrsOf, isFootnote, isToggle } from "./blocks.js";
 
@@ -52,13 +52,14 @@ const SHOWN: Record<BlockName, Pick<NodeSpec, "toDOM" | "defining">> = {
   pending: { toDOM: (block) => ["div", { ...placeOf(block), "data-kind": "pending", "data-intent": attrsOf(block).intent }, String(block.attrs.intent)] },
 };
 
-const NODES: Record<BlockName | "doc" | "text", NodeSpec> = {
+const NODES: Record<BlockName | AtomName | "doc" | "text", NodeSpec> = {
   doc: { content: "block+" },
   textblock: { ...base.nodes.textblock.spec, ...SHOWN.textblock },
   divider: { ...base.nodes.divider.spec, ...SHOWN.divider },
   contents: { ...base.nodes.contents.spec, ...SHOWN.contents },
   pending: { ...base.nodes.pending.spec, ...SHOWN.pending },
   text: base.nodes.text.spec,
+  footnote: { ...base.nodes.footnote.spec, toDOM: ({ attrs }) => ["sup", { "data-note": String(attrs.note) }] },
 };
 
 const MARKS: Record<MarkName, MarkSpec> = {
@@ -70,8 +71,7 @@ const MARKS: Record<MarkName, MarkSpec> = {
   italic: { ...base.marks.italic.spec, toDOM: () => ["em", 0] },
   strike: { ...base.marks.strike.spec, toDOM: () => ["s", 0] },
   code: { ...base.marks.code.spec, toDOM: () => ["code", 0] },
-  footnote: { ...base.marks.footnote.spec, toDOM: ({ attrs }) => ["sup", { "data-note": String(attrs.note) }, 0] },
 };
 
 /** The schema of `@agentpages/prose`, as the editor shows it. A document to type in has a block to type in. */
-export const schema: Schema<BlockName | "doc" | "text", MarkName> = new Schema({ nodes: NODES, marks: MARKS });
+export const schema: Schema<BlockName | AtomName | "doc" | "text", MarkName> = new Schema({ nodes: NODES, marks: MARKS });

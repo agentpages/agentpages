@@ -1,21 +1,21 @@
 import { Mark, type Node } from "prosemirror-model";
 import * as Y from "yjs";
-import { attributesOf, entriesOf, hasMarker, markerAt, setAttrs, startOf } from "./flat.js";
+import { attributesOf, entriesOf, hasMarker, insertWords, markerAt, setAttrs, startOf } from "./flat.js";
 
-/** One place of the text: the marker of a block, or a letter with its marks. */
-type Token = { node: Node } | { letter: string; marks: readonly Mark[] };
+/** One place of the text: the marker of a block, or a letter or an atom with its marks. */
+type Token = { node: Node } | { words: Node };
 
-const lettersOf = ({ text = "", marks }: Node): Token[] => Array.from({ length: text.length }, (_, at) => ({ letter: text.charAt(at), marks }));
+const lettersOf = (words: Node): Token[] => Array.from({ length: words.nodeSize }, (_, at) => ({ words: words.isText ? words.cut(at, at + 1) : words }));
 
 const tokensOf = (nodes: readonly Node[]): Token[] => nodes.flatMap((node) => [...node.children.flatMap(lettersOf), ...(hasMarker(node) ? [{ node }] : [])]);
 
 /**
  * Whether two places can stay one to Yjs: a marker of the same type, whose attributes are then written, or the same
- * letter. So a split inserts the marker of its first half, which takes the id, and a join deletes that of the first block.
+ * letter or atom. So a split inserts the marker of its first half, which takes the id, and a join deletes that of the first block.
  */
 const isSame = (one: Token | undefined, other: Token | undefined): boolean => {
   if (one === undefined || other === undefined) return false;
-  if ("letter" in one) return "letter" in other && one.letter === other.letter;
+  if ("words" in one) return "words" in other && one.words.mark(other.words.marks).eq(other.words);
   return "node" in other && one.node.type === other.node.type;
 };
 
@@ -32,7 +32,8 @@ const sharedIn = (was: readonly Token[], now: readonly Token[]): [number, number
 const runsOf = (tokens: readonly Token[]): Token[] =>
   tokens.reduce<Token[]>((runs, token) => {
     const last = runs.at(-1);
-    if (last !== undefined && "letter" in last && "letter" in token && Mark.sameSet(last.marks, token.marks)) runs[runs.length - 1] = { ...last, letter: last.letter + token.letter };
+    const isOn = last !== undefined && "words" in last && "words" in token && last.words.isText && last.words.sameMarkup(token.words);
+    if (isOn) runs[runs.length - 1] = { words: last.words.type.schema.text(`${String(last.words.text)}${String(token.words.text)}`, last.words.marks) };
     else runs.push(token);
     return runs;
   }, []);
@@ -41,9 +42,11 @@ const runsOf = (tokens: readonly Token[]): Token[] =>
 const insertTokens = (text: Y.Text, [at, tokens]: [number, readonly Token[]]): void => {
   let place = at;
   for (const run of runsOf(tokens)) {
-    if ("node" in run) text.insertEmbed(place, new Y.Map(entriesOf(run.node)));
-    else text.insert(place, run.letter, attributesOf(run.marks));
-    place += "node" in run ? 1 : run.letter.length;
+    if ("words" in run) place = insertWords(text, [place, run.words]);
+    else {
+      text.insertEmbed(place, new Y.Map(entriesOf(run.node)));
+      place += 1;
+    }
   }
 };
 
@@ -63,10 +66,11 @@ interface Restyled {
 
 const restyledIn = (pairs: readonly [Token, Token][], start: number): Restyled[] =>
   pairs.reduce<Restyled[]>((all, ...[[was, now], offset]) => {
-    if (!("letter" in was && "letter" in now) || Mark.sameSet(was.marks, now.marks)) return all;
+    if (!("words" in was && "words" in now) || Mark.sameSet(was.words.marks, now.words.marks)) return all;
+    const { marks } = now.words;
     const last = all.at(-1);
-    if (last !== undefined && last.at + last.length === start + offset && Mark.sameSet(last.marks, now.marks)) last.length += 1;
-    else all.push({ at: start + offset, length: 1, marks: now.marks });
+    if (last !== undefined && last.at + last.length === start + offset && Mark.sameSet(last.marks, marks)) last.length += 1;
+    else all.push({ at: start + offset, length: 1, marks });
     return all;
   }, []);
 

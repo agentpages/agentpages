@@ -1,7 +1,7 @@
 import type { LiveDocument } from "@agentpages/protocol";
 import * as Y from "yjs";
-import { againOf, onceEach } from "../model/again.js";
-import { entriesOf, isTextMarker, LOOSE, type Run, runsIn } from "../model/flat.js";
+import { againOf, isOfWords, onceEach } from "../model/again.js";
+import { entriesOf, isTextMarker, lengthOf, LOOSE, type Run, runsIn } from "../model/flat.js";
 import { named, type Naming, type Random } from "../model/ids.js";
 import { schema } from "../model/schema.js";
 import { quoted } from "../model/text.js";
@@ -37,12 +37,12 @@ const identify = (markers: readonly Y.Map<unknown>[], naming: Naming): number =>
   return copies.length;
 };
 
-const wordsOf = ({ ops }: Run): string => ops.map(({ insert }) => String(insert)).join("");
+const wordsOf = ({ ops }: Run): string => ops.map(({ insert }) => (typeof insert === "string" ? insert : "")).join("");
 
 /** Gives letters that no marker of a block of text ends a paragraph, from the last to the first, and returns their words. */
 const home = (text: Y.Text, [runs, naming]: [readonly Run[], Naming]): string[] => {
   const homeless = runs.filter(({ marker }) => marker === null).toReversed();
-  for (const run of homeless) text.insertEmbed(run.start + wordsOf(run).length, new Y.Map(entriesOf(schema.nodes.textblock.create({ id: named(naming) }))));
+  for (const run of homeless) text.insertEmbed(run.start + lengthOf(run.ops), new Y.Map(entriesOf(schema.nodes.textblock.create({ id: named(naming) }))));
   return homeless.toReversed().map(wordsOf);
 };
 
@@ -61,7 +61,7 @@ const isMarking = (text: Y.Text, { parent, content }: Y.Item): boolean => parent
 const isRepairing = ({ transaction, unmarks }: Merged): boolean => {
   const text = textOf(transaction.doc);
   const brought = broughtBy(transaction).filter((struct): struct is Y.Item => struct instanceof Y.Item && !struct.deleted);
-  return unmarks || brought.some((item) => isMarking(text, item) || (item.content instanceof Y.ContentString && isHomeless(item)));
+  return unmarks || brought.some((item) => isMarking(text, item) || (isOfWords(item.content) && isHomeless(item)));
 };
 
 /** Whether a merge brought letters that say which letters they are written again of. */

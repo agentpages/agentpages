@@ -28,6 +28,9 @@ export const isItem = (node: Node): boolean => isKind(node, "bullet", "ordered",
 
 export const isFootnote = (node: Node): boolean => isKind(node, "footnote");
 
+/** Whether something in a line is no word. */
+export const isAtom = (node: Node): boolean => node.isInline && !node.isText;
+
 /** The blocks from one on, while they are in. */
 const runFrom = (all: readonly Block[], { from, step, isIn }: { from: number; step: 1 | -1; isIn: (one: Block) => boolean }): Block[] => {
   const run: Block[] = [];

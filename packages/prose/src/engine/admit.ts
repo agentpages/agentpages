@@ -2,7 +2,7 @@ import type { LiveVerdict } from "@agentpages/protocol";
 import * as Y from "yjs";
 import { STORES } from "./digest.js";
 import { type Again, againIn, againOf } from "../model/again.js";
-import { blockOf, marksIn } from "../model/flat.js";
+import { blockOf, checkAtom, marksIn } from "../model/flat.js";
 import { checkLook, checkRoots, isComplete, lookOf, textOf } from "./fold.js";
 import { isOutOfPlace } from "./order.js";
 
@@ -15,7 +15,7 @@ const MOST_CLOCK = 2 ** 32;
 
 type Struct = Y.Item | Y.GC | Y.Skip;
 
-const CONTENTS = [Y.ContentString, Y.ContentFormat, Y.ContentAny, Y.ContentDeleted];
+const CONTENTS = [Y.ContentString, Y.ContentEmbed, Y.ContentFormat, Y.ContentAny, Y.ContentDeleted];
 
 const isKnown = ({ content }: Y.Item): boolean => CONTENTS.some((kind) => content instanceof kind) || (content instanceof Y.ContentType && content.type instanceof Y.Map);
 
@@ -90,12 +90,15 @@ const isUnsound =
 /** The marker that an item is, or is an attribute of. */
 const markerOf = ({ parent, content }: Y.Item): unknown => (content instanceof Y.ContentType ? content.type : parent);
 
-/** Reads every marker, every mark and the look that a transaction brought, which is all it can leave unreadable. It changes nothing. */
+/** Reads every marker, every atom, every mark and the look that a transaction brought, which is all it can leave unreadable. It changes nothing. */
 const readTouched = (transaction: Y.Transaction): void => {
   checkRoots(transaction.doc);
   const text = textOf(transaction.doc);
   const brought = liveBy(transaction);
-  for (const { content } of brought) if (content instanceof Y.ContentFormat) marksOf(content);
+  for (const { content } of brought) {
+    if (content instanceof Y.ContentFormat) marksOf(content);
+    if (content instanceof Y.ContentEmbed) checkAtom(content.embed);
+  }
   const markers = new Set(brought.map(markerOf).filter((marker) => isMarker(text, marker)));
   for (const marker of markers) blockOf({ marker, ops: [], start: 0 });
   if (brought.some(({ parent }) => parent === lookOf(transaction.doc))) checkLook(transaction.doc);

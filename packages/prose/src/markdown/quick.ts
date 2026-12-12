@@ -29,7 +29,7 @@ const isApart = (spans: readonly Node[]): boolean => spans.every((span, at) => s
 
 const wordsOf = (block: Node): string | undefined => {
   const spans = block.children;
-  const words = spans.map(({ text = "", marks }) => spanOf(text, marks));
+  const words = spans.map(({ text, marks }) => (text === undefined ? undefined : spanOf(text, marks)));
   const all = words.join("");
   const fits = isApart(spans) && words.every((each) => each !== undefined) && /^[\p{L}].*[^ ]$/u.test(all) && !/www\./iu.test(all);
   return fits ? all : undefined;

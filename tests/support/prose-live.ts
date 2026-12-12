@@ -1,5 +1,5 @@
 import type { LiveChange, LiveDocument, LiveEdited, LiveVerdict } from "@agentpages/protocol";
-import { proseModel, runsIn, TEXT } from "@agentpages/prose";
+import { proseModel, runsIn, sayRedone, TEXT } from "@agentpages/prose";
 import * as Y from "yjs";
 import { type Letters, textAt } from "./body.ts";
 
@@ -57,6 +57,15 @@ export const doneBy = (document: LiveDocument, change: (text: Y.Text, yjs: Y.Doc
     change(yjs.getText(TEXT), yjs);
   });
   return made.update;
+};
+
+/** A person at a document, with undo as an editor has it, who sees nothing that others do meanwhile. */
+export const personAt = (document: Kept): { text: Y.Text; history: Y.UndoManager; save: () => void } => {
+  const yjs = docFrom(proseModel.state(document));
+  const text = yjs.getText(TEXT);
+  const history = new Y.UndoManager(text);
+  history.on("stack-item-popped", ({ stackItem }) => { sayRedone(text, stackItem); });
+  return { text, history, save: () => { mergedInto(document, Y.encodeStateAsUpdate(yjs, Y.encodeStateVector(docFrom(proseModel.state(document))))); } };
 };
 
 /** A change that a person's update makes. It is saved. */

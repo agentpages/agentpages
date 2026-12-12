@@ -105,5 +105,5 @@ export const clipboardParser: DOMParser = new DOMParser(schema, [
   { tag: "u", mark: "underline" },
   { tag: "mark", mark: "highlight", getAttrs: ({ dataset }) => ({ color: colorIn(dataset.color) ?? "yellow" }) },
   { tag: "span[data-color]", mark: "color", getAttrs: ({ dataset }) => colorIn(dataset.color) !== undefined && { color: dataset.color } },
-  { tag: "sup[data-note]", mark: "footnote", getAttrs: ({ dataset }) => ({ note: dataset.note }) },
+  { tag: "sup[data-note]", node: "footnote", getAttrs: ({ dataset }) => ({ note: dataset.note }) },
 ]);

@@ -1,6 +1,6 @@
-import { FOOTNOTE_LETTER } from "./schema.js";
+import { ATOM_LETTER } from "./schema.js";
 
-export const oneLine = (text: string): string => text.replaceAll(FOOTNOTE_LETTER, "").replaceAll(/\s+/gu, " ").trim();
+export const oneLine = (text: string): string => text.replaceAll(ATOM_LETTER, "").replaceAll(/\s+/gu, " ").trim();
 
 /** How many letters of a text a notice quotes. */
 const QUOTED = 80;

@@ -12,5 +12,5 @@ export { copiesWritten, type Move } from "./model/moved.js";
 export { stepWritten } from "./model/steps.js";
 export { BODY, LOOK, MAIN, TEXT } from "./model/names.js";
 export type { ProseRefusal, RefusalCode } from "./model/refusal.js";
-export { type BlockName, FOOTNOTE_LETTER, KINDS, type Kind, LINK_PATTERN, type MarkName, MAX_DEPTH, schema } from "./model/schema.js";
+export { ATOM_LETTER, type AtomName, type BlockName, KINDS, type Kind, LINK_PATTERN, type MarkName, MAX_DEPTH, schema } from "./model/schema.js";
 export { read, type ReadResult } from "./read/read.js";
