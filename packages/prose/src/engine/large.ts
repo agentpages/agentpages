@@ -12,4 +12,4 @@ const isTooLarge = (group: readonly Run[]): boolean => {
 
 /** What is wrong with a text that has a table of too many cells. */
 export const tooLargeIn = (text: Y.Text): string | undefined =>
-  groupsIn(text).some(isTooLarge) ? `makes a table of more than ${String(MOST_CELLS)} cells.` : undefined;
+  groupsIn(text).some(isTooLarge) ? `The update makes a table of more than ${String(MOST_CELLS)} cells.` : undefined;

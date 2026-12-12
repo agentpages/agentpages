@@ -136,7 +136,6 @@ export interface LiveHandle {
     at(revision: number): Promise<CallResult<Uint8Array | null>>;
     follow(to: LiveFollower): Cancel;
     history(paging: Paging): Promise<CallResult<StateHistoryResult>>;
-    readonly maxUpdateBytes: number;
     merge(update: Uint8Array): Promise<CallResult<Commit>>;
 }
 

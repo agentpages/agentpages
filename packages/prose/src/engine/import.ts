@@ -4,8 +4,8 @@ import { fromWord } from "../convert/word-import.js";
 import { edit } from "../edit/edit.js";
 import { schema } from "../model/schema.js";
 import { randomFrom } from "./digest.js";
+import { editWritten } from "./edited.js";
 import { folded } from "./fold.js";
-import { editWritten } from "./write.js";
 
 const NOT_WORD: LiveVerdict<never> = { ok: false, refusal: { error: "InvalidParams", message: "The file is not a Word file (.docx)." } };
 

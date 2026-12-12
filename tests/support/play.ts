@@ -13,8 +13,11 @@ export type Alphabet = (count: number) => string;
 
 export const HAN: Alphabet = (count) => String.fromCodePoint(0x34_00 + count);
 
+/** Emoji that share the first of their two halves, as those that a person picks from one palette do. */
+export const EMOJI: Alphabet = (count) => String.fromCodePoint(0x1_f3_00 + count);
+
 /** Every fourth letter is an emoji, which is two places of a text. */
-const WITH_EMOJI: Alphabet = (count) => (count % 4 === 3 ? String.fromCodePoint(0x1_f3_00 + count) : HAN(count));
+const WITH_EMOJI: Alphabet = (count) => (count % 4 === 3 ? EMOJI(count) : HAN(count));
 
 /** The letters that were typed. Markdown writes some of them as numbers. */
 export const wordsIn = (text: string): string[] => text.replaceAll(/&#x([0-9a-f]+);/giu, (...[, code]) => String.fromCodePoint(Number.parseInt(String(code), 16))).match(/[\u{3400}-\u{9FFF}\u{1F300}-\u{1FAFF}]/gu) ?? [];
@@ -97,11 +100,13 @@ export const turnOf =
     await doc.pass(ms);
   };
 
-/** A play to run. The same seed is the same play. */
+/** A play to run: who has the document open, for how many turns, and what happens in each. The same seed is the same play. */
 export interface Setting {
   seed: number;
-  people: number;
-  turn: (play: Play) => Promise<void>;
+  /** The viewer of each page. The same one twice has it open in two tabs. */
+  viewers: readonly number[];
+  turns?: number;
+  turn: (play: Play, at: number) => Promise<void>;
   alphabet?: Alphabet;
   /** What the agent writes before anyone else does. */
   start?: string;
@@ -118,17 +123,17 @@ const sameFrom = (seed: number): void => {
   sameYjs(seed);
 };
 
-/** Plays 120 turns, and lets everything arrive. */
-export const played = async ({ seed, people, turn, alphabet = WITH_EMOJI, start, hasTabs = false }: Setting): Promise<Play> => {
+/** Plays all turns, and lets everything arrive. */
+export const played = async ({ seed, viewers, turns = 120, turn, alphabet = WITH_EMOJI, start, hasTabs = false }: Setting): Promise<Play> => {
   sameFrom(seed);
   const random = seeded(seed);
-  const play: Play = { doc: await together(people, random), random, alphabet, typed: new Set(), removed: new Set(), commits: 0, tabs: hasTabs ? ["main", SECOND] : ["main"], tab: "main" };
+  const play: Play = { doc: await together(viewers, random), random, alphabet, typed: new Set(), removed: new Set(), commits: 0, tabs: hasTabs ? ["main", SECOND] : ["main"], tab: "main" };
   if (hasTabs) {
     await call(play.doc.target, committed(6999, [SECOND_TAB]));
     await play.doc.rest();
   }
   if (start !== undefined) await asAgent(play.doc, docEdit(4999, { op: "insert", at: { root: true }, side: "end", content: { markdown: start } }));
-  await inTurn(Array.from({ length: 120 }), () => turn(play));
+  await inTurn([...Array.from({ length: turns }).keys()], (at) => turn(play, at));
   await play.doc.rest();
   return play;
 };
@@ -155,9 +160,13 @@ interface Faults {
   unread: string[];
   /** Whether people see different pages. */
   apart: boolean;
+  /** How many people may not write any more. */
+  readOnly: number;
+  /** What callbacks of a page threw. */
+  reported: unknown[];
 }
 
-export const NO_FAULTS: Faults = { lost: [], doubled: [], unread: [], apart: false };
+export const NO_FAULTS: Faults = { lost: [], doubled: [], unread: [], apart: false, readOnly: 0, reported: [] };
 
 /** A tab as it is in the end: for each person, in the Store, and for an agent. */
 interface Seen {
@@ -183,15 +192,18 @@ const seenIn = async (play: Play, tab: string): Promise<Seen> => {
 
 /** What is wrong in the end in all of the tabs together: a letter is in one of them, once. */
 export const faultsOf = async (play: Play): Promise<Faults> => {
+  const { people, reported } = play.doc;
   const seen: Seen[] = [];
   await inTurn([...play.tabs], async (tab) => { seen.push(await seenIn(play, tab)); });
   const [kept, read] = [seen.map((one) => one.kept).join(""), new Set(typedIn(seen.map((one) => one.read).join("\n")))];
-  const texts = play.doc.people.map((_person, at) => seen.map((one) => one.texts[at] ?? "").join(""));
+  const texts = people.map((_person, at) => seen.map((one) => one.texts[at] ?? "").join(""));
   return {
     lost: texts.flatMap((text) => lostFrom(play, text)),
     doubled: [...texts, kept].flatMap(doubledIn),
     unread: typedIn(kept).filter((letter) => !read.has(letter)),
     apart: seen.some((one) => one.isApart),
+    readOnly: people.filter(({ opened }) => !opened.view.editable).length,
+    reported,
   };
 };
 

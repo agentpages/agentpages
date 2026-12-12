@@ -9,6 +9,9 @@ import { type ManualTimers, manualTimers } from "./bridge.ts";
 import { accepted, fakeLive, refusedWith, type Sent } from "./fake-live.ts";
 import { CURSOR, KINDS, type Line, lineOf, write } from "./written.ts";
 
+/** The most bytes of an update that the Store of an editor takes. */
+export const MAX_UPDATE_BYTES = 20_000;
+
 /** An editor whose Store is the test. */
 export interface Editor extends DocEditor {
   element: HTMLElement;
@@ -19,6 +22,8 @@ export interface Editor extends DocEditor {
   follower: () => LiveFollower;
   /** How often the document was asked for. */
   asked: () => number;
+  /** How often it stopped following the document. */
+  stopped: () => number;
   /** The links the editor asked to open, in order. */
   links: string[];
 }
@@ -27,7 +32,7 @@ export interface Editor extends DocEditor {
 export const mounted = (access: Parameters<typeof mountDocEditor>[1]["access"] = "write"): Editor => {
   const element = document.createElement("main");
   document.body.append(element);
-  const [timers, { state, sent, followers }] = [manualTimers(), fakeLive()];
+  const [timers, { state, sent, followers, stopped }] = [manualTimers(), fakeLive()];
   let drawn = 0;
   const random = (): number => {
     drawn = (drawn * 48_271 + 11) % 2_147_483_647;
@@ -37,7 +42,7 @@ export const mounted = (access: Parameters<typeof mountDocEditor>[1]["access"] =
   const openLink = (url: string): void => {
     links.push(url);
   };
-  const editor = mountDocEditor(element, { state, timers, random, access, openLink, first: "main" });
+  const editor = mountDocEditor(element, { state, timers, random, access, openLink, maxUpdateBytes: MAX_UPDATE_BYTES, first: "main" });
   onTestFinished(() => {
     editor.close();
     element.remove();
@@ -47,7 +52,7 @@ export const mounted = (access: Parameters<typeof mountDocEditor>[1]["access"] =
     if (last === undefined) throw new Error("Nothing is followed.");
     return last;
   };
-  return { ...editor, element, timers, sent, stored: new Y.Doc(), follower, asked: () => followers.length, links };
+  return { ...editor, element, timers, sent, stored: new Y.Doc(), follower, asked: () => followers.length, stopped, links };
 };
 
 /** The element a person types in. */
@@ -79,6 +84,13 @@ export const selectBlock = (editor: Editor, at: number): void => {
 export const reset = ({ follower, stored }: Editor): void => {
   follower().reset(Y.encodeStateAsUpdate(stored));
   follower().current(true);
+};
+
+/** Lets the editor read a document that others made after the one it shows was deleted. */
+export const madeAgain = ({ follower }: Editor, written: string[]): void => {
+  const doc = new Y.Doc();
+  write(textIn(doc), written);
+  follower().reset(Y.encodeStateAsUpdate(doc));
 };
 
 /** What others do to the document, as the editor hears of it. */

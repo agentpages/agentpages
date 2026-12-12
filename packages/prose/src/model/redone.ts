@@ -1,8 +1,9 @@
 import * as Y from "yjs";
-import { type Rewritten, yjsOf, idsOf, itemOf, keyOf, sayAgain } from "./again.js";
-import { everyCopyOut, goneIn } from "./copies.js";
+import { idsOf, itemOf, keyOf, lettersOf, type Rewritten, sayAgain, yjsOf } from "./again.js";
+import { othersOf, type LetterRead, takenOut } from "./copies.js";
 import { AGAIN } from "./names.js";
 import { rootsOf } from "./roots.js";
+import { allWritten, AT_ONCE } from "./writing.js";
 
 type Deletes = Y.Transaction["deleteSet"];
 
@@ -21,6 +22,17 @@ const rewrittenIn = (yjs: Y.Doc, deletions: Deletes): Y.ID[] => {
     });
   });
   return ids.flat();
+};
+
+/** The letters, atoms and markers of a text that some deletes took. */
+const goneIn = (text: Y.Text, deletes: Deletes): LetterRead[] => {
+  const gone: LetterRead[][] = [];
+  yjsOf(text).transact((transaction) => {
+    Y.iterateDeletedStructs(transaction, deletes, (struct) => {
+      if (struct instanceof Y.Item && struct.parent === text && struct.deleted && struct.countable) gone.push(lettersOf(struct, 0));
+    });
+  });
+  return gone.flat();
 };
 
 /** The letter that stands for one now: the last that Yjs's undo or redo wrote again for it. */
@@ -48,7 +60,7 @@ export const sayRedone = (text: Y.Text, undone: Undone): void => {
   const typed = goneIn(text, undone.insertions).filter(({ id }) => keyOf(rootOf(id)) === keyOf(id));
   const written = new Set(copies.map(({ now }) => keyOf(now)));
   yjs.transact(() => {
-    sayAgain(yjs, copies);
-    everyCopyOut(text, { gone: typed, isNew: (id) => written.has(keyOf(id)) });
+    allWritten(yjs, [sayAgain(yjs, copies), AT_ONCE]);
+    allWritten(yjs, [takenOut(text, othersOf(text, { gone: typed, isNew: (id) => written.has(keyOf(id)) })), AT_ONCE]);
   }, AGAIN);
 };

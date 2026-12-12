@@ -18,7 +18,8 @@ export const createGate = (): ActGate => {
       const holder = Symbol("holder");
       holders.add(holder);
       return () => {
-        if (!holders.delete(holder) || holders.size > 0) return;
+        holders.delete(holder);
+        if (holders.size > 0) return;
         const acts = waiting;
         waiting = [];
         acts.forEach((act) => {

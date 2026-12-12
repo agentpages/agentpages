@@ -1,5 +1,5 @@
 import { having, inPagesOfTwo, inTurn, tick, times } from "../store/kit.js";
-import { type ActingCases, COMMIT, committing, doc, limitsOf, onlyIf, put, seqOf, STATE_GET, stored, within } from "../store/surface.js";
+import { type ActingCases, after, COMMIT, COMMITS, committing, doc, limitsOf, onlyIf, put, revisionsOf, STATE_GET, stored, within } from "../store/surface.js";
 import { changesOf, HISTORY, historyOf, lines, merge, removeText, restore, stateOf, text, textAt, TEXTS } from "./texts.js";
 
 const MS_PER_SECOND = 1000;
@@ -17,12 +17,12 @@ export const HISTORY_CASES: ActingCases = {
     const second = await acting.ok(COMMIT, committing([removeText("a")]));
     const made = { by: acting.by };
     return {
-      got: [await acting.ok(HISTORY, text("a")), await acting.ok(HISTORY, text("b")), await acting.ok(HISTORY, doc("t")), first.commit.at === second.commit.at],
+      got: [await acting.ok(HISTORY, text("a")), await acting.ok(HISTORY, text("b")), await acting.ok(HISTORY, doc("t")), new Set([first.commit.at, second.commit.at]).size],
       want: [
         { revisions: [{ revision: 2, at: second.commit.at, ...made, deleted: true }, { revision: 1, at: first.commit.at, ...made, deleted: false }] },
         { revisions: [] },
         { revisions: [] },
-        false,
+        2,
       ],
     };
   },
@@ -44,8 +44,8 @@ export const HISTORY_CASES: ActingCases = {
     await acting.ok(COMMIT, committing([merge("a", "1=h")]));
     await acting.ok(COMMIT, committing([merge("a", "2=i")]));
     return {
-      got: [await acting.answers(COMMIT, committing([put("t", {}), restore("a", [1, 1])])), await acting.fails(COMMIT, committing([restore("a", [1, 0])])), await seqOf(acting, [restore("a", [1, 2])])],
-      want: [["Conflict", 1], "Conflict", 3],
+      got: [await acting.answers(COMMIT, committing([put("t", {}), restore("a", [1, 1])])), await acting.fails(COMMIT, committing([restore("a", [1, 0])])), await revisionsOf(acting, [restore("a", [1, 2])])],
+      want: [["Conflict", 1], "Conflict", [3]],
     };
   },
 
@@ -54,23 +54,23 @@ export const HISTORY_CASES: ActingCases = {
     await acting.ok(COMMIT, committing([merge("a", "2=i")]));
     await acting.ok(COMMIT, committing([removeText("a")]));
     driver.advance((driver.capability.limits.commitRetentionSeconds + 1) * MS_PER_SECOND);
+    const forgotten = await acting.fails(COMMITS, after(0));
     await acting.ok(COMMIT, committing([merge("a", "3=o")]));
     await acting.ok(COMMIT, committing([merge("a", "4=!")]));
     const pages = await inPagesOfTwo((paging) => acting.ok(HISTORY, { ...text("a"), ...paging }));
     const states = await Promise.all([1, 2, 4, 5].map((revision) => stateOf(acting, textAt("a", revision))));
     return {
-      got: [pages.map(({ revisions }) => revisions.map(({ revision }) => revision)), pages.map((listed) => Object.keys(listed).length), states],
-      want: [[[5, 4], [3, 2], [1]], [2, 2, 1], [lines("1=h"), lines("1=h", "2=i"), lines("1=", "2=", "3=o"), lines("1=", "2=", "3=o", "4=!")]],
+      got: [forgotten, pages.map(({ revisions }) => revisions.map(({ revision }) => revision)), pages.map((listed) => Object.keys(listed).length), states],
+      want: ["ResyncRequired", [[5, 4], [3, 2], [1]], [2, 2, 1], [lines("1=h"), lines("1=h", "2=i"), lines("1=", "2=", "3=o"), lines("1=", "2=", "3=o", "4=!")]],
     };
   },
 
   "[LIVE-10] a document of hundreds of revisions can be read at each of them": async (acting) => {
     await inTurn(Array.from({ length: LONG }, (_, n) => n), (n) => acting.ok(COMMIT, committing([merge("a", `${String(n).padStart(3, "0")}=`)])));
-    const asked = [1, 2, 255, 256, 257, 258, LONG];
-    const listed = await acting.ok(HISTORY, text("a"));
+    const { revisions } = await acting.ok(HISTORY, text("a"));
     return {
-      got: [await Promise.all(asked.map((revision) => stateOf(acting, textAt("a", revision)))), await stateOf(acting, text("a")), listed.revisions.length],
-      want: [asked.map(longTo), longTo(LONG), 100],
+      got: [await Promise.all(revisions.map(({ revision }) => stateOf(acting, textAt("a", revision)))), await stateOf(acting, text("a")), revisions.length],
+      want: [revisions.map(({ revision }) => longTo(revision)), longTo(LONG), 100],
     };
   },
 
@@ -78,8 +78,8 @@ export const HISTORY_CASES: ActingCases = {
     const { commit } = await acting.ok(COMMIT, committing([merge("a", "1=h")]));
     await acting.ok(COMMIT, committing([merge("a", "2=i")]));
     return {
-      got: await acting.ok(STATE_GET, textAt("a", 1)),
-      want: { document: within(TEXTS, stored(commit, { id: "a", data: {}, revision: 1 })), state: lines("1=h") },
+      got: [await acting.ok(STATE_GET, textAt("a", 1)), await stateOf(acting, text("a"))],
+      want: [{ document: within(TEXTS, stored(commit, { id: "a", data: {}, revision: 1 })), state: lines("1=h") }, lines("1=h", "2=i")],
     };
   },
 
@@ -88,8 +88,8 @@ export const HISTORY_CASES: ActingCases = {
     await acting.ok(COMMIT, committing([removeText("a")]));
     const missing = [0, 2, 3].map((revision) => textAt("a", revision));
     return {
-      got: [await Promise.all([...missing, having(doc("t"), ["revision", 1])].map((params) => acting.fails(STATE_GET, params))), await acting.answers(COMMIT, committing([merge("b", "1=x"), restore("a", [2, 2])]))],
-      want: [times(4, "NotFound"), ["NotFound", 1]],
+      got: [await Promise.all([...missing, having(doc("t"), ["revision", 1])].map((params) => acting.fails(STATE_GET, params))), await acting.answers(COMMIT, committing([merge("b", "1=x"), restore("a", [2, 2])])), await historyOf(acting, "a")],
+      want: [times(4, "NotFound"), ["NotFound", 1], [[2, true], [1, false]]],
     };
   },
 

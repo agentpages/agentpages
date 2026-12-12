@@ -1,7 +1,12 @@
+import type { Node } from "prosemirror-model";
+import { ReplaceStep, type Step } from "prosemirror-transform";
 import type * as Y from "yjs";
 import { idsAt, type Rewritten } from "./again.js";
-import { byKey } from "./ranges.js";
-import { lengthOf, lengthOfAll, type Piece } from "./pieces.js";
+import { startOf } from "./flat.js";
+import { lengthOf, lengthOfAll, type Piece, piecesOf } from "./pieces.js";
+import { tokensIn } from "./tokens.js";
+import { inserted } from "./writes.js";
+import { deleted, type TextWrite } from "./writing.js";
 
 /** A piece that a change took out of a text or put into it, and the ids of its places there. */
 export interface HeldPiece {
@@ -18,15 +23,8 @@ export interface Moves {
 
 export const noMoves = (): Moves => ({ gone: [], come: [], remade: [] });
 
-/** The moves of one change after those of another. */
-export const andThen = (moves: Moves, { gone, come, remade }: Moves): Moves => ({
-  gone: [...moves.gone, ...gone],
-  come: [...moves.come, ...come],
-  remade: [...moves.remade, ...remade],
-});
-
 /** Pieces that begin at a place of a text, with their ids there. */
-export const heldAt = (text: Y.Text, [start, pieces]: [number, readonly Piece[]]): HeldPiece[] => {
+const heldAt = (text: Y.Text, [start, pieces]: [number, readonly Piece[]]): HeldPiece[] => {
   const ids = idsAt(text, [start, lengthOfAll(pieces)]);
   let at = 0;
   return pieces.map((piece) => {
@@ -36,11 +34,30 @@ export const heldAt = (text: Y.Text, [start, pieces]: [number, readonly Piece[]]
   });
 };
 
-/** What was taken out, each with what was put in as the same piece, first to last. Two blocks may have one id until the Store gives one of them another. */
-export const pairedIn = ({ gone, come }: Pick<Moves, "gone" | "come">): [HeldPiece, HeldPiece][] => {
-  const left = byKey(gone, ({ piece }) => piece.key);
-  return come.flatMap((now): [HeldPiece, HeldPiece][] => {
-    const was = left.get(now.piece.key)?.shift();
-    return was === undefined ? [] : [[was, now]];
-  });
+/** What takes pieces out of a text at a place. It notes them. */
+export const piecesTaken = function* (text: Y.Text, [at, pieces, moves]: [number, readonly Piece[], Moves]): Generator<TextWrite> {
+  moves.gone = [...moves.gone, ...heldAt(text, [at, pieces])];
+  yield* deleted(text, [at, lengthOfAll(pieces)]);
+};
+
+/** What puts pieces into a text at a place. It notes them. */
+export const piecesPut = function* (text: Y.Text, [at, pieces, moves]: [number, readonly Piece[], Moves]): Generator<TextWrite> {
+  yield* inserted(text, [at, tokensIn(pieces)]);
+  moves.come = [...moves.come, ...heldAt(text, [at, pieces])];
+};
+
+/** Whether a step takes whole blocks out, puts them in, or puts others in their place. */
+export const isWhole = (step: Step, doc: Node): step is ReplaceStep => {
+  if (!(step instanceof ReplaceStep) || step.slice.openStart > 0 || step.slice.openEnd > 0) return false;
+  const [from, to] = [doc.resolve(step.from), doc.resolve(step.to)];
+  const gone = new Set<unknown>(doc.children.slice(from.index(), to.index()).map(({ attrs }): unknown => attrs.id));
+  return from.depth === 0 && to.depth === 0 && !step.slice.content.content.some(({ attrs }) => gone.has(attrs.id));
+};
+
+/** What writes a step that takes out or puts in whole blocks of a document. It notes which. */
+export const wholeWrites = function* (text: Y.Text, { step, doc, moves }: { step: ReplaceStep; doc: Node; moves: Moves }): Generator<TextWrite> {
+  const [from, to] = [doc.resolve(step.from).index(), doc.resolve(step.to).index()];
+  const start = startOf(doc.children.slice(0, from));
+  yield* piecesTaken(text, [start, piecesOf(doc.children.slice(from, to)), moves]);
+  yield* piecesPut(text, [start, piecesOf(step.slice.content.content), moves]);
 };

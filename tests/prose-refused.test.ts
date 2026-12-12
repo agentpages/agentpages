@@ -1,0 +1,104 @@
+import { proseModel, runsIn, sayRedone, TEXT } from "@agentpages/prose";
+import { expect, test } from "vitest";
+import * as Y from "yjs";
+import { blocksOf, docFrom, doneBy, idsOf, type Kept, markerOf, mergedInto, readText, refusalOf, writtenAs } from "./support/prose-live.ts";
+import { seeded } from "./support/random.ts";
+
+const REFUSED = { error: "InvalidParams", message: expect.stringContaining("is not one of a document") as unknown };
+
+const anew = (document: Kept): Kept => ({ session: `${document.session}, read anew`, parts: document.parts });
+
+test.each(["type", "kind"])("[PROSE-12] a merge that makes the `%s` of a marker one no block has is refused", (name) => {
+  const document = writtenAs("one\n\ntwo");
+  const update = doneBy(document, (text) => { runsIn(text)[0]?.marker?.set(name, "chart"); });
+
+  expect(refusalOf(proseModel.merge(document, update))).toStrictEqual(REFUSED);
+});
+
+test("[PROSE-12] a merge that deletes the `type` of a marker is refused, and one that deletes it with its marker is not", () => {
+  const document = writtenAs("one\n\ntwo");
+  const [bare, gone] = [
+    doneBy(document, (text) => { runsIn(text)[0]?.marker?.delete("type"); }),
+    doneBy(document, (text) => { runsIn(text)[0]?.marker?.delete("type"); text.delete(0, 4); }),
+  ];
+
+  expect(refusalOf(proseModel.merge(document, bare))).toStrictEqual(REFUSED);
+  expect(refusalOf(proseModel.merge(document, gone))).toBe("done");
+  expect(blocksOf(document)).toStrictEqual(["one", "two"]);
+});
+
+test("[PROSE-14] a block whose id a person deletes gets another one, with a notice", () => {
+  const document = writtenAs("one\n\ntwo");
+  const [first, second] = idsOf(document);
+  const change = mergedInto(document, doneBy(document, (text) => { runsIn(text)[0]?.marker?.delete("id"); }));
+
+  expect(idsOf(document)).toStrictEqual([expect.stringMatching(/^[a-z][a-z2-9]{4}$/u), second]);
+  expect(idsOf(document)).not.toContain(first);
+  expect(change?.notices).toStrictEqual(["Blocks without an id of their own got one: 1."]);
+});
+
+type Random = () => number;
+
+const below = (random: Random, count: number): number => Math.floor(random() * count);
+
+/** What a person does, or does what no document has. */
+const GOOD: ((text: Y.Text, random: Random) => void)[] = [
+  (text, random) => { text.insert(below(random, text.length), "xyz"); },
+  (text, random) => { text.delete(below(random, text.length - 3), 2); },
+  (text, random) => { text.insertEmbed(below(random, text.length), markerOf({ type: "textblock", kind: "heading" })); },
+  (text, random) => { runsIn(text)[below(random, runsIn(text).length)]?.marker?.set("depth", below(random, 20)); },
+  (text, random) => { text.insert(below(random, text.length), "bold", { bold: {} }); },
+];
+
+const BAD: ((text: Y.Text, yjs: Y.Doc) => void)[] = [
+  (text) => { text.insertEmbed(1, { image: "x" }); },
+  (text) => { text.insertEmbed(1, markerOf({ type: "chart" })); },
+  (text) => { runsIn(text).at(-1)?.marker?.delete("type"); },
+  (text) => { runsIn(text).at(-1)?.marker?.set("depth", 99); },
+  (text) => { text.format(0, 2, { link: { href: "javascript:alert(1)" } }); },
+  (text) => { text.setAttribute("color", "red"); },
+  (_, yjs) => { yjs.getMap("again").set("1.2", "x"); },
+  (_, yjs) => { yjs.getMap("again").clear(); },
+];
+
+/** An update that puts letters between two that are the other way round, beside other ones. */
+const reversed = (document: Kept, update: Uint8Array): Uint8Array => {
+  const yjs = docFrom(proseModel.state(document));
+  const idAt = (at: number): Y.ID => Y.createRelativePositionFromTypeIndex(yjs.getText(TEXT), at).item ?? Y.createID(0, 0);
+  const [origin, right] = [idAt(2), idAt(0)];
+  const number = (value: number): number[] => (value < 0x80 ? [value] : [0x80 | value % 0x80, ...number(Math.floor(value / 0x80))]);
+  const ids = [origin.client, origin.clock, right.client, right.clock].flatMap(number);
+  return Y.mergeUpdates([update, Uint8Array.from([1, 1, 77, 0, 0xc0 | 4, ...ids, 1, 120, 0])]);
+};
+
+/** A person who wrote `words` and took back that they removed them, which leaves letters written again. */
+const withAgain = (): Kept => {
+  const document = writtenAs("# Plan\n\nsome words\n\n---\n\n- one\n- two");
+  const yjs = docFrom(proseModel.state(document));
+  const [text, before] = [yjs.getText(TEXT), Y.encodeStateVector(yjs)];
+  const undo = new Y.UndoManager(text);
+  undo.on("stack-item-popped", ({ stackItem }) => { sayRedone(text, stackItem); });
+  text.delete(5, 4);
+  undo.undo();
+  mergedInto(document, Y.encodeStateAsUpdate(yjs, before));
+  return document;
+};
+
+test("[LIVE-5] a document that refused updates goes on as one that never got them", () => {
+  const random = seeded(7);
+  const document = withAgain();
+  const verdicts = Array.from({ length: 400 }, () => {
+    const bad = doneBy(document, (text, yjs) => {
+      GOOD[below(random, GOOD.length)]?.(text, random);
+      BAD[below(random, BAD.length)]?.(text, yjs);
+    });
+    const good = doneBy(document, (text) => { GOOD[below(random, GOOD.length)]?.(text, random); });
+    const refused = [bad, reversed(document, good)].map((update) => proseModel.merge(document, update).ok);
+    mergedInto(document, good);
+    return refused;
+  });
+
+  expect(new Set(verdicts.flat())).toStrictEqual(new Set([false]));
+  expect(readText(document)).toBe(readText(anew(document)));
+  expect(proseModel.state(document)).toStrictEqual(proseModel.state(anew(document)));
+});

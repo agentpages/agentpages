@@ -55,6 +55,13 @@ test.each(REVISIONS)("[STORE-1] [STORE-4] every tool is listed for the model alo
   expect(tools.filter((tool) => "outputSchema" in tool)).toStrictEqual([]);
 });
 
+test.each(REVISIONS)("[PROSE-3] a server without the tools of documents says what agentpages makes, and nothing of them, over MCP %s", async (_, connect) => {
+  const client = await connect({ target: world() });
+
+  expect(client.getInstructions()).toContain("agentpages makes pages");
+  expect(client.getInstructions()).not.toContain("doc_");
+});
+
 test.each(REVISIONS)("[TOOLS-3] the tools of a feature the Store does not advertise are not listed and are unknown tools, over MCP %s", async (_, connect) => {
   const target = world({ config: { capability: { limits } } });
   const client = await connect({ target });

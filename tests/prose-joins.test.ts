@@ -12,7 +12,7 @@ test("[PROSE-13] [PROSE-19] words that no marker ends yet stay where another per
   other.getText(TEXT).insert("one".length + 2, "X");
 
   const doc = schema.node("doc", null, blocksIn(text));
-  stepsWritten(text, [new Transform(doc).join(doc.child(0).nodeSize)]);
+  stepsWritten(text, [[new Transform(doc).join(doc.child(0).nodeSize)], { most: Infinity }]);
   Y.applyUpdate(yjs, Y.encodeStateAsUpdate(other));
 
   expect(blocksIn(text).map(({ textContent }) => textContent)).toStrictEqual(["onetXwo"]);

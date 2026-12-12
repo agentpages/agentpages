@@ -14,12 +14,14 @@ export interface Showing extends Abilities {
   view: EditorView;
   line: StatusLine;
   look: Look;
+  /** The most bytes of one change that the Store takes. */
+  most: number;
 }
 
 /** Shows a document in place of the one before, which the person may be in the middle of. */
-const open = ({ view, ...abilities }: Showing, [body, telling]: [Y.Text, Plugin]): void => {
+const open = ({ view, most, ...abilities }: Showing, [text, telling]: [Y.Text, Plugin]): void => {
   const caret = caretIn(view.state);
-  view.updateState(openState(body, { random: abilities.random, plugins: [...pluginsOf(abilities, view.state), telling] }));
+  view.updateState(openState({ text, most }, { random: abilities.random, plugins: [...pluginsOf(abilities, view.state), telling] }));
   view.dispatch(placeCaret(view.state, caret));
 };
 

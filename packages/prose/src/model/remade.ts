@@ -1,24 +1,41 @@
-import type { Fragment, Node } from "prosemirror-model";
 import type * as Y from "yjs";
 import { idsAt, type Rewritten } from "./again.js";
 import { isChip } from "./chips.js";
-import { insertWords } from "./flat.js";
+import { sizeIn, type Token } from "./tokens.js";
+import type { TextWrite } from "./writing.js";
 
-/** What stands at each place of some words. */
-const placesOf = (words: Fragment): Node[] => words.content.flatMap((node) => Array.from({ length: node.nodeSize }, () => node));
+/** Tokens that take the place of others, and where the chips among them that are the same chip are noted. */
+interface Put {
+  at: number;
+  gone: readonly Token[];
+  come: readonly Token[];
+  remade: Rewritten[];
+}
+
+const chipKindOf = (token: Token | undefined): string | null =>
+  token !== undefined && "letter" in token && typeof token.letter !== "string" && isChip(token.letter) ? token.letter.type.name : null;
+
+/** The places of the chips that take the place of one of their kind: where that one stands, and where the new one does. */
+const placesOf = ({ at, gone, come }: Put): [was: number, now: number][] =>
+  gone.length === come.length
+    ? come.flatMap((token, index): [number, number][] => {
+        const kind = chipKindOf(token);
+        return kind !== null && kind === chipKindOf(gone[index]) ? [[at + sizeIn(gone.slice(0, index)), at + sizeIn(come.slice(0, index))]] : [];
+      })
+    : [];
 
 /**
- * Puts words in the place of others in the text. Yjs cannot change an atom, so a chip that takes the place of one of the
- * same kind is returned as that one again: two people who change one chip at once leave one chip.
+ * Notes, around the writes that put tokens in the place of others, which chips are the ones they replace. Yjs cannot
+ * change an atom, so two people who change one chip at once leave one chip only when both say it is that one.
  */
-export const wordsPut = (text: Y.Text, [at, was, now]: [number, Fragment, Fragment]): Rewritten[] => {
-  const old = idsAt(text, [at, was.size]);
-  text.delete(at, was.size);
-  now.content.reduce((place, words) => insertWords(text, [place, words]), at);
-  if (was.size !== now.size) return [];
-  const [ids, before] = [idsAt(text, [at, now.size]), placesOf(was)];
-  return placesOf(now).flatMap((node, offset): Rewritten[] => {
-    const [id, replaced] = [ids[offset], old[offset]];
-    return id !== undefined && replaced !== undefined && isChip(node) && before[offset]?.type === node.type ? [{ now: id, was: replaced }] : [];
-  });
+export const notingChips = (text: Y.Text, { put, writes }: { put: Put; writes: readonly TextWrite[] }): TextWrite[] => {
+  const places = placesOf(put);
+  if (places.length === 0) return [...writes];
+  let old: Y.ID[] = [];
+  const before = (): void => { old = places.flatMap(([was]) => idsAt(text, [was, 1])); };
+  const after = (): void => {
+    const ids = places.flatMap(([, now]) => idsAt(text, [now, 1]));
+    put.remade.push(...old.flatMap((was, at) => ids.slice(at, at + 1).map((now) => ({ now, was }))));
+  };
+  return [{ bytes: 0, act: before }, ...writes, { bytes: 0, act: after }];
 };

@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { readByAgent } from "../support/doc-company.ts";
 import { actAsAgent, deleteDoc, restoreDoc } from "../support/play-agent.ts";
 import { ACTS, redo } from "../support/play-people.ts";
-import { faultsOf, HAN, NO_FAULTS, type Play, played, seedsOf, turnOf } from "../support/play.ts";
+import { faultsOf, NO_FAULTS, type Play, played, seedsOf, turnOf } from "../support/play.ts";
 import { removeBlocks, RICH_ACTS, shapeAsAgent } from "../support/rich-acts.ts";
 import { changeTable, TABLE, TABLE_ACTS } from "../support/table-acts.ts";
 
@@ -24,7 +24,7 @@ const inTable = turnOf({ agent: [changeTable, changeTable, changeTable, deleteDo
 const SEEDS = seedsOf(Array.from({ length: 30 }, (_each, seed) => seed * 104_729 + 11));
 
 test.each(SEEDS)("[DOC-56] [DOC-33] [PROSE-25] two people change one table while an agent changes it, deletes it and restores it: nobody loses a word or has one twice, and every table is whole (play %i)", async (seed) => {
-  expect(await allFaultsOf(await played({ seed, people: 2, turn: inTable, alphabet: HAN, start: TABLE }))).toStrictEqual(NONE);
+  expect(await allFaultsOf(await played({ seed, viewers: [0, 1], turn: inTable, start: TABLE }))).toStrictEqual(NONE);
 });
 
 const anywhere = turnOf({
@@ -34,5 +34,5 @@ const anywhere = turnOf({
 });
 
 test.each(SEEDS)("[DOC-33] [PROSE-19] [PROSE-25] three people who change tables and all around them, with every act there is, lose and double no letter (play %i)", async (seed) => {
-  expect(await allFaultsOf(await played({ seed, people: 3, turn: anywhere, alphabet: HAN, start: TABLE }))).toStrictEqual(NONE);
+  expect(await allFaultsOf(await played({ seed, viewers: [0, 1, 2], turn: anywhere, start: TABLE }))).toStrictEqual(NONE);
 });

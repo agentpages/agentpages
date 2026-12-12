@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import * as Y from "yjs";
-import { attrsOf, box, editing, type Editor, idsIn, mounted, others, page, press, refused, reset, savedIn, selectBlock, told, type } from "../support/doc-editor.ts";
+import { attrsOf, box, editing, type Editor, idsIn, madeAgain, mounted, others, page, press, refused, reset, savedIn, selectBlock, told, type } from "../support/doc-editor.ts";
 import { textAt, textIn } from "../support/body.ts";
 import { write } from "../support/written.ts";
 
@@ -79,6 +79,10 @@ test.each([["# |"], ["- |"], ["  |"], ["---"]])("a page of %j alone is not empty
   expect(box(editing([line])).matches("[data-empty]")).toBe(false);
 });
 
+test("a page of two empty lines is not empty", () => {
+  expect(box(editing(["", ""])).matches("[data-empty]")).toBe(false);
+});
+
 test("a page that others emptied can be typed in", async () => {
   const editor = editing(["a", "b|"]);
   others(editor, (body) => { body.delete(0, body.length); });
@@ -118,12 +122,21 @@ test("a document that holds such a block when it is opened is not shown, and not
   expect([page(editor), told(editor)]).toStrictEqual([["|"], "This page is newer than its editor. Reload to write."]);
 });
 
-test("a page that is read again leaves the cursor where it was, or at the start when a block was selected", () => {
+test("a page that is read again leaves the cursor, or the block that is selected, as it was", () => {
   const [typed, picked] = [editing(["a", "b|c", "d"]), editing(["a", "---", "b"])];
   selectBlock(picked, 1);
   for (const editor of [typed, picked]) reset(editor);
 
-  expect([page(typed), page(picked)]).toStrictEqual([["a", "b|c", "d"], ["|a", "---", "b"]]);
+  expect([page(typed), picked.view.state.selection.toJSON()]).toStrictEqual([["a", "b|c", "d"], { type: "node", anchor: 3 }]);
+});
+
+test("a page that was deleted and made again leaves the cursor where it was, or at the start when a block was selected", () => {
+  const [typed, picked] = [editing(["a", "b|c", "d"]), editing(["a", "---", "b"])];
+  selectBlock(picked, 1);
+  madeAgain(typed, ["a", "bc", "e"]);
+  madeAgain(picked, ["a", "---", "c"]);
+
+  expect([page(typed), page(picked)]).toStrictEqual([["a", "b|c", "e"], ["|a", "---", "c"]]);
 });
 
 test("the box of a task says what it is, and is no text", () => {
@@ -192,6 +205,18 @@ test("what others write waits while a person composes a character", () => {
   editor.timers.advance(1);
 
   expect([during, right, page(editor)]).toStrictEqual([["a|"], ["a|"], ["xa|"]]);
+});
+
+test("what others write while a person composes comes once, however often they compose", () => {
+  const editor = editing(["a|"]);
+  for (const letter of ["x", "y"]) {
+    box(editor).dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true }));
+    others(editor, (body) => { textAt(body, 0).insert(0, letter); });
+    box(editor).dispatchEvent(new CompositionEvent("compositionend", { bubbles: true }));
+    editor.timers.advance(100);
+  }
+
+  expect(page(editor)).toStrictEqual(["yxa|"]);
 });
 
 test("a click on the box of a task ticks it, and another unticks it", () => {

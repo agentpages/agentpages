@@ -1,6 +1,6 @@
-import { type Chip, CHIPS } from "@agentpages/prose";
+import { type Chip, CHIPS, TEXT } from "@agentpages/prose";
 import { type DOMOutputSpec, DOMSerializer } from "prosemirror-model";
-import { copyOf } from "../../session/copy.js";
+import { readInto } from "../../session/copy.js";
 import type { Names } from "../../shelf/shelf.js";
 import { shownAs } from "../chips/labels.js";
 import { documentOf } from "../live/binding.js";
@@ -8,7 +8,7 @@ import { schema } from "../schema/schema.js";
 
 /** The text a revision left, as it shows, with chips under the names there are now. Null when this editor cannot show it. */
 export const shown = (state: Uint8Array | null, names: Names): Node | null => {
-  const doc = documentOf(copyOf(state, []).body);
+  const doc = documentOf(readInto({ had: null, stored: state, unsent: [] }).getText(TEXT));
   if (doc === null) return null;
   const { nodes, marks } = DOMSerializer.fromSchema(schema);
   const chips = Object.fromEntries(CHIPS.map((name): [string, (chip: Chip["node"]) => DOMOutputSpec] => [name, (chip) => ["span", shownAs(chip, names)]]));

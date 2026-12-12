@@ -14,3 +14,6 @@ export const KIND = "kind";
 
 /** The root that says how the document looks: a map. */
 export const LOOK = "look";
+
+/** All that the Yjs document of a live document holds. */
+export const ROOTS: readonly string[] = [TEXT, AGAIN, SPANS, LOOK];

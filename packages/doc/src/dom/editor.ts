@@ -22,15 +22,15 @@ export interface DocEditor extends Pick<DocSession, "close" | "flush"> {
 }
 
 /** Fills an element with the editor of a page's document, its tabs, and what there is to say about it. */
-export const mountDocEditor = (element: Element, { state, timers, access, identity, files, first, ...behavior }: EditorPorts): DocEditor => {
+export const mountDocEditor = (element: Element, { state, timers, access, maxUpdateBytes, identity, files, first, ...behavior }: EditorPorts): DocEditor => {
   const { random } = behavior;
   const shelf = createShelf({ state, access, ...(identity && { identity }) });
   const view = new EditorView(element, { ...PROPS, state: blank() });
   const go = (tab: string): void => { open.go(tab); };
   const { history, ...frame } = addFrame(element, { editor: view.dom, timers, state, shelf, tab: () => open.tab(), ...(files && { files: { files, random, open: go } }) });
-  const show = createShow({ ...behavior, chipSetup: { shelf, random, openTab: go }, view, ...frame });
+  const show = createShow({ ...behavior, chipSetup: { shelf, random, openTab: go }, view, most: maxUpdateBytes, ...frame });
   const tabs = createTabList(element, { shelf, random, timers, open: go });
-  const open = openTabs({ view, show }, { ports: { state, timers, access }, shelf, first, opened: (tab) => { tabs.show(tab); } });
+  const open = openTabs({ view, show }, { ports: { state, timers, access, maxUpdateBytes }, shelf, first, opened: (tab) => { tabs.show(tab); } });
   tabs.show(open.tab());
   return {
     view,

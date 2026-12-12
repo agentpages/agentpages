@@ -13,11 +13,11 @@ const linesOf = (document: Kept): string[] => readText(document).split("\n").fil
 
 const entriesIn = (document: Kept): unknown[] => [...spansOf(docFrom(proseModel.state(document))).values()];
 
-/** A change of the spans of a document, whose letters so far are all of one client. */
-const spanning = (document: Kept, write: (spans: Y.Map<unknown>, client: string) => void): Uint8Array =>
-  doneBy(document, (_, yjs) => {
-    const [client] = [...yjs.store.clients.keys()];
-    write(spansOf(yjs), String(client));
+/** A change of the spans of a document. Its letters are all of one client, and the first of them at a clock. */
+const spanning = (document: Kept, write: (...said: [spans: Y.Map<unknown>, client: string, clock: number]) => void): Uint8Array =>
+  doneBy(document, (text, yjs) => {
+    const { item } = Y.createRelativePositionFromTypeIndex(text, 0);
+    write(spansOf(yjs), String(item?.client), Number(item?.clock));
   });
 
 const linked = (find: string, link: string | false): DocOp => ({ op: "format", target: { find }, link });
@@ -25,7 +25,7 @@ const linked = (find: string, link: string | false): DocOp => ({ op: "format", t
 test("[PROSE-34] a link is an entry that names its letters, and no attribute of them", () => {
   const document = writtenAs(`one [two](${HERE}) three`);
 
-  expect(JSON.stringify(entriesIn(document))).toMatch(/^\[\{"kind":"link","href":"https:\/\/a\.io","runs":"\d+\.4\.3"\}\]$/u);
+  expect(JSON.stringify(entriesIn(document))).toMatch(/^\[\{"kind":"link","href":"https:\/\/a\.io","runs":"\d+\.\d+\.3"\}\]$/u);
   expect(linesOf(document)).toStrictEqual([`one [two](${HERE}) three`]);
   expect(refusalOf(proseModel.merge(document, doneBy(document, (text) => { text.format(0, 3, { link: { href: HERE } }); })))).toMatchObject({ error: "InvalidParams" });
 });
@@ -49,9 +49,9 @@ test.each<[string, (client: string) => unknown]>([
 
 test("[PROSE-34] of two links that a letter has, it has the one whose key sorts last", () => {
   const document = writtenAs("one");
-  mergedInto(document, spanning(document, (spans, client) => {
-    spans.set("b", { kind: "link", href: THERE, runs: `${client}.0.2` });
-    spans.set("a", { kind: "link", href: HERE, runs: `${client}.1.2` });
+  mergedInto(document, spanning(document, (...[spans, client, clock]) => {
+    spans.set("b", { kind: "link", href: THERE, runs: `${client}.${String(clock)}.2` });
+    spans.set("a", { kind: "link", href: HERE, runs: `${client}.${String(clock + 1)}.2` });
   }));
 
   expect(linesOf(document)).toStrictEqual([`[on](${THERE})[e](${HERE})`]);
