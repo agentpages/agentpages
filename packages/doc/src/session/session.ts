@@ -97,6 +97,7 @@ const begin = ({ state, timers, access }: DocPorts): Run => {
     outbox: createOutbox({
       timers,
       merge: (update) => live.merge(update),
+      maxUpdateBytes: live.maxUpdateBytes,
       ended: (outcome, update) => {
         ended(run, [outcome, update]);
       },
