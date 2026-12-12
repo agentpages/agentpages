@@ -61,6 +61,12 @@ test("[DOC-80] [PROSE-7] the outline has a short line for each block", () => {
   );
 });
 
+test("[PROSE-7] a document that ends with an empty paragraph is read to the line before it", () => {
+  const doc = schema.node("doc", null, [schema.nodes.textblock.create({ id: "e0" })]);
+
+  expect(bare(textOf(doc, { kind: "document" }))).toBe("@root\n@e0");
+});
+
 test("[PROSE-7] a document is read in full, as Markdown with a line before each block", () => {
   expect(bare(textOf(PLAN, { kind: "document" }))).toBe(`@root
 @a0
@@ -185,6 +191,7 @@ test("[PROSE-2] a jump in depth is shown as it is", () => {
 test("[PROSE-7] an empty document reads as its hash and how to write in it, and an empty paragraph as its line", () => {
   expect(bare(textOf(schema.node("doc"), { kind: "document" }))).toBe('@root\nThe document has no text yet. Insert some at { "root": true }.');
   expect(bare(textOf(schema.node("doc"), { kind: "outline" }))).toBe('@root\nThe document has no text yet. Insert some at { "root": true }.');
+  expect(textOf(schema.node("doc"), { kind: "search", text: "a" })).toBe("Not found.");
   expect(bare(textOf(schema.node("doc", null, [schema.nodes.textblock.create({ id: "e" })]), { kind: "document" }))).toBe("@root\n@e");
 
   const doc = schema.node("doc", null, ["e", "f"].map((id) => schema.nodes.textblock.create({ id })));
