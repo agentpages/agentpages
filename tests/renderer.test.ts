@@ -48,6 +48,18 @@ test("[RENDER-23] every render has a process that no other had", async () => {
   expect([alone, rendering.processes.length]).toStrictEqual([1, 2]);
 });
 
+test("[RENDER-17] one render runs and four wait, and the next one is told that it is too many", async () => {
+  const rendering = renderingWith();
+  const asked = Array.from({ length: 7 }, () => rendering.renderer.render(begin));
+  await expect(Promise.all(asked.slice(5))).resolves.toStrictEqual([{ kind: "busy", retryAfterMs: 10_000 }, { kind: "busy", retryAfterMs: 10_000 }]);
+  await succeed(rendering);
+  asked.push(rendering.renderer.render(begin));
+  await [1, 2, 3, 4, 5].reduce<Promise<unknown>>((earlier) => earlier.then(() => succeed(rendering)), Promise.resolve());
+
+  await expect(Promise.all([...asked.slice(0, 5), ...asked.slice(7)])).resolves.toMatchObject(Array.from({ length: 6 }, () => taken));
+  expect(rendering.processes).toHaveLength(6);
+});
+
 test.each(["exit", "error"] as const)("[RENDER-17] a process that never opened the page is a browser that failed: %s", async (how) => {
   const { rendering, child, rendered } = await begun();
   const others = rendering.renderer.render(begin);
