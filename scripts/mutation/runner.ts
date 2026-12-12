@@ -24,7 +24,7 @@ type Mutant = MutantRunOptions["activeMutant"];
  * Time on the clock does not count, or a survivor on a slow machine would pass as endless. A test that waits forever fails by its own timeout.
  */
 const SLACK = 1.5;
-const START_LIMIT_MS = 10_000;
+const START_LIMIT_MS = 30_000;
 
 const busySince = (before: NodeJS.CpuUsage): number => {
   const { user, system } = process.cpuUsage(before);
@@ -114,9 +114,12 @@ class LikeliestTestFirst implements TestRunner {
       endless.abort();
       threads.forEach((thread) => void thread.terminate());
     }, 250);
-    const result = await this.#vitest.mutantRun({ ...options, testFilter: batch.map(({ id }) => id) });
-    clearInterval(watch);
-    return endless.signal.aborted ? { status: MutantRunStatus.Timeout } : result;
+    try {
+      const result = await this.#vitest.mutantRun({ ...options, testFilter: batch.map(({ id }) => id) });
+      return endless.signal.aborted ? { status: MutantRunStatus.Timeout } : result;
+    } finally {
+      clearInterval(watch);
+    }
   }
 }
 

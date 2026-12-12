@@ -7,8 +7,8 @@ interface Shard {
   sources: string[];
 }
 
-/** How long the tests of the mutants of one shard take, over the four processes of a machine. */
-const SHARD_MS = 4 * 150_000;
+/** How long the tests of the mutants of one shard take, over the eight processes of a machine. */
+const SHARD_MS = 8 * 240_000;
 
 /** The measured mean, for a source that no run has measured. */
 const MS_PER_BYTE = 5;
