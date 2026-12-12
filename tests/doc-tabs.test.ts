@@ -109,7 +109,7 @@ test("[DOC-74] [PROSE-6] an agent changes every place some words are, or the one
 test("[DOC-82] [PROSE-45] an agent reads only the blocks that changed since a revision", async () => {
   const doc = await docWorld();
   await doc.agent(...write(1, "one\n\ntwo\n\nthree\n\nfour"));
-  await doc.agent("doc_edit", { opId: op(2), ops: [{ op: "replace", target: { find: "three" }, content: { text: "3" } }, { op: "delete", target: { find: "one" } }] });
+  await doc.agent("doc_edit", { opId: op(2), ops: [{ op: "replace", target: { find: "three" }, content: { text: "3" } }, { op: "delete", target: { find: "one" }, force: true }] });
 
   await expect(doc.agent("doc_read", { view: { kind: "since", revision: 1 } })).resolves.toMatchObject({ revision: 2, text: expect.stringMatching(/^@root \w+\n@gap 1\n@\w+ \w+\n3\n@gap 1\n@gone \w+$/u) as unknown });
   await expect(doc.agent("doc_read", { view: { kind: "since", revision: 2 } })).resolves.toMatchObject({ text: "Nothing changed." });
