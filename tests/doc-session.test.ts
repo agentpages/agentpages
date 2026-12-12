@@ -11,9 +11,9 @@ interface Desk {
   status?: DocStatus;
 }
 
-const desks = (people: number): Promise<LiveDoc<Desk>> =>
+const desks = (...viewers: number[]): Promise<LiveDoc<Desk>> =>
   liveDoc<Desk>({
-    people,
+    viewers,
     random: () => 0.5,
     open: (tools) => {
       const session = createDocSession({ ...tools, access: "write" });
@@ -34,7 +34,7 @@ const add = ({ opened }: Person<Desk>, block: [string, string]): void => {
 };
 
 const two = async (): Promise<{ doc: LiveDoc<Desk>; ann: Person<Desk>; ben: Person<Desk> }> => {
-  const doc = await desks(2);
+  const doc = await desks(0, 1);
   const [ann, ben] = doc.people;
   if (ann === undefined || ben === undefined) throw new Error("Nobody came.");
   add(ann, ["a", "one"]);
@@ -46,7 +46,7 @@ const two = async (): Promise<{ doc: LiveDoc<Desk>; ann: Person<Desk>; ben: Pers
 const DELETE: [string, unknown] = ["state_commit", { pageId: PAGE, scope: "page", opId: op(77), ops: [{ op: "delete", collection: "body", id: "main" }] }];
 
 test("a document that nobody wrote in is not made by opening it", async () => {
-  const doc = await desks(1);
+  const doc = await desks(0);
 
   await expect(doc.stored()).resolves.toBeUndefined();
   expect(doc.people[0]?.opened).toMatchObject({ status: { saved: true, current: true, readOnly: false } });
