@@ -90,8 +90,8 @@ test("[DECK-29] keys before the deck is there do nothing", async () => {
   expect([press("ArrowRight"), press("f"), placeIn(deck)]).toStrictEqual([true, true, " browse"]);
 });
 
-test("[DECK-29] a person who waits for the deck is told so, until it is there", async () => {
-  const deck = await viewDeck({ html: FOUR, leaves: [LIST] });
+test.each([LIST, GET])("[DECK-29] a person who waits for the answers to %s is told so, until the deck is there", async (method) => {
+  const deck = await viewDeck({ html: FOUR, leaves: [method] });
   deck.timers.advance(1999);
   const early = statusOf(deck);
   deck.timers.advance(1);
@@ -157,7 +157,9 @@ test("[DECK-29] a deck that is there stays while the Store does not answer, and 
   expect([statusOf(deck), headingOf(deck).textContent]).toStrictEqual(["", "First"]);
 });
 
-test.each([initialized({ ...CAPABILITY, state: undefined }), {}])("[DECK-29] a view of a host without state says that it cannot open the deck", async (answer) => {
+const { state: _state, ...STATELESS } = CAPABILITY;
+
+test.each([initialized(STATELESS), {}])("[DECK-29] a view of a host without state says that it cannot open the deck", async (answer) => {
   const { host, ports } = bench();
   const element = document.createElement("div");
   const mounting = mountSlidesView(element, ports);
