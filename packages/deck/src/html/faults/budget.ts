@@ -1,9 +1,9 @@
 import { TooMuch } from "./too-much.js";
 
-/** As many as a deck of hundreds of slides needs, and a fraction of a second. */
+/** As many as a deck of hundreds of slides needs, and a second or two. */
 const MOST_STEPS = 4_000_000;
 
-/** How much work some HTML may cause, whatever is in it: each rule tried on an element is a step, and each part that a variable stands for. */
+/** How much work some HTML may cause, whatever is in it: a step is a rule that is tried on an element, and what takes longer is several. */
 export class Budget {
   #left = MOST_STEPS;
 

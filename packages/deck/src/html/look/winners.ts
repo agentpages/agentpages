@@ -20,8 +20,15 @@ export interface Winner extends Reaching {
 
 const rankOf = ({ declaration: { isImportant }, isOwn }: Reaching): number => Number(isImportant) * 2 + Number(isOwn);
 
-/** In the order they apply: the last one for a property stands. */
-export const inForce = (reaching: readonly Reaching[]): Reaching[] => reaching.toSorted((one, other) => rankOf(one) - rankOf(other) || compareWeights(one.weight, other.weight));
+/** In the order they apply, and of those that set the same only the last, which stands. */
+export const inForce = (reaching: readonly Reaching[]): Reaching[] => {
+  const standing = new Map<string, Reaching>();
+  for (const one of reaching.toSorted((first, second) => rankOf(first) - rankOf(second) || compareWeights(first.weight, second.weight))) {
+    standing.delete(one.declaration.name);
+    standing.set(one.declaration.name, one);
+  }
+  return [...standing.values()];
+};
 
 /** Shows nothing on a still slide, or says what is so anyway. */
 const WITHOUT_EFFECT = new Set([

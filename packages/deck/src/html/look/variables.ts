@@ -57,6 +57,9 @@ const named = (variables: Variables): string => {
   return names.length === 0 ? "none is set" : `there are ${names.slice(0, 30).join(", ")}`;
 };
 
+/** To read one part of a value takes about as long as to try this many rules. */
+const STEPS_OF_PART = 20;
+
 /** Puts what each `var()` stands for in its place. One of the theme stays, so that a change of the theme reaches it. */
 export class Expander {
   readonly #budget: Budget;
@@ -69,7 +72,7 @@ export class Expander {
 
   /** Throws `Unfit` when a variable is not set and has nothing to stand for it. */
   expand(parts: readonly CssPart[], { variables, isFont }: { variables: Variables; isFont: boolean }): CssPart[] {
-    this.#budget.spend(parts.length);
+    this.#budget.spend((parts.length + 1) * STEPS_OF_PART);
     return parts.flatMap((part): CssPart[] => {
       const variable = functionIn(part, VARIABLE);
       if (variable !== undefined) return this.#standIn(variable.children, { variables, isFont });

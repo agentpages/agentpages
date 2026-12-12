@@ -4,7 +4,7 @@ import { Lines } from "./lines.js";
 import { type Attribute, isTag, type TagNode, type TextNode } from "./nodes.js";
 
 const MOST_LETTERS = 1_000_000;
-const MOST_TAGS = 20_000;
+const MOST_TAGS = 10_000;
 const MOST_DEPTH = 64;
 
 const MOST_TEXT = `${String(MOST_LETTERS)} letters`;

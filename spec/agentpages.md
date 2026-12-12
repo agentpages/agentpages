@@ -632,7 +632,7 @@ A deck is a page of a type whose collection `deck` is live under the model `deck
 
 Elements stand in the order in which CSS paints them. One that is pinned in an element that is not positioned stands where CSS measures it from. The rows of a `<chart>` follow its attributes, which are one line of JSON, and an empty line.
 
-A refusal names all faults at once, up to a hundred. A Store refuses as `limit` HTML of more than 1,000,000 letters, of more than 20,000 elements or of elements more than 64 deep, and may refuse any that takes more work than a person would write.
+A refusal names all faults at once, up to a hundred. A Store refuses as `limit` HTML of more than 1,000,000 letters, of more than 10,000 elements or of elements more than 64 deep, and may refuse any that takes more work than a person would write.
 
 ## 6. Types
 

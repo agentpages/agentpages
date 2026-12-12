@@ -9,19 +9,21 @@ const variables = many(60, (at) => `--v${String(at + 1)}:var(--v${String(at)}) v
 
 const LIMITS: readonly [what: string, html: string, limit: string][] = [
   ["elements in each other", inSlide("", "<div>".repeat(150_000)), "Elements are in each other more than 64 deep"],
-  ["many elements", inSlide("", "<p>x</p>".repeat(100_000)), "There are more than 20000 elements"],
+  ["many elements", inSlide("", "<p>x</p>".repeat(100_000)), "There are more than 10000 elements"],
   ["a million letters", inSlide("", "x".repeat(1_000_001)), "1000000 letters"],
   ["variables that double", `<style>:root{--v0:1px;${variables}}p{width:var(--v60)}</style><section><p>x</p></section>`, "A variable stands for more than 1000 values"],
+  ["rules for every element", inSlide("p{color:red}".repeat(30_000), "<p>x</p>".repeat(2000)), "This takes too long to read"],
+  ["variables on every element", inSlide(`p{${many(490, (at) => `--v${String(at)}:var(--v${String(at + 1)},1px);`)}width:var(--v0)}`, "<p>x</p>".repeat(9000)), "This takes too long to read"],
   ["brackets in each other", inSlide(`p{width:${"calc(".repeat(50_000)}`, "<p>x</p>"), "brackets"],
 ];
 
 /** HTML that asks for more work than it has letters. */
 const WORDY: readonly [what: string, html: string][] = [
   ["selectors that may fit deep elements", inSlide(`${many(4000, (at) => `${"div ".repeat(11)}.x${String(at)},`)}p{color:red}`, `${"<div>".repeat(50)}${'<p class="x1">x</p>'.repeat(2000)}`)],
-  ["siblings before siblings", inSlide("p~p~p~p~b{color:red}", `${"<p>x</p>".repeat(15_000)}<div><b>x</b></div><b>y</b>`)],
-  ["counting from the end", inSlide("p:nth-last-child(2n+1){color:red}", "<p>x</p>".repeat(15_000))],
+  ["siblings before siblings", inSlide("p~p~p~p~b{color:red}", `${"<p>x</p>".repeat(9_000)}<div><b>x</b></div><b>y</b>`)],
+  ["counting from the end", inSlide("p:nth-last-child(2n+1){color:red}", "<p>x</p>".repeat(9_000))],
   ["classes by the thousand", inSlide(many(20_000, (at) => `.c${String(at)}{color:red}`), `<p class="${many(20_000, (at) => `c${String(at)} `)}">x</p>`.repeat(2))],
-  ["a fault on every element", inSlide("", '<p onclick="x()">x</p>\n'.repeat(15_000))],
+  ["a fault on every element", inSlide("", '<p onclick="x()">x</p>\n'.repeat(9_000))],
 ];
 
 const SECONDS = 5;
