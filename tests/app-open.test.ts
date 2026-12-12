@@ -16,7 +16,7 @@ const DECK: SeededType = {
   typeId: "deck",
   title: "Deck",
   description: "Slides",
-  instructions: "Fill it.",
+  guides: { filling: "Fill it." },
   collections: { slides: { schema: { type: "object" } } },
   exports: { pptx: { title: "PowerPoint", mimeType: "application/pptx", extension: ".pptx" } },
   content: { html: "<p>deck", csp: { connectDomains: [] } },
@@ -55,7 +55,7 @@ test("[TYPES-4] a type that did not change is not published again", async () => 
 
 test.each([
   ["title", { title: "Slides" }],
-  ["instructions", { instructions: "Fill it well." }],
+  ["guides", { guides: { filling: "Fill it well." } }],
   ["collections", { collections: { slides: { schema: { type: "object", minProperties: 1 } } } }],
   ["content", { content: { html: "<p>new" } }],
 ] satisfies [string, Partial<SeededType>][])("[TYPES-10] a type whose %s changed gets a new version", async (_, changed) => {

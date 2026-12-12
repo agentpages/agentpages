@@ -26,6 +26,7 @@ import {
   times,
   type,
   TYPE_LIST,
+  TYPE_GUIDE,
   TYPE_PUBLISH,
   typed,
   typeId,
@@ -151,13 +152,14 @@ export const COMMON_CASES: Cases = {
       alice.fails(PUBLISH, having(page(1, 0), ["description", ofLength(1025)])),
       alice.fails(TYPE_PUBLISH, having(type(1, 0), ["typeId", ofLength(129)])),
       alice.fails(TYPE_PUBLISH, having(type(1, 0), ["typeId", String(1.5)])),
-      alice.fails(TYPE_PUBLISH, having(type(1, 0), ["instructions", ofLength(65_537)])),
+      alice.fails(TYPE_PUBLISH, having(type(1, 0), ["guides", { filling: ofLength(65_537) }])),
     ]);
     const longest = await alice.ok(PUBLISH, { ...page(1, 0), title: ofLength(255), description: ofLength(1024) });
-    const type128 = await alice.ok(TYPE_PUBLISH, { ...type(1, 0), typeId: ofLength(128), instructions: ofLength(65_536) });
+    const type128 = await alice.ok(TYPE_PUBLISH, { ...type(1, 0), typeId: ofLength(128), guides: { [ofLength(128)]: ofLength(65_536) } });
+    const { guides } = await alice.ok(TYPE_GUIDE, { typeId: ofLength(128), topics: [ofLength(128)] });
     return {
-      got: [broken, longest.title.length, longest.description, type128.typeId.length, type128.instructions.length],
-      want: [times(12, "InvalidParams"), 255, ofLength(1024), 128, 65_536],
+      got: [broken, longest.title.length, longest.description, type128.typeId.length, guides],
+      want: [times(12, "InvalidParams"), 255, ofLength(1024), 128, { [ofLength(128)]: ofLength(65_536) }],
     };
   },
 

@@ -49,6 +49,8 @@ const CORE = [
   "[TYPES-4] types_publish succeeds only from the current version, and a published version never changes",
   "[TYPES-5] only its owner publishes a version of a type, and every MCP principal reads it and publishes pages of it",
   "[TYPES-6] types_list orders by typeId, ascending by code point",
+  "[TYPES-16] [TYPES-18] types_guide returns the topics it names, of the current version of a type",
+  "[TYPES-17] the topics of a type are the keys of its guides, ascending by code point",
   "[TYPES-7] a typed page renders the html, csp and permissions of its type version",
   "[TYPES-8] pages_publish with a type or a type version that does not exist is not found",
   "[TYPES-10] a page moves to a newer type version only when a version of the page names it",

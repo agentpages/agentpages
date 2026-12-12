@@ -101,7 +101,7 @@ test("[COMMON-7] description and quote are at most 1024 characters", () => {
   expect(fieldBreaking(RULES.description)).toBeNull();
 });
 
-test("[COMMON-7] body and instructions are at most 65536 characters", () => {
+test("[COMMON-7] body and a text of guides are at most 65536 characters", () => {
   expect(patternBreaking(BODY_PATTERN, RULES.body)).toBeNull();
   expect(fieldBreaking(RULES.body)).toBeNull();
 });

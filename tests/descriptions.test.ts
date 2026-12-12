@@ -4,17 +4,12 @@ import {
   pageResourceUri,
   TOOL_DESCRIPTIONS,
   TOOLS,
-  UUID_PATTERN,
 } from "@agentpages/protocol";
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 import { TOOL_NAMES } from "./support/subjects.ts";
 
-const quoted = (text: string): string[] => [...text.matchAll(/`([^`]+)`/gu)].map((match) => match[1] ?? "");
-
 const CHANGING = TOOL_NAMES.filter((tool) => TOOLS[tool].mutates);
-const READING = TOOL_NAMES.filter((tool) => !TOOLS[tool].mutates);
-const PAGED = TOOL_NAMES.filter((tool) => tool.endsWith("_list") || tool === "pages_versions" || tool === "state_history");
 
 test.each(TOOL_NAMES)("[STORE-1] the description of %s says what the tool does, in one paragraph an agent can read", (tool) => {
   const description = TOOL_DESCRIPTIONS[tool];
@@ -24,33 +19,9 @@ test.each(TOOL_NAMES)("[STORE-1] the description of %s says what the tool does, 
   expect(Object.keys(TOOL_DESCRIPTIONS)).toStrictEqual(Object.keys(TOOLS));
 });
 
-test.each(CHANGING)("[REL-2] [COMMON-2] the description of %s says how to choose an opId and to repeat a failed call with the same one", (tool) => {
-  const description = TOOL_DESCRIPTIONS[tool];
-  const examples = quoted(description).filter((text) => text.length === 36);
-
-  expect(description).toContain("Choose a new `opId` for every new change.");
-  expect(description).toContain("repeat it with the same `opId` and the same input");
-  expect(description).toContain("Never send an `opId` again with different input.");
-  expect(description).toMatch(/UUIDs? that you choose, written in lowercase/u);
-  expect(examples.every((example) => UUID_PATTERN.test(example))).toBe(true);
-  expect(examples).toHaveLength(Number(description.includes("`pageId` and `opId` are UUIDs")));
-});
-
-test("[STORE-5] only the description of a tool that changes something speaks of an opId", () => {
-  expect(READING.filter((tool) => TOOL_DESCRIPTIONS[tool].includes("opId"))).toStrictEqual([]);
+test("[STORE-5] [STORE-8] no tool says of its opId or its cursor what holds for every tool", () => {
+  expect(TOOL_NAMES.filter((tool) => /opId|[cC]ursor|retryable|UUID/u.test(TOOL_DESCRIPTIONS[tool]))).toStrictEqual([]);
   expect(CHANGING).toHaveLength(10);
-});
-
-test.each(PAGED)("[COMMON-4] the description of %s says how to page", (tool) => {
-  expect(TOOL_DESCRIPTIONS[tool]).toContain("`limit` is 1 to 100. When the result has a `nextCursor`, send it back unchanged as `cursor`");
-});
-
-test("[COMMON-4] a tool that does not page says nothing of a cursor", () => {
-  const others = TOOL_NAMES.filter((tool) => !PAGED.includes(tool));
-
-  expect(others.filter((tool) => TOOL_DESCRIPTIONS[tool].includes("Cursor"))).toStrictEqual([]);
-  expect(PAGED).toStrictEqual(["pages_list", "pages_versions", "state_list", "state_history", "files_list", "comments_list", "types_list"]);
-  expect(TOOL_DESCRIPTIONS.state_commits).toContain("`limit` is 1 to 100.");
 });
 
 test("[TOOLS-2] the description of every state tool tells the agent to use the page scope", () => {
@@ -62,19 +33,20 @@ test("[TOOLS-2] the description of every state tool tells the agent to use the p
 
 test("[PAGES-9] the description of pages_publish states the content security policy and how to allow an origin", () => {
   const description = TOOL_DESCRIPTIONS.pages_publish;
-  const csp: unknown = JSON.parse(`{${String(description.split("as in `")[1]?.split("`")[0])}}`);
+  const csp: unknown = JSON.parse(String(description.split("as in `")[1]?.split("`")[0]));
 
   expect(description).toContain("content security policy that blocks the network");
-  expect(description).toContain("name its origin in `content.csp.resourceDomains`");
+  expect(description).toContain("name it in `content.csp.resourceDomains`");
   expect(description).toContain("`content.csp.connectDomains`");
-  expect(csp).toStrictEqual({ csp: { resourceDomains: ["https://cdn.jsdelivr.net"] } });
+  expect(csp).toStrictEqual({ resourceDomains: ["https://cdn.jsdelivr.net"] });
   expect(description).toContain("`baseVersion: 0`");
 });
 
-test("[TYPES-3] the descriptions steer an agent to types_list before types_get", () => {
-  expect(TOOL_DESCRIPTIONS.types_get).toContain("call `types_list` instead");
+test("[TYPES-3] [TYPES-16] the descriptions steer an agent to types_list and types_guide, not to types_get", () => {
+  expect(TOOL_DESCRIPTIONS.types_get).toContain("call `types_list` and `types_guide` instead");
+  expect(TOOL_DESCRIPTIONS.types_list).toContain("`topics` names what `types_guide` teaches");
   expect(TOOL_DESCRIPTIONS.types_list).toContain("Call this before `pages_publish`");
-  expect(TOOL_DESCRIPTIONS.pages_publish).toContain("a type from `types_list`");
+  expect(TOOL_DESCRIPTIONS.pages_publish).toContain("another type from `types_list`");
   expect(TOOL_DESCRIPTIONS.state_commit).toContain("which `types_list` gives");
 });
 

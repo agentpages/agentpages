@@ -33,13 +33,13 @@ Because the Store is the single owner of data, a write through a view is visible
 
 ### 2.1 Common rules
 
-- Ids (`collection`, document `id`, file `id`, `typeId`, an export `format`, `requestId`, and every id the Store chooses) match `^[A-Za-z0-9_-]{1,128}$`. `[COMMON-1]`
+- Ids (`collection`, document `id`, file `id`, `typeId`, a `topic`, an export `format`, `requestId`, and every id the Store chooses) match `^[A-Za-z0-9_-]{1,128}$`. `[COMMON-1]`
 - A `pageId` and an `opId` are UUIDs chosen by the caller, written in lowercase as `8-4-4-4-12` hexadecimal digits. `[COMMON-2]`
 - Timestamps are real UTC dates and times, written as `YYYY-MM-DDTHH:mm:ss.sssZ`. `[COMMON-3]`
 - Every `limit` is 1 to 100 and defaults to 100. A method that takes `cursor?` returns `nextCursor` exactly when more items exist. A `cursor` is opaque: the caller sends back a `nextCursor` unchanged, with the same other parameters. A cursor is printable ASCII. `[COMMON-4]`
 - A request is checked in this order, and the first check that fails decides the error: it is well formed (`InvalidParams`); the page or type it names exists, unless the request creates it (`NotFound`); the caller has access (`Forbidden`); the viewer is signed in where that is required (`Unauthenticated`); it is within the limits (`LimitExceeded`). An `InvalidParams` that depends on what the Store holds is decided after the limits and before `Conflict`. A limit that depends on what the Store holds is decided after that `InvalidParams` and before `Conflict`. `[COMMON-5]`
 - Every number in a request, a result or an advertised capability is an integer from 0 to 2^53 − 1. `[COMMON-6]`
-- `title`, `name` and `mimeType` are 1 to 255 characters. `description` and `quote` are at most 1024. `body` and `instructions` are at most 65536. A character is a Unicode code point. `[COMMON-7]`
+- `title`, `name` and `mimeType` are 1 to 255 characters. `description` and `quote` are at most 1024. `body` and a text of `guides` are at most 65536. A character is a Unicode code point. `[COMMON-7]`
 - Base64 uses the standard alphabet with padding (RFC 4648, section 4), in canonical form: unused bits are zero. `[COMMON-8]`
 - A value that breaks a rule of this section returns `InvalidParams`. `[COMMON-9]`
 
@@ -286,6 +286,7 @@ interface ErrorData {
   opIndex?: number;
   code?: string;
   current?: string;
+  topic?: string;
 }
 ```
 
@@ -305,6 +306,7 @@ interface ErrorData {
 - `retryable` MUST equal the table. `[ERR-2]`
 - `message` says what was wrong in words a developer or an agent can act on. `opIndex` is the position of the failing op in a commit. `[ERR-3]`
 - `code` names the rule a request broke, where a section of this spec names its rules, and `current` is what is there now, where that helps to decide again. `[ERR-4]`
+- `topic` names the guide of the page's type that teaches the rule `code` names (section 6). `[ERR-5]`
 
 ## 5. Store
 
@@ -317,6 +319,7 @@ The Store is an MCP server. MCP is the only agent interface.
 - Every tool that changes anything takes an `opId`. `[STORE-5]`
 - A transport refuses a request body larger than `maxRequestBytes` with HTTP 413, before the Store and outside the order of section 2.1. `[STORE-6]`
 - `maxRequestBytes` is at least `maxHtmlBytes`, and at least the base64 length of a file of `maxFileBytes` bytes and of an update of `maxUpdateBytes` bytes. `[STORE-7]`
+- What holds for every tool is said once, in the `instructions` of MCP's `initialize` result: how to choose a `pageId` and an `opId`, how to repeat a call, and how to read on from a `nextCursor`. `[STORE-8]`
 
 ### 5.1 Access
 
@@ -602,7 +605,7 @@ interface TypeInfo {
   version: number;
   title: string;
   description: string;
-  instructions: string;
+  topics: string[];
   collections: Record<string, { schema: JsonSchema } | { live: string }>;
   exports: Record<string, { title: string; mimeType: string; extension: string }>;
   updatedAt: string;
@@ -615,13 +618,14 @@ interface TypeContent {
 }
 ```
 
-`instructions` tells an agent how to fill a page of this type. `schema` is a JSON Schema (2020-12) for the `data` of documents in that collection. `live` makes it live under the model it names (section 4.2), which says what its documents hold in place of a schema. `exports` lists the file formats the type's page can produce, such as a deck as `pptx`.
+`guides` teach an agent to fill a page of this type, each text one topic, so that an agent loads only what its task needs. `topics` names them. `schema` is a JSON Schema (2020-12) for the `data` of documents in that collection. `live` makes it live under the model it names (section 4.2), which says what its documents hold in place of a schema. `exports` lists the file formats the type's page can produce, such as a deck as `pptx`.
 
 | Id | Tool | Input | Output |
 |---|---|---|---|
-| `[TYPES-1]` | `types_publish` | `{ opId, typeId, baseVersion, title, description, instructions, collections, exports, content: TypeContent }` | `TypeInfo` |
-| `[TYPES-2]` | `types_get` | `{ typeId, version? }` | `TypeInfo & { content: TypeContent }` |
+| `[TYPES-1]` | `types_publish` | `{ opId, typeId, baseVersion, title, description, guides: Record<string, string>, collections, exports, content: TypeContent }` | `TypeInfo` |
+| `[TYPES-2]` | `types_get` | `{ typeId, version? }` | `TypeInfo & { guides: Record<string, string>, content: TypeContent }` |
 | `[TYPES-3]` | `types_list` | `{ cursor?, limit? }` | `{ types: TypeInfo[], nextCursor?: string }` |
+| `[TYPES-16]` | `types_guide` | `{ typeId, topics: string[] }` | `{ guides: Record<string, string> }` |
 
 - `types_publish` follows the `baseVersion` rule of `pages_publish`, and a published type version never changes. `[TYPES-4]`
 - Only a type's owner can publish a new version of it. Any MCP principal can read a type and publish pages of it. `[TYPES-5]`
@@ -636,6 +640,9 @@ interface TypeContent {
 - A key of `exports` is an id, as in section 2.1, other than `pdf`. Any other key returns `InvalidParams`. `[TYPES-13]`
 - A `schema` that is not valid JSON Schema 2020-12, or that refers to anything outside itself, returns `InvalidParams`. `[TYPES-14]`
 - A `schema` larger than `maxSchemaBytes`, as UTF-8 JSON without whitespace, returns `LimitExceeded`. `[TYPES-15]`
+- A key of `guides` is a topic. `topics` are the keys, ascending by code point. `[TYPES-17]`
+- `types_guide` returns the guides of the current version of a type that `topics` names. A topic the type does not have returns `NotFound`, whose `message` names those it has. `[TYPES-18]`
+- A refusal of a tool that has a `code`, on a page of a type, has as `topic` the first topic whose guide, in the current version of the type, holds the `code` in backquotes. When none does, it has no `topic`. `[TYPES-19]`
 
 ### 6.1 The prose model
 
@@ -677,7 +684,7 @@ A client must be able to assume that the network fails, that requests arrive twi
 
 ### 7.3 Timeouts and retries
 
-These rules bind a view. An agent's tool descriptions tell it to repeat a failed call with the same `opId`.
+These rules bind a view. An agent is told to repeat a failed call with the same `opId` (STORE-8).
 
 - A view gives up on a request after `requestTimeoutMs` and treats it as a retryable failure with an unknown outcome. `[REL-9]`
 - A view retries only a timeout or an error with `retryable: true`, and always with the same `opId`. `[REL-10]`

@@ -193,7 +193,7 @@ export const declaring = (typeId: string, opNumber: number): Record<string, unkn
   baseVersion: 0,
   title: "Type",
   description: "",
-  instructions: "",
+  guides: {},
   collections: {},
   exports: {},
   content: { html: HTML },

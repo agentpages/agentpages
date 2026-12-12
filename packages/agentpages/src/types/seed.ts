@@ -29,7 +29,7 @@ const currentOf = async (store: Store, typeId: string): Promise<TypesGetResult |
 
 const isPublished = (type: SeededType, current: TypesGetResult | undefined): boolean => {
   if (current === undefined) return false;
-  const { version: _version, updatedAt: _updatedAt, ...published } = current;
+  const { version: _version, updatedAt: _updatedAt, topics: _topics, ...published } = current;
   return isDeepStrictEqual(published, type);
 };
 

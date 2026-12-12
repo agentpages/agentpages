@@ -12,7 +12,7 @@ export const NAME_PATTERN: RegExp = /^[\s\S]{1,255}$/u;
 /** `description` and `quote`: at most 1024 characters. */
 export const DESCRIPTION_PATTERN: RegExp = /^[\s\S]{0,1024}$/u;
 
-/** `body` and `instructions`: at most 65536 characters. */
+/** `body` and a text of `guides`: at most 65536 characters. */
 export const BODY_PATTERN: RegExp = /^[\s\S]{0,65536}$/u;
 
 /** Words to look for: at least one letter that is not a space. */

@@ -47,6 +47,7 @@ export const TOOLS: { readonly [T in ToolName]: ToolInfo<T> } = {
   types_publish: { requires: [], mutates: true },
   types_get: { requires: [], mutates: false },
   types_list: { requires: [], mutates: false },
+  types_guide: { requires: [], mutates: false },
   doc_edit: { requires: ["state"], model: PROSE, mutates: true },
   doc_read: { requires: ["state"], model: PROSE, mutates: false },
 };

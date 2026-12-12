@@ -7,10 +7,10 @@ The document type of the [agentpages protocol](../../spec/agentpages.md), and it
 ```ts
 import { docType } from "@agentpages/doc";
 
-const { typeId, title, description, instructions, collections, exports, content } = docType(html);
+const { typeId, title, description, guides, collections, exports, content } = docType(html);
 ```
 
-`docType(html)` is the input of `types_publish` without its `opId` and `baseVersion`. A page of the type has one live collection, `body`, under the model of [@agentpages/prose](../prose/README.md). Its one document, `main`, is the text of the page.
+`docType(html)` is the input of `types_publish` without its `opId` and `baseVersion`. A page of the type has one live collection, `body`, under the model of [@agentpages/prose](../prose/README.md). Its one document, `main`, is the text of the page. [guides](src/type/guides) holds what `types_guide` teaches an agent of documents, a file for each topic. A topic that names a refusal's `code` in backquotes is the `topic` of that refusal.
 
 ## The session
 

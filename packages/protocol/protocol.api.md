@@ -372,6 +372,7 @@ export interface ErrorData {
     retryable: boolean;
     // (undocumented)
     retryAfterMs?: number;
+    topic?: string;
 }
 
 // @public (undocumented)
@@ -1756,6 +1757,9 @@ export interface TypeContent {
     permissions?: McpUiPermissions;
 }
 
+// @public
+export type TypeGuides = Record<string, string>;
+
 // @public (undocumented)
 export interface TypeInfo {
     // (undocumented)
@@ -1773,9 +1777,8 @@ export interface TypeInfo {
         extension: string;
     }>;
     // (undocumented)
-    instructions: string;
-    // (undocumented)
     title: string;
+    topics: string[];
     // (undocumented)
     typeId: string;
     // (undocumented)
@@ -1797,8 +1800,23 @@ export interface TypesGetParams {
 
 // @public (undocumented)
 export type TypesGetResult = TypeInfo & {
+    guides: TypeGuides;
     content: TypeContent;
 };
+
+// @public (undocumented)
+export interface TypesGuideParams {
+    // (undocumented)
+    topics: string[];
+    // (undocumented)
+    typeId: string;
+}
+
+// @public (undocumented)
+export interface TypesGuideResult {
+    // (undocumented)
+    guides: TypeGuides;
+}
 
 // @public (undocumented)
 export interface TypesListResult {
@@ -1821,7 +1839,7 @@ export interface TypesPublishParams {
     // (undocumented)
     exports: TypeInfo["exports"];
     // (undocumented)
-    instructions: string;
+    guides: TypeGuides;
     // (undocumented)
     opId: string;
     // (undocumented)
@@ -1836,6 +1854,11 @@ export interface TypesTools {
     types_get: {
         params: TypesGetParams;
         result: TypesGetResult;
+    };
+    // (undocumented)
+    types_guide: {
+        params: TypesGuideParams;
+        result: TypesGuideResult;
     };
     // (undocumented)
     types_list: {

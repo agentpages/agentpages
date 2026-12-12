@@ -19,7 +19,7 @@ const STATED = {
   nameFrom: numberIn(/`mimeType` are (\d+) to \d+ characters/u),
   nameTo: numberIn(/`mimeType` are \d+ to (\d+) characters/u),
   descriptionTo: numberIn(/`quote` are at most (\d+)\./u),
-  bodyTo: numberIn(/`instructions` are at most (\d+)\./u),
+  bodyTo: numberIn(/`guides` are at most (\d+)\./u),
   reservedFormat: textIn(/A key of `exports` is an id, as in section 2\.1, other than `(\w+)`/u),
 };
 

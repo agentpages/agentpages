@@ -18,7 +18,7 @@ import type { ExchangeSchemas, Schema } from "../common/validate.js";
 import { htmlEntries } from "../pages/schemas.js";
 import { PDF_FORMAT } from "./constants.js";
 import type { TypesTools } from "./tools.js";
-import type { TypeContent, TypeInfo } from "./types.js";
+import type { TypeContent, TypeGuides, TypeInfo } from "./types.js";
 
 type Collection = TypeInfo["collections"][string];
 
@@ -32,7 +32,6 @@ const describedEntries = {
   typeId: IdSchema,
   title: NameSchema,
   description: DescriptionSchema,
-  instructions: BodySchema,
   collections: mapOf({
     key: IdSchema,
     value: v.lazy((input) => (isLive(input) ? LiveSchema : DataSchema)),
@@ -43,7 +42,9 @@ const describedEntries = {
   }),
 };
 
-export const TypeInfoRaw: Raw<TypeInfo> = v.object({ ...describedEntries, version: CountSchema, updatedAt: TimestampSchema });
+const GuidesSchema: Raw<TypeGuides> = mapOf({ key: IdSchema, value: BodySchema });
+
+export const TypeInfoRaw: Raw<TypeInfo> = v.object({ ...describedEntries, topics: v.array(IdSchema), version: CountSchema, updatedAt: TimestampSchema });
 
 export const TypeInfoSchema: Schema<TypeInfo> = sealed(TypeInfoRaw);
 
@@ -54,20 +55,23 @@ export const TYPES_TOOL_PARAMS: { readonly [T in keyof TypesTools]: Raw<TypesToo
     ...describedEntries,
     opId: UuidSchema,
     baseVersion: CountSchema,
+    guides: GuidesSchema,
     content: TypeContentSchema,
   }),
   types_get: v.object({ typeId: IdSchema, version: v.exactOptional(CountSchema) }),
   types_list: PagingSchema,
+  types_guide: v.object({ typeId: IdSchema, topics: v.array(IdSchema) }),
 };
 
 export const TYPES_TOOL_SCHEMAS: ExchangeSchemas<TypesTools> = {
   types_publish: exchange(TYPES_TOOL_PARAMS.types_publish, TypeInfoRaw),
   types_get: exchange(
     TYPES_TOOL_PARAMS.types_get,
-    v.intersect([TypeInfoRaw, v.object({ content: TypeContentSchema })]),
+    v.intersect([TypeInfoRaw, v.object({ guides: GuidesSchema, content: TypeContentSchema })]),
   ),
   types_list: exchange(
     TYPES_TOOL_PARAMS.types_list,
     v.object({ types: v.array(TypeInfoRaw), nextCursor: v.exactOptional(v.string()) }),
   ),
+  types_guide: exchange(TYPES_TOOL_PARAMS.types_guide, v.object({ guides: GuidesSchema })),
 };

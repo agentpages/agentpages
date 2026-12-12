@@ -16,6 +16,7 @@ import {
   TOOL_SCHEMAS,
   type TypeInfo,
   type TypesGetResult,
+  type TypesGuideResult,
   type TypesListResult,
   type TypesPublishParams,
 } from "@agentpages/protocol";
@@ -47,6 +48,7 @@ export const VERSIONS: Tool<PagesVersionsResult> = tool("pages_versions", TOOL_S
 export const SET_ACCESS: Tool<PageInfo> = tool("pages_set_access", TOOL_SCHEMAS.pages_set_access);
 export const DELETE: Tool<Empty> = tool("pages_delete", TOOL_SCHEMAS.pages_delete);
 export const TYPE_PUBLISH: Tool<TypeInfo> = tool("types_publish", TOOL_SCHEMAS.types_publish);
+export const TYPE_GUIDE: Tool<TypesGuideResult> = tool("types_guide", TOOL_SCHEMAS.types_guide);
 export const TYPE_GET: Tool<TypesGetResult> = tool("types_get", TOOL_SCHEMAS.types_get);
 export const TYPE_LIST: Tool<TypesListResult> = tool("types_list", TOOL_SCHEMAS.types_list);
 
@@ -186,7 +188,7 @@ export const type = (n: number, baseVersion: number): TypesPublishParams => ({
   baseVersion,
   title: text(n),
   description: text(n),
-  instructions: text(n),
+  guides: { filling: text(n) },
   collections: {},
   exports: {},
   content: { html: markup(n) },

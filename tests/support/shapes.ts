@@ -22,7 +22,9 @@ const FIELD_RULES: Record<string, RuleName> = {
   description: "description",
   quote: "description",
   body: "body",
-  instructions: "body",
+  guides: "body",
+  topic: "id",
+  topics: "id",
   blob: "base64",
   update: "base64",
   state: "base64",
@@ -42,7 +44,7 @@ const UNRULED = new Set(["DocView.id"]);
 const CLOSED = new Set(["DocTarget", "DocContent", "DocOp", "DocView"]);
 
 /** The keys of these maps are ids. A key of `exports` is also not `pdf`. */
-const KEY_RULES: Record<string, RuleName> = { collections: "id", exports: "exportFormat" };
+const KEY_RULES: Record<string, RuleName> = { collections: "id", guides: "id", exports: "exportFormat" };
 
 /** Sections 5.4 and 5.5: a thread has at least one entry, a render at most so many diagnostics. */
 const LIST_BOUNDS: Record<string, Bounds> = {
@@ -98,6 +100,7 @@ export const declaredNames: string[] = [...declarations.keys()];
 function ruled(shape: Shape, rule: RuleName | undefined): Shape {
   if (rule === undefined) return shape;
   if (shape.options !== undefined) return union(shape.options.map((option) => ruled(option, rule)));
+  if (shape.item !== undefined) return (shape.kind === "record" ? record : array)(ruled(shape.item, rule));
   return shape.kind === RULES[rule].base ? format(rule) : shape;
 }
 
@@ -111,11 +114,10 @@ const fieldOf = (member: TSSignature, parent: string): Field[] => {
   if (member.type !== "TSPropertySignature" || member.key.type !== "Identifier") return [];
   if (member.typeAnnotation === null) throw new Error("A field without a type.");
   const { name } = member.key;
-  const declared = shapeOf(member.typeAnnotation.typeAnnotation, name);
-  const shape = bounded(keyed(declared, KEY_RULES[name]), LIST_BOUNDS[name]);
   const path = `${parent}.${name}`;
   const rule = UNRULED.has(path) ? undefined : (FIELD_RULES[path] ?? FIELD_RULES[name]);
-  return [{ name, optional: member.optional, shape: ruled(shape, rule) }];
+  const declared = ruled(shapeOf(member.typeAnnotation.typeAnnotation, name), rule);
+  return [{ name, optional: member.optional, shape: bounded(keyed(declared, KEY_RULES[name]), LIST_BOUNDS[name]) }];
 };
 
 const objectOf = (members: TSSignature[], parent: string): Shape =>

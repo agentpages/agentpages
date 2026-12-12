@@ -70,7 +70,9 @@ const publish = async (context: Publishing, tx: Tx): Promise<Outcome<TypeInfo>> 
   const declared = await declaredBy(context, tx);
   const refused = refusal(context, declared);
   if (refused !== undefined) return refused;
-  const published = { ...params, version: params.baseVersion + 1, updatedAt: at };
+  const topics = Object.keys(params.guides);
+  topics.sort();
+  const published = { ...params, topics, version: params.baseVersion + 1, updatedAt: at };
   const info = parsed(TypeInfoSchema, published);
   tx.put(typeVersionKey({ typeId: info.typeId, typeVersion: info.version }), published);
   tx.put(declaredKey(info.typeId), { ...info, collections: { ...declared, ...info.collections } });

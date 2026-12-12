@@ -2,17 +2,13 @@ import type { JsonObject } from "@agentpages/protocol";
 import type { Client } from "@modelcontextprotocol/client";
 import { expect, test } from "vitest";
 import { agentOf, called, started, type Server } from "./support/app.ts";
-import { type Call, DOC_TYPE, docEdit, docRead, NEW_DOCUMENT, writing } from "./support/documents.ts";
+import { type Call, DOC_TYPE, docEdit, docRead, NEW_DOCUMENT, textIn, writing } from "./support/documents.ts";
 import { isObject } from "./support/json.ts";
 import { ALICE, HTML, inTurn, op, PAGE, world } from "./support/store.ts";
 
 const START = "We ship on **Friday** if the checks pass.\n\n## Risks\n\n- Servers\n    - The old one\n\n::pending[Next: what to do]";
 
-const said = async (server: Server, call: Call): Promise<string> => {
-  const answer = await called(server, call);
-  if (!isObject(answer) || typeof answer.text !== "string") throw new Error(`It has no text: ${JSON.stringify(answer)}`);
-  return answer.text;
-};
+const said = async (server: Server, call: Call): Promise<string> => textIn(await called(server, call));
 
 const markdownOf = async (server: Server): Promise<string> =>
   (await said(server, docRead({ kind: "document" }))).split("\n").filter((line) => !line.startsWith("@")).join("\n");
@@ -212,7 +208,7 @@ const stepsIn = (instructions = ""): string[] => instructions.split("\n").filter
 /** What an agent that does as it is told sends: the JSON of a step. */
 const toldIn = (step = "", field = ""): unknown => JSON.parse(new RegExp(`\`${field}: (.+?)\``, "u").exec(step)?.[1] ?? "null");
 
-const textIn = async (agent: Client, [name, input]: Call): Promise<Record<string, unknown>> => {
+const resultIn = async (agent: Client, [name, input]: Call): Promise<Record<string, unknown>> => {
   const { isError, structuredContent } = await agent.callTool({ name, arguments: input });
   if (isError === true || !isObject(structuredContent)) throw new Error(JSON.stringify(structuredContent));
   return structuredContent;
@@ -229,19 +225,10 @@ test("[PROSE-1] [PROSE-2] an agent that does just what the instructions of the s
   const server = await started({ types: [DOC_TYPE] });
   const agent = await agentOf(server);
   const [publish, write, give] = stepsIn(agent.getInstructions());
-  const page = await textIn(agent, ["pages_publish", { opId: op(1), pageId: PAGE, title: "Plan", baseVersion: toldIn(publish, "baseVersion"), content: toldIn(publish, "content") }]);
-  const made = await textIn(agent, ["doc_edit", { opId: op(2), pageId: PAGE, ops: toldIn(write, "ops") }]);
+  const page = await resultIn(agent, ["pages_publish", { opId: op(1), pageId: PAGE, title: "Plan", baseVersion: toldIn(publish, "baseVersion"), content: toldIn(publish, "content") }]);
+  const made = await resultIn(agent, ["doc_edit", { opId: op(2), pageId: PAGE, ops: toldIn(write, "ops") }]);
 
   expect([page.url, give]).toStrictEqual([expect.stringMatching(/^http/u), "3. Give the person the `url`."]);
   expect(made).toMatchObject({ revision: 1, text: expect.stringMatching(/^@\w+ [0-9a-f]{8} …$/u) as unknown, notices: [] });
 });
 
-test("[PROSE-1] the instructions and the text of the tools of documents are short", async () => {
-  const agent = await agentOf(await started());
-  const { tools } = await agent.listTools();
-  const bytes = Object.fromEntries(tools.filter(({ name }) => name.startsWith("doc_")).map((tool) => [tool.name, JSON.stringify(tool).length]));
-
-  expect(agent.getInstructions()?.length).toBeLessThan(1100);
-  expect(Number(bytes.doc_edit)).toBeLessThan(6500);
-  expect(Number(bytes.doc_read)).toBeLessThan(1700);
-});

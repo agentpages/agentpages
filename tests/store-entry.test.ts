@@ -12,7 +12,7 @@ const PAGE_TOOLS = ["pages_publish", "pages_get", "pages_list", "pages_versions"
 const STATE_TOOLS = ["state_get", "state_list", "state_commit", "state_commits", "state_history"];
 const FILE_TOOLS = ["files_put", "files_get", "files_list", "files_delete"];
 const COMMENT_TOOLS = ["comments_list", "comments_reply", "comments_resolve"];
-const TYPE_TOOLS = ["types_publish", "types_get", "types_list"];
+const TYPE_TOOLS = ["types_publish", "types_get", "types_list", "types_guide"];
 
 test("[EXT-1] the Store exposes the limits and features it was given, under the version of the protocol", () => {
   const { state, identity, ...withoutSome } = ADVERTISED;
@@ -25,7 +25,7 @@ test("[EXT-1] the Store exposes the limits and features it was given, under the 
 test("[EXT-5] each Store keeps to the limits it chose", async () => {
   const strict = world({ config: { capability: { limits: { ...limits, maxHtmlBytes: 33, maxSchemaBytes: 17 } } } });
   const schema = { description: "abcd" };
-  const declared = { ...publishing({ page: 1, baseVersion: 0, op: 2 }), typeId: "deck", description: "", instructions: "", exports: {}, content: { html: "" } };
+  const declared = { ...publishing({ page: 1, baseVersion: 0, op: 2 }), typeId: "deck", description: "", guides: {}, exports: {}, content: { html: "" } };
   const requests: [string, unknown][] = [published(0), ["types_publish", { ...declared, collections: { tasks: { schema } } }]];
   const answers = await Promise.all([...requests.map((request) => call(strict, request)), ...requests.map((request) => call(world(), request))]);
 
@@ -40,7 +40,7 @@ test("[EXT-5] each Store keeps to the limits it chose", async () => {
 
 test("[PAGES-17] a typed page has no html of its own to measure", async () => {
   const tiny = world({ config: { capability: { limits: { ...limits, maxHtmlBytes: 5 } } } });
-  const declared = { opId: op(1), typeId: "deck", baseVersion: 0, title: "Deck", description: "", instructions: "", collections: {}, exports: {}, content: { html: "<p>" } };
+  const declared = { opId: op(1), typeId: "deck", baseVersion: 0, title: "Deck", description: "", guides: {}, collections: {}, exports: {}, content: { html: "<p>" } };
   const typed = { ...publishing({ page: 1, baseVersion: 0, op: 2 }), content: { kind: "type", typeId: "deck", typeVersion: 1 } };
   const answers = [await call(tiny, ["types_publish", declared]), await call(tiny, ["pages_publish", typed]), await call(tiny, published(0))];
 
@@ -212,8 +212,8 @@ test("[REL-29] an opId belongs to its caller: another caller's request with it i
   const target = world();
   const asTeam = (subject: string, input: unknown): Promise<Answer> =>
     target.call({ tool: "types_publish", input, principal: { kind: "agent", subject } });
-  const first = await asTeam("team", { opId: op(1), typeId: "deck", baseVersion: 0, title: "Deck", description: "", instructions: "", collections: {}, exports: {}, content: { html: "" } });
-  const other = await asTeam("team/alice", { opId: op(1), typeId: "deck", baseVersion: 0, title: "Deck", description: "", instructions: "", collections: {}, exports: {}, content: { html: "" } });
+  const first = await asTeam("team", { opId: op(1), typeId: "deck", baseVersion: 0, title: "Deck", description: "", guides: {}, collections: {}, exports: {}, content: { html: "" } });
+  const other = await asTeam("team/alice", { opId: op(1), typeId: "deck", baseVersion: 0, title: "Deck", description: "", guides: {}, collections: {}, exports: {}, content: { html: "" } });
 
   expect([first.kind, errorOf(other)]).toStrictEqual(["result", "Forbidden"]);
 });
