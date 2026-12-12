@@ -29,7 +29,7 @@ const wordsIn = (letters: readonly string[]): string[][] =>
   }, []);
 
 /** How many of two lists are the same at their start. */
-export const sharedIn = <T>([one, other]: [readonly T[], readonly T[]], isSame: (one: T, other: T | undefined) => boolean): number => {
+const sharedIn = <T>([one, other]: [readonly T[], readonly T[]], isSame: (one: T, other: T | undefined) => boolean): number => {
   const end = one.findIndex((each, at) => !isSame(each, other[at]));
   return end === -1 ? one.length : end;
 };

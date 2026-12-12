@@ -2,7 +2,7 @@ import * as Y from "yjs";
 import { textOf } from "./fold.js";
 
 /** What a transaction did to a document, known until it ends: then Yjs forgets what it removed, and joins what it brought to what was there. */
-export interface Touched {
+export interface MergeEffect {
   /** What it brought, in the order of its writers, gone again or not. */
   brought: Y.Item[];
   /** What it removed of what was there. */
@@ -37,13 +37,13 @@ const markerOf = (text: Y.Text, { parent, content }: Y.Item): Y.Map<unknown>[] =
 };
 
 /** The markers that some items are, or are attributes of, but for those that went. What Yjs brings to a marker that was gone is gone too. */
-const markersOf = (text: Y.Text, { brought, removed }: Omit<Touched, "markers">): Set<Y.Map<unknown>> => {
+const markersOf = (text: Y.Text, { brought, removed }: Omit<MergeEffect, "markers">): Set<Y.Map<unknown>> => {
   const gone = new Set(removed.map(({ content }) => (content instanceof Y.ContentType ? content.type : null)));
   const touched = [...brought.filter(({ deleted }) => !deleted), ...removed];
   return new Set(touched.flatMap((item) => markerOf(text, item)).filter((marker) => !gone.has(marker)));
 };
 
-export const touchedBy = (transaction: Y.Transaction): Touched => {
+export const touchedBy = (transaction: Y.Transaction): MergeEffect => {
   const items = { brought: broughtBy(transaction), removed: removedBy(transaction) };
   return { ...items, markers: markersOf(textOf(transaction.doc), items) };
 };

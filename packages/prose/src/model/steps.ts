@@ -114,12 +114,17 @@ const hunksAround = (kept: readonly [number, number][], [was, now]: [readonly To
   });
 };
 
-/** The blocks that a step touched, before it and after it, and how many blocks come before them. */
-const touchedBy = ({ was, now }: Stepped, [{ start, ...end }, ranges]: [Difference, readonly Range[]]): { first: number; blocks: [Blocks, Blocks] } => {
-  const first = blockAt(was, Math.min(start, ...ranges.map((range) => range.was[0])));
+/** The smallest range that holds two. */
+const around = (one: Range, other: Range): Range => ({
+  was: [Math.min(one.was[0], other.was[0]), Math.max(one.was[1], other.was[1])],
+  now: [Math.min(one.now[0], other.now[0]), Math.max(one.now[1], other.now[1])],
+});
+
+/** The blocks that a range touches, before a step and after it, and how many blocks come before them. */
+const touchedIn = ({ was, now }: Stepped, range: Range): { first: number; blocks: [Blocks, Blocks] } => {
+  const first = blockAt(was, range.was[0]);
   const pos = was.children.slice(0, first).reduce((at, { nodeSize }) => at + nodeSize, 0);
-  const [wasEnd, nowEnd] = [Math.max(end.was, ...ranges.map((range) => range.was[1])), Math.max(end.now, ...ranges.map((range) => range.now[1]))];
-  return { first, blocks: [{ nodes: was.children.slice(first, blockAfter(was, wasEnd)), pos }, { nodes: now.children.slice(first, blockAfter(now, nowEnd)), pos }] };
+  return { first, blocks: [{ nodes: was.children.slice(first, blockAfter(was, range.was[1])), pos }, { nodes: now.children.slice(first, blockAfter(now, range.now[1])), pos }] };
 };
 
 /**
@@ -129,7 +134,8 @@ const touchedBy = ({ was, now }: Stepped, [{ start, ...end }, ranges]: [Differen
 export const stepWritten = (text: Y.Text, [step, writing]: [Stepped, Writing]): void => {
   const [difference, ranges] = [differenceOf(step.was.content, step.now.content), rangesOf(step.map)];
   if (difference === null) return;
-  const { first, blocks } = touchedBy(step, [difference, ranges]);
+  const { start, was, now } = difference;
+  const { first, blocks } = touchedIn(step, ranges.reduce(around, { was: [start, was], now: [start, now] }));
   const tokens: [Token[], Token[]] = [tokensOf(blocks[0].nodes), tokensOf(blocks[1].nodes)];
   const hunks = hunksAround(keptOf(staysOf(ranges, blocks), tokens), tokens).map(trimmed(tokens, isSame));
   allWritten(text, [hunksWritten(text, { at: startOf(step.was.children.slice(0, first)), was: tokens[0], now: tokens[1], hunks }), writing]);

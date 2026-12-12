@@ -23,7 +23,7 @@ export const folded = (parts: readonly Uint8Array[]): Y.Doc => {
 };
 
 /** Refuses a Yjs document with a root other than the text and what is written again. */
-export const checkRoots = (yjs: Y.Doc): void => {
+const checkRoots = (yjs: Y.Doc): void => {
   const stray = [...yjs.share.keys()].find((root) => root !== TEXT && root !== AGAIN);
   if (stray !== undefined) throw new Unreadable(`A document has no root ${stray}.`);
 };

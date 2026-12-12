@@ -5,7 +5,7 @@ import { blockOf, marksIn, Unreadable } from "../model/flat.js";
 import { isComplete, textOf } from "./fold.js";
 import { isOutOfPlace } from "./order.js";
 import { type Broken, brokenBy } from "./repair.js";
-import { type Touched, touchedBy } from "./touched.js";
+import { type MergeEffect, touchedBy } from "./touched.js";
 
 const isMarker = (text: Y.Text, type: unknown): boolean => type instanceof Y.Map && type.parent === text;
 
@@ -35,7 +35,7 @@ const isUnsound =
   };
 
 /** What an update did that no document can have, if anything. */
-const faultIn = (yjs: Y.Doc, { brought, removed }: Touched): string | undefined => {
+const faultIn = (yjs: Y.Doc, { brought, removed }: MergeEffect): string | undefined => {
   if (!isComplete(yjs)) return "The update builds on one that the document does not hold.";
   if (isOutOfPlace(yjs, brought)) return "The update is not one of a document: it puts letters or blocks where they say they were not.";
   const live = brought.filter(({ deleted }) => !deleted);
@@ -52,7 +52,7 @@ const readMarks = ({ content, deleted }: Y.Item): void => {
 };
 
 /** Reads every mark and every marker that an update touched, as it leaves them: no other can be unreadable after it. Returns what cannot be read. */
-const unreadIn = ({ brought, markers }: Touched): string | undefined => {
+const unreadIn = ({ brought, markers }: MergeEffect): string | undefined => {
   try {
     brought.forEach(readMarks);
     for (const marker of markers) blockOf({ marker, ops: [], start: 0 });

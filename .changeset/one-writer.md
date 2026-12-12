@@ -7,4 +7,4 @@ The editor and the Store write what changed through one writer, `stepWritten` an
 
 A merge checks only what its update touched, so a letter costs no more in a long document, and it refuses a marker that no block has. A block whose `id` a person deletes gets another one.
 
-`@agentpages/prose` exports `LOOSE`, `differenceOf` and `stepWritten`. `docOf`, `markerAt`, `setAttrs`, `attributesOf` and `entriesOf` are no longer exported.
+`@agentpages/prose` exports `LOOSE`, `differenceOf` and `stepWritten`. `markerAt`, `setAttrs`, `attributesOf` and `entriesOf` are no longer exported.

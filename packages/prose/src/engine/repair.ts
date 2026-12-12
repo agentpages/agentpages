@@ -7,7 +7,7 @@ import { schema } from "../model/schema.js";
 import { quoted } from "../model/text.js";
 import { clientOf, randomFrom } from "./digest.js";
 import { textOf } from "./fold.js";
-import type { Touched } from "./touched.js";
+import type { MergeEffect } from "./touched.js";
 
 /** Ids for new blocks, the same whenever the same document is changed. */
 export const randomIn = (yjs: Y.Doc, { session }: LiveDocument): Random => randomFrom(`${session}/${Y.encodeStateVector(yjs).join(",")}`);
@@ -73,7 +73,7 @@ export interface Broken {
   blocks: boolean;
 }
 
-export const brokenBy = (yjs: Y.Doc, { brought, removed, markers }: Touched): Broken => {
+export const brokenBy = (yjs: Y.Doc, { brought, removed, markers }: MergeEffect): Broken => {
   const live = brought.filter(({ deleted }) => !deleted);
   return {
     again: live.some(({ parent }) => parent === againOf(yjs)),
