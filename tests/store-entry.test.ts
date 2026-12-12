@@ -25,14 +25,14 @@ test("[EXT-1] the Store exposes the limits and features it was given, under the 
 test("[EXT-5] each Store keeps to the limits it chose", async () => {
   const strict = world({ config: { capability: { limits: { ...limits, maxHtmlBytes: 33, maxSchemaBytes: 17 } } } });
   const schema = { description: "abcd" };
-  const declared = { ...publishing({ page: 1, baseVersion: 0, op: 2 }), typeId: "deck", description: "", guides: {}, exports: {}, content: { html: "" } };
+  const declared = { ...declaring("deck", 2), content: { html: "<p>" } };
   const requests: [string, unknown][] = [published(0), ["types_publish", { ...declared, collections: { tasks: { schema } } }]];
   const answers = await Promise.all([...requests.map((request) => call(strict, request)), ...requests.map((request) => call(world(), request))]);
 
   expect(answers.map((answer) => errorOf(answer))).toStrictEqual(["LimitExceeded", "LimitExceeded", undefined, undefined]);
   expect(answers.map((answer) => failureOf(answer)?.message)).toStrictEqual([
-    expect.stringContaining("maxHtmlBytes 33"),
-    expect.stringContaining("maxSchemaBytes 17"),
+    expect.stringContaining("at most 33"),
+    expect.stringContaining("at most 17"),
     undefined,
     undefined,
   ]);
@@ -171,28 +171,6 @@ test("[REL-29] an opId belongs to the page or type its request names: the same o
   expect(answers.map((answer) => answer.kind)).toStrictEqual(["result", "result", "result", "result"]);
 });
 
-test("[REL-2] a repeat that carries a field the spec does not know is the same request", async () => {
-  const target = world();
-  const request = publishing({ page: 1, baseVersion: 0, op: 1 });
-  const first = await call(target, ["pages_publish", request]);
-  const repeat = await call(target, ["pages_publish", { ...request, notInTheSpec: true, content: { kind: "html", html: HTML, alsoNot: 1 } }]);
-
-  expect(repeat).toStrictEqual(first);
-  expect(first.kind).toBe("result");
-});
-
-const withCsp = (hosts: unknown): [string, unknown] => [
-  "pages_publish",
-  { ...publishing({ page: 1, baseVersion: 0, op: 1 }), content: { kind: "html", html: HTML, csp: { hosts, none: null } } },
-];
-
-test("[REL-3] an array and an object with its indexes as keys are different params", async () => {
-  const target = world();
-  const answers = [await call(target, withCsp([1, 2])), await call(target, withCsp({ 0: 1, 1: 2 })), await call(target, withCsp([2, 1]))];
-
-  expect(answers.map((answer) => errorOf(answer))).toStrictEqual([undefined, "InvalidParams", "InvalidParams"]);
-});
-
 const declared = (typeId: string, tasks: object): [string, unknown] => ["types_publish", { ...declaring(typeId, 1), collections: { tasks } }];
 
 const second = (typeId: string, tasks: object): [string, unknown] => [
@@ -212,8 +190,8 @@ test("[REL-29] an opId belongs to its caller: another caller's request with it i
   const target = world();
   const asTeam = (subject: string, input: unknown): Promise<Answer> =>
     target.call({ tool: "types_publish", input, principal: { kind: "agent", subject } });
-  const first = await asTeam("team", { opId: op(1), typeId: "deck", baseVersion: 0, title: "Deck", description: "", guides: {}, collections: {}, exports: {}, content: { html: "" } });
-  const other = await asTeam("team/alice", { opId: op(1), typeId: "deck", baseVersion: 0, title: "Deck", description: "", guides: {}, collections: {}, exports: {}, content: { html: "" } });
+  const first = await asTeam("team", { opId: op(1), typeId: "deck", baseVersion: 0, title: "Deck", description: "", guides: {}, collections: {}, exports: {}, content: { html: HTML } });
+  const other = await asTeam("team/alice", { opId: op(1), typeId: "deck", baseVersion: 0, title: "Deck", description: "", guides: {}, collections: {}, exports: {}, content: { html: HTML } });
 
   expect([first.kind, errorOf(other)]).toStrictEqual(["result", "Forbidden"]);
 });
@@ -235,8 +213,8 @@ test("[PAGES-15] deleting a page that never existed does not use up its pageId",
   const stored = await savedRows(target.storage);
   const answer = await call(target, published(0));
 
-  expect(deleted).toStrictEqual({ kind: "result", result: {} });
-  expect(stored).toStrictEqual([[expect.stringContaining(op(9)), expect.objectContaining({ result: {} })]]);
+  expect(errorOf(deleted)).toBe("NotFound");
+  expect(stored).toStrictEqual([]);
   expect(answer.kind).toBe("result");
 });
 

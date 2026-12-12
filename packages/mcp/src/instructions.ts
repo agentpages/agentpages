@@ -4,7 +4,8 @@ const EVERY_CALL = `agentpages makes pages that people open in their browser.
 
 For every call:
 - \`pageId\` and \`opId\` are UUIDs that you choose, written in lowercase. Choose a new \`opId\` for every new change.
-- If a call fails with \`retryable: true\` or gets no answer, repeat it with the same \`opId\` and the same input: it is applied once. Never send an \`opId\` again with different input.
+- If a call fails with \`retryable: true\` or gets no answer, repeat it with the same \`opId\` and the same input: it is applied once.
+- A refused call did nothing. Its message says what to change: correct the input and send it, with the same \`opId\`. After a call that succeeded or got no answer, never send its \`opId\` with other input.
 - A result with a \`nextCursor\` has a next page: send it back unchanged as \`cursor\`, with the same other input.`;
 
 const DOCUMENTS = `${EVERY_CALL}

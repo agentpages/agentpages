@@ -1,6 +1,6 @@
-import { type Actor, type Change, type Commit, toBase64 } from "@agentpages/protocol";
+import { type Actor, type Change, type Commit, type Issue, problemOf, toBase64 } from "@agentpages/protocol";
 import type { Edition } from "../live/edition.js";
-import type { Refusal } from "../pipeline/index.js";
+import { recordOf, type Refusal } from "../pipeline/index.js";
 import { type Before, isChange, type Pending } from "./records.js";
 
 /** `ifRevision: 0` asks that the document does not exist. Any other asks for the value of its counter. */
@@ -10,10 +10,34 @@ const isStale = ({ op, revision, stored }: Pending): boolean => {
   return ifRevision === 0 ? stored !== undefined : ifRevision !== revision;
 };
 
-/** Section 4.1 of the spec: the first op whose `ifRevision` no longer holds. */
+const MOST_SHOWN = 2000;
+
+const shown = (data: string): string => (data.length > MOST_SHOWN ? `${data.slice(0, MOST_SHOWN)}… (cut: state_get has the rest)` : data);
+
+/** What the Store has of the document of an op, for whoever decides again. */
+const nowOf = ({ op, revision, stored }: Pending): string => (stored === undefined ? "" : `${op.collection}/${op.id} at revision ${revision}: ${shown(JSON.stringify(recordOf(stored).data))}`);
+
+const staleText = ({ op, revision, stored }: Pending): string => {
+  const name = `${op.collection}/${op.id}`;
+  if (stored === undefined) return `${name} does not exist. To create it, send ifRevision: 0.`;
+  return `${name} is at revision ${revision}, and current has what it says now. Make your change in that, then send ifRevision: ${revision}.`;
+};
+
+/** Section 4.1 of the spec: every op whose `ifRevision` no longer holds. */
 export const stale = ({ pending }: Before): Refusal | undefined => {
-  const opIndex = pending.findIndex(isStale);
-  return opIndex === -1 ? undefined : { error: "Conflict", message: `The ifRevision of op ${opIndex} no longer holds.`, opIndex };
+  const [first, ...rest] = pending.flatMap((each, opIndex): Issue[] => (isStale(each) ? [{ path: ["ops", opIndex, "ifRevision"], message: staleText(each) }] : []));
+  const current = pending.filter(isStale).map(nowOf).filter(Boolean).join("\n");
+  return first && { ...problemOf([first, ...rest]), error: "Conflict", ...(current !== "" && { current }) };
+};
+
+const isMissing = ({ op, stored }: Pending): boolean => op.op === "delete" && stored === undefined;
+
+/** Every op of an agent that deletes what is not there. */
+export const missing = ({ pending }: Before): Refusal | undefined => {
+  const [first, ...rest] = pending.flatMap((each, opIndex): Issue[] =>
+    isMissing(each) ? [{ path: ["ops", opIndex, "id"], message: `there is no ${each.op.collection}/${each.op.id} to delete. If it should be gone, leave this op out; or else state_list has the ids there are.` }] : [],
+  );
+  return first && { ...problemOf([first, ...rest]), error: "NotFound" };
 };
 
 /** When a commit is made, by whom, and under which `opId`. */

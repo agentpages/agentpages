@@ -14,7 +14,7 @@ import {
 } from "@agentpages/protocol";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { isObject } from "./json.ts";
-import { shapeOfType, typeOfCell } from "./shapes.ts";
+import { asInput, shapeOfType, typeOfCell } from "./shapes.ts";
 import { capabilityExample, type Exchange, hostRows, jsonExamples, methodRows, toolRows, typeOfExample } from "./spec.ts";
 import type { Shape } from "./values.ts";
 
@@ -76,6 +76,8 @@ const subjectsOf = (rows: Exchange[], registry: Record<string, Schemas>): Subjec
     rows.filter((row) => row.name === name).flatMap((row) => exchangeSubjects(row, schemas)),
   );
 
+const toolSubjects: Subject[] = subjectsOf([...toolRows, ...methodToolRows], TOOL_SCHEMAS).map(({ name, shape, schema }) => ({ name, shape: name.endsWith(" params") ? asInput(shape) : shape, schema }));
+
 /** The method of the spec's example notification. Section 4.1: its params are a `Committed`. */
 export const notificationExample: unknown[] = jsonExamples
   .filter(isObject)
@@ -93,7 +95,7 @@ export const SUBJECTS: Subject[] = [
   capabilitySubject,
   ...subjectsOf(methodRows, METHOD_SCHEMAS),
   ...notificationSubjects,
-  ...subjectsOf([...toolRows, ...methodToolRows], TOOL_SCHEMAS),
+  ...toolSubjects,
   ...subjectsOf(hostRows, HOST_OPERATION_SCHEMAS),
 ];
 

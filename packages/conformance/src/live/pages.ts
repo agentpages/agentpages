@@ -1,5 +1,5 @@
 import { actingAs, agent, type Cases, collection, having, LINK_READ, page, PUBLISH, readingType, SET_ACCESS, sharing, times, type, TYPE_GET, TYPE_PUBLISH, viewer } from "../store/kit.js";
-import { COMMIT, committing, mine, put, toolsOf, viewOf } from "../store/surface.js";
+import { COMMIT, committing, doc, mine, put, STATE_GET, toolsOf, twoSides, viewOf, within } from "../store/surface.js";
 import { LETTERS } from "./letters.js";
 import { HISTORY, historyOf, merge, ofTexts, text } from "./texts.js";
 
@@ -31,6 +31,19 @@ export const TEXT_PAGE_CASES: Cases = {
     return {
       got: [await bob.fails(COMMIT, committing([merge("a", "2=i")])), await historyOf(bob, "a"), await viewOf(driver, viewer(2, `${url}x`)).fails(HISTORY, text("a"))],
       want: ["Forbidden", [[1, false]], "Forbidden"],
+    };
+  },
+
+  "[STORE-13] an agent that asks for a history that is not there is told, and a view finds it empty": async (driver) => {
+    const [tools, view] = await twoSides(driver, ofTexts);
+    const ops = [merge("a", "1=h"), put("t", {})];
+    await tools.ok(COMMIT, committing(ops));
+    await view.ok(COMMIT, committing(ops));
+    const asked = [text("b"), doc("t"), within("none", doc("t"))];
+    const past = having(doc("t"), ["revision", 1]);
+    return {
+      got: [await Promise.all(asked.map((params) => tools.fails(HISTORY, params))), await Promise.all(asked.map((params) => view.ok(HISTORY, params))), await tools.fails(STATE_GET, past), await view.fails(STATE_GET, past)],
+      want: [["NotFound", "InvalidParams", "InvalidParams"], asked.map(() => ({ revisions: [] })), "InvalidParams", "NotFound"],
     };
   },
 

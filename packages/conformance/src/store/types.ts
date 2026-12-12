@@ -37,7 +37,7 @@ const flat = collection({});
 export const TYPES_CASES: Cases = {
   "[TYPES-1] types_publish creates a type and returns its TypeInfo": async (driver) => {
     const collections = { slides: { schema: { type: "object", required: ["title"] } }, notes: { schema: {} } };
-    const exports = { pptx: { title: text(2), mimeType: text(3), extension: text(4) } };
+    const exports = { pptx: { title: text(2), mimeType: "application/zip", extension: text(4) } };
     const deck = await actingAs(driver, agent(1)).ok(TYPE_PUBLISH, { ...type(1, 0), guides: { slides: text(5), notes: "" }, collections, exports });
     return {
       got: deck,
@@ -48,7 +48,7 @@ export const TYPES_CASES: Cases = {
         description: "Text 1",
         topics: ["notes", "slides"],
         collections: { slides: { schema: { type: "object", required: ["title"] } }, notes: { schema: {} } },
-        exports: { pptx: { title: "Text 2", mimeType: "Text 3", extension: "Text 4" } },
+        exports: { pptx: { title: "Text 2", mimeType: "application/zip", extension: "Text 4" } },
         updatedAt: deck.updatedAt,
       },
     };
@@ -134,12 +134,12 @@ export const TYPES_CASES: Cases = {
     return {
       got: [
         await bob.ok(TYPE_GUIDE, asking("slides", "constructor", "slides")),
-        await bob.ok(TYPE_GUIDE, asking()),
         await bob.fails(TYPE_GUIDE, asking("slides", "filling")),
         await bob.fails(TYPE_GUIDE, asking("toString")),
-        await bob.fails(TYPE_GUIDE, { ...readingType(2), topics: [] }),
+        await bob.fails(TYPE_GUIDE, { ...readingType(2), topics: ["slides"] }),
+        await bob.fails(TYPE_GUIDE, asking()),
       ],
-      want: [{ guides: { slides: text(2), constructor: text(4) } }, { guides: {} }, ...times(3, "NotFound")],
+      want: [{ guides: { slides: text(2), constructor: text(4) } }, ...times(3, "NotFound"), "InvalidParams"],
     };
   },
 
@@ -189,13 +189,13 @@ export const TYPES_CASES: Cases = {
 
   "[TYPES-13] a key of exports is an id other than pdf": async (driver) => {
     const alice = actingAs(driver, agent(1));
-    const format = { title: text(1), mimeType: text(2), extension: text(3) };
+    const format = { title: text(1), mimeType: "application/zip", extension: text(3) };
     const reserved = await alice.fails(TYPE_PUBLISH, having(type(1, 0), ["exports", { pdf: format }]));
     const notAnId = await alice.fails(TYPE_PUBLISH, having(type(1, 0), ["exports", { "not an id": format }]));
     const deck = await alice.ok(TYPE_PUBLISH, having(type(1, 0), ["exports", { "pdf-a_2": format }]));
     return {
       got: [reserved, notAnId, deck.exports],
-      want: ["InvalidParams", "InvalidParams", { "pdf-a_2": { title: "Text 1", mimeType: "Text 2", extension: "Text 3" } }],
+      want: ["InvalidParams", "InvalidParams", { "pdf-a_2": { title: "Text 1", mimeType: "application/zip", extension: "Text 3" } }],
     };
   },
 

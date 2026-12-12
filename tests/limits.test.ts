@@ -52,10 +52,12 @@ const isTooLarge = (op: Op, limits: StateLimits): boolean => {
   return op.op === "put" && Buffer.byteLength(JSON.stringify(op.data)) > limits.maxDocumentBytes;
 };
 
-const repeatAt = (commit: Op[]): number =>
-  commit.findIndex((op, index) => commit.slice(0, index).map(keyOf).includes(keyOf(op)));
+/** The places of the ops on a document that an earlier op is on. */
+const repeatsIn = (commit: Op[]): number[] => [...commit.keys()].filter((at) => commit.findIndex((op) => keyOf(op) === commit.slice(at, at + 1).map(keyOf)[0]) < at);
 
 const about = (text: string): unknown => expect.stringContaining(text);
+
+const saying = (pattern: RegExp): unknown => expect.stringMatching(pattern);
 
 interface StateLimits {
   maxOpsPerCommit: number;
@@ -65,15 +67,17 @@ interface StateLimits {
 
 /** What section 4.1 says makes a commit malformed, read independently of the package. */
 const expectedProblem = (commit: Op[], limits: StateLimits): unknown => {
-  if (commit.length > limits.maxOpsPerCommit) return { error: "InvalidParams", message: about(`${commit.length} ops`) };
-  if (repeatAt(commit) === -1) return undefined;
-  return { error: "InvalidParams", message: about(`op ${repeatAt(commit)} `), opIndex: repeatAt(commit) };
+  const tooMany = commit.length > limits.maxOpsPerCommit ? [`ops: there are ${commit.length}, and a commit may have at most ${limits.maxOpsPerCommit}. `] : [];
+  const repeats = repeatsIn(commit);
+  const named = [...tooMany, ...repeats.map((at) => `ops[${at}]: it is of `)];
+  if (named.length === 0) return undefined;
+  return { error: "InvalidParams", message: saying(new RegExp(named.map((text) => text.replaceAll(/[[\].]/gu, "\\$&")).join("[\\s\\S]+"), "u")), ...(repeats.length > 0 && { opIndex: repeats[0] }) };
 };
 
 /** What section 4.1 says of a commit whose data is too large. */
 const expectedLimitProblem = (commit: Op[], limits: StateLimits): unknown => {
   const opIndex = commit.findIndex((op) => isTooLarge(op, limits));
-  return opIndex === -1 ? undefined : { error: "LimitExceeded", message: about(`op ${opIndex} `), opIndex };
+  return opIndex === -1 ? undefined : { error: "LimitExceeded", message: about(`ops[${opIndex}].`), opIndex };
 };
 
 interface Sizes {
@@ -103,10 +107,11 @@ test("[ERR-3] a commit's problem names the limit it broke", () => {
   const big: Op = { op: "put", collection: "a", id: "x", data: { text: "four" } };
   const limits = { maxOpsPerCommit: 1, maxDocumentBytes: 14, liveChanges: false, maxUpdateBytes: 256, maxLiveBytes: 4096, models: [] };
 
-  expect(commitProblem({ ops: [big, big], limits })?.message).toContain("maxOpsPerCommit 1");
-  expect(commitLimitProblem({ ops: [big], limits })?.message).toContain("maxDocumentBytes 14");
+  expect(commitProblem({ ops: [big, big], limits })?.message).toContain("ops: there are 2, and a commit may have at most 1. Send the rest in another.");
+  expect(commitProblem({ ops: [big, big], limits })?.message).toContain("ops[1]: it is of a/x, as ops[0] is, and a commit has one op for a document. Make them one.");
+  expect(commitLimitProblem({ ops: [big], limits })?.message).toContain("ops[0].data: it has 15 bytes as JSON, and a document may have at most 14. ");
   expect(commitLimitProblem({ ops: [big], limits: { ...limits, maxDocumentBytes: 15 } })).toBeUndefined();
-  expect(commitLimitProblem({ ops: [{ op: "merge", collection: "a", id: "x", update: "AAAA" }], limits: { ...limits, maxUpdateBytes: 2 } })?.message).toContain("maxUpdateBytes 2");
+  expect(commitLimitProblem({ ops: [{ op: "merge", collection: "a", id: "x", update: "AAAA" }], limits: { ...limits, maxUpdateBytes: 2 } })?.message).toContain("ops[0].update: it has 3 bytes, and an update may have at most 2. ");
 });
 
 test("[FILES-5] the size of a file is the decoded length of its blob", () => {
@@ -125,7 +130,7 @@ test("[FILES-7] a file larger than the Store's limit exceeds it", () => {
   const problem = fileProblem({ blob: "AAAAAA==", limits: { maxFileBytes: 3 } });
 
   expect(problem).toStrictEqual({ error: "LimitExceeded", message: about("4 bytes") });
-  expect(problem?.message).toContain("maxFileBytes 3");
+  expect(problem?.message).toContain("at most 3. Send a smaller one");
   expect(fileProblem({ blob: "AAAAAA==", limits: { maxFileBytes: 4 } })).toBeUndefined();
 });
 
@@ -141,7 +146,7 @@ test("[PAGES-17] html larger than the Store's limit, in UTF-8 bytes, exceeds it"
   const problem = htmlProblem({ html: "éé", limits: { ...LIMITS, maxHtmlBytes: 3 } });
 
   expect(problem).toStrictEqual({ error: "LimitExceeded", message: about("4 bytes") });
-  expect(problem?.message).toContain("maxHtmlBytes 3");
+  expect(problem?.message).toContain("at most 3. Make it smaller");
   expect(htmlProblem({ html: "éé", limits: { ...LIMITS, maxHtmlBytes: 4 } })).toBeUndefined();
 });
 
@@ -158,7 +163,7 @@ test("[TYPES-15] a schema larger than the Store's limit, as UTF-8 JSON without w
   const problem = schemaProblem({ schema: { title: "é" }, limits: { ...LIMITS, maxSchemaBytes: 13 } });
 
   expect(problem).toStrictEqual({ error: "LimitExceeded", message: about("14 bytes") });
-  expect(problem?.message).toContain("maxSchemaBytes 13");
+  expect(problem?.message).toContain("at most 13. Make it smaller");
   expect(schemaProblem({ schema: { title: "é" }, limits: { ...LIMITS, maxSchemaBytes: 14 } })).toBeUndefined();
 });
 
@@ -180,6 +185,6 @@ test("[ERR-3] a viewport's problem names both sizes", () => {
 
   expect(viewportProblem({ viewport: { width: 1921, height: 600 }, limits })).toStrictEqual({
     error: "LimitExceeded",
-    message: expect.stringMatching(/1921x600.*1920x1080/u) as unknown,
+    message: expect.stringMatching(/1921 by 600.*1920 by 1080/u) as unknown,
   });
 });

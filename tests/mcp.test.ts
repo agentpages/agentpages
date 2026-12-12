@@ -2,6 +2,7 @@ import {
   EXTENSION_ID,
   PAGE_RESOURCE_MIME_TYPE,
   pageResourceUri,
+  type Schema,
   TOOL_DESCRIPTIONS,
   TOOL_SCHEMAS,
   toolInputSchema,
@@ -30,6 +31,12 @@ const refusal = (request: Promise<unknown>): Promise<unknown> =>
     ({ code, message, data }: { code: unknown; message: unknown; data: unknown }) => ({ code, message, data }),
   );
 
+/** A failed tool result, with these words for an agent that sees nothing but its text. */
+const refusedWith = (error: string, words: RegExp): object => {
+  const message = expect.stringMatching(words) as unknown;
+  return { isError: true, structuredContent: { error, message, retryable: false }, content: [{ type: "text", text: message }] };
+};
+
 test.each(REVISIONS)("[EXT-1] the server advertises the capability of its Store under the extension identifier, over MCP %s", async (revision, connect) => {
   const target = world();
   const client = await connect({ target });
@@ -55,18 +62,16 @@ test.each(REVISIONS)("[STORE-1] [STORE-4] every tool is listed for the model alo
   expect(tools.filter((tool) => "outputSchema" in tool)).toStrictEqual([]);
 });
 
-test.each(REVISIONS)("[TOOLS-3] the tools of a feature the Store does not advertise are not listed and are unknown tools, over MCP %s", async (_, connect) => {
+test.each(REVISIONS)("[TOOLS-3] [STORE-11] the tools of a feature the Store does not advertise are not listed and are no tools, over MCP %s", async (_, connect) => {
   const target = world({ config: { capability: { limits } } });
   const client = await connect({ target });
   const { tools } = await client.listTools();
 
   expect(tools.map((tool) => tool.name)).toStrictEqual(target.tools);
   expect(target.tools).not.toContain("state_get");
-  await expect(refusal(calling(client, ["state_get", { pageId: PAGE, scope: "page", collection: "tasks", id: "a" }]))).resolves.toStrictEqual({
-    code: -32_602,
-    message: "Unknown tool: state_get",
-    data: undefined,
-  });
+  await expect(calling(client, ["state_get", { pageId: PAGE, scope: "page", collection: "tasks", id: "a" }])).resolves.toMatchObject(
+    refusedWith("InvalidParams", /^There is no tool state_get\. (?:Did you mean|There are: )/u),
+  );
 });
 
 test.each(REVISIONS)("[STORE-2] a tool returns its output as structuredContent and the same JSON as one text block, over MCP %s", async (_, connect) => {
@@ -80,13 +85,13 @@ test.each(REVISIONS)("[STORE-2] a tool returns its output as structuredContent a
   expect(published.isError).toBeUndefined();
 });
 
-test.each(REVISIONS)("[STORE-3] a failure is a tool error with its name and data, and the same JSON as one text block, over MCP %s", async (_, connect) => {
+test.each(REVISIONS)("[STORE-3] a failure is a tool error with its name and data, and its message as one text block, over MCP %s", async (_, connect) => {
   const client = await connect({ target: world() });
   const missing = await calling(client, ["pages_get", { pageId: PAGE }]);
   const malformed = await client.callTool({ name: "pages_get" });
 
   expect(missing.structuredContent).toStrictEqual({ error: "NotFound", requestId: "request-1", message: expect.any(String) as unknown, retryable: false });
-  expect(missing).toMatchObject({ isError: true, content: [{ type: "text", text: JSON.stringify(missing.structuredContent) }] });
+  expect(missing).toMatchObject({ isError: true, content: [{ type: "text", text: `There is no page ${PAGE}. You have no pages: pages_publish makes one.` }] });
   expect(missing.content).toHaveLength(1);
   expect(malformed).toMatchObject({ isError: true, structuredContent: { error: "InvalidParams" } });
 });
@@ -186,15 +191,32 @@ test.each(REVISIONS)("[RENDER-4] a render returns its result as structuredConten
   ]);
 });
 
+/** Takes a result as it came. */
+const ANY_RESULT: Schema<unknown> = { "~standard": { version: 1, vendor: "agentpages", validate: (value) => ({ value }) } };
+
+test.each(REVISIONS)("[STORE-11] [ERR-3] a call of a tool that is not there, or whose arguments are no object, is a failed tool result that says what to send, over MCP %s", async (_, connect) => {
+  const client = await connect({ target: world() });
+  const params = [{ name: "page_publish" }, { name: "zzz" }, {}, { name: 7 }, { name: "pages_get", arguments: [PAGE] }, { name: "pages_get", arguments: { page_id: PAGE } }];
+  const answers = await Promise.all(params.map((sent) => client.request({ method: "tools/call", params: sent }, ANY_RESULT)));
+
+  expect(answers).toMatchObject([
+    refusedWith("InvalidParams", /^There is no tool page_publish\. Did you mean pages_publish\? tools\/list has what each takes\.$/u),
+    refusedWith("InvalidParams", /^There is no tool zzz\. There are: pages_publish, /u),
+    refusedWith("InvalidParams", /^name: missing\. It must be the name of a tool: pages_publish, /u),
+    refusedWith("InvalidParams", /^name: it is 7, and must be the name of a tool: pages_publish, /u),
+    refusedWith("InvalidParams", /^The input: must be \{ "pageId": "…" \}, not a list\.$/u),
+    refusedWith("InvalidParams", /^page_id: there is no such field\. Did you mean pageId\?$/u),
+  ]);
+});
+
 const BROKEN = { id: (): string => { throw new Error("the password is hunter2"); }, secret: (): string => "secret" };
 
-test.each(REVISIONS)("[REL-28] a Store that throws is an internal error that says nothing of what it threw, over MCP %s", async (_, connect) => {
+test.each(REVISIONS)("[REL-28] [STORE-11] [ERR-6] a Store that throws is an internal error that says not to repeat it, and nothing of what it threw, over MCP %s", async (_, connect) => {
   const client = await connect({ target: world({ ports: { ids: BROKEN } }) });
   const uri = pageResourceUri({ pageId: PAGE, version: 1 });
-  const refused = [await refusal(calling(client, PUBLISHED)), await refusal(client.readResource({ uri }))];
+  const called = await calling(client, PUBLISHED);
 
-  expect(refused).toStrictEqual([
-    { code: -32_603, message: "Internal error", data: undefined },
-    { code: -32_603, message: "Internal error", data: undefined },
-  ]);
+  expect(called).toMatchObject(refusedWith("Internal", /^This is not a mistake in your call: the server failed\. Do not repeat the call\. Tell your person, with requestId [0-9a-f-]{36}\.$/u));
+  expect(JSON.stringify(called)).not.toContain("hunter2");
+  await expect(refusal(client.readResource({ uri }))).resolves.toStrictEqual({ code: -32_603, message: "The server failed. Do not repeat the request.", data: undefined });
 });

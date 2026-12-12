@@ -133,9 +133,14 @@ test("[PROSE-2] the section of a heading in an item ends with the item", () => {
 
 test("[PROSE-7] a block that is not there is refused", () => {
   expect(read(PLAN, { kind: "block", id: "@gone 12" })).toStrictEqual({
-    refusal: { error: "Conflict", code: "block_gone", message: "There is no block gone. It was removed or replaced; read the outline for the ids there are now." },
+    refusal: {
+      error: "Conflict",
+      code: "block_gone",
+      message: `There is no block gone now. There are: ${PLAN.children.map((_, at) => `a${at}`).join(", ")}. current has how each block starts.`,
+      current: textOf(PLAN, { kind: "outline" }).replace(/^@root .*\n/u, ""),
+    },
   });
-  expect(read(PLAN, { kind: "block", id: "@ " })).toMatchObject({ refusal: { message: containing("no block @ .") } });
+  expect(read(PLAN, { kind: "block", id: "@ " })).toMatchObject({ refusal: { message: containing("no block @ now.") } });
 });
 
 test("[PROSE-2] a search finds words whatever their style, and says which is which", () => {

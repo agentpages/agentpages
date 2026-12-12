@@ -1,7 +1,7 @@
 import type { ErrorName } from "@agentpages/protocol";
 
 /** What was wrong with an edit or a read. */
-export type RefusalCode = "guard_mismatch" | "find_none" | "block_gone" | "guard_missing" | "find_repeats" | "not_inline" | "blocks_apart" | "overlap";
+export type RefusalCode = "guard_mismatch" | "find_none" | "block_gone" | "guard_missing" | "find_repeats" | "not_inline" | "blocks_apart" | "overlap" | "no_change";
 
 type RefusalError = Extract<ErrorName, "Conflict" | "InvalidParams">;
 
@@ -14,6 +14,7 @@ const ERRORS: Record<RefusalCode, RefusalError> = {
   not_inline: "InvalidParams",
   blocks_apart: "InvalidParams",
   overlap: "InvalidParams",
+  no_change: "InvalidParams",
 };
 
 /** Why nothing was done, and what is needed to do it. */
@@ -27,9 +28,9 @@ export interface ProseRefusal {
   opIndex?: number;
 }
 
-const MAX_CURRENT = 700;
+const MAX_CURRENT = 2000;
 
-const shortened = (text: string): string => (text.length <= MAX_CURRENT ? text : `${text.slice(0, MAX_CURRENT)}…\n(cut: read the block for the rest)`);
+const shortened = (text: string): string => (text.length <= MAX_CURRENT ? text : `${text.slice(0, MAX_CURRENT)}…\n(cut: doc_read has the rest)`);
 
 export class Refused extends Error {
   readonly refusal: ProseRefusal;

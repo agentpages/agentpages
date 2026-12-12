@@ -166,3 +166,41 @@ export const shapeOfType = (type: string, name = ""): Shape => {
   if (statement?.type !== "TSTypeAliasDeclaration") throw new Error(`Not a type: ${type}`);
   return shapeOf(statement.typeAnnotation, name);
 };
+
+/** Section 5 (STORE-10): the fields that a tool asks more of than section 2.1 does. */
+const INPUT_RULES: Record<string, RuleName> = {
+  blob: "filled",
+  body: "written",
+  html: "quote",
+  mimeType: "mediaType",
+  nth: "ordinal",
+  connectDomains: "origin",
+  resourceDomains: "origin",
+  frameDomains: "origin",
+  baseUriDomains: "origin",
+};
+
+/** The lists of which an empty one asks for nothing. */
+const NEVER_EMPTY = new Set(["ops", "topics", "blocks"]);
+
+const FILLED: Bounds = { min: 1, max: Infinity };
+
+const saying = (shape: Shape): Shape => union((shape.options ?? []).map(({ fields }) => object(fields.map((field) => ({ ...field, shape: format("quote") })), true)));
+
+const inputField = ({ name, optional, shape }: Field, owner: Shape): Field => {
+  const isInserted = name === "content" && owner.fields.some((field) => field.name === "side");
+  return { name, optional, shape: isInserted ? saying(shape) : asInput(shape, name) };
+};
+
+const simpleInput = (shape: Shape, name: string): Shape => {
+  const rule = INPUT_RULES[name];
+  return rule === undefined || shape.kind === "literal" ? shape : format(rule);
+};
+
+/** Section 5 (STORE-9): what a tool takes where a method takes `shape`. Every object in it is closed. */
+export function asInput(shape: Shape, name = ""): Shape {
+  const { kind, options, item, fields, key, bounds } = shape;
+  if (options !== undefined) return union(options.map((option) => asInput(option, name)));
+  if (item !== undefined) return kind === "record" ? record(asInput(item), key) : array(asInput(item, name), NEVER_EMPTY.has(name) ? FILLED : bounds);
+  return kind === "object" ? object(fields.map((field) => inputField(field, shape)), true) : simpleInput(shape, name);
+}

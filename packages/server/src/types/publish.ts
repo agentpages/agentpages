@@ -1,6 +1,9 @@
 import {
   htmlProblem,
+  insteadOf,
+  type Issue,
   type Problem,
+  problemOf,
   schemaProblem,
   TOOL_SCHEMAS,
   type TypeInfo,
@@ -20,23 +23,22 @@ type Collections = TypeInfo["collections"];
 type Collection = Collections[string];
 
 /** A model the Store does not have, a schema that is not valid JSON Schema 2020-12 or refers to anything outside itself. */
-const problemIn = (collection: Collection, { compiler, capability }: Deps): Problem | undefined => {
+const wrongIn = (collection: Collection, { compiler, capability: { state } }: Deps): readonly Issue[] => {
   if ("live" in collection) {
-    const isKnown = capability.state?.models.includes(collection.live) === true;
-    return isKnown ? undefined : { error: "InvalidParams", message: `live: the Store has no model ${collection.live}` };
+    const models = state?.models ?? [];
+    return models.includes(collection.live) ? [] : [{ path: ["live"], message: `there is no model ${collection.live}. ${insteadOf(collection.live, models)}` }];
   }
   const compiled = compiler.compile(collection.schema);
-  return "error" in compiled ? { error: compiled.error, message: `schema: ${compiled.message}` } : undefined;
+  return "issues" in compiled ? compiled.issues.map(({ path = [], message }) => ({ path: ["schema", ...path], message })) : [];
 };
 
-/** Section 6 of the spec: the first collection that cannot be declared so. */
-const invalidCollection = ({ collections }: TypesPublishParams, deps: Deps): Problem | undefined =>
-  Object.entries(collections)
-    .flatMap(([name, collection]): Problem[] => {
-      const problem = problemIn(collection, deps);
-      return problem === undefined ? [] : [{ ...problem, message: `collections.${name}.${problem.message}` }];
-    })
-    .at(0);
+/** Section 6 of the spec: what is wrong with every collection that cannot be declared so. */
+const invalidCollections = ({ collections }: TypesPublishParams, deps: Deps): Problem | undefined => {
+  const [first, ...rest] = Object.entries(collections).flatMap(([name, collection]) =>
+    wrongIn(collection, deps).map(({ path = [], message }): Issue => ({ path: ["collections", name, ...path], message })),
+  );
+  return first && problemOf([first, ...rest]);
+};
 
 /** Every collection a version of the type ever declared. */
 const declaredBy = async ({ params, target }: Publishing, tx: Tx): Promise<Collections> =>
@@ -54,15 +56,20 @@ const changedKind = (declared: Collections, published: Collections): string | un
     .map(([name]) => name)
     .at(0);
 
+const staleVersion = ({ typeId, baseVersion }: TypesPublishParams, current: number): string => {
+  if (current === 0) return `There is no type ${typeId} yet, so its baseVersion must be 0.`;
+  return `The type ${typeId} is at version ${current}, and you sent baseVersion: ${baseVersion}. Read it with types_get, make your change in what it has now, then send baseVersion: ${current}. For another type choose another typeId.`;
+};
+
 const refusal = ({ params, target }: Publishing, declared: Collections): Outcome<never> | undefined => {
   const current = target?.info.version ?? 0;
   const changed = changedKind(declared, params.collections);
   if (changed !== undefined) {
-    return refuse({ error: "InvalidParams", message: `The collection ${changed} cannot stop or start being live, or change its model.` });
+    return refuse({ error: "InvalidParams", message: `collections.${changed}: a collection that is live stays so under the same model, and one with a schema never becomes live. Declare it as it was, or give the new one another name.` });
   }
   return params.baseVersion === current
     ? undefined
-    : refuse({ error: "Conflict", message: `baseVersion ${params.baseVersion} is not the current version ${current}.` });
+    : refuse({ error: "Conflict", message: staleVersion(params, current) });
 };
 
 const publish = async (context: Publishing, tx: Tx): Promise<Outcome<TypeInfo>> => {
@@ -83,7 +90,7 @@ const publish = async (context: Publishing, tx: Tx): Promise<Outcome<TypeInfo>> 
 export const typesPublish: Handler<TypesPublishParams, TypeInfo, Agent> = mutation(TOOL_SCHEMAS.types_publish, {
   target: publishableType(),
   remembers: ({ typeId }) => rememberedBy(typeId),
-  malformed: invalidCollection,
+  malformed: invalidCollections,
   limits: ({ collections, content }, { limits }) =>
     htmlProblem({ html: content.html, limits }) ??
     Object.values(collections)

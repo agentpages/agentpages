@@ -14,8 +14,8 @@ interface Beginning {
 }
 
 const REFUSALS: Record<"overrun" | "failed", Refusal> = {
-  overrun: { error: "LimitExceeded", message: "The page took too long or too much memory, so no picture of it could be taken. Change the page, and render it again." },
-  failed: { error: "Unavailable", message: "The browser failed. Repeat the request." },
+  overrun: { error: "LimitExceeded", message: "The page took too long or too much memory, so there is no picture of it. Make it do less when it loads, such as fewer or smaller pictures and scripts, and render it again." },
+  failed: { error: "Unavailable", message: "This is not a mistake in your call: the browser that takes the picture failed. Repeat the same call." },
 };
 
 const failed = (): { kind: "failed" } => ({ kind: "failed" });
@@ -23,7 +23,7 @@ const failed = (): { kind: "failed" } => ({ kind: "failed" });
 const resultOf = ({ job, seq }: Beginning, rendered: Rendered | { kind: "failed" }): Outcome<RenderResult> => {
   if (rendered.kind === "busy") {
     const { retryAfterMs } = rendered;
-    return refuse({ error: "RateLimited", message: `Too many renders wait. Wait ${retryAfterMs} ms.`, retryAfterMs });
+    return refuse({ error: "RateLimited", message: `Too many pictures are being taken now. Wait ${retryAfterMs} ms, then repeat the same call.`, retryAfterMs });
   }
   if (rendered.kind !== "picture") return refuse(REFUSALS[rendered.kind]);
   const { png, ...shown } = rendered.picture;

@@ -33,7 +33,9 @@ export const commentsList = <P extends Listing>(arrival: Arrival<P, CommentsList
     run: async ({ params, target }, tx) => {
       const { pageId } = target.info;
       const source = params.status === undefined ? everyThread(pageId) : threadsOf(pageId, params.status);
-      const { rows, next } = await list({ tx, prefix: source.prefix, paging: params });
+      const listed = await list({ tx, prefix: source.prefix, paging: params });
+      if (!listed.ok) return listed;
+      const { rows, next } = listed.value;
       return ok(parsed(arrival.schemas.result, { threads: await source.threads(tx, rows), ...next }));
     },
   });

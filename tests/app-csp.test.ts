@@ -1,6 +1,8 @@
 import { expect, test } from "vitest";
-import { get, opened, POLICY, published, shown, started } from "./support/app.ts";
-import { PAGE } from "./support/store.ts";
+import { called, get, opened, POLICY, published, shown, started } from "./support/app.ts";
+import { HTML, op, PAGE } from "./support/store.ts";
+
+const withCsp = (csp: Record<string, unknown>): [string, Record<string, unknown>] => ["pages_publish", { opId: op(1), pageId: PAGE, baseVersion: 0, title: "Page", content: { kind: "html", html: HTML, csp } }];
 
 /** The policy of a page published with this `csp`. */
 const policyOf = async (csp: Record<string, unknown>): Promise<string[]> => {
@@ -52,6 +54,16 @@ test.each([
   ["javascript://a.test"],
   ["xhttps://a.test"],
   ["data:"],
+  [7],
+  [["https://a.test"]],
+  [{ toString: "https://a.test" }],
+])("[SEC-3] [STORE-10] the csp source %j, which is no origin, is refused, with what one is", async (source) => {
+  const message = expect.stringMatching(/^content\.csp\.frameDomains\[0\]: must be an origin with no path, such as "https:\/\/cdn\.example" or /u) as unknown;
+
+  await expect(called(await started(), withCsp({ frameDomains: [source] }))).resolves.toMatchObject({ error: "InvalidParams", message });
+});
+
+test.each([
   ["http://localhost"],
   ["http://localhost:4747"],
   ["http://LOCALHOST:4747"],
@@ -59,10 +71,7 @@ test.each([
   ["ws://localhost:4747"],
   ["http://*.localhost:4747"],
   [`http://${PAGE}.localhost:4747`],
-  [7],
-  [["https://a.test"]],
-  [{ toString: "https://a.test" }],
-])("[SEC-3] the csp source %j, which could change the policy or reach the deployment, is dropped", async (source) => {
+])("[SEC-3] the csp source %j, which could reach the deployment, is dropped", async (source) => {
   const csp = { resourceDomains: [source, "https://kept.test"], frameDomains: [source], baseUriDomains: [source], connectDomains: [source] };
   const policy = await policyOf(csp);
 
@@ -88,6 +97,8 @@ test.each([
   expect(policy.includes(`connect-src 'self' ${source};`)).toBe(allowed);
 });
 
-test("[CMD-11] a csp field that is not a list of sources is none", async () => {
-  await expect(policyOf({ resourceDomains: { a: "https://a.test" }, connectDomains: null })).resolves.toStrictEqual(POLICY.split("; "));
+test("[STORE-10] a csp field that is not a list is refused", async () => {
+  const refused = await called(await started(), withCsp({ resourceDomains: { a: "https://a.test" }, connectDomains: null }));
+
+  expect(refused).toMatchObject({ error: "InvalidParams", message: expect.stringMatching(/connectDomains: must not be null\. Leave it out[\s\S]*resourceDomains: must be a list/u) as unknown });
 });

@@ -1,4 +1,4 @@
-import { HOST_OPERATION_SCHEMAS, METHOD_SCHEMAS, type Schema, TOOL_SCHEMAS, toolInputSchema, validate } from "@agentpages/protocol";
+import { HOST_OPERATION_SCHEMAS, METHOD_SCHEMAS, type Schema, toolInputSchema, validate } from "@agentpages/protocol";
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 import { isObject } from "./support/json.ts";
@@ -24,7 +24,10 @@ const HAS_BYTES = new Set(["files_put", "state_commit"]);
 /** The ops of a document are one object in JSON Schema, which lists the fields of all ops together. */
 const HAS_OPS_AS_ONE = new Set(["doc_edit"]);
 
-const exact = TOOL_NAMES.filter((tool) => !HAS_ID_KEYED_MAPS.has(tool) && !HAS_BYTES.has(tool) && !HAS_OPS_AS_ONE.has(tool));
+/** That a domain is an origin is told when one is not, and is no part of the listing. */
+const HAS_ORIGINS = new Set(["pages_publish"]);
+
+const exact = TOOL_NAMES.filter((tool) => !HAS_ORIGINS.has(tool) && !HAS_ID_KEYED_MAPS.has(tool) && !HAS_BYTES.has(tool) && !HAS_OPS_AS_ONE.has(tool));
 
 const standalone = ["TypeInfo", "LogRecord", "Capability", "agentpages/state/committed params"];
 
@@ -134,7 +137,7 @@ test("[PKG-1] an input schema says that document data and a map of collections a
 
 test("[COMMON-8] an input schema says that a blob is a string of base64, and leaves its canonical form to the Store", () => {
   const put = inputSchemaVerdict("files_put");
-  const params = { opId: OP_ID, pageId: OP_ID, id: "a", name: "a", mimeType: "a" };
+  const params = { opId: OP_ID, pageId: OP_ID, id: "a", name: "a", mimeType: "a/b" };
 
   expect(toolInputSchema("files_put")).toMatchObject({ properties: { blob: { type: "string", contentEncoding: "base64" } } });
   expect(["AA==", "AB==", 7, null].map((blob) => put({ ...params, blob }))).toStrictEqual([true, true, false, false]);
@@ -144,7 +147,7 @@ test.each(TOOL_NAMES)("[STORE-1] the input schema of %s is one object, as MCP as
   const schema = toolInputSchema(tool);
 
   expect(schema.type).toBe("object");
-  expect(new Set(["$defs", ...Object.keys(schema)])).toStrictEqual(new Set(["$defs", "properties", "required", "type"]));
+  expect(new Set(["$defs", ...Object.keys(schema)])).toStrictEqual(new Set(["$defs", "additionalProperties", "properties", "required", "type"]));
 });
 
 /** The fields of each op of `DocOp`, as the spec declares it, with `?` after those an op may leave out. */
@@ -176,7 +179,6 @@ test("[STORE-1] a part that an input schema has more than once is in its $defs",
 });
 
 const EXCHANGES: [string, Record<string, { params: Schema<unknown> }>][] = [
-  ["tool", TOOL_SCHEMAS],
   ["host operation", HOST_OPERATION_SCHEMAS],
   ["method", METHOD_SCHEMAS],
 ];
@@ -184,10 +186,10 @@ const EXCHANGES: [string, Record<string, { params: Schema<unknown> }>][] = [
 const PARAMS = EXCHANGES.flatMap(([kind, schemas]) => Object.entries(schemas).map(([name, { params }]): [string, Schema<unknown>] => [`${kind} ${name}`, params]));
 
 /** The params that start with a field which is not required: these refuse what is no JSON object before anything else. */
-const PAGED_FIRST = new Set(["tool pages_list", "tool types_list", "tool files_list", "method agentpages/files/list", "method agentpages/identity/get"]);
+const PAGED_FIRST = new Set(["method agentpages/files/list", "method agentpages/identity/get"]);
 
 /** The params whose first object has only fields that are not required: an array passes it and fails the next check. */
-const ARRAY_REFUSED = new Set([...PAGED_FIRST, "tool comments_list", "host operation comments_list"]);
+const ARRAY_REFUSED = new Set([...PAGED_FIRST, "host operation comments_list"]);
 
 const firstIssue = (schema: Schema<unknown>, input: unknown): unknown => {
   const checked = validate(schema, input);

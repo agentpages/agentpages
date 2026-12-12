@@ -18,6 +18,15 @@ export const BODY_PATTERN: RegExp = /^[\s\S]{0,65536}$/u;
 /** Words to look for: at least one letter that is not a space. */
 export const QUOTE_PATTERN: RegExp = /\S/u;
 
+/** A `body` that says something. */
+export const WRITTEN_PATTERN: RegExp = /^(?=[\s\S]*\S)[\s\S]{1,65536}$/u;
+
+/** A type and a subtype, with any parameters. */
+export const MIME_TYPE_PATTERN: RegExp = /^(?=[\s\S]{1,255}$)[^\s/;]+\/[^\s/;]+(?:;[^\r\n]*)?$/u;
+
+/** Scheme, host with an optional wildcard, and port. Nothing that could end a directive or a header. */
+export const SOURCE_PATTERN: RegExp = /^(?:https?|wss?):\/\/(?<wildcard>\*\.)?(?<host>[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*)(?::\d+)?$/u;
+
 export const VERSION_PATTERN: RegExp = /^\d+\.\d+$/u;
 
 /** A `cursor`: printable ASCII, as the keys of a storage are. */

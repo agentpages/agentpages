@@ -7,6 +7,6 @@ export const htmlProblem = ({ html, limits }: { html: string; limits: Limits }):
   utf8Length(html) > limits.maxHtmlBytes
     ? {
         error: "LimitExceeded",
-        message: `html of ${utf8Length(html)} bytes is larger than maxHtmlBytes ${limits.maxHtmlBytes}`,
+        message: `content.html: it has ${utf8Length(html)} bytes, and may have at most ${limits.maxHtmlBytes}. Make it smaller: keep pictures and data out of it, as files of the page.`,
       }
     : undefined;

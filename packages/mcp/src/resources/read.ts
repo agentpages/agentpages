@@ -11,6 +11,7 @@ import type { Agent, Store } from "@agentpages/server";
 import {
   type ListResourceTemplatesResult,
   ProtocolError,
+  ProtocolErrorCode,
   type ReadResourceResult,
   ResourceNotFoundError,
 } from "@modelcontextprotocol/server";
@@ -43,6 +44,7 @@ export const readResource = async (store: Store, { uri, principal }: ResourceRea
   const named = pageOfResourceUri(uri);
   if (named === undefined) throw new ResourceNotFoundError(uri);
   const answer = await asked(store, { tool: "pages_get", input: named, principal });
+  if (answer === undefined) throw new ProtocolError(ProtocolErrorCode.InternalError, "The server failed. Do not repeat the request.");
   if (answer.kind === "failure" && !NO_RESOURCE.has(answer.failure.error)) throw refusal(answer.failure);
   const { result }: { kind: string; result?: unknown } = answer;
   const page = validate(TOOL_SCHEMAS.pages_get.result, result);

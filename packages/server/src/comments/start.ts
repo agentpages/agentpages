@@ -21,7 +21,7 @@ export const commentsStart = <P extends Starting>(arrival: Arrival<P, Thread>): 
       const { pageId, version } = target.info;
       const spot = { pageId, id: params.opId, createdAt: at };
       const [taken, head] = await tx.getMany([spotKey(spot), headKey(pageId)]);
-      if (taken !== undefined) return refuse({ error: "InvalidParams", message: "This opId is already the id of a thread of the page." });
+      if (taken !== undefined) return refuse({ error: "InvalidParams", message: "opId: this is already the id of a thread of the page. Choose a new one." });
       const first = { ...params, id: spot.id, pageId, version, status: "open", entries: [await entryOf(context)] };
       const thread = parsed(arrival.schemas.result, first);
       tx.put(spotKey(spot), { createdAt: at });

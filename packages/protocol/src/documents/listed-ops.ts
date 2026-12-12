@@ -22,5 +22,5 @@ const signature = (form: OpForm): string => `${form.entries.op.literal}: ${field
 export const listedOps = (forms: readonly OpForm[]): Raw<unknown[]> => {
   const op = v.picklist(forms.map(({ entries }) => entries.op.literal));
   const fields = Object.fromEntries(forms.flatMap(fieldsOf).map(([name, schema]) => [name, v.exactOptional(schema)]));
-  return v.array(v.strictObject({ op: described(op, `The fields of each: ${forms.map(signature).join("; ")}.`), ...fields }));
+  return v.pipe(v.array(v.strictObject({ op: described(op, `The fields of each: ${forms.map(signature).join("; ")}.`), ...fields })), v.minLength(1));
 };

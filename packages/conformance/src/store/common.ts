@@ -86,8 +86,20 @@ export const COMMON_CASES: Cases = {
     const alice = await withVersions(driver, 1);
     const from = (cursor: string): Promise<string> => alice.fails(VERSIONS, having(reading(1), ["cursor", cursor]));
     return {
-      got: [await from("\u0001a"), await from("a\u007F"), await from("\u00E9"), (await alice.ok(VERSIONS, having(reading(1), ["cursor", "~ "]))).versions],
-      want: ["InvalidParams", "InvalidParams", "InvalidParams", []],
+      got: [await from("\u0001a"), await from("a\u007F"), await from("\u00E9")],
+      want: times(3, "InvalidParams"),
+    };
+  },
+
+  "[STORE-12] a cursor is refused that the list did not return, or that another list did": async (driver) => {
+    const alice = await withVersions(driver, 2);
+    await alice.ok(PUBLISH, page(2, 0));
+    const one = await alice.ok(VERSIONS, having(reading(1), ["limit", 1]));
+    const { nextCursor } = await alice.ok(LIST, { limit: 1 });
+    const from = (n: number, cursor: unknown): Promise<string> => alice.fails(VERSIONS, having(reading(n), ["cursor", cursor]));
+    return {
+      got: [await from(1, "a"), await from(1, "~"), await from(1, ""), await from(1, `0${String(one.nextCursor)}`), await from(1, nextCursor), await from(2, one.nextCursor), await alice.fails(LIST, { cursor: one.nextCursor })],
+      want: times(7, "InvalidParams"),
     };
   },
 

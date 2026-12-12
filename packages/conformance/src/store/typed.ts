@@ -1,7 +1,7 @@
 import type { PageContent } from "@agentpages/protocol";
 import type { Driver } from "../contract.js";
 import { actingAs, agent, type Cases, collection, having, LINK_READ, objectOfBytes, page, PUBLISH, type Session, SET_ACCESS, sharing, text, type, TYPE_PUBLISH, typed, typeId, viewer } from "./kit.js";
-import { type Acting, type ActingCases, COMMIT, committing, doc, limitsOf, mine, onBoth, onlyIf, put, remove, retyped, revisionsOf, seqOf, STATE_GET, stored, toolsOf, viewOf, within } from "./surface.js";
+import { type Acting, type ActingCases, COMMIT, committing, doc, limitsOf, listing, mine, onBoth, onlyIf, put, remove, retyped, revisionsOf, seqOf, STATE_GET, STATE_LIST, stored, toolsOf, twoSides, viewOf, within } from "./surface.js";
 
 /** Documents whose title, when they have one, is a text, and that have nothing else. */
 const titled = { type: "object", properties: { title: { type: "string" } }, additionalProperties: false };
@@ -30,7 +30,7 @@ const ON_BOTH: ActingCases = {
       await acting.answers(COMMIT, committing([having(fine, ["data", { title: 7 }])])),
       await acting.answers(COMMIT, committing([having(fine, ["data", { title: text(1), more: 1 }])])),
     ];
-    const allowed = [await revisionsOf(acting, [fine, within(undeclared, remove("a"))]), await revisionsOf(acting, [remove("a")])];
+    const allowed = [await revisionsOf(acting, [fine]), await revisionsOf(acting, [remove("a")])];
     return {
       got: [refused, allowed],
       want: [
@@ -82,6 +82,20 @@ const ON_BOTH: ActingCases = {
 };
 
 const EACH: Cases = {
+  "[TYPES-9] a view may delete from a collection the type does not declare": async (driver) => {
+    const [, view] = await twoSides(driver, ofTasks);
+    return { got: await revisionsOf(view, [put("a", {}), within(undeclared, remove("a"))]), want: [1] };
+  },
+
+  "[STORE-13] an agent that names a collection the type does not declare is told, and a view finds it empty": async (driver) => {
+    const [tools, view] = await twoSides(driver, ofTasks);
+    const [list, get] = [within(undeclared, listing()), within(undeclared, doc("a"))];
+    return {
+      got: [await tools.fails(STATE_LIST, list), await tools.fails(STATE_GET, get), (await view.ok(STATE_LIST, list)).documents, await view.ok(STATE_GET, get)],
+      want: ["InvalidParams", "InvalidParams", [], { document: null }],
+    };
+  },
+
   "[TYPES-9] the viewer scope of a typed page holds whatever its viewer puts there": async (driver) => {
     const alice = actingAs(driver, agent(1));
     await alice.ok(PUBLISH, having(page(1, 0), ["content", await ofTasks(alice, 1)]));
@@ -89,7 +103,7 @@ const EACH: Cases = {
     const [owner, ops] = [toolsOf(driver, { by: 1, on: 1 }), [put("a", { title: 7 })]];
     const own = await bob.ok(COMMIT, mine(committing(ops)));
     return {
-      got: [await owner.fails(COMMIT, committing(ops)), own.commit.changes.map((change) => change.revision), await seqOf(owner, [])],
+      got: [await owner.fails(COMMIT, committing(ops)), own.commit.changes.map((change) => change.revision), await seqOf(owner, [put("a", {})])],
       want: ["InvalidParams", [1], 1],
     };
   },

@@ -5,7 +5,7 @@ import { MODEL_CASES } from "./model.js";
 import { REPEAT_CASES } from "./repeats.js";
 import { SCOPE_CASES } from "./scopes.js";
 import { TYPED_CASES } from "./typed.js";
-import { type ActingCases, after, COMMIT, COMMITS, committing, doc, listing, onBoth, onlyIf, put, remove, seqsAfter, STATE_GET, STATE_LIST, stored, type Surface, within } from "./surface.js";
+import { type ActingCases, after, COMMIT, COMMITS, committing, doc, listing, onBoth, onlyIf, put, remove, seqsAfter, STATE_GET, STATE_LIST, stored, type Surface, touching, within } from "./surface.js";
 
 const MS_PER_SECOND = 1000;
 
@@ -80,8 +80,8 @@ const ON_BOTH: ActingCases = {
   },
 
   "[STATE-4] commits returns the commits after since, and the current seq": async (acting) => {
-    const first = await acting.ok(COMMIT, committing([]));
-    const second = await acting.ok(COMMIT, committing([]));
+    const first = await acting.ok(COMMIT, touching());
+    const second = await acting.ok(COMMIT, touching());
     return {
       got: [await acting.ok(COMMITS, after(0)), await acting.ok(COMMITS, after(1)), await acting.ok(COMMITS, after(2))],
       want: [
@@ -143,12 +143,12 @@ const ON_BOTH: ActingCases = {
   },
 
   "[STATE-20] a commit is kept while it is at most commitRetentionSeconds old, and a since before one that is no longer kept must resync": async (acting, driver) => {
-    const old = await acting.ok(COMMIT, committing([]));
+    const old = await acting.ok(COMMIT, touching());
     driver.advance(driver.capability.limits.commitRetentionSeconds * MS_PER_SECOND);
     const atTheLimit = await acting.ok(COMMITS, after(0));
     driver.advance(1);
     const beyond = [await acting.fails(COMMITS, after(0)), await acting.ok(COMMITS, after(1))];
-    const fresh = await acting.ok(COMMIT, committing([]));
+    const fresh = await acting.ok(COMMIT, touching());
     return {
       got: [atTheLimit, beyond, await acting.fails(COMMITS, { ...after(0), limit: 1 }), await acting.ok(COMMITS, after(1)), await acting.ok(COMMITS, after(2))],
       want: [{ commits: [old.commit], seq: 1 }, ["ResyncRequired", { commits: [], seq: 1 }], "ResyncRequired", { commits: [fresh.commit], seq: 2 }, { commits: [], seq: 2 }],
@@ -156,7 +156,7 @@ const ON_BOTH: ActingCases = {
   },
 
   "[COMMON-9] a state request whose values break a rule of section 2.1 is malformed": async (acting) => {
-    const [read, listed, followed, first, none] = [doc("a"), listing(), after(0), put("a", {}), committing([])];
+    const [read, listed, followed, first, none] = [doc("a"), listing(), after(0), put("a", {}), touching()];
     const broken = await Promise.all([
       acting.fails(STATE_GET, having(read, ["collection", text(1)])),
       acting.fails(STATE_GET, having(read, ["id", ofLength(129)])),

@@ -20,7 +20,7 @@ export interface Checks {
 /** A schema that was valid when its type was published compiles. */
 const compiledBy = (compiler: SchemaCompiler, schema: JsonSchema): CompiledSchema => {
   const compiled = compiler.compile(schema);
-  return "error" in compiled ? corrupt() : compiled;
+  return "issues" in compiled ? corrupt() : compiled;
 };
 
 export const checksWith = (compiler: SchemaCompiler): Checks => {

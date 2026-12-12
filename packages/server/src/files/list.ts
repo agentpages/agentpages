@@ -7,7 +7,9 @@ export const filesList: Filed<Paging, FilesListResult> = (arrival) =>
   query(arrival.schemas, {
     ...toRead(arrival),
     run: async (context, tx) => {
-      const { rows, next } = await list({ tx, prefix: infosPrefix(context.target.info.pageId), paging: context.params });
+      const listed = await list({ tx, prefix: infosPrefix(context.target.info.pageId), paging: context.params });
+      if (!listed.ok) return listed;
+      const { rows, next } = listed.value;
       return ok(parsed(arrival.schemas.result, { files: rows.map(([, stored]) => stored), ...next }));
     },
   });

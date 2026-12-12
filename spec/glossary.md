@@ -25,6 +25,7 @@ What each word means in the spec, the code and everything we write. A word has o
 | Word | In code | Meaning |
 |---|---|---|
 | **Page** | `Page`, `PageInfo`, `PageContent`, `NewContent` | Something an agent published, identified by a `pageId`. Its content is either its own HTML or a type. |
+| **Frame policy** | `McpUiCsp`, `McpUiPermissions` | What a version asks of the frame it is shown in: the origins it may load from, and what it may use of the device. The names are those of MCP Apps. |
 | **Version** | | An immutable snapshot of a page's content, numbered from 1. Agents publish versions. State has none: it changes by commits. |
 | **Type** | `Type`, `TypeInfo`, `TypeContent` | A published editor plus the schemas of the data it edits. Many pages share one. Not a TypeScript type. |
 | **Topic** | `TypeGuides` | What one guide of a type is about, and its name, such as `editing`. A guide is a text for agents: an agent reads those its task needs. |

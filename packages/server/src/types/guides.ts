@@ -5,7 +5,7 @@ import { currentContent, type Page } from "../pages/records.js";
 import { type Context, type Outcome, parsed, refuse } from "../pipeline/index.js";
 import { typeKey, typeVersionKey } from "./keys.js";
 
-type Teaching = Pick<TypesGetResult, "topics" | "guides">;
+type Teaching = Pick<TypesGetResult, "typeId" | "topics" | "guides">;
 
 /** What the current version of a type teaches. */
 export const teachingOf = async (tx: Reader, typeId: string): Promise<Teaching> => {
@@ -30,7 +30,9 @@ export const taught =
     const outcome = await run(context, tx);
     if (outcome.ok || outcome.refusal.code === undefined) return outcome;
     const { code } = outcome.refusal;
-    const { topics, guides } = await teachingOn(tx, context.target);
+    const { typeId, topics, guides } = await teachingOn(tx, context.target);
     const topic = topics.find((name) => quotes(String(guides[name]), code));
-    return topic === undefined ? outcome : refuse({ ...outcome.refusal, topic });
+    if (topic === undefined) return outcome;
+    const message = `${outcome.refusal.message}\ntypes_guide { "typeId": "${typeId}", "topics": ["${topic}"] } teaches this.`;
+    return refuse({ ...outcome.refusal, message, topic });
   };

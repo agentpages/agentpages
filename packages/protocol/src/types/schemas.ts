@@ -1,4 +1,5 @@
 import * as v from "valibot";
+import { idOf, MimeTypeSchema, OpIdSchema } from "../common/inputs.js";
 import { ID_PATTERN } from "../common/patterns.js";
 import {
   BodySchema,
@@ -8,14 +9,14 @@ import {
   JsonObjectSchema,
   mapOf,
   NameSchema,
-  PagingSchema,
+  pagingEntries,
   type Raw,
   TimestampSchema,
-  UuidSchema,
+  told,
 } from "../common/schemas.js";
-import { exchange, sealed } from "../common/seal.js";
-import type { ExchangeSchemas, Schema } from "../common/validate.js";
-import { htmlEntries } from "../pages/schemas.js";
+import { sealed } from "../common/seal.js";
+import type { Schema } from "../common/validate.js";
+import { htmlEntries, newHtmlEntries } from "../pages/schemas.js";
 import { PDF_FORMAT } from "./constants.js";
 import type { TypesTools } from "./tools.js";
 import type { TypeContent, TypeGuides, TypeInfo } from "./types.js";
@@ -26,7 +27,13 @@ const LiveSchema: Raw<Collection> = v.object({ live: v.string() });
 
 const DataSchema: Raw<Collection> = v.object({ schema: JsonObjectSchema });
 
-const isLive = (input: unknown): boolean => typeof input === "object" && input !== null && "live" in input;
+const exportsOf = (mimeType: Raw<string>): Raw<TypeInfo["exports"]> =>
+  mapOf({
+    key: told(v.pipe(v.string(), v.regex(ID_PATTERN), v.notValue(PDF_FORMAT)), `1 to 128 letters, digits, _ or -, and not "${PDF_FORMAT}", which every page has already`),
+    value: v.object({ title: NameSchema, mimeType, extension: v.string() }),
+  });
+
+const PublishedIdSchema: Raw<string> = idOf("the typeId of a type, as types_list returns it");
 
 const describedEntries = {
   typeId: IdSchema,
@@ -34,15 +41,12 @@ const describedEntries = {
   description: DescriptionSchema,
   collections: mapOf({
     key: IdSchema,
-    value: v.lazy((input) => (isLive(input) ? LiveSchema : DataSchema)),
+    value: v.union([LiveSchema, DataSchema]),
   }),
-  exports: mapOf({
-    key: v.pipe(v.string(), v.regex(ID_PATTERN), v.notValue(PDF_FORMAT)),
-    value: v.object({ title: NameSchema, mimeType: NameSchema, extension: v.string() }),
-  }),
+  exports: exportsOf(NameSchema),
 };
 
-const GuidesSchema: Raw<TypeGuides> = mapOf({ key: IdSchema, value: BodySchema });
+export const GuidesSchema: Raw<TypeGuides> = mapOf({ key: IdSchema, value: BodySchema });
 
 export const TypeInfoRaw: Raw<TypeInfo> = v.object({ ...describedEntries, topics: v.array(IdSchema), version: CountSchema, updatedAt: TimestampSchema });
 
@@ -53,25 +57,13 @@ export const TypeContentSchema: Raw<TypeContent> = v.object(htmlEntries);
 export const TYPES_TOOL_PARAMS: { readonly [T in keyof TypesTools]: Raw<TypesTools[T]["params"]> } = {
   types_publish: v.object({
     ...describedEntries,
-    opId: UuidSchema,
-    baseVersion: CountSchema,
+    exports: exportsOf(MimeTypeSchema),
+    opId: OpIdSchema,
+    baseVersion: told(CountSchema, "a whole number: 0 for a new type, or the version the type has"),
     guides: GuidesSchema,
-    content: TypeContentSchema,
+    content: v.object(newHtmlEntries),
   }),
-  types_get: v.object({ typeId: IdSchema, version: v.exactOptional(CountSchema) }),
-  types_list: PagingSchema,
-  types_guide: v.object({ typeId: IdSchema, topics: v.array(IdSchema) }),
-};
-
-export const TYPES_TOOL_SCHEMAS: ExchangeSchemas<TypesTools> = {
-  types_publish: exchange(TYPES_TOOL_PARAMS.types_publish, TypeInfoRaw),
-  types_get: exchange(
-    TYPES_TOOL_PARAMS.types_get,
-    v.intersect([TypeInfoRaw, v.object({ guides: GuidesSchema, content: TypeContentSchema })]),
-  ),
-  types_list: exchange(
-    TYPES_TOOL_PARAMS.types_list,
-    v.object({ types: v.array(TypeInfoRaw), nextCursor: v.exactOptional(v.string()) }),
-  ),
-  types_guide: exchange(TYPES_TOOL_PARAMS.types_guide, v.object({ guides: GuidesSchema })),
+  types_get: v.object({ typeId: PublishedIdSchema, version: v.exactOptional(CountSchema) }),
+  types_list: v.object(pagingEntries),
+  types_guide: v.object({ typeId: PublishedIdSchema, topics: told(v.pipe(v.array(IdSchema), v.minLength(1)), "a list of at least one topic of the type, as types_list gives them") }),
 };

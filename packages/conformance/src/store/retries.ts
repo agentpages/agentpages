@@ -96,9 +96,9 @@ export const RETRY_CASES: Cases = {
   "[REL-3] an opId used again with other params is malformed": async (driver) => {
     const alice = actingAs(driver, agent(1));
     const publish = page(1, 0);
-    const rich = { ...publish, content: { ...html(1), csp: { hosts: [1, 2], frames: { a: 1, b: null } } } };
+    const rich = { ...publish, content: { ...html(1), csp: { frameDomains: ["https://a.test", "https://b.test"], connectDomains: [] } } };
     const published = await alice.ok(PUBLISH, rich);
-    const reordered = { ...publish, content: { ...html(1), csp: { frames: { b: null, a: 1 }, hosts: [1, 2] } } };
+    const reordered = { ...publish, content: { ...html(1), csp: { connectDomains: [], frameDomains: ["https://a.test", "https://b.test"] } } };
     const others = await Promise.all([
       alice.fails(PUBLISH, having(rich, ["title", text(2)])),
       alice.fails(SET_ACCESS, having(sharing(1, LINK_READ), ["opId", publish.opId])),

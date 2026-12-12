@@ -64,7 +64,7 @@ test("[SERVER-3] a commit to a typed page compiles the schema of each collection
   target.restart();
   const afterRestart = await commitTo(target, [1, 25, [put("e", { title: "Plan" })]]);
 
-  expect([errors, afterRestart]).toStrictEqual([[undefined, undefined, "InvalidParams", undefined, "InvalidParams"], undefined]);
+  expect([errors, afterRestart]).toStrictEqual([[undefined, "NotFound", "InvalidParams", undefined, "InvalidParams"], undefined]);
   expect([afterTasks, compiled]).toStrictEqual([[TITLED], [TITLED, NUMBERED, TITLED]]);
 });
 

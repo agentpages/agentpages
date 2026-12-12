@@ -11,6 +11,6 @@ export const viewportProblem = ({ viewport, limits }: ViewportCheck): Problem | 
   viewport.width > limits.maxWidth || viewport.height > limits.maxHeight
     ? {
         error: "LimitExceeded",
-        message: `viewport ${viewport.width}x${viewport.height} is larger than ${limits.maxWidth}x${limits.maxHeight}`,
+        message: `viewport: ${viewport.width} by ${viewport.height} is larger than the largest there is, ${limits.maxWidth} by ${limits.maxHeight}. To see further down, send y.`,
       }
     : undefined;

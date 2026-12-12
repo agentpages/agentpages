@@ -1,7 +1,7 @@
 import { type Answer, type Diagnostic, TOOL_SCHEMAS } from "@agentpages/protocol";
 import { expect, test } from "vitest";
 import { PICTURE, rendererOf } from "./support/renderer.ts";
-import { ADVERTISED, call, COMMIT, committed, committing, failureOf, HOST_REQUEST, op, PAGE, PUBLISHED, publishing, put, resultOf, uuid, world, type World } from "./support/store.ts";
+import { ADVERTISED, call, COMMIT, committed, committing, failureOf, HOST_REQUEST, op, PAGE, PUBLISHED, publishing, put, resultOf, UNANSWERED, uuid, world, type World } from "./support/store.ts";
 
 const urlOf = (answer: Answer): string => resultOf(TOOL_SCHEMAS.pages_publish.result, answer).url;
 
@@ -60,7 +60,7 @@ test("[RENDER-9] the 1280 by 800 of a render that names no viewport is within th
   const target = world({ ports: { renderer: { ...renderer, limits: { ...renderer.limits, maxWidth: 1279 } } } });
   await call(target, PUBLISHED);
 
-  expect(failureOf(await rendering(target))).toMatchObject({ error: "LimitExceeded", message: "viewport 1280x800 is larger than 1279x900" });
+  expect(failureOf(await rendering(target))).toMatchObject({ error: "LimitExceeded", message: expect.stringContaining("1280 by 800 is larger than the largest there is, 1279 by 900") as unknown });
   expect(jobs).toStrictEqual([]);
 });
 
@@ -69,9 +69,9 @@ test("[RENDER-17] a full queue, a page that stops the browser and a browser that
   const failures = await Promise.all(outcomes.map(async (outcome) => failureOf(await rendering((await withPage(outcome)).target))));
 
   expect(failures).toMatchObject([
-    { error: "RateLimited", retryable: true, retryAfterMs: 700, message: "Too many renders wait. Wait 700 ms." },
-    { error: "LimitExceeded", retryable: false, message: expect.stringContaining("no picture of it could be taken") as unknown },
-    { error: "Unavailable", retryable: true, message: expect.stringContaining("The browser failed.") as unknown },
+    { error: "RateLimited", retryable: true, retryAfterMs: 700, message: expect.stringContaining("Wait 700 ms, then repeat the same call.") as unknown },
+    { error: "LimitExceeded", retryable: false, message: expect.stringContaining("there is no picture of it") as unknown },
+    { error: "Unavailable", retryable: true, message: expect.stringContaining("the browser that takes the picture failed. Repeat") as unknown },
   ]);
 });
 
@@ -170,7 +170,7 @@ test("[RENDER-17] a render whose storage fails or is corrupt when its turn comes
     return Promise.resolve();
   }));
 
-  expect([failureOf(down)?.message, failureOf(corrupt)?.error]).toStrictEqual([expect.stringContaining("The storage did not answer."), "Internal"]);
+  expect([failureOf(down)?.message, failureOf(corrupt)?.error]).toStrictEqual([UNANSWERED, "Internal"]);
 });
 
 test("[RENDER-17] a render whose storage fails asks no browser", async () => {

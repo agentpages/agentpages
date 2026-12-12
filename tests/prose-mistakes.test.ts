@@ -26,7 +26,7 @@ const launch = "now"; // plan
 
 const shapes = (...ops: DocOp[]): string[] => done(PLAN, ...ops).doc.children.map(shapeOf);
 
-const before = shapes();
+const before = PLAN.children.map(shapeOf);
 
 const planWith = (...[at, gone, ...come]: [number, number, ...string[]]): string[] => before.toSpliced(at, gone, ...come);
 
@@ -111,7 +111,7 @@ test("[PROSE-6] the exact words win from words in another case", () => {
 test("[PROSE-11] words that are there more than once are refused, with each place and its number", () => {
   const refusal = refused(PLAN, replace("plan", "x"));
 
-  expect(refusal).toMatchObject({ error: "InvalidParams", code: "find_repeats", message: '"plan" is there 3 times. Send nth, 1 to 3, or a longer quote.' });
+  expect(refusal).toMatchObject({ error: "InvalidParams", code: "find_repeats", message: 'ops[0]: "plan" is there 3 times. current numbers them: send nth, 1 to 3, or a longer quote.' });
   expect(String(refusal.current).replaceAll(/ [0-9a-f]{8} /gu, " ")).toBe(
     "nth 1 @a0 Launch plan\nnth 2 @a1 The launch plan is short: we say “go” –…\nnth 3 @a10 …onst launch = \"now\"; // plan",
   );
@@ -132,37 +132,40 @@ test("[PROSE-6] a number or a block says which of the words are meant", () => {
   expect(refused(PLAN, { op: "delete", target: { find: "Ask Ana", within: "gone" } }).code).toBe("block_gone");
 });
 
+const OUTLINE = /^@a0 [0-9a-f]{8} # Launch plan\n@a1 [0-9a-f]{8} The launch plan is/u;
+
 test("[PROSE-11] words that are not there are refused, with the text that is most like them", () => {
   expect(refused(PLAN, replace("The launch plan was short", "x"))).toMatchObject({
     error: "Conflict",
     code: "find_none",
-    message: 'Not found: "The launch plan was short". The closest is below: quote it as it is.',
+    message: 'ops[0]: "The launch plan was short" is not there. current has what is closest: quote that as it is.',
     current: matching(/^@a1 [0-9a-f]{8}\nThe launch plan is \*\*short\*\*: we say “go” – and it’s \[live\]\(https:\/\/a\.io\)…$/u),
   });
   expect(refused(PLAN, replace("nothing like anything", "x"))).toStrictEqual({
     error: "Conflict",
     code: "find_none",
     opIndex: 0,
-    message: 'Not found: "nothing like anything". Read the document and quote it as it is.',
+    message: 'ops[0]: "nothing like anything" is not there. current has how each block starts: read the one you mean, and quote it as it is.',
+    current: matching(OUTLINE),
   });
   expect(refused(PLAN, replace("Send no invites, no reminder", "x")).current?.split("\n")).toHaveLength(4);
-  expect(refused(PLAN, replace("Risks high up", "x")).current).toBeUndefined();
+  expect(refused(PLAN, replace("Risks high up", "x")).current).toMatch(OUTLINE);
   expect(refused(PLAN, replace("Risks high", "x")).current).toMatch(/^@a6 .*\n## Risks\n@a8 .*\nRisks are low\.$/u);
   expect(refused(docFrom("a b\n\na c\n\na d"), replace("A.Z", "x")).current?.split("\n")).toHaveLength(4);
-  expect(refused(PLAN, replace("?!", "x")).message).toContain("Read the document");
-  expect(refused(schema.node("doc"), replace("a", "x")).message).toContain("Read the document");
-  expect(refused(PLAN, replace("x".repeat(80), "x")).message).toBe(`Not found: "${"x".repeat(60)}…". Read the document and quote it as it is.`);
+  expect(refused(PLAN, replace("?!", "x")).current).toMatch(OUTLINE);
+  expect(refused(schema.node("doc"), replace("a", "x")).current).toBe('The document has no text yet. Insert some at { "root": true }.');
+  expect(refused(PLAN, replace("x".repeat(80), "x")).message).toBe(`ops[0]: "${"x".repeat(60)}…" is not there. current has how each block starts: read the one you mean, and quote it as it is.`);
 });
 
 test.each(["", " \n", "****", "[](#a)".slice(0, 4)])("[PROSE-11] a quote of nothing, %j, is refused", (quote) => {
-  expect(refused(PLAN, replace(quote, "x"))).toMatchObject({ code: "find_none", message: containing("Read the document") });
+  expect(refused(PLAN, replace(quote, "x"))).toMatchObject({ code: "find_none", message: containing("is not there. current has how each block starts") });
 });
 
 test("[PROSE-11] words that run across blocks are refused, with the blocks", () => {
   expect(refused(PLAN, replace("Book the room Ask Ana", "x"))).toMatchObject({
     error: "Conflict",
     code: "find_none",
-    message: 'Those words run across blocks. Quote words of one block, or send blocks: ["a2","a3"].',
+    message: 'ops[0]: Those words run across blocks. Quote words of one block, or send blocks: ["a2","a3"].',
     current: matching(/^@a2 .*\n- Book the room\n@a3 .*\n {2}- Ask Ana$/u),
   });
   expect(refused(PLAN, replace("Ask Ana Send invites", "x")).message).toContain('["a3","a4"]');
@@ -172,20 +175,21 @@ test("[PROSE-11] words that run across blocks are refused, with the blocks", () 
 });
 
 test("[PROSE-11] the words of a plan are refused, with its block", () => {
-  const message = 'Those words are the plan of pending block a7. Replace it with blocks: ["a7"], which needs no guard.';
+  const message = 'ops[0]: Those words are the plan of pending block a7. Replace it with blocks: ["a7"], which needs no guard.';
 
   expect(refused(PLAN, replace("costs: what", "x"))).toStrictEqual({ error: "Conflict", code: "find_none", opIndex: 0, message });
-  expect(refused(PLAN, replace("define", "x")).message).toContain("Not found");
+  expect(refused(PLAN, replace("define", "x")).message).toContain("is not there");
   expect(refused(PLAN, rewrite("::pending[Costs: what we pay]", "x")).message).toBe(message);
 });
 
 test("[PROSE-11] a block that is gone is refused", () => {
-  const gone = { error: "Conflict", code: "block_gone", message: matching(/^There is no block (k3f9a|null)\. It was removed or replaced/u) };
+  const hash = String(refused(PLAN, { op: "delete", target: { blocks: ["a0"] } }).current).slice(4, 12);
+  const gone = { error: "Conflict", code: "block_gone", message: matching(/^ops\[0\]: There is no block (k3f9a|null) now\./u) };
 
   expect(refused(PLAN, insert({ blocks: ["k3f9a"] }, "x"))).toMatchObject(gone);
   expect(refused(PLAN, { op: "delete", target: { blocks: ["a0", "k3f9a"] }, force: true })).toMatchObject(gone);
   expect(refused(schema.node("doc", null, [schema.nodes.divider.create()]), insert({ blocks: ["x"] }, "x")).code).toBe("block_gone");
-  expect(refused(PLAN, { op: "delete", target: { blocks: [] } })).toMatchObject({ code: "block_gone", message: "`blocks` is empty. Send the id of a block." });
+  expect(refused(PLAN, { op: "delete", target: { blocks: [hash] }, force: true }).message).toContain(`That is the hash of block a0: send its id.`);
 });
 
 test.each(["a8", "@a8", "@a8 1f2e3d4c", " a8 "])("[PROSE-6] a block is found by %j", (id) => {

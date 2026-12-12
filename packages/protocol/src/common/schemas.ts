@@ -34,6 +34,12 @@ export const expectationOf = (issue: v.BaseIssue<unknown>): string => (issue.typ
 const isJsonObject = (input: unknown): input is JsonObject =>
   typeof input === "object" && input !== null && !Array.isArray(input);
 
+/** A schema that says in words what a value must be, for a refusal: they follow "must be". `{uuid}` in them is a fresh one. */
+export const told = <T>(schema: Raw<T>, words: string): Raw<T> => {
+  const worded = { ...schema, told: words };
+  return worded;
+};
+
 const NOT_AN_ARRAY = "a JSON object";
 
 /** A JSON object, passed on exactly as it came. What is neither an object nor an array is told to be `expected`. */
@@ -47,7 +53,7 @@ const jsonObject = (expected: string): Raw<JsonObject> =>
     }),
   );
 
-export const JsonObjectSchema: Raw<JsonObject> = jsonObject(NOT_AN_ARRAY);
+export const JsonObjectSchema: Raw<JsonObject> = told(jsonObject(NOT_AN_ARRAY), NOT_AN_ARRAY);
 
 /**
  * A JSON object that refuses what is no object in the words of `v.object`. It is the first check of params that
@@ -72,10 +78,10 @@ const valueProblems = (entry: Entry, value: Raw<unknown>): Finding[] =>
 /**
  * An object used as a map. Unlike `v.record`, it checks and keeps every key, `constructor` and `__proto__` included.
  */
-export const mapOf = <T>({ key, value }: MapRules<T>): Raw<Record<string, T>> =>
-  v.pipe(
+export const mapOf = <T>({ key, value }: MapRules<T>): Raw<Record<string, T>> => {
+  const schema = v.pipe(
     JsonObjectSchema,
-    v.rawTransform(({ dataset, addIssue, NEVER }) => {
+    v.rawTransform<JsonObject, Record<string, T>>(({ dataset, addIssue, NEVER }) => {
       const entries = Object.entries(dataset.value).map(([name, item]) => ({ name, item }));
       const problems = entries.flatMap((entry) => [...keyProblems(entry, key), ...valueProblems(entry, value)]);
       problems.forEach((problem) => {
@@ -86,6 +92,9 @@ export const mapOf = <T>({ key, value }: MapRules<T>): Raw<Record<string, T>> =>
         : Object.fromEntries(entries.map((entry) => [entry.name, v.parse(value, entry.item)]));
     }),
   );
+  const mapped = { ...schema, map: { key, value } };
+  return mapped;
+};
 
 type Told = (issue: v.StrictObjectIssue) => string;
 
@@ -108,7 +117,7 @@ export const described = <T>(schema: Raw<T>, description: string): Raw<T> => v.p
 const isRealDay = (timestamp: string): boolean =>
   new Date(timestamp).getUTCDate() === Number(timestamp.slice(8, 10));
 
-export const IdSchema: Raw<string> = v.pipe(v.string(), v.regex(ID_PATTERN));
+export const IdSchema: Raw<string> = told(v.pipe(v.string(), v.regex(ID_PATTERN)), "1 to 128 letters, digits, _ or -");
 
 export const UuidSchema: Raw<string> = v.pipe(v.string(), v.regex(UUID_PATTERN));
 
@@ -120,36 +129,31 @@ export const TimestampSchema: Raw<string> = v.pipe(
   }),
 );
 
-export const Base64Schema: Raw<string> = v.pipe(
-  v.string(),
-  v.rawCheck(({ dataset, addIssue }) => {
-    if (dataset.typed && !isBase64(dataset.value)) addIssue({ expected: "canonical base64" });
-  }),
+export const Base64Schema: Raw<string> = told(
+  v.pipe(
+    v.string(),
+    v.rawCheck(({ dataset, addIssue }) => {
+      if (dataset.typed && !isBase64(dataset.value)) addIssue({ expected: "canonical base64" });
+    }),
+  ),
+  "base64 in the standard alphabet, with padding",
 );
 
-export const NameSchema: Raw<string> = v.pipe(v.string(), v.regex(NAME_PATTERN));
+export const NameSchema: Raw<string> = told(v.pipe(v.string(), v.regex(NAME_PATTERN)), "text of 1 to 255 characters");
 
-export const DescriptionSchema: Raw<string> = v.pipe(v.string(), v.regex(DESCRIPTION_PATTERN));
+export const DescriptionSchema: Raw<string> = told(v.pipe(v.string(), v.regex(DESCRIPTION_PATTERN)), "text of at most 1024 characters");
 
-export const BodySchema: Raw<string> = v.pipe(v.string(), v.regex(BODY_PATTERN));
+export const BodySchema: Raw<string> = told(v.pipe(v.string(), v.regex(BODY_PATTERN)), "text of at most 65536 characters");
 
-export const CountSchema: Raw<number> = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(MAX_COUNT));
+export const CountSchema: Raw<number> = told(v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(MAX_COUNT)), "a whole number from 0");
 
-export const LimitSchema: Raw<number> = v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(MAX_LIMIT));
+export const LimitSchema: Raw<number> = told(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(MAX_LIMIT)), `a whole number from 1 to ${MAX_LIMIT}`);
 
 export const EmptySchema: Raw<Empty> = v.pipe(JsonObjectSchema, v.object({}));
 
 export const pagingEntries: { cursor: Optional<string>; limit: Optional<number> } = {
-  cursor: v.exactOptional(v.pipe(v.string(), v.regex(CURSOR_PATTERN))),
+  cursor: v.exactOptional(told(v.pipe(v.string(), v.regex(CURSOR_PATTERN)), "the nextCursor of the last result of this tool, as it was")),
   limit: v.exactOptional(LimitSchema),
 };
 
 export const PagingSchema: Raw<Paging> = v.pipe(JsonObjectSchema, v.object(pagingEntries));
-
-/**
- * The params of a view method as a Store tool takes them: one object of the method's entries and `pageId`, so that
- * its JSON Schema is a single object, as an MCP `inputSchema` must be.
- */
-export const ofPage = <Entries extends v.ObjectEntries>(
-  entries: Entries,
-): v.ObjectSchema<Entries & { pageId: Raw<string> }, undefined> => v.object({ ...entries, pageId: UuidSchema });

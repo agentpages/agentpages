@@ -257,6 +257,10 @@ export const committing = (opNumber: number, ops: unknown[]): Record<string, unk
 /** A `state_commit` of alice's to the page scope of `PAGE`. */
 export const committed = (opNumber: number, ops: unknown[]): [string, unknown] => ["state_commit", { pageId: PAGE, ...committing(opNumber, ops) }];
 
+/** What a Store says that cannot tell whether a request was done. */
+export const UNANSWERED: string =
+  "This is not a mistake in your call: the server could not answer now, and whether the call was done is unknown. Repeat the very same call, with the same opId if it has one: it is done once.";
+
 export const COMMIT = "agentpages/state/commit";
 
 /** The requests that make `PAGE` a page of the type `deck`, whose first version declares these collections. */

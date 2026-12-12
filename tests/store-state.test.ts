@@ -125,7 +125,7 @@ test("[REL-27] a remembered commit that the storage damaged is an Internal error
 
 /** A compiler that takes every schema until it is `broken`, and none after. */
 const fickle = (state: { broken: boolean }): Ports["compiler"] => ({
-  compile: (schema) => (state.broken ? { error: "InvalidParams", message: "The compiler changed its mind." } : ajvSchemaCompiler.compile(schema)),
+  compile: (schema) => (state.broken ? { issues: [{ message: "The compiler changed its mind." }] } : ajvSchemaCompiler.compile(schema)),
 });
 
 test("[REL-27] a type whose stored schema no longer compiles is an Internal error, and the commit changes nothing", async () => {
@@ -162,11 +162,11 @@ test("[ERR-3] the message of a commit that the type of its page does not allow n
   ];
 
   expect(answers.map(blamed)).toStrictEqual([
-    ["op 1: the type does not declare the collection notes", 1],
-    ["op 0: data.title: must be string", 0],
-    ["op 1: data: must have required property 'title'", 1],
-    ["The ifRevision of op 0 no longer holds.", 0],
-    ["op 0: the type does not declare the collection constructor", 0],
+    ["ops[1].collection: the type of this page has no collection notes. There are: tasks.", 1],
+    ["ops[0].data.title: must be text, not 7.", 0],
+    ["ops[1].data.title: missing. The schema of the collection asks for it.", 1],
+    ["ops[0].ifRevision: tasks/a does not exist. To create it, send ifRevision: 0.", 0],
+    ["ops[0].collection: the type of this page has no collection constructor. There are: tasks.", 0],
   ]);
 });
 
@@ -174,5 +174,5 @@ test("[ERR-3] an issue of the schema compiler that names no place is about the d
   const target = world({ ports: { compiler: { compile: () => ({ check: () => [{ message: "is not wanted" }] }) } } });
   await callEach(target, TITLED);
 
-  expect(blamed(await call(target, committed(3, [put("a")])))).toStrictEqual(["op 0: data: is not wanted", 0]);
+  expect(blamed(await call(target, committed(3, [put("a")])))).toStrictEqual(["ops[0].data: is not wanted", 0]);
 });

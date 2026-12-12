@@ -232,12 +232,45 @@ const isCursor = (text: string): boolean => Array.from(text).every((character) =
 
 const DATES = ["2024-02-29T00:00:00.000Z", "2023-02-29T00:00:00.000Z", "2100-02-29T00:00:00.000Z", "2000-02-29T00:00:00.000Z"];
 
+const saysSomething = (text: string): boolean => text.trim() !== "";
+
+const SPACE = /\s/u;
+
+/** A type and a subtype, and after a semicolon its parameters on one line. */
+const isMediaType = (text: string): boolean => {
+  const [type = "", ...parameters] = text.split(";");
+  const parts = type.split("/");
+  return length(text) <= STATED.nameTo && parts.length === 2 && parts.every((part) => part !== "" && !SPACE.test(part)) && !/[\r\n]/u.test(parameters.join(";"));
+};
+
+const isHost = (text: string): boolean => text.split(".").every((label) => label !== "" && madeOf(`${ALPHANUMERIC}-`)(label));
+
+const isPort = (text: string): boolean => text !== "" && madeOf(DIGITS)(text);
+
+/** A scheme, a host that may start with a wildcard, and a port. */
+const isOrigin = (text: string): boolean => {
+  const [scheme = "", named = "", ...more] = text.split("://");
+  const [host = "", port = "0", ...rest] = named.split(":");
+  return ["http", "https", "ws", "wss"].includes(scheme) && [...more, ...rest].length === 0 && isHost(host.replace(/^\*\./u, "")) && isPort(port);
+};
+
 export const RULES = {
   id: stringRule({ accepts: isId, valid: ids, extremes: idExtremes }),
   exportFormat: stringRule({ accepts: isExportFormat, valid: ids.filter(isExportFormat), extremes: idExtremes }),
   uuid: stringRule({ accepts: isUuid, valid: uuids }),
   timestamp: stringRule({ accepts: isTimestamp, valid: timestamps, also: looseClocks, extremes: DATES }),
   clockReading: stringRule({ accepts: isClockReading, valid: timestamps, also: looseClocks, extremes: DATES }),
+  /** Section 5 (STORE-10): what the input of a tool asks for beyond section 2.1. */
+  filled: stringRule({ accepts: (text) => text !== "" && isBase64(text), valid: base64s.filter((text) => text !== ""), also: looseBase64s, extremes: BASE64_EXTREMES }),
+  written: {
+    base: "string",
+    accepts: (value) => isString(value) && saysSomething(value) && length(value) <= STATED.bodyTo,
+    valid: fc.string({ minLength: 1, maxLength: 20, unit: "binary" }).filter(saysSomething),
+    near: fc.oneof(fc.string({ maxLength: 3 }), fc.constantFrom("", " ", "\n\t", "\u3000", ` ${"a".repeat(STATED.bodyTo)}`, "a".repeat(STATED.bodyTo)), fc.jsonValue()),
+  },
+  mediaType: stringRule({ accepts: isMediaType, valid: fc.constantFrom("image/png", "text/plain;charset=utf-8", "application/vnd.a+json"), extremes: ["text", "text/", "/png", "a b/c", "text/plain\n", `a/${"b".repeat(253)}`, `a/${"b".repeat(254)}`] }),
+  origin: stringRule({ accepts: isOrigin, valid: fc.constantFrom("https://cdn.example", "https://*.example", "wss://live.example:8443"), extremes: ["*", "https:", "https://a.example/b", "https://", "https://*", "https://a..b", "https://a.example:"] }),
+  ordinal: integerRule(1, MAX_COUNT),
   base64: stringRule({ accepts: isBase64, valid: base64s, also: looseBase64s, extremes: BASE64_EXTREMES }),
   version: stringRule({ accepts: isVersion, valid: versions, extremes: ["0.1", "1", "1.", ".1", "1.2.3"] }),
   name: sized(STATED.nameFrom, STATED.nameTo),

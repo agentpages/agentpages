@@ -16,7 +16,7 @@ import { RULES } from "./support/rules.ts";
 import { capabilityExample, methodRows, spec } from "./support/spec.ts";
 import { methodToolRows, parsed, subject, SUBJECTS, verdict } from "./support/subjects.ts";
 import { isObject } from "./support/json.ts";
-import { near, type Shape, withChange } from "./support/values.ts";
+import { near, type Path, type Shape, withChange } from "./support/values.ts";
 
 const STORE_METHODS = [
   "agentpages/state/get",
@@ -45,21 +45,20 @@ test("[TOOLS-1] the tool of a state or files method drops agentpages/ and replac
 
 const withPageId = (params: unknown, pageId: unknown): unknown => (isObject(params) ? { ...params, pageId } : params);
 
-test.each(STORE_METHODS)("[TOOLS-1] the tool of %s takes the same params plus pageId and returns the same result", (method) => {
+test.each(STORE_METHODS)("[TOOLS-1] the tool of %s takes the params of the method plus pageId and returns the same result", (method) => {
   const tool = TOOL_SCHEMAS[toolName(method)];
-  const params = subject(`${method} params`);
+  const params = subject(`${toolName(method)} params`);
+  const named = subject(`${method} params`).shape.fields.map((field) => field.name);
   const result = subject(`${method} result`);
   const calls = fc.record({ input: near(params.shape), pageId: RULES.uuid.near, output: near(result.shape) });
 
   fc.assert(
     fc.property(calls, ({ input, pageId, output }) => {
-      expect(verdict(tool.params, withPageId(input, pageId))).toBe(
-        [params.shape.accepts(input), RULES.uuid.accepts(pageId)].every(Boolean),
-      );
-      expect(verdict(tool.params, input)).toBe(false);
+      expect(verdict(tool.params, withPageId(input, pageId))).toBe(params.shape.accepts(withPageId(input, pageId)));
       expect(verdict(tool.result, output)).toBe(verdict(METHOD_SCHEMAS[method].result, output));
     }),
   );
+  expect(params.shape.fields.map((field) => field.name)).toStrictEqual([...named, "pageId"]);
 });
 
 const without = (capability: unknown, feature: Feature): unknown =>
@@ -101,6 +100,12 @@ const optionFor = (shape: Shape, value: unknown): Shape =>
 const shapeUnder = (shape: Shape, name: string): Shape =>
   shape.fields.find((field) => field.name === name)?.shape ?? shape.item ?? shape;
 
+const isInput = ({ shape }: { shape: Shape }): boolean => shape.closed === true;
+
+const OPEN = SUBJECTS.filter((candidate) => !isInput(candidate));
+
+const INPUTS = SUBJECTS.filter(isInput);
+
 /** `value` with fields the spec does not know added to every object the shape declares. */
 const withUnknownFields = (value: unknown, { shape, extra }: Unknowns): unknown => {
   const chosen = optionFor(shape, value);
@@ -115,7 +120,7 @@ const withUnknownFields = (value: unknown, { shape, extra }: Unknowns): unknown 
   return { ...Object.fromEntries(known), ...(chosen.kind === "object" && chosen.closed !== true ? extra : {}) };
 };
 
-test.each(SUBJECTS)("[VER-1] fields the spec does not know never change whether $name is valid", ({ shape, schema }) => {
+test.each(OPEN)("[VER-1] fields the spec does not know never change whether $name is valid", ({ shape, schema }) => {
   fc.assert(
     fc.property(near(shape), unknownFields, (value, extra) => {
       expect(verdict(schema, withUnknownFields(value, { shape, extra }))).toBe(verdict(schema, value));
@@ -123,10 +128,33 @@ test.each(SUBJECTS)("[VER-1] fields the spec does not know never change whether 
   );
 });
 
-test.each(SUBJECTS)("[VER-1] fields the spec does not know are left out of a validated $name", ({ shape, schema }) => {
+test.each(OPEN)("[VER-1] fields the spec does not know are left out of a validated $name", ({ shape, schema }) => {
   fc.assert(
     fc.property(shape.valid, unknownFields, (value, extra) => {
       expect(parsed(schema, withUnknownFields(value, { shape, extra }))).toEqual(value);
+    }),
+  );
+});
+
+const under = (key: string | number, path: Path): Path => [key, ...path];
+
+/** The places of the objects of a value which a tool takes as it is declared. */
+const objectsIn = (value: unknown, shape: Shape): Path[] => {
+  const chosen = optionFor(shape, value);
+  if (Array.isArray(value)) return value.flatMap((item: unknown, at) => objectsIn(item, chosen.item ?? chosen).map((path) => under(at, path)));
+  if (!isObject(value)) return [];
+  const inside = Object.entries(value).flatMap(([name, child]) => objectsIn(child, shapeUnder(chosen, name)).map((path) => under(name, path)));
+  return chosen.kind === "object" ? [[], ...inside] : inside;
+};
+
+test.each(INPUTS)("[STORE-9] $name are refused for a field the tool does not have, at any depth, by its name", ({ shape, schema }) => {
+  const cases = shape.valid.chain((value) => fc.tuple(fc.constant(value), fc.constantFrom(...objectsIn(value, shape))));
+
+  fc.assert(
+    fc.property(cases, ([value, path]) => {
+      const checked = validate(schema, withChange(value, { path: [...path, "zzyzx"], replacement: 1, remove: false }));
+
+      expect(checked).toMatchObject({ ok: false, issues: [{ path: [...path, "zzyzx"], message: expect.stringMatching(/^there is no such field/u) as unknown }] });
     }),
   );
 });

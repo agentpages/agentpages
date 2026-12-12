@@ -45,20 +45,22 @@ const settled = (requestId: string, outcome: Outcome<unknown>): Settled => {
   return { kind: "result", result: value, ...image };
 };
 
+const AGAIN = "This is not a mistake in your call: the server could not answer now, and whether the call was done is unknown. Repeat the very same call, with the same opId if it has one: it is done once.";
+
 const STORAGE_DOWN: Outcome<never> = {
   ok: false,
-  refusal: { error: "Unavailable", message: "The storage did not answer. Repeat the request with the same opId." },
+  refusal: { error: "Unavailable", message: AGAIN },
 };
 
 const LIMITER_DOWN: Refusal = {
   error: "Unavailable",
-  message: "The rate limiter did not answer. Repeat the request with the same opId.",
+  message: AGAIN,
 };
 
 const nowhere = (): Refusal => ({ error: "NotFound", message: "The request names no page of this Store." });
 
 const rateLimited = (requestId: string, retryAfterMs: number): Settled =>
-  failed(requestId, { error: "RateLimited", message: `Too many requests. Wait ${retryAfterMs} ms.`, retryAfterMs });
+  failed(requestId, { error: "RateLimited", message: `These are too many calls for now, and this one was not done. Wait ${retryAfterMs} ms, then repeat it as it is.`, retryAfterMs });
 
 const none = (): undefined => {};
 
@@ -120,10 +122,14 @@ const decide = async <P, T, R, Who extends Principal>(attempt: Attempt<P, T, R, 
 
 const causeOf = (error: unknown): string => (error instanceof Error ? error.name : typeof error);
 
+/** What is told of a defect, which no other input avoids. */
+const failedText = (requestId: string): string =>
+  `This is not a mistake in your call: the Store failed, and its log has the cause under requestId ${requestId}. Do not repeat the call. Tell your person, with that requestId.`;
+
 const crashed =
   (requestId: string) =>
   (error: unknown): Decided => ({
-    answer: failed(requestId, { error: "Internal", message: "The Store failed. Its log has the cause." }),
+    answer: failed(requestId, { error: "Internal", message: failedText(requestId) }),
     noted: { cause: causeOf(error) },
   });
 

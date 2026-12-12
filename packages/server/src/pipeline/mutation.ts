@@ -55,7 +55,7 @@ const remember = (tx: Tx, { key, lock, record }: Remembering): void => {
 };
 
 const reused = (): Promise<Outcome<never>> =>
-  Promise.resolve(refuse({ error: "InvalidParams", message: "This opId was used before, for a request with other params." }));
+  Promise.resolve(refuse({ error: "InvalidParams", message: `opId: you used this one for a call with other input, and nothing was done now. For a new change choose a new opId, such as ${crypto.randomUUID()}. Send an old one again only with the very same input, to repeat a call that got no answer.` }));
 
 /** Whose requests a record of an `opId` belongs to. All anonymous viewers are one caller, named after their kind. */
 const callerOf = ({ kind, subject }: { kind: string; subject?: string }): string => `${kind}/${segment(subject ?? kind)}`;

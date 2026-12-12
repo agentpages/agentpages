@@ -147,7 +147,7 @@ export const htmlOfBytes = (bytes: number): PageContent => ({ kind: "html", html
 
 /** What a version may carry besides its html. */
 export const guards = (n: number): { csp: JsonObject; permissions: JsonObject } => ({
-  csp: { connectDomains: [`https://${n}.example`], frames: { last: null, first: [n, { deep: true }] } },
+  csp: { connectDomains: [`https://${n}.example`], frameDomains: [] },
   permissions: { camera: {} },
 });
 

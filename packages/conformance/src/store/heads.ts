@@ -1,7 +1,7 @@
 import { type Heads, HOST_OPERATION_SCHEMAS } from "@agentpages/protocol";
 import type { Driver } from "../contract.js";
 import { anonymous, type Cases, DELETE, deleting, LINK_READ, page, pageId, PRIVATE, PUBLISH, SET_ACCESS, sharing, times, viewer, type Visit } from "./kit.js";
-import { COMMIT, committing, mine, type StateOp, toolsOf, viewOf } from "./surface.js";
+import { COMMIT, committing, mine, type StateOp, toolsOf, touching, viewOf } from "./surface.js";
 import { collected, hostOf, REPLY, replying, RESOLVE, resolving, saying, scene, START } from "./threads.js";
 
 const HEADS: StateOp<Heads> = { name: "pages_heads", result: HOST_OPERATION_SCHEMAS.pages_heads.result };
@@ -60,7 +60,7 @@ export const HEADS_IN_STATE_CASES: Cases = {
     const [bob, carol] = [viewer(2, url), viewer(3, url)];
     const seen = (): Promise<Heads[]> => collected([anonymous(url), bob, carol], (visit) => headsFor(driver, visit));
     const before = await seen();
-    await toolsOf(driver, { by: 1, on: 1 }).ok(COMMIT, committing([]));
+    await toolsOf(driver, { by: 1, on: 1 }).ok(COMMIT, touching());
     const afterPage = await seen();
     await collected([bob, bob, carol], (visit) => viewOf(driver, visit).ok(COMMIT, mine(committing([]))));
     const [nobody, signedIn] = [{ version: 1, seq: 0, comments: 0 }, { version: 1, seq: 0, viewerSeq: 0, comments: 0 }];

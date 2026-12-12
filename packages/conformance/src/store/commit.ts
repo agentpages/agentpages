@@ -1,11 +1,51 @@
 import type { Op } from "@agentpages/protocol";
 import { type Cases, having, objectOfBytes, times } from "./kit.js";
-import { after, COMMIT, COMMITS, committing, doc, limitsOf, listing, onBoth, onlyIf, put, remove, revisionsOf, seqOf, STATE_GET, STATE_LIST, stored, within } from "./surface.js";
+import { after, COMMIT, COMMITS, committing, doc, limitsOf, listing, onBoth, onlyIf, put, remove, revisionsOf, seqOf, STATE_GET, STATE_LIST, stored, touching, twoSides, within } from "./surface.js";
 
 /** As many puts, each of a document of its own. */
 const puts = (count: number): Op[] => Array.from({ length: count }, (_, n) => put(`doc-${n}`, {}));
 
-export const COMMIT_CASES: Cases = onBoth({
+/** What a view may do without effect, and an agent may not. */
+const WITHOUT_EFFECT: Cases = {
+  "[STATE-12] a delete of a missing document by a view changes nothing and produces no Change": async (driver) => {
+    const [, view] = await twoSides(driver);
+    await view.ok(COMMIT, committing([put("a", {}), put("c", {})]));
+    await view.ok(COMMIT, committing([remove("a")]));
+    const { commit } = await view.ok(COMMIT, committing([remove("a"), onlyIf(remove("b"), 0), put("c", {})]));
+    return {
+      got: [commit.changes.map((change) => change.id), await revisionsOf(view, [put("a", {}), put("b", {})])],
+      want: [["c"], [3, 1]],
+    };
+  },
+
+  "[STORE-13] a delete of a missing document by an agent is not found, and nothing of its commit is done": async (driver) => {
+    const [tools] = await twoSides(driver);
+    await tools.ok(COMMIT, committing([put("a", {})]));
+    await tools.ok(COMMIT, committing([remove("a")]));
+    return {
+      got: [await tools.answers(COMMIT, committing([put("c", {}), remove("a")])), await tools.answers(COMMIT, committing([onlyIf(remove("b"), 0)])), await tools.ok(STATE_LIST, listing())],
+      want: [["NotFound", 1], ["NotFound", 0], { documents: [], seq: 2 }],
+    };
+  },
+
+  "[STATE-13] a commit of a view whose ops change nothing still succeeds and takes a seq": async (driver) => {
+    const [, view] = await twoSides(driver);
+    const before = (await view.ok(COMMITS, after(0))).seq;
+    const empty = await view.ok(COMMIT, committing([]));
+    const again = await view.ok(COMMIT, committing([remove("a")]));
+    return {
+      got: [empty.commit.seq - before, empty.commit.changes, again.commit.seq - before, await view.ok(COMMITS, after(before))],
+      want: [1, [], 2, { commits: [empty.commit, again.commit], seq: before + 2 }],
+    };
+  },
+
+  "[STORE-10] a commit of an agent without an op is malformed, and takes no seq": async (driver) => {
+    const [tools] = await twoSides(driver);
+    return { got: [await tools.fails(COMMIT, committing([])), await tools.ok(COMMITS, after(0))], want: ["InvalidParams", { commits: [], seq: 0 }] };
+  },
+};
+
+const ON_BOTH: Cases = onBoth({
   "[STATE-9] commit applies all of its ops or none of them": async (acting) => {
     const { commit } = await acting.ok(COMMIT, committing([put("a", { n: 1 })]));
     const refused = await acting.answers(COMMIT, committing([put("b", {}), remove("a"), onlyIf(put("c", {}), 4)]));
@@ -25,23 +65,6 @@ export const COMMIT_CASES: Cases = onBoth({
         { document: stored(first.commit, { id: "a", data: { kept: 1, dropped: { deep: true } }, revision: 1 }) },
         { document: stored(second.commit, { id: "a", data: { kept: 2 }, revision: 2 }) },
       ],
-    };
-  },
-
-  "[STATE-12] a delete of a missing document changes nothing and produces no Change": async (acting) => {
-    const { commit } = await acting.ok(COMMIT, committing([remove("b"), put("a", { n: 1 })]));
-    return {
-      got: [commit.changes.map((change) => change.id), await revisionsOf(acting, [put("b", {})]), await acting.ok(STATE_GET, doc("a"))],
-      want: [["a"], [1], { document: stored(commit, { id: "a", data: { n: 1 }, revision: 1 }) }],
-    };
-  },
-
-  "[STATE-13] a commit whose ops change nothing still succeeds and takes a seq": async (acting) => {
-    const empty = await acting.ok(COMMIT, committing([]));
-    const again = await acting.ok(COMMIT, committing([]));
-    return {
-      got: [empty.commit.seq, empty.commit.changes, again.commit.seq, await acting.ok(COMMITS, after(0))],
-      want: [1, [], 2, { commits: [empty.commit, again.commit], seq: 2 }],
     };
   },
 
@@ -87,7 +110,7 @@ export const COMMIT_CASES: Cases = onBoth({
       await revisionsOf(acting, [put("a", {})]),
       await revisionsOf(acting, [put("b", {}), put("a", {})]),
       await revisionsOf(acting, [remove("a")]),
-      await revisionsOf(acting, [remove("a"), put("b", {})]),
+      await revisionsOf(acting, [put("b", {})]),
       await revisionsOf(acting, [put("a", {})]),
     ];
     const { documents } = await acting.ok(STATE_LIST, listing());
@@ -113,7 +136,7 @@ export const COMMIT_CASES: Cases = onBoth({
       await seqOf(acting, [onlyIf(remove("a"), 2)]),
       await acting.fails(COMMIT, committing([onlyIf(put("a", {}), 2)])),
       await acting.fails(COMMIT, committing([onlyIf(put("b", {}), 1)])),
-      await revisionsOf(acting, [onlyIf(put("a", {}), 0), onlyIf(remove("b"), 0)]),
+      await revisionsOf(acting, [onlyIf(put("a", {}), 0)]),
       await revisionsOf(acting, [onlyIf(put("a", {}), 4)]),
     ];
     return { got: tried, want: [1, ["Conflict", 1], "Conflict", 2, "Conflict", 3, "Conflict", "Conflict", [4], [5]] };
@@ -131,7 +154,7 @@ export const COMMIT_CASES: Cases = onBoth({
   },
 
   "[REL-3] the opId of a commit used again with other params is malformed": async (acting) => {
-    const [params, swapped, none] = [committing([put("a", { x: 1, y: [1, 2] })]), committing([put("a", { x: 1, y: [2, 1] })]), committing([])];
+    const [params, swapped, none] = [committing([put("a", { x: 1, y: [1, 2] })]), committing([put("a", { x: 1, y: [2, 1] })]), touching()];
     const first = await acting.ok(COMMIT, params);
     const others = await Promise.all([swapped, none].map((other) => acting.fails(COMMIT, having(other, ["opId", params.opId]))));
     const reordered = await acting.ok(COMMIT, { ...params, ops: [put("a", { y: [1, 2], x: 1 })] });
@@ -143,7 +166,7 @@ export const COMMIT_CASES: Cases = onBoth({
   },
 
   "[REL-30] a repeated commit gets its first commit, and an opId used again with other ops is decided after the limits": async (acting, driver) => {
-    const params = committing([]);
+    const params = touching();
     const tooLarge = put("a", objectOfBytes(limitsOf(driver).maxDocumentBytes + 1));
     const first = await acting.ok(COMMIT, params);
     return {
@@ -168,3 +191,5 @@ export const COMMIT_CASES: Cases = onBoth({
     };
   },
 });
+
+export const COMMIT_CASES: Cases = { ...WITHOUT_EFFECT, ...ON_BOTH };

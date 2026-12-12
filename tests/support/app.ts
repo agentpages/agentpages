@@ -138,7 +138,7 @@ export interface Published {
 
 /** Publishes a page as the agent, and resolves with its link. */
 export const published = async (server: Server, { pageId = PAGE, baseVersion = 0, content = {}, access }: Published = {}): Promise<string> => {
-  const page = await called(server, ["pages_publish", { opId: op(baseVersion + 1), pageId, baseVersion, title: "Page", content: { kind: "html", html: HTML, ...content } }]);
+  const page = await called(server, ["pages_publish", { opId: op(baseVersion + 1), pageId, baseVersion, title: "Page", content: "kind" in content ? content : { kind: "html", html: HTML, ...content } }]);
   const shared = access === undefined ? page : await called(server, ["pages_set_access", { opId: op(99), pageId, access }]);
   return resultOf(TOOL_SCHEMAS.pages_publish.result, { kind: "result", result: shared }).url;
 };

@@ -6,7 +6,9 @@ import { TYPES_PREFIX } from "./keys.js";
 export const typesList: Handler<Paging, TypesListResult, Principal> = query(TOOL_SCHEMAS.types_list, {
   target: nothing,
   run: async ({ params }, tx) => {
-    const { rows, next } = await list({ tx, prefix: TYPES_PREFIX, paging: params });
+    const listed = await list({ tx, prefix: TYPES_PREFIX, paging: params });
+    if (!listed.ok) return listed;
+    const { rows, next } = listed.value;
     return ok({ types: rows.map(([, stored]) => parsed(TypeInfoSchema, stored)), ...next });
   },
 });

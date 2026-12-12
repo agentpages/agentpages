@@ -10,6 +10,6 @@ export const schemaProblem = ({ schema, limits }: { schema: JsonSchema; limits: 
   schemaBytes(schema) > limits.maxSchemaBytes
     ? {
         error: "LimitExceeded",
-        message: `schema of ${schemaBytes(schema)} bytes is larger than maxSchemaBytes ${limits.maxSchemaBytes}`,
+        message: `collections: a schema has ${schemaBytes(schema)} bytes, and may have at most ${limits.maxSchemaBytes}. Make it smaller.`,
       }
     : undefined;

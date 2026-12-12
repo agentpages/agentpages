@@ -28,12 +28,12 @@ const follow =
     const { since, limit = DEFAULT_LIMIT } = context.params;
     const { scope } = context.target;
     const seq = await seqOf(tx, scope);
-    if (since > seq) return refuse({ error: "InvalidParams", message: `since ${since} is beyond the current seq ${seq}.` });
+    if (since > seq) return refuse({ error: "InvalidParams", message: `since: ${since} is beyond the last commit, whose seq is ${seq}. Send since: ${seq} for what comes after it, or a lower one for what was before.` });
     const rows = await tx.scan({ prefix: logPrefix(scope), after: logKey(scope, since), limit });
     const followed = parsed(schemas.result, { commits: rows.map(([, stored]) => stored), seq });
     return reaches(context, followed)
       ? ok(followed)
-      : refuse({ error: "ResyncRequired", message: `The log no longer reaches since ${since}. List again.` });
+      : refuse({ error: "ResyncRequired", message: `The commits after ${since} are not all kept any more. Read the documents again with state_list, and go on from the seq it returns.` });
   };
 
 export const stateCommits = <P extends StateCommitsParams>(arrival: Arrival<P, StateCommitsResult>): Handler<P, StateCommitsResult, Principal> =>

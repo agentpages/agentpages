@@ -70,7 +70,7 @@ const anyEdit = anyDoc.chain((doc) =>
 const docAfter = (doc: Node, ops: DocOp[]): Node => {
   const result = edit(doc, { ops, random: counting() });
   if ("text" in result) return result.transform.doc;
-  if (result.refusal.code === "overlap") return doc;
+  if (["overlap", "no_change"].includes(result.refusal.code)) return doc;
   throw new Error(result.refusal.message);
 };
 

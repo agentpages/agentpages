@@ -1,10 +1,20 @@
-import type { JsonObject } from "../common/types.js";
+import type { Empty } from "../common/types.js";
 
 /** The MCP Apps `_meta.ui.csp` object. */
-export type McpUiCsp = JsonObject;
+export interface McpUiCsp {
+  connectDomains?: string[];
+  resourceDomains?: string[];
+  frameDomains?: string[];
+  baseUriDomains?: string[];
+}
 
 /** The MCP Apps `_meta.ui.permissions` object. */
-export type McpUiPermissions = JsonObject;
+export interface McpUiPermissions {
+  camera?: Empty;
+  microphone?: Empty;
+  geolocation?: Empty;
+  clipboardWrite?: Empty;
+}
 
 export interface PageInfo {
   pageId: string;

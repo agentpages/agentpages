@@ -12,19 +12,17 @@ const issueOf = (issue: v.BaseIssue<unknown>): Issue => ({
   path: (issue.path ?? []).map(keyOf),
 });
 
+/** A schema of this package, from what it does with an input. */
+export const schemaOf = <T>(validate: Schema<T>["~standard"]["validate"]): Schema<T> => ({ "~standard": { version: 1, vendor: "agentpages", validate } });
+
 /** The public form of a schema, which shows nothing of the library behind it. */
-export const sealed = <T>(raw: Raw<T>): Schema<T> => ({
-  "~standard": {
-    version: 1,
-    vendor: "agentpages",
-    validate: (input) => {
-      const result = v.safeParse(raw, input);
-      if (result.success) return { value: result.output };
-      const [first, ...rest] = result.issues;
-      return { issues: [issueOf(first), ...rest.map(issueOf)] };
-    },
-  },
-});
+export const sealed = <T>(raw: Raw<T>): Schema<T> =>
+  schemaOf((input) => {
+    const result = v.safeParse(raw, input);
+    if (result.success) return { value: result.output };
+    const [first, ...rest] = result.issues;
+    return { issues: [issueOf(first), ...rest.map(issueOf)] };
+  });
 
 interface Sealed<Params, Result> {
   readonly params: Schema<Params>;

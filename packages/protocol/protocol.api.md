@@ -15,6 +15,9 @@ export type Actor = {
 };
 
 // @public
+export const alike: (names: readonly string[], wanted: string) => string[];
+
+// @public
 export type Answer = Settled | {
     kind: "unknown-method";
     code: typeof METHOD_NOT_FOUND;
@@ -236,15 +239,6 @@ export interface DocEditParams {
     pageId: string;
 }
 
-// @public
-export interface DocEditRequest extends Omit<DocEditParams, "ops"> {
-    // (undocumented)
-    ops: unknown[];
-}
-
-// @public
-export const DocEditRequestSchema: Schema<DocEditRequest>;
-
 // @public (undocumented)
 export interface DocEditResult {
     // (undocumented)
@@ -348,6 +342,9 @@ export type DocView = {
 
 // @public
 export const DocViewSchema: Schema<DocView>;
+
+// @public
+export const either: (names: readonly string[]) => string;
 
 // @public
 export type Empty = Record<string, never>;
@@ -713,6 +710,9 @@ export interface InitializeResult {
 export const InitializeResultSchema: Schema<InitializeResult>;
 
 // @public
+export const insteadOf: (wanted: string, names: readonly string[]) => string;
+
+// @public
 export const invalidParams: (input: {
     requestId: string;
     issues: Issues;
@@ -833,6 +833,9 @@ export interface Limits {
     // (undocumented)
     syncIntervalMs: number;
 }
+
+// @public
+export const listed: (names: readonly string[]) => string;
 
 // @public (undocumented)
 export const LIVE_SCHEMAS: ExchangeSchemas<LiveCalls>;
@@ -995,10 +998,28 @@ export const MAX_LIMIT = 100;
 export const MCP_APPS_VERSION = "2026-01-26";
 
 // @public
-export type McpUiCsp = JsonObject;
+export interface McpUiCsp {
+    // (undocumented)
+    baseUriDomains?: string[];
+    // (undocumented)
+    connectDomains?: string[];
+    // (undocumented)
+    frameDomains?: string[];
+    // (undocumented)
+    resourceDomains?: string[];
+}
 
 // @public
-export type McpUiPermissions = JsonObject;
+export interface McpUiPermissions {
+    // (undocumented)
+    camera?: Empty;
+    // (undocumented)
+    clipboardWrite?: Empty;
+    // (undocumented)
+    geolocation?: Empty;
+    // (undocumented)
+    microphone?: Empty;
+}
 
 // @public
 export const METHOD_NOT_FOUND = -32601;
@@ -1034,6 +1055,9 @@ export const METHODS: { readonly [M in MethodName]: MethodInfo<M>; };
 
 // @public
 export interface Methods extends StateMethods, IdentityMethods, FilesMethods, ViewMethods {}
+
+// @public
+export const MIME_TYPE_PATTERN: RegExp;
 
 // @public (undocumented)
 export type Mutates<Params> = Params extends {
@@ -1294,6 +1318,9 @@ export interface Paging {
 }
 
 // @public
+export const pathText: (path: readonly PropertyKey[]) => string;
+
+// @public
 export const PDF_FORMAT = "pdf";
 
 // @public (undocumented)
@@ -1357,6 +1384,9 @@ export interface Problem {
 }
 
 // @public
+export const problemOf: (issues: Issues) => Problem;
+
+// @public
 export const PROSE = "prose";
 
 // @public (undocumented)
@@ -1364,6 +1394,12 @@ export const PROTOCOL_VERSION = "0.1";
 
 // @public
 export const QUOTE_PATTERN: RegExp;
+
+// @public
+export const quoted: (text: string) => string;
+
+// @public
+export const received: (value: unknown) => string;
 
 // @public
 export const RENDER_DEFAULTS: Required<Omit<RenderInput, "pageId">>;
@@ -1511,6 +1547,9 @@ export type Settled = {
     kind: "failure";
     failure: Failure;
 };
+
+// @public
+export const SOURCE_PATTERN: RegExp;
 
 // @public (undocumented)
 export interface StateCommitParams {
@@ -1753,7 +1792,7 @@ export type ToolsOf<M> = { [K in keyof M & string as ToolNameOf<K>]: M[K] extend
         result: M[K]["result"];
     } : never; };
 
-// @public (undocumented)
+// @public
 export const toToolError: (failed: Failure) => ToolError;
 
 // @public (undocumented)
@@ -1995,6 +2034,9 @@ export interface WindowPort {
 
 // @public
 export const windowPort: (input: WindowPort) => Port;
+
+// @public
+export const WRITTEN_PATTERN: RegExp;
 
 // (No @packageDocumentation comment for this package)
 

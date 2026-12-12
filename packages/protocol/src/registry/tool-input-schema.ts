@@ -17,7 +17,7 @@ export interface ToolInputSchema extends JsonObject {
 }
 
 /**
- * The `inputSchema` of a tool, as JSON Schema 2020-12: one object, with no `allOf`. It accepts every valid input. JSON objects the protocol does
+ * The `inputSchema` of a tool, as JSON Schema 2020-12: one object, with no `allOf`, and no field but those it names. It accepts every valid input. JSON objects the protocol does
  * not interpret, and maps keyed by id, are plain objects in it, and a `blob` is a string that says it holds base64:
  * their content is checked by `TOOL_SCHEMAS` alone. It names no dialect: 2020-12 is the one that
  * [MCP](https://modelcontextprotocol.io/specification/2025-11-25/basic#json-schema-usage) takes it for then.
@@ -26,6 +26,7 @@ export const toolInputSchema = (tool: ToolName): ToolInputSchema => {
   const { $schema: _dialect, ...schema } = toJsonSchema(TOOL_PARAMS[tool], {
     errorMode: "ignore",
     definitions: PARTS[tool] ?? {},
+    overrideSchema: ({ valibotSchema, jsonSchema }) => (valibotSchema.type === "object" ? { ...jsonSchema, additionalProperties: false } : undefined),
     overrideAction: ({ valibotAction }) => STANDS_FOR[valibotAction.type],
   });
   return { ...schema, type: "object" };

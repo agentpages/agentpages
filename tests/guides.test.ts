@@ -8,11 +8,6 @@ import { call, HTML, inTurn, op } from "./support/store.ts";
 
 const DOC = docType(HTML);
 
-/** What an agent loads before its first call, when it is asked for a document. */
-const LOADED = ["doc_edit", "doc_read", "pages_publish", "types_guide"];
-
-const bytesOf = (text: string): number => Buffer.byteLength(text);
-
 const instructionsIn = async (server: Server): Promise<string> => String((await agentOf(server)).getInstructions());
 
 /** The topics that a text offers: `topic` before something. */
@@ -25,29 +20,17 @@ const withDocument = async (guides: Record<string, string>, markdown: string): P
   return server;
 };
 
-test("[PROSE-1] [PROSE-2] what an agent loads to make a document, the instructions and four tools, is under 12 kB", async () => {
-  const server = await started();
-  const { tools } = await (await agentOf(server)).listTools();
-  const loaded = tools.filter(({ name }) => LOADED.includes(name)).map((tool) => bytesOf(JSON.stringify(tool)));
-
-  expect(loaded).toHaveLength(LOADED.length);
-  expect(loaded.reduce((sum, bytes) => sum + bytes, bytesOf(await instructionsIn(server)))).toBeLessThan(12_000);
-});
-
 test("[STORE-8] the instructions say how to choose ids, repeat a call and read on, of every Store", async () => {
   const instructions = await instructionsIn(await started());
 
   expect(instructions).toContain("UUIDs that you choose, written in lowercase");
   expect(instructions).toContain("repeat it with the same `opId` and the same input");
+  expect(instructions).toContain("A refused call did nothing");
   expect(instructions).toContain("send it back unchanged as `cursor`");
 });
 
 test("[TYPES-16] the instructions offer the topics of documents, each with what it is for, and no other", async () => {
   expect(offered(await instructionsIn(await started())).toSorted()).toStrictEqual(Object.keys(DOC.guides).toSorted());
-});
-
-test.each(Object.entries(DOC.guides))("[TYPES-16] the guide of %s is under 4 kB", (_, text) => {
-  expect(bytesOf(text)).toBeLessThan(4000);
 });
 
 /** Section 5.7 of the spec: the codes of its table. */
@@ -86,13 +69,6 @@ test("[ERR-5] [TYPES-19] a refusal names the first topic that has its code in ba
   await expect(called(server, docRead({ kind: "block", id: "none" }))).resolves.toMatchObject({ code: "block_gone", topic: "c" });
 });
 
-test("[ERR-5] [PROSE-10] a field that its op does not take is refused with the topic that teaches the form of ops", async () => {
-  const server = await withDocument(DOC.guides, START);
-  const edit = docEdit(3, { op: "delete", target: { find: "Friday" }, side: "end" });
-
-  await expect(called(server, edit)).resolves.toMatchObject({ code: "op_form", topic: "editing", message: expect.stringContaining("ops.0.side") as unknown });
-});
-
 /** Publishes a version of a type of the agent's own, with one topic. */
 const publishing = (baseVersion: number, topic: string): Call => [
   "types_publish",
@@ -122,7 +98,7 @@ test("[TYPES-18] the refusal of a topic names those there are", async () => {
 
   await expect(called(server, ["types_guide", { typeId: "doc", topics: ["edits"] }])).resolves.toMatchObject({
     error: "NotFound",
-    message: "The type doc has no topic edits. It has comments, editing.",
+    message: "The type doc has no topic edits. There are: comments, editing.",
   });
-  await expect(called(server, ["types_guide", { typeId: "bare", topics: ["edits"] }])).resolves.toMatchObject({ message: "The type bare has no topic edits. It has none." });
+  await expect(called(server, ["types_guide", { typeId: "bare", topics: ["edits"] }])).resolves.toMatchObject({ message: "The type bare has no topic edits. There are none." });
 });

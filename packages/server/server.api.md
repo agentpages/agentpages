@@ -10,11 +10,11 @@ import { Clock } from '@agentpages/storage';
 import { Diagnostic } from '@agentpages/protocol';
 import { HostRequest } from '@agentpages/protocol';
 import { Issue } from '@agentpages/protocol';
+import { Issues } from '@agentpages/protocol';
 import { JsonSchema } from '@agentpages/protocol';
 import { LiveModel } from '@agentpages/protocol';
 import { LogRecord } from '@agentpages/protocol';
 import { PageInfo } from '@agentpages/protocol';
-import { Problem } from '@agentpages/protocol';
 import { RenderInput } from '@agentpages/protocol';
 import { RenderLimits } from '@agentpages/protocol';
 import { Storage as Storage_2 } from '@agentpages/storage';
@@ -185,7 +185,9 @@ export interface RenderJob extends Required<RenderInput> {
 
 // @public (undocumented)
 export interface SchemaCompiler {
-    compile(schema: JsonSchema): CompiledSchema | Problem;
+    compile(schema: JsonSchema): CompiledSchema | {
+        issues: Issues;
+    };
 }
 
 // @public (undocumented)

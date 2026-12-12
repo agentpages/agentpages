@@ -36,7 +36,7 @@ const ON_BOTH: ActingCases = {
     const refused = [within(TEXTS, put("b", {})), within("tasks", merge("b", "1=h")), within("tasks", restore("b", [1, 1])), within("none", merge("b", "1=h"))];
     const answers = await Promise.all(refused.map((op) => acting.answers(COMMIT, committing([fine, op]))));
     return {
-      got: [answers, (await changesOf(acting, [fine, put("b", {}), within("none", removeText("b"))])).map(({ id }) => id)],
+      got: [answers, (await changesOf(acting, [fine, put("b", {})])).map(({ id }) => id)],
       want: [refused.map(() => ["InvalidParams", 1]), ["a", "b"]],
     };
   },
@@ -142,7 +142,8 @@ const ON_BOTH: ActingCases = {
 
   "[STATE-9] a commit that is refused makes no revision of a live document": async (acting) => {
     const refused = await acting.answers(COMMIT, committing([merge("a", "1=h"), onlyIf(put("t", {}), 1)]));
-    return { got: [refused, await historyOf(acting, "a"), await seqOf(acting, [])], want: [["Conflict", 1], [], 1] };
+    const seq = await seqOf(acting, [merge("a", "2=i")]);
+    return { got: [refused, seq, await historyOf(acting, "a")], want: [["Conflict", 1], 1, [[1, false]]] };
   },
 
   "[TYPES-12] a type version that leaves a live collection out does not change it: its documents stay live": async (acting, driver) => {
