@@ -60,7 +60,7 @@ export const writeIn = (body: Maybe, [id, said]: [string, Said]): void => {
   const at = edit.doc.children.findIndex((block) => block.attrs.id === id);
   const from = edit.doc.children.slice(0, at === -1 ? undefined : at).reduce((pos, { nodeSize }) => pos + nodeSize, 0);
   edit.replaceWith(from, from + (edit.doc.children[at]?.nodeSize ?? 0), blockOf(id, said));
-  body.doc?.transact(() => { stepsWritten(body, edit); });
+  body.doc?.transact(() => { stepsWritten(body, [edit]); });
 };
 
 /** The text of a live document. */

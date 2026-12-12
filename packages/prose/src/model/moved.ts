@@ -49,16 +49,22 @@ export const changeSaid = (text: Y.Text, { moves, was, now }: { moves: Moves; wa
   spansWritten(text, [was, now]);
 };
 
-/**
- * Writes into a text what an editor did, step by step, and says which blocks it moved and which letters have spans. What
- * it took away goes with every copy of it. Returns whether copies went that the editor still shows.
- */
-export const stepsWritten = (text: Y.Text, { steps, docs, before, doc }: Transform): boolean => {
+/** Writes into a text one edit, step by step, and says which blocks it moved and which letters have spans. */
+const editWrittenIn = (text: Y.Text, { steps, docs, before, doc }: Transform): void => {
   let moves = noMoves();
   for (const [at, step] of steps.entries()) {
     const [was, now] = [docs[at] ?? doc, docs[at + 1] ?? doc];
     moves = andThen(moves, isWhole(step, was) ? wholeWritten(text, [step, was]) : stepWritten(text, [was, now]));
   }
   changeSaid(text, { moves, was: before, now: doc });
-  return yjsOf(text).transact((transaction) => othersOut(text, transaction));
 };
+
+/**
+ * Writes into a text what an editor did, each edit on the document that the one before it left. What they took away
+ * then goes with every copy of it. Returns whether copies went that the editor still shows.
+ */
+export const stepsWritten = (text: Y.Text, edits: readonly Transform[]): boolean =>
+  yjsOf(text).transact((transaction) => {
+    for (const edit of edits) editWrittenIn(text, edit);
+    return othersOut(text, transaction);
+  });

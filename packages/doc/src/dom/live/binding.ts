@@ -145,7 +145,7 @@ const written = (text: Y.Text, transactions: readonly Transaction[]): boolean =>
   if (own.length === 0) return false;
   return yjsOf(text).transact((transaction) => {
     transaction.meta.set("addToHistory", own.some((one) => one.getMeta("addToHistory") !== false));
-    return own.map((one) => stepsWritten(text, one)).some(Boolean);
+    return stepsWritten(text, own);
   }, BINDING);
 };
 

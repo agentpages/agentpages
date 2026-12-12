@@ -260,7 +260,7 @@ export const spansOf: (yjs: Y.Doc) => Y.Map<unknown>;
 export const startOf: (nodes: readonly Node_2[]) => number;
 
 // @public
-export const stepsWritten: (text: Y.Text, input: Transform) => boolean;
+export const stepsWritten: (text: Y.Text, edits: readonly Transform[]) => boolean;
 
 // @public
 export const tableOf: (table: Node_2, grid: Grid) => Node_2;

@@ -221,6 +221,19 @@ test("[PROSE-19] a person who removes a block that they see twice removes every 
   expect([linesOf(one), linesOf(two)]).toStrictEqual([["two", "three"], ["two", "three"]]);
 });
 
+test("[PROSE-19] [PROSE-14] a person who deletes letters that they see twice and splits their block at once has one page with everyone", async () => {
+  const { one, two, rest } = await movedOnAndBack();
+  const { view } = one;
+  const last = view.state.doc.content.size;
+  view.dispatch(view.state.tr.split(last - 1).delete(1, 3));
+  typeAt(one, "!");
+  await rest();
+
+  expect(linesOf(two)).toStrictEqual(linesOf(one));
+  expect(new Set(idsIn(one)).size).toBe(idsIn(one).length);
+  expect(linesOf(one).join("")).toMatch(/^[^on]*!?e[^on]*two/u);
+});
+
 /** A document of three blocks, of which the first two have one id: the Store did not give the second another one yet. */
 const withOneIdTwice = (): Kept => {
   const yjs = new Y.Doc();
