@@ -35,7 +35,7 @@ export const typedIn = (text: string): string[] => [...wordsIn(text), ...atomsIn
 const atomText = ({ day, note }: Record<string, unknown>): string => (typeof day === "string" ? `:date[${day}]` : `[^${String(note)}]`);
 
 /** A document as a person has it, with its atoms as Markdown has them. */
-export const textOf = ({ opened: { view } }: Typist): string => {
+const textOf = ({ opened: { view } }: Typist): string => {
   const { doc } = view.state;
   return doc.textBetween(0, doc.content.size, "", ({ attrs, isInline }) => (isInline ? atomText(attrs) : ""));
 };

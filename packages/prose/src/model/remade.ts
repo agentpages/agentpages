@@ -35,7 +35,7 @@ export const notingChips = (text: Y.Text, { put, writes }: { put: Put; writes: r
   const before = (): void => { old = places.flatMap(([was]) => idsAt(text, [was, 1])); };
   const after = (): void => {
     const ids = places.flatMap(([, now]) => idsAt(text, [now, 1]));
-    put.remade.push(...old.flatMap((was, at) => ids.slice(at, at + 1).map((now) => ({ now, was }))));
+    for (const [at, was] of old.entries()) for (const now of ids.slice(at, at + 1)) put.remade.push({ now, was });
   };
   return [{ bytes: 0, act: before }, ...writes, { bytes: 0, act: after }];
 };

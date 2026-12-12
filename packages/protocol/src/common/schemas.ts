@@ -29,7 +29,8 @@ export interface MapRules<T> {
   value: Raw<T>;
 }
 
-export const expectationOf = (issue: v.BaseIssue<unknown>): string => (issue.type === "strict_object" ? issue.message : (issue.expected ?? issue.type));
+/** A field that an object must not have is told in the message of the object, which names those it may have. */
+export const expectationOf = (issue: v.BaseIssue<unknown>): string => (issue.type === "strict_object" && issue.expected === "never" ? issue.message : (issue.expected ?? issue.type));
 
 const isJsonObject = (input: unknown): input is JsonObject =>
   typeof input === "object" && input !== null && !Array.isArray(input);
