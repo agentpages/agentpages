@@ -10,7 +10,7 @@ export interface Outcome {
   noticedBy?: string;
 }
 
-const FOLDER = path.resolve(import.meta.dirname, "../../reports/mutation");
+export const FOLDER = path.resolve(import.meta.dirname, "../../reports/mutation");
 const KNOWN = path.join(FOLDER, "known");
 const LEARNED = path.join(FOLDER, "learned");
 

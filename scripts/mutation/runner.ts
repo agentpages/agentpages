@@ -4,13 +4,13 @@ import type { Worker } from "node:worker_threads";
 import { commonTokens, declareFactoryPlugin, type Injector, type PluginContext, PluginKind, tokens } from "@stryker-mutator/api/plugin";
 import { type DryRunOptions, type DryRunResult, DryRunStatus, type MutantRunOptions, type MutantRunResult, MutantRunStatus, type TestRunner } from "@stryker-mutator/api/test-runner";
 import { strykerPlugins as vitestPlugins } from "@stryker-mutator/vitest-runner";
-import { learn, mutantName, type Outcome, remembered } from "./memory.ts";
+import { FOLDER, learn, mutantName, type Outcome, remembered } from "./memory.ts";
 import { fileOf, isTimed, likeliestFirst, noticedBefore, type Timed, timeOf } from "./order.ts";
 
 type VitestFactory = (typeof vitestPlugins)[number]["factory"];
 
-/** Stryker's test runners share their working folder, and only one of them does the dry run. */
-const TESTS = path.resolve("dry-run.json");
+/** Only one of Stryker's test runners does the dry run. Here it leaves the others what each test took. */
+const TESTS = path.join(FOLDER, "tests.json");
 
 const timedTests = (): Timed[] => {
   const tests: unknown = JSON.parse(readFileSync(TESTS, "utf8"));
@@ -19,9 +19,17 @@ const timedTests = (): Timed[] => {
 
 type Mutant = MutantRunOptions["activeMutant"];
 
-/** How much longer than without a mutant the tests of a file may take before they count as endless. */
+/**
+ * How much longer than without a mutant the tests of a file may keep the processor busy before they count as endless.
+ * Time on the clock does not count, or a survivor on a slow machine would pass as endless. A test that waits forever fails by its own timeout.
+ */
 const SLACK = 1.5;
 const START_LIMIT_MS = 10_000;
+
+const busySince = (before: NodeJS.CpuUsage): number => {
+  const { user, system } = process.cpuUsage(before);
+  return (user + system) / 1000;
+};
 
 const textOf = ({ fileName, location: { start, end } }: Mutant): string => {
   const lines = readFileSync(fileName, "utf8").split("\n").slice(start.line, end.line + 1);
@@ -92,20 +100,22 @@ class LikeliestTestFirst implements TestRunner {
   }
 
   async #firstToNotice(options: MutantRunOptions, [batch = [], ...rest]: Timed[][]): Promise<Noticed> {
-    const result = await this.#runInTime(options, batch);
+    const result = await this.#runUnlessEndless(options, batch);
     if (result.status === MutantRunStatus.Killed) return { result, noticedBy: String(result.killedBy[0]) };
     if (result.status !== MutantRunStatus.Survived) return { result, noticedBy: `${fileOf(String(batch[0]?.id))}#` };
     return rest.length === 0 ? { result } : this.#firstToNotice(options, rest);
   }
 
-  async #runInTime(options: MutantRunOptions, batch: Timed[]): Promise<MutantRunResult> {
+  async #runUnlessEndless(options: MutantRunOptions, batch: Timed[]): Promise<MutantRunResult> {
     const endless = new AbortController();
-    const limit = setTimeout(() => {
+    const before = process.cpuUsage();
+    const watch = setInterval(() => {
+      if (busySince(before) < SLACK * timeOf(batch) + START_LIMIT_MS) return;
       endless.abort();
       threads.forEach((thread) => void thread.terminate());
-    }, SLACK * timeOf(batch) + START_LIMIT_MS);
+    }, 250);
     const result = await this.#vitest.mutantRun({ ...options, testFilter: batch.map(({ id }) => id) });
-    clearTimeout(limit);
+    clearInterval(watch);
     return endless.signal.aborted ? { status: MutantRunStatus.Timeout } : result;
   }
 }
