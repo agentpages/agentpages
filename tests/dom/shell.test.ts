@@ -165,18 +165,14 @@ test("[HOST-10] a page that is open is reconnecting while the server cannot be r
   vi.spyOn(Math, "random").mockReturnValue(0.5);
   const server = await mounted();
   server.heads = failed("Unavailable");
-  const headsAsked = (): number => server.asked.filter(({ body }) => body.operation === "pages_heads").length;
-  const around: number[][] = [];
-  await inTurn([200, 200, 250, 500, 1000, 2000, 4000], async (wait) => {
-    await pass(wait - 1);
-    const before = headsAsked();
-    await pass(1);
-    around.push([wait, before, headsAsked()]);
+  const asked: [number, string | null][] = [];
+  await inTurn([1000, 999, 1, 1000, 1000, 1000, 1000, 1000], async (ms) => {
+    await pass(ms);
+    asked.push([server.asked.filter(({ body }) => body.operation === "pages_heads").length, textOf("[role=status]")]);
   });
-  expect(around).toStrictEqual([[200, 1, 2], [200, 2, 3], [250, 3, 4], [500, 4, 5], [1000, 5, 6], [2000, 6, 7], [4000, 7, 8]]);
-  expect(textOf("[role=status]")).toBe("Reconnecting…");
+  expect(asked).toStrictEqual([2, 2, 3, 4, 5, 6, 6, 7].map((times) => [times, "Reconnecting…"]));
   server.heads = heads();
-  await pass(8000);
+  await pass(4000);
   expect([textOf("[role=status]"), document.querySelectorAll("iframe").length]).toStrictEqual(["", 1]);
 });
 
