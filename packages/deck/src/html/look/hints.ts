@@ -16,7 +16,6 @@ const INSTEAD: Readonly<Record<string, string>> = {
   "-webkit-background-clip": DRAW,
   "-webkit-text-fill-color": "Use color, or draw the words in an <svg> with a gradient",
   "-webkit-text-stroke": DRAW,
-  "text-shadow": "Leave it out, put the same words behind with filter: blur(8px), or draw them in an <svg>",
   "backdrop-filter": "Use a background that is half clear, such as #ffffff80",
   float: GROUP,
   clear: GROUP,
@@ -38,7 +37,6 @@ const INSTEAD: Readonly<Record<string, string>> = {
   animation: STILL,
   "animation-name": STILL,
   "min-width": "Give a width, or flex",
-  "min-height": "Give a height, or padding",
   "max-height": "Give a height",
   "aspect-ratio": "Give a width and a height",
   "transform-origin": "Leave it out: an element turns about its middle. Use left and top to place it",
@@ -61,6 +59,8 @@ const INSTEAD_OF_VALUE: Readonly<Record<string, string>> = {
   transform: "To centre or shift, use left and top, a margin, or a flex group; for a size, give the one you want",
   background: "A picture is url(file:<id>) with cover, contain or 100%, and what else there is can be drawn in an <svg>",
   "box-shadow": "For more than one, put a second element behind",
+  "vertical-align": "It is for the cells of a table. To line up a box and words, put them in a group with display: flex and align-items: center",
+  "text-shadow": "For more than one, keep the strongest",
   "font-size": "For clamp() and the like give one size: a slide has one",
 };
 

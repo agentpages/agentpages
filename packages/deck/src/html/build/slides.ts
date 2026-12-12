@@ -13,14 +13,20 @@ type Canvas = Surroundings["canvas"];
 
 /** Where a page puts its slides, which says nothing about a slide. */
 const OF_PAGE = [
-  "position", "left", "top", "right", "bottom", "z-index", "width", "height", "max-width", "margin-top", "margin-right", "margin-bottom", "margin-left",
+  "position", "left", "top", "right", "bottom", "z-index", "width", "height", "max-width", "min-height", "margin-top", "margin-right", "margin-bottom", "margin-left",
   "align-self", "flex-grow", "flex-shrink", "flex-basis", "grid-column",
 ] as const;
 
-const PAGE_STRAYS = ["overflow", "overflow-x", "overflow-y", "min-height", "max-height", "min-width", "aspect-ratio", "page-break-inside"];
+const PAGE_STRAYS = ["overflow", "overflow-x", "overflow-y", "max-height", "min-width", "aspect-ratio", "page-break-inside"];
 
 /** Tags of a page that show nothing. */
 const UNSEEN = new Set(["style", "title", "meta"]);
+
+/** What to do with a tag that is in no slide. */
+const strayReason = (tag: string): string =>
+  tag === "svg"
+    ? "<svg> is in no slide. Put it in the <section> that shows it. Symbols and gradients go in the <defs> of each <svg> that uses them"
+    : `<${tag}> is in no slide. Put each slide in a <section>, and beside those only a <style>`;
 
 /** Notes are in an `<aside>` right in the slide that says nothing of its look. Any other is on the slide. */
 const isNotes = (inside: Inside): inside is Box => isBox(inside) && inside.node.tag === "aside" && inside.node.attributes.size === 0;
@@ -58,7 +64,7 @@ export class Slides {
       if (node.tag === "section") return [{ node, above }];
       if (UNSEEN.has(node.tag)) return [];
       if (!hasSection(node)) {
-        refuse(this.#making, { node, code: "tag_unknown", reason: `<${node.tag}> is in no slide. Put each slide in a <section>, and beside those only a <style>` });
+        refuse(this.#making, { node, code: "tag_unknown", reason: strayReason(node.tag) });
         return [];
       }
       const around = above[0]?.environment ?? this.#making.styler.outermost;

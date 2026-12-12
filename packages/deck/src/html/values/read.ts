@@ -52,6 +52,12 @@ const shadow: Reader = (parts, around) => {
   return [printed(lengths, around), colourText(parts.find(isColour) ?? { type: "Identifier", name: "currentcolor" }, around.colour)].join(" ");
 };
 
+/** Reads a shadow of words, which has a blur even when none is written. */
+const wordShadow: Reader = (parts, around) => {
+  const text = shadow(parts, around);
+  return text.split(" ").length === 3 ? text.replace(/ (?=\S+$)/u, " 0px ") : text;
+};
+
 const SIZES = { "xx-small": "9px", "x-small": "10px", small: "13px", medium: "16px", large: "18px", "x-large": "24px", "xx-large": "32px" };
 
 const REGULAR = { normal: "400", bold: "700", bolder: "700", lighter: "300" };
@@ -69,7 +75,9 @@ const READERS: Partial<Record<StyleName, Reader>> = {
   "letter-spacing": withWords({ normal: "0px" }, spacing),
   "font-family": families,
   "object-position": positionText,
+  "min-height": withWords({ auto: "0px" }, printed),
   "box-shadow": shadow,
+  "text-shadow": wordShadow,
   "text-decoration-thickness": withWords({ "from-font": "auto" }, printed),
 };
 

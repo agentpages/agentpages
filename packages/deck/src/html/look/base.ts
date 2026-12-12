@@ -16,6 +16,7 @@ export type InheritedName =
   | "letter-spacing"
   | "text-align"
   | "text-transform"
+  | "text-shadow"
   | "white-space"
   | "writing-mode";
 
@@ -30,6 +31,7 @@ export const INHERITED: readonly InheritedName[] = [
   "letter-spacing",
   "text-align",
   "text-transform",
+  "text-shadow",
   "white-space",
   "writing-mode",
 ];
@@ -50,6 +52,7 @@ export const INITIAL: Readonly<Record<StyleName, string>> = {
   width: AUTO,
   height: AUTO,
   "max-width": "none",
+  "min-height": NOTHING,
   "margin-top": NOTHING,
   "margin-right": NOTHING,
   "margin-bottom": NOTHING,
@@ -97,6 +100,7 @@ export const INITIAL: Readonly<Record<StyleName, string>> = {
   "letter-spacing": NOTHING,
   "text-align": "start",
   "text-transform": "none",
+  "text-shadow": "none",
   "text-decoration": "none",
   "text-decoration-color": "#000000",
   "text-decoration-thickness": AUTO,

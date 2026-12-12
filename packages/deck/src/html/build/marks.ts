@@ -6,7 +6,7 @@ import type { Box } from "./boxes.js";
 
 /** What words in a line may look like. */
 export const WORD_LOOK: readonly StyleName[] = [
-  "color", "font-family", "font-size", "font-weight", "font-style", "font-variant-numeric", "line-height", "letter-spacing", "text-transform", "white-space",
+  "color", "font-family", "font-size", "font-weight", "font-style", "font-variant-numeric", "line-height", "letter-spacing", "text-transform", "text-shadow", "white-space",
   "background", "text-decoration", "text-decoration-color", "text-decoration-thickness",
 ];
 

@@ -26,6 +26,7 @@ const WORD_LOOKS = [
   one("line-height", ["1", "1.4", "40px", "normal"]),
   one("letter-spacing", ["0", ".05em", "2px"]),
   one("text-transform", ["uppercase", "none"]),
+  one("text-shadow", ["0 2px 4px #0008", "1px 1px var(--ink)", "none"]),
 ] as const;
 
 const CELL_LOOKS = [
@@ -45,6 +46,7 @@ const LOOKS = [
   one("width", SIZES),
   one("height", SIZES),
   one("max-width", ["none", "80%", "400px"]),
+  one("min-height", ["auto", "140px", "20%"]),
   one("border", ["none", "0", "2px solid red", "1px dashed var(--ink)"]),
   one("border-left", ["8px solid #abc", "none"]),
   one("border-radius", ["0", "50%", "4px 8px", "0% 10px"]),

@@ -14,7 +14,6 @@ test.for(passing)("[DECK-3] the deck %s is read whole", ([, html]) => {
 test("[DECK-3] one answer names all that the deck p2f has and a slide cannot keep", () => {
   expect(refused(deckOf("p2f")).map((message) => message.split(": ")[0])).toEqual([
     "line 32, column 70, .leg i",
-    "line 51, column 102, .risk-c h3",
     "line 75, column 24, <i>",
     "line 75, column 77, <i>",
     'line 106, column 29, <span class="tag">',
@@ -27,17 +26,39 @@ test("[DECK-3] each picture of the deck p3f without alt is named with what to wr
   expect(refused(deckOf("p3f"))).toEqual([`line 38, column 1, <img class="abs bg">: ${reason}`, `line 58, column 1, <img class="abs photo">: ${reason}`]);
 });
 
-test("[DECK-3] the shadows of words and the loose drawing of the deck p6f are refused", () => {
-  expect(refused(deckOf("p6f")).map((message) => message.slice(0, message.indexOf(". ")))).toEqual([
-    "line 13, column 92, #s1 h1: text-shadow is not kept",
-    "line 35, column 109, #s3 .big: text-shadow is not kept",
-    "line 52, column 1, <svg>: <svg> is in no slide",
+test("[DECK-3] the drawing of the deck p6f that is in no slide is refused", () => {
+  expect(refused(deckOf("p6f"))).toEqual([
+    "line 52, column 1, <svg>: <svg> is in no slide. Put it in the <section> that shows it. Symbols and gradients go in the <defs> of each <svg> that uses them",
   ]);
+});
+
+const LOOKS: readonly [written: string, kept: Record<string, string>][] = [
+  ["min-height:140px", { "min-height": "140px" }],
+  ["min-height:50%", { "min-height": "50%" }],
+  ["min-height:auto", { "min-height": "0px" }],
+  ["text-shadow:0 0 60px rgba(255,150,50,.5)", { "text-shadow": "0px 0px 60px #ff963280" }],
+  ["text-shadow:red 1px -2px", { "text-shadow": "1px -2px 0px #ff0000" }],
+  ["text-shadow:none", { "text-shadow": "none" }],
+];
+
+test.for(LOOKS)("[DECK-3] %s is kept as the store has it", ([written, kept]) => {
+  expect(accepted(slide("", `<p style="${written}">x</p>`)).slides[0]?.slide.elements[0]?.style).toEqual(kept);
+});
+
+test("[DECK-3] words in a line may be without the shadow of those around them", () => {
+  const { contents } = accepted(slide("p{text-shadow:0 0 4px red}", '<p>a <span style="text-shadow:none">b</span></p>'));
+  expect(JSON.stringify([...contents.values()])).toContain('"look":{"text-shadow":"none"}');
+});
+
+test("[DECK-3] how high a page makes its slides at least says nothing of them", () => {
+  expect(accepted('<section style="min-height:100vh"></section>').slides[0]?.slide.style).toEqual({});
 });
 
 const REFUSALS: readonly [what: string, html: string, message: string][] = [
   ["a property no slide has", slide("p{float:left}", "<p>x</p>"), "line 1, column 10, p: float is not kept. Use a flex or grid group with a gap"],
   ["a value no slide has", slide("p{font-weight:650}", "<p>x</p>"), 'line 1, column 10, p: font-weight is "650", and takes 100, 200, 300, 400, 500, 600, 700, 800, 900'],
+  ["a picture moved up in its line", slide("i{vertical-align:-4px}", "<p>a <i>b</i></p>"), 'line 1, column 10, i: vertical-align is "-4px", and takes baseline, top, middle, bottom. It is for the cells of a table. To line up a box and words, put them in a group with display: flex and align-items: center'],
+  ["more than one shadow of words", slide("p{text-shadow:0 0 2px red, 0 0 4px red}", "<p>x</p>"), 'line 1, column 10, p: text-shadow is "0 0 2px red, 0 0 4px red", and takes one shadow: right, down, blur and a colour, such as 0px 2px 4px #00000040, or none. For more than one, keep the strongest'],
   ["a variable that is not set", slide("p{color:var(--ink)}", "<p>x</p>"), "line 1, column 10, p: color: var(--ink) is not set: none is set"],
   ["an at-rule", slide("@media print{p{color:red}}", "<p>x</p>"), 'line 1, column 8, @media: A slide has one size and no motion in CSS. Write plain rules; for a reveal, put step="1" and enter="fade" on the element'],
   ["a tag no slide has", slide("", "<canvas></canvas>"), "line 1, column 25, <canvas>: A slide has no <canvas>. Draw it in an <svg>"],
