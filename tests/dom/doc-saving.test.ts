@@ -251,6 +251,13 @@ test("[PROSE-19] a letter is written where the person typed it, beside others th
   expect(page(editor)).toStrictEqual(["a|axab"]);
 });
 
+test("[PROSE-13] [DOC-56] a divider that others put among the letters of a block parts them", () => {
+  const editor = editing(["ab"]);
+  others(editor, (body) => { body.insertEmbed(1, new Y.Map(Object.entries({ type: "divider", id: "d", depth: 0 }))); });
+
+  expect(page(editor).map((line) => line.replace("|", ""))).toStrictEqual(["a", "---", "b"]);
+});
+
 test("[DOC-56] a divider stays selected when others change the blocks around it", () => {
   const editor = editing(["a", "---", "b"]);
   selectBlock(editor, 1);

@@ -37,13 +37,14 @@ export const documentOf = (text: Y.Text): Node | null => readOrNull(() => made(b
 
 type Events = readonly Y.YEvent<Y.AbstractType<unknown>>[];
 
-/** Where what a change of the letters and markers of the text touched begins and ends, as it is after it. What went may have ended the block before. */
+/** Where what a change of the letters and markers of the text touched begins and ends, as it is after it. The block before changes too when a marker comes or anything goes. */
 const changedIn = ({ delta }: Y.YEvent<Y.AbstractType<unknown>>): number[] => {
   const places: number[] = [];
   let at = 0;
   for (const { retain = 0, insert, delete: removed = 0, attributes } of delta) {
-    const length = retain + (typeof insert === "string" ? insert.length : Number(insert !== undefined));
-    if (attributes !== undefined || insert !== undefined || removed > 0) places.push(Math.max(0, at - Math.min(1, removed)), at + length);
+    const isMarker = insert !== undefined && typeof insert !== "string";
+    const length = retain + (typeof insert === "string" ? insert.length : Number(isMarker));
+    if (attributes !== undefined || insert !== undefined || removed > 0) places.push(Math.max(0, at - Number(isMarker || removed > 0)), at + length);
     at += length;
   }
   return places;
