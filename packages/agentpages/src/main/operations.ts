@@ -47,8 +47,8 @@ interface Operation<T> {
 }
 
 /** Answers what the shell posts for a visitor. A proof that is wrong is refused: it never makes a visitor anonymous. */
-const operation = <T>({ visitorOf }: OperationsContext, { schema, answer }: Operation<T>): Route["answer"] =>
-  browserPost(schema, async (body, request) => {
+const operation = <T>({ store, visitorOf }: OperationsContext, { schema, answer }: Operation<T>): Route["answer"] =>
+  browserPost({ schema, maxBytes: store.capability.limits.maxRequestBytes }, async (body, request) => {
     const visitor = await visitorOf(request);
     return visitor === undefined ? refusal(401, { "www-authenticate": SESSION_SCHEME }) : Response.json(await answer(body, visitor));
   });

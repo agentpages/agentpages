@@ -1,16 +1,24 @@
 import { open, type SeededType } from "agentpages";
 import { expect, test } from "vitest";
-import { called, DOWN, ORIGIN, published, type Server, started } from "./support/app.ts";
+import { called, DOWN, get, ORIGIN, published, type Server, started } from "./support/app.ts";
 import { declaring, op, PAGE, world } from "./support/store.ts";
 
-test.each(["localhost:4747", "localhost", `${ORIGIN}/`, `${ORIGIN}/path`, "http://LOCALHOST:4747", "http://localhost:80", "http://127.0.0.1:4747", "http://[::1]:4747", ""])(
+test.each(["localhost:4747", "localhost", `${ORIGIN}/`, `${ORIGIN}/path`, "http://LOCALHOST:4747", "http://localhost:80", "http://127.0.0.1:4747", "http://[::1]:4747", "", "http://pages.example", "http://pages.example:8080", "http://notlocalhost:4747", "http://localhost.evil.test", "ftp://localhost", "http://https:8080", "https://pages.example:443", "https://pages.example/", "https://1.2.3.4"])(
   "[CMD-3] the origin '%s' is refused",
   async (origin) => {
     const { options } = await started();
 
-    await expect(open({ ...options, origin })).rejects.toThrow("origin must be a scheme, a host name and a port, such as http://localhost:4747.");
+    await expect(open({ ...options, origin })).rejects.toThrow(`origin must be https:// and a host name, with nothing after it but a port, such as https://pages.example, not '${origin}'. Only localhost may be http://.`);
   },
 );
+
+test.each(["https://pages.example", "https://pages.example:8443", "http://localhost", "http://pages.localhost:4747"])("[CMD-15] the origin '%s' is one a server can have", async (origin) => {
+  const { app } = await started({ origin });
+  const response = await get(app, [`${origin}/signin`]);
+
+  expect(response.status).toBe(200);
+  expect(response.headers.get("content-security-policy")).toContain(`frame-src ${origin.replace("://", "://*.")};`);
+});
 
 const DECK: SeededType = {
   typeId: "deck",
@@ -27,7 +35,7 @@ const NOTE: SeededType = { ...DECK, typeId: "note" };
 const versions = (server: Server): Promise<unknown> => called(server, ["types_list", {}]);
 
 test("[TYPES-5] the types of the server are there for every agent, and owned by none", async () => {
-  const server = await started({ types: [DECK, NOTE], secrets: { subject: "system", name: "S", token: "t".repeat(32), key: "k".repeat(32) } });
+  const server = await started({ types: [DECK, NOTE], user: { subject: "system", name: "S", token: "t".repeat(32) } });
 
   await expect(called(server, ["types_get", { typeId: "deck" }])).resolves.toMatchObject({ ...DECK, version: 1 });
   await expect(versions(server)).resolves.toMatchObject({ types: [{ typeId: "deck" }, { typeId: "note" }] });
