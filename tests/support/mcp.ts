@@ -14,6 +14,7 @@ const storeOf = (target: World): Store => ({
   host: target.host,
   view: target.view,
   sweep: target.sweep,
+  release: target.release,
 });
 
 interface Serving {

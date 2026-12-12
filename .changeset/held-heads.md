@@ -1,0 +1,14 @@
+---
+"@agentpages/protocol": minor
+"@agentpages/storage": minor
+"@agentpages/server": minor
+"@agentpages/sqlite": minor
+"@agentpages/host": minor
+"@agentpages/shell": patch
+"@agentpages/conformance": minor
+"agentpages": minor
+---
+
+A viewer sees a change as soon as it is saved. `pages_heads` takes the heads the host knows as `after` and a `waitMs` of at most the new limit `maxWaitMs`, and the Store holds the request until the heads differ. Without them it answers at once, as before. The host lets the Store wait, asks only while the viewer can see the page, and no longer takes `intervalMs`.
+
+Every capability must now carry `maxWaitMs`. A Store needs the ports `wake` and `timers` and the limits `holds`, and `release()` ends what it holds. `createMemoryWake` is the `Wake` of one process, and `across` of the SQLite storage makes it one of all that open the file. `HostPorts` takes `now` and `sight`, and the `host` of a `StoreLink` a signal that is aborted when the host gives a request up. `open` takes `wake` and `holds`.

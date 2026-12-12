@@ -1,9 +1,10 @@
 import { once } from "node:events";
 import { Agent } from "node:http";
+import type { Socket } from "node:net";
 import { expect, test, vi } from "vitest";
 import { wrongHost } from "./support/app.ts";
-import { newPlace } from "./support/cli.ts";
-import { ask, socketTo, until } from "./support/sockets.ts";
+import { type Command, newPlace } from "./support/cli.ts";
+import { ask, receivedBy, socketTo, until } from "./support/sockets.ts";
 import { besides } from "./support/sqlite.ts";
 
 test.each([
@@ -61,14 +62,11 @@ test.each([
   const { start } = await newPlace();
   const { port } = await start();
   const socket = await socketTo(port, `${head(port, length)}${framed(" ".repeat(BYTES))}GET /signin HTTP/1.1\r\nhost: localhost:${port}\r\n\r\n`);
-  const received: string[] = [];
-  socket.on("data", (bytes) => {
-    received.push(String(bytes));
-  });
-  await until(() => received.join("").includes("</html>"));
+  const received = receivedBy(socket);
+  await until(() => received().includes("</html>"));
   socket.destroy();
 
-  expect(received.join("").match(/HTTP\/1.1 \d+/gu)).toStrictEqual(["HTTP/1.1 413", "HTTP/1.1 200"]);
+  expect(received().match(/HTTP\/1.1 \d+/gu)).toStrictEqual(["HTTP/1.1 413", "HTTP/1.1 200"]);
 });
 
 test.each(["SIGINT", "SIGTERM"] as const)("[CMD-4] %s ends it at once while its connections are idle, and closes its database", async (name) => {
@@ -89,20 +87,44 @@ test.each(["SIGINT", "SIGTERM"] as const)("[CMD-4] %s ends it at once while its 
   expect(vi.getTimerCount()).toBe(0);
 });
 
-test("[CMD-4] it gives a request that came before the signal 5 seconds to end", async () => {
+/** The command, and a connection that sent it part of a request. */
+const asking = async (part: (port: number) => string): Promise<{ command: Command; socket: Socket }> => {
   const { start } = await newPlace();
-  const { port, signal, exit } = await start();
-  const socket = await socketTo(port, "POST /open HTTP/1.1\r\n");
-  const closed = once(socket, "close");
+  const command = await start();
+  return { command, socket: await socketTo(command.port, part(command.port)) };
+};
+
+/** Tells the command to stop while it has a request, and resolves once it closes its server. The timers of the test stand still from then on. */
+const closing = async ({ port, signal }: Command): Promise<void> => {
   await ask({ port, path: "/signin" });
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   signal("SIGTERM");
   await until(() => vi.getTimerCount() > 0);
+};
+
+test("[CMD-4] it gives a request that came before the signal 5 seconds to end", async () => {
+  const { command, socket } = await asking(() => "POST /open HTTP/1.1\r\n");
+  const closed = once(socket, "close");
+  await closing(command);
   await vi.advanceTimersByTimeAsync(4999);
   const before = socket.closed;
   await vi.advanceTimersByTimeAsync(1);
   await closed;
 
   expect(before).toBe(false);
-  await expect(exit).resolves.toBe(0);
+  await expect(command.exit).resolves.toBe(0);
+});
+
+test("[CMD-4] it ends at once when it answered the last request that came before the signal", async () => {
+  const { command, socket } = await asking((port) => `${head(port, "content-length: 2")}{`);
+  const received = receivedBy(socket);
+  await closing(command);
+  const ended = once(socket, "close");
+  const answering = performance.now();
+  socket.write("}");
+  await ended;
+
+  await expect(command.exit).resolves.toBe(0);
+  expect(performance.now() - answering).toBeLessThan(2000);
+  expect(received()).toMatch(/^HTTP\/1.1 \d+/u);
 });

@@ -7,6 +7,7 @@
 import { Agent } from '@agentpages/server';
 import { Capability } from '@agentpages/protocol';
 import { Clock } from '@agentpages/storage';
+import { HoldLimits } from '@agentpages/server';
 import { LogRecord } from '@agentpages/protocol';
 import { McpUiPermissions } from '@agentpages/protocol';
 import { PageInfo } from '@agentpages/protocol';
@@ -18,6 +19,7 @@ import { TypeInfo } from '@agentpages/protocol';
 import { TypesPublishParams } from '@agentpages/protocol';
 import { ViewerAccess } from '@agentpages/protocol';
 import { Visitor } from '@agentpages/server';
+import { Wake } from '@agentpages/storage';
 
 // @public (undocumented)
 export interface App {
@@ -74,6 +76,9 @@ export interface CliProcess {
 }
 
 // @public
+export const HOLD_LIMITS: HoldLimits;
+
+// @public
 export interface HttpRecord {
     // (undocumented)
     at: string;
@@ -120,6 +125,7 @@ export interface Options {
     capability: StoreConfig["capability"];
     // (undocumented)
     clock: Clock;
+    holds: HoldLimits;
     key: string;
     // (undocumented)
     limiter: RateLimiter;
@@ -130,6 +136,7 @@ export interface Options {
     // (undocumented)
     storage: Storage_2;
     types: readonly SeededType[];
+    wake: Wake;
 }
 
 // @public

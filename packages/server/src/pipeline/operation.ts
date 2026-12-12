@@ -1,6 +1,7 @@
 import type { Answer, Capability, Problem, Schema, Scope } from "@agentpages/protocol";
 import type { Actors } from "../access/actor.js";
 import type { Principal, Visitor } from "../access/principal.js";
+import type { Holds } from "../holds/holds.js";
 import type { Ports } from "../ports/ports.js";
 import type { Checks } from "../types/checks.js";
 import type { Key, Tx } from "@agentpages/storage";
@@ -14,6 +15,8 @@ export interface Deps extends Ports {
   readonly actors: Actors;
   /** The compiled schemas the Store keeps in memory. */
   readonly checks: Checks;
+  /** The requests the Store holds. */
+  readonly holds: Holds;
 }
 
 /** A request as it arrives. */
@@ -24,6 +27,8 @@ export interface IncomingRequest<Who extends Principal> {
   principal: Who;
   /** The id the request goes by: its host chose it for a host operation, and the Store for a tool call. */
   requestId: string;
+  /** Aborted when nobody waits for the answer any more. */
+  signal?: AbortSignal | undefined;
 }
 
 /** A well-formed request. */
@@ -35,6 +40,7 @@ export interface CheckedRequest<P, Who extends Principal = Principal> {
   requestId: string;
   /** When the request arrived, as a timestamp. */
   at: string;
+  signal: AbortSignal | undefined;
 }
 
 /** A request with the page or type it names, which the caller may use as the operation needs. */

@@ -1,4 +1,4 @@
-import { type HostEvent, type Mounted, serve, type Serving } from "@agentpages/host";
+import { type HostEvent, type Mounted, serve, type Serving, type Sight } from "@agentpages/host";
 import {
   type Answer,
   type Capability,
@@ -12,7 +12,7 @@ import {
   PROTOCOL_VERSION,
   type ViewRequest,
 } from "@agentpages/protocol";
-import { counter, type ManualTimers, manualTimers, type Scripted, scriptedPort } from "./bridge.ts";
+import { counter, LOOKING, type ManualTimers, manualTimers, type Scripted, scriptedPort } from "./bridge.ts";
 import { ADVERTISED, op } from "./store.ts";
 
 /** The link of the viewer. Its last part is the secret a view must never see. */
@@ -39,6 +39,8 @@ export interface Subject {
   events: HostEvent[];
   /** Every host operation the link was asked, in order. */
   hosts: HostRequest[];
+  /** The signal each host operation came with. */
+  signals: (AbortSignal | undefined)[];
   /** Every view request the link was asked, in order. */
   views: ViewRequest[];
   store: Scripts;
@@ -74,16 +76,18 @@ export const commits = (...seqs: number[]): Answer => ({
 });
 
 /** A host that serves a view over a scripted port, with a link that records what it is asked. */
-export const subject = (serving: Partial<Serving> = {}): Subject => {
+export const subject = ({ sight = LOOKING, ...serving }: Partial<Serving> & { sight?: Sight } = {}): Subject => {
   const { port, peer: view } = scriptedPort();
   const timers = manualTimers();
   const events: HostEvent[] = [];
   const hosts: HostRequest[] = [];
+  const signals: Subject["signals"] = [];
   const views: ViewRequest[] = [];
   const store: Scripts = { heads: heads(), view: () => ({ kind: "result", result: {} }) };
   const link: Serving["link"] = {
-    host: (request) => {
+    host: (request, signal) => {
       hosts.push(request);
+      signals.push(signal);
       return Promise.resolve(store.heads);
     },
     view: (request) => {
@@ -95,8 +99,8 @@ export const subject = (serving: Partial<Serving> = {}): Subject => {
     events.push(event);
   };
   const served: Serving = { url: LINK, version: SHOWN, capability: CAPABILITY, access: "write", link, on, ...serving };
-  const mounted = serve(served, { port, timers, id: counter("host-"), random: () => 0.5 });
-  return { mounted, view, timers, events, hosts, views, store };
+  const mounted = serve(served, { port, timers, now: timers.now, sight, id: counter("host-"), random: () => 0.5 });
+  return { mounted, view, timers, events, hosts, signals, views, store };
 };
 
 /** Lets everything that is ready to run do so: promises, and messages already posted. */

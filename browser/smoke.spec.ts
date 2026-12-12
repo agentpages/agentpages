@@ -1,4 +1,5 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
+import type { Doc } from "./support/agent.ts";
 import { openDoc, placeCaret, test } from "./support/test.ts";
 
 test("[SHELL-6] a sign-in link leaves no token in the address or in the browser", async ({ page, command }) => {
@@ -64,6 +65,25 @@ test("[STATE-21] what an agent writes appears without a reload, and leaves the c
   await expect(editor.locator("p")).toHaveText(["From the agent", "First, by the agent", "Sec-ond"]);
   await expect.poll(doc.read).toContain("paragraph: Sec-ond");
   expect(await editor.evaluate(() => performance.timeOrigin)).toBe(loaded);
+});
+
+/** How many milliseconds each of some paragraphs takes to appear after the agent wrote it. */
+const arrivals = async (editor: Locator, [doc, ...ids]: [Doc, ...string[]]): Promise<number[]> => {
+  const [id, ...others] = ids;
+  if (id === undefined) return [];
+  await editor.page().waitForTimeout(300);
+  await doc.write(id, `Paragraph ${id}`);
+  const written = performance.now();
+  await editor.getByText(`Paragraph ${id}`).waitFor();
+  return [performance.now() - written, ...(await arrivals(editor, [doc, ...others]))];
+};
+
+test("[HOST-14] [HOST-18] what an agent writes appears at once, each time", async ({ page, agent }) => {
+  const doc = await agent.publish({ a1: "First" });
+  const editor = await openDoc(page, doc);
+  const took = await arrivals(editor, [doc, "b1", "b2", "b3", "b4", "b5"]);
+
+  expect(took.toSorted((a, b) => a - b)[2]).toBeLessThan(300);
 });
 
 test("a person undoes what they typed, and redoes it", async ({ page, agent }) => {

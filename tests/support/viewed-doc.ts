@@ -2,7 +2,7 @@ import { connect } from "@agentpages/client";
 import { createDocSession, type DocSession } from "@agentpages/doc";
 import type { HostPorts } from "@agentpages/host";
 import type { Port } from "@agentpages/protocol";
-import { counter, manualTimers, portPair } from "./bridge.ts";
+import { counter, LOOKING, manualTimers, portPair } from "./bridge.ts";
 import { uuid } from "./store.ts";
 
 /** A document page as its view has it. */
@@ -33,7 +33,7 @@ export const viewDoc = async (host: (ports: HostPorts) => void): Promise<ViewedD
   const [timers, time, opIds] = [manualTimers(), { now: 0 }, counter()];
   const [heard, reported]: [unknown[], unknown[]] = [[], []];
   const ports = { timers, random: () => 0.5 };
-  host({ ...ports, port: far, id: counter("host-") });
+  host({ ...ports, now: timers.now, sight: LOOKING, port: far, id: counter("host-") });
   const report = (error: unknown): void => { reported.push(error); };
   const { state, identity, capability } = await connect({ ...ports, port: recordingPort(near, heard), clock: { now: () => time.now }, opId: () => uuid(opIds()), report });
   if (state === undefined || capability.state === undefined) throw new Error("The client has no state.");

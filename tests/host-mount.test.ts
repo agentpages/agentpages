@@ -25,13 +25,33 @@ interface Subject {
   /** Delivers a message to the window of the host, as every listener on it hears it. */
   hear: (event: Heard) => void;
   listeners: Set<Listener>;
+  /** Shows the window to the viewer, or hides it. */
+  show: (visibilityState: "visible" | "hidden") => void;
+  watchers: Set<() => void>;
   posted: [unknown, string][];
   hosts: HostRequest[];
   views: ViewRequest[];
   events: HostEvent[];
 }
 
+/** A document that the viewer sees until the test hides it. */
+const seen = (): Pick<Subject, "show" | "watchers"> => {
+  const watchers: Subject["watchers"] = new Set();
+  const shown = {
+    visibilityState: "visible",
+    addEventListener: (type: string, watcher: () => void) => type === "visibilitychange" && watchers.add(watcher),
+    removeEventListener: (type: string, watcher: () => void) => type === "visibilitychange" && watchers.delete(watcher),
+  };
+  vi.stubGlobal("document", shown);
+  const show: Subject["show"] = (visibilityState) => {
+    shown.visibilityState = visibilityState;
+    watchers.forEach((watcher) => { watcher(); });
+  };
+  return { watchers, show };
+};
+
 const subject = (): Subject => {
+  const sight = seen();
   const listeners = new Set<Listener>();
   const posted: Subject["posted"] = [];
   const hosts: HostRequest[] = [];
@@ -66,13 +86,13 @@ const subject = (): Subject => {
       listener(event);
     });
   };
-  return { mounted, page, frame, hear, listeners, posted, hosts, views, events };
+  return { mounted, page, frame, hear, listeners, ...sight, posted, hosts, views, events };
 };
 
 const IDENTITY = request(1, { method: "agentpages/identity/get" });
 
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
 });
 
 afterEach(() => {
@@ -107,22 +127,34 @@ test("[REL-25] a mounted host draws a new UUID for every request", async () => {
   await settle();
 });
 
-test("[HOST-8] a mounted host asks for heads every second by the timers of its window", async () => {
+test("[HOST-18] a mounted host asks for heads by the timers of its window, again at once only after new ones", async () => {
   const { hosts } = subject();
   await settle();
-  vi.advanceTimersByTime(999);
+  vi.advanceTimersByTime(0);
   await settle();
-  expect(hosts).toHaveLength(1);
+  expect(hosts).toHaveLength(2);
+  vi.advanceTimersByTime(999);
+  expect(hosts).toHaveLength(2);
   vi.advanceTimersByTime(1);
+  expect(hosts).toHaveLength(3);
+});
+
+test("[HOST-19] a mounted host asks for heads only while its window is visible", async () => {
+  const { hosts, show } = subject();
+  await settle();
+  show("hidden");
+  vi.advanceTimersByTime(5000);
+  expect(hosts).toHaveLength(1);
+  show("visible");
   expect(hosts).toHaveLength(2);
 });
 
 test("[REL-17] a mounted host that is closed leaves no listener and no timer behind", async () => {
-  const { mounted, listeners, hosts } = subject();
+  const { mounted, listeners, watchers, hosts } = subject();
   await settle();
-  expect([listeners.size, vi.getTimerCount()]).toStrictEqual([1, 1]);
+  expect([listeners.size, watchers.size, vi.getTimerCount()]).toStrictEqual([1, 1, 1]);
   await mounted.close();
-  expect([listeners.size, vi.getTimerCount()]).toStrictEqual([0, 0]);
+  expect([listeners.size, watchers.size, vi.getTimerCount()]).toStrictEqual([0, 0, 0]);
   vi.advanceTimersByTime(5000);
   expect(hosts).toHaveLength(1);
 });

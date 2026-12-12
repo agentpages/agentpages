@@ -3,7 +3,8 @@ import type { Storage } from "@agentpages/storage";
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 import { savedRows } from "./support/results.ts";
-import { BOB, call, callEach, committed, declaring, errorOf, node, op, PAGE, PUBLISHED, publishing, put, transactingAs, resultOf, TREE_PAGE, TYPED_PAGE, world, type World } from "./support/store.ts";
+import { BOB, call, callEach, committed, declaring, errorOf, op, PAGE, PUBLISHED, publishing, put, transactingAs, resultOf, world, type World } from "./support/store.ts";
+import { node, TREE_PAGE, TYPED_PAGE } from "./support/typed-page.ts";
 
 type Request = [string, unknown];
 

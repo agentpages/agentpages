@@ -53,6 +53,7 @@ The extension is `io.github.agentpages/agentpages`, following the MCP extension 
     "version": "0.1",
     "limits": {
       "requestTimeoutMs": 30000,
+      "maxWaitMs": 25000,
       "syncIntervalMs": 30000,
       "exportTimeoutMs": 30000,
       "maxHtmlBytes": 1048576,
@@ -512,7 +513,7 @@ interface Heads {
 |---|---|---|---|
 | `[HOST-1]` | `pages_open` | `{ url }` | `Opened` |
 | `[HOST-2]` | `comments_start` | `{ opId, url, quote?, body }` | `Thread` |
-| `[HOST-7]` | `pages_heads` | `{ url }` | `Heads` |
+| `[HOST-7]` | `pages_heads` | `{ url, after?, waitMs? }` | `Heads` |
 
 - `view` is what the host renders: the page's own `html`, `csp` and `permissions`, or those of its type version. `type` is present for a typed page. `[HOST-3]`
 - `viewerAccess` is what section 5.1 lets the viewer do to the page: `"write"` when they may write it, `"read"` when they may only read it. `[HOST-12]`
@@ -521,7 +522,13 @@ interface Heads {
 - A host also uses `comments_list`, `comments_reply` and `comments_resolve` for a viewer, with `url` in place of `pageId`, under the access rules of section 5.1, with the viewer as `author`. `[HOST-6]`
 - A host learns of every change to a page it shows by calling `pages_heads`. On a new `version` it reloads the view. On `NotFound` or `Forbidden` it closes it. On a new `seq` or `viewerSeq` it fetches `commits` from the last `seq` it sent the view. Before it has sent any, that is the `seq` of its first `pages_heads`. When `commits` answers `ResyncRequired`, it goes on from the `seq` of that `pages_heads`; the view resyncs by section 7.4. On a new `comments` it lists the threads again. `[HOST-8]`
 - A Store answers `pages_heads` without waiting for a change to the page that is in progress. `[HOST-9]`
-- After a `pages_heads` that gets no answer or a retryable error, a host waits before the next as a view does before a retry (REL-12), with a random time of at most `syncIntervalMs`, and never less than after an answer. While its requests get no answer it tells the viewer that it is reconnecting. `[HOST-10]`
+- `after` is the `Heads` the host had last, and `waitMs` how long the Store may hold the request. While the heads of the page are `after`, the Store holds it: it answers as soon as they differ, or after `waitMs` with the heads as they are then. Without `after` or `waitMs` it answers at once. `[HOST-14]`
+- A `waitMs` over the advertised `maxWaitMs` returns `LimitExceeded`. `maxWaitMs` is less than `requestTimeoutMs`. `[HOST-15]`
+- A Store checks the access of the viewer again when a held request ends, whatever ended it. A viewer who lost access gets the error, and no heads. `[HOST-16]`
+- A Store may answer a held request early. It never holds one of a render, and at most so many at a time for one page and in all. `[HOST-17]`
+- A host asks with the heads it had last and `maxWaitMs`, and again at once after heads that are new to it. After a request that gave no heads, and while it could not send the view every commit, it asks without `after` and `waitMs`, so that the next answer is not held. Unless the heads were new, it asks no more than once a second. `[HOST-18]`
+- A host asks only while the viewer can see the page. When they no longer can, it gives up the request it waits for. When they can again, it asks at once. `[HOST-19]`
+- After a `pages_heads` that gets no answer or a retryable error, a host waits before the next as a view does before a retry (REL-12), with a random time of at most `syncIntervalMs`, and never less than a second. While its requests get no answer it tells the viewer that it is reconnecting. `[HOST-10]`
 
 ## 6. Types
 

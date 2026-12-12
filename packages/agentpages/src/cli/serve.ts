@@ -22,13 +22,13 @@ export interface ServeOptions extends Omit<Flags, "help"> {
 export const serve = async (process: CliProcess, { port, origin, data, assets, startBrowser }: ServeOptions): Promise<void> => {
   const logger = logTo(process.stdout);
   const browser = readAssets(assets);
-  const { secrets, storage } = openData(data, clock);
+  const { secrets, ...kept } = openData(data, clock);
   try {
     const problem = await whyNot(startBrowser(origin));
     if (problem !== undefined) logger.log({ at: new Date(clock.now()).toISOString(), source: "browser", cause: problem });
-    const app = await open({ storage, origin, clock, logger, ...partsWith(secrets), ...browser, ...(problem === undefined && { startBrowser: () => startBrowser(origin) }) });
+    const app = await open({ ...kept, origin, clock, logger, ...partsWith(secrets), ...browser, ...(problem === undefined && { startBrowser: () => startBrowser(origin) }) });
     await attend(app, { process, logger, port, origin, data, problem, token: secrets.token });
   } finally {
-    storage.close();
+    kept.storage.close();
   }
 };

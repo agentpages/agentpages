@@ -3,6 +3,7 @@ import { type Answer, type Failure, type LogRecord, type Schema, TOOL_SCHEMAS, v
 import {
   ajvSchemaCompiler,
   createMemoryStorage,
+  createMemoryWake,
   createStore,
   type Ports,
   type Store,
@@ -12,6 +13,7 @@ import {
 } from "@agentpages/server";
 import type { Storage, Tx } from "@agentpages/storage";
 import { createHmac } from "node:crypto";
+import { type ManualTimers, manualTimers } from "./bridge.ts";
 
 export const BASE_URL = "https://pages.test/p/";
 
@@ -19,6 +21,7 @@ export const BASE_URL = "https://pages.test/p/";
 export const ADVERTISED: StoreConfig["capability"] = {
   limits: {
     requestTimeoutMs: 30_000,
+    maxWaitMs: 20_000,
     syncIntervalMs: 30_000,
     exportTimeoutMs: 30_000,
     maxHtmlBytes: 400,
@@ -61,6 +64,9 @@ export interface World {
   /** A method of a view, for any viewer. */
   view: Store["view"];
   sweep: Store["sweep"];
+  release: Store["release"];
+  /** The timers of the Store, which `driver.advance` moves on too. */
+  timers: ManualTimers;
   /** Stops the Store and starts it again over what it saved. */
   restart: () => void;
   /** The tools the Store lists. */
@@ -102,7 +108,7 @@ const failingOnceAt = (state: State, point: FaultPoint): FaultPlan => (reached) 
   throw new Error("The storage crashed.");
 };
 
-const portsOf = (state: State, { storage, logs }: Pick<World, "storage" | "logs">): Ports => {
+const portsOf = (state: State, { storage, logs, timers }: Pick<World, "storage" | "logs" | "timers">): Ports => {
   const next = counter();
   return {
     storage: faulty(storage, (point, touched) => state.plan(point, touched)),
@@ -113,6 +119,8 @@ const portsOf = (state: State, { storage, logs }: Pick<World, "storage" | "logs"
         logs.push(record);
       },
     },
+    wake: createMemoryWake(),
+    timers,
     limiter: unlimited,
     compiler: ajvSchemaCompiler,
   };
@@ -131,10 +139,10 @@ const driverOf = (running: { store: Store }, advance: (ms: number) => void): Dri
 });
 
 export const world = ({ ports = {}, config = {} }: WorldOptions = {}): World => {
-  const kept = { storage: createMemoryStorage(), logs: [] };
+  const kept = { storage: createMemoryStorage(), logs: [], timers: manualTimers() };
   const state: State = { now: START, plan: calm };
   const all = { ...portsOf(state, kept), ...ports };
-  const start = (): Store => createStore(all, { capability: ADVERTISED, baseUrl: BASE_URL, actorKey: ACTOR_KEY, ...config });
+  const start = (): Store => createStore(all, { capability: ADVERTISED, holds: { perPage: 2, total: 3 }, baseUrl: BASE_URL, actorKey: ACTOR_KEY, ...config });
   const running = { store: start() };
   return {
     ...kept,
@@ -143,6 +151,9 @@ export const world = ({ ports = {}, config = {} }: WorldOptions = {}): World => 
     host: (request) => running.store.host(request),
     view: (request) => running.store.view(request),
     sweep: (limit) => running.store.sweep(limit),
+    release: () => {
+      running.store.release();
+    },
     restart: () => {
       running.store = start();
     },
@@ -154,6 +165,7 @@ export const world = ({ ports = {}, config = {} }: WorldOptions = {}): World => 
     },
     driver: driverOf(running, (ms) => {
       state.now += ms;
+      kept.timers.advance(ms);
     }),
   };
 };
@@ -256,24 +268,6 @@ export const committing = (opNumber: number, ops: unknown[]): Record<string, unk
 export const committed = (opNumber: number, ops: unknown[]): [string, unknown] => ["state_commit", { pageId: PAGE, ...committing(opNumber, ops) }];
 
 export const COMMIT = "agentpages/state/commit";
-
-/** The requests that make `PAGE` a page of the type `deck`, whose first version declares these collections. */
-const pageOfType = (collections: object): [string, unknown][] => [
-  ["types_publish", { ...declaring("deck", 8), collections }],
-  ["pages_publish", { ...publishing({ page: 1, baseVersion: 0, op: 1 }), content: { kind: "type", typeId: "deck", typeVersion: 1 } }],
-];
-
-/** `PAGE` as a page of a type that declares tasks of any shape. */
-export const TYPED_PAGE: [string, unknown][] = pageOfType({ tasks: { schema: {} } });
-
-/** `PAGE` as a page of a type whose tasks are a tree and whose labels are not. */
-export const TREE_PAGE: [string, unknown][] = pageOfType({ tasks: { schema: {}, tree: true }, labels: { schema: {} } });
-
-/** A put of a task under a parent, or as a root. */
-export const node = (id: string, parent: string | null): Record<string, unknown> => put(id, { parent, index: "a" });
-
-/** A delete of a task. */
-export const remove = (id: string): Record<string, unknown> => ({ op: "delete", collection: "tasks", id });
 
 /** Tool calls of alice, one after the other. */
 export const callEach = (target: World, requests: [string, unknown][]): Promise<unknown> =>

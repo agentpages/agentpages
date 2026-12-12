@@ -1,0 +1,60 @@
+import { once } from "node:events";
+import { Agent, type ClientRequest, request } from "node:http";
+import { setTimeout as later } from "node:timers/promises";
+import { expect, test, vi } from "vitest";
+import { publish } from "./support/cli-page.ts";
+import { type Command, newPlace } from "./support/cli.ts";
+import { ask, type Got, until } from "./support/sockets.ts";
+import { HTML } from "./support/store.ts";
+
+const HEADS = { version: 1, seq: 0, comments: 0 };
+
+const postTo = (port: number): object => ({
+  port,
+  path: "/host",
+  method: "POST",
+  headers: { host: `localhost:${port}`, origin: `http://localhost:${port}`, "content-type": "application/json" },
+});
+
+const headsOf = (url: string): string => JSON.stringify({ operation: "pages_heads", requestId: "heads", input: { url, after: HEADS, waitMs: 20_000 } });
+
+/** The command with a page that nobody changes, and the link of the page. */
+const serving = async (): Promise<{ command: Command; url: string }> => {
+  const { start } = await newPlace();
+  const command = await start();
+  return { command, url: await publish(command, { kind: "html", html: HTML }) };
+};
+
+/** Long enough for a request to be held. */
+const HELD_MS = 100;
+
+const headsIn = ({ logged }: Command): unknown[] => logged().filter((record) => JSON.stringify(record).includes('"pages_heads"'));
+
+test("[HOST-17] a held request ends when its connection closes", async () => {
+  const { command, url } = await serving();
+  const asked: ClientRequest = request({ host: "127.0.0.1", ...postTo(command.port) });
+  asked.end(headsOf(url));
+  await later(HELD_MS);
+  const before = headsIn(command);
+  const gone = once(asked, "error");
+  asked.destroy();
+  await gone;
+  await until(() => headsIn(command).length > 0);
+
+  expect(before).toStrictEqual([]);
+  expect(headsIn(command)).toMatchObject([{ method: "pages_heads", outcome: "ok" }]);
+});
+
+test("[HOST-17] [CMD-4] the signal answers the held requests, and the command ends at once", async () => {
+  const { command, url } = await serving();
+  const agent = new Agent({ keepAlive: true });
+  const held: Promise<Got>[] = Array.from({ length: 20 }, () => ask({ ...postTo(command.port), port: command.port, agent, body: headsOf(url) }));
+  await later(HELD_MS);
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  command.signal("SIGTERM");
+  const answers = (await Promise.all(held)).map(({ status, text }): unknown[] => [status, JSON.parse(text)]);
+
+  expect(answers).toStrictEqual(held.map(() => [200, { kind: "result", result: HEADS }]));
+  await expect(command.exit).resolves.toBe(0);
+  agent.destroy();
+});

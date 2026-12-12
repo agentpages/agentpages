@@ -1,6 +1,6 @@
 import { browserTimers, type Port, windowPort } from "@agentpages/protocol";
 import { serve } from "../serve/serve.js";
-import type { Mounted, Serving } from "../types.js";
+import type { Mounted, Serving, Sight } from "../types.js";
 
 /** As much of an `HTMLIFrameElement` as `mount` uses. */
 export interface Frame {
@@ -19,9 +19,20 @@ const framePort = (frame: Frame): Port => {
   });
 };
 
+/** A window that is another tab's, minimized or covered by a locked screen is not visible. */
+const windowSight: Sight = {
+  isVisible: () => document.visibilityState === "visible",
+  watch: (changed) => {
+    document.addEventListener("visibilitychange", changed);
+    return () => {
+      document.removeEventListener("visibilitychange", changed);
+    };
+  },
+};
+
 /**
  * `serve` over an iframe in this window: accepts only messages whose source is `frame.contentWindow` and whose origin
  * is that of `frame.src`, and posts to that origin only (SEC-2).
  */
 export const mount = ({ frame, ...serving }: Serving & { frame: Frame }): Mounted =>
-  serve(serving, { port: framePort(frame), timers: browserTimers, id: () => crypto.randomUUID(), random: () => Math.random() });
+  serve(serving, { port: framePort(frame), timers: browserTimers, now: () => performance.now(), sight: windowSight, id: () => crypto.randomUUID(), random: () => Math.random() });

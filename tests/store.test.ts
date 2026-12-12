@@ -90,6 +90,10 @@ const CORE = [
   "[PAGES-20] a comment leaves the updatedAt of its page",
   "[HOST-7] the version moves with a publish, comments by 1 with every start, reply and resolve, also of a resolved thread, and neither with anything else",
   "[HOST-7] pages_heads of a link that ended is forbidden, and of a page that was deleted or never was, not found",
+  "[HOST-14] a host that says where the page is, and how long the Store may wait, learns of the next change",
+  "[HOST-14] a host that says where the page is no longer, or not how long the Store may wait, is answered at once",
+  "[HOST-15] a waitMs over maxWaitMs is beyond the limit, and maxWaitMs is less than requestTimeoutMs",
+  "[HOST-16] a viewer who may no longer read the page gets the error while the Store waits, and no heads",
 ];
 
 /** What it proves of a Store that advertises `state`. */

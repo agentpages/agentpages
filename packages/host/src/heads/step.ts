@@ -42,6 +42,10 @@ export const readAnswer = (answer: Answer, version: number): Read | undefined =>
   return answer.kind === "failure" ? readFailure(answer.failure.error) : undefined;
 };
 
+/** Whether two heads say the same. */
+export const isSame = (before: Heads | undefined, { version, seq, viewerSeq, comments }: Heads): boolean =>
+  before?.version === version && before.seq === seq && before.viewerSeq === viewerSeq && before.comments === comments;
+
 const headsByScope = ({ seq, viewerSeq }: Heads): [Scope, number][] =>
   viewerSeq === undefined ? [["page", seq]] : [["page", seq], ["viewer", viewerSeq]];
 

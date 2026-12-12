@@ -1,6 +1,7 @@
 import type { Answer } from "@agentpages/protocol";
 import { expect, test } from "vitest";
-import { ask, BASE_URL, call, callEach, COMMIT, committed, committing, declaring, errorOf, node, op, PAGE, PUBLISHED, publishing, put, remove, saved, TREE_PAGE, TYPED_PAGE, uuid, world, type World } from "./support/store.ts";
+import { ask, BASE_URL, call, callEach, COMMIT, committed, committing, declaring, errorOf, op, PAGE, PUBLISHED, publishing, put, saved, uuid, world, type World } from "./support/store.ts";
+import { node, remove, TREE_PAGE, TYPED_PAGE } from "./support/typed-page.ts";
 
 interface Scenario {
   tool: string;

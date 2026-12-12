@@ -2,6 +2,8 @@ import type { Empty } from "../common/types.js";
 
 export interface Limits {
   requestTimeoutMs: number;
+  /** How long the Store holds a `pages_heads` at most. */
+  maxWaitMs: number;
   syncIntervalMs: number;
   exportTimeoutMs: number;
   maxHtmlBytes: number;

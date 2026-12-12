@@ -1,5 +1,5 @@
 import { failure, ID_PATTERN, invalidParams, type LogRecord, type Settled, type Validation, validate } from "@agentpages/protocol";
-import type { Tx } from "@agentpages/storage";
+import type { Key, Tx, Wake } from "@agentpages/storage";
 import type { Principal } from "../access/principal.js";
 import type { Logger } from "../ports/logger.js";
 import type { CheckedRequest, IncomingRequest, Schemas, Spec, TargetLookup } from "./operation.js";
@@ -13,6 +13,8 @@ export interface Operation<P, T, R, Who extends Principal> {
   inside: (place: TargetLookup<P, T, Who>) => (request: CheckedRequest<P, Who>, tx: Tx) => Promise<Outcome<R>>;
   /** What the request comes to once its transaction is over, when that is not what the transaction came to. */
   after?: (found: R, again: () => Promise<Outcome<R>>) => Promise<Outcome<unknown>>;
+  /** Whether it may change what is under its locks. */
+  changes?: true;
 }
 
 interface Attempt<P, T, R, Who extends Principal> {
@@ -101,20 +103,26 @@ const finished = async <P, T, R, Who extends Principal>(
   return { outcome, last: outcome.ok && after !== undefined ? await after(outcome.value, once) : outcome };
 };
 
+/** Wakes who waits for a change under the locks of one that may be saved. A wake that fails leaves the answer as it is. */
+const wakeAfter = async (outcome: Outcome<unknown>, { wake, locks }: { wake: Wake; locks: Key[] }): Promise<void> => {
+  if (outcome.ok || outcome === STORAGE_DOWN) await Promise.allSettled(locks.map((lock) => wake.wake(lock)));
+};
+
 /** The checks of a request in the order the spec gives them. The first that fails decides the answer. */
 const decide = async <P, T, R, Who extends Principal>(attempt: Attempt<P, T, R, Who>): Promise<Decided> => {
   const { operation, call, requestId, at, checked, place } = attempt;
-  const { deps, method, principal } = call;
+  const { deps, method, principal, signal } = call;
   const turned = await turnedAway(attempt);
   if (turned !== undefined) return plain(turned);
   if (!checked.ok) return plain({ kind: "failure", failure: invalidParams({ requestId, issues: checked.issues }) });
   const malformed = operation.spec.malformed?.(checked.value, deps);
   if (malformed !== undefined) return plain(failed(requestId, malformed));
   if (place === undefined) return plain(failed(requestId, nowhere()));
-  const request = { deps, method, principal, requestId, at, params: checked.value };
+  const request = { deps, method, principal, requestId, at, params: checked.value, signal };
   const run = (tx: Tx): Promise<Outcome<R>> => operation.inside(place)(request, tx);
   const once = async (): Promise<Outcome<R>> => (await transact({ storage: deps.storage, locks: place.locks, run })) ?? STORAGE_DOWN;
   const { outcome, last } = await finished(operation, once);
+  if (operation.changes) await wakeAfter(outcome, { wake: deps.wake, locks: place.locks });
   return { answer: settled(requestId, last), noted: createdBy(operation.spec, outcome) };
 };
 

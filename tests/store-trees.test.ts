@@ -2,7 +2,8 @@ import { type Answer, TOOL_SCHEMAS } from "@agentpages/protocol";
 import { expect, test } from "vitest";
 import { rowKeys } from "./support/results.ts";
 import * as fc from "fast-check";
-import { ADVERTISED, call, callEach, committed, errorOf, failureOf, node, PUBLISHED, PAGE, put, remove, resultOf, saved, transactingAs, TREE_PAGE, world, type World } from "./support/store.ts";
+import { ADVERTISED, call, callEach, committed, errorOf, failureOf, PUBLISHED, PAGE, put, resultOf, saved, transactingAs, world, type World } from "./support/store.ts";
+import { node, remove, TREE_PAGE } from "./support/typed-page.ts";
 
 /** What a commit of alice's changes: the id of each change, in order. */
 const changedBy = async (target: World, request: [string, unknown]): Promise<string[]> =>

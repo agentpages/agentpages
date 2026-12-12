@@ -94,37 +94,6 @@ const ENDINGS: { name: string; answered: Answer; event: unknown }[] = [
   { name: "[HOST-8] Forbidden", answered: failed("Forbidden"), event: { kind: "closed", error: "Forbidden" } },
 ];
 
-test("[HOST-8] a host asks pages_heads for the link of its viewer at once, and again after each answer and a wait", async () => {
-  const served = subject();
-  expect(served.hosts).toStrictEqual([{ operation: "pages_heads", input: { url: LINK }, requestId: "host-1" }]);
-  await settle();
-  await tick(served, 999);
-  expect(served.hosts).toHaveLength(1);
-  await tick(served, 1);
-  await tick(served);
-  expect(served.hosts.map(({ requestId }) => requestId)).toStrictEqual(["host-1", "host-2", "host-3"]);
-  expect(served.events).toStrictEqual([COUNTED]);
-});
-
-test("[HOST-8] a host waits intervalMs between an answer and the next pages_heads, and never asks two at once", async () => {
-  const slow = gate<Answer>();
-  const served = subject({ intervalMs: 50 });
-  await settle();
-  await tick(served, 49);
-  expect(served.hosts).toHaveLength(1);
-  served.store.heads = slow.promise;
-  await tick(served, 1);
-  await tick(served, 5000);
-  expect(served.hosts).toHaveLength(2);
-  expect(served.timers.waiting()).toBe(0);
-  slow.open(heads());
-  await settle();
-  await tick(served, 49);
-  expect(served.hosts).toHaveLength(2);
-  await tick(served, 1);
-  expect(served.hosts).toHaveLength(3);
-});
-
 test.each(ENDINGS)("[REL-17] $name is reported once, and the host asks for no more heads", async ({ answered, event }) => {
   const served = subject();
   await settle();

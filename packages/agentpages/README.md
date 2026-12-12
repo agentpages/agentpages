@@ -23,7 +23,7 @@ const app = await open({ storage, origin: "https://pages.example", key, authenti
 const response = await app.fetch(request);
 ```
 
-`open` opens no socket: an HTTP server passes it each request, with the host the request named and the scheme of `origin` in its URL. It publishes every type of `types` that is missing or changed, and rejects when it cannot. Two versions of this package that share one storage publish their types again at each start: do not run them together. With `startBrowser` it renders pages, through [@agentpages/renderer](../renderer/README.md), and `close` ends the render that runs. `sweep` clears up to 1000 records that are past their retention; call it again until it resolves with 0.
+`open` opens no socket: an HTTP server passes it each request, with the host the request named and the scheme of `origin` in its URL, and a `signal` that is aborted when the connection closes: the Store then no longer holds the request. It publishes every type of `types` that is missing or changed, and rejects when it cannot. Two versions of this package that share one storage publish their types again at each start: do not run them together. With `startBrowser` it renders pages, through [@agentpages/renderer](../renderer/README.md), and `close` ends the render that runs. `close` also answers every request the Store holds, so call it before the HTTP server waits for its last answers. `sweep` clears up to 1000 records that are past their retention; call it again until it resolves with 0.
 
 ## Hosting it yourself
 
@@ -35,6 +35,7 @@ agentpages --origin https://pages.example
 
 - The names `pages.example` and `*.pages.example` lead to the proxy, and its certificate is for both: each page has a name of its own.
 - The proxy sends every request to `http://127.0.0.1:4747`, with the `Host` header as it came. One for another host is refused with 403 and what to change.
+- The proxy waits for an answer for more than 25 seconds, which is how long the server may hold a request.
 - Nothing but `localhost` is served without TLS: a browser keeps back from such a page what the shell needs.
 - For pictures, `pages.example` must also be reachable from the computer itself, with a certificate it trusts.
 
@@ -43,10 +44,12 @@ For more than that, call `open` with parts of your own:
 | Option | What the command gives it | Another one |
 |---|---|---|
 | `storage` | `openSqliteStorage` of [@agentpages/sqlite](../sqlite/README.md) | Any `Storage` |
+| `wake` | `storage.across(createMemoryWake(), { everyMs: 100 })` | Any `Wake` that reaches every process of the server |
 | `key` | Made once, in `secrets.json` | 32 characters or more that nobody can guess. Another key changes the ids of viewers |
 | `authenticator` | `tokenAuthenticator({ subject, name, token })` | An `Authenticator` over your login. `/signin` is a part of `tokenAuthenticator`, so yours answers its own sign-in from `respond` |
 | `capability` | `CAPABILITY` | `{ ...CAPABILITY, limits: { … } }` |
 | `limiter` | `unlimited` of [@agentpages/server](../server/README.md) | Any `RateLimiter` |
+| `holds` | `HOLD_LIMITS` | `{ perPage, total }`: how many viewers one process lets wait |
 | `assets`, `types` | `readAssets(folder)` | The same with your own CSS after `shellCss`, or with more types |
 
 The files of `readAssets` are at `agentpages/assets/*`:

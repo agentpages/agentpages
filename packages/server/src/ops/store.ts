@@ -15,6 +15,7 @@ import {
 } from "@agentpages/protocol";
 import { actorsUnder } from "../access/actor.js";
 import type { Agent, Visitor } from "../access/principal.js";
+import { createHolds, type HoldLimits } from "../holds/holds.js";
 import type { Ports } from "../ports/ports.js";
 import { type Handler, type Shown, sweep } from "../pipeline/index.js";
 import { checksWith } from "../types/checks.js";
@@ -22,6 +23,8 @@ import { HOST_HANDLERS, methodsOf } from "./operations.js";
 import { toolsOf } from "./tools.js";
 
 export interface StoreConfig {
+  /** How many `pages_heads` the Store holds at a time, in this process. It answers any other at once. */
+  holds: HoldLimits;
   /** The limits and the features the Store advertises. `render` is not one of them: the Store advertises it exactly when it has a renderer. */
   capability: Omit<Capability, "version" | "render">;
   /** What every page `url` starts with: a URL, such as `https://pages.example/p/`. */
@@ -41,6 +44,8 @@ export interface ToolCall {
 
 export interface HostCall extends HostRequest {
   principal: Visitor;
+  /** Aborted when nobody waits for the answer any more. */
+  signal?: AbortSignal;
 }
 
 export interface ViewCall extends ViewRequest {
@@ -64,6 +69,8 @@ export interface Store {
    * It throws when `limit` is not a positive safe integer. A rejection means the storage failed: call it again.
    */
   sweep(limit: number): Promise<number>;
+  /** Answers every request it holds, and holds no other: for when its process ends. */
+  release(): void;
 }
 
 /** Handlers by the name a request asks for them under. A name of `Object.prototype` is not one of them. */
@@ -91,6 +98,9 @@ const advertised = ({ renderer }: Ports, config: StoreConfig): Capability => {
   if (commitRetentionSeconds < opRetentionSeconds) {
     throw new RangeError("commitRetentionSeconds must be at least opRetentionSeconds.");
   }
+  if (checked.value.limits.maxWaitMs >= checked.value.limits.requestTimeoutMs) {
+    throw new RangeError("maxWaitMs must be less than requestTimeoutMs.");
+  }
   if (checked.value.limits.maxRequestBytes < largestField(checked.value)) {
     throw new RangeError("maxRequestBytes must be at least maxHtmlBytes and the base64 length of maxFileBytes.");
   }
@@ -110,7 +120,7 @@ export const createStore = (ports: Ports, config: StoreConfig): Store => {
   const capability = advertised(ports, config);
   if (!URL.canParse(config.baseUrl)) throw new TypeError("baseUrl must be a URL.");
   const actors = actorsUnder(config.actorKey);
-  const deps = { ...ports, capability, baseUrl: config.baseUrl, actors, checks: checksWith(ports.compiler) };
+  const deps = { ...ports, capability, baseUrl: config.baseUrl, actors, checks: checksWith(ports.compiler), holds: createHolds(ports, config.holds) };
   const tools = byName<Handler<unknown, unknown, Agent>>(toolsOf(capability, ports.renderer));
   const operations = byName<Handler<unknown, unknown, Visitor>>(HOST_HANDLERS);
   const methods = byName<Shown<unknown, unknown>>(methodsOf(capability));
@@ -119,10 +129,13 @@ export const createStore = (ports: Ports, config: StoreConfig): Store => {
     tools: listed(capability),
     call: ({ tool, input, principal }) =>
       tools.get(tool)?.answer({ deps, method: tool, input, principal, requestId: ports.ids.id() }) ?? unknownMethod(),
-    host: ({ operation, input, principal, requestId }) =>
-      operations.get(operation)?.answer({ deps, method: operation, input, principal, requestId }) ?? unknownMethod(),
+    host: ({ operation, input, principal, requestId, signal }) =>
+      operations.get(operation)?.answer({ deps, method: operation, input, principal, requestId, signal }) ?? unknownMethod(),
     view: ({ method, params, url, principal, requestId }) =>
       methods.get(method)?.(url).answer({ deps, method, input: params, principal, requestId }) ?? unknownMethod(),
     sweep: (limit) => sweep(deps, positive(limit)),
+    release: () => {
+      deps.holds.release();
+    },
   };
 };
