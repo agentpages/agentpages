@@ -7,6 +7,9 @@ import { createLayout } from "./layout.js";
 import { openLink } from "./link.js";
 import { maker } from "./make.js";
 
+/** How often a person's page asks for what changed, so that a change shows within 300 ms. */
+const HEADS_MS = 200;
+
 /**
  * Fills the document the server sent with the shell, and opens the page at its address, for the viewer whose session
  * the browser keeps. The document holds the Store's capability as JSON in the element `deployment`.
@@ -38,7 +41,7 @@ export const mountShell = (document: Document): void => {
     now: () => Date.now(),
     id: () => crypto.randomUUID(),
     wait: (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }),
-    embed: embedOn(make, { element: stage, link, url, capability }),
+    embed: embedOn(make, { element: stage, link, url, capability, intervalMs: HEADS_MS }),
     openLink,
     show: (screen) => {
       layout.show(screen);

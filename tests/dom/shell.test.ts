@@ -51,9 +51,9 @@ test("[SHELL-11] the title of a page is text, whatever it holds", async () => {
   expect(document.querySelectorAll("img")).toHaveLength(0);
 });
 
-test("[SHELL-2] a frame is allowed the features its version asks for, at its own origin, and no other", async () => {
-  await mounted({ open: permitting({ camera: {}, microphone: {}, geolocation: {}, clipboardWrite: {}, "display-capture": {} }) });
-  const features = ["camera", "microphone", "geolocation", "clipboard-write"];
+test("[SHELL-2] [PAGES-23] a frame is allowed the features its version asks for, at its own origin, and no other", async () => {
+  await mounted({ open: permitting({ camera: {}, microphone: {}, geolocation: {}, clipboardWrite: {}, fullscreen: {}, "display-capture": {} }) });
+  const features = ["camera", "microphone", "geolocation", "clipboard-write", "fullscreen"];
   expect(find("iframe").getAttribute("allow")).toBe(features.map((feature) => `${feature} ${FRAME_ORIGIN}`).join("; "));
 });
 
@@ -165,14 +165,18 @@ test("[HOST-10] a page that is open is reconnecting while the server cannot be r
   vi.spyOn(Math, "random").mockReturnValue(0.5);
   const server = await mounted();
   server.heads = failed("Unavailable");
-  const asked: [number, string | null][] = [];
-  await inTurn([1000, 999, 1, 1000, 1000, 1000, 1000, 1000], async (ms) => {
-    await pass(ms);
-    asked.push([server.asked.filter(({ body }) => body.operation === "pages_heads").length, textOf("[role=status]")]);
+  const headsAsked = (): number => server.asked.filter(({ body }) => body.operation === "pages_heads").length;
+  const around: number[][] = [];
+  await inTurn([200, 200, 250, 500, 1000, 2000, 4000], async (wait) => {
+    await pass(wait - 1);
+    const before = headsAsked();
+    await pass(1);
+    around.push([wait, before, headsAsked()]);
   });
-  expect(asked).toStrictEqual([2, 2, 3, 4, 5, 6, 6, 7].map((times) => [times, "Reconnecting…"]));
+  expect(around).toStrictEqual([[200, 1, 2], [200, 2, 3], [250, 3, 4], [500, 4, 5], [1000, 5, 6], [2000, 6, 7], [4000, 7, 8]]);
+  expect(textOf("[role=status]")).toBe("Reconnecting…");
   server.heads = heads();
-  await pass(4000);
+  await pass(8000);
   expect([textOf("[role=status]"), document.querySelectorAll("iframe").length]).toStrictEqual(["", 1]);
 });
 

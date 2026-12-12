@@ -25,6 +25,8 @@ export interface Stage {
   link: StoreLink;
   url: string;
   capability: Capability;
+  /** How long the host waits before it asks again for what changed. A page that is drawn for a picture has the default, which leaves it quiet. */
+  intervalMs?: number;
 }
 
 const allowed = (permissions: McpUiPermissions, origin: string): string[] =>
