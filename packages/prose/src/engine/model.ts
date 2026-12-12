@@ -5,7 +5,7 @@ import { malformed } from "./admit.js";
 import { changing, type Made, readIn, stateOf } from "./cache.js";
 import { editWritten } from "./edited.js";
 import { folded, recorded } from "./fold.js";
-import { largeRowIn } from "./large.js";
+import { tooLargeFor } from "./large.js";
 import { mergeOf, writersOf } from "./merge.js";
 import { randomIn, restored, writing } from "./repair.js";
 
@@ -24,7 +24,7 @@ const editOf: LiveModel["edit"] = (document, { edit: asked, maxUpdateBytes }) =>
     const result = edit(was, { ops: ops.value, random: randomIn(yjs, document) });
     if ("refusal" in result) return [null, { ok: false, refusal: result.refusal }];
     const { transform, text, notices, files } = result;
-    const tooLarge = largeRowIn({ was, now: transform.doc, maxUpdateBytes });
+    const tooLarge = tooLargeFor(maxUpdateBytes, [was, transform.doc]);
     if (tooLarge !== undefined) return [null, { ok: false, refusal: tooLarge }];
     const change = recorded(yjs);
     writing(yjs, [document, () => { editWritten(yjs, transform); }]);

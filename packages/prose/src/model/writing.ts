@@ -6,6 +6,8 @@ export interface YjsWrite {
   act: () => void;
   /** What it is a part of that is never there in part, if it is. */
   whole?: Whole;
+  /** At most how many bytes the largest part of it takes that no change can cut, such as the marker of a picture. */
+  uncut?: number;
 }
 
 /** Changes in a row that are made at once, whatever they take together. */
@@ -53,7 +55,7 @@ export const noting = (act: () => void): TextWrite => ({ bytes: 0, act });
 
 /** Whether changes can be made with none above so many bytes. It makes none of them. */
 export const areWithin = (writes: Iterable<YjsWrite>, most: number): boolean => {
-  for (const { whole } of writes) if (whole !== undefined && whole.bytes > most) return false;
+  for (const { whole, uncut = 0 } of writes) if (Math.max(whole?.bytes ?? 0, uncut) > most) return false;
   return true;
 };
 

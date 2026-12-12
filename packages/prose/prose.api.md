@@ -306,7 +306,7 @@ export type ReadResult = {
 };
 
 // @public
-export type RefusalCode = "guard_mismatch" | "find_none" | "block_gone" | "guard_missing" | "find_repeats" | "not_inline" | "blocks_apart" | "overlap" | "wrong_target" | "bad_link" | "cell_none" | "visual_invalid" | "row_too_large";
+export type RefusalCode = "guard_mismatch" | "find_none" | "block_gone" | "guard_missing" | "find_repeats" | "not_inline" | "blocks_apart" | "overlap" | "wrong_target" | "bad_link" | "cell_none" | "visual_invalid" | "row_too_large" | "block_too_large";
 
 // @public
 export const repairIds: (edit: Transform, random: Random) => void;

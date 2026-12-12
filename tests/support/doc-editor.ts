@@ -212,3 +212,9 @@ export const refused = async (editor: Editor, error: "InvalidParams" | "LimitExc
   editor.flush();
   await editor.sent.at(-1)?.answer(refusedWith(error));
 };
+
+/** Removes the first block. */
+export const removeFirst = ({ view }: Editor): void => { view.dispatch(view.state.tr.delete(0, view.state.doc.child(0).nodeSize)); };
+
+/** Types a `z` at the end of the last block. */
+export const typeLast = ({ view }: Editor): void => { view.dispatch(view.state.tr.insertText("z", view.state.doc.content.size - 1)); };

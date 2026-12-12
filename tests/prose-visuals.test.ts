@@ -43,6 +43,19 @@ test("[DOC-51] [PROSE-51] an agent's broken visual is refused with exact errors,
   expect(refused(doc, writing(fence("svg", '<svg>\n  <script>alert(1)</script>\n</svg>')))).toMatchObject({ message: expect.stringContaining("At line 2, column 3: <script> is no element a drawing may have.") as unknown });
 });
 
+const withCaption = (caption: string): Kept => writtenAs(`![A dot](file:dot-png "${caption}")`);
+
+/** What an agent is told that gives the picture of a document a caption, in a Store that takes so many bytes at once. */
+const askedFor = (document: Kept, [caption, maxUpdateBytes]: [string, number]): unknown => {
+  const verdict = proseModel.edit(document, { edit: [{ op: "set", target: { blocks: idsOf(document) }, caption }], maxUpdateBytes });
+  return verdict.ok ? "done" : verdict.refusal.code;
+};
+
+test("[PROSE-50] [PROSE-11] an agent's caption that is too large for one update is refused, and one that was so can be shortened", () => {
+  expect([askedFor(withCaption("One"), ["w".repeat(5000), 4000]), askedFor(withCaption("One"), ["w".repeat(500), 4000])]).toStrictEqual(["block_too_large", "done"]);
+  expect([askedFor(withCaption("w".repeat(6000)), ["w".repeat(5000), 4000]), askedFor(withCaption("w".repeat(6000)), ["w".repeat(7000), 4000])]).toStrictEqual(["done", "block_too_large"]);
+});
+
 test("[DOC-49] [PROSE-53] a drawing has only what the allow-list has: no script, no foreignObject, no outside references", () => {
   expect(errorsOf('<svg><foreignObject><div>hi</div></foreignObject></svg>')[0]).toContain("<foreignObject> is no element");
   expect(errorsOf('<svg><rect onclick="x()"/></svg>')[0]).toContain("onclick= is not allowed");

@@ -654,7 +654,7 @@ type DocView =
 - `find` is words of one block, and the `text` of a search some words: each has a letter that is not a space. `nth`, from 1, says which when they are there more than once, and `within` names a block to look in. `blocks` is ids of blocks, and `root` is the whole document. `[PROSE-6]`
 - The `text` of an edit has a line for each block that it made or changed, `@<id> <hash> <start>`, and `@gone <id>` for each it removed. A line `@<id> <hash>` comes before each block that is read. `[PROSE-7]`
 - Markdown is CommonMark with tasks, strikethrough and footnotes. `<u>`, `<mark color="green">` and `<font color="red">` style words, `<details>` with a `<summary>` is a toggle, `::toc` is a table of contents, and a pipe table is a table. What a document does not hold, such as a picture from outside the page, becomes plain text, and a notice names it. `[PROSE-16]`
-- A paragraph that is only `![alt](file:<id> "caption")` is a picture of the file `<id>` of the page. `set` gives a picture `alt`, `caption`, `width` in pixels and `align`, and its line has `width` and `align`. `[PROSE-50]`
+- A paragraph that is only `![alt](file:<id> "caption")` is a picture of the file `<id>` of the page. `set` gives a picture `alt`, `caption`, `width` in pixels and `align`, and its line has `width` and `align`. An edit that leaves what a block says beside its text larger than it was, and too large for one update of `maxUpdateBytes`, is refused as `block_too_large`. `[PROSE-50]`
 - Code in the languages `chart`, `svg`, `csv`, `latex`, `mermaid` and `markdown` is a visual, which an editor shows drawn. An edit that makes or changes a visual that would not be drawn, or a picture without `alt`, is refused with the code `visual_invalid`, and its message says what is wrong and where. `[PROSE-51]`
 - A `chart` is a JSON object, then an empty line and its rows: comma-separated, a header first. The object has `mark` (`bar`, `line`, `area` or `point`), `x`, the column along the bottom, and `y`, the columns of numbers, and may have `title`, `stacked`, `range` (the lowest and highest number shown) and `file`, a CSV file of the page that holds the rows in their place. `[PROSE-52]`
 - An `svg` is one `<svg>` element of the elements and attributes that `@agentpages/prose` exports as `SVG_ELEMENTS` and `SVG_ATTRIBUTES`. An `href`, and a `url()` in any attribute, leads only to an `#id` in it. A `<text>` with an `id` that holds only words is a label. `[PROSE-53]`
@@ -685,6 +685,7 @@ type DocView =
 | `wrong_target` | `InvalidParams` | What the op does cannot be done to its target. |
 | `bad_link` | `InvalidParams` | A link cannot have that address. |
 | `row_too_large` | `InvalidParams` | A row of a table, with the rows that its merged cells reach, would be too large. The message says how large one can be. |
+| `block_too_large` | `InvalidParams` | What a block says beside its text, such as the caption of a picture, would be too large. The message says how large it can be. |
 | `cell_none` | `Conflict` | The table has no such row or column. The message says how many it has. |
 | `visual_invalid` | `InvalidParams` | A visual would not be drawn. |
 | `file_none` | `Conflict` | The page has no such file. The message names it. |
