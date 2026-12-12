@@ -32,7 +32,8 @@ export const endOf = ({ node, pos }: Pick<Block, "node" | "pos">): number => pos
 
 export const idOf = (node: Node): string => String(node.attrs.id);
 
-export const depthOf = (node: Node): number => Number(node.attrs.depth);
+/** How deep a block is. What is left of a table is in nothing. */
+export const depthOf = (node: Node): number => Number(node.attrs.depth ?? 0);
 
 export const isKind = (node: Node, ...kinds: Kind[]): boolean => kinds.some((kind) => kind === node.attrs.kind);
 

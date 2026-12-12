@@ -6,6 +6,7 @@ import type { EditorView } from "prosemirror-view";
 import * as Y from "yjs";
 import { followed } from "../caret.js";
 import { schema } from "../schema/schema.js";
+import { cellsFollowed } from "../tables/selected.js";
 
 /**
  * The origin of what the editor writes into the text, and the key of what the binding knows: whether the text holds
@@ -132,7 +133,7 @@ const allBlocks = (text: Y.Text, doc: Node): [number, number, Node[]] => [0, doc
 const shownChange = (view: EditorView, [text, events]: [Y.Text, Events | "all"]): void => {
   const { doc } = view.state;
   const touched = readOrNull(() => (events === "all" || isForeign(view.state) ? allBlocks(text, doc) : touchedBlocks(text, [events, doc])));
-  const tr = touched === null ? view.state.tr.setMeta(BINDING, true) : followed(replaced(view.state, touched), view.state).setMeta(BINDING, false);
+  const tr = touched === null ? view.state.tr.setMeta(BINDING, true) : followed(cellsFollowed(replaced(view.state, touched), view.state), view.state).setMeta(BINDING, false);
   view.dispatch(tr.setMeta("addToHistory", false));
 };
 

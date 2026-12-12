@@ -1,14 +1,12 @@
 import { keymap } from "prosemirror-keymap";
 import { type EditorState, Plugin, TextSelection, type Transaction } from "prosemirror-state";
-import { CellSelection, cellAround, goToNextCell, inSameTable, TableMap, tableEditing } from "prosemirror-tables";
+import { CellSelection, cellAround, goToNextCell, inSameTable, tableEditing } from "prosemirror-tables";
 import { commandOf } from "../keys/edits.js";
 import { nextOrNew, typedOver } from "./commands.js";
 import { controls } from "./controls.js";
 import { resizing } from "./resize.js";
+import { isUneven } from "./selected.js";
 import { TableView } from "./view.js";
-
-/** Whether some cells cannot be selected as a rectangle: their table lacks cells where someone else changed it, until the Store repairs it. */
-const isUneven = ({ $anchorCell }: CellSelection): boolean => TableMap.get($anchorCell.node(-1)).problems !== null;
 
 /** The cells that a selection of text runs across, from one cell into another of the same table. */
 const acrossCells = ({ tr }: EditorState, { $anchor, $head }: TextSelection): Transaction | null => {
