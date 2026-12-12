@@ -29,11 +29,16 @@ const inThings = (plot: Plot, op: ThingOp): void => {
   else setIn(plot, op);
 };
 
+const noRoot = ({ things, values }: DocumentLayout, { op, root }: ThingOp): EditRefused => {
+  const roots = [...things.keys(), ...(op === "set" ? values.keys() : [])];
+  return new EditRefused("op_form", `${op} has no root ${root}. There are: ${roots.join(", ")}.`);
+};
+
 const apply = (draft: EntryDraft, [{ layout, random }, op]: [EditBasis, ThingOp]): void => {
-  const [rule, fault, entries] = [layout.things.get(op.root), layout.values.get(op.root), draft.get(op.root)];
-  if (rule !== undefined && entries !== undefined) inThings({ root: op.root, rule, entries, random }, op);
-  else if (fault !== undefined && entries !== undefined && op.op === "set") assign(entries, { id: null, set: op.set, fault });
-  else throw new EditRefused("op_form", `${op.op} has no root ${op.root}. There are: ${[...layout.things.keys()].join(", ")}${op.op === "set" ? `, ${[...layout.values.keys()].join(", ")}` : ""}.`);
+  const [rule, fault, entries] = [layout.things.get(op.root), layout.values.get(op.root), draft.get(op.root) ?? new Map<string, unknown>()];
+  if (rule !== undefined) inThings({ root: op.root, rule, entries, random }, op);
+  else if (fault !== undefined && op.op === "set") assign(entries, { id: null, set: op.set, fault });
+  else throw noRoot(layout, op);
 };
 
 /** The entries after some ops, all of them. Throws why when one cannot be done. */

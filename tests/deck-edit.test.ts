@@ -1,6 +1,6 @@
 import { createSlideDocument } from "@agentpages/deck";
 import { expect, test } from "vitest";
-import { agentDoes, grouped, insertAt, invalid, merging, type Open, personPuts, readingOf, saying, shape, slideWith, SLIDES, thing } from "./support/deck-live.ts";
+import { agentDoes, entriesOf, grouped, insertAt, invalid, merging, type Open, personPuts, readingOf, saying, shape, slideWith, SLIDES, thing } from "./support/deck-live.ts";
 import { kept, refusalOf } from "./support/prose-live.ts";
 
 const refused = (slide: Open<unknown>, ...ops: unknown[]): unknown => refusalOf(SLIDES.model.edit(slide, ops));
@@ -72,7 +72,7 @@ const REFUSALS: [string, { op: object; refusal: object }][] = [
   ["a place that is set", { op: { op: "set", root: "elements", id: "a", set: { place: null } }, refusal: invalid("attribute_unknown", saying(/There is no place here/u)) }],
   ["a style that is named as false", { op: { op: "set", root: "slide", set: { "class/s1": false } }, refusal: invalid("attribute_value", "class/s1 is false, and takes true.") }],
   ["a set that names no thing", { op: { op: "set", root: "elements", set: {} }, refusal: invalid("op_form", "A set in elements names the id of what it sets.") }],
-  ["a root that there is not", { op: { op: "set", root: "words", set: {} }, refusal: invalid("op_form", "set has no root words. There are: elements, slide.") }],
+  ["a root that there is not", { op: { op: "set", root: "words", set: { a: 1 } }, refusal: invalid("op_form", "set has no root words. There are: elements, slide.") }],
   ["a root that holds no things", { op: { op: "delete", root: "slide", ids: [] }, refusal: invalid("op_form", "delete has no root slide. There are: elements.") }],
   ["an op of another form", { op: { op: "set", root: "elements", id: 3, set: {} }, refusal: invalid("op_form", saying(/^0\.id: /u)) }],
   ["an op that there is not", { op: { op: "paint" }, refusal: invalid("op_form", saying(/^0\.op: /u)) }],
@@ -87,6 +87,22 @@ test.each(REFUSALS)("[DECK-17] %s is refused, with what there is", (_name, { op,
 
 test("[DECK-17] what is no list of ops is refused", () => {
   expect(refusalOf(SLIDES.model.edit(kept(), "draw"))).toMatchObject({ code: "op_form", message: saying(/^ops: /u) });
+});
+
+test("[DECK-17] a target that is not there among many is refused with the first of them", () => {
+  const slide = slideWith(...Array.from({ length: 35 }, (_each, at) => thing(`t${String(at + 10)}`)));
+
+  expect(refused(slide, { op: "set", root: "elements", id: "x", set: {} })).toMatchObject({ message: saying(/^There is no x\. There are: t10, (?:t\d\d, ){28}t39\.$/u) });
+});
+
+test("[DECK-10] a thing alone in another has as much room before it as after it", () => {
+  const slide = slideWith(thing("g", { kind: "group", holds: [thing("b")] }));
+
+  expect(entriesOf(slide, "elements")["b/place"]).toStrictEqual({ parent: "g", order: saying(/^U/u) });
+});
+
+test("[LIVE-3] parts that the model never made are a defect, and no refusal", () => {
+  expect(() => SLIDES.model.edit({ session: "s", parts: [Uint8Array.of(9, 9)] }, [])).toThrow(Error);
 });
 
 const chain = (length: number): object => Array.from({ length }).reduce<object>((held) => ({ kind: "group", holds: [held] }), { kind: "group", id: "end" });
@@ -114,5 +130,5 @@ test("[DECK-19] a slide holds as many elements as its host lets it, and one that
   expect(refused(slide, insert(...texts(2)))).toStrictEqual({ error: "LimitExceeded", code: "limit", message: "elements would hold 42 and may hold 40: 2 too many." });
   expect(refused(slide, { op: "delete", root: "elements", ids: ["a"], force: true }, insert(...texts(1)))).toBe("done");
   expect(refusalOf(SLIDES.model.merge(slide, more))).toMatchObject({ code: "limit" });
-  expect(refusalOf(smaller.merge(slide, less))).toBe("done");
+  expect([less, personPuts(slide, { "a/color": "#112233" })].map((update) => refusalOf(smaller.merge(slide, update)))).toStrictEqual(["done", "done"]);
 });

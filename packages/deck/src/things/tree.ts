@@ -29,7 +29,7 @@ interface Ground {
 }
 
 const isHolderOf = ({ kinds }: Ground, [holder, thing]: [Thing, Present]): boolean =>
-  isPresent(holder) && kinds.get(holder.kind)?.holds.includes(thing.kind) === true;
+  isPresent(holder) && kinds.get(holder.kind)?.holds.has(thing.kind) === true;
 
 const pathOf = ({ order }: ThingPlace, id: string): string => `${order} ${id}`;
 
@@ -50,7 +50,7 @@ const standingOf = (ground: Ground, thing: Present): Standing => {
 };
 
 /** What stands where, by its id. */
-type Stands = ReadonlyMap<string | null, Standing>;
+export type Stands = ReadonlyMap<string | null, Standing>;
 
 /** The ids of things that stand in each other, each in the next, that the way up from a thing ends in. None when it ends at the top. */
 const loopAbove = (standing: Stands, start: Standing): string[] => {

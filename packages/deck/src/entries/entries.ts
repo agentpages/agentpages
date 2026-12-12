@@ -29,14 +29,18 @@ export const isSame = (held: unknown, sent: unknown): boolean => {
 
 /** The keys under which two maps hold something else. */
 export const changedKeys = ([was, now]: [ReadonlyMap<string, unknown>, ReadonlyMap<string, unknown>]): string[] =>
-  [...new Set([...was.keys(), ...now.keys()])].filter((key) => !isSame(was.get(key), now.get(key)));
+  [...new Set([...was.keys(), ...now.keys()])].filter((key) => was.has(key) !== now.has(key) || !isSame(was.get(key), now.get(key)));
+
+const write = (map: Y.Map<unknown>, [key, held]: [string, ReadonlyMap<string, unknown>]): void => {
+  if (held.has(key)) map.set(key, held.get(key));
+  else map.delete(key);
+};
 
 /** Writes what is different, and nothing else, so that the rest merges with what others write. */
 export const writeEntries = (yjs: Y.Doc, [was, now]: [Entries, Entries]): void => {
   for (const [root, held] of now) {
     const map = yjs.getMap(root);
     const changed = changedKeys([inRoot(was, root), held]);
-    for (const key of changed.filter((one) => held.has(one))) map.set(key, held.get(key));
-    for (const key of changed.filter((one) => !held.has(one))) map.delete(key);
+    for (const key of changed) write(map, [key, held]);
   }
 };

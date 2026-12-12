@@ -1,6 +1,6 @@
 import type { ThingOp } from "@agentpages/deck";
 import { expect, test } from "vitest";
-import { agentDoes, DECKS, insertAt, invalid, merging, type Open, personDoes, personWrites, readingOf, restoring, saying, thing } from "./support/deck-live.ts";
+import { agentDoes, DECKS, insertAt, invalid, merging, type Open, opened, personDoes, personWrites, readingOf, restoring, saying, thing } from "./support/deck-live.ts";
 import { kept, refusalOf } from "./support/prose-live.ts";
 
 type Deck = Open<ReturnType<typeof DECKS.read>>;
@@ -38,6 +38,7 @@ test("[DECK-9] a deck reads as its title, its size, its cover, its theme and its
 const refused = (op: object): unknown => refusalOf(DECKS.model.edit(deck(), [op]));
 
 test.each<[object, unknown]>([
+  [put("words", { a: 1 }), invalid("op_form", "set has no root words. There are: outline, styles, deck, tokens, kinds.")],
   [put("deck", { size: "1:1" }), invalid("attribute_value", 'size is "1:1", and takes 16:9, 4:3.')],
   [put("deck", { cover: "a b" }), invalid("attribute_value", 'cover is "a b", and takes 1 to 128 letters, digits, _ and -.')],
   [put("deck", { theme: "dark" }), invalid("attribute_unknown", "There is no theme here. There are: title, size, cover.")],
@@ -51,6 +52,8 @@ test.each<[object, unknown]>([
   [insertAt("styles", style("k1", { nam: "card" })), invalid("attribute_unknown", "k1: There is no nam here. There are: name.")],
   [insertAt("styles", style("k1", { "class/k2": true })), invalid("attribute_unknown", saying(/^k1: There is no class\/k2 here\. There are: name, position/u))],
   [insertAt("outline", thing("c1", { kind: "section", holds: [thing("c2", { kind: "section" })] })), invalid("parent_unfit", "c1 is a section and holds no section. A section stands in nothing.")],
+  [insertAt("outline", thing("s1", { kind: "slide", holds: [thing("s2", { kind: "slide" })] })), invalid("parent_unfit", "s1 is a slide and holds no slide. A slide stands in none or in: section.")],
+  [insertAt("outline", thing("c1", { kind: "section", set: { title: "" } })), invalid("attribute_value", 'c1: title is "", and takes 1 to 255 characters.')],
   [insertAt("outline", thing("s1", { kind: "slide", set: { title: "x" } })), invalid("attribute_unknown", "s1: There is no title here. There are: skipped.")],
 ])("[DECK-17] a deck refuses %j and says what it takes", (op, refusal) => {
   expect(refused(op)).toStrictEqual(refusal);
@@ -73,6 +76,15 @@ test("[DECK-23] a style that has no name reads as style", () => {
   agentDoes(page, insertAt("styles", style("k1", {}), style("k2", { name: "style" })));
 
   expect(names(page)).toStrictEqual(["style", "style-2"]);
+});
+
+test("[DECK-9] an entry that says nothing that it may is not read, and can be written anew", () => {
+  const yjs = opened(deck());
+  yjs.getMap("tokens").set("ink", null);
+  const before = DECKS.read(yjs);
+  const edited = DECKS.edit(yjs, { ops: [put("tokens", { ink: { color: "#112233" } })], random: () => 0 });
+
+  expect([before, edited.ok, DECKS.read(yjs).theme.colors]).toStrictEqual([EMPTY, true, { ink: "#112233" }]);
 });
 
 test("[DECK-13] slides of a section that is deleted while another person adds one to it stay in the deck", () => {

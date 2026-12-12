@@ -22,7 +22,7 @@ const kindFault = ([key, value]: PropertyWrite): PropertyFault | undefined => {
   return styleFault(key.slice(kind.length + 1), value);
 };
 
-const STYLE_RULE: KindRule = { holds: [], fault: (write) => styledFault({ names: ["name"], rules: { name: STYLE_CLASS } }, write) };
+const STYLE_RULE: KindRule = { holds: new Set(), fault: (write) => styledFault({ names: ["name"], rules: { name: STYLE_CLASS } }, write) };
 
 const STYLE_KINDS = new Map([["style", STYLE_RULE]]);
 

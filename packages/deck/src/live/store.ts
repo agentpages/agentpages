@@ -8,10 +8,9 @@ import { STORE_CLIENTS } from "./update.js";
 /** A number below 2^32 that is the same for the same text. */
 const numberFor = (text: string): number => new DataView(sha256(utf8ToBytes(text)).buffer).getUint32(0);
 
-/** A document as Yjs holds it, with its roots opened. */
-export const heldIn = (parts: readonly Uint8Array[], roots: readonly string[]): Y.Doc => {
+/** A document as Yjs holds it. */
+export const heldIn = (parts: readonly Uint8Array[]): Y.Doc => {
   const yjs = new Y.Doc();
-  for (const root of roots) yjs.getMap(root);
   for (const part of parts) Y.applyUpdate(yjs, part);
   return yjs;
 };
@@ -29,10 +28,10 @@ export const updateBy = (yjs: Y.Doc, act: () => void): Uint8Array | null => {
 /** Numbers for what a Store chooses, the same whenever the same document is changed. */
 export const chance = (yjs: Y.Doc, { session }: LiveDocument): RandomNumber => {
   const seed = `${session}/${String(Y.encodeStateVector(yjs))}`;
-  let drawn = 0;
+  let last = 0;
   return () => {
-    drawn += 1;
-    return numberFor(`${seed}/${String(drawn)}`) / STORE_CLIENTS;
+    last = numberFor(`${seed}/${String(last)}`);
+    return last / STORE_CLIENTS;
   };
 };
 

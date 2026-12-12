@@ -33,8 +33,8 @@ export const kindRule = ({ root, rule: { kinds } }: Plot, kind: string): KindRul
 export const mustHold = (plot: Plot, [parent, kinds]: [{ id: string; kind: string } | null, readonly string[]]): void => {
   if (parent === null) return;
   const { holds } = kindRule(plot, parent.kind);
-  const unfit = kinds.find((kind) => !holds.includes(kind));
+  const unfit = kinds.find((kind) => !holds.has(kind));
   if (unfit === undefined) return;
-  const holders = [...plot.rule.kinds].filter(([, rule]) => rule.holds.includes(unfit)).map(([kind]) => kind);
+  const holders = [...plot.rule.kinds].filter(([, rule]) => rule.holds.has(unfit)).map(([kind]) => kind);
   throw new EditRefused("parent_unfit", `${parent.id} is a ${parent.kind} and holds no ${unfit}. ${holders.length === 0 ? `A ${unfit} stands in nothing.` : `A ${unfit} stands in none or in: ${holders.join(", ")}.`}`);
 };

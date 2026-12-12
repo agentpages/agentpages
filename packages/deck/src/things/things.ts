@@ -28,7 +28,7 @@ export interface Present extends Thing {
 
 /** What things of a kind may have and hold. */
 export interface KindRule {
-  holds: readonly string[];
+  holds: ReadonlySet<string>;
   fault: (write: PropertyWrite) => PropertyFault | undefined;
 }
 

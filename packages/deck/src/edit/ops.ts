@@ -52,15 +52,12 @@ const DEEPEST = 2 * MOST_DEEP + 10;
 
 const inside = (value: unknown): unknown[] => (typeof value === "object" && value !== null ? Object.values(value) : []);
 
-const isTooDeep = (asked: unknown): boolean => {
-  let level = [asked];
-  for (let depth = 0; depth < DEEPEST && level.length > 0; depth += 1) level = level.flatMap(inside);
-  return level.length > 0;
-};
+/** Whether some values hold others for more levels than are left. */
+const isDeeper = (values: readonly unknown[], left: number): boolean => values.length > 0 && (left === 0 || isDeeper(values.flatMap(inside), left - 1));
 
 /** The ops that were asked for. Throws why when they are none. */
 export const opsFrom = (asked: unknown): ThingOp[] => {
-  if (isTooDeep(asked)) throw new EditRefused("limit", `Things may be ${String(MOST_DEEP)} deep in each other, and these are deeper.`);
+  if (isDeeper([asked], DEEPEST)) throw new EditRefused("limit", `Things may be ${String(MOST_DEEP)} deep in each other, and these are deeper.`);
   const result = v.safeParse(OpsSchema, asked);
   if (result.success) return result.output;
   const [issue] = result.issues;

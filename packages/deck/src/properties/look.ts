@@ -4,10 +4,8 @@ import { fitting } from "./fitting.js";
 import type { Rule } from "./rule.js";
 import { type Style, STYLES } from "./styles.js";
 
-const STYLE_NAMES = Object.keys(STYLES).filter(isStyleName);
-
 /** The look among what is held. */
-export const styleIn = (held: ReadonlyMap<string, unknown>): Style => fitting<Style>({ names: STYLE_NAMES, rules: STYLES, held });
+export const styleIn = (held: ReadonlyMap<string, unknown>): Style => fitting<Style>({ names: [...held.keys()].filter(isStyleName), rules: STYLES, held });
 
 const CLASS = "class/";
 
@@ -29,7 +27,7 @@ interface Attributes<N extends string> {
 export const styledFault = <N extends string>({ names, rules }: Attributes<N>, write: PropertyWrite): PropertyFault | undefined => {
   if (isStyleName(write[0])) return styleFault(...write);
   const fault = attributeFault({ names, rules }, write);
-  return fault?.code === "attribute_unknown" ? unknownFault({ code: fault.code, names: [...names, ...STYLE_NAMES] }, write) : fault;
+  return fault?.code === "attribute_unknown" ? unknownFault({ code: fault.code, names: [...names, ...Object.keys(STYLES)] }, write) : fault;
 };
 
 /** The same for what can name styles too. */

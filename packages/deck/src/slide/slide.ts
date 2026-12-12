@@ -14,7 +14,7 @@ const OF_SLIDE = ["transition", "lang", "dir"] as const;
 const [SLIDE, ELEMENTS] = ["slide", "elements"];
 
 const kindRuleOf = (kind: ElementKind): KindRule => ({
-  holds: holdsElements(kind) ? ELEMENT_KINDS : [],
+  holds: new Set(holdsElements(kind) ? ELEMENT_KINDS : null),
   fault: (write) => lookFault({ names: attributesOf(kind), rules: ELEMENT_ATTRIBUTES }, write),
 });
 

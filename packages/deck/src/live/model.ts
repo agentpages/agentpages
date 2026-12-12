@@ -27,28 +27,27 @@ const changeBy = (yjs: Y.Doc, act: () => string[]): LiveChange | null => {
 
 const modelOf = (layout: DocumentLayout, readEntries: (entries: Entries) => unknown): LiveModel => {
   const roots = rootsOf(layout);
-  const held = ({ parts }: LiveDocument): Y.Doc => heldIn(parts, roots);
   const made = (yjs: Y.Doc, [document, entries]: [LiveDocument, Entries]): LiveChange | null =>
     changeBy(yjs, () => {
       asStore(yjs, [document, () => { writeEntries(yjs, [entriesIn(yjs, roots), entries]); }]);
       return [];
     });
   return {
-    state: (document) => Y.encodeStateAsUpdate(held(document)),
-    writers: (document, update) => writersIn(held(document), update),
+    state: (document) => Y.encodeStateAsUpdate(heldIn(document.parts)),
+    writers: (document, update) => writersIn(heldIn(document.parts), update),
     merge: (document, update) =>
       verdictOf(() => {
-        const yjs = held(document);
+        const yjs = heldIn(document.parts);
         return changeBy(yjs, () => merged(yjs, [layout, document, update]));
       }),
-    restore: (document, earlier) => made(held(document), [document, entriesIn(heldIn(earlier, roots), roots)]),
+    restore: (document, earlier) => made(heldIn(document.parts), [document, entriesIn(heldIn(earlier), roots)]),
     edit: (document, asked) =>
       verdictOf(() => {
-        const yjs = held(document);
+        const yjs = heldIn(document.parts);
         const entries = applied({ layout, entries: entriesIn(yjs, roots), random: chance(yjs, document) }, opsFrom(asked));
         return { change: made(yjs, [document, entries]), answer: readEntries(entries) };
       }),
-    read: (document) => ({ ok: true, value: readEntries(entriesIn(held(document), roots)) }),
+    read: (document) => ({ ok: true, value: readEntries(entriesIn(heldIn(document.parts), roots)) }),
   };
 };
 

@@ -94,6 +94,8 @@ test("[DECK-10] an order grows by a digit in many, not with each thing that is p
   const orders = Object.entries(entriesOf(slide, "elements")).filter(([key]) => key.endsWith("/place")).map(([, place]) => JSON.stringify(place).length - '{"order":""}'.length);
 
   expect(Math.max(...orders)).toBeLessThan(6);
+  Array.from({ length: 100 }, () => agentDoes(slide, move(["t0"], { side: "end" })));
+  expect(JSON.stringify(entriesOf(slide, "elements")["t0/place"]).length).toBeLessThan(6 + '{"order":""}'.length);
 });
 
 test("[DECK-10] people who put things in one place at once nearly always give them different orders", () => {

@@ -1,6 +1,6 @@
 import { type Entries, inRoot } from "../entries/entries.js";
 import { isPresent, type DocumentLayout, thingsIn } from "../things/things.js";
-import { type Standing, standingIn } from "../things/tree.js";
+import { type Standing, standingIn, type Stands } from "../things/tree.js";
 import { EditRefused } from "./refusal.js";
 
 /** How many things may stand in each other, each in the next. */
@@ -17,10 +17,10 @@ export const refuseExcess = ({ things }: DocumentLayout, [was, now]: [Entries, E
 };
 
 /** How many things a thing stands in, as they are written, or more than there may be. */
-const depthOf = (standing: ReadonlyMap<string, Standing>, start: Standing): number => {
+const depthOf = (standing: Stands, start: Standing): number => {
   let [at, depth]: [Standing | undefined, number] = [start, 0];
   while (at !== undefined && depth <= MOST_DEEP) {
-    at = at.parent === null ? undefined : standing.get(at.parent);
+    at = standing.get(at.parent);
     depth += 1;
   }
   return depth;

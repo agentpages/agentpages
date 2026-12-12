@@ -29,8 +29,8 @@ const OF_SLIDE = { names: ["skipped"], rules: { skipped: FLAG } } as const;
 const OF_SECTION = { names: ["title"], rules: { title: NAME } } as const;
 
 const KINDS = new Map<string, KindRule>([
-  ["slide", { holds: [], fault: (write) => attributeFault(OF_SLIDE, write) }],
-  ["section", { holds: ["slide"], fault: (write) => attributeFault(OF_SECTION, write) }],
+  ["slide", { holds: new Set(), fault: (write) => attributeFault(OF_SLIDE, write) }],
+  ["section", { holds: new Set(["slide"]), fault: (write) => attributeFault(OF_SECTION, write) }],
 ]);
 
 const slideOf = ({ thing: { id, properties } }: Standing): OutlineSlide => Object.assign(fitting<Pick<OutlineSlide, "skipped">>({ ...OF_SLIDE, held: properties }), { kind: "slide", id } as const);
