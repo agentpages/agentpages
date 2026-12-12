@@ -47,6 +47,7 @@ const REFUSALS: readonly [what: string, html: string, message: string][] = [
   ["a link that runs", slide("", '<p>a <a href="javascript:x">b</a></p>'), 'line 1, column 33, <a>: href is "javascript:x", and takes an address that starts with https://, http://, mailto: or #'],
   ["a line to nothing", slide("", '<p id="api">x</p><line from="api.right" to="db">'), 'line 1, column 65, <line>: No element has the id "db". There are: api'],
   ["an id used twice", slide("", '<p id="a">x</p><p id="a">y</p>'), 'line 1, column 43, <p id="a">: Another element has the id "a". Give this one another, or none'],
+  ["a drawing that is cut at its box", slide("", '<svg viewBox="0 0 1 1" style="overflow:hidden"><path d="M0 0"/></svg>'), "line 1, column 55, <svg>: overflow of <svg> is not kept in a drawing. A drawing is not cut at its box. To cut it, use a <clipPath>"],
   ["a drawing that loads", slide("", '<svg viewBox="0 0 1 1"><use href="x.svg#a"/></svg>'), "line 1, column 53, <use>: href leads out of the drawing. It takes only #id, of something in the same <svg>"],
 ];
 

@@ -9,7 +9,7 @@ const OFFSETS = ["left", "top", "right", "bottom", "z-index"] as const;
 type Styled = Pick<SlideElement, "classes" | "style">;
 
 /** All of a look that an element has: that of its kind, of its styles, and its own. */
-export const wholeLook = (theme: Theme, { classes, style, themed }: Styled & { themed: ReturnType<typeof themedKindOf> }): Style =>
+const wholeLook = (theme: Theme, { classes, style, themed }: Styled & { themed: ReturnType<typeof themedKindOf> }): Style =>
   layered([lookOfTag(themed ?? ""), themed && theme.kinds[themed], ...theme.styles.filter(({ id }) => classes.includes(id)).map((one) => one.style), style]);
 
 export const lookOfElement = (theme: Theme, element: SlideElement): Style => wholeLook(theme, { ...element, themed: themedKindOf(element) });

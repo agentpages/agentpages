@@ -1,6 +1,7 @@
 import { textOfAll } from "../css/nodes.js";
 import { orUnfit, Unfit } from "../faults/unfit.js";
 import { INITIAL } from "../look/base.js";
+import { isIdle } from "../look/idle.js";
 import type { Environment, Look } from "../look/look.js";
 import { isTag, type TagNode } from "../source/nodes.js";
 import { quoted, escaped } from "../write/escape.js";
@@ -38,7 +39,12 @@ const drawn = (value: string): string => value.replace(PX_ONLY, "$1");
 const LOST = /^(?:transform|filter|mix-blend-mode|text-decoration.*)$/u;
 
 /** Properties that no slide has and that do nothing to a drawing. */
-const IDLE = /^(?:display|overflow|box-sizing|font-stretch|direction)$/u;
+const IDLE = /^(?:display|box-sizing|font-stretch|direction)$/u;
+
+const INSTEAD: Readonly<Record<string, string>> = {
+  transform: 'Write it as an attribute, such as transform="rotate(20 960 540)"',
+  overflow: "A drawing is not cut at its box. To cut it, use a <clipPath>",
+};
 
 type Attributes = Map<string, string>;
 
@@ -112,16 +118,17 @@ export class Drawings {
   /** What CSS says with properties that only a drawing has. */
   #strays(node: TagNode, { look: { strays, misfits }, isOuter }: { look: Look; isOuter: boolean }): [string, string][] {
     for (const { name, declaration } of isOuter ? [] : misfits.filter((misfit) => LOST.test(misfit.name) || ATTRIBUTES.has(misfit.name))) this.#refuseLook(node, { name, declaration });
-    return [...strays.values()].flatMap(({ name, parts, declaration }): [string, string][] => {
+    return [...strays.values()].flatMap((stray): [string, string][] => {
+      const { name, parts, declaration } = stray;
       const value = drawn(textOfAll(parts));
       if (LOOKS.includes(name) && !isOutside(name, value)) return [[name, value]];
-      if (!IDLE.test(name)) this.#refuseLook(node, { name, declaration });
+      if (!IDLE.test(name) && !isIdle(stray)) this.#refuseLook(node, { name, declaration });
       return [];
     });
   }
 
   #refuseLook(node: TagNode, { name, declaration: { place, element } }: Pick<Look["misfits"][number], "name" | "declaration">): void {
-    const instead = name === "transform" ? 'Write it as an attribute, such as transform="rotate(20 960 540)"' : `There are ${LOOKS.join(", ")}`;
+    const instead = INSTEAD[name] ?? `There are ${LOOKS.join(", ")}`;
     refuse(this.#making, { node, code: "drawing_form", property: name, place, reason: `${name} of ${element} is not kept in a drawing. ${instead}` });
   }
 }

@@ -46,7 +46,8 @@ export const functionIn = (part: CssPart | undefined, name: RegExp): FunctionNod
 
 export const isFunction = (part: CssPart | undefined, name: RegExp): boolean => functionIn(part, name) !== undefined;
 
-export const isOperator = (part: CssPart, sign: string): boolean => part.type === "Operator" && part.value === sign;
+/** Whether a part is a sign. Those of a sum have their space with them. */
+export const isOperator = (part: CssPart, sign: string): boolean => part.type === "Operator" && part.value.trim() === sign;
 
 /** The word that a part is, in lowercase, if it is one. */
 export const wordOf = (part: CssPart | undefined): string | undefined => (part?.type === "Identifier" ? part.name.toLowerCase() : undefined);

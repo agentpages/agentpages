@@ -4,7 +4,7 @@ import { accepted, decks, NO_THEME, refused } from "./support/deck-html.js";
 
 const merged = ({ added }: HtmlResult): Theme => ({ ...NO_THEME, ...added });
 
-const taken = [...decks].filter(([, html]) => refused(html).length === 0);
+const taken = decks.filter(([, html]) => refused(html).length === 0);
 
 test.for(taken)("[DECK-6] the deck %s reads the same after it was written", ([, html]) => {
   const first = accepted(html);

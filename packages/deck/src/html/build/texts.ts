@@ -19,7 +19,7 @@ const lineIn = (kids: readonly Inside[]): readonly Inside[] | undefined => {
 /** What is in an element, when that is nothing but words. */
 const wordsIn = (box: Box): readonly Inside[] | undefined => {
   const kids = box.children.filter((child) => isPre(box.look.environment) || !isBlank(child));
-  const line = isFlex(box) ? lineIn(kids) : kids;
+  const line = isFlex(box) || kids.length === 0 ? lineIn(kids) : box.children;
   return line?.every(isWords) === true ? line : undefined;
 };
 

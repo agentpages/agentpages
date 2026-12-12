@@ -617,6 +617,23 @@ A deck is a page of a type whose collection `deck` is live under the model `deck
 - A `replace` or a `delete` of a whole slide or element takes its hash as `ifHash`, or `force: true`. Every other op merges with what others do, and takes none. `[DECK-7]`
 - An op that cannot be made is refused with a `code`. The message says what was received and what is allowed. `[DECK-8]`
 
+**The HTML of a slide.** Each slide is a `<section>`. The rules of every `<style>` apply by the order, the specificity and the inheritance of CSS, and so do its variables, units and sums. What a tag looks like is what a browser shows, but every margin and padding is 0, a size includes its padding and its border, a drawing is not cut at its box, and a border of cells is one.
+
+| HTML | Becomes |
+|---|---|
+| `<h1>` to `<h3>`, `<p>`, `<ul>`, `<ol>`, `<pre>`, `<table>` | a `text` with that `tag` |
+| `<div>` and its like, with only words in it | a `text` with no `tag` |
+| `<div>` and its like, with more in it | a `group` |
+| `<img>`, `<video>`, `<shape>`, `<line>`, `<chart>`, `<svg>`, `<frame>` | a `picture`, `video`, `shape`, `line`, `chart`, `drawing`, `frame` |
+| an `<aside>` right in the slide, with no attributes | the notes, a paragraph for each `<p>` |
+| words between two elements | a `text` of their own |
+| a picture in a `background` | a `picture` pinned behind what the element holds |
+| `:root`, with colours and fonts as variables | the colours and fonts of the theme |
+
+Elements stand in the order in which CSS paints them. One that is pinned in an element that is not positioned stands where CSS measures it from. The rows of a `<chart>` follow its attributes, which are one line of JSON, and an empty line.
+
+A refusal names all faults at once, up to a hundred. A Store refuses as `limit` HTML of more than 1,000,000 letters, of more than 20,000 elements or of elements more than 64 deep, and may refuse any that takes more work than a person would write.
+
 ## 6. Types
 
 A type is an editor that many pages share. Its page is ordinary HTML that reads and writes state through section 4. Its schemas say what that state may contain, so a person using the editor and an agent using Store tools work on the same validated data.

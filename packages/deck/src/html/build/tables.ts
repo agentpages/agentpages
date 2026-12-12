@@ -5,9 +5,9 @@ import type { Entries, LookEntry, Environment } from "../look/look.js";
 import { reportAttributes } from "./attributes.js";
 import { type Box, type Inside, isBlank, isBox, isWords } from "./boxes.js";
 import { type DraftCell, rebased } from "./draft.js";
-import { type Making, refuse, reportLook } from "./making.js";
+import { refuse, reportLook } from "./making.js";
 import { lookBeside, WORD_LOOK } from "./marks.js";
-import type { Wording } from "./words.js";
+import { WordReader } from "./word-reader.js";
 
 /** What a cell may look like, beside its words. */
 const CELL_LOOK: readonly StyleName[] = [
@@ -40,15 +40,7 @@ const handedDown = ({ box, outer }: Row, { at, count }: { at: number; count: num
 const ofNoRule = ({ value, isOwn, declaration }: LookEntry): LookEntry => ({ value, isOwn, ...(declaration && { declaration }) });
 
 /** Reads the rows of a table. */
-export class Tables {
-  readonly #making: Making;
-  readonly #wording: Wording;
-
-  constructor(making: Making, wording: Wording) {
-    this.#making = making;
-    this.#wording = wording;
-  }
-
+export class Tables extends WordReader {
   rowsOf(table: Box): DraftCell[][] {
     return this.#rowsIn(table, []).map((row) => this.#cells(row, table.look.environment));
   }
@@ -64,7 +56,7 @@ export class Tables {
 
   #refuseInside({ node }: Box, child: Inside): void {
     const found = isBox(child) ? `<${child.node.tag}>` : "words";
-    refuse(this.#making, { node, code: "tag_unknown", place: isBox(child) ? child.node.place : child.place, reason: `A <${node.tag}> holds rows, and here are ${found}. Write <tr> with <th> and <td>, and other words over or under the table` });
+    refuse(this.making, { node, code: "tag_unknown", place: isBox(child) ? child.node.place : child.place, reason: `A <${node.tag}> holds rows, and here are ${found}. Write <tr> with <th> and <td>, and other words over or under the table` });
   }
 
   #cells(row: Row, around: Environment): DraftCell[] {
@@ -88,18 +80,18 @@ export class Tables {
 
   #span({ node }: Box, name: "colspan" | "rowspan"): { colspan?: number; rowspan?: number } {
     const text = node.attributes.get(name)?.value ?? "1";
-    if (!/^[1-9]\d?$/u.test(text)) refuse(this.#making, { node, code: "attribute_value", property: name, reason: `${name} is "${text}", and takes a whole number from 1 to 99` });
+    if (!/^[1-9]\d?$/u.test(text)) refuse(this.making, { node, code: "attribute_value", property: name, reason: `${name} is "${text}", and takes a whole number from 1 to 99` });
     return text === "1" ? {} : { [name]: Number(text) };
   }
 
   #report({ node, look }: Box): void {
-    reportAttributes(this.#making, { node, known: /^t[hd]$/u.test(node.tag) ? ["colspan", "rowspan", "width", "height", "scope"] : [] });
-    reportLook(this.#making, { look, without: ["overflow"] });
+    reportAttributes(this.making, { node, known: /^t[hd]$/u.test(node.tag) ? ["colspan", "rowspan", "width", "height", "scope"] : [] });
+    reportLook(this.making, { look, without: ["overflow"] });
     for (const [name, { value, declaration }] of look.entries) {
       if (declaration === undefined || isOfCell(name) || value === INITIAL[name] || name === "display") continue;
       const { place, element, name: property } = declaration;
       const reason = `${property} on <${node.tag}> is not kept. A cell takes ${CELL_LOOK.join(", ")}, and what words take`;
-      this.#making.faults.add({ code: "style_value", place, element, property, reason });
+      this.making.faults.add({ code: "style_value", place, element, property, reason });
     }
   }
 
@@ -110,7 +102,7 @@ export class Tables {
       if (isWords(child)) lines.at(-1)?.push(child);
       else if (this.#isLine(child)) lines.push([child], []);
     }
-    return this.#wording.ofLines(
+    return this.wording.ofLines(
       lines.filter((line) => !line.every(isBlank)),
       look.environment,
     );
@@ -122,7 +114,7 @@ export class Tables {
     const own = Object.keys(lookBeside(child, { names: [...look.entries.keys()].filter((name) => !WORD_LOOK.includes(name) && !isInherited(name)), implied: {} }));
     const isPlain = child.display === "block" && child.children.every(isWords) && own.every((name) => name === "display");
     if (!isPlain) {
-      refuse(this.#making, { node, code: "cell_box", reason: `A cell holds words, <br> and <span>, and <${node.tag}> is a box${own.length > 0 ? ` by its ${own.join(", ")}` : ""}. Give it a column of its own, or colour the words` });
+      refuse(this.making, { node, code: "cell_box", reason: `A cell holds words, <br> and <span>, and <${node.tag}> is a box${own.length > 0 ? ` by its ${own.join(", ")}` : ""}. Give it a column of its own, or colour the words` });
     }
     return isPlain;
   }

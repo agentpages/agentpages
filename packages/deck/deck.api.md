@@ -77,6 +77,19 @@ export interface ElementAttributes {
 }
 
 // @public
+export type ElementContent = {
+    words: SlideWords[];
+} | {
+    items: ListItem[];
+} | {
+    rows: TableCell[][];
+} | {
+    csv: string;
+} | {
+    svg: string;
+};
+
+// @public
 export const elementFault: (kind: ElementKind, attribute: PropertyWrite) => PropertyFault | undefined;
 
 // @public (undocumented)
@@ -89,6 +102,59 @@ export const faultMessage: (input: PropertyFault) => string;
 export const holdsElements: (kind: ElementKind) => boolean;
 
 // @public
+export interface HtmlFault extends Place {
+    // (undocumented)
+    code: HtmlFaultCode;
+    element: string;
+    message: string;
+    property?: string;
+}
+
+// @public
+export type HtmlFaultCode = "limit" | "tag_unknown" | "text_loose" | "css_form" | "at_rule" | "selector_unknown" | "token_none" | "style_unknown" | "style_value" | "words_box" | "cell_box" | "place_unknown" | "attribute_unknown" | "attribute_value" | "attribute_missing" | "file_none" | "id_taken" | "target_none" | "drawing_form" | "chart_form";
+
+// @public
+export interface HtmlInput {
+    as: "slides" | "elements";
+    canvas: {
+        width: number;
+        height: number;
+    };
+    files: ReadonlySet<string>;
+    hasSlides: boolean;
+    // (undocumented)
+    html: string;
+    newId: () => string;
+    taken: ReadonlySet<string>;
+    // (undocumented)
+    theme: Theme;
+}
+
+// @public
+export interface HtmlResult {
+    added: Theme;
+    contents: Map<string, ElementContent>;
+    notices: string[];
+    slides: HtmlSlide[];
+}
+
+// @public
+export interface HtmlSlide {
+    id?: string;
+    notes: SlideWords[][];
+    // (undocumented)
+    slide: Slide;
+}
+
+// @public
+export interface HtmlSource {
+    // (undocumented)
+    contents: ReadonlyMap<string, ElementContent>;
+    // (undocumented)
+    theme: Theme;
+}
+
+// @public
 export const isStyleName: (name: string) => name is StyleName;
 
 // @public
@@ -99,6 +165,26 @@ export type LineEnd = {
     x: number;
     y: number;
 };
+
+// @public
+export interface ListItem {
+    // (undocumented)
+    depth: number;
+    // (undocumented)
+    look?: Style;
+    // (undocumented)
+    ordered: boolean;
+    // (undocumented)
+    words: SlideWords[];
+}
+
+// @public
+export interface Place {
+    // (undocumented)
+    column: number;
+    // (undocumented)
+    line: number;
+}
 
 // @public (undocumented)
 export type PropertyCode = "style_unknown" | "style_value" | "attribute_unknown" | "attribute_value";
@@ -117,6 +203,13 @@ export interface PropertyFault {
 
 // @public
 export type PropertyWrite = [property: string, value: unknown];
+
+// @public
+export const readHtml: (input: HtmlInput) => {
+    ok: HtmlResult;
+} | {
+    faults: HtmlFault[];
+};
 
 // @public
 export interface Rule<T> {
@@ -166,6 +259,27 @@ export interface SlideElement {
 export const slideFault: (name: string, value: unknown) => PropertyFault | undefined;
 
 // @public
+export interface SlideWords {
+    // (undocumented)
+    bold?: true;
+    // (undocumented)
+    code?: true;
+    // (undocumented)
+    href?: string;
+    // (undocumented)
+    italic?: true;
+    look?: Style;
+    // (undocumented)
+    script?: "super" | "sub";
+    // (undocumented)
+    strike?: true;
+    // (undocumented)
+    text: string;
+    // (undocumented)
+    underline?: true;
+}
+
+// @public
 export type Style = { [N in StyleName]?: string; };
 
 // @public
@@ -184,6 +298,21 @@ export type StyleName = PlaceName | LayoutName | PaintName | WordName;
 
 // @public
 export const STYLES: Readonly<Record<StyleName, Rule<string>>>;
+
+// @public
+export interface TableCell {
+    classes: string[];
+    // (undocumented)
+    colspan?: number;
+    // (undocumented)
+    header: boolean;
+    // (undocumented)
+    rowspan?: number;
+    // (undocumented)
+    style: Style;
+    // (undocumented)
+    words: SlideWords[];
+}
 
 // @public
 export interface Theme {
@@ -222,6 +351,15 @@ export const TOKEN: Rule<ThemeToken>;
 
 // @public
 export const TOKEN_NAME: Rule<string>;
+
+// @public
+export const writeElements: (elements: readonly SlideElement[], source: HtmlSource) => string;
+
+// @public
+export const writeSlide: (input: HtmlSlide, source: HtmlSource) => string;
+
+// @public
+export const writeTheme: (theme: Theme) => string;
 
 // Warnings were encountered during analysis:
 //

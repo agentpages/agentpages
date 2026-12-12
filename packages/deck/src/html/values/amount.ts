@@ -47,19 +47,31 @@ const isPlain = ({ px, share }: Amount): boolean => px === 0 && share === 0;
 
 const needed = (part: CssPart | undefined, around: Surroundings): Amount => {
   const amount = part && amountOf(part, around);
-  if (amount === undefined) throw new Unfit(`"${part ? textOf(part) : ""}" is no length in a sum`);
+  if (part === undefined) throw new Unfit("A sum ends with a length or a number");
+  if (amount === undefined) throw new Unfit(`"${textOf(part)}" is no length in a sum`);
   return amount;
 };
 
-const multiplied = (one: Amount, other: Amount): Amount => (isPlain(one) ? scaled(other, one.plain) : scaled(one, other.plain));
+const multiplied = (one: Amount, other: Amount): Amount => {
+  if (isPlain(one)) return scaled(other, one.plain);
+  if (!isPlain(other)) throw new Unfit("A length is multiplied only by a number");
+  return scaled(one, other.plain);
+};
+
+const divided = (one: Amount, other: Amount): Amount => {
+  if (!isPlain(other) || other.plain === 0) throw new Unfit("A length is divided only by a number, and not by 0");
+  return scaled(one, 1 / other.plain);
+};
 
 /** Parts with `*` and `/` between them. */
-const productOf = ([first, ...rest]: readonly CssPart[], around: Surroundings): Amount => {
+const productOf = ([first, sign, ...rest]: readonly CssPart[], around: Surroundings): Amount => {
   let product = needed(first, around);
-  for (const [at, sign] of rest.entries()) {
-    if (sign.type !== "Operator") continue;
-    const next = needed(rest[at + 1], around);
-    product = sign.value === "/" ? scaled(product, 1 / next.plain) : multiplied(product, next);
+  let [next, following] = [sign, rest];
+  while (next !== undefined) {
+    if (!isOperator(next, "*") && !isOperator(next, "/")) throw new Unfit(`There is no sign before "${textOf(next)}" in a sum`);
+    const factor = needed(following[0], around);
+    product = isOperator(next, "/") ? divided(product, factor) : multiplied(product, factor);
+    [next, following] = [following[1], following.slice(2)];
   }
   return product;
 };

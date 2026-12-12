@@ -21,7 +21,7 @@ export const counter = (): (() => string) => {
 };
 
 /** HTML for a deck that is empty unless the test says what it has. */
-export const inputOf = (html: string, deck: Partial<HtmlInput> = {}): HtmlInput => ({
+const inputOf = (html: string, deck: Partial<HtmlInput> = {}): HtmlInput => ({
   html,
   as: "slides",
   canvas: { width: 1920, height: 1080 },

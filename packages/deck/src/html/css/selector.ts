@@ -15,7 +15,7 @@ export type Test =
   | { is: "not" | "one"; selectors: Selector[] };
 
 /** What joins an element to the one before it in a selector. */
-export type Joint = " " | ">" | "+" | "~";
+type Joint = " " | ">" | "+" | "~";
 
 export interface Compound {
   tests: Test[];
