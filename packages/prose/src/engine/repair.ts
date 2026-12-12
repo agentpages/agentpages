@@ -1,6 +1,6 @@
 import type { LiveDocument } from "@agentpages/protocol";
 import * as Y from "yjs";
-import { AGAIN, onceEach } from "../model/again.js";
+import { againOf, onceEach } from "../model/again.js";
 import { entriesOf, isTextMarker, type Run, runsIn } from "../model/flat.js";
 import { freshId, type Random } from "../model/ids.js";
 import { schema } from "../model/schema.js";
@@ -78,7 +78,7 @@ const isRepairing = ({ transaction, unmarks }: Merged): boolean => {
 
 /** Whether a merge brought letters that say which letters they are written again of. */
 const bringsAgain = ({ transaction }: Merged): boolean =>
-  broughtBy(transaction).some((struct) => struct instanceof Y.Item && struct.content instanceof Y.ContentFormat && struct.content.key === AGAIN);
+  broughtBy(transaction).some((struct) => struct instanceof Y.Item && struct.parent === againOf(transaction.doc));
 
 /** Gives every block an id of its own, and letters that no block holds a paragraph, and says what it did. */
 const mended = (yjs: Y.Doc, document: LiveDocument): string[] => {

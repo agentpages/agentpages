@@ -1,8 +1,9 @@
 import type { LiveChange } from "@agentpages/protocol";
 import type { Node } from "prosemirror-model";
 import * as Y from "yjs";
+import { againOf } from "../model/again.js";
 import { blocksIn, Unreadable } from "../model/flat.js";
-import { TEXT } from "../model/names.js";
+import { AGAIN, TEXT } from "../model/names.js";
 import { schema } from "../model/schema.js";
 
 export const textOf = (yjs: Y.Doc): Y.Text => yjs.getText(TEXT);
@@ -10,18 +11,20 @@ export const textOf = (yjs: Y.Doc): Y.Text => yjs.getText(TEXT);
 /** Whether a Yjs document holds every update that what it was given builds on. */
 export const isComplete = ({ store }: Y.Doc): boolean => store.pendingStructs === null && store.pendingDs === null;
 
-/** A live document as Yjs holds it. */
+/** A live document as Yjs holds it. Its roots are opened first: until then Yjs does not know what they are. */
 export const folded = (parts: readonly Uint8Array[]): Y.Doc => {
   const yjs = new Y.Doc();
+  textOf(yjs);
+  againOf(yjs);
   yjs.transact(() => {
     for (const part of parts) Y.applyUpdate(yjs, part);
   });
   return yjs;
 };
 
-/** Refuses a Yjs document with a root other than the text. */
+/** Refuses a Yjs document with a root other than the text and what is written again. */
 export const checkRoots = (yjs: Y.Doc): void => {
-  const stray = [...yjs.share.keys()].find((root) => root !== TEXT);
+  const stray = [...yjs.share.keys()].find((root) => root !== TEXT && root !== AGAIN);
   if (stray !== undefined) throw new Unreadable(`A document has no root ${stray}.`);
 };
 

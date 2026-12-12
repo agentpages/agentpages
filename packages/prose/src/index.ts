@@ -1,5 +1,5 @@
 export { edit } from "./edit/edit.js";
-export { keepRoots, tagRedone } from "./model/redone.js";
+export { sayRedone } from "./model/redone.js";
 export type { EditResult, Edits, Guard, Side } from "./edit/types.js";
 export { proseModel } from "./engine/model.js";
 export { parseMarkdown, type Written } from "./markdown/parse.js";

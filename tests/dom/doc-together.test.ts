@@ -262,7 +262,7 @@ const playOfThree = async (seed: number): Promise<{ lost: string[]; doubled: str
   return { lost: play.doc.people.flatMap((person) => lostIn(play, person)), doubled: texts.flatMap(doubledIn) };
 };
 
-const PLAYS_OF_THREE = Array.from({ length: 20 }, (_each, seed) => seed * 104_729 + 11);
+const PLAYS_OF_THREE = [19_728_989_469, ...Array.from({ length: 20 }, (_each, seed) => seed * 104_729 + 11)];
 
 test.each(PLAYS_OF_THREE)("[PROSE-19] [LIVE-9] three people who type, split, join, undo and redo while an agent edits, deletes and restores, lose and double no letter (play %i)", async (seed) => {
   expect(await playOfThree(seed)).toStrictEqual({ lost: [], doubled: [] });

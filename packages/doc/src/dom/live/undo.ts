@@ -1,5 +1,5 @@
 import { type Command, Plugin, PluginKey } from "prosemirror-state";
-import { keepRoots, tagRedone } from "@agentpages/prose";
+import { sayRedone } from "@agentpages/prose";
 import * as Y from "yjs";
 import { BINDING } from "./binding.js";
 
@@ -11,13 +11,8 @@ export const undoing = (text: Y.Text): Plugin<Y.UndoManager> => {
     trackedOrigins: new Set([BINDING]),
     captureTransaction: ({ meta }) => meta.get("addToHistory") !== false,
   });
-  const keep = ({ stackItem }: { stackItem: Parameters<typeof keepRoots>[1] }): void => {
-    keepRoots(text, stackItem);
-  };
-  manager.on("stack-item-added", keep);
-  manager.on("stack-item-updated", keep);
   manager.on("stack-item-popped", ({ stackItem }) => {
-    tagRedone(text, stackItem);
+    sayRedone(text, stackItem);
   });
   return new Plugin({ key: UNDO, state: { init: () => manager, apply: (_, kept) => kept }, view: () => ({ destroy: () => { manager.destroy(); } }) });
 };

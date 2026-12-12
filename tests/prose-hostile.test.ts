@@ -1,4 +1,4 @@
-import { keepRoots, proseModel, runsIn, tagRedone, TEXT } from "@agentpages/prose";
+import { proseModel, runsIn, sayRedone, TEXT } from "@agentpages/prose";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
 import { blocksOf, docFrom, doneBy, editedIn, type Kept, kept, markerOf, mergedInto, readText, refusalOf, removeBlock, writtenAs } from "./support/prose-live.ts";
@@ -153,13 +153,8 @@ const undoerOf = (document: Kept, client: number) => {
     return verdict.ok;
   };
   const undo = new Y.UndoManager(text, { captureTimeout: 0 });
-  for (const event of ["stack-item-added", "stack-item-updated"] as const) {
-    undo.on(event, ({ stackItem }) => {
-      keepRoots(text, stackItem);
-    });
-  }
   undo.on("stack-item-popped", ({ stackItem }) => {
-    tagRedone(text, stackItem);
+    sayRedone(text, stackItem);
   });
   return { yjs, text, undo, sync };
 };

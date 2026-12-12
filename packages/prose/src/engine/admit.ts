@@ -1,8 +1,8 @@
 import type { LiveVerdict } from "@agentpages/protocol";
 import * as Y from "yjs";
 import { STORES } from "./digest.js";
-import { AGAIN, isTag } from "../model/again.js";
-import { blockOf, marksIn, Unreadable } from "../model/flat.js";
+import { type Again, againIn, againOf } from "../model/again.js";
+import { blockOf, marksIn } from "../model/flat.js";
 import { checkRoots, isComplete, textOf } from "./fold.js";
 import { isOutOfPlace } from "./order.js";
 
@@ -52,24 +52,40 @@ export const broughtBy = ({ doc, beforeState, afterState }: Y.Transaction): Stru
 
 const isMarker = (text: Y.Text, type: unknown): type is Y.Map<unknown> => type instanceof Y.Map && type.parent === text;
 
-/** Whether an item is where a document holds what it is: letters, marks and markers in the text, attributes in a marker. */
-const isPlaced = (text: Y.Text, { parent, parentSub, content }: Y.Item): boolean => {
+/** Whether an item is where a document holds what it is: letters, marks and markers in the text, and the rest in a marker or among what is written again. */
+const isPlaced = (yjs: Y.Doc, { parent, parentSub, content }: Y.Item): boolean => {
+  const text = textOf(yjs);
   if (parent === text) return parentSub === null && !(content instanceof Y.ContentAny);
-  return isMarker(text, parent) && parentSub !== null && content instanceof Y.ContentAny;
+  return (isMarker(text, parent) || parent === againOf(yjs)) && parentSub !== null && content instanceof Y.ContentAny;
 };
 
 /** The items that a transaction brought and that are there. */
 const liveBy = (transaction: Y.Transaction): Y.Item[] => broughtBy(transaction).filter((struct): struct is Y.Item => struct instanceof Y.Item && !struct.deleted);
 
 /** Whether a transaction brought anything that stays where a document has no place for it. */
-const isMisplacedBy = (transaction: Y.Transaction): boolean => !liveBy(transaction).every((item) => isPlaced(textOf(transaction.doc), item));
+const isMisplacedBy = (transaction: Y.Transaction): boolean => !liveBy(transaction).every((item) => isPlaced(transaction.doc, item));
 
-/** Reads the marks that a format sets, or which letters it says letters written again are. One that ends a mark sets none. */
+/** Reads the marks that a format sets. One that ends a mark sets none. */
 const marksOf = ({ key, value }: Y.ContentFormat): void => {
   const set: unknown = value;
-  if (key === AGAIN && set !== null && !isTag(set)) throw new Unreadable(`A document has no ${AGAIN} ${JSON.stringify(set)}.`);
   if (set !== null) marksIn({ [key]: set });
 };
+
+/** Whether the document has some letters of a client, gone or not. */
+const isHeld = (yjs: Y.Doc, [client, end]: [number, number]): boolean => end <= Y.getState(yjs.store, client);
+
+/** Whether an entry says of letters of its own writer, which the document has, that they are other letters that it has. */
+const isSound = (yjs: Y.Doc, [{ id }, { by, copy, length, client, clock }]: [Y.Item, Again]): boolean =>
+  by === id.client && !(client === by && clock === copy) && isHeld(yjs, [by, copy + length]) && isHeld(yjs, [client, clock + length]);
+
+/** Whether an item that a transaction brought is an entry of what is written again that its writer may not write. */
+const isUnsound =
+  (yjs: Y.Doc) =>
+  (item: Y.Item): boolean => {
+    if (item.parent !== againOf(yjs)) return false;
+    const again = againIn(item.parentSub, againOf(yjs).get(String(item.parentSub)));
+    return again === null || !isSound(yjs, [item, again]);
+  };
 
 /** The marker that an item is, or is an attribute of. */
 const markerOf = ({ parent, content }: Y.Item): unknown => (content instanceof Y.ContentType ? content.type : parent);
@@ -88,13 +104,13 @@ const readTouched = (transaction: Y.Transaction): void => {
 const listedBy = (transaction: Y.Transaction): Y.Item[] =>
   broughtBy(transaction).filter((struct): struct is Y.Item => struct instanceof Y.Item && struct.parentSub === null && struct.parent !== null);
 
-/** Whether a transaction removes a marker. It is known only before the transaction ends, when Yjs forgets what it removed. */
-const removesMarker = (transaction: Y.Transaction): boolean => {
-  const removed: unknown[] = [];
+/** The items a transaction removes. They are known only before it ends, when Yjs forgets what it removed. */
+const removedBy = (transaction: Y.Transaction): Y.Item[] => {
+  const removed: Y.Item[] = [];
   Y.iterateDeletedStructs(transaction, transaction.deleteSet, (struct) => {
-    if (struct instanceof Y.Item && struct.content instanceof Y.ContentType) removed.push(struct);
+    if (struct instanceof Y.Item) removed.push(struct);
   });
-  return removed.length > 0;
+  return removed;
 };
 
 /** What merging an update did. */
@@ -102,6 +118,8 @@ export interface Merged {
   transaction: Y.Transaction;
   /** Whether it removed a marker. */
   unmarks: boolean;
+  /** Whether it changed or removed what is said of letters written again, which stays as it was said. */
+  unsays: boolean;
 }
 
 export const malformed = (message: string): LiveVerdict<never> => ({ ok: false, refusal: { error: "InvalidParams", message } });
@@ -113,12 +131,14 @@ export const arrived = (yjs: Y.Doc, update: Uint8Array): LiveVerdict<Merged> => 
     if (unfit !== undefined) return malformed(unfit);
     const merged = yjs.transact((transaction) => {
       Y.applyUpdate(yjs, update);
-      return { transaction, unmarks: removesMarker(transaction) };
+      const removed = removedBy(transaction);
+      return { transaction, unmarks: removed.some(({ content }) => content instanceof Y.ContentType), unsays: removed.some(({ parent }) => parent === againOf(yjs)) };
     });
     const { transaction } = merged;
     if (!isComplete(yjs)) return malformed("The update builds on one that the document does not hold.");
     if (isOutOfPlace(transaction, listedBy(transaction))) return malformed("The update is not one of a document: it puts letters or blocks where they say they were not.");
     if (isMisplacedBy(transaction)) return malformed("The update is not one of a document: it puts something where a document has no place for it.");
+    if (merged.unsays || liveBy(transaction).some(isUnsound(yjs))) return malformed("The update is not one of a document: it says what it may not of letters written again.");
     readTouched(transaction);
     return { ok: true, value: merged };
   } catch (error) {

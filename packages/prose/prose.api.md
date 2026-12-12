@@ -82,11 +82,6 @@ export const isItem: (node: Node_2) => boolean;
 // @public (undocumented)
 export const isKind: (node: Node_2, ...kinds: Kind[]) => boolean;
 
-// Warning: (ae-forgotten-export) The symbol "Undone" needs to be exported by the entry point index.d.ts
-//
-// @public
-export const keepRoots: (text: Y.Text, undone: Undone) => void;
-
 // @public (undocumented)
 export type Kind = (typeof KINDS)[number];
 
@@ -162,6 +157,11 @@ export interface Run {
 // @public
 export const runsIn: (text: Ops) => Run[];
 
+// Warning: (ae-forgotten-export) The symbol "Undone" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const sayRedone: (text: Y.Text, undone: Undone) => void;
+
 // @public
 export const schema: Schema<BlockName | "doc" | "text", MarkName>;
 
@@ -172,9 +172,6 @@ export const setAttrs: (marker: Y.Map<unknown>, input: [Node_2, Node_2]) => void
 export type Side = Extract<DocOp, {
     op: "insert";
 }>["side"];
-
-// @public
-export const tagRedone: (text: Y.Text, undone: Undone) => void;
 
 // @public
 export const TEXT = "prose";
