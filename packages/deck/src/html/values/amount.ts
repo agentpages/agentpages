@@ -136,10 +136,13 @@ const angleText = (part: CssPart): string | undefined => {
 
 const SUFFIX: Readonly<Record<Unit, string>> = { px: "px", share: "%", plain: "" };
 
+/** A number and a share stay what they are, even when they are 0. */
+const UNIT_OF_PART: Readonly<Partial<Record<CssPart["type"], Unit>>> = { Number: "plain", Percentage: "share" };
+
 /** An amount in the one form the store has for it: px, % or a number. An angle is in deg. */
 export const amountText = (part: CssPart, around: Surroundings): string | undefined => {
   const amount = amountOf(part, around);
   if (amount === undefined) return angleText(part);
-  const unit = part.type === "Number" ? "plain" : sharedUnit([amount]);
+  const unit = UNIT_OF_PART[part.type] ?? sharedUnit([amount]);
   return `${numberText(amount[unit])}${SUFFIX[unit]}`;
 };
