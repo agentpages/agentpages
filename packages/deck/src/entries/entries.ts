@@ -1,0 +1,41 @@
+import type * as Y from "yjs";
+
+/** What the roots of a document hold: the entries of each, by its name. */
+export type Entries = ReadonlyMap<string, ReadonlyMap<string, unknown>>;
+
+/** Entries that an edit writes before they are in a document. */
+export type Draft = ReadonlyMap<string, Map<string, unknown>>;
+
+/** Entries sorted by their key. Yjs has them in the order they arrived, which is another one for everyone. */
+export const byKey = (entries: Iterable<[string, unknown]>): [string, unknown][] => [...entries].toSorted(([one], [other]) => (one < other ? -1 : 1));
+
+/** What a document holds in some roots, and the same for everyone who has the same updates. */
+export const entriesIn = (yjs: Y.Doc, roots: readonly string[]): Draft => new Map(roots.map((root) => [root, new Map(byKey(yjs.getMap(root).entries()))]));
+
+export const draftOf = (entries: Entries): Draft => new Map([...entries].map(([root, held]) => [root, new Map(held)]));
+
+const NONE: ReadonlyMap<string, unknown> = new Map();
+
+/** The entries of a root. */
+export const inRoot = (entries: Entries, root: string): ReadonlyMap<string, unknown> => entries.get(root) ?? NONE;
+
+/** Whether what was sent is the same as a value that JSON holds. */
+export const isSame = (held: unknown, sent: unknown): boolean => {
+  if (typeof held !== "object" || held === null || typeof sent !== "object" || sent === null) return held === sent;
+  const [one, other] = [Object.entries(held), new Map<string, unknown>(Object.entries(sent))];
+  return one.length === other.size && one.every(([key, value]) => isSame(value, other.get(key)));
+};
+
+/** The keys under which two maps hold something else. */
+export const changedKeys = ([was, now]: [ReadonlyMap<string, unknown>, ReadonlyMap<string, unknown>]): string[] =>
+  [...new Set([...was.keys(), ...now.keys()])].filter((key) => !isSame(was.get(key), now.get(key)));
+
+/** Writes what is different, and nothing else, so that the rest merges with what others write. */
+export const writeEntries = (yjs: Y.Doc, [was, now]: [Entries, Entries]): void => {
+  for (const [root, held] of now) {
+    const map = yjs.getMap(root);
+    const changed = changedKeys([inRoot(was, root), held]);
+    for (const key of changed.filter((one) => held.has(one))) map.set(key, held.get(key));
+    for (const key of changed.filter((one) => !held.has(one))) map.delete(key);
+  }
+};

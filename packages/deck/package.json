@@ -25,6 +25,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@agentpages/protocol": "workspace:^"
+    "@agentpages/protocol": "workspace:^",
+    "@noble/hashes": "^2.5.0",
+    "valibot": "^1.5.0",
+    "yjs": "^13.6.33"
   }
 }
