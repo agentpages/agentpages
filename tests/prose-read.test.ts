@@ -1,4 +1,4 @@
-import { hashOf, read, schema } from "@agentpages/prose";
+import { hashOf, KINDS, printMarkdown, read, schema } from "@agentpages/prose";
 import * as fc from "fast-check";
 import type { Node } from "prosemirror-model";
 import { expect, test } from "vitest";
@@ -212,4 +212,21 @@ test("[PROSE-2] a line is cut after 48 letters, and between two of them", () => 
   expect(line(`${"a".repeat(47)}😀b`)).toBe(`@a0 ${"a".repeat(47)}😀…`);
   expect(line(`${"a".repeat(47)} bc`)).toBe(`@a0 ${"a".repeat(47)}…`);
   expect(line(`::pending[${"p".repeat(60)}]`)).toBe(`@a0 ::pending[${"p".repeat(48)}…]`);
+});
+
+test("[PROSE-16] one block is written as it is written among others", () => {
+  const blank = schema.nodes.textblock.create();
+  const plain = fc.stringMatching(/^[a-z][a-z ,.]{0,8}[a-z]$/u);
+  const marked = fc.tuple(plain, fc.constantFrom<string[]>([], ["bold"], ["italic"], ["strike"], ["code"], ["bold", "italic"])).map(([text, marks]) => schema.text(text, marks.map((name) => schema.mark(name))));
+  const linked = plain.map((text) => schema.text(text, [schema.mark("link", { href: "https://a.io/x" })]));
+  const block = fc.record({
+    attrs: fc.record({ kind: fc.constantFrom(...KINDS), level: fc.integer({ min: 1, max: 6 }), checked: fc.boolean(), start: fc.option(fc.nat({ max: 99 })) }),
+    words: fc.array(fc.oneof(marked, linked, plain.map((text) => schema.text(` ${text} `))), { maxLength: 4 }),
+  });
+  fc.assert(
+    fc.property(fc.oneof(block.map(({ attrs, words }) => schema.nodes.textblock.create(attrs, words)), anyDoc.filter((doc) => doc.childCount > 0).map((doc) => doc.child(0))), (node) => {
+      expect(printMarkdown([node])).toBe(printMarkdown([node, blank]));
+    }),
+    { numRuns: 2000 },
+  );
 });

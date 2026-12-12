@@ -1,6 +1,7 @@
 import { NEED, type Need, permits } from "../access/permits.js";
 import type { Principal } from "../access/principal.js";
 import { type FindTarget, ok, type Outcome, refuse, type TargetLookup } from "../pipeline/index.js";
+import type { ViewerAccess } from "@agentpages/protocol";
 import type { Key, Value } from "@agentpages/storage";
 import { goneKey, metaKey } from "./keys.js";
 import { type Page, pageOf } from "./records.js";
@@ -39,6 +40,10 @@ const admitted = <T = never>(stored: Value | undefined, { absent, ...asked }: Ar
 export const readPage = (stored: Value | undefined, asked: { principal: Principal; link: string }): Outcome<Page> =>
   admitted(stored, { ...asked, need: NEED.read, absent: missing });
 
+/** What a viewer who presents `link`, and may read the page, may do to it. */
+export const accessTo = (page: Page, asked: { principal: Principal; link: string }): ViewerAccess =>
+  permits({ ...asked, need: NEED.write, page: { ...page.info, owner: page.owner } }) ? "write" : "read";
+
 /** What `url` names in this Store, as `at` finds it by its `pageId`. Nothing when it names no page that could exist. */
 const namedBy =
   <P, T, Who extends Principal>(url: string, at: (pageId: string) => TargetLookup<P, T, Who>): FindTarget<P, T, Who> =>
@@ -65,6 +70,9 @@ export const existingPage =
   <P extends PageId>(need: Need): FindTarget<P, Page> =>
   ({ pageId }) =>
     pageAt(pageId, { need, absent: missing });
+
+/** A page that must exist, for a caller who may read it. */
+export const readablePage = <P extends PageId>(): FindTarget<P, Page> => existingPage<P>(NEED.read);
 
 /** The page a view shows: the one the link its host holds names, for a viewer who presents that link. */
 export const shownPage =

@@ -1,3 +1,4 @@
+import { carriedOf, letterIds, lettersShown, originsOf, splitOf } from "@agentpages/prose";
 import * as Y from "yjs";
 
 type Place = Y.Item["parent"];
@@ -61,12 +62,20 @@ const cellIn = (table: Y.XmlElement, cell: Y.XmlElement): { row: Y.XmlElement; a
   return row === undefined || at === -1 ? undefined : { row, at };
 };
 
+/** Says in its `split` that the letters of a copy came from those of the element it copies, so that the Store leaves them once. */
+const saysWhence = (copy: Y.XmlElement, element: Y.XmlElement): void => {
+  const letters = lettersShown(element);
+  if (letters.length === 0) copy.removeAttribute("split");
+  else copy.setAttribute("split", splitOf(carriedOf(originsOf(element, [letters, element.getAttribute("split")]), letterIds(lettersShown(copy)))));
+};
+
 /** Puts a block back after itself if it is there, or else after the nearest block before it that is. A copy beside the block it was gets an id of its own. */
 const putAfter = (to: Y.XmlFragment, { blocks, block, isCopy }: { blocks: readonly unknown[]; block: Y.XmlElement; isCopy: boolean }): void => {
   const nearest = blocks.slice(0, blocks.indexOf(block) + 1).map(idOf).findLast((id) => withId(to, id) !== -1);
   const copy = block.clone();
   to.insert(withId(to, nearest) + 1, [copy]);
   if (isCopy) copy.removeAttribute("id");
+  saysWhence(copy, block);
 };
 
 /** The block or the cell in `to` that a unit takes the place of, if it has one. */

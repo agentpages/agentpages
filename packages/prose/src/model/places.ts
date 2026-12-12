@@ -1,10 +1,11 @@
 import type { Attrs, Mark, Node } from "prosemirror-model";
-import { type Kind, schema } from "./schema.js";
+import { type Kind, MAX_DEPTH, schema } from "./schema.js";
 
-/** A block, and the position right before it. */
+/** A block, the position right before it, and how many blocks come before it. */
 export interface Block {
   node: Node;
   pos: number;
+  index: number;
   /** The cell that a text in a table is in. */
   cell?: CellPlace;
 }
@@ -20,14 +21,14 @@ interface CellPlace {
 export const blocksIn = (parent: Node, start: number): Block[] => {
   const blocks: Block[] = [];
   parent.forEach((node, offset) => {
-    blocks.push({ node, pos: start + offset });
+    blocks.push({ node, pos: start + offset, index: blocks.length });
   });
   return blocks;
 };
 
 export const blocksOf = (doc: Node): Block[] => blocksIn(doc, 0);
 
-export const endOf = ({ node, pos }: Block): number => pos + node.nodeSize;
+export const endOf = ({ node, pos }: Pick<Block, "node" | "pos">): number => pos + node.nodeSize;
 
 export const idOf = (node: Node): string => String(node.attrs.id);
 
@@ -41,10 +42,17 @@ export const isItem = (node: Node): boolean => isKind(node, "bullet", "ordered",
 
 export const isFootnote = (node: Node): boolean => isKind(node, "footnote");
 
+/** The blocks from one on, while they are in. */
+const runFrom = (all: readonly Block[], { from, step, isIn }: { from: number; step: 1 | -1; isIn: (one: Block) => boolean }): Block[] => {
+  const run: Block[] = [];
+  for (let at = from, one = all[at]; one !== undefined && isIn(one); at += step, one = all[at]) run.push(one);
+  return run;
+};
+
 /** The number of an item of a numbered list. */
-export const numberOf = (blocks: readonly Block[], { node, pos }: Block): number => {
-  const before = blocks.filter((other) => other.pos <= pos).toReversed();
-  const around = runOf(before, (other) => depthOf(other.node) >= depthOf(node)).filter((other) => depthOf(other.node) === depthOf(node));
+export const numberOf = (blocks: readonly Block[], { node, index }: Block): number => {
+  const before = runFrom(blocks, { from: index, step: -1, isIn: (other) => depthOf(other.node) >= depthOf(node) });
+  const around = before.filter((other) => depthOf(other.node) === depthOf(node));
   const list = runOf(around, (other) => isKind(other.node, "ordered"));
   const first = list.findIndex((other) => other.node.attrs.start !== null);
   return first === -1 ? list.length : Number(list[first]?.node.attrs.start) + first;
@@ -68,16 +76,14 @@ const isUnder = (heading: Block) => ({ node }: Block): boolean =>
   depthOf(node) >= depthOf(heading.node) && !isFootnote(node) && !(isKind(node, "heading") && Number(node.attrs.level) <= Number(heading.node.attrs.level));
 
 /** A block and what it holds. */
-export const wholeOf = (blocks: readonly Block[], block: Block): Block[] => {
-  const after = blocks.filter(({ pos }) => pos > block.pos);
-  return [block, ...(isHolder(block.node) ? runOf(after, isDeeperThan(block)) : [])];
-};
+export const wholeOf = (blocks: readonly Block[], block: Block): Block[] => [
+  block,
+  ...(isHolder(block.node) ? runFrom(blocks, { from: block.index + 1, step: 1, isIn: isDeeperThan(block) }) : []),
+];
 
 /** A block and what it is the head of: what an item holds, or the section of a heading. */
-export const partOf = (blocks: readonly Block[], block: Block): Block[] => {
-  const after = blocks.filter(({ pos }) => pos > block.pos);
-  return isKind(block.node, "heading") ? [block, ...runOf(after, isUnder(block))] : wholeOf(blocks, block);
-};
+export const partOf = (blocks: readonly Block[], block: Block): Block[] =>
+  isKind(block.node, "heading") ? [block, ...runFrom(blocks, { from: block.index + 1, step: 1, isIn: isUnder(block) })] : wholeOf(blocks, block);
 
 /** Where the footnotes at the end of a document start. */
 export const endOfText = (doc: Node): number => {
@@ -98,3 +104,6 @@ export const textblock = (attrs: Attrs, content: readonly Node[]): Node => schem
 export const lettersOf = (text: string, marks: readonly Mark[]): Node[] => (text === "" ? [] : [schema.text(text, marks)]);
 
 export const withAttrs = (node: Node, attrs: Attrs): Node => node.type.create({ ...node.attrs, ...attrs }, node.content);
+
+/** A depth so many deeper, but no deeper than a block can be. */
+export const deeperBy = (depth: number, by: number): number => Math.min(MAX_DEPTH, depth + by);

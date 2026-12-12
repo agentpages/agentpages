@@ -1,4 +1,5 @@
 import { Fragment, type Schema } from "prosemirror-model";
+import { least, most } from "../numbers.js";
 import { isBlank } from "../places.js";
 import { blankCell, covers, filled, type Grid, isBlankCell, placesOf, type Slot } from "./grid.js";
 
@@ -16,7 +17,7 @@ const SPANS = { row: "rowspan", col: "colspan" } as const;
 const resized = (grid: Grid, { axis, at, count }: Lines): Omit<Grid, "slots"> => {
   if (axis === "col") return { schema: grid.schema, rows: grid.rows, width: grid.width + count };
   const come = Array.from({ length: count }, () => grid.schema.node("row"));
-  return { schema: grid.schema, rows: grid.rows.toSpliced(at, Math.max(0, -count), ...come), width: grid.width };
+  return { schema: grid.schema, rows: [...grid.rows.slice(0, at), ...come, ...grid.rows.slice(at + Math.max(0, -count))], width: grid.width };
 };
 
 const pushed = (slot: Slot, { axis, at, count }: Lines): Slot => {
@@ -47,9 +48,9 @@ export type Area = Omit<Slot, "node" | "at">;
 
 /** The smallest area with some cells in it, and every cell that reaches into it. */
 export const areaOf = (grid: Grid, slots: readonly Area[]): Area => {
-  const [row, col] = [Math.min(...slots.map((slot) => slot.row)), Math.min(...slots.map((slot) => slot.col))];
-  const rowspan = Math.max(...slots.map((slot) => slot.row + slot.rowspan)) - row;
-  const colspan = Math.max(...slots.map((slot) => slot.col + slot.colspan)) - col;
+  const [row, col] = [least(slots.map((slot) => slot.row)), least(slots.map((slot) => slot.col))];
+  const rowspan = most(slots.map((slot) => slot.row + slot.rowspan)) - row;
+  const colspan = most(slots.map((slot) => slot.col + slot.colspan)) - col;
   const area = { row, col, rowspan, colspan };
   const inside = slotsIn(grid, area);
   return inside.length > slots.length ? areaOf(grid, inside) : area;

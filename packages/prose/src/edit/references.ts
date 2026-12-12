@@ -1,5 +1,6 @@
 import type { Mark, Node } from "prosemirror-model";
 import type { Transform } from "prosemirror-transform";
+import { most } from "../model/numbers.js";
 import { type Block, blocksOf, endOf, idOf, isFootnote, isKind, wholeOf } from "../model/places.js";
 import { type MarkName, schema } from "../model/schema.js";
 import { cut } from "../model/text.js";
@@ -71,7 +72,7 @@ const notesSettled = (edit: Transform, was: Node): string[] => {
     .toReversed()
     .map((note) => {
       const whole = wholeOf(blocksOf(edit.doc), note);
-      edit.delete(note.pos, Math.max(...whole.map(endOf)));
+      edit.delete(note.pos, most(whole.map(endOf)));
       return `Footnote "${cut(note.node.textContent, 40)}" went with its number.`;
     });
 };

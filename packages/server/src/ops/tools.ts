@@ -5,31 +5,26 @@ import { type DocToolHandlers, docToolsOf } from "../documents/operations.js";
 import { type FilesToolHandlers, filesTools } from "../files/operations.js";
 import { PAGES_TOOLS } from "../pages/operations.js";
 import type { Handler } from "../pipeline/index.js";
+import { type RenderToolHandlers, renderTools } from "../render/operations.js";
 import { type StateToolHandlers, stateTools } from "../state/operations.js";
 import { TYPES_TOOLS } from "../types/operations.js";
 
-/** Tools of later units. `call` answers them with "method not found" until their unit takes them off this list. */
-type ToolNotYet =
-  | "pages_render"
-  | "pages_export";
-
-type Always = Exclude<ToolName, ToolNotYet | keyof StateToolHandlers | keyof FilesToolHandlers | keyof DocToolHandlers>;
+type FeatureToolHandlers = StateToolHandlers & FilesToolHandlers & RenderToolHandlers & DocToolHandlers;
 
 type ToolHandlers = {
-  readonly [T in Always]: Handler<Tools[T]["params"], Tools[T]["result"], Agent>;
-} & Partial<StateToolHandlers> &
-  Partial<FilesToolHandlers> &
-  Partial<DocToolHandlers>;
+  readonly [T in Exclude<ToolName, keyof FeatureToolHandlers>]: Handler<Tools[T]["params"], Tools[T]["result"], Agent>;
+} & Partial<FeatureToolHandlers>;
 
 /**
- * The tools of a Store that advertises `capability`. A tool that is neither here nor on the list above does not
+ * The tools of a Store that advertises `capability` and renders with `renderer`. A tool that is not here does not
  * compile, and the tools of a feature exist exactly when the Store advertises it.
  */
-export const toolsOf = (capability: Capability): ToolHandlers => ({
+export const toolsOf = (capability: Capability, renderer: Parameters<typeof renderTools>[0] | undefined): ToolHandlers => ({
   ...PAGES_TOOLS,
   ...TYPES_TOOLS,
   ...COMMENTS_TOOLS,
   ...(capability.state && stateTools(capability.state)),
   ...(capability.files && filesTools(capability.files)),
+  ...(renderer && renderTools(renderer)),
   ...docToolsOf(capability),
 });

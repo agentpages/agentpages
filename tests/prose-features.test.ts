@@ -13,10 +13,10 @@ const after = (doc: Node, ...ops: DocOp[]): Node => done(doc, ...ops).doc;
 
 test("[DOC-1] an agent adds, rewords and removes a paragraph", () => {
   const doc = after(written("one"), { op: "insert", at: { find: "one" }, side: "after", content: { markdown: "two" } });
-  const reworded = after(doc, { op: "replace", target: { find: "two" }, content: { text: "three" } });
+  const reworded = after(doc, { op: "replace", target: { find: "two" }, content: { text: "three" }, force: true });
 
   expect(markdownOf(reworded)).toBe("one\nthree");
-  expect(markdownOf(after(reworded, { op: "delete", target: { find: "one" } }))).toBe("three");
+  expect(markdownOf(after(reworded, { op: "delete", target: { find: "one" }, force: true }))).toBe("three");
 });
 
 test("[DOC-2] an agent styles quoted words, or writes the styles as Markdown", () => {

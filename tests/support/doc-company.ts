@@ -31,7 +31,7 @@ export const together = (people: number, random: Random): Promise<LiveDoc<Typist
     open: (tools) => {
       const element = document.createElement("main");
       document.body.append(element);
-      const editor = mountDocEditor(element, tools);
+      const editor = mountDocEditor(element, { ...tools, access: "write", openLink: () => {} });
       onTestFinished(() => {
         editor.close();
         element.remove();

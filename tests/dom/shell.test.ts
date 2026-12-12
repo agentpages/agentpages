@@ -2,8 +2,9 @@ import { mountShell } from "@agentpages/shell";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { CAPABILITY, failed, heads, settle, SHOWN } from "../support/host.ts";
 import { isObject } from "../support/json.ts";
-import { opened, SRC } from "../support/shell.ts";
+import { opened, openedResult, result, SRC } from "../support/shell.ts";
 import { A_UUID, ADDRESS, button, deploy, discard, find, FRAME_ORIGIN, frameView, mounted, mountedAnonymously, pass, permitting, prepare, textOf } from "../support/shell-dom.ts";
+import { inTurn } from "../support/store.ts";
 
 beforeEach(prepare);
 
@@ -13,7 +14,7 @@ test("[SHELL-1] the shell has one header, one main part, one named aside and one
   await mounted();
   expect([...document.body.children].map(({ tagName }) => tagName)).toStrictEqual(["HEADER", "MAIN", "ASIDE"]);
   expect(find("aside").getAttribute("aria-label")).toBe("Comments");
-  expect([textOf("aside h2"), textOf("main")]).toStrictEqual(["Comments", "Reload"]);
+  expect([textOf("aside h2"), textOf("main > [data-notice]")]).toStrictEqual(["Comments", "Reload"]);
   expect(document.querySelectorAll("[role=status]")).toHaveLength(1);
 });
 
@@ -61,14 +62,14 @@ test("[SHELL-2] a frame is not allowed what its version refuses", async () => {
   expect(find("iframe").getAttribute("allow")).toBe(`geolocation ${FRAME_ORIGIN}`);
 });
 
-test("[SEC-2] the view in the frame is served, with the capability of the deployment", async () => {
-  await mounted();
+test("[SEC-2] [EXT-10] the view in the frame is served, with the capability of the deployment and the access of the viewer", async () => {
+  await mounted({ open: result({ ...openedResult(), viewerAccess: "read" }) });
   const { say, posted } = frameView();
   const params = { appInfo: { name: "page", version: "1" }, appCapabilities: {}, protocolVersion: "2026-01-26" };
   say({ jsonrpc: "2.0", id: 1, method: "ui/initialize", params });
   await settle();
   expect(posted.map(([, origin]) => origin)).toStrictEqual([FRAME_ORIGIN]);
-  expect(JSON.stringify(posted)).toContain(JSON.stringify(CAPABILITY.limits));
+  expect(JSON.stringify(posted)).toContain(`${JSON.stringify(CAPABILITY.limits)},"access":"read"`);
 });
 
 test("[HOST-8] the shell follows the version it shows, by the link of the viewer", async () => {
@@ -158,6 +159,21 @@ test("[SHELL-5] a server that cannot be reached is reconnecting, and the page op
   expect(textOf("[role=status]")).toBe("Reconnecting…");
   await pass(1);
   expect([textOf("[role=status]"), textOf("h1")]).toStrictEqual(["", "A plan"]);
+});
+
+test("[HOST-10] a page that is open is reconnecting while the server cannot be reached, which is asked less and less often", async () => {
+  vi.spyOn(Math, "random").mockReturnValue(0.5);
+  const server = await mounted();
+  server.heads = failed("Unavailable");
+  const asked: [number, string | null][] = [];
+  await inTurn([1000, 999, 1, 1000, 1000, 1000, 1000, 1000], async (ms) => {
+    await pass(ms);
+    asked.push([server.asked.filter(({ body }) => body.operation === "pages_heads").length, textOf("[role=status]")]);
+  });
+  expect(asked).toStrictEqual([2, 2, 3, 4, 5, 6, 6, 7].map((times) => [times, "Reconnecting…"]));
+  server.heads = heads();
+  await pass(4000);
+  expect([textOf("[role=status]"), document.querySelectorAll("iframe").length]).toStrictEqual(["", 1]);
 });
 
 test("[SHELL-4] a notice is written once, so that it is read out once", async () => {

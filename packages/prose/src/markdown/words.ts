@@ -53,16 +53,16 @@ const spanOf = (node: PhrasingContent, span: Span): Node[] => {
 
 const spansOf = (nodes: PhrasingContent[], span: Span): Node[] => {
   const tags = tagsIn(nodes);
-  const spans: Node[] = [];
+  const spans: Node[][] = [];
   let next = 0;
   for (const [at, node] of nodes.entries()) {
     const tag = tags.get(at);
     if (at >= next) {
-      spans.push(...(tag === undefined ? spanOf(node, span) : spansOf(nodes.slice(at + 1, tag.end), { ...span, marks: tag.mark.addToSet(span.marks) })));
+      spans.push(tag === undefined ? spanOf(node, span) : spansOf(nodes.slice(at + 1, tag.end), { ...span, marks: tag.mark.addToSet(span.marks) }));
       next = (tag?.end ?? at) + 1;
     }
   }
-  return spans;
+  return spans.flat();
 };
 
 /** The words of a line of Markdown. */

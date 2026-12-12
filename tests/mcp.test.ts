@@ -10,6 +10,7 @@ import {
 import type { Client } from "@modelcontextprotocol/client";
 import { expect, test } from "vitest";
 import { REVISIONS } from "./support/mcp.ts";
+import { PICTURE, rendererOf } from "./support/renderer.ts";
 import { ADVERTISED, BOB, committed, HTML, PAGE, PUBLISHED, publishing, put, TYPED_PAGE, uuid, world } from "./support/store.ts";
 
 const { limits } = ADVERTISED;
@@ -171,6 +172,18 @@ test.each(REVISIONS)("[REL-8] a resource the storage fails to read is the Unavai
 
   expect(failed).toStrictEqual({ code: -32_055, message: expect.any(String) as unknown, data: { requestId: expect.any(String) as unknown, message: expect.any(String) as unknown, retryable: true } });
   await expect(client.readResource({ uri })).resolves.toMatchObject({ contents: [{ uri, text: HTML }] });
+});
+
+test.each(REVISIONS)("[RENDER-4] a render returns its result as structuredContent, with the picture as one image block beside the text, over MCP %s", async (_, connect) => {
+  const client = await connect({ target: world({ ports: { renderer: rendererOf(PICTURE).renderer } }) });
+  await calling(client, PUBLISHED);
+  const rendered = await calling(client, ["pages_render", { pageId: PAGE }]);
+
+  expect(validate(TOOL_SCHEMAS.pages_render.result, rendered.structuredContent)).toMatchObject({ ok: true, value: { version: 1 } });
+  expect(wired(rendered.content)).toStrictEqual([
+    { type: "text", text: JSON.stringify(rendered.structuredContent) },
+    { type: "image", mimeType: "image/png", data: PICTURE.png },
+  ]);
 });
 
 const BROKEN = { id: (): string => { throw new Error("the password is hunter2"); }, secret: (): string => "secret" };

@@ -15,6 +15,9 @@ export const DESCRIPTION_PATTERN: RegExp = /^[\s\S]{0,1024}$/u;
 /** `body` and `instructions`: at most 65536 characters. */
 export const BODY_PATTERN: RegExp = /^[\s\S]{0,65536}$/u;
 
+/** Words to look for: at least one letter that is not a space. */
+export const QUOTE_PATTERN: RegExp = /\S/u;
+
 export const VERSION_PATTERN: RegExp = /^\d+\.\d+$/u;
 
 /** A `cursor`: printable ASCII, as the keys of a storage are. */

@@ -3,8 +3,7 @@ import { Fragment, type Node } from "prosemirror-model";
 import { type Block, blocksOf, endOf, wholes } from "../model/places.js";
 import type { Hit } from "../read/find.js";
 import { type OpChange, changeOf, type LetterRange, type Splice } from "./change.js";
-import { guardedBlocks, guardedRoot } from "./guard.js";
-import { hitOf } from "./target.js";
+import { guardedBlocks, guardedHit, guardedRoot, isAllOf } from "./guard.js";
 
 type Delete = Extract<DocOp, { op: "delete" }>;
 
@@ -20,8 +19,8 @@ const withSpace = ({ block, from, to }: Hit): LetterRange => {
 };
 
 const wordsRemoved = (hit: Hit): OpChange => {
-  const { block, from, to } = hit;
-  const isAll = from === block.pos + 1 && to === endOf(block) - 1 && block.cell === undefined;
+  const { block } = hit;
+  const isAll = isAllOf(hit) && block.cell === undefined;
   return changeOf({ ...(isAll ? { from: block.pos, to: endOf(block) } : withSpace(hit)), content: Fragment.empty }, []);
 };
 
@@ -32,6 +31,6 @@ const blocksRemoved = (doc: Node, named: readonly Block[]): OpChange => {
 
 /** What a delete does. */
 export const removed = (doc: Node, op: Delete): OpChange => {
-  if ("find" in op.target) return wordsRemoved(hitOf(blocksOf(doc), op.target));
+  if ("find" in op.target) return wordsRemoved(guardedHit(doc, { target: op.target, guard: op }));
   return blocksRemoved(doc, "root" in op.target ? guardedRoot(doc, op) : guardedBlocks(doc, { ids: op.target.blocks, guard: op }));
 };

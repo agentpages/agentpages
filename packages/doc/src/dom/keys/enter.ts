@@ -1,6 +1,7 @@
+import { depthOf, isHolder, isItem } from "@agentpages/prose";
 import type { Attrs, Node, ResolvedPos } from "prosemirror-model";
 import { NodeSelection, TextSelection, type Transaction } from "prosemirror-state";
-import { attrsOf, blocksOf, depthOf, endOf, isCode, isFootnote, isHolder, isItem, isParagraph, isToggle, reshape, selectedBlock, shape, wholeOf } from "../schema/blocks.js";
+import { attrsOf, blocksOf, endOf, isCode, isFootnote, isParagraph, isToggle, reshape, selectedBlock, shape, wholeOf } from "../schema/blocks.js";
 import { schema } from "../schema/schema.js";
 import { openIn } from "../structure/toggles.js";
 import type { Edit } from "./edits.js";

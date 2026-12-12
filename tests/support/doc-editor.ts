@@ -19,10 +19,12 @@ export interface Editor extends DocEditor {
   follower: () => LiveFollower;
   /** How often the document was asked for. */
   asked: () => number;
+  /** The links the editor asked to open, in order. */
+  links: string[];
 }
 
 /** An editor that has read nothing yet. */
-export const mounted = (): Editor => {
+export const mounted = (access: Parameters<typeof mountDocEditor>[1]["access"] = "write"): Editor => {
   const element = document.createElement("main");
   document.body.append(element);
   const [timers, { state, sent, followers }] = [manualTimers(), fakeLive()];
@@ -31,7 +33,11 @@ export const mounted = (): Editor => {
     drawn = (drawn * 48_271 + 11) % 2_147_483_647;
     return drawn / 2_147_483_647;
   };
-  const editor = mountDocEditor(element, { state, timers, random });
+  const links: string[] = [];
+  const openLink = (url: string): void => {
+    links.push(url);
+  };
+  const editor = mountDocEditor(element, { state, timers, random, access, openLink });
   onTestFinished(() => {
     editor.close();
     element.remove();
@@ -41,7 +47,7 @@ export const mounted = (): Editor => {
     if (last === undefined) throw new Error("Nothing is followed.");
     return last;
   };
-  return { ...editor, element, timers, sent, stored: new Y.Doc(), follower, asked: () => followers.length };
+  return { ...editor, element, timers, sent, stored: new Y.Doc(), follower, asked: () => followers.length, links };
 };
 
 /** The element a person types in. */

@@ -1,7 +1,7 @@
-import { type BlockName, type MarkName, schema as base, type TablePart } from "@agentpages/prose";
+import { type BlockName, depthOf, isKind, type MarkName, schema as base, type TablePart } from "@agentpages/prose";
 import { type Attrs, type DOMOutputSpec, type MarkSpec, type Node, type NodeSpec, Schema } from "prosemirror-model";
 import { TABLE_SHOWN } from "../tables/schema.js";
-import { attrsOf, depthOf, isFootnote, isKind, isToggle } from "./blocks.js";
+import { attrsOf, isFootnote, isToggle } from "./blocks.js";
 
 /** What every block says in the DOM: the id it is addressed by, and all that another editor needs to read it back. */
 const placeOf = (block: Node): Attrs => {
@@ -31,6 +31,9 @@ const itemOf = (block: Node): DOMOutputSpec => {
   if (isKind(block, "check")) return ["li", { ...attrs, "data-checked": String(block.attrs.checked) }, boxOf(block), ["div", 0]];
   return ["li", { ...attrs, ...(isKind(block, "ordered") ? startOf(block) : {}) }, 0];
 };
+
+/** Where the element of a link opens it: never in place of the document. */
+export const NEW_TAB = { target: "_blank", rel: "noopener noreferrer" };
 
 const TAGS: Record<string, string> = { paragraph: "p", quote: "blockquote" };
 
@@ -63,7 +66,7 @@ const NODES: Record<BlockName | TablePart | "doc" | "text", NodeSpec> = {
 };
 
 const MARKS: Record<MarkName, MarkSpec> = {
-  link: { ...base.marks.link.spec, toDOM: ({ attrs }) => ["a", { href: String(attrs.href), rel: "noopener noreferrer" }, 0] },
+  link: { ...base.marks.link.spec, toDOM: ({ attrs }) => ["a", { href: String(attrs.href), ...NEW_TAB }, 0] },
   underline: { ...base.marks.underline.spec, toDOM: () => ["u", 0] },
   highlight: { ...base.marks.highlight.spec, toDOM: ({ attrs }) => ["mark", { "data-color": String(attrs.color) }, 0] },
   color: { ...base.marks.color.spec, toDOM: ({ attrs }) => ["span", { "data-color": String(attrs.color) }, 0] },

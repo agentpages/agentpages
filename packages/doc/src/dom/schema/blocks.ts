@@ -1,26 +1,17 @@
-import { blocksOf, type Kind } from "@agentpages/prose";
+import { blocksOf, depthOf, isHolder, isKind, type Kind } from "@agentpages/prose";
 import type { Attrs, Node, ResolvedPos } from "prosemirror-model";
 import type { EditorState, Transaction } from "prosemirror-state";
 
 /** The attributes of a block, to pass on. */
 export const attrsOf = ({ attrs }: Node): Record<string, unknown> => attrs;
 
-export const depthOf = ({ attrs }: Node): number => Number(attrs.depth);
-
-export const isKind = ({ attrs }: Node, ...kinds: Kind[]): boolean => kinds.some((kind) => kind === attrs.kind);
-
 export const isToggle = (block: Node): boolean => isKind(block, "toggle");
 
 export const isFootnote = (block: Node): boolean => isKind(block, "footnote");
 
-export const isItem = (block: Node): boolean => isToggle(block) || isKind(block, "bullet", "ordered", "check");
-
 export const isParagraph = (block: Node): boolean => isKind(block, "paragraph");
 
 export const isCode = (block: Node): boolean => isKind(block, "code");
-
-/** Whether the deeper blocks right after a block are in it. */
-export const isHolder = (block: Node): boolean => isItem(block) || isFootnote(block) || isKind(block, "quote");
 
 /** How deep the blocks are among which a position is: those of the document, or of the cell of a table it is in. */
 const flowDepth = ($pos: ResolvedPos): number =>

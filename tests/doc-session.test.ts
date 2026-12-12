@@ -17,7 +17,7 @@ const desks = (people: number): Promise<LiveDoc<Desk>> =>
     people,
     random: () => 0.5,
     open: (tools) => {
-      const session = createDocSession(tools);
+      const session = createDocSession({ ...tools, access: "write" });
       const desk: Desk = { session, body: null };
       session.watch((body, status) => {
         Object.assign(desk, { body, status });
@@ -145,6 +145,25 @@ test("a page whose document was deleted and made again has what was typed beside
   expect(read(ann)).toStrictEqual(["my one", "new", "three"]);
   expect(read(ben)).toStrictEqual(read(ann));
   expect(ann.opened.status?.saved).toBe(true);
+});
+
+const deleting = (opId: number): [string, unknown] => ["state_commit", { pageId: PAGE, scope: "page", opId: op(opId), ops: [{ op: "delete", collection: "body", id: "main" }] }];
+
+test("[REL-20] a person whose save could not be sent, and then did not fit a document deleted meanwhile, keeps every letter and keeps saving", async () => {
+  const { doc, ann, ben } = await two();
+  ann.way = "down";
+  textOf(ann, 0).insert(0, "my ");
+  await doc.pass(1000);
+  await call(doc.target, deleting(80));
+  ann.way = "deaf";
+  await doc.pass(1000);
+  textOf(ann, 1).insert(0, "your ");
+  ann.way = "up";
+  await doc.rest();
+  const words = read(ann).join(" ");
+
+  expect(["my", "one", "your", "two"].every((word) => words.includes(word))).toBe(true);
+  expect([ann.opened.status?.readOnly, ann.opened.status?.saved, read(ben)]).toStrictEqual([false, true, read(ann)]);
 });
 
 test("a delete of words in a document that is gone brings nothing back", async () => {

@@ -1,4 +1,4 @@
-import { FRAGMENT } from "@agentpages/prose";
+import { FRAGMENT, isComplete } from "@agentpages/prose";
 import * as Y from "yjs";
 import { rescue } from "./rescue.js";
 
@@ -19,8 +19,6 @@ const holding = (updates: readonly Uint8Array[]): Y.Doc => {
   return doc;
 };
 
-const isWhole = ({ store }: Y.Doc): boolean => store.pendingStructs === null && store.pendingDs === null;
-
 const rescued = (body: Y.XmlFragment, from: BodyCopy): Uint8Array[] => {
   const before = Y.encodeStateVector(body.doc ?? new Y.Doc());
   const { doc } = body;
@@ -38,7 +36,7 @@ const rescued = (body: Y.XmlFragment, from: BodyCopy): Uint8Array[] => {
 export const copyOf = (state: Uint8Array | null, last: BodyCopy | undefined): BodyCopy => {
   const stored = state === null ? [] : [state];
   const merged = holding([...stored, ...(last?.unsent ?? [])]);
-  if (last === undefined || isWhole(merged)) return { body: merged.getXmlFragment(FRAGMENT), unsent: last?.unsent ?? [] };
+  if (last === undefined || isComplete(merged)) return { body: merged.getXmlFragment(FRAGMENT), unsent: last?.unsent ?? [] };
   const body = holding(stored).getXmlFragment(FRAGMENT);
   return { body, unsent: rescued(body, last) };
 };

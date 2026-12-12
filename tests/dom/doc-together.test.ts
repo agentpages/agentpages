@@ -139,8 +139,8 @@ const splitAll = ({ people }: LiveDoc<Typist["opened"]>, offsets: number[]): voi
 };
 
 /** A page with one line that two people see. */
-const withLine = async (words: string): Promise<LiveDoc<Typist["opened"]>> => {
-  const doc = await together(2, seeded(5));
+const withLine = async (words: string, people = 2): Promise<LiveDoc<Typist["opened"]>> => {
+  const doc = await together(people, seeded(5));
   const [first] = doc.people;
   first?.opened.view.dispatch(first.opened.view.state.tr.insertText(words, 1));
   await doc.rest();
@@ -153,4 +153,16 @@ test.each([[4, 4], [4, 8], [8, 4], [0, 4]])("[PROSE-19] two people who split one
   await doc.rest();
 
   expect(doc.people.map((person) => person.opened.view.state.doc.textContent)).toStrictEqual(Array.from({ length: 2 }, () => "one two three four"));
+});
+
+test.each([[4, 4, 4], [4, 4, 8], [0, 4, 8], [8, 4, 4]])("[PROSE-19] three people who split one block at once, after %i, %i and %i letters, one typing into what they split off first, see every letter once", async (...offsets) => {
+  const doc = await withLine("one two three four", 3);
+  splitAll(doc, offsets);
+  const [first] = doc.people;
+  first?.opened.view.dispatch(first.opened.view.state.tr.insertText("xyz"));
+  await doc.rest();
+  const texts = doc.people.map((person) => person.opened.view.state.doc.textContent);
+
+  expect(texts.map((text) => Array.from(text).toSorted().join(""))).toStrictEqual(Array.from({ length: 3 }, () => Array.from("one two three fourxyz").toSorted().join("")));
+  expect(new Set(doc.people.map((person) => page(person.opened).join(" / ").replaceAll("|", ""))).size).toBe(1);
 });

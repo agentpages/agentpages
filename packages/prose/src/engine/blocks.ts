@@ -81,10 +81,10 @@ const setAttribute = (element: Attributed, [name, value]: [string, Value | null]
 /** The attributes of a block, or of a document. The schema has none of another type. */
 const valuesOf = ({ attrs }: Node): Record<string, Value | null> => attrs;
 
-/** Sets the attributes that differ between two nodes. */
+/** Sets the attributes that differ between two nodes. Where letters came from is the Store's to say, never an agent's. */
 export const setChanged = (element: Attributed, [was, now]: [Node, Node]): void => {
   const before = valuesOf(was);
-  const changed = Object.entries(valuesOf(now)).filter(([name, value]) => value !== before[name]);
+  const changed = Object.entries(valuesOf(now)).filter(([name, value]) => name !== "split" && value !== before[name]);
   for (const attribute of changed) setAttribute(element, attribute);
 };
 

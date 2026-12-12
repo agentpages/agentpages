@@ -16,8 +16,8 @@ interface Run {
   listeners: Set<Listen>;
   status: DocStatus;
   body: Y.XmlFragment | null;
-  /** How many saves failed since the last that did not. */
-  failures: number;
+  /** The update of the last save, if it failed. */
+  failed: Uint8Array | null;
   /** Whether the listeners are about to be told. */
   telling: boolean;
   /** The copy the person had when the document was deleted, until the Store has the document again from them or from someone else. */
@@ -48,7 +48,7 @@ const open = (run: Run, { stored, last }: { stored: Uint8Array | null; last: Bod
   run.body = body;
   if (!run.status.readOnly) run.outbox.resume(unsent);
   body.doc?.on("update", (update: Uint8Array, origin: unknown) => {
-    if (origin === STORE || run.body !== body) return;
+    if (origin === STORE || run.body !== body || run.status.readOnly) return;
     run.outbox.add(update);
     tellSoon(run);
   });
@@ -68,14 +68,19 @@ const merged = (run: Run, update: Uint8Array): void => {
   else if (run.body?.doc) Y.applyUpdate(run.body.doc, update, STORE);
 };
 
+/** Shows the document as the Store has it now, and keeps the person's copy while the Store has none. */
+const reopened = (run: Run, stored: Uint8Array | null): void => {
+  const last = copyNow(run);
+  run.orphan = stored === null ? last : undefined;
+  open(run, { stored, last });
+};
+
 const follow = (run: Run): void => {
   run.stop();
   run.stop = run.live.follow({
     reset: (stored) => {
       run.gate.pass(() => {
-        const last = copyNow(run);
-        run.orphan = stored === null ? last : undefined;
-        open(run, { stored, last });
+        if (!run.status.readOnly || run.body === null) reopened(run, stored);
       });
     },
     merge: (update) => {
@@ -97,29 +102,32 @@ const isMisfit = (outcome: CallResult<Commit>): boolean => {
   return fault.kind === "failure" ? fault.failure.error === "InvalidParams" : fault.kind !== "closed";
 };
 
-const ended = (run: Run, outcome: CallResult<Commit>): void => {
-  run.failures = outcome.ok ? 0 : run.failures + 1;
-  run.status.readOnly ||= !outcome.ok && (run.failures > 1 || !isMisfit(outcome));
+const isSame = (one: Uint8Array | null, other: Uint8Array): boolean => one !== null && one.length === other.length && one.every((byte, at) => byte === other[at]);
+
+/** A save that fails is tried again on the document as it is now, once: the same update that fails again never fits. */
+const ended = (run: Run, [outcome, update]: [CallResult<Commit>, Uint8Array]): void => {
+  run.status.readOnly ||= !outcome.ok && (isSame(run.failed, update) || !isMisfit(outcome));
+  run.failed = outcome.ok ? null : update;
   if (!outcome.ok && !run.status.readOnly) follow(run);
   tell(run);
 };
 
-const begin = ({ state, timers }: DocPorts): Run => {
+const begin = ({ state, timers, access }: DocPorts): Run => {
   const live = state.live({ collection: BODY, id: MAIN });
   const run: Run = {
     live,
     outbox: createOutbox({
       timers,
       merge: (update) => live.merge(update),
-      ended: (outcome) => {
-        ended(run, outcome);
+      ended: (outcome, update) => {
+        ended(run, [outcome, update]);
       },
     }),
     gate: createGate(),
     listeners: new Set(),
-    status: { saved: true, current: false, readOnly: false },
+    status: { saved: true, current: false, readOnly: access === "read" },
     body: null,
-    failures: 0,
+    failed: null,
     telling: false,
     orphan: undefined,
     stop: () => {},

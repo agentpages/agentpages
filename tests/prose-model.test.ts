@@ -209,7 +209,7 @@ test("[PROSE-15] an edit that adds and removes blocks rewords the one between th
   editedIn(
     document,
     { op: "insert", at: { root: true }, side: "start", content: { markdown: "new\n\nnewer" } },
-    { op: "delete", target: { find: "one" } },
+    { op: "delete", target: { find: "one" }, force: true },
     { op: "insert", at: { find: "three" }, side: "after", content: { text: " and more" } },
     { op: "insert", at: { root: true }, side: "end", content: { markdown: "last" } },
   );

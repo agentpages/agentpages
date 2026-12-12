@@ -2,14 +2,14 @@ import { type Schema, type Thread, TOOL_SCHEMAS, validate } from "@agentpages/pr
 import { randomUUID } from "node:crypto";
 import { XmlElement, type XmlFragment } from "yjs";
 import { agentAt, type Deployment } from "../../tests/support/agent.ts";
-import { bodyOf, updateBy, wordsOf, writeIn } from "../../tests/support/body.ts";
+import { bodyOf, type Said, updateBy, wordsOf, writeIn } from "../../tests/support/body.ts";
 
 /** A document that an agent published. */
 export interface Doc {
   pageId: string;
   url: string;
-  /** Writes a paragraph: at the end, or in place of the one with its id. */
-  write: (id: string, text: string) => Promise<void>;
+  /** Writes a paragraph: at the end, or in place of the one with its id. A link is the whole paragraph. */
+  write: (id: string, said: Said) => Promise<void>;
   /** Every block: its kind, its text and, when it is deeper than others, how deep. */
   read: () => Promise<string[]>;
   body: () => Promise<XmlFragment>;
@@ -49,9 +49,9 @@ const docAt = (call: Call, { pageId, url }: Pick<Doc, "pageId" | "url">): Doc =>
     url,
     body,
     read: async () => (await body()).toArray().filter((block) => block instanceof XmlElement).map(lineOf),
-    write: async (id, text) => {
+    write: async (id, said) => {
       const now = await body();
-      const update = updateBy(now, () => { writeIn(now, [id, text]); });
+      const update = updateBy(now, () => { writeIn(now, [id, said]); });
       await call(TOOL_SCHEMAS.state_commit.result, ["state_commit", { pageId, scope: "page", opId: randomUUID(), ops: [{ op: "merge", ...MAIN_TEXT, update }] }]);
     },
     threads: async () => (await call(TOOL_SCHEMAS.comments_list.result, ["comments_list", { pageId }])).threads,
@@ -70,7 +70,7 @@ const docAt = (call: Call, { pageId, url }: Pick<Doc, "pageId" | "url">): Doc =>
 /** Publishes documents as the agent of a deployment's user. */
 export interface Agent {
   /** Publishes a document with these paragraphs, by their ids. */
-  publish: (paragraphs?: Record<string, string>) => Promise<Doc>;
+  publish: (paragraphs?: Record<string, Said>) => Promise<Doc>;
 }
 
 export const agentOn = async (deployment: Deployment): Promise<Agent> => {

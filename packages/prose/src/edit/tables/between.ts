@@ -27,19 +27,19 @@ const attrsBetween = ({ was: { node, pos }, now }: Pair): Difference["attrs"] =>
 
 const contentBetween = ({ was, now }: Pair): Difference => {
   const [before, after] = [blocksIn(was.node, was.pos + 1), now.children];
-  const all: Difference[] = [];
+  const all: Difference[][] = [];
   let [wasAt, nowAt] = [0, 0];
   for (const { count, added, removed } of diffArrays<unknown>(before.map(({ node }) => keyOf(node)), after.map((node) => keyOf(node) ?? node))) {
     const pos = before[wasAt]?.pos ?? endOf(was) - 1;
     const come = removed ? [] : after.slice(nowAt, nowAt + count);
     const stay = added ? [] : before.slice(wasAt, wasAt + count);
-    if (added) all.push({ ...NONE, splices: [{ from: pos, to: pos, content: Fragment.from(come) }] });
-    else if (removed) all.push({ ...NONE, splices: stay.map((block) => ({ from: block.pos, to: endOf(block), content: Fragment.empty })) });
-    else all.push(...stay.flatMap((one, at) => come.slice(at, at + 1).map((node) => between({ was: one, now: node }))));
+    if (added) all.push([{ ...NONE, splices: [{ from: pos, to: pos, content: Fragment.from(come) }] }]);
+    else if (removed) all.push([{ ...NONE, splices: stay.map((block) => ({ from: block.pos, to: endOf(block), content: Fragment.empty })) }]);
+    else all.push(stay.flatMap((one, at) => come.slice(at, at + 1).map((node) => between({ was: one, now: node }))));
     wasAt += stay.length;
     nowAt += come.length;
   }
-  return joined(all);
+  return joined(all.flat());
 };
 
 const wordsBetween = ({ was, now }: Pair): Difference =>

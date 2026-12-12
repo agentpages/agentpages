@@ -1,4 +1,4 @@
-import { EditorState, Plugin } from "prosemirror-state";
+import { Plugin } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import type * as Y from "yjs";
 import type { DocStatus } from "../session/types.js";
@@ -6,7 +6,7 @@ import { caretIn, placeCaret } from "./caret.js";
 import { isForeign, openState } from "./live/live.js";
 import type { Look } from "./menus/look.js";
 import { type Behavior, pluginsOf } from "./plugins.js";
-import { schema } from "./schema/schema.js";
+import { typing } from "./props.js";
 import type { StatusLine } from "./status.js";
 
 /** An editor and what it shows. */
@@ -19,9 +19,6 @@ export interface Editor extends Behavior {
   /** Whether a person can type. */
   typable: boolean;
 }
-
-/** What an editor shows before its document was read. */
-export const blank = (): EditorState => EditorState.create({ schema });
 
 const tell = ({ view: { state }, line, body, status }: Editor): void => {
   line.show(state.doc, { ...status, loaded: body !== null, foreign: isForeign(state) });
@@ -51,7 +48,7 @@ export const show = (editor: Editor, { body, status }: Pick<Editor, "body" | "st
   const typable = body !== null && !status.readOnly;
   editor.status = status;
   if (body !== null && body !== editor.body) open(editor, body);
-  if (editor.typable !== typable) editor.view.setProps({ editable: () => typable });
+  if (editor.typable !== typable) editor.view.setProps(typing(typable));
   editor.typable = typable;
   if (body !== null) editor.look.show(body, typable);
   tell(editor);

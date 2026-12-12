@@ -71,5 +71,7 @@ A table is a block of rows of cells, and a cell holds paragraphs and lists. [gri
 
 - **The reader never writes.** The reader of an editor's binding removes what it cannot show; a Store refuses it instead.
 - **Blocks are matched by id.** So an edit of one block leaves every other alone, and a block that is reworded keeps the letters that stay.
+- **Moved words are left once.** Yjs copies letters that move between blocks. A block an editor makes of moved letters says where they came from in `split` ([split.ts](src/model/split.ts)); when two blocks carried away the same letter, [splits.ts](src/engine/splits.ts) leaves it in the later one. It runs only when an update brings a `split`, linear in the blocks and `n log n` in the runs ([sweep.ts](src/engine/sweep.ts)).
 - **Lost words come back.** Yjs drops what is typed into a block that someone else removes or moves. The engine finds those letters in the update, and puts them at the end.
-- **The Store's Yjs client** comes from the session of the document, and is beyond 2^32, where no editor chooses its own.
+- **Folds are kept.** [cache.ts](src/engine/cache.ts) keeps the last eight documents folded, with what each block reads as, keyed by session and last part: the parts of a revision never change, so a keystroke costs what its update holds, in any process. A merge of 5,000 blocks takes about 12 ms, most of it writing the whole state that a change returns; a read takes under 100 ms.
+- **The Store's Yjs client** comes from the session of the document, and is beyond 2^32, where no editor chooses its own. An update that writes as a Store, or reaches a clock beyond 2^32, is refused: the first would clash with what the Store writes next, and the second would push clocks past what a number holds exactly.

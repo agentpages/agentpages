@@ -1,6 +1,6 @@
-import { FOOTNOTE_LETTER, freshId } from "@agentpages/prose";
+import { depthOf, FOOTNOTE_LETTER, freshId } from "@agentpages/prose";
 import { NodeSelection, TextSelection, type Transaction } from "prosemirror-state";
-import { depthOf, isParagraph, selectedBlock } from "../schema/blocks.js";
+import { isParagraph, selectedBlock } from "../schema/blocks.js";
 import { schema } from "../schema/schema.js";
 import type { Edit } from "./edits.js";
 

@@ -3,7 +3,7 @@ import { hashIn, hashOf } from "../model/hash.js";
 import { type Block, blocksOf, depthOf, idOf, isKind, isTable, numberOf, withAttrs } from "../model/places.js";
 import { schema } from "../model/schema.js";
 import { cut } from "../model/text.js";
-import { printMarkdown } from "../markdown/print.js";
+import { printMarkdown } from "../markdown/quick.js";
 import { tableLooks, tableStart } from "./tables.js";
 
 const SHORT = 48;

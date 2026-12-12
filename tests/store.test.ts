@@ -1,6 +1,7 @@
 import { storeSuite } from "@agentpages/conformance";
 import { afterAll, describe, expect, test } from "vitest";
 import { sqliteFiles } from "./support/sqlite.ts";
+import { PICTURE, rendererOf } from "./support/renderer.ts";
 import { ADVERTISED, world } from "./support/store.ts";
 import { titlesBeside } from "./support/suites.ts";
 
@@ -39,6 +40,7 @@ const CORE = [
   "[PAGES-20] updatedAt changes when a version is published or the access changes, and at no other time",
   "[HOST-1] pages_open returns the page and what the host renders",
   "[HOST-3] the view is the page's own html, or that of its type version, with the type",
+  "[HOST-12] pages_open says whether the viewer may write the page or only read it",
   "[HOST-4] a url that names no page is not found, and one that is not current opens only for the owner",
   "[REL-25] a failure of a host operation carries the requestId its host chose",
   "[TYPES-1] types_publish creates a type and returns its TypeInfo",
@@ -207,6 +209,16 @@ const FILES = [
 /** What it proves of a Store that does not advertise `files`. */
 const WITHOUT_FILES = ["[EXT-3] [TOOLS-3] files tools and methods are unknown"];
 
+/** What it proves of a Store that advertises `render`. */
+const RENDER = [
+  "[RENDER-1] [RENDER-3] [RENDER-5] pages_render shows the current version of a page, in a window of the size it was given",
+  "[RENDER-9] a viewport that is too large is beyond the limit, and one with a side of 0 is malformed",
+  "[ACCESS-2] [RENDER-1] only the owner of a page renders it",
+];
+
+/** What it proves of a Store that does not advertise `render`. */
+const WITHOUT_RENDER = ["[EXT-3] [RENDER-3] pages_render is unknown"];
+
 const { limits, state, identity, files } = ADVERTISED;
 
 interface Kind {
@@ -216,12 +228,12 @@ interface Kind {
 }
 
 const KINDS: Record<string, Kind> = {
-  "state and identity": { features: { state, identity }, titles: [...CORE, ...STATE, ...LIVE, ...IDENTITY, ...IDENTITY_IN_STATE, ...WITHOUT_FILES] },
-  "neither state nor identity": { features: {}, titles: [...CORE, ...WITHOUT_STATE, ...WITHOUT_IDENTITY, ...WITHOUT_FILES] },
-  "state and no identity": { features: { state }, titles: [...CORE, ...STATE, ...LIVE, ...WITHOUT_IDENTITY, ...WITHOUT_FILES] },
-  "identity and no state": { features: { identity }, titles: [...CORE, ...WITHOUT_STATE, ...IDENTITY, ...WITHOUT_FILES] },
-  "files alone": { features: { files }, titles: [...CORE, ...WITHOUT_STATE, ...WITHOUT_IDENTITY, ...FILES] },
-  "state, identity and files": { features: { state, identity, files }, titles: [...CORE, ...STATE, ...LIVE, ...IDENTITY, ...IDENTITY_IN_STATE, ...FILES] },
+  "state and identity": { features: { state, identity }, titles: [...CORE, ...STATE, ...LIVE, ...IDENTITY, ...IDENTITY_IN_STATE, ...WITHOUT_FILES, ...WITHOUT_RENDER] },
+  "neither state nor identity": { features: {}, titles: [...CORE, ...WITHOUT_STATE, ...WITHOUT_IDENTITY, ...WITHOUT_FILES, ...WITHOUT_RENDER] },
+  "state and no identity": { features: { state }, titles: [...CORE, ...STATE, ...LIVE, ...WITHOUT_IDENTITY, ...WITHOUT_FILES, ...WITHOUT_RENDER] },
+  "identity and no state": { features: { identity }, titles: [...CORE, ...WITHOUT_STATE, ...IDENTITY, ...WITHOUT_FILES, ...WITHOUT_RENDER] },
+  "files alone": { features: { files }, titles: [...CORE, ...WITHOUT_STATE, ...WITHOUT_IDENTITY, ...FILES, ...WITHOUT_RENDER] },
+  "state, identity and files": { features: { state, identity, files }, titles: [...CORE, ...STATE, ...LIVE, ...IDENTITY, ...IDENTITY_IN_STATE, ...FILES, ...WITHOUT_RENDER] },
 };
 
 describe.each(Object.entries(KINDS))("a Store over the memory storage, with %s", (_, { features, titles }) => {
@@ -236,10 +248,10 @@ const databases = sqliteFiles();
 
 afterAll(databases.remove);
 
-describe("a Store over the SQLite storage, with state, identity and files", () => {
-  storeSuite(() => world({ ports: { storage: databases.open({ path: databases.path() }) } }).driver);
+describe("a Store over the SQLite storage, with every feature", () => {
+  storeSuite(() => world({ ports: { renderer: rendererOf(PICTURE).renderer, storage: databases.open({ path: databases.path() }) } }).driver);
 
   test("[PKG-9] the suite registered every test of such a Store", ({ task }) => {
-    expect(titlesBeside(task)).toStrictEqual([...CORE, ...STATE, ...LIVE, ...IDENTITY, ...IDENTITY_IN_STATE, ...FILES]);
+    expect(titlesBeside(task)).toStrictEqual([...CORE, ...STATE, ...LIVE, ...IDENTITY, ...IDENTITY_IN_STATE, ...FILES, ...RENDER]);
   });
 });

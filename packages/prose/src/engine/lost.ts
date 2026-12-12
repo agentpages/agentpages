@@ -27,41 +27,65 @@ const isIn =
 const removedBy = (transaction: Y.Transaction): Letter[] => {
   const letters: Letter[] = [];
   Y.iterateDeletedStructs(transaction, transaction.deleteSet, (struct) => {
-    letters.push(...lettersIn(struct));
+    for (const letter of lettersIn(struct)) letters.push(letter);
   });
   return letters;
 };
 
 /** The letters of an update that have no place: their block was removed before they came. */
-const homelessIn = ({ doc, beforeState, afterState }: Y.Transaction, { structs }: Structs): Letter[] => {
-  const isNew = ({ client, clock }: Letter): boolean => clock >= (beforeState.get(client) ?? 0) && clock < (afterState.get(client) ?? 0);
+const homelessIn = ({ doc, beforeState }: Y.Transaction, { structs }: Structs): Letter[] => {
+  const isNew = ({ client, clock }: Letter): boolean => clock >= (beforeState.get(client) ?? 0) && clock < Y.getState(doc.store, client);
   const isHomeless = ({ client, clock }: Letter): boolean => Y.getItem(doc.store, Y.createID(client, clock)) instanceof Y.GC;
   return structs.flatMap(lettersIn).filter((letter) => isNew(letter) && isHomeless(letter));
 };
 
-/** What each person wrote, in the order it was typed, with a space between the texts it was in. */
-const textsOf = (letters: Letter[]): string[] => {
-  const texts = new Map<number, string>();
-  const last = new Map<number, unknown>();
-  for (const { client, letter, text } of letters) {
-    const isApart = last.has(client) && last.get(client) !== text;
-    texts.set(client, `${texts.get(client) ?? ""}${isApart ? " " : ""}${letter}`);
-    last.set(client, text);
-  }
-  return [...texts.values()].filter((text) => text.trim() !== "");
+/** Letters that are lost: the text they are, and where each of them is. */
+export interface Lost {
+  text: string;
+  letters: Letter[];
+}
+
+/** Whether a letter is in another text than the one before it, and a space goes between them. */
+const startsAnother = (letters: readonly Letter[], at: number): boolean => at > 0 && letters[at - 1]?.text !== letters[at]?.text;
+
+/** Some letters of one person, with a space between the texts they were in. */
+const textOf = (letters: readonly Letter[]): string => letters.map(({ letter }, at) => (startsAnother(letters, at) ? ` ${letter}` : letter)).join("");
+
+/** Where in its text each letter that was lost is, the spaces between texts aside. */
+export const placesOf = ({ letters }: Lost): number[] => {
+  let spaces = 0;
+  return letters.map((_, at) => {
+    spaces += Number(startsAnother(letters, at));
+    return at + spaces;
+  });
 };
 
+/** What each person wrote, in the order it was typed. */
+const textsOf = (letters: Letter[]): Lost[] => {
+  const texts = new Map<number, Letter[]>();
+  for (const letter of letters) {
+    const some = texts.get(letter.client) ?? [];
+    some.push(letter);
+    texts.set(letter.client, some);
+  }
+  return [...texts.values()].map((some) => ({ text: textOf(some), letters: some })).filter(({ text }) => text.trim() !== "");
+};
+
+/** What merging an update did: the transaction, and the texts that it lost. */
+export interface Merged {
+  transaction: Y.Transaction;
+  lost: Lost[];
+}
+
 /**
- * Merges an update, and returns the texts that are lost by it: letters that are gone though it does not say it
- * deletes them. A person typed them into a block that another one removed, or moved, without having seen them.
+ * Merges an update. The texts that it loses are letters that are gone though it does not say it deletes them: a person
+ * typed them into a block that another one removed, or moved, without having seen them.
  */
-export const merged = (yjs: Y.Doc, update: Uint8Array): string[] => {
+export const merged = (yjs: Y.Doc, update: Uint8Array): Merged => {
   const decoded = Y.decodeUpdate(update);
-  const lost: Letter[] = [];
-  const look = (transaction: Y.Transaction): void => {
-    lost.push(...[...removedBy(transaction), ...homelessIn(transaction, decoded)].filter((letter) => !isIn(decoded.ds)(letter)));
-  };
-  yjs.once("beforeObserverCalls", look);
-  Y.applyUpdate(yjs, update);
-  return textsOf(lost);
+  return yjs.transact((transaction) => {
+    Y.applyUpdate(yjs, update);
+    const lost = [...removedBy(transaction), ...homelessIn(transaction, decoded)].filter((letter) => !isIn(decoded.ds)(letter));
+    return { transaction, lost: textsOf(lost) };
+  });
 };

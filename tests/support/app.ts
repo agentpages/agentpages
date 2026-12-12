@@ -4,6 +4,7 @@ import { SESSION_SCHEME } from "@agentpages/shell";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { type App, open, type OpenedView, type Options, type Secrets } from "agentpages";
 import { isObject } from "./json.ts";
+import { fakeProcess, type FakeProcess } from "./render-process.ts";
 import { HTML, op, PAGE, resultOf, START } from "./store.ts";
 
 export const ORIGIN = "http://localhost:4747";
@@ -13,7 +14,17 @@ export const ALICE: Secrets = { subject: "alice", name: "Alice", token: "token-o
 /** Another person, who runs the same Store under the same key. */
 export const BOB: Secrets = { ...ALICE, subject: "bob", name: "Bob", token: "token-of-bob-that-nobody-can-guess" };
 
-export const ASSETS: Options["assets"] = { shellJs: "shell()", shellCss: "main { color: red }", signinJs: "signin()" };
+export const ASSETS: Options["assets"] = { shellJs: "shell()", shellCss: "main { color: red }", signinJs: "signin()", renderJs: "render()" };
+
+/** A process that ends at once: after it said that its browser runs, or after it wrote why none does. */
+export const startedProcess = (complaint?: string): FakeProcess => {
+  const child = fakeProcess([], complaint);
+  setImmediate(() => {
+    if (complaint === undefined) child.say({ kind: "ready" });
+    child.end();
+  });
+  return child;
+};
 
 export interface Server {
   app: App;

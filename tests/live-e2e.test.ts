@@ -43,7 +43,7 @@ const joins = async ({ target, timers, line, url }: Meeting, key: number): Promi
     host: (request) => line.ask(() => target.host({ ...request, principal })),
     view: (request) => line.ask(() => target.view({ ...request, principal })),
   };
-  serve({ url, version: 1, capability: { version: PROTOCOL_VERSION, ...ADVERTISED }, link, on: () => {}, intervalMs: 100 }, { port: far, timers, id: counter(`host-${key}-`) });
+  serve({ url, version: 1, capability: { version: PROTOCOL_VERSION, ...ADVERTISED }, access: "write", link, on: () => {}, intervalMs: 100 }, { port: far, timers, random: () => 0, id: counter(`host-${key}-`) });
   const opIds = counter();
   const { state } = await connect({ port: near, timers, clock: { now: () => 0 }, random: () => 0, opId: () => uuid(1000 * key + opIds()), report: () => {} });
   if (state === undefined) throw new Error("The client has no state.");

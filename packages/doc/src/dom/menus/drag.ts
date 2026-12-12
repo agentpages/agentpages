@@ -1,7 +1,8 @@
+import { depthOf, isHolder } from "@agentpages/prose";
 import { NodeSelection, type Selection, TextSelection } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { type Destination, relocate, selectedRun } from "../keys/arrange.js";
-import { blocksOf, depthOf, endOf, isHolder, type Placed } from "../schema/blocks.js";
+import { blocksOf, endOf, type Placed } from "../schema/blocks.js";
 import { pixels } from "./floating.js";
 import { make } from "./make.js";
 

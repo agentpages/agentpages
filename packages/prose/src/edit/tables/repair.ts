@@ -6,9 +6,9 @@ import { columned, squared } from "../../model/tables/square.js";
 import { textsOf } from "../../model/tables/shape.js";
 import { between, withAttrsSet } from "./between.js";
 
-/** What a document is repaired with: what it was before a merge, and a source of new ids. */
+/** What a document is repaired with: the tables a merge changed as they were before it, and a source of new ids. */
 export interface Repairing {
-  before?: Node;
+  before?: readonly Node[];
   random: Random;
 }
 
@@ -19,7 +19,7 @@ const changedTo = (edit: Transform, { table, now }: { table: Block; now: Node })
   for (const { from, to, content } of splices.toSorted((one, other) => other.from - one.from)) edit.step(new ReplaceStep(from, to, new Slice(content, 0, 0)));
 };
 
-const tableIn = (doc: Node | undefined, id: unknown): Node | undefined => doc?.children.find((node) => isTable(node) && node.attrs.id === id);
+const tableIn = (tables: readonly Node[] | undefined, id: unknown): Node | undefined => tables?.find((node) => node.attrs.id === id);
 
 /**
  * Repairs every table, last first, and then gives an id of its own to every block and row. Nothing in a table that stays

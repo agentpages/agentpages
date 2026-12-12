@@ -42,7 +42,8 @@ export interface LiveEdited {
 /**
  * What the bytes of a live collection mean. A Store keeps bytes and revisions, and a model makes sense of them.
  *
- * - It keeps nothing between two calls, changes no bytes it is given, and says the same of the same bytes.
+ * - It keeps nothing between two calls that changes what it says, changes no bytes it is given, and says the same of
+ *   the same bytes.
  * - It reads every state and every update it ever returned: a Store keeps them for as long as the page.
  * - Updates merge: in whatever order they are merged, and however often, the document is the same.
  * - A `null` change leaves the document as it is. Any other becomes a revision.
