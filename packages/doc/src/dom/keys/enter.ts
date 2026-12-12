@@ -46,7 +46,7 @@ const splitCode = (edit: Transaction, $at: ResolvedPos): Transaction => {
 const leave = (edit: Transaction, $at: ResolvedPos): Transaction => {
   const { parent } = $at;
   const isWithin = depthOf(parent) > 0 && (isItem(parent) || isParagraph(parent));
-  return reshape(edit, { pos: $at.before(), attrs: isWithin ? { depth: depthOf(parent) - 1 } : shape("paragraph") });
+  return reshape(edit, { pos: $at.before(), node: parent, attrs: isWithin ? { depth: depthOf(parent) - 1 } : shape("paragraph") });
 };
 
 const isLeaving = (block: Node): boolean => block.content.size === 0 && (!isParagraph(block) || depthOf(block) > 0);

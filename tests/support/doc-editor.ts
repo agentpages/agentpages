@@ -185,12 +185,12 @@ export const paste = (editor: Pick<Editor, "element">, { html = "", text = "" }:
   box(editor).dispatchEvent(Object.assign(event, { clipboardData }));
 };
 
-/** Copies what is selected, and returns it as HTML. */
-export const copied = (editor: Editor): string => {
+/** Copies what is selected, and returns it as HTML, or as another kind. */
+export const copied = (editor: Editor, kind = "text/html"): string => {
   const data = new Map<string, string>();
-  const clipboardData = { clearData: () => {}, setData: (kind: string, value: string) => data.set(kind, value) };
+  const clipboardData = { clearData: () => {}, setData: (said: string, value: string) => data.set(said, value) };
   box(editor).dispatchEvent(Object.assign(new Event("copy", { bubbles: true, cancelable: true }), { clipboardData }));
-  return String(data.get("text/html"));
+  return String(data.get(kind));
 };
 
 /** What the person is told. */

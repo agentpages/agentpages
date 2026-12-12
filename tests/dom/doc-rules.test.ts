@@ -28,7 +28,7 @@ test.each([
   const editor = await typedInItem(typed);
 
   expect(page(editor)).toStrictEqual(["- a", `  ${line}`]);
-  expect(attrsOf(editor, 1)).toMatchObject({ id: "b2", depth: 1 });
+  expect(attrsOf(editor, 1)).toMatchObject({ id: "b2", depth: 1, language: "" });
   expect(savedIn(editor)).toBe("a\nx");
 });
 
@@ -50,6 +50,9 @@ test.each([
   ["x|", "1. ", "x1. |"],
   ["# |", "> ", "# > |"],
   ["- |", "# ", "- # |"],
+  ["- |", "---", "- ---|"],
+  ["x|", "[ ] ", "x[ ] |"],
+  ["x|", "[x] ", "x[x] |"],
   ["$ |", "# ", "$ # |"],
 ])("in %j, %j is only text", async (from, ...[typed, to]) => {
   const editor = editing(["a", from]);
@@ -58,7 +61,7 @@ test.each([
   expect(page(editor)).toStrictEqual(["a", to]);
 });
 
-test.each(["# ", "1. ", "> ", "- "])("%j that was brought back stays text, whatever is typed after it", async (typed) => {
+test.each(["# ", "1. ", "> ", "- ", "[ ] ", "[x] ", "**b**", "*b*", "~~b~~", "`b`", "https://a.test "])("%j that was brought back stays text, whatever is typed after it", async (typed) => {
   const editor = editing(["a", "|"]);
   await type(editor, typed);
   press(editor, "Backspace");
@@ -88,6 +91,8 @@ test("Backspace right after that brings back what was typed, and then it is only
 test.each<[string, string[], number | null]>([
   ["1. ", ["a", "|"], null],
   ["7. ", ["a", "|"], 7],
+  ["12. ", ["a", "|"], 12],
+  ["7. ", ["1. a", "  |"], 7],
   ["7. ", ["1. a", "|"], null],
 ])("%j in %j starts a list at the number typed, unless it goes on with one", async (typed, ...[from, start]) => {
   const editor = editing(from);
@@ -105,6 +110,10 @@ test("a box typed in a bullet makes it a task", async () => {
 
 test.each<[string, string[][]]>([
   ["a **b c** d", [["a "], ["b c", "bold"], [" d"]]],
+  ["**bold words** d", [["bold words", "bold"], [" d"]]],
+  ["*slanted words* d", [["slanted words", "italic"], [" d"]]],
+  ["~~struck words~~ d", [["struck words", "strike"], [" d"]]],
+  ["http://a.test d", [["http://a.test", "http://a.test"], [" d"]]],
   ["__b__ d", [["b", "bold"], [" d"]]],
   ["a *b* d", [["a "], ["b", "italic"], [" d"]]],
   ["a _b_ d", [["a "], ["b", "italic"], [" d"]]],

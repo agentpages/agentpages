@@ -23,12 +23,12 @@ const turning = (pattern: RegExp, shapeOf: (typed: Typed) => Attrs): InputRule =
     const $start = state.doc.resolve(start);
     const attrs = shapeOf(typed);
     if (!isParagraph($start.parent) && !(attrs.kind === "check" && isKind($start.parent, "bullet"))) return null;
-    return reshape(state.tr.delete(start, end), { pos: $start.before(), attrs });
+    return reshape(state.tr.delete(start, end), { pos: $start.before(), node: $start.parent, attrs });
   });
 
 /** A numbered list starts at the number typed, unless it goes on with the one above. */
-const numbered = ({ state, match: [typed], start }: Typed): Attrs => {
-  const number = Number(/\d+/u.exec(typed)?.[0]);
+const numbered = ({ state, match, start }: Typed): Attrs => {
+  const number = Number(match[1]);
   const $start = state.doc.resolve(start);
   const above = state.doc.maybeChild($start.index(0) - 1);
   const goesOn = above !== null && isKind(above, "ordered") && depthOf(above) === depthOf($start.parent);
@@ -48,23 +48,23 @@ const canStyle = ({ state, start, end }: Typed): boolean => !isCode(selectedBloc
 const styling = (pattern: RegExp, name: MarkName): InputRule =>
   rule(pattern, (typed) => {
     const { state, match, start, end } = typed;
-    const [whole, , words = ""] = match;
     if (!canStyle(typed)) return null;
-    const sign = (whole.length - words.length) / 2;
+    const { length } = String(match[2]);
+    const sign = (match[0].length - length) / 2;
     const mark = schema.marks[name];
     return state.tr
       .delete(end - sign + 1, end)
       .delete(start, start + sign)
-      .addMark(start, start + words.length, mark.create())
+      .addMark(start, start + length, mark.create())
       .removeStoredMark(mark);
   });
 
 /** Makes an address a link once something is typed after it. */
 const LINKING = rule(/(https?:\/\/\S*[\w/])([.,;:!?)]*)\s$/u, (typed) => {
   const { state, match, start, end } = typed;
-  const [, address = ""] = match;
+  const address = String(match[1]);
   if (!canStyle(typed) || !LINK_PATTERN.test(address) || state.doc.rangeHasMark(start, end, schema.marks.link)) return null;
-  return state.tr.addMark(start, start + address.length, schema.marks.link.create({ href: address })).insertText(match.input?.at(-1) ?? "", end);
+  return state.tr.addMark(start, start + address.length, schema.marks.link.create({ href: address })).insertText(match[0].slice(-1), end);
 });
 
 /** What typing Markdown does. */
@@ -75,7 +75,7 @@ export const markdown = (): Plugin =>
       turning(/^\[ ?\] $/u, () => shape("check")),
       turning(/^\[[xX]\] $/u, () => shape("check", { checked: true })),
       turning(/^[-*+] $/u, () => shape("bullet")),
-      turning(/^\d{1,6}[.)] $/u, numbered),
+      turning(/^(\d{1,6})[.)] $/u, numbered),
       turning(/^> $/u, () => shape("quote")),
       turning(/^```$/u, () => shape("code")),
       DIVIDER,

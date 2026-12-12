@@ -18,7 +18,7 @@ export const toggleKind =
     const blocks = selectedTexts(state);
     const isOn = blocks.every(({ node }) => isLike(node, { kind, ...attrs }));
     const to = isOn ? shape("paragraph") : shape(kind, attrs);
-    return blocks.reduce((edit, { pos }) => reshape(edit, { pos, attrs: to }), state.tr);
+    return blocks.reduce((edit, block) => reshape(edit, { ...block, attrs: to }), state.tr);
   };
 
 /** Ticks the selected tasks, or unticks them when all of them are. */

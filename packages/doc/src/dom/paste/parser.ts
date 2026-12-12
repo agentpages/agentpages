@@ -8,7 +8,7 @@ type AttrsOf = (element: HTMLElement) => Attrs | false;
 const listsAround = (element: Element | null): number =>
   element === null ? 0 : listsAround(element.parentElement) + Number(element.matches("ul, ol"));
 
-const numberIn = (text: string | null | undefined): number => Number(/^\d{1,6}$/u.exec(text ?? "")?.[0] ?? 0);
+const numberIn = (text: unknown): number => Number(/^\d{1,6}$/u.exec(String(text))?.[0] ?? 0);
 
 const place = (element: HTMLElement): Attrs => {
   const own = element.matches("li, li > :first-child") ? 1 : 0;
@@ -17,14 +17,13 @@ const place = (element: HTMLElement): Attrs => {
 
 /** A block of a kind. */
 const being =
-  (kind: Kind, more: (element: HTMLElement) => Attrs = () => ({})): AttrsOf =>
-  (element) => ({ ...place(element), ...shape(kind, more(element)) });
+  (kind: Kind, more?: (element: HTMLElement) => Attrs): AttrsOf =>
+  (element) => ({ ...place(element), ...shape(kind, more?.(element)) });
 
 const BOX = "input[type=checkbox], [role=checkbox]";
 
-/** The box of a task, when the element is one. */
-const boxIn = (element: HTMLElement): Element | null =>
-  element.closest("li")?.querySelector(`:scope > :is(${BOX}), :scope > :is(p, label, span) > :is(${BOX})`) ?? null;
+/** The box of a task, when an item, or its first paragraph, is one. */
+const boxIn = (element: HTMLElement): Element | null => element.querySelector(`:scope > :is(${BOX}), :scope > :is(p, label, span) > :is(${BOX})`);
 
 /** The number that a list starts at, for its first item. */
 const startIn = (list: Element, item: Element | null): number | null => (list.firstElementChild === item ? numberIn(list.getAttribute("start")) || null : null);
@@ -46,7 +45,11 @@ const block = (tag: string, getAttrs: AttrsOf): TagParseRule => ({ tag, node: "t
 
 const heading: AttrsOf = being("heading", ({ localName }) => ({ level: Number(localName.slice(1)) }));
 
-const languageOf = (element: HTMLElement): string => element.dataset.language ?? /\blanguage-(?<name>\S+)/u.exec(element.querySelector("code")?.className ?? "")?.groups?.name ?? "";
+/** The language that the code in an element says it is in, as web pages do. */
+const languageOf = (element: HTMLElement): string => {
+  const names = Array.from(element.querySelectorAll("code"), ({ className }) => className).join(" ");
+  return /\blanguage-(\S+)/u.exec(names)?.[1] ?? "";
+};
 
 const code: AttrsOf = being("code", (element) => ({ language: languageOf(element) }));
 
@@ -54,7 +57,7 @@ const code: AttrsOf = being("code", (element) => ({ language: languageOf(element
 const own: AttrsOf = ({ dataset, localName }) => {
   const kind = KINDS.find((one) => one === dataset.kind);
   if (kind === undefined) return false;
-  const level = /^h[1-6]$/u.test(localName) ? Number(localName.slice(1)) : 1;
+  const level = numberIn(localName.slice(1)) || 1;
   const start = numberIn(dataset.start) || null;
   return { depth: numberIn(dataset.depth), ...shape(kind, { level, start, checked: dataset.checked === "true", language: dataset.language ?? "" }) };
 };
@@ -81,13 +84,11 @@ export const clipboardParser: DOMParser = new DOMParser(schema, [
   block("pre", code),
   { tag: "hr", node: "divider", getAttrs: place },
   { tag: "b[style*='font-weight:normal']", skip: true },
-  { tag: "pre code", skip: true },
   { tag: "b, strong", mark: "bold" },
   { style: "font-weight", mark: "bold", getAttrs: (weight) => /bold|[6-9]00/u.test(weight) && null },
   { tag: "i, em", mark: "italic" },
   { style: "font-style=italic", mark: "italic" },
   { tag: "s, del, strike", mark: "strike" },
-  { style: "text-decoration=line-through", mark: "strike" },
   { style: "text-decoration-line=line-through", mark: "strike" },
   { tag: "code, kbd, samp", mark: "code" },
   { tag: "a", mark: "link", getAttrs: link },

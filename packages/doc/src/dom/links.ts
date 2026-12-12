@@ -25,16 +25,13 @@ export const linkViews = (editable: boolean): Views => (editable ? EDITABLE : RE
 const clickedLink = ({ editable }: EditorView, { target, metaKey, ctrlKey }: MouseEvent): HTMLAnchorElement | null =>
   target instanceof Element && (!editable || metaKey || ctrlKey) ? target.closest("a") : null;
 
-type Handler = (view: EditorView, event: MouseEvent) => boolean;
-
 /** Opens the links that are clicked. The press that begins such a click selects nothing. */
-export const openingLinks = (openLink: (url: string) => void): { mousedown: Handler; click: Handler } => ({
+export const openingLinks = (openLink: (url: string) => void): { mousedown: (view: EditorView, event: MouseEvent) => boolean; click: (view: EditorView, event: MouseEvent) => void } => ({
   mousedown: (view, event) => clickedLink(view, event) !== null,
   click: (view, event) => {
     const link = clickedLink(view, event);
-    if (link === null) return false;
+    if (link === null) return;
     event.preventDefault();
     openLink(link.href);
-    return true;
   },
 });

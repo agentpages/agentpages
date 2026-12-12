@@ -10,5 +10,5 @@ export const makePlain: Edit = ({ tr, selection: { empty, $from } }) => {
   const { parent, parentOffset } = $from;
   const isPlain = isParagraph(parent) && depthOf(parent) === 0;
   const canBePlain = empty && parentOffset === 0 && parent.isTextblock && !isPlain;
-  return canBePlain ? reshape(tr, { pos: $from.before(), attrs: plainer(parent) }) : undefined;
+  return canBePlain ? reshape(tr, { pos: $from.before(), node: parent, attrs: plainer(parent) }) : undefined;
 };

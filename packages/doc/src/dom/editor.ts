@@ -6,7 +6,7 @@ import { holdWhileComposing } from "./composing.js";
 import { addFrame } from "./frame.js";
 import { watchLeaving } from "./leaving.js";
 import { blank, propsOf } from "./props.js";
-import { type Editor, show } from "./show.js";
+import { createShow } from "./show.js";
 import { createStatusLine } from "./status.js";
 
 /** What an editor works with: what its session does, a source of random numbers for the ids of blocks, and what opens a link. */
@@ -22,14 +22,11 @@ export interface DocEditor extends Pick<DocSession, "close" | "flush"> {
 /** Fills an element with the editor of a page's document, and with what there is to say about it. */
 export const mountDocEditor = (element: Element, { random, state, timers, access, openLink }: EditorPorts): DocEditor => {
   const session = createDocSession({ state, timers, access });
-  const view = new EditorView(element, { ...propsOf(openLink), state: blank(), editable: () => false });
+  const view = new EditorView(element, { ...propsOf(openLink), state: blank() });
   const line = createStatusLine(addFrame(element), timers);
-  const editor: Editor = { view, line, random, body: null, status: { saved: true, current: false, readOnly: false }, typable: false };
   holdWhileComposing(view.dom, { session, timers });
   watchLeaving(session);
-  session.watch((body, status) => {
-    show(editor, { body, status });
-  });
+  session.watch(createShow({ view, line, random }));
   return {
     view,
     flush: () => {

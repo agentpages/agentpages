@@ -1,21 +1,15 @@
 import { depthOf, isHolder, MAX_DEPTH } from "@agentpages/prose";
 import type { Node } from "prosemirror-model";
 import type { EditorState, Transaction } from "prosemirror-state";
-import { isCode, type Placed, selectedBlock, selectedBlocks } from "../schema/blocks.js";
+import { blocksFrom, isCode, type Placed, selectedBlock } from "../schema/blocks.js";
 import type { Edit } from "./edits.js";
 
 /** The blocks of the selection, and those in the last one. */
-const selectedWholes = (state: EditorState): Placed[] => {
-  const blocks = selectedBlocks(state);
-  const last = blocks.at(-1);
-  if (last === undefined) return blocks;
-  const held: Placed[] = [];
-  let pos = last.pos + last.node.nodeSize;
-  for (let node = state.doc.nodeAt(pos); node !== null && isHolder(last.node) && depthOf(node) > depthOf(last.node); node = state.doc.nodeAt(pos)) {
-    held.push({ node, pos });
-    pos += node.nodeSize;
-  }
-  return [...blocks, ...held];
+const selectedWholes = ({ doc, selection: { $from, $to } }: EditorState): Placed[] => {
+  const end = $to.indexAfter(0);
+  const last = doc.child(end - 1);
+  const held = doc.children.slice(end).findIndex((node) => !isHolder(last) || depthOf(node) <= depthOf(last));
+  return blocksFrom(doc, [$from.index(0), held === -1 ? doc.childCount : end + held]);
 };
 
 const moved = (state: EditorState, by: number): Transaction =>
@@ -29,9 +23,9 @@ const canBeDeeper = (state: EditorState): boolean => {
 };
 
 /** The position of every line of code that the selection touches. */
-const linesOf = ({ doc, selection: { $from, from, to } }: EditorState): number[] => {
+const linesOf = ({ selection: { $from, from, to } }: EditorState): number[] => {
   const text = $from.parent.textContent;
-  const [start, end] = [from - $from.start(), Math.min(to, doc.content.size) - $from.start()];
+  const [start, end] = [from - $from.start(), to - $from.start()];
   const first = text.lastIndexOf("\n", start - 1) + 1;
   const later = [...text.slice(0, end).matchAll(/\n/gu)].map(({ index }) => index + 1).filter((at) => at > first);
   return [first, ...later].map((at) => $from.start() + at).toReversed();
@@ -47,8 +41,8 @@ const indentCode = (state: EditorState): Transaction => {
 const outdentCode = (state: EditorState): Transaction =>
   linesOf(state).reduce((edit, pos) => {
     const { parent, parentOffset } = edit.doc.resolve(pos);
-    const spaces = /^(?:\t| {1,2})/u.exec(parent.textContent.slice(parentOffset))?.[0] ?? "";
-    return edit.delete(pos, pos + spaces.length);
+    const line = parent.textContent.slice(parentOffset);
+    return edit.delete(pos, pos + line.length - line.replace(/^(?:\t| {1,2})/u, "").length);
   }, state.tr);
 
 /** Puts the selected blocks into the one before them. In code it indents the code. */

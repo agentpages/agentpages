@@ -9,43 +9,39 @@ import { markdown } from "./rules.js";
 import { typing } from "./props.js";
 import type { StatusLine } from "./status.js";
 
-/** An editor and what it shows. */
-export interface Editor {
+/** What shows a document, and says how it is. */
+export interface Showing {
   view: EditorView;
   line: StatusLine;
   random: () => number;
-  body: Y.Text | null;
-  status: DocStatus;
-  /** Whether a person can type. */
-  typable: boolean;
 }
 
-const tell = ({ view: { state }, line, body, status }: Editor): void => {
-  line.show(state.doc, { ...status, loaded: body !== null, foreign: isForeign(state) });
-};
-
 /** Shows a document in place of the one before, which the person may be in the middle of. */
-const open = (editor: Editor, body: Y.Text): void => {
-  const { view, random } = editor;
+const open = ({ view, random }: Showing, [body, telling]: [Y.Text, Plugin]): void => {
   const caret = caretIn(view.state);
-  const telling = new Plugin({
-    view: () => ({
-      update: () => {
-        tell(editor);
-      },
-    }),
-  });
-  editor.body = body;
   view.updateState(openState(body, { random, plugins: [markdown(), ...keys(), telling] }));
   view.dispatch(placeCaret(view.state, caret));
 };
 
-/** Shows a document as it is now. */
-export const show = (editor: Editor, { body, status }: Pick<Editor, "body" | "status">): void => {
-  const typable = body !== null && !status.readOnly;
-  editor.status = status;
-  if (body !== null && body !== editor.body) open(editor, body);
-  if (editor.typable !== typable) editor.view.setProps(typing(typable));
-  editor.typable = typable;
-  tell(editor);
+/** Shows a document as it is, each time that it is told. */
+export const createShow = (showing: Showing): ((body: Y.Text | null, status: DocStatus) => void) => {
+  const { view, line } = showing;
+  let shown: Y.Text | null | undefined;
+  let tell: () => void;
+  const telling = new Plugin({
+    view: () => ({
+      update: () => {
+        tell();
+      },
+    }),
+  });
+  return (body, status) => {
+    tell = () => {
+      line.show(view.state.doc, { ...status, loaded: body !== null, foreign: isForeign(view.state) });
+    };
+    if (body !== null && body !== shown) open(showing, [body, telling]);
+    shown = body;
+    view.setProps(typing(body !== null && !status.readOnly));
+    tell();
+  };
 };

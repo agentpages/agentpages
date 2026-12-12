@@ -78,6 +78,77 @@ test.each<[string, string[]]>([
   expect(spansOf(editor, 1)).toStrictEqual([["a", ...marks]]);
 });
 
+/** What a paste makes of a page: the attributes of its blocks. */
+const attrsAfter = (html: string): Record<string, unknown>[] => {
+  const editor = editing(["x", "|"]);
+  paste(editor, { html });
+  return editor.view.state.doc.children.slice(1).map(({ attrs }) => attrs);
+};
+
+test.each<[string, string, (number | null)[]]>([
+  ["a list", "<ol><li>a</li><li>b</li></ol>", [null, null]],
+  ["a list that starts elsewhere", "<ol start=12><li>a</li><li>b</li></ol>", [12, null]],
+  ["a list of paragraphs that starts elsewhere", "<ol start=3><li><p>a</p></li><li><p>b</p></li></ol>", [3, null]],
+  ["a list that starts at no number", "<ol start='3x'><li>a</li></ol>", [null]],
+])("pasting %s keeps the number of its first item", (_name, ...[html, starts]) => {
+  expect(attrsAfter(html).map(({ start }) => start)).toStrictEqual(starts);
+});
+
+test.each<[string, string]>([
+  ["<pre><code class='hljs language-ts x'>a</code></pre>", "ts"],
+  ["<pre><code class='line'>a</code><code class='language-ts'>b</code></pre>", "ts"],
+  ["<pre><code>a</code></pre>", ""],
+  ["<pre>a</pre>", ""],
+  ["<pre data-block='b1' data-kind='code' data-language='js'><code>a</code></pre>", "js"],
+  ["<pre data-block='b1' data-kind='code'><code>a</code></pre>", ""],
+])("pasting %s keeps the language of the code", (html, language) => {
+  expect(attrsAfter(html)).toMatchObject([{ kind: "code", language }]);
+});
+
+test("a block that says a kind no document has is read as its element", () => {
+  expect(pasted("<h2 data-block='b1' data-kind='made up'>a</h2>")).toStrictEqual(["## a|"]);
+});
+
+test("a list that starts elsewhere is copied as it is", () => {
+  const editor = editing(["|"]);
+  paste(editor, { html: "<ol start=4><li>a</li></ol>" });
+  selectAll(editor);
+
+  expect(attrsAfter(copied(editor))).toMatchObject([{ kind: "ordered", start: 4 }]);
+});
+
+test("code is pasted without style, be it empty", () => {
+  const editor = editing(["x", "|"]);
+  paste(editor, { html: "<pre>a<b>b</b></pre><pre></pre><p>c</p>" });
+
+  expect([page(editor), spansOf(editor, 1)]).toStrictEqual([["x", "$ ab", "$ ", "c|"], [["ab"]]]);
+});
+
+test("the lines of text from any system are lines of code", () => {
+  const editor = editing(["$ |"]);
+  paste(editor, { text: "a\r\nb\rc" });
+
+  expect(page(editor)).toStrictEqual(["$ a\\nb\\nc|"]);
+});
+
+test("a link is copied with its address, and opens beside the page it is pasted in", () => {
+  const editor = editing(["a|b|"]);
+  paste(editor, { text: "https://a.test" });
+
+  expect(copied(editor)).toContain('<a href="https://a.test" target="_blank" rel="noopener noreferrer">b</a>');
+});
+
+test("what is copied is a line of text for each block", () => {
+  const editor = editing(["# a", "b"]);
+  selectAll(editor);
+
+  expect(copied(editor, "text/plain")).toBe("a\nb");
+});
+
+test("a pending block that does not say what is coming is pasted as one", () => {
+  expect(attrsAfter("<div data-block='b1' data-kind='pending'>a</div>")).toMatchObject([{ intent: "" }]);
+});
+
 test("pasting text goes on in the block the cursor is in, and replaces what is selected", () => {
   expect(pasted("<span>b</span>", ["- a|x|c"])).toStrictEqual(["- ab|c"]);
   expect(pasted("<p>b</p><p>c</p>", ["- a|d"])).toStrictEqual(["- ab", "c|d"]);

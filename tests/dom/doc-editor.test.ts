@@ -40,6 +40,15 @@ test("a page cannot be typed in until it was read", () => {
   expect([early, box(editor).getAttribute("contenteditable")]).toStrictEqual(["false", "true"]);
 });
 
+test("an editor that is closed leaves its element empty, and says nothing any more", () => {
+  const editor = mounted();
+  const line = editor.element.querySelector("[role=status]");
+  editor.close();
+  editor.timers.advance(60_000);
+
+  expect([editor.element.childNodes.length, editor.view.isDestroyed, line?.textContent, editor.timers.waiting()]).toStrictEqual([0, true, "", 0]);
+});
+
 test("opening a document saves nothing, whatever is in it", () => {
   const editor = mounted();
   write(textIn(editor.stored), ["# a", "1. b", "::c", "---", "", "[x] d"]);
@@ -99,6 +108,38 @@ const undo = (editor: Editor): string[] => {
   press(editor, "Ctrl-z");
   return page(editor);
 };
+
+test("a document that holds such a block when it is opened is not shown, and nothing can be typed", async () => {
+  const editor = mounted();
+  textIn(editor.stored).insertEmbed(0, new Y.Map([["type", "chart"]]));
+  reset(editor);
+  await type(editor, "b");
+
+  expect([page(editor), told(editor)]).toStrictEqual([["|"], "This page is newer than its editor. Reload to write."]);
+});
+
+test("a page that is read again leaves the cursor where it was, or at the start when a block was selected", () => {
+  const [typed, picked] = [editing(["a", "b|c", "d"]), editing(["a", "---", "b"])];
+  selectBlock(picked, 1);
+  for (const editor of [typed, picked]) reset(editor);
+
+  expect([page(typed), page(picked)]).toStrictEqual([["a", "b|c", "d"], ["|a", "---", "b"]]);
+});
+
+test("the box of a task says what it is, and is no text", () => {
+  const found = editing(["[ ] a"]).element.querySelector(".checkbox");
+
+  expect(["aria-label", "contenteditable"].map((name) => found?.getAttribute(name))).toStrictEqual(["Done", "false"]);
+});
+
+test("what a person is told is said once, while it stays the same", async () => {
+  const editor = editing(["a|"]);
+  editor.follower().current(false);
+  const said = editor.element.querySelector("[role=status]")?.firstChild;
+  await type(editor, "b");
+
+  expect([said?.textContent, editor.element.querySelector("[role=status]")?.firstChild === said]).toStrictEqual(["Offline, will save when reconnected", true]);
+});
 
 test("undo takes back what the person did, and nothing that others did", async () => {
   const editor = editing(["a|", "b"]);
