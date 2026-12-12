@@ -3,7 +3,7 @@ import type { DeckDocument, ThingOp, ThingTarget } from "@agentpages/deck";
 import { type Commit, fromBase64, LIVE_SCHEMAS, toBase64, TOOL_SCHEMAS } from "@agentpages/protocol";
 import * as Y from "yjs";
 import { updateOf } from "./deck-live.ts";
-import { type Random, seeded } from "./random.ts";
+import { below, type Random, seeded } from "./random.ts";
 import { ADVERTISED, ALICE, call, callEach, committed, inTurn, op, PAGE, pageOfType, resultOf, uuid, world, type World } from "./store.ts";
 
 /** What a play is about: a live document whose root `things` people change. */
@@ -59,8 +59,6 @@ export interface Play<T> {
   refused: unknown[];
   count: number;
 }
-
-const below = (random: Random, count: number): number => Math.floor(random() * count);
 
 const oneOf = <V>(random: Random, values: readonly V[]): V | undefined => values[below(random, values.length)];
 
@@ -227,7 +225,7 @@ const joined = <T>({ things, roots }: Stage<T>, [name, state]: [string, Uint8Arr
 };
 
 const opening = async <T>(stage: Stage<T>, random: Random): Promise<Play<T>> => {
-  const capability = { ...ADVERTISED, limits: { ...ADVERTISED.limits, maxSchemaBytes: 1000 }, state: { ...ADVERTISED.state, maxUpdateBytes: 1_000_000, maxLiveBytes: 10_000_000, models: [stage.name] } };
+  const capability = { ...ADVERTISED, limits: { ...ADVERTISED.limits, maxSchemaBytes: 1000 }, state: { maxDocumentBytes: 1024, maxOpsPerCommit: 10, liveChanges: true, maxUpdateBytes: 1_000_000, maxLiveBytes: 10_000_000, models: [stage.name] } };
   const target = world({ ports: { models: new Map([[stage.name, stage.of.model]]) }, config: { capability } });
   await callEach(target, pageOfType({ [stage.collection]: { live: stage.name } }));
   const play: Play<T> = { stage, target, random, people: [], log: [], seq: 0, stored: new Y.Doc(), last: new Map(), refused: [], count: 0 };
