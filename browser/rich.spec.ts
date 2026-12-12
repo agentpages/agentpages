@@ -1,3 +1,4 @@
+import { blocksIn } from "@agentpages/prose";
 import { expect } from "@playwright/test";
 import { openDoc, PHONE, placeCaret, test } from "./support/test.ts";
 
@@ -29,7 +30,7 @@ test("[DOC-76] a person drags a block by its handle, and it keeps its id", async
 
   await expect(editor.locator("p")).toHaveText(["Third", "First", "Second"]);
   await expect.poll(doc.read).toEqual(["paragraph: Third", "paragraph: First", "paragraph: Second"]);
-  expect((await doc.body()).toJSON()).toMatch(/id="a3".*id="a1"/u);
+  expect(blocksIn(await doc.body()).map(({ attrs }) => String(attrs.id))).toEqual(["a3", "a1", "a2"]);
 });
 
 test("[DOC-12] [DOC-17] a person makes a toggle from the slash menu by keyboard, and opens and closes it", async ({ page, agent }) => {

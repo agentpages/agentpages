@@ -16,7 +16,7 @@ const FEATURES = {
   clipboardWrite: "clipboard-write",
 };
 
-const SANDBOX = "allow-scripts allow-same-origin allow-downloads";
+const SANDBOX = "allow-scripts allow-same-origin";
 
 export interface Stage {
   /** Where the frame goes. */
@@ -24,6 +24,8 @@ export interface Stage {
   link: StoreLink;
   url: string;
   capability: Capability;
+  /** Whether the page may save files to the viewer's computer. */
+  downloads: boolean;
 }
 
 const allowed = (permissions: McpUiPermissions, origin: string): string[] =>
@@ -38,13 +40,13 @@ const allowOf = (permissions: McpUiPermissions, src: string): { allow?: string }
 
 /** Puts a page into a sandboxed frame on the stage and serves it there. */
 export const embedOn =
-  (make: Make, { element, ...serving }: Stage): ShellPorts["embed"] =>
-  ({ src, title, version, permissions }, on) => {
+  (make: Make, { element, downloads, ...serving }: Stage): ShellPorts["embed"] =>
+  ({ src, title, version, permissions, access }, on) => {
     const frame = make("iframe", {
-      attributes: { title, sandbox: SANDBOX, referrerpolicy: "no-referrer", ...allowOf(permissions, src), src },
+      attributes: { title, sandbox: downloads ? `${SANDBOX} allow-downloads` : SANDBOX, referrerpolicy: "no-referrer", ...allowOf(permissions, src), src },
     });
     element.append(frame);
-    const mounted = mount({ ...serving, frame, version, on });
+    const mounted = mount({ ...serving, frame, version, access, on });
     return {
       close: () => mounted.close(),
       remove: () => {

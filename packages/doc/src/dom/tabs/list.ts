@@ -126,12 +126,15 @@ const itemOf = (tabs: Tabs, { tab, depth }: { tab: DocTab; depth: number }): HTM
   const isCurrent = tab.id === tabs.current;
   const label = make("button", { attributes: { type: "button", class: "tab", ...(isCurrent ? { "aria-current": "page" } : {}) }, children: [tab.name] });
   label.addEventListener("click", () => { tabs.open(tab.id); });
-  label.addEventListener("dblclick", () => { startRenaming(tabs, tab.id); });
   const more = iconButton({ label: `Menu of ${tab.name}`, sign: "⋯", act: () => { openMenu(tabs, { tab, button: more }); } });
   more.className = "tab-more";
   more.removeAttribute("tabindex");
-  const item = make("li", { attributes: { "data-tab": tab.id, style: `--depth: ${String(depth)}` }, children: [tabs.renaming === tab.id ? nameInput(tabs, tab) : label, more] });
-  draggable(tabs, { item, tab });
+  const { canWrite } = tabs.shelf;
+  const item = make("li", { attributes: { "data-tab": tab.id, style: `--depth: ${String(depth)}` }, children: [tabs.renaming === tab.id ? nameInput(tabs, tab) : label, ...(canWrite ? [more] : [])] });
+  if (canWrite) {
+    label.addEventListener("dblclick", () => { startRenaming(tabs, tab.id); });
+    draggable(tabs, { item, tab });
+  }
   return item;
 };
 
@@ -163,7 +166,7 @@ export const createTabList = (element: Element, setup: TabSetup): TabList => {
   const nav = make("nav", { attributes: { class: "tabs", "aria-label": "Tabs" }, children: [list] });
   element.append(nav);
   const tabs: Tabs = { ...setup, nav, list, current: MAIN, renaming: undefined, dragging: undefined, toast: createToast(nav, setup.timers), menu: createFloating({ editor: nav, attributes: { role: "menu", "aria-label": "Tab", class: "floating lines" }, leave: () => {} }) };
-  nav.append(addButton(tabs));
+  if (setup.shelf.canWrite) nav.append(addButton(tabs));
   const stopOutside = onOutside([tabs.menu.element, nav], () => { tabs.menu.hide(); });
   const stopWatching = setup.shelf.watch(() => { draw(tabs); });
   return {

@@ -2,12 +2,12 @@ import type { Node } from "prosemirror-model";
 import { named } from "../markdown/naming.js";
 import { orRefusal, type ProseRefusal, Refused } from "../model/refusal.js";
 import { changeLines } from "../read/lines.js";
-import { applied, clashIn } from "./apply.js";
+import { clashIn } from "./apply.js";
 import { changesFor } from "./changes.js";
 import { everyPlace, type Aimed, sentRefusal } from "./places.js";
 import { settled } from "./references.js";
-import { repaired } from "./tables/repair.js";
 import type { EditResult, Edits } from "./types.js";
+import { changedBy } from "./whole.js";
 
 const clashRefusal = ([first, second]: [number, number]): ProseRefusal => {
   const message = `Ops ${String(first)} and ${String(second)} change the same words or blocks. Make them one op, or send one after the other.`;
@@ -19,8 +19,7 @@ const done = (doc: Node, { placed, random, names }: Omit<Edits, "ops"> & { place
   if ("refusal" in changes) return sentRefusal(changes.refusal, { placed, names });
   const clash = clashIn(changes);
   if (clash !== undefined) return sentRefusal(clashRefusal(clash), { placed, names });
-  const transform = applied(doc, changes);
-  repaired(transform, { random });
+  const transform = changedBy(doc, { changes, random });
   const notices = new Set([...changes.flatMap((change) => change.notices), ...settled(transform, { was: doc, names })]);
   if (transform.doc.eq(doc)) notices.add("Nothing changed.");
   return { transform, text: named(changeLines(doc, transform.doc), names), notices: [...notices] };

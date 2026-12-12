@@ -18,8 +18,7 @@ const SAID: Record<Carried, string> = {
   width: "Column widths were dropped.",
 };
 
-const markCarried = (name: string): Carried | undefined =>
-  CHIPS.some((chip) => chip === name) ? "chip" : (["underline", "color", "highlight"] as const).find((feature) => feature === name);
+const marksCarried = ({ marks }: Node): Carried[] => (["underline", "color", "highlight"] as const).filter((feature) => marks.some(({ type }) => type.name === feature));
 
 const cellFeatures = ({ attrs }: Node): Carried[] => [
   ...(attrs.colspan !== 1 || attrs.rowspan !== 1 ? (["merged"] as const) : []),
@@ -34,7 +33,8 @@ const NODE_FEATURES: Record<string, (node: Node) => Carried[]> = {
   pending: () => ["pending"],
   cell: cellFeatures,
   textblock: textFeatures,
-  text: ({ marks }) => marks.flatMap(({ type }) => markCarried(type.name) ?? []),
+  text: marksCarried,
+  ...Object.fromEntries(CHIPS.map((name) => [name, (chip: Node): Carried[] => ["chip", ...marksCarried(chip)]])),
 };
 
 const featuresOf = (node: Node): Carried[] => NODE_FEATURES[node.type.name]?.(node) ?? [];

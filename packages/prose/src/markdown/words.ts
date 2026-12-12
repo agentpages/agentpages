@@ -1,7 +1,7 @@
 import type { FootnoteReference, Link, LinkReference, PhrasingContent, Text } from "mdast";
 import type { Mark, Node } from "prosemirror-model";
 import { lettersOf } from "../model/places.js";
-import { ATOM_LETTER, LINK_PATTERN, type MarkName, schema } from "../model/schema.js";
+import { LINK_PATTERN, type MarkName, schema } from "../model/schema.js";
 import { cut } from "../model/text.js";
 import { CHIP_PATTERN, chipFrom } from "./chips.js";
 import { print } from "./dialect.js";
@@ -23,12 +23,12 @@ const linkOf = (node: Link | LinkReference, { reader, marks }: Span): Node[] => 
   return node.children.length === 0 ? lettersOf(href, linked) : spansOf(node.children, { reader, marks: linked });
 };
 
-const footnoteOf = (note: string, { marks }: Span): Node[] => lettersOf(ATOM_LETTER, schema.mark("footnote", { note }).addToSet(marks));
+const footnoteOf = (note: string, { marks }: Span): Node[] => [schema.nodes.footnote.create({ note }, null, marks)];
 
 /** A chip, or what was written as it is when it is none. */
 const chipOf = (markdown: string, { reader, marks }: Span): Node[] => {
   const chip = chipFrom(markdown);
-  if (typeof chip !== "string") return lettersOf(ATOM_LETTER, chip.addToSet(marks));
+  if (typeof chip !== "string") return [chip.mark(marks)];
   reader.notices.add(`${chip}, so this is plain text: ${cut(markdown, 60)}`);
   return lettersOf(markdown, marks);
 };
@@ -71,16 +71,16 @@ const spanOf = (node: PhrasingContent, span: Span): Node[] => {
 
 const spansOf = (nodes: PhrasingContent[], span: Span): Node[] => {
   const tags = tagsIn(nodes);
-  const spans: Node[] = [];
+  const spans: Node[][] = [];
   let next = 0;
   for (const [at, node] of nodes.entries()) {
     const tag = tags.get(at);
     if (at >= next) {
-      spans.push(...(tag === undefined ? spanOf(node, span) : spansOf(nodes.slice(at + 1, tag.end), { ...span, marks: tag.mark.addToSet(span.marks) })));
+      spans.push(tag === undefined ? spanOf(node, span) : spansOf(nodes.slice(at + 1, tag.end), { ...span, marks: tag.mark.addToSet(span.marks) }));
       next = (tag?.end ?? at) + 1;
     }
   }
-  return spans;
+  return spans.flat();
 };
 
 /** The words of a line of Markdown. */

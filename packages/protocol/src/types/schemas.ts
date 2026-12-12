@@ -16,7 +16,7 @@ import {
 import { exchange, sealed } from "../common/seal.js";
 import type { ExchangeSchemas, Schema } from "../common/validate.js";
 import { htmlEntries } from "../pages/schemas.js";
-import { PDF_FORMAT } from "../render/constants.js";
+import { PDF_FORMAT } from "./constants.js";
 import type { TypesTools } from "./tools.js";
 import type { TypeContent, TypeInfo } from "./types.js";
 

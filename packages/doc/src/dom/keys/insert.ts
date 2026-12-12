@@ -1,10 +1,10 @@
-import { ATOM_LETTER, freshId } from "@agentpages/prose";
+import { depthOf, freshId } from "@agentpages/prose";
 import { NodeSelection, TextSelection, type Transaction } from "prosemirror-state";
-import { depthOf, isParagraph, selectedBlock } from "../schema/blocks.js";
+import { isParagraph, selectedBlock } from "../schema/blocks.js";
 import { schema } from "../schema/schema.js";
 import type { Edit } from "./edits.js";
 
-const { textblock, divider, contents } = schema.nodes;
+const { textblock, divider, contents, footnote } = schema.nodes;
 
 /** Puts a block after that of the caret, or in its place when that is empty. */
 const putBlock = (edit: Transaction, type: typeof divider): Transaction => {
@@ -32,7 +32,7 @@ export const insertFootnote =
   (random: () => number): Edit =>
   ({ tr: edit, doc, selection: { $from, to } }) => {
     const id = freshId(new Set(doc.children.map(({ attrs }): unknown => attrs.id)), random);
-    edit.insert(to, schema.text(ATOM_LETTER, [schema.mark("footnote", { note: id })]));
+    edit.insert(to, footnote.create({ note: id }));
     const end = edit.doc.content.size;
     edit.insert(end, textblock.create({ kind: "footnote", id }));
     return $from.parent.isTextblock ? edit.setSelection(TextSelection.create(edit.doc, end + 1)) : undefined;

@@ -63,3 +63,11 @@ export const WITHOUT_FILES_CASES: Cases = {
     ],
   }),
 };
+
+/** What a Store that does not advertise `render` answers where another takes a picture. */
+export const WITHOUT_RENDER_CASES: Cases = {
+  "[EXT-3] [RENDER-3] pages_render is unknown": async (driver) => ({
+    got: await toolAnswers(driver, "render"),
+    want: { pages_render: UNKNOWN, pages_list: { kind: "result", result: { pages: [] } } },
+  }),
+};

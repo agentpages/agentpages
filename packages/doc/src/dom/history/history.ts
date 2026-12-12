@@ -1,13 +1,10 @@
 import type { State } from "@agentpages/client";
-import { BODY, FRAGMENT } from "@agentpages/prose";
+import { BODY } from "@agentpages/prose";
 import type { Revision } from "@agentpages/protocol";
-import { yXmlFragmentToProseMirrorRootNode } from "@tiptap/y-tiptap";
-import { DOMSerializer } from "prosemirror-model";
-import * as Y from "yjs";
 import type { Shelf } from "../../shelf/shelf.js";
 import { iconButton, lineButton, make } from "../menus/make.js";
-import { schema } from "../schema/schema.js";
 import { type Batch, versionsOf, whenOf } from "./groups.js";
+import { shown } from "./shown.js";
 
 /** The earlier versions of the tab that is open, to look at and to bring back. */
 export interface History {
@@ -33,14 +30,6 @@ const say = ({ preview }: Panel, words: string): void => {
   preview.replaceChildren(make("p", { attributes: { "aria-live": "polite" }, children: [words] }));
 };
 
-/** The text a revision left, as it shows. */
-const shown = (state: Uint8Array | null): Node => {
-  const yjs = new Y.Doc();
-  if (state !== null) Y.applyUpdate(yjs, state);
-  const doc = yXmlFragmentToProseMirrorRootNode(yjs.getXmlFragment(FRAGMENT), schema);
-  return DOMSerializer.fromSchema(schema).serializeFragment(doc.content);
-};
-
 const restore = async (panel: Panel, revision: number): Promise<void> => {
   const done = await panel.state.commit({ scope: "page", ops: [{ op: "restore", collection: BODY, id: panel.tab(), revision, ifRevision: panel.latest }] });
   if (done.ok) close(panel);
@@ -51,14 +40,15 @@ const look = async (panel: Panel, { version, isCurrent }: { version: Batch; isCu
   const [newest] = version.revisions;
   if (newest === undefined) return;
   const state = await panel.state.live({ collection: BODY, id: panel.tab() }).at(newest.revision);
-  if (!state.ok) {
+  const then = state.ok ? shown(state.value, panel.shelf.names()) : null;
+  if (then === null) {
     say(panel, "This version cannot be read now.");
     return;
   }
   const page = make("div", { attributes: { class: "then" } });
-  page.append(shown(state.value));
+  page.append(then);
   const back = lineButton({ label: "Restore this version", icon: "open", act: () => { void restore(panel, newest.revision); } });
-  panel.preview.replaceChildren(page, ...(isCurrent ? [] : [back]));
+  panel.preview.replaceChildren(page, ...(isCurrent || !panel.shelf.canWrite ? [] : [back]));
 };
 
 const versionButton = (panel: Panel, { version, isCurrent }: { version: Batch; isCurrent: boolean }): HTMLElement => {

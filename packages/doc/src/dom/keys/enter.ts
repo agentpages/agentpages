@@ -1,6 +1,7 @@
+import { depthOf, isHolder, isItem } from "@agentpages/prose";
 import type { Attrs, Node, ResolvedPos } from "prosemirror-model";
 import { NodeSelection, TextSelection, type Transaction } from "prosemirror-state";
-import { attrsOf, blocksOf, depthOf, endOf, isCode, isFootnote, isHolder, isItem, isParagraph, isToggle, reshape, selectedBlock, shape, wholeOf } from "../schema/blocks.js";
+import { attrsOf, blocksOf, endOf, isCode, isFootnote, isParagraph, isToggle, reshape, selectedBlock, shape, wholeOf } from "../schema/blocks.js";
 import { schema } from "../schema/schema.js";
 import { openIn } from "../structure/toggles.js";
 import type { Edit } from "./edits.js";
@@ -59,7 +60,7 @@ const splitCode = (edit: Transaction, $at: ResolvedPos): Transaction => {
 const leave = (edit: Transaction, $at: ResolvedPos): Transaction => {
   const { parent } = $at;
   const isWithin = depthOf(parent) > 0 && (isItem(parent) || isParagraph(parent));
-  return reshape(edit, { pos: $at.before(), attrs: isWithin ? { depth: depthOf(parent) - 1 } : shape("paragraph") });
+  return reshape(edit, { pos: $at.before(), node: parent, attrs: isWithin ? { depth: depthOf(parent) - 1 } : shape("paragraph") });
 };
 
 const isLeaving = (block: Node): boolean => block.content.size === 0 && (!isParagraph(block) || depthOf(block) > 0);

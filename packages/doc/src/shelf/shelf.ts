@@ -18,6 +18,7 @@ import {
   TABS,
   validate,
   type Viewer,
+  type ViewerAccess,
 } from "@agentpages/protocol";
 
 /** What lives beside the text of a document: its tabs, its lists of choices, and the people who opened it. */
@@ -34,8 +35,10 @@ export interface Names {
 /** The collections beside the text, kept equal to the Store's. */
 export interface Shelf {
   names: () => Names;
-  /** Calls `listen` on every change of the names. */
+  /** Calls `listen` once the names were read, and on every change of them. */
   watch: (listen: () => void) => Cancel;
+  /** Whether the person may change the document. */
+  canWrite: boolean;
   /** Changes documents of these collections, all or none. */
   commit: (ops: Op[]) => Promise<CallResult<Commit>>;
   close: () => void;
@@ -43,6 +46,7 @@ export interface Shelf {
 
 export interface ShelfPorts {
   state: State;
+  access: ViewerAccess;
   identity?: Identity;
 }
 
@@ -71,7 +75,7 @@ const namesIn = (documents: readonly Document[], viewer: Viewer | null): Names =
 /** Puts the name of whoever reads among the people of the document, once it is not there. */
 const introduced = (shelf: Shelf, viewer: Viewer | null): void => {
   const { name } = viewer ?? {};
-  if (viewer === null || name === undefined || name === "" || shelf.names().people.some((person) => person.id === viewer.id && person.name === name)) return;
+  if (!shelf.canWrite || viewer === null || name === undefined || name === "" || shelf.names().people.some((person) => person.id === viewer.id && person.name === name)) return;
   void shelf.commit([{ op: "put", collection: PEOPLE, id: viewer.id, data: { name: name.slice(0, 100) } }]);
 };
 
@@ -108,15 +112,17 @@ const followed = (kept: Kept, shelf: Shelf): Follower => ({
 const learnWhoReads = async (kept: Kept, { shelf, identity }: { shelf: Shelf; identity: Identity }): Promise<void> => {
   const got = await identity.get();
   kept.viewer = got.ok ? got.value : null;
-  if (kept.ready) introduced(shelf, kept.viewer);
+  if (!kept.ready) return;
+  introduced(shelf, kept.viewer);
   tell(kept);
 };
 
 /** Follows the collections beside the text of a document, and says who reads it. */
-export const createShelf = ({ state, identity }: ShelfPorts): Shelf => {
+export const createShelf = ({ state, access, identity }: ShelfPorts): Shelf => {
   const kept: Kept = { documents: new Map(), viewer: null, ready: false, listeners: new Set() };
   const stopping = { stop: () => {} };
   const shelf: Shelf = {
+    canWrite: access === "write",
     names: () => namesIn([...kept.documents.values()], kept.viewer),
     watch: (listen) => {
       kept.listeners.add(listen);

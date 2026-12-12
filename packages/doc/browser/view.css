@@ -594,6 +594,10 @@ mark[data-color="gray"] {
   }
 }
 
+@page {
+  margin: 2cm;
+}
+
 @media print {
   [data-hidden="true"] {
     display: block !important;

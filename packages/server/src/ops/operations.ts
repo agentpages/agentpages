@@ -6,29 +6,28 @@ import { type FilesMethodHandlers, filesMethods } from "../files/operations.js";
 import { identityGet } from "../identity/get.js";
 import { PAGES_HOST_OPERATIONS } from "../pages/host.js";
 import type { Handler, Shown } from "../pipeline/index.js";
+import type { Renderer } from "../ports/renderer.js";
 import { type StateMethodHandlers, stateMethods } from "../state/operations.js";
-
-/** Methods of later units, and the requests that go to a view and never to a Store. */
-type MethodNotYet = keyof ViewMethods;
-
-type Always = Exclude<MethodName, MethodNotYet | keyof StateMethodHandlers | keyof FilesMethodHandlers | keyof ConvertMethodHandlers | "agentpages/identity/get">;
 
 type HostHandlers = {
   readonly [O in HostOperationName]: Handler<HostOperations[O]["params"], HostOperations[O]["result"], Visitor>;
 };
 
+type FeatureMethodHandlers = StateMethodHandlers & FilesMethodHandlers & ConvertMethodHandlers & { readonly "agentpages/identity/get": typeof identityGet };
+
+/** The view methods that go to a Store. The others go to a view. */
+type StoreMethodName = Exclude<MethodName, keyof ViewMethods>;
+
 type MethodHandlers = {
-  readonly [M in Always]: Shown<Methods[M]["params"], Methods[M]["result"]>;
-} & Partial<StateMethodHandlers> &
-  Partial<FilesMethodHandlers> &
-  Partial<ConvertMethodHandlers> & { readonly "agentpages/identity/get"?: typeof identityGet };
+  readonly [M in Exclude<StoreMethodName, keyof FeatureMethodHandlers>]: Shown<Methods[M]["params"], Methods[M]["result"]>;
+} & Partial<FeatureMethodHandlers>;
 
 export const HOST_HANDLERS: HostHandlers = { ...PAGES_HOST_OPERATIONS, ...COMMENTS_HOST_OPERATIONS };
 
 /** The view methods of a Store that advertises `capability`, those of a feature exactly when the Store advertises it. */
-export const methodsOf = ({ state, identity, files }: Capability): MethodHandlers => ({
+export const methodsOf = ({ state, identity, files }: Capability, renderer: Renderer | undefined): MethodHandlers => ({
   ...(state && stateMethods(state)),
   ...(files && filesMethods(files)),
-  ...(files && state?.models.includes(PROSE) === true && convertMethods({ state, files })),
+  ...(files && state?.models.includes(PROSE) === true && convertMethods({ state, files, renderer })),
   ...(identity && { "agentpages/identity/get": identityGet }),
 });

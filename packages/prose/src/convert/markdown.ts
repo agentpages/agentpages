@@ -1,5 +1,5 @@
 import type { Node } from "prosemirror-model";
-import { printMarkdown } from "../markdown/print.js";
+import { printMarkdown } from "../markdown/quick.js";
 import { type Carried, lossesIn } from "./losses.js";
 import { type Making, plainBlocks } from "./plain.js";
 

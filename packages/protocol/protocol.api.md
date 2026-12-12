@@ -228,23 +228,6 @@ export type Diagnostic = {
     url: string;
     reason: "csp" | "network" | "http";
     status?: number;
-} | {
-    kind: "image-broken";
-    at: Place;
-    src: string;
-} | {
-    kind: "clipped";
-    at: Place;
-    axis: "x" | "y";
-    overflowPx: number;
-} | {
-    kind: "outside-viewport";
-    at: Place;
-    overflowPx: number;
-} | {
-    kind: "bridge-error";
-    method: string;
-    error: string;
 };
 
 // @public (undocumented)
@@ -913,7 +896,10 @@ export const HOST_OPERATION_SCHEMAS: ExchangeSchemas<HostOperations>;
 export const HOST_OPERATIONS: { readonly [O in HostOperationName]: HostOperationInfo<O>; };
 
 // @public
-export type HostCapability = Omit<Capability, "render">;
+export interface HostCapability extends Omit<Capability, "render"> {
+    // (undocumented)
+    access: ViewerAccess;
+}
 
 // @public (undocumented)
 export interface HostOperationInfo<O extends HostOperationName> {
@@ -1004,6 +990,7 @@ export interface InitializeParams {
 export interface InitializeResult {
     // (undocumented)
     hostCapabilities: {
+        openLinks?: Empty;
         experimental: Record<typeof EXTENSION_ID, HostCapability>;
     };
     // (undocumented)
@@ -1159,7 +1146,6 @@ export interface LiveCalls {
 // @public
 export interface LiveChange {
     notices: string[];
-    state: Uint8Array;
     update: Uint8Array;
 }
 
@@ -1319,8 +1305,11 @@ export const MAX_ATTEMPTS = 6;
 // @public (undocumented)
 export const MAX_COUNT: number;
 
+// @public
+export const MAX_DIAGNOSTIC_LENGTH = 300;
+
 // @public (undocumented)
-export const MAX_DIAGNOSTICS = 50;
+export const MAX_DIAGNOSTICS = 20;
 
 // @public (undocumented)
 export const MAX_LIMIT = 100;
@@ -1446,7 +1435,18 @@ export interface Opened {
     type?: TypeInfo;
     // (undocumented)
     view: TypeContent;
+    // (undocumented)
+    viewerAccess: ViewerAccess;
 }
+
+// @public
+export interface OpenLinkParams {
+    // (undocumented)
+    url: string;
+}
+
+// @public (undocumented)
+export const OpenLinkParamsSchema: Schema<OpenLinkParams>;
 
 // @public (undocumented)
 export const PAGE_RESOURCE_MIME_TYPE = "text/html;profile=mcp-app";
@@ -1677,19 +1677,6 @@ export const PEOPLE = "people";
 // @public (undocumented)
 export const PING = "ping";
 
-// @public (undocumented)
-export interface Place {
-    // (undocumented)
-    node?: {
-        collection: string;
-        id: string;
-    };
-    // (undocumented)
-    selector: string;
-    // (undocumented)
-    text?: string;
-}
-
 // @public
 export interface Port {
     listen(receive: (data: unknown) => void): Cancel;
@@ -1719,27 +1706,29 @@ export const PROSE = "prose";
 // @public (undocumented)
 export const PROTOCOL_VERSION = "0.1";
 
+// @public
+export const QUOTE_PATTERN: RegExp;
+
+// @public
+export const RENDER_DEFAULTS: Required<Omit<RenderInput, "pageId">>;
+
 // @public (undocumented)
 export interface RenderInput {
     // (undocumented)
     pageId: string;
     // (undocumented)
-    target: Target;
+    theme?: "light" | "dark";
     // (undocumented)
-    theme: "light" | "dark";
-    // (undocumented)
-    version?: number;
-    // (undocumented)
-    viewport: {
+    viewport?: {
         width: number;
         height: number;
     };
+    // (undocumented)
+    y?: number;
 }
 
 // @public (undocumented)
 export interface RenderLimits {
-    // (undocumented)
-    maxDocumentHeight: number;
     // (undocumented)
     maxHeight: number;
     // (undocumented)
@@ -1757,6 +1746,11 @@ export interface RenderResult {
     // (undocumented)
     image: {
         mimeType: "image/png";
+        width: number;
+        height: number;
+    };
+    // (undocumented)
+    page: {
         width: number;
         height: number;
     };
@@ -1853,6 +1847,10 @@ export const SETTLE_QUIET_MS = 500;
 export type Settled = {
     kind: "result";
     result: unknown;
+    image?: {
+        mimeType: "image/png";
+        data: string;
+    };
 } | {
     kind: "failure";
     failure: Failure;
@@ -2003,18 +2001,6 @@ export interface StateMethods {
 
 // @public
 export const TABS = "tabs";
-
-// @public (undocumented)
-export type Target = {
-    kind: "viewport";
-    y: number;
-} | {
-    kind: "document";
-} | {
-    kind: "node";
-    collection: string;
-    id: string;
-};
 
 // @public
 export interface TeardownParams {
@@ -2227,6 +2213,9 @@ export const UI_INITIALIZE = "ui/initialize";
 export const UI_INITIALIZED = "ui/notifications/initialized";
 
 // @public (undocumented)
+export const UI_OPEN_LINK = "ui/open-link";
+
+// @public (undocumented)
 export const UI_TEARDOWN = "ui/resource-teardown";
 
 // @public (undocumented)
@@ -2261,6 +2250,9 @@ export interface Viewer {
     name?: string;
 }
 
+// @public
+export type ViewerAccess = "read" | "write";
+
 // @public (undocumented)
 export interface ViewExportParams {
     // (undocumented)
@@ -2292,7 +2284,10 @@ export interface ViewportCheck {
     // (undocumented)
     limits: RenderLimits;
     // (undocumented)
-    viewport: RenderInput["viewport"];
+    viewport: {
+        width: number;
+        height: number;
+    };
 }
 
 // @public

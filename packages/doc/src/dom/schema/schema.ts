@@ -1,7 +1,7 @@
-import { type BlockName, type MarkName, schema as base, type TablePart } from "@agentpages/prose";
+import { type AtomName, type BlockName, depthOf, type DocSchema, isKind, type MarkName, schema as base, type TablePart } from "@agentpages/prose";
 import { type Attrs, type DOMOutputSpec, type MarkSpec, type Node, type NodeSpec, Schema } from "prosemirror-model";
 import { TABLE_SHOWN } from "../tables/schema.js";
-import { attrsOf, depthOf, isFootnote, isKind, isToggle } from "./blocks.js";
+import { attrsOf, isFootnote, isToggle } from "./blocks.js";
 
 /** What every block says in the DOM: the id it is addressed by, and all that another editor needs to read it back. */
 const placeOf = (block: Node): Attrs => {
@@ -32,6 +32,9 @@ const itemOf = (block: Node): DOMOutputSpec => {
   return ["li", { ...attrs, ...(isKind(block, "ordered") ? startOf(block) : {}) }, 0];
 };
 
+/** Where the element of a link opens it: never in place of the document. */
+export const NEW_TAB = { target: "_blank", rel: "noopener noreferrer" };
+
 const TAGS: Record<string, string> = { paragraph: "p", quote: "blockquote" };
 
 const textOf = (block: Node): DOMOutputSpec => {
@@ -47,23 +50,30 @@ const SHOWN: Record<Exclude<BlockName, "table">, Pick<NodeSpec, "toDOM" | "defin
   textblock: { defining: true, toDOM: textOf },
   divider: { toDOM: (block) => ["hr", placeOf(block)] },
   contents: { toDOM: (block) => ["nav", { ...placeOf(block), "data-kind": "contents", "aria-label": "Table of contents" }] },
+  end: { toDOM: () => ["div", { hidden: "" }] },
   pending: { toDOM: (block) => ["div", { ...placeOf(block), "data-kind": "pending", "data-intent": attrsOf(block).intent }, String(block.attrs.intent)] },
 };
 
-const NODES: Record<BlockName | TablePart | "doc" | "text", NodeSpec> = {
+const NODES: Record<BlockName | TablePart | AtomName | "doc" | "text", NodeSpec> = {
   doc: { content: "block+" },
   textblock: { ...base.nodes.textblock.spec, ...SHOWN.textblock },
   divider: { ...base.nodes.divider.spec, ...SHOWN.divider },
   contents: { ...base.nodes.contents.spec, ...SHOWN.contents },
   pending: { ...base.nodes.pending.spec, ...SHOWN.pending },
+  end: { ...base.nodes.end.spec, ...SHOWN.end },
   table: { ...base.nodes.table.spec, ...TABLE_SHOWN.table },
   row: { ...base.nodes.row.spec, ...TABLE_SHOWN.row },
   cell: { ...base.nodes.cell.spec, ...TABLE_SHOWN.cell },
   text: base.nodes.text.spec,
+  footnote: { ...base.nodes.footnote.spec, toDOM: ({ attrs }) => ["sup", { "data-note": String(attrs.note) }] },
+  date: { ...base.nodes.date.spec, toDOM: ({ attrs }) => ["span", { "data-chip": "date", "data-day": String(attrs.day) }] },
+  mention: { ...base.nodes.mention.spec, toDOM: ({ attrs }) => ["span", { "data-chip": "mention", "data-id": String(attrs.id) }] },
+  pick: { ...base.nodes.pick.spec, toDOM: ({ attrs }) => ["span", { "data-chip": "pick", "data-enum": String(attrs.enum), "data-option": String(attrs.option) }] },
+  tab: { ...base.nodes.tab.spec, toDOM: ({ attrs }) => ["span", { "data-chip": "tab", "data-tab": String(attrs.tab) }] },
 };
 
 const MARKS: Record<MarkName, MarkSpec> = {
-  link: { ...base.marks.link.spec, toDOM: ({ attrs }) => ["a", { href: String(attrs.href), rel: "noopener noreferrer" }, 0] },
+  link: { ...base.marks.link.spec, toDOM: ({ attrs }) => ["a", { href: String(attrs.href), ...NEW_TAB }, 0] },
   underline: { ...base.marks.underline.spec, toDOM: () => ["u", 0] },
   highlight: { ...base.marks.highlight.spec, toDOM: ({ attrs }) => ["mark", { "data-color": String(attrs.color) }, 0] },
   color: { ...base.marks.color.spec, toDOM: ({ attrs }) => ["span", { "data-color": String(attrs.color) }, 0] },
@@ -71,12 +81,7 @@ const MARKS: Record<MarkName, MarkSpec> = {
   italic: { ...base.marks.italic.spec, toDOM: () => ["em", 0] },
   strike: { ...base.marks.strike.spec, toDOM: () => ["s", 0] },
   code: { ...base.marks.code.spec, toDOM: () => ["code", 0] },
-  date: { ...base.marks.date.spec, toDOM: ({ attrs }) => ["span", { "data-chip": "date", "data-day": String(attrs.day) }, 0] },
-  mention: { ...base.marks.mention.spec, toDOM: ({ attrs }) => ["span", { "data-chip": "mention", "data-id": String(attrs.id) }, 0] },
-  pick: { ...base.marks.pick.spec, toDOM: ({ attrs }) => ["span", { "data-chip": "pick", "data-enum": String(attrs.enum), "data-option": String(attrs.option) }, 0] },
-  tab: { ...base.marks.tab.spec, toDOM: ({ attrs }) => ["span", { "data-chip": "tab", "data-tab": String(attrs.tab) }, 0] },
-  footnote: { ...base.marks.footnote.spec, toDOM: ({ attrs }) => ["sup", { "data-note": String(attrs.note) }, 0] },
 };
 
 /** The schema of `@agentpages/prose`, as the editor shows it. A document to type in has a block to type in. */
-export const schema: Schema<BlockName | TablePart | "doc" | "text", MarkName> = new Schema({ nodes: NODES, marks: MARKS });
+export const schema: DocSchema = new Schema({ nodes: NODES, marks: MARKS });

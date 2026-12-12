@@ -2,9 +2,11 @@ import type { DocNames } from "@agentpages/protocol";
 import type { Node } from "prosemirror-model";
 import { labelOf } from "../markdown/naming.js";
 import { parseMarkdown } from "../markdown/parse.js";
-import { type Block, atomOf, isKind } from "../model/places.js";
-import { textsAmong } from "../model/tables/grid.js";
+import { isChip } from "../model/chips.js";
+import { least, most } from "../model/numbers.js";
+import { type Block, isKind } from "../model/places.js";
 import { ATOM_LETTER, schema } from "../model/schema.js";
+import { textsAmong } from "../model/tables/grid.js";
 
 /** Some letters of a text. */
 interface Span {
@@ -27,21 +29,25 @@ interface Folded {
 
 const SAME: Record<string, string> = { "‘": "'", "’": "'", "“": '"', "”": '"', "–": "-", "—": "-", "…": "...", [ATOM_LETTER]: "" };
 
-/** What some letters show in place of themselves: the label of each chip, by where its letter is. */
+/** What some letters show in place of themselves: the label of each chip, by where it is. */
 type Labels = ReadonlyMap<number, string>;
 
 const foldedLetter = (letter: string): string => (/\s/u.test(letter) ? " " : (SAME[letter] ?? letter.toLowerCase()));
 
-const added = ({ text, spans }: Folded, { plain, span }: { plain: string; span: Span }): Folded =>
-  plain === " " && text.endsWith(" ") ? { text, spans } : { text: text + plain, spans: [...spans, ...plain.split("").map(() => span)] };
+/** Adds a letter as it folds, with the span it is of once for each unit of that. */
+const added = (folded: Folded, { plain, span }: { plain: string; span: Span }): void => {
+  if (plain === " " && folded.text.endsWith(" ")) return;
+  folded.text += plain;
+  for (let unit = 0; unit < plain.length; unit += 1) folded.spans.push(span);
+};
 
 /** Without the difference between cases, between straight and curly quotes, and between one space and more. */
 const fold = (text: string, labels: Labels = new Map()): Folded => {
-  let folded: Folded = { text: "", spans: [] };
+  const folded: Folded = { text: "", spans: [] };
   let at = 0;
   for (const letter of text) {
     const span = { from: at, to: at + letter.length };
-    folded = Array.from(labels.get(at) ?? letter, foldedLetter).reduce((some, plain) => added(some, { plain, span }), folded);
+    for (const shown of labels.get(at) ?? letter) added(folded, { plain: foldedLetter(shown), span });
     at = span.to;
   }
   return folded;
@@ -50,8 +56,7 @@ const fold = (text: string, labels: Labels = new Map()): Folded => {
 const labelsIn = (names: DocNames) => (node: Node): Labels => {
   const labels = new Map<number, string>();
   node.forEach((child, at) => {
-    const atom = atomOf(child);
-    if (atom !== undefined && atom.type.name !== "footnote") labels.set(at, labelOf(atom, names));
+    if (isChip(child)) labels.set(at, labelOf(child, names));
   });
   return labels;
 };
@@ -74,7 +79,7 @@ const loosely = (quote: string, labels: (node: Node) => Labels = () => new Map()
     const folded = fold(node.textContent, labels(node));
     return placesOf(words, folded.text).map((at) => {
       const spans = folded.spans.slice(at, at + words.length);
-      return { from: Math.min(...spans.map(({ from }) => from)), to: Math.max(...spans.map(({ to }) => to)) };
+      return { from: least(spans.map(({ from }) => from)), to: most(spans.map(({ to }) => to)) };
     });
   };
 };
@@ -145,6 +150,6 @@ export const closest = (among: readonly Block[], quote: string): Block[] => {
   const blocks = textsAmong(among);
   const words = [...wordsSet(quote)];
   const shared = blocks.map(({ node }) => words.filter((word) => wordsSet(node.textContent).has(word)).length);
-  const most = Math.max(...shared);
-  return most * 2 < words.length || most === 0 ? [] : blocks.filter((_, at) => shared[at] === most).slice(0, 2);
+  const best = most(shared);
+  return best * 2 < words.length || best === 0 ? [] : blocks.filter((_, at) => shared[at] === best).slice(0, 2);
 };

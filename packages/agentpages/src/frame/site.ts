@@ -6,12 +6,9 @@ import type { Opening } from "../open/page.js";
 import { IDS } from "../app/ids.js";
 import { framePolicy } from "./csp.js";
 import { pageOfOrigin } from "./origin.js";
-import type { Tickets } from "./ticket.js";
+import type { Addressing } from "./ticket.js";
 
-export interface FrameContext {
-  origin: string;
-  tickets: Tickets;
-  now: () => number;
+export interface FrameContext extends Addressing {
   openPage: Opening;
 }
 
@@ -39,6 +36,13 @@ const view = async ({ origin, tickets, now, openPage }: FrameContext, { pageId, 
   return htmlResponse(opened.view.html, { [CSP]: framePolicy(origin, opened.view.csp) });
 };
 
+/**
+ * Whether a browser asks for what it shows in a tab or a window, where a view would have no sandbox.
+ *
+ * https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Sec-Fetch-Dest
+ */
+const isForTab = ({ headers }: Request): boolean => headers.get("sec-fetch-dest") === "document";
+
 const FOLDER = "/frame/";
 
 /** What the origin of one page serves: its view, and nothing else. It never looks at a proof. */
@@ -57,7 +61,8 @@ const frameSite = (context: FrameContext, pageId: string): Site => ({
         name: "frame",
         method: "GET",
         path: /^\/frame\/[A-Za-z0-9_-]+$/u,
-        answer: (request) => view(context, { pageId, sealed: new URL(request.url).pathname.slice(FOLDER.length) }),
+        answer: (request) =>
+          isForTab(request) ? refusal(403) : view(context, { pageId, sealed: new URL(request.url).pathname.slice(FOLDER.length) }),
       },
     ],
     { name: "frame", answer: () => refusal(404) },

@@ -13,10 +13,13 @@ import { DocView } from '@agentpages/protocol';
 import { ErrorName } from '@agentpages/protocol';
 import { LiveModel } from '@agentpages/protocol';
 import { MAIN } from '@agentpages/protocol';
-import { Mark } from 'prosemirror-model';
 import { Node as Node_2 } from 'prosemirror-model';
 import { Schema } from 'prosemirror-model';
 import { Transform } from 'prosemirror-transform';
+import * as Y from 'yjs';
+
+// @public
+export const againOf: (yjs: Y.Doc) => Y.Map<unknown>;
 
 // @public
 export type Area = Omit<Slot, "node" | "at">;
@@ -27,6 +30,9 @@ export const areaOf: (grid: Grid, slots: readonly Area[]) => Area;
 // @public
 export const ATOM_LETTER = "￼";
 
+// @public
+export type AtomName = "footnote" | ChipName;
+
 // @public (undocumented)
 export type Axis = "row" | "col";
 
@@ -34,7 +40,13 @@ export type Axis = "row" | "col";
 export const blankCell: (schema: Schema, attrs?: Attrs) => Node_2;
 
 // @public (undocumented)
-export type BlockName = "textblock" | "divider" | "contents" | "pending" | "table";
+export type BlockName = "textblock" | "divider" | "contents" | "pending" | "table" | "end";
+
+// @public
+export const blockOf: (group: readonly Run[], into?: DocSchema) => Node_2;
+
+// @public
+export const blocksIn: (text: Y.Text, into?: DocSchema) => Node_2[];
 
 // Warning: (ae-forgotten-export) The symbol "Block" needs to be exported by the entry point index.d.ts
 //
@@ -48,16 +60,14 @@ export interface Chip {
     // (undocumented)
     from: number;
     // (undocumented)
-    mark: Mark;
-    // (undocumented)
-    marks: readonly Mark[];
+    node: Node_2;
 }
 
-// @public
-export type ChipName = "date" | "mention" | "pick" | "tab";
-
 // @public (undocumented)
-export const CHIPS: readonly ChipName[];
+export type ChipName = (typeof CHIPS)[number];
+
+// @public
+export const CHIPS: readonly ["date", "mention", "pick", "tab"];
 
 // @public
 export const chipsIn: (doc: Node_2) => Chip[];
@@ -67,6 +77,12 @@ export const COLUMN_WIDTHS: readonly [40, 1200];
 
 // @public
 export const DAY_PATTERN: RegExp;
+
+// @public
+export const depthOf: (node: Node_2) => number;
+
+// @public
+export type DocSchema = Schema<BlockName | TablePart | AtomName | "doc" | "text", MarkName>;
 
 // @public
 export const edit: (doc: Node_2, input: Edits) => EditResult;
@@ -89,10 +105,7 @@ export interface Edits {
 }
 
 // @public (undocumented)
-export const endOf: (input: Block) => number;
-
-// @public
-export const FRAGMENT = "prose";
+export const endOf: (input: Pick<Block, "node" | "pos">) => number;
 
 // Warning: (ae-forgotten-export) The symbol "Random" needs to be exported by the entry point index.d.ts
 //
@@ -122,10 +135,28 @@ export interface GridPlace {
 }
 
 // @public
+export const groupsIn: (text: Y.Text) => Run[][];
+
+// @public
 export const hashOf: (nodes: readonly Node_2[]) => string;
+
+// @public
+export const insertBlocks: (text: Y.Text, input: [number, readonly Node_2[]]) => void;
 
 // @public (undocumented)
 export const isBlankCell: (cell: Node_2) => boolean;
+
+// @public (undocumented)
+export const isChip: (input: Node_2) => boolean;
+
+// @public
+export const isHolder: (node: Node_2) => boolean;
+
+// @public (undocumented)
+export const isItem: (node: Node_2) => boolean;
+
+// @public (undocumented)
+export const isKind: (node: Node_2, ...kinds: Kind[]) => boolean;
 
 // @public (undocumented)
 export type Kind = DocKind | "footnote";
@@ -149,10 +180,16 @@ export const LINK_PATTERN: RegExp;
 // @public
 export const LOOK = "look";
 
+// @public
+export const LOOSE = "";
+
 export { MAIN }
 
 // @public (undocumented)
-export type MarkName = "link" | "underline" | "highlight" | "color" | "bold" | "italic" | "strike" | "code" | ChipName | "footnote";
+export type MarkName = "link" | "underline" | "highlight" | "color" | "bold" | "italic" | "strike" | "code";
+
+// @public
+export const MAX_DEPTH = 23;
 
 // @public
 export const merged: (grid: Grid, area: Area) => Grid;
@@ -217,7 +254,26 @@ export type RefusalCode = "guard_mismatch" | "find_none" | "block_gone" | "guard
 export const repairIds: (edit: Transform, random: Random) => void;
 
 // @public
-export const schema: Schema<BlockName | TablePart | "doc" | "text", MarkName>;
+export interface Run {
+    // (undocumented)
+    marker: Y.Map<unknown> | null;
+    // Warning: (ae-forgotten-export) The symbol "Op" needs to be exported by the entry point index.d.ts
+    //
+    // (undocumented)
+    ops: Op[];
+    start: number;
+}
+
+// @public
+export const runsIn: (text: Y.Text) => Run[];
+
+// Warning: (ae-forgotten-export) The symbol "Undone" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const sayRedone: (text: Y.Text, undone: Undone) => void;
+
+// @public
+export const schema: DocSchema;
 
 // @public
 export interface Slot extends GridPlace {
@@ -237,13 +293,31 @@ export const slotAt: (input: Grid, place: GridPlace) => Slot | undefined;
 export const slotsIn: (input: Grid, area: Area) => Slot[];
 
 // @public
+export const spansOf: (yjs: Y.Doc) => Y.Map<unknown>;
+
+// @public
+export const startOf: (nodes: readonly Node_2[]) => number;
+
+// @public
+export const stepsWritten: (text: Y.Text, input: Transform) => void;
+
+// @public
 export const tableOf: (table: Node_2, grid: Grid) => Node_2;
 
 // @public
 export type TablePart = "row" | "cell";
 
 // @public
+export const TEXT = "prose";
+
+// @public
+export const typeOfGroup: (group: readonly Run[]) => string;
+
+// @public
 export const unmerged: (grid: Grid, cell: Area) => Grid;
+
+// @public
+export class Unreadable extends Error {}
 
 // @public
 export const withLines: (grid: Grid, lines: Lines) => Grid;
@@ -258,6 +332,9 @@ export interface Written {
     // (undocumented)
     notices: string[];
 }
+
+// @public
+export const yjsOf: (input: Y.Text) => Y.Doc;
 
 // (No @packageDocumentation comment for this package)
 

@@ -1,6 +1,7 @@
 import { ajvSchemaCompiler, createStore, unlimited } from "@agentpages/server";
 import { derived } from "../auth/secrets.js";
 import { exactOrigin } from "../frame/origin.js";
+import { picturesIn } from "../render/pictures.js";
 import { seed } from "../types/seed.js";
 import { CAPABILITY, MODELS } from "./capability.js";
 import { IDS } from "./ids.js";
@@ -17,11 +18,12 @@ const SWEEP_LIMIT = 1000;
 export const open = async (options: Options): Promise<App> => {
   const { storage, origin, secrets, clock, logger, types } = options;
   const baseUrl = `${exactOrigin(origin)}/p/`;
+  const pictures = picturesIn(options);
   const store = createStore(
-    { storage, clock, logger, ids: IDS, limiter: unlimited, compiler: ajvSchemaCompiler, models: MODELS },
+    { storage, clock, logger, ids: IDS, limiter: unlimited, compiler: ajvSchemaCompiler, models: MODELS, ...pictures },
     { capability: CAPABILITY, baseUrl, actorKey: derived(secrets.key, "actor").toString("base64url") },
   );
   const siteOf = sitesOf(options, store);
   await Promise.all(types.map((type) => seed(store, type)));
-  return { fetch: serving({ clock, logger, siteOf }), sweep: () => store.sweep(SWEEP_LIMIT) };
+  return { fetch: serving({ clock, logger, siteOf }), sweep: () => store.sweep(SWEEP_LIMIT), close: () => pictures?.renderer.close() ?? Promise.resolve() };
 };

@@ -33,8 +33,9 @@ export const nestLists = (nodes: readonly Flowing[], columns: Columns): Flowing[
   for (const node of nodes) {
     const before = all.at(-1);
     const next = node.type === "list" ? { list: node, column: Number(columns.get(node)), hasMore: false } : node;
-    if (before !== undefined && "list" in before && "list" in next) all.splice(-1, 1, ...merged(before, next));
-    else all.push(next);
+    const isListAfterList = before !== undefined && "list" in before && "list" in next;
+    if (isListAfterList) all.pop();
+    for (const one of isListAfterList ? merged(before, next) : [next]) all.push(one);
   }
   return all.map((one) => ("list" in one ? one.list : one));
 };

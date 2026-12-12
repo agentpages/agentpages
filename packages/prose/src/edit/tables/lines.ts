@@ -1,5 +1,6 @@
 import type { DocContent, DocSide } from "@agentpages/protocol";
 import type { Node } from "prosemirror-model";
+import { most } from "../../model/numbers.js";
 import { idOf } from "../../model/places.js";
 import { Refused } from "../../model/refusal.js";
 import { covers, type Slot } from "../../model/tables/grid.js";
@@ -16,7 +17,7 @@ interface Insertion {
   rows: CellRows;
 }
 
-const longest = (rows: CellRows): number => Math.max(0, ...rows.map((row) => row.length));
+const longest = (rows: CellRows): number => most([0, ...rows.map((row) => row.length)]);
 
 const insertionOf = ({ grid, lines: { axis, at } }: Row, rows: CellRows): Insertion => {
   const size = { row: rows.length, col: longest(rows) };

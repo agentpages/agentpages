@@ -34,7 +34,7 @@ const within = ({ page, scope, principal }: Asked): Outcome<Within> => {
   const { pageId } = page.info;
   if (scope === "page") return ok({ page, scope: pageScope(pageId) });
   if (principal.kind === "agent") return refuse({ error: "Forbidden", message: "An agent uses the page scope only." });
-  if (principal.kind === "anonymous") {
+  if (principal.kind !== "viewer") {
     return refuse({ error: "Unauthenticated", message: "The viewer scope needs a signed-in viewer." });
   }
   return ok({ page, scope: viewerScope(pageId, principal.subject) });

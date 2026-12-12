@@ -22,3 +22,27 @@ test("[DOC-87] [DOC-89] a person downloads a tab as Markdown from the document's
   await expect(frame.locator(".tab[aria-current=page]")).toHaveText("Notes");
   await expect(editor.locator("p")).toHaveText(["We ship on Friday"]);
 });
+
+/** How many sheets a PDF has. */
+const sheetsIn = (pdf: Uint8Array): number => Buffer.from(pdf).toString("latin1").match(/\/Type \/Page\b/gu)?.length ?? 0;
+
+test("[DOC-88] [RENDER-25] a person and an agent get a PDF of a tab, on as many sheets as its text takes", async ({ page, agent }) => {
+  const doc = await agent.publish();
+  await doc.edit({ op: "insert", at: { root: true }, side: "end", content: { markdown: "One line" } });
+  await doc.commit({ op: "put", collection: "tabs", id: "t2", data: { name: "Long", order: 1 } });
+  await openDoc(page, doc);
+  const frame = page.frameLocator("iframe");
+  await frame.getByRole("button", { name: "Long", exact: true }).click();
+  const editor = frame.getByRole("textbox", { name: "Document" });
+  await editor.click();
+  await page.keyboard.insertText("A long text. ".repeat(900));
+  await expect.poll(() => doc.markdown("t2")).toContain("A long text. ".repeat(900).trim());
+  await frame.getByRole("button", { name: "Page style" }).click();
+  const [download] = await Promise.all([page.waitForEvent("download"), frame.getByRole("button", { name: "Download PDF" }).click()]);
+  const [hers, short] = [await readFile(await download.path()), await doc.file("pdf")];
+
+  expect(download.suggestedFilename()).toBe("Long.pdf");
+  expect(hers.subarray(0, 5).toString()).toBe("%PDF-");
+  expect(sheetsIn(short)).toBe(1);
+  expect(sheetsIn(hers)).toBeGreaterThan(1);
+});

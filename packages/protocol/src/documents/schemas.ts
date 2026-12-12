@@ -1,4 +1,5 @@
 import * as v from "valibot";
+import { QUOTE_PATTERN } from "../common/patterns.js";
 import { closed, CountSchema, described, IdSchema, oneOf, type Raw, UuidSchema } from "../common/schemas.js";
 import { exchange, sealed } from "../common/seal.js";
 import type { ExchangeSchemas, Schema } from "../common/validate.js";
@@ -22,11 +23,13 @@ import { DOC_ALIGNS, DOC_COLORS, DOC_FONTS, DOC_KINDS, DOC_WIDTHS } from "./valu
 
 const words = (description: string): Raw<string> => described(v.string(), description);
 
+const quote = (description: string): Raw<string> => described(v.pipe(v.string(), v.regex(QUOTE_PATTERN)), description);
+
 const QuoteSchema: Raw<DocQuote> = closed({
-  find: words("Words of one block, as they are."),
+  find: quote("Words of one block, as they are, a chip by its label. Case, spacing and quote marks may differ."),
   nth: v.exactOptional(described(CountSchema, "Which one, from 1, when they repeat.")),
   all: v.exactOptional(described(v.literal(true), "Every place, instead of `nth`.")),
-  within: v.exactOptional(words("A block, or a heading's section, to look in.")),
+  within: v.exactOptional(words("The id of a block, or of a section's heading, to look in.")),
 });
 
 const BLOCKS = described(v.array(v.string()), "Block ids, such as `k3f9a`.");
@@ -35,7 +38,7 @@ const BlocksSchema: Raw<DocBlocks> = closed({ blocks: BLOCKS });
 
 const PlacesSchema: Raw<DocPlaces> = closed({
   blocks: BLOCKS,
-  row: v.exactOptional(described(CountSchema, "Cells of the table in `blocks`, from 1: a row, a column, or both for a cell.")),
+  row: v.exactOptional(described(CountSchema, "Cells of the table in `blocks`, from 1: a row, a column or both.")),
   col: v.exactOptional(CountSchema),
 });
 
@@ -46,18 +49,18 @@ const TargetSchema: Raw<DocTarget> = oneOf("{ find, nth?, all?, within? }, { blo
 ]);
 
 const MARKDOWN =
-  "CommonMark, tasks, `[^1]`, pipe tables (`<br>` in a cell), `<u>`, `<mark color=\"green\">`, `<font color=\"red\">`, `<details><summary>` toggles, `::toc`, links to `#a-heading`, `::pending[Risks: what could slip]` for a section to write later. Chips: `:date[2026-09-29]`, `:mention[me]`, `:pick[Done]{enum=status}`, `:tab[Budget]`.";
+  "CommonMark, tasks, `[^1]`, pipe tables (`<br>` in a cell), `<u>`, `<mark color=\"green\">`, `<font color=\"red\">`, `<details><summary>` toggles, `::toc`, links to `#a-heading`, `::pending[Risks: what could slip]` for later. Chips: `:date[2026-09-29]`, `:mention[me]`, `:pick[Done]{enum=status}`, `:tab[Budget]`.";
 
 const ContentSchema: Raw<DocContent> = oneOf("{ markdown } or { text }", [
   closed({ markdown: words(MARKDOWN) }),
   closed({ text: words("Words in line. A replace keeps their style.") }),
 ]);
 
-const HASH = "For whole blocks: the hash read after each id. Refused if the block changed since.";
+const HASH = "For whole blocks, or deleting all words of one: the 8 digits read after each id. Refused if the block changed since.";
 
 const guard = {
   ifHash: v.exactOptional(described(v.union([v.string(), v.array(v.string())]), HASH)),
-  force: v.exactOptional(described(v.boolean(), "In place of `ifHash`: whatever the blocks hold now may go.")),
+  force: v.exactOptional(described(v.boolean(), "In place of `ifHash`: whatever they hold now may go.")),
 };
 
 const SIDE = "`end` of a heading is the end of its section, of an item the end of what it holds.";
@@ -75,7 +78,7 @@ const attrs = {
 
 const ColorSchema: Raw<DocColor | false> = v.union([v.picklist(DOC_COLORS), v.literal(false)]);
 
-const SPAN = "Columns a cell spans: more than 1 merges, 1 splits.";
+const SPAN = "Columns of a cell: more than 1 merges, 1 splits.";
 
 const cellAttrs = {
   color: v.exactOptional(described(ColorSchema, "Of cells.")),
@@ -121,8 +124,8 @@ const SinceSchema = closed({ kind: kind("since", "What changed after a revision.
 const ViewSchema: Raw<DocView> = v.variant("kind", [
   closed({ kind: kind("outline", "Every block in one short line.") }),
   closed({ kind: kind("document", "Every block in full, as Markdown.") }),
-  closed({ kind: kind("block", "One block and what it holds, or a heading's section."), id: v.string() }),
-  closed({ kind: kind("search", "Where some words are, numbered for `nth`."), text: v.string() }),
+  closed({ kind: kind("block", "One block with what is under it, or a heading's section."), id: v.string() }),
+  closed({ kind: kind("search", "Where some words are, numbered for `nth`."), text: quote("The words.") }),
   closed({ kind: kind("tabs", "The tabs, by id.") }),
   SinceSchema,
 ]);
@@ -159,7 +162,7 @@ const TAB = v.exactOptional(described(v.string(), "Default `main`."));
 
 export const DOC_TOOL_PARAMS: { readonly [T in keyof DocTools]: Raw<DocTools[T]["params"]> } = {
   doc_edit: v.object({ opId: UuidSchema, pageId: UuidSchema, tab: TAB, ops: OpsSchema }),
-  doc_read: v.object({ pageId: UuidSchema, tab: TAB, revision: v.exactOptional(described(CountSchema, "To read the tab as it was then.")), view: ViewSchema }),
+  doc_read: v.object({ pageId: UuidSchema, tab: TAB, revision: v.exactOptional(described(CountSchema, "The tab as it was then.")), view: ViewSchema }),
 };
 
 export const DOC_TOOL_SCHEMAS: ExchangeSchemas<DocTools> = {

@@ -4,7 +4,7 @@ import { type EditorState, Plugin, PluginKey, type Transaction } from "prosemirr
 import { Decoration, DecorationSet, type EditorView } from "prosemirror-view";
 import type { Names, Shelf } from "../../shelf/shelf.js";
 import { createFloating, type Floating, onOutside } from "../menus/floating.js";
-import { labelOf } from "./labels.js";
+import { shownAs } from "./labels.js";
 import { menuOf } from "./menu.js";
 
 interface Chips {
@@ -29,11 +29,7 @@ const chipAt = (doc: Node, pos: number): Chip | undefined => chipsIn(doc).find((
 const decorated = (doc: Node, names: Names): DecorationSet =>
   DecorationSet.create(
     doc,
-    chipsIn(doc).map(({ mark, from }) => {
-      const { words, color, isBroken } = labelOf(mark, names);
-      const attrs = { class: "chip", "data-chip": mark.type.name, "data-label": words, ...(color === undefined ? {} : { "data-tint": color }), ...(isBroken ? { "data-broken": "true" } : {}) };
-      return Decoration.inline(from, from + 1, attrs);
-    }),
+    chipsIn(doc).map(({ node, from }) => Decoration.inline(from, from + 1, shownAs(node, names))),
   );
 
 const opened = (transaction: Transaction, before: Chips): number | undefined => {
@@ -42,7 +38,7 @@ const opened = (transaction: Transaction, before: Chips): number | undefined => 
   return asked === null || before.open === undefined ? undefined : transaction.mapping.map(before.open);
 };
 
-/** Opens the menu of the chip whose letter is at a place, or closes the menu with null. */
+/** Opens the menu of the chip at a place, or closes the menu with null. */
 export const openChip = (transaction: Transaction, pos: number | null): Transaction => transaction.setMeta(chipsKey, pos);
 
 /** Shows the chips under the names there are now. */
@@ -72,11 +68,12 @@ const menuView = (view: EditorView, setup: ChipSetup): { update: () => void; des
   };
 };
 
-const clickedChip = (view: EditorView, { pos, event }: { pos: number; event: MouseEvent }): boolean => {
+const clickedChip = (view: EditorView, { pos, event, openTab }: { pos: number; event: MouseEvent; openTab: ChipSetup["openTab"] }): boolean => {
   const isChip = event.target instanceof Element && event.target.closest(".chip") !== null;
   const chip = isChip ? chipAt(view.state.doc, pos) : undefined;
   if (chip === undefined) return false;
-  view.dispatch(openChip(view.state.tr, chip.from));
+  if (view.editable) view.dispatch(openChip(view.state.tr, chip.from));
+  else if (chip.node.type.name === "tab") openTab(String(chip.node.attrs.tab));
   return true;
 };
 
@@ -95,7 +92,7 @@ export const chips = (setup: ChipSetup): Plugin<Chips> =>
     },
     props: {
       decorations: (state) => chipsKey.getState(state)?.decorations,
-      handleClick: (view, ...[pos, event]) => clickedChip(view, { pos, event }),
+      handleClick: (view, ...[pos, event]) => clickedChip(view, { pos, event, openTab: setup.openTab }),
     },
     view: (view) => menuView(view, setup),
   });

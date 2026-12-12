@@ -1,11 +1,13 @@
 import { type Cancel, MAIN } from "@agentpages/protocol";
+import type { EditorView } from "prosemirror-view";
 import { createDocSession } from "../../session/session.js";
 import type { DocPorts, DocSession } from "../../session/types.js";
 import type { Shelf } from "../../shelf/shelf.js";
 import { renamedChips } from "../chips/chips.js";
 import { holdWhileComposing } from "../composing.js";
 import { watchLeaving } from "../leaving.js";
-import { type Editor, show, unshown } from "../show.js";
+import { blank } from "../props.js";
+import type { Show } from "../show.js";
 
 /** The tab that is open in an editor, whose text its session keeps. */
 export interface OpenTab {
@@ -22,14 +24,15 @@ interface Open {
   stop: Cancel;
 }
 
-const watched = (editor: Editor, session: DocSession): Cancel =>
-  session.watch((body, status) => {
-    show(editor, { body, status });
-  });
+/** An editor, and what shows a document in it. */
+interface Shown {
+  view: EditorView;
+  show: Show;
+}
 
-const opened = (editor: Editor, { ports, tab }: { ports: DocPorts; tab: string }): Open => {
+const opened = ({ show }: Shown, { ports, tab }: { ports: DocPorts; tab: string }): Open => {
   const session = createDocSession(ports, tab);
-  return { tab, session, stop: watched(editor, session) };
+  return { tab, session, stop: session.watch(show) };
 };
 
 const left = ({ session, stop }: Open): void => {
@@ -51,21 +54,31 @@ const sessionOf = (open: { now: Open }): DocSession => ({
   },
 });
 
-/** Opens the first tab of a document in an editor, and the others when asked, saving each one that is left. `opened` hears of each. */
-export const openTabs = (editor: Editor, { ports, shelf, opened: told }: { ports: DocPorts; shelf: Shelf; opened: (tab: string) => void }): OpenTab => {
-  const open = { now: opened(editor, { ports, tab: MAIN }) };
+interface Tabs {
+  ports: DocPorts;
+  shelf: Shelf;
+  /** The tab to open first. */
+  first: string;
+  /** Hears of each tab that is opened after it. */
+  opened: (tab: string) => void;
+}
+
+/** Opens a tab of a document in an editor, and the others when asked, saving each one that is left. */
+export const openTabs = (editor: Shown, { ports, shelf, first, opened: told }: Tabs): OpenTab => {
+  const { view } = editor;
+  const open = { now: opened(editor, { ports, tab: first }) };
   const session = sessionOf(open);
   const go = (tab: string): void => {
     if (tab === open.now.tab) return;
     left(open.now);
-    unshown(editor);
+    view.updateState(blank());
     open.now = opened(editor, { ports, tab });
     told(tab);
   };
-  holdWhileComposing(editor.view.dom, { session, timers: ports.timers });
+  holdWhileComposing(view.dom, { session, timers: ports.timers });
   watchLeaving(session);
   const stopNames = shelf.watch(() => {
-    editor.view.dispatch(renamedChips(editor.view.state.tr));
+    view.dispatch(renamedChips(view.state.tr));
     if (!shelf.names().tabs.some(({ id }) => id === open.now.tab)) go(MAIN);
   });
   return {

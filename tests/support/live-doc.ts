@@ -85,7 +85,7 @@ const join = async <T>(setting: Setting, { key, open }: { key: number; open: (to
   const travel: Pick<Person<T>, "way"> = { way: "up" };
   const [near, far] = wire();
   const capability = { version: PROTOCOL_VERSION, ...CAPABILITY };
-  serve({ url, version: 1, capability, link: linkOf(setting, { key, travel }), on: () => {}, intervalMs: 100 }, { port: far, timers, id: counter(`host-${key}-`) });
+  serve({ url, version: 1, capability, access: "write", link: linkOf(setting, { key, travel }), on: () => {}, intervalMs: 100 }, { port: far, timers, random, id: counter(`host-${key}-`) });
   const opIds = counter();
   const report = (error: unknown): void => { setting.reported.push(error); };
   const { state } = await connect({ timers, random, clock, port: near, opId: () => uuid(1000 * (key + 1) + opIds()), report });

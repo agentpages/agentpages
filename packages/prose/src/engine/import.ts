@@ -4,7 +4,8 @@ import { fromWord } from "../convert/word-import.js";
 import { edit } from "../edit/edit.js";
 import { schema } from "../model/schema.js";
 import { randomFrom } from "./digest.js";
-import { written } from "./write.js";
+import { folded } from "./fold.js";
+import { editWritten } from "./write.js";
 
 const NOT_WORD: LiveVerdict<never> = { ok: false, refusal: { error: "InvalidParams", message: "The file is not a Word file (.docx)." } };
 
@@ -17,9 +18,9 @@ const tabOf = (markdown: string, losses: readonly string[]): LiveVerdict<LiveImp
   const empty = schema.node("doc");
   const result = edit(empty, { ops: [{ op: "insert", at: { root: true }, side: "end", content: { markdown } }], random, names: NO_NAMES });
   if ("refusal" in result) return { ok: false, refusal: result.refusal };
-  const yjs = new Y.Doc();
+  const yjs = folded([]);
   yjs.clientID = Math.floor(random() * 2 ** 31);
-  written(yjs, [empty, result.transform.doc]);
+  editWritten(yjs, result.transform);
   return { ok: true, value: { update: Y.encodeStateAsUpdate(yjs), losses: [...losses, ...result.notices] } };
 };
 

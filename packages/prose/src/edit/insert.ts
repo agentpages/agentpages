@@ -1,8 +1,7 @@
 import type { DocOp } from "@agentpages/protocol";
 import { Fragment, type Node } from "prosemirror-model";
 import type { Written } from "../markdown/parse.js";
-import { blocksOf, isBlank, isKind } from "../model/places.js";
-import { ATOM_LETTER } from "../model/schema.js";
+import { blocksOf, isAtom, isBlank, isKind } from "../model/places.js";
 import { changeOf, type OpChange, partsOf, withNotes } from "./change.js";
 import { blocksFrom, textNotices } from "./content.js";
 import { deeper } from "./identity.js";
@@ -14,18 +13,18 @@ type Insert = Extract<DocOp, { op: "insert" }>;
 const textInserted = (doc: Node, { anchor, pos, text }: { anchor: Anchor; pos: number; text: string }): OpChange =>
   changeOf(typed(doc, { from: pos, to: pos, text }), isKind(anchor.block.node, "code") ? [] : textNotices(text));
 
-/** The numbers of footnotes, when that is all there is. */
-const numbersIn = ([only, ...more]: readonly Node[]): Fragment | undefined =>
-  more.length === 0 && only?.textContent.replaceAll(ATOM_LETTER, "") === "" ? only.content : undefined;
+/** Atoms, when that is all there is. */
+const atomsIn = ([only, ...more]: readonly Node[]): Fragment | undefined =>
+  more.length === 0 && only?.children.every(isAtom) === true ? only.content : undefined;
 
 const blocksInserted = (doc: Node, { op, written }: { op: Insert; written: Written }): OpChange => {
   const { text, notes } = partsOf(written);
   const anchor = anchorOf(blocksOf(doc), op);
-  const numbers = numbersIn(text);
-  const pos = anchor === undefined || numbers === undefined ? undefined : lineSpot(anchor, op.side);
+  const atoms = atomsIn(text);
+  const pos = anchor === undefined || atoms === undefined ? undefined : lineSpot(anchor, op.side);
   const spot = spotOf(doc, op);
   const at = pos ?? spot.pos;
-  const content = pos === undefined ? Fragment.from(deeper(contentAt(spot, text), spot.depth)) : numbers;
+  const content = pos === undefined ? Fragment.from(deeper(contentAt(spot, text), spot.depth)) : atoms;
   return withNotes(changeOf({ from: at, to: at, content: Fragment.from(content) }, written.notices), { doc, notes });
 };
 

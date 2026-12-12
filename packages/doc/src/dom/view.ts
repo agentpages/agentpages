@@ -1,4 +1,5 @@
-import { type Client, type ClientPorts, connect } from "@agentpages/client";
+import { type ClientPorts, connect } from "@agentpages/client";
+import { MAIN } from "@agentpages/protocol";
 import { mountDocEditor } from "./editor.js";
 
 const sayItFailed = (element: Element): void => {
@@ -10,7 +11,12 @@ const sayItFailed = (element: Element): void => {
 
 /** The view of the type `doc`: connects to the host and fills an element with the editor, or says that it cannot. */
 export const mountDocView = async (element: Element, ports: ClientPorts): Promise<void> => {
-  const client = await connect(ports).catch((): Partial<Client> => ({}));
-  if (client.state === undefined) sayItFailed(element);
-  else mountDocEditor(element, { ...ports, state: client.state, ...(client.identity === undefined ? {} : { identity: client.identity }), ...(client.files === undefined ? {} : { files: client.files }) });
+  const client = await connect(ports).catch(() => null);
+  if (client?.state === undefined) {
+    sayItFailed(element);
+    return;
+  }
+  const { state, capability, openLink, identity, files } = client;
+  const first = element.ownerDocument.location.hash.slice(1) || MAIN;
+  mountDocEditor(element, { ...ports, state, access: capability.access, openLink: (url) => void openLink?.(url), first, ...(identity && { identity }), ...(files && { files }) });
 };

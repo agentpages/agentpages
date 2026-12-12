@@ -1,7 +1,7 @@
 import type { Agent, Principal } from "../access/principal.js";
 import type { Key, Tx } from "@agentpages/storage";
 import { fingerprint } from "./digest.js";
-import { handle } from "./handle.js";
+import { handle, type Inside } from "./handle.js";
 import { keep } from "./kept.js";
 import { segment } from "./keys.js";
 import type { CheckedRequest, Context, FindTarget, Handler, Schemas, Spec, TargetLookup } from "./operation.js";
@@ -60,16 +60,21 @@ const reused = (): Promise<Outcome<never>> =>
 /** Whose requests a record of an `opId` belongs to. All anonymous viewers are one caller, named after their kind. */
 const callerOf = ({ kind, subject }: { kind: string; subject?: string }): string => `${kind}/${segment(subject ?? kind)}`;
 
-/**
- * A request and its `opId` are saved in one transaction, and only a success is saved. The record is looked for once
- * the target exists and the caller has access. A repeat with the same params gets the first result again, before the
- * limits, as the memory of the change recalls it. An `opId` that was used for other params is refused after them.
- */
-const once =
-  <P extends { opId: string }, T, R, Who extends Principal>(schemas: Schemas<P, R>, change: Mutation<P, T, R, Who>) =>
+/** A request on what it names, with where it is remembered, and what the first one with its `opId` came to. */
+interface Asked<P, T, R, Who extends Principal> {
+  context: Context<P, T, Who>;
+  remembering: Omit<Remembering, "record"> & { paramsHash: string };
+  /** The first result, for a repeat of the request. */
+  first?: { result: R };
+  /** Whether the `opId` was used for other params. */
+  isReused: boolean;
+}
+
+const askedIn =
+  <P extends { opId: string }, T, R, Who extends Principal>(schemas: Schemas<P, R>, change: Omit<Mutation<P, T, R, Who>, "run">) =>
   (place: TargetLookup<P, T, Who>) =>
-  async (request: CheckedRequest<P, Who>, tx: Tx): Promise<Outcome<R>> => {
-    const { method, params, principal, at } = request;
+  async (request: CheckedRequest<P, Who>, tx: Tx): Promise<Outcome<Asked<P, T, R, Who>>> => {
+    const { method, params, principal } = request;
     const found = await place.find(request, tx);
     if (!found.ok) return found;
     const context = { ...request, target: found.value };
@@ -78,13 +83,44 @@ const once =
     const key = `${prefix}${callerOf(principal)}/${params.opId}`;
     const paramsHash = await fingerprint([method, params]);
     const stored = await tx.get(key);
-    const first = stored && recordOf(stored);
-    if (first?.paramsHash === paramsHash) return ok(await memory.recalled(tx, { kept: first, context }));
-    const run = first === undefined ? change.run : reused;
-    const outcome = await settle({ ...change, run })(context, tx);
-    if (outcome.ok) remember(tx, { key, lock, record: { ...memory.kept(outcome.value), paramsHash, at } });
-    return outcome;
+    const kept = stored && recordOf(stored);
+    const asked = { context, remembering: { key, lock, paramsHash } };
+    if (kept?.paramsHash !== paramsHash) return ok({ ...asked, isReused: kept !== undefined });
+    return ok({ ...asked, first: { result: await memory.recalled(tx, { kept, context }) }, isReused: false });
   };
+
+/** What to answer a repeat with, and what to do for a request that comes for the first time. */
+interface Turns<P, T, R, Answered, Who extends Principal> {
+  again: (first: R) => Answered;
+  act: (asked: Asked<P, T, R, Who>, tx: Tx) => Promise<Outcome<Answered>>;
+}
+
+const unlessRepeated =
+  <P extends { opId: string }, T, R, Who extends Principal>(schemas: Schemas<P, R>, change: Omit<Mutation<P, T, R, Who>, "run">) =>
+  <Answered>({ again, act }: Turns<P, T, R, Answered, Who>): Inside<P, T, Answered, Who> =>
+  (place) =>
+  async (request, tx) => {
+    const asked = await askedIn(schemas, change)(place)(request, tx);
+    if (!asked.ok) return asked;
+    const { first } = asked.value;
+    return first === undefined ? act(asked.value, tx) : ok(again(first.result));
+  };
+
+/**
+ * A request and its `opId` are saved in one transaction, and only a success is saved. The record is looked for once
+ * the target exists and the caller has access. A repeat with the same params gets the first result again, before the
+ * limits, as the memory of the change recalls it. An `opId` that was used for other params is refused after them.
+ */
+const once = <P extends { opId: string }, T, R, Who extends Principal>(schemas: Schemas<P, R>, change: Mutation<P, T, R, Who>): Inside<P, T, R, Who> =>
+  unlessRepeated(schemas, change)({
+    again: (first) => first,
+    act: async ({ context, isReused, remembering: { paramsHash, ...where } }, tx) => {
+      const outcome = await settle({ ...change, run: isReused ? reused : change.run })(context, tx);
+      const memory = change.memory ?? whole(schemas);
+      if (outcome.ok) remember(tx, { ...where, record: { ...memory.kept(outcome.value), paramsHash, at: context.at } });
+      return outcome;
+    },
+  });
 
 const withOpId =
   <P extends { opId: string }, T, Who extends Principal>(target: FindTarget<P, T, Who>): FindTarget<P, T, Who> =>
@@ -100,4 +136,53 @@ export const mutation = <P extends { opId: string }, T, R, Who extends Principal
 ): Handler<P, R, Who> => ({
   schemas,
   answer: (call) => handle({ schemas, spec: { ...change, target: withOpId(change.target) }, inside: once(schemas, change) }, call),
+});
+
+type Make<Made> = () => Promise<Outcome<Made>>;
+
+/** The first result of a repeat, or what makes what a request saves. */
+type Begun<R, Made> = { first: R } | { make: Make<Made> };
+
+interface SlowMutation<P, T, Made, R, Who extends Principal> extends Omit<Mutation<P, T, R, Who>, "run" | "limits" | "created"> {
+  /** What to make, from what the transaction finds. It is made with no lock held. */
+  begin: (context: Context<P, T, Who>, tx: Tx) => Promise<Outcome<Make<Made>>>;
+  /** Saves what was made, in a transaction of its own. */
+  save: (asked: { context: Context<P, T, Who>; made: Made }, tx: Tx) => Promise<Outcome<R>>;
+}
+
+const beginning = <P extends { opId: string }, T, Made, R, Who extends Principal>(
+  schemas: Schemas<P, R>,
+  change: SlowMutation<P, T, Made, R, Who>,
+): Inside<P, T, Begun<R, Made>, Who> =>
+  unlessRepeated(schemas, change)<Begun<R, Made>>({
+    again: (first) => ({ first }),
+    act: async ({ context, isReused }, tx) => {
+      const begun = await (isReused ? reused() : change.begin(context, tx));
+      return begun.ok ? ok({ make: begun.value }) : begun;
+    },
+  });
+
+/**
+ * An operation that changes something with what takes longer to make than a transaction may. A repeat that comes
+ * meanwhile makes it too, and gets the result of the one that saved it first.
+ */
+export const slowMutation = <P extends { opId: string }, T, Made, R, Who extends Principal = Agent>(
+  schemas: Schemas<P, R>,
+  change: SlowMutation<P, T, Made, R, Who>,
+): Handler<P, R, Who> => ({
+  schemas,
+  answer: (call) =>
+    handle<P, T, Begun<R, Made>, Who>(
+      {
+        schemas,
+        spec: { target: withOpId(change.target) },
+        inside: beginning(schemas, change),
+        after: async (begun, within) => {
+          if ("first" in begun) return ok(begun.first);
+          const made = await begun.make();
+          return made.ok ? within(once(schemas, { ...change, run: (context, tx) => change.save({ context, made: made.value }, tx) })) : made;
+        },
+      },
+      call,
+    ),
 });

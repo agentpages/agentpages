@@ -16,8 +16,7 @@ const key: PluginKey<DecorationSet> = new PluginKey("footnotes");
 export const numbersIn = (doc: Node): NumberPlace[] => {
   const places: NumberPlace[] = [];
   doc.descendants((node, from) => {
-    const mark = schema.marks.footnote.isInSet(node.marks);
-    if (mark !== undefined) places.push({ note: mark.attrs.note, from, to: from + node.nodeSize });
+    if (node.type === schema.nodes.footnote) places.push({ note: attrsOf(node).note, from, to: from + node.nodeSize });
   });
   return places;
 };

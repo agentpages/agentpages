@@ -1,6 +1,5 @@
 import { ExternalHyperlink, FootnoteReferenceRun, type IRunOptions, type ParagraphChild, TextRun } from "docx";
 import type { Mark, Node } from "prosemirror-model";
-import { atomOf } from "../../model/places.js";
 import { shadesOf } from "./colors.js";
 
 /** The number Word gives each footnote, by its id. */
@@ -32,8 +31,7 @@ const linesOf = (text: Node): TextRun[] =>
 const isAddress = (href: string): boolean => /^(?:https?|mailto):/u.test(href);
 
 const runsOfText = (text: Node, notes: Notes): ParagraphChild[] => {
-  const note = atomOf(text);
-  if (note?.type.name === "footnote") return [new FootnoteReferenceRun(notes.get(String(note.attrs.note)) ?? 0)];
+  if (text.type.name === "footnote") return [new FootnoteReferenceRun(notes.get(String(text.attrs.note)) ?? 0)];
   const href = String(markOf(text, "link")?.attrs.href ?? "");
   return isAddress(href) ? [new ExternalHyperlink({ link: href, children: linesOf(text) })] : linesOf(text);
 };

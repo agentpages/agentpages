@@ -15,7 +15,7 @@ interface Asking {
 
 /** What is permitted under each access setting, as the needs that are granted. */
 const grantedTo = (asking: Asking): Need[][] =>
-  ACCESSES.map((access) => NEEDS.filter((need) => permits({ ...asking, page: { owner: "alice", access, url: URL }, need })));
+  ACCESSES.map((access) => NEEDS.filter((need) => permits({ ...asking, page: { pageId: "page", owner: "alice", access, url: URL }, need })));
 
 const ALICE = { kind: "viewer", subject: "alice" } as const;
 const BOB = { kind: "viewer", subject: "bob" } as const;
@@ -52,4 +52,10 @@ test.each<Asking>([
   { principal: NOBODY, link: `${URL}x` },
 ])("[ACCESS-8] a viewer who does not present the current url does nothing: %o", (stranger) => {
   expect(grantedTo(stranger)).toStrictEqual([[], [], []]);
+});
+
+test("[RENDER-20] a render reads its own page whatever the access, and does nothing on another", () => {
+  expect(grantedTo({ principal: { kind: "render", pageId: "page" } })).toStrictEqual([["read"], ["read"], ["read"]]);
+  expect(grantedTo({ principal: { kind: "render", pageId: "page" }, link: URL })).toStrictEqual([["read"], ["read"], ["read"]]);
+  expect(grantedTo({ principal: { kind: "render", pageId: "other" }, link: URL })).toStrictEqual([[], [], []]);
 });

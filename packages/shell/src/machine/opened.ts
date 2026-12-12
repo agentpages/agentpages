@@ -1,4 +1,4 @@
-import { type Answer, HOST_OPERATION_SCHEMAS, type McpUiPermissions, type PageInfo, validate } from "@agentpages/protocol";
+import { type Answer, HOST_OPERATION_SCHEMAS, type McpUiPermissions, type PageInfo, validate, type ViewerAccess } from "@agentpages/protocol";
 import { isRecord } from "../records.js";
 import type { Notice } from "../types.js";
 
@@ -7,6 +7,8 @@ export interface Entrance {
   page: PageInfo;
   src: string;
   permissions: McpUiPermissions;
+  /** What the viewer may do to the page. */
+  access: ViewerAccess;
   signedIn: boolean;
 }
 
@@ -30,8 +32,8 @@ const readResult = (result: unknown, url: string): OpenResult => {
   const read = validate(HOST_OPERATION_SCHEMAS.pages_open.result, { ...result, view: { ...result, html: result.src } });
   const signedIn = SIGNED_IN.get(result.visitor);
   if (!read.ok || signedIn === undefined) return "failed";
-  const { page, view: { html: src, permissions = {} } } = read.value;
-  return isForFrames(src, url) ? { page, src, permissions, signedIn } : "failed";
+  const { page, viewerAccess: access, view: { html: src, permissions = {} } } = read.value;
+  return isForFrames(src, url) ? { page, src, permissions, access, signedIn } : "failed";
 };
 
 const readFailure = (error: string): Notice => {

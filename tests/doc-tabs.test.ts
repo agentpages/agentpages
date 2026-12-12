@@ -32,7 +32,7 @@ const commit = (opNumber: number, ...ops: unknown[]): [string, Record<string, un
 const putTab = (id: string, data: Record<string, unknown>): Record<string, unknown> => ({ op: "put", collection: "tabs", id, data });
 
 
-test("[DOC-22] [PROSE-26] an agent adds, renames and orders tabs, writes in one, and is told of a tab that is not there", async () => {
+test("[DOC-22] [PROSE-43] an agent adds, renames and orders tabs, writes in one, and is told of a tab that is not there", async () => {
   const doc = await docWorld();
   await doc.agent(...commit(1, putTab("t2", { name: "Budget", order: 2 }), putTab("main", { name: "Plan", order: 3 }), putTab("t3", { name: "Risks", order: 1 })));
   await doc.agent(...writeIn("t2", [2, "Costs"]));
@@ -43,14 +43,14 @@ test("[DOC-22] [PROSE-26] an agent adds, renames and orders tabs, writes in one,
   await expect(doc.agent(...writeIn("t9", [3, "x"]))).resolves.toMatchObject({ error: "InvalidParams", code: "tab_none", message: expect.stringContaining("t3 (Risks), t2 (Budget), main (Plan)") as unknown });
 });
 
-test("[DOC-23] [PROSE-26] tabs nest under another, and a tab under itself is at the top", async () => {
+test("[DOC-23] [PROSE-43] tabs nest under another, and a tab under itself is at the top", async () => {
   const doc = await docWorld();
   await doc.agent(...commit(1, putTab("t2", { name: "Costs", order: 1, parent: "main" }), putTab("t3", { name: "Travel", order: 2, parent: "t2" }), putTab("t4", { name: "Loop", order: 3, parent: "t5" }), putTab("t5", { name: "Back", order: 4, parent: "t4" })));
 
   await expect(doc.agent("doc_read", { view: { kind: "tabs" } })).resolves.toMatchObject({ text: "@main Tab 1\n  @t2 Costs\n    @t3 Travel\n@t4 Loop\n@t5 Back" });
 });
 
-test("[DOC-24] [DOC-25] [PROSE-27] a link to a tab reads under its name now, and once the tab is gone says so", async () => {
+test("[DOC-24] [DOC-25] [PROSE-44] a link to a tab reads under its name now, and once the tab is gone says so", async () => {
   const doc = await docWorld();
   await doc.agent(...commit(1, putTab("t2", { name: "Budget", order: 1 })));
   await doc.agent(...write(2, "See :tab[budget] and :tab[Nowhere]"));
@@ -62,7 +62,7 @@ test("[DOC-24] [DOC-25] [PROSE-27] a link to a tab reads under its name now, and
   await expect(markdownOf(doc)).resolves.toBe(String.raw`See :tab[]{id=t2 gone} and \:tab\[Nowhere]`);
 });
 
-test("[DOC-36] [PROSE-27] an agent writes a date, reads it back as one, and changes it", async () => {
+test("[DOC-36] [PROSE-44] an agent writes a date, reads it back as one, and changes it", async () => {
   const doc = await docWorld();
   const made = await doc.agent(...write(1, "Due :date[2026-09-29] and :date[2026-02-30]"));
   const { id, hash } = headOf(made);
@@ -72,7 +72,7 @@ test("[DOC-36] [PROSE-27] an agent writes a date, reads it back as one, and chan
   await expect(markdownOf(doc)).resolves.toBe("Due :date[2026-10-01]");
 });
 
-test("[DOC-37] [PROSE-27] a mention names the owner as me, and others only when they wrote their own name", async () => {
+test("[DOC-37] [PROSE-44] a mention names the owner as me, and others only when they wrote their own name", async () => {
   const doc = await docWorld();
   const [ann, ben] = [viewerId({ subject: "ann", pageId: PAGE }), viewerId({ subject: "ben", pageId: PAGE })];
   const named = (id: string, [opNumber, name]: [number, string]): Promise<unknown> =>
@@ -85,7 +85,7 @@ test("[DOC-37] [PROSE-27] a mention names the owner as me, and others only when 
   await expect(markdownOf(doc)).resolves.toBe(`:mention[me] asks :mention[Ann]{id=${ann}} and \\:mention\\[]{id=${ben}}`);
 });
 
-test("[DOC-38] [DOC-39] [PROSE-27] dropdowns share one list, so a choice renamed in it is renamed in each", async () => {
+test("[DOC-38] [DOC-39] [PROSE-44] dropdowns share one list, so a choice renamed in it is renamed in each", async () => {
   const doc = await docWorld();
   await doc.agent(...commit(1, STATUS));
   const made = await doc.agent(...write(2, "| Task | State |\n|-|-|\n| Ship | :pick[done]{enum=Status} |\n| Test | :pick[]{enum=status} |\n\n:pick[Later]{enum=status}"));
@@ -106,7 +106,7 @@ test("[DOC-74] [PROSE-6] an agent changes every place some words are, or the one
   expect(both).toMatchObject({ error: "InvalidParams", code: "wrong_target", opIndex: 0 });
 });
 
-test("[DOC-82] [PROSE-28] an agent reads only the blocks that changed since a revision", async () => {
+test("[DOC-82] [PROSE-45] an agent reads only the blocks that changed since a revision", async () => {
   const doc = await docWorld();
   await doc.agent(...write(1, "one\n\ntwo\n\nthree\n\nfour"));
   await doc.agent("doc_edit", { opId: op(2), ops: [{ op: "replace", target: { find: "three" }, content: { text: "3" } }, { op: "delete", target: { find: "one" } }] });
@@ -116,7 +116,7 @@ test("[DOC-82] [PROSE-28] an agent reads only the blocks that changed since a re
   await expect(doc.agent("doc_read", { view: { kind: "since", revision: 9 } })).resolves.toMatchObject({ error: "NotFound" });
 });
 
-test("[DOC-85] [DOC-86] [PROSE-28] an agent reads a tab as it was, and brings it back unless it changed since", async () => {
+test("[DOC-85] [DOC-86] [PROSE-45] an agent reads a tab as it was, and brings it back unless it changed since", async () => {
   const doc = await docWorld();
   await doc.agent(...write(1, "first"));
   await doc.agent("doc_edit", { opId: op(2), ops: [{ op: "replace", target: { find: "first" }, content: { text: "second" } }] });

@@ -3,6 +3,7 @@ import { COMMENTS_ENTRIES, ThreadSchema, ThreadsSchema } from "../comments/schem
 import { BodySchema, CountSchema, DescriptionSchema, NoArraySchema, type Raw, UuidSchema } from "../common/schemas.js";
 import { exchange } from "../common/seal.js";
 import type { ExchangeSchemas } from "../common/validate.js";
+import { ViewerAccessSchema } from "../extension/schemas.js";
 import { PageInfoSchema } from "../pages/schemas.js";
 import { TypeContentSchema, TypeInfoRaw } from "../types/schemas.js";
 import type { HostOperations, Presented } from "./operations.js";
@@ -17,7 +18,7 @@ const presented = <Entries extends v.ObjectEntries>(
 export const HOST_OPERATION_SCHEMAS: ExchangeSchemas<HostOperations> = {
   pages_open: exchange(
     PresentedSchema,
-    v.object({ page: PageInfoSchema, view: TypeContentSchema, type: v.exactOptional(TypeInfoRaw) }),
+    v.object({ page: PageInfoSchema, view: TypeContentSchema, type: v.exactOptional(TypeInfoRaw), viewerAccess: ViewerAccessSchema }),
   ),
   comments_start: exchange(
     presented({ opId: UuidSchema, quote: v.exactOptional(DescriptionSchema), body: BodySchema }),

@@ -23,4 +23,9 @@ export interface Client {
   readonly state?: State;
   readonly identity?: Identity;
   readonly files?: Files;
+  /**
+   * Asks the host to open a web or mail address, when the viewer clicks. Resolves with whether the host took it.
+   * Present exactly when the host opens links.
+   */
+  readonly openLink?: (url: string) => Promise<boolean>;
 }

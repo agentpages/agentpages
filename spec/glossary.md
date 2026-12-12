@@ -15,7 +15,7 @@ What each word means in the spec, the code and everything we write. A word has o
 | **View** | | A page running inside a host. A page open in two windows is two views. |
 | **Agent** | `Agent` | A program that works for a person and uses a Store through its tools. |
 | **Viewer** | `Viewer`, `Visitor` | The person looking at a view. A viewer the Store cannot identify is anonymous. `Viewer` is what a page learns of a signed-in one, and `Visitor` is any. |
-| **Principal** | `Principal` | Who a request comes from, as its transport established it: an agent, a signed-in viewer or an anonymous one. No page learns it. |
+| **Principal** | `Principal` | Who a request comes from, as its transport established it: an agent, a signed-in viewer, an anonymous one, or the browser of a render. No page learns it. |
 | **Actor** | `Actor` | How a commit or a log record names the principal behind it. A viewer's id is another on every page, so it tells no page who they are elsewhere. |
 | **Owner** | | The principal that created a page or a type, as an agent. The same person, as a viewer, owns it too. |
 | **Client** | `Client` | Whoever originates a request: a view or an agent. `Client` is the one in a view. |
@@ -31,8 +31,8 @@ What each word means in the spec, the code and everything we write. A word has o
 | **Tab** | `DocTab`, `DocTabData` | One part of a prose document, with a name and a text of its own. A tab can be under another. |
 | **Chip** | `Chip`, `DocNames`, `DocEnum`, `DocEnumData`, `DocOption`, `DocPerson`, `DocPersonData` | A letter of a text that stands for a day, a person, a choice of a list or a tab, and shows the name it points to now. |
 | **Access** | | Who may open a page besides its owner: nobody (`private`), or anyone with its link, to read or also to write. |
-| **Link** | | A page's `url`, which carries a secret. It stops working when the page becomes private. Not a `StoreLink`, which is how a host calls its Store. |
-| **Render** | `RenderInput`, `RenderResult`, `Target`, `Place`, `Diagnostic` | A picture of a page that the Store takes for an agent, with the problems it found. |
+| **Link** | | A page's `url`, which carries a secret. It stops working when the page becomes private. Not a link of a view, which leads to some other address, nor a `StoreLink`, which is how a host calls its Store. |
+| **Render** | `RenderInput`, `RenderResult`, `Diagnostic` | A picture of a page that the Store takes for an agent, with the problems it found. |
 
 ## State
 

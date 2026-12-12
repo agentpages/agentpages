@@ -6,5 +6,6 @@ import { type CallToolResult, ProtocolError, ProtocolErrorCode } from "@modelcon
 export const toolResult = ({ tool }: ToolCall, answer: Answer): CallToolResult => {
   if (answer.kind === "failure") return { ...toToolError(answer.failure) };
   if (answer.kind === "unknown-method") throw new ProtocolError(ProtocolErrorCode.InvalidParams, `Unknown tool: ${tool}`);
-  return { structuredContent: answer.result, content: [{ type: "text", text: JSON.stringify(answer.result) }] };
+  const image: CallToolResult["content"] = answer.image === undefined ? [] : [{ type: "image", ...answer.image }];
+  return { structuredContent: answer.result, content: [{ type: "text", text: JSON.stringify(answer.result) }, ...image] };
 };

@@ -1,6 +1,7 @@
 import { docType } from "@agentpages/doc";
 import { proseModel } from "@agentpages/prose";
 import { type Answer, PROSE, TOOL_SCHEMAS } from "@agentpages/protocol";
+import type { Renderer } from "@agentpages/server";
 import { ADVERTISED, ask, call, HTML, op, PAGE, publishing, resultOf, type World, world } from "./store.ts";
 
 const { state } = ADVERTISED;
@@ -27,8 +28,8 @@ export interface DocWorld {
 
 const outcomeOf = (answer: Answer): unknown => (answer.kind === "result" ? answer.result : answer.kind === "failure" ? answer.failure : answer);
 
-export const docWorld = async (): Promise<DocWorld> => {
-  const target = world({ ports: { models: new Map([[PROSE, proseModel]]) }, config: { capability: DOC_CAPABILITY } });
+export const docWorld = async (ports: { renderer?: Renderer } = {}): Promise<DocWorld> => {
+  const target = world({ ports: { ...ports, models: new Map([[PROSE, proseModel]]) }, config: { capability: DOC_CAPABILITY } });
   await call(target, ["types_publish", { ...docType(HTML), opId: op(90), baseVersion: 0 }]);
   const published = await call(target, ["pages_publish", { ...publishing({ page: 1, baseVersion: 0, op: 91 }), content: { kind: "type", typeId: "doc" } }]);
   resultOf(TOOL_SCHEMAS.pages_publish.result, published);

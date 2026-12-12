@@ -15,21 +15,21 @@ const { typeId, title, description, instructions, collections, exports, content 
 ## The session
 
 ```ts
-const session = createDocSession({ state, timers }, "main");
+const session = createDocSession({ state, timers, access: capability.access }, "main");
 const stop = session.watch((body, status) => show(body, status));
 ```
 
-`createDocSession` keeps a [Yjs](https://yjs.dev) document of one tab equal to the Store's, and saves every change made in it. It has no DOM. `body` is the fragment that holds the blocks; it is null until the document was read, and another one after each time it was read again.
+`createDocSession` keeps a [Yjs](https://yjs.dev) document of one tab equal to the Store's, and saves every change made in it. It has no DOM. `body` is the text that holds the blocks; it is null until the document was read, and another one after each time it was read again.
 
 - **Saving.** Changes are gathered for 250 ms and saved one update at a time: what is made meanwhile is merged into the next. `flush()` saves at once.
-- **Reading again.** After a resync, a delete, or a save that does not fit, the copy is made anew from what the Store has and what it does not have yet. Where that can no longer be merged, the blocks it was typed in are put back as blocks of their own.
-- **Read only.** After `Forbidden`, `NotFound` or `LimitExceeded`, once the view is torn down, or when a save fails twice in a row, nothing more is saved and the person's text stays on the screen.
+- **Reading again.** After a resync, or a save that does not fit, the copy is made anew from what the Store has and what it does not have yet. A delete is an edit like any other: what the person typed and the Store did not have yet stays.
+- **Read only.** With the `access` `"read"` from the start. After `Forbidden`, `NotFound` or `LimitExceeded`, once the view is torn down, or when the same update fails twice, nothing more is saved, the person's text stays on the screen, and what the Store has is no longer shown in its place.
 - **Holding.** Between `hold()` and the cancel it returns, what others write waits.
 
 ## The editor
 
 ```ts
-const editor = mountDocEditor(element, { state, timers, random, openLink, identity });
+const editor = mountDocEditor(element, { state, timers, random, access, openLink, identity, files, first: "main" });
 ```
 
 `mountDocEditor` makes a session of the open tab and fills an element with a [ProseMirror](https://prosemirror.net) editor of it, the tabs, a status line and the versions. `mountDocView` does so once the [client](../client/README.md) is connected. The build puts that, with [view.css](browser/view.css), [menus.css](browser/menus.css), [tables.css](browser/tables.css) and [beside.css](browser/beside.css), into the one file `@agentpages/doc/view.html`, the `html` of `docType`. It loads nothing and runs under the default policy of MCP Apps.
@@ -39,11 +39,11 @@ const editor = mountDocEditor(element, { state, timers, random, openLink, identi
 - **Pasting.** ProseMirror's parser reads the HTML, with rules of its own in [parser.ts](src/dom/paste/parser.ts). It does not collapse the spaces of a page, so [html.ts](src/dom/paste/html.ts) does that first. An address is pasted as a link, and lines with tabs from a spreadsheet as a table.
 - **Menus.** [menus](src/dom/menus) are plain DOM beside the editor: a bubble over selected words, a handle at the start of the block under the pointer (or of the caret, on a phone) to drag it by or open its menu, a slash menu of what to insert, a box for the link at the caret, and the page's style. A menu takes a key before the editor does. Arrow keys go from button to button, and Escape goes back.
 - **Structure.** [structure](src/dom/structure) numbers footnotes and keeps tables of contents current with decorations, and keeps which toggles are open, which is the reader's own and is never saved. The caret opens a toggle it goes into.
-- **Links.** A link out of the document opens through `openLink`, which the host may not have. A link to a heading goes to it.
+- **Links.** A click opens a link of a read-only document, through `openLink`. While editing it places the cursor, and ⌘-click or Ctrl-click opens the link. The link's title says which. A link to a heading goes to it.
 - **Tables.** [tables](src/dom/tables) shows a table in a box that scrolls sideways, with the widths of its columns. Tab and Shift-Tab go from cell to cell, and Tab in the last one adds a row. A selection across cells selects the cells, as [prosemirror-tables](https://github.com/ProseMirror/prosemirror-tables) does, without the repair it makes of tables: the Store makes that. Grips above the column and before the row of the caret open their menus; bars at the edges add a column or a row; a border is dragged to make a column wider.
 - **Lists.** Blocks are siblings on the screen, so [depths.ts](src/dom/depths.ts) makes the CSS that indents and counts them.
-- **Tabs.** [shelf](src/shelf) follows `tabs`, `enums` and `people`, and puts the reader's own name in `people`. [tabs](src/dom/tabs) lists the tabs beside the text, or above it on a phone, after it in the order of keys: a tab is added, renamed by a double click, dragged, moved and nested from its menu, and deleted with a while to undo it. Its text stays in `body`, so undo brings it back whole. Another tab is another session.
-- **Chips.** [chips](src/dom/chips) shows each chip under the names there are now, with decorations, and opens a menu when one is pressed: a day to pick, people, the choices of the list and their names and colours, or the tab to open. The slash menu inserts them.
-- **Files.** The page's style menu downloads the open tab as Markdown or Word and imports a Word file as a new tab, through the Store's `pages_export` and `doc_import`. A toast says what did not carry. A viewer who cannot write cannot download.
+- **Tabs.** [shelf](src/shelf) follows `tabs`, `enums` and `people`, and puts the reader's own name in `people`. [tabs](src/dom/tabs) lists the tabs beside the text, or above it on a phone, after it in the order of keys: a tab is added, renamed by a double click, dragged, moved and nested from its menu, and deleted with a while to undo it. Its text stays in `body`, so undo brings it back whole. Another tab is another session. `mountDocView` opens the tab that the fragment of its address names.
+- **Chips.** A chip is an atom of the text. [chips](src/dom/chips) shows each under the names there are now, with decorations, and opens a menu when one is pressed: a day to pick, people, the choices of the list and their names and colours, or the tab to open. The slash menu inserts them.
+- **Files.** The page's style menu downloads the open tab as Markdown, Word or PDF and imports a Word file as a new tab, through the Store's `pages_export` and `doc_import`. A toast says what did not carry, or why the Store makes no such file. A viewer who cannot write cannot download.
 - **Versions.** [history](src/dom/history) lists the revisions of the open tab, one version for each run of one author with no ten minutes between, shows the tab as one left it, and restores it with `ifRevision`, so a tab that changed since is not overwritten.
-- **Writing together.** [live](src/dom/live) is what the editor adds to [y-tiptap](https://www.npmjs.com/package/@tiptap/y-tiptap): ids for new blocks, one `XmlText` in each, the caret's place, and what undo leaves alone. A block that the editor does not know is left as it is, and pauses the typing.
+- **Writing together.** [live](src/dom/live) binds the editor to the Yjs text. Each step of the person is written as what it changed in the blocks it touched ([steps.ts](../prose/src/model/steps.ts)), and what others change is shown as one step over the blocks it touched, so the caret keeps its place ([binding.ts](src/dom/live/binding.ts)). Blocks that the person moves, with the keys, the handle or a drop, are written where they go as the same letters and marker ([moved.ts](../prose/src/model/moved.ts)), and the caret goes with a block that others move. A link is kept beside the text, so a change of those entries draws the document again where it differs. New blocks get ids, and undo takes back only what the person did. A block that the editor does not know is left as it is, and pauses the typing.

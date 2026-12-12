@@ -119,10 +119,16 @@ const serverOf = (scripts: Partial<Server>): Server => ({
   ...scripts,
 });
 
-/** Mounts the shell, for whomever the browser keeps the session of. */
-export const mountedHere = async (scripts: Partial<Server> = {}): Promise<Server> => {
+/** A server that answers everything the document fetches. */
+export const serving = (scripts: Partial<Server> = {}): Server => {
   const server = serverOf(scripts);
   vi.stubGlobal("fetch", fetchFrom(server));
+  return server;
+};
+
+/** Mounts the shell, for whomever the browser keeps the session of. */
+export const mountedHere = async (scripts: Partial<Server> = {}): Promise<Server> => {
+  const server = serving(scripts);
   mountShell(document);
   await settle();
   return server;

@@ -9,7 +9,7 @@ import { madeOf } from "./made.js";
 import { pageScope } from "../state/keys.js";
 import { proposed } from "../state/propose.js";
 
-const nextOrder = async (tx: Reader, page: Page): Promise<number> => Math.max(0, ...(await tabRecordsOf(tx, page)).map(({ data }) => data.order)) + 1;
+const nextOrder = async (tx: Reader, page: Page): Promise<number> => (await tabRecordsOf(tx, page)).reduce((last, { data }) => Math.max(last, data.order), 0) + 1;
 
 /** `doc/import` of a Store with these limits: one commit that makes a tab and its text of a file. */
 export const docImport =

@@ -31,6 +31,7 @@ import {
   TYPE_PUBLISH,
   typed,
   VERSIONS,
+  type Visit,
   viewer,
   withPage,
 } from "./kit.js";
@@ -149,7 +150,7 @@ export const HOST_CASES: Cases = {
     const linked = await alice.ok(SET_ACCESS, sharing(1, LINK_READ));
     return {
       got: await opens(driver, anonymous(linked.url)),
-      want: { page: linked, view: { html: markup(1), ...guards(1) } },
+      want: { page: linked, view: { html: markup(1), ...guards(1) }, viewerAccess: "read" },
     };
   },
 
@@ -161,9 +162,20 @@ export const HOST_CASES: Cases = {
     return {
       got: [await opens(driver, viewer(1, own.url)), await opens(driver, viewer(1, ofType.url))],
       want: [
-        { page: own, view: { html: markup(1) } },
-        { page: ofType, view: { html: markup(2), ...guards(2) }, type: deck },
+        { page: own, view: { html: markup(1) }, viewerAccess: "write" },
+        { page: ofType, view: { html: markup(2), ...guards(2) }, type: deck, viewerAccess: "write" },
       ],
+    };
+  },
+
+  "[HOST-12] pages_open says whether the viewer may write the page or only read it": async (driver) => {
+    const accessOf = async (visit: Visit): Promise<string> => (await opens(driver, visit)).viewerAccess;
+    const [closed, readable, writable] = await Promise.all(ACCESSES.map((access, n) => linkOf(driver, [n, access])));
+    const holders = [readable, writable].flatMap((url) => [anonymous(String(url)), viewer(2, String(url))]);
+    const owner = [closed, readable, writable, `${String(readable)}x`].map((url) => viewer(1, String(url)));
+    return {
+      got: [await Promise.all(holders.map(accessOf)), await Promise.all(owner.map(accessOf))],
+      want: [["read", "read", "write", "write"], ["write", "write", "write", "write"]],
     };
   },
 

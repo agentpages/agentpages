@@ -1,18 +1,20 @@
 import { fromBase64, type Schema, type Thread, TOOL_SCHEMAS, validate } from "@agentpages/protocol";
 import { randomUUID } from "node:crypto";
-import { XmlElement, type XmlFragment } from "yjs";
+import { blocksIn } from "@agentpages/prose";
+import type { Node } from "prosemirror-model";
+import type { Text } from "yjs";
 import { agentAt, type Deployment } from "../../tests/support/agent.ts";
-import { bodyOf, updateBy, wordsOf, writeIn } from "../../tests/support/body.ts";
+import { bodyOf, type Said, updateBy, writeIn } from "../../tests/support/body.ts";
 
 /** A document that an agent published. */
 export interface Doc {
   pageId: string;
   url: string;
-  /** Writes a paragraph: at the end, or in place of the one with its id. */
-  write: (id: string, text: string) => Promise<void>;
+  /** Writes a paragraph: at the end, or in place of the one with its id. A link is the whole paragraph. */
+  write: (id: string, said: Said) => Promise<void>;
   /** Every block: its kind, its text and, when it is deeper than others, how deep. */
   read: () => Promise<string[]>;
-  body: () => Promise<XmlFragment>;
+  body: () => Promise<Text>;
   threads: () => Promise<Thread[]>;
   /** A tab as an agent reads it, `main` without one, without the lines of ids. */
   markdown: (tab?: string) => Promise<string>;
@@ -42,22 +44,22 @@ const callerAt = async (deployment: Deployment): Promise<Call> => {
 
 const MAIN_TEXT = { collection: "body", id: "main" };
 
-const lineOf = (block: XmlElement): string => {
-  const [kind, depth] = [block.getAttribute("kind") ?? "paragraph", Number(block.getAttribute("depth") ?? 0)];
-  return `${kind}: ${wordsOf(block)}${depth === 0 ? "" : ` < ${depth}`}`;
+const lineOf = ({ attrs, textContent }: Node): string => {
+  const depth = Number(attrs.depth);
+  return `${String(attrs.kind)}: ${textContent}${depth === 0 ? "" : ` < ${String(depth)}`}`;
 };
 
 const docAt = (call: Call, { pageId, url }: Pick<Doc, "pageId" | "url">): Doc => {
-  const body = async (): Promise<XmlFragment> =>
+  const body = async (): Promise<Text> =>
     bodyOf((await call(TOOL_SCHEMAS.state_get.result, ["state_get", { pageId, scope: "page", ...MAIN_TEXT }])).state);
   return {
     pageId,
     url,
     body,
-    read: async () => (await body()).toArray().filter((block) => block instanceof XmlElement).map(lineOf),
-    write: async (id, text) => {
+    read: async () => blocksIn(await body()).map(lineOf),
+    write: async (id, said) => {
       const now = await body();
-      const update = updateBy(now, () => { writeIn(now, [id, text]); });
+      const update = updateBy(now, () => { writeIn(now, [id, said]); });
       await call(TOOL_SCHEMAS.state_commit.result, ["state_commit", { pageId, scope: "page", opId: randomUUID(), ops: [{ op: "merge", ...MAIN_TEXT, update }] }]);
     },
     threads: async () => (await call(TOOL_SCHEMAS.comments_list.result, ["comments_list", { pageId }])).threads,
@@ -85,7 +87,7 @@ const docAt = (call: Call, { pageId, url }: Pick<Doc, "pageId" | "url">): Doc =>
 /** Publishes documents as the agent of a deployment's user. */
 export interface Agent {
   /** Publishes a document with these paragraphs, by their ids. */
-  publish: (paragraphs?: Record<string, string>) => Promise<Doc>;
+  publish: (paragraphs?: Record<string, Said>) => Promise<Doc>;
 }
 
 export const agentOn = async (deployment: Deployment): Promise<Agent> => {

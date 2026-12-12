@@ -12,6 +12,7 @@ import { Identity } from '@agentpages/client';
 import { State } from '@agentpages/client';
 import { Timers } from '@agentpages/protocol';
 import { TypesPublishParams } from '@agentpages/protocol';
+import { ViewerAccess } from '@agentpages/protocol';
 import * as Y from 'yjs';
 
 // @public
@@ -25,6 +26,7 @@ export interface DocEditor extends Pick<DocSession, "close" | "flush"> {
 
 // @public
 export interface DocPorts {
+    access: ViewerAccess;
     // (undocumented)
     state: State;
     // (undocumented)
@@ -37,7 +39,7 @@ export interface DocSession {
     close(): void;
     flush(): void;
     hold(): Cancel;
-    watch(listen: (body: Y.XmlFragment | null, status: DocStatus) => void): Cancel;
+    watch(listen: (body: Y.Text | null, status: DocStatus) => void): Cancel;
 }
 
 // @public
@@ -56,6 +58,7 @@ export const docType: (html: string) => Omit<TypesPublishParams, "opId" | "baseV
 export interface EditorPorts extends DocPorts, Behavior {
     // (undocumented)
     files?: Files;
+    first: string;
     // (undocumented)
     identity?: Identity;
 }

@@ -244,7 +244,9 @@ export const RULES = {
   description: sized(0, STATED.descriptionTo),
   body: sized(0, STATED.bodyTo),
   cursor: stringRule({ accepts: isCursor, valid: fc.string(), extremes: [" ~", "\u001F", "\u007F", "\u00E9"] }),
+  quote: stringRule({ accepts: (text) => /\S/u.test(text), valid: fc.string().map((text) => `${text}a`), extremes: [" ", "\n\t", " a "] }),
   count: integerRule(0, MAX_COUNT),
+  side: integerRule(1, MAX_COUNT),
   limit: integerRule(STATED.limitFrom, STATED.limitTo),
 } satisfies Record<string, Rule>;
 

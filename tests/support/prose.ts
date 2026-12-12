@@ -108,12 +108,15 @@ export const anyDoc: fc.Arbitrary<Node> = fc
 /** Markdown of any sort. */
 export const anyMarkdown: fc.Arbitrary<string> = fc.array(fc.constantFrom(...WORDS, "\n\n", "\n- ", "\n  - ", "\n    ", "\n> ", "\n1. ", "[a](x)", "![a](b)", "[a]: b\n", "[^1]", "<br>", "\n| a |\n|-|\n", "<div>\n", ":::n\n"), { maxLength: 14 }).map((words) => words.join(""));
 
-const marksOf = (node: Node): string => node.marks.map(({ type, attrs }) => String(attrs.href ?? attrs.note ?? (attrs.color === undefined ? type.name : `${type.name}=${String(attrs.color)}`))).join(",");
+const marksOf = (node: Node): string => node.marks.map(({ type, attrs }) => String(attrs.href ?? (attrs.color === undefined ? type.name : `${type.name}=${String(attrs.color)}`))).join(",");
+
+/** What an atom names, and the marks of a part of a block. */
+const tagsOf = (node: Node): string[] => [...(node.isText ? [] : [String(node.attrs.note)]), ...(node.marks.length === 0 ? [] : [marksOf(node)])];
 
 /** The text of a block, with the marks of each part of it and a bar for a line break. */
 const spansOf = (node: Node): string =>
   node.children
-    .map((child) => `${child.textContent.replaceAll(ATOM_LETTER, "^")}${child.marks.length === 0 ? "" : `:${marksOf(child)}`}`)
+    .map((child) => `${child.textContent.replaceAll(ATOM_LETTER, "^")}${tagsOf(child).map((tag) => `:${tag}`).join("")}`)
     .join(" ")
     .replaceAll("\n", "|");
 

@@ -1,5 +1,5 @@
 import type { DocNames } from "@agentpages/protocol";
-import type { Mark } from "prosemirror-model";
+import type { Node } from "prosemirror-model";
 import { chipToken, TOKENS, tokenParts } from "./chips.js";
 
 /** A name between the brackets of a chip, which it cannot end. */
@@ -34,4 +34,4 @@ export const named = (text: string, names: DocNames): string =>
 const LABEL = /\[(?<label>[^\]]*)\]/u;
 
 /** What a chip shows under the names it points to now: a day, a name, or nothing once its name is gone. */
-export const labelOf = (chip: Mark, names: DocNames): string => LABEL.exec(named(chipToken(chip), names))?.groups?.label ?? "";
+export const labelOf = (chip: Node, names: DocNames): string => LABEL.exec(named(chipToken(chip), names))?.groups?.label ?? "";

@@ -2,8 +2,9 @@ import { proseModel } from "@agentpages/prose";
 import type { DocOp } from "@agentpages/protocol";
 import { describe, expect, test } from "vitest";
 import { seeded } from "./support/doc-company.ts";
+import { seedsOf } from "./support/play.ts";
 import { matching, NAMES } from "./support/prose.ts";
-import { type Kept, readText, save, worked, writtenAs } from "./support/prose-live.ts";
+import { byEditor, clientIn, doneBy, type Kept, markerOf, mergedInto, readText, save, worked, writtenAs } from "./support/prose-live.ts";
 
 type Random = () => number;
 
@@ -43,9 +44,10 @@ const opFor = (random: Random, { text, word }: { text: string; word: string }): 
 
 const fork = (document: Kept, session: string): Kept => ({ session, parts: [...document.parts] });
 
-const WORD = /\b[a-z]+\d+z?\b/gu;
+const WORD = /[a-z]\d+z?/gu;
 
-const wordsIn = (text: string): string[] => text.match(WORD) ?? [];
+/** The words of a document, and none of the ids and hashes it is read with. */
+const wordsIn = (text: string): string[] => text.replaceAll(/^@.*$/gmu, "").match(WORD) ?? [];
 
 /** A person makes some edits in their copy, and returns what they sent. */
 const editsOf = (random: Random, { copy, name }: { copy: Kept; name: string }): Uint8Array[] => {
@@ -59,12 +61,12 @@ const editsOf = (random: Random, { copy, name }: { copy: Kept; name: string }): 
   return sent;
 };
 
-/** Two people edit one table at once. What is lost: a word that each kept, or that one of them wrote and kept. */
+/** Two people edit one table at once, each in an editor of their own. What is lost: a word that each kept, or that one of them wrote and kept. */
 const run = (seed: number): { lost: string[]; doubled: string[]; text: string } => {
   const random = seeded(seed);
   const store = writtenAs(START);
   const people = ["p", "q"].map((name) => ({ name, copy: fork(store, `${name}-${String(seed)}`) }));
-  const sent = people.map((person) => editsOf(random, person));
+  const sent = people.map((person, at) => editsOf(random, person).map((update) => byEditor(update, [clientIn(person.copy, store), at + 1])));
   const [first = new Set<string>(), second = new Set<string>()] = people.map(({ copy }) => new Set(wordsIn(readText(copy))));
   for (const update of sent.flat()) save(store, worked(proseModel.merge(store, update)));
   const text = readText(store);
@@ -77,7 +79,7 @@ const widthsOf = (text: string): Set<number> =>
   new Set(text.split("\n").filter((line) => line.startsWith("|")).map((line) => line.replaceAll(String.raw`\|`, "").split("|").length));
 
 describe("tables that two people change at once", () => {
-  const runs = Array.from({ length: 400 }, (_, seed) => ({ seed, ...run(seed) }));
+  const runs = seedsOf(Array.from({ length: 400 }, (_, seed) => seed)).map((seed) => Object.assign(run(seed), { seed }));
 
   test("[DOC-56] [PROSE-25] lose no word", () => {
     expect(runs.filter(({ lost }) => lost.length > 0)).toStrictEqual([]);
@@ -92,11 +94,17 @@ const line = (count: number, word: string): string => `| ${Array.from({ length: 
 
 const idOf = (document: Kept): string => shapeOf(readText(document)).id;
 
+/** What a person sends from an editor of their own, who does something to their copy of a document. */
+const editedBy = (store: Kept, { client, op }: { client: number; op: DocOp }): Uint8Array[] => {
+  const copy = fork(store, `person-${String(client)}`);
+  const sent = save(copy, worked(proseModel.edit(copy, { ops: [op], names: NAMES })).change);
+  return sent.map((update) => byEditor(update, [clientIn(copy, store), client]));
+};
+
 /** Two people edit their copies of one document, and the Store merges what both did. */
 const both = (first: DocOp, second: DocOp): string => {
   const store = writtenAs(START);
-  const copies = ["p", "q"].map((name) => fork(store, name));
-  const sent = copies.flatMap((copy, at) => save(copy, worked(proseModel.edit(copy, { ops: [at === 0 ? first : second], names: NAMES })).change));
+  const sent = [first, second].flatMap((op, at) => editedBy(store, { client: at + 1, op }));
   for (const update of sent) save(store, worked(proseModel.merge(store, update)));
   return readText(store).split("\n").slice(2).join("\n");
 };
@@ -129,7 +137,7 @@ describe("what the Store makes of tables that two people changed", () => {
     const id = table();
     expect(both({ op: "delete", target: { blocks: [id], row: 1 }, force: true }, { op: "delete", target: { blocks: [id], row: 2 }, force: true })).toContain("| c1 |");
     const two = writtenAs("| a |\n|---|\n| b |");
-    const sent = ["p", "q"].map((name) => fork(two, name)).flatMap((copy, at) => save(copy, worked(proseModel.edit(copy, { ops: [{ op: "delete", target: { blocks: [idOf(two)], row: at + 1 }, force: true }], names: NAMES })).change));
+    const sent = [1, 2].flatMap((row) => editedBy(two, { client: row, op: { op: "delete", target: { blocks: [idOf(two)], row }, force: true } }));
     for (const update of sent) save(two, worked(proseModel.merge(two, update)));
     expect(readText(two)).not.toContain("|");
   });
@@ -137,14 +145,50 @@ describe("what the Store makes of tables that two people changed", () => {
   test("[PROSE-25] a merge that would leave a table of more than 10,000 cells is refused", () => {
     const store = writtenAs(`${line(60, "c")}\n|${"---|".repeat(60)}`);
     const id = idOf(store);
-    const editedIn = (session: string, op: DocOp): Uint8Array[] => {
-      const copy = fork(store, session);
-      return save(copy, worked(proseModel.edit(copy, { ops: [op], names: NAMES })).change);
-    };
-    const columns = editedIn("p", { op: "insert", at: { blocks: [id], col: 60 }, side: "after", content: { markdown: line(60, "n") } });
-    const rows = editedIn("q", { op: "insert", at: { blocks: [id], row: 1 }, side: "after", content: { markdown: Array.from({ length: 99 }, () => "| r |").join("\n") } });
+    const columns = editedBy(store, { client: 1, op: { op: "insert", at: { blocks: [id], col: 60 }, side: "after", content: { markdown: line(60, "n") } } });
+    const rows = editedBy(store, { client: 2, op: { op: "insert", at: { blocks: [id], row: 1 }, side: "after", content: { markdown: Array.from({ length: 99 }, () => "| r |").join("\n") } } });
     for (const update of columns) save(store, worked(proseModel.merge(store, update)));
 
-    expect(rows.map((update) => proseModel.merge(store, update))).toStrictEqual([{ ok: false, refusal: { error: "InvalidParams", message: matching(/at most 10000 cells/u) } }]);
+    expect(rows.map((update) => proseModel.merge(store, update))).toStrictEqual([{ ok: false, refusal: { error: "InvalidParams", message: matching(/more than 10000 cells/u) } }]);
+  });
+});
+
+/** What a document reads as once an editor put markers at its end. */
+const withMarkers = (...markers: Record<string, unknown>[]): string => {
+  const store = writtenAs("before");
+  mergedInto(store, doneBy(store, (text) => {
+    for (const marker of markers) text.insertEmbed(text.length, markerOf(marker));
+  }));
+  return readText(store).split("\n").filter((shown) => !shown.startsWith("@")).join("\n");
+};
+
+const [TABLE, END] = [{ type: "table", id: "t1" }, { type: "end" }];
+
+const row = (id: string): Record<string, unknown> => ({ type: "row", id });
+
+const cell = (column: string): Record<string, unknown> => ({ type: "cell", column });
+
+const bullet = (id: string): Record<string, unknown> => ({ type: "textblock", id, kind: "bullet" });
+
+describe("markers of tables, which editors write in any order", () => {
+  test("[PROSE-27] a table is the markers of its parts, each before what it holds, up to its end", () => {
+    expect(withMarkers(TABLE, row("r1"), cell("c1"), bullet("b1"), cell("c2"), row("r2"), cell("c1"), END)).toBe("before\n| -  |  |\n|---|---|\n|  |  |");
+  });
+
+  test.each<[string, Record<string, unknown>[]]>([
+    ["a table without an end", [TABLE, row("r1"), cell("c1")]],
+    ["an end without a table", [END]],
+    ["a row and a cell of no table", [row("r1"), cell("c1")]],
+    ["a table without cells", [TABLE, row("r1"), END]],
+  ])("[PROSE-25] %s is taken away", (_, markers) => {
+    expect(withMarkers(...markers)).toBe("before");
+  });
+
+  test("[PROSE-27] what is before the first row and cell of a table goes into the first cell", () => {
+    expect(withMarkers(TABLE, bullet("b1"), row("r1"), bullet("b2"), cell("c1"), bullet("b3"), END)).toBe("before\n| - <br>- <br>-  |\n|---|");
+  });
+
+  test("[PROSE-25] two cells of one column in a row are one, and one whose column is empty gets a column", () => {
+    expect(withMarkers(TABLE, row("r1"), cell("c1"), bullet("b1"), cell("c1"), bullet("b2"), cell(""), END)).toBe("before\n| - <br>-  |  |\n|---|---|");
   });
 });

@@ -1,4 +1,5 @@
 import { type Attrs, Fragment, type Node, type Schema } from "prosemirror-model";
+import { most } from "../numbers.js";
 import { type Block, blocksIn, isBlank, isTable, withAttrs } from "../places.js";
 
 /** A row and a column, from 0. */
@@ -74,7 +75,7 @@ export const gridOf = (table: Node): Grid => {
       slots.push(slot);
     });
   });
-  return { schema: table.type.schema, rows: table.children, width: Math.max(0, ...slots.map(({ col, colspan }) => col + colspan)), slots };
+  return { schema: table.type.schema, rows: table.children, width: most([0, ...slots.map(({ col, colspan }) => col + colspan)]), slots };
 };
 
 export const slotAt = ({ slots }: Grid, place: GridPlace): Slot | undefined => slots.find((slot) => covers(slot, place));

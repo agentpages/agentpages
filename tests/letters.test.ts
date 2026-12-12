@@ -5,12 +5,13 @@ import { bytesOf, linesIn } from "./support/texts.ts";
 
 const documentOf = (...parts: string[][]): LiveDocument => ({ session: "s", parts: parts.map((lines) => bytesOf(...lines)) });
 
-/** A change with its bytes as lines. */
-const told = (change: LiveChange | null): unknown => change && { ...change, update: linesIn(change.update), state: linesIn(change.state) };
+/** A change with its bytes as lines, and the state of the document after it. */
+const told = (document: LiveDocument, change: LiveChange | null): unknown =>
+  change && { ...change, update: linesIn(change.update), state: linesIn(lettersModel.state({ ...document, parts: [...document.parts, change.update] })) };
 
 const merging = (document: LiveDocument, ...lines: string[]): unknown => {
   const verdict = lettersModel.merge(document, bytesOf(...lines));
-  return verdict.ok ? told(verdict.value) : verdict.refusal;
+  return verdict.ok ? told(document, verdict.value) : verdict.refusal;
 };
 
 test("[PKG-9] a merge brings letters in the order of their ids, and what it repairs", () => {
@@ -37,7 +38,7 @@ test("[PKG-9] an update that holds no letters, or builds on one that is not ther
 test("[PKG-9] a restore removes what came since and brings back what was lost under new ids", () => {
   const now = documentOf(["a=h", "b=i", "c=("], ["a=", "d=x", "e="]);
 
-  expect(told(lettersModel.restore(now, [bytesOf("a=h"), bytesOf("c=(")]))).toStrictEqual({
+  expect(told(now, lettersModel.restore(now, [bytesOf("a=h"), bytesOf("c=(")]))).toStrictEqual({
     update: ["a.5=h", "b=", "d="],
     state: ["a.5=h", "a=", "b=", "c=(", "d=", "e="],
     notices: [],
@@ -47,7 +48,7 @@ test("[PKG-9] a restore removes what came since and brings back what was lost un
 
 const editing = (document: LiveDocument, text: unknown): unknown => {
   const verdict = lettersModel.edit(document, text);
-  return verdict.ok ? { change: told(verdict.value.change), answer: verdict.value.answer } : verdict.refusal;
+  return verdict.ok ? { change: told(document, verdict.value.change), answer: verdict.value.answer } : verdict.refusal;
 };
 
 test("[PKG-9] an agent's edit adds a text under the session, unless the text is closed", () => {

@@ -4,7 +4,7 @@ import { type Block, blocksOf, depthOf, idOf, isKind, isTable, numberOf, withAtt
 import { schema } from "../model/schema.js";
 import { cut } from "../model/text.js";
 import { textWithChips } from "../markdown/chips.js";
-import { printMarkdown } from "../markdown/print.js";
+import { printMarkdown } from "../markdown/quick.js";
 import { tableLooks, tableStart } from "./tables.js";
 
 const SHORT = 48;

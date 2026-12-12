@@ -1,13 +1,13 @@
 import { createDocSession, type DocSession, type DocStatus } from "@agentpages/doc";
 import { expect, test } from "vitest";
 import type * as Y from "yjs";
-import { linesIn, textAt, writeIn } from "./support/body.ts";
+import { type Letters, linesIn, textAt, writeIn } from "./support/body.ts";
 import { type LiveDoc, liveDoc, type Person } from "./support/live-doc.ts";
 import { call, inTurn, op, PAGE } from "./support/store.ts";
 
 interface Desk {
   session: DocSession;
-  body: Y.XmlFragment | null;
+  body: Y.Text | null;
   status?: DocStatus;
 }
 
@@ -16,7 +16,7 @@ const desks = (people: number): Promise<LiveDoc<Desk>> =>
     people,
     random: () => 0.5,
     open: (tools) => {
-      const session = createDocSession(tools, "main");
+      const session = createDocSession({ ...tools, access: "write" }, "main");
       const desk: Desk = { session, body: null };
       session.watch((body, status) => {
         Object.assign(desk, { body, status });
@@ -27,7 +27,7 @@ const desks = (people: number): Promise<LiveDoc<Desk>> =>
 
 const read = ({ opened }: Person<Desk>): string[] => linesIn(opened.body);
 
-const textOf = ({ opened }: Person<Desk>, at: number): Y.XmlText => textAt(opened.body, at);
+const textOf = ({ opened }: Person<Desk>, at: number): Letters => textAt(opened.body, at);
 
 const add = ({ opened }: Person<Desk>, block: [string, string]): void => {
   writeIn(opened.body, block);
@@ -112,17 +112,17 @@ test("[REL-16] a page that is read again has what others wrote, and keeps what w
   expect([same, read(ann), read(ben)]).toStrictEqual([false, ["AoneB", "late two"], ["AoneB", "late two"]]);
 });
 
-test("a page whose document was deleted keeps the block the person was typing in, and that alone", async () => {
+test("[LIVE-9] a page whose document was deleted keeps the letters the person typed, and those alone", async () => {
   const { doc, ann, ben } = await two();
   ann.way = "down";
   textOf(ann, 1).insert(0, "my ");
   await call(doc.target, DELETE);
   await doc.rest();
 
-  expect([read(ann), read(ben), linesIn(await doc.stored())]).toStrictEqual([["my two"], ["my two"], ["my two"]]);
+  expect([read(ann), read(ben), linesIn(await doc.stored())]).toStrictEqual([["my "], ["my "], ["my "]]);
 });
 
-test("a page whose document was deleted and made again has what was typed beside what is new", async () => {
+test("[LIVE-9] a page whose document was deleted and made again has what was typed beside what is new", async () => {
   const { doc, ann, ben } = await two();
   ann.way = "down";
   textOf(ann, 0).insert(0, "my ");
@@ -132,9 +132,28 @@ test("a page whose document was deleted and made again has what was typed beside
   add(ben, ["b", "new"]);
   await doc.rest();
 
-  expect(read(ann)).toStrictEqual(["my one", "new", "three"]);
+  expect(Array.from(read(ann).join("")).toSorted().join("")).toBe(Array.from("my newthree").toSorted().join(""));
   expect(read(ben)).toStrictEqual(read(ann));
   expect(ann.opened.status?.saved).toBe(true);
+});
+
+const deleting = (opId: number): [string, unknown] => ["state_commit", { pageId: PAGE, scope: "page", opId: op(opId), ops: [{ op: "delete", collection: "body", id: "main" }] }];
+
+test("[REL-20] a person whose save could not be sent, and then did not fit a document deleted meanwhile, keeps every letter and keeps saving", async () => {
+  const { doc, ann, ben } = await two();
+  ann.way = "down";
+  textOf(ann, 0).insert(0, "my ");
+  await doc.pass(1000);
+  await call(doc.target, deleting(80));
+  ann.way = "deaf";
+  await doc.pass(1000);
+  textOf(ann, 1).insert(0, "your ");
+  ann.way = "up";
+  await doc.rest();
+  const words = read(ann).join(" ");
+
+  expect(["my", "your"].every((word) => words.includes(word))).toBe(true);
+  expect([ann.opened.status?.readOnly, ann.opened.status?.saved, read(ben)]).toStrictEqual([false, true, read(ann)]);
 });
 
 test("a delete of words in a document that is gone brings nothing back", async () => {

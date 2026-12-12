@@ -12,8 +12,8 @@ import { tables } from "./tables/editing.js";
 /** What an editor does with what is outside it. */
 export interface Behavior {
   random: () => number;
-  /** Opens a link out of the document, where the host can. */
-  openLink?: (url: string) => void;
+  /** Opens a link out of the document that the person clicked. */
+  openLink: (url: string) => void;
 }
 
 /** What an editor does, and what its chips point to. */

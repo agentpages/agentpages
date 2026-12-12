@@ -1,7 +1,7 @@
-import { ySyncPluginKey } from "@tiptap/y-tiptap";
 import { type EditorState, Plugin, PluginKey, type Transaction } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { commandOf } from "../keys/edits.js";
+import { isOwn } from "../live/binding.js";
 import { isCode } from "../schema/blocks.js";
 import type { ChipSetup } from "../chips/chips.js";
 import { chipChoices } from "../chips/insert.js";
@@ -34,8 +34,6 @@ const typedIn = ({ selection: { empty, $from } }: EditorState): { from: number; 
   const [match, words] = TYPED.exec(parent.textContent.slice(0, parentOffset)) ?? [];
   return match === undefined || words === undefined ? undefined : { from: pos - words.length - 1, words };
 };
-
-const isOwn = (transaction: Transaction): boolean => transaction.docChanged && transaction.getMeta(ySyncPluginKey) === undefined;
 
 /** What a key asked of the menu. */
 const askedIn = (transaction: Transaction): Partial<Slash> | undefined => {

@@ -25,7 +25,7 @@ export interface Stamp {
 
 /** What the change of a live document carries beside the document. */
 const broughtBy = (edition: Edition | undefined): Pick<Change, "update" | "notices"> => {
-  if (edition === undefined || edition.deleted) return {};
+  if (edition === undefined || edition.change === null) return {};
   const { update, notices } = edition.change;
   return { update: toBase64(update), ...(notices.length > 0 && { notices }) };
 };

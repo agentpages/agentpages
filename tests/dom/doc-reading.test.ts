@@ -1,8 +1,6 @@
 import { expect, test } from "vitest";
-import * as Y from "yjs";
-import { textAt, textIn } from "../support/body.ts";
-import { answered, box, editing, idsIn, mounted, others, page, refused, reset, savedIn, told, type } from "../support/doc-editor.ts";
-import { write } from "../support/written.ts";
+import { textAt } from "../support/body.ts";
+import { answered, box, editing, mounted, others, page, refused, reset, savedIn, told, type } from "../support/doc-editor.ts";
 
 test("[REL-21] a person is told that a page loads only when it takes long", () => {
   const editor = mounted();
@@ -58,35 +56,6 @@ test("[REL-16] a page that is read again keeps what was typed, and the caret", a
 
   expect([page(editor), box(editor) === document.activeElement]).toStrictEqual([["atheirs", "b1|c"], true]);
   expect(savedIn(editor)).toBe("atheirs\nb1c");
-});
-
-test("[LIVE-14] a page that others deleted keeps the block the person typed in, and that alone", async () => {
-  const editor = editing(["a", "# b|", "c"]);
-  await type(editor, "1");
-  editor.follower().reset(null);
-  const { sent } = editor;
-  editor.flush();
-  const stored = new Y.Doc();
-  sent.slice(-1).forEach(({ update }) => { Y.applyUpdate(stored, update); });
-
-  expect(page(editor)).toStrictEqual(["# b1|"]);
-  expect(textIn(stored).length).toBe(1);
-});
-
-test("[REL-20] a block that the Store cannot merge is put next to the one it was", async () => {
-  const editor = editing(["a", "b|", "c"]);
-  await type(editor, "1");
-  await refused(editor, "InvalidParams");
-  const asked = editor.asked();
-  const rebuilt = new Y.Doc();
-  write(textIn(rebuilt), ["a", "B"]);
-  editor.follower().reset(Y.encodeStateAsUpdate(rebuilt));
-  editor.flush();
-  await answered(editor);
-
-  expect([asked, page(editor)]).toStrictEqual([2, ["a", "B|", "b1"]]);
-  expect(idsIn(editor)).toStrictEqual(["b1", "b2", "null"]);
-  expect(editor.sent.length).toBe(2);
 });
 
 test("[REL-16] a save that fails again after the page was read again makes it read only", async () => {

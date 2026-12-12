@@ -1,7 +1,7 @@
-import type { Kind } from "@agentpages/prose";
+import { isKind, type Kind } from "@agentpages/prose";
 import type { Attrs, Node } from "prosemirror-model";
 import type { EditorState } from "prosemirror-state";
-import { isKind, type Placed, reshape, selectedBlocks, shape } from "../schema/blocks.js";
+import { type Placed, reshape, selectedBlocks, shape } from "../schema/blocks.js";
 import { flip } from "../structure/toggles.js";
 import type { Edit } from "./edits.js";
 
@@ -13,7 +13,7 @@ const selectedTexts = (state: EditorState): Placed[] => selectedBlocks(state).fi
 export const become =
   (kind: Kind, attrs: Attrs = {}): Edit =>
   (state) =>
-    selectedTexts(state).reduce((edit, { pos }) => reshape(edit, { pos, attrs: shape(kind, attrs) }), state.tr);
+    selectedTexts(state).reduce((edit, block) => reshape(edit, { ...block, attrs: shape(kind, attrs) }), state.tr);
 
 /** Makes the selected blocks of a kind, or paragraphs when all of them are. */
 export const toggleKind =

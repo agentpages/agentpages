@@ -15,7 +15,7 @@ const NAMES: Record<string, string> = { sans: "Sans", serif: "Serif", rounded: "
 /** How a document looks, and the menu that changes it. */
 export interface Look {
   /** Shows how a document looks from now on. */
-  show: (body: Y.XmlFragment, editable: boolean) => void;
+  show: (body: Y.Text, editable: boolean) => void;
   close: () => void;
 }
 

@@ -1,13 +1,13 @@
 import type { DocNames } from "@agentpages/protocol";
-import type { Attrs, Mark, Node } from "prosemirror-model";
+import type { Attrs, Node } from "prosemirror-model";
 import type { Transform } from "prosemirror-transform";
-import { chipsIn, withoutAtoms } from "../model/places.js";
+import { chipsIn } from "../model/chips.js";
 import { schema } from "../model/schema.js";
 
 /** What a chip that was written points to: the same, other ids for the names it has, or nothing that exists. */
 type Settled = Attrs | string;
 
-const keyOf = ({ type, attrs }: Mark): string => JSON.stringify([type.name, attrs]);
+const keyOf = ({ type, attrs }: Node): string => JSON.stringify([type.name, attrs]);
 
 const isNamed = (name: string, wanted: string): boolean => name.trim().toLowerCase() === wanted.trim().toLowerCase();
 
@@ -36,12 +36,12 @@ const tabSettled = ({ tab }: Attrs, { tabs }: DocNames): Settled => {
 
 const SETTLERS: Record<string, (attrs: Attrs, names: DocNames) => Settled> = { mention: mentionSettled, pick: pickSettled, tab: tabSettled };
 
-const settledOf = ({ type, attrs }: Mark, names: DocNames): Settled => SETTLERS[type.name]?.(attrs, names) ?? attrs;
+const settledOf = ({ type, attrs }: Node, names: DocNames): Settled => SETTLERS[type.name]?.(attrs, names) ?? attrs;
 
 /** The Markdown of a chip that points to nothing, which stays as text. */
-const textOf = ({ type, attrs }: Mark): string => {
-  if (type === schema.marks.pick) return `:pick[${String(attrs.option)}]{enum=${String(attrs.enum)}}`;
-  return type === schema.marks.mention ? `:mention[]{id=${String(attrs.id)}}` : `:tab[${String(attrs.tab)}]`;
+const textOf = ({ type, attrs }: Node): string => {
+  if (type === schema.nodes.pick) return `:pick[${String(attrs.option)}]{enum=${String(attrs.enum)}}`;
+  return type === schema.nodes.mention ? `:mention[]{id=${String(attrs.id)}}` : `:tab[${String(attrs.tab)}]`;
 };
 
 /**
@@ -49,17 +49,17 @@ const textOf = ({ type, attrs }: Mark): string => {
  * was there before stays as it is, even when what it names is gone.
  */
 export const chipsSettled = (edit: Transform, { was, names }: { was: Node; names: DocNames }): string[] => {
-  const known = new Set(chipsIn(was).map(({ mark }) => keyOf(mark)));
+  const known = new Set(chipsIn(was).map(({ node }) => keyOf(node)));
   return chipsIn(edit.doc)
-    .filter(({ mark }) => !known.has(keyOf(mark)))
+    .filter(({ node }) => !known.has(keyOf(node)))
     .toReversed()
-    .flatMap(({ mark, marks, from }) => {
-      const settled = settledOf(mark, names);
+    .flatMap(({ node, from }) => {
+      const settled = settledOf(node, names);
       if (typeof settled === "string") {
-        edit.replaceWith(from, from + 1, schema.text(textOf(mark), withoutAtoms(marks)));
-        return [`${settled}, so ${textOf(mark)} is plain text.`];
+        edit.replaceWith(from, from + 1, schema.text(textOf(node), node.marks));
+        return [`${settled}, so ${textOf(node)} is plain text.`];
       }
-      edit.addMark(from, from + 1, mark.type.create(settled));
+      edit.setNodeMarkup(from, null, settled, node.marks);
       return [];
     });
 };

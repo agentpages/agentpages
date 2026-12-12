@@ -11,6 +11,7 @@ export const createShell = (ports: ShellPorts): Shell => {
     reach: (reached) => {
       if (model.state.reached !== reached) model.change({ reached });
     },
+    dismissLink: model.links.dismissLink,
     toggleComments,
     write,
     send,

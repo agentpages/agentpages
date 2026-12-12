@@ -1,7 +1,6 @@
-import { ATOM_LETTER, freshId } from "@agentpages/prose";
+import { freshId } from "@agentpages/prose";
 import { type DocEnum, ENUMS, MAIN } from "@agentpages/protocol";
-import type { Mark } from "prosemirror-model";
-import type { EditorState } from "prosemirror-state";
+import type { Node } from "prosemirror-model";
 import type { Edit } from "../keys/edits.js";
 import type { EditChoice } from "../menus/choices.js";
 import { schema } from "../schema/schema.js";
@@ -17,11 +16,11 @@ const today = (): string => {
 
 /** Puts a chip at the caret, and opens its menu. */
 const insertChip =
-  (markOf: (state: EditorState) => Mark | undefined): Edit =>
+  (chipOf: () => Node | undefined): Edit =>
   (state) => {
-    const mark = markOf(state);
+    const chip = chipOf();
     const { from, $from } = state.selection;
-    return mark === undefined || !$from.parent.isTextblock ? undefined : openChip(state.tr.replaceSelectionWith(schema.text(ATOM_LETTER, [mark]), false), from);
+    return chip === undefined || !$from.parent.isTextblock ? undefined : openChip(state.tr.replaceSelectionWith(chip), from);
   };
 
 /** The first list of choices, or a new one of the usual choices. */
@@ -35,16 +34,16 @@ const listFor = ({ shelf, random }: ChipSetup): DocEnum => {
 };
 
 /** A mention of whoever reads, or of the first person who opened the document. */
-const mentionOf = ({ shelf }: ChipSetup): Mark | undefined => {
+const mentionOf = ({ shelf }: ChipSetup): Node | undefined => {
   const { viewer, people } = shelf.names();
   const id = viewer?.id ?? people[0]?.id;
-  return id === undefined ? undefined : schema.mark("mention", { id });
+  return id === undefined ? undefined : schema.nodes.mention.create({ id });
 };
 
 /** The chips that the slash menu inserts. */
 export const chipChoices = (setup: ChipSetup): EditChoice[] => [
-  { label: "Date", sign: "▦", words: "day today calendar", edit: insertChip(() => schema.mark("date", { day: today() })) },
+  { label: "Date", sign: "▦", words: "day today calendar", edit: insertChip(() => schema.nodes.date.create({ day: today() })) },
   { label: "Mention", sign: "@", words: "person people someone", edit: insertChip(() => mentionOf(setup)) },
-  { label: "Dropdown", sign: "▾", words: "choice status select pick", edit: insertChip(() => schema.mark("pick", { enum: listFor(setup).id, option: "" })) },
-  { label: "Link to tab", icon: "link", words: "tab page", edit: insertChip(() => schema.mark("tab", { tab: setup.shelf.names().tabs[0]?.id ?? MAIN })) },
+  { label: "Dropdown", sign: "▾", words: "choice status select pick", edit: insertChip(() => schema.nodes.pick.create({ enum: listFor(setup).id, option: "" })) },
+  { label: "Link to tab", icon: "link", words: "tab page", edit: insertChip(() => schema.nodes.tab.create({ tab: setup.shelf.names().tabs[0]?.id ?? MAIN })) },
 ];

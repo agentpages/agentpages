@@ -7,4 +7,5 @@ export type * from "./ports/ids.js";
 export * from "./ports/limiter.js";
 export type * from "./ports/logger.js";
 export type * from "./ports/ports.js";
+export type * from "./ports/renderer.js";
 export * from "./schema/ajv.js";

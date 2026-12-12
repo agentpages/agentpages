@@ -1,8 +1,9 @@
 import type { DocNames } from "@agentpages/protocol";
-import type { Mark, Node } from "prosemirror-model";
+import type { Node } from "prosemirror-model";
 import type { Transform } from "prosemirror-transform";
+import { most } from "../model/numbers.js";
 import { type Block, blocksOf, endOf, idOf, isFootnote, isKind, wholeOf } from "../model/places.js";
-import { type MarkName, schema } from "../model/schema.js";
+import { schema } from "../model/schema.js";
 import { cut } from "../model/text.js";
 import { chipsSettled } from "./chips.js";
 
@@ -10,24 +11,22 @@ import { chipsSettled } from "./chips.js";
 interface Reference {
   /** The id, or what stands for it. */
   to: string;
-  mark: Mark;
   from: number;
   end: number;
 }
 
-const referencesIn = (doc: Node, { name, idIn }: { name: MarkName; idIn: (mark: Mark) => string | undefined }): Reference[] => {
+const referencesIn = (doc: Node, idIn: (node: Node) => string | undefined): Reference[] => {
   const all: Reference[] = [];
   doc.descendants((node, pos) => {
-    const mark = schema.marks[name].isInSet(node.marks);
-    const to = mark === undefined ? undefined : idIn(mark);
-    if (mark !== undefined && to !== undefined) all.push({ to, mark, from: pos, end: pos + node.nodeSize });
+    const to = idIn(node);
+    if (to !== undefined) all.push({ to, from: pos, end: pos + node.nodeSize });
   });
   return all;
 };
 
-const numbersIn = (doc: Node): Reference[] => referencesIn(doc, { name: "footnote", idIn: ({ attrs }) => String(attrs.note) });
+const numbersIn = (doc: Node): Reference[] => referencesIn(doc, ({ type, attrs }) => (type === schema.nodes.footnote ? String(attrs.note) : undefined));
 
-const jumpsIn = (doc: Node): Reference[] => referencesIn(doc, { name: "link", idIn: ({ attrs }) => /^#(.+)/u.exec(String(attrs.href))?.[1] });
+const jumpsIn = (doc: Node): Reference[] => referencesIn(doc, ({ marks }) => /^#(.+)/u.exec(String(schema.marks.link.isInSet(marks)?.attrs.href))?.[1]);
 
 const notesIn = (doc: Node): Block[] => blocksOf(doc).filter(({ node }) => isFootnote(node));
 
@@ -43,9 +42,9 @@ const headingWith = (doc: Node, slug: string): Block | undefined =>
 const jumpsSettled = (edit: Transform, was: Node): string[] => {
   const known = new Set(jumpsIn(was).map(({ to }) => to));
   const ids = idsOf(blocksOf(edit.doc));
-  return jumpsIn(edit.doc).flatMap(({ to, mark, from, end }) => {
+  return jumpsIn(edit.doc).flatMap(({ to, from, end }) => {
     const heading = ids.has(to) ? undefined : headingWith(edit.doc, to);
-    if (heading !== undefined) edit.addMark(from, end, mark.type.create({ href: `#${idOf(heading.node)}` }));
+    if (heading !== undefined) edit.addMark(from, end, schema.marks.link.create({ href: `#${idOf(heading.node)}` }));
     return ids.has(to) || heading !== undefined || known.has(to) ? [] : [`No heading is #${to}, so that link leads nowhere. Link to # and the id of a block.`];
   });
 };
@@ -73,7 +72,7 @@ const notesSettled = (edit: Transform, was: Node): string[] => {
     .toReversed()
     .map((note) => {
       const whole = wholeOf(blocksOf(edit.doc), note);
-      edit.delete(note.pos, Math.max(...whole.map(endOf)));
+      edit.delete(note.pos, most(whole.map(endOf)));
       return `Footnote "${cut(note.node.textContent, 40)}" went with its number.`;
     });
 };
