@@ -39,19 +39,16 @@ interface Held {
   latch: Latch;
 }
 
-/** Calls `run` once `signal` is aborted, also when it was before, until cancelled. */
-const onAbort = (signal: AbortSignal | undefined, run: () => void): Cancel => {
+/** Calls `run` once `signal` is aborted, also when it was before. The signal is that of one request, and goes with it. */
+const onAbort = (signal: AbortSignal | undefined, run: () => void): void => {
   signal?.addEventListener("abort", run);
   if (signal?.aborted === true) run();
-  return () => {
-    signal?.removeEventListener("abort", run);
-  };
 };
 
 export const createHolds = ({ wake, timers }: HoldPorts, { perPage, total }: HoldLimits): Holds => {
   const holds = new Set<Held>();
-  const state = { isReleased: false };
-  const hasRoom = (key: Key): boolean => !state.isReleased && holds.size < total && [...holds].filter((held) => held.key === key).length < perPage;
+  const released = new AbortController();
+  const hasRoom = (key: Key): boolean => !released.signal.aborted && holds.size < total && [...holds].filter((held) => held.key === key).length < perPage;
   const watch = (key: Key, { stir, finish }: Latch): Promise<Cancel> =>
     wake.watch(key, stir).catch((): Cancel => {
       finish();
@@ -63,7 +60,8 @@ export const createHolds = ({ wake, timers }: HoldPorts, { perPage, total }: Hol
       const held = { key, latch };
       if (hasRoom(key)) holds.add(held);
       else latch.finish();
-      const ending = [await watch(key, latch), timers.after(waitMs, latch.finish), onAbort(signal, latch.finish), () => holds.delete(held)];
+      onAbort(signal, latch.finish);
+      const ending = [await watch(key, latch), timers.after(waitMs, latch.finish), () => holds.delete(held)];
       return {
         isOver: latch.isOver,
         next: latch.next,
@@ -75,7 +73,7 @@ export const createHolds = ({ wake, timers }: HoldPorts, { perPage, total }: Hol
       };
     },
     release: () => {
-      state.isReleased = true;
+      released.abort();
       holds.forEach(({ latch }) => {
         latch.finish();
       });

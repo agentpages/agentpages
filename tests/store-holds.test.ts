@@ -108,6 +108,18 @@ test.each([
   expect(errorOf(await answer)).toBe(error);
 });
 
+test("[HOST-14] a Store reads the page again once it holds a request, and no more until the page changes", async () => {
+  const { target, url } = await sharedPage();
+  const before = headsIn(await askHeads(target, { url }).answer);
+  const reads: string[] = [];
+  target.plan((point) => reads.push(point));
+  const { isAnswered } = askHeads(target, { url, after: before, waitMs: LONGEST });
+  target.driver.advance(LONGEST - 1);
+
+  expect(await isAnswered()).toBe(false);
+  expect(reads.filter((point) => point === "getMany")).toHaveLength(2);
+});
+
 /** A Wake that no one hears. */
 const DEAF: Wake = { wake: () => Promise.resolve(), watch: () => Promise.resolve(() => {}) };
 
