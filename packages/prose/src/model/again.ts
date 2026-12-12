@@ -1,6 +1,7 @@
 import * as Y from "yjs";
-import { isWithin } from "./ranges.js";
 import { AGAIN } from "./names.js";
+import { isWithin } from "./ranges.js";
+import { entryWritten, type YjsWrite } from "./writing.js";
 
 /**
  * That the letters of the client `by` from the clock `copy` on, `length` of them, were written in place of those of
@@ -14,16 +15,13 @@ export interface Again {
   clock: number;
 }
 
-const KEY = /^(0|[1-9]\d*)\.(0|[1-9]\d*)$/u;
-const VALUE = /^([1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/u;
-
-const numbersIn = (pattern: RegExp, text: unknown): number[] => (typeof text === "string" ? (pattern.exec(text) ?? []).slice(1).map(Number) : []);
+/** A key and a value, with a space between. */
+const ENTRY = /^(0|[1-9]\d*)\.(0|[1-9]\d*) ([1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/u;
 
 /** What an entry says, or null for one that says nothing. */
-export const againIn = (key: unknown, value: unknown): Again | null => {
-  const [[by, copy], [length, client, clock]] = [numbersIn(KEY, key), numbersIn(VALUE, value)];
-  if (by === undefined || copy === undefined || length === undefined || client === undefined || clock === undefined) return null;
-  return { by, copy, length, client, clock };
+const againIn = (key: unknown, value: unknown): Again | null => {
+  const said = typeof value === "string" ? ENTRY.exec(`${String(key)} ${value}`) : null;
+  return said === null ? null : { by: Number(said[1]), copy: Number(said[2]), length: Number(said[3]), client: Number(said[4]), clock: Number(said[5]) };
 };
 
 /** The Yjs document that a text is in. */
@@ -34,6 +32,9 @@ export const yjsOf = ({ doc }: Y.Text): Y.Doc => {
 
 /** The letters of a document that are written again of others. */
 export const againOf = (yjs: Y.Doc): Y.Map<unknown> => yjs.getMap(AGAIN);
+
+/** What an item says, when it is an entry of that map: null for nothing. */
+export const saidBy = (yjs: Y.Doc, { parent, parentSub }: Y.Item): (Again | null)[] => (parent === againOf(yjs) ? [againIn(parentSub, againOf(yjs).get(String(parentSub)))] : []);
 
 /** Every entry of a document. */
 export const entriesIn = (yjs: Y.Doc): Again[] => [...againOf(yjs).entries()].flatMap(([key, value]) => againIn(key, value) ?? []);
@@ -49,21 +50,6 @@ export const itemOf = (yjs: Y.Doc, id: Y.ID): Y.Item | null => {
 };
 
 export const idsOf = ({ id, length }: Y.Item): Y.ID[] => Array.from({ length }, (_, offset) => Y.createID(id.client, id.clock + offset));
-
-/** The ids of so many letters of a text from a place on, all of one block. */
-export const idsAt = (text: Y.Text, [at, length]: [number, number]): Y.ID[] => {
-  const { item: first } = Y.createRelativePositionFromTypeIndex(text, at);
-  const ids: Y.ID[][] = [];
-  let left = length;
-  for (let item = first === null ? null : itemOf(yjsOf(text), first); item !== null && left > 0; item = item.right) {
-    if (item.deleted || !item.countable) continue;
-    const skipped = ids.length === 0 && first !== null ? first.clock - item.id.clock : 0;
-    const some = idsOf(item).slice(skipped, skipped + left);
-    ids.push(some);
-    left -= some.length;
-  }
-  return ids.flat();
-};
 
 /** A letter, an atom or a marker of a text, and where it is. */
 export interface Letter {
@@ -81,10 +67,13 @@ const firstOf = (text: Y.Text): Y.Item | null => {
 };
 
 /** What a letter reads, or an atom says. A marker says nothing: it is the same block whatever kind it has now. */
-export const letterOf = (content: Y.Item["content"], offset: number): string => {
+const letterOf = (content: Y.Item["content"], offset: number): string => {
   if (content instanceof Y.ContentString) return content.str.charAt(offset);
   return content instanceof Y.ContentEmbed ? JSON.stringify(content.embed) : "";
 };
+
+/** The letters of an item, the first of them at a place. */
+export const lettersOf = (item: Y.Item, at: number): Letter[] => idsOf(item).map((id, offset) => ({ id, at: at + offset, letter: letterOf(item.content, offset) }));
 
 /** The letters, atoms and markers of a text that are there, in the items asked for. */
 export const lettersIn = (text: Y.Text, isAsked: (item: Y.Item) => boolean = () => true): Letter[] => {
@@ -92,12 +81,28 @@ export const lettersIn = (text: Y.Text, isAsked: (item: Y.Item) => boolean = () 
   let at = 0;
   for (let item = firstOf(text); item !== null; item = item.right) {
     if (item.deleted || !item.countable) continue;
-    const [{ content }, start] = [item, at];
-    if (isAsked(item)) letters.push(idsOf(item).map((id, offset) => ({ id, at: start + offset, letter: letterOf(content, offset) })));
+    if (isAsked(item)) letters.push(lettersOf(item, at));
     at += item.length;
   }
   return letters.flat();
 };
+
+/** So many letters, atoms and markers of a text from a place on. */
+export const lettersAt = (text: Y.Text, [start, length]: [number, number]): Letter[] => {
+  const { item: first } = Y.createRelativePositionFromTypeIndex(text, start);
+  const letters: Letter[][] = [];
+  let at = start;
+  for (let item = first === null ? null : itemOf(yjsOf(text), first); item !== null && at < start + length; item = item.right) {
+    if (item.deleted || !item.countable) continue;
+    const skipped = at === start && first !== null ? first.clock - item.id.clock : 0;
+    letters.push(lettersOf(item, at - skipped).slice(skipped, skipped + start + length - at));
+    at += item.length - skipped;
+  }
+  return letters.flat();
+};
+
+/** The ids of so many letters of a text from a place on. */
+export const idsAt = (text: Y.Text, range: [number, number]): Y.ID[] => lettersAt(text, range).map(({ id }) => id);
 
 /** A letter written again, and the one it was written in place of, which may be written again itself. */
 export interface Rewritten {
@@ -120,9 +125,9 @@ const runsOf = (copies: readonly Rewritten[]): Again[] =>
       return runs;
     }, []);
 
-/** Says of letters written again in place of which they are. What is said of a letter stays said. */
-export const sayAgain = (yjs: Y.Doc, copies: readonly Rewritten[]): void => {
+/** What says of letters written again in place of which they are. What is said of a letter stays said. */
+export const sayAgain = (yjs: Y.Doc, copies: readonly Rewritten[]): YjsWrite[] => {
   const isSaid = isWithin(entriesIn(yjs).map(({ by, copy, length }) => ({ client: by, from: copy, to: copy + length })));
   const unsaid = copies.filter(({ now, was }) => !isSaid(now) && !isSame(now, was));
-  for (const { by, copy, length, client, clock } of runsOf(unsaid)) againOf(yjs).set(keyOf(Y.createID(by, copy)), `${String(length)}.${String(client)}.${String(clock)}`);
+  return runsOf(unsaid).map(({ by, copy, length, client, clock }) => entryWritten(againOf(yjs), [keyOf(Y.createID(by, copy)), `${String(length)}.${String(client)}.${String(clock)}`]));
 };

@@ -15,21 +15,21 @@ const { typeId, title, description, instructions, collections, exports, content 
 ## The session
 
 ```ts
-const session = createDocSession({ state, timers, access: capability.access });
+const session = createDocSession({ state, timers, access: capability.access, maxUpdateBytes });
 const stop = session.watch((body, status) => show(body, status));
 ```
 
-`createDocSession` keeps a [Yjs](https://yjs.dev) document equal to the Store's, and saves every change made in it. It has no DOM. `body` is the text that holds the blocks; it is null until the document was read, and another one after each time it was read again.
+`createDocSession` keeps a [Yjs](https://yjs.dev) document equal to the Store's, and saves every change made in it. It has no DOM. `body` is the text that holds the blocks; it is null until the document was read, and another one once the document was deleted and read again.
 
-- **Saving.** Changes are gathered for 250 ms and saved one update at a time: what is made meanwhile is merged into the next ones, each no larger than the Store takes. `flush()` saves at once.
-- **Reading again.** After a resync, or a save that does not fit, the copy is made anew from what the Store has and what it does not have yet. A delete is an edit like any other: what the person typed and the Store did not have yet stays.
-- **Read only.** With the `access` `"read"` from the start. After `Forbidden`, `NotFound` or `LimitExceeded`, once the view is torn down, or when the same update fails twice, nothing more is saved, the person's text stays on the screen, and what the Store has is no longer shown in its place.
+- **Saving.** Changes are gathered for 250 ms and saved one update at a time: what is made meanwhile is merged into the next, up to `maxUpdateBytes` in each. One change that is larger by itself is refused. `flush()` saves at once.
+- **Reading again.** After a resync, or a save that does not fit or whose outcome is unknown, what the Store has goes into the copy, so undo still works. The copy is made anew, with what the Store does not have yet, when the Store no longer has the rest of it. A delete is an edit like any other: what the person typed and the Store did not have yet stays.
+- **Read only.** With the `access` `"read"` from the start. After `Forbidden`, `NotFound` or `LimitExceeded`, once the view is torn down, or when the same update does not fit twice, nothing more is saved, and the person's text stays on the screen.
 - **Holding.** Between `hold()` and the cancel it returns, what others write waits.
 
 ## The editor
 
 ```ts
-const editor = mountDocEditor(element, { state, timers, random, access, openLink });
+const editor = mountDocEditor(element, { state, timers, random, access, maxUpdateBytes, openLink });
 ```
 
 `mountDocEditor` makes a session and fills an element with a [ProseMirror](https://prosemirror.net) editor of it and a status line. `mountDocView` does so once the [client](../client/README.md) is connected. The build puts that, with [view.css](browser/view.css) and [menus.css](browser/menus.css), into the one file `@agentpages/doc/view.html`, the `html` of `docType`. It loads nothing and runs under the default policy of MCP Apps.
@@ -42,4 +42,4 @@ const editor = mountDocEditor(element, { state, timers, random, access, openLink
 - **Links.** A click opens a link of a read-only document, through `openLink`. While editing it places the cursor, and ⌘-click or Ctrl-click opens the link. The link's title says which. A link to a heading goes to it.
 - **Tables.** [tables](src/dom/tables) shows a table in a box that scrolls sideways, with the widths of its columns. Tab and Shift-Tab go from cell to cell, and Tab in the last one adds a row. A selection across cells selects the cells, as [prosemirror-tables](https://github.com/ProseMirror/prosemirror-tables) does, without the repair it makes of tables: the Store makes that. Grips above the column and before the row of the caret open their menus; bars at the edges add a column or a row; a border is dragged to make a column wider.
 - **Lists.** Blocks are siblings on the screen, so [depths.ts](src/dom/depths.ts) makes the CSS that indents and counts them.
-- **Writing together.** [live](src/dom/live) binds the editor to the Yjs text. Each step of the person is written as what it changed in the blocks it touched ([steps.ts](../prose/src/model/steps.ts)), and what others change is shown as one step over the blocks it touched, so the caret keeps its place ([binding.ts](src/dom/live/binding.ts)). Blocks that the person moves, with the keys, the handle or a drop, are written where they go as the same letters and marker ([moved.ts](../prose/src/model/moved.ts)), and the caret goes with a block that others move. A link is kept beside the text, so a change of those entries draws the document again where it differs. New blocks get ids, and undo takes back only what the person did. A block that the editor does not know is left as it is, and pauses the typing.
+- **Writing together.** [live](src/dom/live) binds the editor to the Yjs text. Each step of the person is written from the positions it replaced ([steps.ts](../prose/src/model/steps.ts)), and a change larger than the Store takes is written as several. What others change is shown as one step over the blocks it touched, so the caret keeps its place ([binding.ts](src/dom/live/binding.ts)). Blocks that the person moves, with the keys, the handle or a drop, are written where they go as the same letters and marker ([moved.ts](../prose/src/model/moved.ts)), and the caret goes with a block that others move. A link is kept beside the text, so a change of those entries draws the document again where it differs. New blocks get ids, and undo takes back only what the person did. A block that the editor does not know is left as it is, and pauses the typing.

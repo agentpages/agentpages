@@ -74,13 +74,14 @@ test("[LIVE-14] a view that follows a live document lists its collection, gets i
 
 test("[LIVE-14] a view is told of a live document that does not exist, and merges the update of a delete", async () => {
   const made = await reading();
-  const { host, told } = made;
+  const { host, told, reported } = made;
   await answerNothing(host);
   await committed(made, { scope: "page", commit: commitOf(1, [merged(1, "1=h")]) });
   await committed(made, { scope: "page", commit: commitOf(2, [{ ...gone(2), update: base64Of("1=") }, gone(3)]) });
   await host.unread();
 
   expect(told).toStrictEqual([["reset", null], ["current", true], ["merge", ["1=h"]], ["merge", ["1="]]]);
+  expect(reported).toStrictEqual([]);
 });
 
 test("[LIVE-14] [REL-16] on ResyncRequired a view reads the live document again", async () => {

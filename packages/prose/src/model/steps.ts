@@ -1,159 +1,169 @@
-import { Mark, type Node } from "prosemirror-model";
-import * as Y from "yjs";
-import { attributesOf, entriesOf, hasMarker, insertWords, markerAt, nameOf, setAttrs, startOf } from "./flat.js";
-import { type Moves, noMoves } from "./moves.js";
-import { type Piece, piecesOf } from "./pieces.js";
-import { piecesWritten } from "./written.js";
+import type { Fragment, Node } from "prosemirror-model";
+import type { StepMap } from "prosemirror-transform";
+import type * as Y from "yjs";
+import { hasMarker, sizeOf, startOf } from "./flat.js";
+import { type Hunk, trimmed } from "./letters.js";
+import type { Moves } from "./moves.js";
+import { tableWrites } from "./tables/written.js";
+import { isSame, sizeOf as sizeOfToken, type Token, tokensOf } from "./tokens.js";
+import { hunksWritten } from "./writes.js";
+import type { TextWrite } from "./writing.js";
 
-/** One place of the text: a marker, or a letter or an atom with its marks. */
-export type Token = { node: Node } | { words: Node };
-
-const lettersOf = (words: Node): Token[] => Array.from({ length: words.nodeSize }, (_, at) => ({ words: words.isText ? words.cut(at, at + 1) : words }));
-
-/** The places that pieces take in a text. */
-export const tokensOf = (pieces: readonly Piece[]): Token[] => pieces.flatMap(({ node }) => [...node.children.flatMap(lettersOf), ...(hasMarker(node) ? [{ node }] : [])]);
-
-const isOfTable = ({ type }: Node): boolean => ["table", "row", "cell"].includes(type.name);
-
-/** Whether two markers can stay one to Yjs: they are of the same type, and what is of a table has the same name, or had none. */
-const isSameMarker = (one: Node, other: Node): boolean => one.type === other.type && (!isOfTable(one) || [null, nameOf(other)].includes(nameOf(one)));
-
-/**
- * Whether two places can stay one to Yjs: a marker, whose attributes are then written, or the same letter or atom. So
- * a split inserts the marker of its first half, which takes the id, and a join deletes that of the first block.
- */
-const isSame = (one: Token | undefined, other: Token | undefined): boolean => {
-  if (one === undefined || other === undefined) return false;
-  if ("words" in one) return "words" in other && one.words.mark(other.words.marks).eq(other.words);
-  return "node" in other && isSameMarker(one.node, other.node);
-};
-
-/** How many places two lists of places share at their start, and then at their end. */
-export const sharedIn = (was: readonly Token[], now: readonly Token[]): [number, number] => {
-  let start = 0;
-  while (isSame(was[start], now[start])) start += 1;
-  let end = 0;
-  while (end < Math.min(was.length, now.length) - start && isSame(was.at(-1 - end), now.at(-1 - end))) end += 1;
-  return [start, end];
-};
-
-/** Places in runs: a marker alone, letters of the same marks together. */
-const runsOf = (tokens: readonly Token[]): Token[] =>
-  tokens.reduce<Token[]>((runs, token) => {
-    const last = runs.at(-1);
-    const isOn = last !== undefined && "words" in last && "words" in token && last.words.isText && last.words.sameMarkup(token.words);
-    if (isOn) runs[runs.length - 1] = { words: last.words.type.schema.text(`${String(last.words.text)}${String(token.words.text)}`, last.words.marks) };
-    else runs.push(token);
-    return runs;
-  }, []);
-
-/** Writes places into the text, from a place on. */
-const insertTokens = (text: Y.Text, [at, tokens]: [number, readonly Token[]]): void => {
-  let place = at;
-  for (const run of runsOf(tokens)) {
-    if ("words" in run) place = insertWords(text, [place, run.words]);
-    else {
-      text.insertEmbed(place, new Y.Map(entriesOf(run.node)));
-      place += 1;
-    }
-  }
-};
-
-/** The places of one list beside those of the other, at the same offsets. */
-const pairsOf = (was: readonly Token[], now: readonly Token[]): [Token, Token][] =>
-  was.flatMap((token, offset): [Token, Token][] => {
-    const other = now[offset];
-    return other === undefined ? [] : [[token, other]];
-  });
-
-/** Letters in a row whose marks change, and to which. */
-interface Restyled {
-  at: number;
-  length: number;
-  marks: readonly Mark[];
+/** Where two contents differ: where that begins in both, and where it ends in each. */
+export interface Difference {
+  start: number;
+  was: number;
+  now: number;
 }
 
-const restyledIn = (pairs: readonly [Token, Token][], start: number): Restyled[] =>
-  pairs.reduce<Restyled[]>((all, ...[[was, now], offset]) => {
-    if (!("words" in was && "words" in now) || Mark.sameSet(was.words.marks, now.words.marks)) return all;
-    const { marks } = now.words;
-    const last = all.at(-1);
-    if (last !== undefined && last.at + last.length === start + offset && Mark.sameSet(last.marks, marks)) last.length += 1;
-    else all.push({ at: start + offset, length: 1, marks });
-    return all;
-  }, []);
-
-/** Writes the marks of letters, and the attributes of blocks, that differ from what the text holds from a place on. */
-const restyle = (text: Y.Text, [start, pairs]: [number, readonly [Token, Token][]]): void => {
-  for (const { at, length, marks } of restyledIn(pairs, start)) text.format(at, length, attributesOf(marks));
-  for (const [offset, [was, now]] of pairs.entries()) {
-    if ("node" in was && "node" in now && !now.node.hasMarkup(now.node.type, was.node.attrs)) setAttrs(markerAt(text, start + offset), [was.node, now.node]);
-  }
-};
-
-/** Writes into the text what differs between some pieces that begin at a place and others, from the first place that does to the last. */
-const placesWritten = (text: Y.Text, [at, was, now]: [number, readonly Piece[], readonly Piece[]]): void => {
-  const [before, after] = [tokensOf(was), tokensOf(now)];
-  const [start, end] = sharedIn(before, after);
-  text.delete(at + start, before.length - start - end);
-  insertTokens(text, [at + start, after.slice(start, after.length - end)]);
-  restyle(text, [at, pairsOf(before.slice(0, start), after)]);
-  restyle(text, [at + after.length - end, pairsOf(before.slice(before.length - end), after.slice(after.length - end))]);
+/** What differs between two contents, or null when they are the same. */
+export const differenceOf = (was: Fragment, now: Fragment): Difference | null => {
+  const end = was.findDiffEnd(now);
+  if (end === null) return null;
+  const start = Number(was.findDiffStart(now));
+  const overlap = Math.max(0, start - Math.min(end.a, end.b));
+  return { start, was: end.a + overlap, now: end.b + overlap };
 };
 
 /** The block a position is in, or the one after it. */
 const blockAt = (doc: Node, pos: number): number => doc.resolve(pos).index(0);
 
-/** The block a position is in, or the one before it. */
-const blockBefore = (doc: Node, pos: number): number => {
+/** The block after the one a position is in, or after the one before it. */
+const blockAfter = (doc: Node, pos: number): number => {
   const resolved = doc.resolve(pos);
-  return resolved.depth === 0 ? resolved.index(0) - 1 : resolved.index(0);
+  return resolved.depth === 0 ? resolved.index(0) : resolved.index(0) + 1;
 };
 
-/** The blocks that differ between two documents: the first, and the last in each. */
+/** Blocks of two documents that differ: how many come before them in both, and which they are in each. */
 interface Between {
   first: number;
-  lastWas: number;
-  lastNow: number;
+  blocks: [was: readonly Node[], now: readonly Node[]];
 }
 
-export const blocksBetween = (was: Node, now: Node): Between | undefined => {
-  const start = was.content.findDiffStart(now.content);
-  const end = was.content.findDiffEnd(now.content);
-  if (start === null || end === null) return undefined;
-  const overlap = Math.max(0, start - Math.min(end.a, end.b));
-  return { first: blockAt(was, start), lastWas: blockBefore(was, end.a + overlap), lastNow: blockBefore(now, end.b + overlap) };
+/** The blocks from the first that two documents differ in to the last. */
+export const blocksBetween = (was: Node, now: Node): Between | null => {
+  const difference = differenceOf(was.content, now.content);
+  if (difference === null) return null;
+  const first = blockAt(was, difference.start);
+  return { first, blocks: [was.children.slice(first, blockAfter(was, difference.was)), now.children.slice(first, blockAfter(now, difference.now))] };
 };
 
-const isSamePiece = (one: Piece | undefined, other: Piece | undefined): boolean =>
-  one !== undefined && other !== undefined && one.key === other.key && one.node.eq(other.node);
+/** A step: the document before it and after it, which positions it replaced, and where what it moves is noted. */
+export interface Stepped {
+  was: Node;
+  now: Node;
+  map: StepMap;
+  moves: Moves;
+}
 
-/** The pieces of two lists that differ, from the first to the last. */
-const differing = (was: readonly Piece[], now: readonly Piece[]): Piece[] => {
-  let start = 0;
-  while (isSamePiece(was[start], now[start])) start += 1;
-  let end = 0;
-  while (end < Math.min(was.length, now.length) - start && isSamePiece(was.at(-1 - end), now.at(-1 - end))) end += 1;
-  return [...was.slice(start, was.length - end), ...now.slice(start, now.length - end)];
+/** What a step replaced: from where to where in the document before it, and in the one after. */
+interface Range {
+  was: [from: number, to: number];
+  now: [from: number, to: number];
+}
+
+const rangesOf = (map: StepMap): Range[] => {
+  const ranges: Range[] = [];
+  map.forEach((...[wasFrom, wasTo, nowFrom, nowTo]) => {
+    ranges.push({ was: [wasFrom, wasTo], now: [nowFrom, nowTo] });
+  });
+  return ranges;
 };
 
-/** Whether a table that stays has other rows or cells than it had, or changed in more than one of them. */
-const changesTable = (was: readonly Piece[], now: readonly Piece[]): boolean => {
-  const tables = new Set(now.filter(({ node }) => node.type.name === "table").map(({ key }) => key));
-  return was.some(({ key }) => tables.has(key)) && differing(was, now).some(({ node }) => isOfTable(node));
+/** Blocks in a row of a document, and the position that the first of them begins at. */
+interface Blocks {
+  nodes: readonly Node[];
+  pos: number;
+}
+
+/** How many places of the text come in a node before a position in it. A block ends with its marker, and all of a table begin with theirs. */
+const placesWithin = (node: Node, left: number): number => {
+  if (left <= 0) return 0;
+  return node.isTextblock ? left - 1 : Number(hasMarker(node)) + placesTo({ nodes: node.children, pos: 0 }, left - 1);
+};
+
+/** How many places of the text some nodes take up to a position. */
+const placesTo = ({ nodes, pos }: Blocks, to: number): number => {
+  let [places, left] = [0, to - pos];
+  for (const node of nodes) {
+    if (left < node.nodeSize) return places + placesWithin(node, left);
+    places += sizeOf(node);
+    left -= node.nodeSize;
+  }
+  return places;
+};
+
+/** Places of the text in a row that a step left alone, and how far it moved them. */
+interface Stay {
+  from: number;
+  to: number;
+  by: number;
+}
+
+/** What a step left alone: all before, between and after what it replaced. */
+const staysOf = (ranges: readonly Range[], [was, now]: [Blocks, Blocks]): Stay[] => {
+  const starts = [{ from: 0, by: 0 }, ...ranges.map((range) => ({ from: placesTo(was, range.was[1]), by: placesTo(now, range.now[1]) - placesTo(was, range.was[1]) }))];
+  const ends = [...ranges.map((range) => placesTo(was, range.was[0])), Infinity];
+  return starts.flatMap(({ from, by }, at) => ends.slice(at, at + 1).map((to) => ({ from, to, by })));
+};
+
+/** The place of each token. */
+const placesOf = (tokens: readonly Token[]): number[] => {
+  let next = 0;
+  return tokens.map((token) => {
+    const at = next;
+    next += sizeOfToken(token);
+    return at;
+  });
+};
+
+/** Which tokens stay, each by its index before and after. One that letters before or after it became part of does not. */
+const keptOf = (stays: readonly Stay[], [was, now]: [readonly Token[], readonly Token[]]): [number, number][] => {
+  const [places, indexes] = [placesOf(was), new Map(placesOf(now).map((place, at) => [place, at]))];
+  return was.flatMap((token, at): [number, number][] => {
+    const place = Number(places[at]);
+    const stay = stays.find(({ from, to }) => from <= place && place + sizeOfToken(token) <= to);
+    const index = stay === undefined ? undefined : indexes.get(place + stay.by);
+    return index !== undefined && isSame(token, now[index]) ? [[at, index]] : [];
+  });
+};
+
+/** What goes and comes between the tokens that stay. */
+const hunksAround = (kept: readonly [number, number][], [was, now]: [readonly Token[], readonly Token[]]): Hunk[] => {
+  let next = { was: 0, now: 0 };
+  return [...kept, [was.length, now.length] as const].flatMap(([wasAt, nowAt]) => {
+    const hunk = { ...next, gone: wasAt - next.was, come: nowAt - next.now };
+    next = { was: wasAt + 1, now: nowAt + 1 };
+    return hunk.gone + hunk.come === 0 ? [] : [hunk];
+  });
+};
+
+/** The smallest range that holds two. */
+const around = (one: Range, other: Range): Range => ({
+  was: [Math.min(one.was[0], other.was[0]), Math.max(one.was[1], other.was[1])],
+  now: [Math.min(one.now[0], other.now[0]), Math.max(one.now[1], other.now[1])],
+});
+
+/** The blocks that a range touches, before a step and after it, and how many blocks come before them. */
+const touchedIn = ({ was, now }: Stepped, range: Range): { first: number; blocks: [Blocks, Blocks] } => {
+  const first = blockAt(was, range.was[0]);
+  const pos = was.children.slice(0, first).reduce((at, { nodeSize }) => at + nodeSize, 0);
+  return { first, blocks: [{ nodes: was.children.slice(first, blockAfter(was, range.was[1])), pos }, { nodes: now.children.slice(first, blockAfter(now, range.now[1])), pos }] };
 };
 
 /**
- * Writes into the text what a step changed, from the document before it to the one after: the blocks it touched, and
- * of them only what differs. A table may change in many places at once. Returns what that moves.
+ * What writes into the text what a step changed. Whatever the step left where it was stays what it was to Yjs, and of
+ * what it replaced so does all that its replacement starts or ends with. A table may change in many places at once.
  */
-export const stepWritten = (text: Y.Text, [was, now]: [Node, Node]): Moves => {
-  const between = blocksBetween(was, now);
-  if (between === undefined) return noMoves();
-  const { first, lastWas, lastNow } = between;
-  const at = startOf(was.children.slice(0, first));
-  const [before, after] = [piecesOf(was.children.slice(first, lastWas + 1)), piecesOf(now.children.slice(first, lastNow + 1))];
-  if (changesTable(before, after)) return piecesWritten(text, [at, before, after]);
-  placesWritten(text, [at, before, after]);
-  return noMoves();
+export const stepWrites = (text: Y.Text, step: Stepped): Iterable<TextWrite> => {
+  const [difference, ranges] = [differenceOf(step.was.content, step.now.content), rangesOf(step.map)];
+  if (difference === null) return [];
+  const { start, was, now } = difference;
+  const { first, blocks } = touchedIn(step, ranges.reduce(around, { was: [start, was], now: [start, now] }));
+  const at = startOf(step.was.children.slice(0, first));
+  const table = tableWrites(text, { at, blocks: [blocks[0].nodes, blocks[1].nodes], moves: step.moves });
+  if (table !== null) return table;
+  const tokens: [Token[], Token[]] = [tokensOf(blocks[0].nodes), tokensOf(blocks[1].nodes)];
+  const hunks = hunksAround(keptOf(staysOf(ranges, blocks), tokens), tokens).map(trimmed(tokens, isSame));
+  return hunksWritten(text, { at, was: tokens[0], now: tokens[1], hunks });
 };

@@ -42,7 +42,7 @@ const edits = (writer: Writer, change: (edit: Transform) => void): void => {
   const edit = new Transform(shownTo(writer));
   change(edit);
   repairIds(edit, seeded(writer.text.length));
-  writer.yjs.transact(() => { stepsWritten(writer.text, [edit]); }, writer.yjs.clientID);
+  writer.yjs.transact(() => { stepsWritten(writer.text, [[edit], { most: Infinity }]); }, writer.yjs.clientID);
 };
 
 /** What people do, all at the start of the document. */

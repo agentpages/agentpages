@@ -1,12 +1,11 @@
 import type { Node } from "prosemirror-model";
 import type * as Y from "yjs";
 import { identified, type Naming } from "../model/ids.js";
-import { changeSaid } from "../model/moved.js";
 import { isBlank, isTable } from "../model/places.js";
 import { squared } from "../model/tables/square.js";
 import { broughtIn } from "./brought.js";
 import { documentIn, textOf } from "./fold.js";
-import { written } from "./write.js";
+import { writtenAndSaid } from "./write.js";
 
 const TABLES_MENDED = "Rows and columns that people changed at once were made whole again.";
 
@@ -27,6 +26,6 @@ export const tablesMended = (yjs: Y.Doc, { naming, isNew }: { naming: Naming; is
   const blocks = stay.flatMap((node) => (isTable(node) ? squared(node, squaring).map((one) => identified(one, naming)) : [node]));
   const now = was.type.create(was.attrs, blocks);
   if (now.eq(was)) return [];
-  changeSaid(text, { moves: written(yjs, [was, now]), was, now });
+  writtenAndSaid(yjs, [was, now]);
   return blocks.every((node) => was.children.some((other) => other.eq(node))) ? [] : [TABLES_MENDED];
 };

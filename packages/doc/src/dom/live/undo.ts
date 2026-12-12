@@ -1,24 +1,20 @@
-import { type Command, Plugin, PluginKey } from "prosemirror-state";
-import { yjsOf, sayRedone, spansOf } from "@agentpages/prose";
+import { sayRedone, spansOf, yjsOf } from "@agentpages/prose";
+import { keymap } from "prosemirror-keymap";
+import type { Command, Plugin } from "prosemirror-state";
 import * as Y from "yjs";
 import { BINDING } from "./binding.js";
 
-const UNDO = new PluginKey<Y.UndoManager>("undo");
-
-/** Undo and redo of what the person did, and of nothing that others did. */
-export const undoing = (text: Y.Text): Plugin<Y.UndoManager> => {
-  const manager = new Y.UndoManager([text, spansOf(yjsOf(text))], {
-    trackedOrigins: new Set([BINDING]),
-    captureTransaction: ({ meta }) => meta.get("addToHistory") !== false,
-  });
+/** The keys that undo and redo what the person did, and nothing that others did. */
+export const undoing = (text: Y.Text): Plugin => {
+  const manager = new Y.UndoManager([text, spansOf(yjsOf(text))], { trackedOrigins: new Set([BINDING]) });
   manager.on("stack-item-popped", ({ stackItem }) => {
     sayRedone(text, stackItem);
   });
-  return new Plugin({ key: UNDO, state: { init: () => manager, apply: (_, kept) => kept }, view: () => ({ destroy: () => { manager.destroy(); } }) });
+  const doing =
+    (act: "undo" | "redo"): Command =>
+    () => {
+      manager[act]();
+      return true;
+    };
+  return keymap({ "Mod-z": doing("undo"), "Mod-y": doing("redo"), "Shift-Mod-z": doing("redo") });
 };
-
-/** Undoes the last thing the person did. */
-export const undo: Command = (state) => (UNDO.getState(state)?.undo() ?? null) !== null;
-
-/** Does again what the person undid last. */
-export const redo: Command = (state) => (UNDO.getState(state)?.redo() ?? null) !== null;

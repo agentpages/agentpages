@@ -3,7 +3,7 @@ import type { Attrs, Node } from "prosemirror-model";
 import * as Y from "yjs";
 import { againOf } from "../model/again.js";
 import { blocksIn } from "../model/nested.js";
-import { AGAIN, LOOK, SPANS, TEXT } from "../model/names.js";
+import { LOOK, ROOTS, TEXT } from "../model/names.js";
 import { schema } from "../model/schema.js";
 import { spansOf } from "../model/spans.js";
 import { Unreadable } from "../model/unreadable.js";
@@ -42,8 +42,8 @@ export const folded = (parts: readonly Uint8Array[]): Y.Doc => {
 };
 
 /** Refuses a Yjs document with a root other than the text, what is written again, the spans and the look. */
-export const checkRoots = (yjs: Y.Doc): void => {
-  const stray = [...yjs.share.keys()].find((root) => ![TEXT, AGAIN, SPANS, LOOK].includes(root));
+const checkRoots = (yjs: Y.Doc): void => {
+  const stray = [...yjs.share.keys()].find((root) => !ROOTS.includes(root));
   if (stray !== undefined) throw new Unreadable(`A document has no root ${stray}.`);
 };
 

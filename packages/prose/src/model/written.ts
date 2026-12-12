@@ -1,57 +1,19 @@
 import { diffArrays } from "diff";
-import type { Node } from "prosemirror-model";
 import type * as Y from "yjs";
-import { attributesOf, hasMarker, insertWords, markerAt, setAttrs } from "./flat.js";
-import { hunksBetween } from "./hunks.js";
-import { heldAt, type HeldPiece, type Moves } from "./moves.js";
-import { insertPieces, lengthOf, lengthOfAll, type Piece } from "./pieces.js";
-import { isAtom } from "./places.js";
+import { hunksBetween } from "./letters.js";
+import { type Moves, piecesPut, piecesTaken } from "./moves.js";
+import { lengthOf, lengthOfAll, type Piece } from "./pieces.js";
+import { readingOf, type Token, tokensIn } from "./tokens.js";
+import { hunksWritten } from "./writes.js";
+import type { TextWrite } from "./writing.js";
 
-/** The first of the letters that Unicode gives no meaning. */
-const PRIVATE_LETTERS = 0xe0_00;
+const wordsOf = (tokens: readonly Token[]): string[] => tokens.flatMap((token) => ("letter" in token ? [readingOf(token.letter)] : []));
 
-/** What an atom is: two that say the same are one to a comparison. */
-const atomKey = ({ type, attrs }: Node): string => JSON.stringify([type.name, attrs]);
-
-/** Reads blocks as text in which every atom is a letter of its own, which none of them has. */
-const readerOf = (blocks: readonly Node[]): ((block: Node) => string) => {
-  const words = blocks.map(({ textContent }) => textContent).join("");
-  const letters = new Map<string, string>();
-  let code = PRIVATE_LETTERS;
-  for (const atom of new Set(blocks.flatMap(({ children }) => children.filter(isAtom).map(atomKey)))) {
-    while (words.includes(String.fromCodePoint(code))) code += 1;
-    letters.set(atom, String.fromCodePoint(code));
-    code += 1;
-  }
-  return ({ children }) => children.map((each) => letters.get(atomKey(each)) ?? each.textContent).join("");
-};
-
-/** Makes the letters and atoms of a block that begin at a place of the text others. What both have stays the same to Yjs, one by one. */
-const rewordedIn = (text: Y.Text, [start, was, now]: [number, Node, Node]): void => {
-  const read = readerOf([was, now]);
-  let shift = 0;
-  for (const { at, gone, come } of hunksBetween(read(was), read(now))) {
-    const from = at + shift;
-    text.delete(start + from, gone.length);
-    now.cut(from, from + come.length).children.reduce((place, words) => insertWords(text, [place, words]), start + from);
-    shift += come.length - gone.length;
-  }
-};
-
-const styledIn = (text: Y.Text, [at, now]: [number, Node]): void => {
-  now.forEach((letters, offset) => {
-    text.format(at + offset, letters.nodeSize, attributesOf(letters.marks));
-  });
-};
-
-/** Makes a piece that begins at a place of the text another one. */
-const pieceWritten = (text: Y.Text, [at, { node: was }, { node: now }]: [number, Piece, Piece]): void => {
-  if (was.eq(now)) return;
-  if (now.isTextblock) {
-    rewordedIn(text, [at, was, now]);
-    styledIn(text, [at, now]);
-  }
-  if (hasMarker(now) && !now.hasMarkup(now.type, was.attrs)) setAttrs(markerAt(text, at + now.content.size), [was, now]);
+/** What makes a piece that begins at a place of the text another one: of its letters and atoms, all that both have stay. */
+const pieceWrites = (text: Y.Text, [at, before, after]: [number, Piece, Piece]): TextWrite[] => {
+  if (before.node.eq(after.node)) return [];
+  const [was, now] = [tokensIn([before]), tokensIn([after])];
+  return hunksWritten(text, { at, was, now, hunks: hunksBetween(wordsOf(was), wordsOf(now)) });
 };
 
 /** Some pieces that one list has and the other one not, or that both have. */
@@ -108,52 +70,32 @@ const partsBetween = (was: readonly Piece[], now: readonly Piece[]): PlacedPart[
   return placed(parts.flat());
 };
 
-/** Makes pieces that stay, and begin at a place of the text, the ones they are now. */
-const allKept = (text: Y.Text, [start, was, now]: [number, readonly Piece[], readonly Piece[]]): void => {
+/** What makes pieces that stay, and begin at a place of the text, the ones they are now. */
+const keptWrites = function* (text: Y.Text, [start, was, now]: [number, readonly Piece[], readonly Piece[]]): Generator<TextWrite> {
   let at = start;
   for (const [offset, piece] of now.entries()) {
-    pieceWritten(text, [at, was[offset] ?? piece, piece]);
+    yield* pieceWrites(text, [at, was[offset] ?? piece, piece]);
     at += lengthOf(piece);
   }
 };
 
-/** Takes pieces out of the text at a place, and returns them. */
-const takenOut = (text: Y.Text, [at, pieces]: [number, readonly Piece[]]): HeldPiece[] => {
-  const held = heldAt(text, [at, pieces]);
-  text.delete(at, lengthOfAll(pieces));
-  return held;
-};
+/** Some pieces that begin at a place of a text, and those that they are to be. */
+interface Change {
+  at: number;
+  was: readonly Piece[];
+  now: readonly Piece[];
+  /** What goes from one place to another is noted here. */
+  moves: Moves;
+}
 
-/** Puts pieces into the text at a place, and returns them. */
-const putIn = (text: Y.Text, [at, pieces]: [number, readonly Piece[]]): HeldPiece[] => {
-  insertPieces(text, [at, pieces]);
-  return heldAt(text, [at, pieces]);
-};
-
-const isAmong = (others: readonly HeldPiece[]): ((held: HeldPiece) => boolean) => {
-  const keys = new Set(others.map(({ piece }) => piece.key));
-  return ({ piece }) => keys.has(piece.key);
-};
-
-/** The moves among what came and went: the pieces that both lists have. */
-const movesAmong = ({ gone, come }: { gone: HeldPiece[][]; come: HeldPiece[][] }): Moves => {
-  const [left, put] = [gone.flat(), come.flat()];
-  return { gone: left.filter(isAmong(put)), come: put.filter(isAmong(left)) };
-};
-
-/**
- * Makes the pieces that begin at a place of the text others, so that whatever is the same stays what it is to Yjs.
- * Returns those that it took out of one place and put in another.
- */
-export const piecesWritten = (text: Y.Text, [start, was, now]: [number, readonly Piece[], readonly Piece[]]): Moves => {
-  const moved: { gone: HeldPiece[][]; come: HeldPiece[][] } = { gone: [], come: [] };
+/** What makes pieces of a text others, so that whatever is the same stays what it is to Yjs. */
+export const piecesWrites = function* (text: Y.Text, { at: start, was, now, moves }: Change): Generator<TextWrite> {
   let at = start;
   for (const part of partsBetween(was, now)) {
     const [before, after] = [was.slice(part.was, part.was + part.count), now.slice(part.now, part.now + part.count)];
-    if (part.removed === true) moved.gone.push(takenOut(text, [at, before]));
-    else if (part.added === true) moved.come.push(putIn(text, [at, after]));
-    else allKept(text, [at, before, after]);
+    if (part.removed === true) yield* piecesTaken(text, [at, before, moves]);
+    else if (part.added === true) yield* piecesPut(text, [at, after, moves]);
+    else yield* keptWrites(text, [at, before, after]);
     at += part.removed === true ? 0 : lengthOfAll(after);
   }
-  return movesAmong(moved);
 };

@@ -1,6 +1,7 @@
 import * as Y from "yjs";
 import { type Again, entriesIn } from "./again.js";
 import { byKey, lastUpTo } from "./ranges.js";
+import { Unreadable } from "./unreadable.js";
 
 /** Letters of a client that an entry says the same of, and what: which client wrote those they replace, and how many clocks on. Nothing is said of the others. */
 interface Stretch {
@@ -49,7 +50,7 @@ const followedIn = (yjs: Y.Doc): ((id: Y.ID) => Found) => {
       if (was === null) return { client: id.client, from: id.clock - before, to: id.clock + after, first: Y.createID(first.client, first.clock - before) };
       first = Y.createID(was.client, first.clock + was.by);
     }
-    throw new TypeError("Letters written again are said to be in place of each other.");
+    throw new Unreadable("Letters written again are said to be in place of each other.");
   };
 };
 

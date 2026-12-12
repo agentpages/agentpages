@@ -56,8 +56,9 @@ test("[PKG-9] an agent's edit adds a text under the session, unless the text is 
     change: { update: ["s-1=i", "s-2.=)", "s-2=("], state: ["a=h", "s-1=i", "s-2.=)", "s-2=("], notices: ["The bracket at s-2 was closed."] },
     answer: "hi)(",
   });
+  expect(editing(documentOf(["a=!", "b=h"]), "i")).toMatchObject({ answer: "!hi" });
   expect(editing(documentOf(), "")).toStrictEqual({ change: null, answer: "" });
-  expect(editing(documentOf(["a=!"]), "x")).toStrictEqual({ error: "Conflict", message: "The text takes no more letters." });
+  expect(editing(documentOf(["a=h", "b=!"]), "x")).toStrictEqual({ error: "Conflict", message: "The text takes no more letters." });
   expect(editing(documentOf(["a=!", "b=h"]), ["x"])).toStrictEqual({ error: "InvalidParams", message: "An edit is a text." });
 });
 
@@ -67,4 +68,10 @@ test("[PKG-9] the one view of a document is its text, and its state is all of it
   expect(lettersModel.read(document, "text")).toStrictEqual({ ok: true, value: "hi" });
   expect(lettersModel.read(document, "letters")).toStrictEqual({ ok: false, refusal: { error: "InvalidParams", message: "The only view is text." } });
   expect(linesIn(lettersModel.state(document))).toStrictEqual(["a=h", "b=i", "c="]);
+});
+
+test("[LIVE-16] the writers of an update are the names before the _ of the letters that the document does not have", () => {
+  const document = documentOf(["ann_1=h"], ["cat_1="]);
+
+  expect(lettersModel.writers(document, bytesOf("ann_1=h", "cat_1=x", "ben_1=i", "ben_2=j", "dan_1=", "d=k", "?"))).toStrictEqual(["ben", "dan"]);
 });

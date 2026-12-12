@@ -38,8 +38,8 @@ export const viewDoc = async (host: (ports: HostPorts) => void): Promise<ViewedD
   host({ ...ports, port: far, id: counter("host-") });
   const report = (error: unknown): void => { reported.push(error); };
   const { state, identity, capability } = await connect({ ...ports, port: recordingPort(near, heard), clock: { now: () => time.now }, opId: () => uuid(opIds()), report });
-  if (state === undefined) throw new Error("The client has no state.");
-  const session = createDocSession({ timers, state, access: capability.access });
+  if (state === undefined || capability.state === undefined) throw new Error("The client has no state.");
+  const session = createDocSession({ timers, state, access: capability.access, maxUpdateBytes: capability.state.maxUpdateBytes });
   const viewed: Pick<ViewedDoc, "body" | "status"> = { body: null, status: { saved: true, current: false, readOnly: false } };
   session.watch((body, status) => {
     Object.assign(viewed, { body, status });

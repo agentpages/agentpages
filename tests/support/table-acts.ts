@@ -3,7 +3,7 @@ import { TextSelection } from "prosemirror-state";
 import type { Random, Typist } from "./doc-company.ts";
 import { box, press } from "./doc-editor.ts";
 import { actingAsAgent } from "./play-agent.ts";
-import { type Act, taking } from "./play-people.ts";
+import { type Act, taking, wholeLetter } from "./play-people.ts";
 import { below, newWord, type Play } from "./play.ts";
 
 /** Every place in a block of text of a table. */
@@ -11,7 +11,7 @@ const placesInTables = ({ opened: { view } }: Typist): number[] => {
   const places: number[] = [];
   view.state.doc.descendants((node, pos) => {
     const isInCell = node.isTextblock && view.state.doc.resolve(pos).parent.type.name === "cell";
-    if (isInCell) places.push(...Array.from({ length: node.content.size + 1 }, (_, at) => pos + 1 + at));
+    if (isInCell) places.push(...Array.from({ length: node.content.size + 1 }, (_, at) => wholeLetter(view.state.doc, pos + 1 + at)));
     return !node.isTextblock;
   });
   return places;
