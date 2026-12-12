@@ -37,15 +37,22 @@ export const documentOf = (text: Y.Text): Node | null => readOrNull(() => made(b
 
 type Events = readonly Y.YEvent<Y.AbstractType<unknown>>[];
 
-/** Where what a change of the letters and markers of the text touched begins and ends, as it is after it. The block before changes too when a marker comes or anything goes. */
+type Change = Y.YEvent<Y.AbstractType<unknown>>["delta"][number];
+
+/** How many places of the text a part of a change is, as it is after it. */
+const lengthOf = ({ retain = 0, insert = "" }: Change): number => retain + (typeof insert === "string" ? insert.length : 1);
+
+/** Whether a part of a change may end the block before it, or undo its end: a marker comes, or anything goes. */
+const isCut = ({ insert = "", delete: removed }: Change): boolean => typeof insert !== "string" || removed !== undefined;
+
+/** Where what a change of the letters and markers of the text touched begins and ends, as it is after it. */
 const changedIn = ({ delta }: Y.YEvent<Y.AbstractType<unknown>>): number[] => {
   const places: number[] = [];
   let at = 0;
-  for (const { retain = 0, insert, delete: removed = 0, attributes } of delta) {
-    const isMarker = insert !== undefined && typeof insert !== "string";
-    const length = retain + (typeof insert === "string" ? insert.length : Number(isMarker));
-    if (attributes !== undefined || insert !== undefined || removed > 0) places.push(Math.max(0, at - Number(isMarker || removed > 0)), at + length);
-    at += length;
+  for (const change of delta) {
+    const end = at + lengthOf(change);
+    if (change.retain === undefined || change.attributes !== undefined) places.push(Math.max(0, at - Number(isCut(change))), end);
+    at = end;
   }
   return places;
 };
