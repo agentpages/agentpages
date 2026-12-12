@@ -4,7 +4,8 @@ import { DECK_STAGE, SLIDE_STAGE } from "./support/deck-stages.ts";
 
 const NOTHING = { different: [], doubled: [], hidden: [], lost: [], rings: [], refused: [] };
 
-const SEEDS = [1, 2, 3, 4].map((seed) => seed * 7919);
+/** In the first two, people put things into each other. */
+const SEEDS = [942_578, 1_256_765, 7919, 15_838];
 
 const enough = <T>({ log, count }: Play<T>): boolean => log.length > 20 && count > 60;
 
