@@ -1,5 +1,8 @@
+import { chipsIn, insertBlocks, stepsWritten } from "@agentpages/prose";
+import { Transform } from "prosemirror-transform";
 import { expect, test } from "vitest";
 import { docFrom, done, idsIn, markdownOf, refused, textOf } from "./support/prose.ts";
+import { doneBy, kept, type Kept, mergedInto, readText } from "./support/prose-live.ts";
 
 const CHIPPED = "Ship :date[2026-09-29] with :mention[me], :pick[Done]{enum=status} in :tab[Budget]";
 
@@ -54,4 +57,19 @@ test("[PROSE-44] a label quoted twice needs nth, and all changes every chip it n
   expect(refused(doc, { op: "replace", target: { find: "Done" }, content: { markdown: ":pick[To do]{enum=status}" } }).code).toBe("find_repeats");
   expect(markdownOf(done(doc, { op: "replace", target: { find: "Done", nth: 2 }, content: { markdown: ":pick[To do]{enum=status}" } }).doc)).toBe("Plan\nOn :pick[Done]{enum=status} and :pick[To do]{enum=status}");
   expect(markdownOf(done(doc, { op: "replace", target: { find: "Done", all: true }, content: { markdown: ":pick[To do]{enum=status}" } }).doc)).toBe("Plan\nOn :pick[To do]{enum=status} and :pick[To do]{enum=status}");
+});
+
+/** What a person's editor sends when they pick another day for the first chip. */
+const picking = (document: Kept, [doc, day]: [ReturnType<typeof docFrom>, string]): Uint8Array =>
+  doneBy(document, (text) => {
+    stepsWritten(text, new Transform(doc).setNodeMarkup(chipsIn(doc)[0]?.from ?? 0, null, { day }));
+  });
+
+test("[PROSE-19] [PROSE-44] two people who pick another day for one date at once leave one date", () => {
+  const [doc, document] = [docFrom("Ship on :date[2026-09-29] then"), kept()];
+  mergedInto(document, doneBy(document, (text) => { insertBlocks(text, [0, doc.children]); }));
+  const picks = ["2026-10-01", "2026-10-02"].map((day) => picking(document, [doc, day]));
+  picks.forEach((pick) => { mergedInto(document, pick); });
+
+  expect(readText(document)).toMatch(/Ship on :date\[2026-10-0[12]\] then$/u);
 });

@@ -1,4 +1,5 @@
 import * as Y from "yjs";
+import { type ChipName, CHIPS } from "./schema.js";
 import { AGAIN } from "./names.js";
 
 /**
@@ -114,12 +115,12 @@ const firstOf = (text: Y.Text): Y.Item | null => {
 /** Whether the content of an item is letters or an atom, and no marker. */
 export const isOfWords = (content: Y.Item["content"]): content is Y.ContentString | Y.ContentEmbed => content instanceof Y.ContentString || content instanceof Y.ContentEmbed;
 
-const kindOf = (embed: object): string => ("kind" in embed ? String(embed.kind) : "");
+const isChipEmbed = (embed: object): embed is { kind: ChipName } => "kind" in embed && CHIPS.some((chip) => chip === embed.kind);
 
-/** What a letter reads, or what kind an atom is of. A chip stays the same whatever it points to now, and a marker the same block whatever it is, so that says nothing. */
+/** What a letter reads, or an atom says. A chip says only its kind: it stays the same whatever it points to now. A marker says nothing: it is the same block whatever kind it has now. */
 const letterOf = (content: Y.Item["content"], offset: number): string => {
   if (content instanceof Y.ContentString) return content.str.charAt(offset);
-  return content instanceof Y.ContentEmbed ? kindOf(content.embed) : "";
+  return content instanceof Y.ContentEmbed ? JSON.stringify(isChipEmbed(content.embed) ? content.embed.kind : content.embed) : "";
 };
 
 /** The letters, atoms and markers of a text that are there, in the items asked for. */
