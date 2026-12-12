@@ -35,6 +35,8 @@ import {
   PROSE,
   PROTOCOL_VERSION,
   RENDER_DEFAULTS,
+  MAX_PART_SCALE,
+  BLOCK_ATTRIBUTE,
   RETRY_BASE_MS,
   SETTLE_QUIET_MS,
   TIMESTAMP_PATTERN,
@@ -155,6 +157,8 @@ test("[PKG-1] the numbers are the ones the spec states", () => {
   expect(MAX_DIAGNOSTICS).toBe(numberIn(/At most (\d+) diagnostics/u));
   expect(MAX_DIAGNOSTIC_LENGTH).toBe(numberIn(/each string cut to (\d+) characters/u));
   expect(RENDER_DEFAULTS).toStrictEqual({ viewport: { width: numberIn(/`viewport` defaults to (\d+) by/u), height: numberIn(/`viewport` defaults to \d+ by (\d+)/u) }, theme: textIn(/`theme` to `(\w+)`/u), y: numberIn(/`y` to (\d+)/u) });
+  expect(MAX_PART_SCALE).toBe(numberIn(/at most (\d+) times its size/u));
+  expect(spec).toContain(`whose attribute \`${BLOCK_ATTRIBUTE}\` is`);
   expect(SETTLE_QUIET_MS).toBe(numberIn(/pending for (\d+) milliseconds/u));
   expect(RETRY_BASE_MS).toBe(numberIn(/between 0 and `(\d+) × 2ⁿ` milliseconds/u));
   expect(MAX_ATTEMPTS).toBe(numberIn(/stops after (\d+) attempts/u));

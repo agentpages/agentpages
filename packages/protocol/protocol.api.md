@@ -30,6 +30,9 @@ export const base64Length: (bytes: number) => number;
 export const base64Size: (blob: string) => number;
 
 // @public
+export const BLOCK_ATTRIBUTE = "data-block";
+
+// @public
 export const BODY = "body";
 
 // @public
@@ -196,6 +199,18 @@ export interface Committed {
 
 // @public
 export const createPeer: (ports: PeerPorts, handlers: PeerHandlers) => Peer;
+
+// @public
+export interface Crop {
+    // (undocumented)
+    height: number;
+    // (undocumented)
+    width: number;
+    // (undocumented)
+    x: number;
+    // (undocumented)
+    y: number;
+}
 
 // @public
 export const CURSOR_PATTERN: RegExp;
@@ -1146,6 +1161,9 @@ export const MAX_DIAGNOSTICS = 20;
 export const MAX_LIMIT = 100;
 
 // @public
+export const MAX_PART_SCALE = 4;
+
+// @public
 export const MCP_APPS_VERSION = "2026-01-26";
 
 // @public
@@ -1528,12 +1546,14 @@ export const PROTOCOL_VERSION = "0.1";
 export const QUOTE_PATTERN: RegExp;
 
 // @public
-export const RENDER_DEFAULTS: Required<Omit<RenderInput, "pageId">>;
+export const RENDER_DEFAULTS: Required<Omit<RenderInput, "pageId" | "part">>;
 
 // @public (undocumented)
 export interface RenderInput {
     // (undocumented)
     pageId: string;
+    // (undocumented)
+    part?: RenderPart;
     // (undocumented)
     theme?: "light" | "dark";
     // (undocumented)
@@ -1553,6 +1573,14 @@ export interface RenderLimits {
     maxWidth: number;
     // (undocumented)
     settleTimeoutMs: number;
+}
+
+// @public
+export interface RenderPart {
+    // (undocumented)
+    block: string;
+    // (undocumented)
+    crop?: Crop;
 }
 
 // @public (undocumented)

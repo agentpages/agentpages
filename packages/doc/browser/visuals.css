@@ -249,6 +249,10 @@ figcaption {
   outline-offset: 2px;
 }
 
+.ProseMirror[contenteditable="false"] .ProseMirror-selectednode {
+  outline: none;
+}
+
 .ProseMirror[contenteditable="false"] :is(.code-bar, .picture-bar, .picture-grip) {
   display: none;
 }
@@ -261,6 +265,48 @@ figcaption {
   background: var(--page);
   color: var(--text);
   font: inherit;
+}
+
+.picture-zoom {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--raised);
+  color: var(--text);
+  font: 13px var(--sans);
+  opacity: 0;
+}
+
+figure:hover > .picture-zoom,
+.picture-zoom:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .picture-zoom {
+    opacity: 1;
+  }
+}
+
+figure[data-missing] > .picture-zoom {
+  display: none;
+}
+
+.zoomed {
+  max-width: 100vw;
+  max-height: 100vh;
+  padding: 0;
+  border: 0;
+  overflow: auto;
+  background: var(--page);
+  cursor: zoom-out;
+}
+
+.zoomed::backdrop {
+  background: rgb(0 0 0 / 70%);
 }
 
 .picture-grip {
@@ -287,4 +333,67 @@ figcaption {
 
 .exhibit li {
   display: list-item;
+}
+
+.embed-title {
+  margin: 0 0 6px;
+  overflow: hidden;
+  color: var(--muted);
+  font: 13px var(--sans);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-kind="embed"] {
+  margin: 1em 0;
+}
+
+[data-kind="embed"] iframe {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 420px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.embed-refused {
+  padding: 16px;
+  border: 1px dashed var(--line);
+  border-radius: 8px;
+  color: var(--muted);
+  font: 14px var(--sans);
+}
+
+.embed-ask {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--raised);
+  font: 14px var(--sans);
+}
+
+.embed-ask input {
+  flex: 1;
+  min-width: 200px;
+}
+
+.embed-ask input,
+.embed-ask button {
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--page);
+  color: var(--text);
+  font: inherit;
+}
+
+.embed-ask p {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
 }

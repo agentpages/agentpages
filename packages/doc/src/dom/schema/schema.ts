@@ -1,4 +1,5 @@
 import { type AtomName, type BlockName, depthOf, type DocSchema, isKind, type MarkName, schema as base, type TablePart } from "@agentpages/prose";
+import { BLOCK_ATTRIBUTE } from "@agentpages/protocol";
 import { type Attrs, type DOMOutputSpec, type MarkSpec, type Node, type NodeSpec, Schema } from "prosemirror-model";
 import { TABLE_SHOWN } from "../tables/schema.js";
 import { attrsOf, isFootnote, isToggle } from "./blocks.js";
@@ -6,7 +7,7 @@ import { attrsOf, isFootnote, isToggle } from "./blocks.js";
 /** What every block says in the DOM: the id it is addressed by, and all that another editor needs to read it back. */
 const placeOf = (block: Node): Attrs => {
   const { id, align = null } = attrsOf(block);
-  return { "data-block": id, "data-depth": depthOf(block), ...(align === null ? {} : { "data-align": align }) };
+  return { [BLOCK_ATTRIBUTE]: id, "data-depth": depthOf(block), ...(align === null ? {} : { "data-align": align }) };
 };
 
 /** What sets the number of the first item of a list. The style sheet counts on from it. */

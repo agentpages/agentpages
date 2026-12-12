@@ -1,7 +1,7 @@
 import type { Picture, Rendered, Renderer, RenderJob } from "@agentpages/server";
 
 /** A picture of a page with nothing wrong. Its bytes are no PNG. */
-export const PICTURE: Picture = { png: "UE5H", settled: true, page: { width: 1280, height: 2400 }, diagnostics: [], diagnosticsTruncated: false };
+export const PICTURE: Picture = { png: "UE5H", size: { width: 1280, height: 800 }, settled: true, page: { width: 1280, height: 2400 }, diagnostics: [], diagnosticsTruncated: false };
 
 export interface FakeRenderer {
   renderer: Renderer;

@@ -1,4 +1,5 @@
 import { COLUMN_WIDTHS, gridOf } from "@agentpages/prose";
+import { BLOCK_ATTRIBUTE } from "@agentpages/protocol";
 import type { Node } from "prosemirror-model";
 import type { NodeView, ViewMutationRecord } from "prosemirror-view";
 
@@ -49,7 +50,7 @@ export class TableView implements NodeView {
     const { id, depth, header } = this.#node.attrs;
     const widths = widthsOf(this.#node);
     const isSized = widths.some((width) => width !== null);
-    this.dom.dataset.block = String(id);
+    this.dom.setAttribute(BLOCK_ATTRIBUTE, String(id));
     this.dom.dataset.depth = String(depth);
     this.#table.toggleAttribute("data-header", header === true);
     this.#table.style.width = isSized ? `${String(widths.reduce<number>((sum, width) => sum + (width ?? USUAL_WIDTH), 0))}px` : "";

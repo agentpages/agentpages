@@ -16,6 +16,7 @@ const SVG = "http://www.w3.org/2000/svg";
 
 const iconOf = (name: IconName): SVGElement => {
   const icon = document.createElementNS(SVG, "svg");
+  icon.classList.add("icon");
   icon.setAttribute("viewBox", "0 0 20 20");
   icon.setAttribute("aria-hidden", "true");
   const path = document.createElementNS(SVG, "path");

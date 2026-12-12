@@ -22,6 +22,15 @@ test("[RENDERER-1] a render is a process of its own, which is told what to do on
   expect(vi.getTimerCount()).toBe(0);
 });
 
+test("[RENDER-27] a process that finds no such block says so", async () => {
+  const { child, rendered } = await begun();
+  child.say({ kind: "opened" });
+  child.say({ kind: "no-block" });
+  child.end();
+
+  await expect(rendered).resolves.toStrictEqual({ kind: "no-block" });
+});
+
 test("[RENDERER-1] a render is over once its process has ended, and not before", async () => {
   const { child, rendered } = await begun();
   const ended = vi.fn<() => void>();

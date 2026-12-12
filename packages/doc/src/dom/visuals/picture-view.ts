@@ -5,6 +5,7 @@ import type { Node } from "prosemirror-model";
 import type { EditorView } from "prosemirror-view";
 import { AtomBlock } from "./atom.js";
 import type { PositionOf } from "./shown.js";
+import { zoomButton } from "./zoom.js";
 
 const [NARROWEST, WIDEST] = COLUMN_WIDTHS;
 
@@ -34,6 +35,7 @@ export class PictureView extends AtomBlock {
   readonly #caption = document.createElement("figcaption");
   readonly #bar = document.createElement("div");
   readonly #grip = document.createElement("span");
+  readonly #zoom = zoomButton(this.#image);
   readonly #alt: HTMLInputElement;
   readonly #captionField: HTMLInputElement;
   readonly #view: EditorView;
@@ -49,13 +51,13 @@ export class PictureView extends AtomBlock {
     this.#grip.className = "picture-grip";
     this.#grip.setAttribute("aria-hidden", "true");
     this.#grip.addEventListener("pointerdown", (event) => { this.#resize(event); });
-    this.dom.append(this.#image, this.#caption, this.#bar, this.#grip);
+    this.dom.append(this.#image, this.#caption, this.#bar, this.#zoom, this.#grip);
     this.dom.dataset.kind = "picture";
     this.show();
   }
 
   protected ownParts(): Element[] {
-    return [this.#bar, this.#grip];
+    return [this.#bar, this.#zoom, this.#grip];
   }
 
   protected show(before?: Node): void {

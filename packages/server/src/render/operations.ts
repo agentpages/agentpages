@@ -18,6 +18,9 @@ const REFUSALS: Record<"overrun" | "failed", Refusal> = {
   failed: { error: "Unavailable", message: "The browser failed. Repeat the request." },
 };
 
+const noBlock = (block: string): string =>
+  `The page shows no block \`${block}\`, which \`part.block\` names. The ids of the blocks of a document are in \`doc_read\`, \`{ "kind": "outline" }\`: send one of them, or leave \`part\` out to see the page.`;
+
 const failed = (): { kind: "failed" } => ({ kind: "failed" });
 
 const resultOf = ({ job, seq }: Beginning, rendered: Rendered | { kind: "failed" }): Outcome<RenderResult> => {
@@ -25,10 +28,11 @@ const resultOf = ({ job, seq }: Beginning, rendered: Rendered | { kind: "failed"
     const { retryAfterMs } = rendered;
     return refuse({ error: "RateLimited", message: `Too many renders wait. Wait ${retryAfterMs} ms.`, retryAfterMs });
   }
+  if (rendered.kind === "no-block") return refuse({ error: "NotFound", message: noBlock(String(job.part?.block)) });
   if (rendered.kind !== "picture") return refuse(REFUSALS[rendered.kind]);
-  const { png, ...shown } = rendered.picture;
+  const { png, size, ...shown } = rendered.picture;
   const mimeType = "image/png";
-  return { ...ok({ version: job.version, seq, image: { mimeType, ...job.viewport }, ...shown }), image: { mimeType, data: png } };
+  return { ...ok({ version: job.version, seq, image: { mimeType, ...size }, ...shown }), image: { mimeType, data: png } };
 };
 
 const jobOf = (found: Outcome<Beginning>): RenderJob => {

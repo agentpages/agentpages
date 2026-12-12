@@ -17,6 +17,7 @@ import { PageInfo } from '@agentpages/protocol';
 import { Problem } from '@agentpages/protocol';
 import { RenderInput } from '@agentpages/protocol';
 import { RenderLimits } from '@agentpages/protocol';
+import { RenderPart } from '@agentpages/protocol';
 import { Storage as Storage_2 } from '@agentpages/storage';
 import { ToolName } from '@agentpages/protocol';
 import { ViewRequest } from '@agentpages/protocol';
@@ -108,6 +109,10 @@ export interface Picture {
     png: string;
     // (undocumented)
     settled: boolean;
+    size: {
+        width: number;
+        height: number;
+    };
 }
 
 // @public
@@ -164,6 +169,8 @@ export type Rendered = {
     kind: "picture";
     picture: Picture;
 } | {
+    kind: "no-block";
+} | {
     kind: "busy";
     retryAfterMs: number;
 } | {
@@ -178,7 +185,8 @@ export interface Renderer {
 }
 
 // @public
-export interface RenderJob extends Required<RenderInput> {
+export interface RenderJob extends Required<Omit<RenderInput, "part">> {
+    part?: RenderPart;
     url: string;
     version: number;
 }

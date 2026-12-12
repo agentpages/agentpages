@@ -21,6 +21,7 @@ A page is untrusted, and Playwright reads whatever it says: one that writes 512 
 
 - The process gets one task and sends one picture. What it sends of a page is a PNG and a few short strings.
 - The JavaScript heap of the process has at most 512 MB. The resident memory of the process and of all under it, the browser included, is added up with `ps` four times a second, and past 2 GB the process is killed. A page can go past it for that quarter of a second, and memory that the system has compressed or swapped out is not counted. What a page writes to the disk is not bounded.
+- A block of the page is shown alone by moving and enlarging the frame that holds the page, so the browser draws it with as many pixels as the picture has, and the page learns nothing of it.
 - One render runs at a time and four wait, and each learns its page and version when its turn comes. A renderer answers more with `busy`.
 - A process has 15 seconds to open the page, `settleTimeoutMs` for the page to settle and 5 more to take the picture. Then it is asked to end, and killed 5 seconds later. One that ends with the page open is an `overrun`, and one that never opened it rejects.
 - A process ends when the one that started it does, and its browser ends with it. The folder it writes to is removed, unless the one that started it was killed.

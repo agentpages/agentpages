@@ -487,6 +487,7 @@ interface RenderInput {
   viewport?: { width: number; height: number };
   theme?: "light" | "dark";
   y?: number;
+  part?: { block: string; crop?: { x: number; y: number; width: number; height: number } };
 }
 
 interface RenderResult {
@@ -515,6 +516,9 @@ type Diagnostic =
 - `pages_render` returns its `RenderResult` as `structuredContent`, and the picture as exactly one MCP image content block beside the text block of STORE-2. `[RENDER-4]`
 - A render shows the current version. `seq` is the `seq` of the `page` scope when the render began: the picture shows every commit up to it and may show later ones. `[RENDER-5]`
 - The picture is what a viewer sees in a `viewport` of that size after scrolling `y` pixels down. `viewport` defaults to 1280 by 800, `theme` to `light`, `y` to 0. `page` is the size of the whole page. `[RENDER-6]`
+- With `part`, the picture is of one block alone, all of it, whatever `y` says: of the first element whose attribute `data-block` is `block`. Every block of a document has its id there. `crop` is the part of the block to show, each number a share of its width or its height from 0 to 1; what is beyond the edge is left out. `[RENDER-25]`
+- A part is shown as large as fits in `viewport`, at most 4 times its size, and drawn anew at that size: a picture that the page shows small is seen with all its pixels. `image` is the size it got. `[RENDER-26]`
+- A `part` whose block the page does not show returns `NotFound`, and the message says where the ids are. `[RENDER-27]`
 - A `viewport` wider than `maxWidth` or taller than `maxHeight` returns `LimitExceeded`, and one with a side of 0 returns `InvalidParams`. `[RENDER-9]`
 - A render uses scale 1, reduced motion, the UTC time zone and the `en-US` locale. `theme` sets `prefers-color-scheme`. `[RENDER-10]`
 
@@ -533,7 +537,7 @@ type Diagnostic =
 **Isolation**
 
 - A render runs under the sandbox, origin and CSP rules a host applies to the same page. `[RENDER-19]`
-- A render runs as an anonymous viewer with read access, whatever the page's access: a commit returns `Forbidden`, `viewer` scope returns `Unauthenticated`, and identity is `null`. `[RENDER-20]`
+- A render runs as an anonymous viewer with read access, whatever the page's access: a commit returns `Forbidden`, `viewer` scope returns `Unauthenticated`, and identity is `null`. A page that is shown in a frame of it is read as by anyone who has its link. `[RENDER-20]`
 - A render is refused every MCP Apps permission, and `sampling/createMessage`, `ui/message`, `ui/update-model-context`, `ui/download-file` and `ui/open-link`. `[RENDER-21]`
 - A rendered page cannot reach a private, loopback or link-local network address. The address is checked when each connection is made, redirects included. The deployment's own origin is the exception. `[RENDER-22]`
 - Each render starts with no cookies, storage or credentials from any other. `[RENDER-23]`

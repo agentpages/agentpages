@@ -38,7 +38,7 @@ const rendering = async (content: Record<string, unknown> = {}) => {
 
 const finish = (child: FakeProcess): void => {
   child.say({ kind: "opened" });
-  child.say({ kind: "picture", picture: PICTURE });
+  child.say({ kind: "picture", picture: { ...PICTURE, size: { width: 400, height: 300 } } });
   child.end();
 };
 
@@ -109,6 +109,16 @@ test("[RENDER-20] the pass of a render reads no other page of its owner", async 
   const answer = await answerOf(await post(server.app, { path: "/view", body: { ...STATE, url: other }, headers: { authorization: `Render ${pass}` } }));
 
   expect(answer).toMatchObject({ kind: "failure", failure: { error: "Forbidden" } });
+});
+
+test("[RENDER-20] [SEC-3] a page that the rendered one shows in a frame is read when its link is shared, and never written", async () => {
+  const { server, address } = await rendering();
+  const other = await published(server, { pageId: uuid(2), access: "link-write" });
+  const { pass } = await framed(server.app, address);
+  const ask = async (body: object): Promise<unknown> => answerOf(await post(server.app, { path: "/view", body: { ...body, url: other }, headers: { authorization: `Render ${pass}` } }));
+
+  expect(await ask(STATE)).toMatchObject({ kind: "result" });
+  expect(await ask(COMMIT)).toMatchObject({ kind: "failure", failure: { error: "Forbidden" } });
 });
 
 /** How a server answers whoever presents this as a pass: at the address of a render, and over the bridge. */

@@ -10,6 +10,7 @@ Each is a fenced code block that people see drawn. An edit whose visual would no
 - \`svg\`: one \`<svg>\` with a \`viewBox\`, of shapes, paths, text and gradients. No script, foreignObject, style attribute, event or outside link: \`href\` and \`url()\` lead only to \`#id\`. Use \`currentColor\` to fit both themes. A \`<text id="name">\` is a label people can reword; to change it, replace its words. Write \`&amp;\` and \`&lt;\`.
 - \`latex\`: one display formula, no \`$\`. \`mermaid\`: a diagram, its kind on the first line. \`csv\`: a grid. \`markdown\`: an example shown rendered.
 - Pictures: store the bytes with \`files_put\`, then write \`![what it shows](file:<id> "caption")\` in a paragraph of its own. \`set\` gives it \`alt\`, \`caption\`, \`width\` in pixels and \`align\`.
+- To see what people see, call \`pages_render\` with \`part: { block: <block id> }\`: one picture or visual, alone and large. Add \`crop\` to look at a part of it closer, and \`theme: "dark"\` to see it in the other theme.
 - Another page, such as a widget you published: \`::page{id=<pageId>}\` on a line of its own, for a page you own. It is written as the page's link, so everyone who can read the document gets that link, and opens the page with what the link gives them.`;
 
 /** What publishes the type `doc`, whose pages show `html`: the input of `types_publish` without its `opId` and `baseVersion`. */

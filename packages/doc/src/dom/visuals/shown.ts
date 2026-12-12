@@ -1,3 +1,4 @@
+import { BLOCK_ATTRIBUTE } from "@agentpages/protocol";
 import type { Node } from "prosemirror-model";
 import type { NodeView } from "prosemirror-view";
 
@@ -28,7 +29,8 @@ export abstract class ShownBlock implements NodeView {
   /** Says on the element what the block is: its id, its depth and how it is aligned. */
   protected placed(more: Record<string, string>): void {
     const { id, depth, align } = this.node.attrs;
-    Object.assign(this.dom.dataset, { block: String(id), depth: String(depth), ...more });
+    Object.assign(this.dom.dataset, { depth: String(depth), ...more });
+    this.dom.setAttribute(BLOCK_ATTRIBUTE, String(id));
     this.dom.toggleAttribute("data-align", align !== null);
     if (align !== null) this.dom.dataset.align = String(align);
   }

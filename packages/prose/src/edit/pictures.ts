@@ -18,7 +18,7 @@ export const picturesIn = (doc: Node, { target }: SetOp): Block[] => {
 };
 
 const widthOf = (width: SetOp["width"]): number | undefined => {
-  if (typeof width === "string") throw wrong("The `width` of a picture is a number of pixels.");
+  if (typeof width === "string") throw wrong(`The \`width\` of a picture is a number of pixels from ${String(NARROWEST)} to ${String(WIDEST)}, not "${width}".`);
   return width === undefined ? undefined : Math.min(WIDEST, Math.max(NARROWEST, width));
 };
 

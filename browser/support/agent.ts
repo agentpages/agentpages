@@ -80,6 +80,8 @@ export interface Agent {
   publish: (paragraphs?: Record<string, Said>) => Promise<Doc>;
   /** Publishes a page of HTML, and resolves with its id. */
   publishHtml: (html: string) => Promise<string>;
+  /** Lets anyone with the link of a page view it. */
+  share: (pageId: string) => Promise<void>;
 }
 
 export const agentOn = async (deployment: Deployment): Promise<Agent> => {
@@ -97,6 +99,9 @@ export const agentOn = async (deployment: Deployment): Promise<Agent> => {
       const pageId = randomUUID();
       await call(TOOL_SCHEMAS.pages_publish.result, ["pages_publish", { opId: randomUUID(), pageId, baseVersion: 0, title: "Sales", content: { kind: "html", html } }]);
       return pageId;
+    },
+    share: async (pageId) => {
+      await call(TOOL_SCHEMAS.pages_set_access.result, ["pages_set_access", { opId: randomUUID(), pageId, access: "link-read" }]);
     },
   };
 };

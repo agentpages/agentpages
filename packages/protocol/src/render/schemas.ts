@@ -1,12 +1,16 @@
 import * as v from "valibot";
-import { CountSchema, type Raw, UuidSchema } from "../common/schemas.js";
+import { CountSchema, IdSchema, type Raw, UuidSchema } from "../common/schemas.js";
 import { exchange } from "../common/seal.js";
 import type { ExchangeSchemas } from "../common/validate.js";
 import { MAX_DIAGNOSTICS } from "./constants.js";
 import type { RenderTools } from "./tools.js";
-import type { Diagnostic } from "./types.js";
+import type { Crop, Diagnostic } from "./types.js";
 
 const SideSchema: Raw<number> = v.pipe(CountSchema, v.minValue(1));
+
+const ShareSchema: Raw<number> = v.pipe(v.number(), v.minValue(0), v.maxValue(1));
+
+const CropSchema: Raw<Crop> = v.object({ x: ShareSchema, y: ShareSchema, width: ShareSchema, height: ShareSchema });
 
 const DiagnosticSchema: Raw<Diagnostic> = v.variant("kind", [
   v.object({ kind: v.literal("script-error"), message: v.string() }),
@@ -24,6 +28,7 @@ export const RENDER_TOOL_PARAMS: { readonly [T in keyof RenderTools]: Raw<Render
     viewport: v.exactOptional(v.object({ width: SideSchema, height: SideSchema })),
     theme: v.exactOptional(v.picklist(["light", "dark"])),
     y: v.exactOptional(CountSchema),
+    part: v.exactOptional(v.object({ block: IdSchema, crop: v.exactOptional(CropSchema) })),
   }),
 };
 
