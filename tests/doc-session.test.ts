@@ -1,13 +1,13 @@
 import { createDocSession, type DocSession, type DocStatus } from "@agentpages/doc";
 import { expect, test } from "vitest";
 import type * as Y from "yjs";
-import { linesIn, textAt, writeIn } from "./support/body.ts";
+import { type Letters, linesIn, textAt, writeIn } from "./support/body.ts";
 import { type LiveDoc, liveDoc, type Person } from "./support/live-doc.ts";
 import { call, inTurn, op, PAGE } from "./support/store.ts";
 
 interface Desk {
   session: DocSession;
-  body: Y.XmlFragment | null;
+  body: Y.Text | null;
   status?: DocStatus;
 }
 
@@ -27,7 +27,7 @@ const desks = (people: number): Promise<LiveDoc<Desk>> =>
 
 const read = ({ opened }: Person<Desk>): string[] => linesIn(opened.body);
 
-const textOf = ({ opened }: Person<Desk>, at: number): Y.XmlText => textAt(opened.body, at);
+const textOf = ({ opened }: Person<Desk>, at: number): Letters => textAt(opened.body, at);
 
 const add = ({ opened }: Person<Desk>, block: [string, string]): void => {
   writeIn(opened.body, block);
@@ -132,7 +132,7 @@ test("[LIVE-9] a page whose document was deleted and made again has what was typ
   add(ben, ["b", "new"]);
   await doc.rest();
 
-  expect(read(ann).toSorted()).toStrictEqual(["my ", "new", "three"]);
+  expect(read(ann).toSorted()).toStrictEqual(["my new", "three"]);
   expect(read(ben)).toStrictEqual(read(ann));
   expect(ann.opened.status?.saved).toBe(true);
 });

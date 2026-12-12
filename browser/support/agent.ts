@@ -1,8 +1,10 @@
 import { type Schema, type Thread, TOOL_SCHEMAS, validate } from "@agentpages/protocol";
 import { randomUUID } from "node:crypto";
-import { XmlElement, type XmlFragment } from "yjs";
+import { blocksIn } from "@agentpages/prose";
+import type { Node } from "prosemirror-model";
+import type { Text } from "yjs";
 import { agentAt, type Deployment } from "../../tests/support/agent.ts";
-import { bodyOf, type Said, updateBy, wordsOf, writeIn } from "../../tests/support/body.ts";
+import { bodyOf, type Said, updateBy, writeIn } from "../../tests/support/body.ts";
 
 /** A document that an agent published. */
 export interface Doc {
@@ -12,7 +14,7 @@ export interface Doc {
   write: (id: string, said: Said) => Promise<void>;
   /** Every block: its kind, its text and, when it is deeper than others, how deep. */
   read: () => Promise<string[]>;
-  body: () => Promise<XmlFragment>;
+  body: () => Promise<Text>;
   threads: () => Promise<Thread[]>;
 }
 
@@ -30,19 +32,19 @@ const callerAt = async (deployment: Deployment): Promise<Call> => {
 
 const MAIN_TEXT = { collection: "body", id: "main" };
 
-const lineOf = (block: XmlElement): string => {
-  const [kind, depth] = [block.getAttribute("kind") ?? "paragraph", Number(block.getAttribute("depth") ?? 0)];
-  return `${kind}: ${wordsOf(block)}${depth === 0 ? "" : ` < ${depth}`}`;
+const lineOf = ({ attrs, textContent }: Node): string => {
+  const depth = Number(attrs.depth);
+  return `${String(attrs.kind)}: ${textContent}${depth === 0 ? "" : ` < ${String(depth)}`}`;
 };
 
 const docAt = (call: Call, { pageId, url }: Pick<Doc, "pageId" | "url">): Doc => {
-  const body = async (): Promise<XmlFragment> =>
+  const body = async (): Promise<Text> =>
     bodyOf((await call(TOOL_SCHEMAS.state_get.result, ["state_get", { pageId, scope: "page", ...MAIN_TEXT }])).state);
   return {
     pageId,
     url,
     body,
-    read: async () => (await body()).toArray().filter((block) => block instanceof XmlElement).map(lineOf),
+    read: async () => blocksIn(await body()).map(lineOf),
     write: async (id, said) => {
       const now = await body();
       const update = updateBy(now, () => { writeIn(now, [id, said]); });

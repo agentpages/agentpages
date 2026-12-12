@@ -23,10 +23,10 @@ export interface DocStatus {
 /** The text of a page as a live Yjs document, which a person edits and which is kept equal to the Store's. */
 export interface DocSession {
   /**
-   * Calls `listen` now and on every change of the status or of the document. `body` holds the blocks, and is null until
-   * the document was read. After a resync it is another one.
+   * Calls `listen` now and on every change of the status or of the document. `body` is the text that holds the blocks,
+   * and is null until the document was read. After a resync it is another one.
    */
-  watch(listen: (body: Y.XmlFragment | null, status: DocStatus) => void): Cancel;
+  watch(listen: (body: Y.Text | null, status: DocStatus) => void): Cancel;
   /** Keeps what others write waiting until it is cancelled, while the person composes a character. */
   hold(): Cancel;
   /** Saves at once. */

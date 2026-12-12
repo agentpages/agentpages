@@ -88,7 +88,7 @@ export const reset = ({ follower, stored }: Editor): void => {
 };
 
 /** What others do to the document, as the editor hears of it. */
-export const others = ({ follower, stored }: Editor, act: (body: Y.XmlFragment) => void): void => {
+export const others = ({ follower, stored }: Editor, act: (body: Y.Text) => void): void => {
   const known = Y.encodeStateVector(stored);
   stored.transact(() => { act(textIn(stored)); });
   follower().merge(Y.encodeStateAsUpdate(stored, known));

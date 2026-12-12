@@ -1,21 +1,20 @@
-import { ySyncPluginKey, yUndoPlugin } from "@tiptap/y-tiptap";
-import type { Plugin } from "prosemirror-state";
+import { type Command, Plugin, PluginKey } from "prosemirror-state";
 import * as Y from "yjs";
+import { BINDING } from "./binding.js";
 
-const isLast = (body: Y.XmlFragment, type: unknown): boolean => body.length === 1 && type instanceof Y.XmlElement && type.nodeName === "textblock" && type.parent === body;
-
-/** Whether a block holds what others wrote in it, or is the only one, so that undoing its making leaves it there. */
-const staysIn = (body: Y.XmlFragment, type: unknown): boolean => {
-  const holds = (type instanceof Y.XmlElement || type instanceof Y.XmlText) && type.length > 0;
-  return holds || isLast(body, type) || (type instanceof Y.XmlText && isLast(body, type.parent));
-};
+const UNDO = new PluginKey<Y.UndoManager>("undo");
 
 /** Undo and redo of what the person did, and of nothing that others did. */
-export const undoing = (body: Y.XmlFragment): Plugin => {
-  const undoManager = new Y.UndoManager(body, {
-    trackedOrigins: new Set([ySyncPluginKey]),
-    deleteFilter: ({ content }) => !(content instanceof Y.ContentType && staysIn(body, content.type)),
+export const undoing = (text: Y.Text): Plugin<Y.UndoManager> => {
+  const manager = new Y.UndoManager(text, {
+    trackedOrigins: new Set([BINDING]),
     captureTransaction: ({ meta }) => meta.get("addToHistory") !== false,
   });
-  return yUndoPlugin({ undoManager });
+  return new Plugin({ key: UNDO, state: { init: () => manager, apply: (_, kept) => kept }, view: () => ({ destroy: () => { manager.destroy(); } }) });
 };
+
+/** Undoes the last thing the person did. */
+export const undo: Command = (state) => (UNDO.getState(state)?.undo() ?? null) !== null;
+
+/** Does again what the person undid last. */
+export const redo: Command = (state) => (UNDO.getState(state)?.redo() ?? null) !== null;

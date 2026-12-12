@@ -14,7 +14,7 @@ export interface Editor {
   view: EditorView;
   line: StatusLine;
   random: () => number;
-  body: Y.XmlFragment | null;
+  body: Y.Text | null;
   status: DocStatus;
   /** Whether a person can type. */
   typable: boolean;
@@ -25,7 +25,7 @@ const tell = ({ view: { state }, line, body, status }: Editor): void => {
 };
 
 /** Shows a document in place of the one before, which the person may be in the middle of. */
-const open = (editor: Editor, body: Y.XmlFragment): void => {
+const open = (editor: Editor, body: Y.Text): void => {
   const { view, random } = editor;
   const caret = caretIn(view.state);
   const telling = new Plugin({
@@ -35,11 +35,8 @@ const open = (editor: Editor, body: Y.XmlFragment): void => {
       },
     }),
   });
-  const emptied = (): void => {
-    if (editor.body === body) open(editor, body);
-  };
   editor.body = body;
-  view.updateState(openState(body, { random, emptied, plugins: [markdown(), ...keys(), telling] }));
+  view.updateState(openState(body, { random, plugins: [markdown(), ...keys(), telling] }));
   view.dispatch(placeCaret(view.state, caret));
 };
 

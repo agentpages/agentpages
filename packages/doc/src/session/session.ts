@@ -15,7 +15,7 @@ interface Run {
   gate: ActGate;
   listeners: Set<Listen>;
   status: DocStatus;
-  body: Y.XmlFragment | null;
+  body: Y.Text | null;
   /** The update of the last save, if it failed. */
   failed: Uint8Array | null;
   /** Whether the listeners are about to be told. */

@@ -46,7 +46,7 @@
     },
     {
       "path": "packages/doc/dist/view.html",
-      "limit": "120 kB",
+      "limit": "112 kB",
       "disablePlugins": [
         "@size-limit/esbuild"
       ],
@@ -55,7 +55,7 @@
     {
       "name": "prose: what an editor imports, with Yjs and ProseMirror left out",
       "path": "packages/prose/dist/index.js",
-      "import": "{ BODY, FRAGMENT, LINK_PATTERN, MAIN, schema }",
+      "import": "{ BODY, TEXT, LINK_PATTERN, MAIN, schema }",
       "ignore": [
         "prosemirror-model",
         "prosemirror-transform",
@@ -104,7 +104,6 @@
     "@size-limit/file": "^14.3.0",
     "@stryker-mutator/core": "^10.1.1",
     "@stryker-mutator/vitest-runner": "^10.1.1",
-    "@tiptap/y-tiptap": "^3.3.2",
     "@types/node": "^22.20.7",
     "agentpages": "workspace:*",
     "ajv": "^8.20.0",
@@ -124,7 +123,6 @@
     "tsdown": "^0.23.7",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2",
-    "y-protocols": "^1.0.7",
     "yjs": "^13.6.33"
   }
 }

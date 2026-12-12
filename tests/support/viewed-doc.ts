@@ -8,7 +8,7 @@ import { uuid } from "./store.ts";
 
 /** A document page as its view has it. */
 export interface ViewedDoc {
-  body: Y.XmlFragment | null;
+  body: Y.Text | null;
   status: DocStatus;
   /** Every message the view got, oldest first. */
   heard: unknown[];

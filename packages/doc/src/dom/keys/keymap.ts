@@ -1,4 +1,3 @@
-import { redo, undo } from "@tiptap/y-tiptap";
 import { baseKeymap } from "prosemirror-commands";
 import { undoInputRule } from "prosemirror-inputrules";
 import { keymap } from "prosemirror-keymap";
@@ -8,10 +7,7 @@ import { breakLine, enter } from "./enter.js";
 import { indent, outdent } from "./indent.js";
 import { tick, toggleKind, toggleWords } from "./kinds.js";
 import { makePlain } from "./plain.js";
-
-const undoOwn: Command = (state) => undo(state) === true;
-
-const redoOwn: Command = (state) => redo(state) === true;
+import { redo, undo } from "../live/undo.js";
 
 const WORDS: Record<string, Command> = {
   "Mod-b": toggleWords("bold"),
@@ -30,7 +26,7 @@ const KINDS: Record<string, Command> = {
 
 /** What the keys of the editor do. */
 export const keys = (): Plugin[] => [
-  keymap({ ...WORDS, ...KINDS, Backspace: undoInputRule, "Mod-z": undoOwn, "Mod-y": redoOwn, "Shift-Mod-z": redoOwn }),
+  keymap({ ...WORDS, ...KINDS, Backspace: undoInputRule, "Mod-z": undo, "Mod-y": redo, "Shift-Mod-z": redo }),
   keymap({
     Enter: commandOf(enter),
     "Shift-Enter": commandOf(breakLine),
