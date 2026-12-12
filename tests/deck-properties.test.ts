@@ -25,6 +25,7 @@ const VALUES: Record<string, { legal: unknown[]; illegal: unknown[] }> = {
   width: EXTENTS,
   height: EXTENTS,
   "max-width": { legal: ["none", "960px", "50%"], illegal: ["auto", "-1px"] },
+  "min-height": { legal: ["0px", "960px", "50%"], illegal: ["auto", "none", "-1px"] },
   "margin-top": MARGINS,
   "margin-right": MARGINS,
   "margin-bottom": MARGINS,
@@ -111,6 +112,7 @@ const VALUES: Record<string, { legal: unknown[]; illegal: unknown[] }> = {
   "letter-spacing": { legal: ["0px", "-1.5px", "0.08em", "-0.02em"], illegal: ["normal", "5%"] },
   "text-align": { legal: ["start", "end", "left", "center", "right", "justify"], illegal: ["middle"] },
   "text-transform": { legal: ["none", "uppercase", "lowercase", "capitalize"], illegal: ["upper"] },
+  "text-shadow": { legal: ["none", "0px 2px 4px #00000040", "-1px -2px 0px var(--ink)"], illegal: ["0px 2px #000000", "0px 2px -4px #000000", "0px 2px 4px 1px #000000", "0px 2px 4px"] },
   "text-decoration": { legal: ["none", "underline", "line-through"], illegal: ["overline"] },
   "text-decoration-color": COLOURS,
   "text-decoration-thickness": { legal: ["auto", "4px"], illegal: ["-4px", "thick"] },
@@ -147,6 +149,7 @@ const WORDS: Record<string, string> = {
   "max-width": "px or %, such as 960px or 50%, or none",
   "margin-top": "px, which may be negative, such as -24px, or auto",
   "padding-top": "px, such as 24px",
+  "text-shadow": "one shadow: right, down, blur and a colour, such as 0px 2px 4px #00000040, or none",
   "flex-grow": "a number from 0, such as 1",
   "grid-template-columns": "up to 24 columns, each fr, px, %, auto, min-content, max-content, minmax() or repeat(), such as 2fr 1fr or repeat(3, 1fr), or none",
   "grid-column": "span 2, or the lines it is between, such as 1 / 3",
@@ -280,8 +283,7 @@ test("[DECK-24] a slide has a transition, a language and a direction", () => {
   const legal: [string, unknown][] = [["transition", "none"], ["transition", "fade"], ["transition", "push"], ["transition", "move"], ["lang", "en"], ["dir", "rtl"]];
 
   expect(legal.filter(([name, value]) => slideFault(name, value) !== undefined)).toStrictEqual([]);
-  expect(slideFault("transition", "spin")?.allowed).toBe("none, fade, push, move");
-  expect(slideFault("step", 1)?.allowed).toBe("transition, lang, dir");
+  expect([slideFault("transition", "spin"), slideFault("step", 1)].map((fault) => fault?.allowed)).toStrictEqual(["none, fade, push, move", "transition, lang, dir"]);
 });
 
 const takes = ({ allows }: { allows: (value: unknown) => boolean }, values: unknown[]): boolean[] => values.map(allows);
@@ -290,8 +292,7 @@ test("[DECK-22] a name of the theme is a colour or a font, and names fit in CSS"
   expect(takes(TOKEN, [{ color: "#1a7fc2" }, { color: "#1a7fc280" }, { font: "Futura, sans-serif" }])).toStrictEqual([true, true, true]);
   expect(takes(TOKEN, [{ color: "var(--ink)" }, { color: "#1a7fc2", font: "Futura" }, { font: "var(--head)" }, { size: "24px" }, { font: 1 }, {}, null, undefined, "#1a7fc2"])).toStrictEqual([false, false, false, false, false, false, false, false, false]);
   expect(TOKEN.allowed).toBe('{"color": …} with a hex colour in lowercase such as #1a7fc2, or #1a7fc280 when it is half clear, or {"font": …} with up to 8 names of fonts such as "Gill Sans", sans-serif');
-  expect(takes(TOKEN_NAME, ["ink", "2-deep", "a".repeat(64)])).toStrictEqual([true, true, true]);
-  expect(takes(TOKEN_NAME, ["", "a b", "a".repeat(65), 1])).toStrictEqual([false, false, false, false]);
+  expect(takes(TOKEN_NAME, ["ink", "2-deep", "a".repeat(64), "", "a b", "a".repeat(65), 1])).toStrictEqual([true, true, true, false, false, false, false]);
   expect(takes(STYLE_CLASS, ["stat-b", "_x", "a".repeat(64)])).toStrictEqual([true, true, true]);
   expect(takes(STYLE_CLASS, ["2col", "", "a b", "-a", "a".repeat(65)])).toStrictEqual([false, false, false, false, false]);
   expect([TOKEN_NAME.allowed, STYLE_CLASS.allowed]).toStrictEqual(["1 to 64 letters, digits, _ and -", "a letter or _, and then up to 63 letters, digits, _ and -"]);

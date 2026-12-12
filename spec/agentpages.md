@@ -717,7 +717,7 @@ interface TypeContent {
 | Properties | Values |
 |---|---|
 | `position` | `relative`, in the flow, or `absolute` |
-| `left` `top` `right` `bottom` `width` `height` `max-width` | px or %; `auto`, `fit-content` or `none` where CSS has it |
+| `left` `top` `right` `bottom` `width` `height` `max-width` `min-height` | px or %; `auto`, `fit-content` or `none` where CSS has it |
 | `z-index` | a whole number, for an element in the flow |
 | `margin-top` and the other three, `padding-top` and the other three | px |
 | `display` `flex-direction` `row-gap` `column-gap` `justify-content` `align-items` `align-self` `flex-grow` `flex-shrink` `flex-basis` `grid-template-columns` `grid-column` | as in CSS; `display` is `block`, `flex` or `grid` |
@@ -726,7 +726,7 @@ interface TypeContent {
 | `border-top-left-radius` and the other three | px or % |
 | `box-shadow` `opacity` `filter` `transform` `mix-blend-mode` | one shadow; 0 to 1; `blur()`; `rotate()`; a mode |
 | `object-fit` `object-position` | how a picture fills its box |
-| `color` `font-family` `font-size` `font-weight` `font-style` `font-variant-numeric` `line-height` `letter-spacing` `text-align` `text-transform` `text-decoration` `text-decoration-color` `text-decoration-thickness` `white-space` `writing-mode` | as in CSS |
+| `color` `font-family` `font-size` `font-weight` `font-style` `font-variant-numeric` `line-height` `letter-spacing` `text-align` `text-transform` `text-shadow` `text-decoration` `text-decoration-color` `text-decoration-thickness` `white-space` `writing-mode` | as in CSS; `text-shadow` is one shadow |
 | `vertical-align` | of a cell of a table |
 
 - A length is in px of the canvas, a colour is hex in lowercase or `var(--name)`, and a shorthand is no property: each side and each corner is one of its own, so two people who change two of them both keep theirs. `[DECK-21]`

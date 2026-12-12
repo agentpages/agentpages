@@ -50,6 +50,7 @@ export const BACKGROUND: Rule<string> = written(
 );
 export const EDGE: Rule<string> = written(`none|${PX} (?:solid|dashed|dotted) ${COLOR}`, "a width, solid, dashed or dotted, and a colour, such as 2px solid #1a7fc2, or none");
 export const SHADOW: Rule<string> = written(`none|-?${PX} -?${PX}(?: ${PX}(?: -?${PX})?)? ${COLOR}`, "one shadow: right, down, blur, spread and a colour, such as 0px 8px 24px 0px #00000040, or none");
+export const WORD_SHADOW: Rule<string> = written(`none|-?${PX} -?${PX} ${PX} ${COLOR}`, "one shadow: right, down, blur and a colour, such as 0px 2px 4px #00000040, or none");
 export const BLUR: Rule<string> = written(String.raw`none|blur\(${PX}\)`, "blur(8px) or none");
 export const TURN: Rule<string> = written(String.raw`none|rotate\(-?${COUNT}deg\)`, "rotate(12deg) or none");
 export const COLUMNS: Rule<string> = written(`none|${COLUMN}(?: ${COLUMN}){0,23}`, "up to 24 columns, each fr, px, %, auto, min-content, max-content, minmax() or repeat(), such as 2fr 1fr or repeat(3, 1fr), or none");

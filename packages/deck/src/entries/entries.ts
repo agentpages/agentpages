@@ -20,9 +20,11 @@ const NONE: ReadonlyMap<string, unknown> = new Map();
 /** The entries of a root. */
 export const inRoot = (entries: Entries, root: string): ReadonlyMap<string, unknown> => entries.get(root) ?? NONE;
 
+const isObject = (value: unknown): value is object => typeof value === "object" && value !== null;
+
 /** Whether what was sent is the same as a value that JSON holds. */
 export const isSame = (held: unknown, sent: unknown): boolean => {
-  if (typeof held !== "object" || held === null || typeof sent !== "object" || sent === null) return held === sent;
+  if (!isObject(held) || !isObject(sent)) return held === sent;
   const [one, other] = [Object.entries(held), new Map<string, unknown>(Object.entries(sent))];
   return one.length === other.size && one.every(([key, value]) => isSame(value, other.get(key)));
 };

@@ -5,13 +5,13 @@ type Side = "top" | "right" | "bottom" | "left";
 
 type Corner = "top-left" | "top-right" | "bottom-right" | "bottom-left";
 
-type PlaceName = "position" | Side | "z-index" | "width" | "height" | "max-width" | `margin-${Side}` | `padding-${Side}`;
+type PlaceName = "position" | Side | "z-index" | "width" | "height" | "max-width" | "min-height" | `margin-${Side}` | `padding-${Side}`;
 
 type LayoutName = "display" | "flex-direction" | "row-gap" | "column-gap" | "justify-content" | "align-items" | "align-self" | "flex-grow" | "flex-shrink" | "flex-basis" | "grid-template-columns" | "grid-column" | "vertical-align";
 
 type PaintName = "background" | `border-${Side}` | `border-${Corner}-radius` | "box-shadow" | "opacity" | "filter" | "transform" | "object-fit" | "object-position" | "mix-blend-mode";
 
-type WordName = "color" | "font-family" | "font-size" | "font-weight" | "font-style" | "font-variant-numeric" | "line-height" | "letter-spacing" | "text-align" | "text-transform" | "text-decoration" | "text-decoration-color" | "text-decoration-thickness" | "white-space" | "writing-mode";
+type WordName = "color" | "font-family" | "font-size" | "font-weight" | "font-style" | "font-variant-numeric" | "line-height" | "letter-spacing" | "text-align" | "text-transform" | "text-shadow" | "text-decoration" | "text-decoration-color" | "text-decoration-thickness" | "white-space" | "writing-mode";
 
 /** A property of how something looks, named as in CSS. A side or a corner is a property of its own, so that two people who change two of them both keep theirs. */
 export type StyleName = PlaceName | LayoutName | PaintName | WordName;
@@ -32,6 +32,7 @@ export const STYLES: Readonly<Record<StyleName, Rule<string>>> = {
   width: values.EXTENTS,
   height: values.EXTENTS,
   "max-width": values.MOST,
+  "min-height": values.LENGTH_OR_SHARE,
   "margin-top": values.MARGIN,
   "margin-right": values.MARGIN,
   "margin-bottom": values.MARGIN,
@@ -79,6 +80,7 @@ export const STYLES: Readonly<Record<StyleName, Rule<string>>> = {
   "letter-spacing": values.SPACING,
   "text-align": oneOf("start", "end", "left", "center", "right", "justify"),
   "text-transform": oneOf("none", "uppercase", "lowercase", "capitalize"),
+  "text-shadow": values.WORD_SHADOW,
   "text-decoration": oneOf("none", "underline", "line-through"),
   "text-decoration-color": values.COLOURS,
   "text-decoration-thickness": values.THICKNESS,

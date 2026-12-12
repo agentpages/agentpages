@@ -33,6 +33,13 @@ test("[DECK-9] an op builds on those before it, and an edit that changes nothing
   expect(agentDoes(slide, { op: "set", root: "elements", id: "n", set: { top: "1px", left: null } }, { op: "set", root: "slide", set: { lang: null } })).toBeNull();
 });
 
+test("[DECK-9] a number that is set to another is the other", () => {
+  const slide = slideWith(thing("a", { set: { step: 1 } }));
+  agentDoes(slide, { op: "set", root: "elements", id: "a", set: { step: 2 } });
+
+  expect(readingOf(slide).slide.elements[0]?.attributes).toStrictEqual({ step: 2 });
+});
+
 test("[DECK-22] a slide and its elements name styles by id, and have a look and attributes of their own", () => {
   const slide = slideWith(thing("a", { set: { "class/s2": true, "class/s1": true, step: 2 } }));
   agentDoes(slide, { op: "set", root: "slide", set: { "class/s3": true, background: "#ffffff", transition: "fade" } });

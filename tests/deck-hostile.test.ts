@@ -137,6 +137,7 @@ test("[DECK-18] an entry that names itself, a later one, one on its right or a p
     [entry([LEFT, 5, 0])],
     [entry([LEFT, 5, 1]), fine],
     [entry([RIGHT, 7, 0])],
+    [entry([LEFT + RIGHT, 7, 0, 7, 0])],
     [entry([KEY, 0, 7, 0, ...textOf("a/locked")])],
     [entry([KEY, ...ELEMENTS, ...textOf("a/locked")], 2)],
   ];
@@ -182,6 +183,29 @@ test("[DECK-18] a place in a parent is another value than the same order in none
   merging(slide, top);
 
   expect([inside, none].map((update) => merged(slide, update))).toMatchObject([{ code: "writer_taken" }, { code: "writer_taken" }]);
+});
+
+test("[DECK-18] the same value under another key, or after another entry, is another entry", () => {
+  const slide = grouped();
+  merging(slide, personPuts(slide, { "a/top": "1px", "a/left": "1px" }));
+  const [fresh, over, other] = [write(slide, { "a/color": "#112233" }), write(slide, { "a/top": "2px" }), write(slide, { "a/left": "2px" })];
+  const plain = grouped();
+  const [color, background] = [write(plain, { "a/color": "#112233" }), write(plain, { "a/text-decoration-color": "#112233" })];
+  merging(plain, color);
+  merging(slide, over);
+
+  expect([merged(plain, background), merged(slide, other), merged(slide, fresh)]).toMatchObject([{ code: "writer_taken" }, { code: "writer_taken" }, { code: "writer_taken" }]);
+});
+
+test("[DECK-15] a thing that loses its kind while something is written to it is not there", () => {
+  const slide = grouped();
+  const update = updateOf(opened(slide), (yjs) => {
+    yjs.getMap("elements").delete("a/kind");
+    yjs.getMap("elements").set("a/color", "#112233");
+  });
+
+  expect(merging(slide, update)).toStrictEqual([[]]);
+  expect(Object.keys(readingOf(slide).hashes)).toStrictEqual(["b", "c", "d", "g"]);
 });
 
 test("[DECK-18] an update that comes again after its value was written over changes nothing", () => {

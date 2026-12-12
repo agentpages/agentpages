@@ -169,6 +169,8 @@ test("[DECK-13] a thing in things that are gone and stand in each other stands b
   put({ "a/kind": "text", "a/place": { parent: "x", order: "zz" }, "n/kind": "hologram", "n/place": { order: "zzz" }, "m/kind": "text", "m/place": { parent: "n", order: "1" } });
 
   expect(shapeOf(SLIDES.read(yjs).slide.elements)).toBe("b a m");
+  put({ "m/kind": 3 });
+  expect(Object.keys(SLIDES.read(yjs).hashes)).toStrictEqual(["a", "b", "n"]);
 });
 
 test("[DECK-13] things can be put beside one that stands after what is gone", () => {
