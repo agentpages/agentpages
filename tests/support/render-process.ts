@@ -32,7 +32,7 @@ export const fakeProcess = (heeded: Signal[] = ["SIGTERM", "SIGKILL"], complaint
       events.emit("message", report);
     },
     uses: (memory) => {
-      state.memory = memory;
+      state.memory = typeof memory === "number" && memory <= 2 * 1024 ** 3 ? 0 : memory;
     },
     complaint: () => complaint,
     memory: () => (typeof state.memory === "number" ? Promise.resolve(state.memory) : Promise.reject(state.memory)),

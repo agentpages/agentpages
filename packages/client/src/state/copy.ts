@@ -37,7 +37,7 @@ export const offer = (copy: Copy, commit: Commit): Offered => {
   if (commit.seq !== copy.applied + 1) return { gap: commit.seq > copy.applied };
   const next = unseen(copy, commit);
   copy.applied = commit.seq;
-  next.changes.forEach((change) => {
+  if (next.changes.length > 0) next.changes.forEach((change) => {
     copy.revisions.set(keyOf(change), change.revision);
   });
   return { gap: false, next };
