@@ -1,0 +1,73 @@
+import type { Style } from "../../properties/styles.js";
+import type { Words } from "../content.js";
+import { escaped } from "./escape.js";
+import { type Attributes, element, styleText } from "./tags.js";
+
+type Mark = Exclude<keyof Words, "text" | "look">;
+
+/** The marks of words, from the outer one to the inner. */
+const MARKS: readonly Mark[] = ["href", "bold", "italic", "underline", "strike", "code", "script"];
+
+const TAGS: Readonly<Record<Mark, string>> = { href: "a", bold: "b", italic: "i", underline: "u", strike: "s", code: "code", script: "sup" };
+
+const tagOf = (mark: Mark, { script }: Words): string => (mark === "script" && script === "sub" ? "sub" : TAGS[mark]);
+
+const keyOf = (look: Style = {}): string => JSON.stringify(Object.entries(look).toSorted());
+
+const hasSpace = ({ look }: Words): boolean => look?.["margin-left"] !== undefined || look?.["margin-right"] !== undefined;
+
+/** The look that all of some words have, which is then said once around them. */
+const commonLook = (runs: readonly Words[]): Style | undefined => {
+  const [first, ...more] = runs;
+  if (first === undefined || more.some(({ look }) => keyOf(look) !== keyOf(first.look))) return undefined;
+  return more.length > 0 && hasSpace(first) ? undefined : first.look;
+};
+
+/** Runs that stand together and have the same of one mark. */
+const groupedBy = (mark: Mark, runs: readonly Words[]): Words[][] => {
+  const groups: Words[][] = [];
+  for (const run of runs) {
+    const last = groups.at(-1);
+    if (last !== undefined && last[0]?.[mark] === run[mark]) last.push(run);
+    else groups.push([run]);
+  }
+  return groups;
+};
+
+const isMarked = (run: Words, marks: readonly Mark[]): boolean => marks.some((mark) => run[mark] !== undefined);
+
+const plainText = ({ text }: Words, isPre: boolean): string => (isPre ? escaped(text) : escaped(text).replaceAll("\n", "<br>"));
+
+const bare = (run: Words, isPre: boolean): string => {
+  const style = run.look && styleText(run.look);
+  const text = plainText(run, isPre || run.look?.["white-space"]?.startsWith("pre") === true);
+  return style === undefined ? text : element("span", { attributes: { style }, inner: text });
+};
+
+const withoutLook = ({ look: _, ...run }: Words): Words => run;
+
+const marked = (runs: readonly Words[], { marks, isPre }: { marks: readonly Mark[]; isPre: boolean }): string => {
+  const [mark, ...rest] = marks;
+  if (mark === undefined) return runs.map((run) => bare(run, isPre)).join("");
+  return groupedBy(mark, runs)
+    .map((group) => wrapped(group, { mark, rest, isPre }))
+    .join("");
+};
+
+/** Some words in the tag of a mark, if they have it. The innermost tag says what they look like. */
+const wrapped = (group: readonly Words[], { mark, rest, isPre }: { mark: Mark; rest: readonly Mark[]; isPre: boolean }): string => {
+  const [first] = group;
+  if (first?.[mark] === undefined) return marked(group, { marks: rest, isPre });
+  const look = group.some((run) => isMarked(run, rest)) ? undefined : commonLook(group);
+  const isInner = isPre || look?.["white-space"]?.startsWith("pre") === true;
+  const inner = marked(look === undefined ? group : group.map(withoutLook), { marks: rest, isPre: isInner });
+  const attributes: Attributes = { ...(mark === "href" && { href: first.href }), style: look && styleText(look) };
+  return element(tagOf(mark, first), { attributes, inner });
+};
+
+/** HTML shows no break that nothing follows, so the last one needs another after it. */
+const withLastBreak = (runs: readonly Words[]): Words[] =>
+  runs.length === 0 || runs.at(-1)?.text.endsWith("\n") === true ? [...runs.slice(0, -1), ...runs.slice(-1).map((run) => ({ ...run, text: `${run.text}\n` }))] : [...runs];
+
+/** Words as HTML. Where each space counts, a break is a new line. */
+export const wordsHtml = (runs: readonly Words[], { isPre }: { isPre: boolean }): string => marked(withLastBreak(runs), { marks: MARKS, isPre });

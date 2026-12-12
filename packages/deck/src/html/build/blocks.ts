@@ -76,7 +76,13 @@ const looseText = (around: Environment, content: DraftContent): Draft => ({
 
 const isHolder = ({ node, look }: Box): boolean => isContainer(look) || node.tag === "shape";
 
-const isOneRun = (kids: readonly Inside[]): boolean => kids.length === 1 && kids.every((kid) => !isBox(kid));
+/** The words of a flex group that is nothing but one line of words: bare ones, or those of one `<span>` that says nothing. */
+const lineIn = (kids: readonly Inside[]): readonly Inside[] | undefined => {
+  const [only, ...more] = kids;
+  if (more.length > 0) return undefined;
+  if (only === undefined || !isBox(only) || only.node.tag === "br") return kids;
+  return only.node.tag === "span" && only.node.attributes.size === 0 ? only.children : undefined;
+};
 
 /** Turns the elements of a slide, as HTML has them, into those that a slide holds. */
 export class Blocks {
@@ -124,7 +130,7 @@ export class Blocks {
     const { node } = box;
     const isLaidOut = isFlex(parent);
     if (!isLaidOut && isInLine(box, parent)) {
-      const reason = `<${node.tag}> is a box in a line with others. Put them in a group with display: flex, align-items: center and a gap, and the words beside it in a <span>`;
+      const reason = "It is a box in a line with others. Put them in a group with display: flex, align-items: center and a gap, and the words beside it in a <span>";
       refuse(this.#making, { node, code: "words_box", reason });
     }
     const placed = this.#placed(isLaidOut ? box : asBlock(box, parent), isLaidOut);
@@ -196,9 +202,9 @@ export class Blocks {
     const tag = TEXT_TAGS[node.tag];
     const kids = box.children.filter((child) => isPre(look.environment) || !isBlank(child));
     const isBare = kids.length === 0 && tag === undefined;
-    const isApart = isFlex(box) && kids.length > 0 && !isOneRun(kids) && !isOnlyBreak(kids);
-    if (isBare || isApart || look.behind.length > 0 || !kids.every(isWords) || /^[uo]l$/u.test(node.tag)) return undefined;
-    const words = this.wording.of(kids, { around: look.environment, marks: this.wording.linkOf(box) });
+    const line = isFlex(box) ? lineIn(kids) : kids;
+    if (isBare || line === undefined || look.behind.length > 0 || !line.every(isWords) || /^[uo]l$/u.test(node.tag)) return undefined;
+    const words = this.wording.of(line, { around: look.environment, marks: this.wording.linkOf(box) });
     return draftOf(box, { kind: "text", attributes: { ...(tag !== undefined && { tag }), ...attributes }, content: { words } });
   }
 
@@ -223,5 +229,3 @@ export class Blocks {
     return { file: id };
   }
 }
-
-const isOnlyBreak = (kids: readonly Inside[]): boolean => kids.length === 1 && kids.every((kid) => isBox(kid) && kid.node.tag === "br");

@@ -91,8 +91,7 @@ const edgeText = (side: (typeof SIDES)[number], { parts, surroundings }: { parts
   const stroke = wordOf(style[0]) ?? "none";
   if (stroke === "none" || stroke === "hidden") return "none";
   const colour: Part[] = color.length === 0 ? [{ type: "Identifier", name: "currentcolor" }] : color;
-  const text = valueText(`border-${side}`, { parts: [...widthParts(width), ...style, ...colour], around: surroundings });
-  return text.startsWith("0px ") ? "none" : text;
+  return valueText(`border-${side}`, { parts: [...widthParts(width), ...style, ...colour], around: surroundings });
 };
 
 /** One side of a border is a property, whatever sets its width, its style and its colour. */
@@ -115,7 +114,8 @@ const BACKINGS = ["color", "image", "position", "size", "repeat"] as const satis
 const setBackground = ({ winners, look, surroundings }: Resolving): void => {
   const given = BACKINGS.map((name) => ({ name, winner: taken(winners, `background-${name}`) }));
   const image = given.find(({ name }) => name === "image")?.winner;
-  const winner = image !== undefined && !(image.parts instanceof Unfit) && wordOf(image.parts[0]) === "none" ? given[0]?.winner : (image ?? given[0]?.winner);
+  const isPlain = image === undefined || (!(image.parts instanceof Unfit) && /^(?:none|initial)$/u.test(wordOf(image.parts[0]) ?? ""));
+  const winner = isPlain ? given[0]?.winner : image;
   if (winner === undefined) return;
   const backing = orUnfit(() => backingOf(Object.fromEntries(given.map((one) => [one.name, partsIn(one.winner)])), surroundings));
   if (backing instanceof Unfit) {
@@ -125,8 +125,8 @@ const setBackground = ({ winners, look, surroundings }: Resolving): void => {
   const gradients = backing.layers.flatMap((layer) => ("gradient" in layer ? [layer.gradient] : []));
   const hasPicture = gradients.length < backing.layers.length;
   look.behind = hasPicture ? backing.layers : [];
-  const colour = backing.colour === "transparent" && gradients.length > 0 ? [] : [backing.colour];
-  const value = hasPicture ? backing.colour : [...gradients, ...colour].join(", ");
+  const colour = backing.colour ?? (gradients.length === 0 || hasPicture ? "transparent" : undefined);
+  const value = [...(hasPicture ? [] : gradients), ...(colour === undefined ? [] : [colour])].join(", ");
   if (STYLES.background.allows(value)) look.entries.set("background", entryOf(winner, value));
   else look.misfits.push({ name: "background", code: "style_value", message: "", declaration: winner.declaration });
 };

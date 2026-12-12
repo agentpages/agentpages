@@ -17,17 +17,19 @@ export interface BackedPicture {
 
 export type Layer = { gradient: string } | { picture: BackedPicture };
 
-/** What is behind something: layers, the first on top, and a colour under them all. */
+/** What is behind something: layers, the first on top, and the colour under them all if one is set. */
 export interface Backing {
   layers: Layer[];
-  colour: string;
+  colour: string | undefined;
 }
 
-const FILLS = /^(?:auto(?: auto)?|cover|contain|100%(?: 100%)?|100% auto|auto 100%)$/u;
+/** Whether a part of a layer is said, and not only filled in because the shorthand leaves it out. */
+const isSaid = (parts: readonly Part[]): boolean => parts.length > 0 && wordOf(parts[0]) !== "initial";
 
-const sizeText = (parts: readonly Part[], around: Surroundings): string => {
-  const text = printed(parts, around);
-  return /^(?:cover|contain)$/u.test(text) || text.includes(" ") ? text : `${text} auto`;
+const sizeText = (parts: readonly Part[], around: Surroundings): string | undefined => {
+  const text = isSaid(parts) ? printed(parts, around) : "auto";
+  if (/^(?:cover|contain|auto)$/u.test(text)) return undefined;
+  return text.includes(" ") ? text : `${text} auto`;
 };
 
 const repeatText = (parts: readonly Part[]): string => {
@@ -44,20 +46,21 @@ interface LayerParts {
 }
 
 const gradientText = ({ image, position, size, repeat }: LayerParts, around: Surroundings): string => {
-  const wanted = size.length === 0 ? "auto" : sizeText(size, around);
-  const tile = FILLS.test(wanted) ? "" : ` ${position.length === 0 ? "0% 0%" : positionText(position, around)} / ${wanted}`;
-  return `${printed(image, around)}${tile}${tile === "" ? "" : repeatText(repeat)}`;
+  const extent = sizeText(size, around);
+  const isPlaced = isSaid(position) || extent !== undefined;
+  const place = isPlaced ? ` ${isSaid(position) ? positionText(position, around) : "0% 0%"}` : "";
+  return `${printed(image, around)}${place}${extent === undefined ? "" : ` / ${extent}`}${isSaid(repeat) ? repeatText(repeat) : ""}`;
 };
 
 const pictureOf = ({ position, size }: LayerParts, { source, around }: { source: string; around: Surroundings }): BackedPicture => {
-  const wanted = size.length === 0 ? "auto" : printed(size, around);
+  const wanted = isSaid(size) ? printed(size, around) : "auto";
   if (!/^(?:cover|contain|100%(?: 100%)?)$/u.test(wanted)) throw new Unfit("A picture behind something has the size cover, contain or 100%. For another, place an <img>");
-  return { source, fit: wanted.startsWith("100%") ? "fill" : wanted, at: position.length === 0 ? "0% 0%" : positionText(position, around) };
+  return { source, fit: wanted.startsWith("100%") ? "fill" : wanted, at: isSaid(position) ? positionText(position, around) : "0% 0%" };
 };
 
 const layerOf = (layer: LayerParts, around: Surroundings): Layer[] => {
   const [image] = layer.image;
-  if (image === undefined || wordOf(image) === "none") return [];
+  if (image === undefined || /^(?:none|initial)$/u.test(wordOf(image) ?? "")) return [];
   if (image.type === "Url") return [{ picture: pictureOf(layer, { source: image.value, around }) }];
   if (!isFunction(image, /^(?:linear|radial)-gradient$/iu)) throw new Unfit(`"${textOfAll(layer.image)}" is no background here: a colour, linear-gradient(), radial-gradient() or url(file:<id>)`);
   return [{ gradient: gradientText(layer, around) }];
@@ -72,7 +75,8 @@ export const backingOf = (parts: BackgroundParts, around: Surroundings): Backing
   const [position, size, repeat] = [listOf(parts.position), listOf(parts.size), listOf(parts.repeat)];
   const layers = listOf(parts.image).flatMap((image, at) => layerOf({ image, position: inTurn(position, at), size: inTurn(size, at), repeat: inTurn(repeat, at) }, around));
   const [colour] = parts.color ?? [];
-  const text = colour === undefined ? "transparent" : colourText(colour, around.colour);
+  if (colour === undefined || wordOf(colour) === "initial") return { layers, colour: undefined };
+  const text = colourText(colour, around.colour);
   if (text === undefined) throw new Unfit(`"${textOfAll(parts.color ?? [])}" is no colour: write a hex one, or var(--name) of the theme`);
   return { layers, colour: text };
 };
@@ -106,21 +110,14 @@ const sorted = (layer: readonly Part[]): Record<keyof BackgroundParts | "ignored
 const COMMA: Part = { type: "Operator", value: "," };
 const word = (name: string): Part => ({ type: "Identifier", name });
 
-const DEFAULTS: Readonly<Record<"image" | "position" | "size" | "repeat", Part[]>> = {
-  image: [word("none")],
-  position: [word("left"), word("top")],
-  size: [word("auto")],
-  repeat: [word("repeat")],
-};
-
 /** The longhands that the shorthand `background` stands for. */
 export const backgroundParts = (parts: readonly Part[]): [string, Part[]][] => {
   const layers = splitAt(parts, ",").map(sorted);
   const names = ["image", "position", "size", "repeat"] as const;
   const lists = names.map((name): [string, Part[]] => [
     `background-${name}`,
-    layers.flatMap((layer, at) => [...(at === 0 ? [] : [COMMA]), ...(layer[name].length === 0 ? DEFAULTS[name] : layer[name])]),
+    layers.flatMap((layer, at) => [...(at === 0 ? [] : [COMMA]), ...(layer[name].length === 0 ? [word("initial")] : layer[name])]),
   ]);
   const colour = layers.at(-1)?.color ?? [];
-  return [["background-color", colour.length === 0 ? [word("transparent")] : colour], ...lists];
+  return [["background-color", colour.length === 0 ? [word("initial")] : colour], ...lists];
 };

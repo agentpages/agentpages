@@ -67,6 +67,17 @@ class Tree {
   open(tag: string, at: number): void {
     if (PAGE_TAGS.has(tag)) this.#openPage(tag);
     else this.#openTag(tag, at);
+    if (this.#isEmpty(tag)) this.#shut();
+  }
+
+  /** A `<line>` of a slide holds nothing, whether or not it is closed. One of a drawing is as HTML has it. */
+  #isEmpty(tag: string): boolean {
+    return tag === "line" && this.#inDrawing === 0;
+  }
+
+  #shut(): void {
+    this.#depth -= 1;
+    this.#open = this.#open.parent ?? this.body;
   }
 
   /** Those of a whole page are there already: they only bring what they say of it. */
@@ -89,7 +100,9 @@ class Tree {
     parent.children.push(this.#open);
   }
 
-  text(text: string, at: number): void {
+  text(written: string, at: number): void {
+    const isFirst = this.#open.tag === "pre" && this.#open.children.length === 0;
+    const text = isFirst ? written.replace(/^\r?\n/u, "") : written;
     const last = this.#open.children.at(-1);
     if (last !== undefined && !isTag(last)) last.text += text;
     else this.#open.children.push({ text, place: this.#lines.at(at) } satisfies TextNode);
@@ -97,9 +110,9 @@ class Tree {
 
   close(tag: string): void {
     if (PAGE_TAGS.has(tag)) return;
+    if (this.#isEmpty(tag)) return;
     if (tag === "svg") this.#inDrawing -= 1;
-    this.#depth -= 1;
-    this.#open = this.#open.parent ?? this.body;
+    this.#shut();
   }
 }
 

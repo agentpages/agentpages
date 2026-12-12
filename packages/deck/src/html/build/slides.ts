@@ -104,7 +104,8 @@ export class Slides {
   }
 
   #paragraph(inside: Inside): Inside[] {
-    if (!isBox(inside) || inside.children.every(isWords)) return [inside];
+    if (!isBox(inside)) return [inside];
+    if (inside.children.every(isWords)) return inside.children;
     refuse(this.#making, { node: inside.node, code: "words_box", reason: "Notes are paragraphs of words: write <p> in the <aside>. For a box on the slide, use a <div>" });
     return [];
   }

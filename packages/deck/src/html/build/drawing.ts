@@ -1,6 +1,6 @@
 import { textOfAll } from "../css/nodes.js";
 import { orUnfit, Unfit } from "../faults/faults.js";
-import { isInherited, INITIAL } from "../look/base.js";
+import { INITIAL } from "../look/base.js";
 import type { Environment, Look } from "../look/look.js";
 import { isTag, type TagNode } from "../source/nodes.js";
 import { quoted, escaped } from "../write/escape.js";
@@ -34,8 +34,11 @@ const PX_ONLY = /^(-?[\d.]+)px$/u;
 
 const drawn = (value: string): string => value.replace(PX_ONLY, "$1");
 
-/** Properties that CSS sets on a drawing for the page around it, or that change nothing in it. */
-const IDLE = /^(?:color|display|overflow|box-sizing|margin-.+|padding-.+|position|text-transform|white-space|line-height|text-align|cursor|font-variant-numeric|font-stretch|writing-mode)$/u;
+/** Properties of a look that also change a drawing, and that none of its attributes is. Any other does nothing to it. */
+const LOST = /^(?:transform|filter|mix-blend-mode|text-decoration.*)$/u;
+
+/** Properties that no slide has and that do nothing to a drawing. */
+const IDLE = /^(?:display|overflow|box-sizing|font-stretch|direction)$/u;
 
 type Attributes = Map<string, string>;
 
@@ -58,7 +61,7 @@ export class Drawings {
   #element(node: TagNode, { attributes, around }: { attributes: Attributes; around: Environment }): string {
     const written = [...attributes].map(([name, value]) => ` ${name}="${quoted(value)}"`).join("");
     const inner = node.children.map((child) => (isTag(child) ? this.#inner(child, around) : escaped(child.text))).join("");
-    return `<${node.tag}${written}>${inner}</${node.tag}>`;
+    return inner === "" ? `<${node.tag}${written}/>` : `<${node.tag}${written}>${inner}</${node.tag}>`;
   }
 
   #inner(node: TagNode, around: Environment): string {
@@ -99,16 +102,16 @@ export class Drawings {
   /** What CSS says with properties that a slide has too. */
   #entries(node: TagNode, { entries }: Look): [string, string][] {
     return [...entries].flatMap(([name, { value, declaration }]): [string, string][] => {
-      if (declaration === undefined || IDLE.test(name)) return [];
+      if (declaration === undefined) return [];
       if (ATTRIBUTES.has(name)) return [[name, drawn(value)]];
-      if (!isInherited(name) && value !== INITIAL[name]) this.#refuseLook(node, { name, declaration });
+      if (LOST.test(name) && value !== INITIAL[name]) this.#refuseLook(node, { name, declaration });
       return [];
     });
   }
 
   /** What CSS says with properties that only a drawing has. */
   #strays(node: TagNode, { look: { strays, misfits }, isOuter }: { look: Look; isOuter: boolean }): [string, string][] {
-    for (const { name, declaration } of isOuter ? [] : misfits) this.#refuseLook(node, { name, declaration });
+    for (const { name, declaration } of isOuter ? [] : misfits.filter((misfit) => LOST.test(misfit.name) || ATTRIBUTES.has(misfit.name))) this.#refuseLook(node, { name, declaration });
     return [...strays.values()].flatMap(({ name, parts, declaration }): [string, string][] => {
       const value = drawn(textOfAll(parts));
       if (LOOKS.includes(name) && !isOutside(name, value)) return [[name, value]];

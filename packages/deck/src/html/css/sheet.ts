@@ -45,9 +45,16 @@ const treeIn = (sheet: Sheet, { context, element }: { context: string; element: 
   return "children" in tree && tree.children !== null ? tree.children : [];
 };
 
+/** A value as it was written. */
+const writtenIn = (value: DeclarationPlain["value"], { css, place }: Sheet): string => {
+  if (value.type === "Raw") return value.value.trim();
+  const { loc } = value;
+  return loc ? css.slice(loc.start.offset, loc.end.offset) : textOf(value);
+};
+
 const declarationOf = (node: DeclarationPlain, { sheet, element }: { sheet: Sheet; element: string }): Declaration => ({
   name: node.property.startsWith("--") ? node.property : node.property.toLowerCase(),
-  text: node.value.type === "Raw" ? node.value.value.trim() : textOf(node.value),
+  text: writtenIn(node.value, sheet),
   isImportant: node.important !== false,
   place: placeIn(node, sheet),
   element,
