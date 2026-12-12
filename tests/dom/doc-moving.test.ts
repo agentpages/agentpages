@@ -30,6 +30,14 @@ const three = async (markdown: string): Promise<{ one: Opened; two: Opened; rest
   return { one: one.opened, two: two.opened, rest: doc.rest, agent };
 };
 
+/** Both people with their carets after the first of three blocks. */
+const bothInFirst = async (): ReturnType<typeof three> => {
+  const company = await three("one\n\ntwo\n\nthree");
+  caretAfter(company.one, "one");
+  caretAfter(company.two, "one");
+  return company;
+};
+
 test("[PROSE-33] the caret of a person goes with the block that an agent moves, and what they type next is in it", async () => {
   const { one, rest, agent } = await three("one\n\ntwo\n\nthree");
   caretAfter(one, "one");
@@ -50,9 +58,7 @@ test("[PROSE-33] the caret of a person stays in the half that they are in when a
 });
 
 test("[DOC-76] [PROSE-19] a person moves a block that another one types in: no word is lost, and none is there twice", async () => {
-  const { one, two, rest } = await three("one\n\ntwo\n\nthree");
-  caretAfter(one, "one");
-  caretAfter(two, "one");
+  const { one, two, rest } = await bothInFirst();
   const ids = idsIn(one);
   press(one, "Shift-Alt-ArrowDown");
   typeAt(two, "!");
@@ -64,9 +70,7 @@ test("[DOC-76] [PROSE-19] a person moves a block that another one types in: no w
 });
 
 test("[DOC-76] [PROSE-19] two people who move one block leave its words there once, and undo puts them back", async () => {
-  const { one, two, rest } = await three("one\n\ntwo\n\nthree");
-  caretAfter(one, "one");
-  caretAfter(two, "one");
+  const { one, two, rest } = await bothInFirst();
   press(one, "Shift-Alt-ArrowDown");
   press(two, "Shift-Alt-ArrowDown");
   press(two, "Shift-Alt-ArrowDown");

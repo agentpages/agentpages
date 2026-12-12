@@ -29,15 +29,16 @@ test.each<[string, (ids: string[]) => DocOp, string[], string[]]>([
   expect(before.filter((id) => !after.includes(id))).toHaveLength(gone.length);
 });
 
-test("[PROSE-33] a person who types in a block while an agent splits it, joins it or changes its kind has their words where they typed them", () => {
-  const typing = (op: (ids: string[]) => DocOp): string[] => {
-    const document = writtenAs("one two three\n\nfour");
-    const typed = typedIn(document, [0, (letters) => { letters.insert(11, "x"); }]);
-    edited(document, op);
-    mergedInto(document, typed);
-    return blocksOf(document);
-  };
+/** The blocks after an edit that a person did not see when they typed in the first one. */
+const typing = (op: (ids: string[]) => DocOp): string[] => {
+  const document = writtenAs("one two three\n\nfour");
+  const typed = typedIn(document, [0, (letters) => { letters.insert(11, "x"); }]);
+  edited(document, op);
+  mergedInto(document, typed);
+  return blocksOf(document);
+};
 
+test("[PROSE-33] a person who types in a block while an agent splits it, joins it or changes its kind has their words where they typed them", () => {
   expect(typing(() => ({ op: "split", target: { find: "one" } }))).toStrictEqual(["one", "two thrxee", "four"]);
   expect(typing((ids) => ({ op: "join", target: { blocks: ids } }))).toStrictEqual(["one two thrxee four"]);
   expect(typing(() => ({ op: "set", target: { find: "one" }, level: 2 }))).toStrictEqual(["## one two thrxee", "four"]);

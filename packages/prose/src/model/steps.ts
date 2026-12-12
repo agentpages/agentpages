@@ -62,7 +62,7 @@ interface Restyled {
 }
 
 const restyledIn = (pairs: readonly [Token, Token][], start: number): Restyled[] =>
-  pairs.reduce<Restyled[]>((all, [was, now], offset) => {
+  pairs.reduce<Restyled[]>((all, ...[[was, now], offset]) => {
     if (!("letter" in was && "letter" in now) || Mark.sameSet(was.marks, now.marks)) return all;
     const last = all.at(-1);
     if (last !== undefined && last.at + last.length === start + offset && Mark.sameSet(last.marks, now.marks)) last.length += 1;
