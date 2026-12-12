@@ -84,15 +84,15 @@ export const TAG_OF_KIND: Readonly<Record<ThemedKind, string>> = {
 
 const isKind = (name: string): name is ThemedKind => Object.hasOwn(TAG_OF_KIND, name);
 
-const rootRule = ({ colors, fonts }: Theme): string[] => {
+const rootRule = ({ colors, fonts }: Theme, root: string): string[] => {
   const tokens = [...Object.entries(colors), ...Object.entries(fonts)].map(([name, value]) => `--${name}:${value}`);
-  return tokens.length === 0 ? [] : [`:root{${tokens.join("; ")}}`];
+  return tokens.length === 0 ? [] : [`${root}{${tokens.join("; ")}}`];
 };
 
-/** The look that a deck shares, as the rules of a stylesheet. */
-export const themeCss = (theme: Theme): string =>
+/** The look that a deck shares, as the rules of a stylesheet. Its colours and fonts are set on `root`, such as `:root`. */
+export const themeCss = (theme: Theme, root: string): string =>
   [
-    ...rootRule(theme),
+    ...rootRule(theme, root),
     ...Object.keys(theme.kinds)
       .filter(isKind)
       .map((kind) => `${TAG_OF_KIND[kind]}{${cssOf(theme.kinds[kind] ?? {})}}`),

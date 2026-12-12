@@ -203,7 +203,32 @@ export interface HtmlSource {
 }
 
 // @public
+export const isDrawingAttribute: (name: string, value: string) => boolean;
+
+// @public
+export const isDrawingTag: (tag: string) => boolean;
+
+// @public
 export const isStyleName: (name: string) => name is StyleName;
+
+// @public
+export interface ItemBranch {
+    // (undocumented)
+    item: ListItem;
+    // (undocumented)
+    lists: ItemList[];
+}
+
+// @public
+export interface ItemList {
+    // (undocumented)
+    items: ItemBranch[];
+    // (undocumented)
+    ordered: boolean;
+}
+
+// @public
+export const itemTree: (items: readonly ListItem[]) => ItemBranch[];
 
 // @public
 export type LineEnd = {
@@ -225,6 +250,9 @@ export interface ListItem {
     // (undocumented)
     words: SlideWords[];
 }
+
+// @public (undocumented)
+export const lookOfElement: (theme: Theme, element: SlideElement) => Style;
 
 // @public
 export interface NewThing {
@@ -266,6 +294,9 @@ export interface Place {
     // (undocumented)
     line: number;
 }
+
+// @public
+export const placesOf: (theme: Theme, elements: readonly SlideElement[]) => Style[];
 
 // @public (undocumented)
 export type PropertyCode = "style_unknown" | "style_value" | "attribute_unknown" | "attribute_value";
@@ -404,6 +435,9 @@ export interface TableCell {
 }
 
 // @public
+export const TAG_OF_KIND: Readonly<Record<ThemedKind, string>>;
+
+// @public
 export interface Theme {
     colors: Record<string, string>;
     // (undocumented)
@@ -414,10 +448,16 @@ export interface Theme {
 }
 
 // @public
+export const themeCss: (theme: Theme, root: string) => string;
+
+// @public
 export const THEMED_KINDS: readonly ["slide", "h1", "h2", "h3", "p", "ul", "ol", "pre", "table", "th", "td", "picture", "video", "shape", "line", "chart", "drawing", "frame"];
 
 // @public (undocumented)
 export type ThemedKind = (typeof THEMED_KINDS)[number];
+
+// @public
+export const themedKindOf: (input: Pick<SlideElement, "kind" | "attributes">) => ThemedKind | undefined;
 
 // @public
 export interface ThemeStyle {

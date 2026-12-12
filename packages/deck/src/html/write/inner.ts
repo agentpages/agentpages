@@ -42,7 +42,7 @@ const textHtml = (words: readonly SlideWords[], { one: { attributes }, look, isP
 export const innerHtml = (content: Exclude<ElementContent, { svg: string }>, holder: Holder): string => {
   const { theme, one, depth, isPre } = holder;
   if ("csv" in content) return `\n${escaped(`${chartJson(one.attributes)}\n\n${content.csv}`)}\n`;
-  if ("items" in content) return itemsHtml(content.items, { depth: 0, isPre });
+  if ("items" in content) return itemsHtml(content.items, isPre);
   if ("rows" in content) return rowsHtml(content.rows, { classText: (classes) => classNames(theme, classes), isPre, pad: "  ".repeat(depth) });
   return textHtml(content.words, holder);
 };

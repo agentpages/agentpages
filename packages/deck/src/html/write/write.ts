@@ -22,4 +22,4 @@ export const writeSlide = ({ id, slide, notes }: HtmlSlide, source: HtmlSource):
 export const writeElements = (elements: readonly SlideElement[], source: HtmlSource): string => new Writer(source).elements(elements, { depth: 0, isPre: false }).trimStart();
 
 /** The looks that a deck shares, as a `<style>`. */
-export const writeTheme = (theme: Theme): string => element("style", { inner: `\n${themeCss(theme)}\n` });
+export const writeTheme = (theme: Theme): string => element("style", { inner: `\n${themeCss(theme, ":root")}\n` });
