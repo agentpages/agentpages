@@ -93,6 +93,7 @@
     "@agentpages/renderer": "workspace:*",
     "@agentpages/server": "workspace:*",
     "@agentpages/shell": "workspace:*",
+    "@agentpages/slides": "workspace:*",
     "@agentpages/sqlite": "workspace:*",
     "@agentpages/storage": "workspace:*",
     "@arethetypeswrong/cli": "^0.18.5",

@@ -32,12 +32,14 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@agentpages/deck": "workspace:^",
     "@agentpages/doc": "workspace:^",
     "@agentpages/mcp": "workspace:^",
     "@agentpages/prose": "workspace:^",
     "@agentpages/protocol": "workspace:^",
     "@agentpages/renderer": "workspace:^",
     "@agentpages/server": "workspace:^",
+    "@agentpages/slides": "workspace:^",
     "@agentpages/sqlite": "workspace:^",
     "@agentpages/storage": "workspace:^",
     "@modelcontextprotocol/server": "^2.4.0",

@@ -1,0 +1,13 @@
+import { DECK, SLIDE, SLIDES, type TypesPublishParams } from "@agentpages/protocol";
+import { WORDS, wordsSchema } from "../words/words.js";
+
+/** What publishes the type `slides`, whose pages show `html`: the input of `types_publish` without its `opId` and `baseVersion`. */
+export const slidesType = (html: string): Omit<TypesPublishParams, "opId" | "baseVersion"> => ({
+  typeId: "slides",
+  title: "Slides",
+  description: "A deck of slides that people and agents make together, and that people present.",
+  instructions: "A deck is the live documents of `deck` and `slides`, under the models of those names, and what the elements of each slide hold, in `words`. Change all three in one commit.",
+  collections: { [DECK]: { live: DECK }, [SLIDES]: { live: SLIDE }, [WORDS]: { schema: wordsSchema() } },
+  exports: {},
+  content: { html, permissions: { fullscreen: {} } },
+});
