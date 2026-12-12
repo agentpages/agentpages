@@ -1,5 +1,6 @@
-import { runsIn } from "@agentpages/prose";
 import { asAgent, passForYjs, type Random, readByAgent, sameYjs, seeded, together, type Typist } from "./doc-company.ts";
+import { runsIn } from "@agentpages/prose";
+import * as Y from "yjs";
 import { page } from "./doc-editor.ts";
 import { docEdit } from "./documents.ts";
 import { isObject } from "./json.ts";
@@ -108,9 +109,18 @@ export interface Setting {
   hasTabs?: boolean;
 }
 
+/** Makes Yjs the same in every run. It cannot be when it was loaded before what makes it so. */
+const sameFrom = (seed: number): void => {
+  sameYjs(seed);
+  const { clientID } = new Y.Doc();
+  sameYjs(seed);
+  if (new Y.Doc().clientID !== clientID) throw new Error("Import the play before Yjs, or it is another one in every run.");
+  sameYjs(seed);
+};
+
 /** Plays 120 turns, and lets everything arrive. */
 export const played = async ({ seed, people, turn, alphabet = WITH_EMOJI, start, hasTabs = false }: Setting): Promise<Play> => {
-  sameYjs(seed);
+  sameFrom(seed);
   const random = seeded(seed);
   const play: Play = { doc: await together(people, random), random, alphabet, typed: new Set(), removed: new Set(), commits: 0, tabs: hasTabs ? ["main", SECOND] : ["main"], tab: "main" };
   if (hasTabs) {

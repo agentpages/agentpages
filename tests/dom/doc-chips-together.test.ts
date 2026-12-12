@@ -1,8 +1,8 @@
 import { expect, test } from "vitest";
+import { faultsOf, HAN, NO_FAULTS, played, seedsOf, turnOf } from "../support/play.ts";
 import { changeTab, changeTabAsAgent, CHIP_ACTS, chipAsAgent, onceOpen } from "../support/chip-acts.ts";
 import { actAsAgent, deleteDoc, restoreDoc } from "../support/play-agent.ts";
 import { ACTS, redo } from "../support/play-people.ts";
-import { faultsOf, HAN, NO_FAULTS, played, seedsOf, turnOf } from "../support/play.ts";
 import { removeBlocks, RICH_ACTS, shapeAsAgent } from "../support/rich-acts.ts";
 
 const turn = turnOf({

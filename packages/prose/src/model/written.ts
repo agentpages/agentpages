@@ -7,27 +7,36 @@ import { hunksBetween } from "./hunks.js";
 import { heldAt, type HeldPiece, type Moves } from "./moves.js";
 import { insertPieces, lengthOf, lengthOfAll, type Piece } from "./pieces.js";
 import { isAtom } from "./places.js";
-import { atomPut } from "./remade.js";
+import { wordsPut } from "./remade.js";
 
-/** Puts every atom of a block where a letter or another atom stands in the text, and returns the chips that it changed. */
-const atomsWritten = (text: Y.Text, [at, was, now]: [number, readonly (Node | null)[], Node]): Rewritten[] => {
-  const remade: Rewritten[][] = [];
-  now.forEach((atom, offset) => {
-    if (!isAtom(atom) || was[offset]?.hasMarkup(atom.type, atom.attrs, was[offset].marks) === true) return;
-    remade.push(atomPut(text, [at + offset, was[offset], atom]));
-  });
-  return remade.flat();
+/** The first of the letters that Unicode gives no meaning. */
+const PRIVATE_LETTERS = 0xe0_00;
+
+/** What an atom is: two that say the same are one to a comparison. */
+const atomKey = ({ type, attrs }: Node): string => JSON.stringify([type.name, attrs]);
+
+/** Reads blocks as text in which every atom is a letter of its own, which none of them has. */
+const readerOf = (blocks: readonly Node[]): ((block: Node) => string) => {
+  const words = blocks.map(({ textContent }) => textContent).join("");
+  const letters = new Map<string, string>();
+  let code = PRIVATE_LETTERS;
+  for (const atom of new Set(blocks.flatMap(({ children }) => children.filter(isAtom).map(atomKey)))) {
+    while (words.includes(String.fromCodePoint(code))) code += 1;
+    letters.set(atom, String.fromCodePoint(code));
+    code += 1;
+  }
+  return ({ children }) => children.map((each) => letters.get(atomKey(each)) ?? each.textContent).join("");
 };
 
-/** Makes the letters of a block that begin at a place of the text other letters. What both have stays the same to Yjs, letter by letter. */
-const rewordedIn = (text: Y.Text, [at, was, now]: [number, Node, Node]): Rewritten[] => {
-  let places: (Node | null)[] = was.children.flatMap((words) => Array.from({ length: words.nodeSize }, () => (words.isText ? null : words)));
-  for (const { at: offset, gone, come } of hunksBetween(was.textContent, now.textContent).toReversed()) {
-    text.delete(at + offset, gone.length);
-    text.insert(at + offset, come);
-    places = [...places.slice(0, offset), ...Array.from({ length: come.length }, () => null), ...places.slice(offset + gone.length)];
-  }
-  return atomsWritten(text, [at, places, now]);
+/** Makes the letters and atoms of a block that begin at a place of the text others. What both have stays the same to Yjs, one by one. Returns the chips that it changed. */
+const rewordedIn = (text: Y.Text, [start, was, now]: [number, Node, Node]): Rewritten[] => {
+  const read = readerOf([was, now]);
+  let shift = 0;
+  return hunksBetween(read(was), read(now)).flatMap(({ at, gone, come }) => {
+    const from = at + shift;
+    shift += come.length - gone.length;
+    return wordsPut(text, [start + from, was.content.cut(at, at + gone.length), now.content.cut(from, from + come.length)]);
+  });
 };
 
 const styledIn = (text: Y.Text, [at, now]: [number, Node]): void => {

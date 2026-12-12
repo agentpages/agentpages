@@ -2,7 +2,7 @@ import { blocksIn, proseModel, repairIds, sayRedone, schema, spansOf, stepsWritt
 import type { Node } from "prosemirror-model";
 import { Transform } from "prosemirror-transform";
 import * as Y from "yjs";
-import { docFrom, type Kept, mergedInto, writtenAs } from "./prose-live.ts";
+import { docFrom, editedIn, type Kept, mergedInto, writtenAs } from "./prose-live.ts";
 import { seeded } from "./random.ts";
 
 /** A person who writes as an editor does, with its undo, and sends nothing until a sync. */
@@ -29,7 +29,13 @@ const writerOf = (document: Kept, client: number): Writer => {
 
 const shownTo = ({ text }: Writer): Node => schema.node("doc", null, blocksIn(text));
 
-const lettersOf = (writer: Writer): string => shownTo(writer).textContent;
+/** The letters of a document. The number of a footnote reads as the capital of what its note says. */
+const lettersIn = (doc: Node): string => {
+  const said = new Map(doc.children.map(({ attrs, textContent }) => [attrs.id, textContent.toUpperCase()]));
+  return doc.textBetween(0, doc.content.size, "", ({ attrs, isInline }) => (isInline ? (said.get(attrs.note) ?? "") : ""));
+};
+
+const lettersOf = (writer: Writer): string => lettersIn(shownTo(writer));
 
 /** Does an edit as an editor does: with an id of its own for every block, and into the text step by step. */
 const edits = (writer: Writer, change: (edit: Transform) => void): void => {
@@ -64,6 +70,7 @@ type ActName = keyof typeof ACTS;
 /**
  * What each of two people does, and when: `a` and `b` are their next acts, `A` and `B` their syncs with the Store, and
  * `1` and `2` that they hear of the Store and have not sent what is theirs, so that they may see two copies of a letter.
+ * `g` is an agent that takes the first place of the document away.
  */
 interface Case {
   a: readonly ActName[];
@@ -100,25 +107,42 @@ const act = ({ writer, left, removed }: Player, typed: string[]): void => {
   noted(removed, [before, lettersOf(writer)]);
 };
 
-/** Plays a case, and lets everyone have everything. Returns the letters that were typed. */
-const playedBy = (document: Kept, [one, two, order]: [Player, Player, string]): string[] => {
-  const typed: string[] = [];
+const storedIn = (document: Kept): Node => schema.node("doc", null, blocksIn(docFrom(proseModel.state(document)).getText(TEXT)));
+
+/** An agent writes the first block without its first place. */
+const firstTaken = (document: Kept, removed: Set<string>): void => {
+  const before = storedIn(document);
+  const block = before.child(0);
+  const markdown = block.content.cut(1).content.map((words) => (words.isText ? words.textContent : `[^${String(words.attrs.note)}]`)).join("");
+  if (markdown !== "") editedIn(document, { op: "replace", target: { blocks: [block.attrs.id] }, content: { markdown }, force: true });
+  noted(removed, [lettersIn(before), lettersIn(storedIn(document))]);
+};
+
+/** Plays a case, and lets everyone have everything. Returns the letters that were typed, and those that the agent took away. */
+const playedBy = (document: Kept, [one, two, order]: [Player, Player, string]): { typed: string[]; taken: Set<string> } => {
+  const [typed, taken]: [string[], Set<string>] = [[], new Set()];
   for (const turn of `${order}ABABAB`) {
     const player = "aA1".includes(turn) ? one : two;
-    if ("ab".includes(turn)) act(player, typed);
+    if (turn === "g") firstTaken(document, taken);
+    else if ("ab".includes(turn)) act(player, typed);
     else if ("AB".includes(turn)) sync(document, player.writer);
     else hear(document, player.writer);
   }
-  return typed;
+  return { typed, taken };
 };
+
+/** Two blocks, and two with footnotes in the first. */
+const STARTS = { plain: "ab\n\ncd", noted: "[^e][^f]ab\n\ncd\n\n[^e]: e\n\n[^f]: f" };
 
 /** What is wrong after a case: letters that are gone and that nobody took away, that are there twice, or people who see different pages. */
 const wrongAfter = ({ a, b, order }: Case): string[] => {
-  const document = writtenAs("ab\n\ncd");
+  const document = writtenAs(order.includes("g") ? STARTS.noted : STARTS.plain);
   const [one, two] = [playerOf(document, [1, a]), playerOf(document, [2, b])];
-  const all = ["a", "b", "c", "d", ...playedBy(document, [one, two, order])];
+  const first = lettersOf(one.writer);
+  const { typed, taken } = playedBy(document, [one, two, order]);
+  const all = Array.from(first).concat(typed);
   const shown = lettersOf(one.writer);
-  const isRemoved = (letter: string): boolean => one.removed.has(letter) || two.removed.has(letter);
+  const isRemoved = (letter: string): boolean => [one.removed, two.removed, taken].some((gone) => gone.has(letter));
   return [
     ...all.filter((letter) => !shown.includes(letter) && !isRemoved(letter)).map((letter) => `lost ${letter}`),
     ...all.filter((letter) => shown.split(letter).length > 2).map((letter) => `doubled ${letter}`),
@@ -146,6 +170,10 @@ const everyOrder: Orders = (a, b) => {
   return [...(a > 0 ? after(["a", "aA", "a1"], everyOrder(a - 1, b)) : []), ...(b > 0 ? after(["b", "bB", "b2"], everyOrder(a, b - 1)) : [])];
 };
 
+/** Every order, with an agent that acts once, at every time there is. */
+const withAgent: Orders = (a, b) =>
+  everyOrder(a, b).flatMap((order) => Array.from({ length: order.length + 1 }, (_each, at) => `${order.slice(0, at)}g${order.slice(at)}`));
+
 /** All of one person's acts first, or all of the other's, or in turn with a sync after each. */
 const threeOrders: Orders = (a, b) => [
   "a".repeat(a) + "b".repeat(b),
@@ -155,9 +183,11 @@ const threeOrders: Orders = (a, b) => [
 
 const FEW: readonly ActName[] = ["delete", "move", "undo", "redo"];
 
-/** The sets of cases: the most acts of one person and of both, which, and in which orders. The first runs in seconds and the others in minutes: `CASES` names the one to run. */
+/** The sets of cases: the most acts of one person and of both, which, and in which orders. The first two run in seconds and the others in minutes: `CASES` names another to run. */
 const SETS = {
   some: { most: 2, both: 3, names: FEW, orders: everyOrder },
+  noted: { most: 2, both: 2, names: FEW, orders: withAgent },
+  notedThree: { most: 2, both: 3, names: FEW, orders: withAgent },
   orders: { most: 2, both: 4, names: NAMES, orders: everyOrder },
   three: { most: 3, both: 6, names: NAMES, orders: threeOrders },
   four: { most: 4, both: 8, names: FEW, orders: threeOrders },
@@ -165,9 +195,8 @@ const SETS = {
 
 const isSet = (name: string): name is keyof typeof SETS => Object.hasOwn(SETS, name);
 
-/** The cases that are asked for, one by one. */
-function* casesAsked(): Generator<Case> {
-  const name = process.env.CASES ?? "some";
+/** The cases of a set, one by one. */
+function* casesOf(name: string): Generator<Case> {
   if (!isSet(name)) throw new Error(`There are no cases ${name}.`);
   const { most, both, names, orders } = SETS[name];
   const all = rowsUpTo(most, names);
@@ -177,10 +206,13 @@ function* casesAsked(): Generator<Case> {
   }
 }
 
-/** What is wrong in the cases that are asked for, each with the case. */
-export const wrongInCases = (): string[] => {
+/** The sets that are asked for. */
+export const setsAsked = (): string[] => (process.env.CASES === undefined ? ["some", "noted"] : [process.env.CASES]);
+
+/** What is wrong in the cases of a set, each with the case. */
+export const wrongInCases = (name: string): string[] => {
   const all: string[] = [];
-  for (const each of casesAsked()) {
+  for (const each of casesOf(name)) {
     const wrong = wrongAfter(each);
     if (wrong.length > 0) all.push(`${each.a.join()} | ${each.b.join()} | ${each.order}: ${wrong.join()}`);
   }

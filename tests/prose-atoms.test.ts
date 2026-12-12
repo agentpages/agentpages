@@ -70,6 +70,29 @@ test("[PROSE-15] an agent that puts one footnote in the place of another changes
   expect(linesOf(document)).toStrictEqual(["onxe[n2] two[n1]", "[n1]: why", "[n2]: how"]);
 });
 
+test.each([
+  ["first", 1],
+  ["last", 0],
+])("[PROSE-15] [PROSE-19] an agent that takes away the %s of two footnotes leaves the other what it was, so it is there once when a person brings it back meanwhile", (...[, staying]) => {
+  const document = writtenAs("one[^a][^b] two\n\n[^a]: why\n\n[^b]: how");
+  const [first = ""] = idsOf(document);
+  const [stays] = numbersIn(document).slice(staying);
+  const person = personAt(document);
+  person.text.delete(3, 2);
+  person.history.undo();
+  editedIn(document, { op: "replace", target: { blocks: [first] }, content: { markdown: `one${String(stays)} two` }, force: true });
+  person.save();
+
+  expect(numbersIn(document).filter((number) => number === stays)).toHaveLength(1);
+});
+
+test("[PROSE-15] a letter that Unicode gives no meaning takes the place of a footnote as any other does", () => {
+  const document = writtenAs(NOTED);
+  editedIn(document, { op: "replace", target: { blocks: idsOf(document).slice(0, 1) }, content: { markdown: "one\u{E000} two" }, force: true });
+
+  expect(linesOf(document)[0]).toBe("one\u{E000} two");
+});
+
 test("[PROSE-12] the number of a footnote has the marks of the words around it, in whatever order they came", () => {
   const document = writtenAs(NOTED);
   mergedInto(document, doneBy(document, (text) => { text.format(0, 8, { highlight: { color: "green" } }); }));

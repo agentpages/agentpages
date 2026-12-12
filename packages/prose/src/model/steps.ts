@@ -1,11 +1,11 @@
-import { Mark, type Node } from "prosemirror-model";
+import { Fragment, Mark, type Node } from "prosemirror-model";
 import * as Y from "yjs";
 import type { Rewritten } from "./again.js";
 import { attributesOf, entriesOf, hasMarker, insertWords, markerAt, nameOf, setAttrs, startOf } from "./flat.js";
 import { type Moves, noMoves } from "./moves.js";
 import { lengthOfAll, type Piece, piecesOf } from "./pieces.js";
 import { isAtom } from "./places.js";
-import { atomPut } from "./remade.js";
+import { wordsPut } from "./remade.js";
 import { piecesWritten } from "./written.js";
 
 /** One place of the text: a marker, or a letter or an atom with its marks. */
@@ -95,10 +95,10 @@ const restyle = (text: Y.Text, [start, pairs]: [number, readonly [Token, Token][
 };
 
 /** The atom that one of the same kind takes the place of, and that one, when this is all that changes. */
-const remadeIn = ([was, ...gone]: readonly Token[], [now, ...come]: readonly Token[]): [Node, Node] | undefined => {
+const remadeIn = ([was, ...gone]: readonly Token[], [now, ...come]: readonly Token[]): [Fragment, Fragment] | undefined => {
   if (was === undefined || now === undefined || !("words" in was && "words" in now)) return undefined;
   const isRemade = gone.length + come.length === 0 && isAtom(now.words) && was.words.type === now.words.type;
-  return isRemade ? [was.words, now.words] : undefined;
+  return isRemade ? [Fragment.from(was.words), Fragment.from(now.words)] : undefined;
 };
 
 /** Gives letters that no marker ended the one that ends them now, so that a join with the block before them leaves them where they are. */
@@ -115,7 +115,7 @@ const placesWritten = (text: Y.Text, [at, was, now]: [number, readonly Piece[], 
   const [start, end] = sharedIn(before, after);
   const [gone, come] = [before.slice(start, before.length - end), after.slice(start, after.length - end)];
   const pair = remadeIn(gone, come);
-  const remade = pair === undefined ? [] : atomPut(text, [at + start, ...pair]);
+  const remade = pair === undefined ? [] : wordsPut(text, [at + start, ...pair]);
   if (pair === undefined) {
     text.delete(at + start, gone.length);
     insertTokens(text, [at + start, come]);

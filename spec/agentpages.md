@@ -717,7 +717,7 @@ interface TypeContent {
 - A table is written with a marker before each of its parts: one of the `table`, one of each `row` and one of each `cell`, whose blocks of text follow it, and one of the `end` after the last. What stands in a table before its first row or cell belongs to the first one after it, or, when the marker of a row or a cell was removed, to the cell before. `[PROSE-27]`
 - Every block and every row has an `id` that no other block of the document has. The Store gives one to a block that has none, or one that an earlier block has. `[PROSE-14]`
 - After a merge, every place of a table is in one cell, and every cell names its `column`. A row that someone added while another person added a column gets a cell in it. A column that someone removed while another person added a row is removed from that row too, and its words go to the cell beside them. Of overlapping merged cells, each one shrinks until none covers another. A table without rows or columns is removed, and so is a marker of a table that is not whole. What is written in a cell that goes stays in one beside it, or in paragraphs when no table is left. A table holds at most 10,000 cells: a `merge` that would leave more returns `InvalidParams`. `[PROSE-25]`
-- An edit, or a `restore`, leaves every block and every letter that stays what it was to Yjs, so that it merges with what others write meanwhile. `[PROSE-15]`
+- An edit, or a `restore`, leaves every block, letter and atom that stays what it was to Yjs, so that it merges with what others write meanwhile. `[PROSE-15]`
 
 | Element | Attributes beside `id` and `depth`, a whole number from 0 to 23 |
 |---|---|

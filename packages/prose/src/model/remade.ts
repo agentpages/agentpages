@@ -1,18 +1,24 @@
-import type { Node } from "prosemirror-model";
+import type { Fragment, Node } from "prosemirror-model";
 import type * as Y from "yjs";
 import { idsAt, type Rewritten } from "./again.js";
 import { isChip } from "./chips.js";
 import { insertWords } from "./flat.js";
 
+/** What stands at each place of some words. */
+const placesOf = (words: Fragment): Node[] => words.content.flatMap((node) => Array.from({ length: node.nodeSize }, () => node));
+
 /**
- * Puts an atom in the place of another letter or atom of the text. Yjs cannot change an atom, so a chip of the same kind
- * is returned as the old one again: two people who change one chip at once leave one chip.
+ * Puts words in the place of others in the text. Yjs cannot change an atom, so a chip that takes the place of one of the
+ * same kind is returned as that one again: two people who change one chip at once leave one chip.
  */
-export const atomPut = (text: Y.Text, [at, was, now]: [number, Node | null | undefined, Node]): Rewritten[] => {
-  const old = idsAt(text, [at, 1]);
-  text.delete(at, 1);
-  insertWords(text, [at, now]);
-  if (was?.type !== now.type || !isChip(now)) return [];
-  const [before, after] = [old[0], idsAt(text, [at, 1])[0]];
-  return before === undefined || after === undefined ? [] : [{ now: after, was: before }];
+export const wordsPut = (text: Y.Text, [at, was, now]: [number, Fragment, Fragment]): Rewritten[] => {
+  const old = idsAt(text, [at, was.size]);
+  text.delete(at, was.size);
+  now.content.reduce((place, words) => insertWords(text, [place, words]), at);
+  if (was.size !== now.size) return [];
+  const [ids, before] = [idsAt(text, [at, now.size]), placesOf(was)];
+  return placesOf(now).flatMap((node, offset): Rewritten[] => {
+    const [id, replaced] = [ids[offset], old[offset]];
+    return id !== undefined && replaced !== undefined && isChip(node) && before[offset]?.type === node.type ? [{ now: id, was: replaced }] : [];
+  });
 };
