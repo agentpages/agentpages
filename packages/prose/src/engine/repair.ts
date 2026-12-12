@@ -19,7 +19,7 @@ export const writing = (yjs: Y.Doc, [{ session }, write]: [LiveDocument, () => v
 
 const identified = (count: number): string => `Blocks without an id of their own got one: ${String(count)}.`;
 
-const homed = (words: string): string => `Words that followed no block of text were given a paragraph: ${quoted(words)}`;
+const homed = (words: string): string => `Words that no block of text held were given a paragraph: ${quoted(words)}`;
 
 /** The ids blocks have, and where new ones come from. */
 interface Naming {
@@ -50,20 +50,20 @@ const identify = (markers: readonly Y.Map<unknown>[], naming: Naming): number =>
 
 const wordsOf = ({ ops }: Run): string => ops.map(({ insert }) => String(insert)).join("");
 
-/** Gives letters that follow no marker of a block of text a paragraph, from the last to the first, and returns their words. */
+/** Gives letters that no marker of a block of text ends a paragraph, from the last to the first, and returns their words. */
 const home = (text: Y.Text, [runs, naming]: [readonly Run[], Naming]): string[] => {
   const homeless = runs.filter(({ marker }) => marker === null).toReversed();
-  for (const { start } of homeless) text.insertEmbed(start, new Y.Map(entriesOf(schema.nodes.textblock.create({ id: named(naming) }))));
+  for (const run of homeless) text.insertEmbed(run.start + wordsOf(run).length, new Y.Map(entriesOf(schema.nodes.textblock.create({ id: named(naming) }))));
   return homeless.toReversed().map(wordsOf);
 };
 
-/** The countable item before another one in the text, past the ones that are gone. */
-const leftOf = ({ left }: Y.Item): Y.Item | null => (left === null || (!left.deleted && left.countable) ? left : leftOf(left));
+/** The countable item after another one in the text, past the ones that are gone. */
+const rightOf = ({ right }: Y.Item): Y.Item | null => (right === null || (!right.deleted && right.countable) ? right : rightOf(right));
 
-/** Whether letters follow no marker of a block of text. */
+/** Whether letters are ended by no marker of a block of text. */
 const isHomeless = (item: Y.Item): boolean => {
-  const left = leftOf(item);
-  return left === null || (left.content instanceof Y.ContentType && !isTextMarker(left.content.type));
+  const right = rightOf(item);
+  return right === null || (right.content instanceof Y.ContentType && !isTextMarker(right.content.type));
 };
 
 const isMarking = (text: Y.Text, { parent, content }: Y.Item): boolean => parent !== text || content instanceof Y.ContentType;

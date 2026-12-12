@@ -104,7 +104,7 @@ export const editedIn = (document: Kept, ...ops: unknown[]): LiveEdited => {
 export const letterIds = (document: LiveDocument, block: number): string[] => {
   const text = docFrom(proseModel.state(document)).getText(TEXT);
   const run = runsIn(text)[block];
-  const start = (run?.start ?? 0) + 1;
+  const start = run?.start ?? 0;
   const length = run?.ops.reduce((sum, { insert }) => sum + String(insert).length, 0) ?? 0;
   return Array.from({ length }, (_, at) => JSON.stringify(Y.createRelativePositionFromTypeIndex(text, start + at).item));
 };

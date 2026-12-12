@@ -1,4 +1,4 @@
-import type { Attrs, Mark, Node, NodeType } from "prosemirror-model";
+import type { Attrs, Mark, Node, NodeType, Schema } from "prosemirror-model";
 import * as Y from "yjs";
 import { type BlockName, type MarkName, schema } from "./schema.js";
 
@@ -19,7 +19,7 @@ interface Ops {
   toDelta(): Op[];
 }
 
-/** The marker of a block, or none for letters that follow no marker of a block of text, and what it holds. */
+/** The marker of a block, or none for letters that no marker of a block of text ends, and the letters before it. */
 export interface Run {
   marker: Y.Map<unknown> | null;
   ops: Op[];
@@ -35,22 +35,29 @@ const isBlock = (name: unknown): name is BlockName => typeof name === "string" &
 
 const isRecord = (value: unknown): value is Attrs => typeof value === "object" && value !== null && !Array.isArray(value);
 
-const markIn = ([name, attrs]: [string, unknown]): Mark => {
-  if (!isMark(name) || !isRecord(attrs)) throw unreadable(`mark ${name}`);
-  return schema.mark(name, attrs);
-};
+/** The schema a document is read into: that of this package, or one that shows it the same. */
+type Into = Schema<BlockName | "doc" | "text", MarkName>;
+
+const markIn =
+  (into: Into) =>
+  ([name, attrs]: [string, unknown]): Mark => {
+    if (!isMark(name) || !isRecord(attrs)) throw unreadable(`mark ${name}`);
+    return into.mark(name, attrs);
+  };
 
 /** The marks of some letters. */
-export const marksIn = (attributes: Record<string, unknown> = {}): Mark[] => Object.entries(attributes).map(markIn);
+export const marksIn = (attributes: Record<string, unknown> = {}, into: Into = schema): Mark[] => Object.entries(attributes).map(markIn(into));
 
 const lengthOf = ({ insert }: Op): number => (typeof insert === "string" ? insert.length : 1);
 
-/** The block a marker begins. */
-const typeOf = (marker: Y.Map<unknown>): NodeType => {
+/** The name of the block a marker ends. */
+const nameOf = (marker: Y.Map<unknown>): BlockName => {
   const name = marker.get(TYPE);
   if (!isBlock(name)) throw unreadable(`block ${String(name)}`);
-  return schema.nodes[name];
+  return name;
 };
+
+const typeOf = (marker: Y.Map<unknown>): NodeType => schema.nodes[nameOf(marker)];
 
 const markerIn = (insert: unknown): Y.Map<unknown> | null => {
   if (typeof insert === "string") return null;
@@ -61,22 +68,32 @@ const markerIn = (insert: unknown): Y.Map<unknown> | null => {
 /** Whether something is the marker of a block of text. */
 export const isTextMarker = (type: unknown): boolean => type instanceof Y.Map && isBlock(type.get(TYPE)) && typeOf(type).isTextblock;
 
-const takesLetters = ({ marker }: Run): boolean => marker === null || typeOf(marker).isTextblock;
+const lettersLength = (ops: readonly Op[]): number => ops.reduce((sum, op) => sum + lengthOf(op), 0);
+
+/** The runs that a marker ends: its block with the letters before it, or letters of their own before a block that holds none. */
+const endedBy = (marker: Y.Map<unknown>, [ops, start]: [Op[], number]): Run[] => {
+  if (typeOf(marker).isTextblock) return [{ marker, ops, start }];
+  const own = { marker, ops: [], start: start + lettersLength(ops) };
+  return ops.length === 0 ? [own] : [{ marker: null, ops, start }, own];
+};
 
 /**
- * The runs of a text: a run for each marker, with the letters up to the next one. Letters that follow no marker of a
- * block of text, at the start or after a block that holds none, are a run without a marker.
+ * The runs of a text: a run for each marker, with the letters since the one before. Letters that no marker of a block
+ * of text ends, at the end or before a block that holds none, are a run without a marker.
  */
 export const runsIn = (text: Ops): Run[] => {
   const runs: Run[] = [];
-  let start = 0;
+  let [ops, start, at]: [Op[], number, number] = [[], 0, 0];
   for (const op of text.toDelta()) {
-    const [marker, last] = [markerIn(op.insert), runs.at(-1)];
-    if (marker === null && last !== undefined && takesLetters(last)) last.ops.push(op);
-    else runs.push({ marker, ops: marker === null ? [op] : [], start });
-    start += lengthOf(op);
+    const marker = markerIn(op.insert);
+    at += lengthOf(op);
+    if (marker === null) ops.push(op);
+    else {
+      runs.push(...endedBy(marker, [ops, start]));
+      [ops, start] = [[], at];
+    }
   }
-  return runs;
+  return ops.length === 0 ? runs : [...runs, { marker: null, ops, start }];
 };
 
 /** The attributes of the block of a marker. */
@@ -87,23 +104,34 @@ const attrsOf = (marker: Y.Map<unknown>, type: NodeType): Attrs => {
   return attrs;
 };
 
-const lettersIn = ({ insert, attributes }: Op): Node => schema.text(String(insert), marksIn(attributes));
+const lettersIn =
+  (into: Into) =>
+  ({ insert, attributes }: Op): Node =>
+    into.text(String(insert), marksIn(attributes, into));
 
-/** The block that a run is. It changes nothing. */
-export const blockOf = ({ marker, ops }: Run): Node => {
-  const type = marker === null ? schema.nodes.textblock : typeOf(marker);
-  const node = type.create(marker === null ? null : attrsOf(marker, type), ops.map(lettersIn));
+const made = ({ marker, ops }: Run, into: Into): Node => {
+  const type = into.nodes[marker === null ? "textblock" : nameOf(marker)];
+  const node = type.create(marker === null ? null : attrsOf(marker, type), ops.map(lettersIn(into)));
   node.check();
   return node;
 };
 
-/** The blocks of a text. It changes nothing: what cannot be read is an error, and never removed. */
-export const blocksIn = (text: Ops): Node[] => runsIn(text).map(blockOf);
+/** The block that a run is. It changes nothing. An attribute or a mark that is not valid cannot be read. */
+export const blockOf = (run: Run, into: Into = schema): Node => {
+  try {
+    return made(run, into);
+  } catch (error) {
+    throw error instanceof RangeError ? new Unreadable(error.message) : error;
+  }
+};
 
-/** Whether a block has a marker in the text: all but a block of text without an id, as letters that follow no marker read. */
+/** The blocks of a text. It changes nothing: what cannot be read is an error, and never removed. */
+export const blocksIn = (text: Ops, into: Into = schema): Node[] => runsIn(text).map((run) => blockOf(run, into));
+
+/** Whether a block has a marker in the text: all but a block of text without an id, as letters that no marker ends read. */
 export const hasMarker = ({ isTextblock, attrs }: Node): boolean => !isTextblock || attrs.id !== null;
 
-/** How many places of the text a block takes: its marker, and its letters. */
+/** How many places of the text a block takes: its letters, and its marker. */
 export const sizeOf = (node: Node): number => Number(hasMarker(node)) + node.content.size;
 
 /** Where some blocks begin in the text: the places that the blocks before them take. */
@@ -122,15 +150,15 @@ const NO_MARKS: Record<string, null> = Object.fromEntries(Object.keys(schema.mar
 /** The attributes of Yjs that are some marks, and no others. */
 export const attributesOf = (marks: readonly Mark[]): Record<string, Attrs | null> => ({ ...NO_MARKS, ...Object.fromEntries(marks.map(({ type, attrs }) => [type.name, attrs])) });
 
-/** Writes a block into a text at a place, its marker and its letters, and returns the place after it. */
+/** Writes a block into a text at a place, its letters and its marker, and returns the place after it. */
 const insertBlock = (text: Y.Text, [at, node]: [number, Node]): number => {
-  if (hasMarker(node)) text.insertEmbed(at, new Y.Map(entriesOf(node)));
-  let place = at + Number(hasMarker(node));
+  let place = at;
   for (const { text: letters = "", marks } of node.children) {
     text.insert(place, letters, attributesOf(marks));
     place += letters.length;
   }
-  return place;
+  if (hasMarker(node)) text.insertEmbed(place, new Y.Map(entriesOf(node)));
+  return place + Number(hasMarker(node));
 };
 
 /** Writes blocks into a text at a place. */

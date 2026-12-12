@@ -25,7 +25,7 @@ const lettersAt = (body: Y.Text, at: number): { start: number; length: number } 
   const [runs, blocks] = [runsIn(body), blocksIn(body)];
   const [run, block] = [runs[at], blocks[at]];
   if (run === undefined || block === undefined) throw new TypeError(`There is no block ${at}.`);
-  return { start: run.start + (run.marker === null ? 0 : 1), length: block.content.size };
+  return { start: run.start, length: block.content.size };
 };
 
 /** The letters of a block, to type in. */

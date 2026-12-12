@@ -93,51 +93,77 @@ const asIs = (updates: Uint8Array[]): Uint8Array[] => updates;
 
 const reversed = (updates: Uint8Array[]): Uint8Array[] => updates.toReversed();
 
-test.each([["first", asIs], ["last", reversed]])("[LIVE-3] words typed into a block that another person removes stay at the end of the block before, when they come %s", (_, inOrder) => {
+test.each([["first", asIs], ["last", reversed]])("[LIVE-3] words typed into a block that another person removes stay at the start of the block after, when they come %s", (_, inOrder) => {
   const document = writtenAs("above\n\ngone\n\nbelow");
   const notices = noticesOf(document, ...inOrder([typingIn(document, [1, "kept words "]), removing(document, 1)]));
 
-  expect(blocksOf(document)).toStrictEqual(["abovekept words", "below"]);
+  expect(blocksOf(document)).toStrictEqual(["above", "kept words below"]);
   expect(notices).toStrictEqual([[], []]);
 });
 
-test.each([["first", asIs], ["last", reversed]])("[PROSE-13] words that follow no block of text, at the start or after a divider, get a paragraph with a notice, when they come %s", (_, inOrder) => {
+test.each([["first", asIs], ["last", reversed]])("[PROSE-13] words that no block of text ends, before a divider or at the end, get a paragraph with a notice, when they come %s", (_, inOrder) => {
   const document = writtenAs("gone\n\n---\n\nalso gone");
   const updates = [typingIn(document, [0, "first "]), typingIn(document, [2, "second "]), doneBy(document, (text) => { removeBlock(text, 2); removeBlock(text, 0); })];
   const notices = noticesOf(document, ...inOrder(updates)).flat();
-  const said = ['Words that followed no block of text were given a paragraph: "first"', 'Words that followed no block of text were given a paragraph: "second"'];
+  const said = ['Words that no block of text held were given a paragraph: "first"', 'Words that no block of text held were given a paragraph: "second"'];
 
   expect(blocksOf(document)).toStrictEqual(["first", "---", "second"]);
-  expect(notices.toSorted()).toStrictEqual(said);
+  expect(notices.toSorted((one = "", other = "") => one.localeCompare(other))).toStrictEqual(said);
   expect(new Set(idsOf(document)).size).toBe(3);
 });
 
-test("[PROSE-15] an agent that rewords a block leaves what a person types there meanwhile where it is, and removing a block leaves it at the end of the one before", () => {
-  const document = writtenAs("above\n\nwe ship on Friday\n\nbelow");
-  const [early, late] = [typingIn(document, [1, "Yes, "]), typedIn(document, [2, (text) => { text.insert(5, " it"); }])];
+test("[PROSE-15] an agent that rewords a block leaves what a person types there meanwhile where it is, and removing a block leaves it at the start of the one after", () => {
+  const document = writtenAs("above\n\nwe ship on Friday\n\nbelow\n\nend");
+  const [early, late] = [typingIn(document, [1, "Yes, "]), typingIn(document, [2, "and "])];
   const [, id = "", last = ""] = idsOf(document);
   editedIn(document, { op: "replace", target: { blocks: [id] }, content: { markdown: "We **ship** on Monday" }, force: true }, { op: "delete", target: { blocks: [last] }, force: true });
   const notices = noticesOf(document, early, late);
 
-  expect(readText(document)).toContain("Yes, We **ship** on Monday it");
+  expect(blocksOf(document)).toStrictEqual(["above", "Yes, We ship on Monday", "and end"]);
   expect(notices).toStrictEqual([[], []]);
+});
+
+const asClient = (client: number, act: (text: Y.Text) => void) => (text: Y.Text, yjs: Y.Doc): void => {
+  yjs.clientID = client;
+  act(text);
+};
+
+test.each([[1, 2], [2, 1]])("[PROSE-19] what a person types at the end of the last block stays in it while an agent adds a block after it, for clients %i and %i", (person, agent) => {
+  const document = writtenAs("first\n\nlast");
+  const typed = doneBy(document, asClient(person, (text) => { text.insert(text.length - 1, " words"); }));
+  const added = doneBy(document, asClient(agent, (text) => {
+    text.insert(text.length, "added");
+    text.insertEmbed(text.length, markerOf({ type: "textblock", id: "added" }));
+  }));
+  noticesOf(document, typed, added);
+
+  expect(blocksOf(document)).toStrictEqual(["first", "last words", "added"]);
+});
+
+test.each([[1, 2], [2, 1]])("[PROSE-19] two people who press Enter at the end of one block at once, as another types there, lose and double nothing, for clients %i and %i", (one, other) => {
+  const document = writtenAs("first");
+  const enter = (client: number): Uint8Array => doneBy(document, asClient(client, (text) => { text.insertEmbed(text.length, markerOf({ type: "textblock", id: `new${String(client)}` })); }));
+  const typed = doneBy(document, asClient(3, (text) => { text.insert(text.length - 1, " words"); }));
+  noticesOf(document, enter(one), typed, enter(other));
+
+  expect(blocksOf(document)).toStrictEqual(["first words", "", ""]);
 });
 
 test("[LIVE-3] whoever removes a block removes the words they saw in it, and the others stay", () => {
   const document = writtenAs("above\n\ngone");
   const early: Uint8Array[] = [];
-  const all = doneBy(document, (text) => {
-    text.insert(7, "se");
-    text.insert(1, "from ");
-    text.insert(14, "en, ");
-    early.push(Y.encodeStateAsUpdate(text.doc ?? new Y.Doc()));
-    text.insert(18, "unseen, ");
+  const all = doneBy(document, (text, yjs) => {
+    text.insert(6, "se");
+    text.insert(0, "from ");
+    text.insert(13, "en, ");
+    early.push(Y.encodeStateAsUpdate(yjs));
+    text.insert(17, "unseen, ");
   });
   noticesOf(document, ...early);
   const removed = removing(document, 1);
   noticesOf(document, all, removed);
 
-  expect(blocksOf(document)).toStrictEqual(["from aboveunseen,"]);
+  expect(blocksOf(document)).toStrictEqual(["from above", "unseen,"]);
 });
 
 test("[PROSE-14] a block without an id gets one, and so does a block with that of an earlier one", () => {

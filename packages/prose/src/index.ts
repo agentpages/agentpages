@@ -3,7 +3,7 @@ export type { EditResult, Edits, Guard, Side } from "./edit/types.js";
 export { proseModel } from "./engine/model.js";
 export { parseMarkdown, type Written } from "./markdown/parse.js";
 export { printMarkdown } from "./markdown/print.js";
-export { attributesOf, blockOf, blocksIn, hasMarker, insertBlocks, markerAt, type Run, runsIn, setAttrs, sizeOf, startOf, Unreadable } from "./model/flat.js";
+export { attributesOf, blockOf, blocksIn, entriesOf, insertBlocks, markerAt, type Run, runsIn, setAttrs, Unreadable } from "./model/flat.js";
 export { hashOf } from "./model/hash.js";
 export { repairIds } from "./model/ids.js";
 export { depthOf, isHolder, isItem, isKind } from "./model/places.js";

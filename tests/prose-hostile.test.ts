@@ -7,22 +7,22 @@ import { seeded } from "./support/random.ts";
 const LONG = 200_000;
 
 const longBlock = (text: Y.Text): void => {
-  text.insertEmbed(0, markerOf({ type: "textblock", id: "long1" }));
-  text.insert(1, `${"x".repeat(LONG)} end`);
+  text.insert(0, `${"x".repeat(LONG)} end`);
+  text.insertEmbed(text.length, markerOf({ type: "textblock", id: "long1" }));
 };
 
 test("[LIVE-3] letters by the hundred thousand that a person removes, or a block of them, merge", () => {
   const [byLetters, byBlock] = [kept(), kept()];
   for (const document of [byLetters, byBlock]) mergedInto(document, doneBy(document, longBlock));
-  mergedInto(byLetters, doneBy(byLetters, (text) => { text.delete(1, LONG); }));
+  mergedInto(byLetters, doneBy(byLetters, (text) => { text.delete(0, LONG); }));
   mergedInto(byBlock, doneBy(byBlock, (text) => { removeBlock(text, 0); }));
 
   expect([blocksOf(byLetters), readText(byBlock)]).toStrictEqual([["end"], expect.stringContaining("no text yet")]);
 });
 
 const deepBlock = (depth: number) => (text: Y.Text): void => {
-  text.insertEmbed(text.length, markerOf({ type: "textblock", id: "deep1", depth }));
   text.insert(text.length, "deep");
+  text.insertEmbed(text.length, markerOf({ type: "textblock", id: "deep1", depth }));
 };
 
 test("[PROSE-12] a block deeper than 23 is refused, and an agent's lists nest no deeper", () => {
@@ -55,7 +55,7 @@ const storeOf = (document: Kept): number => Math.max(...docFrom(proseModel.state
 /** The id of a letter of the first block. */
 const letterAt = (document: Kept, at: number): Y.ID => {
   const text = docFrom(proseModel.state(document)).getText(TEXT);
-  return Y.createRelativePositionFromTypeIndex(text, 1 + at).item ?? Y.createID(0, 0);
+  return Y.createRelativePositionFromTypeIndex(text, at).item ?? Y.createID(0, 0);
 };
 
 /** What a document reads as, and what its state reads as when it is all a document holds. */
@@ -64,7 +64,7 @@ const readings = (document: Kept): string[] => [readText(document), readText({ s
 /** Whether an agent and a person can still write, and what they wrote is read from the log and from the state alike. */
 const stillWorks = (document: Kept): boolean => {
   editedIn(document, { op: "insert", at: { root: true }, side: "end", content: { markdown: "by an agent" } });
-  mergedInto(document, doneBy(document, (text) => { text.insert(1, "By a person: "); }));
+  mergedInto(document, doneBy(document, (text) => { text.insert(0, "By a person: "); }));
   const [log = "", state] = readings(document);
   return log === state && log.includes("By a person: words") && log.includes("by an agent");
 };
@@ -75,7 +75,7 @@ test("[PROSE-20] an update that writes as the Store, or at a clock that no edito
   const clock = Y.getState(docFrom(proseModel.state(document)).store, store);
   const asStore = docFrom(proseModel.state(document));
   asStore.clientID = store;
-  asStore.getText(TEXT).insert(1, "forged ");
+  asStore.getText(TEXT).insert(0, "forged ");
   const hostile = [
     structUpdate({ client: store, clock, struct: GC(Number.MAX_SAFE_INTEGER - clock - 5) }),
     structUpdate({ client: 77, clock: 0, struct: GC(2 ** 32 + 1) }),
@@ -131,7 +131,7 @@ test("[PROSE-12] letters that name neighbours with letters between them that the
   const writer = docFrom(proseModel.state(document));
   writer.clientID = 78;
   const before = Y.encodeStateVector(writer);
-  writer.getText(TEXT).insert(5, "uv");
+  writer.getText(TEXT).insert(4, "uv");
   const own = Y.encodeStateAsUpdate(writer, before);
   const pastOwn = Y.mergeUpdates([own, structUpdate({ client: 78, clock: 2, struct: [0x40 | 4, ...varUint(78), 0, ...varString("xy")] })]);
 

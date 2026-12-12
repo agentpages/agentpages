@@ -20,12 +20,11 @@ const styledIn = (text: Y.Text, [at, now]: [number, Node]): void => {
   });
 };
 
-/** Makes a block whose marker is at a place of the text another one. */
+/** Makes a block that begins at a place of the text another one. */
 const blockWritten = (text: Y.Text, [at, was, now]: [number, Node, Node]): void => {
-  if (hasMarker(now) && !now.hasMarkup(now.type, was.attrs)) setAttrs(markerAt(text, at), [was, now]);
-  const letters = at + Number(hasMarker(now));
-  rewordedIn(text, [letters, was.textContent, now.textContent]);
-  styledIn(text, [letters, now]);
+  rewordedIn(text, [at, was.textContent, now.textContent]);
+  styledIn(text, [at, now]);
+  if (hasMarker(now) && !now.hasMarkup(now.type, was.attrs)) setAttrs(markerAt(text, at + now.content.size), [was, now]);
 };
 
 /** Blocks are the same when they have one id. One of another type is another marker to Yjs. */
