@@ -3,7 +3,6 @@ import type { Empty } from "../common/types.js";
 export interface Limits {
   requestTimeoutMs: number;
   syncIntervalMs: number;
-  exportTimeoutMs: number;
   maxHtmlBytes: number;
   maxSchemaBytes: number;
   opRetentionSeconds: number;

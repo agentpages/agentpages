@@ -3,6 +3,7 @@ import { DOC_EXPORTS, DOC_FORMATS, DOC_IMPORT, PDF_FORMAT, type Timers } from "@
 import { freshId } from "@agentpages/prose";
 import type { Shelf } from "../../shelf/shelf.js";
 import { createToast } from "../tabs/toast.js";
+import type { MenuGroup } from "./look.js";
 import { iconButton, make } from "./make.js";
 
 /** What downloads and imports need: the files of the page, the tab that is open, and what opens another. */
@@ -39,16 +40,13 @@ const save = ({ bytes, name, type }: { bytes: Uint8Array; name: string; type: st
   URL.revokeObjectURL(url);
 };
 
-const download = async ({ format, extension }: Format, { files, shelf, random, tab }: FileSetup): Promise<string> => {
-  const id = freshId(new Set(), random);
+const download = async ({ format, extension }: Format, { files, shelf, tab }: FileSetup): Promise<string> => {
   const name = `${shelf.names().tabs.find((one) => one.id === tab())?.name ?? "Document"}.${extension}`;
-  const exported = await files.export({ fileId: id, name, format, tab: tab() });
-  const got = exported.ok ? await files.get(id) : exported;
-  void files.delete(id);
-  if (!exported.ok) return reasonOf(exported.fault);
+  const got = await files.download({ format, part: tab() });
   if (!got.ok) return reasonOf(got.fault);
-  save({ bytes: got.value.bytes, name, type: got.value.file.mimeType });
-  return said(`Downloaded ${name}.`, exported.value.losses);
+  const { bytes, mimeType, losses } = got.value;
+  save({ bytes, name, type: mimeType });
+  return said(`Downloaded ${name}.`, losses);
 };
 
 const imported = async (file: File, { files, random, open }: FileSetup): Promise<string> => {
@@ -71,8 +69,8 @@ const picker = (act: (file: File) => void): HTMLInputElement => {
   return input;
 };
 
-/** The group of a document's menu that downloads the open tab as each format, and imports a Word file as a new tab. */
-export const createFileGroup = (beside: HTMLElement, setup: FileSetup): { element: HTMLElement; close: () => void } => {
+/** The group of a document's menu that downloads the open tab as each format and, for who may write, imports a Word file as a new tab. */
+export const createFileGroup = (beside: HTMLElement, setup: FileSetup): MenuGroup => {
   const toast = createToast(beside, setup.timers);
   const tell = (words: Promise<string>): void => {
     void words.then(toast.show);
@@ -81,5 +79,5 @@ export const createFileGroup = (beside: HTMLElement, setup: FileSetup): { elemen
   const downloads = DOWNLOADS.map((format) => iconButton({ label: `Download ${format.title}`, sign: format.title, act: () => { tell(download(format, setup)); } }));
   const importing = iconButton({ label: "Import Word", sign: "Import", act: () => { input.click(); } });
   const element = make("div", { attributes: { role: "group", "aria-label": "File" }, children: [make("small", { children: ["File"] }), ...downloads, importing, input] });
-  return { element, close: toast.close };
+  return { element, show: (editable) => { importing.hidden = !editable; }, close: toast.close };
 };

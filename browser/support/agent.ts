@@ -1,4 +1,4 @@
-import { fromBase64, type Schema, type Thread, TOOL_SCHEMAS, validate } from "@agentpages/protocol";
+import { type FileInfo, fromBase64, type Schema, type Thread, TOOL_SCHEMAS, validate } from "@agentpages/protocol";
 import { randomUUID } from "node:crypto";
 import { blocksIn } from "@agentpages/prose";
 import type { Node } from "prosemirror-model";
@@ -26,6 +26,10 @@ export interface Doc {
   view: (view: unknown, tab?: string) => Promise<string>;
   /** Changes documents beside the text, such as tabs and lists of choices, in one commit. */
   commit: (...ops: unknown[]) => Promise<void>;
+  /** Lets anyone with the link read the document, and returns the link. */
+  shareToRead: () => Promise<string>;
+  /** The files that the page holds. */
+  files: () => Promise<FileInfo[]>;
   /** The bytes of `main` exported in a format of the type. */
   file: (format: string) => Promise<Uint8Array>;
 }
@@ -67,6 +71,8 @@ const docAt = (call: Call, { pageId, url }: Pick<Doc, "pageId" | "url">): Doc =>
     commit: async (...ops) => {
       await call(TOOL_SCHEMAS.state_commit.result, ["state_commit", { pageId, scope: "page", opId: randomUUID(), ops }]);
     },
+    shareToRead: async () => (await call(TOOL_SCHEMAS.pages_set_access.result, ["pages_set_access", { opId: randomUUID(), pageId, access: "link-read" }])).url,
+    files: async () => (await call(TOOL_SCHEMAS.files_list.result, ["files_list", { pageId }])).files,
     file: async (format) => {
       const fileId = `export-${format}`;
       await call(TOOL_SCHEMAS.pages_export.result, ["pages_export", { opId: randomUUID(), pageId, fileId, name: `Plan.${format}`, format }]);

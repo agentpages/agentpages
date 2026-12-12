@@ -15,7 +15,6 @@ import { expect, test } from "vitest";
 const LIMITS: Limits = {
   requestTimeoutMs: 1,
   syncIntervalMs: 1,
-  exportTimeoutMs: 1,
   maxHtmlBytes: 1,
   maxSchemaBytes: 1,
   opRetentionSeconds: 1,

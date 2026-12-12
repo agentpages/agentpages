@@ -46,7 +46,7 @@ await live.merge(update);
 
 ## Files
 
-`files.put` and `files.get` take and give a `Uint8Array`. The client turns it into the `blob` of the wire.
+`files.put` and `files.get` take and give a `Uint8Array`. The client turns it into the `blob` of the wire. `files.export` saves a file that the Store makes of the page, and `files.download` hands it to the caller instead, also for a viewer who may only read.
 
 ## Links
 
@@ -58,4 +58,4 @@ The sandbox of a page lets it open no window. `client.openLink(url)` asks the ho
 
 ## Not built yet
 
-A view answers `agentpages/view/reveal` and `agentpages/view/export` with `-32601`.
+A view answers `agentpages/view/reveal` with `-32601`.

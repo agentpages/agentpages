@@ -1,5 +1,5 @@
 import type { Feature } from "../extension/constants.js";
-import type { ConvertMethods } from "../convert/methods.js";
+import type { ConvertMethods, DownloadMethods } from "../convert/methods.js";
 import type { FilesMethods } from "../files/methods.js";
 import type { IdentityMethods } from "../identity/methods.js";
 import type { StateMethods } from "../state/methods.js";
@@ -7,7 +7,7 @@ import type { Committed } from "../state/types.js";
 import type { ViewMethods } from "../view/methods.js";
 
 /** Every request of the view extension, in either direction. */
-export interface Methods extends StateMethods, IdentityMethods, FilesMethods, ConvertMethods, ViewMethods {}
+export interface Methods extends StateMethods, IdentityMethods, FilesMethods, ConvertMethods, DownloadMethods, ViewMethods {}
 
 export type MethodName = keyof Methods;
 
@@ -42,8 +42,8 @@ export const METHODS: { readonly [M in MethodName]: MethodInfo<M> } = {
   "agentpages/files/delete": { feature: "files", to: "host", mutates: true },
   "agentpages/pages/export": { feature: null, to: "host", mutates: true },
   "agentpages/doc/import": { feature: null, to: "host", mutates: true },
+  "agentpages/pages/download": { feature: null, to: "host", mutates: false },
   "agentpages/view/reveal": { feature: null, to: "view", mutates: false },
-  "agentpages/view/export": { feature: null, to: "view", mutates: false },
 };
 
 export const NOTIFICATIONS: { readonly [N in NotificationName]: MethodRoute } = {

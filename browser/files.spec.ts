@@ -23,6 +23,30 @@ test("[DOC-87] [DOC-89] a person downloads a tab as Markdown from the document's
   await expect(editor.locator("p")).toHaveText(["We ship on Friday"]);
 });
 
+test("[DOC-87] [DOC-88] [ACCESS-5] someone without an account who may only read a page saves it as Markdown, Word and PDF", async ({ browser, agent }) => {
+  const doc = await agent.publish();
+  await doc.edit({ op: "insert", at: { root: true }, side: "end", content: { markdown: "We ship on Friday" } });
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto(await doc.shareToRead());
+  const frame = page.frameLocator("iframe");
+  await expect(frame.getByRole("textbox", { name: "Document" })).toHaveAttribute("contenteditable", "false");
+  await frame.getByRole("button", { name: "Page style" }).click();
+  await expect(frame.getByRole("dialog", { name: "Page style" }).getByRole("button")).toHaveText(["Markdown", "Word", "PDF"]);
+  const save = async (title: string): Promise<[string, Buffer]> => {
+    const [download] = await Promise.all([page.waitForEvent("download"), frame.getByRole("button", { name: `Download ${title}` }).click()]);
+    return [download.suggestedFilename(), await readFile(await download.path())];
+  };
+  const [markdown, word, pdf] = [await save("Markdown"), await save("Word"), await save("PDF")];
+  const left = await doc.files();
+  await context.close();
+
+  expect([markdown[0], word[0], pdf[0]]).toStrictEqual(["Tab 1.md", "Tab 1.docx", "Tab 1.pdf"]);
+  expect(markdown[1].toString()).toBe("We ship on Friday");
+  expect([word[1].subarray(0, 2).toString(), pdf[1].subarray(0, 5).toString()]).toStrictEqual(["PK", "%PDF-"]);
+  expect(left).toStrictEqual([]);
+});
+
 /** How many sheets a PDF has. */
 const sheetsIn = (pdf: Uint8Array): number => Buffer.from(pdf).toString("latin1").match(/\/Type \/Page\b/gu)?.length ?? 0;
 

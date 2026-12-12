@@ -62,6 +62,7 @@ const UNDECLARED_FIELDS: Record<string, string> = {
   fileId: "string",
   format: "string",
   tab: "string",
+  part: "string",
 };
 
 const KEYWORDS: Record<string, string> = {

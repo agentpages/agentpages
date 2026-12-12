@@ -54,7 +54,6 @@ The extension is `io.github.agentpages/agentpages`, following the MCP extension 
     "limits": {
       "requestTimeoutMs": 30000,
       "syncIntervalMs": 30000,
-      "exportTimeoutMs": 30000,
       "maxHtmlBytes": 1048576,
       "maxSchemaBytes": 65536,
       "opRetentionSeconds": 86400,
@@ -261,28 +260,27 @@ A model of a live collection may turn its documents into files and back. These m
 
 | Id | Method | Params | Result |
 |---|---|---|---|
-| `[FILES-12]` | `agentpages/pages/export` | `{ opId, fileId, name, format, tab? }` | `{ file: FileInfo, losses: string[] }` |
+| `[FILES-12]` | `agentpages/pages/export` | `{ opId, fileId, name, format, part? }` | `{ file: FileInfo, losses: string[] }` |
 | `[FILES-13]` | `agentpages/doc/import` | `{ opId, fileId, id, name? }` | `{ seq: number, revision: number, notices: string[] }` |
+| `[FILES-18]` | `agentpages/pages/download` | `{ format, part? }` | `{ blob, mimeType, losses: string[] }` |
 
-- A Store has both exactly when it advertises `files` and `state` with the model `prose`. `[FILES-14]`
-- `export` saves as the file `fileId`, under the rules of `put`, the file the model makes of the tab `tab` (`main` without it) as it is now, with the `mimeType` that the type declares for `format`. `losses` says, in words for a person, what the file could not carry. `pdf` is a format of every page, where the Store advertises `render` (section 5.5). Any other `format` that is not a key of the `exports` of the page's type, or that its model does not make, returns `InvalidParams`. `[FILES-15]`
+- A Store has all three exactly when it advertises `files` and `state` with the model `prose`. `[FILES-14]`
+- `export` saves as the file `fileId`, under the rules of `put`, the file the model makes of `part` of the page as it is now, with the `mimeType` that the type declares for `format`. A part of a document is a tab, `main` without `part`. `losses` says, in words for a person, what the file could not carry. `pdf` is a format of every page, where the Store advertises `render` (section 5.5). Any other `format` that is not a key of the `exports` of the page's type, or that its model does not make, returns `InvalidParams`. `[FILES-15]`
+- `download` answers with the bytes that `export` would save, and changes nothing. It needs read access. A file larger than `maxFileBytes` returns `LimitExceeded`. `[FILES-19]`
+- A file holds only what a viewer sees of the part: no comments, no earlier or deleted text, no other part, and not who wrote what. `[FILES-20]`
 - The model `prose` makes `md`, Markdown with tables, tasks and footnotes, where each chip is its label, and `docx`, a Word file. `[FILES-16]`
 - `import` makes, in one commit, the tab `id`, named `name` or else the name of the file `fileId` without its extension, after every other tab, and its text of the Word file. `notices` says what the text could not carry. A tab that exists returns `Conflict`, a missing file `NotFound`, and a file that is not a Word file `InvalidParams`. `[FILES-17]`
 
 ### 4.5 Requests to the view
 
-These go from the host to the view. A page that shows documents one at a time, such as a deck showing one slide, lets its host ask for a particular one. A typed page produces the export formats its type declares (section 6). These requests belong to no feature: a view that does not implement one answers `-32601`.
+These go from the host to the view. A page that shows documents one at a time, such as a deck showing one slide, lets its host ask for a particular one. The request belongs to no feature: a view that does not implement it answers `-32601`.
 
 | Id | Method | Params | Result |
 |---|---|---|---|
 | `[VIEW-1]` | `agentpages/view/reveal` | `{ collection, id }` | `{}` |
-| `[VIEW-4]` | `agentpages/view/export` | `{ format }` | `{ blob }` |
 
 - The element that shows a document carries the attribute `data-agentpages-doc="<collection>/<id>"`. `[VIEW-2]`
 - A view answers `reveal` only once that element is present and visible. If it cannot show the document, it answers `NotFound`. `[VIEW-3]`
-- `blob` is base64, as for files. A view that cannot produce `format` answers `NotFound`. `[VIEW-5]`
-- A host offers each format in the type's `exports` by its `title`, sends `export` to the view, and saves the answer as the page's `title` plus the format's `extension`. `[VIEW-6]`
-- A host that gets no answer within `exportTimeoutMs` reports the export as failed. `[VIEW-7]`
 - A host's request to a view has a JSON-RPC `id` that is an id of section 2.1. A view's error carries it as `requestId`. `[VIEW-8]`
 - A host that gets no answer to `reveal` within `requestTimeoutMs` treats it as failed. `[VIEW-9]`
 
@@ -342,7 +340,7 @@ A page's `access` is `private`, `link-read` or `link-write`. With a link setting
 | `[ACCESS-3]` | Owner, as a viewer | read and write | read and write | read and write |
 | `[ACCESS-4]` | Link holder | nothing | read | read and write |
 
-- Read covers opening the page and reading its `page` scope state, files and comments. Write adds changing `page` scope state and files, and commenting. `[ACCESS-5]`
+- Read covers opening the page, reading its `page` scope state, files and comments, and downloading a copy of it. Write adds changing `page` scope state and files, and commenting. `[ACCESS-5]`
 - A signed-in viewer with read access can read and write their own `viewer` scope state. `[ACCESS-6]`
 - Access does not depend on whether a viewer is anonymous. `[ACCESS-7]`
 
@@ -404,7 +402,7 @@ A host treats a version's `csp` and `permissions` as MCP Apps specifies. A host 
 
 ### 5.3 State and files
 
-- The Store exposes each method of sections 4.1 and 4.4 as a tool with the same params plus `pageId`, and the same result and errors. The tool name drops `agentpages/`, then replaces `/` with `_`: `state_get`, `state_list`, `state_commit`, `state_commits`, `state_history`, `files_put`, `files_get`, `files_list`, `files_delete`, `pages_export`, `doc_import`. `[TOOLS-1]`
+- The Store exposes each method of sections 4.1 and 4.4, except `agentpages/pages/download`, as a tool with the same params plus `pageId`, and the same result and errors. The tool name drops `agentpages/`, then replaces `/` with `_`: `state_get`, `state_list`, `state_commit`, `state_commits`, `state_history`, `files_put`, `files_get`, `files_list`, `files_delete`, `pages_export`, `doc_import`. `[TOOLS-1]`
 - Agents use `page` scope only. A tool call with `viewer` scope returns `Forbidden`. `[TOOLS-2]`
 - A Store lists the state tools exactly when it advertises `state`, and the files tools exactly when it advertises `files`. `[TOOLS-3]`
 
@@ -506,12 +504,13 @@ type Diagnostic =
 
 **A PDF of a page**
 
-- `export` of section 4.4 with the `format` `pdf` prints the page as it is once it has settled, under the rules of this section for a render: as a light window of 1280 by 800 shows it, in the styles for print, on A4 paper unless the page says otherwise. `losses` says when the page had not settled. `[RENDER-25]`
+- `export` and `download` of section 4.4 with the `format` `pdf` print the page as it is once it has settled, under the rules of this section for a render: as a light window of 1280 by 800 shows it, in the styles for print, on A4 paper unless the page says otherwise. `losses` says when the page had not settled. `[RENDER-25]`
+- A `download` as `pdf` waits in the queue of the renders: a full queue returns `RateLimited` with `retryAfterMs`. The access of the caller is checked again when its turn comes. `[RENDER-26]`
 
 **Isolation**
 
 - A render runs under the sandbox, origin and CSP rules a host applies to the same page. `[RENDER-19]`
-- A render runs as an anonymous viewer with read access, whatever the page's access: a commit returns `Forbidden`, `viewer` scope returns `Unauthenticated`, and identity is `null`. `[RENDER-20]`
+- A render runs as an anonymous viewer with read access, whatever the page's access: a commit and a `download` return `Forbidden`, `viewer` scope returns `Unauthenticated`, and identity is `null`. `[RENDER-20]`
 - A render is refused every MCP Apps permission, and `sampling/createMessage`, `ui/message`, `ui/update-model-context`, `ui/download-file` and `ui/open-link`, and downloads nothing. `[RENDER-21]`
 - A rendered page cannot reach a private, loopback or link-local network address. The address is checked when each connection is made, redirects included. The deployment's own origin is the exception. `[RENDER-22]`
 - Each render starts with no cookies, storage or credentials from any other. `[RENDER-23]`

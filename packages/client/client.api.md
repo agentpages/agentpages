@@ -14,6 +14,8 @@ import { FileInfo } from '@agentpages/protocol';
 import { FilesListResult } from '@agentpages/protocol';
 import { HostCapability } from '@agentpages/protocol';
 import { Op } from '@agentpages/protocol';
+import { PagesDownloadParams } from '@agentpages/protocol';
+import { PagesDownloadResult } from '@agentpages/protocol';
 import { PagesExportParams } from '@agentpages/protocol';
 import { PagesExportResult } from '@agentpages/protocol';
 import { Paging } from '@agentpages/protocol';
@@ -68,6 +70,12 @@ export interface ClientPorts {
 export const connect: (ports: ClientPorts) => Promise<Client>;
 
 // @public
+export interface Download extends Omit<PagesDownloadResult, "blob"> {
+    // (undocumented)
+    bytes: Uint8Array;
+}
+
+// @public
 export type Fault = {
     kind: "failure";
     failure: Failure;
@@ -87,6 +95,7 @@ export type Fault = {
 export interface Files {
     // (undocumented)
     delete(id: string): Promise<CallResult<void>>;
+    download(file: PagesDownloadParams): Promise<CallResult<Download>>;
     export(file: Omit<PagesExportParams, "opId">): Promise<CallResult<PagesExportResult>>;
     // (undocumented)
     get(id: string): Promise<CallResult<{

@@ -129,8 +129,8 @@ The sections up to the page shell are about prose documents, as the [glossary](g
 |---|---|---|---|---|
 | DOC-85 | Version history | View earlier versions | Read the document at an earlier version | Built |
 | DOC-86 | Restore | Return to a version | Return to a version, refused if the document moved on | Built |
-| DOC-87 | Export to Markdown | Save a copy, if they may write: rough, a reader cannot yet | Get the text, with a list of what did not carry | Built |
-| DOC-88 | Export to Word and PDF | Save a copy | Get the file | Built |
+| DOC-87 | Export to Markdown | Save a copy, also as a reader | Get the text, with a list of what did not carry | Built |
+| DOC-88 | Export to Word and PDF | Save a copy, also as a reader | Get the file | Built |
 | DOC-89 | Import a Word file | Turn a file into a document | Import without retyping, and report losses | Built |
 
 ## Once hosted

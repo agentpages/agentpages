@@ -3,7 +3,7 @@ import { RENDER_SCHEME } from "@agentpages/shell";
 import * as v from "valibot";
 import { sealsOf } from "../auth/seal.js";
 
-const PassSchema = v.object({ url: v.string(), version: v.number(), tab: v.exactOptional(v.string()), exp: v.number() });
+const PassSchema = v.object({ url: v.string(), version: v.number(), part: v.exactOptional(v.string()), exp: v.number() });
 
 const PASS_MS = 60_000;
 
@@ -16,8 +16,8 @@ const SCHEME = `${RENDER_SCHEME} `;
 interface Admission {
   url: string;
   version: number;
-  /** The tab of a document to open. */
-  tab?: string;
+  /** The part of the page to open. */
+  part?: string;
   visitor: Extract<Visitor, { kind: "render" }>;
 }
 
@@ -41,7 +41,7 @@ export const passesUnder = ({ secret, now }: PassOptions): Passes => {
   const admit: Passes["admit"] = (pass) => {
     const pageId = pass.slice(0, PAGE_ID_LENGTH);
     const held = seals.unseal(pageId, pass.slice(PAGE_ID_LENGTH + 1));
-    return held === null || now() > held.exp ? undefined : { url: held.url, version: held.version, ...(held.tab === undefined ? {} : { tab: held.tab }), visitor: { kind: "render", pageId } };
+    return held === null || now() > held.exp ? undefined : { url: held.url, version: held.version, ...(held.part === undefined ? {} : { part: held.part }), visitor: { kind: "render", pageId } };
   };
   return {
     admit,

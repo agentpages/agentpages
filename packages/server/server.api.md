@@ -180,7 +180,7 @@ export interface Renderer {
 // @public
 export interface RenderJob extends Required<RenderInput> {
     print?: {
-        tab?: string;
+        part?: string;
     };
     url: string;
     version: number;

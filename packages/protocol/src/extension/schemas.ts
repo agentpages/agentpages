@@ -11,7 +11,6 @@ const hostEntries = {
   limits: v.object({
     requestTimeoutMs: CountSchema,
     syncIntervalMs: CountSchema,
-    exportTimeoutMs: CountSchema,
     maxHtmlBytes: CountSchema,
     maxSchemaBytes: CountSchema,
     opRetentionSeconds: CountSchema,

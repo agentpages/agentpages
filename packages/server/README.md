@@ -70,7 +70,7 @@ A files operation is declared once, as a state operation is. A file is two rows 
 
 ## Exports and imports
 
-`pages_export` and `doc_import` live in [convert](src/convert). An export runs only formats the page's type lists in `exports` that its model makes, and saves the bytes with the files operations. An import reads a page file, lets the model make the text of a tab, and commits the tab and its text in one commit. A view's download and import call these same operations through its host.
+`pages_export`, `agentpages/pages/download` and `doc_import` live in [convert](src/convert). `fileOf` makes the bytes of both an export and a download, only in formats the page's type lists in `exports` that its model makes, or as `pdf` with a renderer. An export saves them with the files operations; a download answers with them, so whoever reads the page may ask. An import reads a page file, lets the model make the text of a tab, and commits the tab and its text in one commit. A view exports and imports through its host with these same operations.
 
 ## Sweep
 

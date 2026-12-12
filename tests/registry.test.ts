@@ -13,8 +13,8 @@ import {
 import { expect, test } from "vitest";
 import * as fc from "fast-check";
 import { RULES } from "./support/rules.ts";
-import { capabilityExample, methodRows, spec } from "./support/spec.ts";
-import { methodToolRows, parsed, subject, SUBJECTS, verdict } from "./support/subjects.ts";
+import { capabilityExample, spec } from "./support/spec.ts";
+import { methodsWithTool, methodToolRows, parsed, subject, SUBJECTS, verdict } from "./support/subjects.ts";
 import { isObject } from "./support/json.ts";
 import { near, type Shape, withChange } from "./support/values.ts";
 
@@ -37,9 +37,7 @@ const listedToolNames: string[] = (/replaces `\/` with `_`: (.+)\. `\[TOOLS-1\]`
   .split(", ");
 
 test("[TOOLS-1] the tool of a state or files method drops agentpages/ and replaces / with _", () => {
-  const stateAndFiles = methodRows.filter((row) => /^4\.[14] /u.test(row.section)).map((row) => row.name);
-
-  expect(STORE_METHODS).toStrictEqual(stateAndFiles);
+  expect(STORE_METHODS).toStrictEqual(methodsWithTool.map((row) => row.name));
   expect(STORE_METHODS.map(toolName)).toStrictEqual(listedToolNames);
   expect(STORE_METHODS.map(toolName)).toStrictEqual(methodToolRows.map((row) => row.name));
   expect(Object.keys(TOOLS)).toStrictEqual(expect.arrayContaining(listedToolNames));

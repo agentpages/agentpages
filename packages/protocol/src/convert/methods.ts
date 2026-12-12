@@ -7,14 +7,23 @@ export interface PagesExportParams {
   name: string;
   /** A key of the `exports` of the page's type. */
   format: string;
-  /** For a document, the tab to export. Without it, `MAIN`. */
-  tab?: string;
+  /** The part of the page to export. For a document, a tab, and `MAIN` without it. */
+  part?: string;
 }
 
 export interface PagesExportResult {
   file: FileInfo;
   /** What the file could not carry, each in words for a person or an agent. */
   losses: string[];
+}
+
+/** What to download of a page, as `PagesExportParams` has it. */
+export type PagesDownloadParams = Pick<PagesExportParams, "format" | "part">;
+
+export interface PagesDownloadResult extends Pick<PagesExportResult, "losses"> {
+  /** The bytes of the file, as base64. */
+  blob: string;
+  mimeType: string;
 }
 
 export interface DocImportParams {
@@ -39,4 +48,9 @@ export interface DocImportResult {
 export interface ConvertMethods {
   "agentpages/pages/export": { params: PagesExportParams; result: PagesExportResult };
   "agentpages/doc/import": { params: DocImportParams; result: DocImportResult };
+}
+
+/** A copy of a page for whoever reads it, which the page does not keep. No tool does this: an agent exports. */
+export interface DownloadMethods {
+  "agentpages/pages/download": { params: PagesDownloadParams; result: PagesDownloadResult };
 }

@@ -640,6 +640,15 @@ export type DocView = {
 };
 
 // @public
+export interface DownloadMethods {
+    // (undocumented)
+    "agentpages/pages/download": {
+        params: PagesDownloadParams;
+        result: PagesDownloadResult;
+    };
+}
+
+// @public
 export type Empty = Record<string, never>;
 
 // @public (undocumented)
@@ -1109,8 +1118,6 @@ export interface Limits {
     // (undocumented)
     commitRetentionSeconds: number;
     // (undocumented)
-    exportTimeoutMs: number;
-    // (undocumented)
     maxHtmlBytes: number;
     // (undocumented)
     maxRequestBytes: number;
@@ -1357,7 +1364,7 @@ export interface MethodRoute {
 export const METHODS: { readonly [M in MethodName]: MethodInfo<M>; };
 
 // @public
-export interface Methods extends StateMethods, IdentityMethods, FilesMethods, ConvertMethods, ViewMethods {}
+export interface Methods extends StateMethods, IdentityMethods, FilesMethods, ConvertMethods, DownloadMethods, ViewMethods {}
 
 // @public (undocumented)
 export type Mutates<Params> = Params extends {
@@ -1499,6 +1506,16 @@ export interface PagesDeleteParams {
     pageId: string;
 }
 
+// @public
+export type PagesDownloadParams = Pick<PagesExportParams, "format" | "part">;
+
+// @public (undocumented)
+export interface PagesDownloadResult extends Pick<PagesExportResult, "losses"> {
+    blob: string;
+    // (undocumented)
+    mimeType: string;
+}
+
 // @public (undocumented)
 export interface PagesExportParams {
     fileId: string;
@@ -1507,7 +1524,7 @@ export interface PagesExportParams {
     name: string;
     // (undocumented)
     opId: string;
-    tab?: string;
+    part?: string;
 }
 
 // @public (undocumented)
@@ -2255,24 +2272,7 @@ export interface Viewer {
 export type ViewerAccess = "read" | "write";
 
 // @public (undocumented)
-export interface ViewExportParams {
-    // (undocumented)
-    format: string;
-}
-
-// @public (undocumented)
-export interface ViewExportResult {
-    // (undocumented)
-    blob: string;
-}
-
-// @public (undocumented)
 export interface ViewMethods {
-    // (undocumented)
-    "agentpages/view/export": {
-        params: ViewExportParams;
-        result: ViewExportResult;
-    };
     // (undocumented)
     "agentpages/view/reveal": {
         params: ViewRevealParams;

@@ -20,9 +20,23 @@ const REFUSALS: Record<"overrun" | "failed", Refusal> = {
 
 const failed = (): { kind: "failed" } => ({ kind: "failed" });
 
-/** The picture or the PDF of a page, or why there is none. */
-export const pictureOf = async (renderer: Renderer, begin: () => Promise<RenderJob>): Promise<Outcome<Picture>> => {
-  const rendered = await renderer.render(begin).catch(failed);
+const jobOf = (begun: Outcome<RenderJob>): RenderJob => {
+  if (!begun.ok) throw new Error("The page is gone.");
+  return begun.value;
+};
+
+/** The picture or the PDF of a page, or why there is none: also when `begin`, called once its turn has come, refuses. */
+export const pictureOf = async (renderer: Renderer, begin: () => Promise<Outcome<RenderJob>>): Promise<Outcome<Picture>> => {
+  const turn: { job: Promise<Outcome<unknown>> } = { job: Promise.resolve(ok(null)) };
+  const rendered = await renderer
+    .render(() => {
+      const job = begin();
+      turn.job = job;
+      return job.then(jobOf);
+    })
+    .catch(failed);
+  const begun = await turn.job;
+  if (!begun.ok) return begun;
   if (rendered.kind === "picture") return ok(rendered.picture);
   if (rendered.kind !== "busy") return refuse(REFUSALS[rendered.kind]);
   const { retryAfterMs } = rendered;
@@ -34,11 +48,6 @@ const resultOf = ({ job, seq }: Beginning, { data, ...shown }: Picture): Outcome
   return { ...ok({ version: job.version, seq, image: { mimeType, ...job.viewport }, ...shown }), image: { mimeType, data } };
 };
 
-const jobOf = (found: Outcome<Beginning>): RenderJob => {
-  if (!found.ok) throw new Error("The page is gone.");
-  return found.value.job;
-};
-
 const pagesRender = (renderer: Renderer): Handler<RenderInput, RenderResult, Agent> =>
   slowQuery<RenderInput, Page, Beginning, RenderResult, Agent>(TOOL_SCHEMAS.pages_render, {
     target: readablePage(),
@@ -48,15 +57,14 @@ const pagesRender = (renderer: Renderer): Handler<RenderInput, RenderResult, Age
       return ok({ job: { ...RENDER_DEFAULTS, ...params, url: info.url, version: info.version }, seq });
     },
     after: async (asked, again) => {
-      const turn: { found: Promise<Outcome<Beginning>> } = { found: Promise.resolve(ok(asked)) };
-      const begin = async (): Promise<RenderJob> => {
-        turn.found = again();
-        return jobOf(await turn.found);
-      };
-      const picture = await pictureOf(renderer, begin);
-      const found = await turn.found;
-      if (!found.ok) return found;
-      return picture.ok ? resultOf(found.value, picture.value) : picture;
+      const turn = { beginning: asked };
+      const picture = await pictureOf(renderer, async () => {
+        const found = await again();
+        if (!found.ok) return found;
+        turn.beginning = found.value;
+        return ok(found.value.job);
+      });
+      return picture.ok ? resultOf(turn.beginning, picture.value) : picture;
     },
   });
 

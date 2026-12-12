@@ -6,8 +6,8 @@ export interface RenderJob extends Required<RenderInput> {
   url: string;
   /** The page's current version. */
   version: number;
-  /** A PDF of the whole page in place of the picture. For a document, of this tab. */
-  print?: { tab?: string };
+  /** A PDF of the whole page in place of the picture, or of the part that the fragment of its address names. */
+  print?: { part?: string };
 }
 
 export interface Picture {

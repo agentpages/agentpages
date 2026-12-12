@@ -32,7 +32,6 @@ export const addFrame = (element: Element, { editor, timers, state, shelf, tab, 
   line.setAttribute("role", "status");
   element.append(styles, line);
   const history = createHistory(editor, { state, shelf, tab });
-  const group = files && createFileGroup(editor, { ...files, timers, shelf, tab });
-  const look = createLook(editor, group === undefined ? [] : [group.element]);
-  return { line: createStatusLine(line, timers), look: { ...look, close: () => { group?.close(); look.close(); } }, history };
+  const look = createLook(editor, files && createFileGroup(editor, { ...files, timers, shelf, tab }));
+  return { line: createStatusLine(line, timers), look, history };
 };
