@@ -14,7 +14,7 @@ const isSeam = ({ from, to, slice }: ReplaceStep, doc: Node): boolean => slice.o
 /** What writes a step that says more than the documents before and after it, if it does. */
 const writesOf = (text: Y.Text, { step, was, now, moves }: { step: Step; was: Node; now: Node; moves: Moves }): Iterable<YjsWrite> | undefined => {
   if (isWhole(step, was)) return wholeWrites(text, { step, doc: was, moves });
-  return step instanceof ReplaceStep && isSeam(step, was) ? stepWrites(text, { was, now, map: step.getMap(), moves }) : undefined;
+  return step instanceof ReplaceStep && isSeam(step, was) ? stepWrites(text, { was, now, map: step.getMap(), moves, most: Infinity }) : undefined;
 };
 
 /** Writes an edit into Yjs. No letter is written again, but those of blocks that move. */

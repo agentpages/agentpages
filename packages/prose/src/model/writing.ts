@@ -23,7 +23,10 @@ export interface TextWrite extends YjsWrite {
 export const BARE = 100;
 
 /** What a text, or the JSON of a value, takes in bytes at most. */
-export const bytesOf = (value: unknown): number => 3 * JSON.stringify(value).length;
+export const bytesOf = (value: unknown): number => {
+  const json = JSON.stringify(value);
+  return json.length + 2 * (json.match(/[^ -~]/gu) ?? []).length;
+};
 
 export const deleted = (text: Y.Text, [at, length]: [number, number]): TextWrite[] =>
   length === 0 ? [] : [{ bytes: BARE, takes: [at, length], act: () => { text.delete(at, length); } }];
@@ -39,10 +42,19 @@ export interface Writing {
 
 export const bytesIn = (writes: readonly YjsWrite[]): number => writes.reduce((sum, { bytes }) => sum + bytes, 0);
 
-/** Makes changes one whole, which takes at most so many bytes. */
-export const asWhole = function* <T extends YjsWrite>([writes, bytes]: [Iterable<T>, number]): Generator<T> {
-  const whole = { bytes };
-  for (const write of writes) yield { ...write, whole };
+/** Makes changes one whole. */
+export const asWhole = <T extends YjsWrite>(writes: readonly T[]): T[] => {
+  const whole = { bytes: bytesIn(writes) };
+  return writes.map((write) => Object.assign(write, { whole }));
+};
+
+/** What is noted of a text between its changes. It changes nothing. */
+export const noting = (act: () => void): TextWrite => ({ bytes: 0, act });
+
+/** Whether changes can be made with none above so many bytes. It makes none of them. */
+export const areWithin = (writes: Iterable<YjsWrite>, most: number): boolean => {
+  for (const { whole } of writes) if (whole !== undefined && whole.bytes > most) return false;
+  return true;
 };
 
 /** All in one transaction: the one that is under way, if there is one. */

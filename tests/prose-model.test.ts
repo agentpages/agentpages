@@ -2,7 +2,7 @@ import type { LiveDocument } from "@agentpages/protocol";
 import { proseModel } from "@agentpages/prose";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
-import { blocksOf, changeIn, doneBy, editedIn, idsOf, kept, letterIds, markerOf, mergedInto, noticesOf, readText, refusalOf, removeBlock, save, typedIn, worked, writtenAs } from "./support/prose-live.ts";
+import { blocksOf, changeIn, doneBy, editedIn, idsOf, kept, letterIds, markerOf, mergedInto, noticesOf, readText, refusalOf, removeBlock, save, typedIn, worked, writtenAs, MAX_UPDATE_BYTES } from "./support/prose-live.ts";
 
 const mergeOf = (document: LiveDocument, update: Uint8Array): unknown => refusalOf(proseModel.merge(document, update));
 
@@ -227,7 +227,7 @@ test("[PROSE-15] an edit that adds and removes blocks rewords the one between th
 
 test("[PROSE-15] an edit that takes the place of an earlier one is made of the same bytes, whoever asks", () => {
   const asked = [{ op: "insert", at: { root: true }, side: "end", content: { markdown: "a\n\nb" } }];
-  const bytes = [kept(), kept(), { ...kept(), session: "other" }].map((document) => changeIn(worked(proseModel.edit(document, asked))).update);
+  const bytes = [kept(), kept(), { ...kept(), session: "other" }].map((document) => changeIn(worked(proseModel.edit(document, { edit: asked, maxUpdateBytes: MAX_UPDATE_BYTES }))).update);
   const clients = bytes.map((update) => [...new Set(Y.decodeUpdate(update).structs.map(({ id }) => id.client))]);
 
   expect(bytes[1]).toStrictEqual(bytes[0]);
@@ -260,10 +260,10 @@ test("[LIVE-9] a restore brings back what a revision held, with its ids, and lea
 test("[PROSE-10] an edit or a view in no known form is refused by its name, and one that cannot be made with its code", () => {
   const document = writtenAs("words");
   const refused = [
-    proseModel.edit(document, [{ op: "wrap" }]),
-    proseModel.edit(document, "x"),
-    proseModel.edit(document, [{ op: "delete", target: { blocks: ["none"] }, force: true }]),
-    proseModel.edit(document, [{ op: "insert", at: { root: true }, side: "end", content: { text: "x" } }, { op: "delete", target: { root: true } }]),
+    proseModel.edit(document, { edit: [{ op: "wrap" }], maxUpdateBytes: MAX_UPDATE_BYTES }),
+    proseModel.edit(document, { edit: "x", maxUpdateBytes: MAX_UPDATE_BYTES }),
+    proseModel.edit(document, { edit: [{ op: "delete", target: { blocks: ["none"] }, force: true }], maxUpdateBytes: MAX_UPDATE_BYTES }),
+    proseModel.edit(document, { edit: [{ op: "insert", at: { root: true }, side: "end", content: { text: "x" } }, { op: "delete", target: { root: true } }], maxUpdateBytes: MAX_UPDATE_BYTES }),
     proseModel.read(document, { kind: "since" }),
     proseModel.read(document, { kind: "block", id: "none" }),
   ];

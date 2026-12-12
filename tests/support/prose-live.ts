@@ -3,6 +3,9 @@ import { proseModel, runsIn, sayRedone, TEXT } from "@agentpages/prose";
 import * as Y from "yjs";
 import { type Letters, textAt } from "./body.ts";
 
+/** The most bytes of an update that a Store of the tests takes. */
+export const MAX_UPDATE_BYTES = 100_000;
+
 /** What a verdict holds, of a request that must work. */
 export const worked = <T>(verdict: LiveVerdict<T>): T => {
   if (!verdict.ok) throw new Error(verdict.refusal.message);
@@ -42,7 +45,7 @@ export const docFrom = (state: Uint8Array): Y.Doc => {
 export const writtenAs = (markdown: string): Kept => {
   const document = kept();
   const edit = { op: "insert", at: { root: true }, side: "end", content: { markdown } };
-  save(document, worked(proseModel.edit(document, [edit])).change);
+  save(document, worked(proseModel.edit(document, { edit: [edit], maxUpdateBytes: MAX_UPDATE_BYTES })).change);
   return document;
 };
 
@@ -104,7 +107,7 @@ export const refusalOf = (verdict: LiveVerdict<unknown>): unknown => (verdict.ok
 
 /** An agent's edit, saved. */
 export const editedIn = (document: Kept, ...ops: unknown[]): LiveEdited => {
-  const made = worked(proseModel.edit(document, ops));
+  const made = worked(proseModel.edit(document, { edit: ops, maxUpdateBytes: MAX_UPDATE_BYTES }));
   save(document, made.change);
   return made;
 };

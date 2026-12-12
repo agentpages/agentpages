@@ -3,8 +3,9 @@ import * as Y from "yjs";
 import { yjsOf } from "./again.js";
 import { attributesOf, embedOf, entriesOf, markerAt, setAttrs } from "./flat.js";
 import type { Hunk } from "./letters.js";
+import { unitsIn } from "./tables/units.js";
 import { sizeIn, sizeOf, type Token, tokensOf, widthOf } from "./tokens.js";
-import { allWritten, asWhole, AT_ONCE, BARE, bytesIn, bytesOf, deleted, type TextWrite } from "./writing.js";
+import { allWritten, asWhole, AT_ONCE, BARE, bytesOf, deleted, type TextWrite } from "./writing.js";
 
 /** The most code units of letters that one change writes. */
 const MOST = 4096;
@@ -51,22 +52,35 @@ const blocksIn = (tokens: readonly Token[]): Token[][] => {
   return blocks;
 };
 
-const spanInserted = (text: Y.Text, { at, letters, marks }: Span): TextWrite => {
+const bytesOfSpan = ({ letters, marks }: Span): number => BARE + bytesOf([typeof letters === "string" ? letters : embedOf(letters), attributesOf(marks)]);
+
+const bytesOfMarker = (node: Node): number => BARE + bytesOf(entriesOf(node));
+
+const spanInserted = (text: Y.Text, span: Span): TextWrite => {
+  const { at, letters, marks } = span;
   const attributes = attributesOf(marks);
-  if (typeof letters === "string") return { bytes: BARE + bytesOf([letters, attributes]), act: () => { text.insert(at, letters, attributes); } };
-  const embed = embedOf(letters);
-  return { bytes: BARE + bytesOf([embed, attributes]), act: () => { text.insertEmbed(at, embed, attributes); } };
+  const act = (): void => {
+    if (typeof letters === "string") text.insert(at, letters, attributes);
+    else text.insertEmbed(at, embedOf(letters), attributes);
+  };
+  return { bytes: bytesOfSpan(span), act };
 };
 
+/** The letters and atoms of a block that begins at a place. */
+const spansIn = (tokens: readonly Token[], at: number): Span[] =>
+  joined(placed(tokens, [at, itself]).flatMap(([place, token]): Span[] => ("letter" in token ? [{ at: place, letters: token.letter, marks: token.marks }] : [])));
+
+const markersIn = (tokens: readonly Token[]): Node[] => tokens.flatMap((token) => ("node" in token ? [token.node] : []));
+
+/** At most how many bytes it takes to write places into a text. */
+export const weightOfAll = (tokens: readonly Token[]): number =>
+  [...markersIn(tokens).map(bytesOfMarker), ...blocksIn(tokens).flatMap((block) => spansIn(block, 0).map(bytesOfSpan))].reduce((sum, bytes) => sum + bytes, 0);
+
 /** Inserts the marker of a block and then its letters before it, so that no letter is ever without a block. */
-const blockInserted = (text: Y.Text, [at, tokens]: [number, readonly Token[]]): TextWrite[] => {
-  const markers = tokens.flatMap((token) => ("node" in token ? [entriesOf(token.node)] : []));
-  const letters = placed(tokens, [at, itself]).flatMap(([place, token]): Span[] => ("letter" in token ? [{ at: place, letters: token.letter, marks: token.marks }] : []));
-  return [
-    ...markers.map((entries): TextWrite => ({ bytes: BARE + bytesOf(entries), act: () => { text.insertEmbed(at, new Y.Map(entries)); } })),
-    ...joined(letters).map((span) => spanInserted(text, span)),
-  ];
-};
+const blockInserted = (text: Y.Text, [at, tokens]: [number, readonly Token[]]): TextWrite[] => [
+  ...markersIn(tokens).map((node): TextWrite => ({ bytes: bytesOfMarker(node), act: () => { text.insertEmbed(at, new Y.Map(entriesOf(node))); } })),
+  ...spansIn(tokens, at).map((span) => spanInserted(text, span)),
+];
 
 const blocksInserted = (text: Y.Text, [at, tokens]: [number, readonly Token[]]): TextWrite[] => {
   let place = at;
@@ -77,30 +91,40 @@ const blocksInserted = (text: Y.Text, [at, tokens]: [number, readonly Token[]]):
   });
 };
 
-const typeOf = (token: Token): string => ("node" in token ? token.node.type.name : "");
-
-/** Places in a row: a whole table, or what stands between two. */
-const tablesIn = (tokens: readonly Token[]): Token[][] => {
-  const parts: Token[][] = [[]];
-  for (const token of tokens) {
-    if (typeOf(token) === "table") parts.push([]);
-    parts.at(-1)?.push(token);
-    if (typeOf(token) === "end") parts.push([]);
-  }
-  return parts;
-};
-
-const isTable = ([first]: readonly Token[]): boolean => first !== undefined && typeOf(first) === "table";
-
-/** What writes places into a text. A table comes as one, for the Store takes away what is left of one that is not whole. */
-export const inserted = (text: Y.Text, [at, tokens]: [number, readonly Token[]]): TextWrite[] => {
-  let place = at;
-  return tablesIn(tokens).flatMap((part) => {
-    const writes = blocksInserted(text, [place, part]);
-    place += sizeIn(part);
-    return isTable(part) ? Array.from(asWhole([writes, bytesIn(writes)])) : writes;
+/** What writes places into a text. Rows of a table come as one each, and the first of a new table with the table. */
+export const inserted = (text: Y.Text, [at, tokens]: [number, readonly Token[]]): TextWrite[] =>
+  unitsIn(tokens).flatMap((unit) => {
+    const writes = blocksInserted(text, [at + unit.from, unit.tokens]);
+    return unit.isWhole ? asWhole(writes) : writes;
   });
+
+/** Places in a row, each part of them no larger than what one change writes. */
+const chunksIn = (tokens: readonly Token[]): Token[][] => {
+  const chunks: Token[][] = [];
+  let left = 0;
+  for (const token of tokens) {
+    if (left <= 0) {
+      chunks.push([]);
+      left = MOST;
+    }
+    chunks.at(-1)?.push(token);
+    left -= "node" in token ? bytesOf(entriesOf(token.node)) : widthOf(token.letter);
+  }
+  return chunks;
 };
+
+/**
+ * What takes places out of a text, from the last to the first, and the last rows of a table before the first. Each change
+ * counts as what it takes to bring back what it takes out.
+ */
+export const removed = (text: Y.Text, [at, tokens]: [number, readonly Token[]]): TextWrite[] =>
+  unitsIn(tokens).toReversed().flatMap((unit) => {
+    const parts = unit.isWhole ? [unit.tokens] : chunksIn(unit.tokens);
+    return parts.flatMap((part) => {
+      const writes = deleted(text, [at + unit.from, sizeIn(part)]).map((write) => Object.assign(write, { bytes: weightOfAll(part) }));
+      return unit.isWhole ? asWhole(writes) : writes;
+    });
+  });
 
 /** A place that stays, as it is and as it is to be. */
 type Pair = [was: Token, now: Token];
@@ -137,7 +161,7 @@ export const hunksWritten = (text: Y.Text, { at, was, now, hunks }: { at: number
     const stays = pairsOf(was.slice(wasAt, hunk.was), now.slice(nowAt, hunk.now));
     const come = now.slice(hunk.now, hunk.now + hunk.come);
     const next = place + sizeIn(now.slice(nowAt, hunk.now));
-    writes.push(restyled(text, [place, stays]), deleted(text, [next, sizeIn(was.slice(hunk.was, hunk.was + hunk.gone))]), inserted(text, [next, come]));
+    writes.push(restyled(text, [place, stays]), removed(text, [next, was.slice(hunk.was, hunk.was + hunk.gone)]), inserted(text, [next, come]));
     [wasAt, nowAt, place] = [hunk.was + hunk.gone, hunk.now + hunk.come, next + sizeIn(come)];
   }
   return writes.flat();

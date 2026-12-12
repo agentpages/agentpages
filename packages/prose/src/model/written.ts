@@ -71,16 +71,17 @@ const partsBetween = (was: readonly Piece[], now: readonly Piece[]): PlacedPart[
 };
 
 /** What makes pieces that stay, and begin at a place of the text, the ones they are now. */
-const keptWrites = function* (text: Y.Text, [start, was, now]: [number, readonly Piece[], readonly Piece[]]): Generator<TextWrite> {
+const keptWrites = (text: Y.Text, [start, was, now]: [number, readonly Piece[], readonly Piece[]]): TextWrite[] => {
   let at = start;
-  for (const [offset, piece] of now.entries()) {
-    yield* pieceWrites(text, [at, was[offset] ?? piece, piece]);
+  return now.flatMap((piece, offset) => {
+    const writes = pieceWrites(text, [at, was[offset] ?? piece, piece]);
     at += lengthOf(piece);
-  }
+    return writes;
+  });
 };
 
 /** Some pieces that begin at a place of a text, and those that they are to be. */
-interface Change {
+export interface PieceChange {
   at: number;
   was: readonly Piece[];
   now: readonly Piece[];
@@ -89,13 +90,13 @@ interface Change {
 }
 
 /** What makes pieces of a text others, so that whatever is the same stays what it is to Yjs. */
-export const piecesWrites = function* (text: Y.Text, { at: start, was, now, moves }: Change): Generator<TextWrite> {
+export const piecesWrites = (text: Y.Text, { at: start, was, now, moves }: PieceChange): TextWrite[] => {
   let at = start;
-  for (const part of partsBetween(was, now)) {
+  return partsBetween(was, now).flatMap((part) => {
     const [before, after] = [was.slice(part.was, part.was + part.count), now.slice(part.now, part.now + part.count)];
-    if (part.removed === true) yield* piecesTaken(text, [at, before, moves]);
-    else if (part.added === true) yield* piecesPut(text, [at, after, moves]);
-    else yield* keptWrites(text, [at, before, after]);
-    at += part.removed === true ? 0 : lengthOfAll(after);
-  }
+    if (part.removed === true) return piecesTaken(text, [at, before, moves]);
+    const place = at;
+    at += lengthOfAll(after);
+    return part.added === true ? piecesPut(text, [place, after, moves]) : keptWrites(text, [place, before, after]);
+  });
 };

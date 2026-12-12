@@ -10,14 +10,17 @@ interface Telling extends DocStatus {
   loaded: boolean;
   /** Whether it holds something this editor does not know. */
   foreign: boolean;
+  /** Whether what the person just did was too large to be done. */
+  stopped: boolean;
 }
 
 /** What a person is told about a document. Nothing when all is well. */
-const wordsOf = ({ readOnly, loaded, current, foreign, saved }: Telling, isLong: boolean): string => {
+const wordsOf = ({ readOnly, loaded, current, foreign, stopped, saved }: Telling, isLong: boolean): string => {
   const told: [boolean, string][] = [
     [readOnly && !saved, "Read only. Your last changes are not saved."],
     [!loaded, isLong ? "Loading…" : ""],
     [foreign, "This page is newer than its editor. Reload to write."],
+    [stopped, "That row is too large to be saved at once. Shorten it, or split its merged cells, and try again."],
     [!current, readOnly ? "Offline" : "Offline, will save when reconnected"],
     [!saved && isLong, "Saving…"],
   ];

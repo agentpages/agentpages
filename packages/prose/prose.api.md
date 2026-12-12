@@ -56,6 +56,9 @@ export const blocksOf: (doc: Node_2) => Block[];
 export { BODY }
 
 // @public
+export const canWrite: (text: Y.Text, input: [Transform, number]) => boolean;
+
+// @public
 export const COLUMN_WIDTHS: readonly [40, 1200];
 
 // @public
@@ -223,7 +226,7 @@ export type ReadResult = {
 };
 
 // @public
-export type RefusalCode = "guard_mismatch" | "find_none" | "block_gone" | "guard_missing" | "find_repeats" | "not_inline" | "blocks_apart" | "overlap" | "wrong_target" | "bad_link" | "cell_none";
+export type RefusalCode = "guard_mismatch" | "find_none" | "block_gone" | "guard_missing" | "find_repeats" | "not_inline" | "blocks_apart" | "overlap" | "wrong_target" | "bad_link" | "cell_none" | "row_too_large";
 
 // @public
 export const repairIds: (edit: Transform, random: Random) => void;
@@ -293,6 +296,9 @@ export const unmerged: (grid: Grid, cell: Area) => Grid;
 
 // @public
 export class Unreadable extends Error {}
+
+// @public
+export const weightOf: (transaction: Y.Transaction) => number;
 
 // @public
 export const withLines: (grid: Grid, lines: Lines) => Grid;

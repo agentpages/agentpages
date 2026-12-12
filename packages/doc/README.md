@@ -21,7 +21,7 @@ const stop = session.watch((body, status) => show(body, status));
 
 `createDocSession` keeps a [Yjs](https://yjs.dev) document equal to the Store's, and saves every change made in it. It has no DOM. `body` is the text that holds the blocks; it is null until the document was read, and another one once the document was deleted and read again.
 
-- **Saving.** Changes are gathered for 250 ms and saved one update at a time: what is made meanwhile is merged into the next, up to `maxUpdateBytes` in each. One change that is larger by itself is refused. `flush()` saves at once.
+- **Saving.** Changes are gathered for 250 ms and saved one update at a time: what is made meanwhile is merged into the next, up to `maxUpdateBytes` in each. A change that is larger is written as several, and one undo takes all of them back. A row of a table that is too large by itself is not written, and the person is told. `flush()` saves at once.
 - **Reading again.** After a resync, or a save that does not fit or whose outcome is unknown, what the Store has goes into the copy, so undo still works. The copy is made anew, with what the Store does not have yet, when the Store no longer has the rest of it. A delete is an edit like any other: what the person typed and the Store did not have yet stays.
 - **Read only.** With the `access` `"read"` from the start. After `Forbidden`, `NotFound` or `LimitExceeded`, once the view is torn down, or when the same update does not fit twice, nothing more is saved, and the person's text stays on the screen.
 - **Holding.** Between `hold()` and the cancel it returns, what others write waits.

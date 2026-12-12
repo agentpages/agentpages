@@ -3,6 +3,7 @@ import { TextSelection } from "prosemirror-state";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
 import { answered, box, editing, type Editor, others, paste, press, reset, type } from "../support/doc-editor.ts";
+import { caretAfter, click, posOf } from "../support/doc-tables.ts";
 import { markerOf, readText, writtenAs } from "../support/prose-live.ts";
 
 const TABLE = "| a | b |\n|---|---|\n| c | d |";
@@ -14,20 +15,6 @@ const editingTable = (markdown = TABLE): Editor => {
   reset(editor);
   box(editor).focus();
   return editor;
-};
-
-/** Where some words are. */
-const posOf = ({ view }: Editor, words: string): number => {
-  let found = -1;
-  view.state.doc.descendants((node, pos) => {
-    if (found === -1 && node.isText && node.text?.includes(words) === true) found = pos + node.text.indexOf(words);
-  });
-  return found;
-};
-
-const caretAfter = (editor: Editor, words: string): void => {
-  const pos = posOf(editor, words) + words.length;
-  editor.view.dispatch(editor.view.state.tr.setSelection(TextSelection.create(editor.view.state.doc, pos)));
 };
 
 const cellsBetween = (editor: Editor, [first, last]: [string, string]): void => {
@@ -47,13 +34,6 @@ const readBack = async (editor: Editor): Promise<string> => {
 const choose = (editor: Editor, { after, names }: { after: string; names: string[] }): void => {
   caretAfter(editor, after);
   for (const name of names) click(editor, name);
-};
-
-const click = ({ element }: Editor, name: string): void => {
-  const found = [...element.ownerDocument.querySelectorAll("button")].find((button) => button.getAttribute("aria-label") === name && button.closest("[hidden]") === null);
-  if (found === undefined) throw new Error(`There is no button "${name}".`);
-  found.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-  found.click();
 };
 
 test("[DOC-26] [DOC-35] a person types in a cell, and an agent reads it in its place", async () => {

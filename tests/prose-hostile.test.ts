@@ -1,7 +1,7 @@
 import { proseModel, runsIn, sayRedone, TEXT } from "@agentpages/prose";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
-import { blocksOf, docFrom, doneBy, editedIn, type Kept, kept, markerOf, mergedInto, readText, refusalOf, removeBlock, writtenAs } from "./support/prose-live.ts";
+import { blocksOf, docFrom, doneBy, editedIn, type Kept, kept, markerOf, mergedInto, readText, refusalOf, removeBlock, writtenAs, MAX_UPDATE_BYTES } from "./support/prose-live.ts";
 import { seeded } from "./support/random.ts";
 
 const LONG = 200_000;
@@ -107,7 +107,7 @@ test("[PROSE-12] a merge that brings bytes, JSON or a value among letters, or at
 });
 
 test("[PROSE-10] a find or a search without a letter is refused", () => {
-  const empty = [{ op: "delete", target: { find: "" } }, { op: "delete", target: { find: "  \n" } }].map((op) => refusalOf(proseModel.edit(kept(), [op])));
+  const empty = [{ op: "delete", target: { find: "" } }, { op: "delete", target: { find: "  \n" } }].map((op) => refusalOf(proseModel.edit(kept(), { edit: [op], maxUpdateBytes: MAX_UPDATE_BYTES })));
   const searches = ["", " "].map((text) => refusalOf(proseModel.read(kept(), { kind: "search", text })));
 
   expect([...empty, ...searches]).toStrictEqual(Array.from({ length: 4 }, () => expect.objectContaining({ error: "InvalidParams" }) as unknown));

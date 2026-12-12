@@ -5,8 +5,8 @@ import { idsAt } from "./again.js";
 import { startOf } from "./flat.js";
 import { lengthOf, lengthOfAll, type Piece, piecesOf } from "./pieces.js";
 import { tokensIn } from "./tokens.js";
-import { inserted } from "./writes.js";
-import { deleted, type TextWrite } from "./writing.js";
+import { inserted, removed } from "./writes.js";
+import { noting, type TextWrite } from "./writing.js";
 
 /** A piece that a change took out of a text or put into it, and the ids of its places there. */
 export interface HeldPiece {
@@ -33,17 +33,21 @@ const heldAt = (text: Y.Text, [start, pieces]: [number, readonly Piece[]]): Held
   });
 };
 
+/** Notes pieces that a change is about to take out of a text. */
+export const goneNoted = (text: Y.Text, [at, pieces, moves]: [number, readonly Piece[], Moves]): TextWrite =>
+  noting(() => { moves.gone = [...moves.gone, ...heldAt(text, [at, pieces])]; });
+
+/** Notes pieces that a change has put into a text. */
+export const comeNoted = (text: Y.Text, [at, pieces, moves]: [number, readonly Piece[], Moves]): TextWrite =>
+  noting(() => { moves.come = [...moves.come, ...heldAt(text, [at, pieces])]; });
+
 /** What takes pieces out of a text at a place. It notes them. */
-export const piecesTaken = function* (text: Y.Text, [at, pieces, moves]: [number, readonly Piece[], Moves]): Generator<TextWrite> {
-  moves.gone = [...moves.gone, ...heldAt(text, [at, pieces])];
-  yield* deleted(text, [at, lengthOfAll(pieces)]);
-};
+export const piecesTaken = (text: Y.Text, [at, pieces, moves]: [number, readonly Piece[], Moves]): TextWrite[] =>
+  [goneNoted(text, [at, pieces, moves]), ...removed(text, [at, tokensIn(pieces)])];
 
 /** What puts pieces into a text at a place. It notes them. */
-export const piecesPut = function* (text: Y.Text, [at, pieces, moves]: [number, readonly Piece[], Moves]): Generator<TextWrite> {
-  yield* inserted(text, [at, tokensIn(pieces)]);
-  moves.come = [...moves.come, ...heldAt(text, [at, pieces])];
-};
+export const piecesPut = (text: Y.Text, [at, pieces, moves]: [number, readonly Piece[], Moves]): TextWrite[] =>
+  [...inserted(text, [at, tokensIn(pieces)]), comeNoted(text, [at, pieces, moves])];
 
 /** Whether a step takes whole blocks out, puts them in, or puts others in their place. */
 export const isWhole = (step: Step, doc: Node): step is ReplaceStep => {
@@ -54,9 +58,8 @@ export const isWhole = (step: Step, doc: Node): step is ReplaceStep => {
 };
 
 /** What writes a step that takes out or puts in whole blocks of a document. It notes which. */
-export const wholeWrites = function* (text: Y.Text, { step, doc, moves }: { step: ReplaceStep; doc: Node; moves: Moves }): Generator<TextWrite> {
+export const wholeWrites = (text: Y.Text, { step, doc, moves }: { step: ReplaceStep; doc: Node; moves: Moves }): TextWrite[] => {
   const [from, to] = [doc.resolve(step.from).index(), doc.resolve(step.to).index()];
   const start = startOf(doc.children.slice(0, from));
-  yield* piecesTaken(text, [start, piecesOf(doc.children.slice(from, to)), moves]);
-  yield* piecesPut(text, [start, piecesOf(step.slice.content.content), moves]);
+  return [...piecesTaken(text, [start, piecesOf(doc.children.slice(from, to)), moves]), ...piecesPut(text, [start, piecesOf(step.slice.content.content), moves])];
 };
