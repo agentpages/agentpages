@@ -1,13 +1,13 @@
-import { DocOpsSchema, DocViewSchema, type LiveChange, type LiveDocument, type LiveEdited, type LiveVerdict, type LiveModel, type Schema, validate } from "@agentpages/protocol";
-import * as Y from "yjs";
+import { DocOpsSchema, DocViewSchema, type LiveChange, type LiveEdited, type LiveVerdict, type LiveModel, type Schema, validate } from "@agentpages/protocol";
 import { edit } from "../edit/edit.js";
 import { read } from "../read/read.js";
 import { arrived, malformed } from "./admit.js";
-import { changing, type Made, peeked, readIn } from "./cache.js";
+import { changing, type Made, peeked, readIn, stateOf } from "./cache.js";
 import { folded, recorded } from "./fold.js";
 import { randomIn, repaired, writing } from "./repair.js";
 import { restoreWritten } from "./restored.js";
 import { written } from "./write.js";
+import { rewrites, writersIn } from "./writers.js";
 
 const checked = <T>(schema: Schema<T>, input: unknown): LiveVerdict<T> => {
   const result = validate(schema, input);
@@ -16,8 +16,16 @@ const checked = <T>(schema: Schema<T>, input: unknown): LiveVerdict<T> => {
   return malformed([path.join("."), message].filter(Boolean).join(": "));
 };
 
+const REWRITTEN: LiveVerdict<never> = {
+  ok: false,
+  refusal: { error: "InvalidParams", code: "writer_taken", message: "The document has other letters where the update has these: two editors write as one Yjs client." },
+};
+
+const writersOf: LiveModel["writers"] = (document, update) => writersIn(peeked(document), update);
+
 const mergeOf: LiveModel["merge"] = (document, update) =>
   changing(document, (yjs): [Made, LiveVerdict<LiveChange | null>] => {
+    if (rewrites(yjs, update)) return [null, REWRITTEN];
     const change = recorded(yjs);
     const outcome = arrived(yjs, update);
     if (!outcome.ok) return ["spoiled", outcome];
@@ -58,7 +66,5 @@ const readOf: LiveModel["read"] = (document, asked) => {
   return "refusal" in result ? { ok: false, refusal: result.refusal } : { ok: true, value: result };
 };
 
-const stateOf = (document: LiveDocument): Uint8Array => Y.encodeStateAsUpdate(peeked(document));
-
 /** The model of a document: Yjs updates, checked and repaired, which an agent edits and reads as Markdown. */
-export const proseModel: LiveModel = { state: stateOf, merge: mergeOf, restore: restoreOf, edit: editOf, read: readOf };
+export const proseModel: LiveModel = { state: stateOf, writers: writersOf, merge: mergeOf, restore: restoreOf, edit: editOf, read: readOf };

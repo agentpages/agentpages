@@ -68,3 +68,9 @@ test("[PKG-9] the one view of a document is its text, and its state is all of it
   expect(lettersModel.read(document, "letters")).toStrictEqual({ ok: false, refusal: { error: "InvalidParams", message: "The only view is text." } });
   expect(linesIn(lettersModel.state(document))).toStrictEqual(["a=h", "b=i", "c="]);
 });
+
+test("[LIVE-16] the writers of an update are the names before the _ of the letters that the document does not have", () => {
+  const document = documentOf(["ann_1=h"], ["cat_1="]);
+
+  expect(lettersModel.writers(document, bytesOf("ann_1=h", "cat_1=x", "ben_1=i", "ben_2=j", "dan_1=", "d=k", "?"))).toStrictEqual(["ben", "dan"]);
+});

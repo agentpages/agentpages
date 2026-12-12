@@ -54,6 +54,9 @@ export const peeked = (document: LiveDocument): Y.Doc => {
   return fold.yjs;
 };
 
+/** The whole of a document as one update. */
+export const stateOf = (document: LiveDocument): Uint8Array => Y.encodeStateAsUpdate(peeked(document));
+
 /** What a document reads as. */
 export const readIn = (document: LiveDocument): Node => documentIn(peeked(document));
 

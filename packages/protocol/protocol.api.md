@@ -890,6 +890,7 @@ export interface LiveModel {
     read(document: LiveDocument, view: unknown): LiveVerdict<unknown>;
     restore(document: LiveDocument, earlier: readonly Uint8Array[]): LiveChange | null;
     state(document: LiveDocument): Uint8Array;
+    writers(document: LiveDocument, update: Uint8Array): readonly string[];
 }
 
 // @public

@@ -161,6 +161,7 @@ const LIVE = [
   "[LIVE-11] [COMMON-5] a restore of a revision that is not in the history is decided after the limits and before a conflict",
   "[LIVE-4] a page of html, and a viewer's own scope, hold nothing live",
   "[LIVE-1] [ACCESS-4] a link holder who may read a page reads its history, and may not merge",
+  "[LIVE-16] nobody merges under a name that someone else wrote under first, and a merge that is refused takes no name",
   "[LIVE-15] [TYPES-12] a collection is live under a model the Store has, in every version of its type or in none",
 ];
 

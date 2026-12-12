@@ -8,6 +8,9 @@ export const LETTERS = "letters";
 
 const LINE = /^(?<id>[\w.-]+)=(?<letter>.?)(?:<(?<on>[\w.-]+))?$/u;
 
+/** Who wrote a letter, as its id names them. */
+const WRITER = /^[^_]+(?=_)/u;
+
 interface Line {
   id: string;
   letter: string;
@@ -75,6 +78,13 @@ const merge = ({ parts }: LiveDocument, update: Uint8Array): LiveVerdict<LiveCha
   return { ok: true, value: changeOf(step) };
 };
 
+/** The names before the `_` of ids that the document does not have. */
+const writers = ({ parts }: LiveDocument, update: Uint8Array): string[] => {
+  const held = folded(parts);
+  const named = linesIn(update).flatMap(({ id }) => (held.has(id) ? [] : (WRITER.exec(id) ?? [])));
+  return [...new Set(named)];
+};
+
 const restore = ({ parts }: LiveDocument, earlier: readonly Uint8Array[]): LiveChange | null => {
   const [before, then] = [folded(parts), folded(earlier)];
   const removed = [...before].filter(([id, letter]) => then.get(id) !== letter).map(([id]) => ({ id, letter: "" }));
@@ -85,13 +95,15 @@ const restore = ({ parts }: LiveDocument, earlier: readonly Uint8Array[]): LiveC
 
 /**
  * The model the cases of live documents use. A document is letters, each under an id for good: an update is a line
- * `id=letter` for each, `id=` removes one, and `id=letter<other` builds on the letter at `other`. A bracket that is
+ * `id=letter` for each, `id=` removes one, and `id=letter<other` builds on the letter at `other`. An id
+ * `name_rest` is one that `name` writes. A bracket that is
  * opened is closed at the same id with a dot after it, and `restore` gives what comes back new ids. An agent's edit is
  * a text to add at ids that start with the session, which a text that ends in `!` takes no more of, and the one view
  * is `text`.
  */
 export const lettersModel: LiveModel = {
   state: ({ parts }) => bytesOf(folded(parts)),
+  writers,
   merge,
   restore,
   edit: ({ session, parts }, edit) => {

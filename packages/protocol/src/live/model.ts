@@ -51,8 +51,14 @@ export interface LiveModel {
   /** The whole of a document that exists. */
   state(document: LiveDocument): Uint8Array;
   /**
+   * The names under which an update of a client writes something that the document does not have: what it calls the
+   * client that wrote it. A Store lets nobody write under a name that someone else wrote under first. None for an
+   * update that cannot be read.
+   */
+  writers(document: LiveDocument, update: Uint8Array): readonly string[];
+  /**
    * The document with an update of a client merged in, and repaired if that leaves it broken. An update that cannot
-   * be read, or that builds on one the document does not hold, is `InvalidParams`: the client sends it no more.
+   * be read, or that builds on one the document does not hold, or that says something else under an id the document has, is `InvalidParams`: the client sends it no more.
    */
   merge(document: LiveDocument, update: Uint8Array): LiveVerdict<LiveChange | null>;
   /** The document made what `earlier`, the parts of one of its revisions, hold. What `earlier` lacks is removed again. */

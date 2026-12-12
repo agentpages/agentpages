@@ -1,10 +1,12 @@
-import { actingAs, agent, type Cases, collection, having, LINK_READ, page, PUBLISH, readingType, SET_ACCESS, sharing, times, type, TYPE_GET, TYPE_PUBLISH, viewer } from "../store/kit.js";
-import { COMMIT, committing, mine, put, toolsOf, viewOf } from "../store/surface.js";
+import { actingAs, agent, type Cases, collection, having, LINK_READ, LINK_WRITE, page, PUBLISH, readingType, SET_ACCESS, sharing, times, type, TYPE_GET, TYPE_PUBLISH, viewer } from "../store/kit.js";
+import { COMMIT, committing, mine, put, type Surface, toolsOf, viewOf } from "../store/surface.js";
 import { LETTERS } from "./letters.js";
-import { HISTORY, historyOf, merge, ofTexts, text } from "./texts.js";
+import { HISTORY, historyOf, lines, merge, ofTexts, stateOf, text } from "./texts.js";
 
 /** The params that publish a version of type 1 which declares these collections. */
 const declaring = (baseVersion: number, collections: object): unknown => having(type(1, baseVersion), ["collections", collections]);
+
+const saving = (by: Surface, ...letters: string[]): Promise<unknown> => by.answers(COMMIT, committing([merge("a", ...letters)]));
 
 /** What live documents have to do with pages, with their viewers and with types. */
 export const TEXT_PAGE_CASES: Cases = {
@@ -31,6 +33,24 @@ export const TEXT_PAGE_CASES: Cases = {
     return {
       got: [await bob.fails(COMMIT, committing([merge("a", "2=i")])), await historyOf(bob, "a"), await viewOf(driver, viewer(2, `${url}x`)).fails(HISTORY, text("a"))],
       want: ["Forbidden", [[1, false]], "Forbidden"],
+    };
+  },
+
+  "[LIVE-16] nobody merges under a name that someone else wrote under first, and a merge that is refused takes no name": async (driver) => {
+    const alice = actingAs(driver, agent(1));
+    await alice.ok(PUBLISH, having(page(1, 0), ["content", await ofTexts(alice, 1)]));
+    const { url } = await alice.ok(SET_ACCESS, sharing(1, LINK_WRITE));
+    const [ann, ben] = [viewOf(driver, viewer(2, url)), viewOf(driver, viewer(3, url))];
+    await ann.ok(COMMIT, committing([merge("a", "ann_1=h"), merge("b", "ben_1=h")]));
+    return {
+      got: [
+        await saving(ben, "ann_2=i"),
+        await saving(ben, "cat_1=i", "ann_2=i"),
+        await ann.ok(COMMIT, committing([merge("a", "cat_1=c", "ann_2=n")])).then(({ commit }) => commit.seq),
+        await ben.ok(COMMIT, committing([merge("a", "ann_1=h", "ben_1=b")])).then(({ commit }) => commit.seq),
+        await stateOf(ann, text("a")),
+      ],
+      want: [["InvalidParams", 0], ["InvalidParams", 0], 2, 3, lines("ann_1=h", "ann_2=n", "ben_1=b", "cat_1=c")],
     };
   },
 

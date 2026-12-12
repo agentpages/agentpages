@@ -1,6 +1,7 @@
 import type { LiveChange } from "@agentpages/protocol";
 import type { Value } from "@agentpages/storage";
 import { countIn, recordOf } from "../pipeline/index.js";
+import type { Claims } from "./writers.js";
 
 /** How a live document is kept. */
 export interface Held {
@@ -18,6 +19,7 @@ export interface Edition {
   held: Held;
   bytes: Uint8Array;
   change: LiveChange | null;
+  claims: Claims;
 }
 
 /** How the document of a stored revision is kept. */
