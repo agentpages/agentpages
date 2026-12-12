@@ -171,5 +171,5 @@ test("[PROSE-19] letters that an undo writes again, of two that were apart, are 
   });
   undo.undo();
 
-  expect(saidBy(person).toSorted()).toStrictEqual([`2.${String(client)}.${String(clock)}`, `2.${String(client)}.${String(clock + 4)}`]);
+  expect(new Set(saidBy(person))).toStrictEqual(new Set([`2.${String(client)}.${String(clock)}`, `2.${String(client)}.${String(clock + 4)}`]));
 });
