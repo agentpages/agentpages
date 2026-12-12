@@ -1,5 +1,6 @@
 import type { LiveDocument } from "@agentpages/protocol";
 import * as Y from "yjs";
+import { AGAIN, onceEach } from "../model/again.js";
 import { entriesOf, isTextMarker, type Run, runsIn } from "../model/flat.js";
 import { freshId, type Random } from "../model/ids.js";
 import { schema } from "../model/schema.js";
@@ -75,20 +76,35 @@ const isRepairing = ({ transaction, unmarks }: Merged): boolean => {
   return unmarks || brought.some((item) => isMarking(text, item) || (item.content instanceof Y.ContentString && isHomeless(item)));
 };
 
-/** Repairs a live document after a merge, and says what was repaired: an id of its own on every block, and a block for every letter. */
+/** Whether a merge brought letters that say which letters they are written again of. */
+const bringsAgain = ({ transaction }: Merged): boolean =>
+  broughtBy(transaction).some((struct) => struct instanceof Y.Item && struct.content instanceof Y.ContentFormat && struct.content.key === AGAIN);
+
+/** Gives every block an id of its own, and letters that no block holds a paragraph, and says what it did. */
+const mended = (yjs: Y.Doc, document: LiveDocument): string[] => {
+  const text = textOf(yjs);
+  const runs = runsIn(text);
+  const markers = markersIn(runs);
+  const naming = { taken: new Set<unknown>(markers.map((marker) => marker.get("id"))), random: randomIn(yjs, document) };
+  const given = identify(markers, naming);
+  return [...home(text, [runs, naming]).map(homed), ...(given > 0 ? [identified(given)] : [])];
+};
+
+/**
+ * Repairs a live document after a merge, and says what was repaired: one of letters that are the same letter, an id of
+ * its own on every block, and a block for every letter.
+ */
 export const repaired = (yjs: Y.Doc, { document, merged }: { document: LiveDocument; merged: Merged }): string[] => {
-  if (!isRepairing(merged)) return [];
+  const [copies, mending] = [bringsAgain(merged), isRepairing(merged)];
   const notices: string[] = [];
-  writing(yjs, [
-    document,
-    () => {
-      const text = textOf(yjs);
-      const runs = runsIn(text);
-      const markers = markersIn(runs);
-      const naming = { taken: new Set<unknown>(markers.map((marker) => marker.get("id"))), random: randomIn(yjs, document) };
-      const given = identify(markers, naming);
-      notices.push(...home(text, [runs, naming]).map(homed), ...(given > 0 ? [identified(given)] : []));
-    },
-  ]);
+  if (copies || mending) {
+    writing(yjs, [
+      document,
+      () => {
+        if (copies) onceEach(textOf(yjs));
+        if (mending) notices.push(...mended(yjs, document));
+      },
+    ]);
+  }
   return notices;
 };

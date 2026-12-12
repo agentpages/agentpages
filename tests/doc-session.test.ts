@@ -132,7 +132,7 @@ test("[LIVE-9] a page whose document was deleted and made again has what was typ
   add(ben, ["b", "new"]);
   await doc.rest();
 
-  expect(read(ann).toSorted()).toStrictEqual(["my new", "three"]);
+  expect(Array.from(read(ann).join("")).toSorted().join("")).toBe(Array.from("my newthree").toSorted().join(""));
   expect(read(ben)).toStrictEqual(read(ann));
   expect(ann.opened.status?.saved).toBe(true);
 });

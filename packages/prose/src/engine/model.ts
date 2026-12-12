@@ -4,8 +4,9 @@ import { edit } from "../edit/edit.js";
 import { read } from "../read/read.js";
 import { arrived, malformed } from "./admit.js";
 import { changing, type Made, peeked, readIn } from "./cache.js";
-import { documentIn, folded, recorded } from "./fold.js";
+import { folded, recorded } from "./fold.js";
 import { randomIn, repaired, writing } from "./repair.js";
+import { restoreWritten } from "./restored.js";
 import { written } from "./write.js";
 
 const checked = <T>(schema: Schema<T>, input: unknown): LiveVerdict<T> => {
@@ -43,7 +44,8 @@ const restoreOf: LiveModel["restore"] = (document, earlier) => {
   const now = readIn(document);
   return changing(document, (yjs): [Made, LiveChange | null] => {
     const change = recorded(yjs);
-    writing(yjs, [document, () => { written(yjs, [now, documentIn(folded(earlier))]); }]);
+    const past = folded(earlier);
+    writing(yjs, [document, () => { restoreWritten(yjs, [now, past]); }]);
     const made = change([]);
     return [made, made];
   });

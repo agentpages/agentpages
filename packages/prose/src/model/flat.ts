@@ -1,5 +1,6 @@
 import type { Attrs, Mark, Node, NodeType, Schema } from "prosemirror-model";
 import * as Y from "yjs";
+import { AGAIN } from "./again.js";
 import { type BlockName, type MarkName, schema } from "./schema.js";
 
 /** What Yjs holds that is no part of a document. */
@@ -46,7 +47,10 @@ const markIn =
   };
 
 /** The marks of some letters. */
-export const marksIn = (attributes: Record<string, unknown> = {}, into: Into = schema): Mark[] => Object.entries(attributes).map(markIn(into));
+export const marksIn = (attributes: Record<string, unknown> = {}, into: Into = schema): Mark[] =>
+  Object.entries(attributes)
+    .filter(([name]) => name !== AGAIN)
+    .map(markIn(into));
 
 const lengthOf = ({ insert }: Op): number => (typeof insert === "string" ? insert.length : 1);
 

@@ -1,7 +1,8 @@
 import type { LiveVerdict } from "@agentpages/protocol";
 import * as Y from "yjs";
 import { STORES } from "./digest.js";
-import { blockOf, marksIn } from "../model/flat.js";
+import { AGAIN, isTag } from "../model/again.js";
+import { blockOf, marksIn, Unreadable } from "../model/flat.js";
 import { checkRoots, isComplete, textOf } from "./fold.js";
 import { isOutOfPlace } from "./order.js";
 
@@ -63,9 +64,10 @@ const liveBy = (transaction: Y.Transaction): Y.Item[] => broughtBy(transaction).
 /** Whether a transaction brought anything that stays where a document has no place for it. */
 const isMisplacedBy = (transaction: Y.Transaction): boolean => !liveBy(transaction).every((item) => isPlaced(textOf(transaction.doc), item));
 
-/** Reads the marks that a format sets. One that ends a mark sets none. */
+/** Reads the marks that a format sets, or which letters it says letters written again are. One that ends a mark sets none. */
 const marksOf = ({ key, value }: Y.ContentFormat): void => {
   const set: unknown = value;
+  if (key === AGAIN && set !== null && !isTag(set)) throw new Unreadable(`A document has no ${AGAIN} ${JSON.stringify(set)}.`);
   if (set !== null) marksIn({ [key]: set });
 };
 

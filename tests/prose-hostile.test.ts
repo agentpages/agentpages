@@ -1,4 +1,4 @@
-import { proseModel, runsIn, TEXT } from "@agentpages/prose";
+import { keepRoots, proseModel, runsIn, tagRedone, TEXT } from "@agentpages/prose";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
 import { blocksOf, docFrom, doneBy, editedIn, type Kept, kept, markerOf, mergedInto, readText, refusalOf, removeBlock, writtenAs } from "./support/prose-live.ts";
@@ -152,7 +152,16 @@ const undoerOf = (document: Kept, client: number) => {
     synced = Y.encodeStateVector(yjs);
     return verdict.ok;
   };
-  return { yjs, text, undo: new Y.UndoManager(text, { captureTimeout: 0 }), sync };
+  const undo = new Y.UndoManager(text, { captureTimeout: 0 });
+  for (const event of ["stack-item-added", "stack-item-updated"] as const) {
+    undo.on(event, ({ stackItem }) => {
+      keepRoots(text, stackItem);
+    });
+  }
+  undo.on("stack-item-popped", ({ stackItem }) => {
+    tagRedone(text, stackItem);
+  });
+  return { yjs, text, undo, sync };
 };
 
 type Undoer = ReturnType<typeof undoerOf>;
@@ -172,9 +181,9 @@ const actOf = (random: () => number) => (person: Undoer): boolean => {
   const count = runsIn(text).length;
   const [act, { start, size }] = [below(random, 7), placeOf(text, below(random, count))];
   const acts: (() => unknown)[] = [
-    () => { text.insert(start + 1 + below(random, size), "xy"); },
-    () => { if (size > 1) text.delete(start + 1 + below(random, size - 1), 1); },
-    () => { if (start > 0) text.delete(start, 1); },
+    () => { text.insert(start + below(random, size), "xy"); },
+    () => { if (size > 1) text.delete(start + below(random, size - 1), 1); },
+    () => { if (start + size < text.length) text.delete(start + size - 1, 1); },
     () => person.undo.undo(),
     () => person.undo.redo(),
     () => { if (count > 1) text.delete(start, size); },
@@ -195,4 +204,15 @@ const undoPlay = (seed: number): boolean => {
 
 test("[PROSE-12] what Yjs's UndoManager writes to undo a join or a delete merges, and everyone has the same document", () => {
   expect(Array.from({ length: 700 }, (_, seed) => seed).filter((seed) => !undoPlay(seed))).toStrictEqual([]);
+});
+
+test("[PROSE-19] two people who remove one word at once and both undo see it once", () => {
+  const document = writtenAs("one two");
+  const people = [undoerOf(document, 1), undoerOf(document, 2)];
+  for (const { text } of people) text.delete(4, 3);
+  for (const person of people) person.sync();
+  for (const { undo } of people) undo.undo();
+  for (const person of [...people, ...people]) person.sync();
+
+  expect([blocksOf(document), ...people.map(({ text }) => text.toJSON())]).toStrictEqual([["one two"], "one two", "one two"]);
 });

@@ -1,13 +1,13 @@
 import type { DocOp } from "@agentpages/protocol";
 import type { Node, ResolvedPos } from "prosemirror-model";
 import { TextSelection } from "prosemirror-state";
-import type { EditorView } from "prosemirror-view";
 import { expect, test } from "vitest";
 import { asAgent, type Random, readByAgent, seeded, together, type Typist } from "../support/doc-company.ts";
 import { page, paste, press } from "../support/doc-editor.ts";
 import { docEdit } from "../support/documents.ts";
 import type { LiveDoc, Way } from "../support/live-doc.ts";
-import { inTurn } from "../support/store.ts";
+import { isObject } from "../support/json.ts";
+import { call, committed, inTurn, PAGE } from "../support/store.ts";
 
 /** The letters that were typed: each is another one, and none is of an alphabet. */
 const typedIn = (text: string): string[] => Array.from(text).filter((letter) => (letter.codePointAt(0) ?? 0) >= 0x34_00);
@@ -22,6 +22,8 @@ interface Play {
   random: Random;
   typed: Set<string>;
   removed: Set<string>;
+  /** How many commits the agent made. */
+  commits: number;
 }
 
 const below = (random: Random, count: number): number => Math.floor(random() * count);
@@ -78,7 +80,7 @@ const undo = taking((_, { opened }) => {
 });
 
 /** Puts the caret somewhere, and says where. */
-const caretIn = (person: Typist, random: Random): { view: EditorView; $from: ResolvedPos } => {
+const caretIn = (person: Typist, random: Random): { view: Typist["opened"]["view"]; $from: ResolvedPos } => {
   placeCaret(person, random);
   const { view } = person.opened;
   return { view, $from: view.state.selection.$from };
@@ -159,17 +161,28 @@ const ACTS: ((play: Play, person: Typist) => void)[] = [
   },
 ];
 
-const turn = async (play: Play): Promise<void> => {
-  const { doc, random } = play;
-  const person = doc.people[below(random, doc.people.length)];
-  if (random() < 0.1) await actAsAgent(play);
-  else if (person !== undefined) ACTS[below(random, ACTS.length)]?.(play, person);
-  if (random() < 0.5) await doc.pass(below(random, 400));
-};
+/** What may happen in a turn: what the agent does, what people do, and how often the agent acts. */
+interface Turns {
+  agent: ((play: Play) => Promise<void>)[];
+  people: ((play: Play, person: Typist) => void)[];
+  often: number;
+}
+
+const turnOf =
+  ({ agent, people, often }: Turns) =>
+  async (play: Play): Promise<void> => {
+    const { doc, random } = play;
+    const person = doc.people[below(random, doc.people.length)];
+    if (random() < often) await agent[below(random, agent.length)]?.(play);
+    else if (person !== undefined) people[below(random, people.length)]?.(play, person);
+    if (random() < 0.5) await doc.pass(below(random, 400));
+  };
+
+const turn = turnOf({ agent: [actAsAgent], people: ACTS, often: 0.1 });
 
 const played = async (seed: number): Promise<Play> => {
   const random = seeded(seed);
-  const play: Play = { doc: await together(2, random), random, typed: new Set(), removed: new Set() };
+  const play: Play = { doc: await together(2, random), random, typed: new Set(), removed: new Set(), commits: 0 };
   await inTurn(Array.from({ length: 120 }), () => turn(play));
   await play.doc.rest();
   return play;
@@ -196,40 +209,57 @@ test.each(SEEDS)("[DOC-56] [LIVE-3] two people and an agent write one document o
   expect(reported).toStrictEqual([]);
 });
 
-/** Every person splits the first block at once, each after so many letters. */
-const splitAll = ({ people }: LiveDoc<Typist["opened"]>, offsets: number[]): void => {
-  people.forEach(({ opened }, at) => {
-    const { view } = opened;
-    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1 + (offsets[at] ?? 0))));
-    press(opened, "Enter");
-  });
-};
-
-/** A page with one line that two people see. */
-const withLine = async (words: string, people = 2): Promise<LiveDoc<Typist["opened"]>> => {
-  const doc = await together(people, seeded(5));
-  const [first] = doc.people;
-  first?.opened.view.dispatch(first.opened.view.state.tr.insertText(words, 1));
-  await doc.rest();
-  return doc;
-};
-
-test.each([[4, 4], [4, 8], [8, 4], [0, 4]])("[PROSE-19] two people who split one block at once, after %i and %i letters, do not see its words twice", async (...offsets) => {
-  const doc = await withLine("one two three four");
-  splitAll(doc, offsets);
-  await doc.rest();
-
-  expect(doc.people.map((person) => person.opened.view.state.doc.textContent)).toStrictEqual(Array.from({ length: 2 }, () => "one two three four"));
+const redo = taking((_, { opened }) => {
+  press(opened, "Ctrl-y");
 });
 
-test.each([[4, 4, 4], [4, 4, 8], [0, 4, 8], [8, 4, 4]])("[PROSE-19] three people who split one block at once, after %i, %i and %i letters, one typing into what they split off first, see every letter once", async (...offsets) => {
-  const doc = await withLine("one two three four", 3);
-  splitAll(doc, offsets);
-  const [first] = doc.people;
-  first?.opened.view.dispatch(first.opened.view.state.tr.insertText("xyz"));
-  await doc.rest();
-  const texts = doc.people.map((person) => person.opened.view.state.doc.textContent);
+const BODY_MAIN = { collection: "body", id: "main" };
 
-  expect(texts.map((text) => Array.from(text).toSorted().join(""))).toStrictEqual(Array.from({ length: 3 }, () => Array.from("one two three fourxyz").toSorted().join("")));
-  expect(new Set(doc.people.map((person) => page(person.opened).join(" / ").replaceAll("|", ""))).size).toBe(1);
+/** The revisions of the document, newest first. */
+const revisionsOf = async ({ doc }: Play): Promise<{ revision: number; deleted: boolean }[]> => {
+  const answer = await call(doc.target, ["state_history", { pageId: PAGE, scope: "page", ...BODY_MAIN }]);
+  return answer.kind === "result" && isObject(answer.result) && Array.isArray(answer.result.revisions) ? answer.result.revisions.filter(isRevision) : [];
+};
+
+const isRevision = (value: unknown): value is { revision: number; deleted: boolean } => isObject(value) && typeof value.revision === "number" && typeof value.deleted === "boolean";
+
+/** An agent commits an op. What the Store had and has no more is gone. */
+const commitAsAgent = async (play: Play, op: Record<string, unknown>): Promise<void> => {
+  const before = new Set(typedIn(await readByAgent(play.doc)));
+  play.commits += 1;
+  await call(play.doc.target, committed(7000 + play.commits, [{ ...op, ...BODY_MAIN }]));
+  note(play, [before, new Set(typedIn(await readByAgent(play.doc)))]);
+};
+
+const deleteDoc = (play: Play): Promise<void> => commitAsAgent(play, { op: "delete" });
+
+/** An agent restores the document as an earlier revision left it. What that revision lacked is gone. */
+const restoreDoc = async (play: Play): Promise<void> => {
+  const [now, ...earlier] = await revisionsOf(play);
+  const kept = earlier.filter(({ deleted }) => !deleted);
+  const back = kept[below(play.random, kept.length)];
+  if (now !== undefined && back !== undefined) await commitAsAgent(play, { op: "restore", revision: back.revision, ifRevision: now.revision });
+};
+
+const turnOfThree = turnOf({ agent: [actAsAgent, actAsAgent, deleteDoc, restoreDoc], people: [...ACTS.filter((act) => act !== moveBlock), redo], often: 0.08 });
+
+/** How many times each letter that was typed is there, when it is there more than once. */
+const doubledIn = (text: string): string[] => {
+  const letters = typedIn(text);
+  return [...new Set(letters.filter((letter, at) => letters.indexOf(letter) !== at))];
+};
+
+const playOfThree = async (seed: number): Promise<{ lost: string[]; doubled: string[] }> => {
+  const random = seeded(seed);
+  const play: Play = { doc: await together(3, random), random, typed: new Set(), removed: new Set(), commits: 0 };
+  await inTurn(Array.from({ length: 120 }), () => turnOfThree(play));
+  await play.doc.rest();
+  const texts = [...play.doc.people.map(({ opened }) => opened.view.state.doc.textContent), (await play.doc.stored())?.toJSON() ?? ""];
+  return { lost: play.doc.people.flatMap((person) => lostIn(play, person)), doubled: texts.flatMap(doubledIn) };
+};
+
+const PLAYS_OF_THREE = Array.from({ length: 20 }, (_each, seed) => seed * 104_729 + 11);
+
+test.each(PLAYS_OF_THREE)("[PROSE-19] [LIVE-9] three people who type, split, join, undo and redo while an agent edits, deletes and restores, lose and double no letter (play %i)", async (seed) => {
+  expect(await playOfThree(seed)).toStrictEqual({ lost: [], doubled: [] });
 });
