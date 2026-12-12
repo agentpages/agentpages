@@ -1,9 +1,11 @@
+export { CAPABILITY } from "./app/capability.js";
 export type { AppLogger, HttpRecord } from "./app/log.js";
 export { open } from "./app/open.js";
 export type * from "./app/options.js";
 export type { Authenticator } from "./auth/authenticator.js";
-export type { Secrets } from "./auth/secrets.js";
+export type { TokenUser } from "./auth/secrets.js";
 export { tokenAuthenticator } from "./auth/token.js";
+export { readAssets } from "./cli/assets.js";
 export type { Output } from "./cli/log.js";
 export type { CliProcess } from "./cli/process.js";
 export { type Browser, run } from "./cli/run.js";

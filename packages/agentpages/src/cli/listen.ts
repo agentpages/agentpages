@@ -1,7 +1,6 @@
 import { createServer, type Server } from "node:http";
-import type { App } from "../app/options.js";
 import { because } from "./attempt.js";
-import { exchange } from "./exchange.js";
+import { exchange, type ServedApp } from "./exchange.js";
 
 const LOOPBACK = ["127.0.0.1", "::1"];
 
@@ -27,9 +26,9 @@ const closed = (server: Server): Promise<void> =>
     });
   });
 
-const serverOf = (app: App): Server =>
+const serverOf = (served: ServedApp): Server =>
   createServer((incoming, outgoing) => {
-    exchange(app, [incoming, outgoing]).catch(() => outgoing.destroy());
+    exchange(served, [incoming, outgoing]).catch(() => outgoing.destroy());
   });
 
 export interface Listening {
@@ -39,8 +38,8 @@ export interface Listening {
 }
 
 /** Serves an app on this computer only. */
-export const listen = async (app: App, { port, meanwhile }: Listening): Promise<void> => {
-  const servers = LOOPBACK.map((host) => ({ host, server: serverOf(app) }));
+export const listen = async (served: ServedApp, { port, meanwhile }: Listening): Promise<void> => {
+  const servers = LOOPBACK.map((host) => ({ host, server: serverOf(served) }));
   try {
     await Promise.all(servers.map(({ host, server }) => bound(server, { port, host })));
     await meanwhile();

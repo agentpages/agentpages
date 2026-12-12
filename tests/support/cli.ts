@@ -92,7 +92,7 @@ export interface Command extends Running {
 export interface Place {
   /** A folder of the test, which holds the browser code. */
   folder: string;
-  start: (onSaid?: Starting["onSaid"]) => Promise<Command>;
+  start: (onSaid?: Starting["onSaid"], more?: string[]) => Promise<Command>;
 }
 
 /** The view of a document. */
@@ -124,8 +124,8 @@ export const newPlace = async (complaint?: string): Promise<Place> => {
   const data = join(folder, "data");
   return {
     folder,
-    start: async (onSaid = () => {}) => {
-      const command = await running({ folder, args: ["--port", String(port), "--data", data], onSaid, complaint });
+    start: async (onSaid = () => {}, more = []) => {
+      const command = await running({ folder, args: ["--port", String(port), "--data", data, ...more], onSaid, complaint });
       onTestFinished(async () => {
         vi.useRealTimers();
         await stopped(command);

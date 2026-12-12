@@ -1,6 +1,6 @@
 import type { HttpRecord } from "agentpages";
 import { expect, test } from "vitest";
-import { ALICE, ASSETS, get, opened, ORIGIN, post, type Post, published, signIn, started } from "./support/app.ts";
+import { ALICE, ASSETS, get, KEY, opened, ORIGIN, post, type Post, published, signIn, started, wrongHost } from "./support/app.ts";
 import { PAGE, START } from "./support/store.ts";
 
 const MAIN_HEADERS = {
@@ -33,7 +33,8 @@ test.each([
   const response = await get(app, [to]);
 
   expect(response.status).toBe(403);
-  await expect(response.text()).resolves.toBe("");
+  expect(Object.fromEntries(response.headers)).toStrictEqual({ "content-type": "text/plain;charset=UTF-8", "x-content-type-options": "nosniff", "cache-control": "no-store" });
+  await expect(response.text()).resolves.toBe(wrongHost(ORIGIN, new URL(to).origin));
   expect(logs).toMatchObject([{ route: "elsewhere", status: 403 }]);
 });
 
@@ -180,7 +181,7 @@ test("[REL-28] each HTTP request is one log record, of its route and with no sec
   await get(server.app, [url]);
   await post(server.app, { path: "/host", body: { operation: "pages_heads", input: { url }, requestId: "request" } });
   const text = JSON.stringify(server.logs);
-  const secrets = [ALICE.token, ALICE.key, authorization.split(" ")[1], url.split("/").at(-1), src.split("/").at(-1)];
+  const secrets = [ALICE.token, KEY, authorization.split(" ")[1], url.split("/").at(-1), src.split("/").at(-1)];
 
   expect(new Set(server.logs.slice(0, before).filter(isHttp).map(({ route }) => route))).toStrictEqual(new Set(["mcp"]));
   expect(server.logs.slice(before).filter(isHttp).map(({ route }) => route)).toStrictEqual(["other", "open", "frame", "page", "host"]);
