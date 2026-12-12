@@ -245,7 +245,7 @@ test("[DECK-24] an element has the attributes of its kind and those that every e
   expect(ELEMENT_KINDS.filter(holdsElements)).toStrictEqual(["group", "shape"]);
 });
 
-const kindWith = (name: string): ElementKind => ELEMENT_KINDS.find((kind) => OF_KIND[kind].includes(name)) ?? "group";
+const kindWith = (name: string): ElementKind => ELEMENT_KINDS.find((kind) => OF_KIND[kind].split(" ").includes(name)) ?? "group";
 
 const checkOf = (name: string) => (value: unknown): unknown => elementFault(kindWith(name), [name, value]);
 
