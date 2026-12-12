@@ -1,0 +1,140 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import type { Worker } from "node:worker_threads";
+import { commonTokens, declareFactoryPlugin, type Injector, type PluginContext, PluginKind, tokens } from "@stryker-mutator/api/plugin";
+import { type DryRunOptions, type DryRunResult, DryRunStatus, type ErrorMutantRunResult, type MutantRunOptions, type MutantRunResult, MutantRunStatus, type TestRunner } from "@stryker-mutator/api/test-runner";
+import { strykerPlugins as vitestPlugins } from "@stryker-mutator/vitest-runner";
+import { FOLDER, learn, mutantName, type Outcome, remembered } from "./memory.ts";
+import { fileOf, isTimed, likeliestFirst, noticedBefore, type Timed, timeOf } from "./order.ts";
+
+type VitestFactory = (typeof vitestPlugins)[number]["factory"];
+
+/** Only one of Stryker's test runners does the dry run. Here it leaves the others what each test took. */
+const TESTS = path.join(FOLDER, "tests.json");
+
+const timedTests = (): Timed[] => {
+  const tests: unknown = JSON.parse(readFileSync(TESTS, "utf8"));
+  return Array.isArray(tests) ? tests.filter(isTimed) : [];
+};
+
+type Mutant = MutantRunOptions["activeMutant"];
+
+/**
+ * How much longer than without a mutant the tests of a file may keep the processor busy before they count as endless.
+ * Time on the clock does not count, or a survivor on a slow machine would pass as endless. A test that waits forever fails by its own timeout.
+ */
+const SLACK = 1.5;
+const START_LIMIT_MS = 30_000;
+
+const busySince = (before: NodeJS.CpuUsage): number => {
+  const { user, system } = process.cpuUsage(before);
+  return (user + system) / 1000;
+};
+
+const textOf = ({ fileName, location: { start, end } }: Mutant): string => {
+  const lines = readFileSync(fileName, "utf8").split("\n").slice(start.line, end.line + 1);
+  return lines.map((line, at) => line.slice(at === 0 ? start.column : 0, at === lines.length - 1 ? end.column : undefined)).join("\n");
+};
+
+const nameOf = (mutant: Mutant): string => mutantName(mutant.mutatorName, mutant.replacement, textOf(mutant));
+
+/** The threads that run test files. A thread that a mutant keeps busy forever listens to nobody, so it is ended from here. */
+const threads = new Set<Worker>();
+process.on("worker", (thread) => {
+  threads.add(thread);
+  thread.once("exit", () => {
+    threads.delete(thread);
+  });
+});
+
+/** Vitest did not run the file, which says nothing of the mutant. Stryker starts a runner anew that throws, and tests the mutant again. */
+const isOfPool = (result: MutantRunResult): result is ErrorMutantRunResult => result.status === MutantRunStatus.Error && result.errorMessage.includes("[vitest-pool]");
+
+interface Noticed {
+  result: MutantRunResult;
+  noticedBy?: string;
+}
+
+/** Runs the tests of a mutant one file at a time, the likeliest to notice it first, and stops at the first that does. */
+class LikeliestTestFirst implements TestRunner {
+  readonly #vitest: TestRunner;
+  readonly #outcomes = remembered();
+  #tests: Timed[] = [];
+
+  constructor(vitestRunner: TestRunner) {
+    this.#vitest = vitestRunner;
+  }
+
+  capabilities() {
+    return this.#vitest.capabilities();
+  }
+
+  async init() {
+    await this.#vitest.init?.();
+  }
+
+  async dispose() {
+    await this.#vitest.dispose?.();
+  }
+
+  async dryRun(options: DryRunOptions): Promise<DryRunResult> {
+    const result = await this.#vitest.dryRun(options);
+    if (result.status === DryRunStatus.Complete) writeFileSync(TESTS, JSON.stringify(result.tests.map(({ id, timeSpentMs }) => ({ id, timeSpentMs }))));
+    return result;
+  }
+
+  async mutantRun(options: MutantRunOptions): Promise<MutantRunResult> {
+    if (this.#tests.length === 0) this.#tests = timedTests();
+    const source = path.relative(process.cwd(), options.sandboxFileName);
+    const mutant = nameOf(options.activeMutant);
+    const started = performance.now();
+    const { result, noticedBy } = await this.#firstToNotice(options, this.#batches(options, { source, mutant }));
+    const outcome: Outcome = { source, mutant, ms: Math.round(performance.now() - started), ...(noticedBy === undefined ? {} : { noticedBy }) };
+    learn(outcome);
+    this.#outcomes.push(outcome);
+    return result;
+  }
+
+  #batches({ testFilter }: MutantRunOptions, { source, mutant }: Pick<Outcome, "source" | "mutant">): Timed[][] {
+    const wanted = new Set(testFilter);
+    const tests = testFilter === undefined ? this.#tests : this.#tests.filter(({ id }) => wanted.has(id));
+    const here = this.#outcomes.filter((outcome) => outcome.source === source);
+    return [...noticedBefore(tests, here.filter((outcome) => outcome.mutant === mutant)), ...likeliestFirst(tests, here)];
+  }
+
+  /** A file that cannot be loaded stops nothing: Stryker leaves such a mutant out of its score, so a test that fails is looked for in the other files. */
+  async #firstToNotice(options: MutantRunOptions, [batch = [], ...rest]: Timed[][]): Promise<Noticed> {
+    const result = await this.#runUnlessEndless(options, batch);
+    if (result.status === MutantRunStatus.Killed) return { result, noticedBy: String(result.killedBy[0]) };
+    if (result.status === MutantRunStatus.Timeout) return { result, noticedBy: `${fileOf(String(batch[0]?.id))}#` };
+    if (rest.length === 0) return { result };
+    const later = await this.#firstToNotice(options, rest);
+    return later.result.status === MutantRunStatus.Survived ? { result } : later;
+  }
+
+  async #runUnlessEndless(options: MutantRunOptions, batch: Timed[]): Promise<MutantRunResult> {
+    const endless = new AbortController();
+    const before = process.cpuUsage();
+    const watch = setInterval(() => {
+      if (busySince(before) < SLACK * timeOf(batch) + START_LIMIT_MS) return;
+      endless.abort();
+      threads.forEach((thread) => void thread.terminate());
+    }, 250);
+    try {
+      const result = await this.#vitest.mutantRun({ ...options, testFilter: batch.map(({ id }) => id) });
+      if (endless.signal.aborted) return { status: MutantRunStatus.Timeout };
+      if (isOfPool(result)) throw new Error(result.errorMessage);
+      return result;
+    } finally {
+      clearInterval(watch);
+    }
+  }
+}
+
+const likeliestTestFirst = (factory: VitestFactory) => {
+  const create = (injector: Injector<PluginContext>): TestRunner => new LikeliestTestFirst(injector.injectFunction(factory));
+  create.inject = tokens(commonTokens.injector);
+  return declareFactoryPlugin(PluginKind.TestRunner, "likeliest-test-first", create);
+};
+
+export const strykerPlugins = vitestPlugins.map(({ factory }) => likeliestTestFirst(factory));
