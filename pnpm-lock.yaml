@@ -113,9 +113,6 @@ importers:
       prosemirror-transform:
         specifier: ^1.12.8
         version: 1.12.8
-      prosemirror-view:
-        specifier: ^1.44.1
-        version: 1.44.1
       publint:
         specifier: ^0.3.25
         version: 0.3.25

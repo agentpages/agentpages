@@ -86,18 +86,18 @@ const endedBy = (marker: Y.Map<unknown>, [ops, start]: [Op[], number]): Run[] =>
  * of text ends, at the end or before a block that holds none, are a run without a marker.
  */
 export const runsIn = (text: Ops): Run[] => {
-  const runs: Run[] = [];
+  const runs: Run[][] = [];
   let [ops, start, at]: [Op[], number, number] = [[], 0, 0];
   for (const op of text.toDelta()) {
     const marker = markerIn(op.insert);
     at += lengthOf(op);
     if (marker === null) ops.push(op);
     else {
-      runs.push(...endedBy(marker, [ops, start]));
+      runs.push(endedBy(marker, [ops, start]));
       [ops, start] = [[], at];
     }
   }
-  return ops.length === 0 ? runs : [...runs, { marker: null, ops, start }];
+  return [...runs.flat(), ...(ops.length === 0 ? [] : [{ marker: null, ops, start }])];
 };
 
 /** The attributes of the block of a marker. */

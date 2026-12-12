@@ -71,15 +71,15 @@ const lettersOf = (first: Letter, at: number): { letter: Letter; at: number }[] 
 
 /** The letters of a text that are there, where they are, and what `again` they have. */
 const lettersIn = (text: Y.Text): { letter: Letter; at: number }[] => {
-  const letters: { letter: Letter; at: number }[] = [];
+  const letters: { letter: Letter; at: number }[][] = [];
   let [again, at]: [unknown, number] = [null, 0];
   for (let item = firstOf(text); item !== null; item = item.right) {
     again = formatOf(item)?.value ?? again;
     if (item.deleted || !item.countable) continue;
-    if (item.content instanceof Y.ContentString) letters.push(...lettersOf({ item, offset: 0, again }, at));
+    if (item.content instanceof Y.ContentString) letters.push(lettersOf({ item, offset: 0, again }, at));
     at += item.length;
   }
-  return letters;
+  return letters.flat();
 };
 
 /** Where the letters are that are the same as earlier ones, from the last to the first. */

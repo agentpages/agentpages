@@ -96,13 +96,13 @@ const mended = (yjs: Y.Doc, document: LiveDocument): string[] => {
  */
 export const repaired = (yjs: Y.Doc, { document, merged }: { document: LiveDocument; merged: Merged }): string[] => {
   const [copies, mending] = [bringsAgain(merged), isRepairing(merged)];
-  const notices: string[] = [];
+  let notices: string[] = [];
   if (copies || mending) {
     writing(yjs, [
       document,
       () => {
         if (copies) onceEach(textOf(yjs));
-        if (mending) notices.push(...mended(yjs, document));
+        if (mending) notices = mended(yjs, document);
       },
     ]);
   }
