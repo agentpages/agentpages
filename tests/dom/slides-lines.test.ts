@@ -73,7 +73,7 @@ test.each([
   const before = partsIn(deck);
   await change({ op: "set", root: "elements", id: "l", set: { from: { element: "a", side: "right" }, to: { x: 300, y: 30 } } });
 
-  expect([before, partsIn(deck)]).toStrictEqual([[], [`path d=M100 30L300 30 ${RED}`]]);
+  expect([before, partsIn(deck), partsIn(deck, ".strip")]).toStrictEqual([[], [`path d=M100 30L300 30 ${RED}`], [`path d=M100 30L300 30 ${RED}`]]);
 });
 
 test("[DECK-27] a line follows its ends when a picture has loaded, and waits while the slide has no room", async () => {

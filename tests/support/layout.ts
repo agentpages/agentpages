@@ -93,8 +93,8 @@ const sized = (name: "clientWidth" | "offsetWidth" | "clientHeight" | "offsetHei
   });
 };
 
-/** What was scrolled into view, in order. */
-export const scrolledTo: Element[] = [];
+/** What was scrolled into view and how, in order. */
+export const scrolledTo: [Element, unknown][] = [];
 
 function measured(this: Element): DOMRect {
   return rectOf(this);
@@ -108,8 +108,8 @@ export const layOut = (): void => {
   scrolledTo.length = 0;
   Object.defineProperty(document, "fullscreenElement", { configurable: true, value: null });
   Element.prototype.getBoundingClientRect = measured;
-  Element.prototype.scrollIntoView = function scroll(this: Element) {
-    scrolledTo.push(this);
+  Element.prototype.scrollIntoView = function scroll(this: Element, how?: unknown) {
+    scrolledTo.push([this, how]);
   };
   sized("clientWidth", "width");
   sized("offsetWidth", "width");

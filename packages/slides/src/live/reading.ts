@@ -23,8 +23,9 @@ export class LiveReading<T extends object> {
   /** Reads the document as a revision left it. Resolves with whether it could. */
   async open(live: LiveHandle, revision: number): Promise<boolean> {
     const got = await live.at(revision);
-    if (!got.ok || got.value === null) return false;
-    Y.applyUpdate(this.#yjs, got.value);
+    const state = got.ok ? got.value : null;
+    if (state === null) return false;
+    Y.applyUpdate(this.#yjs, state);
     this.isRead = true;
     return true;
   }

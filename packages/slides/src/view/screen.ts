@@ -31,8 +31,8 @@ export class Screen {
     };
     this.#strip = new Strip({
       ...ports,
-      pick: (id) => {
-        this.#pick(id);
+      pick: (deck, at) => {
+        this.#go(deck, { isShow: false, at });
       },
     });
     this.#stage = new Stage(ports);
@@ -59,8 +59,7 @@ export class Screen {
     this.element.style.setProperty("--slide-width", String(canvas.width));
     this.element.style.setProperty("--slide-height", String(canvas.height));
     this.#position = kept(slides, this.#position);
-    const { at } = this.#position;
-    this.#strip.show(this.#deck, at === "end" ? undefined : at);
+    this.#strip.show(this.#deck);
     this.#draw(this.#deck);
     if (isFirst) this.#stage.focus();
   }
@@ -76,29 +75,23 @@ export class Screen {
     if (this.#deck === undefined) return;
     const { slides } = this.#deck;
     const position = this.#position;
-    if (act === "present" || act === "leave") this.#go(turned(slides, { ...position, isShow: act === "present" }));
-    else this.#go(moved(slides, { position, move: act }));
+    if (act === "present" || act === "leave") this.#go(this.#deck, turned(slides, { ...position, isShow: act === "present" }));
+    else this.#go(this.#deck, moved(slides, { position, move: act }));
   }
 
-  #pick(id: string): void {
-    const at = this.#deck?.slides.find((one) => one.id === id);
-    if (at !== undefined) this.#go({ isShow: false, at });
-  }
-
-  #go(position: ShowPosition): void {
-    if (this.#deck === undefined) return;
+  #go(deck: ShownDeck, position: ShowPosition): void {
     const isStart = position.isShow && !this.#position.isShow;
     this.#position = position;
-    if (position.at !== "end") this.#strip.mark(position.at);
-    this.#draw(this.#deck);
+    this.#draw(deck);
     if (isStart) this.#stage.focus();
-    if (position.at !== undefined) this.#said.textContent = position.at === "end" ? "End of the show" : nameOf(this.#deck, position.at);
+    if (position.at !== undefined) this.#said.textContent = position.at === "end" ? "End of the show" : nameOf(deck, position.at);
   }
 
   #draw(deck: ShownDeck): void {
     const { isShow, at } = this.#position;
     this.#presenting.set(isShow);
     this.#strip.element.inert = isShow;
+    this.#strip.mark(at);
     this.#stage.show(deck, at);
     this.#bar.show({ slides: deck.slides, at, isShow });
   }

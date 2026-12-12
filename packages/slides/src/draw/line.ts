@@ -1,13 +1,13 @@
 import type { ElementAttributes, LineEnd } from "@agentpages/deck";
 import { makeSvg } from "../dom/make.js";
-import { type SlideArea, facing, type LinePoint, middleOf, pathOf, pointAt, type LineRoute, type Side, type SlideSpot } from "./path.js";
+import { type SlideArea, facing, type LinePoint, middleOf, pathOf, pointAt, type LineRoute, type BoxSide, type SlideSpot } from "./path.js";
 import type { Stroke } from "./stroke.js";
 
 /** The box of an element of the slide. Undefined when there is none with the id. */
 export type BoxOf = (id: string) => SlideArea | undefined;
 
 /** What a line ends at: a box and the side of it, when it says one. A spot is a box of no size. */
-const placeOf = (end: LineEnd, boxOf: BoxOf): { box: SlideArea | undefined; side?: Side | undefined } =>
+const placeOf = (end: LineEnd, boxOf: BoxOf): { box: SlideArea | undefined; side?: BoxSide | undefined } =>
   "x" in end ? { box: { left: end.x, top: end.y, width: 0, height: 0 } } : { box: boxOf(end.element), side: end.side };
 
 /** The two ends of a line. Undefined while one of them is at nothing. */

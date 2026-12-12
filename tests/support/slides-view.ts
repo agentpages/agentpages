@@ -14,6 +14,8 @@ export interface ViewedDeck extends StoredDeck {
   timers: ManualTimers;
   /** The methods that the Store fails at. A test changes them. */
   refused: Set<string>;
+  /** Lets the Store answer what it left waiting. */
+  answer: () => void;
   /** What the view asked of the Store, by method. */
   asked: string[];
   /** The links that the view asked the host to open. */
@@ -27,12 +29,19 @@ interface Waiting {
   count: number;
 }
 
-const linkTo = ({ target }: StoredDeck, { refused, asked, waiting }: Pick<ViewedDeck, "refused" | "asked"> & { waiting: Waiting }): StoreLink => {
+/** The methods that the Store answers only once it is let. */
+interface Late {
+  methods: readonly string[];
+  answered: Promise<void>;
+}
+
+const linkTo = ({ target }: StoredDeck, { refused, asked, waiting, late }: Pick<ViewedDeck, "refused" | "asked"> & { waiting: Waiting; late: Late }): StoreLink => {
   const principal = { kind: "viewer", subject: "reader" } as const;
   return {
     host: (request) => target.host({ ...request, principal }),
     view: async (request) => {
       asked.push(request.method);
+      if (late.methods.includes(request.method)) await late.answered;
       waiting.count += 1;
       const answer = refused.has(request.method) ? failed("Internal") : await target.view({ ...request, principal });
       waiting.count -= 1;
@@ -64,18 +73,20 @@ const placed = (): HTMLElement => {
   return element;
 };
 
-/** Opens a view of a deck and resolves once it shows. `refuses` is what the Store fails at from the start, and `lacks` what its host does not have. */
-export const openStored = async (stored: StoredDeck, { refuses, lacks }: Pick<Viewing, "refuses" | "lacks"> = {}): Promise<ViewedDeck> => {
+/** Opens a view of a deck and resolves once it shows. `refuses` is what the Store fails at from the start, `leaves` what it answers only once it is let, and `lacks` what its host does not have. */
+export const openStored = async (stored: StoredDeck, { refuses, leaves = [], lacks }: Pick<Viewing, "refuses" | "leaves" | "lacks"> = {}): Promise<ViewedDeck> => {
   forgetListeners();
   const [opIds, waiting, near, far] = [counter(), { count: 0 }, ...portPair()];
   const kept = { refused: new Set(refuses), asked: new Array<string>(), links: new Array<string>(), timers: manualTimers(), element: placed() };
+  const late = { methods: leaves, answer: (): void => {}, answered: Promise.resolve() };
+  late.answered = new Promise((resolve) => { late.answer = resolve; });
   const ports = { timers: kept.timers, random: () => 0.5 };
   const on: Parameters<typeof serve>[0]["on"] = (event) => {
     if (event.kind === "link") kept.links.push(event.url);
   };
   const { files, ...others } = CAPABILITY;
   const capability = { version: PROTOCOL_VERSION, ...others, ...(lacks !== "files" && { files }) };
-  serve({ url: stored.url, version: 1, capability, access: "read", link: linkTo(stored, { ...kept, waiting }), on, intervalMs: 100 }, { ...ports, port: far, id: counter("host-") });
+  serve({ url: stored.url, version: 1, capability, access: "read", link: linkTo(stored, { ...kept, waiting, late }), on, intervalMs: 100 }, { ...ports, port: far, id: counter("host-") });
   await mountSlidesView(kept.element, { ...ports, port: near, clock: { now: () => 0 }, opId: () => uuid(opIds()), report: (error) => { throw error; } });
   await settled(waiting);
   resized();
@@ -87,22 +98,24 @@ export const openStored = async (stored: StoredDeck, { refuses, lacks }: Pick<Vi
     await stored.edit(...ops);
     await pass();
   };
-  return { ...stored, ...kept, pass, edit };
+  return { ...stored, ...kept, answer: late.answer, pass, edit };
 };
 
 export interface Viewing extends DeckToStore {
   refuses?: string[] | undefined;
+  leaves?: string[] | undefined;
   /** What the host does not have. */
   lacks?: "files" | undefined;
 }
 
 /** Stores a deck and opens a view of it. */
-export const viewDeck = async ({ refuses, lacks, ...deck }: Viewing = {}): Promise<ViewedDeck> => {
+export const viewDeck = async ({ refuses, leaves, lacks, ...deck }: Viewing = {}): Promise<ViewedDeck> => {
   layOut();
-  return openStored(await storeDeck(deck), { refuses, lacks });
+  return openStored(await storeDeck(deck), { refuses, leaves, lacks });
 };
 
-const inside = (element: HTMLElement, selector: string): HTMLElement => {
+/** The one element that a selector finds. */
+export const inside = (element: HTMLElement, selector: string): HTMLElement => {
   const found = element.querySelector<HTMLElement>(selector);
   if (found === null) throw new Error(`There is no ${selector}.`);
   return found;
@@ -125,9 +138,9 @@ const rounded = (text: string): string => text.replaceAll(/\d+\.\d+/gu, (number)
 
 const looseIn = (element: Element): string[] => [...element.childNodes].flatMap((node) => (node instanceof Text ? [node.data] : []));
 
-/** What the charts and lines on the stage are drawn of: the tag of each part, its attributes, and what it says. Then any words that are in no part. */
-export const partsIn = (deck: ViewedDeck): string[] => {
-  const drawn = sectionIn(deck);
+/** What the charts and lines of a slide are drawn of: the tag of each part, its attributes, and what it says. Then any words that are in no part. */
+export const partsIn = (deck: ViewedDeck, box?: string): string[] => {
+  const drawn = sectionIn(deck, box);
   const parts = [...drawn.querySelectorAll(":is(chart, line) svg :is(text, rect, path, line, circle), :is(chart, line) > p")];
   const said = parts.map((part) => [part.localName, ...[...part.attributes].map(({ name, value }) => `${name}=${rounded(value)}`), part.textContent].join(" ").trim());
   return [...said, ...[...drawn.querySelectorAll(":is(chart, line), :is(chart, line) :is(svg, g)")].flatMap(looseIn)];

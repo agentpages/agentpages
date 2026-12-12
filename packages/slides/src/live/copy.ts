@@ -1,6 +1,6 @@
 import type { State } from "@agentpages/client";
 import { type DeckReading, readDeck, readSlide, type Slide, type SlideReading } from "@agentpages/deck";
-import { type Change, DECK, type Document, SLIDES } from "@agentpages/protocol";
+import { type Change, DECK, type Document } from "@agentpages/protocol";
 import { type Contents, contentsIn, NO_WORDS, WORDS } from "../words/words.js";
 import { LiveReading } from "./reading.js";
 
@@ -44,19 +44,13 @@ export class Copy {
     return Promise.resolve(true);
   }
 
-  /** Takes a change of a document. Resolves with whether the document could be read, if this is the first of it. */
-  change(change: Change): Promise<boolean> {
-    const { document, update } = change;
-    const held = this.#held(change);
-    if (held !== undefined && update !== undefined) held.merge(update);
-    if (held === undefined && document !== null) return this.add(document);
-    if (change.collection === WORDS) this.#words.delete(change.id);
+  /** Takes a change of a document. Resolves with whether the document could be read, if this is the first of it. Only a live one has an update (LIVE-7). */
+  change({ collection, id, document, update }: Change): Promise<boolean> {
+    const held = (collection === DECK ? this.#decks : this.#slides).get(id);
+    if (update !== undefined && held !== undefined) held.merge(update);
+    else if (document === null) this.#words.delete(id);
+    else return this.add(document);
     return Promise.resolve(true);
-  }
-
-  #held({ collection, id }: Named): Held | undefined {
-    if (collection === DECK) return this.#decks.get(id);
-    return collection === SLIDES ? this.#slides.get(id) : undefined;
   }
 
   #made({ collection, id }: Named): Held {

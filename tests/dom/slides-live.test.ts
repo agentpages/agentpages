@@ -57,6 +57,7 @@ test("[DECK-28] a slide that nobody wrote yet is blank, and shows once it is wri
   await deck.pass();
 
   expect(before).toStrictEqual(["", "1 / 1 browse"]);
+  expect(sectionIn(deck).hasAttribute("class")).toBe(false);
   expect(drawnIn(deck)).toBe("<div></div>");
 });
 
@@ -90,15 +91,54 @@ test("[DECK-29] keys before the deck is there do nothing", async () => {
 });
 
 test("[DECK-29] a person who waits for the deck is told so, until it is there", async () => {
-  const deck = await viewDeck({ html: FOUR, refuses: [LIST] });
-  const before = statusOf(deck);
-  deck.timers.advance(2000);
-  const waiting = statusOf(deck);
-  deck.refused.clear();
-  await deck.pass(5000);
-  await deck.pass(5000);
+  const deck = await viewDeck({ html: FOUR, leaves: [LIST] });
+  deck.timers.advance(1999);
+  const early = statusOf(deck);
+  deck.timers.advance(1);
+  const late = statusOf(deck);
+  deck.answer();
+  await deck.pass();
 
-  expect([before, waiting, statusOf(deck), placeIn(deck)]).toStrictEqual(["Offline", "Loading…", "", "1 / 4 browse"]);
+  expect([early, late, statusOf(deck), placeIn(deck)]).toStrictEqual(["", "Loading…", "", "1 / 4 browse"]);
+});
+
+/** An op that writes a slide anew. */
+const group = (id: string): Parameters<ViewedDeck["commit"]>[0] => slideEdit(id, { ops: [{ op: "insert", root: "elements", things: [{ id: "a", kind: "group" }], at: { side: "end" } }] });
+
+test("[DECK-29] two changes that cannot be read make the view read the deck anew once, and nothing meanwhile", async () => {
+  const deck = await viewDeck({ html: FOUR });
+  deck.refused.add(GET);
+  await deck.commit(group("x"));
+  await deck.commit(group("y"));
+  await deck.pass();
+  deck.refused.clear();
+  const before = deck.asked.length;
+  await deck.pass(4999);
+  const meanwhile = deck.asked.length;
+  await deck.pass(1);
+  const again = deck.asked.slice(meanwhile).filter((method) => method === LIST);
+
+  expect([meanwhile - before, again, statusOf(deck)]).toStrictEqual([0, [LIST, LIST, LIST], ""]);
+});
+
+test("[DECK-28] a change of what the view has is merged, and no document is read for it", async () => {
+  const deck = await viewDeck({ html: FOUR });
+  const reads = (): number => deck.asked.filter((method) => method === GET).length;
+  const before = reads();
+  await deck.edit({ op: "set", root: "kinds", set: { "h1/color": "#ff0000" } });
+  await deck.commit(slideEdit("s1", { ops: [{ op: "set", root: "slide", set: { background: "#111111" } }] }));
+  await deck.pass();
+
+  expect(sectionIn(deck).getAttribute("style")).toBe("background: rgb(17, 17, 17);");
+  expect(reads()).toBe(before);
+});
+
+test("[DECK-28] a slide whose words are deleted holds none", async () => {
+  const deck = await viewDeck({ html: FOUR });
+  await deck.commit({ op: "delete", collection: "words", id: "s1" });
+  await deck.pass();
+
+  expect(drawnIn(deck)).toBe("<h1></h1>");
 });
 
 test("[DECK-29] a deck that is there stays while the Store does not answer, and says that it may be old", async () => {

@@ -3,7 +3,6 @@ import type { Timers } from "@agentpages/protocol";
 import { make } from "../dom/make.js";
 import { createPictures } from "../draw/pictures.js";
 import { followDeck } from "../live/feed.js";
-import { createFitting } from "./fit.js";
 import { Screen } from "./screen.js";
 import { Status } from "./status.js";
 
@@ -13,13 +12,13 @@ export interface DeckViewPorts {
   timers: Timers;
   /** How long to wait before reading a deck anew that could not be read. */
   retryMs: number;
-  openLink: (address: string) => void;
+  openLink: (address: string) => unknown;
 }
 
 /** Shows a deck in an element, as it is and as it changes. */
 export const mountDeckView = (parent: Element, { state, files, timers, retryMs, openLink }: DeckViewPorts): void => {
-  const [pictures, fitting, status] = [createPictures(files), createFitting(), new Status(timers)];
-  const screen = new Screen({ pictures, fitting, timers, openLink });
+  const status = new Status(timers);
+  const screen = new Screen({ pictures: createPictures(files), timers, openLink });
   parent.append(make("div", { attributes: { class: "deck" }, children: [screen.element, status.element] }));
   followDeck(
     { state, timers, retryMs },

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { resized, room, scrolledTo, watchedElements } from "../support/layout.ts";
-import { buttonIn, FOUR, placeIn, press, sectionIn, stripOf, viewDeck } from "../support/slides-view.ts";
+import { buttonIn, FOUR, inside, placeIn, press, sectionIn, stripOf, viewDeck } from "../support/slides-view.ts";
 
 const slide = (id: string, set: Record<string, unknown> = {}): { id: string; kind: string; set: Record<string, unknown> } => ({ id, kind: "slide", set });
 
@@ -30,7 +30,7 @@ test("[SLIDE-28] a picked slide is on the stage, marked and in sight", async () 
   expect(deck.element.querySelector(".box")?.getAttribute("aria-label")).toBe("Slide 2 of 4: Two b");
   expect(deck.element.querySelector(".said")?.textContent).toBe("Slide 2 of 4: Two b");
   expect(buttons.map((button) => [button.getAttribute("aria-current"), button.getAttribute("tabindex")])).toStrictEqual([[null, "-1"], ["true", "0"], [null, "-1"], [null, "-1"]]);
-  expect(scrolledTo.at(-1)).toBe(buttons[1]?.parentElement);
+  expect(scrolledTo.at(-1)).toStrictEqual([buttons[1]?.parentElement, { block: "nearest", inline: "nearest" }]);
 });
 
 test("[SLIDE-28] the focus goes along in the strip, and stays where it is elsewhere", async () => {
@@ -67,9 +67,37 @@ test("[DECK-28] the slide that takes the place of a deleted one is shown, and th
   press("End");
   await deck.edit({ op: "delete", root: "outline", ids: ["s4"], force: true });
 
+  const marks = [...deck.element.querySelectorAll(".strip button")].map((button) => button.getAttribute("aria-current"));
+
   expect([first, second]).toStrictEqual(["2 / 3 browse", "Three lines"]);
+  expect(marks).toStrictEqual([null, "true"]);
   expect(placeIn(deck)).toBe("2 / 2 browse");
   expect(watchedElements()).toHaveLength(watched - 2);
+});
+
+test("[DECK-28] a slide that comes back is kept as large as its box", async () => {
+  const deck = await viewDeck({ html: FOUR });
+  const watched = watchedElements().length;
+  await deck.edit({ op: "delete", root: "outline", ids: ["s2"], force: true });
+  const without = watchedElements().length;
+  await deck.commit({ op: "restore", collection: "deck", id: "main", revision: 1, ifRevision: 2 });
+  await deck.pass();
+
+  expect(without).toBe(watched - 1);
+  expect(stripOf(deck)[1]).toBe("Slide 2 of 4: Two b");
+  expect(watchedElements()).toHaveLength(watched);
+});
+
+test("[DECK-28] a change of a slide leaves the strip as it is, and where a person scrolled it", async () => {
+  const deck = await viewDeck({ html: FOUR, outline: OUTLINE });
+  const changes: unknown[] = [];
+  new MutationObserver((records) => { changes.push(...records); }).observe(inside(deck.element, ".strip ol"), { childList: true });
+  const scrolled = scrolledTo.length;
+  await deck.edit({ op: "set", root: "kinds", set: { "h1/color": "#ff0000" } });
+  await deck.edit({ op: "set", root: "outline", id: "s1", set: { skipped: true } });
+
+  expect(stripOf(deck)[0]).toBe("Slide 1 of 4, skipped: One");
+  expect([changes, scrolledTo.slice(scrolled)]).toStrictEqual([[], []]);
 });
 
 test("[DECK-28] a show of a deck that loses all its slides is over", async () => {

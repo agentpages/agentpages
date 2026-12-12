@@ -1,4 +1,5 @@
-import type { DeckReading, Slide, Theme } from "@agentpages/deck";
+import { readDeck, readSlide, type Slide, type Theme } from "@agentpages/deck";
+import * as Y from "yjs";
 import type { Canvas } from "../draw/slide-view.js";
 import { titleOf } from "../draw/title.js";
 import type { DeckNow } from "../live/feed.js";
@@ -21,9 +22,8 @@ export interface ShownDeck {
   title: (id: string) => string;
 }
 
-const EMPTY: Slide = { classes: [], style: {}, attributes: {}, elements: [] };
-
-const NO_DECK: Pick<DeckReading, "attributes" | "theme" | "outline"> = { attributes: {}, theme: { colors: {}, fonts: {}, kinds: {}, styles: [] }, outline: [] };
+/** A deck and a slide that nobody wrote yet. */
+const [NO_DECK, { slide: EMPTY }] = [readDeck(new Y.Doc()), readSlide(new Y.Doc())];
 
 const isSame = (one: Theme, other: Theme): boolean => JSON.stringify(one) === JSON.stringify(other);
 

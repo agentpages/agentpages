@@ -46,6 +46,7 @@ test("[TYPES-1] [PAGES-23] the type has the collections of a deck, and a view th
 
   expect({ typeId, title, exports, content }).toStrictEqual({ typeId: "slides", title: "Slides", exports: {}, content: { html: HTML, permissions: { fullscreen: {} } } });
   expect(Object.keys(collections)).toStrictEqual(["deck", "slides", "words"]);
+  expect(collections.words).toMatchObject({ schema: { $schema: "https://json-schema.org/draft/2020-12/schema" } });
   expect([collections.deck, collections.slides]).toStrictEqual([{ live: DECK }, { live: SLIDE }]);
   expect(`${description} ${instructions}`).toMatch(/slides.*`deck`.*`slides`.*`words`/su);
 });

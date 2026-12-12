@@ -23,10 +23,8 @@ const IN_SHOW: Readonly<Record<string, Act>> = { ...MOVES, " ": "next", "Shift+ 
 type Key = Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey">;
 
 /** A key with those held with it, such as `Ctrl+Enter`. Shift counts only for Space: with the others it changes nothing here. */
-const chordOf = ({ key, ctrlKey, metaKey, altKey, shiftKey }: Key): string => {
-  const held = [...(ctrlKey || metaKey ? ["Ctrl"] : []), ...(altKey ? ["Alt"] : []), ...(shiftKey && key === " " ? ["Shift"] : [])];
-  return [...held, key].join("+");
-};
+const chordOf = ({ key, ctrlKey, metaKey, altKey, shiftKey }: Key): string =>
+  `${ctrlKey || metaKey ? "Ctrl+" : ""}${altKey ? "Alt+" : ""}${shiftKey && key === " " ? "Shift+" : ""}${key}`;
 
 /** What a key does, if it does anything. */
 export const actOf = (key: Key, isShow: boolean): Act | undefined => (isShow ? IN_SHOW : IN_STRIP)[chordOf(key)];

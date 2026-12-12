@@ -214,6 +214,7 @@ test("[DECK-25] a chart is a picture that is as large as its room, and a screen 
   const svg = drawn?.querySelector("svg");
 
   expect(["width", "height", "font-size", "aria-hidden"].map((name) => svg?.getAttribute(name))).toStrictEqual(["420", "200", "10", "true"]);
+  expect(svg?.namespaceURI).toBe("http://www.w3.org/2000/svg");
   expect([drawn?.getAttribute("role"), drawn?.getAttribute("aria-label")]).toStrictEqual(["img", "Sales"]);
 });
 

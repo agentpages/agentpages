@@ -1,16 +1,14 @@
 import { make } from "../dom/make.js";
 import type { Pictures } from "../draw/pictures.js";
-import { SlideView } from "../draw/slide-view.js";
 import type { Where } from "../place/moves.js";
-import type { SlideFitting } from "./fit.js";
+import { type BoxedSlide, slideIn } from "./fit.js";
 import { nameOf } from "./name.js";
 import type { ShownDeck } from "./shown.js";
 
 export interface StagePorts {
   pictures: Pictures;
-  fitting: SlideFitting;
   /** Opens a link of a slide. */
-  openLink: (address: string) => void;
+  openLink: (address: string) => unknown;
 }
 
 const linkAt = (event: Event): string | null | undefined => event.composedPath().find((one) => one instanceof HTMLAnchorElement)?.getAttribute("href");
@@ -24,16 +22,16 @@ export class Stage {
   readonly #ports: StagePorts;
   readonly #box: HTMLElement;
   readonly #note = make("p", { attributes: { class: "note" } });
-  readonly #view = new SlideView();
+  readonly #slide: BoxedSlide;
 
   constructor(ports: StagePorts) {
     this.#ports = ports;
-    this.#box = make("div", { attributes: { class: "box", role: "group", "aria-roledescription": "slide", tabindex: -1 }, children: [this.#view.element] });
+    this.#box = make("div", { attributes: { class: "box", role: "group", "aria-roledescription": "slide", tabindex: -1 } });
     this.element = make("div", { attributes: { class: "stage" }, children: [this.#box, this.#note] });
-    ports.fitting.add(this.#box, this.#view);
+    this.#slide = slideIn(this.#box);
     this.element.addEventListener("click", (event) => {
       const address = linkAt(event);
-      if (address === undefined || address === null) return;
+      if (typeof address !== "string") return;
       event.preventDefault();
       ports.openLink(address);
     });
@@ -48,7 +46,7 @@ export class Stage {
 
   /** Takes the keys, so that they work before a person clicks anything. */
   focus(): void {
-    this.#box.focus({ preventScroll: true });
+    this.#box.focus();
   }
 
   show(deck: ShownDeck, at: Where | undefined): void {
@@ -58,7 +56,6 @@ export class Stage {
     this.#note.textContent = at === "end" ? "End of the show. Go on to leave it." : "No slides yet. Ask your agent to write some.";
     if (!isSlide) return;
     this.#box.setAttribute("aria-label", nameOf(deck, at));
-    this.#view.draw({ ...deck.slide(at.id), theme: deck.theme, pictures: this.#ports.pictures, isStill: false });
-    this.#ports.fitting.fit(this.#box);
+    this.#slide.draw({ ...deck.slide(at.id), theme: deck.theme, pictures: this.#ports.pictures, isStill: false });
   }
 }

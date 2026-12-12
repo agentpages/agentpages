@@ -12,11 +12,12 @@ export interface ShowPosition {
   at: Where | undefined;
 }
 
-/** The slide that a move leads to from a number. Undefined when there is none. */
-const movedTo = (slides: readonly PlacedSlide[], { from, move }: { from: number; move: Move }): PlacedSlide | undefined => {
-  if (move === "first") return slides[0];
-  if (move === "last") return slides.at(-1);
-  return move === "next" ? slides.find(({ number }) => number > from) : slides.findLast(({ number }) => number < from);
+/** The slide that each move leads to from a number. Undefined when there is none. */
+const TO: Readonly<Record<Move, (slides: readonly PlacedSlide[], from: number) => PlacedSlide | undefined>> = {
+  next: (slides, from) => slides.find(({ number }) => number > from),
+  back: (slides, from) => slides.findLast(({ number }) => number < from),
+  first: (slides) => slides[0],
+  last: (slides) => slides.at(-1),
 };
 
 const numberOf = (slides: readonly PlacedSlide[], at: ShowPosition["at"]): number => (at === "end" ? slides.length + 1 : (at?.number ?? 0));
@@ -27,7 +28,7 @@ const pastLast = (slides: readonly PlacedSlide[], at: ShowPosition["at"]): ShowP
 /** Goes through a deck. A show passes over the skipped slides and has an end. */
 export const moved = (slides: readonly PlacedSlide[], { position: { isShow, at }, move }: { position: ShowPosition; move: Move }): ShowPosition => {
   const shown = isShow ? slides.filter(({ isSkipped }) => !isSkipped) : slides;
-  const to = movedTo(shown, { from: numberOf(slides, at), move });
+  const to = TO[move](shown, numberOf(slides, at));
   return to === undefined && isShow && move === "next" ? pastLast(slides, at) : { isShow, at: to ?? at };
 };
 

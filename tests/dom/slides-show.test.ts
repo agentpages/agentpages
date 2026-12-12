@@ -23,9 +23,9 @@ test("[SLIDE-28] the keys go through the slides, and stop at both ends", async (
 test("[SLIDE-28] [DECK-30] a show passes over the skipped slides, ends, and is left from its end", async () => {
   const deck = await viewDeck({ html: FOUR, outline: SKIPPING });
   press("ArrowRight");
-  const path = goes(deck, ["f", " ", "Backspace", "Enter", "End", "Home", "Shift+ ", "ArrowRight", "ArrowRight", "ArrowLeft", "ArrowRight", "End", "ArrowRight", "ArrowRight"]);
+  const path = goes(deck, ["f", " ", "Backspace", "Enter", "End", "Home", "Shift+ ", "ArrowRight", "ArrowRight", "ArrowLeft", "ArrowRight", "End", "Shift+ ", "Shift+ArrowRight", "ArrowRight", "ArrowRight"]);
 
-  expect(path).toStrictEqual(["2 show", "4 show", "2 show", "4 show", "4 show", "2 show", "2 show", "4 show", "4 show", "4 show", "4 show", "4 show", "4 show", "4 browse"].map((place) => place.replace(" ", " / 4 ")));
+  expect(path).toStrictEqual(["2 show", "4 show", "2 show", "4 show", "4 show", "2 show", "2 show", "4 show", "4 show", "4 show", "4 show", "4 show", "2 show", "4 show", "4 show", "4 browse"].map((place) => place.replace(" ", " / 4 ")));
 });
 
 test("[DECK-30] past the last slide a show says that it ended", async () => {
@@ -40,6 +40,14 @@ test("[DECK-30] past the last slide a show says that it ended", async () => {
   expect([note?.hidden, box?.hidden, note?.textContent, deck.element.querySelector(".said")?.textContent]).toStrictEqual([false, true, "End of the show. Go on to leave it.", "End of the show"]);
   expect([buttonIn(deck, "Next").disabled, buttonIn(deck, "Previous").disabled]).toStrictEqual([false, false]);
   expect(goes(deck, ["Escape"])).toStrictEqual(["4 / 4 browse"]);
+});
+
+test("[DECK-30] a show of one slide can go back from its end", async () => {
+  const deck = await viewDeck({ html: "<section></section>" });
+  goes(deck, ["f", "ArrowRight"]);
+  buttonIn(deck, "Previous").click();
+
+  expect([placeIn(deck), deck.element.querySelector<HTMLElement>(".note")?.hidden, buttonIn(deck, "Previous").disabled]).toStrictEqual(["1 / 1 show", true, true]);
 });
 
 test("[DECK-28] [DECK-30] a show goes on when the deck changes, and stays at its end", async () => {
@@ -138,6 +146,9 @@ test("[SLIDE-28] a pointer that rests in a show is hidden, and one that moves is
   move();
   const again = [idleAfter(1999), idleAfter(1)];
   press("Escape");
+  press("f");
+  deck.timers.advance(1000);
+  press("Escape");
 
   expect([atRest, early, late, moved, again]).toStrictEqual([undefined, undefined, "true", [undefined, undefined], [undefined, "true"]]);
   expect([screen?.dataset.idle, move(), idleAfter(5000)]).toStrictEqual([undefined, true, undefined]);
@@ -161,11 +172,11 @@ const fullScreen = (): unknown[] => {
 test("[SLIDE-28] [PAGES-23] a show fills the screen until it is left, also by the browser's own means", async () => {
   const asked = fullScreen();
   const deck = await viewDeck({ html: FOUR });
-  const places = goes(deck, ["f", "Escape", "f"]);
+  const places = goes(deck, ["f", "ArrowRight", "Escape", "f"]);
   fill(null);
 
-  expect(places).toStrictEqual(["1 / 4 show", "1 / 4 browse", "1 / 4 show"]);
-  expect(placeIn(deck)).toBe("1 / 4 browse");
+  expect(places).toStrictEqual(["1 / 4 show", "2 / 4 show", "2 / 4 browse", "2 / 4 show"]);
+  expect(placeIn(deck)).toBe("2 / 4 browse");
   expect(asked).toStrictEqual([{ navigationUI: "hide" }, "exit", { navigationUI: "hide" }]);
 });
 

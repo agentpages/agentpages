@@ -8,19 +8,30 @@ const PATIENCE_MS = 2000;
 export class Status {
   readonly element: HTMLElement = make("p", { attributes: { role: "status", class: "status" } });
   #isLoaded = false;
+  #isLate = false;
+  #isCurrent = true;
 
   constructor(timers: Timers) {
     timers.after(PATIENCE_MS, () => {
-      if (!this.#isLoaded) this.element.textContent = "Loading…";
+      this.#isLate = true;
+      this.#say();
     });
   }
 
+  /** Called when a deck is there to be seen. */
   loaded(): void {
-    if (!this.#isLoaded) this.element.textContent = "";
     this.#isLoaded = true;
+    this.#say();
   }
 
+  /** Called when what others write arrives, and when it no longer does. */
   current(isCurrent: boolean): void {
-    if (this.#isLoaded || !isCurrent) this.element.textContent = isCurrent ? "" : "Offline";
+    this.#isCurrent = isCurrent;
+    this.#say();
+  }
+
+  #say(): void {
+    const isWaiting = this.#isLate && !this.#isLoaded;
+    this.element.textContent = this.#isCurrent ? (isWaiting ? "Loading…" : "") : "Offline";
   }
 }

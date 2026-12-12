@@ -5,30 +5,26 @@ import { watchPointer } from "./idle.js";
 export interface PresentingPorts {
   element: HTMLElement;
   timers: Timers;
-  /** Called when a person leaves full screen by the browser's own means. */
+  /** Called when full screen is left, also by the browser's own means. */
   left: () => void;
 }
 
 /** Gives a show all of the screen, and hides a pointer that rests in it. */
 export class Presenting {
   readonly #ports: PresentingPorts;
-  #stops: Cancel[] = [];
+  #stop: Cancel | undefined;
 
   constructor(ports: PresentingPorts) {
     this.#ports = ports;
-  }
-
-  get #isShow(): boolean {
-    return this.#stops.length > 0;
+    onFullScreenLeft(ports.left);
   }
 
   set(isShow: boolean): void {
-    if (isShow === this.#isShow) return;
-    const { element, timers, left } = this.#ports;
+    const { element, timers } = this.#ports;
+    if (isShow === (this.#stop !== undefined)) return;
     element.dataset.mode = isShow ? "show" : "browse";
-    for (const stop of this.#stops) stop();
-    this.#stops = [];
-    if (isShow) this.#stops = [watchPointer(element, timers), onFullScreenLeft(left)];
+    this.#stop?.();
+    this.#stop = isShow ? watchPointer(element, timers) : undefined;
     void (isShow ? enterFullScreen() : leaveFullScreen());
   }
 }

@@ -1,14 +1,22 @@
-import { type ClientPorts, connect } from "@agentpages/client";
+import { type Client, type ClientPorts, connect } from "@agentpages/client";
 import { make } from "../dom/make.js";
 import { mountDeckView } from "./deck-view.js";
 
+const nothing = (): void => {};
+
+const sayClosed = (element: Element): void => {
+  element.append(make("p", { attributes: { role: "alert" }, children: ["This deck could not be opened. Reload the page to try again."] }));
+};
+
+const show = (element: Element, { client, timers }: Pick<ClientPorts, "timers"> & { client: Client }): void => {
+  const { state, files, openLink = nothing, capability } = client;
+  if (state === undefined) sayClosed(element);
+  else mountDeckView(element, { state, files, timers, retryMs: capability.limits.syncIntervalMs, openLink });
+};
+
 /** The view of the type `slides`: connects to the host and shows the deck, or says that it cannot. */
 export const mountSlidesView = async (element: Element, ports: ClientPorts): Promise<void> => {
-  const client = await connect(ports).catch(() => null);
-  if (client?.state === undefined) {
-    element.append(make("p", { attributes: { role: "alert" }, children: ["This deck could not be opened. Reload the page to try again."] }));
-    return;
-  }
-  const { state, files, openLink, capability } = client;
-  mountDeckView(element, { state, files, timers: ports.timers, retryMs: capability.limits.syncIntervalMs, openLink: (address) => void openLink?.(address) });
+  const [connected] = await Promise.allSettled([connect(ports)]);
+  if (connected.status === "rejected") sayClosed(element);
+  else show(element, { client: connected.value, timers: ports.timers });
 };

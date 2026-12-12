@@ -17,7 +17,5 @@ shape { display: flex; flex-direction: column; align-items: center; justify-cont
 line { position: absolute; inset: 0; display: block; border: none !important; pointer-events: none; }
 chart { display: block; min-height: 120px; }
 .behind { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; }
-.cut { overflow: hidden; }
-.cut > img { position: absolute; max-width: none; }
 .missing { display: grid; place-items: center; min-height: 120px; padding: 24px; background: #8080801f; color: #808080; font: 28px/1.4 system-ui, sans-serif; text-align: center; }
 `;
