@@ -8,12 +8,12 @@ import type { LetterRange, Splice } from "./change.js";
 const hashes = (nodes: readonly Node[]): string[] => nodes.map((node) => hashOf([node]));
 
 /** An item that went on with a list still does, whatever number is written before it. */
-const goesOn = (node: Node, was: Node): boolean => isKind(node, "ordered") && isKind(was, "ordered") && was.attrs.start === null;
+const goesOn = (was: Node): boolean => isKind(was, "ordered") && was.attrs.start === null;
 
 const namedAs = (node: Node, was: Node | undefined): Node => {
-  if (was === undefined) return withAttrs(node, { id: null });
+  if (was === undefined) return node;
   const id: unknown = was.attrs.id;
-  return withAttrs(node, goesOn(node, was) ? { id, start: null } : { id });
+  return withAttrs(node, goesOn(was) ? { id, start: null } : { id });
 };
 
 /** New blocks with the ids of those they replace: the same blocks first, and then one by one what is between them. */

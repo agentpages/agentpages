@@ -3,9 +3,9 @@ import * as Y from "yjs";
 /** The origin of every change that came from the Store. */
 export const STORE: unique symbol = Symbol("store");
 
-const copyOf = (updates: readonly Uint8Array[]): Y.Doc => {
-  const doc = new Y.Doc();
-  for (const update of updates) Y.applyUpdate(doc, update, STORE);
+/** Brings updates into a document. A document that nobody wrote yet has none. */
+const brought = (doc: Y.Doc, updates: readonly (Uint8Array | null)[]): Y.Doc => {
+  for (const update of updates) if (update !== null) Y.applyUpdate(doc, update, STORE);
   return doc;
 };
 
@@ -21,9 +21,6 @@ export interface Resync {
 
 /** The person's copy brought up to the Store's, or a new one when theirs holds what the Store has no longer, as after a delete. */
 export const readInto = ({ had, stored, unsent }: Resync): Y.Doc => {
-  const known = stored === null ? [] : [stored];
-  const made = copyOf([...known, ...unsent]);
-  if (had === null || !holds(made, had)) return made;
-  for (const update of known) Y.applyUpdate(had, update, STORE);
-  return had;
+  const made = brought(new Y.Doc(), [stored, ...unsent]);
+  return had !== null && holds(made, had) ? brought(had, [stored]) : made;
 };

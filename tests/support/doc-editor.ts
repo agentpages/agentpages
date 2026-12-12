@@ -28,6 +28,8 @@ export interface Editor extends DocEditor {
   follower: () => LiveFollower;
   /** How often the document was asked for. */
   asked: () => number;
+  /** How often it stopped following the document. */
+  stopped: () => number;
   /** The links the editor asked to open, in order. */
   links: string[];
 }
@@ -36,7 +38,7 @@ export interface Editor extends DocEditor {
 export const mounted = (access: Parameters<typeof mountDocEditor>[1]["access"] = "write"): Editor => {
   const element = document.createElement("main");
   document.body.append(element);
-  const [timers, { state, sent, followers }] = [manualTimers(), fakeLive()];
+  const [timers, { state, sent, followers, stopped }] = [manualTimers(), fakeLive()];
   let drawn = 0;
   const random = (): number => {
     drawn = (drawn * 48_271 + 11) % 2_147_483_647;
@@ -56,7 +58,7 @@ export const mounted = (access: Parameters<typeof mountDocEditor>[1]["access"] =
     if (last === undefined) throw new Error("Nothing is followed.");
     return last;
   };
-  return { ...editor, element, timers, sent, stored: new Y.Doc(), follower, asked: () => followers.length, links };
+  return { ...editor, element, timers, sent, stored: new Y.Doc(), follower, asked: () => followers.length, stopped, links };
 };
 
 /** The element a person types in. */

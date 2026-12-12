@@ -8,7 +8,8 @@ import { pasting } from "./paste/paste.js";
 import { isParagraph } from "./schema/blocks.js";
 import { schema } from "./schema/schema.js";
 
-const isBlank = (doc: Node): boolean => doc.children.length === 1 && doc.children.every((block) => isParagraph(block) && depthOf(block) === 0 && block.childCount === 0);
+/** Whether a document is one empty paragraph. */
+const isBlank = (doc: Node): boolean => doc.content.size === 2 && isParagraph(doc.child(0)) && depthOf(doc.child(0)) === 0;
 
 const attributesOf = ({ doc }: EditorState): Record<string, string> => ({
   role: "textbox",

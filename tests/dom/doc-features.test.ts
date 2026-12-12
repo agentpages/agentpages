@@ -19,7 +19,7 @@ interface Desk {
 
 /** A person and an agent at one empty document. */
 const desk = async (): Promise<Desk> => {
-  const doc = await together(1, seeded(1));
+  const doc = await together([0], seeded(1));
   const [only] = doc.people;
   if (only === undefined) throw new Error("Nobody opened the document.");
   const person = only.opened;

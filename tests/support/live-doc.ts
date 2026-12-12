@@ -73,20 +73,20 @@ const over = async ({ way }: Pick<Person<unknown>, "way">, { method, ask }: { me
   return way === "deaf" ? failed("Unavailable") : answer;
 };
 
-const linkOf = ({ target, line }: Setting, { key, travel }: { key: number; travel: Pick<Person<unknown>, "way"> }): StoreLink => {
-  const principal = { kind: "viewer", subject: `viewer-${key}` } as const;
+const linkOf = ({ target, line }: Setting, { viewer, travel }: { viewer: number; travel: Pick<Person<unknown>, "way"> }): StoreLink => {
+  const principal = { kind: "viewer", subject: `viewer-${viewer}` } as const;
   return {
     host: (request) => over(travel, { ask: () => line.ask(() => target.host({ ...request, principal })) }),
     view: (request: ViewRequest) => over(travel, { method: request.method, ask: () => line.ask(() => target.view({ ...request, principal })) }),
   };
 };
 
-const join = async <T>(setting: Setting, { key, open }: { key: number; open: (tools: Tools) => T }): Promise<Person<T>> => {
+const join = async <T>(setting: Setting, { key, viewer, open }: { key: number; viewer: number; open: (tools: Tools) => T }): Promise<Person<T>> => {
   const { url, timers, random, clock } = setting;
   const travel: Pick<Person<T>, "way"> = { way: "up" };
   const [near, far] = wire();
   const capability = { version: PROTOCOL_VERSION, ...CAPABILITY };
-  serve({ url, version: 1, capability, access: "write", link: linkOf(setting, { key, travel }), on: () => {}, intervalMs: 100 }, { port: far, timers, random, id: counter(`host-${key}-`) });
+  serve({ url, version: 1, capability, access: "write", link: linkOf(setting, { viewer, travel }), on: () => {}, intervalMs: 100 }, { port: far, timers, random, id: counter(`host-${key}-`) });
   const opIds = counter();
   const report = (error: unknown): void => { setting.reported.push(error); };
   const { state } = await connect({ timers, random, clock, port: near, opId: () => uuid(1000 * (key + 1) + opIds()), report });
@@ -101,16 +101,17 @@ const storedIn = async (target: World): Promise<Body | undefined> => {
 };
 
 export interface Company<T> {
-  people: number;
+  /** The viewer who has each page open. The same one twice has it open in two tabs. */
+  viewers: readonly number[];
   random: () => number;
   open: (tools: Tools) => T;
 }
 
 /** A document page in a real Store, open in the hosts of some people. */
-export const liveDoc = async <T>({ people, random, open }: Company<T>): Promise<LiveDoc<T>> => {
+export const liveDoc = async <T>({ viewers, random, open }: Company<T>): Promise<LiveDoc<T>> => {
   const time = { now: 1_000_000 };
   const setting: Setting = { ...(await docPage()), line: createLine(), timers: manualTimers(), clock: { now: () => time.now }, random, reported: [] };
-  const joined = await inTurn(Array.from({ length: people }, (_each, key) => key), (key) => join(setting, { key, open }));
+  const joined = await inTurn([...viewers.entries()], ([key, viewer]) => join(setting, { key, viewer, open }));
   const pass = async (ms: number): Promise<void> => {
     await setting.line.quiet();
     time.now += ms;

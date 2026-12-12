@@ -19,8 +19,6 @@ export const writersIn = (yjs: Y.Doc, update: Uint8Array): string[] => {
 /** What Yjs leaves of either half of a pair that a letter was typed into. */
 const HALF = "�";
 
-const isOther = (one: string, other: string): boolean => one !== other && one !== HALF && other !== HALF;
-
 /** Whether the document holds something else where an update has letters. What was deleted is not known any more. */
 const isRewritten =
   (yjs: Y.Doc) =>
@@ -46,7 +44,7 @@ interface Letters {
 const isOtherThan = (held: Y.Item | Y.GC, { from, letters }: Letters): boolean => {
   if (!(held instanceof Y.Item) || held.content instanceof Y.ContentDeleted) return false;
   if (!(held.content instanceof Y.ContentString)) return true;
-  return held.content.str.slice(from).split("").some((letter, at) => at < letters.length && isOther(letter, letters.charAt(at)));
+  return held.content.str.slice(from).split("").some((letter, at) => at < letters.length && letter !== HALF && letter !== letters.charAt(at));
 };
 
 /** Whether an update has other letters than the document under the same client and clocks: two have written as one client. */

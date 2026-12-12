@@ -13,16 +13,13 @@ export interface Again {
   clock: number;
 }
 
-const KEY = /^(0|[1-9]\d*)\.(0|[1-9]\d*)$/u;
-const VALUE = /^([1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/u;
-
-const numbersIn = (pattern: RegExp, text: unknown): number[] => (typeof text === "string" ? (pattern.exec(text) ?? []).slice(1).map(Number) : []);
+/** A key and a value, with a space between. */
+const ENTRY = /^(0|[1-9]\d*)\.(0|[1-9]\d*) ([1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/u;
 
 /** What an entry says, or null for one that says nothing. */
 export const againIn = (key: unknown, value: unknown): Again | null => {
-  const [[by, copy], [length, client, clock]] = [numbersIn(KEY, key), numbersIn(VALUE, value)];
-  if (by === undefined || copy === undefined || length === undefined || client === undefined || clock === undefined) return null;
-  return { by, copy, length, client, clock };
+  const said = typeof value === "string" ? ENTRY.exec(`${String(key)} ${value}`) : null;
+  return said === null ? null : { by: Number(said[1]), copy: Number(said[2]), length: Number(said[3]), client: Number(said[4]), clock: Number(said[5]) };
 };
 
 export const docOf = ({ doc }: Y.Text): Y.Doc => {
@@ -86,12 +83,10 @@ export interface Letter {
   letter: string;
 }
 
-/** The first item of a text, gone or not. */
+/** The first item of a text that is there. */
 const firstOf = (text: Y.Text): Y.Item | null => {
   const { item } = Y.createRelativePositionFromTypeIndex(text, 0);
-  let first = item === null ? null : itemOf(docOf(text), item);
-  while (first?.left) first = first.left;
-  return first;
+  return item === null ? null : itemOf(docOf(text), item);
 };
 
 /** The letters of a text that are there, in the items asked for. */
@@ -163,15 +158,13 @@ interface Rooted {
 
 /** Letters written again, in runs that one entry says. */
 const runsOf = (copies: readonly Rooted[]): Again[] =>
-  copies
-    .toSorted((one, other) => one.now.client - other.now.client || one.now.clock - other.now.clock)
-    .reduce<Again[]>((runs, { now, root }) => {
-      const last = runs.at(-1);
-      const isNext = last !== undefined && isSame(now, Y.createID(last.by, last.copy + last.length)) && isSame(root, Y.createID(last.client, last.clock + last.length));
-      if (isNext) last.length += 1;
-      else runs.push({ by: now.client, copy: now.clock, length: 1, client: root.client, clock: root.clock });
-      return runs;
-    }, []);
+  copies.reduce<Again[]>((runs, { now, root }) => {
+    const last = runs.at(-1);
+    const isNext = last !== undefined && isSame(now, Y.createID(last.by, last.copy + last.length)) && isSame(root, Y.createID(last.client, last.clock + last.length));
+    if (isNext) last.length += 1;
+    else runs.push({ by: now.client, copy: now.clock, length: 1, client: root.client, clock: root.clock });
+    return runs;
+  }, []);
 
 /** Says of letters written again which letters they are. What is said of a letter stays said. */
 export const sayAgain = (yjs: Y.Doc, copies: readonly Rewritten[]): void => {

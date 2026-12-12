@@ -237,3 +237,37 @@ test("[PROSE-16] one block is written as it is written among others", () => {
     { numRuns: 2000 },
   );
 });
+
+const item = (id: string, depth: number): Node => schema.nodes.textblock.create({ id, depth, kind: "ordered" }, schema.text(id));
+
+test("[PROSE-2] an item is numbered within the item that holds it", () => {
+  const doc = schema.node("doc", null, [item("a", 0), item("b", 1), item("c", 0), item("d", 1)]);
+
+  expect(bare(textOf(doc, { kind: "outline" })).split("\n").slice(1)).toStrictEqual(["@a 1. a", "@b   1. b", "@c 2. c", "@d   1. d"]);
+});
+
+test("[PROSE-2] a block that an empty document has not is refused, and no words are found in it", () => {
+  const empty = schema.node("doc");
+
+  expect(textOf(empty, { kind: "block", id: "a" })).toContain("a");
+  expect(textOf(empty, { kind: "search", text: "a" })).toBe("Not found.");
+});
+
+/** Some words, each with the names of its marks. */
+const worded = (...words: [string, ...string[]][]): Node =>
+  schema.nodes.textblock.create(null, words.map(([text, ...marks]) => schema.text(text, marks.map((name) => schema.mark(name)))));
+
+const linked = (href: string): Node => schema.nodes.textblock.create(null, [schema.text("a "), schema.text("b", [schema.mark("link", { href })])]);
+
+test.each([
+  ["a sign before styled words", worded(["a "], ["*b", "bold"])],
+  ["a sign after styled words", worded(["a "], ["b*", "bold"], [" c"])],
+  ["a sign within styled words", worded(["a "], ["b*c", "italic"], [" d"])],
+  ["words with two styles", worded(["a "], ["b", "bold", "italic"], [" c"])],
+  ["two styles side by side", worded(["a"], ["b", "bold"], ["c", "italic"], ["d"])],
+  ["three styles side by side", worded(["a "], ["b", "italic"], ["c", "bold"], ["d", "italic"])],
+  ["an address that ends in a bracket", linked("https://a.io/b)")],
+  ["an address with another in it", linked("mailto:a@b.io?x=https://a.io")],
+])("[PROSE-16] %s is written as it is written among others", (_name, node) => {
+  expect(printMarkdown([node])).toBe(printMarkdown([node, schema.nodes.textblock.create()]));
+});

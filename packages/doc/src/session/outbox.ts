@@ -27,33 +27,38 @@ export interface Outbox {
 
 interface Line extends OutboxPorts {
   unsent: Uint8Array[];
-  way: "idle" | "gathering" | "sending" | "failed" | "closed";
+  way: "idle" | "gathering" | "sending" | "stopped";
   cancel: Cancel;
 }
 
 /** The oldest updates that fit in one save, and at least one. */
 const nextOf = ({ unsent, maxUpdateBytes }: Line): Uint8Array[] => {
   let bytes = 0;
-  const end = unsent.findIndex(({ length }, at) => {
+  return unsent.filter(({ length }, at) => {
     bytes += length;
-    return at > 0 && bytes > maxUpdateBytes;
+    return at === 0 || bytes <= maxUpdateBytes;
   });
-  return end < 0 ? [...unsent] : unsent.slice(0, end);
 };
 
-const isClosed = ({ way }: Line): boolean => way === "closed";
+/** Sends nothing more until it is resumed. */
+const halt = (line: Line): void => {
+  line.cancel();
+  line.way = "stopped";
+};
+
+const isSending = ({ way }: Line): boolean => way === "sending";
 
 const send = async (line: Line): Promise<void> => {
   line.cancel();
   line.way = "sending";
   const next = nextOf(line);
   const outcome = await line.merge(Y.mergeUpdates(next));
-  if (isClosed(line)) return;
-  line.way = outcome.ok ? "idle" : "failed";
+  if (!isSending(line)) return;
   if (outcome.ok) {
+    line.way = "idle";
     line.unsent.splice(0, next.length);
     if (line.unsent.length > 0) gather(line);
-  }
+  } else halt(line);
   line.ended(outcome, next[0]);
 };
 
@@ -78,11 +83,10 @@ export const createOutbox = (ports: OutboxPorts): Outbox => {
       if (line.way === "gathering") void send(line);
     },
     resume: () => {
-      if (line.way === "failed") gather(line);
+      if (line.way === "stopped") gather(line);
     },
     close: () => {
-      line.cancel();
-      line.way = "closed";
+      halt(line);
     },
   };
 };

@@ -7,12 +7,12 @@ interface Undone {
   deletions: Parameters<typeof Y.iterateDeletedStructs>[1];
 }
 
-/** The letters that a change deleted and that Yjs's undo or redo wrote again. */
+/** The letters that a change deleted and that Yjs's undo or redo may have written again. */
 const rewrittenIn = (yjs: Y.Doc, { deletions }: Undone): Y.ID[] => {
   const ids: Y.ID[][] = [];
   yjs.transact((transaction) => {
     Y.iterateDeletedStructs(transaction, deletions, (struct) => {
-      if (struct instanceof Y.Item && struct.content instanceof Y.ContentString && struct.redone !== null) ids.push(idsOf(struct));
+      if (struct instanceof Y.Item && struct.content instanceof Y.ContentString) ids.push(idsOf(struct));
     });
   });
   return ids.flat();

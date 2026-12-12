@@ -43,10 +43,16 @@ test("[REL-18] what is saved at once is not saved again", async () => {
   expect(editor.sent).toHaveLength(2);
 });
 
-test("[REL-16] [REL-18] a page that is read again while a save is on its way saves what was typed since after it", async () => {
+/** An editor in which `b` was typed after `a`, and is on its way. */
+const saving = async (): Promise<ReturnType<typeof editing>> => {
   const editor = editing(["a|"]);
   await type(editor, "b");
   editor.flush();
+  return editor;
+};
+
+test("[REL-16] [REL-18] a page that is read again while a save is on its way saves what was typed since after it", async () => {
+  const editor = await saving();
   await type(editor, "c");
   reset(editor);
   editor.timers.advance(60_000);
@@ -116,6 +122,16 @@ test("[LIVE-12] as many updates as the Store takes at once are one save", async 
   expect(editor.sent).toHaveLength(3);
 });
 
+test("[LIVE-12] one change that is larger than the Store takes is sent by itself", async () => {
+  const editor = editing(["a|"]);
+  insert(editor, "b".repeat(MAX_UPDATE_BYTES));
+  insert(editor, "c");
+  editor.timers.advance(250);
+  await answeredAll(editor, 2);
+
+  expect([editor.sent.length, savedIn(editor)]).toStrictEqual([2, `a${"b".repeat(MAX_UPDATE_BYTES)}c`]);
+});
+
 test("[REL-5] a save that could not be sent in time is made again, however often", async () => {
   const editor = editing(["a|"]);
   await type(editor, "b");
@@ -125,7 +141,7 @@ test("[REL-5] a save that could not be sent in time is made again, however often
     reset(editor);
   });
 
-  expect([editor.asked(), box(editor).getAttribute("contenteditable"), savedIn(editor)]).toStrictEqual([4, "true", "ab"]);
+  expect([editor.asked(), editor.stopped(), box(editor).getAttribute("contenteditable"), savedIn(editor)]).toStrictEqual([4, 3, "true", "ab"]);
 });
 
 test("[REL-20] a save that is refused is the last one, also when the page is read again", async () => {
@@ -138,6 +154,35 @@ test("[REL-20] a save that is refused is the last one, also when the page is rea
   editor.timers.advance(60_000);
 
   expect([editor.sent.length, page(editor)]).toStrictEqual([1, ["ab|"]]);
+});
+
+test("[REL-21] a page that is closed while a save is on its way saves nothing more", async () => {
+  const editor = await saving();
+  await type(editor, "c");
+  editor.close();
+  await answered(editor);
+  editor.timers.advance(60_000);
+
+  expect(editor.sent).toHaveLength(1);
+});
+
+test("[REL-34] a page whose host took it down is read only, and is not read again", async () => {
+  const editor = await saving();
+  await editor.sent.at(-1)?.answer({ ok: false, fault: { kind: "closed" } });
+
+  expect([editor.asked(), box(editor).getAttribute("contenteditable")]).toStrictEqual([1, "false"]);
+});
+
+test("[REL-16] a page that is read again shows nothing of what the Store has no longer", () => {
+  const editor = editing(["a|"]);
+  const ben = new Y.Doc();
+  Y.applyUpdate(ben, Y.encodeStateAsUpdate(editor.stored));
+  textIn(ben).insert(0, "b");
+  editor.follower().merge(Y.encodeStateAsUpdate(ben));
+  const before = page(editor);
+  reset(editor);
+
+  expect([before, page(editor)]).toStrictEqual([["ba|"], ["a|"]]);
 });
 
 test("[REL-21] a page that is closed before its typing was saved saves nothing more", async () => {
