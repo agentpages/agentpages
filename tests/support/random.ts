@@ -8,3 +8,6 @@ export const seeded = (seed: number): Random => {
     return state / 2_147_483_647;
   };
 };
+
+/** A whole number from 0 that is less than a count. */
+export const below = (random: Random, count: number): number => Math.floor(random() * count);
