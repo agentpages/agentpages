@@ -66,6 +66,7 @@ test.each(TOOL_NAMES)("[PKG-1] the input schema of %s is JSON Schema 2020-12 and
   const { shape } = subject(`${tool} params`);
   const accepts = inputSchemaVerdict(tool);
 
+  expect(toolInputSchema(tool)).not.toHaveProperty("$schema");
   fc.assert(
     fc.property(shape.valid, (value) => {
       expect(accepts(value)).toBe(true);
