@@ -25,6 +25,12 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@agentpages/protocol": "workspace:^"
+    "@agentpages/protocol": "workspace:^",
+    "colord": "^2.14.1",
+    "css-tree": "^3.2.1",
+    "htmlparser2": "^12.0.0"
+  },
+  "devDependencies": {
+    "@types/css-tree": "^3.2.0"
   }
 }

@@ -1,4 +1,8 @@
 export { ELEMENT_KINDS, type ElementKind, elementFault, holdsElements, type Slide, type SlideAttributes, type SlideElement, slideFault } from "./elements/elements.js";
+export type { ElementContent, ListItem, TableCell, Words } from "./html/content.js";
+export type { HtmlFault, HtmlFaultCode, Place } from "./html/faults/faults.js";
+export { type HtmlInput, type HtmlResult, readHtml } from "./html/read.js";
+export type { HtmlSlide } from "./html/share/store.js";
 export type { ElementAttributes, LineEnd } from "./properties/attributes.js";
 export { faultMessage, isStyleName, type PropertyCode, type PropertyFault, styleFault, type PropertyWrite } from "./properties/check.js";
 export type { Rule } from "./properties/rule.js";
