@@ -12,8 +12,8 @@ export const notingUncaught = (uncaught: unknown[]): (() => void) => {
   return () => {
     window.removeEventListener("error", noteEvent);
     process.off("uncaughtException", note).off("unhandledRejection", note);
-    thrown.forEach((listener) => process.on("uncaughtException", listener));
-    rejected.forEach((listener) => process.on("unhandledRejection", listener));
+    thrown.forEach((listener) => { process.on("uncaughtException", listener); });
+    rejected.forEach((listener) => { process.on("unhandledRejection", listener); });
   };
 };
 
