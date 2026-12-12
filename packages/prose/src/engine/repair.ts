@@ -1,7 +1,7 @@
 import type { LiveDocument } from "@agentpages/protocol";
 import * as Y from "yjs";
 import { againOf, onceEach } from "../model/again.js";
-import { entriesOf, isTextMarker, type Run, runsIn } from "../model/flat.js";
+import { entriesOf, isTextMarker, LOOSE, type Run, runsIn } from "../model/flat.js";
 import { freshId, type Random } from "../model/ids.js";
 import { schema } from "../model/schema.js";
 import { quoted } from "../model/text.js";
@@ -10,7 +10,7 @@ import { textOf } from "./fold.js";
 import type { MergeEffect } from "./touched.js";
 
 /** Ids for new blocks, the same whenever the same document is changed. */
-export const randomIn = (yjs: Y.Doc, { session }: LiveDocument): Random => randomFrom(`${session}/${Y.encodeStateVector(yjs).join(",")}`);
+export const randomIn = (yjs: Y.Doc, { session }: LiveDocument): Random => randomFrom(`${session}/${String(Y.encodeStateVector(yjs))}`);
 
 /** Writes into a live document in the name of the Store. */
 export const writing = (yjs: Y.Doc, [{ session }, write]: [LiveDocument, () => void]): void => {
@@ -38,7 +38,7 @@ const markersIn = (runs: readonly Run[]): Y.Map<unknown>[] => runs.flatMap(({ ma
 
 /** Gives an id to every block that has none, or one that an earlier block has, and returns how many it gave. */
 const identify = (markers: readonly Y.Map<unknown>[], naming: Naming): number => {
-  const seen = new Set<unknown>();
+  const seen = new Set<unknown>([LOOSE]);
   const copies = markers.filter((marker) => {
     const id = marker.get("id");
     const isCopy = typeof id !== "string" || seen.has(id);
