@@ -274,3 +274,9 @@ test("[DOC-56] a page with a block this editor does not know stays closed to typ
   expect([closed, page(editor), told(editor)]).toStrictEqual([[["a", "b"], "This page is newer than its editor. Reload to write."], ["new a", "b"], ""]);
   expect(editor.sent).toStrictEqual([]);
 });
+
+test("[DOC-56] undo and redo are the editor's even when there is nothing to undo", () => {
+  const editor = editing(["a|"]);
+
+  expect([press(editor, "Ctrl-z"), press(editor, "Ctrl-y"), press(editor, "Ctrl-Shift-z"), page(editor)]).toStrictEqual([true, true, true, ["a|"]]);
+});

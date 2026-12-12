@@ -10,7 +10,6 @@ const NOTHING: Cancel = () => {};
 export const holdWhileComposing = (element: Element, { session, timers }: { session: DocSession; timers: Timers }): void => {
   let release: Cancel = NOTHING;
   element.addEventListener("compositionstart", () => {
-    release();
     release = session.hold();
   });
   element.addEventListener("compositionend", () => {

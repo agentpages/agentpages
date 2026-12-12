@@ -7,7 +7,6 @@ import { breakLine, enter } from "./enter.js";
 import { indent, outdent } from "./indent.js";
 import { tick, toggleKind, toggleWords } from "./kinds.js";
 import { makePlain } from "./plain.js";
-import { redo, undo } from "../live/undo.js";
 
 const WORDS: Record<string, Command> = {
   "Mod-b": toggleWords("bold"),
@@ -26,7 +25,7 @@ const KINDS: Record<string, Command> = {
 
 /** What the keys of the editor do. */
 export const keys = (): Plugin[] => [
-  keymap({ ...WORDS, ...KINDS, Backspace: undoInputRule, "Mod-z": undo, "Mod-y": redo, "Shift-Mod-z": redo }),
+  keymap({ ...WORDS, ...KINDS, Backspace: undoInputRule }),
   keymap({
     Enter: commandOf(enter),
     "Shift-Enter": commandOf(breakLine),
