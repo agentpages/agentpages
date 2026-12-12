@@ -5,6 +5,8 @@ import { page } from "./doc-editor.ts";
 import { isObject } from "./json.ts";
 import type { LiveDoc } from "./live-doc.ts";
 import { inTurn } from "./store.ts";
+import { notingUncaught, rejectionsSaid } from "./uncaught.ts";
+import { onTestFinished } from "vitest";
 
 /** The letter that is typed after some others: each is another one, and none is of an alphabet. */
 export type Alphabet = (count: number) => string;
@@ -108,13 +110,15 @@ const sameFrom = (seed: number): void => {
   sameYjs(seed);
 };
 
-/** Plays all turns, and lets everything arrive. */
+/** Plays all turns, and lets everything arrive. What nobody caught until the test ends is among what was reported. */
 export const played = async ({ seed, viewers, turns = 120, turn, alphabet = WITH_EMOJI }: Setting): Promise<Play> => {
   sameFrom(seed);
   const random = seeded(seed);
   const play: Play = { doc: await together(viewers, random), random, alphabet, typed: new Set(), removed: new Set(), commits: 0 };
+  onTestFinished(notingUncaught(play.doc.reported));
   await inTurn([...Array.from({ length: turns }).keys()], (at) => turn(play, at));
   await play.doc.rest();
+  await rejectionsSaid();
   return play;
 };
 
@@ -140,7 +144,7 @@ interface Faults {
   apart: boolean;
   /** How many people may not write any more. */
   readOnly: number;
-  /** What callbacks of a page threw. */
+  /** What callbacks of a page threw, and what nobody caught. */
   reported: unknown[];
 }
 
