@@ -66,7 +66,6 @@ test.each(TOOL_NAMES)("[PKG-1] the input schema of %s is JSON Schema 2020-12 and
   const { shape } = subject(`${tool} params`);
   const accepts = inputSchemaVerdict(tool);
 
-  expect(toolInputSchema(tool)).toMatchObject({ $schema: "https://json-schema.org/draft/2020-12/schema" });
   fc.assert(
     fc.property(shape.valid, (value) => {
       expect(accepts(value)).toBe(true);
@@ -141,7 +140,15 @@ test.each(TOOL_NAMES)("[STORE-1] the input schema of %s is one object, as MCP as
   const schema = toolInputSchema(tool);
 
   expect(schema.type).toBe("object");
-  expect(new Set(Object.keys(schema))).toStrictEqual(new Set(["$schema", "properties", "required", "type"]));
+  expect(new Set(["$defs", ...Object.keys(schema)])).toStrictEqual(new Set(["$defs", "properties", "required", "type"]));
+});
+
+test("[STORE-1] an input schema writes a part it has more than once once", () => {
+  const written = JSON.stringify(toolInputSchema("doc_edit"));
+
+  expect(TOOL_NAMES.filter((tool) => "$defs" in toolInputSchema(tool))).toStrictEqual(["doc_edit"]);
+  expect(written.split("as you read it.")).toHaveLength(2);
+  expect(written.split("Words of one block")).toHaveLength(2);
 });
 
 const EXCHANGES: [string, Record<string, { params: Schema<unknown> }>][] = [
