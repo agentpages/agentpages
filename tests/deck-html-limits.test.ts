@@ -1,3 +1,4 @@
+import { cpuUsage } from "node:process";
 import { expect, test } from "vitest";
 import { refused } from "./support/deck-html.js";
 
@@ -28,10 +29,12 @@ const WORDY: readonly [what: string, html: string][] = [
 
 const SECONDS = 5;
 
+/** Seconds of work, whatever else the machine does. */
 const timed = (html: string): { messages: string[]; seconds: number } => {
-  const start = performance.now();
+  const start = cpuUsage();
   const messages = refused(html);
-  return { messages, seconds: (performance.now() - start) / 1000 };
+  const { user, system } = cpuUsage(start);
+  return { messages, seconds: (user + system) / 1_000_000 };
 };
 
 test.for(LIMITS)("[DECK-3] %s are more than is read, and the refusal says so", ([, html, limit]) => {
