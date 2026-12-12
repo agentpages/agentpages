@@ -6,7 +6,7 @@ import { schema } from "../model/schema.js";
 import { oneLine } from "../model/text.js";
 import { print, type Printer } from "./dialect.js";
 import { parseMarkdown, type Written } from "./parse.js";
-import { numberOf, spansIn } from "./spans.js";
+import { atomText, spansIn } from "./spans.js";
 import { tableLines } from "./tables.js";
 
 type Content = BlockContent | FootnoteDefinition;
@@ -87,7 +87,7 @@ const noteOf = ({ node, held }: Entry): FootnoteDefinition => ({
 
 const codeOf = (node: Node): BlockContent => {
   const [lang, ...meta] = oneLine(String(node.attrs.language)).split(" ");
-  return { type: "code", lang: lang ?? null, meta: meta.join(" "), value: node.textBetween(0, node.content.size, "", numberOf) };
+  return { type: "code", lang: lang ?? null, meta: meta.join(" "), value: node.textBetween(0, node.content.size, "", atomText) };
 };
 
 /** A heading or the words of a toggle are one line. */

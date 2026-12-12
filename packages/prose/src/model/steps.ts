@@ -1,8 +1,9 @@
 import { Mark, type Node } from "prosemirror-model";
 import * as Y from "yjs";
+import type { Rewritten } from "./again.js";
 import { attributesOf, entriesOf, hasMarker, insertWords, markerAt, nameOf, setAttrs, startOf } from "./flat.js";
 import { type Moves, noMoves } from "./moves.js";
-import { type Piece, piecesOf } from "./pieces.js";
+import { lengthOfAll, type Piece, piecesOf } from "./pieces.js";
 import { isAtom } from "./places.js";
 import { atomPut } from "./remade.js";
 import { piecesWritten } from "./written.js";
@@ -100,18 +101,28 @@ const remadeIn = ([was, ...gone]: readonly Token[], [now, ...come]: readonly Tok
   return isRemade ? [was.words, now.words] : undefined;
 };
 
-/** Writes into the text what differs between some pieces that begin at a place and others, from the first place that does to the last. */
-const placesWritten = (text: Y.Text, [at, was, now]: [number, readonly Piece[], readonly Piece[]]): void => {
-  const [before, after] = [tokensOf(was), tokensOf(now)];
+/** Gives letters that no marker ended the one that ends them now, so that a join with the block before them leaves them where they are. */
+const ended = (text: Y.Text, [at, was, now]: [number, readonly Piece[], readonly Piece[]]): readonly Piece[] => {
+  const [last, next] = [was.at(-1), now.at(-1)];
+  if (last === undefined || next === undefined || hasMarker(last.node) || !next.node.isTextblock || !hasMarker(next.node)) return was;
+  text.insertEmbed(at + lengthOfAll(was), new Y.Map(entriesOf(next.node)));
+  return [...was.slice(0, -1), { ...last, node: next.node.copy(last.node.content) }];
+};
+
+/** Writes into the text what differs between some pieces that begin at a place and others, from the first place that does to the last. Returns the chip that this changed. */
+const placesWritten = (text: Y.Text, [at, was, now]: [number, readonly Piece[], readonly Piece[]]): Rewritten[] => {
+  const [before, after] = [tokensOf(ended(text, [at, was, now])), tokensOf(now)];
   const [start, end] = sharedIn(before, after);
   const [gone, come] = [before.slice(start, before.length - end), after.slice(start, after.length - end)];
-  const remade = remadeIn(gone, come);
-  if (remade === undefined) {
+  const pair = remadeIn(gone, come);
+  const remade = pair === undefined ? [] : atomPut(text, [at + start, ...pair]);
+  if (pair === undefined) {
     text.delete(at + start, gone.length);
     insertTokens(text, [at + start, come]);
-  } else atomPut(text, [at + start, ...remade]);
+  }
   restyle(text, [at, pairsOf(before.slice(0, start), after)]);
   restyle(text, [at + after.length - end, pairsOf(before.slice(before.length - end), after.slice(after.length - end))]);
+  return remade;
 };
 
 /** The block a position is in, or the one after it. */
@@ -158,7 +169,7 @@ const changesTable = (was: readonly Piece[], now: readonly Piece[]): boolean => 
 
 /**
  * Writes into the text what a step changed, from the document before it to the one after: the blocks it touched, and
- * of them only what differs. A table may change in many places at once. Returns what that moves.
+ * of them only what differs. A table may change in many places at once. Returns what that moves and which chips it changes.
  */
 export const stepWritten = (text: Y.Text, [was, now]: [Node, Node]): Moves => {
   const between = blocksBetween(was, now);
@@ -167,6 +178,5 @@ export const stepWritten = (text: Y.Text, [was, now]: [Node, Node]): Moves => {
   const at = startOf(was.children.slice(0, first));
   const [before, after] = [piecesOf(was.children.slice(first, lastWas + 1)), piecesOf(now.children.slice(first, lastNow + 1))];
   if (changesTable(before, after)) return piecesWritten(text, [at, before, after]);
-  placesWritten(text, [at, before, after]);
-  return noMoves();
+  return { ...noMoves(), remade: placesWritten(text, [at, before, after]) };
 };

@@ -25,7 +25,7 @@ export const wholeWritten = (text: Y.Text, [step, doc]: [ReplaceStep, Node]): Mo
   const gone = heldAt(text, [start, was]);
   text.delete(start, lengthOfAll(was));
   insertPieces(text, [start, now]);
-  return { gone, come: heldAt(text, [start, now]) };
+  return { gone, come: heldAt(text, [start, now]), remade: [] };
 };
 
 /** The places of a piece that are in its copy: those at its start and at its end that read the same. */
@@ -38,9 +38,9 @@ const pairsOf = (was: HeldPiece, now: HeldPiece): Rewritten[] => {
   });
 };
 
-/** Says of what a change took out and put in again, which is all Yjs knows of a move, which letters and markers it is. */
+/** Says of what a change took out and put in again, which is all Yjs knows of a move or of another day for a date, which letters, atoms and markers it is. */
 const sayMoved = (text: Y.Text, moves: Moves): void => {
-  sayAgain(yjsOf(text), pairedIn(moves).flatMap(([was, now]) => pairsOf(was, now)));
+  sayAgain(yjsOf(text), [...moves.remade, ...pairedIn(moves).flatMap(([was, now]) => pairsOf(was, now))]);
 };
 
 /** Says what cannot be seen in a text that a change was written into: which blocks it moved, and then which letters have spans. */

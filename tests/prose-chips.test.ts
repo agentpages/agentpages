@@ -1,8 +1,8 @@
-import { chipsIn, insertBlocks, stepsWritten } from "@agentpages/prose";
+import { chipsIn, insertBlocks, proseModel, stepsWritten } from "@agentpages/prose";
 import { Transform } from "prosemirror-transform";
 import { expect, test } from "vitest";
 import { docFrom, done, idsIn, markdownOf, refused, textOf } from "./support/prose.ts";
-import { doneBy, kept, type Kept, mergedInto, readText } from "./support/prose-live.ts";
+import { doneBy, kept, type Kept, mergedInto, readText, save, writtenAs } from "./support/prose-live.ts";
 
 const CHIPPED = "Ship :date[2026-09-29] with :mention[me], :pick[Done]{enum=status} in :tab[Budget]";
 
@@ -32,6 +32,14 @@ test("[PROSE-44] [DOC-34] a chip in a cell of a table is read in its cell, and t
   expect(textOf(doc, { kind: "outline" })).toMatch(/On :pick\[To do\]\{enum=status\}$/u);
 });
 
+test("[PROSE-44] a chip in a block that becomes code is read as it is written", () => {
+  const doc = written(CHIPPED);
+  const [, id = ""] = idsIn(doc);
+  const code = done(doc, { op: "set", target: { blocks: [id] }, kind: "code" }).doc;
+
+  expect(markdownOf(code)).toContain("```\nShip :date[2026-09-29] with :mention[me], :pick[Done]{enum=status} in :tab[Budget]{id=t2}\n```");
+});
+
 test("[PROSE-44] text that only looks like a chip stays text", () => {
   const doc = done(docFrom("Plan"), { op: "insert", at: { find: "Plan" }, side: "after", content: { text: " :date[2026-09-29] and :tab[Budget]" } }).doc;
   const escaped = String.raw`Plan \:date\[2026-09-29] and \:tab\[Budget]`;
@@ -59,6 +67,12 @@ test("[PROSE-44] a label quoted twice needs nth, and all changes every chip it n
   expect(markdownOf(done(doc, { op: "replace", target: { find: "Done", all: true }, content: { markdown: ":pick[To do]{enum=status}" } }).doc)).toBe("Plan\nOn :pick[To do]{enum=status} and :pick[To do]{enum=status}");
 });
 
+/** Puts a date before the first chip. */
+const insertedBefore = (document: Kept, [doc, day]: [ReturnType<typeof docFrom>, string]): Uint8Array =>
+  doneBy(document, (text) => {
+    stepsWritten(text, [new Transform(doc).insert(chipsIn(doc)[0]?.from ?? 0, doc.type.schema.node("date", { day }))]);
+  });
+
 /** What a person's editor sends when they pick another day for the first chip. */
 const picking = (document: Kept, [doc, day]: [ReturnType<typeof docFrom>, string]): Uint8Array =>
   doneBy(document, (text) => {
@@ -72,4 +86,16 @@ test("[PROSE-19] [PROSE-44] two people who pick another day for one date at once
   picks.forEach((pick) => { mergedInto(document, pick); });
 
   expect(readText(document)).toMatch(/Ship on :date\[2026-10-0[12]\] then$/u);
+});
+
+test("[PROSE-19] [PROSE-44] a date that a restore puts where another one stands stays itself to whoever changes it meanwhile", () => {
+  const document = writtenAs("Ship on :date[2026-09-29] then");
+  const earlier = [proseModel.state(document)];
+  const doc = docFrom("Ship on :date[2026-09-29] then");
+  const picked = picking(document, [doc, "2026-10-01"]);
+  mergedInto(document, insertedBefore(document, [doc, "2027-01-01"]));
+  save(document, proseModel.restore(document, earlier));
+  mergedInto(document, picked);
+
+  expect(readText(document).match(/:date/gu)).toHaveLength(1);
 });

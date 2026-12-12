@@ -5,9 +5,6 @@ import { schema } from "../model/schema.js";
 import { chipToken } from "./chips.js";
 import { tagged } from "./tags.js";
 
-/** The number of a footnote as Markdown has it. */
-export const numberOf = ({ attrs }: Node): string => `[^${String(attrs.note)}]`;
-
 const isCode = (node: Node): boolean => schema.marks.code.isInSet(node.marks) !== undefined;
 
 const isBlank = (node: Node): boolean => node.isText && !isCode(node) && node.textContent.trim() === "";
@@ -31,7 +28,8 @@ const settled = (nodes: readonly Node[]): Node[] => {
 /** Without blanks at either end of a line. */
 const tidy = (nodes: readonly Node[]): Node[] => settled(settled(nodes).toReversed()).toReversed();
 
-const atomText = (atom: Node): string => (atom.type === schema.nodes.footnote ? numberOf(atom) : chipToken(atom));
+/** The number of a footnote as Markdown has it, or a chip until it is named. */
+export const atomText = (atom: Node): string => (atom.type === schema.nodes.footnote ? `[^${String(atom.attrs.note)}]` : chipToken(atom));
 
 const leafOf = (node: Node): PhrasingContent => {
   if (isAtom(node)) return { type: "html", value: atomText(node) };

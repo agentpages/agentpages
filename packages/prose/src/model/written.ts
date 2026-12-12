@@ -1,6 +1,7 @@
 import { diffArrays } from "diff";
 import type { Node } from "prosemirror-model";
 import type * as Y from "yjs";
+import type { Rewritten } from "./again.js";
 import { attributesOf, hasMarker, markerAt, setAttrs } from "./flat.js";
 import { hunksBetween } from "./hunks.js";
 import { heldAt, type HeldPiece, type Moves } from "./moves.js";
@@ -8,23 +9,25 @@ import { insertPieces, lengthOf, lengthOfAll, type Piece } from "./pieces.js";
 import { isAtom } from "./places.js";
 import { atomPut } from "./remade.js";
 
-/** Puts every atom of a block where a letter or another atom stands in the text. */
-const atomsWritten = (text: Y.Text, [at, was, now]: [number, readonly (Node | null)[], Node]): void => {
+/** Puts every atom of a block where a letter or another atom stands in the text, and returns the chips that it changed. */
+const atomsWritten = (text: Y.Text, [at, was, now]: [number, readonly (Node | null)[], Node]): Rewritten[] => {
+  const remade: Rewritten[][] = [];
   now.forEach((atom, offset) => {
     if (!isAtom(atom) || was[offset]?.hasMarkup(atom.type, atom.attrs, was[offset].marks) === true) return;
-    atomPut(text, [at + offset, was[offset], atom]);
+    remade.push(atomPut(text, [at + offset, was[offset], atom]));
   });
+  return remade.flat();
 };
 
 /** Makes the letters of a block that begin at a place of the text other letters. What both have stays the same to Yjs, letter by letter. */
-const rewordedIn = (text: Y.Text, [at, was, now]: [number, Node, Node]): void => {
+const rewordedIn = (text: Y.Text, [at, was, now]: [number, Node, Node]): Rewritten[] => {
   let places: (Node | null)[] = was.children.flatMap((words) => Array.from({ length: words.nodeSize }, () => (words.isText ? null : words)));
   for (const { at: offset, gone, come } of hunksBetween(was.textContent, now.textContent).toReversed()) {
     text.delete(at + offset, gone.length);
     text.insert(at + offset, come);
     places = [...places.slice(0, offset), ...Array.from({ length: come.length }, () => null), ...places.slice(offset + gone.length)];
   }
-  atomsWritten(text, [at, places, now]);
+  return atomsWritten(text, [at, places, now]);
 };
 
 const styledIn = (text: Y.Text, [at, now]: [number, Node]): void => {
@@ -33,14 +36,13 @@ const styledIn = (text: Y.Text, [at, now]: [number, Node]): void => {
   });
 };
 
-/** Makes a piece that begins at a place of the text another one. */
-const pieceWritten = (text: Y.Text, [at, { node: was }, { node: now }]: [number, Piece, Piece]): void => {
-  if (was.eq(now)) return;
-  if (now.isTextblock) {
-    rewordedIn(text, [at, was, now]);
-    styledIn(text, [at, now]);
-  }
+/** Makes a piece that begins at a place of the text another one, and returns the chips that it changed. */
+const pieceWritten = (text: Y.Text, [at, { node: was }, { node: now }]: [number, Piece, Piece]): Rewritten[] => {
+  if (was.eq(now)) return [];
+  const remade = now.isTextblock ? rewordedIn(text, [at, was, now]) : [];
+  if (now.isTextblock) styledIn(text, [at, now]);
   if (hasMarker(now) && !now.hasMarkup(now.type, was.attrs)) setAttrs(markerAt(text, at + now.content.size), [was, now]);
+  return remade;
 };
 
 /** Some pieces that one list has and the other one not, or that both have. */
@@ -97,13 +99,14 @@ const partsBetween = (was: readonly Piece[], now: readonly Piece[]): PlacedPart[
   return placed(parts.flat());
 };
 
-/** Makes pieces that stay, and begin at a place of the text, the ones they are now. */
-const allKept = (text: Y.Text, [start, was, now]: [number, readonly Piece[], readonly Piece[]]): void => {
+/** Makes pieces that stay, and begin at a place of the text, the ones they are now, and returns the chips that it changed. */
+const allKept = (text: Y.Text, [start, was, now]: [number, readonly Piece[], readonly Piece[]]): Rewritten[] => {
   let at = start;
-  for (const [offset, piece] of now.entries()) {
-    pieceWritten(text, [at, was[offset] ?? piece, piece]);
+  return now.flatMap((piece, offset) => {
+    const remade = pieceWritten(text, [at, was[offset] ?? piece, piece]);
     at += lengthOf(piece);
-  }
+    return remade;
+  });
 };
 
 /** Takes pieces out of the text at a place, and returns them. */
@@ -125,24 +128,24 @@ const isAmong = (others: readonly HeldPiece[]): ((held: HeldPiece) => boolean) =
 };
 
 /** The moves among what came and went: the pieces that both lists have. */
-const movesAmong = ({ gone, come }: { gone: HeldPiece[][]; come: HeldPiece[][] }): Moves => {
+const movesAmong = ({ gone, come }: { gone: HeldPiece[][]; come: HeldPiece[][] }): Pick<Moves, "gone" | "come"> => {
   const [left, put] = [gone.flat(), come.flat()];
   return { gone: left.filter(isAmong(put)), come: put.filter(isAmong(left)) };
 };
 
 /**
  * Makes the pieces that begin at a place of the text others, so that whatever is the same stays what it is to Yjs.
- * Returns those that it took out of one place and put in another.
+ * Returns those that it took out of one place and put in another, and the chips that it changed.
  */
 export const piecesWritten = (text: Y.Text, [start, was, now]: [number, readonly Piece[], readonly Piece[]]): Moves => {
-  const moved: { gone: HeldPiece[][]; come: HeldPiece[][] } = { gone: [], come: [] };
+  const moved: { gone: HeldPiece[][]; come: HeldPiece[][]; remade: Rewritten[][] } = { gone: [], come: [], remade: [] };
   let at = start;
   for (const part of partsBetween(was, now)) {
     const [before, after] = [was.slice(part.was, part.was + part.count), now.slice(part.now, part.now + part.count)];
     if (part.removed === true) moved.gone.push(takenOut(text, [at, before]));
     else if (part.added === true) moved.come.push(putIn(text, [at, after]));
-    else allKept(text, [at, before, after]);
+    else moved.remade.push(allKept(text, [at, before, after]));
     at += part.removed === true ? 0 : lengthOfAll(after);
   }
-  return movesAmong(moved);
+  return { ...movesAmong(moved), remade: moved.remade.flat() };
 };
