@@ -170,8 +170,8 @@ test("[DOC-33] selected cells become the caret where they end while another pers
   const editor = editingTable("| a | b |\n|---|---|\n| c | d |\n| e | f |");
   cellsBetween(editor, ["c", "d"]);
   others(editor, (text) => {
-    const at = runsIn(text).find(({ marker }) => marker?.get("type") === "cell")?.start ?? 0;
-    text.insertEmbed(at, markerOf({ type: "cell", column: "new" }));
+    const before = runsIn(text).findIndex(({ marker }) => marker?.get("type") === "cell");
+    text.insertEmbed(before, markerOf({ type: "cell", column: "new" }));
   });
 
   expect(editor.view.state.selection.$from.parent.textContent).toBe("d");
@@ -179,7 +179,7 @@ test("[DOC-33] selected cells become the caret where they end while another pers
 
 test("[DOC-33] a block moves past what is left of a table that someone removed", () => {
   const editor = editing(["o|ne", "two"]);
-  others(editor, (text) => { text.insertEmbed(text.toString().indexOf("two") + 1, markerOf({ type: "end" })); });
+  others(editor, (text) => { text.insertEmbed("one".length + 1, markerOf({ type: "end" })); });
   press(editor, "Shift-Alt-ArrowDown");
   press(editor, "Shift-Alt-ArrowDown");
 

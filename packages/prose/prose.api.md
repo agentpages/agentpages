@@ -57,7 +57,7 @@ export { BODY }
 // @public
 export const COLUMN_WIDTHS: readonly [40, 1200];
 
-// @public (undocumented)
+// @public
 export const depthOf: (node: Node_2) => number;
 
 // @public
