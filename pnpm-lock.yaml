@@ -41,6 +41,9 @@ importers:
       '@agentpages/shell':
         specifier: workspace:*
         version: link:packages/shell
+      '@agentpages/slides':
+        specifier: workspace:*
+        version: link:packages/slides
       '@agentpages/sqlite':
         specifier: workspace:*
         version: link:packages/sqlite
@@ -137,6 +140,9 @@ importers:
 
   packages/agentpages:
     dependencies:
+      '@agentpages/deck':
+        specifier: workspace:^
+        version: link:../deck
       '@agentpages/doc':
         specifier: workspace:^
         version: link:../doc
@@ -155,6 +161,9 @@ importers:
       '@agentpages/server':
         specifier: workspace:^
         version: link:../server
+      '@agentpages/slides':
+        specifier: workspace:^
+        version: link:../slides
       '@agentpages/sqlite':
         specifier: workspace:^
         version: link:../sqlite
@@ -375,6 +384,30 @@ importers:
       '@agentpages/protocol':
         specifier: workspace:^
         version: link:../protocol
+
+  packages/slides:
+    dependencies:
+      '@agentpages/client':
+        specifier: workspace:^
+        version: link:../client
+      '@agentpages/deck':
+        specifier: workspace:^
+        version: link:../deck
+      '@agentpages/prose':
+        specifier: workspace:^
+        version: link:../prose
+      '@agentpages/protocol':
+        specifier: workspace:^
+        version: link:../protocol
+      '@valibot/to-json-schema':
+        specifier: ^1.8.0
+        version: 1.8.0(valibot@1.5.0(typescript@7.0.2))
+      valibot:
+        specifier: ^1.5.0
+        version: 1.5.0(typescript@7.0.2)
+      yjs:
+        specifier: ^13.6.33
+        version: 13.6.33
 
   packages/sqlite:
     dependencies:

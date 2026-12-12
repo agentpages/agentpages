@@ -10,10 +10,8 @@ import { asStore, chance, heldIn, updateBy } from "./store.js";
 import { writersIn } from "./update.js";
 
 /** A kind of live document: what a Store asks of it, and the same for whoever has one open. */
-export interface DeckDocument<T> {
+export interface DeckDocument {
   model: LiveModel;
-  /** What a document holds. */
-  read: (yjs: Y.Doc) => T;
   /** Does some edits to a document, all or none, in one transaction. */
   edit: (yjs: Y.Doc, edit: { ops: readonly ThingOp[]; random: () => number }) => LiveVerdict<null>;
 }
@@ -52,11 +50,10 @@ const modelOf = (layout: DocumentLayout, readEntries: (entries: Entries) => unkn
 };
 
 /** The live documents of a layout, each of which reads as something. */
-export const liveDocument = <T>(layout: DocumentLayout, readEntries: (entries: Entries) => T): DeckDocument<T> => {
+export const liveDocument = (layout: DocumentLayout, readEntries: (entries: Entries) => unknown): DeckDocument => {
   const roots = rootsOf(layout);
   return {
     model: modelOf(layout, readEntries),
-    read: (yjs) => readEntries(entriesIn(yjs, roots)),
     edit: (yjs, { ops, random }) =>
       verdictOf(() => {
         const was = entriesIn(yjs, roots);

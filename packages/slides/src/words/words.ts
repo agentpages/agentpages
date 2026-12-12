@@ -12,11 +12,11 @@ export type Contents = ReadonlyMap<string, ElementContent>;
 
 export const NO_WORDS: Contents = new Map();
 
-/** What the document of a slide in `WORDS` holds. One that the schema of the type does not allow holds nothing. */
+/** What the document of a slide in `WORDS` holds. One that is no such document holds nothing. */
 export const contentsIn = (data: Record<string, unknown>): Contents => {
   const read = v.safeParse(SlideWordsSchema, data);
   return read.success ? new Map(Object.entries(read.output.contents)) : NO_WORDS;
 };
 
-/** The schema of `WORDS`. */
-export const wordsSchema = (): JsonSchema => ({ ...toJsonSchema(SlideWordsSchema, { typeMode: "input" }) });
+/** The schema of `WORDS`. JSON Schema has no pattern with flags, so the view checks those. */
+export const wordsSchema = (): JsonSchema => ({ ...toJsonSchema(SlideWordsSchema, { typeMode: "input", target: "draft-2020-12", ignoreActions: ["regex"] }) });

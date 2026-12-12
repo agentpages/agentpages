@@ -115,7 +115,7 @@ test("[LIVE-3] parts that the model never made are a defect, and no refusal", ()
 const chain = (length: number): object => Array.from({ length }).reduce<object>((held) => ({ kind: "group", holds: [held] }), { kind: "group", id: "end" });
 
 test("[DECK-19] things stand at most 64 deep in each other, however they get there", () => {
-  const slide = { ...kept(), of: createSlideDocument({ maxElements: 100 }) };
+  const slide = { ...kept(), of: { ...SLIDES, ...createSlideDocument({ maxElements: 100 }) } };
   const ask = (op: object): unknown => refusalOf(slide.of.model.edit(slide, [op]));
   const deep = { error: "LimitExceeded", code: "limit", message: "n would be more than 64 deep in others. Put it in one that is less deep." };
   const answers = [chain(63), chain(64), chain(64_000)].map((things) => ask(insert(things)));

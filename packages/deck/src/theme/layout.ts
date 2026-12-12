@@ -6,7 +6,9 @@ import { type Tree, treeOf } from "../things/tree.js";
 import { STYLE_CLASS, type Theme, THEMED_KINDS, type ThemeStyle, TOKEN, TOKEN_NAME } from "./theme.js";
 
 /** The roots of a theme. */
-const [TOKENS, KINDS, STYLES] = ["tokens", "kinds", "styles"];
+export const THEME_ROOTS = ["tokens", "kinds", "styles"] as const;
+
+const [TOKENS, KINDS, STYLES] = THEME_ROOTS;
 
 /** What is wrong with a colour or a font and its name, if anything. */
 const tokenFault = (write: PropertyWrite): PropertyFault | undefined => {

@@ -22,7 +22,8 @@ export interface OutlineSection {
   slides: OutlineSlide[];
 }
 
-const OUTLINE = "outline";
+/** The root of the slides and sections. */
+export const OUTLINE = "outline";
 
 const OF_SLIDE = { names: ["skipped"], rules: { skipped: FLAG } } as const;
 

@@ -1,18 +1,23 @@
-import { createDeckDocument, createSlideDocument, type DeckDocument, type DeckReading, type SlideElement, type SlideReading, type ThingOp } from "@agentpages/deck";
+import { createDeckDocument, createSlideDocument, type DeckDocument, type DeckReading, readDeck, readSlide, type SlideElement, type SlideReading, type ThingOp } from "@agentpages/deck";
 import type { LiveChange } from "@agentpages/protocol";
 import { expect } from "vitest";
 import * as Y from "yjs";
 import { docFrom, type Kept, kept, save, worked } from "./prose-live.ts";
 import { seeded } from "./random.ts";
 
-/** A live document with what makes sense of it. */
-export interface Open<T> extends Kept {
-  of: DeckDocument<T>;
+/** A kind of live document, with what reads one. */
+export interface Reads<T> extends DeckDocument {
+  read: (yjs: Y.Doc) => T;
 }
 
-export const SLIDES: DeckDocument<SlideReading> = createSlideDocument({ maxElements: 40 });
+/** A live document with what makes sense of it. */
+export interface Open<T> extends Kept {
+  of: Reads<T>;
+}
 
-export const DECKS: DeckDocument<DeckReading> = createDeckDocument({ maxSlides: 6, maxStyles: 4 });
+export const SLIDES: Reads<SlideReading> = { ...createSlideDocument({ maxElements: 40 }), read: readSlide };
+
+export const DECKS: Reads<DeckReading> = { ...createDeckDocument({ maxSlides: 6, maxStyles: 4 }), read: readDeck };
 
 /** What an agent does, saved. */
 export const agentDoes = <T>(document: Open<T>, ...ops: unknown[]): LiveChange | null => {

@@ -98,6 +98,8 @@ export interface Place {
 /** The view of a document. */
 export const DOC_VIEW = "<!doctype html><title>Document</title>";
 
+const SLIDES_VIEW = "<!doctype html><title>Slides</title>";
+
 /** A folder of browser code, until the test is finished. */
 export const newFolder = (): string => {
   const folder = mkdtempSync(join(tmpdir(), "agentpages-cli-"));
@@ -105,7 +107,8 @@ export const newFolder = (): string => {
   writeFileSync(join(folder, "shell.css"), ASSETS.shellCss);
   writeFileSync(join(folder, "signin.js"), ASSETS.signinJs);
   writeFileSync(join(folder, "render.js"), ASSETS.renderJs);
-  writeFileSync(join(folder, "view.html"), DOC_VIEW);
+  writeFileSync(join(folder, "doc.html"), DOC_VIEW);
+  writeFileSync(join(folder, "slides.html"), SLIDES_VIEW);
   onTestFinished(() => {
     rmSync(folder, { recursive: true });
   });

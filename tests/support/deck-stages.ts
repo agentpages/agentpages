@@ -1,11 +1,11 @@
-import { createDeckDocument, createSlideDocument, type DeckReading, type SlideElement, type SlideReading } from "@agentpages/deck";
+import { createDeckDocument, createSlideDocument, type DeckReading, readDeck, readSlide, type SlideElement, type SlideReading } from "@agentpages/deck";
 import type { Stage } from "./deck-play.ts";
 
 const idsIn = (elements: readonly SlideElement[]): string[] => elements.flatMap(({ id, children }) => [id, ...idsIn(children)]);
 
 /** A slide: people move, restyle and regroup what is on it. */
 export const SLIDE_STAGE: Stage<SlideReading> = {
-  of: createSlideDocument({ maxElements: 1000 }),
+  of: { ...createSlideDocument({ maxElements: 1000 }), read: readSlide },
   name: "slide",
   collection: "slides",
   roots: ["slide", "elements"],
@@ -20,7 +20,7 @@ export const SLIDE_STAGE: Stage<SlideReading> = {
 
 /** A deck: people put its slides in order and in sections, and change its theme. */
 export const DECK_STAGE: Stage<DeckReading> = {
-  of: createDeckDocument({ maxSlides: 1000, maxStyles: 100 }),
+  of: { ...createDeckDocument({ maxSlides: 1000, maxStyles: 100 }), read: readDeck },
   name: "deck",
   collection: "deck",
   roots: ["deck", "tokens", "kinds", "styles", "outline"],

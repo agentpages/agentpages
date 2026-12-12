@@ -5,7 +5,7 @@ import type { ShellPorts } from "../types.js";
 import type { Make } from "./make.js";
 
 /**
- * The browser feature of each permission of MCP Apps.
+ * The browser feature of each permission of MCP Apps, and of `fullscreen` (PAGES-23).
  *
  * https://github.com/modelcontextprotocol/ext-apps/blob/main/specification/2026-01-26/apps.mdx
  */
@@ -14,6 +14,7 @@ const FEATURES = {
   microphone: "microphone",
   geolocation: "geolocation",
   clipboardWrite: "clipboard-write",
+  fullscreen: "fullscreen",
 };
 
 const SANDBOX = "allow-scripts allow-same-origin";

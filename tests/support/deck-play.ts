@@ -1,14 +1,14 @@
 import { passForYjs, sameYjs } from "./same-yjs.ts";
-import type { DeckDocument, ThingOp, ThingTarget } from "@agentpages/deck";
+import type { ThingOp, ThingTarget } from "@agentpages/deck";
 import { type Commit, fromBase64, LIVE_SCHEMAS, toBase64, TOOL_SCHEMAS } from "@agentpages/protocol";
 import * as Y from "yjs";
-import { updateOf } from "./deck-live.ts";
+import { type Reads, updateOf } from "./deck-live.ts";
 import { below, type Random, seeded } from "./random.ts";
 import { ADVERTISED, ALICE, call, callEach, committed, inTurn, op, PAGE, pageOfType, resultOf, uuid, world, type World } from "./store.ts";
 
 /** What a play is about: a live document whose root `things` people change. */
 export interface Stage<T> {
-  of: DeckDocument<T>;
+  of: Reads<T>;
   name: string;
   collection: string;
   roots: readonly string[];

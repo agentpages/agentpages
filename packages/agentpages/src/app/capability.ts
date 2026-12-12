@@ -1,8 +1,13 @@
+import { createDeckDocument, createSlideDocument } from "@agentpages/deck";
 import { proseModel } from "@agentpages/prose";
-import { type Capability, type LiveModel, PROSE, type RenderLimits } from "@agentpages/protocol";
+import { type Capability, DECK, type LiveModel, PROSE, type RenderLimits, SLIDE } from "@agentpages/protocol";
 
 /** What the live documents of the server are. */
-export const MODELS: ReadonlyMap<string, LiveModel> = new Map([[PROSE, proseModel]]);
+export const MODELS: ReadonlyMap<string, LiveModel> = new Map([
+  [PROSE, proseModel],
+  [DECK, createDeckDocument({ maxSlides: 500, maxStyles: 200 }).model],
+  [SLIDE, createSlideDocument({ maxElements: 500 }).model],
+]);
 
 /** What the Store of the server advertises. */
 export const CAPABILITY: Omit<Capability, "version" | "render"> = {

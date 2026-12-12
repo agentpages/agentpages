@@ -1,4 +1,4 @@
-import { isStyleName, type Style, styleFault } from "@agentpages/deck";
+import { type ElementContent, isStyleName, type SlideWords, type Style, styleFault } from "@agentpages/deck";
 import { LINK_PATTERN } from "@agentpages/prose";
 import { ID_PATTERN } from "@agentpages/protocol";
 import * as v from "valibot";
@@ -7,7 +7,7 @@ const fitting = (look: Record<string, string>): Style =>
   Object.fromEntries(Object.entries(look).filter(([name, value]) => isStyleName(name) && styleFault(name, value) === undefined));
 
 /** A look, without what no element may have. */
-const LookSchema = v.pipe(v.record(v.string(), v.string()), v.transform(fitting));
+const LookSchema: v.GenericSchema<Record<string, string>, Style> = v.pipe(v.record(v.string(), v.string()), v.transform(fitting));
 
 const Mark = v.exactOptional(v.literal(true));
 
@@ -40,7 +40,12 @@ const ContentSchema = v.union([
 ]);
 
 /** What the elements of one slide hold, by their ids, and the paragraphs of its notes. */
-export const SlideWordsSchema = v.strictObject({
+interface HeldWords {
+  contents: Record<string, ElementContent>;
+  notes: SlideWords[][];
+}
+
+export const SlideWordsSchema: v.GenericSchema<unknown, HeldWords> = v.strictObject({
   contents: v.record(v.pipe(v.string(), v.regex(ID_PATTERN)), ContentSchema),
   notes: v.array(LineSchema),
 });

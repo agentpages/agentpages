@@ -1,5 +1,6 @@
+import type * as Y from "yjs";
 import { attributesOf, ELEMENT_KINDS, type ElementKind, holdsElements, type Slide, SLIDE_ATTRIBUTES, type SlideAttributes, type SlideElement } from "../elements/elements.js";
-import { type Entries, inRoot } from "../entries/entries.js";
+import { entriesIn, type Entries, inRoot } from "../entries/entries.js";
 import { type DeckDocument, liveDocument } from "../live/model.js";
 import { ELEMENT_ATTRIBUTES, type ElementAttributes } from "../properties/attributes.js";
 import { fitting } from "../properties/fitting.js";
@@ -41,19 +42,22 @@ const elementOf = (tree: Tree, { thing: { id, kind, properties } }: Standing): S
 
 const elementsIn = (tree: Tree, parent: string | null): SlideElement[] => tree.childrenOf(parent).flatMap((standing) => elementOf(tree, standing));
 
-const readSlide = (entries: Entries): SlideReading => {
+const slideIn = (entries: Entries): SlideReading => {
   const own = inRoot(entries, SLIDE);
   const tree = treeOf({ things: thingsIn(inRoot(entries, ELEMENTS)), kinds: KINDS });
   const attributes = fitting<SlideAttributes>({ names: OF_SLIDE, rules: SLIDE_ATTRIBUTES, held: own });
   return { slide: { classes: classesIn(own), style: styleIn(own), attributes, elements: elementsIn(tree, null) }, hash: hashOfAll(tree, own), hashes: hashesIn(tree) };
 };
 
+/** What the document of a slide says. */
+export const readSlide = (yjs: Y.Doc): SlideReading => slideIn(entriesIn(yjs, [SLIDE, ELEMENTS]));
+
 /** The documents of slides, each of at most `maxElements` elements. */
-export const createSlideDocument = ({ maxElements }: { maxElements: number }): DeckDocument<SlideReading> =>
+export const createSlideDocument = ({ maxElements }: { maxElements: number }): DeckDocument =>
   liveDocument(
     {
       values: new Map([[SLIDE, (write) => lookFault({ names: OF_SLIDE, rules: SLIDE_ATTRIBUTES }, write)]]),
       things: new Map([[ELEMENTS, { kinds: KINDS, most: maxElements }]]),
     },
-    readSlide,
+    slideIn,
   );

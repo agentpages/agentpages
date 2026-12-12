@@ -1,0 +1,75 @@
+import { type Slide, themeCss } from "@agentpages/deck";
+import { make } from "../dom/make.js";
+import { BASE_CSS } from "./base-css.js";
+import { classesOf } from "./blocks.js";
+import { drawElements } from "./elements.js";
+import type { Spot } from "./path.js";
+import type { Drawing, Late, Layout, Source } from "./source.js";
+import { dress } from "./style.js";
+
+/** The size of a slide in px. */
+export interface Canvas {
+  width: number;
+  height: number;
+}
+
+/** A slide, and what it is drawn from. */
+export interface SlideSource extends Source {
+  slide: Slide;
+}
+
+const isSame = (one: SlideSource | undefined, other: SlideSource): boolean => one?.slide === other.slide && one.contents === other.contents && one.theme === other.theme;
+
+/** Shows a slide at its full size, apart from all that is around it: no style gets in or out. */
+export class SlideView {
+  readonly element: HTMLElement = make("div", { attributes: { class: "slide" } });
+  readonly #root = this.element.attachShadow({ mode: "open" });
+  readonly #sheet = make("style");
+  #section = make("section");
+  #drawn: Drawing["drawn"] = new Map();
+  #late: Late[] = [];
+  #last: SlideSource | undefined;
+
+  constructor() {
+    this.#root.append(this.#sheet, this.#section);
+    this.#root.addEventListener("load", () => {
+      this.settle();
+    }, true);
+  }
+
+  /** Draws a slide, unless it is drawn already. */
+  draw(source: SlideSource): void {
+    if (isSame(this.#last, source)) return;
+    this.#last = source;
+    const drawing: Drawing = { ...source, before: this.#drawn, drawn: new Map(), late: [], elements: (elements) => drawElements(elements, drawing) };
+    const { classes, style, attributes, elements } = source.slide;
+    const section = dress(make("section", { attributes: { class: classesOf(source.theme, classes), lang: attributes.lang, dir: attributes.dir }, children: drawing.elements(elements) }), style);
+    const css = `${BASE_CSS}${themeCss(source.theme, ":host")}`;
+    if (this.#sheet.textContent !== css) this.#sheet.textContent = css;
+    this.#section.replaceWith(section);
+    [this.#section, this.#drawn, this.#late] = [section, drawing.drawn, drawing.late];
+    this.settle();
+  }
+
+  /** Draws what goes by the layout of the slide. */
+  settle(): void {
+    if (this.#late.length === 0) return;
+    const layout = this.#layout();
+    for (const draw of this.#late) draw(layout);
+  }
+
+  #layout(): Layout {
+    const slide = this.#section.getBoundingClientRect();
+    const scale = slide.width / this.#section.offsetWidth;
+    const spotOf = ({ left, top }: DOMRect): Spot => ({ x: (left - slide.left) / scale, y: (top - slide.top) / scale });
+    return {
+      originOf: (element) => spotOf(element.getBoundingClientRect()),
+      boxOf: (id) => {
+        const box = this.#drawn.get(id)?.getBoundingClientRect();
+        if (box === undefined) return undefined;
+        const { x, y } = spotOf(box);
+        return { left: x, top: y, width: box.width / scale, height: box.height / scale };
+      },
+    };
+  }
+}

@@ -14,7 +14,8 @@ export interface DeckAttributes {
   cover?: string;
 }
 
-const DECK = "deck";
+/** The root of what a deck is. */
+export const DECK = "deck";
 
 const ATTRIBUTES: Rules<DeckAttributes> = { title: NAME, size: oneOf("16:9", "4:3"), cover: ID };
 
