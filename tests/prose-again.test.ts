@@ -1,7 +1,7 @@
 import { proseModel, sayRedone, TEXT } from "@agentpages/prose";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
-import { blocksOf, docFrom, doneBy, type Kept, mergedInto, refusalOf, save, writtenAs } from "./support/prose-live.ts";
+import { blocksOf, docFrom, doneBy, editedIn, type Kept, mergedInto, refusalOf, save, writtenAs } from "./support/prose-live.ts";
 
 /** The map of a document that says which letters are written again of which. */
 const againOf = (yjs: Y.Doc): Y.Map<unknown> => yjs.getMap("again");
@@ -172,4 +172,31 @@ test("[PROSE-19] letters that an undo writes again, of two that were apart, are 
   undo.undo();
 
   expect(new Set(saidBy(person))).toStrictEqual(new Set([`2.${String(client)}.${String(clock)}`, `2.${String(client)}.${String(clock + 4)}`]));
+});
+
+test("[PROSE-19] a restore says which letters it writes again, and nothing of letters that others wrote in their place", () => {
+  const document = writtenAs("one two");
+  const then = [proseModel.state(document)];
+  const { client, clock } = letterAt(docFrom(proseModel.state(document)).getText("prose"), 4);
+  mergedInto(document, doneBy(document, (text) => { text.delete(0, 3); }));
+  mergedInto(document, doneBy(document, (text) => {
+    text.insert(0, "long words that go again");
+    text.delete(0, 24);
+    text.insert(0, "one");
+  }));
+  const same = proseModel.restore(document, then);
+  mergedInto(document, doneBy(document, (text) => { text.delete(4, 3); }));
+  save(document, proseModel.restore(document, then));
+
+  expect(same).toBeNull();
+  expect(saidBy(docFrom(proseModel.state(document)))).toStrictEqual([`3.${String(client)}.${String(clock)}`]);
+  expect(blocksOf(document)).toStrictEqual(["one two"]);
+});
+
+test("[PROSE-19] a restore says nothing of letters that an agent wrote before it", () => {
+  const document = writtenAs("one");
+  const then = [proseModel.state(document)];
+  for (const [find, text] of [["one", "two"], ["two", "one"]]) editedIn(document, { op: "replace", target: { find }, content: { text } });
+
+  expect(proseModel.restore(document, then)).toBeNull();
 });
