@@ -581,11 +581,13 @@ type DocView =
 - `text` goes in line, and in place of words changes only the letters that differ. `markdown` beside words goes before or after their block. A block that takes the place of another has its `id`. `[PROSE-18]`
 - `notices` says in words what an edit did that the agent may not expect, such as dropping a style. `[PROSE-8]`
 - An op that replaces or deletes whole blocks, or deletes all the words of a block and so the block, takes the hash of each as `ifHash`, or `force: true`, unless the block is empty or pending. `[PROSE-9]`
-- In `ops` and in `view`, a field or a value that is not of these types returns `InvalidParams` that names it and those there are. VER-1 is of every other field. `[PROSE-10]`
+- In `ops` and in `view`, a field or a value that is not of these types returns `InvalidParams` that names it and those there are, in an op with the op. That of an op is decided once the page is found to be a document. VER-1 is of every other field. `[PROSE-10]`
+- The `inputSchema` of `doc_edit` lists the ops as one object, which has each field of `DocOp` once. The `description` of its `op` names the fields that go with each op. `[PROSE-32]`
 - An op that cannot be made is refused with one of these as its `code`. `[PROSE-11]`
 
 | Code | Error | Meaning |
 |---|---|---|
+| `op_form` | `InvalidParams` | An op has a field or a value that is not of its type, or lacks a field. |
 | `find_none` | `Conflict` | The words are not there. |
 | `find_repeats` | `InvalidParams` | The words are there more than once. |
 | `block_gone` | `Conflict` | No block has the id. |

@@ -15,6 +15,11 @@ export interface DocEditParams {
   ops: DocOp[];
 }
 
+/** A `doc_edit` as it arrives. */
+export interface DocEditRequest extends Omit<DocEditParams, "ops"> {
+  ops: unknown[];
+}
+
 export interface DocEditResult {
   /** The commit the edit is, in the log of the page. */
   seq: number;

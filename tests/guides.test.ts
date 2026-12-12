@@ -86,6 +86,13 @@ test("[ERR-5] [TYPES-19] a refusal names the first topic that has its code in ba
   await expect(called(server, docRead({ kind: "block", id: "none" }))).resolves.toMatchObject({ code: "block_gone", topic: "c" });
 });
 
+test("[ERR-5] [PROSE-10] a field that its op does not take is refused with the topic that teaches the form of ops", async () => {
+  const server = await withDocument(DOC.guides, START);
+  const edit = docEdit(3, { op: "delete", target: { find: "Friday" }, side: "end" });
+
+  await expect(called(server, edit)).resolves.toMatchObject({ code: "op_form", topic: "editing", message: expect.stringContaining("ops.0.side") as unknown });
+});
+
 /** Publishes a version of a type of the agent's own, with one topic. */
 const publishing = (baseVersion: number, topic: string): Call => [
   "types_publish",

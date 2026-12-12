@@ -6,9 +6,10 @@ import { PAGES_TOOL_PARAMS } from "../pages/schemas.js";
 import { RENDER_TOOL_PARAMS } from "../render/schemas.js";
 import { STATE_TOOL_PARAMS } from "../state/schemas.js";
 import { TYPES_TOOL_PARAMS } from "../types/schemas.js";
-import type { ToolName, Tools } from "./tools.js";
+import type { ToolName } from "./tools.js";
 
-export const TOOL_PARAMS: { readonly [T in ToolName]: Raw<Tools[T]["params"]> } = {
+/** The params of each tool as the list of tools shows them. */
+export const TOOL_PARAMS: { readonly [T in ToolName]: Raw<unknown> } = {
   ...STATE_TOOL_PARAMS,
   ...FILES_TOOL_PARAMS,
   ...PAGES_TOOL_PARAMS,

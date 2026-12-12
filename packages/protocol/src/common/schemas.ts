@@ -29,9 +29,7 @@ export interface MapRules<T> {
   value: Raw<T>;
 }
 
-const isStray = ({ type, expected }: v.BaseIssue<unknown>): boolean => type === "strict_object" && expected === "never";
-
-export const expectationOf = (issue: v.BaseIssue<unknown>): string => (isStray(issue) ? issue.message : (issue.expected ?? issue.type));
+export const expectationOf = (issue: v.BaseIssue<unknown>): string => (issue.type === "strict_object" ? issue.message : (issue.expected ?? issue.type));
 
 const isJsonObject = (input: unknown): input is JsonObject =>
   typeof input === "object" && input !== null && !Array.isArray(input);
@@ -89,9 +87,14 @@ export const mapOf = <T>({ key, value }: MapRules<T>): Raw<Record<string, T>> =>
     }),
   );
 
-/** An object with no field but these. A field it does not have is refused with the names of those it has. */
-export const closed = <Entries extends v.ObjectEntries>(entries: Entries): v.StrictObjectSchema<Entries, string> =>
-  v.strictObject(entries, `one of ${Object.keys(entries).join(", ")}`);
+type Told = (issue: v.StrictObjectIssue) => string;
+
+/**
+ * An object with no field but these. A field it does not have is refused with the names of those it has, and one it
+ * lacks with its own. `place` follows the names, and says which object it is.
+ */
+export const closed = <Entries extends v.ObjectEntries>(entries: Entries, place = ""): v.StrictObjectSchema<Entries, Told> =>
+  v.strictObject(entries, ({ expected }) => `${expected === "never" ? `one of ${Object.keys(entries).join(", ")}` : expected}${place}`);
 
 /** One of several objects. `expects` names them all, for a value that is none of them. */
 export const oneOf = <Options extends v.UnionOptions>(expects: string, options: Options): v.UnionSchema<Options, undefined> => ({

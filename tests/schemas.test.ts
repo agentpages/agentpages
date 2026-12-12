@@ -3,7 +3,7 @@ import * as fc from "fast-check";
 import { expect, test } from "vitest";
 import { isObject } from "./support/json.ts";
 import { shapeOfType } from "./support/shapes.ts";
-import { hostRows, methodRows, numberIn, toolRows } from "./support/spec.ts";
+import { hostRows, methodRows, numberIn, spec, toolRows } from "./support/spec.ts";
 import {
   inputSchemaVerdict,
   methodToolRows,
@@ -21,7 +21,10 @@ const HAS_ID_KEYED_MAPS = new Set(["types_publish"]);
 /** Bytes are a string in JSON Schema, which says that it holds base64 and not that the base64 is canonical. */
 const HAS_BYTES = new Set(["files_put", "state_commit"]);
 
-const exact = TOOL_NAMES.filter((tool) => !HAS_ID_KEYED_MAPS.has(tool) && !HAS_BYTES.has(tool));
+/** The ops of a document are one object in JSON Schema, which lists the fields of all ops together. */
+const HAS_OPS_AS_ONE = new Set(["doc_edit"]);
+
+const exact = TOOL_NAMES.filter((tool) => !HAS_ID_KEYED_MAPS.has(tool) && !HAS_BYTES.has(tool) && !HAS_OPS_AS_ONE.has(tool));
 
 const standalone = ["TypeInfo", "LogRecord", "Capability", "agentpages/state/committed params"];
 
@@ -144,12 +147,32 @@ test.each(TOOL_NAMES)("[STORE-1] the input schema of %s is one object, as MCP as
   expect(new Set(["$defs", ...Object.keys(schema)])).toStrictEqual(new Set(["$defs", "properties", "required", "type"]));
 });
 
-test("[STORE-1] an input schema writes a part it has more than once once", () => {
-  const written = JSON.stringify(toolInputSchema("doc_edit"));
+/** The fields of each op of `DocOp`, as the spec declares it, with `?` after those an op may leave out. */
+const declared = new Map(
+  [...spec.slice(spec.indexOf("type DocOp ="), spec.indexOf("type DocView =")).matchAll(/^ {2}\| \{ op: "(?<op>\w+)"; (?<fields>.+?) \};?$/gmu)].map(({ groups }) => [String(groups?.op), String(groups?.fields).split("; ").map((field) => field.replace(/:.*/u, ""))]),
+);
 
+const opsListed = toolInputSchema("doc_edit").properties;
+
+const plain = (field: string): string => field.replace("?", "");
+
+test("[PROSE-32] the ops of doc_edit are listed as one object, with every field of every op once and no other", () => {
+  const fields = [...declared.values()].flat().map(plain);
+
+  expect(opsListed).toMatchObject({ ops: { type: "array", items: { type: "object", required: ["op"], additionalProperties: false } } });
+  expect(opsListed).toHaveProperty("ops.items.properties.op.enum", [...declared.keys()]);
+  expect(opsListed).toHaveProperty("ops.items.properties", Object.fromEntries(["op", ...fields].map((field) => [field, expect.any(Object) as unknown])));
+});
+
+test("[PROSE-32] the op of doc_edit names the fields that go with each, and those it may leave out", () => {
+  const signatures = [...declared].map(([op, fields]) => `${op}: ${fields.join(", ")}`);
+
+  expect(opsListed).toHaveProperty("ops.items.properties.op.description", `The fields of each: ${signatures.join("; ")}.`);
+});
+
+test("[STORE-1] a part that an input schema has more than once is in its $defs", () => {
   expect(TOOL_NAMES.filter((tool) => "$defs" in toolInputSchema(tool))).toStrictEqual(["doc_edit"]);
-  expect(written.split("as you read it.")).toHaveLength(2);
-  expect(written.split("Words of one block")).toHaveLength(2);
+  expect(JSON.stringify(toolInputSchema("doc_edit")).split("Words of one block")).toHaveLength(2);
 });
 
 const EXCHANGES: [string, Record<string, { params: Schema<unknown> }>][] = [

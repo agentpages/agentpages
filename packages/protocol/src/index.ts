@@ -12,7 +12,7 @@ export * from "./common/patterns.js";
 export * from "./common/retries.js";
 export type * from "./common/types.js";
 export * from "./common/validate.js";
-export { DocOpsSchema, DocViewSchema } from "./documents/schemas.js";
+export { DocEditRequestSchema, DocOpsSchema, DocViewSchema } from "./documents/schemas.js";
 export * from "./documents/tools.js";
 export type * from "./documents/types.js";
 export * from "./errors/failure.js";

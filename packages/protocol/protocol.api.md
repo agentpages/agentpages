@@ -236,6 +236,15 @@ export interface DocEditParams {
     pageId: string;
 }
 
+// @public
+export interface DocEditRequest extends Omit<DocEditParams, "ops"> {
+    // (undocumented)
+    ops: unknown[];
+}
+
+// @public
+export const DocEditRequestSchema: Schema<DocEditRequest>;
+
 // @public (undocumented)
 export interface DocEditResult {
     // (undocumented)

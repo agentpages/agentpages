@@ -1,7 +1,7 @@
 /** More than one edit by quote needs. The blocks of JSON are the `ops` of one `doc_edit` each. */
 export const EDITING = `# Editing a document
 
-Send ops that belong together in one call. A later op cannot see what an earlier one writes, and two ops on the same words or blocks are refused with \`overlap\`: make them one op. Inserts in the same place land in the order you send them.
+Send ops that belong together in one call. A later op cannot see what an earlier one writes, and two ops on the same words or blocks are refused with \`overlap\`: make them one op. An op takes only its own fields: \`message\` of \`op_form\` names the one that is wrong or missing. Inserts in the same place land in the order you send them.
 
 ## Words
 
