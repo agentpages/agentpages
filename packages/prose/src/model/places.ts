@@ -1,0 +1,85 @@
+import type { Attrs, Mark, Node } from "prosemirror-model";
+import { type Kind, MAX_DEPTH, schema } from "./schema.js";
+
+/** A block, the position right before it, and how many blocks come before it. */
+export interface Block {
+  node: Node;
+  pos: number;
+  index: number;
+}
+
+export const blocksOf = (doc: Node): Block[] => {
+  const blocks: Block[] = [];
+  doc.forEach((node, pos) => {
+    blocks.push({ node, pos, index: blocks.length });
+  });
+  return blocks;
+};
+
+export const endOf = ({ node, pos }: Block): number => pos + node.nodeSize;
+
+export const idOf = (node: Node): string => String(node.attrs.id);
+
+export const depthOf = (node: Node): number => Number(node.attrs.depth);
+
+export const isKind = (node: Node, ...kinds: Kind[]): boolean => kinds.some((kind) => kind === node.attrs.kind);
+
+export const isItem = (node: Node): boolean => isKind(node, "bullet", "ordered", "check");
+
+/** The blocks from one on, while they are in. */
+const runFrom = (all: readonly Block[], { from, step, isIn }: { from: number; step: 1 | -1; isIn: (one: Block) => boolean }): Block[] => {
+  const run: Block[] = [];
+  for (let at = from, one = all[at]; one !== undefined && isIn(one); at += step, one = all[at]) run.push(one);
+  return run;
+};
+
+/** The number of an item of a numbered list. */
+export const numberOf = (blocks: readonly Block[], { node, index }: Block): number => {
+  const before = runFrom(blocks, { from: index, step: -1, isIn: (other) => depthOf(other.node) >= depthOf(node) });
+  const around = before.filter((other) => depthOf(other.node) === depthOf(node));
+  const list = runOf(around, (other) => isKind(other.node, "ordered"));
+  const first = list.find((other) => other.node.attrs.start !== null);
+  return first === undefined ? list.length : Number(first.node.attrs.start) + list.indexOf(first);
+};
+
+/** Whether a block is an empty line. */
+export const isBlank = (node: Node): boolean => isKind(node, "paragraph") && node.childCount === 0;
+
+/** Whether the deeper blocks right after a block are in it. */
+export const isHolder = (node: Node): boolean => isItem(node) || isKind(node, "quote");
+
+/** The blocks before the first that is not in. */
+export const runOf = <T>(all: readonly T[], isIn: (one: T) => boolean): T[] => {
+  const end = all.findIndex((one) => !isIn(one));
+  return all.slice(0, end === -1 ? all.length : end);
+};
+
+const isDeeperThan = (block: Block) => ({ node }: Block): boolean => depthOf(node) > depthOf(block.node);
+
+const isUnder = (heading: Block) => ({ node }: Block): boolean =>
+  depthOf(node) >= depthOf(heading.node) && !(isKind(node, "heading") && Number(node.attrs.level) <= Number(heading.node.attrs.level));
+
+/** A block and what it holds. */
+export const wholeOf = (blocks: readonly Block[], block: Block): Block[] => [
+  block,
+  ...(isHolder(block.node) ? runFrom(blocks, { from: block.index + 1, step: 1, isIn: isDeeperThan(block) }) : []),
+];
+
+/** A block and what it is the head of: what an item holds, or the section of a heading. */
+export const partOf = (blocks: readonly Block[], block: Block): Block[] =>
+  isKind(block.node, "heading") ? [block, ...runFrom(blocks, { from: block.index + 1, step: 1, isIn: isUnder(block) })] : wholeOf(blocks, block);
+
+/** Some blocks with what they hold. */
+export const wholes = (blocks: readonly Block[], some: readonly Block[]): Block[] => {
+  const all = new Set(some.flatMap((block) => wholeOf(blocks, block)).map(({ pos }) => pos));
+  return blocks.filter(({ pos }) => all.has(pos));
+};
+
+export const textblock = (attrs: Attrs, content: readonly Node[]): Node => schema.nodes.textblock.create(attrs, content);
+
+export const lettersOf = (text: string, marks: readonly Mark[]): Node[] => (text === "" ? [] : [schema.text(text, marks)]);
+
+export const withAttrs = (node: Node, attrs: Attrs): Node => node.type.create({ ...node.attrs, ...attrs }, node.content);
+
+/** A depth so many deeper, but no deeper than a block can be. */
+export const deeperBy = (depth: number, by: number): number => Math.min(MAX_DEPTH, depth + by);

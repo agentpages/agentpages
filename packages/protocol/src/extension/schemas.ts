@@ -22,9 +22,11 @@ const hostEntries = {
   state: v.exactOptional(
     v.object({
       maxDocumentBytes: CountSchema,
+      maxUpdateBytes: CountSchema,
+      maxLiveBytes: CountSchema,
       maxOpsPerCommit: CountSchema,
-      maxTreeDepth: CountSchema,
       liveChanges: v.boolean(),
+      models: v.array(v.string()),
     }),
   ),
   identity: v.exactOptional(EmptySchema),

@@ -1,13 +1,15 @@
 import { connect } from "@agentpages/client";
-import { createDocSession, type DocSession } from "@agentpages/doc";
+import { createDocSession, type DocStatus } from "@agentpages/doc";
 import type { HostPorts } from "@agentpages/host";
 import type { Port } from "@agentpages/protocol";
+import type * as Y from "yjs";
 import { counter, manualTimers, portPair } from "./bridge.ts";
 import { uuid } from "./store.ts";
 
 /** A document page as its view has it. */
 export interface ViewedDoc {
-  session: DocSession;
+  body: Y.Text | null;
+  status: DocStatus;
   /** Every message the view got, oldest first. */
   heard: unknown[];
   /** What callbacks of the page threw. */
@@ -37,10 +39,14 @@ export const viewDoc = async (host: (ports: HostPorts) => void): Promise<ViewedD
   const report = (error: unknown): void => { reported.push(error); };
   const { state, identity, capability } = await connect({ ...ports, port: recordingPort(near, heard), clock: { now: () => time.now }, opId: () => uuid(opIds()), report });
   if (state === undefined || capability.state === undefined) throw new Error("The client has no state.");
-  const session = createDocSession({ ...ports, state, limits: { ...capability.state, ...capability.limits }, access: capability.access, ids: counter("new-"), plugins: [] });
+  const session = createDocSession({ timers, state, access: capability.access, maxUpdateBytes: capability.state.maxUpdateBytes });
+  const viewed: Pick<ViewedDoc, "body" | "status"> = { body: null, status: { saved: true, current: false, readOnly: false } };
+  session.watch((body, status) => {
+    Object.assign(viewed, { body, status });
+  });
   const advance = (ms: number): void => {
     time.now += ms;
     timers.advance(ms);
   };
-  return { session, heard, reported, advance, identify: () => Promise.resolve(identity?.get()) };
+  return Object.assign(viewed, { heard, reported, advance, identify: () => Promise.resolve(identity?.get()) });
 };

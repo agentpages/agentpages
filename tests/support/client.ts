@@ -16,7 +16,7 @@ import { type FakeHost, fakeHost, type Heard } from "./fake-host.ts";
 import { uuid } from "./store.ts";
 
 export const FEATURES: Required<Pick<HostCapability, "state" | "identity" | "files">> = {
-  state: { maxDocumentBytes: 1024, maxOpsPerCommit: 10, maxTreeDepth: 8, liveChanges: true },
+  state: { maxDocumentBytes: 1024, maxOpsPerCommit: 10, liveChanges: true, maxUpdateBytes: 256, maxLiveBytes: 4096, models: [] },
   identity: {},
   files: { maxFileBytes: 1024 },
 };
@@ -246,3 +246,10 @@ export const starve = async (made: Bench, method: string): Promise<Heard[]> => {
 /** Lets every microtask and message already on its way arrive. For a view that no longer answers. */
 export const later = (): Promise<unknown> =>
   inTurn([1, 2, 3], () => new Promise((resolve) => { setImmediate(resolve); }));
+
+/** Answers a view that reads a live document that there is none. */
+export const answerNothing = async (host: FakeHost): Promise<void> => {
+  await host.answer(LIST, { documents: [], seq: 0 });
+  await host.answer("agentpages/state/get", { document: null });
+  await host.answer(COMMITS, { commits: [], seq: 0 });
+};

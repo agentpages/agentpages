@@ -1,18 +1,10 @@
 import { mountDocView } from "@agentpages/doc";
-import { type HostCapability, UI_INITIALIZE } from "@agentpages/protocol";
+import { TEXT } from "@agentpages/prose";
+import { type HostCapability, toBase64, UI_INITIALIZE } from "@agentpages/protocol";
 import { expect, onTestFinished, test } from "vitest";
-import { AT, type Bench, bench, CAPABILITY, COMMIT, COMMITS, initialized, later, LIST, SYNC_MS } from "../support/client.ts";
-
-const DOCUMENT = {
-  collection: "blocks",
-  id: "a",
-  revision: 1,
-  updatedAt: AT,
-  updatedBy: { kind: "agent" },
-  data: { parent: null, index: "a1", kind: "paragraph", content: [{ text: "hello" }] },
-};
-
-const A_UUID: unknown = expect.stringMatching(/^[\w-]{36}$/u);
+import * as Y from "yjs";
+import { writeIn } from "../support/body.ts";
+import { answerNothing, type Bench, bench, CAPABILITY, COMMIT, COMMITS, doc, initialized, later, LIST, SYNC_MS } from "../support/client.ts";
 
 interface View extends Bench {
   element: HTMLElement;
@@ -27,7 +19,7 @@ const loading = (): View => {
     element.remove();
   });
   const made = bench();
-  return { ...made, element, mounting: mountDocView(element, made.ports) };
+  return { ...made, element, mounting: mountDocView(element, { ...made.ports, random: Math.random }) };
 };
 
 const loaded = async (capability: HostCapability): Promise<View> => {
@@ -42,27 +34,20 @@ const FAILED = '<p role="alert">This document could not be opened. Reload the pa
 
 test("a view connects to its host, shows the page and saves what is done to it", async () => {
   const { element, host, timers } = await loaded(CAPABILITY);
-  const listed = await host.answer(LIST, { documents: [DOCUMENT], seq: 1 });
-  await host.answer(COMMITS, { commits: [], seq: 1 });
+  await answerNothing(host);
   await host.unread();
   const box = element.querySelector(".ProseMirror");
-  const text = box?.textContent;
   box?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
   timers.advance(SYNC_MS);
   const requests = await host.unread();
 
-  expect(listed.params).toMatchObject({ scope: "page", collection: "blocks" });
-  expect(text).toBe("hello");
-  expect(requests.find(({ method }) => method === COMMIT)?.params).toMatchObject({
-    scope: "page",
-    ops: [{ op: "put", collection: "blocks", id: A_UUID, ifRevision: 0, data: { parent: null, kind: "paragraph", content: [] } }],
-  });
+  expect(box?.getAttribute("contenteditable")).toBe("true");
+  expect(requests.find(({ method }) => method === COMMIT)?.params).toMatchObject({ scope: "page", ops: [{ op: "merge", collection: "body", id: "main" }] });
 });
 
 test.each([["read", "false"], ["write", "true"]] as const)("[EXT-10] a view whose viewer may %s can be typed in: %s", async (access, editable) => {
   const { element, host } = await loaded({ ...CAPABILITY, access });
-  await host.answer(LIST, { documents: [DOCUMENT], seq: 1 });
-  await host.answer(COMMITS, { commits: [], seq: 1 });
+  await answerNothing(host);
   await host.unread();
 
   expect(element.querySelector(".ProseMirror")?.getAttribute("contenteditable")).toBe(editable);
@@ -70,7 +55,12 @@ test.each([["read", "false"], ["write", "true"]] as const)("[EXT-10] a view whos
 
 const ADDRESS = "https://example.test/";
 
-const LINKED = { ...DOCUMENT, data: { ...DOCUMENT.data, content: [{ text: "hello", link: ADDRESS }] } };
+/** The state of a document of one paragraph that is a link. */
+const linked = (): string => {
+  const yjs = new Y.Doc();
+  writeIn(yjs.getText(TEXT), ["a1", { text: "hello", link: ADDRESS }]);
+  return toBase64(Y.encodeStateAsUpdate(yjs));
+};
 
 /** A view of a document with a link, for a reader who clicks it. Resolves with what the host is asked then. */
 const clicking = async (more: { openLinks?: object }): Promise<unknown[]> => {
@@ -78,7 +68,8 @@ const clicking = async (more: { openLinks?: object }): Promise<unknown[]> => {
   await host.answer(UI_INITIALIZE, initialized({ ...CAPABILITY, access: "read" }, more));
   await mounting;
   await host.next();
-  await host.answer(LIST, { documents: [LINKED], seq: 1 });
+  await host.answer(LIST, { documents: [], seq: 1 });
+  await host.answer("agentpages/state/get", { document: { ...doc("body/main", 1), data: {} }, state: linked() });
   await host.answer(COMMITS, { commits: [], seq: 1 });
   await host.unread();
   element.querySelector("a")?.click();

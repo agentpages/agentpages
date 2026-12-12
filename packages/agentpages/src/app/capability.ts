@@ -1,4 +1,8 @@
-import type { Capability, RenderLimits } from "@agentpages/protocol";
+import { proseModel } from "@agentpages/prose";
+import { type Capability, type LiveModel, PROSE, type RenderLimits } from "@agentpages/protocol";
+
+/** What the live documents of the server are. */
+export const MODELS: ReadonlyMap<string, LiveModel> = new Map([[PROSE, proseModel]]);
 
 /** What the Store of the server advertises. */
 export const CAPABILITY: Omit<Capability, "version" | "render"> = {
@@ -13,7 +17,7 @@ export const CAPABILITY: Omit<Capability, "version" | "render"> = {
     maxThreadEntries: 100,
     maxRequestBytes: 16_777_216,
   },
-  state: { maxDocumentBytes: 262_144, maxOpsPerCommit: 100, maxTreeDepth: 64, liveChanges: true },
+  state: { maxDocumentBytes: 262_144, maxUpdateBytes: 262_144, maxLiveBytes: 33_554_432, maxOpsPerCommit: 100, liveChanges: true, models: [...MODELS.keys()] },
   identity: {},
   files: { maxFileBytes: 10_485_760 },
 };

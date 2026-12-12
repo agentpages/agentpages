@@ -1,4 +1,4 @@
-import { type Driver, type FaultPlan, type FaultPoint, faulty, type Viewing } from "@agentpages/conformance";
+import { type Driver, type FaultPlan, type FaultPoint, faulty, LETTERS, lettersModel, type Viewing } from "@agentpages/conformance";
 import { type Answer, type Failure, type LogRecord, type Schema, TOOL_SCHEMAS, validate } from "@agentpages/protocol";
 import {
   ajvSchemaCompiler,
@@ -28,7 +28,7 @@ export const ADVERTISED: StoreConfig["capability"] = {
     maxThreadEntries: 3,
     maxRequestBytes: 16_777_216,
   },
-  state: { maxDocumentBytes: 1024, maxOpsPerCommit: 10, maxTreeDepth: 4, liveChanges: true },
+  state: { maxDocumentBytes: 1024, maxUpdateBytes: 256, maxLiveBytes: 4096, maxOpsPerCommit: 10, liveChanges: true, models: [LETTERS] },
   identity: {},
   files: { maxFileBytes: 1024 },
 };
@@ -54,12 +54,11 @@ export const START: number = Date.UTC(2026, 0, 1);
 export interface World {
   /** The Store as a conformance suite drives it. */
   driver: Driver;
-  /** A tool call of any agent. */
   call: Store["call"];
-  /** A host operation for any viewer. */
   host: Store["host"];
-  /** A method of a view, for any viewer. */
   view: Store["view"];
+  edit: Store["edit"];
+  read: Store["read"];
   sweep: Store["sweep"];
   /** Stops the Store and starts it again over what it saved. */
   restart: () => void;
@@ -115,6 +114,7 @@ const portsOf = (state: State, { storage, logs }: Pick<World, "storage" | "logs"
     },
     limiter: unlimited,
     compiler: ajvSchemaCompiler,
+    models: new Map([[LETTERS, lettersModel]]),
   };
 };
 
@@ -131,7 +131,7 @@ const driverOf = (running: { store: Store }, advance: (ms: number) => void): Dri
 });
 
 export const world = ({ ports = {}, config = {} }: WorldOptions = {}): World => {
-  const kept = { storage: createMemoryStorage(), logs: [] };
+  const kept = { storage: ports.storage ?? createMemoryStorage(), logs: [] };
   const state: State = { now: START, plan: calm };
   const all = { ...portsOf(state, kept), ...ports };
   const start = (): Store => createStore(all, { capability: ADVERTISED, baseUrl: BASE_URL, actorKey: ACTOR_KEY, ...config });
@@ -142,6 +142,8 @@ export const world = ({ ports = {}, config = {} }: WorldOptions = {}): World => 
     call: (request) => running.store.call(request),
     host: (request) => running.store.host(request),
     view: (request) => running.store.view(request),
+    edit: (request) => running.store.edit(request),
+    read: (request) => running.store.read(request),
     sweep: (limit) => running.store.sweep(limit),
     restart: () => {
       running.store = start();
@@ -258,22 +260,13 @@ export const committed = (opNumber: number, ops: unknown[]): [string, unknown] =
 export const COMMIT = "agentpages/state/commit";
 
 /** The requests that make `PAGE` a page of the type `deck`, whose first version declares these collections. */
-const pageOfType = (collections: object): [string, unknown][] => [
+export const pageOfType = (collections: object): [string, unknown][] => [
   ["types_publish", { ...declaring("deck", 8), collections }],
   ["pages_publish", { ...publishing({ page: 1, baseVersion: 0, op: 1 }), content: { kind: "type", typeId: "deck", typeVersion: 1 } }],
 ];
 
 /** `PAGE` as a page of a type that declares tasks of any shape. */
 export const TYPED_PAGE: [string, unknown][] = pageOfType({ tasks: { schema: {} } });
-
-/** `PAGE` as a page of a type whose tasks are a tree and whose labels are not. */
-export const TREE_PAGE: [string, unknown][] = pageOfType({ tasks: { schema: {}, tree: true }, labels: { schema: {} } });
-
-/** A put of a task under a parent, or as a root. */
-export const node = (id: string, parent: string | null): Record<string, unknown> => put(id, { parent, index: "a" });
-
-/** A delete of a task. */
-export const remove = (id: string): Record<string, unknown> => ({ op: "delete", collection: "tasks", id });
 
 /** Tool calls of alice, one after the other. */
 export const callEach = (target: World, requests: [string, unknown][]): Promise<unknown> =>

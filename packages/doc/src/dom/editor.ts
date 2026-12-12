@@ -1,46 +1,40 @@
+import type { ClientPorts } from "@agentpages/client";
 import { EditorView } from "prosemirror-view";
 import { createDocSession } from "../session/session.js";
 import type { DocPorts, DocSession } from "../session/types.js";
-import { depthStyles } from "./depths.js";
-import { keys } from "./keys/keymap.js";
+import { holdWhileComposing } from "./composing.js";
+import { addFrame } from "./frame.js";
 import { watchLeaving } from "./leaving.js";
-import { linkViews, openingLinks } from "./links.js";
-import { marksOf, PROPS } from "./props.js";
-import { markdown } from "./rules.js";
+import { blank, propsOf } from "./props.js";
+import { createShow } from "./show.js";
 import { createStatusLine } from "./status.js";
 
-export interface EditorPorts extends Omit<DocPorts, "plugins"> {
+/** What an editor works with: what its session does, a source of random numbers for the ids of blocks, and what opens a link. */
+export interface EditorPorts extends DocPorts, Pick<ClientPorts, "random"> {
   /** Opens a link that the person clicked. */
   openLink: (url: string) => void;
 }
 
+export interface DocEditor extends Pick<DocSession, "close" | "flush"> {
+  view: EditorView;
+}
+
 /** Fills an element with the editor of a page's document, and with what there is to say about it. */
-export const mountDocEditor = (element: Element, ports: EditorPorts): DocSession => {
-  const { maxTreeDepth } = ports.limits;
-  const session = createDocSession({ ...ports, plugins: [markdown(), ...keys(maxTreeDepth)] });
-  const dispatchTransaction: EditorView["dispatch"] = (transaction) => {
-    session.dispatch(transaction);
-  };
-  const [styles, line] = [element.ownerDocument.createElement("style"), element.ownerDocument.createElement("p")];
-  styles.textContent = depthStyles(maxTreeDepth);
-  line.setAttribute("role", "status");
-  const handleDOMEvents = openingLinks(ports.openLink);
-  const view = new EditorView(element, { ...PROPS, handleDOMEvents, state: session.editor(), dispatchTransaction });
-  element.append(styles, line);
-  const statusLine = createStatusLine(line, ports.timers);
+export const mountDocEditor = (element: Element, { random, openLink, ...ports }: EditorPorts): DocEditor => {
+  const session = createDocSession(ports);
+  const view = new EditorView(element, { ...propsOf(openLink), state: blank() });
+  const line = createStatusLine(addFrame(element), ports.timers);
+  holdWhileComposing(view.dom, { session, timers: ports.timers });
   watchLeaving(session);
-  let loaded = false;
-  session.watch((editor, status) => {
-    loaded ||= status.current;
-    const editable = loaded && !status.readOnly;
-    view.setProps({ state: editor, editable: () => editable, nodeViews: linkViews(editable), decorations: marksOf(status.refused) });
-    statusLine.show(editor.doc, { status, loaded, focused: view.hasFocus() });
-  });
+  session.watch(createShow({ view, line, random }));
   return {
-    ...session,
+    view,
+    flush: () => {
+      session.flush();
+    },
     close: () => {
       session.close();
-      statusLine.close();
+      line.close();
       view.destroy();
       element.replaceChildren();
     },

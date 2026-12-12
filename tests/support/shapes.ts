@@ -7,7 +7,6 @@ import { numberIn, typeBlocks } from "./spec.ts";
 const FIELD_RULES: Record<string, RuleName> = {
   collection: "id",
   id: "id",
-  parent: "id",
   typeId: "id",
   threadId: "id",
   format: "id",
@@ -25,13 +24,22 @@ const FIELD_RULES: Record<string, RuleName> = {
   body: "body",
   instructions: "body",
   blob: "base64",
+  update: "base64",
+  state: "base64",
   limit: "limit",
   cursor: "cursor",
-  index: "treeIndex",
   "Capability.version": "version",
+  "DocTarget.find": "quote",
+  "DocView.text": "quote",
   "viewport.width": "side",
   "viewport.height": "side",
 };
+
+/** Section 5.7: the id of a block is what the Store finds it by, and any text can be looked for. */
+const UNRULED = new Set(["DocView.id"]);
+
+/** Section 5.7: the types whose fields are all there are. */
+const CLOSED = new Set(["DocTarget", "DocContent", "DocOp", "DocView"]);
 
 /** The keys of these maps are ids. A key of `exports` is also not `pdf`. */
 const KEY_RULES: Record<string, RuleName> = { collections: "id", exports: "exportFormat" };
@@ -105,13 +113,15 @@ const fieldOf = (member: TSSignature, parent: string): Field[] => {
   const { name } = member.key;
   const declared = shapeOf(member.typeAnnotation.typeAnnotation, name);
   const shape = bounded(keyed(declared, KEY_RULES[name]), LIST_BOUNDS[name]);
-  return [{ name, optional: member.optional, shape: ruled(shape, FIELD_RULES[`${parent}.${name}`] ?? FIELD_RULES[name]) }];
+  const path = `${parent}.${name}`;
+  const rule = UNRULED.has(path) ? undefined : (FIELD_RULES[path] ?? FIELD_RULES[name]);
+  return [{ name, optional: member.optional, shape: ruled(shape, rule) }];
 };
 
 const objectOf = (members: TSSignature[], parent: string): Shape =>
   object(
     members.flatMap((member) => fieldOf(member, parent)),
-    members.some((member) => member.type === "TSIndexSignature"),
+    CLOSED.has(parent),
   );
 
 const literalValue = (node: TSType | undefined): unknown =>

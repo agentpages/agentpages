@@ -22,7 +22,7 @@ type MethodHandlers = {
 
 export const HOST_HANDLERS: HostHandlers = { ...PAGES_HOST_OPERATIONS, ...COMMENTS_HOST_OPERATIONS };
 
-/** The view methods of a Store that advertises `capability`, by the same rules as its tools. */
+/** The view methods of a Store that advertises `capability`, those of a feature exactly when the Store advertises it. */
 export const methodsOf = ({ state, identity, files }: Capability): MethodHandlers => ({
   ...(state && stateMethods(state)),
   ...(files && filesMethods(files)),

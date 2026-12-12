@@ -3,8 +3,10 @@ import type {
   Commit,
   Document,
   Op,
+  Paging,
   Scope,
   StateGetParams,
+  StateHistoryResult,
   StateListParams,
   StateListResult,
 } from "@agentpages/protocol";
@@ -28,6 +30,28 @@ export interface Following {
   collections: [string, ...string[]];
 }
 
+/** What a page gives `follow` to keep its copy of a live document equal to the Store's. What a callback throws is reported, and changes nothing. */
+export interface LiveFollower {
+  /** The document as it is, after the first read, after a resync and after a delete. Null when there is none. Replaces the page's copy. */
+  reset(state: Uint8Array | null): void;
+  /** What one revision changed, to merge into the copy: each one once, in order, the page's own included. */
+  merge(update: Uint8Array): void;
+  /** As of `Follower`. */
+  current(current: boolean): void;
+}
+
+/** One live document of the page scope (section 4.2). */
+export interface LiveHandle {
+  /** Reads the document, then follows its updates until cancelled. */
+  follow(to: LiveFollower): Cancel;
+  /** Queues an update behind earlier commits (REL-18). The update comes back to the followers as the Store saved it. */
+  merge(update: Uint8Array): Promise<CallResult<Commit>>;
+  /** The revisions of the document, newest first. */
+  history(paging: Paging): Promise<CallResult<StateHistoryResult>>;
+  /** The state a revision left the document in. */
+  at(revision: number): Promise<CallResult<Uint8Array | null>>;
+}
+
 export interface State {
   get(params: StateGetParams): Promise<CallResult<Document | null>>;
   list(params: StateListParams): Promise<CallResult<StateListResult>>;
@@ -37,4 +61,6 @@ export interface State {
   watchUnsent(listen: (unsent: number) => void): Cancel;
   /** Lists `collections`, then follows their commits until cancelled. */
   follow(following: Following, to: Follower): Cancel;
+  /** A live document, whether or not it exists yet. */
+  live(document: { collection: string; id: string }): LiveHandle;
 }

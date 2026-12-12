@@ -1,32 +1,45 @@
+import { BODY, depthOf, MAIN } from "@agentpages/prose";
 import type { Node } from "prosemirror-model";
-import type { EditorState } from "prosemirror-state";
-import { Decoration, DecorationSet, type EditorProps } from "prosemirror-view";
-import { docOf } from "../model/blocks.js";
-import { rowsOf } from "../model/outline.js";
+import { EditorState } from "prosemirror-state";
+import type { EditorProps } from "prosemirror-view";
+import { clickBox } from "./checkbox.js";
+import { linkViews, openingLinks } from "./links.js";
 import { pasting } from "./paste/paste.js";
+import { isParagraph } from "./schema/blocks.js";
+import { schema } from "./schema/schema.js";
 
-const marksOn = (doc: Node, id: string): Decoration[] =>
-  rowsOf(doc)
-    .filter((row) => row.id === id)
-    .map(({ pos, node }) => Decoration.node(pos, pos + node.nodeSize, { "data-refused": "true" }));
-
-/** The marks on the blocks that the Store refuses. */
-export const marksOf = (refused: readonly string[]): ((state: EditorState) => DecorationSet) => ({ doc }) =>
-  DecorationSet.create(doc, refused.flatMap((id) => marksOn(doc, id)));
+/** Whether a document is one empty paragraph. */
+const isBlank = (doc: Node): boolean => doc.content.size === 2 && isParagraph(doc.child(0)) && depthOf(doc.child(0)) === 0;
 
 const attributesOf = ({ doc }: EditorState): Record<string, string> => ({
   role: "textbox",
   "aria-multiline": "true",
   "aria-label": "Document",
-  ...(docOf([]).eq(doc) ? { "data-empty": "true" } : {}),
+  "data-agentpages-doc": `${BODY}/${MAIN}`,
+  ...(isBlank(doc) ? { "data-empty": "true" } : {}),
 });
 
-/** How every editor looks and is used. */
-export const PROPS: EditorProps = {
-  ...pasting,
-  attributes: attributesOf,
-  handleKeyDown: ({ dom }, { key }) => {
-    if (key === "Escape") dom.blur();
-    return key === "Escape";
-  },
+/** How an editor looks and is used, with what opens the links that are clicked. */
+export const propsOf = (openLink: (url: string) => void): EditorProps => {
+  const links = openingLinks(openLink);
+  return {
+    ...pasting,
+    attributes: attributesOf,
+    handleDOMEvents: {
+      mousedown: links.mousedown,
+      click: (view, event) => {
+        if (!clickBox(view, event)) links.click(view, event);
+      },
+    },
+    handleKeyDown: ({ dom }, { key }) => {
+      if (key === "Escape") dom.blur();
+      return key === "Escape";
+    },
+  };
 };
+
+/** What can be done in an editor in which a person can type, or cannot. */
+export const typing = (typable: boolean): EditorProps => ({ editable: () => typable, nodeViews: linkViews(typable) });
+
+/** What an editor shows before its document was read. */
+export const blank = (): EditorState => EditorState.create({ schema });

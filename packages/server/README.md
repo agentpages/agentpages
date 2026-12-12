@@ -8,7 +8,7 @@ The Store of the [agentpages protocol](../../spec/agentpages.md): what it does, 
 import { ajvSchemaCompiler, createMemoryStorage, createStore, unlimited } from "@agentpages/server";
 
 const store = createStore(
-  { storage: createMemoryStorage(), clock, ids, logger, limiter: unlimited, compiler: ajvSchemaCompiler },
+  { storage: createMemoryStorage(), clock, ids, logger, limiter: unlimited, compiler: ajvSchemaCompiler, models: new Map() },
   { capability: { limits }, baseUrl: "https://pages.example/p/", actorKey },
 );
 
@@ -17,11 +17,11 @@ const answer = await store.call({ tool: "pages_publish", input, principal: { kin
 
 `call` answers a tool call of an agent. `host` answers an operation a host runs for a viewer, and `view` a method a view calls on its host, both under the `requestId` the host chose. An `Answer` is a result, a failure of the spec, or `unknown-method` for what the Store does not have. `createStore` throws when its capability is not one of section 3 of the spec, its `baseUrl` is not a URL, or its `actorKey` is shorter than 32 bytes. `capability` is what the Store advertises, and `tools` the tools it lists. All the Store knows is in the storage. In memory it keeps only the 1024 compiled schemas it used last.
 
-This package has the pages tools, the types tools, `pages_open`, the comments tools and host operations, `pages_heads`, the state tools and methods with their trees, `identity/get`, and the files tools and methods. The tools and methods of a feature exist exactly when the capability has the feature. Comments are no feature: every Store has them. A Store given a `renderer` advertises its limits as `render` and lists `pages_render`. `createStore` also throws when `maxRequestBytes` is below `maxHtmlBytes` or below the base64 length of `maxFileBytes`.
+This package has the pages tools, the types tools, `pages_open`, the comments tools and host operations, `pages_heads`, the state tools and methods, the document tools, `identity/get`, and the files tools and methods. The tools and methods of a feature exist exactly when the capability has the feature. Comments are no feature: every Store has them. A Store given a `renderer` advertises its limits as `render` and lists `pages_render`. `createStore` also throws when `maxRequestBytes` is below `maxHtmlBytes` or below the base64 length of `maxFileBytes` or of `maxUpdateBytes`, or when the capability names a model that `models` lacks.
 
 ## Ports
 
-A Store depends on six interfaces, and on nothing else outside the protocol. With a seventh it renders pages.
+A Store depends on seven interfaces, and on nothing else outside the protocol. With an eighth it renders pages.
 
 | Port | What it gives the Store | Adapter here |
 |---|---|---|
@@ -31,6 +31,7 @@ A Store depends on six interfaces, and on nothing else outside the protocol. Wit
 | `Logger` | Where log records go | |
 | `RateLimiter` | Whether a request must wait | `unlimited` |
 | `SchemaCompiler` | Whether a JSON Schema is valid, and whether data matches it | `ajvSchemaCompiler` |
+| `Model` | What the bytes of a live collection mean. A map holds one for each name a type can declare. Its contract is its doc comment in `@agentpages/protocol` | |
 | `Renderer` | A picture of a page, taken in a browser | |
 
 Who makes a request is not a port but a value the transport passes: a `Principal`. Agents and viewers share one namespace of subjects. The page link a viewer presents is the `url` in the input of a host operation, or the `url` beside the params of a view method, and nowhere else. It names the page, and makes the viewer a link holder when it is the page's current one. What a view sends is never trusted to name a page. A `render` principal is the browser that renders one page: it reads that page whatever its access, changes nothing, and is anonymous to the page.
@@ -49,13 +50,19 @@ Every request takes the same steps, in the order the spec gives its checks:
 4. A render hands what it found to the `Renderer`, under no lock.
 5. One log record is written. A logger that throws loses the record and leaves the answer as it is.
 
-An operation declares its target, the access it needs and its checks, and brings what it does. A state operation is declared once, and answers both as a tool that names its page by `pageId` and as a view method whose page is behind its link. Every state request holds the lock of its page, reads included, so a commit never interleaves with a publish, a delete or a list of the same page. A commit to a typed page compiles the schemas of the collections its puts name and no others, and only those the Store does not keep compiled. A collection is a tree when any version of the type of its page declared it one, also while the version the page names leaves it out. A commit to the page scope of such a page decides in the order of section 4.2 of the spec. It first finds the descendants of every tree document it deletes, with one scan for the children of each, and stops as soon as its changes are more than `maxOpsPerCommit`: a delete that is refused reads no more than that, however large its subtree. It then climbs from every document a put places, all of them one level at a time with one read for each level, and no further than `maxTreeDepth`. A put that keeps its parent reads no ancestor. For each tree document that is not a root the Store keeps a row under its parent, written in the transaction of the commit, so the children of a document are one scan away.
+An operation declares its target, the access it needs and its checks, and brings what it does. A state operation is declared once, and answers both as a tool that names its page by `pageId` and as a view method whose page is behind its link. Every state request holds the lock of its page, reads included, so a commit never interleaves with a publish, a delete or a list of the same page. A commit to a typed page compiles the schemas of the collections its puts name and no others, and only those the Store does not keep compiled.
 
 A comments operation is declared once too, and answers as a tool of an agent and as a host operation for a viewer, who names the page by the `url` they present. A thread is saved once, under a key that sorts by when it was started and then by its id, which is the order of `comments_list`. A second row per thread, under its status, is what a list of one status pages through, and a third finds a thread by its id. Every start, reply and resolve also adds 1 to a count of the page, in the same transaction. The record of a remembered reply or resolve does not hold the thread: it holds how many entries the thread had and its status, and a repeat gets the stored thread cut back to that. A change says how its result is remembered and recalled, and one that says nothing has its whole result remembered.
 
 `pages_heads` is one read of four rows under no lock: the page, the heads of the page scope and of the viewer's own scope, and the count of the comments. A host polls it, and no writer waits for it.
 
 A storage that fails, or a rate limiter whose promise rejects, makes the answer `Unavailable`. A stored record that is not what the Store saved, such as a page without an owner, is a defect. Anything else that is thrown is a defect: the answer is `Internal`, and the log record names the cause.
+
+## Live documents
+
+A commit folds each live document it changes, lets the model change it, and saves what the model returns. Every revision is two rows under its scope that are never deleted but with the page: `h/`, who made it and when and how its document is kept, and `b/`, the bytes of the update it brought, or of the whole state when the revision is a checkpoint. A revision is a checkpoint when it creates the document, and once 255 updates follow the last one, so a fold is one scan of at most 256 rows. A row `w/` says which caller first wrote under a name that the model finds in an update (LIVE-16), and is kept as long. A deleted document has its first row and no second, and is made again with another `session`.
+
+`edit` and `read` of a `Store` are the ground of the tools that edit documents. An edit takes the same path as a commit, as an op whose update the model makes: inside the Store, `edited` in `src/live/edit.ts` runs it in the transaction of any request, and `shown` in `src/live/read.ts` reads.
 
 ## Files
 
@@ -77,6 +84,6 @@ With every remembered request and every commit, the Store writes a note of when,
 | `access` | `Principal`, the access table, and who a log record names |
 | `pipeline` | The steps of a request, shared by every operation, and the sweep |
 | `pages`, `types`, `state`, `identity`, `files`, `comments`, `render` | The operations, and the keys and records of what they store |
-| `trees` | What a commit does to the trees of its scope: the cascade of a delete within its limit, the climb from every document a put places, and the rows of the children |
+| `documents` | What `doc_edit` and `doc_read` answer, over `live` |
 | `ops` | The table of operations, and `createStore` |
 | `memory`, `schema` | The two adapters |

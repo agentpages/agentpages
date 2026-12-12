@@ -29,6 +29,14 @@ export const toBase64 = (bytes: Uint8Array): string =>
       .join(""),
   );
 
+const paddingOf = (blob: string): number => Number(blob.endsWith("=")) + Number(blob.endsWith("=="));
+
+/** The decoded length in bytes of a base64 `blob`. */
+export const base64Size = (blob: string): number => (blob.length / 4) * 3 - paddingOf(blob);
+
+/** The length of the base64 `blob` of a file of `bytes` bytes. */
+export const base64Length = (bytes: number): number => Math.ceil(bytes / 3) * 4;
+
 /** The bytes of a `blob`. It throws a `RangeError` when `blob` is not the base64 of section 2.1 of the spec. */
 export const fromBase64 = (blob: string): Uint8Array => {
   if (!isBase64(blob)) throw new RangeError("blob must be canonical base64.");

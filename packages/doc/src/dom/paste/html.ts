@@ -1,4 +1,4 @@
-const OWN = /data-agentpages-doc=/u;
+const OWN = /data-block=/u;
 
 const CODE = /(<pre\b.*?<\/pre>)/isu;
 
@@ -11,6 +11,7 @@ const collapsed = (html: string): string =>
     .replaceAll(/<!--.*?-->/gsu, "")
     .replaceAll(/[ \t\r\n\f]+/gu, " ")
     .replaceAll(AROUND_BLOCKS, "$1")
+    .replaceAll(/(<input\b[^>]*>) /giu, "$1")
     .replaceAll(/(?<!<\/(?:p|div|li|ul|ol)>)(<\/t[dh]>)(?=<t[dh]\b)/giu, "\t$1")
     .replaceAll(/&nbsp;|\u00A0/gu, " ");
 

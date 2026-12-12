@@ -4,19 +4,17 @@ import {
   pageResourceUri,
   TOOL_DESCRIPTIONS,
   TOOLS,
-  TREE_INDEX_PATTERN,
   UUID_PATTERN,
 } from "@agentpages/protocol";
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
-import { examplesIn, RECIPES, recipeBetween } from "./support/recipes.ts";
 import { TOOL_NAMES } from "./support/subjects.ts";
 
 const quoted = (text: string): string[] => [...text.matchAll(/`([^`]+)`/gu)].map((match) => match[1] ?? "");
 
 const CHANGING = TOOL_NAMES.filter((tool) => TOOLS[tool].mutates);
 const READING = TOOL_NAMES.filter((tool) => !TOOLS[tool].mutates);
-const PAGED = TOOL_NAMES.filter((tool) => tool.endsWith("_list") || tool === "pages_versions");
+const PAGED = TOOL_NAMES.filter((tool) => tool.endsWith("_list") || tool === "pages_versions" || tool === "state_history");
 
 test.each(TOOL_NAMES)("[STORE-1] the description of %s says what the tool does, in one paragraph an agent can read", (tool) => {
   const description = TOOL_DESCRIPTIONS[tool];
@@ -40,7 +38,7 @@ test.each(CHANGING)("[REL-2] [COMMON-2] the description of %s says how to choose
 
 test("[STORE-5] only the description of a tool that changes something speaks of an opId", () => {
   expect(READING.filter((tool) => TOOL_DESCRIPTIONS[tool].includes("opId"))).toStrictEqual([]);
-  expect(CHANGING).toHaveLength(9);
+  expect(CHANGING).toHaveLength(10);
 });
 
 test.each(PAGED)("[COMMON-4] the description of %s says how to page", (tool) => {
@@ -51,7 +49,7 @@ test("[COMMON-4] a tool that does not page says nothing of a cursor", () => {
   const others = TOOL_NAMES.filter((tool) => !PAGED.includes(tool));
 
   expect(others.filter((tool) => TOOL_DESCRIPTIONS[tool].includes("Cursor"))).toStrictEqual([]);
-  expect(PAGED).toStrictEqual(["pages_list", "pages_versions", "state_list", "files_list", "comments_list", "types_list"]);
+  expect(PAGED).toStrictEqual(["pages_list", "pages_versions", "state_list", "state_history", "files_list", "comments_list", "types_list"]);
   expect(TOOL_DESCRIPTIONS.state_commits).toContain("`limit` is 1 to 100.");
 });
 
@@ -60,33 +58,6 @@ test("[TOOLS-2] the description of every state tool tells the agent to use the p
 
   expect(state.filter((tool) => TOOL_DESCRIPTIONS[tool].includes('Always send `scope: "page"`.'))).toStrictEqual(state);
   expect(TOOL_NAMES.filter((tool) => TOOL_DESCRIPTIONS[tool].includes("scope"))).toStrictEqual(state);
-});
-
-test("[TREE-2] [TREE-3] the description of state_commit says how to choose an index, with examples that do as it says", () => {
-  const description = TOOL_DESCRIPTIONS.state_commit;
-  const { said, made } = examplesIn(description);
-
-  expect(RECIPES.filter((recipe) => !recipe.test(description))).toStrictEqual([]);
-  expect([said, made]).toStrictEqual([["a1V", "a10V"], ["a1V", "a10V"]]);
-});
-
-const index = fc.stringMatching(/^[0-9A-Za-z]{0,4}[1-9A-Za-z]$/u);
-
-/** Two siblings in order, often with the index of one at the start of the other's. */
-const siblings = fc
-  .record({ first: fc.oneof(index, fc.constant("")), second: fc.oneof(index, fc.constantFrom("1", "01", "001")), nested: fc.boolean() })
-  .map(({ first, second, nested }) => ({ first, second: nested ? first + second : second }))
-  .filter(({ first, second }) => first < second);
-
-test("[TREE-2] [TREE-3] the index that state_commit tells an agent to choose sorts between any two siblings", () => {
-  fc.assert(
-    fc.property(siblings, ({ first, second }) => {
-      const made = recipeBetween(first, second);
-
-      expect([first < made, made < second]).toStrictEqual([true, true]);
-      expect(made).toMatch(TREE_INDEX_PATTERN);
-    }),
-  );
 });
 
 test("[PAGES-9] the description of pages_publish states the content security policy and how to allow an origin", () => {

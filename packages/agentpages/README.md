@@ -40,6 +40,10 @@ const response = await app.fetch(request);
 
 Any other host is refused with 403.
 
+## Limits
+
+[capability.ts](src/app/capability.ts) sets them. A document's state may grow to 32 MiB: one of 5,000 blocks starts near 1.8 MB and grows about 30 bytes an edit, so a year of a thousand edits a day stays under half of it. An update may be 256 KiB, a long paste. A merge or an edit beyond a limit is refused with `LimitExceeded` and changes nothing: an agent is told so, and the editor of a person stops saving and keeps their text on the screen, read only, until the page is opened again.
+
 ## Security
 
 - **Origins.** A page runs on an origin of its own, `{pageId}.{host}`. A POST for a viewer must come from the main origin. A view that a browser loads in a tab, by its `Sec-Fetch-Dest`, is refused: there it would have no sandbox.

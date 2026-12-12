@@ -30,6 +30,9 @@ export const base64Length: (bytes: number) => number;
 export const base64Size: (blob: string) => number;
 
 // @public
+export const BODY = "body";
+
+// @public
 export const BODY_PATTERN: RegExp;
 
 // @public
@@ -76,7 +79,11 @@ export interface Change {
     // (undocumented)
     id: string;
     // (undocumented)
+    notices?: string[];
+    // (undocumented)
     revision: number;
+    // (undocumented)
+    update?: string;
 }
 
 // @public (undocumented)
@@ -212,6 +219,94 @@ export type Diagnostic = {
 // @public
 export const DOC_ATTRIBUTE = "data-agentpages-doc";
 
+// @public
+export type DocContent = {
+    markdown: string;
+} | {
+    text: string;
+};
+
+// @public (undocumented)
+export interface DocEditParams {
+    // (undocumented)
+    opId: string;
+    // (undocumented)
+    ops: DocOp[];
+    // (undocumented)
+    pageId: string;
+}
+
+// @public (undocumented)
+export interface DocEditResult {
+    // (undocumented)
+    notices: string[];
+    revision: number;
+    seq: number;
+    text: string;
+}
+
+// @public (undocumented)
+export type DocOp = {
+    op: "insert";
+    at: DocTarget;
+    side: "before" | "after" | "start" | "end";
+    content: DocContent;
+} | {
+    op: "replace";
+    target: DocTarget;
+    content: DocContent;
+    ifHash?: string | string[];
+    force?: boolean;
+} | {
+    op: "delete";
+    target: DocTarget;
+    ifHash?: string | string[];
+    force?: boolean;
+};
+
+// @public
+export const DocOpsSchema: Schema<DocOp[]>;
+
+// @public (undocumented)
+export interface DocReadParams {
+    // (undocumented)
+    pageId: string;
+    // (undocumented)
+    view: DocView;
+}
+
+// @public (undocumented)
+export interface DocReadResult {
+    revision: number;
+    // (undocumented)
+    text: string;
+}
+
+// @public
+export type DocTarget = {
+    find: string;
+    nth?: number;
+    within?: string;
+} | {
+    blocks: string[];
+} | {
+    root: true;
+};
+
+// @public (undocumented)
+export interface DocTools {
+    // (undocumented)
+    doc_edit: {
+        params: DocEditParams;
+        result: DocEditResult;
+    };
+    // (undocumented)
+    doc_read: {
+        params: DocReadParams;
+        result: DocReadResult;
+    };
+}
+
 // @public (undocumented)
 interface Document_2 {
     // (undocumented)
@@ -228,6 +323,22 @@ interface Document_2 {
     updatedBy: Actor;
 }
 export { Document_2 as Document }
+
+// @public
+export type DocView = {
+    kind: "outline";
+} | {
+    kind: "document";
+} | {
+    kind: "block";
+    id: string;
+} | {
+    kind: "search";
+    text: string;
+};
+
+// @public
+export const DocViewSchema: Schema<DocView>;
 
 // @public
 export type Empty = Record<string, never>;
@@ -249,6 +360,8 @@ export const ERROR_NAMES: readonly ["NotFound", "Conflict", "Unauthenticated", "
 
 // @public (undocumented)
 export interface ErrorData {
+    code?: string;
+    current?: string;
     // (undocumented)
     message: string;
     // (undocumented)
@@ -562,21 +675,6 @@ export interface Implementation {
 }
 
 // @public
-export const indexBetween: (bounds: {
-    after?: string;
-    before?: string;
-}, random: () => number) => string;
-
-// @public
-export const indexesBetween: (bounds: {
-    after?: string | undefined;
-    before?: string | undefined;
-}, input: {
-    count: number;
-    random: () => number;
-}) => string[];
-
-// @public
 export interface InitializeParams {
     // (undocumented)
     appCapabilities: Empty;
@@ -727,6 +825,115 @@ export interface Limits {
 }
 
 // @public (undocumented)
+export const LIVE_SCHEMAS: ExchangeSchemas<LiveCalls>;
+
+// @public
+export interface LiveCalls {
+    // (undocumented)
+    edit: {
+        params: LiveEditParams;
+        result: LiveEditResult;
+    };
+    // (undocumented)
+    read: {
+        params: LiveReadParams;
+        result: LiveReadResult;
+    };
+}
+
+// @public
+export interface LiveChange {
+    notices: string[];
+    update: Uint8Array;
+}
+
+// @public
+export interface LiveDocument {
+    parts: readonly Uint8Array[];
+    session: string;
+}
+
+// @public
+export interface LiveEdited {
+    // (undocumented)
+    answer: unknown;
+    // (undocumented)
+    change: LiveChange | null;
+}
+
+// @public
+export interface LiveEditParams {
+    // (undocumented)
+    collection: string;
+    // (undocumented)
+    edit: unknown;
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    opId: string;
+    // (undocumented)
+    pageId: string;
+}
+
+// @public (undocumented)
+export interface LiveEditResult {
+    // (undocumented)
+    answer: unknown;
+    // (undocumented)
+    commit: Commit;
+}
+
+// @public
+export interface LiveModel {
+    edit(document: LiveDocument, edit: unknown): LiveVerdict<LiveEdited>;
+    merge(document: LiveDocument, update: Uint8Array): LiveVerdict<LiveChange | null>;
+    read(document: LiveDocument, view: unknown): LiveVerdict<unknown>;
+    restore(document: LiveDocument, earlier: readonly Uint8Array[]): LiveChange | null;
+    state(document: LiveDocument): Uint8Array;
+    writers(document: LiveDocument, update: Uint8Array): readonly string[];
+}
+
+// @public
+export interface LiveReadParams {
+    // (undocumented)
+    collection: string;
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    pageId: string;
+    revision?: number;
+    // (undocumented)
+    view: unknown;
+}
+
+// @public (undocumented)
+export interface LiveReadResult {
+    // (undocumented)
+    answer: unknown;
+    revision: number;
+}
+
+// @public
+export interface LiveRefusal {
+    code?: string;
+    current?: string;
+    // (undocumented)
+    error: "NotFound" | "Conflict" | "InvalidParams" | "LimitExceeded";
+    // (undocumented)
+    message: string;
+    opIndex?: number;
+}
+
+// @public (undocumented)
+export type LiveVerdict<T> = {
+    ok: true;
+    value: T;
+} | {
+    ok: false;
+    refusal: LiveRefusal;
+};
+
+// @public (undocumented)
 export interface LogRecord {
     // (undocumented)
     actor: Actor;
@@ -756,6 +963,9 @@ export interface LogRecord {
 
 // @public (undocumented)
 export const LogRecordSchema: Schema<LogRecord>;
+
+// @public
+export const MAIN = "main";
 
 // @public
 export const MAX_ATTEMPTS = 6;
@@ -832,6 +1042,15 @@ export type Named<Data> = (Data & {
     error: Exclude<ErrorName, "RateLimited">;
 });
 
+// @public
+export type NewContent = Extract<PageContent, {
+    kind: "html";
+}> | {
+    kind: "type";
+    typeId: string;
+    typeVersion?: number;
+};
+
 // @public (undocumented)
 export const NOTIFICATION_SCHEMAS: { readonly [N in NotificationName]: {
         readonly params: Schema<Notifications[N]["params"]>;
@@ -863,6 +1082,17 @@ export type Op = {
     collection: string;
     id: string;
     ifRevision?: number;
+} | {
+    op: "merge";
+    collection: string;
+    id: string;
+    update: string;
+} | {
+    op: "restore";
+    collection: string;
+    id: string;
+    revision: number;
+    ifRevision: number;
 };
 
 // @public
@@ -962,7 +1192,7 @@ export interface PagesPublishParams {
     // (undocumented)
     baseVersion: number;
     // (undocumented)
-    content: PageContent;
+    content: NewContent;
     // (undocumented)
     description?: string;
     // (undocumented)
@@ -1117,8 +1347,14 @@ export interface Problem {
     opIndex?: number;
 }
 
+// @public
+export const PROSE = "prose";
+
 // @public (undocumented)
 export const PROTOCOL_VERSION = "0.1";
+
+// @public
+export const QUOTE_PATTERN: RegExp;
 
 // @public
 export const RENDER_DEFAULTS: Required<Omit<RenderInput, "pageId">>;
@@ -1203,6 +1439,18 @@ export const retryWaitMs: (retry: {
     attempt: number;
     retryAfterMs?: number;
 }, random: () => number) => number;
+
+// @public (undocumented)
+export interface Revision {
+    // (undocumented)
+    at: string;
+    // (undocumented)
+    by: Actor;
+    // (undocumented)
+    deleted: boolean;
+    // (undocumented)
+    revision: number;
+}
 
 // @public
 export interface Schema<T> {
@@ -1296,6 +1544,8 @@ export interface StateGetParams {
     // (undocumented)
     id: string;
     // (undocumented)
+    revision?: number;
+    // (undocumented)
     scope: Scope;
 }
 
@@ -1303,6 +1553,30 @@ export interface StateGetParams {
 export interface StateGetResult {
     // (undocumented)
     document: Document_2 | null;
+    // (undocumented)
+    state?: string;
+}
+
+// @public (undocumented)
+export interface StateHistoryParams {
+    // (undocumented)
+    collection: string;
+    // (undocumented)
+    cursor?: string;
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    limit?: number;
+    // (undocumented)
+    scope: Scope;
+}
+
+// @public (undocumented)
+export interface StateHistoryResult {
+    // (undocumented)
+    nextCursor?: string;
+    // (undocumented)
+    revisions: Revision[];
 }
 
 // @public (undocumented)
@@ -1312,9 +1586,13 @@ export interface StateLimits {
     // (undocumented)
     maxDocumentBytes: number;
     // (undocumented)
+    maxLiveBytes: number;
+    // (undocumented)
     maxOpsPerCommit: number;
     // (undocumented)
-    maxTreeDepth: number;
+    maxUpdateBytes: number;
+    // (undocumented)
+    models: string[];
 }
 
 // @public (undocumented)
@@ -1355,6 +1633,11 @@ export interface StateMethods {
     "agentpages/state/get": {
         params: StateGetParams;
         result: StateGetResult;
+    };
+    // (undocumented)
+    "agentpages/state/history": {
+        params: StateHistoryParams;
+        result: StateHistoryResult;
     };
     // (undocumented)
     "agentpages/state/list": {
@@ -1423,6 +1706,7 @@ export interface ToolError {
 
 // @public (undocumented)
 export interface ToolInfo<T extends ToolName> {
+    readonly model?: string;
     // (undocumented)
     readonly mutates: Mutates<Tools[T]["params"]>;
     readonly requires: readonly Feature[];
@@ -1450,7 +1734,7 @@ export type ToolNameOf<M extends string> = M extends `${typeof METHOD_PREFIX}${i
 export const TOOLS: { readonly [T in ToolName]: ToolInfo<T>; };
 
 // @public
-export interface Tools extends ToolsOf<StateMethods>, ToolsOf<FilesMethods>, PagesTools, CommentsTools, RenderTools, TypesTools {}
+export interface Tools extends ToolsOf<StateMethods>, ToolsOf<FilesMethods>, PagesTools, CommentsTools, RenderTools, TypesTools, DocTools {}
 
 // @public
 export type ToolsOf<M> = { [K in keyof M & string as ToolNameOf<K>]: M[K] extends Exchange ? {
@@ -1462,22 +1746,6 @@ export type ToolsOf<M> = { [K in keyof M & string as ToolNameOf<K>]: M[K] extend
 
 // @public (undocumented)
 export const toToolError: (failed: Failure) => ToolError;
-
-// @public (undocumented)
-export const TREE_INDEX_PATTERN: RegExp;
-
-// @public (undocumented)
-export interface TreeNode {
-    // (undocumented)
-    [field: string]: unknown;
-    // (undocumented)
-    index: string;
-    // (undocumented)
-    parent: string | null;
-}
-
-// @public
-export const TreeNodeSchema: Schema<TreeNode>;
 
 // @public (undocumented)
 export interface TypeContent {
@@ -1494,7 +1762,8 @@ export interface TypeInfo {
     // (undocumented)
     collections: Record<string, {
         schema: JsonSchema;
-        tree?: true;
+    } | {
+        live: string;
     }>;
     // (undocumented)
     description: string;

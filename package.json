@@ -46,9 +46,22 @@
     },
     {
       "path": "packages/doc/dist/view.html",
-      "limit": "90 kB",
-      "disablePlugins": ["@size-limit/esbuild"],
+      "limit": "112 kB",
+      "disablePlugins": [
+        "@size-limit/esbuild"
+      ],
       "gzip": true
+    },
+    {
+      "name": "prose: what an editor imports, with Yjs and ProseMirror left out",
+      "path": "packages/prose/dist/index.js",
+      "import": "{ BODY, TEXT, LINK_PATTERN, MAIN, schema }",
+      "ignore": [
+        "prosemirror-model",
+        "prosemirror-transform",
+        "yjs"
+      ],
+      "limit": "1.5 kB"
     },
     {
       "name": "protocol: METHODS and TOOLS only",
@@ -74,6 +87,7 @@
     "@agentpages/doc": "workspace:*",
     "@agentpages/host": "workspace:*",
     "@agentpages/mcp": "workspace:*",
+    "@agentpages/prose": "workspace:*",
     "@agentpages/protocol": "workspace:*",
     "@agentpages/renderer": "workspace:*",
     "@agentpages/server": "workspace:*",
@@ -100,7 +114,6 @@
     "oxc-parser": "^0.160.0",
     "oxlint": "^1.95.0",
     "oxlint-tsgolint": "^7.0.2009",
-    "prosemirror-history": "^1.5.3",
     "prosemirror-model": "^1.25.13",
     "prosemirror-state": "^1.4.4",
     "prosemirror-transform": "^1.12.8",
@@ -108,6 +121,7 @@
     "size-limit": "^14.3.0",
     "tsdown": "^0.23.7",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "yjs": "^13.6.33"
   }
 }

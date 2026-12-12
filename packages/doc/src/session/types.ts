@@ -1,54 +1,37 @@
 import type { State } from "@agentpages/client";
-import type { Cancel, StateLimits, Timers, ViewerAccess } from "@agentpages/protocol";
-import type { EditorState, Plugin, Transaction } from "prosemirror-state";
+import type { Cancel, Timers, ViewerAccess } from "@agentpages/protocol";
+import type * as Y from "yjs";
 
-/** The limits of the host that bound a commit. */
-export interface DocLimits extends StateLimits {
-  maxRequestBytes: number;
-}
-
+/** What a session works with: the state of the page, as a client has it. */
 export interface DocPorts {
   state: State;
-  limits: DocLimits;
   /** What the person may do to the page. */
   access: ViewerAccess;
+  /** The most bytes of an update that the Store takes. */
+  maxUpdateBytes: number;
   timers: Timers;
-  /** An id that no block has. */
-  ids: () => string;
-  /** A number from 0 to 1, 1 excluded. */
-  random: () => number;
-  /** Plugins of the editor, such as its input rules. */
-  plugins: readonly Plugin[];
 }
 
-/**
- * What just became of the person's work: `kept-yours` when someone else wrote or removed a block they had unsaved text
- * in, which the document keeps, and `removed-by-other` when someone else removed the block their cursor was in.
- */
-export type DocNotice = "kept-yours" | "removed-by-other";
-
+/** How a document is. */
 export interface DocStatus {
-  /** Whether the Store has all of the document. */
+  /** Whether everything typed is saved. */
   saved: boolean;
-  /** Whether the document has all that the Store had at the last look. False until it is first read. */
+  /** Whether what others write arrives. */
   current: boolean;
-  /** Whether nothing can be saved, or not any more: the person may not write, or the host took the view down. */
+  /** Whether nothing typed is saved, or not any more: the person may not write, or the host took the view down. */
   readOnly: boolean;
-  /** The ids of the blocks that the Store refuses as they are. They are unsaved, and so is every deletion until they are. */
-  refused: readonly string[];
-  /** Goes away by itself. */
-  notice?: DocNotice;
 }
 
+/** The text of a page as a live Yjs document, which a person edits and which is kept equal to the Store's. */
 export interface DocSession {
-  /** The editor as it is now. Its history is its own: undo with `prosemirror-history`. */
-  editor(): EditorState;
-  /** Makes a person's edit. While the session is read-only, one that changes the document is dropped. */
-  dispatch(transaction: Transaction): void;
-  /** Calls `listen` now and whenever the editor or the status changes. */
-  watch(listen: (editor: EditorState, status: DocStatus) => void): Cancel;
-  /** Sends now what would be sent in a while. A commit under way is waited for, and what is unsaved then follows it. */
+  /**
+   * Calls `listen` now and on every change of the status or of the document. `body` is the text that holds the blocks,
+   * and is null until the document was read. It is another one after a resync to a document that was deleted.
+   */
+  watch(listen: (body: Y.Text | null, status: DocStatus) => void): Cancel;
+  /** Keeps what others write waiting until it is cancelled, while the person composes a character. */
+  hold(): Cancel;
+  /** Saves at once. */
   flush(): void;
-  /** Sends what is unsaved, unless a commit is under way, and stops. */
   close(): void;
 }

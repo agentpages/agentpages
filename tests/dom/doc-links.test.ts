@@ -1,7 +1,7 @@
 import { NodeSelection } from "prosemirror-state";
 import { afterEach, expect, test, vi } from "vitest";
-import { box, type Editor, mounted } from "../support/doc-editor.ts";
-import { failWith, read, saving, typeIn } from "../support/doc-session.ts";
+import { writeIn } from "../support/body.ts";
+import { box, type Editor, mounted, others, refused, reset } from "../support/doc-editor.ts";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -9,21 +9,19 @@ afterEach(() => {
 
 const ADDRESS = "https://example.test/a?b";
 
-const BLOCK = { id: "a", data: { parent: null, index: "a", kind: "paragraph", content: [{ text: "see " }, { text: "this", bold: true, link: ADDRESS }] } };
-
 /** The editor of a paragraph with a link that a person may edit. */
 const editable = (): Editor => {
   const editor = mounted();
-  read(editor, [BLOCK]);
+  reset(editor);
+  others(editor, (body) => { writeIn(body, ["a1", { text: "this", link: ADDRESS }]); });
   return editor;
 };
 
 /** The same, once the person may no longer write. */
 const readOnly = async (): Promise<Editor> => {
   const editor = editable();
-  typeIn(editor, ["a", "!"]);
-  saving(editor);
-  await failWith(editor, "Forbidden");
+  editor.view.dispatch(editor.view.state.tr.insertText("!", 1));
+  await refused(editor, "Forbidden");
   return editor;
 };
 
@@ -37,35 +35,31 @@ const linkIn = (editor: Editor): HTMLAnchorElement => {
 const mouse = (element: Element, [type, held]: [string, MouseEventInit]): boolean =>
   !element.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, ...held }));
 
-const WORD = "strong";
-
-const wordIn = (editor: Editor): Element => linkIn(editor).querySelector(WORD) ?? linkIn(editor);
-
-test.each<[string, MouseEventInit]>([["Meta", { metaKey: true }], ["Ctrl", { ctrlKey: true }]])("a click with %s opens a link of a document that can be edited", (_key, held) => {
+test.each<[string, MouseEventInit]>([["Meta", { metaKey: true }], ["Ctrl", { ctrlKey: true }]])("[EXT-9] a click with %s opens a link of a document that can be edited", (_key, held) => {
   const editor = editable();
 
-  expect(mouse(wordIn(editor), ["click", held])).toBe(true);
+  expect(mouse(linkIn(editor), ["click", held])).toBe(true);
   expect(editor.links).toStrictEqual([ADDRESS]);
 });
 
 test.each<[string, MouseEventInit]>([["click", {}], ["click", { shiftKey: true }], ["click", { altKey: true }], ["mouseover", { metaKey: true }]])(
-  "a %s with %j opens no link of a document that can be edited",
+  "[EXT-9] a %s with %j opens no link of a document that can be edited",
   (type, held) => {
     const editor = editable();
 
-    expect(mouse(wordIn(editor), [type, held])).toBe(false);
+    expect(mouse(linkIn(editor), [type, held])).toBe(false);
     expect(editor.links).toStrictEqual([]);
   },
 );
 
-test("a click opens a link of a document that can only be read", async () => {
+test("[EXT-9] a click opens a link of a document that can only be read", async () => {
   const editor = await readOnly();
 
-  expect(mouse(wordIn(editor), ["click", {}])).toBe(true);
+  expect(mouse(linkIn(editor), ["click", {}])).toBe(true);
   expect(editor.links).toStrictEqual([ADDRESS]);
 });
 
-test("a click beside a link opens nothing", async () => {
+test("[EXT-9] a click beside a link opens nothing", async () => {
   const editor = await readOnly();
 
   expect(mouse(box(editor), ["click", { metaKey: true }])).toBe(false);
@@ -76,32 +70,31 @@ test.each([
   ["MacIntel", "⌘"],
   ["iPad", "⌘"],
   ["Win32", "Ctrl"],
-])("on %s the title of a link has its address, and how to open it: with %s while editing", async (platform, key) => {
+])("[EXT-9] on %s the title of a link has its address, and how to open it: with %s while editing", async (platform, key) => {
   vi.stubGlobal("navigator", { platform });
   const editor = editable();
   const editing = linkIn(editor).title;
-  typeIn(editor, ["a", "!"]);
-  saving(editor);
-  await failWith(editor, "Forbidden");
+  editor.view.dispatch(editor.view.state.tr.insertText("!", 1));
+  await refused(editor, "Forbidden");
 
   expect([editing, linkIn(editor).title]).toStrictEqual([`${ADDRESS}\n${key}-click to open`, `${ADDRESS}\nClick to open`]);
 });
 
-test("a link never takes the place of the document", () => {
+test("[EXT-9] a link never takes the place of the document", () => {
   const { href, target, rel, textContent } = linkIn(editable());
 
   expect({ href, target, rel, textContent }).toStrictEqual({ href: ADDRESS, target: "_blank", rel: "noopener noreferrer", textContent: "this" });
 });
 
-test("a click that opens a link does not select the block, which the next key would replace", () => {
+test("[EXT-9] a click that opens a link does not select the block, which the next key would replace", () => {
   const editor = editable();
   vi.stubGlobal("document", Object.assign(document, { elementFromPoint: () => linkIn(editor) }));
   const held = { metaKey: true, ctrlKey: true };
   const selectsBlock = (element: Element): boolean => {
     mouse(element, ["mousedown", held]);
     mouse(element, ["mouseup", held]);
-    return editor.session.editor().selection instanceof NodeSelection;
+    return editor.view.state.selection instanceof NodeSelection;
   };
 
-  expect([selectsBlock(wordIn(editor)), selectsBlock(box(editor))]).toStrictEqual([false, true]);
+  expect(selectsBlock(linkIn(editor))).toBe(false);
 });

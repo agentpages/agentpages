@@ -1,3 +1,4 @@
+import { LETTERS } from "@agentpages/conformance";
 import { type Answer, METHOD_NOT_FOUND, PROTOCOL_VERSION, TOOL_SCHEMAS } from "@agentpages/protocol";
 import { expect, test } from "vitest";
 import { rowsOfDeleted, savedRows } from "./support/results.ts";
@@ -8,7 +9,7 @@ const { limits } = ADVERTISED;
 const UNKNOWN = { kind: "unknown-method", code: METHOD_NOT_FOUND };
 
 const PAGE_TOOLS = ["pages_publish", "pages_get", "pages_list", "pages_versions", "pages_set_access", "pages_delete"];
-const STATE_TOOLS = ["state_get", "state_list", "state_commit", "state_commits"];
+const STATE_TOOLS = ["state_get", "state_list", "state_commit", "state_commits", "state_history"];
 const FILE_TOOLS = ["files_put", "files_get", "files_list", "files_delete"];
 const COMMENT_TOOLS = ["comments_list", "comments_reply", "comments_resolve"];
 const TYPE_TOOLS = ["types_publish", "types_get", "types_list"];
@@ -82,11 +83,13 @@ test("[TOOLS-3] the Store lists a tool exactly when it advertises the features t
 
 const withRequest = (maxRequestBytes: number, files: object): object => ({ config: { capability: { limits: { ...limits, maxRequestBytes }, ...files } } });
 
-test("[STORE-7] a Store whose maxRequestBytes is below its html or the base64 of its files is refused", () => {
-  const refused = new RangeError("maxRequestBytes must be at least maxHtmlBytes and the base64 length of maxFileBytes.");
+test("[STORE-7] a Store whose maxRequestBytes is below its html or the base64 of its files or updates is refused", () => {
+  const refused = new RangeError("maxRequestBytes must be at least maxHtmlBytes and the base64 length of maxFileBytes and maxUpdateBytes.");
 
   expect(() => world(withRequest(399, {}))).toThrow(refused);
   expect(() => world(withRequest(1367, { files: { maxFileBytes: 1024 } }))).toThrow(refused);
+  expect(() => world(withRequest(1367, { state: { ...ADVERTISED.state, maxUpdateBytes: 1024 } }))).toThrow(refused);
+  expect(world(withRequest(1368, { state: { ...ADVERTISED.state, maxUpdateBytes: 1024 } })).driver.capability.limits.maxRequestBytes).toBe(1368);
   expect(world(withRequest(400, {})).driver.capability.limits.maxRequestBytes).toBe(400);
   expect(world(withRequest(1368, { files: { maxFileBytes: 1024 } })).driver.capability.limits.maxRequestBytes).toBe(1368);
   expect(world(withRequest(400, { files: { maxFileBytes: 299 } })).driver.capability.files).toStrictEqual({ maxFileBytes: 299 });
@@ -96,7 +99,7 @@ test("[REL-30] a repeat with the same params gets its first result before the li
   const roomy = world();
   const requests: [string, unknown][] = [published(0), committed(2, [put("a", { title: "Quarterly plan" })])];
   const first = await inTurn(requests, (request) => call(roomy, request));
-  const capability = { limits: { ...limits, maxHtmlBytes: 5 }, state: { maxDocumentBytes: 5, maxOpsPerCommit: 10, maxTreeDepth: 4, liveChanges: true } };
+  const capability = { limits: { ...limits, maxHtmlBytes: 5 }, state: { maxDocumentBytes: 5, maxOpsPerCommit: 10, liveChanges: true, maxUpdateBytes: 256, maxLiveBytes: 4096, models: [] } };
   const strict = world({ ports: { storage: roomy.storage }, config: { capability } });
   const repeated = await inTurn(requests, (request) => call(strict, request));
   const others = [await call(strict, published(1)), await call(strict, committed(3, [put("b", { title: "Quarterly plan" })]))];
@@ -199,8 +202,8 @@ const second = (typeId: string, tasks: object): [string, unknown] => [
 
 test("[TYPES-12] each type keeps to its own collections", async () => {
   const target = world();
-  await call(target, declared("deck", { schema: {}, tree: true })).then(() => call(target, declared("board", { schema: {} })));
-  const answers = [await call(target, second("deck", { schema: {} })), await call(target, second("deck", { schema: {}, tree: true }))];
+  await call(target, declared("deck", { live: LETTERS })).then(() => call(target, declared("board", { schema: {} })));
+  const answers = [await call(target, second("deck", { schema: {} })), await call(target, second("board", { schema: {} }))];
 
   expect(answers.map((answer) => errorOf(answer))).toStrictEqual(["InvalidParams", undefined]);
 });

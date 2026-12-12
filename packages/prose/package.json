@@ -1,0 +1,42 @@
+{
+  "name": "@agentpages/prose",
+  "version": "0.0.0",
+  "description": "The document model: its schema, Markdown, and how an agent reads and edits it",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/agentpages/agentpages.git",
+    "directory": "packages/prose"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsdown",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@agentpages/protocol": "workspace:^",
+    "@noble/hashes": "^2.5.0",
+    "@types/mdast": "^4.0.4",
+    "diff": "^9.0.0",
+    "mdast-util-directive": "^3.2.1",
+    "mdast-util-from-markdown": "^2.1.0",
+    "mdast-util-gfm": "^3.1.0",
+    "mdast-util-to-markdown": "^2.2.6",
+    "micromark-extension-directive": "^4.0.0",
+    "micromark-extension-gfm": "^3.0.0",
+    "prosemirror-model": "^1.25.13",
+    "prosemirror-transform": "^1.12.8",
+    "yjs": "^13.6.33"
+  }
+}

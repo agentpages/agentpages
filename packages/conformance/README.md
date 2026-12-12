@@ -34,7 +34,9 @@ storeSuite(() => ({ capability, call, host, view, advance }));
 
 The core cases of comments start threads through `host`, as a host does for a viewer, and fill a thread up to `maxThreadEntries`. They need a `maxThreadEntries` of at least 3. The cases of `pages_heads` are core cases too, and a Store with `state` gets one more for `seq` and `viewerSeq`.
 
-The cases of `state` read `maxOpsPerCommit` and `maxTreeDepth` from the capability and reach both exactly. They need a `maxOpsPerCommit` of at least 5 and a `maxTreeDepth` of at least 4, and commit more documents the larger the two are.
+The cases of `state` read `maxOpsPerCommit` from the capability and reach it exactly. They need one of at least 5, and commit more documents the larger it is.
+
+A Store that advertises the model `letters` gets the cases of live documents. Give it `lettersModel` under that name, `LETTERS`: a small model of letters with ids, whose updates can be refused and repaired. The cases reach `maxUpdateBytes` and `maxLiveBytes` exactly, so keep them small.
 
 ## How the suites are written
 
@@ -44,7 +46,7 @@ The suites are mutation tested like any other code, so nothing in them is there 
 - Requests come from the builders in `kit.ts`, and a request that must fail is a valid one with a single field changed.
 - A state or files case is written once against a `Surface`, and runs through the tools of an agent and through the methods of a view. No state case needs `identity`: who a viewer is comes from a commit in their own scope.
 - A core case uses no feature, so it runs against every Store.
-- One case plays random commits and reads against a model of three logs, whose page scope has a tree. Each run starts with a tree, then moves and deletes its documents, puts some under what a delete takes along, and tries cycles. At the end it deletes every root, which must change exactly the documents the Store lists. What a delete takes along is what is left without a parent in the tree after the ops, not what a walk down from the deleted document finds. Its runs come from `rng`, a small seeded generator in `kit.ts`, so they are the same every time. A checksum of them is pinned: a change of the generator fails the case until someone has looked at what the new runs reach.
+- One case plays random commits and reads against a model of three logs. Its runs come from `rng`, a small seeded generator in `kit.ts`, so they are the same every time. A checksum of them is pinned: a change of the generator fails the case until someone has looked at what the new runs reach.
 - A case holds no step that only a broken Store would notice. Such probes, and everything that needs more than a `Driver` (restarts, faults, logs, rate limits), are tests of the implementation and live with it.
 
 ## Make a storage fail

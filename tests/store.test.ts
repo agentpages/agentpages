@@ -52,8 +52,6 @@ const CORE = [
   "[TYPES-7] a typed page renders the html, csp and permissions of its type version",
   "[TYPES-8] pages_publish with a type or a type version that does not exist is not found",
   "[TYPES-10] a page moves to a newer type version only when a version of the page names it",
-  "[TYPES-12] a collection is a tree in every version of a type or in none",
-  "[TYPES-12] a change of what is a tree is malformed, even when the baseVersion is stale",
   "[TYPES-13] a key of exports is an id other than pdf",
   "[TYPES-14] a schema that is not valid JSON Schema 2020-12, or refers to anything outside itself, is malformed",
   "[TYPES-15] a schema larger than maxSchemaBytes, as UTF-8 JSON without whitespace, is beyond the limit",
@@ -124,35 +122,47 @@ const STATE = [
   "[TOOLS-1] each state method is a tool with the same params plus pageId, and the same result",
   "[TOOLS-2] a tool call with viewer scope is forbidden",
   "[COMMON-5] a state request is checked in the order of section 2.1",
-  "[STATE-10] random commits and reads in the page scope, which has a tree, and the scopes of two viewers agree with a model of three logs",
+  "[STATE-10] random commits and reads in the page scope and the scopes of two viewers agree with a model of three logs",
   "[TYPES-9] on a typed page, a put into a collection the type does not declare, or of data that does not match its schema, is malformed",
   "[TYPES-9] the type version that checks a commit is the one the page names when the commit arrives",
   "[TYPES-11] documents already stored are not checked again when a page moves to another type version",
   "[COMMON-5] what the type of a page does not allow is decided after the limits and before a conflict",
   "[TYPES-9] the viewer scope of a typed page holds whatever its viewer puts there",
-  "[TREE-1] the documents with parent null are roots, and a parent is a document of the same collection",
-  "[TREE-2] in a tree, an index that does not match the pattern is malformed",
-  "[TREE-4] a commit that would leave a tree document it puts with a missing parent, or one it places as its own ancestor, is a conflict",
-  "[TREE-4] a put places its document when it creates it or changes its parent: one that keeps its parent is not its own ancestor, and misses a parent the commit deletes",
-  "[TREE-5] deleting a tree document also deletes all its descendants in the same commit, each as a Change",
-  "[TREE-5] a document the commit moves out of a deleted document stays, and one it puts under a deleted document has a missing parent",
-  "[TREE-6] the tree rules are checked once, after all the ops of a commit",
-  "[TREE-7] changes are in op order: a delete is followed by its descendants, depth first, a parent before its children, siblings by id",
-  "[TREE-7] a descendant the commit has its own op on keeps the place of that op",
-  "[TREE-1] the tree rules hold in the page scope: a viewer's own scope holds whatever its viewer puts there",
-  "[COMMON-5] what is no tree node is decided after the limits and before the limits of a tree, and a broken tree after the conditions of the ops",
-  "[TREE-6] the limit on changes is decided before the limit on depth, a condition of an op before a broken tree, and the first op in order decides",
-  "[TREE-8] a commit whose changes, descendants included, number more than maxOpsPerCommit is beyond the limit",
-  "[TREE-9] a commit that would leave a tree document it places with more than maxTreeDepth ancestors is beyond the limit",
-  "[TREE-9] other documents are not checked: the descendants of a moved document can be deeper, and so can a put that keeps its parent",
-  "[TREE-9] a document placed as its own ancestor with more than maxTreeDepth documents between is beyond the limit, and with fewer a conflict",
-  "[TYPES-12] a type version that leaves a tree out does not change it: its documents stay a tree",
   "[STATE-1] [ACCESS-4] reading the page scope needs read access: the owner as a viewer has it, and a link holder with either link setting",
   "[STATE-3] [ACCESS-4] a commit to the page scope needs write access: the owner as a viewer has it, and a link holder with link-write",
   "[ACCESS-6] a signed-in viewer with read access reads and writes their own viewer scope",
   "[REL-29] the opId of a commit belongs to its viewer and its page, and all anonymous viewers of a page are one caller",
   "[REL-30] a repeated commit is recognised only while its page exists and its caller has access",
   "[HOST-7] seq moves with a commit to the page scope, and viewerSeq with a commit to the viewer's own scope, and with no other",
+];
+
+/** What it proves of one that also has the model `letters`. */
+const LIVE = [
+  "[LIVE-2] the data of a live document is empty, and get alone returns its state, also once it is deleted",
+  "[LIVE-3] a merge creates a live document or merges into it, and the order of updates leaves the same state",
+  "[LIVE-4] a put into a live collection, and a merge or a restore into any other, is malformed",
+  "[LIVE-5] an update the model cannot read, or that builds on one the document does not hold, is malformed",
+  "[LIVE-6] a merge that brings nothing new, or a restore of what the document holds, changes nothing",
+  "[LIVE-7] the change of a merge or of the delete of a live document carries its update, and that of a put or another delete carries none",
+  "[LIVE-7] the update of a restore takes a holder of the revision before to the one it makes",
+  "[LIVE-8] what the model repairs is in the update and in the notices of the change",
+  "[LIVE-12] an update of more than maxUpdateBytes is beyond the limit, which is decided before the update is read",
+  "[LIVE-13] a state of more than maxLiveBytes is beyond the limit, after what is wrong with an op and before a conflict",
+  "[REL-2] [REL-3] a merge repeated with its opId is applied once and gets the first commit again, and other ops under it are malformed",
+  "[STATE-9] a commit that is refused makes no revision of a live document",
+  "[TYPES-12] a type version that leaves a live collection out does not change it: its documents stay live",
+  "[LIVE-1] history returns each revision of a live document with who made it and when, and nothing of one that is not live",
+  "[LIVE-9] a restore makes a document what a revision left it, as a new revision, also after a delete",
+  "[LIVE-9] [STATE-17] a restore whose ifRevision no longer holds is a conflict",
+  "[LIVE-10] every revision is kept, newest first, after its commit no longer is, and through a delete",
+  "[LIVE-10] a document of hundreds of revisions can be read at each of them",
+  "[LIVE-11] get with a revision returns a live document as that revision left it",
+  "[LIVE-11] a revision that is not in the history, or that deleted the document, is not found",
+  "[LIVE-11] [COMMON-5] a restore of a revision that is not in the history is decided after the limits and before a conflict",
+  "[LIVE-4] a page of html, and a viewer's own scope, hold nothing live",
+  "[LIVE-1] [ACCESS-4] a link holder who may read a page reads its history, and may not merge",
+  "[LIVE-16] nobody merges under a name that someone else wrote under first, and a merge that is refused takes no name",
+  "[LIVE-15] [TYPES-12] a collection is live under a model the Store has, in every version of its type or in none",
 ];
 
 /** What it proves of a Store that advertises `identity`. */
@@ -219,12 +229,12 @@ interface Kind {
 }
 
 const KINDS: Record<string, Kind> = {
-  "state and identity": { features: { state, identity }, titles: [...CORE, ...STATE, ...IDENTITY, ...IDENTITY_IN_STATE, ...WITHOUT_FILES, ...WITHOUT_RENDER] },
+  "state and identity": { features: { state, identity }, titles: [...CORE, ...STATE, ...LIVE, ...IDENTITY, ...IDENTITY_IN_STATE, ...WITHOUT_FILES, ...WITHOUT_RENDER] },
   "neither state nor identity": { features: {}, titles: [...CORE, ...WITHOUT_STATE, ...WITHOUT_IDENTITY, ...WITHOUT_FILES, ...WITHOUT_RENDER] },
-  "state and no identity": { features: { state }, titles: [...CORE, ...STATE, ...WITHOUT_IDENTITY, ...WITHOUT_FILES, ...WITHOUT_RENDER] },
+  "state and no identity": { features: { state }, titles: [...CORE, ...STATE, ...LIVE, ...WITHOUT_IDENTITY, ...WITHOUT_FILES, ...WITHOUT_RENDER] },
   "identity and no state": { features: { identity }, titles: [...CORE, ...WITHOUT_STATE, ...IDENTITY, ...WITHOUT_FILES, ...WITHOUT_RENDER] },
   "files alone": { features: { files }, titles: [...CORE, ...WITHOUT_STATE, ...WITHOUT_IDENTITY, ...FILES, ...WITHOUT_RENDER] },
-  "state, identity and files": { features: { state, identity, files }, titles: [...CORE, ...STATE, ...IDENTITY, ...IDENTITY_IN_STATE, ...FILES, ...WITHOUT_RENDER] },
+  "state, identity and files": { features: { state, identity, files }, titles: [...CORE, ...STATE, ...LIVE, ...IDENTITY, ...IDENTITY_IN_STATE, ...FILES, ...WITHOUT_RENDER] },
 };
 
 describe.each(Object.entries(KINDS))("a Store over the memory storage, with %s", (_, { features, titles }) => {
@@ -243,6 +253,6 @@ describe("a Store over the SQLite storage, with every feature", () => {
   storeSuite(() => world({ ports: { renderer: rendererOf(PICTURE).renderer, storage: databases.open({ path: databases.path() }) } }).driver);
 
   test("[PKG-9] the suite registered every test of such a Store", ({ task }) => {
-    expect(titlesBeside(task)).toStrictEqual([...CORE, ...STATE, ...IDENTITY, ...IDENTITY_IN_STATE, ...FILES, ...RENDER]);
+    expect(titlesBeside(task)).toStrictEqual([...CORE, ...STATE, ...LIVE, ...IDENTITY, ...IDENTITY_IN_STATE, ...FILES, ...RENDER]);
   });
 });

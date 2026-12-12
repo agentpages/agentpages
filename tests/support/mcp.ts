@@ -13,6 +13,8 @@ const storeOf = (target: World): Store => ({
   call: target.call,
   host: target.host,
   view: target.view,
+  edit: target.edit,
+  read: target.read,
   sweep: target.sweep,
 });
 

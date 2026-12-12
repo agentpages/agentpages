@@ -33,7 +33,7 @@ Because the Store is the single owner of data, a write through a view is visible
 
 ### 2.1 Common rules
 
-- Ids (`collection`, document `id`, a tree node's `parent`, file `id`, `typeId`, an export `format`, `requestId`, and every id the Store chooses) match `^[A-Za-z0-9_-]{1,128}$`. `[COMMON-1]`
+- Ids (`collection`, document `id`, file `id`, `typeId`, an export `format`, `requestId`, and every id the Store chooses) match `^[A-Za-z0-9_-]{1,128}$`. `[COMMON-1]`
 - A `pageId` and an `opId` are UUIDs chosen by the caller, written in lowercase as `8-4-4-4-12` hexadecimal digits. `[COMMON-2]`
 - Timestamps are real UTC dates and times, written as `YYYY-MM-DDTHH:mm:ss.sssZ`. `[COMMON-3]`
 - Every `limit` is 1 to 100 and defaults to 100. A method that takes `cursor?` returns `nextCursor` exactly when more items exist. A `cursor` is opaque: the caller sends back a `nextCursor` unchanged, with the same other parameters. A cursor is printable ASCII. `[COMMON-4]`
@@ -62,7 +62,7 @@ The extension is `io.github.agentpages/agentpages`, following the MCP extension 
       "maxThreadEntries": 100,
       "maxRequestBytes": 16777216
     },
-    "state": { "maxDocumentBytes": 262144, "maxOpsPerCommit": 100, "maxTreeDepth": 64, "liveChanges": true },
+    "state": { "maxDocumentBytes": 262144, "maxUpdateBytes": 262144, "maxLiveBytes": 33554432, "maxOpsPerCommit": 100, "liveChanges": true, "models": ["prose"] },
     "identity": {},
     "files": { "maxFileBytes": 10485760 },
     "render": { "maxWidth": 1568, "maxHeight": 1568, "settleTimeoutMs": 10000 }
@@ -109,13 +109,17 @@ interface Document {
 
 type Op =
   | { op: "put"; collection: string; id: string; data: Record<string, unknown>; ifRevision?: number }
-  | { op: "delete"; collection: string; id: string; ifRevision?: number };
+  | { op: "delete"; collection: string; id: string; ifRevision?: number }
+  | { op: "merge"; collection: string; id: string; update: string }
+  | { op: "restore"; collection: string; id: string; revision: number; ifRevision: number };
 
 interface Change {
   collection: string;
   id: string;
   revision: number;
   document: Document | null;
+  update?: string;
+  notices?: string[];
 }
 
 interface Commit {
@@ -130,14 +134,22 @@ interface Committed {
   scope: Scope;
   commit: Commit;
 }
+
+interface Revision {
+  revision: number;
+  at: string;
+  by: Actor;
+  deleted: boolean;
+}
 ```
 
 | Id | Method | Params | Result |
 |---|---|---|---|
-| `[STATE-1]` | `agentpages/state/get` | `{ scope, collection, id }` | `{ document: Document \| null }` |
+| `[STATE-1]` | `agentpages/state/get` | `{ scope, collection, id, revision? }` | `{ document: Document \| null, state?: string }` |
 | `[STATE-2]` | `agentpages/state/list` | `{ scope, collection, cursor?, limit? }` | `{ documents: Document[], seq: number, nextCursor?: string }` |
 | `[STATE-3]` | `agentpages/state/commit` | `{ scope, opId, ops: Op[] }` | `{ commit: Commit }` |
 | `[STATE-4]` | `agentpages/state/commits` | `{ scope, since, limit? }` | `{ commits: Commit[], seq: number }` |
+| `[LIVE-1]` | `agentpages/state/history` | `{ scope, collection, id, cursor?, limit? }` | `{ revisions: Revision[], nextCursor?: string }` |
 
 **Scopes**
 
@@ -178,29 +190,24 @@ If `liveChanges` is `true`, the host sends each `page` scope commit to every ope
 
 Delivery is best effort: a commit can arrive more than once, out of order, or not at all. A view MUST apply commits in `seq` order, ignore a `seq` it has already applied, and fetch any gap with `commits`. `[STATE-22]`
 
-### 4.2 Trees
+### 4.2 Live documents
 
-A type can declare a collection to be a tree (section 6). The rules below apply to that collection in the `page` scope. Tree documents carry their position in `data`:
+A type can declare a collection live, under a model (section 6). The rules below apply to that collection in the `page` scope. A live document holds a state instead of JSON: clients send updates, and the updates of several people merge. The model says what the bytes of a state and of an update mean.
 
-```ts
-interface TreeNode {
-  parent: string | null;
-  index: string;
-  [field: string]: unknown;
-}
-```
-
-- Exactly the documents with `parent: null` are roots. `parent` names a document of the same collection. `[TREE-1]`
-- `index` matches `^[0-9A-Za-z]*[1-9A-Za-z]$`. Any other value returns `InvalidParams`. `[TREE-2]`
-- Siblings are ordered by `index`, ascending by code point, then by `id`. `[TREE-3]`
-- A put places a tree document when it creates it or changes its `parent`. A commit that would leave a tree document it puts with a missing parent, or one it places as its own ancestor, returns `Conflict`. `[TREE-4]`
-- Deleting a tree document also deletes all its descendants in the same commit. Each is a `Change`. Descendants are those in the state after all the ops, so a document the commit moves out of a deleted document stays, and one it puts under a deleted document has a missing parent. `[TREE-5]`
-- `changes` are in op order. A delete is followed by its descendants, depth first, a parent before its children, siblings by `id`. A descendant the commit has its own op on keeps the place of that op. `[TREE-7]`
-- A commit whose changes, descendants included, number more than `maxOpsPerCommit` returns `LimitExceeded`. `[TREE-8]`
-- A commit that would leave a tree document it places with more than `maxTreeDepth` ancestors returns `LimitExceeded`. Other documents are not checked, so the descendants of a moved document can be deeper. `[TREE-9]`
-- Tree rules are checked once, after all the ops of a commit, and only for the documents that commit changes. The limit on changes is decided before the limit on depth. An `ifRevision` `Conflict` is decided before a tree one. Within a rule, the first op in order decides. `[TREE-6]`
-
-A client moves a node by putting it with a new `parent` or `index`. To insert between two siblings, it picks an `index` that sorts between theirs; because no `index` ends in `0`, one always exists. A client SHOULD end a new `index` with a few random characters so that two clients inserting at the same place do not pick the same one. If two siblings do share an `index`, a client inserting between them gives one of them a new `index` in the same commit.
+- The `data` of a live document is `{}`. `get` returns its state as `state`, and no other method returns it. `get` of a deleted document returns `document: null` and its `state`. `update` and `state` are base64. `[LIVE-2]`
+- A `merge` merges `update` into the document, which it creates if there is none. Updates that merge in another order leave the same state. `[LIVE-3]`
+- A `put` into a live collection, and a `merge` or a `restore` into any other, returns `InvalidParams`. `[LIVE-4]`
+- A `merge` whose `update` the model cannot read, or that builds on an update the document does not hold, returns `InvalidParams`. `[LIVE-5]`
+- A `merge` that brings nothing new, or a `restore` of what the document already holds, changes nothing and produces no `Change`. `[LIVE-6]`
+- The `Change` of a `merge`, a `restore`, or a `delete` of a live document carries an `update`, and no other does. Whoever holds the document as the revision before left it merges `update` to hold it as this one leaves it. `[LIVE-7]`
+- A model may repair what a change would leave, in the same commit. The `update` then includes the repair, and `notices` says in words what was repaired. Without a repair there are no `notices`. `[LIVE-8]`
+- A `restore` makes the document what `revision` left it, as a new revision. It brings a deleted document back. A delete and a restore are edits of the one state. What neither had seen stays. `[LIVE-9]`
+- Every revision is kept for as long as the page: after its commit is no longer kept, and after its document is deleted. `history` returns them newest first. `deleted` says that the revision deleted the document. `[LIVE-10]`
+- `get` with a `revision` returns the document as that revision left it. A `revision` that is not in the history, or that deleted the document, returns `NotFound` from `get` and from `restore`, which decides it where it decides an `InvalidParams` of section 2.1 that depends on what the Store holds. A document that is not live has no history. `[LIVE-11]`
+- An `update` of more than `maxUpdateBytes` bytes returns `LimitExceeded`. A view that has more to save saves it in several updates, oldest first. `[LIVE-12]`
+- A commit that would leave a state of more than `maxLiveBytes` bytes returns `LimitExceeded`. A Store may take the bytes it keeps of a document since its last state for the size of the state. It measures the state before it refuses. `[LIVE-13]`
+- A view that follows a live document lists its collection and then gets the document, and starts from the `seq` of that list (REL-14). It ignores every `Change` up to the revision it got and merges the `update` of each later one. `[LIVE-14]`
+- A model may say under which names an update writes. A `merge` that brings something new under a name that another caller wrote under first in that document returns `InvalidParams` with the `code` `writer_taken`, and so nobody writes as someone else. A caller is who an `opId` belongs to (REL-29). `[LIVE-16]`
 
 ### 4.3 Identity
 
@@ -278,6 +285,8 @@ interface ErrorData {
   retryable: boolean;
   retryAfterMs?: number;
   opIndex?: number;
+  code?: string;
+  current?: string;
 }
 ```
 
@@ -296,6 +305,7 @@ interface ErrorData {
 
 - `retryable` MUST equal the table. `[ERR-2]`
 - `message` says what was wrong in words a developer or an agent can act on. `opIndex` is the position of the failing op in a commit. `[ERR-3]`
+- `code` names the rule a request broke, where a section of this spec names its rules, and `current` is what is there now, where that helps to decide again. `[ERR-4]`
 
 ## 5. Store
 
@@ -307,7 +317,7 @@ The Store is an MCP server. MCP is the only agent interface.
 - Store tools declare no `outputSchema`. `[STORE-4]`
 - Every tool that changes anything takes an `opId`. `[STORE-5]`
 - A transport refuses a request body larger than `maxRequestBytes` with HTTP 413, before the Store and outside the order of section 2.1. `[STORE-6]`
-- `maxRequestBytes` is at least `maxHtmlBytes`, and at least the base64 length of a file of `maxFileBytes` bytes. `[STORE-7]`
+- `maxRequestBytes` is at least `maxHtmlBytes`, and at least the base64 length of a file of `maxFileBytes` bytes and of an update of `maxUpdateBytes` bytes. `[STORE-7]`
 
 ### 5.1 Access
 
@@ -344,13 +354,17 @@ interface PageInfo {
 type PageContent =
   | { kind: "html"; html: string; csp?: McpUiCsp; permissions?: McpUiPermissions }
   | { kind: "type"; typeId: string; typeVersion: number };
+
+type NewContent =
+  | { kind: "html"; html: string; csp?: McpUiCsp; permissions?: McpUiPermissions }
+  | { kind: "type"; typeId: string; typeVersion?: number };
 ```
 
 `html` is a complete HTML document. `csp` and `permissions` are the MCP Apps `_meta.ui.csp` and `_meta.ui.permissions` objects. The protocol carries them, and the `JsonSchema` of a type, as JSON objects it does not interpret.
 
 | Id | Tool | Input | Output |
 |---|---|---|---|
-| `[PAGES-1]` | `pages_publish` | `{ opId, pageId, baseVersion, title, description?, content: PageContent }` | `PageInfo` |
+| `[PAGES-1]` | `pages_publish` | `{ opId, pageId, baseVersion, title, description?, content: NewContent }` | `PageInfo` |
 | `[PAGES-2]` | `pages_get` | `{ pageId, version? }` | `PageInfo & { content: PageContent }` |
 | `[PAGES-3]` | `pages_list` | `{ cursor?, limit? }` | `{ pages: PageInfo[], nextCursor?: string }` |
 | `[PAGES-4]` | `pages_versions` | `{ pageId, cursor?, limit? }` | `{ versions: { version: number, createdAt: string }[], nextCursor?: string }` |
@@ -365,6 +379,7 @@ type PageContent =
 - `csp` and `permissions` belong to a version: a version published without them has none. `[PAGES-9]`
 - A new page is `private`. `[PAGES-10]`
 - A page keeps its `kind`, and its `typeId` if it has one, in every version. `pages_publish` that changes either returns `InvalidParams`. `[PAGES-21]`
+- `pages_publish` without a `typeVersion` takes the current version of the type. `[PAGES-22]`
 - `pages_get` without `version` returns the current version. With a `version` the page does not have, it returns `NotFound`, as `types_get` does for a type. `[PAGES-11]`
 - `pages_list` returns the caller's pages, most recently updated first. `[PAGES-12]`
 - A page's `updatedAt` changes when a version is published or its `access` changes to a different value, and at no other time. `[PAGES-20]`
@@ -377,7 +392,7 @@ A host treats a version's `csp` and `permissions` as MCP Apps specifies. A host 
 
 ### 5.3 State and files
 
-- The Store exposes each method of sections 4.1 and 4.4 as a tool with the same params plus `pageId`, and the same result and errors. The tool name drops `agentpages/`, then replaces `/` with `_`: `state_get`, `state_list`, `state_commit`, `state_commits`, `files_put`, `files_get`, `files_list`, `files_delete`. `[TOOLS-1]`
+- The Store exposes each method of sections 4.1 and 4.4 as a tool with the same params plus `pageId`, and the same result and errors. The tool name drops `agentpages/`, then replaces `/` with `_`: `state_get`, `state_list`, `state_commit`, `state_commits`, `state_history`, `files_put`, `files_get`, `files_list`, `files_delete`. `[TOOLS-1]`
 - Agents use `page` scope only. A tool call with `viewer` scope returns `Forbidden`. `[TOOLS-2]`
 - A Store lists the state tools exactly when it advertises `state`, and the files tools exactly when it advertises `files`. `[TOOLS-3]`
 
@@ -523,6 +538,61 @@ interface Heads {
 - A Store answers `pages_heads` without waiting for a change to the page that is in progress. `[HOST-9]`
 - After a `pages_heads` that gets no answer or a retryable error, a host waits before the next as a view does before a retry (REL-12), with a random time of at most `syncIntervalMs`, and never less than after an answer. While its requests get no answer it tells the viewer that it is reconnecting. `[HOST-10]`
 
+### 5.7 Documents
+
+A document is a page of a type whose collection `body` is live under the model `prose` (section 6.1). Its text is the document `main` of that collection. An agent reads and edits the text as Markdown.
+
+```ts
+type DocTarget =
+  | { find: string; nth?: number; within?: string }
+  | { blocks: string[] }
+  | { root: true };
+
+type DocContent =
+  | { markdown: string }
+  | { text: string };
+
+type DocOp =
+  | { op: "insert"; at: DocTarget; side: "before" | "after" | "start" | "end"; content: DocContent }
+  | { op: "replace"; target: DocTarget; content: DocContent; ifHash?: string | string[]; force?: boolean }
+  | { op: "delete"; target: DocTarget; ifHash?: string | string[]; force?: boolean };
+
+type DocView =
+  | { kind: "outline" }
+  | { kind: "document" }
+  | { kind: "block"; id: string }
+  | { kind: "search"; text: string };
+```
+
+| Id | Tool | Input | Output |
+|---|---|---|---|
+| `[PROSE-1]` | `doc_edit` | `{ opId, pageId, ops: DocOp[] }` | `{ seq: number, revision: number, text: string, notices: string[] }` |
+| `[PROSE-2]` | `doc_read` | `{ pageId, view: DocView }` | `{ revision: number, text: string }` |
+
+- A Store lists both tools exactly when `state.models` has `prose`. `[PROSE-3]`
+- On a page that is no document they return `InvalidParams`, which says what to call instead. A document nobody has written yet is empty. `[PROSE-4]`
+- An edit is one commit of all its ops or none. Every target is the one in the document as it was before the first op. `[PROSE-5]`
+- `find` is words of one block, and the `text` of a search some words: each has a letter that is not a space. `nth`, from 1, says which when they are there more than once, and `within` names a block to look in. `blocks` is ids of blocks, and `root` is the whole document. `[PROSE-6]`
+- The `text` of an edit has a line for each block that it made or changed, `@<id> <hash> <start>`, and `@gone <id>` for each it removed. A line `@<id> <hash>` comes before each block that is read. `[PROSE-7]`
+- Markdown is CommonMark with tasks and strikethrough. What a document does not hold, such as a table or a picture, becomes plain text, and a notice names it. `[PROSE-16]`
+- An insert goes `before` or `after` what its target names, or to the `start` or `end` inside it: the end of a heading is the end of its section, and that of an item or a quote the end of what it holds. `[PROSE-17]`
+- `text` goes in line, and in place of words changes only the letters that differ. `markdown` beside words goes before or after their block. A block that takes the place of another has its `id`. `[PROSE-18]`
+- `notices` says in words what an edit did that the agent may not expect, such as dropping a style. `[PROSE-8]`
+- An op that replaces or deletes whole blocks, or deletes all the words of a block and so the block, takes the hash of each as `ifHash`, or `force: true`, unless the block is empty or pending. `[PROSE-9]`
+- In `ops` and in `view`, a field or a value that is not of these types returns `InvalidParams` that names it and those there are. VER-1 is of every other field. `[PROSE-10]`
+- An op that cannot be made is refused with one of these as its `code`. `[PROSE-11]`
+
+| Code | Error | Meaning |
+|---|---|---|
+| `find_none` | `Conflict` | The words are not there. |
+| `find_repeats` | `InvalidParams` | The words are there more than once. |
+| `block_gone` | `Conflict` | No block has the id. |
+| `guard_missing` | `InvalidParams` | The op needs an `ifHash`. |
+| `guard_mismatch` | `Conflict` | A hash does not match the block as it is now. |
+| `not_inline` | `InvalidParams` | Blocks cannot take the place of some words of one. |
+| `blocks_apart` | `InvalidParams` | The blocks do not follow each other. |
+| `overlap` | `InvalidParams` | Two ops change the same words or blocks. |
+
 ## 6. Types
 
 A type is an editor that many pages share. Its page is ordinary HTML that reads and writes state through section 4. Its schemas say what that state may contain, so a person using the editor and an agent using Store tools work on the same validated data.
@@ -534,7 +604,7 @@ interface TypeInfo {
   title: string;
   description: string;
   instructions: string;
-  collections: Record<string, { schema: JsonSchema; tree?: true }>;
+  collections: Record<string, { schema: JsonSchema } | { live: string }>;
   exports: Record<string, { title: string; mimeType: string; extension: string }>;
   updatedAt: string;
 }
@@ -546,7 +616,7 @@ interface TypeContent {
 }
 ```
 
-`instructions` tells an agent how to fill a page of this type. `schema` is a JSON Schema (2020-12) for the `data` of documents in that collection. `tree` makes the collection a tree (section 4.2). `exports` lists the file formats the type's page can produce, such as a deck as `pptx`.
+`instructions` tells an agent how to fill a page of this type. `schema` is a JSON Schema (2020-12) for the `data` of documents in that collection. `live` makes it live under the model it names (section 4.2), which says what its documents hold in place of a schema. `exports` lists the file formats the type's page can produce, such as a deck as `pptx`.
 
 | Id | Tool | Input | Output |
 |---|---|---|---|
@@ -559,13 +629,32 @@ interface TypeContent {
 - `types_list` orders by `typeId`, ascending by code point. `[TYPES-6]`
 - A page whose content has `kind: "type"` renders that type version's `html`, `csp` and `permissions`. `[TYPES-7]`
 - `pages_publish` with a type or type version that does not exist returns `NotFound`. `[TYPES-8]`
-- In the `page` scope of a typed page, a commit that puts a document into a collection the type does not declare, or whose `data` does not match that collection's `schema`, returns `InvalidParams`. The type version is the one the page names when the commit arrives. `[TYPES-9]`
+- In the `page` scope of a typed page, a commit that puts or merges a document into a collection the type does not declare, or whose `data` does not match that collection's `schema`, returns `InvalidParams`. The type version is the one the page names when the commit arrives. `[TYPES-9]`
 - A page moves to a newer type version only by publishing a new page version that names it. `[TYPES-10]`
 - Documents already stored are not checked again when a page moves to another type version. `[TYPES-11]`
-- A collection is a tree in every version of a type or in none. `types_publish` that changes this returns `InvalidParams`. A version that leaves the collection out does not change it: its documents stay a tree. `[TYPES-12]`
+- A collection is live under one model in every version of a type or in none. `types_publish` that changes this returns `InvalidParams`. A version that leaves the collection out does not change it: its documents stay live. `[TYPES-12]`
+- `state.models` names the models a Store has. A `live` that is none of them returns `InvalidParams`. `[LIVE-15]`
 - A key of `exports` is an id, as in section 2.1, other than `pdf`. Any other key returns `InvalidParams`. `[TYPES-13]`
 - A `schema` that is not valid JSON Schema 2020-12, or that refers to anything outside itself, returns `InvalidParams`. `[TYPES-14]`
 - A `schema` larger than `maxSchemaBytes`, as UTF-8 JSON without whitespace, returns `LimitExceeded`. `[TYPES-15]`
+
+### 6.1 The prose model
+
+`prose` is the model of text. A state and an update are those of [Yjs](https://docs.yjs.dev) 13, in version 1 of its update format. The Yjs document has two roots: a `Text` named `prose`, and a `Map` named `again`.
+
+- The text holds letters, whose attributes are the marks `bold`, `italic`, `strike`, `code` and `link`, the last with an `href`, and markers. A marker is an embedded `Map`: `type` names a block of the table below, and its other entries are the attributes of that block. It ends the block, which holds the letters since the marker before. A `merge` that would leave anything else, anywhere, or an item of the text that Yjs could place elsewhere on another replica, returns `InvalidParams`: one that does not stand after the item it names on its left and before the one it names on its right, or that has between them letters or markers of another client that its writer had, as those items or the items they name show. What its writer wrote itself, as Yjs's undo writes it, stands where Yjs puts it. `[PROSE-12]`
+- `again` says which letters are written again of which. An entry `by.copy`: `length.client.clock`, of strings of decimal numbers without leading zeros, says that the letters of the client `by` from the clock `copy` on, `length` of them, are those of `client` from `clock` on. A `merge` returns `InvalidParams` when its update changes or deletes an entry, or brings one that is not of this form, whose `by` is not the client that writes it, whose `length` is 0, that says letters are themselves, or that names clocks the document does not have once the update is merged. `[PROSE-26]`
+- A Yjs client of 2^32 or more is a Store's: Yjs gives an editor a smaller one. A `merge` whose update holds a struct of such a client that the document does not hold, or a clock or a delete beyond 2^32, which no editor reaches, returns `InvalidParams`. The names an update writes under (LIVE-16) are the Yjs clients of its structs. A `merge` whose update has other letters than the document at a client and clock returns `InvalidParams` with the `code` `writer_taken`: no letter is taken for one that is saved. `[PROSE-20]`
+- Letters that no marker of a `textblock` ends, at the end or before a `divider` or a `pending`, are a paragraph. The Store gives them a marker, with a notice. `[PROSE-13]`
+- An editor splits a block by inserting a marker, which ends the first half and takes its id, and joins two by deleting the marker of the first; the marker that stays takes its id. It never writes again a letter the document holds, but where Yjs's undo and redo, or a restore, write new letters for those they bring back: their writer says in `again` which letters those are, or, for letters that are written again themselves, what `again` says of them. Letters are the same letter when `again`, read once, gives them one client and clock, and they read the same. Of those the Store leaves the first in the text and deletes the others. Letters typed at the end of a block stand before its marker, and a block added after it stands after the marker, so neither moves into the other. `[PROSE-19]`
+- Every block has an `id` that no other block of the document has. The Store gives one to a block that has none, or one that an earlier block has. `[PROSE-14]`
+- An edit, or a `restore`, leaves every block and every letter that stays what it was to Yjs, so that it merges with what others write meanwhile. `[PROSE-15]`
+
+| Element | Attributes beside `id` and `depth`, a whole number from 0 to 23 |
+|---|---|
+| `textblock` | `kind` (`paragraph`, `heading`, `bullet`, `ordered`, `check`, `quote` or `code`), `level`, `checked`, `start`, `language` |
+| `divider` | none |
+| `pending` | `intent`, what is to be written there |
 
 ## 7. Reliability
 
@@ -602,7 +691,7 @@ These rules bind a view. An agent's tool descriptions tell it to repeat a failed
 
 - A view that lists documents and then follows commits starts from the smallest `seq` any of its `list` responses returned. `[REL-14]`
 - A view that follows commits calls `commits` at least once every `syncIntervalMs`, and after any interruption before it shows state as current. `[REL-15]`
-- On `ResyncRequired`, a view discards its copy and lists again. `[REL-16]`
+- On `ResyncRequired`, a view discards its copy and lists again. Its copy of a live document becomes the state it then gets, with the updates it has not saved. `[REL-16]`
 - A host passes a new page version or a deleted page to its open views by reloading or closing them. A view never carries a `seq` from one page to another. `[REL-17]`
 
 ### 7.5 Unsent commits
@@ -673,11 +762,11 @@ A receiver MUST ignore fields it does not know. Such fields are not part of the 
 2. **Host to Store interface.** In 0.1 a host and its Store are one deployment. A wire interface that lets a host from one vendor use a Store from another is not specified.
 3. **Inline rendering in third-party hosts.** MCP Apps has no mechanism for a tool result to select a per-page `ui://` resource.
 4. **Comment delivery.** Agents poll `comments_list`. Push delivery depends on the harness and is not specified.
-5. **Text edited by two people at once.** A commit replaces whole documents, so two people typing in the same paragraph conflict. Merging inside a document is not specified.
+5. **Models.** What a live document holds is the business of its model. `prose` is the only one specified.
 6. **Large files.** A file travels in one request. Resumable upload is not specified.
 7. **Looking before publishing.** An agent must publish a version before it can render it, so viewers can briefly see a broken one. Rendering unpublished content is not specified.
 8. **Deleted documents.** A revision counter outlives its document, so a Store keeps a small record of every document ever deleted.
-9. **History of typed pages.** The commit log records every change, but restoring a typed page to an earlier point is not specified.
+9. **History of typed pages.** A live document can be restored. Restoring a whole page to an earlier point is not specified.
 10. **Quotas.** 0.1 sets no limit on how many files, documents or threads a page holds. A Store's rate limit (section 7.6) is the only control.
 11. **Large tool results.** `types_get` returns the editor's HTML twice (STORE-2). Letting a caller leave `content` out is not specified.
 12. **Export by an agent.** An agent cannot save what a page looks like as a file, such as a PDF. The format `pdf` is reserved for it (TYPES-13).

@@ -1,4 +1,4 @@
-import type { JsonObject } from "@agentpages/protocol";
+import { type JsonObject, toBase64 } from "@agentpages/protocol";
 
 export type Bytes = Uint8Array<ArrayBuffer>;
 
@@ -16,7 +16,7 @@ export const sha256 = async (bytes: Bytes): Promise<Bytes> => new Uint8Array(awa
 
 /** `bytes` in base64 with the alphabet that is safe in a URL, without padding: an id of section 2.1 of the spec. */
 export const base64url = (bytes: Bytes): string =>
-  btoa(String.fromCodePoint(...bytes))
+  toBase64(bytes)
     .replaceAll("+", "-")
     .replaceAll("/", "_")
     .replaceAll("=", "");

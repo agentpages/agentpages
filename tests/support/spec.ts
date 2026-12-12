@@ -100,8 +100,11 @@ const TYPES: Record<string, string> = { string: "string", number: "number", bool
 const typeOfField = ([key, value]: [string, unknown], optional: RegExp): string =>
   `${key}${optional.test(key) ? "?" : ""}: ${typeOfExample(value, /^$/u)}`;
 
+const arrayOf = (items: unknown[]): string => `${items.map((item) => typeOfExample(item))[0] ?? "never"}[]`;
+
 /** The type of a JSON example. Section 3: every feature of a capability may be absent. */
 export function typeOfExample(value: unknown, optional = /^(?:state|identity|files|render)$/u): string {
+  if (Array.isArray(value)) return arrayOf(value);
   return isObject(value)
     ? `{ ${Object.entries(value)
         .map((field) => typeOfField(field, optional))

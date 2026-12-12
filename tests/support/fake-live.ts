@@ -1,0 +1,61 @@
+import type { LiveHandle, LiveFollower, CallResult, State } from "@agentpages/client";
+import type { Commit } from "@agentpages/protocol";
+
+/** What the editor asked the Store to merge, and how the Store answered. */
+export interface Sent {
+  update: Uint8Array;
+  answer: (outcome: CallResult<Commit>) => Promise<void>;
+}
+
+/** A live document whose Store is the test. */
+export interface FakeLive {
+  state: State;
+  sent: Sent[];
+  followers: LiveFollower[];
+  /** How many of them were stopped. */
+  stopped: () => number;
+}
+
+const refuse = (): Promise<never> => Promise.reject(new Error("An editor reads no history."));
+
+const refusing = (): never => {
+  throw new Error("An editor only uses its live document.");
+};
+
+const stateWith = (live: LiveHandle): State => ({ get: refusing, list: refusing, commit: refusing, watchUnsent: refusing, follow: refusing, live: () => live });
+
+export const fakeLive = (): FakeLive => {
+  const [sent, followers]: [Sent[], LiveFollower[]] = [[], []];
+  let stopped = 0;
+  const live: LiveHandle = {
+    follow: (to) => {
+      followers.push(to);
+      return () => {
+        stopped += 1;
+      };
+    },
+    merge: (update) =>
+      new Promise((resolve) => {
+        sent.push({
+          update,
+          answer: async (outcome) => {
+            resolve(outcome);
+            await Promise.resolve();
+            await Promise.resolve();
+          },
+        });
+      }),
+    history: refuse,
+    at: refuse,
+  };
+  return { state: stateWith(live), sent, followers, stopped: () => stopped };
+};
+
+/** The outcome of a save that the Store took. */
+export const accepted: CallResult<Commit> = { ok: true, value: { seq: 1, at: "2026-01-01T00:00:00Z", by: { kind: "agent" }, opId: "op", changes: [] } };
+
+/** The outcome of a save that the Store refused. */
+export const refusedWith = (error: "InvalidParams" | "LimitExceeded" | "Forbidden"): CallResult<never> => ({
+  ok: false,
+  fault: { kind: "failure", failure: { error, message: "", requestId: "", retryable: false } },
+});

@@ -1,4 +1,4 @@
-import { type Client, indexBetween } from "@agentpages/client";
+import type { Client } from "@agentpages/client";
 import { type HostCapability, METHOD_NOT_FOUND, PING, UI_INITIALIZE, UI_INITIALIZED, UI_OPEN_LINK, UI_TEARDOWN } from "@agentpages/protocol";
 import { expect, test } from "vitest";
 import { admit, AT_REST, CAPABILITY, connected, failed, FEATURES, initialized, later, CLOSED, opening, type Opening, restAfterEnd, TIMEOUT_MS } from "./support/client.ts";
@@ -133,8 +133,4 @@ test("[EXT-8] a view torn down before its handshake ends answers {}, connect rej
   expect(answer).toStrictEqual({ jsonrpc: "2.0", id: "host-1", result: {} });
   expect(await outcome).toStrictEqual(new Error("The host tore the view down before it was connected."));
   expect(await restAfterEnd(made)).toStrictEqual(AT_REST);
-});
-
-test("[TREE-3] the client hands out indexBetween of the protocol", () => {
-  expect(indexBetween({ after: "a", before: "c" }, () => 0).startsWith("b")).toBe(true);
 });

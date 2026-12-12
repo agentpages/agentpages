@@ -1,8 +1,7 @@
 import { RENDER_DEFAULTS, type RenderInput, type RenderResult, type RenderTools, TOOL_SCHEMAS, viewportProblem } from "@agentpages/protocol";
-import { NEED } from "../access/permits.js";
 import type { Agent } from "../access/principal.js";
 import type { Page } from "../pages/records.js";
-import { existingPage } from "../pages/target.js";
+import { readablePage } from "../pages/target.js";
 import { type Handler, ok, type Outcome, type Refusal, refuse, slowQuery } from "../pipeline/index.js";
 import type { Rendered, Renderer, RenderJob } from "../ports/renderer.js";
 import { pageScope } from "../state/keys.js";
@@ -39,7 +38,7 @@ const jobOf = (found: Outcome<Beginning>): RenderJob => {
 
 const pagesRender = (renderer: Renderer): Handler<RenderInput, RenderResult, Agent> =>
   slowQuery<RenderInput, Page, Beginning, RenderResult, Agent>(TOOL_SCHEMAS.pages_render, {
-    target: existingPage(NEED.read),
+    target: readablePage(),
     limits: ({ viewport = RENDER_DEFAULTS.viewport }) => viewportProblem({ viewport, limits: renderer.limits }),
     run: async ({ params, target: { info } }, tx) => {
       const seq = await seqOf(tx, pageScope(info.pageId));
