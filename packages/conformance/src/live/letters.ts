@@ -6,10 +6,10 @@ type Letters = ReadonlyMap<string, string>;
 /** The name under which a Store must have `lettersModel` for the cases of live documents. */
 export const LETTERS = "letters";
 
-const LINE = /^(?<id>[\w.-]+)=(?<letter>.?)(?:<(?<on>[\w.-]+))?$/u;
+const LINE = /^(?<id>[\w.-]+)=(?<letter>.)?(?:<(?<on>[\w.-]+))?$/u;
 
 /** Who wrote a letter, as its id names them. */
-const WRITER = /^[^_]+(?=_)/u;
+const WRITER = /[^_]+(?=_)/u;
 
 interface Line {
   id: string;
