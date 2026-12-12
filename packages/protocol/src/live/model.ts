@@ -1,8 +1,8 @@
 /** A live document as the Store keeps it. */
 export interface LiveDocument {
   /**
-   * The same for as long as the document exists, and another once it was deleted and made again. A model names what
-   * it writes itself after it: the Store writes to a document under its lock, so no two writes share a session.
+   * The same for as long as the page. A model names what it writes itself after it: the Store writes to a document under
+   * its lock, so no two writes share a session.
    */
   session: string;
   /** A state, then the updates saved since, oldest first. None for a document that does not exist. */

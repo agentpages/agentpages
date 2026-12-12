@@ -194,19 +194,19 @@ Delivery is best effort: a commit can arrive more than once, out of order, or no
 
 A type can declare a collection live, under a model (section 6). The rules below apply to that collection in the `page` scope. A live document holds a state instead of JSON: clients send updates, and the updates of several people merge. The model says what the bytes of a state and of an update mean.
 
-- The `data` of a live document is `{}`. `get` returns its state as `state`, and no other method returns it. `update` and `state` are base64. `[LIVE-2]`
+- The `data` of a live document is `{}`. `get` returns its state as `state`, and no other method returns it. `get` of a deleted document returns `document: null` and its `state`. `update` and `state` are base64. `[LIVE-2]`
 - A `merge` merges `update` into the document, which it creates if there is none. Updates that merge in another order leave the same state. `[LIVE-3]`
 - A `put` into a live collection, and a `merge` or a `restore` into any other, returns `InvalidParams`. `[LIVE-4]`
 - A `merge` whose `update` the model cannot read, or that builds on an update the document does not hold, returns `InvalidParams`. `[LIVE-5]`
 - A `merge` that brings nothing new, or a `restore` of what the document already holds, changes nothing and produces no `Change`. `[LIVE-6]`
-- The `Change` of a `merge` or a `restore` carries an `update`, and no other does. Whoever holds the document as the revision before left it merges `update` to hold it as this one leaves it. `[LIVE-7]`
+- The `Change` of a `merge`, a `restore`, or a `delete` of a live document carries an `update`, and no other does. Whoever holds the document as the revision before left it merges `update` to hold it as this one leaves it. `[LIVE-7]`
 - A model may repair what a change would leave, in the same commit. The `update` then includes the repair, and `notices` says in words what was repaired. Without a repair there are no `notices`. `[LIVE-8]`
-- A `restore` makes the document what `revision` left it, as a new revision. It brings a deleted document back. `[LIVE-9]`
+- A `restore` makes the document what `revision` left it, as a new revision. It brings a deleted document back. A delete and a restore are edits of the one state. What neither had seen stays. `[LIVE-9]`
 - Every revision is kept for as long as the page: after its commit is no longer kept, and after its document is deleted. `history` returns them newest first. `deleted` says that the revision deleted the document. `[LIVE-10]`
 - `get` with a `revision` returns the document as that revision left it. A `revision` that is not in the history, or that deleted the document, returns `NotFound` from `get` and from `restore`, which decides it where it decides an `InvalidParams` of section 2.1 that depends on what the Store holds. A document that is not live has no history. `[LIVE-11]`
 - An `update` of more than `maxUpdateBytes` bytes returns `LimitExceeded`. `[LIVE-12]`
 - A commit that would leave a state of more than `maxLiveBytes` bytes returns `LimitExceeded`. A Store may take the bytes it keeps of a document since its last state for the size of the state. It measures the state before it refuses. `[LIVE-13]`
-- A view that follows a live document lists its collection and then gets the document, and starts from the `seq` of that list (REL-14). It ignores every `Change` up to the revision it got and merges the `update` of each later one. A document that is deleted is dropped, with every update of it. `[LIVE-14]`
+- A view that follows a live document lists its collection and then gets the document, and starts from the `seq` of that list (REL-14). It ignores every `Change` up to the revision it got and merges the `update` of each later one. `[LIVE-14]`
 
 ### 4.3 Identity
 

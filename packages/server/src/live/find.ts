@@ -14,19 +14,29 @@ export interface FoundLive {
 export interface Past extends FoundLive {
   at: unknown;
   by: unknown;
+  /** Whether the revision deleted the document, which keeps what it was made of. */
+  deleted: boolean;
 }
 
 export interface LivePlace extends Edited {
   scope: Key;
 }
 
-/** A live document as a revision left it. */
-export const foundAt = async (tx: Reader, { scope, ...edited }: LivePlace): Promise<Outcome<Past>> => {
+const missing = (revision: number): Outcome<never> => refuse({ error: "NotFound", message: `The document does not exist at revision ${revision}.` });
+
+/** A live document as a revision left it, deleted or not. */
+export const keptAt = async (tx: Reader, { scope, ...edited }: LivePlace): Promise<Outcome<Past>> => {
   const stored = (await tx.get(editionKey(scope, edited))) ?? {};
   const held = heldIn(stored);
-  if (held === undefined) return refuse({ error: "NotFound", message: `The document does not exist at revision ${edited.revision}.` });
-  const { at, by } = recordOf(stored);
-  return ok({ held, at, by, document: await folded(tx, { scope, ...edited, held }) });
+  if (held === undefined) return missing(edited.revision);
+  const { at, by, deleted } = recordOf(stored);
+  return ok({ held, at, by, deleted: deleted === true, document: await folded(tx, { scope, ...edited, held }) });
+};
+
+/** A live document as a revision left it, which did not delete it. */
+export const foundAt = async (tx: Reader, place: LivePlace): Promise<Outcome<Past>> => {
+  const past = await keptAt(tx, place);
+  return past.ok && past.value.deleted ? missing(place.revision) : past;
 };
 
 /** The model under which a document was saved. A Store that no longer has it cannot read the document. */
@@ -38,9 +48,12 @@ export interface Sought extends LivePlace {
   models: ReadonlyMap<string, string>;
 }
 
-/** A live document as it is. One that does not exist has a session of its own, and its first revision is a checkpoint. */
+/**
+ * A live document as it is, deleted or not: a deleted one keeps its session. One that never existed has a session of its
+ * own, and its first revision is a checkpoint.
+ */
 export const found = async (tx: Reader, { deps, sought: { models, ...place } }: { deps: Deps; sought: Sought }): Promise<FoundLive> => {
-  const now = await foundAt(tx, place);
+  const now = await keptAt(tx, place);
   if (now.ok) return now.value;
   const session = deps.ids.id();
   return { held: { model: models.get(place.named.collection) ?? corrupt(), session, from: place.revision + 1, bytes: 0 }, document: { session, parts: [] } };

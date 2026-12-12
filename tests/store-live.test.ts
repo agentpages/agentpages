@@ -97,7 +97,7 @@ test("[LIVE-10] a sweep of the commits of a live document leaves every revision 
   expect([await read(target, { revision: 1 }), await read(target)]).toStrictEqual([{ revision: 1, answer: "o" }, { revision: 2, answer: "oh" }]);
 });
 
-test("[LIVE-3] the Store writes to a document in one session for as long as it exists, and in another once it was deleted and made again", async () => {
+test("[LIVE-3] [LIVE-9] the Store writes to a document in one session for as long as the page, through a delete", async () => {
   const target = await withTexts();
   const [first, second] = [await edit(target, editing(2, "a")), await edit(target, editing(3, "b"))];
   await call(target, committed(4, [REMOVE]));
@@ -105,7 +105,7 @@ test("[LIVE-3] the Store writes to a document in one session for as long as it e
 
   expect(sessionOf(first)).toMatch(/^request-\d+$/u);
   expect(sessionOf(second)).toBe(sessionOf(first));
-  expect(sessionOf(third)).not.toBe(sessionOf(first));
+  expect(sessionOf(third)).toBe(sessionOf(first));
 });
 
 test("[LIVE-8] what a model repairs of an agent's edit is in its commit, and an edit that changes nothing is a commit without changes", async () => {

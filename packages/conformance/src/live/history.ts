@@ -36,7 +36,7 @@ export const HISTORY_CASES: ActingCases = {
     await acting.ok(COMMIT, committing([restore("a", [2, 0])]));
     return {
       got: [back.map(({ revision }) => revision), restored, await stateOf(acting, text("a")), await historyOf(acting, "a")],
-      want: [[3], lines("1.3=h", "1=", "2=i", "3="), lines("1.0=", "2.0=i", "3.0=o"), [[5, false], [4, true], [3, false], [2, false], [1, false]]],
+      want: [[3], lines("1.3=h", "1=", "2=i", "3="), lines("1.3=", "1=", "2.4=i", "2=", "3.4=o", "3="), [[5, false], [4, true], [3, false], [2, false], [1, false]]],
     };
   },
 
@@ -60,7 +60,7 @@ export const HISTORY_CASES: ActingCases = {
     const states = await Promise.all([1, 2, 4, 5].map((revision) => stateOf(acting, textAt("a", revision))));
     return {
       got: [pages.map(({ revisions }) => revisions.map(({ revision }) => revision)), pages.map((listed) => Object.keys(listed).length), states],
-      want: [[[5, 4], [3, 2], [1]], [2, 2, 1], [lines("1=h"), lines("1=h", "2=i"), lines("3=o"), lines("3=o", "4=!")]],
+      want: [[[5, 4], [3, 2], [1]], [2, 2, 1], [lines("1=h"), lines("1=h", "2=i"), lines("1=", "2=", "3=o"), lines("1=", "2=", "3=o", "4=!")]],
     };
   },
 

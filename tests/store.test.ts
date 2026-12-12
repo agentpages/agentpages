@@ -138,12 +138,12 @@ const STATE = [
 
 /** What it proves of one that also has the model `letters`. */
 const LIVE = [
-  "[LIVE-2] the data of a live document is empty, and get alone returns its state",
+  "[LIVE-2] the data of a live document is empty, and get alone returns its state, also once it is deleted",
   "[LIVE-3] a merge creates a live document or merges into it, and the order of updates leaves the same state",
   "[LIVE-4] a put into a live collection, and a merge or a restore into any other, is malformed",
   "[LIVE-5] an update the model cannot read, or that builds on one the document does not hold, is malformed",
   "[LIVE-6] a merge that brings nothing new, or a restore of what the document holds, changes nothing",
-  "[LIVE-7] the change of a merge carries its update, and that of a put or a delete carries none",
+  "[LIVE-7] the change of a merge or of the delete of a live document carries its update, and that of a put or another delete carries none",
   "[LIVE-7] the update of a restore takes a holder of the revision before to the one it makes",
   "[LIVE-8] what the model repairs is in the update and in the notices of the change",
   "[LIVE-12] an update of more than maxUpdateBytes is beyond the limit, which is decided before the update is read",

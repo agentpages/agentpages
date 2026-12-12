@@ -10,12 +10,13 @@ import { changesOf, historyOf, lines, merge, ofTexts, removeText, restore, state
 const lineOf = (bytes: number, n: number): string => `${String(n).padStart(bytes - 2, "a")}=x`;
 
 const ON_BOTH: ActingCases = {
-  "[LIVE-2] the data of a live document is empty, and get alone returns its state": async (acting) => {
-    const { commit } = await acting.ok(COMMIT, committing([merge("a", "1=h", "2=i")]));
+  "[LIVE-2] the data of a live document is empty, and get alone returns its state, also once it is deleted": async (acting) => {
+    const { commit } = await acting.ok(COMMIT, committing([merge("a", "1=h", "2=i"), merge("c", "1=h")]));
+    await acting.ok(COMMIT, committing([removeText("c")]));
     const document = within(TEXTS, stored(commit, { id: "a", data: {}, revision: 1 }));
     return {
-      got: [await acting.ok(STATE_GET, text("a")), await acting.ok(STATE_GET, text("b")), await acting.ok(STATE_LIST, within(TEXTS, listing()))],
-      want: [{ document, state: lines("1=h", "2=i") }, { document: null }, { documents: [document], seq: 1 }],
+      got: [await acting.ok(STATE_GET, text("a")), await acting.ok(STATE_GET, text("b")), await acting.ok(STATE_GET, text("c")), await acting.ok(STATE_LIST, within(TEXTS, listing()))],
+      want: [{ document, state: lines("1=h", "2=i") }, { document: null }, { document: null, state: lines("1=") }, { documents: [document], seq: 2 }],
     };
   },
 
@@ -61,7 +62,7 @@ const ON_BOTH: ActingCases = {
     };
   },
 
-  "[LIVE-7] the change of a merge carries its update, and that of a put or a delete carries none": async (acting) => {
+  "[LIVE-7] the change of a merge or of the delete of a live document carries its update, and that of a put or another delete carries none": async (acting) => {
     const first = await acting.ok(COMMIT, committing([put("t", {}), merge("a", "1=h", "2=i")]));
     const second = await acting.ok(COMMIT, committing([remove("t"), removeText("a")]));
     const document = within(TEXTS, stored(first.commit, { id: "a", data: {}, revision: 1 }));
@@ -74,7 +75,7 @@ const ON_BOTH: ActingCases = {
         ],
         [
           { collection: "tasks", id: "t", revision: 2, document: null },
-          { collection: TEXTS, id: "a", revision: 2, document: null },
+          { collection: TEXTS, id: "a", revision: 2, document: null, update: lines("1=", "2=") },
         ],
         { commits: [first.commit, second.commit], seq: 2 },
       ],

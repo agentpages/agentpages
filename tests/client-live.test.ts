@@ -72,15 +72,15 @@ test("[LIVE-14] a view that follows a live document lists its collection, gets i
   expect(told).toStrictEqual([...read, ["merge", ["2=i"]], ["merge", ["3=!"]], ["current", true]]);
 });
 
-test("[LIVE-14] a view is told of a live document that does not exist, and of a delete", async () => {
+test("[LIVE-14] a view is told of a live document that does not exist, and merges the update of a delete", async () => {
   const made = await reading();
   const { host, told } = made;
   await answerNothing(host);
   await committed(made, { scope: "page", commit: commitOf(1, [merged(1, "1=h")]) });
-  await committed(made, { scope: "page", commit: commitOf(2, [gone(2)]) });
+  await committed(made, { scope: "page", commit: commitOf(2, [{ ...gone(2), update: base64Of("1=") }, gone(3)]) });
   await host.unread();
 
-  expect(told).toStrictEqual([["reset", null], ["current", true], ["merge", ["1=h"]], ["reset", null]]);
+  expect(told).toStrictEqual([["reset", null], ["current", true], ["merge", ["1=h"]], ["merge", ["1="]]]);
 });
 
 test("[LIVE-14] [REL-16] on ResyncRequired a view reads the live document again", async () => {
@@ -93,7 +93,7 @@ test("[LIVE-14] [REL-16] on ResyncRequired a view reads the live document again"
   await host.unread();
 
   expect(after.params).toStrictEqual({ scope: "page", since: 90 });
-  expect(told).toStrictEqual([["reset", ["1=h"]], ["reset", null], ["current", true]]);
+  expect(told).toStrictEqual([["reset", ["1=h"]], ["current", true]]);
 });
 
 test.each([[[], LIST], [[LIST], GET]])("[LIVE-14] after %s, a view whose %s of a live document fails is not current, and reads it at the next sync", async (answered, refused) => {

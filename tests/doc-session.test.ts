@@ -112,17 +112,17 @@ test("[REL-16] a page that is read again has what others wrote, and keeps what w
   expect([same, read(ann), read(ben)]).toStrictEqual([false, ["AoneB", "late two"], ["AoneB", "late two"]]);
 });
 
-test("a page whose document was deleted keeps the block the person was typing in, and that alone", async () => {
+test("[LIVE-9] a page whose document was deleted keeps the letters the person typed, and those alone", async () => {
   const { doc, ann, ben } = await two();
   ann.way = "down";
   textOf(ann, 1).insert(0, "my ");
   await call(doc.target, DELETE);
   await doc.rest();
 
-  expect([read(ann), read(ben), linesIn(await doc.stored())]).toStrictEqual([["my two"], ["my two"], ["my two"]]);
+  expect([read(ann), read(ben), linesIn(await doc.stored())]).toStrictEqual([["my "], ["my "], ["my "]]);
 });
 
-test("a page whose document was deleted and made again has what was typed beside what is new", async () => {
+test("[LIVE-9] a page whose document was deleted and made again has what was typed beside what is new", async () => {
   const { doc, ann, ben } = await two();
   ann.way = "down";
   textOf(ann, 0).insert(0, "my ");
@@ -132,7 +132,7 @@ test("a page whose document was deleted and made again has what was typed beside
   add(ben, ["b", "new"]);
   await doc.rest();
 
-  expect(read(ann)).toStrictEqual(["my one", "new", "three"]);
+  expect(read(ann).toSorted()).toStrictEqual(["my ", "new", "three"]);
   expect(read(ben)).toStrictEqual(read(ann));
   expect(ann.opened.status?.saved).toBe(true);
 });
@@ -152,7 +152,7 @@ test("[REL-20] a person whose save could not be sent, and then did not fit a doc
   await doc.rest();
   const words = read(ann).join(" ");
 
-  expect(["my", "one", "your", "two"].every((word) => words.includes(word))).toBe(true);
+  expect(["my", "your"].every((word) => words.includes(word))).toBe(true);
   expect([ann.opened.status?.readOnly, ann.opened.status?.saved, read(ben)]).toStrictEqual([false, true, read(ann)]);
 });
 

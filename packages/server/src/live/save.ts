@@ -9,11 +9,6 @@ export const saveEdition =
   ({ op: named, revision: before, edition }: Pending): void => {
     if (edition === undefined) return;
     const edited = { named, revision: before + 1 };
-    const made = { revision: edited.revision, at, by, deleted: edition.deleted };
-    if (edition.deleted) {
-      tx.put(editionKey(scope, edited), made);
-      return;
-    }
-    tx.put(editionKey(scope, edited), { ...made, ...edition.held });
+    tx.put(editionKey(scope, edited), { revision: edited.revision, at, by, deleted: edition.deleted, ...edition.held });
     tx.put(bytesKey(scope, edited), edition.bytes);
   };
