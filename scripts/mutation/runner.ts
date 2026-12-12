@@ -99,11 +99,14 @@ class LikeliestTestFirst implements TestRunner {
     return [...noticedBefore(tests, here.filter((outcome) => outcome.mutant === mutant)), ...likeliestFirst(tests, here)];
   }
 
+  /** A file that cannot be loaded stops nothing: Stryker leaves such a mutant out of its score, so a test that fails is looked for in the other files. */
   async #firstToNotice(options: MutantRunOptions, [batch = [], ...rest]: Timed[][]): Promise<Noticed> {
     const result = await this.#runUnlessEndless(options, batch);
     if (result.status === MutantRunStatus.Killed) return { result, noticedBy: String(result.killedBy[0]) };
-    if (result.status !== MutantRunStatus.Survived) return { result, noticedBy: `${fileOf(String(batch[0]?.id))}#` };
-    return rest.length === 0 ? { result } : this.#firstToNotice(options, rest);
+    if (result.status === MutantRunStatus.Timeout) return { result, noticedBy: `${fileOf(String(batch[0]?.id))}#` };
+    if (rest.length === 0) return { result };
+    const later = await this.#firstToNotice(options, rest);
+    return later.result.status === MutantRunStatus.Survived ? { result } : later;
   }
 
   async #runUnlessEndless(options: MutantRunOptions, batch: Timed[]): Promise<MutantRunResult> {
