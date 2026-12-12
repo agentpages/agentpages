@@ -31,6 +31,7 @@ const typeLetter = (play: Play, person: Typist): void => {
 };
 
 const pasteBlocks = (play: Play, person: Typist): void => {
+  if (!person.opened.view.editable) return;
   placeCaret(person, play.random);
   const [first, second] = [newWord(play), newWord(play)].map((word) => word.join(""));
   paste(person.opened, { html: `<p>${first}</p><ul><li>${second}</li></ul>`, text: `${first}\n${second}` });

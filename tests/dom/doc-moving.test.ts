@@ -138,3 +138,49 @@ test("[PROSE-13] words typed in a block before a divider while another person re
 
   expect(linesOf(two)).toStrictEqual(linesOf(one));
 });
+
+/** Drags a block to another place, as the editor does with what a person drops. */
+const drop = ({ view }: Opened, [words, at]: [string, number]): void => {
+  const { doc } = view.state;
+  const from = doc.children.findIndex(({ textContent }) => textContent === words);
+  const sizeOf = (blocks: typeof doc.children): number => blocks.reduce((sum, { nodeSize }) => sum + nodeSize, 0);
+  const start = sizeOf(doc.children.slice(0, from));
+  const edit = view.state.tr.delete(start, start + doc.child(from).nodeSize);
+  view.dispatch(edit.insert(sizeOf(edit.doc.children.slice(0, at)), doc.child(from)));
+};
+
+test("[PROSE-19] [PROSE-26] a block that two people drop in two places is there once, with its id", async () => {
+  const { one, two, rest } = await bothInFirst();
+  const ids = idsIn(one);
+  drop(one, ["one", 1]);
+  drop(two, ["one", 2]);
+  await rest();
+
+  expect([linesOf(one), idsIn(one).toSorted()]).toStrictEqual([["two", "one", "three"], ids.toSorted()]);
+  expect(linesOf(two)).toStrictEqual(linesOf(one));
+});
+
+test("[PROSE-19] [PROSE-26] the only block of a document that one person drops while another moves it is there once", async () => {
+  const { one, two, rest } = await three("one");
+  drop(one, ["one", 0]);
+  drop(two, ["one", 1]);
+  await rest();
+
+  expect(linesOf(one).filter((line) => line !== "")).toStrictEqual(["one"]);
+  expect(linesOf(two)).toStrictEqual(linesOf(one));
+});
+
+test("[PROSE-13] [PROSE-19] words typed into one of two copies of a block are in a block of their own when that copy goes", async () => {
+  const { one, two, rest, agent } = await three("one\n\ntwo\n\n---");
+  drop(one, ["one", 1]);
+  drop(two, ["one", 1]);
+  caretAfter(two, "one");
+  typeAt(two, "!");
+  await rest();
+  await agent({ op: "insert", at: { root: true }, side: "end", content: { markdown: "end" } });
+  await rest();
+
+  expect(linesOf(one).join("\n").match(/one|two|!|end/gu)?.toSorted()).toStrictEqual(["!", "end", "one", "two"]);
+  expect(idsIn(one)).toStrictEqual([...new Set(idsIn(two))]);
+  expect(idsIn(one)).not.toContain("");
+});

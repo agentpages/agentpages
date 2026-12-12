@@ -1,12 +1,12 @@
 import { expect, test } from "vitest";
 import { actAsAgent, deleteDoc, restoreDoc } from "../support/play-agent.ts";
-import { ACTS, moveBlock, redo } from "../support/play-people.ts";
+import { ACTS, redo } from "../support/play-people.ts";
 import { faultsOf, HAN, NO_FAULTS, played, seedsOf, turnOf } from "../support/play.ts";
 import { removeBlocks, RICH_ACTS, shapeAsAgent } from "../support/rich-acts.ts";
 
 const turn = turnOf({
   agent: [actAsAgent, shapeAsAgent, shapeAsAgent, shapeAsAgent, deleteDoc, restoreDoc],
-  people: [...ACTS.filter((act) => act !== moveBlock), redo, ...RICH_ACTS, removeBlocks],
+  people: [...ACTS, redo, ...RICH_ACTS, removeBlocks],
   often: 0.15,
 });
 

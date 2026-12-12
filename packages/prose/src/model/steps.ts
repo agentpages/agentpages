@@ -3,11 +3,12 @@ import * as Y from "yjs";
 import { attributesOf, entriesOf, hasMarker, insertWords, markerAt, setAttrs, startOf } from "./flat.js";
 
 /** One place of the text: the marker of a block, or a letter or an atom with its marks. */
-type Token = { node: Node } | { words: Node };
+export type Token = { node: Node } | { words: Node };
 
 const lettersOf = (words: Node): Token[] => Array.from({ length: words.nodeSize }, (_, at) => ({ words: words.isText ? words.cut(at, at + 1) : words }));
 
-const tokensOf = (nodes: readonly Node[]): Token[] => nodes.flatMap((node) => [...node.children.flatMap(lettersOf), ...(hasMarker(node) ? [{ node }] : [])]);
+/** The places that blocks take in a text. */
+export const tokensOf = (nodes: readonly Node[]): Token[] => nodes.flatMap((node) => [...node.children.flatMap(lettersOf), ...(hasMarker(node) ? [{ node }] : [])]);
 
 /**
  * Whether two places can stay one to Yjs: a marker of the same type, whose attributes are then written, or the same
@@ -20,7 +21,7 @@ const isSame = (one: Token | undefined, other: Token | undefined): boolean => {
 };
 
 /** How many places two lists of places share at their start, and then at their end. */
-const sharedIn = (was: readonly Token[], now: readonly Token[]): [number, number] => {
+export const sharedIn = (was: readonly Token[], now: readonly Token[]): [number, number] => {
   let start = 0;
   while (isSame(was[start], now[start])) start += 1;
   let end = 0;

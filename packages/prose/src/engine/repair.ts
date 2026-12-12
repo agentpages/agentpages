@@ -69,7 +69,7 @@ const bringsAgain = ({ transaction }: Merged): boolean =>
   broughtBy(transaction).some((struct) => struct instanceof Y.Item && struct.parent === againOf(transaction.doc));
 
 /** Gives every block an id of its own, and letters that no block holds a paragraph, and says what it did. */
-const mended = (yjs: Y.Doc, document: LiveDocument): string[] => {
+export const mended = (yjs: Y.Doc, document: LiveDocument): string[] => {
   const text = textOf(yjs);
   const runs = runsIn(text);
   const markers = markersIn(runs);
@@ -80,17 +80,17 @@ const mended = (yjs: Y.Doc, document: LiveDocument): string[] => {
 
 /**
  * Repairs a live document after a merge, and says what was repaired: one of letters that are the same letter, an id of
- * its own on every block, and a block for every letter.
+ * its own on every block, and a block for every letter. A marker that goes may leave letters that no block holds.
  */
 export const repaired = (yjs: Y.Doc, { document, merged }: { document: LiveDocument; merged: Merged }): string[] => {
-  const [copies, mending] = [bringsAgain(merged), isRepairing(merged)];
+  const copies = bringsAgain(merged);
   let notices: string[] = [];
-  if (copies || mending) {
+  if (copies || isRepairing(merged)) {
     writing(yjs, [
       document,
       () => {
         if (copies) onceEach(textOf(yjs));
-        if (mending) notices = mended(yjs, document);
+        notices = mended(yjs, document);
       },
     ]);
   }

@@ -8,8 +8,7 @@ export { blockOf, blocksIn, insertBlocks, LOOSE, type Run, runsIn, startOf, Unre
 export { hashOf } from "./model/hash.js";
 export { freshId, repairIds } from "./model/ids.js";
 export { blocksOf, depthOf, endOf, isHolder, isItem, isKind } from "./model/places.js";
-export { copiesWritten, type Move } from "./model/moved.js";
-export { stepWritten } from "./model/steps.js";
+export { stepsWritten } from "./model/moved.js";
 export { BODY, LOOK, MAIN, TEXT } from "./model/names.js";
 export type { ProseRefusal, RefusalCode } from "./model/refusal.js";
 export { ATOM_LETTER, type AtomName, type BlockName, KINDS, type Kind, LINK_PATTERN, type MarkName, MAX_DEPTH, schema } from "./model/schema.js";

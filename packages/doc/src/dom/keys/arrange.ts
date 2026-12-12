@@ -1,7 +1,6 @@
 import { depthOf } from "@agentpages/prose";
 import { Fragment, type Node } from "prosemirror-model";
 import { type EditorState, NodeSelection, TextSelection, type Transaction } from "prosemirror-state";
-import { moving } from "../live/binding.js";
 import { attrsOf, blocksOf, endOf, type Placed, wholeOf } from "../schema/blocks.js";
 import type { Edit } from "./edits.js";
 
@@ -50,7 +49,6 @@ const deepened = ({ tr }: EditorState, { run: { nodes, from }, by }: { run: Bloc
 /** Takes a run of blocks to another place, with the caret in them where it was. */
 const transplanted = ({ tr: edit, selection }: EditorState, { run: { from, to, nodes }, pos }: { run: BlockRun; pos: number }): Transaction => {
   const start = pos < from ? pos : pos - (to - from);
-  moving(edit, { nodes, from: edit.doc.resolve(from).index(), index: edit.doc.resolve(pos).index() });
   edit.delete(from, to).insert(start, Fragment.from(nodes));
   const within = (place: number): number => Math.min(Math.max(place, from), to) - from + start;
   if (selection instanceof NodeSelection) return edit.setSelection(NodeSelection.create(edit.doc, within(selection.from)));

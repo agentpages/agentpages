@@ -10,13 +10,13 @@ const byId = (text: Y.Text): Map<unknown, Run> => new Map(runsIn(text).flatMap((
 
 const lettersAt = (text: Y.Text): Map<number, Letter> => new Map(lettersIn(text).map((letter) => [letter.at, letter]));
 
-/** The letters that stand at the places of the letters of an earlier text, in the blocks that both have. A block is restored letter for letter. */
+/** The letters and markers that stand at the places of those of an earlier text, in the blocks that both have. A block is restored letter for letter. */
 const standingIn = (now: Y.Text, earlier: Y.Text): Rewritten[] => {
   const [was, is, before] = [lettersAt(earlier), lettersAt(now), byId(earlier)];
   return runsIn(now).flatMap((run) => {
     const old = run.marker === null ? undefined : before.get(run.marker.get("id"));
     if (old === undefined) return [];
-    return Array.from({ length: lengthOf(run.ops) }, (_, offset): Rewritten[] => {
+    return Array.from({ length: lengthOf(run.ops) + 1 }, (_, offset): Rewritten[] => {
       const [past, present] = [was.get(old.start + offset), is.get(run.start + offset)];
       return past === undefined || present === undefined ? [] : [{ now: present.id, was: past.id }];
     }).flat();

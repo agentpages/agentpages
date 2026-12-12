@@ -1,4 +1,4 @@
-import { blockOf, copiesWritten, type Move, type Run, runsIn, startOf, stepWritten, Unreadable } from "@agentpages/prose";
+import { blockOf, type Run, runsIn, stepsWritten, Unreadable } from "@agentpages/prose";
 import { Fragment, type Node } from "prosemirror-model";
 import { type EditorState, Plugin, PluginKey, type Transaction } from "prosemirror-state";
 import { ReplaceStep } from "prosemirror-transform";
@@ -116,41 +116,13 @@ const shownChange = (view: EditorView, [text, events]: [Y.Text, Events]): void =
 /** Whether a transaction is a change of the person. */
 export const isOwn = (transaction: Transaction): boolean => transaction.docChanged && transaction.getMeta(BINDING) === undefined;
 
-/** Blocks in a row, the first of them `from`, that the person moves before another one. */
-export interface Moving extends Move {
-  from: number;
-}
-
-const MOVING = "moving";
-
-/** Marks a transaction as one that only moves blocks, so that their letters are known to be the same. */
-export const moving = (transaction: Transaction, move: Moving): Transaction => transaction.setMeta(MOVING, move);
-
-const isMoving = (said: unknown): said is Moving => typeof said === "object" && said !== null;
-
-/** Writes the blocks where they go, and takes them away from where they were. */
-const moveWritten = (text: Y.Text, [doc, move]: [Node, Moving]): void => {
-  const { from, index, nodes } = move;
-  copiesWritten(text, [doc, move]);
-  const start = startOf(doc.children.slice(0, from));
-  text.delete(start + (index <= from ? startOf(nodes) : 0), startOf(nodes));
-};
-
-/** Writes what a transaction of the person did, step by step. */
-const transactionWritten = (text: Y.Text, transaction: Transaction): void => {
-  const { steps, docs, doc, before } = transaction;
-  const move: unknown = transaction.getMeta(MOVING);
-  if (isMoving(move)) moveWritten(text, [before, move]);
-  else steps.forEach((_, at) => { stepWritten(text, [docs[at] ?? doc, docs[at + 1] ?? doc]); });
-};
-
 /** Writes into the text what the person did. */
 const written = (text: Y.Text, transactions: readonly Transaction[]): void => {
   const own = transactions.filter(isOwn);
   if (own.length === 0) return;
   text.doc?.transact((transaction) => {
     transaction.meta.set("addToHistory", own.some((one) => one.getMeta("addToHistory") !== false));
-    for (const one of own) transactionWritten(text, one);
+    for (const one of own) stepsWritten(text, one);
   }, BINDING);
 };
 

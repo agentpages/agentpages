@@ -11,7 +11,7 @@ export type Alphabet = (count: number) => string;
 export const HAN: Alphabet = (count) => String.fromCodePoint(0x34_00 + count);
 
 /** Every fourth letter is an emoji, which is two places of a text. */
-export const WITH_EMOJI: Alphabet = (count) => (count % 4 === 3 ? String.fromCodePoint(0x1_f3_00 + count) : HAN(count));
+const WITH_EMOJI: Alphabet = (count) => (count % 4 === 3 ? String.fromCodePoint(0x1_f3_00 + count) : HAN(count));
 
 /** The letters that were typed. Markdown writes some of them as numbers. */
 export const wordsIn = (text: string): string[] => text.replaceAll(/&#x([0-9a-f]+);/giu, (...[, code]) => String.fromCodePoint(Number.parseInt(String(code), 16))).match(/[\u{3400}-\u{9FFF}\u{1F300}-\u{1FAFF}]/gu) ?? [];

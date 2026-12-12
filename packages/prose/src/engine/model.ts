@@ -5,7 +5,7 @@ import { read } from "../read/read.js";
 import { arrived, malformed } from "./admit.js";
 import { changing, type Made, peeked, readIn } from "./cache.js";
 import { folded, recorded } from "./fold.js";
-import { randomIn, repaired, writing } from "./repair.js";
+import { mended, randomIn, repaired, writing } from "./repair.js";
 import { restoreWritten } from "./restored.js";
 import { editWritten } from "./write.js";
 
@@ -45,8 +45,15 @@ const restoreOf: LiveModel["restore"] = (document, earlier) => {
   return changing(document, (yjs): [Made, LiveChange | null] => {
     const change = recorded(yjs);
     const past = folded(earlier);
-    writing(yjs, [document, () => { restoreWritten(yjs, [now, past]); }]);
-    const made = change([]);
+    let notices: string[] = [];
+    writing(yjs, [
+      document,
+      () => {
+        restoreWritten(yjs, [now, past]);
+        notices = mended(yjs, document);
+      },
+    ]);
+    const made = change(notices);
     return [made, made];
   });
 };

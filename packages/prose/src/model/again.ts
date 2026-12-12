@@ -94,7 +94,7 @@ export const idsAt = (text: Y.Text, [at, length]: [number, number]): Y.ID[] => {
   return ids.flat();
 };
 
-/** A letter or an atom of a text, and where it is. */
+/** A letter, an atom or a marker of a text, and where it is. */
 export interface Letter {
   id: Y.ID;
   at: number;
@@ -112,18 +112,20 @@ const firstOf = (text: Y.Text): Y.Item | null => {
 /** Whether the content of an item is letters or an atom, and no marker. */
 export const isOfWords = (content: Y.Item["content"]): content is Y.ContentString | Y.ContentEmbed => content instanceof Y.ContentString || content instanceof Y.ContentEmbed;
 
-/** What a letter reads, or an atom says. */
-const letterOf = (content: Y.ContentString | Y.ContentEmbed, offset: number): string =>
-  content instanceof Y.ContentString ? content.str.charAt(offset) : JSON.stringify(content.embed);
+/** What a letter reads, or an atom says. A marker says nothing: it is the same block whatever kind it has now. */
+const letterOf = (content: Y.Item["content"], offset: number): string => {
+  if (content instanceof Y.ContentString) return content.str.charAt(offset);
+  return content instanceof Y.ContentEmbed ? JSON.stringify(content.embed) : "";
+};
 
-/** The letters and atoms of a text that are there, in the items asked for. */
+/** The letters, atoms and markers of a text that are there, in the items asked for. */
 export const lettersIn = (text: Y.Text, isAsked: (item: Y.Item) => boolean = () => true): Letter[] => {
   const letters: Letter[][] = [];
   let at = 0;
   for (let item = firstOf(text); item !== null; item = item.right) {
     if (item.deleted || !item.countable) continue;
     const [{ content }, start] = [item, at];
-    if (isOfWords(content) && isAsked(item)) letters.push(idsOf(item).map((id, offset) => ({ id, at: start + offset, letter: letterOf(content, offset) })));
+    if (isAsked(item)) letters.push(idsOf(item).map((id, offset) => ({ id, at: start + offset, letter: letterOf(content, offset) })));
     at += item.length;
   }
   return letters.flat();
