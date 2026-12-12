@@ -1,9 +1,9 @@
 import type { Fragment, Node } from "prosemirror-model";
 import type { StepMap } from "prosemirror-transform";
 import type * as Y from "yjs";
-import { sizeOf, startOf } from "./flat.js";
+import { startOf } from "./flat.js";
 import { type Hunk, trimmed } from "./letters.js";
-import { isSame, sizeOf as sizeOfToken, type Token, tokensOf } from "./tokens.js";
+import { isSame, sizeOf, type Token, tokensOf } from "./tokens.js";
 import { allWritten, hunksWritten, type Writing } from "./writes.js";
 
 /** Where two contents differ: where that begins in both, and where it ends in each. */
@@ -22,15 +22,6 @@ export const differenceOf = (was: Fragment, now: Fragment): Difference | null =>
   return { start, was: end.a + overlap, now: end.b + overlap };
 };
 
-/** The block a position is in, or the one after it. */
-const blockAt = (doc: Node, pos: number): number => doc.resolve(pos).index(0);
-
-/** The block after the one a position is in, or after the one before it. */
-const blockAfter = (doc: Node, pos: number): number => {
-  const resolved = doc.resolve(pos);
-  return resolved.depth === 0 ? resolved.index(0) : resolved.index(0) + 1;
-};
-
 /** A step: the document before it and after it, and which positions it replaced. */
 export interface Stepped {
   was: Node;
@@ -38,69 +29,39 @@ export interface Stepped {
   map: StepMap;
 }
 
-/** What a step replaced: from where to where in the document before it, and in the one after. */
-interface Range {
-  was: [from: number, to: number];
-  now: [from: number, to: number];
-}
-
-const rangesOf = (map: StepMap): Range[] => {
-  const ranges: Range[] = [];
-  map.forEach((...[wasFrom, wasTo, nowFrom, nowTo]) => {
-    ranges.push({ was: [wasFrom, wasTo], now: [nowFrom, nowTo] });
+/** What each range that a step replaced makes differ. */
+const replacedIn = (map: StepMap): Difference[] => {
+  const ranges: Difference[] = [];
+  map.forEach((...[start, was, _from, now]) => {
+    ranges.push({ start, was, now });
   });
   return ranges;
 };
 
-/** Blocks in a row of a document, and the position that the first of them begins at. */
-interface Blocks {
-  nodes: readonly Node[];
-  pos: number;
-}
+/** A token, and the position of its place in the document: of a letter in its block, and of a marker after them. */
+type Placed = [pos: number, token: Token];
 
-/** How many places of the text some blocks take up to a position: their letters, and the marker at the end of each. */
-const placesTo = ({ nodes, pos }: Blocks, to: number): number => {
-  let [places, left] = [0, to - pos];
-  for (const node of nodes) {
-    if (left < node.nodeSize) return places + Math.max(0, left - 1);
-    places += sizeOf(node);
-    left -= node.nodeSize;
-  }
-  return places;
-};
-
-/** Places of the text in a row that a step left alone, and how far it moved them. */
-interface Stay {
-  from: number;
-  to: number;
-  by: number;
-}
-
-/** What a step left alone: all before, between and after what it replaced. */
-const staysOf = (ranges: readonly Range[], [was, now]: [Blocks, Blocks]): Stay[] => {
-  const starts = [{ from: 0, by: 0 }, ...ranges.map((range) => ({ from: placesTo(was, range.was[1]), by: placesTo(now, range.now[1]) - placesTo(was, range.was[1]) }))];
-  const ends = [...ranges.map((range) => placesTo(was, range.was[0])), Infinity];
-  return starts.flatMap(({ from, by }, at) => ends.slice(at, at + 1).map((to) => ({ from, to, by })));
-};
-
-/** The place of each token. */
-const placesOf = (tokens: readonly Token[]): number[] => {
-  let next = 0;
-  return tokens.map((token) => {
-    const at = next;
-    next += sizeOfToken(token);
-    return at;
+/** The tokens of blocks in a row, the first of them at a position. */
+const placedIn = (nodes: readonly Node[], start: number): Placed[] => {
+  let end = start;
+  return nodes.flatMap((node) => {
+    let next = end + 1;
+    end += node.nodeSize;
+    return tokensOf([node]).map((token): Placed => {
+      const pos = next;
+      next += sizeOf(token);
+      return [pos, token];
+    });
   });
 };
 
-/** Which tokens stay, each by its index before and after. One that letters before or after it became part of does not. */
-const keptOf = (stays: readonly Stay[], [was, now]: [readonly Token[], readonly Token[]]): [number, number][] => {
-  const [places, indexes] = [placesOf(was), new Map(placesOf(now).map((place, at) => [place, at]))];
-  return was.flatMap((token, at): [number, number][] => {
-    const place = Number(places[at]);
-    const stay = stays.find(({ from, to }) => from <= place && place + sizeOfToken(token) <= to);
-    const index = stay === undefined ? undefined : indexes.get(place + stay.by);
-    return index !== undefined && isSame(token, now[index]) ? [[at, index]] : [];
+/** Which tokens a step left alone, each by its index before and after. One that letters after it became part of is another. */
+const keptOf = (map: StepMap, [was, now]: [readonly Placed[], readonly Placed[]]): [number, number][] => {
+  const places = new Map(now.map(([pos, token], index) => [pos, { token, index }]));
+  return was.flatMap(([pos, token], at): [number, number][] => {
+    const { deletedAfter, pos: moved } = map.mapResult(pos);
+    const there = deletedAfter ? undefined : places.get(moved);
+    return there !== undefined && isSame(token, there.token) ? [[at, there.index]] : [];
   });
 };
 
@@ -114,29 +75,21 @@ const hunksAround = (kept: readonly [number, number][], [was, now]: [readonly To
   });
 };
 
-/** The smallest range that holds two. */
-const around = (one: Range, other: Range): Range => ({
-  was: [Math.min(one.was[0], other.was[0]), Math.max(one.was[1], other.was[1])],
-  now: [Math.min(one.now[0], other.now[0]), Math.max(one.now[1], other.now[1])],
-});
-
-/** The blocks that a range touches, before a step and after it, and how many blocks come before them. */
-const touchedIn = ({ was, now }: Stepped, range: Range): { first: number; blocks: [Blocks, Blocks] } => {
-  const first = blockAt(was, range.was[0]);
-  const pos = was.children.slice(0, first).reduce((at, { nodeSize }) => at + nodeSize, 0);
-  return { first, blocks: [{ nodes: was.children.slice(first, blockAfter(was, range.was[1])), pos }, { nodes: now.children.slice(first, blockAfter(now, range.now[1])), pos }] };
-};
+/** The smallest difference that holds two. */
+const around = (one: Difference, other: Difference): Difference => ({ start: Math.min(one.start, other.start), was: Math.max(one.was, other.was), now: Math.max(one.now, other.now) });
 
 /**
  * Writes into the text what a step changed. Whatever the step left where it was stays what it was to Yjs, and of what
  * it replaced so does all that its replacement starts or ends with.
  */
-export const stepWritten = (text: Y.Text, [step, writing]: [Stepped, Writing]): void => {
-  const [difference, ranges] = [differenceOf(step.was.content, step.now.content), rangesOf(step.map)];
+export const stepWritten = (text: Y.Text, [{ was, now, map }, writing]: [Stepped, Writing]): void => {
+  const difference = differenceOf(was.content, now.content);
   if (difference === null) return;
-  const { start, was, now } = difference;
-  const { first, blocks } = touchedIn(step, ranges.reduce(around, { was: [start, was], now: [start, now] }));
-  const tokens: [Token[], Token[]] = [tokensOf(blocks[0].nodes), tokensOf(blocks[1].nodes)];
-  const hunks = hunksAround(keptOf(staysOf(ranges, blocks), tokens), tokens).map(trimmed(tokens, isSame));
-  allWritten(text, [hunksWritten(text, { at: startOf(step.was.children.slice(0, first)), was: tokens[0], now: tokens[1], hunks }), writing]);
+  const range = replacedIn(map).reduce(around, difference);
+  const first = was.resolve(range.start).index(0);
+  const placesTo = (doc: Node, end: number): Placed[] => placedIn(doc.children.slice(first, doc.resolve(end).index(0) + 1), was.resolve(0).posAtIndex(first));
+  const placed: [Placed[], Placed[]] = [placesTo(was, range.was), placesTo(now, range.now)];
+  const tokens: [Token[], Token[]] = [placed[0].map(([, token]) => token), placed[1].map(([, token]) => token)];
+  const hunks = hunksAround(keptOf(map, placed), tokens).map(trimmed(tokens, isSame));
+  allWritten(text, [hunksWritten(text, { at: startOf(was.children.slice(0, first)), was: tokens[0], now: tokens[1], hunks }), writing]);
 };

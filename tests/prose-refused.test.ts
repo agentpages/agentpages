@@ -15,6 +15,20 @@ test.each(["type", "kind"])("[PROSE-12] a merge that makes the `%s` of a marker 
   expect(refusalOf(proseModel.merge(document, update))).toStrictEqual(REFUSED);
 });
 
+test.each<[string, (text: Y.Text) => void]>([
+  ["no block chart", (text) => { text.insertEmbed(0, markerOf({ type: "chart" })); }],
+  ["no block doc", (text) => { text.insertEmbed(0, markerOf({ type: "doc" })); }],
+  ["no block 7", (text) => { text.insertEmbed(0, markerOf({ type: 7 })); }],
+  ["no attribute size on a textblock", (text) => { runsIn(text)[0]?.marker?.set("size", 3); }],
+  ["no mark glow", (text) => { text.format(0, 2, { glow: {} }); }],
+  ["no mark bold", (text) => { text.format(0, 2, { bold: true }); }],
+  ["no mark bold", (text) => { text.format(0, 2, { bold: [] }); }],
+])("[PROSE-12] what a document has not is named in the refusal of the merge that brings it: %s", (what, act) => {
+  const document = writtenAs("one\n\ntwo");
+
+  expect(refusalOf(proseModel.merge(document, doneBy(document, act)))).toStrictEqual({ error: "InvalidParams", message: `The update is not one of a document: A document has ${what}.` });
+});
+
 test("[PROSE-12] a merge that deletes the `type` of a marker is refused, and one that deletes it with its marker is not", () => {
   const document = writtenAs("one\n\ntwo");
   const [bare, gone] = [
