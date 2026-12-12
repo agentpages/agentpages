@@ -1,8 +1,8 @@
 import { type Authenticator, CAPABILITY, readAssets, tokenAuthenticator } from "agentpages";
-import { readFileSync } from "node:fs";
+import { pathToFileURL } from "node:url";
 import { expect, test } from "vitest";
-import { agentOf, ALICE, BOB, called, get, opened, ORIGIN, post, published, started, wrongHost } from "./support/app.ts";
-import { newPlace, tokenOf } from "./support/cli.ts";
+import { agentOf, ALICE, ASSETS, BOB, called, get, opened, ORIGIN, post, published, started, wrongHost } from "./support/app.ts";
+import { newFolder, newPlace, tokenOf } from "./support/cli.ts";
 import { ask } from "./support/sockets.ts";
 
 const HOSTED = "https://pages.example";
@@ -48,13 +48,12 @@ test("[CMD-16] a server asks the limiter of its host", async () => {
   await expect(called(server, ["types_list", {}])).resolves.toMatchObject({ error: "RateLimited" });
 });
 
-test("[CMD-16] the browser code of the package has an address, and a host can change it", async () => {
-  const path = new URL(import.meta.resolve("agentpages/assets/shell.js"));
-  const { assets, types } = readAssets(new URL(".", path));
+test("[CMD-16] a host serves the browser code of a folder, with its own CSS after it", async () => {
+  const { assets, types } = readAssets(pathToFileURL(`${newFolder()}/`));
   const { app } = await started({ assets: { ...assets, shellCss: `${assets.shellCss}:root { --brand: red }` }, types });
 
-  expect(assets.shellJs).toBe(readFileSync(path, "utf8"));
-  await expect((await get(app, [`${ORIGIN}/assets/shell.css`])).text()).resolves.toMatch(/:root \{ --brand: red \}$/u);
+  await expect((await get(app, [`${ORIGIN}/assets/shell.js`])).text()).resolves.toBe(ASSETS.shellJs);
+  await expect((await get(app, [`${ORIGIN}/assets/shell.css`])).text()).resolves.toBe(`${ASSETS.shellCss}:root { --brand: red }`);
 });
 
 test("[CMD-15] a server with TLS serves the shell and each page under its origin", async () => {
