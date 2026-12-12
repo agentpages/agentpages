@@ -7,24 +7,35 @@ import { heldAt, type HeldPiece, type Moves } from "./moves.js";
 import { insertPieces, lengthOf, lengthOfAll, type Piece } from "./pieces.js";
 import { isAtom } from "./places.js";
 
-/** Puts every atom of a block where a letter or another atom stands in the text. */
-const atomsWritten = (text: Y.Text, [at, was, now]: [number, readonly (Node | null)[], Node]): void => {
-  now.forEach((atom, offset) => {
-    if (!isAtom(atom) || was[offset]?.hasMarkup(atom.type, atom.attrs, was[offset].marks) === true) return;
-    text.delete(at + offset, 1);
-    insertWords(text, [at + offset, atom]);
-  });
+/** The first of the letters that Unicode gives no meaning. */
+const PRIVATE_LETTERS = 0xe0_00;
+
+/** What an atom is: two that say the same are one to a comparison. */
+const atomKey = ({ type, attrs }: Node): string => JSON.stringify([type.name, attrs]);
+
+/** Reads blocks as text in which every atom is a letter of its own, which none of them has. */
+const readerOf = (blocks: readonly Node[]): ((block: Node) => string) => {
+  const words = blocks.map(({ textContent }) => textContent).join("");
+  const letters = new Map<string, string>();
+  let code = PRIVATE_LETTERS;
+  for (const atom of new Set(blocks.flatMap(({ children }) => children.filter(isAtom).map(atomKey)))) {
+    while (words.includes(String.fromCodePoint(code))) code += 1;
+    letters.set(atom, String.fromCodePoint(code));
+    code += 1;
+  }
+  return ({ children }) => children.map((each) => letters.get(atomKey(each)) ?? each.textContent).join("");
 };
 
-/** Makes the letters of a block that begin at a place of the text other letters. What both have stays the same to Yjs, letter by letter. */
-const rewordedIn = (text: Y.Text, [at, was, now]: [number, Node, Node]): void => {
-  let places: (Node | null)[] = was.children.flatMap((words) => Array.from({ length: words.nodeSize }, () => (words.isText ? null : words)));
-  for (const { at: offset, gone, come } of hunksBetween(was.textContent, now.textContent).toReversed()) {
-    text.delete(at + offset, gone.length);
-    text.insert(at + offset, come);
-    places = [...places.slice(0, offset), ...Array.from({ length: come.length }, () => null), ...places.slice(offset + gone.length)];
+/** Makes the letters and atoms of a block that begin at a place of the text others. What both have stays the same to Yjs, one by one. */
+const rewordedIn = (text: Y.Text, [start, was, now]: [number, Node, Node]): void => {
+  const read = readerOf([was, now]);
+  let shift = 0;
+  for (const { at, gone, come } of hunksBetween(read(was), read(now))) {
+    const from = at + shift;
+    text.delete(start + from, gone.length);
+    now.cut(from, from + come.length).children.reduce((place, words) => insertWords(text, [place, words]), start + from);
+    shift += come.length - gone.length;
   }
-  atomsWritten(text, [at, places, now]);
 };
 
 const styledIn = (text: Y.Text, [at, now]: [number, Node]): void => {
