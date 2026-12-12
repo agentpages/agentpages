@@ -15,8 +15,14 @@ export interface Site {
   route: (request: Request) => Route;
 }
 
-/** What any host serves that the deployment does not have. */
-export const ELSEWHERE: Site = { headers: {}, route: () => ({ name: "elsewhere", answer: () => refusal(403) }) };
+const wrongHost = (origin: string, requested: string): string =>
+  `This server answers at ${origin}, and this request is for ${requested}. Open ${origin}. Behind a proxy, the origin of the server is the address people open, and the proxy passes on the Host header as it came.\n`;
+
+/** What any host serves that the deployment at `origin` does not have: what to change. */
+export const elsewhere = (origin: string): Site => ({
+  headers: { "x-content-type-options": "nosniff", "cache-control": "no-store" },
+  route: () => ({ name: "elsewhere", answer: ({ url }) => new Response(wrongHost(origin, new URL(url).origin), { status: 403 }) }),
+});
 
 export interface PathRoute extends Route {
   method: "GET" | "POST";

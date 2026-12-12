@@ -2,12 +2,20 @@ import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { userInfo } from "node:os";
 import * as v from "valibot";
-import { checked, type Secrets } from "../auth/secrets.js";
+import { MIN_LENGTH, type TokenUser } from "../auth/secrets.js";
+
+/** What the command keeps of its user and of itself. */
+export interface Secrets extends TokenUser {
+  /** The `key` of `open`. */
+  key: string;
+}
+
+const StrongSchema = v.pipe(v.string(), v.minLength(MIN_LENGTH));
 
 const SecretsSchema = v.pipe(
   v.string(),
   v.parseJson(),
-  v.object({ subject: v.string(), name: v.string(), token: v.string(), key: v.string() }),
+  v.object({ subject: v.string(), name: v.string(), token: StrongSchema, key: StrongSchema }),
 );
 
 const random = (bytes: number): string => randomBytes(bytes).toString("base64url");
@@ -17,7 +25,7 @@ const newSecrets = (): Secrets => ({ subject: random(32), name: userInfo().usern
 const parsed = (path: string): Secrets => {
   const text = readFileSync(path, "utf8");
   try {
-    return checked(v.parse(SecretsSchema, text));
+    return v.parse(SecretsSchema, text);
   } catch {
     throw new Error(`${path} does not hold the secrets of agentpages. Repair it, or move it away to start as a new user.`);
   }

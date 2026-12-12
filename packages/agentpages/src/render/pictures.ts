@@ -6,8 +6,8 @@ import { RENDER_PATH } from "./page.js";
 import { passesUnder } from "./pass.js";
 
 /** The renderer of a server that has a browser. */
-export const picturesIn = ({ origin, secrets, clock, startBrowser }: Options): { renderer: ClosableRenderer } | undefined => {
-  const passes = passesUnder({ secret: secrets.key, now: () => clock.now() });
+export const picturesIn = ({ origin, key, clock, startBrowser }: Options): { renderer: ClosableRenderer } | undefined => {
+  const passes = passesUnder({ secret: key, now: () => clock.now() });
   const address = (job: RenderJob): string => `${origin}${RENDER_PATH}${passes.passFor(job)}`;
   return startBrowser && { renderer: createRenderer({ limits: RENDER_LIMITS, start: startBrowser, address }) };
 };
