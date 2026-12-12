@@ -4,6 +4,7 @@
 
 ```ts
 
+import { Attrs } from 'prosemirror-model';
 import { BODY } from '@agentpages/protocol';
 import { DocKind } from '@agentpages/protocol';
 import { DocOp } from '@agentpages/protocol';
@@ -11,13 +12,27 @@ import { DocView } from '@agentpages/protocol';
 import { ErrorName } from '@agentpages/protocol';
 import { LiveModel } from '@agentpages/protocol';
 import { MAIN } from '@agentpages/protocol';
+import { Mark } from 'prosemirror-model';
 import { Node as Node_2 } from 'prosemirror-model';
 import { Schema } from 'prosemirror-model';
 import { Transform } from 'prosemirror-transform';
 import * as Y from 'yjs';
 
+// @public
+export const attributesOf: (marks: readonly Mark[]) => Record<string, Attrs | null>;
+
 // @public (undocumented)
 export type BlockName = "textblock" | "divider" | "contents" | "pending";
+
+// Warning: (ae-forgotten-export) The symbol "Into" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const blockOf: (run: Run, into?: Into) => Node_2;
+
+// Warning: (ae-forgotten-export) The symbol "Ops" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const blocksIn: (text: Ops, into?: Into) => Node_2[];
 
 // Warning: (ae-forgotten-export) The symbol "Block" needs to be exported by the entry point index.d.ts
 //
@@ -25,24 +40,6 @@ export type BlockName = "textblock" | "divider" | "contents" | "pending";
 export const blocksOf: (doc: Node_2) => Block[];
 
 export { BODY }
-
-// @public
-export interface Carried {
-    // (undocumented)
-    client: number;
-    // (undocumented)
-    clock: number;
-    // (undocumented)
-    copy: number;
-    // (undocumented)
-    length: number;
-}
-
-// @public
-export const carriedBy: (split: string) => Carried[];
-
-// @public
-export const carriedOf: (origins: readonly LetterId[], copies: readonly LetterId[]) => Carried[];
 
 // @public (undocumented)
 export const depthOf: (node: Node_2) => number;
@@ -69,11 +66,13 @@ export interface Edits {
 // @public (undocumented)
 export const endOf: (input: Pick<Block, "node" | "pos">) => number;
 
+// Warning: (ae-forgotten-export) The symbol "Value" needs to be exported by the entry point index.d.ts
+//
 // @public
-export const FOOTNOTE_LETTER = "￼";
+export const entriesOf: (node: Node_2) => [string, Value][];
 
 // @public
-export const FRAGMENT = "prose";
+export const FOOTNOTE_LETTER = "￼";
 
 // Warning: (ae-forgotten-export) The symbol "Random" needs to be exported by the entry point index.d.ts
 //
@@ -84,10 +83,7 @@ export const freshId: (taken: ReadonlySet<unknown>, random: Random) => string;
 export const hashOf: (nodes: readonly Node_2[]) => string;
 
 // @public
-export const idOfType: (type: Y.XmlElement | Y.XmlText) => Y.ID | null;
-
-// @public
-export const isComplete: (input: Y.Doc) => boolean;
+export const insertBlocks: (text: Y.Text, input: [number, readonly Node_2[]]) => void;
 
 // @public
 export const isHolder: (node: Node_2) => boolean;
@@ -105,20 +101,6 @@ export type Kind = DocKind | "footnote";
 export const KINDS: readonly Kind[];
 
 // @public
-export interface LetterId {
-    // (undocumented)
-    client: number;
-    // (undocumented)
-    clock: number;
-}
-
-// @public
-export const letterIds: (items: readonly Y.Item[]) => LetterId[];
-
-// @public
-export const lettersShown: (block: Y.XmlElement) => Y.Item[];
-
-// @public
 export const LINK_PATTERN: RegExp;
 
 // @public
@@ -126,14 +108,14 @@ export const LOOK = "look";
 
 export { MAIN }
 
+// @public
+export const markerAt: (text: Y.Text, at: number) => Y.Map<unknown>;
+
 // @public (undocumented)
 export type MarkName = "link" | "underline" | "highlight" | "color" | "bold" | "italic" | "strike" | "code" | "footnote";
 
 // @public
 export const MAX_DEPTH = 23;
-
-// @public
-export const originsOf: (block: Y.XmlElement, input: [readonly Y.Item[], unknown]) => LetterId[];
 
 // @public
 export const parseMarkdown: (markdown: string) => Written;
@@ -175,13 +157,35 @@ export type RefusalCode = "guard_mismatch" | "find_none" | "block_gone" | "guard
 export const repairIds: (edit: Transform, random: Random) => void;
 
 // @public
+export interface Run {
+    // (undocumented)
+    marker: Y.Map<unknown> | null;
+    // Warning: (ae-forgotten-export) The symbol "Op" needs to be exported by the entry point index.d.ts
+    //
+    // (undocumented)
+    ops: Op[];
+    start: number;
+}
+
+// @public
+export const runsIn: (text: Ops) => Run[];
+
+// Warning: (ae-forgotten-export) The symbol "Undone" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const sayRedone: (text: Y.Text, undone: Undone) => void;
+
+// @public
 export const schema: Schema<BlockName | "doc" | "text", MarkName>;
 
 // @public
-export const splitOf: (carried: readonly Carried[]) => string;
+export const setAttrs: (marker: Y.Map<unknown>, input: [Node_2, Node_2]) => void;
 
 // @public
-export const wordsOf: (items: readonly Y.Item[]) => string;
+export const TEXT = "prose";
+
+// @public
+export class Unreadable extends Error {}
 
 // @public
 export interface Written {

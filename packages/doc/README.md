@@ -19,10 +19,10 @@ const session = createDocSession({ state, timers, access: capability.access });
 const stop = session.watch((body, status) => show(body, status));
 ```
 
-`createDocSession` keeps a [Yjs](https://yjs.dev) document equal to the Store's, and saves every change made in it. It has no DOM. `body` is the fragment that holds the blocks; it is null until the document was read, and another one after each time it was read again.
+`createDocSession` keeps a [Yjs](https://yjs.dev) document equal to the Store's, and saves every change made in it. It has no DOM. `body` is the text that holds the blocks; it is null until the document was read, and another one after each time it was read again.
 
 - **Saving.** Changes are gathered for 250 ms and saved one update at a time: what is made meanwhile is merged into the next. `flush()` saves at once.
-- **Reading again.** After a resync, a delete, or a save that does not fit, the copy is made anew from what the Store has and what it does not have yet. Where that can no longer be merged, the blocks it was typed in are put back as blocks of their own, which say in `split` that their letters are copies, so that the Store leaves once what it has of them too.
+- **Reading again.** After a resync, or a save that does not fit, the copy is made anew from what the Store has and what it does not have yet. A delete is an edit like any other: what the person typed and the Store did not have yet stays.
 - **Read only.** With the `access` `"read"` from the start. After `Forbidden`, `NotFound` or `LimitExceeded`, once the view is torn down, or when the same update fails twice, nothing more is saved, the person's text stays on the screen, and what the Store has is no longer shown in its place.
 - **Holding.** Between `hold()` and the cancel it returns, what others write waits.
 
@@ -41,4 +41,4 @@ const editor = mountDocEditor(element, { state, timers, random, access, openLink
 - **Structure.** [structure](src/dom/structure) numbers footnotes and keeps tables of contents current with decorations, and keeps which toggles are open, which is the reader's own and is never saved. The caret opens a toggle it goes into.
 - **Links.** A click opens a link of a read-only document, through `openLink`. While editing it places the cursor, and ⌘-click or Ctrl-click opens the link. The link's title says which. A link to a heading goes to it.
 - **Lists.** Blocks are siblings on the screen, so [depths.ts](src/dom/depths.ts) makes the CSS that indents and counts them.
-- **Writing together.** [live](src/dom/live) is what the editor adds to [y-tiptap](https://www.npmjs.com/package/@tiptap/y-tiptap): ids for new blocks, one `XmlText` in each, the `split` of a block made of moved letters, the caret's place, and what undo leaves alone. A block that the editor does not know is left as it is, and pauses the typing.
+- **Writing together.** [live](src/dom/live) binds the editor to the Yjs text. Each step of the person is written as what it changed in the blocks it touched ([steps.ts](src/dom/live/steps.ts)), and what others change is shown as one step over the blocks it touched, so the caret keeps its place ([binding.ts](src/dom/live/binding.ts)). New blocks get ids, and undo takes back only what the person did. A block that the editor does not know is left as it is, and pauses the typing.

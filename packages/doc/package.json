@@ -29,14 +29,13 @@
     "@agentpages/client": "workspace:^",
     "@agentpages/prose": "workspace:^",
     "@agentpages/protocol": "workspace:^",
-    "@tiptap/y-tiptap": "^3.3.2",
     "prosemirror-commands": "^1.7.2",
     "prosemirror-inputrules": "^1.7.0",
     "prosemirror-keymap": "^1.2.3",
     "prosemirror-model": "^1.25.13",
     "prosemirror-state": "^1.4.4",
+    "prosemirror-transform": "^1.12.8",
     "prosemirror-view": "^1.44.1",
-    "y-protocols": "^1.0.7",
     "yjs": "^13.6.33"
   }
 }

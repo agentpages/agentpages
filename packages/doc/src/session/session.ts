@@ -15,7 +15,7 @@ interface Run {
   gate: ActGate;
   listeners: Set<Listen>;
   status: DocStatus;
-  body: Y.XmlFragment | null;
+  body: Y.Text | null;
   /** The update of the last save, if it failed. */
   failed: Uint8Array | null;
   /** Whether the listeners are about to be told. */
@@ -42,7 +42,7 @@ const tellSoon = (run: Run): void => {
 
 /** Shows the document as the Store has it, with what the person has that the Store does not. */
 const open = (run: Run, stored: Uint8Array | null): void => {
-  const { body, unsent } = copyOf(stored, run.body === null ? undefined : { body: run.body, unsent: run.outbox.unsent() });
+  const { body, unsent } = copyOf(stored, run.outbox.unsent());
   run.body = body;
   if (!run.status.readOnly) run.outbox.resume(unsent);
   body.doc?.on("update", (update: Uint8Array, origin: unknown) => {

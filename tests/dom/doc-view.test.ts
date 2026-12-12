@@ -1,5 +1,5 @@
 import { mountDocView } from "@agentpages/doc";
-import { FRAGMENT } from "@agentpages/prose";
+import { TEXT } from "@agentpages/prose";
 import { type HostCapability, toBase64, UI_INITIALIZE } from "@agentpages/protocol";
 import { expect, onTestFinished, test } from "vitest";
 import * as Y from "yjs";
@@ -58,7 +58,7 @@ const ADDRESS = "https://example.test/";
 /** The state of a document of one paragraph that is a link. */
 const linked = (): string => {
   const yjs = new Y.Doc();
-  writeIn(yjs.getXmlFragment(FRAGMENT), ["a1", { text: "hello", link: ADDRESS }]);
+  writeIn(yjs.getText(TEXT), ["a1", { text: "hello", link: ADDRESS }]);
   return toBase64(Y.encodeStateAsUpdate(yjs));
 };
 

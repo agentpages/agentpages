@@ -58,11 +58,11 @@ The codes of a refusal are in [refusal.ts](src/model/refusal.ts).
 
 ## The engine
 
-`proseModel` is the `Model` of live documents named `prose`. [The spec](../../spec/agentpages.md#61-the-prose-model) says what its bytes are.
+`proseModel` is the `Model` of live documents named `prose`. [The spec](../../spec/agentpages.md#61-the-prose-model) says what its bytes are: one Yjs text, in which a marker ends each block ([flat.ts](src/model/flat.ts)). A split inserts a marker and a join deletes one, so no letter is ever copied. What one person types at the end of a block stays in it while another adds a block after it, and what one types where another removes a block begins the block after.
 
-- **The reader never writes.** The reader of an editor's binding removes what it cannot show; a Store refuses it instead.
+- **The reader never writes.** What it cannot read is an error. The editor's binding reads with the same code.
 - **Blocks are matched by id.** So an edit of one block leaves every other alone, and a block that is reworded keeps the letters that stay.
-- **Moved words are left once.** Yjs copies letters that move between blocks. A block an editor makes of moved letters says where they came from in `split` ([split.ts](src/model/split.ts)); when two blocks carried away the same letter, [splits.ts](src/engine/splits.ts) leaves it in the later one. It runs only when an update brings a `split`, linear in the blocks and `n log n` in the runs ([sweep.ts](src/engine/sweep.ts)).
-- **Lost words come back.** Yjs drops what is typed into a block that someone else removes or moves. The engine finds those letters in the update, and puts them at the end.
-- **Folds are kept.** [cache.ts](src/engine/cache.ts) keeps the last eight documents folded, with what each block reads as, keyed by session and last part: the parts of a revision never change, so a keystroke costs what its update holds, in any process. A merge of 5,000 blocks takes about 12 ms, most of it writing the whole state that a change returns; a read takes under 100 ms.
+- **Letters always have a block.** Letters that no marker of a block of text ends get one, with a notice.
+- **One of each letter.** Yjs's undo and redo, and a restore, write new letters for those they bring back. Their writer says in the map `again` which letters they are, once and beside the text, where no format or place can change it ([again.ts](src/model/again.ts), [redone.ts](src/model/redone.ts)), and the Store leaves the first of letters that are the same letter.
+- **Folds are kept.** [cache.ts](src/engine/cache.ts) keeps the last eight documents folded, keyed by session and last part: the parts of a revision never change, so a keystroke costs what its update holds, in any process.
 - **The Store's Yjs client** comes from the session of the document, and is beyond 2^32, where no editor chooses its own. An update that writes as a Store, or reaches a clock beyond 2^32, is refused: the first would clash with what the Store writes next, and the second would push clocks past what a number holds exactly.

@@ -1,14 +1,15 @@
 import type { LiveChange } from "@agentpages/protocol";
 import type { Attrs, Node } from "prosemirror-model";
 import * as Y from "yjs";
-import { FRAGMENT, LOOK } from "../model/names.js";
+import { againOf } from "../model/again.js";
+import { blocksIn, Unreadable } from "../model/flat.js";
+import { AGAIN, LOOK, TEXT } from "../model/names.js";
 import { schema } from "../model/schema.js";
-import { blockIn, Unreadable } from "./blocks.js";
 
-export const fragmentOf = (yjs: Y.Doc): Y.XmlFragment => yjs.getXmlFragment(FRAGMENT);
+export const textOf = (yjs: Y.Doc): Y.Text => yjs.getText(TEXT);
 
 /** How the document looks: the attributes of its root. */
-export const lookOf = (yjs: Y.Doc): Y.Map<string | number | boolean> => yjs.getMap(LOOK);
+export const lookOf = (yjs: Y.Doc): Y.Map<unknown> => yjs.getMap(LOOK);
 
 const lookIn = (yjs: Y.Doc): Attrs => {
   const look = lookOf(yjs).toJSON();
@@ -19,39 +20,37 @@ const lookIn = (yjs: Y.Doc): Attrs => {
 
 /** Checks the look of a document alone, which is all an update to it can leave unreadable. */
 export const checkLook = (yjs: Y.Doc): void => {
-  schema.node("doc", lookIn(yjs), []).check();
+  schema.node("doc", lookIn(yjs)).check();
 };
 
 /** Whether a Yjs document holds every update that what it was given builds on. */
 export const isComplete = ({ store }: Y.Doc): boolean => store.pendingStructs === null && store.pendingDs === null;
 
-/** A live document as Yjs holds it. */
+/** A live document as Yjs holds it. Its roots are opened first: until then Yjs does not know what they are. */
 export const folded = (parts: readonly Uint8Array[]): Y.Doc => {
   const yjs = new Y.Doc();
+  textOf(yjs);
+  againOf(yjs);
+  lookOf(yjs);
   yjs.transact(() => {
     for (const part of parts) Y.applyUpdate(yjs, part);
   });
   return yjs;
 };
 
-const asElement = (found: Y.XmlElement | Y.XmlText | Y.XmlHook): Y.XmlElement => {
-  if (found instanceof Y.XmlElement) return found;
-  throw new Unreadable("A document has no text outside a block.");
+/** Refuses a Yjs document with a root other than the text, what is written again, and the look. */
+export const checkRoots = (yjs: Y.Doc): void => {
+  const stray = [...yjs.share.keys()].find((root) => ![TEXT, AGAIN, LOOK].includes(root));
+  if (stray !== undefined) throw new Unreadable(`A document has no root ${stray}.`);
 };
 
-/** The elements of the blocks of a document, in their order. */
-export const elementsIn = (yjs: Y.Doc): Y.XmlElement[] => fragmentOf(yjs).toArray().map(asElement);
-
 /**
- * The document that Yjs holds, a block for each element. It changes nothing: what cannot be read is an error, and
- * never removed. A merge of two documents can always be read, for every block is valid beside any other.
+ * The document that Yjs holds. It changes nothing: what cannot be read is an error, and never removed. A merge of two
+ * documents can always be read, for every block is valid beside any other.
  */
-export const documentIn = (yjs: Y.Doc, read: (element: Y.XmlElement) => Node = blockIn): Node => {
-  const doc = schema.node("doc", lookIn(yjs), elementsIn(yjs).map(read));
-  const stray = [...yjs.share.keys()].find((root) => root !== FRAGMENT && root !== LOOK);
-  if (stray !== undefined) throw new Unreadable(`A document has no root ${stray}.`);
-  doc.check();
-  return doc;
+export const documentIn = (yjs: Y.Doc): Node => {
+  checkRoots(yjs);
+  return schema.node("doc", lookIn(yjs), blocksIn(textOf(yjs)));
 };
 
 /** What is done to a live document from now on, until it is asked for. */
@@ -63,6 +62,6 @@ export const recorded = (yjs: Y.Doc): ((notices: string[]) => LiveChange | null)
   yjs.on("update", record);
   return (notices) => {
     yjs.off("update", record);
-    return updates.length === 0 ? null : { update: Y.mergeUpdates(updates), state: Y.encodeStateAsUpdate(yjs), notices };
+    return updates.length === 0 ? null : { update: Y.mergeUpdates(updates), notices };
   };
 };

@@ -4,9 +4,9 @@ import { edit } from "../edit/edit.js";
 import { read } from "../read/read.js";
 import { arrived, malformed } from "./admit.js";
 import { changing, type Made, peeked, readIn } from "./cache.js";
-import { documentIn, elementsIn, folded, recorded } from "./fold.js";
+import { folded, recorded } from "./fold.js";
 import { randomIn, repaired, writing } from "./repair.js";
-import { once, restoredFrom } from "./splits.js";
+import { restoreWritten } from "./restored.js";
 import { written } from "./write.js";
 
 const checked = <T>(schema: Schema<T>, input: unknown): LiveVerdict<T> => {
@@ -16,26 +16,12 @@ const checked = <T>(schema: Schema<T>, input: unknown): LiveVerdict<T> => {
   return malformed([path.join("."), message].filter(Boolean).join(": "));
 };
 
-/** Leaves once what is there twice, and says so. */
-const mended = (yjs: Y.Doc, [document, transaction]: [LiveDocument, Y.Transaction]): string[] => {
-  let notices: string[] = [];
-  writing(yjs, [
-    document,
-    () => {
-      notices = once(yjs, transaction);
-    },
-  ]);
-  return notices;
-};
-
 const mergeOf: LiveModel["merge"] = (document, update) =>
   changing(document, (yjs): [Made, LiveVerdict<LiveChange | null>] => {
     const change = recorded(yjs);
     const outcome = arrived(yjs, update);
     if (!outcome.ok) return ["spoiled", outcome];
-    const { lost, transaction } = outcome.value;
-    const doubled = mended(yjs, [document, transaction]);
-    const made = change([...doubled, ...repaired(yjs, { document, lost, transaction })]);
+    const made = change(repaired(yjs, { document, merged: outcome.value }));
     return [made, { ok: true, value: made }];
   });
 
@@ -58,15 +44,8 @@ const restoreOf: LiveModel["restore"] = (document, earlier) => {
   const now = readIn(document);
   return changing(document, (yjs): [Made, LiveChange | null] => {
     const change = recorded(yjs);
-    const then = folded(earlier);
-    const was = new Set(elementsIn(yjs));
-    writing(yjs, [
-      document,
-      () => {
-        written(yjs, [now, documentIn(then)]);
-        restoredFrom(elementsIn(yjs).filter((element) => !was.has(element)), then);
-      },
-    ]);
+    const past = folded(earlier);
+    writing(yjs, [document, () => { restoreWritten(yjs, [now, past]); }]);
     const made = change([]);
     return [made, made];
   });

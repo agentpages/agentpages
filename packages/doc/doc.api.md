@@ -37,7 +37,7 @@ export interface DocSession {
     close(): void;
     flush(): void;
     hold(): Cancel;
-    watch(listen: (body: Y.XmlFragment | null, status: DocStatus) => void): Cancel;
+    watch(listen: (body: Y.Text | null, status: DocStatus) => void): Cancel;
 }
 
 // @public

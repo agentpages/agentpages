@@ -43,7 +43,8 @@ test("a page cannot be typed in until it was read", () => {
 test("opening a document saves nothing, whatever is in it", () => {
   const editor = mounted();
   write(textIn(editor.stored), ["# a", "1. b", "::c", "---", "", "[x] d"]);
-  textIn(editor.stored).push([new Y.XmlElement("textblock")]);
+  const body = textIn(editor.stored);
+  body.insertEmbed(body.length, new Y.Map([["type", "textblock"]]));
   reset(editor);
   editor.flush();
   editor.timers.advance(60_000);
@@ -71,7 +72,7 @@ test.each([["# |"], ["- |"], ["  |"], ["---"]])("a page of %j alone is not empty
 
 test("a page that others emptied can be typed in", async () => {
   const editor = editing(["a", "b|"]);
-  others(editor, (body) => { body.delete(0, 2); });
+  others(editor, (body) => { body.delete(0, body.length); });
   await Promise.resolve();
   const empty = page(editor);
   editor.view.focus();
@@ -83,12 +84,11 @@ test("a page that others emptied can be typed in", async () => {
 
 test("a block that this editor does not know stays in the document, and nothing is typed until it goes", async () => {
   const editor = editing(["a|"]);
-  const block = new Y.XmlElement("chart");
-  others(editor, (body) => { body.push([block]); });
+  others(editor, (body) => { body.insertEmbed(body.length, new Y.Map([["type", "chart"]])); });
   await type(editor, "b");
   const telling = told(editor);
   editor.flush();
-  others(editor, (body) => { body.delete(1, 1); });
+  others(editor, (body) => { body.delete(body.length - 1, 1); });
 
   expect([page(editor), telling, told(editor)]).toStrictEqual([["a|"], "This page is newer than its editor. Reload to write.", ""]);
   expect(editor.sent).toStrictEqual([]);
