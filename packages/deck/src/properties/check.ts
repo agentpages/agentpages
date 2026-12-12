@@ -24,7 +24,8 @@ const namesNear = (names: readonly string[], property: string): string => {
 /** A property as it was written. */
 export type PropertyWrite = [property: string, value: unknown];
 
-const unknownFault = ({ code, names }: { code: PropertyCode; names: readonly string[] }, [property, value]: PropertyWrite): PropertyFault => ({
+/** A fault that says which names there are, or only those that have what was written in them. */
+export const unknownFault = ({ code, names }: { code: PropertyCode; names: readonly string[] }, [property, value]: PropertyWrite): PropertyFault => ({
   code,
   property,
   received: shown(value),

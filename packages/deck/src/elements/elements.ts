@@ -23,9 +23,12 @@ const OF_KIND: Readonly<Record<ElementKind, readonly AttributeName[]>> = {
   frame: ["page", "alt"],
 };
 
+/** The attributes that elements of a kind may have. */
+export const attributesOf = (kind: ElementKind): AttributeName[] => [...OF_KIND[kind], ...OF_ALL];
+
 /** What is wrong with an attribute of an element of a kind and its value, if anything. */
 export const elementFault = (kind: ElementKind, attribute: PropertyWrite): PropertyFault | undefined =>
-  attributeFault({ names: [...OF_KIND[kind], ...OF_ALL], rules: ELEMENT_ATTRIBUTES }, attribute);
+  attributeFault({ names: attributesOf(kind), rules: ELEMENT_ATTRIBUTES }, attribute);
 
 /** Whether elements of a kind hold others. */
 export const holdsElements = (kind: ElementKind): boolean => kind === "group" || kind === "shape";
@@ -49,7 +52,7 @@ export interface SlideAttributes {
   dir?: "ltr" | "rtl" | "auto";
 }
 
-const SLIDE_ATTRIBUTES: Rules<SlideAttributes> = {
+export const SLIDE_ATTRIBUTES: Rules<SlideAttributes> = {
   transition: oneOf("none", "fade", "push", "move"),
   lang: ELEMENT_ATTRIBUTES.lang,
   dir: ELEMENT_ATTRIBUTES.dir,

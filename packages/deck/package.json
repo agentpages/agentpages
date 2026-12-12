@@ -27,9 +27,12 @@
   "dependencies": {
     "@agentpages/prose": "workspace:^",
     "@agentpages/protocol": "workspace:^",
+    "@noble/hashes": "^2.5.0",
     "colord": "^2.14.1",
     "css-tree": "^3.2.1",
-    "htmlparser2": "^12.0.0"
+    "htmlparser2": "^12.0.0",
+    "valibot": "^1.5.0",
+    "yjs": "^13.6.33"
   },
   "devDependencies": {
     "@types/css-tree": "^3.2.0"

@@ -205,6 +205,9 @@ importers:
       '@agentpages/protocol':
         specifier: workspace:^
         version: link:../protocol
+      '@noble/hashes':
+        specifier: ^2.5.0
+        version: 2.5.0
       colord:
         specifier: ^2.14.1
         version: 2.14.1
@@ -214,6 +217,12 @@ importers:
       htmlparser2:
         specifier: ^12.0.0
         version: 12.0.0
+      valibot:
+        specifier: ^1.5.0
+        version: 1.5.0(typescript@7.0.2)
+      yjs:
+        specifier: ^13.6.33
+        version: 13.6.33
     devDependencies:
       '@types/css-tree':
         specifier: ^3.2.0

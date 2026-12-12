@@ -4,6 +4,54 @@
 
 ```ts
 
+import { LiveModel } from '@agentpages/protocol';
+import { LiveVerdict } from '@agentpages/protocol';
+import * as Y from 'yjs';
+
+// @public
+export const createDeckDocument: (input: {
+    maxSlides: number;
+    maxStyles: number;
+}) => DeckDocument<DeckReading>;
+
+// @public
+export const createSlideDocument: (input: {
+    maxElements: number;
+}) => DeckDocument<SlideReading>;
+
+// @public
+export interface DeckAttributes {
+    cover?: string;
+    size?: "16:9" | "4:3";
+    // (undocumented)
+    title?: string;
+}
+
+// @public
+export interface DeckDocument<T> {
+    edit: (yjs: Y.Doc, edit: {
+        ops: readonly ThingOp[];
+        random: () => number;
+    }) => LiveVerdict<null>;
+    // (undocumented)
+    model: LiveModel;
+    read: (yjs: Y.Doc) => T;
+}
+
+// @public
+export interface DeckReading {
+    // (undocumented)
+    attributes: DeckAttributes;
+    hashes: {
+        outline: Record<string, string>;
+        styles: Record<string, string>;
+    };
+    // (undocumented)
+    outline: (OutlineSlide | OutlineSection)[];
+    // (undocumented)
+    theme: Theme;
+}
+
 // @public (undocumented)
 export const ELEMENT_KINDS: readonly ["text", "group", "picture", "video", "shape", "line", "chart", "drawing", "frame"];
 
@@ -179,6 +227,39 @@ export interface ListItem {
 }
 
 // @public
+export interface NewThing {
+    // (undocumented)
+    holds?: NewThing[] | undefined;
+    // (undocumented)
+    id?: string | undefined;
+    // (undocumented)
+    kind: string;
+    // (undocumented)
+    set?: Record<string, unknown> | undefined;
+}
+
+// @public
+export interface OutlineSection {
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    kind: "section";
+    // (undocumented)
+    slides: OutlineSlide[];
+    // (undocumented)
+    title?: string;
+}
+
+// @public
+export interface OutlineSlide {
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    kind: "slide";
+    skipped?: boolean;
+}
+
+// @public
 export interface Place {
     // (undocumented)
     column: number;
@@ -257,6 +338,14 @@ export interface SlideElement {
 
 // @public
 export const slideFault: (name: string, value: unknown) => PropertyFault | undefined;
+
+// @public
+export interface SlideReading {
+    hash: string;
+    hashes: Record<string, string>;
+    // (undocumented)
+    slide: Slide;
+}
 
 // @public
 export interface SlideWords {
@@ -344,6 +433,39 @@ export type ThemeToken = {
     color: string;
 } | {
     font: string;
+};
+
+// @public
+export type ThingOp = {
+    op: "insert";
+    root: string;
+    things: NewThing[];
+    at: ThingTarget;
+} | {
+    op: "move";
+    root: string;
+    ids: string[];
+    at: ThingTarget;
+} | {
+    op: "delete";
+    root: string;
+    ids: string[];
+    ifHash?: string[] | undefined;
+    force?: boolean | undefined;
+} | {
+    op: "set";
+    root: string;
+    id?: string | undefined;
+    set: Record<string, unknown>;
+};
+
+// @public
+export type ThingTarget = {
+    side: "before" | "after";
+    of: string;
+} | {
+    side: "start" | "end";
+    in?: string | undefined;
 };
 
 // @public (undocumented)

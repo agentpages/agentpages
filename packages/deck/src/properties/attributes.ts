@@ -31,7 +31,7 @@ const UNIT: Rule<[string, string]> = {
   allows: (value): value is [string, string] => Array.isArray(value) && value.length === 2 && value.every(isShort),
 };
 
-const NAME = matching(NAME_PATTERN, "1 to 255 characters");
+export const NAME: Rule<string> = matching(NAME_PATTERN, "1 to 255 characters");
 const FILE = matching(ID_PATTERN, "the id of a file of the page");
 const ADDRESS = matching(UUID_PATTERN, "the pageId of a page, such as 3f2b8c1e-0d4a-4b7e-9c55-1a2b3c4d5e6f");
 const CUT = written(String.raw`(?:0|[1-9]\d?)(?:\.\d{1,3})?%`, "a share of the picture below 100%, such as 12.5%");

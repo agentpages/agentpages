@@ -1,0 +1,59 @@
+import { attributesOf, ELEMENT_KINDS, type ElementKind, holdsElements, type Slide, SLIDE_ATTRIBUTES, type SlideAttributes, type SlideElement } from "../elements/elements.js";
+import { type Entries, inRoot } from "../entries/entries.js";
+import { type DeckDocument, liveDocument } from "../live/model.js";
+import { ELEMENT_ATTRIBUTES, type ElementAttributes } from "../properties/attributes.js";
+import { fitting } from "../properties/fitting.js";
+import { classesIn, lookFault, styleIn } from "../properties/look.js";
+import { hashesIn, hashOfAll } from "../things/hash.js";
+import { type KindRule, thingsIn } from "../things/things.js";
+import { type Standing, type Tree, treeOf } from "../things/tree.js";
+
+const OF_SLIDE = ["transition", "lang", "dir"] as const;
+
+/** The root of the slide itself, and the one of what is on it. */
+const [SLIDE, ELEMENTS] = ["slide", "elements"];
+
+const kindRuleOf = (kind: ElementKind): KindRule => ({
+  holds: new Set(holdsElements(kind) ? ELEMENT_KINDS : null),
+  fault: (write) => lookFault({ names: attributesOf(kind), rules: ELEMENT_ATTRIBUTES }, write),
+});
+
+const KINDS = new Map<string, KindRule>(ELEMENT_KINDS.map((kind) => [kind, kindRuleOf(kind)]));
+
+/** A slide as it reads, with the hashes that an edit names. */
+export interface SlideReading {
+  slide: Slide;
+  /** The hash of the slide with all that is on it. */
+  hash: string;
+  /** The hash of each element, by its id. */
+  hashes: Record<string, string>;
+}
+
+const elementOf = (tree: Tree, { thing: { id, kind, properties } }: Standing): SlideElement[] =>
+  ELEMENT_KINDS.filter((one) => one === kind).map((one) => ({
+    id,
+    kind: one,
+    classes: classesIn(properties),
+    style: styleIn(properties),
+    attributes: fitting<ElementAttributes>({ names: attributesOf(one), rules: ELEMENT_ATTRIBUTES, held: properties }),
+    children: elementsIn(tree, id),
+  }));
+
+const elementsIn = (tree: Tree, parent: string | null): SlideElement[] => tree.childrenOf(parent).flatMap((standing) => elementOf(tree, standing));
+
+const readSlide = (entries: Entries): SlideReading => {
+  const own = inRoot(entries, SLIDE);
+  const tree = treeOf({ things: thingsIn(inRoot(entries, ELEMENTS)), kinds: KINDS });
+  const attributes = fitting<SlideAttributes>({ names: OF_SLIDE, rules: SLIDE_ATTRIBUTES, held: own });
+  return { slide: { classes: classesIn(own), style: styleIn(own), attributes, elements: elementsIn(tree, null) }, hash: hashOfAll(tree, own), hashes: hashesIn(tree) };
+};
+
+/** The documents of slides, each of at most `maxElements` elements. */
+export const createSlideDocument = ({ maxElements }: { maxElements: number }): DeckDocument<SlideReading> =>
+  liveDocument(
+    {
+      values: new Map([[SLIDE, (write) => lookFault({ names: OF_SLIDE, rules: SLIDE_ATTRIBUTES }, write)]]),
+      things: new Map([[ELEMENTS, { kinds: KINDS, most: maxElements }]]),
+    },
+    readSlide,
+  );

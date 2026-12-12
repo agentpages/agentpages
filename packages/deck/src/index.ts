@@ -10,3 +10,9 @@ export { faultMessage, isStyleName, type PropertyCode, type PropertyFault, style
 export type { Rule } from "./properties/rule.js";
 export { type Style, type StyleName, STYLES } from "./properties/styles.js";
 export { STYLE_CLASS, type Theme, THEMED_KINDS, type ThemedKind, type ThemeStyle, type ThemeToken, TOKEN, TOKEN_NAME } from "./theme/theme.js";
+export type { DeckAttributes } from "./deck/attributes.js";
+export { createDeckDocument, type DeckReading } from "./deck/deck.js";
+export type { OutlineSection, OutlineSlide } from "./deck/outline.js";
+export type { NewThing, ThingOp, ThingTarget } from "./edit/ops.js";
+export type { DeckDocument } from "./live/model.js";
+export { createSlideDocument, type SlideReading } from "./slide/slide.js";

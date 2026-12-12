@@ -717,7 +717,7 @@ interface TypeContent {
 - A `place` is `{ parent?, order }`. Things with one `parent`, and those with none, stand in the order of their `order`, compared by code unit, and then of their id. An `order` is letters and digits and does not end in `0`, so there is always another between two. `[DECK-10]`
 - A move writes a `place` and nothing else, so whatever else is written to the thing at the same time stays. Of two moves of one thing one stands, whole. `[DECK-11]`
 - A delete sets `gone` on the thing and on all that is in it. An undo of it takes `gone` away again. `[DECK-12]`
-- A section holds slides, and a `group` or a `shape` holds elements. A thing whose parent is gone, is not there or holds nothing reads as if it stood right after that parent, or last when that parent has no place. Nothing is written, so it is back in its parent when the parent is back. `[DECK-13]`
+- A section holds slides, and a `group` or a `shape` holds elements. A thing whose parent is gone, is not there or holds nothing reads as if it stood right after that parent, or where its own `order` puts it when that parent has no place. Nothing is written, so it is back in its parent when the parent is back. `[DECK-13]`
 - A `merge` that would leave things in each other puts each of them that it moved back where it was, with a notice. `[DECK-14]`
 - The `kind` of a thing does not change. A `merge` that gives a thing that is there another one returns `InvalidParams` with the `code` `id_taken`. `[DECK-15]`
 - A `restore` leaves every entry as the revision has it. What others write meanwhile merges with that. `[DECK-16]`
@@ -726,7 +726,7 @@ interface TypeContent {
 
 - A `merge` that brings a root, a key or a value that is not of this section returns `InvalidParams`. Its message names the entry, what it holds and what it may hold. `[DECK-17]`
 - PROSE-20 holds for both models, and so does its `writer_taken` for a value in place of a letter. `[DECK-18]`
-- A Store may limit how many elements a slide holds, how many slides and sections a deck, and how many styles a theme. A `merge` that leaves more than it found and more than that returns `LimitExceeded`. `[DECK-19]`
+- A Store may limit how many elements a slide holds, how many slides and sections a deck, and how many styles a theme. A `merge` that leaves more than it found and more than that returns `LimitExceeded`, and so does one that leaves a thing more than 64 deep in others. `[DECK-19]`
 - The hash of a thing is eight digits of its properties and of what it holds, in order. Its id and its place are no part of it. `[DECK-20]`
 
 **Looks.** A look is a set of properties named as in CSS. Each value has one form, which is CSS too.
@@ -734,7 +734,7 @@ interface TypeContent {
 | Properties | Values |
 |---|---|
 | `position` | `relative`, in the flow, or `absolute` |
-| `left` `top` `right` `bottom` `width` `height` `max-width` | px or %; `auto`, `fit-content` or `none` where CSS has it |
+| `left` `top` `right` `bottom` `width` `height` `max-width` `min-height` | px or %; `auto`, `fit-content` or `none` where CSS has it |
 | `z-index` | a whole number, for an element in the flow |
 | `margin-top` and the other three, `padding-top` and the other three | px |
 | `display` `flex-direction` `row-gap` `column-gap` `justify-content` `align-items` `align-self` `flex-grow` `flex-shrink` `flex-basis` `grid-template-columns` `grid-column` | as in CSS; `display` is `block`, `flex` or `grid` |
@@ -743,7 +743,7 @@ interface TypeContent {
 | `border-top-left-radius` and the other three | px or % |
 | `box-shadow` `opacity` `filter` `transform` `mix-blend-mode` | one shadow; 0 to 1; `blur()`; `rotate()`; a mode |
 | `object-fit` `object-position` | how a picture fills its box |
-| `color` `font-family` `font-size` `font-weight` `font-style` `font-variant-numeric` `line-height` `letter-spacing` `text-align` `text-transform` `text-decoration` `text-decoration-color` `text-decoration-thickness` `white-space` `writing-mode` | as in CSS |
+| `color` `font-family` `font-size` `font-weight` `font-style` `font-variant-numeric` `line-height` `letter-spacing` `text-align` `text-transform` `text-shadow` `text-decoration` `text-decoration-color` `text-decoration-thickness` `white-space` `writing-mode` | as in CSS; `text-shadow` is one shadow |
 | `vertical-align` | of a cell of a table |
 
 - A length is in px of the canvas, a colour is hex in lowercase or `var(--name)`, and a shorthand is no property: each side and each corner is one of its own, so two people who change two of them both keep theirs. `[DECK-21]`
