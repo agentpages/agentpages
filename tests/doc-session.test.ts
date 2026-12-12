@@ -232,17 +232,30 @@ const lettersOf = (update: Uint8Array): string =>
 
 const MOST = 2000;
 
+/** Lets a session save what waits, and then what did not fit. */
+const savedTwice = async ({ live, timers }: { live: FakeLive; timers: ManualTimers }): Promise<void> => {
+  timers.advance(250);
+  await live.sent[0]?.answer(accepted);
+  timers.advance(250);
+};
+
 test.each([{ over: 0, saves: [3, 1] }, { over: 1, saves: [2, 2] }])("[LIVE-12] a save has as many updates as make at most maxUpdateBytes ($over over)", async ({ over, saves }) => {
   const { live, timers, body } = lone(MOST);
   const [first = 0, second = 0] = sizesOf(body, ["a".repeat(300), "b".repeat(300)]);
   const left = MOST - first - second;
   const sizes = sizesOf(body, ["c".repeat(left - (second - 300) + over), "d".repeat(300)]);
-  timers.advance(250);
-  await live.sent[0]?.answer(accepted);
-  timers.advance(250);
+  await savedTwice({ live, timers });
 
   expect(sizes[0]).toBe(left + over);
   expect(live.sent.map(({ update }) => new Set(Array.from(lettersOf(update))).size)).toStrictEqual(saves);
+});
+
+test("[LIVE-12] an update beyond maxUpdateBytes is sent alone, and the next ones after it", async () => {
+  const { live, timers, body } = lone(100);
+  sizesOf(body, ["a".repeat(300), "b"]);
+  await savedTwice({ live, timers });
+
+  expect(live.sent.map(({ update }) => lettersOf(update))).toStrictEqual(["a".repeat(300), "b"]);
 });
 
 test("[DOC-56] who watches a document is told once of changes made together, and not at all after they stop", async () => {

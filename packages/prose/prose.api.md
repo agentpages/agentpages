@@ -96,9 +96,6 @@ export const KINDS: readonly ["paragraph", "heading", "bullet", "ordered", "chec
 // @public
 export const LINK_PATTERN: RegExp;
 
-// @public
-export const LOOSE = "";
-
 export { MAIN }
 
 // @public (undocumented)
