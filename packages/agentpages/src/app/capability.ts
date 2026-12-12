@@ -1,5 +1,5 @@
 import { proseModel } from "@agentpages/prose";
-import { type Capability, type LiveModel, PROSE } from "@agentpages/protocol";
+import { type Capability, type LiveModel, PROSE, type RenderLimits } from "@agentpages/protocol";
 
 /** What the live documents of the server are. */
 export const MODELS: ReadonlyMap<string, LiveModel> = new Map([[PROSE, proseModel]]);
@@ -21,3 +21,6 @@ export const CAPABILITY: Omit<Capability, "version" | "render"> = {
   identity: {},
   files: { maxFileBytes: 10_485_760 },
 };
+
+/** Of a picture that is larger, a model sees a smaller copy. */
+export const RENDER_LIMITS: RenderLimits = { maxWidth: 1568, maxHeight: 1568, settleTimeoutMs: 10_000 };

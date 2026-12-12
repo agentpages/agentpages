@@ -46,7 +46,7 @@ export const actorsUnder = (actorKey: string): Actors => {
   const idOf = async (subject: string, pageId = ""): Promise<string> => base64url(await hmac(key, bytesOf(`${pageId}/${subject}`)));
   return {
     actorOf: async ({ principal, pageId }) =>
-      principal.kind === "viewer" ? { kind: "viewer", id: await idOf(principal.subject, pageId) } : { kind: principal.kind },
+      principal.kind === "viewer" ? { kind: "viewer", id: await idOf(principal.subject, pageId) } : { kind: principal.kind === "agent" ? "agent" : "anonymous" },
     viewerOf: async ({ principal, pageId }) =>
       principal.kind === "viewer" ? { id: await idOf(principal.subject, pageId), ...named(principal) } : null,
   };

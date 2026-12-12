@@ -1,3 +1,4 @@
+import type { RenderProcess } from "@agentpages/renderer";
 import type { Clock, Storage } from "@agentpages/storage";
 import type { Secrets } from "../auth/secrets.js";
 import type { Assets } from "../main/documents.js";
@@ -14,6 +15,8 @@ export interface Options {
   assets: Assets;
   /** The types every agent can use. `open` publishes those that are missing or changed. */
   types: readonly SeededType[];
+  /** Starts the process that takes one picture of a page. Without it agents cannot see their pages. */
+  startBrowser?: () => RenderProcess;
 }
 
 export interface App {
@@ -21,4 +24,6 @@ export interface App {
   fetch(request: Request): Promise<Response>;
   /** Clears some of what is past its retention, and resolves with how much: call it again until that is 0. */
   sweep(): Promise<number>;
+  /** Ends the picture that is being taken, and takes no other. */
+  close(): Promise<void>;
 }

@@ -33,6 +33,8 @@ mountShell(document);
 
 The page at `/signin` is the same without `deployment`, and its script calls `mountSignin(document)`. The sign-in link is `/signin#<token>`. `mountSignin` takes the token out of the address, posts `{ token }` to `/signin`, and keeps the `session` of the answer in `localStorage`, under `agentpages.session`.
 
+The page a picture is taken of has `url`, `version`, `src` and `pass` beside the `capability`, and its script calls `mountRender(document)`. It shows the same frame with nothing around it, and asks with `Authorization: Render <pass>`.
+
 ## What it does
 
 - `httpLink` posts to `/host`, `/view` and `/open`. It sends the session the browser keeps as `Authorization: Session <session>`. Status 401 signs the viewer out. Whatever else is not an `Answer` is `Unavailable`.
@@ -53,4 +55,4 @@ The page at `/signin` is the same without `deployment`, and its script calls `mo
 | `machine` | `createShell`: the page's part of the state machine |
 | `comments` | The comments' part of it: the threads and the drafts |
 | `asking` | When to ask again, and which answer counts |
-| `dom` | `mountShell` and `mountSignin`, and what puts a `Screen` into the document |
+| `dom` | `mountShell`, `mountRender` and `mountSignin`, and what puts a `Screen` into the document |

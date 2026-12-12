@@ -9,6 +9,7 @@ import { Clock } from '@agentpages/storage';
 import { LogRecord } from '@agentpages/protocol';
 import { McpUiPermissions } from '@agentpages/protocol';
 import { PageInfo } from '@agentpages/protocol';
+import { RenderProcess } from '@agentpages/renderer';
 import { Storage as Storage_2 } from '@agentpages/storage';
 import { TypeInfo } from '@agentpages/protocol';
 import { TypesPublishParams } from '@agentpages/protocol';
@@ -17,6 +18,7 @@ import { Visitor } from '@agentpages/server';
 
 // @public (undocumented)
 export interface App {
+    close(): Promise<void>;
     fetch(request: Request): Promise<Response>;
     sweep(): Promise<number>;
 }
@@ -29,6 +31,8 @@ export interface AppLogger {
 
 // @public
 export interface Assets {
+    // (undocumented)
+    renderJs: string;
     // (undocumented)
     shellCss: string;
     // (undocumented)
@@ -43,6 +47,11 @@ export interface Authenticator {
     respond(request: Request): Promise<Response | undefined>;
     visitor(request: Request): Promise<Visitor | undefined>;
 }
+
+// Warning: (ae-forgotten-export) The symbol "ServeOptions" needs to be exported by the entry point index.d.ts
+//
+// @public (undocumented)
+export type Browser = Pick<ServeOptions, "assets" | "startBrowser">;
 
 // @public
 export interface CliProcess {
@@ -108,6 +117,7 @@ export interface Options {
     origin: string;
     // (undocumented)
     secrets: Secrets;
+    startBrowser?: () => RenderProcess;
     // (undocumented)
     storage: Storage_2;
     types: readonly SeededType[];
@@ -120,7 +130,7 @@ export interface Output {
 }
 
 // @public
-export const run: (process: CliProcess, assets: URL) => Promise<number>;
+export const run: (process: CliProcess, browser: Browser) => Promise<number>;
 
 // @public
 export interface Secrets {

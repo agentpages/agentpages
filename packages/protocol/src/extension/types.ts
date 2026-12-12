@@ -28,7 +28,6 @@ export interface FilesLimits {
 export interface RenderLimits {
   maxWidth: number;
   maxHeight: number;
-  maxDocumentHeight: number;
   settleTimeoutMs: number;
 }
 

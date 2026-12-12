@@ -8,7 +8,6 @@ const FIELD_RULES: Record<string, RuleName> = {
   collection: "id",
   id: "id",
   typeId: "id",
-  fileId: "id",
   threadId: "id",
   format: "id",
   requestId: "id",
@@ -32,6 +31,8 @@ const FIELD_RULES: Record<string, RuleName> = {
   "Capability.version": "version",
   "DocTarget.find": "quote",
   "DocView.text": "quote",
+  "viewport.width": "side",
+  "viewport.height": "side",
 };
 
 /** Section 5.7: the id of a block is what the Store finds it by, and any text can be looked for. */
@@ -57,7 +58,6 @@ const UNDECLARED_FIELDS: Record<string, string> = {
   blob: "string",
   baseVersion: "number",
   threadId: "string",
-  fileId: "string",
   format: "string",
 };
 

@@ -23,7 +23,7 @@ import { HOST_HANDLERS, methodsOf } from "./operations.js";
 import { toolsOf } from "./tools.js";
 
 export interface StoreConfig {
-  /** The limits and the features the Store advertises. It has no `render`: a Store does not render yet. */
+  /** The limits and the features the Store advertises. `render` is not one of them: the Store advertises it exactly when it has a renderer. */
   capability: Omit<Capability, "version" | "render">;
   /** What every page `url` starts with: a URL, such as `https://pages.example/p/`. */
   baseUrl: string;
@@ -99,8 +99,9 @@ const largestField = ({ limits, files, state }: Capability): number =>
   Math.max(limits.maxHtmlBytes, base64Length(files?.maxFileBytes ?? 0), base64Length(state?.maxUpdateBytes ?? 0));
 
 /** What the Store advertises, once it is known to be a capability of section 3 of the spec that a Store can keep. */
-const advertised = (config: StoreConfig): Capability => {
-  const checked = validate(CapabilitySchema, { version: PROTOCOL_VERSION, ...config.capability });
+const advertised = ({ renderer }: Ports, config: StoreConfig): Capability => {
+  const render = renderer && { render: renderer.limits };
+  const checked = validate(CapabilitySchema, { version: PROTOCOL_VERSION, ...config.capability, ...render });
   if (!checked.ok) throw new TypeError(`The capability is not valid: ${JSON.stringify(checked.issues)}`);
   const { opRetentionSeconds, commitRetentionSeconds } = checked.value.limits;
   if (commitRetentionSeconds < opRetentionSeconds) {
@@ -128,12 +129,12 @@ const positive = (limit: number): number => {
  * throws when `config` is not valid, or names a model that is not among `ports.models`.
  */
 export const createStore = (ports: Ports, config: StoreConfig): Store => {
-  const capability = advertised(config);
+  const capability = advertised(ports, config);
   checkModels(capability, ports);
   if (!URL.canParse(config.baseUrl)) throw new TypeError("baseUrl must be a URL.");
   const actors = actorsUnder(config.actorKey);
   const deps = { ...ports, capability, baseUrl: config.baseUrl, actors, checks: checksWith(ports.compiler) };
-  const tools = byName<Handler<unknown, unknown, Agent>>(toolsOf(capability));
+  const tools = byName<Handler<unknown, unknown, Agent>>(toolsOf(capability, ports.renderer));
   const operations = byName<Handler<unknown, unknown, Visitor>>(HOST_HANDLERS);
   const live = byName<Handler<unknown, unknown, Agent>>(liveHandlersOf(capability));
   const answerLive = (name: string, { input, principal }: LiveCall): Promise<Answer> =>
