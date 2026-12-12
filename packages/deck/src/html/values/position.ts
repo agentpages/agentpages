@@ -1,5 +1,5 @@
 import { type CssPart, textOfAll, wordOf } from "../css/nodes.js";
-import { Unfit } from "../faults/faults.js";
+import { Unfit } from "../faults/unfit.js";
 import { amountText, type Surroundings } from "./amount.js";
 
 const ACROSS: Readonly<Record<string, string>> = { left: "0%", right: "100%", center: "50%" };

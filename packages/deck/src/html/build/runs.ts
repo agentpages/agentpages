@@ -22,13 +22,15 @@ const INLINE_BOX = /^inline-/u;
 
 const isInline = (inside: Inside): boolean => isWords(inside) || (isBox(inside) && INLINE_BOX.test(inside.display));
 
-/** Whether a box stands in a line with words or with other boxes. Only an element in no flex group does. */
-export const isInLine = (box: Box, { children }: Box): boolean => {
-  const solid = children.filter((child) => !isBlank(child) && !(isBox(child) && isPinned(child.look)));
-  const at = solid.indexOf(box);
-  const beside = [solid[at - 1], solid[at + 1]].filter((one) => one !== undefined);
+const isInLine = (box: Box, beside: readonly Inside[]): boolean => {
   if (INLINE_BOX.test(box.display)) return beside.some(isInline);
   return isDrawn(box) && box.display === "inline" && beside.some(isWords);
+};
+
+/** The boxes that stand in a line with words or with other boxes. Only an element in no flex group has any. */
+export const boxesInLine = ({ children }: Box): Box[] => {
+  const solid = children.filter((child) => !isBlank(child) && !(isBox(child) && isPinned(child.look)));
+  return solid.filter(isBox).length === 0 ? [] : solid.flatMap((child, at) => (isBox(child) && isInLine(child, solid.slice(Math.max(0, at - 1), at + 2).filter((one) => one !== child)) ? [child] : []));
 };
 
 const FIT = { value: "fit-content", isOwn: false };

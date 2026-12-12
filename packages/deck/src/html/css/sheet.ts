@@ -46,7 +46,7 @@ const treeIn = (sheet: Sheet, { context, element }: { context: string; element: 
 };
 
 /** A value as it was written. */
-const writtenIn = (value: DeclarationPlain["value"], { css, place }: Sheet): string => {
+const writtenIn = (value: DeclarationPlain["value"], { css }: Sheet): string => {
   if (value.type === "Raw") return value.value.trim();
   const { loc } = value;
   return loc ? css.slice(loc.start.offset, loc.end.offset) : textOf(value);

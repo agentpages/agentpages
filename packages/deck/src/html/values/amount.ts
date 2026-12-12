@@ -1,4 +1,4 @@
-import { Unfit } from "../faults/faults.js";
+import { Unfit } from "../faults/unfit.js";
 import { functionIn, isOperator, type CssPart, splitAt, textOf } from "../css/nodes.js";
 
 /** What a value is read against. */

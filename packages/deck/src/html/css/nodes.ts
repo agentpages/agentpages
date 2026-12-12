@@ -1,5 +1,5 @@
 import { type CssNodePlain, type FunctionNodePlain, fromPlainObject, generate, parse, type ParseOptions, toPlainObject } from "css-tree";
-import { Unfit } from "../faults/faults.js";
+import { Unfit } from "../faults/unfit.js";
 
 /** A part of a value of CSS, such as a length, a word or a function. */
 export type CssPart = CssNodePlain;
@@ -52,12 +52,11 @@ export const isOperator = (part: CssPart, sign: string): boolean => part.type ==
 export const wordOf = (part: CssPart | undefined): string | undefined => (part?.type === "Identifier" ? part.name.toLowerCase() : undefined);
 
 /** The parts between each `,` or `/`. */
-export const splitAt = (parts: readonly CssPart[], sign: "," | "/"): CssPart[][] =>
-  parts.reduce<CssPart[][]>(
-    (groups, part) => {
-      if (isOperator(part, sign)) return [...groups, []];
-      groups.at(-1)?.push(part);
-      return groups;
-    },
-    [[]],
-  );
+export const splitAt = (parts: readonly CssPart[], sign: "," | "/"): CssPart[][] => {
+  const groups: CssPart[][] = [[]];
+  for (const part of parts) {
+    if (isOperator(part, sign)) groups.push([]);
+    else groups.at(-1)?.push(part);
+  }
+  return groups;
+};

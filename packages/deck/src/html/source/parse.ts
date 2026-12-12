@@ -1,5 +1,5 @@
 import { Parser } from "htmlparser2";
-import { TooMuch } from "../faults/budget.js";
+import { TooMuch } from "../faults/too-much.js";
 import { Lines } from "./lines.js";
 import { type Attribute, isTag, type TagNode, type TextNode } from "./nodes.js";
 

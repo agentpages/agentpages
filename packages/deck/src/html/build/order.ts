@@ -5,7 +5,7 @@ const levelOf = (draft: ElementDraft): number => {
   return level === 0 && !draft.isRaised ? -0.5 : level;
 };
 
-const withLevel = (draft: ElementDraft, value: string | undefined): ElementDraft => {
+const withLevel = (draft: ElementDraft, value?: string): ElementDraft => {
   const entries = new Map(draft.entries);
   if (value === undefined) entries.delete("z-index");
   else entries.set("z-index", { value, isOwn: false });
@@ -25,7 +25,7 @@ export const inPaintOrder = (drafts: readonly ElementDraft[]): ElementDraft[] =>
   const inFlow = drafts.filter((draft) => !isPinned(draft));
   const sorted = drafts.toSorted((one, other) => levelOf(one) - levelOf(other));
   const isLevel = inFlow.every((draft) => (valueOf(draft, "z-index") ?? "auto") === "auto");
-  if (isLevel && isSameOrder(inFlow, sorted.filter((draft) => !isPinned(draft)))) return sorted.map((draft) => (isPinned(draft) ? withLevel(draft, undefined) : draft));
+  if (isLevel && isSameOrder(inFlow, sorted.filter((draft) => !isPinned(draft)))) return sorted.map((draft) => (isPinned(draft) ? withLevel(draft) : draft));
   if (!hasRaisedFirst(drafts)) return [...drafts];
   return drafts.map((draft) => (levelOf(draft) < 0 ? draft : withLevel(draft, String(levelOf(draft) + 1))));
 };

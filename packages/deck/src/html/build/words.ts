@@ -4,7 +4,7 @@ import type { SlideWords } from "../content.js";
 import { cut } from "../faults/faults.js";
 import { INITIAL, isInherited } from "../look/base.js";
 import type { Environment } from "../look/look.js";
-import { baseIn } from "../look/resolve.js";
+import { baseIn } from "../look/environment.js";
 import { attributeOf } from "../source/nodes.js";
 import { numberText } from "../values/amount.js";
 import { reportAttributes } from "./attributes.js";

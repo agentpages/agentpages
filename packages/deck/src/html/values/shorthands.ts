@@ -1,5 +1,5 @@
 import { isOperator, type CssPart, splitAt, textOfAll, wordOf } from "../css/nodes.js";
-import { Unfit } from "../faults/faults.js";
+import { Unfit } from "../faults/unfit.js";
 import { backgroundParts } from "./background.js";
 
 /** A property and the parts of its value. */

@@ -1,7 +1,7 @@
 import { type CssPart, partsOf, splitAt } from "../css/nodes.js";
 import type { Declaration, SheetRule } from "../css/sheet.js";
 import { compareWeights, type Weight } from "../css/selector.js";
-import { orUnfit, Unfit } from "../faults/faults.js";
+import { orUnfit, Unfit } from "../faults/unfit.js";
 import { longhandsOf } from "../values/shorthands.js";
 import type { Expander, Variables } from "./variables.js";
 
@@ -44,8 +44,8 @@ export const winnersOf = (reaching: readonly Reaching[], context: { expander: Ex
     const { name } = one.declaration;
     if (name.startsWith("--") || WITHOUT_EFFECT.has(name)) continue;
     const longhands = orUnfit(() => readAs(one, context));
-    if (longhands instanceof Unfit) winners.set(name, { ...one, parts: longhands });
-    else for (const [longhand, parts] of longhands) winners.set(longhand, { ...one, parts });
+    const found: [string, CssPart[] | Unfit][] = longhands instanceof Unfit ? [[name, longhands]] : longhands;
+    for (const [longhand, parts] of found) winners.set(longhand, { ...one, parts });
   }
   return winners;
 };

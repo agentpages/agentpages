@@ -149,7 +149,11 @@ const LOOKS: Readonly<Record<string, Style>> = {
 };
 
 /** Some looks over each other: of two that say the same property, the later one stands. */
-export const layered = (looks: readonly (Style | undefined)[]): Style => looks.reduce<Style>((all, look) => ({ ...all, ...look }), {});
+export const layered = (looks: readonly (Style | undefined)[]): Style => {
+  const all: Style = {};
+  for (const look of looks) Object.assign(all, look);
+  return all;
+};
 
 const byCode = ([one]: readonly [string, unknown], [other]: readonly [string, unknown]): number => (one < other ? -1 : 1);
 

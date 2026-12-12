@@ -1,5 +1,5 @@
 import { textOfAll } from "../css/nodes.js";
-import { orUnfit, Unfit } from "../faults/faults.js";
+import { orUnfit, Unfit } from "../faults/unfit.js";
 import { INITIAL } from "../look/base.js";
 import type { Environment, Look } from "../look/look.js";
 import { isTag, type TagNode } from "../source/nodes.js";

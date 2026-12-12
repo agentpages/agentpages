@@ -1,8 +1,10 @@
 import type { Theme } from "../../theme/theme.js";
 import { functionIn, type CssPart, partsOf, splitAt, textOfAll } from "../css/nodes.js";
 import type { Declaration } from "../css/sheet.js";
-import { type Budget, TooMuch } from "../faults/budget.js";
-import { orUnfit, Unfit } from "../faults/faults.js";
+import type { Budget } from "../faults/budget.js";
+import type { Place } from "../faults/faults.js";
+import { TooMuch } from "../faults/too-much.js";
+import { orUnfit, Unfit } from "../faults/unfit.js";
 import { colourIn, valueText } from "../values/read.js";
 import type { Surroundings } from "../values/amount.js";
 import type { TokenKind, Tokens } from "./tokens.js";
@@ -10,6 +12,8 @@ import type { TokenKind, Tokens } from "./tokens.js";
 /** What a custom property stands for, and its name in the theme when it is one of it. */
 interface Variable {
   parts: CssPart[];
+  /** How many parts it has, those in functions too. */
+  size: number;
   token?: { kind: TokenKind; name: string };
   /** The name it has on the whole page. One word may be a font, which shows when a font is set to it. */
   word?: string;
@@ -17,13 +21,25 @@ interface Variable {
 
 export type Variables = ReadonlyMap<string, Variable>;
 
+const MOST_PARTS = 1000;
+
+/** How many parts there are, as far as anybody may write them. */
+const sizeOf = (parts: readonly CssPart[], place?: Place): number => {
+  let size = parts.length;
+  for (const part of parts) {
+    if (part.type === "Function" || part.type === "Parentheses") size += sizeOf(part.children, place);
+    if (size > MOST_PARTS) throw new TooMuch(`A variable stands for more than ${String(MOST_PARTS)} values. Write what it is for, and not variables of variables`, place);
+  }
+  return size;
+};
+
 const reference = (name: string): CssPart => ({ type: "Function", name: "var", children: [{ type: "Identifier", name: `--${name}` }] });
 
 /** The variables that a theme gives every slide. */
 export const themeVariables = ({ colors, fonts }: Pick<Theme, TokenKind>): Variables =>
   new Map(
     Object.entries({ colors, fonts } satisfies Record<TokenKind, Record<string, string>>).flatMap(([kind, held]) =>
-      Object.entries(held).map(([name, value]) => [`--${name}`, { parts: partsOf(value), token: { kind: kind === "fonts" ? "fonts" : "colors", name } }] satisfies [string, Variable]),
+      Object.entries(held).map(([name, value]) => [`--${name}`, { parts: partsOf(value), size: 1, token: { kind: kind === "fonts" ? "fonts" : "colors", name } }] satisfies [string, Variable]),
     ),
   );
 
@@ -66,11 +82,13 @@ export class Expander {
     const [[key] = [], instead] = splitAt(children, ",");
     const name = key?.type === "Identifier" ? key.name : "";
     const variable = variables.get(name);
-    if (variable === undefined) {
-      if (instead === undefined) throw new Unfit(`var(${name}) is not set: ${named(variables)}`, "token_none");
-      return this.expand(instead.flatMap((part) => (part.type === "Raw" ? partsOf(part.value) : [part])), { variables, isFont });
-    }
-    this.#budget.spend(variable.parts.length);
+    if (variable !== undefined) return this.#valueOf(variable, isFont);
+    if (instead === undefined) throw new Unfit(`var(${name}) is not set: ${named(variables)}`, "token_none");
+    return this.expand(instead.flatMap((part) => (part.type === "Raw" ? partsOf(part.value) : [part])), { variables, isFont });
+  }
+
+  #valueOf(variable: Variable, isFont: boolean): CssPart[] {
+    this.#budget.spend(variable.size);
     const token = isFont ? (variable.token ?? this.#fontOf(variable)) : variable.token;
     return token !== undefined && (token.kind === "colors" || isFont) ? [reference(token.name)] : variable.parts;
   }
@@ -109,8 +127,9 @@ const setOne = (name: string, { setting, waiting, all }: { setting: Setting; wai
   for (const [other] of text.matchAll(/--[\w-]+/gu)) setOne(other, { setting, waiting, all });
   const parts = orUnfit(() => setting.expander.expand(partsOf(text), { variables: all, isFont: false }));
   if (parts instanceof Unfit) return;
+  const size = sizeOf(parts, setting.declarations[0]?.place);
   const token = setting.tokens && tokenOf(setting.tokens, { name: name.slice(2), parts });
-  all.set(name, { parts, ...(token && { token }), ...(setting.tokens && { word: name.slice(2) }) });
+  all.set(name, { parts, size, ...(token && { token }), ...(setting.tokens && { word: name.slice(2) }) });
 };
 
 const MOST_OWN = 500;
@@ -122,7 +141,7 @@ export const variablesWith = (setting: Setting): Variables => {
   if (own.length > MOST_OWN) throw new TooMuch(`One element has more than ${String(MOST_OWN)} variables. Set those that are used`, own[0]?.place);
   const all = new Map(setting.variables);
   const waiting = new Map(own.map(({ name, text }) => [name, text]));
-  for (const name of [...waiting.keys()]) setOne(name, { setting, waiting, all });
+  for (const name of own.map((one) => one.name)) setOne(name, { setting, waiting, all });
   return all;
 };
 

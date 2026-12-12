@@ -1,6 +1,6 @@
 import { STYLES, type StyleName } from "../../properties/styles.js";
 import { type CssPart, splitAt, textOf, wordOf } from "../css/nodes.js";
-import { Unfit } from "../faults/faults.js";
+import { Unfit } from "../faults/unfit.js";
 import { amountText, numberText, type Surroundings } from "./amount.js";
 import { colourText } from "./colour.js";
 import { positionText } from "./position.js";

@@ -1,5 +1,5 @@
 import { isFunction, isOperator, type CssPart, splitAt, textOfAll, wordOf } from "../css/nodes.js";
-import { Unfit } from "../faults/faults.js";
+import { Unfit } from "../faults/unfit.js";
 import { amountText, type Surroundings } from "./amount.js";
 import { colourText } from "./colour.js";
 import { positionText } from "./position.js";
