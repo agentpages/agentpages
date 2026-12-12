@@ -1,129 +1,47 @@
 import { diffArrays } from "diff";
 import type { Node } from "prosemirror-model";
-import { ReplaceStep, type Step, type Transform } from "prosemirror-transform";
 import type * as Y from "yjs";
-import { hunksBetween } from "../edit/letters.js";
-import { attributesOf, hasMarker, insertBlocks, insertWords, markerAt, setAttrs, sizeOf, startOf } from "../model/flat.js";
-import { changeSaid, isWhole, type Moves, noMoves, wholeWritten } from "../model/moved.js";
-import { idOf, isAtom } from "../model/places.js";
-import { stepWritten } from "../model/steps.js";
+import { setAttrs, sizeOf, startOf } from "../model/flat.js";
+import { hunksBetween } from "../model/letters.js";
+import { idOf } from "../model/places.js";
+import { readingOf, type Token, tokensOf } from "../model/tokens.js";
+import { hunksWritten, inserted } from "../model/writes.js";
+import { allWritten, AT_ONCE, deleted, type TextWrite } from "../model/writing.js";
 import { lookOf, textOf } from "./fold.js";
 
-/** Puts every atom of a block where a letter or another atom stands in the text. */
-const atomsWritten = (text: Y.Text, [at, was, now]: [number, readonly (Node | null)[], Node]): void => {
-  now.forEach((atom, offset) => {
-    if (!isAtom(atom) || was[offset]?.hasMarkup(atom.type, atom.attrs, was[offset].marks) === true) return;
-    text.delete(at + offset, 1);
-    insertWords(text, [at + offset, atom]);
-  });
-};
-
-/** Makes the letters of a block that begin at a place of the text other letters. What both have stays the same to Yjs, letter by letter. */
-const rewordedIn = (text: Y.Text, [at, was, now]: [number, Node, Node]): void => {
-  let places: (Node | null)[] = was.children.flatMap((words) => Array.from({ length: words.nodeSize }, () => (words.isText ? null : words)));
-  for (const { at: offset, gone, come } of hunksBetween(was.textContent, now.textContent).toReversed()) {
-    text.delete(at + offset, gone.length);
-    text.insert(at + offset, come);
-    places = [...places.slice(0, offset), ...Array.from({ length: come.length }, () => null), ...places.slice(offset + gone.length)];
-  }
-  atomsWritten(text, [at, places, now]);
-};
-
-const styledIn = (text: Y.Text, [at, now]: [number, Node]): void => {
-  now.forEach((letters, offset) => {
-    text.format(at + offset, letters.nodeSize, attributesOf(letters.marks));
-  });
-};
-
-/** Makes a block that begins at a place of the text another one. */
-const blockWritten = (text: Y.Text, [at, was, now]: [number, Node, Node]): void => {
-  rewordedIn(text, [at, was, now]);
-  styledIn(text, [at, now]);
-  if (hasMarker(now) && !now.hasMarkup(now.type, was.attrs)) setAttrs(markerAt(text, at + now.content.size), [was, now]);
-};
-
 /** Blocks are the same when they have one id. One of another type is another marker to Yjs. */
-const keyOf = (node: Node): string => `${node.type.name} ${idOf(node)}`;
+const isOne = (one: Node, other: Node): boolean => one.type.name === other.type.name && idOf(one) === idOf(other);
 
-/** Where a write is: in the text, and in the blocks before and after it. */
-interface Places {
-  at: number;
-  was: number;
-  now: number;
-}
+const wordsOf = (tokens: readonly Token[]): string[] => tokens.flatMap((token) => ("letter" in token ? [readingOf(token.letter)] : []));
 
-/** Writes blocks that both documents have, and moves past them. */
-const keptIn = (text: Y.Text, [places, was, now]: [Places, Node, Node]): void => {
-  const [before, after] = [was.child(places.was), now.child(places.now)];
-  if (!before.eq(after)) blockWritten(text, [places.at, before, after]);
-  places.at += sizeOf(after);
-  places.was += 1;
-  places.now += 1;
+/** What makes a block that begins at a place of the text another one: of its letters and atoms, all that both have stay. */
+const blockWritten = (text: Y.Text, [at, before, after]: [number, Node, Node]): TextWrite[] => {
+  const [was, now] = [tokensOf([before]), tokensOf([after])];
+  return before.eq(after) ? [] : hunksWritten(text, { at, was, now, hunks: hunksBetween(wordsOf(was), wordsOf(now)) });
 };
 
-/** Some blocks that one document has and the other one not, or that both have. */
-interface Part {
-  count: number;
-  added?: boolean;
-  removed?: boolean;
-}
-
-type Writing = [text: Y.Text, places: Places, was: Node, now: Node];
-
-const removedIn = ([text, places, was]: Writing, count: number): void => {
-  text.delete(places.at, startOf(was.children.slice(places.was, places.was + count)));
-  places.was += count;
+/** What makes blocks that begin at a place of the text others of the same ids. */
+const keptWritten = (text: Y.Text, [start, was, now]: [number, readonly Node[], readonly Node[]]): TextWrite[][] => {
+  let at = start;
+  return now.map((block, offset) => {
+    const place = at;
+    at += sizeOf(block);
+    return was.slice(offset, offset + 1).flatMap((before) => blockWritten(text, [place, before, block]));
+  });
 };
-
-const addedIn = ([text, places, , now]: Writing, count: number): void => {
-  const come = now.children.slice(places.now, places.now + count);
-  insertBlocks(text, [places.at, come]);
-  places.at += startOf(come);
-  places.now += count;
-};
-
-const keptAll = ([text, places, was, now]: Writing, count: number): void => {
-  for (let left = count; left > 0; left -= 1) keptIn(text, [places, was, now]);
-};
-
-/** Writes one part of the difference of two documents, and moves past it. */
-const partWritten =
-  (writing: Writing) =>
-  ({ count, added = false, removed = false }: Part): void => {
-    if (removed) removedIn(writing, count);
-    else if (added) addedIn(writing, count);
-    else keptAll(writing, count);
-  };
 
 /** Writes what is different in a document into Yjs, so that whatever is the same merges with what others do. */
 export const written = (yjs: Y.Doc, [was, now]: [Node, Node]): void => {
-  if (was === now) return;
   setAttrs(lookOf(yjs), [was, now]);
-  const places: Places = { at: 0, was: 0, now: 0 };
-  diffArrays(was.children.map(keyOf), now.children.map(keyOf)).forEach(partWritten([textOf(yjs), places, was, now]));
-};
-
-/** Whether a step splits a block or joins two: a marker comes or goes, and the letters around it stay. */
-const isSeam = ({ from, to, slice }: ReplaceStep, doc: Node): boolean => slice.openStart > 0 || !doc.resolve(from).sameParent(doc.resolve(to));
-
-/** How a step is written that says more than the documents before and after it, if it does. */
-const writerOf = (step: Step, { doc, moves }: { doc: Node; moves: Moves }): ((text: Y.Text, after: Node) => void) | undefined => {
-  if (isWhole(step, doc)) return (text) => { wholeWritten(text, { step, doc, moves }); };
-  return step instanceof ReplaceStep && isSeam(step, doc) ? (text, after) => { stepWritten(text, [doc, after]); } : undefined;
-};
-
-/** Writes an edit into Yjs. No letter is written again, but those of blocks that move. */
-export const editWritten = (yjs: Y.Doc, { steps, docs, before, doc }: Transform): void => {
-  const docAt = (at: number): Node => docs[at] ?? doc;
-  const moves = noMoves();
-  let done = 0;
-  for (const [at, step] of steps.entries()) {
-    const write = writerOf(step, { doc: docAt(at), moves });
-    if (write === undefined) continue;
-    written(yjs, [docAt(done), docAt(at)]);
-    write(textOf(yjs), docAt(at + 1));
-    done = at + 1;
-  }
-  written(yjs, [docAt(done), doc]);
-  changeSaid(textOf(yjs), { moves, was: before, now: doc });
+  const text = textOf(yjs);
+  const next = { at: 0, was: 0, now: 0 };
+  const writes = diffArrays([...was.children], [...now.children], { comparator: isOne }).map(({ count, added, removed }) => {
+    const { at } = next;
+    const gone = added ? [] : was.children.slice(next.was, next.was + count);
+    const come = removed ? [] : now.children.slice(next.now, next.now + count);
+    Object.assign(next, { at: at + startOf(come), was: next.was + gone.length, now: next.now + come.length });
+    if (added) return inserted(text, [at, tokensOf(come)]);
+    return removed ? deleted(text, [at, startOf(gone)]) : keptWritten(text, [at, gone, come]).flat();
+  });
+  allWritten(yjs, [writes.flat(), AT_ONCE]);
 };

@@ -10,6 +10,7 @@ import { DocKind } from '@agentpages/protocol';
 import { DocOp } from '@agentpages/protocol';
 import { DocView } from '@agentpages/protocol';
 import { ErrorName } from '@agentpages/protocol';
+import { Fragment } from 'prosemirror-model';
 import { LiveModel } from '@agentpages/protocol';
 import { MAIN } from '@agentpages/protocol';
 import { Node as Node_2 } from 'prosemirror-model';
@@ -46,6 +47,19 @@ export { BODY }
 
 // @public (undocumented)
 export const depthOf: (node: Node_2) => number;
+
+// @public
+export interface Difference {
+    // (undocumented)
+    now: number;
+    // (undocumented)
+    start: number;
+    // (undocumented)
+    was: number;
+}
+
+// @public
+export const differenceOf: (was: Fragment, now: Fragment) => Difference | null;
 
 // @public
 export const edit: (doc: Node_2, input: Edits) => EditResult;
@@ -177,16 +191,21 @@ export const schema: Schema<BlockName | AtomName | "doc" | "text", MarkName>;
 export const spansOf: (yjs: Y.Doc) => Y.Map<unknown>;
 
 // @public
-export const startOf: (nodes: readonly Node_2[]) => number;
-
-// @public
-export const stepsWritten: (text: Y.Text, input: Transform) => void;
+export const stepsWritten: (text: Y.Text, input: [readonly Transform[], Writing]) => boolean;
 
 // @public
 export const TEXT = "prose";
 
 // @public
 export class Unreadable extends Error {}
+
+// @public
+export interface Writing {
+    // (undocumented)
+    most: number;
+    // (undocumented)
+    origin?: unknown;
+}
 
 // @public
 export interface Written {

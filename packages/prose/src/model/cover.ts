@@ -1,9 +1,12 @@
 import type { Mark, Node } from "prosemirror-model";
 import * as Y from "yjs";
-import { yjsOf, idsAt, itemOf, rootsOf } from "./again.js";
+import { idsAt, itemOf, yjsOf } from "./again.js";
 import { sizeOf, startOf } from "./flat.js";
-import { entryOf, type IdRun, isSpanName, type Span, spanIn, type Spanned, spannedIn, spansOf } from "./spans.js";
+import type { IdRun } from "./ranges.js";
+import { rootsOf } from "./roots.js";
+import { entryOf, isSpanName, type Span, spanIn, type Spanned, spannedIn, spansOf } from "./spans.js";
 import { blocksBetween } from "./steps.js";
+import { BARE, entryWritten, type YjsWrite } from "./writing.js";
 
 type Cover = Spanned[number];
 
@@ -51,15 +54,14 @@ const cut = (run: IdRun, { client, from, to }: IdRun): IdRun[] => {
   return [{ ...run, to: from }, { ...run, from: to }].filter((left) => left.from < left.to);
 };
 
-/** Takes letters out of every entry that says they have a span. */
-const uncovered = (yjs: Y.Doc, [span, ids]: [Cover, readonly Y.ID[]]): void => {
-  const gone = runsOf(ids);
-  spansOf(yjs).forEach((value, key) => {
+/** What takes letters out of every entry that says they have a span. */
+const uncovered = (yjs: Y.Doc, [span, ids]: [Cover, readonly Y.ID[]]): YjsWrite[] => {
+  const [gone, spans] = [runsOf(ids), spansOf(yjs)];
+  return [...spans.entries()].flatMap(([key, value]): YjsWrite[] => {
     const entry = spanIn(value);
-    const left = gone.reduce((runs, each) => runs.flatMap((run) => cut(run, each)), entry.runs);
-    if (!isSame(entry, span) || JSON.stringify(left) === JSON.stringify(entry.runs)) return;
-    if (left.length === 0) spansOf(yjs).delete(key);
-    else spansOf(yjs).set(key, entryOf({ ...entry, runs: left }));
+    const runs = gone.reduce((left, each) => left.flatMap((run) => cut(run, each)), entry.runs);
+    if (!isSame(entry, span) || JSON.stringify(runs) === JSON.stringify(entry.runs)) return [];
+    return [runs.length === 0 ? { bytes: BARE, act: () => { spans.delete(key); } } : entryWritten(spans, [key, entryOf({ ...entry, runs })])];
   });
 };
 
@@ -81,12 +83,11 @@ const extended = (yjs: Y.Doc, { kind, fields, runs: [first, ...more] }: Span): [
   return undefined;
 };
 
-/** Says of letters that they have a span. */
-const covered = (yjs: Y.Doc, [{ kind, fields }, ids]: [Cover, readonly Y.ID[]]): void => {
+/** What says of letters that they have a span. */
+const covered = (yjs: Y.Doc, [{ kind, fields }, ids]: [Cover, readonly Y.ID[]]): YjsWrite => {
   const span = { kind, fields, runs: runsOf(ids) };
-  const key = `${String(yjs.clientID)}.${String(Y.getState(yjs.store, yjs.clientID))}`;
-  const [at, entry] = extended(yjs, span) ?? [key, span];
-  spansOf(yjs).set(at, entryOf(entry));
+  const [key, entry] = extended(yjs, span) ?? [`${String(yjs.clientID)}.${String(Y.getState(yjs.store, yjs.clientID))}`, span];
+  return entryWritten(spansOf(yjs), [key, entryOf(entry)]);
 };
 
 /** The spans that letters lose or get, each once with all its letters. */
@@ -104,16 +105,14 @@ const lettersOf = (changes: readonly Change[], of: "gone" | "come"): [Cover, Y.I
 const hasSpan = (blocks: readonly Node[]): boolean => blocks.some((block) => block.children.some(({ marks }) => marks.some(({ type }) => isSpanName(type.name))));
 
 /**
- * Says which letters have which spans, once a change of a document is in its text and its moves are said: only of the
- * blocks it touched, and only what is not said already.
+ * What says which letters have which spans, once a change of a document is in its text and its moves are said: only of
+ * the blocks it touched, and only what is not said already.
  */
-export const spansWritten = (text: Y.Text, [was, now]: [Node, Node]): void => {
+export const spansWritten = function* (text: Y.Text, [was, now]: [Node, Node]): Generator<YjsWrite> {
   const between = blocksBetween(was, now);
-  if (between === undefined) return;
-  const [before, after] = [was.children.slice(between.first, between.lastWas + 1), now.children.slice(between.first, between.lastNow + 1)];
-  if (!hasSpan(before) && !hasSpan(after)) return;
-  const yjs = yjsOf(text);
-  const changes = changesIn(text, [startOf(now.children.slice(0, between.first)), after]);
-  for (const change of lettersOf(changes, "gone")) uncovered(yjs, change);
-  for (const change of lettersOf(changes, "come")) covered(yjs, change);
+  if (between === null || !between.blocks.some(hasSpan)) return;
+  const [yjs, { first, blocks: [, after] }] = [yjsOf(text), between];
+  const changes = changesIn(text, [startOf(now.children.slice(0, first)), after]);
+  for (const change of lettersOf(changes, "gone")) yield* uncovered(yjs, change);
+  for (const change of lettersOf(changes, "come")) yield covered(yjs, change);
 };

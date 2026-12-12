@@ -148,3 +148,15 @@ test("[PROSE-8] styles that a replacement drops are named", () => {
   ]);
   expect(notices({ op: "delete", target: { blocks: ["a0"] }, force: true })).toStrictEqual([]);
 });
+
+/** The second of some blocks, after other Markdown took its place. */
+const secondAfter = (was: string, markdown: string): unknown =>
+  done(docFrom(was), { op: "replace", target: { blocks: ["a1"] }, content: { markdown }, force: true }).doc.child(1).attrs;
+
+test.each<[string, string, string, number | null]>([
+  ["an item that goes on with a list still does", "1. a\n2. b", "7. x", null],
+  ["an item that begins a list begins it where it now says", "a\n\n3. b", "7. x", 7],
+  ["an item in the place of a paragraph begins where it says", "a\n\nb", "7. x", 7],
+])("[PROSE-18] %s", (_what, ...[was, markdown, start]) => {
+  expect(secondAfter(was, markdown)).toMatchObject({ id: "a1", start });
+});

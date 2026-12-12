@@ -200,26 +200,8 @@ const NO_MARKS: Record<string, null> = Object.fromEntries(Object.keys(schema.mar
 /** The attributes of Yjs that are some marks, and no others. A span is no attribute. */
 export const attributesOf = (marks: readonly Mark[]): Record<string, Attrs | null> => ({ ...NO_MARKS, ...Object.fromEntries(marks.filter(({ type }) => isFormat(type.name)).map(({ type, attrs }) => [type.name, attrs])) });
 
-/** Writes letters or an atom into a text at a place, and returns the place after them. */
-export const insertWords = (text: Y.Text, [at, words]: [number, Node]): number => {
-  const { text: letters, marks, type, attrs, nodeSize } = words;
-  if (letters === undefined) text.insertEmbed(at, { [KIND]: type.name, ...attrs }, attributesOf(marks));
-  else text.insert(at, letters, attributesOf(marks));
-  return at + nodeSize;
-};
-
-/** Writes a block into a text at a place, its letters and its marker, and returns the place after it. */
-const insertBlock = (text: Y.Text, [at, node]: [number, Node]): number => {
-  let place = at;
-  for (const words of node.children) place = insertWords(text, [place, words]);
-  if (hasMarker(node)) text.insertEmbed(place, new Y.Map(entriesOf(node)));
-  return place + Number(hasMarker(node));
-};
-
-/** Writes blocks into a text at a place. */
-export const insertBlocks = (text: Y.Text, [at, nodes]: [number, readonly Node[]]): void => {
-  nodes.reduce((place, node) => insertBlock(text, [place, node]), at);
-};
+/** What an embed holds that is an atom. */
+export const embedOf = ({ type, attrs }: Node): Attrs => ({ [KIND]: type.name, ...attrs });
 
 /** The marker at a place of the text. */
 export const markerAt = (text: Y.Text, at: number): Y.Map<unknown> => {

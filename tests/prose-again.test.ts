@@ -1,7 +1,7 @@
 import { proseModel, sayRedone, TEXT } from "@agentpages/prose";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
-import { blocksOf, docFrom, doneBy, type Kept, mergedInto, refusalOf, save, writtenAs } from "./support/prose-live.ts";
+import { blocksOf, docFrom, doneBy, editedIn, type Kept, mergedInto, refusalOf, save, writtenAs } from "./support/prose-live.ts";
 
 /** The map of a document that says which letters are written again of which. */
 const againOf = (yjs: Y.Doc): Y.Map<unknown> => yjs.getMap("again");
@@ -31,12 +31,16 @@ const LIES: [string, Say][] = [
   ["letters that are not written yet", ({ own, other }) => [`${String(own.client)}.900`, `1.${keyOf(other)}`]],
   ["letters of a client that the document has not", ({ own }) => [keyOf(own), "1.77.0"]],
   ["letters that the document does not hold yet", ({ own, other }) => [keyOf(own), `1.${String(other.client)}.900`]],
+  ["that letters are in place of some of themselves", ({ own }) => [`${String(own.client)}.${String(own.clock + 1)}`, `1.${String(own.client)}.${String(own.clock + 1)}`]],
   ["that letters are themselves", ({ own }) => [keyOf(own), `2.${keyOf(own)}`]],
   ["nothing of no letters", ({ own, other }) => [keyOf(own), `0.${keyOf(other)}`]],
   ["a number in two ways", ({ own, other }) => [`${String(own.client)}.0${String(own.clock)}`, `1.${keyOf(other)}`]],
   ["under a key that is no letter", ({ other }) => ["x", `1.${keyOf(other)}`]],
   ["a value that is no letters", ({ own }) => [keyOf(own), "x"]],
   ["a value that is no text", ({ own }) => [keyOf(own), 5]],
+  ["a list of letters", ({ own, other }) => [keyOf(own), [`1.${keyOf(other)}`]]],
+  ["more than a key", ({ own, other }) => [`x${keyOf(own)}`, `1.${keyOf(other)}`]],
+  ["more than letters", ({ own, other }) => [keyOf(own), `1.${keyOf(other)}x`]],
 ];
 
 test.each(LIES)("[PROSE-26] an update that says %s is refused, and the document stays as it was", (_what, say) => {
@@ -101,14 +105,116 @@ test("[PROSE-19] letters that a person deletes and brings back, while a restore 
   expect(blocksOf(document)).toStrictEqual(["one two"]);
 });
 
-test("[PROSE-19] letters that each say they are the other stay, and the document can still be changed", () => {
+test("[PROSE-26] an update after which letters are in place of each other, by what two people say, is refused", () => {
   const document = writtenAs("words");
   const [one, two] = [docFrom(proseModel.state(document)), docFrom(proseModel.state(document))];
   for (const person of [one, two]) person.getText(TEXT).insert(0, "x");
   for (const person of [one, two]) mergedInto(document, Y.encodeStateAsUpdate(person));
   againOf(one).set(`${String(one.clientID)}.0`, `1.${String(two.clientID)}.0`);
   againOf(two).set(`${String(two.clientID)}.0`, `1.${String(one.clientID)}.0`);
-  mergedInto(document, Y.mergeUpdates([one, two].map((person) => Y.encodeStateAsUpdate(person))));
+  mergedInto(document, Y.encodeStateAsUpdate(one));
 
-  expect(blocksOf(document)).toStrictEqual(["xxwords"]);
+  expect(refusalOf(proseModel.merge(document, Y.encodeStateAsUpdate(two)))).toStrictEqual({ error: "InvalidParams", message: expect.stringContaining("in place of each other") as unknown });
+  expect(blocksOf(document)).toStrictEqual(["xwords"]);
+});
+
+test("[PROSE-19] of the copies of a letter the Store leaves the first that none was written in place of", () => {
+  const document = writtenAs("abc");
+  const person = docFrom(proseModel.state(document));
+  const text = person.getText(TEXT);
+  const first = letterAt(text, 0);
+  text.insert(3, "a");
+  const second = letterAt(text, 3);
+  text.insert(2, "a");
+  const third = letterAt(text, 2);
+  againOf(person).set(keyOf(second), `1.${keyOf(first)}`);
+  againOf(person).set(keyOf(third), `1.${keyOf(second)}`);
+  mergedInto(document, Y.encodeStateAsUpdate(person));
+
+  expect(blocksOf(document)).toStrictEqual(["bac"]);
+});
+
+/** What a person writes who writes the first two letters again, the second first, and says of each which it is, the last that they wrote first. */
+const inTwoItems = (document: Kept): Uint8Array =>
+  doneBy(document, (text, yjs) => {
+    const { client, clock } = letterAt(text, 0);
+    text.insert(0, "o");
+    text.insert(0, "w");
+    againOf(yjs).set(keyOf(letterAt(text, 0)), `1.${String(client)}.${String(clock)}`);
+    againOf(yjs).set(keyOf(letterAt(text, 1)), `1.${String(client)}.${String(clock + 1)}`);
+  });
+
+test("[PROSE-19] what is said of the letters of one person counts in whatever order they say it", () => {
+  const document = writtenAs("words");
+  mergedInto(document, inTwoItems(document));
+
+  expect(blocksOf(document)).toStrictEqual(["words"]);
+});
+
+test("[PROSE-19] a letter right after those that are written again is a letter of its own", () => {
+  const document = writtenAs("words");
+  mergedInto(document, saying([document, "wor"], ({ own, other }) => [keyOf(own), `2.${keyOf(other)}`]));
+
+  expect(blocksOf(document)).toStrictEqual(["worrds"]);
+});
+
+/** A person with Yjs's undo, who says which letters it writes again. */
+const undoerOf = (document: Kept): { person: Y.Doc; text: Y.Text; undo: Y.UndoManager } => {
+  const person = docFrom(proseModel.state(document));
+  const text = person.getText("prose");
+  const undo = new Y.UndoManager(text, { captureTimeout: 0 });
+  undo.on("stack-item-popped", ({ stackItem }) => { sayRedone(text, stackItem); });
+  return { person, text, undo };
+};
+
+const saidBy = (person: Y.Doc): string[] => [...againOf(person).values()].map(String);
+
+test("[PROSE-19] an undo says once of all the letters in a row that it writes again which they are, and of a marker", () => {
+  const document = writtenAs("one\n\ntwo");
+  const { person, text, undo } = undoerOf(document);
+  const [letter, marker] = [letterAt(text, 0), letterAt(text, 3)];
+  text.delete(0, 4);
+  undo.undo();
+
+  expect(saidBy(person).toSorted()).toStrictEqual([`1.${keyOf(marker)}`, `3.${keyOf(letter)}`]);
+});
+
+test("[PROSE-19] letters that an undo writes again, of two that were apart, are said apart", () => {
+  const document = writtenAs("one two");
+  const { person, text, undo } = undoerOf(document);
+  const { client, clock } = letterAt(text, 0);
+  person.transact(() => {
+    text.delete(4, 2);
+    text.delete(0, 2);
+  });
+  undo.undo();
+
+  expect(new Set(saidBy(person))).toStrictEqual(new Set([`2.${String(client)}.${String(clock)}`, `2.${String(client)}.${String(clock + 4)}`]));
+});
+
+test("[PROSE-19] a restore says which letters it writes again, and nothing of letters that others wrote in their place", () => {
+  const document = writtenAs("one two");
+  const then = [proseModel.state(document)];
+  const { client, clock } = letterAt(docFrom(proseModel.state(document)).getText("prose"), 4);
+  mergedInto(document, doneBy(document, (text) => { text.delete(0, 3); }));
+  mergedInto(document, doneBy(document, (text) => {
+    text.insert(0, "long words that go again");
+    text.delete(0, 24);
+    text.insert(0, "one");
+  }));
+  const same = proseModel.restore(document, then);
+  mergedInto(document, doneBy(document, (text) => { text.delete(4, 3); }));
+  save(document, proseModel.restore(document, then));
+
+  expect(same).toBeNull();
+  expect(saidBy(docFrom(proseModel.state(document)))).toStrictEqual([`3.${String(client)}.${String(clock)}`]);
+  expect(blocksOf(document)).toStrictEqual(["one two"]);
+});
+
+test("[PROSE-19] a restore says nothing of letters that an agent wrote before it", () => {
+  const document = writtenAs("one");
+  const then = [proseModel.state(document)];
+  for (const [find, text] of [["one", "two"], ["two", "one"]]) editedIn(document, { op: "replace", target: { find }, content: { text } });
+
+  expect(proseModel.restore(document, then)).toBeNull();
 });

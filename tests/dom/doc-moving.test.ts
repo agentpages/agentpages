@@ -1,8 +1,13 @@
+import { runsIn } from "@agentpages/prose";
 import { TextSelection } from "prosemirror-state";
 import { expect, test } from "vitest";
+import { textIn } from "../support/body.ts";
 import { asAgent, seeded, together, type Typist } from "../support/doc-company.ts";
-import { idsIn, page, press } from "../support/doc-editor.ts";
+import { idsIn, mounted, page, press, reset } from "../support/doc-editor.ts";
 import { docEdit } from "../support/documents.ts";
+import { blocksOf, type Kept, kept, mergedInto } from "../support/prose-live.ts";
+import { write } from "../support/written.ts";
+import * as Y from "yjs";
 
 type Opened = Typist["opened"];
 
@@ -26,7 +31,7 @@ const typeAt = (opened: Opened, words: string): void => {
 
 /** Two people at a document with some lines, and an agent who edits it. */
 const three = async (markdown: string): Promise<{ one: Opened; two: Opened; rest: () => Promise<void>; pass: (ms: number) => Promise<void>; agent: (op: object) => Promise<string> }> => {
-  const doc = await together(2, seeded(5));
+  const doc = await together([0, 1], seeded(5));
   const [one, two] = doc.people;
   if (one === undefined || two === undefined) throw new Error("Nobody opened the document.");
   let edits = 300;
@@ -183,4 +188,76 @@ test("[PROSE-13] [PROSE-19] words typed into one of two copies of a block are in
   expect(linesOf(one).join("\n").match(/one|two|!|end/gu)?.toSorted()).toStrictEqual(["!", "end", "one", "two"]);
   expect(idsIn(one)).toStrictEqual([...new Set(idsIn(two))]);
   expect(idsIn(one)).not.toContain("");
+});
+
+/** A block that one person moved, another moved on, and the first one put back: they see it twice until the Store answers. */
+const movedOnAndBack = async (): ReturnType<typeof three> => {
+  const company = await bothInFirst();
+  drop(company.one, ["one", 1]);
+  await company.rest();
+  drop(company.two, ["one", 2]);
+  await company.rest();
+  press(company.one, "Ctrl-z");
+  return company;
+};
+
+test("[PROSE-19] a block that one person moved on and another put back by undo is there once when the Store has answered", async () => {
+  const { one, two, rest } = await movedOnAndBack();
+  await rest();
+
+  expect(linesOf(one)).toStrictEqual(["one", "two", "three"]);
+  expect(linesOf(two)).toStrictEqual(linesOf(one));
+});
+
+test("[PROSE-19] a person who removes a block that they see twice removes every copy of it at once", async () => {
+  const { one, two, rest } = await movedOnAndBack();
+  caretAfter(one, "one");
+  removeBlockOf(one);
+
+  expect(linesOf(one)).toStrictEqual(["two", "three"]);
+
+  await rest();
+
+  expect([linesOf(one), linesOf(two)]).toStrictEqual([["two", "three"], ["two", "three"]]);
+});
+
+test("[PROSE-19] [PROSE-14] a person who deletes letters that they see twice and splits their block at once has one page with everyone", async () => {
+  const { one, two, rest } = await movedOnAndBack();
+  const { view } = one;
+  const last = view.state.doc.content.size;
+  view.dispatch(view.state.tr.split(last - 1).delete(1, 3));
+  typeAt(one, "!");
+  await rest();
+
+  expect(linesOf(two)).toStrictEqual(linesOf(one));
+  expect(new Set(idsIn(one)).size).toBe(idsIn(one).length);
+  expect(linesOf(one).join("")).toMatch(/^[^on]*!?e[^on]*two/u);
+});
+
+/** A document of three blocks, of which the first two have one id: the Store did not give the second another one yet. */
+const withOneIdTwice = (): Kept => {
+  const yjs = new Y.Doc();
+  write(textIn(yjs), ["one", "two", "three"]);
+  for (const { marker } of runsIn(textIn(yjs)).slice(0, 2)) marker?.set("id", "b1");
+  return { ...kept(), parts: [Y.encodeStateAsUpdate(yjs)] };
+};
+
+/** What a person sends who moves the first two blocks of a document past the third. */
+const movedFirstTwo = ({ parts }: Kept): Uint8Array => {
+  const editor = mounted();
+  parts.forEach((part) => { Y.applyUpdate(editor.stored, part); });
+  reset(editor);
+  const { view } = editor;
+  view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 1, view.state.doc.child(0).nodeSize + 1)));
+  press(editor, "Shift-Alt-ArrowDown");
+  editor.flush();
+  return Y.mergeUpdates(editor.sent.map(({ update }) => update));
+};
+
+test("[PROSE-19] two blocks that have one id for now, and that two people move together at once, have their words once", () => {
+  const document = withOneIdTwice();
+  const moves = [movedFirstTwo(document), movedFirstTwo(document)];
+  moves.forEach((move) => { mergedInto(document, move); });
+
+  expect(blocksOf(document)).toStrictEqual(["three", "one", "two"]);
 });

@@ -18,9 +18,9 @@ Object.assign(globalThis, { Uint8Array: BYTES });
 export type Typist = Person<DocEditor & { element: HTMLElement }>;
 
 /** A document that some people have open in their editors, with a host and a Store behind it. */
-export const together = (people: number, random: Random): Promise<LiveDoc<Typist["opened"]>> =>
+export const together = (viewers: readonly number[], random: Random): Promise<LiveDoc<Typist["opened"]>> =>
   liveDoc({
-    people,
+    viewers,
     random,
     open: (tools) => {
       const element = document.createElement("main");

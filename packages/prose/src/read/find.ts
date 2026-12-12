@@ -85,7 +85,7 @@ const writtenHits = (blocks: readonly Block[], quote: string): Hit[] => {
   return words === "" ? [] : hitsIn(among, { spansIn: loosely(words), isMarkdown: true });
 };
 
-const WITHIN_A_WORD = /^[\p{L}\p{N}_]{2}$/u;
+const WITHIN_A_WORD = /[\p{L}\p{N}_]{2}/u;
 
 /** Whether a hit starts and ends no word in its middle. */
 const isWhole = ({ block, from, to }: Hit): boolean => {

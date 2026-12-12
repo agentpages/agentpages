@@ -11,4 +11,7 @@ export const saveEdition =
     const edited = { named, revision: before + 1 };
     tx.put(editionKey(scope, edited), { revision: edited.revision, at, by, deleted: edition.deleted, ...edition.held });
     tx.put(bytesKey(scope, edited), edition.bytes);
+    edition.claims.forEach((claim, key) => {
+      tx.put(key, claim);
+    });
   };

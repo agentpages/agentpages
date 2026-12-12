@@ -1,16 +1,11 @@
 import type { Attrs } from "prosemirror-model";
 import * as Y from "yjs";
-import { yjsOf, lastUpTo, lettersIn, rootsOf } from "./again.js";
+import { yjsOf, lettersIn } from "./again.js";
 import { KIND, SPANS } from "./names.js";
+import { type IdRun, lastUpTo } from "./ranges.js";
+import { rootsOf } from "./roots.js";
 import { schema, SPAN_NAMES, type SpanName } from "./schema.js";
 import { unreadable } from "./unreadable.js";
-
-/** Some letters of a client, by their clocks from `from` up to `to`. */
-export interface IdRun {
-  client: number;
-  from: number;
-  to: number;
-}
 
 /** A mark that stays with its letters, by their ids. */
 export interface Span {
