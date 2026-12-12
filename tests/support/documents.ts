@@ -19,7 +19,10 @@ export const NEW_DOCUMENT: Call = ["pages_publish", { opId: op(1), pageId: PAGE,
 
 export const docEdit = (opNumber: number, ...ops: unknown[]): Call => ["doc_edit", { opId: op(opNumber), pageId: PAGE, ops }];
 
-export const docRead = (view: unknown): Call => ["doc_read", { pageId: PAGE, view }];
+export const docRead = (view: unknown, tab = "main"): Call => ["doc_read", { pageId: PAGE, tab, view }];
+
+/** The same request, for a tab of the document. */
+export const inTab = (tab: string, [name, input]: Call): Call => [name, { ...input, tab }];
 
 /** Writes Markdown at the end of `PAGE`. */
 export const writing = (opNumber: number, markdown: string): Call => docEdit(opNumber, { op: "insert", at: { root: true }, side: "end", content: { markdown } });

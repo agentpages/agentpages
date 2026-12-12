@@ -40,5 +40,5 @@ export const asAgent = async ({ target }: Pick<LiveDoc<unknown>, "target">, requ
   return answer.kind === "result" && isObject(answer.result) ? String(answer.result.text) : "";
 };
 
-/** All of the document, as an agent reads it. */
-export const readByAgent = (doc: Pick<LiveDoc<unknown>, "target">): Promise<string> => asAgent(doc, docRead({ kind: "document" }));
+/** All of a tab of the document, as an agent reads it. */
+export const readByAgent = (doc: Pick<LiveDoc<unknown>, "target">, tab = "main"): Promise<string> => asAgent(doc, docRead({ kind: "document" }, tab));
