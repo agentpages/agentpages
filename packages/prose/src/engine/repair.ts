@@ -5,9 +5,9 @@ import { entriesOf, isTextMarker, type Run, runsIn } from "../model/flat.js";
 import { freshId, type Random } from "../model/ids.js";
 import { schema } from "../model/schema.js";
 import { quoted } from "../model/text.js";
-import { broughtBy, type Merged } from "./admit.js";
 import { clientOf, randomFrom } from "./digest.js";
 import { textOf } from "./fold.js";
+import type { Touched } from "./touched.js";
 
 /** Ids for new blocks, the same whenever the same document is changed. */
 export const randomIn = (yjs: Y.Doc, { session }: LiveDocument): Random => randomFrom(`${session}/${Y.encodeStateVector(yjs).join(",")}`);
@@ -58,27 +58,28 @@ const home = (text: Y.Text, [runs, naming]: [readonly Run[], Naming]): string[] 
   return homeless.toReversed().map(wordsOf);
 };
 
-/** The countable item after another one in the text, past the ones that are gone. */
-const rightOf = ({ right }: Y.Item): Y.Item | null => (right === null || (!right.deleted && right.countable) ? right : rightOf(right));
-
 /** Whether letters are ended by no marker of a block of text. */
 const isHomeless = (item: Y.Item): boolean => {
-  const right = rightOf(item);
+  let { right } = item;
+  while (right !== null && (right.deleted || !right.countable)) ({ right } = right);
   return right === null || (right.content instanceof Y.ContentType && !isTextMarker(right.content.type));
 };
 
-const isMarking = (text: Y.Text, { parent, content }: Y.Item): boolean => parent !== text || content instanceof Y.ContentType;
+/** What a merge leaves to mend. */
+export interface Broken {
+  /** Whether it says which letters are written again of others. */
+  again: boolean;
+  /** Whether it touched a marker, or brought letters that follow none. */
+  blocks: boolean;
+}
 
-/** Whether a merge brought or removed a marker or its attributes, or letters that may follow none: all that a repair mends. */
-const isRepairing = ({ transaction, unmarks }: Merged): boolean => {
-  const text = textOf(transaction.doc);
-  const brought = broughtBy(transaction).filter((struct): struct is Y.Item => struct instanceof Y.Item && !struct.deleted);
-  return unmarks || brought.some((item) => isMarking(text, item) || (item.content instanceof Y.ContentString && isHomeless(item)));
+export const brokenBy = (yjs: Y.Doc, { brought, removed, markers }: Touched): Broken => {
+  const live = brought.filter(({ deleted }) => !deleted);
+  return {
+    again: live.some(({ parent }) => parent === againOf(yjs)),
+    blocks: markers.size > 0 || removed.some(({ content }) => content instanceof Y.ContentType) || live.some((item) => item.content instanceof Y.ContentString && isHomeless(item)),
+  };
 };
-
-/** Whether a merge brought letters that say which letters they are written again of. */
-const bringsAgain = ({ transaction }: Merged): boolean =>
-  broughtBy(transaction).some((struct) => struct instanceof Y.Item && struct.parent === againOf(transaction.doc));
 
 /** Gives every block an id of its own, and letters that no block holds a paragraph, and says what it did. */
 const mended = (yjs: Y.Doc, document: LiveDocument): string[] => {
@@ -94,17 +95,15 @@ const mended = (yjs: Y.Doc, document: LiveDocument): string[] => {
  * Repairs a live document after a merge, and says what was repaired: one of letters that are the same letter, an id of
  * its own on every block, and a block for every letter.
  */
-export const repaired = (yjs: Y.Doc, { document, merged }: { document: LiveDocument; merged: Merged }): string[] => {
-  const [copies, mending] = [bringsAgain(merged), isRepairing(merged)];
+export const repaired = (yjs: Y.Doc, { document, broken }: { document: LiveDocument; broken: Broken }): string[] => {
   let notices: string[] = [];
-  if (copies || mending) {
-    writing(yjs, [
-      document,
-      () => {
-        if (copies) onceEach(textOf(yjs));
-        if (mending) notices = mended(yjs, document);
-      },
-    ]);
-  }
+  if (!broken.again && !broken.blocks) return notices;
+  writing(yjs, [
+    document,
+    () => {
+      if (broken.again) onceEach(textOf(yjs));
+      if (broken.blocks) notices = mended(yjs, document);
+    },
+  ]);
   return notices;
 };

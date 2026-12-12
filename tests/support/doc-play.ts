@@ -18,6 +18,8 @@ export interface Play {
   doc: LiveDoc<Typist["opened"]>;
   random: Random;
   typed: Set<string>;
+  /** The first letter that is typed. The others follow it in Unicode. */
+  first: number;
   removed: Set<string>;
   /** How many commits the agent made. */
   commits: number;
@@ -27,18 +29,21 @@ const below = (random: Random, count: number): number => Math.floor(random() * c
 
 const posOf = (doc: Node, at: number): number => doc.children.slice(0, at).reduce((pos, { nodeSize }) => pos + nodeSize, 0);
 
+/** A place in the text, or the one before it when it is within a letter of two halves. */
+const wholeFrom = (doc: Node, pos: number): number => (/[\uDC00-\uDFFF]/u.test(doc.textBetween(pos, Math.min(pos + 1, doc.content.size))) ? pos - 1 : pos);
+
 const placeCaret = ({ opened: { view } }: Typist, random: Random): void => {
   const { doc } = view.state;
   const at = below(random, Math.min(4, doc.childCount));
   const start = posOf(doc, at) + 1;
   const inBlock = [0, doc.child(at).content.size, below(random, doc.child(at).content.size + 1)];
-  const pos = start + (inBlock[below(random, 3)] ?? 0);
+  const pos = wholeFrom(doc, start + (inBlock[below(random, 3)] ?? 0));
   view.dispatch(view.state.tr.setSelection(TextSelection.create(doc, pos)));
 };
 
 /** Letters that nobody typed yet. */
-const newWord = ({ typed, random }: Play): string[] => {
-  const word = Array.from({ length: 1 + below(random, 3) }, (_each, at) => String.fromCodePoint(0x34_00 + typed.size + at));
+const newWord = ({ typed, random, first }: Play): string[] => {
+  const word = Array.from({ length: 1 + below(random, 3) }, (_each, at) => String.fromCodePoint(first + typed.size + at));
   word.forEach((letter) => { typed.add(letter); });
   return word;
 };
@@ -85,7 +90,7 @@ const caretIn = (person: Typist, random: Random): { view: Typist["opened"]["view
 
 const erase = taking(({ random }, person) => {
   const { view, $from } = caretIn(person, random);
-  view.dispatch(view.state.tr.delete($from.pos, Math.min($from.end(), $from.pos + 2)));
+  view.dispatch(view.state.tr.delete($from.pos, wholeFrom(view.state.doc, Math.min($from.end(), $from.pos + 2))));
 });
 
 export const moveBlock = ({ random }: Play, { opened: { view } }: Typist): void => {
@@ -215,13 +220,14 @@ export const redo = taking((_, { opened }) => {
 export interface Cast {
   viewers: readonly number[];
   turns: number;
+  first?: number;
   turn: (play: Play, at: number) => Promise<void>;
 }
 
-export const playOf = async (seed: number, { viewers, turns, turn: taken }: Cast): Promise<Play> => {
+export const playOf = async (seed: number, { viewers, turns, turn: taken, first = 0x34_00 }: Cast): Promise<Play> => {
   sameYjs(seed);
   const random = seeded(seed);
-  const play: Play = { doc: await together(viewers, random), random, typed: new Set(), removed: new Set(), commits: 0 };
+  const play: Play = { doc: await together(viewers, random), random, first, typed: new Set(), removed: new Set(), commits: 0 };
   await inTurn(Array.from({ length: turns }, (_each, at) => at), (at) => taken(play, at));
   await play.doc.rest();
   return play;

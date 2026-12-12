@@ -1,9 +1,6 @@
-import { repairIds } from "@agentpages/prose";
-import { Plugin, type Transaction } from "prosemirror-state";
-import { BINDING } from "./binding.js";
-import { LOOSE } from "./steps.js";
-
-const isOwn = (transaction: Transaction): boolean => transaction.docChanged && transaction.getMeta(BINDING) === undefined;
+import { LOOSE, repairIds } from "@agentpages/prose";
+import { Plugin } from "prosemirror-state";
+import { isOwn } from "./binding.js";
 
 /** Gives every block that the person makes an id of its own, and a block to letters that had none. */
 export const ids = (random: () => number): Plugin =>

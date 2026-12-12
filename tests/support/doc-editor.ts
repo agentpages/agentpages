@@ -10,7 +10,7 @@ import { accepted, fakeLive, refusedWith, type Sent } from "./fake-live.ts";
 import { CURSOR, KINDS, type Line, lineOf, write } from "./written.ts";
 
 /** The most bytes of an update that the Store of an editor takes. */
-export const MAX_UPDATE_BYTES = 2000;
+export const MAX_UPDATE_BYTES = 20_000;
 
 const NO_RECT = { top: 0, bottom: 0, left: 0, right: 0 };
 

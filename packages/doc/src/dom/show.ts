@@ -14,12 +14,14 @@ export interface Showing {
   view: EditorView;
   line: StatusLine;
   random: () => number;
+  /** The most bytes of one change that the Store takes. */
+  most: number;
 }
 
 /** Shows a document in place of the one before, which the person may be in the middle of. */
-const open = ({ view, random }: Showing, [body, telling]: [Y.Text, Plugin]): void => {
+const open = ({ view, random, most }: Showing, [text, telling]: [Y.Text, Plugin]): void => {
   const caret = caretIn(view.state);
-  view.updateState(openState(body, { random, plugins: [markdown(), ...keys(), telling] }));
+  view.updateState(openState({ text, most }, { random, plugins: [markdown(), ...keys(), telling] }));
   view.dispatch(placeCaret(view.state, caret));
 };
 

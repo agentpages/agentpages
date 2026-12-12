@@ -1,75 +1,22 @@
 import type { LiveVerdict } from "@agentpages/protocol";
 import * as Y from "yjs";
-import { STORES } from "./digest.js";
 import { type Again, againIn, againOf } from "../model/again.js";
-import { blockOf, marksIn } from "../model/flat.js";
-import { checkRoots, isComplete, textOf } from "./fold.js";
+import { blockOf, marksIn, Unreadable } from "../model/flat.js";
+import { isComplete, textOf } from "./fold.js";
 import { isOutOfPlace } from "./order.js";
+import { type Broken, brokenBy } from "./repair.js";
+import { type Touched, touchedBy } from "./touched.js";
 
-/**
- * The highest clock an update may reach. A clock counts what one editor ever wrote into a document, and an editor that
- * types ten letters a second for a year reaches 2^29: this leaves room eight times over, and keeps every sum of a clock
- * and a length a safe integer.
- */
-const MOST_CLOCK = 2 ** 32;
-
-type Struct = Y.Item | Y.GC | Y.Skip;
-
-const CONTENTS = [Y.ContentString, Y.ContentFormat, Y.ContentAny, Y.ContentDeleted];
-
-const isKnown = ({ content }: Y.Item): boolean => CONTENTS.some((kind) => content instanceof kind) || (content instanceof Y.ContentType && content.type instanceof Y.Map);
-
-const endOf = ({ id, length }: Struct): number => id.clock + length;
-
-/** Whether a struct is one of a Store, beyond 2^32 where no editor's client is, and new to the document. */
-const isTheStores = (yjs: Y.Doc, struct: Struct): boolean => struct.id.client >= STORES && endOf(struct) > Y.getState(yjs.store, struct.id.client);
-
-const structFault =
-  (yjs: Y.Doc) =>
-  (struct: Struct): string | undefined => {
-    if (isTheStores(yjs, struct)) return "It writes as a Store, which no editor does.";
-    if (endOf(struct) > MOST_CLOCK) return "It has a clock beyond 2^32, which no editor reaches.";
-    return struct instanceof Y.Item && !isKnown(struct) ? "The update is not one of a document: it holds content that a document has not." : undefined;
-  };
-
-const isFar = ({ clock, len }: { clock: number; len: number }): boolean => clock + len > MOST_CLOCK;
-
-/** What is wrong with an update before it is merged: a struct of the Store, a clock no editor reaches, or what a document never holds. */
-const unfitIn = (yjs: Y.Doc, update: Uint8Array): string | undefined => {
-  const { structs, ds } = Y.decodeUpdate(update);
-  const far = [...ds.clients.values()].some((ranges) => ranges.some(isFar));
-  return far ? "It deletes at a clock beyond 2^32, which no editor reaches." : structs.map(structFault(yjs)).find((fault) => fault !== undefined);
-};
-
-/** The structs a transaction brought, and those that they were merged into. */
-export const broughtBy = ({ doc, beforeState, afterState }: Y.Transaction): Struct[] =>
-  [...afterState]
-    .filter(([client, end]) => end > (beforeState.get(client) ?? 0))
-    .flatMap(([client]) => {
-      const structs = doc.store.clients.get(client) ?? [];
-      return structs.slice(Y.findIndexSS(structs, beforeState.get(client) ?? 0));
-    });
-
-const isMarker = (text: Y.Text, type: unknown): type is Y.Map<unknown> => type instanceof Y.Map && type.parent === text;
+const isMarker = (text: Y.Text, type: unknown): boolean => type instanceof Y.Map && type.parent === text;
 
 /** Whether an item is where a document holds what it is: letters, marks and markers in the text, and the rest in a marker or among what is written again. */
-const isPlaced = (yjs: Y.Doc, { parent, parentSub, content }: Y.Item): boolean => {
-  const text = textOf(yjs);
-  if (parent === text) return parentSub === null && !(content instanceof Y.ContentAny);
-  return (isMarker(text, parent) || parent === againOf(yjs)) && parentSub !== null && content instanceof Y.ContentAny;
-};
-
-/** The items that a transaction brought and that are there. */
-const liveBy = (transaction: Y.Transaction): Y.Item[] => broughtBy(transaction).filter((struct): struct is Y.Item => struct instanceof Y.Item && !struct.deleted);
-
-/** Whether a transaction brought anything that stays where a document has no place for it. */
-const isMisplacedBy = (transaction: Y.Transaction): boolean => !liveBy(transaction).every((item) => isPlaced(transaction.doc, item));
-
-/** Reads the marks that a format sets. One that ends a mark sets none. */
-const marksOf = ({ key, value }: Y.ContentFormat): void => {
-  const set: unknown = value;
-  if (set !== null) marksIn({ [key]: set });
-};
+const isPlaced =
+  (yjs: Y.Doc) =>
+  ({ parent, parentSub, content }: Y.Item): boolean => {
+    const text = textOf(yjs);
+    if (parent === text) return parentSub === null && !(content instanceof Y.ContentAny);
+    return (isMarker(text, parent) || parent === againOf(yjs)) && parentSub !== null && content instanceof Y.ContentAny;
+  };
 
 /** Whether the document has some letters of a client, gone or not. */
 const isHeld = (yjs: Y.Doc, [client, end]: [number, number]): boolean => end <= Y.getState(yjs.store, client);
@@ -78,7 +25,7 @@ const isHeld = (yjs: Y.Doc, [client, end]: [number, number]): boolean => end <= 
 const isSound = (yjs: Y.Doc, [{ id }, { by, copy, length, client, clock }]: [Y.Item, Again]): boolean =>
   by === id.client && !(client === by && clock === copy) && isHeld(yjs, [by, copy + length]) && isHeld(yjs, [client, clock + length]);
 
-/** Whether an item that a transaction brought is an entry of what is written again that its writer may not write. */
+/** Whether an item is an entry of what is written again that its writer may not write. */
 const isUnsound =
   (yjs: Y.Doc) =>
   (item: Y.Item): boolean => {
@@ -87,62 +34,42 @@ const isUnsound =
     return again === null || !isSound(yjs, [item, again]);
   };
 
-/** The marker that an item is, or is an attribute of. */
-const markerOf = ({ parent, content }: Y.Item): unknown => (content instanceof Y.ContentType ? content.type : parent);
-
-/** Reads every marker and every mark that a transaction brought, which is all it can leave unreadable. It changes nothing. */
-const readTouched = (transaction: Y.Transaction): void => {
-  checkRoots(transaction.doc);
-  const text = textOf(transaction.doc);
-  const brought = liveBy(transaction);
-  for (const { content } of brought) if (content instanceof Y.ContentFormat) marksOf(content);
-  const markers = new Set(brought.map(markerOf).filter((marker) => isMarker(text, marker)));
-  for (const marker of markers) blockOf({ marker, ops: [], start: 0 });
+/** What an update did that no document can have, if anything. */
+const faultIn = (yjs: Y.Doc, { brought, removed }: Touched): string | undefined => {
+  if (!isComplete(yjs)) return "The update builds on one that the document does not hold.";
+  if (isOutOfPlace(yjs, brought)) return "The update is not one of a document: it puts letters or blocks where they say they were not.";
+  const live = brought.filter(({ deleted }) => !deleted);
+  if (!live.every(isPlaced(yjs))) return "The update is not one of a document: it puts something where a document has no place for it.";
+  const isUnsaid = removed.some(({ parent }) => parent === againOf(yjs)) || live.some(isUnsound(yjs));
+  return isUnsaid ? "The update is not one of a document: it says what it may not of letters written again." : undefined;
 };
 
-/** The items a transaction brought into the text. */
-const listedBy = (transaction: Y.Transaction): Y.Item[] =>
-  broughtBy(transaction).filter((struct): struct is Y.Item => struct instanceof Y.Item && struct.parentSub === null && struct.parent !== null);
-
-/** The items a transaction removes. They are known only before it ends, when Yjs forgets what it removed. */
-const removedBy = (transaction: Y.Transaction): Y.Item[] => {
-  const removed: Y.Item[] = [];
-  Y.iterateDeletedStructs(transaction, transaction.deleteSet, (struct) => {
-    if (struct instanceof Y.Item) removed.push(struct);
-  });
-  return removed;
+/** Reads the marks that an item sets, if it is a format that sets some. One that ends a mark sets none. */
+const readMarks = ({ content, deleted }: Y.Item): void => {
+  if (deleted || !(content instanceof Y.ContentFormat)) return;
+  const set: unknown = content.value;
+  if (set !== null) marksIn({ [content.key]: set });
 };
 
-/** What merging an update did. */
-export interface Merged {
-  transaction: Y.Transaction;
-  /** Whether it removed a marker. */
-  unmarks: boolean;
-  /** Whether it changed or removed what is said of letters written again, which stays as it was said. */
-  unsays: boolean;
-}
-
-export const malformed = (message: string): LiveVerdict<never> => ({ ok: false, refusal: { error: "InvalidParams", message } });
-
-/** What came of an update, or why it cannot be merged. */
-export const arrived = (yjs: Y.Doc, update: Uint8Array): LiveVerdict<Merged> => {
+/** Reads every mark and every marker that an update touched, as it leaves them: no other can be unreadable after it. Returns what cannot be read. */
+const unreadIn = ({ brought, markers }: Touched): string | undefined => {
   try {
-    const unfit = unfitIn(yjs, update);
-    if (unfit !== undefined) return malformed(unfit);
-    const merged = yjs.transact((transaction) => {
-      Y.applyUpdate(yjs, update);
-      const removed = removedBy(transaction);
-      return { transaction, unmarks: removed.some(({ content }) => content instanceof Y.ContentType), unsays: removed.some(({ parent }) => parent === againOf(yjs)) };
-    });
-    const { transaction } = merged;
-    if (!isComplete(yjs)) return malformed("The update builds on one that the document does not hold.");
-    if (isOutOfPlace(transaction, listedBy(transaction))) return malformed("The update is not one of a document: it puts letters or blocks where they say they were not.");
-    if (isMisplacedBy(transaction)) return malformed("The update is not one of a document: it puts something where a document has no place for it.");
-    if (merged.unsays || liveBy(transaction).some(isUnsound(yjs))) return malformed("The update is not one of a document: it says what it may not of letters written again.");
-    readTouched(transaction);
-    return { ok: true, value: merged };
+    brought.forEach(readMarks);
+    for (const marker of markers) blockOf({ marker, ops: [], start: 0 });
+    return undefined;
   } catch (error) {
-    return malformed(`The update is not one of a document: ${String(error)}`);
+    if (error instanceof Unreadable || error instanceof RangeError) return `The update is not one of a document: ${error.message}`;
+    throw error;
   }
 };
 
+export const malformed = (message: string): LiveVerdict<never> => ({ ok: false, refusal: { error: "InvalidParams", message } });
+
+/** Merges an update. Returns what that leaves to mend, or why the document cannot have it, which is then spoiled. */
+export const arrived = (yjs: Y.Doc, update: Uint8Array): LiveVerdict<Broken> =>
+  yjs.transact((transaction) => {
+    Y.applyUpdate(yjs, update);
+    const touched = touchedBy(transaction);
+    const fault = faultIn(yjs, touched) ?? unreadIn(touched);
+    return fault === undefined ? { ok: true, value: brokenBy(yjs, touched) } : malformed(fault);
+  });

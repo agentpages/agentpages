@@ -1,4 +1,4 @@
-import { markerAt } from "@agentpages/prose";
+import { runsIn } from "@agentpages/prose";
 import { expect, test, vi } from "vitest";
 import * as Y from "yjs";
 import { answered, box, editing, MAX_UPDATE_BYTES, mounted, others, page, press, refused, reset, savedIn, selectBlock, told, type } from "../support/doc-editor.ts";
@@ -105,10 +105,10 @@ test("[LIVE-12] what is typed while a save is on its way is saved in updates the
   insert(editor, "b");
   editor.flush();
   ["c", "d", "e", "f"].forEach((letter) => { insert(editor, long(letter)); });
-  await answeredAll(editor, 5);
+  await answeredAll(editor, 4);
   const sizes = editor.sent.map(({ update }) => update.length);
 
-  expect([sizes.length, sizes.every((size) => size <= MAX_UPDATE_BYTES), told(editor)]).toStrictEqual([5, true, ""]);
+  expect([sizes.length, sizes.every((size) => size <= MAX_UPDATE_BYTES), told(editor)]).toStrictEqual([4, true, ""]);
   expect(savedIn(editor)).toBe(`ab${["c", "d", "e", "f"].map(long).join("")}`);
 });
 
@@ -116,20 +116,22 @@ test("[LIVE-12] as many updates as the Store takes at once are one save", async 
   const editor = editing(["a|"]);
   insert(editor, "b");
   editor.flush();
-  Array.from({ length: 12 }, (_, at) => String(at % 10).repeat(200)).forEach((letters) => { insert(editor, letters); });
+  Array.from({ length: 12 }, (_, at) => String(at % 10).repeat(MAX_UPDATE_BYTES / 10)).forEach((letters) => { insert(editor, letters); });
   await answeredAll(editor, 4);
 
   expect(editor.sent).toHaveLength(3);
 });
 
-test("[LIVE-12] one change that is larger than the Store takes is sent by itself", async () => {
+test("[LIVE-12] one change that is larger than the Store takes is saved in updates that it takes, and undone at once", async () => {
   const editor = editing(["a|"]);
-  insert(editor, "b".repeat(MAX_UPDATE_BYTES));
-  insert(editor, "c");
+  insert(editor, "b".repeat(3 * MAX_UPDATE_BYTES));
   editor.timers.advance(250);
-  await answeredAll(editor, 2);
+  await answeredAll(editor, 10);
 
-  expect([editor.sent.length, savedIn(editor)]).toStrictEqual([2, `a${"b".repeat(MAX_UPDATE_BYTES)}c`]);
+  expect(editor.sent.map(({ update }) => update.length).filter((size) => size > MAX_UPDATE_BYTES)).toStrictEqual([]);
+  expect(savedIn(editor)).toBe(`a${"b".repeat(3 * MAX_UPDATE_BYTES)}`);
+  press(editor, "Ctrl-z");
+  expect(page(editor)).toStrictEqual(["a|"]);
 });
 
 test("[REL-5] a save that could not be sent in time is made again, however often", async () => {
@@ -233,12 +235,20 @@ test("[DOC-56] only the blocks that others changed are read again", () => {
   const editor = editing(["a", "b", "c", "d", "e"]);
   const [written, marked, styled, deleted] = [
     readsIn(() => { others(editor, (body) => { body.insert(4, "x"); }); }),
-    readsIn(() => { others(editor, (body) => { markerAt(body, 6).set("depth", 1); }); }),
+    readsIn(() => { others(editor, (body) => { runsIn(body)[3]?.marker?.set("depth", 1); }); }),
     readsIn(() => { others(editor, (body) => { body.format(4, 1, { bold: {} }); }); }),
     readsIn(() => { others(editor, (body) => { body.delete(6, 1); }); }),
   ];
 
   expect([written, marked, styled, deleted]).toStrictEqual([1, 1, 1, 1]);
+});
+
+test("[PROSE-19] a letter is written where the person typed it, beside others that are the same", () => {
+  const editor = editing(["|aab"]);
+  insert(editor, "a");
+  others(editor, (body) => { body.insert(1, "x"); });
+
+  expect(page(editor)).toStrictEqual(["a|axab"]);
 });
 
 test("[DOC-56] a divider stays selected when others change the blocks around it", () => {

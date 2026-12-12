@@ -64,3 +64,10 @@ test.each(FEW.slice(0, 2))("[LIVE-3] [LIVE-10] people who write through hundreds
   expect(await wrongIn(play)).toStrictEqual(NOTHING);
   expect((await revisionsOf(play))[0]?.revision).toBeGreaterThan(256);
 }, 60_000);
+
+/** Emoji that share the first of their two halves, as those that a person picks from one palette do. */
+const EMOJI = 0x1_F3_00;
+
+test.each(FEW)("[PROSE-19] three people who write emoji lose, double and break none (play %i)", async (seed) => {
+  expect(await wrongIn(await playOf(seed, { ...THREE, first: EMOJI }))).toStrictEqual(NOTHING);
+});

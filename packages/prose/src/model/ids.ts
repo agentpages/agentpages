@@ -1,4 +1,5 @@
 import type { Transform } from "prosemirror-transform";
+import { LOOSE } from "./flat.js";
 import { type Block, blocksOf } from "./places.js";
 
 const LETTERS = "abcdefghjkmnpqrstuvwxyz";
@@ -28,7 +29,7 @@ const renamed = (edit: Transform, { block: { pos }, id }: { block: Block; id: st
 export const repairIds = (edit: Transform, random: Random): void => {
   const blocks = blocksOf(edit.doc);
   const taken = new Set<unknown>(blocks.map(({ node }): unknown => node.attrs.id));
-  const seen = new Set<unknown>([null]);
+  const seen = new Set<unknown>([null, LOOSE]);
   for (const block of blocks) {
     const { id } = block.node.attrs;
     if (seen.has(id)) taken.add(renamed(edit, { block, id: freshId(taken, random) }));

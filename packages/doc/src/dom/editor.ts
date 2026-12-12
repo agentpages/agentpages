@@ -26,7 +26,7 @@ export const mountDocEditor = (element: Element, { random, openLink, ...ports }:
   const line = createStatusLine(addFrame(element), ports.timers);
   holdWhileComposing(view.dom, { session, timers: ports.timers });
   watchLeaving(session);
-  session.watch(createShow({ view, line, random }));
+  session.watch(createShow({ view, line, random, most: ports.maxUpdateBytes }));
   return {
     view,
     flush: () => {

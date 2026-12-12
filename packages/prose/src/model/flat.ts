@@ -8,6 +8,9 @@ export class Unreadable extends Error {}
 /** The key of a marker that names its block. */
 const TYPE = "type";
 
+/** The id of letters that no marker of a block of text ends, as they read. Every other block has a marker. */
+export const LOOSE = "";
+
 /** Some of a text as Yjs gives it: letters with their attributes, or a marker. */
 interface Op {
   insert: unknown;
@@ -112,7 +115,7 @@ const lettersIn =
 
 const made = ({ marker, ops }: Run, into: Into): Node => {
   const type = into.nodes[marker === null ? "textblock" : nameOf(marker)];
-  const node = type.create(marker === null ? null : attrsOf(marker, type), ops.map(lettersIn(into)));
+  const node = type.create(marker === null ? { id: LOOSE } : attrsOf(marker, type), ops.map(lettersIn(into)));
   node.check();
   return node;
 };
@@ -129,8 +132,8 @@ export const blockOf = (run: Run, into: Into = schema): Node => {
 /** The blocks of a text. It changes nothing: what cannot be read is an error, and never removed. */
 export const blocksIn = (text: Ops, into: Into = schema): Node[] => runsIn(text).map((run) => blockOf(run, into));
 
-/** Whether a block has a marker in the text: all but a block of text without an id, as letters that no marker ends read. */
-export const hasMarker = ({ isTextblock, attrs }: Node): boolean => !isTextblock || attrs.id !== null;
+/** Whether a block has a marker in the text: all but letters that no marker ends. */
+export const hasMarker = ({ isTextblock, attrs }: Node): boolean => !isTextblock || attrs.id !== LOOSE;
 
 /** How many places of the text a block takes: its letters, and its marker. */
 export const sizeOf = (node: Node): number => Number(hasMarker(node)) + node.content.size;
@@ -150,22 +153,6 @@ const NO_MARKS: Record<string, null> = Object.fromEntries(Object.keys(schema.mar
 
 /** The attributes of Yjs that are some marks, and no others. */
 export const attributesOf = (marks: readonly Mark[]): Record<string, Attrs | null> => ({ ...NO_MARKS, ...Object.fromEntries(marks.map(({ type, attrs }) => [type.name, attrs])) });
-
-/** Writes a block into a text at a place, its letters and its marker, and returns the place after it. */
-const insertBlock = (text: Y.Text, [at, node]: [number, Node]): number => {
-  let place = at;
-  for (const { text: letters = "", marks } of node.children) {
-    text.insert(place, letters, attributesOf(marks));
-    place += letters.length;
-  }
-  if (hasMarker(node)) text.insertEmbed(place, new Y.Map(entriesOf(node)));
-  return place + Number(hasMarker(node));
-};
-
-/** Writes blocks into a text at a place. */
-export const insertBlocks = (text: Y.Text, [at, nodes]: [number, readonly Node[]]): void => {
-  nodes.reduce((place, node) => insertBlock(text, [place, node]), at);
-};
 
 /** The marker at a place of the text. */
 export const markerAt = (text: Y.Text, at: number): Y.Map<unknown> => {

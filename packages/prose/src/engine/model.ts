@@ -1,13 +1,13 @@
 import { DocOpsSchema, DocViewSchema, type LiveChange, type LiveEdited, type LiveVerdict, type LiveModel, type Schema, validate } from "@agentpages/protocol";
 import { edit } from "../edit/edit.js";
 import { read } from "../read/read.js";
-import { arrived, malformed } from "./admit.js";
-import { changing, type Made, peeked, readIn, stateOf } from "./cache.js";
+import { malformed } from "./admit.js";
+import { changing, type Made, readIn, stateOf } from "./cache.js";
 import { folded, recorded } from "./fold.js";
-import { randomIn, repaired, writing } from "./repair.js";
+import { mergeOf, writersOf } from "./merge.js";
+import { randomIn, writing } from "./repair.js";
 import { restoreWritten } from "./restored.js";
 import { written } from "./write.js";
-import { rewrites, writersIn } from "./writers.js";
 
 const checked = <T>(schema: Schema<T>, input: unknown): LiveVerdict<T> => {
   const result = validate(schema, input);
@@ -15,23 +15,6 @@ const checked = <T>(schema: Schema<T>, input: unknown): LiveVerdict<T> => {
   const [{ message, path = [] }] = result.issues;
   return malformed([path.join("."), message].filter(Boolean).join(": "));
 };
-
-const REWRITTEN: LiveVerdict<never> = {
-  ok: false,
-  refusal: { error: "InvalidParams", code: "writer_taken", message: "The document has other letters where the update has these: two editors write as one Yjs client." },
-};
-
-const writersOf: LiveModel["writers"] = (document, update) => writersIn(peeked(document), update);
-
-const mergeOf: LiveModel["merge"] = (document, update) =>
-  changing(document, (yjs): [Made, LiveVerdict<LiveChange | null>] => {
-    if (rewrites(yjs, update)) return [null, REWRITTEN];
-    const change = recorded(yjs);
-    const outcome = arrived(yjs, update);
-    if (!outcome.ok) return ["spoiled", outcome];
-    const made = change(repaired(yjs, { document, merged: outcome.value }));
-    return [made, { ok: true, value: made }];
-  });
 
 const editOf: LiveModel["edit"] = (document, asked) => {
   const ops = checked(DocOpsSchema, asked);
