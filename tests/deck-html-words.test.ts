@@ -65,7 +65,10 @@ const VALUES: readonly [written: string, stored: Record<string, string>][] = [
   ["border:2px solid rgb(0 0 0 / 50%)", Object.fromEntries(["top", "right", "bottom", "left"].map((side) => [`border-${side}`, "2px solid #00000080"]))],
   ["color:hsl(0 100% 50%);letter-spacing:.05em", { color: "#ff0000", "letter-spacing": "0.05em" }],
   ["font:italic 700 30px/1.2 Inter, sans-serif", { "font-family": "Inter, sans-serif", "font-size": "30px", "font-style": "italic", "font-weight": "700", "line-height": "1.2" }],
-  ["transform:rotate(.25turn)", { transform: "rotate(90deg)" }],
+  ...Object.entries({ "3rem": "48px", "3pt": "4px", "1pc": "16px", "1in": "96px", "2.54cm": "96px", "25.4mm": "96px", "101.6q": "96px", "10vw": "192px", "10vh": "108px", "10vmin": "108px", "10vmax": "192px", "33.33333%": "33.333%", "max(10px, 20px, 5px)": "20px", "clamp(10px, 5px, 60px)": "10px", "calc(-1 * (2px - 12px) + 5px)": "15px" }).map(
+    ([written, stored]): [string, Record<string, string>] => [`width:${written}`, { width: stored }],
+  ),
+  ...Object.entries({ ".25turn": "90deg", "100grad": "90deg", "3.14159265rad": "180deg", "-8deg": "-8deg" }).map(([written, stored]): [string, Record<string, string>] => [`transform:rotate(${written})`, { transform: `rotate(${stored})` }]),
   ["color:red !important;color:blue", { color: "#ff0000" }],
 ];
 
