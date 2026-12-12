@@ -20,7 +20,7 @@ test.each(AS_WRITTEN)("[DECK-25] words are drawn as they were written: %s", asyn
 
 const CHANGED: Record<string, [html: string, drawn: string]> = {
   "an empty text is a line high": ["<p></p>", "<p><br></p>"],
-  "a list is of its kind, with the lists in it": ["<ul><li>a<ol><li>b</li></ol></li></ul>", "<ul><li>a<ol><li>b</li></ol></li></ul>"],
+  "a list is of its kind, with the lists in it": ["<ul><li>a<ol><li>b<ul><li>c</li></ul></li></ol></li></ul>", "<ul><li>a<ol><li>b<ul><li>c</li></ul></li></ol></li></ul>"],
   "each mark holds its own words": ["<p><b>x<sup>2</sup></b></p>", "<p><b>x</b><b><sup>2</sup></b></p>"],
   "code has a break for each of its lines": ["<pre>a\n  b</pre>", "<pre>a<br>  b</pre>"],
   "words in a flex row stand as one": ['<h1 style="display:flex">a</h1>', '<h1 style="display: flex;"><span>a</span></h1>'],

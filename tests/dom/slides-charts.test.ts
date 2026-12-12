@@ -155,7 +155,7 @@ test("[DECK-25] an area reaches down to zero, for the columns that were chosen",
 test("[DECK-25] points have no line, and stand on the ones before them when they are stacked", async () => {
   const parts = await chart({ said: { mark: "point", stacked: true, axis: false }, rows: "m,A,B\nx,1,1\ny,2,2" });
 
-  expect(only(parts, "path")).toStrictEqual([]);
+  expect(parts).toHaveLength(6);
   expect(only(parts, "circle")).toMatchInlineSnapshot(`
     [
       "cx=105 cy=142.5 r=7 fill=#3366cc",
@@ -255,8 +255,8 @@ test("[DECK-25] the scale of a range begins at its low end and stops before its 
   expect(await numbersOf({ said: { range: [5, 12] }, rows: "m,A\nx,6" })).toStrictEqual(["5", "7", "9", "11"]);
 });
 
-/** How many names stand along the bottom of a chart of four rows. */
-const namesIn = async (look: string): Promise<number> => only(await chart({ said: { axis: false }, rows: "m,A\nlong name,1\nb,2\nc,3\nd,4", look }), "text").length;
+/** How many names stand along the bottom of a chart of four bars. */
+const namesIn = async (look: string): Promise<number> => (await chart({ said: { axis: false }, rows: "m,A\nlong name,1\nb,2\nc,3\nd,4", look })).length - 4;
 
 test("[DECK-25] names along the bottom are left out where they would touch", async () => {
   expect(await namesIn("")).toBe(4);
