@@ -81,6 +81,19 @@ test("[REL-18] what is typed while a save is on its way is saved as one", async 
   expect(linesIn(await doc.stored())).toStrictEqual(["4321one", "two"]);
 });
 
+test("[REL-18] what was made while nothing could be sent, and is more than the Store takes at once, is saved in order, and nobody is stopped", async () => {
+  const { doc, ann, ben } = await two();
+  ann.way = "down";
+  const words = Array.from("123", (letter) => letter.repeat(45_000));
+  words.forEach((word) => { textOf(ann, 0).insert(0, word); });
+  await doc.rest();
+  await doc.rest();
+
+  expect(ann.opened.status).toStrictEqual({ saved: true, current: true, readOnly: false });
+  expect(read(ben)[0] === `${words.toReversed().join("")}one`).toBe(true);
+  expect(read(ann)).toStrictEqual(read(ben));
+});
+
 test.each(["down", "deaf"] as const)("what is typed while the way is %s is saved once when it is up", async (way) => {
   const { doc, ann, ben } = await two();
   ann.way = way;

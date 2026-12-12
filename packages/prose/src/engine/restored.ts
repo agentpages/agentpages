@@ -1,6 +1,7 @@
 import type { Node } from "prosemirror-model";
 import * as Y from "yjs";
-import { type Rewritten, type Letter, lettersIn, onceEach, sayAgain } from "../model/again.js";
+import { type Rewritten, type Letter, lettersIn, sayAgain } from "../model/again.js";
+import { onceEach } from "../model/copies.js";
 import { spansWritten } from "../model/cover.js";
 import { lengthOf, type Run, runsIn } from "../model/flat.js";
 import { keysIn } from "../model/pieces.js";

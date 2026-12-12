@@ -7,6 +7,7 @@ const SAVE_MS = 250;
 
 export interface OutboxPorts {
   merge: LiveHandle["merge"];
+  maxUpdateBytes: LiveHandle["maxUpdateBytes"];
   timers: Timers;
   /** Is told of every save that ended, and of the update it sent. After one that failed nothing is sent until `resume`. */
   ended: (outcome: CallResult<Commit>, update: Uint8Array) => void;
@@ -35,11 +36,21 @@ const NOTHING: Cancel = () => {};
 
 const isOnItsWay = ({ sent }: Line, update: Uint8Array): boolean => sent === update;
 
+/** How many of the first updates the Store takes as one. One that is too large alone goes alone. */
+const fitting = ({ waiting, maxUpdateBytes }: Line): number => {
+  let bytes = 0;
+  const end = waiting.findIndex((update) => {
+    bytes += update.length;
+    return bytes > maxUpdateBytes;
+  });
+  return end === -1 ? waiting.length : Math.max(1, end);
+};
+
 const send = async (line: Line): Promise<void> => {
   if (line.stopped || line.sent !== undefined || line.waiting.length === 0) return;
   line.cancel();
-  const update = Y.mergeUpdates(line.waiting);
-  Object.assign(line, { waiting: [], sent: update, cancel: NOTHING });
+  const update = Y.mergeUpdates(line.waiting.splice(0, fitting(line)));
+  Object.assign(line, { sent: update, cancel: NOTHING });
   const outcome = await line.merge(update);
   if (!isOnItsWay(line, update)) return;
   line.sent = undefined;
@@ -58,7 +69,7 @@ const gather = (line: Line): void => {
   });
 };
 
-/** Sends one update at a time. What is made meanwhile is merged into the next one. */
+/** Sends one update at a time. What is made meanwhile is merged into the next ones, each no larger than the Store takes. */
 export const createOutbox = (ports: OutboxPorts): Outbox => {
   const line: Line = { ...ports, waiting: [], sent: undefined, stopped: false, cancel: NOTHING };
   const close = (): void => {

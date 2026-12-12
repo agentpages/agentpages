@@ -1,5 +1,6 @@
 import type * as Y from "yjs";
 import { idsAt } from "./again.js";
+import { byKey } from "./ranges.js";
 import { lengthOf, lengthOfAll, type Piece } from "./pieces.js";
 
 /** A piece that a change took out of a text or put into it, and the ids of its places there. */
@@ -27,5 +28,14 @@ export const heldAt = (text: Y.Text, [start, pieces]: [number, readonly Piece[]]
     const from = at;
     at += lengthOf(piece);
     return { piece, ids: ids.slice(from, at) };
+  });
+};
+
+/** What was taken out, each with what was put in as the same piece, first to last. Two blocks may have one id until the Store gives one of them another. */
+export const pairedIn = ({ gone, come }: Moves): [HeldPiece, HeldPiece][] => {
+  const left = byKey(gone, ({ piece }) => piece.key);
+  return come.flatMap((now): [HeldPiece, HeldPiece][] => {
+    const was = left.get(now.piece.key)?.shift();
+    return was === undefined ? [] : [[was, now]];
   });
 };

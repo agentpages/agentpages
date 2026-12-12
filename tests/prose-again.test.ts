@@ -31,6 +31,7 @@ const LIES: [string, Say][] = [
   ["letters that are not written yet", ({ own, other }) => [`${String(own.client)}.900`, `1.${keyOf(other)}`]],
   ["letters of a client that the document has not", ({ own }) => [keyOf(own), "1.77.0"]],
   ["letters that the document does not hold yet", ({ own, other }) => [keyOf(own), `1.${String(other.client)}.900`]],
+  ["that letters are in place of some of themselves", ({ own }) => [`${String(own.client)}.${String(own.clock + 1)}`, `1.${String(own.client)}.${String(own.clock + 1)}`]],
   ["that letters are themselves", ({ own }) => [keyOf(own), `2.${keyOf(own)}`]],
   ["nothing of no letters", ({ own, other }) => [keyOf(own), `0.${keyOf(other)}`]],
   ["a number in two ways", ({ own, other }) => [`${String(own.client)}.0${String(own.clock)}`, `1.${keyOf(other)}`]],
@@ -101,14 +102,31 @@ test("[PROSE-19] letters that a person deletes and brings back, while a restore 
   expect(blocksOf(document)).toStrictEqual(["one two"]);
 });
 
-test("[PROSE-19] letters that each say they are the other stay, and the document can still be changed", () => {
+test("[PROSE-26] an update after which letters are in place of each other, by what two people say, is refused", () => {
   const document = writtenAs("words");
   const [one, two] = [docFrom(proseModel.state(document)), docFrom(proseModel.state(document))];
   for (const person of [one, two]) person.getText(TEXT).insert(0, "x");
   for (const person of [one, two]) mergedInto(document, Y.encodeStateAsUpdate(person));
   againOf(one).set(`${String(one.clientID)}.0`, `1.${String(two.clientID)}.0`);
   againOf(two).set(`${String(two.clientID)}.0`, `1.${String(one.clientID)}.0`);
-  mergedInto(document, Y.mergeUpdates([one, two].map((person) => Y.encodeStateAsUpdate(person))));
+  mergedInto(document, Y.encodeStateAsUpdate(one));
 
-  expect(blocksOf(document)).toStrictEqual(["xxwords"]);
+  expect(refusalOf(proseModel.merge(document, Y.encodeStateAsUpdate(two)))).toStrictEqual({ error: "InvalidParams", message: expect.stringContaining("in place of each other") as unknown });
+  expect(blocksOf(document)).toStrictEqual(["xwords"]);
+});
+
+test("[PROSE-19] of the copies of a letter the Store leaves the first that none was written in place of", () => {
+  const document = writtenAs("abc");
+  const person = docFrom(proseModel.state(document));
+  const text = person.getText(TEXT);
+  const first = letterAt(text, 0);
+  text.insert(3, "a");
+  const second = letterAt(text, 3);
+  text.insert(2, "a");
+  const third = letterAt(text, 2);
+  againOf(person).set(keyOf(second), `1.${keyOf(first)}`);
+  againOf(person).set(keyOf(third), `1.${keyOf(second)}`);
+  mergedInto(document, Y.encodeStateAsUpdate(person));
+
+  expect(blocksOf(document)).toStrictEqual(["bac"]);
 });

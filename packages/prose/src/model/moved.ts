@@ -2,9 +2,10 @@ import type { Node } from "prosemirror-model";
 import { ReplaceStep, type Step, type Transform } from "prosemirror-transform";
 import type * as Y from "yjs";
 import { type Rewritten, sayAgain, yjsOf } from "./again.js";
+import { othersOut } from "./copies.js";
 import { spansWritten } from "./cover.js";
 import { startOf } from "./flat.js";
-import { andThen, type HeldPiece, heldAt, type Moves, noMoves } from "./moves.js";
+import { andThen, type HeldPiece, heldAt, type Moves, noMoves, pairedIn } from "./moves.js";
 import { insertPieces, lengthOfAll, piecesOf } from "./pieces.js";
 import { sharedIn, stepWritten, tokensOf } from "./steps.js";
 
@@ -38,14 +39,8 @@ const pairsOf = (was: HeldPiece, now: HeldPiece): Rewritten[] => {
 };
 
 /** Says of what a change took out and put in again, which is all Yjs knows of a move, which letters and markers it is. */
-const sayMoved = (text: Y.Text, { gone, come }: Moves): void => {
-  const left = new Map(gone.map((held) => [held.piece.key, held]));
-  const copies = come.flatMap((now) => {
-    const was = left.get(now.piece.key);
-    left.delete(now.piece.key);
-    return was === undefined ? [] : pairsOf(was, now);
-  });
-  sayAgain(yjsOf(text), copies);
+const sayMoved = (text: Y.Text, moves: Moves): void => {
+  sayAgain(yjsOf(text), pairedIn(moves).flatMap(([was, now]) => pairsOf(was, now)));
 };
 
 /** Says what cannot be seen in a text that a change was written into: which blocks it moved, and then which letters have spans. */
@@ -54,8 +49,8 @@ export const changeSaid = (text: Y.Text, { moves, was, now }: { moves: Moves; wa
   spansWritten(text, [was, now]);
 };
 
-/** Writes into a text what an editor did, step by step, and says which blocks it moved and which letters have spans. */
-export const stepsWritten = (text: Y.Text, { steps, docs, before, doc }: Transform): void => {
+/** Writes into a text one edit, step by step, and says which blocks it moved and which letters have spans. */
+const editWrittenIn = (text: Y.Text, { steps, docs, before, doc }: Transform): void => {
   let moves = noMoves();
   for (const [at, step] of steps.entries()) {
     const [was, now] = [docs[at] ?? doc, docs[at + 1] ?? doc];
@@ -63,3 +58,13 @@ export const stepsWritten = (text: Y.Text, { steps, docs, before, doc }: Transfo
   }
   changeSaid(text, { moves, was: before, now: doc });
 };
+
+/**
+ * Writes into a text what an editor did, each edit on the document that the one before it left. What they took away
+ * then goes with every copy of it. Returns whether copies went that the editor still shows.
+ */
+export const stepsWritten = (text: Y.Text, edits: readonly Transform[]): boolean =>
+  yjsOf(text).transact((transaction) => {
+    for (const edit of edits) editWrittenIn(text, edit);
+    return othersOut(text, transaction);
+  });

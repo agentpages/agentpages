@@ -49,9 +49,11 @@ export interface LivePorts {
   requests: Requests;
   commit: State["commit"];
   begin: (followed: FollowedState) => Cancel;
+  maxUpdateBytes: number;
 }
 
-export const liveOf = (named: Named, { requests, commit, begin }: LivePorts): LiveHandle => ({
+export const liveOf = (named: Named, { requests, commit, begin, maxUpdateBytes }: LivePorts): LiveHandle => ({
+  maxUpdateBytes,
   follow: (to) => begin(updatesOf(named, to)),
   merge: (update) => commit({ scope: "page", ops: [{ op: "merge", ...named, update: toBase64(update) }] }),
   history: (paging) => requests.ask({ method: "agentpages/state/history", params: { scope: "page", ...named, ...paging } }),

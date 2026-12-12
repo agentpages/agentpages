@@ -62,7 +62,7 @@ test("[PROSE-44] a label quoted twice needs nth, and all changes every chip it n
 /** What a person's editor sends when they pick another day for the first chip. */
 const picking = (document: Kept, [doc, day]: [ReturnType<typeof docFrom>, string]): Uint8Array =>
   doneBy(document, (text) => {
-    stepsWritten(text, new Transform(doc).setNodeMarkup(chipsIn(doc)[0]?.from ?? 0, null, { day }));
+    stepsWritten(text, [new Transform(doc).setNodeMarkup(chipsIn(doc)[0]?.from ?? 0, null, { day })]);
   });
 
 test("[PROSE-19] [PROSE-44] two people who pick another day for one date at once leave one date", () => {

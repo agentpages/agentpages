@@ -4,6 +4,7 @@ import { STORES } from "./digest.js";
 import { type Again, againIn, againOf } from "../model/again.js";
 import { checkAtom, marksIn, nodeOf } from "../model/flat.js";
 import { checkLook, checkRoots, isComplete, lookOf, textOf } from "./fold.js";
+import { checkEntries } from "../model/roots.js";
 import { spanIn, spansOf } from "../model/spans.js";
 import { isOutOfPlace } from "./order.js";
 import { tooLargeIn } from "./large.js";
@@ -78,7 +79,7 @@ const isHeld = (yjs: Y.Doc, [client, end]: [number, number]): boolean => end <= 
 
 /** Whether an entry says of letters of its own writer, which the document has, that they are other letters that it has. */
 const isSound = (yjs: Y.Doc, [{ id }, { by, copy, length, client, clock }]: [Y.Item, Again]): boolean =>
-  by === id.client && !(client === by && clock === copy) && isHeld(yjs, [by, copy + length]) && isHeld(yjs, [client, clock + length]);
+  by === id.client && !(client === by && clock < copy + length && copy < clock + length) && isHeld(yjs, [by, copy + length]) && isHeld(yjs, [client, clock + length]);
 
 /** Whether an item that a transaction brought is an entry of what is written again that its writer may not write. */
 const isUnsound =
@@ -88,6 +89,12 @@ const isUnsound =
     const again = againIn(item.parentSub, againOf(yjs).get(String(item.parentSub)));
     return again === null || !isSound(yjs, [item, again]);
   };
+
+/** Reads the entries of what is written again that a transaction brought to the first letters. Letters in place of each other are an error. */
+const followAgain = (transaction: Y.Transaction): void => {
+  const again = againOf(transaction.doc);
+  checkEntries(transaction.doc, liveBy(transaction).flatMap(({ parent, parentSub }) => (parent === again ? againIn(parentSub, again.get(String(parentSub))) ?? [] : [])));
+};
 
 /** Whether an item that a transaction brought is a span of letters that the document has never had. One that is no span is an error. */
 const isOfNone =
@@ -137,6 +144,10 @@ export interface Merged {
   unsays: boolean;
 }
 
+/** Whether a merge brought letters that say which letters they are written again of. */
+export const bringsAgain = ({ transaction }: Merged): boolean =>
+  broughtBy(transaction).some((struct) => struct instanceof Y.Item && struct.parent === againOf(transaction.doc));
+
 export const malformed = (message: string): LiveVerdict<never> => ({ ok: false, refusal: { error: "InvalidParams", message } });
 
 /** What an update did that no update of a document does. */
@@ -163,6 +174,7 @@ export const arrived = (yjs: Y.Doc, update: Uint8Array): LiveVerdict<Merged> => 
     const { transaction } = merged;
     const wrong = wrongIn(merged);
     if (wrong !== undefined) return malformed(`The update ${wrong}`);
+    followAgain(transaction);
     readTouched(transaction);
     return { ok: true, value: merged };
   } catch (error) {

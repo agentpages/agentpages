@@ -32,6 +32,7 @@ const stateWith = (live: LiveHandle): State => ({ get: refusing, list: refusing,
 export const fakeLive = (): FakeLive => {
   const [sent, followers]: [Sent[], LiveFollower[]] = [[], []];
   const live: LiveHandle = {
+    maxUpdateBytes: 100_000,
     follow: (to) => {
       followers.push(to);
       return () => {};
