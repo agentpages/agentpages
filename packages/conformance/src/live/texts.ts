@@ -20,6 +20,9 @@ export const lines = (...letters: string[]): string => toBase64(new TextEncoder(
 /** A merge of letters into a text. */
 export const merge = (id: string, ...letters: string[]): Op => ({ op: "merge", collection: TEXTS, id, update: lines(...letters) });
 
+/** A merge that the model cannot read: its one line has no letter. */
+export const unreadable = (id: string): Op => merge(id, String(1));
+
 export const removeText = (id: string): Op => ({ op: "delete", collection: TEXTS, id });
 
 /** A restore of a text, for when its counter is `ifRevision`. */

@@ -1,12 +1,12 @@
 import { actingAs, agent, type Cases, collection, having, LINK_READ, LINK_WRITE, page, PUBLISH, readingType, SET_ACCESS, sharing, times, type, TYPE_GET, TYPE_PUBLISH, viewer } from "../store/kit.js";
-import { COMMIT, committing, mine, put, type Surface, toolsOf, viewOf } from "../store/surface.js";
+import { COMMIT, committing, mine, put, seqOf, toolsOf, viewOf } from "../store/surface.js";
 import { LETTERS } from "./letters.js";
-import { HISTORY, historyOf, lines, merge, ofTexts, stateOf, text } from "./texts.js";
+import { HISTORY, historyOf, lines, merge, ofTexts, stateOf, text, TEXTS } from "./texts.js";
 
 /** The params that publish a version of type 1 which declares these collections. */
 const declaring = (baseVersion: number, collections: object): unknown => having(type(1, baseVersion), ["collections", collections]);
 
-const saving = (by: Surface, ...letters: string[]): Promise<unknown> => by.answers(COMMIT, committing([merge("a", ...letters)]));
+const liveUnder = (model: string): { live: string } => ({ live: model });
 
 /** What live documents have to do with pages, with their viewers and with types. */
 export const TEXT_PAGE_CASES: Cases = {
@@ -19,8 +19,9 @@ export const TEXT_PAGE_CASES: Cases = {
       got: [
         await toolsOf(driver, { by: 1, on: 1 }).answers(COMMIT, committing(ops)),
         await viewOf(driver, viewer(1, url)).answers(COMMIT, mine(committing(ops))),
+        await seqOf(viewOf(driver, viewer(1, url)), ops),
       ],
-      want: [["InvalidParams", 1], ["InvalidParams", 1]],
+      want: [["InvalidParams", 1], ["InvalidParams", 1], 1],
     };
   },
 
@@ -29,9 +30,10 @@ export const TEXT_PAGE_CASES: Cases = {
     await alice.ok(PUBLISH, having(page(1, 0), ["content", await ofTexts(alice, 1)]));
     const { url } = await alice.ok(SET_ACCESS, sharing(1, LINK_READ));
     const [owner, bob] = [viewOf(driver, viewer(1, url)), viewOf(driver, viewer(2, url))];
-    await owner.ok(COMMIT, committing([merge("a", "1=h")]));
+    const ops = [merge("a", "1=h")];
+    await owner.ok(COMMIT, committing(ops));
     return {
-      got: [await bob.fails(COMMIT, committing([merge("a", "2=i")])), await historyOf(bob, "a"), await viewOf(driver, viewer(2, `${url}x`)).fails(HISTORY, text("a"))],
+      got: [await bob.fails(COMMIT, committing(ops)), await historyOf(bob, "a"), await viewOf(driver, viewer(2, `${url}x`)).fails(HISTORY, text("a"))],
       want: ["Forbidden", [[1, false]], "Forbidden"],
     };
   },
@@ -41,23 +43,26 @@ export const TEXT_PAGE_CASES: Cases = {
     await alice.ok(PUBLISH, having(page(1, 0), ["content", await ofTexts(alice, 1)]));
     const { url } = await alice.ok(SET_ACCESS, sharing(1, LINK_WRITE));
     const [ann, ben] = [viewOf(driver, viewer(2, url)), viewOf(driver, viewer(3, url))];
-    await ann.ok(COMMIT, committing([merge("a", "ann_1=h"), merge("b", "ben_1=h")]));
+    const [held, another, taken] = ["ann_1=h", "cat_1=c", "ann_2=n"];
+    const [hers, mixed] = [[merge("a", taken)], [merge("a", another, taken)]];
+    await ann.ok(COMMIT, committing([merge("a", held), merge("b", "ben_1=h")]));
     return {
       got: [
-        await saving(ben, "ann_2=i"),
-        await saving(ben, "cat_1=i", "ann_2=i"),
-        await ann.ok(COMMIT, committing([merge("a", "cat_1=c", "ann_2=n")])).then(({ commit }) => commit.seq),
-        await ben.ok(COMMIT, committing([merge("a", "ann_1=h", "ben_1=b")])).then(({ commit }) => commit.seq),
+        await ben.answers(COMMIT, committing(hers)),
+        await ben.answers(COMMIT, committing(mixed)),
+        await seqOf(ann, hers),
+        await seqOf(ann, mixed),
+        await seqOf(ben, [merge("a", held, "ben_1=b")]),
         await stateOf(ann, text("a")),
       ],
-      want: [["InvalidParams", 0], ["InvalidParams", 0], 2, 3, lines("ann_1=h", "ann_2=n", "ben_1=b", "cat_1=c")],
+      want: [["InvalidParams", 0], ["InvalidParams", 0], 2, 3, 4, lines("ann_1=h", "ann_2=n", "ben_1=b", "cat_1=c")],
     };
   },
 
   "[LIVE-15] [TYPES-12] a collection is live under a model the Store has, in every version of its type or in none": async (driver) => {
     const alice = actingAs(driver, agent(1));
-    const [live, plain] = [{ live: LETTERS }, collection({})];
-    const unknown = await alice.fails(TYPE_PUBLISH, declaring(0, { fine: live, texts: { live: "none" } }));
+    const [live, plain] = [liveUnder(LETTERS), collection({})];
+    const unknown = await alice.fails(TYPE_PUBLISH, declaring(0, { fine: live, texts: liveUnder(TEXTS) }));
     await alice.ok(TYPE_PUBLISH, declaring(0, { texts: live, tasks: plain }));
     const changed = await Promise.all([{ texts: plain }, { tasks: live }].map((collections) => alice.fails(TYPE_PUBLISH, declaring(1, collections))));
     await alice.ok(TYPE_PUBLISH, declaring(1, { texts: live, notes: live }));

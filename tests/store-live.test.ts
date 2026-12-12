@@ -1,10 +1,10 @@
 import { LETTERS } from "@agentpages/conformance";
-import { LIVE_SCHEMAS, type LiveEditResult, type StateGetResult, TOOL_SCHEMAS } from "@agentpages/protocol";
+import { fromBase64, LIVE_SCHEMAS, type LiveEditResult, type StateGetResult, TOOL_SCHEMAS } from "@agentpages/protocol";
 import { createMemoryStorage, type StoreConfig } from "@agentpages/server";
 import type { Storage } from "@agentpages/storage";
 import { afterAll, describe, expect, test } from "vitest";
 import { sqliteFiles } from "./support/sqlite.ts";
-import { ADVERTISED, ALICE, BOB, call, callEach, committed, declaring, errorOf, failureOf, inTurn, op, PAGE, publishing, put, resultOf, saved, transactingAs, uuid, world, type World } from "./support/store.ts";
+import { ADVERTISED, ALICE, ask, BOB, call, callEach, committed, committing, declaring, errorOf, failureOf, inTurn, op, PAGE, publishing, put, resultOf, saved, transactingAs, uuid, world, type World } from "./support/store.ts";
 import { editing, linesOf, LIVE_PAGE, merge, reading, REMOVE } from "./support/texts.ts";
 
 const databases = sqliteFiles();
@@ -22,6 +22,9 @@ const withTexts = async (storage: Storage = createMemoryStorage()): Promise<Worl
   await callEach(target, LIVE_PAGE);
   return target;
 };
+
+/** A line whose id is `length` characters long. */
+const longLine = (n: number, [length, letter]: [number, string]): string => `${String(n).padStart(length, "a")}=${letter}`;
 
 const OTHER_PAGE: [string, unknown] = ["pages_publish", publishing({ page: 2, baseVersion: 0, op: 9 })];
 
@@ -95,6 +98,50 @@ test("[LIVE-10] a sweep of the commits of a live document leaves every revision 
 
   expect(swept).toBeGreaterThan(2);
   expect([await read(target, { revision: 1 }), await read(target)]).toStrictEqual([{ revision: 1, answer: "o" }, { revision: 2, answer: "oh" }]);
+});
+
+test("[LIVE-13] a Store that has kept more bytes of a document than maxLiveBytes measures its state, and refuses only one that is larger", async () => {
+  const target = await withTexts();
+  const rows = [...Array.from({ length: 16 }, (_, n) => longLine(n, [238, "x"])), longLine(16, [239, "x"])];
+  await callEach(target, rows.map((row, n) => committed(2 + n, [merge(row)])));
+  const exact = await call(target, committed(20, [merge(longLine(0, [238, ""]))]));
+  const size = fromBase64(String((await get(target)).state)).length;
+  const beyond = await call(target, committed(21, [merge("b=x")]));
+  const smaller = await call(target, committed(22, [merge(longLine(1, [238, ""]))]));
+
+  expect([exact.kind, size, smaller.kind]).toStrictEqual(["result", 4096, "result"]);
+  expect(failureOf(beyond)).toMatchObject({ error: "LimitExceeded", opIndex: 0, message: expect.stringContaining("maxLiveBytes 4096") as unknown });
+});
+
+test("[LIVE-10] [STATE-12] the delete of a live document without content is a revision, and another delete after it is none", async () => {
+  const target = await withTexts();
+  await call(target, committed(2, [merge("a=")]));
+  const emptied = resultOf(TOOL_SCHEMAS.state_commit.result, await call(target, committed(3, [REMOVE])));
+  await call(target, committed(4, [REMOVE]));
+  await call(target, committed(5, [merge("b=h")]));
+
+  expect(emptied.commit.changes).toStrictEqual([{ collection: "texts", id: "a", revision: 2, document: null }]);
+  expect([await read(target, { revision: 1 }), await read(target)]).toStrictEqual([{ revision: 1, answer: "" }, { revision: 3, answer: "h" }]);
+});
+
+test("[ERR-3] the message of an op or a read that is not for its collection names the collection", async () => {
+  const target = await withTexts();
+  const refused = [
+    await call(target, committed(2, [{ ...merge("a=o"), collection: "tasks" }])),
+    await call(target, committed(3, [{ ...put("a"), collection: "texts" }])),
+    await target.read({ input: reading({ collection: "tasks" }), principal: ALICE }),
+  ];
+
+  expect(refused.map((answer) => /tasks|texts/u.exec(String(failureOf(answer)?.message))?.[0])).toStrictEqual(["tasks", "texts", "tasks"]);
+});
+
+test("[LIVE-16] [ERR-3] a merge under a name that another caller wrote under is refused with a code, and told why", async () => {
+  const target = await withTexts();
+  await call(target, committed(2, [merge("ann_1=h")]));
+  const { url } = resultOf(TOOL_SCHEMAS.pages_set_access.result, await call(target, ["pages_set_access", { opId: op(3), pageId: PAGE, access: "link-write" }]));
+  const taken = await ask(target, { url, subject: "ben", method: "agentpages/state/commit", params: committing(4, [merge("ann_2=i")]) });
+
+  expect(failureOf(taken)).toMatchObject({ error: "InvalidParams", code: "writer_taken", opIndex: 0, message: expect.stringContaining("under a name that someone else wrote under") as unknown });
 });
 
 test("[LIVE-3] [LIVE-9] the Store writes to a document in one session for as long as the page, through a delete", async () => {

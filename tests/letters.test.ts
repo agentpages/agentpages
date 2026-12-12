@@ -56,8 +56,9 @@ test("[PKG-9] an agent's edit adds a text under the session, unless the text is 
     change: { update: ["s-1=i", "s-2.=)", "s-2=("], state: ["a=h", "s-1=i", "s-2.=)", "s-2=("], notices: ["The bracket at s-2 was closed."] },
     answer: "hi)(",
   });
+  expect(editing(documentOf(["a=!", "b=h"]), "i")).toMatchObject({ answer: "!hi" });
   expect(editing(documentOf(), "")).toStrictEqual({ change: null, answer: "" });
-  expect(editing(documentOf(["a=!"]), "x")).toStrictEqual({ error: "Conflict", message: "The text takes no more letters." });
+  expect(editing(documentOf(["a=h", "b=!"]), "x")).toStrictEqual({ error: "Conflict", message: "The text takes no more letters." });
   expect(editing(documentOf(["a=!", "b=h"]), ["x"])).toStrictEqual({ error: "InvalidParams", message: "An edit is a text." });
 });
 

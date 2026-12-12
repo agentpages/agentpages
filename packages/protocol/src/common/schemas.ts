@@ -29,9 +29,7 @@ export interface MapRules<T> {
   value: Raw<T>;
 }
 
-const isStray = ({ type, expected }: v.BaseIssue<unknown>): boolean => type === "strict_object" && expected === "never";
-
-export const expectationOf = (issue: v.BaseIssue<unknown>): string => (isStray(issue) ? issue.message : (issue.expected ?? issue.type));
+export const expectationOf = (issue: v.BaseIssue<unknown>): string => (issue.type === "strict_object" ? issue.message : (issue.expected ?? issue.type));
 
 const isJsonObject = (input: unknown): input is JsonObject =>
   typeof input === "object" && input !== null && !Array.isArray(input);

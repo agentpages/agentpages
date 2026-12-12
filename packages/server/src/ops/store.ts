@@ -85,7 +85,9 @@ const byName = <H>(handlers: Record<string, H>): Map<string, H> => new Map(Objec
 
 const unknownMethod = (): Promise<Answer> => Promise.resolve({ kind: "unknown-method", code: METHOD_NOT_FOUND });
 
-const hasModel = ({ state }: Capability, { model }: { model?: string }): boolean => model === undefined || state?.models.includes(model) === true;
+const modelsIn = ({ state }: Capability): string[] => state?.models ?? [];
+
+const hasModel = (capability: Capability, { model }: { model?: string }): boolean => model === undefined || modelsIn(capability).includes(model);
 
 const lists =
   (capability: Capability) =>
@@ -114,8 +116,8 @@ const advertised = ({ renderer }: Ports, config: StoreConfig): Capability => {
 };
 
 /** Section 6 of the spec: a Store has every model it advertises. */
-const checkModels = ({ state }: Capability, { models }: Ports): void => {
-  const missing = state?.models.find((name) => !models.has(name));
+const checkModels = (capability: Capability, { models }: Ports): void => {
+  const missing = modelsIn(capability).find((name) => !models.has(name));
   if (missing !== undefined) throw new RangeError(`The Store has no model ${missing}.`);
 };
 

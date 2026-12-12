@@ -16,6 +16,8 @@ interface Made {
   deleted: boolean;
 }
 
+const isBeyond = ({ maxLiveBytes }: StateLimits, bytes: number): boolean => bytes > maxLiveBytes;
+
 /**
  * The next revision of a live document. It is a checkpoint once as many rows as a fold reads follow the last, once the
  * bytes kept since the last may be more than `maxLiveBytes`, or when it saves no update: then the state is measured.
@@ -23,7 +25,7 @@ interface Made {
 const editionOf = (live: Live, [{ held, document }, { change, claims, revision, deleted }]: [FoundLive, Made]): Edition => {
   const next = revision + 1;
   const bytes = held.bytes + (change?.update.length ?? 0);
-  const isCheckpoint = change === null || next - held.from >= FOLDED || bytes > live.limits.maxLiveBytes;
+  const isCheckpoint = change === null || next - held.from >= FOLDED || isBeyond(live.limits, bytes);
   if (!isCheckpoint) return { deleted, held: { ...held, bytes }, bytes: change.update, change, claims };
   const state = modelOf(live.deps, held.model).state({ ...document, parts: change === null ? document.parts : [...document.parts, change.update] });
   return { deleted, held: { ...held, from: next, bytes: state.length }, bytes: state, change, claims };
@@ -96,9 +98,9 @@ const pended =
   };
 
 const isOversized =
-  ({ maxLiveBytes }: StateLimits) =>
+  (limits: StateLimits) =>
   ({ edition }: Pending): boolean =>
-    edition !== undefined && edition.held.bytes > maxLiveBytes;
+    edition !== undefined && isBeyond(limits, edition.held.bytes);
 
 /** Section 4.1 of the spec: the first document a commit would leave larger than `maxLiveBytes`. */
 const oversized = (pending: Pending[], limits: StateLimits): Refusal[] =>
@@ -109,7 +111,7 @@ const oversized = (pending: Pending[], limits: StateLimits): Refusal[] =>
 /** What a commit makes of the live documents it changes. What is wrong with an op is decided before what is too large. */
 export const revise = async (tx: Reader, { before, ...revising }: Revising & { before: Before }): Promise<Outcome<Before>> => {
   const outcomes = await inTurn(before.pending, pended({ ...revising, tx }));
-  const pending = outcomes.flatMap((outcome) => (outcome.ok ? [outcome.value] : []));
+  const pending = outcomes.filter((outcome) => outcome.ok).map(({ value }) => value);
   const wrong = outcomes.flatMap((outcome, opIndex): Refusal[] => (outcome.ok ? [] : [{ opIndex, ...outcome.refusal }]));
   const [refused] = [...wrong, ...oversized(pending, revising.limits)];
   return refused === undefined ? ok({ ...before, pending }) : refuse(refused);
