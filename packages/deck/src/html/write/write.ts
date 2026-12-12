@@ -1,7 +1,7 @@
 import type { SlideElement } from "../../elements/elements.js";
 import type { Style } from "../../properties/styles.js";
 import type { Theme } from "../../theme/theme.js";
-import type { ElementContent, Words } from "../content.js";
+import type { ElementContent, SlideWords } from "../content.js";
 import type { HtmlSlide } from "../share/store.js";
 import { attributesText, chartJson } from "./attributes.js";
 import { itemsHtml, notesHtml, rowsHtml } from "./content.js";
@@ -32,7 +32,7 @@ const classNames = ({ styles }: Theme, classes: readonly string[]): string | und
   return names.length === 0 ? undefined : names.join(" ");
 };
 
-const isBareLine = ([first, ...more]: readonly Words[]): boolean => {
+const isBareLine = ([first, ...more]: readonly SlideWords[]): boolean => {
   if (first === undefined || more.length > 0) return false;
   return Object.keys(first).length === 1 && !first.text.includes("\n");
 };

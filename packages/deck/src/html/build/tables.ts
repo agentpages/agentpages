@@ -1,7 +1,7 @@
 import type { StyleName } from "../../properties/styles.js";
-import type { Words } from "../content.js";
+import type { SlideWords } from "../content.js";
 import { INITIAL, isInherited } from "../look/base.js";
-import type { Entries, Entry, Environment } from "../look/look.js";
+import type { Entries, LookEntry, Environment } from "../look/look.js";
 import { reportAttributes } from "./attributes.js";
 import { type Box, type Inside, isBlank, isBox, isWords } from "./boxes.js";
 import { type DraftCell, rebased } from "./draft.js";
@@ -25,14 +25,14 @@ interface Row {
 const PARTS = new Set(["thead", "tbody", "tfoot"]);
 
 /** What a row says of its cells, where they say nothing: what is behind them, and the lines above and below. */
-const handedDown = ({ box, outer }: Row, { at, count }: { at: number; count: number }): [StyleName, Entry][] => {
+const handedDown = ({ box, outer }: Row, { at, count }: { at: number; count: number }): [StyleName, LookEntry][] => {
   const ofRow: StyleName[] = ["height", "border-top", "border-bottom", ...(at === 0 ? ["border-left" as const] : []), ...(at === count - 1 ? ["border-right" as const] : [])];
   const behind = [box, ...outer].flatMap(({ look }) => look.entries.get("background") ?? []).slice(0, 1);
-  const lines = ofRow.flatMap((name): [StyleName, Entry][] => {
+  const lines = ofRow.flatMap((name): [StyleName, LookEntry][] => {
     const entry = box.look.entries.get(name);
     return entry === undefined ? [] : [[name, entry]];
   });
-  return [...lines, ...behind.map((entry): [StyleName, Entry] => ["background", entry])];
+  return [...lines, ...behind.map((entry): [StyleName, LookEntry] => ["background", entry])];
 };
 
 /** Reads the rows of a table. */
@@ -73,10 +73,10 @@ export class Tables {
     });
   }
 
-  #cell(box: Box, { given, around }: { given: [StyleName, Entry][]; around: Environment }): DraftCell {
+  #cell(box: Box, { given, around }: { given: [StyleName, LookEntry][]; around: Environment }): DraftCell {
     const { node, look } = box;
     this.#report(box);
-    const entries: Entries = new Map([...given.map(([name, { rule: _, ...entry }]): [StyleName, Entry] => [name, entry]), ...look.entries].filter(([name]) => isOfCell(name)));
+    const entries: Entries = new Map([...given.map(([name, { rule: _, ...entry }]): [StyleName, LookEntry] => [name, entry]), ...look.entries].filter(([name]) => isOfCell(name)));
     const header = node.tag === "th";
     const dressed = { node, entries, themed: header ? ("th" as const) : ("td" as const), tagLook: look.tagLook, around: look.around };
     return { ...rebased(dressed, around), header, words: this.#words(box), ...this.#span(box, "colspan"), ...this.#span(box, "rowspan") };
@@ -100,7 +100,7 @@ export class Tables {
   }
 
   /** The words of a cell. Elements that hold only words are lines of it. */
-  #words({ children, look }: Box): Words[] {
+  #words({ children, look }: Box): SlideWords[] {
     const lines: Inside[][] = [[]];
     for (const child of children) {
       if (isWords(child)) lines.at(-1)?.push(child);

@@ -2,13 +2,13 @@ import { type Box, type Inside, isBlank, isBox, isDrawn, isPre, isWords } from "
 import { isPinned } from "./draft.js";
 
 /** Words that stand together, or one box. */
-export type Run = { words: Inside[] } | { box: Box };
+export type LineRun = { words: Inside[] } | { box: Box };
 
 const isLineOf = (child: Inside, isLaidOut: boolean): boolean => isWords(child) && (!isLaidOut || !isBox(child) || child.node.tag === "br");
 
 /** What is in an element, the words between two boxes together. In a flex group every element is a box. */
-export const runsIn = ({ children, look: { environment } }: Box, isLaidOut: boolean): Run[] => {
-  const runs: Run[] = [];
+export const runsIn = ({ children, look: { environment } }: Box, isLaidOut: boolean): LineRun[] => {
+  const runs: LineRun[] = [];
   for (const child of children) {
     const last = runs.at(-1);
     if (isBox(child) && !isLineOf(child, isLaidOut)) runs.push({ box: child });

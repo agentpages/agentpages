@@ -1,7 +1,7 @@
 import type { Style } from "../../properties/styles.js";
 import type { ListItem } from "../content.js";
 import { INHERITED, INITIAL, STYLE_NAMES } from "../look/base.js";
-import type { Entry, Environment } from "../look/look.js";
+import type { LookEntry, Environment } from "../look/look.js";
 import { wordOf } from "../css/nodes.js";
 import { type Box, type Inside, isBlank, isBox, isWords } from "./boxes.js";
 import { rebased } from "./draft.js";
@@ -51,7 +51,7 @@ export class Lists {
   }
 
   /** The space between the items, if a rule sets it for them. */
-  gapOf(list: Box): Entry | undefined {
+  gapOf(list: Box): LookEntry | undefined {
     const items = boxesIn(list);
     const gaps = items.flatMap(({ look: { entries } }, at) =>
       GAPS.flatMap((name) => {
@@ -66,7 +66,7 @@ export class Lists {
     return first === undefined || first.value === INITIAL["row-gap"] ? undefined : { ...first, isOwn: false };
   }
 
-  #refuseGap({ place, element, name }: NonNullable<Entry["declaration"]>): void {
+  #refuseGap({ place, element, name }: NonNullable<LookEntry["declaration"]>): void {
     this.#making.faults.add({ code: "style_value", place, element, property: name, reason: "The items of a list have one space between all of them. Set row-gap on the list" });
   }
 

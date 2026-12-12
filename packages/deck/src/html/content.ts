@@ -1,7 +1,7 @@
 import type { Style } from "../properties/styles.js";
 
 /** Words of one look. A `\n` is a line break. */
-export interface Words {
+export interface SlideWords {
   text: string;
   bold?: true;
   italic?: true;
@@ -18,7 +18,7 @@ export interface Words {
 export interface ListItem {
   depth: number;
   ordered: boolean;
-  words: Words[];
+  words: SlideWords[];
   look?: Style;
 }
 
@@ -30,8 +30,8 @@ export interface TableCell {
   /** The ids of its styles of the theme. */
   classes: string[];
   style: Style;
-  words: Words[];
+  words: SlideWords[];
 }
 
 /** What an element holds that is not part of its properties: the words of a text, the rows of a chart, the source of a drawing. */
-export type ElementContent = { words: Words[] } | { items: ListItem[] } | { rows: TableCell[][] } | { csv: string } | { svg: string };
+export type ElementContent = { words: SlideWords[] } | { items: ListItem[] } | { rows: TableCell[][] } | { csv: string } | { svg: string };

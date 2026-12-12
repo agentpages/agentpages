@@ -2,7 +2,7 @@ import type { Style, StyleName } from "../../properties/styles.js";
 import type { Entries, Look } from "../look/look.js";
 import type { BackedPicture, Layer } from "../values/background.js";
 import { CORNERS } from "../values/shorthands.js";
-import { type Draft, entriesOf, valueOf } from "./draft.js";
+import { type ElementDraft, entriesOf, valueOf } from "./draft.js";
 
 const FULL: Style = { position: "absolute", left: "0px", top: "0px", width: "100%", height: "100%" };
 
@@ -18,7 +18,7 @@ const cornersOf = ({ entries }: Look): Style => {
   return corners;
 };
 
-const layerDraft = (layer: Layer, look: Look): Draft => {
+const layerDraft = (layer: Layer, look: Look): ElementDraft => {
   const own: Style = "picture" in layer ? fitOf(layer.picture) : { background: layer.gradient };
   return {
     kind: "picture" in layer ? "picture" : "group",
@@ -35,7 +35,7 @@ const layerDraft = (layer: Layer, look: Look): Draft => {
 };
 
 /** What is behind an element when a picture is, as elements of their own: the first is at the back. */
-export const behindOf = (look: Look): Draft[] => look.behind.toReversed().map((layer) => layerDraft(layer, look));
+export const behindOf = (look: Look): ElementDraft[] => look.behind.toReversed().map((layer) => layerDraft(layer, look));
 
 const AXES: readonly [StyleName, StyleName, StyleName][] = [["left", "right", "width"], ["top", "bottom", "height"]];
 

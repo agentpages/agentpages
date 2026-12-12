@@ -199,6 +199,9 @@ importers:
 
   packages/deck:
     dependencies:
+      '@agentpages/prose':
+        specifier: workspace:^
+        version: link:../prose
       '@agentpages/protocol':
         specifier: workspace:^
         version: link:../protocol

@@ -1,26 +1,26 @@
-import { isOperator, type Part, splitAt, textOfAll, wordOf } from "../css/nodes.js";
+import { isOperator, type CssPart, splitAt, textOfAll, wordOf } from "../css/nodes.js";
 import { Unfit } from "../faults/faults.js";
 import { backgroundParts } from "./background.js";
 
 /** A property and the parts of its value. */
-export type Longhand = [name: string, parts: Part[]];
+export type Longhand = [name: string, parts: CssPart[]];
 
 export const SIDES = ["top", "right", "bottom", "left"] as const;
 
 export const CORNERS = ["top-left", "top-right", "bottom-right", "bottom-left"] as const;
 
-const word = (name: string): Part => ({ type: "Identifier", name });
+const word = (name: string): CssPart => ({ type: "Identifier", name });
 
-const number = (value: string): Part => ({ type: "Number", value });
+const number = (value: string): CssPart => ({ type: "Number", value });
 
 /** One to four values as four, in the order of the sides. */
-const four = (names: readonly string[]) => (parts: readonly Part[]): Longhand[] => {
+const four = (names: readonly string[]) => (parts: readonly CssPart[]): Longhand[] => {
   const [top, right = top, bottom = top, left = right, ...more] = parts;
   if (top === undefined || more.length > 0 || parts.some((part) => part.type === "Operator")) throw new Unfit(`"${textOfAll(parts)}" is not 1 to 4 values`);
   return [top, right, bottom, left].flatMap((part, at) => (part === undefined ? [] : [[names[at] ?? "", [part]] satisfies Longhand]));
 };
 
-const two = (first: string, second: string) => (parts: readonly Part[]): Longhand[] => {
+const two = (first: string, second: string) => (parts: readonly CssPart[]): Longhand[] => {
   const [one, other = one, ...more] = parts;
   if (one === undefined || other === undefined || more.length > 0) throw new Unfit(`"${textOfAll(parts)}" is not 1 or 2 values`);
   return [[first, [one]], [second, [other]]];
@@ -29,17 +29,17 @@ const two = (first: string, second: string) => (parts: readonly Part[]): Longhan
 const STROKES = /^(?:none|hidden|solid|dashed|dotted|double|groove|ridge|inset|outset)$/u;
 const WIDTHS = /^(?:thin|medium|thick)$/u;
 
-const isLength = (part: Part): boolean => ["Number", "Dimension", "Percentage"].includes(part.type) || (part.type === "Function" && /^(?:calc|min|max|clamp)$/iu.test(part.name));
+const isLength = (part: CssPart): boolean => ["Number", "Dimension", "Percentage"].includes(part.type) || (part.type === "Function" && /^(?:calc|min|max|clamp)$/iu.test(part.name));
 
 /** The width, the style and the colour of a line, in whatever order they come. */
-const strokeOf = (parts: readonly Part[]): { width?: Part; style?: Part; color?: Part } => {
+const strokeOf = (parts: readonly CssPart[]): { width?: CssPart; style?: CssPart; color?: CssPart } => {
   const width = parts.find((part) => isLength(part) || WIDTHS.test(wordOf(part) ?? ""));
   const style = parts.find((part) => STROKES.test(wordOf(part) ?? ""));
   const color = parts.find((part) => part !== width && part !== style);
   return { ...(width && { width }), ...(style && { style }), ...(color && { color }) };
 };
 
-const border = (sides: readonly string[]) => (parts: readonly Part[]): Longhand[] => {
+const border = (sides: readonly string[]) => (parts: readonly CssPart[]): Longhand[] => {
   if (parts.length > 3) throw new Unfit(`"${textOfAll(parts)}" is no width, style and colour`);
   const { width = word("medium"), style = word("none"), color = word("currentcolor") } = strokeOf(parts);
   return sides.flatMap((side): Longhand[] => [[`border-${side}-width`, [width]], [`border-${side}-style`, [style]], [`border-${side}-color`, [color]]]);
@@ -47,9 +47,9 @@ const border = (sides: readonly string[]) => (parts: readonly Part[]): Longhand[
 
 const FLEX_WORDS: Readonly<Record<string, [string, string, string]>> = { none: ["0", "0", "auto"], auto: ["1", "1", "auto"], initial: ["0", "1", "auto"] };
 
-const basisOf = (numbers: readonly Part[], basis: Part | undefined): Part => basis ?? numbers[2] ?? { type: "Percentage", value: "0" };
+const basisOf = (numbers: readonly CssPart[], basis: CssPart | undefined): CssPart => basis ?? numbers[2] ?? { type: "Percentage", value: "0" };
 
-const flex = (parts: readonly Part[]): Longhand[] => {
+const flex = (parts: readonly CssPart[]): Longhand[] => {
   const known = parts.length === 1 ? FLEX_WORDS[wordOf(parts[0]) ?? ""] : undefined;
   if (known !== undefined) return [["flex-grow", [number(known[0])]], ["flex-shrink", [number(known[1])]], ["flex-basis", [word(known[2])]]];
   const numbers = parts.filter((part) => part.type === "Number");
@@ -60,16 +60,16 @@ const flex = (parts: readonly Part[]): Longhand[] => {
 const WEIGHTS = /^(?:bold|bolder|lighter)$/u;
 const SIZES = /^(?:xx-small|x-small|small|medium|large|x-large|xx-large)$/u;
 
-const isSize = (part: Part): boolean => (isLength(part) && part.type !== "Number") || SIZES.test(wordOf(part) ?? "");
+const isSize = (part: CssPart): boolean => (isLength(part) && part.type !== "Number") || SIZES.test(wordOf(part) ?? "");
 
 /** What comes before the size in a `font`: a style and a weight, in any order. */
-const fontStyle = (parts: readonly Part[]): Longhand[] => {
+const fontStyle = (parts: readonly CssPart[]): Longhand[] => {
   const weight = parts.find((part) => part.type === "Number" || WEIGHTS.test(wordOf(part) ?? ""));
   const style = parts.find((part) => /^(?:italic|oblique)$/u.test(wordOf(part) ?? ""));
   return [["font-style", [style ?? word("normal")]], ["font-weight", [weight ?? word("normal")]]];
 };
 
-const font = (parts: readonly Part[]): Longhand[] => {
+const font = (parts: readonly CssPart[]): Longhand[] => {
   const at = parts.findIndex(isSize);
   const size = parts[at];
   const slash = parts[at + 1];
@@ -82,23 +82,23 @@ const font = (parts: readonly Part[]): Longhand[] => {
 
 const DRAWN = /^(?:none|underline|line-through|overline)$/u;
 
-const decoration = (parts: readonly Part[]): Longhand[] => {
+const decoration = (parts: readonly CssPart[]): Longhand[] => {
   const line = parts.find((part) => DRAWN.test(wordOf(part) ?? ""));
   const width = parts.find((part) => isLength(part) || /^(?:auto|from-font)$/u.test(wordOf(part) ?? ""));
   const color = parts.find((part) => part !== line && part !== width && wordOf(part) !== "solid");
   return [["text-decoration", [line ?? word("none")]], ...(color ? [["text-decoration-color", [color]] satisfies Longhand] : []), ...(width ? [["text-decoration-thickness", [width]] satisfies Longhand] : [])];
 };
 
-const listStyle = (parts: readonly Part[]): Longhand[] => [["list-style-type", [parts.find((part) => !/^(?:inside|outside)$/u.test(wordOf(part) ?? "")) ?? word("disc")]]];
+const listStyle = (parts: readonly CssPart[]): Longhand[] => [["list-style-type", [parts.find((part) => !/^(?:inside|outside)$/u.test(wordOf(part) ?? "")) ?? word("disc")]]];
 
-const flow = (parts: readonly Part[]): Longhand[] => parts.map((part) => [/wrap/u.test(wordOf(part) ?? "") ? "flex-wrap" : "flex-direction", [part]]);
+const flow = (parts: readonly CssPart[]): Longhand[] => parts.map((part) => [/wrap/u.test(wordOf(part) ?? "") ? "flex-wrap" : "flex-direction", [part]]);
 
-const turn = (parts: readonly Part[]): Longhand[] => [["transform", wordOf(parts[0]) === "none" ? [word("none")] : [{ type: "Function", name: "rotate", children: [...parts] }]]];
+const turn = (parts: readonly CssPart[]): Longhand[] => [["transform", wordOf(parts[0]) === "none" ? [word("none")] : [{ type: "Function", name: "rotate", children: [...parts] }]]];
 
-const renamed = (name: string) => (parts: readonly Part[]): Longhand[] => [[name, [...parts]]];
+const renamed = (name: string) => (parts: readonly CssPart[]): Longhand[] => [[name, [...parts]]];
 
 /** A corner whose two radii are not the same is none that is kept. */
-const corners = (parts: readonly Part[]): Longhand[] => {
+const corners = (parts: readonly CssPart[]): Longhand[] => {
   if (splitAt(parts, "/").length > 1) throw new Unfit(`"${textOfAll(parts)}" has corners that are not round: write 1 to 4 values in px or %`);
   return four(CORNERS.map((corner) => `border-${corner}-radius`))(parts);
 };
@@ -109,7 +109,7 @@ const ofBorder = (part: string): string[] => SIDES.map((side) => `border-${side}
 
 interface Shorthand {
   longhands: readonly string[];
-  read: (parts: readonly Part[]) => Longhand[];
+  read: (parts: readonly CssPart[]) => Longhand[];
 }
 
 const fourth = (names: readonly string[]): Shorthand => ({ longhands: names, read: four(names) });
@@ -148,13 +148,13 @@ const SHORTHANDS: Readonly<Record<string, Shorthand>> = {
 const WIDE = /^(?:inherit|initial|unset|revert)$/u;
 
 /** The word that stands for the value of something else, such as `inherit`, when a value is one. */
-export const wideWord = (parts: readonly Part[]): string | undefined => {
+export const wideWord = (parts: readonly CssPart[]): string | undefined => {
   const name = parts.length === 1 ? wordOf(parts[0]) : undefined;
   return name !== undefined && WIDE.test(name) ? name : undefined;
 };
 
 /** The properties that a declaration sets, a shorthand as all that it stands for. Throws `Unfit`. */
-export const longhandsOf = (name: string, parts: Part[]): Longhand[] => {
+export const longhandsOf = (name: string, parts: CssPart[]): Longhand[] => {
   const shorthand = Object.hasOwn(SHORTHANDS, name) ? SHORTHANDS[name] : undefined;
   if (shorthand === undefined) return [[name, parts]];
   return wideWord(parts) === undefined ? shorthand.read(parts) : shorthand.longhands.map((longhand) => [longhand, parts]);

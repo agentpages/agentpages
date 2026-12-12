@@ -1,6 +1,6 @@
 import { LINK_PATTERN } from "@agentpages/prose";
 import type { Style, StyleName } from "../../properties/styles.js";
-import type { Words } from "../content.js";
+import type { SlideWords } from "../content.js";
 import { cut } from "../faults/faults.js";
 import { INITIAL, isInherited } from "../look/base.js";
 import type { Environment } from "../look/look.js";
@@ -24,7 +24,7 @@ const BOX_LOOK: readonly StyleName[] = [
   "box-shadow", "opacity", "filter", "mix-blend-mode", "vertical-align", "left", "top", "right", "bottom",
 ];
 
-type Marks = Omit<Words, "text">;
+type Marks = Omit<SlideWords, "text">;
 
 const MARKS: Readonly<Record<string, Marks>> = {
   b: { bold: true },
@@ -82,12 +82,12 @@ export class Wording {
   }
 
   /** The words of some elements, with the space between them as a browser shows it. */
-  of(insides: readonly Inside[], { around, marks = {} }: { around: Environment; marks?: Marks }): Words[] {
+  of(insides: readonly Inside[], { around, marks = {} }: { around: Environment; marks?: Marks }): SlideWords[] {
     return flowed(insides.flatMap((inside) => this.#pieces(inside, { around, marks })));
   }
 
   /** The words of some lines, one under the other. */
-  ofLines(lines: readonly Inside[][], around: Environment): Words[] {
+  ofLines(lines: readonly Inside[][], around: Environment): SlideWords[] {
     return flowed(
       lines.flatMap((line, at): Piece[] => {
         const words = this.of(line, { around }).map((run) => ({ ...run, isPre: true }));

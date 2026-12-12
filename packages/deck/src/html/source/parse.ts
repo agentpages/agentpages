@@ -122,11 +122,21 @@ export const treeOf = (html: string): TagNode => {
   const tree = new Tree(html);
   const parser: Parser = new Parser(
     {
-      onopentagname: (tag) => tree.opening(tag),
-      onattribute: (name, value) => tree.attribute({ name, value }, parser.startIndex),
-      onopentag: (tag) => tree.open(tag, parser.startIndex),
-      ontext: (text) => tree.text(text, parser.startIndex),
-      onclosetag: (tag) => tree.close(tag),
+      onopentagname: (tag) => {
+        tree.opening(tag);
+      },
+      onattribute: (name, value) => {
+        tree.attribute({ name, value }, parser.startIndex);
+      },
+      onopentag: (tag) => {
+        tree.open(tag, parser.startIndex);
+      },
+      ontext: (text) => {
+        tree.text(text, parser.startIndex);
+      },
+      onclosetag: (tag) => {
+        tree.close(tag);
+      },
     },
     { recognizeSelfClosing: true, lowerCaseAttributeNames: false },
   );

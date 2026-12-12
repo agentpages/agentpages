@@ -1,5 +1,5 @@
 import type { Style } from "../../properties/styles.js";
-import type { ListItem, TableCell, Words } from "../content.js";
+import type { ListItem, TableCell, SlideWords } from "../content.js";
 import { element, styleText } from "./tags.js";
 import { wordsHtml } from "./words.js";
 
@@ -58,4 +58,4 @@ const spanText = (span: number | undefined): string | undefined => (span === und
 export const rowsHtml = (rows: readonly (readonly TableCell[])[], { classText, isPre, pad }: { classText: ClassText; isPre: boolean; pad: string }): string =>
   rows.map((row) => `\n${pad}  ${element("tr", { inner: row.map((cell) => cellHtml(cell, { classText, isPre })).join("") })}`).join("") + (rows.length === 0 ? "" : `\n${pad}`);
 
-export const notesHtml = (notes: readonly (readonly Words[])[]): string => element("aside", { inner: notes.map((words) => element("p", { inner: wordsHtml(words, { isPre: false }) })).join("") });
+export const notesHtml = (notes: readonly (readonly SlideWords[])[]): string => element("aside", { inner: notes.map((words) => element("p", { inner: wordsHtml(words, { isPre: false }) })).join("") });

@@ -1,5 +1,5 @@
-import { type Part, partsOf, splitAt } from "../css/nodes.js";
-import type { Declaration, Rule } from "../css/sheet.js";
+import { type CssPart, partsOf, splitAt } from "../css/nodes.js";
+import type { Declaration, SheetRule } from "../css/sheet.js";
 import { compareWeights, type Weight } from "../css/selector.js";
 import { orUnfit, Unfit } from "../faults/faults.js";
 import { longhandsOf } from "../values/shorthands.js";
@@ -10,12 +10,12 @@ export interface Reaching {
   declaration: Declaration;
   weight: Weight;
   isOwn: boolean;
-  rule?: Rule;
+  rule?: SheetRule;
 }
 
 /** The value of one property that stands, as parts, or why it cannot be read. */
 export interface Winner extends Reaching {
-  parts: Part[] | Unfit;
+  parts: CssPart[] | Unfit;
 }
 
 const rankOf = ({ declaration: { isImportant }, isOwn }: Reaching): number => Number(isImportant) * 2 + Number(isOwn);
@@ -32,7 +32,7 @@ const WITHOUT_EFFECT = new Set([
 
 const isFontName = (name: string): boolean => name === "font" || name === "font-family";
 
-const readAs = ({ declaration: { name, text } }: Reaching, { expander, variables }: { expander: Expander; variables: Variables }): [string, Part[]][] => {
+const readAs = ({ declaration: { name, text } }: Reaching, { expander, variables }: { expander: Expander; variables: Variables }): [string, CssPart[]][] => {
   const parts = partsOf(text);
   return longhandsOf(name, expander.expand(parts, { variables, isFont: isFontName(name) && splitAt(parts, ",").length === 1 }));
 };

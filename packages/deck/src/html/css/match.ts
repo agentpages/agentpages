@@ -28,6 +28,11 @@ const hasAttribute = ({ name, matcher, value }: Extract<Test, { is: "attribute" 
   return held !== undefined && (matcher === null || MATCHERS[matcher]?.(held, value) === true);
 };
 
+const isNamed = ({ is, name }: Extract<Test, { is: "tag" | "id" | "class" }>, node: TagNode): boolean => {
+  if (is === "tag") return node.tag.toLowerCase() === name;
+  return is === "id" ? attributeOf(node, "id") === name : node.classes.includes(name);
+};
+
 /** Finds out which selectors fit an element, within a budget. */
 export class Matcher {
   readonly #budget: Budget;
@@ -41,20 +46,9 @@ export class Matcher {
   }
 
   #passes(test: Test, node: TagNode): boolean {
-    switch (test.is) {
-      case "any":
-        return true;
-      case "tag":
-        return node.tag.toLowerCase() === test.name;
-      case "id":
-        return attributeOf(node, "id") === test.name;
-      case "class":
-        return node.classes.includes(test.name);
-      case "attribute":
-        return hasAttribute(test, node);
-      default:
-        return this.#passesPlace(test, node);
-    }
+    if (test.is === "any") return true;
+    if ("name" in test && test.is !== "attribute") return isNamed(test, node);
+    return test.is === "attribute" ? hasAttribute(test, node) : this.#passesPlace(test, node);
   }
 
   #passesPlace(test: Extract<Test, { is: "root" | "empty" | "place" | "not" | "one" }>, node: TagNode): boolean {

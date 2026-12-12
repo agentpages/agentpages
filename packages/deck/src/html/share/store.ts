@@ -1,9 +1,9 @@
 import { ID_PATTERN } from "@agentpages/protocol";
 import type { Slide, SlideElement } from "../../elements/elements.js";
 import type { LineEnd } from "../../properties/attributes.js";
-import type { Draft, DraftCell, DraftContent, Dressed, DraftSlide } from "../build/draft.js";
+import type { ElementDraft, DraftCell, DraftContent, Dressed, DraftSlide } from "../build/draft.js";
 import { type Making, refuse } from "../build/making.js";
-import type { ElementContent, TableCell, Words } from "../content.js";
+import type { ElementContent, TableCell, SlideWords } from "../content.js";
 import { cut } from "../faults/faults.js";
 import type { Shared } from "./share.js";
 
@@ -13,7 +13,7 @@ export interface HtmlSlide {
   id?: string;
   slide: Slide;
   /** The paragraphs of the notes. */
-  notes: Words[][];
+  notes: SlideWords[][];
 }
 
 /** All in a slide that has a look. */
@@ -21,7 +21,7 @@ export const dressedIn = (slides: readonly DraftSlide[]): Dressed[] => slides.fl
 
 const cellsOf = (content: DraftContent | undefined): DraftCell[] => (content !== undefined && "rows" in content ? content.rows.flat() : []);
 
-const within = (draft: Draft): Dressed[] => [draft, ...cellsOf(draft.content), ...draft.children.flatMap(within)];
+const within = (draft: ElementDraft): Dressed[] => [draft, ...cellsOf(draft.content), ...draft.children.flatMap(within)];
 
 interface Storing {
   making: Making;
@@ -35,7 +35,7 @@ interface Storing {
 export class Stored {
   readonly contents: Map<string, ElementContent> = new Map();
   readonly #storing: Storing;
-  readonly #ids = new Map<string, Draft>();
+  readonly #ids = new Map<string, ElementDraft>();
 
   constructor(storing: Storing) {
     this.#storing = storing;
@@ -58,7 +58,7 @@ export class Stored {
     return { classes: shared.classesOf(dressed), style: shared.styleOf(dressed) };
   }
 
-  #element(draft: Draft): SlideElement {
+  #element(draft: ElementDraft): SlideElement {
     const id = this.#idOf(draft);
     if (draft.content !== undefined) this.contents.set(id, this.#content(draft.content));
     return { id, kind: draft.kind, ...this.#look(draft), attributes: draft.attributes, children: draft.children.map((child) => this.#element(child)) };
@@ -74,7 +74,7 @@ export class Stored {
   }
 
   /** The id that the HTML gives an element, or a new one. */
-  #idOf(draft: Draft): string {
+  #idOf(draft: ElementDraft): string {
     const { making, taken } = this.#storing;
     const { node } = draft;
     const written = node?.attributes.get("id")?.value;
@@ -93,12 +93,12 @@ export class Stored {
   }
 
   /** A line ends at elements that are there. */
-  #checkEnds(draft: Draft): void {
+  #checkEnds(draft: ElementDraft): void {
     for (const name of ["from", "to"] as const) this.#checkEnd(draft, { name, end: draft.attributes[name] });
     for (const child of draft.children) this.#checkEnds(child);
   }
 
-  #checkEnd({ node }: Draft, { name, end }: { name: "from" | "to"; end: LineEnd | undefined }): void {
+  #checkEnd({ node }: ElementDraft, { name, end }: { name: "from" | "to"; end: LineEnd | undefined }): void {
     const { making, taken } = this.#storing;
     if (node === undefined || end === undefined || "x" in end || this.#ids.has(end.element) || taken.has(end.element)) return;
     const known = [...this.#ids].filter(([, { node: one }]) => one?.attributes.has("id") === true).map(([id]) => id);

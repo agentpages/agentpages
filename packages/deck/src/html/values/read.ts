@@ -1,14 +1,14 @@
 import { STYLES, type StyleName } from "../../properties/styles.js";
-import { type Part, splitAt, textOf, wordOf } from "../css/nodes.js";
+import { type CssPart, splitAt, textOf, wordOf } from "../css/nodes.js";
 import { Unfit } from "../faults/faults.js";
 import { amountText, numberText, type Surroundings } from "./amount.js";
 import { colourText } from "./colour.js";
 import { positionText } from "./position.js";
 import { printed } from "./print.js";
 
-type Reader = (parts: readonly Part[], around: Surroundings) => string;
+type Reader = (parts: readonly CssPart[], around: Surroundings) => string;
 
-const only = (parts: readonly Part[]): Part | undefined => (parts.length === 1 ? parts[0] : undefined);
+const only = (parts: readonly CssPart[]): CssPart | undefined => (parts.length === 1 ? parts[0] : undefined);
 
 /** Reads a value that is one word of a table as what stands there, and any other as `reader` does. */
 const withWords =
@@ -37,7 +37,7 @@ const spacing: Reader = (parts, around) => {
   return part?.type === "Dimension" && part.unit.toLowerCase() === "em" ? `${numberText(Number(part.value))}em` : printed(parts, around);
 };
 
-const family = (parts: readonly Part[]): string => {
+const family = (parts: readonly CssPart[]): string => {
   const [part, ...more] = parts;
   if (part?.type === "String" && more.length === 0) return `"${part.value}"`;
   return parts.map((one) => (one.type === "Identifier" ? one.name : textOf(one))).join(" ");
@@ -46,7 +46,7 @@ const family = (parts: readonly Part[]): string => {
 const families: Reader = (parts) => splitAt(parts, ",").map(family).join(", ");
 
 const shadow: Reader = (parts, around) => {
-  const isColour = (part: Part): boolean => part.type !== "Operator" && amountText(part, around) === undefined && colourText(part, around.colour) !== undefined;
+  const isColour = (part: CssPart): boolean => part.type !== "Operator" && amountText(part, around) === undefined && colourText(part, around.colour) !== undefined;
   const lengths = parts.filter((part) => !isColour(part));
   if (wordOf(only(parts)) === "none" || splitAt(parts, ",").length > 1) return printed(parts, around);
   return [printed(lengths, around), colourText(parts.find(isColour) ?? { type: "Identifier", name: "currentcolor" }, around.colour)].join(" ");
@@ -74,13 +74,13 @@ const READERS: Partial<Record<StyleName, Reader>> = {
 };
 
 /** The colour that one part is, or nothing. */
-export const colourIn = (parts: readonly Part[], current: string): string | undefined => {
+export const colourIn = (parts: readonly CssPart[], current: string): string | undefined => {
   const part = only(parts);
   return part && colourText(part, current);
 };
 
 /** A value of a property in the one form that the store has for it. Throws `Unfit`, without a message, when it has none. */
-export const valueText = (name: StyleName, { parts, around }: { parts: readonly Part[]; around: Surroundings }): string => {
+export const valueText = (name: StyleName, { parts, around }: { parts: readonly CssPart[]; around: Surroundings }): string => {
   const text = (READERS[name] ?? printed)(parts, around);
   if (!STYLES[name].allows(text)) throw new Unfit("");
   return text;

@@ -1,4 +1,4 @@
-import { isFunction, isOperator, type Part, splitAt, textOf } from "../css/nodes.js";
+import { isFunction, isOperator, type CssPart, splitAt, textOf } from "../css/nodes.js";
 import { amountText, type Surroundings } from "./amount.js";
 import { colourText } from "./colour.js";
 import { positionText } from "./position.js";
@@ -8,17 +8,17 @@ const GRADIENT = /^(?:linear|radial)-gradient$/iu;
 /** A `0` is a length wherever one may stand, but not where things are counted. */
 const COUNTED = /^repeat$/iu;
 
-const isWord = (part: Part, word: string): boolean => part.type === "Identifier" && part.name.toLowerCase() === word;
+const isWord = (part: CssPart, word: string): boolean => part.type === "Identifier" && part.name.toLowerCase() === word;
 
 /** The first part of a radial gradient, whose words after `at` are a place. */
-const withCentre = (parts: readonly Part[], around: Surroundings): string => {
+const withCentre = (parts: readonly CssPart[], around: Surroundings): string => {
   const at = parts.findIndex((part) => isWord(part, "at"));
   return at === -1 ? printed(parts, around) : [printed(parts.slice(0, at), around), "at", positionText(parts.slice(at + 1), around)].filter((text) => text !== "").join(" ");
 };
 
-const turnText = (parts: readonly Part[], around: Surroundings): string => printed(parts, around).replace(/^0px$/u, "0deg");
+const turnText = (parts: readonly CssPart[], around: Surroundings): string => printed(parts, around).replace(/^0px$/u, "0deg");
 
-const functionText = (part: Extract<Part, { type: "Function" }>, around: Surroundings): string => {
+const functionText = (part: Extract<CssPart, { type: "Function" }>, around: Surroundings): string => {
   const name = part.name.toLowerCase();
   const groups = splitAt(part.children, ",");
   if (isFunction(part, GRADIENT)) return `${name}(${groups.map((group) => withCentre(group, around)).join(", ")})`;
@@ -26,9 +26,9 @@ const functionText = (part: Extract<Part, { type: "Function" }>, around: Surroun
   return `${name}(${name === "rotate" ? turnText(part.children, around) : printed(part.children, around)})`;
 };
 
-const isZero = (part: Part): boolean => part.type === "Number" && Number(part.value) === 0;
+const isZero = (part: CssPart): boolean => part.type === "Number" && Number(part.value) === 0;
 
-const pieceText = (part: Part, around: Surroundings): string => {
+const pieceText = (part: CssPart, around: Surroundings): string => {
   if (part.type === "Operator") return part.value;
   if (isZero(part)) return "0px";
   const text = amountText(part, around) ?? colourText(part, around.colour);
@@ -38,7 +38,7 @@ const pieceText = (part: Part, around: Surroundings): string => {
 };
 
 /** The parts of a value in the one form that the store has for each: lengths in px, colours in hex, words in lowercase. */
-export function printed(parts: readonly Part[], around: Surroundings): string {
+export function printed(parts: readonly CssPart[], around: Surroundings): string {
   return parts.reduce((text, part) => {
     const separator = text === "" || isOperator(part, ",") ? "" : " ";
     return text + separator + pieceText(part, around);

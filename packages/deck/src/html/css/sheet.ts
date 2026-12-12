@@ -15,7 +15,7 @@ export interface Declaration {
 }
 
 /** A rule for one selector. */
-export interface Rule {
+export interface SheetRule {
   selector: Selector;
   declarations: Declaration[];
 }
@@ -81,7 +81,7 @@ const declarationsIn = (nodes: readonly CssNodePlain[], { sheet, element }: { sh
 
 const selectorsOf = (rule: RulePlain): SelectorPlain[] => (rule.prelude.type === "SelectorList" ? rule.prelude.children.filter((child) => child.type === "Selector") : []);
 
-const rulesOf = (rule: RulePlain, sheet: Sheet): Rule[] => {
+const rulesOf = (rule: RulePlain, sheet: Sheet): SheetRule[] => {
   const element = textOf(rule.prelude);
   const declarations = declarationsIn(rule.block.children, { sheet, element });
   return selectorsOf(rule).flatMap((written) => {
@@ -93,7 +93,7 @@ const rulesOf = (rule: RulePlain, sheet: Sheet): Rule[] => {
 };
 
 /** The rules of a `<style>`. What is no rule becomes a fault. */
-export const rulesIn = (sheet: Sheet): Rule[] =>
+export const rulesIn = (sheet: Sheet): SheetRule[] =>
   treeIn(sheet, { context: "stylesheet", element: "<style>" }).flatMap((node) => {
     if (node.type === "Rule") return rulesOf(node, sheet);
     if (node.type === "Atrule") atRuleFault(sheet, { node, name: node.name });

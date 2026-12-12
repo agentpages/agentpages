@@ -1,7 +1,8 @@
-import type { Words } from "../content.js";
+import type { SlideWords } from "../content.js";
+import { keyOf } from "../look/base.js";
 
 /** Some words as they were written. */
-export interface Piece extends Words {
+export interface Piece extends SlideWords {
   /** Whether each space and each new line in them counts. */
   isPre: boolean;
 }
@@ -33,9 +34,9 @@ const collapsed = (pieces: readonly Piece[]): Piece[] => {
   return shown;
 };
 
-const looksOf = ({ look = {}, text: _, isPre: __, ...marks }: Piece): string => JSON.stringify([Object.entries(marks).toSorted(), Object.entries(look).toSorted()]);
+const looksOf = ({ look = {}, text: _, isPre: __, ...marks }: Piece): string => `${keyOf(marks)} ${keyOf(look)}`;
 
-const isSpaced = ({ look }: Words): boolean => look?.["margin-left"] !== undefined || look?.["margin-right"] !== undefined;
+const isSpaced = ({ look }: SlideWords): boolean => look?.["margin-left"] !== undefined || look?.["margin-right"] !== undefined;
 
 const withoutLastBreak = (pieces: Piece[]): Piece[] => {
   const last = pieces.at(-1);
@@ -44,7 +45,7 @@ const withoutLastBreak = (pieces: Piece[]): Piece[] => {
 };
 
 /** Words as they are shown, those of one look together. The last break shows nothing, so it is none. */
-export const flowed = (pieces: readonly Piece[]): Words[] => {
+export const flowed = (pieces: readonly Piece[]): SlideWords[] => {
   const runs: Piece[] = [];
   for (const piece of withoutLastBreak(collapsed(pieces)).filter(({ text }) => text !== "")) {
     const last = runs.at(-1);

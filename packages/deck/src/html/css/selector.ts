@@ -82,20 +82,11 @@ const pseudoTests = ({ name, children }: PseudoClassSelectorPlain): Test[] | und
 const wordIn = ({ value }: AttributeSelector): string => (value?.type === "String" ? value.value : (value?.name ?? ""));
 
 const testsOf = (node: CssNodePlain): Test[] | undefined => {
-  switch (node.type) {
-    case "TypeSelector":
-      return [node.name === "*" ? { is: "any" } : { is: "tag", name: node.name.toLowerCase() }];
-    case "IdSelector":
-      return [{ is: "id", name: node.name }];
-    case "ClassSelector":
-      return [{ is: "class", name: node.name }];
-    case "AttributeSelector":
-      return [{ is: "attribute", name: node.name.name, matcher: node.matcher, value: wordIn(node) }];
-    case "PseudoClassSelector":
-      return pseudoTests(node);
-    default:
-      return undefined;
-  }
+  if (node.type === "TypeSelector") return [node.name === "*" ? { is: "any" } : { is: "tag", name: node.name.toLowerCase() }];
+  if (node.type === "IdSelector") return [{ is: "id", name: node.name }];
+  if (node.type === "ClassSelector") return [{ is: "class", name: node.name }];
+  if (node.type === "AttributeSelector") return [{ is: "attribute", name: node.name.name, matcher: node.matcher, value: wordIn(node) }];
+  return node.type === "PseudoClassSelector" ? pseudoTests(node) : undefined;
 };
 
 const isJoint = (name: string): name is Joint => [" ", ">", "+", "~"].includes(name);

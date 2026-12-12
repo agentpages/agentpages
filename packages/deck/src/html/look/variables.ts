@@ -1,5 +1,5 @@
 import type { Theme } from "../../theme/theme.js";
-import { functionIn, type Part, partsOf, splitAt, textOfAll } from "../css/nodes.js";
+import { functionIn, type CssPart, partsOf, splitAt, textOfAll } from "../css/nodes.js";
 import type { Declaration } from "../css/sheet.js";
 import { type Budget, TooMuch } from "../faults/budget.js";
 import { orUnfit, Unfit } from "../faults/faults.js";
@@ -9,7 +9,7 @@ import type { TokenKind, Tokens } from "./tokens.js";
 
 /** What a custom property stands for, and its name in the theme when it is one of it. */
 interface Variable {
-  parts: Part[];
+  parts: CssPart[];
   token?: { kind: TokenKind; name: string };
   /** The name it has on the whole page. One word may be a font, which shows when a font is set to it. */
   word?: string;
@@ -17,7 +17,7 @@ interface Variable {
 
 export type Variables = ReadonlyMap<string, Variable>;
 
-const reference = (name: string): Part => ({ type: "Function", name: "var", children: [{ type: "Identifier", name: `--${name}` }] });
+const reference = (name: string): CssPart => ({ type: "Function", name: "var", children: [{ type: "Identifier", name: `--${name}` }] });
 
 /** The variables that a theme gives every slide. */
 export const themeVariables = ({ colors, fonts }: Pick<Theme, TokenKind>): Variables =>
@@ -31,7 +31,7 @@ const VARIABLE = /^var$/iu;
 
 const NOWHERE: Surroundings = { size: 16, colour: "#000000", canvas: { width: 0, height: 0 } };
 
-const familyOf = (parts: readonly Part[]): string | undefined => {
+const familyOf = (parts: readonly CssPart[]): string | undefined => {
   const family = orUnfit(() => valueText("font-family", { parts, around: NOWHERE }));
   return family instanceof Unfit ? undefined : family;
 };
@@ -52,9 +52,9 @@ export class Expander {
   }
 
   /** Throws `Unfit` when a variable is not set and has nothing to stand for it. */
-  expand(parts: readonly Part[], { variables, isFont }: { variables: Variables; isFont: boolean }): Part[] {
+  expand(parts: readonly CssPart[], { variables, isFont }: { variables: Variables; isFont: boolean }): CssPart[] {
     this.#budget.spend(parts.length);
-    return parts.flatMap((part): Part[] => {
+    return parts.flatMap((part): CssPart[] => {
       const variable = functionIn(part, VARIABLE);
       if (variable !== undefined) return this.#standIn(variable.children, { variables, isFont });
       if (part.type !== "Function" && part.type !== "Parentheses") return [part];
@@ -62,7 +62,7 @@ export class Expander {
     });
   }
 
-  #standIn(children: readonly Part[], { variables, isFont }: { variables: Variables; isFont: boolean }): Part[] {
+  #standIn(children: readonly CssPart[], { variables, isFont }: { variables: Variables; isFont: boolean }): CssPart[] {
     const [[key] = [], instead] = splitAt(children, ",");
     const name = key?.type === "Identifier" ? key.name : "";
     const variable = variables.get(name);
@@ -91,7 +91,7 @@ interface Setting {
 
 const LIKELY_FONT = /[",]/u;
 
-const tokenOf = (tokens: Tokens, { name, parts }: { name: string; parts: readonly Part[] }): Variable["token"] => {
+const tokenOf = (tokens: Tokens, { name, parts }: { name: string; parts: readonly CssPart[] }): Variable["token"] => {
   const colour = colourIn(parts, NOWHERE.colour);
   const color = colour === undefined ? undefined : tokens.nameFor("colors", { name, value: colour });
   if (color !== undefined) return { kind: "colors", name: color };

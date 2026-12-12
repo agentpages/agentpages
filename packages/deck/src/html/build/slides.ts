@@ -1,4 +1,4 @@
-import type { Words } from "../content.js";
+import type { SlideWords } from "../content.js";
 import { cut } from "../faults/faults.js";
 import type { Look } from "../look/look.js";
 import { isTag, type SourceNode, type TagNode } from "../source/nodes.js";
@@ -94,7 +94,7 @@ export class Slides {
   }
 
   /** The paragraphs of the notes. */
-  #notes({ children, look }: Box): Words[][] {
+  #notes({ children, look }: Box): SlideWords[][] {
     const paragraphs: Inside[][] = [[]];
     for (const child of children) {
       if (isWords(child)) paragraphs.at(-1)?.push(child);

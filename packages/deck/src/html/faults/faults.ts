@@ -39,7 +39,7 @@ export interface HtmlFault extends Place {
 }
 
 /** A fault without the words that say where it is. */
-export interface Fault {
+export interface Finding {
   code: HtmlFaultCode;
   place: Place;
   element: string;
@@ -52,7 +52,7 @@ const MOST_SHOWN = 80;
 /** Some of what was written, as a message shows it. */
 export const cut = (text: string): string => (text.length <= MOST_SHOWN ? text : `${text.slice(0, MOST_SHOWN)}…`);
 
-const worded = ({ place: { line, column }, element, reason, code, property }: Fault): HtmlFault => ({
+const worded = ({ place: { line, column }, element, reason, code, property }: Finding): HtmlFault => ({
   code,
   line,
   column,
@@ -67,7 +67,7 @@ const inOrder = (one: HtmlFault, other: HtmlFault): number => one.line - other.l
 export class Faults {
   readonly #found = new Map<string, HtmlFault>();
 
-  add(fault: Fault): void {
+  add(fault: Finding): void {
     const found = worded({ ...fault, element: cut(fault.element) });
     this.#found.set(`${found.code} ${found.message}`, found);
   }

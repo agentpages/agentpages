@@ -1,7 +1,7 @@
 import type { Style, StyleName } from "../../properties/styles.js";
 import { STYLE_CLASS, type Theme, type ThemeStyle } from "../../theme/theme.js";
 import type { Dressed } from "../build/draft.js";
-import { INITIAL, isInherited, STYLE_NAMES } from "../look/base.js";
+import { INITIAL, isInherited, layered, STYLE_NAMES } from "../look/base.js";
 import { freeName, isNumbered } from "../look/names.js";
 import { baseIn } from "../look/resolve.js";
 import type { Styler } from "../look/styler.js";
@@ -84,7 +84,7 @@ export class Shared {
   #givenTo(dressed: Dressed): Style {
     const ids = this.classesOf(dressed);
     const ofKind = dressed.themed && { ...this.#sharing.theme.kinds[dressed.themed], ...this.kinds[dressed.themed] };
-    return Object.assign({}, ofKind, ...this.#all.filter(({ id }) => ids.includes(id)).map(({ style }) => style));
+    return layered([ofKind, ...this.#all.filter(({ id }) => ids.includes(id)).map(({ style }) => style)]);
   }
 
   #share(group: Group): void {

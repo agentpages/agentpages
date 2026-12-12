@@ -1,7 +1,7 @@
 import type { Theme } from "../../theme/theme.js";
 import { Matcher } from "../css/match.js";
 import { plainOf, subjectOf, type Weight } from "../css/selector.js";
-import { type Declaration, inlineIn, type Rule, rulesIn } from "../css/sheet.js";
+import { type Declaration, inlineIn, type SheetRule, rulesIn } from "../css/sheet.js";
 import type { Budget } from "../faults/budget.js";
 import type { Faults } from "../faults/faults.js";
 import { type TagNode, tagText } from "../source/nodes.js";
@@ -47,14 +47,14 @@ const sizeOf = (node: TagNode): Reaching[] =>
   });
 
 /** What a rule must find on an element, to look up those that may fit it. */
-const keyOf = (rule: Rule): string => {
+const keyOf = (rule: SheetRule): string => {
   const named = subjectOf(rule.selector).find(({ is }) => is === "id" || is === "class" || is === "tag");
   return named !== undefined && "name" in named ? `${named.is} ${named.name}` : "any";
 };
 
 const keysOf = (node: TagNode): string[] => [`id ${node.attributes.get("id")?.value ?? ""}`, ...node.classes.map((name) => `class ${name}`), `tag ${node.tag.toLowerCase()}`, "any"];
 
-const defines = (one: Rule, other: Rule): boolean => {
+const defines = (one: SheetRule, other: SheetRule): boolean => {
   const [plain, wanted] = [plainOf(one.selector), plainOf(other.selector)];
   return plain !== undefined && plain.is === wanted?.is && plain.name === wanted.name;
 };
@@ -63,8 +63,8 @@ const defines = (one: Rule, other: Rule): boolean => {
 export class Styler {
   readonly tokens: Tokens;
   /** The rules of the stylesheets, in their order. */
-  readonly rules: readonly Rule[];
-  readonly #byKey = new Map<string, { rule: Rule; order: number }[]>();
+  readonly rules: readonly SheetRule[];
+  readonly #byKey = new Map<string, { rule: SheetRule; order: number }[]>();
   readonly #styling: Styling;
   readonly #matcher: Matcher;
   readonly #expander: Expander;
@@ -101,7 +101,7 @@ export class Styler {
   }
 
   /** The look that some rules alone give an element. */
-  lookBy(rules: readonly Rule[], around: Environment): Look {
+  lookBy(rules: readonly SheetRule[], around: Environment): Look {
     return this.#resolved({ reaching: rules.flatMap(reachingOf), around, isPage: false }, "span");
   }
 
@@ -127,4 +127,4 @@ export class Styler {
   }
 }
 
-const reachingOf = (rule: Rule): Reaching[] => rule.declarations.map((declaration) => ({ declaration, weight: rule.selector.weight, isOwn: false, rule }));
+const reachingOf = (rule: SheetRule): Reaching[] => rule.declarations.map((declaration) => ({ declaration, weight: rule.selector.weight, isOwn: false, rule }));

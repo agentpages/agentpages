@@ -2,15 +2,15 @@ import { type CssNodePlain, type FunctionNodePlain, fromPlainObject, generate, p
 import { Unfit } from "../faults/faults.js";
 
 /** A part of a value of CSS, such as a length, a word or a function. */
-export type Part = CssNodePlain;
+export type CssPart = CssNodePlain;
 
 /** Some CSS as a tree whose lists are arrays. */
 export const treeOfCss = (text: string, options: ParseOptions): CssNodePlain => toPlainObject(parse(text, options));
 
 /** A part as it would be written. The generator changes what it is given, so it gets a copy. */
-export const textOf = (part: Part): string => generate(fromPlainObject(structuredClone(part)));
+export const textOf = (part: CssPart): string => generate(fromPlainObject(structuredClone(part)));
 
-export const textOfAll = (parts: readonly Part[]): string => parts.map(textOf).join(" ").replaceAll(/ ?, ?/gu, ", ");
+export const textOfAll = (parts: readonly CssPart[]): string => parts.map(textOf).join(" ").replaceAll(/ ?, ?/gu, ", ");
 
 const MOST_NESTED = 24;
 
@@ -25,7 +25,7 @@ export const isShallow = (text: string): boolean => {
   return true;
 };
 
-const parsed = (text: string): Part => {
+const parsed = (text: string): CssPart => {
   try {
     return treeOfCss(text, { context: "value" });
   } catch (error) {
@@ -35,25 +35,25 @@ const parsed = (text: string): Part => {
 };
 
 /** The parts of a value. Throws `Unfit` when it is none. */
-export const partsOf = (text: string): Part[] => {
+export const partsOf = (text: string): CssPart[] => {
   if (!isShallow(text)) throw new Unfit("This value has too many brackets in each other", "limit");
   const value = parsed(text);
   return value.type === "Value" ? value.children : [value];
 };
 
 /** The function that a part is, if its name is one that is looked for. */
-export const functionIn = (part: Part | undefined, name: RegExp): FunctionNodePlain | undefined => (part?.type === "Function" && name.test(part.name) ? part : undefined);
+export const functionIn = (part: CssPart | undefined, name: RegExp): FunctionNodePlain | undefined => (part?.type === "Function" && name.test(part.name) ? part : undefined);
 
-export const isFunction = (part: Part | undefined, name: RegExp): boolean => functionIn(part, name) !== undefined;
+export const isFunction = (part: CssPart | undefined, name: RegExp): boolean => functionIn(part, name) !== undefined;
 
-export const isOperator = (part: Part, sign: string): boolean => part.type === "Operator" && part.value === sign;
+export const isOperator = (part: CssPart, sign: string): boolean => part.type === "Operator" && part.value === sign;
 
 /** The word that a part is, in lowercase, if it is one. */
-export const wordOf = (part: Part | undefined): string | undefined => (part?.type === "Identifier" ? part.name.toLowerCase() : undefined);
+export const wordOf = (part: CssPart | undefined): string | undefined => (part?.type === "Identifier" ? part.name.toLowerCase() : undefined);
 
 /** The parts between each `,` or `/`. */
-export const splitAt = (parts: readonly Part[], sign: "," | "/"): Part[][] =>
-  parts.reduce<Part[][]>(
+export const splitAt = (parts: readonly CssPart[], sign: "," | "/"): CssPart[][] =>
+  parts.reduce<CssPart[][]>(
     (groups, part) => {
       if (isOperator(part, sign)) return [...groups, []];
       groups.at(-1)?.push(part);

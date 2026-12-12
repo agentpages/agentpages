@@ -1,6 +1,6 @@
 import { isStyleName } from "../../properties/check.js";
 import { type Style, type StyleName, STYLES } from "../../properties/styles.js";
-import { type Part, textOfAll, wordOf } from "../css/nodes.js";
+import { type CssPart, textOfAll, wordOf } from "../css/nodes.js";
 import type { Declaration } from "../css/sheet.js";
 import { orUnfit, Unfit } from "../faults/faults.js";
 import { numberText, type Surroundings } from "../values/amount.js";
@@ -8,7 +8,7 @@ import { backingOf, type BackgroundParts } from "../values/background.js";
 import { valueText } from "../values/read.js";
 import { SIDES, wideWord } from "../values/shorthands.js";
 import { INHERITED, type InheritedName, INITIAL, isInherited } from "./base.js";
-import type { Entry, Environment, Look, Misfit } from "./look.js";
+import type { LookEntry, Environment, Look, Misfit } from "./look.js";
 import type { Variables } from "./variables.js";
 import type { Winner } from "./winners.js";
 
@@ -29,7 +29,7 @@ const misfitOf = (name: string, { declaration, unfit }: { declaration: Declarati
   return { name, code, declaration, message: unfit.message };
 };
 
-const entryOf = ({ declaration, rule, isOwn }: Winner, value: string): Entry => ({ value, isOwn, declaration, ...(rule && { rule }) });
+const entryOf = ({ declaration, rule, isOwn }: Winner, value: string): LookEntry => ({ value, isOwn, declaration, ...(rule && { rule }) });
 
 /** The value that `inherit` and its like stand for. */
 const wideValue = (name: StyleName, { word, around }: { word: string; around: Environment }): string => {
@@ -44,7 +44,7 @@ const setValue = (name: StyleName, { winner, resolving: { look, surroundings } }
   else look.entries.set(name, entryOf(winner, value));
 };
 
-const readValue = (name: StyleName, { parts, surroundings, around }: { parts: Part[]; surroundings: Surroundings; around: Environment }): string => {
+const readValue = (name: StyleName, { parts, surroundings, around }: { parts: CssPart[]; surroundings: Surroundings; around: Environment }): string => {
   const word = wideWord(parts);
   return word === undefined ? valueText(name, { parts, around: surroundings }) : wideValue(name, { word, around });
 };
@@ -73,7 +73,7 @@ const setPosition = (resolving: Resolving): void => {
 
 const EDGE_WIDTHS: Readonly<Record<string, string>> = { thin: "1px", medium: "3px", thick: "5px" };
 
-const partsIn = (winner: Winner | undefined): Part[] => {
+const partsIn = (winner: Winner | undefined): CssPart[] => {
   if (winner?.parts instanceof Unfit) throw winner.parts;
   const parts = winner?.parts ?? [];
   const word = wideWord(parts);
@@ -81,7 +81,7 @@ const partsIn = (winner: Winner | undefined): Part[] => {
   return word === undefined ? parts : [];
 };
 
-const widthParts = (parts: Part[]): Part[] => {
+const widthParts = (parts: CssPart[]): CssPart[] => {
   const width = EDGE_WIDTHS[wordOf(parts[0]) ?? (parts.length === 0 ? "medium" : "")];
   return width === undefined ? parts : [{ type: "Dimension", value: width.slice(0, -2), unit: "px" }];
 };
@@ -90,7 +90,7 @@ const edgeText = (side: (typeof SIDES)[number], { parts, surroundings }: { parts
   const [width, style, color] = [partsIn(parts[0]), partsIn(parts[1]), partsIn(parts[2])];
   const stroke = wordOf(style[0]) ?? "none";
   if (stroke === "none" || stroke === "hidden") return "none";
-  const colour: Part[] = color.length === 0 ? [{ type: "Identifier", name: "currentcolor" }] : color;
+  const colour: CssPart[] = color.length === 0 ? [{ type: "Identifier", name: "currentcolor" }] : color;
   return valueText(`border-${side}`, { parts: [...widthParts(width), ...style, ...colour], around: surroundings });
 };
 

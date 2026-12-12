@@ -1,5 +1,5 @@
 import { Unfit } from "../faults/faults.js";
-import { functionIn, isOperator, type Part, splitAt, textOf } from "../css/nodes.js";
+import { functionIn, isOperator, type CssPart, splitAt, textOf } from "../css/nodes.js";
 
 /** What a value is read against. */
 export interface Surroundings {
@@ -45,7 +45,7 @@ const scaled = ({ px, share, plain }: Amount, factor: number): Amount => ({ px: 
 
 const isPlain = ({ px, share }: Amount): boolean => px === 0 && share === 0;
 
-const needed = (part: Part | undefined, around: Surroundings): Amount => {
+const needed = (part: CssPart | undefined, around: Surroundings): Amount => {
   const amount = part && amountOf(part, around);
   if (amount === undefined) throw new Unfit(`"${part ? textOf(part) : ""}" is no length in a sum`);
   return amount;
@@ -54,7 +54,7 @@ const needed = (part: Part | undefined, around: Surroundings): Amount => {
 const multiplied = (one: Amount, other: Amount): Amount => (isPlain(one) ? scaled(other, one.plain) : scaled(one, other.plain));
 
 /** Parts with `*` and `/` between them. */
-const productOf = ([first, ...rest]: readonly Part[], around: Surroundings): Amount => {
+const productOf = ([first, ...rest]: readonly CssPart[], around: Surroundings): Amount => {
   let product = needed(first, around);
   for (const [at, sign] of rest.entries()) {
     if (sign.type !== "Operator") continue;
@@ -64,9 +64,9 @@ const productOf = ([first, ...rest]: readonly Part[], around: Surroundings): Amo
   return product;
 };
 
-const isSumSign = (part: Part): boolean => isOperator(part, "+") || isOperator(part, "-");
+const isSumSign = (part: CssPart): boolean => isOperator(part, "+") || isOperator(part, "-");
 
-const sumOf = (parts: readonly Part[], around: Surroundings): Amount => {
+const sumOf = (parts: readonly CssPart[], around: Surroundings): Amount => {
   const signs = [...parts.entries()].filter(([, part]) => isSumSign(part)).map(([at]) => at);
   return [-1, ...signs].reduce((total, at, position) => {
     const term = productOf(parts.slice(at + 1, signs[position]), around);
@@ -89,7 +89,7 @@ const PICKS: Readonly<Record<string, (values: readonly number[]) => number>> = {
   clamp: ([least = 0, wanted = 0, most = 0]) => Math.max(least, Math.min(wanted, most)),
 };
 
-const picked = (name: string, { parts, around }: { parts: readonly Part[]; around: Surroundings }): Amount => {
+const picked = (name: string, { parts, around }: { parts: readonly CssPart[]; around: Surroundings }): Amount => {
   const amounts = splitAt(parts, ",").map((part) => sumOf(part, around));
   const unit = sharedUnit(amounts);
   const values = amounts.map((amount) => amount[unit]);
@@ -98,7 +98,7 @@ const picked = (name: string, { parts, around }: { parts: readonly Part[]; aroun
 
 const CALCULATED = /^(?:calc|min|max|clamp)$/iu;
 
-const inFunction = (part: Part, around: Surroundings): Amount | undefined => {
+const inFunction = (part: CssPart, around: Surroundings): Amount | undefined => {
   if (part.type === "Parentheses") return sumOf(part.children, around);
   const calculation = functionIn(part, CALCULATED);
   if (calculation === undefined) return undefined;
@@ -107,7 +107,7 @@ const inFunction = (part: Part, around: Surroundings): Amount | undefined => {
 };
 
 /** What a part amounts to, when it is a length, a share, a number or a sum of them. */
-function amountOf(part: Part, around: Surroundings): Amount | undefined {
+function amountOf(part: CssPart, around: Surroundings): Amount | undefined {
   if (part.type === "Number") return { ...NONE, plain: Number(part.value) };
   if (part.type === "Percentage") return { ...NONE, share: Number(part.value) };
   if (part.type !== "Dimension") return inFunction(part, around);
@@ -115,7 +115,7 @@ function amountOf(part: Part, around: Surroundings): Amount | undefined {
   return factor === undefined ? undefined : { ...NONE, px: Number(part.value) * factor };
 }
 
-const angleText = (part: Part): string | undefined => {
+const angleText = (part: CssPart): string | undefined => {
   const factor = part.type === "Dimension" ? ANGLES[part.unit.toLowerCase()] : undefined;
   return part.type === "Dimension" && factor !== undefined ? `${numberText(Number(part.value) * factor)}deg` : undefined;
 };
@@ -123,7 +123,7 @@ const angleText = (part: Part): string | undefined => {
 const SUFFIX: Readonly<Record<Unit, string>> = { px: "px", share: "%", plain: "" };
 
 /** An amount in the one form the store has for it: px, % or a number. An angle is in deg. */
-export const amountText = (part: Part, around: Surroundings): string | undefined => {
+export const amountText = (part: CssPart, around: Surroundings): string | undefined => {
   const amount = amountOf(part, around);
   if (amount === undefined) return angleText(part);
   const unit = part.type === "Number" ? "plain" : sharedUnit([amount]);

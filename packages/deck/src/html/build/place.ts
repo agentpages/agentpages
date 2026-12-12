@@ -1,6 +1,6 @@
 import type { Look } from "../look/look.js";
 import { numberText } from "../values/amount.js";
-import { type Draft, hasOffsets, isPinned, pinnedAxes, rebased, valueOf } from "./draft.js";
+import { type ElementDraft, hasOffsets, isPinned, pinnedAxes, rebased, valueOf } from "./draft.js";
 
 const OFFSETS = ["left", "top", "right", "bottom"] as const;
 
@@ -25,16 +25,17 @@ export const isContainer = (look: Look): boolean => look.isPositioned || isChang
 export const isRaised = (look: Look): boolean => isContainer(look) || isChanged(look, "opacity");
 
 /** Whether something is pinned in a way that only a browser can tell where it is: to what it is in on one axis, and to something further out on the other. */
-export const isHalfPinned = (draft: Draft): boolean => {
+export const isHalfPinned = (draft: ElementDraft): boolean => {
   const { across, down } = pinnedAxes(draft);
-  return isPinned(draft) && (across !== down || (!across && ["width", "height"].some((name) => (name === "width" ? valueOf(draft, "width") : valueOf(draft, "height"))?.endsWith("%"))));
+  const isShare = [valueOf(draft, "width"), valueOf(draft, "height")].some((size) => size?.endsWith("%") === true);
+  return isPinned(draft) && (across !== down || (!across && isShare));
 };
 
 /** Whether something is pinned to what is further out than the element that it is in. */
-export const isEscaping = (draft: Draft): boolean => isPinned(draft) && hasOffsets(draft);
+export const isEscaping = (draft: ElementDraft): boolean => isPinned(draft) && hasOffsets(draft);
 
 /** Something that was in an element, beside it: it looks as it did in there. */
-export const escaped = (draft: Draft, look: Look): Draft => {
+export const escaped = (draft: ElementDraft, look: Look): ElementDraft => {
   const moved = rebased(draft, look.around);
   const fade = Number(valueOf(look, "opacity") ?? 1);
   if (fade < 1) moved.entries.set("opacity", { value: numberText(fade * Number(valueOf(draft, "opacity") ?? 1)), isOwn: false });

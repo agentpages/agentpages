@@ -1,12 +1,12 @@
 import { wordOf } from "../css/nodes.js";
-import type { Entry, Look, Stray } from "../look/look.js";
+import type { LookEntry, Look, Stray } from "../look/look.js";
 import type { Box, Inside } from "./boxes.js";
 
 const SOLID = /[^ \t\n\r\f]/u;
 
 const isSolid = (inside: Inside): boolean => "look" in inside || SOLID.test(inside.text);
 
-const entryOf = (stray: Stray | undefined): Entry | undefined => {
+const entryOf = (stray: Stray | undefined): LookEntry | undefined => {
   const value = wordOf(stray?.parts[0]);
   return stray === undefined || value === undefined ? undefined : { value, isOwn: false, declaration: stray.declaration };
 };

@@ -1,21 +1,21 @@
 import type { Style, StyleName } from "../../properties/styles.js";
-import type { Part } from "../css/nodes.js";
-import type { Declaration, Rule } from "../css/sheet.js";
+import type { CssPart } from "../css/nodes.js";
+import type { Declaration, SheetRule } from "../css/sheet.js";
 import type { Layer } from "../values/background.js";
 import type { InheritedName } from "./base.js";
 import type { Variables } from "./variables.js";
 
 /** What stands for a property of an element, and where it comes from. */
-export interface Entry {
+export interface LookEntry {
   value: string;
   /** The rule that gives it, if one does. */
-  rule?: Rule;
+  rule?: SheetRule;
   /** Whether the element's own `style` gives it. Such a value is kept even if it changes nothing. */
   isOwn: boolean;
   declaration?: Declaration;
 }
 
-export type Entries = Map<StyleName, Entry>;
+export type Entries = Map<StyleName, LookEntry>;
 
 /** What the elements in an element are read against. */
 export interface Environment {
@@ -28,7 +28,7 @@ export interface Environment {
 /** A property of CSS that no slide has, which may still be fine where it stands. */
 export interface Stray {
   name: string;
-  parts: Part[];
+  parts: CssPart[];
   declaration: Declaration;
 }
 

@@ -1,7 +1,7 @@
 import type { ThemedKind } from "../../theme/theme.js";
 import type { Dressed } from "../build/draft.js";
 import { plainOf, subjectOf, type Test } from "../css/selector.js";
-import type { Rule } from "../css/sheet.js";
+import type { SheetRule } from "../css/sheet.js";
 import { TAG_OF_KIND } from "../write/css.js";
 
 /** Elements that a class, or their tag, gives a look together. */
@@ -12,9 +12,9 @@ export interface Group {
   kind?: ThemedKind;
   members: Dressed[];
   /** Whether a rule is for what they share. */
-  hasRule: (rule: Rule) => boolean;
+  hasRule: (rule: SheetRule) => boolean;
   /** Whether a rule is for that and nothing more. */
-  isPlain: (rule: Rule) => boolean;
+  isPlain: (rule: SheetRule) => boolean;
 }
 
 const nameIn = (tests: readonly Test[]): string | undefined => {
@@ -23,7 +23,7 @@ const nameIn = (tests: readonly Test[]): string | undefined => {
 };
 
 /** What a look is called that an element has by where it is: `.stat b` gives it the name `stat-b`. */
-const placedName = ({ selector }: Rule): string | undefined => {
+const placedName = ({ selector }: SheetRule): string | undefined => {
   const isByTag = subjectOf(selector).every(({ is }) => is === "tag");
   if (selector.compounds.length < 2 || selector.pseudo !== undefined || !isByTag) return undefined;
   const names = selector.compounds.map(({ tests }) => nameIn(tests));
@@ -33,9 +33,9 @@ const placedName = ({ selector }: Rule): string | undefined => {
 const placedNames = ({ entries, themed }: Dressed): string[] =>
   themed === undefined ? [...entries.values()].flatMap(({ rule }) => (rule === undefined ? [] : (placedName(rule) ?? []))) : [];
 
-const hasTest = ({ selector }: Rule, wanted: "class" | "tag", name: string): boolean => subjectOf(selector).some((test) => test.is === wanted && test.name === name);
+const hasTest = ({ selector }: SheetRule, wanted: "class" | "tag", name: string): boolean => subjectOf(selector).some((test) => test.is === wanted && test.name === name);
 
-const isPlainRule = ({ selector }: Rule, wanted: "class" | "tag", name: string): boolean => {
+const isPlainRule = ({ selector }: SheetRule, wanted: "class" | "tag", name: string): boolean => {
   const plain = plainOf(selector);
   return plain?.is === wanted && plain.name === name;
 };
@@ -61,7 +61,7 @@ const ofKinds = (dressed: readonly Dressed[]): Group[] =>
   });
 
 /** All that share a class or a tag, in the order of the first rule for each. */
-export const groupsOf = (dressed: readonly Dressed[], rules: readonly Rule[]): Group[] => {
+export const groupsOf = (dressed: readonly Dressed[], rules: readonly SheetRule[]): Group[] => {
   const orderOf = ({ hasRule }: Group): number => (rules.findIndex(hasRule) + rules.length + 1) % (rules.length + 1);
   return [...ofKinds(dressed), ...ofClasses(dressed)]
     .map((group) => ({ group, order: orderOf(group) }))

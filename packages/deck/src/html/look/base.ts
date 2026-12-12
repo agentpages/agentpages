@@ -148,5 +148,13 @@ const LOOKS: Readonly<Record<string, Style>> = {
   td: { "vertical-align": "middle" },
 };
 
+/** Some looks over each other: of two that say the same property, the later one stands. */
+export const layered = (looks: readonly (Style | undefined)[]): Style => looks.reduce<Style>((all, look) => ({ ...all, ...look }), {});
+
+const byCode = ([one]: readonly [string, unknown], [other]: readonly [string, unknown]): number => (one < other ? -1 : 1);
+
+/** The same text for two things that say the same in another order. */
+export const keyOf = (all: object): string => JSON.stringify(Object.entries(all).toSorted(byCode));
+
 /** What HTML says of the look of a tag. */
 export const lookOfTag = (tag: string): Style => (Object.hasOwn(LOOKS, tag) ? (LOOKS[tag] ?? {}) : {});

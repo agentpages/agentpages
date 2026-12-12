@@ -1,4 +1,4 @@
-import { isFunction, isOperator, type Part, splitAt, textOfAll, wordOf } from "../css/nodes.js";
+import { isFunction, isOperator, type CssPart, splitAt, textOfAll, wordOf } from "../css/nodes.js";
 import { Unfit } from "../faults/faults.js";
 import { amountText, type Surroundings } from "./amount.js";
 import { colourText } from "./colour.js";
@@ -6,7 +6,7 @@ import { positionText } from "./position.js";
 import { printed } from "./print.js";
 
 /** The longhands of a background, each a list of as many as there are layers. */
-export type BackgroundParts = Partial<Record<"color" | "image" | "position" | "size" | "repeat", readonly Part[]>>;
+export type BackgroundParts = Partial<Record<"color" | "image" | "position" | "size" | "repeat", readonly CssPart[]>>;
 
 /** A picture that something has behind it. */
 export interface BackedPicture {
@@ -24,25 +24,25 @@ export interface Backing {
 }
 
 /** Whether a part of a layer is said, and not only filled in because the shorthand leaves it out. */
-const isSaid = (parts: readonly Part[]): boolean => parts.length > 0 && wordOf(parts[0]) !== "initial";
+const isSaid = (parts: readonly CssPart[]): boolean => parts.length > 0 && wordOf(parts[0]) !== "initial";
 
-const sizeText = (parts: readonly Part[], around: Surroundings): string | undefined => {
+const sizeText = (parts: readonly CssPart[], around: Surroundings): string | undefined => {
   const text = isSaid(parts) ? printed(parts, around) : "auto";
   if (/^(?:cover|contain|auto)$/u.test(text)) return undefined;
   return text.includes(" ") ? text : `${text} auto`;
 };
 
-const repeatText = (parts: readonly Part[]): string => {
+const repeatText = (parts: readonly CssPart[]): string => {
   const word = wordOf(parts[0]);
   if (parts.length > 1 || (word !== undefined && !/^(?:no-)?repeat$/u.test(word))) throw new Unfit("A pattern repeats both ways or not at all: write repeat or no-repeat");
   return word === "no-repeat" ? " no-repeat" : "";
 };
 
 interface LayerParts {
-  image: readonly Part[];
-  position: readonly Part[];
-  size: readonly Part[];
-  repeat: readonly Part[];
+  image: readonly CssPart[];
+  position: readonly CssPart[];
+  size: readonly CssPart[];
+  repeat: readonly CssPart[];
 }
 
 const gradientText = ({ image, position, size, repeat }: LayerParts, around: Surroundings): string => {
@@ -66,9 +66,9 @@ const layerOf = (layer: LayerParts, around: Surroundings): Layer[] => {
   return [{ gradient: gradientText(layer, around) }];
 };
 
-const listOf = (parts: readonly Part[] = []): Part[][] => splitAt(parts, ",");
+const listOf = (parts: readonly CssPart[] = []): CssPart[][] => splitAt(parts, ",");
 
-const inTurn = (groups: readonly Part[][], at: number): Part[] => groups[at % groups.length] ?? [];
+const inTurn = (groups: readonly CssPart[][], at: number): CssPart[] => groups[at % groups.length] ?? [];
 
 /** The layers that the longhands of a background say. Throws `Unfit`. */
 export const backingOf = (parts: BackgroundParts, around: Surroundings): Backing => {
@@ -87,7 +87,7 @@ const REPEATS = /^(?:no-repeat|repeat|repeat-x|repeat-y|round|space)$/u;
 const FITS = /^(?:cover|contain|auto)$/u;
 const IGNORED = /^(?:scroll|local|fixed|border-box|padding-box|content-box)$/u;
 
-const kindOfPart = (part: Part, isAfterSlash: boolean): keyof BackgroundParts | "ignored" => {
+const kindOfPart = (part: CssPart, isAfterSlash: boolean): keyof BackgroundParts | "ignored" => {
   const word = wordOf(part) ?? "";
   if (part.type === "Url" || isFunction(part, IMAGE) || word === "none") return "image";
   if (REPEATS.test(word)) return "repeat";
@@ -98,8 +98,8 @@ const kindOfPart = (part: Part, isAfterSlash: boolean): keyof BackgroundParts | 
 };
 
 /** One layer of the shorthand, sorted by longhand. */
-const sorted = (layer: readonly Part[]): Record<keyof BackgroundParts | "ignored", Part[]> => {
-  const held: Record<keyof BackgroundParts | "ignored", Part[]> = { color: [], image: [], position: [], size: [], repeat: [], ignored: [] };
+const sorted = (layer: readonly CssPart[]): Record<keyof BackgroundParts | "ignored", CssPart[]> => {
+  const held: Record<keyof BackgroundParts | "ignored", CssPart[]> = { color: [], image: [], position: [], size: [], repeat: [], ignored: [] };
   const slash = layer.findIndex((part) => isOperator(part, "/"));
   for (const [at, part] of layer.entries()) {
     if (at !== slash) held[kindOfPart(part, slash !== -1 && at > slash)].push(part);
@@ -107,14 +107,14 @@ const sorted = (layer: readonly Part[]): Record<keyof BackgroundParts | "ignored
   return held;
 };
 
-const COMMA: Part = { type: "Operator", value: "," };
-const word = (name: string): Part => ({ type: "Identifier", name });
+const COMMA: CssPart = { type: "Operator", value: "," };
+const word = (name: string): CssPart => ({ type: "Identifier", name });
 
 /** The longhands that the shorthand `background` stands for. */
-export const backgroundParts = (parts: readonly Part[]): [string, Part[]][] => {
+export const backgroundParts = (parts: readonly CssPart[]): [string, CssPart[]][] => {
   const layers = splitAt(parts, ",").map(sorted);
   const names = ["image", "position", "size", "repeat"] as const;
-  const lists = names.map((name): [string, Part[]] => [
+  const lists = names.map((name): [string, CssPart[]] => [
     `background-${name}`,
     layers.flatMap((layer, at) => [...(at === 0 ? [] : [COMMA]), ...(layer[name].length === 0 ? [word("initial")] : layer[name])]),
   ]);

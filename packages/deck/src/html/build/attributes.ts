@@ -109,18 +109,24 @@ interface Written {
   kind: ElementKind;
 }
 
-const valueOfAttribute = (making: Making, { node, kind, name, reading }: Written & { name: string; reading: Reading }): unknown => {
+/** Whether some properties are ones that an element of a kind may have. */
+export const isOfKind = (kind: ElementKind, written: Record<string, unknown>): written is Record<string, unknown> & ElementAttributes =>
+  Object.entries(written).every((one) => elementFault(kind, one) === undefined);
+
+const isMissingFile = (files: ReadonlySet<string>, { file: id, poster = id }: ElementAttributes): boolean => poster !== undefined && !files.has(poster);
+
+const read = (making: Making, { node, kind, name, reading }: Written & { name: string; reading: Reading }): ElementAttributes => {
   const text = node.attributes.get(name)?.value;
   const value = text === undefined ? undefined : reading.read(text);
-  if (text === undefined || value === undefined) return undefined;
-  const fault = elementFault(kind, [reading.property, value]);
-  if (reading.allowed?.startsWith("file:") === true && (fault !== undefined || !making.files.has(String(value)))) {
-    missingFile(making, { node, property: name, id: text });
-    return undefined;
+  if (text === undefined || value === undefined) return {};
+  const written = { [reading.property]: value };
+  if (!isOfKind(kind, written)) {
+    const allowed = reading.allowed ?? elementFault(kind, [reading.property, value])?.allowed;
+    refuse(making, { node, code: "attribute_value", property: name, reason: `${name} is "${cut(text)}", and takes ${String(allowed)}` });
+    return {};
   }
-  if (fault === undefined) return value;
-  refuse(making, { node, code: "attribute_value", property: name, reason: `${name} is "${cut(text)}", and takes ${reading.allowed ?? fault.allowed}` });
-  return undefined;
+  if (isMissingFile(making.files, written)) missingFile(making, { node, property: name, id: text });
+  return written;
 };
 
 /** The properties that the attributes of an element stand for. */
@@ -130,20 +136,25 @@ export const attributesOf = (making: Making, { node, kind, known = [] }: Written
   for (const [name, reason] of Object.entries(NEEDED[kind] ?? {})) {
     if (!node.attributes.has(name)) refuse(making, { node, code: "attribute_missing", property: name, reason: `<${node.tag}> has no ${name}. ${reason}` });
   }
-  const found = Object.entries(readings).map(([name, reading]) => [reading.property, valueOfAttribute(making, { node, kind, name, reading })]);
-  return Object.fromEntries(found.filter(([, value]) => value !== undefined));
+  return Object.entries(readings).reduce<ElementAttributes>((all, [name, reading]) => ({ ...all, ...read(making, { node, kind, name, reading }) }), {});
 };
 
 const OF_SLIDE = ["transition", "lang", "dir"] as const;
 
+const isOfSlide = (found: Record<string, string>): found is Record<string, string> & SlideAttributes => Object.entries(found).every(([name, text]) => slideFault(name, text) === undefined);
+
 /** The properties that the attributes of a `<section>` stand for. */
 export const slideAttributesOf = (making: Making, node: TagNode): SlideAttributes => {
   reportAttributes(making, { node, known: OF_SLIDE });
-  const found = OF_SLIDE.flatMap((name) => {
+  const found: Record<string, string> = {};
+  for (const name of OF_SLIDE) {
     const text = node.attributes.get(name)?.value;
-    const fault = text === undefined ? undefined : slideFault(name, text);
-    if (fault !== undefined) refuse(making, { node, code: "attribute_value", property: name, reason: `${name} is "${cut(String(text))}", and takes ${fault.allowed}` });
-    return text === undefined || fault !== undefined ? [] : [[name, text]];
-  });
-  return Object.fromEntries(found);
+    if (text !== undefined) found[name] = text;
+  }
+  if (isOfSlide(found)) return found;
+  for (const [name, text] of Object.entries(found)) {
+    const fault = slideFault(name, text);
+    if (fault !== undefined) refuse(making, { node, code: "attribute_value", property: name, reason: `${name} is "${cut(text)}", and takes ${fault.allowed}` });
+  }
+  return {};
 };

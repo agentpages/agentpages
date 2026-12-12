@@ -2,7 +2,7 @@ import type { ElementKind, SlideAttributes } from "../../elements/elements.js";
 import type { ElementAttributes } from "../../properties/attributes.js";
 import type { Style, StyleName } from "../../properties/styles.js";
 import type { ThemedKind } from "../../theme/theme.js";
-import type { ElementContent, TableCell, Words } from "../content.js";
+import type { ElementContent, TableCell, SlideWords } from "../content.js";
 import { INHERITED, STYLE_NAMES } from "../look/base.js";
 import type { Entries, Environment } from "../look/look.js";
 import type { TagNode } from "../source/nodes.js";
@@ -24,10 +24,10 @@ export interface DraftCell extends Dressed, Omit<TableCell, "classes" | "style">
 
 export type DraftContent = Exclude<ElementContent, { rows: TableCell[][] }> | { rows: DraftCell[][] };
 
-export interface Draft extends Dressed {
+export interface ElementDraft extends Dressed {
   kind: ElementKind;
   attributes: ElementAttributes;
-  children: Draft[];
+  children: ElementDraft[];
   content: DraftContent | undefined;
   /** Whether CSS paints it over what is only in the flow. */
   isRaised: boolean;
@@ -35,8 +35,8 @@ export interface Draft extends Dressed {
 
 export interface DraftSlide extends Dressed {
   attributes: SlideAttributes;
-  children: Draft[];
-  notes: Words[][];
+  children: ElementDraft[];
+  notes: SlideWords[][];
 }
 
 export const valueOf = ({ entries }: Pick<Dressed, "entries">, name: StyleName): string | undefined => entries.get(name)?.value;

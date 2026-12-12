@@ -10,7 +10,7 @@ const endText = (end: LineEnd | undefined): string | undefined => {
 
 const flagText = (flag: boolean | undefined): string | undefined => (flag === false ? "false" : flag && "");
 
-const fileText = (id: string | undefined): string | undefined => id && `file:${id}`;
+const fileText = (id: string | undefined): string | undefined => (id === undefined ? undefined : `file:${id}`);
 
 /** What a chart says of itself in its line of JSON. */
 const IN_CHART: ReadonlySet<string> = new Set(["mark", "x", "y", "title", "stacked", "range", "colors", "labels", "axis", "unit", "highlight"]);

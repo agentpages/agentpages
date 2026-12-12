@@ -25,6 +25,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@agentpages/prose": "workspace:^",
     "@agentpages/protocol": "workspace:^",
     "colord": "^2.14.1",
     "css-tree": "^3.2.1",

@@ -7,7 +7,7 @@ import { attributesOf, missingFile } from "./attributes.js";
 import { behindOf, pictureEntries } from "./backing.js";
 import { type Box, type Inside, isBlank, isBox, isFlex, isPre, isWords } from "./boxes.js";
 import { chartOf } from "./chart.js";
-import { type Draft, type DraftContent, entriesOf } from "./draft.js";
+import { type ElementDraft, type DraftContent, entriesOf } from "./draft.js";
 import { Drawings } from "./drawing.js";
 import { isList, Lists } from "./lists.js";
 import { type Making, refuse, reportLook } from "./making.js";
@@ -19,13 +19,13 @@ import { isTall, Wording } from "./words.js";
 
 /** An element, and what was in it that is pinned to something further out. */
 interface Placed {
-  draft: Draft;
-  outer: Draft[];
+  draft: ElementDraft;
+  outer: ElementDraft[];
 }
 
 interface Holding {
-  children: Draft[];
-  outer: Draft[];
+  children: ElementDraft[];
+  outer: ElementDraft[];
 }
 
 type TextTag = NonNullable<ElementAttributes["tag"]>;
@@ -40,11 +40,11 @@ interface Parts {
   kind: ElementKind;
   entries?: Entries;
   attributes?: ElementAttributes;
-  children?: Draft[];
+  children?: ElementDraft[];
   content?: DraftContent;
 }
 
-const draftOf = ({ node, look }: Box, { kind, entries = look.entries, attributes = {}, children = [], content }: Parts): Draft => {
+const draftOf = ({ node, look }: Box, { kind, entries = look.entries, attributes = {}, children = [], content }: Parts): ElementDraft => {
   const themed = attributes.tag ?? kind;
   return {
     node,
@@ -61,7 +61,7 @@ const draftOf = ({ node, look }: Box, { kind, entries = look.entries, attributes
 };
 
 /** Words that no element of their own holds. */
-const looseText = (around: Environment, content: DraftContent): Draft => ({
+const looseText = (around: Environment, content: DraftContent): ElementDraft => ({
   node: undefined,
   entries: new Map(),
   themed: undefined,
@@ -103,8 +103,8 @@ export class Blocks {
   /** What is in an element: boxes, and the words between them as texts of their own. */
   heldBy(box: Box): Holding {
     const behind = behindOf(box.look).map((draft) => (draft.kind === "picture" ? { ...draft, attributes: this.#fileOf(box, String(draft.attributes.file)) } : draft));
-    const children: Draft[] = [];
-    const outer: Draft[] = [];
+    const children: ElementDraft[] = [];
+    const outer: ElementDraft[] = [];
     for (const placed of this.#pieces(box)) {
       for (const draft of [placed.draft, ...placed.outer]) {
         if (isHolder(box) || !isEscaping(draft)) children.push(draft);
@@ -149,7 +149,7 @@ export class Blocks {
   }
 
   /** An element that holds no others, by its tag. */
-  #whole(box: Box): Draft | undefined {
+  #whole(box: Box): ElementDraft | undefined {
     const { tag } = box.node;
     if (tag === "svg") return this.#drawing(box);
     if (tag === "chart") return this.#chart(box);
@@ -165,7 +165,7 @@ export class Blocks {
   }
 
   /** One that says neither its width nor its shape is as wide as a browser makes it. */
-  #drawing(box: Box): Draft {
+  #drawing(box: Box): ElementDraft {
     const { node, look } = box;
     reportLook(this.#making, { look: { ...look, strays: new Map() } });
     const attributes = attributesOf(this.#making, { node, kind: "drawing", known: [...node.attributes.keys()] });
@@ -174,13 +174,13 @@ export class Blocks {
     return draftOf(box, { kind: "drawing", entries, attributes, content: { svg: this.#drawings.of(node, look) } });
   }
 
-  #chart(box: Box): Draft {
+  #chart(box: Box): ElementDraft {
     reportLook(this.#making, { look: box.look });
     const { spec, csv } = chartOf(this.#making, box.node);
     return draftOf(box, { kind: "chart", attributes: { ...spec, ...this.#attributes(box, "chart") }, content: { csv } });
   }
 
-  #table(box: Box): Draft {
+  #table(box: Box): ElementDraft {
     reportLook(this.#making, { look: box.look, without: ["overflow"] });
     return draftOf(box, { kind: "text", attributes: { tag: "table", ...this.#attributes(box, "text") }, content: { rows: this.#tables.rowsOf(box) } });
   }
@@ -196,7 +196,7 @@ export class Blocks {
   }
 
   /** An element that holds only words, as a text. */
-  #text(box: Box, attributes: ElementAttributes): Draft | undefined {
+  #text(box: Box, attributes: ElementAttributes): ElementDraft | undefined {
     const { node, look } = box;
     if (isList(box)) return this.#list(box, attributes);
     const tag = TEXT_TAGS[node.tag];
@@ -208,7 +208,7 @@ export class Blocks {
     return draftOf(box, { kind: "text", attributes: { ...(tag !== undefined && { tag }), ...attributes }, content: { words } });
   }
 
-  #list(box: Box, attributes: ElementAttributes): Draft {
+  #list(box: Box, attributes: ElementAttributes): ElementDraft {
     const { entries } = box.look;
     const gap = entries.has("row-gap") ? undefined : this.#lists.gapOf(box);
     const spaced: Entries = new Map(entries);
@@ -218,7 +218,7 @@ export class Blocks {
   }
 
   /** An element that is nothing but the picture behind it. */
-  #picture(box: Box, attributes: ElementAttributes): Draft | undefined {
+  #picture(box: Box, attributes: ElementAttributes): ElementDraft | undefined {
     const picture = box.children.every(isBlank) ? pictureEntries(box.look) : undefined;
     return picture && draftOf(box, { kind: "picture", entries: picture.entries, attributes: { ...attributes, ...this.#fileOf(box, picture.source) } });
   }
