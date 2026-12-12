@@ -5,16 +5,15 @@ export interface Output {
   write(text: string): unknown;
 }
 
-/** A sweep that failed. */
-interface SweepRecord {
+/** A sweep that failed, by the name of its error, or a browser that does not start, by what it said. */
+interface FailureRecord {
   at: string;
-  source: "sweep";
-  /** The name of the error. */
+  source: "sweep" | "browser";
   cause: string;
 }
 
 export interface CliLogger extends AppLogger {
-  log(record: Parameters<AppLogger["log"]>[0] | SweepRecord): void;
+  log(record: Parameters<AppLogger["log"]>[0] | FailureRecord): void;
 }
 
 /** Writes each record as a line of JSON. */

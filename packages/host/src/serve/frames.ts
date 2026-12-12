@@ -63,7 +63,7 @@ export const framesOf = ({ serving, ports, peer, serve }: Framing): FrameViews =
     const [far, near] = channel();
     const frame = ports.id();
     const { open: _open, ...served } = serving;
-    const mounted = serve({ ...served, url, version: opened.page.version, on: () => {} }, { ...ports, port: far });
+    const mounted = serve({ ...served, url, version: opened.page.version, access: opened.access, on: (event) => { if (event.kind === "link") serving.on(event); } }, { ...ports, port: far });
     near.listen((message) => { peer().notify({ method: RECEIVE, params: { frame, message } }); });
     open.set(frame, { near, mounted });
     const result: FramesOpenResult = { frame, src: opened.src, title: opened.page.title, access: opened.page.access };

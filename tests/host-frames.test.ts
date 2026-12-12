@@ -8,7 +8,7 @@ const { render: _render, ...WITHOUT_RENDER } = CAPABILITY;
 
 const EMBEDDED = "https://pages.test/p/another-page/its-secret";
 
-const OPENED: FrameOpening = { page: { title: "Sales", access: "link-read", version: 2 }, src: "https://another.pages.test/frame/ticket" };
+const OPENED = { page: { title: "Sales", access: "link-read", version: 2 }, access: "read", src: "https://another.pages.test/frame/ticket" } satisfies FrameOpening;
 
 const opening = (answers: Record<string, FrameOpening>): { opened: string[]; open: (url: string) => Promise<FrameOpening> } => {
   const opened: string[] = [];
@@ -47,7 +47,7 @@ test("[EXT-2] [FRAME-1] [FRAME-2] [FRAME-3] [FRAME-6] a host with frames opens a
   expect(advertised).toMatchObject({ frames: {} });
   expect([opened, answered]).toStrictEqual([[EMBEDDED], { jsonrpc: "2.0", id: 2, result: { frame, src: OPENED.src, title: "Sales", access: "link-read" } }]);
   expect(received).toMatchObject({ method: "agentpages/frames/receive", params: { frame, message: { id: 7 } } });
-  expect(capabilityIn(at(received, "params", "message"))).toStrictEqual(WITHOUT_RENDER);
+  expect(capabilityIn(at(received, "params", "message"))).toStrictEqual({ ...WITHOUT_RENDER, access: "read" });
   expect(views.map(({ method, url }) => [method, url])).toStrictEqual([["agentpages/state/get", EMBEDDED]]);
 });
 

@@ -105,6 +105,13 @@ const rectsOf = (view: EditorView): [DOMRect, DOMRect, DOMRect] | undefined => {
   return box instanceof HTMLElement && cell instanceof HTMLElement && table !== null ? [box.getBoundingClientRect(), table.getBoundingClientRect(), cell.getBoundingClientRect()] : undefined;
 };
 
+/** How far left the grip of a row can be: right of the handle of the block, where that is as high, so that both can be pressed. */
+const besideHandle = (view: EditorView, { top, left }: { top: number; left: number }): number => {
+  const handle = view.dom.parentElement?.querySelector(".handle:not([hidden])")?.getBoundingClientRect();
+  const isBeside = handle !== undefined && top < handle.bottom && top + GRIP > handle.top && left < handle.right;
+  return isBeside ? handle.right + 2 : left;
+};
+
 /** Puts the controls at the edges of the table of the caret, and of its row and column. */
 const follow = (controls: Controls): void => {
   const { view, grips, adds } = controls;
@@ -116,7 +123,8 @@ const follow = (controls: Controls): void => {
   const [shown, whole, at] = rects;
   const right = Math.min(whole.right, shown.right);
   place(grips.col, { top: whole.top - GRIP / 2 - 2, left: Math.min(Math.max(at.left + at.width / 2, shown.left), right) - GRIP / 2 });
-  place(grips.row, { top: at.top + at.height / 2 - GRIP / 2, left: shown.left + 1 });
+  const top = at.top + at.height / 2 - GRIP / 2;
+  place(grips.row, { top, left: besideHandle(view, { top, left: shown.left + 1 }) });
   place(adds.col, { top: whole.top, left: right + 4, height: whole.height });
   place(adds.row, { top: whole.bottom + 4, left: shown.left, width: right - shown.left });
 };

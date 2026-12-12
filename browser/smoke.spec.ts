@@ -1,3 +1,4 @@
+import { runsIn } from "@agentpages/prose";
 import { expect, type Locator, type Page } from "@playwright/test";
 import type { Agent, Doc } from "./support/agent.ts";
 import { openDoc, placeCaret, test } from "./support/test.ts";
@@ -17,6 +18,23 @@ const typing = async (page: Page, agent: Agent): Promise<{ doc: Doc; editor: Loc
   await placeCaret(editor.getByText("First"), 5);
   return { doc, editor };
 };
+
+test("a person who edits clicks into a link to type there, and opens it in a new tab with Mod", async ({ page, agent, command, context }) => {
+  const address = `${command.origin}/elsewhere`;
+  const doc = await agent.publish({ a1: { text: "the site", link: address } });
+  const editor = await openDoc(page, doc);
+  const link = editor.getByRole("link");
+  await link.click();
+  const opening = context.waitForEvent("page");
+  await link.click({ modifiers: ["ControlOrMeta"] });
+  const opened = await opening;
+  await page.bringToFront();
+  await page.keyboard.type("!");
+
+  expect([opened.url(), await opened.evaluate((): unknown => window.opener),context.pages().length]).toEqual([address, null, 2]);
+  await expect(link).toHaveText(/^\w+ ?\w*!\w* ?\w*$/u);
+  expect((await link.textContent())?.replace("!", "")).toBe("the site");
+});
 
 /** What goes wrong in a page and its frames from now on. */
 const errorsOf = (page: Page): string[] => {
@@ -128,8 +146,10 @@ test("what a person copied from a web page is pasted as blocks, without a link t
     "bullet: Inner < 1",
     "bullet: Two",
   ]);
-  expect((await doc.body()).toJSON()).toContain("https://example.com/");
-  expect((await doc.body()).toJSON()).not.toContain("javascript");
+  const words = JSON.stringify(runsIn(await doc.body()).map(({ ops }) => ops));
+
+  expect(words).toContain("https://example.com/");
+  expect(words).not.toContain("javascript");
   await expect(editor.locator("a")).toHaveText(["the site"]);
 });
 

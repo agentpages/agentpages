@@ -44,6 +44,7 @@ export interface Client {
     readonly frames?: Frames;
     // (undocumented)
     readonly identity?: Identity;
+    readonly openLink?: (url: string) => Promise<boolean>;
     readonly state?: State;
 }
 

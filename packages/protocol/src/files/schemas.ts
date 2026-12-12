@@ -22,7 +22,7 @@ import type { FileInfo } from "./types.js";
 
 type FilesTools = ToolsOf<FilesMethods>;
 
-export const FileInfoSchema: Raw<FileInfo> = v.object({
+const FileInfoSchema: Raw<FileInfo> = v.object({
   id: IdSchema,
   name: NameSchema,
   mimeType: NameSchema,

@@ -23,6 +23,7 @@ test.each<[string, Case]>([
   ["goes on with a quote", { from: ["> a|"], keys: ["Enter"], to: ["> a", "> |"] }],
   ["starts the first block in an item that has some", { from: ["- a", "  - b|", "    1. c", "d"], keys: ["Enter"], to: ["- a", "  - b", "    1. |", "    1. c", "d"] }],
   ["starts a block that is not in the next one", { from: ["- a", "  - b|", "c"], keys: ["Enter"], to: ["- a", "  - b", "  - |", "c"] }],
+  ["starts an item like the one it follows, not like the next", { from: ["- a|", "1. b"], keys: ["Enter"], to: ["- a", "- |", "1. b"] }],
   ["starts a block before one that is as deep", { from: ["- a|", "- b"], keys: ["Enter"], to: ["- a", "- |", "- b"] }],
   ["splits a heading", { from: ["a", "## b|c"], keys: ["Enter"], to: ["a", "## b", "## |c"] }],
   ["splits a task", { from: ["[x] b|c"], keys: ["Enter"], to: ["[x] b", "[ ] |c"] }],
@@ -69,12 +70,15 @@ test.each<[string, Case]>([
   ["Shift-Enter breaks a line within a block", { from: ["- a|b"], keys: ["Shift-Enter"], to: ["- a\\n|b"] }],
   ["Backspace at the start of a heading makes it a paragraph", { from: ["a", "  # |b"], keys: ["Backspace"], to: ["a", "  |b"] }],
   ["Backspace at the start of a paragraph takes it out of the block it is in", { from: ["- a", "  |b"], keys: ["Backspace", "Backspace"], to: ["- a|b"] }],
+  ["Backspace at the start of a paragraph in an item leaves it a paragraph", { from: ["- a", "  |b"], keys: ["Backspace"], to: ["- a", "|b"] }],
   ["Backspace after a divider removes it", { from: ["a", "---", "|b"], keys: ["Backspace"], to: ["a", "|b"] }],
   ["Backspace at the start of code makes it a paragraph", { from: ["a", "$ |b"], keys: ["Backspace"], to: ["a", "|b"] }],
   ["Backspace at the start of a paragraph joins it to the block before", { from: ["- a", "|b"], keys: ["Backspace"], to: ["- a|b"] }],
   ["Backspace within a block leaves it to the browser", { from: ["# a|b"], keys: ["Backspace"], to: ["# a|b"] }],
   ["Backspace removes what is selected", { from: ["# |a|b"], keys: ["Backspace"], to: ["# |b"] }],
   ["Tab nests blocks under the one before, with the blocks under them", { from: ["- a", "- |b", "- c|", "  - d", "- e", "  - f"], keys: ["Tab"], to: ["- a", "  - |b", "  - c|", "    - d", "- e", "  - f"] }],
+  ["Tab nests all that is under the last block", { from: ["- a", "- b|", "  - c", "    - d"], keys: ["Tab"], to: ["- a", "  - b|", "    - c", "      - d"] }],
+  ["Tab leaves what follows a paragraph, which holds nothing", { from: ["- a", "b|", "  - c"], keys: ["Tab"], to: ["- a", "  b|", "  - c"] }],
   ["Tab leaves the block after the selected one", { from: ["- a", "- b|", "- c"], keys: ["Tab"], to: ["- a", "  - b|", "- c"] }],
   ["Alt-Tab, Meta-Tab and Ctrl-Tab are not Tab", { from: ["a", "b|"], keys: ["Alt-Tab", "Meta-Tab", "Ctrl-Tab"], to: ["a", "b|"] }],
   ["Tab puts a paragraph into the item before", { from: ["- a", "b|"], keys: ["Tab"], to: ["- a", "  b|"] }],
@@ -82,9 +86,17 @@ test.each<[string, Case]>([
   ["Tab does not nest a block twice under the one before", { from: ["- a", "  - b|"], keys: ["Tab"], to: ["- a", "  - b|"] }],
   ["Tab does not nest a paragraph in a paragraph", { from: ["a", "b|"], keys: ["Tab"], to: ["a", "b|"] }],
   ["Tab indents the selected lines of code, and Shift-Tab takes it back", { from: ["$ a\\n|b\\nc|"], keys: ["Tab", "Tab", "Shift-Tab"], to: ["$ a\\n\\t|b\\n\\tc|"] }],
+  ["Tab indents only the lines that are selected", { from: ["$ |a\\nb|\\nc"], keys: ["Tab"], to: ["$ \\t|a\\n\\tb|\\nc"] }],
+  ["Shift-Tab takes a tab, or up to two spaces, from the start of a line", { from: ["$ |  a\\n   b\\n c\\nd  e\\n\\t\\tf|"], keys: ["Shift-Tab"], to: ["$ |a\\n b\\nc\\nd  e\\n\\tf|"] }],
+  ["Ctrl-Enter ticks all tasks when one is not done", { from: ["[x] |a", "[ ] b|"], keys: ["Ctrl-Enter"], to: ["[x] |a", "[x] b|"] }],
   ["Ctrl-Enter ticks a task, and unticks it", { from: ["[ ] a|"], keys: ["Ctrl-Enter"], to: ["[x] a|"] }],
   ["Ctrl-Enter unticks tasks that are done", { from: ["[x] |a", "b", "[x] c|"], keys: ["Ctrl-Enter"], to: ["[ ] |a", "b", "[ ] c|"] }],
   ["Ctrl-Alt-2 makes a heading, and then a paragraph again", { from: ["a|"], keys: ["Ctrl-Alt-2", "Ctrl-Alt-2", "Ctrl-Alt-5"], to: ["##### a|"] }],
+  ["Ctrl-Alt-5 makes a heading one of another level", { from: ["## a|"], keys: ["Ctrl-Alt-5"], to: ["##### a|"] }],
+  ["Ctrl-Alt-0 makes a heading a paragraph", { from: ["## a|"], keys: ["Ctrl-Alt-0"], to: ["a|"] }],
+  ["Ctrl-Shift-7 makes a numbered list", { from: ["a|"], keys: ["Ctrl-Shift-7"], to: ["1. a|"] }],
+  ["Ctrl-Shift-8 makes all that is selected a list when some is one", { from: ["|a", "- b|"], keys: ["Ctrl-Shift-8"], to: ["- |a", "- b|"] }],
+  ["Ctrl-Shift-8 makes a list paragraphs, with a divider among them", { from: ["- |a", "---", "- b|"], keys: ["Ctrl-Shift-8"], to: ["|a", "---", "b|"] }],
   ["Ctrl-Shift-8 makes a list of what is selected", { from: ["|a", "1. b|"], keys: ["Ctrl-Shift-8"], to: ["- |a", "- b|"] }],
   ["Tab in code indents it", { from: ["a", "$ |b"], keys: ["Tab"], to: ["a", "$ \\t|b"] }],
   ["Shift-Tab takes blocks out of the one they are under", { from: ["- a", "  - |b", "    - c", "  - d"], keys: ["Shift-Tab"], to: ["- a", "- |b", "  - c", "  - d"] }],
@@ -132,6 +144,10 @@ test("code has no style", () => {
 
 test.each(["Enter", "Shift-Enter", "Tab", "Shift-Tab"])("the browser does nothing else about %s", (key) => {
   expect(press(editing(["a|"]), key)).toBe(true);
+});
+
+test("the browser may do something about Ctrl-Enter where there is no task", () => {
+  expect(press(editing(["a|"]), "Ctrl-Enter")).toBe(false);
 });
 
 test("Escape leaves the editor, so that Tab goes on from there", () => {

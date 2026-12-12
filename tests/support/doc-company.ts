@@ -1,36 +1,35 @@
+import { passForYjs, sameYjs } from "./same-yjs.ts";
 import { type DocEditor, mountDocEditor } from "@agentpages/doc";
 import type { Serving } from "@agentpages/host";
 import { onTestFinished } from "vitest";
 import { docEdit, docRead } from "./documents.ts";
 import { isObject } from "./json.ts";
 import { type LiveDoc, liveDoc, type Person } from "./live-doc.ts";
+import type { Random } from "./random.ts";
 import { call } from "./store.ts";
+
+export { type Random, seeded } from "./random.ts";
+export { passForYjs, sameYjs };
 
 /** The bytes of Node, which the Store of the test and its storage both use, in place of those of the DOM. */
 const BYTES: unknown = Object.getPrototypeOf(Buffer);
 
 Object.assign(globalThis, { Uint8Array: BYTES });
 
-export type Random = () => number;
-
-/** Numbers that look random and are the same in every run. */
-export const seeded = (seed: number): Random => {
-  let state = seed + 1;
-  return () => {
-    state = (state * 48_271) % 2_147_483_647;
-    return state / 2_147_483_647;
-  };
-};
-
 export type Typist = Person<DocEditor & { element: HTMLElement }>;
 
-interface Desk {
-  random: Random;
-  storing: boolean;
+/** How the host of a person opens pages in frames, and what the person may do to the document. */
+interface Hosted {
   opening?: Serving["open"];
+  access?: Serving["access"];
 }
 
-const company = (people: number, { random, storing, opening }: Desk): Promise<LiveDoc<Typist["opened"]>> =>
+interface Desk extends Hosted {
+  random: Random;
+  storing: boolean;
+}
+
+const company = (people: number, { random, storing, opening, access = "write" }: Desk): Promise<LiveDoc<Typist["opened"]>> =>
   liveDoc({
     people,
     random,
@@ -38,7 +37,7 @@ const company = (people: number, { random, storing, opening }: Desk): Promise<Li
     open: ({ files, ...tools }) => {
       const element = document.createElement("main");
       document.body.append(element);
-      const editor = mountDocEditor(element, storing ? { ...tools, files } : tools);
+      const editor = mountDocEditor(element, { ...tools, ...(storing ? { files } : {}), access, openLink: () => {} });
       onTestFinished(() => {
         editor.close();
         element.remove();
@@ -51,8 +50,8 @@ const company = (people: number, { random, storing, opening }: Desk): Promise<Li
 export const together = (people: number, random: Random): Promise<LiveDoc<Typist["opened"]>> => company(people, { random, storing: false });
 
 /** A document that one person has open in an editor that can store files of the page, and show the pages its host opens. */
-export const aloneStoring = (random: Random, opening?: Serving["open"]): Promise<LiveDoc<Typist["opened"]>> =>
-  company(1, { random, storing: true, ...(opening === undefined ? {} : { opening }) });
+export const aloneStoring = (random: Random, hosted: Hosted = {}): Promise<LiveDoc<Typist["opened"]>> =>
+  company(1, { random, storing: true, ...hosted });
 
 /** What the Store answers to an agent of the owner, as text. */
 export const asAgent = async ({ target }: Pick<LiveDoc<unknown>, "target">, request: [string, Record<string, unknown>]): Promise<string> => {

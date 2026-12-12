@@ -21,7 +21,7 @@ const handler = createMcpHandler(() => serverFor({ kind: "agent", subject }));
 |---|---|
 | discovery | `capabilities.extensions["io.github.agentpages/agentpages"]` is `store.capability` |
 | `tools/list` | Every tool of `store.tools`, with its description and `inputSchema` from `@agentpages/protocol`, `_meta.ui.visibility: ["model"]` and no `outputSchema` |
-| `tools/call` | `store.call` as the agent. A result is `structuredContent` and the same JSON as one text block. A failure is a tool error with `isError: true`. A tool the Store does not have is the JSON-RPC error `-32602`, as MCP asks for an unknown tool |
+| `tools/call` | `store.call` as the agent. A result is `structuredContent` and the same JSON as one text block, and the picture of a render an image block after it. A failure is a tool error with `isError: true`. A tool the Store does not have is the JSON-RPC error `-32602`, as MCP asks for an unknown tool |
 | `resources/templates/list` | `ui://agentpages/{pageId}/{version}` |
 | `resources/read` | The `html` of that version with its `csp` and `permissions` under `_meta.ui`, as `pages_get` returns it to the agent. A URI that names no version, a page the agent cannot read and a version that is not html are the JSON-RPC error `-32602`, resource not found |
 | `resources/list` | Nothing: a version is read by its URI |

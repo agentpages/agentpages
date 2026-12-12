@@ -1,18 +1,16 @@
 import type { LiveDocument } from "@agentpages/protocol";
-import type { Node } from "prosemirror-model";
 import * as Y from "yjs";
-import { mendedAfterMerge } from "../edit/tables/repair.js";
-import type { Random } from "../model/ids.js";
-import { isTable } from "../model/places.js";
-import { cut } from "../model/text.js";
+import { onceEach } from "../model/copies.js";
+import { isTextMarker, runsIn } from "../model/flat.js";
+import { bringsAgain, broughtBy, type Merged } from "./admit.js";
 import { clientOf, randomFrom } from "./digest.js";
-import { documentIn, fragmentOf } from "./fold.js";
-import { renamed, written } from "./write.js";
-
-const SHOWN = 80;
+import { textOf } from "./fold.js";
+import { home } from "./home.js";
+import { identify, namingOf } from "./identify.js";
+import { tablesMended } from "./tables.js";
 
 /** Ids for new blocks, the same whenever the same document is changed. */
-export const randomIn = (yjs: Y.Doc, { session }: LiveDocument): Random => randomFrom(`${session}/${Y.encodeStateVector(yjs).join(",")}`);
+export const randomIn = (yjs: Y.Doc, { session }: LiveDocument): (() => number) => randomFrom(`${session}/${Y.encodeStateVector(yjs).join(",")}`);
 
 /** Writes into a live document in the name of the Store. */
 export const writing = (yjs: Y.Doc, [{ session }, write]: [LiveDocument, () => void]): void => {
@@ -20,32 +18,53 @@ export const writing = (yjs: Y.Doc, [{ session }, write]: [LiveDocument, () => v
   yjs.transact(write);
 };
 
-const restored = (text: string): string => `Words typed into a block that someone else removed or moved were put back at the end: "${cut(text, SHOWN)}"`;
+/** The countable item after another one in the text, past the ones that are gone. */
+const rightOf = ({ right }: Y.Item): Y.Item | null => (right === null || (!right.deleted && right.countable) ? right : rightOf(right));
 
-const identified = (count: number): string => `Blocks without an id of their own got one: ${String(count)}.`;
+/** Whether the content of an item is letters or an atom, and no marker. */
+const isOfWords = (content: Y.Item["content"]): content is Y.ContentString | Y.ContentEmbed => content instanceof Y.ContentString || content instanceof Y.ContentEmbed;
 
-const tablesMended = "Rows and columns that people changed at once were made whole again.";
+/** Whether letters are ended by no marker of a block of text. */
+const isHomeless = (item: Y.Item): boolean => {
+  const right = rightOf(item);
+  return right === null || (right.content instanceof Y.ContentType && !isTextMarker(right.content.type));
+};
 
-/** What is merged, and what a repair knows of it. */
-interface Merging {
-  document: LiveDocument;
-  lost: string[];
-  /** The document before the merge. */
-  before: Node;
-}
+const isMarking = (text: Y.Text, { parent, content }: Y.Item): boolean => parent !== text || content instanceof Y.ContentType;
 
-/** Repairs a live document after a merge, and says what was repaired: lost texts go to its end, tables are made whole, and every block gets an id of its own. */
-export const repaired = (yjs: Y.Doc, { document, lost, before }: Merging): string[] => {
-  const was = documentIn(yjs);
-  const { named, now } = mendedAfterMerge(was, { lost, before, random: randomIn(yjs, document) });
-  const count = { ids: 0 };
-  writing(yjs, [
-    document,
-    () => {
-      count.ids = renamed(fragmentOf(yjs), [was, named]);
-      written(yjs, [named, now]);
-    },
-  ]);
-  const tables = now.children.filter(isTable).some((table) => !before.children.some((other) => other.eq(table)) && !named.children.some((other) => other.eq(table)));
-  return [...lost.map(restored), ...(count.ids > 0 ? [identified(count.ids)] : []), ...(tables ? [tablesMended] : [])];
+/** Whether a merge brought or removed a marker or its attributes, or letters that may follow none: all that a repair mends. */
+const isRepairing = ({ transaction, unmarks }: Merged): boolean => {
+  const text = textOf(transaction.doc);
+  const brought = broughtBy(transaction).filter((struct): struct is Y.Item => struct instanceof Y.Item && !struct.deleted);
+  return unmarks || brought.some((item) => isMarking(text, item) || (isOfWords(item.content) && isHomeless(item)));
+};
+
+/** Gives every block an id of its own, and letters that no block holds a paragraph, makes every table whole, and says what it did. */
+export const mended = (yjs: Y.Doc, { document, isNew }: { document: LiveDocument; isNew: (id: Y.ID) => boolean }): string[] => {
+  const text = textOf(yjs);
+  const runs = runsIn(text);
+  const naming = namingOf(runs, randomIn(yjs, document));
+  const given = identify(runs, naming);
+  return [...home(text, [runs, naming]), ...given, ...tablesMended(yjs, { naming, isNew })];
+};
+
+/**
+ * Repairs a live document after a merge, and says what was repaired: one of letters that are the same letter, an id of
+ * its own on every block, a block for every letter, and a cell in every place of a table. A marker that goes may leave
+ * letters that no block holds.
+ */
+export const repaired = (yjs: Y.Doc, { document, merged }: { document: LiveDocument; merged: Merged }): string[] => {
+  const copies = bringsAgain(merged);
+  const { beforeState: before } = merged.transaction;
+  let notices: string[] = [];
+  if (copies || isRepairing(merged)) {
+    writing(yjs, [
+      document,
+      () => {
+        if (copies) onceEach(textOf(yjs));
+        notices = mended(yjs, { document, isNew: ({ client, clock }) => clock >= (before.get(client) ?? 0) });
+      },
+    ]);
+  }
+  return notices;
 };

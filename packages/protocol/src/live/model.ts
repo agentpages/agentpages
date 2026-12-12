@@ -1,8 +1,8 @@
 /** A live document as the Store keeps it. */
 export interface LiveDocument {
   /**
-   * The same for as long as the document exists, and another once it was deleted and made again. A model names what
-   * it writes itself after it: the Store writes to a document under its lock, so no two writes share a session.
+   * The same for as long as the page. A model names what it writes itself after it: the Store writes to a document under
+   * its lock, so no two writes share a session.
    */
   session: string;
   /** A state, then the updates saved since, oldest first. None for a document that does not exist. */
@@ -11,10 +11,8 @@ export interface LiveDocument {
 
 /** What a change makes of a live document. */
 export interface LiveChange {
-  /** What takes a holder of the document to `state`. It includes whatever the model repaired. */
+  /** What takes a holder of the document as it was to the document after the change. It includes whatever the model repaired. */
   update: Uint8Array;
-  /** The whole document after the change. */
-  state: Uint8Array;
   /** What the model repaired, each in words for a person or an agent. Empty when it repaired nothing. */
   notices: string[];
 }
@@ -44,7 +42,8 @@ export interface LiveEdited {
 /**
  * What the bytes of a live collection mean. A Store keeps bytes and revisions, and a model makes sense of them.
  *
- * - It keeps nothing between two calls, changes no bytes it is given, and says the same of the same bytes.
+ * - It keeps nothing between two calls that changes what it says, changes no bytes it is given, and says the same of
+ *   the same bytes.
  * - It reads every state and every update it ever returned: a Store keeps them for as long as the page.
  * - Updates merge: in whatever order they are merged, and however often, the document is the same.
  * - A `null` change leaves the document as it is. Any other becomes a revision.

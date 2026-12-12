@@ -1,6 +1,7 @@
 import type { Cancel, Committed, Heads, MethodName, Scope } from "@agentpages/protocol";
 import { createChain } from "../chain.js";
 import type { HostPorts, Serving } from "../types.js";
+import { createPace } from "./pace.js";
 import { type Fetched, fetchedOf, type Position, positionsOf, readAnswer } from "./step.js";
 
 const DEFAULT_INTERVAL_MS = 1000;
@@ -19,10 +20,11 @@ interface Seen {
   sent: Map<Scope, number>;
 }
 
-/** Asks the Store for the heads of the page now, and again `intervalMs` after each answer, until cancelled. */
+/** Asks the Store for the heads of the page now, and again after each answer, later after a failure, until cancelled. */
 export const startPoll = ([serving, ports]: [Serving, HostPorts], view: Followed): Cancel => {
   const { url, link, on, intervalMs = DEFAULT_INTERVAL_MS } = serving;
   const chain = createChain(ports.timers);
+  const pace = createPace({ intervalMs, maxBackoffMs: serving.capability.limits.syncIntervalMs, random: ports.random });
   const seen: Seen = { sent: new Map() };
   const fetch = async (position: Position): Promise<Fetched> => {
     const { scope, since, head } = position;
@@ -50,7 +52,7 @@ export const startPoll = ([serving, ports]: [Serving, HostPorts], view: Followed
     const read = readAnswer(answer, serving.version);
     if (read?.kind === "heads") await follow(read.heads);
     if (read?.kind === "end") on(read.event);
-    else chain.after(intervalMs, tick);
+    else chain.after(pace(answer), tick);
   };
   void tick();
   return chain.stop;

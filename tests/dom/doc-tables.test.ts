@@ -1,9 +1,9 @@
-import { proseModel } from "@agentpages/prose";
+import { proseModel, runsIn } from "@agentpages/prose";
 import { TextSelection } from "prosemirror-state";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
-import { answered, box, editing, type Editor, paste, press, reset, type } from "../support/doc-editor.ts";
-import { readText, writtenAs } from "../support/prose-live.ts";
+import { answered, box, editing, type Editor, others, paste, press, reset, type } from "../support/doc-editor.ts";
+import { markerOf, readText, writtenAs } from "../support/prose-live.ts";
 
 const TABLE = "| a | b |\n|---|---|\n| c | d |";
 
@@ -164,4 +164,24 @@ test("[DOC-33] typing over selected cells empties them and writes where the sele
   view.someProp("handleTextInput", (handle) => handle(view, view.state.selection.from, view.state.selection.to, "x", () => view.state.tr));
 
   expect(await readBack(editor)).toBe("|  |  |\n|---|---|\n|  | x |");
+});
+
+test("[DOC-33] selected cells become the caret where they end while another person's change leaves their table uneven", () => {
+  const editor = editingTable("| a | b |\n|---|---|\n| c | d |\n| e | f |");
+  cellsBetween(editor, ["c", "d"]);
+  others(editor, (text) => {
+    const before = runsIn(text).findIndex(({ marker }) => marker?.get("type") === "cell");
+    text.insertEmbed(before, markerOf({ type: "cell", column: "new" }));
+  });
+
+  expect(editor.view.state.selection.$from.parent.textContent).toBe("d");
+});
+
+test("[DOC-33] a block moves past what is left of a table that someone removed", () => {
+  const editor = editing(["o|ne", "two"]);
+  others(editor, (text) => { text.insertEmbed("one".length + 1, markerOf({ type: "end" })); });
+  press(editor, "Shift-Alt-ArrowDown");
+  press(editor, "Shift-Alt-ArrowDown");
+
+  expect(editor.view.state.doc.children.filter(({ isTextblock }) => isTextblock).map(({ textContent }) => textContent)).toStrictEqual(["two", "one"]);
 });

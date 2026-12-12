@@ -38,7 +38,7 @@ const opener =
   ({ link, url, id }: Pick<Stage, "link" | "url" | "id">, within: string) =>
   async (embedded: string): Promise<FrameOpening> => {
     const opened = readOpened(await link.open({ url: embedded, requestId: id(), within }), url);
-    return typeof opened === "string" ? (FAILURES.get(opened) ?? { error: "Unavailable" }) : { page: opened.page, src: opened.src };
+    return typeof opened === "string" ? (FAILURES.get(opened) ?? { error: "Unavailable" }) : { page: opened.page, access: opened.access, src: opened.src };
   };
 
 const allowed = (permissions: McpUiPermissions, origin: string): string[] =>
@@ -54,12 +54,12 @@ const allowOf = (permissions: McpUiPermissions, src: string): { allow?: string }
 /** Puts a page into a sandboxed frame on the stage and serves it there. */
 export const embedOn =
   (make: Make, { element, id, ...serving }: Stage): ShellPorts["embed"] =>
-  ({ src, title, version, permissions }, on) => {
+  ({ src, title, version, permissions, access }, on) => {
     const frame = make("iframe", {
       attributes: { title, sandbox: SANDBOX, referrerpolicy: "no-referrer", ...allowOf(permissions, src), src },
     });
     element.append(frame);
-    const mounted = mount({ ...serving, frame, version, on, open: opener({ ...serving, id }, new URL(src).origin) });
+    const mounted = mount({ ...serving, frame, version, access, on, open: opener({ ...serving, id }, new URL(src).origin) });
     return {
       close: () => mounted.close(),
       remove: () => {

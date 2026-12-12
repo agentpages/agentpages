@@ -10,6 +10,7 @@ import { HostRequest } from '@agentpages/protocol';
 import { PageInfo } from '@agentpages/protocol';
 import { Port } from '@agentpages/protocol';
 import { Timers } from '@agentpages/protocol';
+import { ViewerAccess } from '@agentpages/protocol';
 import { ViewRequest } from '@agentpages/protocol';
 
 // @public
@@ -24,6 +25,7 @@ export interface Frame {
 // @public
 export type FrameOpening = {
     page: Pick<PageInfo, "title" | "access" | "version">;
+    access: ViewerAccess;
     src: string;
 } | {
     error: "NotFound" | "Forbidden" | "Unavailable";
@@ -41,12 +43,16 @@ export type HostEvent = {
     comments: number;
 } | {
     kind: "unresponsive";
+} | {
+    kind: "link";
+    url: string;
 };
 
 // @public (undocumented)
 export interface HostPorts {
     id: () => string;
     port: Port;
+    random: () => number;
     // (undocumented)
     timers: Timers;
 }
@@ -66,6 +72,7 @@ export const serve: (serving: Serving, ports: HostPorts) => Mounted;
 
 // @public (undocumented)
 export interface Serving {
+    access: ViewerAccess;
     capability: Capability;
     intervalMs?: number;
     // (undocumented)

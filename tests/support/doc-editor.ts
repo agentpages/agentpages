@@ -19,10 +19,12 @@ export interface Editor extends DocEditor {
   follower: () => LiveFollower;
   /** How often the document was asked for. */
   asked: () => number;
+  /** The links the editor asked to open, in order. */
+  links: string[];
 }
 
 /** An editor that has read nothing yet. */
-export const mounted = (): Editor => {
+export const mounted = (access: Parameters<typeof mountDocEditor>[1]["access"] = "write"): Editor => {
   const element = document.createElement("main");
   document.body.append(element);
   const [timers, { state, sent, followers }] = [manualTimers(), fakeLive()];
@@ -31,7 +33,11 @@ export const mounted = (): Editor => {
     drawn = (drawn * 48_271 + 11) % 2_147_483_647;
     return drawn / 2_147_483_647;
   };
-  const editor = mountDocEditor(element, { state, timers, random });
+  const links: string[] = [];
+  const openLink = (url: string): void => {
+    links.push(url);
+  };
+  const editor = mountDocEditor(element, { state, timers, random, access, openLink });
   onTestFinished(() => {
     editor.close();
     element.remove();
@@ -41,7 +47,7 @@ export const mounted = (): Editor => {
     if (last === undefined) throw new Error("Nothing is followed.");
     return last;
   };
-  return { ...editor, element, timers, sent, stored: new Y.Doc(), follower, asked: () => followers.length };
+  return { ...editor, element, timers, sent, stored: new Y.Doc(), follower, asked: () => followers.length, links };
 };
 
 /** The element a person types in. */
@@ -76,7 +82,7 @@ export const reset = ({ follower, stored }: Editor): void => {
 };
 
 /** What others do to the document, as the editor hears of it. */
-export const others = ({ follower, stored }: Editor, act: (body: Y.XmlFragment) => void): void => {
+export const others = ({ follower, stored }: Editor, act: (body: Y.Text) => void): void => {
   const known = Y.encodeStateVector(stored);
   stored.transact(() => { act(textIn(stored)); });
   follower().merge(Y.encodeStateAsUpdate(stored, known));
@@ -121,7 +127,7 @@ export const spansOf = ({ view }: Editor, at: number): unknown[] =>
 
 export const attrsOf = ({ view }: Editor, at: number): Record<string, unknown> => view.state.doc.child(at).attrs;
 
-export const idsIn = ({ view }: Editor): string[] => view.state.doc.children.map(({ attrs }) => String(attrs.id));
+export const idsIn = ({ view }: Pick<Editor, "view">): string[] => view.state.doc.children.map(({ attrs }) => String(attrs.id));
 
 /** Saves, and returns the text of the Store's document then. */
 export const savedIn = (editor: Editor): string => {
@@ -173,12 +179,12 @@ export const paste = (editor: Pick<Editor, "element">, { html = "", text = "" }:
   box(editor).dispatchEvent(Object.assign(event, { clipboardData }));
 };
 
-/** Copies what is selected, and returns it as HTML. */
-export const copied = (editor: Editor): string => {
+/** Copies what is selected, and returns it as HTML, or as another kind. */
+export const copied = (editor: Editor, kind = "text/html"): string => {
   const data = new Map<string, string>();
-  const clipboardData = { clearData: () => {}, setData: (kind: string, value: string) => data.set(kind, value) };
+  const clipboardData = { clearData: () => {}, setData: (said: string, value: string) => data.set(said, value) };
   box(editor).dispatchEvent(Object.assign(new Event("copy", { bubbles: true, cancelable: true }), { clipboardData }));
-  return String(data.get("text/html"));
+  return String(data.get(kind));
 };
 
 /** What the person is told. */

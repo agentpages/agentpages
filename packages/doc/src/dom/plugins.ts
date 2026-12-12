@@ -11,8 +11,8 @@ import { type VisualPorts, visuals } from "./visuals/visuals.js";
 
 /** What an editor does with what is outside it. */
 export interface Behavior extends VisualPorts {
-  /** Opens a link out of the document, where the host can. */
-  openLink?: (url: string) => void;
+  /** Opens a link out of the document that the person clicked. */
+  openLink: (url: string) => void;
 }
 
 /** The menus: they take a key before the editor does. */

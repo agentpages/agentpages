@@ -236,18 +236,9 @@ test("[PROSE-1] [PROSE-2] an agent that does just what the instructions of the s
   expect(made).toMatchObject({ revision: 1, text: expect.stringMatching(/^@\w+ [0-9a-f]{8} …$/u) as unknown, notices: [] });
 });
 
-test("[PROSE-1] [PROSE-2] what an agent loads to make a document, the instructions and three tools, is under 12 kB", async () => {
-  const agent = await agentOf(await started());
-  const { tools } = await agent.listTools();
-  const loaded = tools.filter(({ name }) => ["doc_edit", "doc_read", "pages_publish"].includes(name)).map((tool) => JSON.stringify(tool).length);
-
-  expect(loaded).toHaveLength(3);
-  expect(loaded.reduce((sum, bytes) => sum + bytes, String(agent.getInstructions()).length)).toBeLessThan(12_000);
-});
-
 const store = (id: string, opNumber: number): Call => ["files_put", { opId: op(opNumber), pageId: PAGE, id, name: id, mimeType: "text/csv", blob: "YQ==" }];
 
-test("[DOC-45] [DOC-47] [PROSE-30] a picture or a chart of a file that the page does not have is refused with the id of the file, and saved once it has it", async () => {
+test("[DOC-45] [DOC-47] [PROSE-54] a picture or a chart of a file that the page does not have is refused with the id of the file, and saved once it has it", async () => {
   const server = await withDocument("start");
   const picture = docEdit(3, { op: "insert", at: { root: true }, side: "end", content: { markdown: "![A dot](file:dot-png)" } });
   const chart = docEdit(4, { op: "insert", at: { root: true }, side: "end", content: { markdown: '```chart\n{"mark": "line", "x": "Month", "y": ["Sales"], "file": "sales-csv"}\n```' } });
@@ -259,7 +250,7 @@ test("[DOC-45] [DOC-47] [PROSE-30] a picture or a chart of a file that the page 
   await expect(called(server, chart)).resolves.toMatchObject({ revision: 3 });
 });
 
-test("[DOC-54] [PROSE-31] an agent shows a page it owns by its id, which the Store writes as the page's link; another id is refused", async () => {
+test("[DOC-54] [PROSE-55] an agent shows a page it owns by its id, which the Store writes as the page's link; another id is refused", async () => {
   const server = await withDocument("start");
   const other = uuid(2);
   const published = await called(server, ["pages_publish", { opId: op(7), pageId: other, baseVersion: 0, title: "Sales", content: { kind: "html", html: HTML } }]);

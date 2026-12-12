@@ -1,7 +1,7 @@
 import type { FootnoteReference, Link, LinkReference, PhrasingContent } from "mdast";
 import type { Mark, Node } from "prosemirror-model";
 import { lettersOf } from "../model/places.js";
-import { FOOTNOTE_LETTER, LINK_PATTERN, type MarkName, schema } from "../model/schema.js";
+import { LINK_PATTERN, type MarkName, schema } from "../model/schema.js";
 import { print } from "./dialect.js";
 import { noteFrom, NOTES } from "./notes.js";
 import { asText, type MarkdownReader, UNSUPPORTED } from "./reader.js";
@@ -21,7 +21,7 @@ const linkOf = (node: Link | LinkReference, { reader, marks }: Span): Node[] => 
   return node.children.length === 0 ? lettersOf(href, linked) : spansOf(node.children, { reader, marks: linked });
 };
 
-const footnoteOf = (note: string, { marks }: Span): Node[] => lettersOf(FOOTNOTE_LETTER, schema.mark("footnote", { note }).addToSet(marks));
+const footnoteOf = (note: string, { marks }: Span): Node[] => [schema.nodes.footnote.create({ note }, null, marks)];
 
 /** Some text, and the footnotes that it names by the ids of their blocks. */
 const lettersFrom = (text: string, span: Span): Node[] =>
@@ -53,16 +53,16 @@ const spanOf = (node: PhrasingContent, span: Span): Node[] => {
 
 const spansOf = (nodes: PhrasingContent[], span: Span): Node[] => {
   const tags = tagsIn(nodes);
-  const spans: Node[] = [];
+  const spans: Node[][] = [];
   let next = 0;
   for (const [at, node] of nodes.entries()) {
     const tag = tags.get(at);
     if (at >= next) {
-      spans.push(...(tag === undefined ? spanOf(node, span) : spansOf(nodes.slice(at + 1, tag.end), { ...span, marks: tag.mark.addToSet(span.marks) })));
+      spans.push(tag === undefined ? spanOf(node, span) : spansOf(nodes.slice(at + 1, tag.end), { ...span, marks: tag.mark.addToSet(span.marks) }));
       next = (tag?.end ?? at) + 1;
     }
   }
-  return spans;
+  return spans.flat();
 };
 
 /** The words of a line of Markdown. */

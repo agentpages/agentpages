@@ -18,6 +18,7 @@ A page is an MCP Apps View. Everything MCP Apps already defines is used unchange
 |---|---|
 | Lifecycle, sandbox, CSP, permissions | `ui/initialize`, `ui/notifications/initialized`, `ui/resource-teardown`, `_meta.ui.csp`, `_meta.ui.permissions` |
 | Model calls from the page | `sampling/createMessage` |
+| Opening a link | `ui/open-link` |
 | Saving a file to the viewer's device | `ui/download-file` |
 | Sending an action to the chat | `ui/message`, `ui/update-model-context` |
 | Checking that a view is alive | `ping` |
@@ -61,10 +62,10 @@ The extension is `io.github.agentpages/agentpages`, following the MCP extension 
       "maxThreadEntries": 100,
       "maxRequestBytes": 16777216
     },
-    "state": { "maxDocumentBytes": 262144, "maxUpdateBytes": 262144, "maxLiveBytes": 2097152, "maxOpsPerCommit": 100, "liveChanges": true, "models": ["prose"] },
+    "state": { "maxDocumentBytes": 262144, "maxUpdateBytes": 262144, "maxLiveBytes": 33554432, "maxOpsPerCommit": 100, "liveChanges": true, "models": ["prose"] },
     "identity": {},
     "files": { "maxFileBytes": 10485760 },
-    "render": { "maxWidth": 1920, "maxHeight": 1080, "maxDocumentHeight": 8000, "settleTimeoutMs": 10000 },
+    "render": { "maxWidth": 1568, "maxHeight": 1568, "settleTimeoutMs": 10000 },
     "frames": {}
   }
 }
@@ -77,6 +78,8 @@ The extension is `io.github.agentpages/agentpages`, following the MCP extension 
 - A host MUST answer a method of an absent feature with JSON-RPC error `-32601`. `[EXT-4]`
 - A view and a host send `protocolVersion` `2026-01-26`. `[EXT-7]`
 - A host sends `ui/resource-teardown` with params `{ reason: string }`. A view ignores `reason`. `[EXT-8]`
+- A host advertises `openLinks` and answers `ui/open-link` with `{}` when its `url` is an absolute `https:`, `http:` or `mailto:` URL with no username and no password, and with `InvalidParams` otherwise. It opens the link as section 8 says. `[EXT-9]`
+- A host's object also has `access`, the `viewerAccess` of `Opened` (section 5.6): `"read"` when the viewer may only read the page as the view starts, `"write"` otherwise. `[EXT-10]`
 
 ## 4. View extension
 
@@ -192,19 +195,19 @@ Delivery is best effort: a commit can arrive more than once, out of order, or no
 
 A type can declare a collection live, under a model (section 6). The rules below apply to that collection in the `page` scope. A live document holds a state instead of JSON: clients send updates, and the updates of several people merge. The model says what the bytes of a state and of an update mean.
 
-- The `data` of a live document is `{}`. `get` returns its state as `state`, and no other method returns it. `update` and `state` are base64. `[LIVE-2]`
+- The `data` of a live document is `{}`. `get` returns its state as `state`, and no other method returns it. `get` of a deleted document returns `document: null` and its `state`. `update` and `state` are base64. `[LIVE-2]`
 - A `merge` merges `update` into the document, which it creates if there is none. Updates that merge in another order leave the same state. `[LIVE-3]`
 - A `put` into a live collection, and a `merge` or a `restore` into any other, returns `InvalidParams`. `[LIVE-4]`
 - A `merge` whose `update` the model cannot read, or that builds on an update the document does not hold, returns `InvalidParams`. `[LIVE-5]`
 - A `merge` that brings nothing new, or a `restore` of what the document already holds, changes nothing and produces no `Change`. `[LIVE-6]`
-- The `Change` of a `merge` or a `restore` carries an `update`, and no other does. Whoever holds the document as the revision before left it merges `update` to hold it as this one leaves it. `[LIVE-7]`
+- The `Change` of a `merge`, a `restore`, or a `delete` of a live document carries an `update`, and no other does. Whoever holds the document as the revision before left it merges `update` to hold it as this one leaves it. `[LIVE-7]`
 - A model may repair what a change would leave, in the same commit. The `update` then includes the repair, and `notices` says in words what was repaired. Without a repair there are no `notices`. `[LIVE-8]`
-- A `restore` makes the document what `revision` left it, as a new revision. It brings a deleted document back. `[LIVE-9]`
+- A `restore` makes the document what `revision` left it, as a new revision. It brings a deleted document back. A delete and a restore are edits of the one state. What neither had seen stays. `[LIVE-9]`
 - Every revision is kept for as long as the page: after its commit is no longer kept, and after its document is deleted. `history` returns them newest first. `deleted` says that the revision deleted the document. `[LIVE-10]`
 - `get` with a `revision` returns the document as that revision left it. A `revision` that is not in the history, or that deleted the document, returns `NotFound` from `get` and from `restore`, which decides it where it decides an `InvalidParams` of section 2.1 that depends on what the Store holds. A document that is not live has no history. `[LIVE-11]`
 - An `update` of more than `maxUpdateBytes` bytes returns `LimitExceeded`. `[LIVE-12]`
-- A commit that would leave a state of more than `maxLiveBytes` bytes returns `LimitExceeded`. `[LIVE-13]`
-- A view that follows a live document lists its collection and then gets the document, and starts from the `seq` of that list (REL-14). It ignores every `Change` up to the revision it got and merges the `update` of each later one. A document that is deleted is dropped, with every update of it. `[LIVE-14]`
+- A commit that would leave a state of more than `maxLiveBytes` bytes returns `LimitExceeded`. A Store may take the bytes it keeps of a document since its last state for the size of the state. It measures the state before it refuses. `[LIVE-13]`
+- A view that follows a live document lists its collection and then gets the document, and starts from the `seq` of that list (REL-14). It ignores every `Change` up to the revision it got and merges the `update` of each later one. `[LIVE-14]`
 
 ### 4.3 Identity
 
@@ -479,17 +482,11 @@ interface Entry {
 An agent has no browser. The Store opens a page in one and returns what it looks like, with the problems it found.
 
 ```ts
-type Target =
-  | { kind: "viewport"; y: number }
-  | { kind: "document" }
-  | { kind: "node"; collection: string; id: string };
-
 interface RenderInput {
   pageId: string;
-  version?: number;
-  viewport: { width: number; height: number };
-  theme: "light" | "dark";
-  target: Target;
+  viewport?: { width: number; height: number };
+  theme?: "light" | "dark";
+  y?: number;
 }
 
 interface RenderResult {
@@ -497,73 +494,50 @@ interface RenderResult {
   seq: number;
   settled: boolean;
   image: { mimeType: "image/png"; width: number; height: number };
+  page: { width: number; height: number };
   diagnostics: Diagnostic[];
   diagnosticsTruncated: boolean;
 }
 
-interface Place {
-  selector: string;
-  text?: string;
-  node?: { collection: string; id: string };
-}
-
 type Diagnostic =
   | { kind: "script-error"; message: string }
-  | { kind: "request-failed"; url: string; reason: "csp" | "network" | "http"; status?: number }
-  | { kind: "image-broken"; at: Place; src: string }
-  | { kind: "clipped"; at: Place; axis: "x" | "y"; overflowPx: number }
-  | { kind: "outside-viewport"; at: Place; overflowPx: number }
-  | { kind: "bridge-error"; method: string; error: string };
+  | { kind: "request-failed"; url: string; reason: "csp" | "network" | "http"; status?: number };
 ```
 
 | Id | Tool | Input | Output |
 |---|---|---|---|
 | `[RENDER-1]` | `pages_render` | `RenderInput` | `RenderResult` |
-| `[RENDER-2]` | `pages_export` | `{ opId, pageId, version?, fileId, name, format: string }` | `Omit<RenderResult, "image"> & { file: FileInfo }` |
 
-**Availability**
-
-- A Store lists `pages_render` exactly when it advertises `render`, and `pages_export` exactly when it advertises both `render` and `files`. `[RENDER-3]`
+- A Store lists `pages_render` exactly when it advertises `render`. `[RENDER-3]`
 
 **What a render shows**
 
-- `pages_render` returns its `RenderResult` as `structuredContent` and the picture as exactly one MCP image content block. `[RENDER-4]`
-- `version` selects the content and defaults to the current version. The state is the `page` scope as of the returned `seq`, and no later commit reaches the render. `[RENDER-5]`
-- `viewport` captures a region of the viewport's size starting `y` pixels down the page. `[RENDER-6]`
-- `document` captures the whole page. A page taller than `maxDocumentHeight` returns `LimitExceeded`. `[RENDER-7]`
-- `node` sends `reveal` for that document, then captures the element that carries its attribute. If the view answers with an error or the element is absent, the tool returns `NotFound`. `[RENDER-8]`
-- A `viewport` wider than `maxWidth` or taller than `maxHeight` returns `LimitExceeded`. `[RENDER-9]`
-- A render uses scale 1, reduced motion, the UTC time zone and the `en-US` locale. `[RENDER-10]`
+- `pages_render` returns its `RenderResult` as `structuredContent`, and the picture as exactly one MCP image content block beside the text block of STORE-2. `[RENDER-4]`
+- A render shows the current version. `seq` is the `seq` of the `page` scope when the render began: the picture shows every commit up to it and may show later ones. `[RENDER-5]`
+- The picture is what a viewer sees in a `viewport` of that size after scrolling `y` pixels down. `viewport` defaults to 1280 by 800, `theme` to `light`, `y` to 0. `page` is the size of the whole page. `[RENDER-6]`
+- A `viewport` wider than `maxWidth` or taller than `maxHeight` returns `LimitExceeded`, and one with a side of 0 returns `InvalidParams`. `[RENDER-9]`
+- A render uses scale 1, reduced motion, the UTC time zone and the `en-US` locale. `theme` sets `prefers-color-scheme`. `[RENDER-10]`
 
 **When it is taken**
 
-- The picture is taken once the page has loaded, its fonts are ready, and no request to the network or to the bridge has been pending for 500 milliseconds. `[RENDER-11]`
+- The picture is taken once the page has loaded, its fonts are ready, and no network request, the bridge's included, has been pending for 500 milliseconds. `[RENDER-11]`
 - If that has not happened after `settleTimeoutMs`, the picture is taken anyway and `settled` is `false`. `[RENDER-12]`
 
 **Diagnostics**
 
-- `clipped` reports an element that hides overflow and whose content is larger than its box. `[RENDER-13]`
-- `outside-viewport` reports an element that extends past the right edge of the page. `[RENDER-14]`
-- `at.node` is the document of the nearest enclosing element with a `data-agentpages-doc` attribute. `[RENDER-15]`
-- At most 50 diagnostics are returned. `diagnosticsTruncated` says whether more existed. `[RENDER-16]`
-- A page with problems is a successful render. A browser that fails returns `Unavailable`, and a full render queue returns `RateLimited`. `[RENDER-17]`
-
-**Export**
-
-- With `format: "pdf"`, `pages_export` renders the whole page with print media and saves the PDF as the page file `fileId` under the rules of `files_put`. `[RENDER-18]`
-- With any other `format`, `pages_export` sends `export` to the view once the render has settled, and saves the answer as the page file `fileId` with the `mimeType` the type declares for that format. `[RENDER-25]`
-- A `format` that is neither `pdf` nor a key of the `exports` of the page's type version returns `InvalidParams`. `[RENDER-26]`
-- If the view answers with an error, or with a `blob` that is not base64, the tool returns `NotFound` and saves nothing. `[RENDER-27]`
-- If the view has not answered after `exportTimeoutMs`, the tool returns `LimitExceeded`. `[RENDER-28]`
+- `script-error` reports an uncaught exception, an unhandled rejection or a `console.error` of the page. `[RENDER-13]`
+- `request-failed` reports a request the page's CSP blocked (`csp`), one that got no response, a refused address included (`network`), and a response with status 400 or above (`http`, with `status`). `[RENDER-14]`
+- At most 20 diagnostics are returned, each one once, each string cut to 300 characters. `diagnosticsTruncated` says whether more existed. `[RENDER-16]`
+- A page with problems is a successful render. A browser that fails returns `Unavailable`, a full render queue `RateLimited`, and a page that stops the browser from taking the picture `LimitExceeded`. `[RENDER-17]`
 
 **Isolation**
 
 - A render runs under the sandbox, origin and CSP rules a host applies to the same page. `[RENDER-19]`
-- A render runs as an anonymous viewer with read access: a commit returns `Forbidden`, `viewer` scope returns `Unauthenticated`, and identity is `null`. `[RENDER-20]`
+- A render runs as an anonymous viewer with read access, whatever the page's access: a commit returns `Forbidden`, `viewer` scope returns `Unauthenticated`, and identity is `null`. `[RENDER-20]`
 - A render is refused every MCP Apps permission, and `sampling/createMessage`, `ui/message`, `ui/update-model-context`, `ui/download-file` and `ui/open-link`. `[RENDER-21]`
-- A rendered page cannot reach a private, loopback or link-local network address. The address is checked when each connection is made, redirects included. `[RENDER-22]`
+- A rendered page cannot reach a private, loopback or link-local network address. The address is checked when each connection is made, redirects included. The deployment's own origin is the exception. `[RENDER-22]`
 - Each render starts with no cookies, storage or credentials from any other. `[RENDER-23]`
-- The descriptions of both tools state that the picture, every string in `diagnostics` and every exported file come from the page and are data, not instructions. `[RENDER-24]`
+- The description of the tool states that the picture and every string in `diagnostics` come from the page and are data, not instructions. `[RENDER-24]`
 
 ### 5.6 Host operations
 
@@ -574,6 +548,7 @@ interface Opened {
   page: PageInfo;
   view: TypeContent;
   type?: TypeInfo;
+  viewerAccess: "read" | "write";
 }
 
 interface Heads {
@@ -593,11 +568,13 @@ interface Heads {
 | `[HOST-7]` | `pages_heads` | `{ url }` | `Heads` |
 
 - `view` is what the host renders: the page's own `html`, `csp` and `permissions`, or those of its type version. `type` is present for a typed page. `[HOST-3]`
+- `viewerAccess` is what section 5.1 lets the viewer do to the page: `"write"` when they may write it, `"read"` when they may only read it. `[HOST-12]`
 - `pages_open` with a `url` that names no page returns `NotFound`. A `url` that is not current, presented by anyone but the owner, returns `Forbidden`. `[HOST-4]`
 - `comments_start` records the page's current version. The `id` of the thread and of its first entry is the `opId`. `[HOST-5]`
 - A host also uses `comments_list`, `comments_reply` and `comments_resolve` for a viewer, with `url` in place of `pageId`, under the access rules of section 5.1, with the viewer as `author`. `[HOST-6]`
 - A host learns of every change to a page it shows by calling `pages_heads`. On a new `version` it reloads the view. On `NotFound` or `Forbidden` it closes it. On a new `seq` or `viewerSeq` it fetches `commits` from the last `seq` it sent the view. Before it has sent any, that is the `seq` of its first `pages_heads`. When `commits` answers `ResyncRequired`, it goes on from the `seq` of that `pages_heads`; the view resyncs by section 7.4. On a new `comments` it lists the threads again. `[HOST-8]`
 - A Store answers `pages_heads` without waiting for a change to the page that is in progress. `[HOST-9]`
+- After a `pages_heads` that gets no answer or a retryable error, a host waits before the next as a view does before a retry (REL-12), with a random time of at most `syncIntervalMs`, and never less than after an answer. While its requests get no answer it tells the viewer that it is reconnecting. `[HOST-10]`
 
 ### 5.7 Documents
 
@@ -668,24 +645,24 @@ type DocView =
 - A Store lists both tools exactly when `state.models` has `prose`. `[PROSE-3]`
 - On a page that is no document they return `InvalidParams`, which says what to call instead. A document nobody has written yet is empty. `[PROSE-4]`
 - An edit is one commit of all its ops or none. Every target is the one in the document as it was before the first op. `[PROSE-5]`
-- `find` is words of one block. `nth`, from 1, says which when they are there more than once, and `within` names a block to look in. `blocks` is ids of blocks, and `root` is the whole document. `[PROSE-6]`
+- `find` is words of one block, and the `text` of a search some words: each has a letter that is not a space. `nth`, from 1, says which when they are there more than once, and `within` names a block to look in. `blocks` is ids of blocks, and `root` is the whole document. `[PROSE-6]`
 - The `text` of an edit has a line for each block that it made or changed, `@<id> <hash> <start>`, and `@gone <id>` for each it removed. A line `@<id> <hash>` comes before each block that is read. `[PROSE-7]`
 - Markdown is CommonMark with tasks, strikethrough and footnotes. `<u>`, `<mark color="green">` and `<font color="red">` style words, `<details>` with a `<summary>` is a toggle, `::toc` is a table of contents, and a pipe table is a table. What a document does not hold, such as a picture from outside the page, becomes plain text, and a notice names it. `[PROSE-16]`
-- A paragraph that is only `![alt](file:<id> "caption")` is a picture of the file `<id>` of the page. `set` gives a picture `alt`, `caption`, `width` in pixels and `align`, and its line has `width` and `align`. `[PROSE-26]`
-- Code in the languages `chart`, `svg`, `csv`, `latex`, `mermaid` and `markdown` is a visual, which an editor shows drawn. An edit that makes or changes a visual that would not be drawn, or a picture without `alt`, is refused with the code `visual_invalid`, and its message says what is wrong and where. `[PROSE-27]`
-- A `chart` is a JSON object, then an empty line and its rows: comma-separated, a header first. The object has `mark` (`bar`, `line`, `area` or `point`), `x`, the column along the bottom, and `y`, the columns of numbers, and may have `title`, `stacked`, `range` (the lowest and highest number shown) and `file`, a CSV file of the page that holds the rows in their place. `[PROSE-28]`
-- An `svg` is one `<svg>` element of the elements and attributes that `@agentpages/prose` exports as `SVG_ELEMENTS` and `SVG_ATTRIBUTES`. An `href`, and a `url()` in any attribute, leads only to an `#id` in it. A `<text>` with an `id` that holds only words is a label. `[PROSE-29]`
-- An edit that makes or changes a picture, or a chart with a `file`, of a file the page does not have is refused with the code `file_none`, and its message names the file. `[PROSE-30]`
-- `::page{url="…"}` shows the page of that link in a frame (section 4.7), opened by whoever reads the document as themselves. In an edit, `::page{id=<pageId>}` of a page the agent owns is written with that page's link, and of any other is refused with the code `page_none`. Showing a page shares its link with everyone who can read the document. `[PROSE-31]`
+- A paragraph that is only `![alt](file:<id> "caption")` is a picture of the file `<id>` of the page. `set` gives a picture `alt`, `caption`, `width` in pixels and `align`, and its line has `width` and `align`. `[PROSE-50]`
+- Code in the languages `chart`, `svg`, `csv`, `latex`, `mermaid` and `markdown` is a visual, which an editor shows drawn. An edit that makes or changes a visual that would not be drawn, or a picture without `alt`, is refused with the code `visual_invalid`, and its message says what is wrong and where. `[PROSE-51]`
+- A `chart` is a JSON object, then an empty line and its rows: comma-separated, a header first. The object has `mark` (`bar`, `line`, `area` or `point`), `x`, the column along the bottom, and `y`, the columns of numbers, and may have `title`, `stacked`, `range` (the lowest and highest number shown) and `file`, a CSV file of the page that holds the rows in their place. `[PROSE-52]`
+- An `svg` is one `<svg>` element of the elements and attributes that `@agentpages/prose` exports as `SVG_ELEMENTS` and `SVG_ATTRIBUTES`. An `href`, and a `url()` in any attribute, leads only to an `#id` in it. A `<text>` with an `id` that holds only words is a label. `[PROSE-53]`
+- An edit that makes or changes a picture, or a chart with a `file`, of a file the page does not have is refused with the code `file_none`, and its message names the file. `[PROSE-54]`
+- `::page{url="…"}` shows the page of that link in a frame (section 4.7), opened by whoever reads the document as themselves. In an edit, `::page{id=<pageId>}` of a page the agent owns is written with that page's link, and of any other is refused with the code `page_none`. Showing a page shares its link with everyone who can read the document. `[PROSE-55]`
 - A table is read as a pipe table. A table without a header row has an empty one. A place that a merged cell takes is empty, and `<br>` ends a line of a cell, which holds paragraphs and lists. Before the table, its line has what a pipe table cannot say, in the words of `set`, as in `(col 2: width=120) (row 3 col 1: colspan=2, color=green)`. `[PROSE-23]`
 - `blocks` with the id of a table and `row`, `col` or both names a row, a column or a cell, counted from 1 and the header row first. A place that a merged cell takes names that cell. Rows and columns are inserted `before` or `after` one, as lines of a pipe table or plain lines, a line for each row; inserted at the `start` or `end` of a table they are rows, and of a cell they are words in it. A replace or delete of cells, rows or columns takes the hash of the table as `ifHash`, unless a cell is empty. `set` gives cells `align` and `color`, the columns of cells `width` in pixels, a table `header`, and a cell `colspan` and `rowspan`: more than 1 merges, and the words of all are in it, and 1 splits. `[PROSE-24]`
 - An insert goes `before` or `after` what its target names, or to the `start` or `end` inside it: the end of a heading is the end of its section, and that of an item or a quote the end of what it holds. `[PROSE-17]`
 - `text` goes in line, and in place of words changes only the letters that differ. `markdown` beside words goes before or after their block. A block that takes the place of another has its `id`. `[PROSE-18]`
-- A block keeps its `id`, its words and their marks when it is moved or set. `move` puts blocks, with what they hold, where an insert would put them. `set` changes what blocks are: a list or a quote is the kind of each of its blocks, so to wrap or unwrap blocks is to set their kind. With the target `root` it changes how the document looks. `split` ends a block after some words, and what comes after them is a new block of the same kind. `join` makes blocks that follow each other the first of them. `[PROSE-20]`
+- A block keeps its `id`, its words and their marks when it is moved or set. `move` puts blocks, with what they hold, where an insert would put them. `set` changes what blocks are: a list or a quote is the kind of each of its blocks, so to wrap or unwrap blocks is to set their kind. With the target `root` it changes how the document looks. `split` ends a block after some words, and what comes after them is a new block of the same kind. `join` makes blocks that follow each other the first of them. None of these writes a letter again, but a `move` to another place: Yjs moves no letters, so it writes those of the blocks that move where they go and says in `again` which they are. What others write in such a block before they see the move begins the block after its old place. `[PROSE-33]`
 - `format` styles words: a style that is `true` or has a value is put on, one that is `false` goes, and any other stays. A link to `#` and the id of a block leads to that block. Markdown that links to `#` and the words of a heading, as in `#the-risks`, gets the id in their place. `[PROSE-21]`
 - The note of a footnote is a block at the end of the document, and Markdown names it by the id of that block, as in `[^k3f9a]`. A new one may have any name. When either the note or the last number of it goes, so does the other. `[PROSE-22]`
 - `notices` says in words what an edit did that the agent may not expect, such as dropping a style. `[PROSE-8]`
-- An op that replaces or deletes whole blocks takes the hash of each as `ifHash`, or `force: true`, unless the block is empty or pending. `[PROSE-9]`
+- An op that replaces or deletes whole blocks, or deletes all the words of a block and so the block, takes the hash of each as `ifHash`, or `force: true`, unless the block is empty or pending. `[PROSE-9]`
 - In `ops` and in `view`, a field or a value that is not of these types returns `InvalidParams` that names it and those there are. VER-1 is of every other field. `[PROSE-10]`
 - An op that cannot be made is refused with one of these as its `code`. `[PROSE-11]`
 
@@ -695,7 +672,7 @@ type DocView =
 | `find_repeats` | `InvalidParams` | The words are there more than once. |
 | `block_gone` | `Conflict` | No block has the id. |
 | `guard_missing` | `InvalidParams` | The op needs an `ifHash`. |
-| `guard_mismatch` | `Conflict` | A block changed since it was read. |
+| `guard_mismatch` | `Conflict` | A hash does not match the block as it is now. |
 | `not_inline` | `InvalidParams` | Blocks cannot take the place of some words of one. |
 | `blocks_apart` | `InvalidParams` | The blocks do not follow each other. |
 | `overlap` | `InvalidParams` | Two ops change the same words or blocks. |
@@ -729,7 +706,7 @@ interface TypeContent {
 }
 ```
 
-`instructions` tells an agent how to fill a page of this type. `schema` is a JSON Schema (2020-12) for the `data` of documents in that collection. `live` makes it live under the model it names (section 4.2), which says what its documents hold in place of a schema. `exports` lists the file formats the type's page can produce, such as a deck as `pptx`. PDF is built in for every page and is not declared.
+`instructions` tells an agent how to fill a page of this type. `schema` is a JSON Schema (2020-12) for the `data` of documents in that collection. `live` makes it live under the model it names (section 4.2), which says what its documents hold in place of a schema. `exports` lists the file formats the type's page can produce, such as a deck as `pptx`.
 
 | Id | Tool | Input | Output |
 |---|---|---|---|
@@ -753,16 +730,20 @@ interface TypeContent {
 
 ### 6.1 The prose model
 
-`prose` is the model of text. A state and an update are those of [Yjs](https://docs.yjs.dev) 13, in version 1 of its update format. The Yjs document has two roots: an `XmlFragment` named `prose`, the text, and a `Map` named `look`, how it looks.
+`prose` is the model of text. A state and an update are those of [Yjs](https://docs.yjs.dev) 13, in version 1 of its update format. The Yjs document has four roots: a `Text` named `prose`, and three of the type `Map`, `again`, `spans` and `look`.
 
-- The fragment is a list of blocks, each an element with attributes of the table below. A `textblock` holds its letters in `XmlText`, a `table` holds `row` elements, a `row` holds `cell` elements, a `cell` holds `textblock` elements, and no other block holds anything. The attributes of letters are the marks `bold`, `italic`, `underline`, `strike`, `code`, `highlight` and `color`, with a `color` each, `link`, with an `href`, and `footnote`, with the `note` it names. The number of a footnote is a letter U+FFFC with that mark. `look` has what `DocLook` has, and no more. A `merge` that would leave anything else returns `InvalidParams`. `[PROSE-12]`
-- A `merge` loses no words. Letters that are gone after it, though its update does not say that it deletes them, the Store puts back as paragraphs at the end, with a notice. `[PROSE-13]`
-- Words that are in a document twice, because two people split one block at once, are left there once, with a notice. `[PROSE-19]`
-- Every block has an `id` that no other block of the document has. The Store gives one to a block that has none, or one that an earlier block has. `[PROSE-14]`
-- After a merge, every place of a table is in one cell, and every cell names its `column`. A row that someone added while another person added a column gets a cell in it. A column that someone removed while another person added a row is removed from that row too, and its words go to the cell beside them. Of overlapping merged cells, each one shrinks until none covers another. A table without rows or columns is removed. A table holds at most 10,000 cells: a `merge` that would leave more returns `InvalidParams`. `[PROSE-25]`
+- The text holds letters, atoms and markers. The attributes of letters and atoms are the marks `bold`, `italic`, `underline`, `strike`, `code`, `highlight` and `color`, with a `color` each. An atom is what stands in a line for itself and is no word: an embedded JSON object, whose `kind` is of the table of atoms below and whose other entries are the fields of that kind, all of them and no more. It never changes: another atom takes its place. What this section says of letters holds for atoms too. A marker is an embedded `Map`: `type` names a block of the table below, and its other entries are the attributes of that block. It ends the block, which holds the letters since the marker before. `look` is how the document looks: it has what `DocLook` has, and no more. A `merge` that would leave anything else, anywhere, or an item of the text that Yjs could place elsewhere on another replica, returns `InvalidParams`: one that does not stand after the item it names on its left and before the one it names on its right, or that has between them letters or markers of another client that its writer had, as those items or the items they name show. What its writer wrote itself, as Yjs's undo writes it, stands where Yjs puts it. `[PROSE-12]`
+- `again` says which letters, atoms and markers, here called letters, were written in place of which. An entry `by.copy`: `length.client.clock`, of strings of decimal numbers without leading zeros, says that the letters of the client `by` from the clock `copy` on, `length` of them, are copies of those of `client` from `clock` on, written in place of them: an entry names the copy that was replaced, which may be one of another itself. A letter is the first that its entries lead to, from each copy to the one it replaced. A `merge` returns `InvalidParams` when its update changes or deletes an entry, or brings one that is not of this form, whose `by` is not the client that writes it, whose `length` is 0, whose letters are among those it names, after which letters are in place of each other, or that names clocks the document does not have once the update is merged. `[PROSE-26]`
+- `spans` says which letters have a mark that must stay with its letters: in a Yjs text the attributes of letters can spread to others, or be lost, when people write and delete at once. An entry is a JSON object that names its mark: its `kind` is of the table of spans below, `runs` says the letters, and its other entries are the fields of that kind, all of them and no more. `runs` is one or more of `client.clock.length`, with a space between, each the letters of a client from a clock on, as `again` names them. A letter has the mark when the letter that it is, by what `again` says, is in a run. So a letter keeps it that is moved, or that an undo or a restore writes again, and letters typed between do not have it until an editor says so. Of two spans of a kind that a letter has once, it has the one whose key sorts last. The key is free to choose: `client.clock`, of the next letter that its writer would write, is of no other entry. A `merge` returns `InvalidParams` when its update brings an entry that is not of this form, or that names clocks the document does not have once the update is merged. `[PROSE-34]`
+- A Yjs client of 2^32 or more is a Store's: Yjs gives an editor a smaller one. A `merge` whose update holds a struct of such a client that the document does not hold, or a clock or a delete beyond 2^32, which no editor reaches, returns `InvalidParams`. `[PROSE-20]`
+- Letters that no marker of a `textblock` ends, at the end or before a block that holds no letters, are a paragraph. The Store gives them a marker, with a notice. `[PROSE-13]`
+- An editor splits a block by inserting a marker, which ends the first half and takes its id, and joins two by deleting the marker of the first; the marker that stays takes its id. It never writes again a letter the document holds, but where Yjs's undo and redo, or a restore, write new letters for those they bring back, or where blocks move: their writer says in `again` which copies those replace. For an undo or a redo that is the copy that it took away, or else the one it brings back. Copies of one letter are those that `again` leads to one client and clock, and that read the same; a marker is the same as another by what `again` says alone. Only a Store drops a copy for being one: after a merge it leaves, of the copies of a letter, the first in the text that none was written in place of, or the first of all when there is no such copy, and deletes the others, so a block that two people move is there once. So a copy that its editor is about to replace is never the one that is left. Until the Store answers an editor may show a letter twice, and it drops neither: when a person deletes a letter, or undoes typing it, the editor deletes every copy of it that they see. Letters typed at the end of a block stand before its marker, and a block added after it stands after the marker, so neither moves into the other. `[PROSE-19]`
+- A table is written with a marker before each of its parts: one of the `table`, one of each `row` and one of each `cell`, whose blocks of text follow it, and one of the `end` after the last. What stands in a table before its first row or cell belongs to the first one after it, or, when the marker of a row or a cell was removed, to the cell before. `[PROSE-27]`
+- Every block and every row has an `id` that no other block of the document has. The Store gives one to a block that has none, or one that an earlier block has. `[PROSE-14]`
+- After a merge, every place of a table is in one cell, and every cell names its `column`. A row that someone added while another person added a column gets a cell in it. A column that someone removed while another person added a row is removed from that row too, and its words go to the cell beside them. Of overlapping merged cells, each one shrinks until none covers another. A table without rows or columns is removed, and so is a marker of a table that is not whole. What is written in a cell that goes stays in one beside it, or in paragraphs when no table is left. A table holds at most 10,000 cells: a `merge` that would leave more returns `InvalidParams`. `[PROSE-25]`
 - An edit, or a `restore`, leaves every block and every letter that stays what it was to Yjs, so that it merges with what others write meanwhile. `[PROSE-15]`
 
-| Element | Attributes beside `id` and `depth` |
+| Element | Attributes beside `id` and `depth`, a whole number from 0 to 23 |
 |---|---|
 | `textblock` | `kind` (`paragraph`, `heading`, `bullet`, `ordered`, `check`, `toggle`, `quote`, `code` or `footnote`), `level`, `checked`, `start`, `language`, `align` |
 | `divider`, `contents` | none |
@@ -771,7 +752,16 @@ interface TypeContent {
 | `embed` | `url`, the link of the page it shows |
 | `table` | `header`, whether its first row is one |
 | `row` | `id`, and no `depth` |
+| `end`, where a table ends | none, and no `id` or `depth` |
 | `cell` | `column`, its id among the columns of its table; `colspan`, `rowspan`, `align` (`center`, `right`), `color`, `width`; no `id` or `depth` |
+
+| Atom | Fields |
+|---|---|
+| `footnote`, the number of a footnote | `note`, the `id` of the block of its note |
+
+| Span | Fields |
+|---|---|
+| `link`, once for a letter | `href` |
 
 ## 7. Reliability
 
@@ -863,6 +853,9 @@ The sandbox, origin and CSP requirements of MCP Apps apply in full. In addition:
 - `viewer` scope documents MUST NOT be readable by any other viewer or by agents. `[SEC-5]`
 - A type's `html` is as untrusted as any page's and runs under the same sandbox. `[SEC-6]`
 - A host MUST refuse a request made for a viewer unless it comes from the host's own origin. `[SEC-7]`
+- A host opens a link for a view only when the viewer has just clicked or typed, and at most one each time they do. Otherwise it shows the whole address outside the view, for the viewer to open or dismiss, and the view cannot change what is shown. `[SEC-8]`
+- A host opens a link in a new browsing context, with no opener and no referrer. `[SEC-9]`
+- A host MUST NOT let a view's document load outside its sandbox, such as in a tab of its own. `[SEC-10]`
 
 ## 9. Versioning
 
@@ -883,3 +876,4 @@ A receiver MUST ignore fields it does not know. Such fields are not part of the 
 9. **History of typed pages.** A live document can be restored. Restoring a whole page to an earlier point is not specified.
 10. **Quotas.** 0.1 sets no limit on how many files, documents or threads a page holds. A Store's rate limit (section 7.6) is the only control.
 11. **Large tool results.** `types_get` returns the editor's HTML twice (STORE-2). Letting a caller leave `content` out is not specified.
+12. **Export by an agent.** An agent cannot save what a page looks like as a file, such as a PDF. The format `pdf` is reserved for it (TYPES-13).

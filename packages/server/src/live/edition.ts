@@ -8,13 +8,20 @@ export interface Held {
   session: string;
   /** The revision of its last checkpoint, which every later revision is folded from. */
   from: number;
+  /** The bytes of that checkpoint and of the updates since, which a state is never larger than. */
+  bytes: number;
 }
 
-/** What an op makes of a live document: gone, or the next of its revisions. */
-export type Edition = { deleted: true } | { deleted: false; held: Held; bytes: Uint8Array; change: LiveChange };
+/** The next revision of a live document: what it saves, and what changed. A delete of an empty document changes nothing. */
+export interface Edition {
+  deleted: boolean;
+  held: Held;
+  bytes: Uint8Array;
+  change: LiveChange | null;
+}
 
-/** How the document of a stored revision is kept. Nothing when the revision deleted the document. */
+/** How the document of a stored revision is kept. */
 export const heldIn = (stored: Value): Held | undefined => {
   const { model, session } = recordOf(stored);
-  return typeof model === "string" ? { model, session: String(session), from: countIn(stored, "from") } : undefined;
+  return typeof model === "string" ? { model, session: String(session), from: countIn(stored, "from"), bytes: countIn(stored, "bytes") } : undefined;
 };

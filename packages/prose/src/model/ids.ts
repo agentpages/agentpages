@@ -1,4 +1,6 @@
+import { Fragment, type Node } from "prosemirror-model";
 import type { Transform } from "prosemirror-transform";
+import { LOOSE } from "./flat.js";
 
 const LETTERS = "abcdefghjkmnpqrstuvwxyz";
 const CHARACTERS = `${LETTERS}23456789`;
@@ -20,20 +22,47 @@ export const freshId = (taken: ReadonlySet<unknown>, random: Random): string => 
   return taken.has(id) ? freshId(taken, random) : id;
 };
 
-/** Gives an id to every block and row that has none, and another one to one whose id an earlier one has. No position moves. */
-export const repairIds = (edit: Transform, random: Random): void => {
-  const named: { id: unknown; pos: number }[] = [];
-  edit.doc.descendants(({ attrs }, pos) => {
-    if (attrs.id !== undefined) named.push({ id: attrs.id, pos });
+/** The ids that blocks and rows have, and where new ones come from. */
+export interface Naming {
+  taken: Set<unknown>;
+  random: Random;
+}
+
+/** An id that no block has yet, for one. */
+export const named = ({ taken, random }: Naming): string => {
+  const id = freshId(taken, random);
+  taken.add(id);
+  return id;
+};
+
+/** Every id in a document, and where it is. */
+const idsIn = (doc: Node): { id: unknown; pos: number; isRow: boolean }[] => {
+  const ids: { id: unknown; pos: number; isRow: boolean }[] = [];
+  doc.descendants((node, pos) => {
+    if (node.attrs.id !== undefined) ids.push({ id: node.attrs.id, pos, isRow: node.type.name === "row" });
+    return !node.isTextblock;
   });
-  const taken = new Set<unknown>(named.map(({ id }) => id));
-  const seen = new Set<unknown>([null]);
-  for (const { id, pos } of named) {
-    if (seen.has(id)) {
-      const fresh = freshId(taken, random);
-      taken.add(fresh);
-      edit.setNodeAttribute(pos, "id", fresh);
-    }
+  return ids;
+};
+
+export const namingIn = (doc: Node, random: Random): Naming => ({ taken: new Set(idsIn(doc).map(({ id }) => id)), random });
+
+/** A block or a row with an id, and so is all that is in it. */
+export const identified = (node: Node, naming: Naming): Node => {
+  if (node.isLeaf || node.isTextblock) return node.attrs.id === null ? node.type.create({ ...node.attrs, id: named(naming) }, node.content) : node;
+  const attrs = node.attrs.id === null ? { ...node.attrs, id: named(naming) } : node.attrs;
+  return node.type.create(attrs, Fragment.from(node.children.map((child) => identified(child, naming))));
+};
+
+/**
+ * Gives an id to every block and row that has none, and another one to one whose id an earlier one has. What stands in
+ * a table before its first row is left to the Store. No position moves.
+ */
+export const repairIds = (edit: Transform, random: Random): void => {
+  const naming = namingIn(edit.doc, random);
+  const seen = new Set<unknown>([null, LOOSE]);
+  for (const { id, pos, isRow } of idsIn(edit.doc)) {
+    if (seen.has(id) && !(isRow && id === LOOSE)) edit.setNodeAttribute(pos, "id", named(naming));
     seen.add(id);
   }
 };

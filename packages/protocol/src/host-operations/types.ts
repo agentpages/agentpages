@@ -1,3 +1,4 @@
+import type { ViewerAccess } from "../extension/types.js";
 import type { PageInfo } from "../pages/types.js";
 import type { TypeContent, TypeInfo } from "../types/types.js";
 
@@ -9,9 +10,10 @@ export interface Heads {
   comments: number;
 }
 
-/** What a host needs to show a page: the page, what to render, and the type of a typed page. */
+/** What a host needs to show a page: the page, what to render, the type of a typed page, and what the viewer may do. */
 export interface Opened {
   page: PageInfo;
   view: TypeContent;
   type?: TypeInfo;
+  viewerAccess: ViewerAccess;
 }

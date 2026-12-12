@@ -7,4 +7,6 @@ export const UI_INITIALIZED = "ui/notifications/initialized";
 
 export const UI_TEARDOWN = "ui/resource-teardown";
 
+export const UI_OPEN_LINK = "ui/open-link";
+
 export const PING = "ping";

@@ -1,7 +1,7 @@
 import {
   type Answer,
-  type Capability,
   EXTENSION_ID,
+  failure,
   type HostCapability,
   type Implementation,
   type InitializeResult,
@@ -15,26 +15,29 @@ import {
   UI_INITIALIZE,
   invalidParams,
   METHOD_SCHEMAS,
+  UI_OPEN_LINK,
   validate,
 } from "@agentpages/protocol";
 import { FRAME } from "./frames.js";
 import type { HostPorts, Serving } from "../types.js";
+import { addressIn } from "./address.js";
 
 const HOST_INFO: Implementation = { name: "@agentpages/host", version: PROTOCOL_VERSION };
 
-const advertised = ({ version, limits, state, identity, files }: Capability, hasFrames: boolean): HostCapability => ({
+const advertised = ({ access, capability: { version, limits, state, identity, files } }: Serving, hasFrames: boolean): HostCapability => ({
   version,
   limits,
+  access,
   ...(state && { state }),
   ...(identity && { identity }),
   ...(files && { files }),
   ...(hasFrames && { frames: {} }),
 });
 
-const initialized = (capability: Capability, hasFrames: boolean): InitializeResult => ({
+const initialized = (serving: Serving, hasFrames: boolean): InitializeResult => ({
   protocolVersion: MCP_APPS_VERSION,
   hostInfo: HOST_INFO,
-  hostCapabilities: { experimental: { [EXTENSION_ID]: advertised(capability, hasFrames) } },
+  hostCapabilities: { openLinks: {}, experimental: { [EXTENSION_ID]: advertised(serving, hasFrames) } },
   hostContext: {},
 });
 
@@ -51,15 +54,26 @@ const servedOf = (answer: Answer): Served => {
   return { error: answer.kind === "failure" ? toJsonRpcError(answer.failure) : methodNotFound() };
 };
 
+const NOT_A_LINK = "url must be an absolute https, http or mailto URL without a username or a password.";
+
+const linked = (params: unknown, [{ on }, { id }]: [Serving, HostPorts]): Served => {
+  const url = addressIn(params);
+  if (url === undefined) return { error: toJsonRpcError(failure({ error: "InvalidParams", requestId: id(), message: NOT_A_LINK })) };
+  on({ kind: "link", url });
+  return { result: {} };
+};
+
 /**
- * Answers what a view asks: `ui/initialize` and `ping` here, everything else by the Store, asked once under a
- * `requestId` the host chose (REL-11, REL-25).
+ * Answers what a view asks: `ui/initialize`, `ping` and `ui/open-link` here, everything else by the Store, asked once
+ * under a `requestId` the host chose (REL-11, REL-25).
  */
 export const answering =
-  ({ capability, link, url }: Serving, { id, frame }: HostPorts & { frame?: FrameRequest }): PeerHandlers["request"] =>
+  (serving: Serving, { frame, ...ports }: HostPorts & { frame?: FrameRequest }): PeerHandlers["request"] =>
   async ({ method, params }) => {
-    if (method === UI_INITIALIZE) return { result: initialized(capability, frame !== undefined) };
+    const { link, url } = serving;
+    if (method === UI_INITIALIZE) return { result: initialized(serving, frame !== undefined) };
     if (method === PING) return { result: {} };
+    if (method === UI_OPEN_LINK) return linked(params, [serving, ports]);
     if (method === FRAME && frame !== undefined) return framed(frame, params);
-    return servedOf(await link.view({ method, params, url, requestId: id() }));
+    return servedOf(await link.view({ method, params, url, requestId: ports.id() }));
   };

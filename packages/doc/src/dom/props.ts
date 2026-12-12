@@ -1,10 +1,12 @@
-import { BODY, MAIN } from "@agentpages/prose";
+import { BODY, depthOf, MAIN } from "@agentpages/prose";
 import type { Node } from "prosemirror-model";
-import type { EditorState } from "prosemirror-state";
+import { EditorState } from "prosemirror-state";
 import type { EditorProps } from "prosemirror-view";
 import { clickOn } from "./clicks.js";
+import { linkViews } from "./links.js";
 import { pasting } from "./paste/paste.js";
-import { depthOf, isParagraph } from "./schema/blocks.js";
+import { isParagraph } from "./schema/blocks.js";
+import { schema } from "./schema/schema.js";
 
 const isBlank = (doc: Node): boolean => doc.children.length === 1 && doc.children.every((block) => isParagraph(block) && depthOf(block) === 0 && block.childCount === 0);
 
@@ -20,5 +22,12 @@ const attributesOf = ({ doc }: EditorState): Record<string, string> => ({
 export const PROPS: EditorProps = {
   ...pasting,
   attributes: attributesOf,
+  nodeViews: linkViews(false),
   handleDOMEvents: { click: clickOn },
 };
+
+/** What can be done in an editor in which a person can type, or cannot. */
+export const typing = (typable: boolean): EditorProps => ({ editable: () => typable, nodeViews: linkViews(typable) });
+
+/** What an editor shows before its document was read. */
+export const blank = (): EditorState => EditorState.create({ schema });

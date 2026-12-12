@@ -68,7 +68,7 @@ test.each<[string, string]>([
   ["the marks of its heading", "## Risks"],
   ["other marks of a heading", "### risks"],
 ])("[PROSE-6] a quote with %s is found", (_, quote) => {
-  expect(done(PLAN, { op: "delete", target: { find: quote } }).text).not.toBe("");
+  expect(done(PLAN, { op: "delete", target: { find: quote }, force: true }).text).not.toBe("");
 });
 
 test("[PROSE-6] a quote in curly marks finds straight ones", () => {
@@ -120,7 +120,7 @@ test("[PROSE-11] words that are there more than once are refused, with each plac
   expect(refused(docFrom("a ".repeat(9)), replace("a", "b")).current?.split("\n")).toHaveLength(6);
 });
 
-const remove = (target: DocTarget): string[] => shapes({ op: "delete", target });
+const remove = (target: DocTarget): string[] => shapes({ op: "delete", target, force: true });
 
 test("[PROSE-6] a number or a block says which of the words are meant", () => {
   expect(remove({ find: "plan", nth: 1 })).toStrictEqual(planWith(0, 1, "# Launch"));

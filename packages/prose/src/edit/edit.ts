@@ -3,8 +3,8 @@ import { type ProseRefusal, Refused } from "../model/refusal.js";
 import { changeLines } from "../read/lines.js";
 import { applied, clashIn } from "./apply.js";
 import { changesFor } from "./changes.js";
+import { allNamed, namedIn } from "./naming.js";
 import { settled } from "./references.js";
-import { repaired } from "./tables/repair.js";
 import type { EditResult, Edits } from "./types.js";
 import { filesShown, visualRefusal } from "./visuals.js";
 
@@ -22,8 +22,8 @@ export const edit = (doc: Node, { ops, random }: Edits): EditResult => {
   if ("refusal" in changes) return changes;
   const clash = clashIn(changes);
   if (clash !== undefined) return { refusal: clashRefusal(clash) };
-  const transform = applied(doc, changes);
-  repaired(transform, { random });
+  const transform = applied(doc, namedIn(doc, { changes, random }));
+  allNamed(transform, random);
   const broken = visualRefusal(doc, transform.doc);
   if (broken !== undefined) return { refusal: broken };
   const notices = new Set([...changes.flatMap((change) => change.notices), ...settled(transform, doc)]);

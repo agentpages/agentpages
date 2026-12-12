@@ -40,7 +40,7 @@ pre[data-drawn] > code {
   white-space: pre;
 }
 
-pre[data-drawn].editing > code,
+.ProseMirror-focused pre[data-drawn].editing > code,
 pre[data-drawn] > .drawn:empty + code,
 pre[data-drawn] > .drawn:has(> .problem:only-child) + code {
   display: block;
@@ -165,11 +165,11 @@ table.grid .number {
   font-variant-numeric: tabular-nums;
 }
 
-.drawn .label {
+[contenteditable="true"] > pre .label {
   cursor: text;
 }
 
-.drawn .label:hover {
+[contenteditable="true"] > pre .label:hover {
   text-decoration: underline dotted;
 }
 
@@ -247,6 +247,10 @@ figcaption {
 .ProseMirror-selectednode {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+.ProseMirror[contenteditable="false"] :is(.code-bar, .picture-bar, .picture-grip) {
+  display: none;
 }
 
 .picture-bar button,

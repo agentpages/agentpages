@@ -127,11 +127,36 @@ iframe {
   max-width: 44ch;
 }
 
+#link {
+  position: absolute;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+#link p {
+  overflow-y: auto;
+  max-height: 30vh;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+#link a {
+  color: var(--accent);
+}
+
+[data-notice="reconnecting"],
+[data-notice="signed-out"],
+[data-notice="unresponsive"] {
+  top: 12px;
+}
+
+#link,
 [data-notice="reconnecting"],
 [data-notice="signed-out"],
 [data-notice="unresponsive"] {
   z-index: 3;
-  top: 12px;
   left: 50%;
   width: max-content;
   max-width: calc(100% - 24px);

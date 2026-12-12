@@ -28,10 +28,10 @@ export class CodeView extends ShownBlock {
   readonly #problem = document.createElement("p");
   readonly #view: EditorView;
   readonly #place: PositionOf;
-  readonly #around: Omit<DrawPorts, "within" | "relabel" | "scope">;
+  readonly #around: Omit<DrawPorts, "within" | "canRelabel" | "relabel" | "scope">;
   #drawing = 0;
 
-  constructor(node: Node, { view, place, around }: { view: EditorView; place: PositionOf; around: Omit<DrawPorts, "within" | "relabel" | "scope"> }) {
+  constructor(node: Node, { view, place, around }: { view: EditorView; place: PositionOf; around: Omit<DrawPorts, "within" | "canRelabel" | "relabel" | "scope"> }) {
     super(node);
     [this.#view, this.#place, this.#around] = [view, place, around];
     this.#bar.className = "code-bar";
@@ -83,7 +83,7 @@ export class CodeView extends ShownBlock {
       this.#drawn.replaceChildren();
       return;
     }
-    const around = { ...this.#around, scope: `drawing-${String(this.node.attrs.id)}-`, within: this.#drawn, relabel: (label: Label, words: string) => { this.#relabel(label, words); } };
+    const around = { ...this.#around, scope: `drawing-${String(this.node.attrs.id)}-`, within: this.#drawn, canRelabel: () => this.#view.editable, relabel: (label: Label, words: string) => { this.#relabel(label, words); } };
     try {
       const drawn = await drawnOf(language, { source, around });
       if (drawing === this.#drawing) this.#drawn.replaceChildren(drawn);

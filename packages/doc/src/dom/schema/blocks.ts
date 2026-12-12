@@ -1,50 +1,48 @@
-import { blocksOf, type Kind } from "@agentpages/prose";
+import { blocksOf, depthOf, isHolder, isKind, type Kind } from "@agentpages/prose";
 import type { Attrs, Node, ResolvedPos } from "prosemirror-model";
 import type { EditorState, Transaction } from "prosemirror-state";
 
 /** The attributes of a block, to pass on. */
 export const attrsOf = ({ attrs }: Node): Record<string, unknown> => attrs;
 
-export const depthOf = ({ attrs }: Node): number => Number(attrs.depth);
-
-export const isKind = ({ attrs }: Node, ...kinds: Kind[]): boolean => kinds.some((kind) => kind === attrs.kind);
-
 export const isToggle = (block: Node): boolean => isKind(block, "toggle");
 
 export const isFootnote = (block: Node): boolean => isKind(block, "footnote");
 
-export const isItem = (block: Node): boolean => isToggle(block) || isKind(block, "bullet", "ordered", "check");
-
 export const isParagraph = (block: Node): boolean => isKind(block, "paragraph");
 
 export const isCode = (block: Node): boolean => isKind(block, "code");
-
-/** Whether the deeper blocks right after a block are in it. */
-export const isHolder = (block: Node): boolean => isItem(block) || isFootnote(block) || isKind(block, "quote");
 
 /** How deep the blocks are among which a position is: those of the document, or of the cell of a table it is in. */
 const flowDepth = ($pos: ResolvedPos): number =>
   Array.from({ length: $pos.depth }, (_, at) => $pos.depth - 1 - at).find((depth) => $pos.node(depth).type.name === "cell") ?? 0;
 
 /** The block that a selection begins in, or that it selects. In a table, that is a block of a cell. */
-export const selectedBlock = ({ doc, selection: { $from } }: Pick<EditorState, "doc" | "selection">): Node => {
+export const selectedBlock = ({ selection: { $from } }: Pick<EditorState, "selection">): Node => {
   const depth = flowDepth($from);
-  const flow = $from.node(depth);
-  return depth === 0 ? doc.child(Math.min($from.index(0), doc.childCount - 1)) : flow.child(Math.min($from.index(depth), flow.childCount - 1));
+  return $from.node(depth).child($from.index(depth));
 };
 
 /** The attributes of a text of some kind, its place aside. */
 export const shape = (kind: Kind, attrs: Attrs = {}): Attrs => ({ kind, level: 1, checked: false, start: null, language: "", ...attrs });
-
-/** Makes the block at a position one of another kind. It stays the same block. */
-export const reshape = (edit: Transaction, { pos, attrs }: { pos: number; attrs: Attrs }): Transaction =>
-  edit.setNodeMarkup(pos, undefined, { ...edit.doc.nodeAt(pos)?.attrs, ...attrs });
 
 /** A block and the position right before it. */
 export interface Placed {
   node: Node;
   pos: number;
 }
+
+/** Makes the block at a position one of another kind. It stays the same block. */
+export const reshape = (edit: Transaction, { pos, node, attrs }: Placed & { attrs: Attrs }): Transaction => edit.setNodeMarkup(pos, undefined, { ...attrsOf(node), ...attrs });
+
+/** The blocks of a document from one to the one before another. */
+export const blocksFrom = (doc: Node, [first, end]: [number, number]): Placed[] => {
+  const blocks: Placed[] = [];
+  doc.forEach((node, ...[pos, index]) => {
+    if (index >= first && index < end) blocks.push({ node, pos });
+  });
+  return blocks;
+};
 
 /** The blocks a selection touches: those of one cell when it is in one, or else those of the document. */
 export const selectedBlocks = ({ selection: { $from, $to } }: Pick<EditorState, "doc" | "selection">): Placed[] => {
@@ -57,7 +55,6 @@ export const selectedBlocks = ({ selection: { $from, $to } }: Pick<EditorState, 
   });
   return blocks;
 };
-
 
 /** The block of an id. */
 export const blockWith = (doc: Node, id: unknown): Placed | undefined => blocksOf(doc).find(({ node }) => attrsOf(node).id === id);

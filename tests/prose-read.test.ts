@@ -1,4 +1,4 @@
-import { hashOf, read, schema } from "@agentpages/prose";
+import { hashOf, KINDS, printMarkdown, read, schema } from "@agentpages/prose";
 import * as fc from "fast-check";
 import type { Node } from "prosemirror-model";
 import { expect, test } from "vitest";
@@ -59,6 +59,12 @@ test("[DOC-80] [PROSE-7] the outline has a short line for each block", () => {
       "@a13 ## Last",
     ].join("\n"),
   );
+});
+
+test("[PROSE-7] a document that ends with an empty paragraph is read to the line before it", () => {
+  const doc = schema.node("doc", null, [schema.nodes.textblock.create({ id: "e0" })]);
+
+  expect(bare(textOf(doc, { kind: "document" }))).toBe("@root\n@e0");
 });
 
 test("[PROSE-7] a document is read in full, as Markdown with a line before each block", () => {
@@ -185,6 +191,7 @@ test("[PROSE-2] a jump in depth is shown as it is", () => {
 test("[PROSE-7] an empty document reads as its hash and how to write in it, and an empty paragraph as its line", () => {
   expect(bare(textOf(schema.node("doc"), { kind: "document" }))).toBe('@root\nThe document has no text yet. Insert some at { "root": true }.');
   expect(bare(textOf(schema.node("doc"), { kind: "outline" }))).toBe('@root\nThe document has no text yet. Insert some at { "root": true }.');
+  expect(textOf(schema.node("doc"), { kind: "search", text: "a" })).toBe("Not found.");
   expect(bare(textOf(schema.node("doc", null, [schema.nodes.textblock.create({ id: "e" })]), { kind: "document" }))).toBe("@root\n@e");
 
   const doc = schema.node("doc", null, ["e", "f"].map((id) => schema.nodes.textblock.create({ id })));
@@ -212,4 +219,21 @@ test("[PROSE-2] a line is cut after 48 letters, and between two of them", () => 
   expect(line(`${"a".repeat(47)}😀b`)).toBe(`@a0 ${"a".repeat(47)}😀…`);
   expect(line(`${"a".repeat(47)} bc`)).toBe(`@a0 ${"a".repeat(47)}…`);
   expect(line(`::pending[${"p".repeat(60)}]`)).toBe(`@a0 ::pending[${"p".repeat(48)}…]`);
+});
+
+test("[PROSE-16] one block is written as it is written among others", () => {
+  const blank = schema.nodes.textblock.create();
+  const plain = fc.stringMatching(/^[a-z][a-z ,.]{0,8}[a-z]$/u);
+  const marked = fc.tuple(plain, fc.constantFrom<string[]>([], ["bold"], ["italic"], ["strike"], ["code"], ["bold", "italic"])).map(([text, marks]) => schema.text(text, marks.map((name) => schema.mark(name))));
+  const linked = plain.map((text) => schema.text(text, [schema.mark("link", { href: "https://a.io/x" })]));
+  const block = fc.record({
+    attrs: fc.record({ kind: fc.constantFrom(...KINDS), level: fc.integer({ min: 1, max: 6 }), checked: fc.boolean(), start: fc.option(fc.nat({ max: 99 })) }),
+    words: fc.array(fc.oneof(marked, linked, plain.map((text) => schema.text(` ${text} `))), { maxLength: 4 }),
+  });
+  fc.assert(
+    fc.property(fc.oneof(block.map(({ attrs, words }) => schema.nodes.textblock.create(attrs, words)), anyDoc.filter((doc) => doc.childCount > 0).map((doc) => doc.child(0))), (node) => {
+      expect(printMarkdown([node])).toBe(printMarkdown([node, blank]));
+    }),
+    { numRuns: 2000 },
+  );
 });

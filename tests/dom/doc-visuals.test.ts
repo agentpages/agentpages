@@ -17,8 +17,8 @@ interface Desk {
   stores: (id: string, bytes: Uint8Array) => Promise<void>;
 }
 
-const desk = async (opening?: (url: string) => Promise<FrameOpening>): Promise<Desk> => {
-  const doc = await aloneStoring(seeded(3), opening);
+const desk = async (hosted: Parameters<typeof aloneStoring>[1] = {}): Promise<Desk> => {
+  const doc = await aloneStoring(seeded(3), hosted);
   const person = doc.people[0]?.opened;
   if (person === undefined) throw new Error("Nobody opened the document.");
   const agent = agentAt(doc, 400);
@@ -56,6 +56,14 @@ const filled = (field: Element | undefined, { value, event = "change" }: { value
   if (!(field instanceof HTMLInputElement || field instanceof HTMLSelectElement)) throw new TypeError("There is no field.");
   field.value = value;
   field.dispatchEvent(event === "change" ? new Event("change") : new KeyboardEvent("keydown", { key: event }));
+};
+
+const labelIn = (person: Typist["opened"]): Element | undefined => shown(person, ".drawn svg text.label")[0];
+
+/** Clicks the label of a drawing that an agent writes, whose one label says "Start". */
+const clickedLabel = async ({ person, agent }: Desk): Promise<void> => {
+  await agent(writing(fence("svg", '<svg viewBox="0 0 100 40"><text id="title" x="10" y="25">Start</text></svg>')));
+  labelIn(person)?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
 };
 
 const caretInto = (person: Typist["opened"], at: number): void => {
@@ -107,16 +115,15 @@ test("[DOC-51] a person who breaks the source of a chart keeps seeing the last g
 });
 
 test("[DOC-49] [DOC-50] a person reads a drawing and rewords a label in place, and an agent changes one label by name", async () => {
-  const { person, agent, read, settle } = await desk();
-  await agent(writing(fence("svg", '<svg viewBox="0 0 100 40"><text id="title" x="10" y="25">Start</text></svg>')));
-  const [label] = shown(person, ".drawn svg text.label");
-  label?.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  const sitting = await desk();
+  const { person, agent, read, settle } = sitting;
+  await clickedLabel(sitting);
   filled(shown(person, ".label-editor")[0], { value: "Go <now>", event: "Enter" });
   await settle();
 
   await expect(read()).resolves.toBe('```svg\n<svg viewBox="0 0 100 40"><text id="title" x="10" y="25">Go &lt;now&gt;</text></svg>\n```');
   await agent({ op: "replace", target: { find: "Go &lt;now&gt;" }, content: { text: "Stop" } });
-  expect(shown(person, ".drawn svg text.label").map(({ textContent }) => textContent)).toStrictEqual(["Stop"]);
+  expect(labelIn(person)?.textContent).toBe("Stop");
 });
 
 test("[DOC-45] [DOC-53] a person sees a picture an agent placed, and aligns it and changes its caption and alt text", async () => {
@@ -137,6 +144,14 @@ test("[DOC-45] [DOC-53] a person sees a picture an agent placed, and aligns it a
 
   await expect(read()).resolves.toBe('![A red dot](file:dot-png "One dot")');
   expect(shown(person, "figure[data-align=center]")).toHaveLength(1);
+});
+
+test("[DOC-50] someone who may only read a drawing sees it, and cannot reword its labels", async () => {
+  const reading = await desk({ access: "read" });
+  await clickedLabel(reading);
+
+  expect(labelIn(reading.person)?.textContent).toBe("Start");
+  expect(shown(reading.person, ".label-editor")).toStrictEqual([]);
 });
 
 /** Scripts the page asks for, which the test answers: with what the library would put on the page, or as a network that is down. */
@@ -207,7 +222,7 @@ const SALES = "https://pages.test/p/sales#secret";
 
 /** A host that opens one page, shared by its link, and no other. */
 const opening = (url: string): Promise<FrameOpening> =>
-  Promise.resolve(url === SALES ? { page: { title: "Sales", access: "link-read", version: 1 }, src: "https://page-2.pages.test/" } : { error: "Forbidden" });
+  Promise.resolve(url === SALES ? { page: { title: "Sales", access: "link-read", version: 1 }, access: "read", src: "https://page-2.pages.test/" } : { error: "Forbidden" });
 
 /** Sends a form with one field, as a person does who types in it and presses Enter. */
 const sent = (form: Element | undefined, value: string): void => {
@@ -221,7 +236,7 @@ const embedsOf = (person: Typist["opened"]): (string | null | undefined)[][] =>
   shown(person, "[data-kind=embed]").map((embed) => [embed.querySelector(".embed-title")?.textContent, embed.querySelector("iframe")?.getAttribute("src") ?? embed.querySelector(".embed-refused")?.textContent]);
 
 test("[DOC-54] a person sees a page an agent shows under its title and who may open it, in a sandboxed frame of its own, and a page not shared with them says so", async () => {
-  const { person, agent, settle } = await desk(opening);
+  const { person, agent, settle } = await desk({ opening });
   await agent(writing(`::page{url="${SALES}"}\n\n::page{url="https://pages.test/p/private"}`));
   await settle();
 
@@ -233,7 +248,7 @@ test("[DOC-54] a person sees a page an agent shows under its title and who may o
 });
 
 test("[DOC-54] a person pastes the link of a page after a slash, told that it shares the link, and an agent reads it", async () => {
-  const { person, read, settle } = await desk(opening);
+  const { person, read, settle } = await desk({ opening });
   caretInto(person, 1);
   await type(person, "/page");
   press(person, "Enter");

@@ -1,8 +1,11 @@
 import { type Label, labelsOf, type XmlElement } from "@agentpages/prose";
 import { svgElement } from "./svg.js";
 
-/** Gives a label other words. */
-export type Relabel = (label: Label, words: string) => void;
+/** Gives labels other words, where the person can write. */
+export interface Labelling {
+  canRelabel: () => boolean;
+  relabel: (label: Label, words: string) => void;
+}
 
 /** An attribute with its ids, and the references to them, made those of one drawing alone: `prose` lets them lead nowhere else. */
 const scopedAttr = ([name, value]: [string, string], scope: string): [string, string] => {
@@ -19,7 +22,7 @@ const elementOf = ({ name, attrs, children }: XmlElement, scope: string): SVGEle
   return element;
 };
 
-const editorOf = (label: Label, { within, relabel }: { within: HTMLElement; relabel: Relabel }): HTMLInputElement => {
+const editorOf = (label: Label, { within, relabel }: { within: HTMLElement } & Pick<Labelling, "relabel">): HTMLInputElement => {
   const input = document.createElement("input");
   input.className = "label-editor";
   input.value = label.text;
@@ -40,7 +43,7 @@ const editorOf = (label: Label, { within, relabel }: { within: HTMLElement; rela
 };
 
 /** Puts a box to type in over the words of a label. */
-const editLabel = (target: Element, { label, within, relabel }: { label: Label; within: HTMLElement; relabel: Relabel }): void => {
+const editLabel = (target: Element, { label, within, relabel }: { label: Label; within: HTMLElement } & Pick<Labelling, "relabel">): void => {
   const input = editorOf(label, { within, relabel });
   const [box, frame] = [target.getBoundingClientRect(), within.getBoundingClientRect()];
   input.style.left = `${String(box.left - frame.left)}px`;
@@ -54,13 +57,13 @@ const editLabel = (target: Element, { label, within, relabel }: { label: Label; 
  * Draws a drawing that `drawingOf` read, element by element, so that nothing in it is read as HTML. A person clicks the
  * words of a label to type others. Its ids begin with `scope`, so that they are those of no other drawing and nothing else on the page.
  */
-export const drawingFrom = (root: XmlElement, { within, relabel, scope }: { within: HTMLElement; relabel: Relabel; scope: string }): SVGElement => {
+export const drawingFrom = (root: XmlElement, { within, canRelabel, relabel, scope }: Labelling & { within: HTMLElement; scope: string }): SVGElement => {
   const svg = elementOf(root, scope);
   const labels = new Map(labelsOf(root).map((label) => [label.id, label]));
   svg.addEventListener("click", (event) => {
     const target = event.target instanceof SVGElement ? event.target.closest<SVGElement>("text[data-label]") : null;
     const label = labels.get(target?.dataset.label ?? "");
-    if (target === null || label === undefined) return;
+    if (target === null || label === undefined || !canRelabel()) return;
     event.preventDefault();
     editLabel(target, { label, within, relabel });
   });

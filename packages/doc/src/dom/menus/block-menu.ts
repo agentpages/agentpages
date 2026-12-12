@@ -1,7 +1,8 @@
+import { isKind } from "@agentpages/prose";
 import type { EditorView } from "prosemirror-view";
 import { align, duplicate, move, removeBlocks, startAt } from "../keys/arrange.js";
 import { commandOf, type Edit } from "../keys/edits.js";
-import { attrsOf, isKind, type Placed, selectedBlocks } from "../schema/blocks.js";
+import { attrsOf, type Placed, selectedBlocks } from "../schema/blocks.js";
 import { type EditChoice, KIND_CHOICES, type KindChoice } from "./choices.js";
 import { createFloating, type Floating, onOutside } from "./floating.js";
 import { iconButton, lineButton, make, press } from "./make.js";

@@ -25,11 +25,11 @@ test.each<[string, DocOp, string[]]>([
   ["out of an item", move(["a2"], { at: { blocks: ["a1"] }, side: "after" }), ["a0 # A", "a1 - b", "a2 - c", "a3 - d", "a4 e"]],
   ["to the start", move(["a3", "a2"], { at: { root: true }, side: "start" }), ["a2   - c", "a3 - d", "a0 # A", "a1 - b", "a4 e"]],
   ["to the end", move(["a0"], { at: { root: true }, side: "end" }), ["a1 - b", "a2   - c", "a3 - d", "a4 e", "a0 # A"]],
-])("[PROSE-20] blocks move %s, with their ids and what they hold", (...[, op, shape]) => {
+])("[PROSE-33] blocks move %s, with their ids and what they hold", (...[, op, shape]) => {
   expect(Object.entries(after(LIST, op)).map(([id, line]) => `${id} ${line}`)).toStrictEqual(shape);
 });
 
-test("[PROSE-20] blocks do not move into themselves", () => {
+test("[PROSE-33] blocks do not move into themselves", () => {
   expect(refused(LIST, move(["a1"], { at: { blocks: ["a2"] }, side: "after" }))).toMatchObject({ code: "wrong_target", error: "InvalidParams" });
   expect(refused(LIST, move(["a1"], { at: { blocks: ["a3"] }, side: "after" }), { op: "replace", target: { find: "c" }, content: { text: "x" } })).toMatchObject({ code: "overlap" });
 });
@@ -43,11 +43,11 @@ test.each<[string, Omit<Extract<DocOp, { op: "set" }>, "op" | "target">, string]
   ["a number that is too high", { start: 9_999_999 }, "1(999999). e"],
   ["code", { language: "ts" }, "``` ts e".replace("``` ", "```")],
   ["a toggle", { kind: "toggle" }, "v e"],
-])("[PROSE-20] a block becomes %s and keeps its id", (...[, attrs, shape]) => {
+])("[PROSE-33] a block becomes %s and keeps its id", (...[, attrs, shape]) => {
   expect(after(LIST, { op: "set", target: { find: "e" }, ...attrs })).toMatchObject({ a4: shape });
 });
 
-test("[PROSE-20] a kind leaves nothing of the one before, and one attribute leaves the rest", () => {
+test("[PROSE-33] a kind leaves nothing of the one before, and one attribute leaves the rest", () => {
   const doc = docFrom("### a\n\n- [x] b\n\n3. c\n\n```ts\nd\n```");
   const plain = done(doc, { op: "set", target: { blocks: ["a0", "a1", "a2", "a3"] }, kind: "paragraph" }).doc;
   const aligned = done(doc, { op: "set", target: { blocks: ["a0"] }, align: "center" }).doc;
@@ -59,11 +59,11 @@ test("[PROSE-20] a kind leaves nothing of the one before, and one attribute leav
   expect(done(aligned, { op: "set", target: { blocks: ["a0"] }, align: "left" }).doc.eq(doc)).toBe(true);
 });
 
-test("[PROSE-20] only the first of some blocks starts a list at a number", () => {
+test("[PROSE-33] only the first of some blocks starts a list at a number", () => {
   expect(shapes(done(docFrom("a\n\nb"), { op: "set", target: { blocks: ["a1", "a0"] }, kind: "ordered", start: 3 }).doc)).toStrictEqual(["1(3). a", "1. b"]);
 });
 
-test("[PROSE-20] the look of a document is set on all of it, and read on its first line", () => {
+test("[PROSE-33] the look of a document is set on all of it, and read on its first line", () => {
   const { doc, text, notices } = done(LIST, { op: "set", target: { root: true }, font: "serif", width: "wide" });
 
   expect(text).toMatch(/^@root [0-9a-f]{8} font=serif width=wide$/u);
@@ -120,7 +120,7 @@ test("[PROSE-21] code has no style", () => {
   expect(done(doc, { op: "format", target: { find: "a b" }, bold: true }).notices).toStrictEqual(["Nothing changed."]);
 });
 
-test("[PROSE-20] a block is split after some words, and joined again", () => {
+test("[PROSE-33] a block is split after some words, and joined again", () => {
   const doc = docFrom("- [x] one **two** three\n  - under");
   const split = done(doc, { op: "split", target: { find: "two" } }).doc;
   const [first = "", second = ""] = idsIn(split);
@@ -130,7 +130,7 @@ test("[PROSE-20] a block is split after some words, and joined again", () => {
   expect(done(split, { op: "join", target: { blocks: [second, first] } }).doc.eq(doc)).toBe(true);
 });
 
-test("[PROSE-20] joined blocks have a space between words, and code a new line", () => {
+test("[PROSE-33] joined blocks have a space between words, and code a new line", () => {
   expect(spans(docFrom("a\n\nb\n\nc"), { op: "join", target: { blocks: ["a0", "a1", "a2"] } })).toStrictEqual(["a b c"]);
   expect(spans(docFrom("```\na\n```\n\nb"), { op: "join", target: { blocks: ["a0", "a1"] } })).toStrictEqual(["``` a|b"]);
   expect(refused(docFrom("a\n\nb\n\nc"), { op: "join", target: { blocks: ["a0", "a2"] } })).toMatchObject({ code: "blocks_apart" });
@@ -192,7 +192,7 @@ test("[PROSE-21] a link to a heading by its words is one by its id, and one that
 
   expect(shapeOf(doc.child(2))).toBe(`see:#${heading}   x:#none`);
   expect(notices).toStrictEqual([containing("No heading is #none")]);
-  expect(done(doc, { op: "delete", target: { find: "a" } }).notices).toStrictEqual([]);
+  expect(done(doc, { op: "delete", target: { find: "a" }, force: true }).notices).toStrictEqual([]);
 });
 
 test.each<[string, string, string[]]>([
@@ -213,7 +213,7 @@ test.each([["<u>a"], ["a</u>"], ['<mark color="mauve">a</mark>'], ["<details>\n\
   expect(docFrom(markdown).textContent.replaceAll(/\s/gu, "")).toBe(markdown.replaceAll(/\s/gu, ""));
 });
 
-test("[PROSE-20] the look of a document is written into Yjs, and goes back with a revision", () => {
+test("[PROSE-33] the look of a document is written into Yjs, and goes back with a revision", () => {
   const document = writtenAs("a");
   const then = [...document.parts];
   editedIn(document, { op: "set", target: { root: true }, font: "serif", width: "wide" });

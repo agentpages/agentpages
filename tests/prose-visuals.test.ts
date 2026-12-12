@@ -1,7 +1,9 @@
 import { expect, test } from "vitest";
-import { chartOf, drawingOf, labelsOf, printMarkdown } from "@agentpages/prose";
+import { chartOf, drawingOf, labelsOf, printMarkdown, proseModel, runsIn } from "@agentpages/prose";
 import { atEnd as writing, fence } from "./support/documents.ts";
+import { doneBy, editedIn, idsOf, kept, markerOf, mergedInto, personAt, readText, type Kept, writtenAs } from "./support/prose-live.ts";
 import { done, idsIn, markdownOf, refused, textOf, written } from "./support/prose.ts";
+import * as Y from "yjs";
 
 const errorsOf = (svg: string): string[] => {
   const read = drawingOf(svg);
@@ -29,7 +31,7 @@ test("[DOC-40] [DOC-41] [DOC-42] [DOC-43] [DOC-44] an agent writes code, a formu
   expect(printMarkdown(written(markdown).children)).toBe(markdown);
 });
 
-test("[DOC-51] [PROSE-27] an agent's broken visual is refused with exact errors, and nothing is saved", () => {
+test("[DOC-51] [PROSE-51] an agent's broken visual is refused with exact errors, and nothing is saved", () => {
   const doc = written("text");
 
   expect(refused(doc, writing(fence("latex", String.raw`\frac{1}{2`)))).toMatchObject({ code: "visual_invalid", message: expect.stringContaining("1 { is never closed.") as unknown });
@@ -41,7 +43,7 @@ test("[DOC-51] [PROSE-27] an agent's broken visual is refused with exact errors,
   expect(refused(doc, writing(fence("svg", '<svg>\n  <script>alert(1)</script>\n</svg>')))).toMatchObject({ message: expect.stringContaining("At line 2, column 3: <script> is no element a drawing may have.") as unknown });
 });
 
-test("[DOC-49] [PROSE-29] a drawing has only what the allow-list has: no script, no foreignObject, no outside references", () => {
+test("[DOC-49] [PROSE-53] a drawing has only what the allow-list has: no script, no foreignObject, no outside references", () => {
   expect(errorsOf('<svg><foreignObject><div>hi</div></foreignObject></svg>')[0]).toContain("<foreignObject> is no element");
   expect(errorsOf('<svg><rect onclick="x()"/></svg>')[0]).toContain("onclick= is not allowed");
   expect(errorsOf('<svg><use href="https://example.com/a.svg#x"/></svg>')[0]).toContain("leads outside the drawing");
@@ -51,7 +53,7 @@ test("[DOC-49] [PROSE-29] a drawing has only what the allow-list has: no script,
   expect(errorsOf('<svg><defs><linearGradient id="g"/></defs><rect fill="url(#g)"/><use href="#g"/></svg>')).toStrictEqual([]);
 });
 
-test("[DOC-47] [DOC-48] [PROSE-28] an agent writes a chart of rows and changes one number, and the chart follows", () => {
+test("[DOC-47] [DOC-48] [PROSE-52] an agent writes a chart of rows and changes one number, and the chart follows", () => {
   const doc = written(CHART);
   const changed = done(doc, { op: "replace", target: { find: "12", within: String(idsIn(doc)[0]) }, content: { text: "14" } }).doc;
   const chart = chartOf(changed.child(0).textContent);
@@ -70,7 +72,7 @@ test("[DOC-49] [DOC-50] an agent draws with vector shapes and changes one label 
   expect(labelsIn(relabelled.child(0).textContent)).toStrictEqual([["title", "Begin & go"]]);
 });
 
-test("[DOC-45] [DOC-53] [PROSE-26] an agent places a picture with alt text and a caption, then sizes and aligns it", () => {
+test("[DOC-45] [DOC-53] [PROSE-50] an agent places a picture with alt text and a caption, then sizes and aligns it", () => {
   const doc = written('![A bar chart of sales](file:sales-png "Sales by month")');
   const [id = ""] = idsIn(doc);
   const sized = done(doc, { op: "set", target: { blocks: [id] }, width: 480, align: "center", caption: "Sales, 2026" }).doc;
@@ -81,10 +83,56 @@ test("[DOC-45] [DOC-53] [PROSE-26] an agent places a picture with alt text and a
   expect(refused(doc, { op: "set", target: { blocks: [id] }, level: 2 })).toMatchObject({ code: "wrong_target" });
 });
 
-test("[DOC-54] [PROSE-31] a page shown in a document is written and read by its link", () => {
+test("[DOC-54] [PROSE-55] a page shown in a document is written and read by its link", () => {
   const doc = written('::page{url="https://pages.test/p/00000000-0000-4000-8000-000000000002/secret"}');
 
   expect(markdownOf(doc)).toBe('::page{url="https://pages.test/p/00000000-0000-4000-8000-000000000002/secret"}');
   expect(textOf(doc, { kind: "outline" })).toContain("::page{url=https://pages.test/p/");
   expect(written('::page{url="javascript:alert(1)"}').child(0).type.name).toBe("textblock");
+});
+
+const isMergedWith = (attributes: Record<string, unknown>): boolean => {
+  const document = kept();
+  return proseModel.merge(document, doneBy(document, (text) => { text.insertEmbed(0, markerOf(attributes)); })).ok;
+};
+
+test("[PROSE-50] [PROSE-55] [LIVE-3] an editor's picture or page with an attribute that the schema refuses is not saved", () => {
+  const [picture, embed] = [{ type: "picture", id: "p1", file: "dot-png" }, { type: "embed", id: "e1", url: "https://pages.test/p/a#b" }];
+
+  expect([picture, { ...picture, alt: "A dot", width: 300, align: "center" }, embed].map(isMergedWith)).toStrictEqual([true, true, true]);
+  expect([{ ...picture, file: "https://a.test/x.png" }, { ...picture, width: 1 }, { ...picture, align: "top" }, { ...picture, onload: "x()" }, { type: "picture", id: "p1" }].map(isMergedWith)).toStrictEqual([false, false, false, false, false]);
+  expect([{ ...embed, url: "javascript:x()" }, { ...embed, url: 7 }, { type: "embed", id: "e1" }].map(isMergedWith)).toStrictEqual([false, false, false]);
+});
+
+/** Sets an attribute of the first block, as an editor does. */
+const setting = (name: string, value: unknown) => (text: Y.Text): void => {
+  const marker: unknown = runsIn(text)[0]?.marker;
+  if (marker instanceof Y.Map) marker.set(name, value);
+};
+
+const withoutIds = (document: Kept): string => readText(document).replaceAll(/^@\w+ [0-9a-f]{8}/gmu, "@");
+
+test("[PROSE-50] [PROSE-12] one person widens a picture while another captions it, and a later move of an agent keeps both", () => {
+  const document = writtenAs("![A dot](file:dot-png)\n\nwords");
+  const [wider, captioned] = [doneBy(document, setting("width", 300)), doneBy(document, setting("caption", "One dot"))];
+  mergedInto(document, wider);
+  mergedInto(document, captioned);
+  editedIn(document, { op: "move", target: { blocks: [String(idsOf(document)[0])] }, at: { root: true }, side: "end" });
+
+  expect(withoutIds(document)).toContain('words\n@ width=300\n![A dot](file:dot-png "One dot")');
+  expect(withoutIds(document).match(/file:dot-png/gu)).toHaveLength(1);
+});
+
+test("[PROSE-50] [PROSE-55] a person takes back the removal of a picture and a page, and each is there once, as it was", () => {
+  const document = writtenAs('![A dot](file:dot-png "One dot")\n\n::page{url="https://pages.test/p/a#b"}\n\nwords');
+  const before = withoutIds(document);
+  const { text, history, save } = personAt(document);
+  text.delete(0, 2);
+  save();
+  const removed = withoutIds(document);
+  history.undo();
+  save();
+
+  expect(removed).not.toContain("file:");
+  expect(withoutIds(document)).toBe(before);
 });

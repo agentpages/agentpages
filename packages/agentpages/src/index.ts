@@ -6,7 +6,7 @@ export type { Secrets } from "./auth/secrets.js";
 export { tokenAuthenticator } from "./auth/token.js";
 export type { Output } from "./cli/log.js";
 export type { CliProcess } from "./cli/process.js";
-export { run } from "./cli/run.js";
+export { type Browser, run } from "./cli/run.js";
 export type { Assets } from "./main/documents.js";
 export type { OpenedView, OpenRequest } from "./main/operations.js";
 export type { SeededType } from "./types/seed.js";

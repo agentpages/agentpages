@@ -60,7 +60,7 @@ const subject = (): Subject => {
   const on = (event: HostEvent): void => {
     events.push(event);
   };
-  const mounted = mount({ frame, url: LINK, version: SHOWN, capability: CAPABILITY, link, on });
+  const mounted = mount({ frame, url: LINK, version: SHOWN, capability: CAPABILITY, access: "write", link, on });
   const hear: Subject["hear"] = (event) => {
     listeners.forEach((listener) => {
       listener(event);

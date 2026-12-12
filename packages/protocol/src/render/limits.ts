@@ -1,9 +1,8 @@
 import type { Problem } from "../errors/types.js";
 import type { RenderLimits } from "../extension/types.js";
-import type { RenderInput } from "./types.js";
 
 export interface ViewportCheck {
-  viewport: RenderInput["viewport"];
+  viewport: { width: number; height: number };
   limits: RenderLimits;
 }
 

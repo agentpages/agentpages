@@ -1,8 +1,9 @@
+import { isKind } from "@agentpages/prose";
 import { Plugin, PluginKey, TextSelection } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { addressOf, linkAt, linkWords, unlinkWords } from "../keys/links.js";
 import { commandOf, type Edit } from "../keys/edits.js";
-import { attrsOf, blocksOf, blockWith, isKind } from "../schema/blocks.js";
+import { attrsOf, blocksOf, blockWith } from "../schema/blocks.js";
 import { jump } from "../structure/jump.js";
 import { createFloating, type Floating, rectBetween } from "./floating.js";
 import { iconButton, lineButton, make } from "./make.js";
@@ -135,9 +136,21 @@ const updateBox = (box: LinkBox): void => {
   place(box, link);
 };
 
-/** The link that a click follows: while the document can be edited, only one with Mod does. */
+/** The link that a click follows: while the document can be edited, only one with Mod does. The press that begins such a click selects nothing. */
 const clickedLink = ({ editable }: EditorView, { target, metaKey, ctrlKey }: MouseEvent): string | null | undefined =>
   target instanceof Element && (!editable || metaKey || ctrlKey) ? target.closest("a[href]")?.getAttribute("href") : undefined;
+
+/** Follows the links that are clicked. */
+const following = (openLink: OpenLink): { mousedown: (view: EditorView, event: MouseEvent) => boolean; click: (view: EditorView, event: MouseEvent) => boolean } => ({
+  mousedown: (view, event) => typeof clickedLink(view, event) === "string",
+  click: (view, event) => {
+    const href = clickedLink(view, event);
+    if (typeof href !== "string") return false;
+    event.preventDefault();
+    follow(view, { href, openLink });
+    return true;
+  },
+});
 
 /** Shows where the link at the caret goes, and edits links. Mod-K edits one, and Mod-click follows one. */
 export const links = (openLink: OpenLink): Plugin =>
@@ -150,15 +163,7 @@ export const links = (openLink: OpenLink): Plugin =>
         if (isAsking) editLink(view);
         return isAsking;
       },
-      handleDOMEvents: {
-        click: (view, event) => {
-          const href = clickedLink(view, event);
-          if (typeof href !== "string") return false;
-          event.preventDefault();
-          follow(view, { href, openLink });
-          return true;
-        },
-      },
+      handleDOMEvents: following(openLink),
     },
     view: (view) => {
       const floating = createFloating({ editor: view.dom, attributes: { role: "dialog", "aria-label": "Link" }, leave: () => { view.focus(); } });

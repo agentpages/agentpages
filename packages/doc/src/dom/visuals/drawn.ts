@@ -1,17 +1,16 @@
 import type { Files } from "@agentpages/client";
 import { type Chart, chartOf, chartRows, csvOf, drawingOf, type VisualLanguage, visualErrors } from "@agentpages/prose";
 import { chartOf as chartDrawn } from "./chart.js";
-import { drawingFrom, type Relabel } from "./drawing.js";
+import { drawingFrom, type Labelling } from "./drawing.js";
 import { exhibitOf } from "./exhibit.js";
 import { gridOf } from "./grid.js";
 import { diagramOf, formulaOf } from "./loaded.js";
 
 /** What drawing a visual needs from around it. */
-export interface DrawPorts {
+export interface DrawPorts extends Labelling {
   files?: Files;
   /** The element the drawing goes in, where a box to type a label in goes too. */
   within: HTMLElement;
-  relabel: Relabel;
   /** What every id of a drawing begins with: the drawing's own. */
   scope: string;
 }

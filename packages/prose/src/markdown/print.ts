@@ -1,12 +1,12 @@
 import type { BlockContent, FootnoteDefinition, Heading, Image, Link, ListItem, Nodes, Paragraph, Parents, PhrasingContent } from "mdast";
 import { defaultHandlers, type Info, type State } from "mdast-util-to-markdown";
 import { Fragment, type Node } from "prosemirror-model";
-import { depthOf, idOf, isFootnote, isHolder, isKind, isTable, lettersOf, runOf, withAttrs } from "../model/places.js";
+import { depthOf, idOf, isAtom, isFootnote, isHolder, isKind, isTable, lettersOf, runOf, withAttrs } from "../model/places.js";
 import { FILE } from "../model/schema.js";
 import { oneLine } from "../model/text.js";
 import { print, type Printer } from "./dialect.js";
 import { parseMarkdown, type Written } from "./parse.js";
-import { spansIn } from "./spans.js";
+import { numberOf, spansIn } from "./spans.js";
 import { tableLines } from "./tables.js";
 
 type Content = BlockContent | FootnoteDefinition;
@@ -87,11 +87,11 @@ const noteOf = ({ node, held }: Entry): FootnoteDefinition => ({
 
 const codeOf = (node: Node): BlockContent => {
   const [lang, ...meta] = oneLine(String(node.attrs.language)).split(" ");
-  return { type: "code", lang: lang ?? null, meta: meta.join(" "), value: node.textContent };
+  return { type: "code", lang: lang ?? null, meta: meta.join(" "), value: node.textBetween(0, node.content.size, "", numberOf) };
 };
 
 /** A heading or the words of a toggle are one line. */
-const inOneLine = (node: Node): Node => node.copy(Fragment.from(node.children.flatMap(({ textContent, marks }) => lettersOf(textContent.replaceAll("\n", " "), marks))));
+const inOneLine = (node: Node): Node => node.copy(Fragment.from(node.children.flatMap((words) => (isAtom(words) ? [words] : lettersOf(words.textContent.replaceAll("\n", " "), words.marks)))));
 
 const headingOf = (node: Node): Heading[] => {
   const heading = (depth: Heading["depth"]): Heading => ({ type: "heading", depth, children: spansIn(inOneLine(node)) });
@@ -145,7 +145,7 @@ const isSame = (one: Written, other: Written): boolean =>
   one.notices.length === 0 && Fragment.from(one.blocks).eq(Fragment.from(other.blocks));
 
 /** An address is a link even when it is not written as one. */
-const plainLink = (...all: [Link, ...Around]): string => defaultHandlers.link(...all).replace(/\[(.*)\]\((?:mailto\\:)?\1\)/u, "$1");
+const plainLink = (...[node, parent, state, info]: [Link, ...Around]): string => defaultHandlers.link(node, parent, state, info).replace(/\[(.*)\]\((?:mailto\\:)?\1\)/u, "$1");
 
 /** A picture, with only what would end its parts escaped. */
 const imagePrinted = ({ alt, url, title }: Image): string => {
@@ -158,9 +158,9 @@ const AS_IT_IS: Record<string, Printer> = { text: ({ value }) => String(value), 
 /** Escapes only what would not be read back as it is. */
 const plainest =
   <T extends Nodes>(escaping: (...all: [T, ...Around]) => string) =>
-  (...all: [T, ...Around]): string => {
-    const safe = escaping(...all);
-    const plain = print(all[0], AS_IT_IS);
+  (...[node, parent, state, info]: [T, ...Around]): string => {
+    const safe = escaping(node, parent, state, info);
+    const plain = print(node, AS_IT_IS);
     return isSame(readAsItems(plain), readAsItems(safe)) ? plain : safe;
   };
 
@@ -170,5 +170,5 @@ const PRINTERS: Record<string, Printer> = {
   heading: plainest(defaultHandlers.heading),
 };
 
-/** Blocks as Markdown. */
-export const printMarkdown = (blocks: readonly Node[]): string => print({ type: "root", children: flow(blocks) }, PRINTERS);
+/** Blocks as Markdown, through the tree of it. */
+export const printed = (blocks: readonly Node[]): string => print({ type: "root", children: flow(blocks) }, PRINTERS);

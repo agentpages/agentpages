@@ -35,6 +35,7 @@ export const CAPABILITY: HostCapability = {
     commitRetentionSeconds: 600,
     maxThreadEntries: 10,
   },
+  access: "write",
   ...FEATURES,
 };
 
@@ -87,10 +88,10 @@ export const bench = (): Bench => {
   return { ports, host: fakeHost(peer), timers, clock, reported };
 };
 
-export const initialized = (capability: unknown): unknown => ({
+export const initialized = (capability: unknown, more: { openLinks?: object } = {}): unknown => ({
   protocolVersion: MCP_APPS_VERSION,
   hostInfo: { name: "fake-host", version: "1.0.0" },
-  hostCapabilities: { experimental: { [EXTENSION_ID]: capability } },
+  hostCapabilities: { ...more, experimental: { [EXTENSION_ID]: capability } },
   hostContext: {},
 });
 
