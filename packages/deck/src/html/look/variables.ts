@@ -58,21 +58,34 @@ const named = (variables: Variables): string => {
 };
 
 /** To read one part of a value takes about as long as to try this many rules. */
-const STEPS_OF_PART = 20;
+const STEPS_OF_PART = 10;
 
 /** Puts what each `var()` stands for in its place. One of the theme stays, so that a change of the theme reaches it. */
 export class Expander {
   readonly #budget: Budget;
   readonly #tokens: Tokens;
+  readonly #parts = new Map<string, CssPart[]>();
 
   constructor({ budget, tokens }: { budget: Budget; tokens: Tokens }) {
     this.#budget = budget;
     this.#tokens = tokens;
   }
 
+  /** The parts of a value, which are read once however many elements have it. */
+  partsOf(text: string): CssPart[] {
+    const parts = this.#parts.get(text) ?? partsOf(text);
+    this.#parts.set(text, parts);
+    return parts;
+  }
+
+  /** Counts the variables that an element has, its own and those around it. */
+  countVariables(count: number): void {
+    this.#budget.spend("variables", count);
+  }
+
   /** Throws `Unfit` when a variable is not set and has nothing to stand for it. */
   expand(parts: readonly CssPart[], { variables, isFont }: { variables: Variables; isFont: boolean }): CssPart[] {
-    this.#budget.spend((parts.length + 1) * STEPS_OF_PART);
+    this.#budget.spend("values", (parts.length + 1) * STEPS_OF_PART);
     return parts.flatMap((part): CssPart[] => {
       const variable = functionIn(part, VARIABLE);
       if (variable !== undefined) return this.#standIn(variable.children, { variables, isFont });
@@ -91,7 +104,7 @@ export class Expander {
   }
 
   #valueOf(variable: Variable, isFont: boolean): CssPart[] {
-    this.#budget.spend(variable.size);
+    this.#budget.spend("variables", variable.size);
     const token = isFont ? (variable.token ?? this.#fontOf(variable)) : variable.token;
     return token !== undefined && (token.kind === "colors" || isFont) ? [reference(token.name)] : variable.parts;
   }
@@ -128,7 +141,7 @@ const setOne = (name: string, { setting, waiting, all }: { setting: Setting; wai
   waiting.delete(name);
   all.delete(name);
   for (const [other] of text.matchAll(/--[\w-]+/gu)) setOne(other, { setting, waiting, all });
-  const parts = orUnfit(() => setting.expander.expand(partsOf(text), { variables: all, isFont: false }));
+  const parts = orUnfit(() => setting.expander.expand(setting.expander.partsOf(text), { variables: all, isFont: false }));
   if (parts instanceof Unfit) return;
   const size = sizeOf(parts, setting.declarations[0]?.place);
   const token = setting.tokens && tokenOf(setting.tokens, { name: name.slice(2), parts });
@@ -142,6 +155,7 @@ export const variablesWith = (setting: Setting): Variables => {
   const own = setting.declarations.filter(({ name }) => name.startsWith("--"));
   if (own.length === 0) return setting.variables;
   if (own.length > MOST_OWN) throw new TooMuch(`One element has more than ${String(MOST_OWN)} variables. Set those that are used`, own[0]?.place);
+  setting.expander.countVariables(setting.variables.size + own.length * STEPS_OF_PART);
   const all = new Map(setting.variables);
   const waiting = new Map(own.map(({ name, text }) => [name, text]));
   for (const name of own.map((one) => one.name)) setOne(name, { setting, waiting, all });
@@ -150,4 +164,4 @@ export const variablesWith = (setting: Setting): Variables => {
 
 /** A text with what its variables stand for, for an attribute of a drawing. Throws `Unfit`. */
 export const expandedText = (text: string, { expander, variables }: { expander: Expander; variables: Variables }): string =>
-  /\bvar\(/iu.test(text) ? textOfAll(expander.expand(partsOf(text), { variables, isFont: /^\s*var\([^()]*\)\s*$/iu.test(text) })) : text;
+  /\bvar\(/iu.test(text) ? textOfAll(expander.expand(expander.partsOf(text), { variables, isFont: /^\s*var\([^()]*\)\s*$/iu.test(text) })) : text;

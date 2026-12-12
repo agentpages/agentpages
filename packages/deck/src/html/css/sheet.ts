@@ -45,12 +45,10 @@ const treeIn = (sheet: Sheet, { context, element }: { context: string; element: 
   return "children" in tree && tree.children !== null ? tree.children : [];
 };
 
-/** A value as it was written. */
-const writtenIn = (value: DeclarationPlain["value"], { css }: Sheet): string => {
-  if (value.type === "Raw") return value.value.trim();
-  const { loc } = value;
-  return loc ? css.slice(loc.start.offset, loc.end.offset) : textOf(value);
-};
+/** A part of the CSS as it was written. */
+const writtenIn = (node: CssNodePlain, { css }: Sheet): string => (node.loc ? css.slice(node.loc.start.offset, node.loc.end.offset).trim() : textOf(node));
+
+const selectorText = (node: CssNodePlain, sheet: Sheet): string => writtenIn(node, sheet).replaceAll(/\s+/gu, " ");
 
 const declarationOf = (node: DeclarationPlain, { sheet, element }: { sheet: Sheet; element: string }): Declaration => ({
   name: node.property.startsWith("--") ? node.property : node.property.toLowerCase(),
@@ -74,7 +72,7 @@ const declarationsIn = (nodes: readonly CssNodePlain[], { sheet, element }: { sh
     if (node.type === "Declaration") return [declarationOf(node, { sheet, element })];
     if (node.type === "Atrule") atRuleFault(sheet, { node, name: node.name });
     if (node.type === "Rule") {
-      sheet.faults.add({ code: "selector_unknown", place: placeIn(node, sheet), element: textOf(node.prelude), reason: `A rule in a rule is not read. Write it on its own, as ${element} ${textOf(node.prelude)} { }` });
+      sheet.faults.add({ code: "selector_unknown", place: placeIn(node, sheet), element: selectorText(node.prelude, sheet), reason: `A rule in a rule is not read. Write it on its own, as ${element} ${selectorText(node.prelude, sheet)} { }` });
     }
     return [];
   });
@@ -82,12 +80,12 @@ const declarationsIn = (nodes: readonly CssNodePlain[], { sheet, element }: { sh
 const selectorsOf = (rule: RulePlain): SelectorPlain[] => (rule.prelude.type === "SelectorList" ? rule.prelude.children.filter((child) => child.type === "Selector") : []);
 
 const rulesOf = (rule: RulePlain, sheet: Sheet): SheetRule[] => {
-  const element = textOf(rule.prelude);
+  const element = selectorText(rule.prelude, sheet);
   const declarations = declarationsIn(rule.block.children, { sheet, element });
   return selectorsOf(rule).flatMap((written) => {
     const selector = selectorOf(written);
     if (selector !== undefined) return [{ selector, declarations }];
-    sheet.faults.add({ code: "selector_unknown", place: placeIn(rule, sheet), element: textOf(written), reason: `This selector is not read. There are: ${SELECTORS}` });
+    sheet.faults.add({ code: "selector_unknown", place: placeIn(rule, sheet), element: selectorText(written, sheet), reason: `This selector is not read. There are: ${SELECTORS}` });
     return [];
   });
 };

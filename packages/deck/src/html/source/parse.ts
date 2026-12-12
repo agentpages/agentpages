@@ -3,9 +3,9 @@ import { TooMuch } from "../faults/too-much.js";
 import { Lines } from "./lines.js";
 import { type Attribute, isTag, type TagNode, type TextNode } from "./nodes.js";
 
-const MOST_LETTERS = 1_000_000;
-const MOST_TAGS = 10_000;
-const MOST_DEPTH = 64;
+const MOST_LETTERS = 200_000;
+const MOST_TAGS = 2_000;
+const MOST_DEPTH = 24;
 
 const MOST_TEXT = `${String(MOST_LETTERS)} letters`;
 

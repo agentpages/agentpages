@@ -4,7 +4,7 @@ import { plainOf, subjectOf } from "../css/selector.js";
 import { type SheetRule, rulesIn } from "../css/sheet.js";
 import type { Budget } from "../faults/budget.js";
 import type { Faults } from "../faults/faults.js";
-import type { TagNode } from "../source/nodes.js";
+import { attributeOf, type TagNode } from "../source/nodes.js";
 import type { Surroundings } from "../values/amount.js";
 import { themeCss } from "../write/css.js";
 import type { Reaching } from "./winners.js";
@@ -16,6 +16,12 @@ export interface Styling {
   canvas: Surroundings["canvas"];
   faults: Faults;
 }
+
+/** To read an element takes about as long as to try this many rules. */
+const STEPS_OF_ELEMENT = 60;
+
+/** And each letter of CSS, on its own. */
+const STEPS_OF_LETTER = 4;
 
 /** What a rule must find on an element, to look up those that may fit it. */
 const keyOf = (rule: SheetRule): string => {
@@ -39,10 +45,14 @@ export class RuleBook {
   readonly own: readonly SheetRule[];
   readonly #byKey = new Map<string, { rule: SheetRule; order: number }[]>();
   readonly #matcher: Matcher;
+  readonly #budget: Budget;
 
   constructor({ theme, sheets, faults }: Styling, budget: Budget) {
+    this.#budget = budget;
     this.#matcher = new Matcher(budget);
-    this.own = sheets.flatMap(({ children }) => children.flatMap((child) => ("text" in child ? rulesIn({ css: child.text, place: child.place, faults }) : [])));
+    const texts = sheets.flatMap(({ children }) => children).filter((child) => "text" in child);
+    for (const { text } of texts) budget.spend("css", text.length * STEPS_OF_LETTER);
+    this.own = texts.flatMap(({ text, place }) => rulesIn({ css: text, place, faults }));
     const ofTheme = rulesIn({ css: themeCss({ ...theme, colors: {}, fonts: {} }), place: { line: 1, column: 1 }, faults });
     const held = ofTheme.filter((rule) => !this.own.some((own) => defines(own, rule)));
     for (const [order, rule] of [...held, ...this.own].entries()) this.#held(keyOf(rule)).push({ rule, order });
@@ -50,6 +60,8 @@ export class RuleBook {
 
   /** What the rules say of an element, or of what they put before or after it. */
   reaching(node: TagNode, pseudo: "before" | "after" | undefined): Reaching[] {
+    this.#budget.spend("elements", STEPS_OF_ELEMENT);
+    this.#budget.spend("css", (pseudo === undefined ? (attributeOf(node, "style")?.length ?? 0) : 0) * STEPS_OF_LETTER);
     return keysOf(node)
       .flatMap((key) => this.#byKey.get(key) ?? [])
       .filter(({ rule: { selector } }) => selector.pseudo === pseudo && this.#matcher.matches(selector, node))

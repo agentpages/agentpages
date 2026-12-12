@@ -1,3 +1,5 @@
+import { TooMuch } from "./too-much.js";
+
 /** Where something is in the HTML, from line 1 and column 1. */
 export interface Place {
   line: number;
@@ -68,20 +70,22 @@ const MOST_FAULTS = 100;
 /** What is wrong with some HTML: one fault for each place and reason, however many elements it reaches. */
 export class Faults {
   readonly #found = new Map<string, HtmlFault>();
-  #more = 0;
 
+  /** Throws `TooMuch` when there are more than anybody mends at once. */
   add(fault: Finding): void {
     const found = worded({ ...fault, element: cut(fault.element) });
     const key = `${found.code} ${found.message}`;
-    if (this.#found.size < MOST_FAULTS || this.#found.has(key)) this.#found.set(key, found);
-    else this.#more += 1;
+    if (this.#found.size === MOST_FAULTS && !this.#found.has(key)) throw new TooMuch(`There are more than these ${String(MOST_FAULTS)} faults. Mend them first`, fault.place);
+    this.#found.set(key, found);
   }
 
-  /** In the order of the HTML, and at last how many more there are than anybody mends at once. */
+  /** In the order of the HTML. */
   get all(): HtmlFault[] {
-    const shown = [...this.#found.values()].toSorted(inOrder);
-    const last = shown.at(-1);
-    if (last === undefined || this.#more === 0) return shown;
-    return [...shown, worded({ code: "limit", place: { line: last.line, column: last.column }, element: "the HTML", reason: `There are ${String(this.#more)} faults more. Mend these first` })];
+    return [...this.#found.values()].toSorted(inOrder);
+  }
+
+  /** The same, and at last why nothing after them was read. */
+  endedBy({ message, place }: TooMuch): HtmlFault[] {
+    return [...this.all, worded({ code: "limit", place, element: "the HTML", reason: message })];
   }
 }

@@ -61,7 +61,6 @@ export const readHtml = (input: HtmlInput): { ok: HtmlResult } | { faults: HtmlF
     return faults.all.length === 0 ? { ok } : { faults: faults.all };
   } catch (error) {
     if (!(error instanceof TooMuch)) throw error;
-    faults.add({ code: "limit", place: error.place, element: "the HTML", reason: error.message });
-    return { faults: faults.all };
+    return { faults: faults.endedBy(error) };
   }
 };

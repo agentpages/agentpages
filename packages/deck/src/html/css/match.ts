@@ -47,6 +47,7 @@ export class Matcher {
 
   #passes(test: Test, node: TagNode): boolean {
     if (test.is === "any") return true;
+    if (test.is === "class") this.#budget.spend("classes", node.classes.length);
     if ("name" in test && test.is !== "attribute") return isNamed(test, node);
     return test.is === "attribute" ? hasAttribute(test, node) : this.#passesPlace(test, node);
   }
@@ -55,14 +56,14 @@ export class Matcher {
     if (test.is === "root") return node.tag === "html";
     if (test.is === "empty") return node.children.length === 0;
     if (test.is === "place") {
-      this.#budget.spend(test.isFromEnd || test.isOfType ? (node.parent?.children.length ?? 0) : 0);
+      this.#budget.spend("selectors", test.isFromEnd || test.isOfType ? (node.parent?.children.length ?? 0) : 0);
       return isPlaced(test, node);
     }
     return test.selectors.some((selector) => this.matches(selector, node)) === (test.is === "one");
   }
 
   #fitsFrom({ compounds, at }: { compounds: readonly Compound[]; at: number }, node: TagNode): boolean {
-    this.#budget.spend(1);
+    this.#budget.spend("selectors", 1);
     const compound = compounds[at];
     if (compound === undefined) return true;
     if (!compound.tests.every((test) => this.#passes(test, node))) return false;
@@ -73,8 +74,9 @@ export class Matcher {
   #before({ joint }: Compound, node: TagNode): TagNode[] {
     if (joint === ">") return node.parent === undefined ? [] : [node.parent];
     if (joint === " ") return ancestorsOf(node);
-    const before = peersOf(node).slice(0, node.position - 1);
-    this.#budget.spend(before.length);
+    const peers = peersOf(node);
+    this.#budget.spend("selectors", peers.length);
+    const before = peers.slice(0, node.position - 1);
     return joint === "+" ? before.slice(-1) : before;
   }
 }

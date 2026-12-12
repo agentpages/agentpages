@@ -1,5 +1,4 @@
 import type { AttributeSelector, CssNodePlain, PseudoClassSelectorPlain, SelectorPlain } from "css-tree";
-import { textOf } from "./nodes.js";
 
 /** How many ids, classes and tags a selector has: of two rules the one with more stands. */
 export type Weight = readonly [ids: number, classes: number, tags: number];
@@ -23,7 +22,6 @@ export interface Compound {
 }
 
 export interface Selector {
-  text: string;
   /** The element that the rule is for comes last. */
   compounds: Compound[];
   pseudo: "before" | "after" | undefined;
@@ -132,7 +130,7 @@ export function selectorOf(written: SelectorPlain): Selector | undefined {
   const compounds = compoundsOf(nodes);
   if (compounds === undefined) return undefined;
   const weight = nodes.map(weightOf).reduce(sum, pseudo === undefined ? NONE : [0, 0, 1]);
-  return { text: textOf(written), compounds, pseudo, weight };
+  return { compounds, pseudo, weight };
 }
 
 /** The tests of the element that a rule is for. */

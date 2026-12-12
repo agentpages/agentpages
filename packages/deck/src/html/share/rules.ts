@@ -52,6 +52,8 @@ export class SharedRules {
     const plain = plainOf(rule.selector);
     if (plain === undefined) return;
     const key = `${plain.is} ${plain.name}`;
-    this.#plain.set(key, [...(this.#plain.get(key) ?? []), rule]);
+    const held = this.#plain.get(key) ?? [];
+    held.push(rule);
+    this.#plain.set(key, held);
   }
 }
