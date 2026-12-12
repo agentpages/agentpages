@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { room, scrolledTo, watchedElements } from "../support/layout.ts";
+import { resized, room, scrolledTo, watchedElements } from "../support/layout.ts";
 import { buttonIn, FOUR, placeIn, press, sectionIn, stripOf, viewDeck } from "../support/slides-view.ts";
 
 const slide = (id: string, set: Record<string, unknown> = {}): { id: string; kind: string; set: Record<string, unknown> } => ({ id, kind: "slide", set });
@@ -96,5 +96,11 @@ test("[DECK-25] a slide is as large as its box lets it be, in either direction",
   const screen = deck.element.querySelector<HTMLElement>(".screen");
 
   expect([screen?.style.getPropertyValue("--slide-width"), screen?.style.getPropertyValue("--slide-height")]).toStrictEqual(["1440", "1080"]);
+  const { stage } = room;
+  room.stage = { width: 360, height: 540 };
+  resized();
+  room.stage = stage;
+
   expect(new Set(scales)).toStrictEqual(new Set([String(room.stage.height / 1080), String(room.thumb.height / 1080)]));
+  expect(deck.element.querySelector<HTMLElement>(".box .slide")?.style.getPropertyValue("--scale")).toBe("0.25");
 });

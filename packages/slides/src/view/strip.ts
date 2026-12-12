@@ -101,7 +101,7 @@ export class Strip {
 
   /** Puts everything in order, and touches nothing that is in order already. */
   #arrange(runs: readonly SlideRun[]): void {
-    const titles = JSON.stringify(runs.map(({ id, title }) => [id, title]));
+    const titles = JSON.stringify(runs.filter(({ title }) => title !== undefined).map(({ id, title }) => [id, title]));
     if (titles !== this.#sections) this.#headings = new Map(runs.map((run) => [run.id, headingOf(run)]));
     this.#sections = titles;
     const items = runs.flatMap((run) => [...(this.#headings.get(run.id) ?? []), ...run.slides.map(({ id }) => this.#thumb(id).item)]);

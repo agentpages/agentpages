@@ -31,19 +31,25 @@ const runOf = (words: SlideWords): Node[] => {
   return [outer.reduce((held, tag) => make(tag, { children: [held] }), styled)];
 };
 
-/** Runs that stand together and lead to the same place, or to none. */
-const linksIn = (runs: readonly SlideWords[]): SlideWords[][] => {
-  const links: SlideWords[][] = [];
+/** Words that lead to the same place, or to none. */
+interface Link {
+  href: string | undefined;
+  runs: SlideWords[];
+}
+
+/** Runs that stand together and lead to the same place are one link. */
+const linksIn = (runs: readonly SlideWords[]): Link[] => {
+  const links: Link[] = [];
   for (const run of runs) {
     const last = links.at(-1);
-    if (last?.[0]?.href === run.href && last !== undefined) last.push(run);
-    else links.push([run]);
+    if (last !== undefined && last.href === run.href) last.runs.push(run);
+    else links.push({ href: run.href, runs: [run] });
   }
   return links;
 };
 
-const linkOf = (runs: readonly SlideWords[]): Node[] => {
-  const [href, words] = [runs[0]?.href, runs.flatMap(runOf)];
+const linkOf = ({ href, runs }: Link): Node[] => {
+  const words = runs.flatMap(runOf);
   return href === undefined ? words : [make("a", { attributes: { href, rel: "noopener" }, children: words })];
 };
 

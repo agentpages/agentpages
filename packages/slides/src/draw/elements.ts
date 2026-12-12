@@ -18,11 +18,11 @@ const setGiven = (element: Element, attributes: Record<string, string | undefine
 };
 
 const drawOne = (one: SlideElement, { place, drawing }: { place: Style; drawing: Drawing }): Element => {
-  const { id, kind, classes, style, attributes } = one;
-  const element = DRAWS[kind](one, drawing);
+  const { id, classes, style, attributes } = one;
+  const element = DRAWS[one.kind](one, drawing);
   setGiven(element, { "data-element": id, class: classesOf(drawing.theme, [...classes]), lang: attributes.lang, dir: attributes.dir });
   dress(element, { ...place, ...style });
-  if (kind === "shape" && element instanceof HTMLElement) drawShape(element, { shape: attributes.shape, look: lookOfElement(drawing.theme, one) });
+  if (attributes.shape !== undefined) drawShape(element, { shape: attributes.shape, look: lookOfElement(drawing.theme, one) });
   tell(element, one);
   drawing.drawn.set(id, element);
   return element;

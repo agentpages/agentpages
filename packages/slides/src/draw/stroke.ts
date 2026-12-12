@@ -12,9 +12,9 @@ const DASHES: Readonly<Record<string, (width: number) => Record<string, string>>
 };
 
 /** Undefined for a border that is not drawn. */
-export const strokeOf = (border: string | undefined): Stroke | undefined => {
-  const [, size = "0", kind = "", colour = ""] = /^([\d.]+)px (\S+) (.+)$/u.exec(border ?? "") ?? [];
-  const width = Number(size);
-  if (width === 0) return undefined;
-  return { width, colour, attributes: { stroke: colour, "stroke-width": size, fill: "none", ...DASHES[kind]?.(width) } };
+export const strokeOf = (border = "none"): Stroke | undefined => {
+  if (border === "none") return undefined;
+  const [size, kind, colour] = border.split(" ");
+  const width = Number(String(size).replace("px", ""));
+  return { width, colour: String(colour), attributes: { stroke: String(colour), "stroke-width": String(width), fill: "none", ...DASHES[String(kind)]?.(width) } };
 };

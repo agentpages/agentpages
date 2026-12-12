@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { partsFrom } from "../support/slides-view.ts";
+import { wordsOf } from "../support/slides.ts";
+import { partsFrom, partsIn, sectionIn, viewDeck } from "../support/slides-view.ts";
 
 interface Charted {
   said: object;
@@ -8,6 +9,14 @@ interface Charted {
 }
 
 const chart = ({ said, rows, look = "" }: Charted): Promise<string[]> => partsFrom(`<chart style="position:absolute;width:420px;height:200px;font-size:10px;${look}">${JSON.stringify(said)}\n\n${rows}</chart>`);
+
+/** A chart whose rows an agent wrote as they are. */
+const written = async (csv: string, said: object = {}): Promise<string[]> => {
+  const deck = await viewDeck({ html: `<section><chart style="position:absolute;width:420px;height:200px;font-size:10px">${JSON.stringify({ mark: "point", axis: false, labels: true, ...said })}\n\nm,A\nx,1</chart></section>` });
+  await deck.commit(wordsOf("s1", { contents: new Map([[sectionIn(deck).querySelector<HTMLElement>("chart")?.dataset.element ?? "", { csv }]]) }));
+  await deck.pass();
+  return only(partsIn(deck), "text").map((text) => text.replace(/^.*(?:opacity=0.85|font-weight=600|fill=currentColor) ?/u, ""));
+};
 
 /** The parts of a chart with a tag, as what they say without what all of them say. */
 const only = (parts: readonly string[], tag: string): string[] => parts.filter((part) => part.startsWith(`${tag} `)).map((part) => part.slice(tag.length + 1));
@@ -169,6 +178,63 @@ test("[DECK-25] the colours of a chart go round, and may be those of the theme",
 
   expect(await coloursOf({})).toStrictEqual(["#3366cc", "#e07a3f", "#3a9a6b", "#a24fa3", "#c9a227", "#5b6770", "#3366cc"]);
   expect(await coloursOf({ colors: ["#111111", "#222222"] })).toStrictEqual(["#111111", "#222222", "#111111", "#222222", "#111111", "#222222", "#111111"]);
+});
+
+test("[DECK-25] a colour of the theme is the one that the theme says", async () => {
+  const deck = await viewDeck({ html: '<style>:root{--sea:#2e86ab}</style><section><chart>{"mark":"point","colors":["var(--sea)"]}\n\nm,A\nx,1</chart></section>' });
+
+  expect(only(partsIn(deck), "circle").map((circle) => circle.slice(-7))).toStrictEqual(["#2e86ab"]);
+});
+
+test.each([
+  ["#969696", "#ffffff"],
+  ["#979797", "#111111"],
+  ["#8296ff", "#111111"],
+  ["#ff0000", "#ffffff"],
+  ["#00c800", "#ffffff"],
+  ["#0000ff", "#ffffff"],
+])("[DECK-25] a number in a bar of %s is %s", async (colour, ink) => {
+  const texts = only(await chart({ said: { stacked: true, labels: true, axis: false, colors: [colour] }, rows: "m,A\nx,1" }), "text");
+
+  expect(texts.map((text) => /fill=(\S+)/u.exec(text)?.[1])).toStrictEqual(["currentColor", ink, "currentColor"]);
+});
+
+const placeOf = (part: string): string | undefined => /c?x=\S+ c?y=\S+/u.exec(part)?.[0].replaceAll("c", "");
+
+test("[DECK-25] the numbers of lines stand over their points", async () => {
+  const parts = await chart({ said: { mark: "line", labels: true, range: [-4, 4] }, rows: "m,A,B\nx,1,-2" });
+
+  expect(only(parts, "circle").map(placeOf)).toStrictEqual(["x=219 y=89.5", "x=219 y=145"]);
+  expect(only(parts, "text").filter((text) => text.includes("weight=600")).map(placeOf)).toStrictEqual(["x=219 y=84.5", "x=219 y=140"]);
+});
+
+test("[DECK-25] a chart is a picture that is as large as its room, and a screen reader is told its name alone", async () => {
+  const deck = await viewDeck({ html: '<section><chart alt="Sales" style="position:absolute;width:420px;height:200px;font-size:10px">{}\n\nm,A\nx,1</chart></section>' });
+  const drawn = sectionIn(deck).querySelector("chart");
+  const svg = drawn?.querySelector("svg");
+
+  expect(["width", "height", "font-size", "aria-hidden"].map((name) => svg?.getAttribute(name))).toStrictEqual(["420", "200", "10", "true"]);
+  expect([drawn?.getAttribute("role"), drawn?.getAttribute("aria-label")]).toStrictEqual(["img", "Sales"]);
+});
+
+test.each([
+  { csv: "\n m , A \r\n x , 1 \r\n\n", said: {}, shown: ["x", "1"] },
+  { csv: 'm,A\n"a ""b"", c",1\n"d"e,2', said: {}, shown: ['a "b", c', '"d"e', "1", "2"] },
+  { csv: 'm,A\nf"g",1', said: {}, shown: ['f"g"', "1"] },
+  { csv: "m,A\nx,-0.00001\ny,-2\nz,0", said: {}, shown: ["x", "y", "z", "0", "-2", "0"] },
+  { csv: "A,k\n1", said: { x: "k" }, shown: ["", "1"] },
+  { csv: "m,A\nx,1", said: { x: "other", y: ["A"] }, shown: ["", "1"] },
+  { csv: "m,A\nx", said: {}, shown: [] },
+])("[DECK-25] the rows $csv of a chart that says $said show $shown", async ({ csv, said, shown }) => {
+  expect(await written(csv, said)).toStrictEqual(shown);
+});
+
+test("[DECK-25] a chart that nobody wrote rows for says so", async () => {
+  const deck = await viewDeck({ html: "<section><chart>{}\n\nm,A\nx,1</chart></section>" });
+  await deck.commit(wordsOf("s1", { contents: new Map() }));
+  await deck.pass();
+
+  expect(partsIn(deck)).toStrictEqual(["p class=missing This chart has no numbers yet."]);
 });
 
 test.each([

@@ -26,8 +26,8 @@ export interface ChartPlot extends Room {
 
 /** A number as it is read, with what stands before and after it. */
 export const said = (value: number, { unit: [before, after] = ["", ""] }: ElementAttributes): string => {
-  const size = Math.abs(value).toLocaleString("en-US", { maximumFractionDigits: 4 });
-  return `${value < 0 && size !== "0" ? "-" : ""}${before}${size}${after}`;
+  const written = value.toLocaleString("en-US", { maximumFractionDigits: 4, signDisplay: "negative" });
+  return written.startsWith("-") ? `-${before}${written.slice(1)}${after}` : `${before}${written}${after}`;
 };
 
 /** About how wide some words are. */
@@ -42,7 +42,9 @@ const topOf = ({ title, labels }: ElementAttributes, { font, isMany }: { font: n
 /** Lays a chart out. Undefined when it has no numbers to show. */
 export const plotOf = (csv: string, { attributes, theme, room }: { attributes: ElementAttributes; theme: Theme; room: Room }): ChartPlot | undefined => {
   const table = tableOf(csv);
-  const { x = table.header[0], y = table.header.filter((name) => name !== x), stacked = false, range } = attributes;
+  const { x, stacked = false, range } = attributes;
+  const named = x === undefined ? 0 : table.header.indexOf(x);
+  const y = attributes.y ?? table.header.filter((_, column) => column !== named);
   const series = seriesOf(table, { names: y, isStacked: stacked, colourAt: coloursOf(attributes, theme) });
   const ends = series.flatMap(({ bars }) => bars.map(({ to }) => to));
   if (ends.length === 0) return undefined;
@@ -52,7 +54,7 @@ export const plotOf = (csv: string, { attributes, theme, room }: { attributes: E
     ...room,
     attributes,
     series,
-    names: table.rows.map((cells) => cells[table.header.indexOf(x ?? "")] ?? ""),
+    names: table.rows.map((cells) => cells[named] ?? ""),
     scale,
     left,
     top: topOf(attributes, { font: room.font, isMany: y.length > 1 }),

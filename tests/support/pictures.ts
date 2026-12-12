@@ -7,7 +7,7 @@ export const addressed = new Map<string, Blob>();
 export const cuts: number[][] = [];
 
 /** Gives jsdom, which shows no pictures, addresses of files and pictures of 400 by 200 that can be cut. */
-export const showPictures = (): void => {
+export const showPictures = ({ canDraw = true } = {}): void => {
   addressed.clear();
   cuts.length = 0;
   const createObjectURL = (blob: Blob): string => {
@@ -20,7 +20,7 @@ export const showPictures = (): void => {
   vi.spyOn(HTMLImageElement.prototype, "naturalWidth", "get").mockReturnValue(400);
   vi.spyOn(HTMLImageElement.prototype, "naturalHeight", "get").mockReturnValue(200);
   Object.assign(HTMLCanvasElement.prototype, {
-    getContext: (kind: string) => ({ drawImage: (_picture: unknown, ...place: number[]) => { cuts.push([...place, kind.length]); } }),
+    getContext: (kind: string) => (canDraw ? { drawImage: (_picture: unknown, ...place: number[]) => { cuts.push([...place, kind.length]); } } : null),
     toDataURL: () => `data:cut ${String(cuts.length)}`,
   });
 };

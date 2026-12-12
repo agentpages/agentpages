@@ -37,7 +37,7 @@ export class SlideView {
     }, true);
   }
 
-  /** Draws a slide, unless it is drawn already. */
+  /** Draws a slide, unless it is drawn already. `fit` draws the rest of it. */
   draw(source: SlideSource): void {
     if (isSame(this.#last, source)) return;
     this.#last = source;
@@ -48,10 +48,9 @@ export class SlideView {
     if (this.#sheet.textContent !== css) this.#sheet.textContent = css;
     this.#section.replaceWith(section);
     [this.#section, this.#drawn, this.#late] = [section, drawing.drawn, drawing.late];
-    this.#settle();
   }
 
-  /** Makes the slide as large as a box lets it be. */
+  /** Makes the slide as large as a box lets it be, and draws what goes by that. */
   fit({ width, height }: Canvas): void {
     const { element } = this;
     element.style.setProperty("--scale", String(Math.min(width / element.offsetWidth, height / element.offsetHeight)));
@@ -60,7 +59,7 @@ export class SlideView {
 
   /** Draws what goes by the layout of the slide, once it has one. */
   #settle(): void {
-    if (this.#late.length === 0 || this.#section.getBoundingClientRect().width === 0) return;
+    if (this.#section.getBoundingClientRect().width === 0) return;
     const layout = this.#layout();
     for (const draw of this.#late) draw(layout);
   }

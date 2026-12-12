@@ -28,15 +28,15 @@ export const coloursOf = ({ colors }: ElementAttributes, theme: Theme): ((at: nu
 
 /** The columns of numbers of a chart, each on top of the ones before it when they are stacked. */
 export const seriesOf = ({ header, rows }: Table, { names, isStacked, colourAt }: { names: readonly string[]; isStacked: boolean; colourAt: (at: number) => string }): Series[] => {
-  const tops = rows.map(() => 0);
+  const tops = new Map<number, number>();
   return names.map((name, at) => {
     const column = header.indexOf(name);
     const bars = rows.flatMap((cells, row): Bar[] => {
       const written = cells[column];
       const value = Number(written);
-      if (written === undefined || written === "" || !Number.isFinite(value)) return [];
-      const from = isStacked ? (tops[row] ?? 0) : 0;
-      tops[row] = from + value;
+      if (written === "" || !Number.isFinite(value)) return [];
+      const from = isStacked ? (tops.get(row) ?? 0) : 0;
+      tops.set(row, from + value);
       return [{ row, from, to: from + value, value }];
     });
     return { name, colour: colourAt(at), bars };

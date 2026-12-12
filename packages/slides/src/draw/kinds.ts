@@ -42,20 +42,18 @@ const drawLine: Draw = (one, { theme, late }) => {
   return line;
 };
 
-/** What a chart or a drawing holds as text. */
-const sourceOf = (id: string, { contents }: Drawing): string => {
-  const content = contents.get(id) ?? { csv: "" };
-  if ("csv" in content) return content.csv;
-  return "svg" in content ? content.svg : "";
-};
-
-const drawChartOf: Draw = ({ id, attributes }, drawing) => {
+const drawChartOf: Draw = ({ id, attributes }, { contents, late, theme }) => {
   const chart = makeNamed("chart");
-  const csv = sourceOf(id, drawing);
-  drawing.late.push(() => {
-    drawChart(chart, { csv, attributes, theme: drawing.theme });
+  const { csv } = { csv: undefined, ...contents.get(id) };
+  late.push(() => {
+    drawChart(chart, { csv: String(csv), attributes, theme });
   });
   return chart;
+};
+
+const drawDrawing: Draw = ({ id }, { contents }) => {
+  const { svg } = { svg: undefined, ...contents.get(id) };
+  return drawingOf(String(svg));
 };
 
 /** A page in a page: its name, as the view does not open it. */
@@ -74,6 +72,6 @@ export const DRAWS: Readonly<Record<ElementKind, Draw>> = {
   video: drawVideo,
   line: drawLine,
   chart: drawChartOf,
-  drawing: ({ id }, drawing) => drawingOf(sourceOf(id, drawing)),
+  drawing: drawDrawing,
   frame: (one, { theme }) => drawFrame(one, theme),
 };

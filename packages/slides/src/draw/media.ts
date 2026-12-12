@@ -3,7 +3,7 @@ import { make } from "../dom/make.js";
 import type { Crop } from "./crop.js";
 import type { Draw } from "./source.js";
 
-const shareOf = (part = "0%"): number => Number(part.slice(0, -1)) / 100;
+const shareOf = (part: string | undefined): number => (part === undefined ? 0 : Number(part.slice(0, -1)) / 100);
 
 const cropOf = (attributes: ElementAttributes): Crop | undefined => {
   const crop = {

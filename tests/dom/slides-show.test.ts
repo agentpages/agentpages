@@ -42,6 +42,18 @@ test("[DECK-30] past the last slide a show says that it ended", async () => {
   expect(goes(deck, ["Escape"])).toStrictEqual(["4 / 4 browse"]);
 });
 
+test("[DECK-28] [DECK-30] a show goes on when the deck changes, and stays at its end", async () => {
+  const deck = await viewDeck({ html: FOUR });
+  goes(deck, ["f", "ArrowRight"]);
+  await deck.edit({ op: "delete", root: "outline", ids: ["s1"], force: true });
+  const during = placeIn(deck);
+  goes(deck, ["End", "ArrowRight"]);
+  await deck.edit({ op: "delete", root: "outline", ids: ["s3"], force: true });
+
+  expect(during).toBe("1 / 3 show");
+  expect([placeIn(deck), deck.element.querySelector<HTMLElement>(".note")?.hidden]).toStrictEqual(["2 / 2 show", false]);
+});
+
 test.each([
   ["f", "Escape"],
   ["f", "f"],

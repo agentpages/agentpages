@@ -14,7 +14,7 @@ export interface SlideArea {
   height: number;
 }
 
-type Side = "top" | "right" | "bottom" | "left";
+export type Side = "top" | "right" | "bottom" | "left";
 
 const WAYS: Readonly<Record<Side, { dx: number; dy: number }>> = { top: { dx: 0, dy: -1 }, right: { dx: 1, dy: 0 }, bottom: { dx: 0, dy: 1 }, left: { dx: -1, dy: 0 } };
 
@@ -25,13 +25,13 @@ export interface SlideSpot {
 
 export const middleOf = ({ left, top, width, height }: SlideArea): SlideSpot => ({ x: left + width / 2, y: top + height / 2 });
 
-/** The side of a box that looks at a spot. A spot is a box of no size. */
+const SIDES: Side[] = ["top", "bottom", "left", "right"];
+
+/** The side of a box that looks at a spot: the one that is furthest that way, as a share of the box. */
 const sideTo = (box: SlideArea, to: SlideSpot): Side => {
   const { x, y } = middleOf(box);
-  const [across, down] = [to.x - x, to.y - y];
-  const isAcross = Math.abs(across) * Math.max(box.height, 1) > Math.abs(down) * Math.max(box.width, 1);
-  if (isAcross) return across > 0 ? "right" : "left";
-  return down > 0 ? "bottom" : "top";
+  const reach = (side: Side): number => (WAYS[side].dx * (to.x - x)) / Math.max(box.width, 1) + (WAYS[side].dy * (to.y - y)) / Math.max(box.height, 1);
+  return SIDES.reduce((best, side) => (reach(side) > reach(best) ? side : best));
 };
 
 /** The end of a line at the side of a box, or at the side that looks at where the line goes. */
@@ -47,7 +47,7 @@ const DETOUR = 40;
 /** Where a line turns that leaves both ends along one axis, each one way or the other. */
 const turnOf = ([from, to]: [number, number], [way, other]: [number, number]): number => {
   if (way !== other) return (from + to) / 2;
-  return way > 0 ? Math.max(from, to) + DETOUR : Math.min(from, to) - DETOUR;
+  return way * (Math.max(way * from, way * to) + DETOUR);
 };
 
 const elbow = (from: LinePoint, to: LinePoint): string => {

@@ -40,6 +40,16 @@ test("[DECK-28] a slide is not drawn again for a change of another", async () =>
   expect(section.innerHTML).toBe(text);
 });
 
+test("[DECK-28] the look of the theme is not read again for a change of a slide", async () => {
+  const deck = await viewDeck({ html: FOUR });
+  const sheet = sectionIn(deck).previousElementSibling?.firstChild;
+  await deck.commit(saying(deck, "First"));
+  await deck.pass();
+
+  expect(headingOf(deck).textContent).toBe("First");
+  expect(sectionIn(deck).previousElementSibling?.firstChild).toBe(sheet);
+});
+
 test("[DECK-28] a slide that nobody wrote yet is blank, and shows once it is written", async () => {
   const deck = await viewDeck({ html: "<section><h1>One</h1></section>", outline: [{ id: "new", kind: "slide" }] });
   const before = [drawnIn(deck), placeIn(deck)];
@@ -128,6 +138,7 @@ const holding = async (content: object): Promise<string> => {
 const HARMLESS: Record<string, [content: object, drawn: string]> = {
   "a link that runs": [{ words: [{ text: "x", href: "javascript:alert(1)" }] }, "<h1></h1>"],
   "a look that no element may have": [{ words: [{ text: "x", look: { position: "fixed", color: "#ff0000", background: "url(https://a.test/)" } }] }, '<h1><span style="color: rgb(255, 0, 0);">x</span></h1>'],
+  "what only a chart may hold": [{ csv: "a,b" }, "<h1></h1>"],
   "HTML in words": [{ words: [{ text: "<img src=x>" }] }, "<h1>&lt;img src=x&gt;</h1>"],
 };
 

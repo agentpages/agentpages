@@ -20,11 +20,13 @@ test.each(AS_WRITTEN)("[DECK-25] words are drawn as they were written: %s", asyn
 
 const CHANGED: Record<string, [html: string, drawn: string]> = {
   "an empty text is a line high": ["<p></p>", "<p><br></p>"],
+  "a list is of its kind, with the lists in it": ["<ul><li>a<ol><li>b</li></ol></li></ul>", "<ul><li>a<ol><li>b</li></ol></li></ul>"],
   "each mark holds its own words": ["<p><b>x<sup>2</sup></b></p>", "<p><b>x</b><b><sup>2</sup></b></p>"],
   "code has a break for each of its lines": ["<pre>a\n  b</pre>", "<pre>a<br>  b</pre>"],
   "words in a flex row stand as one": ['<h1 style="display:flex">a</h1>', '<h1 style="display: flex;"><span>a</span></h1>'],
   "words in a grid stand as one": ['<h1 style="display:grid">a</h1>', '<h1 style="display: grid;"><span>a</span></h1>'],
   "links that stand side by side are two": ['<p><a href="https://b.test/">b</a><a href="https://c.test/">c</a></p>', '<p><a href="https://b.test/" rel="noopener"><span style="text-decoration: underline;">b</span></a><a href="https://c.test/" rel="noopener"><span style="text-decoration: underline;">c</span></a></p>'],
+  "only links that stand together are one": ['<p><a href="https://a.test/">a</a> <a href="https://b.test/">b</a><a href="https://c.test/">c<i>d</i></a></p>', '<p><a href="https://a.test/" rel="noopener"><span style="text-decoration: underline;">a</span></a> <a href="https://b.test/" rel="noopener"><span style="text-decoration: underline;">b</span></a><a href="https://c.test/" rel="noopener"><span style="text-decoration: underline;">c</span><i style="text-decoration: underline;">d</i></a></p>'],
   "a link over two marks is one": ['<p>see <a href="https://a.test/">the <b>site</b></a></p>', '<p>see <a href="https://a.test/" rel="noopener"><span style="text-decoration: underline;">the </span><b style="text-decoration: underline;">site</b></a></p>'],
   "a link has the line that its look says": ['<p><a href="https://a.test/" style="text-decoration:none">a</a></p>', '<p><a href="https://a.test/" rel="noopener"><span style="text-decoration: none;">a</span></a></p>'],
   "a table has its heads, its cells over several others, and their looks": [

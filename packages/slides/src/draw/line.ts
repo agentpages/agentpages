@@ -1,21 +1,21 @@
 import type { ElementAttributes, LineEnd } from "@agentpages/deck";
 import { makeSvg } from "../dom/make.js";
-import { type SlideArea, facing, type LinePoint, middleOf, pathOf, pointAt, type LineRoute, type SlideSpot } from "./path.js";
+import { type SlideArea, facing, type LinePoint, middleOf, pathOf, pointAt, type LineRoute, type Side, type SlideSpot } from "./path.js";
 import type { Stroke } from "./stroke.js";
 
 /** The box of an element of the slide. Undefined when there is none with the id. */
 export type BoxOf = (id: string) => SlideArea | undefined;
 
-const boxAt = (end: LineEnd, boxOf: BoxOf): SlideArea | undefined => ("x" in end ? { left: end.x, top: end.y, width: 0, height: 0 } : boxOf(end.element));
-
-const sideOf = (end: LineEnd): Parameters<typeof pointAt>[1]["side"] => ("x" in end ? undefined : end.side);
+/** What a line ends at: a box and the side of it, when it says one. A spot is a box of no size. */
+const placeOf = (end: LineEnd, boxOf: BoxOf): { box: SlideArea | undefined; side?: Side | undefined } =>
+  "x" in end ? { box: { left: end.x, top: end.y, width: 0, height: 0 } } : { box: boxOf(end.element), side: end.side };
 
 /** The two ends of a line. Undefined while one of them is at nothing. */
 const endsOf = ({ from, to }: ElementAttributes, boxOf: BoxOf): [LinePoint, LinePoint] | undefined => {
   if (from === undefined || to === undefined) return undefined;
-  const [near, far] = [boxAt(from, boxOf), boxAt(to, boxOf)];
-  if (near === undefined || far === undefined) return undefined;
-  return [pointAt(near, { side: sideOf(from), to: middleOf(far) }), pointAt(far, { side: sideOf(to), to: middleOf(near) })];
+  const [near, far] = [placeOf(from, boxOf), placeOf(to, boxOf)];
+  if (near.box === undefined || far.box === undefined) return undefined;
+  return [pointAt(near.box, { side: near.side, to: middleOf(far.box) }), pointAt(far.box, { side: far.side, to: middleOf(near.box) })];
 };
 
 /** An end moved out by the size of its head, so that the line does not show beside the tip. */
@@ -43,20 +43,18 @@ type Ends = [LinePoint, LinePoint];
 /** The ends as they are drawn: a straight line leaves each of them for the other. */
 const routed = ([from, to]: Ends, route: LineRoute): Ends => (route === "straight" ? [facing(from, to), facing(to, from)] : [from, to]);
 
-/** Says which ends have a head. */
-const HEADS: Readonly<Record<NonNullable<ElementAttributes["head"]>, { start: boolean; end: boolean }>> = {
-  none: { start: false, end: false },
-  start: { start: true, end: false },
-  end: { start: false, end: true },
-  both: { start: true, end: true },
-};
+interface Parts {
+  head: NonNullable<ElementAttributes["head"]>;
+  route: LineRoute;
+  stroke: Stroke;
+}
 
 /** The line, which stops before the tips of its heads, and the heads. */
-const partsOf = ([from, to]: Ends, { attributes: { head = "end", route = "straight" }, stroke }: { attributes: ElementAttributes; stroke: Stroke }): SVGElement[] => {
-  const { start, end } = HEADS[head];
+const partsOf = ([from, to]: Ends, { head, route, stroke }: Parts): SVGElement[] => {
+  const hasHead = (end: "start" | "end"): boolean => head === end || head === "both";
   const size = 10 + stroke.width * 3;
-  const path = pathOf([start ? beforeHead(from, size * 0.9) : from, end ? beforeHead(to, size * 0.9) : to], route);
-  const heads = [...(start ? [from] : []), ...(end ? [to] : [])];
+  const path = pathOf([hasHead("start") ? beforeHead(from, size * 0.9) : from, hasHead("end") ? beforeHead(to, size * 0.9) : to], route);
+  const heads = [...(hasHead("start") ? [from] : []), ...(hasHead("end") ? [to] : [])];
   return [makeSvg("path", { attributes: { d: path, ...stroke.attributes } }), ...heads.map((tip) => headAt(tip, { size, colour: stroke.colour }))];
 };
 
@@ -64,6 +62,7 @@ const partsOf = ([from, to]: Ends, { attributes: { head = "end", route = "straig
 export const lineOf = ({ attributes, stroke, origin, boxOf }: LineLook): SVGElement | undefined => {
   const ends = endsOf(attributes, boxOf);
   if (ends === undefined || stroke === undefined) return undefined;
-  const parts = partsOf(routed(ends, attributes.route ?? "straight"), { attributes, stroke });
+  const { head = "end", route = "straight" } = attributes;
+  const parts = partsOf(routed(ends, route), { head, route, stroke });
   return makeSvg("g", { attributes: { transform: `translate(${String(-origin.x)} ${String(-origin.y)})` }, children: parts });
 };

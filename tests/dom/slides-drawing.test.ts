@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { drawnFrom, sectionIn, viewDeck } from "../support/slides-view.ts";
+import { drawnFrom, sectionIn, stripOf, viewDeck } from "../support/slides-view.ts";
 
 const SIZE = "height: 50px; width: 100px;";
 const NO_BOX = "isolation: isolate; background: none; border-width: medium; border-style: none; border-color: currentcolor;";
@@ -33,6 +33,7 @@ const DRAWN: [title: string, html: string, drawn: string][] = [
     '<svg viewBox="0 0 10 10" aria-label="Dot" style="width:100px"><g id="g"><circle cx="5" cy="5" r="4" fill="#ff0000"/></g><use href="#g"/><text x="1">hi</text></svg>',
     '<svg viewBox="0 0 10 10" style="width: 100px;" role="img" aria-label="Dot"><g id="g"><circle cx="5" cy="5" r="4" fill="#ff0000"></circle></g><use href="#g"></use><text x="1">hi</text></svg>',
   ],
+  ["what follows a line is over it", '<p>a</p><line from="1,1" to="9,9" style="border:none"></line><p>b</p>', '<p>a</p><line style="border-width: medium; border-style: none; border-color: currentcolor;"><svg width="1" height="1"></svg></line><p style="position: relative;">b</p>'],
   ["another page is its name", '<frame page="3f2b8c1e-0d4a-4b7e-9c55-1a2b3c4d5e6f" alt="Live" style="width:100px"></frame>', '<div class="missing" style="width: 100px;"><span>Live</span></div>'],
   ["another page without a name", '<frame page="3f2b8c1e-0d4a-4b7e-9c55-1a2b3c4d5e6f"></frame>', '<div class="missing"><span>Another page</span></div>'],
 ];
@@ -74,4 +75,23 @@ test("[DECK-25] [DECK-22] a slide has the look of the theme, of its styles in th
       ".red{color:#ff0000}",
     ]
   `);
+});
+
+test("[DECK-25] another page has the look that the theme has for it", async () => {
+  const deck = await viewDeck({ html: '<section><frame page="3f2b8c1e-0d4a-4b7e-9c55-1a2b3c4d5e6f"></frame></section>' });
+  await deck.edit({ op: "set", root: "kinds", set: { "frame/opacity": "0.5" } });
+
+  expect(sectionIn(deck).querySelector(".missing")?.getAttribute("style")).toBe("opacity: 0.5;");
+});
+
+test.each([
+  ["<ul><li>x</li></ul><p>words</p>", ": words"],
+  ["<p></p><p>b</p>", ": b"],
+  ["<p>x</p><h3>three</h3>", ": three"],
+  ["<h2>two</h2><h1>one</h1>", ": one"],
+  ["<h3>three</h3><div><h2>two</h2></div>", ": two"],
+  ["<pre> a\n\n  b </pre>", ": a b"],
+  ["<ul><li>x</li></ul>", ""],
+])("[SLIDE-28] the slide %s is called by its heading or its first words", async (html, name) => {
+  expect(stripOf(await viewDeck({ html: `<section>${html}</section>` }))).toStrictEqual([`Slide 1 of 1${name}`]);
 });

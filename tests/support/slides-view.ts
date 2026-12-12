@@ -64,8 +64,8 @@ const placed = (): HTMLElement => {
   return element;
 };
 
-/** Opens a view of a deck and resolves once it shows. `refuses` is what the Store fails at from the start. */
-export const openStored = async (stored: StoredDeck, refuses: readonly string[] = []): Promise<ViewedDeck> => {
+/** Opens a view of a deck and resolves once it shows. `refuses` is what the Store fails at from the start, and `lacks` what its host does not have. */
+export const openStored = async (stored: StoredDeck, { refuses, lacks }: Pick<Viewing, "refuses" | "lacks"> = {}): Promise<ViewedDeck> => {
   forgetListeners();
   const [opIds, waiting, near, far] = [counter(), { count: 0 }, ...portPair()];
   const kept = { refused: new Set(refuses), asked: new Array<string>(), links: new Array<string>(), timers: manualTimers(), element: placed() };
@@ -73,7 +73,8 @@ export const openStored = async (stored: StoredDeck, refuses: readonly string[] 
   const on: Parameters<typeof serve>[0]["on"] = (event) => {
     if (event.kind === "link") kept.links.push(event.url);
   };
-  const capability = { version: PROTOCOL_VERSION, ...CAPABILITY };
+  const { files, ...others } = CAPABILITY;
+  const capability = { version: PROTOCOL_VERSION, ...others, ...(lacks !== "files" && { files }) };
   serve({ url: stored.url, version: 1, capability, access: "read", link: linkTo(stored, { ...kept, waiting }), on, intervalMs: 100 }, { ...ports, port: far, id: counter("host-") });
   await mountSlidesView(kept.element, { ...ports, port: near, clock: { now: () => 0 }, opId: () => uuid(opIds()), report: (error) => { throw error; } });
   await settled(waiting);
@@ -90,13 +91,15 @@ export const openStored = async (stored: StoredDeck, refuses: readonly string[] 
 };
 
 export interface Viewing extends DeckToStore {
-  refuses?: string[];
+  refuses?: string[] | undefined;
+  /** What the host does not have. */
+  lacks?: "files" | undefined;
 }
 
 /** Stores a deck and opens a view of it. */
-export const viewDeck = async ({ refuses, ...deck }: Viewing = {}): Promise<ViewedDeck> => {
+export const viewDeck = async ({ refuses, lacks, ...deck }: Viewing = {}): Promise<ViewedDeck> => {
   layOut();
-  return openStored(await storeDeck(deck), refuses);
+  return openStored(await storeDeck(deck), { refuses, lacks });
 };
 
 const inside = (element: HTMLElement, selector: string): HTMLElement => {
@@ -120,12 +123,18 @@ export const drawnFrom = async (html: string, said: Viewing = {}): Promise<strin
 
 const rounded = (text: string): string => text.replaceAll(/\d+\.\d+/gu, (number) => String(Math.round(Number(number) * 100) / 100));
 
-/** What a chart or a line is drawn of: the tag of each part, its attributes, and what it says. */
-export const partsFrom = async (html: string): Promise<string[]> => {
-  const drawn = sectionIn(await viewDeck({ html: `<section>${html}</section>` }));
+const looseIn = (element: Element): string[] => [...element.childNodes].flatMap((node) => (node instanceof Text ? [node.data] : []));
+
+/** What the charts and lines on the stage are drawn of: the tag of each part, its attributes, and what it says. Then any words that are in no part. */
+export const partsIn = (deck: ViewedDeck): string[] => {
+  const drawn = sectionIn(deck);
   const parts = [...drawn.querySelectorAll(":is(chart, line) svg :is(text, rect, path, line, circle), :is(chart, line) > p")];
-  return parts.map((part) => [part.localName, ...[...part.attributes].map(({ name, value }) => `${name}=${rounded(value)}`), part.textContent].join(" ").trim());
+  const said = parts.map((part) => [part.localName, ...[...part.attributes].map(({ name, value }) => `${name}=${rounded(value)}`), part.textContent].join(" ").trim());
+  return [...said, ...[...drawn.querySelectorAll(":is(chart, line), :is(chart, line) :is(svg, g)")].flatMap(looseIn)];
 };
+
+/** The parts of the charts and lines of a slide, from the HTML that its elements were written in. */
+export const partsFrom = async (html: string): Promise<string[]> => partsIn(await viewDeck({ html: `<section>${html}</section>` }));
 
 /** Four slides with a heading each, and some words more on the second. */
 export const FOUR = "<section><h1>One</h1></section><section><p>small</p><h2>Two <b>b</b></h2></section><section><p>Three\nlines</p></section><section></section>";
