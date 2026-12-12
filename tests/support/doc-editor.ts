@@ -9,6 +9,9 @@ import { type ManualTimers, manualTimers } from "./bridge.ts";
 import { accepted, fakeLive, refusedWith, type Sent } from "./fake-live.ts";
 import { CURSOR, KINDS, type Line, lineOf, write } from "./written.ts";
 
+/** The most bytes of an update that the Store of an editor takes. */
+export const MAX_UPDATE_BYTES = 2000;
+
 const NO_RECT = { top: 0, bottom: 0, left: 0, right: 0 };
 
 Object.assign(globalThis.Selection.prototype, { modify: () => {} });
@@ -43,7 +46,7 @@ export const mounted = (access: Parameters<typeof mountDocEditor>[1]["access"] =
   const openLink = (url: string): void => {
     links.push(url);
   };
-  const editor = mountDocEditor(element, { state, timers, random, access, openLink });
+  const editor = mountDocEditor(element, { state, timers, random, access, openLink, maxUpdateBytes: MAX_UPDATE_BYTES });
   onTestFinished(() => {
     editor.close();
     element.remove();
@@ -85,6 +88,13 @@ export const selectBlock = (editor: Editor, at: number): void => {
 export const reset = ({ follower, stored }: Editor): void => {
   follower().reset(Y.encodeStateAsUpdate(stored));
   follower().current(true);
+};
+
+/** Lets the editor read a document that others made after the one it shows was deleted. */
+export const madeAgain = ({ follower }: Editor, written: string[]): void => {
+  const doc = new Y.Doc();
+  write(textIn(doc), written);
+  follower().reset(Y.encodeStateAsUpdate(doc));
 };
 
 /** What others do to the document, as the editor hears of it. */

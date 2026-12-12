@@ -1,18 +1,29 @@
-import { TEXT } from "@agentpages/prose";
 import * as Y from "yjs";
 
 /** The origin of every change that came from the Store. */
 export const STORE: unique symbol = Symbol("store");
 
-/** The person's copy of a document, and what of it the Store does not have. */
-export interface BodyCopy {
-  body: Y.Text;
-  unsent: Uint8Array[];
+const copyOf = (updates: readonly Uint8Array[]): Y.Doc => {
+  const doc = new Y.Doc();
+  for (const update of updates) Y.applyUpdate(doc, update, STORE);
+  return doc;
+};
+
+const holds = (doc: Y.Doc, other: Y.Doc): boolean =>
+  [...Y.decodeStateVector(Y.encodeStateVector(other))].every(([client, clock]) => Y.getState(doc.store, client) >= clock);
+
+/** What a person has once the document was read: what they had, the document as the Store has it, and what the Store does not have of them. */
+export interface Resync {
+  had: Y.Doc | null;
+  stored: Uint8Array | null;
+  unsent: readonly Uint8Array[];
 }
 
-/** A new copy of the document as the Store has it, with what the Store does not have of the last copy. */
-export const copyOf = (state: Uint8Array | null, unsent: Uint8Array[]): BodyCopy => {
-  const doc = new Y.Doc();
-  for (const update of [...(state === null ? [] : [state]), ...unsent]) Y.applyUpdate(doc, update, STORE);
-  return { body: doc.getText(TEXT), unsent };
+/** The person's copy brought up to the Store's, or a new one when theirs holds what the Store has no longer, as after a delete. */
+export const readInto = ({ had, stored, unsent }: Resync): Y.Doc => {
+  const known = stored === null ? [] : [stored];
+  const made = copyOf([...known, ...unsent]);
+  if (had === null || !holds(made, had)) return made;
+  for (const update of known) Y.applyUpdate(had, update, STORE);
+  return had;
 };

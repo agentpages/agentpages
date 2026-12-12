@@ -204,7 +204,7 @@ A type can declare a collection live, under a model (section 6). The rules below
 - A `restore` makes the document what `revision` left it, as a new revision. It brings a deleted document back. A delete and a restore are edits of the one state. What neither had seen stays. `[LIVE-9]`
 - Every revision is kept for as long as the page: after its commit is no longer kept, and after its document is deleted. `history` returns them newest first. `deleted` says that the revision deleted the document. `[LIVE-10]`
 - `get` with a `revision` returns the document as that revision left it. A `revision` that is not in the history, or that deleted the document, returns `NotFound` from `get` and from `restore`, which decides it where it decides an `InvalidParams` of section 2.1 that depends on what the Store holds. A document that is not live has no history. `[LIVE-11]`
-- An `update` of more than `maxUpdateBytes` bytes returns `LimitExceeded`. `[LIVE-12]`
+- An `update` of more than `maxUpdateBytes` bytes returns `LimitExceeded`. A view that has more to save saves it in several updates, oldest first. `[LIVE-12]`
 - A commit that would leave a state of more than `maxLiveBytes` bytes returns `LimitExceeded`. A Store may take the bytes it keeps of a document since its last state for the size of the state. It measures the state before it refuses. `[LIVE-13]`
 - A view that follows a live document lists its collection and then gets the document, and starts from the `seq` of that list (REL-14). It ignores every `Change` up to the revision it got and merges the `update` of each later one. `[LIVE-14]`
 
@@ -690,7 +690,7 @@ These rules bind a view. An agent's tool descriptions tell it to repeat a failed
 
 - A view that lists documents and then follows commits starts from the smallest `seq` any of its `list` responses returned. `[REL-14]`
 - A view that follows commits calls `commits` at least once every `syncIntervalMs`, and after any interruption before it shows state as current. `[REL-15]`
-- On `ResyncRequired`, a view discards its copy and lists again. `[REL-16]`
+- On `ResyncRequired`, a view discards its copy and lists again. Its copy of a live document becomes the state it then gets, with the updates it has not saved. `[REL-16]`
 - A host passes a new page version or a deleted page to its open views by reloading or closing them. A view never carries a `seq` from one page to another. `[REL-17]`
 
 ### 7.5 Unsent commits

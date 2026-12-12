@@ -7,6 +7,8 @@ export interface DocPorts {
   state: State;
   /** What the person may do to the page. */
   access: ViewerAccess;
+  /** The most bytes of an update that the Store takes. */
+  maxUpdateBytes: number;
   timers: Timers;
 }
 
@@ -24,7 +26,7 @@ export interface DocStatus {
 export interface DocSession {
   /**
    * Calls `listen` now and on every change of the status or of the document. `body` is the text that holds the blocks,
-   * and is null until the document was read. After a resync it is another one.
+   * and is null until the document was read. It is another one after a resync to a document that was deleted.
    */
   watch(listen: (body: Y.Text | null, status: DocStatus) => void): Cancel;
   /** Keeps what others write waiting until it is cancelled, while the person composes a character. */

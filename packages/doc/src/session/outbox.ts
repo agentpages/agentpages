@@ -5,80 +5,84 @@ import * as Y from "yjs";
 /** How long typing is gathered before it is saved. */
 const SAVE_MS = 250;
 
-export interface OutboxPorts {
+interface OutboxPorts {
   merge: LiveHandle["merge"];
   timers: Timers;
-  /** Is told of every save that ended, and of the update it sent. After one that failed nothing is sent until `resume`. */
-  ended: (outcome: CallResult<Commit>, update: Uint8Array) => void;
+  /** The most bytes of one save. An update that is larger by itself is sent by itself. */
+  maxUpdateBytes: number;
+  /** Is told of every save that ended, and of the oldest update in it. After one that failed nothing is sent until `resume`. */
+  ended: (outcome: CallResult<Commit>, oldest: Uint8Array | undefined) => void;
 }
 
 /** The updates a person makes, on their way to the Store. */
 export interface Outbox {
   add: (update: Uint8Array) => void;
   /** Every update that the Store is not known to have, oldest first. */
-  unsent: () => Uint8Array[];
+  unsent: () => readonly Uint8Array[];
   send: () => void;
-  /** Sends again, starting with these updates in place of the unsent ones. */
-  resume: (updates: Uint8Array[]) => void;
+  /** Sends again what failed. */
+  resume: () => void;
   close: () => void;
 }
 
 interface Line extends OutboxPorts {
-  waiting: Uint8Array[];
-  /** What is on its way. */
-  sent: Uint8Array | undefined;
-  stopped: boolean;
+  unsent: Uint8Array[];
+  way: "idle" | "gathering" | "sending" | "failed" | "closed";
   cancel: Cancel;
 }
 
-const NOTHING: Cancel = () => {};
-
-const isOnItsWay = ({ sent }: Line, update: Uint8Array): boolean => sent === update;
-
-const send = async (line: Line): Promise<void> => {
-  if (line.stopped || line.sent !== undefined || line.waiting.length === 0) return;
-  line.cancel();
-  const update = Y.mergeUpdates(line.waiting);
-  Object.assign(line, { waiting: [], sent: update, cancel: NOTHING });
-  const outcome = await line.merge(update);
-  if (!isOnItsWay(line, update)) return;
-  line.sent = undefined;
-  line.stopped = !outcome.ok;
-  if (!outcome.ok) line.waiting.unshift(update);
-  if (line.waiting.length > 0) gather(line);
-  line.ended(outcome, update);
+/** The oldest updates that fit in one save, and at least one. */
+const nextOf = ({ unsent, maxUpdateBytes }: Line): Uint8Array[] => {
+  let bytes = 0;
+  const end = unsent.findIndex(({ length }, at) => {
+    bytes += length;
+    return at > 0 && bytes > maxUpdateBytes;
+  });
+  return end < 0 ? [...unsent] : unsent.slice(0, end);
 };
 
-/** Sends what waits, a while after the first of it. */
+const isClosed = ({ way }: Line): boolean => way === "closed";
+
+const send = async (line: Line): Promise<void> => {
+  line.cancel();
+  line.way = "sending";
+  const next = nextOf(line);
+  const outcome = await line.merge(Y.mergeUpdates(next));
+  if (isClosed(line)) return;
+  line.way = outcome.ok ? "idle" : "failed";
+  if (outcome.ok) {
+    line.unsent.splice(0, next.length);
+    if (line.unsent.length > 0) gather(line);
+  }
+  line.ended(outcome, next[0]);
+};
+
+/** Sends what is there a while from now. */
 const gather = (line: Line): void => {
-  if (line.cancel !== NOTHING || line.sent !== undefined || line.stopped) return;
+  line.way = "gathering";
   line.cancel = line.timers.after(SAVE_MS, () => {
-    line.cancel = NOTHING;
     void send(line);
   });
 };
 
-/** Sends one update at a time. What is made meanwhile is merged into the next one. */
+/** Sends one update at a time, oldest first. What is made meanwhile is merged into the next ones. */
 export const createOutbox = (ports: OutboxPorts): Outbox => {
-  const line: Line = { ...ports, waiting: [], sent: undefined, stopped: false, cancel: NOTHING };
-  const close = (): void => {
-    line.cancel();
-    Object.assign(line, { cancel: NOTHING, stopped: true });
-  };
+  const line: Line = { ...ports, unsent: [], way: "idle", cancel: () => {} };
   return {
     add: (update) => {
-      line.waiting.push(update);
-      gather(line);
+      line.unsent.push(update);
+      if (line.way === "idle") gather(line);
     },
-    unsent: () => [...(line.sent === undefined ? [] : [line.sent]), ...line.waiting],
+    unsent: () => line.unsent,
     send: () => {
-      void send(line);
+      if (line.way === "gathering") void send(line);
     },
-    resume: (updates) => {
-      close();
-      Object.assign(line, { waiting: updates, sent: undefined, stopped: false });
-      if (updates.length > 0) gather(line);
+    resume: () => {
+      if (line.way === "failed") gather(line);
     },
-    close,
+    close: () => {
+      line.cancel();
+      line.way = "closed";
+    },
   };
 };

@@ -1,8 +1,8 @@
 import type { LiveHandle, CallResult } from "@agentpages/client";
-import { BODY, MAIN } from "@agentpages/prose";
+import { BODY, MAIN, TEXT } from "@agentpages/prose";
 import type { Cancel, Commit } from "@agentpages/protocol";
 import * as Y from "yjs";
-import { copyOf, STORE } from "./copy.js";
+import { readInto, STORE } from "./copy.js";
 import { createGate, type ActGate } from "./gate.js";
 import { createOutbox, type Outbox } from "./outbox.js";
 import type { DocPorts, DocSession, DocStatus } from "./types.js";
@@ -11,22 +11,25 @@ type Listen = Parameters<DocSession["watch"]>[0];
 
 interface Run {
   live: LiveHandle;
+  /** The person's copy of the document. Null until it was read. */
+  doc: Y.Doc | null;
   outbox: Outbox;
   gate: ActGate;
   listeners: Set<Listen>;
   status: DocStatus;
-  body: Y.Text | null;
-  /** The update of the last save, if it failed. */
-  failed: Uint8Array | null;
+  /** The oldest update of the last save that did not fit the document, until one fits. */
+  misfit: Uint8Array | undefined;
   /** Whether the listeners are about to be told. */
   telling: boolean;
   stop: Cancel;
 }
 
+const bodyOf = ({ doc }: Run): Y.Text | null => doc?.getText(TEXT) ?? null;
+
 const tell = (run: Run): void => {
   run.status.saved = run.outbox.unsent().length === 0;
   run.listeners.forEach((listen) => {
-    listen(run.body, { ...run.status });
+    listen(bodyOf(run), { ...run.status });
   });
 };
 
@@ -40,16 +43,24 @@ const tellSoon = (run: Run): void => {
   });
 };
 
-/** Shows the document as the Store has it, with what the person has that the Store does not. */
-const open = (run: Run, stored: Uint8Array | null): void => {
-  const { body, unsent } = copyOf(stored, run.outbox.unsent());
-  run.body = body;
-  if (!run.status.readOnly) run.outbox.resume(unsent);
-  body.doc?.on("update", (update: Uint8Array, origin: unknown) => {
-    if (origin === STORE || run.body !== body || run.status.readOnly) return;
+const listenTo = (run: Run, doc: Y.Doc): void => {
+  doc.on("update", (update: Uint8Array, origin: unknown) => {
+    if (origin === STORE || run.status.readOnly) return;
     run.outbox.add(update);
     tellSoon(run);
   });
+};
+
+/** Shows the document as the Store has it, with what the person has that the Store does not. */
+const read = (run: Run, stored: Uint8Array | null): void => {
+  const had = run.doc;
+  const doc = readInto({ had, stored, unsent: run.outbox.unsent() });
+  if (doc !== had) {
+    had?.destroy();
+    listenTo(run, doc);
+    run.doc = doc;
+  }
+  if (!run.status.readOnly) run.outbox.resume();
   tell(run);
 };
 
@@ -58,12 +69,12 @@ const follow = (run: Run): void => {
   run.stop = run.live.follow({
     reset: (stored) => {
       run.gate.pass(() => {
-        if (!run.status.readOnly || run.body === null) open(run, stored);
+        read(run, stored);
       });
     },
     merge: (update) => {
       run.gate.pass(() => {
-        if (run.body?.doc) Y.applyUpdate(run.body.doc, update, STORE);
+        if (run.doc !== null) Y.applyUpdate(run.doc, update, STORE);
       });
     },
     current: (current) => {
@@ -73,39 +84,42 @@ const follow = (run: Run): void => {
   });
 };
 
-/** Whether a save that failed may fit the document as it is now: its outcome is unknown, or it fitted an older one. */
-const isMisfit = (outcome: CallResult<Commit>): boolean => {
-  if (outcome.ok) return false;
-  const { fault } = outcome;
-  return fault.kind === "failure" ? fault.failure.error === "InvalidParams" : fault.kind !== "closed";
+type Failed = Extract<CallResult<Commit>, { ok: false }>;
+
+const isMisfit = ({ fault }: Failed): boolean => fault.kind === "failure" && fault.failure.error === "InvalidParams";
+
+/** Whether nobody knows what became of a save. */
+const isUnknown = ({ fault }: Failed): boolean => fault.kind !== "failure" && fault.kind !== "closed";
+
+/**
+ * A save that fails is tried again on the document as it is now, if it did not fit an older one or its outcome is
+ * unknown. What does not fit twice never fits.
+ */
+const failed = (run: Run, [outcome, oldest]: [Failed, Uint8Array | undefined]): void => {
+  const isTried = isMisfit(outcome) && run.misfit === oldest;
+  run.misfit = isMisfit(outcome) ? oldest : run.misfit;
+  run.status.readOnly = isTried || !(isMisfit(outcome) || isUnknown(outcome));
+  if (!run.status.readOnly) follow(run);
 };
 
-const isSame = (one: Uint8Array | null, other: Uint8Array): boolean => one !== null && one.length === other.length && one.every((byte, at) => byte === other[at]);
-
-/** A save that fails is tried again on the document as it is now, once: the same update that fails again never fits. */
-const ended = (run: Run, [outcome, update]: [CallResult<Commit>, Uint8Array]): void => {
-  run.status.readOnly ||= !outcome.ok && (isSame(run.failed, update) || !isMisfit(outcome));
-  run.failed = outcome.ok ? null : update;
-  if (!outcome.ok && !run.status.readOnly) follow(run);
-  tell(run);
-};
-
-const begin = ({ state, timers, access }: DocPorts): Run => {
+const begin = ({ state, timers, access, maxUpdateBytes }: DocPorts): Run => {
   const live = state.live({ collection: BODY, id: MAIN });
   const run: Run = {
     live,
+    doc: null,
     outbox: createOutbox({
-      timers,
       merge: (update) => live.merge(update),
-      ended: (outcome, update) => {
-        ended(run, [outcome, update]);
+      timers,
+      maxUpdateBytes,
+      ended: (outcome, oldest) => {
+        if (!outcome.ok) failed(run, [outcome, oldest]);
+        tell(run);
       },
     }),
     gate: createGate(),
     listeners: new Set(),
     status: { saved: true, current: false, readOnly: access === "read" },
-    body: null,
-    failed: null,
+    misfit: undefined,
     telling: false,
     stop: () => {},
   };
@@ -119,7 +133,7 @@ export const createDocSession = (ports: DocPorts): DocSession => {
   return {
     watch: (listen) => {
       run.listeners.add(listen);
-      listen(run.body, { ...run.status });
+      listen(bodyOf(run), { ...run.status });
       return () => {
         run.listeners.delete(listen);
       };

@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import * as Y from "yjs";
-import { attrsOf, box, editing, type Editor, idsIn, mounted, others, page, press, refused, reset, savedIn, selectBlock, told, type } from "../support/doc-editor.ts";
+import { attrsOf, box, editing, type Editor, idsIn, madeAgain, mounted, others, page, press, refused, reset, savedIn, selectBlock, told, type } from "../support/doc-editor.ts";
 import { textAt, textIn } from "../support/body.ts";
 import { write } from "../support/written.ts";
 
@@ -118,12 +118,21 @@ test("a document that holds such a block when it is opened is not shown, and not
   expect([page(editor), told(editor)]).toStrictEqual([["|"], "This page is newer than its editor. Reload to write."]);
 });
 
-test("a page that is read again leaves the cursor where it was, or at the start when a block was selected", () => {
+test("a page that is read again leaves the cursor, or the block that is selected, as it was", () => {
   const [typed, picked] = [editing(["a", "b|c", "d"]), editing(["a", "---", "b"])];
   selectBlock(picked, 1);
   for (const editor of [typed, picked]) reset(editor);
 
-  expect([page(typed), page(picked)]).toStrictEqual([["a", "b|c", "d"], ["|a", "---", "b"]]);
+  expect([page(typed), picked.view.state.selection.toJSON()]).toStrictEqual([["a", "b|c", "d"], { type: "node", anchor: 3 }]);
+});
+
+test("a page that was deleted and made again leaves the cursor where it was, or at the start when a block was selected", () => {
+  const [typed, picked] = [editing(["a", "b|c", "d"]), editing(["a", "---", "b"])];
+  selectBlock(picked, 1);
+  madeAgain(typed, ["a", "bc", "e"]);
+  madeAgain(picked, ["a", "---", "c"]);
+
+  expect([page(typed), page(picked)]).toStrictEqual([["a", "b|c", "e"], ["|a", "---", "c"]]);
 });
 
 test("the box of a task says what it is, and is no text", () => {

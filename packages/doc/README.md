@@ -15,21 +15,21 @@ const { typeId, title, description, instructions, collections, exports, content 
 ## The session
 
 ```ts
-const session = createDocSession({ state, timers, access: capability.access });
+const session = createDocSession({ state, timers, access: capability.access, maxUpdateBytes });
 const stop = session.watch((body, status) => show(body, status));
 ```
 
-`createDocSession` keeps a [Yjs](https://yjs.dev) document equal to the Store's, and saves every change made in it. It has no DOM. `body` is the text that holds the blocks; it is null until the document was read, and another one after each time it was read again.
+`createDocSession` keeps a [Yjs](https://yjs.dev) document equal to the Store's, and saves every change made in it. It has no DOM. `body` is the text that holds the blocks; it is null until the document was read, and another one once the document was deleted and read again.
 
-- **Saving.** Changes are gathered for 250 ms and saved one update at a time: what is made meanwhile is merged into the next. `flush()` saves at once.
-- **Reading again.** After a resync, or a save that does not fit, the copy is made anew from what the Store has and what it does not have yet. A delete is an edit like any other: what the person typed and the Store did not have yet stays.
-- **Read only.** With the `access` `"read"` from the start. After `Forbidden`, `NotFound` or `LimitExceeded`, once the view is torn down, or when the same update fails twice, nothing more is saved, the person's text stays on the screen, and what the Store has is no longer shown in its place.
+- **Saving.** Changes are gathered for 250 ms and saved one update at a time: what is made meanwhile is merged into the next, up to `maxUpdateBytes` in each. One change that is larger by itself is refused. `flush()` saves at once.
+- **Reading again.** After a resync, or a save that does not fit or whose outcome is unknown, what the Store has goes into the copy, so undo still works. The copy is made anew, with what the Store does not have yet, when the Store no longer has the rest of it. A delete is an edit like any other: what the person typed and the Store did not have yet stays.
+- **Read only.** With the `access` `"read"` from the start. After `Forbidden`, `NotFound` or `LimitExceeded`, once the view is torn down, or when the same update does not fit twice, nothing more is saved, and the person's text stays on the screen.
 - **Holding.** Between `hold()` and the cancel it returns, what others write waits.
 
 ## The editor
 
 ```ts
-const editor = mountDocEditor(element, { state, timers, random, access, openLink });
+const editor = mountDocEditor(element, { state, timers, random, access, maxUpdateBytes, openLink });
 ```
 
 `mountDocEditor` makes a session and fills an element with a [ProseMirror](https://prosemirror.net) editor of it and a status line. `mountDocView` does so once the [client](../client/README.md) is connected. The build puts that, with [view.css](browser/view.css), into the one file `@agentpages/doc/view.html`, the `html` of `docType`. It loads nothing and runs under the default policy of MCP Apps.

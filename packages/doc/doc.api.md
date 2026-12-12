@@ -25,6 +25,7 @@ export interface DocEditor extends Pick<DocSession, "close" | "flush"> {
 // @public
 export interface DocPorts {
     access: ViewerAccess;
+    maxUpdateBytes: number;
     // (undocumented)
     state: State;
     // (undocumented)

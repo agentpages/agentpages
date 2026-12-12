@@ -20,11 +20,11 @@ export interface DocEditor extends Pick<DocSession, "close" | "flush"> {
 }
 
 /** Fills an element with the editor of a page's document, and with what there is to say about it. */
-export const mountDocEditor = (element: Element, { random, state, timers, access, openLink }: EditorPorts): DocEditor => {
-  const session = createDocSession({ state, timers, access });
+export const mountDocEditor = (element: Element, { random, openLink, ...ports }: EditorPorts): DocEditor => {
+  const session = createDocSession(ports);
   const view = new EditorView(element, { ...propsOf(openLink), state: blank() });
-  const line = createStatusLine(addFrame(element), timers);
-  holdWhileComposing(view.dom, { session, timers });
+  const line = createStatusLine(addFrame(element), ports.timers);
+  holdWhileComposing(view.dom, { session, timers: ports.timers });
   watchLeaving(session);
   session.watch(createShow({ view, line, random }));
   return {

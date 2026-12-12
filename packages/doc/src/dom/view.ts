@@ -11,10 +11,11 @@ const sayItFailed = (element: Element): void => {
 /** The view of the type `doc`: connects to the host and fills an element with the editor, or says that it cannot. */
 export const mountDocView = async (element: Element, ports: ClientPorts): Promise<void> => {
   const client = await connect(ports).catch(() => null);
-  if (client?.state === undefined) {
+  const limits = client?.capability.state;
+  if (client?.state === undefined || limits === undefined) {
     sayItFailed(element);
     return;
   }
   const { state, capability, openLink } = client;
-  mountDocEditor(element, { ...ports, state, access: capability.access, openLink: (url) => void openLink?.(url) });
+  mountDocEditor(element, { ...ports, state, access: capability.access, maxUpdateBytes: limits.maxUpdateBytes, openLink: (url) => void openLink?.(url) });
 };

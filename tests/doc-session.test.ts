@@ -109,7 +109,7 @@ test("[REL-16] a page that is read again has what others wrote, and keeps what w
   textOf(ann, 1).insert(0, "late ");
   await doc.rest();
 
-  expect([same, read(ann), read(ben)]).toStrictEqual([false, ["AoneB", "late two"], ["AoneB", "late two"]]);
+  expect([same, read(ann), read(ben)]).toStrictEqual([true, ["AoneB", "late two"], ["AoneB", "late two"]]);
 });
 
 test("[LIVE-9] a page whose document was deleted keeps the letters the person typed, and those alone", async () => {
