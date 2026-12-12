@@ -1,6 +1,7 @@
-import { runsIn } from "@agentpages/prose";
+import { blocksIn, proseModel, runsIn, TEXT, Unreadable } from "@agentpages/prose";
 import { expect, test } from "vitest";
-import { blocksOf, doneBy, editedIn, idsOf, type Kept, kept, markerOf, mergedInto, noticesOf, writtenAs } from "./support/prose-live.ts";
+import * as Y from "yjs";
+import { blocksOf, docFrom, doneBy, editedIn, idsOf, type Kept, kept, markerOf, mergedInto, noticesOf, removeBlock, writtenAs } from "./support/prose-live.ts";
 
 /** The id that a document of a session gives to a block that came without one. */
 const idGiven = (document: Kept): string | undefined => {
@@ -14,6 +15,54 @@ test("[PROSE-14] the ids that a document gives are others in another document, a
 
   expect(new Set(ids).size).toBe(3);
   expect(ids).not.toContain(null);
+});
+
+test("[PROSE-13] letters typed right before a divider are a paragraph before it", () => {
+  const document = writtenAs("---\n\nend");
+  const notices = noticesOf(document, doneBy(document, (text) => { text.insert(0, "new"); }));
+
+  expect(blocksOf(document)).toStrictEqual(["new", "---", "end"]);
+  expect(notices.flat()).toStrictEqual([expect.stringContaining("given a paragraph")]);
+  expect(runsIn(docFrom(proseModel.state(document)).getText(TEXT))[0]?.marker?.get("id")).toStrictEqual(expect.stringMatching(/^[a-z][a-z2-9]{4}$/u));
+});
+
+test("[PROSE-13] letters typed where a block before a divider was removed are a paragraph of their own", () => {
+  const document = writtenAs("one\n\n---");
+  mergedInto(document, doneBy(document, (text) => { removeBlock(text, 0); }));
+  mergedInto(document, doneBy(document, (text) => { text.insert(0, "new"); }));
+
+  expect(blocksOf(document)).toStrictEqual(["new", "---"]);
+});
+
+test("[PROSE-13] the letters of a block before a divider whose marker alone is removed keep a paragraph", () => {
+  const document = writtenAs("one\n\n---");
+  const notices = noticesOf(document, doneBy(document, (text) => { text.delete(3, 1); }));
+
+  expect(blocksOf(document)).toStrictEqual(["one", "---"]);
+  expect(notices.flat()).toStrictEqual([expect.stringContaining("given a paragraph")]);
+});
+
+test("[PROSE-13] letters before a divider that nothing ends are read on their own, and the divider after them", () => {
+  const text = docFrom(proseModel.state(writtenAs("---\n\nend"))).getText(TEXT);
+  text.insert(0, "new");
+
+  expect(runsIn(text).map(({ marker, start }) => [marker?.get("type"), start])).toStrictEqual([[undefined, 0], ["divider", 3], ["textblock", 4]]);
+});
+
+test("[PROSE-12] a text that holds what is neither a letter nor a block cannot be read", () => {
+  const text = new Y.Doc().getText(TEXT);
+  text.insertEmbed(0, { image: "x" });
+
+  expect(() => blocksIn(text)).toThrow(new Unreadable("A document has no object in a text."));
+});
+
+test("[PROSE-15] an agent that makes a block another kind leaves its depth to the person who changes that meanwhile", () => {
+  const document = writtenAs("- one\n- two");
+  const update = doneBy(document, (text) => { runsIn(text)[1]?.marker?.set("depth", 1); });
+  editedIn(document, { op: "replace", target: { find: "two" }, content: { markdown: "1. two" } });
+  mergedInto(document, update);
+
+  expect(blocksOf(document)).toStrictEqual(["- one", "  1. two"]);
 });
 
 test("[PROSE-14] an empty id is none, and the blocks after it are edited where they are", () => {
@@ -35,4 +84,14 @@ test("[PROSE-13] letters of several styles that no block ends are named as one l
 
   expect(notices.flat().join(" ")).toContain("some bold words");
   expect(blocksOf(document)).toStrictEqual(["some bold words"]);
+});
+
+test("[PROSE-14] of blocks that a person gives one id, the first keeps it", () => {
+  const document = writtenAs("one\n\ntwo\n\nthree");
+  const [first, , third] = idsOf(document);
+  const change = mergedInto(document, doneBy(document, (text) => { runsIn(text)[1]?.marker?.set("id", first); }));
+
+  expect(idsOf(document)).toStrictEqual([first, expect.stringMatching(/^[a-z][a-z2-9]{4}$/u), third]);
+  expect(new Set(idsOf(document)).size).toBe(3);
+  expect(change?.notices).toStrictEqual(["Blocks without an id of their own got one: 1."]);
 });

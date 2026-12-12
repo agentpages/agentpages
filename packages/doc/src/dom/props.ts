@@ -28,7 +28,8 @@ export const propsOf = (openLink: (url: string) => void): EditorProps => {
     handleDOMEvents: {
       mousedown: links.mousedown,
       click: (view, event) => {
-        if (!clickBox(view, event)) links.click(view, event);
+        clickBox(view, event);
+        links.click(view, event);
       },
     },
     handleKeyDown: ({ dom }, { key }) => {

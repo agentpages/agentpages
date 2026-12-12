@@ -55,8 +55,7 @@ interface Goal {
   place: Place | undefined;
 }
 
-const isAt = (places: Places, [item, { named, place }]: [Y.Item | null, Goal]): boolean =>
-  item === named || item === null || (place !== undefined && places.get(item)?.row === place.row);
+const isAt = (places: Places, [item, { named, place }]: [Y.Item, Goal]): boolean => item === named || (place !== undefined && places.get(item)?.row === place.row);
 
 /** Whether a walk from an item comes where it goes, past nothing that the maker of the item had. */
 const arrives = ([doc, places]: [Y.Doc, Places], { item, side, goal }: { item: Y.Item; side: Side; goal: Goal }): boolean => {

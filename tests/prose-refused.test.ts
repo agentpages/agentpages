@@ -29,6 +29,22 @@ test.each<[string, (text: Y.Text) => void]>([
   expect(refusalOf(proseModel.merge(document, doneBy(document, act)))).toStrictEqual({ error: "InvalidParams", message: `The update is not one of a document: A document has ${what}.` });
 });
 
+test.each<[string, (text: Y.Text, yjs: Y.Doc) => void]>([
+  ["a list among letters", (text) => { text.insertEmbed(1, new Y.Array()); }],
+  ["a text among letters", (text) => { text.insertEmbed(1, new Y.Text("x")); }],
+  ["an XML element among letters", (text) => { text.insertEmbed(1, new Y.XmlElement("p")); }],
+  ["an object among letters", (text) => { text.insertEmbed(1, { image: "x" }); }],
+  ["an attribute of the text that is a map", (text) => { text.setAttribute("color", new Y.Map()); }],
+  ["a map in a marker", (text) => { runsIn(text)[0]?.marker?.set("kind", new Y.Map([["a", 1]])); }],
+  ["bytes in a marker", (text) => { runsIn(text)[0]?.marker?.set("kind", new Uint8Array([1])); }],
+  ["a map among what is written again", (_, yjs) => { yjs.getMap("again").set("1.2", new Y.Map()); }],
+])("[PROSE-12] a merge that puts something where a document has no place for it is refused: %s", (_what, act) => {
+  const document = writtenAs("one\n\ntwo");
+
+  expect(refusalOf(proseModel.merge(document, doneBy(document, act)))).toStrictEqual(REFUSED);
+  expect(blocksOf(document)).toStrictEqual(["one", "two"]);
+});
+
 test("[PROSE-12] a merge that deletes the `type` of a marker is refused, and one that deletes it with its marker is not", () => {
   const document = writtenAs("one\n\ntwo");
   const [bare, gone] = [

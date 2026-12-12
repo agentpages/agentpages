@@ -111,3 +111,17 @@ test("[DOC-56] putting what differs in place of what did makes one document the 
     }),
   );
 });
+
+test("[LIVE-12] a step is one change when the Store takes it as one, and else as many as it needs", () => {
+  const paste = new Transform(docIn(textOf(["ab"]))).replaceWith(2, 2, schema.text("x".repeat(10_000)));
+  const changesOf = (most: number): number => {
+    const text = textOf(["ab"]);
+    const changed = vi.fn<() => void>();
+    text.observe(changed);
+    written(text, [paste, most]);
+    expect(docIn(text).textContent).toBe(paste.doc.textContent);
+    return changed.mock.calls.length;
+  };
+
+  expect([changesOf(1_000_000), changesOf(15_000)]).toStrictEqual([1, 3]);
+});

@@ -84,10 +84,7 @@ export const inserted = (text: Y.Text, [at, tokens]: [number, readonly Token[]])
   });
 };
 
-export const deleted = (text: Y.Text, [at, tokens]: [number, readonly Token[]]): TextWrite[] => {
-  const length = sizeIn(tokens);
-  return length === 0 ? [] : [{ bytes: BARE, act: () => { text.delete(at, length); } }];
-};
+export const deleted = (text: Y.Text, [at, tokens]: [number, readonly Token[]]): TextWrite[] => [{ bytes: BARE, act: () => { text.delete(at, sizeIn(tokens)); } }];
 
 /** A place that stays, as it is and as it is to be. */
 type Pair = [was: Token, now: Token];

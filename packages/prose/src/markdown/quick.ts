@@ -47,7 +47,6 @@ const leadOf = (block: Node): string | undefined => {
  * millisecond a block, which a document of thousands of blocks reads as seconds. Undefined where it takes more than words.
  */
 export const quickly = (block: Node): string | undefined => {
-  const lead = block.type === schema.nodes.textblock ? leadOf(block) : undefined;
-  const words = lead === undefined ? undefined : wordsOf(block);
+  const [lead, words] = [leadOf(block), wordsOf(block)];
   return lead === undefined || words === undefined ? undefined : lead + words;
 };

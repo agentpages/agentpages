@@ -39,6 +39,13 @@ test("[LIVE-3] a document that stays in use is folded once, whatever is done to 
   ).toBe(1);
 });
 
+test("[LIVE-3] a document of several parts that is read anew is folded once, and so is one that grew by several", () => {
+  const document = laterOf(lineOf("parts"), typed(lineOf("parts"), "a"));
+  const later = laterOf(laterOf(document, typed(document, "b")), typed(document, "c"));
+
+  expect(heldIn(() => { readAll([document, document, later, later]); })).toBe(1);
+});
+
 test("[LIVE-3] a document reads as its parts say, when another process saved more of them", () => {
   const document = lineOf("later");
   const later = laterOf(laterOf(document, typed(document, "a")), typed(document, "b"));

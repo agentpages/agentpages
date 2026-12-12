@@ -36,7 +36,7 @@ const isMark = (name: string): name is MarkName => Object.hasOwn(schema.marks, n
 
 const isBlock = (name: unknown): name is BlockName => typeof name === "string" && schema.nodes[name]?.isInGroup("block") === true;
 
-const isRecord = (value: unknown): value is Attrs => typeof value === "object" && value !== null && !Array.isArray(value);
+const isRecord = (value: unknown): value is Attrs => typeof value === "object" && !Array.isArray(value);
 
 /** The schema a document is read into: that of this package, or one that shows it the same. */
 type Into = Schema<BlockName | "doc" | "text", MarkName>;
@@ -115,9 +115,7 @@ const lettersIn =
 
 const made = ({ marker, ops }: Run, into: Into): Node => {
   const type = into.nodes[marker === null ? "textblock" : nameOf(marker)];
-  const node = type.create(marker === null ? { id: LOOSE } : attrsOf(marker, type), ops.map(lettersIn(into)));
-  node.check();
-  return node;
+  return type.create(marker === null ? { id: LOOSE } : attrsOf(marker, type), ops.map(lettersIn(into)));
 };
 
 /** The block that a run is. It changes nothing. An attribute or a mark that is not valid cannot be read. */
@@ -141,12 +139,12 @@ export const sizeOf = (node: Node): number => Number(hasMarker(node)) + node.con
 /** Where some blocks begin in the text: the places that the blocks before them take. */
 export const startOf = (nodes: readonly Node[]): number => nodes.reduce((at, node) => at + sizeOf(node), 0);
 
-type Value = string | number | boolean;
+type Value = string | number | boolean | null;
 
-/** The entries of the marker of a block: its name, and its attributes that are not null. */
+/** The entries of the marker of a block: its name, and its attributes. */
 export const entriesOf = (node: Node): [string, Value][] => [
   [TYPE, node.type.name],
-  ...Object.entries<Value | null>(node.attrs).filter((entry): entry is [string, Value] => entry[1] !== null),
+  ...Object.entries<Value>(node.attrs),
 ];
 
 const NO_MARKS: Record<string, null> = Object.fromEntries(Object.keys(schema.marks).map((name) => [name, null]));
@@ -165,8 +163,6 @@ export const markerAt = (text: Y.Text, at: number): Y.Map<unknown> => {
 /** Writes the attributes of a block that changed into its marker. */
 export const setAttrs = (marker: Y.Map<unknown>, [was, now]: [Node, Node]): void => {
   for (const [name, value] of Object.entries<unknown>(now.attrs)) {
-    if (value === was.attrs[name]) continue;
-    if (value === null) marker.delete(name);
-    else marker.set(name, value);
+    if (value !== was.attrs[name]) marker.set(name, value);
   }
 };

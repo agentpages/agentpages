@@ -93,3 +93,14 @@ test("[PROSE-20] letters are compared with those that the document has, however 
   expect(verdictsOn("cdef")).toStrictEqual(Array.from({ length: 6 }, () => "done"));
   expect(verdictsOn("cdeX")).toStrictEqual(Array.from({ length: 6 }, (): unknown => expect.objectContaining(taken)));
 });
+
+test("[PROSE-12] what someone writes before letters of their own, with another person's right after it, merges in one update", () => {
+  const document = writtenAs("One");
+  const ann = editorOf(document, 777);
+  const typed = [doneIn(ann, (text) => { text.insert(3, "ae"); }), doneIn(ann, (text) => { text.insert(4, "b"); })];
+  const ben = docFrom(Y.encodeStateAsUpdate(ann));
+  typed.push(doneIn(ben, (text) => { text.insert(5, "Z"); }));
+  mergedInto(document, Y.mergeUpdates(typed));
+
+  expect(blocksOf(document)).toStrictEqual(["OneabZe"]);
+});
