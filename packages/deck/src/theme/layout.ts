@@ -1,7 +1,7 @@
 import { type Entries, inRoot } from "../entries/entries.js";
 import { attributeFault, type PropertyFault, type PropertyWrite, styleFault, unknownFault } from "../properties/check.js";
 import { styledFault, styleIn } from "../properties/look.js";
-import { type KindRule, type Layout, thingsIn } from "../things/things.js";
+import { type KindRule, type DocumentLayout, thingsIn } from "../things/things.js";
 import { type Tree, treeOf } from "../things/tree.js";
 import { STYLE_CLASS, type Theme, THEMED_KINDS, type ThemeStyle, TOKEN, TOKEN_NAME } from "./theme.js";
 
@@ -27,7 +27,7 @@ const STYLE_RULE: KindRule = { holds: [], fault: (write) => styledFault({ names:
 const STYLE_KINDS = new Map([["style", STYLE_RULE]]);
 
 /** What a theme is in a document, with at most so many styles. */
-export const themeLayout = (maxStyles: number): Layout => ({
+export const themeLayout = (maxStyles: number): DocumentLayout => ({
   values: new Map([
     [TOKENS, tokenFault],
     [KINDS, kindFault],

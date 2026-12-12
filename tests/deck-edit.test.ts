@@ -1,6 +1,6 @@
 import { createSlideDocument } from "@agentpages/deck";
 import { expect, test } from "vitest";
-import { agentDoes, grouped, insertAt, merging, type Open, personPuts, readingOf, saying, shape, slideWith, SLIDES, thing } from "./support/deck-live.ts";
+import { agentDoes, grouped, insertAt, invalid, merging, type Open, personPuts, readingOf, saying, shape, slideWith, SLIDES, thing } from "./support/deck-live.ts";
 import { kept, refusalOf } from "./support/prose-live.ts";
 
 const refused = (slide: Open<unknown>, ...ops: unknown[]): unknown => refusalOf(SLIDES.model.edit(slide, ops));
@@ -8,8 +8,6 @@ const refused = (slide: Open<unknown>, ...ops: unknown[]): unknown => refusalOf(
 const insert = (...things: object[]): object => insertAt("elements", ...things);
 
 const insertAfter = (of: string): object => ({ op: "insert", root: "elements", things: [thing("n")], at: { side: "after", of } });
-
-const invalid = (code: string, message: unknown): object => ({ error: "InvalidParams", code, message });
 
 test("[DECK-9] an insert makes things with all that they hold, in order, and gives an id to each that has none", () => {
   const slide = { ...kept(), of: SLIDES };

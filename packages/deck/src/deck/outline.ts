@@ -3,7 +3,7 @@ import { NAME } from "../properties/attributes.js";
 import { attributeFault } from "../properties/check.js";
 import { fitting } from "../properties/fitting.js";
 import { FLAG } from "../properties/rule.js";
-import { type KindRule, type Layout, thingsIn } from "../things/things.js";
+import { type KindRule, type DocumentLayout, thingsIn } from "../things/things.js";
 import { type Standing, type Tree, treeOf } from "../things/tree.js";
 
 /** A slide in the order of a deck. */
@@ -47,4 +47,4 @@ export const readOutline = (tree: Tree): (OutlineSlide | OutlineSection)[] =>
 export const outlineTree = (entries: Entries): Tree => treeOf({ things: thingsIn(inRoot(entries, OUTLINE)), kinds: KINDS });
 
 /** How a document holds at most so many slides and sections. */
-export const outlineLayout = (maxSlides: number): Layout["things"] => new Map([[OUTLINE, { kinds: KINDS, most: maxSlides }]]);
+export const outlineLayout = (maxSlides: number): DocumentLayout["things"] => new Map([[OUTLINE, { kinds: KINDS, most: maxSlides }]]);

@@ -1,12 +1,10 @@
 import { expect, test } from "vitest";
 import * as Y from "yjs";
-import { agentDoes, entriesOf, grouped, merging, type Open, opened, personPuts, personWrites, readingOf, saying, SLIDES, thing, insertAt, updateOf } from "./support/deck-live.ts";
+import { agentDoes, entriesOf, grouped, invalid, merging, type Open, opened, personPuts, personWrites, readingOf, saying, SLIDES, thing, insertAt, updateOf } from "./support/deck-live.ts";
 import { refusalOf } from "./support/prose-live.ts";
 import { seeded } from "./support/random.ts";
 
 const merged = (slide: Open<unknown>, update: Uint8Array): unknown => refusalOf(SLIDES.model.merge(slide, update));
-
-const invalid = (code: string, message: unknown): object => ({ error: "InvalidParams", code, message });
 
 const WRITES: [string, { put: Record<string, Record<string, unknown>>; refusal: object }][] = [
   ["a root that no slide has", { put: { words: { a: 1 } }, refusal: invalid("update_form", "There is no root words here. There are: slide, elements.") }],
@@ -17,6 +15,7 @@ const WRITES: [string, { put: Record<string, Record<string, unknown>>; refusal: 
   ["a property that nothing has", { put: { elements: { "n/size": "1px" } }, refusal: invalid("attribute_unknown", saying(/^elements n: There is no size here/u)) }],
   ["a kind that there is not", { put: { elements: { "n/kind": "image" } }, refusal: invalid("attribute_value", "elements n: kind is \"image\", and takes text, group, picture, video, shape, line, chart, drawing, frame.") }],
   ["a kind that is no text", { put: { elements: { "n/kind": 3 } }, refusal: invalid("attribute_value", saying(/^elements n: kind is 3/u)) }],
+  ["a kind that is no text for what has one", { put: { elements: { "a/kind": 3 } }, refusal: invalid("attribute_value", saying(/^elements a: kind is 3/u)) }],
   ["something gone that is not", { put: { elements: { "a/gone": false } }, refusal: invalid("attribute_value", "elements a: gone is false, and takes true.") }],
   ["a place without an order", { put: { elements: { "a/place": { parent: "g" } } }, refusal: invalid("attribute_value", saying(/^elements a: place is \{"parent":"g"\}, and takes \{"order"/u)) }],
   ["an order that ends in 0", { put: { elements: { "a/place": { order: "V0" } } }, refusal: invalid("attribute_value", saying(/place is/u)) }],
@@ -87,15 +86,19 @@ test("[DECK-18] an update that writes as a Store, is no update, or builds on wha
   expect(merged(slide, asClient(slide, 2 ** 32 - 1))).toBe("done");
 });
 
-const varUint = (number: number): number[] => (number < 0x80 ? [number] : [0x80 | number % 0x80, ...varUint(Math.floor(number / 0x80))]);
+/** A number as Yjs writes it: seven bits a byte, the lowest first, and all but the last with the eighth set. */
+const bytesOf = (value: number): number[] => {
+  const digits = value.toString(2).padStart(Math.ceil(value.toString(2).length / 7) * 7, "0").match(/.{7}/gu) ?? [];
+  return digits.toReversed().map((bits, at) => Number.parseInt(bits, 2) + (at < digits.length - 1 ? 128 : 0));
+};
 
 const FAR = 2 ** 32;
 
 /** An update that only deletes so much of a client. */
-const deletes = (clock: number, length: number): Uint8Array => Uint8Array.from([0, 1, 5, 1, ...varUint(clock), ...varUint(length)]);
+const deletes = (clock: number, length: number): Uint8Array => Uint8Array.from([0, 1, 5, 1, ...bytesOf(clock), ...bytesOf(length)]);
 
 /** An update that only says that so much of a client is gone. */
-const collected = (length: number): Uint8Array => Uint8Array.from([1, 1, 5, 0, 0, ...varUint(length), 0]);
+const collected = (length: number): Uint8Array => Uint8Array.from([1, 1, 5, 0, 0, ...bytesOf(length), 0]);
 
 test("[DECK-18] an update with a clock or a delete beyond any that an editor reaches is refused", () => {
   const slide = grouped();

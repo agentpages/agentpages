@@ -86,3 +86,6 @@ export const entriesOf = <T>(document: Open<T>, root: string): Record<string, un
 
 /** A text that a pattern finds something in. */
 export const saying = (pattern: RegExp): unknown => expect.stringMatching(pattern);
+
+/** A refusal of what was asked for. */
+export const invalid = (code: string, message: unknown): object => ({ error: "InvalidParams", code, message });

@@ -36,7 +36,7 @@ const spotAt = (tree: Tree, { at, going }: { at: ThingTarget; going: ReadonlySet
   return { parent, before: others.slice(0, cut), after: others.slice(cut) };
 };
 
-const orderOf = (standing: Standing | undefined): string | null => standing?.path[0] ?? null;
+const orderOf = (standing: Standing | undefined): string | null => standing?.path.split(" ")[0] ?? null;
 
 /** Writes that things are in one parent or none, in order, in a gap between two orders. */
 export const writePlaces = ({ entries, random }: Plot, { parent, ids, gap }: { parent: string | null; ids: readonly string[]; gap: Gap }): void => {

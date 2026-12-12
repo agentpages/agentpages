@@ -4,7 +4,7 @@ import { applied } from "../edit/apply.js";
 import { opsFrom, type ThingOp } from "../edit/ops.js";
 import { verdictOf } from "../edit/refusal.js";
 import { entriesIn, type Entries, writeEntries } from "../entries/entries.js";
-import { type Layout, rootsOf } from "../things/things.js";
+import { type DocumentLayout, rootsOf } from "../things/things.js";
 import { merged } from "./merge.js";
 import { asStore, chance, heldIn, updateBy } from "./store.js";
 import { writersIn } from "./update.js";
@@ -25,7 +25,7 @@ const changeBy = (yjs: Y.Doc, act: () => string[]): LiveChange | null => {
   return update === null ? null : { update, notices };
 };
 
-const modelOf = (layout: Layout, readEntries: (entries: Entries) => unknown): LiveModel => {
+const modelOf = (layout: DocumentLayout, readEntries: (entries: Entries) => unknown): LiveModel => {
   const roots = rootsOf(layout);
   const held = ({ parts }: LiveDocument): Y.Doc => heldIn(parts, roots);
   const made = (yjs: Y.Doc, [document, entries]: [LiveDocument, Entries]): LiveChange | null =>
@@ -53,7 +53,7 @@ const modelOf = (layout: Layout, readEntries: (entries: Entries) => unknown): Li
 };
 
 /** The live documents of a layout, each of which reads as something. */
-export const liveDocument = <T>(layout: Layout, readEntries: (entries: Entries) => T): DeckDocument<T> => {
+export const liveDocument = <T>(layout: DocumentLayout, readEntries: (entries: Entries) => T): DeckDocument<T> => {
   const roots = rootsOf(layout);
   return {
     model: modelOf(layout, readEntries),

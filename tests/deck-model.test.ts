@@ -88,6 +88,27 @@ test("[DECK-10] a thing that goes between two of one order stands between them, 
   expect([entries["p/place"], entries["s/place"]]).toStrictEqual([{ order: "zz" }, { order: "zzz" }]);
 });
 
+test("[DECK-10] an order grows by a digit in many, not with each thing that is put last", () => {
+  const slide = slideWith(...Array.from({ length: 20 }, (_each, at) => thing(`t${String(at)}`)));
+  Array.from({ length: 20 }, (_each, at) => agentDoes(slide, move([`t${String(at)}`], { side: "end" })));
+  const orders = Object.entries(entriesOf(slide, "elements")).filter(([key]) => key.endsWith("/place")).map(([, place]) => JSON.stringify(place).length - '{"order":""}'.length);
+
+  expect(Math.max(...orders)).toBeLessThan(6);
+});
+
+test("[DECK-10] people who put things in one place at once nearly always give them different orders", () => {
+  const slide = slideWith(thing("a"), thing("z"));
+  const random = seeded(9);
+  const orders = Array.from({ length: 40 }, () => {
+    const yjs = opened(slide);
+    SLIDES.edit(yjs, { ops: [move(["z"], { side: "after", of: "a" })], random });
+    return JSON.stringify(yjs.getMap("elements").get("z/place"));
+  });
+
+  expect(new Set(orders).size).toBeGreaterThan(36);
+  expect(new Set(orders.map((order) => order.at(-3))).size).toBeGreaterThan(10);
+});
+
 test("[DECK-11] of two moves of one thing one stands, and what another person writes to it stays", () => {
   const slide = grouped();
   const moves = [move(["d"], { side: "start" }), move(["d"], { side: "end", in: "g" }), set("d", { color: "#112233", left: "4px" }), set("d", { top: "5px" })];
@@ -139,6 +160,15 @@ test("[DECK-13] a thing in things that are gone stands after the outermost of th
   expect([lifted, shape(slide)]).toStrictEqual(["a b d e", "y a b d x e"]);
 });
 
+test("[DECK-13] a thing in things that are gone and stand in each other stands by its own order, and so does one in what is of no known kind", () => {
+  const yjs = opened(slideWith(thing("b")));
+  const put = (entries: Record<string, unknown>): void => { Object.entries(entries).forEach(([key, value]) => { yjs.getMap("elements").set(key, value); }); };
+  put({ "x/kind": "group", "x/gone": true, "x/place": { parent: "y", order: "1" }, "y/kind": "group", "y/gone": true, "y/place": { parent: "x", order: "1" } });
+  put({ "a/kind": "text", "a/place": { parent: "x", order: "zz" }, "n/kind": "hologram", "n/place": { order: "zzz" }, "m/kind": "text", "m/place": { parent: "n", order: "1" } });
+
+  expect(shapeOf(SLIDES.read(yjs).slide.elements)).toBe("b a m");
+});
+
 test("[DECK-13] things can be put beside one that stands after what is gone", () => {
   const slide = grouped();
   merging(slide, personPuts(slide, { "g/gone": true }));
@@ -172,6 +202,13 @@ test("[DECK-14] a ring of three moves is opened, and so are those that an update
     [expect.stringMatching(/were: (?:n, o, p, q|p, q, n, o)\.$/u)],
   ]);
   expect(shape(whole)).toBe("p q r n o");
+});
+
+test("[DECK-14] what is in a ring and not of it stays in what it is in", () => {
+  const slide = rings();
+  merging(slide, personPuts(slide, { "a/kind": "text", "a/place": at("p"), "p/place": at("q"), "q/place": at("p") }));
+
+  expect(shape(slide)).toBe("p(a) q r");
 });
 
 test("[DECK-14] a ring that is there before the Store mends it reads as if the first of it stood in nothing", () => {

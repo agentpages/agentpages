@@ -1,5 +1,5 @@
-import { draftOf, type Draft, type Entries } from "../entries/entries.js";
-import type { Layout } from "../things/things.js";
+import { draftOf, type EntryDraft, type Entries } from "../entries/entries.js";
+import type { DocumentLayout } from "../things/things.js";
 import { assign } from "./assign.js";
 import { kindRule, type Plot, standingAt, treeIn } from "./ground.js";
 import { insert } from "./insert.js";
@@ -16,8 +16,8 @@ const setIn = (plot: Plot, { id, set }: OpOf<"set">): void => {
 };
 
 /** What ops are done to. */
-export interface Edited {
-  layout: Layout;
+export interface EditBasis {
+  layout: DocumentLayout;
   entries: Entries;
   random: () => number;
 }
@@ -29,7 +29,7 @@ const inThings = (plot: Plot, op: ThingOp): void => {
   else setIn(plot, op);
 };
 
-const apply = (draft: Draft, [{ layout, random }, op]: [Edited, ThingOp]): void => {
+const apply = (draft: EntryDraft, [{ layout, random }, op]: [EditBasis, ThingOp]): void => {
   const [rule, fault, entries] = [layout.things.get(op.root), layout.values.get(op.root), draft.get(op.root)];
   if (rule !== undefined && entries !== undefined) inThings({ root: op.root, rule, entries, random }, op);
   else if (fault !== undefined && entries !== undefined && op.op === "set") assign(entries, { id: null, set: op.set, fault });
@@ -37,7 +37,7 @@ const apply = (draft: Draft, [{ layout, random }, op]: [Edited, ThingOp]): void 
 };
 
 /** The entries after some ops, all of them. Throws why when one cannot be done. */
-export const applied = (edited: Edited, ops: readonly ThingOp[]): Entries => {
+export const applied = (edited: EditBasis, ops: readonly ThingOp[]): Entries => {
   const draft = draftOf(edited.entries);
   for (const op of ops) apply(draft, [edited, op]);
   refuseExcess(edited.layout, [edited.entries, draft]);

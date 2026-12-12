@@ -1,4 +1,5 @@
 import { ID_PATTERN } from "@agentpages/protocol";
+import * as v from "valibot";
 import type { PropertyFault, PropertyWrite } from "../properties/check.js";
 import { matching, type Rule } from "../properties/rule.js";
 import { ORDER_PATTERN } from "./order.js";
@@ -39,25 +40,20 @@ export interface ThingsRule {
 }
 
 /** What a document holds: things in some roots, and single values in the others. */
-export interface Layout {
+export interface DocumentLayout {
   things: ReadonlyMap<string, ThingsRule>;
   values: ReadonlyMap<string, (write: PropertyWrite) => PropertyFault | undefined>;
 }
 
-export const rootsOf = ({ things, values }: Layout): string[] => [...values.keys(), ...things.keys()];
-
-const ORDER = matching(ORDER_PATTERN, "letters and digits");
+export const rootsOf = ({ things, values }: DocumentLayout): string[] => [...values.keys(), ...things.keys()];
 
 export const ID: Rule<string> = matching(ID_PATTERN, "1 to 128 letters, digits, _ and -");
 
-const isPlace = (value: object): value is ThingPlace => {
-  const { order, parent = "none", ...others }: Record<string, unknown> = { ...value };
-  return ORDER.allows(order) && ID.allows(parent) && Object.keys(others).length === 0;
-};
+const PlaceSchema: v.GenericSchema<ThingPlace> = v.strictObject({ parent: v.exactOptional(v.pipe(v.string(), v.regex(ID_PATTERN))), order: v.pipe(v.string(), v.regex(ORDER_PATTERN)) });
 
 export const PLACED: Rule<ThingPlace> = {
   allowed: '{"order": …}, letters and digits of which the last is not 0, and the id of what it is in, if anything, as in {"parent":"k3f9a","order":"V"}',
-  allows: (value): value is ThingPlace => typeof value === "object" && value !== null && isPlace(value),
+  allows: (value): value is ThingPlace => v.is(PlaceSchema, value),
 };
 
 /** The id and the property that a key of a root of things names. The id is empty when the key names none. */

@@ -11,12 +11,15 @@ export const STORE_CLIENTS: number = 2 ** 32;
 /** The highest clock that an editor reaches: this leaves every sum of a clock and a length a safe integer. */
 const MOST_CLOCK = 2 ** 32;
 
-/** An update as Yjs reads it, or null for bytes that are none. */
-export const readUpdate = (update: Uint8Array): Update | null => {
+/** The update that does nothing, as Yjs writes it. */
+const NOTHING = Uint8Array.of(0, 0);
+
+/** An update as Yjs reads it, and whether the bytes are one. */
+export const readUpdate = (bytes: Uint8Array): { isUpdate: boolean; update: Update } => {
   try {
-    return Y.decodeUpdate(update);
+    return { isUpdate: true, update: Y.decodeUpdate(bytes) };
   } catch {
-    return null;
+    return { isUpdate: false, update: Y.decodeUpdate(NOTHING) };
   }
 };
 
@@ -25,8 +28,8 @@ const endOf = ({ id: { clock }, length }: Struct): number => clock + length;
 const isNew = (yjs: Y.Doc, struct: Struct): boolean => endOf(struct) > Y.getState(yjs.store, struct.id.client);
 
 /** The Yjs clients under which an update brings something that the document does not have. */
-export const writersIn = (yjs: Y.Doc, update: Uint8Array): string[] => {
-  const brought = (readUpdate(update)?.structs ?? []).filter((struct) => isNew(yjs, struct));
+export const writersIn = (yjs: Y.Doc, bytes: Uint8Array): string[] => {
+  const brought = readUpdate(bytes).update.structs.filter((struct) => isNew(yjs, struct));
   return [...new Set(brought.map(({ id }) => String(id.client)))];
 };
 
@@ -56,11 +59,10 @@ const structFault = (struct: Struct, [yjs, roots]: [Y.Doc, readonly string[]]): 
   return struct instanceof Y.GC ? NO_ENTRY : undefined;
 };
 
-const isFar = ({ clock, len }: { clock: number; len: number }): boolean => clock + len > MOST_CLOCK;
-
 /** What is wrong with an update before it is merged into a document with some roots, if anything. */
 export const updateFault = ({ structs, ds }: Update, [yjs, roots]: [Y.Doc, readonly string[]]): string | undefined => {
-  if ([...ds.clients.values()].some((ranges) => ranges.some(isFar))) return "It deletes at a clock beyond 2^32, which no editor reaches.";
+  const ends = [...ds.clients.values()].flat().map(({ clock, len }) => clock + len);
+  if (ends.some((end) => end > MOST_CLOCK)) return "It deletes at a clock beyond 2^32, which no editor reaches.";
   return structs.map((struct) => structFault(struct, [yjs, roots])).find((fault) => fault !== undefined);
 };
 

@@ -3,7 +3,7 @@ import { NAME, type Rules } from "../properties/attributes.js";
 import { attributeFault } from "../properties/check.js";
 import { fitting } from "../properties/fitting.js";
 import { oneOf } from "../properties/rule.js";
-import { ID, type Layout } from "../things/things.js";
+import { ID, type DocumentLayout } from "../things/things.js";
 
 /** What a deck is, beside its slides and its theme. */
 export interface DeckAttributes {
@@ -23,4 +23,4 @@ const OF_DECK = ["title", "size", "cover"] as const;
 export const readAttributes = (entries: Entries): DeckAttributes => fitting<DeckAttributes>({ names: OF_DECK, rules: ATTRIBUTES, held: inRoot(entries, DECK) });
 
 /** How a document holds what a deck is. */
-export const attributesLayout: Layout["values"] = new Map([[DECK, (write) => attributeFault({ names: OF_DECK, rules: ATTRIBUTES }, write)]]);
+export const attributesLayout: DocumentLayout["values"] = new Map([[DECK, (write) => attributeFault({ names: OF_DECK, rules: ATTRIBUTES }, write)]]);

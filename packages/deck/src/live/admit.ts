@@ -3,10 +3,10 @@ import { faultMessage, type PropertyFault, type PropertyWrite } from "../propert
 import { ONLY_TRUE } from "../properties/look.js";
 import { type Rule, shown } from "../properties/rule.js";
 import { EditRefused } from "../edit/refusal.js";
-import { ID, isPresent, type Layout, namedBy, PLACED, type Thing, thingsIn, type ThingsRule } from "../things/things.js";
+import { ID, isPresent, type DocumentLayout, namedBy, PLACED, type Thing, thingsIn, type ThingsRule } from "../things/things.js";
 
 /** Entries before and after a merge. */
-export type Step = [was: ReadonlyMap<string, unknown>, now: ReadonlyMap<string, unknown>];
+type BeforeAfter = [was: ReadonlyMap<string, unknown>, now: ReadonlyMap<string, unknown>];
 
 /** What every thing has, whatever its kind. */
 const ownRule = ({ kinds }: ThingsRule, property: string): Rule<unknown> | undefined =>
@@ -35,9 +35,9 @@ const mustKeepKind = (was: Thing | undefined, now: Thing | undefined): void => {
 };
 
 /** The keys that a step wrote, each with what it holds now. */
-const writtenIn = ([was, now]: Step): PropertyWrite[] => changedKeys([was, now]).filter((key) => now.has(key)).map((key) => [key, now.get(key)]);
+const writtenIn = ([was, now]: BeforeAfter): PropertyWrite[] => changedKeys([was, now]).filter((key) => now.has(key)).map((key) => [key, now.get(key)]);
 
-const checkThings = ([root, rule]: [string, ThingsRule], [was, now]: Step): void => {
+const checkThings = ([root, rule]: [string, ThingsRule], [was, now]: BeforeAfter): void => {
   const [before, things] = [thingsIn(was), thingsIn(now)];
   for (const [key, value] of writtenIn([was, now])) {
     const [id, property] = namedBy(key);
@@ -49,7 +49,7 @@ const checkThings = ([root, rule]: [string, ThingsRule], [was, now]: Step): void
 };
 
 /** Refuses what a merge brought that a document with a layout cannot hold. */
-export const admit = ({ things, values }: Layout, [was, now]: [Entries, Entries]): void => {
+export const admit = ({ things, values }: DocumentLayout, [was, now]: [Entries, Entries]): void => {
   for (const [root, check] of values) {
     const fault = writtenIn([inRoot(was, root), inRoot(now, root)]).map(check).find((one) => one !== undefined);
     if (fault !== undefined) refuse([root, "", fault]);

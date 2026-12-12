@@ -1,6 +1,6 @@
 import type { ThingOp } from "@agentpages/deck";
 import { expect, test } from "vitest";
-import { agentDoes, DECKS, insertAt, merging, type Open, personDoes, personWrites, readingOf, restoring, saying, thing } from "./support/deck-live.ts";
+import { agentDoes, DECKS, insertAt, invalid, merging, type Open, personDoes, personWrites, readingOf, restoring, saying, thing } from "./support/deck-live.ts";
 import { kept, refusalOf } from "./support/prose-live.ts";
 
 type Deck = Open<ReturnType<typeof DECKS.read>>;
@@ -36,8 +36,6 @@ test("[DECK-9] a deck reads as its title, its size, its cover, its theme and its
 });
 
 const refused = (op: object): unknown => refusalOf(DECKS.model.edit(deck(), [op]));
-
-const invalid = (code: string, message: unknown): object => ({ error: "InvalidParams", code, message });
 
 test.each<[object, unknown]>([
   [put("deck", { size: "1:1" }), invalid("attribute_value", 'size is "1:1", and takes 16:9, 4:3.')],

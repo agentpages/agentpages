@@ -1,5 +1,5 @@
 import { type Entries, inRoot } from "../entries/entries.js";
-import { isPresent, type Layout, thingsIn } from "../things/things.js";
+import { isPresent, type DocumentLayout, thingsIn } from "../things/things.js";
 import { type Standing, standingIn } from "../things/tree.js";
 import { EditRefused } from "./refusal.js";
 
@@ -9,7 +9,7 @@ export const MOST_DEEP = 64;
 const countIn = (entries: Entries, root: string): number => [...thingsIn(inRoot(entries, root)).values()].filter(isPresent).length;
 
 /** Refuses a change that leaves more things than it found, and more than there may be. */
-export const refuseExcess = ({ things }: Layout, [was, now]: [Entries, Entries]): void => {
+export const refuseExcess = ({ things }: DocumentLayout, [was, now]: [Entries, Entries]): void => {
   for (const [root, { most }] of things) {
     const count = countIn(now, root);
     if (count > most && count > countIn(was, root)) throw new EditRefused("limit", `${root} would hold ${String(count)} and may hold ${String(most)}: ${String(count - most)} too many.`);
@@ -27,7 +27,7 @@ const depthOf = (standing: ReadonlyMap<string, Standing>, start: Standing): numb
 };
 
 /** Refuses things that stand too deep in others. */
-export const refuseDepth = ({ things }: Layout, entries: Entries): void => {
+export const refuseDepth = ({ things }: DocumentLayout, entries: Entries): void => {
   for (const [root, { kinds }] of things) {
     const standing = standingIn({ things: thingsIn(inRoot(entries, root)), kinds });
     const deep = [...standing.values()].find((one) => depthOf(standing, one) > MOST_DEEP);

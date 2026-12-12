@@ -1,18 +1,19 @@
 import type * as Y from "yjs";
+import { sortedBy } from "./sorted.js";
 
 /** What the roots of a document hold: the entries of each, by its name. */
 export type Entries = ReadonlyMap<string, ReadonlyMap<string, unknown>>;
 
 /** Entries that an edit writes before they are in a document. */
-export type Draft = ReadonlyMap<string, Map<string, unknown>>;
+export type EntryDraft = ReadonlyMap<string, Map<string, unknown>>;
 
 /** Entries sorted by their key. Yjs has them in the order they arrived, which is another one for everyone. */
-export const byKey = (entries: Iterable<[string, unknown]>): [string, unknown][] => [...entries].toSorted(([one], [other]) => (one < other ? -1 : 1));
+export const byKey = (entries: Iterable<[string, unknown]>): [string, unknown][] => sortedBy([...entries], ([key]) => key);
 
 /** What a document holds in some roots, and the same for everyone who has the same updates. */
-export const entriesIn = (yjs: Y.Doc, roots: readonly string[]): Draft => new Map(roots.map((root) => [root, new Map(byKey(yjs.getMap(root).entries()))]));
+export const entriesIn = (yjs: Y.Doc, roots: readonly string[]): EntryDraft => new Map(roots.map((root) => [root, new Map(byKey(yjs.getMap(root).entries()))]));
 
-export const draftOf = (entries: Entries): Draft => new Map([...entries].map(([root, held]) => [root, new Map(held)]));
+export const draftOf = (entries: Entries): EntryDraft => new Map([...entries].map(([root, held]) => [root, new Map(held)]));
 
 const NONE: ReadonlyMap<string, unknown> = new Map();
 
