@@ -14,9 +14,11 @@ const cropOf = (attributes: ElementAttributes): Crop | undefined => {
   return Object.values(crop).some((share) => share > 0) ? crop : undefined;
 };
 
+const KEPT: ReadonlySet<string> = new Set(["src", "poster", "data-picture"]);
+
 /** An element that was drawn before, without anything that was said of it but what it shows. */
 const cleared = <E extends HTMLElement>(element: E): E => {
-  for (const name of element.getAttributeNames()) if (name !== "src" && name !== "poster") element.removeAttribute(name);
+  for (const name of element.getAttributeNames()) if (!KEPT.has(name)) element.removeAttribute(name);
   return element;
 };
 
@@ -27,11 +29,28 @@ const show = async (element: HTMLElement, { name, address }: { name: "src" | "po
   else if (element.getAttribute(name) !== found) element.setAttribute(name, found);
 };
 
+/** Says of a picture how it is: `late` until it is there, then `shown`, or `lost` when it cannot be. Its words are seen only then. */
+const newPicture = (): HTMLImageElement => {
+  const picture = make("img", { attributes: { "data-picture": "late" } });
+  picture.addEventListener("load", () => {
+    picture.dataset.picture = "shown";
+  });
+  picture.addEventListener("error", () => {
+    picture.dataset.picture = "lost";
+  });
+  return picture;
+};
+
+const showPicture = async (picture: HTMLImageElement, address: Promise<string | undefined> | undefined): Promise<void> => {
+  await show(picture, { name: "src", address });
+  if (!picture.hasAttribute("src")) picture.dataset.picture = "lost";
+};
+
 export const drawPicture: Draw = ({ id, attributes }, { before, pictures }) => {
   const last = before.get(id);
-  const picture = last instanceof HTMLImageElement ? cleared(last) : make("img");
+  const picture = last instanceof HTMLImageElement ? cleared(last) : newPicture();
   picture.alt = attributes.alt ?? "";
-  void show(picture, { name: "src", address: attributes.file === undefined ? undefined : pictures.address(attributes.file, cropOf(attributes)) });
+  void showPicture(picture, attributes.file === undefined ? undefined : pictures.address(attributes.file, cropOf(attributes)));
   return picture;
 };
 

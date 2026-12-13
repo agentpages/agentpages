@@ -86,6 +86,17 @@ test("[DECK-25] the items of a list have the space between them that the list sa
   expect(tops).toEqual([0, 54, 108]);
 });
 
+test("[DECK-25] a picture that is on its way has a quiet place of its size, without its words", async ({ page, command }) => {
+  const deck = await publishDeck(command, { html: '<section><img src="file:dusk" alt="Dusk" style="width:480px;height:320px"></section>' });
+  const picture = (await openDeck(page, deck)).locator(".box img");
+  await expect(picture).toHaveAttribute("data-picture", "shown");
+  await picture.evaluate((node) => { node.dataset.picture = "late"; });
+
+  await expect(picture).toHaveCSS("color", "rgba(0, 0, 0, 0)");
+  await expect(picture).toHaveCSS("background-color", "rgba(128, 128, 128, 0.12)");
+  await expect(picture).toHaveCSS("width", "480px");
+});
+
 test("[DECK-26] nothing of a slide asks another address for anything", async ({ page, command }) => {
   const asked: string[] = [];
   page.on("request", (request) => { asked.push(new URL(request.url()).origin); });

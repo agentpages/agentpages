@@ -61,10 +61,24 @@ test("[DECK-25] a picture that changes says no more than what it is now", async 
   const asked = deck.asked.filter((method) => method === GET).length;
   await change({ op: "set", root: "elements", id: "p", set: { file: null } });
 
-  expect(before).toStrictEqual(["alt=Dusk", "data-element=p", "src=blob:1", "style=width: 100px;"]);
-  expect(plain).toStrictEqual(["alt=", "data-element=p", "src=blob:1"]);
-  expect([gone, saidOf(onSlideIn(deck, "img"))]).toStrictEqual([["alt=", "data-element=p"], ["alt=", "data-element=p"]]);
+  expect(before).toStrictEqual(["alt=Dusk", "data-element=p", "data-picture=late", "src=blob:1", "style=width: 100px;"]);
+  expect(plain).toStrictEqual(["alt=", "data-element=p", "data-picture=late", "src=blob:1"]);
+  expect([gone, saidOf(onSlideIn(deck, "img"))]).toStrictEqual([["alt=", "data-element=p", "data-picture=lost"], ["alt=", "data-element=p", "data-picture=lost"]]);
   expect(deck.asked.filter((method) => method === GET)).toHaveLength(asked);
+});
+
+test("[DECK-25] a picture leaves its place empty until it is there, and shows its words only when it cannot be had", async () => {
+  showPictures();
+  const { deck, change } = await viewThings([PICTURE, { id: "q", kind: "picture", set: { file: "none", alt: "Dawn" } }], { files: FILES });
+  const [there, missing] = [onSlideIn(deck, '[data-element="p"]'), onSlideIn(deck, '[data-element="q"]')];
+  const seen = [there.dataset.picture, missing.dataset.picture];
+  there.dispatchEvent(new Event("load"));
+  await change({ op: "set", root: "elements", id: "p", set: { width: "200px" } });
+  seen.push(there.dataset.picture);
+  there.dispatchEvent(new Event("error"));
+
+  expect([...seen, there.dataset.picture]).toStrictEqual(["late", "lost", "shown", "lost"]);
+  expect(onSlideIn(deck, '[data-element="p"]')).toBe(there);
 });
 
 test("[DECK-25] a video without a file or a poster asks for none", async () => {

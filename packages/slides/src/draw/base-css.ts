@@ -8,6 +8,7 @@ export const BASE_CSS = `
 section { position: relative; width: 100%; height: 100%; overflow: hidden; background: #ffffff; color: #000000; font: 16px serif; isolation: isolate; }
 h1 { font-size: 2em; }
 svg, img, video { display: block; }
+img[data-picture="late"] { background: #8080801f; color: transparent !important; }
 svg { overflow: visible; }
 a { color: inherit; text-decoration: none; cursor: pointer; }
 table { border-collapse: collapse; }
