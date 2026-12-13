@@ -1,5 +1,5 @@
+import type { ToolButton } from "@agentpages/parts";
 import type { SelectionCommand } from "../stage/commands.js";
-import type { ToolButton } from "./tools.js";
 
 export type StageTool = SelectionCommand | "undo" | "redo";
 

@@ -1,6 +1,5 @@
 import type { Style, ThingOp } from "@agentpages/deck";
-import { aroundAll, movedBy } from "../../arrange/geometry/area.js";
-import { levelArea } from "../../arrange/geometry/turn.js";
+import { aroundAll, levelArea, movedBy } from "@agentpages/parts";
 import { ELEMENTS, moveOp, setOp } from "../act/act.js";
 import { grabbed, pinnedIn } from "../act/grab.js";
 import { standingOn } from "../scene/ground.js";

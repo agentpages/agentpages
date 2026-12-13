@@ -1,6 +1,5 @@
 import { lookOfElement, lookOfSlide, type SlideElement, type Style } from "@agentpages/deck";
-import { type Area, aroundAll, middleOf } from "../../arrange/geometry/area.js";
-import { areaAt, levelArea, type TurnedArea } from "../../arrange/geometry/turn.js";
+import { type Area, areaAt, aroundAll, levelArea, middleOf, type TurnedArea } from "@agentpages/parts";
 import type { Canvas, SlideSource, SlideView } from "../../draw/slide-view.js";
 import type { SlideLayout } from "../../draw/source.js";
 import type { Ground } from "./ground.js";

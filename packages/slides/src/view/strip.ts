@@ -1,5 +1,4 @@
-import { make } from "../dom/make.js";
-import type { Pictures } from "../draw/pictures.js";
+import { make, type Pictures } from "@agentpages/parts";
 import type { Where } from "../place/moves.js";
 import type { PlacedSlide } from "../place/order.js";
 import { type BoxedSlide, slideIn } from "./fit.js";

@@ -65,10 +65,22 @@ const HTML: [code: string, html: string, says: string[]][] = [
   ["style_value", '<p style="color:shiny">x</p>', ["line 1, column", "shiny"]],
   ["token_none", '<p style="color:var(--none)">x</p>', ["line 1, column", "--none"]],
   ["file_none", '<img src="file:moon" alt="">', ["line 1, column", "file:moon"]],
+  ["css_form", '<p style="color:red;}">x</p>', ["line 1, column", "color:red;}", "name: value"]],
+  ["at_rule", "<style>@media print { p { color: red } }</style><p>x</p>", ["line 1, column", "@media", "plain rules"]],
+  ["selector_unknown", "<style>p:hover { color: red }</style><p>x</p>", ["line 1, column", "p:hover", ":first-child"]],
+  ["words_box", '<p style="padding:4px">a <b style="padding:4px">b</b></p>', ["line 1, column", "<b>"]],
+  ["cell_box", '<table><tr><td><img src="file:dusk" alt=""></td></tr></table>', ["line 1, column", "<img>", "A cell holds words"]],
+  ["place_unknown", '<div><p style="position:absolute;left:4px">x</p></div>', ["line 1, column", "<p>", "position: relative"]],
+  ["drawing_form", "<svg><script></script></svg>", ["line 1, column", "<script>", "There are: svg"]],
+  ["chart_form", '<chart>{"mark":"bar"}</chart>', ["line 1, column", "<chart>", "a line of JSON"]],
 ];
 
 test.each(titled(HTML))("[DECK-8] refuses HTML with a code, and says where each fault is: %s", async (_title, [code, html, says]) => {
   expect(await refusalOf([code, into(html), says])).toStrictEqual([code, "InvalidParams", []]);
+});
+
+test("[DECK-8] refuses words that are in no slide, and says where they are", async () => {
+  expect(await refusalOf(["text_loose", slides("words\n<section><p>x</p></section>"), ["line 1, column", '"words"', "<section>"]])).toStrictEqual(["text_loose", "InvalidParams", []]);
 });
 
 test("[DECK-8] names every fault of some HTML at once", async () => {

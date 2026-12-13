@@ -16,7 +16,7 @@ export const deckEdit = (editor: DeckEditor, limits: StateLimits): Handler<DeckE
       const { deps, params: { ops }, target: page } = context;
       const models = await deckModels(tx, page);
       if (!models.ok) return models;
-      const edited = editor.edit(await heldNow(tx, { deps, page, models: models.value }), ops);
+      const edited = editor.edit(await heldNow(tx, { deps, page, models: models.value, editor }), ops);
       if (!edited.ok) return edited;
       const { writes, text, notices } = edited.value;
       const seq = await committed(tx, { context, limits, writes });

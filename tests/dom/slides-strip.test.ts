@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import { resized, room, scrolledTo, watchedElements } from "../support/layout.ts";
-import { buttonIn, FOUR, inside, placeIn, press, sectionIn, stripOf, viewDeck } from "../support/slides-view.ts";
+import { inside } from "../support/opened-view.ts";
+import { buttonIn, FOUR, placeIn, press, sectionIn, stripOf, viewDeck } from "../support/slides-view.ts";
 
 const slide = (id: string, set: Record<string, unknown> = {}): { id: string; kind: string; set: Record<string, unknown> } => ({ id, kind: "slide", set });
 

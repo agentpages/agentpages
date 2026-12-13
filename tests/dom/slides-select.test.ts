@@ -1,8 +1,9 @@
 import type { NewThing } from "@agentpages/deck";
 import { expect, test } from "vitest";
+import { inside } from "../support/opened-view.ts";
 import { slideEdit } from "../support/slides.ts";
 import { click, drag, editDeck, elementIn, letGo, lieAt, placeOf, point, pull, saidIn, savedBy, shownOver } from "../support/slides-edit.ts";
-import { inside, onSlideIn, press, sectionIn, viewDeck, type ViewedDeck } from "../support/slides-view.ts";
+import { onSlideIn, press, sectionIn, viewDeck, type ViewedDeck } from "../support/slides-view.ts";
 
 const BOX = "position:absolute;width:300px;height:200px";
 

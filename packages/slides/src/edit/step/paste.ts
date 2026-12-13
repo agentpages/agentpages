@@ -1,5 +1,5 @@
 import { type NewThing, thingOf } from "@agentpages/deck";
-import type { Point } from "../../arrange/geometry/area.js";
+import type { Point } from "@agentpages/parts";
 import { ELEMENTS } from "../act/act.js";
 import { grabbed } from "../act/grab.js";
 import { pinnedOnSlide } from "../act/leave.js";

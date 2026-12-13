@@ -1,3 +1,4 @@
+import type { BoardTools } from "../boards/tools.js";
 import type { CommentsTools } from "../comments/tools.js";
 import type { DeckTools } from "../decks/tools.js";
 import type { DocTools } from "../documents/tools.js";
@@ -9,6 +10,6 @@ import type { StateMethods } from "../state/methods.js";
 import type { TypesTools } from "../types/tools.js";
 
 /** Every tool of a Store. */
-export interface Tools extends ToolsOf<StateMethods>, ToolsOf<FilesMethods>, PagesTools, CommentsTools, RenderTools, TypesTools, DocTools, DeckTools {}
+export interface Tools extends ToolsOf<StateMethods>, ToolsOf<FilesMethods>, PagesTools, CommentsTools, RenderTools, TypesTools, DocTools, DeckTools, BoardTools {}
 
 export type ToolName = keyof Tools;

@@ -1,4 +1,4 @@
-import { makeSvg } from "../../dom/make.js";
+import { makeSvg } from "@agentpages/parts";
 import { heightOf, middleAt, type ChartPlot, said, widthOf } from "./plot.js";
 
 interface Words {

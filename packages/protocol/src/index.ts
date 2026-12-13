@@ -6,7 +6,7 @@ export * from "./bridge/peer.js";
 export type * from "./bridge/ports.js";
 export * from "./bridge/schemas.js";
 export type * from "./bridge/types.js";
-export { BOARD_TOOL_SCHEMAS, BoardAskSchema, BoardLookSchema } from "./boards/schemas.js";
+export { BoardAskSchema, BoardLookSchema } from "./boards/schemas.js";
 export type * from "./boards/tools.js";
 export type * from "./boards/types.js";
 export * from "./boards/values.js";

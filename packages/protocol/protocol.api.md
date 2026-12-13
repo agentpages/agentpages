@@ -65,9 +65,6 @@ export const BOARD_TEXT_PATTERN: RegExp;
 // @public (undocumented)
 export const BOARD_TEXT_SIZES: readonly ["s", "m", "l", "xl"];
 
-// @public (undocumented)
-export const BOARD_TOOL_SCHEMAS: ExchangeSchemas<BoardTools>;
-
 // @public
 export type BoardArrange = {
     as: "row" | "column";
@@ -234,7 +231,6 @@ export interface BoardProperties {
     // (undocumented)
     fill?: BoardFill;
     from?: string | BoardPoint;
-    // (undocumented)
     head?: (typeof BOARD_HEADS)[number];
     // (undocumented)
     points?: string;
@@ -515,6 +511,7 @@ export interface DeckEditor {
     edit(held: HeldDeck, ops: readonly DeckOp[]): LiveVerdict<DeckEdited>;
     // (undocumented)
     read(held: HeldDeck, view: DeckShown): LiveVerdict<string>;
+    readonly words: string;
 }
 
 // @public (undocumented)
@@ -2251,7 +2248,7 @@ export type ToolNameOf<M extends string> = M extends `${typeof METHOD_PREFIX}${i
 export const TOOLS: { readonly [T in ToolName]: ToolInfo<T>; };
 
 // @public
-export interface Tools extends ToolsOf<StateMethods>, ToolsOf<FilesMethods>, PagesTools, CommentsTools, RenderTools, TypesTools, DocTools, DeckTools {}
+export interface Tools extends ToolsOf<StateMethods>, ToolsOf<FilesMethods>, PagesTools, CommentsTools, RenderTools, TypesTools, DocTools, DeckTools, BoardTools {}
 
 // @public
 export type ToolsOf<M> = { [K in keyof M & string as ToolNameOf<K>]: M[K] extends Exchange ? {
@@ -2481,9 +2478,6 @@ export interface WindowPort {
 
 // @public
 export const windowPort: (input: WindowPort) => Port;
-
-// @public
-export const WORDS = "words";
 
 // (No @packageDocumentation comment for this package)
 

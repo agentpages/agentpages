@@ -1,3 +1,4 @@
+import { Tools } from "@agentpages/parts";
 import type { DeckFeed } from "../live/feed.js";
 import type { PlacedSlide } from "../place/order.js";
 import type { ScreenNow } from "../view/screen.js";
@@ -7,7 +8,6 @@ import { editStage, holdStage } from "./stage/stage-editor.js";
 import { StripEditor, type StripEditorPorts } from "./strip/strip-editor.js";
 import type { SlideStepOf } from "./strip/slide-steps.js";
 import { STAGE_TOOLS, type StageTool } from "./tools/stage-tools.js";
-import { Tools } from "./tools/tools.js";
 
 type DeckEditorPorts = Omit<StripEditorPorts, "save"> & { feed: DeckFeed };
 

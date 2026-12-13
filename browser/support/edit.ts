@@ -1,7 +1,8 @@
 import type { FrameLocator, Locator, Page } from "@playwright/test";
 import { inTurn } from "../../tests/support/store.ts";
 import type { Deployment } from "../../tests/support/agent.ts";
-import { openDeck, publishDeck, type PublishedDeck } from "./deck.ts";
+import { openDeck, publishDeck } from "./deck.ts";
+import type { TypedPage } from "./typed-page.ts";
 
 interface Point {
   x: number;
@@ -10,7 +11,7 @@ interface Point {
 
 /** A deck that a person has open to change it. */
 export interface OpenEditor {
-  deck: PublishedDeck;
+  deck: TypedPage;
   page: Page;
   view: FrameLocator;
 }
@@ -20,7 +21,7 @@ export const editDeck = async (page: Page, { command, html }: { command: Deploym
   return openEditor(page, deck);
 };
 
-export const openEditor = async (page: Page, deck: PublishedDeck): Promise<OpenEditor> => {
+export const openEditor = async (page: Page, deck: TypedPage): Promise<OpenEditor> => {
   const view = await openDeck(page, deck);
   await view.getByRole("application").waitFor();
   return { deck, page, view };

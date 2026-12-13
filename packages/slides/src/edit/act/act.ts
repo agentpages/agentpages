@@ -1,14 +1,5 @@
 import type { Style, ThingOp, ThingTarget } from "@agentpages/deck";
-import type { Point } from "../../arrange/geometry/area.js";
-import type { OverlayMarks } from "../../arrange/overlay/overlay.js";
-
-/** Where a pointer is on the slide, how far it came, and what is held with it. */
-export interface HandNow {
-  at: Point;
-  by: Point;
-  shift: boolean;
-  alt: boolean;
-}
+import type { HandNow, OverlayMarks } from "@agentpages/parts";
 
 /** How an element looks while a person has hold of it: its look to be, and how far it is lifted out of its place. */
 export type Lifted = Style & { translate?: string };

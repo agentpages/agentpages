@@ -1,6 +1,5 @@
 import type { ElementAttributes, LineEnd } from "@agentpages/deck";
-import { type Area, middleOf } from "../arrange/geometry/area.js";
-import { makeSvg } from "../dom/make.js";
+import { type Area, makeSvg, middleOf } from "@agentpages/parts";
 import { type BoxSide, facing, type LinePoint, type LineRoute, pathOf, pointAt } from "./path.js";
 import type { Stroke } from "./stroke.js";
 

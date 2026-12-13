@@ -11,7 +11,7 @@ A Store of the [agentpages protocol](../../spec/agentpages.md), its MCP server a
 - It takes pictures of pages when Chromium is installed: `pnpm exec playwright install --only-shell chromium`, about 100 MB. It looks once, at its start, and without it agents have no `pages_render`.
 - It writes how to connect an agent and a browser to the standard error, and the log to the standard output, as JSON, one object a line.
 
-`bin/agentpages.js` calls `run`. The build bundles `browser` with [@agentpages/shell](../shell/README.md) into `dist/assets`, and copies the views of [@agentpages/doc](../doc/README.md) and [@agentpages/slides](../slides/README.md) there. `run` reads them at its start.
+`bin/agentpages.js` calls `run`. The build bundles `browser` with [@agentpages/shell](../shell/README.md) into `dist/assets`, and copies the views of [@agentpages/doc](../doc/README.md), [@agentpages/slides](../slides/README.md) and [@agentpages/whiteboard](../whiteboard/README.md) there. `run` reads them at its start.
 
 ## The handler
 

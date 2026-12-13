@@ -1,8 +1,8 @@
 import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { refused } from "../../tests/support/deck-html.ts";
 import { decks } from "../../tests/support/trial-decks.ts";
-import { PHOTO } from "./deck.ts";
 import { BASE, differenceOf, drawn } from "./deck-pictures.ts";
+import { PHOTO } from "./typed-page.ts";
 
 /** The decks of the trial that can be stored, by name. */
 export const STORED = decks.filter(([, html]) => refused(html).length === 0);

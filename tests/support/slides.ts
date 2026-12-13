@@ -1,9 +1,8 @@
-import { createDeckDocument, createSlideDocument, type ElementContent, type HtmlSlide, type LiveThings, type NewThing, propertiesOf, type Style, type Theme, thingOf, type ThingOp } from "@agentpages/deck";
-import { DECK, MAIN, type Op, SLIDES, toBase64 } from "@agentpages/protocol";
-import { WORDS } from "@agentpages/slides";
+import { createDeckDocument, createSlideDocument, type ElementContent, type HtmlSlide, type NewThing, propertiesOf, type Style, type Theme, thingOf, type ThingOp, WORDS } from "@agentpages/deck";
+import { DECK, MAIN, type Op, SLIDES } from "@agentpages/protocol";
 import * as Y from "yjs";
 import { accepted, idsIn, NO_THEME } from "./deck-html.ts";
-import { seeded } from "./random.ts";
+import { type CopyEdit, editOf, merge } from "./live-ops.ts";
 
 const SLIDE_DOCUMENT = createSlideDocument({ maxElements: 1000 });
 
@@ -11,21 +10,11 @@ const DECK_DOCUMENT = createDeckDocument({ maxSlides: 100, maxStyles: 200 });
 
 type Contents = ReadonlyMap<string, ElementContent>;
 
-/** What some edits change in a document, as an update. */
-const editOf = (document: LiveThings, { yjs, ops }: { yjs: Y.Doc; ops: readonly ThingOp[] }): string => {
-  const known = Y.encodeStateVector(yjs);
-  const verdict = document.edit(yjs, { ops, random: seeded(ops.length) });
-  if (!verdict.ok) throw new Error(JSON.stringify(verdict));
-  return toBase64(Y.encodeStateAsUpdate(yjs, known));
-};
-
-const merge = (collection: string, { id, update }: { id: string; update: string }): Op => ({ op: "merge", collection, id, update });
-
 /** An op that edits a slide, of which `yjs` is a copy. */
-export const slideEdit = (id: string, { yjs = new Y.Doc(), ops }: { yjs?: Y.Doc; ops: readonly ThingOp[] }): Op => merge(SLIDES, { id, update: editOf(SLIDE_DOCUMENT, { yjs, ops }) });
+export const slideEdit = (id: string, { yjs = new Y.Doc(), ops }: Pick<CopyEdit, "ops"> & Partial<CopyEdit>): Op => merge(SLIDES, { id, update: editOf(SLIDE_DOCUMENT, { yjs, ops }) });
 
 /** An op that edits what the slides share, of which `yjs` is a copy. */
-export const deckEdit = ({ yjs = new Y.Doc(), ops }: { yjs?: Y.Doc; ops: readonly ThingOp[] }): Op => merge(DECK, { id: MAIN, update: editOf(DECK_DOCUMENT, { yjs, ops }) });
+export const deckEdit = ({ yjs = new Y.Doc(), ops }: Pick<CopyEdit, "ops"> & Partial<CopyEdit>): Op => merge(DECK, { id: MAIN, update: editOf(DECK_DOCUMENT, { yjs, ops }) });
 
 const slideOps = (slide: HtmlSlide["slide"]): ThingOp[] => [
   { op: "set", root: "slide", set: propertiesOf(slide) },

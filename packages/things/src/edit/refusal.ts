@@ -3,9 +3,9 @@ import type { PropertyCode } from "../properties/check.js";
 import { Refused } from "./refused.js";
 
 /** What was wrong with an edit or a merge. */
-export type ThingsCode = PropertyCode | "id_taken" | "target_none" | "parent_cycle" | "parent_unfit" | "kind_unknown" | "guard_missing" | "guard_mismatch" | "limit" | "op_form" | "update_form" | "writer_taken";
+export type ThingsCode = PropertyCode | "at_twice" | "end_unfit" | "file_none" | "attribute_missing" | "id_taken" | "target_none" | "parent_cycle" | "parent_unfit" | "kind_unknown" | "guard_missing" | "guard_mismatch" | "limit" | "op_form" | "update_form" | "writer_taken";
 
-const ERRORS: Partial<Record<ThingsCode, LiveRefusal["error"]>> = { target_none: "Conflict", guard_mismatch: "Conflict", limit: "LimitExceeded" };
+const ERRORS: Partial<Record<ThingsCode, LiveRefusal["error"]>> = { file_none: "Conflict", target_none: "Conflict", guard_mismatch: "Conflict", limit: "LimitExceeded" };
 
 export class EditRefused extends Refused {
   constructor(code: ThingsCode, message: string) {

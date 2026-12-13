@@ -1,4 +1,4 @@
-import type { LiveChange, LiveDocument, LiveModel, LiveVerdict } from "@agentpages/protocol";
+import type { LiveChange, LiveDocument, LiveModel } from "@agentpages/protocol";
 import * as Y from "yjs";
 import { applied, type EditBasis } from "../edit/apply.js";
 import type { ThingOp } from "../edit/ops.js";
@@ -8,13 +8,6 @@ import { type DocumentLayout, rootsOf } from "../things/things.js";
 import { merged } from "./merge.js";
 import { asStore, chance, heldIn, updateBy } from "./store.js";
 import { writersIn } from "./update.js";
-
-/** A kind of live document: what a Store asks of it, and the same for whoever has one open. */
-export interface LiveThings {
-  model: LiveModel;
-  /** Does some edits to a document, all or none, in one transaction. */
-  edit: (yjs: Y.Doc, edit: { ops: readonly ThingOp[]; random: () => number }) => LiveVerdict<null>;
-}
 
 /** What an agent asks for, as ops, and what it is told when they are done. */
 export interface Planned {
@@ -36,7 +29,8 @@ const changeBy = (yjs: Y.Doc, act: () => string[]): LiveChange | null => {
   return update === null ? null : { update, notices };
 };
 
-const modelOf = (layout: DocumentLayout, { read, plan }: ThingsModel): LiveModel => {
+/** What a Store asks of the live documents of a layout. */
+export const modelOf = (layout: DocumentLayout, { read, plan }: ThingsModel): LiveModel => {
   const roots = rootsOf(layout);
   const made = (yjs: Y.Doc, [document, entries]: [LiveDocument, Entries]): LiveChange | null =>
     changeBy(yjs, () => {
@@ -61,20 +55,5 @@ const modelOf = (layout: DocumentLayout, { read, plan }: ThingsModel): LiveModel
         return { change: made(yjs, [document, entries]), answer: answer(entries) };
       }),
     read: (document, view) => verdictOf(() => read(entriesIn(heldIn(document.parts), roots), view)),
-  };
-};
-
-/** The live documents of a layout, and what an agent may ask of them. */
-export const liveThings = (layout: DocumentLayout, model: ThingsModel): LiveThings => {
-  const roots = rootsOf(layout);
-  return {
-    model: modelOf(layout, model),
-    edit: (yjs, { ops, random }) =>
-      verdictOf(() => {
-        const was = entriesIn(yjs, roots);
-        const now = applied({ layout, entries: was, random }, ops);
-        yjs.transact(() => { writeEntries(yjs, [was, now]); });
-        return null;
-      }),
   };
 };

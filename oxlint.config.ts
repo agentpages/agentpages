@@ -1,6 +1,6 @@
 import { defineConfig, type OxlintOverride } from "oxlint";
 
-const packages = ["protocol", "storage", "client", "host", "react", "server", "sqlite", "mcp", "conformance", "shell", "doc", "prose", "things", "board", "deck", "slides", "renderer", "agentpages"];
+const packages = ["protocol", "storage", "client", "host", "react", "server", "sqlite", "mcp", "conformance", "shell", "doc", "prose", "things", "board", "deck", "parts", "slides", "whiteboard", "renderer", "agentpages"];
 const uiFrameworks = ["react", "react-dom", "vue", "svelte"];
 
 const relativeIntoAnotherPackage = (from: string) => ({
@@ -18,9 +18,9 @@ const noUiFramework = {
   message: "This package is framework-free.",
 };
 
-const knowsNothingOfSlides = {
-  regex: "/(dom|draw|edit|live|place|type|view|words)/",
-  message: "arrange/ knows only of boxes and points, so that a whiteboard can use it.",
+const knowsOnlyBoxes = {
+  regex: "/(dom|files|tools|view)/",
+  message: "arrange/ knows only of boxes and points.",
 };
 
 const knowsNothingOfEditing = {
@@ -78,11 +78,13 @@ export default defineConfig({
     boundary("board", [onlyThesePackages(["protocol", "things"]), noUiFramework]),
     boundary("deck", [onlyThesePackages(["protocol", "prose", "things"]), noUiFramework]),
     boundary("doc", [onlyThesePackages(["protocol", "client", "prose"])]),
-    boundary("slides", [onlyThesePackages(["protocol", "client", "prose", "deck"]), noUiFramework]),
-    { files: ["packages/slides/src/arrange/**"], rules: restrictImports([relativeIntoAnotherPackage, onlyThesePackages(["protocol"]), knowsNothingOfSlides, noUiFramework]) },
-    { files: ["packages/slides/src/{draw,live,words,place}/**"], rules: restrictImports([relativeIntoAnotherPackage, onlyThesePackages(["protocol", "client", "prose", "deck"]), knowsNothingOfEditing, noUiFramework]) },
+    boundary("parts", [onlyThesePackages(["protocol", "client"]), noUiFramework]),
+    boundary("slides", [onlyThesePackages(["protocol", "client", "prose", "deck", "parts"]), noUiFramework]),
+    boundary("whiteboard", [onlyThesePackages(["protocol", "client", "board", "parts"]), noUiFramework]),
+    { files: ["packages/parts/src/arrange/**"], rules: restrictImports([relativeIntoAnotherPackage("parts"), onlyThesePackages(["protocol"]), knowsOnlyBoxes, noUiFramework]) },
+    { files: ["packages/slides/src/{draw,live,words,place}/**"], rules: restrictImports([relativeIntoAnotherPackage("slides"), onlyThesePackages(["protocol", "client", "prose", "deck", "parts"]), knowsNothingOfEditing, noUiFramework]) },
     boundary("renderer", [onlyThesePackages(["protocol", "server", "renderer"]), noUiFramework]),
-    boundary("agentpages", [onlyThesePackages(["protocol", "storage", "server", "sqlite", "mcp", "doc", "prose", "deck", "slides", "shell", "renderer"])]),
+    boundary("agentpages", [onlyThesePackages(["protocol", "storage", "server", "sqlite", "mcp", "doc", "prose", "deck", "slides", "board", "whiteboard", "shell", "renderer"])]),
     testsUsePublicApi,
   ],
 });

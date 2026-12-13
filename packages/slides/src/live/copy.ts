@@ -1,9 +1,8 @@
 import type { State } from "@agentpages/client";
-import { type DeckReading, readDeck, readSlide, type Slide, type SlideReading } from "@agentpages/deck";
+import { type DeckReading, readDeck, readSlide, type Slide, type SlideReading, WORDS } from "@agentpages/deck";
 import { type Change, DECK, type Document } from "@agentpages/protocol";
 import type * as Y from "yjs";
 import { KeptWords } from "../words/kept.js";
-import { WORDS } from "../words/words.js";
 import { LiveReading } from "./reading.js";
 
 /** One document of a deck. */

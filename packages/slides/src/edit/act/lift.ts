@@ -1,5 +1,4 @@
-import type { Point } from "../../arrange/geometry/area.js";
-import { turnedPoint } from "../../arrange/geometry/turn.js";
+import { type Point, turnedPoint } from "@agentpages/parts";
 import { px } from "../scene/length.js";
 import type { Lifted } from "./act.js";
 import type { Grabbed } from "./grab.js";

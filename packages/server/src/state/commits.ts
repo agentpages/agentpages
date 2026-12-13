@@ -30,7 +30,7 @@ const reaches = (after: After, { commits, seq }: StateCommitsResult): boolean =>
 };
 
 /** The commits that follow one, when the log still has them all. */
-export const commitsAfter = async (tx: Reader, after: After): Promise<Outcome<StateCommitsResult>> => {
+const commitsAfter = async (tx: Reader, after: After): Promise<Outcome<StateCommitsResult>> => {
   const { scope, since, limit } = after;
   const seq = await seqOf(tx, scope);
   if (since > seq) return refuse({ error: "InvalidParams", message: `since ${since} is beyond the current seq ${seq}.` });
@@ -39,6 +39,17 @@ export const commitsAfter = async (tx: Reader, after: After): Promise<Outcome<St
   return reaches(after, followed)
     ? ok(followed)
     : refuse({ error: "ResyncRequired", message: `The log no longer reaches since ${since}. List again.` });
+};
+
+/** Every commit of a scope after one, while the log has them all. */
+export const everyCommitAfter = async (tx: Reader, after: Omit<After, "limit">): Promise<Outcome<Commit[]>> => {
+  const page = await commitsAfter(tx, { ...after, limit: DEFAULT_LIMIT });
+  if (!page.ok) return page;
+  const { commits, seq } = page.value;
+  const last = commits.at(-1)?.seq ?? seq;
+  if (last === seq) return ok(commits);
+  const more = await everyCommitAfter(tx, { ...after, since: last });
+  return more.ok ? ok([...commits, ...more.value]) : more;
 };
 
 export const stateCommits = <P extends StateCommitsParams>(arrival: Arrival<P, StateCommitsResult>): Handler<P, StateCommitsResult, Principal> =>

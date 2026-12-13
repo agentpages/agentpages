@@ -13,6 +13,8 @@ To change one, use \`doc_edit\` alone: quote words with \`find\`, or name blocks
 
 const DECKS = `Make a deck when people want slides: publish it the same way with \`"typeId": "slides"\`, then write all its slides in one \`deck_edit\` with \`ops: [{ "op": "insert", "at": { "deck": true }, "side": "end", "content": { "html": "<section>…</section>" } }]\`. To change one, name slides and elements by the ids that \`deck_read\` and \`deck_edit\` return.`;
 
+const BOARDS = `Make a whiteboard of what is better drawn than written, such as a diagram, a map or notes to sort: publish it the same way with \`"typeId": "whiteboard"\`, then draw it in one \`board_edit\` with \`ops: [{ "op": "insert", "elements": […], "arrange": { "as": "flow" } }]\`. To change one, name elements by the ids that \`board_read\` and \`board_edit\` return.`;
+
 /** What a server tells an agent before it calls any tool. */
 export const instructionsOf = (tools: readonly ToolName[]): string =>
-  [PAGES, ...(tools.includes("doc_edit") ? [DOCUMENTS] : []), ...(tools.includes("deck_edit") ? [DECKS] : [])].join("\n\n");
+  [PAGES, ...(tools.includes("doc_edit") ? [DOCUMENTS] : []), ...(tools.includes("deck_edit") ? [DECKS] : []), ...(tools.includes("board_edit") ? [BOARDS] : [])].join("\n\n");

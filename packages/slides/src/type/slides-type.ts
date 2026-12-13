@@ -1,5 +1,6 @@
+import { WORDS } from "@agentpages/deck";
 import { DECK, SLIDE, SLIDES, type TypesPublishParams } from "@agentpages/protocol";
-import { WORDS, wordsSchema } from "../words/words.js";
+import { wordsSchema } from "../words/words.js";
 
 /** What publishes the type `slides`, whose pages show `html`: the input of `types_publish` without its `opId` and `baseVersion`. */
 export const slidesType = (html: string): Omit<TypesPublishParams, "opId" | "baseVersion"> => ({

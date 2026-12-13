@@ -1,4 +1,4 @@
-import { make } from "../dom/make.js";
+import { make } from "@agentpages/parts";
 import type { DeckNow } from "../live/feed.js";
 import { kept, moved, type ShowPosition, turned, type Where } from "../place/moves.js";
 import { Bar } from "./bar.js";

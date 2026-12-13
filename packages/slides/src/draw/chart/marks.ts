@@ -1,4 +1,4 @@
-import { makeSvg } from "../../dom/make.js";
+import { makeSvg } from "@agentpages/parts";
 import { wordsAt } from "./around.js";
 import { heightOf, middleAt, type ChartPlot, said } from "./plot.js";
 import type { Bar, Series } from "./series.js";

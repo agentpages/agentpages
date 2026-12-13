@@ -22,7 +22,7 @@ const HAS_ID_KEYED_MAPS = new Set(["types_publish"]);
 const HAS_BYTES = new Set(["files_put", "state_commit"]);
 
 /** The list of tools shows the ops as one object, which says less than the schema that checks them. */
-const HAS_LISTED_OPS = new Set(["deck_edit"]);
+const HAS_LISTED_OPS = new Set(["deck_edit", "board_edit"]);
 
 const exact = TOOL_NAMES.filter((tool) => [HAS_ID_KEYED_MAPS, HAS_BYTES, HAS_LISTED_OPS].every((inexact) => !inexact.has(tool)));
 

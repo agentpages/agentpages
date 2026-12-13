@@ -1,5 +1,5 @@
 import { type ItemBranch, type ItemList, type ListItem, itemTree, type TableCell, type Theme } from "@agentpages/deck";
-import { make } from "../dom/make.js";
+import { make } from "@agentpages/parts";
 import { dress } from "./style.js";
 import { wordsOf } from "./words.js";
 

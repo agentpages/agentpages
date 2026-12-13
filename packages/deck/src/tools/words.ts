@@ -1,6 +1,9 @@
 import type { ElementContent, SlideWords } from "../html/content.js";
 import type { SlideElement } from "../elements/elements.js";
 
+/** The collection of what the elements of slides hold, with a document for each slide, until the model of slides has it. */
+export const WORDS = "words";
+
 /** The document of a slide in `WORDS`. */
 interface StoredWords {
   contents: Record<string, ElementContent>;

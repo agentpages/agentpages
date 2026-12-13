@@ -1,5 +1,5 @@
 import { type NewThing, thingOf, type ThingOp } from "@agentpages/deck";
-import { movedBy } from "../../arrange/geometry/area.js";
+import { movedBy } from "@agentpages/parts";
 import { ELEMENTS } from "../act/act.js";
 import { changeTo, grabbed } from "../act/grab.js";
 import { isPinned, type SceneElement, type SlideScene } from "../scene/scene.js";

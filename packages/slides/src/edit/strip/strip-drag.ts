@@ -1,10 +1,5 @@
+import { type Area, awaitHold, type DragActs, followPointer, make, type PointerNow, scrollAtEdges, type Slot, slotAt } from "@agentpages/parts";
 import type { Timers } from "@agentpages/protocol";
-import type { Area } from "../../arrange/geometry/area.js";
-import { type Slot, slotAt } from "../../arrange/flow/slot.js";
-import { scrollAtEdges } from "../../arrange/gesture/edge-scroll.js";
-import { type DragActs, followPointer, type PointerNow } from "../../arrange/gesture/follow.js";
-import { awaitHold } from "../../arrange/gesture/hold.js";
-import { make } from "../../dom/make.js";
 
 /** A slide that is dragged, and where it would go. */
 interface StripDrop {

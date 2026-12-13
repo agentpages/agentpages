@@ -42,10 +42,19 @@ export interface EditBasis {
     random: () => number;
 }
 
+// @public
+export const editorOf: (layout: DocumentLayout) => EditThings;
+
 // @public (undocumented)
 export class EditRefused extends Refused {
     constructor(code: ThingsCode, message: string);
 }
+
+// @public
+export type EditThings = (yjs: Y.Doc, edit: {
+    ops: readonly ThingOp[];
+    random: () => number;
+}) => LiveVerdict<null>;
 
 // @public
 export type Entries = ReadonlyMap<string, ReadonlyMap<string, unknown>>;
@@ -107,10 +116,8 @@ export const listOf: <T>(each: Rule<T>, most: number) => Rule<T[]>;
 
 // @public
 export interface LiveThings {
-    edit: (yjs: Y.Doc, edit: {
-        ops: readonly ThingOp[];
-        random: () => number;
-    }) => LiveVerdict<null>;
+    // (undocumented)
+    edit: EditThings;
     // (undocumented)
     model: LiveModel;
 }
@@ -255,7 +262,7 @@ export interface ThingPlace {
 }
 
 // @public
-export type ThingsCode = PropertyCode | "id_taken" | "target_none" | "parent_cycle" | "parent_unfit" | "kind_unknown" | "guard_missing" | "guard_mismatch" | "limit" | "op_form" | "update_form" | "writer_taken";
+export type ThingsCode = PropertyCode | "at_twice" | "end_unfit" | "file_none" | "attribute_missing" | "id_taken" | "target_none" | "parent_cycle" | "parent_unfit" | "kind_unknown" | "guard_missing" | "guard_mismatch" | "limit" | "op_form" | "update_form" | "writer_taken";
 
 // @public
 export const thingsFrom: (value: unknown) => NewThing[] | undefined;

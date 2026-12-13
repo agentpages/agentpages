@@ -4,6 +4,7 @@ import { changesText } from "./changes.js";
 import { type DeckDocuments, Draft } from "./draft.js";
 import { work } from "./ops.js";
 import { viewOf } from "./read.js";
+import { WORDS } from "./words.js";
 import { inField, refusedFor, rewording } from "./refused.js";
 import type { Bench } from "./targets.js";
 
@@ -27,6 +28,7 @@ const edited = (draft: Draft, ops: readonly DeckOp[]): DeckEdited => {
 export const createDeckEditor = (documents: DeckDocuments): DeckEditor => {
   const open = (held: HeldDeck): Draft => new Draft(documents, held);
   return {
+    words: WORDS,
     edit: (held, ops) => verdictOf(() => edited(open(held), ops)),
     read: (held, view) => verdictOf(() => viewOf(open(held).now, view)),
     changes: ({ was, now }) => changesText({ was: open(was).now, now: open(now).now }),

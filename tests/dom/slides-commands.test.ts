@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
+import { inside } from "../support/opened-view.ts";
 import { boxed, click, clip, drag, editDeck, elementIn, handleIn, layAt, lookOf, placeOf, saidIn, savedBy, shownOver, toolIn, wordsIn } from "../support/slides-edit.ts";
 import { slideEdit } from "../support/slides.ts";
-import { inside, onSlideIn, partsIn, press, sectionIn, type ViewedDeck } from "../support/slides-view.ts";
+import { onSlideIn, partsIn, press, sectionIn, type ViewedDeck } from "../support/slides-view.ts";
 
 const BOX = "position:absolute;width:300px;height:200px";
 

@@ -1,5 +1,5 @@
 import type { ElementAttributes, Theme } from "@agentpages/deck";
-import { make, makeSvg } from "../../dom/make.js";
+import { make, makeSvg } from "@agentpages/parts";
 import { aroundOf } from "./around.js";
 import { marksOf } from "./marks.js";
 import { plotOf, type Room } from "./plot.js";

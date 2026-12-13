@@ -1,4 +1,4 @@
-import { Overlay } from "../../arrange/overlay/overlay.js";
+import { Overlay } from "@agentpages/parts";
 import type { Stage } from "../../view/stage.js";
 import { followClipboard } from "./clipboard.js";
 import { EditedSlide, type EditedSlidePorts } from "./edited-slide.js";

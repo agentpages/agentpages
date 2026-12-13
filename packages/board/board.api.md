@@ -8,14 +8,16 @@ import { BoardBox } from '@agentpages/protocol';
 import { BoardKind } from '@agentpages/protocol';
 import { BoardPoint } from '@agentpages/protocol';
 import { BoardProperties } from '@agentpages/protocol';
+import { EditThings } from '@agentpages/things';
 import { LiveThings } from '@agentpages/things';
 import { PropertyFault } from '@agentpages/things';
 import { PropertyWrite } from '@agentpages/things';
+import { ThingOp } from '@agentpages/things';
 import { Undo } from '@agentpages/things';
 import * as Y from 'yjs';
 
 // @public
-export interface Board {
+export interface Board extends LineSurroundings {
     childrenOf: (group: string | null) => string[];
     elements: ReadonlyMap<string, BoardElement>;
     parentOf: (id: string) => string | null;
@@ -71,6 +73,9 @@ export interface BoardPicture extends Having<"at" | "size" | "file" | "alt"> {
     kind: "picture";
 }
 
+// @public
+export type BoardSets = ReadonlyMap<string, StoredProperties>;
+
 // Warning: (ae-forgotten-export) The symbol "Words" needs to be exported by the entry point index.d.ts
 //
 // @public (undocumented)
@@ -104,10 +109,13 @@ export const boxAround: (boxes: readonly BoardBox[]) => BoardBox | undefined;
 export type BoxedElement = BoardSticky | BoardText | BoardShape | BoardPicture;
 
 // @public
-export const boxesOf: (input: Board) => Map<string, BoardBox>;
+export const boxesOf: (board: Board) => Map<string, BoardBox>;
 
 // @public
-export const boxOf: (element: BoardElement, elementOf: ElementById) => BoardBox | undefined;
+export const boxOf: (element: BoardElement, surroundings: LineSurroundings) => BoardBox | undefined;
+
+// @public
+export const changeBetween: (was: Board, board: Board) => BoardChange;
 
 // @public
 export const createBoardDocument: (input: {
@@ -115,13 +123,29 @@ export const createBoardDocument: (input: {
 }) => LiveThings;
 
 // @public
+export const drafted: (board: Board, draft: BoardSets) => Board;
+
+// @public
+export const editBoard: EditThings;
+
+// @public
 export type ElementById = (id: string) => BoardElement | undefined;
+
+// @public
+export const ELEMENTS = "elements";
 
 // @public
 export const followBoard: (yjs: Y.Doc, to: (change: BoardChange) => void) => (() => void);
 
 // @public
-export const lineEnds: (input: Pick<BoardLine, "from" | "to">, elementOf: ElementById) => [BoardPoint, BoardPoint] | undefined;
+export const lineEnds: (line: Pick<BoardLine, "id" | "from" | "to">, input: LineSurroundings) => [BoardPoint, BoardPoint] | undefined;
+
+// @public
+export interface LineSurroundings {
+    bundleOf: (id: string) => readonly BoardLine[];
+    // (undocumented)
+    elementOf: ElementById;
+}
 
 // Warning: (ae-forgotten-export) The symbol "Stroke" needs to be exported by the entry point index.d.ts
 //
@@ -162,6 +186,13 @@ export interface StoredProperties extends Omit<BoardProperties, "from" | "to"> {
 export const strokeThrough: (points: readonly BoardPoint[]) => Stroke;
 
 // @public
+export const TEXT_SIZES: Readonly<Record<NonNullable<BoardProperties["text-size"]>, number>>;
+
+export { ThingOp }
+
+export { Undo }
+
+// @public
 export const undoBoard: (yjs: Y.Doc) => Undo;
 
 // @public (undocumented)
@@ -184,6 +215,12 @@ export interface Unwritten {
     // (undocumented)
     text: Own<BoardText>;
 }
+
+// Warning: (ae-forgotten-export) The symbol "Words_2" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "Size" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const wordRoom: (element: Words_2) => Size;
 
 // (No @packageDocumentation comment for this package)
 

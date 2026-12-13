@@ -510,6 +510,9 @@ export const undoDeck: (yjs: Y.Doc) => Undo;
 export const undoSlide: (yjs: Y.Doc) => Undo;
 
 // @public
+export const WORDS = "words";
+
+// @public
 export const writeElements: (elements: readonly SlideElement[], source: HtmlSource) => string;
 
 // @public

@@ -16,7 +16,7 @@ export const deckRead = (editor: DeckEditor): Handler<DeckReadParams, DeckReadRe
     const { deps, params: { view }, target: page } = context;
     const models = await deckModels(tx, page);
     if (!models.ok) return models;
-    const holding = { deps, page, models: models.value };
-    const text = view.kind === "since" ? await changesSince(tx, { context, editor, holding, since: view.seq }) : editor.read(await heldNow(tx, holding), view);
+    const holding = { deps, page, models: models.value, editor };
+    const text = view.kind === "since" ? await changesSince(tx, { context, holding, since: view.seq }) : editor.read(await heldNow(tx, holding), view);
     return text.ok ? ok(parsed(SCHEMAS.result, { seq: await seqOf(tx, pageScope(page.info.pageId)), text: text.value })) : text;
   });

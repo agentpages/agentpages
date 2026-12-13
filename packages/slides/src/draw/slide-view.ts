@@ -1,6 +1,5 @@
 import { type Slide, themeCss } from "@agentpages/deck";
-import type { Area } from "../arrange/geometry/area.js";
-import { make } from "../dom/make.js";
+import { type Area, make } from "@agentpages/parts";
 import { BASE_CSS } from "./base-css.js";
 import { classesOf } from "./blocks.js";
 import { drawElements } from "./elements.js";

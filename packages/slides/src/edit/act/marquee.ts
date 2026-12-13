@@ -1,6 +1,4 @@
-import { aroundPoints, type Point } from "../../arrange/geometry/area.js";
-import { levelArea } from "../../arrange/geometry/turn.js";
-import { caughtBetween } from "../../arrange/select/marquee.js";
+import { aroundPoints, caughtBetween, levelArea, type Point } from "@agentpages/parts";
 import { canChange } from "../scene/reach.js";
 import type { SceneElement, SlideScene } from "../scene/scene.js";
 import type { HandAct } from "./act.js";

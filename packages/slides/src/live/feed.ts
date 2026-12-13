@@ -1,8 +1,9 @@
 import type { State } from "@agentpages/client";
-import type { DeckReading, Slide } from "@agentpages/deck";
+import { type DeckReading, type Slide, WORDS } from "@agentpages/deck";
+import type { FollowedPage } from "@agentpages/parts";
 import { type Cancel, DECK, MAIN, SLIDES, type Timers } from "@agentpages/protocol";
-import { WORDS, type WordsOfSlide } from "../words/words.js";
-import { type DeckStep, Edits, type StepFault } from "./edits.js";
+import type { WordsOfSlide } from "../words/words.js";
+import { type DeckStep, Edits } from "./edits.js";
 import type { StepPlace } from "./history.js";
 
 /** A deck as a commit left it. What did not change since the last one is the same object. */
@@ -23,21 +24,12 @@ export interface FeedPorts {
   retryMs: number;
 }
 
-export interface FeedListener {
-  /** Called when the deck was read, and after each commit that changes it. */
-  show: (now: DeckNow) => void;
-  /** Whether what others write arrives. */
-  current: (isCurrent: boolean) => void;
-  /** Called when the Store refuses what a person did. The deck is then read anew, without that. */
-  refused: (fault: StepFault) => void;
-}
-
 const nothing = (): void => {};
 
 /** Follows every document of a deck through one log, so that a commit over several slides is shown as one. */
 export class DeckFeed {
   readonly #ports: FeedPorts;
-  readonly #to: FeedListener;
+  readonly #to: FollowedPage<DeckNow>;
   #edits: Edits;
   #stop: Cancel = nothing;
   /** Whether what is shown is the copy that a step is done to. */
@@ -45,7 +37,7 @@ export class DeckFeed {
   /** The last reading of every document. What is on its way to one before it is dropped. */
   #reading = Symbol("reading");
 
-  constructor(ports: FeedPorts, to: FeedListener) {
+  constructor(ports: FeedPorts, to: FollowedPage<DeckNow>) {
     this.#ports = ports;
     this.#to = to;
     this.#edits = this.#unedited();

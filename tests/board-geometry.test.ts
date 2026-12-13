@@ -1,4 +1,4 @@
-import { boxAround, type BoardElement, type BoardEnd, boxesOf, lineEnds, pointsOf, scaled, strokeThrough } from "@agentpages/board";
+import { type Board, boxAround, type BoardElement, type BoardEnd, boxesOf, lineEnds, pointsOf, scaled, strokeThrough } from "@agentpages/board";
 import type { BoardPoint } from "@agentpages/protocol";
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
@@ -7,8 +7,8 @@ import { readingOf } from "./support/deck-live.ts";
 
 /** Two shapes of one form, the second 400 to the right of the first and some way down, and a board to read them from. */
 const endsBetween = (shape: string, down: number): [BoardPoint, BoardPoint] | undefined => {
-  const { elements } = readingOf(boardWith(element("a", "shape", { shape, size: [100, 60] }), element("b", "shape", { shape, at: [400, down], size: [100, 60] })));
-  return lineEnds({ from: { element: "a" }, to: { element: "b" } }, (id) => elements.get(id));
+  const board = readingOf(boardWith(element("a", "shape", { shape, size: [100, 60] }), element("b", "shape", { shape, at: [400, down], size: [100, 60] })));
+  return lineEnds({ id: "l", from: { element: "a" }, to: { element: "b" } }, board);
 };
 
 const near = ({ x, y }: BoardPoint): unknown => ({ x: expect.closeTo(x, 6) as unknown, y: expect.closeTo(y, 6) as unknown });
@@ -29,14 +29,13 @@ test.each(LEFT)("[BOARD-19] a slanted line leaves the outline of a %s where the 
 const BOXED: Record<string, object> = { sticky: {}, text: {}, picture: { file: "f1" } };
 
 test.each(Object.entries(BOXED))("[BOARD-12] a line can be bound to a %s, and stops at its box", (kind, set) => {
-  const { elements } = readingOf(boardWith(element("a", kind, { ...set, size: [100, 60] })));
+  const board = readingOf(boardWith(element("a", kind, { ...set, size: [100, 60] })));
 
-  expect(lineEnds({ from: { element: "a" }, to: { x: 50, y: 230 } }, (id) => elements.get(id))).toStrictEqual([point(50, 64), point(50, 230)].map(near));
+  expect(lineEnds({ id: "l", from: { element: "a" }, to: { x: 50, y: 230 } }, board)).toStrictEqual([point(50, 64), point(50, 230)].map(near));
 });
 
-const none = (): BoardElement | undefined => undefined;
 
-const between = (from: BoardEnd, to: BoardEnd): unknown => lineEnds({ from, to }, none);
+const between = (from: BoardEnd, to: BoardEnd): unknown => lineEnds({ id: "l", from, to }, readingOf(boardWith()));
 
 test("[BOARD-19] a line between two points goes all the way, and one to where it starts has no length", () => {
   expect(between(point(1, 2), point(-30, 40))).toStrictEqual([point(1, 2), point(-30, 40)]);
@@ -48,6 +47,47 @@ test("[BOARD-19] a line between two elements with no room between them has no le
   const overlapping = boardWith(shapeAt("a", [0, 0]), shapeAt("b", [50, 0]), shapeAt("c", [0, 0]), element("l", "line", { from: { element: "a" }, to: { element: "b" } }), element("m", "line", { from: { element: "a" }, to: { element: "c" } }));
 
   expect(["l", "m"].map((id) => boxOn(overlapping, id))).toStrictEqual([{ x: 75, y: 30, w: 0, h: 0 }, { x: 50, y: 30, w: 0, h: 0 }]);
+});
+
+type Line = [id: string, from: string, to: string, text?: string];
+
+/** A board of two shapes, 400 apart to the right or downwards, with lines between them, and where each line goes. */
+const sideBySide = (down: boolean, ...lines: Line[]): Record<string, [BoardPoint, BoardPoint] | undefined> => {
+  const ends = lines.map(([id, from, to, text = ""]) => element(id, "line", { from: { element: from }, to: { element: to }, text }));
+  const board = readingOf(boardWith(shapeAt("a", [0, 0]), shapeAt("b", down ? [0, 400] : [400, 0]), ...ends));
+  return Object.fromEntries([...board.elements.values()].flatMap((one) => (one.kind === "line" ? [[one.id, lineEnds(one, board)]] : [])));
+};
+
+test("[BOARD-19] lines between the same two elements lie beside each other by their ids, whichever way they go and in whatever order they were made", () => {
+  const drawn = { l: [point(104, 14), point(396, 14)], m: [point(396, 30), point(104, 30)], n: [point(104, 46), point(396, 46)] };
+
+  expect(sideBySide(false, ["l", "a", "b"], ["m", "b", "a"], ["n", "a", "b"])).toStrictEqual(drawn);
+  expect(sideBySide(false, ["n", "a", "b"], ["m", "b", "a"], ["l", "a", "b"])).toStrictEqual(drawn);
+  expect(sideBySide(false, ["m", "a", "b"])).toStrictEqual({ m: [point(104, 30), point(396, 30)] });
+});
+
+test("[BOARD-19] lines beside each other leave their words room, up to what the elements have", () => {
+  const apart = ({ l, m }: ReturnType<typeof sideBySide>, axis: "x" | "y"): number => Math.abs(Number(l?.[0][axis]) - Number(m?.[0][axis]));
+
+  expect(apart(sideBySide(false, ["l", "a", "b", "approved"], ["m", "b", "a", "needs changes"]), "y")).toBeCloseTo(23, 6);
+  expect(apart(sideBySide(true, ["l", "a", "b", "yes"], ["m", "b", "a", "no"]), "x")).toBeCloseTo((36 + 28) / 2 + 4, 6);
+  expect(apart(sideBySide(true, ["l", "a", "b", "approved"], ["m", "b", "a", "needs changes"]), "x")).toBeCloseTo(75, 6);
+});
+
+const startIn = (board: Board, id: string): BoardPoint => lineEnds({ id, from: { element: "a" }, to: { element: "b" } }, board)?.[0] ?? point(0, 0);
+
+/** Half of each side of a shape, and how a point is on its outline: 1 of it. */
+const OUTLINES: [string, (across: number, down: number) => number][] = [["rect", Math.max], ["ellipse", Math.hypot], ["diamond", (across, down) => across + down]];
+
+test.each(OUTLINES)("[BOARD-19] slanted lines beside each other begin at the outline of a %s", (shape, outline) => {
+  const [a, b] = [{ shape, size: [100, 60] }, { shape, at: [300, 200], size: [100, 60] }];
+  const tied = ["l", "m"].map((id) => element(id, "line", { from: { element: "a" }, to: { element: "b" } }));
+  const board = readingOf(boardWith(element("a", "shape", a), element("b", "shape", b), ...tied));
+  const way = { x: 300 / Math.hypot(300, 200), y: 200 / Math.hypot(300, 200) };
+  const starts = ["l", "m"].map((id) => startIn(board, id));
+
+  for (const { x, y } of starts) expect(outline(Math.abs(x - 4 * way.x - 50) / 50, Math.abs(y - 4 * way.y - 30) / 30)).toBeCloseTo(1, 6);
+  expect(Math.abs((Number(starts[0]?.x) - Number(starts[1]?.x)) * way.y - (Number(starts[0]?.y) - Number(starts[1]?.y)) * way.x)).toBeCloseTo(16, 6);
 });
 
 test("[BOARD-9] [BOARD-10] the box of a group is that of all it holds, whatever stands in what, and one that holds nothing has none", () => {

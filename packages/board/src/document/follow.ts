@@ -4,13 +4,13 @@ import type * as Y from "yjs";
 import { elementOf } from "../elements/elements.js";
 import { KINDS, propertiesOf } from "../elements/rules.js";
 import type { BoardElement, BoardEnd } from "../elements/types.js";
-import { type Board, boardWith, ELEMENTS } from "./board.js";
+import { type Board, boardOf, boardTree, boardWith, ELEMENTS } from "./board.js";
 
 /** What changed on a board at once. */
 export interface BoardChange {
   /** The board as it is now, the same as `readBoard` gives. An element that did not change is the same object as before. */
   board: Board;
-  /** What is to be drawn: the elements that came or were written to, and the lines that are bound to one of them. Not one that only stands elsewhere. */
+  /** What is to be drawn: the elements that came or were written to, the lines that are bound to one of them, and those beside a line that came, went or changed. Not one that only stands elsewhere. */
   changed: ReadonlySet<string>;
   /** The elements that are not there any more. */
   gone: ReadonlySet<string>;
@@ -69,9 +69,16 @@ const isSameOrder = (was: Board, now: Board): boolean => {
 
 const isAtOne = (end: BoardEnd, ids: ReadonlySet<string>): boolean => "element" in end && ids.has(end.element);
 
-const changeOf = (was: Board, board: Board): BoardChange => {
+/** Whether a line has others beside it, or others than before. */
+const isBesideOthers = (id: string, [was, now]: [Board, Board]): boolean => {
+  const [before, after] = [was.bundleOf(id), now.bundleOf(id)];
+  return before.length !== after.length || after.some((line, at) => line !== before[at]);
+};
+
+/** What is to be drawn of a board where another one is drawn. */
+export const changeBetween = (was: Board, board: Board): BoardChange => {
   const anew = new Set([...board.elements].filter(([id, element]) => was.elements.get(id) !== element).map(([id]) => id));
-  const bound = [...board.elements.values()].filter((element) => element.kind === "line" && (isAtOne(element.from, anew) || isAtOne(element.to, anew)));
+  const bound = [...board.elements.values()].filter((element) => element.kind === "line" && (isAtOne(element.from, anew) || isAtOne(element.to, anew) || isBesideOthers(element.id, [was, board])));
   return {
     board,
     changed: new Set([...anew, ...bound.map(({ id }) => id)]),
@@ -80,7 +87,7 @@ const changeOf = (was: Board, board: Board): BoardChange => {
   };
 };
 
-const NOTHING: Board = { elements: new Map(), childrenOf: () => [], parentOf: () => null };
+const NOTHING: Board = boardOf(boardTree(new Map()));
 
 const isChange = ({ changed, gone, isRearranged }: BoardChange): boolean => changed.size > 0 || gone.size > 0 || isRearranged;
 
@@ -92,9 +99,9 @@ export const followBoard = (yjs: Y.Doc, to: (change: BoardChange) => void): (() 
   const map = yjs.getMap(ELEMENTS);
   const kept = new KeptBoard(map);
   let board = kept.after(map.keys());
-  to(changeOf(NOTHING, board));
+  to(changeBetween(NOTHING, board));
   const tell = ({ keysChanged }: Y.YMapEvent<unknown>): void => {
-    const change = changeOf(board, kept.after(keysChanged));
+    const change = changeBetween(board, kept.after(keysChanged));
     ({ board } = change);
     if (isChange(change)) to(change);
   };

@@ -1,6 +1,5 @@
 import type { ElementAttributes } from "@agentpages/deck";
-import { make } from "../dom/make.js";
-import type { Crop } from "./crop.js";
+import { type Crop, make } from "@agentpages/parts";
 import type { Draw } from "./source.js";
 
 const shareOf = (part: string | undefined): number => (part === undefined ? 0 : Number(part.slice(0, -1)) / 100);

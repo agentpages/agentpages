@@ -200,7 +200,7 @@ A type can declare a collection live, under a model (section 6). The rules below
 - A `merge` whose `update` the model cannot read, or that builds on an update the document does not hold, returns `InvalidParams`. `[LIVE-5]`
 - A `merge` that brings nothing new, or a `restore` of what the document already holds, changes nothing and produces no `Change`. `[LIVE-6]`
 - The `Change` of a `merge`, a `restore`, or a `delete` of a live document carries an `update`, and no other does. Whoever holds the document as the revision before left it merges `update` to hold it as this one leaves it. `[LIVE-7]`
-- A model may repair what a change would leave, in the same commit. The `update` then includes the repair, and `notices` says in words what was repaired. Without a repair there are no `notices`. `[LIVE-8]`
+- A model may repair what a change would leave, in the same commit. The `update` then includes the repair, and `notices` says in words what was repaired. A model may also say there what of an update has no effect. Without either there are no `notices`. `[LIVE-8]`
 - A `restore` makes the document what `revision` left it, as a new revision. It brings a deleted document back. A delete and a restore are edits of the one state. What neither had seen stays. `[LIVE-9]`
 - Every revision is kept for as long as the page: after its commit is no longer kept, and after its document is deleted. `history` returns them newest first. `deleted` says that the revision deleted the document. `[LIVE-10]`
 - `get` with a `revision` returns the document as that revision left it. A `revision` that is not in the history, or that deleted the document, returns `NotFound` from `get` and from `restore`, which decides it where it decides an `InvalidParams` of section 2.1 that depends on what the Store holds. A document that is not live has no history. `[LIVE-11]`
@@ -665,6 +665,7 @@ type DeckView =
 - A `<section>` and an element may bring an `id` that nothing in the deck has or had. Without one they get one. `[DECK-35]`
 - A `replace` keeps what it can: an element that has the `id` and the kind of one that was there is that one, and changes only in what differs. Of a `replace` of one element, the first of its kind that brings no `id` is that element. The first `<section>` of a `replace` of a slide is that slide, and the others follow it. `[DECK-36]`
 - Elements go to another slide with a `move` and keep their ids, unless that slide had an id before: then a notice says which is new. `[DECK-37]`
+- Rough: what someone else writes to an element on the slide that it left, not knowing that it moved, does not follow it. The notice of DECK-47 tells them. What elements hold is in `words`, where only a `put` with `ifRevision` finds out that somebody else wrote first.
 - A `set` of a slide or an element takes properties of section 6.2 as `style`, one by one and no shorthand. Its `attrs` are the attributes there, `class`, the names of styles with a space between, and of a slide `skipped`. A `set` of the deck takes `title`, `size` and `cover` as `attrs`, and one of the theme `colors`, `fonts`, `kinds` and `styles`, each by name. `null` removes what it is set to. `[DECK-38]`
 - `where` is every element of the deck that has all it names: a kind, a style, a slide that it is on, a section that its slide is in. `[DECK-39]`
 - The `text` of an edit says what is new or changed: `@<id> <hash>` with a few words for each slide and, on a slide that was there, for each element, and `@gone <id>` for what is gone. `@order` has the ids of all slides when their order changed, `@deck` what the deck is, and `@theme` says that the theme changed. The view `since` says the same of all that changed after a `seq`. Of a slide whose `words` (section 6.3) changed it names every element that holds some. `[DECK-40]`
@@ -718,7 +719,7 @@ A refusal names all faults at once, up to a hundred. A Store refuses as `limit` 
 
 ### 5.9 Boards
 
-A board is a page of a type whose collection `board` is live under the model `board` (section 6.4). What is on it is the document `main` of that collection. An agent puts elements on a board and changes them by op. `board_edit` takes `{ opId, pageId, ops }`, where `ops` is `BoardOp[]`, and returns `{ seq, text, notices, findings }`, where `findings` is `BoardFindings`. `board_read` takes `{ pageId, view }`, where `view` is a `BoardView`, and returns `{ seq, text }`.
+A board is a page of a type whose collection `board` is live under the model `board` (section 6.4). What is on it is the document `main` of that collection. An agent puts elements on a board and changes them by op.
 
 ```ts
 type BoardKind = "sticky" | "text" | "shape" | "line" | "pen" | "picture" | "group";
@@ -790,12 +791,20 @@ interface BoardFindings {
 }
 ```
 
-The properties are those of section 6.4, but `from` and `to` name an element by its id alone. A `gap` is 0 to 20,000 and `columns` 1 to 20,000. `move` changes what is painted over what, and which group holds it. A revision is restored with `state_commit`.
+| Id | Tool | Input | Output |
+|---|---|---|---|
+| `[BOARD-27]` | `board_edit` | `{ opId, pageId, ops: BoardOp[] }` | `{ seq: number, text: string, notices: string[], findings: BoardFindings }` |
+| `[BOARD-28]` | `board_read` | `{ pageId, view: BoardView }` | `{ seq: number, text: string }` |
+
+The properties are those of section 6.4, but `from` and `to` name an element by its id alone. A `gap` is 0 to 20,000 and `columns` 1 to 20,000. A side of the box of a `region` is 1 to 2,000,000, and a box in a finding may be of any whole numbers. `move` changes what is painted over what, and which group holds it. A revision is restored with `state_commit`.
 
 - A Store lists both tools exactly when `state.models` has `board`. `[BOARD-1]`
-- An edit is one commit of all its ops or none. A target is one on the board before the first op, or one that an earlier op of the edit names. `[BOARD-2]`
+- An edit has at least one op. It is one commit of all its ops or none. A target is one on the board before the first op, or one that an earlier op of the edit names. `[BOARD-2]`
+- On a page that is no board they return `InvalidParams`, which says what to call instead. `[BOARD-29]`
+- `since` beyond the log returns `ResyncRequired`, as `state/commits` does. `[BOARD-30]`
 - An element that is inserted without a place stands where it overlaps nothing. The answer names the id and the box of every element the edit made or placed. `[BOARD-3]`
 - An `arrange` leaves no two of the elements it arranges overlapping. It writes their `at` and nothing else. `[BOARD-4]`
+- A `flow` puts each element after those that a line leads from to it, whatever the head of the line, but for a line that closes a cycle. Without a `gap` it leaves room for the words of the lines between two layers. `[BOARD-31]`
 - A `delete` takes the hash of each element as `ifHash`, or `force: true`. Every other op merges with what others do. `[BOARD-5]`
 - In `ops` and in `view`, a field or a value that is not of these types returns `InvalidParams` that names it and what may stand there. VER-1 is of every other field. `[BOARD-25]`
 - An op that cannot be made is refused with one of these as its `code`. The message names the op, the field, what was received and what is allowed. `[BOARD-6]`
@@ -901,6 +910,7 @@ interface TypeContent {
 - A `place` is `{ parent?, order }`. Things with one `parent`, and those with none, stand in the order of their `order`, compared by code unit, and then of their id. An `order` is letters and digits and does not end in `0`, so there is always another between two. `[DECK-10]`
 - A move writes a `place` and nothing else, so whatever else is written to the thing at the same time stays. Of two moves of one thing one stands, whole. `[DECK-11]`
 - A delete sets `gone` on the thing and on all that is in it. An undo of it takes `gone` away again. `[DECK-12]`
+- A `merge` that changes a thing which was `gone` before it, and leaves it `gone`, is kept, and a notice names the thing. `[DECK-47]`
 - A section holds slides, and a `group` or a `shape` holds elements. A thing whose parent is gone, is not there or holds nothing reads as if it stood right after that parent, or where its own `order` puts it when that parent has no place. Nothing is written, so it is back in its parent when the parent is back. `[DECK-13]`
 - A `merge` that would leave things in each other puts each of them that it moved back where it was, with a notice. `[DECK-14]`
 - The `kind` of a thing does not change. A `merge` that gives a thing that is there another one returns `InvalidParams` with the `code` `id_taken`. `[DECK-15]`
@@ -993,7 +1003,7 @@ A person who may write the page changes the deck in the same view:
 | `sticky` | `at` `[0, 0]`, `size` `[200, 200]`, `fill` `yellow`, `text` empty, `text-size` `m`, `text-align` `center` |
 | `text` | `at` `[0, 0]`, `size` `[240, 50]`, `color` `black`, `text` empty, `text-size` `m`, `text-align` `left` |
 | `shape` | `shape` `rect`, `at` `[0, 0]`, `size` `[160, 80]`, `fill` `none`, `color` `black`, `stroke-width` `medium`, `stroke-style` `solid`, `text` empty, `text-size` `m`, `text-align` `center` |
-| `line` | `from`, `to`, `head` `none`, `color` `black`, `stroke-width` `medium`, `stroke-style` `solid`, `text` empty |
+| `line` | `from`, `to`, `head` `end`, `color` `black`, `stroke-width` `medium`, `stroke-style` `solid`, `text` empty |
 | `pen` | `at` `[0, 0]`, `points`, `color` `black`, `stroke-width` `medium` |
 | `picture` | `at` `[0, 0]`, `size` `[320, 240]`, `file`, `alt` empty |
 | `group` | none |
@@ -1004,10 +1014,11 @@ The values of each are those of `BoardProperties` in section 5.9. `thin`, `mediu
 
 - The view draws the board from its document alone. Nothing of a board runs or is loaded from an address. `[BOARD-17]`
 - A view opens with the whole board in sight, at 100% at most. `[BOARD-18]`
-- A line ends 4 units before the outline of each element it is bound to, on the way between their centres. Where there is no room for it, it has no length. It follows them with no write. `[BOARD-19]`
+- A line ends 4 units before the outline of each element it is bound to, on the way between their centres. Where there is no room for it, it has no length. It follows them with no write. Lines between the same two elements, either way, lie beside each other in the order of their ids, as far apart as their words need and the elements have room for. `[BOARD-19]`
 - A gesture of a person is one commit, and one step of their undo. `[BOARD-20]`
 - An undo takes back only what its viewer wrote, and leaves what another wrote to the same property since. `[BOARD-21]`
 - Words that do not fit a sticky or a shape are shown smaller, down to 10. Nothing is written for it. `[BOARD-22]`
+- Words have the box of a `text`, that of a `sticky` or a `rect` less 12 at each side, 76% of the width and 64% of the height of an `ellipse`, and 60% and 40% of a `diamond`. An agent is told of words that do not fit there. `[BOARD-32]`
 - A view writes a change of more than `maxUpdateBytes` as several updates (LIVE-12), and no pen stroke needs more than one. `[BOARD-23]`
 - A view shows where each other viewer points, what they have selected and which element they type in, from presence. `[BOARD-24]`
 

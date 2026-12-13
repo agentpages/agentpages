@@ -1,4 +1,4 @@
-import { make, makeSvg } from "../../dom/make.js";
+import { make, makeSvg } from "../dom/make.js";
 
 /** A button of a row of tools. */
 export interface ToolButton<Name extends string> {

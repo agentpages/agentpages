@@ -1,4 +1,4 @@
-import { type Area, middleOf, type Point } from "../arrange/geometry/area.js";
+import { type Area, middleOf, type Point } from "@agentpages/parts";
 
 /** Where a line ends, and which way it leaves from there: one step along one axis. */
 export interface LinePoint {
