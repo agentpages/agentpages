@@ -13,6 +13,7 @@ const FAULTS: readonly (readonly [html: string, faults: readonly (readonly [code
   ['<p id="a b">a</p>', [["attribute_value", "id"]]],
   ['<p id="a">a</p><p id="a">b</p>', [["id_taken", "id"]]],
   ['<line from="none" to="1,2">', [["target_none", "from"]]],
+  ['<p>a <a href="javascript:x">b</a></p>', [["attribute_value", "href"]]],
   ["<chart></chart>", [["chart_form"]]],
   ['<chart>{"mark":"pie","x":"a"}\n\na,b</chart>', [["chart_form", "mark"]]],
   ['<chart>{"mark":"bar"}\n\na<b>a</b></chart>', [["chart_form"]]],

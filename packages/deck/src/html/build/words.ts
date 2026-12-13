@@ -35,7 +35,7 @@ export class Wording {
   /** What every word of an element has when the element is a link. */
   linkOf(box: Box): Marks {
     const { node } = box;
-    const href = node.tag === "a" ? attributeOf(node, "href") : undefined;
+    const href = attributeOf(node, "href");
     if (href === undefined) return {};
     if (!LINK_PATTERN.test(href)) {
       refuse(this.#making, { node, code: "attribute_value", property: "href", reason: `href is "${cut(href)}", and takes an address that starts with https://, http://, mailto: or #` });
