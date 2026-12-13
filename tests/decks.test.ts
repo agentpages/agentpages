@@ -1,8 +1,9 @@
 import { expect, test } from "vitest";
 import { agentOf, called, type Server, started } from "./support/app.ts";
+import { commitIn, doing, noticesIn, opening, sent } from "./support/deck-person.ts";
 import { elementOf, idsOn, newDeck, orderIn, PILOT, slideOf, slides, themeOf } from "./support/deck-tools.ts";
 import { DECK_PORTS } from "./support/stored-deck.ts";
-import { ADVERTISED, ALICE, inTurn, op, PAGE, world } from "./support/store.ts";
+import { ADVERTISED, ALICE, inTurn, op, PAGE, uuid, world } from "./support/store.ts";
 
 test("[DECK-31] [DECK-32] [DECK-33] [DECK-34] [DECK-35] writes a deck in one call, whose ids are those that were sent, and reads it back", async () => {
   const deck = await newDeck();
@@ -221,4 +222,18 @@ test("[DECK-1] a Store that has the models of decks and nothing to edit them wit
 
   expect(() => world({ ports: { models }, config })).toThrow(new RangeError("The Store has the models deck and slide, and no decks to edit them with."));
   expect(() => world({ ports: { models, decks }, config })).not.toThrow();
+});
+
+test("[LIVE-8] [DECK-47] tells who restyles an element on a slide that it has left, and changes nothing that shows", async () => {
+  const deck = await newDeck(PILOT);
+  const person = await opening(deck, "s1");
+  await deck.edit({ op: "move", target: { element: "b" }, to: { slide: "s3" }, side: "end" });
+  doing(person, { ops: [{ op: "set", root: "elements", id: "b", set: { "letter-spacing": "4px" } }, { op: "set", root: "elements", id: "a", set: { opacity: "0.5" } }] });
+  const notices = noticesIn(commitIn(await sent(deck, { copies: [person], opId: uuid(1) })));
+
+  expect(notices).toStrictEqual([expect.stringMatching(/shows nowhere: b\.$/u)]);
+  await expect(elementOf(deck, "a")).resolves.toContain("opacity:0.5");
+  await expect(elementOf(deck, "b")).resolves.not.toContain("letter-spacing");
+  doing(person, { ops: [{ op: "delete", root: "elements", ids: ["b"], force: true }] });
+  expect(noticesIn(commitIn(await sent(deck, { copies: [person], opId: uuid(2) })))).toStrictEqual([]);
 });

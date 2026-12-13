@@ -1,26 +1,17 @@
 import { sameYjs } from "./same-yjs.ts";
-import { createDeckDocument, createSlideDocument, type LiveThings, type ThingOp } from "@agentpages/deck";
-import { type DeckOp, FailureSchema, fromBase64, TOOL_SCHEMAS, toBase64, validate } from "@agentpages/protocol";
+import { readSlide, type ThingOp } from "@agentpages/deck";
+import { type Commit, type DeckOp, FailureSchema, TOOL_SCHEMAS, validate } from "@agentpages/protocol";
 import * as Y from "yjs";
 import { called } from "./app.ts";
 import { type AgentDeck, elementOf, newDeck, orderIn, PILOT, slideOf } from "./deck-tools.ts";
-import { updateOf } from "./deck-live.ts";
+import { commitIn, type Copy, doing, opening, sent, stateOf } from "./deck-person.ts";
 import { below, type Random, seeded } from "./random.ts";
-import { inTurn, op, PAGE, resultOf, uuid } from "./store.ts";
+import { inTurn, op, PAGE, uuid } from "./store.ts";
 
 const SLIDE_IDS = ["s1", "s2", "s3"];
 
 /** Texts that everybody restyles, and nobody moves to another slide or takes away. */
 const TEXTS: Record<string, readonly string[]> = { s1: ["a", "b"], s2: ["c", "d", "e", "f"], s3: ["h", "i"] };
-
-/** A document that a person has open, with what they did and did not send yet. */
-interface Copy {
-  collection: string;
-  id: string;
-  of: LiveThings;
-  yjs: Y.Doc;
-  unsent: Uint8Array[];
-}
 
 /** An agent has a property of its own, so that nobody else sets what it set. */
 interface Agent {
@@ -28,6 +19,13 @@ interface Agent {
   property: string;
   /** The texts it added, by what they say, with the hash that each had when the agent read it. */
   own: Map<string, { id: string; hash: string }>;
+}
+
+/** What the person set of a text, on the slide where they saw it. */
+interface Mark {
+  slide: string;
+  id: string;
+  value: string;
 }
 
 export interface Company {
@@ -39,6 +37,14 @@ export interface Company {
   set: Map<string, { id: string; property: string; value: string }>;
   /** The groups that the person added. */
   groups: Set<string>;
+  /** What the person set of the texts of agents, who move those to other slides and take them away, and did not send yet. */
+  marks: Mark[];
+  /** What the deck had of that once it was sent, by the text. */
+  kept: Map<string, string>;
+  /** The texts of which it had nothing, and the person was told. */
+  told: string[];
+  /** The same, and the person was told nothing. */
+  untold: string[];
   /** How many edits were refused because another came first. */
   late: number;
   /** How many moves left everything where it was. */
@@ -126,9 +132,22 @@ const removes: Act = async (company, { own }) => {
 
 const ACTS: readonly Act[] = [adds, adds, adds, restyles, restyles, restyles, moves, moves, reorders, rewrites, rewrites, removes];
 
-const opsOfPerson = (company: Company, { collection, id }: Copy): ThingOp[] => {
+/** The texts of agents that are on a slide as the person has it. */
+const agentsOn = ({ yjs }: Copy): string[] => Object.keys(readSlide(yjs).hashes).filter((id) => /^(?:ann|ben)\d/u.test(id));
+
+/** Restyles a text of an agent, which may be on another slide by now. */
+const marks = (company: Company, { slide, id }: { slide: string; id: string }): ThingOp => {
+  const value = `${String(next(company))}px`;
+  company.marks = [...company.marks.filter((mark) => mark.slide !== slide || mark.id !== id), { slide, id, value }];
+  return { op: "set", root: "elements", id, set: { "letter-spacing": value } };
+};
+
+const opsOfPerson = (company: Company, copy: Copy): ThingOp[] => {
+  const { collection, id } = copy;
   const { random, set, groups } = company;
   if (collection === "deck") return [{ op: "move", root: "outline", ids: [oneOf(random, SLIDE_IDS)], at: { side: oneOf(random, ["start", "end"]) } }];
+  const agents = agentsOn(copy);
+  if (agents.length > 0 && random() < 0.4) return [marks(company, { slide: id, id: oneOf(random, agents) })];
   const texts = TEXTS[id] ?? [];
   const [text, n] = [oneOf(random, texts), next(company)];
   const value = `${String(n)}px`;
@@ -140,36 +159,33 @@ const opsOfPerson = (company: Company, { collection, id }: Copy): ThingOp[] => {
   return [{ op: "insert", root: "elements", things: [{ id: `cat${String(n)}`, kind: "group", set: { width: "10px", height: "10px" } }], at: { side: "before", of: text } }];
 };
 
-/** What the person does to their own copy, which nobody sees until it is sent. */
+/** What the person does to their own copy. */
 const personActs = (company: Company): void => {
   const copy = oneOf(company.random, company.copies);
-  const ops = opsOfPerson(company, copy);
-  copy.unsent.push(updateOf(copy.yjs, (yjs) => { copy.of.edit(yjs, { ops, random: company.random }); }));
+  doing(copy, { ops: opsOfPerson(company, copy), random: company.random });
+};
+
+/** Sees whether the deck had what the person set of a text when it came, and otherwise whether they were told. */
+const arrives = async ({ deck, kept, told, untold }: Company, [{ slide, id, value }, { changes }]: [Mark, Commit]): Promise<void> => {
+  const { revision, notices = [] } = changes.find((change) => change.collection === "slides" && change.id === slide) ?? { revision: 0 };
+  const yjs = new Y.Doc();
+  Y.applyUpdate(yjs, await stateOf(deck, { collection: "slides", id: slide, revision }));
+  const now = id in readSlide(yjs).hashes ? yjs.getMap("elements").get(`${id}/letter-spacing`) : undefined;
+  if (now === value) kept.set(id, value);
+  else if (notices.some((notice) => notice.includes(id))) told.push(id);
+  else untold.push(`${id} of ${slide}: ${value}`);
 };
 
 /** Sends what the person did, in one commit over all that they have open, and brings them what others did. */
 const syncs = async (company: Company): Promise<void> => {
-  const { server } = company.deck;
-  const ops = company.copies.filter(({ unsent }) => unsent.length > 0).map(({ collection, id, unsent }) => ({ op: "merge", collection, id, update: toBase64(Y.mergeUpdates(unsent)) }));
-  for (const copy of company.copies) copy.unsent = [];
-  const answer = ops.length === 0 ? undefined : await called(server, ["state_commit", { pageId: PAGE, scope: "page", opId: uuid(20_000 + next(company)), ops }]);
-  if (answer !== undefined && !validate(TOOL_SCHEMAS.state_commit.result, answer).ok) company.refused.push(answer);
-  await inTurn(company.copies, async ({ collection, id, yjs }) => { Y.applyUpdate(yjs, await stateOf(company.deck, { collection, id })); });
-};
-
-const stateOf = async ({ server }: AgentDeck, named: { collection: string; id: string }): Promise<Uint8Array> => {
-  const result = await called(server, ["state_get", { pageId: PAGE, scope: "page", ...named }]);
-  return fromBase64(resultOf(TOOL_SCHEMAS.state_get.result, { kind: "result", result }).state ?? "");
-};
-
-const copiesOf = (deck: AgentDeck): Promise<Copy[]> => {
-  const of = { deck: createDeckDocument({ maxSlides: 500, maxStyles: 200 }), slides: createSlideDocument({ maxElements: 500 }) };
-  const all = [{ collection: "deck", id: "main", of: of.deck }, ...SLIDE_IDS.map((id) => ({ collection: "slides", id, of: of.slides }))];
-  return inTurn(all, async (one) => {
-    const yjs = new Y.Doc();
-    Y.applyUpdate(yjs, await stateOf(deck, one));
-    return { ...one, yjs, unsent: [] };
-  });
+  const { deck, marks: sentMarks } = company;
+  const copies = company.copies.filter(({ unsent }) => unsent.length > 0);
+  company.marks = [];
+  if (copies.length > 0) {
+    const commit = commitIn(await sent(deck, { copies, opId: uuid(20_000 + next(company)) }));
+    await inTurn(sentMarks, (mark) => arrives(company, [mark, commit]));
+  }
+  await inTurn(company.copies, async (copy) => { Y.applyUpdate(copy.yjs, await stateOf(deck, copy)); });
 };
 
 /** Two agents who edit a deck at the same moment, over and over, and a person who works on it offline and sends now and then. */
@@ -177,7 +193,7 @@ export const companyOf = async ([seed, turns]: [number, number]): Promise<Compan
   sameYjs(seed);
   const deck = await newDeck(PILOT);
   const agents = [["ann", "font-size"], ["ben", "line-height"]].map(([name = "", property = ""]): Agent => ({ name, property, own: new Map() }));
-  const company: Company = { deck, random: seeded(seed), agents, copies: await copiesOf(deck), set: new Map(), groups: new Set(), late: 0, still: 0, refused: [], count: 0 };
+  const company: Company = { deck, random: seeded(seed), agents, copies: await inTurn([undefined, ...SLIDE_IDS], (id) => opening(deck, id)), set: new Map(), groups: new Set(), marks: [], kept: new Map(), told: [], untold: [], late: 0, still: 0, refused: [], count: 0 };
   await inTurn(Array.from({ length: turns }), async () => {
     personActs(company);
     await Promise.all([...agents.map((agent) => oneOf(company.random, ACTS)(company, agent)), ...(company.random() < 0.3 ? [syncs(company)] : [])]);
@@ -189,7 +205,7 @@ export const companyOf = async ([seed, turns]: [number, number]): Promise<Compan
 const idsAnywhere = (html: string): string[] => [...html.matchAll(/ id="([^"]+)"/gu)].map(([, id = ""]) => id);
 
 /** What somebody did that the deck does not have, or has twice. */
-export const lostIn = async ({ deck, agents, set, groups, refused, copies }: Company): Promise<unknown> => {
+export const lostIn = async ({ deck, agents, set, groups, refused, copies, kept, untold }: Company): Promise<unknown> => {
   const order = await orderIn(deck);
   const html = (await inTurn(order, (id) => slideOf(deck, id))).join("\n");
   const ids = idsAnywhere(html);
@@ -207,6 +223,8 @@ export const lostIn = async ({ deck, agents, set, groups, refused, copies }: Com
     words: words.filter((one) => html.split(`>${one}</p>`).length !== 2),
     groups: [...groups].filter((id) => !ids.includes(id)),
     styles: styles.flat(),
+    kept: [...kept].filter(([id, value]) => ids.includes(id) && !html.includes(`letter-spacing:${value}`)),
+    untold,
     different: states.flat(),
     refused,
   };
