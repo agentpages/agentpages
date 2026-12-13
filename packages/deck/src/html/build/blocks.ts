@@ -1,6 +1,7 @@
 import { attributesOf } from "./attributes.js";
 import { type Box, type Inside, isFlex } from "./boxes.js";
 import type { ElementDraft } from "./draft.js";
+import { isMarked } from "./lists.js";
 import { type Making, refuse, reportLook } from "./making.js";
 import { inPaintOrder } from "./order.js";
 import { draftOf, looseText } from "./parts.js";
@@ -83,6 +84,7 @@ export class Blocks {
     const draft = kind === "shape" ? undefined : (this.#readers.texts.of(box, attributes) ?? this.#readers.pictures.of(box, attributes));
     reportLook(this.#making, { look: box.look, without: draft === undefined ? [] : ["overflow"] });
     if (draft !== undefined) return { draft, outer: [] };
+    if (isMarked(box)) this.#making.notices.add("The mark of an <li> that holds a box is left out. Write the box beside the list, or list-style: none.");
     const { children, outer } = this.heldBy(box);
     return { draft: draftOf(box, { kind, attributes, children }), outer };
   }

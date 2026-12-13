@@ -100,6 +100,11 @@ class Tree {
     parent.children.push(this.#open);
   }
 
+  /** Says of what was just opened that nobody wrote it. */
+  imply(): void {
+    this.#open.isImplied = true;
+  }
+
   text(written: string, at: number): void {
     const isFirst = this.#open.tag === "pre" && this.#open.children.length === 0;
     const text = isFirst ? written.replace(/^\r?\n/u, "") : written;
@@ -128,8 +133,9 @@ export const treeOf = (html: string): TagNode => {
       onattribute: (name, value) => {
         tree.attribute({ name, value }, parser.startIndex);
       },
-      onopentag: (tag) => {
+      onopentag: (...[tag, , isImplied]) => {
         tree.open(tag, parser.startIndex);
+        if (isImplied && tag === "p") tree.imply();
       },
       ontext: (text) => {
         tree.text(text, parser.startIndex);

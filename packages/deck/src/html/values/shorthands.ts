@@ -81,12 +81,14 @@ const font = (parts: readonly CssPart[]): Longhand[] => {
 };
 
 const DRAWN = /^(?:none|underline|line-through|overline)$/u;
+const LINE_STYLES = /^(?:solid|double|dotted|dashed|wavy)$/u;
 
 const decoration = (parts: readonly CssPart[]): Longhand[] => {
   const line = parts.find((part) => DRAWN.test(wordOf(part) ?? ""));
   const width = parts.find((part) => isLength(part) || /^(?:auto|from-font)$/u.test(wordOf(part) ?? ""));
-  const color = parts.find((part) => part !== line && part !== width && wordOf(part) !== "solid");
-  return [["text-decoration", [line ?? word("none")]], ...(color ? [["text-decoration-color", [color]] satisfies Longhand] : []), ...(width ? [["text-decoration-thickness", [width]] satisfies Longhand] : [])];
+  const style = parts.find((part) => LINE_STYLES.test(wordOf(part) ?? ""));
+  const color = parts.find((part) => part !== line && part !== width && part !== style);
+  return [["text-decoration", [line ?? word("none")]], ...(style ? [["text-decoration-style", [style]] satisfies Longhand] : []), ...(color ? [["text-decoration-color", [color]] satisfies Longhand] : []), ...(width ? [["text-decoration-thickness", [width]] satisfies Longhand] : [])];
 };
 
 const listStyle = (parts: readonly CssPart[]): Longhand[] => [["list-style-type", [parts.find((part) => !/^(?:inside|outside)$/u.test(wordOf(part) ?? "")) ?? word("disc")]]];

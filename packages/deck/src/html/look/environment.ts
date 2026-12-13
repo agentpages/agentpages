@@ -1,6 +1,7 @@
 import { isStyleName } from "../../properties/check.js";
 import type { Style } from "../../properties/styles.js";
 import { numberText, type Surroundings } from "../values/amount.js";
+import { weightBeside } from "../values/weight.js";
 import { INHERITED, type InheritedName, INITIAL } from "./base.js";
 import type { Environment, Look } from "./look.js";
 import type { Variables } from "./variables.js";
@@ -22,6 +23,7 @@ export const environmentOf = ({ entries, around }: Look, variables: Variables): 
     inherited: inheritedFrom(held),
     own: Object.fromEntries([...entries].map(([name, { value }]) => [name, value])),
     variables,
+    mark: around.mark,
   };
 };
 
@@ -32,12 +34,17 @@ const inheritedFrom = (valueFor: (name: InheritedName) => string): Record<Inheri
 };
 
 /** What the page around the slides is read against. */
-export const outermostWith = (variables: Variables): Environment => ({ inherited: inheritedFrom((name) => INITIAL[name]), own: {}, variables });
+export const outermostWith = (variables: Variables): Environment => ({ mark: "disc", inherited: inheritedFrom((name) => INITIAL[name]), own: {}, variables });
 
-/** What HTML says of a tag, with its sizes in px of the words around it. */
-export const baseIn = (tagLook: Style, around: Environment): Style => {
+/** What HTML says of a tag, with its sizes in px and its weight as a number, beside the words around it. */
+export const baseIn = (tagLook: Style, { inherited }: Environment): Style => {
   const size = tagLook["font-size"];
-  return size === undefined ? tagLook : { ...tagLook, "font-size": `${numberText(pxOf(size) * pxOf(around.inherited["font-size"]))}px` };
+  const weight = weightBeside(tagLook["font-weight"], inherited["font-weight"]);
+  return {
+    ...tagLook,
+    ...(size !== undefined && { "font-size": `${numberText(pxOf(size) * pxOf(inherited["font-size"]))}px` }),
+    ...(weight !== undefined && { "font-weight": weight }),
+  };
 };
 
 /** Gives a look what HTML says of its tag, wherever nothing else is said. */
@@ -48,4 +55,9 @@ export const withBase = (look: Look): void => {
 };
 
 /** What lengths and colours in an element are read against. */
-export const surroundingsIn = ({ inherited }: Environment, canvas: Surroundings["canvas"]): Surroundings => ({ size: pxOf(inherited["font-size"]), colour: inherited.color, canvas });
+export const surroundingsIn = ({ inherited }: Environment, { around, canvas }: { around: Environment; canvas: Surroundings["canvas"] }): Surroundings => ({
+  size: pxOf(inherited["font-size"]),
+  weight: around.inherited["font-weight"],
+  colour: inherited.color,
+  canvas,
+});

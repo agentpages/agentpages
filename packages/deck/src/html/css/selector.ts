@@ -94,7 +94,8 @@ const pseudoOf = (node: CssNodePlain | undefined): "before" | "after" | undefine
   return name === "before" || name === "after" ? name : undefined;
 };
 
-const MOST_COMPOUNDS = 12;
+/** How many elements a selector may go through. */
+export const MOST_COMPOUNDS = 12;
 
 /** The elements that a selector goes through, or nothing when it has a part that is not read or is longer than anybody writes one. */
 const compoundsOf = (nodes: readonly CssNodePlain[]): Compound[] | undefined => {

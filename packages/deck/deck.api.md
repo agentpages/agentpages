@@ -296,7 +296,12 @@ export interface Place {
 }
 
 // @public
-export const placesOf: (theme: Theme, elements: readonly SlideElement[]) => Style[];
+export const placesOf: (theme: Theme, elements: readonly SlideElement[]) => Placing[];
+
+// @public
+export type Placing = Style & {
+    isolation?: "isolate";
+};
 
 // @public (undocumented)
 export type PropertyCode = "style_unknown" | "style_value" | "attribute_unknown" | "attribute_value";

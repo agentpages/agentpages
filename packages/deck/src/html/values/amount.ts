@@ -5,6 +5,8 @@ import { functionIn, isOperator, type CssPart, splitAt, textOf } from "../css/no
 export interface Surroundings {
   /** The px of 1em. */
   size: number;
+  /** What `bolder` and `lighter` are beside: the weight of the words around. */
+  weight: string;
   /** What `currentcolor` is. */
   colour: string;
   canvas: { width: number; height: number };
@@ -93,6 +95,7 @@ const sumOf = (parts: readonly CssPart[], around: Surroundings): Amount => {
 const sharedUnit = (amounts: readonly Amount[]): Unit => {
   const used = UNITS.filter((unit) => amounts.some((amount) => amount[unit] !== 0));
   const [unit = "px", ...more] = used;
+  if (more.length > 0 && used.includes("plain")) throw new Unfit("A length and a plain number stand together here. Give each a unit, such as 1px");
   if (more.length > 0) throw new Unfit("A size is in px or in %, not in both: use a flex or grid group to share out what is left");
   return unit;
 };
@@ -105,6 +108,7 @@ const PICKS: Readonly<Record<string, (values: readonly number[]) => number>> = {
 
 const picked = (name: string, { parts, around }: { parts: readonly CssPart[]; around: Surroundings }): Amount => {
   const amounts = splitAt(parts, ",").map((part) => sumOf(part, around));
+  if (name === "clamp" && amounts.length !== 3) throw new Unfit("clamp() takes three sizes: the least, the one wanted and the most");
   const unit = sharedUnit(amounts);
   const values = amounts.map((amount) => amount[unit]);
   return { ...NONE, [unit]: PICKS[name]?.(values) ?? NaN };

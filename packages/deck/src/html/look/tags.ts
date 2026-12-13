@@ -1,7 +1,9 @@
+import { wordOf } from "../css/nodes.js";
 import type { Weight } from "../css/selector.js";
 import { type Declaration, inlineIn } from "../css/sheet.js";
 import type { Faults } from "../faults/faults.js";
 import { type TagNode, tagText } from "../source/nodes.js";
+import type { Look } from "./look.js";
 import type { Reaching } from "./winners.js";
 
 const INLINE = new Set([
@@ -12,6 +14,14 @@ const INLINE = new Set([
 export const displayOfTag = (tag: string): string => {
   if (INLINE.has(tag)) return "inline";
   return tag === "li" ? "list-item" : "block";
+};
+
+const MARKS: Readonly<Record<string, string>> = { ul: "disc", ol: "decimal" };
+
+/** What stands before an item in an element: what its CSS says, or its tag, or what is around it. */
+export const markOf = (tag: string, { strays, around }: Look): string => {
+  const said = wordOf(strays.get("list-style-type")?.parts[0]);
+  return said === "inherit" ? around.mark : (said ?? MARKS[tag] ?? around.mark);
 };
 
 const SIZED = new Set(["svg", "img", "video", "frame", "table", "th", "td"]);

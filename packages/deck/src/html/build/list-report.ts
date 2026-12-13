@@ -29,6 +29,13 @@ const refuseGap = ({ faults }: Making, { place, element, name }: NonNullable<Loo
 
 const isOfItem = (name: string): boolean => [...WORD_LOOK, ...INHERITED, ...GAPS, "position"].some((one) => one === name);
 
+const MARKS: Readonly<Record<string, RegExp>> = { ul: /^(?:disc|circle)$/u, ol: /^decimal$/u };
+
+/** Says which mark of a list is none that a slide has. */
+export const reportMark = ({ notices }: Making, { node: { tag }, look: { environment: { mark } } }: Box): void => {
+  if (MARKS[tag]?.test(mark) === false) notices.add(`list-style-type: ${mark} is left out: a <ul> has dots and an <ol> has numbers.`);
+};
+
 /** Refuses what an item of a list, or a list in one, cannot have. */
 export const reportItem = (making: Making, { node, look }: Box): void => {
   reportAttributes(making, { node, known: [] });

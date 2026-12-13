@@ -18,10 +18,19 @@ const withCentre = (parts: readonly CssPart[], around: Surroundings): string => 
 
 const turnText = (parts: readonly CssPart[], around: Surroundings): string => printed(parts, around).replace(/^0px$/u, "0deg");
 
+const isStop = (parts: readonly CssPart[], around: Surroundings): boolean => parts.some((part) => colourText(part, around.colour) !== undefined);
+
+/** The parts of a gradient. Its one colour, when it has no more, goes from end to end. */
+const gradientText = (name: string, { groups, around }: { groups: readonly CssPart[][]; around: Surroundings }): string => {
+  const texts = groups.map((group, at) => (at === 0 && name === "linear-gradient" ? turnText(group, around) : withCentre(group, around)));
+  const stops = texts.filter((_, at) => isStop(groups[at] ?? [], around));
+  return [...texts, ...(stops.length === 1 ? stops : [])].join(", ");
+};
+
 const functionText = (part: Extract<CssPart, { type: "Function" }>, around: Surroundings): string => {
   const name = part.name.toLowerCase();
   const groups = splitAt(part.children, ",");
-  if (isFunction(part, GRADIENT)) return `${name}(${groups.map((group) => withCentre(group, around)).join(", ")})`;
+  if (isFunction(part, GRADIENT)) return `${name}(${gradientText(name, { groups, around })})`;
   if (isFunction(part, COUNTED)) return `${name}(${groups.map((group, at) => (at === 0 ? group.map(textOf).join(" ") : printed(group, around))).join(", ")})`;
   return `${name}(${name === "rotate" ? turnText(part.children, around) : printed(part.children, around)})`;
 };

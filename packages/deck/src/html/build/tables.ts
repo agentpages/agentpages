@@ -1,21 +1,12 @@
 import type { StyleName } from "../../properties/styles.js";
 import type { SlideWords } from "../content.js";
-import { INITIAL, isInherited } from "../look/base.js";
 import type { LookEntries, LookEntry, Environment } from "../look/look.js";
-import { reportAttributes } from "./attributes.js";
-import { type Box, type Inside, isBlank, isBox, isWords } from "./boxes.js";
+import { type Box, type Inside, isBlank, isBox } from "./boxes.js";
 import { type DraftCell, rebased } from "./draft.js";
-import { refuse, reportLook } from "./making.js";
-import { lookBeside, WORD_LOOK } from "./marks.js";
+import { boxLookOf, isLine, linesOf } from "./line.js";
+import { refuse } from "./making.js";
+import { isOfCell, reportCell } from "./table-report.js";
 import { WordReader } from "./word-reader.js";
-
-/** What a cell may look like, beside its words. */
-const CELL_LOOK: readonly StyleName[] = [
-  "text-align", "vertical-align", "padding-top", "padding-right", "padding-bottom", "padding-left",
-  "border-top", "border-right", "border-bottom", "border-left", "width", "height", "background",
-];
-
-const isOfCell = (name: StyleName): boolean => isInherited(name) || WORD_LOOK.includes(name) || CELL_LOOK.includes(name);
 
 /** A row, and the parts of the table that it is in, from the inside. */
 interface Row {
@@ -56,11 +47,11 @@ export class Tables extends WordReader {
 
   #refuseInside({ node }: Box, child: Inside): void {
     const found = isBox(child) ? `<${child.node.tag}>` : "words";
-    refuse(this.making, { node, code: "tag_unknown", place: isBox(child) ? child.node.place : child.place, reason: `A <${node.tag}> holds rows, and here are ${found}. Write <tr> with <th> and <td>, and other words over or under the table` });
+    refuse(this.making, { node, code: "tag_unknown", place: isBox(child) ? child.node.place : child.place, reason: `A <${node.tag}> holds ${node.tag === "tr" ? "cells" : "rows"}, and here are ${found}. Write <tr> with <th> and <td>, and other words over or under the table` });
   }
 
   #cells(row: Row, around: Environment): DraftCell[] {
-    for (const box of [row.box, ...row.outer]) this.#report(box);
+    for (const box of [row.box, ...row.outer]) reportCell(this.making, box);
     const cells = row.box.children.filter((child) => !isBlank(child));
     return cells.flatMap((child, at) => {
       if (isBox(child) && /^t[hd]$/u.test(child.node.tag)) return [this.#cell(child, { given: handedDown(row, { at, count: cells.length }), around })];
@@ -71,7 +62,7 @@ export class Tables extends WordReader {
 
   #cell(box: Box, { given, around }: { given: [StyleName, LookEntry][]; around: Environment }): DraftCell {
     const { node, look } = box;
-    this.#report(box);
+    reportCell(this.making, box);
     const entries: LookEntries = new Map([...given.map(([name, entry]): [StyleName, LookEntry] => [name, ofNoRule(entry)]), ...look.entries].filter(([name]) => isOfCell(name)));
     const header = node.tag === "th";
     const dressed = { node, entries, themed: header ? ("th" as const) : ("td" as const), tagLook: look.tagLook, around: look.around };
@@ -84,38 +75,14 @@ export class Tables extends WordReader {
     return text === "1" ? {} : { [name]: Number(text) };
   }
 
-  #report({ node, look }: Box): void {
-    reportAttributes(this.making, { node, known: /^t[hd]$/u.test(node.tag) ? ["colspan", "rowspan", "width", "height", "scope"] : [] });
-    reportLook(this.making, { look, without: ["overflow"] });
-    for (const [name, { value, declaration }] of look.entries) {
-      if (declaration === undefined || isOfCell(name) || value === INITIAL[name] || name === "display") continue;
-      const { place, element, name: property } = declaration;
-      const reason = `${property} on <${node.tag}> is not kept. A cell takes ${CELL_LOOK.join(", ")}, and what words take`;
-      this.making.faults.add({ code: "style_value", place, element, property, reason });
-    }
-  }
-
   /** The words of a cell. Elements that hold only words are lines of it. */
   #words({ children, look }: Box): SlideWords[] {
-    const lines: Inside[][] = [[]];
-    for (const child of children) {
-      if (isWords(child)) lines.at(-1)?.push(child);
-      else if (this.#isLine(child)) lines.push([child], []);
-    }
-    return this.wording.ofLines(
-      lines.filter((line) => !line.every(isBlank)),
-      look.environment,
-    );
+    for (const child of children) if (isBox(child) && !isLine(child)) this.#refuseBox(child);
+    return this.wording.ofLines(linesOf(children.filter(isLine)), look.environment);
   }
 
-  #isLine(child: Inside): boolean {
-    if (!isBox(child)) return true;
-    const { node, look } = child;
-    const own = Object.keys(lookBeside(child, { names: [...look.entries.keys()].filter((name) => !WORD_LOOK.includes(name) && !isInherited(name)), implied: {} }));
-    const isPlain = child.display === "block" && child.children.every(isWords) && own.every((name) => name === "display");
-    if (!isPlain) {
-      refuse(this.making, { node, code: "cell_box", reason: `A cell holds words, <br> and <span>, and <${node.tag}> is a box${own.length > 0 ? ` by its ${own.join(", ")}` : ""}. Give it a column of its own, or colour the words` });
-    }
-    return isPlain;
+  #refuseBox(box: Box): void {
+    const own = boxLookOf(box);
+    refuse(this.making, { node: box.node, code: "cell_box", reason: `A cell holds words, <br> and <span>, and <${box.node.tag}> is a box${own.length > 0 ? ` by its ${own.join(", ")}` : ""}. Give it a column of its own, or colour the words` });
   }
 }

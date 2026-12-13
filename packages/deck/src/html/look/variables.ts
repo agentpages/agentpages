@@ -45,7 +45,7 @@ export const themeVariables = ({ colors, fonts }: Pick<Theme, TokenKind>): Varia
 
 const VARIABLE = /^var$/iu;
 
-const NOWHERE: Surroundings = { size: 16, colour: "#000000", canvas: { width: 0, height: 0 } };
+const NOWHERE: Surroundings = { size: 16, weight: "400", colour: "#000000", canvas: { width: 0, height: 0 } };
 
 const familyOf = (parts: readonly CssPart[]): string | undefined => {
   const family = orUnfit(() => valueText("font-family", { parts, around: NOWHERE }));

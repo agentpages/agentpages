@@ -32,13 +32,15 @@ const MARKS: Readonly<Record<string, Marks>> = {
   sub: { script: "sub" },
 };
 
-const isBold = (weight: string | undefined): boolean => Number(weight) >= 600;
+const isBold = ({ entries, tagLook, around }: Box["look"]): boolean => {
+  const weight = entries.get("font-weight")?.value;
+  return Number(weight) >= 600 || weight === baseIn(tagLook, around)["font-weight"];
+};
 
 /** What a tag makes of its words. A `<b>` that is not bold and an `<i>` that does not lean are only a look. */
-export const marksOf = ({ node: { tag }, look: { entries } }: Box): Marks => {
+export const marksOf = ({ node: { tag }, look }: Box): Marks => {
   const marks = MARKS[tag] ?? {};
-  const valueIn = (name: StyleName): string | undefined => entries.get(name)?.value;
-  const isOnlyALook = (marks.bold === true && !isBold(valueIn("font-weight"))) || (marks.italic === true && valueIn("font-style") !== "italic");
+  const isOnlyALook = (marks.bold === true && !isBold(look)) || (marks.italic === true && look.entries.get("font-style")?.value !== "italic");
   return isOnlyALook ? {} : marks;
 };
 

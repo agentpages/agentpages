@@ -56,3 +56,14 @@ const IDLE: Readonly<Record<string, RegExp>> = {
 
 /** Whether a property that no slide has changes nothing here. A slide can then be kept without it. */
 export const isIdle = ({ name, parts }: Stray): boolean => Object.hasOwn(IDLE, name) && IDLE[name]?.test(textOfAll(parts)) === true;
+
+/** With which values a property changes so little that it is left out with a word. */
+const SLIGHT: Readonly<Record<string, { value: RegExp; reason: string }>> = {
+  "background-clip": { value: /^padding-box$/iu, reason: "a background goes under the border" },
+};
+
+/** What to say of a property that is left out and changes next to nothing. */
+export const slightReason = ({ name, parts }: Stray): string | undefined => {
+  const slight = Object.hasOwn(SLIGHT, name) ? SLIGHT[name] : undefined;
+  return slight?.value.test(textOfAll(parts)) === true ? `${name}: ${textOfAll(parts)} is left out: ${slight.reason}.` : undefined;
+};

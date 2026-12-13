@@ -11,9 +11,17 @@ const BOX_LOOK: readonly StyleName[] = [
   "box-shadow", "opacity", "filter", "mix-blend-mode", "vertical-align", "left", "top", "right", "bottom",
 ];
 
+const AUTO = INITIAL["z-index"];
+
+const reportLevel = ({ notices }: Making, { node, look: { isPositioned, entries } }: Box): void => {
+  const level = entries.get("z-index")?.value ?? AUTO;
+  if (isPositioned && level !== AUTO) notices.add(`z-index on <${node.tag}> is left out: words in a line have no level. Put them in an element of their own.`);
+};
+
 /** Refuses what words in a line cannot have. */
 export const reportWords = (making: Making, box: Box): void => {
   reportLook(making, { look: box.look });
+  reportLevel(making, box);
   reportAttributes(making, { node: box.node, known: box.node.tag === "a" ? ["href", "target", "rel"] : [] });
   for (const name of BOX_LOOK) {
     const entry = box.look.entries.get(name);

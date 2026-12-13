@@ -6,14 +6,15 @@ import { isIdle } from "../look/idle.js";
 import type { Environment, Look } from "../look/look.js";
 import { isTag, type TagNode } from "../source/nodes.js";
 import { quoted, escaped } from "../write/escape.js";
-import { type Making, refuse } from "./making.js";
+import { type Making, refuse, refuseMisfit, shownLook } from "./making.js";
 
 /** What says nothing about the picture, or is said in another way. */
 const DROPPED = /^(?:class|style|xmlns(?::.+)?|xml:space|data-.+|aria-.+|role|version|focusable)$/u;
 
 const PX_ONLY = /^(-?[\d.]+)px$/u;
 
-const drawn = (value: string): string => value.replace(PX_ONLY, "$1");
+/** A value as an attribute has it, where a turn and a length are plain numbers. */
+const drawn = (value: string): string => value.replace(PX_ONLY, "$1").replace(/^rotate\((-?[\d.]+)deg\)$/u, "rotate($1)");
 
 /** Properties of a look that also change a drawing, and that none of its attributes is. Any other does nothing to it. */
 const LOST = /^(?:transform|filter|mix-blend-mode|text-decoration.*)$/u;
@@ -56,8 +57,8 @@ export class Drawings {
       refuse(this.#making, { node, code: "drawing_form", reason: `A drawing has no <${node.tag}>. There are: ${DRAWING_TAGS.join(", ")}` });
       return "";
     }
-    const look = this.#making.styler.lookOf(node, { around });
-    if (look.display === "none") return "";
+    const look = shownLook(this.#making, { node, around });
+    if (look === undefined) return "";
     const attributes = this.#written(node, look.environment);
     for (const [name, value] of [...this.#entries(node, look), ...this.#strays(node, { look, isOuter: false })]) attributes.set(name, value);
     return this.#element(node, { attributes, around: look.environment });
@@ -81,8 +82,13 @@ export class Drawings {
       return false;
     }
     if (!leadsOutside(name, value)) return true;
-    refuse(this.#making, { node, code: "drawing_form", property: name, reason: `${name} leads out of the drawing. It takes only #id, of something in the same <svg>` });
+    this.#refuseLead(node, name);
     return false;
+  }
+
+  #refuseLead(node: TagNode, name: string): void {
+    const place = node.attributes.get(name)?.place ?? node.attributes.get("style")?.valuePlace;
+    refuse(this.#making, { node, code: "drawing_form", property: name, ...(place && { place }), reason: `${name} leads out of the drawing. It takes only #id, of something in the same <svg>` });
   }
 
   /** What CSS says with properties that a slide has too. */
@@ -97,12 +103,16 @@ export class Drawings {
 
   /** What CSS says with properties that only a drawing has. */
   #strays(node: TagNode, { look: { strays, misfits }, isOuter }: { look: Look; isOuter: boolean }): [string, string][] {
-    for (const { name, declaration } of isOuter ? [] : misfits.filter((misfit) => LOST.test(misfit.name) || isDrawingName(misfit.name))) this.#refuseLook(node, { name, declaration });
+    for (const misfit of isOuter ? [] : misfits) {
+      if (LOST.test(misfit.name)) this.#refuseLook(node, misfit);
+      else if (isDrawingName(misfit.name)) refuseMisfit(this.#making, misfit);
+    }
     return [...strays.values()].flatMap((stray): [string, string][] => {
       const { name, parts, declaration } = stray;
       const value = drawn(textOfAll(parts));
       if (DRAWING_LOOKS.includes(name) && !leadsOutside(name, value)) return [[name, value]];
-      if (!IDLE.test(name) && !isIdle(stray)) this.#refuseLook(node, { name, declaration });
+      if (DRAWING_LOOKS.includes(name)) this.#refuseLead(node, name);
+      else if (!IDLE.test(name) && !isIdle(stray)) this.#refuseLook(node, { name, declaration });
       return [];
     });
   }

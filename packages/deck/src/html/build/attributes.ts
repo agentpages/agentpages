@@ -145,6 +145,10 @@ export const attributesOf = (making: Making, { node, kind, known = [] }: Written
 
 const OF_SLIDE = ["transition", "lang", "dir"] as const;
 
+/** What an attribute says of a slide. A language and a direction are also those of what the slide is in. */
+const saidOf = (node: TagNode | undefined, name: (typeof OF_SLIDE)[number]): string | undefined =>
+  node?.attributes.get(name)?.value ?? (node === undefined || name === "transition" ? undefined : saidOf(node.parent, name));
+
 const isOfSlide = (found: Record<string, string>): found is Record<string, string> & SlideAttributes => Object.entries(found).every(([name, text]) => slideFault(name, text) === undefined);
 
 /** The properties that the attributes of a `<section>` stand for. */
@@ -152,7 +156,7 @@ export const slideAttributesOf = (making: Making, node: TagNode): SlideAttribute
   reportAttributes(making, { node, known: OF_SLIDE });
   const found: Record<string, string> = {};
   for (const name of OF_SLIDE) {
-    const text = node.attributes.get(name)?.value;
+    const text = saidOf(node, name);
     if (text !== undefined) found[name] = text;
   }
   if (isOfSlide(found)) return found;

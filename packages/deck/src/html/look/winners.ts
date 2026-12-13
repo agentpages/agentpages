@@ -33,7 +33,7 @@ export const inForce = (reaching: readonly Reaching[]): Reaching[] => {
 /** Shows nothing on a still slide, or says what is so anyway. */
 const WITHOUT_EFFECT = new Set([
   "cursor", "user-select", "-webkit-user-select", "-webkit-font-smoothing", "-moz-osx-font-smoothing", "text-rendering", "will-change", "pointer-events", "isolation",
-  "transition", "transition-property", "transition-duration", "outline", "backface-visibility", "-webkit-print-color-adjust", "print-color-adjust", "font-kerning",
+  "transition", "transition-property", "transition-duration", "backface-visibility", "-webkit-print-color-adjust", "print-color-adjust", "font-kerning",
   "-webkit-text-size-adjust", "text-size-adjust", "scroll-behavior", "orphans", "widows", "-webkit-tap-highlight-color", "page-break-after", "break-after", "page-break-inside", "break-inside", "font-synthesis", "color-scheme",
 ]);
 

@@ -5,6 +5,7 @@ import { amountText, numberText, type Surroundings } from "./amount.js";
 import { colourText } from "./colour.js";
 import { positionText } from "./position.js";
 import { printed } from "./print.js";
+import { weightBeside } from "./weight.js";
 
 type Reader = (parts: readonly CssPart[], around: Surroundings) => string;
 
@@ -19,13 +20,15 @@ const withWords =
 /** Reads numbers as they are, where `0` is no length. */
 const numbers: Reader = (parts, around) => parts.map((part) => (part.type === "Operator" ? part.value : (amountText(part, around) ?? textOf(part).toLowerCase()))).join(" ");
 
+/** Parts whose shares are lengths, for they are of the font's size. */
+const withoutShares = (parts: readonly CssPart[], size: number): CssPart[] =>
+  parts.map((part): CssPart => {
+    if (part.type === "Percentage") return { type: "Dimension", value: String((Number(part.value) / 100) * size), unit: "px" };
+    return part.type === "Function" || part.type === "Parentheses" ? { ...part, children: withoutShares(part.children, size) } : part;
+  });
+
 /** Reads a share as one of the font's size. */
-const ofSize =
-  (reader: Reader): Reader =>
-  (parts, around) => {
-    const part = only(parts);
-    return part?.type === "Percentage" ? `${numberText((Number(part.value) / 100) * around.size)}px` : reader(parts, around);
-  };
+const ofSize: Reader = (parts, around) => printed(withoutShares(parts, around.size), around);
 
 const asFactor: Reader = (parts, around) => {
   const part = only(parts);
@@ -46,6 +49,7 @@ const family = (parts: readonly CssPart[]): string => {
 const families: Reader = (parts) => splitAt(parts, ",").map(family).join(", ");
 
 const shadow: Reader = (parts, around) => {
+  if (parts.some((part) => wordOf(part) === "inset")) throw new Unfit("A shadow inside an element is not kept. Use a border, or a gradient as its background");
   const isColour = (part: CssPart): boolean => part.type !== "Operator" && amountText(part, around) === undefined && colourText(part, around.colour) !== undefined;
   const lengths = parts.filter((part) => !isColour(part));
   if (wordOf(only(parts)) === "none" || splitAt(parts, ",").length > 1) return printed(parts, around);
@@ -60,7 +64,7 @@ const wordShadow: Reader = (parts, around) => {
 
 const SIZES = { "xx-small": "9px", "x-small": "10px", small: "13px", medium: "16px", large: "18px", "x-large": "24px", "xx-large": "32px" };
 
-const REGULAR = { normal: "400", bold: "700", bolder: "700", lighter: "300" };
+const REGULAR = { normal: "400", bold: "700" };
 
 const READERS: Partial<Record<StyleName, Reader>> = {
   "z-index": numbers,
@@ -68,10 +72,10 @@ const READERS: Partial<Record<StyleName, Reader>> = {
   "flex-shrink": numbers,
   "grid-column": numbers,
   opacity: asFactor,
-  "font-weight": withWords(REGULAR, numbers),
+  "font-weight": withWords(REGULAR, (parts, around) => weightBeside(wordOf(only(parts)), around.weight) ?? numbers(parts, around)),
   "font-style": (parts, around) => (wordOf(parts[0]) === "oblique" ? "italic" : printed(parts, around)),
-  "font-size": withWords(SIZES, ofSize(printed)),
-  "line-height": (parts, around) => (only(parts)?.type === "Number" ? numbers(parts, around) : ofSize(printed)(parts, around)),
+  "font-size": withWords(SIZES, ofSize),
+  "line-height": (parts, around) => (only(parts)?.type === "Number" ? numbers(parts, around) : ofSize(parts, around)),
   "letter-spacing": withWords({ normal: "0px" }, spacing),
   "font-family": families,
   "object-position": positionText,

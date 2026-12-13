@@ -4,12 +4,14 @@ import { type ElementDraft, hasOffsets, isPinned, pinnedAxes, rebased, valueOf }
 
 const OFFSETS = ["left", "top", "right", "bottom"] as const;
 
-/** The look of an element where it stands: offsets do nothing to one that only flows, nor a level outside a flex group. */
+/**
+ * The look of an element where it stands: offsets do nothing to one that only flows, nor a level outside a flex group.
+ * That a cell has its words in the middle says nothing in no table. */
 export const placedLook = (look: Look, isInFlex: boolean): Look => {
   const placed = new Map(look.entries);
-  if (look.isPositioned) return look;
-  for (const name of OFFSETS) placed.delete(name);
-  if (!isInFlex) placed.delete("z-index");
+  if (placed.get("vertical-align")?.declaration === undefined) placed.delete("vertical-align");
+  for (const name of look.isPositioned ? [] : OFFSETS) placed.delete(name);
+  if (!look.isPositioned && !isInFlex) placed.delete("z-index");
   return { ...look, entries: placed };
 };
 
