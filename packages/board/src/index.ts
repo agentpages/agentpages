@@ -9,4 +9,5 @@ export type { BoxedElement } from "./geometry/boxed.js";
 export { lineEnds, type LineSurroundings } from "./geometry/ends.js";
 export { pointsOf, strokeThrough } from "./geometry/pen.js";
 export { wordRoom } from "./geometry/words.js";
+export { BOARD_GUIDES } from "./guides/index.js";
 export { scaled, type Scaling } from "./geometry/scale.js";

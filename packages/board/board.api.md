@@ -22,6 +22,9 @@ export interface Board extends LineSurroundings {
 }
 
 // @public
+export const BOARD_GUIDES: Record<string, string>;
+
+// @public
 export interface BoardChange {
     board: Board;
     changed: ReadonlySet<string>;
