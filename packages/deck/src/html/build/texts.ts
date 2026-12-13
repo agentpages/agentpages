@@ -8,11 +8,12 @@ import type { Wording } from "./words.js";
 
 const TEXT_TAGS: Readonly<Record<string, NonNullable<ElementAttributes["tag"]>>> = { h1: "h1", h2: "h2", h3: "h3", h4: "h3", h5: "h3", h6: "h3", p: "p", pre: "pre" };
 
+const isPlainSpan = (inside: Inside): inside is Box => isBox(inside) && inside.node.tag === "span" && inside.node.attributes.size === 0 && inside.look.entries.size === 0;
+
 /** The words of a flex group that is nothing but one line of words: bare ones, or those of one `<span>` that says nothing. */
 const lineIn = (box: Box): readonly Inside[] => {
   const [only, ...more] = box.children.filter((child) => !isBlank(child));
-  const isPlainSpan = more.length === 0 && only !== undefined && isBox(only) && only.node.tag === "span" && only.node.attributes.size === 0;
-  return isPlainSpan ? only.children : box.children;
+  return more.length === 0 && only !== undefined && isPlainSpan(only) ? only.children : box.children;
 };
 
 /** What is in an element, when that is nothing but words. */

@@ -9,16 +9,6 @@ const MOST_DEPTH = 24;
 
 const MOST_TEXT = `${String(MOST_LETTERS)} letters`;
 
-const pageNode = (tag: "html" | "body", parent?: TagNode): TagNode => ({
-  tag,
-  attributes: new Map(),
-  classes: classesIn(),
-  children: [],
-  parent,
-  position: 1,
-  place: { line: 1, column: 1 },
-});
-
 const PAGE_TAGS = new Set(["html", "head", "body"]);
 
 /** Where a value starts, from where its attribute does. */
@@ -29,11 +19,11 @@ const valueOffset = (html: string, from: number): number => {
 
 /** Takes what the parser finds, as a tree. */
 class Tree {
-  readonly #page: TagNode = pageNode("html");
-  readonly body: TagNode = pageNode("body", this.#page);
+  readonly #page: TagNode;
+  readonly body: TagNode;
   readonly #html: string;
   readonly #lines: Lines;
-  #open: TagNode = this.body;
+  #open: TagNode;
   #attributes = new Map<string, Attribute>();
   #depth = 0;
   #tags = 0;
@@ -42,7 +32,14 @@ class Tree {
   constructor(html: string) {
     this.#html = html;
     this.#lines = new Lines(html);
+    this.#page = this.#pageNode("html");
+    this.body = this.#pageNode("body", this.#page);
     this.#page.children.push(this.body);
+    this.#open = this.body;
+  }
+
+  #pageNode(tag: "html" | "body", parent?: TagNode): TagNode {
+    return { tag, attributes: new Map(), classes: classesIn(), children: [], parent, position: 1, place: this.#lines.at(0) };
   }
 
   attribute({ name, value }: { name: string; value: string }, at: number): void {

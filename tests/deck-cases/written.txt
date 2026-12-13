@@ -3344,3 +3344,64 @@ Jan,1
     <div style="font-style:italic">c</div>
   </div>
 </section>
+---
+<style>div::before{content:"x"}</style><section><div style="display:flex"></div></section>
+<section>
+  <div style="display:flex">x</div>
+</section>
+---
+<style>.k span{padding:20px;background:red;font-weight:700}</style><section><div class="k" style="display:flex"><span>a</span></div></section>
+<section>
+  <div style="display:flex">
+    <div style="padding:20px; background:#ff0000; font-weight:700">a</div>
+  </div>
+</section>
+---
+<style>div::before{content:"x";font-size:40px}</style><section><div style="display:flex"></div></section>
+<section>
+  <div style="display:flex">
+    <div style="font-size:40px">x</div>
+  </div>
+</section>
+---
+<section><div style="display:flex"><span style="padding:4px;background:red"><div>b</div></span></div></section>
+<section>
+  <div style="display:flex">
+    <div style="padding:4px; background:#ff0000">
+      <div>b</div>
+    </div>
+  </div>
+</section>
+---
+<html><section><p>a</p></section></html><section><p>b</p></section>
+<section>
+  <p>a</p>
+</section>
+<section>
+  <p>b</p>
+</section>
+---
+<body><section><p>a</p></section></body><section><p>b</p></section>
+<section>
+  <p>a</p>
+</section>
+<section>
+  <p>b</p>
+</section>
+---
+<style>body{font-size:1.5em}</style><body><section><p>a</p></section></body>
+<section style="font-size:24px">
+  <p>a</p>
+</section>
+---
+<section><p>a</p><div/><p>b</p></section>
+<section>
+  <p>a</p>
+  <div></div>
+  <p>b</p>
+</section>
+---
+<section><svg viewBox="0 0 10 10"><line x1="0" y1="0" x2="9" y2="9" stroke="red"><title>t</title></line></svg></section>
+<section>
+  <svg viewBox="0 0 10 10"><line x1="0" y1="0" x2="9" y2="9" stroke="red"><title>t</title></line></svg>
+</section>
