@@ -1,4 +1,4 @@
-import { type Report, startProxy, takePicture, type Task, watchPage } from "@agentpages/renderer";
+import { OPENING_MARK, type Report, startProxy, takePicture, type Task, watchPage } from "@agentpages/renderer";
 import { lookup } from "node:dns/promises";
 import { once } from "node:events";
 import { mkdirSync, rmSync, writeSync } from "node:fs";
@@ -79,7 +79,7 @@ const render = async (browser: Browser, task: Task): Promise<void> => {
   const watch = watchPage(page);
   await open(page, task.address);
   const devtools = await page.context().newCDPSession(page);
-  const root = page.frameLocator("iframe").locator(":root");
+  const root = page.frameLocator("iframe").locator(`:root:not([${OPENING_MARK}])`);
   const picture = await takePicture(
     {
       loaded: () =>

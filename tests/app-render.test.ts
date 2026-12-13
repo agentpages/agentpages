@@ -120,7 +120,7 @@ const presenting = async (app: App, [pass, url]: [string, string]): Promise<numb
 test("[SEC-3] the ticket in the address of a view is no pass, not even that of its owner", async () => {
   const { server, url } = await rendering();
   const { src } = await opened(server.app, { url, authorization: await signIn(server) });
-  const ticket = String(src.split("/").at(-1));
+  const ticket = String(src.split("#").at(-1));
 
   expect(await presenting(server.app, [`${PAGE}.${ticket}`, url])).toStrictEqual([404, 401]);
   expect(await presenting(server.app, [ticket, url])).toStrictEqual([404, 401]);

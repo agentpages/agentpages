@@ -42,6 +42,6 @@ interface Admitted extends Pick<Ticket, "url" | "visitor"> {
   page: PageInfo;
 }
 
-/** Where a frame loads the view of a page from for a viewer who may read it, for the next minute. */
+/** Where a frame opens the view of a page for a viewer who may read it, for the next minute. The ticket is after the `#`. */
 export const frameSrc = ({ origin, tickets, now }: Addressing, { page, url, visitor }: Admitted): string =>
-  `${frameOrigin(origin, page.pageId)}/frame/${tickets.seal(page.pageId, { url, visitor, version: page.version, exp: now() + TICKET_MS })}`;
+  `${frameOrigin(origin, page.pageId)}/frame#${tickets.seal(page.pageId, { url, visitor, version: page.version, exp: now() + TICKET_MS })}`;

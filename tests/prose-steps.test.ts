@@ -108,6 +108,7 @@ test("[DOC-56] putting what differs in place of what did makes one document the 
       expect(was.content.cut(0, start).toJSON()).toStrictEqual(now.content.cut(0, start).toJSON());
       expect(was.content.cut(end.was).toJSON()).toStrictEqual(now.content.cut(end.now).toJSON());
     }),
+    { examples: [[["aaa"], ["a"]], [["a"], ["aaa"]]] },
   );
 });
 
