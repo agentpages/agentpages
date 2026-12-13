@@ -158,13 +158,13 @@ const ON_BOTH: ActingCases = {
   "[COMMON-9] a state request whose values break a rule of section 2.1 is malformed": async (acting) => {
     const [read, listed, followed, first, none] = [doc("a"), listing(), after(0), put("a", {}), touching()];
     const broken = await Promise.all([
-      acting.fails(STATE_GET, having(read, ["collection", text(1)])),
-      acting.fails(STATE_GET, having(read, ["id", ofLength(129)])),
-      acting.fails(STATE_LIST, having(listed, ["scope", text(1)])),
-      acting.fails(STATE_LIST, having(listed, ["limit", 0])),
-      acting.fails(COMMITS, having(followed, ["since", 1.5])),
-      acting.fails(COMMITS, having(followed, ["limit", 101])),
-      acting.fails(COMMIT, having(none, ["opId", pageId(1).slice(1)])),
+      acting.fails(STATE_GET, having(read, { collection: text(1) })),
+      acting.fails(STATE_GET, having(read, { id: ofLength(129) })),
+      acting.fails(STATE_LIST, having(listed, { scope: text(1) })),
+      acting.fails(STATE_LIST, having(listed, { limit: 0 })),
+      acting.fails(COMMITS, having(followed, { since: 1.5 })),
+      acting.fails(COMMITS, having(followed, { limit: 101 })),
+      acting.fails(COMMIT, having(none, { opId: pageId(1).slice(1) })),
       acting.answers(COMMIT, committing([first, onlyIf(first, 1.5)])),
     ]);
     const made = await acting.ok(COMMIT, none);

@@ -11,8 +11,6 @@ const SERVER_NAME = "agentpages";
 /** `T` as the JSON object it is on the wire. */
 type Json<T> = T extends object ? { [K in keyof T]: Json<T[K]> } : T;
 
-const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
-
 /**
  * A handler of `tools/call` gets only what the SDK could read, and the SDK answers the rest itself, with the text of
  * its validator. The handler of requests that no other handler takes gets every call as it arrived.
@@ -21,7 +19,7 @@ const answerRest =
   (store: Store, principal: Agent): NonNullable<McpServer["server"]["fallbackRequestHandler"]> =>
   ({ method, params }) => {
     if (method !== "tools/call") throw new ProtocolError(ProtocolErrorCode.MethodNotFound, "Method not found");
-    return answerCall({ store, principal, params: isObject(params) ? params : {} });
+    return answerCall({ store, principal, params: params ?? {} });
   };
 
 /**

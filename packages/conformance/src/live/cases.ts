@@ -87,7 +87,7 @@ const ON_BOTH: ActingCases = {
     await acting.ok(COMMIT, committing([merge("a", "1=", "3=o")]));
     const held = await stateOf(acting, text("a"));
     const [update] = (await changesOf(acting, [restore("a", [1, 2])])).map((change) => change.update);
-    await inTurn([held, update], (bytes) => acting.ok(COMMIT, committing([having(merge("b"), ["update", bytes])])));
+    await inTurn([held, update], (bytes) => acting.ok(COMMIT, committing([having(merge("b"), { update: bytes })])));
     const restored = lines("1.3=h", "1=", "2=i", "3=");
     return {
       got: [held, await stateOf(acting, text("a")), await stateOf(acting, text("b")), await stateOf(acting, textAt("a", 2))],
@@ -137,7 +137,7 @@ const ON_BOTH: ActingCases = {
     const params = committing([merge("a", "1=(")]);
     const first = await acting.ok(COMMIT, params);
     const others = [merge("a", "1=")];
-    const refused = await acting.fails(COMMIT, having(params, ["ops", others]));
+    const refused = await acting.fails(COMMIT, having(params, { ops: others }));
     await acting.ok(COMMIT, committing(others));
     return {
       got: [await acting.ok(COMMIT, params), refused, await historyOf(acting, "a")],

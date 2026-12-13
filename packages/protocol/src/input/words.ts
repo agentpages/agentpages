@@ -31,8 +31,7 @@ export const pathText = (path: readonly PropertyKey[]): string =>
   path.map((key, at) => (isPosition(key) ? `[${key}]` : `${at === 0 ? "" : "."}${named(key)}`)).join("");
 
 /** The last of several after `or`. */
-export const either = (names: readonly string[]): string =>
-  names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} or ${names.slice(-1).join("")}`;
+export const either = (names: readonly string[]): string => [names.slice(0, -1).join(", "), ...names.slice(-1)].filter(Boolean).join(" or ");
 
 const plain = (name: string): string => name.toLowerCase().replaceAll(/[^\p{L}\p{N}]/gu, "");
 

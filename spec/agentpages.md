@@ -503,8 +503,8 @@ type Diagnostic =
 - `pages_render` returns its `RenderResult` as `structuredContent`, and the picture as exactly one MCP image content block beside the text block of STORE-2. `[RENDER-4]`
 - A render shows the current version. `seq` is the `seq` of the `page` scope when the render began: the picture shows every commit up to it and may show later ones. `[RENDER-5]`
 - The picture is what a viewer sees in a `viewport` of that size after scrolling `y` pixels down. `viewport` defaults to 1280 by 800, `theme` to `light`, `y` to 0. `page` is the size of the whole page. `[RENDER-6]`
-- A `viewport` wider than `maxWidth` or taller than `maxHeight` returns `LimitExceeded`, and one with a side of 0 returns `InvalidParams`. `[RENDER-9]`
-- A render uses scale 1, reduced motion, the UTC time zone and the `en-US` locale. `theme` sets `prefers-color-scheme`. `[RENDER-10]`
+- A `viewport` wider than `maxWidth` or taller than `maxHeight` returns `LimitExceeded`, and one with a side of 0 returns `InvalidParams`. `tools/list` and the refusal both say how large a window may be. `[RENDER-9]`
+- A render uses scale 1, reduced motion, the UTC time zone, the `en-US` locale and a caret that does not blink. `theme` sets `prefers-color-scheme`. `[RENDER-10]`
 
 **When it is taken**
 

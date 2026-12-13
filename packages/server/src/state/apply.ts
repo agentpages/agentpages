@@ -15,7 +15,7 @@ const MOST_SHOWN = 2000;
 const shown = (data: string): string => (data.length > MOST_SHOWN ? `${data.slice(0, MOST_SHOWN)}… (cut: state_get has the rest)` : data);
 
 /** What the Store has of the document of an op, for whoever decides again. */
-const nowOf = ({ op, revision, stored }: Pending): string => (stored === undefined ? "" : `${op.collection}/${op.id} at revision ${revision}: ${shown(JSON.stringify(recordOf(stored).data))}`);
+const nowOf = ({ op, revision, stored }: Pending): string[] => (stored === undefined ? [] : [`${op.collection}/${op.id} at revision ${revision}: ${shown(JSON.stringify(recordOf(stored).data))}`]);
 
 const staleText = ({ op, revision, stored }: Pending): string => {
   const name = `${op.collection}/${op.id}`;
@@ -26,8 +26,8 @@ const staleText = ({ op, revision, stored }: Pending): string => {
 /** Section 4.1 of the spec: every op whose `ifRevision` no longer holds. */
 export const stale = ({ pending }: Before): Refusal | undefined => {
   const [first, ...rest] = pending.flatMap((each, opIndex): Issue[] => (isStale(each) ? [{ path: ["ops", opIndex, "ifRevision"], message: staleText(each) }] : []));
-  const current = pending.filter(isStale).map(nowOf).filter(Boolean).join("\n");
-  return first && { ...problemOf([first, ...rest]), error: "Conflict", ...(current !== "" && { current }) };
+  const current = pending.filter(isStale).flatMap(nowOf);
+  return first && { ...problemOf([first, ...rest]), error: "Conflict", ...(current.length > 0 && { current: current.join("\n") }) };
 };
 
 const isMissing = ({ op, stored }: Pending): boolean => op.op === "delete" && stored === undefined;

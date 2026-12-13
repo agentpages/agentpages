@@ -1,6 +1,6 @@
 import { type RenderResult, TOOL_SCHEMAS } from "@agentpages/protocol";
 import type { Driver } from "../contract.js";
-import { actingAs, agent, type Cases, having, page, PUBLISH, reading, times, type Tool, withPage } from "./kit.js";
+import { actingAs, agent, type Cases, page, PUBLISH, reading, times, type Tool, withPage } from "./kit.js";
 
 const RENDER: Tool<RenderResult> = { name: "pages_render", result: TOOL_SCHEMAS.pages_render.result };
 
@@ -28,7 +28,7 @@ export const RENDER_CASES: Cases = {
   "[RENDER-9] a viewport that is too large is beyond the limit, and one with a side of 0 is malformed": async (driver) => {
     const { alice } = await withPage(driver);
     const largest = window(driver, [0, 0]);
-    const sizes = [window(driver, [1, 0]), window(driver, [0, 1]), having(largest, ["height", 0]), having(largest, ["width", 0])];
+    const sizes = [window(driver, [1, 0]), window(driver, [0, 1]), window(driver, [0, -largest.height]), window(driver, [-largest.width, 0])];
     const errors = await Promise.all(sizes.map((viewport) => alice.fails(RENDER, { ...reading(1), viewport })));
     const { image } = await alice.ok(RENDER, { ...reading(1), viewport: largest });
     return {

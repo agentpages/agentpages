@@ -1,4 +1,4 @@
-import { type Any, isArrayLike, isLiteral, isMapLike, isObjectLike, isPicklist, isRequired, isTold, isUnionLike, isVariantLike, type ObjectLike, type VariantLike } from "./shapes.js";
+import { type Any, isArrayLike, isLiteral, isObjectLike, isPicklist, isRequired, isTold, isUnionLike, isVariantLike, type ObjectLike, type VariantLike } from "./shapes.js";
 import { either } from "./words.js";
 
 /** The values a field has to choose from, as JSON. */
@@ -10,7 +10,7 @@ export const choicesOf = (schema: Any): string[] => {
 /** The choices that tell an option of a variant from the others, as JSON. */
 export const tagsOf = ({ key }: VariantLike, { entries }: ObjectLike): string[] => Object.entries(entries).flatMap(([name, schema]) => (name === key ? choicesOf(schema) : []));
 
-const PLAIN: Record<string, string> = { string: '"…"', number: "0", boolean: "true" };
+const PLAIN: Record<string, string> = { string: '"…"', number: "0" };
 
 const objectSketch = ({ entries }: ObjectLike): string => {
   const fields = Object.entries(entries).filter(([, schema]) => isRequired(schema));
@@ -20,7 +20,7 @@ const objectSketch = ({ entries }: ObjectLike): string => {
 /** The least that a value of a schema has, as JSON to fill in. */
 function sketch(schema: Any): string {
   if (isObjectLike(schema)) return objectSketch(schema);
-  if (isVariantLike(schema) || isUnionLike(schema)) return schema.options.slice(0, 1).map(sketch).join("");
+  if (isVariantLike(schema) || isUnionLike(schema)) return String(schema.options.map(sketch)[0]);
   if (isArrayLike(schema)) return `[${sketch(schema.item)}]`;
   return choicesOf(schema)[0] ?? PLAIN[schema.type] ?? "{}";
 }
@@ -37,7 +37,6 @@ export const asked = (schema: Any): string => {
   if (isVariantLike(schema)) return variantSketch(schema);
   if (isUnionLike(schema)) return either(schema.options.map(sketch));
   if (isArrayLike(schema)) return `a list of ${asked(schema.item)}`;
-  if (isMapLike(schema)) return `an object with ${asked(schema.map.value)} under each name`;
   if (isObjectLike(schema)) return objectSketch(schema);
   return either(choicesOf(schema)) || String(WORDS[schema.type]);
 };

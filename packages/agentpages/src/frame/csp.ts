@@ -2,14 +2,14 @@ import { type McpUiCsp, SOURCE_PATTERN } from "@agentpages/protocol";
 
 const isWithin = (host: string, domain: string): boolean => `.${host}`.endsWith(`.${domain}`);
 
-/** Whether a page may load from `source`: anywhere but the deployment itself. */
+const SOURCES = new RegExp(SOURCE_PATTERN, "gu");
+
+/** Whether a page may load from a source: anywhere but the deployment itself. */
 const accepts =
   (deployment: string) =>
-  (source: string): boolean => {
-    const parts = SOURCE_PATTERN.exec(source)?.groups;
-    if (parts?.host === undefined) return false;
-    const named = parts.host.toLowerCase();
-    return !isWithin(named, deployment) && !(parts.wildcard !== undefined && isWithin(deployment, named));
+  ([, wildcard, host]: RegExpExecArray): boolean => {
+    const named = String(host).toLowerCase();
+    return !isWithin(named, deployment) && !(wildcard !== undefined && isWithin(deployment, named));
   };
 
 /**
@@ -21,7 +21,7 @@ const accepts =
 export const framePolicy = (origin: string, csp: McpUiCsp = {}): string => {
   const accepted = accepts(new URL(origin).hostname);
   const listed = (field: keyof McpUiCsp, otherwise: string[]): string[] => {
-    const sources = (csp[field] ?? []).filter(accepted);
+    const sources = csp[field]?.flatMap((source) => Array.from(source.matchAll(SOURCES)).filter(accepted).map(([text]) => text)) ?? [];
     return sources.length > 0 ? sources : otherwise;
   };
   const resources = listed("resourceDomains", []);

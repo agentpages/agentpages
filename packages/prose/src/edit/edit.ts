@@ -8,18 +8,28 @@ import type { OpChange } from "./change.js";
 import { changeFor } from "./ops.js";
 import type { EditResult, Edits } from "./types.js";
 
-type Made = OpChange | { refusal: ProseRefusal };
+interface Made {
+  changes: OpChange[];
+  refused: (ProseRefusal & { opIndex: number })[];
+}
 
-const isRefused = (made: Made): made is { refusal: ProseRefusal } => "refusal" in made;
-
-const isMade = (made: Made): made is OpChange => !isRefused(made);
+const madeOf = (doc: Node, ops: Edits["ops"]): Made => {
+  const made: Made = { changes: [], refused: [] };
+  for (const [opIndex, op] of ops.entries()) {
+    const change = orRefusal(() => changeFor(doc, op));
+    if ("refusal" in change) made.refused.push({ ...change.refusal, opIndex });
+    else made.changes.push(change);
+  }
+  return made;
+};
 
 /** What is wrong with every op that cannot be made, as one refusal with the code of the first. */
-const refusalOf = (made: readonly Made[]): ProseRefusal | undefined => {
-  const refused = made.flatMap((one, opIndex) => (isRefused(one) ? [{ ...one.refusal, opIndex }] : []));
-  const [first, ...rest] = refused.map(({ opIndex, message }): Issue => ({ path: ["ops", opIndex], message }));
+const refusalOf = (refused: Made["refused"]): ProseRefusal | undefined => {
+  const [first, ...rest] = refused;
+  if (first === undefined) return undefined;
+  const issueOf = ({ opIndex, message }: Made["refused"][number]): Issue => ({ path: ["ops", opIndex], message });
   const current = [...new Set(refused.flatMap((one) => (one.current === undefined ? [] : [one.current])))].join("\n\n");
-  return refused[0] && first && { ...refused[0], message: problemOf([first, ...rest]).message, ...(current !== "" && { current }) };
+  return { ...first, message: problemOf([issueOf(first), ...rest.map(issueOf)]).message, ...(current !== "" && { current }) };
 };
 
 const clashRefusal = ([first, second]: [number, number]): ProseRefusal => {
@@ -34,10 +44,9 @@ const NO_CHANGE = new Refused("no_change", { message: "This changes nothing: the
  * first op, so that an op can neither see nor change what another one writes. Either every op is done or none.
  */
 export const edit = (doc: Node, { ops, random }: Edits): EditResult => {
-  const made = ops.map((op) => orRefusal(() => changeFor(doc, op)));
-  const refusal = refusalOf(made);
+  const { changes, refused } = madeOf(doc, ops);
+  const refusal = refusalOf(refused);
   if (refusal !== undefined) return { refusal };
-  const changes = made.filter(isMade);
   const clash = clashIn(changes);
   if (clash !== undefined) return { refusal: clashRefusal(clash) };
   const transform = applied(doc, changes);

@@ -17,10 +17,10 @@ export const HISTORY_CASES: ActingCases = {
     const second = await acting.ok(COMMIT, committing([removeText("a")]));
     const made = { by: acting.by };
     return {
-      got: [await acting.ok(HISTORY, text("a")), first.commit.at === second.commit.at],
+      got: [await acting.ok(HISTORY, text("a")), new Set([first.commit.at, second.commit.at]).size],
       want: [
         { revisions: [{ revision: 2, at: second.commit.at, ...made, deleted: true }, { revision: 1, at: first.commit.at, ...made, deleted: false }] },
-        false,
+        2,
       ],
     };
   },
