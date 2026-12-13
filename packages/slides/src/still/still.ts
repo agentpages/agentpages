@@ -16,19 +16,17 @@ export const showAt = (element: HTMLElement, { width, height }: StillDeck["canva
 };
 
 /** Resolves once a picture can be drawn, or cannot be had. */
-const loaded = async (picture: HTMLImageElement): Promise<void> => {
-  if (picture.hasAttribute("src")) await picture.decode().catch(() => {});
-};
+const loaded = (picture: HTMLImageElement): Promise<void> => picture.decode().catch(() => {});
 
 /** Draws a slide with nothing that plays. Resolves once its pictures are there. */
 export const drawStill = async (view: SlideView, { pictures, ...source }: Omit<SlideSource, "isStill">): Promise<void> => {
-  const asked: Promise<unknown>[] = [];
+  let asked: Promise<unknown> = Promise.resolve();
   const address: Pictures["address"] = (file, crop) => {
     const found = pictures.address(file, crop);
-    asked.push(found);
+    asked = Promise.all([asked, found]);
     return found;
   };
   view.draw({ ...source, pictures: { address }, isStill: true });
-  await Promise.all(asked);
+  await asked;
   await Promise.all([...view.section.querySelectorAll("img")].map(loaded));
 };

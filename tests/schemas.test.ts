@@ -135,6 +135,14 @@ test("[VIEW-21] a page is laid out on no more sheets, and no larger ones, than t
   expect([{}, ...others].map(accepts)).toStrictEqual([true, true, false, false, false]);
 });
 
+test("[RENDER-28] a colour of a finding is six digits after a #, and nothing more", () => {
+  const { schema } = subject("agentpages/view/inspect result");
+  const accepts = (color: string): boolean =>
+    verdict(schema, { seq: 1, parts: [], reports: [{ part: "s1", findings: [{ kind: "contrast", elements: [{ id: "t1", box: { x: 0, y: 0, width: 1, height: 1 } }], ratio: 2, least: 3, color, behind: "#ffffff" }], truncated: false }] });
+
+  expect(["#0a1b2c", "a#0a1b2c", "#0a1b2cd"].map(accepts)).toStrictEqual([true, false, false]);
+});
+
 const OP_ID = "0b1f4c7e-52a9-4d38-8e6f-a1c2d3e4f5a6";
 
 test("[PKG-1] an input schema says that document data and a map of collections are objects", () => {

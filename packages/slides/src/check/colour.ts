@@ -4,12 +4,12 @@ export interface Colour {
   alpha: number;
 }
 
-const PARTS = /rgba?\((?<parts>[^)]*)\)/gu;
+const PARTS = /rgba?\(([^)]*)\)/gu;
 
 /** Every colour in a value as a browser computes it, such as `rgb(255, 0, 0)` or that of a gradient. */
 export const coloursIn = (value: string): Colour[] =>
-  [...value.matchAll(PARTS)].map(({ groups }) => {
-    const [red = 0, green = 0, blue = 0, alpha = 1] = String(groups?.parts).split(/[\s,/]+/u).map(Number);
+  [...value.matchAll(PARTS)].map(([, parts]) => {
+    const [red = 0, green = 0, blue = 0, alpha = 1] = String(parts).split(/[\s,/]+/u).map(Number);
     return { rgb: [red, green, blue], alpha };
   });
 
@@ -19,10 +19,13 @@ export const over = ({ rgb: [red, green, blue], alpha }: Colour, { rgb: [r, g, b
   return { rgb: [mixed(red, r), mixed(green, g), mixed(blue, b)], alpha: 1 };
 };
 
+/** The first part of a colour that is not so dark that its light is in step with it. */
+const LIT = 11;
+
 /** https://www.w3.org/TR/WCAG22/#dfn-relative-luminance */
 const lightOf = (value: number): number => {
   const share = value / 255;
-  return share <= 0.040_45 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
+  return value < LIT ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
 };
 
 const luminance = ({ rgb: [red, green, blue] }: Colour): number => 0.2126 * lightOf(red) + 0.7152 * lightOf(green) + 0.0722 * lightOf(blue);

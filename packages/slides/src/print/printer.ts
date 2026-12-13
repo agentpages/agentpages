@@ -18,7 +18,7 @@ const keepStyles = ({ element: { shadowRoot } }: SlideView): void => {
 
 /** Lays the slides of a deck out for a file: each on a sheet of its own size, one under the other, in place of all else. */
 export class Printer {
-  readonly element: HTMLElement = make("div", { attributes: { class: "sheets", hidden: "" } });
+  readonly element: HTMLElement = Object.assign(make("div", { attributes: { class: "sheets" } }), { hidden: true });
   readonly #from: StillSource;
 
   constructor(from: StillSource) {

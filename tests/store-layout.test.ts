@@ -32,6 +32,7 @@ test("[DECK-88] an edit says of each finding which slide and elements it is on, 
   const findings: LayoutFinding[] = [
     { kind: "off_canvas", elements: [{ id: "t1", box }], past: { left: 3, bottom: 40 } },
     { kind: "overflow", elements: [{ id: "t1", box }], content: { width: 400, height: 180 } },
+    { kind: "touching", elements: [{ id: "t1", box }, { id: "t2", box: { ...box, x: 503 } }], gap: 3 },
     { kind: "overlap", elements: [{ id: "t1", box }, { id: "t2", box: { ...box, x: -20 } }], area: 1200 },
     { kind: "contrast", elements: [{ id: "t1", box }], ratio: 3.2, least: 4.5, color: "#e2583e", behind: "#f6efe3" },
     { kind: "small_text", elements: [{ id: "t1", box }], size: 14, least: 24 },
@@ -42,6 +43,7 @@ test("[DECK-88] an edit says of each finding which slide and elements it is on, 
     "Checked at seq 1.",
     "s1: t1 (400x60 at 100,1000) off_canvas: 3 px past the left edge and 40 px past the bottom edge of the slide. Move it in, or make it smaller.",
     "s1: t1 (400x60 at 100,1000) overflow: what it holds needs 400x180. Enlarge the box, cut words or lower the font-size.",
+    "s1: t1 (400x60 at 100,1000) and t2 (400x60 at 503,1000) touching: only 3 px between their words, which read as one. Add a gap, or shrink one.",
     "s1: t1 (400x60 at 100,1000) and t2 (400x60 at -20,1000) overlap: they share 1200 square px, which hides words. Move or shrink one.",
     "s1: t1 (400x60 at 100,1000) contrast: #e2583e on #f6efe3 has a ratio of 3.2. Change a colour until it is 4.5 or more.",
     "s1: t1 (400x60 at 100,1000) small_text: 14 px is too small to read from afar. Use 24 px or more.",
@@ -62,13 +64,13 @@ test("[DECK-88] an edit says when its slides were looked at after a later commit
   expect(await layoutOf(renderer)).toMatch(/^Checked at seq 3, which is later than this edit: somebody changed the page in between\.\ns1: /u);
 });
 
-const THREE = slides(`<style>:root { --ink: #102030 } .title { color: var(--ink) }</style>${["s1", "s2", "s3"].map((id) => `<section id="${id}"><h1 id="${id}t" class="title">${id}</h1></section>`).join("")}`);
+const THREE = slides(`<style>:root { --ink: #102030 } .title { color: var(--ink) } .wide { width: 900px }</style>${["s1", "s2", "s3"].map((id) => `<section id="${id}"><h1 id="${id}t" class="title wide">${id}</h1></section>`).join("")}`);
 
 const EDITS: { name: string; ops: DeckOp[]; looks: string[][] }[] = [
   { name: "that writes on two slides", ops: [{ op: "set", target: { element: "s3t" }, style: { left: "9px" } }, { op: "set", target: { element: "s1t" }, style: { left: "9px" } }], looks: [["s1", "s3"]] },
   { name: "that adds a slide with a colour of its own", ops: [slides(`<style>:root { --sky: #88aaff }</style><section id="s4"><p>New</p></section>`)], looks: [["s4"]] },
   { name: "of what a colour is", ops: [{ op: "set", target: { theme: true }, attrs: { colors: { ink: "#000000" } } }], looks: [["s1", "s2", "s3"]] },
-  { name: "of what a style is", ops: [{ op: "set", target: { theme: true }, attrs: { styles: { title: { color: "#000000" } } } }], looks: [["s1", "s2", "s3"]] },
+  { name: "of what one of two styles is", ops: [{ op: "set", target: { theme: true }, attrs: { styles: { title: { color: "#000000" } } } }], looks: [["s1", "s2", "s3"]] },
   { name: "of what every heading is", ops: [{ op: "set", target: { theme: true }, attrs: { kinds: { h1: { color: "#000000" } } } }], looks: [["s1", "s2", "s3"]] },
   { name: "of the size", ops: [{ op: "set", target: { deck: true }, attrs: { size: "4:3" } }], looks: [["s1", "s2", "s3"]] },
   { name: "that removes a slide", ops: [{ op: "delete", target: { slide: "s2" }, force: true }], looks: [] },
@@ -114,12 +116,16 @@ const sign = (): { give: () => void; given: Promise<void> } => {
 test("[DECK-89] an edit is stored before its slides are looked at, waits no longer than 5 seconds, and a browser whose turn comes later is told so", async () => {
   const { renderer: fast, jobs } = rendererOf(PICTURE);
   const [waiting, turn] = [sign(), sign()];
+  const told: unknown[] = [];
   const target = await deckWith({
     ...fast,
     render: async (begin) => {
       waiting.give();
       await turn.given;
-      return fast.render(begin);
+      return fast.render(begin).catch((error: unknown) => {
+        told.push(error);
+        throw error;
+      });
     },
   });
   const answers: DeckEditResult[] = [];
@@ -133,7 +139,7 @@ test("[DECK-89] an edit is stored before its slides are looked at, waits no long
   turn.give();
   await vi.advanceTimersByTimeAsync(0);
 
-  expect([stored.seq, early, answers.map(({ layout }) => layout), jobs]).toStrictEqual([1, 0, [BUSY], []]);
+  expect([stored.seq, early, answers.map(({ layout }) => layout), jobs, told]).toStrictEqual([1, 0, [BUSY], [], [new Error("Nobody waits for the report any more.")]]);
 });
 
 test("[DECK-90] a repeated edit has its first result with a look at the slides as they are by then, and no record has either look", async () => {

@@ -3,7 +3,7 @@ import { type Colour, coloursIn, hexOf, over } from "./colour.js";
 /** What is seen of an element at a spot: one of some colours. Undefined when that cannot be told, as of a picture. */
 type Layer = Colour[] | undefined;
 
-const PICTURES = new Set(["img", "video", "image", "use"]);
+const PICTURES = new Set(["img", "video", "use"]);
 
 const faded = ({ rgb, alpha }: Colour, opacity: number): Colour => ({ rgb, alpha: alpha * opacity });
 
@@ -19,7 +19,7 @@ const CLEAR: Colour = { rgb: [0, 0, 0], alpha: 0 };
 
 /** The fill of a part of a drawing. It may be a gradient of the drawing, which has no one colour. */
 const fillOf = ({ fill, fillOpacity }: CSSStyleDeclaration): Layer => {
-  if (fill === "none") return [CLEAR];
+  if (fill === "none") return [];
   const colours = coloursIn(fill).map((colour) => faded(colour, Number(fillOpacity)));
   return colours.length > 0 ? colours : undefined;
 };

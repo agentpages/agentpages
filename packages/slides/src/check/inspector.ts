@@ -7,7 +7,7 @@ import { findingsOn } from "./findings.js";
 
 /** Shows slides one after the other, each alone and as large as there is room for, and says what looks wrong on them. */
 export class Inspector {
-  readonly element: HTMLElement = make("div", { attributes: { class: "inspected", hidden: "" } });
+  readonly element: HTMLElement = Object.assign(make("div", { attributes: { class: "inspected" } }), { hidden: true });
   readonly #from: StillSource;
 
   constructor(from: StillSource) {
@@ -30,6 +30,6 @@ export class Inspector {
     element.replaceChildren(view.element);
     await drawStill(view, { ...slide, theme, pictures: this.#from.pictures });
     view.fit({ width: element.clientWidth, height: element.clientHeight });
-    return { part: slide.id, ...findingsOn(view.section) };
+    return { part: slide.id, ...findingsOn(view) };
   }
 }

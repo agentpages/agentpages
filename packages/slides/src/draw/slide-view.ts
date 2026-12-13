@@ -42,6 +42,11 @@ export class SlideView {
     return this.#section;
   }
 
+  /** What is painted of the slide at a spot of the window, the upper first. Nothing at one that is off the slide. */
+  paintedAt({ x, y }: SlideSpot): Element[] {
+    return this.#root.elementsFromPoint(x, y).filter((element) => this.#section.contains(element));
+  }
+
   /** Draws a slide, unless it is drawn already. `fit` draws the rest of it. */
   draw(source: SlideSource): void {
     if (isSame(this.#last, source)) return;

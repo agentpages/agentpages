@@ -25,6 +25,7 @@ export type LayoutFinding =
   | { kind: "overflow"; elements: LaidOut[]; content: { width: number; height: number } }
   | { kind: "off_canvas"; elements: LaidOut[]; past: PastEdges }
   | { kind: "overlap"; elements: LaidOut[]; area: number }
+  | { kind: "touching"; elements: LaidOut[]; gap: number }
   | { kind: "small_text"; elements: LaidOut[]; size: number; least: number }
   | { kind: "contrast"; elements: LaidOut[]; ratio: number; least: number; color: string; behind: string }
   | { kind: "empty"; elements: LaidOut[] };
