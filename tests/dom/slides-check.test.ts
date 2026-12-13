@@ -1,6 +1,6 @@
 import type { LayoutFinding, PartReport } from "@agentpages/protocol";
 import { expect, onTestFinished, test } from "vitest";
-import { caseDecks, deckOf, group, type LayoutCase, photo, saidOf, words } from "../support/layout-cases.ts";
+import { caseDecks, deckOf, group, type LayoutCase, measuredOf, photo, saidOf, words } from "../support/layout-cases.ts";
 import { paint } from "../support/painted.ts";
 import { inside, type ViewedDeck, viewDeck } from "../support/slides-view.ts";
 import { inTurn } from "../support/store.ts";
@@ -25,7 +25,7 @@ test.each(caseDecks)("[DECK-82] [DECK-83] [DECK-84] [DECK-85] [DECK-86] [DECK-87
   expect(cases.map(({ name }, at) => [name, found[at]?.map(({ kind }) => kind)])).toStrictEqual(cases.map(({ name, finds }) => [name, finds]));
 });
 
-test.each(saidOf)("[RENDER-28] a finding names the element, where it is and how much is wrong: $finding.kind", async ({ html, finding }) => {
+test.each([...saidOf, ...measuredOf])("[RENDER-28] a finding names the element, where it is and how much is wrong: $finding.kind", async ({ html, finding }) => {
   expect(await findingsOn(await checked(`<section>${html}</section>`))).toStrictEqual([finding]);
 });
 
