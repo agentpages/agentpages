@@ -33,7 +33,7 @@ test("[BOARD-18] a board opens whole, with nothing cut off and nothing larger th
 
   expect(Math.min(left, top, right, bottom)).toBeGreaterThanOrEqual(47);
   expect(Math.min(left, top)).toBeLessThanOrEqual(49);
-  expect(Number.parseInt(await sizeIn(view).innerText(), 10)).toBeLessThanOrEqual(100);
+  expect(Number((await sizeIn(view).innerText()).replace("%", ""))).toBeLessThanOrEqual(100);
 });
 
 test("[WHITEBOARD-13] [BOARD-18] an agent gets the picture of the whole board that a person sees", async ({ page, command }) => {
@@ -71,7 +71,7 @@ test("[BOARD-22] words are never outside their note or shape, and no smaller tha
   const words = await view.locator(".words").evaluateAll((all) => all.map((one) => {
     const [inner, outer] = [one.getBoundingClientRect(), one.parentElement?.getBoundingClientRect()];
     const isInside = outer !== undefined && inner.top >= outer.top && inner.bottom <= outer.bottom && inner.left >= outer.left && one.scrollWidth <= one.clientWidth;
-    return { isInside, size: Number.parseFloat(getComputedStyle(one).fontSize) };
+    return { isInside, size: Number(getComputedStyle(one).fontSize.replace("px", "")) };
   }));
 
   expect(words.map(({ isInside }) => isInside)).toStrictEqual([true, true, true, true, true]);
@@ -129,20 +129,21 @@ test("[WHITEBOARD-2] a person without a mouse reaches the board and its buttons,
   await expect(view.getByRole("listitem").nth(1)).toHaveText("Drawing");
 });
 
-/** How much lighter one colour is than another, as WCAG counts it. */
-const contrastOf = (element: Locator): Promise<number> =>
-  element.evaluate((one) => {
-    const lightOf = (color: string): number => {
-      const [red = 0, green = 0, blue = 0] = (color.match(/[\d.]+/gu) ?? []).map((value) => {
-        const share = Number(value) / 255;
-        return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
-      });
-      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-    };
-    const ground = one.classList.contains("sticky") ? one : document.body;
-    const [dark = 0, light = 0] = [lightOf(getComputedStyle(one).color), lightOf(getComputedStyle(ground).backgroundColor)].toSorted((a, b) => a - b);
-    return (light + 0.05) / (dark + 0.05);
+/** How light a colour is, as WCAG counts it. */
+const lightOf = (color: string): number => {
+  const [red = 0, green = 0, blue = 0] = (color.match(/[\d.]+/gu) ?? []).map((value) => {
+    const share = Number(value) / 255;
+    return share <= 0.04045 ? share / 12.92 : ((share + 0.055) / 1.055) ** 2.4;
   });
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+};
+
+/** How much the words of an element stand out from what is behind them. */
+const contrastOf = async (element: Locator): Promise<number> => {
+  const colors = await element.evaluate((one) => [getComputedStyle(one).color, getComputedStyle(one.matches(".sticky") ? one : document.body).backgroundColor]);
+  const [dark = 0, light = 0] = colors.map(lightOf).toSorted((a, b) => a - b);
+  return (light + 0.05) / (dark + 0.05);
+};
 
 for (const colorScheme of ["light", "dark"] as const) {
   test(`[BOARD-16] words can be read in every colour of the palette when the page is ${colorScheme}`, async ({ page, command }) => {

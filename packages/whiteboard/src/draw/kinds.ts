@@ -8,7 +8,7 @@ import { penParts } from "./pen.js";
 import { wordsOf } from "./words.js";
 
 /** What an element is drawn from beside itself. */
-export interface Source {
+interface Source {
   elementOf: ElementById;
   pictures: Pictures;
 }

@@ -13,6 +13,7 @@
     "tests",
     "browser",
     "*.config.ts",
+    "tsdown.view.ts",
     "packages/*/tsdown.config.ts",
     "packages/*/bin"
   ]

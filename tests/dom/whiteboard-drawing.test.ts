@@ -1,6 +1,7 @@
 import type { ThingOp } from "@agentpages/things";
 import { expect, test } from "vitest";
 import { inserting, setting } from "../support/drawn-boards.ts";
+import { inside } from "../support/opened-view.ts";
 import { buttonIn, type Named, nodeOf, one, paintedIn, toldIn, type ViewedBoard, viewBoard, wheel } from "../support/whiteboard-view.ts";
 
 const deleting = (id: string): ThingOp => ({ op: "delete", root: "elements", ids: [id], force: true });
@@ -58,7 +59,7 @@ test.each<[string, Named, string]>([
     '<div data-id="a" style="margin: 4px 0px 0px 3px; width: 0px; height: 0px;" class="pen" data-color="black" data-stroke-width="medium"><svg width="1" height="1"><path class="reach" d="M0 0L0 0"></path><path class="stroke" d="M0 0L0 0"></path></svg></div>',
   ],
   ["a picture", one("a", "picture", { file: "none", alt: "Dusk" }), '<div data-id="a" style="margin: 0px; width: 320px; height: 240px;" class="picture"><img draggable="false" alt="Dusk"></div>'],
-])("[BOARD-16] [BOARD-26] %s is drawn from its properties, with its colours by their names", async (_title, element, html) => {
+])("[BOARD-16] [BOARD-26] %s is drawn from its properties, with its colours by their names", async (...[, element, html]) => {
   expect(await drawn(element)).toBe(html);
 });
 
@@ -186,8 +187,9 @@ test("[BOARD-17] a picture is shown from the files of the page, and stays the sa
   expect(image?.src).not.toBe(first);
 });
 
+const reachOf = async (...elements: Named[]): Promise<string> => inside((await viewBoard(elements)).element, ".world").style.getPropertyValue("--reach");
+
 test("[BOARD-17] nothing is cut off, however far away it is", async () => {
-  const reachOf = async (...element: Named[]): Promise<string | undefined> => (await viewBoard(element)).element.querySelector<HTMLElement>(".world")?.style.getPropertyValue("--reach");
   const reaches = await Promise.all([
     reachOf(one("a", "sticky", at(16_284, 0, 100, 100))),
     reachOf(one("a", "sticky", at(16_285, 0, 100, 100))),

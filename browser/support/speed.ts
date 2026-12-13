@@ -43,22 +43,25 @@ interface Turned {
 
 /** Turns a wheel over something once in each frame. Gives the time between the frames, and that which the turns took themselves. */
 const turned = (canvas: Locator, turn: Turn): Promise<Turned> =>
-  canvas.evaluate(async (element, { wheel, frames }) => {
-    const frame = (): Promise<number> => new Promise((resolve) => { requestAnimationFrame(resolve); });
+  canvas.evaluate((element, { wheel, frames }) => new Promise<Turned>((resolve) => {
+    const { deltaX = 0, deltaY = 0, ctrlKey = false } = wheel;
     const [between, inside] = [new Array<number>(), new Array<number>()];
-    await frame();
-    let last = await frame();
-    for (let at = 0; at < frames; at += 1) {
-      const way = at < frames / 2 ? 1 : -1;
-      const started = performance.now();
-      element.dispatchEvent(new WheelEvent("wheel", { ...wheel, deltaX: (wheel.deltaX ?? 0) * way, deltaY: (wheel.deltaY ?? 0) * way, clientX: 700, clientY: 400, bubbles: true, cancelable: true }));
-      inside.push(performance.now() - started);
-      const now = await frame();
-      between.push(now - last);
-      last = now;
-    }
-    return { between, inside };
-  }, turn);
+    const next = (last: number): void => {
+      requestAnimationFrame((now) => {
+        between.push(now - last);
+        if (between.length === frames) {
+          resolve({ between, inside });
+          return;
+        }
+        const way = between.length < frames / 2 ? 1 : -1;
+        const started = performance.now();
+        element.dispatchEvent(new WheelEvent("wheel", { deltaX: deltaX * way, deltaY: deltaY * way, ctrlKey, clientX: 700, clientY: 400, bubbles: true, cancelable: true }));
+        inside.push(performance.now() - started);
+        next(now);
+      });
+    };
+    requestAnimationFrame(next);
+  }), turn);
 
 /** The time between two frames that 95 of 100 stay within while a wheel turns. */
 export const frameTime = async (canvas: Locator, wheel: Wheel): Promise<number> => p95((await turned(canvas, { wheel, frames: 90 })).between);
@@ -85,9 +88,9 @@ export const watchDrawing = async (page: Page): Promise<void> => {
     let came = 0;
     window.drawn = [];
     addEventListener("message", () => { came = performance.now(); });
-    const isOnBoard = ({ target }: MutationRecord): boolean => (target instanceof Element ? target : target.parentElement)?.closest(".world") != null;
     new MutationObserver((records) => {
-      if (!records.some(isOnBoard)) return;
+      const isOnBoard = records.some(({ target }) => (target instanceof Element ? target : target.parentElement)?.closest(".world") instanceof Element);
+      if (!isOnBoard) return;
       const one = { came, changed: performance.now(), painted: Infinity };
       window.drawn.push(one);
       requestAnimationFrame(() => { setTimeout(() => { one.painted = performance.now(); }); });

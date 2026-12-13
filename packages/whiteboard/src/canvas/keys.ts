@@ -1,12 +1,12 @@
 /** What a key does to the view: moves it by a share of its size, or shows the board at another size. */
-export type Act = readonly [across: number, down: number] | "in" | "out" | "actual" | "whole";
+export type BoardAct = readonly [across: number, down: number] | "in" | "out" | "actual" | "whole";
 
 const STEP = 0.1;
 
 const FAR = 0.5;
 
 /** What keys do. ⌘ counts as Ctrl. */
-const ACTS: Readonly<Record<string, Act>> = {
+const ACTS: Readonly<Record<string, BoardAct>> = {
   ArrowLeft: [-STEP, 0],
   ArrowRight: [STEP, 0],
   ArrowUp: [0, -STEP],
@@ -31,4 +31,4 @@ type Key = Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "metaKey" | "altKey"
 const nameOf = ({ key, code, shiftKey }: Key): string => (shiftKey && code.startsWith("Digit") ? `Shift+${code.slice(5)}` : `${shiftKey && key.startsWith("Arrow") ? "Shift+" : ""}${key}`);
 
 /** What a key does, if it does anything. */
-export const actOf = (key: Key): Act | undefined => (key.altKey ? undefined : ACTS[`${key.ctrlKey || key.metaKey ? "Ctrl+" : ""}${nameOf(key)}`]);
+export const actOf = (key: Key): BoardAct | undefined => (key.altKey ? undefined : ACTS[`${key.ctrlKey || key.metaKey ? "Ctrl+" : ""}${nameOf(key)}`]);

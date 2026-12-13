@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
 import { room, resized } from "../support/layout.ts";
+import { inside } from "../support/opened-view.ts";
 import { buttonIn, canvasOf, one, paintedIn, placeOf, pressOn, touch, type ViewedBoard, viewBoard, wheel } from "../support/whiteboard-view.ts";
 
 const SMALL = one("a", "sticky", { at: [0, 0], size: [200, 100] });
@@ -57,28 +58,28 @@ test.each<[string, WheelEventInit, number[]]>([
   ["with ⌘ makes it smaller", { deltaY: 10, metaKey: true }, [371.45, 230.97, 0.9]],
   ["with Ctrl counts as 24 px at most", { deltaY: 900, ctrlKey: true }, [335.99, 207.33, 0.79]],
   ["with Ctrl counts as 24 px at most the other way", { deltaY: -900, ctrlKey: true }, [481.38, 304.25, 1.27]],
-])("[WHITEBOARD-2] a wheel %s, and nothing else scrolls", async (_title, how, place) => {
+])("[WHITEBOARD-2] a wheel %s, and nothing else scrolls", async (...[, how, place]) => {
   const board = await viewBoard([SMALL]);
 
   expect(wheel(board, how)).toBe(true);
   expect(placeOf(board)).toStrictEqual(place);
 });
 
-const turn = (board: ViewedBoard, times: number, how: WheelEventInit): void => { for (let at = 0; at < times; at += 1) wheel(board, how); };
+const turn = (board: ViewedBoard, { times, ...how }: WheelEventInit & { times: number }): void => { for (let at = 0; at < times; at += 1) wheel(board, how); };
 
 test("[WHITEBOARD-2] a person makes it at most 4 times as large and at least a tenth, and no smaller where all of it is in sight below that", async () => {
   const [small, large] = [await viewBoard([SMALL]), await viewBoard([SMALL, FAR])];
-  turn(small, 20, { deltaY: -100, ctrlKey: true });
+  turn(small, { times: 20, deltaY: -100, ctrlKey: true });
   const largest = placeOf(small).at(-1);
-  turn(small, 40, { deltaY: 100, ctrlKey: true });
-  turn(large, 5, { deltaY: 100, ctrlKey: true });
+  turn(small, { times: 40, deltaY: 100, ctrlKey: true });
+  turn(large, { times: 5, deltaY: 100, ctrlKey: true });
 
   expect([largest, placeOf(small).at(-1), placeOf(large).at(-1)]).toStrictEqual([4, 0.1, 0.09]);
 });
 
 test("[WHITEBOARD-2] a drag moves it with the pointer, by the left or the middle button, and not by the right", async () => {
   const board = await viewBoard([SMALL]);
-  const heldAt = (): boolean => canvasOf(board).hasAttribute("data-held");
+  const heldAt = (): boolean => "held" in canvasOf(board).dataset;
   touch(board, "move", { at: [90, 90] });
   touch(board, "down", { at: [10, 10], button: 2 });
   touch(board, "move", { at: [60, 60] });
@@ -139,7 +140,7 @@ test.each<[string, KeyboardEventInit, number[]]>([
   ["=", { metaKey: true }, [350, 225, 1.5]],
   ["-", {}, [425, 262.5, 0.75]],
   ["-", { metaKey: true }, [425, 262.5, 0.75]],
-])("[WHITEBOARD-2] %s with %o moves it or changes its size about the middle", async (key, how, place) => {
+])("[WHITEBOARD-2] %s with %o moves it or changes its size about the middle", async (...[key, how, place]) => {
   const board = await viewBoard([SMALL]);
 
   expect(pressOn(key, how)).toBe(true);
@@ -195,8 +196,8 @@ test("[WHITEBOARD-2] what is more than a view away is hidden until it comes near
 
 test("[WHITEBOARD-2] at rest the board lies on whole px and is drawn sharp", async () => {
   const board = await viewBoard([SMALL]);
-  const world = board.element.querySelector<HTMLElement>(".world");
-  const isMoving = (): boolean | undefined => world?.hasAttribute("data-moving");
+  const { dataset, style } = inside(board.element, ".world");
+  const isMoving = (): boolean => "moving" in dataset;
   wheel(board, { deltaX: 0.4, deltaY: -10, ctrlKey: true });
   const moving = [placeOf(board), isMoving()];
   board.timers.advance(149);
@@ -206,13 +207,13 @@ test("[WHITEBOARD-2] at rest the board lies on whole px and is drawn sharp", asy
   board.timers.advance(1);
 
   expect([...moving, still]).toStrictEqual([[431.55, 271.03, 1.11], true, true]);
-  expect([placeOf(board), isMoving(), Number(world?.style.getPropertyValue("--px")).toFixed(2)]).toStrictEqual([[432, 271, 1.11], false, "0.90"]);
+  expect([placeOf(board), isMoving(), Number(style.getPropertyValue("--px")).toFixed(2)]).toStrictEqual([[432, 271, 1.11], false, "0.90"]);
 });
 
 test("[WHITEBOARD-2] the dots lie on the board, 14 to 28 px apart, and new ones come between them as it grows", async () => {
   const board = await viewBoard([SMALL]);
   const grid = (): string[] => {
-    const { style } = board.element.querySelector<HTMLElement>(".grid") ?? document.body;
+    const { style } = inside(board.element, ".grid");
     return [style.backgroundSize, style.backgroundPosition, style.getPropertyValue("--fresh")];
   };
   const actual = grid();

@@ -1,7 +1,7 @@
 import { DECK, SLIDE } from "@agentpages/protocol";
 import { mountSlidesView } from "@agentpages/slides";
 import { layOut } from "./layout.ts";
-import { openStoredView, type OpenView, type Viewing as PageViewing } from "./opened-view.ts";
+import { inside, openStoredView, type OpenView, type Viewing as PageViewing } from "./opened-view.ts";
 import { type DeckToStore, storeDeck, type StoredDeck } from "./stored-deck.ts";
 
 /** A deck in a real Store, open in the view of someone who reads it. */
@@ -23,13 +23,6 @@ export interface Viewing extends DeckToStore, PageViewing {}
 export const viewDeck = async ({ refuses, leaves, lacks, ...deck }: Viewing = {}): Promise<ViewedDeck> => {
   layOut();
   return openStored(await storeDeck(deck), { refuses, leaves, lacks });
-};
-
-/** The one element that a selector finds. */
-export const inside = (element: HTMLElement, selector: string): HTMLElement => {
-  const found = element.querySelector<HTMLElement>(selector);
-  if (found === null) throw new Error(`There is no ${selector}.`);
-  return found;
 };
 
 /** The slide on the stage, or in a small picture of the strip. */

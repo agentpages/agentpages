@@ -8,7 +8,7 @@ export interface Camera {
 }
 
 /** How large the view is, in px. */
-export interface Room {
+export interface ViewSize {
   width: number;
   height: number;
 }
@@ -40,9 +40,9 @@ export const moved = (camera: Camera, { from, to, by }: Motion): Camera => {
 };
 
 /** The part of the board that is in sight. */
-export const seenBy = ({ x, y, scale }: Camera, { width, height }: Room): BoardBox => ({ x, y, w: width / scale, h: height / scale });
+export const seenBy = ({ x, y, scale }: Camera, { width, height }: ViewSize): BoardBox => ({ x, y, w: width / scale, h: height / scale });
 
-const centred = ({ x, y, w, h }: BoardBox, { room, scale }: { room: Room; scale: number }): Camera => ({
+const centred = ({ x, y, w, h }: BoardBox, { room, scale }: { room: ViewSize; scale: number }): Camera => ({
   x: x + w / 2 - room.width / scale / 2,
   y: y + h / 2 - room.height / scale / 2,
   scale,
@@ -52,10 +52,10 @@ const centred = ({ x, y, w, h }: BoardBox, { room, scale }: { room: Room; scale:
 const roomIn = (side: number): number => Math.max(side - 2 * MARGIN, side / 2, 1);
 
 /** Shows a whole box in the middle of the view, at its own size at most. */
-export const fitted = (box: BoardBox, room: Room): Camera => centred(box, { room, scale: Math.min(1, roomIn(room.width) / box.w, roomIn(room.height) / box.h) });
+export const fitted = (box: BoardBox, room: ViewSize): Camera => centred(box, { room, scale: Math.min(1, roomIn(room.width) / box.w, roomIn(room.height) / box.h) });
 
 /** Keeps the middle of the view where it is while the view gets another size. */
-export const resized = (camera: Camera, { was, now }: { was: Room; now: Room }): Camera => centred(seenBy(camera, was), { room: now, scale: camera.scale });
+export const resized = (camera: Camera, { was, now }: { was: ViewSize; now: ViewSize }): Camera => centred(seenBy(camera, was), { room: now, scale: camera.scale });
 
 /** A box with as much again of it on each side. */
 export const around = ({ x, y, w, h }: BoardBox): BoardBox => ({ x: x - w, y: y - h, w: 3 * w, h: 3 * h });

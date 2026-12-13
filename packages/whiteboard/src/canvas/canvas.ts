@@ -1,6 +1,6 @@
 import { make } from "@agentpages/parts";
 import type { BoardBox, BoardPoint, Cancel, Timers } from "@agentpages/protocol";
-import { around, type Camera, fitted, isInside, type Motion, moved, onBoard, resized, type Room, seenBy } from "./camera.js";
+import { around, type Camera, fitted, isInside, type Motion, moved, onBoard, resized, type ViewSize, seenBy } from "./camera.js";
 import { dotsAt } from "./grid.js";
 import { followHand } from "./hand.js";
 import { stepFrom } from "./steps.js";
@@ -33,7 +33,7 @@ export interface BoardPointer {
 
 const NOWHERE: Camera = { x: 0, y: 0, scale: 1 };
 
-const NO_ROOM: Room = { width: 0, height: 0 };
+const NO_ROOM: ViewSize = { width: 0, height: 0 };
 
 const px = (value: number): string => `${String(value)}px`;
 
@@ -116,7 +116,7 @@ export class Canvas {
     return box === undefined ? NOWHERE : fitted(box, this.#room);
   }
 
-  #resize({ width, height }: Room): void {
+  #resize({ width, height }: ViewSize): void {
     const [was, now] = [this.#room, { width, height }];
     this.#room = now;
     this.#go(this.#isWhole ? this.#whole() : resized(this.#camera, { was, now }));

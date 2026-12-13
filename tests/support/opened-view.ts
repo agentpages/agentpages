@@ -110,3 +110,10 @@ export const openStoredView = async (stored: StoredPage, { mount, models, refuse
   };
   return { ...kept, answer: late.answer, pass };
 };
+
+/** The one element that a selector finds. */
+export const inside = (element: HTMLElement, selector: string): HTMLElement => {
+  const found = element.querySelector<HTMLElement>(selector);
+  if (found === null) throw new Error(`There is no ${selector}.`);
+  return found;
+};

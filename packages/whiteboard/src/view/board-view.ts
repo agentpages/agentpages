@@ -3,7 +3,7 @@ import type { Files, State } from "@agentpages/client";
 import { createPictures, make, Status } from "@agentpages/parts";
 import type { Timers } from "@agentpages/protocol";
 import { Canvas } from "../canvas/canvas.js";
-import { type Act, actOf } from "../canvas/keys.js";
+import { type BoardAct, actOf } from "../canvas/keys.js";
 import { Scene } from "../draw/scene.js";
 import { followLiveBoard } from "../live/follow.js";
 import { Controls } from "./controls.js";
@@ -24,7 +24,7 @@ class BoardView {
   readonly #note = make("p", { attributes: { class: "note", hidden: "" }, children: ["Nothing on this board yet. Ask your agent to draw something."] });
 
   constructor({ files, timers }: BoardViewPorts) {
-    const does = (act: Act): void => {
+    const does = (act: BoardAct): void => {
       this.#act(act);
     };
     const controls = new Controls(does);
@@ -49,7 +49,7 @@ class BoardView {
     this.#note.hidden = change.board.elements.size > 0;
   }
 
-  #act(act: Act): void {
+  #act(act: BoardAct): void {
     if (act === "whole") this.#canvas.fit();
     else if (typeof act === "string") this.#canvas.zoomTo(act);
     else this.#canvas.step(act);
