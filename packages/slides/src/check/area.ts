@@ -10,7 +10,8 @@ const between = ([left, top]: [number, number], [right, bottom]: [number, number
 export const shared = (one: SlideArea, other: SlideArea): SlideArea =>
   between([Math.max(one.left, other.left), Math.max(one.top, other.top)], [Math.min(rightOf(one), rightOf(other)), Math.min(bottomOf(one), bottomOf(other))]);
 
-const joined = (one: SlideArea, other: SlideArea): SlideArea =>
+/** The smallest area that holds two others. */
+export const joined = (one: SlideArea, other: SlideArea): SlideArea =>
   between([Math.min(one.left, other.left), Math.min(one.top, other.top)], [Math.max(rightOf(one), rightOf(other)), Math.max(bottomOf(one), bottomOf(other))]);
 
 /** The smallest area that holds some others. Undefined when there are none. */

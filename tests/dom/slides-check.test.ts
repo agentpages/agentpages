@@ -1,6 +1,6 @@
 import type { LayoutFinding, PartReport } from "@agentpages/protocol";
 import { expect, test } from "vitest";
-import { caseDeck, layoutCases, saidOf } from "../support/layout-cases.ts";
+import { caseDecks, deckOf, saidOf } from "../support/layout-cases.ts";
 import { paint } from "../support/painted.ts";
 import { inside, type ViewedDeck, viewDeck } from "../support/slides-view.ts";
 import { inTurn } from "../support/store.ts";
@@ -18,11 +18,11 @@ const reportsOn = async (deck: ViewedDeck, part = "s1"): Promise<PartReport[]> =
 
 const findingsOn = async (deck: ViewedDeck, part?: string): Promise<LayoutFinding[]> => (await reportsOn(deck, part)).flatMap(({ findings }) => findings);
 
-test("[DECK-32] [DECK-33] [DECK-34] [DECK-35] [DECK-36] [DECK-37] each fault is found, and nothing that is meant to be so", async () => {
-  const deck = await checked(caseDeck);
-  const found = await inTurn(layoutCases.map((_, at) => `s${at + 1}`), (part) => findingsOn(deck, part));
+test.each(caseDecks)("[DECK-32] [DECK-33] [DECK-34] [DECK-35] [DECK-36] [DECK-37] $about", async ({ cases }) => {
+  const deck = await checked(deckOf(cases));
+  const found = await inTurn(cases.map((_, at) => `s${at + 1}`), (part) => findingsOn(deck, part));
 
-  expect(layoutCases.map(({ name }, at) => [name, found[at]?.map(({ kind }) => kind)])).toStrictEqual(layoutCases.map(({ name, finds }) => [name, finds]));
+  expect(cases.map(({ name }, at) => [name, found[at]?.map(({ kind }) => kind)])).toStrictEqual(cases.map(({ name, finds }) => [name, finds]));
 });
 
 test.each(saidOf)("[RENDER-28] a finding names the element, where it is and how much is wrong: $finding.kind", async ({ html, finding }) => {

@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { layoutCases, caseDeck, saidOf } from "../tests/support/layout-cases.ts";
+import { caseDecks, deckOf, saidOf } from "../tests/support/layout-cases.ts";
 import { inTurn } from "../tests/support/store.ts";
 import { publishDeck } from "./support/deck.ts";
 import { photographerOn, sizeOf } from "./support/render.ts";
@@ -7,22 +7,34 @@ import { test } from "./support/test.ts";
 
 const MANY = 2 * 60_000;
 
-test("[DECK-32] [DECK-33] [DECK-34] [DECK-35] [DECK-36] [DECK-37] a render of a slide finds each fault, and nothing that is meant to be so", async ({ command }) => {
-  test.setTimeout(MANY);
-  const { pageId } = await publishDeck(command, { html: caseDeck });
-  const { render } = await photographerOn(command);
-  const found = await inTurn(layoutCases.map((_, at) => `s${at + 1}`), async (part) => (await render(pageId, { part })).result?.diagnostics.map(({ kind }) => kind));
+for (const { about, cases } of caseDecks) {
+  test(`[DECK-32] [DECK-33] [DECK-34] [DECK-35] [DECK-36] [DECK-37] in renders of slides ${about}`, async ({ command }) => {
+    test.setTimeout(MANY);
+    const { pageId } = await publishDeck(command, { html: deckOf(cases) });
+    const { render } = await photographerOn(command);
+    const found = await inTurn(cases.map((_, at) => `s${at + 1}`), async (part) => (await render(pageId, { part })).result?.diagnostics.map(({ kind }) => kind));
 
-  expect(layoutCases.map(({ name }, at) => [name, found[at]])).toEqual(layoutCases.map(({ name, finds }) => [name, finds]));
-});
+    expect(cases.map(({ name }, at) => [name, found[at]])).toEqual(cases.map(({ name, finds }) => [name, finds]));
+  });
+}
 
 test("[RENDER-28] a render says of each finding which element it is, where it is and how much is wrong", async ({ command }) => {
   test.setTimeout(MANY);
-  const { pageId } = await publishDeck(command, { html: saidOf.map(({ html }) => `<section>${html}</section>`).join("") });
+  const { pageId } = await publishDeck(command, { html: deckOf(saidOf) });
   const { render } = await photographerOn(command);
   const found = await inTurn(saidOf.map((_, at) => `s${at + 1}`), async (part) => (await render(pageId, { part })).result?.diagnostics);
 
   expect(found).toMatchObject(saidOf.map(({ finding: { elements: [{ box } = { box: {} }], ...finding } }) => [{ ...finding, elements: [{ box }] }]));
+});
+
+const DRAWING = `<section><svg viewBox="0 0 100 100" style="position:absolute;left:100px;top:100px;width:400px;height:400px">
+  <text x="5" y="30" font-size="10">Large</text><text x="5" y="60" font-size="5">Small</text></svg></section>`;
+
+test("[DECK-36] words in a drawing are as large as the drawing shows them", async ({ command }) => {
+  const { pageId } = await publishDeck(command, { html: DRAWING });
+  const { result } = await (await photographerOn(command)).render(pageId, { part: "s1" });
+
+  expect(result?.diagnostics).toEqual([expect.objectContaining({ kind: "small_text", size: 20 })]);
 });
 
 const CARD = "A card that holds far too many words for its fixed height. ";

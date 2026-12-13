@@ -31,7 +31,7 @@ const areaOf = (element: Element | null, host: HTMLElement): Area => {
   if (element === null) return NOTHING;
   if (element.localName === "section") return { ...NOTHING, ...canvasOf(host) };
   const around = areaOf(element.parentElement, host);
-  if (!(element instanceof HTMLElement)) return { ...around, width: 0, height: 0 };
+  if (!(element instanceof HTMLElement || (element instanceof SVGElement && Object.hasOwn(element.dataset, "element")))) return { ...around, width: 0, height: 0 };
   const { left, top, width, height, marginLeft } = element.style;
   return { left: around.left + px(left) + px(marginLeft), top: around.top + px(top), width: px(width), height: px(height) };
 };

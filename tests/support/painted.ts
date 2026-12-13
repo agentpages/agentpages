@@ -52,8 +52,10 @@ const linesOf = (words: Node): DOMRect[] => {
   const [size, inset] = [sizeOf(words.parentElement) * scale, pxOf(styleOf(holder).paddingLeft) * scale];
   const perLine = Math.max(1, Math.floor(width / (size / 2)));
   const text = words.textContent ?? "";
+  const isOnItsSide = styleOf(holder).transform.includes("90deg");
   return Array.from({ length: Math.ceil(text.length / perLine) }, (_, line) =>
-    new DOMRect(left + inset, top + line * size * 1.2, (Math.min(text.length - line * perLine, perLine) * size) / 2, size * 1.2));
+    new DOMRect(left + inset, top + line * size * 1.2, (Math.min(text.length - line * perLine, perLine) * size) / 2, size * 1.2))
+    .map((line) => (isOnItsSide ? new DOMRect(line.x, line.y, line.height, line.width) : line));
 };
 
 const scaleOf = (element: Element): number => {
@@ -61,13 +63,17 @@ const scaleOf = (element: Element): number => {
   return root instanceof ShadowRoot && root.host instanceof HTMLElement ? Number(root.host.style.getPropertyValue("--scale")) : 1;
 };
 
+/** What is in a line of words is painted where the words are. */
+const boxOf = (element: Element): DOMRect => ((element.matches("span, sup") ? element.closest("[data-element]") : null) ?? element).getBoundingClientRect();
+
 const isAt = (element: Element, [x, y]: [number, number]): boolean => {
-  const { left, top, right, bottom } = element.getBoundingClientRect();
+  const { left, top, right, bottom } = boxOf(element);
   return x >= left && x < right && y >= top && y < bottom;
 };
 
 function paintedAt(this: ShadowRoot, ...spot: [number, number]): Element[] {
-  return [...this.querySelectorAll("*")].filter((element) => isAt(element, spot)).toReversed();
+  const onSlide = [...this.querySelectorAll("section")].some((section) => isAt(section, spot));
+  return onSlide ? [...this.querySelectorAll("*")].filter((element) => isAt(element, spot)).toReversed() : [];
 }
 
 /** Gives jsdom, which paints nothing, what a browser says of what it painted: each thing over those before it, and words as wide as they are long. */

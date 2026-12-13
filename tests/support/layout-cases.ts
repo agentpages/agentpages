@@ -36,6 +36,15 @@ const FAULTS: LayoutCase[] = [
   { name: "more words than a card has room for", html: words(LONG, { at: [100, 100, 400, 60], look: "background-color:#eeeeee" }), finds: ["overflow"] },
   { name: "more words than a box has room for that nobody sees", html: words(LONG, { at: [100, 100, 400, 60] }), finds: ["overflow"] },
   { name: "a box larger than the one it is in", html: group({ at: [100, 100, 300, 100], look: "background-color:#eeeeee" }, `<div style="width:500px;height:50px;background-color:#cccccc"></div>`), finds: ["overflow"] },
+  { name: "pale words that are off the slide", html: words("Pale", { at: [1950, 100, 400, 60], look: "color:#bbbbbb" }), finds: ["off_canvas"] },
+  { name: "words that run over the bottom edge", html: words(LONG, { at: [100, 1000, 400, 600] }), finds: ["off_canvas"] },
+  { name: "words on their side over the bottom edge", html: words("Words on their side", { at: [900, 1040, 400, 60], look: "transform:rotate(90deg)" }), finds: ["off_canvas"] },
+  { name: "a video that nobody sees", html: `<video src="file:dusk" ${styled({ at: [-500, 100, 400, 300] })}></video>`, finds: ["off_canvas"] },
+  { name: "a drawing that nobody sees", html: `<svg viewBox="0 0 10 10" ${styled({ at: [100, -300, 200, 200] })}><rect width="10" height="10"/></svg>`, finds: ["off_canvas"] },
+  { name: "a card that nobody sees, told once", html: group({ at: [-500, 100, 400, 300], look: "background-color:#eeeeee" }, `<div style="width:50px;height:50px;background-color:#cccccc"></div>`), finds: ["off_canvas"] },
+  { name: "a huge word that is cut and not faint", html: words("NO", { at: [-100, 100, 1200, 700], look: "font-size:600px" }), finds: ["off_canvas"] },
+  { name: "a box larger than the shape it is in", html: `<shape kind="rect" ${styled({ at: [100, 100, 300, 100], look: "background-color:#eeeeee" })}><div style="width:500px;height:50px;background-color:#cccccc"></div></shape>`, finds: ["overflow"] },
+  { name: "more words than a border has room for", html: words("Word", { at: [100, 100, 200, 22], look: "line-height:1.2;border-top:2px solid #111111;padding-top:9px" }), finds: ["overflow"] },
   { name: "words on words", html: words("Some words", { at: [100, 100, 400, 60] }) + words("Other words", { at: [110, 110, 400, 60] }), finds: ["overlap"] },
   { name: "words under a fill", html: words("Some words", { at: [100, 100, 400, 60] }) + fill({ at: [90, 90, 500, 80] }), finds: ["overlap"] },
   { name: "words under a picture", html: words("Some words", { at: [100, 100, 400, 60] }) + photo({ at: [90, 90, 500, 80] }), finds: ["overlap"] },
@@ -47,6 +56,12 @@ const FAULTS: LayoutCase[] = [
   { name: "words that are too small", html: words("Tiny", { at: [100, 100, 400, 60], look: "font-size:23px" }), finds: ["small_text"] },
   { name: "a text with no words", html: words("&nbsp;", { at: [100, 100, 400, 60] }), finds: ["empty"] },
 ];
+
+const EMPTY: LayoutCase[] = [["h1", ""], ["h2", ""], ["h3", ""], ["pre", ""], ["ul", "li"], ["ol", "li"]].map(([tag = "", item = ""]) => ({
+  name: `an empty ${tag}`,
+  html: `<${tag} ${styled({ at: [100, 100, 400, 60] })}>${item === "" ? "&nbsp;" : `<${item}>&nbsp;</${item}>`}</${tag}>`,
+  finds: ["empty"],
+}));
 
 const MEANT: LayoutCase[] = [
   { name: "words on a picture", html: photo({ at: [0, 0, 1920, 1080] }) + words("Over the photo", { at: [100, 100, 400, 60], look: "color:#eeeeee" }), finds: [] },
@@ -62,16 +77,29 @@ const MEANT: LayoutCase[] = [
   { name: "a huge faint word behind the others", html: words("NO", { at: [-100, -100, 1200, 700], look: "font-size:600px;color:#dddddd;opacity:0.5" }) + words("Over it", { at: [300, 300, 400, 60] }), finds: [] },
   { name: "words that blend with what is behind them", html: words("NO", { at: [100, 100, 400, 60], look: "color:#dddddd;mix-blend-mode:multiply" }), finds: [] },
   { name: "words of the least size", html: words("Small", { at: [100, 100, 400, 60], look: "font-size:24px" }), finds: [] },
-  { name: "a footnote", html: words("Words<sup>1</sup>", { at: [100, 100, 400, 60] }), finds: [] },
+  { name: "words in a group that blends", html: group({ at: [0, 0, 600, 200], look: "mix-blend-mode:multiply" }, words("NO", { at: [100, 100, 400, 60], look: "color:#dddddd" })), finds: [] },
+  { name: "small words in a group that blends", html: group({ at: [0, 0, 600, 200], look: "mix-blend-mode:multiply" }, words("NO", { at: [100, 100, 400, 60], look: "font-size:20px" })), finds: [] },
+  { name: "a box that an offset moves out of its card", html: group({ at: [100, 100, 300, 200], look: "background-color:#eeeeee" }, `<div style="position:relative;left:250px;width:100px;height:50px;background-color:#cccccc"></div>`), finds: [] },
+  { name: "a box that is moved out of its card", html: group({ at: [100, 100, 300, 200], look: "background-color:#eeeeee" }, `<div style="transform:rotate(90deg);width:280px;height:20px;background-color:#cccccc"></div>`), finds: [] },
+  { name: "words that touch those under them by a hair", html: words("One", { at: [100, 100, 400, 40], look: "line-height:1.2" }) + words("Two", { at: [100, 120, 400, 40], look: "line-height:1.2" }), finds: [] },
+  { name: "a small picture whose file is not there", html: photo({ at: [100, 100, 60, 30] }), finds: [] },
+  { name: "a text that is only a border", html: words("&nbsp;", { at: [100, 100, 400, 60], look: "border-left:4px solid #111111" }), finds: [] },
+  { name: "a box pinned to the corner of a smaller one", html: group({ at: [100, 100, 300, 200], look: "background-color:#eeeeee" }, fill({ at: [0, 0, 400, 100] })), finds: [] },
+  { name: "a box that is turned", html: group({ at: [100, 100, 300, 100], look: "background-color:#eeeeee;transform:rotate(5deg)" }, `<div style="width:320px;height:50px;background-color:#cccccc"></div>`), finds: [] },
+  { name: "words a little higher than a box that nobody sees", html: words("Word", { at: [100, 100, 200, 24], look: "line-height:1.2" }), finds: [] },
+  { name: "a footnote", html: words(`Words<sup style="font-size:14px">1</sup>`, { at: [100, 100, 400, 60] }), finds: [] },
   { name: "a fill written as a text", html: words("&nbsp;", { at: [100, 100, 400, 60], look: "background-color:#eeeeee" }), finds: [] },
   { name: "words on two lines that are close to each other", html: words("One", { at: [100, 100, 400, 120], look: "font-size:100px" }) + words("Two", { at: [100, 185, 400, 120], look: "font-size:100px" }), finds: [] },
 ];
 
-/** Every fault, and everything that looks like one and is meant to be so. */
-export const layoutCases: LayoutCase[] = [...FAULTS, ...MEANT];
+/** Every fault, and everything that looks like one and is meant to be so. Each list is a deck, with a slide for each case. */
+export const caseDecks: { about: string; cases: LayoutCase[] }[] = [
+  { about: "each fault is found", cases: FAULTS },
+  { about: "each text without words is found", cases: EMPTY },
+  { about: "nothing is found that is meant to be so", cases: MEANT },
+];
 
-/** One deck that has a slide for each case. */
-export const caseDeck: string = layoutCases.map(({ html }) => `<section>${html}</section>`).join("");
+export const deckOf = (cases: readonly { html: string }[]): string => cases.map(({ html }) => `<section>${html}</section>`).join("");
 
 /** What a finding of each kind says, of things whose place and size every browser agrees on. */
 export const saidOf: { html: string; finding: LayoutFinding }[] = [
@@ -86,6 +114,10 @@ export const saidOf: { html: string; finding: LayoutFinding }[] = [
   {
     html: words("Words", { at: [100, 100, 400, 60], look: "color:#808080" }),
     finding: { kind: "contrast", elements: [{ id: "n1", box: { x: 100, y: 100, width: 400, height: 60 } }], ratio: 3.9, least: 4.5, color: "#808080", behind: "#ffffff" },
+  },
+  {
+    html: words(`Words <span style="color:#888888">pale</span> <span style="color:#bbbbbb">paler</span> <span style="color:#777777">not as pale</span>`, { at: [100, 100, 400, 60] }),
+    finding: { kind: "contrast", elements: [{ id: "n1", box: { x: 100, y: 100, width: 400, height: 60 } }], ratio: 1.9, least: 4.5, color: "#bbbbbb", behind: "#ffffff" },
   },
   {
     html: words("Words", { at: [100, 100, 400, 60], look: "font-size:14.5px" }),

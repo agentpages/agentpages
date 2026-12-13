@@ -1,6 +1,6 @@
 import type { LayoutFinding, LaidOut, PastEdges } from "@agentpages/protocol";
 import type { SlideArea, SlideSpot } from "../draw/path.js";
-import { around, pastOf, pxOf, shared, sizeOf } from "./area.js";
+import { around, joined, pastOf, pxOf, shared, sizeOf } from "./area.js";
 import { coloursBehind, hidesAt } from "./behind.js";
 import { hexOf, over, ratioOf } from "./colour.js";
 import { isBoxed, ownerOf, type DrawnElement, type WordRun, type Worded } from "./read.js";
@@ -42,8 +42,8 @@ const isDrawnOut = ({ style }: DrawnElement): boolean => isPinned(style) || isOf
 const isTurned = (element: Element | null): boolean => element !== null && (getComputedStyle(element).transform !== "none" || isTurned(element.parentElement));
 
 /** Where the words of an element and the boxes in it are, without those that are put past it on purpose. */
-const contentOf = ({ id, runs }: Worded, elements: readonly Worded[]): SlideArea | undefined => {
-  const held = elements.filter((one) => ownerOf(one.element.parentElement) === id && !isDrawnOut(one));
+const contentOf = ({ element, runs }: Worded, elements: readonly Worded[]): SlideArea | undefined => {
+  const held = elements.filter((one) => ownerOf(one.element.parentElement) === element && !isDrawnOut(one));
   return around([...runs, ...held].map(({ area }) => area));
 };
 
@@ -56,12 +56,10 @@ const slackOf = (one: Worded): number => (isBoxed(one) ? 1 : Math.max(1, ...one.
 
 const overflow: Check = ({ elements }) =>
   elements.filter(holds).flatMap((one) => {
-    const { width, height } = one.area;
-    const content = contentOf(one, elements);
-    const { left, top, right, bottom } = pastOf(content ?? one.area, one.area);
-    if (Math.max(left, top, right, bottom) <= slackOf(one)) return [];
-    const size = { width: Math.round(width + Math.max(left, 0) + Math.max(right, 0)), height: Math.round(height + Math.max(top, 0) + Math.max(bottom, 0)) };
-    return [{ kind: "overflow", elements: [laidOut(one)], content: size }];
+    const content = contentOf(one, elements) ?? one.area;
+    if (Math.max(...Object.values(pastOf(content, one.area))) <= slackOf(one)) return [];
+    const { width, height } = joined(content, one.area);
+    return [{ kind: "overflow", elements: [laidOut(one)], content: { width: Math.round(width), height: Math.round(height) } }];
   });
 
 /** Where an element shows: its box, or only its words when the box cannot be seen. */
@@ -69,7 +67,7 @@ const shownAreaOf = (one: Worded): SlideArea | undefined => (isBoxed(one) ? one.
 
 const DRAWN = new Set(["img", "video", "svg"]);
 
-const isLeaf = (one: DrawnElement, elements: readonly Worded[]): boolean => elements.every(({ element }) => ownerOf(element.parentElement) !== one.id);
+const isLeaf = (one: DrawnElement, elements: readonly Worded[]): boolean => elements.every(({ element }) => ownerOf(element.parentElement) !== one.element);
 
 const isGone = (area: SlideArea, { canvas }: Sheet): boolean => {
   const seen = shared(area, canvas);
@@ -140,31 +138,19 @@ const contrast: Check = ({ sheet, elements }) =>
 /** How much two things must share on both sides to touch each other. */
 const TOUCH = 4;
 
-/** Some spots of an area: its middle, and one near each corner. */
-const spotsIn = ({ left, top, width, height }: SlideArea): SlideSpot[] =>
-  [[0.5, 0.5], [0.1, 0.1], [0.9, 0.1], [0.1, 0.9], [0.9, 0.9]].map(([x = 0, y = 0]) => ({ x: left + width * x, y: top + height * y }));
-
-const isIn = (element: Element, other: Element): boolean => element.contains(other) || other.contains(element);
-
-/** What of some words another element lies on: its words, or anything of it that hides what is under it. */
+/** How much of some words lies on those of another element, or under something of it that hides them. */
 const clashOf = (run: WordRun, { other, sheet }: { other: Worded; sheet: Sheet }): number => {
-  const words = other.runs.map(({ area }) => shared(run.area, area));
   const covered = shared(run.area, other.area);
-  const clashes = (area: SlideArea, hides: boolean): boolean =>
-    area.width > TOUCH && area.height > TOUCH && spotsIn(area).some((spot) => {
-      const painted = sheet.at(spot);
-      const [mine, its] = [painted.findIndex((one) => run.of.element.contains(one)), painted.findIndex((one) => other.element.contains(one))];
-      return mine >= 0 && its >= 0 && (!hides || (its < mine && hidesAt(painted.slice(0, mine).filter((one) => other.element.contains(one)))));
-    });
-  const hidden = clashes(covered, true) ? [covered] : [];
-  return Math.max(0, ...[...words.filter((area) => clashes(area, false)), ...hidden].map(sizeOf));
+  const painted = sheet.at(middleOf(covered));
+  const above = painted.slice(0, Math.max(0, painted.findIndex((one) => run.of.element.contains(one)))).filter((one) => other.element.contains(one));
+  const clashes = [...other.runs.map(({ area }) => shared(run.area, area)), ...(hidesAt(above) ? [covered] : [])];
+  return Math.max(0, ...clashes.filter(({ width, height }) => width > TOUCH && height > TOUCH).map(sizeOf));
 };
 
 const pairsOf = <T>(all: readonly T[]): [T, T][] => all.flatMap((one, at) => all.slice(at + 1).map((other): [T, T] => [one, other]));
 
 const overlap: Check = ({ sheet, elements }) =>
   pairsOf(elements)
-    .filter(([one, other]) => !isIn(one.element, other.element))
     .flatMap(([one, other]) => {
       const clashes = [...one.runs.map((run) => clashOf(run, { other, sheet })), ...other.runs.map((run) => clashOf(run, { other: one, sheet }))];
       const area = Math.round(Math.max(0, ...clashes));
