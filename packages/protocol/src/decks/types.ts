@@ -49,9 +49,9 @@ export type DeckInserted = DeckContent | { slides: DeckFill[] } | { section: { t
 
 /** One edit of a deck. A property that is set to null goes, and so does a style of words that is `false`. */
 export type DeckOp =
-  | { op: "insert"; at: DeckPlace | DeckQuote; side: DeckSide; content: DeckInserted }
+  | { op: "insert"; at: DeckPlace | DeckCells | DeckQuote; side: DeckSide; content: DeckInserted }
   | { op: "replace"; target: DeckWritten; content: DeckContent; ifHash?: string | string[]; force?: boolean }
-  | { op: "delete"; target: DeckThings | DeckQuote; ifHash?: string | string[]; force?: boolean }
+  | { op: "delete"; target: DeckThings | DeckCells | DeckQuote; ifHash?: string | string[]; force?: boolean }
   | { op: "move"; target: DeckThings; to: DeckPlace; side: DeckSide }
   | { op: "copy"; target: DeckThings; to: DeckPlace; side: DeckSide }
   | { op: "set"; target: DeckSettable; style?: Record<string, string | null>; attrs?: Record<string, unknown> }

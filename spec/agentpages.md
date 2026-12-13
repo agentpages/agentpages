@@ -658,9 +658,9 @@ type DeckInserted =
   | { section: { title: string; slides?: string[]; id?: string } };
 
 type DeckOp =
-  | { op: "insert"; at: DeckPlace | DeckQuote; side: DeckSide; content: DeckInserted }
+  | { op: "insert"; at: DeckPlace | DeckCells | DeckQuote; side: DeckSide; content: DeckInserted }
   | { op: "replace"; target: DeckWritten; content: DeckContent; ifHash?: string | string[]; force?: boolean }
-  | { op: "delete"; target: DeckThings | DeckQuote; ifHash?: string | string[]; force?: boolean }
+  | { op: "delete"; target: DeckThings | DeckCells | DeckQuote; ifHash?: string | string[]; force?: boolean }
   | { op: "move"; target: DeckThings; to: DeckPlace; side: DeckSide }
   | { op: "copy"; target: DeckThings; to: DeckPlace; side: DeckSide }
   | { op: "set"; target: DeckSettable; style?: Record<string, string | null>; attrs?: Record<string, unknown> }
@@ -708,7 +708,8 @@ type DeckView =
 - A fault in `words` or `notes` is said with the place in that text. A name that the layout does not have is refused with those it has. `[DECK-54]`
 - An `insert` of `{ section }` adds a section and moves the slides it names into it, in their order. A section is not in another. A `delete` of one takes no hash: its slides stay where they are. `[DECK-55]`
 - `find` is words of one text, as `doc_edit` has it (PROSE-6): of an element, an item, a cell or a paragraph of notes. `within` is a slide or an element. It is of the words before the first op, or else of those that an earlier op of the edit wrote. `text` in place of words changes only the letters that differ, so that those have the look they had. `html` is words in a line, read where they stand. `<li>` beside words of an item adds items. A `delete` of all the words of an item or of a paragraph of notes takes that away, and the items in it come up to its place. One of all the words of an element is refused: delete the element. `[DECK-56]`
-- An `element` that is a table with `row`, `col` or both names a row, a column or a cell, counted from 1 and the header row first. A place that a merged cell takes names that cell. A `replace` is of one cell, and takes the hash of the table unless the cell is empty. `[DECK-57]`
+- An `element` that is a table with `row`, `col` or both names a row, a column or a cell, counted from 1 and the header row first. They have the numbers they had before the first op, or when an earlier op wrote the table anew. A place that a merged cell takes names that cell. A `replace` is of one cell, and a `delete` of one empties it. A `replace` or a `delete` takes the hash of the table as `ifHash`, unless the cells are empty. `[DECK-57]`
+- `<tr>` is inserted `before` or `after` a row or a column, or as rows at the `start` or `end` of a table. Beside a row it is whole rows. Beside a column it is a `<tr>` for every row the table has at that op, with only the new cells. Cells that do not fill the table are refused. A merged cell on both sides of what comes takes it in, and one gets narrower by a row or a column that goes. `[DECK-60]`
 - `format` styles words, all of an element or of cells or those quoted: a style that is `true` or has a value is put on, one that is `false` goes, and any other stays. `[DECK-58]`
 - A `set` of words or of cells takes a `style` whose values are read as those of HTML are, and no `attrs`. `[DECK-59]`
 - `where` is every element of the deck that has all it names: a kind, a style, a slide that it is on, a section that its slide is in. `[DECK-39]`

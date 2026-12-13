@@ -6,7 +6,7 @@ import type { ExchangeSchemas } from "../common/validate.js";
 import { listedOps } from "../documents/listed-ops.js";
 import { unlessLater } from "./later.js";
 import type { DeckTools } from "./tools.js";
-import type { DeckContent, DeckFill, DeckInserted, DeckOp, DeckPlace, DeckQuote, DeckSettable, DeckSide, DeckThings, DeckView, DeckWhere, DeckWorded, DeckWritten } from "./types.js";
+import type { DeckCells, DeckContent, DeckFill, DeckInserted, DeckOp, DeckPlace, DeckQuote, DeckSettable, DeckSide, DeckThings, DeckView, DeckWhere, DeckWorded, DeckWritten } from "./types.js";
 
 const IdsSchema: Raw<string[]> = v.array(v.string());
 
@@ -48,23 +48,26 @@ const CELLS = "{ element, row?, col? }";
 
 const QUOTE = "{ find, nth?, within? }";
 
-
 /** The same things as in a target, where the list of tools says what each is. */
-const places = [closed({ deck: v.literal(true) }), closed({ section: v.string() }), closed({ slide: v.string() }), closed({ element: v.string() })] as const;
+const places = [closed({ deck: v.literal(true) }), closed({ section: v.string() }), closed({ slide: v.string() })] as const;
+
+const bare = closed({ element: v.string() });
+
+const lines = closed({ element: v.string(), row: v.exactOptional(CountSchema), col: v.exactOptional(CountSchema) });
 
 const beside = closed({ find: v.pipe(v.string(), v.regex(QUOTE_PATTERN)), nth: v.exactOptional(CountSchema), within: v.exactOptional(v.string()) });
 
 const PLACES = "{ deck: true }, { section }, { slide }";
 
-const PlaceSchema: Raw<DeckPlace> = oneOf(`${PLACES} or { element }`, places);
+const PlaceSchema: Raw<DeckPlace> = oneOf(`${PLACES} or { element }`, [...places, bare]);
 
-const SpotSchema: Raw<DeckPlace | DeckQuote> = oneOf(`${PLACES}, { element } or ${QUOTE}`, [...places, beside]);
+const SpotSchema: Raw<DeckPlace | DeckCells | DeckQuote> = oneOf(`${PLACES}, ${CELLS} or ${QUOTE}`, [...places, lines, beside]);
 
 const WrittenSchema: Raw<DeckWritten> = target(`{ slide }, ${CELLS} or ${QUOTE}`, [slide, cells, quote]);
 
 const WordedSchema: Raw<DeckWorded> = target(`${QUOTE}, ${CELLS} or { elements }`, [quote, cells, several[1]]);
 
-const RemovedSchema: Raw<DeckThings | DeckQuote> = target(`${THINGS.replace(" or", ",")} or ${QUOTE}`, [slide, section, element, ...several, quote]);
+const RemovedSchema: Raw<DeckThings | DeckCells | DeckQuote> = target(`{ slide }, { slides }, { section }, ${CELLS}, { elements } or ${QUOTE}`, [slide, section, cells, ...several, quote]);
 
 const ThingsSchema: Raw<DeckThings> = target(THINGS, [slide, section, element, ...several]);
 
@@ -85,7 +88,7 @@ const SettableOptions = [slide, section, cells, quote, ...several, WhereSchema, 
 const SettableSchema: Raw<DeckSettable> = target(`{ slide }, { slides }, { section }, ${CELLS}, { elements }, ${QUOTE}, { where }, { deck: true } or { theme: true }`, SettableOptions);
 
 const HTML =
-  "Slides, each a `<section>`, or elements. Ordinary HTML and CSS with a `<style>`, classes and shorthands, on a canvas of 1920 by 1080 px. Pictures are `<img src=\"file:ID\" alt>`, charts `<chart>`, notes an `<aside>` in the section. Beside an item that is quoted, `<li>` adds items.";
+  "Slides, each a `<section>`, or elements. Ordinary HTML and CSS with a `<style>`, classes and shorthands, on a canvas of 1920 by 1080 px. Pictures are `<img src=\"file:ID\" alt>`, charts `<chart>`, notes an `<aside>` in the section. Beside an item that is quoted, `<li>` adds items. Beside a row, `<tr>` adds rows. Beside a column, a `<tr>` for every row has its new cells.";
 
 const contentOf = <T>(schema: Raw<T>, expects: string): Raw<T> => unlessLater(schema, { expects, namesIn: Object.keys, instead: new Map([["markdown", "send html"]]) });
 

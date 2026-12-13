@@ -1,21 +1,15 @@
 import type { DeckOp } from "@agentpages/protocol";
-import { insert } from "../insert.js";
 import { remove } from "../remove.js";
 import { replace } from "../replace.js";
 import { set } from "../set.js";
 import type { Bench } from "../targets.js";
 import { areCells, replaceCell } from "./cells.js";
-import { insertWords, removeWords, replaceWords } from "./edits.js";
+import { removeWords, replaceWords } from "./edits.js";
+import { removeLines } from "./lines.js";
 import { areWorded, styleWords } from "./style.js";
 import { rewordWhole } from "./whole.js";
 
 type OpOf<K extends DeckOp["op"]> = Extract<DeckOp, { op: K }>;
-
-/** Inserts words beside others, or things of their own. */
-export const insertAny = (bench: Bench, { at, ...op }: OpOf<"insert">): void => {
-  if ("find" in at) insertWords(bench, { ...op, at });
-  else insert(bench, { ...op, at });
-};
 
 /** Writes quoted words, a cell, a text, an element or a slide anew. */
 export const replaceAny = (bench: Bench, { target, content, ...guard }: OpOf<"replace">): void => {
@@ -25,9 +19,10 @@ export const replaceAny = (bench: Bench, { target, content, ...guard }: OpOf<"re
   else replace(bench, { target, html: content.html, guard });
 };
 
-/** Removes quoted words, or things whole. */
+/** Removes quoted words, a row, a column, or things whole. */
 export const removeAny = (bench: Bench, { target, ...op }: OpOf<"delete">): void => {
   if ("find" in target) removeWords(bench, target);
+  else if ("element" in target && areCells(target)) removeLines(bench, { ...op, target });
   else remove(bench, { ...op, target });
 };
 

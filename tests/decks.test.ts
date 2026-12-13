@@ -214,7 +214,7 @@ test("[DECK-1] a Store that has the models of decks lists both tools, in few wor
   const bytes = new Map(tools.filter(({ name }) => name.startsWith("deck_")).map((tool) => [tool.name, JSON.stringify(tool).length]));
 
   expect([...bytes.keys()]).toStrictEqual(["deck_edit", "deck_read"]);
-  expect(bytes.get("deck_edit")).toBeLessThan(8500);
+  expect(bytes.get("deck_edit")).toBeLessThan(8700);
   expect(bytes.get("deck_read")).toBeLessThan(2000);
 });
 

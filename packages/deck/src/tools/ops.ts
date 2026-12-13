@@ -2,7 +2,8 @@ import type { DeckOp } from "@agentpages/protocol";
 import type { Bench } from "./targets.js";
 import { copy, move } from "./transfer.js";
 import { format } from "./wording/format.js";
-import { insertAny, removeAny, replaceAny, setAny } from "./wording/ops.js";
+import { insertAny } from "./wording/insert.js";
+import { removeAny, replaceAny, setAny } from "./wording/ops.js";
 
 /** Does an op. Throws why when it cannot be done. */
 export const work = (bench: Bench, op: DeckOp): void => {

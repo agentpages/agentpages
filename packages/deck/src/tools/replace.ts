@@ -13,8 +13,9 @@ type Replacing = Extract<DeckOp, { op: "replace" }>;
 
 const idsOf = (elements: readonly SlideElement[]): Set<string> => new Set(within(elements).map(({ id }) => id));
 
-/** Makes a slide another, with what its elements hold. */
-const rewrite = ({ draft }: Bench, { id, slide, words }: NewSlide): void => {
+/** Makes a slide another, with what its elements hold, and those that are gone or written anew. */
+const rewrite = ({ draft }: Bench, { made: { id, slide, words }, gone }: { made: NewSlide; gone: ReadonlySet<string> }): void => {
+  for (const element of gone) draft.trail.forget(element);
   inField("content.html", () => {
     draft.change(id, { ops: rewriteOps(draft.slide(id).slide, slide), words });
   });
@@ -23,10 +24,11 @@ const rewrite = ({ draft }: Bench, { id, slide, words }: NewSlide): void => {
 const replaceSlide = (bench: Bench, { id, html }: { id: string; html: string }): void => {
   const { draft } = bench;
   const was = draft.slide(id);
-  const [first, ...more] = newSlides(slidesFrom(bench, { html, kept: id, replaced: idsOf(was.slide.elements) }));
+  const gone = idsOf(was.slide.elements);
+  const [first, ...more] = newSlides(slidesFrom(bench, { html, kept: id, replaced: gone }));
   if (first === undefined) return;
   if (was.words.notes.length > 0 && first.words.notes.length === 0) draft.notices.add(`This dropped the notes of ${id}. To keep them, send them in an <aside> in its <section>.`);
-  rewrite(bench, first);
+  rewrite(bench, { made: first, gone });
   if (more.length > 0) addSlides(draft, { slides: more, at: { side: "after", of: id } });
 };
 
@@ -49,7 +51,7 @@ const replaceElement = (bench: Bench, { id, html }: { id: string; html: string }
   const now = { ...slide, elements: swapped(slide.elements, { id, others }) };
   const replaced = idsOf([element]);
   const left = { notes: words.notes, contents: new Map([...words.contents].filter(([held]) => !replaced.has(held))) };
-  rewrite(bench, { id: on, slide: now, words: withWords(left, { contents, notes }) });
+  rewrite(bench, { made: { id: on, slide: now, words: withWords(left, { contents, notes }) }, gone: replaced });
 };
 
 /** Writes a slide or an element anew from HTML. */

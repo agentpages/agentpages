@@ -6,7 +6,8 @@ import type { HeldWords } from "../words.js";
 import { type TextPlace, partsOf, withParts } from "./parts.js";
 import { type Quoted, quotedIn } from "./quotes.js";
 import { type WordRange, lookedLike, plainText, reworded, spliced } from "./runs.js";
-import { areItems, MARK, rewriteWords } from "./written.js";
+import { areItems, MARK } from "./reading.js";
+import { rewriteWords } from "./written.js";
 
 const isBlank = (text: string): boolean => text.trim() === "";
 
@@ -19,7 +20,7 @@ const hit = (bench: Bench, { quote, field }: { quote: DeckQuote; field: string }
 const textAt = ({ draft }: Bench, part: TextPlace): string => plainText(partsOf(draft.slide(part.slide).words, part)[part.at] ?? []);
 
 /** Changes some letters of one text of an element or of some notes. */
-const changePart = (bench: Bench, { part, range, sent, change }: { part: TextPlace; range: WordRange; sent?: string; change: (words: SlideWords[]) => SlideWords[] }): void => {
+export const changePart = (bench: Bench, { part, range, sent, change }: { part: TextPlace; range: WordRange; sent?: string; change: (words: SlideWords[]) => SlideWords[] }): void => {
   const { draft } = bench;
   const was = textAt(bench, part);
   const held = withParts(draft.slide(part.slide).words, { element: part.element, change: (words, at) => (at === part.at ? change(words) : words) });

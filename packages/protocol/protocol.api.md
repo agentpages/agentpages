@@ -569,7 +569,7 @@ export type DeckInserted = DeckContent | {
 // @public
 export type DeckOp = {
     op: "insert";
-    at: DeckPlace | DeckQuote;
+    at: DeckPlace | DeckCells | DeckQuote;
     side: DeckSide;
     content: DeckInserted;
 } | {
@@ -580,7 +580,7 @@ export type DeckOp = {
     force?: boolean;
 } | {
     op: "delete";
-    target: DeckThings | DeckQuote;
+    target: DeckThings | DeckCells | DeckQuote;
     ifHash?: string | string[];
     force?: boolean;
 } | {

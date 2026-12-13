@@ -1,32 +1,7 @@
 import type { DeckOp } from "@agentpages/protocol";
 import { expect, test } from "vitest";
-import { type AgentDeck, newDeck, slideOf } from "./support/deck-tools.ts";
-
-/** A slide with each thing that holds words. */
-const PLAN = `<section id="s1">
-<h1 id="t">Harbour plan</h1>
-<p id="p" style="font-size:32px">We move the <i>pilot</i> by six weeks. Ana owns the pilot.</p>
-<ul id="l"><li>Costs fell 12%</li><li>Two ports opened<ul><li>Delft</li></ul></li><li>Ana leads sales</li></ul>
-<table id="q"><tr><th>Year</th><th>Cost</th><th>Note</th></tr><tr><td>2026</td><td>10</td><td>high</td></tr><tr><td>2027</td><td>8</td><td></td></tr></table>
-<chart id="c">{"mark":"bar","x":"year","y":["cost"]}
-
-year,cost
-2031,10</chart>
-<aside><p>Welcome all.</p><p>Mention the ferry.</p></aside>
-</section>`;
-
-const text = (words: string): { text: string } => ({ text: words });
-
-const html = (words: string): { html: string } => ({ html: words });
-
-/** An element after some ops, without the tag around it. */
-const after = async (id: string, ...ops: DeckOp[]): Promise<string> => {
-  const deck = await newDeck(PLAN);
-  await deck.edit(...ops);
-  return innerOf(deck, id);
-};
-
-const innerOf = async (deck: AgentDeck, id: string): Promise<string> => (await deck.read({ kind: "element", id })).replace(/^(?:@.*\n)+<[^>]+>/u, "").replace(/<\/\w+>$/u, "");
+import { newDeck, slideOf } from "./support/deck-tools.ts";
+import { after, cell, html, innerOf, PLAN, type Refusal, rowsIn, text } from "./support/deck-words.ts";
 
 const replaced = (find: string, content: { text: string } | { html: string }): DeckOp => ({ op: "replace", target: { find }, content });
 
@@ -60,34 +35,6 @@ const WRITINGS: Writing[] = [
 
 test.each(WRITINGS)("[DECK-56] [DECK-58] [DECK-59] %s", async (_title, [id, ops, gives]) => {
   await expect(after(id, ...ops)).resolves.toBe(gives);
-});
-
-const cell = (row: number, col: number): { element: string; row: number; col: number } => ({ element: "q", row, col });
-
-/** The rows of the table, each with its cells. */
-const rowsIn = (inner: string): string[] => [...inner.matchAll(/<tr>(.*)<\/tr>/gu)].map(([, cells = ""]) => cells);
-
-test.each<[title: string, [ops: DeckOp[], rows: string[]]]>([
-  ["a cell", [[{ op: "replace", target: cell(3, 2), content: text("9"), force: true }], ["<th>Year</th><th>Cost</th><th>Note</th>", "<td>2026</td><td>10</td><td>high</td>", "<td>2027</td><td>9</td><td></td>"]]],
-  ["an empty cell, which needs no hash", [[{ op: "replace", target: cell(3, 3), content: html("<i>best</i> year") }], ["<th>Year</th><th>Cost</th><th>Note</th>", "<td>2026</td><td>10</td><td>high</td>", "<td>2027</td><td>8</td><td><i>best</i> year</td>"]]],
-  ["no words of a cell, which stays", [[{ op: "delete", target: { find: "high" } }], ["<th>Year</th><th>Cost</th><th>Note</th>", "<td>2026</td><td>10</td><td></td>", "<td>2027</td><td>8</td><td></td>"]]],
-  ["the look of a row", [[{ op: "set", target: { element: "q", row: 2 }, style: { background: "lightyellow" } }], ["<th>Year</th><th>Cost</th><th>Note</th>", '<td style="background:#ffffe0">2026</td><td style="background:#ffffe0">10</td><td style="background:#ffffe0">high</td>', "<td>2027</td><td>8</td><td></td>"]]],
-  ["the look of a column, and takes it away", [[{ op: "set", target: { element: "q", col: 2 }, style: { "text-align": "right", color: "red" } }, { op: "set", target: { element: "q", col: 2 }, style: { color: null } }], ['<th>Year</th><th style="text-align:right">Cost</th><th>Note</th>', '<td>2026</td><td style="text-align:right">10</td><td>high</td>', '<td>2027</td><td style="text-align:right">8</td><td></td>']]],
-  ["the marks of a row", [[{ op: "format", target: { element: "q", row: 1 }, underline: true }], ["<th><u>Year</u></th><th><u>Cost</u></th><th><u>Note</u></th>", "<td>2026</td><td>10</td><td>high</td>", "<td>2027</td><td>8</td><td></td>"]]],
-  ["words of headers that are not bold, and leaves those that are not", [[{ op: "format", target: { element: "q" }, bold: false }], ['<th><span style="font-weight:400">Year</span></th><th><span style="font-weight:400">Cost</span></th><th><span style="font-weight:400">Note</span></th>', "<td>2026</td><td>10</td><td>high</td>", "<td>2027</td><td>8</td><td></td>"]]],
-])("[DECK-57] writes %s", async (_title, [ops, rows]) => {
-  expect(rowsIn(await after("q", ...ops))).toStrictEqual(rows);
-});
-
-test("[DECK-57] counts the rows and columns of merged cells", async () => {
-  const deck = await newDeck('<section id="s1"><table id="q"><tr><td rowspan="2">a</td><td colspan="2">b</td></tr><tr><td>c</td><td>d</td></tr></table></section>');
-  await deck.edit(
-    { op: "replace", target: cell(2, 1), content: text("A"), force: true },
-    { op: "replace", target: cell(1, 3), content: text("B"), force: true },
-    { op: "replace", target: cell(2, 3), content: text("D"), force: true },
-  );
-
-  expect(rowsIn(await innerOf(deck, "q"))).toStrictEqual(['<td rowspan="2">A</td><td colspan="2">B</td>', "<td>c</td><td>D</td>"]);
 });
 
 test("[DECK-58] takes every style off", async () => {
@@ -139,7 +86,7 @@ test("[DECK-40] [DECK-56] changes nothing beside the words, and names the elemen
   expect(said).not.toMatch(/^@[tlqc] /mu);
 });
 
-const REFUSED: [code: string, error: string, op: unknown, says: RegExp][] = [
+const REFUSED: Refusal[] = [
   ["find_none", "Conflict", replaced("seven weeks", text("x")), /seven weeks.*as they are/u],
   ["find_none", "Conflict", replaced("2031", text("x")), /no text alone.*chart/u],
   ["find_none", "Conflict", replaced("10 high", text("x")), /no text alone/u],
@@ -151,6 +98,7 @@ const REFUSED: [code: string, error: string, op: unknown, says: RegExp][] = [
   ["cell_box", "InvalidParams", { op: "replace", target: cell(3, 3), content: html('<img src="file:dusk" alt="">') }, /content\.html: line 1, column 1, <img>/u],
   ["style_value", "InvalidParams", replaced("six", html('<b>a</b>\n<b style="color:shiny">b</b>')), /content\.html: line 2, column 11/u],
   ["cell_none", "Conflict", { op: "set", target: cell(4, 1), style: { color: "red" } }, /3 rows and 3 columns/u],
+  ["cell_none", "Conflict", { op: "set", target: cell(0, 1), style: { color: "red" } }, /3 rows and 3 columns, counted from 1/u],
   ["cell_none", "Conflict", { op: "set", target: cell(1, 4), style: { color: "red" } }, /3 rows and 3 columns/u],
   ["guard_missing", "InvalidParams", { op: "replace", target: cell(3, 2), content: text("9") }, /ifHash/u],
   ["guard_missing", "InvalidParams", { op: "replace", target: { element: "t" }, content: text("9") }, /ifHash/u],
