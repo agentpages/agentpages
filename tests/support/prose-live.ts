@@ -133,3 +133,22 @@ export const heldIn = (act: () => void): number => {
 
 /** What a document reads as, and what its state reads as when it is all a document holds. */
 export const readings = (document: Kept): string[] => [readText(document), readText({ session: document.session, parts: [proseModel.state(document)] })];
+
+/** What a person whose Yjs client has this number writes in a new document. */
+export const writtenFirst = (client: number, write: (text: Y.Text) => void): Uint8Array => {
+  const yjs = new Y.Doc();
+  yjs.clientID = client;
+  write(yjs.getText(TEXT));
+  return Y.encodeStateAsUpdate(yjs);
+};
+
+/** A document of one block: the letter `l` of client 1, then `z` of client 2. */
+export const startedByTwo = (): Kept => {
+  const document = kept();
+  const block = writtenFirst(2, (text) => {
+    text.insert(0, "z");
+    text.insertEmbed(1, markerOf({ type: "textblock", id: "a" }));
+  });
+  mergedInto(document, Y.mergeUpdates([writtenFirst(1, (text) => { text.insert(0, "l"); }), block]));
+  return document;
+};

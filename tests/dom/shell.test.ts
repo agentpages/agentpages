@@ -3,7 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { CAPABILITY, failed, heads, settle, SHOWN } from "../support/host.ts";
 import { isObject } from "../support/json.ts";
 import { opened, openedResult, result, SRC } from "../support/shell.ts";
-import { A_UUID, ADDRESS, button, deploy, discard, find, FRAME_ORIGIN, frameView, mounted, mountedAnonymously, pass, permitting, prepare, textOf } from "../support/shell-dom.ts";
+import { A_UUID, ADDRESS, button, deploy, discard, find, FRAME_ORIGIN, frameView, mounted, mountedAnonymously, pass, permitting, prepare, textOf, viewIn } from "../support/shell-dom.ts";
 import { inTurn } from "../support/store.ts";
 
 beforeEach(prepare);
@@ -60,6 +60,33 @@ test("[SHELL-2] a frame is allowed the features its version asks for, at its own
 test("[SHELL-2] a frame is allowed no more than its version asks for", async () => {
   await mounted({ open: permitting({ geolocation: {} }) });
   expect(find("iframe").getAttribute("allow")).toBe(`geolocation ${FRAME_ORIGIN}`);
+});
+
+/** Where the focus is when the shell lets the frame go to the view, each time the document in the frame has loaded. */
+const lettingIn = (): { load: () => void; letIn: [unknown, unknown, Element | null][] } => {
+  const frame = find("iframe");
+  const letIn: [unknown, unknown, Element | null][] = [];
+  vi.spyOn(viewIn(), "postMessage").mockImplementation((message: unknown, origin?: unknown) => {
+    letIn.push([message, origin, document.activeElement]);
+  });
+  return { load: () => { frame.dispatchEvent(new Event("load")); }, letIn };
+};
+
+test("[HOST-28] a frame has the focus before it goes to the view, which it does once", async () => {
+  await mounted();
+  const { load, letIn } = lettingIn();
+  const before = document.activeElement;
+  load();
+  load();
+  expect([before, letIn]).toStrictEqual([document.body, [["open", FRAME_ORIGIN, find("iframe")]]]);
+});
+
+test("[HOST-28] a frame leaves the focus where the viewer has it", async () => {
+  await mounted();
+  const { load, letIn } = lettingIn();
+  button("Comments").focus();
+  load();
+  expect(letIn).toStrictEqual([["open", FRAME_ORIGIN, button("Comments")]]);
 });
 
 test("[SEC-2] [EXT-10] the view in the frame is served, with the capability of the deployment and the access of the viewer", async () => {

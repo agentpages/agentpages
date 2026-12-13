@@ -26,7 +26,7 @@ const editOf: LiveModel["edit"] = (document, asked) => {
     const { transform, text, notices } = result;
     const change = recorded(yjs);
     writing(yjs, [document, () => { written(yjs, [was, transform.doc]); }]);
-    const made = change([]);
+    const made = change();
     return [made, { ok: true, value: { change: made, answer: { text, notices } } }];
   });
 };
@@ -37,7 +37,7 @@ const restoreOf: LiveModel["restore"] = (document, earlier) => {
     const change = recorded(yjs);
     const past = folded(earlier);
     writing(yjs, [document, () => { restoreWritten(yjs, [now, past]); }]);
-    const made = change([]);
+    const made = change();
     return [made, made];
   });
 };

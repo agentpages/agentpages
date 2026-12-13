@@ -1,9 +1,11 @@
+import { subscribe, unsubscribe } from "node:diagnostics_channel";
 import { once } from "node:events";
-import { Agent } from "node:http";
+import { Agent, Server } from "node:http";
 import type { Socket } from "node:net";
-import { expect, test, vi } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { wrongHost } from "./support/app.ts";
 import { type Command, newPlace } from "./support/cli.ts";
+import { isObject } from "./support/json.ts";
 import { ask, receivedBy, socketTo, until } from "./support/sockets.ts";
 import { besides } from "./support/sqlite.ts";
 
@@ -69,21 +71,40 @@ test.each([
   expect(received().match(/HTTP\/1.1 \d+/gu)).toStrictEqual(["HTTP/1.1 413", "HTTP/1.1 200"]);
 });
 
+/** What Node tells when a server has read the head of a request. */
+const ARRIVAL = "http.server.request.start";
+
+const isServer = (value: unknown): value is Server => value instanceof Server;
+
+/** The servers that get a request from now on, in this test. */
+const asked = (): Set<Server> => {
+  const servers = new Set<Server>();
+  const add = (message: unknown): void => {
+    if (isObject(message) && isServer(message.server)) servers.add(message.server);
+  };
+  subscribe(ARRIVAL, add);
+  onTestFinished(() => void unsubscribe(ARRIVAL, add));
+  return servers;
+};
+
+const listeningOf = (servers: Set<Server>): boolean[] => [...servers].map(({ listening }) => listening);
+
 test.each(["SIGINT", "SIGTERM"] as const)("[CMD-4] %s ends it at once while its connections are idle, and closes its database", async (name) => {
   const { start } = await newPlace();
   const { port, database, signal, exit } = await start();
   const agent = new Agent({ keepAlive: true });
+  const servers = asked();
   await ask({ port, agent, path: "/signin" });
-  const open = besides(database);
+  await ask({ port, agent, path: "/signin", host: "::1" });
+  const before = { listening: listeningOf(servers), files: besides(database) };
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   signal(name);
   const code = await exit;
   agent.destroy();
 
   expect(code).toBe(0);
-  expect(open).not.toStrictEqual([]);
-  expect(besides(database)).toStrictEqual([]);
-  await expect(socketTo(port, "")).rejects.toThrow("ECONNREFUSED");
+  expect(before).toStrictEqual({ listening: [true, true], files: expect.arrayContaining([expect.any(String)]) as unknown });
+  expect({ listening: listeningOf(servers), files: besides(database) }).toStrictEqual({ listening: [false, false], files: [] });
   expect(vi.getTimerCount()).toBe(0);
 });
 
@@ -116,15 +137,18 @@ test("[CMD-4] it gives a request that came before the signal 5 seconds to end", 
 });
 
 test("[CMD-4] it ends at once when it answered the last request that came before the signal", async () => {
+  const servers = asked();
   const { command, socket } = await asking((port) => `${head(port, "content-length: 2")}{`);
   const received = receivedBy(socket);
   await closing(command);
+  servers.forEach((server) => {
+    server.keepAliveTimeout = 0;
+  });
   const ended = once(socket, "close");
-  const answering = performance.now();
   socket.write("}");
   await ended;
 
   await expect(command.exit).resolves.toBe(0);
-  expect(performance.now() - answering).toBeLessThan(2000);
+  expect(vi.getTimerCount()).toBe(0);
   expect(received()).toMatch(/^HTTP\/1.1 \d+/u);
 });

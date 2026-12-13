@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
-import type { Typist } from "../support/doc-company.ts";
-import { page } from "../support/doc-editor.ts";
+import { asAgent, seeded, together, type Typist } from "../support/doc-company.ts";
+import { page, press } from "../support/doc-editor.ts";
+import { docEdit } from "../support/documents.ts";
 import { actAsAgent, ACTS, type Cast, deleteDoc, lettersIn, lostIn, moveBlock, type Play, playOf, redo, restoreDoc, revisionsOf, turnOf, typedIn, wrongIn } from "../support/doc-play.ts";
 
 const pageOf = ({ opened }: Typist): string[] => page(opened).map((line) => line.replaceAll("|", ""));
@@ -70,4 +71,17 @@ const EMOJI = 0x1_F3_00;
 
 test.each(FEW)("[PROSE-19] three people who write emoji lose, double and break none (play %i)", async (seed) => {
   expect(await wrongIn(await playOf(seed, { ...THREE, first: EMOJI }))).toStrictEqual(NOTHING);
+});
+
+test("[PROSE-19] [LIVE-3] two people who remove one word at once and both undo see it once", async () => {
+  const doc = await together([0, 1], seeded(7));
+  await asAgent(doc, docEdit(700, { op: "insert", at: { root: true }, side: "end", content: { text: "one two" } }));
+  await doc.rest();
+  doc.people.forEach(({ opened: { view } }) => { view.dispatch(view.state.tr.delete(5, 8)); });
+  await doc.rest();
+  const removed = doc.people.map(pageOf);
+  doc.people.forEach(({ opened }) => { press(opened, "Ctrl-z"); });
+  await doc.rest();
+
+  expect([removed, doc.people.map(pageOf)]).toStrictEqual([[["one "], ["one "]], [["one two"], ["one two"]]]);
 });

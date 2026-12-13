@@ -258,18 +258,18 @@ test("[LIVE-12] an update beyond maxUpdateBytes is sent alone, and the next ones
   expect(live.sent.map(({ update }) => lettersOf(update))).toStrictEqual(["a".repeat(300), "b"]);
 });
 
-test("[DOC-56] who watches a document is told once of changes made together, and not at all after they stop", async () => {
+test("[DOC-56] who watches a document is told once of changes made together, again of the next ones, and not at all after they stop", async () => {
   const { body, told, stop } = lone(MOST);
-  const before = told();
-  body.insert(0, "a");
-  body.insert(1, "b");
-  await Promise.resolve();
-  const after = told();
+  const typed = async (...letters: string[]): Promise<number> => {
+    const before = told();
+    letters.forEach((letter) => { body.insert(0, letter); });
+    await Promise.resolve();
+    return told() - before;
+  };
+  const heard = [await typed("a", "b"), await typed("c")];
   stop();
-  body.insert(2, "c");
-  await Promise.resolve();
 
-  expect([after - before, told() - after]).toStrictEqual([1, 0]);
+  expect([...heard, await typed("d")]).toStrictEqual([1, 1, 0]);
 });
 
 test("[DOC-56] a session that was closed tells nobody of anything", async () => {

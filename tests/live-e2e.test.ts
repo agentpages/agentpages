@@ -107,8 +107,10 @@ test("[LIVE-3] [LIVE-7] [STATE-21] two people and an agent write one live docume
 test("[LIVE-7] [HOST-14] [STATE-21] what a person writes in a live document is in another's view without a wait for the next request", async () => {
   const meeting = await openedWide();
   const [ann, ben] = [await joins(meeting, 1), await joins(meeting, 2)];
-  await rest(meeting);
-  const waits = meeting.asked.slice(-2).map(({ input }) => input);
+  await expect.poll(() => {
+    meeting.timers.advance(0);
+    return meeting.asked.slice(-2).map(({ input }) => input);
+  }).toMatchObject([{ waitMs: meeting.maxWaitMs }, { waitMs: meeting.maxWaitMs }]);
   const sent = await ann.live.merge(bytesOf("1=h"));
   await expect.poll(() => textOf(ben)).toBe("h");
   const edited = await meeting.target.edit({ input: editing(50, "!"), principal: ALICE });
@@ -117,6 +119,5 @@ test("[LIVE-7] [HOST-14] [STATE-21] what a person writes in a live document is i
     return [ann, ben].map(textOf);
   }).toStrictEqual(["h!", "h!"]);
 
-  expect(waits).toMatchObject([{ waitMs: meeting.maxWaitMs }, { waitMs: meeting.maxWaitMs }]);
   expect([sent.ok, edited.kind]).toStrictEqual([true, "result"]);
 });
