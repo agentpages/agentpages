@@ -67,8 +67,8 @@ test.for(WINNERS)("[DECK-3] of two rules CSS lets one stand: %s", ([, css, color
 });
 
 const UNREAD = [
-  "> p", "p >", "p > > b", "p /deep/ b", "p:is()", "p:is", "p:has(b)", "p:is(> b)", "p:not(b::after)", "p::first-child", "p::before b", "p::before.a", "p:where(.a)", "p:empty", "p:only-of-type",
-  "p:nth-child", "p:nth-child(2 of .a)", "p:constructor", "[lang=EN i]", "&.a",
+  "> p", "p >", "p > > b", "p /deep/ b", "p:is()", "p:is", "p:has(b)", "p:is(> b)", "p:not(b::after)", "p:is(b, i::after)", "p::first-child", "p::before b", "p::before.a", "p:where(.a)", "p:empty", "p:only-of-type",
+  "p:nth-child", "p:xnth-child(1)", "p:nth-childx(1)", "p:nth-child(2 of .a)", "p:constructor", "p:foo-of-type", "[lang=EN i]", "&.a",
 ];
 
 test.for(UNREAD)("[DECK-3] the selector %s is refused, not read as something else", (selector) => {

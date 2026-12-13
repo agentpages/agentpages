@@ -63,6 +63,7 @@ const UNFIT: readonly [css: string, message: string][] = [
   ["text-shadow:1px red", 'text-shadow is "1px red", and takes one shadow: right, down, blur and a colour'],
   ["text-shadow:1px 1px 1px 1px red", 'text-shadow is "1px 1px 1px 1px red", and takes one shadow: right, down, blur and a colour'],
   ["display:flex wrap", 'display is "flex wrap", and takes block, flex, grid'],
+  ["background:linear-gradient(12px, red, blue)", "A picture is url(file:<id>) with cover, contain or 100%, and what else there is can be drawn in an <svg>"],
   ["color:red blue", 'color is "red blue", and takes a hex colour'],
   ["vertical-align:2px", 'vertical-align is "2px", and takes baseline, top, middle, bottom. It is for the cells of a table.'],
 ];
@@ -99,6 +100,18 @@ const SLIDE_HAS_NONE: readonly [names: readonly string[], instead: string][] = [
 
 test.for(SLIDE_HAS_NONE.flatMap(([names, instead]) => names.map((name): [string, string] => [name, instead])))("[DECK-3] %s is refused with what to write for it: %s", ([name, instead]) => {
   expect(refused(styled(`${name}:odd`))).toEqual([`line 1, column 20, <p id="a">: ${name} is not kept. ${instead}`]);
+});
+
+test("[DECK-3] words in a line are cut at no box, and the refusal says what is", () => {
+  expect(refused('<section><p>x <b style="overflow:hidden">y</b></p></section>')).toEqual([
+    "line 1, column 25, <b>: overflow is not kept. Leave it out: a slide is cut at its edge, and a picture at its own box, with object-fit and border-radius",
+  ]);
+});
+
+test.for(["align-content", "justify-items"])("[DECK-3] %s: start in a grid with columns keeps its children from filling it, so it is refused", (name) => {
+  const grid = (value: string): string[] => refused(`<section><div style="display:grid;grid-template-columns:1fr 1fr;${name}:${value}"><p>x</p><p>y</p></div></section>`);
+  expect([grid("stretch"), grid("normal")]).toEqual([[], []]);
+  expect(grid("start")).toEqual([expect.stringContaining(`${name} is not kept.`)]);
 });
 
 test("[DECK-3] a property that no slide has is refused with those there are", () => {

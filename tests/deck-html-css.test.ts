@@ -7,8 +7,11 @@ const deepIn = (count: number): string => `${"(".repeat(count)}1px${")".repeat(c
 
 const FAULTS: readonly [what: string, html: string, code: string, message: string][] = [
   ["a property without a value", ruled("p{\n  color\n}", "<p>x</p>"), "css_form", 'line 3, column 1, <style>: This is not CSS near "{\n  color\n}": colon is expected. Write name: value; in selector { }'],
+  ["a property without a value before an empty line", ruled("p{color}\n\n", "<p>x</p>"), "css_form", 'This is not CSS near "p{color}": colon is expected.'],
+  ["a value with space around it", ruled("p{width: 10foo ;left:0}", "<p>x</p>"), "style_value", 'line 1, column 10, p: width is "10foo", and takes px or %'],
   ["a selector that is not read", ruled("a,\n\n  b:hover{color:red}", "<p>x</p>"), "selector_unknown", "line 1, column 8, b:hover: This selector is not read."],
   ["a selector over two lines", ruled("a\n\n  b:hover{color:red}", "<p>x</p>"), "selector_unknown", "line 1, column 8, a b:hover: This selector is not read."],
+  ["a selector that is too long", ruled(`${"a ".repeat(13)}{color:red}`, "<p>x</p>"), "selector_unknown", "This selector goes through 13 elements, and 12 are the most. Put a class on the element"],
   ["a rule in a rule", ruled("p{& b, &.c{color:red}}", "<p>x</p>"), "selector_unknown", "line 1, column 10, & b, &.c: A rule in a rule is not read. Write it on its own, as p b, p.c { }"],
   ["a style for some sizes", ruled("\n @media print{p{color:red}}", "<p>x</p>"), "at_rule", "line 2, column 2, @media: A slide has one size and no motion in CSS. Write plain rules"],
   ["a style for some containers", ruled("@container (width > 1px){p{color:red}}", "<p>x</p>"), "at_rule", "line 1, column 8, @container: A slide has one size and no motion in CSS. Write plain rules"],
@@ -64,11 +67,23 @@ test.for([
 test.for([
   ["section .card{opacity:.5}", '<h1 class="card">x</h1>', "#222222"],
   ["h1.card{opacity:.5}", '<h1 class="card">x</h1>', "#222222"],
+  [".card.b{opacity:.5}", '<h1 class="card b">x</h1>', "#222222"],
   ['.card::before{content:"a"}', '<h1 class="card">x</h1>', "#222222"],
   ["h1{opacity:.5}", '<h1 class="card">x</h1>', "#222222"],
   ["section p{opacity:.5}", "<p>x</p>", "#111111"],
 ] as const)("[DECK-4] %s leaves what the theme says of a tag or a class alone", ([css, inner, colour]) => {
   expect(colourIn(css, inner)).toBe(colour);
+});
+
+test.for([
+  [".card{opacity:.5}", []],
+  [".card.b{opacity:.5}", ["s"]],
+  ["h1.card{opacity:.5}", ["s"]],
+  ["section .card{opacity:.5}", ["s"]],
+  ['.card::before{content:"a"}', ["s"]],
+] as const)("[DECK-4] with %s a class of the theme is that of an element only when it is not set anew", ([css, classes]) => {
+  const { slides } = accepted(ruled(css, '<h1 class="card b">x</h1>'), { theme: THEME, hasSlides: true });
+  expect(slides[0]?.slide.elements[0]?.classes).toEqual(classes);
 });
 
 const many = (count: number, each: (at: number) => string): string => Array.from({ length: count }, (_, at) => each(at)).join("");

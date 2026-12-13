@@ -30,7 +30,7 @@ test.for(Object.entries(SAID))("[DECK-3] %s: initial is %s, as in CSS", ([name, 
   expect(keptBy("a", `<section><div id="a" style="position:absolute;${name}:initial"><p>x</p></div></section>`)).toMatchObject({ [name]: value });
 });
 
-test.for(Object.entries(INITIALS))("[DECK-3] a rule that sets %s to %s, which it is anyway, leaves nothing to keep", ([name, value]) => {
+test.for(Object.entries({ ...INITIALS, display: "block", background: "transparent" }))("[DECK-3] a rule that sets %s to %s, which it is anyway, leaves nothing to keep", ([name, value]) => {
   expect(keptBy("a", ruled(`div{${name}:${value}}`, '<div id="a"><p>x</p></div>'))).toEqual({});
 });
 
@@ -85,6 +85,11 @@ test.for([
   ["address", "div", { "font-style": "italic" }],
 ] as const)("[DECK-3] a slide has no <%s>, so it is a <%s> that keeps the look of a browser", ([tag, , look]) => {
   expect(keptBy("a", ruled("", `<${tag} id="a">x</${tag}>`))).toEqual(look);
+});
+
+test("[DECK-3] a black line under red words is kept, for it would be red", () => {
+  const css = "p{color:red;text-decoration:underline;text-decoration-color:black}";
+  expect(keptBy("a", ruled(css, '<p id="a">x</p>'))).toEqual({ color: "#ff0000", "text-decoration": "underline", "text-decoration-color": "#000000" });
 });
 
 test("[DECK-3] an <hr> has the line of a browser, which a rule can say again", () => {

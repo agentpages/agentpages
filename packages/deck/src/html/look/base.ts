@@ -33,7 +33,7 @@ export const isInherited = (name: string): name is InheritedName => INHERITED.so
 const AUTO = "auto";
 const NOTHING = "0px";
 
-/** What a property is when nothing says otherwise. */
+/** What a property is when nothing says otherwise. `currentcolor` is the colour of the words. */
 export const INITIAL: Readonly<Record<StyleName, string>> = {
   position: "relative",
   left: AUTO,
@@ -94,7 +94,7 @@ export const INITIAL: Readonly<Record<StyleName, string>> = {
   "text-transform": "none",
   "text-shadow": "none",
   "text-decoration": "none",
-  "text-decoration-color": "#000000",
+  "text-decoration-color": "currentcolor",
   "text-decoration-thickness": AUTO,
   "white-space": "normal",
   "writing-mode": "horizontal-tb",

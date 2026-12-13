@@ -9,9 +9,9 @@ import type { Environment } from "./look.js";
 import { entryOf, misfitOf, type Resolving } from "./settle.js";
 import type { Winner } from "./winners.js";
 
-/** The value that `inherit` and its like stand for. The line under words starts in the colour of the words. */
+/** The value that `inherit` and its like stand for. */
 const wideValue = (name: StyleName, { word, around, colour }: { word: string; around: Environment; colour: string }): string => {
-  const initial = name === "text-decoration-color" ? colour : INITIAL[name];
+  const initial = INITIAL[name] === "currentcolor" ? colour : INITIAL[name];
   if (word === "initial") return initial;
   if (isInherited(name)) return around.inherited[name];
   return (word === "inherit" ? around.own[name] : undefined) ?? initial;

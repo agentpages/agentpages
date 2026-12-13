@@ -1,4 +1,4 @@
-import type { AttributeSelector, Combinator, CssNodePlain, PseudoClassSelectorPlain, SelectorPlain } from "css-tree";
+import type { AttributeSelector, Combinator, CssNodePlain, NthPlain, PseudoClassSelectorPlain, SelectorPlain } from "css-tree";
 import { Unfit } from "../faults/unfit.js";
 import { nodesOf } from "./nodes.js";
 
@@ -61,37 +61,25 @@ interface Part {
   pseudo?: Pseudo;
 }
 
-/** Among which elements a place is counted, and from where. */
-type Peers = Pick<Extract<Test, { is: "place" }>, "isFromEnd" | "isOfType">;
+type Place = Extract<Test, { is: "place" }>;
 
-const CHILD: Peers = { isFromEnd: false, isOfType: false };
-const LAST_CHILD: Peers = { isFromEnd: true, isOfType: false };
-const OF_TYPE: Peers = { isFromEnd: false, isOfType: true };
-const LAST_OF_TYPE: Peers = { isFromEnd: true, isOfType: true };
+/** Among which elements a place is counted, and from where, by the name of its pseudo-class. */
+const peersOf = (name: string): Pick<Place, "isFromEnd" | "isOfType"> => ({ isFromEnd: name.includes("last-"), isOfType: name.endsWith("of-type") });
 
-const first = (peers: Peers): Test => ({ is: "place", step: 0, offset: 1, ...peers });
+const only = (name: string): Place => ({ is: "place", step: 0, offset: 1, ...peersOf(name) });
+
+const FIRST_CHILD: Place = { is: "place", step: 0, offset: 1, isFromEnd: false, isOfType: false };
 
 const NAMED: ReadonlyMap<string, Test[]> = new Map<string, Test[]>([
   ["root", [{ is: "root" }]],
-  ["first-child", [first(CHILD)]],
-  ["last-child", [first(LAST_CHILD)]],
-  ["only-child", [first(CHILD), first(LAST_CHILD)]],
-  ["first-of-type", [first(OF_TYPE)]],
-  ["last-of-type", [first(LAST_OF_TYPE)]],
+  ["only-child", [FIRST_CHILD, only("last-child")]],
+  ...["first-child", "last-child", "first-of-type", "last-of-type"].map((name): [string, Test[]] => [name, [only(name)]]),
 ]);
 
-const COUNTED: ReadonlyMap<string, Peers> = new Map([
-  ["nth-child", CHILD],
-  ["nth-last-child", LAST_CHILD],
-  ["nth-of-type", OF_TYPE],
-  ["nth-last-of-type", LAST_OF_TYPE],
-]);
-
-const countedTest = (peers: Peers, count: CssNodePlain | undefined): Test => {
-  if (count?.type !== "Nth" || count.selector !== null) throw unread();
-  const { nth } = count;
-  if (nth.type === "Identifier") return { is: "place", step: 2, offset: nth.name.toLowerCase() === "odd" ? 1 : 0, ...peers };
-  return { is: "place", step: Number(nth.a), offset: Number(nth.b), ...peers };
+const countedTest = (name: string, { nth, selector }: NthPlain): Place => {
+  if (selector !== null) throw unread();
+  if (nth.type === "Identifier") return { is: "place", step: 2, offset: nth.name.toLowerCase() === "odd" ? 1 : 0, ...peersOf(name) };
+  return { is: "place", step: Number(nth.a), offset: Number(nth.b), ...peersOf(name) };
 };
 
 const listPart = (name: string, list: CssNodePlain | undefined): Part => {
@@ -115,8 +103,8 @@ const placePart = ({ name, children }: PseudoClassSelectorPlain): Part => {
     const tests = NAMED.get(lower);
     return tests === undefined ? pseudoPart(lower) : { tests, weight: CLASS };
   }
-  const peers = COUNTED.get(lower);
-  return peers === undefined ? listPart(lower, children[0]) : { tests: [countedTest(peers, children[0])], weight: CLASS };
+  const [inside] = children;
+  return inside?.type === "Nth" ? { tests: [countedTest(lower, inside)], weight: CLASS } : listPart(lower, inside);
 };
 
 const attributePart = ({ name: { name }, matcher, value, flags }: AttributeSelector): Part => {
@@ -180,11 +168,11 @@ export function selectorOf({ children }: SelectorPlain): Selector {
 /** The tests of the element that a rule is for. */
 export const subjectOf = ({ subject }: Pick<Selector, "subject">): Test[] => subject.tests;
 
-/** Whether a selector is one test and nothing more. */
-export const isPlain = ({ compounds, subject, pseudo }: Selector): boolean => compounds.length === 1 && subject.tests.length === 1 && pseudo === undefined;
+/** Whether a selector is one test and nothing more. One with `::before` has two. */
+export const isPlain = ({ compounds, subject }: Selector): boolean => compounds.length === 1 && subject.tests.length === 1;
 
-/** The one class or tag that a selector is, if it is nothing more. */
-export const plainOf = (selector: Selector): { is: "class" | "tag"; name: string } | undefined => {
+/** The one thing with a name that a selector is, if it is nothing more. */
+export const plainOf = (selector: Selector): { is: Test["is"]; name: string } | undefined => {
   const [test] = selector.subject.tests;
-  return isPlain(selector) && (test.is === "class" || test.is === "tag") ? { is: test.is, name: test.name } : undefined;
+  return isPlain(selector) && "name" in test ? test : undefined;
 };
