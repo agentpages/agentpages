@@ -478,6 +478,9 @@ export const TOKEN: Rule<ThemeToken>;
 export const TOKEN_NAME: Rule<string>;
 
 // @public
+export const WORDS = "words";
+
+// @public
 export const writeElements: (elements: readonly SlideElement[], source: HtmlSource) => string;
 
 // @public

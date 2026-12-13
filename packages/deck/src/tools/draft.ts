@@ -1,11 +1,11 @@
-import { DECK, type DeckWrite, type HeldDeck, type LiveDocument, MAIN, SLIDES, WORDS } from "@agentpages/protocol";
+import { DECK, type DeckWrite, type HeldDeck, type LiveDocument, MAIN, SLIDES } from "@agentpages/protocol";
 import { chance, freeId, heldIn, type LiveThings, type ThingOp, thingsIn } from "@agentpages/things";
 import * as Y from "yjs";
 import { type DeckReading, readDeck } from "../deck/deck.js";
 import { OUTLINE } from "../deck/outline.js";
 import { ELEMENTS } from "../slide/slide.js";
 import { listedIn, openSlide, type OpenSlide, type Snapshot } from "./snapshot.js";
-import { type HeldWords, storedWords, wordsIn, NO_WORDS } from "./words.js";
+import { type HeldWords, storedWords, wordsIn, NO_WORDS, WORDS } from "./words.js";
 import { worked } from "./refused.js";
 
 /** What edits the documents of a deck. */

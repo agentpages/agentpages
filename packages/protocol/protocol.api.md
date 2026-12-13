@@ -224,6 +224,7 @@ export interface DeckEditor {
     edit(held: HeldDeck, ops: readonly DeckOp[]): LiveVerdict<DeckEdited>;
     // (undocumented)
     read(held: HeldDeck, view: DeckShown): LiveVerdict<string>;
+    readonly words: string;
 }
 
 // @public (undocumented)
@@ -2170,9 +2171,6 @@ export interface WindowPort {
 
 // @public
 export const windowPort: (input: WindowPort) => Port;
-
-// @public
-export const WORDS = "words";
 
 // (No @packageDocumentation comment for this package)
 
