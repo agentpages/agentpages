@@ -177,7 +177,7 @@ If `liveChanges` is `true`, the host sends each `page` scope commit to every ope
 { "method": "agentpages/state/committed", "params": { "scope": "page", "commit": { "seq": 4, "opId": "…", "at": "…", "by": { "kind": "agent" }, "changes": [] } } }
 ```
 
-Delivery is best effort: a commit can arrive more than once, out of order, or not at all. A view MUST apply commits in `seq` order, ignore a `seq` it has already applied, and fetch any gap with `commits`. `[STATE-22]`
+A commit can arrive more than once or out of order, and one before the last may not arrive at all: while the viewer can see the page, the host sends the last one until it has (HOST-8). A view MUST apply commits in `seq` order, ignore a `seq` it has already applied, and fetch any gap with `commits`. `[STATE-22]`
 
 ### 4.2 Trees
 
@@ -609,7 +609,7 @@ These rules bind a view. An agent's tool descriptions tell it to repeat a failed
 ### 7.4 Staying in sync
 
 - A view that lists documents and then follows commits starts from the smallest `seq` any of its `list` responses returned. `[REL-14]`
-- A view that follows commits calls `commits` at least once every `syncIntervalMs`, and after any interruption before it shows state as current. `[REL-15]`
+- A view that follows commits calls `commits` after it lists, and shows state as current only while its last call succeeded. It calls again at most `syncIntervalMs` after a call that failed. When `liveChanges` is not `true`, it does so after every call: no host tells it of a commit. `[REL-15]`
 - On `ResyncRequired`, a view discards its copy and lists again. `[REL-16]`
 - A host passes a new page version or a deleted page to its open views by reloading or closing them. A view never carries a `seq` from one page to another. `[REL-17]`
 

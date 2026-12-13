@@ -9,6 +9,8 @@ import type { Follower, Following } from "./types.js";
 export interface Syncing {
   asking: Asking;
   call: CallPage;
+  /** Whether the host sends every commit (STATE-21). */
+  hearsCommits: boolean;
   /** Whether an `opId` is of a commit this client made. */
   isOwn: (opId: string) => boolean;
 }
@@ -98,39 +100,49 @@ const pass = async (run: Run): Promise<Fault | undefined> => {
   return fault;
 };
 
-/** One sync at a time. A sync asked for during another runs right after it. */
+const disarm = (run: Run): void => {
+  run.cancel();
+  run.cancel = () => {};
+};
+
+/** Syncs again `syncIntervalMs` from now, unless another sync begins before. */
+const arm = (run: Run): void => {
+  disarm(run);
+  run.cancel = run.asking.timers.after(run.asking.limits.syncIntervalMs, () => {
+    run.cancel = () => {};
+    void sync(run);
+  });
+};
+
+/** One sync at a time, and the next `syncIntervalMs` later. After one that succeeded, a view that hears of each commit needs no next one (REL-15). A sync asked for during another runs right after it. */
 const sync = async (run: Run): Promise<void> => {
+  arm(run);
   run.wanted += 1;
   if (run.wanted > 1) return;
   const first = await pass(run);
   const fault = isResync(first) ? await pass(run) : first;
-  const again = run.wanted > 1;
-  run.wanted = 0;
+  if (fault === undefined && run.hearsCommits) disarm(run);
   run.call(() => {
     run.to.current(fault === undefined);
   });
+  const again = run.wanted > 1;
+  run.wanted = 0;
   if (again) void sync(run);
-};
-
-const tick = (run: Run): void => {
-  run.cancel = run.asking.timers.after(run.asking.limits.syncIntervalMs, () => {
-    tick(run);
-  });
-  void sync(run);
 };
 
 export const follow = (syncing: Syncing, { following, to }: { following: Following; to: Follower }): Follow => {
   const requests = createRequests(syncing.asking);
   const copy = emptyCopy(following.collections);
   const run: Run = { ...syncing, requests, following, to, copy, listed: false, wanted: 0, cancel: () => {} };
-  tick(run);
+  void sync(run);
   return {
     following,
     offer: (commit) => {
       if (run.listed && take(run, commit)) void sync(run);
     },
     stop: () => {
-      run.cancel();
+      disarm(run);
+      run.wanted = 0;
       run.requests.close();
       run.to = SILENT;
     },

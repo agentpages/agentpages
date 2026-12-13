@@ -10,6 +10,8 @@ export interface StatePorts {
   asking: Asking;
   requests: Requests;
   call: CallPage;
+  /** Whether the host sends every commit (STATE-21). */
+  hearsCommits: boolean;
   opId: () => string;
 }
 
@@ -47,7 +49,7 @@ const owned = (opId: () => string): Owned => {
   };
 };
 
-export const createState = ({ asking, requests, call, opId }: StatePorts): LiveState => {
+export const createState = ({ asking, requests, call, hearsCommits, opId }: StatePorts): LiveState => {
   const follows = new Map<Follow, Follower>();
   const own = owned(opId);
   const live = { open: true };
@@ -69,7 +71,7 @@ export const createState = ({ asking, requests, call, opId }: StatePorts): LiveS
       list: (params) => requests.ask({ method: "agentpages/state/list", params }),
       commit: ({ scope, ops }) => queue.add({ scope, opId: own.next(), ops }),
       watchUnsent: queue.watch,
-      follow: (following, to) => (live.open ? begin(follow({ asking, call, isOwn: own.has }, { following, to }), to) : end(call, to)),
+      follow: (following, to) => (live.open ? begin(follow({ asking, call, hearsCommits, isOwn: own.has }, { following, to }), to) : end(call, to)),
     },
     committed,
     close: () => {

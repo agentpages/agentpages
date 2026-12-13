@@ -1,5 +1,6 @@
 ---
 "@agentpages/protocol": minor
+"@agentpages/client": minor
 "@agentpages/storage": minor
 "@agentpages/server": minor
 "@agentpages/sqlite": minor
@@ -16,3 +17,5 @@ Every capability must now carry `maxWaitMs`. A Store needs the ports `wake` and 
 A view that was hidden, or opened unseen, has every commit it missed as soon as it is shown: the host first sends it the last one, which shows it the gap.
 
 A Store keeps the last commit of every scope, whatever its age, so a view that comes back after a longer time than commits are kept still learns that it must list again.
+
+A view of a host with `liveChanges` no longer asks for `commits` every `syncIntervalMs`, only that long after a try that failed.

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { accepted, change, COMMIT, commitOf, COMMITS, COMMITTED, LIST, SYNC_MS } from "./support/client.ts";
+import { accepted, change, COMMIT, commitOf, COMMITS, COMMITTED, LIST, SILENT, SYNC_MS } from "./support/client.ts";
 import { applied, committed, followed, following, recorder, thrownFor } from "./support/follow.ts";
 import { uuid } from "./support/store.ts";
 
@@ -123,7 +123,7 @@ test("[PKG-7] a view ignores a notification it does not know, whatever it carrie
 });
 
 test("[STATE-22] a follower that throws is reported, and the view goes on applying, committing and syncing", async () => {
-  const made = await following(recorder(true));
+  const made = await following(recorder(true), SILENT);
   const { host, timers, state, told, reported } = made;
   await host.answer(LIST, { documents: [], seq: 5 });
   await host.answer(COMMITS, { commits: [commitOf(6), commitOf(7)], seq: 7 });
