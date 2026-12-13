@@ -30,6 +30,293 @@ export const base64Length: (bytes: number) => number;
 export const base64Size: (blob: string) => number;
 
 // @public
+export const BOARD = "board";
+
+// @public (undocumented)
+export const BOARD_COLORS: readonly ["black", "gray", "red", "orange", "yellow", "green", "teal", "blue", "purple", "pink"];
+
+// @public (undocumented)
+export const BOARD_FILLS: readonly BoardFill[];
+
+// @public (undocumented)
+export const BOARD_HEADS: readonly ["none", "end", "both"];
+
+// @public (undocumented)
+export const BOARD_KINDS: readonly ["sticky", "text", "shape", "line", "pen", "picture", "group"];
+
+// @public
+export const BOARD_POINTS_PATTERN: RegExp;
+
+// @public (undocumented)
+export const BOARD_SHAPES: readonly ["rect", "ellipse", "diamond"];
+
+// @public (undocumented)
+export const BOARD_STROKE_STYLES: readonly ["solid", "dashed", "dotted"];
+
+// @public (undocumented)
+export const BOARD_STROKE_WIDTHS: readonly ["thin", "medium", "thick"];
+
+// @public (undocumented)
+export const BOARD_TEXT_ALIGNS: readonly ["left", "center", "right"];
+
+// @public
+export const BOARD_TEXT_PATTERN: RegExp;
+
+// @public (undocumented)
+export const BOARD_TEXT_SIZES: readonly ["s", "m", "l", "xl"];
+
+// @public
+export type BoardArrange = {
+    as: "row" | "column";
+    gap?: number;
+} | {
+    as: "grid";
+    columns?: number;
+    gap?: number;
+} | {
+    as: "flow";
+    direction?: "right" | "down";
+    gap?: number;
+} | {
+    as: "tidy";
+};
+
+// @public
+export interface BoardAsk {
+    // (undocumented)
+    files: string[];
+    // (undocumented)
+    ops: BoardOp[];
+}
+
+// @public
+export const BoardAskSchema: Schema<BoardAsk>;
+
+// @public
+export type BoardBox = {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+};
+
+// @public
+export type BoardColor = (typeof BOARD_COLORS)[number];
+
+// @public
+export interface BoardEdited {
+    // (undocumented)
+    findings: BoardFindings;
+    // (undocumented)
+    notices: string[];
+    text: string;
+}
+
+// @public (undocumented)
+export interface BoardEditParams {
+    // (undocumented)
+    opId: string;
+    // (undocumented)
+    ops: BoardOp[];
+    // (undocumented)
+    pageId: string;
+}
+
+// @public (undocumented)
+export interface BoardEditResult extends BoardEdited {
+    seq: number;
+}
+
+// @public
+export type BoardFill = BoardColor | "none";
+
+// @public
+export type BoardFinding = {
+    finding: "overlap";
+    elements: [string, string];
+    boxes: [BoardBox, BoardBox];
+} | {
+    finding: "text_overflow";
+    element: string;
+    size: [number, number];
+} | {
+    finding: "line_crosses";
+    line: string;
+    element: string;
+} | {
+    finding: "far";
+    element: string;
+};
+
+// @public
+export interface BoardFindings {
+    // (undocumented)
+    more: number;
+    // (undocumented)
+    shown: BoardFinding[];
+}
+
+// @public (undocumented)
+export type BoardKind = (typeof BOARD_KINDS)[number];
+
+// @public
+export type BoardLook = Exclude<BoardView, {
+    kind: "since";
+}> | {
+    kind: "since";
+    was: Uint8Array[];
+};
+
+// @public
+export const BoardLookSchema: Schema<BoardLook>;
+
+// @public (undocumented)
+export type BoardOp = {
+    op: "insert";
+    elements: NewBoardElement[];
+    at?: BoardSpot;
+    arrange?: BoardArrange;
+    in?: string;
+} | {
+    op: "set";
+    target: BoardTarget;
+    set: BoardProperties;
+} | {
+    op: "place";
+    target: BoardTarget;
+    at: BoardSpot;
+    arrange?: BoardArrange;
+} | {
+    op: "move";
+    target: BoardTarget;
+    to: {
+        element: string;
+    } | {
+        board: true;
+    };
+    side: "before" | "after" | "start" | "end";
+} | {
+    op: "copy";
+    target: BoardTarget;
+    at?: BoardSpot;
+} | {
+    op: "delete";
+    target: BoardTarget;
+    ifHash?: string | string[];
+    force?: boolean;
+};
+
+// @public
+export type BoardPoint = {
+    x: number;
+    y: number;
+};
+
+// @public
+export interface BoardProperties {
+    // (undocumented)
+    "stroke-style"?: (typeof BOARD_STROKE_STYLES)[number];
+    // (undocumented)
+    "stroke-width"?: (typeof BOARD_STROKE_WIDTHS)[number];
+    // (undocumented)
+    "text-align"?: (typeof BOARD_TEXT_ALIGNS)[number];
+    // (undocumented)
+    "text-size"?: (typeof BOARD_TEXT_SIZES)[number];
+    // (undocumented)
+    alt?: string;
+    // (undocumented)
+    color?: BoardColor;
+    // (undocumented)
+    file?: string;
+    // (undocumented)
+    fill?: BoardFill;
+    from?: string | BoardPoint;
+    head?: (typeof BOARD_HEADS)[number];
+    // (undocumented)
+    points?: string;
+    // (undocumented)
+    shape?: (typeof BOARD_SHAPES)[number];
+    // (undocumented)
+    size?: [number, number];
+    // (undocumented)
+    text?: string;
+    // (undocumented)
+    to?: string | BoardPoint;
+}
+
+// @public (undocumented)
+export interface BoardReadParams {
+    // (undocumented)
+    pageId: string;
+    // (undocumented)
+    view: BoardView;
+}
+
+// @public (undocumented)
+export interface BoardReadResult {
+    seq: number;
+    // (undocumented)
+    text: string;
+}
+
+// @public
+export type BoardSpot = {
+    x: number;
+    y: number;
+} | {
+    beside: string;
+    side: "right" | "left" | "below" | "above";
+    gap?: number;
+} | {
+    free: true;
+};
+
+// @public
+export type BoardTarget = {
+    element: string;
+} | {
+    elements: string[];
+} | {
+    where: {
+        kind?: BoardKind;
+        fill?: BoardFill;
+        in?: string;
+        text?: string;
+    };
+};
+
+// @public (undocumented)
+export interface BoardTools {
+    // (undocumented)
+    board_edit: {
+        params: BoardEditParams;
+        result: BoardEditResult;
+    };
+    // (undocumented)
+    board_read: {
+        params: BoardReadParams;
+        result: BoardReadResult;
+    };
+}
+
+// @public
+export type BoardView = {
+    kind: "board";
+} | {
+    kind: "element";
+    id: string;
+} | {
+    kind: "region";
+    box: BoardBox;
+} | {
+    kind: "search";
+    text: string;
+} | {
+    kind: "since";
+    seq: number;
+};
+
+// @public
 export const BODY = "body";
 
 // @public
@@ -201,6 +488,196 @@ export const CURSOR_PATTERN: RegExp;
 
 // @public
 export const DECK = "deck";
+
+// @public (undocumented)
+export type DeckContent = {
+    html: string;
+};
+
+// @public (undocumented)
+export interface DeckEdited {
+    // (undocumented)
+    notices: string[];
+    text: string;
+    writes: DeckWrite[];
+}
+
+// @public
+export interface DeckEditor {
+    changes(decks: {
+        was: HeldDeck;
+        now: HeldDeck;
+    }): string;
+    edit(held: HeldDeck, ops: readonly DeckOp[]): LiveVerdict<DeckEdited>;
+    // (undocumented)
+    read(held: HeldDeck, view: DeckShown): LiveVerdict<string>;
+    readonly words: string;
+}
+
+// @public (undocumented)
+export interface DeckEditParams {
+    // (undocumented)
+    opId: string;
+    // (undocumented)
+    ops: DeckOp[];
+    // (undocumented)
+    pageId: string;
+}
+
+// @public (undocumented)
+export interface DeckEditResult {
+    // (undocumented)
+    notices: string[];
+    seq: number;
+    text: string;
+}
+
+// @public
+export type DeckOp = {
+    op: "insert";
+    at: DeckPlace;
+    side: DeckSide;
+    content: DeckContent;
+} | {
+    op: "replace";
+    target: DeckWritten;
+    content: DeckContent;
+    ifHash?: string | string[];
+    force?: boolean;
+} | {
+    op: "delete";
+    target: DeckThings;
+    ifHash?: string | string[];
+    force?: boolean;
+} | {
+    op: "move";
+    target: DeckThings;
+    to: DeckPlace;
+    side: DeckSide;
+} | {
+    op: "copy";
+    target: DeckThings;
+    to: DeckPlace;
+    side: DeckSide;
+} | {
+    op: "set";
+    target: DeckSettable;
+    style?: Record<string, string | null>;
+    attrs?: Record<string, unknown>;
+};
+
+// @public
+export type DeckPlace = {
+    deck: true;
+} | {
+    slide: string;
+} | {
+    element: string;
+};
+
+// @public (undocumented)
+export interface DeckReadParams {
+    // (undocumented)
+    pageId: string;
+    // (undocumented)
+    view: DeckView;
+}
+
+// @public (undocumented)
+export interface DeckReadResult {
+    seq: number;
+    // (undocumented)
+    text: string;
+}
+
+// @public
+export type DeckSettable = DeckThings | DeckWhere | {
+    deck: true;
+} | {
+    theme: true;
+};
+
+// @public
+export type DeckShown = Exclude<DeckView, {
+    kind: "since";
+}>;
+
+// @public (undocumented)
+export type DeckSide = "before" | "after" | "start" | "end";
+
+// @public
+export type DeckThings = {
+    slide: string;
+} | {
+    slides: string[];
+} | {
+    element: string;
+} | {
+    elements: string[];
+};
+
+// @public (undocumented)
+export interface DeckTools {
+    // (undocumented)
+    deck_edit: {
+        params: DeckEditParams;
+        result: DeckEditResult;
+    };
+    // (undocumented)
+    deck_read: {
+        params: DeckReadParams;
+        result: DeckReadResult;
+    };
+}
+
+// @public
+export type DeckView = {
+    kind: "outline";
+} | {
+    kind: "slide";
+    id: string;
+} | {
+    kind: "element";
+    id: string;
+} | {
+    kind: "search";
+    text: string;
+} | {
+    kind: "since";
+    seq: number;
+} | {
+    kind: "theme";
+};
+
+// @public
+export type DeckWhere = {
+    where: {
+        kind?: string;
+        class?: string;
+        slide?: string;
+        section?: string;
+    };
+};
+
+// @public
+export type DeckWrite = {
+    op: "edit";
+    collection: string;
+    id: string;
+    edit: unknown;
+} | {
+    op: "put";
+    collection: string;
+    id: string;
+    data: Record<string, unknown>;
+};
+
+// @public
+export type DeckWritten = {
+    slide: string;
+} | {
+    element: string;
+};
 
 // @public (undocumented)
 export const DEFAULT_LIMIT = 100;
@@ -590,6 +1067,14 @@ export interface Heads {
     viewerSeq?: number;
 }
 
+// @public
+export interface HeldDeck {
+    deck: LiveDocument;
+    files: ReadonlySet<string>;
+    slides: ReadonlyMap<string, LiveDocument>;
+    words: ReadonlyMap<string, Record<string, unknown>>;
+}
+
 // @public (undocumented)
 export const HOST_OPERATION_SCHEMAS: ExchangeSchemas<HostOperations>;
 
@@ -734,6 +1219,9 @@ export interface Issue {
 
 // @public (undocumented)
 export type Issues = readonly [Issue, ...Issue[]];
+
+// @public
+export const isTooDeep: (asked: unknown) => boolean;
 
 // @public (undocumented)
 export const isToolName: (name: string) => name is ToolName;
@@ -1083,6 +1571,15 @@ export const METHODS: { readonly [M in MethodName]: MethodInfo<M>; };
 // @public
 export interface Methods extends StateMethods, IdentityMethods, FilesMethods, ViewMethods {}
 
+// @public
+export const MOST_COORDINATE = 1e6;
+
+// @public
+export const MOST_DEEP = 64;
+
+// @public
+export const MOST_SIDE = 2e4;
+
 // @public (undocumented)
 export type Mutates<Params> = Params extends {
     opId: string;
@@ -1098,6 +1595,14 @@ export type Named<Data> = (Data & {
 }) | (Data & {
     error: Exclude<ErrorName, "RateLimited">;
 });
+
+// @public
+export type NewBoardElement = {
+    id?: string;
+    kind: BoardKind;
+    at?: [number, number];
+    holds?: NewBoardElement[];
+} & BoardProperties;
 
 // @public
 export type NewContent = Extract<PageContent, {
@@ -1805,7 +2310,7 @@ export interface ToolError {
 
 // @public (undocumented)
 export interface ToolInfo<T extends ToolName> {
-    readonly model?: string;
+    readonly models?: readonly string[];
     // (undocumented)
     readonly mutates: Mutates<Tools[T]["params"]>;
     readonly requires: readonly Feature[];
@@ -1833,7 +2338,7 @@ export type ToolNameOf<M extends string> = M extends `${typeof METHOD_PREFIX}${i
 export const TOOLS: { readonly [T in ToolName]: ToolInfo<T>; };
 
 // @public
-export interface Tools extends ToolsOf<StateMethods>, ToolsOf<FilesMethods>, PagesTools, CommentsTools, RenderTools, TypesTools, DocTools {}
+export interface Tools extends ToolsOf<StateMethods>, ToolsOf<FilesMethods>, PagesTools, CommentsTools, RenderTools, TypesTools, DocTools, DeckTools, BoardTools {}
 
 // @public
 export type ToolsOf<M> = { [K in keyof M & string as ToolNameOf<K>]: M[K] extends Exchange ? {

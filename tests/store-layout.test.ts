@@ -21,7 +21,7 @@ const BUSY = said("the browser is busy. Call pages_render with `part` to see it.
 
 const FAILED = said("the browser failed. Call pages_render with `part` to see it.");
 
-test("[DECK-31] the layout of some slides is what the view says of them at the current version", async () => {
+test("[DECK-81] the layout of some slides is what the view says of them at the current version", async () => {
   const { renderer, jobs } = rendererOf({ ...PICTURE, inspection: INSPECTION });
   const report = await layoutOf(renderer, { page: SHOWN, parts: ["s1", "gone"] });
 
@@ -30,7 +30,7 @@ test("[DECK-31] the layout of some slides is what the view says of them at the c
   expect(vi.getTimerCount()).toBe(0);
 });
 
-test("[DECK-31] an edit that changes no slide asks no browser, and one that changes many asks for the first 100", async () => {
+test("[DECK-81] an edit that changes no slide asks no browser, and one that changes many asks for the first 100", async () => {
   const { renderer, jobs } = rendererOf({ ...PICTURE, inspection: INSPECTION });
   const none = await layoutOf(renderer, { page: SHOWN, parts: [] });
   await layoutOf(renderer, { page: SHOWN, parts: Array.from({ length: 101 }, (_, at) => `s${at}`) });
@@ -39,14 +39,14 @@ test("[DECK-31] an edit that changes no slide asks no browser, and one that chan
   expect(jobs.map(({ parts }) => [parts.length, parts.at(-1)])).toStrictEqual([[100, "s99"]]);
 });
 
-test("[DECK-31] without a browser, or with one that is busy or broken, the report says that nobody looked", async () => {
+test("[DECK-81] without a browser, or with one that is busy or broken, the report says that nobody looked", async () => {
   const outcomes = [{ kind: "busy", retryAfterMs: 700 } as const, { kind: "overrun" } as const, new Error("The browser is gone."), PICTURE];
   const renderers = [undefined, ...outcomes.map((outcome) => rendererOf(outcome).renderer)];
 
   expect(await Promise.all(renderers.map((renderer) => layoutOf(renderer, { page: SHOWN, parts: ["s1"] })))).toStrictEqual([said("this Store has no browser."), BUSY, FAILED, FAILED, FAILED]);
 });
 
-test("[DECK-31] nobody waits longer than 5 seconds, and a browser whose turn comes later is told so", async () => {
+test("[DECK-81] nobody waits longer than 5 seconds, and a browser whose turn comes later is told so", async () => {
   const { renderer: fast, jobs } = rendererOf(PICTURE);
   const turn: { come: () => void } = { come: () => {} };
   const slow: Renderer = {

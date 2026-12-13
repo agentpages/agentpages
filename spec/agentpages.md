@@ -38,7 +38,7 @@ Because the Store is the single owner of data, a write through a view is visible
 - Timestamps are real UTC dates and times, written as `YYYY-MM-DDTHH:mm:ss.sssZ`. `[COMMON-3]`
 - Every `limit` is 1 to 100 and defaults to 100. A method that takes `cursor?` returns `nextCursor` exactly when more items exist. A `cursor` is opaque: the caller sends back a `nextCursor` unchanged, with the same other parameters. A cursor is printable ASCII. `[COMMON-4]`
 - A request is checked in this order, and the first check that fails decides the error: it is well formed (`InvalidParams`); the page or type it names exists, unless the request creates it (`NotFound`); the caller has access (`Forbidden`); the viewer is signed in where that is required (`Unauthenticated`); it is within the limits (`LimitExceeded`). An `InvalidParams` that depends on what the Store holds is decided after the limits and before `Conflict`. A limit that depends on what the Store holds is decided after that `InvalidParams` and before `Conflict`. `[COMMON-5]`
-- Every number in a request, a result or an advertised capability is an integer from 0 to 2^53 − 1. In a finding (section 5.5), `x` and `y` may be under 0, and `ratio` and `least` may have a decimal. `[COMMON-6]`
+- Every number in a request, a result or an advertised capability is an integer from 0 to 2^53 − 1, but for a coordinate of a board, which may be below 0 (BOARD-10). In a layout finding (section 5.5), `x` and `y` may be under 0, and `ratio` and `least` may have a decimal. `[COMMON-6]`
 - `title`, `name` and `mimeType` are 1 to 255 characters. `description` and `quote` are at most 1024. `body` and `instructions` are at most 65536. A character is a Unicode code point. `[COMMON-7]`
 - Base64 uses the standard alphabet with padding (RFC 4648, section 4), in canonical form: unused bits are zero. `[COMMON-8]`
 - A value that breaks a rule of this section returns `InvalidParams`. `[COMMON-9]`
@@ -200,7 +200,7 @@ A type can declare a collection live, under a model (section 6). The rules below
 - A `merge` whose `update` the model cannot read, or that builds on an update the document does not hold, returns `InvalidParams`. `[LIVE-5]`
 - A `merge` that brings nothing new, or a `restore` of what the document already holds, changes nothing and produces no `Change`. `[LIVE-6]`
 - The `Change` of a `merge`, a `restore`, or a `delete` of a live document carries an `update`, and no other does. Whoever holds the document as the revision before left it merges `update` to hold it as this one leaves it. `[LIVE-7]`
-- A model may repair what a change would leave, in the same commit. The `update` then includes the repair, and `notices` says in words what was repaired. Without a repair there are no `notices`. `[LIVE-8]`
+- A model may repair what a change would leave, in the same commit. The `update` then includes the repair, and `notices` says in words what was repaired. A model may also say there what of an update has no effect. Without either there are no `notices`. `[LIVE-8]`
 - A `restore` makes the document what `revision` left it, as a new revision. It brings a deleted document back. A delete and a restore are edits of the one state. What neither had seen stays. `[LIVE-9]`
 - Every revision is kept for as long as the page: after its commit is no longer kept, and after its document is deleted. `history` returns them newest first. `deleted` says that the revision deleted the document. `[LIVE-10]`
 - `get` with a `revision` returns the document as that revision left it. A `revision` that is not in the history, or that deleted the document, returns `NotFound` from `get` and from `restore`, which decides it where it decides an `InvalidParams` of section 2.1 that depends on what the Store holds. A document that is not live has no history. `[LIVE-11]`
@@ -643,28 +643,107 @@ type DocView =
 
 ### 5.8 Decks
 
-A deck is a page of a type whose collection `deck` is live under the model `deck` and whose collection `slides` is live under the model `slide` (section 6.2). An agent reads and writes slides as HTML and CSS, and edits them by op. `deck_edit` takes `{ opId, pageId, ops }` and `deck_read` takes `{ pageId, view }`, as `doc_edit` and `doc_read` do.
+A deck is a page of a type whose collection `deck` is live under the model `deck` and whose collection `slides` is live under the model `slide` (section 6.2). An agent reads and writes slides as HTML and CSS, and edits them by op.
 
-| Op | Takes | Does |
-|---|---|---|
-| `insert` | a place and HTML | Adds slides, or elements to a slide |
-| `replace` | slides, elements, notes or quoted words, and what takes their place | Writes them anew, or only the words |
-| `delete` | slides or elements | Removes them, with what they hold |
-| `move` | slides or elements, and a place | Reorders or regroups them |
-| `copy` | slides or elements, and a place | Adds others like them, with ids of their own |
-| `set` | slides, elements, the deck or the theme, and properties | Changes those properties and no others |
-| `format` | quoted words and marks | Styles words |
-| `restore` | a slide or the deck, and a `revision` | Makes it what it was |
+```ts
+type DeckPlace =
+  | { deck: true }
+  | { slide: string }
+  | { element: string };
+
+type DeckSide = "before" | "after" | "start" | "end";
+
+type DeckThings =
+  | { slide: string }
+  | { slides: string[] }
+  | { element: string }
+  | { elements: string[] };
+
+type DeckWhere = {
+  where: { kind?: string; class?: string; slide?: string; section?: string };
+};
+
+type DeckSettable =
+  | DeckThings
+  | DeckWhere
+  | { deck: true }
+  | { theme: true };
+
+type DeckWritten = { slide: string } | { element: string };
+
+type DeckContent = { html: string };
+
+type DeckOp =
+  | { op: "insert"; at: DeckPlace; side: DeckSide; content: DeckContent }
+  | { op: "replace"; target: DeckWritten; content: DeckContent; ifHash?: string | string[]; force?: boolean }
+  | { op: "delete"; target: DeckThings; ifHash?: string | string[]; force?: boolean }
+  | { op: "move"; target: DeckThings; to: DeckPlace; side: DeckSide }
+  | { op: "copy"; target: DeckThings; to: DeckPlace; side: DeckSide }
+  | { op: "set"; target: DeckSettable; style?: Record<string, string | null>; attrs?: Record<string, unknown> };
+
+type DeckView =
+  | { kind: "outline" }
+  | { kind: "slide"; id: string }
+  | { kind: "element"; id: string }
+  | { kind: "search"; text: string }
+  | { kind: "since"; seq: number }
+  | { kind: "theme" };
+```
+
+| Id | Tool | Input | Output |
+|---|---|---|---|
+| `[DECK-31]` | `deck_edit` | `{ opId, pageId, ops: DeckOp[] }` | `{ seq: number, text: string, notices: string[] }` |
+| `[DECK-32]` | `deck_read` | `{ pageId, view: DeckView }` | `{ seq: number, text: string }` |
+
+| Op | Does |
+|---|---|
+| `insert` | Adds slides, or elements to a slide |
+| `replace` | Writes a slide or an element anew |
+| `delete` | Removes slides or elements, with what they hold |
+| `move` | Reorders or regroups slides or elements |
+| `copy` | Adds slides or elements like others, with ids of their own |
+| `set` | Changes the properties it names and no others |
 
 - A Store lists both tools exactly when `state.models` has `deck` and `slide`. `[DECK-1]`
-- An edit is one commit of all its ops or none, over as many slides as they name. Every target is the one in the deck as it was before the first op, or one that an earlier op of the edit names. `[DECK-2]`
+- An edit has at least one op. It is one commit of all its ops or none, over as many slides as they name. Every target is the one in the deck as it was before the first op, or one that an earlier op of the edit names. `[DECK-2]`
+- On a page that is no deck they return `InvalidParams`, which says what to call instead. A deck nobody has written yet has no slides. `[DECK-33]`
+- The sides `before` and `after` of a slide or an element are beside it, and `start` and `end` are in it. `{ deck: true }` has only `start` and `end`. HTML that goes beside a slide or in the deck is slides, and any other is elements. `[DECK-34]`
+- A `<section>` and an element may bring an `id` that nothing in the deck has or had. Without one they get one. `[DECK-35]`
+- A `replace` keeps what it can: an element that has the `id` and the kind of one that was there is that one, and changes only in what differs. Of a `replace` of one element, the first of its kind that brings no `id` is that element. The first `<section>` of a `replace` of a slide is that slide, and the others follow it. `[DECK-36]`
+- Elements go to another slide with a `move` and keep their ids, unless that slide had an id before: then a notice says which is new. `[DECK-37]`
+- Rough: what someone else writes to an element on the slide that it left, not knowing that it moved, does not follow it. The notice of DECK-47 tells them. What elements hold is in `words`, where only a `put` with `ifRevision` finds out that somebody else wrote first.
+- A `set` of a slide or an element takes properties of section 6.2 as `style`, one by one and no shorthand. Its `attrs` are the attributes there, `class`, the names of styles with a space between, and of a slide `skipped`. A `set` of the deck takes `title`, `size` and `cover` as `attrs`, and one of the theme `colors`, `fonts`, `kinds` and `styles`, each by name. `null` removes what it is set to. `[DECK-38]`
+- `where` is every element of the deck that has all it names: a kind, a style, a slide that it is on, a section that its slide is in. `[DECK-39]`
+- The `text` of an edit says what is new or changed: `@<id> <hash>` with a few words for each slide and, on a slide that was there, for each element, and `@gone <id>` for what is gone. `@order` has the ids of all slides when their order changed, `@deck` what the deck is, and `@theme` says that the theme changed. The view `since` says the same of all that changed after a `seq`. Of a slide whose `words` (section 6.3) changed it names every element that holds some. `[DECK-40]`
+- `since` beyond the log returns `ResyncRequired`, as `state/commits` does. `[DECK-41]`
+- `outline` has a line for each slide. `slide` and `element` have the line of what they show and of each element right in it, then the HTML. `search` finds words, whatever their case and spacing, and `theme` is the `<style>` of what the slides share. `seq` is the last commit that was read. `[DECK-42]`
+- `notices` says in words what an edit did that the agent may not expect. `[DECK-43]`
+- An edit after which the deck is as it was is refused. `[DECK-44]`
+- In `ops` and in `view`, a field or a value that is not of these types returns `InvalidParams` that names it and those there are. VER-1 is of every other field. `[DECK-45]`
+- Not in this version, and refused by name with what to do instead: the ops `format` and `restore`, the targets `find`, `cell` and `notes`, the contents `text` and `markdown`, and the views `layout` and `at`. `[DECK-46]`
 - An agent writes HTML and CSS: elements, a `<style>` of rules, and shorthands. The Store resolves them into the properties of section 6.2 and keeps no stylesheet. What cannot be stored is refused: the message names it, where in the HTML it is, and what may stand there. `[DECK-3]`
 - A look that elements share, by a class or by what they are, becomes a style of the theme. An element stores only what differs from its styles. `[DECK-4]`
 - New slides never change a style that the deck has. A style of the same name and the same look is that style. One of another look gets a free name, and a notice says which. Only a `set` of the theme changes what the deck shares. `[DECK-5]`
 - A read of a slide is HTML that gives the same slide when it is written again. Every element in it has its `id`, its classes, and the properties in which it differs from them. `[DECK-6]`
-- A `replace` or a `delete` of a whole slide or element takes its hash as `ifHash`, or `force: true`. Every other op merges with what others do, and takes none. `[DECK-7]`
-- An op that cannot be made is refused with a `code`. The message says what was received and what is allowed. `[DECK-8]`
-- The answer to an edit reports what looks wrong on the slides it changed, or says why nobody could look. The Store asks its browser once the commit is stored, and waits for it at most 5 seconds. So a finding never refuses an edit, and a browser that is missing, busy or broken never fails one. `[DECK-31]`
+- A `replace` or a `delete` of a slide or an element that an earlier op of the edit did not make takes its hash as `ifHash`, or `force: true`. The hash is of the deck as it was before the first op, and covers all that is in the slide or the element. Every other op merges with what others do, and takes none. `[DECK-7]`
+- An op that cannot be made is refused with one of these as its `code`. The message names the op and the field, what was received and what is allowed, and for HTML the line and the column of each fault. `[DECK-8]`
+- The answer to an edit reports what looks wrong on the slides it changed, or says why nobody could look. The Store asks its browser once the commit is stored, and waits for it at most 5 seconds. So a finding never refuses an edit, and a browser that is missing, busy or broken never fails one. `[DECK-81]`
+
+| Code | Error | Meaning |
+|---|---|---|
+| `target_none` | `Conflict` | Nothing there has the id, or fits the `where`. |
+| `guard_missing` | `InvalidParams` | The op needs an `ifHash` for each of its targets. |
+| `guard_mismatch` | `Conflict` | A hash does not match what is there now. |
+| `id_taken` | `InvalidParams` | Something has or had the id. |
+| `parent_cycle` | `InvalidParams` | An element would go into itself. |
+| `parent_unfit` | `InvalidParams` | An element would go into one that holds none. |
+| `kind_unknown` | `InvalidParams` | There is no such kind. |
+| `style_unknown`, `style_value` | `InvalidParams` | There is no such property or style, or it takes no such value. |
+| `attribute_unknown`, `attribute_value`, `attribute_missing` | `InvalidParams` | The same of an attribute, or it must be there. |
+| `op_form` | `InvalidParams` | What the op brings does not go with its target. |
+| `no_change` | `InvalidParams` | The deck is already what the ops make it. |
+| `limit` | `LimitExceeded` | A slide, the deck or the theme would hold too much. |
+| `limit`, `tag_unknown`, `text_loose`, `css_form`, `at_rule`, `selector_unknown`, `token_none`, `words_box`, `cell_box`, `place_unknown`, `file_none`, `drawing_form`, `chart_form` | `InvalidParams` | The HTML cannot be kept. With several faults the code is that of the first. |
 
 **The HTML of a slide.** Each slide is a `<section>`. The rules of every `<style>` apply by the order, the specificity and the inheritance of CSS, and so do its variables, units and sums. What a tag looks like is what a browser shows, but every margin and padding is 0, a size includes its padding and its border, a drawing is not cut at its box, and a border of cells is one.
 
@@ -684,6 +763,116 @@ Rough: a picture behind a box may sit up to half a pixel off when its height is 
 Elements stand in the order in which CSS paints them. One that is pinned in an element that is not positioned stands where CSS measures it from. The rows of a `<chart>` follow its attributes, which are one line of JSON, and an empty line.
 
 A refusal names all faults at once, up to a hundred. A Store refuses as `limit` HTML of more than 200,000 letters, of more than 2,000 elements or of elements more than 24 deep. It may refuse other HTML that takes far more work than thirty full slides, and then says what most of the work is for.
+
+### 5.9 Boards
+
+A board is a page of a type whose collection `board` is live under the model `board` (section 6.4). What is on it is the document `main` of that collection. An agent puts elements on a board and changes them by op.
+
+```ts
+type BoardKind = "sticky" | "text" | "shape" | "line" | "pen" | "picture" | "group";
+type BoardColor = "black" | "gray" | "red" | "orange" | "yellow" | "green" | "teal" | "blue" | "purple" | "pink";
+type BoardFill = BoardColor | "none";
+type BoardPoint = { x: number; y: number };
+type BoardBox = { x: number; y: number; w: number; h: number };
+
+interface BoardProperties {
+  size?: [number, number];
+  shape?: "rect" | "ellipse" | "diamond";
+  fill?: BoardFill;
+  color?: BoardColor;
+  "stroke-width"?: "thin" | "medium" | "thick";
+  "stroke-style"?: "solid" | "dashed" | "dotted";
+  text?: string;
+  "text-size"?: "s" | "m" | "l" | "xl";
+  "text-align"?: "left" | "center" | "right";
+  from?: string | BoardPoint;
+  to?: string | BoardPoint;
+  head?: "none" | "end" | "both";
+  points?: string;
+  file?: string;
+  alt?: string;
+}
+
+type NewBoardElement = { id?: string; kind: BoardKind; at?: [number, number]; holds?: NewBoardElement[] } & BoardProperties;
+
+type BoardTarget =
+  | { element: string }
+  | { elements: string[] }
+  | { where: { kind?: BoardKind; fill?: BoardFill; in?: string; text?: string } };
+
+type BoardSpot =
+  | { x: number; y: number }
+  | { beside: string; side: "right" | "left" | "below" | "above"; gap?: number }
+  | { free: true };
+
+type BoardArrange =
+  | { as: "row" | "column"; gap?: number }
+  | { as: "grid"; columns?: number; gap?: number }
+  | { as: "flow"; direction?: "right" | "down"; gap?: number }
+  | { as: "tidy" };
+
+type BoardOp =
+  | { op: "insert"; elements: NewBoardElement[]; at?: BoardSpot; arrange?: BoardArrange; in?: string }
+  | { op: "set"; target: BoardTarget; set: BoardProperties }
+  | { op: "place"; target: BoardTarget; at: BoardSpot; arrange?: BoardArrange }
+  | { op: "move"; target: BoardTarget; to: { element: string } | { board: true }; side: "before" | "after" | "start" | "end" }
+  | { op: "copy"; target: BoardTarget; at?: BoardSpot }
+  | { op: "delete"; target: BoardTarget; ifHash?: string | string[]; force?: boolean };
+
+type BoardView =
+  | { kind: "board" }
+  | { kind: "element"; id: string }
+  | { kind: "region"; box: BoardBox }
+  | { kind: "search"; text: string }
+  | { kind: "since"; seq: number };
+
+type BoardFinding =
+  | { finding: "overlap"; elements: [string, string]; boxes: [BoardBox, BoardBox] }
+  | { finding: "text_overflow"; element: string; size: [number, number] }
+  | { finding: "line_crosses"; line: string; element: string }
+  | { finding: "far"; element: string };
+
+interface BoardFindings {
+  shown: BoardFinding[];
+  more: number;
+}
+```
+
+| Id | Tool | Input | Output |
+|---|---|---|---|
+| `[BOARD-27]` | `board_edit` | `{ opId, pageId, ops: BoardOp[] }` | `{ seq: number, text: string, notices: string[], findings: BoardFindings }` |
+| `[BOARD-28]` | `board_read` | `{ pageId, view: BoardView }` | `{ seq: number, text: string }` |
+
+The properties are those of section 6.4, but `from` and `to` name an element by its id alone. A `gap` is 0 to 20,000 and `columns` 1 to 20,000. A side of the box of a `region` is 1 to 2,000,000, and a box in a finding may be of any whole numbers. `move` changes what is painted over what, and which group holds it. A revision is restored with `state_commit`.
+
+- A Store lists both tools exactly when `state.models` has `board`. `[BOARD-1]`
+- An edit has at least one op. It is one commit of all its ops or none. A target is one on the board before the first op, or one that an earlier op of the edit names. `[BOARD-2]`
+- On a page that is no board they return `InvalidParams`, which says what to call instead. `[BOARD-29]`
+- `since` beyond the log returns `ResyncRequired`, as `state/commits` does. `[BOARD-30]`
+- An element that is inserted without a place stands where it overlaps nothing. The answer names the id and the box of every element the edit made or placed. `[BOARD-3]`
+- An `arrange` leaves no two of the elements it arranges overlapping. It writes their `at` and nothing else. `[BOARD-4]`
+- A `flow` puts each element after those that a line leads from to it, whatever the head of the line, but for a line that closes a cycle. Without a `gap` it leaves room for the words of the lines between two layers. `[BOARD-31]`
+- A `delete` takes the hash of each element as `ifHash`, or `force: true`. Every other op merges with what others do. `[BOARD-5]`
+- In `ops` and in `view`, a field or a value that is not of these types returns `InvalidParams` that names it and what may stand there. VER-1 is of every other field. `[BOARD-25]`
+- An op that cannot be made is refused with one of these as its `code`. The message names the op, the field, what was received and what is allowed. `[BOARD-6]`
+
+| Code | Error | Meaning |
+|---|---|---|
+| `target_none` | `Conflict` | No element has the id. The message names some that do. |
+| `id_taken` | `InvalidParams` | An element has or had the id. |
+| `attribute_unknown` | `InvalidParams` | An element of the kind has no such property. |
+| `attribute_missing` | `InvalidParams` | A `line` without `from` or `to`, a `pen` without `points`, or a `picture` without `file`. |
+| `end_unfit` | `InvalidParams` | A line cannot be bound to that element, or both its ends would be at one. |
+| `file_none` | `Conflict` | The page has no file with the id. |
+| `parent_unfit` | `InvalidParams` | What is not a group holds nothing. |
+| `parent_cycle` | `InvalidParams` | An element would be in itself. |
+| `at_twice` | `InvalidParams` | Both the op and one of its elements say where the element goes. |
+| `guard_missing` | `InvalidParams` | The op needs an `ifHash`. |
+| `guard_mismatch` | `Conflict` | A hash does not match the element as it is now. |
+| `limit` | `LimitExceeded` | The board would hold too many elements, or one too deep in others. |
+
+- `findings` lists what the agent may want to mend among what the edit touched: two elements that overlap, words that do not fit, with the size that would hold them, a line that crosses an element it is not bound to, and an element far from all others. `shown` is the first 20 and `more` counts the rest. A finding never refuses an edit. `[BOARD-7]`
+- A read of the board has one line for each element that is there, in the order they are painted, with its id, hash, kind and box. `[BOARD-8]`
 
 ## 6. Types
 
@@ -768,6 +957,7 @@ interface TypeContent {
 - A `place` is `{ parent?, order }`. Things with one `parent`, and those with none, stand in the order of their `order`, compared by code unit, and then of their id. An `order` is letters and digits and does not end in `0`, so there is always another between two. `[DECK-10]`
 - A move writes a `place` and nothing else, so whatever else is written to the thing at the same time stays. Of two moves of one thing one stands, whole. `[DECK-11]`
 - A delete sets `gone` on the thing and on all that is in it. An undo of it takes `gone` away again. `[DECK-12]`
+- A `merge` that changes a thing which was `gone` before it, and leaves it `gone`, is kept, and a notice names the thing. `[DECK-47]`
 - A section holds slides, and a `group` or a `shape` holds elements. A thing whose parent is gone, is not there or holds nothing reads as if it stood right after that parent, or where its own `order` puts it when that parent has no place. Nothing is written, so it is back in its parent when the parent is back. `[DECK-13]`
 - A `merge` that would leave things in each other puts each of them that it moved back where it was, with a notice. `[DECK-14]`
 - The `kind` of a thing does not change. A `merge` that gives a thing that is there another one returns `InvalidParams` with the `code` `id_taken`. `[DECK-15]`
@@ -830,12 +1020,49 @@ A page of the type `slides` is a deck. Its collections are `deck` and `slides` (
 
 **What looks wrong on a slide.** The view measures the slide that it draws, and reports a `LayoutFinding` for each fault below, in this order. Its findings are advice: a slide with faults is stored and shown like any other. What is meant to be so is no fault. Words that blend with what is behind them, and words of 150 px or more that are half clear or clearer, are decoration: only their absence counts.
 
-- `off_canvas`: some words of an element are past an edge of the slide, by `past` px at each edge. So a background, a picture or a shape may go past the edges, and it is a fault only when none of it is on the slide. A chart must be on it whole. `[DECK-32]`
-- `overflow`: the words of an element, or an element in it, go past its box. `content` is the size that would hold them. An element that is pinned, offset, turned or has a margin under 0 is put there on purpose. Where nobody sees the box, words may go past it by a quarter of their size. `[DECK-33]`
-- `overlap`: the words of one element lie on the words of another, or under something of it that hides them in the middle of what the two share, by more than 4 px both ways. `area` is how much, in square px. Two elements of which one holds the other never overlap, and words over a picture, a shape or a fill do not. `[DECK-34]`
-- `contrast`: the colours of some words and of what is behind their middle have a contrast ratio of WCAG under `least`: 4.5, or 3 from 44 px. On a gradient, the colour that they stand out from best counts. Over a picture, or under a filter or a blend, nothing can be said and nothing is. `[DECK-35]`
-- `small_text`: words are under 24 px as they are drawn, in a drawing that is scaled too. Superscripts and subscripts are not counted. `[DECK-36]`
-- `empty`: a text has no words, and no fill, border or picture that would make it decoration. `[DECK-37]`
+- `off_canvas`: some words of an element are past an edge of the slide, by `past` px at each edge. So a background, a picture or a shape may go past the edges, and it is a fault only when none of it is on the slide. A chart must be on it whole. `[DECK-82]`
+- `overflow`: the words of an element, or an element in it, go past its box. `content` is the size that would hold them. An element that is pinned, offset, turned or has a margin under 0 is put there on purpose. Where nobody sees the box, words may go past it by a quarter of their size. `[DECK-83]`
+- `overlap`: the words of one element lie on the words of another, or under something of it that hides them in the middle of what the two share, by more than 4 px both ways. `area` is how much, in square px. Two elements of which one holds the other never overlap, and words over a picture, a shape or a fill do not. `[DECK-84]`
+- `contrast`: the colours of some words and of what is behind their middle have a contrast ratio of WCAG under `least`: 4.5, or 3 from 44 px. On a gradient, the colour that they stand out from best counts. Over a picture, or under a filter or a blend, nothing can be said and nothing is. `[DECK-85]`
+- `small_text`: words are under 24 px as they are drawn, in a drawing that is scaled too. Superscripts and subscripts are not counted. `[DECK-86]`
+- `empty`: a text has no words, and no fill, border or picture that would make it decoration. `[DECK-87]`
+
+### 6.4 The board model
+
+`board` is the model of a whiteboard. The collection `board` holds one document, `main`. A state and an update are those of Yjs 13, as in section 6.1, and the one root, `elements`, is a `Map` of `id/property` entries of one JSON value each.
+
+- The elements are things, and DECK-9 to DECK-20 hold for them. Only a `group` holds elements, and it may hold any. `[BOARD-9]`
+- `at` is `[x, y]`, the top left corner, and `size` is `[w, h]`. Each is one entry, so of two writes one stands whole. They are whole numbers of board units, of which one is a CSS px at 100%: a coordinate is from −1,000,000 to 1,000,000, and grows to the right and downwards, and a side from 1 to 20,000. Coordinates are of the board, whatever group holds the element. `[BOARD-10]`
+- The kinds and their properties are those of the table. A `merge` that brings another returns `InvalidParams`, naming the entry and what it may hold. `[BOARD-11]`
+- `from` and `to`, the ends of a line, are each `{ element }` or `{ x, y }`. A line is there only while each element it names is there and is a `sticky`, `text`, `shape` or `picture`, and while its ends are not at one element. `[BOARD-12]`
+- `points` is 1 to 2,000 steps `dx,dy` of whole numbers with a space between, the first from `at`. `[BOARD-13]`
+- `text` is at most 4,000 characters. Two writes of it do not merge: one stands. `[BOARD-14]`
+- A Store may limit the elements of a board, as DECK-19 says. `[BOARD-15]`
+- A colour is a name of the palette. The view says what each looks like. `[BOARD-16]`
+
+| Kind | Properties, each with what it is when it is not written |
+|---|---|
+| `sticky` | `at` `[0, 0]`, `size` `[200, 200]`, `fill` `yellow`, `text` empty, `text-size` `m`, `text-align` `center` |
+| `text` | `at` `[0, 0]`, `size` `[240, 50]`, `color` `black`, `text` empty, `text-size` `m`, `text-align` `left` |
+| `shape` | `shape` `rect`, `at` `[0, 0]`, `size` `[160, 80]`, `fill` `none`, `color` `black`, `stroke-width` `medium`, `stroke-style` `solid`, `text` empty, `text-size` `m`, `text-align` `center` |
+| `line` | `from`, `to`, `head` `end`, `color` `black`, `stroke-width` `medium`, `stroke-style` `solid`, `text` empty |
+| `pen` | `at` `[0, 0]`, `points`, `color` `black`, `stroke-width` `medium` |
+| `picture` | `at` `[0, 0]`, `size` `[320, 240]`, `file`, `alt` empty |
+| `group` | none |
+
+The values of each are those of `BoardProperties` in section 5.9. `thin`, `medium` and `thick` are 1, 2 and 4 units, and `s`, `m`, `l` and `xl` are 14, 20, 28 and 40. An element without its `from`, `to`, `points` or `file` is not shown and is in no read. `[BOARD-26]`
+
+### 6.5 The type of whiteboards
+
+- The view draws the board from its document alone. Nothing of a board runs or is loaded from an address. `[BOARD-17]`
+- A view opens with the whole board in sight, at 100% at most. `[BOARD-18]`
+- A line ends 4 units before the outline of each element it is bound to, on the way between their centres. Where there is no room for it, it has no length. It follows them with no write. Lines between the same two elements, either way, lie beside each other in the order of their ids, as far apart as their words need and the elements have room for. `[BOARD-19]`
+- A gesture of a person is one commit, and one step of their undo. `[BOARD-20]`
+- An undo takes back only what its viewer wrote, and leaves what another wrote to the same property since. `[BOARD-21]`
+- Words that do not fit a sticky or a shape are shown smaller, down to 10. Nothing is written for it. `[BOARD-22]`
+- Words have the box of a `text`, that of a `sticky` or a `rect` less 12 at each side, 76% of the width and 64% of the height of an `ellipse`, and 60% and 40% of a `diamond`. An agent is told of words that do not fit there. `[BOARD-32]`
+- A view writes a change of more than `maxUpdateBytes` as several updates (LIVE-12), and no pen stroke needs more than one. `[BOARD-23]`
+- A view shows where each other viewer points, what they have selected and which element they type in, from presence. `[BOARD-24]`
 
 ## 7. Reliability
 

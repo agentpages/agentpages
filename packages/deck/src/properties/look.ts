@@ -1,7 +1,6 @@
 import { ID_PATTERN } from "@agentpages/protocol";
-import { attributeFault, isStyleName, type PropertyFault, type PropertyWrite, styleFault, unknownFault } from "./check.js";
-import { fitting } from "./fitting.js";
-import type { Rule } from "./rule.js";
+import { attributeFault, fitting, ONLY_TRUE, type PropertyFault, type PropertyWrite, type Rule, unknownFault } from "@agentpages/things";
+import { isStyleName, styleFault } from "./style-fault.js";
 import { type Style, STYLES } from "./styles.js";
 
 /** The look among what is held. */
@@ -13,9 +12,6 @@ const isClass = (property: string): boolean => property.startsWith(CLASS) && ID_
 
 /** The ids of the styles that are named among what is held. */
 export const classesIn = (held: ReadonlyMap<string, unknown>): string[] => [...held.keys()].filter(isClass).map((property) => property.slice(CLASS.length)).toSorted();
-
-/** What is only ever true: without it there is no entry. */
-export const ONLY_TRUE: Rule<true> = { allowed: "true", allows: (value): value is true => value === true };
 
 /** Some attributes and what each may be. There may be rules of others. */
 interface Attributes<N extends string> {

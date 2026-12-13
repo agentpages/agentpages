@@ -1,11 +1,11 @@
 import { type Mounted, serve, type StoreLink } from "@agentpages/host";
-import { PROTOCOL_VERSION } from "@agentpages/protocol";
+import { type Port, PROTOCOL_VERSION } from "@agentpages/protocol";
 import { mountSlidesView } from "@agentpages/slides";
 import { onTestFinished, vi } from "vitest";
 import { counter, type ManualTimers, manualTimers, portPair } from "./bridge.ts";
 import { failed, settle } from "./host.ts";
 import { layOut, resized } from "./layout.ts";
-import { uuid } from "./store.ts";
+import { inTurn, uuid } from "./store.ts";
 import { CAPABILITY, type DeckToStore, storeDeck, type StoredDeck } from "./stored-deck.ts";
 
 /** A deck in a real Store, open in the view of someone who reads it. */
@@ -24,8 +24,8 @@ export interface ViewedDeck extends StoredDeck, Pick<Mounted, "inspect"> {
   pass: (ms?: number) => Promise<void>;
 }
 
-/** How many requests of a view have no answer yet. */
-interface Waiting {
+/** How many requests have no answer yet, of the view and of its host, and how many messages between the two did not arrive yet. */
+interface Underway {
   count: number;
 }
 
@@ -35,26 +35,47 @@ interface Late {
   answered: Promise<void>;
 }
 
-const linkTo = ({ target }: StoredDeck, { refused, asked, waiting, late }: Pick<ViewedDeck, "refused" | "asked"> & { waiting: Waiting; late: Late }): StoreLink => {
+/** How many turns of the event loop pass before the Store begins with a request, as on a slow machine. */
+const SLOW_TURNS = 60;
+
+/** Asks the Store, which takes its time. */
+const asking = async <T>(underway: Underway, ask: () => Promise<T>): Promise<T> => {
+  underway.count += 1;
+  await inTurn(Array.from({ length: SLOW_TURNS }), settle);
+  const answer = await ask();
+  underway.count -= 1;
+  return answer;
+};
+
+const linkTo = ({ target }: StoredDeck, { refused, asked, underway, late }: Pick<ViewedDeck, "refused" | "asked"> & { underway: Underway; late: Late }): StoreLink => {
   const principal = { kind: "viewer", subject: "reader" } as const;
   return {
-    host: (request) => target.host({ ...request, principal }),
+    host: (request) => asking(underway, () => target.host({ ...request, principal })),
     view: async (request) => {
       asked.push(request.method);
       if (late.methods.includes(request.method)) await late.answered;
-      waiting.count += 1;
-      const answer = refused.has(request.method) ? failed("Internal") : await target.view({ ...request, principal });
-      waiting.count -= 1;
-      return answer;
+      return asking(underway, () => (refused.has(request.method) ? Promise.resolve(failed("Internal")) : target.view({ ...request, principal })));
     },
   };
 };
 
-/** Lets messages go back and forth between the view, its host and the Store, until a while after the last answer. */
-const settled = async (waiting: Waiting, rounds = 30): Promise<void> => {
+/** One end of a channel, whose messages are underway until the other end has them. */
+const counted = (port: Port, underway: Underway): Port => ({
+  post: (message) => {
+    underway.count += 1;
+    port.post(message);
+  },
+  listen: (receive) =>
+    port.listen((message) => {
+      receive(message);
+      underway.count -= 1;
+    }),
+});
+
+/** Resolves once nothing is underway: then the view shows all that its host knows, however long that took. */
+const settled = async (underway: Underway): Promise<void> => {
   await settle();
-  if (waiting.count > 0) await settled(waiting);
-  else if (rounds > 0) await settled(waiting, rounds - 1);
+  if (underway.count > 0) await settled(underway);
 };
 
 /** Takes away at the end of the test what a view listens to on the document, as closing its page does. */
@@ -76,7 +97,7 @@ const placed = (): HTMLElement => {
 /** Opens a view of a deck and resolves once it shows. `refuses` is what the Store fails at from the start, `leaves` what it answers only once it is let, and `lacks` what its host does not have. */
 export const openStored = async (stored: StoredDeck, { refuses, leaves = [], lacks }: Pick<Viewing, "refuses" | "leaves" | "lacks"> = {}): Promise<ViewedDeck> => {
   forgetListeners();
-  const [opIds, waiting, near, far] = [counter(), { count: 0 }, ...portPair()];
+  const [opIds, underway, [near, far]] = [counter(), { count: 0 }, portPair()];
   const kept = { refused: new Set(refuses), asked: new Array<string>(), links: new Array<string>(), timers: manualTimers(), element: placed() };
   const late = { methods: leaves, answer: (): void => {}, answered: Promise.resolve() };
   late.answered = new Promise((resolve) => { late.answer = resolve; });
@@ -86,13 +107,13 @@ export const openStored = async (stored: StoredDeck, { refuses, leaves = [], lac
   };
   const { files, state, ...others } = CAPABILITY;
   const capability = { version: PROTOCOL_VERSION, ...others, ...(lacks !== "files" && { files }), ...(lacks !== "state" && { state }) };
-  const mounted = serve({ url: stored.url, version: 1, capability, access: "read", link: linkTo(stored, { ...kept, waiting, late }), on, intervalMs: 100 }, { ...ports, port: far, id: counter("host-") });
-  await mountSlidesView(kept.element, { ...ports, port: near, clock: { now: () => 0 }, opId: () => uuid(opIds()), report: (error) => { throw error; } });
-  await settled(waiting);
+  const mounted = serve({ url: stored.url, version: 1, capability, access: "read", link: linkTo(stored, { ...kept, underway, late }), on, intervalMs: 100 }, { ...ports, port: counted(far, underway), id: counter("host-") });
+  await mountSlidesView(kept.element, { ...ports, port: counted(near, underway), clock: { now: () => 0 }, opId: () => uuid(opIds()), report: (error) => { throw error; } });
+  await settled(underway);
   resized();
   const pass = async (ms = 100): Promise<void> => {
     kept.timers.advance(ms);
-    await settled(waiting);
+    await settled(underway);
   };
   const edit: StoredDeck["edit"] = async (...ops) => {
     await stored.edit(...ops);

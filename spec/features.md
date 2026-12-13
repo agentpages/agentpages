@@ -2,7 +2,7 @@
 
 What agentpages offers beyond the [protocol](agentpages.md), and how much of it is built. A feature is `Built` exactly when a test names its tag, such as `[DOC-1]`; `pnpm lint:spec` checks it.
 
-The sections up to The deck are about prose documents, and those from there to The page shell about decks, as the [glossary](glossary.md) has them.
+The sections up to The deck are about prose documents, and those from there to The board about decks, and those from there to The page shell about boards, as the [glossary](glossary.md) has them.
 
 ## Text
 
@@ -204,7 +204,7 @@ These need other people to be able to reach a document, so they come after it is
 | SLIDE-32 | Comments | On a slide, element or words | Read, reply, resolve; anchors survive | Planned |
 | SLIDE-33 | History | Browse and restore a slide | Read a revision; restore | Planned |
 | SLIDE-34 | Batches, guards, retry | Their edit is kept | Many ops, all or nothing; hash guard; `opId` | Planned |
-| SLIDE-35 | Cheap reads | — | Outline, slide, element, search, since | Planned |
+| SLIDE-35 | Cheap reads | — | Outline, slide, element, search, since | Built |
 | SLIDE-36 | Validation | Never a broken slide | Refusal with field, received, allowed, place | Planned |
 | SLIDE-37 | Layout report | A warning on a slide | Findings in every ack | Planned |
 | SLIDE-38 | See a slide | Open a link to one slide | `pages_render` of one slide; link to it | Planned |
@@ -217,6 +217,37 @@ These need other people to be able to reach a document, so they come after it is
 | SLIDE-40 | PNG, PDF, PowerPoint out | Download, with a loss list | Export, with notices | Planned |
 | SLIDE-41 | Markdown in and out | Download; paste an outline | Export; build a deck from Markdown | Planned |
 | SLIDE-42 | PowerPoint in | Open a file as a deck | Import a file, with a loss report | Planned |
+
+## The board
+
+| Tag | Feature | What a person can do | What an agent can do | Status |
+|---|---|---|---|---|
+| WHITEBOARD-1 | Create a board | Open it at once, at the size that shows all of it | Publish, then draw in one call | Planned |
+| WHITEBOARD-2 | Pan and zoom | Scroll, pinch, fit | — | Planned |
+| WHITEBOARD-3 | Notes, text, shapes | Draw them and type in them | Insert them, reword, recolour | Planned |
+| WHITEBOARD-4 | Lines and arrows | Draw; ends follow elements | Connect two elements by id | Planned |
+| WHITEBOARD-5 | Pen | Draw by hand | Read where a stroke is | Planned |
+| WHITEBOARD-6 | Pictures | Drop or paste | Place a file | Planned |
+| WHITEBOARD-7 | Move, resize, snap | Drag one or many | Put beside something | Planned |
+| WHITEBOARD-8 | Groups, paint order | Group; forward, back | Group; move among others | Planned |
+| WHITEBOARD-9 | Copy, paste, duplicate | By keys or by dragging | Copy with new ids | Planned |
+
+## Boards and agents
+
+| Tag | Feature | What a person can do | What an agent can do | Status |
+|---|---|---|---|---|
+| WHITEBOARD-10 | Arrange | — | Lay out as a row, a grid or a flow, or tidy | Built |
+| WHITEBOARD-11 | Findings | — | Learn what overlaps, does not fit or is far away | Built |
+| WHITEBOARD-12 | Cheap reads | — | Read the board, an element, a region, a search, or what changed | Built |
+| WHITEBOARD-13 | See a board | — | `pages_render` of all of it | Planned |
+
+## Boards together
+
+| Tag | Feature | What a person can do | What an agent can do | Status |
+|---|---|---|---|---|
+| WHITEBOARD-14 | Live editing | Draw at once with others | Edit while people draw | Planned |
+| WHITEBOARD-15 | Undo one's own | Take back a gesture, and nothing of another's | — | Planned |
+| WHITEBOARD-16 | Cursors | See where others point, what they hold and type in | — | Planned |
 
 ## The page shell
 

@@ -1,18 +1,16 @@
+import { type Entries, entriesIn, fitting, hashesIn, hashOfAll, inRoot, type KindRule, type LiveThings, liveThings, opsFrom, type Standing, thingsIn, type Tree, treeOf } from "@agentpages/things";
 import type * as Y from "yjs";
 import { attributesOf, ELEMENT_KINDS, type ElementKind, holdsElements, type Slide, SLIDE_ATTRIBUTES, type SlideAttributes, type SlideElement } from "../elements/elements.js";
-import { entriesIn, type Entries, inRoot } from "../entries/entries.js";
-import { type DeckDocument, liveDocument } from "../live/model.js";
 import { ELEMENT_ATTRIBUTES, type ElementAttributes } from "../properties/attributes.js";
-import { fitting } from "../properties/fitting.js";
 import { classesIn, lookFault, styleIn } from "../properties/look.js";
-import { hashesIn, hashOfAll } from "../things/hash.js";
-import { type KindRule, thingsIn } from "../things/things.js";
-import { type Standing, type Tree, treeOf } from "../things/tree.js";
 
 const OF_SLIDE = ["transition", "lang", "dir"] as const;
 
-/** The root of the slide itself, and the one of what is on it. */
-const [SLIDE, ELEMENTS] = ["slide", "elements"];
+/** The root of the slide itself. */
+const SLIDE = "slide";
+
+/** The root of what is on a slide. */
+export const ELEMENTS = "elements";
 
 const kindRuleOf = (kind: ElementKind): KindRule => ({
   holds: new Set(holdsElements(kind) ? ELEMENT_KINDS : null),
@@ -53,11 +51,11 @@ const slideIn = (entries: Entries): SlideReading => {
 export const readSlide = (yjs: Y.Doc): SlideReading => slideIn(entriesIn(yjs, [SLIDE, ELEMENTS]));
 
 /** The documents of slides, each of at most `maxElements` elements. */
-export const createSlideDocument = ({ maxElements }: { maxElements: number }): DeckDocument =>
-  liveDocument(
+export const createSlideDocument = ({ maxElements }: { maxElements: number }): LiveThings =>
+  liveThings(
     {
       values: new Map([[SLIDE, (write) => lookFault({ names: OF_SLIDE, rules: SLIDE_ATTRIBUTES }, write)]]),
       things: new Map([[ELEMENTS, { kinds: KINDS, most: maxElements }]]),
     },
-    slideIn,
+    { read: slideIn, plan: (asked) => ({ ops: opsFrom(asked), answer: slideIn }) },
   );

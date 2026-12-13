@@ -1,4 +1,4 @@
-import { matching, type Rule } from "../properties/rule.js";
+import { matching, type Rule } from "@agentpages/things";
 import type { Style } from "../properties/styles.js";
 import { FAMILIES, HEX } from "../properties/values.js";
 

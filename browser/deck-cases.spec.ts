@@ -13,8 +13,8 @@ const pictureOf = async (page: Page, html: string): Promise<string> => {
   return (await page.screenshot()).toString("base64");
 };
 
-/** How much of a picture may differ, in %. The `Rough:` note of the spec is about the one case that may differ by more. */
-const limitOf = (html: string): number => (html.includes("url(file:dusk) right bottom / contain") ? 0.006 : 0.004);
+/** How much of a picture may differ, in %: 12 pixels. */
+const MOST = 0.004;
 
 /** What a notice says is lost, which a picture shows. */
 const LOST = /^NOTICE (?:The mark of an <li>|list-style-type)/mu;
@@ -23,6 +23,7 @@ for (const [html, written] of casesOf("written").filter(([, result]) => !LOST.te
   test(`[DECK-3] a browser shows ${html} as it shows what is stored of it`, async ({ page }) => {
     const original = await pictureOf(page, unfolded(html));
     const stored = await pictureOf(page, written.replaceAll(/^NOTICE .*$/gmu, ""));
-    expect(await differenceOf(page, [original, stored]), "% of the picture that differs").toBeLessThan(limitOf(html));
+    const { share, place } = await differenceOf(page, [original, stored]);
+    expect(share, `% of the picture that differs, at ${place}`).toBeLessThan(MOST);
   });
 }

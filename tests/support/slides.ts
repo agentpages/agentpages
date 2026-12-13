@@ -1,6 +1,5 @@
-import { createDeckDocument, createSlideDocument, type DeckDocument, type ElementContent, type HtmlSlide, type NewThing, type SlideElement, type Style, type Theme, type ThingOp } from "@agentpages/deck";
+import { createDeckDocument, createSlideDocument, type ElementContent, type HtmlSlide, type LiveThings, type NewThing, type SlideElement, type Style, type Theme, type ThingOp, WORDS } from "@agentpages/deck";
 import { DECK, MAIN, type Op, SLIDES, toBase64 } from "@agentpages/protocol";
-import { WORDS } from "@agentpages/slides";
 import * as Y from "yjs";
 import { accepted, idsIn, NO_THEME } from "./deck-html.ts";
 import { seeded } from "./random.ts";
@@ -12,7 +11,7 @@ const DECK_DOCUMENT = createDeckDocument({ maxSlides: 101, maxStyles: 200 });
 type Contents = ReadonlyMap<string, ElementContent>;
 
 /** What some edits change in a document, as an update. */
-const editOf = (document: DeckDocument, { yjs, ops }: { yjs: Y.Doc; ops: readonly ThingOp[] }): string => {
+const editOf = (document: LiveThings, { yjs, ops }: { yjs: Y.Doc; ops: readonly ThingOp[] }): string => {
   const known = Y.encodeStateVector(yjs);
   const verdict = document.edit(yjs, { ops, random: seeded(ops.length) });
   if (!verdict.ok) throw new Error(JSON.stringify(verdict));

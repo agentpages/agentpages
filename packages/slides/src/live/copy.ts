@@ -1,7 +1,7 @@
 import type { State } from "@agentpages/client";
-import { type DeckReading, readDeck, readSlide, type Slide, type SlideReading } from "@agentpages/deck";
+import { type DeckReading, readDeck, readSlide, type Slide, type SlideReading, WORDS } from "@agentpages/deck";
 import { type Change, DECK, type Document } from "@agentpages/protocol";
-import { type Contents, contentsIn, NO_WORDS, WORDS } from "../words/words.js";
+import { type Contents, contentsIn, NO_WORDS } from "../words/words.js";
 import { LiveReading } from "./reading.js";
 
 type Named = Pick<Document, "collection" | "id">;

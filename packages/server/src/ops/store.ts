@@ -87,12 +87,12 @@ const unknownMethod = (): Promise<Answer> => Promise.resolve({ kind: "unknown-me
 
 const modelsIn = ({ state }: Capability): string[] => state?.models ?? [];
 
-const hasModel = (capability: Capability, { model }: { model?: string }): boolean => model === undefined || modelsIn(capability).includes(model);
+const hasModels = (capability: Capability, { models = [] }: { models?: readonly string[] }): boolean => models.every((model) => modelsIn(capability).includes(model));
 
 const lists =
   (capability: Capability) =>
   (tool: string): tool is ToolName =>
-    isToolName(tool) && TOOLS[tool].requires.every((feature) => hasFeature(capability, feature)) && hasModel(capability, TOOLS[tool]);
+    isToolName(tool) && TOOLS[tool].requires.every((feature) => hasFeature(capability, feature)) && hasModels(capability, TOOLS[tool]);
 
 const listed = (capability: Capability): ToolName[] => Object.keys(TOOLS).filter(lists(capability));
 
@@ -128,7 +128,8 @@ const positive = (limit: number): number => {
 
 /**
  * A Store over the given ports. All it knows is in `ports.storage`: in memory it keeps only schemas it compiled. It
- * throws when `config` is not valid, or names a model that is not among `ports.models`.
+ * throws when `config` is not valid, or names a model that is not among `ports.models`, or those of decks without
+ * `ports.decks`.
  */
 export const createStore = (ports: Ports, config: StoreConfig): Store => {
   const capability = advertised(ports, config);
@@ -136,7 +137,7 @@ export const createStore = (ports: Ports, config: StoreConfig): Store => {
   if (!URL.canParse(config.baseUrl)) throw new TypeError("baseUrl must be a URL.");
   const actors = actorsUnder(config.actorKey);
   const deps = { ...ports, capability, baseUrl: config.baseUrl, actors, checks: checksWith(ports.compiler) };
-  const tools = byName<Handler<unknown, unknown, Agent>>(toolsOf(capability, ports.renderer));
+  const tools = byName<Handler<unknown, unknown, Agent>>(toolsOf(capability, ports));
   const operations = byName<Handler<unknown, unknown, Visitor>>(HOST_HANDLERS);
   const live = byName<Handler<unknown, unknown, Agent>>(liveHandlersOf(capability));
   const answerLive = (name: string, { input, principal }: LiveCall): Promise<Answer> =>

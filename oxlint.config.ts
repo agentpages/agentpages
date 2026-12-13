@@ -1,12 +1,12 @@
 import { defineConfig, type OxlintOverride } from "oxlint";
 
-const packages = ["protocol", "storage", "client", "host", "react", "server", "sqlite", "mcp", "conformance", "shell", "doc", "prose", "deck", "slides", "renderer", "agentpages"];
+const packages = ["protocol", "storage", "client", "host", "react", "server", "sqlite", "mcp", "conformance", "shell", "doc", "prose", "things", "board", "deck", "slides", "renderer", "agentpages"];
 const uiFrameworks = ["react", "react-dom", "vue", "svelte"];
 
-const relativeIntoAnotherPackage = {
-  regex: `^(\\.\\./)+(${packages.join("|")})/`,
+const relativeIntoAnotherPackage = (from: string) => ({
+  regex: `^(\\.\\./)+(${packages.filter((name) => name !== from).join("|")})/`,
   message: "Import another package by its name.",
-};
+});
 
 const onlyThesePackages = (allowed: string[]) => ({
   group: ["agentpages", "@agentpages/*", ...allowed.map((name) => `!@agentpages/${name}`)],
@@ -24,7 +24,7 @@ const restrictImports = (patterns: object[]): NonNullable<OxlintOverride["rules"
 
 const boundary = (name: string, patterns: object[]): OxlintOverride => ({
   files: [`packages/${name}/**`],
-  rules: restrictImports([relativeIntoAnotherPackage, ...patterns]),
+  rules: restrictImports([relativeIntoAnotherPackage(name), ...patterns]),
 });
 
 const testsUsePublicApi: OxlintOverride = {
@@ -32,6 +32,16 @@ const testsUsePublicApi: OxlintOverride = {
   rules: restrictImports([
     { group: ["./*", "../*", "!./index.js"], message: "Tests import only a package's entry point." },
   ]),
+};
+
+const COUNT_WORK = "A test of speed counts work, as with stepsOf. Only browser tests read a clock.";
+
+const testsCountWork: OxlintOverride = {
+  files: ["tests/**"],
+  rules: {
+    "eslint/no-restricted-globals": ["error", { name: "performance", message: COUNT_WORK }],
+    "eslint/no-restricted-properties": ["error", ...["cpuUsage", "hrtime"].map((property) => ({ object: "process", property, message: COUNT_WORK }))],
+  },
 };
 
 export default defineConfig({
@@ -64,11 +74,14 @@ export default defineConfig({
     boundary("conformance", [onlyThesePackages(["protocol", "storage"]), noUiFramework]),
     boundary("shell", [onlyThesePackages(["protocol", "host"]), noUiFramework]),
     boundary("prose", [onlyThesePackages(["protocol"]), noUiFramework]),
-    boundary("deck", [onlyThesePackages(["protocol", "prose"]), noUiFramework]),
+    boundary("things", [onlyThesePackages(["protocol"]), noUiFramework]),
+    boundary("board", [onlyThesePackages(["protocol", "things"]), noUiFramework]),
+    boundary("deck", [onlyThesePackages(["protocol", "prose", "things"]), noUiFramework]),
     boundary("doc", [onlyThesePackages(["protocol", "client", "prose"])]),
     boundary("slides", [onlyThesePackages(["protocol", "client", "prose", "deck"]), noUiFramework]),
     boundary("renderer", [onlyThesePackages(["protocol", "server", "renderer"]), noUiFramework]),
-    boundary("agentpages", [onlyThesePackages(["protocol", "storage", "server", "sqlite", "mcp", "doc", "prose", "deck", "slides", "shell", "renderer"])]),
+    boundary("agentpages", [onlyThesePackages(["protocol", "storage", "server", "sqlite", "mcp", "doc", "prose", "board", "deck", "slides", "shell", "renderer"])]),
     testsUsePublicApi,
+    testsCountWork,
   ],
 });

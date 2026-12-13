@@ -13,9 +13,6 @@ export const mountSlidesView: (element: Element, ports: ClientPorts) => Promise<
 // @public
 export const slidesType: (html: string) => Omit<TypesPublishParams, "opId" | "baseVersion">;
 
-// @public
-export const WORDS = "words";
-
 // (No @packageDocumentation comment for this package)
 
 ```

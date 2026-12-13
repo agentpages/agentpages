@@ -1,8 +1,6 @@
-import { type Entries, inRoot } from "../entries/entries.js";
-import { attributeFault, type PropertyFault, type PropertyWrite, styleFault, unknownFault } from "../properties/check.js";
+import { attributeFault, type DocumentLayout, type Entries, inRoot, type KindRule, type PropertyFault, type PropertyWrite, thingsIn, type Tree, treeOf, unknownFault } from "@agentpages/things";
 import { styledFault, styleIn } from "../properties/look.js";
-import { type KindRule, type DocumentLayout, thingsIn } from "../things/things.js";
-import { type Tree, treeOf } from "../things/tree.js";
+import { styleFault } from "../properties/style-fault.js";
 import { STYLE_CLASS, type Theme, THEMED_KINDS, type ThemeStyle, TOKEN, TOKEN_NAME } from "./theme.js";
 
 /** The roots of a theme. */

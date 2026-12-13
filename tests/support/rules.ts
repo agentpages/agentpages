@@ -8,6 +8,8 @@ export interface Rule {
   near: fc.Arbitrary<unknown>;
 }
 
+const countIn = (sentence: RegExp): number => Number(textIn(sentence).replaceAll(",", ""));
+
 /** What section 2.1 and the sections it points to state in numbers and words. */
 const STATED = {
   idLength: numberIn(/match `\^\[A-Za-z0-9_-\]\{1,(\d+)\}\$`/u),
@@ -20,6 +22,13 @@ const STATED = {
   nameTo: numberIn(/`mimeType` are \d+ to (\d+) characters/u),
   descriptionTo: numberIn(/`quote` are at most (\d+)\./u),
   bodyTo: numberIn(/`instructions` are at most (\d+)\./u),
+  coordinate: countIn(/a coordinate is from −[\d,]+ to ([\d,]+),/u),
+  boardSide: countIn(/and a side from 1 to ([\d,]+)\./u),
+  gap: countIn(/A `gap` is 0 to ([\d,]+) and/u),
+  columns: countIn(/`columns` 1 to ([\d,]+)\./u),
+  span: countIn(/A side of the box of a `region` is 1 to ([\d,]+),/u),
+  boardText: countIn(/`text` is at most ([\d,]+) characters/u),
+  steps: countIn(/`points` is 1 to ([\d,]+) steps/u),
   reservedFormat: textIn(/A key of `exports` is an id, as in section 2\.1, other than `(\w+)`/u),
 };
 
@@ -228,6 +237,21 @@ const measureRule: Rule = { base: "number", accepts: isMeasure, valid: fc.consta
 
 const isColor = (text: string): boolean => text.length === 7 && text.startsWith("#") && madeOf(HEX)(text.slice(1));
 
+const whole: Rule = { base: "number", accepts: Number.isInteger, valid: fc.integer(), near: numbers };
+
+const isWhole = (text: string): boolean => Number.isInteger(Number(text)) && String(Number(text)) === text;
+
+const isStep = (text: string): boolean => text.split(",").length === 2 && text.split(",").every(isWhole);
+
+/** Section 6.4: steps `dx,dy` with a space between. */
+const isStroke = (text: string): boolean => text.split(" ").length <= STATED.steps && text.split(" ").every(isStep);
+
+const steps: fc.Arbitrary<string> = fc.tuple(fc.integer({ min: -99, max: 99 }), fc.integer({ min: -99, max: 99 })).map((step) => step.join(","));
+
+const strokes: fc.Arbitrary<string> = fc.array(steps, { minLength: 1, maxLength: 4 }).map((all) => all.join(" "));
+
+const strokeOf = (count: number): string => Array.from({ length: count }, () => "1,0").join(" ");
+
 const isVersion = (text: string): boolean => {
   const parts = text.split(".");
   return parts.length === 2 && parts.every((part) => part.length > 0 && madeOf(DIGITS)(part));
@@ -260,6 +284,14 @@ export const RULES = {
   place: placeRule,
   measure: measureRule,
   color: stringRule({ accepts: isColor, valid: hex(6).map((digits) => `#${digits}`), extremes: ["#fff", "#FFFFFF", "ffffff0"] }),
+  coordinate: integerRule(-STATED.coordinate, STATED.coordinate),
+  boardSide: integerRule(1, STATED.boardSide),
+  columns: integerRule(1, STATED.columns),
+  gap: integerRule(0, STATED.gap),
+  span: integerRule(1, STATED.span),
+  whole,
+  boardText: sized(0, STATED.boardText),
+  points: stringRule({ accepts: isStroke, valid: strokes, extremes: [strokeOf(STATED.steps), strokeOf(STATED.steps + 1), "-0,1", "01,1", "1,1 "] }),
   limit: integerRule(STATED.limitFrom, STATED.limitTo),
 } satisfies Record<string, Rule>;
 

@@ -18,7 +18,7 @@ const reportsOn = async (deck: ViewedDeck, part = "s1"): Promise<PartReport[]> =
 
 const findingsOn = async (deck: ViewedDeck, part?: string): Promise<LayoutFinding[]> => (await reportsOn(deck, part)).flatMap(({ findings }) => findings);
 
-test.each(caseDecks)("[DECK-32] [DECK-33] [DECK-34] [DECK-35] [DECK-36] [DECK-37] $about", async ({ cases }) => {
+test.each(caseDecks)("[DECK-82] [DECK-83] [DECK-84] [DECK-85] [DECK-86] [DECK-87] $about", async ({ cases }) => {
   const deck = await checked(deckOf(cases));
   const found = await inTurn(cases.map((_, at) => `s${at + 1}`), (part) => findingsOn(deck, part));
 

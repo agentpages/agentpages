@@ -8,6 +8,9 @@ importers:
 
   .:
     devDependencies:
+      '@agentpages/board':
+        specifier: workspace:*
+        version: link:packages/board
       '@agentpages/client':
         specifier: workspace:*
         version: link:packages/client
@@ -50,6 +53,9 @@ importers:
       '@agentpages/storage':
         specifier: workspace:*
         version: link:packages/storage
+      '@agentpages/things':
+        specifier: workspace:*
+        version: link:packages/things
       '@arethetypeswrong/cli':
         specifier: ^0.18.5
         version: 0.18.5
@@ -143,6 +149,9 @@ importers:
 
   packages/agentpages:
     dependencies:
+      '@agentpages/board':
+        specifier: workspace:^
+        version: link:../board
       '@agentpages/deck':
         specifier: workspace:^
         version: link:../deck
@@ -187,6 +196,18 @@ importers:
         specifier: ^22.20.7
         version: 22.20.7
 
+  packages/board:
+    dependencies:
+      '@agentpages/protocol':
+        specifier: workspace:^
+        version: link:../protocol
+      '@agentpages/things':
+        specifier: workspace:^
+        version: link:../things
+      yjs:
+        specifier: ^13.6.33
+        version: 13.6.33
+
   packages/client:
     dependencies:
       '@agentpages/protocol':
@@ -217,9 +238,9 @@ importers:
       '@agentpages/protocol':
         specifier: workspace:^
         version: link:../protocol
-      '@noble/hashes':
-        specifier: ^2.5.0
-        version: 2.5.0
+      '@agentpages/things':
+        specifier: workspace:^
+        version: link:../things
       colord:
         specifier: ^2.14.1
         version: 2.14.1
@@ -229,9 +250,6 @@ importers:
       htmlparser2:
         specifier: ^12.0.0
         version: 12.0.0
-      valibot:
-        specifier: ^1.5.0
-        version: 1.5.0(typescript@7.0.2)
       yjs:
         specifier: ^13.6.33
         version: 13.6.33
@@ -423,6 +441,21 @@ importers:
         version: 22.20.7
 
   packages/storage: {}
+
+  packages/things:
+    dependencies:
+      '@agentpages/protocol':
+        specifier: workspace:^
+        version: link:../protocol
+      '@noble/hashes':
+        specifier: ^2.5.0
+        version: 2.5.0
+      valibot:
+        specifier: ^1.5.0
+        version: 1.5.0(typescript@7.0.2)
+      yjs:
+        specifier: ^13.6.33
+        version: 13.6.33
 
 packages:
 

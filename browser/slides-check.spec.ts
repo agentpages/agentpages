@@ -8,7 +8,7 @@ import { test } from "./support/test.ts";
 const MANY = 2 * 60_000;
 
 for (const { about, cases } of caseDecks) {
-  test(`[DECK-32] [DECK-33] [DECK-34] [DECK-35] [DECK-36] [DECK-37] in renders of slides ${about}`, async ({ command }) => {
+  test(`[DECK-82] [DECK-83] [DECK-84] [DECK-85] [DECK-86] [DECK-87] in renders of slides ${about}`, async ({ command }) => {
     test.setTimeout(MANY);
     const { pageId } = await publishDeck(command, { html: deckOf(cases) });
     const { render } = await photographerOn(command);
@@ -30,7 +30,7 @@ test("[RENDER-28] a render says of each finding which element it is, where it is
 const DRAWING = `<section><svg viewBox="0 0 100 100" style="position:absolute;left:100px;top:100px;width:400px;height:400px">
   <text x="5" y="30" font-size="10">Large</text><text x="5" y="60" font-size="5">Small</text></svg></section>`;
 
-test("[DECK-36] words in a drawing are as large as the drawing shows them", async ({ command }) => {
+test("[DECK-86] words in a drawing are as large as the drawing shows them", async ({ command }) => {
   const { pageId } = await publishDeck(command, { html: DRAWING });
   const { result } = await (await photographerOn(command)).render(pageId, { part: "s1" });
 

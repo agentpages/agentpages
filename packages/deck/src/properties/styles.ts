@@ -1,4 +1,4 @@
-import { oneOf, type Rule } from "./rule.js";
+import { oneOf, type Rule } from "@agentpages/things";
 import * as values from "./values.js";
 
 type Side = "top" | "right" | "bottom" | "left";

@@ -1,6 +1,6 @@
+import { faultMessage } from "@agentpages/things";
 import { elementFault } from "../../elements/elements.js";
 import type { ElementAttributes } from "../../properties/attributes.js";
-import { faultMessage } from "../../properties/check.js";
 import { partsOf } from "../css/nodes.js";
 import { cut } from "../faults/faults.js";
 import { orUnfit, Unfit } from "../faults/unfit.js";
