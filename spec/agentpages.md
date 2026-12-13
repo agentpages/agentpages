@@ -707,7 +707,7 @@ These rules bind a view. An agent's tool descriptions tell it to repeat a failed
 - A view sends its commits one at a time, in the order the page made them. `[REL-18]`
 - A commit that exhausts its attempts stays first in line. The view tries it again at the next `syncIntervalMs`. `[REL-19]`
 - When a commit returns an error that is not retryable, the view reports that commit and every commit behind it to the page as failed, and removes them. None is dropped silently and none is sent. `[REL-20]`
-- A view tells the page whether it has unsent commits. They do not survive a reload. `[REL-21]`
+- A view tells the page whether it has unsent commits, and whether one of them got no answer: from an attempt that timed out or returned `Unavailable`, until a commit is answered otherwise. An editor then says that it is offline and that what was typed is kept and not saved. Unsent commits do not survive a reload. `[REL-21]`
 - A commit the view may no longer send (section 7.1) is reported as one whose error is not retryable is: as failed, with every commit behind it. `[REL-34]`
 
 ### 7.6 Overload and liveness

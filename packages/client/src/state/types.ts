@@ -60,8 +60,8 @@ export interface State {
   list(params: StateListParams): Promise<CallResult<StateListResult>>;
   /** Queues a commit behind earlier ones (REL-18). The client chooses the `opId`. */
   commit(commit: { scope: Scope; ops: Op[] }): Promise<CallResult<Commit>>;
-  /** Calls `listen` now and on every change with the number of unsent commits (REL-21). */
-  watchUnsent(listen: (unsent: number) => void): Cancel;
+  /** Calls `listen` now and on every change with the number of unsent commits, and whether none of them went without an answer (REL-21). */
+  watchUnsent(listen: (unsent: number, answered: boolean) => void): Cancel;
   /** Lists `collections`, then follows their commits until cancelled. */
   follow(following: Following, to: Follower): Cancel;
   /** A live document, whether or not it exists yet. */

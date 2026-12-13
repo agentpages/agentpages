@@ -17,17 +17,23 @@ interface Run {
   gate: ActGate;
   listeners: Set<Listen>;
   status: DocStatus;
+  /** Whether the follower is current. */
+  following: boolean;
+  /** Whether no save goes without an answer. */
+  answered: boolean;
   /** The oldest update of the last save that did not fit the document, until one fits. */
   misfit: Uint8Array | undefined;
   /** Whether the listeners are about to be told. */
   telling: boolean;
   stop: Cancel;
+  unwatch: Cancel;
 }
 
 const bodyOf = ({ doc }: Run): Y.Text | null => doc?.getText(TEXT) ?? null;
 
 const tell = (run: Run): void => {
   run.status.saved = run.outbox.unsent().length === 0;
+  run.status.current = run.following && run.answered;
   run.listeners.forEach((listen) => {
     listen(bodyOf(run), { ...run.status });
   });
@@ -78,7 +84,7 @@ const follow = (run: Run): void => {
       });
     },
     current: (current) => {
-      run.status.current = current;
+      run.following = current;
       tell(run);
     },
   });
@@ -119,10 +125,17 @@ const begin = ({ state, timers, access }: DocPorts): Run => {
     gate: createGate(),
     listeners: new Set(),
     status: { saved: true, current: false, readOnly: access === "read" },
+    following: false,
+    answered: true,
     misfit: undefined,
     telling: false,
     stop: () => {},
+    unwatch: () => {},
   };
+  run.unwatch = state.watchUnsent((_unsent, answered) => {
+    run.answered = answered;
+    tell(run);
+  });
   follow(run);
   return run;
 };
@@ -144,6 +157,7 @@ export const createDocSession = (ports: DocPorts): DocSession => {
     },
     close: () => {
       run.stop();
+      run.unwatch();
       run.outbox.close();
       run.listeners.clear();
     },

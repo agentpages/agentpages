@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { textAt } from "../support/body.ts";
-import { answered, box, editing, mounted, others, page, refused, reset, savedIn, told, type } from "../support/doc-editor.ts";
+import { answered, box, editing, mounted, others, page, refused, reset, savedIn, saving, told, type } from "../support/doc-editor.ts";
 
 test("[REL-21] a person is told that a page loads only when it takes long", () => {
   const editor = mounted();
@@ -26,6 +26,18 @@ test("[REL-21] a person is told that they are offline, and that a save takes lon
   const taking = editor.sent.length;
 
   expect([offline, taking, told(editor)]).toStrictEqual(["Offline, will save when reconnected", 1, ""]);
+});
+
+test("[REL-21] a person whose save got no answer is told that they are offline, until one gets through", async () => {
+  const editor = await saving();
+  editor.answering(false);
+  const unanswered = told(editor);
+  editor.follower().current(true);
+  const still = told(editor);
+  editor.answering(true);
+  await answered(editor);
+
+  expect([unanswered, still, told(editor)]).toStrictEqual(["Offline, will save when reconnected", "Offline, will save when reconnected", ""]);
 });
 
 test("[REL-21] a person who types without a break is not told that it is being saved", async () => {

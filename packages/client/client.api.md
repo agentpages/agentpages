@@ -150,7 +150,7 @@ export interface State {
         collection: string;
         id: string;
     }): LiveHandle;
-    watchUnsent(listen: (unsent: number) => void): Cancel;
+    watchUnsent(listen: (unsent: number, answered: boolean) => void): Cancel;
 }
 
 // (No @packageDocumentation comment for this package)
