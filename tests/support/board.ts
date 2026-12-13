@@ -1,10 +1,10 @@
-import { type Board, boxesOf, createBoardDocument, readBoard, readElement } from "@agentpages/board";
+import { type Board, boxesOf, createBoardDocument, readBoard } from "@agentpages/board";
 import { BOARD_KINDS, type BoardBox, type BoardKind, type BoardPoint } from "@agentpages/protocol";
-import { agentDoes, insertAt, type Open, opened, type Reads, readingOf, thing } from "./deck-live.ts";
+import { agentDoes, insertAt, type Open, type Reads, readingOf, thing } from "./deck-live.ts";
 import { kept } from "./prose-live.ts";
 import { spec } from "./spec.ts";
 
-const BOARDS: Reads<Board> = { ...createBoardDocument({ maxElements: 40 }), read: readBoard };
+export const BOARDS: Reads<Board> = { ...createBoardDocument({ maxElements: 40 }), read: readBoard };
 
 /** An element to insert, with its properties as they are stored, and what it holds. */
 export const element = (...[id, kind, { holds = [], ...set } = {}]: [id: string, kind: string, properties?: { holds?: object[]; [property: string]: unknown }]): object => thing(id, { kind, set, holds });
@@ -27,8 +27,6 @@ export const setOn = (board: Open<Board>, sets: Record<string, Record<string, un
 export const idsOn = (board: Open<Board>): string[] => [...readingOf(board).elements.keys()];
 
 export const boxOn = (board: Open<Board>, id: string): BoardBox | undefined => boxesOf(readingOf(board)).get(id);
-
-export const elementOn = (board: Open<Board>, id: string): unknown => readElement(opened(board), id);
 
 export const point = (x: number, y: number): BoardPoint => ({ x, y });
 
