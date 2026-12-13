@@ -5,6 +5,7 @@ import { ancestors, type BoardScene, includingMembers, outermost } from "../docu
 import { propertyFault } from "../elements/rules.js";
 import { boxAround } from "../geometry/box.js";
 import { arrange, type LayoutBox } from "./arrange.js";
+import { linesAt } from "./lines.js";
 import { destination } from "./spot.js";
 import { wrapped } from "./wrap.js";
 
@@ -54,7 +55,8 @@ export const placed = (scene: BoardScene, request: BoardPlacement): ThingOp[] =>
   const { ids, newLines, at = { free: true } } = request;
   const boxes = arranged(scene, request);
   const block = boxAround(boxes);
-  const omitted = new Set(ids.flatMap((id) => ancestors(scene, id).concat(includingMembers(scene, id))).concat(newLines ?? []));
+  const moved = new Set(ids.flatMap((id) => ancestors(scene, id).concat(includingMembers(scene, id))));
+  const omitted = new Set([...moved, ...linesAt(scene, moved).map(({ id }) => id)]);
   if (block === undefined) return [];
   const point = newLines === undefined && request.arrange?.as === "tidy" && "free" in at ? block : destination(scene, [at, block, omitted]);
   return boxes.flatMap((box) => shifted(scene, [box, point.x - block.x, point.y - block.y]));

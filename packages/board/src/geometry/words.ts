@@ -89,3 +89,12 @@ export const labelSize = (text: string): Size => {
   const rows = widths.reduce((sum, width) => sum + Math.max(1, Math.ceil(width / most)), 0);
   return [Math.min(most, Math.max(...widths)) + padding, Math.ceil(rows * font * 1.3)];
 };
+
+/** What is seen of a line on either side of its words: a piece of it, its head, and what it leaves free before an element. */
+const SEEN = 30;
+
+/** How far apart two elements stand, across and down, so that a line between them shows on both sides of its words. */
+export const lineRoom = (text: string): Size => {
+  const [width, height] = labelSize(text);
+  return text === "" ? [0, 0] : [width + 2 * SEEN, height + 2 * SEEN];
+};

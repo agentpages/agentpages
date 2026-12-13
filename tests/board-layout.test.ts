@@ -32,6 +32,14 @@ test.each(sides)("[BOARD-3] put a shape %s of a note, centred with a gap of 40",
   expect(text).toContain(`shape ${expected.join(",")} 160x80`);
 });
 
+test("[BOARD-3] the lines of what is placed are not in its way, wherever there is room or beside an element", () => {
+  const board = startBoard(sticky("a", [0, 0]), sticky("b", [260, 0]), sticky("c", [300, 900]), arrow("b", "c"));
+  editBoard(board, { op: "place", target: { element: "b" }, at: { beside: "a", side: "right" } });
+  expect(positions(board)).toStrictEqual([[0, 0], [240, 0], [300, 900]]);
+  editBoard(board, { op: "place", target: { elements: ["b", "c"] }, at: { free: true } });
+  expect(positions(board)).toStrictEqual([[0, 0], [280, 0], [340, 900]]);
+});
+
 test("[BOARD-3] beside passes obstacles in distance order, permits touching edges, and ignores off-axis boxes", () => {
   const board = startBoard(sticky("a", [0, 0]), sticky("b", [-360, 0]), sticky("c", [-120, 0]), sticky("d", [-500, 200]), sticky("e", [-760, 0]));
   const result = editBoard(board, { op: "insert", elements: [sticky("s")], at: { beside: "a", side: "left", gap: 0 } });
@@ -208,16 +216,38 @@ const labelBox = (text: string, { x, y, w, h }: BoardBox): BoardBox => {
   return { x: x + w / 2 - width / 2, y: y + h / 2 - height / 2, w: width, h: height };
 };
 
-test.each(LABELS.flatMap((text) => (["right", "down"] as const).map((direction) => ({ text, direction }))))("[BOARD-31] the words $text of a line have room between two boxes of a flow $direction, which hold long words", ({ text, direction }) => {
+const LAID = LABELS.flatMap((text) => (["right", "down"] as const).flatMap((direction) => [{ gap: 0 }, {}].map((gap) => ({ text, arrange: { as: "flow", direction, ...gap } as const }))));
+
+test.each(LAID)("[BOARD-31] the words $text of a line have room between two boxes that hold long words, in $arrange", ({ text, arrange }) => {
   const board = startBoard();
   const long = "Check the order against what is in stock and ask the warehouse about all that is missing".repeat(3);
-  editBoard(board, { op: "insert", elements: [{ kind: "shape", id: "a", text: long }, { kind: "shape", id: "b", text: long }, { ...arrow("a", "b"), id: "l", text }], arrange: { as: "flow", direction } });
+  editBoard(board, { op: "insert", elements: [{ kind: "shape", id: "a", text: long }, { kind: "shape", id: "b", text: long }, { ...arrow("a", "b"), id: "l", text }], arrange });
   const [a, b, line] = [boxThere(board, "a"), boxThere(board, "b"), boxThere(board, "l")];
   const label = labelBox(text, line);
-  const length = ({ right: "w", down: "h" } as const)[direction];
+  const length = ({ right: "w", down: "h" } as const)[arrange.direction];
 
   expect([a, b].every((box) => apart(box, label))).toBe(true);
-  expect(line[length]).toBeGreaterThanOrEqual(label[length] + 30);
+  expect(line[length]).toBeGreaterThanOrEqual(label[length] + 2 * 26);
+});
+
+/** A box with so much more on every side. */
+const grown = ({ x, y, w, h }: BoardBox, by: number): BoardBox => ({ x: x - by, y: y - by, w: w + 2 * by, h: h + 2 * by });
+
+const BETWEEN = [arrow("a", "inner"), arrow("inner", "a")].flatMap((line) => [{ line, put: "b", beside: "a" }, { line, put: "a", beside: "b" }]);
+
+test.each(BETWEEN.flatMap((one) => sides.map(([where]) => [one, where] as const)))("[BOARD-31] what is put beside an element leaves room for the words of a line: %j %s", ({ line, put, beside }, where) => {
+  const board = startBoard(sticky("a", [0, 0]), { kind: "group", id: "b", holds: [sticky("inner", [900, 900])] }, { ...line, id: "l", text: "look again" });
+  editBoard(board, { op: "place", target: { element: put }, at: { beside, side: where, gap: 10 } });
+  const label = labelBox("look again", boxThere(board, "l"));
+
+  expect([boxThere(board, "a"), boxThere(board, "inner")].every((box) => apart(grown(box, 30), label))).toBe(true);
+});
+
+test("[BOARD-31] a gap stays as it is given where no line with words is between, and where it is more than the words need", () => {
+  const board = startBoard(sticky("a", [0, 0]), sticky("b"), sticky("c"), arrow("a", "b"), { ...arrow("c", "b"), text: "other" }, { ...arrow("a", "c"), text: "yes" });
+  editBoard(board, { op: "place", target: { element: "c" }, at: { beside: "a", side: "below", gap: 300 } });
+  editBoard(board, { op: "place", target: { element: "b" }, at: { beside: "a", side: "right", gap: 10 } });
+  expect(positions(board)).toStrictEqual([[0, 0], [210, 0], [0, 500]]);
 });
 
 test("[BOARD-4] flow uses existing arrows between named targets and leaves their ends and unrelated elements alone", () => {

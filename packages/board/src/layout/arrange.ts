@@ -1,6 +1,6 @@
 import { type BoardArrange, type BoardBox, MOST_COORDINATE } from "@agentpages/protocol";
 import type { Board } from "../document/board.js";
-import { labelSize } from "../geometry/words.js";
+import { lineRoom } from "../geometry/words.js";
 import { type FlowLayer, layersOf } from "./flow.js";
 import { tidy } from "./tidy.js";
 
@@ -63,10 +63,10 @@ const transpose = (box: LayoutBox): void => {
 
 type Along = Extract<BoardArrange, { as: "flow" }>;
 
-/** The layers of a flow, with as much room between two as the words of the lines there need, unless the gap is given. */
+/** The layers of a flow, with the gap between two, or as much as the words of the lines there need. */
 const flowing = (boxes: LayoutBox[], [board, { direction, gap }]: [Board, Along]): FlowLayer[] => {
   const side = direction === "down" ? 1 : 0;
-  const spaceFor = (texts: string[]): number => gap ?? Math.max(SPACE, ...texts.map((text) => labelSize(text)[side] + GAP));
+  const spaceFor = (texts: string[]): number => Math.max(gap ?? SPACE, ...texts.map((text) => lineRoom(text)[side]));
   return layersOf(board, { boxes, spaceFor }).flatMap(splitLayer);
 };
 

@@ -80,29 +80,29 @@ test("[BOARD-27] [BOARD-31] [WHITEBOARD-10] an agent draws a diagram of 12 boxes
 
   expect(drawn.findings).toStrictEqual({ shown: [], more: 0 });
   expect(String(drawn.text).replaceAll(/(?<=@\S+ )\w{8}/gu, "hash")).toMatchInlineSnapshot(`
-    "@closed hash shape 2596,71 174x80 ellipse none "Order closed"
+    "@closed hash shape 2632,71 174x80 ellipse none "Order closed"
     @placed hash shape 0,71 174x80 ellipse none "Order placed"
     @stock hash shape 254,71 165x80 diamond none "In stock?"
-    @backorder hash shape 602,0 400x102 rect none "Tell the customer when it will be back and put the order on the waiting list"
-    @restock hash shape 1082,11 233x80 rect none "Order from supplier"
-    @charge hash shape 708,142 189x80 rect none "Charge the card"
-    @paid hash shape 1119,131 160x80 diamond none "Paid?"
-    @ask hash shape 1395,11 244x80 rect none "Ask for another card"
-    @pack hash shape 1437,131 160x80 rect none "Pack"
-    @label hash shape 1719,71 189x80 rect none "Print the label"
-    @ship hash shape 1988,71 160x80 rect none "Ship"
-    @notify hash shape 2228,71 288x80 rect none "Send the tracking number"
+    @backorder hash shape 622,0 400x102 rect none "Tell the customer when it will be back and put the order on the waiting list"
+    @restock hash shape 1102,11 233x80 rect none "Order from supplier"
+    @charge hash shape 728,142 189x80 rect none "Charge the card"
+    @paid hash shape 1139,131 160x80 diamond none "Paid?"
+    @ask hash shape 1431,11 244x80 rect none "Ask for another card"
+    @pack hash shape 1473,131 160x80 rect none "Pack"
+    @label hash shape 1755,71 189x80 rect none "Print the label"
+    @ship hash shape 2024,71 160x80 rect none "Ship"
+    @notify hash shape 2264,71 288x80 rect none "Send the tracking number"
     @placed-stock hash line 178,111 72x0 placed -> stock
-    @stock-charge hash line 403,121 301x46 stock -> charge "yes"
-    @stock-backorder hash line 406,77 192x25 stock -> backorder "no, or not enough"
-    @backorder-restock hash line 1006,51 72x0 backorder -> restock
-    @charge-paid hash line 901,173 218x6 charge -> paid
-    @paid-pack hash line 1283,171 150x0 paid -> pack "yes"
-    @paid-ask hash line 1248,92 159x60 paid -> ask "no"
-    @pack-label hash line 1601,131 114x23 pack -> label
-    @label-ship hash line 1912,111 72x0 label -> ship
-    @ship-notify hash line 2152,111 72x0 ship -> notify
-    @notify-closed hash line 2520,111 72x0 notify -> closed"
+    @stock-charge hash line 404,121 320x47 stock -> charge "yes"
+    @stock-backorder hash line 406,76 212x26 stock -> backorder "no, or not enough"
+    @backorder-restock hash line 1026,51 72x0 backorder -> restock
+    @charge-paid hash line 921,173 218x6 charge -> paid
+    @paid-pack hash line 1303,171 166x0 paid -> pack "yes"
+    @paid-ask hash line 1269,92 169x61 paid -> ask "no"
+    @pack-label hash line 1637,131 114x23 pack -> label
+    @label-ship hash line 1948,111 72x0 label -> ship
+    @ship-notify hash line 2188,111 72x0 ship -> notify
+    @notify-closed hash line 2556,111 72x0 notify -> closed"
   `);
 });
 
