@@ -69,7 +69,8 @@ const { assets, types } = readAssets(new URL(".", import.meta.resolve("agentpage
 | `GET /render/{pass}` | The document that frames a page for its picture | The browser of a render |
 | `GET /assets/…` | The code of the shell | A browser |
 | `POST /open`, `/host`, `/view` | What the shell asks of the Store, as an `Answer` | A browser on the main origin, or the one of a render |
-| `GET {pageId}.{host}/frame/{ticket}` | The view of a page, and nothing else | The iframe of the shell |
+| `GET {pageId}.{host}/frame#{ticket}` | A document that waits until the browser knows the size of the frame, then goes to the view | The iframe of the shell |
+| `GET {pageId}.{host}/frame/{ticket}` | The view of a page, and nothing else | That document |
 
 Any other host is refused with 403, in words that name the origin.
 
@@ -77,7 +78,7 @@ Any other host is refused with 403, in words that name the origin.
 
 - **Origins.** A page runs on an origin of its own, `{pageId}.{host}`. A POST for a viewer must come from the main origin. A view that a browser loads in a tab, by its `Sec-Fetch-Dest`, is refused: there it would have no sandbox.
 - **The session.** The server sets no cookie: a browser sends those to every port of `localhost`. The [shell](../shell/README.md) keeps the session in `localStorage`, which only the main origin reads, and sends it as `Authorization: Session <session>`. Without the header a viewer is anonymous, and a header that is wrong is refused with 401. Another token ends every session and leaves the ids of viewers as they are.
-- **The ticket.** `/open` answers the address of the view, which holds a ticket. The link and the viewer are sealed in it with AES-256-GCM, so the page learns neither. It lasts a minute, for one version of one page, and access is checked again when it is used.
+- **The ticket.** `/open` answers the address of the frame, which ends in a ticket for the view. The link and the viewer are sealed in it with AES-256-GCM, so the page learns neither. It lasts a minute, for one version of one page, and access is checked again when it is used.
 - **The pass.** A render proves with a pass that it may read one page, for a minute, as a viewer nobody knows. It is sealed as a ticket is, with a key of its own: a page can read its ticket, and a ticket is never a pass. It is in the address of the document around the page, which the page cannot read, and goes with each request as `Authorization: Render <pass>`.
 - **The policy.** A view gets the content security policy MCP Apps builds from its `csp`. A source that is not a plain scheme, host and port is left out, and so is one that covers the deployment.
 - **Who is who.** An `Authenticator` says which person a request is from. `tokenAuthenticator` knows one person, as an agent by the token and as a viewer by the session, which is made from the token. So they read and write in a browser what their agent published.
@@ -92,7 +93,7 @@ Any other host is refused with 403, in words that name the origin.
 | `auth` | The `Authenticator`, the token and the secrets |
 | `http` | Routes, refusals and the checks of a browser's POST |
 | `main` | What the main origin serves |
-| `frame` | What the origin of a page serves: the ticket and the policy |
+| `frame` | What the origin of a page serves: the document that opens the view, the ticket and the policy |
 | `render` | The pass, and the document around a page for its picture |
 | `open` | Opening a page for a viewer |
 | `types` | Publishing the types of the server |
