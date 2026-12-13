@@ -13,7 +13,7 @@ interface Finding {
   message: string;
 }
 
-const suppression = /(oxlint|eslint)-(disable|enable)|@ts-(ignore|expect-error|nocheck)/u;
+const suppression = /(oxlint|eslint)-(disable|enable)|@ts-(ignore|expect-error|nocheck)|Stryker (disable|restore)/u;
 
 const isSuppression = (comment: Comment): boolean => suppression.test(comment.value);
 
