@@ -41,13 +41,13 @@ test("[DECK-52] [DECK-53] makes ten slides from the starters in one op", async (
   const html = await inTurn(order, async (id) => without(await slideOf(deck, id)));
 
   expect(order).toHaveLength(10);
-  expect(notices).toStrictEqual([saying(/^Left out, for nothing was sent for them: subtitle of \w+; subtitle of \w+; subtitle of \w+\.$/u)]);
+  expect(notices).toStrictEqual([saying(/^Slides from these layouts use .*: paper #\w+; ink #\w+; accent #\w+; muted #\w+; head [^;]+; body [^;]+\. To give/u), saying(/^Left out, for nothing was sent for them: subtitle of \w+; subtitle of \w+; subtitle of \w+\.$/u)]);
   expect(html[0]).toContain(">Harbour &amp; Sons</h1>");
   expect(html[1]).not.toContain("What it is about");
   expect(html[2]).toContain("<b>Ana</b>");
-  expect(html[6]).toMatch(/<img class="body" src="file:quay" alt="The quay at dawn" style="[^"]*object-fit:cover[^"]*">/u);
+  expect(html[6]).toMatch(/<img src="file:quay" alt="The quay at dawn" style="[^"]*object-fit:cover[^"]*">/u);
   expect(html[7]).toContain("<aside><p>Pause here.</p></aside>");
-  expect(html[8]).toMatch(/<chart class="body" style="[^"]*flex:1/u);
+  expect(html[8]).toMatch(/<chart class="body" style="width:100%; height:100%/u);
   await expect(themeOf(deck)).resolves.toContain(".number");
 });
 
@@ -59,7 +59,7 @@ test("[DECK-53] a slide from a layout has ids of its own, and stays when the lay
   await deck.edit(layouts({ quote: '<section><h1 id="quote">x</h1></section>' }));
   await deck.edit(layouts({ quote: null }));
 
-  expect(new Set(ids.flat())).toHaveProperty("size", 4);
+  expect(new Set(ids.flat())).toHaveProperty("size", 6);
   expect(ids.flat()).not.toContain("quote");
   await expect(slideOf(deck, "q1")).resolves.toBe(before);
 });
@@ -71,8 +71,57 @@ test("[DECK-52] a starter takes the styles of the deck where it has them", async
   await deck.edit({ op: "set", target: THEME, attrs: { styles: { title: { "font-size": "80px" } } } });
 
   expect(before).toContain("font-size:120px");
-  expect(without(await slideOf(deck, "t"))).toContain('<h1 class="title">Next year</h1>');
-  await expect(themeOf(deck)).resolves.not.toContain("112px");
+  expect(without(await slideOf(deck, "t"))).toContain('<h1 class="title" style="color:var(--paper)">Next year</h1>');
+  await expect(themeOf(deck)).resolves.not.toContain("128px");
+});
+
+const OWN = { colors: { paper: "#101820", ink: "#f2ede1", accent: "#f0a63c", muted: "#93a1ab" }, fonts: { head: "Georgia, serif", body: "Arial, sans-serif" } };
+
+test("[DECK-52] the starters take the colors and the fonts of the theme, and say nothing of them", async () => {
+  const deck = await newDeck();
+  const { notices } = await deck.edit({ op: "set", target: THEME, attrs: OWN }, fills({ layout: "big-number", id: "n", words: { number: "9", label: "days" } }));
+  const theme = await themeOf(deck);
+
+  expect(notices).toStrictEqual([]);
+  expect(theme).toMatch(/:root\{--accent:#f0a63c; [^}]*--ink:#f2ede1; --muted:#93a1ab; --paper:#101820; --body:Arial, sans-serif; --head:Georgia, serif\}/u);
+  expect(theme).toMatch(/section\{background:var\(--paper\); color:var\(--ink\); font-family:var\(--body\)/u);
+  expect(theme).toMatch(/\.number\{color:var\(--accent\); font-family:var\(--head\)/u);
+});
+
+test("[DECK-52] what all slides of a deck have takes the place of a color or a font that it has not named", async () => {
+  const deck = await newDeck();
+  const slide = { background: "#101820", color: "#f2ede1", "font-family": "Georgia, serif" };
+  const { notices } = await deck.edit({ op: "set", target: THEME, attrs: { kinds: { slide } } }, fills({ layout: "section", id: "n", words: { title: "Costs" } }));
+
+  expect(notices).toContainEqual(saying(/did not have: accent #\w+; muted #\w+\. To give/u));
+  expect(without(await slideOf(deck, "n"))).toContain('<h2 class="title" style="color:#101820">Costs</h2>');
+  await expect(themeOf(deck)).resolves.toMatch(/section\{background:#101820; color:#f2ede1; font-family:Georgia, serif;/u);
+});
+
+test("[DECK-5] [DECK-52] a starter leaves the slides of a deck as they are, and its words are seen on its ground", async () => {
+  const deck = await newDeck(PILOT);
+  await deck.edit(fills({ layout: "title", id: "t", words: { title: "Next year" } }));
+  const slide = without(await slideOf(deck, "t"));
+
+  await expect(themeOf(deck)).resolves.not.toMatch(/^section\{/mu);
+  expect(slide).toMatch(/<section [^>]*background:var\(--ink\)/u);
+  expect(slide).toContain('<h1 class="title" style="color:var(--paper)">Next year</h1>');
+});
+
+test("[DECK-53] a box that holds only what got nothing is left out, and one with something stays", async () => {
+  const deck = await newDeck();
+  await deck.edit(fills({ layout: "numbers", id: "n", words: { title: "Shops", first: "212", "first-is": "new", second: "31" } }));
+  const slide = without(await slideOf(deck, "n"));
+
+  expect(slide.match(/class="figure"/gu)).toHaveLength(2);
+  expect(slide.match(/<div style="[^"]*display:grid/gu)).toHaveLength(2);
+});
+
+test("[DECK-53] a layout that got no words is still a slide, with its ground", async () => {
+  const deck = await newDeck();
+  await deck.edit(fills({ layout: "closing", id: "n" }));
+
+  await expect(slideOf(deck, "n")).resolves.toContain("background:var(--accent)");
 });
 
 test("[DECK-51] [DECK-52] keeps a layout of the deck with its styles, and shows it", async () => {
@@ -169,6 +218,6 @@ test("[DECK-52] an editor offers the same starters, which name only styles that 
   const starters = layoutsOf({ layouts: {} });
   const named = Object.values(starters).flatMap((html) => [...html.matchAll(/class="([^"]+)"/gu)].map(([, name = ""]) => name));
 
-  expect(Object.keys(starters)).toStrictEqual(["title", "section", "title-body", "two-columns", "picture-caption", "quote", "big-number", "closing"]);
+  expect(Object.keys(starters)).toStrictEqual(["title", "section", "title-body", "two-columns", "wide", "numbers", "big-number", "picture-caption", "quote", "closing"]);
   expect(new Set(named)).toStrictEqual(new Set(STARTER_STYLES.keys()));
 });

@@ -38,6 +38,45 @@ export const slotsIn = (html: string): Slot[] => {
   return slots;
 };
 
+/** Some letters of a text. */
+export interface Stretch {
+  start: number;
+  end: number;
+}
+
+interface Open extends Stretch {
+  isLeft: boolean;
+  /** Whether something in it stays, and whether something went. */
+  stays: boolean;
+  went: boolean;
+}
+
+/** Where the elements with some ids are in HTML, each with the boxes around it that hold nothing without them. */
+export const emptiedBy = (html: string, left: ReadonlySet<string>): Stretch[] => {
+  const open: Open[] = [{ start: 0, end: 0, isLeft: false, stays: true, went: false }];
+  const gone: Stretch[] = [];
+  const parser: Parser = new Parser(
+    {
+      onopentag: (tag, { id = "" }) => {
+        open.push({ start: parser.startIndex, end: 0, isLeft: left.has(id), stays: tag === "section", went: false });
+      },
+      ontext: (text) => {
+        for (const one of open.slice(-1)) one.stays ||= text.trim() !== "";
+      },
+      onclosetag: () => {
+        const [around, one] = open.splice(-2);
+        if (around === undefined || one === undefined) return;
+        const isGone = one.isLeft || (one.went && !one.stays);
+        if (isGone) gone.push({ start: one.start, end: parser.endIndex + 1 });
+        open.push({ ...around, stays: around.stays || !isGone, went: around.went || isGone });
+      },
+    },
+    { recognizeSelfClosing: true },
+  );
+  parser.end(html);
+  return gone.filter((one) => !gone.some((other) => other !== one && other.start <= one.start && other.end >= one.end));
+};
+
 /** A tag with its attributes. */
 export interface LoneTag {
   tag: string;
