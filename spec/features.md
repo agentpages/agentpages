@@ -257,6 +257,8 @@ What `agentpages` does for the person who runs it.
 | CMD-12 | Bring the document editor | Has the type of prose documents ready for an agent | Built |
 | CMD-13 | Survive bad connections | Goes on when a request is broken or its sender goes away | Built |
 | CMD-14 | Lock a picture's address | Frames a page for its picture at an address that works for a minute, for that page alone | Built |
+| CMD-15 | Serve behind a proxy | Is reached at the origin it is told, over TLS, and says what to change when a request is for another | Built |
+| CMD-16 | Take the parts of a host | Uses the login, the limits and the browser code that whoever hosts it brings | Built |
 
 ## Taking pictures
 

@@ -4,9 +4,11 @@ import { htmlResponse, htmlDocument } from "../http/html.js";
 import { browserPost } from "../http/post.js";
 import { refusal } from "../http/refusal.js";
 import type { Authenticator } from "./authenticator.js";
-import { checked, derived, same, type Secrets } from "./secrets.js";
+import { derived, same, strong, type TokenUser } from "./secrets.js";
 
 const PATH = "/signin";
+
+const MAX_BODY_BYTES = 4096;
 
 interface Proof {
   scheme: string;
@@ -23,12 +25,11 @@ const signInPage = (): Promise<Response> => Promise.resolve(htmlResponse(htmlDoc
 
 /**
  * One user, who has one token. An agent sends it as a bearer token. A browser exchanges it at `/signin` for a session,
- * which another token ends. It throws when the token or the key is shorter than 32 characters.
+ * which another token ends. It throws when the token is shorter than 32 characters.
  */
-export const tokenAuthenticator = (secrets: Secrets): Authenticator => {
-  const { subject, name, token, key } = checked(secrets);
-  const session = derived(key, `session ${token}`).toString("base64url");
-  const signIn = browserPost(v.object({ token: v.string() }), (body) => (same(body.token, token) ? Response.json({ session }) : refusal(401)));
+export const tokenAuthenticator = ({ subject, name, token }: TokenUser): Authenticator => {
+  const session = derived(strong("token", token), "session").toString("base64url");
+  const signIn = browserPost({ schema: v.object({ token: v.string() }), maxBytes: MAX_BODY_BYTES }, (body) => (same(body.token, token) ? Response.json({ session }) : refusal(401)));
   const answers = new Map([
     [`GET ${PATH}`, signInPage],
     [`POST ${PATH}`, signIn],

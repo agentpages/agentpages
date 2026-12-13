@@ -21,6 +21,7 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./assets/*": "./dist/assets/*",
     "./package.json": "./package.json"
   },
   "files": [

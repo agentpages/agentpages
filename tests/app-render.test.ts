@@ -1,7 +1,7 @@
 import { type App } from "agentpages";
 import { createDecipheriv, createHmac } from "node:crypto";
 import { expect, test } from "vitest";
-import { agentOf, ALICE, answerOf, called, get, opened, ORIGIN, POLICY, post, published, signIn, started } from "./support/app.ts";
+import { agentOf, answerOf, called, get, KEY, opened, ORIGIN, POLICY, post, published, signIn, started } from "./support/app.ts";
 import { isObject } from "./support/json.ts";
 import { PICTURE } from "./support/renderer.ts";
 import { fakeProcess, type FakeProcess } from "./support/render-process.ts";
@@ -140,7 +140,7 @@ test("[SEC-3] a pass is no ticket, no session and no token", async () => {
 /** What a pass holds, as anyone with the key of the server can read it. */
 const unsealed = (pass: string): unknown => {
   const bytes = Buffer.from(pass.slice(37), "base64url");
-  const key = createHmac("sha256", ALICE.key).update("pass").digest();
+  const key = createHmac("sha256", KEY).update("pass").digest();
   const opener = createDecipheriv("aes-256-gcm", key, bytes.subarray(0, 12)).setAAD(Buffer.from(PAGE)).setAuthTag(bytes.subarray(12, 28));
   return JSON.parse(Buffer.concat([opener.update(bytes.subarray(28)), opener.final()]).toString());
 };

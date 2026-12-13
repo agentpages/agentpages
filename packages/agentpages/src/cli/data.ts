@@ -2,9 +2,8 @@ import { openSqliteStorage, type SqliteStorage } from "@agentpages/sqlite";
 import type { Clock } from "@agentpages/storage";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import type { Secrets } from "../auth/secrets.js";
 import { attempt } from "./attempt.js";
-import { secretsAt } from "./secrets.js";
+import { type Secrets, secretsAt } from "./secrets.js";
 
 export interface Data {
   secrets: Secrets;

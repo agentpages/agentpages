@@ -1,6 +1,6 @@
 import { createDecipheriv, createHmac } from "node:crypto";
 import { expect, test } from "vitest";
-import { ALICE, answerOf, BOB, called, DOWN, get, opened, opening, ORIGIN, POLICY, post, published, shown, signIn, started } from "./support/app.ts";
+import { ALICE, answerOf, BOB, called, DOWN, get, KEY, opened, opening, ORIGIN, POLICY, post, published, shown, signIn, started } from "./support/app.ts";
 import { declaring, HTML, op, PAGE, START, uuid } from "./support/store.ts";
 
 const FRAME = `http://${PAGE}.localhost:4747`;
@@ -68,7 +68,7 @@ test("[CMD-10] a ticket that was changed opens nothing", async () => {
 
 test("[CMD-10] a ticket of a server with another key opens nothing", async () => {
   const { server, src } = await shown();
-  const other = await started({ storage: server.options.storage, secrets: { ...ALICE, key: ALICE.key.toUpperCase() } });
+  const other = await started({ storage: server.options.storage, key: KEY.toUpperCase() });
 
   expect((await get(other.app, [src])).status).toBe(404);
 });
@@ -126,7 +126,7 @@ test("[SEC-3] the authority of a frame is its ticket's, whatever proof it is sen
 test("[SEC-3] a ticket is a bearer address, which opens the page as the viewer it was made for", async () => {
   const alice = await started();
   const url = await published(alice);
-  const bob = await started({ storage: alice.options.storage, secrets: BOB });
+  const bob = await started({ storage: alice.options.storage, user: BOB });
   const { src } = await opened(alice.app, { url, authorization: await signIn(alice) });
 
   expect((await get(bob.app, [src])).status).toBe(200);
@@ -162,7 +162,7 @@ const textOf = async (response: Response): Promise<string> => JSON.stringify([..
 /** What a ticket says to whoever knows the key of the server: AES-256-GCM after its iv and its tag. */
 const unsealed = (src: string): unknown => {
   const bytes = Buffer.from(src.slice(`${FRAME}/frame/`.length), "base64url");
-  const cipher = createDecipheriv("aes-256-gcm", createHmac("sha256", ALICE.key).update("ticket").digest(), bytes.subarray(0, 12));
+  const cipher = createDecipheriv("aes-256-gcm", createHmac("sha256", KEY).update("ticket").digest(), bytes.subarray(0, 12));
   cipher.setAAD(Buffer.from(PAGE)).setAuthTag(bytes.subarray(12, 28));
   return JSON.parse(Buffer.concat([cipher.update(bytes.subarray(28)), cipher.final()]).toString());
 };
@@ -189,7 +189,7 @@ test("[SEC-3] nothing a frame is given has the token, the session, the key, the 
     await textOf(await get(server.app, [`${src}x`, authorization])),
     await textOf(await post(server.app, { path: "/open", body: { url, requestId: "r" }, headers: { origin: FRAME, authorization } })),
   ].join("\n");
-  const secrets = [ALICE.token, ALICE.key, authorization.replace("Session ", ""), "alice", "Alice", String(url.split("/").at(-1))];
+  const secrets = [ALICE.token, KEY, authorization.replace("Session ", ""), "alice", "Alice", String(url.split("/").at(-1))];
 
   expect(secrets.filter((secret) => told.includes(secret))).toStrictEqual([]);
   expect(told).toContain(HTML.replaceAll('"', String.raw`"`));

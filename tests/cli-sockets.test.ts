@@ -1,6 +1,7 @@
 import { once } from "node:events";
 import { Agent } from "node:http";
 import { expect, test, vi } from "vitest";
+import { wrongHost } from "./support/app.ts";
 import { newPlace } from "./support/cli.ts";
 import { ask, socketTo, until } from "./support/sockets.ts";
 import { besides } from "./support/sqlite.ts";
@@ -14,7 +15,7 @@ test.each([
   const { port } = await start();
   const options = { port, path: path.replace("localhost", `localhost:${port}`), headers: { host: `${host}:${port}` } };
 
-  await expect(ask(options)).resolves.toStrictEqual({ status: 403, text: "" });
+  await expect(ask(options)).resolves.toStrictEqual({ status: 403, text: wrongHost(`http://localhost:${port}`, `http://${host}:${port}`) });
 });
 
 test("[CMD-13] a request whose host is none ends its connection", async () => {

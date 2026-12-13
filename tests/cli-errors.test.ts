@@ -49,23 +49,31 @@ test.each([
   expect(line.indexOf("\n")).toBe(line.length - 1);
 });
 
-const helpOn = (port: string, data: string): string => `Serves the pages that agents publish, on this computer.
+test("[CMD-2] an --origin that pages cannot be under ends it", async () => {
+  const result = await ended({ folder: newFolder(), args: ["--origin", "http://pages.example"] });
 
-Usage: agentpages [--port <number>] [--data <directory>]
+  expect(result).toStrictEqual(said("--origin cannot be used: origin must be https:// and a host name, with nothing after it but a port, such as https://pages.example, not 'http://pages.example'. Only localhost may be http://."));
+});
 
-  --port  The port to listen on: ${port}
-  --data  The directory of the pages and the secrets: ${data}
-  --help  Show this
+const helpOn = ({ port, origin, data }: Record<"port" | "origin" | "data", string>): string => `Serves the pages that agents publish, on this computer.
+
+Usage: agentpages [--port <number>] [--origin <url>] [--data <directory>]
+
+  --port    The port to listen on: ${port}
+  --origin  Where browsers and agents reach it, when a proxy with TLS is in front: ${origin}
+  --data    The directory of the pages and the secrets: ${data}
+  --help    Show this
 `;
 
 test.each([
-  [[], "4747", join(homedir(), ".agentpages")],
-  [["--port", "1", "--data", "here"], "1", resolve("here")],
-  [["--port", "65535"], "65535", join(homedir(), ".agentpages")],
-])("[CMD-2] --help after %j shows the flags and starts nothing", async (args, ...[port, data]) => {
+  [[], { port: "4747", origin: "http://localhost:4747", data: join(homedir(), ".agentpages") }],
+  [["--port", "1", "--data", "here"], { port: "1", origin: "http://localhost:1", data: resolve("here") }],
+  [["--port", "80"], { port: "80", origin: "http://localhost", data: join(homedir(), ".agentpages") }],
+  [["--port", "65535", "--origin", "https://pages.example"], { port: "65535", origin: "https://pages.example", data: join(homedir(), ".agentpages") }],
+])("[CMD-2] --help after %j shows the flags and starts nothing", async (args, flags) => {
   const result = await ended({ folder: newFolder(), args: [...args, "--help"] });
 
-  expect(result).toStrictEqual({ code: 0, said: "", output: helpOn(port, data) });
+  expect(result).toStrictEqual({ code: 0, said: "", output: helpOn(flags) });
   expect(existsSync(resolve("here"))).toBe(false);
 });
 
@@ -78,6 +86,7 @@ test.each([
   ["what is not JSON", '{"token":"secret"'],
   ["what is not an object", "[]"],
   ["a short token", JSON.stringify({ ...GOOD, token: "secret" })],
+  ["a short key", JSON.stringify({ ...GOOD, key: "secret" })],
   ...Object.keys(GOOD).map((name): [string, string] => [`no ${name}`, JSON.stringify({ ...GOOD, [name]: undefined })]),
 ])("[CMD-3] a secrets.json of %s ends it, and stays as it is", async (_, text) => {
   const folder = newFolder();

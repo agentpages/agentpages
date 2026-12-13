@@ -1,37 +1,37 @@
 import { createHmac } from "node:crypto";
 import { type App, open, tokenAuthenticator } from "agentpages";
 import { expect, test } from "vitest";
-import { ALICE, answerOf, BOB, get, opened, opening, ORIGIN, post, published, type Server, sessionOf, signIn, started, type Viewing } from "./support/app.ts";
+import { ALICE, answerOf, BOB, get, KEY, opened, opening, ORIGIN, post, published, type Server, sessionOf, signIn, started, type Viewing } from "./support/app.ts";
 import { COMMIT, committing, errorOf, op, PAGE, put, uuid, viewerId } from "./support/store.ts";
 
 /** The server of alice, and one of bob over the same Store. */
 const both = async (): Promise<{ alice: Server; bob: Server }> => {
   const alice = await started();
-  return { alice, bob: await started({ storage: alice.options.storage, secrets: BOB }) };
+  return { alice, bob: await started({ storage: alice.options.storage, user: BOB }) };
 };
 
 const derived = (key: string, purpose: string): string => createHmac("sha256", key).update(purpose).digest("base64url");
 
-test("[SEC-3] signing in answers a session that neither the token nor the key tells, and no cookie", async () => {
+test("[SEC-3] signing in answers a session that is neither the token nor the key, and no cookie", async () => {
   const { app } = await started();
   const response = await post(app, { path: "/signin", body: { token: ALICE.token } });
-  const session = derived(ALICE.key, `session ${ALICE.token}`);
+  const session = derived(ALICE.token, "session");
 
   expect(response.status).toBe(200);
   expect(response.headers.has("set-cookie")).toBe(false);
   await expect(response.json()).resolves.toStrictEqual({ session });
-  expect([ALICE.token, ALICE.key]).not.toContain(session);
+  expect([ALICE.token, KEY]).not.toContain(session);
 });
 
 const OTHER = "another-secret-that-nobody-can-guess";
 
-test("[SEC-3] a session depends on the token and on the key", async () => {
-  const servers = [await started(), await started(), await started({ secrets: { ...ALICE, token: OTHER } }), await started({ secrets: { ...ALICE, key: OTHER } })];
+test("[SEC-3] a session depends on the token", async () => {
+  const servers = [await started(), await started(), await started({ user: { ...ALICE, token: OTHER } })];
   const sessions = await Promise.all(servers.map(sessionOf));
 
   expect(sessions[0]).toMatch(/^[A-Za-z0-9_-]{43}$/u);
   expect(sessions[1]).toBe(sessions[0]);
-  expect(new Set(sessions).size).toBe(3);
+  expect(new Set(sessions).size).toBe(2);
 });
 
 const identified = (app: App, { url, authorization = "" }: Viewing): Promise<Response> =>
@@ -40,8 +40,8 @@ const identified = (app: App, { url, authorization = "" }: Viewing): Promise<Res
 test("[IDENT-3] a new token ends every session, and leaves the id of a viewer as it was", async () => {
   const server = await started();
   const url = await published(server);
-  const [old, renewed] = [await signIn(server), await started({ storage: server.options.storage, secrets: { ...ALICE, token: OTHER } })];
-  const viewer = { id: viewerId({ subject: "user:alice", pageId: PAGE, key: derived(ALICE.key, "actor") }), name: "Alice" };
+  const [old, renewed] = [await signIn(server), await started({ storage: server.options.storage, user: { ...ALICE, token: OTHER } })];
+  const viewer = { id: viewerId({ subject: "user:alice", pageId: PAGE, key: derived(KEY, "actor") }), name: "Alice" };
   const before = await identified(server.app, { url, authorization: old });
   const stale = await identified(renewed.app, { url, authorization: old });
   const after = await identified(renewed.app, { url, authorization: await signIn(renewed) });
@@ -118,14 +118,14 @@ test("[SEC-3] a cookie proves nothing, and no response sets one", async () => {
   await expect(Promise.all(all.slice(0, 2).map(answerOf))).resolves.toMatchObject([{ failure: { error: "Forbidden" } }, { result: { visitor: "anonymous" } }]);
 });
 
-test.each([["token"], ["key"]])("[CMD-8] a %s short enough to guess is refused", async (name) => {
+test("[CMD-8] a token or a key short enough to guess is refused", async () => {
   const { options } = await started();
-  const short = { ...ALICE, [name]: "x".repeat(31) };
-  const enough = { ...ALICE, [name]: "x".repeat(32) };
+  const [short, enough] = ["x".repeat(31), "x".repeat(32)];
 
-  expect(() => tokenAuthenticator(short)).toThrow("token and key must be at least 32 characters.");
-  await expect(open({ ...options, secrets: short })).rejects.toThrow(RangeError);
-  expect(tokenAuthenticator(enough)).toBeTypeOf("object");
+  expect(() => tokenAuthenticator({ ...ALICE, token: short })).toThrow(new RangeError("token must be at least 32 characters."));
+  await expect(open({ ...options, key: short })).rejects.toThrow(new RangeError("key must be at least 32 characters."));
+  expect(tokenAuthenticator({ ...ALICE, token: enough })).toBeTypeOf("object");
+  await expect(open({ ...options, key: enough })).resolves.toBeTypeOf("object");
 });
 
 test("[CMD-8] a token authenticator knows one person, as an agent and as a viewer", async () => {

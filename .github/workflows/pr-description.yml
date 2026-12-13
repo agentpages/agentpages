@@ -1,0 +1,17 @@
+name: Pull request description
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  pr-description:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Description is within 250 words
+        env:
+          BODY: ${{ github.event.pull_request.body }}
+        run: test "$(printf '%s' "$BODY" | wc -w)" -le 250
