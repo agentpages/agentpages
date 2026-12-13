@@ -16,7 +16,9 @@ const headingOf = (deck: ViewedDeck, box?: string): HTMLElement => {
   return heading;
 };
 
-const saying = (deck: ViewedDeck, text: string): Parameters<ViewedDeck["commit"]>[0] => wordsOf("s1", { contents: new Map([[headingOf(deck).dataset.element ?? "", { words: [{ text }] }]]) });
+const headingId = (deck: ViewedDeck): string => headingOf(deck).dataset.element ?? "";
+
+const saying = (deck: ViewedDeck, text: string): Parameters<ViewedDeck["commit"]>[0] => wordsOf(headingId(deck), { words: [{ text }] });
 
 test("[DECK-28] a commit over two slides and the theme shows as one change", async () => {
   const deck = await viewDeck({ html: FOUR });
@@ -133,9 +135,9 @@ test("[DECK-28] a change of what the view has is merged, and no document is read
   expect(reads()).toBe(before);
 });
 
-test("[DECK-28] a slide whose words are deleted holds none", async () => {
+test("[DECK-28] an element whose words are deleted holds none", async () => {
   const deck = await viewDeck({ html: FOUR });
-  await deck.commit({ op: "delete", collection: "words", id: "s1" });
+  await deck.commit({ op: "delete", collection: "words", id: headingId(deck) });
   await deck.pass();
 
   expect(drawnIn(deck)).toBe("<h1></h1>");
@@ -170,14 +172,14 @@ test.each([initialized(STATELESS), {}])("[DECK-29] a view of a host without stat
 });
 
 /** The slide of a heading whose words someone wrote as they liked. */
-const holding = async (content: object): Promise<string> => {
+const holding = async (content: Record<string, unknown>): Promise<string> => {
   const deck = await viewDeck({ html: "<section><h1>One</h1></section>" });
-  await deck.commit({ op: "put", collection: "words", id: "s1", data: { contents: { [headingOf(deck).dataset.element ?? ""]: content }, notes: [] } });
+  await deck.commit({ op: "put", collection: "words", id: headingId(deck), data: content });
   await deck.pass();
   return drawnIn(deck);
 };
 
-const HARMLESS: Record<string, [content: object, drawn: string]> = {
+const HARMLESS: Record<string, [content: Record<string, unknown>, drawn: string]> = {
   "a link that runs": [{ words: [{ text: "x", href: "javascript:alert(1)" }] }, "<h1></h1>"],
   "a look that no element may have": [{ words: [{ text: "x", look: { position: "fixed", color: "#ff0000", background: "url(https://a.test/)" } }] }, '<h1><span style="color: rgb(255, 0, 0);">x</span></h1>'],
   "what only a chart may hold": [{ csv: "a,b" }, "<h1></h1>"],
@@ -191,7 +193,7 @@ test.each(Object.entries(HARMLESS))("[DECK-26] %s has no effect", async (_title,
 const drawing = async (svg: string): Promise<string> => {
   const deck = await viewDeck({ html: '<section><svg viewBox="0 0 1 1"><path d="M0 0"></path></svg></section>' });
   const id = sectionIn(deck).querySelector("svg")?.dataset.element ?? "";
-  await deck.commit(wordsOf("s1", { contents: new Map([[id, { svg }]]) }));
+  await deck.commit(wordsOf(id, { svg }));
   await deck.pass();
   return drawnIn(deck);
 };

@@ -159,6 +159,12 @@ export { faultMessage }
 export { freeId }
 
 // @public
+export interface HeldWords extends Notes {
+    // (undocumented)
+    contents: ReadonlyMap<string, ElementContent>;
+}
+
+// @public
 export const holdsElements: (kind: ElementKind) => boolean;
 
 // @public
@@ -213,6 +219,12 @@ export interface HtmlSource {
     // (undocumented)
     theme: Theme;
 }
+
+// @public
+export const idsEver: (input: {
+    deck: Y.Doc;
+    slides: ReadonlyMap<string, Y.Doc>;
+}) => Set<string>;
 
 // @public (undocumented)
 export const INHERITED: readonly InheritedName[];
@@ -278,6 +290,12 @@ export const lookOfElement: (theme: Theme, element: SlideElement) => Style;
 export const lookOfSlide: (theme: Theme, slide: Slide) => Style;
 
 export { NewThing }
+
+// @public
+export interface Notes {
+    // (undocumented)
+    notes: SlideWords[][];
+}
 
 // @public
 export interface OutlineSection {
@@ -411,6 +429,9 @@ export interface SlideWords {
 }
 
 // @public
+export type StoredWords = ElementContent | Notes;
+
+// @public
 export type Style = { [N in StyleName]?: string; };
 
 // @public
@@ -511,6 +532,12 @@ export const undoSlide: (yjs: Y.Doc) => Undo;
 
 // @public
 export const WORDS = "words";
+
+// @public
+export const wordsOn: (stored: ReadonlyMap<string, StoredWords>, input: {
+    id: string;
+    elements: readonly SlideElement[];
+}) => HeldWords;
 
 // @public
 export const writeElements: (elements: readonly SlideElement[], source: HtmlSource) => string;

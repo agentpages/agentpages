@@ -1,6 +1,5 @@
-import { type ElementContent, isStyleName, type SlideWords, type Style, styleFault } from "@agentpages/deck";
+import { isStyleName, type StoredWords, type Style, styleFault } from "@agentpages/deck";
 import { LINK_PATTERN } from "@agentpages/prose";
-import { ID_PATTERN } from "@agentpages/protocol";
 import * as v from "valibot";
 
 const fitting = (look: Record<string, string>): Style =>
@@ -31,21 +30,12 @@ const ItemSchema = v.strictObject({ depth: v.pipe(v.number(), v.integer(), v.min
 
 const CellSchema = v.strictObject({ header: v.boolean(), colspan: Span, rowspan: Span, classes: v.array(v.string()), style: LookSchema, words: LineSchema });
 
-const ContentSchema = v.union([
+/** A document of `WORDS`. */
+export const StoredWordsSchema: v.GenericSchema<unknown, StoredWords> = v.union([
   v.strictObject({ words: LineSchema }),
   v.strictObject({ items: v.array(ItemSchema) }),
   v.strictObject({ rows: v.array(v.array(CellSchema)) }),
   v.strictObject({ csv: v.string() }),
   v.strictObject({ svg: v.string() }),
+  v.strictObject({ notes: v.array(LineSchema) }),
 ]);
-
-/** What the elements of one slide hold, by their ids, and the paragraphs of its notes. */
-export interface WordsDocument {
-  contents: Record<string, ElementContent>;
-  notes: SlideWords[][];
-}
-
-export const SlideWordsSchema: v.GenericSchema<unknown, WordsDocument> = v.strictObject({
-  contents: v.record(v.pipe(v.string(), v.regex(ID_PATTERN)), ContentSchema),
-  notes: v.array(LineSchema),
-});

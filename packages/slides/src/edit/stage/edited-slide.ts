@@ -10,6 +10,8 @@ import { type WalkStep, walked } from "./walk.js";
 
 export interface EditedSlidePorts extends MarkedStage {
   random: () => number;
+  /** Makes ids that nothing in the deck has or had. */
+  newIds: () => () => string;
   /** Saves a step that was done to what is selected, and shows the slide after it. */
   save: (step: SlideStep & { slide: string; was: readonly string[] }) => void;
   say: (words: string) => void;
@@ -22,6 +24,7 @@ const isSame = (one: SceneSource | undefined, other: SceneSource): boolean => on
 /** The slide on the stage while a person changes it: what is selected, and what is being done to that. */
 export class EditedSlide {
   readonly random: () => number;
+  readonly newIds: () => () => string;
   readonly #ports: EditedSlidePorts;
   readonly #selection = new Selection();
   #scene: SlideScene | undefined;
@@ -31,6 +34,7 @@ export class EditedSlide {
   constructor(ports: EditedSlidePorts) {
     this.#ports = ports;
     this.random = ports.random;
+    this.newIds = ports.newIds;
   }
 
   get scene(): SlideScene | undefined {
@@ -77,7 +81,7 @@ export class EditedSlide {
   run(command: SelectionCommand): void {
     const scene = this.#scene;
     if (scene === undefined || !this.can(command)) return;
-    this.take(COMMANDS[command].step({ scene, ids: this.selected, random: this.random }), COMMANDS[command].done);
+    this.take(COMMANDS[command].step({ scene, ids: this.selected, newId: this.newIds() }), COMMANDS[command].done);
   }
 
   /** Saves a step and says what it did. */

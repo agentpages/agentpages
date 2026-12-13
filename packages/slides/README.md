@@ -10,7 +10,7 @@ import { slidesType } from "@agentpages/slides";
 const { typeId, title, description, instructions, collections, exports, content } = slidesType(html);
 ```
 
-`slidesType(html)` is the input of `types_publish` without its `opId` and `baseVersion`. Section 6.3 of the spec says what its collections hold. `words` is there until the model of a slide has what its elements hold; only [words](src/words/words.ts) knows of it.
+`slidesType(html)` is the input of `types_publish` without its `opId` and `baseVersion`. Section 6.3 of the spec says what its collections hold. `words` has a document for each element that holds something; only [words](src/words) knows of it.
 
 ## The view
 

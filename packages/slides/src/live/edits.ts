@@ -1,9 +1,9 @@
 import type { State } from "@agentpages/client";
-import { createDeckDocument, createSlideDocument, type LiveThings, type ThingOp, type Undo, undoDeck, undoSlide } from "@agentpages/deck";
+import { createDeckDocument, createSlideDocument, type LiveThings, type StoredWords, type ThingOp, type Undo, undoDeck, undoSlide } from "@agentpages/deck";
 import { refusalOf, type StepFault } from "@agentpages/parts";
 import { DECK, MAIN, type Op, SLIDES, toBase64 } from "@agentpages/protocol";
 import * as Y from "yjs";
-import { type NewWords, wordsOp } from "../words/words.js";
+import { wordsOp } from "../words/words.js";
 import { Copy, type DeckPart } from "./copy.js";
 import { DeckHistory, type StepPlace } from "./history.js";
 
@@ -13,8 +13,8 @@ export interface DeckStep {
   deck?: readonly ThingOp[];
   /** What is done to what is on slides. */
   slides?: ReadonlyMap<string, readonly ThingOp[]>;
-  /** What the elements hold that the step makes, by the slide that they are on. */
-  words?: ReadonlyMap<string, NewWords>;
+  /** What the elements and the slides hold that the step makes, by their ids. */
+  words?: ReadonlyMap<string, StoredWords>;
   /** What an undo goes back to. */
   place: StepPlace;
 }
@@ -62,7 +62,8 @@ export class Edits {
     const parts: [EditedPart, readonly ThingOp[]][] = [[{ collection: DECK, id: MAIN }, deck], ...[...slides].map(([id, ops]): [EditedPart, readonly ThingOp[]] => [{ collection: SLIDES, id }, ops])];
     for (const [part, ops] of parts) if (ops.length > 0) this.#edit(part, ops);
     this.history.add(place);
-    this.#save([...words].map(([id, added]) => wordsOp(id, this.copy.words.add(id, added))));
+    for (const [id, held] of words) this.copy.hold(id, held);
+    this.#save([...words].map(([id, held]) => wordsOp(id, held)));
   }
 
   /** Takes back or does again the last step. Returns where it was, or undefined when there is none. */

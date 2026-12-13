@@ -3,7 +3,6 @@ import type { Timers } from "@agentpages/protocol";
 import type { PlacedSlide } from "../../place/order.js";
 import { nameOf } from "../../view/name.js";
 import type { Screen, ScreenNow } from "../../view/screen.js";
-import { createIds } from "../step/copies.js";
 import { addStep, copyStep, removeStep, reorderStep, skipStep, type SlideStepOf } from "./slide-steps.js";
 import { linesOf, placeBeyond, type StripPlace, targetAt } from "./strip-places.js";
 import { followDrags } from "./strip-drag.js";
@@ -20,7 +19,8 @@ const SLIDE_TOOLS: readonly ToolButton<SlideTool>[] = [
 export interface StripEditorPorts {
   screen: Screen;
   timers: Timers;
-  random: () => number;
+  /** Makes ids that nothing in the deck has or had. */
+  newIds: () => () => string;
   /** Saves a step that was done at a slide. */
   save: (step: SlideStepOf, at: PlacedSlide | undefined) => void;
 }
@@ -98,13 +98,14 @@ export class StripEditor {
   }
 
   #add(at: PlacedSlide | undefined): void {
-    const id = this.#newId();
+    const id = this.#ports.newIds()();
     this.#save({ step: addStep(id, { after: at, like: at && this.#now?.deck.slide(at.id) }), done: "Slide added", to: id });
   }
 
   #copy(of: PlacedSlide): void {
-    const [id, now] = [this.#newId(), this.#now?.deck.slide(of.id)];
-    if (now !== undefined) this.#save({ step: copyStep(id, { of, now }), done: "Slide duplicated", to: id });
+    const [newId, now] = [this.#ports.newIds(), this.#now?.deck.slide(of.id)];
+    const id = newId();
+    if (now !== undefined) this.#save({ step: copyStep(id, { of, now, newId }), done: "Slide duplicated", to: id });
   }
 
   /** Moves the slide that the person is at one step up or down. */
@@ -127,9 +128,5 @@ export class StripEditor {
     screen.goTo(to);
     if (wasOnSlide) element.querySelector<HTMLElement>('[aria-current="true"]')?.focus();
     screen.say(`${done}. ${this.#current()}`);
-  }
-
-  #newId(): string {
-    return createIds(this.#lines.map(({ id }) => id), this.#ports.random)();
   }
 }

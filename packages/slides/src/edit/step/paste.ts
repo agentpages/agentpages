@@ -6,7 +6,7 @@ import { pinnedOnSlide } from "../act/leave.js";
 import { lengthOf, px } from "../scene/length.js";
 import { inOrder } from "../scene/reach.js";
 import type { SlideScene } from "../scene/scene.js";
-import { APART, type Clip, contentsOf, copied, createIds, idsOf, withLook } from "./copies.js";
+import { APART, type Clip, contentsOf, copied, idsOf, withLook } from "./copies.js";
 import type { SlideStep } from "./step.js";
 
 /** Elements as they are put on the clipboard: each pinned where it shows, with the look that it has there. */
@@ -34,8 +34,8 @@ const clearOf = (scene: SlideScene, things: readonly NewThing[]): readonly NewTh
 };
 
 /** Puts what was copied over all that is on the slide. */
-export const pasteStep = (scene: SlideScene, { clip, random }: { clip: Clip; random: () => number }): SlideStep => {
-  const { things, contents } = copied(clip, createIds(scene.ids, random));
+export const pasteStep = (scene: SlideScene, { clip, newId }: { clip: Clip; newId: () => string }): SlideStep => {
+  const { things, contents } = copied(clip, newId);
   const placed = clearOf(scene, things);
   return { ops: [{ op: "insert", root: ELEMENTS, things: [...placed], at: { side: "end" } }], contents, selects: idsOf(placed) };
 };

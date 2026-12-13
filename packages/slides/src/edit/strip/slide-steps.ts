@@ -1,8 +1,9 @@
-import { type NewThing, propertiesOf, type Slide, thingOf, type ThingOp, type ThingTarget } from "@agentpages/deck";
+import { type NewThing, propertiesOf, type Slide, type StoredWords, thingOf, type ThingOp, type ThingTarget } from "@agentpages/deck";
 import type { DeckStep } from "../../live/edits.js";
 import type { PlacedSlide } from "../../place/order.js";
 import type { SlideNow } from "../../view/shown.js";
 import { ELEMENTS } from "../act/act.js";
+import { copied } from "../step/copies.js";
 
 const OUTLINE = "outline";
 
@@ -14,7 +15,7 @@ const lookOps = (slide: Slide): ThingOp[] => {
   return Object.keys(set).length === 0 ? [] : [{ op: "set", root: "slide", set }];
 };
 
-const elementsOps = ({ elements }: Slide): ThingOp[] => (elements.length === 0 ? [] : [{ op: "insert", root: ELEMENTS, things: elements.map(thingOf), at: { side: "end" } }]);
+const elementsOps = (things: readonly NewThing[]): ThingOp[] => (things.length === 0 ? [] : [{ op: "insert", root: ELEMENTS, things: [...things], at: { side: "end" } }]);
 
 const insertOp = (thing: NewThing, after: PlacedSlide | undefined): ThingOp => ({
   op: "insert",
@@ -29,12 +30,15 @@ export const addStep = (id: string, { after, like }: { after: PlacedSlide | unde
   slides: new Map([[id, like === undefined ? [] : lookOps(like.slide)]]),
 });
 
-/** Adds a slide that is the same as another, after it. Its elements keep their ids, which are those of its own. */
-export const copyStep = (id: string, { of, now: { slide, contents, notes } }: { of: PlacedSlide; now: SlideNow }): SlideStepOf => ({
-  deck: [insertOp({ id, kind: "slide", set: of.isSkipped ? { skipped: true } : {} }, of)],
-  slides: new Map([[id, [...lookOps(slide), ...elementsOps(slide)]]]),
-  words: new Map([[id, { contents, notes }]]),
-});
+/** Adds a slide that is the same as another, after it. */
+export const copyStep = (id: string, { of, now: { slide, contents, notes }, newId }: { of: PlacedSlide; now: SlideNow; newId: () => string }): SlideStepOf => {
+  const copy = copied({ things: slide.elements.map(thingOf), contents }, newId);
+  return {
+    deck: [insertOp({ id, kind: "slide", set: of.isSkipped ? { skipped: true } : {} }, of)],
+    slides: new Map([[id, [...lookOps(slide), ...elementsOps(copy.things)]]]),
+    words: new Map<string, StoredWords>([...copy.contents, ...(notes.length === 0 ? [] : [[id, { notes }] satisfies [string, StoredWords]])]),
+  };
+};
 
 export const removeStep = ({ id }: PlacedSlide): SlideStepOf => ({ deck: [{ op: "delete", root: OUTLINE, ids: [id], force: true }] });
 

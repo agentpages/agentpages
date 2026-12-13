@@ -20,7 +20,7 @@ const FAILING = ["agentpages/state/get", "agentpages/state/commits"];
 const ACTS: ((deck: ViewedDeck, random: Random) => unknown)[] = [
   (deck, random) => deck.edit({ op: "set", root: "kinds", set: { "h1/color": colour(random) } }),
   (deck, random) => deck.commit(slideEdit(one(random, IDS), { ops: [{ op: "set", root: "slide", set: { background: colour(random) } }] })),
-  (deck, random) => deck.commit(wordsOf(one(random, IDS), { contents: new Map([["n1", { words: [{ text: colour(random) }] }]]) }), slideEdit(one(random, IDS), { ops: [{ op: "set", root: "slide", set: { color: colour(random) } }] })),
+  (deck, random) => deck.commit(wordsOf(one(random, ["n1", "n2", "n3"]), { words: [{ text: colour(random) }] }), slideEdit(one(random, IDS), { ops: [{ op: "set", root: "slide", set: { color: colour(random) } }] })),
   (deck, random) => deck.edit({ op: "move", root: "outline", ids: [one(random, IDS.slice(0, 2))], at: { side: random() < 0.5 ? "start" : "end" } }),
   (deck, random) => deck.edit({ op: "set", root: "outline", id: one(random, IDS.slice(0, 2)), set: { skipped: random() < 0.5 ? true : null } }),
   (deck, random) => deck.edit({ op: "insert", root: "outline", things: [{ kind: "section", set: { title: colour(random) } }], at: { side: "after", of: "s1" } }),

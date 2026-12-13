@@ -1,9 +1,10 @@
+import { TOOL_SCHEMAS } from "@agentpages/protocol";
 import { expect, test } from "vitest";
 import { agentOf, called, type Server, started } from "./support/app.ts";
 import { commitIn, doing, noticesIn, opening, sent } from "./support/deck-person.ts";
-import { elementOf, idsOn, newDeck, orderIn, PILOT, slideOf, slides, themeOf } from "./support/deck-tools.ts";
+import { type AgentDeck, elementOf, idsOn, newDeck, orderIn, PILOT, slideOf, slides, themeOf } from "./support/deck-tools.ts";
 import { DECK_PORTS } from "./support/stored-deck.ts";
-import { ADVERTISED, ALICE, inTurn, op, PAGE, uuid, world } from "./support/store.ts";
+import { ADVERTISED, ALICE, inTurn, op, PAGE, resultOf, uuid, world } from "./support/store.ts";
 
 test("[DECK-31] [DECK-32] [DECK-33] [DECK-34] [DECK-35] writes a deck in one call, whose ids are those that were sent, and reads it back", async () => {
   const deck = await newDeck();
@@ -104,6 +105,30 @@ test("[DECK-34] [DECK-40] reorders slides in one op, in the order they are named
   expect(text).toBe("@order s3 s2 s1");
   await deck.edit({ op: "move", target: { slide: "s3" }, to: { deck: true }, side: "end" });
   await expect(orderIn(deck)).resolves.toStrictEqual(["s2", "s1", "s3"]);
+});
+
+/** The elements whose words each commit after one wrote. */
+const heldWritten = async ({ server }: AgentDeck, since: number): Promise<string[][]> => {
+  const result = await called(server, ["state_commits", { pageId: PAGE, scope: "page", since }]);
+  const { commits } = resultOf(TOOL_SCHEMAS.state_commits.result, { kind: "result", result });
+  return commits.map(({ changes }) => changes.filter(({ collection }) => collection === "words").map(({ id }) => id));
+};
+
+test("[DECK-100] [DECK-101] an agent writes only what it changes of what elements hold, and nothing of that for a move or a delete", async () => {
+  const deck = await newDeck(PILOT);
+  await deck.edit({ op: "insert", at: { element: "c" }, side: "after", content: { html: '<p id="n1">new</p><div id="n2"><p id="n3">in</p></div>' } });
+  await deck.edit({ op: "replace", target: { slide: "s2" }, force: true, content: { html: '<section><h1 id="c">Six weeks</h1><p id="d">Three teams</p></section>' } });
+  await deck.edit({ op: "move", target: { element: "d" }, to: { slide: "s3" }, side: "end" }, { op: "delete", target: { element: "a" }, force: true });
+
+  await expect(heldWritten(deck, 1)).resolves.toStrictEqual([["n1", "n3"], ["d"], []]);
+  await expect(elementOf(deck, "d")).resolves.toContain("Three teams");
+});
+
+test("[DECK-40] what changed since a commit names the element whose words are others, and no other", async () => {
+  const deck = await newDeck(PILOT);
+  await called(deck.server, ["state_commit", { pageId: PAGE, scope: "page", opId: op(50), ops: [{ op: "put", collection: "words", id: "d", data: { words: [{ text: "Three teams" }] } }] }]);
+
+  await expect(deck.read({ kind: "since", seq: 1 })).resolves.toMatch(/^@s2 [0-9a-f]{8} .*\n@d [0-9a-f]{8} p "Three teams"$/u);
 });
 
 test("[DECK-34] regroups elements, and paints one over another", async () => {

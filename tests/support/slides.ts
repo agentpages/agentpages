@@ -1,14 +1,12 @@
-import { createDeckDocument, createSlideDocument, type ElementContent, type HtmlSlide, type NewThing, propertiesOf, type Style, type Theme, thingOf, type ThingOp, WORDS } from "@agentpages/deck";
+import { createDeckDocument, createSlideDocument, type HtmlSlide, type NewThing, propertiesOf, type StoredWords, type Style, type Theme, thingOf, type ThingOp, WORDS } from "@agentpages/deck";
 import { DECK, MAIN, type Op, SLIDES } from "@agentpages/protocol";
 import * as Y from "yjs";
-import { accepted, idsIn, NO_THEME } from "./deck-html.ts";
+import { accepted, NO_THEME } from "./deck-html.ts";
 import { type CopyEdit, editOf, merge } from "./live-ops.ts";
 
 const SLIDE_DOCUMENT = createSlideDocument({ maxElements: 1000 });
 
 const DECK_DOCUMENT = createDeckDocument({ maxSlides: 100, maxStyles: 200 });
-
-type Contents = ReadonlyMap<string, ElementContent>;
 
 /** An op that edits a slide, of which `yjs` is a copy. */
 export const slideEdit = (id: string, { yjs = new Y.Doc(), ops }: Pick<CopyEdit, "ops"> & Partial<CopyEdit>): Op => merge(SLIDES, { id, update: editOf(SLIDE_DOCUMENT, { yjs, ops }) });
@@ -21,13 +19,8 @@ const slideOps = (slide: HtmlSlide["slide"]): ThingOp[] => [
   { op: "insert", root: "elements", things: slide.elements.map(thingOf), at: { side: "end" } },
 ];
 
-/** What the elements of a slide hold, as its document in `WORDS`. */
-export const wordsOf = (id: string, { contents, notes = [] }: { contents: Contents; notes?: HtmlSlide["notes"] }): Op => ({
-  op: "put",
-  collection: WORDS,
-  id,
-  data: { contents: Object.fromEntries(contents), notes },
-});
+/** An op that writes what an element holds, or the notes of a slide. */
+export const wordsOf = (id: string, words: StoredWords): Op => ({ op: "put", collection: WORDS, id, data: { ...words } });
 
 const named = (kind: string, look: Style): [string, string][] => Object.entries<string>(look).map(([name, value]) => [`${kind}/${name}`, value]);
 
@@ -52,12 +45,9 @@ export const deckOps = (html: string, { set = {}, outline }: DeckSaid = {}): Op[
   const { slides, contents, added } = accepted(html);
   const written = slides.map(({ slide, notes }, at) => ({ slide, notes, id: `s${String(at + 1)}` }));
   const things = outline ?? written.map(({ id }) => ({ id, kind: "slide" }));
-  const held = (slide: HtmlSlide["slide"]): Contents => {
-    const ids = new Set(idsIn(slide.elements));
-    return new Map([...contents].filter(([id]) => ids.has(id)));
-  };
   return [
     deckEdit({ ops: [{ op: "set", root: "deck", set }, ...themeOps({ ...NO_THEME, ...added }), { op: "insert", root: "outline", things, at: { side: "end" } }] }),
-    ...written.flatMap(({ id, slide, notes }) => [slideEdit(id, { ops: slideOps(slide) }), wordsOf(id, { contents: held(slide), notes })]),
+    ...written.flatMap(({ id, slide, notes }) => [slideEdit(id, { ops: slideOps(slide) }), wordsOf(id, { notes })]),
+    ...[...contents].map(([id, content]) => wordsOf(id, content)),
   ];
 };

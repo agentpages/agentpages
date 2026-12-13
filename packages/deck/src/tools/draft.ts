@@ -1,11 +1,11 @@
 import { DECK, type DeckWrite, type HeldDeck, type LiveDocument, MAIN, SLIDES } from "@agentpages/protocol";
-import { chance, freeId, heldIn, type LiveThings, type ThingOp, thingsIn } from "@agentpages/things";
+import { chance, freeId, heldIn, type LiveThings, type ThingOp } from "@agentpages/things";
 import * as Y from "yjs";
 import { type DeckReading, readDeck } from "../deck/deck.js";
-import { OUTLINE } from "../deck/outline.js";
 import { ELEMENTS } from "../slide/slide.js";
+import { idsEver } from "./ids.js";
 import { listedIn, openSlide, type OpenSlide, type Snapshot } from "./snapshot.js";
-import { type HeldWords, storedWords, wordsIn, NO_WORDS, WORDS } from "./words.js";
+import { type HeldWords, storedIn, type StoredWords, WORDS, wordsToStore } from "./words.js";
 import { worked } from "./refused.js";
 
 /** What edits the documents of a deck. */
@@ -15,9 +15,6 @@ export interface DeckDocuments {
 }
 
 const entriesOf = (yjs: Y.Doc, root: string): Map<string, unknown> => new Map(yjs.getMap(root).entries());
-
-/** The ids that things of a root have or had. */
-const idsEver = (yjs: Y.Doc, root: string): string[] => [...thingsIn(entriesOf(yjs, root)).keys()];
 
 const yjsOf = ({ parts }: LiveDocument): Y.Doc => heldIn(parts);
 
@@ -33,7 +30,8 @@ export class Draft {
   readonly #open = new Map<string, OpenSlide>();
   readonly #random: () => number;
   readonly #made = new Map<string, ThingOp[]>();
-  readonly #written = new Map<string, HeldWords>();
+  readonly #words: Map<string, StoredWords>;
+  readonly #written = new Map<string, StoredWords>();
   #reading: DeckReading;
 
   constructor(documents: DeckDocuments, held: HeldDeck) {
@@ -43,8 +41,9 @@ export class Draft {
     this.#slides = new Map([...held.slides].map(([id, document]) => [id, yjsOf(document)]));
     this.#reading = readDeck(this.#deck);
     this.#random = chance(this.#deck, held.deck);
-    this.taken = new Set([...idsEver(this.#deck, OUTLINE), ...idsEver(this.#deck, "styles"), ...this.#slides.keys(), ...[...this.#slides.values()].flatMap((yjs) => idsEver(yjs, ELEMENTS))]);
-    for (const { id } of listedIn(this.#reading)) this.#open.set(id, openSlide(this.#yjsOf(id), wordsIn(held.words.get(id))));
+    this.#words = storedIn(held.words);
+    this.taken = idsEver({ deck: this.#deck, slides: this.#slides });
+    for (const { id } of listedIn(this.#reading)) this.#open.set(id, this.#read(id));
   }
 
   /** The deck as the ops so far leave it. */
@@ -61,7 +60,7 @@ export class Draft {
 
   /** A slide as the ops so far leave it. One that nobody wrote yet is blank. */
   slide(id: string): OpenSlide {
-    return this.#open.get(id) ?? openSlide(this.#yjsOf(id), NO_WORDS);
+    return this.#open.get(id) ?? this.#read(id);
   }
 
   /** Whether an element with this id is or was on a slide. */
@@ -78,11 +77,10 @@ export class Draft {
 
   /** Changes a slide, and what its elements hold when `words` says so. */
   change(id: string, { ops = [], words }: { ops?: ThingOp[]; words?: HeldWords }): void {
-    const yjs = this.#yjsOf(id);
-    worked(this.#documents.slide.edit(yjs, { ops, random: this.#random }));
+    worked(this.#documents.slide.edit(this.#yjsOf(id), { ops, random: this.#random }));
     this.#note(`${SLIDES}/${id}`, ops);
-    if (words !== undefined) this.#written.set(id, words);
-    this.#open.set(id, openSlide(yjs, words ?? this.slide(id).words));
+    if (words !== undefined) this.#store(wordsToStore(this.#words, { id, words }));
+    this.#open.set(id, this.#read(id));
   }
 
   /** What the Store writes, at most once to each document. */
@@ -91,7 +89,18 @@ export class Draft {
       const [collection = "", id = MAIN] = key.split("/");
       return { op: "edit", collection, id, edit };
     });
-    return [...edits, ...[...this.#written].map(([id, words]): DeckWrite => ({ op: "put", collection: WORDS, id, data: storedWords(words) }))];
+    return [...edits, ...[...this.#written].map(([id, words]): DeckWrite => ({ op: "put", collection: WORDS, id, data: { ...words } }))];
+  }
+
+  #read(id: string): OpenSlide {
+    return openSlide(this.#yjsOf(id), { id, stored: this.#words });
+  }
+
+  #store(words: readonly [string, StoredWords][]): void {
+    for (const [id, one] of words) {
+      this.#words.set(id, one);
+      this.#written.set(id, one);
+    }
   }
 
   #note(key: string, ops: readonly ThingOp[]): void {

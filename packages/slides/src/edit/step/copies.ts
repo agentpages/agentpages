@@ -1,4 +1,4 @@
-import { freeId, type LineEnd, type NewThing, type Style } from "@agentpages/deck";
+import { type LineEnd, type NewThing, type Style } from "@agentpages/deck";
 import type { Point } from "@agentpages/parts";
 import type { Contents } from "../../words/words.js";
 
@@ -7,16 +7,6 @@ export interface Clip {
   things: readonly NewThing[];
   contents: Contents;
 }
-
-/** Makes new ids, each other than all that are taken. */
-export const createIds = (taken: Iterable<string>, random: () => number): (() => string) => {
-  const known = new Set(taken);
-  return () => {
-    const id = freeId(known, random);
-    known.add(id);
-    return id;
-  };
-};
 
 const idsIn = (things: readonly NewThing[]): string[] => things.flatMap(({ id, holds = [] }) => [...(id === undefined ? [] : [id]), ...idsIn(holds)]);
 

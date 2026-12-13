@@ -1,37 +1,33 @@
-import { type Contents, EMPTY_WORDS, type NewWords, type WordsOfSlide, wordsIn } from "./words.js";
+import { type HeldWords, type Slide, type StoredWords, wordsOn } from "@agentpages/deck";
+import { storedIn } from "./words.js";
 
-const isSame = (one: WordsOfSlide, other: WordsOfSlide): boolean => JSON.stringify([...one.contents, one.notes]) === JSON.stringify([...other.contents, other.notes]);
+const isSame = (one: HeldWords | undefined, other: HeldWords): one is HeldWords =>
+  one?.notes === other.notes && one.contents.size === other.contents.size && [...other.contents].every(([id, content]) => one.contents.get(id) === content);
 
-/** What the slides of a deck have in `WORDS`. What was added here stays, also while a document arrives that was written before it. */
+/** The documents of `WORDS` that a view has. */
 export class KeptWords {
-  readonly #held = new Map<string, WordsOfSlide>();
-  readonly #added = new Map<string, Contents>();
+  readonly #stored = new Map<string, StoredWords>();
+  readonly #said = new Map<string, HeldWords>();
 
-  /** The same object until it changes. */
-  of(slide: string): WordsOfSlide {
-    return this.#held.get(slide) ?? EMPTY_WORDS;
-  }
-
-  take(slide: string, data: Record<string, unknown>): void {
-    const { contents, notes } = wordsIn(data);
-    const now = { contents: new Map([...(this.#added.get(slide) ?? []), ...contents]), notes };
-    if (!isSame(this.of(slide), now)) this.#held.set(slide, now);
-  }
-
-  drop(slide: string): void {
-    this.#held.delete(slide);
-  }
-
-  /** Drops what slides have that are not among some, unless something was added to them here. */
-  keepOnly(slides: ReadonlySet<string>): void {
-    for (const slide of this.#held.keys()) if (!slides.has(slide) && !this.#added.has(slide)) this.drop(slide);
-  }
-
-  add(slide: string, { contents: added, notes: noted = [] }: NewWords): WordsOfSlide {
-    this.#added.set(slide, new Map([...(this.#added.get(slide) ?? []), ...added]));
-    const { contents, notes } = this.of(slide);
-    const now = { contents: new Map([...contents, ...added]), notes: [...notes, ...noted] };
-    this.#held.set(slide, now);
+  /** What a slide holds: the same object until that changes. */
+  on(id: string, { elements }: Pick<Slide, "elements">): HeldWords {
+    const [said, now] = [this.#said.get(id), wordsOn(this.#stored, { id, elements })];
+    if (isSame(said, now)) return said;
+    this.#said.set(id, now);
     return now;
+  }
+
+  take(id: string, data: Record<string, unknown>): void {
+    const now = storedIn(data);
+    if (now === undefined) this.drop(id);
+    else if (JSON.stringify(this.#stored.get(id)) !== JSON.stringify(now)) this.#stored.set(id, now);
+  }
+
+  drop(id: string): void {
+    this.#stored.delete(id);
+  }
+
+  add(id: string, words: StoredWords): void {
+    this.#stored.set(id, words);
   }
 }

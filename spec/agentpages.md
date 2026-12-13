@@ -62,7 +62,7 @@ The extension is `io.github.agentpages/agentpages`, following the MCP extension 
       "maxThreadEntries": 100,
       "maxRequestBytes": 16777216
     },
-    "state": { "maxDocumentBytes": 262144, "maxUpdateBytes": 262144, "maxLiveBytes": 33554432, "maxOpsPerCommit": 100, "liveChanges": true, "models": ["prose", "deck", "slide"] },
+    "state": { "maxDocumentBytes": 262144, "maxUpdateBytes": 262144, "maxLiveBytes": 33554432, "maxOpsPerCommit": 2000, "liveChanges": true, "models": ["prose", "deck", "slide"] },
     "identity": {},
     "files": { "maxFileBytes": 10485760 },
     "render": { "maxWidth": 1568, "maxHeight": 1568, "settleTimeoutMs": 10000 }
@@ -665,10 +665,10 @@ type DeckView =
 - A `<section>` and an element may bring an `id` that nothing in the deck has or had. Without one they get one. `[DECK-35]`
 - A `replace` keeps what it can: an element that has the `id` and the kind of one that was there is that one, and changes only in what differs. Of a `replace` of one element, the first of its kind that brings no `id` is that element. The first `<section>` of a `replace` of a slide is that slide, and the others follow it. `[DECK-36]`
 - Elements go to another slide with a `move` and keep their ids, unless that slide had an id before: then a notice says which is new. `[DECK-37]`
-- Rough: what someone else writes to an element on the slide that it left, not knowing that it moved, does not follow it. The notice of DECK-47 tells them. What elements hold is in `words`, where only a `put` with `ifRevision` finds out that somebody else wrote first.
+- Rough: what someone else writes to an element on the slide that it left, not knowing that it moved, does not follow it, but for what it holds (section 6.3). The notice of DECK-47 tells them.
 - A `set` of a slide or an element takes properties of section 6.2 as `style`, one by one and no shorthand. Its `attrs` are the attributes there, `class`, the names of styles with a space between, and of a slide `skipped`. A `set` of the deck takes `title`, `size` and `cover` as `attrs`, and one of the theme `colors`, `fonts`, `kinds` and `styles`, each by name. `null` removes what it is set to. `[DECK-38]`
 - `where` is every element of the deck that has all it names: a kind, a style, a slide that it is on, a section that its slide is in. `[DECK-39]`
-- The `text` of an edit says what is new or changed: `@<id> <hash>` with a few words for each slide and, on a slide that was there, for each element, and `@gone <id>` for what is gone. `@order` has the ids of all slides when their order changed, `@deck` what the deck is, and `@theme` says that the theme changed. The view `since` says the same of all that changed after a `seq`. Of a slide whose `words` (section 6.3) changed it names every element that holds some. `[DECK-40]`
+- The `text` of an edit says what is new or changed: `@<id> <hash>` with a few words for each slide and, on a slide that was there, for each element, and `@gone <id>` for what is gone. `@order` has the ids of all slides when their order changed, `@deck` what the deck is, and `@theme` says that the theme changed. The view `since` says the same of all that changed after a `seq`. `[DECK-40]`
 - `since` beyond the log returns `ResyncRequired`, as `state/commits` does. `[DECK-41]`
 - `outline` has a line for each slide. `slide` and `element` have the line of what they show and of each element right in it, then the HTML. `search` finds words, whatever their case and spacing, and `theme` is the `<style>` of what the slides share. `seq` is the last commit that was read. `[DECK-42]`
 - `notices` says in words what an edit did that the agent may not expect. `[DECK-43]`
@@ -962,7 +962,12 @@ The words of a text, the rows of a chart and the source of a drawing are not par
 
 ### 6.3 The type of slides
 
-A page of the type `slides` is a deck. Its collections are `deck` and `slides` (section 6.2), and `words`, which holds what the model does not have yet: one document for each slide, with the id of the slide. Its `contents` says by the id of an element what that holds, as `{ words }`, `{ items }`, `{ rows }`, `{ csv }` or `{ svg }`, and its `notes` is a list of paragraphs.
+A page of the type `slides` is a deck. Its collections are `deck` and `slides` (section 6.2), and `words`, which holds what the model does not have yet. What an element holds is the document with its id: `{ words }`, `{ items }`, `{ rows }`, `{ csv }` or `{ svg }`. The notes of a slide are the document with the id of the slide: `{ notes }`, a list of paragraphs.
+
+- Nothing in a deck, be it a slide, a section, a style or an element, gets the id that another of them has or had. `[DECK-99]`
+- What makes elements writes what they hold in the same commit, and no document of `words` but theirs. So of two who add to one slide at once both keep all that they added. `[DECK-100]`
+- A delete leaves what an element holds where it is, so an undo brings the element back with it, as it was last written. `[DECK-101]`
+- Rough: of two who write what one element holds at once, one stands, whole. The same is so of the notes of a slide.
 
 - The view draws a slide from its documents alone, at the size of the deck, and then scales it to the room there is. So a slide looks the same on the stage, in a show, in the strip of slides and in a picture of `pages_render`. `[DECK-25]`
 - Nothing of a slide runs, is loaded from an address, or has an effect on the view around it. A drawing keeps only what a drawing may have. A `frame` shows its `alt` in place of the page. `[DECK-26]`

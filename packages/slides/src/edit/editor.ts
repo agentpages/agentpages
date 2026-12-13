@@ -9,7 +9,7 @@ import { StripEditor, type StripEditorPorts } from "./strip/strip-editor.js";
 import type { SlideStepOf } from "./strip/slide-steps.js";
 import { STAGE_TOOLS, type StageTool } from "./tools/stage-tools.js";
 
-type DeckEditorPorts = Omit<StripEditorPorts, "save"> & { feed: DeckFeed };
+type DeckEditorPorts = Omit<StripEditorPorts, "save" | "newIds"> & { feed: DeckFeed; random: () => number };
 
 /** What lets a person change a deck: on the stage, in the strip and with the buttons over them. */
 class DeckEditor {
@@ -24,11 +24,12 @@ class DeckEditor {
     this.#edited = editStage({
       stage: screen.stage,
       random,
+      newIds: ports.feed.newIds,
       save: this.#save,
       say: (words) => { screen.say(words); },
       changed: () => { this.#allow(); },
     });
-    this.#strip = new StripEditor({ ...ports, save: this.#saveSlides });
+    this.#strip = new StripEditor({ ...ports, newIds: ports.feed.newIds, save: this.#saveSlides });
   }
 
   /** Puts everything where it belongs, and follows what the person does. */
@@ -57,7 +58,7 @@ class DeckEditor {
   };
 
   readonly #save: EditedSlidePorts["save"] = ({ slide, was, ops, contents }) => {
-    this.#ports.feed.do({ slides: new Map([[slide, ops]]), ...(contents !== undefined && contents.size > 0 && { words: new Map([[slide, { contents }]]) }), place: { slide, elements: was } });
+    this.#ports.feed.do({ slides: new Map([[slide, ops]]), ...(contents !== undefined && { words: contents }), place: { slide, elements: was } });
     this.#allow();
   };
 

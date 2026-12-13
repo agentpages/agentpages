@@ -4,38 +4,37 @@ import { expect, test } from "vitest";
 import { call, errorOf, HTML, inTurn, PAGE, world } from "./support/store.ts";
 import { storeDeck } from "./support/stored-deck.ts";
 
-const words = (contents: object, notes: unknown = []): object => ({ contents, notes });
-
 const NO_ERROR = undefined;
 
 const ACCEPTED = [
-  words({ a: { words: [{ text: "x", bold: true, italic: true, underline: true, strike: true, code: true, script: "sub", href: "https://a.test/", look: { color: "#ff0000" } }] } }, [[{ text: "note" }]]),
-  words({ a: { items: [{ depth: 0, ordered: true, words: [], look: {} }, { depth: 8, ordered: false, words: [] }] } }),
-  words({ a: { rows: [[{ header: true, colspan: 100, rowspan: 1, classes: ["b"], style: {}, words: [] }]] } }),
-  words({ a: { csv: "a,b" }, b: { svg: "<svg></svg>" } }),
+  { words: [{ text: "x", bold: true, italic: true, underline: true, strike: true, code: true, script: "sub", href: "https://a.test/", look: { color: "#ff0000" } }] },
+  { items: [{ depth: 0, ordered: true, words: [], look: {} }, { depth: 8, ordered: false, words: [] }] },
+  { rows: [[{ header: true, colspan: 100, rowspan: 1, classes: ["b"], style: {}, words: [] }]] },
+  { csv: "a,b" },
+  { svg: "<svg></svg>" },
+  { notes: [[{ text: "note" }]] },
 ];
 
 const REFUSED = [
-  { contents: {} },
-  words({ a: {} }),
-  words({ a: { words: [{ text: 1 }] } }),
-  words({ a: { words: [{ text: "x", bold: false }] } }),
-  words({ a: { words: [{ text: "x", script: "up" }] } }),
-  words({ a: { words: [{ text: "x", other: 1 }] } }),
-  words({ a: { items: [{ depth: 9, ordered: true, words: [] }] } }),
-  words({ a: { items: [{ depth: -1, ordered: true, words: [] }] } }),
-  words({ a: { items: [{ depth: 0.5, ordered: true, words: [] }] } }),
-  words({ a: { rows: [[{ header: true, colspan: 0, classes: [], style: {}, words: [] }]] } }),
-  words({ a: { rows: [[{ header: true, rowspan: 101, classes: [], style: {}, words: [] }]] } }),
-  words({ a: { csv: "a", svg: "b" } }),
-  words({}, [{ text: "no line" }]),
-  { ...words({}), more: 1 },
+  {},
+  { words: [{ text: 1 }] },
+  { words: [{ text: "x", bold: false }] },
+  { words: [{ text: "x", script: "up" }] },
+  { words: [{ text: "x", other: 1 }] },
+  { items: [{ depth: 9, ordered: true, words: [] }] },
+  { items: [{ depth: -1, ordered: true, words: [] }] },
+  { items: [{ depth: 0.5, ordered: true, words: [] }] },
+  { rows: [[{ header: true, colspan: 0, classes: [], style: {}, words: [] }]] },
+  { rows: [[{ header: true, rowspan: 101, classes: [], style: {}, words: [] }]] },
+  { csv: "a", svg: "b" },
+  { notes: [{ text: "no line" }] },
+  { notes: [], more: 1 },
 ];
 
-test("[TYPES-1] [TYPES-9] a Store with the two models takes the type, a deck of it, and the words of its slides", async () => {
+test("[TYPES-1] [TYPES-9] a Store with the two models takes the type, a deck of it, and the words of its elements", async () => {
   const { target } = await storeDeck({ html: "<section><h1>One</h1></section>" });
   const errorFor = async (data: object, at: number): Promise<string | undefined> =>
-    errorOf(await call(target, ["state_commit", { pageId: PAGE, scope: "page", opId: `00000000-0000-4000-8000-0000000009${String(at + 10)}`, ops: [{ op: "put", collection: "words", id: "s1", data }] }]));
+    errorOf(await call(target, ["state_commit", { pageId: PAGE, scope: "page", opId: `00000000-0000-4000-8000-0000000009${String(at + 10)}`, ops: [{ op: "put", collection: "words", id: "n1", data }] }]));
 
   expect(await inTurn([...ACCEPTED.entries()], ([at, data]) => errorFor(data, at))).toStrictEqual(Array.from(ACCEPTED, () => NO_ERROR));
   expect(await inTurn([...REFUSED.entries()], ([at, data]) => errorFor(data, at + 20))).toStrictEqual(REFUSED.map(() => "InvalidParams"));

@@ -1,8 +1,8 @@
 import type { State } from "@agentpages/client";
-import { type DeckReading, type Slide, WORDS } from "@agentpages/deck";
+import { type DeckReading, type HeldWords, type Slide, WORDS } from "@agentpages/deck";
 import type { FollowedPage } from "@agentpages/parts";
 import { type Cancel, DECK, MAIN, SLIDES, type Timers } from "@agentpages/protocol";
-import type { WordsOfSlide } from "../words/words.js";
+import { createIds } from "./ids.js";
 import { type DeckStep, Edits } from "./edits.js";
 import type { StepPlace } from "./history.js";
 
@@ -12,8 +12,8 @@ export interface DeckNow {
   deck: DeckReading | undefined;
   /** A slide that is in the deck and that nobody wrote yet is undefined. */
   slide: (id: string) => Slide | undefined;
-  /** What the elements of a slide hold, and its notes. */
-  words: (id: string) => WordsOfSlide;
+  /** What the elements of a slide hold, and its notes. Undefined as `slide` is. */
+  words: (id: string) => HeldWords | undefined;
 }
 
 export interface FeedPorts {
@@ -82,6 +82,9 @@ export class DeckFeed {
     return place;
   }
 
+  /** Makes ids that nothing in the deck has or had. */
+  readonly newIds = (): (() => string) => createIds(this.#edits.copy.ids, this.#ports.random);
+
   #unedited(): Edits {
     return new Edits({
       ...this.#ports,
@@ -99,7 +102,7 @@ export class DeckFeed {
   #show(): void {
     const { copy } = this.#edits;
     this.#isShown = true;
-    this.#to.show({ deck: copy.deck(MAIN), slide: (id) => copy.slide(id), words: (id) => copy.words.of(id) });
+    this.#to.show({ deck: copy.deck(MAIN), slide: (id) => copy.slide(id), words: (id) => copy.words(id) });
   }
 
   async #took(reads: Promise<boolean>[]): Promise<void> {

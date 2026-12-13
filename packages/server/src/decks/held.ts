@@ -61,8 +61,8 @@ const documentBefore = async (tx: Reader, { scope, change: { revision, ...named 
 };
 
 /**
- * A deck as it was before some commits, from what it is now. What the elements hold has no history: of a slide that they
- * changed, nothing is known of what its elements held.
+ * A deck as it was before some commits, from what it is now. What the elements hold has no history: of one that held
+ * something else, nothing is known of what that was.
  */
 export const heldBefore = async (tx: Reader, { holding, now, commits }: { holding: Holding; now: HeldDeck; commits: readonly Commit[] }): Promise<HeldDeck> => {
   const [slides, words, scope] = [new Map(now.slides), new Map(now.words), scopeOf(holding)];

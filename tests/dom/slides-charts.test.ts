@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { wordsOf } from "../support/slides.ts";
-import { partsFrom, partsIn, sectionIn, viewDeck } from "../support/slides-view.ts";
+import { partsFrom, onSlideIn, partsIn, sectionIn, type ViewedDeck, viewDeck } from "../support/slides-view.ts";
 
 interface Charted {
   said: object;
@@ -10,10 +10,12 @@ interface Charted {
 
 const chart = ({ said, rows, look = "" }: Charted): Promise<string[]> => partsFrom(`<chart style="position:absolute;width:420px;height:200px;font-size:10px;${look}">${JSON.stringify(said)}\n\n${rows}</chart>`);
 
+const chartIn = (deck: ViewedDeck): string => onSlideIn(deck, "chart").dataset.element ?? "";
+
 /** A chart whose rows an agent wrote as they are. */
 const written = async (csv: string, said: object = {}): Promise<string[]> => {
   const deck = await viewDeck({ html: `<section><chart style="position:absolute;width:420px;height:200px;font-size:10px">${JSON.stringify({ mark: "point", axis: false, labels: true, ...said })}\n\nm,A\nx,1</chart></section>` });
-  await deck.commit(wordsOf("s1", { contents: new Map([[sectionIn(deck).querySelector<HTMLElement>("chart")?.dataset.element ?? "", { csv }]]) }));
+  await deck.commit(wordsOf(chartIn(deck), { csv }));
   await deck.pass();
   return only(partsIn(deck), "text").map((text) => text.replace(/^.*(?:opacity=0.85|font-weight=600|fill=currentColor) ?/u, ""));
 };
@@ -232,7 +234,7 @@ test.each([
 
 test("[DECK-25] a chart that nobody wrote rows for says so", async () => {
   const deck = await viewDeck({ html: "<section><chart>{}\n\nm,A\nx,1</chart></section>" });
-  await deck.commit(wordsOf("s1", { contents: new Map() }));
+  await deck.commit({ op: "delete", collection: "words", id: chartIn(deck) });
   await deck.pass();
 
   expect(partsIn(deck)).toStrictEqual(["p class=missing This chart has no numbers yet."]);

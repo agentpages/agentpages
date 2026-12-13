@@ -20,7 +20,7 @@ const screenOf = (view: FrameLocator): Locator => view.locator(".screen");
 /** Writes a heading anew, as an agent does. Resolves once each page shows it. */
 const reword = async (deck: TypedPage, { views, text }: { views: readonly [FrameLocator, FrameLocator]; text: string }): Promise<void> => {
   const id = (await titleOf(views[0]).getAttribute("data-element")) ?? "";
-  await deck.commit([wordsOf("s1", { contents: new Map([[id, { words: [{ text }] }]]) })]);
+  await deck.commit([wordsOf(id, { words: [{ text }] })]);
   await Promise.all(views.map((view) => titleOf(view).filter({ hasText: text }).waitFor()));
 };
 

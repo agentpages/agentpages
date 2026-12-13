@@ -43,7 +43,7 @@ test.each(Object.entries(CHANGED))("[DECK-25] %s", async (_title, [html, drawn])
 
 test("[DECK-25] a stored text without words, as an editor leaves one, is a line high", async () => {
   const { deck } = await viewThings([{ id: "a", kind: "text", set: { tag: "p" } }]);
-  await deck.commit(wordsOf("new", { contents: new Map([["a", { words: [] }]]) }));
+  await deck.commit(wordsOf("a", { words: [] }));
   await deck.pass();
 
   expect(drawnIn(deck)).toBe("<p><br></p>");

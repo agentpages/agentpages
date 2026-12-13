@@ -25,11 +25,9 @@ const putOn = (draft: Draft, { element, from, spot, names }: { element: SlideEle
   draft.change(spot.slide, { ops: [{ op: "insert", root: "elements", things: renamedThings(names, [element]), at: spot.at }], words: withWords(draft.slide(spot.slide).words, { contents }) });
 };
 
-/** Takes an element off a slide, with what it holds. */
+/** Takes elements off a slide. What they hold stays, for an undo. */
 export const takeOff = (draft: Draft, { slide, elements }: { slide: string; elements: readonly SlideElement[] }): void => {
-  const { words: { contents, notes } } = draft.slide(slide);
-  const gone = new Set(within(elements).map(({ id }) => id));
-  draft.change(slide, { ops: [{ op: "delete", root: "elements", ids: elements.map(({ id }) => id), force: true }], words: { notes, contents: new Map([...contents].filter(([id]) => !gone.has(id))) } });
+  draft.change(slide, { ops: [{ op: "delete", root: "elements", ids: elements.map(({ id }) => id), force: true }] });
 };
 
 /** New ids for the elements that the slide they go to cannot have under their own: it keeps every id it had. */

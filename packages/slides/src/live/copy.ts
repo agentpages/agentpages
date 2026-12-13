@@ -1,7 +1,7 @@
 import type { State } from "@agentpages/client";
-import { type DeckReading, readDeck, readSlide, type Slide, type SlideReading, WORDS } from "@agentpages/deck";
-import { type Change, DECK, type Document } from "@agentpages/protocol";
-import type * as Y from "yjs";
+import { type DeckReading, type HeldWords, idsEver, readDeck, readSlide, type Slide, type SlideReading, type StoredWords, WORDS } from "@agentpages/deck";
+import { type Change, DECK, type Document, MAIN } from "@agentpages/protocol";
+import * as Y from "yjs";
 import { KeptWords } from "../words/kept.js";
 import { LiveReading } from "./reading.js";
 
@@ -18,7 +18,7 @@ interface CopyPorts {
 
 /** What a view has of the documents of a deck. */
 export class Copy {
-  readonly words: KeptWords = new KeptWords();
+  readonly #words = new KeptWords();
   readonly #ports: CopyPorts;
   readonly #decks = new Map<string, LiveReading<DeckReading>>();
   readonly #slides = new Map<string, LiveReading<SlideReading>>();
@@ -41,6 +41,21 @@ export class Copy {
     return this.#slides.get(id)?.says.slide;
   }
 
+  /** What the elements of a slide hold, and its notes. Undefined of a slide that nobody wrote yet. */
+  words(id: string): HeldWords | undefined {
+    const slide = this.slide(id);
+    return slide && this.#words.on(id, slide);
+  }
+
+  hold(id: string, words: StoredWords): void {
+    this.#words.add(id, words);
+  }
+
+  /** Every id that something in the deck has or had. */
+  get ids(): ReadonlySet<string> {
+    return idsEver({ deck: this.#decks.get(MAIN)?.yjs ?? new Y.Doc(), slides: new Map([...this.#slides].map(([id, { yjs }]) => [id, yjs])) });
+  }
+
   /** A live document to write in. One that nobody wrote yet begins here. */
   yjs(part: DeckPart): Y.Doc {
     const held = this.#held(part);
@@ -53,7 +68,6 @@ export class Copy {
   /** Takes every document there is. Resolves with whether each could be read. */
   addAll(documents: readonly Document[]): Promise<boolean>[] {
     this.#isListed = true;
-    this.words.keepOnly(new Set(documents.flatMap(({ collection, id }) => (collection === WORDS ? [id] : []))));
     return documents.map((document) => this.add(document));
   }
 
@@ -61,7 +75,7 @@ export class Copy {
   add(document: Document): Promise<boolean> {
     const { collection, id, revision, data } = document;
     if (collection !== WORDS) return (this.#held(document) ?? this.#made(document)).open(this.#ports.state.live({ collection, id }), revision);
-    this.words.take(id, data);
+    this.#words.take(id, data);
     return Promise.resolve(true);
   }
 
@@ -70,7 +84,7 @@ export class Copy {
     const { id, document, update } = change;
     const held = this.#held(change);
     if (update !== undefined && held !== undefined) held.merge(update);
-    else if (document === null) this.words.drop(id);
+    else if (document === null) this.#words.drop(id);
     else return this.add(document);
     return Promise.resolve(true);
   }
