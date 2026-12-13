@@ -2,7 +2,7 @@ import { proseModel, runsIn, sayRedone, TEXT } from "@agentpages/prose";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
 import { blocksOf, docFrom, type Kept, readings, writtenAs } from "./support/prose-live.ts";
-import { seeded } from "./support/random.ts";
+import { below, seeded } from "./support/random.ts";
 
 /** A person whose editor undoes and redoes what they did, as Yjs's UndoManager does, and syncs with the Store. */
 const undoerOf = (document: Kept, client: number) => {
@@ -25,8 +25,6 @@ const undoerOf = (document: Kept, client: number) => {
 };
 
 type Undoer = ReturnType<typeof undoerOf>;
-
-const below = (random: () => number, count: number): number => Math.floor(random() * count);
 
 /** Where a block is in the text, and how many places it takes. */
 const placeOf = (text: Y.Text, block: number): { start: number; size: number } => {

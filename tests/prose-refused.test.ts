@@ -2,7 +2,7 @@ import { blockOf, blocksIn, proseModel, runsIn, sayRedone, TEXT, Unreadable } fr
 import { expect, test } from "vitest";
 import * as Y from "yjs";
 import { blocksOf, docFrom, doneBy, idsOf, type Kept, markerOf, mergedInto, readText, refusalOf, writtenAs } from "./support/prose-live.ts";
-import { seeded } from "./support/random.ts";
+import { below, type Random, seeded } from "./support/random.ts";
 
 const REFUSED = { error: "InvalidParams", message: expect.stringContaining("is not one of a document") as unknown };
 
@@ -66,10 +66,6 @@ test("[PROSE-14] a block whose id a person deletes gets another one, with a noti
   expect(idsOf(document)).not.toContain(first);
   expect(change?.notices).toStrictEqual(["Blocks without an id of their own got one: 1."]);
 });
-
-type Random = () => number;
-
-const below = (random: Random, count: number): number => Math.floor(random() * count);
 
 /** What a person does, or does what no document has. */
 const GOOD: ((text: Y.Text, random: Random) => void)[] = [

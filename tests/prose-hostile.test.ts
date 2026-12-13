@@ -2,7 +2,7 @@ import { proseModel, TEXT } from "@agentpages/prose";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
 import { blocksOf, docFrom, doneBy, editedIn, heldIn, type Kept, kept, markerOf, mergedInto, readings, readText, refusalOf, removeBlock, writtenAs } from "./support/prose-live.ts";
-import { seeded } from "./support/random.ts";
+import { below, seeded } from "./support/random.ts";
 
 const LONG = 200_000;
 
@@ -225,8 +225,6 @@ const CONTENTS: [number, ...number[]][] = [
   [8, 1, 120], [8, 1, 126], [8, 1, 125, 1], [8, 1, 119, ...varString("x")], [8, 1, 119, ...varString("divider")], [8, 1, 119, ...varString("1.1.0")], [8, 1, 118, 0],
   [9, ...varString("guid"), 118, 0],
 ];
-
-const below = (random: () => number, count: number): number => Math.floor(random() * count);
 
 const KEYS = ["hidden", "type", "id", "depth", "language", "77.0", "77.1"].map(varString);
 
