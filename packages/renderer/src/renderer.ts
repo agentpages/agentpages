@@ -24,9 +24,9 @@ export const createRenderer = ({ limits, address, start }: RendererOptions): Clo
   const rendered = async (begin: () => Promise<RenderJob>): Promise<Rendered> => {
     if (state.closed) throw new Error("The renderer is closed.");
     const job = await begin();
-    const { viewport, theme, y, parts } = job;
+    const { viewport, theme, y, parts, print } = job;
     state.child = start();
-    const outcome = run(state.child, { address: address(job), settleTimeoutMs: limits.settleTimeoutMs, viewport, theme, y, parts });
+    const outcome = run(state.child, { address: address(job), settleTimeoutMs: limits.settleTimeoutMs, viewport, theme, y, parts, ...(print && { print }) });
     await outcome.catch(() => {});
     delete state.child;
     return outcome;

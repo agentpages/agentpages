@@ -16,12 +16,16 @@ import { JsonSchema } from '@agentpages/protocol';
 import { LayoutFinding } from '@agentpages/protocol';
 import { LiveModel } from '@agentpages/protocol';
 import { LogRecord } from '@agentpages/protocol';
+import { Named } from '@agentpages/protocol';
 import { PageInfo } from '@agentpages/protocol';
+import { Printout } from '@agentpages/protocol';
 import { Problem } from '@agentpages/protocol';
 import { RenderInput } from '@agentpages/protocol';
 import { RenderLimits } from '@agentpages/protocol';
+import { Settled } from '@agentpages/protocol';
 import { Storage as Storage_2 } from '@agentpages/storage';
 import { ToolName } from '@agentpages/protocol';
+import { ViewPrintParams } from '@agentpages/protocol';
 import { ViewRequest } from '@agentpages/protocol';
 
 // @public
@@ -70,6 +74,15 @@ export interface Logger {
 }
 
 // @public
+export interface MadeFile {
+    // (undocumented)
+    bytes: Uint8Array;
+    losses: string[];
+    // (undocumented)
+    mimeType: string;
+}
+
+// @public
 export const NEED: {
     readonly read: "read";
     readonly write: "write";
@@ -103,6 +116,7 @@ export const permits: (permit: Permit) => boolean;
 
 // @public (undocumented)
 export interface Picture {
+    data: string;
     // (undocumented)
     diagnostics: PageProblem[];
     // (undocumented)
@@ -112,7 +126,7 @@ export interface Picture {
         width: number;
         height: number;
     };
-    png: string;
+    printout?: Printout;
     // (undocumented)
     settled: boolean;
 }
@@ -151,6 +165,19 @@ export type Principal = {
     pageId: string;
 };
 
+// Warning: (ae-forgotten-export) The symbol "Outcome" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const printed: (renderer: Renderer, input: Printing) => Promise<Outcome<MadeFile>>;
+
+// @public
+export interface Printing {
+    // (undocumented)
+    page: Pick<PageInfo, "pageId" | "url" | "version">;
+    // (undocumented)
+    print: ViewPrintParams;
+}
+
 // @public (undocumented)
 export interface RateLimiter {
     check(request: RateRequest): Promise<{
@@ -188,6 +215,7 @@ export interface Renderer {
 // @public
 export interface RenderJob extends Required<Omit<RenderInput, "part">> {
     parts: string[];
+    print?: ViewPrintParams;
     url: string;
     version: number;
 }

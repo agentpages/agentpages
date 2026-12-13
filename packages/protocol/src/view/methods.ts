@@ -27,8 +27,29 @@ export interface Inspection {
   reports: PartReport[];
 }
 
+/** What to lay a page out for. Without `part`, all that a person is shown of it. */
+export type ViewPrintParams =
+  | {
+      as: "pdf";
+      part?: string;
+      /** Adds what is written beside the parts. */
+      notes?: true;
+    }
+  | { as: "png"; part?: string };
+
+/** A page laid out for a file: each part on a sheet, one under the other. */
+export interface Printout extends Pick<Inspection, "seq" | "parts"> {
+  /** The ids of the parts that are laid out, in order. */
+  sheets: string[];
+  /** The size of every sheet, in px. */
+  sheet: { width: number; height: number };
+  /** What the file does not show, each in words for a person. */
+  losses: string[];
+}
+
 export interface ViewMethods {
   "agentpages/view/reveal": { params: ViewRevealParams; result: Empty };
   "agentpages/view/export": { params: ViewExportParams; result: ViewExportResult };
   "agentpages/view/inspect": { params: ViewInspectParams; result: Inspection };
+  "agentpages/view/print": { params: ViewPrintParams; result: Printout };
 }

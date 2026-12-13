@@ -71,7 +71,7 @@ test("[RENDER-17] a full queue, a page that stops the browser and a browser that
 
   expect(failures).toMatchObject([
     { error: "RateLimited", retryable: true, retryAfterMs: 700, message: "Too many renders wait. Wait 700 ms." },
-    { error: "LimitExceeded", retryable: false, message: expect.stringContaining("no picture of it could be taken") as unknown },
+    { error: "LimitExceeded", retryable: false, message: expect.stringContaining("no picture or file of it") as unknown },
     { error: "Unavailable", retryable: true, message: expect.stringContaining("The browser failed.") as unknown },
   ]);
 });

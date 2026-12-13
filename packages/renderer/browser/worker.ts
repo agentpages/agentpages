@@ -1,16 +1,18 @@
 import { type Report, startProxy, takePicture, type Task, watchPage } from "@agentpages/renderer";
-import type { Inspection } from "@agentpages/protocol";
+import type { Inspection, Printout, ViewPrintParams } from "@agentpages/protocol";
 import { lookup } from "node:dns/promises";
 import { once } from "node:events";
 import { mkdirSync, rmSync, writeSync } from "node:fs";
 import { connect } from "node:net";
 import { networkInterfaces } from "node:os";
-import { type Browser, chromium, type Page } from "playwright-core";
+import { type Browser, chromium, type Locator, type Page } from "playwright-core";
+import { fileOf, unframed } from "./file.js";
 import { folderOf } from "./folder.js";
 
 declare global {
   /** What the document that frames the page has for the process of a render. */
   var inspectPage: (parts: string[]) => Promise<Inspection | undefined>;
+  var printPage: (asked: ViewPrintParams) => Promise<Printout | undefined>;
 }
 
 interface Parent {
@@ -80,6 +82,9 @@ const open = async (page: Page, address: string): Promise<void> => {
   await say({ kind: "opened" });
 };
 
+/** Resolves once the frame has drawn what it shows. */
+const painted = (root: Locator): Promise<unknown> => root.evaluate(() => new Promise((drawn) => { requestAnimationFrame(() => { requestAnimationFrame(drawn); }); }));
+
 const render = async (browser: Browser, task: Task): Promise<void> => {
   const page = await newPage(browser, task);
   const watch = watchPage(page);
@@ -95,12 +100,18 @@ const render = async (browser: Browser, task: Task): Promise<void> => {
         }),
       inspect: async (parts) => {
         const inspection = await page.evaluate((asked) => inspectPage(asked), parts);
-        await root.evaluate(() => new Promise((painted) => { requestAnimationFrame(() => { requestAnimationFrame(painted); }); }));
+        await painted(root);
         return inspection;
+      },
+      print: async (asked) => {
+        const printout = await page.evaluate((wanted) => printPage(wanted), asked);
+        await painted(root);
+        return printout;
       },
       scrollTo: (y) => root.evaluate((_, top) => { scrollTo({ top, behavior: "instant" }); }, y),
       measure: () => root.evaluate(({ scrollWidth, scrollHeight }) => ({ width: scrollWidth, height: scrollHeight })),
       capture: async () => (await devtools.send("Page.captureScreenshot", { format: "png" })).data,
+      file: async (printout) => fileOf(await unframed(browser, (await devtools.send("Page.captureSnapshot")).data), { ...task, printout }),
     },
     { ...task, watch },
   );

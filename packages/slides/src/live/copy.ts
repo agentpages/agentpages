@@ -1,7 +1,7 @@
 import type { State } from "@agentpages/client";
 import { type DeckReading, readDeck, readSlide, type Slide, type SlideReading, WORDS } from "@agentpages/deck";
 import { type Change, DECK, type Document } from "@agentpages/protocol";
-import { type Contents, contentsIn, NO_WORDS } from "../words/words.js";
+import { NO_TEXT, type SlideText, textIn } from "../words/words.js";
 import { LiveReading } from "./reading.js";
 
 type Named = Pick<Document, "collection" | "id">;
@@ -15,7 +15,7 @@ export class Copy {
   readonly #state: State;
   readonly #decks = new Map<string, LiveReading<DeckReading>>();
   readonly #slides = new Map<string, LiveReading<SlideReading>>();
-  readonly #words = new Map<string, Contents>();
+  readonly #words = new Map<string, SlideText>();
 
   constructor(state: State, seq = 0) {
     this.#state = state;
@@ -35,15 +35,15 @@ export class Copy {
     return this.#slides.get(id)?.says.slide;
   }
 
-  contents(id: string): Contents {
-    return this.#words.get(id) ?? NO_WORDS;
+  text(id: string): SlideText {
+    return this.#words.get(id) ?? NO_TEXT;
   }
 
   /** Takes a document as it is. Resolves with whether it could be read. */
   add(document: Document): Promise<boolean> {
     const { collection, id, revision, data } = document;
     if (collection !== WORDS) return this.#made(document).open(this.#state.live({ collection, id }), revision);
-    this.#words.set(id, contentsIn(data));
+    this.#words.set(id, textIn(data));
     return Promise.resolve(true);
   }
 

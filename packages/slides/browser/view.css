@@ -164,6 +164,53 @@ body {
   transform: translate(-50%, -50%) scale(var(--scale, 0));
 }
 
+.deck:has(> .sheets:not([hidden])) > :not(.sheets) {
+  display: none;
+}
+
+body:has(.sheets:not([hidden])) {
+  background: #ffffff;
+  color: #000000;
+}
+
+.sheets nav {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.sheet {
+  position: relative;
+  width: calc(var(--slide-width) * 1px);
+  height: calc(var(--slide-height) * 1px);
+  overflow: hidden;
+  break-inside: avoid;
+}
+
+.sheet .slide {
+  top: 0;
+  left: 0;
+  transform: none;
+}
+
+.sheet:not(:first-of-type),
+.sheets aside {
+  break-before: page;
+}
+
+.sheets aside {
+  width: calc(var(--slide-width) * 1px);
+  padding: 96px 128px;
+  box-decoration-break: clone;
+  font-size: 32px;
+  overflow-wrap: break-word;
+}
+
+.sheets aside > * {
+  margin-bottom: 24px;
+}
+
 .inspected {
   position: fixed;
   inset: 0;

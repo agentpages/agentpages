@@ -1,5 +1,6 @@
 export * from "./access/permits.js";
 export type * from "./access/principal.js";
+export { type MadeFile, printed, type Printing } from "./convert/print.js";
 export * from "./memory/storage.js";
 export * from "./ops/store.js";
 export type * from "./ports/compiler.js";

@@ -1,31 +1,18 @@
-import { type Inspection, MAX_DIAGNOSTICS, RENDER_DEFAULTS, type RenderInput, type RenderResult, type RenderTools, TOOL_SCHEMAS, viewportProblem } from "@agentpages/protocol";
+import { MAX_DIAGNOSTICS, RENDER_DEFAULTS, type RenderInput, type RenderResult, type RenderTools, TOOL_SCHEMAS, viewportProblem } from "@agentpages/protocol";
 import type { Agent } from "../access/principal.js";
 import { currentContent, type Page } from "../pages/records.js";
 import { readablePage } from "../pages/target.js";
-import { type Handler, ok, type Outcome, type Refusal, refuse, slowQuery } from "../pipeline/index.js";
-import type { Picture, Rendered, Renderer, RenderJob } from "../ports/renderer.js";
+import { type Handler, ok, type Outcome, refuse, slowQuery } from "../pipeline/index.js";
+import type { Picture, Renderer, RenderJob } from "../ports/renderer.js";
 import { pageScope } from "../state/keys.js";
 import { seqOf } from "../state/records.js";
+import { absent, NO_PARTS, pictureOf } from "./picture.js";
 
 /** A render that can begin: what to render, and the `seq` it shows at least. */
 interface Beginning {
   job: RenderJob;
   seq: number;
 }
-
-const REFUSALS: Record<"overrun" | "failed", Refusal> = {
-  overrun: { error: "LimitExceeded", message: "The page took too long or too much memory, so no picture of it could be taken. Change the page, and render it again." },
-  failed: { error: "Unavailable", message: "The browser failed. Repeat the request." },
-};
-
-const failed = (): { kind: "failed" } => ({ kind: "failed" });
-
-const NO_PARTS: Refusal = { error: "InvalidParams", message: "This page has no parts. Leave `part` out to see all of it." };
-
-const absent = (part: string, { parts }: Inspection): Refusal => ({
-  error: "NotFound",
-  message: parts.length === 0 ? `The page has no part ${part}, nor any other.` : `The page has no part ${part}. Its parts are ${parts.join(", ")}.`,
-});
 
 /** What went wrong in the page, and then what looks wrong on the part that the picture is of. */
 const diagnosed = ({ diagnostics, diagnosticsTruncated, inspection }: Picture): Pick<RenderResult, "diagnostics" | "diagnosticsTruncated"> => {
@@ -35,20 +22,12 @@ const diagnosed = ({ diagnostics, diagnosticsTruncated, inspection }: Picture): 
 };
 
 const pictured = ({ job, seq }: Beginning, picture: Picture): Outcome<RenderResult> => {
-  const { png, settled, page, inspection } = picture;
+  const { data, settled, page, inspection } = picture;
   const [part] = job.parts;
   if (part !== undefined && inspection === undefined) return refuse(NO_PARTS);
   if (part !== undefined && inspection?.reports.length === 0) return refuse(absent(part, inspection));
   const mimeType = "image/png";
-  return { ...ok({ version: job.version, seq: inspection?.seq ?? seq, settled, image: { mimeType, ...job.viewport }, page, ...diagnosed(picture) }), image: { mimeType, data: png } };
-};
-
-const resultOf = (began: Beginning, rendered: Rendered | { kind: "failed" }): Outcome<RenderResult> => {
-  if (rendered.kind === "busy") {
-    const { retryAfterMs } = rendered;
-    return refuse({ error: "RateLimited", message: `Too many renders wait. Wait ${retryAfterMs} ms.`, retryAfterMs });
-  }
-  return rendered.kind === "picture" ? pictured(began, rendered.picture) : refuse(REFUSALS[rendered.kind]);
+  return { ...ok({ version: job.version, seq: inspection?.seq ?? seq, settled, image: { mimeType, ...job.viewport }, page, ...diagnosed(picture) }), image: { mimeType, data } };
 };
 
 const jobOf = (found: Outcome<Beginning>): RenderJob => {
@@ -71,9 +50,10 @@ const pagesRender = (renderer: Renderer): Handler<RenderInput, RenderResult, Age
         turn.found = again();
         return jobOf(await turn.found);
       };
-      const rendered = await renderer.render(begin).catch(failed);
+      const picture = await pictureOf(renderer, begin);
       const found = await turn.found;
-      return found.ok ? resultOf(found.value, rendered) : found;
+      if (!found.ok) return found;
+      return picture.ok ? pictured(found.value, picture.value) : picture;
     },
   });
 

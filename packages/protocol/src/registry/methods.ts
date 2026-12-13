@@ -42,6 +42,7 @@ export const METHODS: { readonly [M in MethodName]: MethodInfo<M> } = {
   "agentpages/view/reveal": { feature: null, to: "view", mutates: false },
   "agentpages/view/export": { feature: null, to: "view", mutates: false },
   "agentpages/view/inspect": { feature: null, to: "view", mutates: false },
+  "agentpages/view/print": { feature: null, to: "view", mutates: false },
 };
 
 export const NOTIFICATIONS: { readonly [N in NotificationName]: MethodRoute } = {

@@ -1,4 +1,5 @@
 import type { Files } from "@agentpages/client";
+import { toBase64 } from "@agentpages/protocol";
 import { type Crop, cut } from "./crop.js";
 
 /** The files of a page as addresses that an element can show. */
@@ -9,8 +10,15 @@ export interface Pictures {
 
 type Address = Promise<string | undefined>;
 
+type File = Extract<Awaited<ReturnType<Files["get"]>>, { ok: true }>["value"];
+
+const blobOf = ({ bytes, file: { mimeType } }: File): string => URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: mimeType }));
+
+/** An address that has the file in it, so that it works in a copy of the page too. */
+export const dataOf = ({ bytes, file: { mimeType } }: File): string => `data:${mimeType};base64,${toBase64(bytes)}`;
+
 /** Reads each file once. One that cannot be had is asked for again the next time. */
-export const createPictures = (files: Files | undefined): Pictures => {
+export const createPictures = (files: Files | undefined, addressOf: (file: File) => string = blobOf): Pictures => {
   const known = new Map<string, Address>();
   const read = async (key: string, reading: () => Address): Address => {
     const address = await reading();
@@ -25,7 +33,7 @@ export const createPictures = (files: Files | undefined): Pictures => {
   const whole = (id: string): Address =>
     once(id, async () => {
       const got = await files?.get(id);
-      return got?.ok === true ? URL.createObjectURL(new Blob([new Uint8Array(got.value.bytes)], { type: got.value.file.mimeType })) : undefined;
+      return got?.ok === true ? addressOf(got.value) : undefined;
     });
   const cropped = (id: string, crop: Crop): Address =>
     once(`${id} ${JSON.stringify(crop)}`, async () => {

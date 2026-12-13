@@ -66,6 +66,8 @@ const FIELD_RULES: Record<string, RuleName> = {
   "BoardFinding.size": "boardSide",
   "BoardView.text": "quote",
   "where.text": "quote",
+  "sheet.width": "sheetSide",
+  "sheet.height": "sheetSide",
   "viewport.width": "side",
   "viewport.height": "side",
 };
@@ -90,7 +92,7 @@ const OF_THEIR_OWN = new Set(["boxes"]);
 const KEY_RULES: Record<string, RuleName> = { collections: "id", exports: "exportFormat" };
 
 /** The items of these lists are ids. */
-const ITEM_RULES: Record<string, RuleName> = { parts: "id" };
+const ITEM_RULES: Record<string, RuleName> = { parts: "id", sheets: "id", losses: "loss" };
 
 const MAX_PARTS = numberIn(/such as slides, at most (\d+)\. The view/u);
 
@@ -102,6 +104,8 @@ const LIST_BOUNDS: Record<string, Bounds> = {
   elements: { min: 1, max: 2 },
   parts: { min: 0, max: MAX_PARTS },
   reports: { min: 0, max: MAX_PARTS },
+  sheets: { min: 0, max: numberIn(/There are at most ([\d,]+) `sheets`/u) },
+  losses: { min: 0, max: numberIn(/and at most (\d+) `losses`/u) },
 };
 
 /** Fields the tables use in shorthand and no `ts` block declares. */

@@ -1,7 +1,7 @@
 import type { State } from "@agentpages/client";
 import { type DeckReading, type Slide, WORDS } from "@agentpages/deck";
 import { type Cancel, DECK, MAIN, SLIDES, type Timers } from "@agentpages/protocol";
-import type { Contents } from "../words/words.js";
+import type { SlideText } from "../words/words.js";
 import { Copy } from "./copy.js";
 
 /** A deck as a commit left it. What did not change since the last one is the same object. */
@@ -12,8 +12,8 @@ export interface DeckNow {
   deck: DeckReading | undefined;
   /** A slide that is in the deck and that nobody wrote yet is undefined. */
   slide: (id: string) => Slide | undefined;
-  /** What the elements of a slide hold. */
-  contents: (id: string) => Contents;
+  /** What the elements of a slide hold, and its notes. */
+  text: (id: string) => SlideText;
 }
 
 export interface FeedPorts {
@@ -73,7 +73,7 @@ class Feed {
     const read = await Promise.all(reads);
     if (copy !== this.#copy) return;
     if (!read.every(Boolean)) this.#again();
-    else if (copy.isRead) this.#to.show({ seq: copy.seq, deck: copy.deck(MAIN), slide: (id) => copy.slide(id), contents: (id) => copy.contents(id) });
+    else if (copy.isRead) this.#to.show({ seq: copy.seq, deck: copy.deck(MAIN), slide: (id) => copy.slide(id), text: (id) => copy.text(id) });
   }
 
   /** Reads the deck anew after a while. */

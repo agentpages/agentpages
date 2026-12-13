@@ -6,10 +6,12 @@
 
 import { Inspection } from '@agentpages/protocol';
 import { Picture } from '@agentpages/server';
+import { Printout } from '@agentpages/protocol';
 import { Renderer } from '@agentpages/server';
 import { RenderJob } from '@agentpages/server';
 import { Server } from 'node:http';
 import { Socket } from 'node:net';
+import { ViewPrintParams } from '@agentpages/protocol';
 
 // @public (undocumented)
 export interface ClosableRenderer extends Renderer {
@@ -18,6 +20,9 @@ export interface ClosableRenderer extends Renderer {
 
 // @public
 export const createRenderer: (input: RendererOptions) => ClosableRenderer;
+
+// @public
+export const framedIn: (archive: string) => string;
 
 // @public (undocumented)
 export interface Network {
@@ -35,12 +40,14 @@ export interface Network {
 // @public
 export interface OpenPage {
     capture(): Promise<string>;
+    file(printout: Printout): Promise<string>;
     inspect(parts: string[]): Promise<Inspection | undefined>;
     loaded(): Promise<unknown>;
     measure(): Promise<{
         width: unknown;
         height: unknown;
     }>;
+    print(asked: ViewPrintParams): Promise<Printout | undefined>;
     scrollTo(y: number): Promise<unknown>;
 }
 
@@ -81,10 +88,10 @@ export const startProxy: (network: Network) => Promise<Server>;
 // Warning: (ae-forgotten-export) The symbol "Taking" needs to be exported by the entry point index.d.ts
 //
 // @public
-export const takePicture: (page: OpenPage, input: Taking) => Promise<Picture | undefined>;
+export const takePicture: (page: OpenPage, taking: Taking) => Promise<Picture | undefined>;
 
 // @public
-export interface Task extends Pick<RenderJob, "viewport" | "theme" | "y" | "parts"> {
+export interface Task extends Pick<RenderJob, "viewport" | "theme" | "y" | "parts" | "print"> {
     address: string;
     // (undocumented)
     settleTimeoutMs: number;
@@ -128,6 +135,9 @@ export const watchPage: (page: WatchedPage) => Watch;
 
 // @public
 export const whyNot: (child: RenderProcess) => Promise<string | undefined>;
+
+// @public
+export const zipOf: (pngs: readonly string[]) => Promise<string>;
 
 // (No @packageDocumentation comment for this package)
 

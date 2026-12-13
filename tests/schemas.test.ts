@@ -125,6 +125,16 @@ test("[VIEW-11] [RENDER-28] a view reports on no more parts, and no more of each
   expect([reporting(100, 0), reporting(101, 0), reporting(1, 20), reporting(1, 21)]).toStrictEqual([true, false, true, false]);
 });
 
+test("[VIEW-21] a page is laid out on no more sheets, and no larger ones, than the spec allows", () => {
+  const { schema } = subject("agentpages/view/print result");
+  const laidOut = { seq: 1, parts: [], sheets: ["s1"], sheet: { width: 4096, height: 1 }, losses: [] };
+  const accepts = (other: object): boolean => verdict(schema, { ...laidOut, ...other });
+  const sheets = Array.from({ length: 1001 }, (_, at) => `s${at}`);
+  const others = [{ sheets: sheets.slice(1) }, { sheets }, { sheet: { width: 4097, height: 1 } }, { sheet: { width: 1, height: 0 } }];
+
+  expect([{}, ...others].map(accepts)).toStrictEqual([true, true, false, false, false]);
+});
+
 const OP_ID = "0b1f4c7e-52a9-4d38-8e6f-a1c2d3e4f5a6";
 
 test("[PKG-1] an input schema says that document data and a map of collections are objects", () => {
@@ -168,8 +178,8 @@ const PARAMS = EXCHANGES.flatMap(([kind, schemas]) => Object.entries(schemas).ma
 /** The params that start with a field which is not required: these refuse what is no JSON object before anything else. */
 const PAGED_FIRST = new Set(["tool pages_list", "tool types_list", "tool files_list", "method agentpages/files/list", "method agentpages/identity/get"]);
 
-/** The params whose first object has only fields that are not required: an array passes it and fails the next check. */
-const ARRAY_REFUSED = new Set([...PAGED_FIRST, "tool comments_list", "host operation comments_list"]);
+/** The params whose first object has only fields that are not required, or that have more than one form: an array passes it and fails the next check. */
+const ARRAY_REFUSED = new Set([...PAGED_FIRST, "tool comments_list", "host operation comments_list", "method agentpages/view/print"]);
 
 const firstIssue = (schema: Schema<unknown>, input: unknown): unknown => {
   const checked = validate(schema, input);

@@ -42,7 +42,7 @@ type OnEvent = Parameters<typeof mount>[0]["on"];
 /** Puts a page into a sandboxed frame on the stage and serves it there. */
 export const embedOn =
   (make: Make, { element, ...serving }: Stage) =>
-  ({ src, title, version, permissions, access }: Framed, on: OnEvent): Embedded & Pick<Mounted, "inspect"> => {
+  ({ src, title, version, permissions, access }: Framed, on: OnEvent): Embedded & Pick<Mounted, "inspect" | "print"> => {
     const frame = make("iframe", {
       attributes: { title, sandbox: SANDBOX, referrerpolicy: "no-referrer", ...allowOf(permissions, src), src },
     });
@@ -50,6 +50,7 @@ export const embedOn =
     const mounted = mount({ ...serving, frame, version, access, on });
     return {
       inspect: (parts) => mounted.inspect(parts),
+      print: (asked) => mounted.print(asked),
       close: () => mounted.close(),
       remove: () => {
         void mounted.close();

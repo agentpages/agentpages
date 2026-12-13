@@ -1,5 +1,5 @@
 import { type OpenPage, takePicture, type Watch, type WatchedPage, watchPage } from "@agentpages/renderer";
-import type { Inspection } from "@agentpages/protocol";
+import type { Inspection, Printout, ViewPrintParams } from "@agentpages/protocol";
 import type { Picture } from "@agentpages/server";
 import { Readable } from "node:stream";
 import { vi } from "vitest";
@@ -45,11 +45,11 @@ export interface Taking {
   taken: () => boolean;
 }
 
-/** What a view says of its parts: nothing, when it has none. */
-export const saying = (inspection?: Inspection): OpenPage["inspect"] => () => Promise.resolve(inspection);
+/** What a view says when it is asked: nothing, when it has no parts. */
+export const saying = <T>(answer?: T) => (): Promise<T | undefined> => Promise.resolve(answer);
 
 /** Takes a picture of a page, some of whose answers a test chooses, or of some parts of it. */
-export const taking = (page: Partial<OpenPage> = {}, { y = 0, parts = [] }: { y?: number; parts?: string[] } = {}): Taking => {
+export const taking = (page: Partial<OpenPage> = {}, { y = 0, parts = [], print }: { y?: number; parts?: string[]; print?: ViewPrintParams } = {}): Taking => {
   const { watch, emit } = watched();
   const calls: string[] = [];
   const noting = <T>(name: string, answer: () => Promise<T>): Promise<T> => {
@@ -59,12 +59,14 @@ export const taking = (page: Partial<OpenPage> = {}, { y = 0, parts = [] }: { y?
   const picture = takePicture(
     {
       loaded: () => noting("loaded", page.loaded ?? (() => Promise.resolve())),
-      inspect: (asked) => noting(`inspect ${asked.join(" ")}`, () => (page.inspect ?? saying())(asked)),
+      inspect: (asked) => noting(`inspect ${asked.join(" ")}`, () => (page.inspect ?? saying<Inspection>())(asked)),
+      print: (asked) => noting(`print ${asked.as} ${String(asked.part)}`, () => (page.print ?? saying<Printout>())(asked)),
+      file: ({ sheets }) => noting(`file ${sheets.join(" ")}`, () => Promise.resolve("RklMRQ==")),
       scrollTo: (top) => noting(`scrollTo ${top}`, () => Promise.resolve()),
       measure: () => noting("measure", page.measure ?? (() => Promise.resolve({ width: 800, height: 2000 }))),
       capture: () => noting("capture", () => Promise.resolve("UE5H")),
     },
-    { watch, y, parts, settleTimeoutMs: 10_000 },
+    { watch, y, parts, ...(print && { print }), settleTimeoutMs: 10_000 },
   );
   return { calls, picture, emit, taken: () => calls.includes("capture") };
 };

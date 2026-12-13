@@ -10,6 +10,7 @@ import {
   METHOD_SCHEMAS,
   type MethodName,
   methodNotFound,
+  type Methods,
   NOTIFICATION_SCHEMAS,
   type Peer,
   type PeerHandlers,
@@ -33,8 +34,6 @@ import type { Client, ClientPorts, ViewHandlers } from "./types.js";
 /** How long a view waits for the answer to `ui/initialize`, before it knows the host's `requestTimeoutMs`. */
 const INITIALIZE_TIMEOUT_MS = 30_000;
 
-const INSPECT: Extract<MethodName, "agentpages/view/inspect"> = "agentpages/view/inspect";
-
 const INITIALIZE: InitializeParams = {
   appInfo: { name: "@agentpages/client", version: PROTOCOL_VERSION },
   appCapabilities: {},
@@ -51,18 +50,28 @@ interface Session {
 
 type Asked = Parameters<PeerHandlers["request"]>[0];
 
-const inspected = async ({ id, params }: Asked, { inspect }: ViewHandlers): Promise<Served> => {
-  if (inspect === undefined) return { error: methodNotFound() };
-  const asked = validate(METHOD_SCHEMAS[INSPECT].params, params);
-  if (!asked.ok) return { error: toJsonRpcError(failure({ error: "InvalidParams", requestId: String(id), message: "parts must be a list of at most 100 ids." })) };
-  return { result: await inspect(asked.value) };
+interface Handling<M extends MethodName> {
+  method: M;
+  /** What the params must be, in words. */
+  expected: string;
+  handler: ((params: Methods[M]["params"]) => Promise<Methods[M]["result"]>) | undefined;
+}
+
+/** Answers a request with what the page says, when the page can and the params are right. */
+const answering = async <M extends MethodName>({ id, params }: Asked, { method, expected, handler }: Handling<M>): Promise<Served> => {
+  if (handler === undefined) return { error: methodNotFound() };
+  const asked = validate(METHOD_SCHEMAS[method].params, params);
+  if (!asked.ok) return { error: toJsonRpcError(failure({ error: "InvalidParams", requestId: String(id), message: expected })) };
+  return { result: await handler(asked.value) };
 };
 
 /** The answer to a request of the host. That to a teardown is the last thing the view sends (EXT-8, RPC-4). */
 const serve = (session: Session, asked: Asked): Promise<Served> | Served => {
   const { method } = asked;
+  const { inspect, print } = session.handlers;
   if (method === PING) return { result: {} };
-  if (method === INSPECT) return inspected(asked, session.handlers);
+  if (method === "agentpages/view/inspect") return answering(asked, { method, expected: "parts must be a list of at most 100 ids.", handler: inspect });
+  if (method === "agentpages/view/print") return answering(asked, { method, expected: "as must be pdf or png, part an id, and notes, for a pdf only, true.", handler: print });
   if (method !== UI_TEARDOWN) return { error: methodNotFound() };
   session.end();
   return { result: {}, last: true };

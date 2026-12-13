@@ -9,7 +9,7 @@ import { inTurn, uuid } from "./store.ts";
 import { CAPABILITY, type DeckToStore, storeDeck, type StoredDeck } from "./stored-deck.ts";
 
 /** A deck in a real Store, open in the view of someone who reads it. */
-export interface ViewedDeck extends StoredDeck, Pick<Mounted, "inspect"> {
+export interface ViewedDeck extends StoredDeck, Pick<Mounted, "inspect" | "print"> {
   element: HTMLElement;
   timers: ManualTimers;
   /** The methods that the Store fails at. A test changes them. */
@@ -119,7 +119,7 @@ export const openStored = async (stored: StoredDeck, { refuses, leaves = [], lac
     await stored.edit(...ops);
     await pass();
   };
-  return { ...stored, ...kept, inspect: (parts) => mounted.inspect(parts), answer: late.answer, pass, edit };
+  return { ...stored, ...kept, inspect: (parts) => mounted.inspect(parts), print: (asked) => mounted.print(asked), answer: late.answer, pass, edit };
 };
 
 export interface Viewing extends DeckToStore {
