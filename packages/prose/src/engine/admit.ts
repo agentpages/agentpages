@@ -25,8 +25,8 @@ const isUnsound =
   (yjs: Y.Doc) =>
   (item: Y.Item): boolean => {
     if (item.parent !== againOf(yjs)) return false;
-    const again = againIn(item.parentSub, againOf(yjs).get(String(item.parentSub)));
-    return again === null || !isSound(yjs, [item, again]);
+    const [again] = againIn(item.parentSub, againOf(yjs).get(String(item.parentSub)));
+    return again === undefined || !isSound(yjs, [item, again]);
   };
 
 /** What an update did that no document can have, if anything. */

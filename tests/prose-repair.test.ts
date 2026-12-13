@@ -1,4 +1,4 @@
-import { blocksIn, proseModel, runsIn, TEXT, Unreadable } from "@agentpages/prose";
+import { blocksIn, insertBlocks, proseModel, runsIn, schema, TEXT, Unreadable } from "@agentpages/prose";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
 import { blocksOf, docFrom, doneBy, editedIn, idsOf, type Kept, kept, markerOf, mergedInto, noticesOf, removeBlock, writtenAs } from "./support/prose-live.ts";
@@ -54,6 +54,10 @@ test("[PROSE-12] a text that holds what is neither a letter nor a block cannot b
   text.insertEmbed(0, { image: "x" });
 
   expect(() => blocksIn(text)).toThrow(new Unreadable("A document has no object in a text."));
+});
+
+test("[PROSE-12] blocks are written into the text of a document, and into no other", () => {
+  expect(() => { insertBlocks(new Y.Text(), [0, [schema.nodes.divider.create()]]); }).toThrow(new TypeError("The text is in no document."));
 });
 
 test("[PROSE-15] an agent that makes a block another kind leaves its depth to the person who changes that meanwhile", () => {

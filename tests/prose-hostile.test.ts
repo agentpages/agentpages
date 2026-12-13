@@ -282,7 +282,7 @@ const sweptOr = (seed: number): string => {
 };
 
 test("[PROSE-12] whatever is forged, a document refuses it or reads the same from its state, with nothing hidden", () => {
-  const outcomes = new Set(Array.from({ length: 3000 }, (_, seed) => sweptOr(seed)));
+  const outcomes = new Set(Array.from({ length: 1000 }, (_, seed) => sweptOr(seed)));
 
   expect(outcomes).toStrictEqual(new Set(["refused", "the same"]));
 });

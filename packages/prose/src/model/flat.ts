@@ -1,6 +1,6 @@
 import type { Attrs, Mark, Node, NodeType, Schema } from "prosemirror-model";
 import * as Y from "yjs";
-import { itemAt } from "./again.js";
+import { itemsAt } from "./again.js";
 import { type BlockName, type MarkName, schema } from "./schema.js";
 
 /** What Yjs holds that is no part of a document. */
@@ -167,7 +167,7 @@ const NO_MARKS: Record<string, null> = Object.fromEntries(Object.keys(schema.mar
 export const attributesOf = (marks: readonly Mark[]): Record<string, Attrs | null> => ({ ...NO_MARKS, ...Object.fromEntries(marks.map(({ type, attrs }) => [type.name, attrs])) });
 
 /** The marker at a place of the text. */
-export const markerAt = (text: Y.Text, at: number): Y.Map<unknown> => markerOf(itemAt(text, at)?.content.getContent()[0]);
+export const markerAt = (text: Y.Text, at: number): Y.Map<unknown> => markerOf(itemsAt(text, at).flatMap(({ content }): unknown[] => content.getContent())[0]);
 
 /** Writes the attributes of a block that changed into its marker. */
 export const setAttrs = (marker: Y.Map<unknown>, [was, now]: [Node, Node]): void => {

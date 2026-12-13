@@ -67,6 +67,22 @@ test.each<[string, (document: Kept) => Uint8Array]>([
   expect(readText(document)).toContain("Paragraph 2 with");
 });
 
+/** How many times something of a Yjs document is looked at, to see whether it is there, while a keystroke merges. */
+const looksIn = (blocks: number): number => {
+  const document = documentOf(blocks);
+  readText(document);
+  const typed = doneBy(document, (text) => { text.insert(1, "x"); });
+  const look = vi.spyOn(Y.Item.prototype, "deleted", "get");
+  mergedInto(document, typed);
+  const count = look.mock.calls.length;
+  look.mockRestore();
+  return count;
+};
+
+test("[LIVE-3] a keystroke looks at no more of a document of 500 blocks than of one of 50", () => {
+  expect(looksIn(500)).toBe(looksIn(50));
+});
+
 test("[LIVE-2] the state of a document is the same from the log, however many calls came before", () => {
   const document = documentOf(3);
   const typed = doneBy(document, (text) => { text.insert(1, "x"); });

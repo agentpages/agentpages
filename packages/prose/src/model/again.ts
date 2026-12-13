@@ -16,10 +16,10 @@ export interface Again {
 /** A key and a value, with a space between. */
 const ENTRY = /^(0|[1-9]\d*)\.(0|[1-9]\d*) ([1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/u;
 
-/** What an entry says, or null for one that says nothing. */
-export const againIn = (key: unknown, value: unknown): Again | null => {
+/** What an entry says: one thing, or nothing. */
+export const againIn = (key: unknown, value: unknown): Again[] => {
   const said = typeof value === "string" ? ENTRY.exec(`${String(key)} ${value}`) : null;
-  return said === null ? null : { by: Number(said[1]), copy: Number(said[2]), length: Number(said[3]), client: Number(said[4]), clock: Number(said[5]) };
+  return said === null ? [] : [{ by: Number(said[1]), copy: Number(said[2]), length: Number(said[3]), client: Number(said[4]), clock: Number(said[5]) }];
 };
 
 export const docOf = ({ doc }: Y.Text): Y.Doc => {
@@ -33,7 +33,7 @@ export const againOf = (yjs: Y.Doc): Y.Map<unknown> => yjs.getMap(AGAIN);
 /** The letter that a letter is written again of, or itself. */
 type RootOf = (id: Y.ID) => Y.ID;
 
-const entriesIn = (yjs: Y.Doc): Again[] => [...againOf(yjs).entries()].flatMap(([key, value]) => againIn(key, value) ?? []);
+const entriesIn = (yjs: Y.Doc): Again[] => [...againOf(yjs).entries()].flatMap(([key, value]) => againIn(key, value));
 
 /** What is said of the letters of each client, from the first clock to the last. */
 const saidIn = (yjs: Y.Doc): Map<number, Again[]> => {
@@ -83,17 +83,18 @@ export interface Letter {
   letter: string;
 }
 
-/** The item at a place of a text, if there is one. */
-export const itemAt = (text: Y.Text, at: number): Y.Item | null => {
+/** The item at a place of a text: one, or none at its end. */
+export const itemsAt = (text: Y.Text, at: number): Y.Item[] => {
   const { item } = Y.createRelativePositionFromTypeIndex(text, at);
-  return item === null ? null : itemOf(docOf(text), item);
+  const found = item === null ? null : itemOf(docOf(text), item);
+  return found === null ? [] : [found];
 };
 
 /** The letters of a text that are there, in the items asked for. */
 export const lettersIn = (text: Y.Text, isAsked: (item: Y.Item) => boolean = () => true): Letter[] => {
   const letters: Letter[][] = [];
   let at = 0;
-  for (let item = itemAt(text, 0); item !== null; item = item.right) {
+  for (let [item = null]: (Y.Item | null)[] = itemsAt(text, 0); item !== null; item = item.right) {
     if (item.deleted || !item.countable) continue;
     const [{ content }, start] = [item, at];
     if (content instanceof Y.ContentString && isAsked(item)) letters.push(idsOf(item).map((id, offset) => ({ id, at: start + offset, letter: content.str.charAt(offset) })));

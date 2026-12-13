@@ -156,7 +156,7 @@ export const allWritten = (text: Y.Text, [writes, { origin, most }]: [readonly T
   }
 };
 
-/** Writes blocks into a text at a place. */
+/** Writes blocks into a text at a place. Throws a `TypeError` when the text is in no document. */
 export const insertBlocks = (text: Y.Text, [at, nodes]: [number, readonly Node[]]): void => {
   allWritten(text, [inserted(text, [at, tokensOf(nodes)]), { most: Infinity }]);
 };
