@@ -1,4 +1,4 @@
-import { mount, type StoreLink } from "@agentpages/host";
+import { mount, postTo, type StoreLink } from "@agentpages/host";
 import type { Capability, McpUiPermissions } from "@agentpages/protocol";
 import { isRecord } from "../records.js";
 import type { ShellPorts } from "../types.js";
@@ -36,6 +36,15 @@ const allowOf = (permissions: McpUiPermissions, src: string): { allow?: string }
   return features.length > 0 ? { allow: features.join("; ") } : {};
 };
 
+/**
+ * Lets the document the frame starts with go to the view, and gives the frame the focus before that, unless the viewer
+ * has it on something else. A browser may refuse a view that takes the focus itself.
+ */
+const letIn = (frame: HTMLIFrameElement): void => {
+  if (document.activeElement === document.body) frame.focus();
+  postTo(frame)("open");
+};
+
 /** Puts a page into a sandboxed frame on the stage and serves it there. */
 export const embedOn =
   (make: Make, { element, ...serving }: Stage): ShellPorts["embed"] =>
@@ -43,6 +52,7 @@ export const embedOn =
     const frame = make("iframe", {
       attributes: { title, sandbox: SANDBOX, referrerpolicy: "no-referrer", ...allowOf(permissions, src), src },
     });
+    frame.addEventListener("load", () => { letIn(frame); }, { once: true });
     element.append(frame);
     const mounted = mount({ ...serving, frame, version, access, on });
     return {
