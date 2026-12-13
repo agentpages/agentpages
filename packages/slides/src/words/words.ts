@@ -2,7 +2,7 @@ import type { ElementContent } from "@agentpages/deck";
 import type { JsonSchema, Op } from "@agentpages/protocol";
 import { toJsonSchema } from "@valibot/to-json-schema";
 import * as v from "valibot";
-import { type HeldWords, SlideWordsSchema } from "./schema.js";
+import { type WordsDocument, SlideWordsSchema } from "./schema.js";
 
 /** The collection of what the elements of slides hold, with a document for each slide, until the model of slides has it. */
 export const WORDS = "words";
@@ -13,7 +13,7 @@ export type Contents = ReadonlyMap<string, ElementContent>;
 /** What a slide has in `WORDS`. */
 export interface WordsOfSlide {
   contents: Contents;
-  notes: HeldWords["notes"];
+  notes: WordsDocument["notes"];
 }
 
 /** What is added to a slide. */

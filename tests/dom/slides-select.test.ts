@@ -1,8 +1,8 @@
 import type { NewThing } from "@agentpages/deck";
 import { expect, test } from "vitest";
 import { slideEdit } from "../support/slides.ts";
-import { click, drag, editDeck, elementIn, letGo, placeOf, point, pull, saidIn, savedBy, shownOver } from "../support/slides-edit.ts";
-import { inside, press, sectionIn, type ViewedDeck, viewDeck } from "../support/slides-view.ts";
+import { click, drag, editDeck, elementIn, letGo, lieAt, placeOf, point, pull, saidIn, savedBy, shownOver } from "../support/slides-edit.ts";
+import { inside, onSlideIn, press, sectionIn, viewDeck, type ViewedDeck } from "../support/slides-view.ts";
 
 const BOX = "position:absolute;width:300px;height:200px";
 
@@ -111,9 +111,7 @@ test("[DECK-57] a frame with Shift adds to what is selected, and one that touche
 
 test("[DECK-57] a group that fills the slide is gone through, and a frame in it selects what it holds", async () => {
   const deck = await editDeck(`<section><div style="position:absolute;left:0px;top:0px;width:1920px;height:1080px"><div style="${BOX};left:200px;top:200px"><p>A</p></div></div></section>`);
-  const [all] = [...sectionIn(deck).children];
-  const inner = all?.firstElementChild;
-  if (all === undefined || inner === null || inner === undefined) throw new Error("There is no group.");
+  const [all, inner] = [onSlideIn(deck, "section > div"), onSlideIn(deck, "div > div")];
   click(deck, { on: inner });
   const clicked = [saidIn(deck), shownOver(deck, "outline")];
   click(deck, { on: sectionIn(deck) });
@@ -128,12 +126,11 @@ test("[DECK-57] a group that fills the slide is gone through, and a frame in it 
 
 test("[DECK-57] a picture that fills the slide is what the others are on, and is dragged only once it is selected", async () => {
   const deck = await editDeck('<section><shape kind="rect" style="position:absolute;left:0px;top:0px;width:1920px;height:1080px"></shape></section>');
-  const picture = sectionIn(deck).firstElementChild ?? sectionIn(deck);
   const path = [{ x: 50, y: 50 }, { x: 250, y: 250 }];
-  drag(deck, { on: picture, path, altKey: true });
+  drag(deck, { on: onSlideIn(deck, "shape"), path, altKey: true });
   const framed = [placeOf(deck, ""), shownOver(deck, "outline")];
-  click(deck, { on: picture });
-  drag(deck, { on: sectionIn(deck).firstElementChild ?? picture, path, altKey: true });
+  click(deck, { on: onSlideIn(deck, "shape") });
+  drag(deck, { on: onSlideIn(deck, "shape"), path, altKey: true });
 
   expect([framed, placeOf(deck, "")]).toStrictEqual([["0 0 1920 1080", []], "200 200 1920 1080"]);
 });
@@ -174,8 +171,7 @@ test("[DECK-57] another finger does not move what the first holds", async () => 
 
 test("[DECK-57] a line is hit also a little beside it", async () => {
   const deck = await editDeck('<section><line from="100,100" to="900,100" style="border:2px solid #000000"></line></section>');
-  const line = sectionIn(deck).querySelector("line[data-element]");
-  ShadowRoot.prototype.elementFromPoint = (x, y) => (x === 50 && y === 75 ? line : null);
+  lieAt(onSlideIn(deck, "line[data-element]"), { x: 50, y: 75 });
   click(deck, { on: sectionIn(deck) });
 
   expect([saidIn(deck), shownOver(deck, "grip")]).toStrictEqual(["Line, 1 of 1", []]);
@@ -208,11 +204,11 @@ test("[DECK-57] a group without a size has the outline of what it holds, and is 
   const deck = await editDeck("<section></section>");
   await deck.commit(slideEdit("s1", { ops: [{ op: "insert", root: "elements", things: [{ id: "g", kind: "group", set: { position: "absolute", left: "0px", top: "0px" }, holds: [pinned("a", 200), pinned("b", 800)] }], at: { side: "end" } }] }));
   await deck.pass();
-  const shape = (): HTMLElement => inside(deck.element, ".box .slide").shadowRoot?.querySelector<HTMLElement>("shape") ?? document.body;
+  const shape = (): HTMLElement => onSlideIn(deck, "shape");
   click(deck, { on: shape() });
   const outline = [saidIn(deck), shownOver(deck, "outline")];
   drag(deck, { on: shape(), path: [{ x: 300, y: 300 }, { x: 400, y: 320 }], altKey: true });
-  const { left, top, width } = shape().parentElement?.style ?? {};
+  const { left, top, width } = onSlideIn(deck, "div").style;
 
   expect(outline).toStrictEqual(["Group of 2, 1 of 1", ["100 100 450 100 0"]]);
   expect([left, top, width, shape().style.left]).toStrictEqual(["100px", "20px", "", "200px"]);
@@ -241,7 +237,7 @@ test("[DECK-51] nothing is changed in a show, and all can be again after it", as
 
 test("[DECK-51] a link is opened with ⌘ or Ctrl, and else only selected", async () => {
   const deck = await editDeck('<section><p><a href="https://a.test/">A</a></p></section>');
-  const link = (): Element => sectionIn(deck).querySelector("a") ?? sectionIn(deck);
+  const link = (): Element => onSlideIn(deck, "a");
   click(deck, { on: link() });
   const followed = link().dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true, cancelable: true }));
   const before = [...deck.links, followed];

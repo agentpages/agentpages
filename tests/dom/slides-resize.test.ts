@@ -1,7 +1,6 @@
 import { expect, test } from "vitest";
-import { click, drag, editDeck, elementIn, handleIn, letGo, lookOf, placeOf, pull, savedBy, shownOver } from "../support/slides-edit.ts";
-import { laid } from "../support/layout.ts";
-import { press, type ViewedDeck } from "../support/slides-view.ts";
+import { click, drag, editDeck, elementIn, handleIn, layAt, letGo, lookOf, placeOf, pull, savedBy, shownOver } from "../support/slides-edit.ts";
+import { onSlideIn, press, type ViewedDeck } from "../support/slides-view.ts";
 
 const BOX = "position:absolute;width:300px;height:200px";
 
@@ -10,7 +9,7 @@ const BOXES = `<section><div style="${BOX};left:200px;top:200px"><p>A</p></div><
 type Way = [x: number, y: number];
 
 /** Selects the box A and drags one of its handles. */
-const gripA = (deck: ViewedDeck, [name, [x, y]]: [string, Way], held: Partial<Parameters<typeof pull>[1]> = {}): void => {
+const gripA = (deck: ViewedDeck, { name, by: [x, y], ...held }: { name: string; by: Way } & Partial<Parameters<typeof pull>[1]>): void => {
   click(deck, { on: elementIn(deck, "A") });
   drag(deck, { on: handleIn(deck, name), path: [{ x: 500, y: 500 }, { x: 500 + x, y: 500 + y }], altKey: true, ...held });
 };
@@ -26,9 +25,9 @@ const HANDLES: [string, place: string, cursor: string][] = [
   ["w", "220 200 280 200", "ew-resize"],
 ];
 
-test.each(HANDLES)("[DECK-55] the handle %s moves its own sides and leaves those opposite", async (name, place, cursor) => {
+test.each(HANDLES)("[DECK-55] the handle %s moves its own sides and leaves those opposite", async (...[name, place, cursor]) => {
   const deck = await editDeck(BOXES);
-  gripA(deck, [name, [20, 30]]);
+  gripA(deck, { name, by: [20, 30] });
   await deck.pass();
 
   expect([placeOf(deck, "A"), savedBy(deck), handleIn(deck, name).style.cursor]).toStrictEqual([place, 1, cursor]);
@@ -43,16 +42,16 @@ const RATIOS: [string, Way, place: string][] = [
   ["se", [-2000, -2000], "200 200 12 8"],
 ];
 
-test.each(RATIOS)("[DECK-55] with Shift the handle %s dragged by %j keeps the ratio", async (name, by, place) => {
+test.each(RATIOS)("[DECK-55] with Shift the handle %s dragged by %j keeps the ratio", async (...[name, by, place]) => {
   const deck = await editDeck(BOXES);
-  gripA(deck, [name, by], { shiftKey: true });
+  gripA(deck, { name, by, shiftKey: true });
 
   expect(placeOf(deck, "A")).toBe(place);
 });
 
 test("[DECK-55] no side becomes less than 8 px", async () => {
   const deck = await editDeck(BOXES);
-  gripA(deck, ["se", [-400, -400]]);
+  gripA(deck, { name: "se", by: [-400, -400] });
 
   expect(placeOf(deck, "A")).toBe("200 200 8 8");
 });
@@ -74,17 +73,17 @@ const turnsTo = async ([x, y]: Way, held: { shiftKey?: boolean } = {}): Promise<
   return placeOf(deck, "A");
 };
 
-test.each<[Way, number]>([
-  [[-200, 0], 90],
-  [[200, 0], -90],
-  [[0, -200], 180],
-  [[-100, 100], 45],
-  [[-100, 97], 45],
-  [[-100, 173], 30],
-  [[-100, 157], 32],
-  [[-3, 200], 0],
-])("[DECK-55] the handle under an element that is dragged to %j turns it by %d°", async (to, angle) => {
-  expect(await turnsTo(to)).toBe(angle === 0 ? "200 200 300 200" : `200 200 300 200 rotate(${String(angle)}deg)`);
+test.each<[Way, string]>([
+  [[-200, 0], "rotate(90deg)"],
+  [[200, 0], "rotate(-90deg)"],
+  [[0, -200], "rotate(180deg)"],
+  [[-100, 100], "rotate(45deg)"],
+  [[-100, 97], "rotate(45deg)"],
+  [[-100, 173], "rotate(30deg)"],
+  [[-100, 157], "rotate(32deg)"],
+  [[-3, 200], ""],
+])("[DECK-55] the handle under an element that is dragged to %j turns it: %s", async (to, angle) => {
+  expect(await turnsTo(to)).toBe(`200 200 300 200 ${angle}`.trim());
 });
 
 test("[DECK-55] with Shift an element turns in steps of 15°", async () => {
@@ -122,7 +121,7 @@ test("[DECK-55] what is pinned in a group grows with it, at every depth, and wha
   click(deck, { on: elementIn(deck, "B") });
   drag(deck, { on: handleIn(deck, "se"), path: [{ x: 500, y: 400 }, { x: 800, y: 700 }], altKey: true });
   const inner = elementIn(deck, "A");
-  const heading = inner.querySelector<HTMLElement>("h1") ?? inner;
+  const heading = onSlideIn(deck, "h1");
 
   expect([inner.style.left, inner.style.top, inner.style.width, inner.style.height]).toStrictEqual(["20px", "50px", "200px", "125px"]);
   expect([heading.style.right, heading.style.bottom, heading.style.width, heading.style.height]).toStrictEqual(["20px", "10px", "50%", "50px"]);
@@ -137,9 +136,9 @@ const FLOWS: [title: string, parent: string, child: string, name: string, after:
   ["a block, by its height", "display:block", "min-height:90px;max-width:220px", "s", { height: "150px", "min-height": "0px", "max-width": "220px" }],
 ];
 
-test.each(FLOWS)("[DECK-55] an element that flows in %s gets the size that it is dragged to", async (_title, parent, child, name, after) => {
+test.each(FLOWS)("[DECK-55] an element that flows in %s gets the size that it is dragged to", async (...[_title, parent, child, name, after]) => {
   const deck = await editDeck(`<section><div style="${parent}"><div style="${child}"><p>A</p></div><div><p>B</p></div></div></section>`);
-  laid.set(elementIn(deck, "A").dataset.element ?? "", { left: 100, top: 100, width: 200, height: 100 });
+  layAt(deck, ["A", { left: 100, top: 100, width: 200, height: 100 }]);
   click(deck, { on: elementIn(deck, "A") });
   click(deck, { on: elementIn(deck, "A") });
   drag(deck, { on: handleIn(deck, name), path: [{ x: 300, y: 200 }, { x: 350, y: 250 }], altKey: true });

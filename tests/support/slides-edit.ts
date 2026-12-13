@@ -1,5 +1,6 @@
 import { onTestFinished, vi } from "vitest";
-import { inside, sectionIn, type ViewedDeck, type Viewing, viewDeck } from "./slides-view.ts";
+import { type Area, laid } from "./layout.ts";
+import { inside, openStored, sectionIn, type ViewedDeck, type Viewing, viewDeck } from "./slides-view.ts";
 
 interface Point {
   x: number;
@@ -15,7 +16,7 @@ export const drawFrame = (): void => {
 };
 
 /** Scrolls up and down. What is no number is 0, as in a browser. */
-function scrollBy(this: HTMLElement, _left?: unknown, top?: unknown): void {
+function scrollBy(this: HTMLElement, ...[, top]: unknown[]): void {
   this.scrollTop += Number.isFinite(top) ? Number(top) : 0;
 }
 
@@ -33,9 +34,21 @@ const asWorkedIn = (): void => {
 };
 
 /** A deck that a person may write. */
-export const editDeck = async (html: string, said: Viewing = {}): Promise<ViewedDeck> => {
+export const editDeck = (html: string, said: Viewing = {}): Promise<ViewedDeck> => {
   asWorkedIn();
   return viewDeck({ html, access: "write", ...said });
+};
+
+/** Two windows in which two people have one deck. Each has what the other did after `meet`. */
+export const editTogether = async (html: string): Promise<{ ann: ViewedDeck; ben: ViewedDeck; meet: () => Promise<void> }> => {
+  const ann = await editDeck(html);
+  const ben = await openStored(ann, { access: "write", person: 2 });
+  const meet = async (): Promise<void> => {
+    await ann.pass();
+    await ben.pass();
+    await ann.pass();
+  };
+  return { ann, ben, meet };
 };
 
 /** What stands on the slide itself, or in something on it, by its words. */
@@ -43,6 +56,22 @@ export const elementIn = (deck: ViewedDeck, words: string): HTMLElement => {
   const found = [...sectionIn(deck).querySelectorAll<HTMLElement>("[data-element]")].find((element) => element.textContent.trim() === words);
   if (found === undefined) throw new Error(`There is no ${words}.`);
   return found;
+};
+
+/** Puts an element at one point of the window, and nothing at any other. */
+export const lieAt = (element: Element, { x, y }: Point): void => {
+  ShadowRoot.prototype.elementFromPoint = (left, top) => (left === x && top === y ? element : null);
+};
+
+/** A box that is pinned, as its HTML, with its words. */
+export const boxed = (words: string, look: string): string => `<div style="position:absolute;width:300px;height:200px;${look}"><p>${words}</p></div>`;
+
+/** A slide with two boxes, A and B. */
+export const BOXES = `<section>${boxed("A", "left:200px;top:200px")}${boxed("B", "left:800px;top:240px")}</section>`;
+
+/** Says where a browser lays out an element that flows, by its words. */
+export const layAt = (deck: ViewedDeck, [words, area]: [string, Area]): void => {
+  laid.set(elementIn(deck, words).dataset.element ?? "", area);
 };
 
 /** A point of the slide in the window: the mocked stage shows 1920 px in 960, from 50 and 70 on. */
@@ -87,7 +116,7 @@ export const handleIn = ({ element }: ViewedDeck, name: string): HTMLElement => 
 
 /** What is shown over the slide, such as the outlines: where each is in the stage, as `left top width height angle`. */
 export const shownOver = ({ element }: ViewedDeck, name: string): string[] =>
-  [...element.querySelectorAll<HTMLElement>(`.overlay .${name}`)].filter(({ hidden }) => !hidden).map(({ style }) => [...(style.transform.match(/-?[\d.]+(?=px|deg)/gu) ?? [])].toSpliced(2, 0, style.width.replace("px", ""), style.height.replace("px", "")).join(" "));
+  [...element.querySelectorAll<HTMLElement>(`.overlay .${name}`)].filter(({ hidden }) => hidden === false).map(({ style: { transform, width, height } }) => [...transform.matchAll(/-?[\d.]+(?=px|deg)/gu)].map(String).toSpliced(2, 0, width.replace("px", ""), height.replace("px", "")).join(" "));
 
 /** What is said to who does not see the screen. */
 export const saidIn = ({ element }: ViewedDeck): string => inside(element, ".said").textContent;

@@ -1,12 +1,9 @@
 import { expect, test } from "vitest";
-import { click, clip, drag, editDeck, elementIn, handleIn, lookOf, placeOf, saidIn, savedBy, shownOver, toolIn, wordsIn } from "../support/slides-edit.ts";
-import { laid } from "../support/layout.ts";
+import { boxed, click, clip, drag, editDeck, elementIn, handleIn, layAt, lookOf, placeOf, saidIn, savedBy, shownOver, toolIn, wordsIn } from "../support/slides-edit.ts";
 import { slideEdit } from "../support/slides.ts";
-import { partsIn, press, sectionIn, type ViewedDeck } from "../support/slides-view.ts";
+import { inside, onSlideIn, partsIn, press, sectionIn, type ViewedDeck } from "../support/slides-view.ts";
 
 const BOX = "position:absolute;width:300px;height:200px";
-
-const boxed = (words: string, look: string): string => `<div style="${BOX};${look}"><p>${words}</p></div>`;
 
 const THREE = `<section>${boxed("A", "left:200px;top:200px")}${boxed("B", "left:800px;top:240px")}${boxed("C", "left:500px;top:640px")}</section>`;
 
@@ -30,7 +27,7 @@ const ORDERS: [selected: string, key: KeyboardEventInit & { key: string }, order
   ["C A", { key: "[", code: "BracketLeft" }, "A C B", "Moved back"],
 ];
 
-test.each(ORDERS)("[DECK-52] of A, B and C, %s selected and %j pressed, the order is %s", async (selected, { key, ...held }, after, said) => {
+test.each(ORDERS)("[DECK-52] of A, B and C, %s selected and %j pressed, the order is %s", async (...[selected, { key, ...held }, after, said]) => {
   const deck = await editDeck(THREE);
   selecting(deck, selected);
   press(key, { metaKey: true, ...held });
@@ -79,25 +76,27 @@ test("[DECK-56] what was grouped stays where it shows when the group was turned 
   expect(order(deck)).toBe("B A");
 });
 
-test("[DECK-56] elements that flow are grouped in a group that flows as they do", async () => {
-  const deck = await editDeck('<section><div style="display:flex;gap:20px;align-items:center"><div style="flex:1 1 0"><p>A</p></div><div style="flex:2 1 0"><p>B</p></div><div style="flex:1 1 0"><p>C</p></div></div></section>');
-  ["A", "B", "C"].forEach((words, at) => { laid.set(elementIn(deck, words).dataset.element ?? "", { left: 100 + at * 200, top: 100, width: 180, height: 100 }); });
+/** Goes into what flows and groups the first two there. */
+const groupInFlow = (deck: ViewedDeck): void => {
   click(deck, { on: elementIn(deck, "A") });
   selecting(deck, "A B");
   press("g", { metaKey: true });
-  const row = sectionIn(deck).firstElementChild ?? sectionIn(deck);
+};
 
-  expect(wordsIn(row)).toStrictEqual(["AB", "C"]);
+test("[DECK-56] elements that flow are grouped in a group that flows as they do", async () => {
+  const deck = await editDeck('<section><div style="display:flex;gap:20px;align-items:center"><div style="flex:1 1 0"><p>A</p></div><div style="flex:2 1 0"><p>B</p></div><div style="flex:1 1 0"><p>C</p></div></div></section>');
+  ["A", "B", "C"].forEach((words, at) => { layAt(deck, [words, { left: 100 + at * 200, top: 100, width: 180, height: 100 }]); });
+  groupInFlow(deck);
+
+  expect(wordsIn(onSlideIn(deck, "section > div"))).toStrictEqual(["AB", "C"]);
   expect(lookOf(deck, "AB")).toStrictEqual({ display: "flex", "row-gap": "20px", "column-gap": "20px", "align-items": "center", "flex-grow": "3", "flex-basis": "0px" });
   press("g", { metaKey: true, shiftKey: true });
-  expect([wordsIn(row.isConnected ? row : (sectionIn(deck).firstElementChild ?? row)), lookOf(deck, "A").position]).toStrictEqual([["A", "B", "C"], undefined]);
+  expect([wordsIn(onSlideIn(deck, "section > div")), lookOf(deck, "A").position]).toStrictEqual([["A", "B", "C"], undefined]);
 });
 
 test("[DECK-56] elements of a grid are grouped over as many columns", async () => {
   const deck = await editDeck('<section><div style="display:grid;grid-template-columns:1fr 1fr 1fr"><div><p>A</p></div><div><p>B</p></div><div><p>C</p></div></div></section>');
-  click(deck, { on: elementIn(deck, "A") });
-  selecting(deck, "A B");
-  press("g", { metaKey: true });
+  groupInFlow(deck);
 
   expect(lookOf(deck, "AB")).toMatchObject({ display: "grid", "grid-column-start": "span 2", "grid-template-columns": "repeat(2, 1fr)" });
 });
@@ -239,7 +238,7 @@ test.each(ARROWS)("[DECK-52] %s moves by 1 px, and is over once the focus goes",
   const deck = await editDeck(THREE);
   selecting(deck, "A");
   press(key);
-  (document.activeElement ?? document.body).dispatchEvent(new FocusEvent("blur"));
+  inside(deck.element, ".box").dispatchEvent(new FocusEvent("blur"));
   await deck.pass();
 
   expect([placeOf(deck, "A"), savedBy(deck)]).toStrictEqual([`${place} 300 200`, 1]);
@@ -263,12 +262,11 @@ test("[DECK-56] a group that someone else filled meanwhile is ungrouped with all
   selecting(deck, "A B");
   press("g", { metaKey: true });
   await deck.pass();
-  const group = elementIn(deck, "AB").dataset.element ?? "";
   await deck.commit(slideEdit("s1", { ops: [{ op: "insert", root: "elements", things: [{ id: "z", kind: "shape" }], at: { side: "end" } }] }));
   await deck.pass();
   press("g", { metaKey: true, shiftKey: true });
 
-  expect([group === "", order(deck), handleIn(deck, "se").hidden]).toStrictEqual([false, " A B C", false]);
+  expect([order(deck), handleIn(deck, "se").hidden]).toStrictEqual([" A B C", false]);
   drag(deck, { on: elementIn(deck, "A"), path: [{ x: 300, y: 300 }, { x: 310, y: 300 }], altKey: true });
   expect(placeOf(deck, "B")).toBe("810 240 300 200");
 });

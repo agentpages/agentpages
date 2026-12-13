@@ -49,7 +49,7 @@ const linkTo = ({ target }: StoredDeck, { refused, denied, asked, waiting, late 
       if (late.methods.includes(request.method)) await late.answered;
       waiting.count += 1;
       const denial = denied.get(request.method) ?? (refused.has(request.method) ? "Internal" : undefined);
-      const answer = denial !== undefined ? failed(denial) : await target.view({ ...request, principal });
+      const answer = denial === undefined ? await target.view({ ...request, principal }) : failed(denial);
       waiting.count -= 1;
       return answer;
     },
@@ -79,21 +79,21 @@ const placed = (): HTMLElement => {
   return element;
 };
 
-/** Opens a view of a deck and resolves once it shows. `refuses` is what the Store fails at from the start, `leaves` what it answers only once it is let, and `lacks` what its host does not have. */
-export const openStored = async (stored: StoredDeck, { refuses, leaves = [], lacks, access = "read" }: Pick<Viewing, "refuses" | "leaves" | "lacks" | "access"> = {}): Promise<ViewedDeck> => {
+/** Opens a view of a deck and resolves once it shows. Each `person` who has it open is another number. `refuses` is what the Store fails at from the start, `leaves` what it answers only once it is let, and `lacks` what its host does not have. */
+export const openStored = async (stored: StoredDeck, { refuses, leaves = [], lacks, access = "read", person = 1 }: Pick<Viewing, "refuses" | "leaves" | "lacks" | "access"> & { person?: number } = {}): Promise<ViewedDeck> => {
   forgetListeners();
   const [opIds, waiting, near, far] = [counter(), { count: 0 }, ...portPair()];
   const kept = { refused: new Set(refuses), denied: new Map<string, Denial>(), asked: new Array<string>(), links: new Array<string>(), timers: manualTimers(), element: placed() };
   const late = { methods: leaves, answer: (): void => {}, answered: Promise.resolve() };
   late.answered = new Promise((resolve) => { late.answer = resolve; });
-  const ports = { timers: kept.timers, random: seeded(1) };
+  const ports = { timers: kept.timers, random: seeded(person) };
   const on: Parameters<typeof serve>[0]["on"] = (event) => {
     if (event.kind === "link") kept.links.push(event.url);
   };
   const { files, ...others } = CAPABILITY;
   const capability = { version: PROTOCOL_VERSION, ...others, ...(lacks !== "files" && { files }) };
   serve({ url: stored.url, version: 1, capability, access, link: linkTo(stored, { ...kept, waiting, late }), on, intervalMs: 100 }, { ...ports, port: far, id: counter("host-") });
-  await mountSlidesView(kept.element, { ...ports, port: near, clock: { now: () => 0 }, opId: () => uuid(opIds()), report: (error) => { throw error; } });
+  await mountSlidesView(kept.element, { ...ports, port: near, clock: { now: () => 0 }, opId: () => uuid(person * 1000 + opIds()), report: (error) => { throw error; } });
   await settled(waiting);
   resized();
   const pass = async (ms = 100): Promise<void> => {
@@ -123,7 +123,7 @@ export const viewDeck = async ({ refuses, leaves, lacks, access, ...deck }: View
 };
 
 /** The one element that a selector finds. */
-export const inside = (element: HTMLElement, selector: string): HTMLElement => {
+export const inside = (element: Element, selector: string): HTMLElement => {
   const found = element.querySelector<HTMLElement>(selector);
   if (found === null) throw new Error(`There is no ${selector}.`);
   return found;
@@ -135,6 +135,9 @@ export const sectionIn = (deck: ViewedDeck, box = ".box"): Element => {
   if (section === null || section === undefined) throw new Error("There is no slide.");
   return section;
 };
+
+/** The one element on the slide that a selector finds. */
+export const onSlideIn = (deck: ViewedDeck, selector: string): HTMLElement => inside(sectionIn(deck), selector);
 
 /** What a slide is drawn as, without the ids of its elements. */
 export const drawnIn = (deck: ViewedDeck, box?: string): string => sectionIn(deck, box).innerHTML.replaceAll(/ data-element="[^"]*"/gu, "");

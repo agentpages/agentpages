@@ -148,7 +148,7 @@ test("[DECK-60] things from elsewhere are read when each has the form of a thing
 
   expect(thingsFrom(structuredClone(things))).toStrictEqual(things);
   expect(thingsFrom([nested(20)])).toStrictEqual([nested(20)]);
-  expect(others.map(thingsFrom)).toStrictEqual(others.map(() => {}));
+  expect(others.map(thingsFrom)).toStrictEqual(Array.from(others, () => void 0));
 });
 
 test("[DECK-60] an element is inserted again as it was, with all that it holds", () => {

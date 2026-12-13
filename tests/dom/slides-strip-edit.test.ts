@@ -48,7 +48,7 @@ const letGo = (deck: ViewedDeck): void => { pointInWindow("pointerup", { on: str
 
 const slotIn = (deck: ViewedDeck): string | undefined => {
   const slot = inside(deck.element, ".strip > .slot");
-  return slot.hidden ? undefined : slot.style.transform;
+  return slot.hidden === false ? slot.style.transform : undefined;
 };
 
 test("[DECK-61] a slide is added after the one that a person is at, empty and with the look of that", async () => {
@@ -122,7 +122,7 @@ const DROPS: [line: number, to: number, slot: string | undefined, after: string]
   [2, 480, "translate(0px, 493px)", "One [A] [B] Three Two"],
 ];
 
-test.each(DROPS)("[DECK-61] the line %d that is dragged to %d px goes to where the line shows", async (line, to, slot, after) => {
+test.each(DROPS)("[DECK-61] the line %d that is dragged to %d px goes to where the line shows", async (...[line, to, slot, after]) => {
   const deck = await editDeck(THREE, { outline: SECTIONS });
   pullLine(deck, { line, to });
   const held = [slotIn(deck), lineOf(deck, line).classList.contains("held")];
@@ -194,7 +194,7 @@ const SHIFTS: [line: number, keys: string[], after: string][] = [
   [4, ["ArrowLeft", "ArrowLeft", "ArrowLeft", "ArrowLeft", "ArrowLeft"], "Three One [A] Two [B]"],
 ];
 
-test.each(SHIFTS)("[DECK-61] the line %d goes with Alt and %j a step at a time, and keeps the focus", async (line, keys, after) => {
+test.each(SHIFTS)("[DECK-61] the line %d goes with Alt and %j a step at a time, and keeps the focus", async (...[line, keys, after]) => {
   const deck = await editDeck(THREE, { outline: SECTIONS });
   go(deck, line);
   const button = document.activeElement;
