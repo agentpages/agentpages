@@ -2,7 +2,7 @@ import { lookOfElement, type LineEnd, type SlideElement } from "@agentpages/deck
 import type { ConnectionSite, LaidOutElement } from "@agentpages/pptx";
 import { endsOf } from "../draw/line.js";
 import type { LinePoint } from "../draw/path.js";
-import type { Measured } from "./elements.js";
+import type { Measured } from "./context.js";
 import { pen } from "./paint.js";
 
 const site = ({ dx, dy }: LinePoint): number => dx < 0 ? 1 : dx > 0 ? 3 : dy > 0 ? 2 : 0;

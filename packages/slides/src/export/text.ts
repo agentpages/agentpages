@@ -1,8 +1,9 @@
 import type { Paragraph, TextRun } from "@agentpages/pptx";
 import { px } from "../dom/px.js";
 import type { Paint } from "./paint.js";
+import { inlineStyles, typography } from "./styles.js";
 
-const align = (css: CSSStyleDeclaration): NonNullable<Paragraph["align"]> => {
+export const align = (css: CSSStyleDeclaration): NonNullable<Paragraph["align"]> => {
   const value = css.textAlign;
   if (value === "left" || value === "right" || value === "center" || value === "justify") return value;
   return (value === "end") === (css.direction === "rtl") ? "left" : "right";
@@ -12,7 +13,6 @@ const marks = (node: Element, css: CSSStyleDeclaration): Partial<TextRun> => {
   const href = node.closest("a")?.getAttribute("href");
   const script = node.closest("sub,sup")?.localName;
   return {
-    bold: Number(css.fontWeight) >= 600,
     italic: css.fontStyle === "italic",
     underline: css.textDecorationLine.includes("underline") || node.closest("u") !== null,
     strike: css.textDecorationLine.includes("line-through") || node.closest("s") !== null,
@@ -21,30 +21,64 @@ const marks = (node: Element, css: CSSStyleDeclaration): Partial<TextRun> => {
   };
 };
 
-const run = (node: Element, { palette, losses }: Paint): Omit<TextRun, "text"> => {
-  const css = getComputedStyle(node);
-  const size = px(css.fontSize);
-  if (css.letterSpacing !== "" && css.letterSpacing !== "normal") losses.push("Letter spacing");
-  if (css.textTransform !== "" && css.textTransform !== "none") losses.push("Text case transformation");
-  return { size, color: palette.ink(css.color), font: palette.font(css.fontFamily), ...marks(node, css) };
+const face = (css: CSSStyleDeclaration, { palette, losses }: Paint) => {
+  const font = palette.font(css.fontFamily);
+  const weight = css.fontWeight;
+  if (weight === "600" && /^"?Avenir Next"?(?:,|$)/u.test(css.fontFamily)) return { font: "Avenir Next Demi Bold", bold: false };
+  if (!["", "normal", "bold", "400", "700"].includes(weight)) losses.push(`font-weight ${weight}`);
+  return { font, bold: weight === "bold" || Number(weight) >= 600 };
 };
 
-const runs = (node: Element, paint: Paint): TextRun[] => {
-  const result: TextRun[] = [];
+const letters = (text: string, css: CSSStyleDeclaration): string => {
+  if (css.textTransform === "uppercase") return text.toUpperCase();
+  if (css.textTransform === "lowercase") return text.toLowerCase();
+  if (css.textTransform === "capitalize") return text.replaceAll(/(?<![\p{L}\p{N}’'])\p{L}/gu, (letter) => letter.toUpperCase());
+  return text;
+};
+
+const run = (node: Element, paint: Paint): Omit<TextRun, "text"> => {
+  const css = getComputedStyle(node);
+  const spacing = css.letterSpacing;
+  const letterSpacing = spacing === "normal" ? 0 : px(spacing);
+  typography(css, paint.losses);
+  return { size: px(css.fontSize), color: paint.palette.ink(css.color), letterSpacing, ...face(css, paint), ...marks(node, css) };
+};
+
+export interface Fragment {
+  source: Text | HTMLBRElement;
+  words: TextRun;
+}
+
+export const fragments = (node: Element, paint: Paint): Fragment[] => {
+  const result: Fragment[] = [];
+  const css = getComputedStyle(node);
   for (const child of node.childNodes) {
-    if (child instanceof Text) result.push({ text: child.data, ...run(node, paint) });
-    else if (child instanceof HTMLBRElement) result.push({ text: "\n", ...run(node, paint) });
-    else if (child instanceof Element && !child.matches("ol,ul,.behind")) result.push(...runs(child, paint));
+    if (child instanceof Text || child instanceof HTMLBRElement) {
+      const text = child instanceof Text ? letters(child.data, css) : "\n";
+      result.push({ source: child, words: { text, ...run(node, paint) } });
+    } else if (child instanceof Element && !child.matches("ol,ul,.behind")) {
+      inlineStyles(getComputedStyle(child), paint.losses);
+      result.push(...fragments(child, paint));
+    }
   }
   return result;
 };
 
+const heightOf = (node: Element, css: CSSStyleDeclaration): number => {
+  const leading = px(css.lineHeight);
+  if (Number.isFinite(leading) || node.getClientRects().length === 0) return leading;
+  const range = document.createRange();
+  range.selectNodeContents(node);
+  const [line] = range.getClientRects();
+  return Number(line?.height);
+};
+
 const paragraph = (node: Element, paint: Paint): Paragraph => {
   const css = getComputedStyle(node);
-  const leading = px(css.lineHeight);
-  const words = runs(node, paint);
-  if (node.lastElementChild?.localName === "br" && words.at(-1)?.text === "\n") words.pop();
-  return { align: align(css), runs: words, ...(Number.isFinite(leading) && { lineSpacing: { px: leading } }) };
+  const leading = heightOf(node, css);
+  const runs = fragments(node, paint).map(({ words }) => words);
+  if (node.lastElementChild?.localName === "br" && runs.at(-1)?.text === "\n") runs.pop();
+  return { align: align(css), runs, ...(Number.isFinite(leading) && { lineSpacing: { px: leading } }) };
 };
 
 const level = (item: Element, root: Element): number => {

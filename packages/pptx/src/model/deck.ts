@@ -17,6 +17,7 @@ export interface Pen {
 export interface TextRun {
   text: string;
   size: number;
+  letterSpacing?: number;
   font?: string;
   color?: Ink;
   bold?: boolean;
@@ -34,7 +35,13 @@ export interface Paragraph {
   list?: { kind: "bullet" | "number"; depth: number };
 }
 
-export interface LaidOutCell {
+/** The distances from the edges of a text box or cell to its text, in slide pixels. */
+export interface TextFrame {
+  insets?: Partial<Record<Edge, number>>;
+  anchor?: "top" | "middle" | "bottom";
+}
+
+export interface LaidOutCell extends TextFrame {
   paragraphs: readonly Paragraph[];
   colspan?: number;
   rowspan?: number;
@@ -99,7 +106,7 @@ export interface LaidOutLine {
 
 export type ShapePreset = "rect" | "rounded" | "ellipse" | "diamond" | "triangle" | "arrow" | "star" | "callout";
 
-export type TextShape = { fill?: Fill; stroke?: Pen } & (
+export type TextShape = TextFrame & { fill?: Fill; stroke?: Pen; wrap?: boolean } & (
   | { kind: "text"; paragraphs: readonly Paragraph[] }
   | { kind: "shape"; shape: ShapePreset; paragraphs?: readonly Paragraph[] }
 );

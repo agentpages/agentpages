@@ -1,13 +1,16 @@
 import type { LaidOutCell, LaidOutTable } from "../model/deck.js";
 import { emu, measure, tag } from "../office/xml.js";
 import { fillOf, strokeOf } from "./paint.js";
-import { body, type TextContext } from "./text.js";
+import { anchors, body, type TextContext } from "./text.js";
 
 const edges = [["left", "lnL"], ["right", "lnR"], ["top", "lnT"], ["bottom", "lnB"]] as const;
 
-const properties = ({ fill, borders }: LaidOutCell, { loss }: TextContext): string => {
+const properties = ({ fill, borders, insets = {}, anchor = "top" }: LaidOutCell, { loss }: TextContext): string => {
   const lines = edges.map(([edge, name]) => strokeOf(borders?.[edge], { name })).join("");
-  return tag("a:tcPr", { marL: 0, marR: 0, marT: 0, marB: 0, $: lines + fillOf(fill, loss) });
+  return tag("a:tcPr", {
+    marL: emu(insets.left ?? 0), marR: emu(insets.right ?? 0), marT: emu(insets.top ?? 0), marB: emu(insets.bottom ?? 0),
+    anchor: anchors[anchor], $: lines + fillOf(fill, loss),
+  });
 };
 
 interface GridCell {
@@ -22,7 +25,7 @@ const render = ({ cell, look, x, y }: GridCell, context: TextContext): string =>
   return tag("a:tc", {
     gridSpan: x === 0 ? cell.colspan : undefined, rowSpan: y === 0 ? cell.rowspan : undefined,
     hMerge: x > 0, vMerge: y > 0,
-    $: tag("a:txBody", { $: body(paragraphs, context) }) + look,
+    $: tag("a:txBody", { $: body({ paragraphs }, context) }) + look,
   });
 };
 

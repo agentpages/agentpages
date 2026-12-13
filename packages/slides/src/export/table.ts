@@ -1,12 +1,17 @@
 import type { LaidOutCell, LaidOutTable } from "@agentpages/pptx";
 import { background, borders, type Paint } from "./paint.js";
+import { decoration, padding } from "./styles.js";
 import { paragraphsOf } from "./text.js";
 
 const cellOf = (node: HTMLTableCellElement, paint: Paint): LaidOutCell => {
   const css = getComputedStyle(node);
   const fill = background(css, paint);
+  paint.losses.push(...decoration(css));
+  if (css.verticalAlign === "baseline") paint.losses.push("Cell baseline alignment");
+  if (css.transform && css.transform !== "none") paint.losses.push("Cell rotation");
+  const anchor = css.verticalAlign === "middle" || css.verticalAlign === "bottom" ? css.verticalAlign : "top";
   return {
-    paragraphs: paragraphsOf(node, paint), colspan: node.colSpan, rowspan: node.rowSpan,
+    anchor, insets: padding(css, false), paragraphs: paragraphsOf(node, paint), colspan: node.colSpan, rowspan: node.rowSpan,
     borders: borders(css, paint.palette), ...(fill !== undefined && { fill }),
   };
 };

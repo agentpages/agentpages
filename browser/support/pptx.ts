@@ -18,6 +18,7 @@ export const pptxFrom = async (page: Page, html: string): Promise<Uint8Array> =>
   const script = bundles.flatMap(({ chunks }) => chunks).find((chunk) => chunk.type === "chunk");
   if (script?.type !== "chunk") throw new Error("Missing browser entry");
   await page.goto("about:blank");
+  await page.setContent("<!doctype html>");
   await page.addScriptTag({ content: script.code });
   const { slides, contents, added } = accepted(html);
   const bytes = await page.evaluate(async ({ sources, entries, theme }) => {

@@ -39,7 +39,7 @@ export type Fill = Ink | (({
 export type Ink = ThemeColor | `#${string}`;
 
 // @public (undocumented)
-export interface LaidOutCell {
+export interface LaidOutCell extends TextFrame {
     // (undocumented)
     borders?: Partial<Record<Edge, Pen>>;
     // (undocumented)
@@ -241,6 +241,14 @@ export interface TableRow {
     height: number;
 }
 
+// @public
+export interface TextFrame {
+    // (undocumented)
+    anchor?: "top" | "middle" | "bottom";
+    // (undocumented)
+    insets?: Partial<Record<Edge, number>>;
+}
+
 // @public (undocumented)
 export interface TextRun {
     // (undocumented)
@@ -254,6 +262,8 @@ export interface TextRun {
     // (undocumented)
     italic?: boolean;
     // (undocumented)
+    letterSpacing?: number;
+    // (undocumented)
     script?: "super" | "sub";
     // (undocumented)
     size: number;
@@ -266,9 +276,10 @@ export interface TextRun {
 }
 
 // @public (undocumented)
-export type TextShape = {
+export type TextShape = TextFrame & {
     fill?: Fill;
     stroke?: Pen;
+    wrap?: boolean;
 } & ({
     kind: "text";
     paragraphs: readonly Paragraph[];

@@ -13,6 +13,7 @@ const { bytes, notices } = await writePptx(deck);
 
 - Give the slides in deck order and the elements of a slide or group in paint order. Each box is in slide pixels before rotation, even in a group. One pixel is 9,525 EMU. Angles run clockwise from the right.
 - Use a theme colour by its slot, or give a colour as `#rrggbb` or `#rrggbbaa`. The fonts `+mj-lt` and `+mn-lt` follow the heading and body of the theme. Runs use the body font by default. List depth starts at zero.
+- Give run character spacing in pixels, including negative values for tight tracking. Text boxes and cells take pixel insets and a top, middle or bottom anchor. Set `wrap` to `false` for a text box whose line breaks are already fixed.
 - A line runs from the top left of its box to the bottom right. Use `flipX` and `flipY` for the other directions. An end sticks to an element by its slide-local id and the connection site of its PowerPoint preset. On a rectangle, sites 0 to 3 are top, left, bottom and right.
 - Give each crop as the fraction cut from that side. A drawing, frame or video takes the bytes of its still picture.
 - Omit cells covered by a span. Give a value for every category of a chart, with `null` for a gap. Point charts use markers on a category axis.

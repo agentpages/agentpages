@@ -269,3 +269,19 @@ test("[SLIDE-43] group child coordinates use the same origin and scale as their 
   expect(order(one(connector, "cNvCxnSpPr"))).toBe("stCxn endCxn");
   expect(attr(one(connector, "prstDash"), "val")).toBe("dash");
 });
+
+test("[SLIDE-43] text frame margins use EMUs and signed spacing uses hundredths of a point even alongside a link", async () => {
+  const { page } = await exported([{ kind: "text", id: "inset", box, anchor: "bottom", wrap: false,
+    insets: { left: 1, right: 2, top: 3, bottom: 4 },
+    paragraphs: [{ runs: [{ text: "X", size: 12, href: "https://example.com", letterSpacing: -0.5 }, { text: "Y", size: 24, letterSpacing: 1.25 }] }],
+  }]);
+  const body = one(page, "bodyPr");
+  expect(["lIns", "rIns", "tIns", "bIns"].map((side) => attr(body, side))).toEqual(["9525", "19050", "28575", "38100"]);
+  expect(attr(body, "anchor")).toBe("b");
+  expect(attr(body, "wrap")).toBe("none");
+  expect(order(body)).toBe("noAutofit");
+  expect(all(page, "rPr").map((r) => attr(r, "spc"))).toEqual(["-37", "94"]);
+  expect(order(one(page, "rPr"))).toBe("solidFill latin hlinkClick");
+  expect(attr(one(slide, "bodyPr"), "wrap")).toBe("square");
+  expect(attr(one(slide, "bodyPr"), "anchor")).toBe("t");
+});

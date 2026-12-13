@@ -5,6 +5,7 @@ import { inTurn } from "../tests/support/store.ts";
 import { deckOf } from "../tests/support/trial-decks.ts";
 import { openDeck, publishDeck } from "./support/deck.ts";
 import { pptxFrom } from "./support/pptx.ts";
+import { compareText, shownText } from "./support/pptx-text.ts";
 import { test } from "./support/test.ts";
 
 test.use({ viewport: { width: 1920, height: 1400 } });
@@ -38,19 +39,22 @@ test("[SLIDE-44] the PowerPoint boxes of the board report agree with the viewer 
   const shown = await inTurn([1, 2, 3, 4], async (number) => {
     await view.getByRole("group", { name: `Slide ${String(number)} of` }).waitFor();
     const elements = await measured(view);
+    const shownRuns = await shownText(view);
     await view.locator(".box section").screenshot({ path: test.info().outputPath(`slide-${String(number)}.png`) });
     await page.keyboard.press("ArrowRight");
-    return { number, elements };
+    return { number, elements, shownRuns };
   });
   const bytes = await pptxFrom(page, html);
   await writeFile(test.info().outputPath("board-report.pptx"), bytes);
   const deck = await JSZip.loadAsync(bytes);
   expect(deck.file(/^ppt\/slides\/slide\d+\.xml$/u)).toHaveLength(4);
   expect(deck.file(/^ppt\/media\/.*\.png$/u).length).toBeGreaterThan(0);
-  await inTurn(shown, async ({ number, elements }) => {
+  await inTurn(shown, async ({ number, elements, shownRuns }) => {
     expect(elements.length).toBeGreaterThan(0);
     const part = deck.file(`ppt/slides/slide${String(number)}.xml`);
-    const saved = await boxes(page, String(await part?.async("string")));
+    const source = String(await part?.async("string"));
+    const saved = await boxes(page, source);
+    await compareText(page, { source, shown: shownRuns });
     for (const { id, box } of elements) {
       expect(saved[id], id).toHaveLength(4);
       box.forEach((px, at) => { expect(Math.abs(px - Number(saved[id]?.[at])), id).toBeLessThanOrEqual(1); });

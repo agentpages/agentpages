@@ -5,6 +5,7 @@ import { SlideView } from "../draw/slide-view.js";
 import { elementsOf } from "./elements.js";
 import { StillImages } from "./images.js";
 import { background } from "./paint.js";
+import { slideStyles } from "./styles.js";
 import { Palette } from "./theme.js";
 
 /** A snapshot of the slides in viewer order and the files they refer to. */
@@ -38,9 +39,10 @@ const measure = async ({ id, isSkipped = false }: PptxDeck["slides"][number], { 
     view.drawn.forEach((node) => {
       if (getComputedStyle(node).transform !== "none") node.style.transform = "rotate(0deg)";
     });
-    const losses = [...palette.extra];
+    const css = getComputedStyle(view.section);
+    const losses = [...palette.extra, ...slideStyles(css)];
     if (notes?.some((words) => words.some((word) => Object.keys(word).length > 1)) === true) losses.push("Speaker notes kept as plain text");
-    const fill = background(getComputedStyle(view.section), { palette, losses });
+    const fill = background(css, { palette, losses });
     const elements = await elementsOf(slide.elements, { ...view.layout(), slide: id, nodes: view.drawn, theme, contents, images, notices, palette });
     return {
       id, elements, skipped: isSkipped, transition: slide.attributes.transition ?? "none", unsupported: losses,

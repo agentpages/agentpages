@@ -86,7 +86,7 @@ const shapeOf = (item: Extract<LaidOutElement, { kind: "text" | "shape" }>, cont
   const preset = item.kind === "text" ? "rect" : PRESETS[item.shape];
   const look = fillOf(item.fill, loss) + strokeOf(item.stroke);
   const props = tag("p:spPr", { $: transform(item) + geometry(preset) + look });
-  const text = item.paragraphs === undefined ? "" : tag("p:txBody", { $: body(item.paragraphs, context) });
+  const text = item.paragraphs === undefined ? "" : tag("p:txBody", { $: body({ ...item, paragraphs: item.paragraphs }, context) });
   return tag("p:sp", { $: fixed("Sp", { name, extra }) + props + text });
 };
 

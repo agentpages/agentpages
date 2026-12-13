@@ -1,4 +1,4 @@
-import type { Paragraph, TextRun } from "../model/deck.js";
+import type { Paragraph, TextFrame, TextRun } from "../model/deck.js";
 import type { Relationships } from "../office/relationships.js";
 import { clean, emu, escapeXml, type Loss, measure, tag } from "../office/xml.js";
 import { solid } from "./paint.js";
@@ -18,10 +18,13 @@ const link = (href: string, { links, loss }: TextContext): string => {
 
 const baseline = { super: 30000, sub: -25000 };
 
+const tracking = (value?: number): number | undefined => value === undefined ? undefined : measure(Math.round(value * 75), [-400000, 400000]);
+
 const properties = (run: TextRun, context: TextContext): string => {
   const { font = "+mn-lt", size, color = "dk1", href, underline = href !== undefined, script } = run;
   return tag("a:rPr", {
     sz: measure(Math.round(size * 75), [100, 400000]),
+    spc: tracking(run.letterSpacing),
     b: run.bold, i: run.italic, u: underline ? "sng" : "none",
     strike: run.strike === true ? "sngStrike" : "noStrike", baseline: script && baseline[script],
     $: solid(color) + tag("a:latin", { typeface: clean(font, context.loss) }) + (href === undefined ? "" : link(href, context)),
@@ -59,6 +62,20 @@ const paragraph = ({ runs, list, align = "left", lineSpacing }: Paragraph, conte
   return tag("a:p", { $: start + runs.map((run) => words(run, context)).join("") });
 };
 
-export const body = (paragraphs: readonly Paragraph[], context: TextContext): string =>
-  '<a:bodyPr lIns="0" tIns="0" rIns="0" bIns="0"><a:noAutofit/></a:bodyPr><a:lstStyle/>' +
-  (paragraphs.length === 0 ? "<a:p/>" : paragraphs.map((p) => paragraph(p, context)).join(""));
+export const anchors = { top: "t", middle: "ctr", bottom: "b" };
+
+interface TextBody extends TextFrame {
+  paragraphs: readonly Paragraph[];
+  wrap?: boolean;
+}
+
+const inset = (value = 0): number => emu(value);
+
+export const body = ({ paragraphs, insets = {}, anchor = "top", wrap = true }: TextBody, context: TextContext): string => {
+  const props = tag("a:bodyPr", {
+    lIns: inset(insets.left), tIns: inset(insets.top), rIns: inset(insets.right), bIns: inset(insets.bottom),
+    anchor: anchors[anchor], wrap: wrap ? "square" : "none", $: "<a:noAutofit/>",
+  });
+  const content = paragraphs.length === 0 ? "<a:p/>" : paragraphs.map((p) => paragraph(p, context)).join("");
+  return props + "<a:lstStyle/>" + content;
+};

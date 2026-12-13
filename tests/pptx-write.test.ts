@@ -133,3 +133,11 @@ test("[SLIDE-43] legal boundary values include hairlines, exactly one point, zer
   ] }]);
   expect(result.notices).toEqual([]);
 });
+
+test("[SLIDE-43] invalid character spacing and nonfinite text insets are refused", async () => {
+  await Promise.all([Number.NaN, -5334, 5334].map(async (letterSpacing) => {
+    const runs = [{ text: "price", size: 24, letterSpacing }];
+    await expect(write([{ ...basic, paragraphs: [{ runs }] }])).rejects.toThrow(RangeError);
+  }));
+  await expect(write([{ ...basic, paragraphs: [], insets: { top: Infinity } }])).rejects.toThrow(new RangeError("tIns"));
+});
