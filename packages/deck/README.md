@@ -14,6 +14,6 @@ The model of slides of [agentpages](../../README.md): what a slide and a theme h
 | [live](src/live) | What a Store asks: which updates may merge, and what a merge leaves to mend |
 | [slide](src/slide), [deck](src/deck) | The two kinds of documents, each a layout and how it reads |
 
-`createSlideDocument({ maxElements })` and `createDeckDocument({ maxSlides, maxStyles })` each return a `model` for a Store, and `edit(yjs, { ops, random })` for whoever has a copy of the document. `readSlide(yjs)` and `readDeck(yjs)` say what is in one. An edit is one Yjs transaction, so a Yjs undo takes it back whole.
+`createSlideDocument({ maxElements })` and `createDeckDocument({ maxSlides, maxStyles })` each return a `model` for a Store, and `edit(yjs, { ops, random })` for whoever has a copy of the document. `readSlide(yjs)` and `readDeck(yjs)` say what is in one. An edit is one Yjs transaction, so a Yjs undo takes it back whole. `thingOf(element)` is an element as an `insert` takes it, and `thingsFrom(value)` reads such things from what came from elsewhere, as a clipboard.
 
 `styleFault(name, value)`, `elementFault(kind, [name, value])` and `slideFault(name, value)` return nothing for what can be stored. Otherwise they say what was received and what is allowed, which `faultMessage` puts in words. A new property is a new line of one table.

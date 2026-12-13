@@ -9,6 +9,9 @@ import { LiveVerdict } from '@agentpages/protocol';
 import * as Y from 'yjs';
 
 // @public
+export const classEntries: (classes: readonly string[]) => Record<string, true>;
+
+// @public
 export const createDeckDocument: (input: {
     maxSlides: number;
     maxStyles: number;
@@ -145,6 +148,11 @@ export type ElementKind = (typeof ELEMENT_KINDS)[number];
 // @public
 export const faultMessage: (input: PropertyFault) => string;
 
+// Warning: (ae-forgotten-export) The symbol "RandomNumber" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const freeId: (taken: ReadonlySet<string>, random: RandomNumber) => string;
+
 // @public
 export const holdsElements: (kind: ElementKind) => boolean;
 
@@ -201,6 +209,12 @@ export interface HtmlSource {
     theme: Theme;
 }
 
+// @public (undocumented)
+export const INHERITED: readonly InheritedName[];
+
+// @public
+export type InheritedName = "color" | "font-family" | "font-size" | "font-weight" | "font-style" | "font-variant-numeric" | "line-height" | "letter-spacing" | "text-align" | "text-transform" | "text-shadow" | "white-space" | "writing-mode";
+
 // @public
 export const isDrawingAttribute: (name: string, value: string) => boolean;
 
@@ -252,6 +266,9 @@ export interface ListItem {
 
 // @public (undocumented)
 export const lookOfElement: (theme: Theme, element: SlideElement) => Style;
+
+// @public (undocumented)
+export const lookOfSlide: (theme: Theme, slide: Slide) => Style;
 
 // @public
 export interface NewThing {
@@ -486,6 +503,9 @@ export type ThemeToken = {
 };
 
 // @public
+export const thingOf: (input: SlideElement) => NewThing;
+
+// @public
 export type ThingOp = {
     op: "insert";
     root: string;
@@ -508,6 +528,9 @@ export type ThingOp = {
     id?: string | undefined;
     set: Record<string, unknown>;
 };
+
+// @public
+export const thingsFrom: (value: unknown) => NewThing[] | undefined;
 
 // @public
 export type ThingTarget = {

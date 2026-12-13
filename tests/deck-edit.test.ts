@@ -1,4 +1,4 @@
-import { createSlideDocument } from "@agentpages/deck";
+import { createSlideDocument, thingOf, thingsFrom } from "@agentpages/deck";
 import { expect, test } from "vitest";
 import { agentDoes, entriesOf, grouped, insertAt, invalid, merging, type Open, personPuts, readingOf, saying, shape, slideWith, SLIDES, thing } from "./support/deck-live.ts";
 import { kept, refusalOf } from "./support/prose-live.ts";
@@ -138,4 +138,24 @@ test("[DECK-19] a slide holds as many elements as its host lets it, and one that
   expect(refused(slide, { op: "delete", root: "elements", ids: ["a"], force: true }, insert(...texts(1)))).toBe("done");
   expect(refusalOf(SLIDES.model.merge(slide, more))).toMatchObject({ code: "limit" });
   expect([less, personPuts(slide, { "a/color": "#112233" })].map((update) => refusalOf(smaller.merge(slide, update)))).toStrictEqual(["done", "done"]);
+});
+
+const nested = (deep: number): object => (deep === 0 ? { kind: "text" } : { kind: "group", holds: [nested(deep - 1)] });
+
+test("[DECK-40] things from elsewhere are read when each has the form of a thing, and else none of them is", () => {
+  const things = [{ id: "a", kind: "group", set: { left: "1px" }, holds: [{ kind: "text" }] }];
+  const others = [undefined, "a", {}, [{ id: "a" }], [{ kind: "text", style: {} }], [{ kind: "group", holds: [{}] }], [nested(500)]];
+
+  expect(thingsFrom(structuredClone(things))).toStrictEqual(things);
+  expect(thingsFrom([nested(20)])).toStrictEqual([nested(20)]);
+  expect(others.map(thingsFrom)).toStrictEqual(others.map(() => {}));
+});
+
+test("[DECK-40] an element is inserted again as it was, with all that it holds", () => {
+  const slide = slideWith(thing("g", { kind: "group", set: { left: "1px", "class/aa": true, locked: true }, holds: [{ id: "b", kind: "text", set: { tag: "p" } }] }));
+  const { elements } = readingOf(slide).slide;
+  const copy = slideWith(...elements.map(thingOf));
+
+  expect(elements[0]?.classes).toStrictEqual(["aa"]);
+  expect(readingOf(copy).slide).toStrictEqual(readingOf(slide).slide);
 });

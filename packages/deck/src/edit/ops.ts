@@ -31,6 +31,20 @@ const ThingSchema: v.GenericSchema<NewThing> = v.strictObject({
   holds: v.optional(v.array(v.lazy(() => ThingSchema))),
 });
 
+/** The deepest that a value in an op is: two levels for each thing in another, and some around and in them. */
+const DEEPEST = 2 * MOST_DEEP + 10;
+
+const inside = (value: unknown): unknown[] => (typeof value === "object" && value !== null ? Object.values(value) : []);
+
+/** Whether some values hold others for more levels than are left. */
+const isDeeper = (values: readonly unknown[], left: number): boolean => values.length > 0 && (left === 0 || isDeeper(values.flatMap(inside), left - 1));
+
+/** Things from a value that came from elsewhere, or nothing when it is no list of them. What each has is checked where it is inserted. */
+export const thingsFrom = (value: unknown): NewThing[] | undefined => {
+  const read = isDeeper([value], DEEPEST) ? undefined : v.safeParse(v.array(ThingSchema), value);
+  return read?.success === true ? read.output : undefined;
+};
+
 const IdsSchema = v.array(v.string());
 
 const AtSchema = v.variant("side", [
@@ -46,14 +60,6 @@ const OpsSchema: v.GenericSchema<ThingOp[]> = v.array(
     v.strictObject({ op: v.literal("set"), root: v.string(), id: v.optional(v.string()), set: PropertiesSchema }),
   ]),
 );
-
-/** The deepest that a value in an op is: two levels for each thing in another, and some around and in them. */
-const DEEPEST = 2 * MOST_DEEP + 10;
-
-const inside = (value: unknown): unknown[] => (typeof value === "object" && value !== null ? Object.values(value) : []);
-
-/** Whether some values hold others for more levels than are left. */
-const isDeeper = (values: readonly unknown[], left: number): boolean => values.length > 0 && (left === 0 || isDeeper(values.flatMap(inside), left - 1));
 
 /** The ops that were asked for. Throws why when they are none. */
 export const opsFrom = (asked: unknown): ThingOp[] => {
