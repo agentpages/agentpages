@@ -7,6 +7,7 @@ import { type DocumentLayout, rootsOf } from "../things/things.js";
 import { admit } from "./admit.js";
 import { mended } from "./mend.js";
 import { asStore } from "./store.js";
+import { unseen } from "./unseen.js";
 import { contradicts, readUpdate, updateFault } from "./update.js";
 
 const checkUpdate = (yjs: Y.Doc, [layout, bytes]: [DocumentLayout, Uint8Array]): void => {
@@ -19,7 +20,7 @@ const checkUpdate = (yjs: Y.Doc, [layout, bytes]: [DocumentLayout, Uint8Array]):
 
 const isComplete = ({ store }: Y.Doc): boolean => store.pendingStructs === null && store.pendingDs === null;
 
-/** Merges an update, or throws why not. Returns what it mended, in words. */
+/** Merges an update, or throws why not. Returns in words what it mended, and what of the update shows nowhere. */
 export const merged = (yjs: Y.Doc, [layout, document, update]: [DocumentLayout, LiveDocument, Uint8Array]): string[] => {
   checkUpdate(yjs, [layout, update]);
   const roots = rootsOf(layout);
@@ -32,5 +33,5 @@ export const merged = (yjs: Y.Doc, [layout, document, update]: [DocumentLayout, 
   const { entries, notices } = mended(layout, [was, now]);
   refuseDepth(layout, entries);
   asStore(yjs, [document, () => { writeEntries(yjs, [now, entries]); }]);
-  return notices;
+  return [...notices, ...unseen(layout, [was, now])];
 };
