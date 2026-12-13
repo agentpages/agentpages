@@ -24,6 +24,7 @@ export class Status {
   #isLate = false;
   #isCurrent = true;
   #isSaved = true;
+  #isAnswered = true;
   #isSlow = false;
   #fault = "";
   #stopWaiting: Cancel = nothing;
@@ -37,9 +38,10 @@ export class Status {
     });
   }
 
-  /** Called with how many changes of this person the Store does not have yet. */
-  unsent(count: number): void {
+  /** Called with how many changes of this person the Store does not have yet, and whether none of them went without an answer. */
+  unsent(count: number, isAnswered: boolean): void {
     this.#stopWaiting();
+    this.#isAnswered = isAnswered;
     this.#isSaved = count === 0;
     if (!this.#isSaved) this.#fault = "";
     this.#isSlow = false;
@@ -80,7 +82,7 @@ export class Status {
     const isWaiting = this.#isLate && !this.#isLoaded;
     const told: [boolean, string][] = [
       [this.#fault !== "", this.#fault],
-      [!this.#isCurrent, this.#isSaved ? "Offline" : "Offline, will save when reconnected"],
+      [!this.#isCurrent || !this.#isAnswered, this.#isSaved ? "Offline" : "Offline, will save when reconnected"],
       [isWaiting, "Loading…"],
       [!this.#isSaved && this.#isSlow, "Saving…"],
     ];

@@ -32,8 +32,8 @@ export const mountDeckView = (parent: Element, { state, files, timers, random, c
   }));
   if (canEdit) {
     editDeck({ screen, feed, timers, random });
-    state.watchUnsent((count) => {
-      status.unsent(count);
+    state.watchUnsent((count, answered) => {
+      status.unsent(count, answered);
     });
   }
   feed.follow();

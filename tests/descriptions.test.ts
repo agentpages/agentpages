@@ -26,7 +26,7 @@ test.each(TOOL_NAMES)("[STORE-1] the description of %s says what the tool does, 
 });
 
 test("[STORE-1] what a tool says of a field is in sentences", () => {
-  const said = TOOL_NAMES.flatMap((tool) => [...JSON.stringify(toolInputSchema(tool)).matchAll(/"description":"([^"]*)"/gu)].map(([, words]) => words));
+  const said = TOOL_NAMES.flatMap((tool) => [...JSON.stringify(toolInputSchema(tool)).matchAll(/"description":("(?:[^"\\]|\\.)*")/gu)].map(([, words = ""]): unknown => JSON.parse(words)));
 
   expect(said.length).toBeGreaterThan(10);
   expect(said.filter((words) => !/^[A-Z].+\.$/u.test(String(words)))).toStrictEqual([]);

@@ -31,8 +31,8 @@ export const showBoard = (parent: Element, { state, random, canEdit, timers, fil
   }));
   if (canEdit) {
     view.edit({ live, timers, carried: new CarriedFiles({ files, pictures, random }), tell: (words) => { status.tell(words); } });
-    state.watchUnsent((count) => {
-      status.unsent(count);
+    state.watchUnsent((count, answered) => {
+      status.unsent(count, answered);
     });
   }
   live.follow();

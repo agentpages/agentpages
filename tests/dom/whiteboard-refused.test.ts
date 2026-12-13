@@ -1,11 +1,11 @@
 import { expect, test } from "vitest";
 import { drag, editFromCorner, lieUnder, outlinesIn, savesOf } from "../support/board-hands.ts";
-import { inside } from "../support/opened-view.ts";
+import { inside, type Viewing } from "../support/opened-view.ts";
 import { nodeOf, one, paintedIn, pressOn, type ViewedBoard } from "../support/whiteboard-view.ts";
 
 const COMMIT = "agentpages/state/commit";
 
-const open = (): Promise<ViewedBoard> => editFromCorner([one("a", "sticky", { at: [0, 0], size: [100, 100] }), one("b", "sticky", { at: [0, 300], size: [100, 100] })]);
+const open = (viewing: Viewing = {}): Promise<ViewedBoard> => editFromCorner([one("a", "sticky", { at: [0, 0], size: [100, 100] }), one("b", "sticky", { at: [0, 300], size: [100, 100] })], viewing);
 
 /** Moves the first note to the right by some px. */
 const move = (board: ViewedBoard, by: number): void => {
@@ -50,16 +50,26 @@ test.each(["Unauthenticated", "Forbidden", "NotFound"] as const)("[BOARD-35] whe
 });
 
 test("[BOARD-35] a change that waits for the Store is kept, said when it takes long, and saved once", async () => {
-  const board = await open();
-  board.denied.set(COMMIT, "Unavailable");
+  const board = await open({ leaves: [COMMIT] });
   move(board, 133);
   await board.pass(1999);
   const early = statusOf(board);
   await board.pass(1);
   const late = statusOf(board);
-  board.denied.clear();
-  await board.pass(5000);
-  await board.pass(5000);
+  board.answer();
+  await board.pass();
 
   expect([early, late, statusOf(board), leftOf(board)]).toStrictEqual(["", "Saving…", "", "0px 0px 0px 133px"]);
+});
+
+test("[REL-21] a person whose change gets no answer is told that they are offline, until it is saved", async () => {
+  const board = await open();
+  board.denied.set(COMMIT, "Unavailable");
+  move(board, 133);
+  await board.pass();
+  const offline = statusOf(board);
+  board.denied.clear();
+  await board.pass(5000);
+
+  expect([offline, statusOf(board), leftOf(board)]).toStrictEqual(["Offline, will save when reconnected", "", "0px 0px 0px 133px"]);
 });

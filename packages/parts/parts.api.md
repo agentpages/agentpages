@@ -345,7 +345,7 @@ export class Status {
         closed: () => void;
     }): FollowedPage<T>;
     tell(words: string): void;
-    unsent(count: number): void;
+    unsent(count: number, isAnswered: boolean): void;
 }
 
 // @public

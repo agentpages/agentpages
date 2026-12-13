@@ -107,8 +107,8 @@ export const goToCorner = (board: ViewedBoard): void => {
 };
 
 /** A board that a person may write, with its corner, 0,0, in the corner of the view. */
-export const editFromCorner = async (elements: readonly NewThing[]): Promise<ViewedBoard> => {
-  const board = await editBoard(elements);
+export const editFromCorner = async (...given: Parameters<typeof editBoard>): Promise<ViewedBoard> => {
+  const board = await editBoard(...given);
   goToCorner(board);
   return board;
 };
