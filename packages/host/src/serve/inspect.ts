@@ -8,18 +8,20 @@ interface Inspecting extends Pick<Mounted, "inspect"> {
 
 const INSPECT: Extract<MethodName, "agentpages/view/inspect"> = "agentpages/view/inspect";
 
+const nothing = (): void => {};
+
 /** Asks a view to inspect parts of its page, once it is initialized. */
 export const inspecting = (peer: Peer, timeoutMs: number): Inspecting => {
-  const state = { begin: (): void => {} };
+  let begin = nothing;
   const initialized = new Promise<void>((resolve) => {
-    state.begin = resolve;
+    begin = resolve;
   });
   return {
-    begin: state.begin,
+    begin,
     inspect: async (parts): Promise<Inspection | undefined> => {
       await initialized;
-      const reply = await peer.request({ method: INSPECT, params: { parts }, timeoutMs });
-      const read = validate(METHOD_SCHEMAS[INSPECT].result, reply.kind === "result" ? reply.result : undefined);
+      const { result } = { result: undefined, ...(await peer.request({ method: INSPECT, params: { parts }, timeoutMs })) };
+      const read = validate(METHOD_SCHEMAS[INSPECT].result, result);
       return read.ok ? read.value : undefined;
     },
   };
