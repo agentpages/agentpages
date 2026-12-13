@@ -1,6 +1,7 @@
 import { type Board, boxesOf, createBoardDocument, readBoard, readElement } from "@agentpages/board";
 import { BOARD_KINDS, type BoardBox, type BoardKind, type BoardPoint } from "@agentpages/protocol";
-import { agentDoes, insertAt, type Open, opened, type Reads, readingOf, thing } from "./deck-live.ts";
+import { merging, type Open, opened, personDoes, type Reads, readingOf, thing } from "./deck-live.ts";
+import { opsFrom } from "@agentpages/things";
 import { kept } from "./prose-live.ts";
 import { spec } from "./spec.ts";
 
@@ -15,12 +16,12 @@ export const shapeAt = (id: string, at: [number, number]): object => element(id,
 /** A board with some elements on it. */
 export const boardWith = (...elements: object[]): Open<Board> => {
   const board = { ...kept(), of: BOARDS };
-  agentDoes(board, insertAt("elements", ...elements));
+  merging(board, personDoes(board, ...opsFrom([{ op: "insert", root: "elements", things: elements, at: { side: "end" } }])));
   return board;
 };
 
 export const setOn = (board: Open<Board>, sets: Record<string, Record<string, unknown>>): void => {
-  agentDoes(board, ...Object.entries(sets).map(([id, set]) => ({ op: "set", root: "elements", id, set })));
+  merging(board, personDoes(board, ...Object.entries(sets).map(([id, set]) => ({ op: "set" as const, root: "elements", id, set }))));
 };
 
 /** The ids on a board, in the order they are painted. */

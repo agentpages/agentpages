@@ -1,0 +1,117 @@
+import type { BoardFinding, NewBoardElement } from "@agentpages/protocol";
+import { boxOn, point } from "./support/board.ts";
+import { expect, test } from "vitest";
+import { arrow, editBoard, startBoard, sticky } from "./support/board-agent.ts";
+
+const findings = (...elements: NewBoardElement[]): BoardFinding[] => editBoard(startBoard(), { op: "insert", elements }).findings.shown;
+
+const a = sticky("a", [0, 0]);
+
+const words = (text: string, size: [number, number]): BoardFinding[] => findings({ ...a, text, size, "text-size": "xl" });
+
+const b = (x: number): NewBoardElement => ({ ...sticky("b", [x, 100]), size: [100, 100] });
+
+test("[BOARD-7] [WHITEBOARD-11] overlap requires more than 5% of the smaller box and reports both boxes", () => {
+  expect(findings(a, b(195))).toStrictEqual([]);
+  expect(findings(a, b(194))).toStrictEqual([{ finding: "overlap", elements: ["a", "b"], boxes: [{ x: 0, y: 0, w: 200, h: 200 }, { x: 194, y: 100, w: 100, h: 100 }] }]);
+  expect(findings(a, b(200))).toStrictEqual([]);
+  expect(findings(a, sticky("b", [0, 190]))).toStrictEqual([]);
+});
+
+test("[BOARD-7] a group and any descendant never overlap, and earlier problems stay out of the answer", () => {
+  expect(findings({ kind: "group", holds: [{ kind: "group", holds: [a] }] })).toStrictEqual([]);
+  const board = startBoard(a, sticky("b", [0, 0]));
+  const ask = (element: string): BoardFinding[] => editBoard(board, { op: "set", target: { element }, set: { text: "Updated" } }).findings.shown;
+  expect(editBoard(board, { op: "insert", elements: [sticky("c")] }).findings.shown).toStrictEqual([]);
+  expect(ask("b")).toStrictEqual(ask("a"));
+  expect(ask("a")).toMatchObject([{ finding: "overlap", elements: ["a", "b"] }]);
+});
+
+test("[BOARD-7] far measures distance between boxes, strictly over 2000 from every other box", () => {
+  expect(findings(a)).toStrictEqual([]);
+  expect(findings(a, sticky("b", [-2200, 0]))).toStrictEqual([]);
+  expect(findings(a, sticky("b", [1400, 1800]))).toStrictEqual([]);
+  expect(findings(a, sticky("b", [1400, 1801]))).toStrictEqual([{ finding: "far", element: "a" }, { finding: "far", element: "b" }]);
+  expect(findings(a, sticky("b", [200, 0]), sticky("c", [0, -2201]))).toStrictEqual([{ finding: "far", element: "c" }]);
+});
+
+const line = (from: [number, number], to: [number, number]): NewBoardElement => ({ id: "l", kind: "line", from: point(...from), to: point(...to) });
+const crosses = [{ finding: "line_crosses", line: "l", element: "a" }];
+
+test("[BOARD-7] only a segment through the interior crosses, in either order", () => {
+  expect(findings(a, line([-1, 1], [201, 1]))).toStrictEqual(crosses);
+  expect(findings(line([1, 210], [1, -10]), a)).toStrictEqual(crosses);
+  expect(findings(a, line([201, 201], [-1, -1]))).toStrictEqual(crosses);
+  expect(findings(a, line([-1, 1], [1, -1]))).toStrictEqual([]);
+  expect(findings(a, line([-10, 2], [1, -10]))).toStrictEqual([]);
+  expect(findings(a, line([0, 201], [0, -1]))).toStrictEqual([]);
+  expect(findings(a, line([-10, 200], [210, 200]))).toStrictEqual([]);
+  expect(findings(a, line([1, 1], [1, 1]))).toStrictEqual([]);
+  expect(findings(line([1, 1], [50, 50]), { ...line([1, 50], [50, 1]), id: "m" })).toStrictEqual([]);
+});
+
+test("[BOARD-7] a bound line ignores its ends and a move can bring it across an untouched note", () => {
+  const diamond: NewBoardElement = { id: "b", kind: "shape", shape: "diamond", at: [600, 0], size: [200, 200] };
+  const edge = { ...arrow("b", "c"), id: "l" };
+  const board = startBoard(a, diamond, sticky("c", [-600, 500]), edge);
+  expect(editBoard(board, { op: "place", target: { element: "c" }, at: point(-600, 0) }).findings.shown).toStrictEqual(crosses);
+  expect(editBoard(board, { op: "place", target: { element: "b" }, at: point(600, 1) }).findings.shown).toStrictEqual(crosses);
+  expect(editBoard(board, { op: "place", target: { element: "a" }, at: point(0, 200) }).findings.shown).toStrictEqual([]);
+  expect(findings(diamond, { ...diamond, id: "c", at: [0, 600] }, edge)).toStrictEqual([]);
+});
+
+test("[BOARD-7] words fit at 12, with 12 padding on each edge, 0.55 per character and 1.3 per line", () => {
+  expect(words("0123456789", [90, 40])).toStrictEqual([]);
+  expect(words("0123456789", [89, 40])).toStrictEqual([{ finding: "text_overflow", element: "a", size: [89, 56] }]);
+  expect(words("a\n\nb", [90, 70])).toStrictEqual([{ finding: "text_overflow", element: "a", size: [90, 71] }]);
+  expect(words("😀", [31, 40])).toStrictEqual([]);
+  expect(words("x", [30, 39])).toStrictEqual([{ finding: "text_overflow", element: "a", size: [31, 40] }]);
+  expect(words("", [1, 1])).toStrictEqual([]);
+  expect(words("x".repeat(4000), [31, 1])).toStrictEqual([{ finding: "text_overflow", element: "a", size: [51, 15624] }]);
+});
+
+test("[BOARD-3] text and shape sizes grow up to 400 wide, explicit sizes and notes stay fixed", () => {
+  const text = "x".repeat(20);
+  const board = startBoard({ kind: "shape", id: "s", text }, { kind: "text", id: "t", text: text.repeat(2) }, { kind: "shape", id: "l", "text-size": "l", text },
+    { kind: "text", id: "small", "text-size": "s", text: text.repeat(2) }, { kind: "text", id: "xl", "text-size": "xl", text }, { ...a, text: text.repeat(20) });
+  const sizes = ["s", "t", "l", "small", "xl", "a"].map((id) => [boxOn(board, id)?.w, boxOn(board, id)?.h]);
+  const empty = startBoard({ kind: "text", id: "empty", text: "", "text-size": "xl" });
+  expect(boxOn(empty, "empty")).toStrictEqual({ x: 0, y: 0, w: 240, h: 50 });
+  expect(sizes).toStrictEqual([[244, 80], [400, 76], [332, 80], [332, 50], [400, 128], [200, 200]]);
+});
+
+test("[BOARD-7] only the first 20 findings are shown and more counts every remaining pair once", () => {
+  const elements = Array.from({ length: 25 }, (_, i) => ({ ...a, id: `s${String(i)}`, text: "x", size: [5, 5] as [number, number] }));
+  const { shown, more } = editBoard(startBoard(), { op: "insert", elements }).findings;
+  expect(shown).toHaveLength(20);
+  expect(shown[0]).toStrictEqual({ finding: "text_overflow", element: "s0", size: [31, 40] });
+  expect(shown[19]).toMatchObject({ finding: "overlap", elements: ["s0", "s19"] });
+  expect(more).toBe(305);
+});
+
+test("[BOARD-7] dense stacks count touched pairs once even beyond the displayed findings", () => {
+  const pile = Array.from({ length: 100 }, (_, i) => sticky(`s${String(i)}`, [i % 7, i % 11]));
+  const board = startBoard(...pile, sticky("adjacent", [200, 0]), sticky("apart", [500, 500]));
+  const elements = Array.from({ length: 30 }, (_, i) => `s${String(i * 3)}`);
+  const result = editBoard(board, { op: "set", target: { elements }, set: { fill: "orange" } });
+  expect(result.findings.shown).toHaveLength(20);
+  expect(result.findings.more).toBe(30 * 70 + 435 - 20);
+});
+
+const cluster = (x: number, y: number): NewBoardElement[] => Array.from({ length: 15 }, () => ({ kind: "sticky", at: [x, y] }));
+
+test("[BOARD-7] the spatial search separates clusters on both axes and counts only real overlaps after 20", () => {
+  const elements = [...cluster(0, 0), ...cluster(190, 0), ...cluster(0, 190), ...cluster(190, 190), ...cluster(0, 380), sticky("far", [0, 2700])];
+  const result = editBoard(startBoard(), { op: "insert", elements });
+  expect(result.findings.more).toBe(5 * 105 + 1 - 20);
+});
+
+test("[BOARD-7] groups do not count line crossings and an attached line is checked on a move of its target", () => {
+  const edge = { ...arrow("source", "sink"), id: "edge" };
+  const group: NewBoardElement = { id: "g", kind: "group", holds: [sticky("top", [0, -300]), sticky("bottom", [0, 300])] };
+  const board = startBoard(group, sticky("source", [-300, 0]), sticky("sink", [500, 0]), edge);
+  expect(editBoard(board, { op: "set", target: { element: "edge" }, set: { text: "yes" } }).findings.shown).toStrictEqual([]);
+  expect(editBoard(board, { op: "place", target: { element: "sink" }, at: point(500, 600) }).findings.shown).toStrictEqual([
+    { finding: "line_crosses", line: "edge", element: "bottom" },
+  ]);
+});

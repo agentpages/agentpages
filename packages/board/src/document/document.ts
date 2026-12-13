@@ -1,9 +1,11 @@
 import { BOARD_KINDS } from "@agentpages/protocol";
-import { entriesIn, type Entries, isPresent, type LiveThings, liveThings, namedBy, opsFrom, thingsIn } from "@agentpages/things";
+import { entriesIn, isPresent, type LiveThings, liveThings, namedBy, thingsIn } from "@agentpages/things";
 import type * as Y from "yjs";
 import { elementOf } from "../elements/elements.js";
 import { propertiesOf } from "../elements/rules.js";
 import type { BoardElement } from "../elements/types.js";
+import { plan } from "../plan/plan.js";
+import { read } from "../text/read.js";
 import { type Board, boardLayout, boardOf, boardTree, ELEMENTS } from "./board.js";
 
 /** What every thing has, which says whether it is there and where it stands. */
@@ -44,8 +46,6 @@ export const followBoard = (yjs: Y.Doc, to: (change: BoardChange) => void): (() 
   return () => { map.unobserve(tell); };
 };
 
-const elementsIn = (entries: Entries): BoardElement[] => [...boardOf(boardTree(entries)).elements.values()];
-
 /** The documents of boards, each of at most `maxElements` elements. */
 export const createBoardDocument = ({ maxElements }: { maxElements: number }): LiveThings =>
-  liveThings(boardLayout(maxElements), { read: elementsIn, plan: (asked) => ({ ops: opsFrom(asked), answer: elementsIn }) });
+  liveThings(boardLayout(maxElements), { read, plan });

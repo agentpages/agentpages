@@ -64,6 +64,9 @@ export const fitting: <A>(input: Held<A>) => Partial<A>;
 export const FLAG: Rule<boolean>;
 
 // @public
+export const freeId: (taken: ReadonlySet<string>, random: () => number) => string;
+
+// @public
 export const hashesIn: (tree: Tree) => Record<string, string>;
 
 // @public
@@ -238,7 +241,7 @@ export interface ThingPlace {
 }
 
 // @public
-export type ThingsCode = PropertyCode | "id_taken" | "target_none" | "parent_cycle" | "parent_unfit" | "kind_unknown" | "guard_missing" | "guard_mismatch" | "limit" | "op_form" | "update_form" | "writer_taken";
+export type ThingsCode = PropertyCode | "at_twice" | "end_unfit" | "file_none" | "attribute_missing" | "id_taken" | "target_none" | "parent_cycle" | "parent_unfit" | "kind_unknown" | "guard_missing" | "guard_mismatch" | "limit" | "op_form" | "update_form" | "writer_taken";
 
 // @public
 export const thingsIn: (entries: ReadonlyMap<string, unknown>) => Map<string, Thing>;

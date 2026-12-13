@@ -6,6 +6,10 @@ The model of whiteboards of [agentpages](../../README.md): what is on a board an
 |---|---|
 | [elements](src/elements) | The kinds of elements, their properties, what each property may be, and what an element is where nothing is written |
 | [geometry](src/geometry) | Boxes, where lines end, pen strokes and scaling |
+| [plan](src/plan) | How an agent's [board ops](../../spec/agentpages.md#59-boards) become edits of things |
+| [layout](src/layout) | Where an edit puts elements |
+| [findings](src/findings) | Geometry and text checks on the elements an edit touches |
+| [text](src/text) | The lines of reads and edit answers |
 | [document](src/document) | A board as it reads, and the live document that holds it |
 
 `createBoardDocument({ maxElements })` returns a `model` for a Store, and `edit(yjs, { ops, random })` for whoever has a copy of the document.
