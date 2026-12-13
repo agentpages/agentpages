@@ -171,14 +171,6 @@ export const saidOf: { html: string; finding: LayoutFinding }[] = [
     finding: { kind: "off_canvas", elements: [{ id: "n1", box: { x: 1700, y: 100, width: 600, height: 400 } }], past: { right: 380 } },
   },
   {
-    html: words("Some words", { at: [100, 100, 400, 60] }) + fill({ at: [90, 90, 500, 80] }),
-    finding: { kind: "overlap", elements: [{ id: "n1", box: { x: 100, y: 100, width: 400, height: 60 } }, { id: "n2", box: { x: 90, y: 90, width: 500, height: 80 } }], area: 3584 },
-  },
-  {
-    html: words(LONG, { at: [100, 100, 400, 60], look: "padding-left:40px" }),
-    finding: { kind: "overflow", elements: [{ id: "n1", box: { x: 100, y: 100, width: 400, height: 60 } }], content: { width: 440, height: 299 } },
-  },
-  {
     html: words("Words", { at: [100, 100, 400, 60], look: "color:#808080" }),
     finding: { kind: "contrast", elements: [{ id: "n1", box: { x: 100, y: 100, width: 400, height: 60 } }], ratio: 3.9, least: 4.5, color: "#808080", behind: "#ffffff" },
   },
@@ -205,5 +197,17 @@ export const saidOf: { html: string; finding: LayoutFinding }[] = [
   {
     html: words("&nbsp;", { at: [100, 100, 400, 60] }),
     finding: { kind: "empty", elements: [{ id: "n1", box: { x: 100, y: 100, width: 400, height: 60 } }] },
+  },
+];
+
+/** Findings whose numbers go by the letters, so they hold only where each letter is as wide as the next. */
+export const measuredOf: typeof saidOf = [
+  {
+    html: words(LONG, { at: [100, 100, 400, 60], look: "padding-left:40px" }),
+    finding: { kind: "overflow", elements: [{ id: "n1", box: { x: 100, y: 100, width: 400, height: 60 } }], content: { width: 440, height: 299 } },
+  },
+  {
+    html: words("Some words", { at: [100, 100, 400, 60] }) + fill({ at: [90, 90, 500, 80] }),
+    finding: { kind: "overlap", elements: [{ id: "n1", box: { x: 100, y: 100, width: 400, height: 60 } }, { id: "n2", box: { x: 90, y: 90, width: 500, height: 80 } }], area: 3584 },
   },
 ];
