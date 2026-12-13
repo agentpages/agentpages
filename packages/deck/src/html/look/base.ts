@@ -18,6 +18,7 @@ export type InheritedName =
   | "text-transform"
   | "text-shadow"
   | "white-space"
+  | "text-wrap"
   | "writing-mode";
 
 export const INHERITED: readonly InheritedName[] = [
@@ -33,6 +34,7 @@ export const INHERITED: readonly InheritedName[] = [
   "text-transform",
   "text-shadow",
   "white-space",
+  "text-wrap",
   "writing-mode",
 ];
 
@@ -105,6 +107,7 @@ export const INITIAL: Readonly<Record<StyleName, string>> = {
   "text-decoration-color": "#000000",
   "text-decoration-thickness": AUTO,
   "white-space": "normal",
+  "text-wrap": "wrap",
   "writing-mode": "horizontal-tb",
 };
 

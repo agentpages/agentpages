@@ -986,7 +986,7 @@ interface TypeContent {
 | `border-top-left-radius` and the other three | px or % |
 | `box-shadow` `opacity` `filter` `transform` `mix-blend-mode` | one shadow; 0 to 1; `blur()`; `rotate()`; a mode |
 | `object-fit` `object-position` | how a picture fills its box |
-| `color` `font-family` `font-size` `font-weight` `font-style` `font-variant-numeric` `line-height` `letter-spacing` `text-align` `text-transform` `text-shadow` `text-decoration` `text-decoration-color` `text-decoration-thickness` `white-space` `writing-mode` | as in CSS; `text-shadow` is one shadow |
+| `color` `font-family` `font-size` `font-weight` `font-style` `font-variant-numeric` `line-height` `letter-spacing` `text-align` `text-transform` `text-shadow` `text-decoration` `text-decoration-color` `text-decoration-thickness` `white-space` `text-wrap` `writing-mode` | as in CSS; `text-shadow` is one shadow; `text-wrap` is `wrap`, or `balance`, which makes the lines of a title about as long as each other |
 | `vertical-align` | of a cell of a table |
 
 - A length is in px of the canvas, a colour is hex in lowercase or `var(--name)`, and a shorthand is no property: each side and each corner is one of its own, so two people who change two of them both keep theirs. `[DECK-21]`

@@ -19,4 +19,6 @@ The theme of a deck holds `layouts`. `insert` takes `{ slides }`, slides made fr
 
 `deck_edit` takes quoted words (`find`), cells (`row`, `col`), `text` and the op `format`, in the terms of `doc_edit`. Rows and columns of a table are inserted as `<tr>` and deleted by number.
 
+A look has `text-wrap`, whose `balance` makes the lines of a title about as long as each other.
+
 `DECK_GUIDES` teaches an agent to make a deck that works in a room.
