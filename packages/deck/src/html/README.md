@@ -12,6 +12,7 @@
 | [share](share) | What elements share to styles of the theme; ids |
 | [write](write) | The model to HTML |
 | [drawing.ts](drawing.ts), [item-tree.ts](item-tree.ts) | What a drawing may be made of, and items as the lists they make |
+| [fill.ts](fill.ts) | Words into a layout, and the faults of the whole back to their place in those words |
 | [faults](faults) | Refusals, and the budget that bounds hostile input |
 
 Reading runs in the order of the table. Nothing throws but `Unfit`, for a value that cannot be kept, and `TooMuch`, for HTML that is not read to its end. Both end as faults. Words have no place in the model yet, so `contents` returns them by the id of their element.

@@ -84,17 +84,16 @@ test("[PROSE-19] a replacement that starts and ends with what was there keeps it
   expect(docIn(text).toJSON()).toStrictEqual(styled.doc.toJSON());
 });
 
-test("[PROSE-19] a letter in a long document costs what its block holds", () => {
+test("[PROSE-19] a letter in a long document is written without reading any block but its own", () => {
   const text = textOf(Array.from({ length: 10_000 }, (_, at) => `paragraph ${String(at)}`));
-  const doc = docIn(text);
-  const times = Array.from({ length: 9 }, () => {
-    const change = new Transform(doc).insert(1, schema.text("x"));
-    const start = performance.now();
-    written(text, [change, Infinity]);
-    return performance.now() - start;
-  });
+  const change = new Transform(docIn(text)).insert(1, schema.text("x"));
+  const [split, read] = [vi.spyOn(Intl.Segmenter.prototype, "segment"), vi.spyOn(Y.Text.prototype, "toDelta")];
+  written(text, [change, Infinity]);
+  const [blocks, reads] = [split.mock.calls.flat(), read.mock.calls];
+  vi.restoreAllMocks();
 
-  expect(times.toSorted((one, other) => one - other)[4]).toBeLessThan(5);
+  expect(blocks).toStrictEqual(["paragraph 0", "xparagraph 0"]);
+  expect(reads).toHaveLength(0);
 });
 
 test("[DOC-56] putting what differs in place of what did makes one document the other", () => {

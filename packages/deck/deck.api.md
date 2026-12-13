@@ -39,6 +39,9 @@ export const createSlideDocument: (input: {
 export const dataIn: (documents: ReadonlyMap<string, Record<string, unknown>>) => Map<string, ElementData>;
 
 // @public
+export const DECK_GUIDES: Record<string, string>;
+
+// @public
 export interface DeckAttributes {
     cover?: string;
     size?: "16:9" | "4:3";
@@ -62,6 +65,7 @@ export interface DeckReading {
         outline: Record<string, string>;
         styles: Record<string, string>;
     };
+    layouts: Layouts;
     // (undocumented)
     outline: (OutlineSlide | OutlineSection)[];
     // (undocumented)
@@ -274,6 +278,12 @@ export interface ItemList {
 export const itemTree: (items: readonly ListItem[]) => ItemBranch[];
 
 // @public
+export type Layouts = Readonly<Record<string, string>>;
+
+// @public
+export const layoutsOf: (input: Pick<DeckReading, "layouts">) => Layouts;
+
+// @public
 export type LineEnd = {
     element: string;
     side?: (typeof SIDES)[number];
@@ -443,6 +453,9 @@ export interface SlideWords {
     // (undocumented)
     underline?: true;
 }
+
+// @public
+export const STARTER_STYLES: ReadonlyMap<string, Style>;
 
 // @public
 export type StoredWords = WordsForm | ElementData;

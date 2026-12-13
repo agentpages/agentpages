@@ -3,6 +3,7 @@ import { Fragment } from "prosemirror-model";
 import { expect, test, vi } from "vitest";
 import * as Y from "yjs";
 import { doneBy, editedIn, idAt, kept, type Kept, keyOf, markerOf, mergedInto, readText, writtenAs, MAX_UPDATE_BYTES } from "./support/prose-live.ts";
+import { stepsOf } from "./support/steps.ts";
 
 const documentOf = (blocks: number): Kept => writtenAs(Array.from({ length: blocks }, (_, at) => `Paragraph ${String(at)} with **some** words.`).join("\n\n"));
 
@@ -93,14 +94,6 @@ test("[LIVE-2] the state of a document is the same from the log, however many ca
   expect(proseModel.state(document)).toStrictEqual(proseModel.state({ session: document.session, parts: [...document.parts] }));
 });
 
-/** How many milliseconds each update takes to merge. */
-const timesOf = (document: Kept, updates: readonly Uint8Array[]): number[] =>
-  updates.map((update) => {
-    const start = performance.now();
-    mergedInto(document, update);
-    return performance.now() - start;
-  });
-
 /** What a person writes at once: so many blocks, one after another. */
 const longUpdate = (blocks: number): Uint8Array =>
   doneBy(kept(), (text) => {
@@ -110,14 +103,22 @@ const longUpdate = (blocks: number): Uint8Array =>
     }
   });
 
-test("[LIVE-3] a letter costs no more in a long document, and a long document merges at once", () => {
+/** The steps of merging so many blocks at once, and of a letter that comes after another one. */
+const stepsIn = (blocks: number): { whole: number; letter: number } => {
   const document = kept();
-  const [whole] = timesOf(document, [longUpdate(20_000)]);
-  const letters = Array.from({ length: 11 }, (_, at) => doneBy(document, (text) => { text.insert(5 + at, "x"); }));
-  const middle = timesOf(document, letters).toSorted((one, other) => one - other)[5];
+  const update = longUpdate(blocks);
+  const whole = stepsOf(() => { mergedInto(document, update); });
+  const typed = (): Uint8Array => doneBy(document, (text) => { text.insert(5, "x"); });
+  mergedInto(document, typed());
+  const letter = typed();
+  return { whole, letter: stepsOf(() => { mergedInto(document, letter); }) };
+};
 
-  expect(whole).toBeLessThan(3000);
-  expect(middle).toBeLessThan(1.5);
+test("[LIVE-3] a letter takes no more steps in a long document, and each block of one that comes at once no more than in a short one", () => {
+  const [short, long] = [stepsIn(200), stepsIn(2000)];
+
+  expect(long.letter / short.letter).toBeLessThan(1.2);
+  expect(long.whole / short.whole).toBeLessThan(11);
 });
 
 /** How many times one document is compared with another while something is done, as it is when Markdown is read back. */

@@ -160,3 +160,8 @@ export const pagingEntries: { cursor: Optional<string>; limit: Optional<number> 
 };
 
 export const PagingSchema: Raw<Paging> = v.pipe(JsonObjectSchema, v.object(pagingEntries));
+
+const isOn: Optional<boolean> = v.exactOptional(v.boolean());
+
+/** The styles of words that are on or off, but for the first, with which a tool says what `false` does. */
+export const MARK_FIELDS: Record<"italic" | "underline" | "strike" | "code", Optional<boolean>> = { italic: isOn, underline: isOn, strike: isOn, code: isOn };

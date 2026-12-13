@@ -495,9 +495,21 @@ export const DATA = "data";
 // @public
 export const DECK = "deck";
 
-// @public (undocumented)
+// @public
+export interface DeckCells {
+    // (undocumented)
+    col?: number;
+    // (undocumented)
+    element: string;
+    // (undocumented)
+    row?: number;
+}
+
+// @public
 export type DeckContent = {
     html: string;
+} | {
+    text: string;
 };
 
 // @public (undocumented)
@@ -538,11 +550,33 @@ export interface DeckEditResult {
 }
 
 // @public
+export interface DeckFill {
+    // (undocumented)
+    id?: string;
+    // (undocumented)
+    layout: string;
+    notes?: string;
+    // (undocumented)
+    words?: Record<string, string>;
+}
+
+// @public
+export type DeckInserted = DeckContent | {
+    slides: DeckFill[];
+} | {
+    section: {
+        title: string;
+        slides?: string[];
+        id?: string;
+    };
+};
+
+// @public
 export type DeckOp = {
     op: "insert";
-    at: DeckPlace;
+    at: DeckPlace | DeckCells | DeckQuote;
     side: DeckSide;
-    content: DeckContent;
+    content: DeckInserted;
 } | {
     op: "replace";
     target: DeckWritten;
@@ -551,7 +585,7 @@ export type DeckOp = {
     force?: boolean;
 } | {
     op: "delete";
-    target: DeckThings;
+    target: DeckThings | DeckCells | DeckQuote;
     ifHash?: string | string[];
     force?: boolean;
 } | {
@@ -569,16 +603,39 @@ export type DeckOp = {
     target: DeckSettable;
     style?: Record<string, string | null>;
     attrs?: Record<string, unknown>;
+} | {
+    op: "format";
+    target: DeckWorded;
+    bold?: boolean;
+    italic?: boolean;
+    underline?: boolean;
+    strike?: boolean;
+    code?: boolean;
+    highlight?: string | false;
+    color?: string | false;
+    link?: string | false;
 };
 
 // @public
 export type DeckPlace = {
     deck: true;
 } | {
+    section: string;
+} | {
     slide: string;
 } | {
     element: string;
 };
+
+// @public
+export interface DeckQuote {
+    // (undocumented)
+    find: string;
+    // (undocumented)
+    nth?: number;
+    // (undocumented)
+    within?: string;
+}
 
 // @public (undocumented)
 export interface DeckReadParams {
@@ -596,7 +653,7 @@ export interface DeckReadResult {
 }
 
 // @public
-export type DeckSettable = DeckThings | DeckWhere | {
+export type DeckSettable = DeckThings | DeckCells | DeckQuote | DeckWhere | {
     deck: true;
 } | {
     theme: true;
@@ -612,6 +669,8 @@ export type DeckSide = "before" | "after" | "start" | "end";
 
 // @public
 export type DeckThings = {
+    section: string;
+} | {
     slide: string;
 } | {
     slides: string[];
@@ -665,6 +724,11 @@ export type DeckWhere = {
 };
 
 // @public
+export type DeckWorded = DeckQuote | DeckCells | {
+    elements: string[];
+};
+
+// @public
 export type DeckWrite = {
     op: "edit";
     collection: string;
@@ -680,9 +744,7 @@ export type DeckWrite = {
 // @public
 export type DeckWritten = {
     slide: string;
-} | {
-    element: string;
-};
+} | DeckCells | DeckQuote;
 
 // @public (undocumented)
 export const DEFAULT_LIMIT = 100;

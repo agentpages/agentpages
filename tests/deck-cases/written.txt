@@ -1469,6 +1469,7 @@ p{padding:8px 3px; color:var(--a)}
 <section style="padding:10px; background:#111111; color:#eeeeee">
   <p>a</p>
 </section>
+NOTICE The rule for section is only for the slides sent with it. For the whole deck, set it in the theme: {"op":"set","target":{"theme":true},"attrs":{"kinds":{"slide":{…}}}}.
 ---
 <style>html{font-size:20px}body{color:red}</style><section><p style="font-size:2em">a</p></section>
 <section style="color:#ff0000; font-size:20px">

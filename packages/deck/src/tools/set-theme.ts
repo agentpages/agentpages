@@ -1,17 +1,9 @@
 import { type ThingOp, unknownFault, faultMessage } from "@agentpages/things";
 import type { Theme } from "../theme/theme.js";
+import { layoutOps } from "./layouts.js";
 import { inField, refusedFor } from "./refused.js";
+import { namedValues, type Properties } from "./properties.js";
 import type { Bench } from "./targets.js";
-
-type Properties = Record<string, unknown>;
-
-const isProperties = (value: unknown): value is Properties => typeof value === "object" && value !== null && !Array.isArray(value);
-
-/** What is there by name. Anything else is refused with what it takes. */
-const namedValues = (value: unknown, example: object): [string, unknown][] => {
-  if (isProperties(value)) return Object.entries(value);
-  throw refusedFor("attribute_value", `It is ${JSON.stringify(value)}, and takes values by their names, such as ${JSON.stringify(example)}.`);
-};
 
 /** The properties of one look. Null stands for each that it has, to remove it. */
 const lookIn = ([name, value]: [string, unknown], had: object): Properties => {
@@ -45,28 +37,20 @@ const styleOps = ({ draft }: Bench, value: unknown): ThingOp[] => {
   });
 };
 
+/** What a theme has, in the order it is set: a layout names styles, and those name colours and fonts. */
+const GROUPS = ["colors", "fonts", "kinds", "styles", "layouts"];
+
 const opsFor = (bench: Bench, [group, value]: [string, unknown]): ThingOp[] => {
   if (group === "colors") return tokenOps("color", { value, example: "#1a7fc2" });
   if (group === "fonts") return tokenOps("font", { value, example: "Georgia, serif" });
   if (group === "kinds") return kindOps(bench.draft.now.deck.theme, value);
   if (group === "styles") return styleOps(bench, value);
-  throw refusedFor("attribute_unknown", faultMessage(unknownFault({ code: "attribute_unknown", names: ["colors", "fonts", "kinds", "styles"] }, [group, value])));
+  if (group === "layouts") return layoutOps(bench, value);
+  throw refusedFor("attribute_unknown", faultMessage(unknownFault({ code: "attribute_unknown", names: GROUPS }, [group, value])));
 };
 
 /** Changes the colours, the fonts and the looks that the slides share. What is null goes. */
 export const setTheme = (bench: Bench, attrs: Properties): void => {
-  for (const [group, value] of Object.entries(attrs)) inField(group, () => { bench.draft.share(opsFor(bench, [group, value])); });
-};
-
-const asTokens = (key: "color" | "font", values: Record<string, string>): [string, object][] => Object.entries(values).map(([name, value]) => [name, { [key]: value }]);
-
-/** The ops that add to the theme what HTML brings. */
-export const addingOps = ({ colors, fonts, kinds, styles }: Theme): ThingOp[] => {
-  const tokens = [...asTokens("color", colors), ...asTokens("font", fonts)];
-  const looks = Object.entries(kinds).flatMap(([kind, look]) => Object.entries(look).map(([name, value]): [string, unknown] => [`${kind}/${name}`, value]));
-  return [
-    ...(tokens.length === 0 ? [] : [{ op: "set", root: "tokens", set: Object.fromEntries(tokens) } as const]),
-    ...(looks.length === 0 ? [] : [{ op: "set", root: "kinds", set: Object.fromEntries(looks) } as const]),
-    ...(styles.length === 0 ? [] : [{ op: "insert", root: "styles", at: { side: "end" }, things: styles.map(({ id, name, style }) => ({ id, kind: "style", set: Object.assign({ name }, style) })) } as const]),
-  ];
+  const inOrder = Object.entries(attrs).toSorted(([one], [other]) => GROUPS.indexOf(one) - GROUPS.indexOf(other));
+  for (const [group, value] of inOrder) inField(group, () => { bench.draft.share(opsFor(bench, [group, value])); });
 };

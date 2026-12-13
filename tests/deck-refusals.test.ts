@@ -122,13 +122,9 @@ test("[DECK-7] a hash covers the words of an element", async () => {
 });
 
 const LATER: [name: string, op: object, instead: string][] = [
-  ["format", { op: "format", target: { element: "a" }, marks: {} }, "replace the whole text"],
   ["restore", { op: "restore", target: { slide: "s1" } }, "state_history"],
-  ["find", { op: "replace", target: { element: "a", find: "Kestrel" }, content: { html: "x" } }, "replace it whole"],
-  ["cell", { op: "replace", target: { element: "a", cell: [0, 0] }, content: { html: "x" } }, "replace it whole"],
-  ["notes", { op: "replace", target: { slide: "s1", notes: true }, content: { html: "x" } }, "<aside>"],
+  ["notes", { op: "replace", target: { slide: "s1", notes: true }, content: { html: "x" } }, "attrs of the slide"],
   ["markdown", { op: "insert", at: { slide: "s1" }, side: "end", content: { markdown: "x" } }, "send html"],
-  ["text", { op: "insert", at: { slide: "s1" }, side: "end", content: { text: "x" } }, "send html"],
 ];
 
 test.each(titled(LATER))("[DECK-46] refuses what is not in this version by name, with what to do instead: %s", async (_title, [name, asked, instead]) => {

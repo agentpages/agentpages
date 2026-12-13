@@ -18,6 +18,8 @@ interface Sharing {
   newId: () => string;
 }
 
+const OF_SENT = 'The rule for section is only for the slides sent with it. For the whole deck, set it in the theme: {"op":"set","target":{"theme":true},"attrs":{"kinds":{"slide":{…}}}}.';
+
 const isEmpty = (style: Style): boolean => Object.keys(style).length === 0;
 
 /** Turns what elements share into styles of the theme, and says what of its look each must still keep itself. */
@@ -58,12 +60,21 @@ export class Shared {
   }
 
   #ofKind(group: Group, kind: NonNullable<Group["kind"]>): string | undefined {
-    const { theme, hasSlides } = this.#sharing;
+    const { theme, hasSlides, notices } = this.#sharing;
     const held = theme.kinds[kind];
-    if (held !== undefined || hasSlides) return this.#isRedefined(group) && !this.#isLookOf(group, held ?? {}) ? this.#styleFor(group) : undefined;
+    if (held === undefined && !hasSlides && group.members.length > 1) {
+      this.#toKind(group, kind);
+      return undefined;
+    }
+    if (!this.#isRedefined(group) || this.#isLookOf(group, held ?? {})) return undefined;
+    if (kind === "slide") notices.add(OF_SENT);
+    return this.#styleFor(group);
+  }
+
+  /** Gives a kind what its first elements share. They need no style for it. */
+  #toKind(group: Group, kind: NonNullable<Group["kind"]>): void {
     const look = sharedLook(group, this.#rules);
-    if (group.members.length > 1 && !isEmpty(look)) this.kinds[kind] = look;
-    return undefined;
+    if (!isEmpty(look)) this.kinds[kind] = look;
   }
 
   #ofClass(group: Group): string | undefined {

@@ -146,6 +146,21 @@ export const groupsIn: (text: Y.Text) => Run[][];
 export const hashOf: (nodes: readonly Node_2[]) => string;
 
 // @public
+export interface Hunk {
+    // (undocumented)
+    come: number;
+    // (undocumented)
+    gone: number;
+    // (undocumented)
+    now: number;
+    // (undocumented)
+    was: number;
+}
+
+// @public
+export const hunksBetween: (was: readonly string[], now: readonly string[]) => Hunk[];
+
+// @public
 export const insertBlocks: (text: Y.Text, input: [number, readonly Node_2[]]) => void;
 
 // @public (undocumented)
@@ -168,6 +183,12 @@ export type Kind = DocKind | "footnote";
 
 // @public
 export const KINDS: readonly Kind[];
+
+// @public
+export const lettersIn: (text: string) => string[];
+
+// @public
+export const likestIn: (texts: readonly string[], quote: string) => number[];
 
 // @public
 export interface Lines {
@@ -252,6 +273,16 @@ export interface ProseUse {
     read: (now: Node_2, view: unknown) => LiveVerdict<unknown>;
     // (undocumented)
     strayIn: StrayIn;
+}
+
+// @public
+export const quoteIn: (texts: readonly string[], quote: string) => QuotePlace[];
+
+// Warning: (ae-forgotten-export) The symbol "QuoteSpan" needs to be exported by the entry point index.d.ts
+//
+// @public
+export interface QuotePlace extends QuoteSpan {
+    at: number;
 }
 
 // @public

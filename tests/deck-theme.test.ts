@@ -13,7 +13,7 @@ const style = (id: string, set: Record<string, unknown>): object => thing(id, { 
 
 const HASH = saying(/^[0-9a-f]{8}$/u);
 
-const EMPTY = { attributes: {}, theme: { colors: {}, fonts: {}, kinds: {}, styles: [] }, outline: [], hashes: { outline: {}, styles: {} } };
+const EMPTY = { attributes: {}, theme: { colors: {}, fonts: {}, kinds: {}, styles: [] }, layouts: {}, outline: [], hashes: { outline: {}, styles: {} } };
 
 test("[DECK-9] a deck reads as its title, its size, its cover, its theme and its slides in order", () => {
   const page = deck();
@@ -28,6 +28,7 @@ test("[DECK-9] a deck reads as its title, its size, its cover, its theme and its
   );
 
   expect(readingOf(page)).toStrictEqual({
+    layouts: {},
     attributes: { title: "Plan", size: "4:3", cover: "s1" },
     theme: { colors: { ink: "#112233" }, fonts: { body: "Inter" }, kinds: { h1: { "font-size": "72px", color: "var(--ink)" }, p: { "font-size": "28px" } }, styles: [{ id: "k1", name: "card", style: { color: "#ffffff" } }] },
     outline: [{ kind: "slide", id: "s1" }, { kind: "section", id: "c1", title: "Why", slides: [{ kind: "slide", id: "s2", skipped: true }] }],
@@ -38,7 +39,7 @@ test("[DECK-9] a deck reads as its title, its size, its cover, its theme and its
 const refused = (op: object): unknown => refusalOf(DECKS.model.edit(deck(), asking([op])));
 
 test.each<[object, unknown]>([
-  [put("words", { a: 1 }), invalid("op_form", "set has no root words. There are: outline, styles, deck, tokens, kinds.")],
+  [put("words", { a: 1 }), invalid("op_form", "set has no root words. There are: outline, styles, deck, tokens, kinds, layouts.")],
   [put("deck", { size: "1:1" }), invalid("attribute_value", 'size is "1:1", and takes 16:9, 4:3.')],
   [put("deck", { cover: "a b" }), invalid("attribute_value", 'cover is "a b", and takes 1 to 128 letters, digits, _ and -.')],
   [put("deck", { theme: "dark" }), invalid("attribute_unknown", "There is no theme here. There are: title, size, cover.")],

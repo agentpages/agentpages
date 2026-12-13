@@ -8,6 +8,7 @@ import { inField, refusedFor } from "./refused.js";
 import { elementsIn } from "./snapshot.js";
 import { type Bench, isThings, mustBeSlide, namedIn, namedWhere, styleNamed } from "./targets.js";
 import { setTheme } from "./set-theme.js";
+import { setNotes } from "./notes.js";
 
 type Setting = Extract<DeckOp, { op: "set" }>;
 
@@ -59,10 +60,11 @@ const setEach = (bench: Bench, { targets, setOf }: { targets: readonly Target[];
 /** Sets the attributes of slides and elements. Whether a slide is skipped is in the outline. */
 const setAttributes = (bench: Bench, { targets, attrs }: { targets: readonly Target[]; attrs: Properties }): void => {
   mustBeNoStyles(attrs);
-  const { class: names, skipped, ...own } = attrs;
+  const { class: names, skipped, notes, ...own } = attrs;
   const slides = targets.filter(({ element }) => element === undefined);
   if (skipped !== undefined && slides.length > 0) bench.draft.share(slides.map(({ slide }) => ({ op: "set", root: OUTLINE, id: slide, set: { skipped } })));
-  const onElement = skipped === undefined ? {} : { skipped };
+  if (notes !== undefined) setNotes(bench.draft, { slides: slides.map(({ slide }) => slide), notes });
+  const onElement = { ...(skipped !== undefined && { skipped }), ...(notes !== undefined && { notes }) };
   setEach(bench, {
     targets,
     setOf: ({ element, classes }) => ({ ...own, ...(element !== undefined && onElement), ...(names !== undefined && classesSet(bench, { classes, names })) }),
@@ -79,19 +81,35 @@ const mustBringSomething = ({ style, attrs }: Setting): void => {
   if (Object.keys({ ...style, ...attrs }).length === 0) throw refusedFor("op_form", "It sets nothing. Send style, attrs or both.");
 };
 
+const setSection = (bench: Bench, { target, attrs }: { target: { section: string }; attrs: Properties }): void => {
+  const { ids } = namedIn(bench, target);
+  bench.draft.share(ids.map((id) => ({ op: "set", root: OUTLINE, id, set: attrs })));
+};
+
+/** What to set in place of a style of what has none. */
+const unstyled = (target: object): string => {
+  if ("deck" in target) return "the deck has none. Set a slide, or the kind `slide` of the theme";
+  return "section" in target ? "a section has none. Set its slides" : "the theme has none. Send attrs with colors, fonts, kinds, styles or layouts";
+};
+
+/** Sets what belongs to no slide: the deck, a section or the theme. */
+const setShared = (bench: Bench, { target, style, attrs = {} }: Setting): void => {
+  if (style !== undefined) throw refusedFor("op_form", `style: ${unstyled(target)}.`);
+  inField("attrs", () => {
+    if ("deck" in target) setDeck(bench, attrs);
+    else if ("section" in target) setSection(bench, { target, attrs });
+    else setTheme(bench, attrs);
+  });
+};
+
 export const set = (bench: Bench, op: Setting): void => {
   const { target, style, attrs } = op;
   mustBringSomething(op);
-  if (isThings(target) || "where" in target) {
+  if ("where" in target || (isThings(target) && !("section" in target))) {
     const targets = targetsOf(bench, isThings(target) ? namedIn(bench, target) : namedWhere(bench, target));
     if (style !== undefined) inField("style", () => { mustBeStyles(style); setEach(bench, { targets, setOf: () => style }); });
     if (attrs !== undefined) inField("attrs", () => { setAttributes(bench, { targets, attrs }); });
     return;
   }
-  const isDeck = "deck" in target;
-  if (style !== undefined) throw refusedFor("op_form", `style: ${isDeck ? "the deck has none. Set a slide, or the kind `slide` of the theme" : "the theme has none. Send attrs with colors, fonts, kinds or styles"}.`);
-  inField("attrs", () => {
-    if (isDeck) setDeck(bench, attrs ?? {});
-    else setTheme(bench, attrs ?? {});
-  });
+  setShared(bench, op);
 };

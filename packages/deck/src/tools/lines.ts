@@ -29,6 +29,10 @@ export const elementLine = ({ hashes, words }: OpenSlide, element: SlideElement)
 /** What the deck is, beside its slides and its theme. */
 export const deckLine = ({ deck: { attributes } }: Snapshot): string => `@deck ${JSON.stringify(attributes)}`;
 
+/** The line of each section, by its id. */
+export const sectionLines = ({ deck: { outline } }: Snapshot): Map<string, string> =>
+  new Map(outline.flatMap((one) => (one.kind === "section" ? [[one.id, `@section ${one.id}${quoted(one.title ?? "")} of ${counted(one.slides.length, "slide")}`]] : [])));
+
 /** The line of each slide, by its id. */
 export const slideLines = (snapshot: Snapshot): Map<string, string> => {
   const listed = new Map(listedIn(snapshot.deck).map((one) => [one.id, one]));

@@ -33,6 +33,7 @@ const FIELD_RULES: Record<string, RuleName> = {
   "Capability.version": "version",
   "DocQuote.find": "quote",
   "DocView.text": "quote",
+  "DeckQuote.find": "quote",
   "DeckView.text": "quote",
   "NewBoardElement.at": "coordinate",
   "BoardProperties.size": "boardSide",
@@ -66,12 +67,12 @@ const FIELD_RULES: Record<string, RuleName> = {
 };
 
 /** Sections 5.7 to 5.9: the id of a block, a slide or an element is what the Store finds it by, and any text can be looked for. */
-const UNRULED = new Set(["DocView.id", "DeckView.id", "BoardView.id"]);
+const UNRULED = new Set(["DocView.id", "DeckView.id", "DeckFill.id", "section.id", "BoardView.id"]);
 
 /** Sections 5.7 to 5.9: the types whose fields are all there are. */
 const CLOSED = new Set([
   "DocTarget", "DocQuote", "DocBlocks", "DocPlaces", "DocContent", "DocOp", "DocView",
-  "DeckPlace", "DeckThings", "DeckWhere", "DeckSettable", "DeckWritten", "DeckContent", "DeckOp", "DeckView",
+  "DeckPlace", "DeckThings", "DeckWhere", "DeckQuote", "DeckCells", "DeckWorded", "DeckSettable", "DeckWritten", "DeckContent", "DeckInserted", "DeckFill", "section", "DeckOp", "DeckView",
   "BoardPoint", "BoardBox", "BoardProperties", "NewBoardElement", "BoardTarget", "where", "BoardSpot", "BoardArrange", "BoardOp", "to", "BoardView",
 ]);
 
@@ -100,6 +101,8 @@ const UNDECLARED_FIELDS: Record<string, string> = {
   format: "string",
   states: "boolean",
 };
+
+const FILLED: Bounds = { min: 1, max: Infinity };
 
 const KEYWORDS: Record<string, string> = {
   TSStringKeyword: "string",
@@ -201,7 +204,10 @@ const referenceOf = (node: TSTypeReference, parent: string): Shape => {
   return named(name, parent);
 };
 
-const listOf = (node: TSType, parent: string): Shape => array(shapeOf(node, parent));
+const isNamed = (node: TSType, name: string): boolean => node.type === "TSTypeReference" && node.typeName.type === "Identifier" && node.typeName.name === name;
+
+/** Section 5.8 (DECK-53): an insert from layouts has at least one slide. */
+const listOf = (node: TSType, parent: string): Shape => array(shapeOf(node, parent), isNamed(node, "DeckFill") ? FILLED : undefined);
 
 const tupleOf = (nodes: TSTupleElement[], parent: string): Shape =>
   tuple(nodes.map((node) => {
@@ -252,14 +258,13 @@ const INPUT_RULES: Record<string, RuleName> = {
 /** The lists of which an empty one asks for nothing. */
 const NEVER_EMPTY = new Set(["ops", "topics", "blocks"]);
 
-const FILLED: Bounds = { min: 1, max: Infinity };
-
 const saying = (shape: Shape): Shape => union((shape.options ?? [shape]).map(({ fields }) => object(fields.map((field) => ({ ...field, shape: format("quote") })), true)));
 
-const inputField = ({ name, optional, shape }: Field, owner: Shape): Field => {
-  const isInserted = name === "content" && owner.fields.some((field) => field.name === "side");
-  return { name, optional, shape: isInserted ? saying(shape) : asInput(shape, name) };
-};
+/** Whether a field is what an insert brings to a prose document, which is never blank. */
+const isBrought = ({ name, shape }: Field, owner: Shape): boolean =>
+  name === "content" && owner.fields.some((field) => field.name === "side") && (shape.options ?? []).some(({ fields }) => fields.some((field) => field.name === "markdown"));
+
+const inputField = (field: Field, owner: Shape): Field => ({ ...field, shape: isBrought(field, owner) ? saying(field.shape) : asInput(field.shape, field.name) });
 
 const simpleInput = (shape: Shape, name: string): Shape => {
   const rule = INPUT_RULES[name];

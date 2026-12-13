@@ -11,9 +11,9 @@ export interface Bench {
   was: Snapshot;
 }
 
-/** The slides or the elements that an op names. */
+/** The slides, the elements or the section that an op names. */
 export interface Targeted {
-  kind: "slides" | "elements";
+  kind: "slides" | "elements" | "section";
   ids: string[];
 }
 
@@ -33,6 +33,10 @@ export const mustBeSlide = ({ slides }: Snapshot, id: string): void => {
   mustBeIn([...slides.keys()], { id, name: "slide" });
 };
 
+const mustBeSection = ({ deck: { outline } }: Snapshot, id: string): void => {
+  mustBeIn(outline.filter((one) => one.kind === "section").map((one) => one.id), { id, name: "section" });
+};
+
 /** An element that is there. */
 export const foundIn = (elements: ReadonlyMap<string, ElementOn>, id: string): ElementOn => {
   const found = elements.get(id);
@@ -46,6 +50,7 @@ const several = (kind: Targeted["kind"], ids: readonly string[]): Targeted => {
 };
 
 const namedBy = (target: DeckThings): Targeted => {
+  if ("section" in target) return several("section", [target.section]);
   if ("slide" in target) return several("slides", [target.slide]);
   if ("slides" in target) return several("slides", target.slides);
   return several("elements", "element" in target ? [target.element] : target.elements);
@@ -57,7 +62,8 @@ export const namedIn = ({ draft }: Bench, target: DeckThings): Targeted =>
     const [named, { now }] = [namedBy(target), draft];
     const elements = elementsIn(now);
     for (const id of named.ids) {
-      if (named.kind === "slides") mustBeSlide(now, id);
+      if (named.kind === "section") mustBeSection(now, id);
+      else if (named.kind === "slides") mustBeSlide(now, id);
       else foundIn(elements, id);
     }
     return named;
@@ -78,7 +84,7 @@ export const styleNamed = ({ deck: { theme } }: Snapshot, name: string): string 
 const isIn = ({ was, section }: { was: Snapshot; section: string | undefined }): ((slide: string) => boolean) => {
   if (section === undefined) return () => true;
   const all = listedIn(was.deck);
-  mustBeIn([...new Set(all.flatMap((one) => one.section?.id ?? []))], { id: section, name: "section" });
+  mustBeSection(was, section);
   const ids = new Set(all.filter((one) => one.section?.id === section).map(({ id }) => id));
   return (slide) => ids.has(slide);
 };
@@ -103,7 +109,7 @@ export const namedWhere = (bench: Bench, target: DeckWhere): Targeted =>
   });
 
 /** Whether a target is of slides or elements, by their ids. */
-export const isThings = (target: DeckSettable): target is DeckThings => ["slide", "slides", "element", "elements"].some((name) => name in target);
+export const isThings = (target: DeckSettable): target is DeckThings => ["section", "slide", "slides", "element", "elements"].some((name) => name in target);
 
 const besideOrIn = (id: string, side: DeckSide): ThingTarget => (side === "before" || side === "after" ? { side, of: id } : { side, in: id });
 
@@ -112,6 +118,10 @@ export const spotIn = ({ draft: { now } }: Bench, { place, side }: { place: Deck
   if ("deck" in place) {
     if (side === "before" || side === "after") throw refusedFor("op_form", `side is "${side}", and for { deck: true } takes "start" or "end".`);
     return { kind: "slides", at: { side } };
+  }
+  if ("section" in place) {
+    mustBeSection(now, place.section);
+    return { kind: "slides", at: besideOrIn(place.section, side) };
   }
   if ("element" in place) return { kind: "elements", slide: foundIn(elementsIn(now), place.element).slide, at: besideOrIn(place.element, side) };
   mustBeSlide(now, place.slide);

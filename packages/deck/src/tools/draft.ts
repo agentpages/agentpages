@@ -2,20 +2,18 @@ import { DECK, type DeckWrite, type HeldDeck, type LiveDocument, MAIN, SLIDES } 
 import { chance, freeId, heldIn, type LiveThings, type ThingOp } from "@agentpages/things";
 import * as Y from "yjs";
 import { type DeckReading, readDeck } from "../deck/deck.js";
-import { ELEMENTS } from "../slide/slide.js";
-import { idsEver } from "./ids.js";
+import { hasHad, idsEver } from "./ids.js";
 import { listedIn, openSlide, type OpenSlide, type Snapshot } from "./snapshot.js";
 import type { HeldWords } from "../words/held.js";
 import { WrittenWords } from "../words/written.js";
 import { worked } from "./refused.js";
+import { Trail } from "./wording/trail.js";
 
 /** What edits the documents of a deck. */
 export interface DeckDocuments {
   deck: LiveThings;
   slide: LiveThings;
 }
-
-const entriesOf = (yjs: Y.Doc, root: string): Map<string, unknown> => new Map(yjs.getMap(root).entries());
 
 const yjsOf = ({ parts }: LiveDocument): Y.Doc => heldIn(parts);
 
@@ -25,6 +23,7 @@ export class Draft {
   readonly taken: Set<string>;
   readonly files: ReadonlySet<string>;
   readonly notices: Set<string> = new Set();
+  readonly trail: Trail = new Trail();
   readonly #documents: DeckDocuments;
   readonly #deck: Y.Doc;
   readonly #slides: Map<string, Y.Doc>;
@@ -65,7 +64,7 @@ export class Draft {
 
   /** Whether an element with this id is or was on a slide. */
   hasHad(slide: string, id: string): boolean {
-    return entriesOf(this.#yjsOf(slide), ELEMENTS).has(`${id}/kind`);
+    return hasHad(this.#yjsOf(slide), id);
   }
 
   /** Changes what the slides share. */

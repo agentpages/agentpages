@@ -1,4 +1,5 @@
 export { ELEMENT_KINDS, type ElementKind, elementFault, holdsElements, type Slide, type SlideAttributes, type SlideElement, slideFault } from "./elements/elements.js";
+export { DECK_GUIDES } from "./guides/index.js";
 export type { ElementContent, ElementData, ListItem, SlideWords, TableCell } from "./html/content.js";
 export { isDrawingAttribute, isDrawingTag } from "./html/drawing.js";
 export type { HtmlFault, HtmlFaultCode, Place } from "./html/faults/faults.js";
@@ -15,6 +16,9 @@ export type { ElementAttributes, LineEnd } from "./properties/attributes.js";
 export { isStyleName, styleFault } from "./properties/style-fault.js";
 export { type Style, type StyleName, STYLES } from "./properties/styles.js";
 export { STYLE_CLASS, type Theme, THEMED_KINDS, type ThemedKind, type ThemeStyle, type ThemeToken, TOKEN, TOKEN_NAME } from "./theme/theme.js";
+export type { Layouts } from "./theme/layouts.js";
+export { STARTER_STYLES } from "./theme/starters.js";
+export { layoutsOf } from "./tools/layouts.js";
 export { createDeckEditor } from "./tools/editor.js";
 export type { DeckDocuments } from "./tools/draft.js";
 export { idsEver } from "./tools/ids.js";

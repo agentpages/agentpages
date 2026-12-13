@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { saying } from "./support/deck-live.ts";
-import { commitIn, doing, opening, sent } from "./support/deck-person.ts";
+import { personShares } from "./support/deck-person.ts";
 import { elementOf, newDeck, PILOT, slideOf, slides, themeOf } from "./support/deck-tools.ts";
 import { inTurn, uuid } from "./support/store.ts";
 
@@ -66,12 +66,10 @@ test("[DECK-39] restyles all elements of a kind with a style, and all of one sli
 
 test("[DECK-39] restyles what is on the slides of one section", async () => {
   const deck = await newDeck(PILOT);
-  const person = await opening(deck);
-  doing(person, { ops: [
+  await personShares(deck, { opId: uuid(1), ops: [
     { op: "insert", root: "outline", things: [{ id: "q1", kind: "section", set: { title: "Start" } }], at: { side: "start" } },
     { op: "move", root: "outline", ids: ["s1", "s2"], at: { side: "end", in: "q1" } },
   ] });
-  commitIn(await sent(deck, { copies: [person], opId: uuid(1) }));
   const { text } = await deck.edit({ op: "set", target: { where: { section: "q1", class: "title" } }, style: { opacity: "0.5" } });
 
   expect([...text.matchAll(/^@([a-i]) /gmu)].map(([, id]) => id)).toStrictEqual(["a", "c"]);

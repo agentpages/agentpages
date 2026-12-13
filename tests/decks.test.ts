@@ -7,15 +7,17 @@ import { wordsOf } from "./support/slides.ts";
 import { DECK_PORTS, WITH_DECKS } from "./support/stored-deck.ts";
 import { ALICE, inTurn, op, PAGE, resultOf, uuid, world } from "./support/store.ts";
 
+const LAYOUTS = "@layouts title(title, subtitle) section(title, subtitle) title-body(title, body) two-columns(title, left, right) picture-caption(picture, caption) quote(quote, by) big-number(number, label) closing(title, subtitle)";
+
 test("[DECK-31] [DECK-32] [DECK-33] [DECK-34] [DECK-35] writes a deck in one call, whose ids are those that were sent, and reads it back", async () => {
   const deck = await newDeck();
 
-  await expect(deck.reading({ kind: "outline" })).resolves.toStrictEqual({ seq: 0, text: '@deck {}\nThe deck has no slides yet. Insert some at { "deck": true }.' });
+  await expect(deck.reading({ kind: "outline" })).resolves.toStrictEqual({ seq: 0, text: `@deck {}\n${LAYOUTS}\nThe deck has no slides yet. Insert some at { "deck": true }.` });
   const { seq, notices, text } = await deck.edit(slides(PILOT));
 
   expect({ seq, notices }).toStrictEqual({ seq: 1, notices: [] });
   expect(text).toMatch(/^@theme changed\n@order s1 s2 s3\n@s1 [0-9a-f]{8} 2 elements "Kestrel pilot"\n@s2 [0-9a-f]{8} 5 elements "Six weeks"\n@s3 [0-9a-f]{8} 2 elements "Next"$/u);
-  await expect(deck.read({ kind: "outline" })).resolves.toBe(`@deck {}\n${text.split("\n").slice(2).join("\n")}`);
+  await expect(deck.read({ kind: "outline" })).resolves.toBe(`@deck {}\n${LAYOUTS}\n${text.split("\n").slice(2).join("\n")}`);
   await expect(slideOf(deck, "s1")).resolves.toBe('<section id="s1">\n  <h1 id="a" class="title">Kestrel pilot</h1>\n  <p id="b" class="caption">Spring</p>\n  <aside><p>Welcome all.</p></aside>\n</section>');
   await expect(themeOf(deck)).resolves.toContain("--accent:#cc3311");
 });
@@ -238,7 +240,7 @@ test("[DECK-1] a Store that has the models of decks lists both tools, in few wor
   const bytes = new Map(tools.filter(({ name }) => name.startsWith("deck_")).map((tool) => [tool.name, JSON.stringify(tool).length]));
 
   expect([...bytes.keys()]).toStrictEqual(["deck_edit", "deck_read"]);
-  expect(bytes.get("deck_edit")).toBeLessThan(6500);
+  expect(bytes.get("deck_edit")).toBeLessThan(8700);
   expect(bytes.get("deck_read")).toBeLessThan(2000);
 });
 

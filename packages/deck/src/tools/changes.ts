@@ -1,4 +1,4 @@
-import { deckLine, elementLine, slideLines } from "./lines.js";
+import { deckLine, elementLine, sectionLines, slideLines } from "./lines.js";
 import { elementsIn, type OpenSlide, type Snapshot, within } from "./snapshot.js";
 
 /** A deck as it was, and as it is now. */
@@ -12,7 +12,13 @@ const unlessSame = ([was, now]: [string, string], line: string): string[] => (wa
 
 const orderIn = ({ slides }: Snapshot): string => `@order ${[...slides.keys()].join(" ")}`;
 
-const themeIn = ({ deck: { theme } }: Snapshot): string => JSON.stringify(theme);
+const themeIn = ({ deck: { theme, layouts } }: Snapshot): string => JSON.stringify([theme, layouts]);
+
+/** The lines of the sections that are new or changed, and the ids of those that are gone. */
+const changedSections = ({ was, now }: DeckChange): string[] => {
+  const [before, after] = [sectionLines(was), sectionLines(now)];
+  return [...[...after].flatMap(([id, line]) => (before.get(id) === line ? [] : [line])), ...[...before.keys()].filter((id) => !after.has(id)).map((id) => `@gone ${id}`)];
+};
 
 /** The lines of the elements of a slide that are new, changed, or were on another slide. */
 const changedOn = ({ was, now }: DeckChange, id: string): string[] => {
@@ -38,6 +44,7 @@ export const changesText = (change: DeckChange): string => {
     ...unlessSame([deckLine(was), deckLine(now)], deckLine(now)),
     ...unlessSame([themeIn(was), themeIn(now)], "@theme changed"),
     ...unlessSame([orderIn(was), orderIn(now)], orderIn(now)),
+    ...changedSections(change),
     ...[...after].flatMap(([id, line]) => (before.get(id) === line ? [] : [line]).concat(changedOn(change, id))),
     ...[...was.slides.keys()].filter((id) => !isOn(now.slides, id)).map((id) => `@gone ${id}`),
     ...goneElements(change),
