@@ -1,7 +1,7 @@
 import { edit, hashOf, printMarkdown, schema } from "@agentpages/prose";
 import type { DocOp, DocTarget } from "@agentpages/protocol";
 import { expect, test } from "vitest";
-import { bare, blockTo, deleted, hash, left, PLAN, planWith, rewordedTo, shapes, tiny, without } from "./support/prose-plan.ts";
+import { bare, blockTo, deleted, hash, left, plan, planWith, rewordedTo, shapes, tiny, without } from "./support/prose-plan.ts";
 import { containing, counting, docFrom, done, matching, refused } from "./support/prose.ts";
 
 test("[PROSE-5] what is inserted beside something stays beside what replaces it", () => {
@@ -39,16 +39,16 @@ test("[PROSE-5] words are deleted with a space of theirs", () => {
 test("[PROSE-5] words that are all of a block go with the block, and with nothing under it", () => {
   expect(left({ op: "delete", target: { find: "Tiny" }, ifHash: hash(8) })).toStrictEqual(planWith(8, 1));
   expect(left({ op: "delete", target: { find: "Book the room" }, force: true })).toStrictEqual(planWith(2, 1));
-  expect(refused(PLAN, { op: "delete", target: { find: "Tiny" } }).code).toBe("guard_missing");
+  expect(refused(plan(), { op: "delete", target: { find: "Tiny" } }).code).toBe("guard_missing");
 });
 
 test("[PROSE-5] blocks are deleted with what they hold", () => {
-  const { doc, text } = done(PLAN, { op: "delete", target: { blocks: ["a8", "a2"] }, ifHash: [hash(2, 3), hash(8)] });
+  const { doc, text } = done(plan(), { op: "delete", target: { blocks: ["a8", "a2"] }, ifHash: [hash(2, 3), hash(8)] });
 
   expect(shapes(doc)).toStrictEqual(planWith(8, 1).toSpliced(2, 2));
   expect(text).toBe("@gone a2\n@gone a3\n@gone a8");
-  expect(shapes(done(PLAN, { op: "delete", target: { blocks: ["a3", "a2"] }, force: true }).doc)).toStrictEqual(planWith(2, 2));
-  expect(left({ op: "delete", target: { root: true }, ifHash: hashOf(PLAN.children) })).toStrictEqual([]);
+  expect(shapes(done(plan(), { op: "delete", target: { blocks: ["a3", "a2"] }, force: true }).doc)).toStrictEqual(planWith(2, 2));
+  expect(left({ op: "delete", target: { root: true }, ifHash: hashOf(plan().children) })).toStrictEqual([]);
 });
 
 test.each<DocOp>([
@@ -56,7 +56,7 @@ test.each<DocOp>([
   { op: "delete", target: { blocks: ["a6"] } },
   { op: "insert", at: { blocks: ["a8"] }, side: "after", content: { markdown: "x" } },
 ])("[PROSE-9] a pending block needs no guard", (op) => {
-  expect(done(PLAN, op).notices).toStrictEqual([]);
+  expect(done(plan(), op).notices).toStrictEqual([]);
 });
 
 test("[PROSE-9] an empty paragraph needs no guard, but any other empty block does", () => {
@@ -71,17 +71,17 @@ test("[PROSE-9] an empty paragraph needs no guard, but any other empty block doe
 });
 
 test("[PROSE-9] a whole block that changed since it was read is refused, with what it is now", () => {
-  expect(refused(PLAN, deleted("00000000"))).toStrictEqual({
+  expect(refused(plan(), deleted("00000000"))).toStrictEqual({
     error: "Conflict",
     code: "guard_mismatch",
     opIndex: 0,
     message: `The hash does not match what is there now. If what is there now may go, send ifHash: "${hash(8)}".`,
     current: `@a8 ${hash(8)}\nTiny`,
   });
-  expect(refused(PLAN, deleted([])).code).toBe("guard_mismatch");
-  expect(refused(PLAN, { op: "delete", target: { blocks: ["a8", "a1"] }, ifHash: [hash(8)] }).code).toBe("guard_mismatch");
-  expect(refused(PLAN, { op: "delete", target: { blocks: ["a2"] }, ifHash: hash(2) })).toMatchObject({ code: "guard_mismatch" });
-  expect(refused(PLAN, { op: "replace", target: { root: true }, content: { markdown: "" }, ifHash: hash(8) }).code).toBe("guard_mismatch");
+  expect(refused(plan(), deleted([])).code).toBe("guard_mismatch");
+  expect(refused(plan(), { op: "delete", target: { blocks: ["a8", "a1"] }, ifHash: [hash(8)] }).code).toBe("guard_mismatch");
+  expect(refused(plan(), { op: "delete", target: { blocks: ["a2"] }, ifHash: hash(2) })).toMatchObject({ code: "guard_mismatch" });
+  expect(refused(plan(), { op: "replace", target: { root: true }, content: { markdown: "" }, ifHash: hash(8) }).code).toBe("guard_mismatch");
 });
 
 test("[PROSE-11] a refusal is never long", () => {
@@ -94,27 +94,27 @@ test("[PROSE-11] a refusal is never long", () => {
 });
 
 test("[PROSE-7] an edit says which blocks are new, changed or gone, and what each has now", () => {
-  const { text } = done(PLAN, { op: "insert", at: { blocks: ["a3"] }, side: "end", content: { markdown: "- deep" } }, tiny, { op: "delete", target: { blocks: ["a6"] } });
+  const { text } = done(plan(), { op: "insert", at: { blocks: ["a3"] }, side: "end", content: { markdown: "- deep" } }, tiny, { op: "delete", target: { blocks: ["a6"] } });
 
   expect(bare(text)).toMatch(/^@a2 - Book the room\n@a3 {3}- Ask Ana\n@[a-z]\w{4} {5}- deep\n@a8 Small\n@gone a6$/u);
 });
 
 test("[PROSE-8] an edit that changes nothing says so", () => {
-  expect(done(PLAN, { op: "insert", at: { root: true }, side: "end", content: { markdown: "" } })).toMatchObject({ text: "", notices: ["Nothing changed."] });
-  expect(done(PLAN).notices).toStrictEqual(["Nothing changed."]);
+  expect(done(plan(), { op: "insert", at: { root: true }, side: "end", content: { markdown: "" } })).toMatchObject({ text: "", notices: ["Nothing changed."] });
+  expect(done(plan()).notices).toStrictEqual(["Nothing changed."]);
 });
 
 test("[PROSE-8] what Markdown cannot say is a notice, once", () => {
   const add: DocOp = { op: "insert", at: { root: true }, side: "end", content: { markdown: "<u>" } };
   const inItem: DocOp = { op: "insert", at: { blocks: ["a2"] }, side: "end", content: { markdown: "<u>" } };
 
-  expect(done(PLAN, add, inItem).notices).toStrictEqual(["Not supported, so this is plain text: <u>"]);
-  expect(done(PLAN, inItem).notices).toHaveLength(1);
+  expect(done(plan(), add, inItem).notices).toStrictEqual(["Not supported, so this is plain text: <u>"]);
+  expect(done(plan(), inItem).notices).toHaveLength(1);
   expect(done(schema.node("doc"), add).notices).toHaveLength(1);
-  expect(done(PLAN, { op: "replace", target: { find: "Tiny" }, content: { markdown: "<u>" } }).notices).toHaveLength(1);
-  expect(done(PLAN, { op: "replace", target: { find: "Tiny" }, content: { markdown: "# <u>" } }).notices).toHaveLength(1);
-  expect(done(PLAN, { op: "replace", target: { blocks: ["a6"] }, content: { markdown: "<u>" } }).notices).toHaveLength(1);
-  expect(done(PLAN, { op: "replace", target: { root: true }, force: true, content: { markdown: "**<u>**" } }).notices).toHaveLength(1);
+  expect(done(plan(), { op: "replace", target: { find: "Tiny" }, content: { markdown: "<u>" } }).notices).toHaveLength(1);
+  expect(done(plan(), { op: "replace", target: { find: "Tiny" }, content: { markdown: "# <u>" } }).notices).toHaveLength(1);
+  expect(done(plan(), { op: "replace", target: { blocks: ["a6"] }, content: { markdown: "<u>" } }).notices).toHaveLength(1);
+  expect(done(plan(), { op: "replace", target: { root: true }, force: true, content: { markdown: "**<u>**" } }).notices).toHaveLength(1);
 });
 
 test("[PROSE-11] a defect is not a refusal", () => {
@@ -125,7 +125,7 @@ test("[PROSE-11] a defect is not a refusal", () => {
     },
   };
 
-  expect(() => edit(PLAN, { ops: [broken], random: counting() })).toThrow(TypeError);
+  expect(() => edit(plan(), { ops: [broken], random: counting() })).toThrow(TypeError);
 });
 
 /** A document and some ops on its blocks. */
@@ -133,8 +133,8 @@ test("[PROSE-11] a defect is not a refusal", () => {
 /** What an edit leaves: what there was, when it was refused for ops on the same thing. */
 
 test("[PROSE-5] a document can be written as Markdown and put in another", () => {
-  expect(printMarkdown(done(schema.node("doc"), { op: "insert", at: { root: true }, side: "start", content: { markdown: printMarkdown(PLAN.children) } }).doc.children)).toBe(
-    printMarkdown(PLAN.children),
+  expect(printMarkdown(done(schema.node("doc"), { op: "insert", at: { root: true }, side: "start", content: { markdown: printMarkdown(plan().children) } }).doc.children)).toBe(
+    printMarkdown(plan().children),
   );
 });
 
@@ -147,7 +147,7 @@ test.each<[DocOp, DocOp]>([
   [{ op: "delete", target: { blocks: ["a1", "a8"] }, force: true }, tiny],
   [tiny, { op: "delete", target: { blocks: ["a1", "a8"] }, force: true }],
 ])("[PROSE-11] ops on the same thing are refused", (first, second) => {
-  expect(refused(PLAN, { op: "insert", at: { root: true }, side: "start", content: { text: "x" } }, first, second)).toStrictEqual({
+  expect(refused(plan(), { op: "insert", at: { root: true }, side: "start", content: { text: "x" } }, first, second)).toStrictEqual({
     error: "InvalidParams",
     code: "overlap",
     opIndex: 2,
@@ -156,26 +156,26 @@ test.each<[DocOp, DocOp]>([
 });
 
 test("[PROSE-5] either every op is done or none", () => {
-  expect(refused(PLAN, tiny, { op: "delete", target: { find: "nowhere" } })).toMatchObject({ code: "find_none", opIndex: 1 });
+  expect(refused(plan(), tiny, { op: "delete", target: { find: "nowhere" } })).toMatchObject({ code: "find_none", opIndex: 1 });
 });
 
 test("[PROSE-9] a whole block that is changed without a guard is refused, with what to send", () => {
-  expect(refused(PLAN, tiny, { op: "delete", target: { blocks: ["a2"] } })).toStrictEqual({
+  expect(refused(plan(), tiny, { op: "delete", target: { blocks: ["a2"] } })).toStrictEqual({
     error: "InvalidParams",
     code: "guard_missing",
     opIndex: 1,
     message: `Whole blocks need a guard. If what is there now may go, send ifHash: "${hash(2, 3)}".`,
     current: `@a2 ${hash(2, 3)}\n- Book the room\n@a3 ${hash(3)}\n  - Ask Ana`,
   });
-  expect(refused(PLAN, { op: "delete", target: { blocks: ["a8", "a2"] }, force: false }).message).toContain(`send ifHash: ["${hash(2, 3)}","${hash(8)}"].`);
-  expect(refused(PLAN, { op: "replace", target: { root: true }, content: { markdown: "x" } })).toMatchObject({
-    message: containing(`send ifHash: "${hashOf(PLAN.children)}".`),
+  expect(refused(plan(), { op: "delete", target: { blocks: ["a8", "a2"] }, force: false }).message).toContain(`send ifHash: ["${hash(2, 3)}","${hash(8)}"].`);
+  expect(refused(plan(), { op: "replace", target: { root: true }, content: { markdown: "x" } })).toMatchObject({
+    message: containing(`send ifHash: "${hashOf(plan().children)}".`),
     current: matching(/^@a0 [0-9a-f]{8}\n# Launch plan\n@a1 /u),
   });
 });
 
 test("[PROSE-9] a delete of all the words of a block is refused with the block and its hash", () => {
-  expect(refused(PLAN, { op: "delete", target: { find: "Tiny" } })).toMatchObject({ current: `@a8 ${hash(8)}\nTiny`, message: expect.stringContaining(`"${hash(8)}"`) as unknown });
+  expect(refused(plan(), { op: "delete", target: { find: "Tiny" } })).toMatchObject({ current: `@a8 ${hash(8)}\nTiny`, message: expect.stringContaining(`"${hash(8)}"`) as unknown });
 });
 
 test("[PROSE-6] letters as they are win from letters in another case, in parts of words too", () => {

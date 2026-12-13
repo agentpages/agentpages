@@ -5,6 +5,7 @@ import {
   CountSchema,
   DescriptionSchema,
   IdSchema,
+  isJsonObject,
   JsonObjectSchema,
   mapOf,
   NameSchema,
@@ -26,8 +27,6 @@ const LiveSchema: Raw<Collection> = v.object({ live: v.string() });
 
 const DataSchema: Raw<Collection> = v.object({ schema: JsonObjectSchema });
 
-const isLive = (input: unknown): boolean => typeof input === "object" && input !== null && "live" in input;
-
 const describedEntries = {
   typeId: IdSchema,
   title: NameSchema,
@@ -35,7 +34,7 @@ const describedEntries = {
   instructions: BodySchema,
   collections: mapOf({
     key: IdSchema,
-    value: v.lazy((input) => (isLive(input) ? LiveSchema : DataSchema)),
+    value: v.lazy((input) => (isJsonObject(input) && "live" in input ? LiveSchema : DataSchema)),
   }),
   exports: mapOf({
     key: v.pipe(v.string(), v.regex(ID_PATTERN), v.notValue(PDF_FORMAT)),

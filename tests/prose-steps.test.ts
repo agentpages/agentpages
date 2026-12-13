@@ -163,11 +163,14 @@ const bytesOf = (values: readonly unknown[]): number => values.reduce<number>((s
 
 const attributesIn = (text: Y.Text): unknown[] => runsIn(text).map(({ marker }) => Array.from(marker?.entries() ?? []));
 
+const bold = [schema.mark("bold")];
+
+const style = Object.assign(Object.fromEntries(Object.keys(schema.marks).map((mark): [string, unknown] => [mark, null])), { bold: {} });
+
+const restyled = (doc: Transform): Transform => doc.replaceWith(1, 4, [schema.text("a", bold), schema.text("b"), schema.text("c", bold)]);
+
 test("[LIVE-12] new styles of letters that stay are one change when they fit exactly, and else two", () => {
-  const bold = [schema.mark("bold")];
-  const style = Object.assign(Object.fromEntries(Object.keys(schema.marks).map((mark): [string, unknown] => [mark, null])), { bold: {} });
   const bytes = bytesOf([style, style]);
-  const restyled = (doc: Transform): Transform => doc.replaceWith(1, 4, [schema.text("a", bold), schema.text("b"), schema.text("c", bold)]);
 
   expect([bytes - 1, bytes].map((most) => rewritten(restyled, most).changes)).toStrictEqual([2, 1]);
 });
@@ -178,6 +181,18 @@ test("[LIVE-12] new attributes of blocks that stay are one change when they fit 
   const bytes = bytesOf(attributesIn(rewritten(quoted, Infinity).text));
 
   expect([bytes - 1, bytes].map((most) => rewritten(quoted, most).changes)).toStrictEqual([2, 1]);
+});
+
+const LOOKS = [{ kind: "paragraph", marks: bold }, { kind: "quote", marks: [] }];
+
+/** The first block has a new style and the second a new kind, in one step. */
+const relooked = (doc: Transform): Transform =>
+  doc.replaceWith(0, 10, doc.doc.children.map((block, at) => schema.node("textblock", { ...block.attrs, kind: LOOKS[at]?.kind }, schema.text(block.textContent, LOOKS[at]?.marks))));
+
+test("[LIVE-12] a block that stays as it is takes nothing of what fits in one change", () => {
+  const bytes = bytesOf([style, ...attributesIn(rewritten(relooked, Infinity).text).slice(1)]);
+
+  expect([bytes - 1, bytes].map((most) => rewritten(relooked, most).changes)).toStrictEqual([2, 1]);
 });
 
 test("[LIVE-12] blocks that are too large for one change by what they are, and not by their letters, are made in some that fit", () => {

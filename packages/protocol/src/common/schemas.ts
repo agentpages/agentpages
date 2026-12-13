@@ -34,7 +34,7 @@ const SAID_IN_WORDS = new Set(["strict_object", "check"]);
 
 export const expectationOf = (issue: v.BaseIssue<unknown>): string => (SAID_IN_WORDS.has(issue.type) ? issue.message : (issue.expected ?? issue.type));
 
-const isJsonObject = (input: unknown): input is JsonObject =>
+export const isJsonObject = (input: unknown): input is JsonObject =>
   typeof input === "object" && input !== null && !Array.isArray(input);
 
 const NOT_AN_ARRAY = "a JSON object";
