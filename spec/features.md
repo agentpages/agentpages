@@ -218,7 +218,7 @@ These need other people to be able to reach a document, so they come after it is
 | SLIDE-41 | Markdown in and out | Download; paste an outline | Export; build a deck from Markdown | Planned |
 | SLIDE-42 | PowerPoint in | Open a file as a deck | Import a file, with a loss report | Planned |
 | SLIDE-43 | PowerPoint writer | Edit a measured deck in PowerPoint | Write a deterministic OOXML file with native objects and report each loss by slide and element | Built |
-| SLIDE-44 | Measure for PowerPoint | Keep the positions shown by the viewer | Export measured text lines, run styles, cell padding, individual borders and pictures. Report unsupported styles | Built |
+| SLIDE-44 | Measure for PowerPoint | Keep text editable at the positions shown by the viewer | One text box per text element. Keep paragraphs, hard breaks, first baselines, line spacing, run styles, cell padding, borders and pictures. Report unsupported styles | Built |
 
 ## The page shell
 

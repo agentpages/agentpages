@@ -5,7 +5,7 @@ import { chartOf } from "./chart.js";
 import { connector } from "./line.js";
 import { decorate } from "./outline.js";
 import { tableOf } from "./table.js";
-import { textBox } from "./lines.js";
+import { textBox } from "./text.js";
 import { effects, pictureStyles } from "./styles.js";
 
 const nodeOf = ({ nodes }: Measuring, id: string): Element => {

@@ -5,7 +5,7 @@ import { inTurn } from "../tests/support/store.ts";
 import { deckOf } from "../tests/support/trial-decks.ts";
 import { openDeck, publishDeck } from "./support/deck.ts";
 import { pptxFrom } from "./support/pptx.ts";
-import { compareText, shownText } from "./support/pptx-text.ts";
+import { compareText, deckText, expectedBox, shownText } from "./support/pptx-text.ts";
 import { test } from "./support/test.ts";
 
 test.use({ viewport: { width: 1920, height: 1400 } });
@@ -34,6 +34,7 @@ const boxes = (page: Page, source: string) => page.evaluate((xml) => {
 
 test("[SLIDE-44] the PowerPoint boxes of the board report agree with the viewer within one slide pixel", async ({ page, command }) => {
   const html = deckOf("p2k");
+  const text = deckText(html);
   const view = await openDeck(page, await publishDeck(command, { html }));
   await view.getByRole("button", { name: "Present" }).click();
   const shown = await inTurn([1, 2, 3, 4], async (number) => {
@@ -54,10 +55,12 @@ test("[SLIDE-44] the PowerPoint boxes of the board report agree with the viewer 
     const part = deck.file(`ppt/slides/slide${String(number)}.xml`);
     const source = String(await part?.async("string"));
     const saved = await boxes(page, source);
-    await compareText(page, { source, shown: shownRuns });
+    const expected = text[number - 1];
+    if (!expected) throw new Error(String(number));
+    await compareText(page, { source, shown: shownRuns, expected });
     for (const { id, box } of elements) {
       expect(saved[id], id).toHaveLength(4);
-      box.forEach((px, at) => { expect(Math.abs(px - Number(saved[id]?.[at])), id).toBeLessThanOrEqual(1); });
+      expectedBox({ id, box }, shownRuns).forEach((px, at) => { expect(Math.abs(px - Number(saved[id]?.[at])), id).toBeLessThanOrEqual(1); });
     }
   });
 });

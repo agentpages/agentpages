@@ -1,33 +1,12 @@
 import type { ElementContent, Slide, SlideElement } from "@agentpages/deck";
-import { pptxOf, type PptxDeck } from "@agentpages/slides";
+import { pptxOf } from "@agentpages/slides";
 import JSZip from "jszip";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { NO_THEME } from "../support/deck-html.ts";
 import { all, attr, one, xml } from "../support/pptx-xml.ts";
-import { inlineMetrics, wrappedMetrics } from "../support/pptx-layout.ts";
-import { layOut } from "../support/layout.ts";
+import { label, lengths, pageOf, render, setup, slide, source, style } from "../support/pptx-layout.ts";
 
-const canvas = { width: 1440, height: 1080 };
-const style = { width: "240px", height: "60px", left: "100px", top: "200px", color: "#006655", "font-size": "20px", "font-family": "Georgia", "line-height": "32px" };
-const label: SlideElement = { id: "label", kind: "text", attributes: {}, style, classes: [], children: [] };
-const theme = { ...NO_THEME, colors: { accent: "#006655", ink: "#123456", paper: "#fedcba" }, fonts: { body: "Arial", heading: "Georgia" } };
-const slide: Slide = { attributes: { transition: "push" }, style: { background: "#fedcba" }, classes: [], elements: [label] };
-const source: PptxDeck = {
-  canvas, theme, slides: [{ id: "report", isSkipped: true }],
-  slide: () => ({ slide, contents: new Map([["label", { words: [{ text: "A measured label" }] }]]), notes: [[{ text: "One" }], [{ text: "Two" }]] }),
-};
-
+beforeEach(setup);
 afterEach(() => { vi.restoreAllMocks(); });
-
-beforeEach(() => {
-  layOut();
-  document.body.className = "screen";
-  document.body.style.setProperty("--slide-width", String(canvas.width));
-  document.body.style.setProperty("--slide-height", String(canvas.height));
-  Object.defineProperty(document, "fonts", { configurable: true, value: { ready: Promise.resolve() } });
-});
-
-const pageOf = (zip: JSZip): Promise<Document> => xml(zip, "ppt/slides/slide1.xml");
 
 test("[SLIDE-44] measured text follows the viewer, with editable theme references, hidden slides, notes and transitions", async () => {
   const { bytes, notices } = await pptxOf(source);
@@ -71,12 +50,6 @@ test("[SLIDE-44] a grouped shape and connector keep their local drawing order, e
   expect(attr(one(lineNode, "off"), "x")).toBe(String(344 * 9525));
   expect(attr(one(lineNode, "prstDash"), "val")).toBe("dash");
 });
-
-const render = async (elements: SlideElement[], contents: Map<string, ElementContent>) => {
-  const { bytes, notices } = await pptxOf({ ...source, slide: () => ({ slide: { ...slide, elements }, contents }) });
-  const zip = await JSZip.loadAsync(bytes);
-  return { zip, page: await pageOf(zip), notices };
-};
 
 test("[SLIDE-44] a chart uses the viewer’s chosen category and series, preserving blanks and reporting unsupported marks", async () => {
   const chart: SlideElement = {
@@ -150,8 +123,6 @@ test("[SLIDE-44] a two-colour CSS gradient uses the deck slots and the PowerPoin
   expect(attr(one(page, "lin"), "ang")).toBe("0");
   expect(all(one(page, "gradFill"), "schemeClr").map((node) => attr(node, "val"))).toEqual(["accent1", "dk1"]);
 });
-
-const lengths = (node: Element, keys: string[]) => keys.map((key) => Number(attr(node, key)) / 9525);
 
 test("[SLIDE-44] a partial border is a group of editable rules centred inside the specified edges", async () => {
   const shape: SlideElement = { ...label, kind: "shape", attributes: { shape: "rect" }, style: {
@@ -228,41 +199,6 @@ test("[SLIDE-44] visible effects without a PowerPoint equivalent identify the af
   const losses = ["font-variant-numeric", "writing-mode", "font-weight 500", "mix-blend-mode", "Custom corner radius", "filter", "box-shadow", "text-shadow"];
   expect(notices).toHaveLength(losses.length);
   expect(notices).toEqual(expect.arrayContaining(losses.map((loss) => ({ slide: "report", element: "label", loss }))));
-});
-
-test("[SLIDE-44] a smaller inline label and the next words keep their measured gap and shared baseline", async () => {
-  inlineMetrics();
-  const words = [{ text: "Action", look: { ...style, "font-size": "12px", "margin-right": "12px", "text-transform": "uppercase" } }, { text: "Call" }];
-  const { page, notices } = await render([label], new Map([["label", { words }]]));
-  expect(notices).toEqual([]);
-  const text = all(one(page, "grpSp"), "sp");
-  expect(text.map((sp) => one(sp, "t").textContent)).toEqual(["ACTION", "Call"]);
-  expect(text.map((sp) => lengths(one(sp, "off"), ["x", "y"]))).toEqual([[100, 200], [172, 198]]);
-  expect(text.map((sp) => lengths(one(sp, "ext"), ["cx", "cy"]))).toEqual([[60, 32], [50, 32]]);
-  expect(text.map((sp) => attr(one(sp, "bodyPr"), "anchor"))).toEqual(["ctr", "ctr"]);
-  expect(text.map((sp) => attr(one(sp, "rPr"), "sz"))).toEqual(["900", "1500"]);
-});
-
-test("[SLIDE-44] a wrapped title fixes the first line and each following line at the text measured inside its box", async () => {
-  wrappedMetrics();
-  const { page } = await render([label], new Map([["label", { words: [{ text: "One Two" }] }]]));
-  const text = all(one(page, "grpSp"), "sp");
-  expect(text.map((sp) => one(sp, "t").textContent)).toEqual(["One ", "Two"]);
-  expect(text.map((sp) => lengths(one(sp, "off"), ["x", "y"]))).toEqual([[108, 203], [108, 235]]);
-  expect(text.map((sp) => attr(one(sp, "spcPts"), "val"))).toEqual(["2400", "2400"]);
-  expect(text.map((sp) => attr(one(sp, "bodyPr"), "wrap"))).toEqual(["none", "none"]);
-});
-
-test("[SLIDE-44] contiguous mixed sizes stay in one paragraph whose largest run fixes the first baseline", async () => {
-  inlineMetrics(0);
-  const words = [{ text: "Action", look: { ...style, "font-size": "12px" } }, { text: "Call" }];
-  const { page } = await render([label], new Map([["label", { words }]]));
-  expect(all(page, "sp")).toHaveLength(1);
-  expect(all(page, "rPr").map((run) => attr(run, "sz"))).toEqual(["900", "1500"]);
-  const frame = one(page, "bodyPr");
-  expect(attr(frame, "anchor")).toBe("ctr");
-  expect(lengths(frame, ["lIns", "rIns", "tIns", "bIns"])).toEqual([0, 130, 0, 32]);
-  expect(attr(one(page, "spcPts"), "val")).toBe("2400");
 });
 
 test("[SLIDE-44] inline decoration and slide effects name the part that loses them", async () => {

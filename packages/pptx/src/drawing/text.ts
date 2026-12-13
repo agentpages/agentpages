@@ -34,7 +34,7 @@ const properties = (run: TextRun, context: TextContext): string => {
 const words = (run: TextRun, context: TextContext): string => {
   const props = properties(run, context);
   return clean(run.text, context.loss).split(/\r\n?|\n/u).map((line) =>
-    tag("a:r", { $: props + tag("a:t", { $: escapeXml(line) }) })).join("<a:br/>");
+    line === "" ? "" : tag("a:r", { $: props + tag("a:t", { $: escapeXml(line) }) })).join("<a:br/>");
 };
 
 const spacing = (value: Paragraph["lineSpacing"]): string => {
@@ -57,7 +57,7 @@ const paragraph = ({ runs, list, align = "left", lineSpacing }: Paragraph, conte
     if (depth > 8) context.loss("List depth limited to nine levels");
     const bullet = kind === "bullet" ? '<a:buChar char="•"/>' : '<a:buAutoNum type="arabicPeriod"/>';
     const lvl = Math.min(depth, 8);
-    start = tag("a:pPr", { algn, lvl, marL: emu(24 * (lvl + 1)), indent: emu(-24), $: leading + bullet });
+    start = tag("a:pPr", { algn, lvl, marL: emu(list.marginLeft ?? 24 * (lvl + 1)), indent: emu(-24), $: leading + bullet });
   }
   return tag("a:p", { $: start + runs.map((run) => words(run, context)).join("") });
 };

@@ -32,7 +32,7 @@ export interface Paragraph {
   runs: readonly TextRun[];
   align?: "left" | "center" | "right" | "justify";
   lineSpacing?: { px: number } | { multiple: number };
-  list?: { kind: "bullet" | "number"; depth: number };
+  list?: { kind: "bullet" | "number"; depth: number; marginLeft?: number };
 }
 
 /** The distances from the edges of a text box or cell to its text, in slide pixels. */

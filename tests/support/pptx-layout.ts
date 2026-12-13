@@ -1,4 +1,38 @@
+import type { ElementContent, Slide, SlideElement } from "@agentpages/deck";
+import { pptxOf, type PptxDeck } from "@agentpages/slides";
+import JSZip from "jszip";
 import { vi } from "vitest";
+import { NO_THEME } from "./deck-html.ts";
+import { attr, xml } from "./pptx-xml.ts";
+import { layOut } from "./layout.ts";
+
+const canvas = { width: 1440, height: 1080 };
+export const style = { width: "240px", height: "60px", left: "100px", top: "200px", color: "#006655", "font-size": "20px", "font-family": "Georgia", "line-height": "32px" };
+export const label: SlideElement = { id: "label", kind: "text", attributes: {}, style, classes: [], children: [] };
+const theme = { ...NO_THEME, colors: { accent: "#006655", ink: "#123456", paper: "#fedcba" }, fonts: { body: "Arial", heading: "Georgia" } };
+export const slide: Slide = { attributes: { transition: "push" }, style: { background: "#fedcba" }, classes: [], elements: [label] };
+export const source: PptxDeck = {
+  canvas, theme, slides: [{ id: "report", isSkipped: true }],
+  slide: () => ({ slide, contents: new Map([["label", { words: [{ text: "A measured label" }] }]]), notes: [[{ text: "One" }], [{ text: "Two" }]] }),
+};
+
+export const setup = (): void => {
+  layOut();
+  document.body.className = "screen";
+  document.body.style.setProperty("--slide-width", String(canvas.width));
+  document.body.style.setProperty("--slide-height", String(canvas.height));
+  Object.defineProperty(document, "fonts", { configurable: true, value: { ready: Promise.resolve() } });
+};
+
+export const pageOf = (zip: JSZip): Promise<Document> => xml(zip, "ppt/slides/slide1.xml");
+
+export const render = async (elements: SlideElement[], contents: Map<string, ElementContent>) => {
+  const { bytes, notices } = await pptxOf({ ...source, slide: () => ({ slide: { ...slide, elements }, contents }) });
+  const zip = await JSZip.loadAsync(bytes);
+  return { zip, page: await pageOf(zip), notices };
+};
+
+export const lengths = (node: Element, keys: string[]) => keys.map((key) => Number(attr(node, key)) / 9525);
 
 const rectangles = (...boxes: DOMRect[]): DOMRectList => Object.assign(boxes, { item: (index: number) => boxes[index] ?? null });
 
@@ -6,11 +40,6 @@ const measuredWords = (measure: (range: Range) => DOMRectList): void => {
   class TextRange extends Range {
     override getClientRects(): DOMRectList {
       return measure(this);
-    }
-    override getBoundingClientRect(): DOMRect {
-      const [first] = this.getClientRects();
-      if (!first) throw new Error("Missing text rectangle");
-      return first;
     }
   }
   vi.spyOn(Element.prototype, "getClientRects").mockImplementation(function rects(this: Element) {
@@ -28,11 +57,6 @@ export const inlineMetrics = (gap = 12): void => {
   });
 };
 
-export const wrappedMetrics = (): void => {
-  const first = new DOMRect(158, 279, 50, 20);
-  const second = new DOMRect(158, 311, 40, 20);
-  measuredWords(({ startOffset, endOffset }) => {
-    if (startOffset === 4) return rectangles(second);
-    return endOffset > 4 ? rectangles(first, second) : rectangles(first);
-  });
+export const textMetrics = (...rects: DOMRect[]): void => {
+  measuredWords(() => rectangles(...rects));
 };

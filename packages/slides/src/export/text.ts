@@ -1,9 +1,11 @@
-import type { Paragraph, TextRun } from "@agentpages/pptx";
+import type { LaidOutElement, Paragraph, ShapePreset, TextRun } from "@agentpages/pptx";
 import { px } from "../dom/px.js";
 import type { Paint } from "./paint.js";
-import { inlineStyles, typography } from "./styles.js";
+import type { Measured } from "./context.js";
+import { firstInsets, type FirstLine, ParagraphMetrics, widened } from "./metrics.js";
+import { inlineStyles, padding, typography } from "./styles.js";
 
-export const align = (css: CSSStyleDeclaration): NonNullable<Paragraph["align"]> => {
+const align = (css: CSSStyleDeclaration): NonNullable<Paragraph["align"]> => {
   const value = css.textAlign;
   if (value === "left" || value === "right" || value === "center" || value === "justify") return value;
   return (value === "end") === (css.direction === "rtl") ? "left" : "right";
@@ -44,41 +46,78 @@ const run = (node: Element, paint: Paint): Omit<TextRun, "text"> => {
   return { size: px(css.fontSize), color: paint.palette.ink(css.color), letterSpacing, ...face(css, paint), ...marks(node, css) };
 };
 
-export interface Fragment {
-  source: Text | HTMLBRElement;
-  words: TextRun;
+interface Reading {
+  metrics: ParagraphMetrics;
+  paint: Paint;
+  runs: TextRun[];
+  gap: number;
 }
 
-export const fragments = (node: Element, paint: Paint): Fragment[] => {
-  const result: Fragment[] = [];
+const separate = ({ runs, gap }: Reading, next: TextRun): void => {
+  const previous = runs.at(-1);
+  if (gap === 0 || !previous || previous.text.endsWith("\n") || next.text.startsWith("\n")) return;
+  const size = Math.max(previous.size, next.size);
+  if (gap >= size * 0.2 && gap <= size * 0.45) {
+    next.text = " " + next.text;
+    return;
+  }
+  track(previous, { gap, runs });
+};
+
+const track = (previous: TextRun, { gap, runs }: Pick<Reading, "gap" | "runs">): void => {
+  const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+  const last = graphemes.segment(previous.text).containing(previous.text.length - 1);
+  if (!last) return;
+  const letterSpacing = (previous.letterSpacing ?? 0) + gap;
+  if (last.index === 0) previous.letterSpacing = letterSpacing;
+  else {
+    previous.text = previous.text.slice(0, last.index);
+    runs.push({ ...previous, text: last.segment, letterSpacing });
+  }
+};
+
+const margin = (value: string): number => value === "auto" ? 0 : px(value);
+
+const shown = (node: ChildNode): boolean => {
+  if (node instanceof HTMLBRElement) return node.nextSibling instanceof Text;
+  return !(node instanceof Text && node.length === 0);
+};
+
+const read = (node: Element, reading: Reading): void => {
+  const { metrics, paint, runs } = reading;
   const css = getComputedStyle(node);
-  for (const child of node.childNodes) {
+  for (const child of Array.from(node.childNodes).filter(shown)) {
     if (child instanceof Text || child instanceof HTMLBRElement) {
       const text = child instanceof Text ? letters(child.data, css) : "\n";
-      result.push({ source: child, words: { text, ...run(node, paint) } });
+      const words = { text, ...run(node, paint) };
+      metrics.read(child);
+      separate(reading, words);
+      reading.gap = 0;
+      runs.push(words);
     } else if (child instanceof Element && !child.matches("ol,ul,.behind")) {
-      inlineStyles(getComputedStyle(child), paint.losses);
-      result.push(...fragments(child, paint));
+      const inline = getComputedStyle(child);
+      inlineStyles(inline, paint.losses);
+      reading.gap += margin(inline.marginLeft) + px(inline.paddingLeft);
+      read(child, reading);
+      reading.gap += margin(inline.marginRight) + px(inline.paddingRight);
     }
   }
-  return result;
 };
 
-const heightOf = (node: Element, css: CSSStyleDeclaration): number => {
-  const leading = px(css.lineHeight);
-  if (Number.isFinite(leading) || node.getClientRects().length === 0) return leading;
-  const range = document.createRange();
-  range.selectNodeContents(node);
-  const [line] = range.getClientRects();
-  return Number(line?.height);
-};
+interface MeasuredText {
+  paragraphs: Paragraph[];
+  first?: FirstLine;
+}
 
-const paragraph = (node: Element, paint: Paint): Paragraph => {
+const paragraph = (node: Element, paint: Paint) => {
   const css = getComputedStyle(node);
-  const leading = heightOf(node, css);
-  const runs = fragments(node, paint).map(({ words }) => words);
-  if (node.lastElementChild?.localName === "br" && runs.at(-1)?.text === "\n") runs.pop();
-  return { align: align(css), runs, ...(Number.isFinite(leading) && { lineSpacing: { px: leading } }) };
+  const metrics = new ParagraphMetrics(node);
+  const runs: TextRun[] = [];
+  read(node, { metrics, paint, runs, gap: 0 });
+  const { first, leading } = metrics.measure(css);
+  if (first?.single === false && new Set(runs.map((part) => part.size)).size > 1) paint.losses.push("Mixed sizes share one line height per paragraph");
+  const text: Paragraph = { align: align(css), runs, ...(leading !== undefined && { lineSpacing: { px: leading } }) };
+  return { text, first };
 };
 
 const level = (item: Element, root: Element): number => {
@@ -86,10 +125,35 @@ const level = (item: Element, root: Element): number => {
   return parent === root || parent === null ? 0 : Number(parent.localName === "li") + level(parent, root);
 };
 
-export const paragraphsOf = (element: Element, paint: Paint): Paragraph[] => {
-  if (!element.matches("ol,ul")) return [paragraph(element, paint)];
-  return Array.from(element.querySelectorAll("li"), (item) => {
-    const list = { kind: item.parentElement?.localName === "ol" ? "number" : "bullet", depth: level(item, element) } as const;
-    return { ...paragraph(item, paint), list };
+export const paragraphsOf = (element: Element, paint: Paint): MeasuredText => {
+  if (!element.matches("ol,ul")) {
+    const { text, first } = paragraph(element, paint);
+    return { paragraphs: [text], ...(first && { first }) };
+  }
+  const items = Array.from(element.querySelectorAll("li"), (item) => {
+    const kind = item.parentElement?.localName === "ol" ? "number" : "bullet";
+    return { ...paragraph(item, paint), kind, depth: level(item, element), left: item.getBoundingClientRect().left } as const;
   });
+  const [start] = items;
+  if (!start) return { paragraphs: [] };
+  const { first } = start;
+  const paragraphs = items.map(({ text, kind, depth, left }) => ({
+    ...text, list: { kind, depth, marginLeft: left - start.left },
+  }));
+  return { paragraphs, ...(first && { first: { ...first, single: first.single && items.length === 1 } }) };
+};
+
+export const textBox = (node: Element, context: Measured & { shape?: ShapePreset }): LaidOutElement => {
+  const { place, shape, slideWidth } = context;
+  const css = getComputedStyle(node);
+  const { paragraphs, first } = paragraphsOf(node, context);
+  const alignment = align(css);
+  const margins = padding(css, true);
+  const origin = context.node.getBoundingClientRect();
+  const insets = first ? firstInsets(first, { origin, align: alignment, insets: margins }) : margins;
+  const wrap = !["nowrap", "pre"].includes(css.whiteSpace);
+  const body = { ...place, paragraphs, insets, wrap };
+  if (shape !== undefined) return { ...body, kind: "shape", shape };
+  const box = first?.single === true && wrap ? widened(place.box, { slideWidth, align: alignment }) : place.box;
+  return { ...body, box, kind: "text" };
 };

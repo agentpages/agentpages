@@ -11,7 +11,7 @@ const cellOf = (node: HTMLTableCellElement, paint: Paint): LaidOutCell => {
   if (css.transform && css.transform !== "none") paint.losses.push("Cell rotation");
   const anchor = css.verticalAlign === "middle" || css.verticalAlign === "bottom" ? css.verticalAlign : "top";
   return {
-    anchor, insets: padding(css, false), paragraphs: paragraphsOf(node, paint), colspan: node.colSpan, rowspan: node.rowSpan,
+    anchor, insets: padding(css, false), paragraphs: paragraphsOf(node, paint).paragraphs, colspan: node.colSpan, rowspan: node.rowSpan,
     borders: borders(css, paint.palette), ...(fill !== undefined && { fill }),
   };
 };

@@ -37,4 +37,8 @@ const { bytes, notices } = await pptxOf(deck);
 
 In a browser, pass the canvas, theme, ordered slide ids and a `slide(id)` that gives the slide, its contents and its notes. Supply `files.get` for pictures and video posters. Keep the snapshot stable until the export finishes.
 
-[Export](src/export) draws one slide at a time with the viewer, waits for fonts and pictures, and sends its measurements to the [PowerPoint writer](../pptx/README.md). The browser measures the text inside each box. Wrapped lines and pieces separated by inline margins stay editable as grouped text boxes. Unequal borders become editable lines. Drawings become PNGs. A frame shows the same label as in the viewer. Check the notices for omitted elements, still pictures and effects that PowerPoint could not keep.
+[Export](src/export) draws one slide at a time with the viewer, waits for fonts and pictures, and sends its measurements to the [PowerPoint writer](../pptx/README.md). Unequal borders become editable lines. Drawings become PNGs. A frame shows the same label as in the viewer. Check the notices for omitted elements, still pictures and effects that PowerPoint could not keep.
+
+Each text element stays in one editable box. A list item is a paragraph. A hard break stays a break, and words can wrap again after an edit. The first line sets the top inset. A gap of about one space between runs becomes a regular space. Other inline gaps use character spacing on the preceding letter.
+
+A slightly wider font on the presenting computer can push the last word of a single line onto a second line. Export gives a single-line text box up to 2% more width within the slide. It keeps the aligned edge fixed, or shares the extra width equally on both sides of centred text. Multiline text keeps its measured width.

@@ -8,7 +8,7 @@ const decisions = {
     "row-gap", "column-gap", "grid-template-columns", "grid-column", "margin-top", "margin-bottom",
   ],
   "Paint order": ["z-index"],
-  "Measured box, line fragments or cell insets": [
+  "Measured box, inline spacing or cell insets": [
     "margin-left", "margin-right", "padding-top", "padding-bottom", "padding-left", "padding-right",
   ],
   "Cell anchor or inline position": ["vertical-align"],

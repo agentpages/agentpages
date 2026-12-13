@@ -1,4 +1,6 @@
+import type { SlideWords } from "@agentpages/deck";
 import { expect, type FrameLocator, type Page } from "@playwright/test";
+import { accepted, idsIn } from "../../tests/support/deck-html.ts";
 
 export const shownText = (view: FrameLocator) => view.locator(".box section").evaluate((section) => {
   const origin = section.getBoundingClientRect();
@@ -18,15 +20,18 @@ export const shownText = (view: FrameLocator) => view.locator(".box section").ev
     range.selectNodeContents(node);
     const color = Array.from(css.color.matchAll(/\d+/gu), ([part]) => Number(part).toString(16).padStart(2, "0")).join("");
     const size = Number(css.fontSize.replace("px", ""));
-    const spacing = css.letterSpacing === "normal" ? 0 : Number(css.letterSpacing.replace("px", ""));
-    const container = parent.closest("td,th") ?? label;
+    const spacing = Number(css.letterSpacing.replace("normal", "0").replace("px", ""));
+    const container = parent.closest("td,th,li") ?? label;
     const leading = getComputedStyle(container).lineHeight;
-    return Array.from(range.getClientRects()).filter((rect) => rect.width > 0).map((rect, at) => ({
-      id: String(label.dataset.element), text: at === 0 ? text : "", size, spacing, color, weight: Number(css.fontWeight),
+    const [rect, next] = Array.from(range.getClientRects()).filter((part) => part.width > 0);
+    if (!rect) return [];
+    return [{
+      id: String(label.dataset.element), text, raw: node.data, size, spacing, color, weight: Number(css.fontWeight),
+      wrapped: next !== undefined, cell: label.localName === "table", align: getComputedStyle(container).textAlign,
       leading: leading === "normal" ? null : Number(leading.replace("px", "")), width: rect.width / scale,
       left: (rect.left - origin.left) / scale, baseline: (rect.top - origin.top) / scale + ascent,
       ascent, descent: metrics.fontBoundingBoxDescent,
-    }));
+    }];
   };
   return labels.flatMap((label) => {
     const walker = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
@@ -82,6 +87,7 @@ interface Frame extends Box {
   id: string;
   body: Part;
   properties: Part;
+  isBox: boolean;
 }
 
 const table = (part: Part, id: string): Frame[] => {
@@ -94,7 +100,7 @@ const table = (part: Part, id: string): Frame[] => {
     let x = origin.x;
     const cells = children(row, "tc").map((cell, at) => {
       const width = Number(widths[at]);
-      const frame = { id, x, y, width, height, body: one(cell, "txBody"), properties: one(cell, "tcPr") };
+      const frame = { id, isBox: false, x, y, width, height, body: one(cell, "txBody"), properties: one(cell, "tcPr") };
       x += width;
       return frame;
     });
@@ -111,7 +117,8 @@ const frames = (parent: Part): Frame[] => parent.children.flatMap((part): Frame[
   const id = String(one(nonVisual, "cNvPr").attrs.name).split(":").slice(0, 1).join("");
   if (part.tag === "graphicFrame") return table(part, id);
   const [body] = children(part, "txBody");
-  return body ? [{ id, ...boxOf(one(part, "spPr")), body, properties: one(body, "bodyPr") }] : [];
+  const isBox = one(nonVisual, "cNvSpPr").attrs.txBox === "true";
+  return body ? [{ id, isBox, ...boxOf(one(part, "spPr")), body, properties: one(body, "bodyPr") }] : [];
 });
 
 const interior = (frame: Frame): Box => {
@@ -130,40 +137,105 @@ const style = (props: Part) => {
   return { color, weight, size: Number(props.attrs.sz), spacing: Number(props.attrs.spc) };
 };
 
-const textIn = (frame: Frame, shown: Shown[]) => {
+
+interface SourceFrame {
+  id: string;
+  isBox: boolean;
+  paragraphs: SlideWords[][];
+}
+
+export const deckText = (html: string): SourceFrame[][] => {
+  const { slides, contents } = accepted(html);
+  return slides.map(({ slide }) => idsIn(slide.elements).flatMap((id): SourceFrame[] => {
+    const value = contents.get(id);
+    if (value === undefined) return [];
+    if ("words" in value) return [{ id, isBox: true, paragraphs: [value.words] }];
+    if ("items" in value) return [{ id, isBox: true, paragraphs: value.items.map((item) => item.words) }];
+    if ("rows" in value) return value.rows.flat().map(({ words }) => ({ id, isBox: false, paragraphs: [words] }));
+    return [];
+  }));
+};
+
+const firstPosition = (frame: Frame, { props, visible }: { props: Part; visible: Shown[] }) => {
   const box = interior(frame);
-  const paragraph = one(frame.body, "p");
-  const props = one(paragraph, "pPr");
-  const runs = children(paragraph, "r");
-  const slices = shown.splice(0, runs.length);
-  const [largest] = slices.toSorted((a, b) => b.size - a.size);
-  if (!largest) throw new Error(`Unexpected text in ${frame.id}`);
+  const [first] = visible;
+  if (!first) throw new Error(`Missing text in ${frame.id}`);
+  const line = visible.filter((run) => Math.abs(first.baseline - run.baseline) <= 2);
+  const largest = line.reduce((a, b) => a.size > b.size ? a : b);
   const height = Number(one(one(props, "lnSpc"), "spcPts").attrs.val) / 75;
   const anchor = frame.properties.attrs.anchor;
   const top = box.y + (box.height - height) * (anchor === "ctr" ? 0.5 : Number(anchor === "b"));
   const baseline = top + (height + largest.ascent - largest.descent) / 2;
-  const slack = box.width - slices.reduce((total, slice) => total + slice.width, 0);
-  let left = box.x + slack * (props.attrs.algn === "ctr" ? 0.5 : Number(props.attrs.algn === "r"));
-  return runs.map((run, at) => {
-    const visible = slices[at];
-    if (!visible) throw new Error(`Unexpected run in ${frame.id}`);
-    const { color, size, weight, spacing, id, leading } = visible;
-    expect(frame.id).toBe(id);
-    expect(style(one(run, "rPr")), visible.text).toEqual({ color, weight, size: Math.round(size * 75), spacing: Math.round(spacing * 75) });
-    expect(Math.abs(visible.baseline - baseline), visible.text).toBeLessThanOrEqual(2);
-    expect(Math.abs(visible.left - left), visible.text).toBeLessThanOrEqual(2);
-    if (leading !== null) expect(height).toBeCloseTo(leading, 1);
-    left += visible.width;
-    return one(run, "t").text;
-  });
+  const width = Math.max(...line.map((run) => run.left + run.width)) - first.left;
+  const left = box.x + (box.width - width) * (props.attrs.algn === "ctr" ? 0.5 : Number(props.attrs.algn === "r"));
+  expect(Math.abs(first.baseline - baseline), first.text).toBeLessThanOrEqual(2);
+  expect(Math.abs(first.left - left), first.text).toBeLessThanOrEqual(2);
+  if (first.leading !== null) expect(height).toBeCloseTo(first.leading, 1);
 };
 
-export const compareText = async (page: Page, { source, shown }: { source: string; shown: Shown[] }): Promise<void> => {
+const checkWords = (paragraph: Part, { words, visible }: { words: SlideWords[]; visible: Shown[] }): void => {
+  const runs = children(paragraph, "r");
+  const expected = words.flatMap((word) => word.text.split("\n")).filter((text) => text.length > 0);
+  expect(visible.map((item) => item.raw)).toEqual(expected);
+  expect(runs).toHaveLength(expected.length);
+  const rendered = visible.map((item, at) => {
+    const run = runs[at];
+    if (!run) throw new Error(item.text);
+    const { color, weight, size, spacing } = item;
+    expect(style(one(run, "rPr")), item.text).toEqual({ color, weight, size: Math.round(size * 75), spacing: Math.round(spacing * 75) });
+    const before = visible[at - 1];
+    const space = before !== undefined && Math.abs(before.baseline - item.baseline) < 2 && item.left - before.left - before.width > 2;
+    return (space ? " " : "") + item.text;
+  });
+  const shown = words.map((word) => word.text.split("\n").map((segment) => segment === "" ? "" : rendered.shift()).join("\n")).join("");
+  const written = paragraph.children.map((part) => part.tag === "br" ? "\n" : part.tag === "r" ? one(part, "t").text : "").join("");
+  expect(written).toBe(shown);
+};
+
+interface Comparison {
+  source: string;
+  shown: Shown[];
+  expected: SourceFrame[];
+}
+
+export const compareText = async (page: Page, { source, shown, expected }: Comparison): Promise<void> => {
   const slide = await xml(page, source);
   const blocks = frames(one(one(slide, "cSld"), "spTree"));
-  const expected = shown.map(({ text }) => text).join("");
+  expect(blocks.filter((part) => part.isBox)).toHaveLength(expected.filter((part) => part.isBox).length);
+  expect(blocks.map(({ id, isBox }) => [id, isBox])).toEqual(expected.map(({ id, isBox }) => [id, isBox]));
   const remaining = [...shown];
-  expect(blocks.flatMap((frame) => textIn(frame, remaining)).join("")).toBe(expected);
+  blocks.forEach((frame, index) => {
+    const original = expected[index];
+    if (!original) throw new Error(frame.id);
+    const paragraphs = children(frame.body, "p");
+    expect(paragraphs, frame.id).toHaveLength(original.paragraphs.length);
+    paragraphs.forEach((paragraph, at) => {
+      const words = original.paragraphs[at];
+      if (!words) throw new Error(frame.id);
+      const visible = remaining.splice(0, children(paragraph, "r").length);
+      for (const run of visible) expect(run.id).toBe(frame.id);
+      checkWords(paragraph, { words, visible });
+      firstPosition(frame, { props: one(paragraph, "pPr"), visible });
+    });
+  });
   expect(remaining).toHaveLength(0);
   expect(expected.length).toBeGreaterThan(0);
+};
+
+export const expectedBox = ({ id, box }: { id: string; box: number[] }, shown: Shown[]): number[] => {
+  const runs = shown.filter((item) => item.id === id && !item.cell);
+  const [first] = runs;
+  if (!first || runs.some((item) => item.wrapped || Math.abs(item.baseline - first.baseline) > 2)) return box;
+  const x = Number(box[0]);
+  const width = Number(box[2]);
+  const y = Number(box[1]);
+  const height = Number(box[3]);
+  const space = Math.max(0, 1920 - x - width);
+  if (first.align === "center") {
+    const side = Math.min(space, x, width / 100);
+    return [x - side, y, width + side * 2, height];
+  }
+  const right = first.align === "right" || first.align === "end";
+  const extra = Math.min(width / 50, right ? x : space);
+  return [right ? x - extra : x, y, width + extra, height];
 };

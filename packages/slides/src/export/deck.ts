@@ -43,7 +43,7 @@ const measure = async ({ id, isSkipped = false }: PptxDeck["slides"][number], { 
     const losses = [...palette.extra, ...slideStyles(css)];
     if (notes?.some((words) => words.some((word) => Object.keys(word).length > 1)) === true) losses.push("Speaker notes kept as plain text");
     const fill = background(css, { palette, losses });
-    const elements = await elementsOf(slide.elements, { ...view.layout(), slide: id, nodes: view.drawn, theme, contents, images, notices, palette });
+    const elements = await elementsOf(slide.elements, { ...view.layout(), slide: id, slideWidth: canvas.width, nodes: view.drawn, theme, contents, images, notices, palette });
     return {
       id, elements, skipped: isSkipped, transition: slide.attributes.transition ?? "none", unsupported: losses,
       ...(fill !== undefined && { background: fill }),

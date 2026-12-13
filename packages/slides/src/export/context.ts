@@ -5,6 +5,7 @@ import type { StillImages } from "./images.js";
 import type { Paint } from "./paint.js";
 
 export interface Measuring extends Pick<Source, "contents" | "theme">, SlideLayout {
+  slideWidth: number;
   slide: string;
   nodes: SlideView["drawn"];
   images: StillImages;

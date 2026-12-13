@@ -178,6 +178,7 @@ export interface Paragraph {
     list?: {
         kind: "bullet" | "number";
         depth: number;
+        marginLeft?: number;
     };
     // (undocumented)
     runs: readonly TextRun[];
