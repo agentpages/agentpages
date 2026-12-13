@@ -30,6 +30,8 @@ const printOf = async (deck: ViewedDeck, asked: ViewPrintParams = PDF): Promise<
 const sheetsIn = ({ element }: ViewedDeck): string[] =>
   [...element.querySelectorAll(".sheets > :is(div, aside)")].map((sheet) => sheet.querySelector(".slide")?.shadowRoot?.querySelector("section")?.textContent ?? sheet.innerHTML);
 
+const drawnIn = ({ shadowRoot }: HTMLElement): Element[] => [...(shadowRoot?.children ?? [])];
+
 beforeEach(() => {
   vi.spyOn(HTMLMediaElement.prototype, "load").mockImplementation(() => {});
   vi.spyOn(HTMLMediaElement.prototype, "readyState", "get").mockReturnValue(0);
@@ -62,7 +64,26 @@ test("[DECK-92] every sheet can be led to", async () => {
   const deck = await deckWith(THREE);
   await printOf(deck);
 
-  expect([...deck.element.querySelectorAll(".sheets nav a")].map((link) => link.getAttribute("href"))).toStrictEqual(["#s1", "#s2", "#s3"]);
+  expect(inside(deck.element, ".sheets nav").outerHTML).toBe('<nav aria-hidden="true"><a href="#s1"></a><a href="#s2"></a><a href="#s3"></a></nav>');
+});
+
+test("[DECK-92] a slide is as large as its sheet, and has its styles in a drawing too, which a copy of the page keeps", async () => {
+  const deck = await deckWith("<section><p>One</p></section>");
+  await printOf(deck);
+  const slide = inside(deck.element, ".sheet .slide");
+  const [style, , drawing] = drawnIn(slide);
+
+  expect(slide.style.getPropertyValue("--scale")).toBe("1");
+  expect(style?.textContent).toContain(".missing");
+  expect(drawing?.outerHTML).toMatch(/^<svg width="0" height="0"><style>[^<]*<\/style><\/svg>$/u);
+  expect(drawing?.textContent).toBe(style?.textContent);
+});
+
+test("[VIEW-21] a view that lays its page out names the first 100 parts of many", async () => {
+  const deck = await deckWith("<section></section>", { outline: Array.from({ length: 101 }, (_, at) => ({ id: `s${at + 1}`, kind: "slide" })) });
+  const { parts } = await printOf(deck, { as: "png", part: "s1" });
+
+  expect([parts.length, parts.at(-1)]).toStrictEqual([100, "s100"]);
 });
 
 test("[DECK-93] the notes of a slide follow it when they are asked for", async () => {

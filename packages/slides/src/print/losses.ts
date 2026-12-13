@@ -33,7 +33,7 @@ const lossOf = (says: string, slides: readonly StillSlide[]): string[] => {
 
 /** What a file does not show of the slides on its sheets, and of those that it leaves out. */
 export const lossesOf = (print: ViewPrintParams, { sheets, left }: { sheets: readonly StillSlide[]; left: readonly StillSlide[] }): string[] => {
-  const hasNotes = print.as === "pdf" && print.notes === true;
+  const { notes: hasNotes } = { notes: false, ...print };
   return [
     ...lossOf("Left out, as in a show", left),
     ...lossOf("Notes are left out", hasNotes ? [] : sheets.filter(({ notes }) => notes.length > 0)),

@@ -1,5 +1,5 @@
 import { type Slide, themeCss } from "@agentpages/deck";
-import { make } from "../dom/make.js";
+import { make, makeSvg } from "../dom/make.js";
 import { BASE_CSS } from "./base-css.js";
 import { classesOf } from "./blocks.js";
 import { drawElements } from "./elements.js";
@@ -65,6 +65,11 @@ export class SlideView {
     const { element } = this;
     element.style.setProperty("--scale", String(Math.min(width / element.offsetWidth, height / element.offsetHeight)));
     this.#settle();
+  }
+
+  /** Puts the styles of the slide into a drawing too: those of a drawing are all that a browser keeps of a shadow in an archive. */
+  keepStyles(): void {
+    this.#root.append(makeSvg("svg", { attributes: { width: 0, height: 0 }, children: [makeSvg("style", { children: [this.#sheet.textContent] })] }));
   }
 
   /** Draws what goes by the layout of the slide, once it has one. */

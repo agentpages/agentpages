@@ -1,5 +1,5 @@
 import { MAX_INSPECTED, type Printout, type ViewPrintParams } from "@agentpages/protocol";
-import { make, makeSvg } from "../dom/make.js";
+import { make } from "../dom/make.js";
 import { SlideView } from "../draw/slide-view.js";
 import { wordsOf } from "../draw/words.js";
 import type { StillDeck, StillSlide } from "../still/held.js";
@@ -9,12 +9,6 @@ import { pose } from "./poster.js";
 
 const notesOf = ({ number, notes }: StillSlide): HTMLElement =>
   make("aside", { children: [make("h2", { children: [`Notes to slide ${String(number)}`] }), ...notes.map((words) => make("p", { children: wordsOf(words) }))] });
-
-/** Puts the styles of a slide into a drawing too: those of a drawing are all that a browser keeps of a shadow in an archive. */
-const keepStyles = ({ element: { shadowRoot } }: SlideView): void => {
-  const styles = [...(shadowRoot?.querySelectorAll("style") ?? [])].map(({ textContent }) => makeSvg("style", { children: [textContent] }));
-  shadowRoot?.append(makeSvg("svg", { attributes: { width: 0, height: 0 }, children: styles }));
-};
 
 /** Lays the slides of a deck out for a file: each on a sheet of its own size, one under the other, in place of all else. */
 export class Printer {
@@ -29,14 +23,14 @@ export class Printer {
   async print(asked: ViewPrintParams): Promise<Printout> {
     const deck = await this.#from.holder.deck;
     const { seq, slides, canvas } = deck;
-    const { part } = asked;
+    const { part, notes } = { notes: false, ...asked };
     const sheets = slides.filter(({ id, isSkipped }) => (part === undefined ? !isSkipped : id === part));
     const left = part === undefined ? slides.filter(({ isSkipped }) => isSkipped) : [];
     this.#open(deck, sheets);
     await sheets.reduce<Promise<void>>(async (before, slide) => {
       await before;
       await this.#lay(deck, slide);
-      if (asked.as === "pdf" && asked.notes === true && slide.notes.length > 0) this.element.append(notesOf(slide));
+      if (notes && slide.notes.length > 0) this.element.append(notesOf(slide));
     }, Promise.resolve());
     return { seq, parts: slides.map(({ id }) => id).slice(0, MAX_INSPECTED), sheets: sheets.map(({ id }) => id), sheet: canvas, losses: lossesOf(asked, { sheets, left }) };
   }
@@ -55,6 +49,6 @@ export class Printer {
     await drawStill(view, { ...slide, theme, pictures: this.#from.pictures });
     await Promise.all([...view.section.querySelectorAll("video")].map(pose));
     view.fit(canvas);
-    keepStyles(view);
+    view.keepStyles();
   }
 }
