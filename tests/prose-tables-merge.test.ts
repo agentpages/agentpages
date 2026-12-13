@@ -3,6 +3,7 @@ import type { DocOp } from "@agentpages/protocol";
 import { Transform } from "prosemirror-transform";
 import { describe, expect, test } from "vitest";
 import { seeded } from "./support/doc-company.ts";
+import { once } from "./support/once.ts";
 import { seedsOf } from "./support/play.ts";
 import { bullet, cell, END, partsPut, rowPart, TABLE } from "./support/table-parts.ts";
 import { matching } from "./support/prose.ts";
@@ -80,15 +81,15 @@ const run = (seed: number): { lost: string[]; doubled: string[]; text: string } 
 const widthsOf = (text: string): Set<number> =>
   new Set(text.split("\n").filter((line) => line.startsWith("|")).map((line) => line.replaceAll(String.raw`\|`, "").split("|").length));
 
-describe("tables that two people change at once", () => {
-  const runs = seedsOf(Array.from({ length: 400 }, (_, seed) => seed)).map((seed) => Object.assign(run(seed), { seed }));
+describe.each([0, 100, 200, 300])("tables that two people change at once, from play %i on", (first) => {
+  const runs = once(() => seedsOf(Array.from({ length: 100 }, (_, at) => first + at)).map((seed) => Object.assign(run(seed), { seed })));
 
   test("[DOC-56] [PROSE-25] lose no word", () => {
-    expect(runs.filter(({ lost }) => lost.length > 0)).toStrictEqual([]);
+    expect(runs().filter(({ lost }) => lost.length > 0)).toStrictEqual([]);
   });
 
   test("[PROSE-25] leave every row as wide as the others", () => {
-    expect(runs.filter(({ text }) => widthsOf(text).size > 1)).toStrictEqual([]);
+    expect(runs().filter(({ text }) => widthsOf(text).size > 1)).toStrictEqual([]);
   });
 });
 
@@ -215,9 +216,10 @@ const tableAdded = (edit: Transform): void => {
 };
 
 test.each([
-  { name: "rows are added to a table", change: rowsAdded, document: writtenAs(START) },
-  { name: "a table is added", change: tableAdded, document: kept() },
-])("[PROSE-46] [PROSE-25] when $name by one edit that is more than the Store takes, no update leaves a part that the Store removes", ({ change, document }) => {
+  { name: "rows are added to a table", change: rowsAdded, written: () => writtenAs(START) },
+  { name: "a table is added", change: tableAdded, written: () => kept() },
+])("[PROSE-46] [PROSE-25] when $name by one edit that is more than the Store takes, no update leaves a part that the Store removes", ({ change, written }) => {
+  const document = written();
   const notices = updatesOf(document, change).map((update) => mergedInto(document, update)?.notices);
   expect(new Set(notices.flat())).toStrictEqual(new Set());
   expect(blocksIn(docFrom(proseModel.state(document)).getText(TEXT)).filter(({ type }) => type.name === "table")).toHaveLength(1);

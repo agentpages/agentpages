@@ -13,7 +13,7 @@ const after = (doc: Node, ...ops: DocOp[]): Record<string, string> => {
   return Object.fromEntries(shapes(edited).map((shape, at) => [String(ids[at]), shape]));
 };
 
-const LIST = docFrom("# A\n\n- b\n  - c\n- d\n\ne");
+const list = (): Node => docFrom("# A\n\n- b\n  - c\n- d\n\ne");
 
 const move = (blocks: string[], place: Pick<Extract<DocOp, { op: "move" }>, "at" | "side">): DocOp => ({ op: "move", target: { blocks }, ...place });
 
@@ -26,12 +26,12 @@ test.each<[string, DocOp, string[]]>([
   ["to the start", move(["a3", "a2"], { at: { root: true }, side: "start" }), ["a2   - c", "a3 - d", "a0 # A", "a1 - b", "a4 e"]],
   ["to the end", move(["a0"], { at: { root: true }, side: "end" }), ["a1 - b", "a2   - c", "a3 - d", "a4 e", "a0 # A"]],
 ])("[PROSE-33] blocks move %s, with their ids and what they hold", (...[, op, shape]) => {
-  expect(Object.entries(after(LIST, op)).map(([id, line]) => `${id} ${line}`)).toStrictEqual(shape);
+  expect(Object.entries(after(list(), op)).map(([id, line]) => `${id} ${line}`)).toStrictEqual(shape);
 });
 
 test("[PROSE-33] blocks do not move into themselves", () => {
-  expect(refused(LIST, move(["a1"], { at: { blocks: ["a2"] }, side: "after" }))).toMatchObject({ code: "wrong_target", error: "InvalidParams" });
-  expect(refused(LIST, move(["a1"], { at: { blocks: ["a3"] }, side: "after" }), { op: "replace", target: { find: "c" }, content: { text: "x" } })).toMatchObject({ code: "overlap" });
+  expect(refused(list(), move(["a1"], { at: { blocks: ["a2"] }, side: "after" }))).toMatchObject({ code: "wrong_target", error: "InvalidParams" });
+  expect(refused(list(), move(["a1"], { at: { blocks: ["a3"] }, side: "after" }), { op: "replace", target: { find: "c" }, content: { text: "x" } })).toMatchObject({ code: "overlap" });
 });
 
 test.each<[string, Omit<Extract<DocOp, { op: "set" }>, "op" | "target">, string]>([
@@ -44,7 +44,7 @@ test.each<[string, Omit<Extract<DocOp, { op: "set" }>, "op" | "target">, string]
   ["code", { language: "ts" }, "``` ts e".replace("``` ", "```")],
   ["a toggle", { kind: "toggle" }, "v e"],
 ])("[PROSE-33] a block becomes %s and keeps its id", (...[, attrs, shape]) => {
-  expect(after(LIST, { op: "set", target: { find: "e" }, ...attrs })).toMatchObject({ a4: shape });
+  expect(after(list(), { op: "set", target: { find: "e" }, ...attrs })).toMatchObject({ a4: shape });
 });
 
 test("[PROSE-33] a kind leaves nothing of the one before, and one attribute leaves the rest", () => {
@@ -64,7 +64,7 @@ test("[PROSE-33] only the first of some blocks starts a list at a number", () =>
 });
 
 test("[PROSE-33] the look of a document is set on all of it, and read on its first line", () => {
-  const { doc, text, notices } = done(LIST, { op: "set", target: { root: true }, font: "serif", width: "wide" });
+  const { doc, text, notices } = done(list(), { op: "set", target: { root: true }, font: "serif", width: "wide" });
 
   expect(text).toMatch(/^@root [0-9a-f]{8} font=serif width=wide$/u);
   expect(notices).toStrictEqual([]);
@@ -79,7 +79,7 @@ test.each<[DocOp, RegExp]>([
   [{ op: "split", target: { find: "e" } }, /Nothing comes after/u],
   [{ op: "join", target: { blocks: ["a1"] } }, /two or more/u],
 ])("[PROSE-11] %j is refused", (op, message) => {
-  expect(refused(LIST, op)).toMatchObject({ code: "wrong_target", error: "InvalidParams", message: matching(message), opIndex: 0 });
+  expect(refused(list(), op)).toMatchObject({ code: "wrong_target", error: "InvalidParams", message: matching(message), opIndex: 0 });
 });
 
 test("[PROSE-11] a divider has no kind, and no words to join", () => {
@@ -136,7 +136,7 @@ test("[PROSE-33] joined blocks have a space between words, and code a new line",
   expect(refused(docFrom("a\n\nb\n\nc"), { op: "join", target: { blocks: ["a0", "a2"] } })).toMatchObject({ code: "blocks_apart" });
 });
 
-const NOTED = docFrom("One[^n1]. Two[^n2].\n\nend\n\n[^n1]: First *note*\n\n[^n2]: Second");
+const numbered = (): Node => docFrom("One[^n1]. Two[^n2].\n\nend\n\n[^n1]: First *note*\n\n[^n2]: Second");
 
 /** A document with its footnotes, as an agent writes it. */
 const noted = (): Node => done(docFrom(""), { op: "insert", at: { root: true }, side: "end", content: { markdown: "One[^1]. Two[^2].\n\nend\n\n[^1]: First *note*\n\n[^2]: Second" } }).doc;
@@ -147,7 +147,7 @@ test("[PROSE-22] footnotes get ids, which their numbers name", () => {
   const doc = noted();
   const [, , first, second] = idsIn(doc);
 
-  expect(NOTED.childCount).toBe(4);
+  expect(numbered().childCount).toBe(4);
   expect(readOf(doc)).toBe(`One[^${first}]. Two[^${second}].\nend\n[^${first}]: First *note*\n[^${second}]: Second`);
   expect(textOf(doc, { kind: "search", text: "one. two" })).toMatch(/^nth 1 @/u);
 });
