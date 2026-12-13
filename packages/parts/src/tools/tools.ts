@@ -11,16 +11,16 @@ export interface ToolButton<Name extends string> {
 }
 
 /** Whether a person has the keys of a Mac. */
-const isMac = navigator.userAgent.includes("Mac");
+const isMac = (): boolean => navigator.userAgent.includes("Mac");
 
 const SIGNS: Readonly<Record<string, string>> = { Meta: "⌘", Shift: "⇧", Alt: "⌥" };
 
 /** Keys as a person reads them: `⌘⇧Z`, or `Ctrl+Shift+Z`. */
-const shown = (keys: string): string => (isMac ? keys.split("+").map((key) => SIGNS[key === "Mod" ? "Meta" : key] ?? key).join("") : keys.replace("Mod", "Ctrl"));
+const shown = (keys: string): string => (isMac() ? keys.split("+").map((key) => SIGNS[key === "Mod" ? "Meta" : key] ?? key).join("") : keys.replace("Mod", "Ctrl"));
 
 const buttonOf = <Name extends string>({ name, label, keys, icon }: ToolButton<Name>): HTMLButtonElement => {
   const picture = makeSvg("svg", { attributes: { viewBox: "0 0 20 20", "aria-hidden": "true" }, children: [makeSvg("path", { attributes: { d: icon } })] });
-  const said = { "aria-label": label, "aria-keyshortcuts": keys?.replace("Mod", isMac ? "Meta" : "Control") };
+  const said = { "aria-label": label, "aria-keyshortcuts": keys?.replace("Mod", isMac() ? "Meta" : "Control") };
   return make("button", { attributes: { type: "button", class: name, title: keys === undefined ? label : `${label} (${shown(keys)})`, ...said }, children: [picture] });
 };
 

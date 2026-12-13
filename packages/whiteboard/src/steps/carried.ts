@@ -37,9 +37,9 @@ const carriedIn = (text: string): Carried => {
 const filesOf = (things: readonly NewThing[]): string[] => things.flatMap(({ set = {}, holds = [] }) => [...(typeof set.file === "string" ? [set.file] : []), ...filesOf(holds)]);
 
 const withFiles = (things: readonly NewThing[], names: ReadonlyMap<unknown, string>): NewThing[] =>
-  things.map(({ set = {}, holds = [], ...thing }) => {
+  things.map(({ set = {}, holds, ...thing }) => {
     const file = names.get(set.file);
-    return { ...thing, set: { ...set, ...(file !== undefined && { file }) }, holds: withFiles(holds, names) };
+    return { ...thing, set: { ...set, ...(file !== undefined && { file }) }, ...(holds !== undefined && { holds: withFiles(holds, names) }) };
   });
 
 const isSameFile = (one: PictureFile, { blob }: CarriedFile): boolean => toBase64(one.bytes) === blob;

@@ -45,13 +45,13 @@ export const noteFrom = (words: string, seen: BoardBox): NewThing[] => {
   const text = Array.from(words.replaceAll(/\r\n?/gu, "\n").trim()).slice(0, MOST_WORDS).join("");
   if (text === "") return [];
   const note = madeAt("sticky", middleOf(seen));
-  return [{ ...note, id: "note", set: { ...note.set, text } }];
+  return [{ ...note, set: { ...note.set, text } }];
 };
 
-const spotsIn = (things: readonly NewThing[]): string[] => things.flatMap(({ set = {}, holds = [] }) => [...("at" in set ? [JSON.stringify(set.at)] : []), ...spotsIn(holds)]);
+const spotsIn = (things: readonly NewThing[]): string[] => things.flatMap(({ set = {}, holds }) => [...("at" in set ? [JSON.stringify(set.at)] : []), ...(holds === undefined ? [] : spotsIn(holds))]);
 
 /** The things so far aside that none of them lies just over an element of the board. */
 export const clearOf = (board: Board, things: readonly NewThing[]): readonly NewThing[] => {
-  const taken = new Set(Array.from(board.elements.values(), (element) => ("at" in element ? JSON.stringify(element.at) : "")));
+  const taken = new Set([...board.elements.values()].flatMap((element) => ("at" in element ? [JSON.stringify(element.at)] : [])));
   return spotsIn(things).some((spot) => taken.has(spot)) ? clearOf(board, shiftedThings(things, APART)) : things;
 };

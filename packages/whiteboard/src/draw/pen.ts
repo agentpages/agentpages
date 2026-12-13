@@ -11,7 +11,7 @@ const curveThrough = (points: readonly BoardPoint[]): string => {
     const before = points[at] ?? point;
     return `Q${said(before)} ${said(middleOf(before, point))}`;
   });
-  return `M${points.slice(0, 1).map(said).join("")}${bends.join("")}L${points.slice(-1).map(said).join("")}`;
+  return `M${points.slice(0, 1).map(said).toString()}${bends.join("")}L${points.slice(-1).map(said).toString()}`;
 };
 
 /** What a pen stroke is drawn of, from a corner of the board. */

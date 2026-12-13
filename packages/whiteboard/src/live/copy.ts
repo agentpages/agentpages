@@ -1,4 +1,4 @@
-import { type Board, type BoardChange, editBoard, ELEMENTS, followBoard, type ThingOp, undoBoard } from "@agentpages/board";
+import { type Board, type BoardChange, editBoard, ELEMENTS, followBoard, readBoard, type ThingOp, undoBoard } from "@agentpages/board";
 import * as Y from "yjs";
 
 /** The origin of every change that came from the Store. */
@@ -18,17 +18,17 @@ export class BoardCopy {
   readonly #undo = undoBoard(this.#yjs);
   /** What each step was done to, by the number of that. */
   readonly #places = new Map<number, readonly string[]>();
-  readonly #stopShowing: () => void;
   #written: Uint8Array[] = [];
-  #board: Board | undefined;
+  #board: Board;
 
   constructor({ state, random, show }: CopyPorts) {
     this.#random = random;
     if (state !== null) this.merge(state);
+    this.#board = readBoard(this.#yjs);
     this.#yjs.on("update", (update: Uint8Array, origin: unknown) => {
       if (origin !== STORE) this.#written.push(update);
     });
-    this.#stopShowing = followBoard(this.#yjs, (change) => {
+    followBoard(this.#yjs, (change) => {
       this.#board = change.board;
       show(change);
     });
@@ -54,8 +54,7 @@ export class BoardCopy {
   /** Does one step, whole or not at all. Returns the ids of what it made, without what that holds. */
   do(ops: readonly ThingOp[], ids: readonly string[]): readonly string[] {
     const before = this.#board;
-    const verdict = editBoard(this.#yjs, { ops, random: this.#random });
-    if (!verdict.ok) throw new Error(verdict.refusal.message);
+    editBoard(this.#yjs, { ops, random: this.#random });
     const made = madeBetween(before, this.#board);
     if (this.#undo.undoes !== undefined) this.#places.set(this.#undo.undoes, made.length === 0 ? ids : made);
     return made;
@@ -65,7 +64,7 @@ export class BoardCopy {
   turn(way: "undo" | "redo"): readonly string[] {
     const step = way === "undo" ? this.#undo.undoes : this.#undo.redoes;
     this.#undo[way]();
-    return step === undefined ? [] : this.#places.get(step) ?? [];
+    return [...this.#places].find(([at]) => at === step)?.[1] ?? [];
   }
 
   /** Takes back the last step for good. */
@@ -80,14 +79,9 @@ export class BoardCopy {
     this.#written = [];
     return written.length === 0 ? undefined : Y.mergeUpdates(written);
   }
-
-  stop(): void {
-    this.#stopShowing();
-    this.#undo.stop();
-  }
 }
 
-const madeBetween = (before: Board | undefined, now: Board | undefined): string[] => {
-  const isNew = (id: string | null): boolean => id !== null && before?.elements.has(id) !== true;
-  return now === undefined ? [] : [...now.elements.keys()].filter((id) => isNew(id) && !isNew(now.parentOf(id)));
+const madeBetween = (before: Board, now: Board): string[] => {
+  const isNew = (id: string | null): boolean => id !== null && !before.elements.has(id);
+  return [...now.elements.keys()].filter((id) => isNew(id) && !isNew(now.parentOf(id)));
 };

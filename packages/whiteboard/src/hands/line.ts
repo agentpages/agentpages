@@ -1,7 +1,6 @@
 import { bindableAt, type Board, type BoardEnd } from "@agentpages/board";
 import type { HandNow, Point } from "@agentpages/parts";
 import { type BeginGesture, type GestureOutcome, NOTHING_DONE } from "../session/outcome.js";
-import { areaOf, boxAroundAll } from "../session/places.js";
 import type { LineTool } from "./tools.js";
 
 /** How near an element an end binds to it, in px of the screen. */
@@ -19,8 +18,8 @@ interface Reached {
 const reachedAt = (board: Board, { at, scale }: { at: Point; scale: number }): Reached => {
   const element = bindableAt(board.elements.values(), { at, near: NEAR / scale });
   if (element === undefined) return { end: { x: Math.round(at.x), y: Math.round(at.y) }, marks: {} };
-  const box = boxAroundAll(board, [element]);
-  return { end: { element: element.id }, marks: { hover: box === undefined ? [] : [{ ...areaOf(box), angle: 0 }] } };
+  const { at: [left, top], size: [width, height] } = element;
+  return { end: { element: element.id }, marks: { hover: [{ left, top, width, height, angle: 0 }] } };
 };
 
 const freeAt = ({ x, y }: Point): Reached => ({ end: { x: Math.round(x), y: Math.round(y) }, marks: {} });

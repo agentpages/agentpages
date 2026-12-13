@@ -41,7 +41,7 @@ const search = (all: readonly Sought[]): Sought[] => {
  */
 export const fitWords = (all: readonly RoomyWords[]): void => {
   const tooLarge = all.filter((one) => !isFitting(one));
-  const smallest = search(tooLarge.map(({ words, room, size }) => ({ words, room, size, least: SMALLEST, most: size - 1 })));
+  const smallest = search(tooLarge.map(({ words, room, size }) => ({ words, room, size, least: SMALLEST, most: size })));
   for (const { words, room: [, height] } of smallest) {
     words.classList.add("tight");
     words.style.maxHeight = `${String(height)}px`;

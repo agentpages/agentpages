@@ -81,7 +81,7 @@ class Hand {
     if (event.button > 1) return;
     this.#pressed = new Map([...this.#pressed, [event.pointerId, spotOf(event)]]);
     const isPinch = this.#pressed.size > 1;
-    if (!this.#isHeld && isPinch) this.#ports.took();
+    if (isPinch) this.#ports.took();
     this.#hold(this.#isHeld || isPinch || event.button === 1 || this.#ports.holds());
     if (this.#isHeld) this.#element.setPointerCapture(event.pointerId);
   };

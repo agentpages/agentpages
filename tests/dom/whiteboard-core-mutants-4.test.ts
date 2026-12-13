@@ -1,0 +1,173 @@
+import { expect, test } from "vitest";
+import { click, drag, editFromCorner, hold, hover, letGo, lieUnder, outlinesIn, pressInField, savesOf, spokenIn } from "../support/board-hands.ts";
+import { inserting, setting } from "../support/drawn-boards.ts";
+import { inside } from "../support/opened-view.ts";
+import { nodeOf, one, paintedIn, pressOn, touch, type ViewedBoard, viewBoard } from "../support/whiteboard-view.ts";
+
+const note = (id: string, left: number): ReturnType<typeof one> => one(id, "sticky", { size: [100, 100], at: [left, 0], text: id.toUpperCase() });
+
+const isDisabled = (board: ViewedBoard, selector: string): boolean => inside(board.element, selector).hasAttribute("disabled");
+
+const handlesIn = (board: ViewedBoard): string[] =>
+  Array.from(board.element.querySelectorAll<HTMLElement>("[data-handle]:not([hidden])"), ({ dataset }) => dataset.handle ?? "");
+
+const endsCount = (board: ViewedBoard): number => board.element.querySelectorAll("[data-end]:not([hidden])").length;
+
+const hoverCount = (board: ViewedBoard): number => board.element.querySelectorAll(".hover:not([hidden])").length;
+
+test("[WHITEBOARD-9] undo and redo buttons track history, restore selection, and remote edits are not re-saved", async () => {
+  const board = await editFromCorner([note("a", 0), note("b", 200)]);
+  const initial = [isDisabled(board, ".undo"), isDisabled(board, ".redo")];
+  await board.edit(setting("b", { text: "B2" }));
+  pressOn("z", { metaKey: true });
+  const afterRemoteUndo = savesOf(board);
+  lieUnder(board, "a");
+  click(board, [10, 10]);
+  pressOn("d", { metaKey: true });
+  await board.pass();
+  const afterDup = [isDisabled(board, ".undo"), isDisabled(board, ".redo"), savesOf(board)];
+  pressOn("z", { metaKey: true, shiftKey: true });
+  await board.pass();
+  const afterNoopRedo = savesOf(board);
+  pressOn("z", { metaKey: true });
+  const afterUndo = [isDisabled(board, ".undo"), isDisabled(board, ".redo")];
+  pressOn("z", { metaKey: true, shiftKey: true });
+  const afterRedo = [isDisabled(board, ".undo"), isDisabled(board, ".redo"), outlinesIn(board).length];
+
+  expect([initial, afterRemoteUndo, afterDup, afterNoopRedo, afterUndo, afterRedo]).toStrictEqual([
+    [true, true],
+    0,
+    [false, true, 1],
+    1,
+    [true, false],
+    [false, true, 1],
+  ]);
+});
+
+test("[WHITEBOARD-9] escaping an empty new text element unmakes it without leaving redo", async () => {
+  const board = await editFromCorner([note("a", 0)]);
+  pressOn("t");
+  lieUnder(board);
+  click(board, [300, 300]);
+  pressInField(board, "Escape");
+  await board.pass();
+
+  expect([paintedIn(board), isDisabled(board, ".undo"), isDisabled(board, ".redo"), savesOf(board) > 0]).toStrictEqual(["a", true, true, true]);
+});
+
+test("[WHITEBOARD-1] editing keys while board is still loading do not fail", async () => {
+  const board = await viewBoard([note("a", 0)], { access: "write", leaves: ["agentpages/state/list"] });
+  pressOn("z", { metaKey: true });
+  pressOn("z", { metaKey: true, shiftKey: true });
+  pressOn("Delete");
+  board.answer();
+  await board.pass();
+
+  expect(paintedIn(board)).toBe("a");
+});
+
+test("[BOARD-35] refusal stops old follow loop before restarting", async () => {
+  const board = await editFromCorner([note("a", 0)]);
+  board.denied.set("agentpages/state/commit", "LimitExceeded");
+  lieUnder(board, "a");
+  drag(board, [[10, 10], [20, 10], [110, 10]]);
+  await board.pass();
+  board.denied.clear();
+  const beforePolls = board.asked.filter((m) => m === "agentpages/state/commits").length;
+  await board.pass(2000);
+  const afterPolls = board.asked.filter((m) => m === "agentpages/state/commits").length;
+
+  expect(afterPolls - beforePolls).toBeLessThanOrEqual(2);
+});
+
+test("[WHITEBOARD-8] selection, placement, hover, and no-op order announce and mark accurately", async () => {
+  const board = await editFromCorner([note("a", 0), note("b", 200)]);
+  lieUnder(board, "a");
+  hover(board);
+  const hoveredIdle = hoverCount(board);
+  click(board, [10, 10]);
+  const [saidOne, hoveredSelected] = [spokenIn(board), hoverCount(board)];
+  lieUnder(board, "b");
+  click(board, [210, 10], { shiftKey: true });
+  const saidTwo = spokenIn(board);
+  pressOn("]", { metaKey: true, code: "BracketRight" });
+  const noopOrder = spokenIn(board);
+  lieUnder(board);
+  hover(board);
+  click(board, [500, 500]);
+  const [saidNone, hoveredEmpty] = [spokenIn(board), hoverCount(board)];
+  lieUnder(board, "a");
+  drag(board, [[10, 10], [20, 10], [60, 40]]);
+  const saidPlaced = spokenIn(board);
+
+  expect([hoveredIdle, saidOne, hoveredSelected, saidTwo, noopOrder, saidNone, hoveredEmpty, saidPlaced.startsWith("At ")]).toStrictEqual([
+    1,
+    "Note: A, selected",
+    0,
+    "2 selected",
+    "2 selected",
+    "Nothing selected",
+    0,
+    true,
+  ]);
+});
+
+test("[WHITEBOARD-4] single text shows width-only handles, two texts show all handles, and line hides box outlines and drag ends", async () => {
+  const board = await editFromCorner([
+    one("t1", "text", { at: [0, 0], size: [120, 40], text: "One" }),
+    one("t2", "text", { at: [0, 100], size: [120, 40], text: "Two" }),
+    one("l", "line", { from: { x: 200, y: 20 }, to: { x: 300, y: 20 } }),
+  ]);
+  lieUnder(board, "t1");
+  click(board, [10, 10]);
+  const oneTextHandles = handlesIn(board);
+  lieUnder(board, "t2");
+  click(board, [10, 110], { shiftKey: true });
+  const twoTextHandles = handlesIn(board).length;
+  lieUnder(board, "l");
+  click(board, [250, 20]);
+  const lineSelected = [outlinesIn(board).length, endsCount(board)];
+  hold(board, [[250, 20], [260, 20], [270, 30]]);
+  const lineDraggingEnds = endsCount(board);
+  letGo(board, [270, 30]);
+  lieUnder(board, "t1");
+  click(board, [10, 10], { shiftKey: true });
+  const mixedLine = [outlinesIn(board).length, endsCount(board)];
+
+  expect([oneTextHandles, twoTextHandles, lineSelected, lineDraggingEnds, mixedLine]).toStrictEqual([
+    ["nw", "ne", "se", "sw"],
+    8,
+    [0, 2],
+    0,
+    [1, 0],
+  ]);
+});
+
+test("[WHITEBOARD-1] remote edits during hold, remote delete of selected/held element, and pinch cancel work cleanly", async () => {
+  const board = await editFromCorner([note("a", 0), note("b", 200)]);
+  lieUnder(board, "a");
+  hold(board, [[10, 10]]);
+  await board.edit(inserting(note("c", 400)));
+  letGo(board, [10, 10]);
+  const afterHoldEdit = [paintedIn(board), nodeOf(board, "a").style.margin];
+  hold(board, [[10, 10], [30, 30]]);
+  const movedOutline = outlinesIn(board)[0];
+  touch(board, "down", { at: [200, 200], pointerId: 2 });
+  const afterCancel = [nodeOf(board, "a").style.margin, outlinesIn(board)[0] !== movedOutline];
+  touch(board, "up", { at: [10, 10], pointerId: 1 });
+  touch(board, "up", { at: [200, 200], pointerId: 2 });
+  hold(board, [[10, 10], [30, 30]]);
+  await board.edit({ op: "delete", root: "elements", ids: ["a"], force: true });
+  const lostMsg = spokenIn(board);
+  letGo(board, [30, 30]);
+  lieUnder(board, "b");
+  click(board, [210, 10]);
+  await board.edit({ op: "delete", root: "elements", ids: ["b"], force: true });
+
+  expect([afterHoldEdit, afterCancel, lostMsg, outlinesIn(board)]).toStrictEqual([
+    ["a b c", "0px"],
+    ["0px", true],
+    "Someone deleted what you had hold of",
+    [],
+  ]);
+});

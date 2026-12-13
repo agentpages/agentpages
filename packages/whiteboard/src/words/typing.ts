@@ -10,6 +10,7 @@ import { Measure } from "./measure.js";
 const IDLE_MS = 1000;
 
 export interface TypingPorts {
+  camera: () => Camera;
   session: Session;
   timers: Timers;
   /** Hides the words of an element while a person types over them. */
@@ -25,14 +26,14 @@ export class Typing {
   readonly field: WordsField;
   readonly measure: Measure = new Measure();
   readonly #ports: TypingPorts;
-  #id: string | undefined;
-  /** Whether the element was made to be typed in and has no words yet. */
-  #isNew = false;
+  /** The element being typed in, and whether it was made to be typed in and has no words yet. */
+  #editing: { id: string; isNew: boolean } | undefined;
   #stopWaiting = nothing;
 
   constructor(ports: TypingPorts) {
     this.#ports = ports;
     this.field = new WordsField({
+      camera: ports.camera,
       typed: () => {
         this.#typed();
       },
@@ -47,19 +48,18 @@ export class Typing {
     const { board } = this.#ports.session;
     const element = board?.elementOf(id);
     if (board === undefined || !holdsWords(element)) return;
-    this.#id = id;
-    this.#isNew = isNew;
-    this.field.open(element, board);
+    this.#editing = { id, isNew };
+    this.field.open(element);
     this.#ports.hideWords(id);
     this.#begin(id);
   }
 
   leave(): void {
-    const id = this.#id;
-    if (id === undefined) return;
+    if (this.#editing === undefined) return;
+    const { id, isNew } = this.#editing;
     this.#ports.session.drop();
     this.#close();
-    this.#clear(this.#ports.session.board?.elementOf(id));
+    this.#clear(this.#ports.session.board?.elementOf(id), isNew);
   }
 
   look(camera: Camera): void {
@@ -89,28 +89,28 @@ export class Typing {
   }
 
   #typed(): void {
-    const id = this.#id;
-    if (id === undefined) return;
+    if (this.#editing === undefined) return;
+    const { id } = this.#editing;
     this.#ports.session.move();
     this.#stopWaiting();
     this.#stopWaiting = this.#ports.timers.after(IDLE_MS, () => {
       this.#ports.session.drop();
-      this.#isNew = false;
+      this.#editing = { id, isNew: false };
       this.#begin(id);
     });
   }
 
   #close(): void {
-    this.#id = undefined;
+    this.#editing = undefined;
     this.#stopWaiting();
     this.#ports.hideWords();
     this.field.close();
   }
 
   /** Takes away an element that is nothing but words and has none. One that never had any was never there. */
-  #clear(element: BoardElement | undefined): void {
+  #clear(element: BoardElement | undefined, isNew: boolean): void {
     if (element?.kind !== "text" || element.text.trim() !== "") return;
-    if (this.#isNew) this.#ports.unmake();
+    if (isNew) this.#ports.unmake();
     else this.#ports.session.run([{ op: "delete", root: ELEMENTS, ids: [element.id], force: true }]);
   }
 }

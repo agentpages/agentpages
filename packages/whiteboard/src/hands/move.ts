@@ -1,4 +1,4 @@
-import { type Board, type BoardElement, type BoardLine, type BoardText, renamedThings, scaled, type Scaling, type StoredProperties } from "@agentpages/board";
+import { type Board, type BoardElement, type BoardLine, type BoardText, boxOf, renamedThings, scaled, type Scaling, type StoredProperties } from "@agentpages/board";
 import { type Area, type GuideLine, type HandleName, type HandNow, Levels, movedBy, shifted, stretched } from "@agentpages/parts";
 import type { Canvas } from "../canvas/canvas.js";
 import type { Scene } from "../draw/scene.js";
@@ -43,8 +43,13 @@ const setsOf = (elements: readonly BoardElement[], scaling: Scaling): Map<string
 /** The elements that are in sight and stay where they are, by which what is moved can stand. */
 const levelsOf = (board: Board, { held, sight }: { held: readonly BoardElement[]; sight: InSight }): Levels => {
   const ids = new Set(held.map(({ id }) => id));
-  const others = sight.ids.filter((id) => !ids.has(id) && board.elements.get(id)?.kind !== "line");
-  return new Levels(drawnOf(board, others).flatMap((element) => boxAroundAll(board, [element]) ?? []).map(areaOf), sight.scale);
+  const areas: Area[] = [];
+  for (const id of sight.ids) {
+    const element = ids.has(id) ? undefined : board.elements.get(id);
+    const box = element === undefined || element.kind === "line" ? undefined : boxOf(element, board);
+    if (box !== undefined) areas.push(areaOf(box));
+  }
+  return new Levels(areas, sight.scale);
 };
 
 /** What a drag makes of the box around some elements, and the guides that this is on. */

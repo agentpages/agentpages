@@ -73,10 +73,7 @@ export class LiveBoard {
   /** Takes the board as it was read. What a person did meanwhile stays in the copy, but not when the board was deleted. */
   #read(state: Uint8Array | null): void {
     if (this.#copy !== undefined && state !== null) this.#copy.merge(state);
-    else {
-      this.#copy?.stop();
-      this.#copy = new BoardCopy({ state, random: this.#random, show: this.#to.show });
-    }
+    else this.#copy = new BoardCopy({ state, random: this.#random, show: this.#to.show });
   }
 
   #save(): void {
@@ -88,7 +85,6 @@ export class LiveBoard {
     const refusal = refusalOf(await this.#live.merge(update));
     if (refusal === undefined) return;
     this.#stop();
-    this.#copy?.stop();
     this.#copy = undefined;
     this.#to.refused(refusal);
     this.follow();

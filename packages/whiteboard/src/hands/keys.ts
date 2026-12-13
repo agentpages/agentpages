@@ -72,7 +72,7 @@ export class BoardKeys {
       Backspace: commands.delete,
       Escape: () => { this.#leave(); },
       Enter: () => { session.selected.slice(0, 1).forEach((id) => { type(id); }); },
-      "Mod+a": () => { session.select(session.board?.childrenOf(null) ?? []); },
+      "Mod+a": () => { if (session.board !== undefined) session.select(session.board.childrenOf(null)); },
       "Mod+z": () => { turn("undo"); },
       "Mod+Shift+z": redo,
       "Mod+y": redo,

@@ -155,7 +155,7 @@ export class Session {
   /** The handles of what is selected, and what a click would select. */
   #marksAtRest(): Partial<BoardMarking> {
     const line = this.#line;
-    const hover = this.#outlinesOf([this.#hovered ?? ""].filter((id) => !this.#selected.includes(id)));
+    const hover = this.#hovered === undefined || this.#selected.includes(this.#hovered) ? [] : this.#outlinesOf([this.#hovered]);
     if (line !== undefined) return { hover, ends: this.#endsOf(line) };
     const area = this.#areaOf(this.#selected);
     return { hover, grip: area && { area, canTurn: false, isOnlyWidened: this.#isOneText } };
@@ -204,7 +204,6 @@ export class Session {
     const draft = this.#doing?.outcome ?? NOTHING_DONE;
     const isUnsaved = draft.sets.size > 0 || draft.adds.things.length > 0;
     const next = isUnsaved ? drafted(board, draft) : board;
-    if (next === was) return;
     this.#shown = next;
     this.#ports.draw(changeBetween(was, next), isUnsaved);
   }

@@ -109,7 +109,7 @@ export class BoardView {
 
   /** Shows one element as large as it can be read, or the whole board again. */
   #lookAt(id: string | undefined): void {
-    const box = id === undefined ? undefined : this.#scene.boxOf(id);
+    const box = this.#scene.boxOf(id);
     if (box === undefined) this.#canvas.fit();
     else this.#canvas.lookAt(box);
   }

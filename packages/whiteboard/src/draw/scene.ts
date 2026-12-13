@@ -1,12 +1,13 @@
-import { type Board, type BoardChange, type BoardElement, boxAround, boxOf } from "@agentpages/board";
+import { type Board, type BoardChange, type BoardElement, boxAround, boxOf, lineEnds } from "@agentpages/board";
 import { make, type Pictures } from "@agentpages/parts";
 import type { BoardBox } from "@agentpages/protocol";
 import { touches } from "../canvas/camera.js";
 import type { World } from "../canvas/canvas.js";
 import { type RoomyWords, fitWords } from "./fit.js";
 import { putInOrder } from "./in-order.js";
-import { draw } from "./kinds.js";
+import { draw, type DrawnElement } from "./kinds.js";
 import { liftedWith } from "./lift.js";
+import { lineBox } from "./line.js";
 
 /** An element as it stands on the board. */
 interface Placed {
@@ -47,6 +48,15 @@ const NEAR = 2 ** 14;
 
 const farthest = ({ x, y, w, h }: BoardBox): number => Math.max(-x, -y, x + w, y + h);
 
+const located = (element: BoardElement, board: Board): DrawnElement | undefined => {
+  if (element.kind === "line") {
+    const ends = lineEnds(element, board);
+    return ends === undefined ? undefined : { element, box: lineBox(ends), ends };
+  }
+  const box = boxOf(element, board);
+  return box === undefined ? undefined : { element, box };
+};
+
 /** Everything on a board as it is drawn, each element in a node of its own with its id. A group is seen only by what it holds. */
 export class Scene implements World {
   readonly element: HTMLElement = make("div", { attributes: { class: "world", "aria-hidden": "true" } });
@@ -60,9 +70,9 @@ export class Scene implements World {
   }
 
   /** Draws what changed of a board, and nothing else. What a person holds changes again soon. */
-  draw({ board, changed, isRearranged }: BoardChange, isHeld = false): void {
-    for (const element of [...changed].flatMap((id) => board.elements.get(id) ?? [])) this.#draw(element, board);
-    if (isRearranged) this.#arrange(board.elements.keys());
+  draw({ board, changed }: BoardChange, isHeld = false): void {
+    for (const [id, element] of board.elements) if (changed.has(id)) this.#draw(element, board);
+    this.#arrange(board.elements.keys());
     const lifted = liftedWith(isHeld ? changed : new Set(), this.#placed);
     for (const [id, one] of this.#placed) {
       one.node.toggleAttribute("data-lifted", lifted.has(id));
@@ -74,8 +84,9 @@ export class Scene implements World {
     return boxAround(Array.from(this.#placed.values(), ({ box }) => box));
   }
 
-  boxOf(id: string): BoardBox | undefined {
-    return this.#placed.get(id)?.box;
+  boxOf(id: string | undefined): BoardBox | undefined {
+    for (const [key, { box }] of this.#placed) if (key === id) return box;
+    return undefined;
   }
 
   /** The elements that a part of the board touches. */
@@ -92,7 +103,7 @@ export class Scene implements World {
     const reach = { x: part.x - SPILL, y: part.y - SPILL, w: part.w + 2 * SPILL, h: part.h + 2 * SPILL };
     const shown = [...this.#placed.values()].filter(({ node, box }) => {
       const isSeen = touches(box, reach);
-      if (node.hidden === isSeen) node.hidden = !isSeen;
+      node.hidden = !isSeen;
       return isSeen;
     });
     fitWords(shown.flatMap(({ words }) => words ?? []));
@@ -100,12 +111,13 @@ export class Scene implements World {
   }
 
   #draw(element: BoardElement, board: Board): void {
-    const box = boxOf(element, board);
-    if (box === undefined) return;
-    if (farthest(box) > this.#reach) this.#stretch(2 ** Math.ceil(Math.log2(farthest(box))));
+    const drawn = located(element, board);
+    if (drawn === undefined) return;
+    const { box } = drawn;
+    while (farthest(box) > this.#reach) this.#stretch(this.#reach * 2);
     const was = this.#placed.get(element.id);
     const { node, laid } = was ?? { node: make("div", { attributes: { "data-id": element.id } }), laid: box };
-    const words = was !== undefined && isOnlyMoved(was.element, element) ? was.words : draw(element, { node, box, board, pictures: this.#pictures });
+    const words = was !== undefined && isOnlyMoved(was.element, element) ? was.words : draw(drawn, { node, pictures: this.#pictures });
     this.#placed.set(element.id, { element, node, box, laid, words });
   }
 

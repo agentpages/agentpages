@@ -1,4 +1,3 @@
-import { boxAround } from "@agentpages/board";
 import type { BoardBox } from "@agentpages/protocol";
 import { touches } from "../canvas/camera.js";
 
@@ -12,12 +11,10 @@ const MOST = 600;
  */
 export const liftedWith = (changing: ReadonlySet<string>, placed: ReadonlyMap<string, { box: BoardBox }>): ReadonlySet<string> => {
   const lifted = new Map<string, BoardBox>();
-  let all: BoardBox | undefined;
-  const isOver = (box: BoardBox): boolean => all !== undefined && touches(box, all) && Array.from(lifted.values()).some((under) => touches(box, under));
-  for (const [id, { box }] of changing.size === 0 ? [] : placed) {
+  const isOver = (box: BoardBox): boolean => Array.from(lifted.values()).some((under) => touches(box, under));
+  for (const [id, { box }] of placed) {
     if (!changing.has(id) && !isOver(box)) continue;
     lifted.set(id, box);
-    all = boxAround([all ?? box, box]);
     if (lifted.size > MOST) return new Set();
   }
   return new Set(lifted.keys());

@@ -33,7 +33,7 @@ export class BoardEditor {
       say: (words) => { spoken.textContent = words; },
       changed: () => { this.bar.changed(); },
     });
-    this.#typing = new Typing({ session: this.#session, timers, hideWords: (id) => { scene.hideWords(id); }, unmake: () => { live.unmake(); } });
+    this.#typing = new Typing({ camera: () => canvas.camera, session: this.#session, timers, hideWords: (id) => { scene.hideWords(id); }, unmake: () => { live.unmake(); } });
     const hands = { canvas, scene, carried, tell, session: this.#session, type: this.#type, newIds: () => live.newIds() };
     this.#pointer = new BoardPointer({ ...hands, tool: () => this.bar.tool, heightOf: (text) => this.#typing.measure.heightOf(text), made: this.#made, drawn: () => { this.bar.take("select"); } });
     this.#marks = new BoardMarks({ canvas, gripped: this.#pointer.grip, pulled: this.#pointer.pull });

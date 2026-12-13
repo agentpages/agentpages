@@ -40,7 +40,7 @@ class Follower {
   readonly #ends = new AbortController();
   #now: PointerNow;
   #acts: DragActs | undefined;
-  #frame: number | undefined;
+  #pending: { frame: number; show: () => void } | undefined;
 
   constructor(start: DragStart) {
     this.#start = start;
@@ -63,13 +63,12 @@ class Follower {
     if (event.pointerId !== this.#start.pressed.pointerId) return;
     this.#now = nowOf(event);
     if (this.#acts === undefined && !this.#isFar()) return;
-    this.#acts ??= this.#start.begin();
-    this.#frame ??= requestAnimationFrame(this.#show);
+    this.#schedule((this.#acts ??= this.#start.begin()));
   };
 
   readonly #released = (event: PointerEvent): void => {
     if (event.pointerId !== this.#start.pressed.pointerId) return;
-    if (this.#frame !== undefined) this.#show();
+    this.#pending?.show();
     const acts = this.#finish();
     if (acts === undefined) this.#start.click();
     else acts.drop();
@@ -83,14 +82,18 @@ class Follower {
     if (event.key === "Escape") this.cancel();
     else if (isHeldKey(event.key)) {
       this.#now = { ...this.#now, shift: event.shiftKey, alt: event.altKey };
-      this.#frame ??= requestAnimationFrame(this.#show);
+      this.#schedule(this.#acts);
     }
   };
 
-  readonly #show = (): void => {
-    this.#frame = undefined;
-    this.#acts?.move(this.#now);
-  };
+  #schedule(acts: DragActs): void {
+    if (this.#pending !== undefined) return;
+    const show = (): void => {
+      this.#pending = undefined;
+      acts.move(this.#now);
+    };
+    this.#pending = { frame: requestAnimationFrame(show), show };
+  }
 
   #isFar(): boolean {
     const { pressed } = this.#start;
@@ -100,7 +103,8 @@ class Follower {
   /** Hears of nothing more, and gives what the drag did, if it was one. */
   #finish(): DragActs | undefined {
     this.#ends.abort();
-    if (this.#frame !== undefined) cancelAnimationFrame(this.#frame);
+    if (this.#pending !== undefined) cancelAnimationFrame(this.#pending.frame);
+    this.#pending = undefined;
     const acts = this.#acts;
     this.#acts = undefined;
     return acts;

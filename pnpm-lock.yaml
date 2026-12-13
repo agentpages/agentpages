@@ -26,6 +26,9 @@ importers:
       '@agentpages/mcp':
         specifier: workspace:*
         version: link:packages/mcp
+      '@agentpages/parts':
+        specifier: workspace:*
+        version: link:packages/parts
       '@agentpages/prose':
         specifier: workspace:*
         version: link:packages/prose

@@ -18,6 +18,7 @@ const LAST_LINE = "\u200B";
 const px = (value: number): string => `${String(value)}px`;
 
 export interface FieldPorts {
+  camera: () => Camera;
   typed: () => void;
   /** Called when the person types no more: they pressed Escape, or went elsewhere. */
   left: () => void;
@@ -26,13 +27,14 @@ export interface FieldPorts {
 /** A field for the plain words of an element, over it and in the same letters. What a browser wraps and measures is a hidden copy of them. */
 export class WordsField {
   readonly element: HTMLElement;
+  readonly #camera: () => Camera;
   readonly #field = make("textarea", { attributes: { class: "field", "aria-label": "Words", rows: "1" } });
   #copy: HTMLElement = make("p");
-  /** Where the element is on the board, and the board under the view. */
+  /** Where the element is on the board. */
   #at: BoardPoint = { x: 0, y: 0 };
-  #camera: Camera = { x: 0, y: 0, scale: 1 };
 
-  constructor({ typed, left }: FieldPorts) {
+  constructor({ camera, typed, left }: FieldPorts) {
+    this.#camera = camera;
     this.element = make("div", { attributes: { class: "typing", hidden: "" }, children: [this.#copy, this.#field] });
     this.#field.addEventListener("input", typed);
     this.#field.addEventListener("blur", left);
@@ -52,10 +54,9 @@ export class WordsField {
   }
 
   /** Shows the field with the words of an element, all of them selected. */
-  open(element: WordedElement, board: Board): void {
+  open(element: WordedElement): void {
     this.#field.value = element.text;
     this.element.hidden = false;
-    this.put(element, board);
     this.#field.focus({ preventScroll: true });
     this.#field.select();
   }
@@ -94,7 +95,7 @@ export class WordsField {
 
   #place(at: BoardPoint, [width, height]: readonly [number, number]): void {
     this.#at = at;
-    this.look(this.#camera);
+    this.look(this.#camera());
     Object.assign(this.element.style, { width: px(width), height: px(height) });
   }
 
@@ -107,7 +108,6 @@ export class WordsField {
   look(camera: Camera): void {
     const { x, y, scale } = camera;
     const { x: left, y: top } = this.#at;
-    this.#camera = camera;
     this.element.style.transform = `translate(${px((left - x) * scale)}, ${px((top - y) * scale)}) scale(${String(scale)})`;
   }
 }

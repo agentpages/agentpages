@@ -4,9 +4,10 @@ import { boxAroundAll, drawnOf } from "./places.js";
 
 /** What is selected, in words. */
 export const selectionInWords = (board: Board, ids: readonly string[]): string => {
-  const [first, ...others] = ids.flatMap((id) => board.elements.get(id) ?? []);
+  const shown = [...board.elements.values()].filter(({ id }) => ids.includes(id));
+  const [first] = shown;
   if (first === undefined) return "Nothing selected";
-  return others.length > 0 ? `${String(ids.length)} selected` : `${inWords(board, first)}, selected`;
+  return shown.length > 1 ? `${String(shown.length)} selected` : `${inWords(board, first)}, selected`;
 };
 
 /** Where elements are, in words. */

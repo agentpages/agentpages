@@ -23,7 +23,8 @@ export class ToolBar {
     this.#tools = new Tools("Tools", { tools: BOARD_TOOLS, does: this.take });
     this.#changes = new Tools("Changes", { tools: CHANGES, does: ports.turn });
     this.element = make("div", { attributes: { class: "bar" }, children: [this.#tools.element, this.#changes.element] });
-    this.take("select");
+    this.#tools.press(this.#taken, true);
+    this.#show();
   }
 
   /** The tool that the pointer has now: while Space is held, the hand. */

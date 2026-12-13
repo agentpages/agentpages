@@ -1,14 +1,14 @@
-import type { Board, BoardElement, BoardEnd } from "@agentpages/board";
+import type { Board, BoardElement, BoardEnd, BoardGroup } from "@agentpages/board";
 
 const SHAPES = { rect: "Box", ellipse: "Ellipse", diamond: "Diamond" } as const;
 
 /** How much is said of what a line leads to. */
 const MOST = 60;
 
-const nameOf = (element: BoardElement): string => {
+const nameOf = (element: Exclude<BoardElement, BoardGroup>): string => {
   if (element.kind === "shape") return SHAPES[element.shape];
   if (element.kind === "line") return element.head === "none" ? "Line" : "Arrow";
-  return { sticky: "Note", text: "Text", pen: "Drawing", picture: "Picture", group: "Group" }[element.kind];
+  return { sticky: "Note", text: "Text", pen: "Drawing", picture: "Picture" }[element.kind];
 };
 
 const wordsIn = (element: BoardElement): string => {
@@ -16,11 +16,11 @@ const wordsIn = (element: BoardElement): string => {
   return "alt" in element ? element.alt : "";
 };
 
-const named = (element: BoardElement, words = wordsIn(element)): string => (words === "" ? nameOf(element) : `${nameOf(element)}: ${words}`);
+const named = (element: Exclude<BoardElement, BoardGroup>, words = wordsIn(element)): string => (words === "" ? nameOf(element) : `${nameOf(element)}: ${words}`);
 
-const endIn = ({ elements }: Board, end: BoardEnd): string => {
-  const element = "element" in end ? elements.get(end.element) : undefined;
-  return element === undefined ? "a point" : named(element).slice(0, MOST);
+const endIn = (board: Board, end: BoardEnd): string => {
+  const element = "element" in end ? board.elements.get(end.element) : undefined;
+  return element === undefined ? "a point" : inWords(board, element).slice(0, MOST);
 };
 
 /** An element in words, for who does not see the board. */

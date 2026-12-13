@@ -1,20 +1,19 @@
-import type { Board, BoardElement, BoardPicture, BoardShape } from "@agentpages/board";
+import type { BoardElement, BoardLine, BoardPicture, BoardShape } from "@agentpages/board";
 import { make, makeSvg, type Pictures } from "@agentpages/parts";
-import type { BoardBox } from "@agentpages/protocol";
+import type { BoardBox, BoardPoint } from "@agentpages/protocol";
 import { drawing } from "./drawing.js";
 import type { RoomyWords } from "./fit.js";
 import { lineParts } from "./line.js";
 import { penParts } from "./pen.js";
 import { wordsOf } from "./words.js";
 
-/** What an element is drawn from beside itself. */
-interface Source {
-  board: Board;
-  pictures: Pictures;
-}
+/** An element together with its box, and its ends when it is a line. */
+export type DrawnElement =
+  | { element: Exclude<BoardElement, BoardLine>; box: BoardBox }
+  | { element: BoardLine; box: BoardBox; ends: readonly [BoardPoint, BoardPoint] };
 
-interface Drawing extends Source {
-  box: BoardBox;
+interface Drawing {
+  pictures: Pictures;
   /** What the element is drawn in. */
   node: HTMLElement;
 }
@@ -65,15 +64,16 @@ const filledWith = (node: HTMLElement, { roomy, before = [] }: { roomy: RoomyWor
 };
 
 /** Draws an element into its node. Gives its words, if they are to fit it. */
-export const draw = (element: BoardElement, drawn: Drawing): RoomyWords | undefined => {
-  const { node, box, board } = drawn;
+export const draw = (drawn: DrawnElement, target: Drawing): RoomyWords | undefined => {
+  const { element, box } = drawn;
+  const { node } = target;
   node.className = element.kind;
   Object.assign(node.dataset, lookOf(element));
   if (element.kind === "sticky") return filledWith(node, { roomy: wordsOf(element) });
   if (element.kind === "shape") return filledWith(node, { roomy: wordsOf(element), before: outlineOf(element) });
   if (element.kind === "text") node.replaceChildren(wordsOf(element).words);
-  if (element.kind === "line") node.replaceChildren(...lineParts(element, { corner: box, board }));
+  if ("ends" in drawn) node.replaceChildren(...lineParts(drawn.element, { corner: box, ends: drawn.ends }));
   if (element.kind === "pen") node.replaceChildren(...penParts(element, box));
-  if (element.kind === "picture") drawPicture(element, drawn);
+  if (element.kind === "picture") drawPicture(element, target);
   return undefined;
 };

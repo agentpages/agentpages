@@ -24,9 +24,10 @@ const withProperties = (element: BoardElement, set: StoredProperties | undefined
   (set && elementOf({ id: element.id, kind: element.kind, properties: new Map(Object.entries({ ...element, ...set })) })) ?? element;
 
 const addedFrom = (things: readonly NewThing[], parent: string | null): Added[] =>
-  things.flatMap(({ id = "", kind, set = {}, holds = [] }) => {
+  things.flatMap(({ id = "", kind, set = {}, holds }) => {
     const element = elementOf({ id, kind, properties: new Map(Object.entries(set)) });
-    return element === undefined ? [] : [{ element, parent }, ...addedFrom(holds, id)];
+    if (element === undefined) return [];
+    return holds === undefined ? [{ element, parent }] : [{ element, parent }, ...addedFrom(holds, id)];
   });
 
 const isThere = (element: BoardElement, all: ReadonlyMap<string, BoardElement>): boolean => element.kind !== "line" || isLineThere(element, (id) => all.get(id));
