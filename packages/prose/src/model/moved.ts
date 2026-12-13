@@ -43,10 +43,10 @@ const partsOf = (taken: readonly LetterRead[], most: number): { length: number; 
   return parts;
 };
 
-/** What takes letters of a block out, in parts that an undo can bring back one by one. */
+/** What takes letters of a block out, in parts that an undo can bring back one by one. What is written at once stays so. */
 const cutToFit = (text: Y.Text, { write, taken, most }: { write: TextWrite; taken: readonly LetterRead[]; most: number }): TextWrite[] => {
-  const { takes, block } = write;
-  if (takes === undefined || block === undefined || takes[1] < 2) return [write];
+  const { takes, block, whole } = write;
+  if (takes === undefined || block === undefined || whole !== undefined || takes[1] < 2) return [write];
   const parts = partsOf(taken, most);
   block.bytes += bytesIn(parts) - write.bytes;
   return parts.flatMap(({ length, bytes }) => deleted(text, [takes[0], length]).map((part) => Object.assign(part, { bytes, block })));
