@@ -175,6 +175,10 @@ export const saidOf: { html: string; finding: LayoutFinding }[] = [
     finding: { kind: "overlap", elements: [{ id: "n1", box: { x: 100, y: 100, width: 400, height: 60 } }, { id: "n2", box: { x: 90, y: 90, width: 500, height: 80 } }], area: 3584 },
   },
   {
+    html: words(LONG, { at: [100, 100, 400, 60], look: "padding-left:40px" }),
+    finding: { kind: "overflow", elements: [{ id: "n1", box: { x: 100, y: 100, width: 400, height: 60 } }], content: { width: 440, height: 299 } },
+  },
+  {
     html: words("Words", { at: [100, 100, 400, 60], look: "color:#808080" }),
     finding: { kind: "contrast", elements: [{ id: "n1", box: { x: 100, y: 100, width: 400, height: 60 } }], ratio: 3.9, least: 4.5, color: "#808080", behind: "#ffffff" },
   },
