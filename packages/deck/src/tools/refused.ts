@@ -4,6 +4,7 @@ import { Refused } from "@agentpages/things";
 const ERRORS: ReadonlyMap<string, LiveRefusal["error"]> = new Map([
   ["target_none", "Conflict"],
   ["guard_mismatch", "Conflict"],
+  ["cell_none", "Conflict"],
 ]);
 
 export const refusedFor = (code: string, message: string): Refused => new Refused({ error: ERRORS.get(code) ?? "InvalidParams", code, message });

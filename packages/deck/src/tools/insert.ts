@@ -1,4 +1,4 @@
-import type { DeckInserted, DeckOp } from "@agentpages/protocol";
+import type { DeckInserted, DeckPlace, DeckSide } from "@agentpages/protocol";
 import type { ThingTarget } from "@agentpages/things";
 import type { SlideElement } from "../elements/elements.js";
 import { type ReadIn, readInto } from "./html.js";
@@ -9,7 +9,8 @@ import { thingFor } from "./making.js";
 import { inField, refusedFor } from "./refused.js";
 import { type Bench, spotIn } from "./targets.js";
 
-type OpOf<K extends DeckOp["op"]> = Extract<DeckOp, { op: K }>;
+/** What goes into a deck as a thing of its own. */
+type Added = Exclude<DeckInserted, { text: string }>;
 
 export interface ReadElements extends Pick<ReadIn, "contents" | "unnamed"> {
   elements: SlideElement[];
@@ -34,13 +35,14 @@ export const slidesFrom = ({ draft }: Pick<Bench, "draft">, html: { html: string
   });
 
 /** Adds slides or a section, which go into the outline. */
-const insertInOutline = (bench: Bench, { content, at }: { content: DeckInserted; at: ThingTarget }): void => {
+const insertInOutline = (bench: Bench, { content, at }: { content: Added; at: ThingTarget }): void => {
   const { draft } = bench;
   if ("section" in content) addSection(bench, { section: content.section, at });
   else addSlides(draft, { slides: "slides" in content ? slidesOf(draft, content.slides) : newSlides(slidesFrom(bench, content)), at });
 };
 
-export const insert = (bench: Bench, { at: place, side, content }: OpOf<"insert">): void => {
+export const insert = (bench: Bench, { at: place, side, content }: { at: DeckPlace; side: DeckSide; content: DeckInserted }): void => {
+  if ("text" in content) throw refusedFor("op_form", "content: text goes beside quoted words. Send html: elements, or slides that are each a <section>.");
   const { draft } = bench;
   const spot = inField("at", () => spotIn(bench, { place, side }));
   if (spot.kind === "slides") {

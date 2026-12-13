@@ -75,6 +75,12 @@ export const fill = (layout: string, { words, notes }: Filling): Filled => {
   return { ...written(layout, [...puts, ...aside]), left: slots.map(({ name }) => name).filter((name) => isBlank(words.get(name))) };
 };
 
+/** Puts something that was sent in the place of a mark, which is there once at most. */
+export const putAt = (html: string, { mark, field, sent }: { mark: string; field: string; sent: string }): Pick<Filled, "html" | "parts"> => {
+  const start = html.indexOf(mark);
+  return written(html, start === -1 ? [] : [{ start, end: start + mark.length, pieces: [{ field, sent, from: 0, to: sent.length }] }]);
+};
+
 /** Where a place of some HTML is, counted in letters. */
 const offsetOf = (html: string, { line, column }: HtmlFault): number => html.split("\n").slice(0, line - 1).reduce((sum, text) => sum + text.length + 1, 0) + column - 1;
 

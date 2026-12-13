@@ -52,7 +52,8 @@ const replaceElement = (bench: Bench, { id, html }: { id: string; html: string }
   rewrite(bench, { id: on, slide: now, words: withWords(left, { contents, notes }) });
 };
 
-export const replace = (bench: Bench, { target, content: { html }, ...guard }: Replacing): void => {
+/** Writes a slide or an element anew from HTML. */
+export const replace = (bench: Bench, { target, html, guard }: { target: { slide: string } | { element: string }; html: string; guard: Pick<Replacing, "ifHash" | "force"> }): void => {
   const named = namedIn(bench, target);
   mustBeRead(bench, { named, guard });
   if ("slide" in target) replaceSlide(bench, { id: target.slide, html });

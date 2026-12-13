@@ -7,6 +7,7 @@ import { ELEMENTS } from "../slide/slide.js";
 import { listedIn, openSlide, type OpenSlide, type Snapshot } from "./snapshot.js";
 import { type HeldWords, storedWords, wordsIn, NO_WORDS, WORDS } from "./words.js";
 import { worked } from "./refused.js";
+import { Trail } from "./wording/trail.js";
 
 /** What edits the documents of a deck. */
 export interface DeckDocuments {
@@ -27,6 +28,7 @@ export class Draft {
   readonly taken: Set<string>;
   readonly files: ReadonlySet<string>;
   readonly notices: Set<string> = new Set();
+  readonly trail: Trail = new Trail();
   readonly #documents: DeckDocuments;
   readonly #deck: Y.Doc;
   readonly #slides: Map<string, Y.Doc>;

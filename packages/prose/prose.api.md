@@ -76,6 +76,21 @@ export type Guard = Pick<Extract<DocOp, {
 export const hashOf: (nodes: readonly Node_2[]) => string;
 
 // @public
+export interface Hunk {
+    // (undocumented)
+    come: number;
+    // (undocumented)
+    gone: number;
+    // (undocumented)
+    now: number;
+    // (undocumented)
+    was: number;
+}
+
+// @public
+export const hunksBetween: (was: readonly string[], now: readonly string[]) => Hunk[];
+
+// @public
 export const insertBlocks: (text: Y.Text, input: [number, readonly Node_2[]]) => void;
 
 // @public
@@ -92,6 +107,12 @@ export type Kind = (typeof KINDS)[number];
 
 // @public
 export const KINDS: readonly ["paragraph", "heading", "bullet", "ordered", "check", "quote", "code"];
+
+// @public
+export const lettersIn: (text: string) => string[];
+
+// @public
+export const likestIn: (texts: readonly string[], quote: string) => number[];
 
 // @public
 export const LINK_PATTERN: RegExp;
@@ -128,6 +149,16 @@ export interface ProseRefusal {
     // (undocumented)
     message: string;
     opIndex?: number;
+}
+
+// @public
+export const quoteIn: (texts: readonly string[], quote: string) => QuotePlace[];
+
+// Warning: (ae-forgotten-export) The symbol "Span" needs to be exported by the entry point index.d.ts
+//
+// @public
+export interface QuotePlace extends Span {
+    at: number;
 }
 
 // @public

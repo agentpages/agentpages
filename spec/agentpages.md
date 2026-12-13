@@ -619,15 +619,31 @@ type DeckWhere = {
   where: { kind?: string; class?: string; slide?: string; section?: string };
 };
 
+interface DeckQuote {
+  find: string;
+  nth?: number;
+  within?: string;
+}
+
+interface DeckCells {
+  element: string;
+  row?: number;
+  col?: number;
+}
+
 type DeckSettable =
   | DeckThings
+  | DeckCells
+  | DeckQuote
   | DeckWhere
   | { deck: true }
   | { theme: true };
 
-type DeckWritten = { slide: string } | { element: string };
+type DeckWritten = { slide: string } | DeckCells | DeckQuote;
 
-type DeckContent = { html: string };
+type DeckWorded = DeckQuote | DeckCells | { elements: string[] };
+
+type DeckContent = { html: string } | { text: string };
 
 interface DeckFill {
   layout: string;
@@ -642,12 +658,13 @@ type DeckInserted =
   | { section: { title: string; slides?: string[]; id?: string } };
 
 type DeckOp =
-  | { op: "insert"; at: DeckPlace; side: DeckSide; content: DeckInserted }
+  | { op: "insert"; at: DeckPlace | DeckQuote; side: DeckSide; content: DeckInserted }
   | { op: "replace"; target: DeckWritten; content: DeckContent; ifHash?: string | string[]; force?: boolean }
-  | { op: "delete"; target: DeckThings; ifHash?: string | string[]; force?: boolean }
+  | { op: "delete"; target: DeckThings | DeckQuote; ifHash?: string | string[]; force?: boolean }
   | { op: "move"; target: DeckThings; to: DeckPlace; side: DeckSide }
   | { op: "copy"; target: DeckThings; to: DeckPlace; side: DeckSide }
-  | { op: "set"; target: DeckSettable; style?: Record<string, string | null>; attrs?: Record<string, unknown> };
+  | { op: "set"; target: DeckSettable; style?: Record<string, string | null>; attrs?: Record<string, unknown> }
+  | { op: "format"; target: DeckWorded; bold?: boolean; italic?: boolean; underline?: boolean; strike?: boolean; code?: boolean; highlight?: string | false; color?: string | false; link?: string | false };
 
 type DeckView =
   | { kind: "outline" }
@@ -665,12 +682,13 @@ type DeckView =
 
 | Op | Does |
 |---|---|
-| `insert` | Adds slides, a section, or elements to a slide |
-| `replace` | Writes a slide or an element anew |
-| `delete` | Removes slides or elements, with what they hold, or a section without its slides |
+| `insert` | Adds slides, a section, elements to a slide, or words beside others |
+| `replace` | Writes a slide, an element, a cell or quoted words anew |
+| `delete` | Removes slides or elements, with what they hold, a section without its slides, or quoted words |
 | `move` | Reorders or regroups slides, sections or elements |
 | `copy` | Adds slides or elements like others, with ids of their own |
 | `set` | Changes the properties it names and no others |
+| `format` | Styles words |
 
 - A Store lists both tools exactly when `state.models` has `deck` and `slide`. `[DECK-1]`
 - An edit has at least one op. It is one commit of all its ops or none, over as many slides as they name. Every target is the one in the deck as it was before the first op, or one that an earlier op of the edit names. `[DECK-2]`
@@ -680,7 +698,7 @@ type DeckView =
 - A `replace` keeps what it can: an element that has the `id` and the kind of one that was there is that one, and changes only in what differs. Of a `replace` of one element, the first of its kind that brings no `id` is that element. The first `<section>` of a `replace` of a slide is that slide, and the others follow it. `[DECK-36]`
 - Elements go to another slide with a `move` and keep their ids, unless that slide had an id before: then a notice says which is new. `[DECK-37]`
 - Rough: what someone else writes to an element on the slide that it left, not knowing that it moved, does not follow it. The notice of DECK-47 tells them. What elements hold is in `words`, where only a `put` with `ifRevision` finds out that somebody else wrote first.
-- A `set` of a slide or an element takes properties of section 6.2 as `style`, one by one and no shorthand. Its `attrs` are the attributes there, `class`, the names of styles with a space between, and of a slide `skipped` and `notes`, which are HTML as in an `<aside>`. A `set` of the deck takes `title`, `size` and `cover` as `attrs`, of a section `title`, and of the theme `colors`, `fonts`, `kinds`, `styles` and `layouts`, each by name. `null` removes what it is set to. Notes that a `set` writes over are in a notice, for nothing else keeps them. `[DECK-38]`
+- A `set` of a slide or an element takes properties of section 6.2 as `style`, one by one and no shorthand. `background-color` is `background`. Its `attrs` are the attributes there, `class`, the names of styles with a space between, and of a slide `skipped` and `notes`, which are HTML as in an `<aside>`. A `set` of the deck takes `title`, `size` and `cover` as `attrs`, of a section `title`, and of the theme `colors`, `fonts`, `kinds`, `styles` and `layouts`, each by name. `null` removes what it is set to. Notes that a `set` writes over are in a notice, for nothing else keeps them. `[DECK-38]`
 - A `set` of the theme changes every slide that shares what it names, in one commit and one document. So one `restore` of `main` in `deck` takes it back. A restyle goes there, and not to each slide. `[DECK-48]`
 - An edit after which something names a colour or a font that the theme does not have returns `token_none`, unless it named it before. The message says who names it. `[DECK-49]`
 - A notice says which slides and elements have a value of their own where the theme changed, and so stay as they were, and which had a style that is gone, layouts too. `[DECK-50]`
@@ -689,6 +707,10 @@ type DeckView =
 - An `insert` of `{ slides }`, of which there is at least one, makes a slide of each layout it names. `words` says by name what goes in an element, as HTML. One picture, video, chart, drawing, shape or frame alone takes the place of the element, with its classes and its look under its own. An element that gets nothing is left out, and a notice names it. The slide has ids of its own, and nothing of it leads back to the layout. `[DECK-53]`
 - A fault in `words` or `notes` is said with the place in that text. A name that the layout does not have is refused with those it has. `[DECK-54]`
 - An `insert` of `{ section }` adds a section and moves the slides it names into it, in their order. A section is not in another. A `delete` of one takes no hash: its slides stay where they are. `[DECK-55]`
+- `find` is words of one text, as `doc_edit` has it (PROSE-6): of an element, an item, a cell or a paragraph of notes. `within` is a slide or an element. It is of the words before the first op, or else of those that an earlier op of the edit wrote. `text` in place of words changes only the letters that differ, so that those have the look they had. `html` is words in a line, read where they stand. `<li>` beside words of an item adds items. A `delete` of all the words of an item or of a paragraph of notes takes that away, and the items in it come up to its place. One of all the words of an element is refused: delete the element. `[DECK-56]`
+- An `element` that is a table with `row`, `col` or both names a row, a column or a cell, counted from 1 and the header row first. A place that a merged cell takes names that cell. A `replace` is of one cell, and takes the hash of the table unless the cell is empty. `[DECK-57]`
+- `format` styles words, all of an element or of cells or those quoted: a style that is `true` or has a value is put on, one that is `false` goes, and any other stays. `[DECK-58]`
+- A `set` of words or of cells takes a `style` whose values are read as those of HTML are, and no `attrs`. `[DECK-59]`
 - `where` is every element of the deck that has all it names: a kind, a style, a slide that it is on, a section that its slide is in. `[DECK-39]`
 - The `text` of an edit says what is new or changed: `@<id> <hash>` with a few words for each slide and, on a slide that was there, for each element, and `@gone <id>` for what is gone. `@order` has the ids of all slides when their order changed, `@deck` what the deck is, `@section` a section that is new or changed, and `@theme` says that the theme changed. The view `since` says the same of all that changed after a `seq`. Of a slide whose `words` (section 6.3) changed it names every element that holds some. `[DECK-40]`
 - `since` beyond the log returns `ResyncRequired`, as `state/commits` does. `[DECK-41]`
@@ -696,7 +718,7 @@ type DeckView =
 - `notices` says in words what an edit did that the agent may not expect. `[DECK-43]`
 - An edit after which the deck is as it was is refused. `[DECK-44]`
 - In `ops` and in `view`, a field or a value that is not of these types returns `InvalidParams` that names it and those there are. VER-1 is of every other field. `[DECK-45]`
-- Not in this version, and refused by name with what to do instead: the ops `format` and `restore`, the targets `find`, `cell` and `notes`, the contents `text` and `markdown`, and the views `layout` and `at`. `[DECK-46]`
+- Not in this version, and refused by name with what to do instead: the op `restore`, the target `notes`, the content `markdown`, and the views `layout` and `at`. `[DECK-46]`
 - An agent writes HTML and CSS: elements, a `<style>` of rules, and shorthands. The Store resolves them into the properties of section 6.2 and keeps no stylesheet. What cannot be stored is refused: the message names it, where in the HTML it is, and what may stand there. `[DECK-3]`
 - A look that elements share, by a class or by what they are, becomes a style of the theme. An element stores only what differs from its styles. `[DECK-4]`
 - New slides never change a style that the deck has. A style of the same name and the same look is that style. One of another look gets a free name, and a notice says which. Only a `set` of the theme changes what the deck shares. `[DECK-5]`
@@ -709,6 +731,9 @@ type DeckView =
 | `target_none` | `Conflict` | Nothing there has the id, or fits the `where`. |
 | `guard_missing` | `InvalidParams` | The op needs an `ifHash` for each of its targets. |
 | `guard_mismatch` | `Conflict` | A hash does not match what is there now. |
+| `find_none`, `find_repeats`, `not_inline` | as in section 5.7 | The same of the words of a deck. |
+| `overlap` | `InvalidParams` | An earlier op of the edit changed the words that are quoted. |
+| `cell_none` | `Conflict` | The table has no such row or column. The message says how many it has. |
 | `id_taken` | `InvalidParams` | Something has or had the id. |
 | `parent_cycle` | `InvalidParams` | An element would go into itself. |
 | `parent_unfit` | `InvalidParams` | An element would go into one that holds none. |

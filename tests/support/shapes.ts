@@ -31,6 +31,7 @@ const FIELD_RULES: Record<string, RuleName> = {
   "Capability.version": "version",
   "DocTarget.find": "quote",
   "DocView.text": "quote",
+  "DeckQuote.find": "quote",
   "DeckView.text": "quote",
   "viewport.width": "side",
   "viewport.height": "side",
@@ -40,7 +41,7 @@ const FIELD_RULES: Record<string, RuleName> = {
 const UNRULED = new Set(["DocView.id", "DeckView.id", "DeckFill.id", "section.id"]);
 
 /** Sections 5.7 and 5.8: the types whose fields are all there are. */
-const CLOSED = new Set(["DocTarget", "DocContent", "DocOp", "DocView", "DeckPlace", "DeckThings", "DeckWhere", "where", "DeckSettable", "DeckWritten", "DeckContent", "DeckInserted", "DeckFill", "section", "DeckOp", "DeckView"]);
+const CLOSED = new Set(["DocTarget", "DocContent", "DocOp", "DocView", "DeckPlace", "DeckThings", "DeckWhere", "where", "DeckQuote", "DeckCells", "DeckWorded", "DeckSettable", "DeckWritten", "DeckContent", "DeckInserted", "DeckFill", "section", "DeckOp", "DeckView"]);
 
 /** The keys of these maps are ids. A key of `exports` is also not `pdf`. */
 const KEY_RULES: Record<string, RuleName> = { collections: "id", exports: "exportFormat" };
