@@ -131,7 +131,7 @@ export const SCOPE_CASES: Cases = {
     const [nowhere, owner, nobody] = [toolsOf(driver, { by: 1, on: 2 }), toolsOf(driver, { by: 1, on: 1 }), viewOf(driver, anonymous(url))];
     const [read, first] = [doc("a"), put("a", {})];
     const tooLarge = [put("b", objectOfBytes(limitsOf(driver).maxDocumentBytes + 1))];
-    const malformedFirst = [await nowhere.fails(STATE_GET, having(read, { scope: text(1) })), await nowhere.fails(COMMIT, committing([first, first]))];
+    const malformedFirst = [await nowhere.fails(STATE_GET, having(read, { scope: text(1) })), await nobody.fails(COMMIT, committing([first, first]))];
     const namedNext = [await nowhere.fails(COMMIT, mine(committing(tooLarge))), await nowhere.fails(COMMITS, after(1))];
     const accessNext = [
       await toolsOf(driver, { by: 2, on: 1 }).fails(COMMIT, mine(committing(tooLarge))),
