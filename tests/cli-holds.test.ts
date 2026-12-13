@@ -1,3 +1,4 @@
+import { subscribe, unsubscribe } from "node:diagnostics_channel";
 import { once } from "node:events";
 import { Agent, type ClientRequest, request } from "node:http";
 import { setTimeout as later } from "node:timers/promises";
@@ -27,6 +28,9 @@ const serving = async (more: string[] = []): Promise<{ command: Command; url: st
 
 /** Long enough for a request to be held. */
 const HELD_MS = 100;
+
+/** What Node tells when a server has read a request. */
+const ARRIVAL = "http.server.request.start";
 
 const headsIn = ({ logged }: Command): unknown[] => logged().filter((record) => JSON.stringify(record).includes('"pages_heads"'));
 
@@ -64,7 +68,11 @@ test("[CMD-2] [HOST-15] --max-wait is the longest the server holds a request", a
 test("[HOST-17] [CMD-4] the signal answers the held requests, and the command ends at once", async () => {
   const { command, url } = await serving();
   const agent = new Agent({ keepAlive: true });
+  const arrived = vi.fn<() => void>();
+  subscribe(ARRIVAL, arrived);
   const held: Promise<Got>[] = Array.from({ length: 20 }, () => ask({ ...postTo(command.port), port: command.port, agent, body: headsOf(url) }));
+  await until(() => arrived.mock.calls.length === held.length);
+  unsubscribe(ARRIVAL, arrived);
   await later(HELD_MS);
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   command.signal("SIGTERM");
