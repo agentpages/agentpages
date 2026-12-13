@@ -1032,7 +1032,7 @@ The values of each are those of `BoardProperties` in section 5.9. `thin`, `mediu
 - A picture that is pasted on another page has its file copied there. Where that fails the picture is shown by its words, and the person is told. `[BOARD-37]`
 - An undo takes back only what its viewer wrote, and leaves what another wrote to the same property since. `[BOARD-21]`
 - Words that do not fit a sticky or a shape are shown smaller, down to 10. Nothing is written for it. `[BOARD-22]`
-- Words have the box of a `text`, that of a `sticky` or a `rect` less 12 at each side, 76% of the width and 64% of the height of an `ellipse`, and 60% and 40% of a `diamond`. An agent is told of words that do not fit there. `[BOARD-32]`
+- Words have the box of a `text`, that of a `sticky` or a `rect` less 12 at each side, 76% of the width and 64% of the height of an `ellipse`, and 60% and 40% of a `diamond`. An agent is told of words that do not fit there. A `text` or a `shape` that an agent makes without a `size` is as large as its words need: at most 400 wide, unless lines of that width would make it higher than a side may be. `[BOARD-32]`
 - A view writes a change of more than `maxUpdateBytes` as several updates (LIVE-12), and no pen stroke needs more than one. `[BOARD-23]`
 - A view shows where each other viewer points, what they have selected and which element they type in, from presence. `[BOARD-24]`
 

@@ -2,6 +2,7 @@ import type { NewBoardElement } from "@agentpages/protocol";
 import { expect, test } from "vitest";
 import { arrow, editBoard, look, startBoard, sticky } from "./support/board-agent.ts";
 import { point } from "./support/board.ts";
+import { saying } from "./support/deck-live.ts";
 import { refusalOf } from "./support/prose-live.ts";
 
 const diagram: NewBoardElement[] = [
@@ -29,7 +30,7 @@ test("[BOARD-3] [BOARD-8] a diagram from nothing is acknowledged in the same lin
   expect(detail.split("\n")).toStrictEqual([drawing[1],
     '{"id":"b","kind":"shape","shape":"diamond","at":[240,0],"size":[165,80],"fill":"none","color":"black","stroke-width":"medium","stroke-style":"solid","text":"Approved?","text-size":"m","text-align":"center"}',
     ...drawing.slice(3)]);
-  expect(refusalOf(board.of.model.read(board, { kind: "element", id: "absent" }))).toMatchObject({ code: "target_none", error: "Conflict" });
+  expect(refusalOf(board.of.model.read(board, { kind: "element", id: "absent" }))).toMatchObject({ code: "target_none", error: "Conflict", message: saying(/^id received "absent"/u) });
 });
 
 test("[BOARD-8] [WHITEBOARD-12] paint order, indentation, pen steps, picture alt and point ends are visible", () => {
@@ -84,6 +85,11 @@ test("[BOARD-8] a region touches the drawn segment, including endpoints and edge
   expect(region(5, 5).split("\n")).toStrictEqual(look(board).split("\n").slice(1));
   expect(region(4, 19)).toContain("@v");
   expect(region(6, 19)).toBe("");
+});
+
+test("[BOARD-8] a region names no group that holds nothing, which is nowhere", () => {
+  const board = startBoard({ kind: "group", id: "empty" }, sticky("a", [0, 0]));
+  expect(look(board, { kind: "region", box: { x: 0, y: 0, w: 10, h: 10 } })).toBe(look(board).split("\n").at(-1));
 });
 
 test("[BOARD-8] since catches rewording and changes in where the ends of a line are drawn", () => {

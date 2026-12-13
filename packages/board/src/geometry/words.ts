@@ -31,7 +31,7 @@ const ROOMS = {
   diamond: { share: [60, 40], padding: 0 },
 } satisfies Record<string, Room>;
 
-const roomOf = ({ kind, shape = "rect" }: Pick<NewBoardElement, "kind" | "shape">): Room => (kind === "text" ? ROOMS.text : ROOMS[kind === "shape" ? shape : "rect"]);
+const roomOf = ({ kind, shape = "rect" }: Pick<NewBoardElement, "kind" | "shape">): Room => ROOMS[kind === "text" ? "text" : shape];
 
 const within = (side: number, [share, padding]: Size): number => (side * share) / 100 - padding;
 
@@ -56,9 +56,12 @@ const needed = (lines: number[], { room, width, font }: Sought): Size => {
   const columns = Math.max(1, Math.floor(within(width, [across, padding]) / advance));
   const rows = lines.reduce((sum, length) => sum + Math.max(1, Math.ceil(length / columns)), 0);
   const height = around(Math.ceil(rows * font * 1.3), [down, padding]);
-  if (font === MIN_FONT && height > MOST_SIDE && rows > lines.length) return needed(lines, { room, font, width: around(Math.ceil(columns * 2 * advance), [across, padding]) });
+  if (height > MOST_SIDE && rows > lines.length) return needed(lines, { room, font, width: around(Math.ceil(columns * 2 * advance), [across, padding]) });
   return [Math.max(width, around(Math.ceil(advance), [across, padding])), Math.min(MOST_SIDE, height)];
 };
+
+/** The size to grow to from another, unless that is enough. */
+const more = ([w, h]: Size, [width, height]: Size): Size | undefined => (width > w || height > h ? [width, Math.max(h, height)] : undefined);
 
 const grows = (kind: NewBoardElement["kind"]): kind is "shape" | "text" => kind === "shape" || kind === "text";
 
@@ -66,18 +69,16 @@ const grows = (kind: NewBoardElement["kind"]): kind is "shape" | "text" => kind 
 export const growth = (element: NewBoardElement): BoardProperties => {
   const { kind, text, size, "text-size": scale = "m" } = element;
   if (size !== undefined || text === undefined || text === "" || !grows(kind)) return {};
-  const [[w, h], room, lines] = [UNWRITTEN[kind].size, roomOf(element), lengths(text)];
+  const [first, room, lines] = [UNWRITTEN[kind].size, roomOf(element), lengths(text)];
   const longest = around(Math.ceil(Math.max(...lines) * advanceOf(TEXT_SIZES[scale])), [room.share[0], room.padding]);
-  const [width, height] = needed(lines, { room, width: Math.min(MOST_WIDE, Math.max(w, longest)), font: TEXT_SIZES[scale] });
-  return width <= w && height <= h ? {} : { size: [width, Math.max(h, height)] };
+  const grown = more(first, needed(lines, { room, width: Math.min(MOST_WIDE, Math.max(first[0], longest)), font: TEXT_SIZES[scale] }));
+  return grown === undefined ? {} : { size: grown };
 };
 
 /** The size that would hold the words of an element, when its own does not. */
 export const overflow = (element: Words): Size | undefined => {
-  const { text, size: [w, h] } = element;
-  if (text === "") return undefined;
-  const [width, height] = needed(lengths(text), { room: roomOf(element), width: w, font: MIN_FONT });
-  return width > w || height > h ? [width, Math.max(h, height)] : undefined;
+  const { text, size } = element;
+  return text === "" ? undefined : more(size, needed(lengths(text), { room: roomOf(element), width: size[0], font: MIN_FONT }));
 };
 
 /** How a view draws the words of a line, in its middle. */
