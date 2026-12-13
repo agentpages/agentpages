@@ -1,4 +1,6 @@
 import { expect } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+import { agentAt } from "../tests/support/agent.ts";
 import { caseDecks, deckOf, saidOf } from "../tests/support/layout-cases.ts";
 import { inTurn } from "../tests/support/store.ts";
 import { publishDeck } from "./support/deck.ts";
@@ -64,6 +66,29 @@ test("[RENDER-25] [RENDER-28] the faults planted in one slide are all found, and
     expect.objectContaining({ kind: "small_text", size: 14 }),
     expect.objectContaining({ kind: "overlap", elements: [expect.objectContaining({ box: expect.objectContaining({ y: 128 }) }), expect.objectContaining({ box: expect.objectContaining({ y: 150 }) })] }),
   ]));
+});
+
+const FAULTY = `<section id="s1"><h1 id="title" style="position:absolute;left:160px;top:120px;width:1600px;height:100px;font-size:72px">Results by team</h1>
+<p id="note" style="position:absolute;left:160px;top:400px;width:600px;height:60px;font-size:18px">Too small to read</p></section>
+<section id="s2"><h1 id="next">Next</h1><p id="badge" style="position:absolute;left:1700px;top:900px;width:400px;height:60px;font-size:40px;background-color:#ffcc00">Badge past the edge</p></section>`;
+
+test("[DECK-81] [DECK-88] an agent reads in the answer to its edit what looks wrong on the slides, and nothing once it is mended", async ({ command }) => {
+  const agent = await agentAt(command);
+  const pageId = randomUUID();
+  const said = async (name: string, input: Record<string, unknown>): Promise<unknown> => (await agent.callTool({ name, arguments: { pageId, opId: randomUUID(), ...input } })).structuredContent;
+  await said("pages_publish", { baseVersion: 0, title: "Deck", content: { kind: "type", typeId: "slides" } });
+  const faulty = await said("deck_edit", { ops: [{ op: "insert", at: { deck: true }, side: "end", content: { html: FAULTY } }] });
+  const mended = await said("deck_edit", { ops: [{ op: "set", target: { element: "note" }, style: { "font-size": "28px" } }, { op: "set", target: { element: "badge" }, style: { left: "1400px" } }] });
+
+  expect(faulty).toMatchObject({
+    layout: [
+      "Checked at seq 1.",
+      "s1: note (600x60 at 160,400) small_text: 18 px is too small to read from afar. Use 24 px or more.",
+      "s2: badge (400x60 at 1700,900) off_canvas: 180 px past the right edge of the slide. Move it in, or make it smaller.",
+    ].join("\n"),
+  });
+  expect(mended).toMatchObject({ seq: 2 });
+  expect(mended).not.toHaveProperty("layout");
 });
 
 test("[RENDER-26] [DECK-25] a slide that is not there is refused, and one that is there has a picture", async ({ command }) => {

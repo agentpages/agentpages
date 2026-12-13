@@ -22,6 +22,8 @@ export interface DeckEdited {
   /** What is new, changed or gone. */
   text: string;
   notices: string[];
+  /** The slides that look different now, in their order. */
+  slides: string[];
 }
 
 /** A view of one deck. `since` is of two: it is what `changes` says. */

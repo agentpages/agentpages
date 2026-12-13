@@ -6,6 +6,8 @@ import { Copy } from "./copy.js";
 
 /** A deck as a commit left it. What did not change since the last one is the same object. */
 export interface DeckNow {
+  /** The commit that left it so. */
+  seq: number;
   /** Undefined when nobody wrote the deck yet. */
   deck: DeckReading | undefined;
   /** A slide that is in the deck and that nobody wrote yet is undefined. */
@@ -47,12 +49,13 @@ class Feed {
     this.#stop = this.#ports.state.follow(
       { scope: "page", collections: [DECK, SLIDES, WORDS] },
       {
-        reset: (documents) => {
-          const copy = this.#renewed();
+        reset: (documents, seq) => {
+          const copy = this.#renewed(seq);
           void this.#took(copy, documents.map((document) => copy.add(document)));
         },
-        apply: ({ changes }) => {
+        apply: ({ changes, seq }) => {
           const copy = this.#copy;
+          copy.seq = seq;
           void this.#took(copy, changes.map((change) => copy.change(change)));
         },
         current: this.#to.current,
@@ -61,8 +64,8 @@ class Feed {
   }
 
   /** A copy that holds nothing yet. What is on its way to the one before is dropped. */
-  #renewed(): Copy {
-    this.#copy = new Copy(this.#ports.state);
+  #renewed(seq?: number): Copy {
+    this.#copy = new Copy(this.#ports.state, seq);
     return this.#copy;
   }
 
@@ -70,7 +73,7 @@ class Feed {
     const read = await Promise.all(reads);
     if (copy !== this.#copy) return;
     if (!read.every(Boolean)) this.#again();
-    else if (copy.isRead) this.#to.show({ deck: copy.deck(MAIN), slide: (id) => copy.slide(id), contents: (id) => copy.contents(id) });
+    else if (copy.isRead) this.#to.show({ seq: copy.seq, deck: copy.deck(MAIN), slide: (id) => copy.slide(id), contents: (id) => copy.contents(id) });
   }
 
   /** Reads the deck anew after a while. */

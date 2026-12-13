@@ -1,6 +1,6 @@
 import { createDeckDocument, createDeckEditor, createSlideDocument } from "@agentpages/deck";
 import { DECK, fromBase64, type Op, SLIDE } from "@agentpages/protocol";
-import type { Ports } from "@agentpages/server";
+import type { Ports, Renderer } from "@agentpages/server";
 import { slidesType } from "@agentpages/slides";
 import { expect } from "vitest";
 import * as Y from "yjs";
@@ -46,6 +46,8 @@ export interface DeckToStore extends DeckSaid {
   /** Without any, nobody wrote the deck yet. */
   html?: string;
   files?: StoredFile[];
+  /** Without one the Store has no browser. */
+  renderer?: Renderer;
 }
 
 const succeeding = async (target: World, request: [string, unknown]): Promise<void> => {
@@ -57,8 +59,8 @@ const PUBLISHED: [string, unknown][] = [
   ["pages_publish", { ...publishing({ page: 1, baseVersion: 0, op: 1 }), content: { kind: "type", typeId: "slides", typeVersion: 1 } }],
 ];
 
-const deckPage = async (): Promise<Pick<StoredDeck, "target" | "url">> => {
-  const target = world({ ports: DECK_PORTS, config: { capability: CAPABILITY } });
+const deckPage = async (seen: Pick<Ports, "renderer">): Promise<Pick<StoredDeck, "target" | "url">> => {
+  const target = world({ ports: { ...DECK_PORTS, ...seen }, config: { capability: CAPABILITY } });
   await inTurn(PUBLISHED, (request) => succeeding(target, request));
   return { target, url: await share(target) };
 };
@@ -71,8 +73,8 @@ const sharedIn = (ops: readonly Op[]): Y.Doc => {
 };
 
 /** Publishes a deck from HTML, with its files. */
-export const storeDeck = async ({ html, files = [], ...said }: DeckToStore): Promise<StoredDeck> => {
-  const page = await deckPage();
+export const storeDeck = async ({ html, files = [], renderer, ...said }: DeckToStore): Promise<StoredDeck> => {
+  const page = await deckPage(renderer === undefined ? {} : { renderer });
   const opIds = counter();
   const opId = (): string => op(100 + opIds());
   const commit: StoredDeck["commit"] = (...ops) => succeeding(page.target, ["state_commit", { pageId: PAGE, scope: "page", opId: opId(), ops }]);

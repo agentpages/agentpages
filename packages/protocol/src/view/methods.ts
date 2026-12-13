@@ -20,6 +20,8 @@ export interface ViewInspectParams {
 
 /** What a view found on the parts it was asked for. One that is not there has no report. */
 export interface Inspection {
+  /** The last commit to the state of the page that the parts were drawn at. 0 when there is none. */
+  seq: number;
   /** The ids of the parts there are, in order. Of many, the first 100. */
   parts: string[];
   reports: PartReport[];

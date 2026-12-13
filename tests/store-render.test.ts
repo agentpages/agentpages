@@ -118,12 +118,12 @@ const renderingPart = async (picture: Partial<Picture>): Promise<{ answer: Answe
   return { answer: await rendering(target, { part: "s2" }), jobs };
 };
 
-test("[RENDER-25] [RENDER-28] a render of a part shows that part, and says what looks wrong on it after what went wrong in the page", async () => {
+test("[RENDER-5] [RENDER-25] [RENDER-28] a render of a part shows that part, says at which commit, and says what looks wrong on it after what went wrong in the page", async () => {
   const error: PageProblem = { kind: "script-error", message: "no" };
-  const { answer, jobs } = await renderingPart({ diagnostics: [error], inspection: { parts: ["s1", "s2"], reports: [reportOf([SMALL])] } });
+  const { answer, jobs } = await renderingPart({ diagnostics: [error], inspection: { seq: 7, parts: ["s1", "s2"], reports: [reportOf([SMALL])] } });
 
   expect(jobs).toMatchObject([{ parts: ["s2"] }]);
-  expect(resultOf(TOOL_SCHEMAS.pages_render.result, answer)).toMatchObject({ diagnostics: [error, SMALL], diagnosticsTruncated: false });
+  expect(resultOf(TOOL_SCHEMAS.pages_render.result, answer)).toMatchObject({ seq: 7, diagnostics: [error, SMALL], diagnosticsTruncated: false });
 });
 
 test.each([
@@ -132,14 +132,14 @@ test.each([
   { name: "a report that has more", problems: 0, findings: 20, truncated: true, kept: 20, said: true },
 ])("[RENDER-16] of $name at most 20 are returned, and the result says whether there were more", async ({ problems, findings, truncated, kept, said }) => {
   const diagnostics: PageProblem[] = Array.from({ length: problems }, () => ({ kind: "script-error", message: "no" }));
-  const { answer } = await renderingPart({ diagnostics, inspection: { parts: ["s2"], reports: [reportOf(Array.from({ length: findings }, () => SMALL), truncated)] } });
+  const { answer } = await renderingPart({ diagnostics, inspection: { seq: 7, parts: ["s2"], reports: [reportOf(Array.from({ length: findings }, () => SMALL), truncated)] } });
   const result = resultOf(TOOL_SCHEMAS.pages_render.result, answer);
 
   expect([result.diagnostics.length, result.diagnosticsTruncated]).toStrictEqual([kept, said]);
 });
 
 test("[RENDER-26] a part that the page does not have is not found, and the message names those there are", async () => {
-  const [some, none] = [await renderingPart({ inspection: { parts: ["s1", "s3"], reports: [] } }), await renderingPart({ inspection: { parts: [], reports: [] } })];
+  const [some, none] = [await renderingPart({ inspection: { seq: 7, parts: ["s1", "s3"], reports: [] } }), await renderingPart({ inspection: { seq: 7, parts: [], reports: [] } })];
 
   expect([some, none].map(({ answer }) => failureOf(answer))).toMatchObject([
     { error: "NotFound", message: "The page has no part s2. Its parts are s1, s3." },

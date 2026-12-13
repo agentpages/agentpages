@@ -62,7 +62,7 @@ test("[RENDER-12] a picture of a page that does not settle is taken all the same
   await expect(picture).resolves.toMatchObject({ settled: false, png: "UE5H" });
 });
 
-const INSPECTION = { parts: ["s1", "s2"], reports: [{ part: "s2", findings: [], truncated: false }] };
+const INSPECTION = { seq: 3, parts: ["s1", "s2"], reports: [{ part: "s2", findings: [], truncated: false }] };
 
 test("[RENDER-27] a picture of a part is taken at once when the view has answered, with what it said", async () => {
   const { calls, picture } = taking({ inspect: saying(INSPECTION) }, { parts: ["s2"] });

@@ -20,8 +20,8 @@ const doing = (bench: Bench, [op, opIndex]: [DeckOp, number]): void => {
 const edited = (draft: Draft, ops: readonly DeckOp[]): DeckEdited => {
   const was = draft.now;
   for (const [opIndex, op] of ops.entries()) doing({ draft, was }, [op, opIndex]);
-  const { text, notices } = outcomeOf({ was, now: draft.now });
-  return { writes: draft.writes, text, notices: [...draft.notices, ...notices] };
+  const { text, notices, slides } = outcomeOf({ was, now: draft.now });
+  return { writes: draft.writes, text, notices: [...draft.notices, ...notices], slides };
 };
 
 /** What a Store with decks asks of the model: the ops and the views of `deck_edit` and `deck_read`. */

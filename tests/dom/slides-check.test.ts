@@ -52,7 +52,7 @@ test("[VIEW-11] a view names the first 100 parts of many", async () => {
 test("[VIEW-11] a view that cannot show a deck has no parts", async () => {
   const deck = await viewDeck({ html: TWO, lacks: "state" });
 
-  expect(await deck.inspect(["s1"])).toStrictEqual({ parts: [], reports: [] });
+  expect(await deck.inspect(["s1"])).toStrictEqual({ seq: 0, parts: [], reports: [] });
 });
 
 test("[VIEW-11] a view looks at a slide as it is now", async () => {
@@ -61,6 +61,21 @@ test("[VIEW-11] a view looks at a slide as it is now", async () => {
   await deck.edit({ op: "set", root: "deck", set: { size: "4:3" } });
 
   expect([before, await findingsOn(deck)].map((found) => found.map(({ kind }) => kind))).toStrictEqual([[], ["off_canvas"]]);
+});
+
+test("[VIEW-11] a view looks at every slide as the commit left it that it names, whatever changes while it looks", async () => {
+  const deck = await checked(`<section><img src="file:dusk" alt=""></section><section><p style="position:absolute;left:1900px;top:0px;width:400px;height:60px;font-size:40px">Words</p></section>`, { leaves: ["agentpages/files/get"] });
+  const before = await deck.inspect([]);
+  const looking = deck.inspect(["s1", "s2"]);
+  await deck.pass();
+  await deck.edit({ op: "set", root: "deck", set: { size: "4:3" } });
+  await deck.commit({ op: "delete", collection: "slides", id: "s2" });
+  await deck.pass();
+  deck.answer();
+  const inspection = await looking;
+
+  expect(inspection).toMatchObject({ seq: before?.seq, reports: [{ part: "s1" }, { part: "s2", findings: [{ kind: "off_canvas" }] }] });
+  expect((await deck.inspect(["s2"]))?.seq).toBe(Number(before?.seq) + 2);
 });
 
 test.each([20, 21])("[RENDER-28] of %i findings on a slide at most 20 are reported, and the report says whether there were more", async (count) => {

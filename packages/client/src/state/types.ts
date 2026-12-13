@@ -14,8 +14,8 @@ import type { CallResult } from "../requests/types.js";
 
 /** What a page gives `follow` to keep its copy of some collections equal to the Store's. What a callback throws is reported, and changes nothing. */
 export interface Follower {
-  /** Every followed document, after the first list and after a resync (REL-16). Replaces the page's copy. */
-  reset(documents: Document[]): void;
+  /** Every followed document, after the first list and after a resync (REL-16), with the `seq` that the commits go on from. Replaces the page's copy. */
+  reset(documents: Document[], seq: number): void;
   /**
    * One commit, once, in `seq` order (STATE-22). `changes` holds only followed collections and unseen revisions.
    * `isOwn` says whether this client made it.

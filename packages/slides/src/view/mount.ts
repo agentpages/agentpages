@@ -6,7 +6,7 @@ import { mountDeckView } from "./deck-view.js";
 const nothing = (): void => {};
 
 /** A view that shows no deck has no slides to look at. */
-const NO_DECK: Pick<Inspector, "inspect"> = { inspect: () => Promise.resolve({ parts: [], reports: [] }) };
+const NO_DECK: Pick<Inspector, "inspect"> = { inspect: () => Promise.resolve({ seq: 0, parts: [], reports: [] }) };
 
 const sayClosed = (element: Element): typeof NO_DECK => {
   element.append(make("p", { attributes: { role: "alert" }, children: ["This deck could not be opened. Reload the page to try again."] }));

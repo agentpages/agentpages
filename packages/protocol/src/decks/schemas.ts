@@ -155,7 +155,7 @@ export const DECK_TOOL_PARAMS: { readonly [T in keyof DeckTools]: Raw<unknown> }
 export const DECK_TOOL_SCHEMAS: ExchangeSchemas<DeckTools> = {
   deck_edit: exchange(
     v.object({ opId: UuidSchema, pageId: UuidSchema, ops: v.pipe(v.array(OpSchema), v.minLength(1)) }),
-    v.object({ seq: CountSchema, text: v.string(), notices: v.array(v.string()) }),
+    v.object({ seq: CountSchema, text: v.string(), notices: v.array(v.string()), layout: v.exactOptional(v.string()) }),
   ),
   deck_read: exchange(v.object({ pageId: UuidSchema, view: ViewSchema }), v.object({ seq: CountSchema, text: v.string() })),
 };

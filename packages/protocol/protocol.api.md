@@ -498,6 +498,7 @@ export type DeckContent = {
 export interface DeckEdited {
     // (undocumented)
     notices: string[];
+    slides: string[];
     text: string;
     writes: DeckWrite[];
 }
@@ -526,6 +527,7 @@ export interface DeckEditParams {
 
 // @public (undocumented)
 export interface DeckEditResult {
+    layout?: string;
     // (undocumented)
     notices: string[];
     seq: number;
@@ -1221,6 +1223,7 @@ export interface Inspection {
     parts: string[];
     // (undocumented)
     reports: PartReport[];
+    seq: number;
 }
 
 // @public

@@ -120,7 +120,7 @@ test("[VIEW-11] [RENDER-28] a view reports on no more parts, and no more of each
   const report = { part: "s1", findings: [], truncated: false };
   const finding = { kind: "empty", elements: [{ id: "t1", box: { x: -1, y: 0, width: 1, height: 1 } }] };
   const reporting = (reports: number, findings: number): boolean =>
-    verdict(schema, { parts: [], reports: Array.from({ length: reports }, () => ({ ...report, findings: Array.from({ length: findings }, () => finding) })) });
+    verdict(schema, { seq: 1, parts: [], reports: Array.from({ length: reports }, () => ({ ...report, findings: Array.from({ length: findings }, () => finding) })) });
 
   expect([reporting(100, 0), reporting(101, 0), reporting(1, 20), reporting(1, 21)]).toStrictEqual([true, false, true, false]);
 });

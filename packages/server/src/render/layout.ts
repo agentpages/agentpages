@@ -1,8 +1,8 @@
 import { MAX_INSPECTED, type PageInfo, type PartReport, RENDER_DEFAULTS } from "@agentpages/protocol";
 import type { Renderer } from "../ports/renderer.js";
 
-/** What looks wrong on some parts of a page, or why nobody could look. A part without a report is gone, or was past the first 100. */
-export type LayoutReport = { kind: "reports"; reports: PartReport[] } | { kind: "unavailable"; message: string };
+/** What looks wrong on some parts of a page as a commit left them, or why nobody could look. A part without a report is gone, or was past the first 100. */
+export type LayoutReport = { kind: "reports"; seq: number; reports: PartReport[] } | { kind: "unavailable"; message: string };
 
 interface LayoutAsked {
   page: Pick<PageInfo, "pageId" | "url" | "version">;
@@ -29,7 +29,7 @@ const looked = async (renderer: Renderer, { asked: { page, parts }, isLate }: { 
   });
   if (rendered.kind === "busy") return LATE;
   const inspection = rendered.kind === "picture" ? rendered.picture.inspection : undefined;
-  return inspection === undefined ? FAILED : { kind: "reports", reports: inspection.reports };
+  return inspection === undefined ? FAILED : { kind: "reports", seq: inspection.seq, reports: inspection.reports };
 };
 
 const waited = (ms: number): { late: Promise<LayoutReport>; isLate: () => boolean; stop: () => void } => {
@@ -52,7 +52,6 @@ const waited = (ms: number): { late: Promise<LayoutReport>; isLate: () => boolea
  */
 export const layoutOf = async (renderer: Renderer | undefined, asked: LayoutAsked): Promise<LayoutReport> => {
   if (renderer === undefined) return NO_BROWSER;
-  if (asked.parts.length === 0) return { kind: "reports", reports: [] };
   const { late, isLate, stop } = waited(PATIENCE_MS);
   const report = await Promise.race([looked(renderer, { asked, isLate }).catch(() => FAILED), late]);
   stop();

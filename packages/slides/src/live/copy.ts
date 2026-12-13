@@ -10,13 +10,16 @@ type Held = LiveReading<DeckReading> | LiveReading<SlideReading>;
 
 /** What a view has of the documents of a deck. */
 export class Copy {
+  /** The last commit it has taken. */
+  seq: number;
   readonly #state: State;
   readonly #decks = new Map<string, LiveReading<DeckReading>>();
   readonly #slides = new Map<string, LiveReading<SlideReading>>();
   readonly #words = new Map<string, Contents>();
 
-  constructor(state: State) {
+  constructor(state: State, seq = 0) {
     this.#state = state;
+    this.seq = seq;
   }
 
   /** Whether every live document was read. */

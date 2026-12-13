@@ -274,7 +274,7 @@ These go from the host to the view. A page that shows documents one at a time, s
 - A host that gets no answer within `exportTimeoutMs` reports the export as failed. `[VIEW-7]`
 - A host's request to a view has a JSON-RPC `id` that is an id of section 2.1. A view's error carries it as `requestId`. `[VIEW-8]`
 - A host that gets no answer to `reveal` within `requestTimeoutMs` treats it as failed. `[VIEW-9]`
-- `inspect` names parts of the page by id, such as slides, at most 100. The view shows each of them alone, as large as it fits, says what looks wrong on it, and keeps the last one on screen. `reports` has a `PartReport` (section 5.5) for each part that is there, in the order asked for, and `parts` the ids of the first 100 parts there are. `[VIEW-11]`
+- `inspect` names parts of the page by id, such as slides, at most 100. The view shows each of them alone, as large as it fits, says what looks wrong on it, and keeps the last one on screen. `reports` has a `PartReport` (section 5.5) for each part that is there, in the order asked for, and `parts` the ids of the first 100 parts there are. Each part is drawn as one commit to the `page` scope left it, and `seq` is the `seq` of that commit, or 0 when there is none. `[VIEW-11]`
 
 ### 4.6 Errors
 
@@ -499,6 +499,7 @@ interface PastEdges {
 }
 
 interface Inspection {
+  seq: number;
   parts: string[];
   reports: PartReport[];
 }
@@ -519,7 +520,7 @@ interface PartReport {
 **What a render shows**
 
 - `pages_render` returns its `RenderResult` as `structuredContent`, and the picture as exactly one MCP image content block beside the text block of STORE-2. `[RENDER-4]`
-- A render shows the current version. `seq` is the `seq` of the `page` scope when the render began: the picture shows every commit up to it and may show later ones. `[RENDER-5]`
+- A render shows the current version. `seq` is the `seq` of the `page` scope when the render began: the picture shows every commit up to it and may show later ones. With a `part` it is the `seq` of the `Inspection`, and the picture shows no later one. `[RENDER-5]`
 - The picture is what a viewer sees in a `viewport` of that size after scrolling `y` pixels down. `viewport` defaults to 1280 by 800, `theme` to `light`, `y` to 0. `page` is the size of the whole page. `[RENDER-6]`
 - A `viewport` wider than `maxWidth` or taller than `maxHeight` returns `LimitExceeded`, and one with a side of 0 returns `InvalidParams`. `[RENDER-9]`
 - A render uses scale 1, reduced motion, the UTC time zone and the `en-US` locale. `theme` sets `prefers-color-scheme`. `[RENDER-10]`
@@ -706,7 +707,7 @@ type DeckView =
 
 | Id | Tool | Input | Output |
 |---|---|---|---|
-| `[DECK-31]` | `deck_edit` | `{ opId, pageId, ops: DeckOp[] }` | `{ seq: number, text: string, notices: string[] }` |
+| `[DECK-31]` | `deck_edit` | `{ opId, pageId, ops: DeckOp[] }` | `{ seq: number, text: string, notices: string[], layout?: string }` |
 | `[DECK-32]` | `deck_read` | `{ pageId, view: DeckView }` | `{ seq: number, text: string }` |
 
 | Op | Does |
@@ -749,7 +750,10 @@ type DeckView =
 - A read of a slide is HTML that gives the same slide when it is written again. Every element in it has its `id`, its classes, and the properties in which it differs from them. `[DECK-6]`
 - A `replace` or a `delete` of a slide or an element that an earlier op of the edit did not make takes its hash as `ifHash`, or `force: true`. The hash is of the deck as it was before the first op, and covers all that is in the slide or the element. Every other op merges with what others do, and takes none. `[DECK-7]`
 - An op that cannot be made is refused with one of these as its `code`. The message names the op and the field, what was received and what is allowed, and for HTML the line and the column of each fault. `[DECK-8]`
-- The answer to an edit reports what looks wrong on the slides it changed, or says why nobody could look. The Store asks its browser once the commit is stored, and waits for it at most 5 seconds. So a finding never refuses an edit, and a browser that is missing, busy or broken never fails one. `[DECK-81]`
+- `layout` of an edit says what looks wrong on the slides that it made or changed: at most the first 100, in their order, looked at in one go. A change of what the theme had, or of the size of the deck, changes every slide. Without `layout` the Store looked and found nothing, or the edit left no such slide. `[DECK-81]`
+- Its first line has the `seq` that the slides were looked at, and says so when that is later than the edit. Then there is a line for each `LayoutFinding`: the slide, its elements, the kind, what is wrong and what would mend it. `[DECK-88]`
+- The Store asks its browser once the commit is stored, and waits for it at most 5 seconds. A finding never refuses an edit, and a browser that is missing, busy or broken never fails one: `layout` is then one line that says why nobody looked. `[DECK-89]`
+- No `layout` is stored. The answer to a repeated edit (section 7.1) has the rest of the first result, and a `layout` of what the slides look like by then. `[DECK-90]`
 
 | Code | Error | Meaning |
 |---|---|---|

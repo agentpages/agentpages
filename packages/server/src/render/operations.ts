@@ -40,7 +40,7 @@ const pictured = ({ job, seq }: Beginning, picture: Picture): Outcome<RenderResu
   if (part !== undefined && inspection === undefined) return refuse(NO_PARTS);
   if (part !== undefined && inspection?.reports.length === 0) return refuse(absent(part, inspection));
   const mimeType = "image/png";
-  return { ...ok({ version: job.version, seq, settled, image: { mimeType, ...job.viewport }, page, ...diagnosed(picture) }), image: { mimeType, data: png } };
+  return { ...ok({ version: job.version, seq: inspection?.seq ?? seq, settled, image: { mimeType, ...job.viewport }, page, ...diagnosed(picture) }), image: { mimeType, data: png } };
 };
 
 const resultOf = (began: Beginning, rendered: Rendered | { kind: "failed" }): Outcome<RenderResult> => {

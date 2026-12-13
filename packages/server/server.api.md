@@ -17,7 +17,6 @@ import { LayoutFinding } from '@agentpages/protocol';
 import { LiveModel } from '@agentpages/protocol';
 import { LogRecord } from '@agentpages/protocol';
 import { PageInfo } from '@agentpages/protocol';
-import { PartReport } from '@agentpages/protocol';
 import { Problem } from '@agentpages/protocol';
 import { RenderInput } from '@agentpages/protocol';
 import { RenderLimits } from '@agentpages/protocol';
@@ -55,20 +54,6 @@ export interface Ids {
     id(): string;
     secret(): string;
 }
-
-// Warning: (ae-forgotten-export) The symbol "LayoutAsked" needs to be exported by the entry point index.d.ts
-//
-// @public
-export const layoutOf: (renderer: Renderer | undefined, asked: LayoutAsked) => Promise<LayoutReport>;
-
-// @public
-export type LayoutReport = {
-    kind: "reports";
-    reports: PartReport[];
-} | {
-    kind: "unavailable";
-    message: string;
-};
 
 // @public
 export interface LiveCall {

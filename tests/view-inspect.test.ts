@@ -12,7 +12,7 @@ const firstAsked = async (view: Scripted): Promise<JsonRpcMessage> => {
 
 const INSPECT = "agentpages/view/inspect";
 
-const INSPECTION: Inspection = { parts: ["s1"], reports: [{ part: "s1", findings: [], truncated: false }] };
+const INSPECTION: Inspection = { seq: 3, parts: ["s1"], reports: [{ part: "s1", findings: [], truncated: false }] };
 
 test("[VIEW-10] a view answers inspect with what its page says of the parts", async () => {
   const asked: unknown[] = [];

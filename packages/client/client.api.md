@@ -103,7 +103,7 @@ export interface Files {
 export interface Follower {
     apply(commit: Commit, isOwn: boolean): void;
     current(current: boolean): void;
-    reset(documents: Document_2[]): void;
+    reset(documents: Document_2[], seq: number): void;
 }
 
 // @public (undocumented)
