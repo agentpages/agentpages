@@ -7,6 +7,7 @@
 <section>
   <p>a</p>
   <div>b</div>
+  <div></div>
 </section>
 ---
 <section><ul>x</ul></section>
@@ -3153,4 +3154,193 @@ c</span> <span style="white-space:nowrap">d<br>e</span></p>
 <section><p><a href="https://a.example" style="color:red"><b style="background:red">a</b>b</a></p></section>
 <section>
   <p><a href="https://a.example" style="color:#ff0000"><b style="background:#ff0000">a</b>b</a></p>
+</section>
+---
+<style>html>body p{color:red}html:empty p{font-style:italic}</style><section><p>a</p></section>
+<section>
+  <p style="color:#ff0000">a</p>
+</section>
+---
+<html class="a" lang="en"><head class="b"></head><body class="c"><style>.a p{color:red}.b p{font-style:italic}.c p{font-weight:700}</style><section><p>a</p></section></body></html>
+<section lang="en">
+  <p style="color:#ff0000; font-weight:700">a</p>
+</section>
+---
+<section><P>a</P><DIV STYLE="color:red" style="color:blue">b</DIV></section>
+<section>
+  <p>a</p>
+  <div style="color:#ff0000">b</div>
+</section>
+---
+<section><svg viewBox="0 0 10 10"><line x1="0" y1="0" x2="9" y2="9" stroke="red"/><path d="M0 0L5 5" stroke="red"/></svg><p STYLE="color:red">b</p></section>
+<section>
+  <svg viewBox="0 0 10 10"><line x1="0" y1="0" x2="9" y2="9" stroke="red"/><path d="M0 0L5 5" stroke="red"/></svg>
+  <p style="color:#ff0000">b</p>
+</section>
+---
+<section><p>b</p><line from="1,2" to="3,4"></line></section>
+<section>
+  <p>b</p>
+  <line from="1,2" to="3,4">
+</section>
+---
+<section><div>a</p></p>b</div></section>
+<section>
+  <div>
+    <div>a</div>
+    <div></div>
+    <div></div>
+    <div>b</div>
+  </div>
+</section>
+---
+<style>p{margin:10px}</style><section><div><p>a<div>b</div></p><div>c</div></div></section>
+<section>
+  <div>
+    <p style="margin:10px">a</p>
+    <div>b</div>
+    <div style="margin:10px"></div>
+    <div>c</div>
+  </div>
+</section>
+---
+<section><article>a</article><header>b</header><footer>c</footer><main>d</main><nav>e</nav><figure>f<figcaption>g</figcaption></figure></section>
+<section>
+  <div>a</div>
+  <div>b</div>
+  <div>c</div>
+  <div>d</div>
+  <div>e</div>
+  <div>
+    <div>f</div>
+    <div>g</div>
+  </div>
+</section>
+---
+<section><shape kind="rect" style="width:100px;height:80px;display:block">a<b>c</b><p>b</p></shape></section>
+<section>
+  <shape kind="rect" style="width:100px; height:80px; display:block">
+    <div>a<b>c</b></div>
+    <p>b</p>
+  </shape>
+</section>
+---
+<section><shape kind="rect" style="width:100px;height:80px">a<b>c</b></shape></section>
+<section>
+  <shape kind="rect" style="width:100px; height:80px">
+    <div>a</div>
+    <div style="font-weight:700">c</div>
+  </shape>
+</section>
+---
+<section><span>a<p>b</p></span></section>
+<section>
+  <div>
+    <div>a</div>
+    <p>b</p>
+  </div>
+</section>
+---
+<section><b><img src="file:dusk" alt="" style="width:20px;height:20px"></b></section>
+<section>
+  <div style="font-weight:700">
+    <img src="file:dusk" alt="" style="width:20px; height:20px">
+  </div>
+</section>
+---
+<section><span style="opacity:.5;letter-spacing:2px"><div>b</div></span><p>c</p></section>
+<section>
+  <div style="opacity:0.5; letter-spacing:2px">
+    <div>b</div>
+  </div>
+  <p>c</p>
+</section>
+---
+<section><span style="display:block;padding:4px;background:red"><div>b</div></span><p>c</p></section>
+<section>
+  <div style="padding:4px; display:block; background:#ff0000">
+    <div>b</div>
+  </div>
+  <p>c</p>
+</section>
+---
+<style>p::after{content:"a" "b";position:absolute;left:4px;top:4px}</style><section><p>c</p></section>
+<section>
+  <div>
+    <div>c</div>
+  </div>
+  <div style="position:absolute; left:4px; top:4px">ab</div>
+</section>
+---
+<style>p::before{content:"b";display:none}h1::after{content:NONE}h2::after{content:normal}</style><section><p>a</p><h1>b</h1><h2>c</h2></section>
+<section>
+  <p>a</p>
+  <h1>b</h1>
+  <h2>c</h2>
+</section>
+---
+<style>p::before{content:"none"}p::after{content:"normal"}h1::before{content:"a none"}h1::after{content:"normal a"}</style><section><p>a</p><h1>b</h1></section>
+<section>
+  <p>noneanormal</p>
+  <h1>a nonebnormal a</h1>
+</section>
+---
+<style>div::before{content:"";width:20px;height:20px;background:red}</style><section><div style="display:flex">a</div></section>
+<section>
+  <div style="display:flex">
+    <div style="width:20px; height:20px; background:#ff0000"></div>
+    <div>a</div>
+  </div>
+</section>
+---
+<style>div::before{content:"x"}</style><section><div></div></section>
+<section>
+  <div>x</div>
+</section>
+---
+<style>p::before{content:""}</style><section><p style="white-space:pre"></p><p>a</p></section>
+<section>
+  <div style="white-space:pre"></div>
+  <p>a</p>
+</section>
+---
+<section><ul><li>a</p>b</li></ul></section>
+<section>
+  <ul><li>a<br>b</li></ul>
+</section>
+---
+<section><ul><li><div>a</div><b></b><div>b</div><b> </b></li></ul></section>
+<section>
+  <ul><li>a<br>b</li></ul>
+</section>
+---
+<section><ul><li><div>a</div><br><div>b</div></li></ul></section>
+<section>
+  <ul><li>a<br><br>b</li></ul>
+</section>
+---
+<section><table><tr><td>a<p></p>b</td></tr></table></section>
+<section>
+  <table>
+    <tr><td>a<br>b</td></tr>
+  </table>
+</section>
+---
+<style>chart::before{content:"x"}</style><section><chart>{"mark":"bar","x":"m","y":["s"]}\n\nm,s\nJan,1</chart></section>
+<section>
+  <chart>
+{"mark":"bar","x":"m","y":["s"]}
+
+m,s
+Jan,1
+</chart>
+</section>
+---
+<section><p>a</p><b style="display:inline-grid">b<i>c</i></b></section>
+<section>
+  <p>a</p>
+  <div style="width:fit-content; display:grid; font-weight:700">
+    <div>b</div>
+    <div style="font-style:italic">c</div>
+  </div>
 </section>

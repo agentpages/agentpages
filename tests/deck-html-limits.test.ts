@@ -23,6 +23,15 @@ const LIMITS: readonly [what: string, html: string, limit: string][] = [
   ["classes by the hundred", inSlide(many(300, (at) => `.c${String(at)}{left:0}`), `<p class="${many(300, (at) => `c${String(at)} `)}">x</p>`.repeat(60)), "most of it for its classes. Give an element the few that rules are for"],
 ];
 
+const inAll = "x".repeat(200_000 - inSlide("", "").length);
+
+/** HTML as large as is read, and the same with one more of what it has. */
+const EDGES: readonly [what: string, most: string, more: string][] = [
+  ["24 elements in each other", inSlide("", "<div>".repeat(23)), inSlide("", "<div>".repeat(24))],
+  ["2,000 elements", "<section></section>".repeat(2000), "<section></section>".repeat(2001)],
+  ["200,000 letters", inSlide("", inAll), inSlide("", `${inAll}x`)],
+];
+
 /** HTML that asks for more work than it has letters. */
 const WORDY: readonly [what: string, html: string][] = [
   ["selectors that may fit deep elements", inSlide(`${many(1500, (at) => `${"div ".repeat(11)}.x${String(at)},`)}p{color:red}`, `${"<div>".repeat(20)}${'<p class="x1">x</p>'.repeat(1900)}`)],
@@ -41,6 +50,10 @@ test.for(LIMITS)("[DECK-3] %s are more than is read, and the refusal says so", (
   const steps = stepsOf(() => { messages = refused(html); });
   expect(messages.at(-1)).toContain(limit);
   expect(steps).toBeLessThan(MOST_STEPS);
+});
+
+test.for(EDGES)("[DECK-3] %s are read, and one more is not", ([, most, more]) => {
+  expect([refused(most), refused(more).length]).toEqual([[], 1]);
 });
 
 test.for(WORDY)("[DECK-3] %s take no more steps than is allowed", ([, html]) => {

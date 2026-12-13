@@ -1,4 +1,4 @@
-import { type Box, type Inside, isBlank, isBox, isWords } from "./boxes.js";
+import { type Box, type Inside, isBlank, isBox, isDrawn, isWords } from "./boxes.js";
 import { lookBeside, WORD_LOOK } from "./marks.js";
 
 /** What an element says of its look that words do not have. */
@@ -9,7 +9,13 @@ export const boxLookOf = (box: Box): string[] =>
 export const isLine = (inside: Inside): boolean =>
   !isBox(inside) || isWords(inside) || (inside.display === "block" && inside.children.every(isWords) && boxLookOf(inside).every((name) => name === "display"));
 
-/** Words as the lines they stand in: each block is one of its own, and space alone is none. */
+/** Whether something takes up no line: space alone, or an element with nothing in it. */
+const isNothing = (inside: Inside): boolean => {
+  if (!isBox(inside)) return isBlank(inside);
+  return inside.node.tag !== "br" && !isDrawn(inside) && inside.children.every(isNothing);
+};
+
+/** Words as the lines they stand in: each block is one of its own. */
 export const linesOf = (insides: readonly Inside[]): Inside[][] => {
   let line: Inside[] = [];
   const lines = [line];
@@ -20,5 +26,5 @@ export const linesOf = (insides: readonly Inside[]): Inside[][] => {
       lines.push([inside], line);
     }
   }
-  return lines.filter((one) => !one.every(isBlank));
+  return lines.filter((one) => !one.every(isNothing));
 };

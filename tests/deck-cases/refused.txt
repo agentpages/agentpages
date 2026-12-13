@@ -720,3 +720,28 @@ line 1, column 16, <hr>: border-top: 1px solid #9a9a9a makes a box of words in a
 line 1, column 16, <hr>: border-right: 1px solid #eeeeee makes a box of words in a line. Words take a colour, a font, a size, a weight, a spacing and a background. For a box, use a <div>, and put it and the words beside it in a group with display: flex and a gap
 line 1, column 16, <hr>: border-bottom: 1px solid #eeeeee makes a box of words in a line. Words take a colour, a font, a size, a weight, a spacing and a background. For a box, use a <div>, and put it and the words beside it in a group with display: flex and a gap
 line 1, column 16, <hr>: border-left: 1px solid #9a9a9a makes a box of words in a line. Words take a colour, a font, a size, a weight, a spacing and a background. For a box, use a <div>, and put it and the words beside it in a group with display: flex and a gap
+---
+<section><p style=color:nope>a</p><p style  =\n "color:nope">b</p><p style='color:nope'>c</p></section>
+line 1, column 19, <p>: color is "nope", and takes a hex colour in lowercase such as #1a7fc2, or #1a7fc280 when it is half clear, transparent, or a colour of the theme such as var(--accent)
+line 2, column 3, <p>: color is "nope", and takes a hex colour in lowercase such as #1a7fc2, or #1a7fc280 when it is half clear, transparent, or a colour of the theme such as var(--accent)
+line 2, column 30, <p>: color is "nope", and takes a hex colour in lowercase such as #1a7fc2, or #1a7fc280 when it is half clear, transparent, or a colour of the theme such as var(--accent)
+---
+<style>p::before{content:none of}</style><section><p>a</p></section>
+line 1, column 18, p::before: content is none of, and takes words in quotes, such as "→"
+---
+<style>p::before{content:not none}</style><section><p>a</p></section>
+line 1, column 18, p::before: content is not none, and takes words in quotes, such as "→"
+---
+<section><div><span style="padding:4px"><div>b</div></span></div></section>
+line 1, column 28, <span>: padding: 4px does nothing for the box in this <span>, which stands in a line. Write display: block on it
+---
+<section><div><span style="margin:9px;width:100px"><div>b</div></span></div></section>
+line 1, column 28, <span>: margin: 9px does nothing for the box in this <span>, which stands in a line. Write display: block on it
+line 1, column 39, <span>: width: 100px does nothing for the box in this <span>, which stands in a line. Write display: block on it
+---
+<section><div><span style="border:1px solid red;box-shadow:0 0 4px red"><div>b</div></span></div></section>
+line 1, column 28, <span>: border: 1px solid red does nothing for the box in this <span>, which stands in a line. Write display: block on it
+line 1, column 49, <span>: box-shadow: 0 0 4px red does nothing for the box in this <span>, which stands in a line. Write display: block on it
+---
+<section><mark>a<div>b</div></mark></section>
+line 1, column 10, <mark>: background: #ffff00 does nothing for the box in this <mark>, which stands in a line. Write display: block on it

@@ -1,7 +1,7 @@
 import { Parser } from "htmlparser2";
 import { TooMuch } from "../faults/too-much.js";
 import { Lines } from "./lines.js";
-import { type Attribute, classesIn, isTag, type TagNode, type TextNode } from "./nodes.js";
+import { type Attribute, classesIn, isTag, type TagNode } from "./nodes.js";
 
 const MOST_LETTERS = 200_000;
 const MOST_TAGS = 2_000;
@@ -19,25 +19,18 @@ const pageNode = (tag: "html" | "body", parent?: TagNode): TagNode => ({
   place: { line: 1, column: 1 },
 });
 
-/** The page around the slides. */
-const bodyNode = (): TagNode => {
-  const page = pageNode("html");
-  const body = pageNode("body", page);
-  page.children.push(body);
-  return body;
-};
-
 const PAGE_TAGS = new Set(["html", "head", "body"]);
 
 /** Where a value starts, from where its attribute does. */
 const valueOffset = (html: string, from: number): number => {
-  const before = /^[^\s=>]*\s*=\s*["']?/u.exec(html.slice(from, from + 200))?.[0];
-  return from + (before ?? "").length;
+  const written = html.slice(from, from + 200);
+  return from + written.length - written.replace(/[^\s=>]*\s*=\s*["']?/u, "").length;
 };
 
 /** Takes what the parser finds, as a tree. */
 class Tree {
-  readonly body: TagNode = bodyNode();
+  readonly #page: TagNode = pageNode("html");
+  readonly body: TagNode = pageNode("body", this.#page);
   readonly #html: string;
   readonly #lines: Lines;
   #open: TagNode = this.body;
@@ -49,6 +42,7 @@ class Tree {
   constructor(html: string) {
     this.#html = html;
     this.#lines = new Lines(html);
+    this.#page.children.push(this.body);
   }
 
   attribute({ name, value }: { name: string; value: string }, at: number): void {
@@ -63,8 +57,9 @@ class Tree {
   }
 
   open(tag: string, at: number): void {
-    if (PAGE_TAGS.has(tag)) this.#openPage(tag);
-    else this.#openTag(tag, at);
+    if (tag === "html") this.#say(this.#page);
+    else if (tag === "body") this.#say(this.body);
+    else if (tag !== "head") this.#openTag(tag, at);
     if (this.#isEmpty(tag)) this.#shut();
   }
 
@@ -79,9 +74,7 @@ class Tree {
   }
 
   /** Those of a whole page are there already: they only bring what they say of it. */
-  #openPage(tag: string): void {
-    const node = tag === "html" ? this.body.parent : this.body;
-    if (node === undefined || tag === "head") return;
+  #say(node: TagNode): void {
     node.attributes = this.#attributes;
     node.classes = classesIn(this.#attributes.get("class")?.value);
   }
@@ -98,17 +91,10 @@ class Tree {
     parent.children.push(this.#open);
   }
 
-  /** Says of what was just opened that nobody wrote it. */
-  imply(): void {
-    this.#open.isImplied = true;
-  }
-
   text(written: string, at: number): void {
     const isFirst = this.#open.tag === "pre" && this.#open.children.length === 0;
     const text = isFirst ? written.replace(/^\r?\n/u, "") : written;
-    const last = this.#open.children.at(-1);
-    if (last !== undefined && !isTag(last)) last.text += text;
-    else this.#open.children.push({ text, place: this.#lines.at(at) } satisfies TextNode);
+    this.#open.children.push({ text, place: this.#lines.at(at) });
   }
 
   close(tag: string): void {
@@ -131,9 +117,8 @@ export const treeOf = (html: string): TagNode => {
       onattribute: (name, value) => {
         tree.attribute({ name, value }, parser.startIndex);
       },
-      onopentag: (...[tag, , isImplied]) => {
+      onopentag: (tag) => {
         tree.open(tag, parser.startIndex);
-        if (isImplied && tag === "p") tree.imply();
       },
       ontext: (text) => {
         tree.text(text, parser.startIndex);

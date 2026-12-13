@@ -1,10 +1,13 @@
+import type { StyleName } from "../../properties/styles.js";
 import { textOfAll } from "../css/nodes.js";
+import { DECORATION } from "../decoration.js";
 import { cut } from "../faults/faults.js";
+import { isInherited } from "../look/base.js";
 import type { Environment, Look, Stray } from "../look/look.js";
 import { classesIn, isTag, type SourceNode, type TagNode, type TextNode } from "../source/nodes.js";
-import { valueOf } from "./draft.js";
+import { isPinned, valueOf } from "./draft.js";
 import { centred } from "./grid.js";
-import { type Making, refuse, shownLook } from "./making.js";
+import { type Making, refuse, refuseLook, shownLook } from "./making.js";
 
 /** An element with its look, and what is in it. */
 export interface Box {
@@ -67,14 +70,28 @@ export const isShown = (inside: Inside, around: Environment): boolean => {
   return inside.node.tag === "br" || inside.children.some((child) => isShown(child, inside.look.environment));
 };
 
-const isLaidOut = (display: string): boolean => /(?:flex|grid)$/u.test(display);
-
 /** Whether what is in an element is laid out as flex or grid has it. */
-export const isFlex = (box: Box): boolean => isLaidOut(box.display) || box.node.tag === "shape";
+export const isFlex = ({ display }: Pick<Box, "display">): boolean => /flex|grid/u.test(display);
 
-/** A tag that only holds words makes a block of itself when it holds one. */
-const displayWith = (children: readonly Inside[], { look: { display }, node }: Pick<Box, "look" | "node">): string =>
-  display === "inline" && !DRAWN_TAGS.has(node.tag) && children.some((child) => isBox(child) && !isWords(child) && !isDrawn(child)) ? "block" : display;
+/** A shape lays out what it holds, unless its CSS says more. A tag that only holds words makes a block of itself when it holds one. */
+const displayWith = (children: readonly Inside[], { look, node }: Pick<Box, "look" | "node">): string => {
+  if (node.tag === "shape") return valueOf(look, "display") ?? look.display;
+  return look.display === "inline" && children.some((child) => !isWords(child) && !isDrawn(child)) ? "block" : look.display;
+};
+
+/** What an element that stands in a line does to a box in it as a block would. */
+const REACHING: ReadonlySet<StyleName> = new Set([...DECORATION, "opacity", "filter", "mix-blend-mode", "position", "left", "top", "right", "bottom", "z-index"] as const);
+
+/** Refuses the look of an element that stands in a line and holds a box: a browser gives it to no box. */
+const reportSplit = (making: Making, box: Box): void => {
+  if (box.look.display !== "inline" || box.display !== "block" || isPinned(box.look)) return;
+  refuseLook(making, {
+    box,
+    code: "words_box",
+    isKept: (name) => isInherited(name) || REACHING.has(name),
+    reasonOf: ({ name, text }) => `${name}: ${cut(text)} does nothing for the box in this <${box.node.tag}>, which stands in a line. Write display: block on it`,
+  });
+};
 
 /** Gives every element of a slide its look. */
 export class Boxes {
@@ -94,10 +111,10 @@ export class Boxes {
     if (look === undefined) return undefined;
     const inner = this.#inside(node, look);
     const display = displayWith(inner, { look, node });
-    const isInFlex = isLaidOut(display) || node.tag === "shape";
-    const shown = inner.filter((child) => isInFlex || !isBox(child) || child.node.isImplied !== true);
-    const isOne = shown.filter((child) => !isBlank(child)).length <= 1;
-    return centred({ node, look, display, children: shown.map((child) => blockified(child, isInFlex)) }, isOne);
+    const isInFlex = isFlex({ display });
+    if (!isInFlex) for (const child of inner.filter(isBox)) reportSplit(this.#making, child);
+    const isOne = inner.filter((child) => !isBlank(child)).length <= 1;
+    return centred({ node, look, display, children: inner.map((child) => blockified(child, isInFlex)) }, isOne);
   }
 
   #inside(node: TagNode, look: Look): Inside[] {
@@ -118,8 +135,9 @@ export class Boxes {
     const content = look.strays.get("content");
     if (content === undefined || look.display === "none" || /^(?:none|normal)$/iu.test(textOfAll(content.parts))) return [];
     const text = this.#contentText(content);
-    const made: TagNode = { tag: "span", attributes: new Map(), classes: classesIn(), children: [], parent: node, position: 0, place: content.declaration.place };
-    return [{ node: made, look, display: look.display, children: text === "" ? [] : [{ text, place: made.place }] }];
+    const { place } = content.declaration;
+    const children = [{ text, place }];
+    return [{ node: { tag: "span", attributes: new Map(), classes: classesIn(), children, parent: node, position: 0, place }, look, display: look.display, children }];
   }
 
   #contentText({ parts, declaration: { place, element, text } }: Stray): string {
@@ -130,4 +148,4 @@ export class Boxes {
 }
 
 const blockified = (child: Inside, isInFlex: boolean): Inside =>
-  isBox(child) && child.display === "inline" && child.node.tag !== "br" && (isInFlex || valueOf(child.look, "position") === "absolute") ? { ...child, display: "block" } : child;
+  isBox(child) && child.display === "inline" && child.node.tag !== "br" && (isInFlex || isPinned(child.look)) ? { ...child, display: "block" } : child;
