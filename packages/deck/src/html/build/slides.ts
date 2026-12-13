@@ -17,7 +17,7 @@ const OF_PAGE = [
   "align-self", "flex-grow", "flex-shrink", "flex-basis", "grid-column",
 ] as const;
 
-const PAGE_STRAYS = ["overflow", "overflow-x", "overflow-y", "max-height", "min-width", "aspect-ratio", "page-break-inside"];
+const PAGE_STRAYS = ["overflow", "overflow-x", "overflow-y", "max-height", "min-width", "aspect-ratio"];
 
 /** Tags of a page that show nothing. */
 const UNSEEN = new Set(["style", "meta"]);

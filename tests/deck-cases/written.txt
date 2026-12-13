@@ -3049,3 +3049,73 @@ NOTICE Line 1: <section> has display: none and is left out.
 <section style="color:#ff0000; font-size:20px">
   <p style="width:40px">a</p>
 </section>
+---
+<section><div style="width:9px;height:9px;background:transparent"></div></section>
+<section>
+  <div style="width:9px; height:9px; background:transparent"></div>
+</section>
+---
+<section><div><p>x</p><b style="z-index:2">a</b></div></section>
+<section>
+  <div>
+    <p>x</p>
+    <div style="font-weight:700">a</div>
+  </div>
+</section>
+---
+<body style="background:blue;align-items:center"><section><p>a</p></section></body>
+<section style="background:#0000ff">
+  <p>a</p>
+</section>
+---
+<section style="page-break-inside:avoid"><p>a</p></section>
+<section>
+  <p>a</p>
+</section>
+---
+<section><ul><li style="white-space:pre-wrap">a\nb</li></ul></section>
+<section>
+  <ul><li style="white-space:pre-wrap">a
+b</li></ul>
+</section>
+---
+<section><p>a <span style="white-space:pre-wrap">b\nc</span> <span style="white-space:nowrap">d<br>e</span></p></section>
+<section>
+  <p>a <span style="white-space:pre-wrap">b
+c</span> <span style="white-space:nowrap">d<br>e</span></p>
+</section>
+---
+<section><p><b><span style="margin-left:4px">a</span><span style="margin-left:4px">b</span></b></p></section>
+<section>
+  <p><b><span style="margin-left:4px">a</span><span style="margin-left:4px">b</span></b></p>
+</section>
+---
+<section><p>x<b style="margin-right:4px">a</b><i style="margin-left:4px">b</i></p></section>
+<section>
+  <p>x<b style="margin-right:4px">a</b><i style="margin-left:4px">b</i></p>
+</section>
+---
+<section><p><b><sub>i</sub></b> <sub><b>j</b>k</sub></p></section>
+<section>
+  <p><b><sub>i</sub></b> <b><sub>j</sub></b><sub>k</sub></p>
+</section>
+---
+<section><p><b><span style="text-decoration:underline;color:red">a</span><span style="text-decoration:underline;color:blue">b</span></b></p></section>
+<section>
+  <p><b><span style="color:#ff0000; text-decoration:underline">a</span><span style="color:#0000ff; text-decoration:underline">b</span></b></p>
+</section>
+---
+<section><p><a href="https://a.example"><span style="color:red">a</span>b</a></p></section>
+<section>
+  <p><a href="https://a.example"><span style="color:#ff0000">a</span>b</a></p>
+</section>
+---
+<section><p><a href="https://a.example" style="text-decoration:none"><span style="color:red">a</span>b</a></p></section>
+<section>
+  <p><a href="https://a.example" style="text-decoration:none"><span style="color:#ff0000">a</span>b</a></p>
+</section>
+---
+<section><p><a href="https://a.example" style="text-decoration-color:red"><b>a</b>b<i style="color:lime">c</i></a></p></section>
+<section>
+  <p><a href="https://a.example" style="text-decoration-color:#ff0000"><b>a</b>b<i style="color:#00ff00">c</i></a></p>
+</section>

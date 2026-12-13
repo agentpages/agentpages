@@ -100,7 +100,7 @@ export class Shared {
   }
 
   #added(wanted: string, style: Style): string {
-    const name = freeName(wanted, (one) => this.#held.named(one) !== undefined);
+    const name = freeName(wanted, (one) => this.#held.hasNamed(one));
     this.#noticeHeld(wanted, `The one of this HTML is .${name}.`);
     const added = { id: this.#sharing.newId(), name, style };
     this.styles.push(added);

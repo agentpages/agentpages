@@ -14,7 +14,7 @@ const fourText = (values: readonly string[]): string => {
 };
 
 /** How an element grows, shrinks and starts: a number alone says that it starts at nothing, where 0 needs its unit. */
-const flexText = (values: readonly string[]): string => values.join(" ").replace(/ 1 0%$/u, "").replace(/ 0$/u, " 0px");
+const flexText = (values: readonly string[]): string => values.join(" ").replace(/ 1 0%/u, "").replace(/ 0$/u, " 0px");
 
 interface Shorthand {
   name: string;

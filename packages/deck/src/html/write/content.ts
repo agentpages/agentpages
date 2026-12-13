@@ -2,9 +2,9 @@ import type { Style } from "../../properties/styles.js";
 import type { ListItem, TableCell, SlideWords } from "../content.js";
 import { type ItemBranch, itemTree } from "../item-tree.js";
 import { element, styleText } from "./tags.js";
-import { wordsHtml } from "./words.js";
+import { isPreLook, wordsHtml } from "./words.js";
 
-const isPreIn = (look: Style | undefined, isPre: boolean): boolean => look?.["white-space"]?.startsWith("pre") ?? isPre;
+const isPreIn = (look: Style | undefined, isPre: boolean): boolean => (look?.["white-space"] === undefined ? isPre : isPreLook(look));
 
 const itemHtml = ({ item, lists }: ItemBranch, isPre: boolean): string => {
   const words = wordsHtml(item.words, { isPre: isPreIn(item.look, isPre) });
