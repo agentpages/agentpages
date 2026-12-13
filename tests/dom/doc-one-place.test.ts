@@ -1,13 +1,13 @@
+import { insertBlocks, runsIn, schema } from "@agentpages/prose";
 import { TextSelection } from "prosemirror-state";
 import { expect, test } from "vitest";
-import type * as Y from "yjs";
+import * as Y from "yjs";
 import { asAgent, sameYjs, seeded, together, type Typist } from "../support/doc-company.ts";
-import { editing, others, page, press } from "../support/doc-editor.ts";
+import { editing, others, page, press, spansOf, type } from "../support/doc-editor.ts";
 import { addAsAgent, changeWay, goingOn, NOTHING, playOf, turnOf, wrongIn } from "../support/doc-play.ts";
 import { docEdit } from "../support/documents.ts";
 import type { LiveDoc } from "../support/live-doc.ts";
 import { inTurn } from "../support/store.ts";
-import { write } from "../support/written.ts";
 
 type Company = LiveDoc<Typist["opened"]>;
 
@@ -24,21 +24,39 @@ const company = async (seed: number, markdown: string): Promise<Company> => {
   return doc;
 };
 
+const typistAt = (people: readonly Typist[], at: number): Typist => {
+  const person = people[at];
+  if (person === undefined) throw new Error(`No person ${at}.`);
+  return person;
+};
+
 const placeAt = ({ opened: { view } }: Typist, pos: number): void => {
   view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, pos)));
 };
 
 const linesOf = ({ opened: { view } }: Typist): string => view.state.doc.children.map((block) => block.textContent).join("\n");
 
+const linesOfCount = (people: readonly Typist[], count: number): [string, ...string[]] => {
+  const [one, ...rest] = people.map(linesOf);
+  if (people.length !== count || one === undefined) throw new Error(`Expected ${count} people, got ${people.length}.`);
+  return [one, ...rest];
+};
+
+const pairOf = (people: readonly Typist[]): [string, string] => {
+  const [one, other] = linesOfCount(people, 2);
+  if (other === undefined) throw new Error("Expected two people.");
+  return [one, other];
+};
+
 /** Two people type their words letter by letter in turns, each from where their caret is. */
-const typedInTurns = async (doc: Company, between: number): Promise<string[]> => {
+const typedInTurns = async (doc: Company, between: number): Promise<[string, string]> => {
   await inTurn(TURNS, async ({ person, letter }) => {
-    const view = doc.people[person]?.opened.view;
-    view?.dispatch(view.state.tr.insertText(letter));
+    const { view } = typistAt(doc.people, person).opened;
+    view.dispatch(view.state.tr.insertText(letter));
     await doc.pass(between);
   });
   await doc.rest();
-  return doc.people.map(linesOf);
+  return pairOf(doc.people);
 };
 
 /** Some words that hold what two people said whole, whoever is first. */
@@ -78,7 +96,7 @@ test.each(SEEDS)("[PROSE-61] what two people type in turns in an empty block sta
 test.each(SEEDS)("[PROSE-61] what two people type in turns after both pressed Enter at one place stays whole (seed %i)", async (seed) => {
   const doc = await company(seed, "one");
   doc.people.forEach(enter);
-  const [one = "", other] = await typedInTurns(doc, 300);
+  const [one, other] = await typedInTurns(doc, 300);
 
   expect(other).toBe(one);
   expect(SAID.filter((said) => !one.includes(said))).toStrictEqual([]);
@@ -103,13 +121,63 @@ test.each(KEPT)("[PROSE-61] a caret stays behind its letter when others write %s
   expect(page(editor)).toStrictEqual(lines);
 });
 
+const paragraph = (id: string, text: string) => schema.node("textblock", { id, kind: "paragraph" }, schema.text(text));
+
 test("[PROSE-61] a caret at the start of a block stays there when others write there, or add a block before it", () => {
   const editor = editing(["one", "|two"]);
   others(editor, (body) => { body.insert(4, "t"); });
   const written = page(editor);
-  others(editor, (body) => { write(body, ["last"]); });
+  others(editor, (body) => { insertBlocks(body, [0, [paragraph("b0", "first")]]); });
+  const prepended = page(editor);
+  others(editor, (body) => {
+    body.insert(10, "x");
+    insertBlocks(body, [0, [paragraph("b9", "zero")]]);
+  });
 
-  expect([written, page(editor)]).toStrictEqual([["one", "|ttwo"], ["one", "|ttwo", "last"]]);
+  expect([written, prepended, page(editor)]).toStrictEqual([
+    ["one", "|ttwo"],
+    ["first", "one", "|ttwo"],
+    ["zero", "first", "one", "|xttwo"],
+  ]);
+});
+
+test("[PROSE-19] [PROSE-61] a caret behind an emoji stays outside it when another editor extends it", async () => {
+  const doc = await company(1, "👍");
+  const [first, second] = [typistAt(doc.people, 0), typistAt(doc.people, 1)];
+  placeAt(first, 3);
+  placeAt(second, 3);
+  second.opened.view.dispatch(second.opened.view.state.tr.insertText("🏾"));
+  await doc.rest();
+  first.opened.view.dispatch(first.opened.view.state.tr.insertText("X"));
+  await doc.rest();
+
+  expect(pairOf(doc.people)).toStrictEqual(["👍🏾X", "👍🏾X"]);
+});
+
+const firstMarker = (body: Y.Text): Y.Map<unknown> => {
+  const marker = runsIn(body)[0]?.marker;
+  if (marker === null || marker === undefined) throw new TypeError("No marker.");
+  return marker;
+};
+
+test("[PROSE-61] pending formatting stays set across a marker-only or text update from others", async () => {
+  const editor = editing(["one", "a|b"]);
+  press(editor, "Ctrl-b");
+  others(editor, (body) => { firstMarker(body).set("kind", "quote"); });
+  others(editor, (body) => { body.insert(5, "y"); });
+  await type(editor, "x");
+
+  expect(page(editor)).toStrictEqual(["> one", "ax|yb"]);
+  expect(spansOf(editor, 1)).toStrictEqual([["a"], ["x", "bold"], ["yb"]]);
+});
+
+test("[PROSE-61] a caret stays behind its letter after the text passes through unreadable content", () => {
+  const editor = editing(["a|b"]);
+  others(editor, (body) => { body.insertEmbed(0, new Y.Array()); });
+  others(editor, (body) => { body.insert(2, "X"); });
+  others(editor, (body) => { body.delete(0, 1); });
+
+  expect(page(editor)).toStrictEqual(["a|Xb"]);
 });
 
 test("[PROSE-61] words that a person brings back with undo come before the caret", () => {
@@ -127,7 +195,7 @@ test.each(PLAYS)("[PROSE-61] what three people go on typing at one place stays w
   const said = new Map<Typist, string>();
   const goOn = goingOn(said);
   const play = await playOf(seed, { viewers: [0, 1, 2], turns: 80, turn: turnOf({ agent: [addAsAgent], people: [goOn, goOn, goOn, goOn, changeWay], often: 0.1 }) });
-  const [one = "", ...rest] = play.doc.people.map(linesOf);
+  const [one, ...rest] = linesOfCount(play.doc.people, 3);
 
   expect(rest).toStrictEqual([one, one]);
   expect([...said.values()].filter((words) => !one.includes(words))).toStrictEqual([]);

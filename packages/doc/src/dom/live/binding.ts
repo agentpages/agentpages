@@ -5,7 +5,7 @@ import { ReplaceStep } from "prosemirror-transform";
 import type { EditorView } from "prosemirror-view";
 import * as Y from "yjs";
 import { schema } from "../schema/schema.js";
-import { caretKept, type Events } from "./caret-kept.js";
+import { advanced, type Anchor, anchorOf, caretKept, type Events } from "./caret-kept.js";
 
 /**
  * The origin of what the editor writes into the text, and the key of what the binding knows: whether the text holds
@@ -96,16 +96,18 @@ const allBlocks = (text: Y.Text, doc: Node): [number, number, Node[]] => [0, doc
  * Shows in the editor what others changed in the text: the blocks it touched, and of them only what differs. What it
  * cannot read stops it until the whole text can be read again.
  */
-const shownChange = (view: EditorView, [text, events]: [Y.Text, Events]): void => {
+const shownChange = (view: EditorView, [text, events, held]: [Y.Text, Events, Anchor | null]): Anchor | null => {
   const { doc } = view.state;
   const isStopped = isForeign(view.state);
+  const anchor = advanced(isStopped ? held : anchorOf(view.state), events);
   const touched = readOr(() => (isStopped ? allBlocks(text, doc) : touchedBlocks(text, [events, doc])));
   if (touched instanceof Unreadable) {
     view.dispatch(view.state.tr.setMeta(BINDING, true));
-    return;
+    return anchor;
   }
   const edit = replaced(view.state, touched);
-  view.dispatch((isStopped ? edit : caretKept(edit, [view.state, events])).setMeta(BINDING, false));
+  view.dispatch(caretKept(edit, [view.state, anchor, events]).setMeta(BINDING, false));
+  return null;
 };
 
 /** Whether a transaction is of the person, and not one that shows what others changed. */
@@ -143,8 +145,9 @@ export const binding = (bound: Bound, foreign: boolean): Plugin<boolean> =>
       return null;
     },
     view: (view) => {
+      let held: Anchor | null = null;
       const observe = (events: Y.YEvent<Y.AbstractType<unknown>>[], transaction: Y.Transaction): void => {
-        if (transaction.origin !== BINDING) shownChange(view, [bound.text, events]);
+        if (transaction.origin !== BINDING) held = shownChange(view, [bound.text, events, held]);
       };
       bound.text.observeDeep(observe);
       return {};
