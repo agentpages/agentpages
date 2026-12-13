@@ -1,7 +1,7 @@
 import type { Attrs, Mark, Node, NodeType } from "prosemirror-model";
 import * as Y from "yjs";
 import { KIND } from "./names.js";
-import { type AtomName, type BlockName, type DocSchema, type MarkName, schema, type SpanName, type TablePart } from "./schema.js";
+import { ATOM_NAMES, type AtomName, type BlockName, type DocSchema, type MarkName, schema, type SpanName, type TablePart } from "./schema.js";
 import { isSpanName, type Spanned, stretchesIn } from "./spans.js";
 import { unreadable, valid } from "./unreadable.js";
 
@@ -17,7 +17,7 @@ export const LOOSE = "";
 /** Some of a text: letters or an atom, with their attributes as Yjs gives them, and their spans, or a marker. */
 interface Op {
   insert: unknown;
-  attributes?: Record<string, unknown>;
+  attributes?: Record<string, unknown> | undefined;
   spans?: Spanned;
 }
 
@@ -40,7 +40,7 @@ export type MarkerName = BlockName | TablePart;
 
 const isMarkerName = (name: unknown): name is MarkerName => typeof name === "string" && name !== "doc" && schema.nodes[name]?.isBlock === true;
 
-const isAtomName = (name: unknown): name is AtomName => typeof name === "string" && schema.nodes[name]?.isInline === true && name !== "text";
+const isAtomName = (name: unknown): name is AtomName => ATOM_NAMES.some((known) => known === name);
 
 const isRecord = (value: unknown): value is Attrs => typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -66,14 +66,8 @@ const typeNameOf = (marker: Y.Map<unknown>): MarkerName => {
 
 const typeOf = (marker: Y.Map<unknown>): NodeType => schema.nodes[typeNameOf(marker)];
 
-const markerIn = (insert: unknown): Y.Map<unknown> | null => {
-  if (insert instanceof Y.Map) return insert;
-  if (typeof insert === "string" || isRecord(insert)) return null;
-  throw unreadable("list in a text");
-};
-
 /** Whether something is the marker of a block of text. */
-export const isTextMarker = (type: unknown): boolean => type instanceof Y.Map && isMarkerName(type.get(TYPE)) && typeOf(type).isTextblock;
+export const isTextMarker = (type: unknown): boolean => type instanceof Y.Map && typeOf(type).isTextblock;
 
 /** How many places some letters and atoms take. */
 export const lengthOf = (ops: readonly Op[]): number => ops.reduce((sum, op) => sum + sizeOfOp(op), 0);
@@ -88,7 +82,7 @@ const endedBy = (marker: Y.Map<unknown>, [ops, start]: [Op[], number]): Run[] =>
 /** The part of letters or an atom that begins at a place, up to another, with some spans. */
 const partOf = ({ insert, attributes }: Op, { from, to, spans }: { from: number; to: number; spans: Spanned }): Op => ({
   insert: typeof insert === "string" ? insert.slice(from, to) : insert,
-  ...(attributes === undefined ? {} : { attributes }),
+  attributes,
   spans,
 });
 
@@ -120,13 +114,11 @@ export const runsIn = (text: Y.Text): Run[] => {
   const runs: Run[][] = [];
   let [ops, start, at]: [Op[], number, number] = [[], 0, 0];
   for (const op of opsIn(text)) {
-    const marker = markerIn(op.insert);
     at += sizeOfOp(op);
-    if (marker === null) ops.push(op);
-    else {
-      runs.push(endedBy(marker, [ops, start]));
+    if (op.insert instanceof Y.Map) {
+      runs.push(endedBy(op.insert, [ops, start]));
       [ops, start] = [[], at];
-    }
+    } else ops.push(op);
   }
   return [...runs.flat(), ...(ops.length === 0 ? [] : [{ marker: null, ops, start }])];
 };
@@ -139,7 +131,8 @@ const attrsOf = (entries: Iterable<[string, unknown]>, type: NodeType): Attrs =>
   return attrs;
 };
 
-const atomIn = ({ [KIND]: kind, ...fields }: Attrs, { into, marks }: { into: DocSchema; marks: readonly Mark[] }): Node => {
+const atomIn = (embed: unknown, { into, marks }: { into: DocSchema; marks: readonly Mark[] }): Node => {
+  const { [KIND]: kind, ...fields } = isRecord(embed) ? embed : {};
   if (!isAtomName(kind)) throw unreadable(`atom ${String(kind)}`);
   const type = into.nodes[kind];
   return type.create(attrsOf(Object.entries(fields), type), null, marks);
@@ -147,7 +140,6 @@ const atomIn = ({ [KIND]: kind, ...fields }: Attrs, { into, marks }: { into: Doc
 
 /** Reads an atom that an update brings. */
 export const checkAtom = (embed: unknown): void => {
-  if (!isRecord(embed)) throw unreadable(`atom ${String(embed)}`);
   atomIn(embed, { into: schema, marks: [] }).check();
 };
 
@@ -156,7 +148,7 @@ const wordsIn =
   (into: DocSchema) =>
   ({ insert, attributes, spans = [] }: Op): Node => {
     const marks = spans.reduce<readonly Mark[]>((all, { kind, fields }) => into.mark(kind, fields).addToSet(all), marksIn(attributes, into));
-    return isRecord(insert) ? atomIn(insert, { into, marks }) : into.text(String(insert), marks);
+    return typeof insert === "string" ? into.text(insert, marks) : atomIn(insert, { into, marks });
   };
 
 /** What a run is of: letters without a marker are a block of text. */
@@ -209,9 +201,10 @@ export const embedOf = ({ type, attrs }: Node): Attrs => ({ [KIND]: type.name, .
 /** The marker at a place of the text. */
 export const markerAt = (text: Y.Text, at: number): Y.Map<unknown> => {
   const { item } = Y.createRelativePositionFromTypeIndex(text, at);
-  const found = item === null || text.doc === null ? null : Y.getItem(text.doc.store, item);
-  if (found instanceof Y.Item && found.content instanceof Y.ContentType && found.content.type instanceof Y.Map) return found.content.type;
-  throw new RangeError(`The text has no marker at ${at}.`);
+  const held: unknown[] = item === null || text.doc === null ? [] : Y.getItem(text.doc.store, item).content.getContent();
+  const marker = held.find((one) => one instanceof Y.Map);
+  if (marker === undefined) throw new RangeError(`The text has no marker at ${at}.`);
+  return marker;
 };
 
 /** Writes the attributes of a block that changed into its marker, or those of a document into its look. */

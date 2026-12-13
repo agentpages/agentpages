@@ -21,7 +21,7 @@ interface Span {
 
 /** Whether letters that come after so many others are written again for those that come after the same. */
 const goesOn = (last: Y.ID | undefined, [length, next]: [number, Y.ID | undefined]): boolean =>
-  last === undefined ? next === undefined : next?.client === last.client && next.clock === last.clock + length;
+  next?.client === last?.client && next?.clock === (last && last.clock + length);
 
 const isNext = (last: Span | undefined, { at, letters, marks, again }: Span): last is Span & { letters: string } =>
   typeof last?.letters === "string" && typeof letters === "string" && last.at + last.letters.length === at && last.letters.length < MOST && Mark.sameSet(last.marks, marks) && goesOn(last.again, [last.letters.length, again]);
@@ -62,7 +62,8 @@ const blocksIn = (tokens: readonly Token[]): Token[][] => {
   return blocks;
 };
 
-const bytesOfSpan = ({ letters, marks }: Span): number => BARE + bytesOf([typeof letters === "string" ? letters : embedOf(letters), attributesOf(marks)]);
+/** At most what some letters take, for an atom takes no more than it does as JSON. */
+const bytesOfSpan = ({ letters, marks }: Span): number => BARE + bytesOf([letters, attributesOf(marks)]);
 
 const bytesOfMarker = (node: Node): number => BARE + bytesOf(entriesOf(node));
 
@@ -80,9 +81,13 @@ const spanInserted = (text: Y.Text, span: Span): TextWrite => {
   return saying(text, [{ bytes: bytesOfSpan(span), act }, span.again, widthOf(letters)]);
 };
 
+const spanOf = ([at, token]: [number, Token]): Span[] => ("letter" in token ? [{ at, letters: token.letter, marks: token.marks, again: token.again }] : []);
+
+const marksOf = (token: Token): readonly Mark[] => ("letter" in token ? token.marks : []);
+
 /** The letters and atoms of a block that begins at a place. */
 const spansIn = (tokens: readonly Token[], at: number): Span[] =>
-  joined(placed(tokens, [at, itself]).flatMap(([place, token]): Span[] => ("letter" in token ? [{ at: place, letters: token.letter, marks: token.marks, again: token.again }] : [])));
+  joined(placed(tokens, [at, itself]).flatMap(spanOf));
 
 const markersIn = (tokens: readonly Token[]): Node[] => tokens.flatMap((token) => ("node" in token ? [token.node] : []));
 
@@ -132,26 +137,28 @@ export const removed = (text: Y.Text, [at, tokens]: [number, readonly Token[]]):
     return unit.isWhole ? asWhole(taken(unit.tokens)) : blocksIn(unit.tokens).flatMap((block) => asBlock(partsIn(block).flatMap(taken)));
   });
 
-/** A place that stays, as it is and as it is to be. */
+/** A place that stays, as it is and as it is to be: both a letter, or both a marker. */
 type Pair = [was: Token, now: Token];
 
 /** Places that stay, with what each is now: the tokens from a place on. */
 const pairsOf = (now: readonly Token[], [was, from]: [readonly Token[], number]): Pair[] =>
   now.flatMap((token, at) => was.slice(from + at, from + at + 1).map((before): Pair => [before, token]));
 
+/** The marker of a place that stays, when its attributes are to be others: as it is, and as it is to be. */
+const changedIn = ([was, now]: Pair): [Node, Node][] =>
+  markersIn([was]).flatMap((before) => markersIn([now]).filter((after) => !after.hasMarkup(before.type, before.attrs)).map((after): [Node, Node] => [before, after]));
+
 /** Writes the marks of letters, and the attributes of blocks, that differ from what the text holds from a place on. */
 const restyled = (text: Y.Text, [start, pairs]: [number, readonly Pair[]]): TextWrite[] => {
   const places = placed(pairs, [start, ([, now]) => now]);
-  const spans = places.flatMap(([at, [was, now]]): Span[] => ("letter" in was && "letter" in now && !Mark.sameSet(was.marks, now.marks) ? [{ at, letters: now.letter, marks: now.marks }] : []));
+  const spans = places.filter(([, [was, now]]) => !Mark.sameSet(marksOf(was), marksOf(now))).flatMap(([at, [, now]]) => spanOf([at, now]));
   return [
     ...joined(spans).map(({ at, letters, marks }): TextWrite => {
       const attributes = attributesOf(marks);
       return { bytes: 2 * BARE + bytesOf(attributes), act: () => { text.format(at, widthOf(letters), attributes); } };
     }),
-    ...places.flatMap(([at, [was, now]]): TextWrite[] =>
-      "node" in was && "node" in now && !now.node.hasMarkup(was.node.type, was.node.attrs)
-        ? [{ bytes: BARE + bytesOf(entriesOf(now.node)), act: () => { setAttrs(markerAt(text, at), [was.node, now.node]); } }]
-        : [],
+    ...places.flatMap(([at, pair]) =>
+      changedIn(pair).map(([was, now]): TextWrite => ({ bytes: bytesOfMarker(now), act: () => { setAttrs(markerAt(text, at), [was, now]); } })),
     ),
   ];
 };

@@ -2,9 +2,9 @@ import { proseModel, TEXT } from "@agentpages/prose";
 import { Fragment } from "prosemirror-model";
 import { expect, test, vi } from "vitest";
 import * as Y from "yjs";
-import { idBytes, structUpdate, varString } from "./support/forged.ts";
 import { doneBy, editedIn, idAt, kept, type Kept, keyOf, markerOf, mergedInto, readText, startedByTwo, writtenAs, writtenFirst, MAX_UPDATE_BYTES } from "./support/prose-live.ts";
 import { stepsOf } from "./support/steps.ts";
+import { idBytes, structUpdate, varString } from "./support/forged.ts";
 
 const documentOf = (blocks: number): Kept => writtenAs(Array.from({ length: blocks }, (_, at) => `Paragraph ${String(at)} with **some** words.`).join("\n\n"));
 

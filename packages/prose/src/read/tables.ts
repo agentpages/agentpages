@@ -20,14 +20,16 @@ export const tableStart = (table: Node): string => {
 const isAll = (slots: readonly Slot[], color: unknown): boolean => slots.every(({ node }) => node.attrs.color === color);
 
 /** The cells of one colour: a row of them, or else a cell. */
-const colorsIn = (grid: Grid): Look[] =>
-  grid.rows.flatMap((_, row) => {
-    const line = grid.slots.filter((slot) => slot.row === row);
+const colorsIn = ({ slots }: Grid): Look[] => {
+  const lines = new Map<number, Slot[]>();
+  for (const slot of slots) lines.set(slot.row, [...(lines.get(slot.row) ?? []), slot]);
+  return [...lines].flatMap(([row, line]) => {
     const colored = line.filter(({ node }) => node.attrs.color !== null);
     const [first] = colored;
     if (first !== undefined && isAll(line, first.node.attrs.color)) return [{ of: `row ${String(row + 1)}`, value: `color=${String(first.node.attrs.color)}` }];
     return colored.map(({ node, col }) => ({ of: `row ${String(row + 1)} col ${String(col + 1)}`, value: `color=${String(node.attrs.color)}` }));
   });
+};
 
 const spansIn = ({ slots }: Grid): Look[] =>
   slots.flatMap(({ row, col, ...spans }) =>

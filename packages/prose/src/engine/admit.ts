@@ -31,7 +31,7 @@ const isSound = (yjs: Y.Doc, [{ id }, { by, copy, length, client, clock }]: [Y.I
 const isUnsound =
   (yjs: Y.Doc) =>
   (item: Y.Item): boolean =>
-    saidBy(yjs, item).some((again) => again === null || !isSound(yjs, [item, again]));
+    saidBy(yjs, item).some((said) => !said.some((again) => isSound(yjs, [item, again])));
 
 /** Whether an item is a span of letters that the document has never had. Spans are read first. */
 const isOfNone =

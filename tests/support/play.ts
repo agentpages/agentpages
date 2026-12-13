@@ -126,6 +126,19 @@ const sameFrom = (seed: number): void => {
   sameYjs(seed);
 };
 
+/** Who still has edits to save, and what they are told of it. */
+const savingIn = ({ people }: Play["doc"]): string[] =>
+  people.flatMap((person, at) => (/^(?:Saving|Offline, will save)/u.test(told(person.opened) ?? "") ? [`person ${String(at)} is told "${String(told(person.opened))}"`] : []));
+
+/** Lets everyone's edits reach the Store, however many saves they take, and then everyone else. */
+const settled = async (doc: Play["doc"], rests = 50): Promise<void> => {
+  await doc.rest();
+  const saving = savingIn(doc);
+  if (saving.length === 0) return doc.rest();
+  if (rests === 0) throw new Error(`The play does not end, for edits are never saved: ${saving.join(", ")}.`);
+  return settled(doc, rests - 1);
+};
+
 /** Plays all turns, and lets everything arrive. What nobody caught until the test ends is among what was reported. */
 export const played = async ({ seed, viewers, turns = 120, turn, alphabet = WITH_EMOJI, start, maxUpdateBytes }: Setting): Promise<Play> => {
   sameFrom(seed);
@@ -134,7 +147,7 @@ export const played = async ({ seed, viewers, turns = 120, turn, alphabet = WITH
   onTestFinished(notingUncaught(play.doc.reported));
   if (start !== undefined) await asAgent(play.doc, docEdit(4999, { op: "insert", at: { root: true }, side: "end", content: { markdown: start } }));
   await inTurn([...Array.from({ length: turns }).keys()], (at) => turn(play, at));
-  await play.doc.rest();
+  await settled(play.doc);
   await rejectionsSaid();
   return play;
 };

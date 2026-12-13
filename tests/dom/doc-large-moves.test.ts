@@ -269,4 +269,6 @@ test.each(LONG_CASES)("[LIVE-12] [PROSE-19] a move of $what, larger than one sav
   await company.doc.rest();
   expect(await placesIn()).toStrictEqual(having(after));
   expect(told(company.one.opened)).toBe("");
+  expect([company.one, company.two].map(({ opened: { view } }) => view.editable)).toStrictEqual([true, true]);
+  expect(company.doc.reported).toStrictEqual([]);
 });
