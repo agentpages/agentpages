@@ -1,6 +1,6 @@
 import type { DocGuard, DocTarget } from "@agentpages/protocol";
 import { Fragment, type Node } from "prosemirror-model";
-import { blockNamed } from "../../model/named.js";
+import { blockNamed } from "../../read/named.js";
 import { type Block, blocksOf, endOf, idOf, isTable } from "../../model/places.js";
 import { Refused } from "../../model/refusal.js";
 import { type Area, type Lines, slotsIn } from "../../model/tables/shape.js";
@@ -32,7 +32,7 @@ export const shapeOf = ({ rows, width }: Grid): string => `${String(rows.length)
 
 const tableNamed = (doc: Node, id: string): Block => {
   const block = blockNamed(blocksOf(doc), id);
-  if (!isTable(block.node)) throw new Refused("wrong_target", { message: `Block ${idOf(block.node)} is not a table.` });
+  if (!isTable(block.node)) throw new Refused("wrong_target", { message: `Block ${idOf(block.node)} is not a table. \`row\` and \`col\` are of one: send its id, or leave them out.` });
   return block;
 };
 
@@ -43,16 +43,16 @@ const areaNamed = ({ rows, width }: Grid, { row, col }: TableCells): Area => ({
   colspan: col === undefined ? width : 1,
 });
 
-const checked = (grid: Grid, { table, row = 1, col = 1 }: TableCells): void => {
+const checked = ({ grid, table }: Pick<Cells, "grid" | "table">, { row = 1, col = 1 }: TableCells): void => {
   const isThere = row >= 1 && row <= grid.rows.length && col >= 1 && col <= grid.width;
-  if (!isThere) throw new Refused("cell_none", { message: `Table ${table} has ${shapeOf(grid)}, counted from 1. There is no row ${String(row)} column ${String(col)}.` });
+  if (!isThere) throw new Refused("cell_none", { message: `Table ${idOf(table.node)} has ${shapeOf(grid)}, counted from 1. There is no row ${String(row)} column ${String(col)}.` });
 };
 
 /** The cells that a target names. */
 export const cellsNamed = (doc: Node, target: TableCells): Cells => {
   const table = tableNamed(doc, target.table);
   const grid = gridOf(table.node);
-  checked(grid, target);
+  checked({ grid, table }, target);
   const { row, col } = target;
   const area = areaNamed(grid, target);
   const slots = slotsIn(grid, area);

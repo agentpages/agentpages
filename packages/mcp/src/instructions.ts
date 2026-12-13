@@ -1,15 +1,25 @@
 import type { ToolName } from "@agentpages/protocol";
 
-const PAGES = "agentpages makes pages that people open in their browser.";
+const EVERY_CALL = `agentpages makes pages that people open in their browser.
 
-const DOCUMENTS = `${PAGES} Make a document of what people will read, discuss or change: a plan, a report, notes. Make a page of HTML only of what a document cannot hold, such as an app.
+For every call:
+- \`pageId\` and \`opId\` are UUIDs that you choose, written in lowercase. Choose a new \`opId\` for every new change.
+- If a call fails with \`retryable: true\` or gets no answer, repeat it with the same \`opId\` and the same input: it is applied once.
+- A refused call did nothing. Its message says what to change: correct the input and send it, with the same \`opId\`. After a call that succeeded or got no answer, never send its \`opId\` with other input.
+- A result with a \`nextCursor\` has a next page: send it back unchanged as \`cursor\`, with the same other input.`;
+
+const DOCUMENTS = `${EVERY_CALL}
+
+Make a document of what people will read, discuss or change: a plan, a report, notes. Make a page of HTML only of what a document cannot hold, such as an app.
 
 To make a document:
 1. \`pages_publish\` with \`baseVersion: 0\`, a \`title\` and \`content: { "kind": "type", "typeId": "doc" }\`.
 2. \`doc_edit\` with \`ops: [{ "op": "insert", "at": { "root": true }, "side": "end", "content": { "markdown": "…" } }]\`. Leave the title out of the text.
 3. Give the person the \`url\`.
 
-To change one, use \`doc_edit\` alone: quote words with \`find\`, or name blocks by the ids that \`doc_read\` and \`doc_edit\` return.`;
+To change one, use \`doc_edit\` alone: \`ops: [{ "op": "replace", "target": { "find": "old words" }, "content": { "text": "new words" } }]\`.
+
+\`types_guide\` of \`doc\` teaches more: \`editing\` before you change or move whole blocks or sections, \`tables\` before you change a table, \`styling\` before you set colours, alignment or fonts, or write a footnote or a toggle, \`comments\` before you answer people.`;
 
 /** What a server tells an agent before it calls any tool. */
-export const instructionsOf = (tools: readonly ToolName[]): string => (tools.includes("doc_edit") ? DOCUMENTS : PAGES);
+export const instructionsOf = (tools: readonly ToolName[]): string => (tools.includes("doc_edit") ? DOCUMENTS : EVERY_CALL);

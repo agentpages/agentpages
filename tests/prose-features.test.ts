@@ -32,7 +32,7 @@ test("[DOC-3] [DOC-4] [DOC-5] an agent underlines, highlights and colours words,
   const markdown = '<u>a</u> <mark color="green">b</mark> <font color="red">c</font>';
 
   expect(markdownOf(doc)).toBe(markdown);
-  expect(written(markdown).eq(after(doc, { op: "format", target: { root: true } }))).toBe(true);
+  expect(written(markdown).eq(doc)).toBe(true);
 });
 
 test("[DOC-7] a link to a heading keeps working after the heading is renamed", () => {

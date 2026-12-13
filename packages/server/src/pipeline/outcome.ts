@@ -9,6 +9,8 @@ export type Refusal = Named<{
   code?: string;
   /** What is there now. */
   current?: string;
+  /** The guide of the page's type that teaches that rule. */
+  topic?: string;
 }>;
 
 /** The picture that goes beside a result. */

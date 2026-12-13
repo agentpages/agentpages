@@ -85,7 +85,7 @@ test.each<[DocOp, RegExp]>([
 test("[PROSE-11] a divider has no kind, and no words to join", () => {
   const doc = docFrom("a\n\n---");
 
-  expect(refused(doc, { op: "set", target: { blocks: ["a0", "a1"] }, kind: "quote" })).toMatchObject({ code: "wrong_target", message: "Block a1 is a divider, not text." });
+  expect(refused(doc, { op: "set", target: { blocks: ["a0", "a1"] }, kind: "quote" })).toMatchObject({ code: "wrong_target", message: "ops[0]: Block a1 is a divider, not text." });
   expect(refused(doc, { op: "join", target: { blocks: ["a0", "a1"] } })).toMatchObject({ code: "wrong_target" });
 });
 
@@ -117,7 +117,7 @@ test("[PROSE-21] code has no style", () => {
   const doc = docFrom("```\na b\n```\n\na");
 
   expect(spans(doc, { op: "format", target: { root: true }, bold: true })).toStrictEqual(["``` a b", "a:bold"]);
-  expect(done(doc, { op: "format", target: { find: "a b" }, bold: true }).notices).toStrictEqual(["Nothing changed."]);
+  expect(refused(doc, { op: "format", target: { find: "a b" }, bold: true })).toMatchObject({ code: "wrong_target", message: matching(/Code has no styles/u) });
 });
 
 test("[PROSE-33] a block is split after some words, and joined again", () => {

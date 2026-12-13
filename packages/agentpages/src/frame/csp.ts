@@ -1,15 +1,12 @@
-import type { McpUiCsp } from "@agentpages/protocol";
-
-/** Scheme, host with an optional wildcard, and port. Nothing that could end a directive or a header. */
-const SOURCE = /^(?:https?|wss?):\/\/(?<wildcard>\*\.)?(?<host>[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*)(?::\d+)?$/u;
+import { type McpUiCsp, SOURCE_PATTERN } from "@agentpages/protocol";
 
 const isWithin = (host: string, domain: string): boolean => `.${host}`.endsWith(`.${domain}`);
 
 /** Whether a page may load from `source`: anywhere but the deployment itself. */
 const accepts =
   (deployment: string) =>
-  (source: unknown): source is string => {
-    const parts = typeof source === "string" ? SOURCE.exec(source)?.groups : undefined;
+  (source: string): boolean => {
+    const parts = SOURCE_PATTERN.exec(source)?.groups;
     if (parts?.host === undefined) return false;
     const named = parts.host.toLowerCase();
     return !isWithin(named, deployment) && !(parts.wildcard !== undefined && isWithin(deployment, named));
@@ -23,8 +20,8 @@ const accepts =
  */
 export const framePolicy = (origin: string, csp: McpUiCsp = {}): string => {
   const accepted = accepts(new URL(origin).hostname);
-  const listed = (field: string, otherwise: string[]): string[] => {
-    const sources = [csp[field]].flat().filter(accepted);
+  const listed = (field: keyof McpUiCsp, otherwise: string[]): string[] => {
+    const sources = (csp[field] ?? []).filter(accepted);
     return sources.length > 0 ? sources : otherwise;
   };
   const resources = listed("resourceDomains", []);

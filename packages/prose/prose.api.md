@@ -232,7 +232,7 @@ export type ReadResult = {
 };
 
 // @public
-export type RefusalCode = "guard_mismatch" | "find_none" | "block_gone" | "guard_missing" | "find_repeats" | "not_inline" | "blocks_apart" | "overlap" | "wrong_target" | "bad_link" | "cell_none" | "row_too_large";
+export type RefusalCode = "guard_mismatch" | "find_none" | "block_gone" | "guard_missing" | "find_repeats" | "not_inline" | "blocks_apart" | "overlap" | "wrong_target" | "bad_link" | "cell_none" | "row_too_large" | "no_change";
 
 // @public
 export const repairIds: (edit: Transform, random: Random) => void;

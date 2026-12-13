@@ -10,6 +10,8 @@ export interface ErrorData {
   code?: string;
   /** What is there now, where that helps to decide again. */
   current?: string;
+  /** The guide of the page's type that teaches that rule. */
+  topic?: string;
 }
 
 /** `Data` under one of the spec's error names. `RateLimited` always carries `retryAfterMs`. */

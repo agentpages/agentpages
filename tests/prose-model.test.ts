@@ -269,7 +269,7 @@ test("[PROSE-10] an edit or a view in no known form is refused by its name, and 
   ];
 
   expect(refused).toMatchObject([
-    { ok: false, refusal: { error: "InvalidParams", message: '0.op: Expected ("insert" | "replace" | "delete" | "move" | "set" | "format" | "split" | "join")' } },
+    { ok: false, refusal: { error: "InvalidParams", message: '0.op: Expected ("insert" | "split" | "join" | "move" | "replace" | "delete" | "set" | "format")' } },
     { ok: false, refusal: { error: "InvalidParams", message: "Expected Array" } },
     { ok: false, refusal: { error: "Conflict", code: "block_gone", opIndex: 0 } },
     { ok: false, refusal: { error: "InvalidParams", code: "guard_missing", opIndex: 1, current: expect.stringContaining("words") as unknown } },

@@ -236,7 +236,7 @@ test("[PROSE-46] [PROSE-11] an agent's edit that makes a row too large for one u
   const large = writtenAs(START);
   editedIn(large, ...typed(5000));
 
-  expect([asked(writtenAs(START), [typed(5000), 4000]), asked(writtenAs(START), [typed(500), 4000]), asked(writtenAs(START), [tall(3), 2000]), asked(writtenAs(START), [tall(1), 2000])]).toStrictEqual(["row_too_large", "done", "row_too_large", "done"]);
+  expect([asked(writtenAs(START), [typed(5000), 4000]), asked(writtenAs(START), [typed(500), 4000]), asked(writtenAs(START), [tall(3), 2000]), asked(writtenAs(START), [tall(1), 2000])]).toStrictEqual(["row_too_large", "done", "row_too_large", "no_change"]);
   expect(asked(large, [[{ op: "delete", target: { find: "w" }, force: true }], 4000])).not.toBe("row_too_large");
   expect(asked(large, [[{ op: "set", target: { blocks: [idOf(large)], row: 1 }, color: "green" }], 4000])).toBe("done");
 });

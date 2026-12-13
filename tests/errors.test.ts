@@ -12,7 +12,6 @@ import {
   METHOD_SCHEMAS,
   type Schema,
   toJsonRpcError,
-  TOOL_SCHEMAS,
   toToolError,
   validate,
 } from "@agentpages/protocol";
@@ -29,6 +28,8 @@ const REQUEST = { requestId: "request-1", message: "What was wrong." };
 const OP_ID = "0b1f4c7e-52a9-4d38-8e6f-a1c2d3e4f5a6";
 
 const COMMIT = subject("agentpages/state/commit params").schema;
+
+const TOOL_COMMIT = subject("state_commit params").schema;
 
 const inputOf = (error: ErrorName): FailureInput =>
   error === "RateLimited" ? { ...REQUEST, error, retryAfterMs: 1500 } : { ...REQUEST, error };
@@ -86,44 +87,56 @@ test.each(ERROR_NAMES)("[ERR-2] a %s failure whose retryable contradicts the tab
 });
 
 test("[ERR-3] the message of invalid params names the field that is wrong", () => {
-  expect(rejected(COMMIT, { scope: "nobody", opId: "", ops: [] })).toStrictEqual({
+  expect(rejected(TOOL_COMMIT, { scope: "nobody", opId: OP_ID, pageId: OP_ID, ops: [{ op: "delete", collection: "tasks", id: "a" }] })).toStrictEqual({
     error: "InvalidParams",
     requestId: REQUEST.requestId,
-    message: 'params.scope: Expected ("page" | "viewer")',
+    message: 'scope: must be "page", which every viewer shares, or "viewer", which is private to one, not the text "nobody".',
     retryable: false,
   });
-  expect(rejected(COMMIT, null).message).toBe("params: Expected Object");
-  expect(rejected(COMMIT, { scope: "page", opId: OP_ID, ops: [{ op: "put" }] }).message).toMatch(/^params\.ops\.0\.\w+: Expected \S/u);
+  expect(rejected(TOOL_COMMIT, null).message).toMatch(/^The input: must be \{ "scope": "page", /u);
 });
 
-test("[ERR-3] the message says what was expected of a number, a map and a JSON object", () => {
+test("[ERR-3] the message says what is allowed of a number, a map and a JSON object, and what came", () => {
   const { schema, shape } = subject("types_publish params");
   const type = fc.sample(shape.valid, 1)[0];
-  const changed = (path: string[], replacement: unknown): unknown => withChange(type, { path, replacement, remove: false });
+  const refusal = (path: string[], replacement: unknown): string => rejected(schema, withChange(type, { path, replacement, remove: false })).message;
+  const version = "baseVersion: must be a whole number: 0 for a new type, or the version the type has, not";
 
-  expect(rejected(schema, changed(["baseVersion"], 0.5)).message).toBe("params.baseVersion: Expected integer");
-  expect(rejected(schema, changed(["baseVersion"], -1)).message).toBe("params.baseVersion: Expected >=0");
-  expect(rejected(schema, changed(["exports"], { [RESERVED_FORMAT]: {} })).message).toBe(
-    `params.exports.${RESERVED_FORMAT}: Expected key !"${RESERVED_FORMAT}"`,
+  expect(refusal(["baseVersion"], 0.5)).toBe(`${version} 0.5.`);
+  expect(refusal(["baseVersion"], -1)).toBe(`${version} -1.`);
+  expect(refusal(["baseVersion"], "2")).toBe(`${version} the text "2".`);
+  expect(refusal(["exports"], { [RESERVED_FORMAT]: { title: "a", mimeType: "a/b", extension: "a" } })).toBe(
+    `exports.${RESERVED_FORMAT}: this name must be 1 to 128 letters, digits, _ or -, and not "${RESERVED_FORMAT}", which every page has already.`,
   );
-  expect(rejected(schema, changed(["collections"], { tasks: { schema: [] } })).message).toBe(
-    "params.collections.tasks.schema: Expected a JSON object",
-  );
-  expect(rejected(schema, changed(["collections"], [])).message).toBe("params.collections: Expected a JSON object");
+  expect(refusal(["collections"], { tasks: { schema: [] } })).toBe("collections.tasks.schema: must be a JSON object, not an empty list.");
+  expect(refusal(["collections"], [])).toBe("collections: must be a JSON object, not an empty list.");
+  expect(refusal(["collections"], "{}")).toMatch(/not a text that holds JSON\. Send the JSON itself\.$/u);
+});
+
+test("[ERR-3] the message names every problem at once, up to 20", () => {
+  const ops = Array.from({ length: 25 }, () => ({ op: "delete", collection: "tasks", id: "a b" }));
+  const lines = rejected(TOOL_COMMIT, { scope: "page", opId: OP_ID, pageId: OP_ID, ops }).message.split("\n- ");
+  const two = rejected(TOOL_COMMIT, { scope: "page", opId: OP_ID, ops: [{ op: "delete", collection: "tasks" }] });
+
+  expect(lines).toHaveLength(22);
+  expect(lines.slice(0, 2)).toStrictEqual(["Nothing was done. Put these 25 right and call again:", 'ops[0].id: must be 1 to 128 letters, digits, _ or -, not the text "a b".']);
+  expect(lines.slice(-1)).toStrictEqual(["and 5 more"]);
+  expect(two.message.split("\n- ").map((line) => line.split(":")[0])).toStrictEqual(["Nothing was done. Put these 2 right and call again", "pageId", "ops[0].id"]);
+  expect(two.opIndex).toBe(0);
 });
 
 test("[ERR-3] the message names the day of a timestamp that is wrong", () => {
   const record = fc.sample(subject("LogRecord").shape.valid, 1)[0];
   const dated = withChange(record, { path: ["at"], replacement: "2023-02-29T00:00:00.000Z", remove: false });
 
-  expect(rejected(LogRecordSchema, dated).message).toBe("params.at: Expected a day that exists");
+  expect(rejected(LogRecordSchema, dated).message).toBe("at: Expected a day that exists");
 });
 
 test("[ERR-3] an issue without a path is about the params as a whole", () => {
   expect(invalidParams({ requestId: REQUEST.requestId, issues: [{ message: "Expected a request" }] })).toStrictEqual({
     error: "InvalidParams",
     requestId: REQUEST.requestId,
-    message: "params: Expected a request",
+    message: "The input: Expected a request",
     retryable: false,
   });
 });
@@ -139,7 +152,9 @@ test("[PKG-2] a schema is a Standard Schema that says where each issue is", () =
   expect(validate(COMMIT, params)).toStrictEqual({ ok: false, issues });
 });
 
-test("[ERR-3] the message never repeats a value that was sent, and stays short", () => {
+const isLong = (message: string): boolean => message.includes("s".repeat(61)) || message.includes("k".repeat(61)) || message.split("\n").some((line) => line.length > 600);
+
+test("[ERR-3] the message repeats no more than 60 characters of a value or a name that was sent", () => {
   const sent = `secret-${"s".repeat(100_000)}`;
   const requests = fc.constantFrom(...SUBJECTS).chain(({ schema, shape }) =>
     fc.tuple(fc.constant(schema), withReplacement(shape, sent), withReplacement(shape, { ["k".repeat(1000)]: sent })),
@@ -149,15 +164,13 @@ test("[ERR-3] the message never repeats a value that was sent, and stays short",
     fc.property(requests, ([schema, ...changed]) => {
       const messages = changed.filter((value) => !verdict(schema, value)).map((value) => rejected(schema, value).message);
 
-      expect(messages.filter(leaks)).toStrictEqual([]);
+      expect(messages.filter(isLong)).toStrictEqual([]);
     }),
   );
-  expect(rejected(TOOL_SCHEMAS.files_put.params, { blob: sent }).message.length).toBeLessThan(300);
-  expect(rejected(subject("TypeInfo").schema, withChange(fc.sample(subject("TypeInfo").shape.valid, 1)[0], { path: ["exports"], replacement: { [`${sent} `]: 1 }, remove: false })).message).toHaveLength(300);
 });
 
 test("[ERR-3] opIndex is the position of the failing op in a commit", () => {
-  const commits = fc.record({ ops: fc.array(shapeOfType("Op").valid), opId: RULES.uuid.valid, at: fc.nat(), bad: RULES.id.near });
+  const commits = fc.record({ ops: fc.array(shapeOfType("Op").valid, { minLength: 1 }), opId: RULES.uuid.valid, at: fc.nat(), bad: RULES.id.near });
 
   fc.assert(
     fc.property(commits, ({ ops, opId, at, bad }) => {
@@ -166,7 +179,7 @@ test("[ERR-3] opIndex is the position of the failing op in a commit", () => {
       const failing = { op: "delete", collection: "tasks", id: bad };
       const params = { scope: "page", opId, ops: [...ops.slice(0, opIndex), failing, ...ops.slice(opIndex)] };
 
-      expect(rejected(COMMIT, params)).toMatchObject({ opIndex, message: expect.stringContaining(`params.ops.${opIndex}.id: `) as unknown });
+      expect(rejected(COMMIT, params)).toMatchObject({ opIndex, message: expect.stringContaining(`ops[${opIndex}].id: `) as unknown });
     }),
   );
 });
@@ -178,24 +191,24 @@ test("[ERR-3] opIndex is absent when no op is at fault", () => {
   expect(rejected(COMMIT, { scope: "page", opId: OP_ID, ops: "none" })).toStrictEqual({
     error: "InvalidParams",
     requestId: REQUEST.requestId,
-    message: "params.ops: Expected Array",
+    message: "ops: Expected Array",
     retryable: false,
   });
   expect(rejected(list, { documents: [null], seq: 1 })).not.toHaveProperty("opIndex");
 });
 
-const leaks = (message: string): boolean => message.includes("secret") || message.length > 300;
-
-const parsedText = (block: { text: string }): unknown => JSON.parse(block.text);
-
-test.each(ERROR_NAMES)("[STORE-3] a failed tool call returns isError with { error: %s } & ErrorData, also as text", (error) => {
+test.each(ERROR_NAMES)("[STORE-3] a failed tool call returns isError with { error: %s } & ErrorData, and its message as text", (error) => {
   const failed = { ...inputOf(error), retryable: rowOf(error).retryable };
   const result = toToolError(failure(inputOf(error)));
 
-  expect(result).toStrictEqual({ isError: true, structuredContent: failed, content: [expect.anything()] });
-  expect(result.content).toStrictEqual([{ type: "text", text: expect.any(String) as unknown }]);
-  expect(result.content.map(parsedText)).toStrictEqual([failed]);
+  expect(result).toStrictEqual({ isError: true, structuredContent: failed, content: [{ type: "text", text: REQUEST.message }] });
   expect(verdict(FailureSchema, result.structuredContent)).toBe(true);
+});
+
+test("[STORE-3] the text of a failed tool call has what is there now after the message", () => {
+  const result = toToolError(failure({ ...REQUEST, error: "Conflict", current: "@a1 5f\nWords" }));
+
+  expect(result.content).toStrictEqual([{ type: "text", text: `${REQUEST.message}\n\ncurrent:\n@a1 5f\nWords` }]);
 });
 
 test("[PKG-3] a JSON-RPC error carries the code of its name and reads back as the same failure", () => {

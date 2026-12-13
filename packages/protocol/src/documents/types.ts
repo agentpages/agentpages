@@ -79,13 +79,13 @@ export interface DocStyles {
 
 export type DocOp =
   | { op: "insert"; at: DocTarget; side: DocSide; content: DocContent }
+  | { op: "split"; target: DocQuote }
+  | { op: "join"; target: DocBlocks }
+  | { op: "move"; target: DocBlocks; at: DocTarget; side: DocSide }
   | ({ op: "replace"; target: DocTarget; content: DocContent } & DocGuard)
   | ({ op: "delete"; target: DocTarget } & DocGuard)
-  | { op: "move"; target: DocBlocks; at: DocTarget; side: DocSide }
   | ({ op: "set"; target: DocTarget } & DocAttrs & DocCellAttrs & DocLook)
-  | ({ op: "format"; target: DocTarget } & DocStyles)
-  | { op: "split"; target: DocQuote }
-  | { op: "join"; target: DocBlocks };
+  | ({ op: "format"; target: DocTarget } & DocStyles);
 
 /** What to read: every block in a line, everything, one block with what it holds or its section, or where some words are. */
 export type DocView = { kind: "outline" } | { kind: "document" } | { kind: "block"; id: string } | { kind: "search"; text: string };

@@ -1,5 +1,5 @@
 import { actingAs, agent, anonymous, type Cases, DELETE, deleting, having, LINK_READ, LINK_WRITE, page, PUBLISH, type Session, SET_ACCESS, sharing, viewer, type Visit } from "./kit.js";
-import { COMMIT, committing, put, toolsOf, viewOf } from "./surface.js";
+import { COMMIT, committing, put, toolsOf, touching, viewOf } from "./surface.js";
 
 /** The link of page `n`, published and shared for writing. */
 const linked = async (alice: Session, n: number): Promise<string> => {
@@ -24,7 +24,7 @@ export const REPEAT_CASES: Cases = {
   "[REL-30] a repeated commit is recognised only while its page exists and its caller has access": async (driver) => {
     const alice = actingAs(driver, agent(1));
     const [bob, owner] = [viewOf(driver, viewer(2, await linked(alice, 1))), toolsOf(driver, { by: 1, on: 1 })];
-    const [byBob, byOwner] = [committing([]), committing([])];
+    const [byBob, byOwner] = [touching(), touching()];
     const first = [await bob.ok(COMMIT, byBob), await owner.ok(COMMIT, byOwner)];
     const repeated = [await bob.ok(COMMIT, byBob), await owner.ok(COMMIT, byOwner)];
     await alice.ok(SET_ACCESS, sharing(1, LINK_READ));

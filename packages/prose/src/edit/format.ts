@@ -59,4 +59,8 @@ const restyledIn = (ranges: readonly LetterRange[], op: DocStyles): OpChange => 
 export const styled = (blocks: readonly Block[], op: DocStyles): OpChange => restyledIn(wordsIn(blocks), op);
 
 /** What a format does. Code has no style. */
-export const formatted = (doc: Node, op: Format): OpChange => restyledIn(rangesOf(doc, op.target), op);
+export const formatted = (doc: Node, op: Format): OpChange => {
+  const ranges = rangesOf(doc, op.target);
+  if (ranges.length === 0) throw new Refused("wrong_target", { message: "There are no words to style there. Code has no styles: quote other words, or name blocks of text." });
+  return restyledIn(ranges, op);
+};

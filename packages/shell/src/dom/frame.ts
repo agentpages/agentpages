@@ -26,10 +26,12 @@ export interface Stage {
   capability: Capability;
 }
 
-const allowed = (permissions: McpUiPermissions, origin: string): string[] =>
-  Object.entries(FEATURES)
-    .filter(([permission]) => isRecord(permissions[permission]))
+const allowed = (permissions: McpUiPermissions, origin: string): string[] => {
+  const asked: Record<string, unknown> = { ...permissions };
+  return Object.entries(FEATURES)
+    .filter(([permission]) => isRecord(asked[permission]))
     .map(([, feature]) => `${feature} ${origin}`);
+};
 
 const allowOf = (permissions: McpUiPermissions, src: string): { allow?: string } => {
   const features = allowed(permissions, new URL(src).origin);

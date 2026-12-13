@@ -33,13 +33,13 @@ Because the Store is the single owner of data, a write through a view is visible
 
 ### 2.1 Common rules
 
-- Ids (`collection`, document `id`, file `id`, `typeId`, an export `format`, `requestId`, and every id the Store chooses) match `^[A-Za-z0-9_-]{1,128}$`. `[COMMON-1]`
+- Ids (`collection`, document `id`, file `id`, `typeId`, a `topic`, an export `format`, `requestId`, and every id the Store chooses) match `^[A-Za-z0-9_-]{1,128}$`. `[COMMON-1]`
 - A `pageId` and an `opId` are UUIDs chosen by the caller, written in lowercase as `8-4-4-4-12` hexadecimal digits. `[COMMON-2]`
 - Timestamps are real UTC dates and times, written as `YYYY-MM-DDTHH:mm:ss.sssZ`. `[COMMON-3]`
 - Every `limit` is 1 to 100 and defaults to 100. A method that takes `cursor?` returns `nextCursor` exactly when more items exist. A `cursor` is opaque: the caller sends back a `nextCursor` unchanged, with the same other parameters. A cursor is printable ASCII. `[COMMON-4]`
 - A request is checked in this order, and the first check that fails decides the error: it is well formed (`InvalidParams`); the page or type it names exists, unless the request creates it (`NotFound`); the caller has access (`Forbidden`); the viewer is signed in where that is required (`Unauthenticated`); it is within the limits (`LimitExceeded`). An `InvalidParams` that depends on what the Store holds is decided after the limits and before `Conflict`. A limit that depends on what the Store holds is decided after that `InvalidParams` and before `Conflict`. `[COMMON-5]`
 - Every number in a request, a result or an advertised capability is an integer from 0 to 2^53 − 1. `[COMMON-6]`
-- `title`, `name` and `mimeType` are 1 to 255 characters. `description` and `quote` are at most 1024. `body` and `instructions` are at most 65536. A character is a Unicode code point. `[COMMON-7]`
+- `title`, `name` and `mimeType` are 1 to 255 characters. `description` and `quote` are at most 1024. `body` and a text of `guides` are at most 65536. A character is a Unicode code point. `[COMMON-7]`
 - Base64 uses the standard alphabet with padding (RFC 4648, section 4), in canonical form: unused bits are zero. `[COMMON-8]`
 - A value that breaks a rule of this section returns `InvalidParams`. `[COMMON-9]`
 
@@ -164,7 +164,7 @@ interface Revision {
 - `commit` applies all of its ops or none of them. `[STATE-9]`
 - A page has one log for its `page` scope and one for each viewer's `viewer` scope. A successful commit gets the next `seq` of its log, starting at 1, with no gaps. `[STATE-10]`
 - A `put` replaces the whole document. `[STATE-11]`
-- A `delete` of a missing document changes nothing and produces no `Change`. `[STATE-12]`
+- A `delete` of a missing document by a view changes nothing and produces no `Change`. By an agent it returns `NotFound` (STORE-13). `[STATE-12]`
 - A commit whose ops change nothing still succeeds and takes a `seq`. `[STATE-13]`
 - Ops apply in the order given. `[STATE-23]`
 - A commit with more than `maxOpsPerCommit` ops, or with two ops on the same document, returns `InvalidParams`. `[STATE-14]`
@@ -255,9 +255,9 @@ interface FileInfo {
 - `put` replaces any file with the same `id`. `[FILES-6]`
 - A file whose `size` exceeds `maxFileBytes` returns `LimitExceeded`. `[FILES-7]`
 - `get` of a missing file returns `NotFound`. `[FILES-8]`
-- `delete` of a missing file succeeds. `[FILES-9]`
+- `delete` of a missing file succeeds for a view. `files_delete` returns `NotFound` (STORE-13). `[FILES-9]`
 - `list` orders by `id`, ascending by code point. `[FILES-10]`
-- A file may be empty. A Store does not interpret `name` or `mimeType`, and serves no file by URL: a view builds a `blob:` or `data:` URL from `get`. `[FILES-11]`
+- A view may put an empty file. `files_put` refuses one (STORE-10). A Store does not interpret `name` or `mimeType`, and serves no file by URL: a view builds a `blob:` or `data:` URL from `get`. `[FILES-11]`
 
 ### 4.5 Requests to the view
 
@@ -289,6 +289,7 @@ interface ErrorData {
   opIndex?: number;
   code?: string;
   current?: string;
+  topic?: string;
 }
 ```
 
@@ -306,8 +307,10 @@ interface ErrorData {
 | `Internal` | `-32603` | no | A defect. Logged with its cause. |
 
 - `retryable` MUST equal the table. `[ERR-2]`
-- `message` says what was wrong in words a developer or an agent can act on. `opIndex` is the position of the failing op in a commit. `[ERR-3]`
+- `message` lets whoever reads only it make the next call: which field is wrong, by its path, what came in it (at most 60 characters), what is allowed, and what to send or call. It names every problem of a request at once, up to 20, and for an id, a name or a field that is not there those that are. It never has the text of a validator or an exception. `opIndex` is the position of the first failing op in a commit. `[ERR-3]`
+- `message` of `Unavailable` and `Internal` says that the request is not at fault, and whether to repeat it. That of `Internal` has the `requestId`. `[ERR-6]`
 - `code` names the rule a request broke, where a section of this spec names its rules, and `current` is what is there now, where that helps to decide again. `[ERR-4]`
+- `topic` names the guide of the page's type that teaches the rule `code` names (section 6). `[ERR-5]`
 
 ## 5. Store
 
@@ -315,11 +318,17 @@ The Store is an MCP server. MCP is the only agent interface.
 
 - Every Store tool MUST declare `_meta.ui.visibility: ["model"]`, so that no view can call it. `[STORE-1]`
 - A tool returns its output as `structuredContent`, and the same JSON as one text content block. `[STORE-2]`
-- A failure returns `isError: true` with `structuredContent` of `{ "error": "<Name>" } & ErrorData`, using the names of section 4.6, and the same JSON as one text content block. `[STORE-3]`
+- A failure returns `isError: true` with `structuredContent` of `{ "error": "<Name>" } & ErrorData`, using the names of section 4.6, and one text content block with the `message`, followed by `current` where there is one. `[STORE-3]`
 - Store tools declare no `outputSchema`. `[STORE-4]`
 - Every tool that changes anything takes an `opId`. `[STORE-5]`
 - A transport refuses a request body larger than `maxRequestBytes` with HTTP 413, before the Store and outside the order of section 2.1. `[STORE-6]`
 - `maxRequestBytes` is at least `maxHtmlBytes`, and at least the base64 length of a file of `maxFileBytes` bytes and of an update of `maxUpdateBytes` bytes. `[STORE-7]`
+- What holds for every tool is said once, in the `instructions` of MCP's `initialize` result: how to choose a `pageId` and an `opId`, how to repeat a call, what to do after a refusal, and how to read on from a `nextCursor`. `[STORE-8]`
+- The input of a tool is closed, at every depth: a field the tool does not have returns `InvalidParams`, and VER-1 does not apply. The `inputSchema` says so with `additionalProperties: false`. Nothing is converted: a number in quotes is not a number, and `null` is not a field left out. `[STORE-9]`
+- A list of ops, topics or blocks with nothing in it returns `InvalidParams`, as do an empty `blob` and text that has to say something and is blank. A `mimeType` has a type and a subtype, and each domain of a `csp` is an origin without a path, or `https://*.` and a domain. `[STORE-10]`
+- A call of a tool that is not there, or whose `arguments` are no object, returns a failed tool result with `InvalidParams`, not a JSON-RPC error. So does a Store that throws, with `Internal`. `[STORE-11]`
+- A `cursor` that this tool did not return for the same other input returns `InvalidParams`. `[STORE-12]`
+- To an agent, what its input names and is not there is an error, also where a view gets an empty answer: `NotFound` for a document, a file or a history, and `InvalidParams` for a collection that the type of the page does not declare. `state_get` of a document that is not there still returns `null`. `[STORE-13]`
 
 ### 5.1 Access
 
@@ -362,7 +371,23 @@ type NewContent =
   | { kind: "type"; typeId: string; typeVersion?: number };
 ```
 
-`html` is a complete HTML document. `csp` and `permissions` are the MCP Apps `_meta.ui.csp` and `_meta.ui.permissions` objects. The protocol carries them, and the `JsonSchema` of a type, as JSON objects it does not interpret.
+`html` is a complete HTML document. `csp` and `permissions` are the MCP Apps `_meta.ui.csp` and `_meta.ui.permissions` objects, with the fields below. The protocol carries the `JsonSchema` of a type as a JSON object it does not interpret.
+
+```ts
+interface McpUiCsp {
+  connectDomains?: string[];
+  resourceDomains?: string[];
+  frameDomains?: string[];
+  baseUriDomains?: string[];
+}
+
+interface McpUiPermissions {
+  camera?: {};
+  microphone?: {};
+  geolocation?: {};
+  clipboardWrite?: {};
+}
+```
 
 | Id | Tool | Input | Output |
 |---|---|---|---|
@@ -387,7 +412,7 @@ type NewContent =
 - A page's `updatedAt` changes when a version is published or its `access` changes to a different value, and at no other time. `[PAGES-20]`
 - `pages_versions` orders by `version`, ascending. `[PAGES-13]`
 - `pages_delete` removes the page with its versions, state, files and comments. `[PAGES-14]`
-- `pages_delete` of a missing page succeeds. A `pageId` that never existed stays free to publish. `[PAGES-15]`
+- `pages_delete` of a deleted page succeeds. That of a `pageId` that never existed returns `NotFound`, and the `pageId` stays free to publish. `[PAGES-15]`
 - Each version of `kind: "html"` is an MCP resource at `ui://agentpages/{pageId}/{version}` with MIME type `text/html;profile=mcp-app` and its `csp` and `permissions` under `_meta.ui`. `[PAGES-16]`
 
 A host treats a version's `csp` and `permissions` as MCP Apps specifies. A host MAY leave out of a view's policy any `csp` source it does not accept.
@@ -591,13 +616,13 @@ type DocStyles = {
 
 type DocOp =
   | { op: "insert"; at: DocTarget; side: DocSide; content: DocContent }
+  | { op: "split"; target: DocQuote }
+  | { op: "join"; target: DocBlocks }
+  | { op: "move"; target: DocBlocks; at: DocTarget; side: DocSide }
   | { op: "replace"; target: DocTarget; content: DocContent } & DocGuard
   | { op: "delete"; target: DocTarget } & DocGuard
-  | { op: "move"; target: DocBlocks; at: DocTarget; side: DocSide }
   | { op: "set"; target: DocTarget } & DocAttrs & DocCellAttrs & DocLook
-  | { op: "format"; target: DocTarget } & DocStyles
-  | { op: "split"; target: DocQuote }
-  | { op: "join"; target: DocBlocks };
+  | { op: "format"; target: DocTarget } & DocStyles;
 
 type DocView =
   | { kind: "outline" }
@@ -618,7 +643,7 @@ type DocView =
 - The `text` of an edit has a line for each block that it made or changed, `@<id> <hash> <start>`, and `@gone <id>` for each it removed. A line `@<id> <hash>` comes before each block that is read. `[PROSE-7]`
 - Markdown is CommonMark with tasks, strikethrough and footnotes. `<u>`, `<mark color="green">` and `<font color="red">` style words, `<details>` with a `<summary>` is a toggle, `::toc` is a table of contents, and a pipe table is a table. What a document does not hold, such as a picture, becomes plain text, and a notice names it. `[PROSE-16]`
 - A table is read as a pipe table. A table without a header row has an empty one. A place that a merged cell takes is empty, and `<br>` ends a line of a cell, which holds paragraphs and lists. Before the table, its line has what a pipe table cannot say, in the words of `set`, as in `(col 2: width=120) (row 3 col 1: colspan=2, color=green)`. `[PROSE-23]`
-- `blocks` with the id of a table and `row`, `col` or both names a row, a column or a cell, counted from 1 and the header row first. A place that a merged cell takes names that cell. Rows and columns are inserted `before` or `after` one, as lines of a pipe table or plain lines, a line for each row; inserted at the `start` or `end` of a table they are rows, and of a cell they are words in it. A replace or delete of cells, rows or columns takes the hash of the table as `ifHash`, unless a cell is empty. `set` gives cells `align` and `color`, the columns of cells `width` in pixels, a table `header`, and a cell `colspan` and `rowspan`: more than 1 merges, and the words of all are in it, and 1 splits. `[PROSE-24]`
+- `blocks` with the id of a table and `row`, `col` or both names a row, a column or a cell, counted from 1 and the header row first. A place that a merged cell takes names that cell. Rows and columns are inserted `before` or `after` one, as lines of a pipe table or plain lines, a line for each row; inserted at the `start` or `end` of a table they are rows, and of a cell they are words in it. A replace or delete of cells, rows or columns takes the hash of the table as `ifHash`, unless a cell is empty. `set` gives cells `align` and `color`, the columns of cells `width` in pixels, a table `header`, and a cell `colspan` and `rowspan`, from 1: more than 1 merges, and the words of all are in it, and 1 splits. `[PROSE-24]`
 - An insert goes `before` or `after` what its target names, or to the `start` or `end` inside it: the end of a heading is the end of its section, and that of an item or a quote the end of what it holds. `[PROSE-17]`
 - `text` goes in line, and in place of words changes only the letters that differ. `markdown` beside words goes before or after their block. A block that takes the place of another has its `id`. `[PROSE-18]`
 - A block keeps its `id`, its words and their marks when it is moved or set. `move` puts blocks, with what they hold, where an insert would put them. `set` changes what blocks are: a list or a quote is the kind of each of its blocks, so to wrap or unwrap blocks is to set their kind. With the target `root` it changes how the document looks. `split` ends a block after some words, and what comes after them is a new block of the same kind. `join` makes blocks that follow each other the first of them. None of these writes a letter again, but a `move` to another place: Yjs moves no letters, so it writes those of the blocks that move where they go and says in `again` which they are. What others write in such a block before they see the move begins the block after its old place. `[PROSE-33]`
@@ -626,7 +651,8 @@ type DocView =
 - The note of a footnote is a block at the end of the document, and Markdown names it by the id of that block, as in `[^k3f9a]`. A new one may have any name. When either the note or the last number of it goes, so does the other. `[PROSE-22]`
 - `notices` says in words what an edit did that the agent may not expect, such as dropping a style. `[PROSE-8]`
 - An op that replaces or deletes whole blocks, or deletes all the words of a block and so the block, takes the hash of each as `ifHash`, or `force: true`, unless the block is empty or pending. `[PROSE-9]`
-- In `ops` and in `view`, a field or a value that is not of these types returns `InvalidParams` that names it and those there are. VER-1 is of every other field. `[PROSE-10]`
+- An edit after which the document is as it was is refused. `[PROSE-10]`
+- The `inputSchema` of `doc_edit` lists the ops as one object, which has each field of `DocOp` once. The `description` of its `op` names the fields that go with each op. `[PROSE-32]`
 - An op that cannot be made is refused with one of these as its `code`. `[PROSE-11]`
 
 | Code | Error | Meaning |
@@ -643,6 +669,7 @@ type DocView =
 | `bad_link` | `InvalidParams` | A link cannot have that address. |
 | `row_too_large` | `InvalidParams` | A row of a table, with the rows that its merged cells reach, would be too large. The message says how large one can be. |
 | `cell_none` | `Conflict` | The table has no such row or column. The message says how many it has. |
+| `no_change` | `InvalidParams` | The document says already what the ops send. |
 
 ## 6. Types
 
@@ -654,7 +681,7 @@ interface TypeInfo {
   version: number;
   title: string;
   description: string;
-  instructions: string;
+  topics: string[];
   collections: Record<string, { schema: JsonSchema } | { live: string }>;
   exports: Record<string, { title: string; mimeType: string; extension: string }>;
   updatedAt: string;
@@ -667,13 +694,14 @@ interface TypeContent {
 }
 ```
 
-`instructions` tells an agent how to fill a page of this type. `schema` is a JSON Schema (2020-12) for the `data` of documents in that collection. `live` makes it live under the model it names (section 4.2), which says what its documents hold in place of a schema. `exports` lists the file formats the type's page can produce, such as a deck as `pptx`.
+`guides` teach an agent to fill a page of this type, each text one topic, so that an agent loads only what its task needs. `topics` names them. `schema` is a JSON Schema (2020-12) for the `data` of documents in that collection. `live` makes it live under the model it names (section 4.2), which says what its documents hold in place of a schema. `exports` lists the file formats the type's page can produce, such as a deck as `pptx`.
 
 | Id | Tool | Input | Output |
 |---|---|---|---|
-| `[TYPES-1]` | `types_publish` | `{ opId, typeId, baseVersion, title, description, instructions, collections, exports, content: TypeContent }` | `TypeInfo` |
-| `[TYPES-2]` | `types_get` | `{ typeId, version? }` | `TypeInfo & { content: TypeContent }` |
+| `[TYPES-1]` | `types_publish` | `{ opId, typeId, baseVersion, title, description, guides: Record<string, string>, collections, exports, content: TypeContent }` | `TypeInfo` |
+| `[TYPES-2]` | `types_get` | `{ typeId, version? }` | `TypeInfo & { guides: Record<string, string>, content: TypeContent }` |
 | `[TYPES-3]` | `types_list` | `{ cursor?, limit? }` | `{ types: TypeInfo[], nextCursor?: string }` |
+| `[TYPES-16]` | `types_guide` | `{ typeId, topics: string[] }` | `{ guides: Record<string, string> }` |
 
 - `types_publish` follows the `baseVersion` rule of `pages_publish`, and a published type version never changes. `[TYPES-4]`
 - Only a type's owner can publish a new version of it. Any MCP principal can read a type and publish pages of it. `[TYPES-5]`
@@ -688,6 +716,9 @@ interface TypeContent {
 - A key of `exports` is an id, as in section 2.1, other than `pdf`. Any other key returns `InvalidParams`. `[TYPES-13]`
 - A `schema` that is not valid JSON Schema 2020-12, or that refers to anything outside itself, returns `InvalidParams`. `[TYPES-14]`
 - A `schema` larger than `maxSchemaBytes`, as UTF-8 JSON without whitespace, returns `LimitExceeded`. `[TYPES-15]`
+- A key of `guides` is a topic. `topics` are the keys, ascending by code point. `[TYPES-17]`
+- `types_guide` returns the guides of the current version of a type that `topics` names. A topic the type does not have returns `NotFound`, whose `message` names those it has. `[TYPES-18]`
+- A refusal of a tool that has a `code`, on a page of a type, has as `topic` the first topic whose guide, in the current version of the type, holds the `code` in backquotes. When none does, it has no `topic`. `[TYPES-19]`
 
 ### 6.1 The prose model
 
@@ -746,7 +777,7 @@ A client must be able to assume that the network fails, that requests arrive twi
 
 ### 7.3 Timeouts and retries
 
-These rules bind a view. An agent's tool descriptions tell it to repeat a failed call with the same `opId`.
+These rules bind a view. An agent is told to repeat a failed call with the same `opId` (STORE-8).
 
 - A view gives up on a request after `requestTimeoutMs` and treats it as a retryable failure with an unknown outcome. `[REL-9]`
 - A view retries only a timeout or an error with `retryable: true`, and always with the same `opId`. `[REL-10]`
@@ -821,7 +852,7 @@ The sandbox, origin and CSP requirements of MCP Apps apply in full. In addition:
 
 `version` is `major.minor`. Later versions under this identifier only add optional fields, methods or features. A breaking change uses a new extension identifier, as SEP-2133 requires. The identifier is final at 1.0 (section 10).
 
-A receiver MUST ignore fields it does not know. Such fields are not part of the params a Store compares for a repeated `opId`. `[VER-1]`
+A receiver MUST ignore fields it does not know, except in the input of a tool (STORE-9). Such fields are not part of the params a Store compares for a repeated `opId`. `[VER-1]`
 
 ## 10. Open questions
 

@@ -17,7 +17,6 @@ test.each<[string, (ids: string[]) => DocOp, string[], string[]]>([
   ["join", (ids) => ({ op: "join", target: { blocks: ids } }), ["one two three four"], []],
   ["set", (ids) => ({ op: "set", target: { blocks: ids }, kind: "quote", align: "center" }), ["align=center > one two three", "align=center > four"], []],
   ["format", () => ({ op: "format", target: { find: "two three" }, bold: true, color: "red" }), ["one two three", "- four"], []],
-  ["move into the block before", (ids) => ({ op: "move", target: { blocks: [name(ids, 1)] }, at: { blocks: [name(ids, 0)] }, side: "after" }), ["one two three", "- four"], []],
 ])("[PROSE-33] [PROSE-19] a %s writes no letter again that the document holds", (...[, op, shape, gone]) => {
   const document = writtenAs("one two three\n\n- four");
   const before = lettersIn(document);

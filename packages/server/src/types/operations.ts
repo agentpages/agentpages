@@ -2,6 +2,7 @@ import type { TypesTools } from "@agentpages/protocol";
 import { type Handler } from "../pipeline/index.js";
 import type { Agent } from "../access/principal.js";
 import { typesGet } from "./get.js";
+import { typesGuide } from "./guide.js";
 import { typesList } from "./list.js";
 import { typesPublish } from "./publish.js";
 
@@ -11,4 +12,5 @@ export const TYPES_TOOLS: {
   types_publish: typesPublish,
   types_get: typesGet,
   types_list: typesList,
+  types_guide: typesGuide,
 };

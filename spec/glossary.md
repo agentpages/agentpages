@@ -25,8 +25,10 @@ What each word means in the spec, the code and everything we write. A word has o
 | Word | In code | Meaning |
 |---|---|---|
 | **Page** | `Page`, `PageInfo`, `PageContent`, `NewContent` | Something an agent published, identified by a `pageId`. Its content is either its own HTML or a type. |
+| **Frame policy** | `McpUiCsp`, `McpUiPermissions` | What a version asks of the frame it is shown in: the origins it may load from, and what it may use of the device. The names are those of MCP Apps. |
 | **Version** | | An immutable snapshot of a page's content, numbered from 1. Agents publish versions. State has none: it changes by commits. |
 | **Type** | `Type`, `TypeInfo`, `TypeContent` | A published editor plus the schemas of the data it edits. Many pages share one. Not a TypeScript type. |
+| **Topic** | `TypeGuides` | What one guide of a type is about, and its name, such as `editing`. A guide is a text for agents: an agent reads those its task needs. |
 | **Prose document** | `DocOp`, `DocTarget`, `DocQuote`, `DocBlocks`, `DocPlaces`, `DocSide`, `DocContent`, `DocGuard`, `DocAttrs`, `DocCellAttrs`, `DocLook`, `DocStyles`, `DocColor`, `DocFont`, `DocView` | What a person writes, such as a plan or a report: a page of the type that `@agentpages/doc` publishes. People and agents call it "a document", and so do texts for them. In the spec and the code a document is the next section's, and the text of a prose document is one that is live. The types are what an agent asks to be changed or shown. |
 | **Access** | | Who may open a page besides its owner: nobody (`private`), or anyone with its link, to read or also to write. |
 | **Link** | | A page's `url`, which carries a secret. It stops working when the page becomes private. Not a link of a view, which leads to some other address, nor a `StoreLink`, which is how a host calls its Store. |

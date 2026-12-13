@@ -1,4 +1,5 @@
 import * as v from "valibot";
+import { ofPage, OpIdSchema } from "../common/inputs.js";
 import { exchange, sealed } from "../common/seal.js";
 import type { ExchangeSchemas, Schema } from "../common/validate.js";
 import {
@@ -7,11 +8,10 @@ import {
   IdSchema,
   JsonObjectSchema,
   LimitSchema,
-  ofPage,
   pagingEntries,
   type Raw,
   TimestampSchema,
-  UuidSchema,
+  told,
 } from "../common/schemas.js";
 import type { ToolsOf } from "../extension/names.js";
 import type { StateMethods } from "./methods.js";
@@ -19,7 +19,7 @@ import type { Actor, Commit, Committed, Document, Op, Revision, Scope } from "./
 
 type StateTools = ToolsOf<StateMethods>;
 
-export const ScopeSchema: Raw<Scope> = v.picklist(["page", "viewer"]);
+export const ScopeSchema: Raw<Scope> = told(v.picklist(["page", "viewer"]), '"page", which every viewer shares, or "viewer", which is private to one');
 
 export const ActorSchema: Raw<Actor> = v.variant("kind", [
   v.object({ kind: v.literal("viewer"), id: IdSchema }),
@@ -51,7 +51,7 @@ const OpSchema: Raw<Op> = v.variant("op", [
 
 export const CommitSchema: Raw<Commit> = v.object({
   seq: CountSchema,
-  opId: UuidSchema,
+  opId: OpIdSchema,
   at: TimestampSchema,
   by: ActorSchema,
   changes: v.array(
@@ -75,8 +75,9 @@ const listed = v.object({
   seq: CountSchema,
   nextCursor: v.exactOptional(v.string()),
 });
-const commit = { scope: ScopeSchema, opId: UuidSchema, ops: v.array(OpSchema) };
+const commit = { scope: ScopeSchema, opId: OpIdSchema, ops: v.array(OpSchema) };
 const committed = v.object({ commit: CommitSchema });
+const agentCommit = { ...commit, ops: v.pipe(commit.ops, v.minLength(1)) };
 const commits = { scope: ScopeSchema, since: CountSchema, limit: v.exactOptional(LimitSchema) };
 const followed = v.object({ commits: v.array(CommitSchema), seq: CountSchema });
 const history = { scope: ScopeSchema, ...named, ...pagingEntries };
@@ -93,15 +94,7 @@ export const STATE_METHOD_SCHEMAS: ExchangeSchemas<StateMethods> = {
 export const STATE_TOOL_PARAMS: { readonly [T in keyof StateTools]: Raw<StateTools[T]["params"]> } = {
   state_get: ofPage(get),
   state_list: ofPage(list),
-  state_commit: ofPage(commit),
+  state_commit: ofPage(agentCommit),
   state_commits: ofPage(commits),
   state_history: ofPage(history),
-};
-
-export const STATE_TOOL_SCHEMAS: ExchangeSchemas<StateTools> = {
-  state_get: exchange(STATE_TOOL_PARAMS.state_get, got),
-  state_list: exchange(STATE_TOOL_PARAMS.state_list, listed),
-  state_commit: exchange(STATE_TOOL_PARAMS.state_commit, committed),
-  state_commits: exchange(STATE_TOOL_PARAMS.state_commits, followed),
-  state_history: exchange(STATE_TOOL_PARAMS.state_history, revisions),
 };

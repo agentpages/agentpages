@@ -11,10 +11,11 @@ export const toJsonRpcError = ({ error, ...data }: Failure): JsonRpcError => ({
   data,
 });
 
+/** A failure as the result of a tool. Its text is for an agent that sees nothing else: what to do, and what is there now. */
 export const toToolError = (failed: Failure): ToolError => ({
   isError: true,
   structuredContent: failed,
-  content: [{ type: "text", text: JSON.stringify(failed) }],
+  content: [{ type: "text", text: [failed.message, ...(failed.current === undefined ? [] : [`current:\n${failed.current}`])].join("\n\n") }],
 });
 
 const nameOf = (code: number): ErrorName | undefined => ERROR_NAMES.find((name) => ERRORS[name].code === code);
