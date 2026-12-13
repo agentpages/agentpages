@@ -1,8 +1,8 @@
 import type { ElementAttributes } from "../../properties/attributes.js";
 import type { LookEntries } from "../look/look.js";
-import { type Box, type Inside, isBlank, isBox, isFlex, isPre, isWords } from "./boxes.js";
+import { type Box, type Inside, isBlank, isBox, isFlex, isPre, isShown, isWords } from "./boxes.js";
 import type { ElementDraft } from "./draft.js";
-import { isList, type Lists } from "./lists.js";
+import { isList, isLoneItem, type Lists } from "./lists.js";
 import { draftOf } from "./parts.js";
 import type { Wording } from "./words.js";
 
@@ -37,9 +37,10 @@ export class Texts {
   of(box: Box, attributes: ElementAttributes): ElementDraft | undefined {
     const { node, look } = box;
     if (isList(box)) return this.#list(box, attributes);
+    if (isLoneItem(box)) return draftOf(box, { kind: "text", attributes: { tag: "ul", ...attributes }, content: { items: this.#lists.ofLone(box) } });
     const tag = TEXT_TAGS[node.tag];
     const line = look.behind.length > 0 || /^[uo]l$/u.test(node.tag) ? undefined : wordsIn(box);
-    if (line === undefined || (line.length === 0 && tag === undefined)) return undefined;
+    if (line?.some((inside) => isShown(inside, look.environment)) !== true) return undefined;
     const words = this.#wording.of(line, { around: look.environment, marks: this.#wording.linkOf(box) });
     return draftOf(box, { kind: "text", attributes: { ...(tag !== undefined && { tag }), ...attributes }, content: { words } });
   }

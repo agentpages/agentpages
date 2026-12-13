@@ -109,6 +109,7 @@ export const INITIAL: Readonly<Record<StyleName, string>> = {
 };
 
 const BOLD = { "font-weight": "700" };
+const BOLDER = { "font-weight": "bolder" };
 const ITALIC = { "font-style": "italic" };
 const MONO = { "font-family": "monospace" };
 const STRUCK = { "text-decoration": "line-through" };
@@ -116,18 +117,18 @@ const UNDERLINED = { "text-decoration": "underline" };
 
 /**
  * The look that HTML gives a tag, as a browser does, with no margins and paddings. A link takes the colour of its words.
- * Sizes are in em of the words around.
+ * Sizes are in em of the words around, and `bolder` is beside their weight.
  */
 const LOOKS: Readonly<Record<string, Style>> = {
   h1: { "font-size": "2em", ...BOLD },
   h2: { "font-size": "1.5em", ...BOLD },
   h3: { "font-size": "1.17em", ...BOLD },
-  h4: BOLD,
+  h4: { "font-size": "1em", ...BOLD },
   h5: { "font-size": "0.83em", ...BOLD },
   h6: { "font-size": "0.67em", ...BOLD },
-  dt: BOLD,
-  b: BOLD,
-  strong: BOLD,
+  hr: { "border-top": "1px solid #9a9a9a", "border-right": "1px solid #eeeeee", "border-bottom": "1px solid #eeeeee", "border-left": "1px solid #9a9a9a" },
+  b: BOLDER,
+  strong: BOLDER,
   i: ITALIC,
   em: ITALIC,
   cite: ITALIC,

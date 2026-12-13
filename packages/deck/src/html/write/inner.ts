@@ -35,7 +35,7 @@ const textHtml = (words: readonly SlideWords[], { one: { attributes }, look, isP
   const html = wordsHtml(words, { isPre });
   if (attributes.tag === "pre" && html.startsWith("\n")) return `\n${html}`;
   const isSplit = (look.display === "flex" || look.display === "grid") && !isBareLine(words);
-  return isSplit || (html === "" && attributes.tag === undefined) ? oneLine(html) : html;
+  return isSplit || html === "" ? oneLine(html) : html;
 };
 
 /** What an element holds, as HTML. */

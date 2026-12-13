@@ -55,6 +55,9 @@ export const pinnedAxes = (dressed: Pick<Dressed, "entries">): { across: boolean
 
 export const hasOffsets = (dressed: Pick<Dressed, "entries">): boolean => OFFSETS.some((name) => isSet(dressed, name));
 
+/** The values of a look. */
+export const styleOf = ({ entries }: Pick<Dressed, "entries">): Style => Object.fromEntries([...entries].map(([name, { value }]) => [name, value]));
+
 /** Entries for values that no rule gives. */
 export const entriesOf = (style: Style): LookEntries =>
   new Map(

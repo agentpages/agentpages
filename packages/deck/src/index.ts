@@ -8,7 +8,7 @@ export type { HtmlSlide } from "./html/share/store.js";
 export { TAG_OF_KIND, themeCss } from "./html/write/css.js";
 export type { HtmlSource } from "./html/write/elements.js";
 export { themedKindOf } from "./html/write/kinds.js";
-export { lookOfElement, placesOf } from "./html/write/place.js";
+export { lookOfElement, type Placing, placesOf } from "./html/write/place.js";
 export { writeElements, writeSlide, writeTheme } from "./html/write/write.js";
 export type { ElementAttributes, LineEnd } from "./properties/attributes.js";
 export { faultMessage, isStyleName, type PropertyCode, type PropertyFault, styleFault, type PropertyWrite } from "./properties/check.js";

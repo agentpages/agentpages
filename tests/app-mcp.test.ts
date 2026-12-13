@@ -129,17 +129,17 @@ const CALL = { jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: "pag
 const AT = { url: `${ORIGIN}/p/${PAGE}/secret`, requestId: "request" };
 
 test.each([
-  { path: "/mcp", body: CALL, methods: ["pages_list"] },
-  { path: "/open", body: AT, methods: ["pages_open"] },
-  { path: "/host", body: { operation: "pages_heads", input: AT, requestId: "request" }, methods: ["pages_heads"] },
-  { path: "/view", body: { method: "agentpages/identity/get", params: {}, ...AT }, methods: ["agentpages/identity/get"] },
-  { path: "/signin", body: { token: ALICE.token }, methods: [] },
-])("[STORE-6] a body of more than maxRequestBytes to $path answers 413, whatever length it claims, and reaches no Store", async ({ path, body, methods }) => {
+  { path: "/mcp", body: CALL, methods: ["pages_list"], most: maxRequestBytes },
+  { path: "/open", body: AT, methods: ["pages_open"], most: maxRequestBytes },
+  { path: "/host", body: { operation: "pages_heads", input: AT, requestId: "request" }, methods: ["pages_heads"], most: maxRequestBytes },
+  { path: "/view", body: { method: "agentpages/identity/get", params: {}, ...AT }, methods: ["agentpages/identity/get"], most: maxRequestBytes },
+  { path: "/signin", body: { token: ALICE.token }, methods: [], most: 4096 },
+])("[STORE-6] a body of more than $most bytes to $path answers 413, whatever length it claims, and reaches no Store", async ({ path, body, methods, most }) => {
   const { app, logs } = await started();
-  const largest = await app.fetch(large({ path, body, bytes: maxRequestBytes }));
+  const largest = await app.fetch(large({ path, body, bytes: most }));
   await largest.text();
   const reached = methodsIn(logs);
-  const refused = await app.fetch(large({ path, body, bytes: maxRequestBytes + 1 }));
+  const refused = await app.fetch(large({ path, body, bytes: most + 1 }));
 
   expect([largest.status, refused.status]).toStrictEqual([200, 413]);
   expect([reached, methodsIn(logs)]).toStrictEqual([methods, methods]);

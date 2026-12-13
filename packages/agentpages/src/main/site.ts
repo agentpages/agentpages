@@ -1,4 +1,5 @@
 import type { Authenticator } from "../auth/authenticator.js";
+import { frameOrigin } from "../frame/origin.js";
 import { htmlResponse } from "../http/html.js";
 import { refusal } from "../http/refusal.js";
 import { routeIn, type Site } from "../http/site.js";
@@ -20,7 +21,7 @@ const policy = (origin: string): string =>
     "script-src 'self'",
     "style-src 'self'",
     "connect-src 'self'",
-    `frame-src ${origin.replace("://", "://*.")}`,
+    `frame-src ${frameOrigin(origin, "*")}`,
     "base-uri 'none'",
     "form-action 'none'",
     "frame-ancestors 'none'",

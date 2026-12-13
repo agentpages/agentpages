@@ -1,7 +1,7 @@
 import type { Faults, HtmlFaultCode, Place } from "../faults/faults.js";
 import { unknownReason, valueReason } from "../look/hints.js";
-import { isIdle } from "../look/idle.js";
-import type { Look, Misfit, Stray } from "../look/look.js";
+import { isIdle, slightReason } from "../look/idle.js";
+import type { Environment, Look, Misfit, Stray } from "../look/look.js";
 import type { Styler } from "../look/styler.js";
 import { textOfAll } from "../css/nodes.js";
 import { type TagNode, tagText } from "../source/nodes.js";
@@ -15,12 +15,21 @@ export interface Making {
   files: ReadonlySet<string>;
 }
 
+/** The look of an element, or nothing when its CSS hides it, which a notice says. */
+export const shownLook = ({ styler, notices }: Making, { node, around }: { node: TagNode; around: Environment }): Look | undefined => {
+  const look = styler.lookOf(node, { around });
+  if (look.display !== "none") return look;
+  notices.add(`Line ${String(node.place.line)}: <${node.tag}> has display: none and is left out.`);
+  return undefined;
+};
+
 /** Refuses something about an element, where it starts or at one of its attributes. */
 export const refuse = ({ faults }: Making, { node, code, reason, property, place }: { node: TagNode; code: HtmlFaultCode; reason: string; property?: string; place?: Place }): void => {
   faults.add({ code, place: place ?? node.attributes.get(property ?? "")?.place ?? node.place, element: tagText(node), reason, ...(property === undefined ? {} : { property }) });
 };
 
-const refuseMisfit = ({ faults }: Making, { name, message, code, declaration }: Misfit): void => {
+/** Refuses a value that is none of its property. */
+export const refuseMisfit = ({ faults }: Making, { name, message, code, declaration }: Misfit): void => {
   const reason = message === "" ? valueReason(name, declaration.text) : `${declaration.name}: ${message}`;
   faults.add({ code, place: declaration.place, element: declaration.element, property: declaration.name, reason });
 };
@@ -34,6 +43,8 @@ const refuseStray = ({ faults }: Making, { name, parts, declaration }: Stray): v
 export const reportLook = (making: Making, { look, without = [] }: { look: Look; without?: readonly string[] }): void => {
   for (const misfit of look.misfits) refuseMisfit(making, misfit);
   for (const stray of look.strays.values()) {
-    if (!without.includes(stray.name) && !isIdle(stray)) refuseStray(making, stray);
+    const slight = slightReason(stray);
+    if (slight !== undefined) making.notices.add(slight);
+    else if (!without.includes(stray.name) && !isIdle(stray)) refuseStray(making, stray);
   }
 };

@@ -632,6 +632,8 @@ A deck is a page of a type whose collection `deck` is live under the model `deck
 | a picture in a `background` | a `picture` pinned behind what the element holds |
 | `:root`, with colours and fonts as variables | the colours and fonts of the theme |
 
+Rough: a picture behind a box may sit up to half a pixel off when its height is not whole. At the rounded corners of the box, its colour may show through the edge of the picture.
+
 Elements stand in the order in which CSS paints them. One that is pinned in an element that is not positioned stands where CSS measures it from. The rows of a `<chart>` follow its attributes, which are one line of JSON, and an empty line.
 
 A refusal names all faults at once, up to a hundred. A Store refuses as `limit` HTML of more than 200,000 letters, of more than 2,000 elements or of elements more than 24 deep. It may refuse other HTML that takes far more work than thirty full slides, and then says what most of the work is for.

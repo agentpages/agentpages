@@ -4,7 +4,7 @@ import type { Environment, Look, Stray } from "../look/look.js";
 import { isTag, type SourceNode, type TagNode, type TextNode } from "../source/nodes.js";
 import { valueOf } from "./draft.js";
 import { centred } from "./grid.js";
-import { type Making, refuse } from "./making.js";
+import { type Making, refuse, shownLook } from "./making.js";
 
 /** An element with its look, and what is in it. */
 export interface Box {
@@ -61,6 +61,12 @@ const SPACE_ONLY = /^[ \t\n\r\f]*$/u;
 /** Whether something is only the space between tags. */
 export const isBlank = (inside: Inside): boolean => !isBox(inside) && SPACE_ONLY.test(inside.text);
 
+/** Whether words in a line show anything: a letter, or a break. */
+export const isShown = (inside: Inside, around: Environment): boolean => {
+  if (!isBox(inside)) return isPre(around) ? inside.text !== "" : !isBlank(inside);
+  return inside.node.tag === "br" || inside.children.some((child) => isShown(child, inside.look.environment));
+};
+
 const isLaidOut = (display: string): boolean => /(?:flex|grid)$/u.test(display);
 
 /** Whether what is in an element is laid out as flex or grid has it. */
@@ -84,14 +90,13 @@ export class Boxes {
       refuse(this.#making, { node, code: "tag_unknown", reason: unknownTag(node.tag) });
       return undefined;
     }
-    const look = this.#making.styler.lookOf(node, { around });
-    if (look.display === "none") {
-      this.#making.notices.add(`Line ${String(node.place.line)}: <${node.tag}> has display: none and is left out.`);
-      return undefined;
-    }
+    const look = shownLook(this.#making, { node, around });
+    if (look === undefined) return undefined;
     const inner = this.#inside(node, look);
     const display = displayWith(inner, { look, node });
-    return centred({ node, look, display, children: inner.map((child) => blockified(child, isLaidOut(display) || node.tag === "shape")) });
+    const isInFlex = isLaidOut(display) || node.tag === "shape";
+    const shown = inner.filter((child) => isInFlex || !isBox(child) || child.node.isImplied !== true);
+    return centred({ node, look, display, children: shown.map((child) => blockified(child, isInFlex)) });
   }
 
   #inside(node: TagNode, look: Look): Inside[] {

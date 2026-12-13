@@ -22,6 +22,8 @@ export interface TagNode {
   parent: TagNode | undefined;
   /** Where it stands among the elements of its parent, from 1. */
   position: number;
+  /** Whether nobody wrote it: a browser makes an empty paragraph of a `</p>` that closes nothing. */
+  isImplied?: true;
   place: Place;
 }
 

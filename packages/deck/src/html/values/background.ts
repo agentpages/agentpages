@@ -54,7 +54,7 @@ const gradientText = ({ image, position, size, repeat }: LayerParts, around: Sur
 
 const pictureOf = ({ position, size }: LayerParts, { source, around }: { source: string; around: Surroundings }): BackedPicture => {
   const wanted = isSaid(size) ? printed(size, around) : "auto";
-  if (!/^(?:cover|contain|100%(?: 100%)?)$/u.test(wanted)) throw new Unfit("A picture behind something has the size cover, contain or 100%. For another, place an <img>");
+  if (!/^(?:cover|contain|100%(?: 100%)?)$/u.test(wanted)) throw new Unfit("A picture behind something is url(file:<id>) with the size cover, contain or 100%. For another size, place an <img>");
   return { source, fit: wanted.startsWith("100%") ? "fill" : wanted, at: isSaid(position) ? positionText(position, around) : "0% 0%" };
 };
 
@@ -74,9 +74,9 @@ const inTurn = (groups: readonly CssPart[][], at: number): CssPart[] => groups[a
 export const backingOf = (parts: BackgroundParts, around: Surroundings): Backing => {
   const [position, size, repeat] = [listOf(parts.position), listOf(parts.size), listOf(parts.repeat)];
   const layers = listOf(parts.image).flatMap((image, at) => layerOf({ image, position: inTurn(position, at), size: inTurn(size, at), repeat: inTurn(repeat, at) }, around));
-  const [colour] = parts.color ?? [];
+  const [colour, ...more] = parts.color ?? [];
   if (colour === undefined || wordOf(colour) === "initial") return { layers, colour: undefined };
-  const text = colourText(colour, around.colour);
+  const text = more.length === 0 ? colourText(colour, around.colour) : undefined;
   if (text === undefined) throw new Unfit(`"${textOfAll(parts.color ?? [])}" is no colour: write a hex one, or var(--name) of the theme`);
   return { layers, colour: text };
 };
@@ -84,25 +84,29 @@ export const backingOf = (parts: BackgroundParts, around: Surroundings): Backing
 const IMAGE = /^(?:[\w-]*gradient|url|image-set|element|cross-fade)$/iu;
 const PLACES = /^(?:left|right|top|bottom|center|cover|contain|auto)$/u;
 const REPEATS = /^(?:no-repeat|repeat|repeat-x|repeat-y|round|space)$/u;
-const IGNORED = /^(?:scroll|local|fixed|border-box|padding-box|content-box)$/u;
+const ATTACHMENTS = /^(?:scroll|local|fixed)$/u;
+const BOXES = /^(?:border-box|padding-box|content-box)$/u;
 
 const isImage = (part: CssPart): boolean => part.type === "Url" || isFunction(part, IMAGE) || wordOf(part) === "none";
 
 const isLength = (part: CssPart): boolean =>
   PLACES.test(wordOf(part) ?? "") || ["Number", "Dimension", "Percentage"].includes(part.type) || isFunction(part, /^(?:calc|min|max|clamp)$/iu);
 
-const kindOfPart = (part: CssPart, isAfterSlash: boolean): keyof BackgroundParts | "ignored" => {
+type LayerPart = keyof BackgroundParts | "attachment" | "box";
+
+const kindOfPart = (part: CssPart, isAfterSlash: boolean): LayerPart => {
   const word = wordOf(part) ?? "";
   if (isImage(part)) return "image";
   if (REPEATS.test(word)) return "repeat";
-  if (IGNORED.test(word)) return "ignored";
+  if (ATTACHMENTS.test(word)) return "attachment";
+  if (BOXES.test(word)) return "box";
   if (!isLength(part)) return "color";
   return isAfterSlash ? "size" : "position";
 };
 
 /** One layer of the shorthand, sorted by longhand. */
-const sorted = (layer: readonly CssPart[]): Record<keyof BackgroundParts | "ignored", CssPart[]> => {
-  const held: Record<keyof BackgroundParts | "ignored", CssPart[]> = { color: [], image: [], position: [], size: [], repeat: [], ignored: [] };
+const sorted = (layer: readonly CssPart[]): Record<LayerPart, CssPart[]> => {
+  const held: Record<LayerPart, CssPart[]> = { color: [], image: [], position: [], size: [], repeat: [], attachment: [], box: [] };
   const slash = layer.findIndex((part) => isOperator(part, "/"));
   for (const [at, part] of layer.entries()) {
     if (at !== slash) held[kindOfPart(part, slash !== -1 && at > slash)].push(part);
@@ -113,6 +117,16 @@ const sorted = (layer: readonly CssPart[]): Record<keyof BackgroundParts | "igno
 const COMMA: CssPart = { type: "Operator", value: "," };
 const word = (name: string): CssPart => ({ type: "Identifier", name });
 
+/** What a layer says of how it scrolls and where it ends. Its first box is where it starts, and its last where it is cut. */
+const extrasOf = ({ attachment: [attachment], box }: Record<LayerPart, CssPart[]>): [string, CssPart[]][] => {
+  const [origin, clip] = [box[0], box.at(-1)];
+  return [
+    ...(attachment === undefined ? [] : [["background-attachment", [attachment]] satisfies [string, CssPart[]]]),
+    ...(origin === undefined ? [] : [["background-origin", [origin]] satisfies [string, CssPart[]]]),
+    ...(clip === undefined ? [] : [["background-clip", [clip]] satisfies [string, CssPart[]]]),
+  ];
+};
+
 /** The longhands that the shorthand `background` stands for. */
 export const backgroundParts = (parts: readonly CssPart[]): [string, CssPart[]][] => {
   const layers = splitAt(parts, ",").map(sorted);
@@ -122,5 +136,5 @@ export const backgroundParts = (parts: readonly CssPart[]): [string, CssPart[]][
     layers.flatMap((layer, at) => [...(at === 0 ? [] : [COMMA]), ...(layer[name].length === 0 ? [word("initial")] : layer[name])]),
   ]);
   const colour = layers.at(-1)?.color ?? [];
-  return [["background-color", colour.length === 0 ? [word("initial")] : colour], ...lists];
+  return [["background-color", colour.length === 0 ? [word("initial")] : colour], ...lists, ...layers.flatMap(extrasOf)];
 };

@@ -1,12 +1,11 @@
 import type { SlideElement } from "../../elements/elements.js";
-import type { Style } from "../../properties/styles.js";
 import type { Theme } from "../../theme/theme.js";
 import type { ElementContent } from "../content.js";
 import { attributesText } from "./attributes.js";
 import { TAG_OF_KIND } from "./css.js";
 import { classNames, innerHtml } from "./inner.js";
 import { themedKindOf } from "./kinds.js";
-import { lookOfElement, placesOf } from "./place.js";
+import { lookOfElement, type Placing, placesOf } from "./place.js";
 import { type Attributes, element, opening, styleText } from "./tags.js";
 
 /** What some slides are written with: the looks they share, and what their elements hold. */
@@ -21,7 +20,7 @@ interface Spot {
   /** Whether each space counts here, so that none may be added. */
   isPre: boolean;
   /** What to say of its place beside its look. */
-  place: Style;
+  place: Placing;
 }
 
 /** Whether a tag has no end, for nothing is ever in it. */

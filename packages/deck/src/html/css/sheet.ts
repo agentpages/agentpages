@@ -2,7 +2,7 @@ import { type CssNodePlain, type DeclarationPlain, type RulePlain, type Selector
 import type { Faults, Place } from "../faults/faults.js";
 import { cut } from "../faults/faults.js";
 import { isShallow, textOf, treeOfCss } from "./nodes.js";
-import { type Selector, selectorOf, SELECTORS } from "./selector.js";
+import { MOST_COMPOUNDS, type Selector, selectorOf, SELECTORS } from "./selector.js";
 
 /** A property as it was written, and where. */
 export interface Declaration {
@@ -58,12 +58,22 @@ const declarationOf = (node: DeclarationPlain, { sheet, element }: { sheet: Shee
   element,
 });
 
+const ONE_SIZE = "A slide has one size and no motion in CSS. Write plain rules; for a reveal, put step=\"1\" and enter=\"fade\" on the element";
+
+const AT_RULES: Readonly<Record<string, string>> = {
+  media: ONE_SIZE,
+  container: ONE_SIZE,
+  keyframes: ONE_SIZE,
+  import: "A slide loads no stylesheet. Write its rules in the <style>",
+  "font-face": "A slide loads no font. Name fonts that a computer has, with a family such as sans-serif after them",
+};
+
 const atRuleFault = (sheet: Sheet, { node, name }: { node: CssNodePlain; name: string }): void => {
   sheet.faults.add({
     code: "at_rule",
     place: placeIn(node, sheet),
     element: `@${name}`,
-    reason: "A slide has one size and no motion in CSS. Write plain rules; for a reveal, put step=\"1\" and enter=\"fade\" on the element",
+    reason: (Object.hasOwn(AT_RULES, name) ? AT_RULES[name] : undefined) ?? `A slide has no @${name}. Write plain rules, without it`,
   });
 };
 
@@ -79,13 +89,18 @@ const declarationsIn = (nodes: readonly CssNodePlain[], { sheet, element }: { sh
 
 const selectorsOf = (rule: RulePlain): SelectorPlain[] => (rule.prelude.type === "SelectorList" ? rule.prelude.children.filter((child) => child.type === "Selector") : []);
 
+const selectorReason = ({ children }: SelectorPlain): string => {
+  const steps = children.filter(({ type }) => type === "Combinator").length + 1;
+  return steps > MOST_COMPOUNDS ? `This selector goes through ${String(steps)} elements, and ${String(MOST_COMPOUNDS)} are the most. Put a class on the element` : `This selector is not read. There are: ${SELECTORS}`;
+};
+
 const rulesOf = (rule: RulePlain, sheet: Sheet): SheetRule[] => {
   const element = selectorText(rule.prelude, sheet);
   const declarations = declarationsIn(rule.block.children, { sheet, element });
   return selectorsOf(rule).flatMap((written) => {
     const selector = selectorOf(written);
     if (selector !== undefined) return [{ selector, declarations }];
-    sheet.faults.add({ code: "selector_unknown", place: placeIn(rule, sheet), element: selectorText(written, sheet), reason: `This selector is not read. There are: ${SELECTORS}` });
+    sheet.faults.add({ code: "selector_unknown", place: placeIn(rule, sheet), element: selectorText(written, sheet), reason: selectorReason(written) });
     return [];
   });
 };

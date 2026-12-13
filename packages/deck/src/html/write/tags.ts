@@ -6,7 +6,7 @@ import { quoted } from "./escape.js";
 export type Attributes = Record<string, string | undefined>;
 
 /** CSS in an attribute: names of fonts stand in single quotes, so that the double ones of the attribute need no escape. */
-export const styleText = (style: Style): string | undefined => {
+export const styleText = (style: Style & { isolation?: string }): string | undefined => {
   const css = cssOf(style);
   return css === "" ? undefined : css.includes("'") ? css : css.replaceAll('"', "'");
 };

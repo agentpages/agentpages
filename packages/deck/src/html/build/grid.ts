@@ -24,8 +24,16 @@ const asFlex = (look: Look): Look => {
   return { ...look, entries, strays };
 };
 
+/** `justify-items` does nothing in a flex group. */
+const withoutIdle = (box: Box): Box => {
+  const strays = new Map(box.look.strays);
+  strays.delete("justify-items");
+  return { ...box, look: { ...box.look, strays } };
+};
+
 export const centred = (box: Box): Box => {
   const { look, display, children } = box;
+  if (look.strays.has("justify-items") && display.endsWith("flex")) return withoutIdle(box);
   const isCentring = look.strays.has("justify-items") || look.strays.has("align-content");
   const isPlain = display.endsWith("grid") && !look.entries.has("grid-template-columns");
   return isCentring && isPlain && children.filter(isSolid).length <= 1 ? { ...box, look: asFlex(look), display: "flex" } : box;

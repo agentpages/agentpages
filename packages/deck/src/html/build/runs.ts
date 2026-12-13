@@ -1,7 +1,7 @@
 import { INITIAL } from "../look/base.js";
 import { pxOf } from "../look/environment.js";
 import type { Environment } from "../look/look.js";
-import { type Box, type Inside, isBlank, isBox, isDrawn, isPre, isWords } from "./boxes.js";
+import { type Box, type Inside, isBlank, isBox, isDrawn, isShown, isWords } from "./boxes.js";
 import { isPinned } from "./draft.js";
 import { WORD_LOOK } from "./marks.js";
 
@@ -19,7 +19,7 @@ export const runsIn = ({ children, look: { environment } }: Box, isLaidOut: bool
     else if (last !== undefined && "words" in last) last.words.push(child);
     else runs.push({ words: [child] });
   }
-  return runs.filter((run) => "box" in run || isPre(environment) || !run.words.every(isBlank));
+  return runs.filter((run) => "box" in run || run.words.some((word) => isShown(word, environment)));
 };
 
 const INLINE_BOX = /^inline-/u;

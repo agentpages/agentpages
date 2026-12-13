@@ -5,7 +5,7 @@ import { isTag, type SourceNode, type TagNode } from "../source/nodes.js";
 import type { Surroundings } from "../values/amount.js";
 import { slideAttributesOf } from "./attributes.js";
 import { Blocks } from "./blocks.js";
-import { type Box, Boxes, type Inside, isBlank, isBox, isWords } from "./boxes.js";
+import { type Box, Boxes, type Inside, isBlank, isBox, isDrawn, isWords } from "./boxes.js";
 import { type DraftSlide, rebased } from "./draft.js";
 import { type Making, refuse, reportLook } from "./making.js";
 
@@ -20,7 +20,7 @@ const OF_PAGE = [
 const PAGE_STRAYS = ["overflow", "overflow-x", "overflow-y", "max-height", "min-width", "aspect-ratio", "page-break-inside"];
 
 /** Tags of a page that show nothing. */
-const UNSEEN = new Set(["style", "title", "meta"]);
+const UNSEEN = new Set(["style", "meta"]);
 
 /** What to do with a tag that is in no slide. */
 const strayReason = (tag: string): string =>
@@ -63,6 +63,7 @@ export class Slides {
       if (!isTag(node)) return this.#loose(node);
       if (node.tag === "section") return [{ node, above }];
       if (UNSEEN.has(node.tag)) return [];
+      if (node.tag === "title") return this.#title();
       if (!hasSection(node)) {
         refuse(this.#making, { node, code: "tag_unknown", reason: strayReason(node.tag) });
         return [];
@@ -70,6 +71,11 @@ export class Slides {
       const around = above[0]?.environment ?? this.#making.styler.outermost;
       return this.#sections(node.children, [this.#making.styler.lookOf(node, { around }), ...above]);
     });
+  }
+
+  #title(): [] {
+    this.#making.notices.add("<title> is left out: it is no part of a slide. The deck has a title of its own.");
+    return [];
   }
 
   #loose({ text, place }: Exclude<SourceNode, TagNode>): [] {
@@ -111,7 +117,7 @@ export class Slides {
 
   #paragraph(inside: Inside): Inside[] {
     if (!isBox(inside)) return [inside];
-    if (inside.children.every(isWords)) return inside.children;
+    if (!isDrawn(inside) && inside.children.every(isWords)) return inside.children;
     refuse(this.#making, { node: inside.node, code: "words_box", reason: "Notes are paragraphs of words: write <p> in the <aside>. For a box on the slide, use a <div>" });
     return [];
   }

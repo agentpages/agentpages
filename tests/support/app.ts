@@ -1,18 +1,20 @@
 import { type Answer, TOOL_SCHEMAS } from "@agentpages/protocol";
-import { createMemoryStorage } from "@agentpages/server";
+import { createMemoryStorage, unlimited } from "@agentpages/server";
 import { SESSION_SCHEME } from "@agentpages/shell";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import { type App, open, type OpenedView, type Options, type Secrets } from "agentpages";
+import { type App, CAPABILITY, open, type OpenedView, type Options, tokenAuthenticator, type TokenUser } from "agentpages";
 import { isObject } from "./json.ts";
 import { fakeProcess, type FakeProcess } from "./render-process.ts";
 import { HTML, op, PAGE, resultOf, START } from "./store.ts";
 
 export const ORIGIN = "http://localhost:4747";
 
-export const ALICE: Secrets = { subject: "alice", name: "Alice", token: "token-of-alice-that-nobody-can-guess", key: "a-key-of-the-server-that-nobody-can-guess" };
+export const KEY = "a-key-of-the-server-that-nobody-can-guess";
+
+export const ALICE: TokenUser = { subject: "alice", name: "Alice", token: "token-of-alice-that-nobody-can-guess" };
 
 /** Another person, who runs the same Store under the same key. */
-export const BOB: Secrets = { ...ALICE, subject: "bob", name: "Bob", token: "token-of-bob-that-nobody-can-guess" };
+export const BOB: TokenUser = { subject: "bob", name: "Bob", token: "token-of-bob-that-nobody-can-guess" };
 
 export const ASSETS: Options["assets"] = { shellJs: "shell()", shellCss: "main { color: red }", signinJs: "signin()", renderJs: "render()" };
 
@@ -29,13 +31,15 @@ export const startedProcess = (complaint?: string): FakeProcess => {
 export interface Server {
   app: App;
   options: Options;
+  /** The token of the one user it knows. */
+  token: string;
   /** Everything logged, oldest first. */
   logs: unknown[];
   clock: { time: number };
 }
 
-/** A server over memory, whose clock stands still. */
-export const started = async (changed: Partial<Options> = {}): Promise<Server> => {
+/** A server over memory, whose clock stands still. Its one user is `user`. */
+export const started = async ({ user = ALICE, ...changed }: Partial<Options> & { user?: TokenUser } = {}): Promise<Server> => {
   const clock = { time: START };
   const logs: unknown[] = [];
   const logger: Options["logger"] = {
@@ -43,8 +47,9 @@ export const started = async (changed: Partial<Options> = {}): Promise<Server> =
       logs.push(record);
     },
   };
-  const options: Options = { storage: createMemoryStorage(), origin: ORIGIN, secrets: ALICE, clock: { now: () => clock.time }, logger, assets: ASSETS, types: [], ...changed };
-  return { app: await open(options), options, logs, clock };
+  const parts = { storage: createMemoryStorage(), authenticator: tokenAuthenticator(user), capability: CAPABILITY, limiter: unlimited, logger };
+  const options: Options = { ...parts, origin: ORIGIN, key: KEY, clock: { now: () => clock.time }, assets: ASSETS, types: [], ...changed };
+  return { app: await open(options), options, token: user.token, logs, clock };
 };
 
 export interface Post {
@@ -66,8 +71,8 @@ export const get = (app: App, [url, authorization]: [string, string?]): Promise<
   app.fetch(new Request(url, { headers: authorization === undefined ? {} : { authorization } }));
 
 /** The session of whoever signs in with the token of a server. */
-export const sessionOf = async ({ app, options }: Server): Promise<string> => {
-  const body: unknown = await (await post(app, { path: "/signin", body: { token: options.secrets.token } })).json();
+export const sessionOf = async ({ app, token }: Server): Promise<string> => {
+  const body: unknown = await (await post(app, { path: "/signin", body: { token } })).json();
   return String(isObject(body) ? body.session : undefined);
 };
 
@@ -107,10 +112,10 @@ export const opened = async (app: App, viewing: Viewing): Promise<OpenedView> =>
 export type Revision = "2025-11-25" | "2026-07-28";
 
 /** The SDK's own client, as the agent of a server's user. */
-export const agentOf = async ({ app, options }: Server, revision: Revision = "2026-07-28"): Promise<Client> => {
+export const agentOf = async ({ app, options, token }: Server, revision: Revision = "2026-07-28"): Promise<Client> => {
   const transport = new StreamableHTTPClientTransport(new URL(`${options.origin}/mcp`), {
     fetch: (url, init) => app.fetch(new Request(url, init)),
-    requestInit: { headers: { authorization: `Bearer ${options.secrets.token}` } },
+    requestInit: { headers: { authorization: `Bearer ${token}` } },
   });
   const client = new Client({ name: "agent", version: "1.0.0" }, revision === "2026-07-28" ? { versionNegotiation: { mode: "auto" } } : {});
   await client.connect(transport);
@@ -153,3 +158,7 @@ export const shown = async (content: Record<string, unknown> = {}): Promise<{ se
   const url = await published(server, { access: "link-read", content });
   return { server, url, src: (await opened(server.app, { url })).src };
 };
+
+/** What a server says to a request that is not for it. */
+export const wrongHost = (origin: string, requested: string): string =>
+  `This server answers at ${origin}, and this request is for ${requested}. Open ${origin}. Behind a proxy, the origin of the server is the address people open, and the proxy passes on the Host header as it came.\n`;

@@ -23,6 +23,8 @@ export interface Environment {
   /** All that the element has, for `inherit`. */
   own: Style;
   variables: Variables;
+  /** What stands before an item of a list: `disc`, `decimal`, `none` and the like. */
+  mark: string;
 }
 
 /** A property of CSS that no slide has, which may still be fine where it stands. */

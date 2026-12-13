@@ -42,7 +42,7 @@ A test states a requirement from the spec or a feature from [spec/features.md](s
 - **Conformance tests** check one implementation against the spec. They are written once and run against every adapter.
 - **End-to-end tests** live in `tests/` and run the whole system in one process with in-memory adapters: an agent publishes over MCP, a page loads in a host, viewers write, the agent reads it back. No network, no external services.
 - **Browser tests** live in `browser/` and run the built command in Chromium, for what no test in Node can show. Install it once with `pnpm exec playwright install chromium`.
-- **Mutation testing** changes the code and reruns the tests. Every change must make a test fail.
+- **Mutation testing** changes the code and reruns the tests. Every change must make a test fail. Every pull request tests every change to every source file. Earlier runs only tell it which test to try first: a change counts as noticed when a test fails now. While you work, run `pnpm test:mutation <file>`, or `pnpm test:mutation changed` for the source files your branch touches.
 
 ## Rules and their enforcers
 
@@ -73,7 +73,7 @@ A test states a requirement from the spec or a feature from [spec/features.md](s
 | Pull request description within 250 words | CI |
 | Design rules 1 to 7 | review |
 
-`pnpm check` runs every command above except `check:upstream` and `test:browser`. CI runs the same commands and `test:browser`, with mutation testing split into parallel shards.
+`pnpm check:quick` builds, then runs all of them at the same time except `test:mutation`, `test:browser` and `check:upstream`. `pnpm check` adds `test:mutation`. CI runs the same commands and `test:browser`, with mutation testing split into shards that take equally long.
 
 ## Roles
 

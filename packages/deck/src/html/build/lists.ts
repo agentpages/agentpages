@@ -1,28 +1,29 @@
 import type { Style } from "../../properties/styles.js";
-import type { ListItem } from "../content.js";
+import type { ListItem, SlideWords } from "../content.js";
 import type { LookEntry, Environment } from "../look/look.js";
-import { wordOf } from "../css/nodes.js";
-import { type Box, type Inside, isBlank, isBox, isWords } from "./boxes.js";
+import { type Box, type Inside, isBlank, isBox } from "./boxes.js";
 import { rebased } from "./draft.js";
-import { gapOf, reportItem } from "./list-report.js";
+import { isLine, linesOf } from "./line.js";
+import { gapOf, reportItem, reportMark } from "./list-report.js";
 import { lookBeside, WORD_LOOK } from "./marks.js";
 import { WordReader } from "./word-reader.js";
 
 const isListTag = ({ node: { tag } }: Box): boolean => tag === "ul" || tag === "ol";
 
-const marksOf = (box: Box): string | undefined => wordOf(box.look.strays.get("list-style-type")?.parts[0]);
+const markOf = (box: Box): string => box.look.environment.mark;
 
-const isItem = (inside: Inside): boolean =>
-  isBox(inside) &&
-  inside.node.tag === "li" &&
-  /^(?:list-item|block)$/u.test(inside.display) &&
-  marksOf(inside) !== "none" &&
-  inside.children.every((child) => isWords(child) || (isBox(child) && isList(child)));
+/** Whether a browser puts a dot or a number before an element. */
+export const isMarked = (box: Box): boolean => box.node.tag === "li" && box.display === "list-item" && markOf(box) !== "none";
+
+const isItem = (inside: Inside): boolean => isBox(inside) && isMarked(inside) && inside.children.every((child) => isLine(child) || (isBox(child) && isList(child)));
+
+/** Whether an element is an item in no list, which still has its dot. */
+export const isLoneItem = (box: Box): boolean => isItem(box) && markOf(box) !== "decimal";
 
 /** Whether an element is a list of words with marks, and not boxes one under the other. */
 export const isList = (box: Box): boolean => {
   const items = box.children.filter((child) => !isBlank(child));
-  return isListTag(box) && marksOf(box) !== "none" && !box.display.endsWith("grid") && items.length > 0 && items.every(isItem);
+  return isListTag(box) && !box.display.endsWith("grid") && items.length > 0 && items.every(isItem);
 };
 
 interface Reading {
@@ -43,23 +44,34 @@ export class Lists extends WordReader {
     return gapOf(this.making, boxesIn(list));
   }
 
+  /** An item that is in no list, and those in it. */
+  ofLone(item: Box): ListItem[] {
+    const around = item.look.environment;
+    return [{ depth: 0, ordered: false, words: this.#words(item) }, ...this.#inner(item, { depth: 1, around })];
+  }
+
   #items({ list, depth, around }: Reading): ListItem[] {
+    reportMark(this.making, list);
     const items: ListItem[] = [];
     for (const item of boxesIn(list)) {
       reportItem(this.making, item);
-      items.push({ depth, ordered: list.node.tag === "ol", ...this.#words(item, around) });
-      for (const inner of item.children.filter(isBox).filter(isListTag)) {
-        reportItem(this.making, inner);
-        items.push(...this.#items({ list: inner, depth: depth + 1, around }));
-      }
+      const look = this.#lookOf(item, around);
+      const read: ListItem = { depth, ordered: list.node.tag === "ol", words: this.#words(item), ...(Object.keys(look).length > 0 && { look }) };
+      items.push(read, ...this.#inner(item, { depth: depth + 1, around }));
     }
     return items;
   }
 
-  #words(item: Box, around: Environment): Pick<ListItem, "words" | "look"> {
-    const look = this.#lookOf(item, around);
-    const words = this.wording.of(item.children.filter((child) => !isBox(child) || !isListTag(child)), { around: item.look.environment });
-    return { words, ...(Object.keys(look).length > 0 && { look }) };
+  /** The items of the lists in an item. */
+  #inner(item: Box, { depth, around }: Omit<Reading, "list">): ListItem[] {
+    return boxesIn(item).filter(isListTag).flatMap((list) => {
+      reportItem(this.making, list);
+      return this.#items({ list, depth, around });
+    });
+  }
+
+  #words({ children, look }: Box): SlideWords[] {
+    return this.wording.ofLines(linesOf(children.filter((child) => !isBox(child) || !isListTag(child))), look.environment);
   }
 
   #lookOf(item: Box, around: Environment): Style {

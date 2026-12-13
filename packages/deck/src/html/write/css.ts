@@ -55,8 +55,8 @@ const writtenOf = (style: Style): Written[] => {
 };
 
 /** A look as CSS. */
-export const cssOf = (style: Style): string =>
-  writtenOf(style)
+export const cssOf = ({ isolation, ...style }: Style & { isolation?: string }): string =>
+  [...writtenOf(style), ...(isolation === undefined ? [] : [["isolation", isolation]])]
     .map(([name, value]) => `${name}:${value}`)
     .join("; ");
 

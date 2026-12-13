@@ -1,7 +1,8 @@
 import { writeSlide, writeTheme } from "@agentpages/deck";
 import { test } from "@playwright/test";
 import { accepted, NO_THEME } from "../tests/support/deck-html.ts";
-import { BASE, expectSame, FRAME, originalsOf, pageOf, picturesOf, STORED } from "./support/look.ts";
+import { BASE } from "./support/deck-pictures.ts";
+import { expectSame, FRAME, originalsOf, pageOf, picturesOf, STORED } from "./support/look.ts";
 
 test.use({ viewport: { width: 1920, height: 1080 } });
 test.setTimeout(60_000);
