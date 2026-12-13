@@ -597,27 +597,105 @@ type DocView =
 
 ### 5.8 Decks
 
-A deck is a page of a type whose collection `deck` is live under the model `deck` and whose collection `slides` is live under the model `slide` (section 6.2). An agent reads and writes slides as HTML and CSS, and edits them by op. `deck_edit` takes `{ opId, pageId, ops }` and `deck_read` takes `{ pageId, view }`, as `doc_edit` and `doc_read` do.
+A deck is a page of a type whose collection `deck` is live under the model `deck` and whose collection `slides` is live under the model `slide` (section 6.2). An agent reads and writes slides as HTML and CSS, and edits them by op.
 
-| Op | Takes | Does |
-|---|---|---|
-| `insert` | a place and HTML | Adds slides, or elements to a slide |
-| `replace` | slides, elements, notes or quoted words, and what takes their place | Writes them anew, or only the words |
-| `delete` | slides or elements | Removes them, with what they hold |
-| `move` | slides or elements, and a place | Reorders or regroups them |
-| `copy` | slides or elements, and a place | Adds others like them, with ids of their own |
-| `set` | slides, elements, the deck or the theme, and properties | Changes those properties and no others |
-| `format` | quoted words and marks | Styles words |
-| `restore` | a slide or the deck, and a `revision` | Makes it what it was |
+```ts
+type DeckPlace =
+  | { deck: true }
+  | { slide: string }
+  | { element: string };
+
+type DeckSide = "before" | "after" | "start" | "end";
+
+type DeckThings =
+  | { slide: string }
+  | { slides: string[] }
+  | { element: string }
+  | { elements: string[] };
+
+type DeckWhere = {
+  where: { kind?: string; class?: string; slide?: string; section?: string };
+};
+
+type DeckSettable =
+  | DeckThings
+  | DeckWhere
+  | { deck: true }
+  | { theme: true };
+
+type DeckWritten = { slide: string } | { element: string };
+
+type DeckContent = { html: string };
+
+type DeckOp =
+  | { op: "insert"; at: DeckPlace; side: DeckSide; content: DeckContent }
+  | { op: "replace"; target: DeckWritten; content: DeckContent; ifHash?: string | string[]; force?: boolean }
+  | { op: "delete"; target: DeckThings; ifHash?: string | string[]; force?: boolean }
+  | { op: "move"; target: DeckThings; to: DeckPlace; side: DeckSide }
+  | { op: "copy"; target: DeckThings; to: DeckPlace; side: DeckSide }
+  | { op: "set"; target: DeckSettable; style?: Record<string, string | null>; attrs?: Record<string, unknown> };
+
+type DeckView =
+  | { kind: "outline" }
+  | { kind: "slide"; id: string }
+  | { kind: "element"; id: string }
+  | { kind: "search"; text: string }
+  | { kind: "since"; seq: number }
+  | { kind: "theme" };
+```
+
+| Id | Tool | Input | Output |
+|---|---|---|---|
+| `[DECK-31]` | `deck_edit` | `{ opId, pageId, ops: DeckOp[] }` | `{ seq: number, text: string, notices: string[] }` |
+| `[DECK-32]` | `deck_read` | `{ pageId, view: DeckView }` | `{ seq: number, text: string }` |
+
+| Op | Does |
+|---|---|
+| `insert` | Adds slides, or elements to a slide |
+| `replace` | Writes a slide or an element anew |
+| `delete` | Removes slides or elements, with what they hold |
+| `move` | Reorders or regroups slides or elements |
+| `copy` | Adds slides or elements like others, with ids of their own |
+| `set` | Changes the properties it names and no others |
 
 - A Store lists both tools exactly when `state.models` has `deck` and `slide`. `[DECK-1]`
 - An edit is one commit of all its ops or none, over as many slides as they name. Every target is the one in the deck as it was before the first op, or one that an earlier op of the edit names. `[DECK-2]`
+- On a page that is no deck they return `InvalidParams`, which says what to call instead. A deck nobody has written yet has no slides. `[DECK-33]`
+- The sides `before` and `after` of a slide or an element are beside it, and `start` and `end` are in it. `{ deck: true }` has only `start` and `end`. HTML that goes beside a slide or in the deck is slides, and any other is elements. `[DECK-34]`
+- A `<section>` and an element may bring an `id` that nothing in the deck has or had. Without one they get one. `[DECK-35]`
+- A `replace` keeps what it can: an element that has the `id` and the kind of one that was there is that one, and changes only in what differs. Of a `replace` of one element, the first of its kind that brings no `id` is that element. The first `<section>` of a `replace` of a slide is that slide, and the others follow it. `[DECK-36]`
+- Elements go to another slide with a `move` and keep their ids, unless that slide had an id before: then a notice says which is new. `[DECK-37]`
+- A `set` of a slide or an element takes properties of section 6.2 as `style`, one by one and no shorthand. Its `attrs` are the attributes there, `class`, the names of styles with a space between, and of a slide `skipped`. A `set` of the deck takes `title`, `size` and `cover` as `attrs`, and one of the theme `colors`, `fonts`, `kinds` and `styles`, each by name. `null` removes what it is set to. `[DECK-38]`
+- `where` is every element of the deck that has all it names: a kind, a style, a slide that it is on, a section that its slide is in. `[DECK-39]`
+- The `text` of an edit says what is new or changed: `@<id> <hash>` with a few words for each slide and, on a slide that was there, for each element, and `@gone <id>` for what is gone. `@order` has the ids of all slides when their order changed, `@deck` what the deck is, and `@theme` says that the theme changed. The view `since` says the same of all that changed after a `seq`. Of a slide whose `words` (section 6.3) changed it names every element that holds some. `[DECK-40]`
+- `since` beyond the log returns `ResyncRequired`, as `state/commits` does. `[DECK-41]`
+- `outline` has a line for each slide. `slide` and `element` have the line of what they show and of each element right in it, then the HTML. `search` finds words, whatever their case and spacing, and `theme` is the `<style>` of what the slides share. `seq` is the last commit that was read. `[DECK-42]`
+- `notices` says in words what an edit did that the agent may not expect. `[DECK-43]`
+- An edit after which the deck is as it was is refused. `[DECK-44]`
+- In `ops` and in `view`, a field or a value that is not of these types returns `InvalidParams` that names it and those there are. VER-1 is of every other field. `[DECK-45]`
+- Not in this version, and refused by name with what to do instead: the ops `format` and `restore`, the targets `find`, `cell` and `notes`, the contents `text` and `markdown`, and the views `layout` and `at`. `[DECK-46]`
 - An agent writes HTML and CSS: elements, a `<style>` of rules, and shorthands. The Store resolves them into the properties of section 6.2 and keeps no stylesheet. What cannot be stored is refused: the message names it, where in the HTML it is, and what may stand there. `[DECK-3]`
 - A look that elements share, by a class or by what they are, becomes a style of the theme. An element stores only what differs from its styles. `[DECK-4]`
 - New slides never change a style that the deck has. A style of the same name and the same look is that style. One of another look gets a free name, and a notice says which. Only a `set` of the theme changes what the deck shares. `[DECK-5]`
 - A read of a slide is HTML that gives the same slide when it is written again. Every element in it has its `id`, its classes, and the properties in which it differs from them. `[DECK-6]`
-- A `replace` or a `delete` of a whole slide or element takes its hash as `ifHash`, or `force: true`. Every other op merges with what others do, and takes none. `[DECK-7]`
-- An op that cannot be made is refused with a `code`. The message says what was received and what is allowed. `[DECK-8]`
+- A `replace` or a `delete` of a slide or an element that an earlier op of the edit did not make takes its hash as `ifHash`, or `force: true`. The hash is of the deck as it was before the first op, and covers all that is in the slide or the element. Every other op merges with what others do, and takes none. `[DECK-7]`
+- An op that cannot be made is refused with one of these as its `code`. The message names the op and the field, what was received and what is allowed, and for HTML the line and the column of each fault. `[DECK-8]`
+
+| Code | Error | Meaning |
+|---|---|---|
+| `target_none` | `Conflict` | Nothing there has the id, or fits the `where`. |
+| `guard_missing` | `InvalidParams` | The op needs an `ifHash` for each of its targets. |
+| `guard_mismatch` | `Conflict` | A hash does not match what is there now. |
+| `id_taken` | `InvalidParams` | Something has or had the id. |
+| `parent_cycle` | `InvalidParams` | An element would go into itself. |
+| `parent_unfit` | `InvalidParams` | An element would go into one that holds none. |
+| `kind_unknown` | `InvalidParams` | There is no such kind. |
+| `style_unknown`, `style_value` | `InvalidParams` | There is no such property or style, or it takes no such value. |
+| `attribute_unknown`, `attribute_value`, `attribute_missing` | `InvalidParams` | The same of an attribute, or it must be there. |
+| `op_form` | `InvalidParams` | What the op brings does not go with its target. |
+| `no_change` | `InvalidParams` | The deck is already what the ops make it. |
+| `limit` | `LimitExceeded` | A slide, the deck or the theme would hold too much. |
+| `limit`, `tag_unknown`, `text_loose`, `css_form`, `at_rule`, `selector_unknown`, `token_none`, `words_box`, `cell_box`, `place_unknown`, `file_none`, `drawing_form`, `chart_form` | `InvalidParams` | The HTML cannot be kept. With several faults the code is that of the first. |
 
 **The HTML of a slide.** Each slide is a `<section>`. The rules of every `<style>` apply by the order, the specificity and the inheritance of CSS, and so do its variables, units and sums. What a tag looks like is what a browser shows, but every margin and padding is 0, a size includes its padding and its border, a drawing is not cut at its box, and a border of cells is one.
 
