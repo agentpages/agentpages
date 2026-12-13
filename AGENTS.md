@@ -42,6 +42,7 @@ A test states a requirement from the spec or a feature from [spec/features.md](s
 - **Conformance tests** check one implementation against the spec. They are written once and run against every adapter.
 - **End-to-end tests** live in `tests/` and run the whole system in one process with in-memory adapters: an agent publishes over MCP, a page loads in a host, viewers write, the agent reads it back. No network, no external services.
 - **Browser tests** live in `browser/` and run the built command in Chromium, for what no test in Node can show. Install it once with `pnpm exec playwright install chromium`.
+- **Tests of speed** count work, such as what is read or the steps taken. Only browser tests read a clock.
 - **Mutation testing** changes the code and reruns the tests. Every change must make a test fail. Every pull request tests every change to every source file. Earlier runs only tell it which test to try first: a change counts as noticed when a test fails now. While you work, run `pnpm test:mutation <file>`, or `pnpm test:mutation changed` for the source files your branch touches.
 
 ## Rules and their enforcers
@@ -57,6 +58,7 @@ A test states a requirement from the spec or a feature from [spec/features.md](s
 | An exported type has a name of its own, and the glossary and the types agree | `pnpm lint:names` |
 | No guards for states the types rule out | `pnpm lint` |
 | Functions: 40 lines, 2 parameters, depth 2, complexity 8 at most | `pnpm lint` |
+| Tests outside `browser/` read no clock to measure speed | `pnpm lint` |
 | Static imports only | `pnpm lint:source` |
 | Behavior | `pnpm test` |
 | Behavior that only a browser shows | CI, `pnpm test:browser` |
