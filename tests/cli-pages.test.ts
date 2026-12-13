@@ -1,6 +1,6 @@
 import { TOOL_SCHEMAS } from "@agentpages/protocol";
 import { expect, test } from "vitest";
-import { clientOf, type Command, DOC_VIEW, newPlace, SLIDES_VIEW, stopped } from "./support/cli.ts";
+import { clientOf, type Command, DOC_VIEW, newPlace, SLIDES_VIEW, stopped, WHITEBOARD_VIEW } from "./support/cli.ts";
 import { isObject } from "./support/json.ts";
 import { ask } from "./support/sockets.ts";
 import { HTML, op, PAGE, resultOf } from "./support/store.ts";
@@ -26,6 +26,7 @@ test.each([
   ["a page", { text: HTML, content: { kind: "html", html: HTML } }],
   ["a document", { text: DOC_VIEW, content: { kind: "type", typeId: "doc", typeVersion: 1 } }],
   ["a deck", { text: SLIDES_VIEW, content: { kind: "type", typeId: "slides", typeVersion: 1 } }],
+  ["a board", { text: WHITEBOARD_VIEW, content: { kind: "type", typeId: "whiteboard", typeVersion: 1 } }],
 ])("[CMD-7] %s an agent published is there for a browser, after a restart too", async (_, { text, content }) => {
   const { start } = await newPlace();
   const first = await start();

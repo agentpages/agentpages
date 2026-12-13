@@ -8,8 +8,8 @@ interface Area {
   height: number;
 }
 
-/** How large the stage and each small slide are. A test changes them and calls `resized`. */
-export const room = { stage: { width: 960, height: 540 }, thumb: { width: 192, height: 108 } };
+/** How large the stage, each small slide and the canvas of a board are. A test changes them and calls `resized`. */
+export const room = { stage: { width: 960, height: 540 }, thumb: { width: 192, height: 108 }, canvas: { width: 1000, height: 600 } };
 
 const NOTHING: Area = { left: 0, top: 0, width: 0, height: 0 };
 
@@ -43,8 +43,21 @@ const rectOf = (element: Element): DOMRect => {
   return new DOMRect(50 + left * scale, 70 + top * scale, width * scale, height * scale);
 };
 
+/** Words on a board, in letters that are half as wide as they are large, of which a line has as many as there is room for. */
+const wordsOn = (words: HTMLElement): { width: number; height: number } => {
+  const [size, letters] = [px(words.style.fontSize), words.textContent.length];
+  return { width: px(words.style.width), height: Math.ceil((letters * size) / 2 / px(words.style.width)) * size * 1.3 };
+};
+
+/** How wide the longest of some words is. */
+function longest(this: HTMLElement): number {
+  return Math.max(...this.textContent.split(" ").map((word) => (word.length * px(this.style.fontSize)) / 2));
+}
+
 const roomOf = (element: Element): { width: number; height: number } => {
   if (element.matches(".box")) return room.stage;
+  if (element.matches(".canvas")) return room.canvas;
+  if (element instanceof HTMLElement && element.matches(".words")) return wordsOn(element);
   if (element.matches(".thumb")) return room.thumb;
   if (element.matches(".slide")) return canvasOf(element);
   const host = hostOf(element);
@@ -77,7 +90,7 @@ class Observer implements ResizeObserver {
 /** Everything whose size is watched. */
 export const watchedElements = (): Element[] => [...watched].flatMap(({ targets }) => Array.from(targets));
 
-const entryOf = (target: Element): ResizeObserverEntry => ({ target, contentRect: rectOf(target), borderBoxSize: [], contentBoxSize: [], devicePixelContentBoxSize: [] });
+const entryOf = (target: Element): ResizeObserverEntry => ({ target, contentRect: new DOMRect(0, 0, roomOf(target).width, roomOf(target).height), borderBoxSize: [], contentBoxSize: [], devicePixelContentBoxSize: [] });
 
 /** Tells everyone who watches the size of something, as a browser does after it laid out a page. */
 export const resized = (): void => {
@@ -111,6 +124,8 @@ export const layOut = (): void => {
   Element.prototype.scrollIntoView = function scroll(this: Element, how?: unknown) {
     scrolledTo.push([this, how]);
   };
+  Object.defineProperty(HTMLElement.prototype, "scrollWidth", { configurable: true, get: longest });
+  Element.prototype.setPointerCapture = () => {};
   sized("clientWidth", "width");
   sized("offsetWidth", "width");
   sized("clientHeight", "height");
