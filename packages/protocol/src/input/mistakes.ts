@@ -2,7 +2,7 @@ import * as v from "valibot";
 import type { MapRules } from "../common/schemas.js";
 import type { JsonObject } from "../common/types.js";
 import type { Issue } from "../common/validate.js";
-import { asked, choicesOf, fieldsOf } from "./asked.js";
+import { asked, choicesOf, fieldsOf, tagsOf } from "./asked.js";
 import {
   type Any,
   fieldOf,
@@ -88,9 +88,6 @@ const unchosen = ({ input, path }: Given, { key, choices }: { key: string; choic
   const wrong = isThere ? `must be ${either(choices)}, not ${received(input[key])}.${didYouMean(choices, input[key])}` : `missing. It must be ${either(choices)}.`;
   return { path: [...path, key], message: wrong };
 };
-
-/** The choices that tell an option of a variant from the others, as JSON. */
-const tagsOf = ({ key }: VariantLike, { entries }: ObjectLike): string[] => Object.entries(entries).flatMap(([name, schema]) => (name === key ? choicesOf(schema) : []));
 
 const inVariant = (given: Given & { schema: VariantLike; input: JsonObject }): Issue[] => {
   const { key, options } = given.schema;
