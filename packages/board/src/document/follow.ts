@@ -56,7 +56,7 @@ class KeptBoard {
     const [standing, written] = [idsOf(OF_STANDING), idsOf(OF_ELEMENTS)];
     for (const id of new Set([...standing, ...written])) set(this.#things, [id, thingAt(this.#map, id)]);
     for (const id of written) set(this.#elements, [id, elementIn(this.#things.get(id))]);
-    if (standing.size > 0) this.#tree = treeOf({ things: this.#things, kinds: KINDS });
+    this.#tree = treeOf({ things: this.#things, kinds: KINDS });
     const { standing: there } = this.#tree;
     return boardWith(this.#tree, (id) => (there.has(id) ? this.#elements.get(id) : undefined));
   }

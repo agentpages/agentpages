@@ -42,13 +42,13 @@ const add = ({ sketch, touched }: Call, [draft, op]: [BoardDraft, Adding]): void
   for (const id of scene.elements.keys()) {
     if (!draft.scene.elements.has(id)) touched.add(id);
   }
-  sketch.write(op.op === "insert" ? unpacked(scene, { ids, at: op.at, arrange: op.arrange }) : placed(scene, { ids, at: op.at }));
+  sketch.write(op.op === "insert" ? unpacked(scene, { ids, at: op.at, arrange: op.arrange }) : placed(scene, { ids, at: op.at ?? { free: true } }));
 };
 
 const rearranged = (scene: BoardScene, [op, ids]: [Extract<Changing, { op: "move" | "delete" }>, string[]]): ThingOp =>
   op.op === "move"
-    ? { op: "move", root, ids, at: moveTo(scene, op) }
-    : { op: "delete", root, ids, force: op.force, ifHash: typeof op.ifHash === "string" ? [op.ifHash] : op.ifHash };
+    ? { op: op.op, root, ids, at: moveTo(scene, op) }
+    : { op: op.op, root, ids, force: op.force, ifHash: typeof op.ifHash === "string" ? [op.ifHash] : op.ifHash };
 
 const alter = (call: Call, [draft, op, ids]: [BoardDraft, Changing, string[]]): void => {
   const { scene } = draft;

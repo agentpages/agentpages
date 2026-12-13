@@ -29,10 +29,7 @@ export interface MapRules<T> {
   value: Raw<T>;
 }
 
-/** The checks of this package whose message is what they expect. */
-const SAID_IN_WORDS = new Set(["strict_object", "check"]);
-
-export const expectationOf = (issue: v.BaseIssue<unknown>): string => (SAID_IN_WORDS.has(issue.type) ? issue.message : (issue.expected ?? issue.type));
+export const expectationOf = (issue: v.BaseIssue<unknown>): string => (issue.type === "strict_object" ? issue.message : (issue.expected ?? issue.type));
 
 export const isJsonObject = (input: unknown): input is JsonObject =>
   typeof input === "object" && input !== null && !Array.isArray(input);

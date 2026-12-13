@@ -26,7 +26,7 @@ export interface PlacedThing extends Thing {
 }
 
 /** A thing that is there. */
-export interface Present extends PlacedThing {
+export interface PresentThing extends PlacedThing {
   kind: string;
 }
 
@@ -82,4 +82,4 @@ export const thingsIn = (entries: ReadonlyMap<string, unknown>): Map<string, Thi
   return new Map([...held].map(([id, properties]) => [id, thingOf(id, properties)]));
 };
 
-export const isPresent = (thing: Thing | undefined): thing is Present => thing?.kind !== undefined && thing.place !== undefined && !thing.isGone;
+export const isPresent = (thing: Thing | undefined): thing is PresentThing => thing?.kind !== undefined && thing.place !== undefined && !thing.isGone;

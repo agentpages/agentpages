@@ -1,6 +1,7 @@
-import { type KindRule, liveThings, type Thing, treeOf } from "@agentpages/things";
+import { chance, type KindRule, liveThings, opsFrom, type Thing, treeOf } from "@agentpages/things";
 import { expect, test } from "vitest";
-import { agentDoes, entriesOf, invalid, merging, personPuts, readingOf, saying, thing } from "./support/things-live.ts";
+import * as Y from "yjs";
+import { agentDoes, entriesOf, invalid, merging, opened, personPuts, readingOf, saying, thing, updateOf } from "./support/things-live.ts";
 import { refusalOf } from "./support/prose-live.ts";
 import { grouped, shape, sheetWith, SHEETS } from "./support/sheets.ts";
 
@@ -43,6 +44,11 @@ test("[THING-2] a 1,023-character prefix ending in 1 and 3 admits 2 without a fa
 
   expect(shape(sheet)).toBe("a n b");
   expect(entriesOf(sheet, "elements")).toMatchObject({ "n/place": { order: `${prefix}2` } });
+  const short = "V".repeat(1022);
+  const sheet2 = sheetWith(thing("a"), thing("b"));
+  merging(sheet2, personPuts(sheet2, { "a/place": { order: `${short}1` }, "b/place": { order: `${short}3` } }));
+  agentDoes(sheet2, { op: "insert", root: "elements", things: [thing("n")], at: { side: "after", of: "a" } });
+  expect(shape(sheet2)).toBe("a n b");
 });
 
 /** Things that nobody made, each in the next and the last in none, as entries. */
@@ -121,4 +127,47 @@ test("[THING-7] when things that went back are in each other again, all that the
 
   expect(merging(sheet, update)).toStrictEqual([["Two moves put things into each other, so these went back to where they were: a, b, m, x."]]);
   expect([shape(sheet), readingOf(sheet).elements.length]).toStrictEqual([was, 3]);
+});
+
+test("[THING-6] [THING-7] orphans inside an alive parent, nested gone parents, id 'undefined', and ring opening order", () => {
+  const sheet = sheetWith(
+    thing("outer", { kind: "group", holds: [thing("a"), thing("g", { kind: "group", holds: [thing("n1"), thing("n2"), thing("h", { kind: "group", holds: [thing("deep")] })] }), thing("b")] }),
+  );
+  merging(sheet, personPuts(sheet, { "g/gone": true, "h/gone": true }));
+  expect(shape(sheet)).toBe("outer(a n1 n2 deep b)");
+
+  const undefTree = treeOf({
+    things: new Map([
+      ["undefined", { id: "undefined", kind: "group", place: { order: "A" }, isGone: false, properties: new Map() }],
+      ["child", { id: "child", kind: "group", place: { parent: "undefined", order: "B" }, isGone: false, properties: new Map() }],
+      ["top", { id: "top", kind: "group", place: { order: "C" }, isGone: false, properties: new Map() }],
+    ]),
+    kinds: GROUPS,
+  });
+  expect(undefTree.childrenOf(null).map(({ thing: { id } }) => id)).toStrictEqual(["undefined", "top"]);
+  expect(undefTree.childrenOf("undefined").map(({ thing: { id } }) => id)).toStrictEqual(["child"]);
+
+  const ringTree = treeOf({ things: new Map([groupIn("z", { parent: "a" }), groupIn("a", { parent: "z" })]), kinds: GROUPS });
+  expect(ringTree.childrenOf(null).map(({ thing: { id } }) => id)).toStrictEqual(["a"]);
+  expect(ringTree.childrenOf("a").map(({ thing: { id } }) => id)).toStrictEqual(["z"]);
+});
+
+test("[THING-1] [THING-5] [THING-6] unholdable kind refusal, single-value root edit, and removing a gone-only entry", () => {
+  const kinds = new Map<string, KindRule>([
+    ["group", { holds: new Set(["group"]), fault: noFault }],
+    ["solo", { holds: new Set(), fault: noFault }],
+  ]);
+  const { model } = liveThings({ things: new Map([["elements", { kinds, most: 10 }]]), values: new Map([["meta", noFault]]) }, { read: () => null, plan: (input) => ({ ops: opsFrom(input), answer: () => null }) });
+  const doc = { session: "s", parts: [] as Uint8Array[] };
+  expect(refusalOf(model.edit(doc, [{ op: "insert", root: "elements", things: [{ id: "g", kind: "group", holds: [{ id: "s", kind: "solo" }] }], at: { side: "end" } }]))).toMatchObject({
+    code: "parent_unfit",
+    message: "g is a group and holds no solo. A solo stands in nothing.",
+  });
+  expect(model.edit(doc, [{ op: "set", root: "meta", set: { title: "hi" } }])).toMatchObject({ ok: true });
+  const sheet = sheetWith(thing("a"));
+  const yjs = opened(sheet);
+  merging(sheet, updateOf(yjs, () => { yjs.getMap("elements").set("ghost/gone", true); }));
+  expect(merging(sheet, updateOf(yjs, () => { yjs.getMap("elements").delete("ghost/gone"); }))).toStrictEqual([[]]);
+  const random = chance(new Y.Doc(), { session: "seed", parts: [] });
+  expect(random()).toBeGreaterThanOrEqual(0);
 });

@@ -19,7 +19,7 @@ const merged = (make: (board: ReturnType<typeof plan>) => Uint8Array): unknown =
 
 const WRITES: [string, { put: Record<string, unknown>; refusal: object }][] = [
   ["a number that is none", { put: { "a/at": [Number.NaN, 0] }, refusal: invalid("attribute_value", saying(/^elements a: at is /u)) }],
-  ["a number without end", { put: { "a/size": [Infinity, 10] }, refusal: invalid("attribute_value", saying(/^elements a: size is /u)) }],
+  ["a number without end", { put: { "a/size": [Infinity, 10] }, refusal: invalid("attribute_value", saying(/^elements a: size is .*\[200,160\]/u)) }],
   ["a whole number that is too long to count with", { put: { "a/at": [10n, 0n] }, refusal: invalid("attribute_value", saying(/^elements a: at is /u)) }],
   ["an end with more in it", { put: { "l/to": { element: "b", x: 1 } }, refusal: invalid("attribute_value", saying(/^elements l: to is /u)) }],
   ["an end that says nothing", { put: { "l/to": null }, refusal: invalid("attribute_value", saying(/^elements l: to is null/u)) }],

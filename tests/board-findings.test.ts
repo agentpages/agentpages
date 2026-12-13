@@ -17,6 +17,7 @@ test("[BOARD-7] [WHITEBOARD-11] overlap requires more than 5% of the smaller box
   expect(findings(a, b(194))).toStrictEqual([{ finding: "overlap", elements: ["a", "b"], boxes: [{ x: 0, y: 0, w: 200, h: 200 }, { x: 194, y: 100, w: 100, h: 100 }] }]);
   expect(findings(a, b(200))).toStrictEqual([]);
   expect(findings(a, sticky("b", [0, 190]))).toStrictEqual([]);
+  expect(findings(a, sticky("b", [300, 300]))).toStrictEqual([]);
 });
 
 test("[BOARD-7] a group and any descendant never overlap, and earlier problems stay out of the answer", () => {
@@ -31,6 +32,7 @@ test("[BOARD-7] a group and any descendant never overlap, and earlier problems s
 test("[BOARD-7] far measures distance between boxes, strictly over 2000 from every other box", () => {
   expect(findings(a)).toStrictEqual([]);
   expect(findings(a, sticky("b", [-2200, 0]))).toStrictEqual([]);
+  expect(findings(a, sticky("b", [0, -2200]))).toStrictEqual([]);
   expect(findings(a, sticky("b", [1400, 1800]))).toStrictEqual([]);
   expect(findings(a, sticky("b", [1400, 1801]))).toStrictEqual([{ finding: "far", element: "a" }, { finding: "far", element: "b" }]);
   expect(findings(a, sticky("b", [200, 0]), sticky("c", [0, -2201]))).toStrictEqual([{ finding: "far", element: "c" }]);
@@ -49,6 +51,9 @@ test("[BOARD-7] only a segment through the interior crosses, in either order", (
   expect(findings(a, line([-10, 200], [210, 200]))).toStrictEqual([]);
   expect(findings(a, line([1, 1], [1, 1]))).toStrictEqual([]);
   expect(findings(line([1, 1], [50, 50]), { ...line([1, 50], [50, 1]), id: "m" })).toStrictEqual([]);
+  const wide: NewBoardElement = { id: "a", kind: "shape", at: [0, 0], size: [200, 80] };
+  expect(findings(wide, line([150, -10], [150, 90]))).toStrictEqual(crosses);
+  expect(findings(wide, line([-10, 150], [210, 150]))).toStrictEqual([]);
 });
 
 test("[BOARD-7] a bound line ignores its ends and a move can bring it across an untouched note", () => {
@@ -56,6 +61,7 @@ test("[BOARD-7] a bound line ignores its ends and a move can bring it across an 
   const edge = { ...arrow("b", "c"), id: "l" };
   const board = startBoard(a, diamond, sticky("c", [-600, 500]), edge);
   expect(editBoard(board, { op: "place", target: { element: "c" }, at: point(-600, 0) }).findings.shown).toStrictEqual(crosses);
+  expect(editBoard(board, { op: "insert", elements: [sticky("u", [0, 600])] }).findings.shown).toStrictEqual([]);
   expect(editBoard(board, { op: "place", target: { element: "b" }, at: point(600, 1) }).findings.shown).toStrictEqual(crosses);
   expect(editBoard(board, { op: "place", target: { element: "a" }, at: point(0, 200) }).findings.shown).toStrictEqual([]);
   expect(findings(diamond, { ...diamond, id: "c", at: [0, 600] }, edge)).toStrictEqual([]);

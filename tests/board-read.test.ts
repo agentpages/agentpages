@@ -99,3 +99,15 @@ test("[BOARD-8] since catches rewording and changes in where the ends of a line 
     { op: "place", target: { element: "b" }, at: point(300, 0) });
   expect(look(board, { kind: "since", was }).split("\n")).toStrictEqual(look(board).split("\n").slice(1).map((line) => `changed ${line}`));
 });
+
+test("[BOARD-28] a region excludes elements strictly to its left, right, above, or below", () => {
+  const board = startBoard(
+    sticky("in", [100, 100]),
+    sticky("left", [-300, 100]),
+    sticky("right", [400, 100]),
+    sticky("above", [100, -300]),
+    sticky("below", [100, 400]),
+  );
+  expect(look(board, { kind: "region", box: { x: 100, y: 100, w: 200, h: 200 } })).toMatch(/^@in /u);
+  expect(look(board, { kind: "region", box: { x: 100, y: 100, w: 200, h: 200 } }).split("\n")).toHaveLength(1);
+});

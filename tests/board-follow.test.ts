@@ -171,6 +171,33 @@ test.each([11, 23, 37, 59])("[BOARD-9] [BOARD-12] [BOARD-19] a board that is fol
   expect(new Set(lines).size).toBeGreaterThan(2);
 });
 
+test("[BOARD-12] [BOARD-19] followBoard reports removed keys, shrunken bundles, and z-order-only moves", () => {
+  const yjs = new Y.Doc();
+  const map = yjs.getMap("elements");
+  yjs.transact(() => {
+    map.set("a/kind", "sticky");
+    map.set("a/place", { order: "A" });
+    map.set("b/kind", "sticky");
+    map.set("b/place", { order: "B" });
+    map.set("l1/kind", "line");
+    map.set("l1/place", { order: "C" });
+    map.set("l1/from", at("a"));
+    map.set("l1/to", at("b"));
+    map.set("l2/kind", "line");
+    map.set("l2/place", { order: "D" });
+    map.set("l2/from", at("a"));
+    map.set("l2/to", at("b"));
+  });
+  const seen: { changed: string[]; gone: string[]; isRearranged: boolean }[] = [];
+  const stop = followBoard(yjs, ({ changed, gone, isRearranged }) => { seen.push({ changed: [...changed], gone: [...gone], isRearranged }); });
+  yjs.transact(() => { map.delete("l2/kind"); map.delete("l2/place"); map.delete("l2/from"); map.delete("l2/to"); });
+  yjs.transact(() => { map.set("a/place", { order: "Z" }); });
+  stop();
+
+  expect(seen[1]).toStrictEqual({ changed: ["l1"], gone: ["l2"], isRearranged: true });
+  expect(seen[2]).toStrictEqual({ changed: [], gone: [], isRearranged: true });
+});
+
 /** A board of so many elements, of which every tenth is a line between two others. */
 const large = (count: number): Y.Doc => {
   const yjs = new Y.Doc();

@@ -20,9 +20,8 @@ export const pageEdit = <P extends { opId: string; pageId: string }, R>(schemas:
     target: existingPage(NEED.write),
     remembers: ({ pageId }) => rememberedBy(pageId),
     memory: {
-      kept: ({ result, committed }) => ({ result, ...(committed !== undefined && { committed }) }),
-      recalled: (_, { kept }) =>
-        Promise.resolve({ result: parsed(schemas.result, kept.result), ...(typeof kept.committed === "number" && { committed: kept.committed }) }),
+      kept: ({ result, committed }) => ({ result, committed }),
+      recalled: (_, { kept }) => Promise.resolve({ result: parsed(schemas.result, kept.result), committed: typeof kept.committed === "number" ? kept.committed : undefined }),
     },
     created: ({ committed }) => (committed === undefined ? {} : { seq: committed }),
     answer: ({ result }) => result,

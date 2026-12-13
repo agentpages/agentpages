@@ -40,8 +40,8 @@ const orderOf = (standing: Standing | undefined): string | null => (standing ===
 
 /** Refuses a place beside things whose orders leave none that is short enough, and names the one with the longest. */
 const refuseFull = (beside: readonly Standing[]): never => {
-  const [longest] = beside.map((standing) => ({ id: standing.thing.id, length: String(orderOf(standing)).length })).toSorted((one, other) => other.length - one.length);
-  const id = String(longest?.id);
+  const longest = beside.reduce((best, standing) => (String(orderOf(standing)).length > String(orderOf(best)).length ? standing : best));
+  const { id } = longest.thing;
   throw new EditRefused("limit", `There is no place left beside ${id}. Move ${id} elsewhere first, such as to the other end of what it is in, and then do this again.`);
 };
 

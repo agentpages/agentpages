@@ -1,10 +1,10 @@
 import { MOST_DEEP } from "@agentpages/protocol";
 import { sortedBy } from "../entries/sorted.js";
-import { isPresent, type KindRule, type PlacedThing, type Present, type Thing } from "./things.js";
+import { isPresent, type KindRule, type PlacedThing, type PresentThing, type Thing } from "./things.js";
 
 /** Where a thing reads as standing. */
 export interface Standing {
-  thing: Present;
+  thing: PresentThing;
   parent: string | null;
   /** What it stands right after for want of a parent, from the outermost in, each in the next. */
   after: readonly PlacedThing[];
@@ -48,7 +48,7 @@ const wayFrom = ({ things, kinds }: Ground, [start, kind]: [string, string]): Wa
 };
 
 /** Ways up, each found once for all things of a kind with one parent. */
-const waysIn = (ground: Ground): ((thing: Present) => Way) => {
+const waysIn = (ground: Ground): ((thing: PresentThing) => Way) => {
   const found = new Map<string, Way>();
   return ({ id, kind, place: { parent } }) => {
     if (parent === undefined) return NOWHERE;
@@ -64,14 +64,16 @@ export type Stands = ReadonlyMap<string | null, Standing>;
 
 /** The standings that stand in each other, each in the next, that the way up from a thing ends in. None when it ends at the top, or at what was passed before. */
 const loopAbove = (standing: Stands, [start, passed]: [Standing, Set<string>]): Standing[] => {
-  const walked: Standing[] = [];
-  let at: Standing | undefined = start;
+  if (passed.has(start.thing.id)) return [];
+  const walked: Standing[] = [start];
+  passed.add(start.thing.id);
+  let at = standing.get(start.parent);
   while (at !== undefined && !passed.has(at.thing.id)) {
     passed.add(at.thing.id);
     walked.push(at);
-    at = at.parent === null ? undefined : standing.get(at.parent);
+    at = standing.get(at.parent);
   }
-  const cut = at === undefined ? -1 : walked.indexOf(at);
+  const cut = walked.findIndex((each) => each === at);
   return cut < 0 ? [] : walked.slice(cut);
 };
 
@@ -99,7 +101,7 @@ const inOrder = (standings: readonly Standing[]): Standing[] => {
   const rankAt = ({ thing, after }: Standing, level: number): number => Number(ranks.get(after[level] ?? thing));
   return standings.toSorted((one, other) => {
     const shortest = Math.min(one.after.length, other.after.length);
-    let level = one.after === other.after ? shortest : 0;
+    let level = 0;
     while (level < shortest && one.after[level] === other.after[level]) level += 1;
     return rankAt(one, level) - rankAt(other, level) || one.after.length - other.after.length;
   });

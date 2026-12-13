@@ -1,4 +1,4 @@
-import { type Board, boxAround, type BoardElement, type BoardEnd, boxesOf, lineEnds, pointsOf, scaled, strokeThrough } from "@agentpages/board";
+import { type Board, boxAround, type BoardElement, type BoardEnd, boxesOf, boxOf, lineEnds, pointsOf, scaled, strokeThrough } from "@agentpages/board";
 import type { BoardPoint } from "@agentpages/protocol";
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
@@ -157,4 +157,30 @@ test("[BOARD-10] what is scaled stays within what a side may be, and a box of no
 
   expect(scaled(sticky, { from: { x: 0, y: 0, w: 100, h: 100 }, to })).toStrictEqual({ at: [0, 0], size: [1, 20_000] });
   expect(scaled(sticky, { from: { x: 0, y: 0, w: 0, h: 1000 }, to })).toStrictEqual({ at: [0, 0], size: [10, 15_000] });
+  expect(scaled(only(element("a", "sticky", { at: [150, 250], size: [50, 50] })), { from: { x: 100, y: 200, w: 100, h: 100 }, to: { x: 0, y: 0, w: 200, h: 200 } })).toStrictEqual({ at: [100, 100], size: [100, 100] });
+});
+
+test("[BOARD-12] [BOARD-19] boxOf is undefined for a group, point-ended and distinct pairs do not bundle, and non-square diamonds separate diagonally", () => {
+  const board = readingOf(boardWith(
+    element("g", "group"),
+    shapeAt("a", [0, 0]),
+    shapeAt("bc", [300, 0]),
+    shapeAt("ab", [0, 300]),
+    shapeAt("c", [300, 300]),
+    element("p1", "line", { from: { x: 0, y: 500 }, to: { element: "a" } }),
+    element("p2", "line", { from: { x: 0, y: 500 }, to: { element: "a" } }),
+    element("l1", "line", { from: { element: "a" }, to: { element: "bc" } }),
+    element("l2", "line", { from: { element: "ab" }, to: { element: "c" } }),
+    element("d1", "shape", { shape: "diamond", at: [0, 800], size: [200, 80] }),
+    element("d2", "shape", { shape: "diamond", at: [300, 1100], size: [200, 80] }),
+    element("b1", "line", { from: { element: "d1" }, to: { element: "d2" } }),
+    element("b2", "line", { from: { element: "d1" }, to: { element: "d2" } }),
+  ));
+
+  expect(boxOf({ id: "g", kind: "group" }, board)).toBeUndefined();
+  expect(board.bundleOf("p1")).toStrictEqual([]);
+  expect(board.bundleOf("l1").map(({ id }) => id)).toStrictEqual(["l1"]);
+  expect(board.bundleOf("l2").map(({ id }) => id)).toStrictEqual(["l2"]);
+  const [e1, e2] = [lineEnds({ id: "b1", from: { element: "d1" }, to: { element: "d2" } }, board), lineEnds({ id: "b2", from: { element: "d1" }, to: { element: "d2" } }, board)];
+  expect(e1).not.toStrictEqual(e2);
 });

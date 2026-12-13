@@ -40,14 +40,12 @@ interface Beside {
 
 /** How far from the middle of its bundle a line is. */
 export const asideOf = (id: string, { bundle, across, room }: Beside): number => {
-  const places = new Map<string, number>();
-  let [last, reach] = [0, 0];
-  for (const line of bundle) {
+  let [last, reach, place] = [0, 0, 0];
+  for (const [index, line] of bundle.entries()) {
     const beside = wordsBeside(line, across);
-    if (places.size > 0) last += Math.max(LEAST, reach + beside);
-    places.set(line.id, last);
+    if (index > 0) last += Math.max(LEAST, reach + beside);
+    if (line.id === id) place = last;
     reach = beside;
   }
-  const place = places.get(id);
-  return place === undefined || last === 0 ? 0 : (place - last / 2) * Math.min(1, (2 * room) / last);
+  return last === 0 ? 0 : (place - last / 2) * Math.min(1, (2 * room) / last);
 };

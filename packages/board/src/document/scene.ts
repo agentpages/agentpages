@@ -1,6 +1,7 @@
 import type { BoardBox } from "@agentpages/protocol";
-import type { Entries, Present, Standing, Tree } from "@agentpages/things";
+import type { Entries, PresentThing, Standing, Tree } from "@agentpages/things";
 import { elementOf } from "../elements/elements.js";
+import type { BoardElement } from "../elements/types.js";
 import { type Board, boardOf, boardTree, boardWith, boxesOf } from "./board.js";
 
 export { ELEMENTS } from "./board.js";
@@ -27,7 +28,7 @@ export const sceneOf = (entries: Entries): BoardScene => {
   return sceneWith(tree, boardOf(tree));
 };
 
-const treeWith = (tree: Tree, written: ReadonlyMap<string, Present>): Tree => {
+const treeWith = (tree: Tree, written: ReadonlyMap<string, PresentThing>): Tree => {
   const now = (standing: Standing): Standing => ({ ...standing, thing: written.get(standing.thing.id) ?? standing.thing });
   return {
     things: new Map([...tree.things, ...written]),
@@ -37,10 +38,15 @@ const treeWith = (tree: Tree, written: ReadonlyMap<string, Present>): Tree => {
 };
 
 /** The same scene after properties of some things were written: each stands where it stood. */
-export const sceneAfter = (scene: BoardScene, written: ReadonlyMap<string, Present>): BoardScene => {
+export const sceneAfter = (scene: BoardScene, written: ReadonlyMap<string, PresentThing>): BoardScene => {
   const elements = new Map([...written].map(([id, thing]) => [id, elementOf(thing)]));
   const tree = treeWith(scene.tree, written);
   return sceneWith(tree, boardWith(tree, (id) => elements.get(id) ?? scene.elementOf(id)));
+};
+
+export const elementsOf = (scene: BoardScene, ids: readonly string[]): BoardElement[] => {
+  const chosen = new Set(ids);
+  return [...scene.elements.values()].filter(({ id }) => chosen.has(id));
 };
 
 export const ancestors = ({ parentOf }: Board, id: string): string[] => {

@@ -1,6 +1,9 @@
-import { type BoardAsk, BoardAskSchema, BoardLookSchema, type BoardOp, type BoardView, type Schema, TOOL_SCHEMAS, validate } from "@agentpages/protocol";
+import { createBoardDocument } from "@agentpages/board";
+import { type BoardAsk, BoardAskSchema, BoardLookSchema, type BoardOp, type BoardView, type Schema, TOOL_SCHEMAS, toolInputSchema, validate } from "@agentpages/protocol";
 import { expect, test } from "vitest";
+import { refusalOf } from "./support/prose-live.ts";
 import { uuid } from "./support/store.ts";
+import { saying } from "./support/things-live.ts";
 
 const { board_edit: EDIT, board_read: READ } = TOOL_SCHEMAS;
 
@@ -67,20 +70,24 @@ const WRONG: [string, object, unknown[]][] = [
   ["a gap below nothing", placing({ arrange: { as: "row", gap: -1 } }), ["ops.0.arrange.gap: Expected >=0"]],
   ["a grid without columns", placing({ arrange: { as: "grid", columns: 0 } }), ["ops.0.arrange.columns: Expected >=1"]],
   ["a set of a place", { op: "set", target: { element: "a" }, set: { at: [0, 0] } }, ["ops.0.set: Expected no at, for set moves nothing: send the op place"]],
+  ["a move to no place", { op: "move", target: { element: "a" }, to: { id: "b" }, side: "end" }, ["ops.0.to: Expected { element } or { board: true }"]],
 ];
 
 test.each(WRONG)("[BOARD-25] %s is refused, with where it is and what may stand there", (...[, op, issues]) => {
   expect(told(EDIT.params, { ...ids, ops: [op] })).toStrictEqual(issues);
 });
 
-const setting = (set: object): unknown => told(EDIT.params, { ...ids, ops: [{ op: "set", target: { element: "a" }, set }] });
+const setting = (set: unknown): unknown => told(EDIT.params, { ...ids, ops: [{ op: "set", target: { element: "a" }, set }] });
 
 test("[BOARD-25] an end of a line is an id or a point, and words are a text that is not too long", () => {
-  expect([setting({ from: { element: "b" } }), setting({ text: "a".repeat(4001) }), setting({ points: "1" })]).toStrictEqual([
+  expect([setting({ from: { element: "b" } }), setting({ text: "a".repeat(4001) }), setting({ points: "1" }), setting(null), setting("bad")]).toStrictEqual([
     ["ops.0.set.from: Expected the id of an element or { x, y }"],
     [expect.stringMatching(/^ops\.0\.set\.text: /u)],
     [expect.stringMatching(/^ops\.0\.set\.points: /u)],
+    [expect.stringMatching(/^ops\.0\.set: /u)],
+    [expect.stringMatching(/^ops\.0\.set: /u)],
   ]);
+  expect(toolInputSchema("board_edit")).toMatchObject({ properties: { ops: { type: "array" } } });
 });
 
 const nested = (levels: number): object => Array.from({ length: levels }).reduce<object>((held) => ({ kind: "group", holds: [held] }), { kind: "group" });
@@ -122,4 +129,15 @@ test("[PKG-1] an answer of board_edit names its findings, whatever the size of t
 
   expect(told(EDIT.result, answer)).toStrictEqual(answer);
   expect(told(READ.result, { seq: 3, text: "" })).toStrictEqual({ seq: 3, text: "" });
+});
+
+test("[BOARD-25] model validation sets opIndex only for ops[i] failures and handles root or non-object inputs", () => {
+  const { model } = createBoardDocument({ maxElements: 10 });
+  const edit = (input: unknown): unknown => refusalOf(model.edit({ session: "s", parts: [] }, input));
+
+  expect(edit(null)).toStrictEqual({ error: "InvalidParams", code: "op_form", message: saying(/received null/u) });
+  expect(edit({ ops: [{ op: "paint" }], files: [] })).toMatchObject({ code: "op_form", opIndex: 0 });
+  expect(edit({ ops: [null], files: [] })).toMatchObject({ code: "op_form", opIndex: 0 });
+  expect(edit({ ops: "bad", files: [] })).toStrictEqual({ error: "InvalidParams", code: "op_form", message: saying(/ops received/u) });
+  expect(edit({ ops: [{ op: "set", target: { element: "a" }, set: {} }], files: [1] })).toStrictEqual({ error: "InvalidParams", code: "op_form", message: saying(/files\.0 received 1/u) });
 });

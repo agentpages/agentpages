@@ -1,4 +1,4 @@
-import { applied, type EditBasis, type Present, standingAt, type ThingOp } from "@agentpages/things";
+import { applied, type EditBasis, type PresentThing, standingAt, type ThingOp } from "@agentpages/things";
 import { type BoardScene, sceneAfter, sceneOf } from "../document/scene.js";
 
 /** Properties of an element to write. */
@@ -14,7 +14,7 @@ export class BoardSketch {
   /** What is to be done to the things of the board. */
   readonly ops: ThingOp[] = [];
   readonly #basis: EditBasis;
-  readonly #written = new Map<string, Present>();
+  readonly #written = new Map<string, PresentThing>();
   #base: BoardScene;
   #scene: BoardScene;
   #sets: PropertySet[] = [];
@@ -34,7 +34,6 @@ export class BoardSketch {
   }
 
   write(sets: readonly PropertySet[]): void {
-    if (sets.length === 0) return;
     for (const { id, set } of sets) {
       const thing = this.#written.get(id) ?? standingAt(this.#base.tree, id).thing;
       this.#written.set(id, { ...thing, properties: new Map([...thing.properties, ...Object.entries(set)]) });

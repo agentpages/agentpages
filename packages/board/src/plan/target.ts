@@ -33,11 +33,11 @@ export const targets = (board: Board, target: BoardTarget): string[] => {
 
 /** Refuses to place a line that only follows what it is bound to, when neither of those moves. */
 export const mustMove = (board: Board, ids: string[]): void => {
+  const selected = new Set(ids);
   const moving = new Set(ids.flatMap((id) => includingMembers(board, id)));
-  for (const id of ids) {
-    const line = required(board, ["target", id]);
-    if (line.kind !== "line" || "x" in line.from || "x" in line.to) continue;
+  for (const line of board.elements.values()) {
+    if (!selected.has(line.id) || line.kind !== "line" || "x" in line.from || "x" in line.to) continue;
     const [from, to] = [line.from.element, line.to.element];
-    if (!moving.has(from) && !moving.has(to)) throw new EditRefused("end_unfit", `${id} is a line from ${from} to ${to} and goes where they go. Place one of them, or set from or to.`);
+    if (!moving.has(from) && !moving.has(to)) throw new EditRefused("end_unfit", `${line.id} is a line from ${from} to ${to} and goes where they go. Place one of them, or set from or to.`);
   }
 };

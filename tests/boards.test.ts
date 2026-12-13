@@ -1,7 +1,10 @@
-import { type BoardReadResult, TOOL_SCHEMAS, toolInputSchema } from "@agentpages/protocol";
+import { createBoardDocument } from "@agentpages/board";
+import { proseModel } from "@agentpages/prose";
+import { BOARD, type BoardReadResult, BODY, PROSE, TOOL_SCHEMAS, toolInputSchema } from "@agentpages/protocol";
 import { expect, test } from "vitest";
 import { boardWorld, drawing, looking, newBoard, noting } from "./support/board-tools.ts";
-import { ADVERTISED, BOB, call, callEach, failureOf, op, PAGE, PUBLISHED, resultOf, type World, world } from "./support/store.ts";
+import { ADVERTISED, BOB, call, callEach, declaring, failureOf, op, PAGE, PUBLISHED, publishing, resultOf, uuid, type World, world } from "./support/store.ts";
+import { pageOfType } from "./support/typed-page.ts";
 
 const BOARD_TOOLS = ["board_edit", "board_read"];
 
@@ -76,13 +79,18 @@ test("[BOARD-28] a read since a commit has what changed after it", async () => {
   expect(failureOf(await call(target, looking({ kind: "since", seq: 4 })))).toMatchObject({ error: "InvalidParams" });
 });
 
-test("[BOARD-28] a read since more commits than a page of the log has counts them all", async () => {
-  const target = await newBoard();
+test("[BOARD-28] a read since more commits than a page of the log has counts them all and ignores other collections and documents", async () => {
+  const target = boardWorld();
+  await callEach(target, pageOfType({ [BOARD]: { live: BOARD }, meta: { schema: { type: "object" } } }));
   const edits = Array.from({ length: 10 }, (_, index) => noting(20 + index, { [`n${index}`]: "x" }));
-  const idle = Array.from({ length: 100 }, (_, index) => drawing(100 + index, { op: "set", target: { element: "n0" }, set: { text: ["y", "x"][index % 2] } }));
-  await callEach(target, [...edits.slice(0, 1), ...idle, ...edits.slice(1)]);
+  const otherCollection = Array.from({ length: 100 }, (_, index): [string, unknown] => [
+    "state_commit",
+    { opId: op(100 + index), pageId: PAGE, scope: "page", ops: [{ op: "put", collection: "meta", id: "k", data: { index } }] },
+  ]);
+  const otherDoc: [string, unknown] = ["state_commit", { opId: op(250), pageId: PAGE, scope: "page", ops: [{ op: "put", collection: "meta", id: "main", data: { x: 1 } }] }];
+  await callEach(target, [...edits.slice(0, 1), ...otherCollection, otherDoc, ...edits.slice(1)]);
 
-  await expect(changedSince(target, 1)).resolves.toStrictEqual([110, edits.slice(1).map((_, index) => `new @n${index + 1}`)]);
+  await expect(changedSince(target, 1)).resolves.toStrictEqual([111, edits.slice(1).map((_, index) => `new @n${index + 1}`)]);
 });
 
 const quiet = (opNumber: number): [string, unknown] => drawing(opNumber, { op: "set", target: { where: { fill: "blue" } }, set: { text: "none" } });
@@ -106,7 +114,18 @@ test("[BOARD-2] [REL-2] [REL-26] an edit that changes nothing makes no commit, r
     { seq: 1, text: "", notices: ['ops[0] set did nothing: {"fill":"blue"} matches no element.'], findings: { shown: [], more: 0 } },
   ]);
   expect(logged.map(({ seq }) => seq)).toStrictEqual([undefined, undefined, 1, 1, undefined, undefined]);
+  expect(logged.map((record) => "seq" in record)).toStrictEqual([false, false, true, true, false, false]);
   await expect(said(target, { kind: "since", seq: 1 })).resolves.toStrictEqual({ seq: 1, text: "" });
+});
+
+test("[BOARD-27] [HOST-18] a board edit wakes a held pages_heads request", async () => {
+  const target = await newBoard();
+  await call(target, ["pages_set_access", { opId: op(9), pageId: PAGE, access: "link-read" }]);
+  const page = resultOf(TOOL_SCHEMAS.pages_get.result, await call(target, ["pages_get", { pageId: PAGE }]));
+  const waiting = target.host({ operation: "pages_heads", input: { url: page.url, after: { version: 1, seq: 0, comments: 0 }, waitMs: 5000 }, principal: { kind: "anonymous" }, requestId: "h1" });
+  await Promise.resolve();
+  await call(target, noting(2, { a: "wake" }));
+  await expect(waiting).resolves.toMatchObject({ kind: "result", result: { seq: 1 } });
 });
 
 test("[BOARD-30] [STATE-20] a read since a commit that the log no longer reaches says so", async () => {
@@ -133,6 +152,25 @@ test("[BOARD-29] a page that is no board says what it is and what to call instea
   const message = "This page is HTML, not a board. Read it with pages_get and change it with pages_publish.";
 
   expect(answers.map(failureOf)).toMatchObject([{ error: "InvalidParams", message }, { error: "InvalidParams", message }]);
+
+  const both = world({
+    ports: { models: new Map([[BOARD, createBoardDocument({ maxElements: 40 }).model], [PROSE, proseModel]]) },
+    config: { capability: { ...ADVERTISED, state: { maxDocumentBytes: 1024, maxUpdateBytes: 1000, maxLiveBytes: 100_000, maxOpsPerCommit: 10, liveChanges: true, models: [BOARD, PROSE] } } },
+  });
+  await callEach(both, [
+    ["types_publish", { ...declaring("doc", 10), collections: { [BODY]: { live: PROSE } } }],
+    ["pages_publish", { ...publishing({ page: 11, baseVersion: 0, op: 11 }), content: { kind: "type", typeId: "doc", typeVersion: 1 } }],
+    ["types_publish", { ...declaring("brd", 12), collections: { [BOARD]: { live: BOARD } } }],
+    ["pages_publish", { ...publishing({ page: 13, baseVersion: 0, op: 13 }), content: { kind: "type", typeId: "brd", typeVersion: 1 } }],
+  ]);
+  expect(failureOf(await call(both, ["board_read", { pageId: uuid(11), view: { kind: "board" } }]))).toMatchObject({
+    error: "InvalidParams",
+    message: "This page is of the type doc, which is no board. Read it with doc_read and change it with doc_edit.",
+  });
+  expect(failureOf(await call(both, ["doc_read", { pageId: uuid(13), view: { kind: "outline" } }]))).toMatchObject({
+    error: "InvalidParams",
+    message: "This page is of the type brd, which is no document. Read it with board_read and change it with board_edit.",
+  });
 });
 
 test("[BOARD-27] the text of the tools of boards is short", () => {

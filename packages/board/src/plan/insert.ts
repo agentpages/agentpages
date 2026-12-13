@@ -1,12 +1,11 @@
 import type { BoardKind, BoardOp, BoardProperties, NewBoardElement } from "@agentpages/protocol";
-import { EditRefused, freeId, type NewThing, shown } from "@agentpages/things";
+import { EditRefused, freeId, type NewThing, shown, standingAt } from "@agentpages/things";
 import { type BoardScene, ELEMENTS, includingMembers, outermost } from "../document/scene.js";
 import { heldOf } from "../elements/rules.js";
-import type { BoardEnd } from "../elements/types.js";
+import type { BoardEnd, BoardElement } from "../elements/types.js";
 import { growth } from "../geometry/words.js";
 import type { PropertySet } from "./draft.js";
 import { type BoardChecks, checkFile, properties } from "./properties.js";
-import { named, required } from "./target.js";
 
 type Insert = Extract<BoardOp, { op: "insert" }>;
 
@@ -51,20 +50,26 @@ export const inserted = (draft: BoardDraft, op: Insert): Named[] => {
 
 export const copied = (draft: BoardDraft, ids: string[]): Named[] => {
   const { scene } = draft;
-  const roots = outermost(scene, ids);
+  const roots = new Set(outermost(scene, ids));
   const next = fresh(draft);
-  const names = new Map(roots.flatMap((root) => includingMembers(scene, root)).map((id) => [id, next()]));
-  const rebind = (end: BoardEnd): BoardEnd => "x" in end ? end : { element: names.get(end.element) ?? end.element };
-  const copy = (old: string): Named => {
-    const { kind } = required(scene, ["target", old]);
-    const id = named(names, ["target", old]);
-    const { from, to, ...rest } = heldOf(kind, named(scene.tree.things, ["target", old]).properties);
+  const chosen = new Set([...roots].flatMap((root) => includingMembers(scene, root)));
+  const entries = [...scene.elements.values()].filter(({ id }) => chosen.has(id));
+  const names = new Map(entries.map(({ id }) => [id, next()]));
+  const idOf = (old: string): string => names.get(old) ?? old;
+  const rebind = (end: BoardEnd): BoardEnd => ("x" in end ? end : { element: idOf(end.element) });
+  const copy = ({ id: old, kind }: BoardElement): Named => {
+    const { from, to, ...rest } = heldOf(kind, standingAt(scene.tree, old).thing.properties);
     const set = { ...rest, ...(from && { from: rebind(from) }), ...(to && { to: rebind(to) }) };
     if (set.file !== undefined) checkFile(draft, set.file);
-    return { id, kind, set, holds: scene.childrenOf(old).map(copy) };
+    const children = new Set(scene.childrenOf(old));
+    return { id: idOf(old), kind, set, holds: entries.filter(({ id }) => children.has(id)).map(copy) };
   };
-  return roots.map(copy);
+  return entries.filter(({ id }) => roots.has(id)).map(copy);
 };
 
-export const updated = (draft: BoardDraft, [ids, set]: [string[], BoardProperties]): PropertySet[] =>
-  ids.map((id) => ({ op: "set", root: ELEMENTS, id, set: properties(draft, [required(draft.scene, ["target", id]), set]) }));
+export const updated = (draft: BoardDraft, [ids, set]: [string[], BoardProperties]): PropertySet[] => {
+  const selected = new Set(ids);
+  return [...draft.scene.elements.values()]
+    .filter(({ id }) => selected.has(id))
+    .map((element) => ({ op: "set", root: ELEMENTS, id: element.id, set: properties(draft, [element, set]) }));
+};

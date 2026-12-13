@@ -17,11 +17,13 @@ const checkEnd = ({ kinds }: BoardChecks, [field, value]: [string, BoardEnd]): v
   if (kind === "group" || kind === "line" || kind === "pen") throw new EditRefused("end_unfit", `${field} received ${value.element} (${kind}). Name a sticky, text, shape or picture.`);
 };
 
+const bound = (value: BoardEnd): string | undefined => ("element" in value ? value.element : undefined);
+
 const checkLine = (checks: BoardChecks, { from, to }: StoredProperties): void => {
   if (from === undefined || to === undefined) throw new EditRefused("attribute_missing", `line.${from === undefined ? "from" : "to"} is missing. Give an id or { x, y }.`);
   checkEnd(checks, ["from", from]);
   checkEnd(checks, ["to", to]);
-  if ("element" in from && "element" in to && from.element === to.element) throw new EditRefused("end_unfit", `from and to both received ${from.element}. Name different elements.`);
+  if ("element" in from && from.element === bound(to)) throw new EditRefused("end_unfit", `from and to both received ${from.element}. Name different elements.`);
 };
 
 export const checkFile = ({ files }: BoardChecks, file: string): void => {

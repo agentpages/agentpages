@@ -16,6 +16,7 @@ interface Held {
 
 /** What is placed as one: an element, or a group with all in it. What it holds is at points from its corner. */
 export interface Unit extends LayoutBox {
+  isLine: boolean;
   held: readonly Held[];
 }
 
@@ -42,7 +43,7 @@ const partsOf = ({ elements, boxes }: BoardScene, id: string): Part[] => {
 export const unitOf = (scene: BoardScene, id: string): Unit[] => {
   const parts = includingMembers(scene, id).flatMap((one) => partsOf(scene, one));
   const box = boxAround(parts.map((part) => part.box));
-  return box === undefined ? [] : [{ id, ...box, held: parts.map(({ element, property, point }) => ({ element, property, point: away(box, point) })) }];
+  return box === undefined ? [] : [{ id, isLine: scene.elements.get(id)?.kind === "line", ...box, held: parts.map(({ element, property, point }) => ({ element, property, point: away(box, point) })) }];
 };
 
 interface JoinedUnits {
@@ -58,6 +59,7 @@ const heldFrom = (units: readonly Unit[], origin: BoardPoint): Held[] =>
 /** A group that holds some units where their boxes are, and lines that go along with them. */
 export const joined = (id: string, { units, along, start, block }: JoinedUnits): Unit => ({
   id,
+  isLine: false,
   ...block,
   held: [...heldFrom(units, block), ...heldFrom(along, start)],
 });

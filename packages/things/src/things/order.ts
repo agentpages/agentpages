@@ -51,4 +51,4 @@ export const ordersIn = ([low, high]: Gap, { count, random }: { count: number; r
 /** How long an order may be. */
 export const MOST_ORDER = 1024;
 
-export const ORDER_PATTERN: RegExp = new RegExp(`^[0-9A-Za-z]{0,${String(MOST_ORDER - 1)}}[1-9A-Za-z]$`, "u");
+export const ORDER_PATTERN: RegExp = /^[0-9A-Za-z]{0,1023}[1-9A-Za-z]$/u;
