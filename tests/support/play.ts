@@ -126,6 +126,15 @@ const sameFrom = (seed: number): void => {
   sameYjs(seed);
 };
 
+const isSaving = ({ opened }: Typist): boolean => /^(?:Saving|Offline, will save)/u.test(told(opened) ?? "");
+
+/** Lets everyone's edits reach the Store, however many saves they take, and then everyone else. */
+const settled = async (doc: Play["doc"]): Promise<void> => {
+  await doc.rest();
+  if (doc.people.some(isSaving)) await settled(doc);
+  else await doc.rest();
+};
+
 /** Plays all turns, and lets everything arrive. What nobody caught until the test ends is among what was reported. */
 export const played = async ({ seed, viewers, turns = 120, turn, alphabet = WITH_EMOJI, start, maxUpdateBytes }: Setting): Promise<Play> => {
   sameFrom(seed);
@@ -134,7 +143,7 @@ export const played = async ({ seed, viewers, turns = 120, turn, alphabet = WITH
   onTestFinished(notingUncaught(play.doc.reported));
   if (start !== undefined) await asAgent(play.doc, docEdit(4999, { op: "insert", at: { root: true }, side: "end", content: { markdown: start } }));
   await inTurn([...Array.from({ length: turns }).keys()], (at) => turn(play, at));
-  await play.doc.rest();
+  await settled(play.doc);
   await rejectionsSaid();
   return play;
 };

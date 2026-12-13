@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { readByAgent } from "../support/doc-company.ts";
 import { actAsAgent, deleteDoc, restoreDoc } from "../support/play-agent.ts";
-import { ACTS, redo } from "../support/play-people.ts";
+import { ACTS, redo, taking } from "../support/play-people.ts";
 import { faultsOf, HAN, NO_FAULTS, type Play, played, seedsOf, turnOf } from "../support/play.ts";
 import { removeBlocks, RICH_ACTS, shapeAsAgent } from "../support/rich-acts.ts";
 import { changeTable, TABLE, TABLE_ACTS } from "../support/table-acts.ts";
@@ -39,7 +39,25 @@ test.each(SEEDS)("[DOC-33] [PROSE-19] [PROSE-25] three people who change tables 
 
 const SMALL = { start: TABLE, maxUpdateBytes: 5000 };
 
-test.each(seedsOf([991_316, 1_500_751, 1_700_132, 1_700_487, 1_700_610, 1_700_746, 1_800_145, 1_800_149, 1_900_803, ...SEEDS.slice(0, 10)]))("[LIVE-18] [PROSE-46] [PROSE-25] tables of more than the Store takes at once are moved, removed and brought back, and nobody is stopped (play %i)", async (seed) => {
+test.each(seedsOf([991_316, 1_500_751, 1_700_132, 1_700_487, 1_700_610, 1_700_746, 1_800_145, 1_800_149, 1_900_803, 94_000_074, 94_000_141, ...SEEDS.slice(0, 10)]))("[LIVE-18] [PROSE-46] [PROSE-25] tables of more than the Store takes at once are moved, removed and brought back, and nobody is stopped (play %i)", async (seed) => {
   expect(await allFaultsOf(await played({ ...SMALL, seed, viewers: [0, 1], turn: inTable, alphabet: HAN }))).toStrictEqual(NONE);
   expect(await allFaultsOf(await played({ ...SMALL, seed, viewers: [0, 1, 2], turn: anywhere, alphabet: HAN }))).toStrictEqual(NONE);
+});
+
+/** A person writes as much as the Store takes at once, and the Store hears of none of it yet. */
+const writeOffline = taking((play, person) => {
+  const { view } = person.opened;
+  const letters = Array.from({ length: 1500 }, (_each, at) => play.alphabet(play.typed.size + at));
+  letters.forEach((letter) => { play.typed.add(letter); });
+  person.way = "down";
+  view.dispatch(view.state.tr.insertText(letters.join(""), 1));
+});
+
+const firstOffline = async (play: Play): Promise<void> => {
+  play.doc.people.slice(0, 1).forEach((person) => { writeOffline(play, person); });
+  await play.doc.pass(0);
+};
+
+test("[LIVE-12] [REL-16] what a person wrote offline reaches everyone, however many saves it takes", async () => {
+  expect(await allFaultsOf(await played({ seed: 1, viewers: [0, 1], turns: 14, turn: firstOffline, start: "a", alphabet: HAN, maxUpdateBytes: 5000 }))).toStrictEqual(NONE);
 });
