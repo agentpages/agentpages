@@ -9,8 +9,8 @@ const FOLDER = resolve("reports/snippets");
 const LEFT_OUT = /error TS(?:2304|18004|1108|2552):/u;
 
 const CONFIG = {
-  extends: "../../tsconfig.json",
-  compilerOptions: { noImplicitAny: false, moduleDetection: "force", types: ["node"] },
+  extends: "../../tsconfig.base.json",
+  compilerOptions: { noImplicitAny: false, moduleDetection: "force", types: ["node"], declaration: false, isolatedDeclarations: false },
   include: ["*.ts"],
 };
 
