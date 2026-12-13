@@ -2,7 +2,7 @@ import { type HostEvent, type Mounted, mount, type Serving } from "@agentpages/h
 import { type Answer, type HostRequest, UUID_PATTERN, type ViewRequest } from "@agentpages/protocol";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { locksOf } from "./support/locks.ts";
-import { CAPABILITY, gate, heads, LINK, request, settle, SHOWN } from "./support/host.ts";
+import { CAPABILITY, gate, heads, LINK, request, settle, SHOWN, VIEW_ID } from "./support/host.ts";
 
 const ORIGIN = "https://page-1.pages.test";
 
@@ -81,7 +81,7 @@ const subject = (answer = (): Promise<Answer> => Promise.resolve(heads())): Subj
   const on = (event: HostEvent): void => {
     events.push(event);
   };
-  const mounted = mount({ frame, url: LINK, version: SHOWN, capability: CAPABILITY, access: "write", link, on });
+  const mounted = mount({ frame, url: LINK, viewId: VIEW_ID, version: SHOWN, capability: CAPABILITY, access: "write", link, on });
   const hear: Subject["hear"] = (event) => {
     listeners.forEach((listener) => {
       listener(event);

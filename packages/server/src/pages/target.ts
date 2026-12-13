@@ -1,9 +1,9 @@
 import { NEED, type Need, permits } from "../access/permits.js";
-import type { Principal } from "../access/principal.js";
+import type { Agent, Principal } from "../access/principal.js";
 import { type FindTarget, ok, type Outcome, refuse, type TargetLookup } from "../pipeline/index.js";
 import type { ViewerAccess } from "@agentpages/protocol";
 import type { Reader, Value } from "@agentpages/storage";
-import { absentPage, isGone, type Seeking } from "./absent.js";
+import { absentPage, isGone } from "./absent.js";
 import { metaKey } from "./keys.js";
 import { type Page, pageOf } from "./records.js";
 import { pageIdIn } from "./url.js";
@@ -12,12 +12,12 @@ interface PageId {
   pageId: string;
 }
 
-interface Entry<T> {
+interface Entry<T, Who extends Principal = Principal> {
   need: Need;
   /** The page link the request presents. */
   link?: string;
   /** What the request finds where no page is. */
-  absent: (tx: Reader, seeking: Seeking) => Outcome<T> | Promise<Outcome<T>>;
+  absent: (tx: Reader, seeking: { principal: Who; pageId: string }) => Outcome<T> | Promise<Outcome<T>>;
 }
 
 const missing = (): Outcome<never> => refuse({ error: "NotFound", message: "The page does not exist." });
@@ -43,6 +43,9 @@ const admitted = (stored: Value, asked: Arriving): Outcome<Page> => {
 export const readPage = (stored: Value | undefined, asked: { principal: Principal; link: string }): Outcome<Page> =>
   stored === undefined ? missing() : admitted(stored, { ...asked, need: NEED.read });
 
+/** The page with this `pageId` as `find` reads it, under no lock: no writer waits for it. */
+export const unlocked = <P, T, Who extends Principal>(pageId: string, find: TargetLookup<P, T, Who>["find"]): TargetLookup<P, T, Who> => ({ names: { pageId }, locks: [], find });
+
 /** What a viewer who presents `link`, and may read the page, may do to it. */
 export const accessTo = (page: Page, asked: { principal: Principal; link: string }): ViewerAccess =>
   permits({ ...asked, need: NEED.write, page: { ...page.info, owner: page.owner } }) ? "write" : "read";
@@ -62,7 +65,7 @@ export const linked =
     namedBy<P, T, Who>(params.url, (pageId) => at(pageId, params.url))(params, deps);
 
 /** The page with this `pageId`, for a caller who has the access the operation needs. */
-const pageAt = <P, T = never>(pageId: string, { absent, ...asked }: Entry<T>): TargetLookup<P, Page | T, Principal> => ({
+const pageAt = <P, T = never, Who extends Principal = Principal>(pageId: string, { absent, ...asked }: Entry<T, Who>): TargetLookup<P, Page | T, Who> => ({
   names: { pageId },
   locks: [metaKey(pageId)],
   find: async ({ principal }, tx) => {
@@ -73,12 +76,12 @@ const pageAt = <P, T = never>(pageId: string, { absent, ...asked }: Entry<T>): T
 
 /** A page that must exist, for an agent. */
 export const existingPage =
-  <P extends PageId>(need: Need): FindTarget<P, Page> =>
+  <P extends PageId>(need: Need): FindTarget<P, Page, Agent> =>
   ({ pageId }) =>
     pageAt(pageId, { need, absent: absentPage });
 
 /** A page that must exist, for a caller who may read it. */
-export const readablePage = <P extends PageId>(): FindTarget<P, Page> => existingPage<P>(NEED.read);
+export const readablePage = <P extends PageId>(): FindTarget<P, Page, Agent> => existingPage<P>(NEED.read);
 
 /** The page a view shows: the one the link its host holds names, for a viewer who presents that link. */
 export const shownPage =
@@ -94,7 +97,7 @@ export const linkedPage =
 
 /** The page of `pages_delete`, which may be deleted already. One that never was is a mistake. */
 export const removablePage =
-  <P extends PageId>(): FindTarget<P, Page | null> =>
+  <P extends PageId>(): FindTarget<P, Page | null, Agent> =>
   ({ pageId }) =>
     pageAt(pageId, { need: NEED.owner, absent: async (tx, seeking) => ((await isGone(tx, pageId)) ? none() : absentPage(tx, seeking)) });
 

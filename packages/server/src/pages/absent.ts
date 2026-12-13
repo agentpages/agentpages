@@ -1,21 +1,19 @@
 import { insteadOf, type PageInfo, quoted, TOOL_SCHEMAS } from "@agentpages/protocol";
 import type { Reader } from "@agentpages/storage";
-import type { Principal } from "../access/principal.js";
+import type { Agent } from "../access/principal.js";
 import { type Outcome, parsed, refuse } from "../pipeline/index.js";
 import { goneKey, ownedPrefix } from "./keys.js";
 
-const MOST_SEARCHED = 100;
 const MOST_SHOWN = 20;
 
 export interface Seeking {
-  principal: Principal;
+  principal: Agent;
   pageId: string;
 }
 
 /** The pages of whoever asks, last changed first. */
 const ownPages = async (tx: Reader, { principal }: Seeking): Promise<PageInfo[]> => {
-  const { subject = "" }: { kind: string; subject?: string } = principal;
-  const rows = await tx.scan({ prefix: ownedPrefix(subject), limit: MOST_SEARCHED, reverse: true });
+  const rows = await tx.scan({ prefix: ownedPrefix(principal.subject), limit: MOST_SHOWN, reverse: true });
   return rows.map(([, stored]) => parsed(TOOL_SCHEMAS.pages_publish.result, stored));
 };
 
@@ -25,9 +23,9 @@ const line = ({ pageId, version, title }: PageInfo): string => `${pageId} versio
 export const pagesMeant = async (tx: Reader, seeking: Seeking): Promise<{ hint: string; current?: string }> => {
   const pages = await ownPages(tx, seeking);
   if (pages.length === 0) return { hint: "You have no pages: pages_publish makes one." };
-  const alike = insteadOf(seeking.pageId, pages.slice(0, MOST_SHOWN).map(({ pageId }) => pageId));
+  const alike = insteadOf(seeking.pageId, pages.map(({ pageId }) => pageId));
   const hint = alike.startsWith("Did") ? alike : "current has your pages, last changed first.";
-  return { hint, current: pages.slice(0, MOST_SHOWN).map(line).join("\n") };
+  return { hint, current: pages.map(line).join("\n") };
 };
 
 export const isGone = async (tx: Reader, pageId: string): Promise<boolean> => (await tx.get(goneKey(pageId))) !== undefined;

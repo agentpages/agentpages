@@ -81,6 +81,7 @@ export interface Serving {
     on: (event: HostEvent) => void;
     url: string;
     version: number;
+    viewId: string;
 }
 
 // @public

@@ -1,6 +1,7 @@
 import type { HostCapability, Port, Timers } from "@agentpages/protocol";
 import type { Files } from "../files/files.js";
 import type { Identity } from "../identity/identity.js";
+import type { PresenceOf } from "../presence/presence.js";
 import type { State } from "../state/types.js";
 
 /** Everything a client needs from outside itself. `browserPorts` makes them for a page in an iframe. */
@@ -23,6 +24,7 @@ export interface Client {
   readonly state?: State;
   readonly identity?: Identity;
   readonly files?: Files;
+  readonly presence?: PresenceOf;
   /**
    * Asks the host to open a web or mail address, when the viewer clicks. Resolves with whether the host took it.
    * Present exactly when the host opens links.

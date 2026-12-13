@@ -34,6 +34,7 @@ test.each<[string, HostCapability]>([
   ["capability,state", { ...NO_FEATURES, state }],
   ["capability,identity", { ...NO_FEATURES, identity }],
   ["capability,files", { ...NO_FEATURES, files }],
+  ["capability,presence", { ...NO_FEATURES, presence: { maxDataBytes: 1024, maxViews: 10 } }],
 ])("[EXT-3] a client has exactly %s when its host advertises exactly those features", async (keys, capability) => {
   const { client } = await connected(capability);
 

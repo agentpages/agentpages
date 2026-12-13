@@ -30,7 +30,7 @@ const WITHOUT_EFFECT: Cases = {
 
   "[STATE-13] a commit of a view whose ops change nothing still succeeds and takes a seq": async (driver) => {
     const [, view] = await twoSides(driver);
-    const before = await seqOf(view, [put("a", {})]);
+    const before = await seqOf(view, puts(1));
     const empty = await view.ok(COMMIT, committing([]));
     const again = await view.ok(COMMIT, committing([]));
     return {

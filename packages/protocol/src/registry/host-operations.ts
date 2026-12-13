@@ -12,6 +12,7 @@ export const HOST_OPERATIONS: { readonly [O in HostOperationName]: HostOperation
   pages_open: { mutates: false },
   comments_start: { mutates: true },
   pages_heads: { mutates: false },
+  presence_set: { mutates: false },
   comments_list: { mutates: false },
   comments_reply: { mutates: true },
   comments_resolve: { mutates: true },

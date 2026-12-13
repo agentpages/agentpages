@@ -2,16 +2,19 @@ import { type Capability, largestWindow, TOOL_DESCRIPTIONS, TOOL_VISIBILITY, typ
 import type { Store } from "@agentpages/server";
 import type { ListToolsResult, Tool } from "@modelcontextprotocol/server";
 
-/** What a tool does, with the limits of this Store that its caller has to know. */
-const described = (name: ToolName, { render }: Capability): string =>
-  name === "pages_render" && render !== undefined ? `${TOOL_DESCRIPTIONS[name]} ${largestWindow(render)}` : TOOL_DESCRIPTIONS[name];
+/** What this Store adds to the description of a tool, for limits its caller has to know. */
+const extras = ({ render }: Capability): Partial<Record<ToolName, string>> =>
+  render === undefined ? {} : { pages_render: ` ${largestWindow(render)}` };
 
-const listed = (name: ToolName, capability: Capability): Tool => ({
+const listed = (name: ToolName, extra: Partial<Record<ToolName, string>>): Tool => ({
   name,
-  description: described(name, capability),
+  description: `${TOOL_DESCRIPTIONS[name]}${extra[name] ?? ""}`,
   inputSchema: toolInputSchema(name),
   _meta: { ui: { visibility: TOOL_VISIBILITY } },
 });
 
 /** The tools of a Store as `tools/list` returns them. */
-export const listTools = ({ tools, capability }: Store): ListToolsResult => ({ tools: tools.map((name) => listed(name, capability)) });
+export const listTools = ({ tools, capability }: Store): ListToolsResult => {
+  const extra = extras(capability);
+  return { tools: tools.map((name) => listed(name, extra)) };
+};

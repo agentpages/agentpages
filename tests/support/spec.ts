@@ -56,7 +56,14 @@ const exchangeOf = ({ section, cells }: Row): Exchange => {
 
 const exchanges: Exchange[] = rows.filter(isTagged).map(exchangeOf);
 
-export const methodRows: Exchange[] = exchanges.filter((row) => row.name.startsWith("agentpages/"));
+const messageRows: Exchange[] = exchanges.filter((row) => row.name.startsWith("agentpages/"));
+
+const isNotification = (row: Exchange): boolean => row.section.includes("Presence");
+
+export const methodRows: Exchange[] = messageRows.filter((row) => !isNotification(row));
+
+/** The notifications of section 4.7, whose last cell says where each goes. */
+export const notificationRows: { name: string; params: string; to: string }[] = messageRows.filter(isNotification).map(({ name, params, result: to }) => ({ name, params, to }));
 
 const isOperation = (row: Exchange): boolean => /^[a-z]+(?:_[a-z]+)+$/u.test(row.name);
 
@@ -103,7 +110,7 @@ const typeOfField = ([key, value]: [string, unknown], optional: RegExp): string 
 const arrayOf = (items: unknown[]): string => `${items.map((item) => typeOfExample(item))[0] ?? "never"}[]`;
 
 /** The type of a JSON example. Section 3: every feature of a capability may be absent. */
-export function typeOfExample(value: unknown, optional = /^(?:state|identity|files|render)$/u): string {
+export function typeOfExample(value: unknown, optional = /^(?:state|identity|files|presence|render)$/u): string {
   if (Array.isArray(value)) return arrayOf(value);
   return isObject(value)
     ? `{ ${Object.entries(value)

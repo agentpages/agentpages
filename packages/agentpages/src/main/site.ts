@@ -45,9 +45,9 @@ export const mainSite = ({ assets, authenticator, passes, ...context }: MainCont
     route: routeIn(
       [
         { name: "mcp", method: "POST", path: /^\/mcp$/u, answer: mcpAnswer({ origin, store, agentOf }) },
-        { name: "open", method: "POST", path: /^\/open$/u, answer: open },
-        { name: "host", method: "POST", path: /^\/host$/u, answer: host },
-        { name: "view", method: "POST", path: /^\/view$/u, answer: view },
+        { name: "open", method: "POST", path: /^\/open$/u, answer: open, isPassedOn: true },
+        { name: "host", method: "POST", path: /^\/host$/u, answer: host, isPassedOn: true },
+        { name: "view", method: "POST", path: /^\/view$/u, answer: view, isPassedOn: true },
         {
           name: "page",
           method: "GET",
