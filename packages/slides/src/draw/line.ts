@@ -1,13 +1,14 @@
 import type { ElementAttributes, LineEnd } from "@agentpages/deck";
+import { type Area, middleOf } from "../arrange/geometry/area.js";
 import { makeSvg } from "@agentpages/parts";
-import { type SlideArea, facing, type LinePoint, middleOf, pathOf, pointAt, type LineRoute, type BoxSide, type SlideSpot } from "./path.js";
+import { type BoxSide, facing, type LinePoint, type LineRoute, pathOf, pointAt } from "./path.js";
 import type { Stroke } from "./stroke.js";
 
 /** The box of an element of the slide. Undefined when there is none with the id. */
-export type BoxOf = (id: string) => SlideArea | undefined;
+export type BoxOf = (id: string) => Area | undefined;
 
 /** What a line ends at: a box and the side of it, when it says one. A spot is a box of no size. */
-const placeOf = (end: LineEnd, boxOf: BoxOf): { box: SlideArea | undefined; side?: BoxSide | undefined } =>
+const placeOf = (end: LineEnd, boxOf: BoxOf): { box: Area | undefined; side?: BoxSide | undefined } =>
   "x" in end ? { box: { left: end.x, top: end.y, width: 0, height: 0 } } : { box: boxOf(end.element), side: end.side };
 
 /** The two ends of a line. Undefined while one of them is at nothing. */
@@ -34,7 +35,7 @@ export interface LineLook {
   attributes: ElementAttributes;
   stroke: Stroke | undefined;
   /** Where the drawing begins on the slide. */
-  origin: SlideSpot;
+  origin: Pick<Area, "left" | "top">;
   boxOf: BoxOf;
 }
 
@@ -64,5 +65,5 @@ export const lineOf = ({ attributes, stroke, origin, boxOf }: LineLook): SVGElem
   if (ends === undefined || stroke === undefined) return undefined;
   const { head = "end", route = "straight" } = attributes;
   const parts = partsOf(routed(ends, route), { head, route, stroke });
-  return makeSvg("g", { attributes: { transform: `translate(${String(-origin.x)} ${String(-origin.y)})` }, children: parts });
+  return makeSvg("g", { attributes: { transform: `translate(${String(-origin.left)} ${String(-origin.top)})` }, children: parts });
 };

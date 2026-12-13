@@ -31,6 +31,12 @@ const ThingSchema: v.GenericSchema<NewThing> = v.strictObject({
   holds: v.optional(v.array(v.lazy(() => ThingSchema))),
 });
 
+/** Things from a value that came from elsewhere, or nothing when it is no list of them. What each has is checked where it is inserted. */
+export const thingsFrom = (value: unknown): NewThing[] | undefined => {
+  const read = isTooDeep(value) ? undefined : v.safeParse(v.array(ThingSchema), value);
+  return read?.success === true ? read.output : undefined;
+};
+
 const IdsSchema = v.array(v.string());
 
 const AtSchema = v.variant("side", [

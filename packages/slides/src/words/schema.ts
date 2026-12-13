@@ -40,12 +40,12 @@ const ContentSchema = v.union([
 ]);
 
 /** What the elements of one slide hold, by their ids, and the paragraphs of its notes. */
-interface HeldWords {
+export interface WordsDocument {
   contents: Record<string, ElementContent>;
   notes: SlideWords[][];
 }
 
-export const SlideWordsSchema: v.GenericSchema<unknown, HeldWords> = v.strictObject({
+export const SlideWordsSchema: v.GenericSchema<unknown, WordsDocument> = v.strictObject({
   contents: v.record(v.pipe(v.string(), v.regex(ID_PATTERN)), ContentSchema),
   notes: v.array(LineSchema),
 });

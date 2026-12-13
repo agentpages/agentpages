@@ -4,7 +4,7 @@ import type { Slide } from "../elements/elements.js";
 import type { ElementContent, SlideWords } from "../html/content.js";
 import type { Draft } from "./draft.js";
 import type { ReadIn } from "./html.js";
-import { propertiesOf, thingFor } from "./making.js";
+import { propertiesOf, thingOf } from "../elements/thing.js";
 import { within } from "./snapshot.js";
 import type { HeldWords } from "./words.js";
 
@@ -29,7 +29,7 @@ export interface NewSlide {
 export const addSlides = (draft: Draft, { slides, at }: { slides: readonly NewSlide[]; at: ThingTarget }): void => {
   draft.share([{ op: "insert", root: OUTLINE, at, things: slides.map(({ id, skipped }) => ({ id, kind: "slide", ...(skipped === true && { set: { skipped } }) })) }]);
   for (const { id, slide, words } of slides) {
-    draft.change(id, { words, ops: [{ op: "set", root: "slide", set: propertiesOf(slide) }, { op: "insert", root: "elements", things: slide.elements.map(thingFor), at: { side: "end" } }] });
+    draft.change(id, { words, ops: [{ op: "set", root: "slide", set: propertiesOf(slide) }, { op: "insert", root: "elements", things: slide.elements.map(thingOf), at: { side: "end" } }] });
   }
 };
 

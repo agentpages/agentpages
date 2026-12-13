@@ -11,7 +11,7 @@ The model of slides of [agentpages](../../README.md): what a slide and a theme h
 | [tools](src/tools) | What `deck_edit` and `deck_read` do to a whole deck: each op, each view, and the text an agent reads |
 | [slide](src/slide), [deck](src/deck) | The two kinds of documents, each a layout and how it reads |
 
-`createSlideDocument({ maxElements })` and `createDeckDocument({ maxSlides, maxStyles })` each return a `model` for a Store, and `edit(yjs, { ops, random })` for whoever has a copy of the document. `readSlide(yjs)` and `readDeck(yjs)` say what is in one. An edit is one Yjs transaction, so a Yjs undo takes it back whole.
+`createSlideDocument({ maxElements })` and `createDeckDocument({ maxSlides, maxStyles })` each return a `model` for a Store, and `edit(yjs, { ops, random })` for whoever has a copy of the document. `readSlide(yjs)` and `readDeck(yjs)` say what is in one. An edit is one Yjs transaction. `undoDeck(yjs)` and `undoSlide(yjs)` take back the edits of one viewer, each whole, and leave what others wrote since. `thingOf(element)` is an element as an `insert` takes it, and `thingsFrom(value)` reads such things from what came from elsewhere, as a clipboard.
 
 `createDeckEditor({ deck, slide })` takes both and is the `decks` port of a Store. It turns ops into one edit for each document they touch, which the models plan again on what is stored, and writes none itself.
 

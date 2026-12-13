@@ -1,6 +1,6 @@
 export { applied, type EditBasis } from "./edit/apply.js";
 export { freeId } from "./edit/insert.js";
-export { type NewThing, opsFrom, type ThingOp, type ThingTarget } from "./edit/ops.js";
+export { type NewThing, opsFrom, type ThingOp, thingsFrom, type ThingTarget } from "./edit/ops.js";
 export { Refused } from "./edit/refused.js";
 export { EditRefused, type ThingsCode, verdictOf } from "./edit/refusal.js";
 export { type Entries, entriesIn, type EntryDraft, inRoot } from "./entries/entries.js";

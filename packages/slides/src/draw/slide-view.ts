@@ -1,9 +1,9 @@
 import { type Slide, themeCss } from "@agentpages/deck";
+import type { Area } from "../arrange/geometry/area.js";
 import { make } from "@agentpages/parts";
 import { BASE_CSS } from "./base-css.js";
 import { classesOf } from "./blocks.js";
 import { drawElements } from "./elements.js";
-import type { SlideSpot } from "./path.js";
 import type { Drawing, Late, SlideLayout, Source } from "./source.js";
 import { dress } from "./style.js";
 
@@ -18,7 +18,7 @@ export interface SlideSource extends Source {
   slide: Slide;
 }
 
-const isSame = (one: SlideSource | undefined, other: SlideSource): boolean => one?.slide === other.slide && one.contents === other.contents && one.theme === other.theme;
+const isSame = (one: SlideSource | undefined, other: SlideSource): boolean => one?.slide === other.slide && one.contents === other.contents && one.theme === other.theme && one.isStill === other.isStill;
 
 /** Shows a slide at its full size, apart from all that is around it: no style gets in or out. */
 export class SlideView {
@@ -29,11 +29,12 @@ export class SlideView {
   #drawn: Drawing["drawn"] = new Map();
   #late: Late[] = [];
   #last: SlideSource | undefined;
+  #settled = (): void => {};
 
   constructor() {
     this.#root.append(this.#sheet, this.#section);
     this.#root.addEventListener("load", () => {
-      this.#settle();
+      this.settle();
     }, true);
   }
 
@@ -54,25 +55,48 @@ export class SlideView {
   fit({ width, height }: Canvas): void {
     const { element } = this;
     element.style.setProperty("--scale", String(Math.min(width / element.offsetWidth, height / element.offsetHeight)));
-    this.#settle();
+    this.settle();
+  }
+
+  /** What an element is drawn as. Undefined when the slide has none with the id. */
+  drawn(id: string): HTMLElement | SVGElement | undefined {
+    return this.#drawn.get(id);
   }
 
   /** Draws what goes by the layout of the slide, once it has one. */
-  #settle(): void {
+  settle(): void {
     if (this.#section.getBoundingClientRect().width === 0) return;
-    const layout = this.#layout();
+    const layout = this.layout();
     for (const draw of this.#late) draw(layout);
+    this.#settled();
   }
 
-  #layout(): SlideLayout {
+  /** Calls back each time that the slide may be laid out anew. */
+  onSettled(settled: () => void): void {
+    this.#settled = settled;
+  }
+
+  /** Adds rules to those of every slide that this shows. */
+  addStyle(css: string): void {
+    this.#root.append(make("style", { children: [css] }));
+  }
+
+  /** Where things are on the slide now. */
+  layout(): SlideLayout {
     const slide = this.#section.getBoundingClientRect();
     const scale = slide.width / this.#section.offsetWidth;
-    const spotOf = ({ left, top }: DOMRect): SlideSpot => ({ x: (left - slide.left) / scale, y: (top - slide.top) / scale });
+    const areaOf = (element: Element): Area => {
+      const { left, top, width, height } = element.getBoundingClientRect();
+      return { left: (left - slide.left) / scale, top: (top - slide.top) / scale, width: width / scale, height: height / scale };
+    };
     return {
-      originOf: (element) => spotOf(element.getBoundingClientRect()),
+      scale,
+      areaOf,
+      origin: { x: slide.left, y: slide.top },
+      border: { x: this.#section.clientLeft, y: this.#section.clientTop },
       boxOf: (id) => {
-        const box = this.#drawn.get(id)?.getBoundingClientRect();
-        return box && { left: spotOf(box).x, top: spotOf(box).y, width: box.width / scale, height: box.height / scale };
+        const element = this.#drawn.get(id);
+        return element && areaOf(element);
       },
     };
   }

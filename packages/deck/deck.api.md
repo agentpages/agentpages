@@ -6,6 +6,7 @@
 
 import { DeckEditor } from '@agentpages/protocol';
 import { faultMessage } from '@agentpages/things';
+import { freeId } from '@agentpages/things';
 import { LiveThings } from '@agentpages/things';
 import { NewThing } from '@agentpages/things';
 import { PropertyCode } from '@agentpages/things';
@@ -13,7 +14,9 @@ import { PropertyFault } from '@agentpages/things';
 import { PropertyWrite } from '@agentpages/things';
 import { Rule } from '@agentpages/things';
 import { ThingOp } from '@agentpages/things';
+import { thingsFrom } from '@agentpages/things';
 import { ThingTarget } from '@agentpages/things';
+import { Undo } from '@agentpages/things';
 import * as Y from 'yjs';
 
 // @public
@@ -153,6 +156,8 @@ export type ElementKind = (typeof ELEMENT_KINDS)[number];
 
 export { faultMessage }
 
+export { freeId }
+
 // @public
 export const holdsElements: (kind: ElementKind) => boolean;
 
@@ -209,6 +214,12 @@ export interface HtmlSource {
     theme: Theme;
 }
 
+// @public (undocumented)
+export const INHERITED: readonly InheritedName[];
+
+// @public
+export type InheritedName = "color" | "font-family" | "font-size" | "font-weight" | "font-style" | "font-variant-numeric" | "line-height" | "letter-spacing" | "text-align" | "text-transform" | "text-shadow" | "white-space" | "writing-mode";
+
 // @public
 export const isDrawingAttribute: (name: string, value: string) => boolean;
 
@@ -263,6 +274,9 @@ export { LiveThings }
 // @public (undocumented)
 export const lookOfElement: (theme: Theme, element: SlideElement) => Style;
 
+// @public (undocumented)
+export const lookOfSlide: (theme: Theme, slide: Slide) => Style;
+
 export { NewThing }
 
 // @public
@@ -301,6 +315,11 @@ export const placesOf: (theme: Theme, elements: readonly SlideElement[]) => Plac
 export type Placing = Style & {
     isolation?: "isolate";
 };
+
+// Warning: (ae-forgotten-export) The symbol "Looking" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const propertiesOf: (input: Looking) => Record<string, unknown>;
 
 export { PropertyCode }
 
@@ -467,7 +486,12 @@ export type ThemeToken = {
     font: string;
 };
 
+// @public
+export const thingOf: (element: SlideElement) => NewThing;
+
 export { ThingOp }
+
+export { thingsFrom }
 
 export { ThingTarget }
 
@@ -476,6 +500,14 @@ export const TOKEN: Rule<ThemeToken>;
 
 // @public
 export const TOKEN_NAME: Rule<string>;
+
+export { Undo }
+
+// @public
+export const undoDeck: (yjs: Y.Doc) => Undo;
+
+// @public
+export const undoSlide: (yjs: Y.Doc) => Undo;
 
 // @public
 export const WORDS = "words";

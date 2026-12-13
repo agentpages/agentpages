@@ -5,15 +5,20 @@ import { onTestFinished, vi } from "vitest";
 import { counter, type ManualTimers, manualTimers, portPair } from "./bridge.ts";
 import { failed, settle } from "./host.ts";
 import { resized } from "./layout.ts";
+import { seeded } from "./random.ts";
 import { inTurn, uuid } from "./store.ts";
 import { capabilityWith, type StoredPage } from "./stored-page.ts";
 
-/** A view of a page in a real Store, as someone has it who reads the page. */
+type Denial = Parameters<typeof failed>[0];
+
+/** A view of a page in a real Store, as someone has it who may read or change the page. */
 export interface OpenView {
   element: HTMLElement;
   timers: ManualTimers;
   /** The methods that the Store fails at. A test changes them. */
   refused: Set<string>;
+  /** Why the Store takes nothing by a method, whenever it is asked. A test changes them. */
+  denied: Map<string, Denial>;
   /** Lets the Store answer what it left waiting. */
   answer: () => void;
   /** What the view asked of the Store, by method. */
@@ -31,6 +36,10 @@ export interface Viewing {
   leaves?: string[] | undefined;
   /** What the host does not have. */
   lacks?: "files" | undefined;
+  /** What the person may do to the page. */
+  access?: "read" | "write" | undefined;
+  /** Each person who has the page open is another number. */
+  person?: number | undefined;
 }
 
 interface ViewToOpen extends Viewing {
@@ -61,14 +70,17 @@ const asking = async <T>(underway: Underway, ask: () => Promise<T>): Promise<T> 
   return answer;
 };
 
-const linkTo = ({ target }: StoredPage, { refused, asked, underway, late }: Pick<OpenView, "refused" | "asked"> & { underway: Underway; late: Late }): StoreLink => {
+const linkTo = ({ target }: StoredPage, { refused, denied, asked, underway, late }: Pick<OpenView, "refused" | "denied" | "asked"> & { underway: Underway; late: Late }): StoreLink => {
   const principal = { kind: "viewer", subject: "reader" } as const;
   return {
     host: (request) => asking(underway, () => target.host({ ...request, principal })),
     view: async (request) => {
       asked.push(request.method);
       if (late.methods.includes(request.method)) await late.answered;
-      return asking(underway, () => (refused.has(request.method) ? Promise.resolve(failed("Internal")) : target.view({ ...request, principal })));
+      return asking(underway, () => {
+        const denial = denied.get(request.method) ?? (refused.has(request.method) ? "Internal" : undefined);
+        return denial === undefined ? target.view({ ...request, principal }) : Promise.resolve(failed(denial));
+      });
     },
   };
 };
@@ -109,20 +121,20 @@ const placed = (): HTMLElement => {
 };
 
 /** Opens a view of a page and resolves once it shows. */
-export const openStoredView = async (stored: StoredPage, { mount, models, refuses, leaves = [], lacks }: ViewToOpen): Promise<OpenView> => {
+export const openStoredView = async (stored: StoredPage, { mount, models, refuses, leaves = [], lacks, access = "read", person = 1 }: ViewToOpen): Promise<OpenView> => {
   forgetListeners();
   const [opIds, underway, [near, far]] = [counter(), { count: 0 }, portPair()];
-  const kept = { refused: new Set(refuses), asked: new Array<string>(), links: new Array<string>(), timers: manualTimers(), element: placed() };
+  const kept = { refused: new Set(refuses), denied: new Map<string, Denial>(), asked: new Array<string>(), links: new Array<string>(), timers: manualTimers(), element: placed() };
   const late = { methods: leaves, answer: (): void => {}, answered: Promise.resolve() };
   late.answered = new Promise((resolve) => { late.answer = resolve; });
-  const ports = { timers: kept.timers, random: () => 0.5 };
+  const ports = { timers: kept.timers, random: seeded(person) };
   const on: Parameters<typeof serve>[0]["on"] = (event) => {
     if (event.kind === "link") kept.links.push(event.url);
   };
   const { files, ...others } = capabilityWith(models);
   const capability = { version: PROTOCOL_VERSION, ...others, ...(lacks !== "files" && { files }) };
-  serve({ url: stored.url, version: 1, capability, access: "read", link: linkTo(stored, { ...kept, underway, late }), on, intervalMs: 100 }, { ...ports, port: counted(far, underway), id: counter("host-") });
-  await mount(kept.element, { ...ports, port: counted(near, underway), clock: { now: () => 0 }, opId: () => uuid(opIds()), report: (error) => { throw error; } });
+  serve({ url: stored.url, version: 1, capability, access, link: linkTo(stored, { ...kept, underway, late }), on, intervalMs: 100 }, { ...ports, port: counted(far, underway), id: counter("host-") });
+  await mount(kept.element, { ...ports, port: counted(near, underway), clock: { now: () => 0 }, opId: () => uuid(person * 1000 + opIds()), report: (error) => { throw error; } });
   await settled(underway);
   resized();
   const pass = async (ms = 100): Promise<void> => {
@@ -133,7 +145,7 @@ export const openStoredView = async (stored: StoredPage, { mount, models, refuse
 };
 
 /** The one element that a selector finds. */
-export const inside = (element: HTMLElement, selector: string): HTMLElement => {
+export const inside = (element: Element, selector: string): HTMLElement => {
   const found = element.querySelector<HTMLElement>(selector);
   if (found === null) throw new Error(`There is no ${selector}.`);
   return found;

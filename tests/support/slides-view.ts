@@ -20,9 +20,9 @@ export const openStored = async (stored: StoredDeck, viewing: PageViewing = {}):
 export interface Viewing extends DeckToStore, PageViewing {}
 
 /** Stores a deck and opens a view of it. */
-export const viewDeck = async ({ refuses, leaves, lacks, ...deck }: Viewing = {}): Promise<ViewedDeck> => {
+export const viewDeck = async ({ refuses, leaves, lacks, access, ...deck }: Viewing = {}): Promise<ViewedDeck> => {
   layOut();
-  return openStored(await storeDeck(deck), { refuses, leaves, lacks });
+  return openStored(await storeDeck(deck), { refuses, leaves, lacks, access });
 };
 
 /** The slide on the stage, or in a small picture of the strip. */
@@ -31,6 +31,9 @@ export const sectionIn = (deck: ViewedDeck, box = ".box"): Element => {
   if (section === null || section === undefined) throw new Error("There is no slide.");
   return section;
 };
+
+/** The one element on the slide that a selector finds. */
+export const onSlideIn = (deck: ViewedDeck, selector: string): HTMLElement => inside(sectionIn(deck), selector);
 
 /** What a slide is drawn as, without the ids of its elements. */
 export const drawnIn = (deck: ViewedDeck, box?: string): string => sectionIn(deck, box).innerHTML.replaceAll(/ data-element="[^"]*"/gu, "");

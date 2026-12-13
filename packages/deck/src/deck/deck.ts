@@ -1,4 +1,4 @@
-import { type Entries, entriesIn, hashesIn, type LiveThings, liveThings, opsFrom } from "@agentpages/things";
+import { type Entries, entriesIn, hashesIn, type LiveThings, liveThings, opsFrom, type Undo, undoIn } from "@agentpages/things";
 import type * as Y from "yjs";
 import { readTheme, stylesTree, THEME_ROOTS, themeLayout } from "../theme/layout.js";
 import type { Theme } from "../theme/theme.js";
@@ -24,8 +24,13 @@ const deckIn = (entries: Entries): DeckReading => {
   };
 };
 
+const ROOTS = [DECK, OUTLINE, ...THEME_ROOTS];
+
 /** What the document says that the slides of a deck share. */
-export const readDeck = (yjs: Y.Doc): DeckReading => deckIn(entriesIn(yjs, [DECK, OUTLINE, ...THEME_ROOTS]));
+export const readDeck = (yjs: Y.Doc): DeckReading => deckIn(entriesIn(yjs, ROOTS));
+
+/** Undoes what the viewer of a copy writes to what the slides share, an edit at a time, and leaves what others wrote since. */
+export const undoDeck = (yjs: Y.Doc): Undo => undoIn(yjs, ROOTS);
 
 /** The documents of what decks share, each of at most `maxSlides` slides and sections, and `maxStyles` styles. */
 export const createDeckDocument = ({ maxSlides, maxStyles }: { maxSlides: number; maxStyles: number }): LiveThings => {

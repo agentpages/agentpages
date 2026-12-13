@@ -68,7 +68,7 @@ export const fitting: <A>(input: Held<A>) => Partial<A>;
 export const FLAG: Rule<boolean>;
 
 // @public
-export const freeId: (taken: ReadonlySet<string>, random: () => number) => string;
+export const freeId: (taken: ReadonlySet<string>, random: RandomNumber) => string;
 
 // @public
 export const hashesIn: (tree: Tree) => Record<string, string>;
@@ -258,6 +258,9 @@ export interface ThingPlace {
 export type ThingsCode = PropertyCode | "at_twice" | "end_unfit" | "file_none" | "attribute_missing" | "id_taken" | "target_none" | "parent_cycle" | "parent_unfit" | "kind_unknown" | "guard_missing" | "guard_mismatch" | "limit" | "op_form" | "update_form" | "writer_taken";
 
 // @public
+export const thingsFrom: (value: unknown) => NewThing[] | undefined;
+
+// @public
 export const thingsIn: (entries: ReadonlyMap<string, unknown>) => Map<string, Thing>;
 
 // @public
@@ -299,9 +302,12 @@ export const treeOf: (ground: Ground) => Tree;
 
 // @public
 export interface Undo {
+    forgetUndone: () => void;
     redo: () => boolean;
+    readonly redoes: number | undefined;
     stop: () => void;
     undo: () => boolean;
+    readonly undoes: number | undefined;
 }
 
 // @public

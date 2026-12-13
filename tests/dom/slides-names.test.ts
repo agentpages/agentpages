@@ -25,14 +25,14 @@ test("[SLIDE-28] the strip is a list of buttons, whose small slides are no more 
   expect(partOf(deck, ".strip")).toMatchInlineSnapshot(`
     "nav aria-label="Slides" class="strip"
       ol
-        li
+        li data-slide="s1"
           button type="button" aria-label="Slide 1 of 2: One" tabindex="0" aria-current="true"
             span class="number" 1
             span class="thumb" inert=""
               div class="slide" style="--scale: 0.1;"
-        li class="section"
+        li class="section" data-section="a"
           h2 Why
-        li
+        li data-slide="s2"
           button type="button" aria-label="Slide 2 of 2" tabindex="-1"
             span class="number" 2
             span class="thumb" inert=""

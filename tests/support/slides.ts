@@ -1,4 +1,4 @@
-import { createDeckDocument, createSlideDocument, type ElementContent, type HtmlSlide, type NewThing, type SlideElement, type Style, type Theme, type ThingOp, WORDS } from "@agentpages/deck";
+import { createDeckDocument, createSlideDocument, type ElementContent, type HtmlSlide, type NewThing, propertiesOf, type Style, type Theme, thingOf, type ThingOp, WORDS } from "@agentpages/deck";
 import { DECK, MAIN, type Op, SLIDES } from "@agentpages/protocol";
 import * as Y from "yjs";
 import { accepted, idsIn, NO_THEME } from "./deck-html.ts";
@@ -16,13 +16,9 @@ export const slideEdit = (id: string, { yjs = new Y.Doc(), ops }: Pick<CopyEdit,
 /** An op that edits what the slides share, of which `yjs` is a copy. */
 export const deckEdit = ({ yjs = new Y.Doc(), ops }: Pick<CopyEdit, "ops"> & Partial<CopyEdit>): Op => merge(DECK, { id: MAIN, update: editOf(DECK_DOCUMENT, { yjs, ops }) });
 
-const classesOf = (classes: readonly string[]): Record<string, true> => Object.fromEntries(classes.map((id) => [`class/${id}`, true]));
-
-const thingOf = ({ id, kind, classes, style, attributes, children }: SlideElement): NewThing => ({ id, kind, set: { ...classesOf(classes), ...style, ...attributes }, holds: children.map(thingOf) });
-
-const slideOps = ({ classes, style, attributes, elements }: HtmlSlide["slide"]): ThingOp[] => [
-  { op: "set", root: "slide", set: { ...classesOf(classes), ...style, ...attributes } },
-  { op: "insert", root: "elements", things: elements.map(thingOf), at: { side: "end" } },
+const slideOps = (slide: HtmlSlide["slide"]): ThingOp[] => [
+  { op: "set", root: "slide", set: propertiesOf(slide) },
+  { op: "insert", root: "elements", things: slide.elements.map(thingOf), at: { side: "end" } },
 ];
 
 /** What the elements of a slide hold, as its document in `WORDS`. */

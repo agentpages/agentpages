@@ -159,7 +159,7 @@ These need other people to be able to reach a document, so they come after it is
 |---|---|---|---|---|
 | SLIDE-8 | Flow layout | Reorder in rows, columns, grids | Write flex and grid groups | Planned |
 | SLIDE-9 | Pinned elements | Drag, resize, rotate | Set position and size | Planned |
-| SLIDE-10 | Snap and guides | Snap to canvas and siblings | — | Planned |
+| SLIDE-10 | Snap and guides | Snap to canvas and siblings | — | Built |
 | SLIDE-11 | Paint order | Forward, back | Move among siblings | Planned |
 | SLIDE-12 | Group, lock | Group, ungroup, lock | Move into a group; set locked | Planned |
 

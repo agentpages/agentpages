@@ -1,17 +1,7 @@
 import type { NewThing } from "@agentpages/things";
 import type { Slide, SlideElement } from "../elements/elements.js";
+import { type Looking, propertiesOf, thingOf } from "../elements/thing.js";
 import type { LineEnd } from "../properties/attributes.js";
-
-type Looking = Pick<SlideElement, "classes" | "style"> & { attributes: object };
-
-/** All that an element or a slide has, as the model keeps it. */
-export const propertiesOf = ({ classes, style, attributes }: Looking): Record<string, unknown> => {
-  const named = classes.map((id): [string, true] => [`class/${id}`, true]);
-  return Object.assign(Object.fromEntries(named), style, attributes);
-};
-
-/** An element to be made, with all that is in it. */
-export const thingFor = (element: SlideElement): NewThing => ({ id: element.id, kind: element.kind, set: propertiesOf(element), holds: element.children.map(thingFor) });
 
 /** What to set so that something has some properties and no others. */
 export const differenceIn = (was: Looking, now: Looking): Record<string, unknown> => {
@@ -33,6 +23,9 @@ export const renamed = (names: Names, elements: readonly SlideElement[]): SlideE
     const ends = { ...(from && { from: renamedEnd(names, from) }), ...(to && { to: renamedEnd(names, to) }) };
     return { ...one, id: names.get(one.id) ?? one.id, attributes: { ...one.attributes, ...ends }, children: renamed(names, one.children) };
   });
+
+/** Elements to be made, as others are under other ids. */
+export const renamedThings = (names: Names, elements: readonly SlideElement[]): NewThing[] => renamed(names, elements).map(thingOf);
 
 /** What is held under some ids, under others. */
 export const rekeyed = <T>(names: Names, held: ReadonlyMap<string, T>): Map<string, T> => new Map([...held].map(([id, value]) => [names.get(id) ?? id, value]));

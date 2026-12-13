@@ -10,6 +10,6 @@ export const mountSlidesView = (element: Element, ports: ClientPorts): Promise<v
     ports,
     closed: "This deck could not be opened. Reload the page to try again.",
     show: (state, { files, openLink = nothing, capability }) => {
-      mountDeckView(element, { state, files, timers: ports.timers, retryMs: capability.limits.syncIntervalMs, openLink });
+      mountDeckView(element, { state, files, timers: ports.timers, random: ports.random, canEdit: capability.access === "write", retryMs: capability.limits.syncIntervalMs, openLink });
     },
   });

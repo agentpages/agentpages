@@ -6,6 +6,7 @@
   --text: #232220;
   --muted: #74726d;
   --accent: #2b5fc7;
+  --guide: #e0367c;
   --shade: rgb(0 0 0 / 12%);
 }
 
@@ -52,6 +53,35 @@ body {
   scrollbar-color: var(--line) transparent;
 }
 
+.strip {
+  position: relative;
+}
+
+.strip .tools {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  justify-content: space-between;
+  padding: 8px 10px 4px 30px;
+  background: var(--page);
+}
+
+.strip .slot {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+}
+
+.strip li.held {
+  opacity: 0.4;
+}
+
+.tools {
+  display: flex;
+  gap: 2px;
+}
+
 .strip ol {
   display: flex;
   flex-direction: column;
@@ -78,7 +108,7 @@ body {
   padding-top: 2px;
 }
 
-.strip button {
+.strip li button {
   display: grid;
   grid-template-columns: 22px minmax(0, 1fr);
   gap: 4px;
@@ -92,7 +122,7 @@ body {
   cursor: pointer;
 }
 
-.strip button:focus-visible {
+.strip li button:focus-visible {
   outline: none;
 }
 
@@ -117,7 +147,7 @@ body {
   content-visibility: auto;
 }
 
-.strip button:hover .thumb {
+.strip li button:hover .thumb {
   outline-color: var(--muted);
 }
 
@@ -127,7 +157,7 @@ body {
   outline-offset: 1px;
 }
 
-.strip button:focus-visible .thumb {
+.strip li button:focus-visible .thumb {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
@@ -192,6 +222,117 @@ main {
   box-shadow: 0 0 0 1px var(--line), 0 16px 48px var(--shade);
 }
 
+.edited .box {
+  touch-action: none;
+}
+
+.edited .box:focus-visible .slide {
+  box-shadow: 0 0 0 2px var(--accent), 0 16px 48px var(--shade);
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.overlay > * {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.outline,
+.hover,
+.grip {
+  box-shadow: 0 0 0 1.5px var(--accent);
+}
+
+.hover {
+  opacity: 0.6;
+}
+
+.marquee {
+  border: 1px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.guide {
+  outline: 0.5px solid var(--guide);
+}
+
+.slot {
+  border-radius: 2px;
+  outline: 1.5px solid var(--accent);
+}
+
+.handle {
+  position: absolute;
+  display: grid;
+  width: 24px;
+  height: 24px;
+  margin: -12px;
+  place-items: center;
+  pointer-events: auto;
+  touch-action: none;
+}
+
+.handle::after {
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--accent);
+  border-radius: 3px;
+  background: #ffffff;
+  content: "";
+}
+
+.handle:is([data-handle="nw"], [data-handle="w"], [data-handle="sw"]) {
+  left: 0;
+}
+
+.handle:is([data-handle="n"], [data-handle="s"], [data-handle="turn"]) {
+  left: 50%;
+}
+
+.handle:is([data-handle="ne"], [data-handle="e"], [data-handle="se"]) {
+  left: 100%;
+}
+
+.handle:is([data-handle="nw"], [data-handle="n"], [data-handle="ne"]) {
+  top: 0;
+}
+
+.handle:is([data-handle="w"], [data-handle="e"]) {
+  top: 50%;
+}
+
+.handle:is([data-handle="sw"], [data-handle="s"], [data-handle="se"]) {
+  top: 100%;
+}
+
+.handle[data-handle="turn"] {
+  top: calc(100% + 26px);
+  cursor: grab;
+}
+
+.handle[data-handle="turn"]::after {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+
+@media (pointer: coarse) {
+  .handle {
+    width: 44px;
+    height: 44px;
+    margin: -22px;
+  }
+
+  .handle[data-handle="turn"] {
+    top: calc(100% + 36px);
+  }
+}
+
 .note {
   place-self: center;
   padding: 24px;
@@ -208,7 +349,8 @@ main {
   padding: 0 28px 8px;
 }
 
-.bar button {
+.bar button,
+.tools button {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -222,20 +364,24 @@ main {
   cursor: pointer;
 }
 
-.bar button:hover:enabled {
+.bar button:hover:enabled,
+.tools button:hover:enabled {
   background: color-mix(in srgb, var(--text) 8%, transparent);
 }
 
-.bar button:focus-visible {
+.bar button:focus-visible,
+.tools button:focus-visible {
   outline: 2px solid var(--accent);
 }
 
-.bar button:disabled {
+.bar button:disabled,
+.tools button:disabled {
   opacity: 0.3;
   cursor: default;
 }
 
-.bar svg {
+.bar svg,
+.tools svg {
   width: 20px;
   height: 20px;
   fill: none;
@@ -243,6 +389,15 @@ main {
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 1.6;
+}
+
+.tools button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  color: var(--accent);
+}
+
+.bar .tools {
+  margin-right: auto;
 }
 
 .count {
@@ -312,7 +467,8 @@ main {
   transition: opacity 0.2s;
 }
 
-[data-mode="show"] .bar button {
+[data-mode="show"] .bar button,
+.tools button {
   color: inherit;
 }
 
@@ -407,7 +563,7 @@ main {
     white-space: normal;
   }
 
-  .strip button {
+  .strip li button {
     grid-template-columns: 112px;
     justify-items: center;
     gap: 3px;

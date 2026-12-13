@@ -93,7 +93,7 @@ export class Strip {
     const box = make("span", { attributes: { class: "thumb", inert: "" } });
     const number = make("span", { attributes: { class: "number" } });
     const button = make("button", { attributes: { type: "button" }, children: [number, box] });
-    const thumb: Thumb = { item: make("li", { children: [button] }), button, number, slide: slideIn(box), placed, deck };
+    const thumb: Thumb = { item: make("li", { attributes: { "data-slide": placed.id }, children: [button] }), button, number, slide: slideIn(box), placed, deck };
     button.addEventListener("click", () => {
       this.#ports.pick(thumb.deck, thumb.placed);
     });
@@ -109,7 +109,7 @@ export class Strip {
 
   #madeHeading(id: string): Heading {
     const words = make("h2");
-    const heading = { item: make("li", { attributes: { class: "section" }, children: [words] }), words };
+    const heading = { item: make("li", { attributes: { class: "section", "data-section": id }, children: [words] }), words };
     this.#headings.set(id, heading);
     return heading;
   }

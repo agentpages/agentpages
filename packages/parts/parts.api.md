@@ -53,6 +53,8 @@ export class Status {
     // (undocumented)
     readonly element: HTMLElement;
     loaded(): void;
+    refused(isFinal: boolean): void;
+    unsent(count: number): void;
 }
 
 // (No @packageDocumentation comment for this package)

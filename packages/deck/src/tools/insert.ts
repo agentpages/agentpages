@@ -2,7 +2,7 @@ import type { DeckOp } from "@agentpages/protocol";
 import type { SlideElement } from "../elements/elements.js";
 import { type ReadIn, readInto } from "./html.js";
 import { addSlides, newSlides, withWords } from "./slides.js";
-import { thingFor } from "./making.js";
+import { thingOf } from "../elements/thing.js";
 import { inField, refusedFor } from "./refused.js";
 import { type Bench, spotIn } from "./targets.js";
 
@@ -39,6 +39,6 @@ export const insert = (bench: Bench, { at: place, side, content: { html } }: OpO
   }
   const { elements, contents, notes } = elementsFrom(bench, { html });
   inField("at", () => {
-    draft.change(spot.slide, { ops: [{ op: "insert", root: "elements", things: elements.map(thingFor), at: spot.at }], words: withWords(draft.slide(spot.slide).words, { contents, notes }) });
+    draft.change(spot.slide, { ops: [{ op: "insert", root: "elements", things: elements.map(thingOf), at: spot.at }], words: withWords(draft.slide(spot.slide).words, { contents, notes }) });
   });
 };

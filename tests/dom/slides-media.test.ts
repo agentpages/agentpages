@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { addressed, cuts, showPictures } from "../support/pictures.ts";
-import { sectionIn, type ViewedDeck, viewDeck } from "../support/slides-view.ts";
+import { onSlideIn, sectionIn, viewDeck, type ViewedDeck } from "../support/slides-view.ts";
 import { viewThings } from "../support/slides-things.ts";
 
 const DUSK = { id: "dusk", mimeType: "image/png", text: "a dusk" };
@@ -12,12 +12,6 @@ const FILES = [
 
 const GET = "agentpages/files/get";
 
-const one = (deck: ViewedDeck, selector: string): HTMLElement => {
-  const found = sectionIn(deck).querySelector<HTMLElement>(selector);
-  if (found === null) throw new Error(`There is no ${selector}.`);
-  return found;
-};
-
 const srcOf = (element: Element | null | undefined): string => element?.getAttribute("src") ?? "none";
 
 const saidOf = (element: Element): string[] => [...element.attributes].map(({ name, value }) => `${name}=${value}`).toSorted();
@@ -27,7 +21,7 @@ const repaint = (deck: ViewedDeck, size: string): Promise<void> => deck.edit({ o
 test("[DECK-25] a picture shows its file, which is read once for the stage and the strip", async () => {
   showPictures();
   const deck = await viewDeck({ files: FILES, html: '<section><img src="file:dusk" alt="Dusk" style="width:100px"></section><section><img src="file:dusk" alt=""></section>' });
-  const [stage, strip] = [one(deck, "img"), sectionIn(deck, ".strip").querySelector("img")];
+  const [stage, strip] = [onSlideIn(deck, "img"), sectionIn(deck, ".strip").querySelector("img")];
   const blob = addressed.get(srcOf(stage));
 
   expect([await blob?.text(), blob?.type]).toStrictEqual(["a dusk", "image/png"]);
@@ -40,15 +34,15 @@ test("[DECK-25] a picture shows its file, which is read once for the stage and t
 test("[DECK-25] a picture stays the same one while the slide around it changes", async () => {
   showPictures();
   const deck = await viewDeck({ files: FILES, html: '<section><img src="file:dusk" alt="Dusk" style="width:100px"><video src="file:arches" poster="file:dusk"></video></section>' });
-  const [picture, video] = [one(deck, "img"), one(deck, "video")];
+  const [picture, video] = [onSlideIn(deck, "img"), onSlideIn(deck, "video")];
   const [before, changed] = [saidOf(picture), new Array<string | null>()];
   const watch = new MutationObserver((records) => { changed.push(...records.map(({ attributeName }) => attributeName)); });
   watch.observe(picture, { attributes: true, attributeFilter: ["src"] });
   watch.observe(video, { attributes: true, attributeFilter: ["src", "poster"] });
   await repaint(deck, "50px");
 
-  expect(one(deck, "img")).toBe(picture);
-  expect(one(deck, "video")).toBe(video);
+  expect(onSlideIn(deck, "img")).toBe(picture);
+  expect(onSlideIn(deck, "video")).toBe(video);
   expect(saidOf(picture)).toStrictEqual(before);
   expect(changed).toStrictEqual([]);
   expect([srcOf(video), video.getAttribute("poster")]).toStrictEqual([expect.stringMatching(/^blob:/u), srcOf(picture)]);
@@ -59,43 +53,43 @@ const PICTURE = { id: "p", kind: "picture", set: { file: "dusk", alt: "Dusk", wi
 test("[DECK-25] a picture that changes says no more than what it is now", async () => {
   showPictures();
   const { deck, change } = await viewThings([PICTURE], { files: FILES });
-  const before = saidOf(one(deck, "img"));
+  const before = saidOf(onSlideIn(deck, "img"));
   await change({ op: "set", root: "elements", id: "p", set: { alt: null, width: null } });
-  const plain = saidOf(one(deck, "img"));
+  const plain = saidOf(onSlideIn(deck, "img"));
   await change({ op: "set", root: "elements", id: "p", set: { file: "gone" } });
-  const gone = saidOf(one(deck, "img"));
+  const gone = saidOf(onSlideIn(deck, "img"));
   const asked = deck.asked.filter((method) => method === GET).length;
   await change({ op: "set", root: "elements", id: "p", set: { file: null } });
 
   expect(before).toStrictEqual(["alt=Dusk", "data-element=p", "src=blob:1", "style=width: 100px;"]);
   expect(plain).toStrictEqual(["alt=", "data-element=p", "src=blob:1"]);
-  expect([gone, saidOf(one(deck, "img"))]).toStrictEqual([["alt=", "data-element=p"], ["alt=", "data-element=p"]]);
+  expect([gone, saidOf(onSlideIn(deck, "img"))]).toStrictEqual([["alt=", "data-element=p"], ["alt=", "data-element=p"]]);
   expect(deck.asked.filter((method) => method === GET)).toHaveLength(asked);
 });
 
 test("[DECK-25] a video without a file or a poster asks for none", async () => {
   const { deck } = await viewThings([{ id: "v", kind: "video" }], { files: FILES });
 
-  expect(saidOf(one(deck, "video")).filter((said) => /^(?:src|poster)=/u.test(said))).toStrictEqual([]);
+  expect(saidOf(onSlideIn(deck, "video")).filter((said) => /^(?:src|poster)=/u.test(said))).toStrictEqual([]);
   expect(deck.asked).not.toContain(GET);
 });
 
 test("[DECK-25] a host that has no files shows the words of a picture", async () => {
   const deck = await viewDeck({ html: '<section><img src="file:dusk" alt="Dusk"></section>', lacks: "files" });
 
-  expect(saidOf(one(deck, "img"))).toContain("alt=Dusk");
-  expect([srcOf(one(deck, "img")), deck.asked.includes(GET)]).toStrictEqual(["none", false]);
+  expect(saidOf(onSlideIn(deck, "img"))).toContain("alt=Dusk");
+  expect([srcOf(onSlideIn(deck, "img")), deck.asked.includes(GET)]).toStrictEqual(["none", false]);
 });
 
 test("[DECK-25] a picture that is not there yet has no address, and is asked for again", async () => {
   showPictures();
   const deck = await viewDeck({ html: '<section><img src="file:dusk" alt="Dusk"></section>' });
-  const before = srcOf(one(deck, "img"));
+  const before = srcOf(onSlideIn(deck, "img"));
   await deck.putFile(DUSK);
   await repaint(deck, "50px");
 
   expect(before).toBe("none");
-  expect(srcOf(one(deck, "img"))).toBe("blob:1");
+  expect(srcOf(onSlideIn(deck, "img"))).toBe("blob:1");
 });
 
 test("[DECK-25] a cropped picture is what its crop leaves, cut once", async () => {
@@ -114,7 +108,7 @@ test("[DECK-25] a crop of a picture that is not there has no address", async () 
   showPictures();
   const deck = await viewDeck({ html: '<section><img src="file:dusk" alt="" crop-left="25%"></section>' });
 
-  expect(srcOf(one(deck, "img"))).toBe("none");
+  expect(srcOf(onSlideIn(deck, "img"))).toBe("none");
   expect(cuts).toStrictEqual([]);
 });
 
@@ -130,7 +124,7 @@ test.each([
   const deck = await viewDeck({ files: FILES, html: `<section>${html}</section>` });
   const [, isLoop, , , preload, name] = properties;
 
-  expect(propertiesOf(one(deck, "video"))).toStrictEqual([...properties, true, null]);
+  expect(propertiesOf(onSlideIn(deck, "video"))).toStrictEqual([...properties, true, null]);
   expect(propertiesOf(sectionIn(deck, ".strip").querySelector("video"))).toStrictEqual([true, isLoop, false, false, preload, name, true, null]);
 });
 
@@ -138,5 +132,5 @@ test("[DECK-25] a picture that the browser has no room to cut is empty", async (
   showPictures({ canDraw: false });
   const deck = await viewDeck({ files: FILES, html: '<section><img src="file:dusk" alt="" crop-left="25%"></section>' });
 
-  expect([srcOf(one(deck, "img")), cuts]).toStrictEqual(["data:cut 0", []]);
+  expect([srcOf(onSlideIn(deck, "img")), cuts]).toStrictEqual(["data:cut 0", []]);
 });

@@ -8,6 +8,8 @@ export interface TypedPage {
   url: string;
   commit: (ops: Op[]) => Promise<void>;
   putFile: (id: string, file: Photo) => Promise<void>;
+  /** Lets everyone who has the link read the page, and resolves with the link. */
+  share: () => Promise<string>;
   /** The picture an agent gets of the page, at the size that it has when the agent names none. */
   render: () => Promise<Buffer>;
 }
@@ -46,6 +48,11 @@ export const publishTyped = async (deployment: Deployment, { typeId, title }: { 
     },
     putFile: async (id, photo) => {
       await called(agent, ["files_put", { pageId, opId: randomUUID(), id, name: id, ...photo }]);
+    },
+    share: async () => {
+      const shared = validate(TOOL_SCHEMAS.pages_set_access.result, (await called(agent, ["pages_set_access", { pageId, opId: randomUUID(), access: "link-read" }])).structuredContent);
+      if (!shared.ok) throw new Error("The page was not shared.");
+      return shared.value.url;
     },
     render: async () => {
       const { content } = await called(agent, ["pages_render", { pageId }]);
