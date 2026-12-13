@@ -27,7 +27,7 @@ const spanOf = (text: string, marks: readonly Mark[]): string | undefined => {
 const isBare = ({ marks }: Node): boolean => marks.length === 0;
 
 /** Whether no two marked spans touch, where Markdown would join or part them. */
-const isApart = (spans: readonly Node[]): boolean => spans.slice(1).every((span, at) => isBare(span) || spans.slice(at, at + 1).every(isBare));
+const isApart = (spans: readonly Node[]): boolean => !spans.map((span) => (isBare(span) ? "-" : "*")).join("").includes("**");
 
 const wordsOf = (block: Node): string | undefined => {
   const spans = block.children;

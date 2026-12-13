@@ -3,7 +3,7 @@ import { Fragment } from "prosemirror-model";
 import { expect, test, vi } from "vitest";
 import * as Y from "yjs";
 import { idBytes, structUpdate, varString } from "./support/forged.ts";
-import { doneBy, editedIn, idAt, kept, type Kept, keyOf, markerOf, mergedInto, readText, writtenAs } from "./support/prose-live.ts";
+import { doneBy, editedIn, idAt, kept, type Kept, keyOf, markerOf, mergedInto, readText, writtenAs, writtenFirst } from "./support/prose-live.ts";
 import { stepsOf } from "./support/steps.ts";
 
 const documentOf = (blocks: number): Kept => writtenAs(Array.from({ length: blocks }, (_, at) => `Paragraph ${String(at)} with **some** words.`).join("\n\n"));
@@ -164,14 +164,6 @@ const lookupsIn = (count: number): number => {
 test("[PROSE-26] twice as many entries that name the same letters take at most twice as many lookups", () => {
   expect(lookupsIn(400)).toBeLessThanOrEqual(2 * lookupsIn(200));
 });
-
-/** What a person whose Yjs client has this number writes in a new document. */
-const writtenFirst = (client: number, write: (text: Y.Text) => void): Uint8Array => {
-  const yjs = new Y.Doc();
-  yjs.clientID = client;
-  write(yjs.getText(TEXT));
-  return Y.encodeStateAsUpdate(yjs);
-};
 
 /** A letter of client 3 between two others. */
 const between = (clock: number, [origin, right]: [Y.ID, Y.ID]): Uint8Array =>
