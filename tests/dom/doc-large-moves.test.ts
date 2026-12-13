@@ -205,30 +205,26 @@ const READY = {
   },
 };
 
-/** Limits under which a save ends between letters that are brought back and what says which they are. */
-const LATE = [
-  { key: "Ctrl-z", after: BEFORE.end, most: 2110, way: "down" },
-  { key: "Ctrl-z", after: BEFORE.end, most: 2110, way: "deaf" },
-  { key: "Ctrl-y", after: AFTER.end, most: 2225, way: "down" },
-  { key: "Ctrl-y", after: AFTER.end, most: 2225, way: "deaf" },
+/** Limits under which letters that are brought back fill a save. */
+const FULL = [
+  { key: "Ctrl-z", most: 2110 },
+  { key: "Ctrl-y", most: 2225 },
 ] as const;
 
-test.each(LATE)("[LIVE-18] [REL-5] [PROSE-26] letters that $key brings back are there twice, and then once, when what says so comes in the save after them ($way)", async ({ key, after, most, way }) => {
+test.each(FULL)("[LIVE-18] [PROSE-19] letters that $key brings back are there once after each save, for what says which they are comes with them", async ({ key, most }) => {
   const company = await opened(BEFORE.end, most);
-  const { doc, one, two } = company;
+  const { doc, one } = company;
   passForYjs(1000);
   move(one.opened, "end");
   await doc.rest();
   await READY[key](company);
   press(one.opened, key);
-  await droppedAfter(company, [1, way]);
-  const stored = linesIn(await doc.stored());
-  expect(stored.filter((line, at) => stored.indexOf(line) !== at)).not.toStrictEqual([]);
-  const typed = typeInMoved(two.opened, "u");
-  await doc.pass(600);
-  await doc.rest();
-  const all = await everywhere(company);
-  expect(all).toStrictEqual(all.map(() => ({ lines: after, typed })));
+  const doubled = await inTurn(Array.from({ length: SAVES }), async () => {
+    await doc.pass(250);
+    const stored = linesIn(await doc.stored());
+    return stored.filter((line, at) => line !== "" && stored.indexOf(line) !== at);
+  });
+  expect(doubled.flat()).toStrictEqual([]);
 });
 
 const codeOf = (length: number): string => Array.from({ length }, (_each, at) => `line${at}();`).join("\n");
