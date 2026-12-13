@@ -69,11 +69,10 @@ export const publishDeck = async (deployment: Deployment, { html, title = "Deck"
   };
 };
 
-/** Opens a deck, with a click beside the slide: a browser does not always give a frame the focus that it takes when it opens. */
+/** Opens a deck. */
 export const openDeck = async (page: Page, { url }: Pick<PublishedDeck, "url">): Promise<FrameLocator> => {
   await page.goto(url);
   const view = page.frameLocator("iframe");
   await view.locator(".box section").waitFor();
-  await view.locator(".stage").click({ position: { x: 4, y: 4 } });
   return view;
 };

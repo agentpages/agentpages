@@ -23,7 +23,6 @@ export const editDeck = async (page: Page, { command, html }: { command: Deploym
 export const openEditor = async (page: Page, deck: PublishedDeck): Promise<OpenEditor> => {
   const view = await openDeck(page, deck);
   await view.getByRole("application").waitFor();
-  await view.getByRole("application").focus();
   return { deck, page, view };
 };
 
