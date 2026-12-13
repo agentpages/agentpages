@@ -1,4 +1,4 @@
-import { classEntries, createDeckDocument, createSlideDocument, type DeckDocument, type ElementContent, type HtmlSlide, type NewThing, type Style, type Theme, thingOf, type ThingOp } from "@agentpages/deck";
+import { createDeckDocument, createSlideDocument, type ElementContent, type HtmlSlide, type LiveThings, type NewThing, propertiesOf, type Style, type Theme, thingOf, type ThingOp } from "@agentpages/deck";
 import { DECK, MAIN, type Op, SLIDES, toBase64 } from "@agentpages/protocol";
 import { WORDS } from "@agentpages/slides";
 import * as Y from "yjs";
@@ -12,7 +12,7 @@ const DECK_DOCUMENT = createDeckDocument({ maxSlides: 100, maxStyles: 200 });
 type Contents = ReadonlyMap<string, ElementContent>;
 
 /** What some edits change in a document, as an update. */
-const editOf = (document: DeckDocument, { yjs, ops }: { yjs: Y.Doc; ops: readonly ThingOp[] }): string => {
+const editOf = (document: LiveThings, { yjs, ops }: { yjs: Y.Doc; ops: readonly ThingOp[] }): string => {
   const known = Y.encodeStateVector(yjs);
   const verdict = document.edit(yjs, { ops, random: seeded(ops.length) });
   if (!verdict.ok) throw new Error(JSON.stringify(verdict));
@@ -27,9 +27,9 @@ export const slideEdit = (id: string, { yjs = new Y.Doc(), ops }: { yjs?: Y.Doc;
 /** An op that edits what the slides share, of which `yjs` is a copy. */
 export const deckEdit = ({ yjs = new Y.Doc(), ops }: { yjs?: Y.Doc; ops: readonly ThingOp[] }): Op => merge(DECK, { id: MAIN, update: editOf(DECK_DOCUMENT, { yjs, ops }) });
 
-const slideOps = ({ classes, style, attributes, elements }: HtmlSlide["slide"]): ThingOp[] => [
-  { op: "set", root: "slide", set: { ...classEntries(classes), ...style, ...attributes } },
-  { op: "insert", root: "elements", things: elements.map(thingOf), at: { side: "end" } },
+const slideOps = (slide: HtmlSlide["slide"]): ThingOp[] => [
+  { op: "set", root: "slide", set: propertiesOf(slide) },
+  { op: "insert", root: "elements", things: slide.elements.map(thingOf), at: { side: "end" } },
 ];
 
 /** What the elements of a slide hold, as its document in `WORDS`. */

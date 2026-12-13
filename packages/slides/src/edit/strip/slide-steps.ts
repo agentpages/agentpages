@@ -1,4 +1,4 @@
-import { classEntries, type NewThing, type Slide, thingOf, type ThingOp, type ThingTarget } from "@agentpages/deck";
+import { type NewThing, propertiesOf, type Slide, thingOf, type ThingOp, type ThingTarget } from "@agentpages/deck";
 import type { DeckStep } from "../../live/edits.js";
 import type { PlacedSlide } from "../../place/order.js";
 import type { SlideNow } from "../../view/shown.js";
@@ -9,8 +9,8 @@ const OUTLINE = "outline";
 /** What a person does to the slides of a deck. */
 export type SlideStepOf = Omit<DeckStep, "place">;
 
-const lookOps = ({ classes, style, attributes }: Slide): ThingOp[] => {
-  const set = { ...classEntries(classes), ...style, ...attributes };
+const lookOps = (slide: Slide): ThingOp[] => {
+  const set = propertiesOf(slide);
   return Object.keys(set).length === 0 ? [] : [{ op: "set", root: "slide", set }];
 };
 

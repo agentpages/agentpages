@@ -28,7 +28,7 @@ What each word means in the spec, the code and everything we write. A word has o
 | **Version** | | An immutable snapshot of a page's content, numbered from 1. Agents publish versions. State has none: it changes by commits. |
 | **Type** | `Type`, `TypeInfo`, `TypeContent` | A published editor plus the schemas of the data it edits. Many pages share one. Not a TypeScript type. |
 | **Prose document** | `DocOp`, `DocTarget`, `DocContent`, `DocView` | What a person writes, such as a plan or a report: a page of the type that `@agentpages/doc` publishes. People and agents call it "a document", and so do texts for them. In the spec and the code a document is the next section's, and the text of a prose document is one that is live. The types are what an agent asks to be changed or shown. |
-| **Deck** | `Theme` | Slides that a person shows one after the other: a page of the type of slides. Its `Theme` is the look that the slides share. |
+| **Deck** | `Theme`, `DeckOp`, `DeckPlace`, `DeckSide`, `DeckThings`, `DeckWhere`, `DeckSettable`, `DeckWritten`, `DeckContent`, `DeckView` | Slides that a person shows one after the other: a page of the type of slides. Its `Theme` is the look that the slides share. The other types are what an agent asks to be changed or shown. |
 | **Slide** | `Slide` | One of them. It is a live document of its own, and holds elements. |
 | **Element** | `SlideElement` | One thing on a slide, such as a text, a picture or a group of others. |
 | **Access** | | Who may open a page besides its owner: nobody (`private`), or anyone with its link, to read or also to write. |
@@ -44,6 +44,7 @@ What each word means in the spec, the code and everything we write. A word has o
 | **Collection** | | A named set of documents of one page. A type says what the documents of each hold. |
 | **Live document** | `LiveDocument` | A document that several people change at once: what each sends is merged. |
 | **Live model** | `LiveModel` | What the bytes of a live document mean. `prose` is the one for text, and `deck` and `slide` are those for decks. |
+| **Thing** | `Thing` | What has an id, a kind and a place in a live document: an element or a style, for example. |
 | **Scope** | `Scope` | Whose documents they are: `page`, shared by every viewer of the page, or `viewer`, private to one. |
 | **Op** | `Op` | What someone asks to be done to one document: put it, delete it, merge into it or restore it. |
 | **Commit** | `Commit`, `Committed` | A list of ops, applied all or none, and kept as one entry of a log. |

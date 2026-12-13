@@ -1,5 +1,5 @@
 import type { CallResult, State } from "@agentpages/client";
-import { createDeckDocument, createSlideDocument, type DeckDocument, type ThingOp } from "@agentpages/deck";
+import { createDeckDocument, createSlideDocument, type LiveThings, type ThingOp } from "@agentpages/deck";
 import { type Commit, DECK, MAIN, type Op, SLIDES, toBase64 } from "@agentpages/protocol";
 import * as Y from "yjs";
 import { type NewWords, wordsOp } from "../words/words.js";
@@ -29,7 +29,7 @@ export interface EditsPorts {
 }
 
 /** The documents as the Store has them. It alone knows how much they may hold, and refuses more. */
-const DOCUMENTS: Readonly<Record<string, DeckDocument>> = {
+const DOCUMENTS: Readonly<Record<string, LiveThings>> = {
   [DECK]: createDeckDocument({ maxSlides: Infinity, maxStyles: Infinity }),
   [SLIDES]: createSlideDocument({ maxElements: Infinity }),
 };

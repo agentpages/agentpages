@@ -1,12 +1,17 @@
-import { createDeckDocument, createSlideDocument } from "@agentpages/deck";
+import { createDeckDocument, createDeckEditor, createSlideDocument } from "@agentpages/deck";
 import { proseModel } from "@agentpages/prose";
-import { type Capability, DECK, type LiveModel, PROSE, type RenderLimits, SLIDE } from "@agentpages/protocol";
+import { type Capability, DECK, type DeckEditor, type LiveModel, PROSE, type RenderLimits, SLIDE } from "@agentpages/protocol";
+
+const DECKS = { deck: createDeckDocument({ maxSlides: 500, maxStyles: 200 }), slide: createSlideDocument({ maxElements: 500 }) };
+
+/** What edits and reads the decks of the server. */
+export const DECK_EDITOR: DeckEditor = createDeckEditor(DECKS);
 
 /** What the live documents of the server are. */
 export const MODELS: ReadonlyMap<string, LiveModel> = new Map([
   [PROSE, proseModel],
-  [DECK, createDeckDocument({ maxSlides: 500, maxStyles: 200 }).model],
-  [SLIDE, createSlideDocument({ maxElements: 500 }).model],
+  [DECK, DECKS.deck.model],
+  [SLIDE, DECKS.slide.model],
 ]);
 
 /** What the Store of the server advertises. */

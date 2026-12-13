@@ -22,6 +22,9 @@ export const matching = (pattern: RegExp, allowed: string): Rule<string> => ({
 
 export const FLAG: Rule<boolean> = { allowed: "true, false", allows: (value): value is boolean => typeof value === "boolean" };
 
+/** What is only ever true: without it there is no entry. */
+export const ONLY_TRUE: Rule<true> = { allowed: "true", allows: (value): value is true => value === true };
+
 export const wholeFrom = (least: number, most: number): Rule<number> => ({
   allowed: `a whole number from ${String(least)} to ${String(most)}`,
   allows: (value): value is number => Number.isInteger(value) && Number(value) >= least && Number(value) <= most,

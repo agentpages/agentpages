@@ -1,4 +1,4 @@
-import { isStyleName } from "../../properties/check.js";
+import { isStyleName } from "../../properties/style-fault.js";
 import { type Style, type StyleName, STYLES } from "../../properties/styles.js";
 
 /** Every property of a look, in the order in which they are written. */
