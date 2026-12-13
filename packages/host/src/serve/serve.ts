@@ -2,7 +2,7 @@ import { type Cancel, createPeer, type NotificationName, type TeardownParams, UI
 import { startPoll } from "../heads/poll.js";
 import { startPings } from "../liveness/ping.js";
 import type { HostPorts, Mounted, Serving } from "../types.js";
-import { inspecting } from "./inspect.js";
+import { askingView } from "./asking.js";
 import { answering } from "./requests.js";
 
 const COMMITTED: NotificationName = "agentpages/state/committed";
@@ -35,7 +35,7 @@ export const serve = (serving: Serving, ports: HostPorts): Mounted => {
       if (method === UI_INITIALIZED) begin();
     },
   });
-  const inspector = inspecting(peer, timeoutMs);
+  const inspector = askingView(peer, timeoutMs);
   const stopPoll = startPoll([serving, ports], {
     live: () => capability.state?.liveChanges === true && (view.status === "ready" || view.status === "unresponsive"),
     send: (params) => {

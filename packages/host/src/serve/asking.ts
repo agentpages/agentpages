@@ -1,7 +1,7 @@
 import { type Inspection, METHOD_SCHEMAS, type MethodName, type Peer, validate } from "@agentpages/protocol";
 import type { Mounted } from "../types.js";
 
-interface Inspecting extends Pick<Mounted, "inspect"> {
+interface Asking extends Pick<Mounted, "inspect"> {
   /** Tells that the view is initialized, so it can be asked. */
   begin: () => void;
 }
@@ -11,7 +11,7 @@ const INSPECT: Extract<MethodName, "agentpages/view/inspect"> = "agentpages/view
 const nothing = (): void => {};
 
 /** Asks a view to inspect parts of its page, once it is initialized. */
-export const inspecting = (peer: Peer, timeoutMs: number): Inspecting => {
+export const askingView = (peer: Peer, timeoutMs: number): Asking => {
   let begin = nothing;
   const initialized = new Promise<void>((resolve) => {
     begin = resolve;
