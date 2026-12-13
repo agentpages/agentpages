@@ -104,3 +104,22 @@ test("[DECK-5] a style of the same name and another look gets a free name, and a
   expect(added.styles).toEqual([{ id: "n1", name: "card-2", style: { color: "#008000" } }]);
   expect(notices).toEqual(["The deck has another .card, which stays as it is. The one of this HTML is .card-2."]);
 });
+
+const ground = (color: string, count: number): string => `<style>section{background:${color}}</style>${"<section></section>".repeat(count)}`;
+
+const OF_SENT = 'The rule for section is only for the slides sent with it. For the whole deck, set it in the theme: {"op":"set","target":{"theme":true},"attrs":{"kinds":{"slide":{…}}}}.';
+
+const GROUNDED = { theme: { ...NO_THEME, kinds: { slide: { background: "#ff0000" } } }, hasSlides: true, newId: counter() };
+
+const GROUNDS: [string, { html: string; deck?: typeof GROUNDED; says: string[] }][] = [
+  ["one slide in a deck with slides", { html: ground("green", 1), deck: GROUNDED, says: [OF_SENT] }],
+  ["two slides in a deck with slides", { html: ground("green", 2), deck: GROUNDED, says: [OF_SENT] }],
+  ["one slide in a deck without any", { html: ground("green", 1), says: [OF_SENT] }],
+  ["two slides in a deck without any, whose theme it becomes", { html: ground("green", 2), says: [] }],
+  ["one slide with the look that the deck has", { html: ground("red", 1), deck: GROUNDED, says: [] }],
+  ["one slide, with no rule for it", { html: "<section></section>", deck: GROUNDED, says: [] }],
+];
+
+test.each(GROUNDS)("[DECK-5] a notice says whom a rule for section is for: %s", (_title, { html, deck, says }) => {
+  expect(accepted(html, deck).notices).toEqual(says);
+});
