@@ -14,7 +14,7 @@ export class BoardSketch {
   /** What is to be done to the things of the board. */
   readonly ops: ThingOp[] = [];
   readonly #basis: EditBasis;
-  readonly #written = new Map<string, PresentThing>();
+  #written = new Map<string, PresentThing>();
   #base: BoardScene;
   #scene: BoardScene;
   #sets: PropertySet[] = [];
@@ -47,7 +47,7 @@ export class BoardSketch {
   change(op: ThingOp): void {
     this.#basis.entries = applied(this.#basis, [...this.#sets, op]);
     this.#sets = [];
-    this.#written.clear();
+    this.#written = new Map();
     this.ops.push(op);
     this.#base = sceneOf(this.#basis.entries);
     this.#scene = this.#base;

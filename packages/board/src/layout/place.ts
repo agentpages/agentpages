@@ -68,7 +68,7 @@ const isUnplacedLeaf = (scene: BoardScene, { id, kind }: ReturnType<typeof eleme
 const unplacedIn = (scene: BoardScene, element: ReturnType<typeof elementsOf>[number]): ReturnType<typeof elementsOf> => {
   const members = elementsOf(scene, includingMembers(scene, element.id));
   if (members.some(({ id }) => hasAt(scene, id))) return elementsOf(scene, scene.childrenOf(element.id)).flatMap((child) => unplacedIn(scene, child));
-  return members.some((one) => isUnplacedLeaf(scene, one)) ? [element] : [];
+  return members.filter((one) => isUnplacedLeaf(scene, one)).slice(0, 1).map(() => element);
 };
 
 interface Arranged {
