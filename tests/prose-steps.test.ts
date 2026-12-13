@@ -185,3 +185,11 @@ test("[PROSE-12] an attribute that a block has no more is not in its marker", ()
 
   expect([startAt(3), startAt(null)]).toStrictEqual([true, false]);
 });
+
+test("[PROSE-34] a link on two letters, one after the other, is not on the letter between them", () => {
+  const text = textOf(["abc"]);
+  const link = schema.mark("link", { href: "https://a.io" });
+  for (const from of [1, 3]) written(text, [new Transform(docIn(text)).addMark(from, from + 1, link), 1000]);
+
+  expect(docIn(text).child(0).children.map(({ text: letters, marks }) => [letters, marks.length])).toStrictEqual([["a", 1], ["b", 0], ["c", 1]]);
+});

@@ -1,4 +1,5 @@
-import { proseModel, TEXT } from "@agentpages/prose";
+import { blocksIn, proseModel, schema, stepsWritten, TEXT } from "@agentpages/prose";
+import { Transform } from "prosemirror-transform";
 import { expect, test, vi } from "vitest";
 import * as Y from "yjs";
 import { blocksOf, docFrom, doneBy, editedIn, idAt, idsOf, type Kept, keyOf, kept, markerOf, mergedInto, writtenAs } from "./support/prose-live.ts";
@@ -96,4 +97,43 @@ test("[PROSE-15] words that stay between others that an agent changes are writte
 
   expect(blocksOf(document)).toStrictEqual(["1 two 3 four"]);
   expect(format).not.toHaveBeenCalled();
+});
+
+test("[PROSE-19] letters that a person deletes within a word go from its other copy too, and no others do", () => {
+  const yjs = docFrom(proseModel.state(writtenAs("abcdef")));
+  const text = yjs.getText(TEXT);
+  const was = idAt(text, 0);
+  text.insert(7, "abcdef");
+  yjs.getMap("again").set(keyOf(idAt(text, 7)), `6.${keyOf(was)}`);
+  text.insertEmbed(13, markerOf({ type: "textblock", id: "copy1" }));
+  const edit = new Transform(schema.node("doc", null, blocksIn(text))).delete(11, 13);
+  stepsWritten(text, [[edit], { most: 100_000 }]);
+
+  expect(blocksIn(text).map(({ textContent }) => textContent)).toStrictEqual(["abef", "abef"]);
+});
+
+/** Moves the first block of a document behind the last as an editor does whose Store takes few bytes, so that each of some changes says what it writes again. */
+const movedInParts = (document: Kept): { was: Y.Text; text: Y.Text; said: [string, unknown][]; changes: number } => {
+  const [was, yjs] = [textIn(document), docFrom(proseModel.state(document))];
+  const text = yjs.getText(TEXT);
+  let changes = 0;
+  yjs.on("update", () => { changes += 1; });
+  const edit = new Transform(schema.node("doc", null, blocksIn(text)));
+  const block = edit.doc.child(0);
+  edit.insert(edit.doc.content.size, block).delete(0, block.nodeSize);
+  stepsWritten(text, [[edit], { most: 500 }]);
+  return { was, text, said: [...yjs.getMap("again").entries()].toSorted(([one], [other]) => (one < other ? -1 : 1)), changes };
+};
+
+test.each(["one", "**one**"])("[PROSE-19] [PROSE-26] a move of %s in several changes says of its letters and of its marker what they are, once each", (words) => {
+  const { was, text, said, changes } = movedInParts(writtenAs(`${words}\n\ntwo`));
+
+  expect(changes).toBeGreaterThan(1);
+  expect(said).toStrictEqual(runs([idAt(text, 4), 3, idAt(was, 0)], [idAt(text, 7), 1, idAt(was, 3)]));
+});
+
+test("[PROSE-26] a move in several changes says apart of letters that two people wrote which they are, also where their clocks go on", () => {
+  const { was, text, said } = movedInParts(byTwo());
+
+  expect(said).toStrictEqual(runs([idAt(text, 1), 1, idAt(was, 0)], [idAt(text, 2), 1, idAt(was, 1)], [idAt(text, 3), 1, idAt(was, 2)]));
 });
