@@ -2,7 +2,7 @@ import { proseModel, TEXT } from "@agentpages/prose";
 import { Fragment } from "prosemirror-model";
 import { expect, test, vi } from "vitest";
 import * as Y from "yjs";
-import { doneBy, editedIn, kept, type Kept, markerOf, mergedInto, readText, writtenAs } from "./support/prose-live.ts";
+import { doneBy, editedIn, idAt, kept, type Kept, keyOf, markerOf, mergedInto, readText, writtenAs } from "./support/prose-live.ts";
 
 const documentOf = (blocks: number): Kept => writtenAs(Array.from({ length: blocks }, (_, at) => `Paragraph ${String(at)} with **some** words.`).join("\n\n"));
 
@@ -35,10 +35,6 @@ test("[LIVE-3] a keystroke, an edit of one block and a read of a document cost a
 });
 
 const FIRST = "Paragraph 0 with some words.";
-
-const idAt = (text: Y.Text, at: number): Y.ID => Y.createRelativePositionFromTypeIndex(text, at).item ?? Y.createID(0, 0);
-
-const keyOf = ({ client, clock }: Y.ID): string => `${String(client)}.${String(clock)}`;
 
 /** Writes the first letter of the text again, and says so. */
 const writeAgain = (text: Y.Text, yjs: Y.Doc): void => {

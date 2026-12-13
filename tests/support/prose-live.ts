@@ -101,6 +101,12 @@ export const editedIn = (document: Kept, ...ops: unknown[]): LiveEdited => {
   return made;
 };
 
+/** The id of the letter or the marker at a place of a text. */
+export const idAt = (text: Y.Text, at: number): Y.ID => Y.createRelativePositionFromTypeIndex(text, at).item ?? Y.createID(0, 0);
+
+/** A letter as `again` names it. */
+export const keyOf = ({ client, clock }: Y.ID): string => `${String(client)}.${String(clock)}`;
+
 /** The ids Yjs gave the letters of a block. */
 export const letterIds = (document: LiveDocument, block: number): string[] => {
   const text = docFrom(proseModel.state(document)).getText(TEXT);

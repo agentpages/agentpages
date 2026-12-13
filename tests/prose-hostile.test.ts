@@ -1,7 +1,7 @@
 import { proseModel, TEXT } from "@agentpages/prose";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
-import { blocksOf, docFrom, doneBy, editedIn, heldIn, type Kept, kept, markerOf, mergedInto, readings, readText, refusalOf, removeBlock, writtenAs } from "./support/prose-live.ts";
+import { blocksOf, docFrom, doneBy, editedIn, heldIn, idAt, type Kept, kept, markerOf, mergedInto, readings, readText, refusalOf, removeBlock, writtenAs } from "./support/prose-live.ts";
 import { below, seeded } from "./support/random.ts";
 
 const LONG = 200_000;
@@ -53,10 +53,7 @@ const after = ({ client, clock }: Y.ID, [content, ...bytes]: number[]): number[]
 const storeOf = (document: Kept): number => Math.max(...docFrom(proseModel.state(document)).store.clients.keys());
 
 /** The id of a letter of the first block. */
-const letterAt = (document: Kept, at: number): Y.ID => {
-  const text = docFrom(proseModel.state(document)).getText(TEXT);
-  return Y.createRelativePositionFromTypeIndex(text, at).item ?? Y.createID(0, 0);
-};
+const letterAt = (document: Kept, at: number): Y.ID => idAt(docFrom(proseModel.state(document)).getText(TEXT), at);
 
 /** Whether an agent and a person can still write, and what they wrote is read from the log and from the state alike. */
 const stillWorks = (document: Kept): boolean => {

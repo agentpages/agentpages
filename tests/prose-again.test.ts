@@ -1,13 +1,10 @@
 import { proseModel, sayRedone, TEXT } from "@agentpages/prose";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
-import { blocksOf, docFrom, doneBy, editedIn, type Kept, mergedInto, refusalOf, save, writtenAs } from "./support/prose-live.ts";
+import { blocksOf, docFrom, doneBy, editedIn, idAt, type Kept, keyOf, mergedInto, refusalOf, save, writtenAs } from "./support/prose-live.ts";
 
 /** The map of a document that says which letters are written again of which. */
 const againOf = (yjs: Y.Doc): Y.Map<unknown> => yjs.getMap("again");
-
-/** The letter at a place of the text. */
-const letterAt = (text: Y.Text, at: number): Y.ID => Y.createRelativePositionFromTypeIndex(text, at).item ?? Y.createID(0, 0);
 
 const REFUSED = { error: "InvalidParams", message: expect.stringContaining("letters written again") as unknown };
 
@@ -17,13 +14,11 @@ type Say = (ids: { own: Y.ID; other: Y.ID }) => [string, unknown];
 /** What a person writes: letters at the start of the text, and what they say of them. `own` is the first of them, and `other` the first of the document. */
 const saying = ([document, letters]: [Kept, string], say: Say): Uint8Array =>
   doneBy(document, (text, yjs) => {
-    const other = letterAt(text, 0);
+    const other = idAt(text, 0);
     text.insert(0, letters);
-    const [key, value] = say({ own: letterAt(text, 0), other });
+    const [key, value] = say({ own: idAt(text, 0), other });
     againOf(yjs).set(key, value);
   });
-
-const keyOf = ({ client, clock }: Y.ID): string => `${String(client)}.${String(clock)}`;
 
 const LIES: [string, Say][] = [
   ["letters of another client", ({ own, other }) => [keyOf(other), `1.${keyOf(own)}`]],
@@ -119,11 +114,11 @@ test("[PROSE-19] letters that each say they are the other stay, and the document
 /** What a person writes who writes the first two letters again, the second first, and says of each which it is, the last that they wrote first. */
 const inTwoItems = (document: Kept): Uint8Array =>
   doneBy(document, (text, yjs) => {
-    const { client, clock } = letterAt(text, 0);
+    const { client, clock } = idAt(text, 0);
     text.insert(0, "o");
     text.insert(0, "w");
-    againOf(yjs).set(keyOf(letterAt(text, 0)), `1.${String(client)}.${String(clock)}`);
-    againOf(yjs).set(keyOf(letterAt(text, 1)), `1.${String(client)}.${String(clock + 1)}`);
+    againOf(yjs).set(keyOf(idAt(text, 0)), `1.${String(client)}.${String(clock)}`);
+    againOf(yjs).set(keyOf(idAt(text, 1)), `1.${String(client)}.${String(clock + 1)}`);
   });
 
 test("[PROSE-19] what is said of the letters of one person counts in whatever order they say it", () => {
@@ -154,7 +149,7 @@ const saidBy = (person: Y.Doc): string[] => [...againOf(person).values()].map(St
 test("[PROSE-19] an undo says once of all the letters it writes again which they are, and nothing of markers", () => {
   const document = writtenAs("one\n\ntwo");
   const { person, text, undo } = undoerOf(document);
-  const { client, clock } = letterAt(text, 0);
+  const { client, clock } = idAt(text, 0);
   text.delete(0, 4);
   undo.undo();
 
@@ -164,7 +159,7 @@ test("[PROSE-19] an undo says once of all the letters it writes again which they
 test("[PROSE-19] letters that an undo writes again, of two that were apart, are said apart", () => {
   const document = writtenAs("one two");
   const { person, text, undo } = undoerOf(document);
-  const { client, clock } = letterAt(text, 0);
+  const { client, clock } = idAt(text, 0);
   person.transact(() => {
     text.delete(4, 2);
     text.delete(0, 2);
@@ -177,7 +172,7 @@ test("[PROSE-19] letters that an undo writes again, of two that were apart, are 
 test("[PROSE-19] a restore says which letters it writes again, and nothing of letters that others wrote in their place", () => {
   const document = writtenAs("one two");
   const then = [proseModel.state(document)];
-  const { client, clock } = letterAt(docFrom(proseModel.state(document)).getText("prose"), 4);
+  const { client, clock } = idAt(docFrom(proseModel.state(document)).getText("prose"), 4);
   mergedInto(document, doneBy(document, (text) => { text.delete(0, 3); }));
   mergedInto(document, doneBy(document, (text) => {
     text.insert(0, "long words that go again");

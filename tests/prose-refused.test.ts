@@ -1,7 +1,7 @@
 import { blockOf, blocksIn, proseModel, readOr, runsIn, sayRedone, TEXT, Unreadable } from "@agentpages/prose";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
-import { blocksOf, docFrom, doneBy, idsOf, type Kept, markerOf, mergedInto, readText, refusalOf, writtenAs } from "./support/prose-live.ts";
+import { blocksOf, docFrom, doneBy, idAt, idsOf, type Kept, markerOf, mergedInto, readText, refusalOf, writtenAs } from "./support/prose-live.ts";
 import { below, type Random, seeded } from "./support/random.ts";
 
 const REFUSED = { error: "InvalidParams", message: expect.stringContaining("is not one of a document") as unknown };
@@ -98,8 +98,6 @@ const BAD: ((text: Y.Text, yjs: Y.Doc) => void)[] = [
   (_, yjs) => { yjs.getMap("again").set("1.2", "x"); },
   (_, yjs) => { yjs.getMap("again").clear(); },
 ];
-
-const idAt = (text: Y.Text, at: number): Y.ID => Y.createRelativePositionFromTypeIndex(text, at).item ?? Y.createID(0, 0);
 
 /** An update that puts letters between two that are the other way round, beside other ones. */
 const reversed = (document: Kept, update: Uint8Array): Uint8Array => {
