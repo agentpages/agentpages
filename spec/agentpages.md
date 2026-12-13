@@ -989,6 +989,8 @@ interface TypeContent {
 |---|---|
 | `link`, once for a letter | `href` |
 
+The words of a slide are written so too (section 6.2), and have what a document has not: the marks `script`, with a `position` (`super` or `sub`), and `look`, with its `css`; a `look` on a `textblock` or a `cell`; and `header`, which is `true`, and `classes` on a `cell`. A `merge` that brings one of these into a document of `prose` returns `InvalidParams`. `[PROSE-60]`
+
 ### 6.2 The deck and slide models
 
 `deck` is the model of what the slides of a deck share, and `slide` the model of one slide. The collection `deck` holds one document, `main`, and the collection `slides` one for each slide, whose id is that of the slide. A state and an update are those of Yjs 13, as in section 6.1, and here every root is a `Map` whose entries hold one JSON value each.

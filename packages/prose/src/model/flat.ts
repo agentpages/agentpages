@@ -1,7 +1,7 @@
 import type { Attrs, Mark, Node, NodeType } from "prosemirror-model";
 import * as Y from "yjs";
 import { KIND } from "./names.js";
-import { type AtomName, type BlockName, type DocSchema, type MarkName, schema, type SpanName, type TablePart } from "./schema.js";
+import { type AtomName, type BlockName, type DocSchema, type LookMarkName, type MarkName, schema, type SpanName, type TablePart } from "./schema.js";
 import { isSpanName, type Spanned, stretchesIn } from "./spans.js";
 import { unreadable, valid } from "./unreadable.js";
 
@@ -33,7 +33,7 @@ export interface Run {
 }
 
 /** Whether a mark is an attribute of letters in a Yjs text. */
-const isFormat = (name: string): name is Exclude<MarkName, SpanName> => Object.hasOwn(schema.marks, name) && !isSpanName(name);
+const isFormat = (name: string): name is Exclude<MarkName | LookMarkName, SpanName> => Object.hasOwn(schema.marks, name) && !isSpanName(name);
 
 /** What a marker can be of. `end` is that of a table. */
 export type MarkerName = BlockName | TablePart;

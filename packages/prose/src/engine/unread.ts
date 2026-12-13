@@ -1,36 +1,51 @@
+import type { Mark, Node } from "prosemirror-model";
 import * as Y from "yjs";
 import { saidBy } from "../model/again.js";
 import { checkAtom, marksIn, nodeOf } from "../model/flat.js";
 import { checkEntries } from "../model/roots.js";
 import { spanIn, spansOf } from "../model/spans.js";
-import { readOr, Unreadable, valid } from "../model/unreadable.js";
+import { readOr, unreadable, Unreadable, valid } from "../model/unreadable.js";
 import { checkLook, lookOf } from "./fold.js";
 import type { MergeEffect } from "./touched.js";
 
+/** What a model has no use for of a mark, or of a block, a row or a cell without what is in it, if anything. */
+export type StrayIn = (read: Mark | Node) => string | undefined;
+
+/** Reads no further when a model has no use for something. */
+const expected = (strayIn: StrayIn, read: Mark | Node): void => {
+  const stray = strayIn(read);
+  if (stray !== undefined) throw unreadable(stray);
+};
+
 /** Reads the marks that a format sets. One that ends a mark sets none. */
-const readMarks = ({ key, value }: Y.ContentFormat): void => {
+const readMarks = ({ key, value }: Y.ContentFormat, strayIn: StrayIn): void => {
   const set: unknown = value;
-  if (set !== null) marksIn({ [key]: set });
+  if (set !== null) for (const mark of marksIn({ [key]: set })) expected(strayIn, mark);
 };
 
 /** Reads an atom, or the marks that an item sets. */
-const readWords = ({ content }: Y.Item): void => {
+const readWords = ({ content }: Y.Item, strayIn: StrayIn): void => {
   if (content instanceof Y.ContentEmbed) checkAtom(content.embed);
-  if (content instanceof Y.ContentFormat) readMarks(content);
+  if (content instanceof Y.ContentFormat) readMarks(content, strayIn);
 };
 
+/** What an update touched, and what says of it that a document has no such thing. */
+interface ReadEffect extends MergeEffect {
+  strayIn: StrayIn;
+}
+
 /** Reads all that an update touched, as it leaves it: nothing else can be unreadable after it. */
-const readTouched = (yjs: Y.Doc, { brought, markers }: MergeEffect): void => {
+const readTouched = (yjs: Y.Doc, { brought, markers, strayIn }: ReadEffect): void => {
   const live = brought.filter(({ deleted }) => !deleted);
-  live.forEach(readWords);
-  for (const marker of markers) nodeOf({ marker, ops: [], start: 0 });
+  for (const item of live) readWords(item, strayIn);
+  for (const marker of markers) expected(strayIn, nodeOf({ marker, ops: [], start: 0 }));
   for (const { parent, parentSub } of live) if (parent === spansOf(yjs)) spanIn(spansOf(yjs).get(String(parentSub)));
   if (live.some(({ parent }) => parent === lookOf(yjs))) checkLook(yjs);
   checkEntries(yjs, live.flatMap((item) => saidBy(yjs, item).flatMap((again) => again ?? [])));
 };
 
 /** What an update touched that cannot be read, if anything. */
-export const unreadIn = (yjs: Y.Doc, touched: MergeEffect): string | undefined => {
+export const unreadIn = (yjs: Y.Doc, touched: ReadEffect): string | undefined => {
   const read = readOr(() => { valid(() => { readTouched(yjs, touched); }); });
   return read instanceof Unreadable ? `The update is not one of a document: ${read.message}` : undefined;
 };

@@ -93,6 +93,24 @@ test("[PROSE-12] a merge that brings bytes, JSON or a value among letters, or at
   expect(stillWorks(document)).toBe(true);
 });
 
+const brought = (document: Kept, entries: Parameters<typeof markerOf>[0]): Uint8Array =>
+  doneBy(document, (text) => { text.insertEmbed(text.length, markerOf(entries)); });
+
+test("[PROSE-60] the marks and attributes that only the words of a slide have are refused in a document, each by its name", () => {
+  const document = writtenAs("words");
+  const updates = [
+    ...[{ script: { position: "sub" } }, { look: { css: "color:#ff0000" } }].map((marks) => doneBy(document, (text) => { text.format(0, 2, marks); })),
+    brought(document, { type: "textblock", id: "a1", look: "color:#ff0000" }),
+    ...[{ look: "color:#ff0000" }, { header: true }, { classes: "a" }].map((attrs) => brought(document, { type: "cell", column: "c1", ...attrs })),
+  ];
+  const refusals = updates.map((update) => refusalOf(proseModel.merge(document, update)));
+
+  expect(refusals).toStrictEqual(
+    ["mark script", "mark look", "attribute look on a textblock", "attribute look on a cell", "attribute header on a cell", "attribute classes on a cell"].map((what) => ({ error: "InvalidParams", message: `The update is not one of a document: A document has no ${what}.` })),
+  );
+  expect(stillWorks(document)).toBe(true);
+});
+
 test("[PROSE-10] a find or a search without a letter is refused", () => {
   const empty = [{ op: "delete", target: { find: "" } }, { op: "delete", target: { find: "  \n" } }].map((op) => refusalOf(proseModel.edit(kept(), { edit: [op], maxUpdateBytes: MAX_UPDATE_BYTES })));
   const searches = ["", " "].map((text) => refusalOf(proseModel.read(kept(), { kind: "search", text })));

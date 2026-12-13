@@ -79,8 +79,10 @@ export interface Difference {
 // @public
 export const differenceOf: (was: Fragment, now: Fragment) => Difference | null;
 
+// Warning: (ae-forgotten-export) The symbol "NodeName" needs to be exported by the entry point index.d.ts
+//
 // @public
-export type DocSchema = Schema<BlockName | TablePart | AtomName | "doc" | "text", MarkName>;
+export type DocSchema = Schema<NodeName, MarkName>;
 
 // @public
 export const edit: (doc: Node_2, input: Edits) => EditResult;
@@ -253,8 +255,10 @@ export const runsIn: (text: Y.Text) => Run[];
 // @public
 export const sayRedone: (text: Y.Text, redone: Redone) => void;
 
+// Warning: (ae-forgotten-export) The symbol "LookMarkName" needs to be exported by the entry point index.d.ts
+//
 // @public
-export const schema: DocSchema;
+export const schema: Schema<NodeName, MarkName | LookMarkName>;
 
 // @public
 export interface Slot extends GridPlace {

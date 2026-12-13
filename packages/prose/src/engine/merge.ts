@@ -4,6 +4,7 @@ import { changing, type Made, peeked } from "./cache.js";
 import { recorded } from "./fold.js";
 import { repaired } from "./repair.js";
 import { unfitIn } from "./unfit.js";
+import type { StrayIn } from "./unread.js";
 import { rewrites, writersIn } from "./writers.js";
 
 const REWRITTEN: LiveVerdict<never> = {
@@ -14,13 +15,13 @@ const REWRITTEN: LiveVerdict<never> = {
 export const writersOf: LiveModel["writers"] = (document, update) => writersIn(peeked(document), update);
 
 /** Merges an update into a document, and repairs what that leaves to mend. */
-export const mergeOf: LiveModel["merge"] = (document, update) =>
+export const mergeOf = (strayIn: StrayIn): LiveModel["merge"] => (document, update) =>
   changing(document, (yjs): [Made, LiveVerdict<LiveChange | null>] => {
     if (rewrites(yjs, update)) return [null, REWRITTEN];
     const unfit = unfitIn(yjs, update);
     if (unfit !== undefined) return [null, malformed(unfit)];
     const change = recorded(yjs);
-    const outcome = arrived(yjs, update);
+    const outcome = arrived(yjs, { update, strayIn });
     if (!outcome.ok) return ["spoiled", outcome];
     const made = change(repaired(yjs, { document, broken: outcome.value }));
     return [made, { ok: true, value: made }];
