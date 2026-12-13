@@ -5,6 +5,7 @@ import {
   CountSchema,
   DescriptionSchema,
   IdSchema,
+  isJsonObject,
   JsonObjectSchema,
   mapOf,
   NameSchema,
@@ -33,7 +34,7 @@ const describedEntries = {
   instructions: BodySchema,
   collections: mapOf({
     key: IdSchema,
-    value: v.union([LiveSchema, DataSchema]),
+    value: v.lazy((input) => (isJsonObject(input) && "live" in input ? LiveSchema : DataSchema)),
   }),
   exports: mapOf({
     key: v.pipe(v.string(), v.regex(ID_PATTERN), v.notValue(PDF_FORMAT)),

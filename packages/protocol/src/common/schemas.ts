@@ -31,7 +31,7 @@ export interface MapRules<T> {
 
 export const expectationOf = (issue: v.BaseIssue<unknown>): string => (issue.type === "strict_object" ? issue.message : (issue.expected ?? issue.type));
 
-const isJsonObject = (input: unknown): input is JsonObject =>
+export const isJsonObject = (input: unknown): input is JsonObject =>
   typeof input === "object" && input !== null && !Array.isArray(input);
 
 const NOT_AN_ARRAY = "a JSON object";
