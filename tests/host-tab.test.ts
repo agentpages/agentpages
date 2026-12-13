@@ -5,7 +5,7 @@ import { openTab, rest } from "./support/tab.ts";
 /** A commit of alice's for each of these tasks, one after the other. */
 const write = (target: World, ids: string[]): Promise<unknown> => inTurn(ids, (id) => call(target, committed(Number.parseInt(id, 16), [put(id)])));
 
-/** Lets every commit so far leave the log. */
+/** Lets every commit so far but the last leave the log. */
 const forget = async ({ driver, sweep }: World): Promise<void> => {
   driver.advance((ADVERTISED.limits.commitRetentionSeconds + 60) * 1000);
   await sweep(1000);
@@ -40,15 +40,11 @@ test("[HOST-8] [REL-16] a view that was unseen while commits left the log lists 
   expect(told).toStrictEqual([["reset"], ["apply", "a"], ["reset", "a", "b", "c", "d"]]);
 });
 
-test("[HOST-8] [REL-16] a view whose missed commits all left the log lists again at the next commit", async () => {
+test("[HOST-8] [STATE-20] a view that was unseen for longer than commits are kept lists again as soon as it is shown", async () => {
   const { target, told, show } = await openTab(true);
   await show(false);
   await write(target, ["a", "b"]);
   await forget(target);
   await show(true);
-  const before = [...told];
-  await write(target, ["c"]);
-  await rest();
-  expect(before).toStrictEqual([["reset"]]);
-  expect(told).toStrictEqual([["reset"], ["reset", "a", "b", "c"]]);
+  expect(told).toStrictEqual([["reset"], ["reset", "a", "b"]]);
 });

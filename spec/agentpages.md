@@ -167,7 +167,7 @@ interface Committed {
 
 - `list` orders by `id`, ascending by code point. `seq` is a log position the response is at least as new as. `[STATE-18]`
 - `commits` returns up to `limit` commits with `seq` greater than `since`, in order, and the current `seq`. A `since` greater than the current `seq` returns `InvalidParams`. `[STATE-19]`
-- A commit is kept while it is at most `commitRetentionSeconds` old. `commits` with a `since` before a commit that is no longer kept returns `ResyncRequired`, whether or not the Store still holds it. `[STATE-20]`
+- A commit is kept while it is the last of its scope, whatever its age, and while it is at most `commitRetentionSeconds` old. `commits` with a `since` before a commit that is no longer kept returns `ResyncRequired`, whether or not the Store still holds it. `[STATE-20]`
 
 **Live changes**
 
@@ -520,7 +520,7 @@ interface Heads {
 - `pages_open` with a `url` that names no page returns `NotFound`. A `url` that is not current, presented by anyone but the owner, returns `Forbidden`. `[HOST-4]`
 - `comments_start` records the page's current version. The `id` of the thread and of its first entry is the `opId`. `[HOST-5]`
 - A host also uses `comments_list`, `comments_reply` and `comments_resolve` for a viewer, with `url` in place of `pageId`, under the access rules of section 5.1, with the viewer as `author`. `[HOST-6]`
-- A host learns of every change to a page it shows by calling `pages_heads`. On a new `version` it reloads the view. On `NotFound` or `Forbidden` it closes it. On a new `seq` or `viewerSeq` it fetches `commits` from the last `seq` it sent the view. Before it has sent any, that is one before the `seq` of its first `pages_heads`. When `commits` answers `ResyncRequired`, it goes on from one before the `seq` of that `pages_heads`, or from that `seq` when the last commit is no longer kept either. So the view gets the last commit, and fetches what it lacks before it (STATE-22). On a new `comments` it lists the threads again. `[HOST-8]`
+- A host learns of every change to a page it shows by calling `pages_heads`. On a new `version` it reloads the view. On `NotFound` or `Forbidden` it closes it. On a new `seq` or `viewerSeq` it fetches `commits` from the last `seq` it sent the view. Before it has sent any, that is one before the `seq` of its first `pages_heads`. When `commits` answers `ResyncRequired`, it goes on from one before the `seq` of that `pages_heads`. So the view gets the last commit, which a Store always keeps (STATE-20), and fetches what it lacks before it (STATE-22). On a new `comments` it lists the threads again. `[HOST-8]`
 - A Store answers `pages_heads` without waiting for a change to the page that is in progress. `[HOST-9]`
 - `after` is the `Heads` the host had last, and `waitMs` how long the Store may hold the request. While the heads of the page are `after`, the Store holds it: it answers as soon as they differ, or after `waitMs` with the heads as they are then. Without `after` or `waitMs` it answers at once. `[HOST-14]`
 - A `waitMs` over the advertised `maxWaitMs` returns `LimitExceeded`. `maxWaitMs` is less than `requestTimeoutMs`. `[HOST-15]`

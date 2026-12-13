@@ -185,20 +185,6 @@ test("[HOST-8] a host whose commits answer ResyncRequired goes on from the last 
   expect(await gotByView(served, 1)).toStrictEqual(andNoMore(4));
 });
 
-test("[HOST-8] a host whose last commit is no longer kept either goes on from its seq and sends nothing", async () => {
-  const served = await live();
-  served.store.heads = heads({ seq: 4 });
-  served.store.view = keeping(5, 4);
-  await tick(served);
-  expect(fetches(served)).toStrictEqual([fetch("page", 0), fetch("page", 3)]);
-  expect(await probe(served.view)).toStrictEqual(PROBED);
-  served.store.heads = heads({ seq: 5 });
-  served.store.view = keeping(5, 5);
-  await tick(served);
-  expect(fetches(served).at(-1)).toStrictEqual(fetch("page", 4));
-  expect(await served.view.next()).toStrictEqual(committed("page", 5));
-});
-
 test.each([[1, 0], [4, 3]])("[HOST-8] a host whose first heads are at seq %i sends the last commit, so that the view sees what it lacks", async (seq, since) => {
   const served = subject({ first: heads({ seq }) });
   served.store.view = keeping(1, seq);

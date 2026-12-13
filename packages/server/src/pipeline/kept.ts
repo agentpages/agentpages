@@ -1,7 +1,7 @@
 import type { Key, Storage, Tx, Value } from "@agentpages/storage";
 import { counted } from "./keys.js";
 import type { Deps } from "./operation.js";
-import { corrupt, recordOf } from "./records.js";
+import { corrupt, recordOf, writtenIn } from "./records.js";
 import { inTurn } from "./turns.js";
 
 export const MS_PER_SECOND = 1000;
@@ -79,7 +79,7 @@ const byLock = (rows: Expired[]): [Key, Expired[]][] =>
   [...new Set(rows.map(({ lock }) => lock))].map((lock) => [lock, rows.filter((row) => row.lock === lock)]);
 
 /** Whether `value` is the row a note is of: one that was written when the note says, and not a later one at its key. */
-const isNoted = (value: Value | undefined, at: string): boolean => value !== undefined && recordOf(value).at === at;
+const isNoted = (value: Value | undefined, at: string): boolean => value !== undefined && writtenIn(value) === at;
 
 /**
  * Clears notes under their lock, each with its row, and resolves with how many. A note that is gone was cleared since

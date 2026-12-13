@@ -152,7 +152,7 @@ test("[REL-8] a commit that loses any one of the reads it makes is unavailable a
   const [typed, tree] = [await lostReads(TYPED_COMMIT), await lostReads(TREE_COMMIT)];
   const lost = [...typed, ...tree];
 
-  expect(typed).toHaveLength(5);
+  expect(typed).toHaveLength(6);
   expect(tree.length).toBeGreaterThan(typed.length);
   expect(lost.map((attempt) => attempt.held)).toStrictEqual(lost.map(() => [true, true, true]));
 });

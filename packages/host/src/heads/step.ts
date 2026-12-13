@@ -62,10 +62,9 @@ const fetchedCommits = ({ since }: Position, result: unknown): Fetched => {
   return { commits, cursor: commits.at(-1)?.seq ?? since };
 };
 
-/** What a `commits` answer gives the view. `ResyncRequired` skips to the last commit, and past it when it is gone too. Any other failure changes nothing. */
+/** What a `commits` answer gives the view. `ResyncRequired` skips to the last commit. Any other failure changes nothing. */
 export const fetchedOf = (position: Position, answer: Answer): Fetched => {
   if (answer.kind === "result") return fetchedCommits(position, answer.result);
   const resync = answer.kind === "failure" && answer.failure.error === "ResyncRequired";
-  const skipped = position.since < lastBefore(position.head) ? lastBefore(position.head) : position.head;
-  return { commits: [], cursor: resync ? skipped : position.since };
+  return { commits: [], cursor: resync ? lastBefore(position.head) : position.since };
 };

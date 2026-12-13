@@ -105,7 +105,7 @@ const STATE = [
   "[STATE-18] list orders by id, ascending by code point, and its seq is the position of the log",
   "[STATE-19] commits returns up to limit commits after since, in order, and a since beyond the seq is malformed",
   "[COMMON-4] list and commits without a limit return 100 items",
-  "[STATE-20] a commit is kept while it is at most commitRetentionSeconds old, and a since before one that is no longer kept must resync",
+  "[STATE-20] a commit is kept while it is the last or at most commitRetentionSeconds old, and a since before one that is no longer kept must resync",
   "[COMMON-9] a state request whose values break a rule of section 2.1 is malformed",
   "[STATE-9] commit applies all of its ops or none of them",
   "[STATE-11] a put replaces the whole document",
