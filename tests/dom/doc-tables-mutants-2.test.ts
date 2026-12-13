@@ -26,6 +26,21 @@ const tableElOf = (editor: Editor): HTMLTableElement => {
 
 const colWidthsOf = (editor: Editor): string[] => [...editor.element.querySelectorAll<HTMLTableColElement>("colgroup col")].map((col) => col.style.width);
 
+const peerOf = (editor: Editor): Editor => {
+  const peer = editing([]);
+  Y.applyUpdate(peer.stored, Y.encodeStateAsUpdate(editor.stored));
+  reset(peer);
+  box(peer).focus();
+  return peer;
+};
+
+const deleteTable = (editor: Editor): void => {
+  others(editor, (text) => {
+    const start = runsIn(text).findIndex(({ marker }) => marker?.get("type") === "table");
+    text.delete(start, text.length - start);
+  });
+};
+
 test("[DOC-32] [DOC-33] dragging a column border resizes unmerged columns, clamps bounds, skips merged cells, and renders colgroup widths", () => {
   const editor = editingTable("top\n\n| a | b |\n|---|---|\n| c | d |");
   cellsBetween(editor, ["a", "b"]);
@@ -47,15 +62,17 @@ test("[DOC-32] [DOC-33] dragging a column border resizes unmerged columns, clamp
   dragBorder(tdOf(editor, "c"), { from: 0, to: 2000 });
   expect(editor.view.state.doc.child(1).child(1).child(0).attrs.width).toBe(1200);
 
-  editor.flush();
-  const sentBefore = editor.sent.length;
-  const cellC = tdOf(editor, "c");
-  const cellD = tdOf(editor, "d");
-  cellC.getBoundingClientRect = () => new DOMRect(0, 0, 1200, 20);
-  cellD.getBoundingClientRect = () => new DOMRect(1200, 0, 40, 20);
-  dragBorder(cellC, { from: 1200, to: 1200 });
-  editor.flush();
-  expect(editor.sent.length).toBe(sentBefore);
+  const beforeDoc = editor.view.state.doc;
+  const plain = editingTable();
+  dragBorder(tdOf(plain, "a"), { from: 0, to: 200 });
+  const beforePlain = plain.view.state.doc;
+  const cellA = tdOf(plain, "a");
+  const cellB = tdOf(plain, "b");
+  cellA.getBoundingClientRect = () => new DOMRect(0, 0, 200, 20);
+  cellB.getBoundingClientRect = () => new DOMRect(200, 0, 40, 20);
+  dragBorder(cellA, { from: 200, to: 200 });
+  expect(plain.view.state.doc).toBe(beforePlain);
+  expect(beforeDoc.childCount).toBe(2);
 });
 
 test("[DOC-32] TableView renders default column widths for unsized columns and clears width when undone", () => {
@@ -76,9 +93,17 @@ test("[DOC-32] TableView renders default column widths for unsized columns and c
 test("[DOC-32] [DOC-26] TableView ignores attribute mutations outside tbody, observes childList and tbody attributes, and yields on table removal", async () => {
   const editor = editingTable();
   const tableEl = tableElOf(editor);
-  tableEl.style.width = "300px";
+  expect(Object.hasOwn(tableEl.dataset, "header")).toBe(true);
+  caretAfter(editor, "a");
+  click(editor, "Row menu");
+  click(editor, "Plain first row");
+  expect(Object.hasOwn(tableElOf(editor).dataset, "header")).toBe(false);
+
+  const liveTable = tableElOf(editor);
+  liveTable.style.width = "300px";
   await new Promise((resolve) => { setTimeout(resolve, 0); });
-  expect(tableEl.style.width).toBe("300px");
+  expect(tableElOf(editor)).toBe(liveTable);
+  expect(tableElOf(editor).style.width).toBe("300px");
 
   tdOf(editor, "a").dataset.align = "right";
   await new Promise((resolve) => { setTimeout(resolve, 0); });
@@ -87,12 +112,24 @@ test("[DOC-32] [DOC-26] TableView ignores attribute mutations outside tbody, obs
   tableElOf(editor).prepend(document.createElement("thead"));
   await new Promise((resolve) => { setTimeout(resolve, 0); });
   expect(tableElOf(editor).querySelector("thead")).toBeNull();
+});
 
-  const dragCell = tdOf(editor, "a");
-  dragCell.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0, clientX: 0 }));
-  others(editor, (text) => { text.delete(0, text.length); });
+test("[DOC-32] resizing a table ignores removed tables and columns added during the drag", () => {
+  const remote = editingTable("top\n\n| a | b |\n|---|---|\n| c | d |");
+  tdOf(remote, "a").dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0, clientX: 0 }));
+  deleteTable(remote);
   window.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, clientX: 100 }));
-  expect(editor.element.querySelector("div.table")).toBeNull();
+  expect(remote.element.querySelector("div.table")).toBeNull();
+
+  const grown = editingTable();
+  const peer = peerOf(grown);
+  tdOf(grown, "a").dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0, clientX: 0 }));
+  caretAfter(peer, "b");
+  click(peer, "Add a column");
+  peer.flush();
+  for (const { update } of peer.sent) grown.follower().merge(update);
+  window.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, clientX: 100 }));
+  expect(grown.view.state.doc.firstChild?.child(0).child(2).attrs.width).toBeNull();
 });
 
 test("[DOC-33] selecting from a cell to outside text or selecting a last cell as a node does not throw", () => {
@@ -123,17 +160,16 @@ test("[DOC-33] selected cells stay selected across even remote edits and collaps
 test("[DOC-33] selected cells collapse when another person deletes the table or the selected column", () => {
   const deleted = editingTable("top\n\n| a | b |\n|---|---|\n| c | d |");
   cellsBetween(deleted, ["c", "d"]);
-  others(deleted, (text) => {
-    const start = runsIn(text).findIndex(({ marker }) => marker?.get("type") === "table");
-    text.delete(start, text.length - start);
-  });
+  deleteTable(deleted);
   expect(deleted.view.state.selection).toBeInstanceOf(TextSelection);
 
+  const replaced = editingTable();
+  cellsBetween(replaced, ["c", "d"]);
+  others(replaced, (text) => { text.delete(0, text.length); });
+  expect(replaced.view.state.selection).toBeInstanceOf(TextSelection);
+
   const shrunk = editingTable("| a | b |\n|---|---|\n| c | d |");
-  const peer = editing([]);
-  Y.applyUpdate(peer.stored, Y.encodeStateAsUpdate(shrunk.stored));
-  reset(peer);
-  box(peer).focus();
+  const peer = peerOf(shrunk);
   cellsBetween(shrunk, ["c", "d"]);
   caretAfter(peer, "d");
   click(peer, "Column menu");

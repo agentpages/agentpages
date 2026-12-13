@@ -30,7 +30,7 @@ test("[PROSE-5] replacing words with markdown footnotes keeps trailing space and
 });
 
 test("[PROSE-5] heading slug links match mixed-case headings", () => {
-  const result = done(docFrom("# Big Plan\n\nSee more"), {
+  const result = done(docFrom("# ! Big Plan !\n\nSee more"), {
     op: "replace",
     target: { find: "more" },
     content: { markdown: "[here](#big-plan)" },
@@ -102,8 +102,8 @@ test("[DOC-35] inserting a non-cell block beside words in a cell is refused", ()
 });
 
 test("[PROSE-5] splitting checks trailing text, reach overlap, and empty notices", () => {
-  const one = done(docFrom("hello x"), { op: "split", target: { find: "hello" } });
-  expect(textsOf(one.doc)).toEqual(["hello", "x"]);
+  const one = done(docFrom("first\n\nhello x"), { op: "split", target: { find: "hello" } });
+  expect(textsOf(one.doc)).toEqual(["first", "hello", "x"]);
   expect(one.notices).toEqual([]);
 
   expect(refused(blocksDoc("hello   "), { op: "split", target: { find: "hello" } }).code).toBe("wrong_target");
@@ -141,6 +141,14 @@ test("[PROSE-5] formatting and setting check reach bounds, bad links, and empty 
   expect(adjacent.notices).toEqual([]);
 
   expect(
+    done(
+      docFrom("alpha\n\nbeta"),
+      { op: "replace", target: { blocks: ["a0"] }, content: { markdown: "gamma" }, force: true },
+      { op: "format", target: { blocks: ["a1"] }, bold: true },
+    ).notices,
+  ).toEqual([]);
+
+  expect(
     refused(docFrom("alpha"), { op: "format", target: { blocks: ["a0"] }, bold: true }, { op: "delete", target: { blocks: ["a0"] }, force: true }).code,
   ).toBe("overlap");
 
@@ -175,4 +183,28 @@ test("[DOC-33] reads a table whose columns are all covered by horizontal merges"
   const text = textOf(merged, { kind: "document" });
   expect(text).toContain("(row 1 col 1: colspan=2)");
   expect(text).toContain("(row 2 col 1: colspan=2)");
+  expect(text).not.toContain("undefined");
+
+  const oneMerged = done(base, { op: "set", target: { blocks: [id], row: 1, col: 1 }, colspan: 2, align: "right" }).doc;
+  expect(textOf(oneMerged, { kind: "document" })).not.toContain("row 2 col 1: align=left");
+
+  const multiFirst = docFrom("| A<br>B | C |\n|---|---|\n| 1 | 2 |");
+  expect(textOf(multiFirst, { kind: "outline" })).toContain("| A B | C | (2 rows)");
+});
+
+test("[PROSE-5] inserting footnotes and deleting all words in a cell behave cleanly", () => {
+  const mixedNote = done(docFrom("hi"), { op: "insert", at: { blocks: ["a0"] }, side: "end", content: { markdown: "more[^1]\n\n[^1]: note" } });
+  expect(mixedNote.doc.childCount).toBe(3);
+
+  const bareNote = done(docFrom("hi"), { op: "insert", at: { blocks: ["a0"] }, side: "end", content: { markdown: "[^1]\n\n[^1]: note" } });
+  expect(bareNote.doc.childCount).toBe(2);
+  expect(bareNote.doc.child(0).textContent).toBe("hi\uFFFC");
+
+  const afterEmpty = done(blocksDoc(""), { op: "insert", at: { blocks: ["a0"] }, side: "after", content: { markdown: "hello" } });
+  expect(textsOf(afterEmpty.doc)).toEqual(["", "hello"]);
+
+  const doc = tableDoc();
+  const cellBefore = String(doc.child(1).child(1).child(1).child(0).attrs.id);
+  const cleared = done(doc, { op: "delete", target: { find: "Ann" }, force: true }).doc;
+  expect(String(cleared.child(1).child(1).child(1).child(0).attrs.id)).toBe(cellBefore);
 });

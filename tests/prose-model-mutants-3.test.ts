@@ -4,7 +4,6 @@ import {
   blockOf,
   blocksIn,
   insertBlocks,
-  LOOK,
   printMarkdown,
   proseModel,
   runsIn,
@@ -143,21 +142,20 @@ test("[PROSE-12] nested handles empty groups and text oneLine collapses newlines
   expect(printMarkdown(heading)).toBe("# hello world");
 });
 
-test("[LIVE-6] weightOf counts first-transaction items and omits ENTRY for map key deletions", () => {
+test("[LIVE-6] weightOf counts first-transaction single item and omits ENTRY for map key deletions", () => {
   const yjs = new Y.Doc();
   let firstWeight = 0;
   yjs.once("afterTransaction", (tx: Y.Transaction) => { firstWeight = weightOf(tx); });
-  yjs.transact(() => {
-    yjs.getText(TEXT).insert(0, "a");
-    yjs.getMap(LOOK).set("font", "sans");
-  });
+  yjs.transact(() => { yjs.getText(TEXT).insert(0, "a"); });
   expect(firstWeight).toBeGreaterThan(0);
+  yjs.transact(() => { yjs.getMap("look").set("font", "sans"); });
+  expect(yjs.getMap("look").get("font")).toBe("sans");
   let textDel = 0;
   let mapDel = 0;
   yjs.once("afterTransaction", (tx: Y.Transaction) => { textDel = weightOf(tx); });
   yjs.transact(() => { yjs.getText(TEXT).delete(0, 1); });
   yjs.once("afterTransaction", (tx: Y.Transaction) => { mapDel = weightOf(tx); });
-  yjs.transact(() => { yjs.getMap(LOOK).delete("font"); });
+  yjs.transact(() => { yjs.getMap("look").delete("font"); });
   expect(textDel).toBeGreaterThan(mapDel);
 });
 

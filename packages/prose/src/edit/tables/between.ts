@@ -47,7 +47,6 @@ const wordsBetween = ({ was, now }: Pair): Difference =>
 
 /** What makes a table, or a part of one, another. Whatever is in both stays as it is. */
 export const between = (pair: Pair): Difference => {
-  if (pair.was.node.eq(pair.now)) return NONE;
   const { splices, attrs } = pair.now.isTextblock ? wordsBetween(pair) : contentBetween(pair);
   return { splices, attrs: [...attrsBetween(pair), ...attrs] };
 };

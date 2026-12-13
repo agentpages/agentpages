@@ -156,6 +156,7 @@ test("[LIVE-6] cutToFit splits large deletions into bounded updates and leaves s
   const trMany = new Transform(was).delete(1, 221);
   const many = runSteps(was, [[trMany], 120]);
   expect(many.updates.length).toBeGreaterThan(2);
+  expect(many.updates.length).toBeLessThan(10);
   expect(many.doc.child(0).textContent).toBe("");
   const trOne = new Transform(was).delete(1, 2);
   const one = runSteps(was, [[trOne], 120]);
@@ -204,5 +205,13 @@ test("[PROSE-12] isTyping, ReplaceStep openEnd, table/row id replacement, and re
   expect(repaired.child(1).child(0).attrs.id).toBe(LOOSE);
   const tWas = schema.node("doc", null, [table("t1", row("r1", cell({ column: "c1" }, para("p1", "a"))))]);
   const tNow = schema.node("doc", null, [table("t2", row("r2", cell({ column: "c1" }, para("p1", "a"))))]);
-  expect(runSteps(tWas, [[new Transform(tWas).replaceWith(0, tWas.content.size, tNow.content)], 1000]).doc.eq(tNow)).toBe(true);
+  const yTbl = new Y.Doc();
+  yTbl.transact(() => { insertBlocks(yTbl.getText(TEXT), [0, tWas.children]); });
+  const beforeTbl = itemIdsOf(yTbl.getText(TEXT)).map(({ clock }) => clock);
+  stepsWritten(yTbl.getText(TEXT), [[new Transform(tWas).replaceWith(0, tWas.content.size, tNow.content)], { most: 1000 }]);
+  const afterTbl = itemIdsOf(yTbl.getText(TEXT)).map(({ clock }) => clock);
+  expect(afterTbl[0]).not.toBe(beforeTbl[0]);
+  expect(afterTbl[1]).not.toBe(beforeTbl[1]);
+  const openStart = new Transform(was).step(new ReplaceStep(2, was.content.size, was.slice(2, was.content.size)));
+  expect(runSteps(was, [[openStart], 1000]).doc.eq(was)).toBe(true);
 });

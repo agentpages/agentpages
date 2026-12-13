@@ -30,7 +30,7 @@ interface Drop extends Destination {
 
 /** A block that is on the screen. */
 interface Row {
-  element: HTMLElement;
+  element: Element;
   block: Placed;
 }
 
@@ -53,7 +53,7 @@ const rowsOf = (view: EditorView): Row[] => {
   const blocks = blocksOf(view.state.doc);
   return [...view.dom.children].flatMap((element, at) => {
     const block = blocks[at];
-    return element instanceof HTMLElement && element.dataset.hidden !== "true" && block !== undefined ? [{ element, block }] : [];
+    return !element.matches("[data-hidden=true]") && block !== undefined ? [{ element, block }] : [];
   });
 };
 

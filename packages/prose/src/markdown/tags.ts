@@ -59,7 +59,7 @@ const takeTag = (tag: Tag, { at, open, pairs }: { at: number; open: OpenTag[]; p
 /** The pairs of HTML tags that style words, by the place of the first. */
 export const tagsIn = (nodes: readonly PhrasingContent[]): Map<number, Tagged> => {
   const pairs = new Map<number, Tagged>();
-  const open: OpenTag[] = [];
+  const open = Array.of<OpenTag>();
   for (const [at, node] of nodes.entries()) {
     const tag = tagOf(node);
     if (tag !== undefined) takeTag(tag, { at, open, pairs });

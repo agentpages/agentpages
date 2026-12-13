@@ -44,7 +44,7 @@ interface Open {
 /** What a toggle is when nothing closes it. */
 const unclosed = ({ tag, toggle }: Open): Flowing[] => [asHtml(tag), ...toggle.summary, ...toggle.children];
 
-const summaryIn = (tag: string, reader: MarkdownReader): RootContent[] => within(tag.replaceAll(/<\/?summary\b[^>]*>/giu, "").trim(), reader);
+const summaryIn = (tag: string, reader: MarkdownReader): RootContent[] => within(tag.replaceAll(/<\/?summary\b[^>]*>/giu, ""), reader);
 
 const nested = (parts: readonly Part[], reader: MarkdownReader): Flowing[] => {
   const all: Flowing[] = [];

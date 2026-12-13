@@ -1,4 +1,4 @@
-import { Fragment, type Schema } from "prosemirror-model";
+import { Fragment } from "prosemirror-model";
 import { least, most } from "../numbers.js";
 import { isBlank } from "../places.js";
 import { blankCell, covers, filled, type Grid, isBlankCell, placesOf, type Slot } from "./grid.js";
@@ -61,16 +61,14 @@ export const slotsIn = ({ slots }: Grid, area: Area): Slot[] =>
   slots.filter((slot) => slot.row < area.row + area.rowspan && area.row < slot.row + slot.rowspan && slot.col < area.col + area.colspan && area.col < slot.col + slot.colspan);
 
 /** The texts of some cells in one. */
-const textsOf = (slots: readonly Pick<Slot, "node">[], schema: Schema): Fragment => {
-  const texts = slots.filter(({ node }) => !isBlankCell(node)).flatMap(({ node }) => node.children.filter((block) => !isBlank(block)));
-  return Fragment.from(texts.length === 0 ? [schema.node("textblock")] : texts);
-};
+const textsOf = (slots: readonly Pick<Slot, "node">[]): Fragment =>
+  Fragment.from(slots.flatMap(({ node }) => node.children.filter((block) => !isBlank(block))));
 
 /** Makes the cells of an area one, which is the first of them and has the texts of all. */
 export const merged = (grid: Grid, area: Area): Grid => {
   const [first, ...more] = slotsIn(grid, area).toSorted((one, other) => one.row - other.row || one.col - other.col);
   if (first === undefined) return grid;
-  const node = more.every((slot) => isBlankCell(slot.node)) ? first.node : first.node.copy(textsOf([first, ...more], grid.schema));
+  const node = more.every((slot) => isBlankCell(slot.node)) ? first.node : first.node.copy(textsOf([first, ...more]));
   return { ...grid, slots: [...grid.slots.filter((slot) => slot !== first && !more.includes(slot)), { ...first, ...area, node }] };
 };
 

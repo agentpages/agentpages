@@ -36,8 +36,7 @@ const changesIn = (text: Y.Text, [at, blocks]: [number, readonly Node[]]): Chang
   const [wanted, spansAt, rootOf] = [wantedIn(blocks), spannedIn(yjs), rootsOf(yjs)];
   return idsAt(text, [at, startOf(blocks)])
     .map((id, offset) => [rootOf(id), spansAt(id), wanted[offset] ?? []] as const)
-    .map(([id, has, wants]) => ({ id, gone: without(has, wants), come: without(wants, has) }))
-    .filter(({ gone, come }) => gone.length + come.length > 0);
+    .map(([id, has, wants]) => ({ id, gone: without(has, wants), come: without(wants, has) }));
 };
 
 /** Letters in runs, as they follow each other for Yjs. */
@@ -74,11 +73,12 @@ const isNext = (yjs: Y.Doc, [last, next]: [IdRun, IdRun]): boolean => {
 
 /** The entry of this writer that says the same span of the letters before some others, and says it of those too. */
 const extended = (yjs: Y.Doc, { kind, fields, runs: [first, ...more] }: Span): [string, Span] | undefined => {
+  if (first === undefined) return undefined;
   const own = [...spansOf(yjs).entries()].filter(([key]) => key.startsWith(`${String(yjs.clientID)}.`));
   for (const [key, value] of own) {
     const entry = spanIn(value);
-    const last = entry.runs.at(-1);
-    if (first === undefined || last === undefined || !isSame(entry, { kind, fields }) || !isNext(yjs, [last, first])) continue;
+    const last = entry.runs.slice(-1).find((run) => isNext(yjs, [run, first]));
+    if (!isSame(entry, { kind, fields }) || last === undefined) continue;
     return [key, { ...entry, runs: [...entry.runs.slice(0, -1), { ...last, to: first.to }, ...more] }];
   }
   return undefined;

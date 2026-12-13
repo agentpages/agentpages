@@ -15,7 +15,7 @@ import { advanced, anchorOf, type CaretAnchor, caretKept, type Events } from "./
 export const BINDING: PluginKey<boolean> = new PluginKey<boolean>();
 
 /** What says of a transaction that the editor completes with it what the person did. */
-export const COMPLETING = "completing";
+export const COMPLETING: PluginKey<boolean> = new PluginKey<boolean>();
 
 /** The runs of one block of a text: one, or all those of a table. */
 type Group = readonly Run[];

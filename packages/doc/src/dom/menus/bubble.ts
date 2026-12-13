@@ -146,31 +146,30 @@ const watched = (bubble: Bubble): (() => void) => {
 };
 
 /** What can be done to selected words, above them. On a phone it is below them, where the phone's own menu is not. */
-export const bubble = (): Plugin => {
-  const focusers: (() => boolean)[] = [];
-  return new Plugin({
-    props: { handleKeyDown: (_view, { key, altKey }) => altKey && key === "F10" && focusers.some((focus) => focus()) },
+export const bubble = (): Plugin =>
+  new Plugin({
     view: (view) => {
       const floating = createFloating({ editor: view.dom, attributes: { role: "toolbar", "aria-label": "Style" }, leave: () => { view.focus(); } });
       const made: Bubble = { view, floating, show: toolsIn(view, floating), isDragging: false };
-      focusers.push(() => {
-        if (!floating.isShown()) return false;
+      const keydown = (event: KeyboardEvent): void => {
+        if (!event.altKey || event.key !== "F10" || !floating.isShown()) return;
+        event.preventDefault();
         for (const button of floating.element.querySelectorAll("button")) {
           button.focus();
           break;
         }
-        return true;
-      });
+      };
+      view.dom.addEventListener("keydown", keydown);
       const stop = watched(made);
       return {
         update: () => {
           update(made);
         },
         destroy: () => {
+          view.dom.removeEventListener("keydown", keydown);
           stop();
           floating.remove();
         },
       };
     },
   });
-};

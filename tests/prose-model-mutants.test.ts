@@ -3,7 +3,7 @@ import { LOOK, LOOSE, parseMarkdown, printMarkdown, proseModel, runsIn, schema, 
 import type { Node } from "prosemirror-model";
 import { expect, test } from "vitest";
 import { docFrom as mdDoc, done, refused } from "./support/prose.ts";
-import { docFrom, doneBy, editedIn, kept, markerOf, MAX_UPDATE_BYTES, mergedInto, noticesOf, readText, refusalOf, typedIn, worked, writtenAs } from "./support/prose-live.ts";
+import { docFrom, doneBy, editedIn, kept, markerOf, MAX_UPDATE_BYTES, mergedInto, noticesOf, readText, refusalOf, save, typedIn, worked, writtenAs } from "./support/prose-live.ts";
 
 const straySpanUpdate = (document: LiveDocument): Uint8Array =>
   doneBy(document, (_text, yjs) => {
@@ -70,16 +70,19 @@ test("[DOC-35] enforces row_too_large message and unchanged large row allowance,
   expect(refused(doc, { op: "replace", target: { blocks: ["a0"], row: 9, col: 1 }, content: { text: "z" }, force: true }).error).toBe("Conflict");
 });
 
-test("[PROSE-12] deletes loose column on repair and ignores atoms when quoting homeless text", () => {
-  const doc = writtenAs("| a |\n|---|\n| b |");
+test("[PROSE-12] deletes loose column inside a table on repair and ignores atoms when quoting homeless text", () => {
+  const doc = writtenAs("| a |\n|---|");
   const loose = doneBy(doc, (text) => {
-    text.insertEmbed(text.length, markerOf({ type: "cell", column: LOOSE }));
+    text.insertEmbed(text.length - 1, markerOf({ type: "cell", column: LOOSE }));
+    text.insert(text.length - 1, "extra");
+    text.insertEmbed(text.length - 1, markerOf({ type: "textblock", id: "x1", kind: "paragraph" }));
     text.insert(text.length, "hi");
     text.insertEmbed(text.length, { kind: "footnote", note: "n1" });
   });
   const notices = mergedInto(doc, loose)?.notices;
   expect(notices).toContain('Words that no block of text held were given a paragraph: "hi"');
   expect(hasLooseColumn(doc)).toBe(false);
+  expect(readText(doc)).toContain("| a | extra |");
 });
 
 test("[DOC-26] removes stray end markers with empty notices and reports table mending", () => {
@@ -92,6 +95,7 @@ test("[DOC-26] removes stray end markers with empty notices and reports table me
   });
   expect(noticesOf(doc, withEnd)).toStrictEqual([[]]);
   expect(readText(doc)).toContain("keep");
+  expect(readText(doc)).not.toContain("@b1");
   const tbl = writtenAs("| a | b |\n|---|---|\n| 1 | 2 |");
   const ragged = doneBy(tbl, (text) => {
     text.insertEmbed(text.length - 1, markerOf({ type: "row", id: "r9" }));
@@ -102,10 +106,9 @@ test("[DOC-26] removes stray end markers with empty notices and reports table me
   expect(noticesOf(tbl, ragged)).toStrictEqual([["Rows and columns that people changed at once were made whole again."]]);
 });
 
-test("[LIVE-8] restores an unrepaired table snapshot through mended with isNew false", () => {
-  const tbl = writtenAs("| a | b |\n|---|---|\n| 1 | 2 |");
+test("[LIVE-8] restores an unrepaired 3-row table snapshot through mended with isNew false", () => {
+  const tbl = writtenAs("| a | b |\n|---|---|\n| 1 | 2 |\n| 3 | 4 |");
   const broken = doneBy(tbl, (text) => {
-    text.insertEmbed(text.length - 1, markerOf({ type: "row", id: "r8" }));
     text.insertEmbed(text.length - 1, markerOf({ type: "cell", column: "c8" }));
     text.insert(text.length - 1, "q");
     text.insertEmbed(text.length - 1, markerOf({ type: "textblock", id: "t8", kind: "paragraph" }));
@@ -115,40 +118,45 @@ test("[LIVE-8] restores an unrepaired table snapshot through mended with isNew f
   const restored = proseModel.restore(tbl, earlier);
   expect(restored).not.toBeNull();
   expect(restored?.notices).toContain("Rows and columns that people changed at once were made whole again.");
+  save(tbl, restored);
+  expect(readText(tbl)).toContain("| 3 | 4<br><br>q |");
 });
 
 test("[DOC-26] parses breaks, escaped markers, checkboxes, list depths, ordered starts, and multiline cells", () => {
   const md = [
     "| H1 | H2 | H3 |",
     "|---|---|---|",
-    "| a<br>b<br />c<BR/>d<!-- <br> -->e | \\- raw | - [ ] todo<br>- [x] done |",
-    "|   - zero<br>p<br>  - pzero<br>  - one<br>    - two<br>        - clamp | 1. first<br>2. second<br>5. five<br>6. six<br>para<br>3. three | - item<br>after<br><br>p1<br>p2 |",
+    '| a<br>b<br  />c<BR/>d<br class="x">e | \\- raw<br>1234567. big<br>- <br>x - mid | - [ ] todo<br>- [x] done |',
+    "|   - zero<br>p<br>  - pzero<br>  - one<br>    - two<br>  - back<br>        - clamp | 1. first<br>2. second<br>5. five<br>6. six<br>para<br>3. three | - item<br>after<br><br>p1<br>p2 |",
   ].join("\n");
   const table = parsedTable(md);
   const [row1, row2] = [table.child(1), table.child(2)];
-  expect(row1.child(0).child(0).textContent).toBe("a\nb\nc\nd<!-- <br> -->e");
+  expect(row1.child(0).child(0).textContent).toBe('a\nb\nc\nd<br class="x">e');
   expect(row1.child(1).child(0).attrs).toMatchObject({ kind: "paragraph" });
-  expect(row1.child(1).child(0).textContent).toBe("- raw");
+  expect(row1.child(1).child(0).textContent).toBe("- raw\n1234567. big\n-\nx - mid");
   expect(row1.child(2).child(0).attrs).toMatchObject({ kind: "check", checked: false });
   expect(row1.child(2).child(1).attrs).toMatchObject({ kind: "check", checked: true });
-  expect(cellPairs(row2.child(0), "depth")).toStrictEqual([["bullet", 0], ["paragraph", 0], ["bullet", 0], ["bullet", 1], ["bullet", 2], ["bullet", 3]]);
+  expect(cellPairs(row2.child(0), "depth")).toStrictEqual([["bullet", 0], ["paragraph", 0], ["bullet", 0], ["bullet", 1], ["bullet", 2], ["bullet", 1], ["bullet", 2]]);
   expect(cellPairs(row2.child(1), "start")).toStrictEqual([["ordered", null], ["ordered", null], ["ordered", null], ["ordered", null], ["paragraph", null], ["ordered", 3]]);
   expect(cellTexts(row2.child(2))).toStrictEqual([["bullet", "item"], ["paragraph", "after"], ["paragraph", "p1\np2"]]);
 });
 
-test("[DOC-26] prints ordered lists, nested bullets, and start numbers in table cells", () => {
-  const md = "| H |\n|---|\n| 5. five<br>6. six<br>- a<br>  - b |";
+test("[DOC-26] prints ordered lists, nested bullets, start numbers, and colspan cells in table cells", () => {
+  const md = "| H | K |\n|---|---|\n| 5. five<br>6. six<br>- a<br>  - b | c |";
   expect(printMarkdown(parseMarkdown(md).blocks)).toContain("5. five<br>6. six<br>- a<br>  - b");
+  const mergedTbl = schema.nodes.table.create({ id: "t1" }, [schema.nodes.row.create({ id: "r1" }, [schema.nodes.cell.create({ column: "c1", colspan: 2 }, [schema.nodes.textblock.create({ id: "p1" }, [schema.text("span")])])])]);
+  expect(printMarkdown([mergedTbl])).toContain("| span |  |");
 });
 
 test("[PROSE-1] parses toggle summaries with headings and non-text blocks, and footnotes without lead paragraphs", () => {
-  const { blocks } = parseMarkdown("<details><summary># Title</summary>\n\nbody\n</details>\n\n<details><summary>\n\n---\n\n</summary>\n\ninner\n</details>\n\n[^a]:\n    - item\n\n[^b]: first\n\n    second");
+  const { blocks } = parseMarkdown("<details><summary># Title</summary>\n\nbody\n</details>\n\n<details><summary>- listItem</summary>\n\ninner\n</details>\n\n[^a]:\n    - item\n\n[^b]: first\n\n    second");
   expect(blocks[0]?.attrs.kind).toBe("toggle");
   expect(blocks[0]?.textContent).toBe("Title");
   expect(blocks[2]?.attrs.kind).toBe("toggle");
   expect(blocks[2]?.textContent).toBe("");
   const notes = blocks.filter((b) => b.attrs.kind === "footnote");
   expect(notes.map((n) => n.textContent)).toStrictEqual(["", "first"]);
+  expect(blocks.map((b) => b.textContent)).toContain("item");
   expect(blocks.at(-1)?.textContent).toBe("second");
 });
 

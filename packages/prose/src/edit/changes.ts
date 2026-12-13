@@ -14,24 +14,28 @@ const changeOfOp = (doc: Node, { op, naming }: { op: DocOp; naming: Naming }): O
   return { ...change, notices: [...change.notices, ...lossesOf(doc, { op, change })] };
 };
 
-type Made = OpChange | { refusal: ProseRefusal };
+type RefusedOp = ProseRefusal & { opIndex: number };
 
-const isRefused = (made: Made): made is { refusal: ProseRefusal } => "refusal" in made;
-
-const isMade = (made: Made): made is OpChange => !isRefused(made);
+const issueOf = ({ opIndex, message }: RefusedOp): Issue => ({ path: ["ops", opIndex], message });
 
 /** What is wrong with every op that cannot be made, as one refusal with the code of the first. */
-const refusalOf = (made: readonly Made[]): ProseRefusal | undefined => {
-  const refused = made.flatMap((one, opIndex) => (isRefused(one) ? [{ ...one.refusal, opIndex }] : []));
-  const [first, ...rest] = refused.map(({ opIndex, message }): Issue => ({ path: ["ops", opIndex], message }));
+const refusalOf = (refused: readonly RefusedOp[]): ProseRefusal | undefined => {
+  const [first, ...rest] = refused;
+  if (first === undefined) return undefined;
   const current = [...new Set(refused.flatMap((one) => (one.current === undefined ? [] : [one.current])))].join("\n\n");
-  return refused[0] && first && { ...refused[0], message: problemOf([first, ...rest]).message, ...(current !== "" && { current }) };
+  return { ...first, message: problemOf([issueOf(first), ...rest.map(issueOf)]).message, ...(current !== "" && { current }) };
 };
 
 /** What every op does to a document, or why those that cannot be done cannot. */
 export const changesFor = (doc: Node, { ops, random }: Edits): OpChange[] | { refusal: ProseRefusal } => {
   const naming = { taken: new Set<unknown>(blocksOf(doc).map(({ node }) => idOf(node))), random };
-  const made = ops.map((op) => orRefusal(() => changeOfOp(doc, { op, naming })));
-  const refusal = refusalOf(made);
-  return refusal === undefined ? made.filter(isMade) : { refusal };
+  const ok: OpChange[] = [];
+  const bad: RefusedOp[] = [];
+  for (const [opIndex, op] of ops.entries()) {
+    const one = orRefusal(() => changeOfOp(doc, { op, naming }));
+    if ("refusal" in one) bad.push({ ...one.refusal, opIndex });
+    else ok.push(one);
+  }
+  const refusal = refusalOf(bad);
+  return refusal === undefined ? ok : { refusal };
 };

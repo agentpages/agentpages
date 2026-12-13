@@ -26,7 +26,8 @@ const fill = ({ dom, state: { doc } }: EditorView): void => {
   const highest = Math.min(...headings.map(levelOf));
   lists.forEach((list) => {
     const entries = headings.map((heading) => entryOf(heading, highest));
-    const isSame = list.childElementCount === entries.length && entries.every((entry, at) => list.children[at]?.isEqualNode(entry) === true);
+    const current = [...list.children];
+    const isSame = current.length === entries.length && current.every((child, at) => child.isEqualNode(entries[at] ?? null));
     if (!isSame) list.replaceChildren(...entries);
   });
 };

@@ -35,7 +35,6 @@ export class TableView implements NodeView {
   }
 
   update(node: Node): boolean {
-    if (node.type !== this.#node.type) return false;
     this.#node = node;
     this.#draw();
     return true;

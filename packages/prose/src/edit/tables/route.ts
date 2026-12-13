@@ -4,7 +4,7 @@ import { blocksOf } from "../../model/places.js";
 import { Refused } from "../../model/refusal.js";
 import type { OpChange } from "../change.js";
 import { hitOf } from "../target.js";
-import { cellsChanged, type OnCells } from "./ops.js";
+import { formattedIn, inserted, removedIn, replacedIn, setInCells } from "./ops.js";
 import { type TableCells, wholeTable } from "./place.js";
 
 const CELL_ATTRS = ["align", "color", "header", "width", "colspan", "rowspan"];
@@ -24,21 +24,21 @@ const namedCells = (target: DocTarget): TableCells | undefined => {
   return { table, row: target.row, col: target.col };
 };
 
-const paired = (op: OnCells["op"], cells: TableCells | undefined): OnCells | undefined => (cells === undefined ? undefined : { op, cells });
-
 const insertedIn = (doc: Node, op: Extract<DocOp, { op: "insert" }>): TableCells | undefined =>
   namedCells(op.at) ?? (op.side === "start" || op.side === "end" ? wholeTable(doc, op.at) : undefined);
 
-/** The cells an op is about, if it is about cells. */
-const cellsOf = (doc: Node, op: DocOp): OnCells | undefined => {
-  if (op.op === "insert") return paired(op, insertedIn(doc, op));
-  if (op.op === "set") return paired(op, namedCells(op.target) ?? cellQuoted(doc, op) ?? wholeTable(doc, op.target));
-  if (op.op === "replace" || op.op === "delete" || op.op === "format") return paired(op, namedCells(op.target));
-  return undefined;
-};
+const setIn = (doc: Node, op: Extract<DocOp, { op: "set" }>): TableCells | undefined =>
+  namedCells(op.target) ?? cellQuoted(doc, op) ?? wholeTable(doc, op.target);
+
+const withCells = (cells: TableCells | undefined, run: (cells: TableCells) => OpChange): OpChange | undefined =>
+  cells === undefined ? undefined : run(cells);
 
 /** What an op on cells does, or nothing for an op that is not about cells. */
 export const cellsChange = (doc: Node, op: DocOp): OpChange | undefined => {
-  const onCells = cellsOf(doc, op);
-  return onCells === undefined ? undefined : cellsChanged(doc, onCells);
+  if (op.op === "insert") return withCells(insertedIn(doc, op), (cells) => inserted(doc, { op, cells }));
+  if (op.op === "replace") return withCells(namedCells(op.target), (cells) => replacedIn(doc, { op, cells }));
+  if (op.op === "delete") return withCells(namedCells(op.target), (cells) => removedIn(doc, { op, cells }));
+  if (op.op === "format") return withCells(namedCells(op.target), (cells) => formattedIn(doc, { op, cells }));
+  if (op.op === "set") return withCells(setIn(doc, op), (cells) => setInCells(doc, { op, cells }));
+  return undefined;
 };

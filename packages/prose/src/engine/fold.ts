@@ -33,7 +33,6 @@ export const unwritten = (): Y.Doc => {
   const yjs = new Y.Doc();
   againOf(yjs);
   spansOf(yjs);
-  lookOf(yjs);
   return yjs;
 };
 

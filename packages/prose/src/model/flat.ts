@@ -1,5 +1,6 @@
 import type { Attrs, Mark, Node, NodeType } from "prosemirror-model";
 import * as Y from "yjs";
+import { yjsOf } from "./again.js";
 import { KIND } from "./names.js";
 import { ATOM_NAMES, type AtomName, type BlockName, type DocSchema, type MarkName, schema, type SpanName, type TablePart } from "./schema.js";
 import { isSpanName, type Spanned, stretchesIn } from "./spans.js";
@@ -40,7 +41,9 @@ export type MarkerName = BlockName | TablePart;
 
 const isMarkerName = (name: unknown): name is MarkerName => typeof name === "string" && name !== "doc" && schema.nodes[name]?.isBlock === true;
 
-const isAtomName = (name: unknown): name is AtomName => ATOM_NAMES.some((known) => known === name);
+const ATOM_SET: ReadonlySet<unknown> = new Set(ATOM_NAMES);
+
+const isAtomName = (name: unknown): name is AtomName => ATOM_SET.has(name);
 
 const isRecord = (value: unknown): value is Attrs => typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -201,9 +204,8 @@ export const embedOf = ({ type, attrs }: Node): Attrs => ({ [KIND]: type.name, .
 /** The marker at a place of the text. */
 export const markerAt = (text: Y.Text, at: number): Y.Map<unknown> => {
   const { item } = Y.createRelativePositionFromTypeIndex(text, at);
-  const held: unknown[] = item === null || text.doc === null ? [] : Y.getItem(text.doc.store, item).content.getContent();
-  const marker = held.find((one) => one instanceof Y.Map);
-  if (marker === undefined) throw new RangeError(`The text has no marker at ${at}.`);
+  const marker = item === null ? undefined : Y.getItem(yjsOf(text).store, item).content.getContent().find((one) => one instanceof Y.Map);
+  if (marker === undefined) throw new RangeError();
   return marker;
 };
 

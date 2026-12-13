@@ -32,8 +32,10 @@ const blocksInserted = (doc: Node, { op, written }: { op: Insert; written: Writt
 export const inserted = (doc: Node, op: Insert): OpChange => {
   const { at, side, content } = op;
   const anchor = anchorOf(blocksOf(doc), { at, side });
-  const pos = anchor === undefined ? undefined : lineSpot(anchor, side);
-  if ("text" in content && anchor !== undefined && pos !== undefined) return textInserted(doc, { anchor, pos, text: content.text });
+  if ("text" in content && anchor !== undefined) {
+    const pos = lineSpot(anchor, side);
+    if (pos !== undefined) return textInserted(doc, { anchor, pos, text: content.text });
+  }
   const written = blocksFrom(content);
   if (anchor !== undefined || !doc.children.every(isBlank)) return blocksInserted(doc, { op, written });
   return changeOf({ from: 0, to: doc.content.size, content: Fragment.from(written.blocks) }, written.notices);

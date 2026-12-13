@@ -30,7 +30,7 @@ export const movedParts = ([was, now]: [readonly Piece[], readonly Piece[]], sta
 /** Whether something went from its place and is in another one. */
 export const isMove = ([was, now]: [readonly Piece[], readonly Piece[]], parts: readonly PlacedPart[]): boolean => {
   const known = keySetOf(was);
-  return parts.some((part) => part.added === true && now.slice(part.now, part.now + part.count).some(({ key }) => known.has(key)));
+  return parts.some((part) => part.added && now.slice(part.now, part.now + part.count).some(({ key }) => known.has(key)));
 };
 
 /** Pieces that come into a text. A table that moves has another name until the one that it is a copy of is gone, so that both are whole. */
@@ -73,13 +73,13 @@ export const movedWrites = (text: Y.Text, { at: start, was, now, moves, parts }:
   let at = start;
   for (const part of parts) {
     const [before, after] = [was.slice(part.was, part.was + part.count), now.slice(part.now, part.now + part.count)];
-    if (part.removed === true) gone.unshift(piecesTaken(text, [at, before, moves]));
-    else if (part.added === true) {
+    if (part.removed) gone.unshift(piecesTaken(text, [at, before, moves]));
+    else if (part.added) {
       const { puts, names: back } = comeWrites(text, [at, after, moves]);
       come.push(puts);
       names.push(back);
     } else come.push(keptWrites(text, [at, before, after]));
-    at += lengthOfAll(part.removed === true ? before : after);
+    at += lengthOfAll(part.removed ? before : after);
   }
   return [...come, ...gone, ...names].flat();
 };

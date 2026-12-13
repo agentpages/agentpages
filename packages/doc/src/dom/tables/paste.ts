@@ -4,7 +4,10 @@ import { type EditorState, TextSelection, type Transaction } from "prosemirror-s
 import { schema } from "../schema/schema.js";
 import { aroundIn } from "./around.js";
 
-const spanOf = (value: string | null): number => Math.min(1000, Math.max(1, /^\d{1,4}$/u.test(String(value)) ? Number(value) : 1));
+const spanOf = (value: string | null): number => {
+  const count = Number(value);
+  return Number.isInteger(count) ? Math.min(1000, Math.max(1, count)) : 1;
+};
 
 const alignOf = ({ style, dataset }: HTMLElement): string | null => {
   const align = dataset.align ?? style.textAlign;

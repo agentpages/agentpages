@@ -1,5 +1,4 @@
-import { blocksOf, gridOf } from "@agentpages/prose";
-import type { Node } from "prosemirror-model";
+import { gridOf } from "@agentpages/prose";
 import { Plugin } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { listen } from "../menus/floating.js";
@@ -10,45 +9,35 @@ const NEAR = 5;
 
 /** A border that can be dragged: the right one of a column of a table. */
 interface Border {
-  table: HTMLElement;
+  table: HTMLTableElement;
   /** The position right before the table. */
   pos: number;
   col: number;
 }
 
-/** The table that a cell is in, and the position right before it. */
-const tableAt = (view: EditorView, cell: HTMLTableCellElement): { table: HTMLElement; pos: number; node: Node } | undefined => {
-  const table = cell.closest<HTMLElement>("div.table");
-  const found = blocksOf(view.state.doc).find(({ pos }) => view.nodeDOM(pos) === table);
-  return table === null || found === undefined ? undefined : { table, ...found };
-};
-
 /** The border right of a pointer, if it is near one. */
 const borderAt = (view: EditorView, { target, clientX }: MouseEvent): Border | undefined => {
   const cell = target instanceof Element ? target.closest("td") : null;
   if (cell === null || clientX < cell.getBoundingClientRect().right - NEAR) return undefined;
-  const found = tableAt(view, cell);
-  const slot = found === undefined ? undefined : gridOf(found.node).slots.find(({ at }) => view.nodeDOM(found.pos + 1 + Number(at)) === cell);
-  return found === undefined || slot === undefined ? undefined : { table: found.table, pos: found.pos, col: slot.col + slot.colspan - 1 };
+  const table = cell.closest("table");
+  const $pos = view.state.doc.resolve(view.posAtDOM(cell, 0));
+  const slot = gridOf($pos.node(1)).slots.find(({ at }) => $pos.before(1) + 1 + Number(at) === $pos.before(3));
+  return table === null || slot === undefined ? undefined : { table, pos: $pos.before(1), col: slot.col + slot.colspan - 1 };
 };
 
 /** How wide each column of a table is on the screen. */
 const shownWidths = ({ table }: Border): number[] => {
   const cells = [...table.querySelectorAll("col")];
-  const first = table.querySelector("tr");
-  const widths = [...(first?.children ?? [])].flatMap((cell) => {
-    const span = cell instanceof HTMLTableCellElement ? cell.colSpan : 1;
-    return Array.from({ length: span }, () => cell.getBoundingClientRect().width / span);
-  });
+  const widths = [...table.querySelectorAll<HTMLTableCellElement>("tr:first-child > td")].flatMap((cell) =>
+    Array.from({ length: cell.colSpan }, () => cell.getBoundingClientRect().width / cell.colSpan),
+  );
   return cells.map((_, at) => Math.round(widths[at] ?? 0));
 };
 
 const preview = ({ table }: Border, widths: readonly number[]): void => {
-  const element = table.querySelector("table");
-  if (element === null) return;
-  element.classList.add("sized");
-  element.style.width = `${String(widths.reduce((sum, width) => sum + width, 0))}px`;
-  [...element.querySelectorAll("col")].forEach((col, at) => {
+  table.classList.add("sized");
+  table.style.width = `${String(widths.reduce((sum, width) => sum + width, 0))}px`;
+  [...table.querySelectorAll("col")].forEach((col, at) => {
     col.style.width = `${String(widths[at] ?? 0)}px`;
   });
 };

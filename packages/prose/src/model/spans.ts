@@ -22,7 +22,9 @@ const RUN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.([1-9]\d*)$/u;
 /** The spans of a document: a map. */
 export const spansOf = (yjs: Y.Doc): Y.Map<unknown> => yjs.getMap(SPANS);
 
-export const isSpanName = (name: unknown): name is SpanName => SPAN_NAMES.some((each) => each === name);
+const SPAN_SET: ReadonlySet<unknown> = new Set(SPAN_NAMES);
+
+export const isSpanName = (name: unknown): name is SpanName => SPAN_SET.has(name);
 
 const isEntry = (value: unknown): value is Attrs => typeof value === "object" && value !== null && !Array.isArray(value);
 
@@ -66,7 +68,8 @@ const NONE: Spanned = [];
 
 /** Reads which spans each letter of a document has, the one that counts last. */
 export const spannedIn = (yjs: Y.Doc): ((id: Y.ID) => Spanned) => {
-  const entries = [...spansOf(yjs).entries()].toSorted(([one], [other]) => (one < other ? -1 : 1)).map(([, value]) => spanIn(value));
+  const map = spansOf(yjs);
+  const entries = [...map.keys()].toSorted().map((key) => spanIn(map.get(key)));
   const runs = entries.flatMap((span) => span.runs.map((run) => ({ ...run, span })));
   const clients = new Set(runs.map(({ client }) => client));
   const stretches = new Map([...clients].map((client) => [client, stretchesOf(runs.filter((run) => run.client === client))]));

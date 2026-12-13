@@ -3,7 +3,7 @@ import { insertBlocks, schema, spansOf as yjsSpansOf, yjsOf } from "@agentpages/
 import { TextSelection } from "prosemirror-state";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
-import { editing, others, page, paste, press, savedIn, told } from "../support/doc-editor.ts";
+import { box, editing, others, page, paste, press, savedIn, told } from "../support/doc-editor.ts";
 import { posOf } from "../support/doc-tables.ts";
 
 const paragraph = (id: string, text: string): ReturnType<typeof schema.nodeFromJSON> =>
@@ -13,8 +13,9 @@ test("[PROSE-19] caret at offset 0 of a block or table cell stays with its block
   const editor = editing(["a", "|b"]);
   others(editor, (body) => {
     insertBlocks(body, [2, [paragraph("other1", "new")]]);
+    body.insert(6, "X");
   });
-  expect(page(editor)).toStrictEqual(["a", "new", "|b"]);
+  expect(page(editor)).toStrictEqual(["a", "new", "|Xb"]);
 
   const tabled = editing(["|"]);
   paste(tabled, { html: "<table><tr><td><p>cell</p></td></tr></table>" });
@@ -25,7 +26,12 @@ test("[PROSE-19] caret at offset 0 of a block or table cell stays with its block
   });
   expect(tabled.view.state.selection.$from.parent.textContent).toBe("cell");
   expect(tabled.view.state.selection.$from.parentOffset).toBe(0);
-  expect(tabled.element.querySelector("div[hidden]")?.getAttribute("hidden")).toBe("");
+
+  const ended = editing(["a|"]);
+  others(ended, (body) => {
+    body.insertEmbed(0, new Y.Map([["type", "end"]]));
+  });
+  expect(box(ended).querySelector("div[hidden]")?.getAttribute("hidden")).toBe("");
 });
 
 test("[REL-20] [DOC-56] unreadable document stays foreign when others update spans, and oversized paste reports status", () => {

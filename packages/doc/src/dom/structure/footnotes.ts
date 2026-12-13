@@ -14,11 +14,11 @@ interface NumberPlace {
 const key: PluginKey<DecorationSet> = new PluginKey();
 
 export const numbersIn = (doc: Node): NumberPlace[] => {
-  const places: NumberPlace[] = [];
+  const places = new Set<NumberPlace>();
   doc.descendants((node, from) => {
-    if (node.type === schema.nodes.footnote) places.push({ note: attrsOf(node).note, from, to: from + node.nodeSize });
+    if (node.type === schema.nodes.footnote) places.add({ note: attrsOf(node).note, from, to: from + node.nodeSize });
   });
-  return places;
+  return [...places];
 };
 
 const numbered = (doc: Node): DecorationSet => {

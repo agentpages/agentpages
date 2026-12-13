@@ -28,7 +28,7 @@ const insertionOf = ({ grid, lines: { axis, at } }: Row, rows: CellRows): Insert
 const cellFor = ({ lines: { axis, at }, rows }: Insertion, { row, col }: Slot): Node | undefined =>
   axis === "row" ? rows[row - at]?.[col] : rows[row]?.[col - at];
 
-const written = (slot: Slot, cell: Node | undefined): Slot => (cell === undefined || slot.at !== undefined ? slot : { ...slot, node: retexted(slot.node, cell.children) });
+const written = (slot: Slot, cell: Node | undefined): Slot => (cell === undefined ? slot : { ...slot, node: retexted(slot.node, cell.children) });
 
 /** Puts rows or columns before or after one. */
 export const linesInserted = ({ lines, ...cells }: Row, { side, content }: { side: DocSide; content: DocContent }): OpChange => {

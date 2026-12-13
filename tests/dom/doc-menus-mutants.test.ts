@@ -44,12 +44,15 @@ test("[DOC-2] [DOC-12] [DOC-76] buttons carry accessible attributes, SVG icons, 
   const textBtn = buttonIn(editor, "Text");
   const bulletBtn = buttonIn(editor, "Bulleted list");
   const delBtn = buttonIn(editor, "Delete");
+  const toggleBtn = buttonIn(editor, "Toggle");
+  const moveUpBtn = buttonIn(editor, "Move up");
 
   expect([bold.getAttribute("type"), bold.getAttribute("tabindex"), pick(bold, "span").getAttribute("aria-hidden")]).toStrictEqual(["button", "-1", "true"]);
   expect([bold.title, strike.title, colour.title]).toStrictEqual(["Bold (Ctrl+B)", "Strikethrough (Shift+Ctrl+X)", "Colour"]);
   expect([linkIcon.namespaceURI, linkIcon.getAttribute("viewBox")]).toStrictEqual(["http://www.w3.org/2000/svg", "0 0 20 20"]);
   expect([item(textBtn, 0).tagName, item(textBtn, 0).getAttribute("aria-hidden"), item(textBtn, 1).textContent, item(textBtn, 2).getAttribute("aria-hidden"), item(textBtn, 2).textContent]).toStrictEqual(["SPAN", "true", "Text", "true", "Ctrl+Alt+0"]);
   expect([item(bulletBtn, 0).tagName.toLowerCase(), delBtn.children.length]).toStrictEqual(["svg", 2]);
+  expect([toggleBtn, delBtn, moveUpBtn].map((btn) => pick(btn, "path").getAttribute("d"))).toStrictEqual([expect.stringContaining("M4 7"), expect.stringContaining("M4 6"), expect.stringContaining("M10 16")]);
 });
 
 test("[DOC-2] [DOC-76] Mac user agent formats shortcut labels with macOS modifier symbols", () => {
@@ -69,6 +72,7 @@ test("[DOC-12] slash menu supports aria-selected, scrollIntoView, and Escape foc
   const editor = editing(["|"]);
   await type(editor, "/");
   const list = pick(editor.element, "#slash-list");
+  const listHidden = list.hidden;
   const initialSelected = [item(list, 0).getAttribute("aria-selected"), item(list, 1).getAttribute("aria-selected")];
   const handledDown = press(editor, "ArrowDown");
   const handledShift = press(editor, "Shift");
@@ -76,7 +80,7 @@ test("[DOC-12] slash menu supports aria-selected, scrollIntoView, and Escape foc
   pick(list, "[role=option]").focus();
   list.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
 
-  expect([initialSelected, handledDown, handledShift, afterDown, document.activeElement === box(editor)]).toStrictEqual([["true", "false"], true, false, ["false", "true"], true]);
+  expect([listHidden, initialSelected, handledDown, handledShift, afterDown, document.activeElement === box(editor)]).toStrictEqual([false, ["true", "false"], true, false, ["false", "true"], true]);
   expect(scrolled).toHaveBeenCalledWith({ block: "nearest" });
 });
 
@@ -95,9 +99,9 @@ test("[DOC-12] slash menu Tab inserts the active item and clicking an option res
   expect([page(second), document.activeElement === box(second)]).toStrictEqual([["> |"], true]);
 });
 
-test("[DOC-12] slash menu hides on zero matches, ignores remote slashes, survives remote edits, and resets on a new slash", async () => {
-  const editor = editing(["|", "/"]);
-  others(editor, (body) => { body.insert(0, "/"); });
+test("[DOC-12] slash menu hides on zero matches, ignores non-typing slashes, survives remote edits, and resets on a new slash", async () => {
+  const editor = editing(["a|", "/"]);
+  editor.view.dispatch(editor.view.state.tr.setSelection(TextSelection.create(editor.view.state.doc, 5)));
   expect(box(editor).getAttribute("aria-controls")).toBeNull();
 
   const second = editing(["|", "/"]);
@@ -120,10 +124,11 @@ test("[DOC-12] slash menu hides on blur and cleans up its element and blur liste
   await type(live, "/");
   box(live).dispatchEvent(new FocusEvent("blur"));
   const hiddenAfterBlur = pick(live.element, "#slash-list").hidden;
-  live.close();
+  live.view.destroy();
+  const listAfterDestroy = live.element.querySelector("#slash-list");
   const blurRemovals = removed.mock.calls.filter(([kind]) => kind === "blur");
 
-  expect([hiddenAfterBlur, live.element.querySelector("#slash-list"), blurRemovals.length]).toStrictEqual([true, null, 4]);
+  expect([hiddenAfterBlur, listAfterDestroy, blurRemovals.length]).toStrictEqual([true, null, 4]);
 });
 
 test("[DOC-10] [DOC-11] page style dialog has groups, headingFont attribute, toggle, outside click, and Escape", () => {
@@ -145,8 +150,15 @@ test("[DOC-10] [DOC-11] page style dialog has groups, headingFont attribute, tog
   const hiddenAfterSecondClick = dialog.hidden;
   toggle.click();
   dialog.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+  const focusedToggle = document.activeElement === toggle;
+  const dialogRemoved = vi.spyOn(dialog, "remove");
+  const toggleRemoved = vi.spyOn(toggle, "remove");
+  const winRemoved = vi.spyOn(window, "removeEventListener");
+  editor.close();
 
-  expect([groups, headingAttr, openAfterWindow, openAfterToggleDown, hiddenAfterOutside, hiddenAfterSecondClick, dialog.hidden, document.activeElement === toggle]).toStrictEqual([["Text", "Headings", "Page"], "mono", false, false, true, true, true, true]);
+  expect([groups, headingAttr, openAfterWindow, openAfterToggleDown, hiddenAfterOutside, hiddenAfterSecondClick, dialog.hidden, focusedToggle]).toStrictEqual([["Text", "Headings", "Page"], "mono", false, false, true, true, true, true]);
+  expect([dialogRemoved.mock.calls.length, toggleRemoved.mock.calls.length]).toStrictEqual([1, 1]);
+  expect(winRemoved).toHaveBeenCalledWith("pointerdown", expect.any(Function));
 });
 
 test("[DOC-10] [DOC-11] page style removes deleted attributes and tolerates uninitialized or detached editors", () => {
@@ -193,6 +205,7 @@ test("[DOC-2] bubble hides on collapse or drag, returns after pointerup, and han
   toolbar.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   expect([toolbar.hidden, document.activeElement === box(editor)]).toStrictEqual([true, true]);
 
+  await flushTimer();
   editor.view.dispatch(editor.view.state.tr.setSelection(TextSelection.create(editor.view.state.doc, 1, 2)));
   expect(toolbar.hidden).toBe(false);
   box(editor).dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));

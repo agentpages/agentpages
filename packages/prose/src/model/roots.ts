@@ -27,7 +27,10 @@ const stretchesOf = (entries: readonly Again[]): Stretch[] => {
 const stretchesIn = (yjs: Y.Doc): ((id: Y.ID) => Stretch) => {
   const entries = entriesIn(yjs).toSorted((one, other) => one.copy - other.copy);
   const said = new Map([...byKey(entries, ({ by }) => by)].map(([client, own]) => [client, stretchesOf(own)]));
-  return ({ client, clock }) => lastUpTo(said.get(client) ?? [], [clock, ({ from }) => from]) ?? unsaid(0, Infinity);
+  return ({ client, clock }) => {
+    const list = said.get(client);
+    return list === undefined ? unsaid(0, Infinity) : (lastUpTo(list, [clock, ({ from }) => from]) ?? unsaid(0, Infinity));
+  };
 };
 
 /** Follows the entries from a letter to the first one, with the letters around it that each of them names too. One entry is on the way once. */
@@ -54,6 +57,6 @@ export const checkEntries = (yjs: Y.Doc, entries: readonly Again[]): void => {
   const followed = followedIn(yjs);
   for (const { client, from, to } of [...joinedBy(entries.map(runOfNew)).values()].flat()) {
     let clock = from;
-    while (clock !== to) clock = Math.min(to, followed(Y.createID(client, clock)).to);
+    while (clock !== to) clock = followed(Y.createID(client, clock)).to;
   }
 };

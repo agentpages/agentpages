@@ -76,7 +76,7 @@ const openMenu = (controls: Controls, axis: Axis): void => {
   if (around === undefined) return;
   menu.element.replaceChildren(...itemsOf(view, { around, axis }));
   menu.element.addEventListener("click", () => { menu.hide(); }, { once: true });
-  menu.show(grips[axis].getBoundingClientRect(), "below");
+  menu.show(grips[axis].getBoundingClientRect());
   menu.element.querySelector("button")?.focus();
   const stop = onOutside([menu.element, grips[axis]], () => {
     stop();
@@ -101,8 +101,9 @@ const rectsOf = (view: EditorView): [DOMRect, DOMRect, DOMRect] | undefined => {
   const around = view.editable && view.hasFocus() ? aroundIn(view.state) : undefined;
   if (around === undefined) return undefined;
   const [box, cell] = [view.nodeDOM(around.pos), view.nodeDOM(around.pos + 1 + Number(around.cell.at))];
-  const table = box instanceof HTMLElement ? box.querySelector("table") : null;
-  return box instanceof HTMLElement && cell instanceof HTMLElement && table !== null ? [box.getBoundingClientRect(), table.getBoundingClientRect(), cell.getBoundingClientRect()] : undefined;
+  if (!(box instanceof HTMLElement) || !(cell instanceof HTMLElement)) return undefined;
+  const table = box.querySelector("table");
+  return table === null ? undefined : [box.getBoundingClientRect(), table.getBoundingClientRect(), cell.getBoundingClientRect()];
 };
 
 /** How far left the grip of a row can be: right of the handle of the block, where that is as high, so that both can be pressed. */

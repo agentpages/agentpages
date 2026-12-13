@@ -69,7 +69,7 @@ const openMenu = ({ view, menu }: Handle): void => {
 /** A press of the handle drags its block, or opens its menu. */
 const pressed = async (handle: Handle, press: PointerEvent): Promise<void> => {
   const { view, button, element } = handle;
-  const block = element === undefined ? undefined : blocksOf(view.state.doc)[[...view.dom.children].indexOf(element)];
+  const block = blocksOf(view.state.doc)[[...view.dom.children].findIndex((node) => node === element)];
   if (block === undefined || press.button !== 0) return;
   press.preventDefault();
   selectBlock(view, block);

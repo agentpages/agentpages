@@ -59,5 +59,5 @@ export const linkWords =
 /** Takes away the link at the caret, or those of the selected words. */
 export const unlinkWords: Edit = (state) => {
   const { from, to } = state.selection.empty ? (linkAt(state) ?? state.selection) : state.selection;
-  return from === to ? undefined : state.tr.removeMark(from, to, schema.marks.link);
+  return state.tr.removeMark(from, to, schema.marks.link);
 };

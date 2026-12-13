@@ -1,7 +1,8 @@
-import { MOST_CELLS } from "@agentpages/prose";
+import { complete, edit, MOST_CELLS, schema } from "@agentpages/prose";
 import type { Node } from "prosemirror-model";
+import { Transform } from "prosemirror-transform";
 import { expect, test } from "vitest";
-import { docFrom, done, refused, sampleTableDoc, textOf } from "./support/prose.ts";
+import { counting, docFrom, done, refused, sampleTableDoc, textOf } from "./support/prose.ts";
 
 const readDoc = (doc: Node): string => textOf(doc, { kind: "document" });
 
@@ -60,6 +61,7 @@ test("[DOC-29] routes quoted cell attributes, non-cell quotes, multi-block cell 
 
   expect(readDoc(done(doc, { op: "set", target: { find: "Ship" }, header: false }).doc)).toContain("|  |  |  |\n|---|:-:|--:|");
   expect(readDoc(done(doc, { op: "set", target: { find: "Ship" }, width: 120 }).doc)).toContain("(col 1: width=120)");
+  expect(readDoc(done(doc, { op: "set", target: { find: "Ship" }, colspan: 2 }).doc)).toContain("(row 2 col 1: colspan=2)");
   expect(readDoc(done(doc, { op: "set", target: { find: "Ship" }, rowspan: 2 }).doc)).toContain("(row 2 col 1: rowspan=2)");
   expect(readDoc(done(doc, { op: "set", target: { find: "Plan" }, align: "center" }).doc)).toContain("align=center");
 
@@ -79,6 +81,9 @@ test("[DOC-29] routes quoted cell attributes, non-cell quotes, multi-block cell 
 
   const multiInsert = done(doc, { op: "insert", at: { blocks: [id, "a0"] }, side: "end", content: { markdown: "Note" } }).doc;
   expect(multiInsert.child(2).textContent).toBe("Note");
+
+  const movedTable = done(doc, { op: "move", target: { blocks: [id] }, at: { blocks: ["a0"] }, side: "before" }).doc;
+  expect(movedTable.child(0).type.name).toBe("table");
 });
 
 test("[DOC-28] replaces rows and columns, clears trailing cells, and refuses wrong counts", () => {
@@ -145,8 +150,11 @@ test("[DOC-35] edits cells with text preservation, start/end inserts, blank cell
   const keptBold = done(boldCell, { op: "replace", target: { blocks: [id], row: 2, col: 2 }, content: { text: "Cara" }, force: true }).doc;
   expect(readDoc(keptBold)).toContain("| Ship | **Cara** | Fri |");
 
-  const startText = done(doc, { op: "insert", at: { blocks: [id], row: 2, col: 2 }, side: "start", content: { text: "Ms. " } }).doc;
-  expect(readDoc(startText)).toContain("| Ship | Ms. Ann | Fri |");
+  const startText = done(doc, { op: "insert", at: { blocks: [id], row: 3, col: 2 }, side: "start", content: { text: "Mr. " } }).doc;
+  expect(readDoc(startText)).toContain("| Test | Mr. Bob<br>- one<br>- two | Mon |");
+
+  const endText = done(doc, { op: "insert", at: { blocks: [id], row: 3, col: 2 }, side: "end", content: { text: "!" } }).doc;
+  expect(readDoc(endText)).toContain("| Test | Bob<br>- one<br>- two! | Mon |");
 
   const badSide = refused(doc, { op: "insert", at: { blocks: [id], row: 2, col: 2 }, side: "after", content: { text: "x" } });
   expect(badSide.code).toBe("wrong_target");
@@ -171,6 +179,7 @@ test("[DOC-33] re-merges empty covered cells and unmerges filled ones without le
     content: { markdown: "| Item | Owner | Due |\n|---|---|---|\n| Go |  | Now |\n| Stay | Bob |  |" },
     force: true,
   }).doc;
+  expect(readDoc(kept)).toContain("|---|---|---|");
   expect(readDoc(kept)).toContain("(row 2 col 1: color=yellow, colspan=2)");
   expect(readDoc(kept)).toContain("(row 2 col 3: color=blue, rowspan=2)");
 
@@ -212,4 +221,38 @@ test("[DOC-33] table successor drops merges when partly filled or when table sha
     force: true,
   }).doc;
   expect(readDoc(fewerCols)).not.toContain("color=yellow");
+});
+
+test("[DOC-32] table diff, repair, width on spans, pipe-table row insert, and empty cell insert", () => {
+  const doc = tableDoc();
+  const id = tid(doc);
+
+  expect(done(doc, { op: "set", target: { blocks: [id] }, header: false }).transform.steps).toHaveLength(1);
+  expect(() => edit(doc, { ops: [{ op: "set", target: { blocks: [] }, header: false }], random: counting() })).toThrow(RangeError);
+
+  const merged = done(doc, { op: "set", target: { blocks: [id], row: 2, col: 1 }, colspan: 2 }).doc;
+  const widened = done(merged, { op: "set", target: { blocks: [id], col: 1 }, width: 120 }).doc;
+  expect(widened.child(1).child(1).child(0).attrs.width).toBeNull();
+
+  const pipeInsert = done(doc, {
+    op: "insert",
+    at: { blocks: [id], row: 2 },
+    side: "after",
+    content: { markdown: "| A | B | C |\n|---|---|---|\n| 1 | 2 | 3 |" },
+  }).doc;
+  expect(readDoc(pipeInsert)).toContain("| A | B | C |\n| 1 | 2 | 3 |");
+
+  expect(refused(doc, { op: "replace", target: { blocks: [id], row: 2, col: 2 }, content: { markdown: "ok\n\n# Heading" }, force: true }).code).toBe("wrong_target");
+
+  const emptyCell = schema.nodes.cell.create({ column: "c0" });
+  const rawTable = schema.nodes.table.create({ id: "t0" }, [schema.nodes.row.create({ id: "r0" }, [emptyCell])]);
+  const rawDoc = schema.node("doc", null, [rawTable]);
+  expect(readDoc(done(rawDoc, { op: "insert", at: { blocks: ["t0"], row: 1, col: 1 }, side: "start", content: { text: "hi" } }).doc)).toContain("| hi |");
+
+  const uncolumned = schema.node("doc", null, [
+    schema.nodes.table.create({ id: "t0" }, [schema.nodes.row.create({ id: "r0" }, [schema.nodes.cell.create(null, [schema.nodes.textblock.create({ id: "b0" })])])]),
+  ]);
+  const tr = new Transform(uncolumned);
+  complete(tr, counting());
+  expect(typeof tr.doc.child(0).child(0).child(0).attrs.column).toBe("string");
 });

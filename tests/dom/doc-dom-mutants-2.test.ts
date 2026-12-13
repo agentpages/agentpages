@@ -46,8 +46,11 @@ test("[DOC-18] [DOC-19] [DOC-20] [DOC-21] slash inserts divider and toc at block
 
   const noted = editing(["a|", "b"]);
   await slash(noted, "footnote");
-  const ids = idsIn(noted);
-  expect(new Set(ids).size).toBe(ids.length);
+  const firstId = String(attrsOf(noted, 2).id);
+  const colliding = editing(["a|"]);
+  colliding.view.dispatch(colliding.view.state.tr.setNodeAttribute(0, "id", firstId));
+  await slash(colliding, "footnote");
+  expect(attrsOf(colliding, 1).id).not.toBe(firstId);
 });
 
 test("[DOC-21] [DOC-17] [DOC-15] Enter inserts newline in footnote, splits middle of toggle, and Ctrl-Enter ignores divider NodeSelection", () => {
@@ -70,6 +73,12 @@ test("[DOC-4] highlight toggle handles partial, mixed-color, code, empty, and No
   editor.view.dispatch(editor.view.state.tr.setSelection(TextSelection.create(editor.view.state.doc, 1, 3)));
   press(editor, "Ctrl-Shift-h");
   expect(spansOf(editor, 0)).toStrictEqual([["ab", "highlight"]]);
+
+  const plainFirst = editing(["|"]);
+  paste(plainFirst, { html: '<p>a<mark data-color="yellow">b</mark></p>' });
+  plainFirst.view.dispatch(plainFirst.view.state.tr.setSelection(TextSelection.create(plainFirst.view.state.doc, 1, 3)));
+  press(plainFirst, "Ctrl-Shift-h");
+  expect(spansOf(plainFirst, 0)).toStrictEqual([["ab", "highlight"]]);
 
   const mixed = editing(["|"]);
   paste(mixed, { html: '<p><mark data-color="yellow">a</mark><mark data-color="red">b</mark></p>' });
@@ -95,6 +104,10 @@ test("[DOC-76] [DOC-9] [DOC-14] moving, duplicating, aligning, and renumbering p
   const multi = editing(["a", "- |b", "- c|", "  - d", "e"]);
   press(multi, "Shift-Alt-ArrowDown");
   expect(page(multi)).toStrictEqual(["a", "e", "- |b", "- c|", "  - d"]);
+
+  const overHolder = editing(["a|", "- b", "  - c", "  - d", "e"]);
+  press(overHolder, "Shift-Alt-ArrowDown");
+  expect(page(overHolder)).toStrictEqual(["- b", "  - c", "  - d", "a|", "e"]);
 
   const mid = editing(["a", "b|c"]);
   press(mid, "Shift-Alt-ArrowUp");
@@ -122,6 +135,10 @@ test("[DOC-76] [DOC-9] [DOC-14] moving, duplicating, aligning, and renumbering p
   expect([0, 1, 2, 3].map((at) => alignOf(aligned, at))).toStrictEqual([null, "center", null, "center"]);
   press(aligned, "Ctrl-Shift-l");
   expect([0, 1, 2, 3].map((at) => alignOf(aligned, at))).toStrictEqual([null, null, null, null]);
+  selectBlock(aligned, 2);
+  const beforeAlign = aligned.view.state.doc;
+  press(aligned, "Ctrl-Shift-e");
+  expect(aligned.view.state.doc).toBe(beforeAlign);
 
   const ordered = editing(["1. |a", "1. b|"]);
   press(ordered, "Ctrl-/");
@@ -166,27 +183,32 @@ test("[DOC-76] dragging a block horizontally at its edge deepens it in place, an
     expect(page(editor)).toStrictEqual(["- a", "  - |b", "    - c", "- d"]);
   };
   await staysDeep([1, 40, 35]);
+  const beforeSame = editor.view.state.doc;
   await staysDeep([1, 40, 35]);
+  expect(editor.view.state.doc).toBe(beforeSame);
   await staysDeep([1, 40, 65]);
   await dragRow(editor, [1, 0, 95]);
   expect(page(editor)).toStrictEqual(["- a", "- |b", "  - c", "- d"]);
 });
 
 test("[DOC-26] [DOC-7] formatting inside a table cell scopes to the cell and link preview resolves heading titles", () => {
-  const editor = editing(["|"]);
-  paste(editor, { html: "<table><tr><td><p>one</p><p>two</p></td><td><p>three</p></td></tr></table>" });
+  const editor = editing(["|", "tail"]);
+  paste(editor, { html: "<table><tr><td><p>one</p><p>two</p><p>mid</p></td><td><p>three</p></td></tr></table>" });
   const p1 = posOf(editor, "one");
   const p2 = posOf(editor, "two");
   const p3 = posOf(editor, "three");
-  editor.view.dispatch(editor.view.state.tr.setSelection(TextSelection.create(editor.view.state.doc, p1, p2 + 3)));
+  editor.view.dispatch(editor.view.state.tr.setSelection(TextSelection.create(editor.view.state.doc, p2, p2 + 3)));
   press(editor, "Ctrl-Shift-8");
-  const cell0 = editor.view.state.doc.child(0).child(0).child(0);
-  const cell1 = editor.view.state.doc.child(0).child(0).child(1);
-  expect([cell0.child(0).attrs.kind, cell0.child(1).attrs.kind, cell1.child(0).attrs.kind]).toStrictEqual(["bullet", "bullet", "paragraph"]);
+  const cell0 = (): ReturnType<typeof editor.view.state.doc.child> => editor.view.state.doc.child(0).child(0).child(0);
+  expect([cell0().child(0).attrs.kind, cell0().child(1).attrs.kind, cell0().child(2).attrs.kind]).toStrictEqual(["paragraph", "bullet", "paragraph"]);
 
   editor.view.dispatch(editor.view.state.tr.setSelection(TextSelection.create(editor.view.state.doc, p1, p3 + 2)));
   press(editor, "Ctrl-Alt-2");
-  expect(cell1.child(0).attrs.kind).toBe("paragraph");
+  expect([cell0().child(0).attrs.kind, editor.view.state.doc.child(0).child(0).child(1).child(0).attrs.kind]).toStrictEqual(["paragraph", "paragraph"]);
+
+  editor.view.dispatch(editor.view.state.tr.setSelection(TextSelection.create(editor.view.state.doc, p1, posOf(editor, "tail") + 2)));
+  press(editor, "Ctrl-Alt-2");
+  expect([cell0().child(0).attrs.kind, attrsOf(editor, 1).kind]).toStrictEqual(["paragraph", "heading"]);
 
   const linked = editing(["## Risks", "|"]);
   paste(linked, { html: '<p><a href="#b1">go</a></p>' });
@@ -216,9 +238,24 @@ test("[DOC-7] links merge adjacent matching spans, validate addresses, and inser
   expect(submitLink(bad, "a:b@c.io").getAttribute("aria-invalid")).toBe("true");
   expect(submitLink(bad, "a@b/c.io").getAttribute("aria-invalid")).toBe("true");
   expect(submitLink(bad, "a@b").getAttribute("aria-invalid")).toBe("true");
+  expect(submitLink(bad, "bad a@b.io").getAttribute("aria-invalid")).toBe("true");
+  expect(submitLink(bad, "a@b.io bad").getAttribute("aria-invalid")).toBe("true");
+  expect(submitLink(bad, "a b@c.io").getAttribute("aria-invalid")).toBe("true");
+  expect(submitLink(bad, "a@b c.io").getAttribute("aria-invalid")).toBe("true");
+  expect(submitLink(bad, "a@b.!").getAttribute("aria-invalid")).toBe("true");
   expect(submitLink(bad, "a.b/x y").getAttribute("aria-invalid")).toBe("true");
   expect(submitLink(bad, "a.b:8080/x").getAttribute("aria-invalid")).toBeNull();
   expect(spansOf(bad, 0)).toStrictEqual([["see", "https://a.b:8080/x"]]);
+
+  const edges = editing(["|"]);
+  paste(edges, { html: '<p>x <a href="https://a.test">hi</a> y</p>' });
+  const atHi = posOf(edges, "hi");
+  const checkEdge = (from: number, to = from): string => {
+    edges.view.dispatch(edges.view.state.tr.setSelection(TextSelection.create(edges.view.state.doc, from, to)));
+    press(edges, "Ctrl-k");
+    return linkInput(edges).value;
+  };
+  expect([checkEdge(atHi - 1), checkEdge(atHi + 3), checkEdge(atHi), checkEdge(atHi + 1, atHi + 3)]).toStrictEqual(["", "", "https://a.test", ""]);
 
   const multiBlock = editing(["|a", "b|"]);
   press(multiBlock, "Ctrl-k");

@@ -12,10 +12,9 @@ const listsAround = (element: Element | null): number =>
 
 const numberIn = (text: unknown): number => Number(/^\d{1,6}$/u.exec(String(text))?.[0] ?? 0);
 
-const alignOf = ({ dataset, style }: HTMLElement): Attrs => {
-  const align = DOC_ALIGNS.find((one) => one !== "left" && (one === dataset.align || one === style.textAlign));
-  return align === undefined ? {} : { align };
-};
+const alignOf = ({ dataset, style }: HTMLElement): Attrs => ({
+  align: DOC_ALIGNS.find((one) => one !== "left" && (one === dataset.align || one === style.textAlign)) ?? null,
+});
 
 const place = (element: HTMLElement): Attrs => {
   const own = element.matches("li, li > :first-child") ? 1 : 0;

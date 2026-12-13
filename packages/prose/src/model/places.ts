@@ -92,9 +92,8 @@ export const partOf = (blocks: readonly Block[], block: Block): Block[] =>
 /** Where the footnotes at the end of a document start. */
 export const endOfText = (doc: Node): number => {
   const blocks = blocksOf(doc);
-  const last = blocks.findLast(({ node }) => !isFootnote(node) && depthOf(node) === 0);
-  const note = blocks.find(({ node, pos }) => isFootnote(node) && (last === undefined || pos > last.pos));
-  return note?.pos ?? doc.content.size;
+  const last = blocks.findLastIndex(({ node }) => !isFootnote(node) && depthOf(node) === 0);
+  return blocks.slice(last + 1).find(({ node }) => isFootnote(node))?.pos ?? doc.content.size;
 };
 
 /** Some blocks with what they hold. */

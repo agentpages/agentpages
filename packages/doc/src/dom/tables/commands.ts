@@ -81,8 +81,8 @@ export const splitCell: Edit = onTable((around, state) =>
 export const setCells = (attrs: Attrs, { line }: { line: "row" | "col" }): Edit =>
   onTable((around, state) => {
     const { grid, area } = around;
-    const named: Area = line === "row" ? { ...area, col: 0, colspan: grid.width } : { ...area, row: 0, rowspan: grid.rows.length };
-    const cells = new Set(slotsIn(grid, named).map(({ node }) => node));
+    const lines: Record<"row" | "col", Area> = { row: { ...area, col: 0, colspan: grid.width }, col: { ...area, row: 0, rowspan: grid.rows.length } };
+    const cells = new Set(slotsIn(grid, lines[line]).map(({ node }) => node));
     const slots = grid.slots.map((slot) => (cells.has(slot.node) ? { ...slot, node: slot.node.type.create({ ...slot.node.attrs, ...attrs }, slot.node.content) } : slot));
     return changed(state, { around, grid: { ...grid, slots }, focus: around.cell });
   });
@@ -100,7 +100,7 @@ const tableNode = ({ rows, cols }: { rows: number; cols: number }): Node =>
 
 /** Sets how wide every column of a table is. */
 export const setWidths = (state: EditorState, { pos, widths }: { pos: number; widths: readonly number[] }): Transaction => {
-  const table = state.doc.nodeAt(pos);
+  const table = pos < state.doc.content.size ? state.doc.nodeAt(pos) : null;
   const edit = state.tr;
   if (table === null) return edit;
   for (const { col, colspan, at, node } of gridOf(table).slots) {

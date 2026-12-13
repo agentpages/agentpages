@@ -35,7 +35,7 @@ export const selectedRun = ({ doc, selection: { $from, $to } }: Pick<EditorState
   return runOf(blocks.slice(first, Math.max(...ends)));
 };
 
-const deeper = (node: Node, by: number): Node => (by === 0 ? node : node.type.create({ ...attrsOf(node), depth: depthOf(node) + by }, node.content));
+const deeper = (node: Node, by: number): Node => node.type.create({ ...attrsOf(node), depth: depthOf(node) + by }, node.content);
 
 const deepened = ({ tr }: EditorState, { run: { nodes, from }, by }: { run: BlockRun; by: number }): Transaction => {
   let pos = from;
@@ -76,13 +76,14 @@ const below = (blocks: readonly Placed[], { to }: BlockRun): Destination | undef
   return { pos: endOf(last), depth: depthOf(target.node) };
 };
 
+const WAYS = { up: above, down: below };
+
 /** Moves the selected blocks past the one above or below. */
 export const move =
   (to: "up" | "down"): Edit =>
   (state) => {
     const run = selectedRun(state);
-    const blocks = blocksOf(state.doc);
-    const destination = to === "up" ? above(blocks, run) : below(blocks, run);
+    const destination = WAYS[to](blocksOf(state.doc), run);
     return destination && relocate(state, { run, ...destination });
   };
 

@@ -96,6 +96,10 @@ test("[DOC-20] table of contents populates on mount, excludes empty headings and
   expect(linksBefore.map(({ textContent }) => textContent)).toStrictEqual(["Second", "Third"]);
   expect(linksAfter[0]).toBe(firstLink);
 
+  const thirdPos = editor.view.state.doc.children.slice(0, 4).reduce((sum, { nodeSize }) => sum + nodeSize, 0);
+  editor.view.dispatch(editor.view.state.tr.delete(thirdPos, thirdPos + editor.view.state.doc.child(4).nodeSize));
+  expect([...editor.element.querySelectorAll("nav a")].map(({ textContent }) => textContent)).toStrictEqual(["Second"]);
+
   const h2First = editing(["## Lead", "[toc]"]);
   expect([...h2First.element.querySelectorAll("nav a")].map(({ textContent }) => textContent)).toStrictEqual(["Lead"]);
 });
@@ -123,12 +127,21 @@ test("[DOC-21] [DOC-20] [DOC-17] clicks jump between footnotes, jump from TOC re
   expect(scroll).not.toHaveBeenCalled();
 
   fireClick(editor.element.querySelector(".arrow"));
-  const prevented = fireClick(editor.element.querySelector("nav a"));
+  scroll.mockClear();
+  const tocLink = editor.element.querySelector("nav a");
+  const prevented = tocLink?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true }));
 
   expect(prevented).toBe(false);
   expect(openStates(editor)).toStrictEqual(["true", "true"]);
+  expect(scroll).toHaveBeenCalledTimes(1);
   expect(scroll).toHaveBeenLastCalledWith({ behavior: "smooth", block: "start" });
   expect(fireClick(box(editor).firstChild?.firstChild)).toBe(true);
+
+  const linked = editing(["|"]);
+  paste(linked, { html: '<p><a href="https://example.com">go</a></p>' });
+  const anchor = linked.element.querySelector("a");
+  anchor?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true }));
+  expect(linked.links).toStrictEqual(["https://example.com"]);
 });
 
 test("[DOC-17] toggles keep other open toggles, move caret out on close, and ignore NodeSelection", async () => {
@@ -142,10 +155,10 @@ test("[DOC-17] toggles keep other open toggles, move caret out on close, and ign
   editor.view.dispatch(editor.view.state.tr.setSelection(TextSelection.create(editor.view.state.doc, insideSecond)));
   expect(openStates(editor)).toStrictEqual(["true", "true"]);
 
-  fireClick(secondArrow);
-  expect(page(editor)[4]).toBe("v Second|");
-
   fireClick(firstArrow);
+  expect(page(editor)[5]).toBe("  insid|e2");
+
+  fireClick(secondArrow);
   expect(page(editor)[4]).toBe("v Second|");
 
   selectBlock(editor, 3);

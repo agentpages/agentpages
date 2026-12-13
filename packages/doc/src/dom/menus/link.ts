@@ -16,12 +16,12 @@ export const editLink = (view: EditorView): void => {
   view.dispatch(view.state.tr.setMeta(key, true));
 };
 
-type OpenLink = ((url: string) => void) | undefined;
+type OpenLink = (url: string) => void;
 
 /** Follows a link: to a heading, or out of the document. */
 const follow = (view: EditorView, { href, openLink }: { href: string; openLink: OpenLink }): void => {
   if (href.startsWith("#")) jump(view, href.slice(1));
-  else openLink?.(href);
+  else openLink(href);
 };
 
 /** What a link is called: its address, or the heading it goes to. */
@@ -75,7 +75,7 @@ const suggestionsOf = ({ view, floating }: LinkBox, typed: string): HTMLElement[
   );
 
 /** The box asks for an address, or for a heading. */
-const askAddress = (box: LinkBox, href: string): void => {
+const askAddress = (box: LinkBox, href: string): HTMLInputElement => {
   const { view, floating } = box;
   const isOut = !href.startsWith("#");
   const input = make("input", { attributes: { type: "text", "aria-label": "Address or heading", placeholder: "Paste an address or find a heading", autocomplete: "off", spellcheck: "false", inputmode: "url", value: isOut ? href : "" } });
@@ -97,6 +97,7 @@ const askAddress = (box: LinkBox, href: string): void => {
     else input.setAttribute("aria-invalid", "true");
   });
   floating.element.replaceChildren(make("div", { attributes: { class: "tools" }, children: [input, ...remove] }), suggestions);
+  return input;
 };
 
 /** Selects all of the link that the caret is in, so that what it links is seen while it is edited. */
@@ -108,16 +109,15 @@ const selectLink = (view: EditorView): string => {
 };
 
 const place = ({ view, floating }: LinkBox, { from, to }: { from: number; to: number }): void => {
-  floating.show(rectBetween(view.coordsAtPos(from), view.coordsAtPos(to)), "below");
+  floating.show(rectBetween(view.coordsAtPos(from), view.coordsAtPos(to)));
 };
 
 const openEditor = (box: LinkBox): void => {
-  const { view, floating } = box;
-  askAddress(box, selectLink(view));
+  const { view } = box;
+  const input = askAddress(box, selectLink(view));
   place(box, view.state.selection);
-  const input = floating.element.querySelector("input");
-  input?.focus();
-  input?.select();
+  input.focus();
+  input.select();
 };
 
 /** The link at the caret, while the person does nothing else. */

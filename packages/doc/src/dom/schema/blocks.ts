@@ -49,7 +49,7 @@ export const selectedBlocks = ({ selection: { $from, $to } }: Pick<EditorState, 
   const inner = flowDepth($from);
   const depth = inner > 0 && flowDepth($to) === inner && $from.before(inner) === $to.before(inner) ? inner : 0;
   const blocks: Placed[] = [];
-  const start = depth === 0 ? 0 : $from.start(depth);
+  const start = $from.start(depth);
   $from.node(depth).forEach((node, ...[offset, index]) => {
     if (index >= $from.index(depth) && index < $to.indexAfter(depth)) blocks.push({ node, pos: start + offset });
   });

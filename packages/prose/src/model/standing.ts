@@ -94,5 +94,5 @@ const besideOthers = (text: Y.Text, [{ sameOf, all, named }, together]: [Copies,
  */
 export const undoneNow = (text: Y.Text, changes: readonly (readonly Undone[])[]): Undone[] => {
   const copies = copiesOf(text);
-  return copies.all.size === 0 ? changes.flat() : changes.flatMap((together) => besideOthers(text, [copies, together]));
+  return changes.flatMap((together) => besideOthers(text, [copies, together]));
 };

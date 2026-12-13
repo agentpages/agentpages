@@ -93,6 +93,7 @@ test("[DOC-76] block handle follows pointer, computes exact position, clamps lef
 test("[DOC-76] block handle ignores pointer on read-only or touch editors and follows caret on touch", () => {
   let coarse = false;
   stubTouch(() => coarse);
+  stubStyle();
   const reader = mounted("read");
   reset(reader);
   const first = childAt(box(reader), 0);
@@ -109,12 +110,14 @@ test("[DOC-76] block handle ignores pointer on read-only or touch editors and fo
   childAt(box(editor), 1).dispatchEvent(new MouseEvent("mousemove", { clientY: 10, bubbles: true }));
   const touchMouseHidden = handle.hidden;
   box(editor).focus();
+  vi.spyOn(box(editor), "getBoundingClientRect").mockReturnValue(rect({ top: 10, bottom: 200, left: 40 }));
+  vi.spyOn(childAt(box(editor), 1), "getBoundingClientRect").mockReturnValue(rect({ top: 140, bottom: 172, left: 40 }));
   editor.view.dispatch(editor.view.state.tr.setSelection(TextSelection.create(editor.view.state.doc, 4)));
-  const shownOnCaret = handle.hidden;
+  const shownOnCaret = [handle.hidden, handle.style.top];
   box(reader).focus();
   reader.view.dispatch(reader.view.state.tr.setSelection(TextSelection.create(reader.view.state.doc, 1)));
 
-  expect([readerHidden, touchMouseHidden, shownOnCaret, hiddenOnBlur, must(reader.element, ".handle").hidden]).toStrictEqual([true, true, false, true, true]);
+  expect([readerHidden, touchMouseHidden, shownOnCaret, hiddenOnBlur, must(reader.element, ".handle").hidden]).toStrictEqual([true, true, [false, "150px"], true, true]);
 });
 
 test("[DOC-76] block handle press opens menu on click, hides on drag, ignores right-click, and cleans up on close", async () => {
@@ -137,20 +140,23 @@ test("[DOC-76] block handle press opens menu on click, hides on drag, ignores ri
   handle.dispatchEvent(new PointerEvent("pointerup", { button: 0 }));
   await waitTick();
   const menu = must(editor.element, "[role=dialog][aria-label=Block]");
-  const openedByClick = [menu.hidden, page(editor)];
+  const openedByClick = [menu.hidden, menu.style.top, page(editor)];
   menu.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
 
   first.dispatchEvent(new MouseEvent("mousemove", { clientY: 110, bubbles: true }));
   handle.dispatchEvent(new PointerEvent("pointerdown", { button: 0, clientX: 50, clientY: 110, cancelable: true }));
   handle.dispatchEvent(new PointerEvent("pointermove", { clientX: 50, clientY: 180 }));
-  handle.dispatchEvent(new PointerEvent("pointerup", { button: 0 }));
+  handle.dispatchEvent(new PointerEvent("pointercancel"));
   await waitTick();
-  const afterDrag = [handle.hidden, menu.hidden];
-  expect(press(editor, "Meta-/")).toBe(true);
+  const afterCancelDrag = [handle.hidden, menu.hidden];
+  expect([press(editor, "/"), press(editor, "Meta-/")]).toStrictEqual([false, true]);
   const openedByMeta = menu.hidden;
-  editor.close();
+  const winRemoved = vi.spyOn(window, "removeEventListener");
+  editor.view.destroy();
 
-  expect([beforeHover.defaultPrevented, rightClick.defaultPrevented, leftClick.defaultPrevented, openedByClick, afterDrag, openedByMeta, editor.element.querySelector("[role=dialog][aria-label=Block]")]).toStrictEqual([false, false, true, [false, ["a", "|b"]], [true, true], false, null]);
+  expect([beforeHover.defaultPrevented, rightClick.defaultPrevented, leftClick.defaultPrevented, openedByClick, afterCancelDrag, openedByMeta, editor.element.querySelector(".handle"), editor.element.querySelector("[role=dialog][aria-label=Block]")]).toStrictEqual([false, false, true, [false, "178px", ["a", "|b"]], [true, true], false, null, null]);
+  expect(winRemoved).toHaveBeenCalledWith("mousemove", expect.any(Function));
+  expect(winRemoved).toHaveBeenCalledWith("pointerdown", expect.any(Function));
 });
 
 test("[DOC-2] [DOC-14] floating keyboard navigation wraps visible buttons, handles Home/End, and respects inputs", () => {

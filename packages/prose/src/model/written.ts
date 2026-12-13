@@ -36,10 +36,13 @@ const partsIn = (was: readonly Piece[], now: readonly Piece[]): Part[] =>
   was.length + now.length === 0 ? [] : diffArrays(was.map(({ key }) => key), now.map(({ key }) => key));
 
 /** The places of the blocks of text among some pieces. */
-const textsIn = (pieces: readonly Piece[]): number[] => [...pieces.keys()].filter((at) => pieces[at]?.node.isTextblock === true);
+const textsIn = (pieces: readonly Piece[]): { at: number; key: string }[] =>
+  pieces.flatMap((piece, at) => (piece.node.isTextblock ? [{ at, key: piece.key }] : []));
 
 /** A part of the difference of two lists, and where it begins in each. */
 export interface PlacedPart extends Part {
+  added: boolean;
+  removed: boolean;
   was: number;
   now: number;
 }
@@ -55,26 +58,27 @@ const placed = (parts: readonly Part[]): PlacedPart[] => {
 };
 
 /** Whether both lists have a part. */
-const isInBoth = ({ added = false, removed = false }: Part): boolean => !added && !removed;
+const isInBoth = ({ added, removed }: PlacedPart): boolean => !added && !removed;
 
 /** The places, in two lists of pieces, of the blocks of text that both have in the same order. */
 const textsInBoth = (was: readonly Piece[], now: readonly Piece[]): [number, number][] => {
   const [before, after] = [textsIn(was), textsIn(now)];
-  const parts = placed(diffArrays(before.map((at) => was[at]?.key), after.map((at) => now[at]?.key)));
+  const parts = placed(diffArrays(before.map(({ key }) => key), after.map(({ key }) => key)));
   return parts.filter(isInBoth).flatMap((part) =>
-    before.slice(part.was, part.was + part.count).map((at, offset): [number, number] => [at, after[part.now + offset] ?? 0]));
+    before.slice(part.was, part.was + part.count).map(({ at }, offset): [number, number] => [at, after[part.now + offset]?.at ?? 0]));
 };
 
 /** What differs between two lists of pieces when the ones at some places of both stay, and between those as many as can. */
 export const partsAround = ([was, now]: [readonly Piece[], readonly Piece[]], stay: readonly [number, number][]): PlacedPart[] => {
-  const ends = [...stay, [was.length, now.length]];
-  let [wasAt, nowAt] = [0, 0];
-  const parts = ends.map(([wasNext = 0, nowNext = 0]): Part[] => {
+  let wasAt = 0;
+  let nowAt = 0;
+  const parts = stay.flatMap(([wasNext, nowNext]): Part[] => {
     const between = partsIn(was.slice(wasAt, wasNext), now.slice(nowAt, nowNext));
-    [wasAt, nowAt] = [wasNext + 1, nowNext + 1];
-    return wasNext < was.length ? between.concat({ count: 1 }) : between;
+    wasAt = wasNext + 1;
+    nowAt = nowNext + 1;
+    return between.concat({ count: 1 });
   });
-  return placed(parts.flat());
+  return placed([...parts, ...partsIn(was.slice(wasAt), now.slice(nowAt))]);
 };
 
 /** What makes pieces that stay, and begin at a place of the text, the ones they are now. */
@@ -113,16 +117,16 @@ export interface PieceChange {
  */
 export const piecesWrites = (text: Y.Text, { at: start, was, now, moves }: PieceChange): TextWrite[] => {
   const parts = partsAround([was, now], textsInBoth(was, now));
-  const gone = parts.filter(({ removed }) => removed === true).toReversed();
+  const gone = parts.filter(({ removed }) => removed).toReversed();
   const places = placesOf(was, start);
   let at = start;
   return [
     ...gone.flatMap((part) => piecesTaken(text, [places[part.was] ?? start, was.slice(part.was, part.was + part.count), moves])),
-    ...parts.filter(({ removed }) => removed !== true).flatMap((part) => {
+    ...parts.filter(({ removed }) => !removed).flatMap((part) => {
       const [before, after] = [was.slice(part.was, part.was + part.count), now.slice(part.now, part.now + part.count)];
       const place = at;
       at += lengthOfAll(after);
-      return part.added === true ? piecesPut(text, [place, after, moves]) : keptWrites(text, [place, before, after]);
+      return part.added ? piecesPut(text, [place, after, moves]) : keptWrites(text, [place, before, after]);
     }),
   ];
 };

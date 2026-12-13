@@ -14,10 +14,12 @@ const stylesIn = (doc: Node, { from, to }: LetterRange): Set<string> => {
   return styles;
 };
 
+const tables = (root: Node): Node[] => root.children.filter(isTable);
+
 /** What Markdown cannot say of the tables that a change writes anew, and that they lost. */
 const looksLost = (doc: Node, now: Node): string[] => {
-  const after = new Map(now.children.filter(isTable).map((table) => [table.attrs.id, new Set(lookLines(table))]));
-  const lost = doc.children.filter(isTable).flatMap((table) => lookLines(table).filter((look) => after.get(table.attrs.id)?.has(look) === false));
+  const after = new Map(tables(now).map((table) => [table.attrs.id, new Set(lookLines(table))]));
+  const lost = tables(doc).flatMap((table) => lookLines(table).filter((look) => after.get(table.attrs.id)?.has(look) === false));
   return lost.length === 0 ? [] : [`This dropped ${lost.join(", ")}: a pipe table cannot say them. Set them again with \`set\`.`];
 };
 

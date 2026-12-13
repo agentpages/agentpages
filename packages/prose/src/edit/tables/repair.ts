@@ -23,7 +23,7 @@ const hasCells = ({ children }: Node): boolean => children.some((row) => row.chi
 export const namedCells = (edit: Transform, random: Random): void => {
   for (const table of blocksOf(edit.doc).filter(({ node }) => isTable(node)).toReversed()) {
     const now = allWritable(columned(table.node, random));
-    if (!hasCells(now)) edit.delete(table.pos, endOf(table));
-    else if (!now.eq(table.node)) changedTo(edit, { table, now });
+    if (hasCells(now)) changedTo(edit, { table, now });
+    else edit.delete(table.pos, endOf(table));
   }
 };

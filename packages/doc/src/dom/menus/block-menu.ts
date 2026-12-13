@@ -31,19 +31,16 @@ type Pressed = (edit: Edit) => void;
 
 const isOfKind = ({ node }: Placed, { attrs }: KindChoice): boolean => Object.entries(attrs).every(([name, value]) => attrsOf(node)[name] === value);
 
-const isHeading = (_button: HTMLElement, at: number): boolean => KIND_CHOICES[at]?.label.startsWith("Heading") === true;
-
 const kindsOf = (block: Placed, pressed: Pressed): HTMLElement[] => {
-  const buttons = KIND_CHOICES.map((choice) => {
+  const makeOne = (choice: KindChoice): HTMLElement => {
     const { edit, ...rest } = choice;
-    const makeButton = choice.label.startsWith("Heading") ? iconButton : lineButton;
-    const button = makeButton({ ...rest, act: () => { pressed(edit); } });
+    const button = (choice.label.startsWith("Heading") ? iconButton : lineButton)({ ...rest, act: () => { pressed(edit); } });
     press(button, isOfKind(block, choice));
     return button;
-  });
-  const headings = make("div", { attributes: { class: "tools headings" }, children: buttons.filter(isHeading) });
-  const [text, ...others] = buttons.filter((button, at) => !isHeading(button, at));
-  return [...(text === undefined ? [] : [text]), headings, ...others];
+  };
+  const headings = make("div", { attributes: { class: "tools headings" }, children: KIND_CHOICES.filter(({ label }) => label.startsWith("Heading")).map(makeOne) });
+  const others = KIND_CHOICES.filter(({ label }) => !label.startsWith("Heading")).map(makeOne);
+  return [...others.slice(0, 1), headings, ...others.slice(1)];
 };
 
 const alignsOf = ({ node }: Placed, pressed: Pressed): HTMLElement => {
@@ -72,14 +69,15 @@ const partsOf = (block: Placed, pressed: Pressed): HTMLElement[] => {
 };
 
 const fill = (view: EditorView, floating: Floating): void => {
-  const [block] = selectedBlocks(view.state);
-  if (block === undefined) return;
   const pressed: Pressed = (edit) => {
     floating.hide();
     view.focus();
     commandOf(edit)(view.state, view.dispatch);
   };
-  floating.element.replaceChildren(...partsOf(block, pressed));
+  for (const block of selectedBlocks(view.state)) {
+    floating.element.replaceChildren(...partsOf(block, pressed));
+    break;
+  }
 };
 
 /** Makes the menu of the selected blocks. */
@@ -89,8 +87,11 @@ export const createBlockMenu = (view: EditorView): BlockMenu => {
   return {
     open: (beside) => {
       fill(view, floating);
-      floating.show(beside, "below");
-      floating.element.querySelector("button")?.focus();
+      floating.show(beside);
+      for (const button of floating.element.querySelectorAll("button")) {
+        button.focus();
+        break;
+      }
     },
     remove: () => {
       stop();
