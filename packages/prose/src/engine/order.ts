@@ -2,23 +2,34 @@ import * as Y from "yjs";
 
 const namedBy = ({ origin, rightOrigin }: Y.Item): Y.ID[] => [origin, rightOrigin].filter((id) => id !== null);
 
-/** The last ids that the maker of an item had of some clients: those it names, and those that they name. */
+/** The last ids that the maker of an item had of other clients: those it names, and those that they name. What it wrote itself, as an undo does, is aside. */
 const knownBy = ({ store }: Y.Doc, item: Y.Item): Y.ID[] => {
   const named = namedBy(item);
-  return [...named, ...named.flatMap((id) => namedBy(Y.getItem(store, id)))];
+  return [...named, ...named.flatMap((id) => namedBy(Y.getItem(store, id)))].filter(({ client }) => client !== item.id.client);
 };
 
-/** Whether the maker of an item had another one. What it wrote itself, as an undo does, is aside. */
-const wasKnown = (doc: Y.Doc, item: Y.Item): ((other: Y.Item) => boolean) => {
-  const known = knownBy(doc, item).filter(({ client }) => client !== item.id.client);
-  return ({ id }) => known.some(({ client, clock }) => client === id.client && id.clock <= clock);
-};
+type Side = "left" | "right";
 
 /** What is on either side of some items in a row that one client brought. */
 interface Row {
   left: Y.Item | null;
   right: Y.Item | null;
+  /** The first clock of each client from there to the end of the text, once it was asked for. */
+  firsts: Partial<Record<Side, ReadonlyMap<number, number>>>;
 }
+
+const isBeforeFirst = ({ client, clock }: Y.ID, firsts: ReadonlyMap<number, number>): boolean => clock < (firsts.get(client) ?? Infinity);
+
+const firstsFrom = (item: Y.Item | null, side: Side): ReadonlyMap<number, number> => {
+  const firsts = new Map<number, number>();
+  for (let next = item; next !== null; next = next[side]) {
+    if (isBeforeFirst(next.id, firsts)) firsts.set(next.id.client, next.id.clock);
+  }
+  return firsts;
+};
+
+/** The first clocks on a side of a row, for which the text is walked once, however many items of the row name no neighbour there. */
+const firstsOn = (row: Row, side: Side): ReadonlyMap<number, number> => (row.firsts[side] ??= firstsFrom(row[side], side));
 
 /** The row of an item, and where in it the item is. */
 interface Place {
@@ -34,7 +45,7 @@ const placesOf = (items: readonly Y.Item[]): Places => {
   const isOf = (item: Y.Item | null, client: number): item is Y.Item => clients.get(item) === client;
   const places = new Map<Y.Item, Place>();
   for (const first of items.filter(({ left, id }) => !isOf(left, id.client))) {
-    const row: Row = { left: first.left, right: first };
+    const row: Row = { left: first.left, right: first, firsts: {} };
     for (let at = 0; isOf(row.right, first.id.client); at += 1) {
       places.set(row.right, { row, at });
       row.right = row.right.right;
@@ -43,11 +54,9 @@ const placesOf = (items: readonly Y.Item[]): Places => {
   return places;
 };
 
-type Side = "left" | "right";
-
-/** Where a walk from an item goes: to one it names, or to the end, and no further than the row of one that it wrote itself. */
+/** Where a walk from an item goes: to one it names, and no further than the row of one that it wrote itself. */
 interface Goal {
-  named: Y.Item | null;
+  named: Y.Item;
   place: Place | undefined;
 }
 
@@ -55,13 +64,14 @@ const isAt = (places: Places, [item, { named, place }]: [Y.Item, Goal]): boolean
 
 /** Whether a walk from past the row of an item comes where it goes, past nothing that the maker of the item had. */
 const arrives = ([doc, places]: [Y.Doc, Places], { item, next: first, side, goal }: { item: Y.Item; next: Y.Item | null; side: Side; goal: Goal }): boolean => {
-  const isKnown = wasKnown(doc, item);
+  const known = knownBy(doc, item);
   let next = first;
   while (next !== null && !isAt(places, [next, goal])) {
-    if (isKnown(next)) return false;
+    const { id } = next;
+    if (known.some(({ client, clock }) => client === id.client && id.clock <= clock)) return false;
     next = next[side];
   }
-  return next !== null || goal.named === null;
+  return next !== null;
 };
 
 const isBefore = (one: Place, other: Place): boolean => one.at < other.at;
@@ -71,8 +81,12 @@ const reaches =
   ([doc, places]: [Y.Doc, Places], [item, own]: [Y.Item, Place]) =>
   (side: Side): boolean => {
     const id = side === "left" ? item.origin : item.rightOrigin;
-    const named = id === null ? null : Y.getItem(doc.store, id);
-    const place = named?.id.client === item.id.client ? places.get(named) : undefined;
+    if (id === null) {
+      const firsts = firstsOn(own.row, side);
+      return knownBy(doc, item).every((known) => isBeforeFirst(known, firsts));
+    }
+    const named = Y.getItem(doc.store, id);
+    const place = named.id.client === item.id.client ? places.get(named) : undefined;
     if (own.row === place?.row) return side === "left" ? isBefore(place, own) : isBefore(own, place);
     return arrives([doc, places], { item, next: own.row[side], side, goal: { named, place } });
   };

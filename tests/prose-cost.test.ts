@@ -4,6 +4,7 @@ import { expect, test, vi } from "vitest";
 import * as Y from "yjs";
 import { idBytes, structUpdate, varString } from "./support/forged.ts";
 import { doneBy, editedIn, idAt, kept, type Kept, keyOf, markerOf, mergedInto, readText, writtenAs } from "./support/prose-live.ts";
+import { stepsOf } from "./support/steps.ts";
 
 const documentOf = (blocks: number): Kept => writtenAs(Array.from({ length: blocks }, (_, at) => `Paragraph ${String(at)} with **some** words.`).join("\n\n"));
 
@@ -94,14 +95,6 @@ test("[LIVE-2] the state of a document is the same from the log, however many ca
   expect(proseModel.state(document)).toStrictEqual(proseModel.state({ session: document.session, parts: [...document.parts] }));
 });
 
-/** How many milliseconds each update takes to merge. */
-const timesOf = (document: Kept, updates: readonly Uint8Array[]): number[] =>
-  updates.map((update) => {
-    const start = performance.now();
-    mergedInto(document, update);
-    return performance.now() - start;
-  });
-
 /** What a person writes at once: so many blocks, one after another. */
 const longUpdate = (blocks: number): Uint8Array =>
   doneBy(kept(), (text) => {
@@ -111,14 +104,22 @@ const longUpdate = (blocks: number): Uint8Array =>
     }
   });
 
-test("[LIVE-3] a letter costs no more in a long document, and a long document merges at once", () => {
+/** The steps of merging so many blocks at once, and of a letter that comes after another one. */
+const stepsIn = (blocks: number): { whole: number; letter: number } => {
   const document = kept();
-  const [whole] = timesOf(document, [longUpdate(20_000)]);
-  const letters = Array.from({ length: 11 }, (_, at) => doneBy(document, (text) => { text.insert(5 + at, "x"); }));
-  const middle = timesOf(document, letters).toSorted((one, other) => one - other)[5];
+  const update = longUpdate(blocks);
+  const whole = stepsOf(() => { mergedInto(document, update); });
+  const typed = (): Uint8Array => doneBy(document, (text) => { text.insert(5, "x"); });
+  mergedInto(document, typed());
+  const letter = typed();
+  return { whole, letter: stepsOf(() => { mergedInto(document, letter); }) };
+};
 
-  expect(whole).toBeLessThan(3000);
-  expect(middle).toBeLessThan(1.5);
+test("[LIVE-3] a letter takes no more steps in a long document, and each block of one that comes at once no more than in a short one", () => {
+  const [short, long] = [stepsIn(200), stepsIn(2000)];
+
+  expect(long.letter / short.letter).toBeLessThan(1.2);
+  expect(long.whole / short.whole).toBeLessThan(11);
 });
 
 /** How many times one document is compared with another while something is done, as it is when Markdown is read back. */
@@ -149,11 +150,19 @@ const manySayings = (document: Kept, count: number): Uint8Array =>
     for (let at = 0; at < count; at += 1) yjs.getMap("again").set(keyOf(Y.createID(client, clock + at)), `${String(count)}.${keyOf(was)}`);
   });
 
-test("[PROSE-26] thousands of entries that name the same letters are read at once", () => {
-  const document = writtenAs("x".repeat(6000));
-  const [time] = timesOf(document, [manySayings(document, 6000)]);
+/** How many times something is looked up by its key while an update merges that says so much of the same letters. */
+const lookupsIn = (count: number): number => {
+  const document = writtenAs("x".repeat(count));
+  const update = manySayings(document, count);
+  const look = vi.spyOn(Map.prototype, "get");
+  mergedInto(document, update);
+  const lookups = look.mock.calls.length;
+  look.mockRestore();
+  return lookups;
+};
 
-  expect(time).toBeLessThan(1000);
+test("[PROSE-26] twice as many entries that name the same letters take at most twice as many lookups", () => {
+  expect(lookupsIn(400)).toBeLessThanOrEqual(2 * lookupsIn(200));
 });
 
 /** What a person whose Yjs client has this number writes in a new document. */
@@ -164,28 +173,40 @@ const writtenFirst = (client: number, write: (text: Y.Text) => void): Uint8Array
   return Y.encodeStateAsUpdate(yjs);
 };
 
-/** A letter of client 3 between two others, the one before and the one after. */
+/** A letter of client 3 between two others. */
 const between = (clock: number, [origin, right]: [Y.ID, Y.ID]): Uint8Array =>
-  structUpdate({ client: 3, clock, struct: [0xc0 | 4, ...idBytes(origin), ...idBytes(right), ...varString("x")] });
+  structUpdate({ client: 3, clock, struct: [0xc4, ...idBytes(origin), ...idBytes(right), ...varString("x")] });
+
+/** A letter of client 3 before another one, with none before it. */
+const before = (clock: number, right: Y.ID): Uint8Array => structUpdate({ client: 3, clock, struct: [0x44, ...idBytes(right), ...varString("x")] });
+
+const [LETTER, OTHER, LAST] = [Y.createID(1, 0), Y.createID(2, 0), Y.createID(3, 0)];
 
 /** The last letter of client 3, as many each put before the last one, and as many more that all say they are between the letter of client 1 and that last letter. */
-const farNeighbours = (count: number): Uint8Array => {
-  const [first, second, last] = [Y.createID(1, 0), Y.createID(2, 0), Y.createID(3, 0)];
-  return Y.mergeUpdates([
+const farNeighbours = (count: number, put: (clock: number, right: Y.ID) => Uint8Array): Uint8Array =>
+  Y.mergeUpdates([
     writtenFirst(3, (text) => { text.insert(0, "r"); }),
-    ...Array.from({ length: count }, (_, at) => between(1 + at, [second, Y.createID(3, at)])),
-    ...Array.from({ length: count }, (_, at) => between(1 + count + at, [first, last])),
+    ...Array.from({ length: count }, (_, at) => put(1 + at, Y.createID(3, at))),
+    ...Array.from({ length: count }, (_, at) => between(1 + count + at, [LETTER, LAST])),
   ]);
-};
 
-test("[LIVE-3] thousands of letters that name a neighbour far away among letters of the same person merge at once", () => {
+/** The steps of merging an update into a document with the letters of clients 1 and 2. */
+const stepsTo = (update: Uint8Array): number => {
   const document = kept();
   const block = writtenFirst(2, (text) => {
     text.insert(0, "z");
     text.insertEmbed(1, markerOf({ type: "textblock", id: "a" }));
   });
   mergedInto(document, Y.mergeUpdates([writtenFirst(1, (text) => { text.insert(0, "l"); }), block]));
-  const [time] = timesOf(document, [farNeighbours(6000)]);
+  return stepsOf(() => { mergedInto(document, update); });
+};
 
-  expect(time).toBeLessThan(400);
+test.each<[string, (clock: number, right: Y.ID) => Uint8Array]>([
+  ["a far letter of theirs", (clock, right) => between(clock, [OTHER, right])],
+  ["no letter before them", before],
+])("[LIVE-3] twice as many letters of one person that name %s take twice the steps", (_what, put) => {
+  const [some = 0, twice = 0] = [300, 600].map((count) => stepsTo(farNeighbours(count, put)));
+
+  expect(twice / some).toBeGreaterThan(1.8);
+  expect(twice / some).toBeLessThan(2.2);
 });
