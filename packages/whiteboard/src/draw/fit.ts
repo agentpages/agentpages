@@ -14,7 +14,7 @@ interface Sought extends RoomyWords {
   most: number;
 }
 
-const isFitting = ({ words, room: [width, height] }: RoomyWords): boolean => words.offsetHeight <= height && words.scrollWidth <= width;
+const isFitting = ({ words, room: [, height] }: RoomyWords): boolean => words.offsetHeight <= height && words.scrollWidth <= words.clientWidth;
 
 const triedOf = ({ least, most }: Sought): number => Math.ceil((least + most) / 2);
 

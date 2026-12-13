@@ -81,6 +81,17 @@ test("[BOARD-22] words are never outside their note or shape, and no smaller tha
   expect(words[0]?.size).toBeGreaterThan(10);
 });
 
+test("[BOARD-22] words that have room in an ellipse or a diamond keep their size, however wide it is", async ({ page, command }) => {
+  const widths = Array.from({ length: 60 }, (_, at) => 200 + at * 7);
+  const view = await openBoard(page, await publishBoard(command, widths.flatMap((width, at) => ["ellipse", "diamond"].map((shape, row) => (
+    { id: `${shape}${String(width)}`, kind: "shape", set: { at: [at * 700, row * 200], size: [width, 120], shape, text: "Ship" } }
+  )))));
+  await view.getByRole("button", { name: "Show all" }).click();
+  const sizes = await view.locator(".words").evaluateAll((all) => all.map((one) => getComputedStyle(one).fontSize));
+
+  expect(sizes).toStrictEqual(Array.from({ length: 120 }, () => "20px"));
+});
+
 test("[BOARD-19] an agent's change shows in an open board, and the lines follow what it moved", async ({ page, command }) => {
   const { board, view } = await planIn(page, command);
   const before = await boxOf(elementIn(view, "l1"));
