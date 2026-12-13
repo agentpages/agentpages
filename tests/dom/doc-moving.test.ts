@@ -11,6 +11,12 @@ import * as Y from "yjs";
 
 type Opened = Typist["opened"];
 
+/** How long a host waits before it asks again what is new (HOST-18). */
+const SPACING_MS = 1000;
+
+/** Less than it takes until a change is saved. Whoever changes something so long before their host asks sees what others did first. */
+const UNSAVED_MS = 100;
+
 const caretAfter = ({ view }: Opened, words: string): void => {
   let place = 0;
   view.state.doc.forEach((block, pos) => {
@@ -133,9 +139,9 @@ test("[PROSE-33] [PROSE-19] a block that one person makes a heading while anothe
 test("[PROSE-13] words typed in a block before a divider while another person removes that block stand alone at once", async () => {
   const { one, two, rest, pass } = await beforeDivider();
   removeBlockOf(two);
-  await pass(600);
+  await pass(SPACING_MS - UNSAVED_MS);
   one.view.dispatch(one.view.state.tr.insertText("!", one.view.state.doc.child(0).nodeSize + 1));
-  await pass(100);
+  await pass(UNSAVED_MS);
 
   expect(linesOf(one)).toStrictEqual(["one", "!", "---"]);
 
@@ -207,9 +213,9 @@ test("[PROSE-19] a block that one person moved and another moved on is there onc
 const seenTwice = async (): ReturnType<typeof three> => {
   const company = await bothInFirst();
   drop(company.two, ["one", 2]);
-  await company.pass(250);
+  await company.pass(SPACING_MS - UNSAVED_MS);
   drop(company.one, ["one", 1]);
-  await company.pass(100);
+  await company.pass(UNSAVED_MS);
   expect(linesOf(company.one)).toStrictEqual(["two", "one", "three", "one"]);
   return company;
 };
