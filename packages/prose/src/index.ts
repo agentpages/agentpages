@@ -5,7 +5,7 @@ export type { EditResult, Edits } from "./edit/types.js";
 export { proseModel } from "./engine/model.js";
 export { parseMarkdown, type Written } from "./markdown/parse.js";
 export { printMarkdown } from "./markdown/quick.js";
-export { LOOSE, type Run, runsIn, startOf } from "./model/flat.js";
+export { hasMarker, LOOSE, type Run, runsIn, startOf } from "./model/flat.js";
 export { blockOf, blocksIn, groupsIn, typeOfGroup } from "./model/nested.js";
 export { readOr, Unreadable } from "./model/unreadable.js";
 export { spansOf } from "./model/spans.js";

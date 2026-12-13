@@ -52,6 +52,12 @@ export const actingAsAgent = ({ takes, opsOf }: Work) => async (play: Play): Pro
 
 export const actAsAgent = actingAsAgent({ takes: true, opsOf: (play, blocks) => editsOf(play, [blocks[below(play.random, blocks.length)]?.id ?? "none"]) });
 
+/** An agent adds a block before all others, or after them. */
+export const addAsAgent = async (play: Play): Promise<void> => {
+  const side = play.random() < 0.5 ? "start" : "end";
+  await asAgent(play.doc, docEdit(5000 + play.typed.size, { op: "insert", at: { root: true }, side, content: { text: newWord(play).join("") } }));
+};
+
 const BODY_MAIN = { collection: "body", id: "main" };
 
 /** The revisions of the document, newest first. */

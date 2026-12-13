@@ -6,6 +6,7 @@ import * as Y from "yjs";
 import { followed } from "../caret.js";
 import { schema } from "../schema/schema.js";
 import { cellsFollowed } from "../tables/selected.js";
+import { caretKept, type Events } from "./caret-kept.js";
 
 /**
  * The origin of what the editor writes into the text, and the key of what the binding knows: whether the text holds
@@ -31,8 +32,6 @@ const blocksOf = (groups: readonly Group[]): Node[] => groups.map((group) => blo
 
 /** The document of a text, as this editor shows it, or why it cannot when the text holds what this editor does not know. */
 export const documentOf = (text: Y.Text): Node | Unreadable => readOr(() => made(blocksOf(shownIn(text))));
-
-type Events = readonly Y.YEvent<Y.AbstractType<unknown>>[];
 
 type Change = Y.YEvent<Y.AbstractType<unknown>>["delta"][number];
 
@@ -129,8 +128,11 @@ const allBlocks = (text: Y.Text, doc: Node): [number, number, Node[]] => [0, doc
  */
 const shownChange = (state: EditorState, [text, events]: [Y.Text, Events | "all"]): Transaction => {
   const { doc } = state;
-  const touched = readOr(() => (events === "all" || isForeign(state) ? allBlocks(text, doc) : touchedBlocks(text, [events, doc])));
-  return touched instanceof Unreadable ? state.tr.setMeta(BINDING, true) : followed(cellsFollowed(replaced(state, touched), state), state).setMeta(BINDING, false);
+  const isWhole = events === "all" || isForeign(state);
+  const touched = readOr(() => (isWhole ? allBlocks(text, doc) : touchedBlocks(text, [events, doc])));
+  if (touched instanceof Unreadable) return state.tr.setMeta(BINDING, true);
+  const edit = replaced(state, touched);
+  return followed(cellsFollowed(isWhole ? edit : caretKept(edit, [state, events]), state), state).setMeta(BINDING, false);
 };
 
 /** Whether a transaction is of the person, and not one that shows what changed without it. */

@@ -139,6 +139,9 @@ export const groupsIn: (text: Y.Text) => Run[][];
 export const hashOf: (nodes: readonly Node_2[]) => string;
 
 // @public
+export const hasMarker: (node: Node_2) => boolean;
+
+// @public
 export const insertBlocks: (text: Y.Text, input: [number, readonly Node_2[]]) => void;
 
 // @public (undocumented)

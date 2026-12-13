@@ -2,7 +2,7 @@ import { TextSelection } from "prosemirror-state";
 import type { Editor } from "./doc-editor.ts";
 
 /** Where some words are. */
-export const posOf = ({ view }: Editor, words: string): number => {
+export const posOf = ({ view }: Pick<Editor, "view">, words: string): number => {
   let found = -1;
   view.state.doc.descendants((node, pos) => {
     if (found === -1 && node.isText && node.text?.includes(words) === true) found = pos + node.text.indexOf(words);
@@ -11,7 +11,7 @@ export const posOf = ({ view }: Editor, words: string): number => {
 };
 
 /** Puts the caret after some words. */
-export const caretAfter = (editor: Editor, words: string): void => {
+export const caretAfter = (editor: Pick<Editor, "view">, words: string): void => {
   const pos = posOf(editor, words) + words.length;
   editor.view.dispatch(editor.view.state.tr.setSelection(TextSelection.create(editor.view.state.doc, pos)));
 };

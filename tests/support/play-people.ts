@@ -22,12 +22,25 @@ const placeCaret = ({ opened: { view } }: Typist, random: Random): void => {
   view.dispatch(view.state.tr.setSelection(Selection.near(doc.resolve(wholeLetter(doc, pos)))));
 };
 
-const typeLetter = (play: Play, person: Typist): void => {
-  placeCaret(person, play.random);
-  const { view } = person.opened;
-  newWord(play).forEach((letter) => {
+/** Types a word where the person's caret is, and returns it. */
+const typeOn = (play: Play, { opened: { view } }: Typist): string => {
+  const word = newWord(play);
+  word.forEach((letter) => {
     view.dispatch(view.state.tr.insertText(letter));
   });
+  return word.join("");
+};
+
+/** Types on where the person's caret is, and keeps all that each person said. */
+export const goingOn =
+  (said: Map<Typist, string>): Act =>
+  (play, person) => {
+    said.set(person, (said.get(person) ?? "") + typeOn(play, person));
+  };
+
+const typeLetter = (play: Play, person: Typist): void => {
+  placeCaret(person, play.random);
+  typeOn(play, person);
 };
 
 const pasteBlocks = (play: Play, person: Typist): void => {
@@ -90,6 +103,10 @@ const joining = ({ random }: Play, person: Typist): void => {
 
 const WAYS: Way[] = ["up", "up", "up", "down", "deaf", "behind"];
 
+export const changeWay: Act = ({ random }, person) => {
+  person.way = WAYS[below(random, WAYS.length)] ?? "up";
+};
+
 export const ACTS: Act[] = [
   ...Array.from({ length: 10 }, () => typeLetter),
   pressing("Enter"),
@@ -106,9 +123,7 @@ export const ACTS: Act[] = [
   erase,
   pasteBlocks,
   moveBlock,
-  ({ random }, person) => {
-    person.way = WAYS[below(random, WAYS.length)] ?? "up";
-  },
+  changeWay,
 ];
 
 export const redo = taking((_, { opened }) => {
