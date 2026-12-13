@@ -1,16 +1,17 @@
 import { expect, test } from "vitest";
+import { viewAt } from "./support/app.ts";
 import { publish } from "./support/cli-page.ts";
 import { DOC_VIEW, newPlace, SLIDES_VIEW, stopped, WHITEBOARD_VIEW } from "./support/cli.ts";
 import { isObject } from "./support/json.ts";
 import { ask } from "./support/sockets.ts";
 import { HTML, PAGE } from "./support/store.ts";
 
-/** The address of the frame of a page, for an anonymous viewer. */
+/** The address of the view of a page, for an anonymous viewer. */
 const frameOf = async (port: number, url: string): Promise<URL> => {
   const headers = { host: `localhost:${port}`, origin: `http://localhost:${port}`, "content-type": "application/json" };
   const { text } = await ask({ port, path: "/open", method: "POST", headers, body: JSON.stringify({ url, requestId: "request" }) });
   const answer: unknown = JSON.parse(text);
-  return new URL(String(isObject(answer) && isObject(answer.result) ? answer.result.src : text));
+  return new URL(viewAt(String(isObject(answer) && isObject(answer.result) ? answer.result.src : text)));
 };
 
 test.each([
