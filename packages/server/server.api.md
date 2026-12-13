@@ -9,11 +9,14 @@ import { Capability } from '@agentpages/protocol';
 import { Clock } from '@agentpages/storage';
 import { Diagnostic } from '@agentpages/protocol';
 import { HostRequest } from '@agentpages/protocol';
+import { Inspection } from '@agentpages/protocol';
 import { Issue } from '@agentpages/protocol';
 import { JsonSchema } from '@agentpages/protocol';
+import { LayoutFinding } from '@agentpages/protocol';
 import { LiveModel } from '@agentpages/protocol';
 import { LogRecord } from '@agentpages/protocol';
 import { PageInfo } from '@agentpages/protocol';
+import { PartReport } from '@agentpages/protocol';
 import { Problem } from '@agentpages/protocol';
 import { RenderInput } from '@agentpages/protocol';
 import { RenderLimits } from '@agentpages/protocol';
@@ -52,6 +55,20 @@ export interface Ids {
     secret(): string;
 }
 
+// Warning: (ae-forgotten-export) The symbol "LayoutAsked" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const layoutOf: (renderer: Renderer | undefined, asked: LayoutAsked) => Promise<LayoutReport>;
+
+// @public
+export type LayoutReport = {
+    kind: "reports";
+    reports: PartReport[];
+} | {
+    kind: "unavailable";
+    message: string;
+};
+
 // @public
 export interface LiveCall {
     // (undocumented)
@@ -76,6 +93,9 @@ export const NEED: {
 // @public (undocumented)
 export type Need = keyof typeof NEED;
 
+// @public
+export type PageProblem = Exclude<Diagnostic, LayoutFinding>;
+
 // @public (undocumented)
 export interface Permit {
     link?: string;
@@ -98,9 +118,10 @@ export const permits: (permit: Permit) => boolean;
 // @public (undocumented)
 export interface Picture {
     // (undocumented)
-    diagnostics: Diagnostic[];
+    diagnostics: PageProblem[];
     // (undocumented)
     diagnosticsTruncated: boolean;
+    inspection?: Inspection;
     page: {
         width: number;
         height: number;
@@ -178,7 +199,8 @@ export interface Renderer {
 }
 
 // @public
-export interface RenderJob extends Required<RenderInput> {
+export interface RenderJob extends Required<Omit<RenderInput, "part">> {
+    parts: string[];
     url: string;
     version: number;
 }

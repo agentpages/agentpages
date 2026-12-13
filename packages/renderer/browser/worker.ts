@@ -1,4 +1,5 @@
 import { type Report, startProxy, takePicture, type Task, watchPage } from "@agentpages/renderer";
+import type { Inspection } from "@agentpages/protocol";
 import { lookup } from "node:dns/promises";
 import { once } from "node:events";
 import { mkdirSync, rmSync, writeSync } from "node:fs";
@@ -6,6 +7,11 @@ import { connect } from "node:net";
 import { networkInterfaces } from "node:os";
 import { type Browser, chromium, type Page } from "playwright-core";
 import { folderOf } from "./folder.js";
+
+declare global {
+  /** What the document that frames the page has for the process of a render. */
+  var inspectPage: (parts: string[]) => Promise<Inspection | undefined>;
+}
 
 interface Parent {
   once(event: "message", heard: (task: Task) => void): unknown;
@@ -87,13 +93,18 @@ const render = async (browser: Browser, task: Task): Promise<void> => {
           if (document.readyState !== "complete") await new Promise((resolve) => { addEventListener("load", resolve); });
           await document.fonts.ready;
         }),
+      inspect: async (parts) => {
+        const inspection = await page.evaluate((asked) => inspectPage(asked), parts);
+        await root.evaluate(() => new Promise((painted) => { requestAnimationFrame(() => { requestAnimationFrame(painted); }); }));
+        return inspection;
+      },
       scrollTo: (y) => root.evaluate((_, top) => { scrollTo({ top, behavior: "instant" }); }, y),
       measure: () => root.evaluate(({ scrollWidth, scrollHeight }) => ({ width: scrollWidth, height: scrollHeight })),
       capture: async () => (await devtools.send("Page.captureScreenshot", { format: "png" })).data,
     },
     { ...task, watch },
   );
-  await say({ kind: "picture", picture });
+  if (picture !== undefined) await say({ kind: "picture", picture });
 };
 
 /** Says why the browser does not start, on one line. */

@@ -17,7 +17,7 @@ test("[RENDERER-1] a render is a process of its own, which is told what to do on
 
   expect(rendering.renderer.limits).toStrictEqual(LIMITS);
   expect(before).toStrictEqual([]);
-  expect(current(rendering).got).toStrictEqual([{ address: "https://pages.test/render/page/3", settleTimeoutMs: 10_000, viewport: JOB.viewport, theme: "dark", y: 40 }]);
+  expect(current(rendering).got).toStrictEqual([{ address: "https://pages.test/render/page/3", settleTimeoutMs: 10_000, viewport: JOB.viewport, theme: "dark", y: 40, parts: ["s2"] }]);
   await expect(rendered).resolves.toMatchObject(taken);
   expect(vi.getTimerCount()).toBe(0);
 });
