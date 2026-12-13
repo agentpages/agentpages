@@ -4,7 +4,7 @@ import type { Node } from "prosemirror-model";
 import { expect, test } from "vitest";
 import { anyDoc, containing, docFrom, done, textOf } from "./support/prose.ts";
 
-const PLAN = docFrom(`# Launch plan
+const plan = (): Node => docFrom(`# Launch plan
 
 We ship on **Friday** if the checks pass, and we tell everyone about it on Monday morning.
 
@@ -37,10 +37,10 @@ const b = 2;
 /** Without its hashes, which must be eight digits. */
 const bare = (text: string): string => text.replaceAll(/^(nth \d+ )?@(\w+) [0-9a-f]{8}(?= |$)/gmu, "$1@$2");
 
-const hash = (...at: number[]): string => hashOf(at.map((one) => PLAN.child(one)));
+const hash = (...at: number[]): string => hashOf(at.map((one) => plan().child(one)));
 
 test("[DOC-80] [PROSE-7] the outline has a short line for each block", () => {
-  expect(bare(textOf(PLAN, { kind: "outline" }))).toBe(
+  expect(bare(textOf(plan(), { kind: "outline" }))).toBe(
     [
       "@root",
       "@a0 # Launch plan",
@@ -68,7 +68,7 @@ test("[PROSE-7] a document that ends with an empty paragraph is read to the line
 });
 
 test("[PROSE-7] a document is read in full, as Markdown with a line before each block", () => {
-  expect(bare(textOf(PLAN, { kind: "document" }))).toBe(`@root
+  expect(bare(textOf(plan(), { kind: "document" }))).toBe(`@root
 @a0
 # Launch plan
 @a1
@@ -104,9 +104,9 @@ const b = 2;
 });
 
 test("[PROSE-7] the hash of a block is of what it holds too, and that of the root of everything", () => {
-  const lines = textOf(PLAN, { kind: "outline" }).split("\n");
+  const lines = textOf(plan(), { kind: "outline" }).split("\n");
 
-  expect(lines[0]).toBe(`@root ${hashOf(PLAN.children)}`);
+  expect(lines[0]).toBe(`@root ${hashOf(plan().children)}`);
   expect(lines[1]).toBe(`@a0 ${hash(0)} # Launch plan`);
   expect(lines[3]).toBe(`@a2 ${hash(2, 3)} - Book the room`);
   expect(lines[4]).toBe(`@a3 ${hash(3)}   - Ask Ana`);
@@ -126,7 +126,7 @@ test.each<[string, string[]]>([
   [`@a1 ${"0".repeat(8)}`, ["a1"]],
   ["  a1 ", ["a1"]],
 ])("[DOC-81] [PROSE-7] block %s is read with what it holds, or its section", (id, shown) => {
-  const text = textOf(PLAN, { kind: "block", id });
+  const text = textOf(plan(), { kind: "block", id });
 
   expect([...text.matchAll(/^@(\w+)/gmu)].map((match) => match[1])).toStrictEqual(shown);
 });
@@ -138,21 +138,21 @@ test("[PROSE-2] the section of a heading in an item ends with the item", () => {
 });
 
 test("[PROSE-7] a block that is not there is refused", () => {
-  expect(read(PLAN, { kind: "block", id: "@gone 12" })).toStrictEqual({
+  expect(read(plan(), { kind: "block", id: "@gone 12" })).toStrictEqual({
     refusal: { error: "Conflict", code: "block_gone", message: "There is no block gone. It was removed or replaced; read the outline for the ids there are now." },
   });
-  expect(read(PLAN, { kind: "block", id: "@ " })).toMatchObject({ refusal: { message: containing("no block @ .") } });
+  expect(read(plan(), { kind: "block", id: "@ " })).toMatchObject({ refusal: { message: containing("no block @ .") } });
 });
 
 test("[PROSE-2] a search finds words whatever their style, and says which is which", () => {
-  const found = (text: string): string => bare(textOf(PLAN, { kind: "search", text }));
+  const found = (text: string): string => bare(textOf(plan(), { kind: "search", text }));
 
   expect(found("friday if")).toBe("nth 1 @a1 We ship on Friday if the checks pass, and we…");
   expect(found("THE")).toBe("nth 1 @a1 We ship on Friday if the checks pass, and we tel…\nnth 2 @a2 Book the room");
   expect(found("everyone")).toBe("nth 1 @a1 …hecks pass, and we tell everyone about it on Monday morn…");
   expect(found("morning.")).toBe("nth 1 @a1 …yone about it on Monday morning.");
-  expect(textOf(PLAN, { kind: "search", text: "nowhere" })).toBe("Not found.");
-  expect(textOf(PLAN, { kind: "search", text: " " })).toBe("Not found.");
+  expect(textOf(plan(), { kind: "search", text: "nowhere" })).toBe("Not found.");
+  expect(textOf(plan(), { kind: "search", text: " " })).toBe("Not found.");
 });
 
 const lines = (count: number): string[] => textOf(docFrom("a ".repeat(count)), { kind: "search", text: "a" }).split("\n");
@@ -260,14 +260,16 @@ const worded = (...words: [string, ...string[]][]): Node =>
 const linked = (href: string): Node => schema.nodes.textblock.create(null, [schema.text("a "), schema.text("b", [schema.mark("link", { href })])]);
 
 test.each([
-  ["a sign before styled words", worded(["a "], ["*b", "bold"])],
-  ["a sign after styled words", worded(["a "], ["b*", "bold"], [" c"])],
-  ["a sign within styled words", worded(["a "], ["b*c", "italic"], [" d"])],
-  ["words with two styles", worded(["a "], ["b", "bold", "italic"], [" c"])],
-  ["two styles side by side", worded(["a"], ["b", "bold"], ["c", "italic"], ["d"])],
-  ["three styles side by side", worded(["a "], ["b", "italic"], ["c", "bold"], ["d", "italic"])],
-  ["an address that ends in a bracket", linked("https://a.io/b)")],
-  ["an address with another in it", linked("mailto:a@b.io?x=https://a.io")],
-])("[PROSE-16] %s is written as it is written among others", (_name, node) => {
+  ["a sign before styled words", () => worded(["a "], ["*b", "bold"])],
+  ["a sign after styled words", () => worded(["a "], ["b*", "bold"], [" c"])],
+  ["a sign within styled words", () => worded(["a "], ["b*c", "italic"], [" d"])],
+  ["words with two styles", () => worded(["a "], ["b", "bold", "italic"], [" c"])],
+  ["two styles side by side", () => worded(["a"], ["b", "bold"], ["c", "italic"], ["d"])],
+  ["three styles side by side", () => worded(["a "], ["b", "italic"], ["c", "bold"], ["d", "italic"])],
+  ["an address that ends in a bracket", () => linked("https://a.io/b)")],
+  ["an address with another in it", () => linked("mailto:a@b.io?x=https://a.io")],
+])("[PROSE-16] %s is written as it is written among others", (_name, made) => {
+  const node = made();
+
   expect(printMarkdown([node])).toBe(printMarkdown([node, schema.nodes.textblock.create()]));
 });
