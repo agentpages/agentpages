@@ -1,4 +1,4 @@
-import { createDeckDocument, createSlideDocument } from "@agentpages/deck";
+import { createDeckDocument, createDeckEditor, createSlideDocument } from "@agentpages/deck";
 import { DECK, fromBase64, type Op, SLIDE } from "@agentpages/protocol";
 import { slidesType } from "@agentpages/slides";
 import { expect } from "vitest";
@@ -14,10 +14,15 @@ export const CAPABILITY = {
   files: { maxFileBytes: 100_000 },
 };
 
-const MODELS = new Map([
-  [DECK, createDeckDocument({ maxSlides: 100, maxStyles: 100 }).model],
-  [SLIDE, createSlideDocument({ maxElements: 1000 }).model],
-]);
+const DOCUMENTS = { deck: createDeckDocument({ maxSlides: 100, maxStyles: 100 }), slide: createSlideDocument({ maxElements: 1000 }) };
+
+const PORTS = {
+  models: new Map([
+    [DECK, DOCUMENTS.deck.model],
+    [SLIDE, DOCUMENTS.slide.model],
+  ]),
+  decks: createDeckEditor(DOCUMENTS),
+};
 
 interface StoredFile {
   id: string;
@@ -51,7 +56,7 @@ const PUBLISHED: [string, unknown][] = [
 ];
 
 const deckPage = async (): Promise<Pick<StoredDeck, "target" | "url">> => {
-  const target = world({ ports: { models: MODELS }, config: { capability: CAPABILITY } });
+  const target = world({ ports: PORTS, config: { capability: CAPABILITY } });
   await inTurn(PUBLISHED, (request) => succeeding(target, request));
   return { target, url: await share(target) };
 };

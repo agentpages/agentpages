@@ -1,0 +1,184 @@
+import { expect, test } from "vitest";
+import { called } from "./support/app.ts";
+import { elementOf, idsOn, newDeck, orderIn, PILOT, slideOf, slides, themeOf } from "./support/deck-tools.ts";
+import { inTurn, op, PAGE } from "./support/store.ts";
+
+test("[DECK-31] [DECK-32] [DECK-33] [DECK-34] [DECK-35] writes a deck in one call, whose ids are those that were sent, and reads it back", async () => {
+  const deck = await newDeck();
+
+  await expect(deck.reading({ kind: "outline" })).resolves.toStrictEqual({ seq: 0, text: '@deck {}\nThe deck has no slides yet. Insert some at { "deck": true }.' });
+  const { seq, notices, text } = await deck.edit(slides(PILOT));
+
+  expect({ seq, notices }).toStrictEqual({ seq: 1, notices: [] });
+  expect(text).toMatch(/^@theme changed\n@order s1 s2 s3\n@s1 [0-9a-f]{8} 2 elements "Kestrel pilot"\n@s2 [0-9a-f]{8} 5 elements "Six weeks"\n@s3 [0-9a-f]{8} 2 elements "Next"$/u);
+  await expect(deck.read({ kind: "outline" })).resolves.toBe(`@deck {}\n${text.split("\n").slice(2).join("\n")}`);
+  await expect(slideOf(deck, "s1")).resolves.toBe('<section id="s1">\n  <h1 id="a" class="title">Kestrel pilot</h1>\n  <p id="b" class="caption">Spring</p>\n  <aside><p>Welcome all.</p></aside>\n</section>');
+  await expect(themeOf(deck)).resolves.toContain("--accent:#cc3311");
+});
+
+test("[DECK-35] gives an id to each slide and element that was sent without one", async () => {
+  const deck = await newDeck("<section><p>one</p></section><section><p>two</p></section>");
+  const ids = await orderIn(deck);
+  const elements = await inTurn(ids, (id) => idsOn(deck, id));
+
+  expect(new Set([...ids, ...elements.flat()]).size).toBe(4);
+  await expect(slideOf(deck, String(ids[1]))).resolves.toContain(">two</p>");
+});
+
+test("[DECK-34] adds slides before, after, first and last", async () => {
+  const deck = await newDeck(PILOT);
+  const one = (id: string): { html: string } => ({ html: `<section id="${id}"><p>${id}</p></section>` });
+  await deck.edit(
+    { op: "insert", at: { slide: "s2" }, side: "before", content: one("n1") },
+    { op: "insert", at: { slide: "s2" }, side: "after", content: one("n2") },
+    { op: "insert", at: { deck: true }, side: "start", content: one("n3") },
+    { op: "insert", at: { deck: true }, side: "end", content: one("n4") },
+  );
+
+  await expect(orderIn(deck)).resolves.toStrictEqual(["n3", "s1", "n1", "s2", "n2", "s3", "n4"]);
+});
+
+test("[DECK-34] [DECK-40] adds elements beside another, in a group, and to a slide, with the classes of the deck", async () => {
+  const deck = await newDeck(PILOT);
+  const { text } = await deck.edit(
+    { op: "insert", at: { element: "c" }, side: "after", content: { html: '<p id="n1" class="caption">new</p><p id="n2">more</p>' } },
+    { op: "insert", at: { element: "g" }, side: "start", content: { html: '<p id="n3">first</p>' } },
+    { op: "insert", at: { element: "n3" }, side: "before", content: { html: '<p id="n4">zero</p>' } },
+    { op: "insert", at: { slide: "s2" }, side: "end", content: { html: '<p id="n5">last</p>' } },
+  );
+
+  await expect(idsOn(deck, "s2")).resolves.toStrictEqual(["c", "n1", "n2", "d", "g", "n4", "n3", "e", "f", "n5"]);
+  await expect(elementOf(deck, "n1")).resolves.toBe('<p id="n1" class="caption">new</p>');
+  expect(text.split("\n").map((line) => line.split(" ")[0])).toStrictEqual(["@s2", "@n1", "@n2", "@g", "@n4", "@n3", "@n5"]);
+});
+
+test("[DECK-7] [DECK-36] writes a slide anew under its hash, in which what has the id of an element is that element", async () => {
+  const deck = await newDeck(PILOT);
+  const ifHash = await deck.hashOf({ slide: "s2" });
+  const html =
+    '<section><p id="d" style="color:#00ff00">Three teams</p><h1 id="c" class="title">Six weeks</h1><div id="w"><p id="f">two</p><p id="n">new</p></div></section><section id="s9"><p>more</p></section>';
+  const { text } = await deck.edit({ op: "replace", target: { slide: "s2" }, ifHash, content: { html } });
+
+  await expect(orderIn(deck)).resolves.toStrictEqual(["s1", "s2", "s9", "s3"]);
+  await expect(idsOn(deck, "s2")).resolves.toStrictEqual(["d", "c", "w", "f", "n"]);
+  await expect(elementOf(deck, "d")).resolves.toBe('<p id="d" style="color:#00ff00">Three teams</p>');
+  expect(text).toMatch(/^@gone g$/mu);
+  expect(text).toMatch(/^@gone e$/mu);
+});
+
+test("[DECK-36] [DECK-43] [DECK-44] a slide that is sent as it was read is the same, and one without its notes loses them with a notice", async () => {
+  const deck = await newDeck(PILOT);
+  const html = await slideOf(deck, "s1");
+
+  await expect(deck.refused({ op: "replace", target: { slide: "s1" }, force: true, content: { html } })).resolves.toMatchObject({ code: "no_change" });
+  const { notices } = await deck.edit({ op: "replace", target: { slide: "s1" }, force: true, content: { html: html.replace(/<aside>.*<\/aside>/u, "") } });
+  expect(notices).toHaveLength(1);
+  expect(notices[0]).toContain("notes of s1");
+  await expect(slideOf(deck, "s1")).resolves.not.toContain("<aside>");
+});
+
+test("[DECK-36] writes an element anew, which keeps its id and its place when no other takes it", async () => {
+  const deck = await newDeck(PILOT);
+  const ifHash = await deck.hashOf({ element: "e" });
+  await deck.edit({ op: "replace", target: { element: "e" }, ifHash, content: { html: '<p class="caption"><b>ONE</b></p><p id="n">and</p>' } });
+
+  await expect(elementOf(deck, "e")).resolves.toContain("<b>ONE</b>");
+  await expect(idsOn(deck, "s2")).resolves.toStrictEqual(["c", "d", "g", "e", "n", "f"]);
+});
+
+test("[DECK-36] turns a group inside out, and keeps every element", async () => {
+  const deck = await newDeck('<section id="s"><div id="o"><div id="i"><p id="x">x</p></div><p id="y">y</p></div></section>');
+  const html = '<section><div id="i"><p id="y">y</p><div id="o"><p id="x">x</p></div></div></section>';
+  await deck.edit({ op: "replace", target: { slide: "s" }, force: true, content: { html } });
+
+  await expect(idsOn(deck, "s")).resolves.toStrictEqual(["i", "y", "o", "x"]);
+});
+
+test("[DECK-34] [DECK-40] reorders slides in one op, in the order they are named", async () => {
+  const deck = await newDeck(PILOT);
+  const { text } = await deck.edit({ op: "move", target: { slides: ["s3", "s2"] }, to: { slide: "s1" }, side: "before" });
+
+  expect(text).toBe("@order s3 s2 s1");
+  await deck.edit({ op: "move", target: { slide: "s3" }, to: { deck: true }, side: "end" });
+  await expect(orderIn(deck)).resolves.toStrictEqual(["s2", "s1", "s3"]);
+});
+
+test("[DECK-34] regroups elements, and paints one over another", async () => {
+  const deck = await newDeck(PILOT);
+  await deck.edit({ op: "move", target: { elements: ["c", "d"] }, to: { element: "g" }, side: "start" });
+  await expect(idsOn(deck, "s2")).resolves.toStrictEqual(["g", "c", "d", "e", "f"]);
+  await deck.edit({ op: "move", target: { element: "c" }, to: { element: "f" }, side: "after" }, { op: "move", target: { elements: ["f", "e"] }, to: { element: "g" }, side: "after" });
+  await expect(idsOn(deck, "s2")).resolves.toStrictEqual(["g", "d", "c", "f", "e"]);
+});
+
+test("[DECK-37] [DECK-43] moves elements to another slide with all that they hold, and back under another id", async () => {
+  const deck = await newDeck(PILOT);
+  const { text } = await deck.edit({ op: "move", target: { elements: ["g", "c"] }, to: { element: "i" }, side: "before" });
+  await expect(idsOn(deck, "s3")).resolves.toStrictEqual(["h", "g", "e", "f", "c", "i"]);
+  await expect(elementOf(deck, "g")).resolves.toBe('<div id="g">\n  <p id="e">one</p>\n  <p id="f">two</p>\n</div>');
+  expect(text).not.toContain("@gone");
+
+  const { notices } = await deck.edit({ op: "move", target: { element: "c" }, to: { slide: "s2" }, side: "start" });
+  const [first = ""] = await idsOn(deck, "s2");
+  expect(first).not.toBe("c");
+  expect(notices).toHaveLength(1);
+  expect(notices[0]).toContain(first);
+  await expect(elementOf(deck, first)).resolves.toBe(`<h1 id="${first}" class="title">Six weeks</h1>`);
+});
+
+test("[DECK-34] duplicates a slide with its notes, under new ids", async () => {
+  const deck = await newDeck(PILOT);
+  await deck.edit({ op: "copy", target: { slide: "s1" }, to: { slide: "s1" }, side: "after" });
+  const [, copied = ""] = await orderIn(deck);
+  const [one, other] = await inTurn(["s1", copied], (id) => slideOf(deck, id));
+
+  expect(String(other).replaceAll(/ id="[^"]+"/gu, "")).toBe(String(one).replaceAll(/ id="[^"]+"/gu, ""));
+  expect((await idsOn(deck, copied)).filter((id) => ["a", "b"].includes(id))).toStrictEqual([]);
+});
+
+test("[DECK-7] deletes slides and elements under their hashes", async () => {
+  const deck = await newDeck(PILOT);
+  const hashes = await inTurn([{ slide: "s1" }, { slide: "s3" }], deck.hashOf);
+  const { text } = await deck.edit({ op: "delete", target: { slides: ["s1", "s3"] }, ifHash: hashes }, { op: "delete", target: { elements: ["g", "d"] }, force: true });
+
+  expect((text.match(/^@gone \S+$/gmu) ?? []).toSorted()).toStrictEqual(["@gone d", "@gone e", "@gone f", "@gone g", "@gone s1", "@gone s3"]);
+  await expect(orderIn(deck)).resolves.toStrictEqual(["s2"]);
+  await expect(idsOn(deck, "s2")).resolves.toStrictEqual(["c"]);
+});
+
+test("[DECK-2] makes one commit of many ops over many slides, of which a later one names what an earlier one made", async () => {
+  const deck = await newDeck(PILOT);
+  const { seq } = await deck.edit(
+    slides('<section id="n1"><p id="x">x</p></section>'),
+    { op: "insert", at: { element: "x" }, side: "after", content: { html: '<p id="y">y</p>' } },
+    { op: "set", target: { elements: ["y", "a", "c"] }, style: { color: "#ff0000" } },
+    { op: "replace", target: { element: "x" }, content: { html: "<p>X</p>" } },
+    { op: "move", target: { slide: "n1" }, to: { slide: "s1" }, side: "after" },
+  );
+
+  expect(seq).toBe(2);
+  await expect(orderIn(deck)).resolves.toStrictEqual(["s1", "n1", "s2", "s3"]);
+  await expect(slideOf(deck, "n1")).resolves.toBe('<section id="n1">\n  <p id="x">X</p>\n  <p id="y" style="color:#ff0000">y</p>\n</section>');
+});
+
+test("[DECK-2] does none of its ops when one cannot be done", async () => {
+  const deck = await newDeck(PILOT);
+  const before = await deck.reading({ kind: "outline" });
+  const refusal = await deck.refused(
+    slides('<section id="n1"><p>x</p></section>'),
+    { op: "delete", target: { slide: "s1" }, force: true },
+    { op: "move", target: { element: "none" }, to: { slide: "s2" }, side: "end" },
+  );
+
+  expect(refusal).toMatchObject({ error: "Conflict", code: "target_none", opIndex: 2 });
+  await expect(deck.reading({ kind: "outline" })).resolves.toStrictEqual(before);
+});
+
+test("[DECK-31] makes an edit once however often it is sent", async () => {
+  const deck = await newDeck(PILOT);
+  const copy = { pageId: PAGE, opId: op(7), ops: [{ op: "copy", target: { slide: "s1" }, to: { deck: true }, side: "end" }] };
+  const answers = await inTurn([copy, copy], (input) => called(deck.server, ["deck_edit", input]));
+
+  expect(answers[1]).toStrictEqual(answers[0]);
+  await expect(orderIn(deck)).resolves.toHaveLength(4);
+});
