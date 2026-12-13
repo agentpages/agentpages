@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { asAgent, seeded, together, type Typist } from "../support/doc-company.ts";
 import { page, press } from "../support/doc-editor.ts";
 import { docEdit } from "../support/documents.ts";
-import { actAsAgent, ACTS, type Cast, deleteDoc, lettersIn, lostIn, moveBlock, type Play, playOf, redo, restoreDoc, revisionsOf, turnOf, typedIn, wrongIn } from "../support/doc-play.ts";
+import { actAsAgent, ACTS, type Cast, deleteDoc, lettersIn, lostIn, moveBlock, NOTHING, type Play, playOf, redo, restoreDoc, revisionsOf, turnOf, typedIn, wrongIn } from "../support/doc-play.ts";
 
 const pageOf = ({ opened }: Typist): string[] => page(opened).map((line) => line.replaceAll("|", ""));
 
@@ -26,8 +26,6 @@ test.each(SEEDS)("[DOC-56] [LIVE-3] two people and an agent write one document o
 const turnOfThree = turnOf({ agent: [actAsAgent, actAsAgent, deleteDoc, restoreDoc], people: [...ACTS.filter((act) => act !== moveBlock), redo], often: 0.08 });
 
 const THREE: Cast = { viewers: [0, 1, 2], turns: 120, turn: turnOfThree };
-
-const NOTHING = { lost: [], doubled: [], readOnly: 0, reported: [] };
 
 const PLAYS_OF_THREE = [19_728_989_469, ...Array.from({ length: 20 }, (_each, seed) => seed * 104_729 + 11)];
 
