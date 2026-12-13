@@ -1,4 +1,4 @@
-import { type RenderProcess, treeMemory } from "@agentpages/renderer";
+import { footprintIn, type RenderProcess, treeMemory, treePids } from "@agentpages/renderer";
 import { execFile, fork } from "node:child_process";
 import { rm } from "node:fs";
 import { folderOf } from "./folder.js";
@@ -8,13 +8,25 @@ const PASSED = new Set(["PATH", "HOME", "TMPDIR", "TEMP", "LANG", "SystemRoot", 
 
 const environment = (): NodeJS.ProcessEnv => Object.fromEntries(Object.entries(process.env).filter(([name]) => PASSED.has(name)));
 
-const processes = (): Promise<string> =>
+const outputOf = (command: string, args: string[]): Promise<string> =>
   new Promise((resolve, reject) => {
-    execFile("ps", ["-axo", "pid=,ppid=,rss="], { maxBuffer: Infinity }, (error, table) => {
+    execFile(command, args, { maxBuffer: Infinity }, (error, output) => {
       if (error instanceof Error) reject(error);
-      else resolve(table);
+      else resolve(output);
     });
   });
+
+const processes = (): Promise<string> => outputOf("ps", ["-axo", "pid=,ppid=,rss="]);
+
+const resident = async (pid: number): Promise<number> => treeMemory(await processes(), pid);
+
+/** macOS compresses the memory a process leaves alone, and `ps` does not count that. */
+const footprint = async (pid: number): Promise<number> => {
+  const pids = treePids(await processes(), pid);
+  return footprintIn(await outputOf("footprint", ["-f", "bytes", "--noCategories", ...pids.flatMap((id) => ["-p", String(id)])]));
+};
+
+const memoryOf = process.platform === "darwin" ? footprint : resident;
 
 const LONGEST_COMPLAINT = 300;
 
@@ -37,7 +49,7 @@ export const startChromium = (deployment: string): RenderProcess => {
     rm(folderOf(child.pid), { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }, () => {});
   });
   return Object.assign(child, {
-    memory: async () => treeMemory(await processes(), Number(child.pid)),
+    memory: () => memoryOf(Number(child.pid)),
     complaint: () => said.text.trim().replace(/\n.*/su, ""),
   });
 };

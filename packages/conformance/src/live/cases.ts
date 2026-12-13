@@ -1,7 +1,8 @@
-import { fromBase64 } from "@agentpages/protocol";
+import { type Capability, fromBase64 } from "@agentpages/protocol";
 import { type Cases, having, inTurn } from "../store/kit.js";
 import { type ActingCases, after, COMMIT, COMMITS, committing, limitsOf, listing, onBoth, onlyIf, put, remove, retyped, seqOf, STATE_GET, STATE_LIST, stored, within } from "../store/surface.js";
 import { HISTORY_CASES } from "./history.js";
+import { LETTERS } from "./letters.js";
 import { TEXT_PAGE_CASES } from "./pages.js";
 import { changesOf, historyOf, lines, merge, ofTexts, removeText, restore, stateOf, text, textAt, TEXTS, unreadable } from "./texts.js";
 
@@ -87,7 +88,7 @@ const ON_BOTH: ActingCases = {
     await acting.ok(COMMIT, committing([merge("a", "1=", "3=o")]));
     const held = await stateOf(acting, text("a"));
     const [update] = (await changesOf(acting, [restore("a", [1, 2])])).map((change) => change.update);
-    await inTurn([held, update], (bytes) => acting.ok(COMMIT, committing([having(merge("b"), ["update", bytes])])));
+    await inTurn([held, update], (bytes) => acting.ok(COMMIT, committing([having(merge("b"), { update: bytes })])));
     const restored = lines("1.3=h", "1=", "2=i", "3=");
     return {
       got: [held, await stateOf(acting, text("a")), await stateOf(acting, text("b")), await stateOf(acting, textAt("a", 2))],
@@ -137,7 +138,7 @@ const ON_BOTH: ActingCases = {
     const params = committing([merge("a", "1=(")]);
     const first = await acting.ok(COMMIT, params);
     const others = [merge("a", "1=")];
-    const refused = await acting.fails(COMMIT, having(params, ["ops", others]));
+    const refused = await acting.fails(COMMIT, having(params, { ops: others }));
     await acting.ok(COMMIT, committing(others));
     return {
       got: [await acting.ok(COMMIT, params), refused, await historyOf(acting, "a")],
@@ -162,4 +163,5 @@ const ON_BOTH: ActingCases = {
 };
 
 /** What a Store that has the model `letters` does with live documents, through the tools of an agent and the methods of a view. */
-export const LIVE_CASES: Cases = { ...onBoth(ON_BOTH, ofTexts), ...onBoth(HISTORY_CASES, ofTexts), ...TEXT_PAGE_CASES };
+export const liveCasesOf = ({ state }: Capability): Cases =>
+  state?.models.includes(LETTERS) === true ? { ...onBoth(ON_BOTH, ofTexts), ...onBoth(HISTORY_CASES, ofTexts), ...TEXT_PAGE_CASES } : {};

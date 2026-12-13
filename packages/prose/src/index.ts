@@ -6,6 +6,7 @@ export { proseModel } from "./engine/model.js";
 export { parseMarkdown, type Written } from "./markdown/parse.js";
 export { printMarkdown } from "./markdown/quick.js";
 export { hasMarker, LOOSE, type Run, runsIn, startOf } from "./model/flat.js";
+export { lettersIn } from "./model/letters.js";
 export { blockOf, blocksIn, groupsIn, typeOfGroup } from "./model/nested.js";
 export { readOr, Unreadable } from "./model/unreadable.js";
 export { spansOf } from "./model/spans.js";

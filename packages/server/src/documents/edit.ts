@@ -7,7 +7,7 @@ import type { Page } from "../pages/records.js";
 import { existingPage } from "../pages/target.js";
 import { type Handler, mutation, ok, parsed } from "../pipeline/index.js";
 import { taught } from "../types/guides.js";
-import { revisionOf, textOf } from "./text.js";
+import { textOf } from "./text.js";
 
 const { doc_edit: SCHEMAS } = TOOL_SCHEMAS;
 
@@ -20,10 +20,10 @@ export const docEdit = (limits: StateLimits): Handler<DocEditParams, DocEditResu
     run: taught(async (context, tx) => {
       const text = await textOf(tx, context.target);
       if (!text.ok) return text;
-      const before = await revisionOf(tx, { page: context.target, named: text.value });
       const made = await edited(tx, { context, limits, named: text.value, edit: context.params.ops });
       if (!made.ok) return made;
       const { commit, answer } = made.value;
-      return ok(parsed(SCHEMAS.result, Object.assign({}, answer, { seq: commit.seq, revision: commit.changes[0]?.revision ?? before })));
+      const [revision] = commit.changes.map((change) => change.revision);
+      return ok(parsed(SCHEMAS.result, Object.assign({}, answer, { seq: commit.seq, revision })));
     }),
   });

@@ -129,6 +129,7 @@ test("[PROSE-11] a defect is not a refusal", () => {
   };
 
   expect(() => edit(plan(), { ops: [broken], random: counting() })).toThrow(TypeError);
+  expect(() => edit(plan(), { ops: [{ op: "delete", target: { blocks: [] } }], random: counting() })).toThrow("An op names at least one block.");
 });
 
 /** A document and some ops on its blocks. */

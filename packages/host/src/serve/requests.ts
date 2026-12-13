@@ -20,13 +20,14 @@ import { addressIn } from "./address.js";
 
 const HOST_INFO: Implementation = { name: "@agentpages/host", version: PROTOCOL_VERSION };
 
-const advertised = ({ access, capability: { version, limits, state, identity, files } }: Serving): HostCapability => ({
+const advertised = ({ access, capability: { version, limits, state, identity, files, presence } }: Serving): HostCapability => ({
   version,
   limits,
   access,
   ...(state && { state }),
   ...(identity && { identity }),
   ...(files && { files }),
+  ...(presence && { presence }),
 });
 
 const initialized = (serving: Serving): InitializeResult => ({

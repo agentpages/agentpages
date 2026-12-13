@@ -3,6 +3,7 @@ import { createSocket } from "node:dgram";
 import { once } from "node:events";
 import { createServer } from "node:net";
 import { networkInterfaces } from "node:os";
+import { inTurn } from "../tests/support/store.ts";
 import { agentOn } from "./support/agent.ts";
 import { type Command, startCommand } from "./support/command.ts";
 import { alive, below, isConfined } from "./support/processes.ts";
@@ -52,6 +53,17 @@ test("[RENDER-10] every render is the same: its scale, its time zone, its langua
   const [light, dark] = [await photographer.render(pageId), await photographer.render(pageId, { theme: "dark" })];
 
   expect([light.said, dark.said]).toEqual([["0 en-US 1 1280 800 true false"], ["0 en-US 1 1280 800 true true"]]);
+});
+
+/** A page that gives a box the focus after this long. A picture is taken after a second at the earliest. */
+const focusing = (afterMs: number): string =>
+  `<style>input { font-size: 100px }</style><input><script>setTimeout(() => document.querySelector("input").focus(), ${afterMs})</script>`;
+
+test("[RENDER-10] a caret is the same in every picture, whenever its box got the focus", async ({ photographer }) => {
+  const pages = await Promise.all([0, 300, 600].map((afterMs) => photographer.publish(focusing(afterMs))));
+  const pictures = await inTurn(pages, (pageId) => photographer.render(pageId));
+
+  expect(new Set(pictures.map(({ png }) => png.toString("base64"))).size).toBe(1);
 });
 
 const BROKEN = `

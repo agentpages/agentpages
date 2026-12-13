@@ -57,7 +57,7 @@ export const openTab = async (isVisible: boolean): Promise<Tab> => {
     },
   };
   const { link, asked } = linkTo(target);
-  const serving = { url, version: 1, capability: { version: PROTOCOL_VERSION, ...CAPABILITY }, access: "write", link, on: () => {} } as const;
+  const serving = { url, viewId: uuid(700), version: 1, capability: { version: PROTOCOL_VERSION, ...CAPABILITY }, access: "write", link, on: () => {} } as const;
   serve(serving, { port: far, timers, now: timers.now, sight, places: ROOM, random, id: counter("host-") });
   const { state } = await connect({ timers, random, clock: { now: timers.now }, port: near, opId: () => uuid(5000 + opIds()), report: () => {} });
   const told: Tab["told"] = [];

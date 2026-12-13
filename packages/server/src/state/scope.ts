@@ -12,9 +12,9 @@ export interface Scoped {
 }
 
 /** How a state request arrives: with which schemas, and how it names its page. */
-export interface Arrival<P, R> {
+export interface Arrival<P, R, Who extends Principal = Principal> {
   schemas: Schemas<P, R>;
-  page: (need: Need) => FindTarget<P, Page>;
+  page: (need: Need) => FindTarget<P, Page, Who>;
 }
 
 /** The scope a state request works in: its page, and what the keys of the scope start with. */
@@ -51,7 +51,7 @@ export const toChange = (scope: Scope): Need => (scope === "page" ? NEED.write :
 
 /** The scope of a state request, on a page the caller has the access that `need` says the scope takes. */
 export const scopeOf =
-  <P extends Scoped, R>({ page }: Arrival<P, R>, need: (scope: Scope) => Need): FindTarget<P, Within> =>
+  <P extends Scoped, R, Who extends Principal = Principal>({ page }: Arrival<P, R, Who>, need: (scope: Scope) => Need): FindTarget<P, Within, Who> =>
   (params, deps) => {
     const place = page(need(params.scope))(params, deps);
     return (

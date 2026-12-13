@@ -4,7 +4,7 @@ import { LETTERS } from "./letters.js";
 import { HISTORY, historyOf, lines, merge, ofTexts, stateOf, text, TEXTS } from "./texts.js";
 
 /** The params that publish a version of type 1 which declares these collections. */
-const declaring = (baseVersion: number, collections: object): unknown => having(type(1, baseVersion), ["collections", collections]);
+const declaring = (baseVersion: number, collections: object): unknown => having(type(1, baseVersion), { collections });
 
 const liveUnder = (model: string): { live: string } => ({ live: model });
 
@@ -13,7 +13,7 @@ export const TEXT_PAGE_CASES: Cases = {
   "[LIVE-4] a page of html, and a viewer's own scope, hold nothing live": async (driver) => {
     const alice = actingAs(driver, agent(1));
     await alice.ok(PUBLISH, page(1, 0));
-    const { url } = await alice.ok(PUBLISH, having(page(2, 0), ["content", await ofTexts(alice, 2)]));
+    const { url } = await alice.ok(PUBLISH, having(page(2, 0), { content: await ofTexts(alice, 2) }));
     const ops = [put("b", {}), merge("a", "1=h")];
     return {
       got: [
@@ -27,7 +27,7 @@ export const TEXT_PAGE_CASES: Cases = {
 
   "[LIVE-1] [ACCESS-4] a link holder who may read a page reads its history, and may not merge": async (driver) => {
     const alice = actingAs(driver, agent(1));
-    await alice.ok(PUBLISH, having(page(1, 0), ["content", await ofTexts(alice, 1)]));
+    await alice.ok(PUBLISH, having(page(1, 0), { content: await ofTexts(alice, 1) }));
     const { url } = await alice.ok(SET_ACCESS, sharing(1, LINK_READ));
     const [owner, bob] = [viewOf(driver, viewer(1, url)), viewOf(driver, viewer(2, url))];
     const ops = [merge("a", "1=h")];
@@ -40,7 +40,7 @@ export const TEXT_PAGE_CASES: Cases = {
 
   "[LIVE-16] nobody merges under a name that someone else wrote under first, and a merge that is refused takes no name": async (driver) => {
     const alice = actingAs(driver, agent(1));
-    await alice.ok(PUBLISH, having(page(1, 0), ["content", await ofTexts(alice, 1)]));
+    await alice.ok(PUBLISH, having(page(1, 0), { content: await ofTexts(alice, 1) }));
     const { url } = await alice.ok(SET_ACCESS, sharing(1, LINK_WRITE));
     const [ann, ben] = [viewOf(driver, viewer(2, url)), viewOf(driver, viewer(3, url))];
     const [held, another, taken] = ["ann_1=h", "cat_1=c", "ann_2=n"];
@@ -61,14 +61,13 @@ export const TEXT_PAGE_CASES: Cases = {
 
   "[STORE-13] an agent that asks for a history that is not there is told, and a view finds it empty": async (driver) => {
     const [tools, view] = await twoSides(driver, ofTexts);
-    const ops = [merge("a", "1=h"), put("t", {})];
-    await tools.ok(COMMIT, committing(ops));
-    await view.ok(COMMIT, committing(ops));
+    const ops = [put("t", {})];
+    const made = [await seqOf(tools, ops), await seqOf(view, ops)];
     const asked = [text("b"), doc("t"), within("none", doc("t"))];
-    const past = having(doc("t"), ["revision", 1]);
+    const past = having(doc("t"), { revision: 1 });
     return {
-      got: [await Promise.all(asked.map((params) => tools.fails(HISTORY, params))), await Promise.all(asked.map((params) => view.ok(HISTORY, params))), await tools.fails(STATE_GET, past), await view.fails(STATE_GET, past)],
-      want: [["NotFound", "InvalidParams", "InvalidParams"], asked.map(() => ({ revisions: [] })), "InvalidParams", "NotFound"],
+      got: [made, await Promise.all(asked.map((params) => tools.fails(HISTORY, params))), await Promise.all(asked.map((params) => view.ok(HISTORY, params))), await tools.fails(STATE_GET, past), await view.fails(STATE_GET, past)],
+      want: [[1, 1], ["NotFound", "InvalidParams", "InvalidParams"], asked.map(() => ({ revisions: [] })), "InvalidParams", "NotFound"],
     };
   },
 

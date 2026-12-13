@@ -103,6 +103,14 @@ describe.each(STORAGES)("over %s", (_, storage) => {
   });
 });
 
+test("[LIVE-11] a revision that a live document never had is not found, and the message names it", async () => {
+  const target = await withTexts();
+  await call(target, committed(2, [merge("a=o")]));
+  const answer = await target.read({ input: reading({ revision: 9 }), principal: ALICE });
+
+  expect(failureOf(answer)).toMatchObject({ error: "NotFound", message: "The document does not exist at revision 9." });
+});
+
 test("[LIVE-10] a sweep of the commits of a live document leaves every revision of it", async () => {
   const target = await withTexts();
   await callEach(target, [committed(2, [merge("a=o")]), committed(3, [merge("b=h")])]);
@@ -145,7 +153,11 @@ test("[ERR-3] the message of an op or a read that is not for its collection name
     await target.read({ input: reading({ collection: "tasks" }), principal: ALICE }),
   ];
 
-  expect(refused.map((answer) => /tasks|texts/u.exec(String(failureOf(answer)?.message))?.[0])).toStrictEqual(["tasks", "texts", "tasks"]);
+  expect(refused.map((answer) => failureOf(answer)?.message)).toStrictEqual([
+    "ops[0].op: merge is for a live collection, and tasks is not one. Send a put with the whole data.",
+    "ops[0].op: texts is live, so a put cannot change it. Use the tool that edits it, such as doc_edit for a document.",
+    expect.stringContaining("tasks"),
+  ]);
 });
 
 test("[LIVE-3] [LIVE-9] the Store writes to a document in one session for as long as the page, through a delete", async () => {

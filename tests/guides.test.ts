@@ -67,7 +67,11 @@ test("[ERR-5] [TYPES-19] a refusal names the first topic that has its code in ba
   const guides = { a: "Not find_none, nor ```find_none```.", b: "On `find_none`, quote again.", c: "`find_none` `block_gone`" };
   const server = await withDocument(guides, START);
 
-  await expect(called(server, MISSING)).resolves.toMatchObject({ code: "find_none", topic: "b" });
+  await expect(called(server, MISSING)).resolves.toMatchObject({
+    code: "find_none",
+    topic: "b",
+    message: expect.stringMatching(/ is not there\. [^]*\ntypes_guide \{ "typeId": "doc", "topics": \["b"\] \} teaches this\.$/u) as unknown,
+  });
   await expect(called(server, docRead({ kind: "block", id: "none" }))).resolves.toMatchObject({ code: "block_gone", topic: "c" });
 });
 
@@ -102,5 +106,7 @@ test("[TYPES-18] the refusal of a topic names those there are", async () => {
     error: "NotFound",
     message: "The type doc has no topic edits. There are: comments, editing, styling, tables.",
   });
-  await expect(called(server, ["types_guide", { typeId: "bare", topics: ["edits"] }])).resolves.toMatchObject({ message: "The type bare has no topic edits. There are none." });
+  await expect(called(server, ["types_guide", { typeId: "bare", topics: ["edits", "more"] }])).resolves.toMatchObject({
+    message: "The type bare has no topic edits. There are none.\nThe type bare has no topic more. There are none.",
+  });
 });

@@ -35,6 +35,8 @@ export interface Actors {
    * if they have one. Anyone else is nobody.
    */
   viewerOf(seen: Seen): Promise<Viewer | null>;
+  /** How the other views of a page know one that is present: the HMAC of the page and of the `viewId` that only its host knows. */
+  keyOf(view: { pageId: string; viewId: string }): Promise<string>;
 }
 
 const named = ({ name }: { name?: string }): { name?: string } => (name === undefined ? {} : { name });
@@ -43,11 +45,13 @@ const named = ({ name }: { name?: string }): { name?: string } => (name === unde
 export const actorsUnder = (actorKey: string): Actors => {
   const key = bytesOf(actorKey);
   if (key.length < MIN_KEY_BYTES) throw new RangeError("actorKey must be at least 32 bytes.");
-  const idOf = async (subject: string, pageId = ""): Promise<string> => base64url(await hmac(key, bytesOf(`${pageId}/${subject}`)));
+  const signed = async (text: string): Promise<string> => base64url(await hmac(key, bytesOf(text)));
+  const idOf = (subject: string, pageId = ""): Promise<string> => signed(`${pageId}/${subject}`);
   return {
     actorOf: async ({ principal, pageId }) =>
       principal.kind === "viewer" ? { kind: "viewer", id: await idOf(principal.subject, pageId) } : { kind: principal.kind === "agent" ? "agent" : "anonymous" },
     viewerOf: async ({ principal, pageId }) =>
       principal.kind === "viewer" ? { id: await idOf(principal.subject, pageId), ...named(principal) } : null,
+    keyOf: ({ pageId, viewId }) => signed(`view/${pageId}/${viewId}`),
   };
 };

@@ -6,7 +6,7 @@ import * as Y from "yjs";
 import { followed } from "../caret.js";
 import { schema } from "../schema/schema.js";
 import { cellsFollowed } from "../tables/selected.js";
-import { caretKept, type Events } from "./caret-kept.js";
+import { advanced, anchorOf, type CaretAnchor, caretKept, type Events } from "./caret-kept.js";
 
 /**
  * The origin of what the editor writes into the text, and the key of what the binding knows: whether the text holds
@@ -126,13 +126,19 @@ const allBlocks = (text: Y.Text, doc: Node): [number, number, Node[]] => [0, doc
  * Makes an editor show what changed in the text without it: the blocks it touched, and of them only what differs. What
  * it cannot read stops it until the whole text can be read again.
  */
-const shownChange = (state: EditorState, [text, events]: [Y.Text, Events | "all"]): Transaction => {
-  const { doc } = state;
-  const isWhole = events === "all" || isForeign(state);
-  const touched = readOr(() => (isWhole ? allBlocks(text, doc) : touchedBlocks(text, [events, doc])));
+const shownAll = (state: EditorState, text: Y.Text): Transaction => {
+  const touched = readOr(() => allBlocks(text, state.doc));
   if (touched instanceof Unreadable) return state.tr.setMeta(BINDING, true);
+  return followed(cellsFollowed(replaced(state, touched), state), state).setMeta(BINDING, false);
+};
+
+const shownChange = (state: EditorState, [text, events, held]: [Y.Text, Events, CaretAnchor | null]): { tr: Transaction; held: CaretAnchor | null } => {
+  const isStopped = isForeign(state);
+  const anchor = advanced(isStopped ? held : anchorOf(state), events);
+  const touched = readOr(() => (isStopped ? allBlocks(text, state.doc) : touchedBlocks(text, [events, state.doc])));
+  if (touched instanceof Unreadable) return { tr: state.tr.setMeta(BINDING, true), held: anchor };
   const edit = replaced(state, touched);
-  return followed(cellsFollowed(isWhole ? edit : caretKept(edit, [state, events]), state), state).setMeta(BINDING, false);
+  return { tr: followed(cellsFollowed(caretKept(edit, [state, anchor, events]), state), state).setMeta(BINDING, false), held: null };
 };
 
 /** Whether a transaction is of the person, and not one that shows what changed without it. */
@@ -179,15 +185,19 @@ export const binding = (bound: Bound, foreign: boolean): Plugin<boolean> =>
       },
     },
     filterTransaction: (transaction, state) => !isOwn(transaction) || (!isForeign(state) && isWritable(bound, transaction)),
-    appendTransaction: (...[transactions, , state]) => (written(bound, transactions) ? shownChange(state, [bound.text, "all"]) : null),
+    appendTransaction: (...[transactions, , state]) => (written(bound, transactions) ? shownAll(state, bound.text) : null),
     view: (view) => {
+      let held: CaretAnchor | null = null;
       const observe = (events: Y.YEvent<Y.AbstractType<unknown>>[], transaction: Y.Transaction): void => {
-        if (transaction.origin !== BINDING) view.dispatch(shownChange(view.state, [bound.text, events]));
+        if (transaction.origin === BINDING) return;
+        const shown = shownChange(view.state, [bound.text, events, held]);
+        held = shown.held;
+        view.dispatch(shown.tr);
       };
       const { text } = bound;
       const [spans, again] = [spansOf(yjsOf(text)), againOf(yjsOf(text))];
       const observeMarks = (event: Y.YMapEvent<unknown>, transaction: Y.Transaction): void => {
-        if (transaction.origin !== BINDING && (event.target === spans || spans.size > 0)) view.dispatch(shownChange(view.state, [text, "all"]));
+        if (transaction.origin !== BINDING && (event.target === spans || spans.size > 0)) view.dispatch(shownAll(view.state, text));
       };
       text.observeDeep(observe);
       spans.observe(observeMarks);

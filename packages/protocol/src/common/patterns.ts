@@ -19,7 +19,7 @@ export const BODY_PATTERN: RegExp = /^[\s\S]{0,65536}$/u;
 export const QUOTE_PATTERN: RegExp = /\S/u;
 
 /** A `body` that says something. */
-export const WRITTEN_PATTERN: RegExp = /^(?=[\s\S]*\S)[\s\S]{1,65536}$/u;
+export const WRITTEN_PATTERN: RegExp = /^(?=\s*\S)[\s\S]{1,65536}$/u;
 
 /** A type and a subtype, with any parameters. */
 export const MIME_TYPE_PATTERN: RegExp = /^(?=[\s\S]{1,255}$)[^\s/;]+\/[^\s/;]+(?:;[^\r\n]*)?$/u;

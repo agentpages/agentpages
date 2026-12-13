@@ -60,7 +60,7 @@ test("[RENDER-9] the 1280 by 800 of a render that names no viewport is within th
   const target = world({ ports: { renderer: { ...renderer, limits: { ...renderer.limits, maxWidth: 1279 } } } });
   await call(target, PUBLISHED);
 
-  expect(failureOf(await rendering(target))).toMatchObject({ error: "LimitExceeded", message: expect.stringContaining("1280 by 800 is larger than the largest there is, 1279 by 900") as unknown });
+  expect(failureOf(await rendering(target))).toMatchObject({ error: "LimitExceeded", message: expect.stringContaining("viewport: 1280 by 800 is too large. A window is at most 1279 by 900.") as unknown });
   expect(jobs).toStrictEqual([]);
 });
 

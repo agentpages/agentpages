@@ -210,8 +210,8 @@ export const linkOf = async (driver: Driver, [n, access]: [number, string]): Pro
   return (await alice.ok(SET_ACCESS, sharing(n, access))).url;
 };
 
-/** `params` with one field given another value. */
-export const having = (params: object, [name, value]: [string, unknown]): unknown => ({ ...params, [name]: value });
+/** `params` with some fields given other values. */
+export const having = (params: object, changes: object): unknown => ({ ...params, ...changes });
 
 export interface OwnedPage {
   alice: Session;

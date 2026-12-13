@@ -36,13 +36,13 @@ import {
 } from "./kit.js";
 
 /** The params that publish a version of page 2, which is a page of a type, with this content. */
-const typedPage = (baseVersion: number, content: unknown): unknown => having(page(2, baseVersion), ["content", content]);
+const typedPage = (baseVersion: number, content: unknown): unknown => having(page(2, baseVersion), { content });
 
 const titlesOf = async (session: Session): Promise<string[]> => (await session.ok(LIST, {})).pages.map((info) => info.title);
 
 export const PAGES_CASES: Cases = {
   "[PAGES-1] pages_publish creates a page and returns its PageInfo": async (driver) => {
-    const info = await actingAs(driver, agent(1)).ok(PUBLISH, having(page(1, 0), ["description", text(2)]));
+    const info = await actingAs(driver, agent(1)).ok(PUBLISH, having(page(1, 0), { description: text(2) }));
     return {
       got: info,
       want: {
@@ -59,7 +59,7 @@ export const PAGES_CASES: Cases = {
 
   "[PAGES-2] pages_get returns the PageInfo and exactly the content that was published": async (driver) => {
     const alice = actingAs(driver, agent(1));
-    const info = await alice.ok(PUBLISH, having(page(1, 0), ["content", { ...html(1), ...guards(1) }]));
+    const info = await alice.ok(PUBLISH, having(page(1, 0), { content: { ...html(1), ...guards(1) } }));
     const want = {
       ...info,
       content: {
@@ -128,7 +128,7 @@ export const PAGES_CASES: Cases = {
 
   "[PAGES-8] a published version never changes": async (driver) => {
     const alice = actingAs(driver, agent(1));
-    await alice.ok(PUBLISH, having(page(1, 0), ["description", text(2)]));
+    await alice.ok(PUBLISH, having(page(1, 0), { description: text(2) }));
     const before = await alice.ok(GET, versionOf(1));
     await alice.ok(PUBLISH, { ...page(1, 1), title: text(3), content: html(4) });
     const { access, url, updatedAt } = await alice.ok(SET_ACCESS, sharing(1, LINK_READ));
@@ -143,7 +143,7 @@ export const PAGES_CASES: Cases = {
 
   "[PAGES-9] csp and permissions belong to a version": async (driver) => {
     const alice = actingAs(driver, agent(1));
-    await alice.ok(PUBLISH, having(page(1, 0), ["content", { ...html(1), ...guards(1) }]));
+    await alice.ok(PUBLISH, having(page(1, 0), { content: { ...html(1), ...guards(1) } }));
     await alice.ok(PUBLISH, page(1, 1));
     const current = await alice.ok(GET, reading(1));
     const first = await alice.ok(GET, versionOf(1));
@@ -209,10 +209,10 @@ export const PAGES_CASES: Cases = {
     const { maxHtmlBytes } = driver.capability.limits;
     const tooLarge = htmlOfBytes(maxHtmlBytes + 1);
     const outcomes = [
-      await alice.fails(PUBLISH, having(page(1, 0), ["content", tooLarge])),
+      await alice.fails(PUBLISH, having(page(1, 0), { content: tooLarge })),
       await alice.fails(GET, reading(1)),
-      (await alice.ok(PUBLISH, having(page(1, 0), ["content", htmlOfBytes(maxHtmlBytes)]))).version,
-      await alice.fails(PUBLISH, having(page(1, 1), ["content", tooLarge])),
+      (await alice.ok(PUBLISH, having(page(1, 0), { content: htmlOfBytes(maxHtmlBytes) }))).version,
+      await alice.fails(PUBLISH, having(page(1, 1), { content: tooLarge })),
     ];
     return {
       got: [outcomes, (await alice.ok(GET, reading(1))).content],
@@ -239,7 +239,7 @@ export const PAGES_CASES: Cases = {
     await alice.ok(PUBLISH, page(1, 0));
     await alice.ok(PUBLISH, typedPage(0, typed(1, 1)));
     const changed = await Promise.all([
-      alice.fails(PUBLISH, having(page(1, 1), ["content", typed(1, 1)])),
+      alice.fails(PUBLISH, having(page(1, 1), { content: typed(1, 1) })),
       alice.fails(PUBLISH, typedPage(1, html(2))),
       alice.fails(PUBLISH, typedPage(1, typed(2, 1))),
     ]);
@@ -255,7 +255,7 @@ export const PAGES_CASES: Cases = {
     const tooLarge = htmlOfBytes(driver.capability.limits.maxHtmlBytes + 1);
     return {
       got: await Promise.all([
-        alice.fails(PUBLISH, having(page(1, 1), ["content", typed(2, 1)])),
+        alice.fails(PUBLISH, having(page(1, 1), { content: typed(2, 1) })),
         alice.fails(PUBLISH, typedPage(1, tooLarge)),
         alice.fails(PUBLISH, typedPage(0, html(2))),
         alice.fails(PUBLISH, typedPage(0, typed(1, 1))),

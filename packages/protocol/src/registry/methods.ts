@@ -1,6 +1,7 @@
 import type { Feature } from "../extension/constants.js";
 import type { FilesMethods } from "../files/methods.js";
 import type { IdentityMethods } from "../identity/methods.js";
+import type { PresenceOthersParams, PresenceSetParams } from "../presence/types.js";
 import type { StateMethods } from "../state/methods.js";
 import type { Committed } from "../state/types.js";
 import type { ViewMethods } from "../view/methods.js";
@@ -12,6 +13,8 @@ export type MethodName = keyof Methods;
 
 export interface Notifications {
   "agentpages/state/committed": { params: Committed };
+  "agentpages/presence/set": { params: PresenceSetParams };
+  "agentpages/presence/others": { params: PresenceOthersParams };
 }
 
 export type NotificationName = keyof Notifications;
@@ -45,4 +48,6 @@ export const METHODS: { readonly [M in MethodName]: MethodInfo<M> } = {
 
 export const NOTIFICATIONS: { readonly [N in NotificationName]: MethodRoute } = {
   "agentpages/state/committed": { feature: "state", to: "view" },
+  "agentpages/presence/set": { feature: "presence", to: "host" },
+  "agentpages/presence/others": { feature: "presence", to: "view" },
 };

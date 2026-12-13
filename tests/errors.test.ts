@@ -121,6 +121,7 @@ test("[ERR-3] the message names every problem at once, up to 20", () => {
   expect(lines).toHaveLength(22);
   expect(lines.slice(0, 2)).toStrictEqual(["Nothing was done. Put these 25 right and call again:", 'ops[0].id: must be 1 to 128 letters, digits, _ or -, not the text "a b".']);
   expect(lines.slice(-1)).toStrictEqual(["and 5 more"]);
+  expect(rejected(TOOL_COMMIT, { scope: "page", opId: OP_ID, pageId: OP_ID, ops: ops.slice(5) }).message.split("\n- ")).toHaveLength(21);
   expect(two.message.split("\n- ").map((line) => line.split(":")[0])).toStrictEqual(["Nothing was done. Put these 2 right and call again", "pageId", "ops[0].id"]);
   expect(two.opIndex).toBe(0);
 });

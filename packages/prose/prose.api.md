@@ -166,6 +166,9 @@ export type Kind = DocKind | "footnote";
 export const KINDS: readonly Kind[];
 
 // @public
+export const lettersIn: (text: string) => string[];
+
+// @public
 export interface Lines {
     // (undocumented)
     at: number;

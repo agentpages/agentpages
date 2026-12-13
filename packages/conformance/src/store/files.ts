@@ -147,15 +147,15 @@ const ON_BOTH: FilingCases = {
   },
 
   "[FILES-11] the name of a file is not interpreted": async (filing) => {
-    const { file: stored } = await filing.ok(PUT, having(putting("a"), ["name", "../ré sumé\n"]));
+    const { file: stored } = await filing.ok(PUT, having(putting("a"), { name: "../ré sumé\n" }));
     return { got: [stored.name, await filesOf(filing)], want: ["../ré sumé\n", [stored]] };
   },
 
   "[COMMON-8] a blob that is not canonical base64 is InvalidParams": async (filing) => {
     const params = putting("a");
     const blobs = ["AB==", "AAB=", "A", "AAA", "AA=A", "QQ", "QUJD\n", "QUJ-", "====", 7];
-    const refused = await Promise.all(blobs.map((blob) => filing.fails(PUT, having(params, ["blob", blob]))));
-    const canonical = await filing.ok(PUT, having(params, ["blob", "AQI="]));
+    const refused = await Promise.all(blobs.map((blob) => filing.fails(PUT, having(params, { blob }))));
+    const canonical = await filing.ok(PUT, having(params, { blob: "AQI=" }));
     return { got: [refused, canonical.file.size, await filesOf(filing)], want: [times(10, "InvalidParams"), 2, [canonical.file]] };
   },
 
@@ -178,11 +178,11 @@ const ON_BOTH: FilingCases = {
     const tooLarge = putting("b", ofLength(limitsOf(driver).maxFileBytes + 1));
     return {
       got: [
-        [await filing.fails(PUT, tooLarge), await filing.fails(PUT, tooLarge), await filing.fails(PUT, having(used, ["blob", tooLarge.blob]))],
+        [await filing.fails(PUT, tooLarge), await filing.fails(PUT, tooLarge), await filing.fails(PUT, having(used, { blob: tooLarge.blob }))],
         [
-          await filing.fails(PUT, having(used, ["name", text(2)])),
-          await filing.fails(FILE_DELETE, having(removed, ["id", used.id])),
-          await filing.fails(FILE_DELETE, having(removed, ["opId", used.opId])),
+          await filing.fails(PUT, having(used, { name: text(2) })),
+          await filing.fails(FILE_DELETE, having(removed, { id: used.id })),
+          await filing.fails(FILE_DELETE, having(removed, { opId: used.opId })),
         ],
         await filing.ok(PUT, used),
         await filesOf(filing),
@@ -244,9 +244,10 @@ export const FILES_CASES: Cases = {
   "[FILES-9] a delete of a missing file succeeds for a view, and is not found for an agent": async (driver) => {
     const [tools, view] = await sides(driver);
     await Promise.all([tools.ok(PUT, putting("a")), view.ok(PUT, putting("a"))]);
+    const held = [await idsOf(tools), await idsOf(view)];
     const deleted = [await tools.ok(FILE_DELETE, removing("a")), await view.ok(FILE_DELETE, removing("a"))];
     const again = [await tools.fails(FILE_DELETE, removing("a")), await view.ok(FILE_DELETE, removing("a"))];
-    return { got: [deleted, again, await tools.fails(FILE_DELETE, removing("never"))], want: [[{}, {}], ["NotFound", {}], "NotFound"] };
+    return { got: [held, deleted, again, await tools.fails(FILE_DELETE, removing("never"))], want: [[["a"], ["a"]], [{}, {}], ["NotFound", {}], "NotFound"] };
   },
 
   "[PAGES-14] a deleted page's files are gone": async (driver) => {

@@ -101,8 +101,8 @@ const styles = {
   link: v.exactOptional(described(told(v.union([v.string(), v.literal(false)]), "an address, # and the id of a heading, or false"), "An address, or `#` and the id of a heading.")),
 };
 
-const op = <Name extends DocOp["op"], Fields extends v.ObjectEntries>(name: Name, fields: Fields): v.StrictObjectSchema<{ op: v.LiteralSchema<Name, undefined> } & Fields, v.ErrorMessage<v.StrictObjectIssue>> =>
-  closed({ op: v.literal(name), ...fields }, ` in the op ${name}`);
+const op = <Name extends DocOp["op"], Fields extends v.ObjectEntries>(name: Name, fields: Fields): v.StrictObjectSchema<{ op: v.LiteralSchema<Name, undefined> } & Fields, undefined> =>
+  closed({ op: v.literal(name), ...fields });
 
 /** Of the forms that share a field, the last takes the most of it, as `listedOps` asks. */
 const FormsSchema = v.variant("op", [

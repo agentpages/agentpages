@@ -11,7 +11,7 @@ const tracked = { type: "object", required: ["done"] };
 
 /** Publishes the first version of type `n`, whose only collection is `tasks`, and returns the content of a page of it. */
 const ofTasks = async (alice: Session, n: number): Promise<PageContent> => {
-  await alice.ok(TYPE_PUBLISH, having(type(n, 0), ["collections", { tasks: collection(titled) }]));
+  await alice.ok(TYPE_PUBLISH, having(type(n, 0), { collections: { tasks: collection(titled) } }));
   return typed(n, 1);
 };
 
@@ -27,8 +27,8 @@ const ON_BOTH: ActingCases = {
     const fine = put("a", {});
     const refused = [
       await acting.answers(COMMIT, committing([fine, within(undeclared, fine)])),
-      await acting.answers(COMMIT, committing([having(fine, ["data", { title: 7 }])])),
-      await acting.answers(COMMIT, committing([having(fine, ["data", { title: text(1), more: 1 }])])),
+      await acting.answers(COMMIT, committing([having(fine, { data: { title: 7 } })])),
+      await acting.answers(COMMIT, committing([having(fine, { data: { title: text(1), more: 1 } })])),
     ];
     const allowed = [await revisionsOf(acting, [fine]), await revisionsOf(acting, [remove("a")])];
     return {
@@ -98,7 +98,7 @@ const EACH: Cases = {
 
   "[TYPES-9] the viewer scope of a typed page holds whatever its viewer puts there": async (driver) => {
     const alice = actingAs(driver, agent(1));
-    await alice.ok(PUBLISH, having(page(1, 0), ["content", await ofTasks(alice, 1)]));
+    await alice.ok(PUBLISH, having(page(1, 0), { content: await ofTasks(alice, 1) }));
     const bob = viewOf(driver, viewer(2, (await alice.ok(SET_ACCESS, sharing(1, LINK_READ))).url));
     const [owner, ops] = [toolsOf(driver, { by: 1, on: 1 }), [put("a", { title: 7 })]];
     const own = await bob.ok(COMMIT, mine(committing(ops)));

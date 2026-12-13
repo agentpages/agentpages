@@ -30,9 +30,9 @@ const WITHOUT_EFFECT: Cases = {
 
   "[STATE-13] a commit of a view whose ops change nothing still succeeds and takes a seq": async (driver) => {
     const [, view] = await twoSides(driver);
-    const before = (await view.ok(COMMITS, after(0))).seq;
+    const before = await seqOf(view, puts(1));
     const empty = await view.ok(COMMIT, committing([]));
-    const again = await view.ok(COMMIT, committing([remove("a")]));
+    const again = await view.ok(COMMIT, committing([]));
     return {
       got: [empty.commit.seq - before, empty.commit.changes, again.commit.seq - before, await view.ok(COMMITS, after(before))],
       want: [1, [], 2, { commits: [empty.commit, again.commit], seq: before + 2 }],
@@ -41,7 +41,7 @@ const WITHOUT_EFFECT: Cases = {
 
   "[STORE-10] a commit of an agent without an op is malformed, and takes no seq": async (driver) => {
     const [tools] = await twoSides(driver);
-    return { got: [await tools.fails(COMMIT, committing([])), await tools.ok(COMMITS, after(0))], want: ["InvalidParams", { commits: [], seq: 0 }] };
+    return { got: [await tools.fails(COMMIT, committing(puts(0))), await tools.ok(COMMITS, after(0))], want: ["InvalidParams", { commits: [], seq: 0 }] };
   },
 };
 
@@ -156,7 +156,7 @@ const ON_BOTH: Cases = onBoth({
   "[REL-3] the opId of a commit used again with other params is malformed": async (acting) => {
     const [params, swapped, none] = [committing([put("a", { x: 1, y: [1, 2] })]), committing([put("a", { x: 1, y: [2, 1] })]), touching()];
     const first = await acting.ok(COMMIT, params);
-    const others = await Promise.all([swapped, none].map((other) => acting.fails(COMMIT, having(other, ["opId", params.opId]))));
+    const others = await Promise.all([swapped, none].map((other) => acting.fails(COMMIT, having(other, { opId: params.opId }))));
     const reordered = await acting.ok(COMMIT, { ...params, ops: [put("a", { y: [1, 2], x: 1 })] });
     const second = await acting.ok(COMMIT, swapped);
     return {
@@ -172,8 +172,8 @@ const ON_BOTH: Cases = onBoth({
     return {
       got: [
         await acting.ok(COMMIT, params),
-        await acting.answers(COMMIT, having(params, ["ops", [tooLarge]])),
-        await acting.answers(COMMIT, having(params, ["ops", puts(1)])),
+        await acting.answers(COMMIT, having(params, { ops: [tooLarge] })),
+        await acting.answers(COMMIT, having(params, { ops: puts(1) })),
         await acting.ok(COMMITS, after(0)),
       ],
       want: [first, ["LimitExceeded", 0], ["InvalidParams", undefined], { commits: [first.commit], seq: 1 }],
