@@ -1,3 +1,4 @@
+import { writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import type * as slidesApi from "@agentpages/slides";
 import { expect, type FrameLocator, type Page } from "@playwright/test";
@@ -27,7 +28,7 @@ const measured = (view: FrameLocator) => view.locator(".box section").evaluate(a
   });
 });
 
-const exported = async (page: Page, html: string): Promise<JSZip> => {
+const exported = async (page: Page, html: string): Promise<Uint8Array> => {
   const { bundles } = await build({
     config: false, entry: fileURLToPath(import.meta.resolve("@agentpages/slides")), outputOptions: { name: "slides" }, deps: { alwaysBundle: /./u }, format: "iife", platform: "browser", write: false, clean: false, dts: false,
   });
@@ -48,7 +49,7 @@ const exported = async (page: Page, html: string): Promise<JSZip> => {
     });
     return Array.from(result.bytes);
   }, { sources: slides, entries: Array.from(contents), theme: added });
-  return JSZip.loadAsync(new Uint8Array(bytes));
+  return new Uint8Array(bytes);
 };
 
 const boxes = (page: Page, source: string) => page.evaluate((xml) => {
@@ -73,7 +74,9 @@ test("[SLIDE-44] the PowerPoint boxes of the board report agree with the viewer 
     await page.keyboard.press("ArrowRight");
     return { number, elements };
   });
-  const deck = await exported(page, html);
+  const bytes = await exported(page, html);
+  await writeFile(test.info().outputPath("board-report.pptx"), bytes);
+  const deck = await JSZip.loadAsync(bytes);
   expect(deck.file(/^ppt\/slides\/slide\d+\.xml$/u)).toHaveLength(4);
   expect(deck.file(/^ppt\/media\/.*\.png$/u).length).toBeGreaterThan(0);
   await inTurn(shown, async ({ number, elements }) => {
