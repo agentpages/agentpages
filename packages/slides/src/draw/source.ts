@@ -1,8 +1,8 @@
 import type { SlideElement, Theme } from "@agentpages/deck";
+import type { Pictures } from "@agentpages/parts";
 import type { Contents } from "../words/words.js";
 import type { BoxOf } from "./line.js";
 import type { SlideSpot } from "./path.js";
-import type { Pictures } from "./pictures.js";
 
 /** Where things are on a slide once it is laid out, in px of the slide. */
 export interface SlideLayout {

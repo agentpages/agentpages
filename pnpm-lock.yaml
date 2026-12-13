@@ -29,6 +29,9 @@ importers:
       '@agentpages/mcp':
         specifier: workspace:*
         version: link:packages/mcp
+      '@agentpages/parts':
+        specifier: workspace:*
+        version: link:packages/parts
       '@agentpages/prose':
         specifier: workspace:*
         version: link:packages/prose
@@ -309,6 +312,15 @@ importers:
         specifier: ^2.4.0
         version: 2.4.0
 
+  packages/parts:
+    dependencies:
+      '@agentpages/client':
+        specifier: workspace:^
+        version: link:../client
+      '@agentpages/protocol':
+        specifier: workspace:^
+        version: link:../protocol
+
   packages/prose:
     dependencies:
       '@agentpages/protocol':
@@ -411,6 +423,9 @@ importers:
       '@agentpages/deck':
         specifier: workspace:^
         version: link:../deck
+      '@agentpages/parts':
+        specifier: workspace:^
+        version: link:../parts
       '@agentpages/prose':
         specifier: workspace:^
         version: link:../prose

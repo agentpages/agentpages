@@ -1,5 +1,5 @@
 import type { ElementAttributes, LineEnd } from "@agentpages/deck";
-import { makeSvg } from "../dom/make.js";
+import { makeSvg } from "@agentpages/parts";
 import { type SlideArea, facing, type LinePoint, middleOf, pathOf, pointAt, type LineRoute, type BoxSide, type SlideSpot } from "./path.js";
 import type { Stroke } from "./stroke.js";
 

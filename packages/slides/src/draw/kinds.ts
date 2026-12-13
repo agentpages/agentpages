@@ -1,5 +1,5 @@
 import { type ElementKind, lookOfElement, type SlideElement, type SlideWords, type Style, TAG_OF_KIND, type Theme, themedKindOf } from "@agentpages/deck";
-import { make, makeNamed, makeSvg } from "../dom/make.js";
+import { make, makeNamed, makeSvg } from "@agentpages/parts";
 import { itemsOf, rowsOf } from "./blocks.js";
 import { drawChart } from "./chart/chart.js";
 import { drawingOf } from "./drawing.js";

@@ -1,5 +1,5 @@
 import type { ElementAttributes, Style } from "@agentpages/deck";
-import { make, makeSvg } from "../dom/make.js";
+import { make, makeSvg } from "@agentpages/parts";
 import { dress } from "./style.js";
 import { strokeOf } from "./stroke.js";
 

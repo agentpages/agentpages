@@ -1,5 +1,5 @@
 import type { SlideWords } from "@agentpages/deck";
-import { make } from "../dom/make.js";
+import { make } from "@agentpages/parts";
 import { dress } from "./style.js";
 
 /** The tags of the marks of words, the inner one first. */

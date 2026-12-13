@@ -1,10 +1,8 @@
 import type { Files, State } from "@agentpages/client";
+import { createPictures, make, Status } from "@agentpages/parts";
 import type { Timers } from "@agentpages/protocol";
-import { make } from "../dom/make.js";
-import { createPictures } from "../draw/pictures.js";
 import { followDeck } from "../live/feed.js";
 import { Screen } from "./screen.js";
-import { Status } from "./status.js";
 
 export interface DeckViewPorts {
   state: State;

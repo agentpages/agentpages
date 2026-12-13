@@ -1,6 +1,6 @@
 import { defineConfig, type OxlintOverride } from "oxlint";
 
-const packages = ["protocol", "storage", "client", "host", "react", "server", "sqlite", "mcp", "conformance", "shell", "doc", "prose", "things", "board", "deck", "slides", "renderer", "agentpages"];
+const packages = ["protocol", "storage", "client", "host", "react", "server", "sqlite", "mcp", "conformance", "shell", "doc", "prose", "things", "board", "deck", "parts", "slides", "renderer", "agentpages"];
 const uiFrameworks = ["react", "react-dom", "vue", "svelte"];
 
 const relativeIntoAnotherPackage = (from: string) => ({
@@ -68,7 +68,8 @@ export default defineConfig({
     boundary("board", [onlyThesePackages(["protocol", "things"]), noUiFramework]),
     boundary("deck", [onlyThesePackages(["protocol", "prose", "things"]), noUiFramework]),
     boundary("doc", [onlyThesePackages(["protocol", "client", "prose"])]),
-    boundary("slides", [onlyThesePackages(["protocol", "client", "prose", "deck"]), noUiFramework]),
+    boundary("parts", [onlyThesePackages(["protocol", "client"]), noUiFramework]),
+    boundary("slides", [onlyThesePackages(["protocol", "client", "prose", "deck", "parts"]), noUiFramework]),
     boundary("renderer", [onlyThesePackages(["protocol", "server", "renderer"]), noUiFramework]),
     boundary("agentpages", [onlyThesePackages(["protocol", "storage", "server", "sqlite", "mcp", "doc", "prose", "deck", "slides", "shell", "renderer"])]),
     testsUsePublicApi,

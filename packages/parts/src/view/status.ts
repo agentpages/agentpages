@@ -1,10 +1,10 @@
 import type { Timers } from "@agentpages/protocol";
 import { make } from "../dom/make.js";
 
-/** How long a person waits for a deck before they are told of it. */
+/** How long a person waits for a page before they are told of it. */
 const PATIENCE_MS = 2000;
 
-/** Says how the deck is, when there is something to say. */
+/** Says how the page is, when there is something to say. */
 export class Status {
   readonly element: HTMLElement = make("p", { attributes: { role: "status", class: "status" } });
   #isLoaded = false;
@@ -18,7 +18,7 @@ export class Status {
     });
   }
 
-  /** Called when a deck is there to be seen. */
+  /** Called when the page is there to be seen. */
   loaded(): void {
     this.#isLoaded = true;
     this.#say();

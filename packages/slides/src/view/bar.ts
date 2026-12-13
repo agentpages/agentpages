@@ -1,4 +1,4 @@
-import { make, makeSvg } from "../dom/make.js";
+import { make, makeSvg } from "@agentpages/parts";
 import type { PlacedSlide } from "../place/order.js";
 import type { Where } from "../place/moves.js";
 import type { Act } from "./keys.js";

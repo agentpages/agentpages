@@ -1,5 +1,5 @@
 import { type Slide, themeCss } from "@agentpages/deck";
-import { make } from "../dom/make.js";
+import { make } from "@agentpages/parts";
 import { BASE_CSS } from "./base-css.js";
 import { classesOf } from "./blocks.js";
 import { drawElements } from "./elements.js";
