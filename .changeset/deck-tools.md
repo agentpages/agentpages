@@ -18,3 +18,5 @@ An edit that leaves something with a colour or a font that the theme does not ha
 The theme of a deck holds `layouts`. `insert` takes `{ slides }`, slides made from layouts with the words for each, and `{ section }`. An op can name a section, and the `attrs` of a slide take `notes`. A deck without layouts offers eight starters.
 
 `deck_edit` takes quoted words (`find`), cells (`row`, `col`), `text` and the op `format`, in the terms of `doc_edit`. Rows and columns of a table are inserted as `<tr>` and deleted by number.
+
+`DECK_GUIDES` teaches an agent to make a deck that works in a room.

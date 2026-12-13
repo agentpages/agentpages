@@ -1,4 +1,5 @@
 export { ELEMENT_KINDS, type ElementKind, elementFault, holdsElements, type Slide, type SlideAttributes, type SlideElement, slideFault } from "./elements/elements.js";
+export { DECK_GUIDES } from "./guides/index.js";
 export type { ElementContent, ListItem, SlideWords, TableCell } from "./html/content.js";
 export { isDrawingAttribute, isDrawingTag } from "./html/drawing.js";
 export type { HtmlFault, HtmlFaultCode, Place } from "./html/faults/faults.js";

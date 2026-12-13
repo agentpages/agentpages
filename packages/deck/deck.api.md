@@ -31,6 +31,9 @@ export const createSlideDocument: (input: {
 }) => LiveThings;
 
 // @public
+export const DECK_GUIDES: Record<string, string>;
+
+// @public
 export interface DeckAttributes {
     cover?: string;
     size?: "16:9" | "4:3";

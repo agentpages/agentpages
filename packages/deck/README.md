@@ -9,6 +9,7 @@ The model of slides of [agentpages](../../README.md): what a slide and a theme h
 | [theme](src/theme) | Colours, fonts and shared looks |
 | [html](src/html) | A slide as an agent writes it: HTML and CSS in, the model out, and back |
 | [tools](src/tools) | What `deck_edit` and `deck_read` do to a whole deck: each op, each view, and the text an agent reads |
+| [guides](src/guides) | What an agent reads before it makes a deck, by topic |
 | [slide](src/slide), [deck](src/deck) | The two kinds of documents, each a layout and how it reads |
 
 `createSlideDocument({ maxElements })` and `createDeckDocument({ maxSlides, maxStyles })` each return a `model` for a Store, and `edit(yjs, { ops, random })` for whoever has a copy of the document. `readSlide(yjs)` and `readDeck(yjs)` say what is in one. An edit is one Yjs transaction, so a Yjs undo takes it back whole.
