@@ -10,7 +10,7 @@ export interface TypeInfo {
   title: string;
   description: string;
   instructions: string;
-  collections: Record<string, { schema: JsonSchema; tree?: true }>;
+  collections: Record<string, { schema: JsonSchema } | { live: string }>;
   exports: Record<string, { title: string; mimeType: string; extension: string }>;
   updatedAt: string;
 }

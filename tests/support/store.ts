@@ -1,4 +1,4 @@
-import { type Driver, type FaultPlan, type FaultPoint, faulty, type Viewing } from "@agentpages/conformance";
+import { type Driver, type FaultPlan, type FaultPoint, faulty, LETTERS, lettersModel, type Viewing } from "@agentpages/conformance";
 import { type Answer, type Failure, type LogRecord, type Schema, TOOL_SCHEMAS, validate } from "@agentpages/protocol";
 import {
   ajvSchemaCompiler,
@@ -33,7 +33,7 @@ export const ADVERTISED: StoreConfig["capability"] = {
     maxThreadEntries: 3,
     maxRequestBytes: 16_777_216,
   },
-  state: { maxDocumentBytes: 1024, maxOpsPerCommit: 10, maxTreeDepth: 4, liveChanges: true },
+  state: { maxDocumentBytes: 1024, maxUpdateBytes: 256, maxLiveBytes: 4096, maxOpsPerCommit: 10, liveChanges: true, models: [LETTERS] },
   identity: {},
   files: { maxFileBytes: 1024 },
 };
@@ -59,12 +59,11 @@ export const START: number = Date.UTC(2026, 0, 1);
 export interface World {
   /** The Store as a conformance suite drives it. */
   driver: Driver;
-  /** A tool call of any agent. */
   call: Store["call"];
-  /** A host operation for any viewer. */
   host: Store["host"];
-  /** A method of a view, for any viewer. */
   view: Store["view"];
+  edit: Store["edit"];
+  read: Store["read"];
   sweep: Store["sweep"];
   release: Store["release"];
   /** The timers of the Store, which `driver.advance` moves on too. */
@@ -129,6 +128,7 @@ const portsOf = (state: State, { storage, logs, wakes, timers }: Pick<World, "st
     timers,
     limiter: unlimited,
     compiler: ajvSchemaCompiler,
+    models: new Map([[LETTERS, lettersModel]]),
   };
 };
 
@@ -145,7 +145,7 @@ const driverOf = (running: { store: Store }, advance: (ms: number) => void): Dri
 });
 
 export const world = ({ ports = {}, config = {} }: WorldOptions = {}): World => {
-  const kept = { storage: createMemoryStorage(), logs: [], wakes: [], timers: manualTimers() };
+  const kept = { storage: ports.storage ?? createMemoryStorage(), logs: [], wakes: [], timers: manualTimers() };
   const state: State = { now: START, plan: calm };
   const all = { ...portsOf(state, kept), ...ports };
   const start = (): Store => createStore(all, { capability: ADVERTISED, holds: { perPage: 2, total: 3 }, baseUrl: BASE_URL, actorKey: ACTOR_KEY, ...config });
@@ -156,6 +156,8 @@ export const world = ({ ports = {}, config = {} }: WorldOptions = {}): World => 
     call: (request) => running.store.call(request),
     host: (request) => running.store.host(request),
     view: (request) => running.store.view(request),
+    edit: (request) => running.store.edit(request),
+    read: (request) => running.store.read(request),
     sweep: (limit) => running.store.sweep(limit),
     release: () => {
       running.store.release();

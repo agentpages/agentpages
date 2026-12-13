@@ -11,7 +11,6 @@ import { Failure } from '@agentpages/protocol';
 import { FileInfo } from '@agentpages/protocol';
 import { FilesListResult } from '@agentpages/protocol';
 import { HostCapability } from '@agentpages/protocol';
-import { indexBetween } from '@agentpages/protocol';
 import { JsonObject } from '@agentpages/protocol';
 import { Op } from '@agentpages/protocol';
 import { Paging } from '@agentpages/protocol';
@@ -19,6 +18,8 @@ import { Port } from '@agentpages/protocol';
 import { Present } from '@agentpages/protocol';
 import { Scope } from '@agentpages/protocol';
 import { StateGetParams } from '@agentpages/protocol';
+import { StateHistoryResult } from '@agentpages/protocol';
+import { StateLimits } from '@agentpages/protocol';
 import { StateListParams } from '@agentpages/protocol';
 import { StateListResult } from '@agentpages/protocol';
 import { Timers } from '@agentpages/protocol';
@@ -122,7 +123,20 @@ export interface Identity {
     get(): Promise<CallResult<Viewer | null>>;
 }
 
-export { indexBetween }
+// @public
+export interface LiveFollower {
+    current(current: boolean): void;
+    merge(update: Uint8Array): void;
+    reset(state: Uint8Array | null): void;
+}
+
+// @public
+export interface LiveHandle {
+    at(revision: number): Promise<CallResult<Uint8Array | null>>;
+    follow(to: LiveFollower): Cancel;
+    history(paging: Paging): Promise<CallResult<StateHistoryResult>>;
+    merge(update: Uint8Array): Promise<CallResult<Commit>>;
+}
 
 // @public
 export interface Presence<T extends JsonObject> {
@@ -142,9 +156,14 @@ export interface State {
     follow(following: Following, to: Follower): Cancel;
     // (undocumented)
     get(params: StateGetParams): Promise<CallResult<Document_2 | null>>;
+    readonly limits: StateLimits;
     // (undocumented)
     list(params: StateListParams): Promise<CallResult<StateListResult>>;
-    watchUnsent(listen: (unsent: number) => void): Cancel;
+    live(document: {
+        collection: string;
+        id: string;
+    }): LiveHandle;
+    watchUnsent(listen: (unsent: number, answered: boolean) => void): Cancel;
 }
 
 // (No @packageDocumentation comment for this package)

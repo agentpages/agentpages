@@ -16,6 +16,9 @@ export interface PageInfo {
   updatedAt: string;
 }
 
+/** The content `pages_publish` takes. Without a `typeVersion` it is of the newest version of its type. */
+export type NewContent = Extract<PageContent, { kind: "html" }> | { kind: "type"; typeId: string; typeVersion?: number };
+
 export type PageContent =
   | { kind: "html"; html: string; csp?: McpUiCsp; permissions?: McpUiPermissions }
   | { kind: "type"; typeId: string; typeVersion: number };

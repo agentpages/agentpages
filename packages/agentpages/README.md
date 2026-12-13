@@ -70,10 +70,14 @@ const { assets, types } = readAssets(new URL(".", import.meta.resolve("agentpage
 | `GET /render/{pass}` | The document that frames a page for its picture | The browser of a render |
 | `GET /assets/…` | The code of the shell | A browser |
 | `POST /open`, `/host`, `/view` | What the shell asks of the Store, as an `Answer` | A browser on the main origin, or the one of a render |
-| `GET {pageId}.{host}/frame#{ticket}` | A document that waits until the browser knows the size of the frame, then goes to the view | The iframe of the shell |
+| `GET {pageId}.{host}/frame#{ticket}` | A document that waits for a message of the shell and until the browser knows the size of the frame, then goes to the view | The iframe of the shell |
 | `GET {pageId}.{host}/frame/{ticket}` | The view of a page, and nothing else | That document |
 
 Any other host is refused with 403, in words that name the origin.
+
+## Limits
+
+[capability.ts](src/app/capability.ts) sets them. A document's state may grow to 32 MiB: one of 5,000 blocks starts near 1.8 MB and grows about 30 bytes an edit, so a year of a thousand edits a day stays under half of it. An update may be 256 KiB, a long paste. A merge or an edit beyond a limit is refused with `LimitExceeded` and changes nothing: an agent is told so, and the editor of a person stops saving and keeps their text on the screen, read only, until the page is opened again.
 
 ## Security
 

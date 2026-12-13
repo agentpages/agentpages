@@ -112,7 +112,7 @@ export const connect = async (ports: ClientPorts): Promise<Client> => {
   peer.notify({ method: UI_INITIALIZED });
   return {
     capability,
-    ...(capability.state === undefined ? {} : { state: live.state }),
+    ...(capability.state === undefined ? {} : { state: { ...live.state, limits: capability.state } }),
     ...(capability.identity === undefined ? {} : { identity: createIdentity(requests) }),
     ...(capability.files === undefined ? {} : { files: createFiles({ requests, opId: ports.opId }) }),
     ...attended,

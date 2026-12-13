@@ -67,6 +67,9 @@ export interface Mounted {
 export type Places = <T>(run: (hasPlace: boolean) => Promise<T>) => Promise<T>;
 
 // @public
+export const postTo: (frame: Frame) => (message: unknown) => void;
+
+// @public
 export const serve: (serving: Serving, ports: HostPorts) => Mounted;
 
 // @public (undocumented)

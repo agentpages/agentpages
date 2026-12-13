@@ -10,8 +10,8 @@ export interface Shape {
   fields: Field[];
   item?: Shape;
   options?: Shape[];
-  /** Whether the object also carries fields the spec does not name, as a tree node does. */
-  open?: boolean;
+  /** Whether the object is refused for fields the spec does not name, where others ignore them. */
+  closed?: boolean;
 }
 
 export interface Field {
@@ -94,21 +94,14 @@ const known = (fields: Field[]): fc.Arbitrary<JsonObject> =>
     noNullPrototype: true,
   });
 
-const extras: fc.Arbitrary<JsonObject> = fc.dictionary(validKey(anyKey), fc.jsonValue(), {
-  maxKeys: 2,
-  noNullPrototype: true,
-});
+const hasOnly = (value: JsonObject, fields: Field[]): boolean => Object.keys(value).every((name) => fields.some((field) => field.name === name));
 
-const merged = ([extra, named]: [JsonObject, JsonObject]): JsonObject => ({ ...extra, ...named });
-
-const withExtras = (fields: Field[]): fc.Arbitrary<JsonObject> => fc.tuple(extras, known(fields)).map(merged);
-
-export const object = (fields: Field[], open = false): Shape => ({
+export const object = (fields: Field[], closed = false): Shape => ({
   kind: "object",
-  accepts: (value) => isObject(value) && fields.every((field) => hasField(value, field)),
-  valid: open ? withExtras(fields) : known(fields),
+  accepts: (value) => isObject(value) && fields.every((field) => hasField(value, field)) && (!closed || hasOnly(value, fields)),
+  valid: known(fields),
   fields,
-  open,
+  closed,
 });
 
 export const union = (options: Shape[]): Shape => ({

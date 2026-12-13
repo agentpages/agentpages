@@ -1,6 +1,7 @@
 import { type Capability, EXTENSION_ID } from "@agentpages/protocol";
 import type { Agent, Store, ToolCall } from "@agentpages/server";
 import { McpServer } from "@modelcontextprotocol/server";
+import { instructionsOf } from "./instructions.js";
 import { readResource, RESOURCE_TEMPLATES } from "./resources/read.js";
 import { asked } from "./store/ask.js";
 import { toolResult } from "./tools/call.js";
@@ -25,7 +26,7 @@ export const createAgentServer =
     const advertised: Json<Capability> = store.capability;
     const mcp = new McpServer(
       { name: SERVER_NAME, version: store.capability.version },
-      { capabilities: { tools: { listChanged: false }, resources: { listChanged: false }, extensions: { [EXTENSION_ID]: advertised } } },
+      { capabilities: { tools: { listChanged: false }, resources: { listChanged: false }, extensions: { [EXTENSION_ID]: advertised } }, instructions: instructionsOf(store.tools) },
     );
     const { server } = mcp;
     server.setRequestHandler("tools/list", () => listTools(store));

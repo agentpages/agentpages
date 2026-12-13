@@ -1,10 +1,9 @@
-import { browserTimers } from "@agentpages/protocol";
-import { ajvSchemaCompiler, createStore } from "@agentpages/server";
+import { createStore } from "@agentpages/server";
 import { derived, strong } from "../auth/secrets.js";
 import { exactOrigin } from "../frame/origin.js";
 import { picturesIn } from "../render/pictures.js";
 import { seed } from "../types/seed.js";
-import { IDS } from "./ids.js";
+import { ADAPTERS } from "./adapters.js";
 import type { App, Options } from "./options.js";
 import { serving } from "./serve.js";
 import { sitesOf } from "./sites.js";
@@ -21,7 +20,7 @@ export const open = async (options: Options): Promise<App> => {
   const baseUrl = `${exactOrigin(origin)}/p/`;
   const pictures = picturesIn(options);
   const store = createStore(
-    { storage, wake, presences, clock, timers: browserTimers, logger, ids: IDS, limiter, compiler: ajvSchemaCompiler, ...pictures },
+    { ...ADAPTERS, storage, wake, presences, clock, logger, limiter, ...pictures },
     { capability, holds, baseUrl, actorKey: derived(key, "actor").toString("base64url") },
   );
   const siteOf = sitesOf(options, store);

@@ -1,4 +1,4 @@
-import { utf8Length } from "../common/bytes.js";
+import { base64Size, utf8Length } from "../common/bytes.js";
 import type { JsonObject } from "../common/types.js";
 import type { Problem } from "../errors/types.js";
 import type { StateLimits } from "../extension/types.js";
@@ -30,14 +30,17 @@ export const commitProblem = (check: CommitCheck): Problem | undefined =>
 /** A delete carries no data, which measures as zero bytes. */
 const dataBytes = ({ data }: Pick<Op, "op"> & { data?: JsonObject }): number => utf8Length(JSON.stringify(data));
 
-/** The op whose data is beyond the Store's limit, if any. It is the last thing checked of a request. */
-export const commitLimitProblem = ({ ops, limits }: CommitCheck): Problem | undefined => {
-  const opIndex = ops.findIndex((op) => dataBytes(op) > limits.maxDocumentBytes);
-  return opIndex === -1
-    ? undefined
-    : {
-        error: "LimitExceeded",
-        message: `data of op ${opIndex} is larger than maxDocumentBytes ${limits.maxDocumentBytes}`,
-        opIndex,
-      };
+/** What is too large in an op: the update of a merge, or the data of a put. */
+const excessOf = (op: Op, { maxUpdateBytes, maxDocumentBytes }: StateLimits): string | undefined => {
+  if (op.op === "merge") return base64Size(op.update) > maxUpdateBytes ? `maxUpdateBytes ${maxUpdateBytes}` : undefined;
+  return dataBytes(op) > maxDocumentBytes ? `maxDocumentBytes ${maxDocumentBytes}` : undefined;
 };
+
+/** The op that is beyond a limit of the Store, if any. It is the last thing checked of a request. */
+export const commitLimitProblem = ({ ops, limits }: CommitCheck): Problem | undefined =>
+  ops
+    .flatMap((op, opIndex): Problem[] => {
+      const excess = excessOf(op, limits);
+      return excess === undefined ? [] : [{ error: "LimitExceeded", message: `op ${opIndex} is larger than ${excess}`, opIndex }];
+    })
+    .at(0);
