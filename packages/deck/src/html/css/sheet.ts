@@ -6,6 +6,19 @@ import { orUnfit, Unfit } from "../faults/unfit.js";
 import { childrenOf, isShallow, nodesOf, textOf, treeOfCss } from "./nodes.js";
 import { type Selector, selectorOf } from "./selector.js";
 
+/** A sheet is parsed with positions, so each of these has one. */
+declare module "css-tree" {
+  interface RulePlain {
+    loc: CssLocation;
+  }
+  interface AtrulePlain {
+    loc: CssLocation;
+  }
+  interface DeclarationPlain {
+    loc: CssLocation;
+  }
+}
+
 /** A property as it was written, and where. */
 export interface Declaration {
   name: string;
@@ -24,12 +37,10 @@ export interface SheetRule {
 
 interface Sheet {
   css: string;
-  /** Where the CSS starts in the HTML. */
-  place: Place;
+  /** Where the CSS starts in the HTML, when it is from there. */
+  place?: Place;
   faults: Faults;
 }
-
-const placeIn = (node: CssNodePlain, sheet: Sheet): Place => node.loc?.start ?? sheet.place;
 
 const formFault = ({ faults, css }: Sheet, element: string) => (error: SyntaxParseError): void => {
   const near = cut(css.slice(Math.max(0, error.offset - 10), error.offset + 30).trim());
@@ -40,7 +51,7 @@ const formFault = ({ faults, css }: Sheet, element: string) => (error: SyntaxPar
 const treeIn = (sheet: Sheet, { context, element }: { context: string; element: string }): readonly CssNodePlain[] => {
   const { css, place } = sheet;
   if (!isShallow(css)) throw new TooMuch("The CSS has too many brackets in each other. Close each one", place);
-  return childrenOf(treeOfCss(css, { context, positions: true, line: place.line, column: place.column, onParseError: formFault(sheet, element) }));
+  return childrenOf(treeOfCss(css, { context, positions: true, line: place?.line, column: place?.column, onParseError: formFault(sheet, element) }));
 };
 
 /** A part of the CSS as it was written. */
@@ -52,7 +63,7 @@ const declarationOf = (node: DeclarationPlain, { sheet, element }: { sheet: Shee
   name: node.property.startsWith("--") ? node.property : node.property.toLowerCase(),
   text: writtenIn(node.value, sheet),
   isImportant: node.important !== false,
-  place: placeIn(node, sheet),
+  place: node.loc.start,
   element,
 });
 
@@ -69,7 +80,7 @@ const AT_RULES: ReadonlyMap<string, string> = new Map([
 const atRuleFault = (sheet: Sheet, node: AtrulePlain): void => {
   sheet.faults.add({
     code: "at_rule",
-    place: placeIn(node, sheet),
+    place: node.loc.start,
     element: `@${node.name}`,
     reason: AT_RULES.get(node.name) ?? `A slide has no @${node.name}. Write plain rules, without it`,
   });
@@ -78,7 +89,7 @@ const atRuleFault = (sheet: Sheet, node: AtrulePlain): void => {
 /** A rule in a rule starts with `&`, which stands for the selector around it. */
 const nestedFault = (sheet: Sheet, { node, element }: { node: RulePlain; element: string }): void => {
   const nested = selectorText(node.prelude, sheet);
-  sheet.faults.add({ code: "selector_unknown", place: placeIn(node, sheet), element: nested, reason: `A rule in a rule is not read. Write it on its own, as ${nested.replaceAll("&", element)} { }` });
+  sheet.faults.add({ code: "selector_unknown", place: node.loc.start, element: nested, reason: `A rule in a rule is not read. Write it on its own, as ${nested.replaceAll("&", element)} { }` });
 };
 
 const declarationsIn = (nodes: readonly CssNodePlain[], { sheet, element }: { sheet: Sheet; element: string }): Declaration[] =>
@@ -95,7 +106,7 @@ const rulesOf = (rule: RulePlain, sheet: Sheet): SheetRule[] => {
   return nodesOf(childrenOf(rule.prelude), "Selector").flatMap((written) => {
     const selector = orUnfit(() => selectorOf(written));
     if (!(selector instanceof Unfit)) return [{ selector, declarations }];
-    sheet.faults.add({ code: selector.code, place: placeIn(rule, sheet), element: selectorText(written, sheet), reason: selector.message });
+    sheet.faults.add({ code: selector.code, place: rule.loc.start, element: selectorText(written, sheet), reason: selector.message });
     return [];
   });
 };
