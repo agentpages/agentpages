@@ -1,4 +1,4 @@
-import { createDeckDocument, createSlideDocument, type DeckDocument, type DeckReading, readDeck, readSlide, type SlideElement, type SlideReading, type ThingOp } from "@agentpages/deck";
+import { createDeckDocument, createSlideDocument, type DeckReading, type LiveThings, readDeck, readSlide, type SlideElement, type SlideReading, type ThingOp } from "@agentpages/deck";
 import type { LiveChange } from "@agentpages/protocol";
 import { expect } from "vitest";
 import * as Y from "yjs";
@@ -6,7 +6,7 @@ import { docFrom, type Kept, kept, save, worked } from "./prose-live.ts";
 import { seeded } from "./random.ts";
 
 /** A kind of live document, with what reads one. */
-export interface Reads<T> extends DeckDocument {
+export interface Reads<T> extends LiveThings {
   read: (yjs: Y.Doc) => T;
 }
 

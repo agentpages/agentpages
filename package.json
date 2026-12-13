@@ -96,6 +96,7 @@
     }
   ],
   "devDependencies": {
+    "@agentpages/board": "workspace:*",
     "@agentpages/client": "workspace:*",
     "@agentpages/conformance": "workspace:*",
     "@agentpages/deck": "workspace:*",
@@ -111,6 +112,7 @@
     "@agentpages/slides": "workspace:*",
     "@agentpages/sqlite": "workspace:*",
     "@agentpages/storage": "workspace:*",
+    "@agentpages/things": "workspace:*",
     "@arethetypeswrong/cli": "^0.18.5",
     "@changesets/cli": "^3.0.3",
     "@microsoft/api-extractor": "^7.60.1",

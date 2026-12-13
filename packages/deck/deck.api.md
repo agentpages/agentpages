@@ -4,20 +4,27 @@
 
 ```ts
 
-import { LiveModel } from '@agentpages/protocol';
-import { LiveVerdict } from '@agentpages/protocol';
+import { faultMessage } from '@agentpages/things';
+import { LiveThings } from '@agentpages/things';
+import { NewThing } from '@agentpages/things';
+import { PropertyCode } from '@agentpages/things';
+import { PropertyFault } from '@agentpages/things';
+import { PropertyWrite } from '@agentpages/things';
+import { Rule } from '@agentpages/things';
+import { ThingOp } from '@agentpages/things';
+import { ThingTarget } from '@agentpages/things';
 import * as Y from 'yjs';
 
 // @public
 export const createDeckDocument: (input: {
     maxSlides: number;
     maxStyles: number;
-}) => DeckDocument;
+}) => LiveThings;
 
 // @public
 export const createSlideDocument: (input: {
     maxElements: number;
-}) => DeckDocument;
+}) => LiveThings;
 
 // @public
 export interface DeckAttributes {
@@ -25,16 +32,6 @@ export interface DeckAttributes {
     size?: "16:9" | "4:3";
     // (undocumented)
     title?: string;
-}
-
-// @public
-export interface DeckDocument {
-    edit: (yjs: Y.Doc, edit: {
-        ops: readonly ThingOp[];
-        random: () => number;
-    }) => LiveVerdict<null>;
-    // (undocumented)
-    model: LiveModel;
 }
 
 // @public
@@ -142,8 +139,7 @@ export const elementFault: (kind: ElementKind, attribute: PropertyWrite) => Prop
 // @public (undocumented)
 export type ElementKind = (typeof ELEMENT_KINDS)[number];
 
-// @public
-export const faultMessage: (input: PropertyFault) => string;
+export { faultMessage }
 
 // @public
 export const holdsElements: (kind: ElementKind) => boolean;
@@ -250,20 +246,12 @@ export interface ListItem {
     words: SlideWords[];
 }
 
+export { LiveThings }
+
 // @public (undocumented)
 export const lookOfElement: (theme: Theme, element: SlideElement) => Style;
 
-// @public
-export interface NewThing {
-    // (undocumented)
-    holds?: NewThing[] | undefined;
-    // (undocumented)
-    id?: string | undefined;
-    // (undocumented)
-    kind: string;
-    // (undocumented)
-    set?: Record<string, unknown> | undefined;
-}
+export { NewThing }
 
 // @public
 export interface OutlineSection {
@@ -302,23 +290,11 @@ export type Placing = Style & {
     isolation?: "isolate";
 };
 
-// @public (undocumented)
-export type PropertyCode = "style_unknown" | "style_value" | "attribute_unknown" | "attribute_value";
+export { PropertyCode }
 
-// @public
-export interface PropertyFault {
-    // (undocumented)
-    allowed: string;
-    // (undocumented)
-    code: PropertyCode;
-    // (undocumented)
-    property: string;
-    // (undocumented)
-    received: string;
-}
+export { PropertyFault }
 
-// @public
-export type PropertyWrite = [property: string, value: unknown];
+export { PropertyWrite }
 
 // @public
 export const readDeck: (yjs: Y.Doc) => DeckReading;
@@ -333,13 +309,7 @@ export const readHtml: (input: HtmlInput) => {
 // @public
 export const readSlide: (yjs: Y.Doc) => SlideReading;
 
-// @public
-export interface Rule<T> {
-    // (undocumented)
-    readonly allowed: string;
-    // (undocumented)
-    readonly allows: (value: unknown) => value is T;
-}
+export { Rule }
 
 // @public
 export interface Slide {
@@ -485,38 +455,9 @@ export type ThemeToken = {
     font: string;
 };
 
-// @public
-export type ThingOp = {
-    op: "insert";
-    root: string;
-    things: NewThing[];
-    at: ThingTarget;
-} | {
-    op: "move";
-    root: string;
-    ids: string[];
-    at: ThingTarget;
-} | {
-    op: "delete";
-    root: string;
-    ids: string[];
-    ifHash?: string[] | undefined;
-    force?: boolean | undefined;
-} | {
-    op: "set";
-    root: string;
-    id?: string | undefined;
-    set: Record<string, unknown>;
-};
+export { ThingOp }
 
-// @public
-export type ThingTarget = {
-    side: "before" | "after";
-    of: string;
-} | {
-    side: "start" | "end";
-    in?: string | undefined;
-};
+export { ThingTarget }
 
 // @public (undocumented)
 export const TOKEN: Rule<ThemeToken>;
@@ -535,7 +476,7 @@ export const writeTheme: (theme: Theme) => string;
 
 // Warnings were encountered during analysis:
 //
-// dist/properties/attributes.d.ts:5:3 - (ae-forgotten-export) The symbol "SIDES" needs to be exported by the entry point index.d.ts
+// dist/properties/attributes.d.ts:6:3 - (ae-forgotten-export) The symbol "SIDES" needs to be exported by the entry point index.d.ts
 
 // (No @packageDocumentation comment for this package)
 

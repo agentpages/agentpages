@@ -1,5 +1,5 @@
+import { isTooDeep, MOST_DEEP } from "@agentpages/protocol";
 import * as v from "valibot";
-import { MOST_DEEP } from "./limits.js";
 import { EditRefused } from "./refusal.js";
 
 /** A thing to be made, with what it holds. Without an `id` it gets one. */
@@ -47,17 +47,9 @@ const OpsSchema: v.GenericSchema<ThingOp[]> = v.array(
   ]),
 );
 
-/** The deepest that a value in an op is: two levels for each thing in another, and some around and in them. */
-const DEEPEST = 2 * MOST_DEEP + 10;
-
-const inside = (value: unknown): unknown[] => (typeof value === "object" && value !== null ? Object.values(value) : []);
-
-/** Whether some values hold others for more levels than are left. */
-const isDeeper = (values: readonly unknown[], left: number): boolean => values.length > 0 && (left === 0 || isDeeper(values.flatMap(inside), left - 1));
-
 /** The ops that were asked for. Throws why when they are none. */
 export const opsFrom = (asked: unknown): ThingOp[] => {
-  if (isDeeper([asked], DEEPEST)) throw new EditRefused("limit", `Things may be ${String(MOST_DEEP)} deep in each other, and these are deeper.`);
+  if (isTooDeep(asked)) throw new EditRefused("limit", `Things may be ${String(MOST_DEEP)} deep in each other, and these are deeper.`);
   const result = v.safeParse(OpsSchema, asked);
   if (result.success) return result.output;
   const [issue] = result.issues;

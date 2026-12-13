@@ -1,7 +1,6 @@
 import { changedKeys, type Entries, inRoot } from "../entries/entries.js";
 import { faultMessage, type PropertyFault, type PropertyWrite } from "../properties/check.js";
-import { ONLY_TRUE } from "../properties/look.js";
-import { oneOf, type Rule, shown } from "../properties/rule.js";
+import { ONLY_TRUE, oneOf, type Rule, shown } from "../properties/rule.js";
 import { EditRefused } from "../edit/refusal.js";
 import { ID, isPresent, type DocumentLayout, namedBy, PLACED, type Thing, thingsIn, type ThingsRule } from "../things/things.js";
 

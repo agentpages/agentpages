@@ -2,7 +2,7 @@
 
 What agentpages offers beyond the [protocol](agentpages.md), and how much of it is built. A feature is `Built` exactly when a test names its tag, such as `[DOC-1]`; `pnpm lint:spec` checks it.
 
-The sections up to The deck are about prose documents, and those from there to The page shell about decks, as the [glossary](glossary.md) has them.
+The sections up to The deck are about prose documents, and those from there to The board about decks, and those from there to The page shell about boards, as the [glossary](glossary.md) has them.
 
 ## Text
 
@@ -219,6 +219,37 @@ These need other people to be able to reach a document, so they come after it is
 | SLIDE-42 | PowerPoint in | Open a file as a deck | Import a file, with a loss report | Planned |
 | SLIDE-43 | PowerPoint writer | Edit a measured deck in PowerPoint | Write a deterministic OOXML file with native objects and report each loss by slide and element | Built |
 | SLIDE-44 | Measure for PowerPoint | Keep text editable at the positions shown by the viewer | One text box per text element. Keep paragraphs, hard breaks, first baselines, line spacing, run styles, cell padding, borders and pictures. Report unsupported styles | Built |
+
+## The board
+
+| Tag | Feature | What a person can do | What an agent can do | Status |
+|---|---|---|---|---|
+| WHITEBOARD-1 | Create a board | Open it at once, at the size that shows all of it | Publish, then draw in one call | Planned |
+| WHITEBOARD-2 | Pan and zoom | Scroll, pinch, fit | — | Planned |
+| WHITEBOARD-3 | Notes, text, shapes | Draw them and type in them | Insert them, reword, recolour | Planned |
+| WHITEBOARD-4 | Lines and arrows | Draw; ends follow elements | Connect two elements by id | Planned |
+| WHITEBOARD-5 | Pen | Draw by hand | Read where a stroke is | Planned |
+| WHITEBOARD-6 | Pictures | Drop or paste | Place a file | Planned |
+| WHITEBOARD-7 | Move, resize, snap | Drag one or many | Put beside something | Planned |
+| WHITEBOARD-8 | Groups, paint order | Group; forward, back | Group; move among others | Planned |
+| WHITEBOARD-9 | Copy, paste, duplicate | By keys or by dragging | Copy with new ids | Planned |
+
+## Boards and agents
+
+| Tag | Feature | What a person can do | What an agent can do | Status |
+|---|---|---|---|---|
+| WHITEBOARD-10 | Arrange | — | Lay out as a row, a grid or a flow, or tidy | Planned |
+| WHITEBOARD-11 | Findings | — | Learn what overlaps, does not fit or is far away | Planned |
+| WHITEBOARD-12 | Cheap reads | — | Read the board, an element, a region, a search, or what changed | Planned |
+| WHITEBOARD-13 | See a board | — | `pages_render` of all of it | Planned |
+
+## Boards together
+
+| Tag | Feature | What a person can do | What an agent can do | Status |
+|---|---|---|---|---|
+| WHITEBOARD-14 | Live editing | Draw at once with others | Edit while people draw | Planned |
+| WHITEBOARD-15 | Undo one's own | Take back a gesture, and nothing of another's | — | Planned |
+| WHITEBOARD-16 | Cursors | See where others point, what they hold and type in | — | Planned |
 
 ## The page shell
 

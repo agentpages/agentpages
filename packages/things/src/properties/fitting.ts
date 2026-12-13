@@ -1,5 +1,7 @@
-import type { Rules } from "./attributes.js";
 import type { Rule } from "./rule.js";
+
+/** The rules of some attributes. */
+export type Rules<A> = { readonly [N in keyof A]-?: Rule<NonNullable<A[N]>> };
 
 /** What is held under names, and what each may be. */
 interface Held<A> {

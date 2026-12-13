@@ -1,4 +1,4 @@
-import { isStyleName } from "../../properties/check.js";
+import { isStyleName } from "../../properties/style-fault.js";
 import type { Style } from "../../properties/styles.js";
 import { numberText, type Surroundings } from "../values/amount.js";
 import { weightBeside } from "../values/weight.js";

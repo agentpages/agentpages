@@ -38,7 +38,7 @@ Because the Store is the single owner of data, a write through a view is visible
 - Timestamps are real UTC dates and times, written as `YYYY-MM-DDTHH:mm:ss.sssZ`. `[COMMON-3]`
 - Every `limit` is 1 to 100 and defaults to 100. A method that takes `cursor?` returns `nextCursor` exactly when more items exist. A `cursor` is opaque: the caller sends back a `nextCursor` unchanged, with the same other parameters. A cursor is printable ASCII. `[COMMON-4]`
 - A request is checked in this order, and the first check that fails decides the error: it is well formed (`InvalidParams`); the page or type it names exists, unless the request creates it (`NotFound`); the caller has access (`Forbidden`); the viewer is signed in where that is required (`Unauthenticated`); it is within the limits (`LimitExceeded`). An `InvalidParams` that depends on what the Store holds is decided after the limits and before `Conflict`. A limit that depends on what the Store holds is decided after that `InvalidParams` and before `Conflict`. `[COMMON-5]`
-- Every number in a request, a result or an advertised capability is an integer from 0 to 2^53 − 1. `[COMMON-6]`
+- Every number in a request, a result or an advertised capability is an integer from 0 to 2^53 − 1, but for a coordinate of a board, which may be below 0 (BOARD-10). `[COMMON-6]`
 - `title`, `name` and `mimeType` are 1 to 255 characters. `description` and `quote` are at most 1024. `body` and `instructions` are at most 65536. A character is a Unicode code point. `[COMMON-7]`
 - Base64 uses the standard alphabet with padding (RFC 4648, section 4), in canonical form: unused bits are zero. `[COMMON-8]`
 - A value that breaks a rule of this section returns `InvalidParams`. `[COMMON-9]`
@@ -638,6 +638,108 @@ Elements stand in the order in which CSS paints them. One that is pinned in an e
 
 A refusal names all faults at once, up to a hundred. A Store refuses as `limit` HTML of more than 200,000 letters, of more than 2,000 elements or of elements more than 24 deep. It may refuse other HTML that takes far more work than thirty full slides, and then says what most of the work is for.
 
+### 5.9 Boards
+
+A board is a page of a type whose collection `board` is live under the model `board` (section 6.4). What is on it is the document `main` of that collection. An agent puts elements on a board and changes them by op. `board_edit` takes `{ opId, pageId, ops }`, where `ops` is `BoardOp[]`, and returns `{ seq, text, notices, findings }`, where `findings` is `BoardFindings`. `board_read` takes `{ pageId, view }`, where `view` is a `BoardView`, and returns `{ seq, text }`.
+
+```ts
+type BoardKind = "sticky" | "text" | "shape" | "line" | "pen" | "picture" | "group";
+type BoardColor = "black" | "gray" | "red" | "orange" | "yellow" | "green" | "teal" | "blue" | "purple" | "pink";
+type BoardFill = BoardColor | "none";
+type BoardPoint = { x: number; y: number };
+type BoardBox = { x: number; y: number; w: number; h: number };
+
+interface BoardProperties {
+  size?: [number, number];
+  shape?: "rect" | "ellipse" | "diamond";
+  fill?: BoardFill;
+  color?: BoardColor;
+  "stroke-width"?: "thin" | "medium" | "thick";
+  "stroke-style"?: "solid" | "dashed" | "dotted";
+  text?: string;
+  "text-size"?: "s" | "m" | "l" | "xl";
+  "text-align"?: "left" | "center" | "right";
+  from?: string | BoardPoint;
+  to?: string | BoardPoint;
+  head?: "none" | "end" | "both";
+  points?: string;
+  file?: string;
+  alt?: string;
+}
+
+type NewBoardElement = { id?: string; kind: BoardKind; at?: [number, number]; holds?: NewBoardElement[] } & BoardProperties;
+
+type BoardTarget =
+  | { element: string }
+  | { elements: string[] }
+  | { where: { kind?: BoardKind; fill?: BoardFill; in?: string; text?: string } };
+
+type BoardSpot =
+  | { x: number; y: number }
+  | { beside: string; side: "right" | "left" | "below" | "above"; gap?: number }
+  | { free: true };
+
+type BoardArrange =
+  | { as: "row" | "column"; gap?: number }
+  | { as: "grid"; columns?: number; gap?: number }
+  | { as: "flow"; direction?: "right" | "down"; gap?: number }
+  | { as: "tidy" };
+
+type BoardOp =
+  | { op: "insert"; elements: NewBoardElement[]; at?: BoardSpot; arrange?: BoardArrange; in?: string }
+  | { op: "set"; target: BoardTarget; set: BoardProperties }
+  | { op: "place"; target: BoardTarget; at: BoardSpot; arrange?: BoardArrange }
+  | { op: "move"; target: BoardTarget; to: { element: string } | { board: true }; side: "before" | "after" | "start" | "end" }
+  | { op: "copy"; target: BoardTarget; at?: BoardSpot }
+  | { op: "delete"; target: BoardTarget; ifHash?: string | string[]; force?: boolean };
+
+type BoardView =
+  | { kind: "board" }
+  | { kind: "element"; id: string }
+  | { kind: "region"; box: BoardBox }
+  | { kind: "search"; text: string }
+  | { kind: "since"; seq: number };
+
+type BoardFinding =
+  | { finding: "overlap"; elements: [string, string]; boxes: [BoardBox, BoardBox] }
+  | { finding: "text_overflow"; element: string; size: [number, number] }
+  | { finding: "line_crosses"; line: string; element: string }
+  | { finding: "far"; element: string };
+
+interface BoardFindings {
+  shown: BoardFinding[];
+  more: number;
+}
+```
+
+The properties are those of section 6.4, but `from` and `to` name an element by its id alone. A `gap` is 0 to 20,000 and `columns` 1 to 20,000. `move` changes what is painted over what, and which group holds it. A revision is restored with `state_commit`.
+
+- A Store lists both tools exactly when `state.models` has `board`. `[BOARD-1]`
+- An edit is one commit of all its ops or none. A target is one on the board before the first op, or one that an earlier op of the edit names. `[BOARD-2]`
+- An element that is inserted without a place stands where it overlaps nothing. The answer names the id and the box of every element the edit made or placed. `[BOARD-3]`
+- An `arrange` leaves no two of the elements it arranges overlapping. It writes their `at` and nothing else. `[BOARD-4]`
+- A `delete` takes the hash of each element as `ifHash`, or `force: true`. Every other op merges with what others do. `[BOARD-5]`
+- In `ops` and in `view`, a field or a value that is not of these types returns `InvalidParams` that names it and what may stand there. VER-1 is of every other field. `[BOARD-25]`
+- An op that cannot be made is refused with one of these as its `code`. The message names the op, the field, what was received and what is allowed. `[BOARD-6]`
+
+| Code | Error | Meaning |
+|---|---|---|
+| `target_none` | `Conflict` | No element has the id. The message names some that do. |
+| `id_taken` | `InvalidParams` | An element has or had the id. |
+| `attribute_unknown` | `InvalidParams` | An element of the kind has no such property. |
+| `attribute_missing` | `InvalidParams` | A `line` without `from` or `to`, a `pen` without `points`, or a `picture` without `file`. |
+| `end_unfit` | `InvalidParams` | A line cannot be bound to that element, or both its ends would be at one. |
+| `file_none` | `Conflict` | The page has no file with the id. |
+| `parent_unfit` | `InvalidParams` | What is not a group holds nothing. |
+| `parent_cycle` | `InvalidParams` | An element would be in itself. |
+| `at_twice` | `InvalidParams` | Both the op and one of its elements say where the element goes. |
+| `guard_missing` | `InvalidParams` | The op needs an `ifHash`. |
+| `guard_mismatch` | `Conflict` | A hash does not match the element as it is now. |
+| `limit` | `LimitExceeded` | The board would hold too many elements, or one too deep in others. |
+
+- `findings` lists what the agent may want to mend among what the edit touched: two elements that overlap, words that do not fit, with the size that would hold them, a line that crosses an element it is not bound to, and an element far from all others. `shown` is the first 20 and `more` counts the rest. A finding never refuses an edit. `[BOARD-7]`
+- A read of the board has one line for each element that is there, in the order they are painted, with its id, hash, kind and box. `[BOARD-8]`
+
 ## 6. Types
 
 A type is an editor that many pages share. Its page is ordinary HTML that reads and writes state through section 4. Its schemas say what that state may contain, so a person using the editor and an agent using Store tools work on the same validated data.
@@ -780,6 +882,42 @@ A page of the type `slides` is a deck. Its collections are `deck` and `slides` (
 - A view shows a commit as one change, over however many slides. It stays at the slide that a person is at, or at the one that takes its place when that is deleted. `[DECK-28]`
 - A view that could not read a document reads the deck anew after `syncIntervalMs`, and shows what it had until then. `[DECK-29]`
 - A show passes over the slides that are `skipped`. After the last one it shows that it ended, and goes on from there to leave. `[DECK-30]`
+
+### 6.4 The board model
+
+`board` is the model of a whiteboard. The collection `board` holds one document, `main`. A state and an update are those of Yjs 13, as in section 6.1, and the one root, `elements`, is a `Map` of `id/property` entries of one JSON value each.
+
+- The elements are things, and DECK-9 to DECK-20 hold for them. Only a `group` holds elements, and it may hold any. `[BOARD-9]`
+- `at` is `[x, y]`, the top left corner, and `size` is `[w, h]`. Each is one entry, so of two writes one stands whole. They are whole numbers of board units, of which one is a CSS px at 100%: a coordinate is from −1,000,000 to 1,000,000, and grows to the right and downwards, and a side from 1 to 20,000. Coordinates are of the board, whatever group holds the element. `[BOARD-10]`
+- The kinds and their properties are those of the table. A `merge` that brings another returns `InvalidParams`, naming the entry and what it may hold. `[BOARD-11]`
+- `from` and `to`, the ends of a line, are each `{ element }` or `{ x, y }`. A line is there only while each element it names is there and is a `sticky`, `text`, `shape` or `picture`, and while its ends are not at one element. `[BOARD-12]`
+- `points` is 1 to 2,000 steps `dx,dy` of whole numbers with a space between, the first from `at`. `[BOARD-13]`
+- `text` is at most 4,000 characters. Two writes of it do not merge: one stands. `[BOARD-14]`
+- A Store may limit the elements of a board, as DECK-19 says. `[BOARD-15]`
+- A colour is a name of the palette. The view says what each looks like. `[BOARD-16]`
+
+| Kind | Properties, each with what it is when it is not written |
+|---|---|
+| `sticky` | `at` `[0, 0]`, `size` `[200, 200]`, `fill` `yellow`, `text` empty, `text-size` `m`, `text-align` `center` |
+| `text` | `at` `[0, 0]`, `size` `[240, 50]`, `color` `black`, `text` empty, `text-size` `m`, `text-align` `left` |
+| `shape` | `shape` `rect`, `at` `[0, 0]`, `size` `[160, 80]`, `fill` `none`, `color` `black`, `stroke-width` `medium`, `stroke-style` `solid`, `text` empty, `text-size` `m`, `text-align` `center` |
+| `line` | `from`, `to`, `head` `none`, `color` `black`, `stroke-width` `medium`, `stroke-style` `solid`, `text` empty |
+| `pen` | `at` `[0, 0]`, `points`, `color` `black`, `stroke-width` `medium` |
+| `picture` | `at` `[0, 0]`, `size` `[320, 240]`, `file`, `alt` empty |
+| `group` | none |
+
+The values of each are those of `BoardProperties` in section 5.9. `thin`, `medium` and `thick` are 1, 2 and 4 units, and `s`, `m`, `l` and `xl` are 14, 20, 28 and 40. An element without its `from`, `to`, `points` or `file` is not shown and is in no read. `[BOARD-26]`
+
+### 6.5 The type of whiteboards
+
+- The view draws the board from its document alone. Nothing of a board runs or is loaded from an address. `[BOARD-17]`
+- A view opens with the whole board in sight, at 100% at most. `[BOARD-18]`
+- A line ends 4 units before the outline of each element it is bound to, on the way between their centres. Where there is no room for it, it has no length. It follows them with no write. `[BOARD-19]`
+- A gesture of a person is one commit, and one step of their undo. `[BOARD-20]`
+- An undo takes back only what its viewer wrote, and leaves what another wrote to the same property since. `[BOARD-21]`
+- Words that do not fit a sticky or a shape are shown smaller, down to 10. Nothing is written for it. `[BOARD-22]`
+- A view writes a change of more than `maxUpdateBytes` as several updates (LIVE-12), and no pen stroke needs more than one. `[BOARD-23]`
+- A view shows where each other viewer points, what they have selected and which element they type in, from presence. `[BOARD-24]`
 
 ## 7. Reliability
 
