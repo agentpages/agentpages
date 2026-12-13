@@ -302,6 +302,7 @@ export const treeOf: (ground: Ground) => Tree;
 
 // @public
 export interface Undo {
+    forgetUndone: () => void;
     redo: () => boolean;
     readonly redoes: number | undefined;
     stop: () => void;

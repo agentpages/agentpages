@@ -10,6 +10,8 @@ export interface Undo {
   undo: () => boolean;
   /** Does again what the last undo took back. */
   redo: () => boolean;
+  /** Forgets what was undone, as a new step does. */
+  forgetUndone: () => void;
   /** Stops following the document. */
   stop: () => void;
 }
@@ -70,6 +72,10 @@ class Steps implements Undo {
     return this.#take("redo", "undo");
   }
 
+  forgetUndone(): void {
+    this.#steps.redo = [];
+  }
+
   stop(): void {
     for (const map of this.#maps) map.unobserve(this.#follow);
     this.#yjs.off("afterTransaction", this.#close);
@@ -88,7 +94,7 @@ class Steps implements Undo {
     if (origin === this || this.#made.length === 0) return;
     this.#steps.undo.push({ number: this.#count, was: this.#takeMade() });
     this.#count += 1;
-    this.#steps.redo = [];
+    this.forgetUndone();
   };
 
   #takeMade(): Was[] {

@@ -86,9 +86,11 @@ test("[DECK-53] what was undone on one slide cannot be done again after a step o
   press("ArrowRight");
   move(deck, { what: "C", x: 50 });
   const after = canDo(deck);
-  use(deck, "Undo", "Redo");
+  use(deck, "Undo");
+  const before = canDo(deck);
+  use(deck, "Redo");
 
-  expect([after, placeOf(deck, "C"), canDo(deck)]).toStrictEqual([[true, false], "250 200 300 200", [true, false]]);
+  expect([after, before, placeOf(deck, "C"), canDo(deck)]).toStrictEqual([[true, false], [false, true], "250 200 300 200", [true, false]]);
 });
 
 test("[DECK-53] a copy of a slide goes with one undo, and comes back with its words", async () => {
