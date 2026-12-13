@@ -172,7 +172,7 @@ const cell = (vertical: string) => ({ header: false, words: [{ text: vertical }]
     "vertical-align": vertical, "border-bottom": "3px solid #006655",
   } });
 
-test("[SLIDE-44] table rows preserve height, internal margins, cell anchoring and zero-width absent edges", async () => {
+test("[SLIDE-44] table rows preserve height, internal margins, cell anchoring and absent edges", async () => {
   const table: SlideElement = { ...label, attributes: { tag: "table" } };
   vi.spyOn(HTMLTableRowElement.prototype, "getBoundingClientRect").mockImplementation(function row(this: HTMLTableRowElement) {
     return new DOMRect(0, 0, 240, 50 + 10 * this.rowIndex);
@@ -183,9 +183,11 @@ test("[SLIDE-44] table rows preserve height, internal margins, cell anchoring an
   expect(lengths(one(page, "tcPr"), ["marL", "marR", "marT", "marB"])).toEqual([28, 16, 30, 18]);
   expect(lengths(one(page, "lnB"), ["w"])).toEqual([3]);
   for (const key of ["lnL", "lnR", "lnT"]) {
-    expect(attr(one(page, key), "w")).toBe("0");
     expect(all(one(page, key), "noFill")).toHaveLength(1);
   }
+  expect(one(page, "tableStyleId").textContent, "PowerPoint's No Style, No Grid").toBe("{2D5ABB26-0587-4C30-8999-92F81FD0307C}");
+  const bodies = all(page, "txBody").map((words) => one(words, "bodyPr"));
+  expect(bodies.map((body) => body.attributes.length), "only the cell says its margins").toEqual([0, 0, 0]);
   expect(all(page, "tr").map((row) => Number(attr(row, "h")) / 9525)).toEqual([50, 60, 70]);
 });
 

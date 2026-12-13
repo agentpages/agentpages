@@ -1,9 +1,12 @@
 import type { LaidOutCell, LaidOutTable } from "../model/deck.js";
 import { emu, measure, tag } from "../office/xml.js";
 import { fillOf, strokeOf } from "./paint.js";
-import { anchors, body, type TextContext } from "./text.js";
+import { anchors, cellBody, type TextContext } from "./text.js";
 
 const edges = [["left", "lnL"], ["right", "lnR"], ["top", "lnT"], ["bottom", "lnB"]] as const;
+
+/** PowerPoint's own style "No Style, No Grid". A table that names none gets a grid in some viewers. */
+const NO_GRID = tag("a:tblPr", { $: "<a:tableStyleId>{2D5ABB26-0587-4C30-8999-92F81FD0307C}</a:tableStyleId>" });
 
 const properties = ({ fill, borders, insets = {}, anchor = "top" }: LaidOutCell, { loss }: TextContext): string => {
   const lines = edges.map(([edge, name]) => strokeOf(borders?.[edge], { name })).join("");
@@ -25,7 +28,7 @@ const render = ({ cell, look, x, y }: GridCell, context: TextContext): string =>
   return tag("a:tc", {
     gridSpan: x === 0 ? cell.colspan : undefined, rowSpan: y === 0 ? cell.rowspan : undefined,
     hMerge: x > 0, vMerge: y > 0,
-    $: tag("a:txBody", { $: body({ paragraphs }, context) }) + look,
+    $: tag("a:txBody", { $: cellBody(paragraphs, context) }) + look,
   });
 };
 
@@ -65,5 +68,5 @@ const rowsOf = ({ rows, widths }: LaidOutTable, context: TextContext): string =>
 
 export const tableOf = (table: LaidOutTable, context: TextContext): string => {
   const columns = table.widths.map((width) => tag("a:gridCol", { w: emu(measure(width, [0, Infinity])) })).join("");
-  return tag("a:tbl", { $: "<a:tblPr/>" + tag("a:tblGrid", { $: columns }) + rowsOf(table, context) });
+  return tag("a:tbl", { $: NO_GRID + tag("a:tblGrid", { $: columns }) + rowsOf(table, context) });
 };

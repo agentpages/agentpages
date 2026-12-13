@@ -71,11 +71,16 @@ interface TextBody extends TextFrame {
 
 const inset = (value = 0): number => emu(value);
 
+const written = (paragraphs: readonly Paragraph[], context: TextContext): string =>
+  "<a:lstStyle/>" + (paragraphs.length === 0 ? "<a:p/>" : paragraphs.map((p) => paragraph(p, context)).join(""));
+
+/** The text of a table cell. The cell itself has the insets and the anchor. */
+export const cellBody = (paragraphs: readonly Paragraph[], context: TextContext): string => "<a:bodyPr/>" + written(paragraphs, context);
+
 export const body = ({ paragraphs, insets = {}, anchor = "top", wrap = true }: TextBody, context: TextContext): string => {
   const props = tag("a:bodyPr", {
     lIns: inset(insets.left), tIns: inset(insets.top), rIns: inset(insets.right), bIns: inset(insets.bottom),
     anchor: anchors[anchor], wrap: wrap ? "square" : "none", $: "<a:noAutofit/>",
   });
-  const content = paragraphs.length === 0 ? "<a:p/>" : paragraphs.map((p) => paragraph(p, context)).join("");
-  return props + "<a:lstStyle/>" + content;
+  return props + written(paragraphs, context);
 };

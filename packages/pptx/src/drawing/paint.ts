@@ -33,7 +33,7 @@ export const fillOf = (fill: Fill | undefined, loss: Loss): string => {
 const DASH = { solid: "solid", dashed: "dash", dotted: "sysDot" };
 
 export const strokeOf = (pen: Pen | undefined, { name = "ln", ends = "" }: { name?: string; ends?: string } = {}): string => {
-  if (pen === undefined) return tag(`a:${name}`, { w: 0, $: "<a:noFill/>" });
+  if (pen === undefined) return tag(`a:${name}`, { $: "<a:noFill/>" });
   const look = solid(pen.color) + tag("a:prstDash", { val: DASH[pen.style ?? "solid"] });
   return tag(`a:${name}`, { w: measure(emu(pen.width), [0, 20116800]), cap: pen.style === "dotted" ? "rnd" : "flat", $: look + ends });
 };
