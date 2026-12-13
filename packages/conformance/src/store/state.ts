@@ -144,16 +144,16 @@ const ON_BOTH: ActingCases = {
     };
   },
 
-  "[STATE-20] a commit is kept while it is at most commitRetentionSeconds old, and a since before one that is no longer kept must resync": async (acting, driver) => {
-    const old = await acting.ok(COMMIT, committing([]));
+  "[STATE-20] a commit is kept while it is the last or at most commitRetentionSeconds old, and a since before one that is no longer kept must resync": async (acting, driver) => {
+    const [old, last] = [await acting.ok(COMMIT, committing([])), await acting.ok(COMMIT, committing([]))];
     driver.advance(driver.capability.limits.commitRetentionSeconds * MS_PER_SECOND);
     const atTheLimit = await acting.ok(COMMITS, after(0));
     driver.advance(1);
     const beyond = [await acting.fails(COMMITS, after(0)), await acting.ok(COMMITS, after(1))];
     const fresh = await acting.ok(COMMIT, committing([]));
     return {
-      got: [atTheLimit, beyond, await acting.fails(COMMITS, { ...after(0), limit: 1 }), await acting.ok(COMMITS, after(1)), await acting.ok(COMMITS, after(2))],
-      want: [{ commits: [old.commit], seq: 1 }, ["ResyncRequired", { commits: [], seq: 1 }], "ResyncRequired", { commits: [fresh.commit], seq: 2 }, { commits: [], seq: 2 }],
+      got: [atTheLimit, beyond, await acting.fails(COMMITS, { ...after(0), limit: 1 }), await acting.ok(COMMITS, after(2)), await acting.ok(COMMITS, after(3))],
+      want: [{ commits: [old.commit, last.commit], seq: 2 }, ["ResyncRequired", { commits: [last.commit], seq: 2 }], "ResyncRequired", { commits: [fresh.commit], seq: 3 }, { commits: [], seq: 3 }],
     };
   },
 

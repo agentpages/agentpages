@@ -1,9 +1,9 @@
-import type { Answer, Capability, HostRequest, Port, Timers, ViewerAccess, ViewRequest } from "@agentpages/protocol";
+import type { Answer, Cancel, Capability, HostRequest, Port, Timers, ViewerAccess, ViewRequest } from "@agentpages/protocol";
 
 /** The way to the Store, for one viewer. Neither function rejects: a transport failure is `Unavailable`. */
 export interface StoreLink {
-  /** A host operation for the viewer. */
-  host(request: HostRequest): Promise<Answer>;
+  /** A host operation for the viewer. `signal` is aborted when the host no longer waits for the answer, which then says nothing. */
+  host(request: HostRequest, signal?: AbortSignal): Promise<Answer>;
   /** A method the view called. */
   view(request: ViewRequest): Promise<Answer>;
 }
@@ -33,14 +33,26 @@ export interface Serving {
    * asks the Store for changes.
    */
   on: (event: HostEvent) => void;
-  /** How long the host waits between two `pages_heads`, at least. Default 1000. */
-  intervalMs?: number;
 }
+
+/** Whether the viewer can see the page. */
+export interface Sight {
+  isVisible(): boolean;
+  /** Calls `changed` each time that changes, until cancelled. */
+  watch(changed: () => void): Cancel;
+}
+
+/** Calls `run` with whether this host may have its Store hold a request now, and keeps its place until `run` is done (HOST-20). */
+export type Places = <T>(run: (hasPlace: boolean) => Promise<T>) => Promise<T>;
 
 export interface HostPorts {
   /** The channel to the view. */
   port: Port;
   timers: Timers;
+  /** Milliseconds that only go up. */
+  now: () => number;
+  sight: Sight;
+  places: Places;
   /** A new id of section 2.1 of the spec on every call: a `requestId`, or the `id` of a request to the view. */
   id: () => string;
   /** A number from 0 to 1, 1 excluded. */

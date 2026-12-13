@@ -26,10 +26,17 @@ const closed = (server: Server): Promise<void> =>
     });
   });
 
-const serverOf = (served: ServedApp): Server =>
-  createServer((incoming, outgoing) => {
-    exchange(served, [incoming, outgoing]).catch(() => outgoing.destroy());
+/** A server that keeps no connection once it is closing and has answered. */
+const serverOf = (served: ServedApp): Server => {
+  const server = createServer((incoming, outgoing) => {
+    void exchange(served, [incoming, outgoing])
+      .catch(() => outgoing.destroy())
+      .finally(() => {
+        if (!server.listening) server.closeIdleConnections();
+      });
   });
+  return server;
+};
 
 export interface Listening {
   port: number;

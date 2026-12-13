@@ -1,59 +1,47 @@
-import type { Cancel, Committed, Heads, MethodName, Scope } from "@agentpages/protocol";
-import { createChain } from "../chain.js";
+import type { Answer, Cancel } from "@agentpages/protocol";
+import type { Chain } from "../chain.js";
 import type { HostPorts, Serving } from "../types.js";
+import { createFeed, type Followed } from "./feed.js";
 import { createPace } from "./pace.js";
-import { type Fetched, fetchedOf, type Position, positionsOf, readAnswer } from "./step.js";
+import { readAnswer } from "./step.js";
+import { whileVisible } from "./visible.js";
 
-const DEFAULT_INTERVAL_MS = 1000;
-
-const COMMITS: MethodName = "agentpages/state/commits";
-
-/** What the poll needs of the view it serves. */
-export interface Followed {
-  /** Whether the view may be sent commits now. */
-  live(): boolean;
-  send(committed: Committed): void;
+interface Asked {
+  answer: Answer;
+  /** Whether this browser has the Store hold few enough requests. If not, the host asks no more than once a second. */
+  hasPlace: boolean;
 }
 
-interface Seen {
-  comments?: number;
-  sent: Map<Scope, number>;
-}
-
-/** Asks the Store for the heads of the page now, and again after each answer, later after a failure, until cancelled. */
+/** Asks the Store for the heads of the page while the viewer can see it: at once, again at once after new ones, and later after a failure, until cancelled. */
 export const startPoll = ([serving, ports]: [Serving, HostPorts], view: Followed): Cancel => {
-  const { url, link, on, intervalMs = DEFAULT_INTERVAL_MS } = serving;
-  const chain = createChain(ports.timers);
-  const pace = createPace({ intervalMs, maxBackoffMs: serving.capability.limits.syncIntervalMs, random: ports.random });
-  const seen: Seen = { sent: new Map() };
-  const fetch = async (position: Position): Promise<Fetched> => {
-    const { scope, since, head } = position;
-    if (head <= since || !view.live()) return { commits: [], cursor: since };
-    const params = { scope, since };
-    return fetchedOf(position, await link.view({ method: COMMITS, params, url, requestId: ports.id() }));
+  const { url, link, on, version, capability } = serving;
+  const { syncIntervalMs: maxBackoffMs, maxWaitMs: waitMs } = capability.limits;
+  const pace = createPace({ maxBackoffMs, random: ports.random });
+  const feed = createFeed([serving, ports], view);
+  const last: { gaveHeads?: boolean } = {};
+  const asked = (chain: Chain): Promise<Asked> => {
+    const after = last.gaveHeads === true ? feed.passed() : undefined;
+    const send = async (hasPlace: boolean): Promise<Asked> => {
+      const input = { url, ...(hasPlace && after && { after, waitMs }) };
+      return { answer: await link.host({ operation: "pages_heads", input, requestId: ports.id() }, chain.signal), hasPlace };
+    };
+    return after ? ports.places(send) : send(true);
   };
-  const pump = async (position: Position): Promise<void> => {
-    const { commits, cursor } = await fetch(position);
+  const ask = async (chain: Chain): Promise<void> => {
+    const askedAt = ports.now();
+    const { answer, hasPlace } = await asked(chain);
     if (chain.stopped()) return;
-    commits.forEach((commit) => {
-      view.send({ scope: position.scope, commit });
-    });
-    seen.sent.set(position.scope, cursor);
-    if (cursor > position.since) await pump({ ...position, since: cursor });
+    const restMs = pace(answer, ports.now() - askedAt);
+    const read = readAnswer(answer, version);
+    if (read !== undefined && "event" in read) {
+      stop();
+      on(read.event);
+      return;
+    }
+    last.gaveHeads = read !== undefined;
+    const isNew = read !== undefined && (await feed.take(read.heads, chain));
+    chain.after(isNew && hasPlace ? 0 : restMs, () => ask(chain));
   };
-  const follow = async (heads: Heads): Promise<void> => {
-    if (seen.comments !== heads.comments) on({ kind: "comments", comments: heads.comments });
-    seen.comments = heads.comments;
-    await Promise.all(positionsOf(heads, seen.sent).map(pump));
-  };
-  const tick = async (): Promise<void> => {
-    const answer = await link.host({ operation: "pages_heads", input: { url }, requestId: ports.id() });
-    if (chain.stopped()) return;
-    const read = readAnswer(answer, serving.version);
-    if (read?.kind === "heads") await follow(read.heads);
-    if (read?.kind === "end") on(read.event);
-    else chain.after(pace(answer), tick);
-  };
-  void tick();
-  return chain.stop;
+  const stop = whileVisible(ports, (chain) => void ask(chain));
+  return stop;
 };

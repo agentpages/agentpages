@@ -1,7 +1,7 @@
 import { failure, ID_PATTERN, invalidParams, type LogRecord, type Settled, type Validation, validate } from "@agentpages/protocol";
 import type { Tx } from "@agentpages/storage";
 import type { Principal } from "../access/principal.js";
-import type { Logger } from "../ports/logger.js";
+import { causeOf, written } from "./log.js";
 import type { CheckedRequest, IncomingRequest, Schemas, Spec, TargetLookup } from "./operation.js";
 import type { Outcome, Refusal } from "./outcome.js";
 import { transact } from "./transaction.js";
@@ -13,6 +13,8 @@ export interface Operation<P, T, R, Who extends Principal> {
   inside: (place: TargetLookup<P, T, Who>) => (request: CheckedRequest<P, Who>, tx: Tx) => Promise<Outcome<R>>;
   /** What the request comes to once its transaction is over, when that is not what the transaction came to. */
   after?: (found: R, again: () => Promise<Outcome<R>>) => Promise<Outcome<unknown>>;
+  /** Whether it may change what is under its locks. */
+  changes?: true;
 }
 
 interface Attempt<P, T, R, Who extends Principal> {
@@ -101,24 +103,26 @@ const finished = async <P, T, R, Who extends Principal>(
   return { outcome, last: outcome.ok && after !== undefined ? await after(outcome.value, once) : outcome };
 };
 
+/** Whether a change may be saved: it succeeded, or its storage did not answer. */
+const maySave = (outcome: Outcome<unknown>): boolean => outcome.ok || outcome === STORAGE_DOWN;
+
 /** The checks of a request in the order the spec gives them. The first that fails decides the answer. */
 const decide = async <P, T, R, Who extends Principal>(attempt: Attempt<P, T, R, Who>): Promise<Decided> => {
   const { operation, call, requestId, at, checked, place } = attempt;
-  const { deps, method, principal } = call;
+  const { deps, method, principal, signal } = call;
   const turned = await turnedAway(attempt);
   if (turned !== undefined) return plain(turned);
   if (!checked.ok) return plain({ kind: "failure", failure: invalidParams({ requestId, issues: checked.issues }) });
   const malformed = operation.spec.malformed?.(checked.value, deps);
   if (malformed !== undefined) return plain(failed(requestId, malformed));
   if (place === undefined) return plain(failed(requestId, nowhere()));
-  const request = { deps, method, principal, requestId, at, params: checked.value };
+  const request = { deps, method, principal, requestId, at, params: checked.value, signal };
   const run = (tx: Tx): Promise<Outcome<R>> => operation.inside(place)(request, tx);
   const once = async (): Promise<Outcome<R>> => (await transact({ storage: deps.storage, locks: place.locks, run })) ?? STORAGE_DOWN;
   const { outcome, last } = await finished(operation, once);
+  if (operation.changes && maySave(outcome)) deps.waking.wake(place.locks);
   return { answer: settled(requestId, last), noted: createdBy(operation.spec, outcome) };
 };
-
-const causeOf = (error: unknown): string => (error instanceof Error ? error.name : typeof error);
 
 const crashed =
   (requestId: string) =>
@@ -129,15 +133,6 @@ const crashed =
 
 const verdictOf = (answer: Settled): { outcome: "ok" } | { outcome: "error"; error: string } =>
   answer.kind === "failure" ? { outcome: "error", error: answer.failure.error } : { outcome: "ok" };
-
-/** Section 7.7 of the spec: a log record that cannot be written is lost, and the answer stays what it was. */
-const written = (logger: Logger, record: LogRecord): Promise<unknown> =>
-  Promise.resolve(record)
-    .then((whole) => {
-      logger.log(whole);
-      return whole;
-    })
-    .catch(none);
 
 interface Arrived<Who extends Principal> {
   call: IncomingRequest<Who>;

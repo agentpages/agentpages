@@ -1,7 +1,7 @@
 import { ACCESS_CASES, HOST_CASES } from "./access.js";
 import { COMMENTS_CASES } from "./comments.js";
 import { COMMON_CASES } from "./common.js";
-import { HEADS_CASES } from "./heads.js";
+import { HEADS_CASES, WAITING_CASES } from "./heads.js";
 import type { Cases } from "./kit.js";
 import { PAGES_CASES } from "./pages.js";
 import { RETRY_CASES } from "./retries.js";
@@ -17,4 +17,5 @@ export const CORE_CASES: Cases = {
   ...RETRY_CASES,
   ...COMMENTS_CASES,
   ...HEADS_CASES,
+  ...WAITING_CASES,
 };

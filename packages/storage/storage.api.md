@@ -52,6 +52,12 @@ export interface Tx extends Reader {
 // @public
 export type Value = Record<string, unknown> | Uint8Array;
 
+// @public
+export interface Wake {
+    wake(key: Key): Promise<void>;
+    watch(key: Key, woken: () => void): Promise<() => void>;
+}
+
 // (No @packageDocumentation comment for this package)
 
 ```

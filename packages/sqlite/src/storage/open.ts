@@ -1,8 +1,10 @@
-import type { Clock, Storage, Tx } from "@agentpages/storage";
+import type { DatabaseSync } from "node:sqlite";
+import type { Clock, Reader, Storage, Tx, Wake } from "@agentpages/storage";
 import { connect } from "../database/connect.js";
 import { type LockQueue, queueOf, type Ticket } from "../locks/queue.js";
 import { waitersOf } from "../locks/waiters.js";
 import { readerOf } from "../rows/reads.js";
+import { type Looking, sharing } from "../wakes/wakes.js";
 import { save, txFor, type Write } from "../rows/writes.js";
 
 export interface SqliteOptions {
@@ -19,6 +21,11 @@ export interface SqliteOptions {
 }
 
 export interface SqliteStorage extends Storage {
+  /**
+   * The Wake of this process, made one for every process that opens the file. It looks every `everyMs` milliseconds
+   * for the wakes of the others, with one read however many wait, until the file is closed.
+   */
+  across(wake: Wake, looking: Looking): Wake;
   /** Closes the file. Every later call rejects. */
   close(): void;
 }
@@ -40,13 +47,8 @@ const releasing =
     }
   };
 
-/**
- * A Storage in one SQLite file, for every process on one machine that opens the file. It throws when the file is not
- * a storage of this version.
- */
-export const openSqliteStorage = (options: SqliteOptions): SqliteStorage => {
-  const db = connect({ path: options.path, timeout: options.leaseMs });
-  const reader = readerOf(db);
+/** Runs one after another those that take a lock in common, and saves what each wrote at its end. */
+const transacting = (db: DatabaseSync, { reader, ...options }: SqliteOptions & { reader: Reader }): Storage["transact"] => {
   const txOf = txFor(db, reader);
   const queue = queueOf(db, options);
   const waiters = waitersOf(options.retryMs);
@@ -64,20 +66,39 @@ export const openSqliteStorage = (options: SqliteOptions): SqliteStorage => {
     });
     return result;
   };
+  return async (locks, run) => {
+    const ticket = queue.enter(locks);
+    try {
+      await turnOf(ticket);
+      return await commit({ ticket, run });
+    } catch (error) {
+      throw released(ticket, error);
+    } finally {
+      waiters.wake();
+    }
+  };
+};
+
+/**
+ * A Storage in one SQLite file, for every process on one machine that opens the file. It throws when the file is not
+ * a storage of this version.
+ */
+export const openSqliteStorage = (options: SqliteOptions): SqliteStorage => {
+  const db = connect({ path: options.path, timeout: options.leaseMs });
+  const reader = readerOf(db);
+  const stops: (() => void)[] = [];
   return {
     ...reader,
-    transact: async (locks, run) => {
-      const ticket = queue.enter(locks);
-      try {
-        await turnOf(ticket);
-        return await commit({ ticket, run });
-      } catch (error) {
-        throw released(ticket, error);
-      } finally {
-        waiters.wake();
-      }
+    transact: transacting(db, { ...options, reader }),
+    across: (wake, looking) => {
+      const { shared, stop } = sharing(db, { wake, ...looking });
+      stops.push(stop);
+      return shared;
     },
     close: () => {
+      stops.forEach((stop) => {
+        stop();
+      });
       db.close();
     },
   };

@@ -69,6 +69,15 @@ export const socketTo = async (port: number, text: string): Promise<Socket> => {
   return socket;
 };
 
+/** Everything a connection receives from now on. */
+export const receivedBy = (socket: Socket): (() => string) => {
+  const texts: string[] = [];
+  socket.on("data", (bytes) => {
+    texts.push(String(bytes));
+  });
+  return () => texts.join("");
+};
+
 /** Resolves once `condition` holds, whatever the timers of the test do. */
 export const until = async (condition: () => boolean): Promise<void> => {
   if (condition()) return;

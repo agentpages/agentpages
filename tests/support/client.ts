@@ -26,6 +26,7 @@ export const CAPABILITY: HostCapability = {
   version: "0.1",
   limits: {
     requestTimeoutMs: 1000,
+    maxWaitMs: 900,
     syncIntervalMs: 5000,
     exportTimeoutMs: 7000,
     maxHtmlBytes: 1024,
@@ -163,8 +164,11 @@ export interface WithState extends Connected {
   state: State;
 }
 
-export const withState = async (): Promise<WithState> => {
-  const made = await connected();
+/** What a host advertises that does not send the commits it learns of. */
+export const SILENT: HostCapability = { ...CAPABILITY, state: { ...FEATURES.state, liveChanges: false } };
+
+export const withState = async (capability: HostCapability = CAPABILITY): Promise<WithState> => {
+  const made = await connected(capability);
   if (made.client.state === undefined) throw new Error("The client has no state.");
   return { ...made, state: made.client.state };
 };

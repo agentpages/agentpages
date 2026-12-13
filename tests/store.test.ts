@@ -90,6 +90,10 @@ const CORE = [
   "[PAGES-20] a comment leaves the updatedAt of its page",
   "[HOST-7] the version moves with a publish, comments by 1 with every start, reply and resolve, also of a resolved thread, and neither with anything else",
   "[HOST-7] pages_heads of a link that ended is forbidden, and of a page that was deleted or never was, not found",
+  "[HOST-14] a host that says where the page is, and how long the Store may wait, learns of the next change",
+  "[HOST-14] a host that says where the page is no longer, or not how long the Store may wait, is answered at once",
+  "[HOST-15] a waitMs over maxWaitMs is beyond the limit, and maxWaitMs is less than requestTimeoutMs",
+  "[HOST-16] a viewer who may no longer read the page gets the error while the Store waits, and no heads",
 ];
 
 /** What it proves of a Store that advertises `state`. */
@@ -101,7 +105,7 @@ const STATE = [
   "[STATE-18] list orders by id, ascending by code point, and its seq is the position of the log",
   "[STATE-19] commits returns up to limit commits after since, in order, and a since beyond the seq is malformed",
   "[COMMON-4] list and commits without a limit return 100 items",
-  "[STATE-20] a commit is kept while it is at most commitRetentionSeconds old, and a since before one that is no longer kept must resync",
+  "[STATE-20] a commit is kept while it is the last or at most commitRetentionSeconds old, and a since before one that is no longer kept must resync",
   "[COMMON-9] a state request whose values break a rule of section 2.1 is malformed",
   "[STATE-9] commit applies all of its ops or none of them",
   "[STATE-11] a put replaces the whole document",
@@ -239,8 +243,8 @@ const databases = sqliteFiles();
 
 afterAll(databases.remove);
 
-describe("a Store over the SQLite storage, with every feature", () => {
-  storeSuite(() => world({ ports: { renderer: rendererOf(PICTURE).renderer, storage: databases.open({ path: databases.path() }) } }).driver);
+describe("a Store over the SQLite storage, with every feature, that holds no request", () => {
+  storeSuite(() => world({ ports: { renderer: rendererOf(PICTURE).renderer, storage: databases.open({ path: databases.path() }) }, config: { holds: { perPage: 0, total: 0 } } }).driver);
 
   test("[PKG-9] the suite registered every test of such a Store", ({ task }) => {
     expect(titlesBeside(task)).toStrictEqual([...CORE, ...STATE, ...IDENTITY, ...IDENTITY_IN_STATE, ...FILES, ...RENDER]);

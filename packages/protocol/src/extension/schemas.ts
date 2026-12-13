@@ -10,6 +10,7 @@ const hostEntries = {
   version: v.pipe(v.string(), v.regex(VERSION_PATTERN)),
   limits: v.object({
     requestTimeoutMs: CountSchema,
+    maxWaitMs: CountSchema,
     syncIntervalMs: CountSchema,
     exportTimeoutMs: CountSchema,
     maxHtmlBytes: CountSchema,

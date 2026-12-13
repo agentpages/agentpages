@@ -25,7 +25,7 @@ const made = async (tx: Tx, { context, whole }: Making): Promise<Outcome<StateCo
   const { pageId } = target.page.info;
   const by = await deps.actors.actorOf({ principal, pageId });
   const commit = applied(whole.plan, { opId: params.opId, at, by });
-  saveCommit(tx, { whole, commit, pageId });
+  await saveCommit(tx, { whole, commit, pageId });
   return ok({ commit });
 };
 

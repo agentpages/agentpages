@@ -91,7 +91,7 @@ export const connect = async (ports: ClientPorts): Promise<Client> => {
   const { capability, opensLinks } = await initialize(peer);
   const asking = { ...ports, peer, limits: capability.limits };
   const requests = createRequests(asking);
-  const live = createState({ asking, requests, call: pageCaller(ports.report), opId: ports.opId });
+  const live = createState({ asking, requests, call: pageCaller(ports.report), hearsCommits: capability.state?.liveChanges === true, opId: ports.opId });
   session.committed = live.committed;
   session.end = () => {
     requests.close();

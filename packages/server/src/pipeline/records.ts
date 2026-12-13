@@ -45,3 +45,9 @@ export const owned = <T>(schema: Schema<T>, value: Value): Owned<T> => {
   if (typeof owner !== "string") throw new CorruptRecord();
   return { owner, info: parsed(schema, value) };
 };
+
+/** When a row was written, as the timestamp it holds. */
+export const writtenIn = (value: Value): string => {
+  const { at } = recordOf(value);
+  return typeof at === "string" ? at : corrupt();
+};

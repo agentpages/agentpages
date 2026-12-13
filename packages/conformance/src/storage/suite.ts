@@ -1,6 +1,7 @@
 import * as fc from "fast-check";
 import type { Storage } from "@agentpages/storage";
-import { ALL, arriving, change, changing, everyKey, type Gate, gate, key, keysUnder, locks, numbered, put, register, RUNS, settled, type StorageCases, value, write } from "./kit.js";
+import { ALL, arriving, change, changing, everyKey, type Gate, gate, key, keysUnder, locks, numbered, put, register, RUNS, type StorageCases, value, write } from "./kit.js";
+import { settled } from "../settled.js";
 
 export type MakeStorage = () => Storage | Promise<Storage>;
 

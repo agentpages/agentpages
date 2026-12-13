@@ -1,9 +1,11 @@
 import type { Capability, RenderLimits } from "@agentpages/protocol";
+import type { HoldLimits } from "@agentpages/server";
 
 /** What the Store of the server advertises. */
 export const CAPABILITY: Omit<Capability, "version" | "render"> = {
   limits: {
     requestTimeoutMs: 30_000,
+    maxWaitMs: 25_000,
     syncIntervalMs: 5000,
     exportTimeoutMs: 30_000,
     maxHtmlBytes: 1_048_576,
@@ -17,6 +19,9 @@ export const CAPABILITY: Omit<Capability, "version" | "render"> = {
   identity: {},
   files: { maxFileBytes: 10_485_760 },
 };
+
+/** Each takes a connection and no more. Who finds no room asks once a second. */
+export const HOLD_LIMITS: HoldLimits = { perPage: 1000, total: 10_000 };
 
 /** Of a picture that is larger, a model sees a smaller copy. */
 export const RENDER_LIMITS: RenderLimits = { maxWidth: 1568, maxHeight: 1568, settleTimeoutMs: 10_000 };

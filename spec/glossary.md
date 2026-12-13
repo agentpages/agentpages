@@ -47,6 +47,8 @@ What each word means in the spec, the code and everything we write. A word has o
 | **Log** | | The commits of one scope in order, each with its `seq`. Not the log of requests. |
 | **Revision** | | How often one document has changed. A version counts for a page, and a `seq` for a log. |
 | **Heads** | `Heads` | The numbers that tell a host whether a page changed since it last looked. |
+| **Hold** | `Hold`, `Holds`, `HoldLimits` | To keep a request for the heads of a page unanswered until they change. |
+| **Wake** | `Wake` | What tells the requests a Store holds that a page may have changed. |
 
 ## Files and comments
 
