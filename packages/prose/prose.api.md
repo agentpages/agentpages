@@ -108,7 +108,7 @@ export interface Edits {
 export const endOf: (input: Pick<Block, "node" | "pos">) => number;
 
 // @public
-export const freshId: (taken: ReadonlySet<unknown>, random: Random) => string;
+export const freshId: (taken: Set<unknown>, random: Random) => string;
 
 // @public
 export interface Grid {
@@ -220,6 +220,9 @@ export interface ProseRefusal {
 
 // @public
 export const read: (doc: Node_2, view: DocView) => ReadResult;
+
+// @public
+export const readOr: <T>(read: () => T) => T | Unreadable;
 
 // @public (undocumented)
 export type ReadResult = {

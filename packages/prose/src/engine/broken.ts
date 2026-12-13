@@ -17,17 +17,16 @@ const isOfWords = (content: Y.Item["content"]): boolean => content instanceof Y.
 export interface Broken {
   /** Whether it says which letters are written again of others. */
   again: boolean;
-  /** Whether it touched a marker, or brought letters that no marker ends. A copy that goes may be a marker. */
+  /** Whether it touched a marker, or brought letters that no marker ends. */
   blocks: boolean;
   isNew: MergeEffect["isNew"];
 }
 
 export const brokenBy = (yjs: Y.Doc, { brought, removed, markers, isNew }: MergeEffect): Broken => {
   const live = brought.filter(({ deleted }) => !deleted);
-  const again = live.some(({ parent }) => parent === againOf(yjs));
   return {
-    again,
+    again: live.some(({ parent }) => parent === againOf(yjs)),
     isNew,
-    blocks: again || markers.size > 0 || removed.some(({ content }) => content instanceof Y.ContentType) || live.some((item) => isOfWords(item.content) && isHomeless(item)),
+    blocks: markers.size > 0 || removed.some(({ content }) => content instanceof Y.ContentType) || live.some((item) => isOfWords(item.content) && isHomeless(item)),
   };
 };

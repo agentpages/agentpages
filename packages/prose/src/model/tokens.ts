@@ -32,7 +32,7 @@ const lettersOf = (block: Node): Token[] => {
   let at = 0;
   const letters = partsOf(block).flatMap((part): Letter[] => (typeof part === "string" ? lettersIn(part) : [part]));
   return letters.map((letter) => {
-    const token = { letter, marks: marks[at] ?? [] };
+    const token = { letter, marks: marks.slice(at, at + 1).flat() };
     at += widthOf(letter);
     return token;
   });

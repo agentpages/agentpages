@@ -1,5 +1,6 @@
 import type { LiveChange, LiveDocument, LiveEdited, LiveVerdict } from "@agentpages/protocol";
 import { proseModel, runsIn, sayRedone, TEXT } from "@agentpages/prose";
+import { vi } from "vitest";
 import * as Y from "yjs";
 import { type Letters, textAt } from "./body.ts";
 
@@ -112,6 +113,12 @@ export const editedIn = (document: Kept, ...ops: unknown[]): LiveEdited => {
   return made;
 };
 
+/** The id of the letter or the marker at a place of a text. */
+export const idAt = (text: Y.Text, at: number): Y.ID => Y.createRelativePositionFromTypeIndex(text, at).item ?? Y.createID(0, 0);
+
+/** A letter as `again` names it. */
+export const keyOf = (id: Y.ID): string => [id.client, id.clock].join(".");
+
 /** The ids Yjs gave the letters of a block. */
 export const letterIds = (document: LiveDocument, block: number): string[] => {
   const text = docFrom(proseModel.state(document)).getText(TEXT);
@@ -188,3 +195,15 @@ export const byEditor = (update: Uint8Array, clients: [number, number]): Uint8Ar
   writeDeletes(encoder, new Map([...ds.clients].map(([at, deletes]) => [at === clients[0] ? clients[1] : at, deletes])));
   return encoder.toUint8Array();
 };
+
+/** How many documents Yjs holds while something is done. */
+export const heldIn = (act: () => void): number => {
+  const get = vi.spyOn(Y.Doc.prototype, "get");
+  act();
+  const held = new Set(get.mock.contexts).size;
+  get.mockRestore();
+  return held;
+};
+
+/** What a document reads as, and what its state reads as when it is all a document holds. */
+export const readings = (document: Kept): string[] => [readText(document), readText({ session: document.session, parts: [proseModel.state(document)] })];

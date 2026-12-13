@@ -128,7 +128,6 @@ const columnsIn = ({ slots }: Grid, random: Random): ((slot: Slot) => string) =>
   const taken = new Set<string>(known.values());
   return ({ col }) => {
     const column = known.get(col) ?? freshId(taken, random);
-    taken.add(column);
     known.set(col, column);
     return column;
   };

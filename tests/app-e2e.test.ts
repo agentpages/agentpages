@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { ALICE } from "./support/app.ts";
+import { ALICE, KEY } from "./support/app.ts";
 import { DOC_HTML, publication, type Publication, visit, type Visit } from "./support/app-doc.ts";
 import { linesIn, textAt } from "./support/body.ts";
 import { isObject } from "./support/json.ts";
@@ -68,7 +68,7 @@ test("[SEC-3] [IDENT-4] a view learns the id and the name of the person, and nei
   await tale.until(async () => (await tale.read()).a1 === "!Alpha");
   await tale.identify();
   const text = JSON.stringify([tale.heard, tale.frame(), await tale.html()]);
-  const secrets = [tale.proof, ALICE.token, ALICE.key, tale.url, String(tale.url.split("/").at(-1))];
+  const secrets = [tale.proof, ALICE.token, KEY, tale.url, String(tale.url.split("/").at(-1))];
   const viewers = viewersIn(tale.heard);
 
   expect(viewers).toStrictEqual([{ id: ANY_ID, name: ALICE.name }]);

@@ -16,10 +16,12 @@ export const ID: string = `[${LETTERS}][${CHARACTERS}]{4}`;
 /** Five characters, the first a letter so that no id reads as a number. */
 const anId = (random: Random): string => pick(LETTERS, random) + Array.from({ length: 4 }, () => pick(CHARACTERS, random)).join("");
 
-/** An id that is not taken. */
-export const freshId = (taken: ReadonlySet<unknown>, random: Random): string => {
+/** An id that is not taken yet, and is from now on. */
+export const freshId = (taken: Set<unknown>, random: Random): string => {
   const id = anId(random);
-  return taken.has(id) ? freshId(taken, random) : id;
+  if (taken.has(id)) return freshId(taken, random);
+  taken.add(id);
+  return id;
 };
 
 /** The ids that blocks and rows have, and where new ones come from. */
@@ -29,11 +31,7 @@ export interface Naming {
 }
 
 /** An id that no block has yet, for one. */
-export const named = ({ taken, random }: Naming): string => {
-  const id = freshId(taken, random);
-  taken.add(id);
-  return id;
-};
+export const named = ({ taken, random }: Naming): string => freshId(taken, random);
 
 /** Every id in a document, and where it is. */
 const idsIn = (doc: Node): { id: unknown; pos: number; isRow: boolean }[] => {

@@ -3,7 +3,7 @@ import { saidBy } from "../model/again.js";
 import { checkAtom, marksIn, nodeOf } from "../model/flat.js";
 import { checkEntries } from "../model/roots.js";
 import { spanIn, spansOf } from "../model/spans.js";
-import { Unreadable } from "../model/unreadable.js";
+import { readOr, Unreadable, valid } from "../model/unreadable.js";
 import { checkLook, lookOf } from "./fold.js";
 import type { MergeEffect } from "./touched.js";
 
@@ -31,11 +31,6 @@ const readTouched = (yjs: Y.Doc, { brought, markers }: MergeEffect): void => {
 
 /** What an update touched that cannot be read, if anything. */
 export const unreadIn = (yjs: Y.Doc, touched: MergeEffect): string | undefined => {
-  try {
-    readTouched(yjs, touched);
-    return undefined;
-  } catch (error) {
-    if (error instanceof Unreadable || error instanceof RangeError) return `The update is not one of a document: ${error.message}`;
-    throw error;
-  }
+  const read = readOr(() => { valid(() => { readTouched(yjs, touched); }); });
+  return read instanceof Unreadable ? `The update is not one of a document: ${read.message}` : undefined;
 };

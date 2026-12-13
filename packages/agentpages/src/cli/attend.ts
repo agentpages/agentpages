@@ -13,7 +13,7 @@ export interface Attending extends Started {
 
 /** Listens, says so and sweeps, until the process is told to stop. */
 export const attend = (app: App, { process, logger, port, ...started }: Attending): Promise<void> =>
-  listen(app, {
+  listen({ app, origin: started.origin }, {
     port,
     meanwhile: async () => {
       const stopSweeping = sweeping(app, logger);

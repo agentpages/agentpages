@@ -7,7 +7,7 @@ export { parseMarkdown, type Written } from "./markdown/parse.js";
 export { printMarkdown } from "./markdown/quick.js";
 export { LOOSE, type Run, runsIn, startOf } from "./model/flat.js";
 export { blockOf, blocksIn, groupsIn, typeOfGroup } from "./model/nested.js";
-export { Unreadable } from "./model/unreadable.js";
+export { readOr, Unreadable } from "./model/unreadable.js";
 export { spansOf } from "./model/spans.js";
 export { againOf, yjsOf } from "./model/again.js";
 export { type Difference, differenceOf } from "./model/between.js";

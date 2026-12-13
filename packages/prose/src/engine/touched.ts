@@ -14,22 +14,22 @@ export interface MergeEffect {
 }
 
 /** Where the first struct of a client that a transaction brought is among all of that client. */
-const firstOf = ({ beforeState, doc }: Y.Transaction, client: number): number => {
-  const [structs, clock] = [doc.store.clients.get(client) ?? [], beforeState.get(client) ?? 0];
+const firstOf = ({ beforeState, doc }: Y.Transaction, [client, structs]: [number, (Y.Item | Y.GC)[]]): number => {
+  const clock = beforeState.get(client) ?? 0;
   return clock < Y.getState(doc.store, client) ? Y.findIndexSS(structs, clock) : structs.length;
 };
 
 const isItem = (struct: unknown): struct is Y.Item => struct instanceof Y.Item;
 
 const broughtBy = (transaction: Y.Transaction): Y.Item[] =>
-  [...transaction.doc.store.clients].flatMap(([client, structs]) => structs.slice(firstOf(transaction, client)).filter(isItem));
+  [...transaction.doc.store.clients].flatMap(([client, structs]) => structs.slice(firstOf(transaction, [client, structs])).filter(isItem));
 
 const removedBy = (transaction: Y.Transaction): Y.Item[] => {
-  const removed: Y.Item[] = [];
+  const removed = new Set<Y.Item>();
   Y.iterateDeletedStructs(transaction, transaction.deleteSet, (struct) => {
-    if (isItem(struct) && struct.id.clock < (transaction.beforeState.get(struct.id.client) ?? 0)) removed.push(struct);
+    if (isItem(struct) && struct.id.clock < (transaction.beforeState.get(struct.id.client) ?? 0)) removed.add(struct);
   });
-  return removed;
+  return [...removed];
 };
 
 /** The marker that an item is, or is an attribute of, if any. */

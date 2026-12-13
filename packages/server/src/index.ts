@@ -1,6 +1,8 @@
 export * from "./access/permits.js";
 export type * from "./access/principal.js";
+export type { HoldLimits } from "./holds/holds.js";
 export * from "./memory/storage.js";
+export * from "./memory/wake.js";
 export * from "./ops/store.js";
 export type * from "./ports/compiler.js";
 export type * from "./ports/ids.js";

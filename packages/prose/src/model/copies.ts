@@ -1,13 +1,11 @@
 import * as Y from "yjs";
-import { type Again, entriesIn, keyOf, type Letter, lettersIn, yjsOf } from "./again.js";
+import { type Again, entriesIn, isMarker, keyOf, type Letter, lettersIn, runOfNew, yjsOf } from "./again.js";
 import { byKey, type IdRun, isWithin, joinedBy } from "./ranges.js";
 import { rootsOf } from "./roots.js";
 import { allWritten, AT_ONCE, deleted, type TextWrite } from "./writing.js";
 
 /** The letters that an entry says are replaced. */
 export const runOfOld = ({ client, clock, length }: Again): IdRun => ({ client, from: clock, to: clock + length });
-
-const runOfNew = ({ by, copy, length }: Again): IdRun => ({ client: by, from: copy, to: copy + length });
 
 /** The items of some letters. None is looked at twice, however many runs name it. */
 const itemsOf = (yjs: Y.Doc, runs: readonly IdRun[]): Set<unknown> => {
@@ -58,8 +56,11 @@ export const copiesOf = (text: Y.Text): Copies => {
 /** What takes letters out of a text, from the last to the first. */
 export const takenOut = (text: Y.Text, letters: readonly Letter[]): TextWrite[] => letters.toReversed().flatMap(({ at }) => deleted(text, [at, 1]));
 
-/** Leaves one copy of each letter: the first that none was written in place of. Only a Store chooses among copies. */
-export const onceEach = (text: Y.Text): void => {
+/**
+ * Leaves one copy of each letter: the first that none was written in place of. Only a Store chooses among copies.
+ * Returns whether the marker of a block went.
+ */
+export const onceEach = (text: Y.Text): boolean => {
   const yjs = yjsOf(text);
   const [copies, sameOf, isReplaced] = [lettersAmong(text, namedIn(yjs)), samesOf(yjs), isWithin(entriesIn(yjs).map(runOfOld))];
   const stays = new Map<string, Letter>();
@@ -67,7 +68,9 @@ export const onceEach = (text: Y.Text): void => {
     const same = sameOf(copy);
     if (!stays.has(same)) stays.set(same, copy);
   }
-  allWritten(yjs, [takenOut(text, copies.filter((copy) => stays.get(sameOf(copy)) !== copy)), AT_ONCE]);
+  const others = copies.filter((copy) => stays.get(sameOf(copy)) !== copy);
+  allWritten(yjs, [takenOut(text, others), AT_ONCE]);
+  return others.some(isMarker);
 };
 
 /** The copies that a text has of letters that a person took away, when none of them was written again by now. */

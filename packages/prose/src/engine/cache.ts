@@ -16,22 +16,21 @@ const MOST = 8;
 
 const folds = new Map<string, Folded>();
 
-const isSame = (one: Uint8Array, other: Uint8Array | undefined): boolean =>
-  other !== undefined && one.length === other.length && one.every((byte, at) => byte === other[at]);
+/** Whether two updates are the same. None is the start of another. */
+const isSame = (one: Uint8Array, other: Uint8Array | undefined): boolean => other !== undefined && one.every((byte, at) => byte === other[at]);
 
 /**
- * Whether a fold holds the parts of a document, or the start of them. The parts of a revision never change, and no
- * update of a session is ever saved twice, since the second would bring nothing new: so the same last part at the same
- * place is the same revision, in any process.
+ * Whether the fold of a session holds the parts of a document, or the start of them. The parts of a revision never
+ * change, and no update of a session is ever saved twice, since the second would bring nothing new: so the same last
+ * part at the same place is the same revision, in any process.
  */
-const isStartOf = ({ session, parts }: LiveDocument, fold: Folded): boolean =>
-  fold.session === session && fold.count <= parts.length && isSame(fold.last, parts[fold.count - 1]);
+const isStartOf = ({ parts }: LiveDocument, { count, last }: Folded): boolean => isSame(last, parts[count - 1]);
 
-const caughtUp = ({ parts }: LiveDocument, fold: Folded): Folded => {
-  const later = parts.slice(fold.count);
-  for (const part of later) Y.applyUpdate(fold.yjs, part);
-  return later.length === 0 ? fold : { ...fold, count: parts.length, last: parts.at(-1) ?? fold.last };
-};
+const caughtUp = ({ parts }: LiveDocument, fold: Folded): Folded =>
+  parts.slice(fold.count).reduce(({ session, count, yjs }, last) => {
+    Y.applyUpdate(yjs, last);
+    return { session, count: count + 1, last, yjs };
+  }, fold);
 
 const foldOf = (document: LiveDocument): Folded => {
   const cached = folds.get(document.session);
@@ -43,8 +42,7 @@ const foldOf = (document: LiveDocument): Folded => {
 
 const keep = (fold: Folded): void => {
   folds.set(fold.session, fold);
-  const [oldest] = folds.keys();
-  if (folds.size > MOST && oldest !== undefined) folds.delete(oldest);
+  for (const older of [...folds.keys()].slice(0, -MOST)) folds.delete(older);
 };
 
 /** A document as Yjs holds it, to read and not change. */

@@ -27,7 +27,7 @@ A page is untrusted, and Playwright reads whatever it says: one that writes 512 
 
 ## The network of a page
 
-`startProxy(network)` starts the HTTP proxy through which a browser makes every connection. For each one it looks the name up once, checks the address, and dials that address. A connection to an address that is not of the public internet, or that is one of this computer, is closed without an answer. A redirect is a new connection, and the browser connects to nothing itself, so neither a redirect nor a name that changes its address gets around the check. The one exception is the origin of the deployment and those under it, which are dialed on the loopback interface.
+`startProxy(network)` starts the HTTP proxy through which a browser makes every connection. For each one it looks the name up once, checks the address, and dials that address. A connection to an address that is not of the public internet, or that is one of this computer, is closed without an answer. A redirect is a new connection, and the browser connects to nothing itself, so neither a redirect nor a name that changes its address gets around the check. The one exception is the origin of the deployment and those under it, at the port of the deployment. They are dialed where the host of the deployment leads, this computer included, whatever a name under it answers.
 
 ## Where things are
 

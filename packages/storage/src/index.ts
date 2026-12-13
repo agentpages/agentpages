@@ -39,6 +39,20 @@ export interface Storage extends Reader {
   transact<T>(locks: readonly Key[], run: (tx: Tx) => Promise<T>): Promise<T>;
 }
 
+/**
+ * How the processes of a Store tell each other that something under a lock changed. A Store works without any wake being
+ * heard: what waits for one looks again by itself in the end.
+ */
+export interface Wake {
+  /** Called after a change under the lock `key` was saved. Every process of the Store hears of it. */
+  wake(key: Key): Promise<void>;
+  /**
+   * Calls `woken` after each `wake` of `key`, from when the promise resolves until the function it resolves with is
+   * called. It may call it more often.
+   */
+  watch(key: Key, woken: () => void): Promise<() => void>;
+}
+
 export interface Clock {
   /** Milliseconds since the Unix epoch. */
   now(): number;

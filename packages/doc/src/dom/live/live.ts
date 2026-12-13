@@ -1,3 +1,4 @@
+import { Unreadable } from "@agentpages/prose";
 import { EditorState, type Plugin } from "prosemirror-state";
 import { schema } from "../schema/schema.js";
 import { binding, type Bound, documentOf } from "./binding.js";
@@ -15,5 +16,6 @@ export interface EditorOpening {
 /** The state of an editor of a live document. What it cannot show it leaves as it is, and the person cannot type. */
 export const openState = (bound: Bound, { random, plugins }: EditorOpening): EditorState => {
   const doc = documentOf(bound.text);
-  return EditorState.create({ schema, ...(doc === null ? {} : { doc }), plugins: [...plugins, undoing(bound), ids(random), binding(bound, doc === null)] });
+  const isForeign = doc instanceof Unreadable;
+  return EditorState.create({ schema, ...(isForeign ? {} : { doc }), plugins: [...plugins, undoing(bound), ids(random), binding(bound, isForeign)] });
 };

@@ -81,12 +81,6 @@ export const gate = (): Gate => {
   };
 };
 
-/** Lets everything that can run without a timer run. */
-export const settled = (): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
-
 export const RUNS = "run/";
 
 /** A run that reads how many runs came before, does `meanwhile`, then adds itself. Serial runs get their own number. */

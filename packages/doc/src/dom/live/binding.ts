@@ -1,4 +1,4 @@
-import { againOf, blockOf, complete, differenceOf, groupsIn, isTyping, type Run, spansOf, stepsWritten, tooLargeOf, typeOfGroup, type TooLarge, Unreadable, yjsOf } from "@agentpages/prose";
+import { againOf, blockOf, complete, differenceOf, groupsIn, isTyping, readOr, type Run, spansOf, stepsWritten, tooLargeOf, typeOfGroup, type TooLarge, Unreadable, yjsOf } from "@agentpages/prose";
 import { Fragment, type Node } from "prosemirror-model";
 import { type EditorState, Plugin, PluginKey, type Transaction } from "prosemirror-state";
 import { ReplaceStep, Transform } from "prosemirror-transform";
@@ -29,18 +29,8 @@ const made = (nodes: readonly Node[]): Node => schema.node("doc", null, nodes);
 
 const blocksOf = (groups: readonly Group[]): Node[] => groups.map((group) => blockOf(group, schema));
 
-/** What a read gives, or null when the text holds what this editor does not know. */
-const readOrNull = <T>(read: () => T): T | null => {
-  try {
-    return read();
-  } catch (error) {
-    if (error instanceof Unreadable) return null;
-    throw error;
-  }
-};
-
-/** The document of a text, as this editor shows it, or null when it holds what this editor does not know. */
-export const documentOf = (text: Y.Text): Node | null => readOrNull(() => made(blocksOf(shownIn(text))));
+/** The document of a text, as this editor shows it, or why it cannot when the text holds what this editor does not know. */
+export const documentOf = (text: Y.Text): Node | Unreadable => readOr(() => made(blocksOf(shownIn(text))));
 
 type Events = readonly Y.YEvent<Y.AbstractType<unknown>>[];
 
@@ -139,8 +129,8 @@ const allBlocks = (text: Y.Text, doc: Node): [number, number, Node[]] => [0, doc
  */
 const shownChange = (state: EditorState, [text, events]: [Y.Text, Events | "all"]): Transaction => {
   const { doc } = state;
-  const touched = readOrNull(() => (events === "all" || isForeign(state) ? allBlocks(text, doc) : touchedBlocks(text, [events, doc])));
-  return touched === null ? state.tr.setMeta(BINDING, true) : followed(cellsFollowed(replaced(state, touched), state), state).setMeta(BINDING, false);
+  const touched = readOr(() => (events === "all" || isForeign(state) ? allBlocks(text, doc) : touchedBlocks(text, [events, doc])));
+  return touched instanceof Unreadable ? state.tr.setMeta(BINDING, true) : followed(cellsFollowed(replaced(state, touched), state), state).setMeta(BINDING, false);
 };
 
 /** Whether a transaction is of the person, and not one that shows what changed without it. */

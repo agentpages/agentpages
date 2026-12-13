@@ -167,6 +167,15 @@ test.each<[string, [number, Answer][], boolean[]]>([
   expect(await threeRequests(script)).toStrictEqual(reached);
 });
 
+test("[HOST-19] a request that the page gives up ends, and says nothing of whether the Store is reached", async () => {
+  const { link, reached } = subject(silent);
+  const leaving = new AbortController();
+  const answer = link.host({ operation: "pages_heads", input: {}, requestId: "the-request" }, leaving.signal);
+  leaving.abort();
+  expect(await answer).toStrictEqual(UNAVAILABLE);
+  expect(reached).toStrictEqual([]);
+});
+
 test("[SHELL-12] a server that answers too late is Unavailable", async () => {
   const { link, reached } = subject(silent, { timeoutMs: 1 });
   expect(await link.view({ method: "m", params: {}, url: "u", requestId: "the-request" })).toStrictEqual(UNAVAILABLE);

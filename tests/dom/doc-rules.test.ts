@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { attrsOf, editing, type Editor, idsIn, page, press, savedIn, spansOf, type } from "../support/doc-editor.ts";
+import { attrsOf, editing, type Editor, idsIn, others, page, press, savedIn, spansOf, type } from "../support/doc-editor.ts";
 
 /** An editor after something was typed at the start of a paragraph in an item. */
 const typedInItem = async (typed: string): Promise<Editor> => {
@@ -135,4 +135,15 @@ test("nothing typed in code is a sign", async () => {
   await type(editor, "**b** https://a.test ");
 
   expect(spansOf(editor, 0)).toStrictEqual([["**b** https://a.test "]]);
+});
+
+test("letters that no block held get a block of their own once the person types in them", () => {
+  const editor = editing(["---"]);
+  others(editor, (text) => { text.insert(0, "ab"); });
+  editor.view.dispatch(editor.view.state.tr.insertText("c", 3));
+  editor.flush();
+
+  expect(page(editor).map((line) => line.replaceAll("|", ""))).toStrictEqual(["abc", "---"]);
+  expect(idsIn(editor)).toStrictEqual([expect.stringMatching(/^[a-z][a-z2-9]{4}$/u), "b1"]);
+  expect(savedIn(editor)).toBe("abc\n");
 });

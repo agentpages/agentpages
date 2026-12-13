@@ -5,16 +5,22 @@
 ```ts
 
 import { Agent } from '@agentpages/server';
+import { Capability } from '@agentpages/protocol';
 import { Clock } from '@agentpages/storage';
+import { HoldLimits } from '@agentpages/server';
 import { LogRecord } from '@agentpages/protocol';
 import { McpUiPermissions } from '@agentpages/protocol';
 import { PageInfo } from '@agentpages/protocol';
+import { RateLimiter } from '@agentpages/server';
 import { RenderProcess } from '@agentpages/renderer';
 import { Storage as Storage_2 } from '@agentpages/storage';
+import { StoreConfig } from '@agentpages/server';
 import { TypeInfo } from '@agentpages/protocol';
 import { TypesPublishParams } from '@agentpages/protocol';
 import { ViewerAccess } from '@agentpages/protocol';
 import { Visitor } from '@agentpages/server';
+import { Wake } from '@agentpages/storage';
+import { WakeRecord } from '@agentpages/server';
 
 // @public (undocumented)
 export interface App {
@@ -26,7 +32,7 @@ export interface App {
 // @public (undocumented)
 export interface AppLogger {
     // (undocumented)
-    log(record: LogRecord | HttpRecord): void;
+    log(record: LogRecord | WakeRecord | HttpRecord): void;
 }
 
 // @public
@@ -54,6 +60,9 @@ export interface Authenticator {
 export type Browser = Pick<ServeOptions, "assets" | "startBrowser">;
 
 // @public
+export const CAPABILITY: Omit<Capability, "version" | "render">;
+
+// @public
 export interface CliProcess {
     // (undocumented)
     argv: readonly string[];
@@ -66,6 +75,9 @@ export interface CliProcess {
         node: string;
     };
 }
+
+// @public
+export const HOLD_LIMITS: HoldLimits;
 
 // @public
 export interface HttpRecord {
@@ -110,17 +122,22 @@ export interface OpenRequest {
 export interface Options {
     // (undocumented)
     assets: Assets;
+    authenticator: Authenticator;
+    capability: StoreConfig["capability"];
     // (undocumented)
     clock: Clock;
+    holds: HoldLimits;
+    key: string;
+    // (undocumented)
+    limiter: RateLimiter;
     // (undocumented)
     logger: AppLogger;
     origin: string;
-    // (undocumented)
-    secrets: Secrets;
     startBrowser?: () => RenderProcess;
     // (undocumented)
     storage: Storage_2;
     types: readonly SeededType[];
+    wake: Wake;
 }
 
 // @public
@@ -130,21 +147,23 @@ export interface Output {
 }
 
 // @public
-export const run: (process: CliProcess, browser: Browser) => Promise<number>;
+export const readAssets: (folder: URL) => Pick<Options, "assets" | "types">;
 
 // @public
-export interface Secrets {
-    key: string;
-    name: string;
-    subject: string;
-    token: string;
-}
+export const run: (process: CliProcess, browser: Browser) => Promise<number>;
 
 // @public
 export type SeededType = Omit<TypesPublishParams, "opId" | "baseVersion">;
 
 // @public
-export const tokenAuthenticator: (secrets: Secrets) => Authenticator;
+export const tokenAuthenticator: (input: TokenUser) => Authenticator;
+
+// @public
+export interface TokenUser {
+    name: string;
+    subject: string;
+    token: string;
+}
 
 // (No @packageDocumentation comment for this package)
 

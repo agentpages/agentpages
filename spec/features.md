@@ -180,6 +180,8 @@ What `agentpages` does for the person who runs it.
 | CMD-12 | Bring the document editor | Has the type of prose documents ready for an agent | Built |
 | CMD-13 | Survive bad connections | Goes on when a request is broken or its sender goes away | Built |
 | CMD-14 | Lock a picture's address | Frames a page for its picture at an address that works for a minute, for that page alone | Built |
+| CMD-15 | Serve behind a proxy | Is reached at the origin it is told, over TLS, and says what to change when a request is for another | Built |
+| CMD-16 | Take the parts of a host | Uses the login, the limits and the browser code that whoever hosts it brings | Built |
 
 ## Taking pictures
 
@@ -222,3 +224,4 @@ What `@agentpages/protocol`, `@agentpages/client` and `@agentpages/conformance` 
 | PKG-8 | Run in a browser | Supplies a browser's clock, ids and messages to a page | Built |
 | PKG-9 | Conformance tests | Proves that another Store or storage follows the spec | Built |
 | PKG-10 | Cause failures | Makes a storage fail at a chosen step, for tests | Built |
+| PKG-11 | Read the docs | Compiles the code that each README shows | Built |

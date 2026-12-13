@@ -1,12 +1,12 @@
 # agentpages
 
-A Store of the [agentpages protocol](../../spec/agentpages.md), its MCP server and its host, for one person on one computer.
+A Store of the [agentpages protocol](../../spec/agentpages.md), its MCP server and its host. The command serves one person, and [a server of your own](#hosting-it-yourself) whoever your login knows.
 
 ## The command
 
-`agentpages [--port 4747] [--data ~/.agentpages]` serves until it gets SIGINT or SIGTERM. Then it gives the requests it has 5 seconds.
+`agentpages [--port 4747] [--origin http://localhost:4747] [--data ~/.agentpages] [--max-wait 25]` serves until it gets SIGINT or SIGTERM. Then it gives the requests it has 5 seconds.
 
-- It listens on 127.0.0.1 and ::1 only, and serves `http://localhost:<port>`. A link holds the port, so keep one port for one data directory.
+- It listens on 127.0.0.1 and ::1 only, and serves `http://localhost:<port>`, or the `--origin` of a proxy in front of it. A link holds the origin, so keep one for one data directory.
 - The data directory holds `pages.sqlite` and `secrets.json`, which is made once. It is made for its user alone.
 - It takes pictures of pages when Chromium is installed: `pnpm exec playwright install --only-shell chromium`, about 100 MB. It looks once, at its start, and without it agents have no `pages_render`.
 - It writes how to connect an agent and a browser to the standard error, and the log to the standard output, as JSON, one object a line.
@@ -16,14 +16,47 @@ A Store of the [agentpages protocol](../../spec/agentpages.md), its MCP server a
 ## The handler
 
 ```ts
-import { open } from "agentpages";
+import { HOLD_LIMITS, open } from "agentpages";
 
-const app = await open({ storage, origin: "http://localhost:4747", secrets, clock, logger, assets, types });
+const app = await open({ storage, wake, holds: HOLD_LIMITS, origin: "https://pages.example", key, authenticator, capability, limiter, clock, logger, assets, types });
 
 const response = await app.fetch(request);
 ```
 
-`open` opens no socket: an HTTP server passes it each request, with the host the request named in its URL. It publishes every type of `types` that is missing or changed, and rejects when it cannot. Two versions of this package that share one storage publish their types again at each start: do not run them together. With `startBrowser` it renders pages, through [@agentpages/renderer](../renderer/README.md), and `close` ends the render that runs. `sweep` clears up to 1000 records that are past their retention; call it again until it resolves with 0.
+`open` opens no socket: an HTTP server passes it each request, with the host the request named and the scheme of `origin` in its URL, and a `signal` that is aborted when the connection closes: the Store then no longer holds the request. It publishes every type of `types` that is missing or changed, and rejects when it cannot. Two versions of this package that share one storage publish their types again at each start: do not run them together. With `startBrowser` it renders pages, through [@agentpages/renderer](../renderer/README.md), and `close` ends the render that runs. `close` also answers every request the Store holds, so call it before the HTTP server waits for its last answers. `sweep` clears up to 1000 records that are past their retention; call it again until it resolves with 0.
+
+## Hosting it yourself
+
+One person on a server needs no code. Put a proxy with TLS in front of the command, on the same computer:
+
+```sh
+agentpages --origin https://pages.example
+```
+
+- The names `pages.example` and `*.pages.example` lead to the proxy, and its certificate is for both: each page has a name of its own.
+- The proxy sends every request to `http://127.0.0.1:4747`, with the `Host` header as it came. One for another host is refused with 403 and what to change.
+- The proxy waits for an answer for more than 25 seconds, which is how long the server may hold a request. For one that cuts off sooner, give `--max-wait` fewer seconds than it waits: `--max-wait 10`. With 0 the server holds no request, and a page asks once a second.
+- Nothing but `localhost` is served without TLS: a browser keeps back from such a page what the shell needs.
+- For pictures, `pages.example` must also be reachable from the computer itself, with a certificate it trusts.
+
+For more than that, call `open` with parts of your own:
+
+| Option | What the command gives it | Another one |
+|---|---|---|
+| `storage` | `openSqliteStorage` of [@agentpages/sqlite](../sqlite/README.md) | Any `Storage` |
+| `wake` | `storage.across(createMemoryWake(), { everyMs: 100 })` | Any `Wake` that reaches every process of the server |
+| `key` | Made once, in `secrets.json` | 32 characters or more that nobody can guess. Another key changes the ids of viewers |
+| `authenticator` | `tokenAuthenticator({ subject, name, token })` | An `Authenticator` over your login. `/signin` is a part of `tokenAuthenticator`, so yours answers its own sign-in from `respond` |
+| `capability` | `CAPABILITY` | `{ ...CAPABILITY, limits: { … } }`. `--max-wait` is its `maxWaitMs` |
+| `limiter` | `unlimited` of [@agentpages/server](../server/README.md) | Any `RateLimiter` |
+| `holds` | `HOLD_LIMITS` | `{ perPage, total }`: how many viewers one process lets wait |
+| `assets`, `types` | `readAssets(folder)` | The same with your own CSS after `shellCss`, or with more types |
+
+The files of `readAssets` are at `agentpages/assets/*`:
+
+```ts
+const { assets, types } = readAssets(new URL(".", import.meta.resolve("agentpages/assets/shell.js")));
+```
 
 ## What it serves
 
@@ -38,7 +71,7 @@ const response = await app.fetch(request);
 | `POST /open`, `/host`, `/view` | What the shell asks of the Store, as an `Answer` | A browser on the main origin, or the one of a render |
 | `GET {pageId}.{host}/frame/{ticket}` | The view of a page, and nothing else | The iframe of the shell |
 
-Any other host is refused with 403.
+Any other host is refused with 403, in words that name the origin.
 
 ## Limits
 
@@ -51,7 +84,7 @@ Any other host is refused with 403.
 - **The ticket.** `/open` answers the address of the view, which holds a ticket. The link and the viewer are sealed in it with AES-256-GCM, so the page learns neither. It lasts a minute, for one version of one page, and access is checked again when it is used.
 - **The pass.** A render proves with a pass that it may read one page, for a minute, as a viewer nobody knows. It is sealed as a ticket is, with a key of its own: a page can read its ticket, and a ticket is never a pass. It is in the address of the document around the page, which the page cannot read, and goes with each request as `Authorization: Render <pass>`.
 - **The policy.** A view gets the content security policy MCP Apps builds from its `csp`. A source that is not a plain scheme, host and port is left out, and so is one that covers the deployment.
-- **Who is who.** An `Authenticator` says which person a request is from. `tokenAuthenticator` knows one person, as an agent by the token and as a viewer by the session, so they read and write in a browser what their agent published.
+- **Who is who.** An `Authenticator` says which person a request is from. `tokenAuthenticator` knows one person, as an agent by the token and as a viewer by the session, which is made from the token. So they read and write in a browser what their agent published.
 - **Logs.** The logger gets every record of the Store, and one `HttpRecord` for each HTTP request, which names the route and never the path.
 
 ## Where things are

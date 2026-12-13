@@ -6,6 +6,7 @@ import { attend } from "./attend.js";
 import { openData } from "./data.js";
 import type { Flags } from "./flags.js";
 import { logTo } from "./log.js";
+import { partsWith } from "./parts.js";
 import type { CliProcess } from "./process.js";
 
 const clock: Clock = { now: () => Date.now() };
@@ -18,17 +19,16 @@ export interface ServeOptions extends Omit<Flags, "help"> {
 }
 
 /** Serves what the data directory keeps, until the process is told to stop. */
-export const serve = async (process: CliProcess, { port, data, assets, startBrowser }: ServeOptions): Promise<void> => {
-  const { origin } = new URL(`http://localhost:${port}`);
+export const serve = async (process: CliProcess, { port, origin, data, maxWaitMs, assets, startBrowser }: ServeOptions): Promise<void> => {
   const logger = logTo(process.stdout);
   const browser = readAssets(assets);
-  const { secrets, storage } = openData(data, clock);
+  const { secrets, ...kept } = openData(data, clock);
   try {
     const problem = await whyNot(startBrowser(origin));
     if (problem !== undefined) logger.log({ at: new Date(clock.now()).toISOString(), source: "browser", cause: problem });
-    const app = await open({ storage, origin, secrets, clock, logger, ...browser, ...(problem === undefined && { startBrowser: () => startBrowser(origin) }) });
+    const app = await open({ ...kept, origin, clock, logger, ...partsWith(secrets, maxWaitMs), ...browser, ...(problem === undefined && { startBrowser: () => startBrowser(origin) }) });
     await attend(app, { process, logger, port, origin, data, problem, token: secrets.token });
   } finally {
-    storage.close();
+    kept.storage.close();
   }
 };

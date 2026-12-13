@@ -3,7 +3,7 @@ import * as Y from "yjs";
 import { KIND } from "./names.js";
 import { type AtomName, type BlockName, type DocSchema, type MarkName, schema, type SpanName, type TablePart } from "./schema.js";
 import { isSpanName, type Spanned, stretchesIn } from "./spans.js";
-import { unreadable, Unreadable } from "./unreadable.js";
+import { unreadable, valid } from "./unreadable.js";
 
 /** The key of a marker that names its block. */
 const TYPE = "type";
@@ -173,13 +173,7 @@ const made = (run: Run, into: DocSchema): Node => {
 };
 
 /** What a run is: a block, or a table, a row or a cell with nothing in it. It changes nothing. An attribute or a mark that is not valid cannot be read. */
-export const nodeOf = (run: Run, into: DocSchema = schema): Node => {
-  try {
-    return made(run, into);
-  } catch (error) {
-    throw error instanceof RangeError ? new Unreadable(error.message) : error;
-  }
-};
+export const nodeOf = (run: Run, into: DocSchema = schema): Node => valid(() => made(run, into));
 
 /** What a block or a row is called, or the column of a cell. */
 export const nameOf = ({ attrs }: Node): unknown => attrs.column ?? attrs.id;

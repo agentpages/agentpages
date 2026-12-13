@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { copied, editing, idsIn, page, paste, press, selectAll, selectBlock, spansOf } from "../support/doc-editor.ts";
 
 const pasted = (html: string, into = ["|"]): string[] => {
@@ -187,6 +187,15 @@ test("into code only text is pasted, as it is", () => {
 
   expect(code).toStrictEqual(["x", "  $ a\\n  https://a.test\\n|"]);
   expect(page(editor)).toStrictEqual(["x", "  $ a\\n  https://a.test\\nhttps://a.test|"]);
+});
+
+test("into code a program pastes text without a clipboard", () => {
+  vi.stubGlobal("ClipboardEvent", class extends Event { clipboardData = null; });
+  onTestFinished(() => { vi.unstubAllGlobals(); });
+  const editor = editing(["$ a|"]);
+
+  expect(editor.view.pasteText("b")).toBe(true);
+  expect(page(editor)).toStrictEqual(["$ ab|"]);
 });
 
 test("pasting an address makes what is selected a link, or is one", () => {

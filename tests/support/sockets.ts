@@ -9,19 +9,30 @@ export const portOf = (server: Server): number => {
   return typeof address === "string" ? 0 : Number(address?.port);
 };
 
-/** A server of something else, which keeps a port to itself. */
-export const occupying = async (host: string): Promise<{ server: Server; port: number }> => {
-  const server = createServer().listen(0, host);
+const listening = async (host: string, port: number): Promise<Server> => {
+  const server = createServer().listen(port, host);
   await once(server, "listening");
-  return { server, port: portOf(server) };
+  return server;
 };
 
-/** A port nothing listens on. */
-export const freePort = async (): Promise<number> => {
-  const { server, port } = await occupying("127.0.0.1");
+const closed = async (server: Server): Promise<void> => {
   server.close();
   await once(server, "close");
-  return port;
+};
+
+/** A port nothing listens on, at either loopback address. */
+export const freePort = async (): Promise<number> => {
+  const server = await listening("127.0.0.1", 0);
+  const port = portOf(server);
+  const isFree = await listening("::1", port).then(closed).then(() => true, () => false);
+  await closed(server);
+  return isFree ? port : freePort();
+};
+
+/** A server of something else, which keeps a port to itself at one loopback address. */
+export const occupying = async (host: string): Promise<{ server: Server; port: number }> => {
+  const port = await freePort();
+  return { server: await listening(host, port), port };
 };
 
 export interface Asked extends RequestOptions {
@@ -56,6 +67,15 @@ export const socketTo = async (port: number, text: string): Promise<Socket> => {
   await once(socket, "connect");
   socket.write(text);
   return socket;
+};
+
+/** Everything a connection receives from now on. */
+export const receivedBy = (socket: Socket): (() => string) => {
+  const texts: string[] = [];
+  socket.on("data", (bytes) => {
+    texts.push(String(bytes));
+  });
+  return () => texts.join("");
 };
 
 /** Resolves once `condition` holds, whatever the timers of the test do. */

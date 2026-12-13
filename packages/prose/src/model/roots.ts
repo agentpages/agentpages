@@ -1,6 +1,6 @@
 import * as Y from "yjs";
-import { type Again, entriesIn } from "./again.js";
-import { byKey, lastUpTo, type Lead, leadingTo } from "./ranges.js";
+import { type Again, entriesIn, runOfNew } from "./again.js";
+import { byKey, joinedBy, lastUpTo, type Lead, leadingTo } from "./ranges.js";
 import { Unreadable } from "./unreadable.js";
 
 /** Letters of a client that an entry says the same of, and what: which client wrote those they replace, and how many clocks on. Nothing is said of the others. */
@@ -49,11 +49,11 @@ const followedIn = (yjs: Y.Doc): ((id: Y.ID) => Lead) => {
 /** Reads which letter each letter of a document is: the first one, by the entries from each copy to the one it replaced. */
 export const rootsOf = (yjs: Y.Doc): ((id: Y.ID) => Y.ID) => leadingTo(followedIn(yjs));
 
-/** Follows some entries to the first letters. Letters that are in place of each other are an error. */
+/** Follows some entries to the first letters, from each letter once. Letters that are in place of each other are an error. */
 export const checkEntries = (yjs: Y.Doc, entries: readonly Again[]): void => {
   const followed = followedIn(yjs);
-  for (const { by, copy, length } of entries) {
-    let clock = copy;
-    while (clock < copy + length) clock = followed(Y.createID(by, clock)).to;
+  for (const { client, from, to } of [...joinedBy(entries.map(runOfNew)).values()].flat()) {
+    let clock = from;
+    while (clock < to) clock = followed(Y.createID(client, clock)).to;
   }
 };

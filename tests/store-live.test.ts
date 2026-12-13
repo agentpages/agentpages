@@ -35,7 +35,7 @@ const editFails = async (target: World, input: unknown): Promise<unknown> => err
 /** What a read of the text answers alice: its revision and its letters, or the error. */
 const read = async (target: World, fields: object = {}): Promise<unknown> => {
   const answer = await target.read({ input: reading(fields), principal: ALICE });
-  return answer.kind === "result" ? answer.result : errorOf(answer);
+  return answer.kind === "result" ? resultOf(LIVE_SCHEMAS.read.result, answer) : errorOf(answer);
 };
 
 const get = async (target: World, fields: object = {}): Promise<StateGetResult> =>

@@ -17,6 +17,7 @@ import { Port } from '@agentpages/protocol';
 import { Scope } from '@agentpages/protocol';
 import { StateGetParams } from '@agentpages/protocol';
 import { StateHistoryResult } from '@agentpages/protocol';
+import { StateLimits } from '@agentpages/protocol';
 import { StateListParams } from '@agentpages/protocol';
 import { StateListResult } from '@agentpages/protocol';
 import { Timers } from '@agentpages/protocol';
@@ -142,13 +143,14 @@ export interface State {
     follow(following: Following, to: Follower): Cancel;
     // (undocumented)
     get(params: StateGetParams): Promise<CallResult<Document_2 | null>>;
+    readonly limits: StateLimits;
     // (undocumented)
     list(params: StateListParams): Promise<CallResult<StateListResult>>;
     live(document: {
         collection: string;
         id: string;
     }): LiveHandle;
-    watchUnsent(listen: (unsent: number) => void): Cancel;
+    watchUnsent(listen: (unsent: number, answered: boolean) => void): Cancel;
 }
 
 // (No @packageDocumentation comment for this package)

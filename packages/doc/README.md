@@ -15,13 +15,13 @@ const { typeId, title, description, instructions, collections, exports, content 
 ## The session
 
 ```ts
-const session = createDocSession({ state, timers, access: capability.access, maxUpdateBytes });
+const session = createDocSession({ state, timers, access: capability.access });
 const stop = session.watch((body, status) => show(body, status));
 ```
 
 `createDocSession` keeps a [Yjs](https://yjs.dev) document equal to the Store's, and saves every change made in it. It has no DOM. `body` is the text that holds the blocks; it is null until the document was read, and another one once the document was deleted and read again.
 
-- **Saving.** Changes are gathered for 250 ms and saved one update at a time: what is made meanwhile is merged into the next, up to `maxUpdateBytes` in each. A change that is larger is written as several, and one undo takes all of them back. What an undo says of the letters it brings back goes in the same save as they do. A row of a table, or a block that moves, that is too large by itself is not written, and the person is told. `flush()` saves at once.
+- **Saving.** Changes are gathered for 250 ms and saved one update at a time: what is made meanwhile is merged into the next, up to the `maxUpdateBytes` of `state.limits` in each. A change that is larger is written as several, and one undo takes all of them back. What an undo says of the letters it brings back goes in the same save as they do. A row of a table, or a block that moves, that is too large by itself is not written, and the person is told. `flush()` saves at once.
 - **Reading again.** After a resync, or a save that does not fit or whose outcome is unknown, what the Store has goes into the copy, so undo still works. The copy keeps what was deleted (`gc: false`): Yjs would collect items that an undo step still leads to. The copy is made anew, with what the Store does not have yet, when the Store no longer has the rest of it. A delete is an edit like any other: what the person typed and the Store did not have yet stays.
 - **Read only.** With the `access` `"read"` from the start. After `Forbidden`, `NotFound` or `LimitExceeded`, once the view is torn down, or when the same update does not fit twice, nothing more is saved, and the person's text stays on the screen.
 - **Holding.** Between `hold()` and the cancel it returns, what others write waits.
@@ -29,7 +29,7 @@ const stop = session.watch((body, status) => show(body, status));
 ## The editor
 
 ```ts
-const editor = mountDocEditor(element, { state, timers, random, access, maxUpdateBytes, openLink });
+const editor = mountDocEditor(element, { state, timers, random, access, openLink });
 ```
 
 `mountDocEditor` makes a session and fills an element with a [ProseMirror](https://prosemirror.net) editor of it and a status line. `mountDocView` does so once the [client](../client/README.md) is connected. The build puts that, with [view.css](browser/view.css) and [menus.css](browser/menus.css), into the one file `@agentpages/doc/view.html`, the `html` of `docType`. It loads nothing and runs under the default policy of MCP Apps.

@@ -10,6 +10,7 @@ import {
   exhaust,
   failed,
   NOT_SENT,
+  rateLimited,
   restAfterEnd,
   RETENTION_MS,
   starve,
@@ -18,6 +19,7 @@ import {
   type WithState,
   withState,
 } from "./support/client.ts";
+import { settle } from "./support/host.ts";
 import { uuid } from "./support/store.ts";
 
 const put = (id: string): Op[] => [{ op: "put", collection: "tasks", id, data: {} }];
@@ -115,6 +117,26 @@ test("[REL-21] the page is told how many commits are unsent, now and on every ch
 
   expect(counts).toStrictEqual([0, 1, 2, 3, 4, 3, 0]);
   expect(late).toStrictEqual([3, 0, 1]);
+});
+
+test.each<[string, { run: (made: WithState) => Promise<unknown>; isAnswered: boolean }]>([
+  ["Unavailable", { run: ({ host }) => host.refuse(COMMIT, failed("Unavailable")), isAnswered: false }],
+  ["no answer in time", { run: async ({ host, timers }) => { await host.next(); timers.advance(1000); }, isAnswered: false }],
+  ["RateLimited", { run: ({ host }) => host.refuse(COMMIT, rateLimited(0)), isAnswered: true }],
+])("[REL-21] after %s the page is told whether a commit got no answer, until one is answered", async (_what, { run, isAnswered }) => {
+  const made = await withState();
+  const { host, state, timers } = made;
+  const told: boolean[] = [];
+  state.watchUnsent((_unsent, answered) => { told.push(answered); });
+  const commit = state.commit({ scope: "page", ops: put("a") });
+  await run(made);
+  await settle();
+  const before = told.at(-1);
+  timers.advance(60_000);
+  await host.answer(COMMIT, { commit: commitOf(1) });
+  await commit;
+
+  expect([told.slice(0, 2), before, told.at(-1)]).toStrictEqual([[true, true], isAnswered, true]);
 });
 
 test("[REL-21] a listener that throws is reported, and commits are queued, sent and settled as before", async () => {

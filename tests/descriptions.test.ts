@@ -3,6 +3,7 @@ import {
   pageOfResourceUri,
   pageResourceUri,
   TOOL_DESCRIPTIONS,
+  toolInputSchema,
   TOOLS,
   UUID_PATTERN,
 } from "@agentpages/protocol";
@@ -22,6 +23,13 @@ test.each(TOOL_NAMES)("[STORE-1] the description of %s says what the tool does, 
   expect(description).toMatch(/^[A-Z][a-z]+s .+\.$/u);
   expect(description.length).toBeLessThanOrEqual(2048);
   expect(Object.keys(TOOL_DESCRIPTIONS)).toStrictEqual(Object.keys(TOOLS));
+});
+
+test("[STORE-1] what a tool says of a field is in sentences", () => {
+  const said = TOOL_NAMES.flatMap((tool) => [...JSON.stringify(toolInputSchema(tool)).matchAll(/"description":"((?:[^"\\]|\\.)*)"/gu)].map(([, words]) => words));
+
+  expect(said.length).toBeGreaterThan(10);
+  expect(said.filter((words) => !/^[A-Z].+\.$/u.test(String(words)))).toStrictEqual([]);
 });
 
 test.each(CHANGING)("[REL-2] [COMMON-2] the description of %s says how to choose an opId and to repeat a failed call with the same one", (tool) => {

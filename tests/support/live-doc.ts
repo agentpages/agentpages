@@ -4,14 +4,15 @@ import { type StoreLink, serve } from "@agentpages/host";
 import { BODY, MAIN, proseModel } from "@agentpages/prose";
 import { PROSE, type Answer, PROTOCOL_VERSION, TOOL_SCHEMAS, type ViewRequest } from "@agentpages/protocol";
 import { type Body, bodyOf } from "./body.ts";
-import { counter, type ManualTimers, manualTimers } from "./bridge.ts";
+import { counter, LOOKING, ROOM, type ManualTimers, manualTimers } from "./bridge.ts";
 import { failed } from "./host.ts";
 import { createLine, type Line, wire } from "./line.ts";
 import { ADVERTISED, call, declaring, HTML, inTurn, PAGE, publishing, resultOf, share, uuid, type World, world } from "./store.ts";
 
+/** It holds no request, because everything on its way arrives before the time moves on. */
 const capabilityOf = (maxUpdateBytes: number) => ({
   ...ADVERTISED,
-  limits: { ...ADVERTISED.limits, maxSchemaBytes: 100_000, syncIntervalMs: 1000 },
+  limits: { ...ADVERTISED.limits, maxSchemaBytes: 100_000, maxWaitMs: 0, syncIntervalMs: 1000 },
   state: { maxDocumentBytes: 1024, maxUpdateBytes, maxLiveBytes: 1_000_000, maxOpsPerCommit: 10, liveChanges: true, models: [PROSE] },
 });
 
@@ -26,7 +27,6 @@ interface Tools {
   state: State;
   timers: ManualTimers;
   random: () => number;
-  maxUpdateBytes: number;
 }
 
 export interface Person<T> {
@@ -87,12 +87,12 @@ const join = async <T>(setting: Setting, { key, viewer, open }: { key: number; v
   const travel: Pick<Person<T>, "way"> = { way: "up" };
   const [near, far] = wire();
   const capability = { version: PROTOCOL_VERSION, ...setting.capability };
-  serve({ url, version: 1, capability, access: "write", link: linkOf(setting, { viewer, travel }), on: () => {}, intervalMs: 100 }, { port: far, timers, random, id: counter(`host-${key}-`) });
+  serve({ url, version: 1, capability, access: "write", link: linkOf(setting, { viewer, travel }), on: () => {} }, { port: far, timers, now: timers.now, sight: LOOKING, places: ROOM, random, id: counter(`host-${key}-`) });
   const opIds = counter();
   const report = (error: unknown): void => { setting.reported.push(error); };
   const { state } = await connect({ timers, random, clock, port: near, opId: () => uuid(1000 * (key + 1) + opIds()), report });
   if (state === undefined) throw new Error("The client has no state.");
-  return Object.assign(travel, { opened: open({ state, timers, random, maxUpdateBytes: setting.capability.state.maxUpdateBytes }) });
+  return Object.assign(travel, { opened: open({ state, timers, random }) });
 };
 
 const storedIn = async (target: World): Promise<Body | undefined> => {

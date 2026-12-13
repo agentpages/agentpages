@@ -80,7 +80,7 @@ const look = {
 };
 
 const styles = {
-  bold: v.exactOptional(described(v.boolean(), "`false` takes a style away.")),
+  bold: v.exactOptional(described(v.boolean(), "Set with `true`, and taken away with `false`.")),
   italic: v.exactOptional(v.boolean()),
   underline: v.exactOptional(v.boolean()),
   strike: v.exactOptional(v.boolean()),

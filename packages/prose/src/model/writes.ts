@@ -50,10 +50,14 @@ const itself = (token: Token): Token => token;
 
 /** Letters in a row, and the marker after them, if there is one. */
 const blocksIn = (tokens: readonly Token[]): Token[][] => {
-  const blocks: Token[][] = [[]];
+  let block: Token[] = [];
+  const blocks = [block];
   for (const token of tokens) {
-    blocks.at(-1)?.push(token);
-    if ("node" in token) blocks.push([]);
+    block.push(token);
+    if ("node" in token) {
+      block = [];
+      blocks.push(block);
+    }
   }
   return blocks;
 };
@@ -132,10 +136,7 @@ export const removed = (text: Y.Text, [at, tokens]: [number, readonly Token[]]):
 type Pair = [was: Token, now: Token];
 
 const pairsOf = (was: readonly Token[], now: readonly Token[]): Pair[] =>
-  was.flatMap((token, at): Pair[] => {
-    const other = now[at];
-    return other === undefined ? [] : [[token, other]];
-  });
+  was.flatMap((token, at) => now.slice(at, at + 1).map((other): Pair => [token, other]));
 
 /** Writes the marks of letters, and the attributes of blocks, that differ from what the text holds from a place on. */
 const restyled = (text: Y.Text, [start, pairs]: [number, readonly Pair[]]): TextWrite[] => {
@@ -156,16 +157,16 @@ const restyled = (text: Y.Text, [start, pairs]: [number, readonly Pair[]]): Text
 
 /** What is written of tokens that begin at a place of the text, when all but the hunks of them stays. */
 export const hunksWritten = (text: Y.Text, { at, was, now, hunks }: { at: number; was: readonly Token[]; now: readonly Token[]; hunks: readonly Hunk[] }): TextWrite[] => {
-  const last = { was: was.length, gone: 0, now: now.length, come: 0 };
   let [wasAt, nowAt, place] = [0, 0, at];
   const writes: TextWrite[][] = [];
-  for (const hunk of [...hunks, last]) {
+  for (const hunk of hunks) {
     const stays = pairsOf(was.slice(wasAt, hunk.was), now.slice(nowAt, hunk.now));
     const come = now.slice(hunk.now, hunk.now + hunk.come);
     const next = place + sizeIn(now.slice(nowAt, hunk.now));
     writes.push(restyled(text, [place, stays]), removed(text, [next, was.slice(hunk.was, hunk.was + hunk.gone)]), inserted(text, [next, come]));
     [wasAt, nowAt, place] = [hunk.was + hunk.gone, hunk.now + hunk.come, next + sizeIn(come)];
   }
+  writes.push(restyled(text, [place, pairsOf(was.slice(wasAt), now.slice(nowAt))]));
   return writes.flat();
 };
 

@@ -10,7 +10,7 @@ import { mended } from "./mended.js";
 import { restoreWritten } from "./restored.js";
 
 /** Ids for new blocks, the same whenever the same document is changed. */
-export const randomIn = (yjs: Y.Doc, { session }: LiveDocument): Random => randomFrom(`${session}/${Y.encodeStateVector(yjs).join(",")}`);
+export const randomIn = (yjs: Y.Doc, { session }: LiveDocument): Random => randomFrom(`${session}/${String(Y.encodeStateVector(yjs))}`);
 
 /** Writes into a live document in the name of the Store. */
 export const writing = (yjs: Y.Doc, [{ session }, write]: [LiveDocument, () => void]): void => {
@@ -24,12 +24,12 @@ export const writing = (yjs: Y.Doc, [{ session }, write]: [LiveDocument, () => v
  */
 export const repaired = (yjs: Y.Doc, { document, broken }: { document: LiveDocument; broken: Broken }): string[] => {
   let notices: string[] = [];
-  if (!broken.blocks) return notices;
+  if (!broken.again && !broken.blocks) return notices;
   writing(yjs, [
     document,
     () => {
-      if (broken.again) onceEach(textOf(yjs));
-      notices = mended(yjs, { random: randomIn(yjs, document), isNew: broken.isNew });
+      const isCut = broken.again && onceEach(textOf(yjs));
+      if (isCut || broken.blocks) notices = mended(yjs, { random: randomIn(yjs, document), isNew: broken.isNew });
     },
   ]);
   return notices;

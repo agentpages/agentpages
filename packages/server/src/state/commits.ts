@@ -8,18 +8,18 @@ import { type Arrival, scopeOf, toRead, type Within } from "./scope.js";
 
 type Following<P> = Context<P, Within>;
 
-/** Section 4.1 of the spec: a commit is kept while it is at most `commitRetentionSeconds` old, whatever the storage holds. */
-const isKept = ({ at, deps }: Following<unknown>, commit: Commit): boolean =>
+/** Section 4.1 of the spec: the last commit is always kept, and another while it is at most `commitRetentionSeconds` old, whatever the storage holds. */
+const isKept = ({ at, deps }: Following<unknown>, { commit, seq }: { commit: Commit; seq: number }): boolean =>
+  commit.seq === seq ||
   Date.parse(at) - Date.parse(commit.at) <= deps.capability.limits.commitRetentionSeconds * MS_PER_SECOND;
 
 /**
- * Whether the log still reaches `since`: `since` is the head or commits follow it, and they are the next ones with
- * none missing, each of them kept. A commit that is missing was deleted after its retention.
+ * Whether the log still reaches `since`: the commits that follow it are the next ones with none missing, each of them
+ * kept. A commit that is missing was deleted after its retention.
  */
 const reaches = (context: Following<StateCommitsParams>, { commits, seq }: StateCommitsResult): boolean => {
   const { since } = context.params;
-  const unbroken = commits.every((kept, index) => kept.seq === since + 1 + index && isKept(context, kept));
-  return unbroken && (commits.length > 0 || since === seq);
+  return commits.every((kept, index) => kept.seq === since + 1 + index && isKept(context, { commit: kept, seq }));
 };
 
 const follow =

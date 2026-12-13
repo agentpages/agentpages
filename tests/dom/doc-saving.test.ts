@@ -1,7 +1,7 @@
 import { runsIn } from "@agentpages/prose";
 import { expect, test, vi } from "vitest";
 import * as Y from "yjs";
-import { answered, box, editing, MAX_UPDATE_BYTES, mounted, others, page, press, refused, reset, savedIn, selectBlock, told, type } from "../support/doc-editor.ts";
+import { answered, box, editing, MAX_UPDATE_BYTES, mounted, others, page, press, refused, reset, savedIn, saving, selectBlock, told, type } from "../support/doc-editor.ts";
 import { answeredAll } from "../support/doc-saves.ts";
 import { textAt, textIn } from "../support/body.ts";
 import { inTurn } from "../support/store.ts";
@@ -43,14 +43,6 @@ test("[REL-18] what is saved at once is not saved again", async () => {
 
   expect(editor.sent).toHaveLength(2);
 });
-
-/** An editor in which `b` was typed after `a`, and is on its way. */
-const saving = async (): Promise<ReturnType<typeof editing>> => {
-  const editor = editing(["a|"]);
-  await type(editor, "b");
-  editor.flush();
-  return editor;
-};
 
 test("[REL-16] [REL-18] a page that is read again while a save is on its way saves what was typed since after it", async () => {
   const editor = await saving();

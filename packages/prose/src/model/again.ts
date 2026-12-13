@@ -1,6 +1,6 @@
 import * as Y from "yjs";
 import { AGAIN } from "./names.js";
-import { idsIn, isWithin, runOfItem } from "./ranges.js";
+import { type IdRun, idsIn, isWithin, runOfItem } from "./ranges.js";
 import { entryWritten, type YjsWrite } from "./writing.js";
 
 /**
@@ -39,6 +39,9 @@ export const saidBy = (yjs: Y.Doc, { parent, parentSub }: Y.Item): (Again | null
 /** Every entry of a document. */
 export const entriesIn = (yjs: Y.Doc): Again[] => [...againOf(yjs).entries()].flatMap(([key, value]) => againIn(key, value) ?? []);
 
+/** The letters that an entry says are written again. */
+export const runOfNew = ({ by, copy, length }: Again): IdRun => ({ client: by, from: copy, to: copy + length });
+
 /** An id of a letter as text. */
 export const keyOf = ({ client, clock }: Y.ID): string => `${String(client)}.${String(clock)}`;
 
@@ -69,6 +72,8 @@ const letterOf = (content: Y.Item["content"], offset: number): string => {
   if (content instanceof Y.ContentString) return content.str.charAt(offset);
   return content instanceof Y.ContentEmbed ? JSON.stringify(content.embed) : "";
 };
+
+export const isMarker = ({ letter }: Pick<Letter, "letter">): boolean => letter === "";
 
 /** The letters of an item, the first of them at a place. */
 export const lettersOf = (item: Y.Item, at: number): Letter[] => idsIn(runOfItem(item)).map((id, offset) => ({ id, at: at + offset, letter: letterOf(item.content, offset) }));
@@ -142,7 +147,7 @@ export const writtenAgain = (yjs: Y.Doc, [write, { length, original }]: [() => v
 
 /** What says of letters written again in place of which they are. What is said of a letter stays said. */
 export const sayAgain = (yjs: Y.Doc, copies: readonly Rewritten[]): YjsWrite[] => {
-  const isSaid = isWithin(entriesIn(yjs).map(({ by, copy, length }) => ({ client: by, from: copy, to: copy + length })));
+  const isSaid = isWithin(entriesIn(yjs).map(runOfNew));
   const unsaid = copies.filter(({ now, was }) => !isSaid(now) && !isSame(now, was));
   return runsOf(unsaid).map((again) => entryOf(yjs, again));
 };
