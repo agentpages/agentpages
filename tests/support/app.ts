@@ -1,8 +1,9 @@
-import { type Answer, TOOL_SCHEMAS } from "@agentpages/protocol";
-import { createMemoryStorage, createMemoryWake, unlimited } from "@agentpages/server";
+import { type Answer, browserTimers, TOOL_SCHEMAS } from "@agentpages/protocol";
+import { createMemoryPresences, createMemoryStorage, createMemoryWake, unlimited } from "@agentpages/server";
 import { SESSION_SCHEME } from "@agentpages/shell";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
 import { type App, CAPABILITY, HOLD_LIMITS, open, type OpenedView, type Options, tokenAuthenticator, type TokenUser } from "agentpages";
+import { randomUUID } from "node:crypto";
 import { isObject } from "./json.ts";
 import { fakeProcess, type FakeProcess } from "./render-process.ts";
 import { HTML, op, PAGE, resultOf, START } from "./store.ts";
@@ -47,7 +48,7 @@ export const started = async ({ user = ALICE, ...changed }: Partial<Options> & {
       logs.push(record);
     },
   };
-  const parts = { storage: createMemoryStorage(), wake: createMemoryWake(), holds: HOLD_LIMITS, authenticator: tokenAuthenticator(user), capability: CAPABILITY, limiter: unlimited, logger };
+  const parts = { storage: createMemoryStorage(), wake: createMemoryWake(), presences: createMemoryPresences({ timers: browserTimers, id: randomUUID }), holds: HOLD_LIMITS, authenticator: tokenAuthenticator(user), capability: CAPABILITY, limiter: unlimited, logger };
   const options: Options = { ...parts, origin: ORIGIN, key: KEY, clock: { now: () => clock.time }, assets: ASSETS, types: [], ...changed };
   return { app: await open(options), options, token: user.token, logs, clock };
 };

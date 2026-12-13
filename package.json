@@ -35,7 +35,7 @@
   "size-limit": [
     {
       "path": "packages/client/dist/index.js",
-      "limit": "8.4 kB"
+      "limit": "8.5 kB"
     },
     {
       "path": "packages/host/dist/index.js",
@@ -47,7 +47,7 @@
     },
     {
       "path": "packages/doc/dist/view.html",
-      "limit": "112 kB",
+      "limit": "112.5 kB",
       "disablePlugins": [
         "@size-limit/esbuild"
       ],

@@ -56,7 +56,7 @@ const joins = async ({ target, timers, line, url, maxWaitMs, asked }: Meeting, k
     view: (request) => line.ask(() => target.view({ ...request, principal })),
   };
   const capability = { version: PROTOCOL_VERSION, ...ADVERTISED, limits: { ...ADVERTISED.limits, maxWaitMs } };
-  serve({ url, version: 1, capability, access: "write", link, on: () => {} }, { port: far, timers, now: timers.now, sight: LOOKING, places: ROOM, random: () => 0, id: counter(`host-${key}-`) });
+  serve({ url, viewId: uuid(700 + key), version: 1, capability, access: "write", link, on: () => {} }, { port: far, timers, now: timers.now, sight: LOOKING, places: ROOM, random: () => 0, id: counter(`host-${key}-`) });
   const opIds = counter();
   const { state } = await connect({ port: near, timers, clock: { now: () => 0 }, random: () => 0, opId: () => uuid(1000 * key + opIds()), report: () => {} });
   if (state === undefined) throw new Error("The client has no state.");

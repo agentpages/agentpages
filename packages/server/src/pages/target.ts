@@ -40,6 +40,9 @@ const admitted = <T = never>(stored: Value | undefined, { absent, ...asked }: Ar
 export const readPage = (stored: Value | undefined, asked: { principal: Principal; link: string }): Outcome<Page> =>
   admitted(stored, { ...asked, need: NEED.read, absent: missing });
 
+/** The page with this `pageId` as `find` reads it, under no lock: no writer waits for it. */
+export const unlocked = <P, T, Who extends Principal>(pageId: string, find: TargetLookup<P, T, Who>["find"]): TargetLookup<P, T, Who> => ({ names: { pageId }, locks: [], find });
+
 /** What a viewer who presents `link`, and may read the page, may do to it. */
 export const accessTo = (page: Page, asked: { principal: Principal; link: string }): ViewerAccess =>
   permits({ ...asked, need: NEED.write, page: { ...page.info, owner: page.owner } }) ? "write" : "read";

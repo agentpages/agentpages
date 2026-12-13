@@ -11,6 +11,7 @@ import {
   type Peer,
   type PeerHandlers,
   PING,
+  type Present,
   PROTOCOL_VERSION,
   type Served,
   UI_INITIALIZE,
@@ -21,7 +22,8 @@ import {
 import { createFiles } from "../files/files.js";
 import { createIdentity } from "../identity/identity.js";
 import { linkOpener } from "../links/open.js";
-import { pageCaller }from "../page/call.js";
+import { type CallPage, pageCaller } from "../page/call.js";
+import { createPresence } from "../presence/presence.js";
 import { createRequests } from "../requests/ask.js";
 import { createState } from "../state/state.js";
 import type { Client, ClientPorts } from "./types.js";
@@ -35,9 +37,10 @@ const INITIALIZE: InitializeParams = {
   protocolVersion: MCP_APPS_VERSION,
 };
 
-/** What the host's messages reach. Before the view is connected, a commit reaches nothing and a teardown ends nothing. */
+/** What the host's messages reach. Before the view is connected, a notification reaches nothing and a teardown ends nothing. */
 interface Session {
   committed: (committed: Committed) => void;
+  others: (others: Present[]) => void;
   /** Ends what the client is doing, when the host tears the view down. The peer closes itself after the answer. */
   end: () => void;
 }
@@ -55,6 +58,8 @@ const handlersOf = (session: Session): PeerHandlers => ({
   notification: ({ method, params }) => {
     const committed = validate(NOTIFICATION_SCHEMAS["agentpages/state/committed"].params, params);
     if (method === "agentpages/state/committed" && committed.ok) session.committed(committed.value);
+    const here = validate(NOTIFICATION_SCHEMAS["agentpages/presence/others"].params, params);
+    if (method === "agentpages/presence/others" && here.ok) session.others(here.value.others);
   },
 });
 
@@ -76,12 +81,16 @@ const initialize = async (peer: Peer): Promise<Host> => {
   return { capability: experimental[EXTENSION_ID], opensLinks: openLinks !== undefined };
 };
 
+/** The presence of the page, when the host has the feature, and what takes the list it sends. */
+const attendedBy = ({ presence: limits }: HostCapability, through: { peer: Peer; call: CallPage }): Pick<Client, "presence"> & Pick<Session, "others"> =>
+  limits === undefined ? { others: () => {} } : createPresence({ ...through, limits });
+
 /**
  * Runs the `ui/initialize` handshake with the host. Rejects when the host does not answer it as one that advertises
  * agentpages, or tears the view down first. A feature is on the client exactly when the host advertises it (EXT-3).
  */
 export const connect = async (ports: ClientPorts): Promise<Client> => {
-  const session: Session = { committed: () => {}, end: () => {} };
+  const session: Session = { committed: () => {}, others: () => {}, end: () => {} };
   const sent = { requests: 0 };
   const id = (): number => {
     sent.requests += 1;
@@ -91,8 +100,11 @@ export const connect = async (ports: ClientPorts): Promise<Client> => {
   const { capability, opensLinks } = await initialize(peer);
   const asking = { ...ports, peer, limits: capability.limits };
   const requests = createRequests(asking);
-  const live = createState({ asking, requests, call: pageCaller(ports.report), hearsCommits: capability.state?.liveChanges === true, opId: ports.opId });
+  const call = pageCaller(ports.report);
+  const live = createState({ asking, requests, call, hearsCommits: capability.state?.liveChanges === true, opId: ports.opId });
   session.committed = live.committed;
+  const { others, ...attended } = attendedBy(capability, { peer, call });
+  session.others = others;
   session.end = () => {
     requests.close();
     live.close();
@@ -103,6 +115,7 @@ export const connect = async (ports: ClientPorts): Promise<Client> => {
     ...(capability.state === undefined ? {} : { state: { ...live.state, limits: capability.state } }),
     ...(capability.identity === undefined ? {} : { identity: createIdentity(requests) }),
     ...(capability.files === undefined ? {} : { files: createFiles({ requests, opId: ports.opId }) }),
+    ...attended,
     ...(opensLinks ? { openLink: linkOpener(peer, capability.limits.requestTimeoutMs) } : {}),
   };
 };

@@ -2,6 +2,7 @@ import { type Driver, type FaultPlan, type FaultPoint, faulty, LETTERS, lettersM
 import { type Answer, type Failure, type LogRecord, type Schema, TOOL_SCHEMAS, validate } from "@agentpages/protocol";
 import {
   ajvSchemaCompiler,
+  createMemoryPresences,
   createMemoryStorage,
   createMemoryWake,
   createStore,
@@ -111,7 +112,7 @@ const failingOnceAt = (state: State, point: FaultPoint): FaultPlan => (reached) 
 };
 
 const portsOf = (state: State, { storage, logs, wakes, timers }: Pick<World, "storage" | "logs" | "wakes" | "timers">): Ports => {
-  const next = counter();
+  const [next, epochs] = [counter(), counter()];
   return {
     storage: faulty(storage, (point, touched) => state.plan(point, touched)),
     clock: { now: () => state.now },
@@ -123,6 +124,7 @@ const portsOf = (state: State, { storage, logs, wakes, timers }: Pick<World, "st
       },
     },
     wake: createMemoryWake(),
+    presences: createMemoryPresences({ timers, id: () => `presences-${epochs()}` }),
     timers,
     limiter: unlimited,
     compiler: ajvSchemaCompiler,

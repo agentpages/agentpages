@@ -11,6 +11,7 @@ import { HoldLimits } from '@agentpages/server';
 import { LogRecord } from '@agentpages/protocol';
 import { McpUiPermissions } from '@agentpages/protocol';
 import { PageInfo } from '@agentpages/protocol';
+import { Presences } from '@agentpages/server';
 import { RateLimiter } from '@agentpages/server';
 import { RenderProcess } from '@agentpages/renderer';
 import { Storage as Storage_2 } from '@agentpages/storage';
@@ -133,6 +134,7 @@ export interface Options {
     // (undocumented)
     logger: AppLogger;
     origin: string;
+    presences: Presences;
     startBrowser?: () => RenderProcess;
     // (undocumented)
     storage: Storage_2;

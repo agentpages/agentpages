@@ -1,4 +1,4 @@
-import { type App } from "agentpages";
+import { type App, CAPABILITY } from "agentpages";
 import { createDecipheriv, createHmac } from "node:crypto";
 import { expect, test } from "vitest";
 import { agentOf, answerOf, called, get, KEY, opened, ORIGIN, POLICY, post, published, signIn, started } from "./support/app.ts";
@@ -84,6 +84,15 @@ test("[RENDER-19] the browser gets a document of the main origin, which frames t
   expect(new URL(frame.src).origin).toBe(`http://${PAGE}.localhost:4747`);
   expect(view.headers.get("content-security-policy")).toBe(POLICY.replace("connect-src 'self'", "connect-src 'self' https://api.test"));
   await expect(view.text()).resolves.toBe(HTML);
+});
+
+test("[PRESENCE-5] a page that is drawn for its picture has no presence, which everyone else who opens it has", async () => {
+  const { server, address } = await rendering();
+  const { capability } = await framed(server.app, address);
+  const advertised = (await agentOf(server)).getServerCapabilities()?.extensions;
+
+  expect(Object.values({ ...advertised })).toMatchObject([{ presence: CAPABILITY.presence }]);
+  expect(JSON.stringify(capability)).not.toContain("presence");
 });
 
 const STATE = { method: "agentpages/state/list", params: { scope: "page", collection: "tasks" }, requestId: "request" };

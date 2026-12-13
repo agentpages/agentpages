@@ -1,4 +1,4 @@
-import type { Timers } from "@agentpages/protocol";
+import type { Cancel, Timers } from "@agentpages/protocol";
 import type { Key } from "@agentpages/storage";
 import { createLatch, type Latch } from "./latch.js";
 import type { Waking } from "./waking.js";
@@ -20,6 +20,8 @@ interface Holding {
   waitMs: number;
   /** Aborted when nobody waits for the answer any more. */
   signal: AbortSignal | undefined;
+  /** Calls `stir` when something else may have ended the wait, until cancelled. */
+  watch?: ((stir: () => void) => Cancel) | undefined;
 }
 
 /** A request that is held. */
@@ -51,7 +53,7 @@ export const createHolds = ({ waking, timers }: HoldPorts, { perPage, total }: H
   const released = new AbortController();
   const hasRoom = (key: Key): boolean => !released.signal.aborted && holds.size < total && [...holds].filter((held) => held.key === key).length < perPage;
   return {
-    open: ({ key, waitMs, signal }) => {
+    open: ({ key, waitMs, signal, watch }) => {
       const latch = createLatch();
       const { isOver, next, stir, finish } = latch;
       if (!hasRoom(key)) finish();
@@ -59,7 +61,8 @@ export const createHolds = ({ waking, timers }: HoldPorts, { perPage, total }: H
       const held = { key, latch };
       holds.add(held);
       onAbort(signal, finish);
-      const ending = [timers.after(waitMs, finish), waking.watch(key, { woken: stir, begun: stir, failed: finish }), () => holds.delete(held)];
+      const unwatch = watch?.(stir);
+      const ending = [timers.after(waitMs, finish), waking.watch(key, { woken: stir, begun: stir, failed: finish }), () => unwatch?.(), () => holds.delete(held)];
       return {
         isOver,
         next,

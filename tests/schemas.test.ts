@@ -3,7 +3,7 @@ import * as fc from "fast-check";
 import { expect, test } from "vitest";
 import { isObject } from "./support/json.ts";
 import { shapeOfType } from "./support/shapes.ts";
-import { hostRows, methodRows, numberIn, toolRows } from "./support/spec.ts";
+import { hostRows, methodRows, notificationRows, numberIn, toolRows } from "./support/spec.ts";
 import {
   inputSchemaVerdict,
   methodToolRows,
@@ -26,7 +26,7 @@ const HAS_LISTED_OPS = new Set(["board_edit"]);
 
 const exact = TOOL_NAMES.filter((tool) => [HAS_ID_KEYED_MAPS, HAS_BYTES, HAS_LISTED_OPS].every((inexact) => !inexact.has(tool)));
 
-const standalone = ["TypeInfo", "LogRecord", "Capability", "agentpages/state/committed params"];
+const standalone = ["TypeInfo", "LogRecord", "Capability", "agentpages/state/committed params", ...notificationRows.map(({ name }) => `${name} params`)];
 
 test("[PKG-1] every method, notification, tool and host operation of the spec has a schema", () => {
   const exchanges = [...methodRows, ...toolRows, ...methodToolRows, ...hostRows].flatMap((row) => [

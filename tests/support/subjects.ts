@@ -15,7 +15,7 @@ import {
 import { Ajv2020 } from "ajv/dist/2020.js";
 import { isObject } from "./json.ts";
 import { shapeOfType, typeOfCell } from "./shapes.ts";
-import { capabilityExample, type Exchange, hostRows, jsonExamples, methodRows, toolRows, typeOfExample } from "./spec.ts";
+import { capabilityExample, type Exchange, hostRows, jsonExamples, methodRows, notificationRows, toolRows, typeOfExample } from "./spec.ts";
 import type { Shape } from "./values.ts";
 
 /** One place where the spec declares a shape and the package exports its schema. */
@@ -82,11 +82,14 @@ export const notificationExample: unknown[] = jsonExamples
   .filter((example) => "method" in example)
   .map((example) => example.method);
 
-const notificationSubjects: Subject[] = Object.entries(NOTIFICATION_SCHEMAS).map(([name, schemas]) => ({
-  name: `${name} params`,
-  shape: shapeOfType("Committed"),
-  schema: schemas.params,
-}));
+const COMMITTED = "agentpages/state/committed";
+
+const notificationSubjects: Subject[] = [
+  { name: `${COMMITTED} params`, shape: shapeOfType("Committed"), schema: NOTIFICATION_SCHEMAS[COMMITTED].params },
+  ...notificationRows.flatMap(({ name, params }) =>
+    Object.entries(NOTIFICATION_SCHEMAS).filter(([method]) => method === name).map(([, schemas]) => ({ name: `${name} params`, shape: shapeOfType(typeOfCell(params)), schema: schemas.params })),
+  ),
+];
 
 export const SUBJECTS: Subject[] = [
   ...typeSubjects,

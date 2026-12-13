@@ -6,19 +6,30 @@ The Store of the [agentpages protocol](../../spec/agentpages.md): what it does, 
 
 ```ts
 import { browserTimers } from "@agentpages/protocol";
-import { ajvSchemaCompiler, createMemoryStorage, createMemoryWake, createStore, unlimited } from "@agentpages/server";
+import { ajvSchemaCompiler, createMemoryPresences, createMemoryStorage, createMemoryWake, createStore, unlimited } from "@agentpages/server";
 
 const store = createStore(
-  { storage: createMemoryStorage(), wake: createMemoryWake(), timers: browserTimers, clock, ids, logger, limiter: unlimited, compiler: ajvSchemaCompiler, models: new Map() },
+  {
+    storage: createMemoryStorage(),
+    wake: createMemoryWake(),
+    presences: createMemoryPresences({ timers: browserTimers, id: () => crypto.randomUUID() }),
+    timers: browserTimers,
+    clock,
+    ids,
+    logger,
+    limiter: unlimited,
+    compiler: ajvSchemaCompiler,
+    models: new Map(),
+  },
   { capability: { limits }, holds: { perPage: 100, total: 1000 }, baseUrl: "https://pages.example/p/", actorKey },
 );
 
 const answer = await store.call({ tool: "pages_publish", input, principal: { kind: "agent", subject: "alice" } });
 ```
 
-`call` answers a tool call of an agent. `host` answers an operation a host runs for a viewer, and `view` a method a view calls on its host, both under the `requestId` the host chose. An `Answer` is a result, a failure of the spec, or `unknown-method` for what the Store does not have. `createStore` throws when its capability is not one of section 3 of the spec, its `baseUrl` is not a URL, or its `actorKey` is shorter than 32 bytes. `capability` is what the Store advertises, and `tools` the tools it lists. All the Store knows is in the storage. In memory it keeps only the 1024 compiled schemas it used last.
+`call` answers a tool call of an agent. `host` answers an operation a host runs for a viewer, and `view` a method a view calls on its host, both under the `requestId` the host chose. An `Answer` is a result, a failure of the spec, or `unknown-method` for what the Store does not have. `createStore` throws when its capability is not one of section 3 of the spec, its `baseUrl` is not a URL, or its `actorKey` is shorter than 32 bytes. `capability` is what the Store advertises, and `tools` the tools it lists. All the Store knows is in the storage. In memory it keeps the 1024 compiled schemas it used last, and which views are present.
 
-This package has the pages tools, the types tools, `pages_open`, the comments tools and host operations, `pages_heads`, the state tools and methods, the document tools, the board tools, `identity/get`, and the files tools and methods. The tools and methods of a feature exist exactly when the capability has the feature. Comments are no feature: every Store has them. A Store given a `renderer` advertises its limits as `render` and lists `pages_render`. `createStore` also throws when `maxRequestBytes` is below `maxHtmlBytes` or below the base64 length of `maxFileBytes` or of `maxUpdateBytes`, when `maxWaitMs` is not below `requestTimeoutMs`, or when the capability names a model that `models` lacks.
+This package has the pages tools, the types tools, `pages_open`, the comments tools and host operations, `pages_heads`, the state tools and methods, the document tools, the board tools, `identity/get`, the files tools and methods, and `presence_set`. The tools and methods of a feature exist exactly when the capability has the feature. Comments are no feature: every Store has them. A Store given a `renderer` advertises its limits as `render` and lists `pages_render`. `createStore` also throws when `maxRequestBytes` is below `maxHtmlBytes` or below the base64 length of `maxFileBytes` or of `maxUpdateBytes`, when `maxWaitMs` is not below `requestTimeoutMs`, or when the capability names a model that `models` lacks.
 
 ## Ports
 
@@ -29,6 +40,7 @@ A Store depends on nine interfaces, and on nothing else outside the protocol. Wi
 | `Storage` | An ordered key-value store with transactions that are serial per lock key. Its types are [@agentpages/storage](../storage/README.md) | `createMemoryStorage` |
 | `Clock` | The time. Its type is in `@agentpages/storage` | |
 | `Wake` | That a page changed, for the requests it holds. Its type is in `@agentpages/storage` | `createMemoryWake`, for one process |
+| `Presences` | Which views of each page are present, and what each shows | `createMemoryPresences`, for one process |
 | `Timers` | When a held request is over. Its type is in `@agentpages/protocol`, and so is `browserTimers` | |
 | `Ids` | Request ids, and the secret of a page's `url` | |
 | `Logger` | Where log records go, and what a `Wake` failed with | |
@@ -73,6 +85,14 @@ Many processes over one storage need a `Wake` that reaches them all, as `across`
 
 A storage that fails, or a rate limiter whose promise rejects, makes the answer `Unavailable`. A stored record that is not what the Store saved, such as a page without an owner, is a defect. Anything else that is thrown is a defect: the answer is `Internal`, and the log record names the cause.
 
+## Presence
+
+Which views of a page are present is in `Presences` alone, never in the storage. A held `pages_heads` keeps its view there and watches the others, so presence needs no request and no connection of its own. A `presence_set` is one read of the page under no lock, and a change of the others wakes a held request without any read until its `nextMs` has passed: however fast a pointer moves, a view is answered at most once in that time, and a commit waits for none of it. `nextMs` grows with the views, so one page costs at most about 100 answers and 100 sets a second. While nothing happens a view in company costs one request in 8 seconds: that is how a Store learns that a browser vanished.
+
+A person has at most 10 views of a page, and those nobody knows have half of `maxViews` together. So one guest can keep other guests out, and nobody who is signed in.
+
+Many processes over one storage need a `Presences` that reaches them all. With `createMemoryPresences` alone, a view sees the views that asked the same process, and no others.
+
 ## Live documents
 
 A commit folds each live document it changes, lets the model change it, and saves what the model returns. Every revision is two rows under its scope that are never deleted but with the page: `h/`, who made it and when and how its document is kept, and `b/`, the bytes of the update it brought, or of the whole state when the revision is a checkpoint. A revision is a checkpoint when it creates the document, and once 255 updates follow the last one, so a fold is one scan of at most 256 rows. A row `w/` says which caller first wrote under a name that the model finds in an update (LIVE-16), and is kept as long. A deleted document has its first row and no second, and is made again with another `session`.
@@ -98,6 +118,7 @@ With every remembered request the Store writes a note of when, in the same trans
 | `ports` | The interfaces above |
 | `access` | `Principal`, the access table, and who a log record names |
 | `pipeline` | The steps of a request, shared by every operation, and the sweep |
+| `presence` | `presence_set`, and what a held request knows of the others |
 | `holds` | The requests that wait, and the limit of them |
 | `pages`, `types`, `state`, `identity`, `files`, `comments`, `render` | The operations, and the keys and records of what they store |
 | `documents` | What `doc_edit` and `doc_read` answer, over `live` |

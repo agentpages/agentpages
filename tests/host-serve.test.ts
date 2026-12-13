@@ -25,6 +25,7 @@ import {
   tick,
   TIMEOUT_MS,
   UNKNOWN,
+  VIEW_ID,
 } from "./support/host.ts";
 
 const INITIALIZE = request(1, { method: "ui/initialize", params: { protocolVersion: "2026-01-26" } });
@@ -265,7 +266,7 @@ test("[RPC-4] [REL-17] a host closed while the Store answers its view posts noth
     return slow.promise;
   };
   const link = { host: () => Promise.resolve(heads()), view };
-  const mounted = serve({ url: LINK, version: SHOWN, capability: CAPABILITY, access: "write", link, on: () => {} }, { port, timers: manualTimers(), now: () => 0, sight: LOOKING, places: ROOM, id: counter("host-"), random: () => 0.5 });
+  const mounted = serve({ url: LINK, viewId: VIEW_ID, version: SHOWN, capability: CAPABILITY, access: "write", link, on: () => {} }, { port, timers: manualTimers(), now: () => 0, sight: LOOKING, places: ROOM, id: counter("host-"), random: () => 0.5 });
   hear.forEach((receive) => {
     receive(request(1, { method: "agentpages/identity/get" }));
   });
