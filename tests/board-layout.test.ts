@@ -126,7 +126,9 @@ test("[BOARD-4] 200 sets of unequal boxes do not overlap in any arrangement", ()
 
 test("[BOARD-4] a flow layer uses the last legal coordinate and continues on another layer", () => {
   const nodes = Array.from({ length: 52 }, (_, i): NewBoardElement => ({ ...sticky(`n${String(i)}`), size: [19960, 100] }));
-  const placed = flow(nodes, { as: "flow", direction: "down" });
+  const board = startBoard();
+  editBoard(board, { op: "insert", elements: nodes, arrange: { as: "flow", direction: "down" }, at: point(0, 0) });
+  const placed = positions(board);
   expect(placed[0]).toStrictEqual([0, 0]);
   expect(placed[50]).toStrictEqual([1000000, 0]);
   expect(placed[51]).toStrictEqual([500000, 180]);

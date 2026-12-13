@@ -1,8 +1,8 @@
 import type { BoardBox, BoardPoint, BoardSpot } from "@agentpages/protocol";
 import { EditRefused } from "@agentpages/things";
 import type { BoardScene } from "../document/scene.js";
-import { boxAround } from "../geometry/box.js";
-import { GAP, SPACE } from "./arrange.js";
+import { GAP } from "./arrange.js";
+import { roomFor } from "./room.js";
 
 type Beside = Extract<BoardSpot, { beside: string }>;
 
@@ -26,10 +26,7 @@ const beside = ({ side, gap = GAP }: Beside, [anchor, block, others]: [BoardBox,
 export const destination = (scene: BoardScene, [spot, block, omitted]: [BoardSpot, BoardBox, Set<string>]): BoardPoint => {
   if ("x" in spot) return spot;
   const others = [...scene.boxes].flatMap(([id, box]) => omitted.has(id) ? [] : [box]);
-  if ("free" in spot) {
-    const content = boxAround(others);
-    return content === undefined ? { x: 0, y: 0 } : { x: Math.ceil(content.x + content.w) + SPACE, y: Math.round(content.y) };
-  }
+  if ("free" in spot) return roomFor(block, others);
   const anchor = scene.boxes.get(spot.beside);
   if (anchor === undefined) throw new EditRefused("op_form", `at.beside received ${spot.beside}. Name an element with a box.`);
   return beside(spot, [anchor, block, others]);

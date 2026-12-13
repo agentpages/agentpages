@@ -4,8 +4,9 @@ import { ELEMENTS } from "../document/board.js";
 import { ancestors, type BoardScene, includingMembers, outermost } from "../document/scene.js";
 import { propertyFault } from "../elements/rules.js";
 import { boxAround } from "../geometry/box.js";
-import { arrange, type LayoutBox, SPACE } from "./arrange.js";
+import { arrange, type LayoutBox } from "./arrange.js";
 import { destination } from "./spot.js";
+import { wrapped } from "./wrap.js";
 
 interface BoardPlacement {
   ids: string[];
@@ -41,19 +42,11 @@ const shifted = (scene: BoardScene, [box, dx, dy]: [LayoutBox, number, number]):
   });
 };
 
-const adjacent = (boxes: LayoutBox[]): void => {
-  let x = 0;
-  for (const box of boxes) {
-    box.x = x;
-    box.y = 0;
-    x += box.w + SPACE;
-  }
-};
 
 const arranged = (scene: BoardScene, { ids, newLines, arrange: how }: BoardPlacement): LayoutBox[] => {
   const boxes = movable(scene, ids);
   if (how !== undefined) arrange(boxes, [scene, how]);
-  else if (newLines !== undefined) adjacent(boxes);
+  else if (newLines !== undefined) wrapped(boxes);
   return boxes;
 };
 
