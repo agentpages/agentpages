@@ -46,7 +46,7 @@ export const everyCommitAfter = async (tx: Reader, after: Omit<After, "limit">):
   const page = await commitsAfter(tx, { ...after, limit: DEFAULT_LIMIT });
   if (!page.ok) return page;
   const { commits, seq } = page.value;
-  const last = commits.at(-1)?.seq ?? seq;
+  const last = commits.reduce((_, commit) => commit.seq, seq);
   if (last === seq) return ok(commits);
   const more = await everyCommitAfter(tx, { ...after, since: last });
   return more.ok ? ok([...commits, ...more.value]) : more;

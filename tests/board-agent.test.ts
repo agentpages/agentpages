@@ -132,10 +132,10 @@ test("[BOARD-6] [BOARD-15] count and nesting limits name the offending op", () =
 test("[BOARD-25] model calls take the wire fields and report invalid values and alternatives", () => {
   const board = startBoard();
   const ask = (op: object): unknown => refusalOf(board.of.model.edit(board, { ops: [op], files: [] }));
-  expect(ask({ op: "paint" })).toMatchObject({ error: "InvalidParams", code: "op_form", opIndex: 0, message: saying(/ops.0.op received "paint".*insert/u) });
-  expect(ask({ op: "insert", elements: [{ kind: "star" }] })).toMatchObject({ message: saying(/kind received "star".*sticky/u) });
-  expect(ask({ op: "set", target: a, set: { fill: "cyan" } })).toMatchObject({ message: saying(/fill received "cyan".*yellow/u) });
-  expect(refusalOf(board.of.model.read(board, { kind: "x" }))).toMatchObject({ message: saying(/kind received "x".*board/u) });
+  expect(ask({ op: "paint" })).toMatchObject({ error: "InvalidParams", code: "op_form", opIndex: 0, message: saying(/ops\[0\]\.op: Expected .*insert/u) });
+  expect(ask({ op: "insert", elements: [{ kind: "star" }] })).toMatchObject({ message: saying(/kind: Expected .*sticky/u) });
+  expect(ask({ op: "set", target: a, set: { fill: "cyan" } })).toMatchObject({ message: saying(/fill: Expected .*yellow/u) });
+  expect(refusalOf(board.of.model.read(board, { kind: "x" }))).toMatchObject({ message: saying(/kind: Expected .*board/u) });
 });
 
 test("[BOARD-2] a deleted id is taken and cannot be targeted later", () => {

@@ -39,10 +39,8 @@ const checkRequired = (checks: BoardChecks, [kind, values]: [BoardKind, StoredPr
 };
 
 /** What a fault says is allowed. An element that is there has no `at` to set: it is placed. */
-const allowedIn = (element: object, { code, allowed }: PropertyFault): string => {
-  const isSet = code === "attribute_unknown" && "id" in element;
-  return (isSet ? allowed.split(", ").filter((name) => name !== "at").join(", ") : allowed) || "no properties";
-};
+const allowedIn = (element: object, { allowed }: PropertyFault): string =>
+  ("id" in element ? allowed.split(", ").filter((name) => name !== "at").join(", ") : allowed) || "no properties";
 
 export const properties = (checks: BoardChecks, [element, writes]: [BoardElement | Pick<NewBoardElement, "kind">, BoardProperties & Pick<NewBoardElement, "at">]): Record<string, unknown> => {
   const { from, to, ...rest } = writes;

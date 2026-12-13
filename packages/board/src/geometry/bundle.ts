@@ -12,7 +12,8 @@ const PADDING = 2;
 export const bundlesIn = (lines: readonly BoardLine[]): ((id: string) => readonly BoardLine[]) => {
   const bundles = new Map<string, BoardLine[]>();
   const bundleOf = new Map<string, BoardLine[]>();
-  for (const line of lines.toSorted((one, other) => (one.id < other.id ? -1 : 1))) {
+  const ranks = new Map(lines.map(({ id }) => id).toSorted().map((id, rank) => [id, rank]));
+  for (const line of lines.toSorted((one, other) => Number(ranks.get(one.id)) - Number(ranks.get(other.id)))) {
     if (!("element" in line.from) || !("element" in line.to)) continue;
     const pair = [line.from.element, line.to.element].toSorted().join("/");
     const bundle = bundles.get(pair) ?? [];
@@ -47,5 +48,5 @@ export const asideOf = (id: string, { bundle, across, room }: Beside): number =>
     if (line.id === id) place = last;
     reach = beside;
   }
-  return last === 0 ? 0 : (place - last / 2) * Math.min(1, (2 * room) / last);
+  return (place - last / 2) * Math.min(1, (2 * room) / last);
 };

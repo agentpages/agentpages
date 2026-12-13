@@ -1,7 +1,8 @@
 import { createBoardDocument } from "@agentpages/board";
 import { proseModel } from "@agentpages/prose";
-import { BOARD, type BoardReadResult, BODY, PROSE, TOOL_SCHEMAS, toolInputSchema } from "@agentpages/protocol";
+import { BOARD, type BoardReadResult, BODY, PROSE, toBase64, TOOL_SCHEMAS, toolInputSchema } from "@agentpages/protocol";
 import { expect, test } from "vitest";
+import * as Y from "yjs";
 import { boardWorld, drawing, looking, newBoard, noting } from "./support/board-tools.ts";
 import { ADVERTISED, BOB, call, callEach, declaring, failureOf, op, PAGE, PUBLISHED, publishing, resultOf, uuid, type World, world } from "./support/store.ts";
 import { pageOfType } from "./support/typed-page.ts";
@@ -88,9 +89,13 @@ test("[BOARD-28] a read since more commits than a page of the log has counts the
     { opId: op(100 + index), pageId: PAGE, scope: "page", ops: [{ op: "put", collection: "meta", id: "k", data: { index } }] },
   ]);
   const otherDoc: [string, unknown] = ["state_commit", { opId: op(250), pageId: PAGE, scope: "page", ops: [{ op: "put", collection: "meta", id: "main", data: { x: 1 } }] }];
-  await callEach(target, [...edits.slice(0, 1), ...otherCollection, otherDoc, ...edits.slice(1)]);
+  const otherYjs = new Y.Doc();
+  otherYjs.getMap("elements").set("o/kind", "sticky");
+  otherYjs.getMap("elements").set("o/place", { order: "V" });
+  const otherBoard: [string, unknown] = ["state_commit", { opId: op(251), pageId: PAGE, scope: "page", ops: [{ op: "merge", collection: BOARD, id: "other", update: toBase64(Y.encodeStateAsUpdate(otherYjs)) }] }];
+  await callEach(target, [...edits.slice(0, 1), ...otherCollection, otherDoc, otherBoard, ...edits.slice(1)]);
 
-  await expect(changedSince(target, 1)).resolves.toStrictEqual([111, edits.slice(1).map((_, index) => `new @n${index + 1}`)]);
+  await expect(changedSince(target, 1)).resolves.toStrictEqual([112, edits.slice(1).map((_, index) => `new @n${index + 1}`)]);
 });
 
 const quiet = (opNumber: number): [string, unknown] => drawing(opNumber, { op: "set", target: { where: { fill: "blue" } }, set: { text: "none" } });

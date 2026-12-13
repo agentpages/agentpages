@@ -64,10 +64,8 @@ export type Stands = ReadonlyMap<string | null, Standing>;
 
 /** The standings that stand in each other, each in the next, that the way up from a thing ends in. None when it ends at the top, or at what was passed before. */
 const loopAbove = (standing: Stands, [start, passed]: [Standing, Set<string>]): Standing[] => {
-  if (passed.has(start.thing.id)) return [];
-  const walked: Standing[] = [start];
-  passed.add(start.thing.id);
-  let at = standing.get(start.parent);
+  const walked: Standing[] = [];
+  let at: Standing | undefined = start;
   while (at !== undefined && !passed.has(at.thing.id)) {
     passed.add(at.thing.id);
     walked.push(at);
@@ -100,9 +98,8 @@ const inOrder = (standings: readonly Standing[]): Standing[] => {
   const ranks = new Map(sortedBy([...placed], ({ id, place: { order } }) => `${order} ${id}`).map((thing, rank) => [thing, rank]));
   const rankAt = ({ thing, after }: Standing, level: number): number => Number(ranks.get(after[level] ?? thing));
   return standings.toSorted((one, other) => {
-    const shortest = Math.min(one.after.length, other.after.length);
     let level = 0;
-    while (level < shortest && one.after[level] === other.after[level]) level += 1;
+    while (one.after[level] !== undefined && one.after[level] === other.after[level]) level += 1;
     return rankAt(one, level) - rankAt(other, level) || one.after.length - other.after.length;
   });
 };

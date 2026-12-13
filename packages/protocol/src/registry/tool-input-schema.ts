@@ -29,7 +29,7 @@ export const toolInputSchema = (tool: ToolName): ToolInputSchema => {
     overrideSchema: ({ valibotSchema, jsonSchema }) =>
       valibotSchema.type === "object"
         ? { ...jsonSchema, additionalProperties: false }
-        : valibotSchema.type === "strict_tuple" && Array.isArray(jsonSchema.items)
+        : Array.isArray(jsonSchema.items)
           ? { type: "array", prefixItems: jsonSchema.items, minItems: jsonSchema.items.length, maxItems: jsonSchema.items.length, items: false }
           : undefined,
     overrideAction: ({ valibotAction }) => STANDS_FOR[valibotAction.type],

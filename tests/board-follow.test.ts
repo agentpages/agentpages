@@ -192,8 +192,10 @@ test("[BOARD-12] [BOARD-19] followBoard reports removed keys, shrunken bundles, 
   const stop = followBoard(yjs, ({ changed, gone, isRearranged }) => { seen.push({ changed: [...changed], gone: [...gone], isRearranged }); });
   yjs.transact(() => { map.delete("l2/kind"); map.delete("l2/place"); map.delete("l2/from"); map.delete("l2/to"); });
   yjs.transact(() => { map.set("a/place", { order: "Z" }); });
+  yjs.transact(() => { map.set("a/unknown", 1); });
   stop();
 
+  expect(seen).toHaveLength(3);
   expect(seen[1]).toStrictEqual({ changed: ["l1"], gone: ["l2"], isRearranged: true });
   expect(seen[2]).toStrictEqual({ changed: [], gone: [], isRearranged: true });
 });

@@ -1,6 +1,6 @@
 import type { BoardBox, BoardPoint } from "@agentpages/protocol";
 import { EditRefused } from "@agentpages/things";
-import { type BoardScene, ELEMENTS, includingMembers } from "../document/scene.js";
+import { type BoardScene, ELEMENTS, elementsOf, includingMembers } from "../document/scene.js";
 import { propertyFault } from "../elements/rules.js";
 import type { BoardElement } from "../elements/types.js";
 import { boxAround } from "../geometry/box.js";
@@ -28,9 +28,9 @@ const moved = ({ x, y }: BoardPoint, by: BoardPoint): BoardPoint => ({ x: x + by
 
 export const away = (from: BoardPoint, to: BoardPoint): BoardPoint => ({ x: to.x - from.x, y: to.y - from.y });
 
-const partsOf = ({ elements, boxes }: BoardScene, id: string): Part[] => {
-  const [element, box] = [elements.get(id), boxes.get(id)];
-  if (element === undefined || box === undefined) return [];
+const partsOf = ({ boxes }: BoardScene, element: BoardElement): Part[] => {
+  const box = boxes.get(element.id);
+  if (box === undefined) return [];
   if ("at" in element) return [{ element, property: "at", point: { x: element.at[0], y: element.at[1] }, box }];
   if (element.kind !== "line") return [];
   return (["from", "to"] as const).flatMap((property) => {
@@ -40,10 +40,10 @@ const partsOf = ({ elements, boxes }: BoardScene, id: string): Part[] => {
 };
 
 /** The element, with all in it as it stands there. None of what only follows others, or is empty. */
-export const unitOf = (scene: BoardScene, id: string): Unit[] => {
-  const parts = includingMembers(scene, id).flatMap((one) => partsOf(scene, one));
+export const unitOf = (scene: BoardScene, element: BoardElement): Unit[] => {
+  const parts = elementsOf(scene, includingMembers(scene, element.id)).flatMap((one) => partsOf(scene, one));
   const box = boxAround(parts.map((part) => part.box));
-  return box === undefined ? [] : [{ id, isLine: scene.elements.get(id)?.kind === "line", ...box, held: parts.map(({ element, property, point }) => ({ element, property, point: away(box, point) })) }];
+  return box === undefined ? [] : [{ id: element.id, isLine: element.kind === "line", ...box, held: parts.map(({ element: held, property, point }) => ({ element: held, property, point: away(box, point) })) }];
 };
 
 interface JoinedUnits {

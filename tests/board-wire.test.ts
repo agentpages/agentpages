@@ -64,9 +64,14 @@ const WRONG: [string, object, unknown[]][] = [
   ["what a group holds", inserting({ kind: "group", holds: [{ kind: "text", at: [0.5, 0] }] }), [expect.stringMatching(/^ops\.0\.elements\.0\.holds\.0\.at\.0: must be a whole number/u)]],
   ["a coordinate beyond the board", inserting({ kind: "text", at: [0, 1_000_001] }), [expect.stringMatching(/^ops\.0\.elements\.0\.at\.1: must be a whole number/u)]],
   ["a side of nothing", inserting({ kind: "text", size: [0, 1] }), [expect.stringMatching(/^ops\.0\.elements\.0\.size\.0: must be a whole number from 1/u)]],
+  ["a size of one", inserting({ kind: "text", size: [1] }), [expect.stringMatching(/^ops\.0\.elements\.0\.size: must be a pair of width and height/u)]],
   ["a size of three", inserting({ kind: "text", size: [1, 1, 1] }), [expect.stringMatching(/^ops\.0\.elements\.0\.size: must be a pair of width and height/u)]],
+  ["an element at of one coordinate", inserting({ kind: "sticky", at: [1] }), [expect.stringMatching(/^ops\.0\.elements\.0\.at: must be a pair of coordinates, such as \[120, -80\]/u)]],
+  ["a group holding null", inserting({ kind: "group", holds: [null] }), [expect.stringMatching(/^ops\.0\.elements\.0\.holds\.0: must be an element/u)]],
   ["a target of no form", { op: "copy", target: { id: "a" } }, [expect.stringMatching(/^ops\.0\.target: must be /u)]],
+  ["a blank where text", { op: "copy", target: { where: { text: " " } } }, [expect.stringMatching(/^ops\.0\.target\.where\.text: must be non-blank text/u)]],
   ["a spot of no form", placing({ at: { x: 1 } }), [expect.stringMatching(/^ops\.0\.at\.y: missing\./u)]],
+  ["a spot with unknown form", placing({ at: { wrong: 1 } }), [expect.stringMatching(/^ops\.0\.at: must be /u)]],
   ["a gap below nothing", placing({ arrange: { as: "row", gap: -1 } }), [expect.stringMatching(/^ops\.0\.arrange\.gap: must be a whole number from 0/u)]],
   ["a grid without columns", placing({ arrange: { as: "grid", columns: 0 } }), [expect.stringMatching(/^ops\.0\.arrange\.columns: must be a whole number from 1/u)]],
   ["a set of a place", { op: "set", target: { element: "a" }, set: { at: [0, 0] } }, [expect.stringMatching(/^ops\.0\.set\.at: there is no such field/u)]],
@@ -80,14 +85,33 @@ test.each(WRONG)("[BOARD-25] %s is refused, with where it is and what may stand 
 const setting = (set: unknown): unknown => told(EDIT.params, { ...ids, ops: [{ op: "set", target: { element: "a" }, set }] });
 
 test("[BOARD-25] an end of a line is an id or a point, and words are a text that is not too long", () => {
-  expect([setting({ from: { element: "b" } }), setting({ text: "a".repeat(4001) }), setting({ points: "1" }), setting(null), setting("bad")]).toStrictEqual([
+  expect([setting({ from: { element: "b" } }), setting({ text: "a".repeat(4001) }), setting({ points: "1" }), setting({ alt: "a".repeat(1025) }), setting(null), setting("bad")]).toStrictEqual([
     [expect.stringMatching(/^ops\.0\.set\.from: must be /u)],
-    [expect.stringMatching(/^ops\.0\.set\.text: /u)],
-    [expect.stringMatching(/^ops\.0\.set\.points: /u)],
+    [expect.stringMatching(/^ops\.0\.set\.text: must be at most 4000 characters/u)],
+    [expect.stringMatching(/^ops\.0\.set\.points: must be steps such as "0,0 4,2"/u)],
+    [expect.stringMatching(/^ops\.0\.set\.alt: must be at most 1024 characters/u)],
     [expect.stringMatching(/^ops\.0\.set: /u)],
     [expect.stringMatching(/^ops\.0\.set: /u)],
   ]);
-  expect(toolInputSchema("board_edit")).toMatchObject({ properties: { ops: { type: "array" } } });
+  expect([
+    told(BoardAskSchema, { ops: [{ op: "set", target: { element: "a" }, set: { from: 1 } }], files: [] }),
+    told(BoardAskSchema, { ops: [{ op: "copy", target: 1 }], files: [] }),
+    told(BoardAskSchema, { ops: [placing({ at: 1 })], files: [] }),
+    told(BoardAskSchema, { ops: [{ op: "move", target: { element: "a" }, to: 1, side: "end" }], files: [] }),
+  ]).toStrictEqual([
+    ["ops.0.set.from: Expected the id of an element or { x, y }"],
+    ["ops.0.target: Expected { element }, { elements } or { where }"],
+    ["ops.0.at: Expected { x, y }, { beside, side, gap? } or { free: true }"],
+    ["ops.0.to: Expected { element } or { board: true }"],
+  ]);
+  expect(toolInputSchema("board_edit")).toMatchObject({
+    properties: {
+      ops: {
+        type: "array",
+        items: { properties: { elements: { items: { properties: { size: { type: "array", prefixItems: [{ type: "integer" }, { type: "integer" }], minItems: 2, maxItems: 2, items: false } } } } } },
+      },
+    },
+  });
 });
 
 const nested = (levels: number): object => Array.from({ length: levels }).reduce<object>((held) => ({ kind: "group", holds: [held] }), { kind: "group" });
@@ -135,9 +159,9 @@ test("[BOARD-25] model validation sets opIndex only for ops[i] failures and hand
   const { model } = createBoardDocument({ maxElements: 10 });
   const edit = (input: unknown): unknown => refusalOf(model.edit({ session: "s", parts: [] }, input));
 
-  expect(edit(null)).toStrictEqual({ error: "InvalidParams", code: "op_form", message: saying(/received null/u) });
+  expect(edit(null)).toStrictEqual({ error: "InvalidParams", code: "op_form", message: saying(/^The input:/u) });
   expect(edit({ ops: [{ op: "paint" }], files: [] })).toMatchObject({ code: "op_form", opIndex: 0 });
   expect(edit({ ops: [null], files: [] })).toMatchObject({ code: "op_form", opIndex: 0 });
-  expect(edit({ ops: "bad", files: [] })).toStrictEqual({ error: "InvalidParams", code: "op_form", message: saying(/ops received/u) });
-  expect(edit({ ops: [{ op: "set", target: { element: "a" }, set: {} }], files: [1] })).toStrictEqual({ error: "InvalidParams", code: "op_form", message: saying(/files\.0 received 1/u) });
+  expect(edit({ ops: "bad", files: [] })).toStrictEqual({ error: "InvalidParams", code: "op_form", message: saying(/^ops:/u) });
+  expect(edit({ ops: [{ op: "set", target: { element: "a" }, set: {} }], files: [1] })).toStrictEqual({ error: "InvalidParams", code: "op_form", message: saying(/^files\[0\]:/u) });
 });

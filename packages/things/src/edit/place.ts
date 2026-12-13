@@ -36,11 +36,11 @@ const spotAt = (tree: Tree, { at, going }: { at: ThingTarget; going: ReadonlySet
   return { parent, before: others.slice(0, cut), after: others.slice(cut) };
 };
 
-const orderOf = (standing: Standing | undefined): string | null => (standing === undefined ? null : (standing.after[0] ?? standing.thing).place.order);
+const orderOf = ({ thing, after }: Standing): string => (after[0] ?? thing).place.order;
 
 /** Refuses a place beside things whose orders leave none that is short enough, and names the one with the longest. */
 const refuseFull = (beside: readonly Standing[]): never => {
-  const longest = beside.reduce((best, standing) => (String(orderOf(standing)).length > String(orderOf(best)).length ? standing : best));
+  const longest = beside.reduce((best, standing) => (orderOf(standing).length > orderOf(best).length ? standing : best));
   const { id } = longest.thing;
   throw new EditRefused("limit", `There is no place left beside ${id}. Move ${id} elsewhere first, such as to the other end of what it is in, and then do this again.`);
 };
@@ -56,10 +56,11 @@ export const writePlaces = ({ entries }: Plot, { parent, ids, orders }: { parent
 export const place = (plot: Plot, { tree, things, at }: { tree: Tree; things: readonly Placed[]; at: ThingTarget }): void => {
   const { parent, before, after } = spotAt(tree, { at, going: new Set(things.map(({ id }) => id)) });
   mustHold(plot, [parent === null ? null : standingAt(tree, parent).thing, things.map(({ kind }) => kind)]);
-  const [last, low] = [before.at(-1), orderOf(before.at(-1))];
+  const last = before.at(-1);
+  const low = last === undefined ? null : orderOf(last);
   const twins = after.filter((standing) => orderOf(standing) === low).map(({ thing }) => thing);
   const next = after[twins.length];
-  const gap: Gap = [low ?? "", orderOf(next)];
+  const gap: Gap = [low ?? "", next === undefined ? null : orderOf(next)];
   const going = [...things, ...twins];
   const orders = ordersIn(gap, { count: going.length, random: plot.random });
   if (orders.some((order) => order.length > MOST_ORDER)) refuseFull([last, next].filter((beside) => beside !== undefined));

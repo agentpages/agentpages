@@ -19,21 +19,16 @@ export interface BoardChange {
 }
 
 /** What says whether a thing is there and where it stands. */
-const OF_STANDING = ["kind", "place", "gone"];
+const OF_STANDING = ["place", "gone"];
 
 /** What says what an element is, wherever it stands. */
 const OF_ELEMENTS = ["kind", ...new Set(BOARD_KINDS.flatMap(propertiesOf))];
 
 const NAMES = new Set([...OF_STANDING, ...OF_ELEMENTS]);
 
-const thingAt = (map: Y.Map<unknown>, id: string): Thing | undefined => {
+const thingAt = (map: Y.Map<unknown>, id: string): Map<string, Thing> => {
   const keys = [...NAMES].map((name) => `${id}/${name}`).filter((key) => map.has(key));
-  return thingsIn(new Map(keys.map((key) => [key, map.get(key)]))).get(id);
-};
-
-const set = <T>(map: Map<string, T>, [id, value]: [string, T | undefined]): void => {
-  if (value === undefined) map.delete(id);
-  else map.set(id, value);
+  return thingsIn(new Map(keys.map((key) => [key, map.get(key)])));
 };
 
 const elementIn = (thing: Thing | undefined): BoardElement | undefined => (thing?.kind === undefined ? undefined : elementOf({ id: thing.id, kind: thing.kind, properties: thing.properties }));
@@ -42,7 +37,7 @@ const elementIn = (thing: Thing | undefined): BoardElement | undefined => (thing
 class KeptBoard {
   readonly #map: Y.Map<unknown>;
   readonly #things = new Map<string, Thing>();
-  readonly #elements = new Map<string, BoardElement>();
+  readonly #elements = new Map<string, BoardElement | undefined>();
   #tree: Tree = treeOf({ things: this.#things, kinds: KINDS });
 
   constructor(map: Y.Map<unknown>) {
@@ -54,8 +49,11 @@ class KeptBoard {
     const named = [...keys].map(namedBy);
     const idsOf = (names: string[]): Set<string> => new Set(named.filter(([, property]) => names.includes(property)).map(([id]) => id));
     const [standing, written] = [idsOf(OF_STANDING), idsOf(OF_ELEMENTS)];
-    for (const id of new Set([...standing, ...written])) set(this.#things, [id, thingAt(this.#map, id)]);
-    for (const id of written) set(this.#elements, [id, elementIn(this.#things.get(id))]);
+    for (const id of new Set([...standing, ...written])) {
+      this.#things.delete(id);
+      for (const [found, thing] of thingAt(this.#map, id)) this.#things.set(found, thing);
+    }
+    for (const id of written) this.#elements.set(id, elementIn(this.#things.get(id)));
     this.#tree = treeOf({ things: this.#things, kinds: KINDS });
     const { standing: there } = this.#tree;
     return boardWith(this.#tree, (id) => (there.has(id) ? this.#elements.get(id) : undefined));

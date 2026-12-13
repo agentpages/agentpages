@@ -32,15 +32,19 @@ test("[BOARD-3] [BOARD-4] [BOARD-33] empty groups, partial groups, and inserted 
       { id: "empty", kind: "group" },
       { id: "lineOnly", kind: "group", holds: [{ id: "gl", kind: "line", from: point(10, 20), to: point(60, 70) }] },
       { id: "partial", kind: "group", holds: [sticky("fixed", [100, 100]), sticky("free")] },
+      { id: "unplaced", kind: "group", holds: [sticky("u1"), sticky("u2")] },
     ],
   });
   expect(boxOn(board, "fixed")).toMatchObject({ x: 100, y: 100 });
   expect(boxOn(board, "free")).toMatchObject({ x: 380, y: 20 });
+  expect(boxOn(board, "u1")).not.toStrictEqual(boxOn(board, "u2"));
   expect(elementOn(board, "gl")).toMatchObject({ from: point(10, 20), to: point(60, 70) });
   editBoard(board, { op: "place", target: { element: "empty" }, at: point(0, 0) });
   editBoard(board, { op: "insert", elements: [{ id: "empty2", kind: "group" }], arrange: { as: "row" } });
   editBoard(board, { op: "insert", elements: [{ id: "movedLine", kind: "line", from: point(10, 20), to: point(60, 70) }], at: point(200, 300) });
   expect(elementOn(board, "movedLine")).toMatchObject({ from: point(200, 300), to: point(250, 350) });
+  editBoard(board, { op: "insert", elements: [{ id: "autoLine", kind: "line", from: point(10, 20), to: point(60, 70) }], arrange: { as: "row" } });
+  expect(elementOn(board, "autoLine")).not.toMatchObject({ from: point(10, 20) });
   editBoard(board, {
     op: "insert",
     elements: [sticky("n"), { id: "along", kind: "line", from: point(10, 20), to: "n" }],
@@ -69,18 +73,23 @@ test("[BOARD-6] [BOARD-2] refusals distinguish set from insert allowed propertie
   expect(editBoard(board, { op: "set", target: { elements: [] }, set: { fill: "blue" } }).notices).toStrictEqual(["ops[0] set did nothing: [] matches no element."]);
 });
 
-test("[BOARD-2] properties written earlier in an edit are seen by later copies and cleared after a delete", () => {
+test("[BOARD-2] properties written earlier in an edit are seen after later inserts and cleared after a delete", () => {
   const board = startBoard(sticky("a", [0, 0]), sticky("b", [300, 0]));
-  const result = editBoard(
+  editBoard(
     board,
     { op: "set", target: { element: "a" }, set: { text: "v2" } },
-    { op: "copy", target: { element: "a" }, at: point(0, 300) },
-    { op: "delete", target: { element: "a" }, force: true },
-    { op: "set", target: { element: "b" }, set: { text: "v3" } },
+    { op: "insert", elements: [sticky("c", [600, 0])] },
     { op: "set", target: { where: { text: "v2" } }, set: { fill: "green" } },
   );
-  const copied = [...readingOf(board).elements.values()].find(({ id }) => id !== "b");
-  expect(copied).toMatchObject({ text: "v2", fill: "green" });
+  expect(elementOn(board, "a")).toMatchObject({ text: "v2", fill: "green" });
+
+  const afterDelete = editBoard(
+    board,
+    { op: "set", target: { element: "a" }, set: { text: "gone" } },
+    { op: "delete", target: { element: "a" }, force: true },
+    { op: "set", target: { element: "b" }, set: { text: "v3" } },
+    { op: "set", target: { where: { text: "gone" } }, set: { fill: "blue" } },
+  );
   expect(readingOf(board).elements.has("a")).toBe(false);
-  expect(result.notices).toStrictEqual([]);
+  expect(afterDelete.notices).toStrictEqual(['ops[3] set did nothing: {"text":"gone"} matches no element.']);
 });

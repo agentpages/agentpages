@@ -31,7 +31,7 @@ export const sceneOf = (entries: Entries): BoardScene => {
 const treeWith = (tree: Tree, written: ReadonlyMap<string, PresentThing>): Tree => {
   const now = (standing: Standing): Standing => ({ ...standing, thing: written.get(standing.thing.id) ?? standing.thing });
   return {
-    things: new Map([...tree.things, ...written]),
+    things: tree.things,
     standing: new Map([...tree.standing].map(([id, standing]) => [id, now(standing)])),
     childrenOf: (parent) => tree.childrenOf(parent).map(now),
   };
@@ -45,8 +45,8 @@ export const sceneAfter = (scene: BoardScene, written: ReadonlyMap<string, Prese
 };
 
 export const elementsOf = (scene: BoardScene, ids: readonly string[]): BoardElement[] => {
-  const chosen = new Set(ids);
-  return [...scene.elements.values()].filter(({ id }) => chosen.has(id));
+  const order = new Map(ids.map((id, at) => [id, at]));
+  return [...scene.elements.values()].filter(({ id }) => order.has(id)).toSorted((one, other) => Number(order.get(one.id)) - Number(order.get(other.id)));
 };
 
 export const ancestors = ({ parentOf }: Board, id: string): string[] => {

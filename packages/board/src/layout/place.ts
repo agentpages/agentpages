@@ -37,7 +37,7 @@ const split = (units: Unit[]): [taken: Unit[], along: Unit[]] => {
 /** Places what is on the board. */
 export const placed = (scene: BoardScene, request: SettledPlacement): PropertySet[] => {
   const { ids, arrange: how } = request;
-  const all = outermost(scene, ids).flatMap((id) => unitOf(scene, id));
+  const all = elementsOf(scene, outermost(scene, ids)).flatMap((element) => unitOf(scene, element));
   const [units, along] = how === undefined ? [all, []] : split(all);
   const [first, ...rest] = units;
   if (first === undefined) return [];
@@ -49,6 +49,16 @@ export const placed = (scene: BoardScene, request: SettledPlacement): PropertySe
   return [...group.flatMap((unit) => writesOf(unit, away(block, point))), ...along.flatMap((unit) => writesOf(unit, away(start, point)))];
 };
 
+/** Shifts copied elements to a spot or free space without arranging them. */
+export const shifted = (scene: BoardScene, request: Pick<BoardPlacement, "ids" | "at">): PropertySet[] => {
+  const [first, ...rest] = elementsOf(scene, outermost(scene, request.ids)).flatMap((element) => unitOf(scene, element));
+  if (first === undefined) return [];
+  const group: [Unit, ...Unit[]] = [first, ...rest];
+  const block = boxOfBoxes(group);
+  const by = away(block, pointFor(scene, [block, request]));
+  return group.flatMap((unit) => writesOf(unit, by));
+};
+
 /** Whether whoever made an element gave it an `at`. */
 const hasAt = ({ tree }: BoardScene, id: string): boolean => standingAt(tree, id).thing.properties.has("at");
 
@@ -56,7 +66,6 @@ const isUnplacedLeaf = (scene: BoardScene, { id, kind }: ReturnType<typeof eleme
 
 /** What of a new element has no place yet: all of it, or some of what it holds. */
 const unplacedIn = (scene: BoardScene, element: ReturnType<typeof elementsOf>[number]): ReturnType<typeof elementsOf> => {
-  if (element.kind !== "group") return isUnplacedLeaf(scene, element) ? [element] : [];
   const members = elementsOf(scene, includingMembers(scene, element.id));
   if (members.some(({ id }) => hasAt(scene, id))) return elementsOf(scene, scene.childrenOf(element.id)).flatMap((child) => unplacedIn(scene, child));
   return members.some((one) => isUnplacedLeaf(scene, one)) ? [element] : [];
@@ -82,7 +91,7 @@ const arranged = (scene: BoardScene, [all, how]: [Unit[], BoardArrange | undefin
 
 /** One new element, with those of a group laid out in it as the groups are among each other. */
 const unitFor = (scene: BoardScene, [element, how]: [ReturnType<typeof elementsOf>[number], BoardArrange | undefined]): Unit[] => {
-  if (element.kind !== "group") return unitOf(scene, element.id);
+  if (element.kind !== "group") return unitOf(scene, element);
   const done = arranged(scene, [elementsOf(scene, scene.childrenOf(element.id)).flatMap((child) => unitFor(scene, [child, how])), how]);
   return done === undefined ? [] : [joined(element.id, done)];
 };
