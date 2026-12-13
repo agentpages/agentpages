@@ -13,7 +13,7 @@ const problem = await whyNot(start());
 const renderer = problem === undefined ? createRenderer({ limits, address, start }) : undefined;
 ```
 
-`whyNot` resolves with why no browser runs on this computer, or with nothing when one does. `pnpm exec playwright-core install --only-shell chromium` installs the one that Playwright pins. `address` says where the document is that frames the page of a job: its only frame is the page. `close` ends the render that runs.
+`whyNot` resolves with why no browser runs on this computer, or with nothing when one does. `pnpm exec playwright-core install --only-shell chromium` installs the one that Playwright pins. `address` says where the document is that frames the page of a job: its only frame is the page. That frame may first hold another document, whose root has the attribute `OPENING_MARK`. `close` ends the render that runs.
 
 ## A process for each render
 

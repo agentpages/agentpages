@@ -185,7 +185,7 @@ test("[REL-24] [REL-28] each HTTP request is one log record with no secret: of i
   await post(server.app, { path: "/host", body: { operation: "pages_heads", input: { url }, requestId: "request" } });
   await post(server.app, { path: "/view", body: { method: "agentpages/identity/get", params: {}, url, requestId: "request" } });
   const text = JSON.stringify(server.logs);
-  const secrets = [ALICE.token, KEY, authorization.split(" ")[1], url.split("/").at(-1), src.split("/").at(-1)];
+  const secrets = [ALICE.token, KEY, authorization.split(" ")[1], url.split("/").at(-1), src.split("#").at(-1)];
 
   expect(new Set(server.logs.slice(0, before).filter(isHttp).map(({ route }) => route))).toStrictEqual(new Set(["mcp"]));
   expect(server.logs.slice(before).filter(isHttp).map(({ route }) => route)).toStrictEqual(["other", "frame", "page"]);
