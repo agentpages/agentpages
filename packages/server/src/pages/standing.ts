@@ -10,7 +10,7 @@ import { metaKey } from "./keys.js";
 import { readPage, unlocked } from "./target.js";
 
 /** Where a page stands, and the lock that every change to it holds. */
-export interface Standing {
+export interface PageStanding {
   pageId: string;
   heads: Heads;
   lock: Key;
@@ -20,7 +20,7 @@ export interface Standing {
  * Where the page with this `pageId` stands, for a viewer who presents `url` and may read the page. It is one read of
  * the page and its heads, under no lock: a host asks often, and no writer waits for it.
  */
-export const standingAt = (pageId: string, url: string): TargetLookup<HeadsParams, Standing, Visitor> =>
+export const standingAt = (pageId: string, url: string): TargetLookup<HeadsParams, PageStanding, Visitor> =>
   unlocked(pageId, async ({ principal }, tx) => {
     const own = principal.kind === "viewer" ? [headKey(viewerScope(pageId, principal.subject))] : [];
     const [meta, comments, seq, ...mine] = await tx.getMany([metaKey(pageId), commentsHead(pageId), headKey(pageScope(pageId)), ...own]);

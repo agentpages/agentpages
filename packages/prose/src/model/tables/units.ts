@@ -1,7 +1,7 @@
 import { sizeIn, type Token } from "../tokens.js";
 
 /** Places in a row that go into a text, or out of it, and how far from the first of all they begin. */
-export interface Unit {
+export interface WriteUnit {
   from: number;
   tokens: Token[];
   /** Whether a table is only whole with all of it or without it. */
@@ -38,7 +38,7 @@ export const rowsIn = (tokens: readonly Token[]): Token[][] => {
 const partsIn = (tokens: readonly Token[]): Token[][] => cutAt(tokens, (token, before) => typeOf(token) === "table" || typeOf(before) === "end");
 
 /** Units that follow each other. */
-const inOrder = (parts: readonly Token[][], [start, isWhole]: [number, boolean]): Unit[] => {
+const inOrder = (parts: readonly Token[][], [start, isWhole]: [number, boolean]): WriteUnit[] => {
   let from = start;
   return parts.map((tokens) => {
     const unit = { from, tokens, isWhole };
@@ -48,12 +48,12 @@ const inOrder = (parts: readonly Token[][], [start, isWhole]: [number, boolean])
 };
 
 /** A table as its first row with the beginning and the end around it, and then each other row before that end. */
-const tableUnits = (table: readonly Token[], from: number): Unit[] => {
+const tableUnits = (table: readonly Token[], from: number): WriteUnit[] => {
   const [first = [], ...rest] = rowsIn(table.slice(1, -1));
   return [{ from, tokens: [...table.slice(0, 1), ...first, ...table.slice(-1)], isWhole: true }, ...inOrder(rest, [from + 1 + sizeIn(first), true])];
 };
 
-const unitsOf = (part: Token[], from: number): Unit[] => {
+const unitsOf = (part: Token[], from: number): WriteUnit[] => {
   if (typeOf(part[0]) === "table" && typeOf(part.at(-1)) === "end") return tableUnits(part, from);
   return typeOf(part[0]) === "row" ? inOrder(rowsIn(part), [from, true]) : inOrder([part], [from, false]);
 };
@@ -62,4 +62,4 @@ const unitsOf = (part: Token[], from: number): Unit[] => {
  * Places in a row as units, in the order that they can go into a text. Once each is there, or once it is gone again when
  * they go out from the last to the first, every table is whole.
  */
-export const unitsIn = (tokens: readonly Token[]): Unit[] => inOrder(partsIn(tokens), [0, false]).flatMap((part) => unitsOf(part.tokens, part.from));
+export const unitsIn = (tokens: readonly Token[]): WriteUnit[] => inOrder(partsIn(tokens), [0, false]).flatMap((part) => unitsOf(part.tokens, part.from));

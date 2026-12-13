@@ -21,8 +21,8 @@ const HAS_ID_KEYED_MAPS = new Set(["types_publish"]);
 /** Bytes are a string in JSON Schema, which says that it holds base64 and not that the base64 is canonical. */
 const HAS_BYTES = new Set(["files_put", "state_commit"]);
 
-/** The ops of a document are one object in JSON Schema, which lists the fields of all ops together. */
-const HAS_OPS_AS_ONE = new Set(["doc_edit"]);
+/** The ops of a document or board are one object in JSON Schema, which lists the fields of all ops together. */
+const HAS_OPS_AS_ONE = new Set(["doc_edit", "board_edit"]);
 
 /** That a domain is an origin is told when one is not, and is no part of the listing. */
 const HAS_ORIGINS = new Set(["pages_publish"]);

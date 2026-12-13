@@ -2,7 +2,7 @@
 
 What agentpages offers beyond the [protocol](agentpages.md), and how much of it is built. A feature is `Built` exactly when a test names its tag, such as `[DOC-1]`; `pnpm lint:spec` checks it. `Rough:` says where a built one falls short.
 
-The sections up to the page shell are about prose documents, as the [glossary](glossary.md) has them.
+The sections up to Boards and agents are about prose documents, and that one about boards, as the [glossary](glossary.md) has them.
 
 ## Text
 
@@ -140,6 +140,14 @@ These need other people to be able to reach a document, so they come after it is
 | Tag | Feature | What a person can do | What an agent can do | Status |
 |---|---|---|---|---|
 | DOC-90 | Mention people by email | Mention someone by their email address, and they hear of it | Mention someone when its person asks it to | Planned |
+
+## Boards and agents
+
+| Tag | Feature | What a person can do | What an agent can do | Status |
+|---|---|---|---|---|
+| WHITEBOARD-10 | Arrange | — | Lay out as a row, a grid or a flow, or tidy | Built |
+| WHITEBOARD-11 | Findings | — | Learn what overlaps, does not fit or is far away | Built |
+| WHITEBOARD-12 | Cheap reads | — | Read the board, an element, a region, a search, or what changed | Built |
 
 ## The page shell
 

@@ -1,4 +1,5 @@
 import {
+  BOARD,
   BODY_PATTERN,
   CapabilitySchema,
   DEFAULT_LIMIT,
@@ -66,11 +67,11 @@ const methodsOfSpec: [string, unknown][] = methodRows.map((row) => [
 /** Section 5.5: `pages_render` needs `render`. */
 const RENDERING: Record<string, Feature[]> = { pages_render: ["render"] };
 
-/** Section 5.7: the tools of documents need the model `prose` of live documents. */
-const NEEDING_PROSE = { requires: ["state"], model: PROSE };
+/** Sections 5.7 and 5.8: the model of live documents that the tools of documents and boards need. */
+const MODELS: Record<string, string> = { "5.7 Documents": PROSE, "5.8 Boards": BOARD };
 
 const neededBy = ({ name, section }: Exchange): object =>
-  section.includes("Documents") ? NEEDING_PROSE : { requires: RENDERING[name] ?? featureOf(name.split("_")[0]) };
+  section in MODELS ? { requires: ["state"], model: MODELS[section] } : { requires: RENDERING[name] ?? featureOf(name.split("_")[0]) };
 
 const toolsOfSpec: [string, unknown][] = allTools.map((row) => [
   row.name,
