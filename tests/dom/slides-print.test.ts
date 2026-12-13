@@ -80,11 +80,11 @@ test("[DECK-92] a slide is as large as its sheet, and has its styles in a drawin
   expect(drawing?.textContent).toBe(style?.textContent);
 });
 
-test("[VIEW-21] a view that lays its page out names the first 100 parts of many", async () => {
+test("[VIEW-21] a view that lays its page out names the first 100 parts of many, and misses nothing of a slide that nobody wrote", async () => {
   const deck = await deckWith("<section></section>", { outline: Array.from({ length: 101 }, (_, at) => ({ id: `s${at + 1}`, kind: "slide" })) });
-  const { parts } = await printOf(deck, { as: "png", part: "s1" });
+  const { parts, losses } = await printOf(deck, { as: "png", part: "s2" });
 
-  expect([parts.length, parts.at(-1)]).toStrictEqual([100, "s100"]);
+  expect([parts.length, parts.at(-1), losses]).toStrictEqual([100, "s100", []]);
 });
 
 test("[DECK-93] the notes of a slide follow it when they are asked for", async () => {
