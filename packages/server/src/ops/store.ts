@@ -18,6 +18,7 @@ import type { Agent, Visitor } from "../access/principal.js";
 import { liveHandlersOf } from "../live/operations.js";
 import type { Ports } from "../ports/ports.js";
 import { type Handler, type Shown, sweep } from "../pipeline/index.js";
+import { queueOf } from "../render/queue.js";
 import { checksWith } from "../types/checks.js";
 import { HOST_HANDLERS, methodsOf } from "./operations.js";
 import { toolsOf } from "./tools.js";
@@ -136,12 +137,13 @@ export const createStore = (ports: Ports, config: StoreConfig): Store => {
   if (!URL.canParse(config.baseUrl)) throw new TypeError("baseUrl must be a URL.");
   const actors = actorsUnder(config.actorKey);
   const deps = { ...ports, capability, baseUrl: config.baseUrl, actors, checks: checksWith(ports.compiler) };
-  const tools = byName<Handler<unknown, unknown, Agent>>(toolsOf(capability, ports.renderer));
+  const making = { renderer: ports.renderer, queue: queueOf() };
+  const tools = byName<Handler<unknown, unknown, Agent>>(toolsOf(capability, making));
   const operations = byName<Handler<unknown, unknown, Visitor>>(HOST_HANDLERS);
   const live = byName<Handler<unknown, unknown, Agent>>(liveHandlersOf(capability));
   const answerLive = (name: string, { input, principal }: LiveCall): Promise<Answer> =>
     live.get(name)?.answer({ deps, method: `live_${name}`, input, principal, requestId: ports.ids.id() }) ?? unknownMethod();
-  const methods = byName<Shown<unknown, unknown>>(methodsOf(capability, ports.renderer));
+  const methods = byName<Shown<unknown, unknown>>(methodsOf(capability, making));
   return {
     capability,
     tools: listed(capability),

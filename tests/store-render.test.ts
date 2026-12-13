@@ -1,7 +1,9 @@
 import { type Answer, type Diagnostic, TOOL_SCHEMAS } from "@agentpages/protocol";
-import { expect, test } from "vitest";
-import { PICTURE, rendererOf } from "./support/renderer.ts";
-import { ADVERTISED, call, COMMIT, committed, committing, failureOf, HOST_REQUEST, op, PAGE, PUBLISHED, publishing, put, resultOf, uuid, world, type World } from "./support/store.ts";
+import type { Renderer,RenderJob } from "@agentpages/server";
+import { expect, test, vi } from "vitest";
+import { gate, settle } from "./support/host.ts";
+import { type HeldRenderer, heldRenderer, PICTURE, rendererOf } from "./support/renderer.ts";
+import { ADVERTISED, call, COMMIT, committed, committing, failureOf, HOST_REQUEST, inTurn, op,PAGE, PUBLISHED, publishing, put, resultOf, uuid, world, type World } from "./support/store.ts";
 
 const urlOf = (answer: Answer): string => resultOf(TOOL_SCHEMAS.pages_publish.result, answer).url;
 
@@ -64,12 +66,11 @@ test("[RENDER-9] the 1280 by 800 of a render that names no viewport is within th
   expect(jobs).toStrictEqual([]);
 });
 
-test("[RENDER-17] a full queue, a page that stops the browser and a browser that fails are each an error of their own", async () => {
-  const outcomes = [{ kind: "busy", retryAfterMs: 700 } as const, { kind: "overrun" } as const, new Error("The browser is gone.")];
+test("[RENDER-17] a page that stops the browser and a browser that fails are each an error of their own", async () => {
+  const outcomes = [{ kind: "overrun" } as const, new Error("The browser is gone.")];
   const failures = await Promise.all(outcomes.map(async (outcome) => failureOf(await rendering((await withPage(outcome)).target))));
 
   expect(failures).toMatchObject([
-    { error: "RateLimited", retryable: true, retryAfterMs: 700, message: "Too many renders wait. Wait 700 ms." },
     { error: "LimitExceeded", retryable: false, message: expect.stringContaining("no picture of it could be taken") as unknown },
     { error: "Unavailable", retryable: true, message: expect.stringContaining("The browser failed.") as unknown },
   ]);
@@ -83,89 +84,106 @@ test("[REL-24] a render has one log record, which says what became of it", async
   expect(target.logs.slice(before)).toMatchObject([{ method: "pages_render", pageId: PAGE, outcome: "error", error: "Unavailable", actor: { kind: "agent" } }]);
 });
 
-test("[SERVER-4] a render holds no lock of its page while the browser takes the picture", async () => {
-  const { renderer } = rendererOf(PICTURE);
-  const meanwhile: Answer[] = [];
-  const target: World = world({
-    ports: {
-      renderer: {
-        ...renderer,
-        render: async (begin) => {
-          const rendered = await renderer.render(begin);
-          meanwhile.push(await call(target, committed(3, [put("b")])));
-          return rendered;
-        },
-      },
-    },
-  });
+/** A Store whose renders take until a test ends them, with `PAGE`. */
+const withHeld = async (): Promise<HeldRenderer & { target: World }> => {
+  const held = heldRenderer();
+  const target = world({ ports: { renderer: held.renderer } });
   await call(target, PUBLISHED);
-  const answer = await rendering(target);
-
-  expect(meanwhile.map(({ kind }) => kind)).toStrictEqual(["result"]);
-  expect(resultOf(TOOL_SCHEMAS.pages_render.result, answer).seq).toBe(0);
-});
-
-/** A Store that renders `PAGE`, and the answer to a render of which `meanwhile` happens while it waits for its turn. */
-const waited = async (meanwhile: (target: World) => Promise<unknown>): Promise<Answer> => {
-  const { renderer } = rendererOf(PICTURE);
-  const target: World = world({
-    ports: {
-      renderer: {
-        ...renderer,
-        render: async (begin) => {
-          await meanwhile(target);
-          return renderer.render(begin);
-        },
-      },
-    },
-  });
-  await call(target, PUBLISHED);
-  return rendering(target);
+  return { ...held, target };
 };
 
-test("[RENDER-5] a render that waited shows the version and the seq of when its turn came", async () => {
-  const answer = await waited(async (target) => {
+test("[SERVER-4] a render holds no lock of its page while the browser takes the picture", async () => {
+  const { target, finish, jobs } = await withHeld();
+  const answer = rendering(target);
+  await settle();
+  const meanwhile = await call(target, committed(3, [put("b")]));
+
+  expect([jobs.length, meanwhile.kind]).toStrictEqual([1, "result"]);
+  await finish();
+  expect(resultOf(TOOL_SCHEMAS.pages_render.result, await answer).seq).toBe(0);
+});
+
+test("[RENDER-17] [RENDER-26] one render runs and four wait, and the next ones are told that they are too many", async () => {
+  const { target, finish, jobs } = await withHeld();
+  const asked = Array.from({ length: 7 }, () => rendering(target));
+  const refusals = await Promise.all(asked.slice(5));
+  await settle();
+  const alone = jobs.length;
+  await finish();
+  asked.push(rendering(target));
+  await inTurn([1, 2, 3, 4, 5], finish);
+
+  expect(refusals.map(failureOf)).toMatchObject([5, 6].map(() => ({ error: "RateLimited", retryable: true, retryAfterMs: 3000, message: "Too many renders wait. Wait 3000 ms." })));
+  expect(alone).toBe(1);
+  expect((await Promise.all([...asked.slice(0, 5), ...asked.slice(7)])).map(({ kind }) => kind)).toStrictEqual(Array.from({ length: 6 }, () => "result"));
+  expect(jobs).toHaveLength(6);
+});
+
+test("[RENDER-17] [RENDER-26] renders that wait have their turn after one whose browser fails", async () => {
+  const { renderer, jobs } = rendererOf(PICTURE);
+  const held = gate<void>();
+  const render = vi.fn<Renderer["render"]>((job) => renderer.render(job)).mockImplementationOnce(async () => {
+    await held.promise;
+    throw new Error("The browser is gone.");
+  });
+  const target = world({ ports: { renderer: { ...renderer, render } } });
+  await call(target, PUBLISHED);
+  const asked = [rendering(target), rendering(target), rendering(target)];
+  await settle();
+  const begun = render.mock.calls.length;
+  held.open();
+  const [failed, ...others] = await Promise.all(asked);
+
+  expect(begun).toBe(1);
+  expect(failed).toMatchObject({ kind: "failure", failure: { error: "Unavailable" } });
+  expect(others.map(({ kind }) => kind)).toStrictEqual(["result", "result"]);
+  expect(jobs).toHaveLength(2);
+});
+
+interface Waited {
+  answer: Answer;
+  jobs: RenderJob[];
+}
+
+/** The answer to a render of which `meanwhile` happens while it waits for the one before it, and everything that was rendered. */
+const waited = async (meanwhile: (target: World) => Promise<unknown>): Promise<Waited> => {
+  const { target, finish, jobs } = await withHeld();
+  const [, waiting] = [rendering(target), rendering(target)];
+  await settle();
+  await meanwhile(target);
+  await inTurn([1, 2], finish);
+  return { answer: await waiting, jobs };
+};
+
+test("[RENDER-5] [RENDER-26] a render that waited shows the version and the seq of when its turn came", async () => {
+  const { answer, jobs } = await waited(async (target) => {
     await call(target, ["pages_publish", publishing({ page: 1, baseVersion: 1, op: 5 })]);
     await call(target, committed(6, [put("a")]));
   });
 
   expect(resultOf(TOOL_SCHEMAS.pages_render.result, answer)).toMatchObject({ version: 2, seq: 1 });
+  expect(jobs.map(({ version }) => version)).toStrictEqual([1, 2]);
 });
 
-test("[RENDER-17] a render whose page was deleted while it waited is not found", async () => {
-  const answer = await waited((target) => call(target, ["pages_delete", { opId: op(5), pageId: PAGE }]));
+test("[RENDER-17] [RENDER-26] a render whose page was deleted while it waited is not found, and the next one has its turn", async () => {
+  const { target, finish, jobs } = await withHeld();
+  await call(target, ["pages_publish", publishing({ page: 2, baseVersion: 0, op: 4 })]);
+  const [, gone, next] = [rendering(target), rendering(target), rendering(target, { pageId: uuid(2) })];
+  await settle();
+  await call(target, ["pages_delete", { opId: op(5), pageId: PAGE }]);
+  await inTurn([1, 2], finish);
 
-  expect(failureOf(answer)).toMatchObject({ error: "NotFound" });
-});
-
-test("[RENDER-5] a renderer whose turn comes for a page that was deleted is told so", async () => {
-  const { target } = await withPage(PICTURE);
-  const told: unknown[] = [];
-  const { renderer } = rendererOf(PICTURE);
-  const deleting: World = world({
-    ports: {
-      storage: target.storage,
-      renderer: {
-        ...renderer,
-        render: async (begin) => {
-          await call(target, ["pages_delete", { opId: op(5), pageId: PAGE }]);
-          told.push(await begin().catch(String));
-          return { kind: "overrun" };
-        },
-      },
-    },
-  });
-  await rendering(deleting);
-
-  expect(told).toStrictEqual(["Error: The page is gone."]);
+  expect(failureOf(await gone)).toMatchObject({ error: "NotFound" });
+  expect((await next).kind).toBe("result");
+  expect(jobs.map(({ pageId }) => pageId)).toStrictEqual([PAGE, uuid(2)]);
 });
 
 test("[RENDER-17] a render whose storage fails or is corrupt when its turn comes is refused for that", async () => {
-  const down = await waited((target) => {
+  const { answer: down } = await waited((target) => {
     target.failAt("get");
     return Promise.resolve();
   });
-  const corrupt = await waited((target) => target.storage.transact([], (tx) => {
+  const { answer: corrupt } = await waited((target) => target.storage.transact([], (tx) => {
     tx.put(`page/${PAGE}/meta`, {});
     return Promise.resolve();
   }));

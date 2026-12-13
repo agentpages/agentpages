@@ -1,8 +1,8 @@
 import type { PhrasingContent, Table, TableCell } from "mdast";
 import { type Attrs, Fragment, type Node } from "prosemirror-model";
-import { blocksIn, depthOf, isBlank, isKind, lettersOf, numberOf, textblock, withAttrs } from "../model/places.js";
+import { blocksIn, depthOf, isBlank, isKind, lettersOf, numbersIn, textblock, withAttrs } from "../model/places.js";
 import { schema } from "../model/schema.js";
-import { blankCell, filled, gridOf, isBlankCell, rowsOf, slotAt } from "../model/tables/grid.js";
+import { blankCell, filled, gridOf, isBlankCell, keyOf, rowsOf } from "../model/tables/grid.js";
 import type { Level, MarkdownReader } from "./reader.js";
 import { wordsOf } from "./words.js";
 
@@ -89,11 +89,11 @@ const MARKS: Record<string, (node: Node) => string> = {
 
 /** A cell on one line. */
 const lineOf = (cell: Node, wordsIn: (node: Node) => string): string => {
-  const blocks = blocksIn(cell, 0).filter(({ node }) => !isBlank(node));
-  const lines = blocks.map((block, at) => {
-    const { node } = block;
+  const blocks = blocksIn(cell, 0);
+  const numbers = numbersIn(blocks);
+  const lines = blocks.filter(({ node }) => !isBlank(node)).map(({ node, index }, at) => {
     const words = wordsIn(node).replaceAll(/\\?\n/gu, "<br>").replaceAll("|", String.raw`\|`);
-    const mark = isKind(node, "ordered") ? `${String(numberOf(blocks, block))}. ` : MARKS[String(node.attrs.kind)]?.(node);
+    const mark = isKind(node, "ordered") ? `${String(numbers.get(index))}. ` : MARKS[String(node.attrs.kind)]?.(node);
     if (mark !== undefined) return `${at === 0 ? "" : "<br>"}${"  ".repeat(depthOf(node))}${mark}${words}`;
     return `${at === 0 ? "" : "<br><br>"}${words}`;
   });
@@ -109,11 +109,12 @@ export const tableLines = (table: Node, wordsIn: (node: Node) => string): string
   const grid = gridOf(table);
   const columns = Array.from({ length: grid.width }, (_, col) => col);
   const ruleIn = (col: number): string => RULES[String(grid.slots.find((slot) => slot.col === col && slot.colspan === 1)?.node.attrs.align)] ?? "---";
+  const cells = new Map(grid.slots.map((slot) => [keyOf(slot), slot.node]));
   const lines = grid.rows.map((_, row) =>
     rowOf(
       columns.map((col) => {
-        const slot = slotAt(grid, { row, col });
-        return slot?.row === row && slot.col === col ? lineOf(slot.node, wordsIn) : "";
+        const cell = cells.get(keyOf({ row, col }));
+        return cell === undefined ? "" : lineOf(cell, wordsIn);
       }),
     ),
   );

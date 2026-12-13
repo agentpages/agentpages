@@ -1,5 +1,6 @@
 import { expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+import { wordsOf } from "./support/pdf.ts";
 import { openDoc, test } from "./support/test.ts";
 
 const DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
@@ -45,6 +46,32 @@ test("[DOC-87] [DOC-88] [ACCESS-5] someone without an account who may only read 
   expect(markdown[1].toString()).toBe("We ship on Friday");
   expect([word[1].subarray(0, 2).toString(), pdf[1].subarray(0, 5).toString()]).toStrictEqual(["PK", "%PDF-"]);
   expect(left).toStrictEqual([]);
+});
+
+test("[FILES-20] [DOC-88] [RENDER-25] the PDF that a reader downloads has the words of its tab, and no comment, deleted word or other tab", async ({ page, browser, agent }) => {
+  const doc = await agent.publish();
+  await doc.edit({ op: "insert", at: { root: true }, side: "end", content: { markdown: "# Launch\n\nWe ship on **Friday** regardless" } });
+  await doc.edit({ op: "replace", target: { find: "regardless" }, content: { text: "at noon" } });
+  await doc.commit({ op: "put", collection: "tabs", id: "t2", data: { name: "Secret budget", order: 1 } });
+  await doc.editIn("t2", [{ op: "insert", at: { root: true }, side: "end", content: { markdown: "Costs doubled" } }]);
+  await openDoc(page, doc);
+  await page.getByRole("button", { name: "Comments" }).click();
+  await page.getByRole("textbox", { name: "Add a comment" }).fill("Between ourselves");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect.poll(async () => (await doc.threads()).length).toBe(1);
+  const context = await browser.newContext();
+  const hers = await context.newPage();
+  await hers.goto(await doc.shareToRead());
+  const frame = hers.frameLocator("iframe");
+  await frame.getByRole("button", { name: "Page style" }).click();
+  const [download] = await Promise.all([hers.waitForEvent("download"), frame.getByRole("button", { name: "Download PDF" }).click()]);
+  const words = wordsOf(await readFile(await download.path()));
+  await context.close();
+
+  expect(words).toContain("Launch");
+  expect(words).toContain("We ship on Friday at noon");
+  expect(words).not.toMatch(/regardless|Secret|budget|Costs|Between|ourselves|�/u);
 });
 
 /** How many sheets a PDF has. */

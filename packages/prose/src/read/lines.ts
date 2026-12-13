@@ -1,6 +1,6 @@
 import type { Attrs, Node } from "prosemirror-model";
 import { hashIn, hashOf } from "../model/hash.js";
-import { type Block, blocksOf, depthOf, idOf, isKind, isTable, numberOf, withAttrs } from "../model/places.js";
+import { type Block, blocksOf, depthOf, idOf, isKind, isTable, numbersIn, withAttrs } from "../model/places.js";
 import { schema } from "../model/schema.js";
 import { cut } from "../model/text.js";
 import { textWithChips } from "../markdown/chips.js";
@@ -9,23 +9,24 @@ import { tableLooks, tableStart } from "./tables.js";
 
 const SHORT = 48;
 
-const markerOf = (blocks: readonly Block[], block: Block): string => {
-  const { node } = block;
+type Numbers = ReturnType<typeof numbersIn>;
+
+const markerOf = (numbers: Numbers, { node, index }: Block): string => {
   if (isKind(node, "heading")) return `${"#".repeat(Number(node.attrs.level))} `;
   if (isKind(node, "check")) return node.attrs.checked === true ? "- [x] " : "- [ ] ";
   if (isKind(node, "code")) return `\`\`\`${cut(String(node.attrs.language), SHORT)} `;
-  if (isKind(node, "ordered")) return `${String(numberOf(blocks, block))}. `;
+  if (isKind(node, "ordered")) return `${String(numbers.get(index))}. `;
   const markers: Record<string, string> = { bullet: "- ", quote: "> ", toggle: "<details> ", footnote: `[^${idOf(node)}]: ` };
   return markers[String(node.attrs.kind)] ?? "";
 };
 
-const wordsOf = (blocks: readonly Block[], block: Block): string => {
+const wordsOf = (numbers: Numbers, block: Block): string => {
   const { node } = block;
   if (node.type === schema.nodes.divider) return "---";
   if (node.type === schema.nodes.contents) return "::toc";
   if (node.type === schema.nodes.pending) return `::pending[${cut(String(node.attrs.intent), SHORT)}]`;
   if (isTable(node)) return tableStart(node);
-  return markerOf(blocks, block) + cut(textWithChips(node), SHORT);
+  return markerOf(numbers, block) + cut(textWithChips(node), SHORT);
 };
 
 /** Attributes that Markdown has no words for. */
@@ -36,23 +37,25 @@ export const headOf = (blocks: readonly Block[], block: Block): string => [`@${i
 const indentOf = ({ node }: Block): string => "  ".repeat(depthOf(node));
 
 /** A block in one line: its id, its hash and how it starts. */
-export const lineIn =
-  (blocks: readonly Block[]) =>
-  (block: Block): string =>
-    `${headOf(blocks, block)} ${indentOf(block)}${wordsOf(blocks, block)}`.trimEnd();
+export const lineIn = (blocks: readonly Block[]): ((block: Block) => string) => {
+  const numbers = numbersIn(blocks);
+  return (block) => `${headOf(blocks, block)} ${indentOf(block)}${wordsOf(numbers, block)}`.trimEnd();
+};
 
 /** An item with its number, as it stands alone. */
-const numbered = (blocks: readonly Block[], block: Block): Node =>
-  isKind(block.node, "ordered") ? withAttrs(block.node, { start: numberOf(blocks, block) }) : block.node;
+const numbered = (numbers: Numbers, { node, index }: Block): Node =>
+  isKind(node, "ordered") ? withAttrs(node, { start: numbers.get(index) }) : node;
 
-const bodyOf = (blocks: readonly Block[], block: Block): string[] => {
-  const markdown = printMarkdown([numbered(blocks, block)]);
+const bodyOf = (numbers: Numbers, block: Block): string[] => {
+  const markdown = printMarkdown([numbered(numbers, block)]);
   return markdown === "" ? [] : markdown.split("\n").map((line) => `${indentOf(block)}${line}`.trimEnd());
 };
 
 /** Blocks in full: before each one, a line with its id and hash. */
-export const viewIn = (blocks: readonly Block[], shown: readonly Block[]): string =>
-  shown.flatMap((block) => [headOf(blocks, block), ...bodyOf(blocks, block)]).join("\n");
+export const viewIn = (blocks: readonly Block[]): ((shown: readonly Block[]) => string) => {
+  const numbers = numbersIn(blocks);
+  return (shown) => shown.flatMap((block) => [headOf(blocks, block), ...bodyOf(numbers, block)]).join("\n");
+};
 
 export const rootLine = (doc: Node): string => [`@root`, hashOf(doc.children), ...namedIn(doc.attrs, "font", "headingFont", "width")].join(" ");
 

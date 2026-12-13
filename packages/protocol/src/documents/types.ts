@@ -148,6 +148,8 @@ export interface DocEditing {
 export interface DocExporting {
   format: (typeof DOC_FORMATS)[number];
   names: DocNames;
+  /** When the text last changed, which is the time that a Word file tells. */
+  at: string;
 }
 
 /** What the model `PROSE` reads. `since` is the document as the revision of a `since` view left it, and only for one. */

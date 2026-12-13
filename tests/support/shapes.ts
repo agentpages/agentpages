@@ -11,6 +11,7 @@ const FIELD_RULES: Record<string, RuleName> = {
   threadId: "id",
   fileId: "id",
   format: "id",
+  part: "id",
   requestId: "id",
   pageId: "uuid",
   opId: "uuid",

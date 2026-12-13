@@ -1,11 +1,11 @@
 import { type ConvertMethods, type DownloadMethods, type FilesLimits, METHOD_SCHEMAS, type StateLimits, TOOL_SCHEMAS, type ToolsOf } from "@agentpages/protocol";
+import type { Exporting } from "./convert.js";
 import { pagesDownload } from "./download.js";
 import { pagesExport } from "./export.js";
 import { docImport } from "./import.js";
 import type { Agent } from "../access/principal.js";
 import { existingPage, shownPage } from "../pages/target.js";
 import type { Handler, Shown } from "../pipeline/index.js";
-import type { Renderer } from "../ports/renderer.js";
 
 type ConvertTools = ToolsOf<ConvertMethods>;
 
@@ -21,22 +21,21 @@ export type DownloadMethodHandlers = {
   readonly [M in keyof DownloadMethods]: Shown<DownloadMethods[M]["params"], DownloadMethods[M]["result"]>;
 };
 
-/** The limits that files of documents keep to, and what prints pages. */
-interface Limits {
+/** The limits that files of documents keep to, what prints pages, and the queue that files wait in. */
+interface Limits extends Omit<Exporting, "limits"> {
   state: StateLimits;
   files: FilesLimits;
-  renderer: Renderer | undefined;
 }
 
 /** Files of documents for an agent, who names the page by `pageId`. */
-export const convertTools = ({ state, files: limits, renderer }: Limits): ConvertToolHandlers => ({
-  pages_export: pagesExport({ limits, renderer })({ schemas: TOOL_SCHEMAS.pages_export, page: existingPage }),
+export const convertTools = ({ state, files: limits, ...making }: Limits): ConvertToolHandlers => ({
+  pages_export: pagesExport({ limits, ...making })({ schemas: TOOL_SCHEMAS.pages_export, page: existingPage }),
   doc_import: docImport(state)({ schemas: TOOL_SCHEMAS.doc_import, page: existingPage }),
 });
 
 /** The same for a view, whose page is the one its link names, and a copy of the page for whoever reads it. */
-export const convertMethods = ({ state, files: limits, renderer }: Limits): ConvertMethodHandlers & DownloadMethodHandlers => ({
-  "agentpages/pages/download": (url) => pagesDownload({ limits, renderer })({ schemas: METHOD_SCHEMAS["agentpages/pages/download"], page: shownPage(url) }),
-  "agentpages/pages/export": (url) => pagesExport({ limits, renderer })({ schemas: METHOD_SCHEMAS["agentpages/pages/export"], page: shownPage(url) }),
+export const convertMethods = ({ state, files: limits, ...making }: Limits): ConvertMethodHandlers & DownloadMethodHandlers => ({
+  "agentpages/pages/download": (url) => pagesDownload({ limits, ...making })({ schemas: METHOD_SCHEMAS["agentpages/pages/download"], page: shownPage(url) }),
+  "agentpages/pages/export": (url) => pagesExport({ limits, ...making })({ schemas: METHOD_SCHEMAS["agentpages/pages/export"], page: shownPage(url) }),
   "agentpages/doc/import": (url) => docImport(state)({ schemas: METHOD_SCHEMAS["agentpages/doc/import"], page: shownPage(url) }),
 });

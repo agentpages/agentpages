@@ -6,7 +6,7 @@ import { keep } from "./kept.js";
 import { segment } from "./keys.js";
 import type { CheckedRequest, Context, FindTarget, Handler, Schemas, Spec, TargetLookup } from "./operation.js";
 import { ok, type Outcome, refuse } from "./outcome.js";
-import { settle } from "./query.js";
+import { reading, settle } from "./query.js";
 import { parsed, recordOf } from "./records.js";
 
 /** Where a page or type keeps the requests it remembers. */
@@ -138,27 +138,26 @@ export const mutation = <P extends { opId: string }, T, R, Who extends Principal
   answer: (call) => handle({ schemas, spec: { ...change, target: withOpId(change.target) }, inside: once(schemas, change) }, call),
 });
 
-type Make<Made> = () => Promise<Outcome<Made>>;
+/** The first result of a repeat, or what a request found. */
+type Begun<R, Found> = { first: R } | { found: Found };
 
-/** The first result of a repeat, or what makes what a request saves. */
-type Begun<R, Made> = { first: R } | { make: Make<Made> };
-
-interface SlowMutation<P, T, Made, R, Who extends Principal> extends Omit<Mutation<P, T, R, Who>, "run" | "limits" | "created"> {
-  /** What to make, from what the transaction finds. It is made with no lock held. */
-  begin: (context: Context<P, T, Who>, tx: Tx) => Promise<Outcome<Make<Made>>>;
+interface SlowMutation<P, T, Found, Made, R, Who extends Principal> extends Omit<Mutation<P, T, R, Who>, "run" | "limits" | "created"> {
+  begin: (context: Context<P, T, Who>, tx: Tx) => Promise<Outcome<Found>>;
+  /** Makes what to save, from what `begin` found. It holds no lock. `again` begins anew. */
+  make: (found: Found, again: () => Promise<Outcome<Found>>) => Promise<Outcome<Made>>;
   /** Saves what was made, in a transaction of its own. */
   save: (asked: { context: Context<P, T, Who>; made: Made }, tx: Tx) => Promise<Outcome<R>>;
 }
 
-const beginning = <P extends { opId: string }, T, Made, R, Who extends Principal>(
+const beginning = <P extends { opId: string }, T, Found, Made, R, Who extends Principal>(
   schemas: Schemas<P, R>,
-  change: SlowMutation<P, T, Made, R, Who>,
-): Inside<P, T, Begun<R, Made>, Who> =>
-  unlessRepeated(schemas, change)<Begun<R, Made>>({
+  change: SlowMutation<P, T, Found, Made, R, Who>,
+): Inside<P, T, Begun<R, Found>, Who> =>
+  unlessRepeated(schemas, change)<Begun<R, Found>>({
     again: (first) => ({ first }),
     act: async ({ context, isReused }, tx) => {
       const begun = await (isReused ? reused() : change.begin(context, tx));
-      return begun.ok ? ok({ make: begun.value }) : begun;
+      return begun.ok ? ok({ found: begun.value }) : begun;
     },
   });
 
@@ -166,20 +165,20 @@ const beginning = <P extends { opId: string }, T, Made, R, Who extends Principal
  * An operation that changes something with what takes longer to make than a transaction may. A repeat that comes
  * meanwhile makes it too, and gets the result of the one that saved it first.
  */
-export const slowMutation = <P extends { opId: string }, T, Made, R, Who extends Principal = Agent>(
+export const slowMutation = <P extends { opId: string }, T, Found, Made, R, Who extends Principal = Agent>(
   schemas: Schemas<P, R>,
-  change: SlowMutation<P, T, Made, R, Who>,
+  change: SlowMutation<P, T, Found, Made, R, Who>,
 ): Handler<P, R, Who> => ({
   schemas,
   answer: (call) =>
-    handle<P, T, Begun<R, Made>, Who>(
+    handle<P, T, Begun<R, Found>, Who>(
       {
         schemas,
         spec: { target: withOpId(change.target) },
         inside: beginning(schemas, change),
         after: async (begun, within) => {
           if ("first" in begun) return ok(begun.first);
-          const made = await begun.make();
+          const made = await change.make(begun.found, () => within(reading({ ...change, run: change.begin })));
           return made.ok ? within(once(schemas, { ...change, run: (context, tx) => change.save({ context, made: made.value }, tx) })) : made;
         },
       },

@@ -6,6 +6,13 @@ import { type Handler, ok, type Outcome, type Refusal, refuse, slowQuery } from 
 import type { Picture, Renderer, RenderJob } from "../ports/renderer.js";
 import { pageScope } from "../state/keys.js";
 import { seqOf } from "../state/records.js";
+import { anew, type Queue } from "./queue.js";
+
+/** What renders pages, and the queue that a render waits in. */
+interface Rendering {
+  renderer: Renderer;
+  queue: Queue;
+}
 
 /** A render that can begin: what to render, and the `seq` it shows at least. */
 interface Beginning {
@@ -20,27 +27,10 @@ const REFUSALS: Record<"overrun" | "failed", Refusal> = {
 
 const failed = (): { kind: "failed" } => ({ kind: "failed" });
 
-const jobOf = (begun: Outcome<RenderJob>): RenderJob => {
-  if (!begun.ok) throw new Error("The page is gone.");
-  return begun.value;
-};
-
-/** The picture or the PDF of a page, or why there is none: also when `begin`, called once its turn has come, refuses. */
-export const pictureOf = async (renderer: Renderer, begin: () => Promise<Outcome<RenderJob>>): Promise<Outcome<Picture>> => {
-  const turn: { job: Promise<Outcome<unknown>> } = { job: Promise.resolve(ok(null)) };
-  const rendered = await renderer
-    .render(() => {
-      const job = begin();
-      turn.job = job;
-      return job.then(jobOf);
-    })
-    .catch(failed);
-  const begun = await turn.job;
-  if (!begun.ok) return begun;
-  if (rendered.kind === "picture") return ok(rendered.picture);
-  if (rendered.kind !== "busy") return refuse(REFUSALS[rendered.kind]);
-  const { retryAfterMs } = rendered;
-  return refuse({ error: "RateLimited", message: `Too many renders wait. Wait ${retryAfterMs} ms.`, retryAfterMs });
+/** The picture or the PDF of a page, or why there is none. */
+export const pictureOf = async (renderer: Renderer, job: RenderJob): Promise<Outcome<Picture>> => {
+  const rendered = await renderer.render(job).catch(failed);
+  return rendered.kind === "picture" ? ok(rendered.picture) : refuse(REFUSALS[rendered.kind]);
 };
 
 const resultOf = ({ job, seq }: Beginning, { data, ...shown }: Picture): Outcome<RenderResult> => {
@@ -48,7 +38,7 @@ const resultOf = ({ job, seq }: Beginning, { data, ...shown }: Picture): Outcome
   return { ...ok({ version: job.version, seq, image: { mimeType, ...job.viewport }, ...shown }), image: { mimeType, data } };
 };
 
-const pagesRender = (renderer: Renderer): Handler<RenderInput, RenderResult, Agent> =>
+const pagesRender = ({ renderer, queue }: Rendering): Handler<RenderInput, RenderResult, Agent> =>
   slowQuery<RenderInput, Page, Beginning, RenderResult, Agent>(TOOL_SCHEMAS.pages_render, {
     target: readablePage(),
     limits: ({ viewport = RENDER_DEFAULTS.viewport }) => viewportProblem({ viewport, limits: renderer.limits }),
@@ -56,20 +46,17 @@ const pagesRender = (renderer: Renderer): Handler<RenderInput, RenderResult, Age
       const seq = await seqOf(tx, pageScope(info.pageId));
       return ok({ job: { ...RENDER_DEFAULTS, ...params, url: info.url, version: info.version }, seq });
     },
-    after: async (asked, again) => {
-      const turn = { beginning: asked };
-      const picture = await pictureOf(renderer, async () => {
-        const found = await again();
-        if (!found.ok) return found;
-        turn.beginning = found.value;
-        return ok(found.value.job);
-      });
-      return picture.ok ? resultOf(turn.beginning, picture.value) : picture;
-    },
+    after: (_asked, again) =>
+      queue.take(
+        anew(again, async (beginning) => {
+          const picture = await pictureOf(renderer, beginning.job);
+          return picture.ok ? resultOf(beginning, picture.value) : picture;
+        }),
+      ),
   });
 
 export type RenderToolHandlers = {
   readonly [T in keyof RenderTools]: Handler<RenderTools[T]["params"], RenderTools[T]["result"], Agent>;
 };
 
-export const renderTools = (renderer: Renderer): RenderToolHandlers => ({ pages_render: pagesRender(renderer) });
+export const renderTools = (rendering: Rendering): RenderToolHandlers => ({ pages_render: pagesRender(rendering) });

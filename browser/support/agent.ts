@@ -22,6 +22,8 @@ export interface Doc {
   text: () => Promise<string>;
   /** Edits the document as an agent does, and returns the lines of what changed. */
   edit: (...ops: unknown[]) => Promise<string>;
+  /** The same in another tab. */
+  editIn: (tab: string, ops: unknown[]) => Promise<string>;
   /** Reads the document as an agent does: a view of a tab, or of `main`. */
   view: (view: unknown, tab?: string) => Promise<string>;
   /** Changes documents beside the text, such as tabs and lists of choices, in one commit. */
@@ -56,6 +58,8 @@ const lineOf = ({ attrs, textContent }: Node): string => {
 const docAt = (call: Call, { pageId, url }: Pick<Doc, "pageId" | "url">): Doc => {
   const body = async (): Promise<Text> =>
     bodyOf((await call(TOOL_SCHEMAS.state_get.result, ["state_get", { pageId, scope: "page", ...MAIN_TEXT }])).state);
+  const editIn = async (tab: string, ops: unknown[]): Promise<string> =>
+    (await call(TOOL_SCHEMAS.doc_edit.result, ["doc_edit", { opId: randomUUID(), pageId, tab, ops }])).text;
   return {
     pageId,
     url,
@@ -78,7 +82,8 @@ const docAt = (call: Call, { pageId, url }: Pick<Doc, "pageId" | "url">): Doc =>
       await call(TOOL_SCHEMAS.pages_export.result, ["pages_export", { opId: randomUUID(), pageId, fileId, name: `Plan.${format}`, format }]);
       return fromBase64((await call(TOOL_SCHEMAS.files_get.result, ["files_get", { pageId, id: fileId }])).blob);
     },
-    edit: async (...ops) => (await call(TOOL_SCHEMAS.doc_edit.result, ["doc_edit", { opId: randomUUID(), pageId, ops }])).text,
+    edit: (...ops) => editIn("main", ops),
+    editIn,
     text: async () => {
       const { text } = await call(TOOL_SCHEMAS.doc_read.result, ["doc_read", { pageId, view: { kind: "document" } }]);
       return text.split("\n").slice(1).map((line) => line.replace(/^@\w+ [0-9a-f]{8} ?/u, "@ ").trimEnd()).join("\n");

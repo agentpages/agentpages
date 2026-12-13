@@ -1,46 +1,14 @@
-import { fromBase64, METHOD_SCHEMAS, type PagesDownloadResult } from "@agentpages/protocol";
-import type { Ports, RateRequest, Renderer } from "@agentpages/server";
-import JSZip from "jszip";
+import type { Ports, RateRequest } from "@agentpages/server";
 import { expect, test } from "vitest";
-import { DOC_CAPABILITY, type DocWorld, docWorld, outcomeOf } from "./support/doc-world.ts";
+import { DOC_CAPABILITY, docWorld, outcomeOf } from "./support/doc-world.ts";
+import { asAnyone, committing, DOCX, DOWNLOAD, downloaded, insert, MD, partsOf, PDF, readable, textOf } from "./support/downloads.ts";
 import { PICTURE, rendererOf } from "./support/renderer.ts";
-import { ask, HOST_REQUEST, op, PAGE, resultOf, saved } from "./support/store.ts";
-
-const DOWNLOAD = "agentpages/pages/download";
-
-const MD = { format: "md" };
-const PDF = { format: "pdf" };
-
-const insert = (opNumber: number, markdown: string): Record<string, unknown> => ({ opId: op(opNumber), ops: [{ op: "insert", at: { root: true }, side: "end", content: { markdown } }] });
-
-const committing = (opNumber: number, change: Record<string, unknown>): Record<string, unknown> => ({ opId: op(opNumber), scope: "page", ops: [change] });
-
-/** A document with one line, which anyone with its link may read and nobody may write. */
-const readable = async (ports: Partial<Pick<Ports, "renderer" | "limiter">> = {}): Promise<DocWorld> => {
-  const doc = await docWorld(ports);
-  await doc.agent("doc_edit", insert(1, "We ship on <u>Friday</u>"));
-  await doc.agent("pages_set_access", { opId: op(2), access: "link-read" });
-  return doc;
-};
-
-/** What someone without an account, who holds the link of the page, is answered. */
-const asAnyone = async ({ target, url }: DocWorld, request: { method: string; params: unknown }): Promise<unknown> => outcomeOf(await ask(target, { ...request, url }));
-
-const downloaded = async ({ target, url }: DocWorld, params: unknown): Promise<PagesDownloadResult> =>
-  resultOf(METHOD_SCHEMAS[DOWNLOAD].result, await ask(target, { method: DOWNLOAD, params, url }));
-
-const textOf = ({ blob }: PagesDownloadResult): string => new TextDecoder().decode(fromBase64(blob));
-
-/** The text of every part of a Word file, its properties too. */
-const partsOf = async ({ blob }: PagesDownloadResult): Promise<string> => {
-  const zip = await JSZip.loadAsync(fromBase64(blob));
-  return (await Promise.all(Object.values(zip.files).map((file) => file.async("string")))).join("\n");
-};
+import { HOST_REQUEST, op, PAGE, saved, START, viewerId } from "./support/store.ts";
 
 test("[FILES-18] [FILES-19] [ACCESS-5] [DOC-87] [DOC-88] a reader without an account gets each format, and the Store holds what it held", async () => {
   const doc = await readable({ renderer: rendererOf(PICTURE).renderer });
   const before = await saved(doc.target.storage);
-  const [markdown, word, pdf] = [await downloaded(doc, MD), await downloaded(doc, { format: "docx" }), await downloaded(doc, PDF)];
+  const [markdown, word, pdf] = [await downloaded(doc, MD), await downloaded(doc, DOCX), await downloaded(doc, PDF)];
 
   expect([markdown.mimeType, markdown.losses, textOf(markdown)]).toStrictEqual(["text/markdown", ["Underlines were dropped."], "We ship on Friday"]);
   expect(word).toMatchObject({ mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", losses: [] });
@@ -81,7 +49,7 @@ test("[FILES-20] a download holds no comment, earlier text, other tab or name of
   await doc.viewer("ann", { method: "agentpages/state/commit", params: committing(6, { op: "put", collection: "people", id: "ann", data: { name: "Ann Writer" } }) });
   await doc.target.host({ operation: "comments_start", input: { url: doc.url, opId: op(7), body: "Between us" }, principal: { kind: "viewer", subject: "ann", name: "Ann Writer" }, requestId: HOST_REQUEST });
   const threads = await doc.agent("comments_list", {});
-  const files = [textOf(await downloaded(doc, MD)), await partsOf(await downloaded(doc, { format: "docx" }))].join("\n");
+  const files = [textOf(await downloaded(doc, MD)), await partsOf(await downloaded(doc, DOCX))].join("\n");
 
   expect(JSON.stringify(threads)).toContain("Between us");
   expect(files.match(/Words of now/gu)).toHaveLength(2);
@@ -105,10 +73,44 @@ test("[FILES-19] a download larger than a file may be is refused", async () => {
   await expect(asAnyone(doc, { method: DOWNLOAD, params: PDF })).resolves.toMatchObject({ error: "LimitExceeded" });
 });
 
-test("[RENDER-26] [REL-22] a reader is told when to try again while too many renders wait", async () => {
-  const doc = await readable({ renderer: rendererOf({ kind: "busy", retryAfterMs: 2000 }).renderer });
+test("[FILES-20] a mention is the name that the viewer who downloads sees: the owner's too, their own, or someone's", async () => {
+  const doc = await docWorld();
+  const owner = viewerId({ subject: "alice", pageId: PAGE });
+  const people = (opNumber: number, change: Record<string, unknown>): Promise<unknown> =>
+    doc.viewer("alice", { method: "agentpages/state/commit", params: committing(opNumber, { op: "put", collection: "people", ...change }) });
+  await doc.agent("doc_edit", insert(1, "Ask :mention[me] first"));
+  const unnamed = textOf(await downloaded(doc, MD));
+  const own = await doc.viewer("alice", { method: DOWNLOAD, params: MD });
+  await people(2, { id: owner, data: { name: "Alice Owner" } });
+  const [named, word] = [textOf(await downloaded(doc, MD)), await partsOf(await downloaded(doc, DOCX))];
 
-  await expect(asAnyone(doc, { method: DOWNLOAD, params: PDF })).resolves.toMatchObject({ error: "RateLimited", retryable: true, retryAfterMs: 2000 });
+  expect([unnamed, named]).toStrictEqual(["Ask @someone first", "Ask @Alice Owner first"]);
+  expect(own).toMatchObject({ blob: Buffer.from("Ask @alice first").toString("base64") });
+  expect(word).toContain("@Alice Owner");
+});
+
+const DAY_MS = 86_400_000;
+
+const timesOf = (parts: string): string[] => [...parts.matchAll(/<dcterms:\w+ [^>]*>([^<]*)</gu)].map(([, time = ""]) => time);
+
+test("[FILES-16] a page gives the same Word file until its text changes, whose times are when it last did", async () => {
+  const doc = await docWorld();
+  await doc.agent("doc_edit", insert(1, "See [one](https://one.test) and [two](https://two.test).[^n]\n\n[^n]: And [three](https://three.test)."));
+  const first = await downloaded(doc, DOCX);
+  doc.target.driver.advance(DAY_MS);
+  const later = await downloaded(doc, DOCX);
+  await doc.agent("doc_edit", insert(2, "More"));
+  const changed = await downloaded(doc, DOCX);
+
+  expect(later).toStrictEqual(first);
+  expect([timesOf(await partsOf(first)), timesOf(await partsOf(changed))]).toStrictEqual([START, START + DAY_MS].map((time) => Array.from({ length: 2 }, () => new Date(time).toISOString())));
+});
+
+test.each(["", "a/b", "../main", "a".repeat(129)])("[COMMON-1] a download or an export of a part that is no id is refused: %j", async (part) => {
+  const doc = await docWorld();
+  const answers = [await asAnyone(doc, { method: DOWNLOAD, params: { ...MD, part } }), await doc.agent("pages_export", { opId: op(1), fileId: "x", name: "x.md", ...MD, part })];
+
+  expect(answers).toMatchObject(answers.map(() => ({ error: "InvalidParams", message: expect.stringContaining("part") as unknown })));
 });
 
 test("[REL-22] a limiter can hold back the downloads of a page by those without an account", async () => {
@@ -126,23 +128,6 @@ test("[REL-22] a limiter can hold back the downloads of a page by those without 
   await expect(asAnyone(doc, { method: DOWNLOAD, params: PDF })).resolves.toMatchObject({ error: "RateLimited", retryAfterMs: 500 });
   expect(asked.at(-1)).toStrictEqual({ principal: { kind: "anonymous" }, method: DOWNLOAD, pageId: PAGE });
   expect(jobs).toStrictEqual([]);
-});
-
-test("[RENDER-26] a page that became private while its PDF waited is not printed for a reader", async () => {
-  const printer = rendererOf(PICTURE);
-  const made: { doc?: DocWorld } = {};
-  const renderer: Renderer = {
-    ...printer.renderer,
-    render: async (begin) => {
-      await made.doc?.agent("pages_set_access", { opId: op(3), access: "private" });
-      return printer.renderer.render(begin);
-    },
-  };
-  const doc = await readable({ renderer });
-  made.doc = doc;
-
-  await expect(asAnyone(doc, { method: DOWNLOAD, params: PDF })).resolves.toMatchObject({ error: "Forbidden" });
-  expect(printer.jobs).toStrictEqual([]);
 });
 
 test("[RENDER-20] a page in a render downloads nothing, and so starts no render of itself", async () => {

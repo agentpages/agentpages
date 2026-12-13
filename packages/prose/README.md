@@ -17,7 +17,7 @@ else refuse(result.refusal);
 
 ## Markdown
 
-`parseMarkdown(markdown)` never fails. What a document cannot hold becomes plain text and is named in `notices`. It differs from CommonMark on purpose: nothing is code for being indented, nothing is a heading for being underlined, and a list two spaces to the right of a number is in that item. `printMarkdown(blocks)` escapes only what would be read back as something else.
+`parseMarkdown(markdown)` never fails. What a document cannot hold becomes plain text and is named in `notices`. It differs from CommonMark on purpose: nothing is code for being indented, nothing is a heading for being underlined, and a list two spaces to the right of a number is in that item. `printMarkdown(blocks)` escapes only what would be read back as something else. To find that out it reads a block back, which takes long: [plain.ts](src/markdown/plain.ts) writes the blocks where nothing can be, as nearly all are, and must write what the printer would.
 
 | Component | Markdown |
 |---|---|
@@ -76,7 +76,7 @@ A table is a block of rows of cells, and a cell holds paragraphs and lists. [gri
 
 ## Files
 
-[convert](src/convert) turns a tab into Markdown or a Word file and a Word file into a tab, through [docx](https://www.npmjs.com/package/docx) and [mammoth](https://www.npmjs.com/package/mammoth). Each names in words what did not carry. An import keeps what a document has a home for: highlights, the nearest colour of coloured words, code in a code style or a monospace font, rules and lines under empty paragraphs as dividers, and boxes to tick as tasks. An import is Markdown that `edit` inserts into an empty document, so ids and footnotes are made as an agent's are. They run in the Store, never in an editor.
+[convert](src/convert) turns a tab into Markdown or a Word file and a Word file into a tab, through [docx](https://www.npmjs.com/package/docx) and [mammoth](https://www.npmjs.com/package/mammoth). Each names in words what did not carry. `docx` stamps the time of day and draws names for links by chance: [settled.ts](src/convert/word/settled.ts) takes both out. An import keeps what a document has a home for: highlights, the nearest colour of coloured words, code in a code style or a monospace font, rules and lines under empty paragraphs as dividers, and boxes to tick as tasks. An import is Markdown that `edit` inserts into an empty document, so ids and footnotes are made as an agent's are. They run in the Store, never in an editor.
 
 ## The engine
 

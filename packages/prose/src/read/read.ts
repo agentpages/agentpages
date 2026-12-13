@@ -34,8 +34,8 @@ const textOfBlocks = (doc: Node, { view, names }: { view: Exclude<DocView, { kin
   const blocks = blocksOf(doc);
   if (blocks.length === 0 && (view.kind === "outline" || view.kind === "document")) return `${rootLine(doc)}\n${EMPTY}`;
   if (view.kind === "outline") return [rootLine(doc), ...blocks.map(lineIn(blocks))].join("\n");
-  if (view.kind === "document") return `${rootLine(doc)}\n${viewIn(blocks, blocks)}`;
-  if (view.kind === "block") return viewIn(blocks, partOf(blocks, blockNamed(blocks, view.id)));
+  if (view.kind === "document") return `${rootLine(doc)}\n${viewIn(blocks)(blocks)}`;
+  if (view.kind === "block") return viewIn(blocks)(partOf(blocks, blockNamed(blocks, view.id)));
   const hits = hitsFor(blocks, { quote: view.text, names });
   return hits.length === 0 ? "Not found." : hitLines(blocks, { hits, most: MOST_HITS });
 };

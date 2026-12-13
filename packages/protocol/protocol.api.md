@@ -367,6 +367,7 @@ export const DocEnumDataSchema: Schema<DocEnumData>;
 
 // @public
 export interface DocExporting {
+    at: string;
     // (undocumented)
     format: (typeof DOC_FORMATS)[number];
     // (undocumented)

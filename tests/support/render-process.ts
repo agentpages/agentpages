@@ -48,15 +48,13 @@ export const LIMITS = { maxWidth: 1568, maxHeight: 1568, settleTimeoutMs: 10_000
 
 export const JOB: RenderJob = { pageId: "page", url: "https://pages.test/p/page/secret", version: 3, viewport: { width: 800, height: 600 }, theme: "dark", y: 40 };
 
-export const begin = (): Promise<RenderJob> => Promise.resolve(JOB);
-
 export interface Rendering {
   renderer: ClosableRenderer;
   /** Every process that was started, oldest first. */
   processes: FakeProcess[];
 }
 
-export const renderingWith = (heeded?: Signal[]): Rendering => {
+const renderingWith = (heeded?: Signal[]): Rendering => {
   const processes: FakeProcess[] = [];
   const renderer = createRenderer({
     limits: LIMITS,
@@ -82,7 +80,7 @@ interface Begun {
 /** A render whose process runs. */
 export const begun = async (heeded?: Signal[]): Promise<Begun> => {
   const rendering = renderingWith(heeded);
-  const rendered = rendering.renderer.render(begin).catch(String);
+  const rendered = rendering.renderer.render(JOB).catch(String);
   await pass();
   const child = current(rendering);
   const gotAfter = async (ms: number): Promise<unknown[]> => {

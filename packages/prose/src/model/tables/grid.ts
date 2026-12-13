@@ -29,7 +29,8 @@ export interface Grid {
 /** How many cells a table can have. */
 export const MOST_CELLS = 10_000;
 
-const keyOf = ({ row, col }: GridPlace): string => `${String(row)},${String(col)}`;
+/** A place as the key of a map. */
+export const keyOf = ({ row, col }: GridPlace): string => `${String(row)},${String(col)}`;
 
 export const upTo = (count: number): number[] => Array.from({ length: count }, (_, at) => at);
 

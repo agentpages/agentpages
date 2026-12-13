@@ -1,10 +1,12 @@
+import type { DocExporting } from "@agentpages/protocol";
 import { Document, type FileChild, LevelFormat, Packer, type Paragraph } from "docx";
 import type { Node } from "prosemirror-model";
 import { depthOf, idOf, isFootnote, isTable, runOf } from "../../model/places.js";
 import { type Carried, lossesIn } from "../losses.js";
-import { type Making, plainBlocks } from "../plain.js";
+import { plainBlocks } from "../plain.js";
 import { CODE, dividerParagraph, ORDERED, paragraphOf } from "./paragraphs.js";
 import type { Notes } from "./runs.js";
+import { settled } from "./settled.js";
 import { tableOf } from "./tables.js";
 
 /** What Word keeps of a document. */
@@ -38,8 +40,8 @@ const documentOf = (blocks: readonly Node[]): Document => {
   });
 };
 
-/** A document as a Word file, and what it could not carry. */
-export const wordFile = async (doc: Node, { names }: Pick<Making, "names">): Promise<{ blob: Uint8Array; losses: string[] }> => ({
-  blob: new Uint8Array(await Packer.toArrayBuffer(documentOf(plainBlocks(doc, { names, kept: KEPT })))),
+/** A document that last changed at a time as a Word file, and what it could not carry. */
+export const wordFile = async (doc: Node, { names, at }: Pick<DocExporting, "names" | "at">): Promise<{ blob: Uint8Array; losses: string[] }> => ({
+  blob: await settled(await Packer.toArrayBuffer(documentOf(plainBlocks(doc, { names, kept: KEPT }))), at),
   losses: lossesIn(doc, KEPT),
 });

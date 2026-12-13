@@ -47,7 +47,7 @@ Every request takes the same steps, in the order the spec gives its checks:
 1. The principal and the `requestId` are checked, then the rate limiter is asked.
 2. The params are validated, then checked for what a schema cannot say.
 3. In one transaction that holds the lock of the page or type: the target is found, the caller's access is checked with `permits`, a repeat with the same params gets its first result again, the limits are checked, an `opId` that was used with other params is refused, and the operation runs.
-4. A render hands what it found to the `Renderer`, under no lock.
+4. A render, an export and a download make what they answer with under no lock. Those that wait in the [queue](src/render/queue.ts), one for each Store, run the transaction again when their turn comes, and go on with what it finds then.
 5. One log record is written. A logger that throws loses the record and leaves the answer as it is.
 
 An operation declares its target, the access it needs and its checks, and brings what it does. A state operation is declared once, and answers both as a tool that names its page by `pageId` and as a view method whose page is behind its link. Every state request holds the lock of its page, reads included, so a commit never interleaves with a publish, a delete or a list of the same page. A commit to a typed page compiles the schemas of the collections its puts name and no others, and only those the Store does not keep compiled.

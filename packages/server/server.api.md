@@ -164,9 +164,6 @@ export type Rendered = {
     kind: "picture";
     picture: Picture;
 } | {
-    kind: "busy";
-    retryAfterMs: number;
-} | {
     kind: "overrun";
 };
 
@@ -174,7 +171,7 @@ export type Rendered = {
 export interface Renderer {
     // (undocumented)
     readonly limits: RenderLimits;
-    render(begin: () => Promise<RenderJob>): Promise<Rendered>;
+    render(job: RenderJob): Promise<Rendered>;
 }
 
 // @public

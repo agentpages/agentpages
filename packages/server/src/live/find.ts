@@ -48,13 +48,18 @@ export interface Sought extends LivePlace {
   models: ReadonlyMap<string, string>;
 }
 
+/** A live document as it is, with when it last changed, or null for one that never existed. */
+export interface Present extends FoundLive {
+  at: unknown;
+}
+
 /**
  * A live document as it is, deleted or not: a deleted one keeps its session. One that never existed has a session of its
  * own, and its first revision is a checkpoint.
  */
-export const found = async (tx: Reader, { deps, sought: { models, ...place } }: { deps: Deps; sought: Sought }): Promise<FoundLive> => {
+export const found = async (tx: Reader, { deps, sought: { models, ...place } }: { deps: Deps; sought: Sought }): Promise<Present> => {
   const now = await keptAt(tx, place);
   if (now.ok) return now.value;
   const session = deps.ids.id();
-  return { held: { model: models.get(place.named.collection) ?? corrupt(), session, from: place.revision + 1, bytes: 0 }, document: { session, parts: [] } };
+  return { held: { model: models.get(place.named.collection) ?? corrupt(), session, from: place.revision + 1, bytes: 0 }, document: { session, parts: [] }, at: null };
 };

@@ -2,6 +2,7 @@ import type { PagesExportParams, PagesExportResult } from "@agentpages/protocol"
 import { saveFile } from "../files/save.js";
 import { type Filed, toChange } from "../pages/arrival.js";
 import { ok, slowMutation } from "../pipeline/index.js";
+import { anew } from "../render/queue.js";
 import { type Exporting, fileOf, sized } from "./convert.js";
 
 /** `pages/export` of a Store with these limits: a file of a page, saved as a file of the page. Saving it checks the access of the caller again. */
@@ -10,10 +11,8 @@ export const pagesExport =
   (arrival) =>
     slowMutation(arrival.schemas, {
       ...toChange(arrival),
-      begin: async (context, tx) => {
-        const make = await fileOf(tx, { context, exporting });
-        return make.ok ? ok(() => make.value(() => Promise.resolve(ok(null)))) : make;
-      },
+      begin: (context, tx) => fileOf(tx, { context, exporting }),
+      make: ({ isPrint, make }, again) => (isPrint ? exporting.queue.take(anew(again, (now) => now.make())) : make()),
       save: async ({ context, made }, tx) => {
         const file = sized(made, exporting.limits);
         if (!file.ok) return file;

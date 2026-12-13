@@ -21,11 +21,11 @@ const notFound = (blocks: readonly Block[], quote: string): Refused => {
   const across = runsAcross(blocks, quote);
   if (across.length > 0) {
     const ids = JSON.stringify(outermost(across).map(({ node }) => idOf(node)));
-    return new Refused("find_none", { message: `Those words run across blocks. Quote words of one block, or send blocks: ${ids}.`, current: viewIn(blocks, outermost(across)) });
+    return new Refused("find_none", { message: `Those words run across blocks. Quote words of one block, or send blocks: ${ids}.`, current: viewIn(blocks)(outermost(across)) });
   }
   const alike = closest(blocks, quote);
   const message = `Not found: "${cut(quote, 60)}". ${alike.length > 0 ? "The closest is below: quote it as it is." : "Read the document and quote it as it is."}`;
-  return new Refused("find_none", { message, ...(alike.length > 0 ? { current: viewIn(blocks, outermost(alike)) } : {}) });
+  return new Refused("find_none", { message, ...(alike.length > 0 ? { current: viewIn(blocks)(outermost(alike)) } : {}) });
 };
 
 /** The blocks a quote is looked for in. */

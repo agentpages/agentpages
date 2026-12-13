@@ -12,7 +12,8 @@ export const settle =
     return beyond === undefined ? spec.run(context, tx) : Promise.resolve(refuse(beyond));
   };
 
-const reading =
+/** Finds what a request names, and does what the request asks of it. */
+export const reading =
   <P, T, R, Who extends Principal>(spec: Spec<P, T, R, Who>): Inside<P, T, R, Who> =>
   (place) =>
   async (request, tx) => {

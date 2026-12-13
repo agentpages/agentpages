@@ -1,8 +1,8 @@
-import { proseModel } from "@agentpages/prose";
+import { printMarkdown, proseModel } from "@agentpages/prose";
 import { Fragment } from "prosemirror-model";
 import { expect, test, vi } from "vitest";
 import * as Y from "yjs";
-import { NAMES } from "./support/prose.ts";
+import { docFrom, NAMES, textOf } from "./support/prose.ts";
 import { doneBy, editedIn, kept, type Kept, markerOf, mergedInto, readText, writtenAs } from "./support/prose-live.ts";
 
 const documentOf = (blocks: number): Kept => writtenAs(Array.from({ length: blocks }, (_, at) => `Paragraph ${String(at)} with **some** words.`).join("\n\n"));
@@ -76,6 +76,21 @@ test("[LIVE-3] a letter costs no more in a long document, and a long document me
 
   expect(whole).toBeLessThan(3000);
   expect(middle).toBeLessThan(1.5);
+});
+
+const numberOfEach = (count: number, of: (at: number) => string): string => Array.from({ length: count }, (_, at) => of(at)).join("\n");
+
+test.each([
+  ["a numbered list", numberOfEach(9000, (at) => `${String(at + 1)}. Item **${String(at)}** of many`)],
+  ["paragraphs", numberOfEach(9000, (at) => `Line ${String(at)} with *some* <u>styled</u> words\n`)],
+  ["a table", `| a | b |\n|---|---|\n${numberOfEach(4900, (at) => `| ${String(at)} | x |`)}`],
+])("[PROSE-2] [PROSE-16] %s of thousands of blocks is read and written at once", (_, markdown) => {
+  const doc = docFrom(markdown);
+  const start = performance.now();
+  printMarkdown(doc.children);
+  textOf(doc, { kind: "document" });
+
+  expect(performance.now() - start).toBeLessThan(1500);
 });
 
 /** How many times one document is compared with another while something is done, as it is when Markdown is read back. */

@@ -53,13 +53,21 @@ const runFrom = (all: readonly Block[], { from, step, isIn }: { from: number; st
   return run;
 };
 
-/** The number of an item of a numbered list. */
-export const numberOf = (blocks: readonly Block[], { node, index }: Block): number => {
-  const before = runFrom(blocks, { from: index, step: -1, isIn: (other) => depthOf(other.node) >= depthOf(node) });
-  const around = before.filter((other) => depthOf(other.node) === depthOf(node));
-  const list = runOf(around, (other) => isKind(other.node, "ordered"));
-  const first = list.find((other) => other.node.attrs.start !== null);
-  return first === undefined ? list.length : Number(first.node.attrs.start) + list.indexOf(first);
+/** The number of each item of a numbered list, by the index of its block. A list goes on until a block that is in none of its items. */
+export const numbersIn = (blocks: readonly Block[]): ReadonlyMap<number, number> => {
+  const numbers = new Map<number, number>();
+  const last: number[] = [];
+  for (const { node, index } of blocks) {
+    const depth = depthOf(node);
+    const isNumbered = isKind(node, "ordered");
+    last.length = Math.min(last.length, depth + Number(isNumbered));
+    if (isNumbered) {
+      const number = Number(node.attrs.start ?? (last[depth] ?? 0) + 1);
+      last[depth] = number;
+      numbers.set(index, number);
+    }
+  }
+  return numbers;
 };
 
 /** Whether a block is an empty line. */

@@ -1,6 +1,6 @@
 import * as v from "valibot";
 import { QUOTE_PATTERN } from "../common/patterns.js";
-import { closed, CountSchema, described, IdSchema, oneOf, type Raw, UuidSchema } from "../common/schemas.js";
+import { closed, CountSchema, described, IdSchema, oneOf, type Raw, TimestampSchema, UuidSchema } from "../common/schemas.js";
 import { exchange, sealed } from "../common/seal.js";
 import type { ExchangeSchemas, Schema } from "../common/validate.js";
 import { DOC_FORMATS, type DocTools } from "./tools.js";
@@ -152,8 +152,8 @@ export const DocEditingSchema: Schema<DocEditing> = sealed(v.object({ ops: OpsSc
 /** A view of the model `PROSE`: the view of `doc_read`, with the names it shows. */
 export const DocReadingSchema: Schema<DocReading> = sealed(ReadingSchema);
 
-/** A file of the model `PROSE`: a format of `DOC_EXPORTS`, with the names its chips show. */
-export const DocExportingSchema: Schema<DocExporting> = sealed(v.object({ format: v.picklist(DOC_FORMATS), names: NamesSchema }));
+/** A file of the model `PROSE`: a format of `DOC_EXPORTS`, with the names its chips show and the time it tells. */
+export const DocExportingSchema: Schema<DocExporting> = sealed(v.object({ format: v.picklist(DOC_FORMATS), names: NamesSchema, at: TimestampSchema }));
 
 /** The parts of documents' tools that their JSON Schemas name once and refer to. */
 export const DOC_DEFINITIONS: Record<string, Raw<unknown>> = { quote: QuoteSchema, blocks: BlocksSchema, target: TargetSchema, content: ContentSchema, side: SideSchema };

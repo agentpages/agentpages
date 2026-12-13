@@ -8,9 +8,9 @@ import { checked } from "./checked.js";
 export const exportOf: LiveFiles["export"] = async (document, asked) => {
   const exporting = checked(DocExportingSchema, asked);
   if (!exporting.ok) return exporting;
-  const { format, names } = exporting.value;
+  const { format, names, at } = exporting.value;
   const doc = readIn(document);
-  if (format === "docx") return { ok: true, value: await wordFile(doc, { names }) };
+  if (format === "docx") return { ok: true, value: await wordFile(doc, { names, at }) };
   const { text, losses } = markdownFile(doc, { names });
   return { ok: true, value: { blob: new TextEncoder().encode(text), losses } };
 };

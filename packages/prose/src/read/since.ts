@@ -10,7 +10,8 @@ const withGaps = (blocks: readonly Block[], isChanged: (block: Block) => boolean
     if (isChanged(block) || typeof last !== "number") runs.push(isChanged(block) ? block : 1);
     else runs.splice(-1, 1, last + 1);
   }
-  return runs.map((run) => (typeof run === "number" ? `@gap ${String(run)}` : viewIn(blocks, [run])));
+  const view = viewIn(blocks);
+  return runs.map((run) => (typeof run === "number" ? `@gap ${String(run)}` : view([run])));
 };
 
 /** What changed from one document to another: each block that is new or changed in full, `@gap` for blocks that are not, and `@gone` for each that went. */

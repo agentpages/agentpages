@@ -3,6 +3,7 @@ import { Fragment, type Node } from "prosemirror-model";
 import { labelOf } from "../markdown/naming.js";
 import { isChip } from "../model/chips.js";
 import { lettersOf } from "../model/places.js";
+import { schema } from "../model/schema.js";
 import type { Carried } from "./losses.js";
 
 /** What a file is made from: the names chips point to, and what the file keeps. */
@@ -15,10 +16,14 @@ const DROPPED = ["underline", "color", "highlight"] as const;
 
 const isKept = (name: string, { kept }: Making): boolean => !DROPPED.some((feature) => feature === name && !kept.has(feature));
 
+/** A chip as a page shows it. A mention is of a person whose name is known there, or of someone. */
+const shownOf = (chip: Node, names: DocNames): string =>
+  chip.type === schema.nodes.mention ? `@${names.people.find(({ id }) => id === chip.attrs.id)?.name ?? "someone"}` : labelOf(chip, names);
+
 /** Words without the marks a file does not keep, and a chip as its label. */
 const plainText = (words: Node, making: Making): Node[] => {
   const marks = words.marks.filter(({ type }) => isKept(type.name, making));
-  return isChip(words) ? lettersOf(labelOf(words, making.names), marks) : [words.mark(marks)];
+  return isChip(words) ? lettersOf(shownOf(words, making.names), marks) : [words.mark(marks)];
 };
 
 const plainNode = (node: Node, making: Making): Node =>
