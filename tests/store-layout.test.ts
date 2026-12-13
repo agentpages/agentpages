@@ -3,7 +3,7 @@ import type { Picture, Renderer } from "@agentpages/server";
 import { beforeEach, expect, test, vi } from "vitest";
 import { slides } from "./support/deck-tools.ts";
 import { PICTURE, rendererOf } from "./support/renderer.ts";
-import { call, inTurn, op, PAGE, resultOf, saved, type World } from "./support/store.ts";
+import { call, errorOf, inTurn, op, PAGE, resultOf, saved, type World } from "./support/store.ts";
 import { storeDeck } from "./support/stored-deck.ts";
 
 beforeEach(() => {
@@ -142,6 +142,13 @@ test("[DECK-89] an edit is stored before its slides are looked at, waits no long
   expect([stored.seq, early, answers.map(({ layout }) => layout), jobs, told]).toStrictEqual([1, 0, [BUSY], [], [new Error("Nobody waits for the report any more.")]]);
 });
 
+test("[REL-24] the log record of an edit has the seq that it made", async () => {
+  const target = await deckWith();
+  const { seq } = await edit(target, [20, ONE]);
+
+  expect([seq, target.logs.at(-1)]).toMatchObject([1, { method: "deck_edit", seq }]);
+});
+
 test("[DECK-90] a repeated edit has its first result with a look at the slides as they are by then, and no record has either look", async () => {
   const picture = pictureOf([{ findings: [EMPTY] }]);
   const { renderer, jobs } = rendererOf(picture);
@@ -154,4 +161,18 @@ test("[DECK-90] a repeated edit has its first result with a look at the slides a
   expect(again).toStrictEqual(made);
   expect(jobs.map(({ parts }) => parts)).toStrictEqual([["s1"], ["s1"]]);
   expect(JSON.stringify(await saved(target.storage))).not.toContain("Checked at seq");
+});
+
+test.each([{ kept: "s1" }, { kept: ["s1", 2] }])("[DECK-90] a repeated edit whose record has no ids of slides but $kept fails, and no browser is asked", async ({ kept }) => {
+  const { renderer, jobs } = rendererOf(pictureOf([]));
+  const target = await deckWith(renderer);
+  await edit(target, [20, ONE]);
+  const records = await target.storage.scan({ prefix: `page/${PAGE}/op/`, limit: 100 });
+  await target.storage.transact([], (tx) => {
+    records.forEach(([key, record]) => { tx.put(key, Object.assign({}, record, { slides: kept })); });
+    return Promise.resolve();
+  });
+  const again = await call(target, ["deck_edit", { pageId: PAGE, opId: op(20), ops: [ONE] }]);
+
+  expect([errorOf(again), jobs.length]).toStrictEqual(["Internal", 1]);
 });

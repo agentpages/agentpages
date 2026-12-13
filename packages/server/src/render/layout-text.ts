@@ -23,8 +23,9 @@ const adviceOn = (finding: LayoutFinding): string => {
     case "small_text":
       return `${finding.size} px is too small to read from afar. Use ${finding.least} px or more.`;
     case "empty":
+      return "it has no words. Write some, or delete it.";
   }
-  return "it has no words. Write some, or delete it.";
+  return finding;
 };
 
 const linesOf = ({ part, findings, truncated }: PartReport): string[] => [
