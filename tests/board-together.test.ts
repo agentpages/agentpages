@@ -7,7 +7,10 @@ import { BOARD_STAGE, linesIn } from "./support/board-stage.ts";
 import { BOARDS, boardWith, doing, element, shapeAt } from "./support/board.ts";
 import { opened } from "./support/deck-live.ts";
 
-test.each([942_578, 1_256_765, 7919, 15_839])("[BOARD-9] [BOARD-12] three people and an agent who move, type, bind, group, delete, undo and restore on a bad network lose, double and see nothing differently on a board (play %i)", async (seed) => {
+/** Plays that end with a note hidden from everyone when people undo as Yjs does. */
+const HIDDEN_BY_YJS = [1008, 1013];
+
+test.each([942_578, 1_256_765, 7919, 15_839, ...HIDDEN_BY_YJS])("[BOARD-9] [BOARD-12] three people and an agent who move, type, bind, group, delete, undo and restore on a bad network lose, double and see nothing differently on a board (play %i)", async (seed) => {
   const play = await playOf(BOARD_STAGE, [seed, 200]);
   const { whole, waiting } = linesIn(BOARD_STAGE.of.read(play.stored));
 
@@ -140,4 +143,32 @@ test("[BOARD-21] there is nothing to undo of others, nothing to redo after a new
 
   expect([ofOthers, own, afterNew, ann.undo.undo()]).toStrictEqual([false, [true, false, true, false, true], false, false]);
   expect(seenBy(ann, "a")).toMatchObject({ fill: "blue", text: "Done" });
+});
+
+test("[BOARD-21] an undo of several properties at once takes back those that nobody else wrote since", () => {
+  const { ann, ben, meet } = apart(element("a", "sticky", { at: [0, 0], fill: "yellow", text: "Plan" }));
+  sets(ann, { at: [50, 50], fill: "red", text: "Ship" });
+  meet();
+  sets(ben, { fill: "blue" });
+  meet();
+  ann.undo.undo();
+  meet();
+
+  expect(seenBy(ann, "a")).toMatchObject({ at: [0, 0], fill: "blue", text: "Plan" });
+  expect(seenBy(ben, "a")).toStrictEqual(seenBy(ann, "a"));
+});
+
+test("[BOARD-21] [BOARD-9] an undone delete of a group brings back all it held, and what another moved out meanwhile stands where they put it", () => {
+  const { ann, ben, meet } = apart(element("g", "group", { holds: [shapeAt("a", [0, 0]), shapeAt("b", [300, 0])] }), element("n", "sticky"));
+  does(ann, { op: "delete", root: "elements", ids: ["g"], force: true });
+  does(ben, { op: "move", root: "elements", ids: ["a"], at: { side: "end" } });
+  meet();
+  const deleted = [idsSeenBy(ann), idsSeenBy(ben)];
+  ann.undo.undo();
+  meet();
+  const { childrenOf } = BOARDS.read(ben.yjs);
+
+  expect(deleted).toStrictEqual([["n"], ["n"]]);
+  expect([idsSeenBy(ann), idsSeenBy(ben)]).toStrictEqual([["g", "b", "n", "a"], ["g", "b", "n", "a"]]);
+  expect([childrenOf("g"), childrenOf(null)]).toStrictEqual([["b"], ["g", "n", "a"]]);
 });

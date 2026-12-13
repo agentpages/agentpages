@@ -1003,7 +1003,8 @@ The values of each are those of `BoardProperties` in section 5.9. `thin`, `mediu
 - A line ends 4 units before the outline of each element it is bound to, on the way between their centres. Where there is no room for it, it has no length. It follows them with no write. Lines between the same two elements, either way, lie beside each other in the order of their ids, as far apart as their words need and the elements have room for. `[BOARD-19]`
 - A gesture of a person is one commit, and one step of their undo. `[BOARD-20]`
 - An undo takes back only what its viewer wrote, and leaves what another wrote to the same property since. `[BOARD-21]`
-- Words that do not fit a sticky or a shape are shown smaller, down to 10. Nothing is written for it. Words have the box of a `text`, that of a `sticky` or a `rect` less 12 at each side, 76% of the width and 64% of the height of an `ellipse`, and 60% and 40% of a `diamond`. `[BOARD-22]`
+- Words that do not fit a sticky or a shape are shown smaller, down to 10. Nothing is written for it. `[BOARD-22]`
+- Words have the box of a `text`, that of a `sticky` or a `rect` less 12 at each side, 76% of the width and 64% of the height of an `ellipse`, and 60% and 40% of a `diamond`. An agent is told of words that do not fit there. `[BOARD-32]`
 - A view writes a change of more than `maxUpdateBytes` as several updates (LIVE-12), and no pen stroke needs more than one. `[BOARD-23]`
 - A view shows where each other viewer points, what they have selected and which element they type in, from presence. `[BOARD-24]`
 

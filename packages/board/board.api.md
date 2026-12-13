@@ -15,7 +15,7 @@ import { Undo } from '@agentpages/things';
 import * as Y from 'yjs';
 
 // @public
-export interface Board extends Surroundings {
+export interface Board extends LineSurroundings {
     childrenOf: (group: string | null) => string[];
     elements: ReadonlyMap<string, BoardElement>;
     parentOf: (id: string) => string | null;
@@ -107,7 +107,7 @@ export type BoxedElement = BoardSticky | BoardText | BoardShape | BoardPicture;
 export const boxesOf: (board: Board) => Map<string, BoardBox>;
 
 // @public
-export const boxOf: (element: BoardElement, surroundings: Surroundings) => BoardBox | undefined;
+export const boxOf: (element: BoardElement, surroundings: LineSurroundings) => BoardBox | undefined;
 
 // @public
 export const createBoardDocument: (input: {
@@ -121,7 +121,14 @@ export type ElementById = (id: string) => BoardElement | undefined;
 export const followBoard: (yjs: Y.Doc, to: (change: BoardChange) => void) => (() => void);
 
 // @public
-export const lineEnds: (line: Pick<BoardLine, "id" | "from" | "to">, input: Surroundings) => [BoardPoint, BoardPoint] | undefined;
+export const lineEnds: (line: Pick<BoardLine, "id" | "from" | "to">, input: LineSurroundings) => [BoardPoint, BoardPoint] | undefined;
+
+// @public
+export interface LineSurroundings {
+    bundleOf: (id: string) => readonly BoardLine[];
+    // (undocumented)
+    elementOf: ElementById;
+}
 
 // Warning: (ae-forgotten-export) The symbol "Stroke" needs to be exported by the entry point index.d.ts
 //
@@ -160,13 +167,6 @@ export interface StoredProperties extends Omit<BoardProperties, "from" | "to"> {
 
 // @public
 export const strokeThrough: (points: readonly BoardPoint[]) => Stroke;
-
-// @public
-export interface Surroundings {
-    bundleOf: (id: string) => readonly BoardLine[];
-    // (undocumented)
-    elementOf: ElementById;
-}
 
 // @public
 export const undoBoard: (yjs: Y.Doc) => Undo;

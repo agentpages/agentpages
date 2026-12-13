@@ -5,7 +5,7 @@ import { KINDS } from "../elements/rules.js";
 import type { BoardElement, ElementById } from "../elements/types.js";
 import { boxAround, boxOf } from "../geometry/box.js";
 import { bundlesIn } from "../geometry/bundle.js";
-import { isLineThere, type Surroundings } from "../geometry/ends.js";
+import { isLineThere, type LineSurroundings } from "../geometry/ends.js";
 
 /** The root of the elements of a board. */
 export const ELEMENTS = "elements";
@@ -14,7 +14,7 @@ export const ELEMENTS = "elements";
 export const boardLayout = (maxElements: number): DocumentLayout => ({ values: new Map(), things: new Map([[ELEMENTS, { kinds: KINDS, most: maxElements }]]) });
 
 /** What is on a board. */
-export interface Board extends Surroundings {
+export interface Board extends LineSurroundings {
   /** Every element that is there, by its id, in the order they are painted: a group, and then what it holds. */
   elements: ReadonlyMap<string, BoardElement>;
   /** The ids of what stands in a group, or in none, in the order they are painted. */

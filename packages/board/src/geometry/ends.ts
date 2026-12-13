@@ -7,7 +7,7 @@ import { insideOf, reachOf } from "./outline.js";
 type Ends = Pick<BoardLine, "from" | "to">;
 
 /** What the ends of a line depend on. A board is one. */
-export interface Surroundings {
+export interface LineSurroundings {
   elementOf: ElementById;
   /** The lines between the same two elements as a line, and it, by their ids. */
   bundleOf: (id: string) => readonly BoardLine[];
@@ -68,7 +68,7 @@ const besideOf = (id: string, { aims: [from, to], bundle, way }: { aims: [Aim, A
  * where there is no room between the elements. None while an end is at an element that is not there or that holds no end,
  * or both are at one element.
  */
-export const lineEnds = (line: Pick<BoardLine, "id" | "from" | "to">, { elementOf, bundleOf }: Surroundings): [BoardPoint, BoardPoint] | undefined => {
+export const lineEnds = (line: Pick<BoardLine, "id" | "from" | "to">, { elementOf, bundleOf }: LineSurroundings): [BoardPoint, BoardPoint] | undefined => {
   const aims = aimsOf(line, elementOf);
   if (aims === undefined) return undefined;
   const [from, to] = aims;

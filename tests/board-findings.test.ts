@@ -89,7 +89,7 @@ const wordyOn = (board: ReturnType<typeof startBoard>, id: string): BoardSticky 
 
 const sizesIn = (finding: BoardFinding): [number, number][] => (finding.finding === "text_overflow" ? [finding.size] : []);
 
-test.each(["rect", "ellipse", "diamond"] as const)("[BOARD-3] [BOARD-7] [BOARD-22] a %s grows until its words have room in it, and one that is smaller says which size has", (shape) => {
+test.each(["rect", "ellipse", "diamond"] as const)("[BOARD-3] [BOARD-7] [BOARD-32] a %s grows until its words have room in it, and one that is smaller says which size has", (shape) => {
   const text = "Has the customer paid for all that they ordered?";
   const board = startBoard({ kind: "shape", id: "a", shape, text });
   const grown = wordyOn(board, "a");
@@ -105,7 +105,7 @@ test.each(["rect", "ellipse", "diamond"] as const)("[BOARD-3] [BOARD-7] [BOARD-2
   expect(told.flatMap(set)).toStrictEqual([]);
 });
 
-test("[BOARD-22] words have the room in each form that the spec gives them", () => {
+test("[BOARD-32] words have the room in each form that the spec gives them", () => {
   const board = startBoard(...(["rect", "ellipse", "diamond"] as const).map((shape): NewBoardElement => ({ kind: "shape", id: shape, shape, size: [100, 200] })), { kind: "sticky", id: "note", size: [100, 200] }, { kind: "text", id: "text", size: [100, 200] });
 
   expect(["rect", "ellipse", "diamond", "note", "text"].map((id) => wordRoom(wordyOn(board, id)))).toStrictEqual([[76, 176], [76, 128], [60, 80], [76, 176], [100, 200]]);
