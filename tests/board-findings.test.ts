@@ -81,6 +81,27 @@ test("[BOARD-3] text and shape sizes grow up to 400 wide, explicit sizes and not
   expect(sizes).toStrictEqual([[244, 80], [400, 52], [332, 80], [308, 50], [400, 104], [200, 200]]);
 });
 
+const GROWN: { does: string; element: NewBoardElement; size: [number, number] }[] = [
+  { does: "as wide as its longest line", element: { kind: "shape", text: `a\n${"x".repeat(20)}` }, size: [244, 80] },
+  { does: "only in height for many short lines", element: { kind: "shape", text: "a\nb\nc\nd" }, size: [160, 128] },
+  { does: "not at all when it has a size", element: { kind: "shape", size: [100, 60], text: "x".repeat(200) }, size: [100, 60] },
+  { does: "wider than 400 when no height would do", element: { kind: "shape", shape: "diamond", "text-size": "xl", text: "x".repeat(4000) }, size: [1467, 13_000] },
+];
+
+test.each(GROWN)("[BOARD-32] an element that is made with words grows $does", ({ element, size }) => {
+  expect(boxOn(startBoard({ ...element, id: "e" }), "e")).toMatchObject({ w: size[0], h: size[1] });
+});
+
+const HELD: { does: string; text: string; size: [number, number]; told: [number, number] }[] = [
+  { does: "wider, where no letter fits", text: "a", size: [5, 1000], told: [7, 1000] },
+  { does: "no wider, where the highest holds all", text: `${"x".repeat(11)}${"\n".repeat(1280)}`, size: [66, 100], told: [66, 20_000] },
+  { does: "no wider, where only lines make it high", text: "\n".repeat(3999), size: [66, 100], told: [66, 20_000] },
+];
+
+test.each(HELD)("[BOARD-7] the size that would hold the words of a text is $does", ({ text, size, told }) => {
+  expect(findings({ kind: "text", id: "t", at: [0, 0], size, text })).toStrictEqual([{ finding: "text_overflow", element: "t", size: told }]);
+});
+
 const wordyOn = (board: ReturnType<typeof startBoard>, id: string): BoardSticky | BoardShape | BoardText => {
   const element = elementOn(board, id);
   if (element === undefined || !("text-size" in element)) throw new Error(`There is no ${id} with words.`);
