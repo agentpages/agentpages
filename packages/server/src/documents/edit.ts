@@ -1,11 +1,8 @@
 import { type DocEditParams, type DocEditResult, type StateLimits, TOOL_SCHEMAS } from "@agentpages/protocol";
-import { NEED } from "../access/permits.js";
 import type { Agent } from "../access/principal.js";
 import { edited } from "../live/edit.js";
-import { rememberedBy } from "../pages/keys.js";
-import type { Page } from "../pages/records.js";
-import { existingPage } from "../pages/target.js";
-import { countIn, type Handler, mutation, ok, parsed } from "../pipeline/index.js";
+import { pageEdit } from "../live/tools.js";
+import { countIn, type Handler, ok, parsed } from "../pipeline/index.js";
 import { pageScope, revisionKey } from "../state/keys.js";
 import { textOf } from "./text.js";
 
@@ -13,10 +10,8 @@ const { doc_edit: SCHEMAS } = TOOL_SCHEMAS;
 
 /** `doc_edit` of a Store with these limits: one commit of every op, or none. */
 export const docEdit = (limits: StateLimits): Handler<DocEditParams, DocEditResult, Agent> =>
-  mutation<DocEditParams, Page, DocEditResult>(SCHEMAS, {
-    target: existingPage(NEED.write),
-    remembers: ({ pageId }) => rememberedBy(pageId),
-    created: ({ seq }) => ({ seq }),
+  pageEdit<DocEditParams, DocEditResult>(SCHEMAS, {
+    seqIn: ({ seq }) => seq,
     run: async (context, tx) => {
       const text = await textOf(tx, context.target);
       if (!text.ok) return text;

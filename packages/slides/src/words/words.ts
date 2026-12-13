@@ -4,9 +4,6 @@ import { toJsonSchema } from "@valibot/to-json-schema";
 import * as v from "valibot";
 import { SlideWordsSchema } from "./schema.js";
 
-/** The collection of what the elements of slides hold, with a document for each slide, until the model of slides has it. */
-export const WORDS = "words";
-
 /** What the elements of a slide hold, by their ids. */
 export type Contents = ReadonlyMap<string, ElementContent>;
 

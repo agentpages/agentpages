@@ -45,9 +45,6 @@ export const pptxOf: (deck: PptxDeck) => Promise<PowerPointFile>;
 // @public
 export const slidesType: (html: string) => Omit<TypesPublishParams, "opId" | "baseVersion">;
 
-// @public
-export const WORDS = "words";
-
 // (No @packageDocumentation comment for this package)
 
 ```

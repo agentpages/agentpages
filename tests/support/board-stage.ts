@@ -1,7 +1,6 @@
 import { type Board, type BoardElement, type BoardEnd, createBoardDocument, readBoard } from "@agentpages/board";
-import type { ThingOp } from "@agentpages/things";
+import type { NewThing, ThingOp, ThingTarget } from "@agentpages/things";
 import type * as Y from "yjs";
-import { askOf } from "./board.ts";
 import type { Reads } from "./deck-live.ts";
 import type { Stage } from "./deck-play.ts";
 
@@ -51,12 +50,36 @@ const noteWithLines = (id: string, n: number): ThingOp => {
   return { op: "insert", root: "elements", things: [{ id: note, kind: "sticky" }, ...lines], at: { side: "end" } };
 };
 
+const endOf = (end: unknown): unknown => (typeof end === "object" && end !== null && "element" in end ? end.element : end);
+
+/** Properties as an agent writes them, who names an element at an end of a line by its id alone. */
+const saidOf = (set: Record<string, unknown>): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(set).map(([name, value]) => [name, NAMES.includes(name) ? endOf(value) : value]));
+
+const elementFrom = ({ id, kind, set = {}, holds }: NewThing): object => ({ id, kind, ...saidOf(set), ...(holds && { holds: holds.map(elementFrom) }) });
+
+const moveOf = (ids: unknown[], at: ThingTarget): object => {
+  const of = "of" in at ? at.of : at.in;
+  return { op: "move", target: { elements: ids }, side: at.side, to: of === undefined ? { board: true } : { element: of } };
+};
+
+/** An op on things as an agent asks for it of a board. Where an element is on the board is an op of its own. */
+const boardOpsOf = (op: ThingOp): object[] => {
+  if (op.op === "insert") return [{ op: "insert", elements: op.things.map(elementFrom) }, moveOf(op.things.map(({ id }) => id), op.at)];
+  if (op.op === "move") return [moveOf(op.ids, op.at)];
+  if (op.op === "delete") return [{ op: "delete", target: { elements: op.ids }, force: true }];
+  const { at, ...set } = op.set;
+  const target = { element: op.id };
+  const corner: unknown[] = Array.isArray(at) ? at : [];
+  return [{ op: "set", target, set: saidOf(set) }, ...(corner.length === 0 ? [] : [{ op: "place", target, at: { x: corner[0], y: corner[1] } }])];
+};
+
 /** A board: people move, type on, group and delete notes, and bind lines to them. */
 export const BOARD_STAGE: Stage<BoardReading> = {
   of: WHOLE_BOARDS,
   name: "board",
   collection: "board",
-  asked: askOf,
+  asked: (ops) => ({ ops: ops.flatMap(boardOpsOf), files: [] }),
   roots: ["elements"],
   things: "elements",
   kinds: { holder: "group", leaf: "sticky" },

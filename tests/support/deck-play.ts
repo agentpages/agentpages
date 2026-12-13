@@ -1,6 +1,5 @@
 import { passForYjs, sameYjs } from "./same-yjs.ts";
-import type { ThingOp, ThingTarget } from "@agentpages/deck";
-import { type Undo, undoIn } from "@agentpages/things";
+import { type ThingOp, type ThingTarget, type Undo, undoIn } from "@agentpages/things";
 import { type Commit, fromBase64, LIVE_SCHEMAS, toBase64, TOOL_SCHEMAS } from "@agentpages/protocol";
 import * as Y from "yjs";
 import { type Reads, updateOf } from "./deck-live.ts";
@@ -58,6 +57,8 @@ export interface Play<T> {
   /** The document as the log makes it. */
   stored: Y.Doc;
   last: Last;
+  /** How many edits of the agent were made. */
+  edits: number;
   /** What the Store refused, which it never should. */
   refused: unknown[];
   count: number;
@@ -198,7 +199,9 @@ const actAsAgent = async <T>(play: Play<T>): Promise<void> => {
   const { target, stage } = play;
   const input = { opId: op(50_000 + next(play)), pageId: PAGE, collection: stage.collection, id: "main", edit: stage.asked(changeIn(play, play.stored)) };
   const answer = await target.edit({ input, principal: ALICE });
-  if (answer.kind === "result") logged(play, { commit: resultOf(LIVE_SCHEMAS.edit.result, answer).commit, sent: null });
+  if (answer.kind !== "result") return;
+  play.edits += 1;
+  logged(play, { commit: resultOf(LIVE_SCHEMAS.edit.result, answer).commit, sent: null });
 };
 
 const restore = async <T>(play: Play<T>): Promise<void> => {
@@ -231,7 +234,7 @@ const opening = async <T>(stage: Stage<T>, random: Random): Promise<Play<T>> => 
   const capability = { ...ADVERTISED, limits: { ...ADVERTISED.limits, maxSchemaBytes: 1000 }, state: { maxDocumentBytes: 1024, maxOpsPerCommit: 10, liveChanges: true, maxUpdateBytes: 1_000_000, maxLiveBytes: 10_000_000, models: [stage.name] } };
   const target = world({ ports: { models: new Map([[stage.name, stage.of.model]]) }, config: { capability } });
   await callEach(target, pageOfType({ [stage.collection]: { live: stage.name } }));
-  const play: Play<T> = { stage, target, random, people: [], log: [], seq: 0, stored: new Y.Doc(), last: new Map(), refused: [], count: 0 };
+  const play: Play<T> = { stage, target, random, people: [], log: [], seq: 0, stored: new Y.Doc(), last: new Map(), edits: 0, refused: [], count: 0 };
   const first = HOLDERS.map((id) => ({ id, kind: stage.kinds.holder }));
   const made = updateOf(new Y.Doc(), (yjs) => { stage.of.edit(yjs, { ops: [{ op: "insert", root: stage.things, things: first, at: { side: "end" } }], random }); });
   await send(play, { opId: uuid(49_999), update: made });

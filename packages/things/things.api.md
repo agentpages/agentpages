@@ -4,6 +4,7 @@
 
 ```ts
 
+import { LiveDocument } from '@agentpages/protocol';
 import { LiveModel } from '@agentpages/protocol';
 import { LiveRefusal } from '@agentpages/protocol';
 import { LiveVerdict } from '@agentpages/protocol';
@@ -17,6 +18,11 @@ export const attributeFault: <N extends string>(input: {
     names: readonly N[];
     rules: Readonly<Record<N, Rule<unknown>>>;
 }, written: PropertyWrite) => PropertyFault | undefined;
+
+// Warning: (ae-forgotten-export) The symbol "RandomNumber" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const chance: (yjs: Y.Doc, input: LiveDocument) => RandomNumber;
 
 // @public
 export interface DocumentLayout {
@@ -37,10 +43,8 @@ export interface EditBasis {
 }
 
 // @public (undocumented)
-export class EditRefused extends Error {
+export class EditRefused extends Refused {
     constructor(code: ThingsCode, message: string);
-    // (undocumented)
-    readonly refusal: LiveRefusal;
 }
 
 // @public
@@ -64,7 +68,13 @@ export const fitting: <A>(input: Held<A>) => Partial<A>;
 export const FLAG: Rule<boolean>;
 
 // @public
+export const freeId: (taken: ReadonlySet<string>, random: () => number) => string;
+
+// @public
 export const hashesIn: (tree: Tree) => Record<string, string>;
+
+// @public
+export const hashOf: (contents: unknown) => string;
 
 // @public
 export const hashOfAll: (tree: Tree, held: ReadonlyMap<string, unknown>) => string;
@@ -74,6 +84,9 @@ export const hashOfThing: (tree: Tree, input: {
     id: string;
     properties: ReadonlyMap<string, unknown>;
 }) => string;
+
+// @public
+export const heldIn: (parts: readonly Uint8Array[]) => Y.Doc;
 
 // @public (undocumented)
 export const ID: Rule<string>;
@@ -167,6 +180,13 @@ export interface PropertyFault {
 export type PropertyWrite = [property: string, value: unknown];
 
 // @public
+export class Refused extends Error {
+    constructor(refusal: LiveRefusal);
+    // (undocumented)
+    readonly refusal: LiveRefusal;
+}
+
+// @public
 export interface Rule<T> {
     // (undocumented)
     readonly allowed: string;
@@ -235,7 +255,7 @@ export interface ThingPlace {
 }
 
 // @public
-export type ThingsCode = PropertyCode | "id_taken" | "target_none" | "parent_cycle" | "parent_unfit" | "kind_unknown" | "guard_missing" | "guard_mismatch" | "limit" | "op_form" | "update_form" | "writer_taken";
+export type ThingsCode = PropertyCode | "at_twice" | "end_unfit" | "file_none" | "attribute_missing" | "id_taken" | "target_none" | "parent_cycle" | "parent_unfit" | "kind_unknown" | "guard_missing" | "guard_mismatch" | "limit" | "op_form" | "update_form" | "writer_taken";
 
 // @public
 export const thingsIn: (entries: ReadonlyMap<string, unknown>) => Map<string, Thing>;

@@ -1,6 +1,6 @@
-import { parseSync, type TSSignature, type TSType, type TSTypeReference } from "oxc-parser";
+import { parseSync, type TSSignature, type TSTupleElement, type TSType, type TSTypeReference } from "oxc-parser";
 import { RULES, type RuleName } from "./rules.ts";
-import { ANYTHING, array, type Bounds, type Field, format, literal, object, record, type Shape, simple, union } from "./values.ts";
+import { ANYTHING, array, type Bounds, type Field, format, later, literal, object, record, type Shape, simple, tuple, union } from "./values.ts";
 import { numberIn, typeBlocks } from "./spec.ts";
 
 /** Section 2.1 of the spec: the rule a field follows, by its name. Every number is a count unless named here. */
@@ -31,15 +31,53 @@ const FIELD_RULES: Record<string, RuleName> = {
   "Capability.version": "version",
   "DocTarget.find": "quote",
   "DocView.text": "quote",
+  "DeckView.text": "quote",
+  "NewBoardElement.at": "coordinate",
+  "BoardProperties.size": "boardSide",
+  "BoardProperties.text": "boardText",
+  "BoardProperties.points": "points",
+  "BoardProperties.file": "id",
+  "BoardProperties.alt": "description",
+  "BoardPoint.x": "coordinate",
+  "BoardPoint.y": "coordinate",
+  "BoardSpot.x": "coordinate",
+  "BoardSpot.y": "coordinate",
+  "BoardSpot.gap": "gap",
+  "BoardArrange.gap": "gap",
+  "BoardArrange.columns": "columns",
+  "BoardBox.x": "coordinate",
+  "BoardBox.y": "coordinate",
+  "BoardBox.w": "span",
+  "BoardBox.h": "span",
+  "boxes.x": "whole",
+  "boxes.y": "whole",
+  "boxes.w": "whole",
+  "boxes.h": "whole",
+  "BoardFinding.elements": "id",
+  "BoardFinding.element": "id",
+  "BoardFinding.line": "id",
+  "BoardFinding.size": "boardSide",
+  "BoardView.text": "quote",
+  "where.text": "quote",
   "viewport.width": "side",
   "viewport.height": "side",
 };
 
-/** Section 5.7: the id of a block is what the Store finds it by, and any text can be looked for. */
-const UNRULED = new Set(["DocView.id"]);
+/** Sections 5.7 to 5.9: the id of a block, a slide or an element is what the Store finds it by, and any text can be looked for. */
+const UNRULED = new Set(["DocView.id", "DeckView.id", "BoardView.id"]);
 
-/** Section 5.7: the types whose fields are all there are. */
-const CLOSED = new Set(["DocTarget", "DocContent", "DocOp", "DocView"]);
+/** Sections 5.7 to 5.9: the types whose fields are all there are. */
+const CLOSED = new Set([
+  "DocTarget", "DocContent", "DocOp", "DocView",
+  "DeckPlace", "DeckThings", "DeckWhere", "DeckSettable", "DeckWritten", "DeckContent", "DeckOp", "DeckView",
+  "BoardPoint", "BoardBox", "BoardProperties", "NewBoardElement", "BoardTarget", "where", "BoardSpot", "BoardArrange", "BoardOp", "to", "BoardView",
+]);
+
+/** Sections 5.8 and 5.9: an edit of a deck or a board has at least one op. */
+const NEVER_EMPTY = new Set(["DeckOp", "BoardOp"]);
+
+/** Section 5.9: the fields whose types are held to rules of their own there. */
+const OF_THEIR_OWN = new Set(["boxes"]);
 
 /** The keys of these maps are ids. A key of `exports` is also not `pdf`. */
 const KEY_RULES: Record<string, RuleName> = { collections: "id", exports: "exportFormat" };
@@ -97,6 +135,7 @@ export const declaredNames: string[] = [...declarations.keys()];
 
 function ruled(shape: Shape, rule: RuleName | undefined): Shape {
   if (rule === undefined) return shape;
+  if (shape.items !== undefined) return tuple(shape.items.map((item) => ruled(item, rule)));
   if (shape.options !== undefined) return union(shape.options.map((option) => ruled(option, rule)));
   return shape.kind === RULES[rule].base ? format(rule) : shape;
 }
@@ -107,10 +146,16 @@ const bounded = (shape: Shape, bounds: Bounds | undefined): Shape =>
 const keyed = (shape: Shape, rule: RuleName | undefined): Shape =>
   rule !== undefined && shape.kind === "record" && shape.item !== undefined ? record(shape.item, RULES[rule]) : shape;
 
+const keyOf = (member: TSSignature): string => {
+  if (member.type !== "TSPropertySignature") return "";
+  if (member.key.type === "Identifier") return member.key.name;
+  return member.key.type === "Literal" ? String(member.key.value) : "";
+};
+
 const fieldOf = (member: TSSignature, parent: string): Field[] => {
-  if (member.type !== "TSPropertySignature" || member.key.type !== "Identifier") return [];
+  const name = keyOf(member);
+  if (member.type !== "TSPropertySignature" || name === "") return [];
   if (member.typeAnnotation === null) throw new Error("A field without a type.");
-  const { name } = member.key;
   const declared = shapeOf(member.typeAnnotation.typeAnnotation, name);
   const shape = bounded(keyed(declared, KEY_RULES[name]), LIST_BOUNDS[name]);
   const path = `${parent}.${name}`;
@@ -127,10 +172,21 @@ const objectOf = (members: TSSignature[], parent: string): Shape =>
 const literalValue = (node: TSType | undefined): unknown =>
   node?.type === "TSLiteralType" && node.literal.type === "Literal" ? node.literal.value : undefined;
 
-const named = (name: string): Shape => {
+const declaredAs = (name: string, parent: string): Shape => {
   const declared = declarations.get(name);
   if (declared === undefined) return OPAQUE;
-  return Array.isArray(declared) ? objectOf(declared, name) : shapeOf(declared, name);
+  return Array.isArray(declared) ? objectOf(declared, parent) : shapeOf(declared, parent);
+};
+
+/** The types that are being read, one in the other. One that is in itself is read again when it is used. */
+const reading = new Set<string>();
+
+const named = (name: string, parent = ""): Shape => {
+  if (reading.has(name)) return later(() => named(name));
+  reading.add(name);
+  const shape = declaredAs(name, OF_THEIR_OWN.has(parent) ? parent : name);
+  reading.delete(name);
+  return shape;
 };
 
 const referenceOf = (node: TSTypeReference, parent: string): Shape => {
@@ -140,13 +196,24 @@ const referenceOf = (node: TSTypeReference, parent: string): Shape => {
   if (name === "Omit" && first !== undefined) {
     return object(shapeOf(first, parent).fields.filter((field) => field.name !== literalValue(second)));
   }
-  return named(name);
+  return named(name, parent);
 };
 
+const nameOf = (node: TSType): string => (node.type === "TSTypeReference" && node.typeName.type === "Identifier" ? node.typeName.name : "");
+
+const listOf = (node: TSType, parent: string): Shape => array(shapeOf(node, parent), NEVER_EMPTY.has(nameOf(node)) ? { min: 1, max: Infinity } : undefined);
+
+const tupleOf = (nodes: TSTupleElement[], parent: string): Shape =>
+  tuple(nodes.map((node) => {
+    if (node.type === "TSOptionalType" || node.type === "TSRestType") throw new Error("A list of the spec has an item that may be absent.");
+    return shapeOf(node, parent);
+  }));
+
 const compositeOf = (node: TSType, parent: string): Shape => {
-  if (node.type === "TSArrayType") return array(shapeOf(node.elementType, parent));
+  if (node.type === "TSArrayType") return listOf(node.elementType, parent);
+  if (node.type === "TSTupleType") return tupleOf(node.elementTypes, parent);
   if (node.type === "TSUnionType") return union(node.types.map((option) => shapeOf(option, parent)));
-  if (node.type === "TSIntersectionType") return object(node.types.flatMap((part) => shapeOf(part, parent).fields));
+  if (node.type === "TSIntersectionType") return object(node.types.flatMap((part) => shapeOf(part, parent).fields), CLOSED.has(parent));
   if (node.type === "TSLiteralType") return literal(literalValue(node));
   if (node.type === "TSTypeLiteral") return objectOf(node.members, parent);
   if (node.type === "TSTypeReference") return referenceOf(node, parent);

@@ -19,7 +19,7 @@ const checkUpdate = (yjs: Y.Doc, [layout, bytes]: [DocumentLayout, Uint8Array]):
 
 const isComplete = ({ store }: Y.Doc): boolean => store.pendingStructs === null && store.pendingDs === null;
 
-/** Merges an update, or throws why not. Returns what it mended, in words. */
+/** Merges an update, or throws why not. Returns in words what it mended, and what of the update shows nowhere. */
 export const merged = (yjs: Y.Doc, [layout, document, update]: [DocumentLayout, LiveDocument, Uint8Array]): string[] => {
   checkUpdate(yjs, [layout, update]);
   const roots = rootsOf(layout);

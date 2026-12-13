@@ -8,14 +8,15 @@ import { BOARDS, boardWith, doing, element, shapeAt } from "./support/board.ts";
 import { opened } from "./support/deck-live.ts";
 
 /** Plays that end with a note hidden from everyone when people undo as Yjs does. */
-const HIDDEN_BY_YJS = [1047, 1055];
+const HIDDEN_BY_YJS = [1008, 1013];
 
-test.each([942_578, 1_256_765, 7919, 15_838, ...HIDDEN_BY_YJS])("[BOARD-9] [BOARD-12] three people and an agent who move, type, bind, group, delete, undo and restore on a bad network lose, double and see nothing differently on a board (play %i)", async (seed) => {
+test.each([942_578, 1_256_765, 7919, 15_839, ...HIDDEN_BY_YJS])("[BOARD-9] [BOARD-12] three people and an agent who move, type, bind, group, delete, undo and restore on a bad network lose, double and see nothing differently on a board (play %i)", async (seed) => {
   const play = await playOf(BOARD_STAGE, [seed, 200]);
   const { whole, waiting } = linesIn(BOARD_STAGE.of.read(play.stored));
 
   expect(await wrongIn(play)).toStrictEqual(NOTHING);
   expect(play.log.length).toBeGreaterThan(40);
+  expect(play.edits).toBeGreaterThan(3);
   expect(Math.min(whole.length, waiting.length)).toBeGreaterThan(0);
 });
 

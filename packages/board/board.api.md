@@ -15,7 +15,7 @@ import { Undo } from '@agentpages/things';
 import * as Y from 'yjs';
 
 // @public
-export interface Board {
+export interface Board extends LineSurroundings {
     childrenOf: (group: string | null) => string[];
     elements: ReadonlyMap<string, BoardElement>;
     parentOf: (id: string) => string | null;
@@ -104,10 +104,10 @@ export const boxAround: (boxes: readonly BoardBox[]) => BoardBox | undefined;
 export type BoxedElement = BoardSticky | BoardText | BoardShape | BoardPicture;
 
 // @public
-export const boxesOf: (input: Board) => Map<string, BoardBox>;
+export const boxesOf: (board: Board) => Map<string, BoardBox>;
 
 // @public
-export const boxOf: (element: BoardElement, elementOf: ElementById) => BoardBox | undefined;
+export const boxOf: (element: BoardElement, surroundings: LineSurroundings) => BoardBox | undefined;
 
 // @public
 export const createBoardDocument: (input: {
@@ -121,7 +121,14 @@ export type ElementById = (id: string) => BoardElement | undefined;
 export const followBoard: (yjs: Y.Doc, to: (change: BoardChange) => void) => (() => void);
 
 // @public
-export const lineEnds: (input: Pick<BoardLine, "from" | "to">, elementOf: ElementById) => [BoardPoint, BoardPoint] | undefined;
+export const lineEnds: (line: Pick<BoardLine, "id" | "from" | "to">, input: LineSurroundings) => [BoardPoint, BoardPoint] | undefined;
+
+// @public
+export interface LineSurroundings {
+    bundleOf: (id: string) => readonly BoardLine[];
+    // (undocumented)
+    elementOf: ElementById;
+}
 
 // Warning: (ae-forgotten-export) The symbol "Stroke" needs to be exported by the entry point index.d.ts
 //
@@ -184,6 +191,12 @@ export interface Unwritten {
     // (undocumented)
     text: Own<BoardText>;
 }
+
+// Warning: (ae-forgotten-export) The symbol "Words_2" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "Size" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const wordRoom: (element: Words_2) => Size;
 
 // (No @packageDocumentation comment for this package)
 

@@ -1,0 +1,60 @@
+import type { DeckOp } from "@agentpages/protocol";
+import type { SlideElement } from "../elements/elements.js";
+import { mustBeRead } from "./guard.js";
+import { addSlides, type NewSlide, newSlides, withWords } from "./slides.js";
+import { elementsFrom, type ReadElements, slidesFrom } from "./insert.js";
+import { renamed, rekeyed } from "./making.js";
+import { inField } from "./refused.js";
+import { rewriteOps } from "./rewrite.js";
+import { elementsIn, within } from "./snapshot.js";
+import { type Bench, foundIn, namedIn } from "./targets.js";
+
+type Replacing = Extract<DeckOp, { op: "replace" }>;
+
+const idsOf = (elements: readonly SlideElement[]): Set<string> => new Set(within(elements).map(({ id }) => id));
+
+/** Makes a slide another, with what its elements hold. */
+const rewrite = ({ draft }: Bench, { id, slide, words }: NewSlide): void => {
+  inField("content.html", () => {
+    draft.change(id, { ops: rewriteOps(draft.slide(id).slide, slide), words });
+  });
+};
+
+const replaceSlide = (bench: Bench, { id, html }: { id: string; html: string }): void => {
+  const { draft } = bench;
+  const was = draft.slide(id);
+  const [first, ...more] = newSlides(slidesFrom(bench, { html, kept: id, replaced: idsOf(was.slide.elements) }));
+  if (first === undefined) return;
+  if (was.words.notes.length > 0 && first.words.notes.length === 0) draft.notices.add(`This dropped the notes of ${id}. To keep them, send them in an <aside> in its <section>.`);
+  rewrite(bench, first);
+  if (more.length > 0) addSlides(draft, { slides: more, at: { side: "after", of: id } });
+};
+
+/** What was read, in which the first element of a kind that has no id of its own is the one that is replaced. */
+const keeping = (element: SlideElement, { elements, contents, notes, unnamed }: ReadElements): Omit<ReadElements, "unnamed"> => {
+  const heir = within(elements).some(({ id }) => id === element.id) ? undefined : elements.find(({ id, kind }) => kind === element.kind && unnamed.has(id));
+  const names = new Map(heir === undefined ? [] : [[heir.id, element.id]]);
+  return { elements: renamed(names, elements), contents: rekeyed(names, contents), notes };
+};
+
+/** Elements in which others stand in the place of one. */
+const swapped = (elements: readonly SlideElement[], { id, others }: { id: string; others: readonly SlideElement[] }): SlideElement[] =>
+  elements.flatMap((one) => (one.id === id ? others : [{ ...one, children: swapped(one.children, { id, others }) }]));
+
+const replaceElement = (bench: Bench, { id, html }: { id: string; html: string }): void => {
+  const { draft } = bench;
+  const { slide: on, element } = foundIn(elementsIn(draft.now), id);
+  const { slide, words } = draft.slide(on);
+  const { elements: others, contents, notes } = keeping(element, elementsFrom(bench, { html, replaced: idsOf([element]) }));
+  const now = { ...slide, elements: swapped(slide.elements, { id, others }) };
+  const replaced = idsOf([element]);
+  const left = { notes: words.notes, contents: new Map([...words.contents].filter(([held]) => !replaced.has(held))) };
+  rewrite(bench, { id: on, slide: now, words: withWords(left, { contents, notes }) });
+};
+
+export const replace = (bench: Bench, { target, content: { html }, ...guard }: Replacing): void => {
+  const named = namedIn(bench, target);
+  mustBeRead(bench, { named, guard });
+  if ("slide" in target) replaceSlide(bench, { id: target.slide, html });
+  else replaceElement(bench, { id: target.element, html });
+};

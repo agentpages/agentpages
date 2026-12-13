@@ -3,7 +3,7 @@ import { derived, strong } from "../auth/secrets.js";
 import { exactOrigin } from "../frame/origin.js";
 import { picturesIn } from "../render/pictures.js";
 import { seed } from "../types/seed.js";
-import { MODELS } from "./capability.js";
+import { DECK_EDITOR, MODELS } from "./capability.js";
 import { IDS } from "./ids.js";
 import type { App, Options } from "./options.js";
 import { serving } from "./serve.js";
@@ -21,7 +21,7 @@ export const open = async (options: Options): Promise<App> => {
   const baseUrl = `${exactOrigin(origin)}/p/`;
   const pictures = picturesIn(options);
   const store = createStore(
-    { storage, clock, logger, ids: IDS, limiter, compiler: ajvSchemaCompiler, models: MODELS, ...pictures },
+    { storage, clock, logger, ids: IDS, limiter, compiler: ajvSchemaCompiler, models: MODELS, decks: DECK_EDITOR, ...pictures },
     { capability, baseUrl, actorKey: derived(key, "actor").toString("base64url") },
   );
   const siteOf = sitesOf(options, store);

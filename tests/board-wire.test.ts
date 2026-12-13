@@ -1,8 +1,8 @@
-import { BOARD_TOOL_SCHEMAS, type BoardAsk, BoardAskSchema, BoardLookSchema, type BoardOp, type BoardView, type Schema, validate } from "@agentpages/protocol";
+import { type BoardAsk, BoardAskSchema, BoardLookSchema, type BoardOp, type BoardView, type Schema, TOOL_SCHEMAS, validate } from "@agentpages/protocol";
 import { expect, test } from "vitest";
 import { uuid } from "./support/store.ts";
 
-const { board_edit: EDIT, board_read: READ } = BOARD_TOOL_SCHEMAS;
+const { board_edit: EDIT, board_read: READ } = TOOL_SCHEMAS;
 
 const ids = { opId: uuid(1), pageId: uuid(2) };
 
@@ -38,7 +38,7 @@ const OPS: BoardOp[] = [
 
 const VIEWS: BoardView[] = [{ kind: "board" }, { kind: "element", id: "a" }, { kind: "region", box: { x: -100, y: 0, w: 1, h: 2_000_000 } }, { kind: "search", text: "ship" }];
 
-test("[BOARD-25] every op and view of the spec is taken as it is, by the tools and by the model", () => {
+test("[BOARD-25] [BOARD-27] [BOARD-28] every op and view of the spec is taken as it is, by the tools and by the model", () => {
   const ask: BoardAsk = { ops: OPS, files: ["f1"] };
   const views: BoardView[] = [...VIEWS, { kind: "since", seq: 4 }];
   const was = { kind: "since", was: [Uint8Array.of(1)] };

@@ -1,7 +1,7 @@
 import type { State } from "@agentpages/client";
-import type { DeckReading, Slide } from "@agentpages/deck";
+import { type DeckReading, type Slide, WORDS } from "@agentpages/deck";
 import { type Cancel, DECK, MAIN, SLIDES, type Timers } from "@agentpages/protocol";
-import { type Contents, WORDS } from "../words/words.js";
+import type { Contents } from "../words/words.js";
 import { Copy } from "./copy.js";
 
 /** A deck as a commit left it. What did not change since the last one is the same object. */

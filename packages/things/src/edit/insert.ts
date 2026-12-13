@@ -1,4 +1,3 @@
-import type { RandomNumber } from "../things/order.js";
 import { ID, thingsIn } from "../things/things.js";
 import { assign } from "./assign.js";
 import { kindRule, mustHold, type Plot, treeIn } from "./ground.js";
@@ -10,7 +9,7 @@ const LETTERS = "abcdefghjkmnpqrstuvwxyz";
 const CHARACTERS = `${LETTERS}23456789`;
 
 /** An id of five characters that nothing has or had. */
-const freeId = (taken: ReadonlySet<string>, random: RandomNumber): string => {
+export const freeId = (taken: ReadonlySet<string>, random: () => number): string => {
   const id = [LETTERS, CHARACTERS, CHARACTERS, CHARACTERS, CHARACTERS].map((from) => from.charAt(Math.floor(random() * from.length))).join("");
   return taken.has(id) ? freeId(taken, random) : id;
 };

@@ -65,9 +65,6 @@ export const BOARD_TEXT_PATTERN: RegExp;
 // @public (undocumented)
 export const BOARD_TEXT_SIZES: readonly ["s", "m", "l", "xl"];
 
-// @public (undocumented)
-export const BOARD_TOOL_SCHEMAS: ExchangeSchemas<BoardTools>;
-
 // @public
 export type BoardArrange = {
     as: "row" | "column";
@@ -234,7 +231,6 @@ export interface BoardProperties {
     // (undocumented)
     fill?: BoardFill;
     from?: string | BoardPoint;
-    // (undocumented)
     head?: (typeof BOARD_HEADS)[number];
     // (undocumented)
     points?: string;
@@ -492,6 +488,196 @@ export const CURSOR_PATTERN: RegExp;
 
 // @public
 export const DECK = "deck";
+
+// @public (undocumented)
+export type DeckContent = {
+    html: string;
+};
+
+// @public (undocumented)
+export interface DeckEdited {
+    // (undocumented)
+    notices: string[];
+    text: string;
+    writes: DeckWrite[];
+}
+
+// @public
+export interface DeckEditor {
+    changes(decks: {
+        was: HeldDeck;
+        now: HeldDeck;
+    }): string;
+    edit(held: HeldDeck, ops: readonly DeckOp[]): LiveVerdict<DeckEdited>;
+    // (undocumented)
+    read(held: HeldDeck, view: DeckShown): LiveVerdict<string>;
+    readonly words: string;
+}
+
+// @public (undocumented)
+export interface DeckEditParams {
+    // (undocumented)
+    opId: string;
+    // (undocumented)
+    ops: DeckOp[];
+    // (undocumented)
+    pageId: string;
+}
+
+// @public (undocumented)
+export interface DeckEditResult {
+    // (undocumented)
+    notices: string[];
+    seq: number;
+    text: string;
+}
+
+// @public
+export type DeckOp = {
+    op: "insert";
+    at: DeckPlace;
+    side: DeckSide;
+    content: DeckContent;
+} | {
+    op: "replace";
+    target: DeckWritten;
+    content: DeckContent;
+    ifHash?: string | string[];
+    force?: boolean;
+} | {
+    op: "delete";
+    target: DeckThings;
+    ifHash?: string | string[];
+    force?: boolean;
+} | {
+    op: "move";
+    target: DeckThings;
+    to: DeckPlace;
+    side: DeckSide;
+} | {
+    op: "copy";
+    target: DeckThings;
+    to: DeckPlace;
+    side: DeckSide;
+} | {
+    op: "set";
+    target: DeckSettable;
+    style?: Record<string, string | null>;
+    attrs?: Record<string, unknown>;
+};
+
+// @public
+export type DeckPlace = {
+    deck: true;
+} | {
+    slide: string;
+} | {
+    element: string;
+};
+
+// @public (undocumented)
+export interface DeckReadParams {
+    // (undocumented)
+    pageId: string;
+    // (undocumented)
+    view: DeckView;
+}
+
+// @public (undocumented)
+export interface DeckReadResult {
+    seq: number;
+    // (undocumented)
+    text: string;
+}
+
+// @public
+export type DeckSettable = DeckThings | DeckWhere | {
+    deck: true;
+} | {
+    theme: true;
+};
+
+// @public
+export type DeckShown = Exclude<DeckView, {
+    kind: "since";
+}>;
+
+// @public (undocumented)
+export type DeckSide = "before" | "after" | "start" | "end";
+
+// @public
+export type DeckThings = {
+    slide: string;
+} | {
+    slides: string[];
+} | {
+    element: string;
+} | {
+    elements: string[];
+};
+
+// @public (undocumented)
+export interface DeckTools {
+    // (undocumented)
+    deck_edit: {
+        params: DeckEditParams;
+        result: DeckEditResult;
+    };
+    // (undocumented)
+    deck_read: {
+        params: DeckReadParams;
+        result: DeckReadResult;
+    };
+}
+
+// @public
+export type DeckView = {
+    kind: "outline";
+} | {
+    kind: "slide";
+    id: string;
+} | {
+    kind: "element";
+    id: string;
+} | {
+    kind: "search";
+    text: string;
+} | {
+    kind: "since";
+    seq: number;
+} | {
+    kind: "theme";
+};
+
+// @public
+export type DeckWhere = {
+    where: {
+        kind?: string;
+        class?: string;
+        slide?: string;
+        section?: string;
+    };
+};
+
+// @public
+export type DeckWrite = {
+    op: "edit";
+    collection: string;
+    id: string;
+    edit: unknown;
+} | {
+    op: "put";
+    collection: string;
+    id: string;
+    data: Record<string, unknown>;
+};
+
+// @public
+export type DeckWritten = {
+    slide: string;
+} | {
+    element: string;
+};
 
 // @public (undocumented)
 export const DEFAULT_LIMIT = 100;
@@ -879,6 +1065,14 @@ export interface Heads {
     version: number;
     // (undocumented)
     viewerSeq?: number;
+}
+
+// @public
+export interface HeldDeck {
+    deck: LiveDocument;
+    files: ReadonlySet<string>;
+    slides: ReadonlyMap<string, LiveDocument>;
+    words: ReadonlyMap<string, Record<string, unknown>>;
 }
 
 // @public (undocumented)
@@ -2026,7 +2220,7 @@ export interface ToolError {
 
 // @public (undocumented)
 export interface ToolInfo<T extends ToolName> {
-    readonly model?: string;
+    readonly models?: readonly string[];
     // (undocumented)
     readonly mutates: Mutates<Tools[T]["params"]>;
     readonly requires: readonly Feature[];
@@ -2054,7 +2248,7 @@ export type ToolNameOf<M extends string> = M extends `${typeof METHOD_PREFIX}${i
 export const TOOLS: { readonly [T in ToolName]: ToolInfo<T>; };
 
 // @public
-export interface Tools extends ToolsOf<StateMethods>, ToolsOf<FilesMethods>, PagesTools, CommentsTools, RenderTools, TypesTools, DocTools {}
+export interface Tools extends ToolsOf<StateMethods>, ToolsOf<FilesMethods>, PagesTools, CommentsTools, RenderTools, TypesTools, DocTools, DeckTools, BoardTools {}
 
 // @public
 export type ToolsOf<M> = { [K in keyof M & string as ToolNameOf<K>]: M[K] extends Exchange ? {

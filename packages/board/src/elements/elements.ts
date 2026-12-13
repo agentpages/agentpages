@@ -18,7 +18,7 @@ export const UNWRITTEN: Readonly<Unwritten> = {
   sticky: { at: [0, 0], size: [200, 200], fill: "yellow", text: "", "text-size": "m", "text-align": "center" },
   text: { at: [0, 0], size: [240, 50], color: "black", text: "", "text-size": "m", "text-align": "left" },
   shape: { shape: "rect", at: [0, 0], size: [160, 80], fill: "none", color: "black", "stroke-width": "medium", "stroke-style": "solid", text: "", "text-size": "m", "text-align": "center" },
-  line: { head: "none", color: "black", "stroke-width": "medium", "stroke-style": "solid", text: "" },
+  line: { head: "end", color: "black", "stroke-width": "medium", "stroke-style": "solid", text: "" },
   pen: { at: [0, 0], color: "black", "stroke-width": "medium" },
   picture: { at: [0, 0], size: [320, 240], alt: "" },
 };
