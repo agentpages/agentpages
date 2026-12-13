@@ -546,6 +546,7 @@ interface Heads {
 - A host asks only while the viewer can see the page. When they no longer can, it gives up the request it waits for. When they can again, it asks at once. `[HOST-19]`
 - After a `pages_heads` that gets no answer or a retryable error, a host waits before the next as a view does before a retry (REL-12), with a random time of at most `syncIntervalMs`, and never less than a second. While its requests get no answer it tells the viewer that it is reconnecting. `[HOST-10]`
 - The first script of a view finds the size of its frame. A host does not load a view before the browser knows that size. `[HOST-27]`
+- A view has the keyboard focus when its first script runs, unless the viewer has it on something else in the host, where it stays. `[HOST-28]`
 
 ### 5.7 Documents
 

@@ -181,7 +181,8 @@ export const comment = async (text: string): Promise<void> => {
   await settle();
 };
 
-const viewIn = (): Window => present(document.querySelector("iframe")?.contentWindow, "view");
+/** The window of the page in the frame. */
+export const viewIn = (): Window => present(document.querySelector("iframe")?.contentWindow, "view");
 
 /** The page in the frame: what it says reaches the shell, and what the shell posts to it is recorded. */
 export const frameView = (): { say: (data: object) => void; posted: [unknown, unknown][] } => {
