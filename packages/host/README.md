@@ -5,12 +5,12 @@ The host's half of the page bridge of the [agentpages protocol](../../spec/agent
 ```ts
 import { mount } from "@agentpages/host";
 
-const mounted = mount({ frame, url, version, capability, access, link, on });
+const mounted = mount({ frame, url, viewId, version, capability, access, link, on });
 
 await mounted.close();
 ```
 
-`url` is the link the viewer presented, `version` the version the frame shows, `capability` the one the Store advertises, and `access` the `viewerAccess` that `pages_open` answered. `link` is the way to the Store for this viewer: `host` runs a host operation and `view` a method the view called. Neither rejects: a transport failure is an `Unavailable` answer.
+`url` is the link the viewer presented, `viewId` a UUID to keep for as long as the viewer has the page open here, over all its versions, `version` the version the frame shows, `capability` the one the Store advertises, and `access` the `viewerAccess` that `pages_open` answered. `link` is the way to the Store for this viewer: `host` runs a host operation and `view` a method the view called. Neither rejects: a transport failure is an `Unavailable` answer.
 
 ## What it does
 
@@ -22,7 +22,7 @@ await mounted.close();
 - It does so only while the viewer can see the page. When they no longer can, it aborts the signal it gave `link.host` with the request. When they can again, it asks at once and sends the commits that came meanwhile.
 - When the Store advertises `liveChanges`, it fetches the commits after the last `seq` it sent an initialized view, at first the last commit alone, and sends each as `agentpages/state/committed`, page after page until it has sent the `seq` of the heads. A failed fetch is asked again from the same `seq` at the next heads. `ResyncRequired` skips to the last commit. A view that gets a commit after one it lacks fetches what is between, or resyncs.
 - When the Store advertises `presence`, each request for the heads names the view, and its answer says who else is here. The host tells the view with `agentpages/presence/others` when that changes, and that nobody is here while the Store does not answer.
-- It sends what the view sets with `presence_set`, beside the request the Store holds: one at a time, only the newest, at most every `nextMs`, and once a second while nobody else is present. While the viewer cannot see the page it sends the newest again every 2 seconds, for 4 minutes.
+- It sends what the view sets with `presence_set`, beside the request the Store holds: one at a time, only the newest, at most every `nextMs`, and once a second while nobody else is present. While the viewer cannot see the page it sends the newest again every 2 seconds, for 4 minutes, and at once when they can see it again. What the Store did not get goes again after a wait that grows, as the newest there is then.
 - It pings an initialized view, and again `requestTimeoutMs` after each answer.
 - Before `ui/notifications/initialized` it sends nothing of its own.
 

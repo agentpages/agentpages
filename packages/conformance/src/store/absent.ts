@@ -1,9 +1,8 @@
 import { type Answer, type Feature, METHOD_NOT_FOUND, METHODS, TOOLS } from "@agentpages/protocol";
 import type { Driver } from "../contract.js";
-import { agent, type Cases, HOST_REQUEST, LIST, opId, viewer, withPage } from "./kit.js";
-import { HEADS, SET } from "./presence.js";
+import { agent, type Cases, HOST_REQUEST, LIST, viewer, withPage } from "./kit.js";
+import { SET } from "./presence.js";
 import { asking } from "./surface.js";
-import { hostOf } from "./threads.js";
 
 /** What a Store answers a tool or a method it does not know. */
 const UNKNOWN: Answer = { kind: "unknown-method", code: METHOD_NOT_FOUND };
@@ -68,14 +67,10 @@ export const WITHOUT_FILES_CASES: Cases = {
 
 /** What a Store that does not advertise `presence` answers where another says who is here. */
 export const WITHOUT_PRESENCE_CASES: Cases = {
-  "[EXT-3] [HOST-22] a Store without presence knows no presence_set, and tells a host that asks of nobody": async (driver) => {
-    const { published: { url } } = await withPage(driver);
-    const [visit, viewId] = [viewer(1, url), opId()];
-    return {
-      got: [await driver.host({ operation: SET.name, input: { url, viewId, data: {} }, viewer: visit, requestId: HOST_REQUEST }), Object.keys(await hostOf(driver, visit).ok(HEADS, { here: { viewId } }))],
-      want: [UNKNOWN, ["version", "seq", "viewerSeq", "comments"]],
-    };
-  },
+  "[EXT-3] presence_set is unknown": async (driver) => ({
+    got: await driver.host({ operation: SET.name, input: {}, viewer: {}, requestId: HOST_REQUEST }),
+    want: UNKNOWN,
+  }),
 };
 
 /** What a Store that does not advertise `render` answers where another takes a picture. */

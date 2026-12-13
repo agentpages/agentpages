@@ -67,6 +67,7 @@ const CORE = [
   "[REL-30] a repeated opId is recognised only once its page is found",
   "[REL-30] a repeat with the same params gets its first result, and an opId used again with other params is decided after the limits",
   "[REL-31] a request that failed is not remembered",
+  "[COMMON-9] a viewer whose name is empty or of 256 characters gets InvalidParams, and no other viewer does",
   "[HOST-2] [HOST-5] comments_start returns a thread on the current version of the page, whose id and first entry's id are the opId",
   "[HOST-6] a host lists, answers and resolves threads for a viewer by the url they present, with the viewer as author",
   "[COMMENTS-1] comments_list returns the threads of the page, in pages of its limit",
@@ -211,17 +212,17 @@ const PRESENCE = [
   "[PRESENCE-6] a view is there for 5 seconds after its last request ended, whichever that was, and then gone",
   "[PRESENCE-7] data of maxDataBytes, as UTF-8 JSON, is shown, and one byte more is beyond the limit and changes nothing",
   "[PRESENCE-7] maxViews views of a page are present, one more is beyond the limit, and those that are can go on",
+  "[PRESENCE-7] viewers who are not signed in have half of maxViews together, and a signed-in viewer still has room",
   "[PRESENCE-8] the key of a view is an id that stays, another for each view and on every page, and not the viewId",
   "[PRESENCE-9] the name of a view is the one its viewer has in the threads of the page, and Guest without one there",
-  "[PRESENCE-10] what data says of a key and a name is only data",
+  "[PRESENCE-10] what data says of a name is only data",
   "[PRESENCE-11] presence moves no number of the page",
   "[HOST-22] a host is told whether the Store has what its view set, and gets the same mark until the others differ",
-  "[HOST-23] a host that waits learns of another view, of what it shows next and of its leaving",
-  "[HOST-23] nextMs is at least 50, and at least 10 for each view present",
+  "[HOST-23] a host that may wait learns of another view, of what it shows next and of its leaving",
 ];
 
 /** What it proves of a Store that does not advertise `presence`. */
-const WITHOUT_PRESENCE = ["[EXT-3] [HOST-22] a Store without presence knows no presence_set, and tells a host that asks of nobody"];
+const WITHOUT_PRESENCE = ["[EXT-3] presence_set is unknown"];
 
 /** What it proves of a Store that advertises `render`. */
 const RENDER = [

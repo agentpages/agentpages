@@ -13,7 +13,7 @@ import {
   type ViewRequest,
 } from "@agentpages/protocol";
 import { counter, LOOKING, ROOM, type ManualTimers, manualTimers, type Scripted, scriptedPort } from "./bridge.ts";
-import { ADVERTISED, op } from "./store.ts";
+import { ADVERTISED, op, uuid } from "./store.ts";
 
 /** The link of the viewer. Its last part is the secret a view must never see. */
 export const LINK = "https://pages.test/p/the-secret-of-the-link";
@@ -53,7 +53,8 @@ export const heads = (changed: Partial<Heads> = {}): Answer => ({
   result: { version: SHOWN, seq: 0, comments: 2, ...changed },
 });
 
-const DONE: Answer = { kind: "result", result: {} };
+/** The answer to a request that has no result. */
+export const DONE: Answer = { kind: "result", result: {} };
 
 /** What a host reports of the first `heads` it gets. */
 export const COUNTED: HostEvent = { kind: "comments", comments: 2 };
@@ -79,6 +80,9 @@ export const commits = (...seqs: number[]): Answer => ({
   result: { commits: seqs.map(commit), seq: seqs.at(-1) ?? 0 },
 });
 
+/** The view the shell says its host serves. */
+export const VIEW_ID: string = uuid(700);
+
 /** A host that serves a view over a scripted port, with a link that records what it is asked. */
 export const subject = ({ sight = LOOKING, places = ROOM, first = heads(), ...serving }: Partial<Serving> & { first?: Answer } & Partial<Pick<HostPorts, "places" | "sight">> = {}): Subject => {
   const { port, peer: view } = scriptedPort();
@@ -102,7 +106,7 @@ export const subject = ({ sight = LOOKING, places = ROOM, first = heads(), ...se
   const on = (event: HostEvent): void => {
     events.push(event);
   };
-  const served: Serving = { url: LINK, version: SHOWN, capability: CAPABILITY, access: "write", link, on, ...serving };
+  const served: Serving = { url: LINK, viewId: VIEW_ID, version: SHOWN, capability: CAPABILITY, access: "write", link, on, ...serving };
   const mounted = serve(served, { port, timers, now: timers.now, sight, places, id: counter("host-"), random: () => 0.5 });
   return { mounted, view, timers, events, hosts, signals, views, store };
 };

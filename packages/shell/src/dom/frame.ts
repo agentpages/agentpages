@@ -23,6 +23,8 @@ export interface Stage {
   element: HTMLElement;
   link: StoreLink;
   url: string;
+  /** The view this tab is to the others, whatever version of the page it shows. */
+  viewId: string;
   capability: Capability;
 }
 

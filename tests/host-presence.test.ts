@@ -1,7 +1,7 @@
 import type { Answer } from "@agentpages/protocol";
 import { expect, test } from "vitest";
-import { type Attended, attended, BESIDE, CAROL, here, inputsOf, OTHERS, PRESENT, show, VIEW_ID } from "./support/attended.ts";
-import { failed, heads, initialize, LINK, methodOf, PROBED, probe, settle, subject, tick } from "./support/host.ts";
+import { type Attended, attended, BESIDE, CAROL, here, inputsOf, OTHERS, PRESENT, show } from "./support/attended.ts";
+import { failed, heads, initialize, LINK, methodOf, PROBED, probe, settle, subject, tick, VIEW_ID } from "./support/host.ts";
 import { PRESENCE } from "./support/presence.ts";
 
 test("[EXT-2] a host advertises presence exactly when its Store does", async () => {

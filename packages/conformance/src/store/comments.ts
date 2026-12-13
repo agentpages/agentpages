@@ -20,6 +20,13 @@ const asHolder = async (driver: Driver, shared: [number, string]): Promise<strin
 
 /** Comments need no feature. The cases need a `maxThreadEntries` of at least 3. */
 export const COMMENTS_CASES: Cases = {
+  "[COMMON-9] a viewer whose name is empty or of 256 characters gets InvalidParams, and no other viewer does": async (driver) => {
+    const { url } = await scene(driver);
+    const names = ["", "a".repeat(256), "a".repeat(255)];
+    const started = await collected(names, async (name) => [name.length, await hostOf(driver, { ...viewer(2, url), name }).outcome(START, saying(1))]);
+    return { got: started, want: [[0, "InvalidParams"], [256, "InvalidParams"], [255, "done"]] };
+  },
+
   "[HOST-2] [HOST-5] comments_start returns a thread on the current version of the page, whose id and first entry's id are the opId": async (driver) => {
     const { alice, published, bob } = await scene(driver);
     const [quoted, plain] = [{ ...saying(1), quote: text(2) }, saying(3)];

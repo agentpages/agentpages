@@ -33,6 +33,18 @@ export type Agent = Extract<Principal, {
 // @public
 export const ajvSchemaCompiler: SchemaCompiler;
 
+// @public
+export interface Appearance extends Pick<Present, "name" | "data"> {
+    // (undocumented)
+    person?: string;
+}
+
+// @public
+export interface Attendee extends Pick<Here, "isSet">, Pick<Appearance, "person"> {
+    // (undocumented)
+    key: string;
+}
+
 // @public (undocumented)
 export interface CompiledSchema {
     check(data: unknown): Issue[];
@@ -158,10 +170,12 @@ export interface PresencePorts {
 
 // @public
 export interface Presences {
-    read(seat: Onlooker): Pick<Here, "mark" | "others" | "isSet">;
-    set(seat: Onlooker, shown: Pick<Present, "name" | "data">): void;
-    stay(seat: Onlooker): Cancel;
-    watch(seat: Onlooker, changed: () => void): Cancel;
+    attending(pageId: string): Attendee[];
+    read(seat: Onlooker): Seen;
+    set(seat: Onlooker, shown: Appearance): void;
+    stay(seat: Onlooker): (lingerMs: number) => void;
+    unset(seat: Onlooker): void;
+    watch(pageId: string, changed: () => void): Cancel;
 }
 
 // @public
@@ -222,6 +236,11 @@ export interface RenderJob extends Required<RenderInput> {
 // @public (undocumented)
 export interface SchemaCompiler {
     compile(schema: JsonSchema): CompiledSchema | Problem;
+}
+
+// @public
+export interface Seen extends Pick<Here, "mark" | "others" | "isSet"> {
+    isAlone: boolean;
 }
 
 // @public (undocumented)

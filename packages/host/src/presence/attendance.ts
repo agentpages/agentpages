@@ -1,4 +1,4 @@
-import { type Cancel, type HeadsParams, type Here, type HostOperationName, type JsonObject, presenceProblem, type PresenceOthersParams, type Present } from "@agentpages/protocol";
+import { type HeadsParams, type Here, type HostOperationName, type JsonObject, presenceProblem, type PresenceOthersParams, type Present } from "@agentpages/protocol";
 import type { HostPorts, Serving } from "../types.js";
 import { createSender, type Sender } from "./sender.js";
 
@@ -8,9 +8,9 @@ const ALONE_MS = 1000;
 const SET: HostOperationName = "presence_set";
 
 /** What a host does for the presence of the view it serves. */
-export interface Attendance extends Pick<Sender, "seen"> {
+export interface Attendance extends Pick<Sender, "seen" | "stop"> {
   /** What a request for the heads says of the view. */
-  asking: () => Pick<HeadsParams, "here">;
+  asking: () => Pick<HeadsParams, "here"> | undefined;
   /** Takes what the Store told of the others. Returns how long after its last request the host may ask again for that alone: for ever when it was not new. */
   take: (here: Here | undefined) => number;
   /** The Store gave no heads, so the host knows of nobody. */
@@ -19,14 +19,12 @@ export interface Attendance extends Pick<Sender, "seen"> {
   begin: () => void;
   /** Takes what the view shows the others. What is too large goes nowhere. */
   set: (data: JsonObject) => void;
-  /** Sends nothing more. */
-  stop: Cancel;
 }
 
-const nothing = (): void => {};
+const nothing = (): undefined => {};
 
 /** That of a Store without the feature. */
-const NO_ATTENDANCE: Attendance = { asking: () => ({}), take: () => Infinity, lost: nothing, begin: nothing, set: nothing, seen: nothing, stop: nothing };
+const NO_ATTENDANCE: Attendance = { asking: nothing, take: () => Infinity, lost: nothing, begin: nothing, set: nothing, seen: nothing, stop: nothing };
 
 /** What the host knows: nobody until the Store said. */
 interface Known {
@@ -40,11 +38,10 @@ const markIn = ({ mark }: Known): { mark?: string } => (mark === undefined ? {} 
 
 /** `tell` tells the view who else is here, when it is ready to hear it. */
 export const createAttendance = ([serving, ports]: [Serving, HostPorts], tell: (params: PresenceOthersParams) => void): Attendance => {
-  const { url, link, capability: { presence: limits } } = serving;
+  const { url, link, viewId, capability: { presence: limits, limits: { syncIntervalMs: maxBackoffMs } } } = serving;
   if (limits === undefined) return NO_ATTENDANCE;
-  const viewId = ports.id();
   const state = { known: NOBODY };
-  const { offer, repeat, pace, seen } = createSender({ ...ports, send: (data) => link.host({ operation: SET, input: { url, viewId, data }, requestId: ports.id() }) });
+  const { offer, repeat, pace, seen, stop } = createSender({ ...ports, maxBackoffMs, send: (data) => link.host({ operation: SET, input: { url, viewId, data }, requestId: ports.id() }) });
   const know = (known: Known): void => {
     const changes = [state.known, known].some(({ others }) => others.length > 0);
     state.known = known;
@@ -52,6 +49,7 @@ export const createAttendance = ([serving, ports]: [Serving, HostPorts], tell: (
   };
   return {
     seen,
+    stop,
     asking: () => ({ here: { viewId, ...markIn(state.known) } }),
     take: (here) => {
       if (here === undefined) return Infinity;
@@ -71,9 +69,6 @@ export const createAttendance = ([serving, ports]: [Serving, HostPorts], tell: (
     },
     set: (data) => {
       if (presenceProblem({ data, limits }) === undefined) offer(data);
-    },
-    stop: () => {
-      pace(Infinity);
     },
   };
 };

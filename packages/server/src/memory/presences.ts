@@ -1,21 +1,18 @@
-import type { Cancel, Present, Timers } from "@agentpages/protocol";
-import type { Presences, Onlooker } from "../ports/presences.js";
-
-/** How long a view is still there after its last request (PRESENCE-6). */
-const LEAVING_MS = 5000;
+import type { Present, Timers } from "@agentpages/protocol";
+import type { Attendee, Onlooker, Presences } from "../ports/presences.js";
 
 interface Visit {
-  /** How many times the view stays now. */
+  /** How many times the view stays now, with those that linger. */
   stays: number;
-  /** Keeps the view from leaving. */
-  keep: Cancel;
   present?: Present;
+  person?: string;
   /** The number of the last change to what it shows. */
   changedAt: number;
 }
 
 interface Room {
   visits: Map<string, Visit>;
+  watchers: Set<() => void>;
   /** The number of the last change that took a view away. */
   leftAt: number;
 }
@@ -26,95 +23,129 @@ export interface PresencePorts {
   id: () => string;
 }
 
-const newRoom = (): Room => ({ visits: new Map(), leftAt: 0 });
+const newRoom = (): Room => ({ visits: new Map(), watchers: new Set(), leftAt: 0 });
 
-const newVisit = (): Visit => ({ stays: 0, keep: () => {}, changedAt: 0 });
+const newVisit = (): Visit => ({ stays: 0, changedAt: 0 });
 
 const isSame = (before: Present | undefined, now: Present): boolean => JSON.stringify(before) === JSON.stringify(now);
 
-/** What `map` has under `key`, made when there is nothing. */
-const foundIn = <T>(map: Map<string, T>, [key, make]: [string, () => T]): T => {
-  const found = map.get(key) ?? make();
-  map.set(key, found);
-  return found;
+const tell = ({ watchers }: Room): void => {
+  for (const changed of watchers) changed();
 };
 
-type Changes = Pick<Presences, "watch"> & {
-  /** The number of one more change. */
-  next: () => number;
-  /** Tells every other view of the page. */
-  tell: (seat: Onlooker) => void;
-};
+interface Rooms {
+  /** The room of a page, for as long as somebody is in it or watches it. */
+  enter: (pageId: string) => Room;
+  /** Forgets the room when nobody is in it and nobody watches it. */
+  close: (pageId: string, room: Room) => void;
+  /** A room to read, which is empty when there is none. */
+  look: (pageId: string) => Room;
+}
 
-const createChanges = (): Changes => {
-  const state = { count: 0 };
-  const watchers = new Set<{ seat: Onlooker; changed: () => void }>();
-  return {
-    next: () => {
-      state.count += 1;
-      return state.count;
-    },
-    tell: ({ pageId, key }) => {
-      for (const { seat, changed } of watchers) if (seat.pageId === pageId && seat.key !== key) changed();
-    },
-    watch: (seat, changed) => {
-      const watcher = { seat, changed };
-      watchers.add(watcher);
-      return () => {
-        watchers.delete(watcher);
-      };
-    },
-  };
-};
-
-const createRooms = (changes: Changes): { roomOf: (pageId: string) => Room; visitOf: (seat: Onlooker) => Visit; leave: (seat: Onlooker) => void } => {
+const createRooms = (): Rooms => {
   const rooms = new Map<string, Room>();
-  const roomOf = (pageId: string): Room => foundIn(rooms, [pageId, newRoom]);
   return {
-    roomOf: (pageId) => rooms.get(pageId) ?? newRoom(),
-    visitOf: ({ pageId, key }) => foundIn(roomOf(pageId).visits, [key, newVisit]),
+    enter: (pageId) => {
+      const room = rooms.get(pageId) ?? newRoom();
+      rooms.set(pageId, room);
+      return room;
+    },
+    close: (pageId, room) => {
+      if (room.visits.size === 0 && room.watchers.size === 0) rooms.delete(pageId);
+    },
+    look: (pageId) => rooms.get(pageId) ?? newRoom(),
+  };
+};
+
+interface Guests extends Pick<Presences, "set" | "unset"> {
+  arrive: (seat: Onlooker) => Visit;
+  leave: (seat: Onlooker) => void;
+}
+
+/** Another number on every call, from 1. */
+const changeNumbers = (): (() => number) => {
+  const changes = { count: 0 };
+  return () => {
+    changes.count += 1;
+    return changes.count;
+  };
+};
+
+const createGuests = ({ enter, close }: Rooms): Guests => {
+  const next = changeNumbers();
+  const arrive = ({ pageId, key }: Onlooker): Visit => {
+    const room = enter(pageId);
+    const there = room.visits.get(key);
+    if (there !== undefined) return there;
+    const visit = newVisit();
+    room.visits.set(key, visit);
+    tell(room);
+    return visit;
+  };
+  const unset = (seat: Onlooker): void => {
+    const visit = arrive(seat);
+    if (visit.present === undefined) return;
+    const room = enter(seat.pageId);
+    delete visit.present;
+    room.leftAt = next();
+    tell(room);
+  };
+  return {
+    arrive,
+    unset,
+    set: (seat, { name, data, ...who }) => {
+      const visit = arrive(seat);
+      const present = { key: seat.key, name, data };
+      if (isSame(visit.present, present)) return;
+      Object.assign(visit, { present, ...who, changedAt: next() });
+      tell(enter(seat.pageId));
+    },
     leave: (seat) => {
-      const room = roomOf(seat.pageId);
-      const wasPresent = room.visits.get(seat.key)?.present !== undefined;
+      unset(seat);
+      const room = enter(seat.pageId);
       room.visits.delete(seat.key);
-      if (room.visits.size === 0) rooms.delete(seat.pageId);
-      if (!wasPresent) return;
-      room.leftAt = changes.next();
-      changes.tell(seat);
+      close(seat.pageId, room);
     },
   };
 };
+
+const attendee = ([key, { present, person }]: [string, Visit]): Attendee => Object.assign({ key, isSet: present !== undefined }, person === undefined ? {} : { person });
 
 /** The Presences of one process. */
 export const createMemoryPresences = ({ timers, id }: PresencePorts): Presences => {
   const epoch = id();
-  const changes = createChanges();
-  const { roomOf, visitOf, leave } = createRooms(changes);
+  const rooms = createRooms();
+  const { arrive, leave, set, unset } = createGuests(rooms);
   return {
-    watch: changes.watch,
+    set,
+    unset,
     stay: (seat) => {
-      const visit = visitOf(seat);
-      visit.keep();
+      const visit = arrive(seat);
       visit.stays += 1;
-      return () => {
+      const end = (): void => {
         visit.stays -= 1;
-        if (visit.stays === 0) visit.keep = timers.after(LEAVING_MS, () => { leave(seat); });
+        if (visit.stays === 0) leave(seat);
+      };
+      return (lingerMs) => void timers.after(lingerMs, end);
+    },
+    watch: (pageId, changed) => {
+      const room = rooms.enter(pageId);
+      room.watchers.add(changed);
+      return () => {
+        room.watchers.delete(changed);
+        rooms.close(pageId, room);
       };
     },
-    set: (seat, shown) => {
-      const visit = visitOf(seat);
-      const present = { key: seat.key, ...shown };
-      if (isSame(visit.present, present)) return;
-      Object.assign(visit, { present, changedAt: changes.next() });
-      changes.tell(seat);
-    },
+    attending: (pageId) =>
+      [...rooms.look(pageId).visits].map(attendee),
     read: ({ pageId, key }) => {
-      const { visits, leftAt } = roomOf(pageId);
+      const { visits, leftAt } = rooms.look(pageId);
       const others = [...visits].filter(([other]) => other !== key).map(([, visit]) => visit);
       return {
         mark: `${epoch}.${Math.max(leftAt, ...others.map(({ changedAt }) => changedAt))}`,
         others: others.flatMap(({ present }) => present ?? []),
         isSet: visits.get(key)?.present !== undefined,
+        isAlone: others.length === 0,
       };
     },
   };

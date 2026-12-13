@@ -1,15 +1,18 @@
 import { type Answer, type Heads, type HeadsResult, type Here, HOST_OPERATION_SCHEMAS, type JsonObject, type PresenceLimits } from "@agentpages/protocol";
 import type { Visitor } from "@agentpages/server";
-import { expect } from "vitest";
+import { until } from "./sockets.ts";
 import { ANYONE, LONGEST, VIEWER } from "./holds.ts";
 import { ADVERTISED, HOST_REQUEST, resultOf, sharedPage, uuid, type World, type WorldOptions } from "./store.ts";
 
 export const PRESENCE: PresenceLimits = { maxDataBytes: 1024, maxViews: 100 };
 
-const CAPABILITY = { ...ADVERTISED, presence: PRESENCE };
+export const CAPABILITY = { ...ADVERTISED, presence: PRESENCE };
 
 /** How long a view is there after its last request. */
 export const LEAVING_MS = 5000;
+
+/** The timers of a request that is held, beside that of the view staying: its end, its pace, and how long others may see it. */
+const HOLD_TIMERS = 4;
 
 /** The least time a request is held for presence alone. */
 export const LEAST_MS = 50;
@@ -66,7 +69,7 @@ export const openView = ({ target, url }: Pick<Meeting, "target" | "url">, [view
       const answer = ask({ after: headsOf(first), waitMs: LONGEST, here: { viewId, mark: hereIn(first).mark } }, signal).finally(() => {
         state.isAnswered = true;
       });
-      await expect.poll(() => target.timers.waiting()).toBe(before + 1);
+      await until(() => target.timers.waiting() >= before + HOLD_TIMERS);
       return { answer, isAnswered: () => state.isAnswered };
     },
   };

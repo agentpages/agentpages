@@ -21,7 +21,7 @@ interface Holding {
   /** Aborted when nobody waits for the answer any more. */
   signal: AbortSignal | undefined;
   /** Calls `stir` when something else may have ended the wait, until cancelled. */
-  watch: (stir: () => void) => Cancel;
+  watch?: ((stir: () => void) => Cancel) | undefined;
 }
 
 /** A request that is held. */
@@ -61,7 +61,8 @@ export const createHolds = ({ waking, timers }: HoldPorts, { perPage, total }: H
       const held = { key, latch };
       holds.add(held);
       onAbort(signal, finish);
-      const ending = [timers.after(waitMs, finish), waking.watch(key, { woken: stir, begun: stir, failed: finish }), watch(stir), () => holds.delete(held)];
+      const unwatch = watch?.(stir);
+      const ending = [timers.after(waitMs, finish), waking.watch(key, { woken: stir, begun: stir, failed: finish }), () => unwatch?.(), () => holds.delete(held)];
       return {
         isOver,
         next,

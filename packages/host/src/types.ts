@@ -19,6 +19,8 @@ export type HostEvent =
 export interface Serving {
   /** The link the viewer presented. Sent to the Store, never to the view. */
   url: string;
+  /** A UUID for what the viewer has open here. Keep it when another version of the page takes the place of this one: to the others it is one view. */
+  viewId: string;
   /** The version the view shows. */
   version: number;
   /** The capability of the Store. */
@@ -53,7 +55,7 @@ export interface HostPorts {
   now: () => number;
   sight: Sight;
   places: Places;
-  /** A new UUID on every call, as section 2.1 of the spec writes one: a `viewId`, a `requestId`, or the `id` of a request to the view. */
+  /** A new UUID on every call, as section 2.1 of the spec writes one: a `requestId`, or the `id` of a request to the view. */
   id: () => string;
   /** A number from 0 to 1, 1 excluded. */
   random: () => number;

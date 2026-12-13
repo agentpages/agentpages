@@ -1,4 +1,4 @@
-import { failure, ID_PATTERN, invalidParams, type LogRecord, type Settled, type Validation, validate } from "@agentpages/protocol";
+import { failure, ID_PATTERN, invalidParams, type LogRecord, NAME_PATTERN, type Settled, type Validation, validate } from "@agentpages/protocol";
 import type { Tx } from "@agentpages/storage";
 import type { Principal } from "../access/principal.js";
 import { causeOf, written } from "./log.js";
@@ -77,6 +77,10 @@ const LONE_SURROGATE = /\p{Surrogate}/u;
 const strayEnvelope = ({ principal, requestId }: IncomingRequest<Principal>): Refusal | undefined => {
   if (Object.values(principal).some((text) => LONE_SURROGATE.test(text))) {
     return { error: "InvalidParams", message: "principal: Expected well-formed Unicode." };
+  }
+  const { name = principal.kind }: { kind: string; name?: string } = principal;
+  if (!NAME_PATTERN.test(name)) {
+    return { error: "InvalidParams", message: "principal: The name of the viewer must be 1 to 255 characters. Change it where they sign in." };
   }
   return ID_PATTERN.test(requestId) ? undefined : { error: "InvalidParams", message: "requestId: Expected an id." };
 };

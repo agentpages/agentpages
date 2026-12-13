@@ -85,7 +85,9 @@ A storage that fails, or a rate limiter whose promise rejects, makes the answer 
 
 ## Presence
 
-Which views of a page are present is in `Presences` alone, never in the storage. A held `pages_heads` keeps its view there and watches the others, so presence needs no request and no connection of its own. A `presence_set` is one read of the page under no lock, and a change of the others wakes a held request without any read until its `nextMs` has passed: however fast a pointer moves, a view is answered at most once in that time, and a commit waits for none of it. `nextMs` grows with the views, so one page costs at most about 100 answers and 100 sets a second.
+Which views of a page are present is in `Presences` alone, never in the storage. A held `pages_heads` keeps its view there and watches the others, so presence needs no request and no connection of its own. A `presence_set` is one read of the page under no lock, and a change of the others wakes a held request without any read until its `nextMs` has passed: however fast a pointer moves, a view is answered at most once in that time, and a commit waits for none of it. `nextMs` grows with the views, so one page costs at most about 100 answers and 100 sets a second. While nothing happens a view in company costs one request in 8 seconds: that is how a Store learns that a browser vanished.
+
+A person has at most 10 views of a page, and those nobody knows have half of `maxViews` together. So one guest can keep other guests out, and nobody who is signed in.
 
 Many processes over one storage need a `Presences` that reaches them all. With `createMemoryPresences` alone, a view sees the views that asked the same process, and no others.
 

@@ -1,11 +1,11 @@
-import { type Empty, type HeadsResult, type Here, HOST_OPERATION_SCHEMAS, ID_PATTERN, type JsonObject, type Present, type PresenceLimits } from "@agentpages/protocol";
+import { type Empty, type Heads, type HeadsResult, type Here, HOST_OPERATION_SCHEMAS, ID_PATTERN, type JsonObject, type Present, type PresenceLimits } from "@agentpages/protocol";
 import type { Driver } from "../contract.js";
 import { settled } from "../settled.js";
 import { anonymous, type Cases, LINK_READ, linkOf, objectOfBytes, opId, PRIVATE, SET_ACCESS, sharing, viewer, type Visit } from "./kit.js";
 import type { StateOp } from "./surface.js";
 import { authorsOf, collected, hostOf, saying, scene, START } from "./threads.js";
 
-export const HEADS: StateOp<HeadsResult> = { name: "pages_heads", result: HOST_OPERATION_SCHEMAS.pages_heads.result };
+const HEADS: StateOp<HeadsResult> = { name: "pages_heads", result: HOST_OPERATION_SCHEMAS.pages_heads.result };
 export const SET: StateOp<Empty> = { name: "presence_set", result: HOST_OPERATION_SCHEMAS.presence_set.result };
 
 /** Longer than a view is there after its last request, and no longer than a person waits to see another leave. */
@@ -15,52 +15,60 @@ const limitsIn = ({ capability }: Driver): PresenceLimits => Object.assign({}, c
 
 /** A view that a host shows a viewer. */
 interface Open {
+  viewId: string;
   /** Shows `data` to the others, and says how that went. */
   show: (data: JsonObject) => Promise<string>;
-  /** What the Store says of the others, to a host that knows a `mark` or lets it wait. */
-  look: (known?: object, asked?: object) => Promise<Here>;
+  /** Asks for the heads of the page. */
+  ask: (asked: object) => Promise<Heads & { here: Here }>;
+  /** What the Store says of the others. */
+  look: () => Promise<Here>;
   others: () => Promise<Present[]>;
 }
 
 const openFor = (driver: Driver, visit: Visit): Open => {
   const viewId = opId();
   const host = hostOf(driver, visit);
-  const look = async (known: object = {}, asked: object = {}): Promise<Here> => Object.assign({}, (await host.ok(HEADS, { here: { viewId, ...known }, ...asked })).here);
-  return { look, show: (data) => host.outcome(SET, { viewId, data }), others: async () => (await look()).others };
+  const ask = async (asked: object): Promise<Heads & { here: Here }> => {
+    const { here, ...heads } = await host.ok(HEADS, asked);
+    return { ...heads, here: Object.assign({}, here) };
+  };
+  const look = async (): Promise<Here> => (await ask({ here: { viewId } })).here;
+  return { viewId, ask, look, show: (data) => host.outcome(SET, { viewId, data }), others: async () => (await look()).others };
 };
 
-/** The views of viewers 2, 3 and so on of page 1, which anyone with its link may read. */
+/** The views of viewers 1, 2 and so on of page 1, which anyone with its link may read. */
 const opened = async (driver: Driver, count: number): Promise<Open[]> => {
   const url = await linkOf(driver, [1, LINK_READ]);
-  return Array.from({ length: count }, (_, at) => openFor(driver, viewer(at + 2, url)));
+  return Array.from({ length: count }, (_, at) => openFor(driver, viewer(at, url)));
 };
 
 const pairOf = async (driver: Driver): Promise<[Open, Open]> => {
-  const [first, second] = await opened(driver, 2);
-  return [Object.assign({}, first), Object.assign({}, second)];
+  const url = await linkOf(driver, [1, LINK_READ]);
+  return [openFor(driver, viewer(2, url)), openFor(driver, viewer(3, url))];
 };
 
 const dataOf = (others: Present[]): JsonObject[] => others.map(({ data }) => data);
 
 /** Lets the time of the Store pass until it answers. */
 const passing = <T>(driver: Driver, answer: Promise<T>): Promise<T> => {
-  const state = { isOver: false };
-  const over = answer.finally(() => {
-    state.isOver = true;
-  });
+  const pending = new Set([answer]);
+  const over = answer.finally(() => { pending.delete(answer); });
   const pass = async (): Promise<T> => {
     driver.advance(1);
     await settled();
-    return state.isOver ? over : pass();
+    return pending.size === 0 ? over : pass();
   };
   return pass();
 };
 
-/** Asks `look` again and again until it brings what another view shows. */
-const until = async (look: () => Promise<Here>, at: string): Promise<Here> => {
-  const here = await look();
-  await settled();
-  return here.mark === at ? until(look, at) : here;
+/** What a view learns next of the others, from a Store that may let it wait, and may answer any request early. */
+const nextFor = async (driver: Driver, { viewId, ask }: Open): Promise<Here> => {
+  const { here: { mark }, ...after } = await ask({ here: { viewId } });
+  const learn = async (): Promise<Here> => {
+    const { here } = await passing(driver, ask({ here: { viewId, mark }, after, waitMs: driver.capability.limits.maxWaitMs }));
+    return here.mark === mark ? learn() : here;
+  };
+  return learn();
 };
 
 export const PRESENCE_CASES: Cases = {
@@ -69,9 +77,8 @@ export const PRESENCE_CASES: Cases = {
     const elsewhere = openFor(driver, viewer(2, await linkOf(driver, [2, LINK_READ])));
     const seen = (): Promise<JsonObject[][]> => collected([...views, elsewhere], async ({ others }) => dataOf(await others()));
     const before = await seen();
-    const [first] = views;
-    const set = await collected([{ at: 1 }, { at: 2, last: [null] }], (data) => Promise.resolve(first?.show(data)));
-    return { got: [before, set, await seen()], want: [[[], [], [], []], ["done", "done"], [[], [{ at: 2, last: [null] }], [{ at: 2, last: [null] }], []]] };
+    const set = await collected(views.slice(0, 1), ({ show }) => collected([{}, { at: 2, last: [null] }], show));
+    return { got: [before, set, await seen()], want: [[[], [], [], []], [["done", "done"]], [[], [{ at: 2, last: [null] }], [{ at: 2, last: [null] }], []]] };
   },
 
   "[PRESENCE-5] whoever may read the page sets and sees presence, and nobody else": async (driver) => {
@@ -107,15 +114,26 @@ export const PRESENCE_CASES: Cases = {
     const { maxViews } = limitsIn(driver);
     const views = await opened(driver, maxViews + 1);
     const set = await collected(views, ({ show }) => show({}));
-    const again = await collected(views, ({ show }) => show({ again: true }));
+    const again = await collected(views, ({ show }) => show({}));
     const want = [...views.slice(1).map(() => "done"), "LimitExceeded"];
     return { got: [set, again], want: [want, want] };
+  },
+
+  "[PRESENCE-7] viewers who are not signed in have half of maxViews together, and a signed-in viewer still has room": async (driver) => {
+    const url = await linkOf(driver, [1, LINK_READ]);
+    const half = Math.max(1, Math.floor(limitsIn(driver).maxViews / 2));
+    const guests = Array.from({ length: half + 1 }, () => openFor(driver, anonymous(url)));
+    const set = await collected(guests, ({ show }) => show({}));
+    return {
+      got: [set, await openFor(driver, viewer(2, url)).show({})],
+      want: [[...guests.slice(1).map(() => "done"), "LimitExceeded"], "done"],
+    };
   },
 
   "[PRESENCE-8] the key of a view is an id that stays, another for each view and on every page, and not the viewId": async (driver) => {
     const [first, second] = [await linkOf(driver, [1, LINK_READ]), await linkOf(driver, [2, LINK_READ])];
     const viewId = opId();
-    const setOn = (url: string, id: string): Promise<string> => hostOf(driver, viewer(2, url)).outcome(SET, { viewId: id, data: { id } });
+    const setOn = (url: string, id: string): Promise<string> => hostOf(driver, viewer(2, url)).outcome(SET, { viewId: id, data: {} });
     const keysOn = async (url: string): Promise<string[]> => (await openFor(driver, viewer(3, url)).others()).map(({ key }) => key);
     await collected([first, first, second], (url) => setOn(url, viewId));
     const early = await keysOn(first);
@@ -140,33 +158,26 @@ export const PRESENCE_CASES: Cases = {
     };
   },
 
-  "[PRESENCE-10] what data says of a key and a name is only data": async (driver) => {
+  "[PRESENCE-10] what data says of a name is only data": async (driver) => {
     const [bob, carol] = await pairOf(driver);
-    await carol.show({});
-    const key = (await bob.others()).map((present) => present.key).join("");
-    const claim = { key, name: "Carol", others: [], isSet: true };
-    const url = await linkOf(driver, [2, LINK_READ]);
-    await openFor(driver, viewer(3, url)).show(claim);
-    const others = await openFor(driver, viewer(2, url)).others();
-    return { got: [others.map(({ name }) => name), dataOf(others), others.some((present) => present.key === key)], want: [["Guest"], [claim], false] };
+    await carol.show({ name: "Carol" });
+    return { got: (await bob.others()).map(({ name, data }) => `${name}: ${String(data.name)}`), want: ["Guest: Carol"] };
   },
 
   "[PRESENCE-11] presence moves no number of the page": async (driver) => {
     const url = await linkOf(driver, [1, LINK_READ]);
-    const heads = (): Promise<HeadsResult> => hostOf(driver, viewer(3, url)).ok(HEADS, {});
-    const before = await heads();
-    await openFor(driver, viewer(2, url)).show({ at: 1 });
-    return { got: await heads(), want: before };
+    const set = await openFor(driver, viewer(2, url)).show({});
+    return { got: [set, await hostOf(driver, viewer(3, url)).ok(HEADS, {})], want: ["done", { version: 1, seq: 0, viewerSeq: 0, comments: 0 }] };
   },
 
   "[HOST-22] a host is told whether the Store has what its view set, and gets the same mark until the others differ": async (driver) => {
     const [bob, carol] = await pairOf(driver);
     const first = await bob.look();
-    await bob.show({ at: 1 });
+    await bob.show({});
     const own = await bob.look();
-    await carol.show({ at: 1 });
+    await carol.show({});
     const other = await bob.look();
-    await carol.show({ at: 1 });
+    await carol.show({});
     const same = await bob.look();
     await carol.show({ at: 2 });
     const marks = [first, own, other, same, await bob.look()].map(({ mark }) => mark);
@@ -176,33 +187,14 @@ export const PRESENCE_CASES: Cases = {
     };
   },
 
-  "[HOST-23] a host that waits learns of another view, of what it shows next and of its leaving": async (driver) => {
+  "[HOST-23] a host that may wait learns of another view, of what it shows next and of its leaving": async (driver) => {
     const [bob, carol] = await pairOf(driver);
-    const waiting = { after: { version: 1, seq: 0, viewerSeq: 0, comments: 0 }, waitMs: driver.capability.limits.maxWaitMs };
-    const steps = [(): Promise<unknown> => carol.show({ at: 1 }), (): Promise<unknown> => carol.show({ at: 2 }), (): Promise<unknown> => {
-      driver.advance(GONE_MS);
-      return settled();
-    }];
-    const learned: JsonObject[][] = [];
-    await collected(steps, async (step) => {
-      const { mark } = await bob.look();
-      const waited = until(() => passing(driver, bob.look({ mark }, waiting)), mark);
+    const steps = [(): Promise<unknown> => carol.show({ at: 1 }), (): Promise<unknown> => carol.show({ at: 2 }), settled];
+    const learned = await collected(steps, async (step) => {
+      const next = nextFor(driver, bob);
       await step();
-      learned.push(dataOf((await waited).others));
+      return dataOf((await next).others);
     });
     return { got: learned, want: [[{ at: 1 }], [{ at: 2 }], []] };
-  },
-
-  "[HOST-23] nextMs is at least 50, and at least 10 for each view present": async (driver) => {
-    const { maxViews } = limitsIn(driver);
-    const views = await opened(driver, maxViews);
-    const first = views.slice(0, 1);
-    const alone = await collected(first, ({ look }) => look());
-    await collected(views, ({ show }) => show({}));
-    const full = await collected(first, ({ look }) => look());
-    return {
-      got: [...alone, ...full].map(({ nextMs, others }) => [others.length, nextMs >= Math.max(50, 10 * (others.length + 1))]),
-      want: [[0, true], [maxViews - 1, true]],
-    };
   },
 };

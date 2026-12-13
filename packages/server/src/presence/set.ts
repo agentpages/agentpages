@@ -2,7 +2,11 @@ import { type Empty, HOST_OPERATION_SCHEMAS, type PresenceLimits, presenceProble
 import type { Visitor } from "../access/principal.js";
 import { metaKey } from "../pages/keys.js";
 import { linked, readPage, unlocked } from "../pages/target.js";
-import { type Context, type Handler, ok, type Outcome, quietly, refuse, slowQuery, type TargetLookup } from "../pipeline/index.js";
+import { type Context, type Handler, ok, type Outcome, quietly, refuse, type Refusal, slowQuery, type TargetLookup } from "../pipeline/index.js";
+import { LINGER_MS } from "./linger.js";
+import { makeRoom } from "./room.js";
+
+const FULL: Refusal = { error: "LimitExceeded", message: "As many views of the page are present as can be, of all or of this viewer. Close one." };
 
 type Setting = Context<SetParams, string, Visitor>;
 
@@ -17,15 +21,14 @@ const seenAt = (pageId: string, url: string): TargetLookup<SetParams, string, Vi
     return principal.kind === "render" ? refuse({ error: "Forbidden", message: "A render has no presence." }) : ok(pageId);
   });
 
-const show = async ({ deps: { actors, presences }, principal, params: { viewId, data }, target: pageId }: Setting, { maxViews }: PresenceLimits): Promise<Outcome<Empty>> => {
+const show = async ({ deps: { actors, presences }, principal, params: { viewId, data }, target: pageId }: Setting, limits: PresenceLimits): Promise<Outcome<Empty>> => {
   const seat = { pageId, key: await actors.keyOf({ pageId, viewId }) };
   const viewer = await actors.viewerOf({ principal, pageId });
-  const { others, isSet } = presences.read(seat);
-  if (!isSet && others.length >= maxViews) return refuse({ error: "LimitExceeded", message: `${others.length} views of the page are present, and maxViews is ${maxViews}.` });
   const leave = presences.stay(seat);
-  presences.set(seat, { name: viewer?.name ?? GUEST, data });
-  leave();
-  return quietly({});
+  const hasRoom = makeRoom(presences, limits)({ seat, person: viewer?.id });
+  if (hasRoom) presences.set(seat, { name: viewer?.name ?? GUEST, data, ...(viewer && { person: viewer.id }) });
+  leave(LINGER_MS);
+  return hasRoom ? quietly({}) : refuse(FULL);
 };
 
 /** The host operations of a Store that advertises `presence` with these limits. */

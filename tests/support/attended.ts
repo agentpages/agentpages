@@ -4,9 +4,6 @@ import { PRESENCE } from "./presence.ts";
 
 export const PRESENT: Capability = { ...CAPABILITY, presence: PRESENCE };
 
-/** The first id a host chooses is that of its view. */
-export const VIEW_ID = "host-1";
-
 /** Another view. */
 export const CAROL: Present = { key: "carol", name: "Carol", data: { at: 1 } };
 

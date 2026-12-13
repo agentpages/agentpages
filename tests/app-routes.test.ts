@@ -60,6 +60,9 @@ const REFUSALS: [string, Partial<Post>, number][] = [
   ["of an array", { body: [] }, 400],
 ];
 
+/** What the log calls each route. */
+const ROUTES = new Map([["/signin", "other"], ["/open", "open"], ["/host", "host"], ["/view", "view"], ["/mcp", "mcp"]]);
+
 const CASES = POSTS.flatMap(([path, body]) => REFUSALS.map(([what, changed, status]) => ({ path, what, status, request: { path, body, ...changed } })));
 
 test.each(CASES)("[SEC-7] a POST to $path $what answers $status and reaches no Store", async ({ request, status }) => {
@@ -71,7 +74,7 @@ test.each(CASES)("[SEC-7] a POST to $path $what answers $status and reaches no S
   expect(response.status).toBe(status);
   expect(response.headers.get("set-cookie")).toBeNull();
   await expect(response.text()).resolves.toBe("");
-  expect(server.logs.slice(before)).toMatchObject([{ source: "http", status }]);
+  expect(server.logs.slice(before)).toMatchObject([{ source: "http", route: ROUTES.get(request.path), status }]);
 });
 
 test("[CMD-9] a POST of JSON with a charset is one of JSON", async () => {
@@ -180,12 +183,13 @@ test("[REL-24] [REL-28] each HTTP request is one log record with no secret: of i
   await get(server.app, [src]);
   await get(server.app, [url]);
   await post(server.app, { path: "/host", body: { operation: "pages_heads", input: { url }, requestId: "request" } });
+  await post(server.app, { path: "/view", body: { method: "agentpages/identity/get", params: {}, url, requestId: "request" } });
   const text = JSON.stringify(server.logs);
   const secrets = [ALICE.token, KEY, authorization.split(" ")[1], url.split("/").at(-1), src.split("/").at(-1)];
 
   expect(new Set(server.logs.slice(0, before).filter(isHttp).map(({ route }) => route))).toStrictEqual(new Set(["mcp"]));
   expect(server.logs.slice(before).filter(isHttp).map(({ route }) => route)).toStrictEqual(["other", "frame", "page"]);
-  expect(server.logs.at(-1)).toMatchObject({ requestId: "request", method: "pages_heads", outcome: "ok" });
+  expect(server.logs.at(-1)).toMatchObject({ method: "agentpages/identity/get" });
   expect(secrets.filter((secret) => text.includes(String(secret)))).toStrictEqual([]);
 });
 
