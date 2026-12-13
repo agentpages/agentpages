@@ -1,6 +1,7 @@
 import { writeSlide, writeTheme } from "@agentpages/deck";
 import { expect, type Page, test, type TestInfo } from "@playwright/test";
-import { accepted, decks, NO_THEME, refused } from "../tests/support/deck-html.ts";
+import { accepted, NO_THEME, refused } from "../tests/support/deck-html.ts";
+import { decks } from "../tests/support/trial-decks.ts";
 import { BASE, differenceOf, drawn, photo } from "./support/deck-pictures.ts";
 
 test.use({ viewport: { width: 1920, height: 1080 } });
