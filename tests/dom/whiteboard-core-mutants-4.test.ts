@@ -185,18 +185,19 @@ test("[WHITEBOARD-1] marquee announces only on drop and typing keeps selection a
   const emptyGrp = await editFromCorner([]);
   clipOn(document.body, { type: "paste", clipboard: new Map([["application/x-agentpages-board", '[{"id":"g","kind":"group"}]']]) });
   pressOn("a", { metaKey: true });
+  pressOn("ArrowRight");
 
   expect([duringMarquee, afterMarquee, afterType, outlinesIn(emptyGrp)]).toStrictEqual(["", "Note: A, selected", "Note: A, selected", []]);
 });
 
-test("[WHITEBOARD-1] remote edits during drag show immediately, pinch cancels, and remote delete clears selection", async () => {
+test("[WHITEBOARD-1] remote edits during drag keep draft, pinch cancels outlines, and remote delete clears selection", async () => {
   const board = await editFromCorner([note("a", 0), note("b", 200)]);
   lieUnder(board, "a");
   hold(board, [[10, 10], [30, 30]]);
   await board.edit(inserting(note("c", 400)));
-  const duringHoldEdit = paintedIn(board);
+  const duringHoldEdit = [paintedIn(board), nodeOf(board, "a").style.transform !== ""];
   touch(board, "down", { at: [200, 200], pointerId: 2 });
-  const afterCancel = nodeOf(board, "a").style.margin;
+  const afterCancel = [nodeOf(board, "a").style.margin, outlinesIn(board)];
   touch(board, "up", { at: [10, 10], pointerId: 1 });
   touch(board, "up", { at: [200, 200], pointerId: 2 });
   hold(board, [[10, 10], [30, 30]]);
@@ -209,5 +210,10 @@ test("[WHITEBOARD-1] remote edits during drag show immediately, pinch cancels, a
   const beforeDel = savesOf(board);
   pressOn("Delete");
 
-  expect([duringHoldEdit, afterCancel, lostMsg, savesOf(board) - beforeDel]).toStrictEqual(["a b c", "0px", "Someone deleted what you had hold of", 0]);
+  expect([duringHoldEdit, afterCancel, lostMsg, savesOf(board) - beforeDel]).toStrictEqual([
+    ["a b c", true],
+    ["0px", ["translate(0px) rotate(0deg)"]],
+    "Someone deleted what you had hold of",
+    0,
+  ]);
 });

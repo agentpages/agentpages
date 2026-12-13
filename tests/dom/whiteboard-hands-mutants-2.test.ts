@@ -81,8 +81,9 @@ test("[BOARD-20] arrow keys nudge only when selected, save on arrow release or a
   const idle = [placeOf(board), nodeOf(board, "a").style.margin, pressOn("q"), savesOf(board)];
   lieUnder(board, "a");
   click(board, [50, 50]);
+  const beforeNudgePlace = placeOf(board);
   const nudged = pressOn("ArrowRight");
-  const whileHeld = [nodeOf(board, "a").style.transform, savesOf(board)];
+  const whileHeld = [placeOf(board), nodeOf(board, "a").style.transform, savesOf(board)];
   releaseOn("a");
   await board.pass();
   const afterOtherRelease = savesOf(board);
@@ -103,7 +104,7 @@ test("[BOARD-20] arrow keys nudge only when selected, save on arrow release or a
 
   expect(idle[0]).not.toStrictEqual(beforeIdleArrow);
   expect(idle.slice(1)).toStrictEqual(["0px", false, 0]);
-  expect([nudged, whileHeld, afterOtherRelease]).toStrictEqual([true, ["translate(1px)", 0], 0]);
+  expect([nudged, whileHeld, afterOtherRelease]).toStrictEqual([true, [beforeNudgePlace, "translate(1px)", 0], 0]);
   expect(afterArrowRelease).toStrictEqual(["0px 0px 0px 1px", 1]);
   expect(afterFlushed).toStrictEqual(["1px 0px 0px 1px", 2, true]);
   expect([deleted, redoneShiftZ, toldIn(board)]).toStrictEqual([true, [], []]);
@@ -149,7 +150,8 @@ test("[WHITEBOARD-8] [BOARD-20] Escape steps out of nested groups and resets the
 });
 
 test("[WHITEBOARD-7] [BOARD-35] keyboard edits keep the board still, wheel updates outlines, and a forbidden refusal stops typing, dragging, and selection", async () => {
-  const board = await editBoard([NOTE]);
+  const board = await editBoard([one("a", "sticky", { at: [0, 0], size: [950, 100], text: "Plan" })]);
+  await board.pass(200);
   const initialPlace = placeOf(board);
   pressOn("a", { metaKey: true });
   pressOn("d", { metaKey: true });
@@ -180,6 +182,7 @@ test("[BOARD-35] a forbidden refusal cancels an in-progress drag and stops furth
   const held = nodeOf(board, "a").style.transform;
   await board.pass();
   canvasOf(board).dispatchEvent(new PointerEvent("pointermove", { clientX: 200, clientY: 200, pointerId: 1, bubbles: true }));
+  await board.pass();
 
   expect([held, nodeOf(board, "a").style.transform]).toStrictEqual(["translate(50px, 50px)", ""]);
 });

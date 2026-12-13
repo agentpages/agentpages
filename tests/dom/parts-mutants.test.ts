@@ -114,10 +114,28 @@ test("[DOC-56] Status reports loading, saving, faults, and final refusals accura
   timers.advance(1000);
   expect(status.element.textContent).toBe("Saving…");
 
+  status.unsent(0, true);
+  timers.advance(2000);
+  expect(status.element.textContent).toBe("");
+});
+
+test("[DOC-56] Status reports offline states, faults, and final refusals accurately", () => {
+  const status = new Status(manualTimers());
+  const closed = vi.fn<() => void>();
+  const page = status.following<string>({ show: () => {}, closed });
+
+  status.unsent(0, false);
+  expect(status.element.textContent).toBe("Offline");
+  status.unsent(1, false);
+  expect(status.element.textContent).toBe("Offline, will save when reconnected");
+  status.unsent(0, true);
+
   status.tell("Nope");
   expect(status.element.textContent).toBe("Nope");
   status.unsent(0, true);
   expect(status.element.textContent).toBe("Nope");
+  status.unsent(1, true);
+  expect(status.element.textContent).toBe("");
 
   page.refused({ kind: "not-sent" });
   expect([closed.mock.calls.length, status.element.textContent]).toStrictEqual([0, "Your last change could not be saved."]);

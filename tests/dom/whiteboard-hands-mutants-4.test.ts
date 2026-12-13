@@ -98,10 +98,10 @@ test("[WHITEBOARD-4] line drawing respects zoom binding distance, hovers targets
     one("c", "sticky", { at: [0, 300], size: [100, 100] }),
     LINE,
   ]);
-  wheel(board, { deltaY: -300, ctrlKey: true, clientX: 0, clientY: 0 });
+  wheel(board, { deltaY: -100, ctrlKey: true, clientX: 0, clientY: 0 });
   pressOn("l");
-  drag(board, [[220, 100], [240, 100], [320, 100]]);
-  wheel(board, { deltaY: 300, ctrlKey: true, clientX: 0, clientY: 0 });
+  drag(board, [[140, 64], [180, 64], [250, 64]]);
+  wheel(board, { deltaY: 100, ctrlKey: true, clientX: 0, clientY: 0 });
   const zoomedFreeFrom = lineEnd(board, "from").style.transform;
 
   pressOn("l");
@@ -126,7 +126,7 @@ test("[WHITEBOARD-4] line drawing respects zoom binding distance, hovers targets
   await board.edit({ op: "delete", root: "elements", ids: ["l"], force: true });
   letGo(board, [80, 300]);
 
-  expect(zoomedFreeFrom).not.toBe("translate(104px, 50px)");
+  expect(zoomedFreeFrom).toBe("translate(110px, 50px)");
   expect([targetHovered, snappedTo]).toStrictEqual([["translate(300px) rotate(0deg)", "100px", "100px"], "translate(201px, 127px)"]);
   expect(loopPrevented).toBe("translate(104px, 50px)");
   expect(reboundFrom).not.toBe("translate(104px, 50px)");
@@ -142,7 +142,9 @@ test("[BOARD-20] [WHITEBOARD-4] dragging moves free and half-bound lines, exclud
     one("free", "line", { from: { x: 0, y: 50 }, to: { x: 300, y: 50 } }),
   ]);
   lieUnder(board, "a");
-  drag(board, [[50, 50], [80, 50], [50, 50]]);
+  hold(board, [[50, 50], [80, 50], [50, 50]]);
+  const liftedOnNoop = Object.hasOwn(nodeOf(board, "a").dataset, "lifted");
+  letGo(board, [50, 50]);
   await board.pass();
   const noopSaves = savesOf(board);
   lieUnder(board, "free");
@@ -169,8 +171,19 @@ test("[BOARD-20] [WHITEBOARD-4] dragging moves free and half-bound lines, exclud
   const didNotSnapLine = nodeOf(board, "a").style.margin;
   drag(board, [[250, 138], [250, 155], [250, 141]]);
 
-  expect([noopSaves, freeMoved, halfToMoved, halfFromMoved]).toStrictEqual([0, "translate(300px, 90px)", "translate(300px, 90px)", "translate(0px, 190px)"]);
+  expect([liftedOnNoop, noopSaves, freeMoved, halfToMoved, halfFromMoved]).toStrictEqual([false, 0, "translate(300px, 90px)", "translate(300px, 90px)", "translate(0px, 190px)"]);
   expect([guideShown, snappedX, didNotSnapLine, nodeOf(board, "a").style.margin]).toStrictEqual([true, "0px 0px 0px 200px", "88px 0px 0px 200px", "91px 0px 0px 200px"]);
+});
+
+test("[BOARD-21] undoing a move leaves another person's resize intact", async () => {
+  const board = await editFromCorner([one("a", "sticky", { at: [0, 0], size: [200, 100], text: "A" })]);
+  lieUnder(board, "a");
+  drag(board, [[50, 50], [80, 80], [150, 150]]);
+  await board.pass();
+  await board.edit({ op: "set", root: "elements", id: "a", set: { size: [300, 150] } });
+  pressOn("z", { metaKey: true });
+
+  expect([nodeOf(board, "a").style.margin, nodeOf(board, "a").style.width]).toStrictEqual(["0px", "300px"]);
 });
 
 test("[WHITEBOARD-9] Alt-drag rebinds copied lines to copied elements and snaps copies to guides", async () => {

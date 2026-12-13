@@ -23,7 +23,7 @@ export class Status {
   #isLoaded = false;
   #isLate = false;
   #isCurrent = true;
-  #saving: "saved" | "saving" | "slow" = "saved";
+  #saving: "saved" | "slow" | undefined = "saved";
   #isAnswered = true;
   #fault = "";
   #stopWaiting: Cancel = nothing;
@@ -41,9 +41,9 @@ export class Status {
   unsent(count: number, isAnswered: boolean): void {
     this.#stopWaiting();
     this.#isAnswered = isAnswered;
-    this.#saving = count === 0 ? "saved" : "saving";
-    if (this.#saving !== "saved") this.#fault = "";
-    this.#stopWaiting = this.#saving === "saved" ? nothing : this.#timers.after(PATIENCE_MS, () => {
+    this.#saving = count === 0 ? "saved" : undefined;
+    if (count !== 0) this.#fault = "";
+    this.#stopWaiting = count === 0 ? nothing : this.#timers.after(PATIENCE_MS, () => {
       this.#saving = "slow";
       this.#say();
     });

@@ -141,7 +141,7 @@ test("[BOARD-37] carried files handle missing files and malformed carried payloa
   const n1 = await pasteBadPic(badBoard, "{}");
   const n2 = await pasteBadPic(badBoard, '{"from":123,"files":"bad"}');
   const n3 = await pasteBadPic(badBoard, '{"from":"x","files":[{"id":"f1","name":"a.png","mimeType":"image/png","blob":"!!!"}]}');
-  const n4 = await pasteBadPic(badBoard, '{"from":"x","files":[{"id":"f1","name":"a.png","mimeType":"image/png","blob":123}]}');
+  const n4 = await pasteBadPic(badBoard, '{"from":"x","files":[{"id":"f1","name":"a.png","mimeType":"image/png","blob":1234}]}');
 
   expect([missingClip.get("application/x-agentpages-board-files")?.includes('"files":[]'), n1, n2, n3, n4]).toStrictEqual([
     true,

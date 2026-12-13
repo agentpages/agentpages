@@ -75,11 +75,10 @@ export class Session {
 
   /** Takes the board as it was written, and goes on with what the person does. */
   take(change: BoardChange): void {
-    const isAsDrawn = this.#shown === this.#board;
     this.#board = change.board;
     this.#selected = this.#selected.filter((id) => change.board.elements.has(id));
     if (this.#doing !== undefined) this.#resume(this.#doing);
-    if (isAsDrawn && this.#doing === undefined) {
+    if (this.#shown === undefined) {
       this.#shown = change.board;
       this.#ports.draw(change);
     } else this.#show();

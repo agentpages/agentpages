@@ -11,8 +11,7 @@ interface Opening {
 
 /** Connects a view to its host and shows the page in an element, or says there that it cannot. */
 export const openView = async (element: Element, { ports, closed, show }: Opening): Promise<void> => {
-  const [connected] = await Promise.allSettled([connect(ports)]);
-  const client = connected.status === "fulfilled" ? connected.value : undefined;
+  const client = await connect(ports).catch(() => {});
   if (client?.state === undefined) element.append(make("p", { attributes: { role: "alert" }, children: [closed] }));
   else show(client.state, client);
 };

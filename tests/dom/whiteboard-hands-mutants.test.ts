@@ -171,7 +171,7 @@ test("[BOARD-34] [BOARD-20] typing closes on remote delete, resets its idle time
   const field = textareaIn(board);
   field.value = "Stale";
   field.dispatchEvent(new Event("input", { bubbles: true }));
-  await board.pass();
+  await board.pass(1000);
   const afterStale = [savesOf(board), toldIn(board)[0]];
 
   pressOn("Enter");
@@ -179,4 +179,16 @@ test("[BOARD-34] [BOARD-20] typing closes on remote delete, resets its idle time
 
   expect([measureInit, measured]).toStrictEqual([["text measure", "true"], ["blue", 1, "Measure me"]]);
   expect([beforeIdle, afterStale, typingBox(board).hidden]).toStrictEqual([1, [2, "Note: Two"], true]);
+});
+
+test("[BOARD-21] [BOARD-20] undoing a same-height text edit leaves another person's width change intact", async () => {
+  const board = await editFromCorner([one("t", "text", { at: [0, 0], size: [120, 26], text: "Hi" })]);
+  openTyping(board, { id: "t", at: [40, 10] });
+  type(board, "Ho");
+  pressInField(board, "Escape");
+  await board.pass();
+  await board.edit({ op: "set", root: "elements", id: "t", set: { size: [300, 26] } });
+  pressOn("z", { metaKey: true });
+
+  expect([toldIn(board), nodeOf(board, "t").style.width]).toStrictEqual([["Text: Hi"], "300px"]);
 });

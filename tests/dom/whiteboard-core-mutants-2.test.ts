@@ -1,6 +1,10 @@
+import { UI_INITIALIZE } from "@agentpages/protocol";
+import { mountWhiteboardView } from "@agentpages/whiteboard";
 import { expect, test, vi } from "vitest";
 import { editBoard, editFromCorner, hold, letGo, lieUnder } from "../support/board-hands.ts";
+import { bench, CAPABILITY, initialized } from "../support/client.ts";
 import { inserting } from "../support/drawn-boards.ts";
+import { layOut } from "../support/layout.ts";
 import { inside } from "../support/opened-view.ts";
 import { buttonIn, canvasOf, nodeOf, one, placeOf, pressOn, SMALL, toldIn, touch, type ViewedBoard, viewBoard, wheel } from "../support/whiteboard-view.ts";
 import { clipOn } from "../support/worked-in.ts";
@@ -167,4 +171,17 @@ test("[WHITEBOARD-1] empty note starts hidden while loading", async () => {
   await loading.pass();
 
   expect([whileLoading, inside(loading.element, ".note").hidden]).toStrictEqual([true, false]);
+});
+
+test("[WHITEBOARD-2] before first resize, actual size button is empty and zoom stays finite", async () => {
+  layOut();
+  const { host, ports } = bench();
+  const element = document.createElement("div");
+  const mounting = mountWhiteboardView(element, ports);
+  await host.answer(UI_INITIALIZE, initialized(CAPABILITY));
+  await mounting;
+  const beforeResize = inside(element, ".controls .actual").textContent;
+  pressOn("+");
+
+  expect([beforeResize, inside(element, ".world").style.transform.includes("NaN")]).toStrictEqual(["", false]);
 });

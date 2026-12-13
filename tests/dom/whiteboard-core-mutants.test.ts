@@ -15,14 +15,15 @@ test("[WHITEBOARD-1] whiteboard type describes the board", () => {
   expect(whiteboardType("<!doctype html>").description).toBe("A board without edges, for notes, diagrams and drawings that people and agents put there together.");
 });
 
-test("[BOARD-22] words that fit horizontally on the edge stay full size, and words shrunk above 10px are not marked tight", async () => {
+test("[BOARD-22] words that fit horizontally or vertically on the edge stay full size, and words shrunk above 10px are not marked tight", async () => {
   const board = await viewBoard([
     one("edge", "sticky", { at: [0, 0], size: [104, 100], text: "ABCDEFGHIJ" }),
     one("mid", "sticky", { at: [200, 0], size: [100, 100], text: "LongerWord" }),
+    one("tall", "sticky", { at: [400, 0], size: [100, 50], text: "Hi" }),
   ]);
-  const [edgeWords, midWords] = [inside(nodeOf(board, "edge"), ".words"), inside(nodeOf(board, "mid"), ".words")];
+  const [edgeWords, midWords, tallWords] = [inside(nodeOf(board, "edge"), ".words"), inside(nodeOf(board, "mid"), ".words"), inside(nodeOf(board, "tall"), ".words")];
 
-  expect([edgeWords.style.fontSize, midWords.style.fontSize, midWords.classList.contains("tight")]).toStrictEqual(["16px", "15px", false]);
+  expect([edgeWords.style.fontSize, midWords.style.fontSize, midWords.classList.contains("tight"), tallWords.style.fontSize]).toStrictEqual(["16px", "15px", false, "20px"]);
 });
 
 test("[WHITEBOARD-2] reordering leaves untouched elements in the DOM without removing them", async () => {
@@ -121,13 +122,15 @@ test("[BOARD-17] editing a picture alt keeps its existing img src without rewrit
   expect([img.getAttribute("alt"), mutations.length]).toStrictEqual(["After", 0]);
 });
 
-test("[WHITEBOARD-1] deleting and undoing an element creates a fresh reading item", async () => {
+test("[WHITEBOARD-1] editing reuses a reading item, while deleting and undoing creates a fresh one", async () => {
   const board = await editFromCorner([note("a", [0, 0])]);
   const oldLi = inside(board.element, ".said").children[0];
+  await board.edit(setting("a", { text: "A2" }));
+  const reused = inside(board.element, ".said").children[0] === oldLi;
   lieUnder(board, "a");
   click(board, [10, 10]);
   pressOn("Delete");
   pressOn("z", { metaKey: true });
 
-  expect(inside(board.element, ".said").children[0]).not.toBe(oldLi);
+  expect([reused, inside(board.element, ".said").children[0] !== oldLi]).toStrictEqual([true, true]);
 });
