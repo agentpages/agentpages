@@ -1,8 +1,9 @@
-import { type Answer, MAX_LIMIT, TypeInfoSchema, validate } from "@agentpages/protocol";
+import { type Answer, DocOpsSchema, MAX_LIMIT, TypeInfoSchema, validate } from "@agentpages/protocol";
 import { expect, test } from "vitest";
 import { comment, REPLY, THREAD, withThread } from "./support/comments.ts";
 import { docEdit, documentWorld, DOC_TYPE, NEW_DOCUMENT, writing } from "./support/documents.ts";
-import { call, failureOf, inTurn, op, PAGE, sharedPage, world } from "./support/store.ts";
+import { PICTURE, rendererOf } from "./support/renderer.ts";
+import { call, failureOf, HTML, inTurn, op, PAGE, publishing, sharedPage, world } from "./support/store.ts";
 
 /** A call of a tool that the Store refuses, and what it says of it. */
 type Told = [tool: string, input: Record<string, unknown>, message: string];
@@ -23,7 +24,9 @@ const FIELDS: Told[] = [
   ["comments_reply", { body: " \n" }, String.raw`body: must be your reply: text of 1 to 65536 characters, not the text " \n".`],
   ["types_get", { typeId: 7 }, "typeId: must be the typeId of a type, as types_list returns it: 1 to 128 letters, digits, _ or -, not 7."],
   ["pages_get", { pageId: 7 }, "pageId: must be a UUID in lowercase: the pageId of a page as pages_list returns it, not 7."],
+  ["files_get", { id: 7 }, "id: must be the id of a file, not its name, as files_list returns it: 1 to 128 letters, digits, _ or -, not 7."],
   ["files_put", { mimeType: 7 }, 'mimeType: must be a MIME type, such as "image/png", not 7.'],
+  ["files_put", { blob: "" }, 'blob: must be the bytes of the file as base64 in the standard alphabet, with padding: at least one byte, not the text "".'],
   ["types_guide", { topics: [] }, "topics: must be a list of at least one topic of the type, as types_list gives them, not an empty list."],
 ];
 
@@ -141,6 +144,63 @@ test("[TYPES-5] [TYPES-14] a type with a bad collection schema or a stale baseVe
     "There is no type report yet, so its baseVersion must be 0.",
     "The type report is at version 1, and you sent baseVersion: 0. Read it with types_get, make your change in what it has now, then send baseVersion: 1. For another type choose another typeId.",
   ]);
+});
+
+const DOC_FIELDS: Told[] = [
+  ["doc_read", { view: { kind: "search", text: "" } }, 'view.text: must be words of the document, as they are there, not the text "".'],
+  ["doc_read", { view: { kind: "block", id: 7 } }, 'view.id: must be the id of a block, such as "k3f9a", not 7.'],
+  ["doc_edit", { ops: [{ op: "delete", target: { find: "a", nth: 0 } }] }, "ops[0].target.nth: must be a whole number from 1, not 0."],
+  ["doc_edit", { ops: [{ op: "delete", target: { blocks: [] } }] }, 'ops[0].target.blocks: must be a list of at least one id of a block, such as ["k3f9a"], not an empty list.'],
+  ["doc_edit", { ops: [{ op: "insert", at: { root: true }, side: "end", content: { text: "" } }] }, 'ops[0].content.text: must be text with at least one letter, not the text "".'],
+];
+
+test.each(DOC_FIELDS)("[ERR-3] %s with %j says what that field must be", async (...[tool, input, message]) => {
+  const told = String(toldOf(await call(documentWorld(), [tool, input])));
+
+  expect(told.split("\n- ")).toContain(message);
+});
+
+test("[ERR-3] pages_render with a zero viewport side says what a side must be", async () => {
+  const target = world({ ports: { renderer: rendererOf(PICTURE).renderer } });
+  const told = String(toldOf(await call(target, ["pages_render", { pageId: PAGE, viewport: { width: 0, height: 1 } }])));
+
+  expect(told).toBe("viewport.width: must be a whole number from 1, not 0.");
+});
+
+test("[PKG-2] DocOpsSchema names the union shapes of targets and content", () => {
+  const invalid = [
+    [{ op: "delete", target: 7 }],
+    [{ op: "insert", at: { root: true }, side: "end", content: 7 }],
+    [{ op: "replace", target: { root: true }, content: 7 }],
+  ];
+
+  expect(invalid.map((ops) => validate(DocOpsSchema, ops))).toMatchObject([
+    { ok: false, issues: [{ message: "Expected { find, nth?, within? }, { blocks } or { root: true }" }] },
+    { ok: false, issues: [{ message: "Expected { markdown } or { text }" }] },
+    { ok: false, issues: [{ message: "Expected { markdown } or { text }" }] },
+  ]);
+});
+
+test("[PAGES-1] [PAGES-7] pages_publish tells why a missing type version, a kind change, or a stale baseVersion was refused", async () => {
+  const target = world();
+  await call(target, ["types_publish", { ...DOC_TYPE, typeId: "report", collections: {}, opId: op(10), baseVersion: 0 }]);
+  const missingTypeVersion = await call(target, ["pages_publish", { ...publishing({ page: 1, baseVersion: 0, op: 11 }), content: { kind: "type", typeId: "report", typeVersion: 2 } }]);
+  const staleMissing = await call(target, ["pages_publish", publishing({ page: 1, baseVersion: 1, op: 12 })]);
+  await call(target, ["pages_publish", { ...publishing({ page: 1, baseVersion: 0, op: 13 }), title: "Plan" }]);
+  const staleZero = await call(target, ["pages_publish", publishing({ page: 1, baseVersion: 0, op: 14 })]);
+  const staleVersion = await call(target, ["pages_publish", publishing({ page: 1, baseVersion: 2, op: 15 })]);
+  const htmlToType = await call(target, ["pages_publish", { ...publishing({ page: 1, baseVersion: 1, op: 16 }), content: { kind: "type", typeId: "report" } }]);
+  await call(target, ["pages_publish", { ...publishing({ page: 2, baseVersion: 0, op: 17 }), content: { kind: "type", typeId: "report" } }]);
+  const typeToHtml = await call(target, ["pages_publish", { ...publishing({ page: 2, baseVersion: 1, op: 18 }), content: { kind: "html", html: HTML } }]);
+
+  expect([missingTypeVersion, staleMissing, staleVersion, htmlToType, typeToHtml].map(toldOf)).toStrictEqual([
+    "The type report has no version 2. It has only version 1. Without a version you get the newest.",
+    `There is no page ${PAGE} yet, so its baseVersion must be 0. To change a page you have, send its pageId. You have no pages: pages_publish makes one.`,
+    "The page is at version 1, and your content was made from version 2. Read it with pages_get, make your change in what it has now, then send baseVersion: 1.",
+    'This page is HTML and stays so: send content { "kind": "html", "html": "…" }, or choose a new pageId for a page of a type.',
+    "This page is of the type report and stays so. doc_edit or state_commit change what it holds. To make a page of something else, choose a new pageId.",
+  ]);
+  expect(String(toldOf(staleZero))).toMatch(new RegExp(`^You have a page ${PAGE} already: "Plan", at version 1\\. For a new page choose a new pageId, such as [0-9a-f-]{36}\\. To change this one, read it with pages_get and make your change in what it has\\.$`, "u"));
 });
 
 test("[PKG-2] a map with a name or a value that does not fit is one issue, at the map", () => {
