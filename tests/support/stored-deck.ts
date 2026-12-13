@@ -15,7 +15,7 @@ export const CAPABILITY = {
 };
 
 const MODELS = new Map([
-  [DECK, createDeckDocument({ maxSlides: 100, maxStyles: 100 }).model],
+  [DECK, createDeckDocument({ maxSlides: 101, maxStyles: 100 }).model],
   [SLIDE, createSlideDocument({ maxElements: 1000 }).model],
 ]);
 

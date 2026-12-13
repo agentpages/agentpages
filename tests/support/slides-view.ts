@@ -1,4 +1,4 @@
-import { serve, type StoreLink } from "@agentpages/host";
+import { type Mounted, serve, type StoreLink } from "@agentpages/host";
 import { PROTOCOL_VERSION } from "@agentpages/protocol";
 import { mountSlidesView } from "@agentpages/slides";
 import { onTestFinished, vi } from "vitest";
@@ -9,7 +9,7 @@ import { uuid } from "./store.ts";
 import { CAPABILITY, type DeckToStore, storeDeck, type StoredDeck } from "./stored-deck.ts";
 
 /** A deck in a real Store, open in the view of someone who reads it. */
-export interface ViewedDeck extends StoredDeck {
+export interface ViewedDeck extends StoredDeck, Pick<Mounted, "inspect"> {
   element: HTMLElement;
   timers: ManualTimers;
   /** The methods that the Store fails at. A test changes them. */
@@ -84,9 +84,9 @@ export const openStored = async (stored: StoredDeck, { refuses, leaves = [], lac
   const on: Parameters<typeof serve>[0]["on"] = (event) => {
     if (event.kind === "link") kept.links.push(event.url);
   };
-  const { files, ...others } = CAPABILITY;
-  const capability = { version: PROTOCOL_VERSION, ...others, ...(lacks !== "files" && { files }) };
-  serve({ url: stored.url, version: 1, capability, access: "read", link: linkTo(stored, { ...kept, waiting, late }), on, intervalMs: 100 }, { ...ports, port: far, id: counter("host-") });
+  const { files, state, ...others } = CAPABILITY;
+  const capability = { version: PROTOCOL_VERSION, ...others, ...(lacks !== "files" && { files }), ...(lacks !== "state" && { state }) };
+  const mounted = serve({ url: stored.url, version: 1, capability, access: "read", link: linkTo(stored, { ...kept, waiting, late }), on, intervalMs: 100 }, { ...ports, port: far, id: counter("host-") });
   await mountSlidesView(kept.element, { ...ports, port: near, clock: { now: () => 0 }, opId: () => uuid(opIds()), report: (error) => { throw error; } });
   await settled(waiting);
   resized();
@@ -98,14 +98,14 @@ export const openStored = async (stored: StoredDeck, { refuses, leaves = [], lac
     await stored.edit(...ops);
     await pass();
   };
-  return { ...stored, ...kept, answer: late.answer, pass, edit };
+  return { ...stored, ...kept, inspect: (parts) => mounted.inspect(parts), answer: late.answer, pass, edit };
 };
 
 export interface Viewing extends DeckToStore {
   refuses?: string[] | undefined;
   leaves?: string[] | undefined;
   /** What the host does not have. */
-  lacks?: "files" | undefined;
+  lacks?: "files" | "state" | undefined;
 }
 
 /** Stores a deck and opens a view of it. */

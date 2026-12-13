@@ -22,7 +22,7 @@ const hostOf = (element: Element): HTMLElement | undefined => {
 };
 
 const canvasOf = (element: Element): { width: number; height: number } => {
-  const screen = element.closest<HTMLElement>(".screen");
+  const screen = element.closest<HTMLElement>(".screen, .inspected");
   return { width: Number(screen?.style.getPropertyValue("--slide-width")), height: Number(screen?.style.getPropertyValue("--slide-height")) };
 };
 
@@ -32,8 +32,8 @@ const areaOf = (element: Element | null, host: HTMLElement): Area => {
   if (element.localName === "section") return { ...NOTHING, ...canvasOf(host) };
   const around = areaOf(element.parentElement, host);
   if (!(element instanceof HTMLElement)) return { ...around, width: 0, height: 0 };
-  const { left, top, width, height } = element.style;
-  return { left: around.left + px(left), top: around.top + px(top), width: px(width), height: px(height) };
+  const { left, top, width, height, marginLeft } = element.style;
+  return { left: around.left + px(left) + px(marginLeft), top: around.top + px(top), width: px(width), height: px(height) };
 };
 
 const rectOf = (element: Element): DOMRect => {
@@ -44,7 +44,7 @@ const rectOf = (element: Element): DOMRect => {
 };
 
 const roomOf = (element: Element): { width: number; height: number } => {
-  if (element.matches(".box")) return room.stage;
+  if (element.matches(".box, .inspected")) return room.stage;
   if (element.matches(".thumb")) return room.thumb;
   if (element.matches(".slide")) return canvasOf(element);
   const host = hostOf(element);

@@ -37,6 +37,11 @@ export class SlideView {
     }, true);
   }
 
+  /** What the slide is drawn in. */
+  get section(): HTMLElement {
+    return this.#section;
+  }
+
   /** Draws a slide, unless it is drawn already. `fit` draws the rest of it. */
   draw(source: SlideSource): void {
     if (isSame(this.#last, source)) return;

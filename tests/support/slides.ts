@@ -7,7 +7,7 @@ import { seeded } from "./random.ts";
 
 const SLIDE_DOCUMENT = createSlideDocument({ maxElements: 1000 });
 
-const DECK_DOCUMENT = createDeckDocument({ maxSlides: 100, maxStyles: 200 });
+const DECK_DOCUMENT = createDeckDocument({ maxSlides: 101, maxStyles: 200 });
 
 type Contents = ReadonlyMap<string, ElementContent>;
 
