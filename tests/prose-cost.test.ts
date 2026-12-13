@@ -148,9 +148,17 @@ const manySayings = (document: Kept, count: number): Uint8Array =>
     for (let at = 0; at < count; at += 1) yjs.getMap("again").set(keyOf(Y.createID(client, clock + at)), `${String(count)}.${keyOf(was)}`);
   });
 
-test("[PROSE-26] thousands of entries that name the same letters are read at once", () => {
-  const document = writtenAs("x".repeat(6000));
-  const [time] = timesOf(document, [manySayings(document, 6000)]);
+/** How many times something is looked up by its key while an update merges that says so much of the same letters. */
+const lookupsIn = (count: number): number => {
+  const document = writtenAs("x".repeat(count));
+  const update = manySayings(document, count);
+  const look = vi.spyOn(Map.prototype, "get");
+  mergedInto(document, update);
+  const lookups = look.mock.calls.length;
+  look.mockRestore();
+  return lookups;
+};
 
-  expect(time).toBeLessThan(1000);
+test("[PROSE-26] twice as many entries that name the same letters take at most twice as many lookups", () => {
+  expect(lookupsIn(400)).toBeLessThanOrEqual(2 * lookupsIn(200));
 });
