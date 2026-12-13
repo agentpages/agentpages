@@ -124,14 +124,16 @@ test("[LIVE-12] a step is one change when the Store takes it as one, and else as
   expect([changesOf(1_000_000), changesOf(6_000)]).toStrictEqual([1, 3]);
 });
 
-/** How large the updates are that a change of a text of one letter makes, in changes of at most so many bytes. */
-const sizesOf = (change: (doc: Transform) => Transform, most: number): number[] => {
-  const text = textOf(["a"]);
+/** How large the updates are that a change of some lines makes, in changes of at most so many bytes. */
+const sizesIn = (lines: string[], [change, most]: [(doc: Transform) => Transform, number]): number[] => {
+  const text = textOf(lines);
   const sizes: number[] = [];
   text.doc?.on("update", (update: Uint8Array) => { sizes.push(update.length); });
   written(text, [change(new Transform(docIn(text))), most]);
   return sizes;
 };
+
+const sizesOf = (change: (doc: Transform) => Transform, most: number): number[] => sizesIn(["a"], [change, most]);
 
 test("[LIVE-12] a change of many letters is made in changes of 4,096 of them where more do not fit", () => {
   const counts = [4096, 4097].map((length) => sizesOf((doc) => doc.insert(2, schema.text("b".repeat(length))), 1).length);
@@ -141,9 +143,10 @@ test("[LIVE-12] a change of many letters is made in changes of 4,096 of them whe
 
 const replaced = (doc: Transform): Transform => doc.replaceWith(1, 2, schema.text("b"));
 
+const UNMARKED = { bold: null, italic: null, underline: null, strike: null, code: null, highlight: null, color: null };
+
 test("[LIVE-12] what fits exactly is one change, where letters count 100 bytes and their JSON, and a delete what brings them back and 200 bytes to say so", () => {
-  const unmarked = { bold: null, italic: null, underline: null, strike: null, code: null, highlight: null, color: null };
-  const bytes = 2 * (100 + JSON.stringify(["b", unmarked]).length) + 200;
+  const bytes = 2 * (100 + JSON.stringify(["b", UNMARKED]).length) + 200;
 
   expect([bytes - 1, bytes].map((most) => sizesOf(replaced, most).length)).toStrictEqual([2, 1]);
 });
@@ -154,4 +157,21 @@ test("[LIVE-12] blocks that are too large for one change by what they are, and n
 
   expect(sizes.length).toBeGreaterThan(1);
   expect(Math.max(...sizes)).toBeLessThan(2000);
+});
+
+test.each([
+  {
+    what: "styles",
+    change: (doc: Transform) => doc.addMark(1, 2, schema.mark("bold")).addMark(4, 5, schema.mark("bold")),
+    bytes: 200 + JSON.stringify({ ...UNMARKED, bold: {} }).length,
+  },
+  {
+    what: "attributes of blocks",
+    change: (doc: Transform) => doc.setNodeAttribute(0, "depth", 1).setNodeAttribute(3, "depth", 1),
+    bytes: 100 + JSON.stringify(Object.entries({ type: "textblock", id: "b1", depth: 1, kind: "paragraph", level: 1, checked: false, language: "" })).length,
+  },
+])("[LIVE-12] two changes of $what are one where both fit exactly, and else two", ({ change, bytes }) => {
+  const counts = [2 * bytes - 1, 2 * bytes].map((most) => sizesIn(["a", "b"], [change, most]).length);
+
+  expect(counts).toStrictEqual([2, 1]);
 });

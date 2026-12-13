@@ -26,7 +26,7 @@ const readTouched = (yjs: Y.Doc, { brought, markers }: MergeEffect): void => {
   for (const marker of markers) nodeOf({ marker, ops: [], start: 0 });
   for (const { parent, parentSub } of live) if (parent === spansOf(yjs)) spanIn(spansOf(yjs).get(String(parentSub)));
   if (live.some(({ parent }) => parent === lookOf(yjs))) checkLook(yjs);
-  checkEntries(yjs, live.flatMap((item) => saidBy(yjs, item).flatMap((again) => again ?? [])));
+  checkEntries(yjs, live.flatMap((item) => saidBy(yjs, item).flat()));
 };
 
 /** What an update touched that cannot be read, if anything. */

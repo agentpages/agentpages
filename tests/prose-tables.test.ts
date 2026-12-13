@@ -1,4 +1,6 @@
+import { hashOf } from "@agentpages/prose";
 import type { Node } from "prosemirror-model";
+import { Transform } from "prosemirror-transform";
 import { describe, expect, test } from "vitest";
 import { docFrom, done, refused, textOf } from "./support/prose.ts";
 
@@ -12,6 +14,15 @@ const TABLE = `# Plan
 const doc = (): Node => done(docFrom(TABLE), { op: "insert", at: { root: true }, side: "end", content: { text: "" } }).doc;
 
 const tableId = (): string => String(doc().child(1).attrs.id);
+
+/** The same document, whose columns are called otherwise. */
+const otherColumns = (): Node => {
+  const edit = new Transform(doc());
+  doc().descendants(({ attrs }, pos) => {
+    if (typeof attrs.column === "string") edit.setNodeAttribute(pos, "column", `${attrs.column}x`);
+  });
+  return edit.doc;
+};
 
 const read = (now = doc()): string => textOf(now, { kind: "document" });
 
@@ -96,6 +107,12 @@ describe("cells as an agent names them", () => {
 
   test("[PROSE-23] shows a table in one line of the outline", () => {
     expect(textOf(doc(), { kind: "outline" })).toMatch(/^@\w+ [0-9a-f]{8} \| Item \| Owner \| Due \| \(3 rows\)$/mu);
+  });
+
+  test("[PROSE-7] has a hash of what it says, and not of what its columns are called", () => {
+    const other = otherColumns();
+    expect(other.eq(doc())).toBe(false);
+    expect(hashOf(other.children)).toBe(hashOf(doc().children));
   });
 
   test("[PROSE-24] guards what is written over cells by the hash of the table, but not an empty cell", () => {
