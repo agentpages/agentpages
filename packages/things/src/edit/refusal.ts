@@ -1,17 +1,15 @@
 import type { LiveRefusal, LiveVerdict } from "@agentpages/protocol";
 import type { PropertyCode } from "../properties/check.js";
+import { Refused } from "./refused.js";
 
 /** What was wrong with an edit or a merge. */
 export type ThingsCode = PropertyCode | "id_taken" | "target_none" | "parent_cycle" | "parent_unfit" | "kind_unknown" | "guard_missing" | "guard_mismatch" | "limit" | "op_form" | "update_form" | "writer_taken";
 
 const ERRORS: Partial<Record<ThingsCode, LiveRefusal["error"]>> = { target_none: "Conflict", guard_mismatch: "Conflict", limit: "LimitExceeded" };
 
-export class EditRefused extends Error {
-  readonly refusal: LiveRefusal;
-
+export class EditRefused extends Refused {
   constructor(code: ThingsCode, message: string) {
-    super(message);
-    this.refusal = { error: ERRORS[code] ?? "InvalidParams", code, message };
+    super({ error: ERRORS[code] ?? "InvalidParams", code, message });
   }
 }
 
@@ -20,7 +18,7 @@ export const verdictOf = <T>(run: () => T): LiveVerdict<T> => {
   try {
     return { ok: true, value: run() };
   } catch (error) {
-    if (error instanceof EditRefused) return { ok: false, refusal: error.refusal };
+    if (error instanceof Refused) return { ok: false, refusal: error.refusal };
     throw error;
   }
 };

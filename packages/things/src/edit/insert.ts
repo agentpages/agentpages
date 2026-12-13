@@ -10,7 +10,7 @@ const LETTERS = "abcdefghjkmnpqrstuvwxyz";
 const CHARACTERS = `${LETTERS}23456789`;
 
 /** An id of five characters that nothing has or had. */
-const freeId = (taken: ReadonlySet<string>, random: RandomNumber): string => {
+export const freeId = (taken: ReadonlySet<string>, random: RandomNumber): string => {
   const id = [LETTERS, CHARACTERS, CHARACTERS, CHARACTERS, CHARACTERS].map((from) => from.charAt(Math.floor(random() * from.length))).join("");
   return taken.has(id) ? freeId(taken, random) : id;
 };

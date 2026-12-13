@@ -70,7 +70,7 @@ export default defineConfig({
     boundary("doc", [onlyThesePackages(["protocol", "client", "prose"])]),
     boundary("slides", [onlyThesePackages(["protocol", "client", "prose", "deck"]), noUiFramework]),
     boundary("renderer", [onlyThesePackages(["protocol", "server", "renderer"]), noUiFramework]),
-    boundary("agentpages", [onlyThesePackages(["protocol", "storage", "server", "sqlite", "mcp", "doc", "prose", "deck", "slides", "shell", "renderer"])]),
+    boundary("agentpages", [onlyThesePackages(["protocol", "storage", "server", "sqlite", "mcp", "doc", "prose", "board", "deck", "slides", "shell", "renderer"])]),
     testsUsePublicApi,
   ],
 });

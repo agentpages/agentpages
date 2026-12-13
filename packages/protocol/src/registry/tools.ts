@@ -1,4 +1,5 @@
 import { BOARD } from "../boards/values.js";
+import { DECK, SLIDE } from "../decks/names.js";
 import { PROSE } from "../documents/tools.js";
 import type { Feature } from "../extension/constants.js";
 import type { Mutates } from "./methods.js";
@@ -41,6 +42,8 @@ export const TOOLS: { readonly [T in ToolName]: ToolInfo<T> } = {
   types_list: { requires: [], mutates: false },
   doc_edit: { requires: ["state"], models: [PROSE], mutates: true },
   doc_read: { requires: ["state"], models: [PROSE], mutates: false },
+  deck_edit: { requires: ["state"], models: [DECK, SLIDE], mutates: true },
+  deck_read: { requires: ["state"], models: [DECK, SLIDE], mutates: false },
   board_edit: { requires: ["state"], models: [BOARD], mutates: true },
   board_read: { requires: ["state"], models: [BOARD], mutates: false },
 };

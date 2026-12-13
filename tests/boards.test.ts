@@ -1,0 +1,106 @@
+import { TOOL_SCHEMAS, toolInputSchema } from "@agentpages/protocol";
+import { expect, test } from "vitest";
+import { boardWorld, looking, newBoard, noting } from "./support/board-tools.ts";
+import { ADVERTISED, BOB, call, callEach, failureOf, op, PAGE, PUBLISHED, resultOf, type World, world } from "./support/store.ts";
+
+const BOARD_TOOLS = ["board_edit", "board_read"];
+
+const EMPTY = { seq: 0, text: "" };
+
+const said = async (target: World, view: object): Promise<unknown> => resultOf(TOOL_SCHEMAS.board_read.result, await call(target, looking(view)));
+
+test("[BOARD-1] a Store lists both tools exactly when it has the model of boards", async () => {
+  const without = world();
+
+  expect(boardWorld().tools.filter((tool) => tool.startsWith("board_"))).toStrictEqual(BOARD_TOOLS);
+  expect(without.tools.filter((tool) => tool.startsWith("board_"))).toStrictEqual([]);
+  await expect(call(without, looking({ kind: "board" }))).resolves.toMatchObject({ kind: "unknown-method" });
+});
+
+test("[BOARD-27] [BOARD-28] an edit is one commit, and a read says what is there with the seq it is of", async () => {
+  const target = await newBoard();
+  const before = await said(target, { kind: "board" });
+  const made = resultOf(TOOL_SCHEMAS.board_edit.result, await call(target, noting(2, { a: "one", b: "two" })));
+
+  expect(before).toStrictEqual(EMPTY);
+  expect(made).toStrictEqual({ seq: 1, text: "@a one\n@b two", notices: [], findings: { shown: [], more: 0 } });
+  await expect(said(target, { kind: "board" })).resolves.toStrictEqual({ seq: 1, text: "@a one\n@b two" });
+});
+
+test("[BOARD-27] [REL-2] an edit that is sent again is made once, and answers the same", async () => {
+  const target = await newBoard();
+  const [first, again] = [await call(target, noting(2, { a: "one" })), await call(target, noting(2, { a: "one" }))];
+
+  expect(first).toMatchObject({ kind: "result" });
+  expect(again).toStrictEqual(first);
+  await expect(said(target, { kind: "board" })).resolves.toStrictEqual({ seq: 1, text: "@a one" });
+});
+
+test("[ERR-4] a refusal of the model arrives whole, and nothing of the edit is made", async () => {
+  const target = await newBoard();
+  const adding = [["a", "one"], ["b", ""]].map(([id, text]) => ({ op: "insert", elements: [{ id, kind: "sticky", text }] }));
+
+  expect(failureOf(await call(target, ["board_edit", { opId: op(2), pageId: PAGE, ops: adding }]))).toMatchObject({ error: "InvalidParams", code: "attribute_missing", message: "ops.1: b says nothing.", current: "@a one", opIndex: 1 });
+  await expect(said(target, { kind: "board" })).resolves.toStrictEqual(EMPTY);
+});
+
+const file = (opNumber: number, pageId: string): [string, unknown] => ["files_put", { opId: op(opNumber), pageId, id: `f${opNumber}`, name: "a", mimeType: "image/png", blob: "AA==" }];
+
+test("[BOARD-27] the model is told the files of the page, and of no other", async () => {
+  const target = await newBoard();
+  await callEach(target, [["pages_publish", { opId: op(5), pageId: op(5), baseVersion: 0, title: "Other", content: { kind: "type", typeId: "deck" } }], file(6, op(5)), file(7, PAGE), file(8, PAGE)]);
+
+  expect(resultOf(TOOL_SCHEMAS.board_edit.result, await call(target, noting(2, { a: "one" }))).notices).toStrictEqual(["f7", "f8"]);
+});
+
+test("[BOARD-28] a read since a commit has what changed after it", async () => {
+  const target = await newBoard();
+  await callEach(target, [noting(2, { a: "one" }), noting(3, { b: "two" }), noting(4, { c: "three" })]);
+
+  await expect(said(target, { kind: "since", seq: 0 })).resolves.toStrictEqual({ seq: 3, text: "@a one\n@b two\n@c three" });
+  await expect(said(target, { kind: "since", seq: 1 })).resolves.toStrictEqual({ seq: 3, text: "@b two\n@c three" });
+  await expect(said(target, { kind: "since", seq: 3 })).resolves.toStrictEqual({ seq: 3, text: "" });
+  expect(failureOf(await call(target, looking({ kind: "since", seq: 4 })))).toMatchObject({ error: "InvalidParams" });
+});
+
+test("[BOARD-28] a read since more commits than a page of the log has counts them all", async () => {
+  const target = await newBoard();
+  const edits = Array.from({ length: 10 }, (_, index) => noting(20 + index, { [`n${index}`]: "x" }));
+  const idle = Array.from({ length: 100 }, (_, index) => noting(100 + index, {}));
+  await callEach(target, [...edits.slice(0, 1), ...idle, ...edits.slice(1)]);
+
+  await expect(said(target, { kind: "since", seq: 1 })).resolves.toStrictEqual({ seq: 110, text: edits.slice(1).map((_, index) => `@n${index + 1} x`).join("\n") });
+});
+
+test("[BOARD-30] [STATE-20] a read since a commit that the log no longer reaches says so", async () => {
+  const target = await newBoard();
+  await callEach(target, [noting(2, { a: "one" }), noting(3, { b: "two" })]);
+  target.driver.advance((ADVERTISED.limits.commitRetentionSeconds + 1) * 1000);
+
+  expect(failureOf(await call(target, looking({ kind: "since", seq: 1 })))).toMatchObject({ error: "ResyncRequired" });
+});
+
+test("[ACCESS-2] an agent who does not own the board may neither read nor change it", async () => {
+  const target = await newBoard();
+  await call(target, ["pages_set_access", { opId: op(9), pageId: PAGE, access: "link-read" }]);
+  const answers = await Promise.all([noting(2, { a: "one" }), looking({ kind: "board" })].map(([tool, input]) => target.call({ tool, input, principal: BOB })));
+
+  expect(answers.map((answer) => failureOf(answer)?.error)).toStrictEqual(["Forbidden", "Forbidden"]);
+  await expect(said(target, { kind: "board" })).resolves.toStrictEqual(EMPTY);
+});
+
+test("[BOARD-29] a page that is no board says what it is and what to call instead", async () => {
+  const target = boardWorld();
+  await call(target, PUBLISHED);
+  const answers = [await call(target, noting(2, { a: "one" })), await call(target, looking({ kind: "board" }))];
+  const message = "This page is HTML, not a board. Read it with pages_get and change it with pages_publish.";
+
+  expect(answers.map(failureOf)).toMatchObject([{ error: "InvalidParams", message }, { error: "InvalidParams", message }]);
+});
+
+test("[BOARD-27] the text of the tools of boards is short", () => {
+  const [edit = 0, read = 0] = (["board_edit", "board_read"] as const).map((tool) => JSON.stringify(toolInputSchema(tool)).length);
+
+  expect(edit).toBeLessThan(7500);
+  expect(read).toBeLessThan(1700);
+});

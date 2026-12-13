@@ -140,7 +140,10 @@ const onCanvas = (look: Look): Look => {
 };
 
 /** Elements that no slide is written around, on a slide that says nothing. */
-export const wrapped = (body: TagNode): void => {
+export const wrapped = (making: Making, body: TagNode): void => {
+  for (const node of body.children) {
+    if (isTag(node) && node.tag === "section") refuse(making, { node, code: "tag_unknown", reason: "<section> is a slide, and these go on one. Send what is in it, or put it beside a slide or in the deck" });
+  }
   const section: TagNode = { tag: "section", attributes: new Map(), classes: [], children: body.children, parent: body, position: 1, place: body.place };
   for (const child of section.children) if (isTag(child)) child.parent = section;
   body.children = [section];

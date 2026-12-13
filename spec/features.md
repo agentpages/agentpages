@@ -204,7 +204,7 @@ These need other people to be able to reach a document, so they come after it is
 | SLIDE-32 | Comments | On a slide, element or words | Read, reply, resolve; anchors survive | Planned |
 | SLIDE-33 | History | Browse and restore a slide | Read a revision; restore | Planned |
 | SLIDE-34 | Batches, guards, retry | Their edit is kept | Many ops, all or nothing; hash guard; `opId` | Planned |
-| SLIDE-35 | Cheap reads | — | Outline, slide, element, search, since | Planned |
+| SLIDE-35 | Cheap reads | — | Outline, slide, element, search, since | Built |
 | SLIDE-36 | Validation | Never a broken slide | Refusal with field, received, allowed, place | Planned |
 | SLIDE-37 | Layout report | A warning on a slide | Findings in every ack | Planned |
 | SLIDE-38 | See a slide | Open a link to one slide | `pages_render` of one slide; link to it | Planned |

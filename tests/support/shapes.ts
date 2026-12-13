@@ -31,6 +31,7 @@ const FIELD_RULES: Record<string, RuleName> = {
   "Capability.version": "version",
   "DocTarget.find": "quote",
   "DocView.text": "quote",
+  "DeckView.text": "quote",
   "NewBoardElement.at": "coordinate",
   "BoardProperties.size": "boardSide",
   "BoardProperties.text": "boardText",
@@ -62,17 +63,18 @@ const FIELD_RULES: Record<string, RuleName> = {
   "viewport.height": "side",
 };
 
-/** Sections 5.7 and 5.9: the id of a block or an element is what the Store finds it by, and any text can be looked for. */
-const UNRULED = new Set(["DocView.id", "BoardView.id"]);
+/** Sections 5.7 to 5.9: the id of a block, a slide or an element is what the Store finds it by, and any text can be looked for. */
+const UNRULED = new Set(["DocView.id", "DeckView.id", "BoardView.id"]);
 
-/** Sections 5.7 and 5.9: the types whose fields are all there are. */
+/** Sections 5.7 to 5.9: the types whose fields are all there are. */
 const CLOSED = new Set([
   "DocTarget", "DocContent", "DocOp", "DocView",
+  "DeckPlace", "DeckThings", "DeckWhere", "DeckSettable", "DeckWritten", "DeckContent", "DeckOp", "DeckView",
   "BoardPoint", "BoardBox", "BoardProperties", "NewBoardElement", "BoardTarget", "where", "BoardSpot", "BoardArrange", "BoardOp", "to", "BoardView",
 ]);
 
-/** Section 5.9: an edit of a board has at least one op. */
-const NEVER_EMPTY = new Set(["BoardOp"]);
+/** Sections 5.8 and 5.9: an edit of a deck or a board has at least one op. */
+const NEVER_EMPTY = new Set(["DeckOp", "BoardOp"]);
 
 /** Section 5.9: the fields whose types are held to rules of their own there. */
 const OF_THEIR_OWN = new Set(["boxes"]);

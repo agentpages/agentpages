@@ -4,6 +4,7 @@
 
 ```ts
 
+import { DeckEditor } from '@agentpages/protocol';
 import { faultMessage } from '@agentpages/things';
 import { LiveThings } from '@agentpages/things';
 import { NewThing } from '@agentpages/things';
@@ -22,6 +23,9 @@ export const createDeckDocument: (input: {
 }) => LiveThings;
 
 // @public
+export const createDeckEditor: (documents: DeckDocuments) => DeckEditor;
+
+// @public
 export const createSlideDocument: (input: {
     maxElements: number;
 }) => LiveThings;
@@ -32,6 +36,14 @@ export interface DeckAttributes {
     size?: "16:9" | "4:3";
     // (undocumented)
     title?: string;
+}
+
+// @public
+export interface DeckDocuments {
+    // (undocumented)
+    deck: LiveThings;
+    // (undocumented)
+    slide: LiveThings;
 }
 
 // @public
