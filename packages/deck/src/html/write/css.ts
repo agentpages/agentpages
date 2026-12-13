@@ -89,12 +89,15 @@ const rootRule = ({ colors, fonts }: Theme, root: string): string[] => {
   return tokens.length === 0 ? [] : [`${root}{${tokens.join("; ")}}`];
 };
 
+const sharedRules = ({ kinds, styles }: Pick<Theme, "kinds" | "styles">): string[] => [
+  ...Object.keys(kinds)
+    .filter(isKind)
+    .map((kind) => `${TAG_OF_KIND[kind]}{${cssOf(kinds[kind] ?? {})}}`),
+  ...styles.map(({ name, style }) => `.${name}{${cssOf(style)}}`),
+];
+
+/** The looks of the kinds and the styles of a theme, as the rules of a stylesheet. */
+export const sharedCss = (theme: Pick<Theme, "kinds" | "styles">): string => sharedRules(theme).join("\n");
+
 /** The look that a deck shares, as the rules of a stylesheet. Its colours and fonts are set on `root`, such as `:root`. */
-export const themeCss = (theme: Theme, root: string): string =>
-  [
-    ...rootRule(theme, root),
-    ...Object.keys(theme.kinds)
-      .filter(isKind)
-      .map((kind) => `${TAG_OF_KIND[kind]}{${cssOf(theme.kinds[kind] ?? {})}}`),
-    ...theme.styles.map(({ name, style }) => `.${name}{${cssOf(style)}}`),
-  ].join("\n");
+export const themeCss = (theme: Theme, root: string): string => [...rootRule(theme, root), ...sharedRules(theme)].join("\n");

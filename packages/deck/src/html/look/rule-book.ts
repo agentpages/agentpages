@@ -6,7 +6,7 @@ import type { Budget } from "../faults/budget.js";
 import type { Faults } from "../faults/faults.js";
 import { attributeOf, type TagNode, type TextNode } from "../source/nodes.js";
 import type { Surroundings } from "../values/amount.js";
-import { themeCss } from "../write/css.js";
+import { sharedCss } from "../write/css.js";
 import type { Reaching } from "./winners.js";
 
 /** What elements are given their look by. */
@@ -48,7 +48,7 @@ export class RuleBook {
     this.#matcher = new Matcher(budget);
     for (const { text } of sheets) this.spendCss(text);
     this.own = sheets.flatMap(({ text, place }) => rulesIn({ css: text, place, faults }));
-    const ofTheme = rulesIn({ css: themeCss({ ...theme, colors: {}, fonts: {} }, ":root"), place: { line: 1, column: 1 }, faults });
+    const ofTheme = rulesIn({ css: sharedCss(theme), place: { line: 1, column: 1 }, faults });
     const redefined = new Set(this.own.filter(({ selector }) => isPlain(selector)).map(keyOf));
     const held = ofTheme.filter((rule) => !redefined.has(keyOf(rule)));
     for (const [order, rule] of [...held, ...this.own].entries()) this.#held(keyOf(rule)).push({ rule, order });
