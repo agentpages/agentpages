@@ -18,9 +18,10 @@ test.for(SPACES)("[DECK-3] the space between the items of a list is %s", ([, sty
 });
 
 test("[DECK-4] a gap that a class gives its lists is that of the style, and no list says it again", () => {
-  const { added, slides } = accepted('<style>.l{row-gap:8px}</style><section><ul class="l"><li>a</li><li>b</li></ul><ul class="l"><li>c</li></ul></section>');
-  expect(added.styles).toEqual([expect.objectContaining({ name: "l", style: { "row-gap": "8px" } })]);
-  expect(slides[0]?.slide.elements.map(({ style }) => style)).toEqual([{}, {}]);
+  const lists = '<ul class="l"><li>a</li><li>b</li></ul>'.repeat(2);
+  const read = accepted(`<style>.l{row-gap:8px}</style><section>${lists}</section>`);
+  expect(read.added.styles.map(({ name, style }) => [name, style])).toEqual([["l", { "row-gap": "8px" }]]);
+  expect(read.slides.flatMap(({ slide }) => slide.elements.map(({ style }) => style))).toEqual([{}, {}]);
 });
 
 const noticesOf = (tag: string, mark: string): string[] => accepted(`<section><${tag} style="list-style-type:${mark}"><li>a</li></${tag}></section>`).notices;
