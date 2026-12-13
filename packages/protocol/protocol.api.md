@@ -217,7 +217,7 @@ export type Diagnostic = {
     url: string;
     reason: "csp" | "network" | "http";
     status?: number;
-};
+} | LayoutFinding;
 
 // @public
 export const DOC_ATTRIBUTE = "data-agentpages-doc";
@@ -706,6 +706,13 @@ export interface InitializeResult {
 export const InitializeResultSchema: Schema<InitializeResult>;
 
 // @public
+export interface Inspection {
+    parts: string[];
+    // (undocumented)
+    reports: PartReport[];
+}
+
+// @public
 export const invalidParams: (input: {
     requestId: string;
     issues: Issues;
@@ -804,6 +811,47 @@ export interface JsonRpcResult {
 
 // @public
 export type JsonSchema = JsonObject;
+
+// @public
+export interface LaidOut {
+    // (undocumented)
+    box: PartBox;
+    // (undocumented)
+    id: string;
+}
+
+// @public
+export type LayoutFinding = {
+    kind: "overflow";
+    elements: LaidOut[];
+    content: {
+        width: number;
+        height: number;
+    };
+} | {
+    kind: "off_canvas";
+    elements: LaidOut[];
+    past: PastEdges;
+} | {
+    kind: "overlap";
+    elements: LaidOut[];
+    area: number;
+} | {
+    kind: "small_text";
+    elements: LaidOut[];
+    size: number;
+    least: number;
+} | {
+    kind: "contrast";
+    elements: LaidOut[];
+    ratio: number;
+    least: number;
+    color: string;
+    behind: string;
+} | {
+    kind: "empty";
+    elements: LaidOut[];
+};
 
 // @public (undocumented)
 export interface Limits {
@@ -981,6 +1029,12 @@ export const MAX_DIAGNOSTIC_LENGTH = 300;
 
 // @public (undocumented)
 export const MAX_DIAGNOSTICS = 20;
+
+// @public
+export const MAX_FINDINGS = 20;
+
+// @public
+export const MAX_INSPECTED = 100;
 
 // @public (undocumented)
 export const MAX_LIMIT = 100;
@@ -1288,6 +1342,39 @@ export interface Paging {
 }
 
 // @public
+export interface PartBox {
+    // (undocumented)
+    height: number;
+    // (undocumented)
+    width: number;
+    // (undocumented)
+    x: number;
+    // (undocumented)
+    y: number;
+}
+
+// @public
+export interface PartReport {
+    // (undocumented)
+    findings: LayoutFinding[];
+    // (undocumented)
+    part: string;
+    truncated: boolean;
+}
+
+// @public
+export interface PastEdges {
+    // (undocumented)
+    bottom?: number;
+    // (undocumented)
+    left?: number;
+    // (undocumented)
+    right?: number;
+    // (undocumented)
+    top?: number;
+}
+
+// @public
 export const PDF_FORMAT = "pdf";
 
 // @public (undocumented)
@@ -1310,6 +1397,7 @@ export interface PeerHandlers {
     }): void;
     // (undocumented)
     request(message: {
+        id: JsonRpcId;
         method: string;
         params: unknown;
     }): Promise<Served>;
@@ -1360,12 +1448,14 @@ export const PROTOCOL_VERSION = "0.1";
 export const QUOTE_PATTERN: RegExp;
 
 // @public
-export const RENDER_DEFAULTS: Required<Omit<RenderInput, "pageId">>;
+export const RENDER_DEFAULTS: Required<Omit<RenderInput, "pageId" | "part">>;
 
 // @public (undocumented)
 export interface RenderInput {
     // (undocumented)
     pageId: string;
+    // (undocumented)
+    part?: string;
     // (undocumented)
     theme?: "light" | "dark";
     // (undocumented)
@@ -1919,11 +2009,22 @@ export interface ViewExportResult {
 }
 
 // @public (undocumented)
+export interface ViewInspectParams {
+    // (undocumented)
+    parts: string[];
+}
+
+// @public (undocumented)
 export interface ViewMethods {
     // (undocumented)
     "agentpages/view/export": {
         params: ViewExportParams;
         result: ViewExportResult;
+    };
+    // (undocumented)
+    "agentpages/view/inspect": {
+        params: ViewInspectParams;
+        result: Inspection;
     };
     // (undocumented)
     "agentpages/view/reveal": {

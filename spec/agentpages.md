@@ -38,7 +38,7 @@ Because the Store is the single owner of data, a write through a view is visible
 - Timestamps are real UTC dates and times, written as `YYYY-MM-DDTHH:mm:ss.sssZ`. `[COMMON-3]`
 - Every `limit` is 1 to 100 and defaults to 100. A method that takes `cursor?` returns `nextCursor` exactly when more items exist. A `cursor` is opaque: the caller sends back a `nextCursor` unchanged, with the same other parameters. A cursor is printable ASCII. `[COMMON-4]`
 - A request is checked in this order, and the first check that fails decides the error: it is well formed (`InvalidParams`); the page or type it names exists, unless the request creates it (`NotFound`); the caller has access (`Forbidden`); the viewer is signed in where that is required (`Unauthenticated`); it is within the limits (`LimitExceeded`). An `InvalidParams` that depends on what the Store holds is decided after the limits and before `Conflict`. A limit that depends on what the Store holds is decided after that `InvalidParams` and before `Conflict`. `[COMMON-5]`
-- Every number in a request, a result or an advertised capability is an integer from 0 to 2^53 − 1. `[COMMON-6]`
+- Every number in a request, a result or an advertised capability is an integer from 0 to 2^53 − 1. In a finding (section 5.5), `x` and `y` may be under 0, and `ratio` and `least` may have a decimal. `[COMMON-6]`
 - `title`, `name` and `mimeType` are 1 to 255 characters. `description` and `quote` are at most 1024. `body` and `instructions` are at most 65536. A character is a Unicode code point. `[COMMON-7]`
 - Base64 uses the standard alphabet with padding (RFC 4648, section 4), in canonical form: unused bits are zero. `[COMMON-8]`
 - A value that breaks a rule of this section returns `InvalidParams`. `[COMMON-9]`
@@ -265,6 +265,7 @@ These go from the host to the view. A page that shows documents one at a time, s
 |---|---|---|---|
 | `[VIEW-1]` | `agentpages/view/reveal` | `{ collection, id }` | `{}` |
 | `[VIEW-4]` | `agentpages/view/export` | `{ format }` | `{ blob }` |
+| `[VIEW-10]` | `agentpages/view/inspect` | `{ parts }` | `Inspection` |
 
 - The element that shows a document carries the attribute `data-agentpages-doc="<collection>/<id>"`. `[VIEW-2]`
 - A view answers `reveal` only once that element is present and visible. If it cannot show the document, it answers `NotFound`. `[VIEW-3]`
@@ -273,6 +274,7 @@ These go from the host to the view. A page that shows documents one at a time, s
 - A host that gets no answer within `exportTimeoutMs` reports the export as failed. `[VIEW-7]`
 - A host's request to a view has a JSON-RPC `id` that is an id of section 2.1. A view's error carries it as `requestId`. `[VIEW-8]`
 - A host that gets no answer to `reveal` within `requestTimeoutMs` treats it as failed. `[VIEW-9]`
+- `inspect` names parts of the page by id, such as slides, at most 100. The view shows each of them alone, as large as it fits, says what looks wrong on it, and keeps the last one on screen. `reports` has a `PartReport` (section 5.5) for each part that is there, in the order asked for, and `parts` the ids of the first 100 parts there are. `[VIEW-11]`
 
 ### 4.6 Errors
 
@@ -448,6 +450,7 @@ An agent has no browser. The Store opens a page in one and returns what it looks
 ```ts
 interface RenderInput {
   pageId: string;
+  part?: string;
   viewport?: { width: number; height: number };
   theme?: "light" | "dark";
   y?: number;
@@ -465,7 +468,46 @@ interface RenderResult {
 
 type Diagnostic =
   | { kind: "script-error"; message: string }
-  | { kind: "request-failed"; url: string; reason: "csp" | "network" | "http"; status?: number };
+  | { kind: "request-failed"; url: string; reason: "csp" | "network" | "http"; status?: number }
+  | LayoutFinding;
+
+type LayoutFinding =
+  | { kind: "overflow"; elements: LaidOut[]; content: { width: number; height: number } }
+  | { kind: "off_canvas"; elements: LaidOut[]; past: PastEdges }
+  | { kind: "overlap"; elements: LaidOut[]; area: number }
+  | { kind: "small_text"; elements: LaidOut[]; size: number; least: number }
+  | { kind: "contrast"; elements: LaidOut[]; ratio: number; least: number; color: string; behind: string }
+  | { kind: "empty"; elements: LaidOut[] };
+
+interface LaidOut {
+  id: string;
+  box: PartBox;
+}
+
+interface PartBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+interface PastEdges {
+  left?: number;
+  top?: number;
+  right?: number;
+  bottom?: number;
+}
+
+interface Inspection {
+  parts: string[];
+  reports: PartReport[];
+}
+
+interface PartReport {
+  part: string;
+  findings: LayoutFinding[];
+  truncated: boolean;
+}
 ```
 
 | Id | Tool | Input | Output |
@@ -481,16 +523,20 @@ type Diagnostic =
 - The picture is what a viewer sees in a `viewport` of that size after scrolling `y` pixels down. `viewport` defaults to 1280 by 800, `theme` to `light`, `y` to 0. `page` is the size of the whole page. `[RENDER-6]`
 - A `viewport` wider than `maxWidth` or taller than `maxHeight` returns `LimitExceeded`, and one with a side of 0 returns `InvalidParams`. `[RENDER-9]`
 - A render uses scale 1, reduced motion, the UTC time zone and the `en-US` locale. `theme` sets `prefers-color-scheme`. `[RENDER-10]`
+- `part` is the id of a part of the page, such as a slide. The picture is then of that part alone, as `inspect` shows it (section 4.5). `[RENDER-25]`
+- A `part` that the page does not have returns `NotFound`, and the message names the parts there are. On a page whose view has no parts it returns `InvalidParams`. `[RENDER-26]`
 
 **When it is taken**
 
 - The picture is taken once the page has loaded, its fonts are ready, and no network request, the bridge's included, has been pending for 500 milliseconds. `[RENDER-11]`
 - If that has not happened after `settleTimeoutMs`, the picture is taken anyway and `settled` is `false`. `[RENDER-12]`
+- A picture of a `part` is taken once the view has answered `inspect`. If it has not after `settleTimeoutMs`, the render returns `LimitExceeded`. `[RENDER-27]`
 
 **Diagnostics**
 
 - `script-error` reports an uncaught exception, an unhandled rejection or a `console.error` of the page. `[RENDER-13]`
 - `request-failed` reports a request the page's CSP blocked (`csp`), one that got no response, a refused address included (`network`), and a response with status 400 or above (`http`, with `status`). `[RENDER-14]`
+- A `LayoutFinding` reports something that looks wrong on the `part`, after what went wrong in the page. It names one element, or the two that overlap, and gives each `box` and every other length in whole px of the part at its full size. A colour is `#` and six lowercase hexadecimal digits. A `PartReport` has at most 20 of them, and `truncated` says whether more existed. Section 6.3 says what is wrong on a slide. `[RENDER-28]`
 - At most 20 diagnostics are returned, each one once, each string cut to 300 characters. `diagnosticsTruncated` says whether more existed. `[RENDER-16]`
 - A page with problems is a successful render. A browser that fails returns `Unavailable`, a full render queue `RateLimited`, and a page that stops the browser from taking the picture `LimitExceeded`. `[RENDER-17]`
 
@@ -618,6 +664,7 @@ A deck is a page of a type whose collection `deck` is live under the model `deck
 - A read of a slide is HTML that gives the same slide when it is written again. Every element in it has its `id`, its classes, and the properties in which it differs from them. `[DECK-6]`
 - A `replace` or a `delete` of a whole slide or element takes its hash as `ifHash`, or `force: true`. Every other op merges with what others do, and takes none. `[DECK-7]`
 - An op that cannot be made is refused with a `code`. The message says what was received and what is allowed. `[DECK-8]`
+- The answer to an edit reports what looks wrong on the slides it changed, or says why nobody could look. The Store asks its browser once the commit is stored, and waits for it at most 5 seconds. So a finding never refuses an edit, and a browser that is missing, busy or broken never fails one. `[DECK-31]`
 
 **The HTML of a slide.** Each slide is a `<section>`. The rules of every `<style>` apply by the order, the specificity and the inheritance of CSS, and so do its variables, units and sums. What a tag looks like is what a browser shows, but every margin and padding is 0, a size includes its padding and its border, a drawing is not cut at its box, and a border of cells is one.
 
@@ -780,6 +827,15 @@ A page of the type `slides` is a deck. Its collections are `deck` and `slides` (
 - A view shows a commit as one change, over however many slides. It stays at the slide that a person is at, or at the one that takes its place when that is deleted. `[DECK-28]`
 - A view that could not read a document reads the deck anew after `syncIntervalMs`, and shows what it had until then. `[DECK-29]`
 - A show passes over the slides that are `skipped`. After the last one it shows that it ended, and goes on from there to leave. `[DECK-30]`
+
+**What looks wrong on a slide.** The view measures the slide that it draws, and reports a `LayoutFinding` for each fault below, in this order. Its findings are advice: a slide with faults is stored and shown like any other. What is meant to be so is no fault. Words that blend with what is behind them, and words of 150 px or more that are half clear or clearer, are decoration: only their absence counts.
+
+- `off_canvas`: some words of an element are past an edge of the slide, by `past` px at each edge. So a background, a picture or a shape may go past the edges, and it is a fault only when none of it is on the slide. A chart must be on it whole. `[DECK-32]`
+- `overflow`: the words of an element, or an element in it, go past its box. `content` is the size that would hold them. An element that is pinned, offset, turned or has a margin under 0 is put there on purpose. Where nobody sees the box, words may go past it by a quarter of their size. `[DECK-33]`
+- `overlap`: the words of one element lie on the words of another, or under something of it that hides them, by more than 4 px both ways. `area` is how much, in square px. Two elements of which one holds the other never overlap, and words over a picture, a shape or a fill do not. `[DECK-34]`
+- `contrast`: the colours of some words and of what is behind their middle have a contrast ratio of WCAG under `least`: 4.5, or 3 from 44 px. On a gradient, the colour that they stand out from best counts. Over a picture, or under a filter or a blend, nothing can be said and nothing is. `[DECK-35]`
+- `small_text`: words are under 24 px as they are drawn, in a drawing that is scaled too. Superscripts and subscripts are not counted. `[DECK-36]`
+- `empty`: a text has no words, and no fill, border or picture that would make it decoration. `[DECK-37]`
 
 ## 7. Reliability
 

@@ -218,6 +218,16 @@ const integerRule = (min: number, max: number): Rule => ({
   near: numbers,
 });
 
+/** Section 2.1: where something is on a part, which may begin before it. */
+const placeRule: Rule = { ...integerRule(-MAX_COUNT, MAX_COUNT), valid: fc.integer() };
+
+const isMeasure = (value: unknown): boolean => typeof value === "number" && value >= 0 && value <= MAX_COUNT;
+
+/** Section 2.1: a ratio may have a decimal. */
+const measureRule: Rule = { base: "number", accepts: isMeasure, valid: fc.constantFrom(0, 1, 4.5, 21), near: numbers };
+
+const isColor = (text: string): boolean => text.length === 7 && text.startsWith("#") && madeOf(HEX)(text.slice(1));
+
 const isVersion = (text: string): boolean => {
   const parts = text.split(".");
   return parts.length === 2 && parts.every((part) => part.length > 0 && madeOf(DIGITS)(part));
@@ -247,6 +257,9 @@ export const RULES = {
   quote: stringRule({ accepts: (text) => /\S/u.test(text), valid: fc.string().map((text) => `${text}a`), extremes: [" ", "\n\t", " a "] }),
   count: integerRule(0, MAX_COUNT),
   side: integerRule(1, MAX_COUNT),
+  place: placeRule,
+  measure: measureRule,
+  color: stringRule({ accepts: isColor, valid: hex(6).map((digits) => `#${digits}`), extremes: ["#fff", "#FFFFFF", "ffffff0"] }),
   limit: integerRule(STATED.limitFrom, STATED.limitTo),
 } satisfies Record<string, Rule>;
 
