@@ -42,10 +42,19 @@ export interface EditBasis {
     random: () => number;
 }
 
+// @public
+export const editorOf: (layout: DocumentLayout) => EditThings;
+
 // @public (undocumented)
 export class EditRefused extends Refused {
     constructor(code: ThingsCode, message: string);
 }
+
+// @public
+export type EditThings = (yjs: Y.Doc, edit: {
+    ops: readonly ThingOp[];
+    random: () => number;
+}) => LiveVerdict<null>;
 
 // @public
 export type Entries = ReadonlyMap<string, ReadonlyMap<string, unknown>>;
@@ -107,10 +116,8 @@ export const listOf: <T>(each: Rule<T>, most: number) => Rule<T[]>;
 
 // @public
 export interface LiveThings {
-    edit: (yjs: Y.Doc, edit: {
-        ops: readonly ThingOp[];
-        random: () => number;
-    }) => LiveVerdict<null>;
+    // (undocumented)
+    edit: EditThings;
     // (undocumented)
     model: LiveModel;
 }

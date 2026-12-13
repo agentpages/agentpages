@@ -1,6 +1,7 @@
-import type { CallResult, State } from "@agentpages/client";
+import type { State } from "@agentpages/client";
 import { createDeckDocument, createSlideDocument, type LiveThings, type ThingOp, type Undo, undoDeck, undoSlide } from "@agentpages/deck";
-import { type Commit, DECK, MAIN, type Op, SLIDES, toBase64 } from "@agentpages/protocol";
+import { refusalOf, type StepFault } from "@agentpages/parts";
+import { DECK, MAIN, type Op, SLIDES, toBase64 } from "@agentpages/protocol";
 import * as Y from "yjs";
 import { type NewWords, wordsOp } from "../words/words.js";
 import { Copy, type DeckPart } from "./copy.js";
@@ -17,9 +18,6 @@ export interface DeckStep {
   /** What an undo goes back to. */
   place: StepPlace;
 }
-
-/** Why a step was not saved. */
-export type StepFault = Extract<CallResult<Commit>, { ok: false }>["fault"];
 
 export interface EditsPorts {
   state: State;
@@ -89,7 +87,7 @@ export class Edits {
   }
 
   async #send(ops: Op[]): Promise<void> {
-    const outcome = await this.#ports.state.commit({ scope: "page", ops });
-    if (!outcome.ok && outcome.fault.kind !== "not-sent" && outcome.fault.kind !== "closed") this.#ports.refused(outcome.fault);
+    const refusal = refusalOf(await this.#ports.state.commit({ scope: "page", ops }));
+    if (refusal !== undefined) this.#ports.refused(refusal);
   }
 }

@@ -224,7 +224,7 @@ These need other people to be able to reach a document, so they come after it is
 |---|---|---|---|---|
 | WHITEBOARD-1 | Create a board | Open it at once, at the size that shows all of it | Publish, then draw in one call | Built |
 | WHITEBOARD-2 | Pan and zoom | Scroll, pinch, fit | — | Built |
-| WHITEBOARD-3 | Notes, text, shapes | Draw them and type in them | Insert them, reword, recolour | Planned |
+| WHITEBOARD-3 | Notes, text, shapes | Draw them and type in them | Insert them, reword, recolour | Built |
 | WHITEBOARD-4 | Lines and arrows | Draw; ends follow elements | Connect two elements by id | Planned |
 | WHITEBOARD-5 | Pen | Draw by hand | Read where a stroke is | Planned |
 | WHITEBOARD-6 | Pictures | Drop or paste | Place a file | Planned |

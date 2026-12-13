@@ -2,7 +2,7 @@ import { make } from "@agentpages/parts";
 import type { BoardBox, BoardPoint, Cancel, Timers } from "@agentpages/protocol";
 import { around, type Camera, fitted, isInside, type Motion, moved, onBoard, resized, type ViewSize, seenBy } from "./camera.js";
 import { dotsAt } from "./grid.js";
-import { followHand } from "./hand.js";
+import { followHand, type HandPorts } from "./hand.js";
 import { stepFrom } from "./steps.js";
 
 /** How long after the last move the board is drawn sharp. */
@@ -17,11 +17,11 @@ export interface World {
   show: (part: BoardBox) => void;
 }
 
-export interface CanvasPorts {
+export interface CanvasPorts extends Pick<HandPorts, "holds" | "took"> {
   world: World;
   timers: Timers;
-  /** Called with each new scale. */
-  scaled: (scale: number) => void;
+  /** Called when another part of the board is seen, or at another size. */
+  looked: (camera: Camera) => void;
 }
 
 /** Where a pointer is on a board. */
@@ -41,7 +41,7 @@ const px = (value: number): string => `${String(value)}px`;
 export class Canvas {
   readonly element: HTMLElement;
   readonly #ports: CanvasPorts;
-  readonly #grid = make("div", { attributes: { class: "grid" } });
+  readonly #grid = make("div", { attributes: { class: "grid", "aria-hidden": "true" } });
   #camera = NOWHERE;
   #room = NO_ROOM;
   /** Whether a person left the whole board in sight. */
@@ -51,19 +51,37 @@ export class Canvas {
 
   constructor(ports: CanvasPorts) {
     this.#ports = ports;
-    this.element = make("div", { attributes: { class: "canvas", "aria-hidden": "true" }, children: [this.#grid, ports.world.element] });
-    followHand(this.element, (motion) => {
-      this.move(motion);
+    this.element = make("div", { attributes: { class: "canvas" }, children: [this.#grid, ports.world.element] });
+    followHand(this.element, {
+      move: (motion) => {
+        this.move(motion);
+      },
+      holds: ports.holds,
+      took: ports.took,
     });
     new ResizeObserver((entries) => {
       for (const { contentRect } of entries) this.#resize(contentRect);
     }).observe(this.element);
   }
 
+  get camera(): Camera {
+    return this.#camera;
+  }
+
+  /** The part of the board that is in sight. */
+  get seen(): BoardBox {
+    return seenBy(this.#camera, this.#room);
+  }
+
   /** Where a pointer is on the board, and on what. */
   pointerAt({ clientX, clientY }: Pick<MouseEvent, "clientX" | "clientY">): BoardPointer {
     const under = document.elementFromPoint(clientX, clientY)?.closest<HTMLElement>("[data-id]");
-    return { at: onBoard(this.#camera, { x: clientX, y: clientY }), element: under?.dataset.id };
+    return { at: this.onBoard({ x: clientX, y: clientY }), element: under?.dataset.id };
+  }
+
+  /** The point of the board at a point of the view. */
+  onBoard(at: BoardPoint): BoardPoint {
+    return onBoard(this.#camera, at);
   }
 
   /** Moves the board as a person does. */
@@ -104,7 +122,7 @@ export class Canvas {
 
   /** Called when what is on the board changed. */
   changed(): void {
-    const [box, seen] = [this.#ports.world.box(), seenBy(this.#camera, this.#room)];
+    const [box, seen] = [this.#ports.world.box(), this.seen];
     const isOutside = box !== undefined && (this.#wasEmpty || !isInside(box, seen));
     this.#wasEmpty = box === undefined;
     if (this.#isWhole && isOutside) this.fit();
@@ -123,13 +141,13 @@ export class Canvas {
   }
 
   #go(camera: Camera): void {
-    const { world, timers, scaled } = this.#ports;
-    if (camera.scale !== this.#camera.scale) scaled(camera.scale);
+    const { world, timers, looked } = this.#ports;
     this.#camera = camera;
     this.#rest();
     world.element.toggleAttribute("data-moving", true);
     this.#place([-camera.x * camera.scale, -camera.y * camera.scale]);
     world.show(around(seenBy(camera, this.#room)));
+    looked(camera);
     this.#rest = timers.after(REST_MS, () => {
       this.#settle();
     });

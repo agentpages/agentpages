@@ -20,7 +20,7 @@ interface Drawing extends Source {
 }
 
 /** The look of an element by the names of its properties, which the style sheet goes by. */
-const lookOf = (element: BoardElement): Record<string, string> => ({
+export const lookOf = (element: BoardElement): Record<string, string> => ({
   ...("fill" in element && { fill: element.fill }),
   ...("color" in element && { color: element.color }),
   ...("stroke-width" in element && { strokeWidth: element["stroke-width"] }),

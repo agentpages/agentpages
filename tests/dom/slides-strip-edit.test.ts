@@ -1,8 +1,9 @@
 import type { NewThing } from "@agentpages/deck";
 import { expect, test } from "vitest";
 import { inside } from "../support/opened-view.ts";
-import { drawFrame, editDeck as openEditor, pointInWindow, saidIn, savedBy, toolIn } from "../support/slides-edit.ts";
+import { editDeck as openEditor, pointInWindow, saidIn, savedBy, toolIn } from "../support/slides-edit.ts";
 import { buttonIn, drawnIn, placeIn, press, sectionIn, type ViewedDeck, type Viewing } from "../support/slides-view.ts";
+import { drawFrame } from "../support/worked-in.ts";
 
 const THREE = ["One", "Two", "Three"].map((title) => `<section style="background:#fef3c7" lang="de"><h1 style="color:#112233">${title}</h1></section>`).join("");
 

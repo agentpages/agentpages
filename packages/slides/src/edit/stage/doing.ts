@@ -1,6 +1,7 @@
 import type { ThingOp } from "@agentpages/deck";
+import type { HandNow } from "@agentpages/parts";
 import type { SlideView } from "../../draw/slide-view.js";
-import { type HandAct, type ActNow, type HandNow, NOTHING_DONE } from "../act/act.js";
+import { type HandAct, type ActNow, NOTHING_DONE } from "../act/act.js";
 import { LookPreview } from "../act/preview.js";
 import type { SlideScene } from "../scene/scene.js";
 

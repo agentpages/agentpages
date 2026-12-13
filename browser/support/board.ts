@@ -33,3 +33,9 @@ export const openBoard = async (page: Page, { url }: TypedPage): Promise<FrameLo
 };
 
 export const elementIn = (view: FrameLocator, id: string): Locator => view.locator(`[data-id="${id}"]`);
+
+/** Opens a board with some elements to a person who changes it. */
+export const editBoard = async (page: Page, { command, elements }: { command: Deployment; elements: readonly NewThing[] }): Promise<{ board: PublishedBoard; view: FrameLocator }> => {
+  const board = await publishBoard(command, elements);
+  return { board, view: await openBoard(page, board) };
+};

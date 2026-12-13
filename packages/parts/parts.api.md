@@ -4,9 +4,11 @@
 
 ```ts
 
+import { CallResult } from '@agentpages/client';
 import { Cancel } from '@agentpages/protocol';
 import { Client } from '@agentpages/client';
 import { ClientPorts } from '@agentpages/client';
+import { Commit } from '@agentpages/protocol';
 import { Files } from '@agentpages/client';
 import { State } from '@agentpages/client';
 import { Timers } from '@agentpages/protocol';
@@ -47,6 +49,9 @@ export const carried: <A extends Area>(area: A, input: [Area, Area]) => A;
 export const caughtBetween: (input: [Point, Point], things: ReadonlyMap<string, Area>) => string[];
 
 // @public
+export const chordOf: (key: KeyPress) => string;
+
+// @public
 export const createPictures: (files: Files | undefined) => Pictures;
 
 // @public
@@ -82,6 +87,13 @@ export interface DragStart {
 }
 
 // @public
+export interface FollowedPage<T> {
+    current: (isCurrent: boolean) => void;
+    refused: (fault: StepFault) => void;
+    show: (now: T) => void;
+}
+
+// @public
 export const followPointer: (start: DragStart) => Cancel;
 
 // @public
@@ -106,6 +118,18 @@ export const guidesOf: (area: Area, input: Pick<Snapping, "targets" | "parts">) 
 // @public (undocumented)
 export type HandleName = (typeof HANDLES)[number];
 
+// @public
+export interface HandNow {
+    // (undocumented)
+    alt: boolean;
+    // (undocumented)
+    at: Point;
+    // (undocumented)
+    by: Point;
+    // (undocumented)
+    shift: boolean;
+}
+
 // @public (undocumented)
 export const holdsPoint: (input: Area, input2: Point) => boolean;
 
@@ -116,8 +140,22 @@ export interface Hover {
     path: readonly string[];
 }
 
+// @public (undocumented)
+export const isArrow: (input: Pick<KeyboardEvent, "key">) => boolean;
+
+// @public (undocumented)
+export type KeyPress = Pick<KeyboardEvent, "key" | "code" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey">;
+
 // @public
 export const levelArea: (area: TurnedArea) => Area;
+
+// @public
+export class Levels {
+    constructor(targets: readonly Area[], scale: number);
+    // (undocumented)
+    guides(area: Area, parts: SnapParts): GuideLine[];
+    pull(area: Area, parts: SnapParts): Point;
+}
 
 // Warning: (ae-forgotten-export) The symbol "Made" needs to be exported by the entry point index.d.ts
 //
@@ -141,6 +179,18 @@ export const movedBy: <A extends Area>(area: A, input: Point) => A;
 
 // @public (undocumented)
 export const NO_MARKS: OverlayMarks;
+
+// @public
+export class Nudge {
+    // Warning: (ae-forgotten-export) The symbol "NudgePorts" needs to be exported by the entry point index.d.ts
+    constructor(ports: NudgePorts);
+    let(): void;
+    // (undocumented)
+    push(by: Point): void;
+}
+
+// @public
+export const nudgeOf: (input: KeyPress) => Point | undefined;
 
 // Warning: (ae-forgotten-export) The symbol "Opening" needs to be exported by the entry point index.d.ts
 //
@@ -224,6 +274,9 @@ export interface Pull {
 export const REACHES: Readonly<Record<HandleName, Point>>;
 
 // @public
+export const refusalOf: (outcome: CallResult<Commit>) => StepFault | undefined;
+
+// @public
 export const resized: (from: TurnedArea, input: Pull) => TurnedArea;
 
 // @public
@@ -231,6 +284,15 @@ export const scrollAtEdges: (element: HTMLElement, input: {
     at: () => Point;
     scrolled: () => void;
 }) => Cancel;
+
+// @public
+export const shifted: (area: Area, input: {
+    now: HandNow;
+    levels: Levels;
+}) => {
+    by: Point;
+    guides: GuideLine[];
+};
 
 // @public
 export interface Slot {
@@ -264,13 +326,29 @@ export interface Snapping {
 // @public
 export class Status {
     constructor(timers: Timers);
-    current(isCurrent: boolean): void;
     // (undocumented)
     readonly element: HTMLElement;
-    loaded(): void;
-    refused(isFinal: boolean): void;
+    following<T>(input: {
+        show: (now: T) => void;
+        closed: () => void;
+    }): FollowedPage<T>;
     unsent(count: number): void;
 }
+
+// @public
+export type StepFault = Extract<CallResult<Commit>, {
+    ok: false;
+}>["fault"];
+
+// @public
+export const stretched: (area: TurnedArea, input: {
+    handle: HandleName;
+    now: HandNow;
+    levels: Levels;
+}) => {
+    to: TurnedArea;
+    guides: GuideLine[];
+};
 
 // @public
 export const toggled: (selected: readonly string[], id: string) => string[];

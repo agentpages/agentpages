@@ -1,5 +1,4 @@
-import { cursorOf, followPointer, type GripHandle, minus, type Overlay, type Point, type PointerNow } from "@agentpages/parts";
-import type { HandNow } from "../act/act.js";
+import { cursorOf, followPointer, type GripHandle, type HandNow, minus, type Overlay, type Point, type PointerNow } from "@agentpages/parts";
 import type { SlideScene } from "../scene/scene.js";
 import { clicked } from "./click.js";
 import type { Begin } from "./doing.js";

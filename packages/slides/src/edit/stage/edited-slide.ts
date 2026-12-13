@@ -1,4 +1,4 @@
-import type { HandNow } from "../act/act.js";
+import type { HandNow } from "@agentpages/parts";
 import { SlideScene, type SceneSource } from "../scene/scene.js";
 import type { SlideStep } from "../step/step.js";
 import { COMMANDS, type SelectionCommand } from "./commands.js";

@@ -32,33 +32,97 @@ const between = (before: Pressed, after: Pressed): Motion => {
   return { from: was.middle, to: is.middle, by: was.spread > 0 && is.spread > 0 ? is.spread / was.spread : 1 };
 };
 
-/** Follows a wheel, a drag, and two fingers on an element. */
-export const followHand = (element: HTMLElement, move: (motion: Motion) => void): void => {
-  let pressed: Pressed = new Map();
-  const isPressed = (): void => { element.toggleAttribute("data-held", pressed.size > 0); };
-  const released = ({ pointerId }: PointerEvent): void => {
-    pressed = new Map([...pressed].filter(([id]) => id !== pointerId));
-    isPressed();
+/** What Safari tells of a pinch on a trackpad. Others tell it as a wheel with Ctrl. */
+interface SafariPinch extends MouseEvent {
+  /** How many times as far the fingers are apart as when they began. */
+  scale: number;
+}
+
+declare global {
+  interface HTMLElementEventMap {
+    gesturestart: SafariPinch;
+    gesturechange: SafariPinch;
+  }
+}
+
+export interface HandPorts {
+  move: (motion: Motion) => void;
+  /** Whether the left button or one finger takes hold of the board. The middle button and two fingers always do. */
+  holds: () => boolean;
+  /** Called when two fingers take hold of the board, where one did something else. */
+  took: () => void;
+}
+
+/** What is pressed on an element, and whether that moves the board. */
+class Hand {
+  readonly #element: HTMLElement;
+  readonly #ports: HandPorts;
+  #pressed: Pressed = new Map();
+  #isHeld = false;
+
+  constructor(element: HTMLElement, ports: HandPorts) {
+    this.#element = element;
+    this.#ports = ports;
+  }
+
+  follow(): void {
+    const element = this.#element;
+    element.addEventListener("pointerdown", this.#press);
+    element.addEventListener("pointermove", this.#drag);
+    element.addEventListener("pointerup", this.#release);
+    element.addEventListener("pointercancel", this.#release);
+    element.addEventListener("mousedown", (event) => {
+      if (event.button === 1) event.preventDefault();
+    });
+    this.#followPinch();
+  }
+
+  readonly #press = (event: PointerEvent): void => {
+    if (event.button > 1) return;
+    this.#pressed = new Map([...this.#pressed, [event.pointerId, spotOf(event)]]);
+    const isPinch = this.#pressed.size > 1;
+    if (!this.#isHeld && isPinch) this.#ports.took();
+    this.#hold(this.#isHeld || isPinch || event.button === 1 || this.#ports.holds());
+    if (this.#isHeld) this.#element.setPointerCapture(event.pointerId);
   };
+
+  readonly #drag = (event: PointerEvent): void => {
+    if (!this.#pressed.has(event.pointerId)) return;
+    const now = new Map([...this.#pressed, [event.pointerId, spotOf(event)]]);
+    if (this.#isHeld) this.#ports.move(between(this.#pressed, now));
+    this.#pressed = now;
+  };
+
+  readonly #release = ({ pointerId }: PointerEvent): void => {
+    this.#pressed = new Map([...this.#pressed].filter(([id]) => id !== pointerId));
+    this.#hold(this.#isHeld && this.#pressed.size > 0);
+  };
+
+  #hold(isHeld: boolean): void {
+    this.#isHeld = isHeld;
+    this.#element.toggleAttribute("data-held", isHeld);
+  }
+
+  /** Two fingers on a screen are a pinch for Safari too, but those are followed as pointers. */
+  #followPinch(): void {
+    let reached = 1;
+    this.#element.addEventListener("gesturestart", (event) => {
+      event.preventDefault();
+      reached = event.scale;
+    });
+    this.#element.addEventListener("gesturechange", (event) => {
+      event.preventDefault();
+      if (this.#pressed.size === 0) this.#ports.move({ from: spotOf(event), to: spotOf(event), by: event.scale / reached });
+      reached = event.scale;
+    });
+  }
+}
+
+/** Follows a wheel, a pinch, two fingers, and a drag that takes hold of the board. */
+export const followHand = (element: HTMLElement, ports: HandPorts): void => {
   element.addEventListener("wheel", (event) => {
     event.preventDefault();
-    move(wheeled(event));
+    ports.move(wheeled(event));
   }, { passive: false });
-  element.addEventListener("pointerdown", (event) => {
-    if (event.button > 1) return;
-    element.setPointerCapture(event.pointerId);
-    pressed = new Map([...pressed, [event.pointerId, spotOf(event)]]);
-    isPressed();
-  });
-  element.addEventListener("pointermove", (event) => {
-    if (!pressed.has(event.pointerId)) return;
-    const now = new Map([...pressed, [event.pointerId, spotOf(event)]]);
-    move(between(pressed, now));
-    pressed = now;
-  });
-  element.addEventListener("pointerup", released);
-  element.addEventListener("pointercancel", released);
-  element.addEventListener("mousedown", (event) => {
-    if (event.button === 1) event.preventDefault();
-  });
+  new Hand(element, ports).follow();
 };

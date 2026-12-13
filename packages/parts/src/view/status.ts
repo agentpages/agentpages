@@ -1,10 +1,21 @@
 import type { Cancel, Timers } from "@agentpages/protocol";
 import { make } from "../dom/make.js";
+import { isFinal, type StepFault } from "../live/fault.js";
 
 /** How long a person waits for a page before they are told of it. */
 const PATIENCE_MS = 2000;
 
 const nothing = (): void => {};
+
+/** What is told of a page that a view follows. */
+export interface FollowedPage<T> {
+  /** Called with the page once it was read, and after each change of it. */
+  show: (now: T) => void;
+  /** Whether what others write arrives. */
+  current: (isCurrent: boolean) => void;
+  /** Called when the Store refuses what a person did. The page is then read anew, without that. */
+  refused: (fault: StepFault) => void;
+}
 
 /** Says how the page is, when there is something to say. */
 export class Status {
@@ -26,24 +37,6 @@ export class Status {
     });
   }
 
-  /** Called when the page is there to be seen. */
-  loaded(): void {
-    this.#isLoaded = true;
-    this.#say();
-  }
-
-  /** Called when what others write arrives, and when it no longer does. */
-  current(isCurrent: boolean): void {
-    this.#isCurrent = isCurrent;
-    this.#say();
-  }
-
-  /** Called when the Store did not take what this person did, with whether it will take nothing more. */
-  refused(isFinal: boolean): void {
-    this.#refusal = isFinal ? "Read only. Your last changes are not saved." : "Your last change could not be saved.";
-    this.#say();
-  }
-
   /** Called with how many changes of this person the Store does not have yet. */
   unsent(count: number): void {
     this.#stopWaiting();
@@ -55,6 +48,27 @@ export class Status {
       this.#say();
     });
     this.#say();
+  }
+
+  /** What to tell of a page that is followed, so that this says how it is. `closed` is called when the Store takes nothing more. */
+  following<T>({ show, closed }: { show: (now: T) => void; closed: () => void }): FollowedPage<T> {
+    return {
+      show: (now) => {
+        this.#isLoaded = true;
+        this.#say();
+        show(now);
+      },
+      current: (isCurrent) => {
+        this.#isCurrent = isCurrent;
+        this.#say();
+      },
+      refused: (fault) => {
+        const isClosed = isFinal(fault);
+        this.#refusal = isClosed ? "Read only. Your last changes are not saved." : "Your last change could not be saved.";
+        this.#say();
+        if (isClosed) closed();
+      },
+    };
   }
 
   #say(): void {

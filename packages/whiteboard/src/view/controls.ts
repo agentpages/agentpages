@@ -38,6 +38,7 @@ export class Controls {
   }
 
   show(scale: number): void {
-    this.#size.textContent = `${String(Math.round(scale * 100))}%`;
+    const size = `${String(Math.round(scale * 100))}%`;
+    if (this.#size.textContent !== size) this.#size.textContent = size;
   }
 }

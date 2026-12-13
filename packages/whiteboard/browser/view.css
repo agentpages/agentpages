@@ -137,7 +137,7 @@ body {
 }
 
 .canvas {
-  overflow: hidden;
+  overflow: clip;
   cursor: grab;
   touch-action: none;
   -webkit-user-select: none;
@@ -146,6 +146,18 @@ body {
 
 .canvas[data-held] {
   cursor: grabbing;
+}
+
+.canvas:not([data-held]):is([data-tool="select"]) {
+  cursor: default;
+}
+
+.canvas:not([data-held]):is([data-tool="sticky"], [data-tool="rect"], [data-tool="ellipse"], [data-tool="diamond"]) {
+  cursor: crosshair;
+}
+
+.canvas:not([data-held])[data-tool="text"] {
+  cursor: text;
 }
 
 .grid {
@@ -203,14 +215,14 @@ body {
   text-align: right;
 }
 
-.sticky {
+div.sticky {
   border-radius: 4px;
   background: var(--fill, var(--ground));
   box-shadow: 0 1px 2px var(--shade), 0 5px 12px -4px var(--shade);
   color: var(--on, var(--text));
 }
 
-.text {
+div.text {
   color: var(--ink);
 }
 
@@ -247,6 +259,54 @@ body {
   border: 0;
   border-radius: 0;
   background: none;
+}
+
+[data-typed] .words {
+  visibility: hidden;
+}
+
+.typing {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  border-color: transparent;
+  background: none;
+  box-shadow: none;
+  grid-template: 100% / 100%;
+  transform-origin: 0 0;
+}
+
+.typing > * {
+  grid-area: 1 / 1;
+}
+
+.typing .words {
+  visibility: hidden;
+}
+
+.field {
+  display: block;
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: none;
+  caret-color: currentColor;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  line-height: 1.3;
+  outline: none;
+  overflow-wrap: anywhere;
+  place-self: center;
+  pointer-events: auto;
+  resize: none;
+  -webkit-user-select: text;
+  user-select: text;
+}
+
+.text .field {
+  place-self: start;
 }
 
 svg {
@@ -340,6 +400,62 @@ svg {
   text-align: center;
   pointer-events: none;
   transform: translate(-50%, -50%);
+}
+
+.bar {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  display: flex;
+  gap: 4px;
+  transform: translateX(-50%);
+}
+
+.tools {
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 12px;
+  background: var(--raised);
+  box-shadow: 0 0 0 1px var(--line), 0 4px 14px -4px var(--shade);
+}
+
+.tools button {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+  place-items: center;
+}
+
+.tools button:hover:enabled {
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+
+.tools button:focus-visible {
+  outline: 2px solid var(--accent);
+}
+
+.tools button:disabled {
+  cursor: default;
+  opacity: 0.3;
+}
+
+.tools button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+}
+
+.tools svg {
+  width: 20px;
+  height: 20px;
+  stroke: currentColor;
+  stroke-width: 1.6;
 }
 
 .controls {

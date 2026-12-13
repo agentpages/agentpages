@@ -40,7 +40,9 @@ test("[WHITEBOARD-13] [BOARD-18] an agent gets the picture of the whole board th
   const board = await publishBoard(command, PLAN);
   const { png, result } = await (await photographerOn(command)).render(board.pageId);
   await page.setViewportSize({ width: 1280, height: 844 });
-  await (await openBoard(page, board)).locator(".picture img[src]").waitFor();
+  const view = await openBoard(page, board);
+  await view.locator(".picture img[src]").waitFor();
+  await view.locator(".bar").evaluate((bar) => { bar.remove(); });
   await page.waitForTimeout(200);
   const seen = (await page.locator("iframe").screenshot()).toString("base64");
 
@@ -94,6 +96,7 @@ test("[WHITEBOARD-2] a wheel with Ctrl keeps what is under the pointer there, an
     const { x, y, width, height } = await boxOf(elementIn(view, id));
     return [x + width / 2, y + height / 2];
   };
+  await view.locator(".canvas").click({ position: { x: 20, y: 20 } });
   const [x, y] = await middleOf("n2");
   const { width } = await boxOf(elementIn(view, "n2"));
   await page.mouse.move(x, y);

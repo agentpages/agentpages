@@ -1,7 +1,6 @@
-import { type BoardShape, type BoardSticky, type BoardText, wordRoom } from "@agentpages/board";
+import { type BoardShape, type BoardSticky, type BoardText, TEXT_SIZES, wordRoom } from "@agentpages/board";
 import { make } from "@agentpages/parts";
 import type { RoomyWords } from "./fit.js";
-import { TEXT_SIZES } from "./units.js";
 
 /** The words of an element, in the middle of the room that they have in it. */
 export const wordsOf = (element: BoardSticky | BoardShape | BoardText): RoomyWords => {

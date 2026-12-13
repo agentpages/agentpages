@@ -1,0 +1,98 @@
+import type { BoardChange } from "@agentpages/board";
+import type { KeyPress } from "@agentpages/parts";
+import type { Camera } from "../canvas/camera.js";
+import { Session } from "../session/session.js";
+import { Typing } from "../words/typing.js";
+import { BoardKeys } from "./keys.js";
+import { BoardMarks } from "./marks.js";
+import { BoardPointer } from "./pointer.js";
+import type { BoardEditorPorts } from "./ports.js";
+import { ToolBar } from "./tool-bar.js";
+
+/** What a person changes a board by: the pointer, the keys, the tools and the field for words. */
+export class BoardEditor {
+  /** What is shown over the board. */
+  readonly bar: ToolBar;
+  readonly #live: BoardEditorPorts["live"];
+  readonly #marks: BoardMarks;
+  readonly #session: Session;
+  readonly #typing: Typing;
+  readonly #pointer: BoardPointer;
+  readonly #keys: BoardKeys;
+
+  constructor({ canvas, scene, live, timers, draw }: BoardEditorPorts) {
+    this.#live = live;
+    this.#session = new Session({
+      draw,
+      mark: (marks) => { this.#marks.show(marks); },
+      write: (ops, ids) => live.do(ops, ids),
+      changed: () => { this.bar.changed(); },
+    });
+    this.#typing = new Typing({ session: this.#session, timers, hideWords: (id) => { scene.hideWords(id); }, unmake: () => { live.unmake(); } });
+    const hands = { canvas, scene, session: this.#session, type: this.#type };
+    this.#pointer = new BoardPointer({ ...hands, tool: () => this.bar.tool, made: this.#made });
+    this.#marks = new BoardMarks(canvas, this.#pointer.grip);
+    this.bar = new ToolBar({ on: canvas.element, live, turn: this.#turn });
+    this.#keys = new BoardKeys({ ...hands, take: this.bar.take, turn: this.#turn });
+    canvas.element.append(this.#typing.field.element);
+    canvas.element.addEventListener("pointerdown", () => {
+      this.#typing.leave();
+    });
+    this.#pointer.follow();
+    this.bar.changed();
+  }
+
+  /** Whether the pointer moves the board itself. */
+  get holds(): boolean {
+    return this.bar.tool === "hand";
+  }
+
+  take(change: BoardChange): void {
+    this.#session.take(change);
+  }
+
+  look(camera: Camera): void {
+    this.#typing.look(camera);
+    this.#marks.show();
+  }
+
+  /** Gives up what the pointer does, as two fingers take hold of the board. */
+  cancel(): void {
+    this.#pointer.cancel();
+  }
+
+  /** Takes a key. Returns whether it is for anything. */
+  press(event: KeyPress): boolean {
+    if (event.key !== " ") return this.#keys.press(event);
+    this.bar.holdSpace(true);
+    return true;
+  }
+
+  release(event: KeyPress): void {
+    this.#keys.release(event);
+    if (event.key === " ") this.bar.holdSpace(false);
+  }
+
+  /** Lets the person change nothing more. */
+  stop(): void {
+    this.cancel();
+    this.#typing.leave();
+    this.#session.select([]);
+    this.bar.take("hand");
+    this.bar.element.remove();
+  }
+
+  readonly #turn = (way: "undo" | "redo"): void => {
+    this.#session.select(this.#live.turn(way));
+  };
+
+  readonly #type = (id: string): void => {
+    this.#typing.open(id);
+  };
+
+  /** After something was made the pointer selects again, and what holds words waits for them. */
+  readonly #made = (ids: readonly string[]): void => {
+    this.bar.take("select");
+    for (const id of ids) this.#typing.open(id, true);
+  };
+}

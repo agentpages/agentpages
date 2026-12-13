@@ -1,52 +1,100 @@
 import type { BoardChange } from "@agentpages/board";
-import type { Files, State } from "@agentpages/client";
-import { createPictures, make, Status } from "@agentpages/parts";
-import type { Timers } from "@agentpages/protocol";
+import type { Files } from "@agentpages/client";
+import { createPictures, make } from "@agentpages/parts";
 import { Canvas } from "../canvas/canvas.js";
 import { type BoardAct, actOf } from "../canvas/keys.js";
 import { Scene } from "../draw/scene.js";
-import { followLiveBoard } from "../live/follow.js";
+import { BoardEditor } from "../hands/editor.js";
+import type { BoardEditorPorts } from "../hands/ports.js";
 import { Controls } from "./controls.js";
 import { Reading } from "./reading.js";
 
-interface BoardViewPorts {
-  state: State;
+interface BoardViewPorts extends Pick<BoardEditorPorts, "timers"> {
   files: Files | undefined;
-  timers: Timers;
 }
 
-/** A board as a person reads it: the canvas, the buttons over it, and the board in words. */
-class BoardView {
+/** A button that has the focus is pressed by these. */
+const PRESSES = new Set([" ", "Enter"]);
+
+const isForButton = ({ key, target }: KeyboardEvent): boolean => PRESSES.has(key) && target instanceof HTMLButtonElement;
+
+/** A board as a person has it: the canvas, the buttons over it, the board in words, and what they change it by. */
+export class BoardView {
   readonly element: HTMLElement;
   readonly #scene: Scene;
   readonly #canvas: Canvas;
   readonly #reading = new Reading();
-  readonly #note = make("p", { attributes: { class: "note", hidden: "" }, children: ["Nothing on this board yet. Ask your agent to draw something."] });
+  readonly #note = make("p", { attributes: { class: "note", hidden: "" } });
+  #editor: BoardEditor | undefined;
 
   constructor({ files, timers }: BoardViewPorts) {
-    const does = (act: BoardAct): void => {
+    const controls = new Controls((act) => {
       this.#act(act);
-    };
-    const controls = new Controls(does);
+    });
     this.#scene = new Scene(createPictures(files));
-    this.#canvas = new Canvas({ world: this.#scene, timers, scaled: (scale) => { controls.show(scale); } });
+    this.#canvas = new Canvas({
+      world: this.#scene,
+      timers,
+      looked: (camera) => {
+        controls.show(camera.scale);
+        this.#editor?.look(camera);
+      },
+      holds: () => this.#editor?.holds ?? true,
+      took: () => {
+        this.#editor?.cancel();
+      },
+    });
     this.element = make("main", { attributes: { class: "board", "aria-label": "Whiteboard" }, children: [this.#canvas.element, this.#reading.element, this.#note, controls.element] });
     this.#canvas.element.addEventListener("dblclick", (event) => {
-      this.#lookAt(this.#canvas.pointerAt(event).element);
+      if (this.#editor === undefined) this.#lookAt(this.#canvas.pointerAt(event).element);
     });
-    document.addEventListener("keydown", (event) => {
-      const act = actOf(event);
-      if (act === undefined) return;
-      event.preventDefault();
-      does(act);
-    });
+    this.#followKeys();
+    this.#invite("Ask your agent to draw something.");
+  }
+
+  /** Lets a person change the board. */
+  edit(ports: Pick<BoardEditorPorts, "live" | "timers">): void {
+    this.#editor = new BoardEditor({ ...ports, canvas: this.#canvas, scene: this.#scene, draw: this.#draw });
+    this.element.append(this.#editor.bar.element);
+    this.#invite("Pick a tool below, or ask your agent to draw something.");
+  }
+
+  stopEditing(): void {
+    this.#editor?.stop();
+    this.#editor = undefined;
   }
 
   show(change: BoardChange): void {
+    if (this.#editor === undefined) this.#draw(change);
+    else this.#editor.take(change);
+  }
+
+  readonly #draw = (change: BoardChange): void => {
     this.#scene.draw(change);
     this.#canvas.changed();
     this.#reading.show(change);
     this.#note.hidden = change.board.elements.size > 0;
+  };
+
+  #invite(to: string): void {
+    this.#note.textContent = `Nothing on this board yet. ${to}`;
+  }
+
+  #followKeys(): void {
+    document.addEventListener("keydown", (event) => {
+      if (!isForButton(event) && this.#pressed(event)) event.preventDefault();
+    });
+    document.addEventListener("keyup", (event) => {
+      this.#editor?.release(event);
+    });
+  }
+
+  /** Does what a key is for. Returns whether it is for anything. */
+  #pressed(event: KeyboardEvent): boolean {
+    if (this.#editor?.press(event) === true) return true;
+    const act = actOf(event);
+    if (act !== undefined) this.#act(act);
+    return act !== undefined;
   }
 
   #act(act: BoardAct): void {
@@ -62,19 +110,3 @@ class BoardView {
     else this.#canvas.lookAt(box);
   }
 }
-
-/** Shows a board in an element, as it is and as it changes. */
-export const mountBoardView = (parent: Element, ports: BoardViewPorts): void => {
-  const status = new Status(ports.timers);
-  const view = new BoardView(ports);
-  parent.append(view.element, status.element);
-  followLiveBoard(ports.state, {
-    show: (change) => {
-      status.loaded();
-      view.show(change);
-    },
-    current: (isCurrent) => {
-      status.current(isCurrent);
-    },
-  });
-};

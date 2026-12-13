@@ -2,7 +2,7 @@ import type { ThingOp } from "@agentpages/things";
 import { expect, test } from "vitest";
 import { inserting, setting } from "../support/drawn-boards.ts";
 import { inside } from "../support/opened-view.ts";
-import { buttonIn, canvasOf, type Named, nodeOf, one, paintedIn, toldIn, type ViewedBoard, viewBoard, wheel } from "../support/whiteboard-view.ts";
+import { buttonIn, type Named, nodeOf, one, paintedIn, toldIn, type ViewedBoard, viewBoard, wheel } from "../support/whiteboard-view.ts";
 
 const deleting = (id: string): ThingOp => ({ op: "delete", root: "elements", ids: [id], force: true });
 
@@ -113,12 +113,12 @@ test("[BOARD-17] who does not see the board is told of everything on it in words
     one("i", "picture", { file: "none", alt: "Dusk" }),
     one("far", "sticky", { at: [100_000, 0], text: "Away" }),
   ]);
-  const isCanvasTold = canvasOf(board).ariaHidden !== "true";
+  const isWorldTold = inside(board.element, ".world").ariaHidden !== "true";
   buttonIn(board, "actual").click();
   wheel(board, { deltaX: -100_000 });
   await board.edit(setting("box", { text: "Plan" }));
 
-  expect(isCanvasTold).toBe(false);
+  expect(isWorldTold).toBe(false);
   expect(paintedIn(board)).toContain("(far)");
   expect(toldIn(board)).toStrictEqual([
     "Box: Plan",

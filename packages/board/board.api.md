@@ -8,9 +8,11 @@ import { BoardBox } from '@agentpages/protocol';
 import { BoardKind } from '@agentpages/protocol';
 import { BoardPoint } from '@agentpages/protocol';
 import { BoardProperties } from '@agentpages/protocol';
+import { EditThings } from '@agentpages/things';
 import { LiveThings } from '@agentpages/things';
 import { PropertyFault } from '@agentpages/things';
 import { PropertyWrite } from '@agentpages/things';
+import { ThingOp } from '@agentpages/things';
 import { Undo } from '@agentpages/things';
 import * as Y from 'yjs';
 
@@ -71,6 +73,9 @@ export interface BoardPicture extends Having<"at" | "size" | "file" | "alt"> {
     kind: "picture";
 }
 
+// @public
+export type BoardSets = ReadonlyMap<string, StoredProperties>;
+
 // Warning: (ae-forgotten-export) The symbol "Words" needs to be exported by the entry point index.d.ts
 //
 // @public (undocumented)
@@ -110,12 +115,24 @@ export const boxesOf: (board: Board) => Map<string, BoardBox>;
 export const boxOf: (element: BoardElement, surroundings: LineSurroundings) => BoardBox | undefined;
 
 // @public
+export const changeBetween: (was: Board, board: Board) => BoardChange;
+
+// @public
 export const createBoardDocument: (input: {
     maxElements: number;
 }) => LiveThings;
 
 // @public
+export const drafted: (board: Board, draft: BoardSets) => Board;
+
+// @public
+export const editBoard: EditThings;
+
+// @public
 export type ElementById = (id: string) => BoardElement | undefined;
+
+// @public
+export const ELEMENTS = "elements";
 
 // @public
 export const followBoard: (yjs: Y.Doc, to: (change: BoardChange) => void) => (() => void);
@@ -167,6 +184,13 @@ export interface StoredProperties extends Omit<BoardProperties, "from" | "to"> {
 
 // @public
 export const strokeThrough: (points: readonly BoardPoint[]) => Stroke;
+
+// @public
+export const TEXT_SIZES: Readonly<Record<NonNullable<BoardProperties["text-size"]>, number>>;
+
+export { ThingOp }
+
+export { Undo }
 
 // @public
 export const undoBoard: (yjs: Y.Doc) => Undo;

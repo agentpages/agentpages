@@ -30,7 +30,7 @@ const farthest = ({ x, y, w, h }: BoardBox): number => Math.max(-x, -y, x + w, y
 
 /** Everything on a board as it is drawn, each element in a node of its own with its id. A group is seen only by what it holds. */
 export class Scene implements World {
-  readonly element: HTMLElement = make("div", { attributes: { class: "world" } });
+  readonly element: HTMLElement = make("div", { attributes: { class: "world", "aria-hidden": "true" } });
   readonly #pictures: Pictures;
   #placed = new Map<string, Placed>();
   #reach = 0;
@@ -52,6 +52,16 @@ export class Scene implements World {
 
   boxOf(id: string): BoardBox | undefined {
     return this.#placed.get(id)?.box;
+  }
+
+  /** The elements that a part of the board touches. */
+  idsIn(part: BoardBox): string[] {
+    return [...this.#placed].flatMap(([id, { box }]) => (touches(box, part) ? [id] : []));
+  }
+
+  /** Hides the words of one element, over which a person types. */
+  hideWords(typed?: string): void {
+    for (const [id, { node }] of this.#placed) node.toggleAttribute("data-typed", id === typed);
   }
 
   show(part: BoardBox): void {
