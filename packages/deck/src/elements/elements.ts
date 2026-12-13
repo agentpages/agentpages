@@ -1,6 +1,5 @@
-import { ELEMENT_ATTRIBUTES, type ElementAttributes, type Rules } from "../properties/attributes.js";
-import { attributeFault, type PropertyFault, type PropertyWrite } from "../properties/check.js";
-import { oneOf } from "../properties/rule.js";
+import { attributeFault, oneOf, type PropertyFault, type PropertyWrite, type Rules } from "@agentpages/things";
+import { ELEMENT_ATTRIBUTES, type ElementAttributes } from "../properties/attributes.js";
 import type { Style } from "../properties/styles.js";
 
 export const ELEMENT_KINDS = ["text", "group", "picture", "video", "shape", "line", "chart", "drawing", "frame"] as const;

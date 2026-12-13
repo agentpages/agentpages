@@ -1,9 +1,7 @@
+import { type Entries, entriesIn, hashesIn, type LiveThings, liveThings, opsFrom } from "@agentpages/things";
 import type * as Y from "yjs";
-import { entriesIn, type Entries } from "../entries/entries.js";
-import { type DeckDocument, liveDocument } from "../live/model.js";
 import { readTheme, stylesTree, THEME_ROOTS, themeLayout } from "../theme/layout.js";
 import type { Theme } from "../theme/theme.js";
-import { hashesIn } from "../things/hash.js";
 import { attributesLayout, DECK, type DeckAttributes, readAttributes } from "./attributes.js";
 import { OUTLINE, outlineLayout, type OutlineSection, type OutlineSlide, outlineTree, readOutline } from "./outline.js";
 
@@ -30,13 +28,13 @@ const deckIn = (entries: Entries): DeckReading => {
 export const readDeck = (yjs: Y.Doc): DeckReading => deckIn(entriesIn(yjs, [DECK, OUTLINE, ...THEME_ROOTS]));
 
 /** The documents of what decks share, each of at most `maxSlides` slides and sections, and `maxStyles` styles. */
-export const createDeckDocument = ({ maxSlides, maxStyles }: { maxSlides: number; maxStyles: number }): DeckDocument => {
+export const createDeckDocument = ({ maxSlides, maxStyles }: { maxSlides: number; maxStyles: number }): LiveThings => {
   const { values, things } = themeLayout(maxStyles);
-  return liveDocument(
+  return liveThings(
     {
       values: new Map([...attributesLayout, ...values]),
       things: new Map([...outlineLayout(maxSlides), ...things]),
     },
-    deckIn,
+    { read: deckIn, plan: (asked) => ({ ops: opsFrom(asked), answer: deckIn }) },
   );
 };

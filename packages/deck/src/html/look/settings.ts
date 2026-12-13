@@ -1,4 +1,4 @@
-import { isStyleName } from "../../properties/check.js";
+import { isStyleName } from "../../properties/style-fault.js";
 import { textOfAll, wordOf } from "../css/nodes.js";
 import { Unfit } from "../faults/unfit.js";
 import { entryOf, misfitOf, type Resolving, taken } from "./settle.js";

@@ -1,10 +1,5 @@
-import { type Entries, inRoot } from "../entries/entries.js";
+import { attributeFault, type DocumentLayout, type Entries, fitting, FLAG, inRoot, type KindRule, type Standing, thingsIn, type Tree, treeOf } from "@agentpages/things";
 import { NAME } from "../properties/attributes.js";
-import { attributeFault } from "../properties/check.js";
-import { fitting } from "../properties/fitting.js";
-import { FLAG } from "../properties/rule.js";
-import { type KindRule, type DocumentLayout, thingsIn } from "../things/things.js";
-import { type Standing, type Tree, treeOf } from "../things/tree.js";
 
 /** A slide in the order of a deck. */
 export interface OutlineSlide {

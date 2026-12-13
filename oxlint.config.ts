@@ -1,12 +1,12 @@
 import { defineConfig, type OxlintOverride } from "oxlint";
 
-const packages = ["protocol", "storage", "client", "host", "react", "server", "sqlite", "mcp", "conformance", "shell", "doc", "prose", "deck", "slides", "renderer", "agentpages"];
+const packages = ["protocol", "storage", "client", "host", "react", "server", "sqlite", "mcp", "conformance", "shell", "doc", "prose", "things", "deck", "slides", "renderer", "agentpages"];
 const uiFrameworks = ["react", "react-dom", "vue", "svelte"];
 
-const relativeIntoAnotherPackage = {
-  regex: `^(\\.\\./)+(${packages.join("|")})/`,
+const relativeIntoAnotherPackage = (from: string) => ({
+  regex: `^(\\.\\./)+(${packages.filter((name) => name !== from).join("|")})/`,
   message: "Import another package by its name.",
-};
+});
 
 const onlyThesePackages = (allowed: string[]) => ({
   group: ["agentpages", "@agentpages/*", ...allowed.map((name) => `!@agentpages/${name}`)],
@@ -24,7 +24,7 @@ const restrictImports = (patterns: object[]): NonNullable<OxlintOverride["rules"
 
 const boundary = (name: string, patterns: object[]): OxlintOverride => ({
   files: [`packages/${name}/**`],
-  rules: restrictImports([relativeIntoAnotherPackage, ...patterns]),
+  rules: restrictImports([relativeIntoAnotherPackage(name), ...patterns]),
 });
 
 const testsUsePublicApi: OxlintOverride = {
@@ -64,7 +64,8 @@ export default defineConfig({
     boundary("conformance", [onlyThesePackages(["protocol", "storage"]), noUiFramework]),
     boundary("shell", [onlyThesePackages(["protocol", "host"]), noUiFramework]),
     boundary("prose", [onlyThesePackages(["protocol"]), noUiFramework]),
-    boundary("deck", [onlyThesePackages(["protocol", "prose"]), noUiFramework]),
+    boundary("things", [onlyThesePackages(["protocol"]), noUiFramework]),
+    boundary("deck", [onlyThesePackages(["protocol", "prose", "things"]), noUiFramework]),
     boundary("doc", [onlyThesePackages(["protocol", "client", "prose"])]),
     boundary("slides", [onlyThesePackages(["protocol", "client", "prose", "deck"]), noUiFramework]),
     boundary("renderer", [onlyThesePackages(["protocol", "server", "renderer"]), noUiFramework]),

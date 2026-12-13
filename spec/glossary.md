@@ -44,6 +44,7 @@ What each word means in the spec, the code and everything we write. A word has o
 | **Collection** | | A named set of documents of one page. A type says what the documents of each hold. |
 | **Live document** | `LiveDocument` | A document that several people change at once: what each sends is merged. |
 | **Live model** | `LiveModel` | What the bytes of a live document mean. `prose` is the one for text, and `deck` and `slide` are those for decks. |
+| **Thing** | `Thing` | What has an id, a kind and a place in a live document: an element or a style, for example. |
 | **Scope** | `Scope` | Whose documents they are: `page`, shared by every viewer of the page, or `viewer`, private to one. |
 | **Op** | `Op` | What someone asks to be done to one document: put it, delete it, merge into it or restore it. |
 | **Commit** | `Commit`, `Committed` | A list of ops, applied all or none, and kept as one entry of a log. |

@@ -1,4 +1,5 @@
-import { faultMessage, isStyleName, styleFault } from "../../properties/check.js";
+import { faultMessage } from "@agentpages/things";
+import { isStyleName, styleFault } from "../../properties/style-fault.js";
 import { cut } from "../faults/faults.js";
 
 const DRAW = "Draw it in an <svg>";

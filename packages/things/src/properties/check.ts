@@ -1,5 +1,4 @@
 import { type Rule, shown } from "./rule.js";
-import { STYLES, type StyleName } from "./styles.js";
 
 export type PropertyCode = "style_unknown" | "style_value" | "attribute_unknown" | "attribute_value";
 
@@ -32,15 +31,9 @@ export const unknownFault = ({ code, names }: { code: PropertyCode; names: reado
   allowed: namesNear(names, property),
 });
 
-const valueFault = ({ code, rule }: { code: PropertyCode; rule: Rule<unknown> }, [property, value]: PropertyWrite): PropertyFault | undefined =>
+/** What is wrong with a value that a rule does not allow, if anything. */
+export const valueFault = ({ code, rule }: { code: PropertyCode; rule: Rule<unknown> }, [property, value]: PropertyWrite): PropertyFault | undefined =>
   rule.allows(value) ? undefined : { code, property, received: shown(value), allowed: rule.allowed };
-
-/** Whether a property is one of a look. */
-export const isStyleName = (name: string): name is StyleName => Object.hasOwn(STYLES, name);
-
-/** What is wrong with a property of a look and its value, if anything. */
-export const styleFault = (name: string, value: unknown): PropertyFault | undefined =>
-  isStyleName(name) ? valueFault({ code: "style_value", rule: STYLES[name] }, [name, value]) : unknownFault({ code: "style_unknown", names: Object.keys(STYLES) }, [name, value]);
 
 /** What is wrong with one of some attributes and its value, if anything. There may be rules of others. */
 export const attributeFault = <N extends string>({ names, rules }: { names: readonly N[]; rules: Readonly<Record<N, Rule<unknown>>> }, written: PropertyWrite): PropertyFault | undefined => {
