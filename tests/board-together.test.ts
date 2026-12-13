@@ -7,12 +7,13 @@ import { BOARD_STAGE, linesIn } from "./support/board-stage.ts";
 import { BOARDS, boardWith, doing, element, shapeAt } from "./support/board.ts";
 import { opened } from "./support/deck-live.ts";
 
-test.each([942_578, 1_256_765, 7919, 15_838])("[BOARD-9] [BOARD-12] three people and an agent who move, type, bind, group, delete, undo and restore on a bad network lose, double and see nothing differently on a board (play %i)", async (seed) => {
+test.each([942_578, 1_256_765, 7919, 15_839])("[BOARD-9] [BOARD-12] three people and an agent who move, type, bind, group, delete, undo and restore on a bad network lose, double and see nothing differently on a board (play %i)", async (seed) => {
   const play = await playOf(BOARD_STAGE, [seed, 200]);
   const { whole, waiting } = linesIn(BOARD_STAGE.of.read(play.stored));
 
   expect(await wrongIn(play)).toStrictEqual(NOTHING);
   expect(play.log.length).toBeGreaterThan(40);
+  expect(play.edits).toBeGreaterThan(3);
   expect(Math.min(whole.length, waiting.length)).toBeGreaterThan(0);
 });
 

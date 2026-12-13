@@ -804,6 +804,7 @@ The properties are those of section 6.4, but `from` and `to` name an element by 
 - `since` beyond the log returns `ResyncRequired`, as `state/commits` does. `[BOARD-30]`
 - An element that is inserted without a place stands where it overlaps nothing. The answer names the id and the box of every element the edit made or placed. `[BOARD-3]`
 - An `arrange` leaves no two of the elements it arranges overlapping. It writes their `at` and nothing else. `[BOARD-4]`
+- A `flow` puts each element after those that a line leads from to it, whatever the head of the line, but for a line that closes a cycle. Without a `gap` it leaves room for the words of the lines between two layers. `[BOARD-31]`
 - A `delete` takes the hash of each element as `ifHash`, or `force: true`. Every other op merges with what others do. `[BOARD-5]`
 - In `ops` and in `view`, a field or a value that is not of these types returns `InvalidParams` that names it and what may stand there. VER-1 is of every other field. `[BOARD-25]`
 - An op that cannot be made is refused with one of these as its `code`. The message names the op, the field, what was received and what is allowed. `[BOARD-6]`

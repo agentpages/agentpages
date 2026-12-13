@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { WHOLE_BOARDS } from "./support/board-stage.ts";
-import { agentOn, BOARDS, boardWith, element, idsOn, shapeAt } from "./support/board.ts";
+import { BOARDS, boardWith, element, idsOn, shapeAt, stored } from "./support/board.ts";
 import { insertAt, invalid, merging, opened, personPuts, personWrites, readingOf, saying, updateOf } from "./support/deck-live.ts";
 import { bothAfterBroken, ODD, wrongAfterBroken } from "./support/hostile.ts";
 import { refusalOf } from "./support/prose-live.ts";
@@ -11,7 +11,11 @@ const at = (id: string): object => ({ element: id });
 const plan = (): ReturnType<typeof boardWith> =>
   boardWith(shapeAt("a", [0, 0]), shapeAt("b", [300, 0]), element("g", "group", { holds: [element("c", "sticky")] }), element("l", "line", { from: at("a"), to: at("b") }));
 
-const merged = (update: Uint8Array): unknown => refusalOf(BOARDS.model.merge(plan(), update));
+/** What a board says to an update that somebody makes of it. */
+const merged = (make: (board: ReturnType<typeof plan>) => Uint8Array): unknown => {
+  const board = plan();
+  return refusalOf(BOARDS.model.merge(board, make(board)));
+};
 
 const WRITES: [string, { put: Record<string, unknown>; refusal: object }][] = [
   ["a number that is none", { put: { "a/at": [Number.NaN, 0] }, refusal: invalid("attribute_value", saying(/^elements a: at is /u)) }],
@@ -26,15 +30,15 @@ const WRITES: [string, { put: Record<string, unknown>; refusal: object }][] = [
 ];
 
 test.each(WRITES)("[BOARD-11] a merge into a board that brings %s is refused, and says what may be there", (_name, { put, refusal }) => {
-  expect(merged(personPuts(plan(), put))).toStrictEqual(refusal);
+  expect(merged((board) => personPuts(board, put))).toStrictEqual(refusal);
 });
 
 test("[BOARD-11] a merge into a board that brings another root is refused", () => {
-  expect(merged(personWrites(plan(), { slide: { background: "red" } }))).toStrictEqual(invalid("update_form", "There is no root slide here. There are: elements."));
+  expect(merged((board) => personWrites(board, { slide: { background: "red" } }))).toStrictEqual(invalid("update_form", "There is no root slide here. There are: elements."));
 });
 
 test.each(ODD)("[BOARD-11] a merge into a board that brings %s is refused", (_name, write) => {
-  expect(merged(updateOf(opened(plan()), write))).toStrictEqual(invalid("update_form", saying(/^The update is not one of this model/u)));
+  expect(merged((board) => updateOf(opened(board), write))).toStrictEqual(invalid("update_form", saying(/^The update is not one of this model/u)));
 });
 
 test("[BOARD-9] groups that are put in each other are parted, and what is in what holds nothing stands beside it", () => {
@@ -59,7 +63,7 @@ const afterBroken = (random: Random): string[] => {
   const board = { ...plan(), of: WHOLE_BOARDS };
   const line = personPuts(board, { "a/at": [5, 5], "m/kind": "line", "m/place": { order: "V", parent: "g" }, "m/from": at("c"), "m/to": { x: 3, y: 4 } });
   const place = personPuts(board, { "a/at": [9, 9], "a/place": { order: "Z", parent: "g" }, "l/to": at("c") });
-  return bothAfterBroken(board, { updates: [line, place], last: (document) => { agentOn(document, insertAt("elements", element("last", "sticky"))); }, random });
+  return bothAfterBroken(board, { updates: [line, place], last: (document) => { stored(document, insertAt("elements", element("last", "sticky"))); }, random });
 };
 
 test("[BOARD-11] [LIVE-3] an update of a board with bytes changed is refused or merges, and the Store and everyone who has the updates have the same", () => {
