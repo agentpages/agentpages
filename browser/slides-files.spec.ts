@@ -61,6 +61,20 @@ test("[DECK-91] [DECK-92] [DECK-95] [VIEW-21] a PDF of a deck has a page for eac
   expect(losses).toEqual(["Left out, as in a show: slide 2 (s2).", "Notes are left out: slide 1 (s1).", "What comes step by step is there at once: slide 1 (s1).", "Transitions are left out: slide 1 (s1)."]);
 });
 
+const SOFT = `<section style="background:linear-gradient(90deg,rgba(255,0,0,0.5),rgba(255,0,0,0))">
+<div style="position:absolute;left:100px;top:100px;width:400px;height:200px;background-color:#ffffff;border-radius:20px;box-shadow:0px 16px 40px rgba(0,0,0,0.5)"><p style="font-size:30px">On a <a href="https://example.com/card">card</a></p></div>
+<h1 style="position:absolute;left:100px;top:400px;font-size:96px;text-shadow:0px 4px 8px rgba(0,0,0,0.5)">Glowing</h1>
+<table style="position:absolute;left:700px;top:100px;width:400px;height:200px;box-shadow:0px 16px 40px rgba(0,0,0,0.5)"><tr><td style="font-size:40px">Cell</td></tr></table></section>`;
+
+test("[DECK-92] soft shadows are pictures in a PDF and words are still words, once each", async ({ press }) => {
+  const { pageId } = await publishDeck(press, { html: SOFT });
+  const [page] = pagesOf((await madeOf(press, [pageId, { as: "pdf" }])).bytes);
+
+  expect(page?.words.split("").toSorted().join("")).toBe("On a cardGlowingCell".split("").toSorted().join(""));
+  expect(page).toMatchObject({ sizes: [30, 40, 96], links: ["https://example.com/card"] });
+  expect(page?.pictures).toBeGreaterThanOrEqual(3);
+});
+
 test("[DECK-93] notes follow their slide, on as many pages as they take, at the size of the deck", async ({ press }) => {
   const line = "Pause here and let them read. ";
   const { pageId } = await publishDeck(press, { html: `<section><h1>One</h1><aside><p>${line.repeat(120)}</p></aside></section><section><h1>Two</h1></section>`, set: { size: "4:3" } });

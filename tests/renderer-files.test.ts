@@ -8,9 +8,11 @@ test("[DECK-96] the pictures in a ZIP are named by their place, and the same pic
 
   expect(await Promise.all(Object.values(files).map(async (file) => [file.name, await file.async("string")]))).toStrictEqual([["001.png", "PNG"], ["002.png", "FOO"]]);
   expect(await zipOf(["UE5H", "Rk9P"])).toBe(zip);
+  expect(Object.values(files).map(({ date }) => date.toISOString())).toStrictEqual(["1980-01-01T00:00:00.000Z", "1980-01-01T00:00:00.000Z"]);
 });
 
-const ARCHIVE = `Snapshot-Content-Location: https://pages.test/render/pass
+const ARCHIVE = `X-Snapshot-Content-Location: kept
+Snapshot-Content-Location: https://pages.test/render/pass
 Content-Type: multipart/related; boundary="MARK"
 
 --MARK
@@ -22,18 +24,24 @@ outer
 Content-Type: text/css
 Content-Location: https://pages.test/a.css
 
-style
+a style that says Content-Type: text/html
 --MARK
 Content-Type: text/html
+X-Content-Location: kept
 Content-Location: https://page.test/
 
-page
+page of boundary="OTHER"
+Content-Location: https://words.test/
 --MARK--
 `;
 
 test("[DECK-92] the archive that is printed is of the page in the frame, with all that was in the one around it", () => {
-  const framed = framedIn(ARCHIVE);
+  const [head, ...parts] = framedIn(ARCHIVE).split("--MARK\n");
 
-  expect([...framed.matchAll(/Content-Location: (\S+)/gu)].map(([, address]) => address)).toStrictEqual(["https://page.test/", "https://page.test/", "https://pages.test/render/pass", "https://pages.test/a.css"]);
-  expect(framed.endsWith("--MARK--\n")).toBe(true);
+  expect(head).toBe(`X-Snapshot-Content-Location: kept\nSnapshot-Content-Location: https://page.test/\nContent-Type: multipart/related; boundary="MARK"\n\n`);
+  expect(parts.map((part) => part.split("\n\n")[1])).toStrictEqual([
+    `page of boundary="OTHER"\nContent-Location: https://words.test/\n`,
+    "outer\n",
+    "a style that says Content-Type: text/html\n--MARK--\n",
+  ]);
 });

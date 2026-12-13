@@ -136,7 +136,7 @@ export const viewDeck = async ({ refuses, leaves, lacks, ...deck }: Viewing = {}
 };
 
 /** The one element that a selector finds. */
-export const inside = (element: HTMLElement, selector: string): HTMLElement => {
+export const inside = (element: Element, selector: string): HTMLElement => {
   const found = element.querySelector<HTMLElement>(selector);
   if (found === null) throw new Error(`There is no ${selector}.`);
   return found;

@@ -6,6 +6,7 @@ import type { StillDeck, StillSlide } from "../still/held.js";
 import { drawStill, showAt, type StillSource } from "../still/still.js";
 import { lossesOf } from "./losses.js";
 import { pose } from "./poster.js";
+import { soften } from "./soft.js";
 
 const notesOf = ({ number, notes }: StillSlide): HTMLElement =>
   make("aside", { children: [make("h2", { children: [`Notes to slide ${String(number)}`] }), ...notes.map((words) => make("p", { children: wordsOf(words) }))] });
@@ -29,7 +30,8 @@ export class Printer {
     this.#open(deck, sheets);
     await sheets.reduce<Promise<void>>(async (before, slide) => {
       await before;
-      await this.#lay(deck, slide);
+      const view = await this.#lay(deck, slide);
+      if (asked.as === "pdf") soften(view.section);
       if (notes && slide.notes.length > 0) this.element.append(notesOf(slide));
     }, Promise.resolve());
     return { seq, parts: slides.map(({ id }) => id).slice(0, MAX_INSPECTED), sheets: sheets.map(({ id }) => id), sheet: canvas, losses: lossesOf(asked, { sheets, left }) };
@@ -43,12 +45,13 @@ export class Printer {
   }
 
   /** A link in the deck leads to a slide by its id, which the sheet has. */
-  async #lay({ theme, canvas }: StillDeck, slide: StillSlide): Promise<void> {
+  async #lay({ theme, canvas }: StillDeck, slide: StillSlide): Promise<SlideView> {
     const view = new SlideView();
     this.element.append(make("div", { attributes: { class: "sheet", id: slide.id }, children: [view.element] }));
     await drawStill(view, { ...slide, theme, pictures: this.#from.pictures });
     await Promise.all([...view.section.querySelectorAll("video")].map(pose));
     view.fit(canvas);
     view.keepStyles();
+    return view;
   }
 }
