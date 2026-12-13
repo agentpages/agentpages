@@ -1,7 +1,7 @@
 import type { LiveChange, LiveDocument } from "@agentpages/protocol";
 import type { Node } from "prosemirror-model";
 import * as Y from "yjs";
-import { documentIn, folded } from "./fold.js";
+import { documentIn, unwritten } from "./fold.js";
 
 /** A document folded from so many parts, the last of them this one. */
 interface Folded {
@@ -38,7 +38,7 @@ const foldOf = (document: LiveDocument): Folded => {
   const cached = folds.get(session);
   folds.delete(session);
   const isCached = cached !== undefined && isStartOf(document, cached);
-  return caughtUp(document, isCached ? cached : { session, count: 0, last: undefined, yjs: folded([]) });
+  return caughtUp(document, isCached ? cached : { session, count: 0, last: undefined, yjs: unwritten() });
 };
 
 const keep = (fold: Folded): void => {
@@ -59,8 +59,8 @@ export const stateOf = (document: LiveDocument): Uint8Array => Y.encodeStateAsUp
 /** What a document reads as. */
 export const readIn = (document: LiveDocument): Node => documentIn(peeked(document));
 
-/** What a change made of a folded document: nothing, a change, or a document that is no longer one of the parts. */
-export type Made = LiveChange | null | "spoiled";
+/** What a change made of a folded document: nothing as null, a change, or undefined when the document is spoiled, which is no longer one of the parts. */
+export type Made = LiveChange | null | undefined;
 
 /**
  * Changes a document as Yjs holds it, and keeps what that makes of it for the next call: the parts with the change's
@@ -70,6 +70,6 @@ export const changing = <T>(document: LiveDocument, change: (yjs: Y.Doc) => [Mad
   const fold = foldOf(document);
   const [made, value] = change(fold.yjs);
   if (made === null) keep(fold);
-  else if (made !== "spoiled") keep({ ...fold, count: fold.count + 1, last: made.update });
+  else if (made !== undefined) keep({ ...fold, count: fold.count + 1, last: made.update });
   return value;
 };

@@ -1,4 +1,4 @@
-import type { LiveHandle, CallResult } from "@agentpages/client";
+import type { CallResult, LiveHandle, State } from "@agentpages/client";
 import { BODY, MAIN, TEXT } from "@agentpages/prose";
 import type { Cancel, Commit } from "@agentpages/protocol";
 import * as Y from "yjs";
@@ -9,8 +9,6 @@ import type { DocPorts, DocSession, DocStatus } from "./types.js";
 
 type Listen = Parameters<DocSession["watch"]>[0];
 
-type Part = "follower" | "saves";
-
 interface Run {
   live: LiveHandle;
   /** The person's copy of the document. Null until it was read. */
@@ -19,8 +17,8 @@ interface Run {
   gate: ActGate;
   listeners: Set<Listen>;
   readOnly: boolean;
-  /** What keeps the document from being current: a follower that is not, or saves without an answer. */
-  behind: Set<Part>;
+  /** What keeps the document from being current: the live document when its follower is not, or the state when saves go without an answer. */
+  behind: Set<LiveHandle | State>;
   /** The oldest update of the last save that did not fit the document, until one fits. */
   misfit: Uint8Array | undefined;
   /** Whether the listeners are about to be told. */
@@ -39,7 +37,7 @@ const tell = (run: Run): void => {
   });
 };
 
-const heard = (run: Run, [part, isCurrent]: [Part, boolean]): void => {
+const heard = (run: Run, [part, isCurrent]: [LiveHandle | State, boolean]): void => {
   if (isCurrent) run.behind.delete(part);
   else run.behind.add(part);
   tell(run);
@@ -90,7 +88,7 @@ const follow = (run: Run): void => {
       });
     },
     current: (current) => {
-      heard(run, ["follower", current]);
+      heard(run, [run.live, current]);
     },
   });
 };
@@ -130,14 +128,14 @@ const begin = ({ state, timers, access }: DocPorts): Run => {
     gate: createGate(),
     listeners: new Set(),
     readOnly: access === "read",
-    behind: new Set(["follower"]),
+    behind: new Set([live]),
     misfit: undefined,
     telling: false,
     stop: () => {},
     unwatch: () => {},
   };
   run.unwatch = state.watchUnsent((_unsent, answered) => {
-    heard(run, ["saves", answered]);
+    heard(run, [state, answered]);
   });
   follow(run);
   return run;
