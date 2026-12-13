@@ -23,6 +23,14 @@ const FAULTS: readonly (readonly [html: string, faults: readonly (readonly [code
   ['<ul><li style="width:4px">a</li></ul>', [["style_value", "width"]]],
   ['<ul><li style="margin-bottom:4px">a</li><li>b</li><li>c</li></ul>', [["style_value", "margin"]]],
   ['<table><tr><td style="opacity:.5">a</td></tr></table>', [["style_value", "opacity"]]],
+  ['<img src="file:dusk" alt="" style="float:left">', [["style_unknown", "float"]]],
+  ['<table style="float:left"><tr><td>a</td></tr></table>', [["style_unknown", "float"]]],
+  ['<table><tr><td style="float:left">a</td></tr></table>', [["style_unknown", "float"]]],
+  ['<chart style="float:left">{"mark":"bar"}\n\na</chart>', [["style_unknown", "float"]]],
+  ["<table>x</table>", [["tag_unknown"]]],
+  ['<table><tr><td colspan="x">a</td></tr></table>', [["attribute_value", "colspan"]]],
+  ["<table><tr><td><p>a<img src='file:dusk' alt=''></p></td></tr></table>", [["cell_box"]]],
+  ['<p>a</p><aside><img src="file:dusk" alt=""></aside>', [["words_box"]]],
   ["<svg><a/></svg>", [["drawing_form"]]],
   ["<svg><script><p/></script></svg>", [["drawing_form"]]],
   ['<svg><path href="x"/></svg>', [["drawing_form", "href"]]],
@@ -72,4 +80,16 @@ const noMoreIds = (): string => {
 
 test("[DECK-3] an error that is not about the HTML is none of its faults", () => {
   expect(() => refused("<section><p>a</p></section>", { newId: noMoreIds })).toThrow("no more ids");
+});
+
+/** What is wrong with a page whose slides are not as they should be. */
+const PAGES: readonly (readonly [html: string, code: string, property: string | undefined])[] = [
+  ["x<section></section>", "text_loose", undefined],
+  ["<section></section><canvas></canvas>", "tag_unknown", undefined],
+  ['<section style="float:left"></section>', "style_unknown", "float"],
+  ['<section style="width:100px"></section>', "style_value", "width"],
+];
+
+test.for(PAGES)("[DECK-3] the page %s is refused with a code", ([html, code, property]) => {
+  expect(faultsOf(html).map((fault) => [fault.code, fault.property])).toEqual([[code, property]]);
 });

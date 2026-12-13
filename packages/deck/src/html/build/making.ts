@@ -33,15 +33,15 @@ interface Refusal {
   code: HtmlFaultCode;
   reason: string;
   /** The attribute or the property that it is about. */
-  property?: string;
+  property?: string | undefined;
   /** What it is at, when that is no attribute of the element and not its start. */
   at?: { place: Place } | undefined;
 }
 
 /** Refuses something about an element, where it starts or at one of its attributes. */
 export const refuse = ({ faults }: Making, { node, code, reason, property, at }: Refusal): void => {
-  const written = property === undefined ? undefined : node.attributes.get(property);
-  faults.add({ code, place: (at ?? written ?? node).place, element: tagText(node), reason, ...(property !== undefined && { property }) });
+  const written = [...node.attributes].find(([name]) => name === property)?.[1];
+  faults.add({ code, place: (at ?? written ?? node).place, element: tagText(node), reason, property });
 };
 
 /** Refuses a value that is none of its property. */
@@ -73,17 +73,17 @@ export const withoutStrays = (look: Look, names: readonly string[]): Look => ({ 
 export const uncut = (look: Look): Look => withoutStrays(look, ["overflow"]);
 
 interface Refusing {
-  look: Look;
+  box: { node: TagNode; look: Look };
   code: HtmlFaultCode;
   isKept: (name: StyleName) => boolean;
-  reasonOf: (declaration: Declaration) => string;
+  reasonOf: (said: Pick<Declaration, "name" | "text">) => string;
 }
 
-/** Refuses each property that CSS gives something, changes it and is not kept there. */
-export const refuseLook = ({ faults }: Making, { look, code, isKept, reasonOf }: Refusing): void => {
+/** Refuses each property that something has, that changes it and that is not kept there. What its tag says of it has no declaration. */
+export const refuseLook = ({ faults }: Making, { box: { node, look }, code, isKept, reasonOf }: Refusing): void => {
   for (const [name, { value, declaration }] of look.entries) {
-    if (declaration === undefined || isKept(name) || value === naturalOf(name, look.around)) continue;
-    const { place, element, name: property } = declaration;
-    faults.add({ code, place, element, property, reason: reasonOf(declaration) });
+    if (isKept(name) || value === naturalOf(name, look.around)) continue;
+    const said = declaration ?? { place: node.place, element: tagText(node), name, text: value };
+    faults.add({ code, place: said.place, element: said.element, property: said.name, reason: reasonOf(said) });
   }
 };

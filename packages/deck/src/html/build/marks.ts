@@ -3,7 +3,7 @@ import type { SlideWords } from "../content.js";
 import { DECORATION } from "../decoration.js";
 import { baseIn } from "../look/environment.js";
 import type { Box } from "./boxes.js";
-import { naturalOf } from "./draft.js";
+import { naturalOf, valueOf } from "./draft.js";
 
 /** What words in a line may look like. */
 export const WORD_LOOK: readonly StyleName[] = [
@@ -33,23 +33,21 @@ const MARKS: Readonly<Record<string, Marks>> = {
   sub: { script: "sub" },
 };
 
-const isBold = ({ entries, tagLook, around }: Box["look"]): boolean => {
-  const weight = entries.get("font-weight")?.value;
-  return Number(weight) >= 600 || weight === baseIn(tagLook, around)["font-weight"];
+const isBold = (look: Box["look"]): boolean => {
+  const weight = valueOf(look, "font-weight");
+  return Number(weight) >= 600 || weight === baseIn(look.tagLook, look.around)["font-weight"];
 };
 
 /** What a tag makes of its words. A `<b>` that is not bold and an `<i>` that does not lean are only a look. */
 export const marksOf = ({ node: { tag }, look }: Box): Marks => {
   const marks = MARKS[tag] ?? {};
-  const isOnlyALook = (marks.bold === true && !isBold(look)) || (marks.italic === true && look.entries.get("font-style")?.value !== "italic");
+  const isOnlyALook = (marks.bold === true && !isBold(look)) || (marks.italic === true && valueOf(look, "font-style") !== "italic");
   return isOnlyALook ? {} : marks;
 };
 
-const isLink = ({ tag, attributes }: Box["node"]): boolean => tag === "a" && attributes.has("href");
-
 /** What the marks of a tag say of its look, which is then not said again. */
 const impliedBy = (box: Box, marks: Marks): Style => {
-  const isMarked = Object.keys(marks).length > 0 || isLink(box.node);
+  const isMarked = Object.keys(marks).length > 0 || box.node.attributes.has("href");
   return isMarked ? baseIn(box.look.tagLook, box.look.around) : {};
 };
 
@@ -71,15 +69,11 @@ export const lookIn = (box: Box, outer: Style = {}): Style => {
   return { ...Object.fromEntries(kept), ...lookBeside(box, { names: WORD_LOOK, implied }) };
 };
 
+/** A look, unless it says nothing. */
+const saidIn = (look: Style): Pick<Marks, "look"> => (Object.keys(look).length === 0 ? {} : { look });
+
 /** What a link that is a box of its own says of the line under its words, where that is not the line of any link. */
-export const decorationOf = (box: Box): Pick<Marks, "look"> => {
-  const look = lookBeside(box, { names: DECORATION, implied: baseIn(box.look.tagLook, box.look.around) });
-  return Object.keys(look).length === 0 ? {} : { look };
-};
+export const decorationOf = (box: Box): Pick<Marks, "look"> => saidIn(lookBeside(box, { names: DECORATION, implied: baseIn(box.look.tagLook, box.look.around) }));
 
 /** The marks of some words and those of an element in them, without a look that says nothing. */
-export const marksIn = (outer: Marks, inner: Marks): Marks => {
-  const marks = { ...outer, ...inner };
-  if (marks.look !== undefined && Object.keys(marks.look).length === 0) delete marks.look;
-  return marks;
-};
+export const marksIn = ({ look: _around, ...outer }: Marks, { look = {}, ...inner }: Marks): Marks => ({ ...outer, ...inner, ...saidIn(look) });

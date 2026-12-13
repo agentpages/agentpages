@@ -92,7 +92,7 @@ export class Blocks {
   #flow(box: Box): Placed {
     const kind = box.node.tag === "shape" ? "shape" : "group";
     const draft = kind === "shape" ? undefined : this.#leaf(box);
-    const attributes = attributesOf(this.#making, { node: box.node, kind, known: draft?.kind === "text" ? ofWords(box.node) : [] });
+    const attributes = attributesOf(this.#making, { node: box.node, kind, known: ofWords(box.node).filter(() => draft?.kind === "text") });
     reportLook(this.#making, draft === undefined ? box.look : uncut(box.look));
     this.#reportMark(box);
     if (draft !== undefined) return { draft: { ...draft, attributes: { ...draft.attributes, ...attributes } }, outer: [] };

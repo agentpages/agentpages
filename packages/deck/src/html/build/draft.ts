@@ -35,6 +35,7 @@ export interface ElementDraft extends Dressed {
 }
 
 export interface DraftSlide extends Dressed {
+  node: TagNode;
   attributes: SlideAttributes;
   children: ElementDraft[];
   notes: SlideWords[][];

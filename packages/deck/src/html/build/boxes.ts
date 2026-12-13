@@ -1,7 +1,7 @@
 import { textOfAll } from "../css/nodes.js";
 import { cut } from "../faults/faults.js";
 import type { Environment, Look, Stray } from "../look/look.js";
-import { isTag, type SourceNode, type TagNode, type TextNode } from "../source/nodes.js";
+import { classesIn, isTag, type SourceNode, type TagNode, type TextNode } from "../source/nodes.js";
 import { valueOf } from "./draft.js";
 import { centred } from "./grid.js";
 import { type Making, refuse, shownLook } from "./making.js";
@@ -49,7 +49,7 @@ const isKnown = (tag: string): boolean => WORD_TAGS.has(tag) || BLOCK_TAGS.has(t
 export const isDrawn = ({ node }: Box): boolean => DRAWN_TAGS.has(node.tag);
 
 /** Whether something is words in a line, with nothing in them that is a box. */
-export const isWords = (inside: Inside): boolean => {
+export const isWords = (inside: Inside): inside is TextNode | (Box & { display: "inline" }) => {
   if (!isBox(inside)) return true;
   return inside.display === "inline" && !isDrawn(inside) && inside.children.every(isWords);
 };
@@ -118,7 +118,7 @@ export class Boxes {
     const content = look.strays.get("content");
     if (content === undefined || look.display === "none" || /^(?:none|normal)$/iu.test(textOfAll(content.parts))) return [];
     const text = this.#contentText(content);
-    const made: TagNode = { tag: "span", attributes: new Map(), classes: [], children: [], parent: node, position: 0, place: content.declaration.place };
+    const made: TagNode = { tag: "span", attributes: new Map(), classes: classesIn(), children: [], parent: node, position: 0, place: content.declaration.place };
     return [{ node: made, look, display: look.display, children: text === "" ? [] : [{ text, place: made.place }] }];
   }
 

@@ -40,9 +40,9 @@ const stretched = (look: Look): LookEntries => {
 
 /** The look of a picture, when an element is nothing more than the one behind it. */
 export const pictureEntries = (look: Look): { source: string; entries: LookEntries } | undefined => {
-  const [layer, ...more] = look.behind;
+  const layer = look.behind.find((one) => "picture" in one);
   const entries = stretched(look);
-  if (layer === undefined || more.length > 0 || "gradient" in layer || valueOf(look, "background") !== "transparent") return undefined;
+  if (layer === undefined || look.behind.length > 1 || valueOf(look, "background") !== "transparent") return undefined;
   if (!entries.has("width") || !entries.has("height")) return undefined;
   entries.delete("background");
   for (const [name, entry] of entriesOf(fitOf(layer.picture))) entries.set(name, entry);

@@ -17,18 +17,17 @@ interface Row {
 const PARTS = new Set(["thead", "tbody", "tfoot"]);
 
 /** What a row says of its cells, where they say nothing: what is behind them, and the lines above and below. */
-const handedDown = ({ box, outer }: Row, { at, count }: { at: number; count: number }): [StyleName, LookEntry][] => {
-  const ofRow: StyleName[] = ["height", "border-top", "border-bottom", ...(at === 0 ? ["border-left" as const] : []), ...(at === count - 1 ? ["border-right" as const] : [])];
-  const behind = [box, ...outer].flatMap(({ look }) => look.entries.get("background") ?? []).slice(0, 1);
-  const lines = ofRow.flatMap((name): [StyleName, LookEntry][] => {
-    const entry = box.look.entries.get(name);
-    return entry === undefined ? [] : [[name, entry]];
-  });
-  return [...lines, ...behind.map((entry): [StyleName, LookEntry] => ["background", entry])];
+const handedDown = ({ box, outer }: Row, { at, count }: { at: number; count: number }): LookEntries => {
+  const isOfEdge = (name: StyleName): boolean => OF_EVERY_CELL.has(name) || (name === "border-left" && at === 0) || (name === "border-right" && at === count - 1);
+  const given = new Map([...box.look.entries].filter(([name]) => isOfEdge(name)));
+  const behind = [box, ...outer].map(({ look }) => look.entries.get("background")).find((entry) => entry !== undefined);
+  return behind === undefined ? given : given.set("background", behind);
 };
 
+const OF_EVERY_CELL: ReadonlySet<string> = new Set(["height", "border-top", "border-bottom"]);
+
 /** What a row hands down is no look that the cells share by a rule for them. */
-const ofNoRule = ({ value, isOwn, declaration }: LookEntry): LookEntry => ({ value, isOwn, ...(declaration && { declaration }) });
+const ofNoRule = ({ value, isOwn }: LookEntry): LookEntry => ({ value, isOwn });
 
 /** Reads the rows of a table. */
 export class Tables extends WordReader {
@@ -60,10 +59,10 @@ export class Tables extends WordReader {
     });
   }
 
-  #cell(box: Box, { given, around }: { given: [StyleName, LookEntry][]; around: Environment }): DraftCell {
+  #cell(box: Box, { given, around }: { given: LookEntries; around: Environment }): DraftCell {
     const { node, look } = box;
     reportCell(this.making, box);
-    const entries: LookEntries = new Map([...given.map(([name, entry]): [StyleName, LookEntry] => [name, ofNoRule(entry)]), ...look.entries].filter(([name]) => isOfCell(name)));
+    const entries: LookEntries = new Map([...Array.from(given, ([name, entry]) => [name, ofNoRule(entry)] as const), ...look.entries].filter(([name]) => isOfCell(name)));
     const header = node.tag === "th";
     const dressed = { node, entries, themed: header ? ("th" as const) : ("td" as const), tagLook: look.tagLook, around: look.around };
     return { ...rebased(dressed, around), header, words: this.#words(box), ...this.#span(box, "colspan"), ...this.#span(box, "rowspan") };

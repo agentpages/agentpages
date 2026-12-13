@@ -11,10 +11,14 @@ export const isLine = (inside: Inside): boolean =>
 
 /** Words as the lines they stand in: each block is one of its own, and space alone is none. */
 export const linesOf = (insides: readonly Inside[]): Inside[][] => {
-  const lines: Inside[][] = [[]];
+  let line: Inside[] = [];
+  const lines = [line];
   for (const inside of insides) {
-    if (isWords(inside)) lines.at(-1)?.push(inside);
-    else lines.push([inside], []);
+    if (isWords(inside)) line.push(inside);
+    else {
+      line = [];
+      lines.push([inside], line);
+    }
   }
-  return lines.filter((line) => !line.every(isBlank));
+  return lines.filter((one) => !one.every(isBlank));
 };

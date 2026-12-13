@@ -678,3 +678,45 @@ line 1, column 25, <div>: A cell holds words, <br> and <span>, and <div> is a bo
 ---
 <section><ul><li style="text-align:right">a</li><li>b</li></ul></section>
 line 1, column 25, <li>: text-align on <li> is not kept: an item of a list holds words and their look. Set row-gap and text-align on the list, or use list-style: none on it for items that are boxes
+---
+<section><chart>a<b>x</b>c</chart></section>
+line 1, column 10, <chart>: "a<b>c" is not the start of a chart. A chart is a line of JSON, an empty line, and rows with a header, such as {"mark":"bar","x":"month","y":["sales"]}, then month,sales and Jan,12 each on a line of its own
+line 1, column 18, <b>: A chart holds words alone. Write &lt; for a <
+---
+<section><chart>[]\n\na,b</chart></section>
+line 1, column 10, <chart>: "[]" is not the start of a chart. A chart is a line of JSON, an empty line, and rows with a header, such as {"mark":"bar","x":"month","y":["sales"]}, then month,sales and Jan,12 each on a line of its own
+---
+<section><ul><li>a<ul style="width:20px"><li>a1</li></ul></li></ul></section>
+line 1, column 30, <ul>: width on <ul> is not kept: an item of a list holds words and their look. Set row-gap and text-align on the list, or use list-style: none on it for items that are boxes
+---
+<section><div>x<p style="position:absolute;height:50%">a</p></div></section>
+line 1, column 16, <p>: It is pinned on one axis only, or sized in %, in a <div> that is not positioned. Give it left or right and top or bottom, or put position: relative on the <div>
+---
+<section><table>x<tr><td>a</td></tr></table></section>
+line 1, column 17, <table>: A <table> holds rows, and here are words. Write <tr> with <th> and <td>, and other words over or under the table
+---
+<section><table><tr>x<td>a</td></tr></table></section>
+line 1, column 21, <tr>: A <tr> holds cells, and here are words. Write <tr> with <th> and <td>, and other words over or under the table
+---
+<section><table><tr><td colspan="100">a</td><td colspan="x1">a</td><td rowspan="1x">a</td></tr></table></section>
+line 1, column 25, <td>: colspan is "100", and takes a whole number from 1 to 99
+line 1, column 49, <td>: colspan is "x1", and takes a whole number from 1 to 99
+line 1, column 72, <td>: rowspan is "1x", and takes a whole number from 1 to 99
+---
+<section><table><tr><td><div style="opacity:.5;padding-left:4px">a</div></td></tr></table></section>
+line 1, column 25, <div>: A cell holds words, <br> and <span>, and <div> is a box by its opacity, padding-left. Give it a column of its own, or colour the words
+---
+<section style="width:100px;height:1080px"><p>a</p></section>
+line 1, column 17, <section>: width is "100px", and a slide of this deck is 1920px. Leave it out, and put what is smaller in a <div>
+---
+<section><p>a</p><aside><p>b<img src="file:dusk" alt=""></p></aside></section>
+line 1, column 25, <p>: Notes are paragraphs of words: write <p> in the <aside>. For a box on the slide, use a <div>
+---
+<section><p>a</p><aside><img src="file:dusk" alt=""></aside></section>
+line 1, column 25, <img>: Notes are paragraphs of words: write <p> in the <aside>. For a box on the slide, use a <div>
+---
+<section><div>a<hr style="display:inline">b</div></section>
+line 1, column 16, <hr>: border-top: 1px solid #9a9a9a makes a box of words in a line. Words take a colour, a font, a size, a weight, a spacing and a background. For a box, use a <div>, and put it and the words beside it in a group with display: flex and a gap
+line 1, column 16, <hr>: border-right: 1px solid #eeeeee makes a box of words in a line. Words take a colour, a font, a size, a weight, a spacing and a background. For a box, use a <div>, and put it and the words beside it in a group with display: flex and a gap
+line 1, column 16, <hr>: border-bottom: 1px solid #eeeeee makes a box of words in a line. Words take a colour, a font, a size, a weight, a spacing and a background. For a box, use a <div>, and put it and the words beside it in a group with display: flex and a gap
+line 1, column 16, <hr>: border-left: 1px solid #9a9a9a makes a box of words in a line. Words take a colour, a font, a size, a weight, a spacing and a background. For a box, use a <div>, and put it and the words beside it in a group with display: flex and a gap

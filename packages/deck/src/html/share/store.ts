@@ -50,7 +50,7 @@ export class Stored {
   }
 
   #slide(draft: DraftSlide): HtmlSlide {
-    const id = draft.node?.attributes.get("id")?.value;
+    const id = attributeOf(draft.node, "id");
     const slide = { ...this.#look(draft), attributes: draft.attributes, elements: draft.children.map((child) => this.#element(child)) };
     return { ...(id !== undefined && { id }), slide, notes: draft.notes };
   }

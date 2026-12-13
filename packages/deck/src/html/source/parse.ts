@@ -1,7 +1,7 @@
 import { Parser } from "htmlparser2";
 import { TooMuch } from "../faults/too-much.js";
 import { Lines } from "./lines.js";
-import { type Attribute, isTag, type TagNode, type TextNode } from "./nodes.js";
+import { type Attribute, classesIn, isTag, type TagNode, type TextNode } from "./nodes.js";
 
 const MOST_LETTERS = 200_000;
 const MOST_TAGS = 2_000;
@@ -12,7 +12,7 @@ const MOST_TEXT = `${String(MOST_LETTERS)} letters`;
 const pageNode = (tag: "html" | "body", parent?: TagNode): TagNode => ({
   tag,
   attributes: new Map(),
-  classes: [],
+  classes: classesIn(),
   children: [],
   parent,
   position: 1,
@@ -28,8 +28,6 @@ const bodyNode = (): TagNode => {
 };
 
 const PAGE_TAGS = new Set(["html", "head", "body"]);
-
-const classesOf = (value = ""): string[] => [...new Set(value.split(/\s+/u).filter((name) => name !== ""))];
 
 /** Where a value starts, from where its attribute does. */
 const valueOffset = (html: string, from: number): number => {
@@ -85,7 +83,7 @@ class Tree {
     const node = tag === "html" ? this.body.parent : this.body;
     if (node === undefined || tag === "head") return;
     node.attributes = this.#attributes;
-    node.classes = classesOf(this.#attributes.get("class")?.value);
+    node.classes = classesIn(this.#attributes.get("class")?.value);
   }
 
   #openTag(tag: string, at: number): void {
@@ -96,7 +94,7 @@ class Tree {
     if (this.#tags > MOST_TAGS) throw new TooMuch(`There are more than ${String(MOST_TAGS)} elements. Send fewer slides at once`, place);
     const parent = this.#open;
     const position = (parent.children.findLast(isTag)?.position ?? 0) + 1;
-    this.#open = { tag, attributes: this.#attributes, classes: classesOf(this.#attributes.get("class")?.value), children: [], parent, position, place };
+    this.#open = { tag, attributes: this.#attributes, classes: classesIn(this.#attributes.get("class")?.value), children: [], parent, position, place };
     parent.children.push(this.#open);
   }
 

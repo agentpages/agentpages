@@ -39,6 +39,7 @@ const WORDS: readonly [what: string, html: string, content: ElementContent][] = 
       ],
     },
   ],
+  ["the rows of a chart with the line ends of an old computer", '<chart>{"mark":"bar"}\r\rq,v\ra,1\r</chart>', { csv: "q,v\na,1" }],
   ["the rows of a chart", '<chart>{"mark":"bar"}\n\nq,v\na,1\n</chart>', { csv: "q,v\na,1" }],
 ];
 
@@ -98,6 +99,11 @@ test("[DECK-3] what is pinned in an element that is not positioned stands on the
 test("[DECK-3] a picture that CSS puts behind an element is a picture pinned in it", () => {
   const { slides } = accepted('<section><div style="background:url(file:dusk) center/cover;width:400px"><p>on it</p></div></section>');
   expect(slides[0]?.slide.elements[0]?.children[0]).toMatchObject({ kind: "picture", attributes: { file: "dusk" }, style: { position: "absolute", "object-fit": "cover" } });
+});
+
+test("[DECK-3] the rules of a page that names its slides reach elements alone", () => {
+  const { slides } = accepted("<style>section>p{color:red}</style><p>a</p>", { as: "elements" });
+  expect(slides.flatMap(stylesOf)).toEqual([{ kind: "text", attributes: { tag: "p" }, style: { color: "#ff0000" } }]);
 });
 
 test("[DECK-3] elements alone are read for a slide that is there, and keep clear of the ids it has", () => {

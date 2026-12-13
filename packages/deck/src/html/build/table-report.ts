@@ -1,5 +1,4 @@
 import type { StyleName } from "../../properties/styles.js";
-import { isInherited } from "../look/base.js";
 import type { Box } from "./boxes.js";
 import { WORD_LOOK } from "./marks.js";
 import { reportAttributes } from "./attributes.js";
@@ -12,7 +11,7 @@ const CELL_LOOK: readonly StyleName[] = [
 ];
 
 /** Whether a cell keeps a property. */
-export const isOfCell = (name: StyleName): boolean => isInherited(name) || WORD_LOOK.includes(name) || CELL_LOOK.includes(name);
+export const isOfCell = (name: StyleName): boolean => WORD_LOOK.includes(name) || CELL_LOOK.includes(name);
 
 /** Whether an element is a cell of a table. */
 export const isCell = ({ node: { tag } }: Box): boolean => tag === "th" || tag === "td";
@@ -22,5 +21,5 @@ export const reportCell = (making: Making, box: Box): void => {
   const { node, look } = box;
   reportAttributes(making, { node, known: isCell(box) ? ["colspan", "rowspan", "width", "height", "scope"] : [] });
   reportLook(making, uncut(look));
-  refuseLook(making, { look, code: "style_value", isKept: isOfCell, reasonOf: ({ name }) => `${name} on <${node.tag}> is not kept. A cell takes ${CELL_LOOK.join(", ")}, and what words take` });
+  refuseLook(making, { box, code: "style_value", isKept: isOfCell, reasonOf: ({ name }) => `${name} on <${node.tag}> is not kept. A cell takes ${CELL_LOOK.join(", ")}, and what words take` });
 };

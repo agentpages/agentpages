@@ -57,11 +57,12 @@ export const reportMark = ({ notices }: Making, { node: { tag }, look: { environ
 };
 
 /** Refuses what an item of a list, or a list in one, cannot have. */
-export const reportItem = (making: Making, { node, look }: Box): void => {
+export const reportItem = (making: Making, box: Box): void => {
+  const { node, look } = box;
   reportAttributes(making, { node, known: [] });
   reportLook(making, look);
   refuseLook(making, {
-    look,
+    box,
     code: "style_value",
     isKept: isOfItem,
     reasonOf: ({ name }) => `${name} on <${node.tag}> is not kept: an item of a list holds words and their look. Set row-gap and text-align on the list, or use list-style: none on it for items that are boxes`,

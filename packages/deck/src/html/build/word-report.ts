@@ -24,7 +24,7 @@ export const reportWords = (making: Making, box: Box): void => {
   reportLevel(making, box);
   reportAttributes(making, { node: box.node, known: ofWords(box.node) });
   refuseLook(making, {
-    look: box.look,
+    box,
     code: "words_box",
     isKept: (name) => !BOX_LOOK.has(name),
     reasonOf: ({ name, text }) => `${name}: ${cut(text)} makes a box of words in a line. Words take a colour, a font, a size, a weight, a spacing and a background. For a box, use a <div>, and put it and the words beside it in a group with display: flex and a gap`,

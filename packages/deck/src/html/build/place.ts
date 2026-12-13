@@ -1,6 +1,6 @@
 import type { Look } from "../look/look.js";
 import { numberText } from "../values/amount.js";
-import { declarationOf, type ElementDraft, hasOffsets, isPinned, pinnedAxes, rebased, valueOf } from "./draft.js";
+import { declarationOf, type ElementDraft, entriesOf, hasOffsets, isPinned, pinnedAxes, rebased, valueOf } from "./draft.js";
 
 const OFFSETS = ["left", "top", "right", "bottom"] as const;
 
@@ -10,7 +10,7 @@ const OFFSETS = ["left", "top", "right", "bottom"] as const;
 export const placedLook = (look: Look, isInFlex: boolean): Look => {
   const placed = new Map(look.entries);
   if (declarationOf(look, "vertical-align") === undefined) placed.delete("vertical-align");
-  for (const name of look.isPositioned ? [] : OFFSETS) placed.delete(name);
+  if (!look.isPositioned) for (const name of OFFSETS) placed.delete(name);
   if (!look.isPositioned && !isInFlex) placed.delete("z-index");
   return { ...look, entries: placed };
 };
@@ -39,7 +39,8 @@ export const isEscaping = (draft: ElementDraft): boolean => isPinned(draft) && h
 /** Something that was in an element, beside it: it looks as it did in there. */
 export const escaped = (draft: ElementDraft, look: Look): ElementDraft => {
   const moved = rebased(draft, look.around);
-  const fade = Number(valueOf(look, "opacity") ?? 1);
-  if (fade < 1) moved.entries.set("opacity", { value: numberText(fade * Number(valueOf(draft, "opacity") ?? 1)), isOwn: false });
-  return moved;
+  const fade = valueOf(look, "opacity");
+  if (fade === undefined) return moved;
+  const opacity = numberText(Number(fade) * Number(valueOf(draft, "opacity") ?? "1"));
+  return { ...moved, entries: new Map([...moved.entries, ...entriesOf({ opacity })]) };
 };

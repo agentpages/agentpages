@@ -1,13 +1,13 @@
-import type { SlideWords } from "../content.js";
 import { cut } from "../faults/faults.js";
-import type { Look } from "../look/look.js";
-import { isTag, type SourceNode, type TagNode } from "../source/nodes.js";
+import type { Environment, Look } from "../look/look.js";
+import { classesIn, isTag, type SourceNode, tagsIn, type TagNode } from "../source/nodes.js";
 import type { Surroundings } from "../values/amount.js";
 import { slideAttributesOf } from "./attributes.js";
 import { Blocks } from "./blocks.js";
-import { type Box, Boxes, type Inside, isBlank, isBox, isDrawn, isWords } from "./boxes.js";
+import { Boxes } from "./boxes.js";
 import { type DraftSlide, rebased } from "./draft.js";
 import { type Making, refuse, reportLook, withoutStrays } from "./making.js";
+import { isNotes, Notes } from "./notes.js";
 
 type Canvas = Surroundings["canvas"];
 
@@ -28,9 +28,6 @@ const strayReason = (tag: string): string =>
     ? "<svg> is in no slide. Put it in the <section> that shows it. Symbols and gradients go in the <defs> of each <svg> that uses them"
     : `<${tag}> is in no slide. Put each slide in a <section>, and beside those only a <style>`;
 
-/** Notes are in an `<aside>` right in the slide that says nothing of its look. Any other is on the slide. */
-const isNotes = (inside: Inside): inside is Box => isBox(inside) && inside.node.tag === "aside" && inside.node.attributes.size === 0;
-
 interface Section {
   node: TagNode;
   /** The looks of what it is in, the nearest first. */
@@ -42,20 +39,32 @@ export class Slides {
   readonly #making: Making;
   readonly #boxes: Boxes;
   readonly #blocks: Blocks;
+  readonly #notes: Notes;
   readonly #canvas: Canvas;
 
   constructor(making: Making, canvas: Canvas) {
     this.#making = making;
     this.#boxes = new Boxes(making);
     this.#blocks = new Blocks(making);
+    this.#notes = new Notes(making, this.#blocks.wording);
     this.#canvas = canvas;
   }
 
   in(body: TagNode): DraftSlide[] {
-    const { styler } = this.#making;
-    const page = body.parent && styler.lookOf(body.parent, { around: styler.outermost });
-    const look = styler.lookOf(body, { around: page?.environment ?? styler.outermost });
-    return this.#sections(body.children, [look, ...(page === undefined ? [] : [page])]).flatMap((section) => this.#slide(section));
+    return this.#sections(body.children, this.#looksTo(body)).flatMap((section) => this.#slide(section));
+  }
+
+  /** The looks of an element and of what it is in, the nearest first. */
+  #looksTo(node: TagNode): Look[] {
+    return this.#with(node, node.parent === undefined ? [] : this.#looksTo(node.parent));
+  }
+
+  #with(node: TagNode, above: Look[]): Look[] {
+    return [this.#making.styler.lookOf(node, { around: this.#around(above) }), ...above];
+  }
+
+  #around([nearest]: readonly Look[]): Environment {
+    return nearest?.environment ?? this.#making.styler.outermost;
   }
 
   #sections(nodes: readonly SourceNode[], above: Look[]): Section[] {
@@ -68,8 +77,7 @@ export class Slides {
         refuse(this.#making, { node, code: "tag_unknown", reason: strayReason(node.tag) });
         return [];
       }
-      const around = above[0]?.environment ?? this.#making.styler.outermost;
-      return this.#sections(node.children, [this.#making.styler.lookOf(node, { around }), ...above]);
+      return this.#sections(node.children, this.#with(node, above));
     });
   }
 
@@ -85,14 +93,14 @@ export class Slides {
 
   #slide({ node, above }: Section): DraftSlide[] {
     const { styler } = this.#making;
-    const box = this.#boxes.of(node, above[0]?.environment ?? styler.outermost);
+    const box = this.#boxes.of(node, this.#around(above));
     if (box === undefined) return [];
     this.#checkSize(box.look);
     reportLook(this.#making, withoutStrays(box.look, PAGE_STRAYS));
     const look = onCanvas(withBackground(box.look, above));
     const dressed = rebased({ node, entries: look.entries, themed: "slide", tagLook: {}, around: look.around }, styler.outermost);
     const { children } = this.#blocks.heldBy({ ...box, look, children: box.children.filter((child) => !isNotes(child)) });
-    return [{ ...dressed, attributes: slideAttributesOf(this.#making, node), children, notes: box.children.filter(isNotes).flatMap((aside) => this.#notes(aside)) }];
+    return [{ ...dressed, node, attributes: slideAttributesOf(this.#making, node), children, notes: box.children.filter(isNotes).flatMap((aside) => this.#notes.in(aside)) }];
   }
 
   #checkSize({ entries }: Look): void {
@@ -104,23 +112,6 @@ export class Slides {
       this.#making.faults.add({ code: "style_value", place, element, property: name, reason: `${name} is "${cut(text)}", and a slide of this deck is ${size}. Leave it out, and put what is smaller in a <div>` });
     }
   }
-
-  /** The paragraphs of the notes. */
-  #notes({ children, look }: Box): SlideWords[][] {
-    const paragraphs: Inside[][] = [[]];
-    for (const child of children) {
-      if (isWords(child)) paragraphs.at(-1)?.push(child);
-      else paragraphs.push(this.#paragraph(child), []);
-    }
-    return paragraphs.filter((one) => !one.every(isBlank)).map((one) => this.#blocks.wording.of(one, { around: look.environment }));
-  }
-
-  #paragraph(inside: Inside): Inside[] {
-    if (!isBox(inside)) return [inside];
-    if (!isDrawn(inside) && inside.children.every(isWords)) return inside.children;
-    refuse(this.#making, { node: inside.node, code: "words_box", reason: "Notes are paragraphs of words: write <p> in the <aside>. For a box on the slide, use a <div>" });
-    return [];
-  }
 }
 
 const hasSection = ({ children }: TagNode): boolean => children.some((child) => isTag(child) && (child.tag === "section" || hasSection(child)));
@@ -128,9 +119,9 @@ const hasSection = ({ children }: TagNode): boolean => children.some((child) => 
 /** A slide that says nothing of what is behind it shows what the page has there. */
 const withBackground = (look: Look, above: readonly Look[]): Look => {
   const behind = above.find(({ entries }) => entries.has("background"));
-  const entry = behind?.entries.get("background");
-  if (look.entries.has("background") || behind === undefined || entry === undefined) return look;
-  return { ...look, behind: behind.behind, entries: new Map([...look.entries, ["background", { ...entry, isOwn: false }]]) };
+  if (look.entries.has("background") || behind === undefined) return look;
+  const background = new Map([...behind.entries].filter(([name]) => name === "background"));
+  return { ...look, behind: behind.behind, entries: new Map([...look.entries, ...background]) };
 };
 
 const onCanvas = (look: Look): Look => {
@@ -141,7 +132,7 @@ const onCanvas = (look: Look): Look => {
 
 /** Elements that no slide is written around, on a slide that says nothing. */
 export const wrapped = (body: TagNode): void => {
-  const section: TagNode = { tag: "section", attributes: new Map(), classes: [], children: body.children, parent: body, position: 1, place: body.place };
-  for (const child of section.children) if (isTag(child)) child.parent = section;
+  const section: TagNode = { tag: "section", attributes: new Map(), classes: classesIn(), children: body.children, parent: body, position: 1, place: body.place };
+  for (const child of tagsIn(section)) child.parent = section;
   body.children = [section];
 };

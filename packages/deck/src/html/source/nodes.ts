@@ -34,6 +34,9 @@ export const isTag = (node: SourceNode): node is TagNode => "tag" in node;
 /** The elements in an element. */
 export const tagsIn = ({ children }: TagNode): TagNode[] => children.filter(isTag);
 
+/** The names in the text of a `class`. */
+export const classesIn = (text?: string): string[] => [...new Set(text?.match(/\S+/gu))];
+
 export const attributeOf = (node: TagNode, name: string): string | undefined => node.attributes.get(name)?.value;
 
 /** A tag as a message names it, with the id or the class that tells it from others. */
