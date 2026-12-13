@@ -21,7 +21,7 @@ const near = (a: BoardBox, b: BoardBox): boolean => {
 const exceedsFivePercent = ([a, b]: [BoardBox, BoardBox], size: number): boolean => {
   const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
   const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
-  return w > 0 && h > 0 && w * h * 20 > size;
+  return w * h * 20 > size;
 };
 
 const crossing = (scene: BoardScene, [line, other]: [BoardLine, Located]): BoardFinding | undefined => {
@@ -59,23 +59,37 @@ const record = (result: BoardFindings, finding: BoardFinding | undefined): void 
   else result.shown.push(finding);
 };
 
-const checkItem = (scene: BoardScene, [item, items, result]: [Located, readonly Located[], BoardFindings]): void => {
-  const { element, box } = item;
+const hasNear = (byX: readonly Located[], [item, at]: [Located, number]): boolean => {
+  for (let d = 1; ; d += 1) {
+    const [left, right] = [byX[at - d], byX[at + d]];
+    if (left === undefined && right === undefined) return false;
+    if ((left !== undefined && near(item.box, left.box)) || (right !== undefined && near(item.box, right.box))) return true;
+  }
+};
+
+const checkItem = (byX: readonly Located[], [item, at, result]: [Located, number, BoardFindings]): void => {
+  const { element } = item;
   const size = "text-size" in element ? overflow(element) : undefined;
   if (size !== undefined) record(result, { finding: "text_overflow", element: element.id, size });
-  if (items.length > 1 && !items.some((other) => other !== item && near(box, other.box))) record(result, { finding: "far", element: element.id });
+  if (byX.length > 1 && !hasNear(byX, [item, at])) record(result, { finding: "far", element: element.id });
+};
+
+const checkPairs = (scene: BoardScene, [byX, ids, i, a, result]: [readonly Located[], ReadonlySet<string>, number, Located, BoardFindings]): void => {
+  const aTouched = ids.has(a.element.id);
+  const right = a.box.x + a.box.w;
+  let j = i + 1;
+  for (let b = byX[j]; b !== undefined && b.box.x < right; j += 1, b = byX[j]) {
+    if (aTouched || ids.has(b.element.id)) record(result, pair(scene, [a, b]));
+  }
 };
 
 export const findings = (scene: BoardScene, touched: Set<string>): BoardFindings => {
   const result: BoardFindings = { shown: [], more: 0 };
-  const items = locations(scene);
+  const byX = locations(scene).toSorted((one, other) => one.box.x - other.box.x);
   const ids = affected(scene, touched);
-  for (const [i, a] of items.entries()) {
-    const aTouched = ids.has(a.element.id);
-    if (aTouched) checkItem(scene, [a, items, result]);
-    const rest = items.slice(i + 1);
-    const others = aTouched ? rest : rest.filter((b) => ids.has(b.element.id));
-    for (const b of others) record(result, pair(scene, [a, b]));
+  for (const [i, a] of byX.entries()) {
+    if (ids.has(a.element.id)) checkItem(byX, [a, i, result]);
+    checkPairs(scene, [byX, ids, i, a, result]);
   }
   return result;
 };

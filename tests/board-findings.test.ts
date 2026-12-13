@@ -1,7 +1,7 @@
 import { type BoardShape, type BoardSticky, type BoardText, wordRoom } from "@agentpages/board";
 import type { BoardFinding, NewBoardElement } from "@agentpages/protocol";
 import { boxOn, elementOn, point } from "./support/board.ts";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { arrow, editBoard, startBoard, sticky } from "./support/board-agent.ts";
 
 const findings = (...elements: NewBoardElement[]): BoardFinding[] => editBoard(startBoard(), { op: "insert", elements }).findings.shown;
@@ -35,7 +35,10 @@ test("[BOARD-7] far measures distance between boxes, strictly over 2000 from eve
   expect(findings(a, sticky("b", [0, -2200]))).toStrictEqual([]);
   expect(findings(a, sticky("b", [1400, 1800]))).toStrictEqual([]);
   expect(findings(a, sticky("b", [1400, 1801]))).toStrictEqual([{ finding: "far", element: "a" }, { finding: "far", element: "b" }]);
+  expect(findings(a, sticky("b", [0, -2201]))).toStrictEqual([{ finding: "far", element: "a" }, { finding: "far", element: "b" }]);
   expect(findings(a, sticky("b", [200, 0]), sticky("c", [0, -2201]))).toStrictEqual([{ finding: "far", element: "c" }]);
+  const untouchedFar = startBoard(a, sticky("b", [200, 0]), sticky("u", [0, -2201]));
+  expect(editBoard(untouchedFar, { op: "set", target: { element: "a" }, set: { fill: "blue" } }).findings.shown).toStrictEqual([]);
 });
 
 const line = (from: [number, number], to: [number, number]): NewBoardElement => ({ id: "l", kind: "line", from: point(...from), to: point(...to) });
@@ -172,4 +175,14 @@ test("[BOARD-7] groups do not count line crossings and an attached line is check
   expect(editBoard(board, { op: "place", target: { element: "sink" }, at: point(500, 600) }).findings.shown).toStrictEqual([
     { finding: "line_crosses", line: "edge", element: "bottom" },
   ]);
+});
+
+test("[BOARD-7] x-sweep skips touching and non-overlapping boxes without comparing pairs", () => {
+  const row = Array.from({ length: 10 }, (_, i) => sticky(`s${String(i)}`, [i * 200, 0]));
+  const board = startBoard(...row);
+  const mins = vi.spyOn(Math, "min");
+  editBoard(board, { op: "set", target: { element: "s0" }, set: { fill: "blue" } });
+  const calls = mins.mock.calls.length;
+  vi.restoreAllMocks();
+  expect(calls).toBe(2);
 });
