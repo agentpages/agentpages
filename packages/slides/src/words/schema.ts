@@ -40,7 +40,7 @@ const ContentSchema = v.union([
 ]);
 
 /** What the elements of one slide hold, by their ids, and the paragraphs of its notes. */
-interface HeldWords {
+export interface HeldWords {
   contents: Record<string, ElementContent>;
   notes: SlideWords[][];
 }

@@ -65,11 +65,13 @@ test("[SLIDE-28] [PAGES-23] a show has all of the screen, a click goes on, and l
   await expect(screenOf(view)).toHaveAttribute("data-mode", "browse");
 });
 
-test("[DECK-25] an agent gets the picture of a deck that a person sees", async ({ page, command }) => {
+test("[DECK-25] [DECK-31] an agent gets the picture of a deck that a person who reads it sees, with nothing to change it by", async ({ browser, command }) => {
   const deck = await publishDeck(command, { html: DRAWN });
   const rendered = (await deck.render()).toString("base64");
-  await page.setViewportSize({ width: 1280, height: 844 });
-  await (await openDeck(page, deck)).locator(".strip img[src]").waitFor();
+  const page = await (await browser.newContext({ viewport: { width: 1280, height: 844 } })).newPage();
+  const view = await openDeck(page, { url: await deck.share() });
+  await view.locator(".strip img[src]").waitFor();
+  await expect(view.locator(".overlay, .tools, [role=application]")).toHaveCount(0);
   const seen = (await page.locator("iframe").screenshot()).toString("base64");
 
   await expectSame(page, { originals: [seen], others: [rendered] });

@@ -55,7 +55,7 @@
     },
     {
       "path": "packages/slides/dist/view.html",
-      "limit": "124 kB",
+      "limit": "150 kB",
       "disablePlugins": [
         "@size-limit/esbuild"
       ],

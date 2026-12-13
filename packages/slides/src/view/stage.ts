@@ -1,4 +1,5 @@
 import { make } from "../dom/make.js";
+import type { SlideView } from "../draw/slide-view.js";
 import type { Pictures } from "../draw/pictures.js";
 import type { Where } from "../place/moves.js";
 import { type BoxedSlide, slideIn } from "./fit.js";
@@ -11,7 +12,10 @@ export interface StagePorts {
   openLink: (address: string) => unknown;
 }
 
-const linkAt = (event: Event): string | null | undefined => event.composedPath().find((one) => one instanceof HTMLAnchorElement)?.getAttribute("href");
+const anchorAt = (event: Event): HTMLAnchorElement | undefined => event.composedPath().find((one) => one instanceof HTMLAnchorElement);
+
+/** The address of the link that something happened on, if there is one. */
+export const linkAt = (event: Event): string | undefined => anchorAt(event)?.getAttribute("href") ?? undefined;
 
 /** Whether a click is for what it is on, as a link or a video has its own. */
 const isTaken = (event: Event): boolean => event.composedPath().some((one) => one instanceof HTMLAnchorElement || (one instanceof HTMLVideoElement && one.controls));
@@ -23,6 +27,8 @@ export class Stage {
   readonly #box: HTMLElement;
   readonly #note = make("p", { attributes: { class: "note" } });
   readonly #slide: BoxedSlide;
+  /** Whether what is on the slide is held, and not used: no link opens by a click and no video plays. */
+  isHeld = false;
 
   constructor(ports: StagePorts) {
     this.#ports = ports;
@@ -31,10 +37,23 @@ export class Stage {
     this.#slide = slideIn(this.#box);
     this.element.addEventListener("click", (event) => {
       const address = linkAt(event);
-      if (typeof address !== "string") return;
+      if (address === undefined) return;
       event.preventDefault();
-      ports.openLink(address);
+      if (!this.isHeld) this.openLink(address);
     });
+  }
+
+  /** What the slide is in, and takes the keys. */
+  get box(): HTMLElement {
+    return this.#box;
+  }
+
+  get view(): SlideView {
+    return this.#slide.view;
+  }
+
+  openLink(address: string): void {
+    this.#ports.openLink(address);
   }
 
   /** Calls back for a click on the stage that nothing on the slide takes. */
@@ -56,6 +75,6 @@ export class Stage {
     this.#note.textContent = at === "end" ? "End of the show. Go on to leave it." : "No slides yet. Ask your agent to write some.";
     if (!isSlide) return;
     this.#box.setAttribute("aria-label", nameOf(deck, at));
-    this.#slide.draw({ ...deck.slide(at.id), theme: deck.theme, pictures: this.#ports.pictures, isStill: false });
+    this.#slide.draw({ ...deck.slide(at.id), theme: deck.theme, pictures: this.#ports.pictures, isStill: this.isHeld });
   }
 }

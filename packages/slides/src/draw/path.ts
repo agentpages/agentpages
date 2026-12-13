@@ -1,3 +1,5 @@
+import { type Area, middleOf, type Point } from "../arrange/geometry/area.js";
+
 /** Where a line ends, and which way it leaves from there: one step along one axis. */
 export interface LinePoint {
   x: number;
@@ -6,36 +8,21 @@ export interface LinePoint {
   dy: number;
 }
 
-/** A box on a slide, in px of the slide. */
-export interface SlideArea {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-}
-
 export type BoxSide = "top" | "right" | "bottom" | "left";
 
 const WAYS: Readonly<Record<BoxSide, { dx: number; dy: number }>> = { top: { dx: 0, dy: -1 }, right: { dx: 1, dy: 0 }, bottom: { dx: 0, dy: 1 }, left: { dx: -1, dy: 0 } };
 
-export interface SlideSpot {
-  x: number;
-  y: number;
-}
-
-export const middleOf = ({ left, top, width, height }: SlideArea): SlideSpot => ({ x: left + width / 2, y: top + height / 2 });
-
 const SIDES: BoxSide[] = ["top", "bottom", "left", "right"];
 
 /** The side of a box that looks at a spot: the one that is furthest that way, as a share of the box. */
-const sideTo = (box: SlideArea, to: SlideSpot): BoxSide => {
+const sideTo = (box: Area, to: Point): BoxSide => {
   const { x, y } = middleOf(box);
   const reach = (side: BoxSide): number => (WAYS[side].dx * (to.x - x)) / Math.max(box.width, 1) + (WAYS[side].dy * (to.y - y)) / Math.max(box.height, 1);
   return SIDES.reduce((best, side) => (reach(side) > reach(best) ? side : best));
 };
 
 /** The end of a line at the side of a box, or at the side that looks at where the line goes. */
-export const pointAt = (box: SlideArea, { side, to }: { side: BoxSide | undefined; to: SlideSpot }): LinePoint => {
+export const pointAt = (box: Area, { side, to }: { side: BoxSide | undefined; to: Point }): LinePoint => {
   const way = WAYS[side ?? sideTo(box, to)];
   const { x, y } = middleOf(box);
   return { x: x + (way.dx * box.width) / 2, y: y + (way.dy * box.height) / 2, ...way };

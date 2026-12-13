@@ -35,8 +35,8 @@ const drawHolder: Draw = (one, drawing) => makeNamed(tagOf(one), { children: hel
 const drawLine: Draw = (one, { theme, late }) => {
   const line = makeNamed("line");
   const stroke = strokeOf(lookOfElement(theme, one)["border-top"]);
-  late.push(({ boxOf, originOf }) => {
-    const drawn = lineOf({ attributes: one.attributes, stroke, origin: originOf(line), boxOf });
+  late.push(({ boxOf, areaOf }) => {
+    const drawn = lineOf({ attributes: one.attributes, stroke, origin: areaOf(line), boxOf });
     line.replaceChildren(makeSvg("svg", { attributes: { width: 1, height: 1 }, children: drawn === undefined ? [] : [drawn] }));
   });
   return line;

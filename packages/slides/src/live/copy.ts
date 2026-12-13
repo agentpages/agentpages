@@ -1,27 +1,37 @@
 import type { State } from "@agentpages/client";
 import { type DeckReading, readDeck, readSlide, type Slide, type SlideReading } from "@agentpages/deck";
 import { type Change, DECK, type Document } from "@agentpages/protocol";
-import { type Contents, contentsIn, NO_WORDS, WORDS } from "../words/words.js";
+import type * as Y from "yjs";
+import { KeptWords } from "../words/kept.js";
+import { WORDS } from "../words/words.js";
 import { LiveReading } from "./reading.js";
 
-type Named = Pick<Document, "collection" | "id">;
+/** One document of a deck. */
+export type DeckPart = Pick<Document, "collection" | "id">;
 
 type Held = LiveReading<DeckReading> | LiveReading<SlideReading>;
 
+interface CopyPorts {
+  state: State;
+  /** Called with what a person changes in a live document here. */
+  written: (part: DeckPart, update: Uint8Array) => void;
+}
+
 /** What a view has of the documents of a deck. */
 export class Copy {
-  readonly #state: State;
+  readonly words: KeptWords = new KeptWords();
+  readonly #ports: CopyPorts;
   readonly #decks = new Map<string, LiveReading<DeckReading>>();
   readonly #slides = new Map<string, LiveReading<SlideReading>>();
-  readonly #words = new Map<string, Contents>();
+  #isListed = false;
 
-  constructor(state: State) {
-    this.#state = state;
+  constructor(ports: CopyPorts) {
+    this.#ports = ports;
   }
 
-  /** Whether every live document was read. */
+  /** Whether the documents are known, and every live one was read. */
   get isRead(): boolean {
-    return [...this.#decks.values(), ...this.#slides.values()].every(({ isRead }) => isRead);
+    return this.#isListed && [...this.#decks.values(), ...this.#slides.values()].every(({ isRead }) => isRead);
   }
 
   deck(id: string): DeckReading | undefined {
@@ -32,34 +42,54 @@ export class Copy {
     return this.#slides.get(id)?.says.slide;
   }
 
-  contents(id: string): Contents {
-    return this.#words.get(id) ?? NO_WORDS;
+  /** A live document to write in. One that nobody wrote yet begins here. */
+  yjs(part: DeckPart): Y.Doc {
+    const held = this.#held(part);
+    if (held !== undefined) return held.yjs;
+    const begun = this.#made(part);
+    begun.isRead = true;
+    return begun.yjs;
+  }
+
+  /** Takes every document there is. Resolves with whether each could be read. */
+  addAll(documents: readonly Document[]): Promise<boolean>[] {
+    this.#isListed = true;
+    this.words.keepOnly(new Set(documents.flatMap(({ collection, id }) => (collection === WORDS ? [id] : []))));
+    return documents.map((document) => this.add(document));
   }
 
   /** Takes a document as it is. Resolves with whether it could be read. */
   add(document: Document): Promise<boolean> {
     const { collection, id, revision, data } = document;
-    if (collection !== WORDS) return this.#made(document).open(this.#state.live({ collection, id }), revision);
-    this.#words.set(id, contentsIn(data));
+    if (collection !== WORDS) return (this.#held(document) ?? this.#made(document)).open(this.#ports.state.live({ collection, id }), revision);
+    this.words.take(id, data);
     return Promise.resolve(true);
   }
 
   /** Takes a change of a document. Resolves with whether the document could be read, if this is the first of it. Only a live one has an update (LIVE-7). */
-  change({ collection, id, document, update }: Change): Promise<boolean> {
-    const held = (collection === DECK ? this.#decks : this.#slides).get(id);
+  change(change: Change): Promise<boolean> {
+    const { id, document, update } = change;
+    const held = this.#held(change);
     if (update !== undefined && held !== undefined) held.merge(update);
-    else if (document === null) this.#words.delete(id);
+    else if (document === null) this.words.drop(id);
     else return this.add(document);
     return Promise.resolve(true);
   }
 
-  #made({ collection, id }: Named): Held {
+  #held({ collection, id }: DeckPart): Held | undefined {
+    return (collection === DECK ? this.#decks : this.#slides).get(id);
+  }
+
+  #made({ collection, id }: DeckPart): Held {
+    const written = (update: Uint8Array): void => {
+      this.#ports.written({ collection, id }, update);
+    };
     if (collection === DECK) {
-      const deck = new LiveReading(readDeck);
+      const deck = new LiveReading({ read: readDeck, written });
       this.#decks.set(id, deck);
       return deck;
     }
-    const slide = new LiveReading(readSlide);
+    const slide = new LiveReading({ read: readSlide, written });
     this.#slides.set(id, slide);
     return slide;
   }

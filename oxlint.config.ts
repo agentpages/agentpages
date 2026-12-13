@@ -18,6 +18,16 @@ const noUiFramework = {
   message: "This package is framework-free.",
 };
 
+const knowsNothingOfSlides = {
+  regex: "/(dom|draw|edit|live|place|type|view|words)/",
+  message: "arrange/ knows only of boxes and points, so that a whiteboard can use it.",
+};
+
+const knowsNothingOfEditing = {
+  regex: "/(edit|view)/",
+  message: "What draws and reads a deck knows nothing of what changes it.",
+};
+
 const restrictImports = (patterns: object[]): NonNullable<OxlintOverride["rules"]> => ({
   "eslint/no-restricted-imports": ["error", { patterns }],
 });
@@ -67,6 +77,8 @@ export default defineConfig({
     boundary("deck", [onlyThesePackages(["protocol", "prose"]), noUiFramework]),
     boundary("doc", [onlyThesePackages(["protocol", "client", "prose"])]),
     boundary("slides", [onlyThesePackages(["protocol", "client", "prose", "deck"]), noUiFramework]),
+    { files: ["packages/slides/src/arrange/**"], rules: restrictImports([relativeIntoAnotherPackage, onlyThesePackages(["protocol"]), knowsNothingOfSlides, noUiFramework]) },
+    { files: ["packages/slides/src/{draw,live,words,place}/**"], rules: restrictImports([relativeIntoAnotherPackage, onlyThesePackages(["protocol", "client", "prose", "deck"]), knowsNothingOfEditing, noUiFramework]) },
     boundary("renderer", [onlyThesePackages(["protocol", "server", "renderer"]), noUiFramework]),
     boundary("agentpages", [onlyThesePackages(["protocol", "storage", "server", "sqlite", "mcp", "doc", "prose", "deck", "slides", "shell", "renderer"])]),
     testsUsePublicApi,

@@ -4,12 +4,11 @@ import type { Canvas } from "../draw/slide-view.js";
 import { titleOf } from "../draw/title.js";
 import type { DeckNow } from "../live/feed.js";
 import { type PlacedSlide, type SlideRun, runsOf } from "../place/order.js";
-import type { Contents } from "../words/words.js";
+import type { WordsOfSlide } from "../words/words.js";
 
 /** A slide as it is now. */
-interface SlideNow {
+export interface SlideNow extends WordsOfSlide {
   slide: Slide;
-  contents: Contents;
 }
 
 /** A deck as the view shows it. */
@@ -31,7 +30,7 @@ const isSame = (one: Theme, other: Theme): boolean => JSON.stringify(one) === JS
 export const shownDeck = (now: DeckNow, before: ShownDeck | undefined): ShownDeck => {
   const { attributes, theme, outline } = now.deck ?? NO_DECK;
   const runs = runsOf(outline);
-  const slide = (id: string): SlideNow => ({ slide: now.slide(id) ?? EMPTY, contents: now.contents(id) });
+  const slide = (id: string): SlideNow => ({ slide: now.slide(id) ?? EMPTY, ...now.words(id) });
   return {
     canvas: { width: attributes.size === "4:3" ? 1440 : 1920, height: 1080 },
     theme: before !== undefined && isSame(before.theme, theme) ? before.theme : theme,

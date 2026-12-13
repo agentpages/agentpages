@@ -1,13 +1,18 @@
 import type { SlideElement, Theme } from "@agentpages/deck";
+import type { Area, Point } from "../arrange/geometry/area.js";
 import type { Contents } from "../words/words.js";
 import type { BoxOf } from "./line.js";
-import type { SlideSpot } from "./path.js";
 import type { Pictures } from "./pictures.js";
 
 /** Where things are on a slide once it is laid out, in px of the slide. */
 export interface SlideLayout {
   boxOf: BoxOf;
-  originOf: (element: Element) => SlideSpot;
+  areaOf: (element: Element) => Area;
+  /** How large a px of the slide is in the window, and where the slide begins there. */
+  scale: number;
+  origin: Point;
+  /** How wide the border of the slide is at its left and its top. */
+  border: Point;
 }
 
 /** Draws what goes by where other things are, or by its own size, once the slide is laid out. */

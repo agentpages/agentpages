@@ -781,6 +781,20 @@ A page of the type `slides` is a deck. Its collections are `deck` and `slides` (
 - A view that could not read a document reads the deck anew after `syncIntervalMs`, and shows what it had until then. `[DECK-29]`
 - A show passes over the slides that are `skipped`. After the last one it shows that it ended, and goes on from there to leave. `[DECK-30]`
 
+A person who may write the page changes the deck in the same view:
+
+- Who may only read gets nothing to change the deck by, and neither does a picture of `pages_render`. `[DECK-31]`
+- What a person does until they let go, be it a drag or a key that is held, is one commit and one step of undo. It writes only the properties that it changes. `[DECK-32]`
+- An undo takes back the last step of this person in this view, over however many documents, and nothing that others did. A redo does it again until the person does something else. `[DECK-33]`
+- A pinned element that is dragged gets another `left` and `top`. One in the flow gets another place among those beside it. One that is dragged out of what it stands in becomes pinned on the slide where it is dropped, with the look that it had from there. `[DECK-34]`
+- A resize or a turn of a pinned element leaves what is opposite the handle, or its middle, where it is. What is pinned in a group grows with the group. `[DECK-35]`
+- Grouping and ungrouping leave every element where it shows. `[DECK-36]`
+- An element that is `locked`, or stands in one that is, can be selected and not changed. `[DECK-37]`
+- What others write shows during a drag, which goes on with what is left of what it holds, and ends without a commit when nothing is. `[DECK-38]`
+- When a commit of a person fails for good, the view reads the deck anew, says that the change was not saved, and no longer offers to undo what came before. `[DECK-39]`
+- What a person pastes is checked as what anyone writes. Its elements get new ids, and lines between them stay bound. `[DECK-40]`
+- The slides of a deck are added, moved, duplicated, skipped and deleted in the strip. A new slide looks as the one that it comes after. `[DECK-41]`
+
 ## 7. Reliability
 
 A client must be able to assume that the network fails, that requests arrive twice, and that notifications arrive late, out of order or not at all.

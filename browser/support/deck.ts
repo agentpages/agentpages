@@ -9,6 +9,8 @@ export interface PublishedDeck {
   pageId: string;
   url: string;
   commit: (ops: Op[]) => Promise<void>;
+  /** Lets everyone who has the link read the deck, and resolves with the link. */
+  share: () => Promise<string>;
   /** The picture an agent gets of the page, at the size that it has when the agent names none. */
   render: () => Promise<Buffer>;
 }
@@ -55,6 +57,11 @@ export const publishDeck = async (deployment: Deployment, { html, title = "Deck"
     pageId,
     url: published.value.url,
     commit,
+    share: async () => {
+      const shared = validate(TOOL_SCHEMAS.pages_set_access.result, (await called(agent, ["pages_set_access", { pageId, opId: randomUUID(), access: "link-read" }])).structuredContent);
+      if (!shared.ok) throw new Error("The page was not shared.");
+      return shared.value.url;
+    },
     render: async () => {
       const { content } = await called(agent, ["pages_render", { pageId }]);
       return Buffer.from(content.flatMap((one) => (one.type === "image" ? [one.data] : [])).join(""), "base64");
@@ -63,7 +70,7 @@ export const publishDeck = async (deployment: Deployment, { html, title = "Deck"
 };
 
 /** Opens a deck, and resolves with its view once a slide shows. */
-export const openDeck = async (page: Page, { url }: PublishedDeck): Promise<FrameLocator> => {
+export const openDeck = async (page: Page, { url }: Pick<PublishedDeck, "url">): Promise<FrameLocator> => {
   await page.goto(url);
   const view = page.frameLocator("iframe");
   await view.locator(".box section").waitFor();

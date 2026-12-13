@@ -3,6 +3,7 @@ import { type SlideSource, SlideView } from "../draw/slide-view.js";
 
 /** A slide in a box, as large as the box lets it be. */
 export interface BoxedSlide {
+  view: SlideView;
   draw: (source: SlideSource) => void;
   /** Stops following the size of the box. */
   stop: Cancel;
@@ -18,6 +19,7 @@ export const slideIn = (box: HTMLElement): BoxedSlide => {
   const observer = new ResizeObserver(fit);
   observer.observe(box);
   return {
+    view,
     draw: (source) => {
       view.draw(source);
       fit();
