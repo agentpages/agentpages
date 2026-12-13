@@ -38,6 +38,7 @@ test("[SLIDE-44] the PowerPoint boxes of the board report agree with the viewer 
   const shown = await inTurn([1, 2, 3, 4], async (number) => {
     await view.getByRole("group", { name: `Slide ${String(number)} of` }).waitFor();
     const elements = await measured(view);
+    await view.locator(".box section").screenshot({ path: test.info().outputPath(`slide-${String(number)}.png`) });
     await page.keyboard.press("ArrowRight");
     return { number, elements };
   });
