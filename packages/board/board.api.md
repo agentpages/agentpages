@@ -22,7 +22,9 @@ export interface Board {
 
 // @public
 export interface BoardChange {
-    ids: ReadonlySet<string>;
+    board: Board;
+    changed: ReadonlySet<string>;
+    gone: ReadonlySet<string>;
     isRearranged: boolean;
 }
 
@@ -133,9 +135,6 @@ export const propertyFault: (kind: BoardKind, write: PropertyWrite) => PropertyF
 
 // @public
 export const readBoard: (yjs: Y.Doc) => Board;
-
-// @public
-export const readElement: (yjs: Y.Doc, id: string) => BoardElement | undefined;
 
 // @public
 export const scaled: (element: BoardElement, scaling: Scaling) => StoredProperties;

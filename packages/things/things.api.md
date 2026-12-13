@@ -81,9 +81,6 @@ export const ID: Rule<string>;
 // @public
 export const inRoot: (entries: Entries, root: string) => ReadonlyMap<string, unknown>;
 
-// @public (undocumented)
-export const isPresent: (thing: Thing | undefined) => thing is Present;
-
 // @public
 export interface KindRule {
     // (undocumented)
