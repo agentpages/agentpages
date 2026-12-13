@@ -1,10 +1,9 @@
-import { isInherited } from "../look/base.js";
 import { type Box, type Inside, isBlank, isBox, isWords } from "./boxes.js";
 import { lookBeside, WORD_LOOK } from "./marks.js";
 
 /** What an element says of its look that words do not have. */
 export const boxLookOf = (box: Box): string[] =>
-  Object.keys(lookBeside(box, { names: [...box.look.entries.keys()].filter((name) => !WORD_LOOK.includes(name) && !isInherited(name)), implied: {} }));
+  Object.keys(lookBeside(box, { names: [...box.look.entries.keys()].filter((name) => !WORD_LOOK.includes(name)), implied: {} }));
 
 /** Whether something is words, or a block that is nothing but a line of them. */
 export const isLine = (inside: Inside): boolean =>

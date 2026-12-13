@@ -1,7 +1,7 @@
 import { missingFile } from "./attributes.js";
 import { behindOf, pictureEntries } from "./backing.js";
 import { type Box, isBlank } from "./boxes.js";
-import type { ElementDraft } from "./draft.js";
+import { declarationOf, type ElementDraft } from "./draft.js";
 import type { Making } from "./making.js";
 import { draftOf } from "./parts.js";
 
@@ -27,8 +27,9 @@ export class Pictures {
   }
 
   #fileOf({ node, look }: Box, source: string): string {
-    const id = source.replace(/^file:/u, "");
-    if (!source.startsWith("file:") || !this.#making.files.has(id)) missingFile(this.#making, { node, property: "background", id: source, at: look.entries.get("background")?.declaration });
+    const id = source.slice("file:".length);
+    const isThere = source.startsWith("file:") && this.#making.files.has(id);
+    if (!isThere) missingFile(this.#making, { node, property: "background", id: source, at: declarationOf(look, "background") });
     return id;
   }
 }

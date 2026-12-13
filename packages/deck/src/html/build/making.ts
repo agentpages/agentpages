@@ -1,3 +1,5 @@
+import type { StyleName } from "../../properties/styles.js";
+import type { Declaration } from "../css/sheet.js";
 import type { Faults, HtmlFaultCode, Place } from "../faults/faults.js";
 import { unknownReason, valueReason } from "../look/hints.js";
 import { isIdle, slightReason } from "../look/idle.js";
@@ -5,6 +7,7 @@ import type { Environment, Look, Misfit, Stray } from "../look/look.js";
 import type { Styler } from "../look/styler.js";
 import { textOfAll } from "../css/nodes.js";
 import { type TagNode, tagText } from "../source/nodes.js";
+import { naturalOf } from "./draft.js";
 
 /** What all that turns HTML into elements shares. */
 export interface Making {
@@ -13,6 +16,8 @@ export interface Making {
   notices: Set<string>;
   /** The ids of the files that a picture may show. */
   files: ReadonlySet<string>;
+  /** The elements that lines lead to. */
+  ends: { node: TagNode; name: "from" | "to"; id: string }[];
 }
 
 /** The look of an element, or nothing when its CSS hides it, which a notice says. */
@@ -35,7 +40,8 @@ interface Refusal {
 
 /** Refuses something about an element, where it starts or at one of its attributes. */
 export const refuse = ({ faults }: Making, { node, code, reason, property, at }: Refusal): void => {
-  faults.add({ code, place: at?.place ?? node.attributes.get(property ?? "")?.place ?? node.place, element: tagText(node), reason, ...(property === undefined ? {} : { property }) });
+  const written = property === undefined ? undefined : node.attributes.get(property);
+  faults.add({ code, place: (at ?? written ?? node).place, element: tagText(node), reason, ...(property !== undefined && { property }) });
 };
 
 /** Refuses a value that is none of its property. */
@@ -45,16 +51,39 @@ export const refuseMisfit = ({ faults }: Making, { name, message, code, declarat
 };
 
 const refuseStray = ({ faults }: Making, { name, parts, declaration }: Stray): void => {
-  const reason = name === "display" ? valueReason(name, textOfAll(parts)) : unknownReason(name);
-  faults.add({ code: name === "display" ? "style_value" : "style_unknown", place: declaration.place, element: declaration.element, property: declaration.name, reason });
+  const { place, element, name: property } = declaration;
+  if (name === "display") faults.add({ code: "style_value", place, element, property, reason: valueReason(name, textOfAll(parts)) });
+  else faults.add({ code: "style_unknown", place, element, property, reason: unknownReason(name) });
 };
 
 /** Refuses what the CSS says of an element and no slide can keep, but for the properties that do nothing to this one. */
-export const reportLook = (making: Making, { look, without = [] }: { look: Look; without?: readonly string[] }): void => {
+export const reportLook = (making: Making, look: Look): void => {
   for (const misfit of look.misfits) refuseMisfit(making, misfit);
   for (const stray of look.strays.values()) {
     const slight = slightReason(stray);
     if (slight !== undefined) making.notices.add(slight);
-    else if (!without.includes(stray.name) && !isIdle(stray)) refuseStray(making, stray);
+    else if (!isIdle(stray)) refuseStray(making, stray);
+  }
+};
+
+/** A look without some of the properties that no slide has, where they say nothing. */
+export const withoutStrays = (look: Look, names: readonly string[]): Look => ({ ...look, strays: new Map([...look.strays].filter(([name]) => !names.includes(name))) });
+
+/** The look of something that holds nothing a box could cut. */
+export const uncut = (look: Look): Look => withoutStrays(look, ["overflow"]);
+
+interface Refusing {
+  look: Look;
+  code: HtmlFaultCode;
+  isKept: (name: StyleName) => boolean;
+  reasonOf: (declaration: Declaration) => string;
+}
+
+/** Refuses each property that CSS gives something, changes it and is not kept there. */
+export const refuseLook = ({ faults }: Making, { look, code, isKept, reasonOf }: Refusing): void => {
+  for (const [name, { value, declaration }] of look.entries) {
+    if (declaration === undefined || isKept(name) || value === naturalOf(name, look.around)) continue;
+    const { place, element, name: property } = declaration;
+    faults.add({ code, place, element, property, reason: reasonOf(declaration) });
   }
 };

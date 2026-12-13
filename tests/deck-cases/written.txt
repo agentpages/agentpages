@@ -1680,7 +1680,7 @@ NOTICE <title> is left out: it is no part of a slide. The deck has a title of it
     </div>
   </div>
 </section>
-NOTICE The mark of an <li> that holds a box is left out. Write the box beside the list, or list-style: none.
+NOTICE The mark of an <li> that holds a box, or that has a number and is in no list, is left out. Write the box beside the list, put the item in an <ol>, or write list-style: none.
 ---
 <section><ul style="list-style:none"><li>a</li><li><p style="padding:4px">b</p></li></ul></section>
 <section>
@@ -2504,4 +2504,366 @@ NOTICE data-ab is not kept on a slide and is left out.
 <section><svg viewBox="0 0 9 9" width="90" height="90"><g style="display:inline-table"/></svg></section>
 <section>
   <svg style="width:90px; height:90px" viewBox="0 0 9 9"><g/></svg>
+</section>
+---
+<style>li+li{margin-top:6px}</style><section><ul><li>a</li><li>b</li><li>c</li></ul></section>
+<section>
+  <ul style="row-gap:6px"><li>a</li><li>b</li><li>c</li></ul>
+</section>
+---
+<section><ul><li style="margin-bottom:8px">a</li><li style="margin-top:6px">b</li></ul></section>
+<section>
+  <ul style="row-gap:8px"><li>a</li><li>b</li></ul>
+</section>
+---
+<section><ul><li style="margin-bottom:6px">a</li><li style="margin-top:8px">b</li></ul></section>
+<section>
+  <ul style="row-gap:8px"><li>a</li><li>b</li></ul>
+</section>
+---
+<section><ul style="display:flex;flex-direction:column"><li style="margin-bottom:8px">a</li><li style="margin-top:6px">b</li></ul></section>
+<section>
+  <ul style="display:flex; flex-direction:column; row-gap:14px"><li>a</li><li>b</li></ul>
+</section>
+---
+<section><ul><li style="margin-bottom:8px">a</li><li style="margin-top:-3px">b</li></ul></section>
+<section>
+  <ul style="row-gap:5px"><li>a</li><li>b</li></ul>
+</section>
+---
+<section><ul><li style="margin-bottom:auto">a</li><li style="margin-top:4px">b</li></ul></section>
+<section>
+  <ul style="row-gap:4px"><li>a</li><li>b</li></ul>
+</section>
+---
+<section><ul style="row-gap:8px"><li style="margin-bottom:-3px">a</li><li>b</li></ul></section>
+<section>
+  <ul style="row-gap:5px"><li>a</li><li>b</li></ul>
+</section>
+---
+<section><ul style="padding-left:30px"> <li>a</li> <li>b</li> </ul></section>
+<section>
+  <ul style="padding-left:30px"><li>a</li><li>b</li></ul>
+</section>
+---
+<section><ul style="padding-left:30px"><div style="display:list-item">a</div><li>b</li></ul></section>
+<section>
+  <ul style="padding-left:30px"><li>a</li><li>b</li></ul>
+</section>
+---
+<section><ul><li style="opacity:1">a</li></ul></section>
+<section>
+  <ul><li>a</li></ul>
+</section>
+---
+<section><div style="display:list-item;margin-left:30px">a</div></section>
+<section>
+  <ul style="margin-left:30px"><li>a</li></ul>
+</section>
+---
+<section><ul style="display:grid"><li>a</li><li>b</li></ul></section>
+<section>
+  <div style="display:grid">
+    <ul><li>a</li></ul>
+    <ul><li>b</li></ul>
+  </div>
+</section>
+---
+<section><ul style="display:inline-grid"><li>a</li><li>b</li></ul></section>
+<section>
+  <div style="width:fit-content; display:grid">
+    <ul><li>a</li></ul>
+    <ul><li>b</li></ul>
+  </div>
+</section>
+---
+<section><ul><li><div>a</div><div>b</div></li><li><p style="color:red">c</p>d</li></ul></section>
+<section>
+  <ul><li>a<br>b</li><li><span style="color:#ff0000">c</span><br>d</li></ul>
+</section>
+---
+<section><ul><li><h2>a</h2><b>c</b></li></ul></section>
+<section>
+  <ul><li><span style="font-size:24px; font-weight:700">a</span><br><b>c</b></li></ul>
+</section>
+---
+<section><li style="list-style-type:decimal">a</li></section>
+<section>
+  <div>a</div>
+</section>
+NOTICE The mark of an <li> that holds a box, or that has a number and is in no list, is left out. Write the box beside the list, put the item in an <ol>, or write list-style: none.
+---
+<section><ul><li><div style="display:flex">a</div></li></ul></section>
+<section>
+  <div>
+    <div>
+      <div style="display:flex">a</div>
+    </div>
+  </div>
+</section>
+NOTICE The mark of an <li> that holds a box, or that has a number and is in no list, is left out. Write the box beside the list, put the item in an <ol>, or write list-style: none.
+---
+<section><div style="position:relative"><p style="position:relative;top:4px">a</p>b</div></section>
+<section>
+  <div>
+    <p style="position:relative; top:4px; z-index:1">a</p>
+    <div style="position:relative">b</div>
+  </div>
+</section>
+---
+<section><div style="position:relative;width:200px;height:90px"><div style="position:absolute;inset:0;background:url(file:dusk) center/cover"></div></div></section>
+<section>
+  <div style="position:relative; width:200px; height:90px">
+    <img src="file:dusk" alt="" style="position:absolute; left:0; top:0; width:100%; height:100%; object-fit:cover">
+  </div>
+</section>
+---
+<section><div style="position:relative;width:200px;height:90px"><div style="position:absolute;left:0;right:0;top:0;height:40px;background:url(file:dusk) center/cover"></div></div></section>
+<section>
+  <div style="position:relative; width:200px; height:90px">
+    <img src="file:dusk" alt="" style="position:absolute; left:0; top:0; width:100%; height:40px; object-fit:cover">
+  </div>
+</section>
+---
+<section><div style="position:relative;width:200px;height:90px"><div style="position:absolute;left:0;top:0;bottom:0;width:40px;background:url(file:dusk) center/cover"></div></div></section>
+<section>
+  <div style="position:relative; width:200px; height:90px">
+    <img src="file:dusk" alt="" style="position:absolute; left:0; top:0; width:40px; height:100%; object-fit:cover">
+  </div>
+</section>
+---
+<section><div style="position:relative;width:200px;height:90px"><div style="position:absolute;inset:0;width:50px;background:url(file:dusk) center/cover"></div></div></section>
+<section>
+  <div style="position:relative; width:200px; height:90px">
+    <img src="file:dusk" alt="" style="position:absolute; left:0; top:0; right:0; width:50px; height:100%; object-fit:cover">
+  </div>
+</section>
+---
+<section><div style="position:relative;width:200px;height:90px"><div style="position:absolute;inset:0 0 0 4px;background:url(file:dusk) center/cover"></div></div></section>
+<section>
+  <div style="position:relative; width:200px; height:90px">
+    <div style="position:absolute; inset:0 0 0 4px; background:transparent">
+      <img src="file:dusk" alt="" style="position:absolute; left:0; top:0; width:100%; height:100%; object-fit:cover">
+    </div>
+  </div>
+</section>
+---
+<section><div style="position:relative;width:200px;height:90px"><div style="position:absolute;inset:0 4px 0 0;background:url(file:dusk) center/cover"></div></div></section>
+<section>
+  <div style="position:relative; width:200px; height:90px">
+    <div style="position:absolute; inset:0 4px 0 0; background:transparent">
+      <img src="file:dusk" alt="" style="position:absolute; left:0; top:0; width:100%; height:100%; object-fit:cover">
+    </div>
+  </div>
+</section>
+---
+<section><div style="width:50px;background:url(file:dusk) center/cover"></div></section>
+<section>
+  <div style="position:relative; width:50px; background:transparent">
+    <img src="file:dusk" alt="" style="position:absolute; left:0; top:0; width:100%; height:100%; object-fit:cover">
+  </div>
+</section>
+---
+<section><div style="height:50px;background:url(file:dusk) center/cover"></div></section>
+<section>
+  <div style="position:relative; height:50px; background:transparent">
+    <img src="file:dusk" alt="" style="position:absolute; left:0; top:0; width:100%; height:100%; object-fit:cover">
+  </div>
+</section>
+---
+<section><div style="width:50px;height:50px;background:url(file:dusk) center/cover red"></div></section>
+<section>
+  <div style="position:relative; width:50px; height:50px; background:#ff0000">
+    <img src="file:dusk" alt="" style="position:absolute; left:0; top:0; width:100%; height:100%; object-fit:cover">
+  </div>
+</section>
+---
+<section><div style="width:50px;height:50px;background:linear-gradient(red,blue),url(file:dusk) center/cover"></div></section>
+<section>
+  <div style="position:relative; width:50px; height:50px; background:transparent">
+    <img src="file:dusk" alt="" style="position:absolute; left:0; top:0; width:100%; height:100%; object-fit:cover">
+    <div style="position:absolute; left:0; top:0; width:100%; height:100%; background:linear-gradient(#ff0000, #0000ff)"></div>
+  </div>
+</section>
+---
+<section><div style="display:flex"><p style="z-index:2;margin-right:-9px">a</p><p>b</p></div></section>
+<section>
+  <div style="display:flex">
+    <p style="position:relative; z-index:2; margin-right:-9px">a</p>
+    <p style="position:relative">b</p>
+  </div>
+</section>
+---
+<section><p style="position:relative;z-index:1;top:4px">a</p><p style="position:absolute;top:0;left:0;z-index:2">b</p></section>
+<section>
+  <p style="position:relative; top:4px; z-index:1">a</p>
+  <p style="position:absolute; left:0; top:0; z-index:2">b</p>
+</section>
+---
+<section><p style="position:relative;z-index:2;top:4px">a</p><p>b</p></section>
+<section>
+  <p style="position:relative; top:4px; z-index:2">a</p>
+  <p style="position:relative">b</p>
+</section>
+---
+<section><p style="position:relative;z-index:2;top:4px">a</p><p>b</p><p style="position:relative;top:1px">c</p></section>
+<section>
+  <p style="position:relative; top:4px; z-index:3">a</p>
+  <p style="position:relative">b</p>
+  <p style="position:relative; top:1px; z-index:1">c</p>
+</section>
+---
+<section><p style="position:absolute;top:0;left:0;z-index:-2">a</p><p style="position:relative;z-index:-1;top:4px">c</p><p>b</p></section>
+<section>
+  <p style="position:absolute; left:0; top:0; z-index:-2">a</p>
+  <p style="position:relative; top:4px; z-index:-1">c</p>
+  <p style="position:relative">b</p>
+</section>
+---
+<section><img src="file:dusk" alt="" style="overflow:hidden;width:50px"><table style="overflow:hidden"><tr style="overflow:hidden"><td style="overflow:hidden;opacity:1" width="40" height="20" scope="row">a</td></tr></table></section>
+<section>
+  <img src="file:dusk" alt="" style="width:50px">
+  <table>
+    <tr><td style="width:40px; height:20px">a</td></tr>
+  </table>
+</section>
+---
+<section><div style="overflow:hidden">a</div></section>
+<section>
+  <div>a</div>
+</section>
+---
+<section><chart style="color:red">{"mark":"bar","x":"a","y":["red"],"colors":["currentColor","blue"]}\n\na,red\n1,2</chart></section>
+<section>
+  <chart style="color:#ff0000">
+{"mark":"bar","x":"a","y":["red"],"colors":["#ff0000","#0000ff"]}
+
+a,red
+1,2
+</chart>
+</section>
+---
+<section><chart step="1">{"mark":"bar",<!-- a -->"x":"a","y":["b"]}\n\n\na,b\n1,2</chart></section>
+<section>
+  <chart step="1">
+{"mark":"bar","x":"a","y":["b"]}
+
+a,b
+1,2
+</chart>
+</section>
+---
+<style>.a{position:absolute;left:4px}</style><section><p class="a" style="position:absolute">x</p><p class="a" style="left:4px">y</p></section>
+<style>
+.a{position:absolute; left:4px}
+</style>
+<section>
+  <p class="a" style="position:absolute">x</p>
+  <p class="a" style="left:4px">y</p>
+</section>
+---
+<section><ul style="white-space:pre"><li>a\nb</li><li style="white-space:normal">c\nd<br>e</li></ul></section>
+<section>
+  <ul style="white-space:pre"><li>a
+b</li><li style="white-space:normal">c d<br>e</li></ul>
+</section>
+---
+<section><table style="white-space:pre"><tr><td>a\nb</td><td style="white-space:normal">c\nd<br>e</td></tr></table></section>
+<section>
+  <table style="white-space:pre">
+    <tr><td>a
+b</td><td style="white-space:normal">c d<br>e</td></tr>
+  </table>
+</section>
+---
+<section><ul><li style="white-space:pre">a\nb<ul><li>c<br>d</li></ul></li><li>c<br>d</li></ul></section>
+<section>
+  <ul><li style="white-space:pre">a
+b<ul><li style="white-space:pre">c
+d</li></ul></li><li>c<br>d</li></ul>
+</section>
+---
+<section><table><tr><td style="white-space:pre">a\nb</td><td>c<br>d</td></tr></table></section>
+<section>
+  <table>
+    <tr><td style="white-space:pre">a
+b</td><td>c<br>d</td></tr>
+  </table>
+</section>
+---
+<section><p>a</p><aside><p>a<br>b</p></aside></section>
+<section>
+  <p>a</p>
+  <aside><p>a<br>b</p></aside>
+</section>
+---
+<section><p style="margin:1px 2px 3px 2px;padding:1px 2px 1px 2px">a</p><p style="margin:1px 2px 3px 4px;padding:4px">a</p></section>
+<section>
+  <p style="margin:1px 2px 3px; padding:1px 2px">a</p>
+  <p style="margin:1px 2px 3px 4px; padding:4px">a</p>
+</section>
+---
+<section><div style="display:flex;gap:4px 8px"><p style="flex:1">a</p><p style="flex:1 0 0">b</p><p style="flex:2 2 0%">c</p><p style="flex:none">d</p></div></section>
+<section>
+  <div style="display:flex; gap:4px 8px">
+    <p style="flex:1">a</p>
+    <p style="flex:1 0 0px">b</p>
+    <p style="flex:2 2 0%">c</p>
+    <p style="flex:0 0 auto">d</p>
+  </div>
+</section>
+---
+<section><ul><li><div style="color:red;line-height:2">a</div></li></ul></section>
+<section>
+  <ul><li><span style="color:#ff0000; line-height:2">a</span></li></ul>
+</section>
+---
+<section><ul style="text-align:right"><li style="text-align:right">a</li></ul></section>
+<section>
+  <ul style="text-align:right"><li>a</li></ul>
+</section>
+---
+<section><ul><li><div>a<p>b</p></div></li></ul></section>
+<section>
+  <div>
+    <div>
+      <div>
+        <div>a</div>
+        <p>b</p>
+      </div>
+    </div>
+  </div>
+</section>
+NOTICE The mark of an <li> that holds a box, or that has a number and is in no list, is left out. Write the box beside the list, put the item in an <ol>, or write list-style: none.
+---
+<section><ul><li><div style="text-align:right">a</div></li></ul></section>
+<section>
+  <div>
+    <div>
+      <div style="text-align:right">a</div>
+    </div>
+  </div>
+</section>
+NOTICE The mark of an <li> that holds a box, or that has a number and is in no list, is left out. Write the box beside the list, put the item in an <ol>, or write list-style: none.
+---
+<section><table style="width:400px"><tr><td><div style="line-height:3">a</div></td></tr></table></section>
+<section>
+  <table style="width:400px">
+    <tr><td><span style="line-height:3">a</span></td></tr>
+  </table>
+</section>
+---
+<section><div style="display:flex">a <span style="display:inline-block;width:20px">b</span> c</div></section>
+<section>
+  <div style="display:flex">
+    <div>a</div>
+    <div style="width:20px">b</div>
+    <div>c</div>
+  </div>
+</section>
+---
+<section><div><span style="position:absolute;left:4px;top:4px">b</span></div></section>
+<section>
+  <div></div>
+  <div style="position:absolute; left:4px; top:4px">b</div>
 </section>

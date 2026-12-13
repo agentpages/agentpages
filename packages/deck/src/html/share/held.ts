@@ -19,8 +19,8 @@ export class Held {
   }
 
   /** Some styles in the order they apply. */
-  inOrder(ids: Iterable<string>): ThemeStyle[] {
-    return [...ids]
+  inOrder(ids: Iterable<string> | undefined): ThemeStyle[] {
+    return [...new Set(ids)]
       .flatMap((id) => this.#byId.get(id) ?? [])
       .toSorted((one, other) => one.order - other.order)
       .map(({ style }) => style);

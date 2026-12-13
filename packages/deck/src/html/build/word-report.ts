@@ -3,13 +3,13 @@ import { cut } from "../faults/faults.js";
 import { INITIAL } from "../look/base.js";
 import { ofWords, reportAttributes } from "./attributes.js";
 import type { Box } from "./boxes.js";
-import { type Making, reportLook } from "./making.js";
+import { type Making, refuseLook, reportLook } from "./making.js";
 
 /** What makes a box of words, which no line of words has. */
-const BOX_LOOK: readonly StyleName[] = [
+const BOX_LOOK: ReadonlySet<StyleName> = new Set([
   "padding-top", "padding-right", "padding-bottom", "padding-left", "border-top", "border-right", "border-bottom", "border-left",
   "box-shadow", "opacity", "filter", "mix-blend-mode", "vertical-align", "left", "top", "right", "bottom",
-];
+] as const);
 
 const AUTO = INITIAL["z-index"];
 
@@ -20,14 +20,13 @@ const reportLevel = ({ notices }: Making, { node, look: { isPositioned, entries 
 
 /** Refuses what words in a line cannot have. */
 export const reportWords = (making: Making, box: Box): void => {
-  reportLook(making, { look: box.look });
+  reportLook(making, box.look);
   reportLevel(making, box);
   reportAttributes(making, { node: box.node, known: ofWords(box.node) });
-  for (const name of BOX_LOOK) {
-    const entry = box.look.entries.get(name);
-    if (entry === undefined || entry.value === INITIAL[name] || entry.declaration === undefined) continue;
-    const { place, element, text, name: property } = entry.declaration;
-    const reason = `${property}: ${cut(text)} makes a box of words in a line. Words take a colour, a font, a size, a weight, a spacing and a background. For a box, use a <div>, and put it and the words beside it in a group with display: flex and a gap`;
-    making.faults.add({ code: "words_box", place, element, property, reason });
-  }
+  refuseLook(making, {
+    look: box.look,
+    code: "words_box",
+    isKept: (name) => !BOX_LOOK.has(name),
+    reasonOf: ({ name, text }) => `${name}: ${cut(text)} makes a box of words in a line. Words take a colour, a font, a size, a weight, a spacing and a background. For a box, use a <div>, and put it and the words beside it in a group with display: flex and a gap`,
+  });
 };

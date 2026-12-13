@@ -38,7 +38,7 @@ export class Shared {
 
   /** The ids of the styles that an element has, in the order they apply. */
   classesOf(dressed: Dressed): string[] {
-    return this.#held.inOrder(this.#named.get(dressed) ?? []).map(({ id }) => id);
+    return this.#held.inOrder(this.#named.get(dressed)).map(({ id }) => id);
   }
 
   /** What an element keeps itself, beside its styles. */
@@ -48,27 +48,34 @@ export class Shared {
 
   #givenTo(dressed: Dressed): (Style | undefined)[] {
     const ofKind = dressed.themed && { ...this.#sharing.theme.kinds[dressed.themed], ...this.kinds[dressed.themed] };
-    return [ofKind, ...this.#held.inOrder(this.#named.get(dressed) ?? []).map(({ style }) => style)];
+    return [ofKind, ...this.#held.inOrder(this.#named.get(dressed)).map(({ style }) => style)];
   }
 
   #share(group: Group): void {
-    const id = group.kind === undefined ? this.#ofClass(group) : this.#ofKind(group, group.kind);
-    if (id === undefined) return;
-    for (const member of group.members) this.#named.set(member, (this.#named.get(member) ?? new Set()).add(id));
+    if (group.kind === undefined) this.#shareClass(group);
+    else this.#shareKind(group, group.kind);
   }
 
-  #ofKind(group: Group, kind: NonNullable<Group["kind"]>): string | undefined {
+  #give({ members }: Group, id: string): void {
+    for (const member of members) this.#named.set(member, (this.#named.get(member) ?? new Set()).add(id));
+  }
+
+  #shareKind(group: Group, kind: NonNullable<Group["kind"]>): void {
     const { theme, hasSlides } = this.#sharing;
-    const held = theme.kinds[kind];
-    if (held !== undefined || hasSlides) return this.#isRedefined(group) && !this.#isLookOf(group, held ?? {}) ? this.#styleFor(group) : undefined;
+    const held = theme.kinds[kind] ?? (hasSlides ? {} : undefined);
+    if (held === undefined) this.#setKind(group, kind);
+    else if (this.#isRedefined(group) && !this.#isLookOf(group, held)) this.#giveStyle(group);
+  }
+
+  #setKind(group: Group, kind: NonNullable<Group["kind"]>): void {
     const look = sharedLook(group, this.#rules);
     if (group.members.length > 1 && !isEmpty(look)) this.kinds[kind] = look;
-    return undefined;
   }
 
-  #ofClass(group: Group): string | undefined {
+  #shareClass(group: Group): void {
     const held = this.#sharing.theme.styles.find(({ name }) => name === group.name);
-    return held !== undefined && !this.#isRedefined(group) ? held.id : this.#styleFor(group);
+    if (held === undefined || this.#isRedefined(group)) this.#giveStyle(group);
+    else this.#give(group, held.id);
   }
 
   #isRedefined({ key }: Group): boolean {
@@ -82,14 +89,14 @@ export class Shared {
     return isSame(sharedLook(group, this.#rules), style) || isSame(Object.fromEntries([...entries].map(([name, { value }]) => [name, value])), style);
   }
 
-  /** The style of the deck that has the look of a group, or a new one. An element that is alone with a look keeps it itself. */
-  #styleFor(group: Group): string | undefined {
+  /** Gives a group the style of the deck that has its look, or a new one. An element that is alone with a look keeps it itself. */
+  #giveStyle(group: Group): void {
     const same = this.#sharing.theme.styles.find(({ name, style }) => isNumbered(name, group.name) && this.#isLookOf(group, style));
-    if (same !== undefined) return same.id;
     const style = sharedLook(group, this.#rules);
-    if (group.members.length > 1 && !isEmpty(style) && STYLE_CLASS.allows(group.name)) return this.#added(group.name, style);
-    this.#noticeHeld(group.name, "Here one element has that class, and it keeps its look itself.");
-    return undefined;
+    const isShared = group.members.length > 1 && !isEmpty(style) && STYLE_CLASS.allows(group.name);
+    if (same !== undefined) this.#give(group, same.id);
+    else if (isShared) this.#give(group, this.#added(group.name, style));
+    else this.#noticeHeld(group.name, "Here one element has that class, and it keeps its look itself.");
   }
 
   #added(wanted: string, style: Style): string {

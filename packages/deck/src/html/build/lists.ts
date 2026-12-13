@@ -13,7 +13,7 @@ export const isListTag = ({ node: { tag } }: Box): boolean => tag === "ul" || ta
 const markOf = (box: Box): string => box.look.environment.mark;
 
 /** Whether a browser puts a dot or a number before an element. */
-export const isMarked = (box: Box): boolean => box.node.tag === "li" && box.display === "list-item" && markOf(box) !== "none";
+export const isMarked = (box: Box): boolean => box.display === "list-item" && markOf(box) !== "none";
 
 const isItem = (inside: Inside): boolean => isBox(inside) && isMarked(inside) && inside.children.every((child) => isLine(child) || (isBox(child) && isList(child)));
 
@@ -41,7 +41,7 @@ export class Lists extends WordReader {
 
   /** The look of a list, where the space between its items is its own. */
   spacedLook(list: Box): LookEntries {
-    return spacedLook(this.making, { list, items: boxesIn(list) });
+    return spacedLook(this.making, list);
   }
 
   /** An item that is in no list, and those in it. */

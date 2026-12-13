@@ -16,6 +16,8 @@ const INSTEAD: Readonly<Record<string, string>> = {
   href: "A link goes around words, and not around a box: put the <a> in the element that holds the words",
   align: "Use text-align in style",
   bgcolor: "Use background in style",
+  width: "Use width in style",
+  height: "Use height in style",
   autoplay: 'Write start="auto"',
   controls: "Leave it out: a video has its own controls",
   muted: "Leave it out: a video is silent unless it has sound",

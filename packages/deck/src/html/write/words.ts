@@ -88,4 +88,4 @@ const withLastBreak = (runs: readonly SlideWords[]): readonly SlideWords[] => {
 };
 
 /** Words as HTML. Where each space counts, a break is a new line. */
-export const wordsHtml = (runs: readonly SlideWords[], { isPre }: { isPre: boolean }): string => marked(withLastBreak(runs), { marks: MARKS, isPre });
+export const wordsHtml = (runs: readonly SlideWords[], { isPre = false }: { isPre?: boolean } = {}): string => marked(withLastBreak(runs), { marks: MARKS, isPre });

@@ -1,6 +1,6 @@
 import type { Look } from "../look/look.js";
 import { numberText } from "../values/amount.js";
-import { type ElementDraft, hasOffsets, isPinned, pinnedAxes, rebased, valueOf } from "./draft.js";
+import { declarationOf, type ElementDraft, hasOffsets, isPinned, pinnedAxes, rebased, valueOf } from "./draft.js";
 
 const OFFSETS = ["left", "top", "right", "bottom"] as const;
 
@@ -9,7 +9,7 @@ const OFFSETS = ["left", "top", "right", "bottom"] as const;
  * That a cell has its words in the middle says nothing in no table. */
 export const placedLook = (look: Look, isInFlex: boolean): Look => {
   const placed = new Map(look.entries);
-  if (placed.get("vertical-align")?.declaration === undefined) placed.delete("vertical-align");
+  if (declarationOf(look, "vertical-align") === undefined) placed.delete("vertical-align");
   for (const name of look.isPositioned ? [] : OFFSETS) placed.delete(name);
   if (!look.isPositioned && !isInFlex) placed.delete("z-index");
   return { ...look, entries: placed };

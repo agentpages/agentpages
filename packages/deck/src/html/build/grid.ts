@@ -2,6 +2,7 @@ import { textOfAll } from "../css/nodes.js";
 import type { LookEntries, Look } from "../look/look.js";
 import type { Box } from "./boxes.js";
 import { entriesOf } from "./draft.js";
+import { withoutStrays } from "./making.js";
 
 const PLACE = /^(?:center|(?:flex-)?(?:start|end))$/u;
 
@@ -26,7 +27,7 @@ const asFlex = (look: Look, isOne: boolean): LookEntries | undefined => {
   return isOne && across !== undefined ? entriesOf({ display: "flex", "justify-content": across }) : undefined;
 };
 
-const withoutPlaces = (look: Look): Look => ({ ...look, strays: new Map([...look.strays].filter(([name]) => name !== "justify-items" && name !== "align-content")) });
+const withoutPlaces = (look: Look): Look => withoutStrays(look, ["justify-items", "align-content"]);
 
 /**
  * A grid that has no columns and only places what is in it is a flex group, which a slide has.

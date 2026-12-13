@@ -112,13 +112,28 @@ test("[DECK-4] the colours and fonts of the whole page are those of the theme", 
   expect(slides[0]?.slide.elements.map(({ style }) => style)).toEqual([{}, {}]);
 });
 
+test("[DECK-3] a slide, a cell and an item say only what the HTML says of them", () => {
+  const { slides, contents } = accepted('<section><table><tr><td rowspan="2">a</td><td>b</td></tr></table></section><section id="s"><li>a<ol><li>b</li></ol></li></section>');
+  expect(slides.map(({ id, slide }) => ({ id, attributes: slide.attributes, kinds: slide.elements.map(({ kind }) => kind) }))).toEqual([
+    { id: undefined, attributes: {}, kinds: ["text"] },
+    { id: "s", attributes: {}, kinds: ["text"] },
+  ]);
+  expect(slides.map((slide) => "id" in slide)).toEqual([false, true]);
+  const cell = { header: false, classes: [], style: {} };
+  expect([...contents.values()]).toStrictEqual([
+    { rows: [[{ ...cell, rowspan: 2, words: [{ text: "a" }] }, { ...cell, words: [{ text: "b" }] }]] },
+    { items: [{ depth: 0, ordered: false, words: [{ text: "a" }] }, { depth: 1, ordered: true, words: [{ text: "b" }] }] },
+  ]);
+});
+
 test("[DECK-3] words and lists are texts, with the tag that says what they are, and no tag when none does", () => {
-  const { slides } = accepted("<section><div>a</div><h4>b</h4><ol><li>c</li></ol><li>d</li></section>");
+  const { slides } = accepted("<section><div>a</div><h4>b</h4><ol><li>c</li></ol><li>d</li><table></table></section>");
   const made = slides.flatMap(({ slide }) => slide.elements).map(({ kind, attributes }) => ({ kind, attributes }));
   expect(made).toStrictEqual([
     { kind: "text", attributes: {} },
     { kind: "text", attributes: { tag: "h3" } },
     { kind: "text", attributes: { tag: "ol" } },
     { kind: "text", attributes: { tag: "ul" } },
+    { kind: "text", attributes: { tag: "table" } },
   ]);
 });

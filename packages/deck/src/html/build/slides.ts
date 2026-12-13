@@ -7,7 +7,7 @@ import { slideAttributesOf } from "./attributes.js";
 import { Blocks } from "./blocks.js";
 import { type Box, Boxes, type Inside, isBlank, isBox, isDrawn, isWords } from "./boxes.js";
 import { type DraftSlide, rebased } from "./draft.js";
-import { type Making, refuse, reportLook } from "./making.js";
+import { type Making, refuse, reportLook, withoutStrays } from "./making.js";
 
 type Canvas = Surroundings["canvas"];
 
@@ -88,7 +88,7 @@ export class Slides {
     const box = this.#boxes.of(node, above[0]?.environment ?? styler.outermost);
     if (box === undefined) return [];
     this.#checkSize(box.look);
-    reportLook(this.#making, { look: box.look, without: PAGE_STRAYS });
+    reportLook(this.#making, withoutStrays(box.look, PAGE_STRAYS));
     const look = onCanvas(withBackground(box.look, above));
     const dressed = rebased({ node, entries: look.entries, themed: "slide", tagLook: {}, around: look.around }, styler.outermost);
     const { children } = this.#blocks.heldBy({ ...box, look, children: box.children.filter((child) => !isNotes(child)) });

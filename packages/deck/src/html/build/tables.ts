@@ -5,7 +5,7 @@ import { type Box, type Inside, isBlank, isBox } from "./boxes.js";
 import { type DraftCell, rebased } from "./draft.js";
 import { boxLookOf, isLine, linesOf } from "./line.js";
 import { refuse } from "./making.js";
-import { isOfCell, reportCell } from "./table-report.js";
+import { isCell, isOfCell, reportCell } from "./table-report.js";
 import { WordReader } from "./word-reader.js";
 
 /** A row, and the parts of the table that it is in, from the inside. */
@@ -54,7 +54,7 @@ export class Tables extends WordReader {
     for (const box of [row.box, ...row.outer]) reportCell(this.making, box);
     const cells = row.box.children.filter((child) => !isBlank(child));
     return cells.flatMap((child, at) => {
-      if (isBox(child) && /^t[hd]$/u.test(child.node.tag)) return [this.#cell(child, { given: handedDown(row, { at, count: cells.length }), around })];
+      if (isBox(child) && isCell(child)) return [this.#cell(child, { given: handedDown(row, { at, count: cells.length }), around })];
       this.#refuseInside(row.box, child);
       return [];
     });

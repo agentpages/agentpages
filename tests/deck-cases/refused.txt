@@ -168,7 +168,7 @@ line 1, column 10, <chart>: There is no foo here. There are: mark, x, y, title, 
 ---
 <section><chart foo="1">{"mark":"bar","colors":["nope"]}\n\na,b</chart></section>
 line 1, column 10, <chart>: colors is ["nope"], and takes a list of 1 to 32, each a hex colour in lowercase such as #1a7fc2, or #1a7fc280 when it is half clear, transparent, or a colour of the theme such as var(--accent)
-line 1, column 17, <chart>: There is no foo here. It takes id, class, style, step, enter, locked, lang, dir, alt, width, height
+line 1, column 17, <chart>: There is no foo here. It takes id, class, style, step, enter, locked, lang, dir, alt
 ---
 <style>p{color}</style><section><p>x</p></section>
 line 1, column 15, <style>: This is not CSS near "p{color}": colon is expected. Write name: value; in selector { }
@@ -520,8 +520,8 @@ line 1, column 24, <p>: It is pinned on one axis only, or sized in %, in a <div>
 line 1, column 24, <p>: It is pinned on one axis only, or sized in %, in a <div> that is not positioned. Give it left or right and top or bottom, or put position: relative on the <div>
 ---
 <section><ul><li style="position:absolute;left:0;top:0">a</li></ul></section>
-line 1, column 43, <li>: left on <li> is not kept: an item of a list holds words and their look. Set row-gap for the space between items, or use list-style: none on the list for items that are boxes
-line 1, column 50, <li>: top on <li> is not kept: an item of a list holds words and their look. Set row-gap for the space between items, or use list-style: none on the list for items that are boxes
+line 1, column 43, <li>: left on <li> is not kept: an item of a list holds words and their look. Set row-gap and text-align on the list, or use list-style: none on it for items that are boxes
+line 1, column 50, <li>: top on <li> is not kept: an item of a list holds words and their look. Set row-gap and text-align on the list, or use list-style: none on it for items that are boxes
 ---
 <section><div style="display:grid;place-content:center;grid-template-columns:1fr">a</div></section>
 line 1, column 35, <div>: align-content is not kept. Use a flex group with justify-content
@@ -616,3 +616,65 @@ line 1, column 35, <div>: align-content is not kept. Use a flex group with justi
 ---
 <section><line from="a.to.p" to="1,2"></line></section>
 line 1, column 16, <line>: from is "a.to.p", and takes the id of an element and the side to keep to, such as api.right, or a point such as 640,320
+---
+<section><ul><li style="margin-bottom:8px">a</li><li>b</li><li>c</li></ul></section>
+line 1, column 60, <li>: The items of a list have one space between all of them. Set row-gap on the list
+---
+<section><ul><li>a</li><li style="margin-top:8px">b</li><li style="margin-top:4px">c</li></ul></section>
+line 1, column 68, <li>: The items of a list have one space between all of them. Set row-gap on the list
+---
+<section><ul><li>a</li><li>b</li><li style="margin-bottom:4px">c</li><li>d</li></ul></section>
+line 1, column 45, <li>: The items of a list have one space between all of them. Set row-gap on the list
+---
+<section><ul><li style="margin-bottom:-2px">a</li><li style="margin-top:-3px">b</li></ul></section>
+line 1, column 62, <li>: The items of a list have one space between all of them. Set row-gap on the list
+---
+<section><div style="width:50px;height:50px;background:url(data:dusk) center/cover"></div></section>
+line 1, column 45, <div>: background is "data:dusk", which is no file of the page. There are: file:dusk, file:arches
+---
+<section><table><tr scope="row"><td>a</td></tr></table></section>
+line 1, column 21, <tr>: There is no scope here. It takes id, class, style
+---
+<section><div style="overflow:hidden"><p>a</p></div></section>
+line 1, column 22, <div>: overflow is not kept. Leave it out: a slide is cut at its edge, and a picture at its own box, with object-fit and border-radius
+---
+<section><div style="display:contents">a</div></section>
+line 1, column 22, <div>: display is "contents", and takes block, flex, grid
+---
+<section><chart>{"mark":"bar","x":"a","y":["b"],"colors":[1,null,"rgb(1)","red","var(--a)"]}\n\na,b</chart></section>
+line 1, column 10, <chart>: colors is [1,null,"rgb(1)","#ff0000","var(--a)"], and takes a list of 1 to 32, each a hex colour in lowercase such as #1a7fc2, or #1a7fc280 when it is half clear, transparent, or a colour of the theme such as var(--accent)
+---
+<section><chart>{"mark":"bar","x":"a","y":["b"],"colors":"red"}\n\na,b</chart></section>
+line 1, column 10, <chart>: colors is "red", and takes a list of 1 to 32, each a hex colour in lowercase such as #1a7fc2, or #1a7fc280 when it is half clear, transparent, or a colour of the theme such as var(--accent)
+---
+<section><chart>{"mark":"bar","x":"a","y":["b"]\n\na,b</chart></section>
+line 1, column 10, <chart>: "{"mark":"bar","x":"a","y":["b"]" is not the start of a chart. A chart is a line of JSON, an empty line, and rows with a header, such as {"mark":"bar","x":"month","y":["sales"]}, then month,sales and Jan,12 each on a line of its own
+---
+<section><chart>{"mark":"bar","x":"a","y":["b"]}\n\n</chart></section>
+line 1, column 10, <chart>: "{"mark":"bar","x":"a","y":["b"]}" is not the start of a chart. A chart is a line of JSON, an empty line, and rows with a header, such as {"mark":"bar","x":"month","y":["sales"]}, then month,sales and Jan,12 each on a line of its own
+---
+<section><chart>{"mark":"bar","x":"a","y":["b"]}\n\na,b\n1,<b>2</b></chart></section>
+line 4, column 3, <b>: A chart holds words alone. Write &lt; for a <
+---
+<section><chart width="300" height="30">{"mark":"bar","x":"a","y":["b"]}\n\na,b</chart></section>
+line 1, column 17, <chart>: There is no width here. Use width in style
+line 1, column 29, <chart>: There is no height here. Use height in style
+---
+<section><line from="1,2" to="3,4" width="300"></section>
+line 1, column 36, <line>: There is no width here. Use width in style
+---
+<section><line from="none" to="some"></section>
+line 1, column 16, <line>: No element has the id "none". None of this HTML has an id: give one to what the line leads to
+line 1, column 28, <line>: No element has the id "some". None of this HTML has an id: give one to what the line leads to
+---
+<section><p id="a">x</p><div><p id="b">x</p><p>y</p><line from="a" to="none"></div></section>
+line 1, column 68, <line>: No element has the id "none". There are: a, b
+---
+<section>a<p id="a b">x</p></section>
+line 1, column 14, <p id="a b">: id is "a b", and takes 1 to 128 letters, digits, _ and -
+---
+<section><table><tr><td><div style="text-align:center">b</div></td></tr></table></section>
+line 1, column 25, <div>: A cell holds words, <br> and <span>, and <div> is a box by its text-align. Give it a column of its own, or colour the words
+---
+<section><ul><li style="text-align:right">a</li><li>b</li></ul></section>
+line 1, column 25, <li>: text-align on <li> is not kept: an item of a list holds words and their look. Set row-gap and text-align on the list, or use list-style: none on it for items that are boxes

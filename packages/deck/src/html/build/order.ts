@@ -1,24 +1,21 @@
 import { isSpreading } from "../overlap.js";
-import { type ElementDraft, isPinned, pinnedAxes, styleOf, valueOf } from "./draft.js";
+import { type ElementDraft, entriesOf, isPinned, pinnedAxes, styleOf, valueOf } from "./draft.js";
 
 const levelOf = (draft: ElementDraft): number => {
-  const level = Number(valueOf(draft, "z-index")?.replace("auto", "0") ?? 0);
+  const level = Number((valueOf(draft, "z-index") ?? "auto").replace("auto", "0"));
   return level === 0 && !draft.isRaised ? -0.5 : level;
 };
 
-const withLevel = (draft: ElementDraft, value?: string): ElementDraft => {
-  const entries = new Map(draft.entries);
-  if (value === undefined) entries.delete("z-index");
-  else entries.set("z-index", { value, isOwn: false });
-  return { ...draft, entries };
-};
+const withLevel = (draft: ElementDraft, level: number): ElementDraft => ({ ...draft, entries: new Map([...draft.entries, ...entriesOf({ "z-index": String(level) })]) });
+
+const withoutLevel = (draft: ElementDraft): ElementDraft => ({ ...draft, entries: new Map([...draft.entries].filter(([name]) => name !== "z-index")) });
 
 const isSameOrder = (one: readonly ElementDraft[], other: readonly ElementDraft[]): boolean => one.every((draft, at) => draft === other[at]);
 
 const mayOverlap = (draft: ElementDraft): boolean => isSpreading(styleOf(draft)) || draft.children.some(mayOverlap);
 
 /** Whether something that is painted later than what is only in the flow comes before it. */
-const hasRaisedFirst = (drafts: readonly ElementDraft[]): boolean => drafts.findIndex((draft) => levelOf(draft) >= 0) < drafts.findLastIndex((draft) => levelOf(draft) === -0.5);
+const hasRaisedFirst = (drafts: readonly ElementDraft[]): boolean => drafts.slice(0, drafts.findLastIndex((draft) => levelOf(draft) === -0.5) + 1).some((draft) => levelOf(draft) >= 0);
 
 /** Whether an element stands after those before it: one in the flow, or one that is pinned and does not say where on each axis. */
 const isAfterOthers = (draft: ElementDraft): boolean => {
@@ -35,8 +32,8 @@ export const inPaintOrder = (drafts: readonly ElementDraft[]): ElementDraft[] =>
   const inFlow = drafts.filter((draft) => !isPinned(draft));
   const sorted = drafts.toSorted((one, other) => levelOf(one) - levelOf(other));
   const isLevel = inFlow.every((draft) => (valueOf(draft, "z-index") ?? "auto") === "auto");
-  if (isLevel && isSameOrder(drafts.filter(isAfterOthers), sorted.filter(isAfterOthers))) return sorted.map((draft) => (isPinned(draft) ? withLevel(draft) : draft));
+  if (isLevel && isSameOrder(drafts.filter(isAfterOthers), sorted.filter(isAfterOthers))) return sorted.map((draft) => (isPinned(draft) ? withoutLevel(draft) : draft));
   if (!hasRaisedFirst(drafts) || !drafts.some(mayOverlap)) return [...drafts];
   const lift = drafts.some((draft) => levelOf(draft) === 0) ? 1 : 0;
-  return drafts.map((draft) => (levelOf(draft) < 0 ? draft : withLevel(draft, String(levelOf(draft) + lift))));
+  return drafts.map((draft) => (levelOf(draft) < 0 ? draft : withLevel(draft, levelOf(draft) + lift)));
 };

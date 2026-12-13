@@ -1,9 +1,9 @@
 import type { Style, StyleName } from "../../properties/styles.js";
 import type { SlideWords } from "../content.js";
 import { DECORATION } from "../decoration.js";
-import { INITIAL, isInherited } from "../look/base.js";
 import { baseIn } from "../look/environment.js";
 import type { Box } from "./boxes.js";
+import { naturalOf } from "./draft.js";
 
 /** What words in a line may look like. */
 export const WORD_LOOK: readonly StyleName[] = [
@@ -58,7 +58,7 @@ export const lookBeside = ({ look: { entries, around } }: { look: Pick<Box["look
   const style: Style = {};
   for (const name of names) {
     const entry = entries.get(name);
-    const given = implied[name] ?? (isInherited(name) ? around.inherited[name] : INITIAL[name]);
+    const given = implied[name] ?? naturalOf(name, around);
     if (entry !== undefined && (entry.isOwn || entry.value !== given)) style[name] = entry.value;
   }
   return style;
