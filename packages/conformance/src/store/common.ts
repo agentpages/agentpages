@@ -85,14 +85,14 @@ export const COMMON_CASES: Cases = {
   "[STORE-12] a cursor is refused that the list did not return, or that another list did": async (driver) => {
     const alice = await withVersions(driver, 2);
     await alice.ok(PUBLISH, page(2, 0));
-    const { nextCursor } = await alice.ok(VERSIONS, having(reading(1), { limit: 1 }));
+    const { versions, nextCursor } = await alice.ok(VERSIONS, having(reading(1), { limit: 1 }));
     const ofPages = await alice.ok(LIST, { limit: 1 });
     const cursor = String(nextCursor);
     const others = [cursor.slice(1), cursor.slice(0, 0), cursor.repeat(2), ofPages.nextCursor];
     const refused = await Promise.all(others.map((other) => alice.fails(VERSIONS, having(reading(1), { cursor: other }))));
     return {
-      got: [ofPages.pages.length, refused, await alice.fails(VERSIONS, having(reading(2), { cursor })), await alice.fails(LIST, { cursor })],
-      want: [1, times(4, "InvalidParams"), "InvalidParams", "InvalidParams"],
+      got: [versions.length, ofPages.pages.length, refused, await alice.fails(VERSIONS, having(reading(2), { cursor })), await alice.fails(LIST, { cursor })],
+      want: [1, 1, times(4, "InvalidParams"), "InvalidParams", "InvalidParams"],
     };
   },
 

@@ -13,7 +13,6 @@ import {
   LINK_READ,
   LINK_WRITE,
   LIST,
-  opId,
   page,
   PUBLISH,
   reading,
@@ -63,7 +62,7 @@ export const RETRY_CASES: Cases = {
     const alice = await settledStore(driver);
     const [page1, { versions }, { pages }, { types }] = await everything(alice);
     const deck = await alice.ok(TYPE_GET, readingType(1));
-    const next = await alice.ok(PUBLISH, having(page(1, 2), { opId: opId() }));
+    const next = await alice.ok(PUBLISH, page(1, 2));
     return {
       got: [page1.version, versions.length, pages.length, types.length, deck.version, next.version],
       want: [2, 2, 1, 1, 1, 3],

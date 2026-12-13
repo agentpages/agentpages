@@ -23,7 +23,7 @@ type Collections = TypeInfo["collections"];
 type Collection = Collections[string];
 
 /** A model the Store does not have, a schema that is not valid JSON Schema 2020-12 or refers to anything outside itself. */
-const wrongIn = (collection: Collection, { compiler, capability: { state } }: Deps): readonly Issue[] => {
+const wrongIn = (collection: Collection, { compiler, capability: { state } }: Deps): readonly { path: readonly PropertyKey[]; message: string }[] => {
   if ("live" in collection) {
     const models = state?.models ?? [];
     return models.includes(collection.live) ? [] : [{ path: ["live"], message: `there is no model ${collection.live}. ${insteadOf(collection.live, models)}` }];
@@ -35,7 +35,7 @@ const wrongIn = (collection: Collection, { compiler, capability: { state } }: De
 /** Section 6 of the spec: what is wrong with every collection that cannot be declared so. */
 const invalidCollections = ({ collections }: TypesPublishParams, deps: Deps): Problem | undefined => {
   const [first, ...rest] = Object.entries(collections).flatMap(([name, collection]) =>
-    wrongIn(collection, deps).map(({ path = [], message }): Issue => ({ path: ["collections", name, ...path], message })),
+    wrongIn(collection, deps).map(({ path, message }): Issue => ({ path: ["collections", name, ...path], message })),
   );
   return first && problemOf([first, ...rest]);
 };

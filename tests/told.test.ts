@@ -22,6 +22,8 @@ const FIELDS: Told[] = [
   ["comments_reply", { threadId: 7 }, "threadId: must be the id of a thread, as comments_list returns it: 1 to 128 letters, digits, _ or -, not 7."],
   ["comments_reply", { body: " \n" }, String.raw`body: must be your reply: text of 1 to 65536 characters, not the text " \n".`],
   ["types_get", { typeId: 7 }, "typeId: must be the typeId of a type, as types_list returns it: 1 to 128 letters, digits, _ or -, not 7."],
+  ["pages_get", { pageId: 7 }, "pageId: must be a UUID in lowercase: the pageId of a page as pages_list returns it, not 7."],
+  ["files_put", { mimeType: 7 }, 'mimeType: must be a MIME type, such as "image/png", not 7.'],
   ["types_guide", { topics: [] }, "topics: must be a list of at least one topic of the type, as types_list gives them, not an empty list."],
 ];
 
@@ -118,6 +120,27 @@ test("[PROSE-14] two ops that are refused are told together, with what the block
     message: expect.stringMatching(/^Nothing was done\. Put these 2 right and call again:\n- ops\[0\]: These blocks do not follow each other\. .*\n- ops\[1\]: This takes whole blocks away/u) as unknown,
     current: expect.stringMatching(/^@\w+ \w+\nOne$/u) as unknown,
   });
+});
+
+test("[ERR-3] an opId that is not a UUID is told what one is, with a fresh example", async () => {
+  const told = String(toldOf(await call(world(), ["pages_delete", { opId: "bad" }])));
+
+  expect(told).toMatch(/opId: must be a UUID in lowercase, a new one for each change, such as [0-9a-f-]{36}, not the text "bad"\./u);
+});
+
+test("[TYPES-5] [TYPES-14] a type with a bad collection schema or a stale baseVersion is told why", async () => {
+  const target = world();
+  const base = { ...DOC_TYPE, typeId: "report", collections: {} };
+  const badSchema = await call(target, ["types_publish", { ...base, opId: op(10), baseVersion: 0, collections: { tasks: { schema: { notAKeyword: true } } } }]);
+  const firstStale = await call(target, ["types_publish", { ...base, opId: op(11), baseVersion: 1 }]);
+  await call(target, ["types_publish", { ...base, opId: op(12), baseVersion: 0 }]);
+  const nextStale = await call(target, ["types_publish", { ...base, opId: op(13), baseVersion: 0 }]);
+
+  expect([badSchema, firstStale, nextStale].map(toldOf)).toStrictEqual([
+    'collections.tasks.schema: "notAKeyword" is no keyword of JSON Schema 2020-12. Leave it out, or say it in a description.',
+    "There is no type report yet, so its baseVersion must be 0.",
+    "The type report is at version 1, and you sent baseVersion: 0. Read it with types_get, make your change in what it has now, then send baseVersion: 1. For another type choose another typeId.",
+  ]);
 });
 
 test("[PKG-2] a map with a name or a value that does not fit is one issue, at the map", () => {

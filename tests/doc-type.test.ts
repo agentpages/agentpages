@@ -20,4 +20,5 @@ test("[TYPES-1] the type says what a document is for, and teaches an agent to ed
 
   expect(description).toContain("write together");
   expect(Object.keys(guides)).toStrictEqual(["comments", "editing"]);
+  expect(guides.comments).toContain("Comments on a document");
 });

@@ -6,13 +6,13 @@ import type { FindTarget, Handler, Remembered } from "../pipeline/index.js";
 import type { Arrival } from "../state/scope.js";
 
 /** An operation on what a page holds, declared once for however its request arrives: as a tool, a method of a view or a host operation. */
-export type Filed<Params, R> = <P extends Params>(arrival: Arrival<P, R>) => Handler<P, R, Principal>;
+export type Filed<Params, R> = <P extends Params, Who extends Principal = Principal>(arrival: Arrival<P, R, Who>) => Handler<P, R, Who>;
 
 /** What reading what a page holds needs of it. */
-export const toRead = <P, R>({ page }: Arrival<P, R>): { target: FindTarget<P, Page> } => ({ target: page(NEED.read) });
+export const toRead = <P, R, Who extends Principal = Principal>({ page }: Arrival<P, R, Who>): { target: FindTarget<P, Page, Who> } => ({ target: page(NEED.read) });
 
 /** What changing what a page holds needs of it, and where the page keeps the requests it remembers. */
-export const toChange = <P, R>({ page }: Arrival<P, R>): { target: FindTarget<P, Page>; remembers: (params: P, page: Page) => Remembered } => ({
+export const toChange = <P, R, Who extends Principal = Principal>({ page }: Arrival<P, R, Who>): { target: FindTarget<P, Page, Who>; remembers: (params: P, page: Page) => Remembered } => ({
   target: page(NEED.write),
   remembers: (_, { info }) => rememberedBy(info.pageId),
 });
