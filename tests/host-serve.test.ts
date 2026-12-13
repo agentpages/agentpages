@@ -1,7 +1,7 @@
 import { type Answer, EXTENSION_ID, failure, type Port, ID_PATTERN, type JsonRpcMessage, methodNotFound, toJsonRpcError } from "@agentpages/protocol";
 import { serve } from "@agentpages/host";
 import { expect, test } from "vitest";
-import { counter, manualTimers } from "./support/bridge.ts";
+import { counter, LOOKING, ROOM, manualTimers } from "./support/bridge.ts";
 import {
   answer,
   CAPABILITY,
@@ -181,7 +181,7 @@ test("[SEC-3] no message a host posts carries the link of the viewer", async () 
   await view.send(INITIALIZE);
   await view.send(request(2, { method: "agentpages/state/get", params: {} }));
   posted.push(await view.next(), await view.next());
-  store.heads = heads({ seq: 6 });
+  store.heads = heads({ seq: 1 });
   await tick({ view, store, mounted, hosts, ...served });
   posted.push(await view.next());
   void mounted.close();
@@ -265,7 +265,7 @@ test("[RPC-4] [REL-17] a host closed while the Store answers its view posts noth
     return slow.promise;
   };
   const link = { host: () => Promise.resolve(heads()), view };
-  const mounted = serve({ url: LINK, version: SHOWN, capability: CAPABILITY, access: "write", link, on: () => {} }, { port, timers: manualTimers(), id: counter("host-"), random: () => 0.5 });
+  const mounted = serve({ url: LINK, version: SHOWN, capability: CAPABILITY, access: "write", link, on: () => {} }, { port, timers: manualTimers(), now: () => 0, sight: LOOKING, places: ROOM, id: counter("host-"), random: () => 0.5 });
   hear.forEach((receive) => {
     receive(request(1, { method: "agentpages/identity/get" }));
   });

@@ -13,6 +13,8 @@ CREATE TABLE IF NOT EXISTS waits(lock TEXT NOT NULL, ticket INTEGER NOT NULL REF
 CREATE INDEX IF NOT EXISTS waits_ticket ON waits(ticket);
 PRAGMA application_id=${APPLICATION}; PRAGMA user_version=1;`;
 
+const WAKES = "CREATE TABLE IF NOT EXISTS wakes(number INTEGER PRIMARY KEY AUTOINCREMENT, lock TEXT NOT NULL) STRICT";
+
 const SETTINGS = "PRAGMA journal_mode=WAL";
 
 export interface Connection {
@@ -55,6 +57,7 @@ const prepare = (db: DatabaseSync, path: string): void => {
     });
   if (kindOf(db) !== "ours") throw new Error(`${path} is not a storage of this version.`);
   db.exec(SETTINGS);
+  db.exec(WAKES);
 };
 
 /**

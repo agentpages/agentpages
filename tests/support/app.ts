@@ -1,8 +1,8 @@
 import { type Answer, TOOL_SCHEMAS } from "@agentpages/protocol";
-import { createMemoryStorage, unlimited } from "@agentpages/server";
+import { createMemoryStorage, createMemoryWake, unlimited } from "@agentpages/server";
 import { SESSION_SCHEME } from "@agentpages/shell";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import { type App, CAPABILITY, open, type OpenedView, type Options, tokenAuthenticator, type TokenUser } from "agentpages";
+import { type App, CAPABILITY, HOLD_LIMITS, open, type OpenedView, type Options, tokenAuthenticator, type TokenUser } from "agentpages";
 import { isObject } from "./json.ts";
 import { fakeProcess, type FakeProcess } from "./render-process.ts";
 import { HTML, op, PAGE, resultOf, START } from "./store.ts";
@@ -47,7 +47,7 @@ export const started = async ({ user = ALICE, ...changed }: Partial<Options> & {
       logs.push(record);
     },
   };
-  const parts = { storage: createMemoryStorage(), authenticator: tokenAuthenticator(user), capability: CAPABILITY, limiter: unlimited, logger };
+  const parts = { storage: createMemoryStorage(), wake: createMemoryWake(), holds: HOLD_LIMITS, authenticator: tokenAuthenticator(user), capability: CAPABILITY, limiter: unlimited, logger };
   const options: Options = { ...parts, origin: ORIGIN, key: KEY, clock: { now: () => clock.time }, assets: ASSETS, types: [], ...changed };
   return { app: await open(options), options, token: user.token, logs, clock };
 };

@@ -11,6 +11,7 @@ import {
   CLOSED,
   rest,
   restAfterEnd,
+  SILENT,
   starve,
   SYNC_MS,
   withState,
@@ -44,8 +45,8 @@ test("[REL-14] a view lists every page of every followed collection, then follow
   expect(told).toStrictEqual([...before, ["current", true]]);
 });
 
-test("[REL-15] a view calls commits every syncIntervalMs, until none is left", async () => {
-  const { host, timers, told } = await followed();
+test("[REL-15] a view whose host sends no commits calls commits every syncIntervalMs, until none is left", async () => {
+  const { host, timers, told } = await followed(SILENT);
   timers.advance(SYNC_MS - 1);
   const early = await host.unread();
   timers.advance(1);
@@ -72,7 +73,7 @@ test.each<[string, { result: unknown; current: boolean }]>([
   ["only commits past a gap: it is not current", { result: { commits: [commitOf(8)], seq: 9 }, current: false }],
   ["commits up to a seq it has passed: it is current", { result: { commits: [commitOf(6)], seq: 5 }, current: true }],
 ])("[REL-15] a view does not ask again in the same sync when commits returns %s", async (_what, { result, current }) => {
-  const { host, timers, told } = await followed();
+  const { host, timers, told } = await followed(SILENT);
   timers.advance(SYNC_MS);
   await host.answer(COMMITS, result);
 
@@ -81,7 +82,7 @@ test.each<[string, { result: unknown; current: boolean }]>([
 });
 
 test("[REL-15] after an interruption a view shows its state as not current until commits next succeeds", async () => {
-  const { host, timers, told } = await followed();
+  const { host, timers, told } = await followed(SILENT);
   timers.advance(SYNC_MS);
   await host.refuse(COMMITS, failed("Forbidden"));
   const interrupted = [...(await host.unread()), ...told];
@@ -94,7 +95,7 @@ test("[REL-15] after an interruption a view shows its state as not current until
 });
 
 test("[REL-15] a view whose commits is never answered shows its state as not current", async () => {
-  const made = await followed();
+  const made = await followed(SILENT);
   made.timers.advance(SYNC_MS);
   await starve(made, COMMITS);
   await made.host.unread();
@@ -120,7 +121,7 @@ test("[REL-15] a view whose first list fails is not current, and lists again at 
 });
 
 test("[REL-16] on ResyncRequired a view lists again, replaces its copy and follows from the new seq", async () => {
-  const made = await followed();
+  const made = await followed(SILENT);
   const { host, timers, told } = made;
   timers.advance(SYNC_MS);
   await host.refuse(COMMITS, failed("ResyncRequired"));
@@ -136,7 +137,7 @@ test("[REL-16] on ResyncRequired a view lists again, replaces its copy and follo
 });
 
 test("[REL-16] a view told to resync twice in one sync is not current, and lists again at the next syncIntervalMs", async () => {
-  const { host, timers, told } = await followed();
+  const { host, timers, told } = await followed(SILENT);
   timers.advance(SYNC_MS);
   await host.refuse(COMMITS, failed("ResyncRequired"));
   await host.answer(LIST, { documents: [], seq: 40 });
@@ -153,7 +154,7 @@ test("[REL-16] a view told to resync twice in one sync is not current, and lists
 });
 
 test("[PKG-7] a follower that was cancelled is told nothing more and fetches nothing more, and another goes on", async () => {
-  const made = await followed();
+  const made = await followed(SILENT);
   const { host, timers, told, stop, state } = made;
   const other = recorder();
   state.follow(TASKS, other.follower);

@@ -1,6 +1,7 @@
 import { LETTERS } from "@agentpages/conformance";
 import { fromBase64, toBase64 } from "@agentpages/protocol";
-import { op, PAGE, pageOfType } from "./store.ts";
+import { op, PAGE } from "./store.ts";
+import { pageOfType } from "./typed-page.ts";
 
 /** The requests that make `PAGE` a page of a type whose texts are live and whose tasks are not. */
 export const LIVE_PAGE: [string, unknown][] = pageOfType({ texts: { live: LETTERS }, tasks: { schema: {} } });

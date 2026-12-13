@@ -588,6 +588,12 @@ export interface Heads {
 }
 
 // @public (undocumented)
+export interface HeadsParams extends Presented {
+    after?: Heads;
+    waitMs?: number;
+}
+
+// @public (undocumented)
 export const HOST_OPERATION_SCHEMAS: ExchangeSchemas<HostOperations>;
 
 // @public
@@ -623,7 +629,7 @@ export interface HostOperations {
     };
     // (undocumented)
     pages_heads: {
-        params: Presented;
+        params: HeadsParams;
         result: Heads;
     };
     // (undocumented)
@@ -816,6 +822,7 @@ export interface Limits {
     maxSchemaBytes: number;
     // (undocumented)
     maxThreadEntries: number;
+    maxWaitMs: number;
     // (undocumented)
     opRetentionSeconds: number;
     // (undocumented)

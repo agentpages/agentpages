@@ -39,7 +39,7 @@ test("[REL-4] a record inside retention survives a sweep, and one that is reques
   expect([early, late]).toStrictEqual([[0, 1], [2, 2]]);
 });
 
-test("[STATE-20] commits inside retention are served after a sweep, and a since before a swept commit is ResyncRequired", async () => {
+test("[STATE-20] commits inside retention and the last one, whatever its age, are served after a sweep, and a since before a swept commit is ResyncRequired", async () => {
   const target = world();
   await callEach(target, [PUBLISHED, EMPTY_COMMIT]);
   target.driver.advance(requestTimeoutMs + 1);
@@ -48,9 +48,12 @@ test("[STATE-20] commits inside retention are served after a sweep, and a since 
   const first = [await target.sweep(100), await followingEach(target)];
   target.driver.advance(COMMIT_KEPT_MS);
   const second = [await target.sweep(100), await followingEach(target)];
+  await call(target, committed(4, []));
+  const third = [await target.sweep(100), await followingEach(target)];
 
   expect(first).toStrictEqual([4, ["ResyncRequired", [[2], 2], [[], 2]]]);
-  expect(second).toStrictEqual([1, ["ResyncRequired", "ResyncRequired", [[], 2]]]);
+  expect(second).toStrictEqual([0, ["ResyncRequired", [[2], 2], [[], 2]]]);
+  expect(third).toStrictEqual([1, ["ResyncRequired", "ResyncRequired", [[3], 3]]]);
   expect(await target.sweep(100)).toBe(0);
 });
 
@@ -73,7 +76,7 @@ test("[SERVER-2] a sweep clears no more than its limit of remembered requests, a
   await callEach(target, [PUBLISHED, EMPTY_COMMIT, committed(3, [])]);
   target.driver.advance(COMMIT_KEPT_MS + 1);
 
-  expect([await target.sweep(1), await target.sweep(2), await target.sweep(2)]).toStrictEqual([2, 3, 0]);
+  expect([await target.sweep(1), await target.sweep(2), await target.sweep(2)]).toStrictEqual([2, 2, 0]);
 });
 
 test.each([0, -1, Number.NaN, 1.5, Number.MAX_SAFE_INTEGER + 1])("[SERVER-2] a sweep with the limit %d throws", (limit) => {
@@ -109,7 +112,7 @@ test("[SERVER-2] sweeps with a small limit until one resolves with 0 leave what 
   large.driver.advance(COMMIT_KEPT_MS + 1);
   const [bySmall, byLarge] = [await drained(small, 2), await large.sweep(100)];
 
-  expect([total(bySmall), Math.max(...bySmall), byLarge]).toStrictEqual([11, 4, 11]);
+  expect([total(bySmall), Math.max(...bySmall), byLarge]).toStrictEqual([9, 4, 9]);
   expect(await saved(small.storage)).toStrictEqual(await saved(large.storage));
 });
 

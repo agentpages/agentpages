@@ -94,7 +94,7 @@ test.each(["down", "deaf"] as const)("what is typed while the way is %s is saved
   const status = { ...ann.opened.status };
   await doc.rest();
 
-  expect(status).toStrictEqual({ saved: false, current: false, readOnly: false });
+  expect(status).toStrictEqual({ saved: false, current: true, readOnly: false });
   expect([read(ann), read(ben), ann.opened.status]).toStrictEqual([["BAoneC", "two"], ["BAoneC", "two"], { saved: true, current: true, readOnly: false }]);
 });
 

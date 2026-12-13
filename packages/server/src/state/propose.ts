@@ -26,7 +26,7 @@ const made = async (tx: Tx, [{ params, principal, target, at, deps }, before]: [
   const { pageId } = target.page.info;
   const by = await deps.actors.actorOf({ principal, pageId });
   const commit = applied(before, { opId: params.opId, at, by });
-  saveCommit(tx, { scope: target.scope, pending: before.pending, commit, pageId });
+  await saveCommit(tx, { scope: target.scope, pending: before.pending, commit, pageId });
   return { commit, answers: before.pending.map(({ answer }) => answer) };
 };
 

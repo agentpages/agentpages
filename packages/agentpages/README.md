@@ -4,7 +4,7 @@ A Store of the [agentpages protocol](../../spec/agentpages.md), its MCP server a
 
 ## The command
 
-`agentpages [--port 4747] [--origin http://localhost:4747] [--data ~/.agentpages]` serves until it gets SIGINT or SIGTERM. Then it gives the requests it has 5 seconds.
+`agentpages [--port 4747] [--origin http://localhost:4747] [--data ~/.agentpages] [--max-wait 25]` serves until it gets SIGINT or SIGTERM. Then it gives the requests it has 5 seconds.
 
 - It listens on 127.0.0.1 and ::1 only, and serves `http://localhost:<port>`, or the `--origin` of a proxy in front of it. A link holds the origin, so keep one for one data directory.
 - The data directory holds `pages.sqlite` and `secrets.json`, which is made once. It is made for its user alone.
@@ -16,14 +16,14 @@ A Store of the [agentpages protocol](../../spec/agentpages.md), its MCP server a
 ## The handler
 
 ```ts
-import { open } from "agentpages";
+import { HOLD_LIMITS, open } from "agentpages";
 
-const app = await open({ storage, origin: "https://pages.example", key, authenticator, capability, limiter, clock, logger, assets, types });
+const app = await open({ storage, wake, holds: HOLD_LIMITS, origin: "https://pages.example", key, authenticator, capability, limiter, clock, logger, assets, types });
 
 const response = await app.fetch(request);
 ```
 
-`open` opens no socket: an HTTP server passes it each request, with the host the request named and the scheme of `origin` in its URL. It publishes every type of `types` that is missing or changed, and rejects when it cannot. Two versions of this package that share one storage publish their types again at each start: do not run them together. With `startBrowser` it renders pages, through [@agentpages/renderer](../renderer/README.md), and `close` ends the render that runs. `sweep` clears up to 1000 records that are past their retention; call it again until it resolves with 0.
+`open` opens no socket: an HTTP server passes it each request, with the host the request named and the scheme of `origin` in its URL, and a `signal` that is aborted when the connection closes: the Store then no longer holds the request. It publishes every type of `types` that is missing or changed, and rejects when it cannot. Two versions of this package that share one storage publish their types again at each start: do not run them together. With `startBrowser` it renders pages, through [@agentpages/renderer](../renderer/README.md), and `close` ends the render that runs. `close` also answers every request the Store holds, so call it before the HTTP server waits for its last answers. `sweep` clears up to 1000 records that are past their retention; call it again until it resolves with 0.
 
 ## Hosting it yourself
 
@@ -35,6 +35,7 @@ agentpages --origin https://pages.example
 
 - The names `pages.example` and `*.pages.example` lead to the proxy, and its certificate is for both: each page has a name of its own.
 - The proxy sends every request to `http://127.0.0.1:4747`, with the `Host` header as it came. One for another host is refused with 403 and what to change.
+- The proxy waits for an answer for more than 25 seconds, which is how long the server may hold a request. For one that cuts off sooner, give `--max-wait` fewer seconds than it waits: `--max-wait 10`. With 0 the server holds no request, and a page asks once a second.
 - Nothing but `localhost` is served without TLS: a browser keeps back from such a page what the shell needs.
 - For pictures, `pages.example` must also be reachable from the computer itself, with a certificate it trusts.
 
@@ -43,10 +44,12 @@ For more than that, call `open` with parts of your own:
 | Option | What the command gives it | Another one |
 |---|---|---|
 | `storage` | `openSqliteStorage` of [@agentpages/sqlite](../sqlite/README.md) | Any `Storage` |
+| `wake` | `storage.across(createMemoryWake(), { everyMs: 100 })` | Any `Wake` that reaches every process of the server |
 | `key` | Made once, in `secrets.json` | 32 characters or more that nobody can guess. Another key changes the ids of viewers |
 | `authenticator` | `tokenAuthenticator({ subject, name, token })` | An `Authenticator` over your login. `/signin` is a part of `tokenAuthenticator`, so yours answers its own sign-in from `respond` |
-| `capability` | `CAPABILITY` | `{ ...CAPABILITY, limits: { … } }` |
+| `capability` | `CAPABILITY` | `{ ...CAPABILITY, limits: { … } }`. `--max-wait` is its `maxWaitMs` |
 | `limiter` | `unlimited` of [@agentpages/server](../server/README.md) | Any `RateLimiter` |
+| `holds` | `HOLD_LIMITS` | `{ perPage, total }`: how many viewers one process lets wait |
 | `assets`, `types` | `readAssets(folder)` | The same with your own CSS after `shellCss`, or with more types |
 
 The files of `readAssets` are at `agentpages/assets/*`:

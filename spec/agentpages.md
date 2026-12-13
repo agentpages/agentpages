@@ -53,6 +53,7 @@ The extension is `io.github.agentpages/agentpages`, following the MCP extension 
     "version": "0.1",
     "limits": {
       "requestTimeoutMs": 30000,
+      "maxWaitMs": 25000,
       "syncIntervalMs": 30000,
       "exportTimeoutMs": 30000,
       "maxHtmlBytes": 1048576,
@@ -178,7 +179,7 @@ interface Revision {
 
 - `list` orders by `id`, ascending by code point. `seq` is a log position the response is at least as new as. `[STATE-18]`
 - `commits` returns up to `limit` commits with `seq` greater than `since`, in order, and the current `seq`. A `since` greater than the current `seq` returns `InvalidParams`. `[STATE-19]`
-- A commit is kept while it is at most `commitRetentionSeconds` old. `commits` with a `since` before a commit that is no longer kept returns `ResyncRequired`, whether or not the Store still holds it. `[STATE-20]`
+- A commit is kept while it is the last of its scope, whatever its age, and while it is at most `commitRetentionSeconds` old. `commits` with a `since` before a commit that is no longer kept returns `ResyncRequired`, whether or not the Store still holds it. `[STATE-20]`
 
 **Live changes**
 
@@ -188,7 +189,7 @@ If `liveChanges` is `true`, the host sends each `page` scope commit to every ope
 { "method": "agentpages/state/committed", "params": { "scope": "page", "commit": { "seq": 4, "opId": "…", "at": "…", "by": { "kind": "agent" }, "changes": [] } } }
 ```
 
-Delivery is best effort: a commit can arrive more than once, out of order, or not at all. A view MUST apply commits in `seq` order, ignore a `seq` it has already applied, and fetch any gap with `commits`. `[STATE-22]`
+A commit can arrive more than once or out of order, and one before the last may not arrive at all: while the viewer can see the page, the host sends the last one until it has (HOST-8). A view MUST apply commits in `seq` order, ignore a `seq` it has already applied, and fetch any gap with `commits`. `[STATE-22]`
 
 ### 4.2 Live documents
 
@@ -527,16 +528,23 @@ interface Heads {
 |---|---|---|---|
 | `[HOST-1]` | `pages_open` | `{ url }` | `Opened` |
 | `[HOST-2]` | `comments_start` | `{ opId, url, quote?, body }` | `Thread` |
-| `[HOST-7]` | `pages_heads` | `{ url }` | `Heads` |
+| `[HOST-7]` | `pages_heads` | `{ url, after?, waitMs? }` | `Heads` |
 
 - `view` is what the host renders: the page's own `html`, `csp` and `permissions`, or those of its type version. `type` is present for a typed page. `[HOST-3]`
 - `viewerAccess` is what section 5.1 lets the viewer do to the page: `"write"` when they may write it, `"read"` when they may only read it. `[HOST-12]`
 - `pages_open` with a `url` that names no page returns `NotFound`. A `url` that is not current, presented by anyone but the owner, returns `Forbidden`. `[HOST-4]`
 - `comments_start` records the page's current version. The `id` of the thread and of its first entry is the `opId`. `[HOST-5]`
 - A host also uses `comments_list`, `comments_reply` and `comments_resolve` for a viewer, with `url` in place of `pageId`, under the access rules of section 5.1, with the viewer as `author`. `[HOST-6]`
-- A host learns of every change to a page it shows by calling `pages_heads`. On a new `version` it reloads the view. On `NotFound` or `Forbidden` it closes it. On a new `seq` or `viewerSeq` it fetches `commits` from the last `seq` it sent the view. Before it has sent any, that is the `seq` of its first `pages_heads`. When `commits` answers `ResyncRequired`, it goes on from the `seq` of that `pages_heads`; the view resyncs by section 7.4. On a new `comments` it lists the threads again. `[HOST-8]`
+- A host learns of every change to a page it shows by calling `pages_heads`. On a new `version` it reloads the view. On `NotFound` or `Forbidden` it closes it. On a new `seq` or `viewerSeq` it fetches `commits` from the last `seq` it sent the view. Before it has sent any, that is one before the `seq` of its first `pages_heads`. When `commits` answers `ResyncRequired`, it goes on from one before the `seq` of that `pages_heads`. So the view gets the last commit, which a Store always keeps (STATE-20), and fetches what it lacks before it (STATE-22). On a new `comments` it lists the threads again. `[HOST-8]`
 - A Store answers `pages_heads` without waiting for a change to the page that is in progress. `[HOST-9]`
-- After a `pages_heads` that gets no answer or a retryable error, a host waits before the next as a view does before a retry (REL-12), with a random time of at most `syncIntervalMs`, and never less than after an answer. While its requests get no answer it tells the viewer that it is reconnecting. `[HOST-10]`
+- `after` is the `Heads` the host had last, and `waitMs` how long the Store may hold the request. While the heads of the page are `after`, the Store holds it: it answers as soon as they differ, or after `waitMs` with the heads as they are then. Without `after` or `waitMs` it answers at once. `[HOST-14]`
+- A `waitMs` over the advertised `maxWaitMs` returns `LimitExceeded`. `maxWaitMs` is less than `requestTimeoutMs`. `[HOST-15]`
+- A Store checks the access of the viewer again when a held request ends, whatever ended it. A viewer who lost access gets the error, and no heads. `[HOST-16]`
+- A Store may answer a held request early. It never holds one of a render, and at most so many at a time for one page and in all. `[HOST-17]`
+- A host asks with the heads it had last and `maxWaitMs`, and again at once after heads that are new to it. After a request that gave no heads, and while it could not send the view every commit, it asks without `after` and `waitMs`, so that the next answer is not held. Unless the heads were new, it asks no more than once a second. `[HOST-18]`
+- One browser has a Store hold at most 3 of its requests at a time, over all its tabs and windows: a browser opens few connections to one origin, and the views need them too. A host beyond that asks without `after` and `waitMs`, no more than once a second, until there is a place. `[HOST-20]`
+- A host asks only while the viewer can see the page. When they no longer can, it gives up the request it waits for. When they can again, it asks at once. `[HOST-19]`
+- After a `pages_heads` that gets no answer or a retryable error, a host waits before the next as a view does before a retry (REL-12), with a random time of at most `syncIntervalMs`, and never less than a second. While its requests get no answer it tells the viewer that it is reconnecting. `[HOST-10]`
 
 ### 5.7 Documents
 
@@ -690,7 +698,7 @@ These rules bind a view. An agent's tool descriptions tell it to repeat a failed
 ### 7.4 Staying in sync
 
 - A view that lists documents and then follows commits starts from the smallest `seq` any of its `list` responses returned. `[REL-14]`
-- A view that follows commits calls `commits` at least once every `syncIntervalMs`, and after any interruption before it shows state as current. `[REL-15]`
+- A view that follows commits calls `commits` after it lists, and shows state as current only while its last call succeeded. It calls again at most `syncIntervalMs` after a call that failed. When `liveChanges` is not `true`, it does so after every call: no host tells it of a commit. `[REL-15]`
 - On `ResyncRequired`, a view discards its copy and lists again. Its copy of a live document becomes the state it then gets, with the updates it has not saved. `[REL-16]`
 - A host passes a new page version or a deleted page to its open views by reloading or closing them. A view never carries a `seq` from one page to another. `[REL-17]`
 

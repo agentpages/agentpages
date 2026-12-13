@@ -10,6 +10,8 @@ const storage = openSqliteStorage({ path: "pages.sqlite", clock, leaseMs: 30_000
 
 Every process on one machine that opens the file shares the storage. `openSqliteStorage` creates the file when it does not exist, and throws when the file is not a storage of this version: not a database, a database of another program, or another version. It leaves such a file as it is. `close` closes the file.
 
+`across(wake, { everyMs })` makes the `Wake` of one process that of every process that opens the file.
+
 ## How it works
 
 - The file is in WAL mode. The commit of a run is synced to disk before `transact` resolves. The steps of the queue are not synced: a power loss may undo them, and then the lease frees the locks.
@@ -20,6 +22,7 @@ Every process on one machine that opens the file shares the storage. `openSqlite
 - All processes that open the file need one clock.
 - A step that cannot get the write lock of the file within `leaseMs` rejects.
 - A run that fails gives its ticket back. A ticket that cannot be given back lasts until its lease ends, and `transact` rejects with both errors.
+- A wake is a row of its own table, added after the process told its own waiters. Every other process reads the new rows every `everyMs`, with one read however many wait, so it hears a wake that much later. It passes over its own rows, unless one of another process came before. The table keeps the last 10 000. A process that dies between a commit and its wake tells no other process of that commit: their held requests learn of it when they end.
 - No test covers a power loss. The sync settings are checked by review.
 
 ## Where things are
@@ -29,4 +32,5 @@ Every process on one machine that opens the file shares the storage. `openSqlite
 | `database` | The schema, and a write transaction |
 | `rows` | The reads, and the writes of a run |
 | `locks` | The queue of tickets, and the runs of this connection that wait |
+| `wakes` | The wakes that processes share |
 | `storage` | `openSqliteStorage` |

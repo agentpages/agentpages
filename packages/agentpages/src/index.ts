@@ -1,4 +1,4 @@
-export { CAPABILITY } from "./app/capability.js";
+export { CAPABILITY, HOLD_LIMITS } from "./app/capability.js";
 export type { AppLogger, HttpRecord } from "./app/log.js";
 export { open } from "./app/open.js";
 export type * from "./app/options.js";

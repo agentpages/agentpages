@@ -1,10 +1,9 @@
-import { ajvSchemaCompiler, createStore } from "@agentpages/server";
+import { createStore } from "@agentpages/server";
 import { derived, strong } from "../auth/secrets.js";
 import { exactOrigin } from "../frame/origin.js";
 import { picturesIn } from "../render/pictures.js";
 import { seed } from "../types/seed.js";
-import { MODELS } from "./capability.js";
-import { IDS } from "./ids.js";
+import { ADAPTERS } from "./adapters.js";
 import type { App, Options } from "./options.js";
 import { serving } from "./serve.js";
 import { sitesOf } from "./sites.js";
@@ -16,15 +15,22 @@ const SWEEP_LIMIT = 1000;
  * be published.
  */
 export const open = async (options: Options): Promise<App> => {
-  const { storage, origin, clock, logger, limiter, capability, types } = options;
+  const { storage, wake, origin, clock, logger, limiter, capability, holds, types } = options;
   const key = strong("key", options.key);
   const baseUrl = `${exactOrigin(origin)}/p/`;
   const pictures = picturesIn(options);
   const store = createStore(
-    { storage, clock, logger, ids: IDS, limiter, compiler: ajvSchemaCompiler, models: MODELS, ...pictures },
-    { capability, baseUrl, actorKey: derived(key, "actor").toString("base64url") },
+    { ...ADAPTERS, storage, wake, clock, logger, limiter, ...pictures },
+    { capability, holds, baseUrl, actorKey: derived(key, "actor").toString("base64url") },
   );
   const siteOf = sitesOf(options, store);
   await Promise.all(types.map((type) => seed(store, type)));
-  return { fetch: serving({ clock, logger, siteOf }), sweep: () => store.sweep(SWEEP_LIMIT), close: () => pictures?.renderer.close() ?? Promise.resolve() };
+  return {
+    fetch: serving({ clock, logger, siteOf }),
+    sweep: () => store.sweep(SWEEP_LIMIT),
+    close: async () => {
+      store.release();
+      await pictures?.renderer.close();
+    },
+  };
 };
