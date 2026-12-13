@@ -1,7 +1,5 @@
 import type { Style } from "@agentpages/deck";
-import { type Area, widened } from "../../arrange/geometry/area.js";
-import { levelArea } from "../../arrange/geometry/turn.js";
-import { type Slot, slotAt } from "../../arrange/flow/slot.js";
+import { type Area, levelArea, type Slot, slotAt, widened } from "@agentpages/parts";
 import { isFlowing, type SceneElement, type SlideScene } from "../scene/scene.js";
 import type { ActNow, HandAct } from "./act.js";
 import { grabbed } from "./grab.js";

@@ -3,8 +3,8 @@ import type { Rolldown, UserConfig } from "tsdown";
 
 interface View {
   title: string;
-  /** Where its CSS is. */
-  styles: URL;
+  /** Where its CSS is, in the order that it applies in. */
+  styles: URL[];
 }
 
 const page = ({ title, styles }: View, script: string): string => `<!doctype html>
@@ -12,7 +12,7 @@ const page = ({ title, styles }: View, script: string): string => `<!doctype htm
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title}</title>
-<style>${readFileSync(styles, "utf8")}</style>
+<style>${styles.map((file) => readFileSync(file, "utf8")).join("")}</style>
 <body>
 <script type="module">${script.replaceAll("</script", String.raw`<\/script`)}</script>
 </body>

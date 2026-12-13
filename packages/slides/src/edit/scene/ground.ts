@@ -1,5 +1,4 @@
-import { type Area, middleOf, minus, plus, type Point } from "../../arrange/geometry/area.js";
-import { areaAt, type TurnedArea, turnedPoint } from "../../arrange/geometry/turn.js";
+import { type Area, areaAt, middleOf, minus, plus, type Point, type TurnedArea, turnedPoint } from "@agentpages/parts";
 
 /** What the place of a pinned element counts from: the slide, or a box on it. */
 export interface Ground {

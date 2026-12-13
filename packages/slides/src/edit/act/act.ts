@@ -1,6 +1,5 @@
 import type { Style, ThingOp, ThingTarget } from "@agentpages/deck";
-import type { Point } from "../../arrange/geometry/area.js";
-import type { OverlayMarks } from "../../arrange/overlay/overlay.js";
+import type { OverlayMarks, Point } from "@agentpages/parts";
 
 /** Where a pointer is on the slide, how far it came, and what is held with it. */
 export interface HandNow {

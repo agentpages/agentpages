@@ -1,6 +1,4 @@
-import { type Area, aroundAll, type Point } from "../../arrange/geometry/area.js";
-import { levelArea } from "../../arrange/geometry/turn.js";
-import { type GuideLine, guidesOf, snapBy, type SnapParts } from "../../arrange/snap/snap.js";
+import { type Area, aroundAll, type GuideLine, guidesOf, levelArea, type Point, snapBy, type SnapParts } from "@agentpages/parts";
 import type { SceneElement, SlideScene } from "../scene/scene.js";
 
 /** How near something comes to a guide on the screen before it goes there, in px. */

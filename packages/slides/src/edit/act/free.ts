@@ -1,6 +1,5 @@
 import type { LineEnd, ThingOp } from "@agentpages/deck";
-import { movedBy, plus, type Point } from "../../arrange/geometry/area.js";
-import { ALL_PARTS, type SnapParts } from "../../arrange/snap/snap.js";
+import { ALL_PARTS, movedBy, plus, type Point, type SnapParts } from "@agentpages/parts";
 import { isPinned, type SceneElement, type SlideScene } from "../scene/scene.js";
 import { type HandAct, type Lifted, looksOps, moveOp, setOp } from "./act.js";
 import { changeTo, type Grabbed, grabbed } from "./grab.js";

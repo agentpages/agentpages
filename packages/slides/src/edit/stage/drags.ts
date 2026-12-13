@@ -1,5 +1,4 @@
-import type { Point } from "../../arrange/geometry/area.js";
-import type { GripHandle } from "../../arrange/overlay/overlay.js";
+import type { GripHandle, Point } from "@agentpages/parts";
 import { marqueeAct } from "../act/marquee.js";
 import { moveAct } from "../act/move.js";
 import { resizeAct } from "../act/resize.js";

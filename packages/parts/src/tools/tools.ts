@@ -1,4 +1,4 @@
-import { make, makeSvg } from "@agentpages/parts";
+import { make, makeSvg } from "../dom/make.js";
 
 /** A button of a row of tools. */
 export interface ToolButton<Name extends string> {

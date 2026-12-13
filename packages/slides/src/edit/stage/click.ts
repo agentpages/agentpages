@@ -1,4 +1,4 @@
-import { pickedWithin, toggled } from "../../arrange/select/pick.js";
+import { pickedWithin, toggled } from "@agentpages/parts";
 import type { Under } from "./under.js";
 
 /** What is selected after a click: what was clicked, or what is in that when it was selected already. With Shift all else stays selected. */

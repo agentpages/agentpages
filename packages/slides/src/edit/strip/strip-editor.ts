@@ -1,9 +1,9 @@
+import { type ToolButton, Tools } from "@agentpages/parts";
 import type { Timers } from "@agentpages/protocol";
 import type { PlacedSlide } from "../../place/order.js";
 import { nameOf } from "../../view/name.js";
 import type { Screen, ScreenNow } from "../../view/screen.js";
 import { createIds } from "../step/copies.js";
-import { type ToolButton, Tools } from "../tools/tools.js";
 import { addStep, copyStep, removeStep, reorderStep, skipStep, type SlideStepOf } from "./slide-steps.js";
 import { linesOf, placeBeyond, type StripPlace, targetAt } from "./strip-places.js";
 import { followDrags } from "./strip-drag.js";

@@ -1,7 +1,4 @@
-import { plus } from "../../arrange/geometry/area.js";
-import { type HandleName, REACHES } from "../../arrange/resize/handles.js";
-import { carried, resized } from "../../arrange/resize/resize.js";
-import type { SnapParts } from "../../arrange/snap/snap.js";
+import { carried, type HandleName, plus, REACHES, resized, type SnapParts } from "@agentpages/parts";
 import { canResize } from "../scene/reach.js";
 import type { SceneElement, SlideScene } from "../scene/scene.js";
 import { type HandAct, looksOps } from "./act.js";

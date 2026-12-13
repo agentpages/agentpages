@@ -1,4 +1,4 @@
-import { pickedBy } from "../../arrange/select/pick.js";
+import { pickedBy } from "@agentpages/parts";
 import { linkAt, type Stage } from "../../view/stage.js";
 import type { SlideScene } from "../scene/scene.js";
 import type { EditedSlide } from "./edited-slide.js";

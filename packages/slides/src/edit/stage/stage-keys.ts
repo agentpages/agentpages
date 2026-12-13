@@ -1,4 +1,4 @@
-import { plus, type Point } from "../../arrange/geometry/area.js";
+import { plus, type Point } from "@agentpages/parts";
 import { moveAct } from "../act/move.js";
 import { inOrder } from "../scene/reach.js";
 import { isFlowing } from "../scene/scene.js";

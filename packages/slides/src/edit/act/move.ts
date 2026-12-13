@@ -1,4 +1,4 @@
-import { holdsPoint } from "../../arrange/geometry/area.js";
+import { holdsPoint } from "@agentpages/parts";
 import { canMove } from "../scene/reach.js";
 import type { SceneElement, SlideScene } from "../scene/scene.js";
 import { type HandAct, NOTHING_DONE } from "./act.js";

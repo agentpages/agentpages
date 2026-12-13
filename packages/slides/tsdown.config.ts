@@ -1,4 +1,4 @@
 import base from "../../tsdown.config.ts";
 import { viewConfig } from "../../tsdown.view.ts";
 
-export default [base, { entry: "browser/view.ts", ...viewConfig({ title: "Slides", styles: new URL("browser/view.css", import.meta.url) }) }];
+export default [base, { entry: "browser/view.ts", ...viewConfig({ title: "Slides", styles: ["../parts/browser/arrange.css", "browser/view.css"].map((file) => new URL(file, import.meta.url)) }) }];

@@ -1,6 +1,4 @@
-import { aroundAll } from "../../arrange/geometry/area.js";
-import { levelArea, type TurnedArea } from "../../arrange/geometry/turn.js";
-import { NO_MARKS, type Overlay, type OverlayMarks, type Projection } from "../../arrange/overlay/overlay.js";
+import { aroundAll, levelArea, NO_MARKS, type Overlay, type OverlayMarks, type Projection, type TurnedArea } from "@agentpages/parts";
 import type { SlideView } from "../../draw/slide-view.js";
 import type { ActNow } from "../act/act.js";
 import { canResize } from "../scene/reach.js";

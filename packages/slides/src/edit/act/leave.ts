@@ -1,5 +1,5 @@
 import { INHERITED, type Style } from "@agentpages/deck";
-import { movedBy, type Point } from "../../arrange/geometry/area.js";
+import { movedBy, type Point } from "@agentpages/parts";
 import { standingOn } from "../scene/ground.js";
 import type { SceneElement, SlideScene } from "../scene/scene.js";
 import { type Grabbed, pinnedIn } from "./grab.js";

@@ -18,9 +18,9 @@ const noUiFramework = {
   message: "This package is framework-free.",
 };
 
-const knowsNothingOfSlides = {
-  regex: "/(dom|draw|edit|live|place|type|view|words)/",
-  message: "arrange/ knows only of boxes and points, so that a whiteboard can use it.",
+const knowsOnlyBoxes = {
+  regex: "/(dom|files|tools|view)/",
+  message: "arrange/ knows only of boxes and points.",
 };
 
 const knowsNothingOfEditing = {
@@ -81,7 +81,7 @@ export default defineConfig({
     boundary("parts", [onlyThesePackages(["protocol", "client"]), noUiFramework]),
     boundary("slides", [onlyThesePackages(["protocol", "client", "prose", "deck", "parts"]), noUiFramework]),
     boundary("whiteboard", [onlyThesePackages(["protocol", "client", "board", "parts"]), noUiFramework]),
-    { files: ["packages/slides/src/arrange/**"], rules: restrictImports([relativeIntoAnotherPackage("slides"), onlyThesePackages(["protocol"]), knowsNothingOfSlides, noUiFramework]) },
+    { files: ["packages/parts/src/arrange/**"], rules: restrictImports([relativeIntoAnotherPackage("parts"), onlyThesePackages(["protocol"]), knowsOnlyBoxes, noUiFramework]) },
     { files: ["packages/slides/src/{draw,live,words,place}/**"], rules: restrictImports([relativeIntoAnotherPackage("slides"), onlyThesePackages(["protocol", "client", "prose", "deck", "parts"]), knowsNothingOfEditing, noUiFramework]) },
     boundary("renderer", [onlyThesePackages(["protocol", "server", "renderer"]), noUiFramework]),
     boundary("agentpages", [onlyThesePackages(["protocol", "storage", "server", "sqlite", "mcp", "doc", "prose", "deck", "slides", "board", "whiteboard", "shell", "renderer"])]),

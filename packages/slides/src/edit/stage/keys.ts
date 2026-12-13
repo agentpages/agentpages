@@ -1,4 +1,4 @@
-import type { Point } from "../../arrange/geometry/area.js";
+import type { Point } from "@agentpages/parts";
 import type { SelectionCommand } from "./commands.js";
 import type { WalkStep } from "./walk.js";
 

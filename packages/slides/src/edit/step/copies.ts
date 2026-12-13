@@ -1,5 +1,5 @@
 import { freeId, type LineEnd, type NewThing, type Style } from "@agentpages/deck";
-import type { Point } from "../../arrange/geometry/area.js";
+import type { Point } from "@agentpages/parts";
 import type { Contents } from "../../words/words.js";
 
 /** Elements as they are copied, and what they hold, by their ids. */

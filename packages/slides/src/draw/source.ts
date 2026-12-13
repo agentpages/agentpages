@@ -1,6 +1,5 @@
 import type { SlideElement, Theme } from "@agentpages/deck";
-import type { Area, Point } from "../arrange/geometry/area.js";
-import type { Pictures } from "@agentpages/parts";
+import type { Area, Pictures, Point } from "@agentpages/parts";
 import type { Contents } from "../words/words.js";
 import type { BoxOf } from "./line.js";
 

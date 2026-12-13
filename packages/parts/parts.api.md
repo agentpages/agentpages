@@ -4,11 +4,47 @@
 
 ```ts
 
+import { Cancel } from '@agentpages/protocol';
 import { Client } from '@agentpages/client';
 import { ClientPorts } from '@agentpages/client';
 import { Files } from '@agentpages/client';
 import { State } from '@agentpages/client';
 import { Timers } from '@agentpages/protocol';
+
+// @public (undocumented)
+export const ALL_PARTS: SnapParts;
+
+// @public
+export interface Area {
+    // (undocumented)
+    height: number;
+    // (undocumented)
+    left: number;
+    // (undocumented)
+    top: number;
+    // (undocumented)
+    width: number;
+}
+
+// @public
+export const areaAt: (input: Point, input2: Pick<Area, "width" | "height">) => Area;
+
+// @public
+export const aroundAll: (areas: readonly Area[]) => Area;
+
+// @public
+export const aroundPoints: (points: readonly Point[]) => Area;
+
+// Warning: (ae-forgotten-export) The symbol "Hold" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const awaitHold: (input: Hold) => void;
+
+// @public
+export const carried: <A extends Area>(area: A, input: [Area, Area]) => A;
+
+// @public
+export const caughtBetween: (input: [Point, Point], things: ReadonlyMap<string, Area>) => string[];
 
 // @public
 export const createPictures: (files: Files | undefined) => Pictures;
@@ -25,6 +61,64 @@ export interface Crop {
     top: number;
 }
 
+// @public
+export const cursorOf: (handle: HandleName, angle: number) => string;
+
+// @public
+export interface DragActs {
+    cancel: () => void;
+    // (undocumented)
+    drop: () => void;
+    move: (now: PointerNow) => void;
+}
+
+// @public (undocumented)
+export interface DragStart {
+    begin: () => DragActs;
+    click: () => void;
+    on: HTMLElement;
+    // (undocumented)
+    pressed: PointerEvent;
+}
+
+// @public
+export const followPointer: (start: DragStart) => Cancel;
+
+// @public
+export type GripHandle = HandleName | "turn";
+
+// @public
+export interface GuideLine {
+    // (undocumented)
+    at: number;
+    axis: "x" | "y";
+    // (undocumented)
+    from: number;
+    // (undocumented)
+    to: number;
+}
+
+// @public
+export const guidesOf: (area: Area, input: Pick<Snapping, "targets" | "parts">) => GuideLine[];
+
+// Warning: (ae-forgotten-export) The symbol "HANDLES" needs to be exported by the entry point index.d.ts
+//
+// @public (undocumented)
+export type HandleName = (typeof HANDLES)[number];
+
+// @public (undocumented)
+export const holdsPoint: (input: Area, input2: Point) => boolean;
+
+// @public
+export interface Hover {
+    passed: number;
+    // (undocumented)
+    path: readonly string[];
+}
+
+// @public
+export const levelArea: (area: TurnedArea) => Area;
+
 // Warning: (ae-forgotten-export) The symbol "Made" needs to be exported by the entry point index.d.ts
 //
 // @public
@@ -36,14 +130,135 @@ export const makeNamed: (name: string, made?: Made) => HTMLElement;
 // @public
 export const makeSvg: <K extends keyof SVGElementTagNameMap>(tag: K, made?: Made) => SVGElementTagNameMap[K];
 
+// @public (undocumented)
+export const middleOf: (input: Area) => Point;
+
+// @public (undocumented)
+export const minus: (one: Point, other: Point) => Point;
+
+// @public (undocumented)
+export const movedBy: <A extends Area>(area: A, input: Point) => A;
+
+// @public (undocumented)
+export const NO_MARKS: OverlayMarks;
+
 // Warning: (ae-forgotten-export) The symbol "Opening" needs to be exported by the entry point index.d.ts
 //
 // @public
 export const openView: (element: Element, input: Opening) => Promise<void>;
 
 // @public
+export class Overlay {
+    constructor();
+    // (undocumented)
+    readonly element: HTMLElement;
+    onHandle(pressed: (handle: GripHandle, event: PointerEvent) => void): void;
+    // (undocumented)
+    show(input: OverlayMarks, projection: Projection): void;
+}
+
+// @public
+export interface OverlayMarks {
+    grip: {
+        area: TurnedArea;
+        canTurn: boolean;
+    } | undefined;
+    // (undocumented)
+    guides: readonly GuideLine[];
+    hover: readonly TurnedArea[];
+    marquee: readonly Area[];
+    outlines: readonly TurnedArea[];
+    slots: readonly Area[];
+}
+
+// @public
+export const pickedBy: (input: Hover, around: readonly string[]) => string | undefined;
+
+// @public
+export const pickedWithin: (path: readonly string[], selected: string) => string;
+
+// @public
 export interface Pictures {
     address: (file: string, crop?: Crop) => Promise<string | undefined>;
+}
+
+// @public (undocumented)
+export const plus: (one: Point, other: Point) => Point;
+
+// @public
+export interface Point {
+    // (undocumented)
+    x: number;
+    // (undocumented)
+    y: number;
+}
+
+// @public
+export interface PointerNow {
+    // (undocumented)
+    alt: boolean;
+    // (undocumented)
+    at: Point;
+    // (undocumented)
+    shift: boolean;
+}
+
+// @public
+export interface Projection {
+    // (undocumented)
+    origin: Point;
+    // (undocumented)
+    scale: number;
+}
+
+// @public (undocumented)
+export interface Pull {
+    by: Point;
+    // (undocumented)
+    handle: HandleName;
+    // (undocumented)
+    keepsRatio: boolean;
+}
+
+// @public
+export const REACHES: Readonly<Record<HandleName, Point>>;
+
+// @public
+export const resized: (from: TurnedArea, input: Pull) => TurnedArea;
+
+// @public
+export const scrollAtEdges: (element: HTMLElement, input: {
+    at: () => Point;
+    scrolled: () => void;
+}) => Cancel;
+
+// @public
+export interface Slot {
+    beside: number;
+    line: Area;
+    // (undocumented)
+    side: "before" | "after";
+}
+
+// @public
+export const slotAt: (point: Point, input: {
+    areas: readonly Area[];
+    axis: "x" | "y";
+    gap: number;
+}) => Slot | undefined;
+
+// @public
+export const snapBy: (area: Area, input: Snapping) => Point;
+
+// @public
+export type SnapParts = Readonly<Record<"x" | "y", readonly number[]>>;
+
+// @public (undocumented)
+export interface Snapping {
+    // (undocumented)
+    parts: SnapParts;
+    targets: readonly Area[];
+    within: number;
 }
 
 // @public
@@ -56,6 +271,56 @@ export class Status {
     refused(isFinal: boolean): void;
     unsent(count: number): void;
 }
+
+// @public
+export const toggled: (selected: readonly string[], id: string) => string[];
+
+// @public
+export interface ToolButton<Name extends string> {
+    icon: string;
+    keys?: string;
+    // (undocumented)
+    label: string;
+    // (undocumented)
+    name: Name;
+}
+
+// @public
+export class Tools<Name extends string> {
+    constructor(label: string, input: {
+        tools: readonly ToolButton<Name>[];
+        does: (name: Name) => void;
+    });
+    allow(can: (name: Name) => boolean): void;
+    // (undocumented)
+    readonly element: HTMLElement;
+    press(name: Name, isOn: boolean): void;
+}
+
+// @public
+export const turned: (area: TurnedArea, input: TurnPull) => TurnedArea;
+
+// @public
+export interface TurnedArea extends Area {
+    // (undocumented)
+    angle: number;
+}
+
+// @public
+export const turnedPoint: (input: Point, angle: number) => Point;
+
+// @public
+export interface TurnPull {
+    // (undocumented)
+    from: Point;
+    // (undocumented)
+    isStepped: boolean;
+    // (undocumented)
+    to: Point;
+}
+
+// @public
+export const widened: (input: Area, by: number) => Area;
 
 // (No @packageDocumentation comment for this package)
 

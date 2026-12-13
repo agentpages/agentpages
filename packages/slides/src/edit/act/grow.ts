@@ -1,6 +1,5 @@
 import type { Style } from "@agentpages/deck";
-import type { Area } from "../../arrange/geometry/area.js";
-import type { TurnedArea } from "../../arrange/geometry/turn.js";
+import type { Area, TurnedArea } from "@agentpages/parts";
 import { lengthOf, px } from "../scene/length.js";
 import { isPinned, type SceneElement, type SlideScene } from "../scene/scene.js";
 import { changeTo, type Grabbed } from "./grab.js";
