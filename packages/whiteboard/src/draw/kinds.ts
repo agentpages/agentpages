@@ -1,4 +1,4 @@
-import type { BoardElement, BoardPicture, BoardShape, ElementById } from "@agentpages/board";
+import type { Board, BoardElement, BoardPicture, BoardShape } from "@agentpages/board";
 import { make, makeSvg, type Pictures } from "@agentpages/parts";
 import type { BoardBox } from "@agentpages/protocol";
 import { drawing } from "./drawing.js";
@@ -9,7 +9,7 @@ import { wordsOf } from "./words.js";
 
 /** What an element is drawn from beside itself. */
 interface Source {
-  elementOf: ElementById;
+  board: Board;
   pictures: Pictures;
 }
 
@@ -52,13 +52,13 @@ const filledWith = (node: HTMLElement, { roomy, before = [] }: { roomy: RoomyWor
 
 /** Draws an element into its node. Gives its words, if they are to fit it. */
 export const draw = (element: BoardElement, drawn: Drawing): RoomyWords | undefined => {
-  const { node, box, elementOf } = drawn;
+  const { node, box, board } = drawn;
   node.className = element.kind;
   Object.assign(node.dataset, lookOf(element));
   if (element.kind === "sticky") return filledWith(node, { roomy: wordsOf(element) });
   if (element.kind === "shape") return filledWith(node, { roomy: wordsOf(element), before: outlineOf(element) });
   if (element.kind === "text") node.replaceChildren(wordsOf(element).words);
-  if (element.kind === "line") node.replaceChildren(...lineParts(element, { corner: box, elementOf }));
+  if (element.kind === "line") node.replaceChildren(...lineParts(element, { corner: box, board }));
   if (element.kind === "pen") node.replaceChildren(...penParts(element, box));
   if (element.kind === "picture") drawPicture(element, drawn);
   return undefined;

@@ -30,7 +30,7 @@ test.each<[string, Named, string]>([
   ],
   [
     "a line",
-    one("a", "line", { from: { x: 10, y: 20 }, to: { x: 110, y: 20 }, "stroke-width": "thin" }),
+    one("a", "line", { from: { x: 10, y: 20 }, to: { x: 110, y: 20 }, head: "none", "stroke-width": "thin" }),
     '<div data-id="a" style="margin: 20px 0px 0px 10px; width: 100px; height: 0px;" class="line" data-color="black" data-stroke-width="thin" data-stroke-style="solid"><svg width="1" height="1"><path class="reach" d="M0 0L100 0"></path><path class="stroke" d="M0 0L100 0"></path></svg></div>',
   ],
   [
@@ -74,7 +74,7 @@ test("[BOARD-19] a line follows what it is bound to, and goes with it", async ()
   const after = lineIn(board);
   await board.edit(deleting("b"));
 
-  expect([before, after]).toStrictEqual([["50px 0px 0px 104px", "M0 0L192 0"], ["50px 0px 0px 104px", "M0 0L392 0"]]);
+  expect([before, after]).toStrictEqual([["50px 0px 0px 104px", "M0 0L181.6 0"], ["50px 0px 0px 104px", "M0 0L381.6 0"]]);
   expect([paintedIn(board), toldIn(board)]).toStrictEqual(["a", ["Box"]]);
 });
 
@@ -108,7 +108,7 @@ test("[BOARD-17] who does not see the board is told of everything on it in words
     one("round", "shape", { shape: "ellipse" }),
     one("choice", "shape", { shape: "diamond", text: "Is all of this ready to be shown to everyone who is waiting for it?" }),
     one("l1", "line", { from: { element: "box" }, to: { element: "choice" }, head: "end", text: "then" }),
-    one("l2", "line", { from: { x: 0, y: 0 }, to: { element: "round" } }),
+    one("l2", "line", { from: { x: 0, y: 0 }, to: { element: "round" }, head: "none" }),
     one("p", "pen", { points: "0,0" }),
     one("i", "picture", { file: "none", alt: "Dusk" }),
     one("far", "sticky", { at: [100_000, 0], text: "Away" }),
@@ -202,4 +202,13 @@ test("[BOARD-17] nothing is cut off, however far away it is", async () => {
   ]);
 
   expect(reaches).toStrictEqual(["16384px", "16384px", "32768px", "65536px", "65536px", "1048576px"]);
+});
+
+test("[BOARD-19] lines between the same two elements lie beside each other, and the first moves aside when a second comes", async () => {
+  const board = await viewBoard(JOINED);
+  const alone = nodeOf(board, "l").style.margin;
+  await board.edit(inserting(one("back", "line", { from: { element: "b" }, to: { element: "a" } })));
+
+  expect(nodeOf(board, "l").style.margin).not.toBe(alone);
+  expect(nodeOf(board, "back").style.margin).not.toBe(nodeOf(board, "l").style.margin);
 });

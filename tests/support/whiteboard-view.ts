@@ -16,7 +16,7 @@ export interface ViewedBoard extends StoredPage, OpenView {
   edit: (...ops: Parameters<BoardWriter>) => Promise<void>;
 }
 
-export const storeBoard = (): Promise<StoredPage> => storePage({ type: whiteboardType(HTML), models: MODELS });
+export const storeBoard = (): Promise<StoredPage> => storePage({ type: whiteboardType(HTML), ports: { models: MODELS } });
 
 interface BoardToView extends Viewing {
   files?: string[];

@@ -1,6 +1,5 @@
-import { createDeckDocument, createSlideDocument, type ElementContent, type HtmlSlide, type NewThing, type SlideElement, type Style, type Theme, type ThingOp } from "@agentpages/deck";
+import { createDeckDocument, createSlideDocument, type ElementContent, type HtmlSlide, type NewThing, type SlideElement, type Style, type Theme, type ThingOp, WORDS } from "@agentpages/deck";
 import { DECK, MAIN, type Op, SLIDES } from "@agentpages/protocol";
-import { WORDS } from "@agentpages/slides";
 import * as Y from "yjs";
 import { accepted, idsIn, NO_THEME } from "./deck-html.ts";
 import { type CopyEdit, editOf, merge } from "./live-ops.ts";

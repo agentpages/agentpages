@@ -3,12 +3,9 @@ import { type Board, type BoardChange, followBoard, lineEnds, readBoard } from "
 import type { ThingOp } from "@agentpages/things";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
-import { BOARDS, boardWith, element, shapeAt } from "./support/board.ts";
+import { boardWith, doing, element, shapeAt } from "./support/board.ts";
 import { opened } from "./support/deck-live.ts";
-import { worked } from "./support/prose-live.ts";
 import { below, type Random, seeded } from "./support/random.ts";
-
-const doing = (yjs: Y.Doc, ...ops: ThingOp[]): void => { worked(BOARDS.edit(yjs, { ops, random: seeded(1) })); };
 
 const setting = (id: string, set: Record<string, unknown>): ThingOp => ({ op: "set", root: "elements", id, set });
 
@@ -52,6 +49,24 @@ test("[BOARD-19] [BOARD-12] a change names what was written to and the lines bou
     { changed: ["n"], gone: [], isRearranged: false },
     { changed: [], gone: ["b", "l"], isRearranged: true },
     { changed: ["b", "l"], gone: [], isRearranged: true },
+  ]);
+});
+
+test("[BOARD-19] a change names the lines beside one that came, got other words or went, and no other line", () => {
+  const second = { id: "k", kind: "line", set: { from: at("b"), to: at("a") } };
+  const third = { id: "m", kind: "line", set: { from: at("n"), to: at("a") } };
+  const changes = toldBy(plan(), [
+    (yjs) => { doing(yjs, { op: "insert", root: "elements", things: [third], at: { side: "end" } }); },
+    (yjs) => { doing(yjs, { op: "insert", root: "elements", things: [second], at: { side: "end" } }); },
+    (yjs) => { doing(yjs, setting("k", { text: "back" })); },
+    (yjs) => { doing(yjs, { op: "delete", root: "elements", ids: ["k"], force: true }); },
+  ]);
+
+  expect(changes).toStrictEqual([
+    { changed: ["m"], gone: [], isRearranged: true },
+    { changed: ["k", "l"], gone: [], isRearranged: true },
+    { changed: ["k", "l"], gone: [], isRearranged: false },
+    { changed: ["l"], gone: ["k"], isRearranged: true },
   ]);
 });
 
@@ -117,12 +132,12 @@ const steps = (random: Random): { yjs: Y.Doc; step: () => void } => {
   return { yjs, step: () => { pick(random, acts)(); } };
 };
 
-const drawingOf = ({ elements }: Board, id: string): unknown => {
-  const drawn = elements.get(id);
-  return drawn?.kind === "line" ? [drawn, lineEnds(drawn, (one) => elements.get(one))] : drawn;
+const drawingOf = (board: Board, id: string): unknown => {
+  const drawn = board.elements.get(id);
+  return drawn?.kind === "line" ? [drawn, lineEnds(drawn, board)] : drawn;
 };
 
-const ORDERED = ({ elements, childrenOf, parentOf }: Board): unknown => [...elements.keys()].map((id) => [id, parentOf(id), childrenOf(id)]);
+const ORDERED = ({ elements, childrenOf, parentOf }: Pick<Board, "elements" | "childrenOf" | "parentOf">): unknown => [...elements.keys()].map((id) => [id, parentOf(id), childrenOf(id)]);
 
 /** A view that draws only what it is told of. */
 const viewOf = (yjs: Y.Doc): { drawn: Map<string, unknown>; seen: { order: unknown; board: Board } } => {

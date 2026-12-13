@@ -1,4 +1,4 @@
-import { type BoardChange, type BoardElement, boxAround, boxOf, type ElementById } from "@agentpages/board";
+import { type Board, type BoardChange, type BoardElement, boxAround, boxOf } from "@agentpages/board";
 import { make, type Pictures } from "@agentpages/parts";
 import type { BoardBox } from "@agentpages/protocol";
 import { touches } from "../canvas/camera.js";
@@ -42,8 +42,7 @@ export class Scene implements World {
 
   /** Draws what changed of a board, and nothing else. */
   draw({ board, changed, isRearranged }: BoardChange): void {
-    const elementOf: ElementById = (id) => board.elements.get(id);
-    for (const element of [...changed].flatMap((id) => elementOf(id) ?? [])) this.#draw(element, elementOf);
+    for (const element of [...changed].flatMap((id) => board.elements.get(id) ?? [])) this.#draw(element, board);
     if (isRearranged) this.#arrange(board.elements.keys());
   }
 
@@ -65,13 +64,13 @@ export class Scene implements World {
     for (const one of shown) one.words = undefined;
   }
 
-  #draw(element: BoardElement, elementOf: ElementById): void {
-    const box = boxOf(element, elementOf);
+  #draw(element: BoardElement, board: Board): void {
+    const box = boxOf(element, board);
     if (box === undefined) return;
     const node = this.#placed.get(element.id)?.node ?? make("div", { attributes: { "data-id": element.id } });
     putAt(node, box);
     if (farthest(box) > this.#reach) this.#stretch(2 ** Math.ceil(Math.log2(farthest(box))));
-    this.#placed.set(element.id, { node, box, words: draw(element, { node, box, elementOf, pictures: this.#pictures }) });
+    this.#placed.set(element.id, { node, box, words: draw(element, { node, box, board, pictures: this.#pictures }) });
   }
 
   /** Makes the world reach farther, as it cuts off what is outside it. */

@@ -1,10 +1,21 @@
-import { type Board, boxesOf, createBoardDocument, readBoard } from "@agentpages/board";
+import { type Board, type BoardElement, boxesOf, createBoardDocument, readBoard } from "@agentpages/board";
+import type * as Y from "yjs";
 import { BOARD_KINDS, type BoardBox, type BoardKind, type BoardPoint } from "@agentpages/protocol";
-import { agentDoes, insertAt, type Open, type Reads, readingOf, thing } from "./deck-live.ts";
-import { kept } from "./prose-live.ts";
+import { insertAt, merging, type Open, personDoes, type Reads, readingOf, thing } from "./deck-live.ts";
+import { opsFrom, type ThingOp } from "@agentpages/things";
+import { kept, worked } from "./prose-live.ts";
+import { seeded } from "./random.ts";
 import { spec } from "./spec.ts";
 
 export const BOARDS: Reads<Board> = { ...createBoardDocument({ maxElements: 40 }), read: readBoard };
+
+/** What somebody does to a board, as ops on its things, saved. */
+export const stored = (board: Open<unknown>, ...ops: unknown[]): void => {
+  merging(board, personDoes(board, ...opsFrom(ops)));
+};
+
+/** What a viewer does to their copy of a board. */
+export const doing = (yjs: Y.Doc, ...ops: ThingOp[]): void => { worked(BOARDS.edit(yjs, { ops, random: seeded(1) })); };
 
 /** An element to insert, with its properties as they are stored, and what it holds. */
 export const element = (...[id, kind, { holds = [], ...set } = {}]: [id: string, kind: string, properties?: { holds?: object[]; [property: string]: unknown }]): object => thing(id, { kind, set, holds });
@@ -15,16 +26,18 @@ export const shapeAt = (id: string, at: [number, number]): object => element(id,
 /** A board with some elements on it. */
 export const boardWith = (...elements: object[]): Open<Board> => {
   const board = { ...kept(), of: BOARDS };
-  agentDoes(board, insertAt("elements", ...elements));
+  stored(board, insertAt("elements", ...elements));
   return board;
 };
 
 export const setOn = (board: Open<Board>, sets: Record<string, Record<string, unknown>>): void => {
-  agentDoes(board, ...Object.entries(sets).map(([id, set]) => ({ op: "set", root: "elements", id, set })));
+  stored(board, ...Object.entries(sets).map(([id, set]) => ({ op: "set", root: "elements", id, set })));
 };
 
 /** The ids on a board, in the order they are painted. */
 export const idsOn = (board: Open<Board>): string[] => [...readingOf(board).elements.keys()];
+
+export const elementOn = (board: Open<Board>, id: string): BoardElement | undefined => readingOf(board).elements.get(id);
 
 export const boxOn = (board: Open<Board>, id: string): BoardBox | undefined => boxesOf(readingOf(board)).get(id);
 

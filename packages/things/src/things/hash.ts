@@ -6,7 +6,8 @@ import type { Tree } from "./tree.js";
 /** Where a thing is, which is not what it is. */
 const PLACE = "place";
 
-const hashOf = (contents: unknown): string => bytesToHex(sha256(utf8ToBytes(JSON.stringify(contents)))).slice(0, 8);
+/** Eight digits that stand for some contents. */
+export const hashOf = (contents: unknown): string => bytesToHex(sha256(utf8ToBytes(JSON.stringify(contents)))).slice(0, 8);
 
 const contentsOf = (tree: Tree, [held, id]: [ReadonlyMap<string, unknown>, string | null]): unknown => [
   byKey(held).filter(([name]) => name !== PLACE),

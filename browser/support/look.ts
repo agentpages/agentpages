@@ -1,4 +1,4 @@
-import { expect, type Page, type TestInfo } from "@playwright/test";
+import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { refused } from "../../tests/support/deck-html.ts";
 import { decks } from "../../tests/support/trial-decks.ts";
 import { BASE, differenceOf, drawn } from "./deck-pictures.ts";
@@ -19,6 +19,10 @@ export const pageOf = (sheet: string, html: string): string => `<!doctype html><
 /** Authors who knew of the base look left out a reset of their own. */
 const sheetOf = (html: string): string => (html.includes("box-sizing") ? FRAME : FRAME + BASE);
 
+/** Takes the names from the drawings of a slide. Another slide may use the same, and in one page it would get what the first slide named. */
+const withoutNames = (slide: Locator): Promise<void> =>
+  slide.locator("svg [id]").evaluateAll((named) => { for (const one of named) one.removeAttribute("id"); });
+
 /** A picture of each slide of a page, one after the other, kept beside the report when the test fails. */
 export const picturesOf = async (page: Page, { html, name, info }: { html: string; name: string; info: TestInfo }): Promise<string[]> => {
   await page.goto("about:blank");
@@ -29,6 +33,7 @@ export const picturesOf = async (page: Page, { html, name, info }: { html: strin
     await slide.scrollIntoViewIfNeeded();
     await drawn(page);
     const picture = await slide.screenshot({ path: info.outputPath(`slide-${String(pictures.length + 1)}-${name}.png`) });
+    await withoutNames(slide);
     return [...pictures, picture.toString("base64")];
   }, Promise.resolve([]));
 };
@@ -36,10 +41,14 @@ export const picturesOf = async (page: Page, { html, name, info }: { html: strin
 /** The pictures of the slides of a deck as a browser shows the HTML that they were written in. */
 export const originalsOf = (page: Page, { html, info }: { html: string; info: TestInfo }): Promise<string[]> => picturesOf(page, { html: pageOf(sheetOf(html), html), name: "written", info });
 
+/** How much of a slide may differ, in %: 40 pixels, less than one letter has. */
+const MOST = 0.002;
+
 /** Expects the pictures of some slides to show the same as others, in order. */
 export const expectSame = async (page: Page, { originals, others }: { originals: readonly string[]; others: readonly string[] }): Promise<void> => {
   expect(others).toHaveLength(originals.length);
   await page.goto("about:blank");
   const differences = await Promise.all(originals.map((original, at) => differenceOf(page, [original, others[at] ?? ""])));
-  expect(Math.max(...differences), `% of pixels that differ, by slide: ${differences.map((one) => one.toFixed(3)).join(", ")}`).toBeLessThan(0.05);
+  const said = differences.map(({ share, place }) => `${share.toFixed(4)} at ${place}`).join("; ");
+  expect(Math.max(...differences.map(({ share }) => share)), `% of pixels that differ, by slide: ${said}`).toBeLessThan(MOST);
 };

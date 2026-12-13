@@ -1,4 +1,5 @@
-import type { LiveModel, Op, TypesPublishParams } from "@agentpages/protocol";
+import type { Op, TypesPublishParams } from "@agentpages/protocol";
+import type { Ports } from "@agentpages/server";
 import { expect } from "vitest";
 import { counter } from "./bridge.ts";
 import { ADVERTISED, call, inTurn, op, PAGE, publishing, share, type World, world } from "./store.ts";
@@ -19,7 +20,7 @@ export interface StoredPage {
 
 interface PageToStore {
   type: Omit<TypesPublishParams, "opId" | "baseVersion">;
-  models: ReadonlyMap<string, LiveModel>;
+  ports: Partial<Ports> & Pick<Ports, "models">;
 }
 
 /** What the Store of a page with such models advertises. */
@@ -35,8 +36,8 @@ const succeeding = async (target: World, request: [string, unknown]): Promise<vo
 };
 
 /** Publishes a type and a page of it, with nothing in it yet. */
-export const storePage = async ({ type, models }: PageToStore): Promise<StoredPage> => {
-  const target = world({ ports: { models }, config: { capability: capabilityWith(models.keys()) } });
+export const storePage = async ({ type, ports }: PageToStore): Promise<StoredPage> => {
+  const target = world({ ports, config: { capability: capabilityWith(ports.models.keys()) } });
   const published: [string, unknown][] = [
     ["types_publish", { ...type, opId: op(8), baseVersion: 0 }],
     ["pages_publish", { ...publishing({ page: 1, baseVersion: 0, op: 1 }), content: { kind: "type", typeId: type.typeId, typeVersion: 1 } }],

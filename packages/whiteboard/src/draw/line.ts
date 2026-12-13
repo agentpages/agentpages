@@ -1,4 +1,4 @@
-import { type BoardLine, type ElementById, lineEnds } from "@agentpages/board";
+import { type Board, type BoardLine, lineEnds } from "@agentpages/board";
 import { make, makeSvg } from "@agentpages/parts";
 import type { BoardPoint } from "@agentpages/protocol";
 import { drawing, said } from "./drawing.js";
@@ -27,8 +27,6 @@ const headAt = (tip: BoardPoint, { way, size }: { way: BoardPoint; size: number 
   return `M${said(tip)}L${side(0.42)}L${side(-0.42)}Z`;
 };
 
-const backwards = ({ x, y }: BoardPoint): BoardPoint => ({ x: -x, y: -y });
-
 /** The path of a line, which stops inside its heads, and that of each head. A short line has small ones. */
 const pathsOf = ({ from, to, length, way }: Course, { head, width }: { head: BoardLine["head"]; width: number }): { line: string; heads: string[] } => {
   const size = Math.min(6 + 3.5 * width, length / 2);
@@ -36,7 +34,7 @@ const pathsOf = ({ from, to, length, way }: Course, { head, width }: { head: Boa
   const [start, end] = [along(from, { way, by: atStart ? size * 0.8 : 0 }), along(to, { way, by: atEnd ? -size * 0.8 : 0 })];
   return {
     line: `M${said(start)}L${said(end)}`,
-    heads: [...(atEnd ? [headAt(to, { way, size })] : []), ...(atStart ? [headAt(from, { way: backwards(way), size })] : [])],
+    heads: [...(atEnd ? [headAt(to, { way, size })] : []), ...(atStart ? [headAt(from, { way: { x: -way.x, y: -way.y }, size })] : [])],
   };
 };
 
@@ -48,8 +46,8 @@ const labelOf = ({ text }: BoardLine, { from, to }: Course): HTMLElement[] => {
 };
 
 /** What a line is drawn of, in the units of the board from a corner of it. One without room between its ends is nothing. */
-export const lineParts = (line: BoardLine, { corner, elementOf }: { corner: BoardPoint; elementOf: ElementById }): Element[] => {
-  const [from, to] = (lineEnds(line, elementOf) ?? []).map(({ x, y }) => ({ x: x - corner.x, y: y - corner.y }));
+export const lineParts = (line: BoardLine, { corner, board }: { corner: BoardPoint; board: Board }): Element[] => {
+  const [from, to] = (lineEnds(line, board) ?? []).map(({ x, y }) => ({ x: x - corner.x, y: y - corner.y }));
   if (from === undefined || to === undefined) return [];
   const course = courseOf([from, to]);
   if (course.length === 0) return [];

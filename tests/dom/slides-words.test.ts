@@ -1,5 +1,7 @@
 import { expect, test } from "vitest";
-import { drawnFrom } from "../support/slides-view.ts";
+import { wordsOf } from "../support/slides.ts";
+import { viewThings } from "../support/slides-things.ts";
+import { drawnFrom, drawnIn } from "../support/slides-view.ts";
 
 const AS_WRITTEN = [
   "<p>a <b>b</b> <i>i</i> <u>u</u> <s>s</s> <code>c</code> <sup>2</sup><sub>3</sub></p>",
@@ -19,7 +21,7 @@ test.each(AS_WRITTEN)("[DECK-25] words are drawn as they were written: %s", asyn
 });
 
 const CHANGED: Record<string, [html: string, drawn: string]> = {
-  "an empty text is a line high": ["<p></p>", "<p><br></p>"],
+  "a paragraph with nothing in it is the empty box that a browser shows": ["<p></p>", "<div></div>"],
   "a list is of its kind, with the lists in it": ["<ul><li>a<ol><li>b<ul><li>c</li></ul></li></ol></li></ul>", "<ul><li>a<ol><li>b<ul><li>c</li></ul></li></ol></li></ul>"],
   "each mark holds its own words": ["<p><b>x<sup>2</sup></b></p>", "<p><b>x</b><b><sup>2</sup></b></p>"],
   "code has a break for each of its lines": ["<pre>a\n  b</pre>", "<pre>a<br>  b</pre>"],
@@ -37,4 +39,12 @@ const CHANGED: Record<string, [html: string, drawn: string]> = {
 
 test.each(Object.entries(CHANGED))("[DECK-25] %s", async (_title, [html, drawn]) => {
   expect(await drawnFrom(html)).toBe(drawn);
+});
+
+test("[DECK-25] a stored text without words, as an editor leaves one, is a line high", async () => {
+  const { deck } = await viewThings([{ id: "a", kind: "text", set: { tag: "p" } }]);
+  await deck.commit(wordsOf("new", { contents: new Map([["a", { words: [] }]]) }));
+  await deck.pass();
+
+  expect(drawnIn(deck)).toBe("<p><br></p>");
 });

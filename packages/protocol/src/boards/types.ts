@@ -20,6 +20,7 @@ export interface BoardProperties {
   /** The id of an element, or a point. */
   from?: string | BoardPoint;
   to?: string | BoardPoint;
+  /** The ends of a line that have an arrow head. `end` where nothing is written. */
   head?: (typeof BOARD_HEADS)[number];
   points?: string;
   file?: string;

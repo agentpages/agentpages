@@ -1,15 +1,22 @@
-import { createDeckDocument, createSlideDocument } from "@agentpages/deck";
+import { createDeckDocument, createDeckEditor, createSlideDocument } from "@agentpages/deck";
 import { DECK, fromBase64, type Op, SLIDE } from "@agentpages/protocol";
+import type { Ports } from "@agentpages/server";
 import { slidesType } from "@agentpages/slides";
 import * as Y from "yjs";
 import { deckEdit, deckOps, type DeckSaid } from "./slides.ts";
 import { HTML, inTurn } from "./store.ts";
 import { type StoredFile, type StoredPage, storePage } from "./stored-page.ts";
 
-const MODELS = new Map([
-  [DECK, createDeckDocument({ maxSlides: 100, maxStyles: 100 }).model],
-  [SLIDE, createSlideDocument({ maxElements: 1000 }).model],
-]);
+const DOCUMENTS = { deck: createDeckDocument({ maxSlides: 100, maxStyles: 100 }), slide: createSlideDocument({ maxElements: 1000 }) };
+
+/** What a Store needs to have decks. */
+export const DECK_PORTS: Required<Pick<Ports, "models" | "decks">> = {
+  models: new Map([
+    [DECK, DOCUMENTS.deck.model],
+    [SLIDE, DOCUMENTS.slide.model],
+  ]),
+  decks: createDeckEditor(DOCUMENTS),
+};
 
 /** A page of the type of slides in a real Store, as an agent has it. */
 export interface StoredDeck extends StoredPage {
@@ -32,7 +39,7 @@ const sharedIn = (ops: readonly Op[]): Y.Doc => {
 
 /** Publishes a deck from HTML, with its files. */
 export const storeDeck = async ({ html, files = [], ...said }: DeckToStore): Promise<StoredDeck> => {
-  const page = await storePage({ type: slidesType(HTML), models: MODELS });
+  const page = await storePage({ type: slidesType(HTML), ports: DECK_PORTS });
   await inTurn(files, page.putFile);
   const written = html === undefined ? [] : deckOps(html, said);
   if (written.length > 0) await page.commit(...written);

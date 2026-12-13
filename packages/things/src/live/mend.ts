@@ -1,6 +1,7 @@
 import { type Entries, inRoot, isSame } from "../entries/entries.js";
 import { type DocumentLayout, type Thing, type ThingPlace, type ThingsRule, thingsIn } from "../things/things.js";
 import { loopsIn, standingIn } from "../things/tree.js";
+import { unseen } from "./unseen.js";
 
 /** Entries of a root, and what was put back. */
 interface Mended {
@@ -32,8 +33,8 @@ const opened = (rule: ThingsRule, { was, now }: { was: Things; now: Mended }): M
 
 const noticeOf = ({ back }: Mended): string[] => (back.length === 0 ? [] : [`Two moves put things into each other, so these went back to where they were: ${back.join(", ")}.`]);
 
-/** What a merge left, with no thing in what it holds, and what was mended in words. */
-export const mended = ({ things }: DocumentLayout, [was, now]: [Entries, Entries]): { entries: Entries; notices: string[] } => {
-  const roots = [...things].map(([root, rule]): [string, Mended] => [root, opened(rule, { was: thingsIn(inRoot(was, root)), now: { entries: new Map(inRoot(now, root)), back: [] } })]);
-  return { entries: new Map([...now, ...roots.map(([root, { entries }]): [string, Mended["entries"]] => [root, entries])]), notices: roots.flatMap(([, done]) => noticeOf(done)) };
+/** What a merge left, with no thing in what it holds, and in words what was mended and what shows nowhere. */
+export const mended = (layout: DocumentLayout, [was, now]: [Entries, Entries]): { entries: Entries; notices: string[] } => {
+  const roots = [...layout.things].map(([root, rule]): [string, Mended] => [root, opened(rule, { was: thingsIn(inRoot(was, root)), now: { entries: new Map(inRoot(now, root)), back: [] } })]);
+  return { entries: new Map([...now, ...roots.map(([root, { entries }]): [string, Mended["entries"]] => [root, entries])]), notices: [...roots.flatMap(([, done]) => noticeOf(done)), ...unseen(layout, [was, now])] };
 };

@@ -9,6 +9,8 @@ export interface Shape {
   valid: fc.Arbitrary<unknown>;
   fields: Field[];
   item?: Shape;
+  /** The shape of each item of a list of a fixed length. */
+  items?: Shape[];
   options?: Shape[];
   /** Whether the object is refused for fields the spec does not name, where others ignore them. */
   closed?: boolean;
@@ -68,6 +70,15 @@ export const array = (item: Shape, { min, max }: Bounds = ANY_LENGTH): Shape => 
   item,
 });
 
+/** A list with one item of each shape, in order. */
+export const tuple = (items: Shape[]): Shape => ({
+  kind: "tuple",
+  accepts: (value) => Array.isArray(value) && value.length === items.length && items.every((item, index) => item.accepts(value[index])),
+  valid: fc.tuple(...items.map((item) => item.valid)),
+  fields: [],
+  items,
+});
+
 const anyKey: Simple = {
   accepts: () => true,
   valid: fc.oneof(fc.string(), fc.constantFrom("constructor", "prototype", "__proto__")),
@@ -103,6 +114,13 @@ export const object = (fields: Field[], closed = false): Shape => ({
   fields,
   closed,
 });
+
+/** An object that holds its own like, looked up when it is used. Its valid values hold each other for a few levels. */
+export const later = (find: () => Shape): Shape => {
+  const least = fc.constant(null).chain(() => known(find().fields.filter((field) => !field.optional)));
+  const whole = fc.constant(null).chain(() => find().valid);
+  return { kind: "later", accepts: (value) => find().accepts(value), valid: fc.oneof({ maxDepth: 2, depthIdentifier: "later" }, least, whole), fields: [] };
+};
 
 export const union = (options: Shape[]): Shape => ({
   kind: "union",
