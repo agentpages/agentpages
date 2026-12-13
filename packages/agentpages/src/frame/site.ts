@@ -5,6 +5,7 @@ import { routeIn, type Site } from "../http/site.js";
 import type { Opening } from "../open/page.js";
 import { IDS } from "../app/ids.js";
 import { framePolicy } from "./csp.js";
+import { OPENING } from "./opening.js";
 import { pageOfOrigin } from "./origin.js";
 import type { Addressing } from "./ticket.js";
 
@@ -45,7 +46,7 @@ const isForTab = ({ headers }: Request): boolean => headers.get("sec-fetch-dest"
 
 const FOLDER = "/frame/";
 
-/** What the origin of one page serves: its view, and nothing else. It never looks at a proof. */
+/** What the origin of one page serves: its view and what opens it, and nothing else. It never looks at a proof. */
 const frameSite = (context: FrameContext, pageId: string): Site => ({
   headers: {
     [CSP]: framePolicy(context.origin),
@@ -57,6 +58,12 @@ const frameSite = (context: FrameContext, pageId: string): Site => ({
   },
   route: routeIn(
     [
+      {
+        name: "opening",
+        method: "GET",
+        path: /^\/frame$/u,
+        answer: (request) => (isForTab(request) ? refusal(403) : htmlResponse(OPENING)),
+      },
       {
         name: "frame",
         method: "GET",

@@ -1,11 +1,11 @@
 import { hashOf } from "@agentpages/prose";
 import type { DocOp } from "@agentpages/protocol";
 import { expect, test } from "vitest";
-import { bare, blockTo, hash, left, PLAN, planWith, rewordedTo, shapes } from "./support/prose-plan.ts";
+import { bare, blockTo, hash, left, plan, planWith, rewordedTo, shapes } from "./support/prose-plan.ts";
 import { docFrom, done, idsIn, matching, refused } from "./support/prose.ts";
 
 test("[PROSE-18] replacing text changes only the letters that differ", () => {
-  const { transform, text, notices } = done(PLAN, { op: "replace", target: { find: "Friday" }, content: { text: "Monday" } });
+  const { transform, text, notices } = done(plan(), { op: "replace", target: { find: "Friday" }, content: { text: "Monday" } });
 
   expect(shapes(transform.doc)).toStrictEqual(planWith(1, 1, "We ship on  Monday:bold  if the checks pass."));
   expect(transform.steps.map((step): unknown => step.toJSON())).toMatchObject([{ from: 25, to: 28, slice: { content: [{ text: "Mon", marks: [{ type: "bold" }] }] } }]);
@@ -55,7 +55,7 @@ test.each<[string, string, string]>([
 });
 
 test("[PROSE-18] Markdown in the place of words goes in line, with the spaces around it", () => {
-  const { doc, notices } = done(PLAN, { op: "replace", target: { find: "on Friday if" }, content: { markdown: " *soon*, if\t" } });
+  const { doc, notices } = done(plan(), { op: "replace", target: { find: "on Friday if" }, content: { markdown: " *soon*, if\t" } });
 
   expect(shapes(doc)[1]).toBe("We ship   soon:italic , if\t the checks pass.");
   expect(notices).toStrictEqual(["This dropped bold. `text` keeps the style of words it changes."]);
@@ -64,11 +64,11 @@ test("[PROSE-18] Markdown in the place of words goes in line, with the spaces ar
 test("[PROSE-15] Markdown in the place of all the words of a block can make it another block", () => {
   expect(left({ op: "replace", target: { find: "Tiny" }, content: { markdown: "# Big\n\n- list" } })).toStrictEqual(planWith(8, 1, "# Big", "- list"));
   expect(left({ op: "replace", target: { find: "Ask Ana" }, content: { markdown: "- Ask Bo\n  - and Cy" } })).toStrictEqual(planWith(3, 1, "  - Ask Bo", "    - and Cy"));
-  expect(idsIn(done(PLAN, { op: "replace", target: { find: "Tiny" }, content: { markdown: "# Big" } }).doc)).toStrictEqual(idsIn(PLAN));
+  expect(idsIn(done(plan(), { op: "replace", target: { find: "Tiny" }, content: { markdown: "# Big" } }).doc)).toStrictEqual(idsIn(plan()));
 });
 
 test.each(["iny", "Tin", "in"])("[PROSE-15] Markdown that is blocks does not go within a block, as for %s", (quote) => {
-  expect(refused(PLAN, { op: "replace", target: { find: quote, within: "a8" }, content: { markdown: "# Big" } })).toStrictEqual({
+  expect(refused(plan(), { op: "replace", target: { find: quote, within: "a8" }, content: { markdown: "# Big" } })).toStrictEqual({
     error: "InvalidParams",
     code: "not_inline",
     opIndex: 0,
@@ -81,10 +81,10 @@ test("[PROSE-18] Markdown of nothing deletes words", () => {
 });
 
 test("[PROSE-15] a block is replaced with what it holds, and the new one has its id", () => {
-  const { doc, text } = done(PLAN, { op: "replace", target: { blocks: ["a2"] }, content: { markdown: "- New\n- Newer" }, ifHash: hash(2, 3) });
+  const { doc, text } = done(plan(), { op: "replace", target: { blocks: ["a2"] }, content: { markdown: "- New\n- Newer" }, ifHash: hash(2, 3) });
 
   expect(shapes(doc)).toStrictEqual(planWith(2, 2, "- New", "- Newer"));
-  expect(idsIn(doc)).toStrictEqual(idsIn(PLAN));
+  expect(idsIn(doc)).toStrictEqual(idsIn(plan()));
   expect(bare(text)).toBe("@a2 - New\n@a3 - Newer");
 });
 
@@ -125,7 +125,7 @@ test("[PROSE-15] text in the place of several blocks, or of one that has none, i
 });
 
 test("[PROSE-11] blocks that do not follow each other are not replaced by one thing", () => {
-  expect(refused(PLAN, { op: "replace", target: { blocks: ["a0", "a8"] }, content: { markdown: "x" }, force: true })).toStrictEqual({
+  expect(refused(plan(), { op: "replace", target: { blocks: ["a0", "a8"] }, content: { markdown: "x" }, force: true })).toStrictEqual({
     error: "InvalidParams",
     code: "blocks_apart",
     opIndex: 0,

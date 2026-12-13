@@ -32,6 +32,9 @@ export interface Network {
 }
 
 // @public
+export const OPENING_MARK = "data-opening";
+
+// @public
 export interface OpenPage {
     capture(): Promise<string>;
     loaded(): Promise<unknown>;

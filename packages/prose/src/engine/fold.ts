@@ -28,13 +28,19 @@ export const checkLook = (yjs: Y.Doc): void => {
 /** Whether a Yjs document holds every update that what it was given builds on. */
 export const isComplete = ({ store }: Y.Doc): boolean => store.pendingStructs === null && store.pendingDs === null;
 
-/** A live document as Yjs holds it. Its roots are opened first: until then Yjs does not know what they are. */
-export const folded = (parts: readonly Uint8Array[]): Y.Doc => {
+/** A live document that nobody wrote in yet. Its roots are opened first: until then Yjs does not know what they are. */
+export const unwritten = (): Y.Doc => {
   const yjs = new Y.Doc();
   textOf(yjs);
   againOf(yjs);
   spansOf(yjs);
   lookOf(yjs);
+  return yjs;
+};
+
+/** A live document as Yjs holds it. */
+export const folded = (parts: readonly Uint8Array[]): Y.Doc => {
+  const yjs = unwritten();
   yjs.transact(() => {
     for (const part of parts) Y.applyUpdate(yjs, part);
   });
@@ -47,14 +53,14 @@ export const folded = (parts: readonly Uint8Array[]): Y.Doc => {
  */
 export const documentIn = (yjs: Y.Doc): Node => schema.node("doc", lookIn(yjs), blocksIn(textOf(yjs)));
 
-/** What is done to a live document from now on, until it is asked for. */
-export const recorded = (yjs: Y.Doc): ((notices: string[]) => LiveChange | null) => {
+/** What is done to a live document from now on, until it is asked for. It has no notices where nothing was repaired. */
+export const recorded = (yjs: Y.Doc): ((notices?: string[]) => LiveChange | null) => {
   const updates: Uint8Array[] = [];
   const record = (update: Uint8Array): void => {
     updates.push(update);
   };
   yjs.on("update", record);
-  return (notices) => {
+  return (notices = []) => {
     yjs.off("update", record);
     return updates.length === 0 ? null : { update: Y.mergeUpdates(updates), notices };
   };

@@ -44,7 +44,7 @@ After `version` or `closed` the host asks for no more heads. After `unresponsive
 
 ## Ports
 
-`serve(serving, ports)` is the same without a DOM: `ports` are a `Port` to the view, `Timers`, a steady time, a `Sight` that tells whether the viewer can see the page, `Places` that tell whether the Store may hold one more request of this browser, a source of ids and a random source. `mount` is `serve` with the ports of a browser, whose `Places` are three [Web Locks](https://developer.mozilla.org/docs/Web/API/Web_Locks_API) of the origin. It hears only messages whose source is `frame.contentWindow` and whose origin is that of `frame.src`, and posts to that origin only.
+`serve(serving, ports)` is the same without a DOM: `ports` are a `Port` to the view, `Timers`, a steady time, a `Sight` that tells whether the viewer can see the page, `Places` that tell whether the Store may hold one more request of this browser, a source of ids and a random source. `mount` is `serve` with the ports of a browser, whose `Places` are three [Web Locks](https://developer.mozilla.org/docs/Web/API/Web_Locks_API) of the origin. It hears only messages whose source is `frame.contentWindow` and whose origin is that of `frame.src`, and posts to that origin only. `postTo(frame)` posts there what is no message of the bridge.
 
 ## Where things are
 

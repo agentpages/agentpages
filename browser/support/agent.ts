@@ -73,18 +73,21 @@ const docAt = (call: Call, { pageId, url }: Pick<Doc, "pageId" | "url">): Doc =>
 export interface Agent {
   /** Publishes a document with these paragraphs, by their ids. */
   publish: (paragraphs?: Record<string, Said>) => Promise<Doc>;
+  /** Publishes a page of this html, and resolves with its link. */
+  publishHtml: (html: string) => Promise<string>;
 }
+
+const publishAs = (call: Call, content: object): Promise<Pick<Doc, "pageId" | "url">> =>
+  call(TOOL_SCHEMAS.pages_publish.result, ["pages_publish", { opId: randomUUID(), pageId: randomUUID(), baseVersion: 0, title: "Plan", content }]);
 
 export const agentOn = async (deployment: Deployment): Promise<Agent> => {
   const call = await callerAt(deployment);
   return {
     publish: async (paragraphs = {}) => {
-      const pageId = randomUUID();
-      const content = { kind: "type", typeId: "doc", typeVersion: 1 };
-      const { url } = await call(TOOL_SCHEMAS.pages_publish.result, ["pages_publish", { opId: randomUUID(), pageId, baseVersion: 0, title: "Plan", content }]);
-      const doc = docAt(call, { pageId, url });
+      const doc = docAt(call, await publishAs(call, { kind: "type", typeId: "doc", typeVersion: 1 }));
       await Object.entries(paragraphs).reduce((before, [id, text]) => before.then(() => doc.write(id, text)), Promise.resolve());
       return doc;
     },
+    publishHtml: async (html) => (await publishAs(call, { kind: "html", html: `<!doctype html>${html}`, csp: {} })).url,
   };
 };

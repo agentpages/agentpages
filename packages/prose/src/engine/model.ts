@@ -28,7 +28,7 @@ const editOf: LiveModel["edit"] = (document, { edit: asked, maxUpdateBytes }) =>
     if (tooLarge !== undefined) return [null, { ok: false, refusal: tooLarge }];
     const change = recorded(yjs);
     writing(yjs, [document, () => { editWritten(yjs, transform); }]);
-    const made = change([]);
+    const made = change();
     return [made, { ok: true, value: { change: made, answer: { text, notices } } }];
   });
 };

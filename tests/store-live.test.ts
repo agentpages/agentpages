@@ -1,7 +1,7 @@
 import { LETTERS } from "@agentpages/conformance";
 import { fromBase64, LIVE_SCHEMAS, type LiveEditResult, type StateGetResult, TOOL_SCHEMAS } from "@agentpages/protocol";
 import { createMemoryStorage, type StoreConfig } from "@agentpages/server";
-import type { Storage } from "@agentpages/storage";
+import type { Storage, Value } from "@agentpages/storage";
 import { afterAll, describe, expect, test } from "vitest";
 import { sqliteFiles } from "./support/sqlite.ts";
 import { ADVERTISED, ALICE, ask, BOB, call, callEach, committed, declaring, errorOf, failureOf, inTurn, op, PAGE, publishing, put, resultOf, saved, share, transactingAs, uuid, world, type World } from "./support/store.ts";
@@ -21,6 +21,17 @@ const withTexts = async (storage: Storage = createMemoryStorage()): Promise<Worl
   const target = world({ ports: { storage } });
   await callEach(target, LIVE_PAGE);
   return target;
+};
+
+/** `storage`, with these rows put in it in one run. A disk that syncs slowly does so once, however many they are. */
+const holding = async (storage: Storage, rows: [string, Value][]): Promise<Storage> => {
+  await storage.transact(["rows"], (tx) => {
+    rows.forEach(([key, value]) => {
+      tx.put(key, value);
+    });
+    return Promise.resolve();
+  });
+  return storage;
 };
 
 /** A line whose id is `length` characters long. */
@@ -63,17 +74,19 @@ describe.each(STORAGES)("over %s", (_, storage) => {
 
   test("[LIVE-10] a document of hundreds of revisions is read from no more than 256 rows, and none of its revisions is lost", async () => {
     const read256: number[] = [];
-    const kept = storage();
-    const counting = transactingAs(kept, (tx) => ({
-      scan: async (range) => {
-        const rows = await tx.scan(range);
-        read256.push(rows.length);
-        return rows;
-      },
-    }));
-    const target = await withTexts(counting);
-    await inTurn(Array.from({ length: 520 }, (_each, n) => n), (n) => call(target, committed(100 + n, [merge(`${n}=`)])));
-    const rows = await kept.scan({ prefix: "", limit: 10_000 });
+    const counting = (from: Storage): Storage =>
+      transactingAs(from, (tx) => ({
+        scan: async (range) => {
+          const rows = await tx.scan(range);
+          read256.push(rows.length);
+          return rows;
+        },
+      }));
+    const written = createMemoryStorage();
+    const writer = await withTexts(counting(written));
+    await inTurn(Array.from({ length: 520 }, (_each, n) => n), (n) => call(writer, committed(100 + n, [merge(`${n}=`)])));
+    const rows = await written.scan({ prefix: "", limit: 10_000 });
+    const target = world({ ports: { storage: counting(await holding(storage(), rows)) } });
     const under = (part: string): unknown[] => rows.filter(([key]) => key.includes(part));
 
     expect(Math.max(...read256)).toBe(256);
