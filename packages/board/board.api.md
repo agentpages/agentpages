@@ -11,6 +11,7 @@ import { BoardProperties } from '@agentpages/protocol';
 import { LiveThings } from '@agentpages/things';
 import { PropertyFault } from '@agentpages/things';
 import { PropertyWrite } from '@agentpages/things';
+import { Undo } from '@agentpages/things';
 import * as Y from 'yjs';
 
 // @public
@@ -22,7 +23,9 @@ export interface Board {
 
 // @public
 export interface BoardChange {
-    ids: ReadonlySet<string>;
+    board: Board;
+    changed: ReadonlySet<string>;
+    gone: ReadonlySet<string>;
     isRearranged: boolean;
 }
 
@@ -135,9 +138,6 @@ export const propertyFault: (kind: BoardKind, write: PropertyWrite) => PropertyF
 export const readBoard: (yjs: Y.Doc) => Board;
 
 // @public
-export const readElement: (yjs: Y.Doc, id: string) => BoardElement | undefined;
-
-// @public
 export const scaled: (element: BoardElement, scaling: Scaling) => StoredProperties;
 
 // @public
@@ -160,6 +160,9 @@ export interface StoredProperties extends Omit<BoardProperties, "from" | "to"> {
 
 // @public
 export const strokeThrough: (points: readonly BoardPoint[]) => Stroke;
+
+// @public
+export const undoBoard: (yjs: Y.Doc) => Undo;
 
 // @public (undocumented)
 export const UNWRITTEN: Readonly<Unwritten>;

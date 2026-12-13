@@ -94,9 +94,6 @@ export const ID: Rule<string>;
 // @public
 export const inRoot: (entries: Entries, root: string) => ReadonlyMap<string, unknown>;
 
-// @public (undocumented)
-export const isPresent: (thing: Thing | undefined) => thing is Present;
-
 // @public
 export interface KindRule {
     // (undocumented)
@@ -299,6 +296,16 @@ export interface Tree {
 //
 // @public
 export const treeOf: (ground: Ground) => Tree;
+
+// @public
+export interface Undo {
+    redo: () => boolean;
+    stop: () => void;
+    undo: () => boolean;
+}
+
+// @public
+export const undoIn: (yjs: Y.Doc, roots: readonly string[]) => Undo;
 
 // @public
 export const unknownFault: (input: {

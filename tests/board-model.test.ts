@@ -1,10 +1,9 @@
-import { type BoardChange, createBoardDocument, followBoard, propertiesOf, propertyFault, readBoard, readElement, UNWRITTEN } from "@agentpages/board";
+import { createBoardDocument, propertiesOf, propertyFault, UNWRITTEN } from "@agentpages/board";
 import type { BoardKind } from "@agentpages/protocol";
 import { expect, test } from "vitest";
-import { boardWith, boxOn, element, elementOn, idsOn, setOn, shapeAt, STATED } from "./support/board.ts";
-import { agentDoes, entriesOf, insertAt, invalid, merging, opened, personDoes, personPuts, readingOf, saying } from "./support/deck-live.ts";
+import { agentOn, askOf, boardWith, boxOn, element, idsOn, setOn, shapeAt, STATED } from "./support/board.ts";
+import { entriesOf, insertAt, invalid, merging, personDoes, personPuts, readingOf, saying } from "./support/deck-live.ts";
 import { refusalOf } from "./support/prose-live.ts";
-import { seeded } from "./support/random.ts";
 
 const line = (id: string, [from, to]: [object, object]): object => element(id, "line", { from, to });
 
@@ -94,13 +93,13 @@ test("[BOARD-26] what is written of an element stands over what it is without", 
 
 test("[BOARD-26] a line without an end, a stroke without points and a picture without a file are not there until they have them", () => {
   const board = boardWith(element("l", "line", { from: { x: 0, y: 0 } }), element("m", "line", { to: { x: 0, y: 0 } }), element("p", "pen"), element("i", "picture"));
-  const before = [idsOn(board), elementOn(board, "l"), elementOn(board, "p"), elementOn(board, "i")];
+  const before = idsOn(board);
   setOn(board, { l: { to: { x: 9, y: 9 }, head: "end" } });
   setOn(board, { m: { from: { x: 9, y: 9 } } });
   setOn(board, { p: { points: "0,0" } });
   setOn(board, { i: { file: "f1" } });
 
-  expect(before).toStrictEqual([[], undefined, undefined, undefined]);
+  expect(before).toStrictEqual([]);
   expect([...readingOf(board).elements.values()]).toStrictEqual([
     { id: "l", kind: "line", ...UNWRITTEN.line, head: "end", from: { x: 0, y: 0 }, to: { x: 9, y: 9 } },
     { id: "m", kind: "line", ...UNWRITTEN.line, from: { x: 9, y: 9 }, to: { x: 0, y: 0 } },
@@ -112,7 +111,7 @@ test("[BOARD-26] a line without an end, a stroke without points and a picture wi
 test("[BOARD-9] elements read in the order they are painted, a group before what it holds, and only a group holds any", () => {
   const board = boardWith(element("a", "sticky"), element("g", "group", { holds: [element("b", "text"), element("h", "group", { holds: [element("c", "shape")] })] }), element("d", "sticky"));
   const { childrenOf, parentOf } = readingOf(board);
-  const into = refusalOf(board.of.model.edit(board, [{ op: "move", root: "elements", ids: ["d"], at: { side: "end", in: "a" } }]));
+  const into = refusalOf(board.of.model.edit(board, askOf([{ op: "move", root: "elements", ids: ["d"], at: { side: "end", in: "a" } }])));
 
   expect(idsOn(board)).toStrictEqual(["a", "g", "b", "h", "c", "d"]);
   expect([null, "g", "h", "a"].map(childrenOf)).toStrictEqual([["a", "g", "d"], ["b", "h"], ["c"], []]);
@@ -130,7 +129,7 @@ test("[BOARD-12] [BOARD-19] a line follows what it is bound to, and leaves and c
   merging(board, undone);
   const without = [idsOn(board), readingOf(board).childrenOf(null)];
   merging(board, personDoes(board, { op: "insert", root: "elements", things: [{ id: "c", kind: "sticky" }], at: { side: "end" } }));
-  agentDoes(board, { op: "set", root: "elements", id: "l", set: { to: at("c") } });
+  agentOn(board, { op: "set", root: "elements", id: "l", set: { to: at("c") } });
 
   expect([first, followed]).toStrictEqual([{ x: 104, y: 30, w: 192, h: 0 }, { x: 104, y: 30, w: 392, h: 0 }]);
   expect(without).toStrictEqual([["a"], ["a"]]);
@@ -166,24 +165,5 @@ test("[BOARD-15] a board holds as many elements as its host lets it", () => {
   const board = boardWith(element("a", "sticky"));
   const { model } = createBoardDocument({ maxElements: 1 });
 
-  expect(refusalOf(model.edit(board, [insertAt("elements", element("b", "sticky"))]))).toStrictEqual({ error: "LimitExceeded", code: "limit", message: "elements would hold 2 and may hold 1: 1 too many." });
-});
-
-test("[BOARD-19] whoever follows a board learns which elements changed, and reads each without the others", () => {
-  const yjs = opened(bound());
-  const told: BoardChange[] = [];
-  const stop = followBoard(yjs, (change) => { told.push(change); });
-  const does = (...ops: Parameters<ReturnType<typeof bound>["of"]["edit"]>[1]["ops"]): void => { createBoardDocument({ maxElements: 9 }).edit(yjs, { ops, random: seeded(1) }); };
-  does({ op: "set", root: "elements", id: "a", set: { fill: "red" } }, { op: "set", root: "elements", id: "b", set: { at: [9, 9] } });
-  does({ op: "move", root: "elements", ids: ["a"], at: { side: "end" } });
-  does({ op: "delete", root: "elements", ids: ["b"], force: true });
-  stop();
-  does({ op: "set", root: "elements", id: "a", set: { fill: "blue" } });
-
-  expect(told).toStrictEqual([
-    { ids: new Set(["a", "b"]), isRearranged: false },
-    { ids: new Set(["a"]), isRearranged: true },
-    { ids: new Set(["b"]), isRearranged: true },
-  ]);
-  expect([readElement(yjs, "a"), readElement(yjs, "b"), readElement(yjs, "none")]).toStrictEqual([readBoard(yjs).elements.get("a"), undefined, undefined]);
+  expect(refusalOf(model.edit(board, askOf([insertAt("elements", element("b", "sticky"))])))).toStrictEqual({ error: "LimitExceeded", code: "limit", message: "elements would hold 2 and may hold 1: 1 too many." });
 });

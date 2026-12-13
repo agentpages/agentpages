@@ -1,5 +1,6 @@
 import { passForYjs, sameYjs } from "./same-yjs.ts";
 import type { ThingOp, ThingTarget } from "@agentpages/deck";
+import { type Undo, undoIn } from "@agentpages/things";
 import { type Commit, fromBase64, LIVE_SCHEMAS, toBase64, TOOL_SCHEMAS } from "@agentpages/protocol";
 import * as Y from "yjs";
 import { type Reads, updateOf } from "./deck-live.ts";
@@ -19,6 +20,8 @@ export interface Stage<T> {
   ids: (reading: T) => { there: string[]; shown: string[] };
   /** Sets something to a value that nobody set yet, if `n` is new. */
   restyle: (id: string, n: number) => ThingOp[];
+  /** What an agent asks of the model to have some ops done. */
+  asked: (ops: ThingOp[]) => unknown;
 }
 
 /** What the way from a person to the Store does. `deaf`: what they send arrives, and no answer comes back. `behind`: they read the whole document again. */
@@ -32,7 +35,7 @@ interface Sending {
 interface Person {
   name: string;
   yjs: Y.Doc;
-  undo: Y.UndoManager;
+  undo: Undo;
   way: Way;
   /** What is not known to have arrived. */
   unsent: Sending[];
@@ -193,7 +196,7 @@ const sync = async <T>(play: Play<T>, person: Person): Promise<void> => {
 
 const actAsAgent = async <T>(play: Play<T>): Promise<void> => {
   const { target, stage } = play;
-  const input = { opId: op(50_000 + next(play)), pageId: PAGE, collection: stage.collection, id: "main", edit: changeIn(play, play.stored) };
+  const input = { opId: op(50_000 + next(play)), pageId: PAGE, collection: stage.collection, id: "main", edit: stage.asked(changeIn(play, play.stored)) };
   const answer = await target.edit({ input, principal: ALICE });
   if (answer.kind === "result") logged(play, { commit: resultOf(LIVE_SCHEMAS.edit.result, answer).commit, sent: null });
 };
@@ -221,7 +224,7 @@ const turn = async <T>(play: Play<T>): Promise<void> => {
 const joined = <T>({ things, roots }: Stage<T>, [name, state]: [string, Uint8Array | undefined]): Person => {
   const yjs = new Y.Doc();
   if (state !== undefined) Y.applyUpdate(yjs, state);
-  return { name, yjs, undo: new Y.UndoManager([...roots, things].map((root) => yjs.getMap(root))), way: "up", unsent: [], seen: state === undefined ? 0 : 1 };
+  return { name, yjs, undo: undoIn(yjs, [...new Set([...roots, things])]), way: "up", unsent: [], seen: state === undefined ? 0 : 1 };
 };
 
 const opening = async <T>(stage: Stage<T>, random: Random): Promise<Play<T>> => {
@@ -289,3 +292,6 @@ export const wrongIn = async <T>(play: Play<T>): Promise<unknown> => {
     refused,
   };
 };
+
+/** What is wrong in a play in which nothing is. */
+export const NOTHING: object = { different: [], doubled: [], hidden: [], lost: [], rings: [], refused: [] };

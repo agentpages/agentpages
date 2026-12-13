@@ -1,5 +1,6 @@
 export { type Board, boxesOf } from "./document/board.js";
-export { type BoardChange, createBoardDocument, followBoard, readBoard, readElement } from "./document/document.js";
+export { createBoardDocument, readBoard, undoBoard } from "./document/document.js";
+export { type BoardChange, followBoard } from "./document/follow.js";
 export { UNWRITTEN, type Unwritten } from "./elements/elements.js";
 export { propertiesOf, propertyFault } from "./elements/rules.js";
 export type { BoardElement, BoardEnd, BoardGroup, BoardLine, BoardPen, BoardPicture, BoardShape, BoardSticky, BoardText, ElementById, StoredProperties } from "./elements/types.js";

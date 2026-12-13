@@ -1,8 +1,6 @@
 import { expect, test } from "vitest";
-import { type Play, playOf, type Stage, wrongIn } from "./support/deck-play.ts";
+import { NOTHING, type Play, playOf, type Stage, wrongIn } from "./support/deck-play.ts";
 import { DECK_STAGE, SLIDE_STAGE } from "./support/deck-stages.ts";
-
-const NOTHING = { different: [], doubled: [], hidden: [], lost: [], rings: [], refused: [] };
 
 /** In the first two, people put things into each other. */
 const SEEDS = [942_578, 1_256_765, 7919, 15_838];
