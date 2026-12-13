@@ -5,6 +5,8 @@ import { APART, copiesOf, shiftedThings, thingsOf } from "./copies.js";
 import { groupOps, groupsIn, ungroupOps } from "./group.js";
 import { orderOps } from "./order.js";
 
+const ORDERED: Readonly<Record<OrderStep, string>> = { forward: "Brought forward", back: "Sent back", front: "Brought to the front", rear: "Sent to the back" };
+
 interface CommandPorts {
   session: Session;
   newIds: () => () => string;
@@ -20,7 +22,7 @@ export class Commands {
 
   readonly delete = (): void => {
     this.#do((_, ids) => {
-      this.#ports.session.run([{ op: "delete", root: ELEMENTS, ids: [...ids], force: true }]);
+      this.#ports.session.run([{ op: "delete", root: ELEMENTS, ids: [...ids], force: true }], "Deleted");
     });
   };
 
@@ -29,19 +31,19 @@ export class Commands {
     this.#do((board, ids) => {
       const { session, newIds } = this.#ports;
       const copies = copiesOf(shiftedThings(thingsOf(board, ids), APART), newIds());
-      session.run([adding(copies, session.around.at(-1) ?? null)]);
+      session.run([adding(copies, session.around.at(-1) ?? null)], "Duplicated");
     });
   };
 
   readonly order = (step: OrderStep): void => {
     this.#do((board, ids) => {
-      this.#ports.session.run(orderOps(board, { ids, step }));
+      this.#ports.session.run(orderOps(board, { ids, step }), ORDERED[step]);
     });
   };
 
   readonly group = (): void => {
     this.#do((board, ids) => {
-      this.#ports.session.run(groupOps(board, { ids, id: this.#ports.newIds()() }));
+      this.#ports.session.run(groupOps(board, { ids, id: this.#ports.newIds()() }), "Grouped");
     });
   };
 
@@ -50,8 +52,8 @@ export class Commands {
       const { session } = this.#ports;
       const groups = groupsIn(board, ids);
       const freed = groups.flatMap((group) => board.childrenOf(group));
-      session.run(ungroupOps(board, groups));
       session.select([...ids.filter((id) => !groups.includes(id)), ...freed]);
+      session.run(ungroupOps(board, groups), "Ungrouped");
     });
   };
 

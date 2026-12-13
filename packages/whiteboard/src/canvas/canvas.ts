@@ -44,7 +44,7 @@ export class Canvas {
   readonly #grid = make("div", { attributes: { class: "grid", "aria-hidden": "true" } });
   #camera = NOWHERE;
   #room = NO_ROOM;
-  /** Whether a person left the whole board in sight. */
+  /** Whether the whole board stays in sight as it grows. */
   #isWhole = true;
   #wasEmpty = true;
   #rest: Cancel = () => {};
@@ -114,10 +114,15 @@ export class Canvas {
     this.#go(fitted(box, this.#room));
   }
 
-  /** Brings all of the board into view, where it stays until a person moves it. */
+  /** Brings all of the board into view, where it stays until a person moves or changes it. */
   fit(): void {
     this.#isWhole = true;
     this.#go(this.#whole());
+  }
+
+  /** Leaves the board where it is, also when it grows. */
+  stay(): void {
+    this.#isWhole = false;
   }
 
   /** Called when what is on the board changed. */

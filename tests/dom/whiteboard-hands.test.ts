@@ -1,8 +1,6 @@
 import { expect, test } from "vitest";
-import { click, drag, editBoard, goToCorner, hold, lieUnder, outlinesIn, pressInField, savesOf, type } from "../support/board-hands.ts";
-import { canvasOf, nodeOf, one, pressOn, toldIn } from "../support/whiteboard-view.ts";
-
-const NOTE = one("a", "sticky", { at: [0, 0], size: [200, 100], text: "Plan" });
+import { click, drag, editBoard, editFromCorner, goToCorner, hold, letGo, lieUnder, NOTE, outlinesIn, pressInField, savesOf, type } from "../support/board-hands.ts";
+import { canvasOf, nodeOf, one, paintedIn, placeOf, pressOn, toldIn, touch } from "../support/whiteboard-view.ts";
 
 const marginOf = ({ style }: HTMLElement): string => style.margin;
 
@@ -34,11 +32,11 @@ test("[BOARD-20] a drag that is given up with Escape writes nothing, and shows t
   const before = marginOf(nodeOf(board, "a"));
   lieUnder(board, "a");
   hold(board, [[500, 300], [600, 400]]);
-  const dragged = marginOf(nodeOf(board, "a"));
+  const dragged = nodeOf(board, "a").style.transform;
   pressOn("Escape");
   await board.pass();
 
-  expect([before, dragged, marginOf(nodeOf(board, "a")), savesOf(board)]).toStrictEqual(["0px", "100px 0px 0px 100px", "0px", 0]);
+  expect([before, dragged, nodeOf(board, "a").style.transform, savesOf(board)]).toStrictEqual(["0px", "translate(100px, 100px)", "", 0]);
 });
 
 test("[BOARD-21] an undo takes back one's own move and leaves the words that another wrote since", async () => {
@@ -84,4 +82,42 @@ test("[BOARD-33] an area selects what it touches, and nothing is written", async
   await board.pass();
 
   expect([outlinesIn(board), savesOf(board)]).toStrictEqual([["translate(0px) rotate(0deg)", "translate(300px) rotate(0deg)"], 0]);
+});
+
+test.each([["select", "v"], ["note", "s"]])("[WHITEBOARD-2] a second finger gives up what the first one did with the tool %s, and both move the board", async (_, key) => {
+  const board = await editFromCorner([one("a", "sticky", { at: [0, 0], size: [100, 100] })]);
+  pressOn(key);
+  lieUnder(board, "a");
+  hold(board, [[50, 50], [60, 80], [73, 263]], { pointerType: "touch" });
+  touch(board, "down", { at: [173, 263], pointerId: 2 });
+  const back = [nodeOf(board, "a").style.margin, paintedIn(board)];
+  touch(board, "move", { at: [93, 283], pointerId: 1 });
+  touch(board, "move", { at: [193, 283], pointerId: 2 });
+  touch(board, "up", { at: [193, 283], pointerId: 2 });
+  touch(board, "up", { at: [93, 283], pointerId: 1 });
+  await board.pass();
+
+  expect([back, placeOf(board), savesOf(board), paintedIn(board)]).toStrictEqual([["0px", "a"], [20, 20, 1], 0, "a"]);
+});
+
+test("[WHITEBOARD-7] a board stays where it is while a person drags an element out of sight, though it was whole until then", async () => {
+  const board = await editBoard([NOTE]);
+  const before = placeOf(board);
+  lieUnder(board, "a");
+  drag(board, [[50, 50], [60, 80], [5000, 50]]);
+  const after = placeOf(board);
+  pressOn("z", { metaKey: true });
+
+  expect([after, placeOf(board)]).toStrictEqual([before, before]);
+});
+
+test("[WHITEBOARD-7] what is dragged keeps its place in the order of painting, under what lies over it", async () => {
+  const board = await editFromCorner([["under", 0], ["a", 0], ["over", 50], ["further", 120], ["apart", 800]].map(([id, x]) => one(String(id), "sticky", { at: [x, 0], size: [100, 100] })));
+  const lifted = (): string[] => ["under", "a", "over", "further", "apart"].filter((id) => Object.hasOwn(nodeOf(board, id).dataset, "lifted"));
+  lieUnder(board, "a");
+  hold(board, [[20, 50], [20, 60], [20, 80]]);
+  const held = lifted();
+  letGo(board, [20, 80]);
+
+  expect([held, lifted()]).toStrictEqual([["a", "over", "further"], []]);
 });

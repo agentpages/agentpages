@@ -1,9 +1,9 @@
-import { type Board, type BoardElement, type BoardLine, renamedThings, scaled, type Scaling, type StoredProperties } from "@agentpages/board";
+import { type Board, type BoardElement, type BoardLine, type BoardText, renamedThings, scaled, type Scaling, type StoredProperties } from "@agentpages/board";
 import { type Area, type GuideLine, type HandleName, type HandNow, Levels, movedBy, shifted, stretched } from "@agentpages/parts";
 import type { Canvas } from "../canvas/canvas.js";
 import type { Scene } from "../draw/scene.js";
 import { type BeginGesture, type GestureOutcome, NOTHING_DONE } from "../session/outcome.js";
-import { areaOf, boxAroundAll, boxIn, drawnOf } from "../session/places.js";
+import { areaOf, boxAroundAll, boxIn, drawnOf, isOneText } from "../session/places.js";
 import { shiftedThings, thingsOf } from "../steps/copies.js";
 
 /** What a person sees of a board while they move something. */
@@ -15,6 +15,9 @@ interface InSight {
 
 /** What is seen on a canvas now. */
 export const sightOf = ({ canvas, scene }: { canvas: Canvas; scene: Scene }): InSight => ({ scale: canvas.camera.scale, ids: scene.idsIn(canvas.seen) });
+
+/** How high a text is with its words broken at its width. */
+export type HeightOf = (text: BoardText) => number;
 
 interface Held {
   ids: readonly string[];
@@ -62,7 +65,7 @@ const dragging = ({ ids, sight }: Held, { dragged, written = writtenOfAll }: Dra
   const levels = levelsOf(board, { held: elements, sight });
   return (now) => {
     const { to, guides } = dragged(areaOf(from), { now, levels });
-    return { ...written(elements, { from, to: boxIn(to) }), marks: { guides } };
+    return { ...written(elements, { from, to: boxIn(to) }), marks: { guides }, isPlaced: true };
   };
 };
 
@@ -91,5 +94,28 @@ export const copying = (held: Held, { into, newId }: { into: string | null; newI
   };
 };
 
+/** What the width of a text makes of its height, which it has from its words alone. */
+const withHeights = (elements: readonly BoardElement[], { sets, heightOf }: { sets: Map<string, StoredProperties>; heightOf: HeightOf }): Map<string, StoredProperties> => {
+  for (const element of elements) {
+    const size = sets.get(element.id)?.size;
+    if (element.kind !== "text" || size === undefined) continue;
+    const [width] = size;
+    sets.set(element.id, { ...sets.get(element.id), size: [width, heightOf({ ...element, size })] });
+  }
+  return sets;
+};
+
+/** What a handle is told of the hand: a picture keeps its ratio, and a text alone is only widened. */
+const handFor = (elements: readonly BoardElement[], now: HandNow): HandNow => {
+  if (isOneText(elements)) return { ...now, by: { x: now.by.x, y: 0 }, shift: false };
+  return { ...now, shift: now.shift || elements.some(({ kind }) => kind === "picture") };
+};
+
 /** Resizes elements by a handle of the box around them. */
-export const stretching = (held: Held, handle: HandleName): BeginGesture => dragging(held, { dragged: (from, drag) => stretched({ ...from, angle: 0 }, { handle, ...drag }) });
+export const stretching = (held: Held, { handle, heightOf }: { handle: HandleName; heightOf: HeightOf }): BeginGesture => (board) => {
+  const elements = looseOf(board, held.ids);
+  return dragging(held, {
+    dragged: (from, { now, levels }) => stretched({ ...from, angle: 0 }, { handle, now: handFor(elements, now), levels }),
+    written: (_, scaling) => ({ ...NOTHING_DONE, sets: withHeights(elements, { sets: setsOf(elements, scaling), heightOf }) }),
+  })(board);
+};

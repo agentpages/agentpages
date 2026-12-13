@@ -3,6 +3,9 @@ import { asWorkedIn, drawFrame } from "./worked-in.ts";
 import { canvasOf, nodeOf, one, placeOf, type ViewedBoard, viewBoard, wheel } from "./whiteboard-view.ts";
 import { inside, type Viewing } from "./opened-view.ts";
 
+/** A note in the corner of the board. */
+export const NOTE = one("a", "sticky", { at: [0, 0], size: [200, 100], text: "Plan" });
+
 /** A line from the element `a` to the element `b`. */
 export const LINE = one("l", "line", { from: { element: "a" }, to: { element: "b" } });
 
@@ -39,10 +42,15 @@ export const hold = (board: ViewedBoard, ...[[from, ...to], how = {}]: [way: Way
   goOn(board, to, how);
 };
 
+/** Lets go of what is held at one place. */
+export const letGo = (board: ViewedBoard, ...[at, how = {}]: [at: Spot, how?: PointerEventInit]): void => {
+  point(canvasOf(board), { type: "pointerup", at, ...how });
+};
+
 /** Presses the pointer at one place, takes it to others, and lets go. */
 export const drag = (board: ViewedBoard, ...[way, how = {}]: [way: Way, how?: PointerEventInit]): void => {
   hold(board, way, how);
-  point(canvasOf(board), { type: "pointerup", at: way.at(-1) ?? way[0], ...how });
+  letGo(board, way.at(-1) ?? way[0], how);
 };
 
 export const click = (board: ViewedBoard, ...[at, how]: [at: Spot, how?: PointerEventInit]): void => {
@@ -68,6 +76,17 @@ export const pressInField = (board: ViewedBoard, key: string): void => {
 /** How often the view saved something. */
 export const savesOf = (board: ViewedBoard): number => board.asked.filter((method) => method === "agentpages/state/commit").length;
 
+/** The handle on a side or a corner of what is selected. */
+export const gripOf = (board: ViewedBoard, name: string): HTMLElement => inside(board.element, `[data-handle="${name}"]`);
+
+/** What was told last to who does not see the board. */
+export const spokenIn = (board: ViewedBoard): string => inside(board.element, ".spoken").textContent;
+
+/** Takes the mouse over the board without pressing it. */
+export const hover = (board: ViewedBoard): void => {
+  point(canvasOf(board), { type: "pointermove", at: [0, 0], buttons: 0 });
+};
+
 /** The handle on one end of the line that is selected. */
 export const lineEnd = (board: ViewedBoard, end: "from" | "to"): HTMLElement => inside(board.element, `[data-end="${end}"]`);
 
@@ -75,7 +94,7 @@ export const lineEnd = (board: ViewedBoard, end: "from" | "to"): HTMLElement => 
 export const pullHandle = (board: ViewedBoard, ...[handle, [from, ...to], how = {}]: [handle: HTMLElement, way: Way, how?: PointerEventInit]): void => {
   point(handle, { type: "pointerdown", at: from, ...how });
   goOn(board, to, how);
-  point(canvasOf(board), { type: "pointerup", at: to.at(-1) ?? from, ...how });
+  letGo(board, to.at(-1) ?? from, how);
 };
 
 /** Where the outlines are of what is selected. */

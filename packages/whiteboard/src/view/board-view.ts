@@ -69,8 +69,8 @@ export class BoardView {
     else this.#editor.take(change);
   }
 
-  readonly #draw = (change: BoardChange): void => {
-    this.#scene.draw(change);
+  readonly #draw = (change: BoardChange, isHeld?: boolean): void => {
+    this.#scene.draw(change, isHeld);
     this.#canvas.changed();
     this.#reading.show(change);
     this.#note.hidden = change.board.elements.size > 0;

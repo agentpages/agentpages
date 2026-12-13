@@ -4,6 +4,8 @@ import type { HandNow, OverlayMarks } from "@agentpages/parts";
 /** What a gesture has come to. What it writes is shown at once, and written once the person lets go. */
 export interface GestureOutcome extends BoardUnsaved {
   marks: Partial<Pick<OverlayMarks, "guides" | "hover" | "marquee" | "outlines">>;
+  /** Whether it puts elements elsewhere, which is told to who does not see it. */
+  isPlaced?: boolean;
   /** What is selected by it, when that is what it does. */
   selects?: readonly string[];
 }

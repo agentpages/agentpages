@@ -1,5 +1,5 @@
 import type { BoardChange } from "@agentpages/board";
-import type { KeyPress } from "@agentpages/parts";
+import { type KeyPress, make } from "@agentpages/parts";
 import type { Camera } from "../canvas/camera.js";
 import { Session } from "../session/session.js";
 import { Typing } from "../words/typing.js";
@@ -22,20 +22,26 @@ export class BoardEditor {
 
   constructor({ canvas, scene, live, timers, draw }: BoardEditorPorts) {
     this.#live = live;
+    const spoken = make("p", { attributes: { class: "spoken", "aria-live": "polite" } });
     this.#session = new Session({
       draw,
       mark: (marks) => { this.#marks.show(marks); },
-      write: (ops, ids) => live.do(ops, ids),
+      write: (ops, ids) => {
+        canvas.stay();
+        return live.do(ops, ids);
+      },
+      say: (words) => { spoken.textContent = words; },
       changed: () => { this.bar.changed(); },
     });
     this.#typing = new Typing({ session: this.#session, timers, hideWords: (id) => { scene.hideWords(id); }, unmake: () => { live.unmake(); } });
     const hands = { canvas, scene, session: this.#session, type: this.#type, newIds: () => live.newIds() };
-    this.#pointer = new BoardPointer({ ...hands, tool: () => this.bar.tool, made: this.#made, drawn: () => { this.bar.take("select"); } });
+    this.#pointer = new BoardPointer({ ...hands, tool: () => this.bar.tool, heightOf: (text) => this.#typing.measure.heightOf(text), made: this.#made, drawn: () => { this.bar.take("select"); } });
     this.#marks = new BoardMarks({ canvas, gripped: this.#pointer.grip, pulled: this.#pointer.pull });
     this.bar = new ToolBar({ on: canvas.element, live, turn: this.#turn });
     this.#keys = new BoardKeys({ ...hands, take: this.bar.take, turn: this.#turn });
-    canvas.element.append(this.#typing.field.element);
+    canvas.element.append(this.#typing.field.element, this.#typing.measure.element, spoken);
     canvas.element.addEventListener("pointerdown", () => {
+      canvas.stay();
       this.#typing.leave();
     });
     this.#pointer.follow();

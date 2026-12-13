@@ -2,7 +2,8 @@ import { type Board, type BoardChange, type BoardLine, changeBetween, drafted, l
 import { type HandNow, NO_MARKS, type OverlayMarks, type TurnedArea } from "@agentpages/parts";
 import type { BoardPoint } from "@agentpages/protocol";
 import { type BeginGesture, type Gesture, NOTHING_DONE, opsOf, type GestureOutcome } from "./outcome.js";
-import { areaOf, boxAroundAll, drawnOf, pathTo } from "./places.js";
+import { placeInWords, selectionInWords } from "./say.js";
+import { areaOf, boxAroundAll, drawnOf, isOneText, pathTo } from "./places.js";
 
 /** What is shown over a board. */
 export interface BoardMarking extends OverlayMarks {
@@ -11,10 +12,13 @@ export interface BoardMarking extends OverlayMarks {
 }
 
 export interface SessionPorts {
-  draw: (change: BoardChange) => void;
+  /** Draws what changed. It `isHeld` while that is not written, as it changes again soon. */
+  draw: (change: BoardChange, isHeld?: boolean) => void;
   mark: (marks: BoardMarking) => void;
   /** Writes a step that was done to some elements, and shows the board after it. Returns the ids of what it made. */
   write: (ops: readonly ThingOp[], ids: readonly string[]) => readonly string[];
+  /** Tells who does not see the board what was done. */
+  say: (words: string) => void;
   /** Called when something else is selected, or the board is another. */
   changed: () => void;
 }
@@ -40,6 +44,7 @@ export class Session {
   /** The board as it is drawn. */
   #shown: Board | undefined;
   #selected: readonly string[] = [];
+  #hovered: string | undefined;
   #doing: Doing | undefined;
 
   constructor(ports: SessionPorts) {
@@ -84,6 +89,7 @@ export class Session {
 
   select(ids: readonly string[]): void {
     this.#selected = ids.filter((id) => this.#board?.elements.has(id) === true);
+    if (this.#doing === undefined) this.#saySelection();
     this.mark();
     this.#ports.changed();
   }
@@ -104,13 +110,22 @@ export class Session {
     else this.select(selects);
   }
 
+  /** Outlines what a click would select. */
+  hover(id?: string): void {
+    const isOther = id !== this.#hovered;
+    this.#hovered = id;
+    if (isOther) this.mark();
+  }
+
   /** Writes what was done. Returns the ids of what that made, which is selected then. */
   drop(): readonly string[] {
-    const ops = this.#doing === undefined ? [] : opsOf(this.#doing.outcome);
+    const outcome = this.#doing?.outcome ?? NOTHING_DONE;
     this.#doing = undefined;
-    const made = this.run(ops);
+    const made = this.run(opsOf(outcome));
     this.#show();
     this.mark();
+    if (outcome.selects !== undefined) this.#saySelection();
+    if (outcome.isPlaced === true && this.#board !== undefined) this.#ports.say(placeInWords(this.#board, this.#selected));
     return made;
   }
 
@@ -120,22 +135,43 @@ export class Session {
     this.mark();
   }
 
-  /** Writes a step at once, and selects what it made. */
-  run(ops: readonly ThingOp[]): readonly string[] {
+  /** Writes a step at once, and selects what it made. `done` says it to who does not see it. */
+  run(ops: readonly ThingOp[], done?: string): readonly string[] {
     if (ops.length === 0) return [];
     const made = this.#ports.write(ops, this.#selected);
     if (made.length > 0) this.select(made);
     this.#ports.changed();
+    if (done !== undefined) this.#ports.say(done);
     return made;
   }
 
   /** Shows over the board what is selected and what is being done. */
   mark(): void {
+    const outlines = this.#outlinesOf(this.#selected);
+    const marks = this.#doing === undefined ? this.#marksAtRest() : this.#doing.outcome.marks;
+    this.#ports.mark({ ...NO_MARKS, ends: [], outlines, ...marks });
+  }
+
+  /** The handles of what is selected, and what a click would select. */
+  #marksAtRest(): Partial<BoardMarking> {
     const line = this.#line;
-    const outlines = this.#selected.flatMap((id) => (this.#shown?.elements.get(id)?.kind === "line" ? [] : this.#areaOf([id]) ?? []));
-    const area = this.#doing === undefined && line === undefined ? this.#areaOf(this.#selected) : undefined;
-    const ends = this.#doing === undefined && line !== undefined ? this.#endsOf(line) : [];
-    this.#ports.mark({ ...NO_MARKS, outlines, grip: area && { area, canTurn: false }, ends, ...this.#doing?.outcome.marks });
+    const hover = this.#outlinesOf([this.#hovered ?? ""].filter((id) => !this.#selected.includes(id)));
+    if (line !== undefined) return { hover, ends: this.#endsOf(line) };
+    const area = this.#areaOf(this.#selected);
+    return { hover, grip: area && { area, canTurn: false, isOnlyWidened: this.#isOneText } };
+  }
+
+  get #isOneText(): boolean {
+    return this.#shown !== undefined && isOneText(drawnOf(this.#shown, this.#selected));
+  }
+
+  #saySelection(): void {
+    if (this.#board !== undefined) this.#ports.say(selectionInWords(this.#board, this.#selected));
+  }
+
+  /** The boxes of elements. A line has none to be seen by. */
+  #outlinesOf(ids: readonly string[]): TurnedArea[] {
+    return ids.flatMap((id) => (this.#shown?.elements.get(id)?.kind === "line" ? [] : this.#areaOf([id]) ?? []));
   }
 
   #endsOf(line: BoardLine): readonly BoardPoint[] {
@@ -154,6 +190,7 @@ export class Session {
     if (gesture === undefined) {
       this.#doing = undefined;
       doing.lost();
+      this.#ports.say("Someone deleted what you had hold of");
       return;
     }
     doing.gesture = gesture;
@@ -164,10 +201,11 @@ export class Session {
   #show(): void {
     const [board, was] = [this.#board, this.#shown];
     if (board === undefined || was === undefined) return;
-    const draft = this.#doing?.outcome;
-    const next = draft === undefined || (draft.sets.size === 0 && draft.adds.things.length === 0) ? board : drafted(board, draft);
+    const draft = this.#doing?.outcome ?? NOTHING_DONE;
+    const isUnsaved = draft.sets.size > 0 || draft.adds.things.length > 0;
+    const next = isUnsaved ? drafted(board, draft) : board;
     if (next === was) return;
     this.#shown = next;
-    this.#ports.draw(changeBetween(was, next));
+    this.#ports.draw(changeBetween(was, next), isUnsaved);
   }
 }

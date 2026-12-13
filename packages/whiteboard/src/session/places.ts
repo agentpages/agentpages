@@ -14,6 +14,9 @@ export const drawnOf = (board: Board, ids: readonly string[]): BoardElement[] =>
     return element.kind === "group" ? drawnOf(board, board.childrenOf(id)) : [element];
   });
 
+/** Whether some elements are one text, which has no height of its own. */
+export const isOneText = ([first, ...others]: readonly BoardElement[]): boolean => first?.kind === "text" && others.length === 0;
+
 /** The box around some elements. None when nothing of them has one. */
 export const boxAroundAll = (board: Board, elements: readonly BoardElement[]): BoardBox | undefined => boxAround(elements.flatMap((element) => boxOf(element, board) ?? []));
 

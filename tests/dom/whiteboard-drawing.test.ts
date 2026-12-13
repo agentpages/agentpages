@@ -11,54 +11,54 @@ const drawn = async (element: Named): Promise<string> => nodeOf(await viewBoard(
 const at = (...[x, y, w, h]: [number, number, number, number]): Record<string, unknown> => ({ at: [x, y], size: [w, h] });
 
 test.each<[string, Named, string]>([
-  ["a note", one("a", "sticky", { at: [10, -20], text: "Hi" }), '<div data-id="a" style="margin: -20px 0px 0px 10px; width: 200px; height: 200px;" class="sticky" data-fill="yellow" data-text-size="m"><p class="words" data-align="center" style="width: 176px; font-size: 20px;">Hi</p></div>'],
-  ["a text", one("a", "text", { text: "Hi", "text-size": "xl", color: "red" }), '<div data-id="a" style="margin: 0px; width: 240px; height: 50px;" class="text" data-color="red" data-text-size="xl"><p class="words" data-align="left" style="width: 240px; font-size: 40px;">Hi</p></div>'],
+  ["a note", one("a", "sticky", { at: [10, -20], text: "Hi" }), '<div data-id="a" class="sticky" data-fill="yellow" data-text-size="m" style="margin: -20px 0px 0px 10px; width: 200px; height: 200px;"><p class="words" data-align="center" style="width: 176px; font-size: 20px;">Hi</p></div>'],
+  ["a text", one("a", "text", { text: "Hi", "text-size": "xl", color: "red" }), '<div data-id="a" class="text" data-color="red" data-text-size="xl" style="margin: 0px; width: 240px; height: 50px;"><p class="words" data-align="left" style="width: 240px; font-size: 40px;">Hi</p></div>'],
   [
     "a box",
     one("a", "shape", { text: "Hi", "text-size": "s", "text-align": "right", fill: "blue", "stroke-style": "dashed" }),
-    '<div data-id="a" style="margin: 0px; width: 160px; height: 80px;" class="shape" data-fill="blue" data-color="black" data-stroke-width="medium" data-stroke-style="dashed" data-text-size="s" data-shape="rect"><p class="words" data-align="right" style="width: 136px; font-size: 14px;">Hi</p></div>',
+    '<div data-id="a" class="shape" data-fill="blue" data-color="black" data-stroke-width="medium" data-stroke-style="dashed" data-text-size="s" data-shape="rect" style="margin: 0px; width: 160px; height: 80px;"><p class="words" data-align="right" style="width: 136px; font-size: 14px;">Hi</p></div>',
   ],
   [
     "an ellipse",
     one("a", "shape", { shape: "ellipse", ...at(0, 0, 100, 50) }),
-    '<div data-id="a" style="margin: 0px; width: 100px; height: 50px;" class="shape" data-fill="none" data-color="black" data-stroke-width="medium" data-stroke-style="solid" data-text-size="m" data-shape="ellipse"><p class="words" data-align="center" style="width: 76px; font-size: 20px;"></p></div>',
+    '<div data-id="a" class="shape" data-fill="none" data-color="black" data-stroke-width="medium" data-stroke-style="solid" data-text-size="m" data-shape="ellipse" style="margin: 0px; width: 100px; height: 50px;"><p class="words" data-align="center" style="width: 76px; font-size: 20px;"></p></div>',
   ],
   [
     "a diamond",
     one("a", "shape", { shape: "diamond", ...at(0, 0, 100, 50) }),
-    '<div data-id="a" style="margin: 0px; width: 100px; height: 50px;" class="shape" data-fill="none" data-color="black" data-stroke-width="medium" data-stroke-style="solid" data-text-size="m" data-shape="diamond"><svg width="1" height="1"><path class="stroke" d="M50 0L100 25L50 50L0 25Z"></path></svg><p class="words" data-align="center" style="width: 60px; font-size: 20px;"></p></div>',
+    '<div data-id="a" class="shape" data-fill="none" data-color="black" data-stroke-width="medium" data-stroke-style="solid" data-text-size="m" data-shape="diamond" style="margin: 0px; width: 100px; height: 50px;"><svg width="1" height="1"><path class="stroke" d="M50 0L100 25L50 50L0 25Z"></path></svg><p class="words" data-align="center" style="width: 60px; font-size: 20px;"></p></div>',
   ],
   [
     "a line",
     one("a", "line", { from: { x: 10, y: 20 }, to: { x: 110, y: 20 }, head: "none", "stroke-width": "thin" }),
-    '<div data-id="a" style="margin: 20px 0px 0px 10px; width: 100px; height: 0px;" class="line" data-color="black" data-stroke-width="thin" data-stroke-style="solid"><svg width="1" height="1"><path class="reach" d="M0 0L100 0"></path><path class="stroke" d="M0 0L100 0"></path></svg></div>',
+    '<div data-id="a" class="line" data-color="black" data-stroke-width="thin" data-stroke-style="solid" style="margin: 20px 0px 0px 10px; width: 100px; height: 0px;"><svg width="1" height="1"><path class="reach" d="M0 0L100 0"></path><path class="stroke" d="M0 0L100 0"></path></svg></div>',
   ],
   [
     "an arrow with words",
     one("a", "line", { from: { x: 100, y: 0 }, to: { x: 0, y: 0 }, head: "end", text: "so", "stroke-width": "thick" }),
-    '<div data-id="a" style="margin: 0px; width: 100px; height: 0px;" class="line" data-color="black" data-stroke-width="thick" data-stroke-style="solid"><svg width="1" height="1"><path class="reach" d="M100 0L16 0"></path><path class="stroke" d="M100 0L16 0"></path><path class="head" d="M0 0L20 -8.4L20 8.4Z"></path></svg><div class="middle" style="margin: 0px 0px 0px 50px;"><p>so</p></div></div>',
+    '<div data-id="a" class="line" data-color="black" data-stroke-width="thick" data-stroke-style="solid" style="margin: 0px; width: 100px; height: 0px;"><svg width="1" height="1"><path class="reach" d="M100 0L16 0"></path><path class="stroke" d="M100 0L16 0"></path><path class="head" d="M0 0L20 -8.4L20 8.4Z"></path></svg><div class="middle" style="margin: 0px 0px 0px 50px;"><p>so</p></div></div>',
   ],
   [
     "a short arrow both ways",
     one("a", "line", { from: { x: 0, y: 0 }, to: { x: 0, y: 10 }, head: "both" }),
-    '<div data-id="a" style="margin: 0px; width: 0px; height: 10px;" class="line" data-color="black" data-stroke-width="medium" data-stroke-style="solid"><svg width="1" height="1"><path class="reach" d="M0 4L0 6"></path><path class="stroke" d="M0 4L0 6"></path><path class="head" d="M0 10L-2.1 5L2.1 5Z"></path><path class="head" d="M0 0L2.1 5L-2.1 5Z"></path></svg></div>',
+    '<div data-id="a" class="line" data-color="black" data-stroke-width="medium" data-stroke-style="solid" style="margin: 0px; width: 0px; height: 10px;"><svg width="1" height="1"><path class="reach" d="M0 4L0 6"></path><path class="stroke" d="M0 4L0 6"></path><path class="head" d="M0 10L-2.1 5L2.1 5Z"></path><path class="head" d="M0 0L2.1 5L-2.1 5Z"></path></svg></div>',
   ],
   [
     "a line without length",
     one("a", "line", { from: { x: 5, y: 5 }, to: { x: 5, y: 5 }, head: "end", text: "no" }),
-    '<div data-id="a" style="margin: 5px 0px 0px 5px; width: 0px; height: 0px;" class="line" data-color="black" data-stroke-width="medium" data-stroke-style="solid"></div>',
+    '<div data-id="a" class="line" data-color="black" data-stroke-width="medium" data-stroke-style="solid" style="margin: 5px 0px 0px 5px; width: 0px; height: 0px;"></div>',
   ],
   [
     "a pen stroke",
     one("a", "pen", { at: [100, 100], points: "0,0 10,0 0,10", color: "pink" }),
-    '<div data-id="a" style="margin: 100px 0px 0px 100px; width: 10px; height: 10px;" class="pen" data-color="pink" data-stroke-width="medium"><svg width="1" height="1"><path class="reach" d="M0 0Q0 0 5 0Q10 0 10 5L10 10"></path><path class="stroke" d="M0 0Q0 0 5 0Q10 0 10 5L10 10"></path></svg></div>',
+    '<div data-id="a" class="pen" data-color="pink" data-stroke-width="medium" style="margin: 100px 0px 0px 100px; width: 10px; height: 10px;"><svg width="1" height="1"><path class="reach" d="M0 0Q0 0 5 0Q10 0 10 5L10 10"></path><path class="stroke" d="M0 0Q0 0 5 0Q10 0 10 5L10 10"></path></svg></div>',
   ],
   [
     "a pen stroke of one point",
     one("a", "pen", { points: "3,4" }),
-    '<div data-id="a" style="margin: 4px 0px 0px 3px; width: 0px; height: 0px;" class="pen" data-color="black" data-stroke-width="medium"><svg width="1" height="1"><path class="reach" d="M0 0L0 0"></path><path class="stroke" d="M0 0L0 0"></path></svg></div>',
+    '<div data-id="a" class="pen" data-color="black" data-stroke-width="medium" style="margin: 4px 0px 0px 3px; width: 0px; height: 0px;"><svg width="1" height="1"><path class="reach" d="M0 0L0 0"></path><path class="stroke" d="M0 0L0 0"></path></svg></div>',
   ],
-  ["a picture", one("a", "picture", { file: "none", alt: "Dusk" }), '<div data-id="a" style="margin: 0px; width: 320px; height: 240px;" class="picture" data-picture="lost"><img draggable="false" alt="Dusk"></div>'],
+  ["a picture", one("a", "picture", { file: "none", alt: "Dusk" }), '<div data-id="a" class="picture" data-picture="lost" style="margin: 0px; width: 320px; height: 240px;"><img draggable="false" alt="Dusk"></div>'],
 ])("[BOARD-16] [BOARD-26] %s is drawn from its properties, with its colours by their names", async (...[, element, html]) => {
   expect(await drawn(element)).toBe(html);
 });

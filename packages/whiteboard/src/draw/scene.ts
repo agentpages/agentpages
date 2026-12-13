@@ -6,22 +6,38 @@ import type { World } from "../canvas/canvas.js";
 import { type RoomyWords, fitWords } from "./fit.js";
 import { putInOrder } from "./in-order.js";
 import { draw } from "./kinds.js";
+import { liftedWith } from "./lift.js";
 
 /** An element as it stands on the board. */
 interface Placed {
+  element: BoardElement;
   node: HTMLElement;
   box: BoardBox;
+  /** Where its margins put it, from which it is moved while a person holds it. */
+  laid: BoardBox;
   /** Words that were not made to fit yet, as nothing that is hidden has a size. */
   words: RoomyWords | undefined;
 }
 
 /**
  * Places an element by its margins. One that is positioned is a layer of its own for a browser, and to put thousands of
- * them together takes it longer than a frame.
+ * them together takes it longer than a frame. Those that are lifted have one, and go from there with no new layout.
  */
-const putAt = ({ style }: HTMLElement, { x, y, w, h }: BoardBox): void => {
-  Object.assign(style, { margin: `${String(y)}px 0 0 ${String(x)}px`, width: `${String(w)}px`, height: `${String(h)}px` });
+const putAt = (one: Placed, isLifted: boolean): void => {
+  const { box } = one;
+  if (!isLifted) one.laid = box;
+  Object.assign(one.node.style, {
+    margin: `${String(one.laid.y)}px 0 0 ${String(one.laid.x)}px`,
+    width: `${String(box.w)}px`,
+    height: `${String(box.h)}px`,
+    transform: isLifted ? `translate(${String(box.x - one.laid.x)}px, ${String(box.y - one.laid.y)}px)` : "",
+  });
 };
+
+const withoutPlace = (element: BoardElement): string => JSON.stringify({ ...element, at: undefined });
+
+/** Whether an element is the same but for its place. A line has none of its own. */
+const isOnlyMoved = (was: BoardElement, now: BoardElement): boolean => "at" in now && withoutPlace(was) === withoutPlace(now);
 
 /** How far from its corner the world reaches at first, in each direction. */
 const NEAR = 2 ** 14;
@@ -40,10 +56,15 @@ export class Scene implements World {
     this.#stretch(NEAR);
   }
 
-  /** Draws what changed of a board, and nothing else. */
-  draw({ board, changed, isRearranged }: BoardChange): void {
+  /** Draws what changed of a board, and nothing else. What a person holds changes again soon. */
+  draw({ board, changed, isRearranged }: BoardChange, isHeld = false): void {
     for (const element of [...changed].flatMap((id) => board.elements.get(id) ?? [])) this.#draw(element, board);
     if (isRearranged) this.#arrange(board.elements.keys());
+    const lifted = liftedWith(isHeld ? changed : new Set(), this.#placed);
+    for (const [id, one] of this.#placed) {
+      one.node.toggleAttribute("data-lifted", lifted.has(id));
+      if (changed.has(id)) putAt(one, lifted.has(id));
+    }
   }
 
   box(): BoardBox | undefined {
@@ -77,10 +98,11 @@ export class Scene implements World {
   #draw(element: BoardElement, board: Board): void {
     const box = boxOf(element, board);
     if (box === undefined) return;
-    const node = this.#placed.get(element.id)?.node ?? make("div", { attributes: { "data-id": element.id } });
-    putAt(node, box);
     if (farthest(box) > this.#reach) this.#stretch(2 ** Math.ceil(Math.log2(farthest(box))));
-    this.#placed.set(element.id, { node, box, words: draw(element, { node, box, board, pictures: this.#pictures }) });
+    const was = this.#placed.get(element.id);
+    const { node, laid } = was ?? { node: make("div", { attributes: { "data-id": element.id } }), laid: box };
+    const words = was !== undefined && isOnlyMoved(was.element, element) ? was.words : draw(element, { node, box, board, pictures: this.#pictures });
+    this.#placed.set(element.id, { element, node, box, laid, words });
   }
 
   /** Makes the world reach farther, as it cuts off what is outside it. */

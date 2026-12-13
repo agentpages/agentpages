@@ -192,6 +192,10 @@ body {
   grid-template: 100% / 100%;
 }
 
+.world > [data-lifted] {
+  will-change: transform;
+}
+
 .world > * > * {
   grid-area: 1 / 1;
 }
@@ -263,6 +267,12 @@ div.text {
 
 [data-typed] :is(.words, .middle) {
   visibility: hidden;
+}
+
+.measure {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .typing {
@@ -533,7 +543,8 @@ svg {
   stroke-width: 1.6;
 }
 
-.said {
+.said,
+.spoken {
   position: absolute;
   overflow: hidden;
   width: 1px;

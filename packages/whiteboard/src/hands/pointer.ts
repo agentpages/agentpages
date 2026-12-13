@@ -1,13 +1,15 @@
 import { cursorOf, followPointer, type GripHandle, type HandNow, minus, pickedWithin, type Point, type PointerNow } from "@agentpages/parts";
 import { rebinding } from "./line.js";
 import { Maker, type MakerPorts } from "./maker.js";
-import { sightOf, stretching } from "./move.js";
+import { type HeightOf, sightOf, stretching } from "./move.js";
+import { followHover } from "./hover.js";
 import { picking } from "./picker.js";
 import { nothing, type Press } from "./press.js";
 import type { BoardTool } from "./tools.js";
 import { underAt, type UnderPointer } from "./under.js";
 
 export interface PointerPorts extends MakerPorts {
+  heightOf: HeightOf;
   tool: () => BoardTool;
   /** Lets a person type in an element. */
   type: (id: string) => void;
@@ -25,6 +27,7 @@ export class BoardPointer {
   }
 
   follow(): void {
+    followHover(this.#ports);
     const { canvas } = this.#ports;
     const { element } = canvas;
     element.addEventListener("pointerdown", (event) => {
@@ -42,7 +45,7 @@ export class BoardPointer {
     if (event.button !== 0 || !event.isPrimary || handle === "turn") return;
     event.stopPropagation();
     const held = { ids: this.#ports.session.selected, sight: sightOf(this.#ports) };
-    this.#follow(event, { cursor: cursorOf(handle, 0), begin: () => stretching(held, handle), click: nothing });
+    this.#follow(event, { cursor: cursorOf(handle, 0), begin: () => stretching(held, { handle, heightOf: this.#ports.heightOf }), click: nothing });
   };
 
   /** Follows an end of the line that is selected. */

@@ -212,6 +212,7 @@ export interface OverlayMarks {
     grip: {
         area: TurnedArea;
         canTurn: boolean;
+        isOnlyWidened?: boolean;
     } | undefined;
     // (undocumented)
     guides: readonly GuideLine[];

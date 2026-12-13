@@ -19,5 +19,5 @@ export interface BoardEditorPorts {
   scene: Scene;
   live: LiveBoard;
   timers: Timers;
-  draw: (change: BoardChange) => void;
+  draw: (change: BoardChange, isHeld?: boolean) => void;
 }

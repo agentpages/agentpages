@@ -42,11 +42,11 @@ test("[WHITEBOARD-4] [BOARD-19] a line follows what it is bound to while a perso
   const board = await open(LINE);
   lieUnder(board, "b");
   hold(board, [[350, 50], [350, 60], [350, 230]]);
-  const dragged = marginIn(board);
+  const dragged = canvasOf(board).querySelector<HTMLElement>(".line")?.style.transform;
   pressOn("Escape");
   await board.pass();
 
-  expect([dragged, marginIn(board), savesOf(board)]).toStrictEqual(["82.058px 0px 0px 103.43px", "50px 0px 0px 104px", 0]);
+  expect([dragged, marginIn(board), savesOf(board)]).toStrictEqual(["translate(-0.570028px, 32.058px)", "50px 0px 0px 104px", 0]);
 });
 
 test.each<[name: string, to: [number, number], how: PointerEventInit, told: string]>([

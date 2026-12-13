@@ -1,7 +1,7 @@
 import { type BrowserContext, expect, type FrameLocator, type Locator, type Page } from "@playwright/test";
 import type { Deployment } from "../tests/support/agent.ts";
 import { PLAN } from "../tests/support/drawn-boards.ts";
-import { editBoard, openBoard, publishBoard } from "./support/board.ts";
+import { editBoard, elementIn, openBoard, publishBoard } from "./support/board.ts";
 import { drag, middleOf } from "./support/edit.ts";
 import { test } from "./support/test.ts";
 
@@ -82,4 +82,18 @@ test("[WHITEBOARD-9] what is copied from one board by the keys is pasted on anot
 
   await expect(there.locator("[data-id].sticky")).toHaveCount(5);
   await expect(noteIn(there, "Love the dark mode")).toBeVisible();
+});
+
+test("[WHITEBOARD-7] a text that is made narrower is as high as its words are in the browser", async ({ page, command }) => {
+  const text = { id: "t", kind: "text", set: { at: [0, 0], size: [400, 40], text: "What we know of the people who wait for this, and why it matters to them" } };
+  const { view } = await editBoard(page, { command, elements: [text] });
+  const node = elementIn(view, "t");
+  await node.click();
+  const corner = await middleOf(view.locator('[data-handle="se"]'));
+  await drag(page, [corner, { x: corner.x - 60, y: corner.y + 40 }, { x: corner.x - 220, y: corner.y + 300 }]);
+  const [height, words, width] = await node.evaluate((element: HTMLElement) => [element.offsetHeight, element.querySelector<HTMLElement>(".words")?.offsetHeight ?? 0, element.offsetWidth]);
+
+  expect(width).toBeLessThan(200);
+  expect(height).toBeGreaterThan(100);
+  expect(height).toBe(words);
 });

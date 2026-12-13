@@ -4,6 +4,7 @@ import type { Camera } from "../canvas/camera.js";
 import { type BeginGesture, NOTHING_DONE } from "../session/outcome.js";
 import type { Session } from "../session/session.js";
 import { holdsWords, type WordedElement, WordsField } from "./field.js";
+import { Measure } from "./measure.js";
 
 /** How long after the last key the words are saved, in ms. */
 const IDLE_MS = 1000;
@@ -22,6 +23,7 @@ const nothing: Cancel = () => {};
 /** A person who types in an element. Their words are shown at once, and saved whenever they pause and once they leave. */
 export class Typing {
   readonly field: WordsField;
+  readonly measure: Measure = new Measure();
   readonly #ports: TypingPorts;
   #id: string | undefined;
   /** Whether the element was made to be typed in and has no words yet. */

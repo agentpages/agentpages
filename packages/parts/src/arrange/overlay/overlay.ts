@@ -16,8 +16,8 @@ export interface OverlayMarks {
   hover: readonly TurnedArea[];
   /** What is selected. */
   outlines: readonly TurnedArea[];
-  /** The box that the handles are on. */
-  grip: { area: TurnedArea; canTurn: boolean } | undefined;
+  /** The box that the handles are on. One that is only widened has none that would make it higher alone. */
+  grip: { area: TurnedArea; canTurn: boolean; isOnlyWidened?: boolean } | undefined;
   guides: readonly GuideLine[];
   /** A frame that is being drawn around things. */
   marquee: readonly Area[];
@@ -113,11 +113,11 @@ export class Overlay {
     const { element, handles } = this.#grip;
     element.hidden = grip === undefined;
     if (grip === undefined) return;
-    const { area, canTurn } = grip;
+    const { area, canTurn, isOnlyWidened = false } = grip;
     const onScreen = this.#onScreen(area, projection);
     put(element, [onScreen, area.angle]);
     for (const [name, handle] of handles) {
-      handle.hidden = name === "turn" ? !canTurn : !hasRoom(name, onScreen);
+      handle.hidden = name === "turn" ? !canTurn : !hasRoom(name, onScreen) || (isOnlyWidened && REACHES[name].x === 0);
       if (name !== "turn") handle.style.cursor = cursorOf(name, area.angle);
     }
   }

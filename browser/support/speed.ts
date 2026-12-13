@@ -69,6 +69,49 @@ export const frameTime = async (canvas: Locator, wheel: Wheel): Promise<number> 
 /** What one turn of a wheel takes before the browser draws it. */
 export const turnTime = async (canvas: Locator, wheel: Wheel): Promise<number> => median((await turned(canvas, { wheel, frames: 60 })).inside);
 
+interface Point {
+  x: number;
+  y: number;
+}
+
+interface Dragged {
+  /** The time between two frames that 95 of 100 stay within. */
+  frame: number;
+  /** What letting go takes before the browser draws it. */
+  drop: number;
+}
+
+/** Drags what is selected by one of its elements, 178 px to the right and 89 px down in as many frames, and lets go of it. */
+export const dragged = async (page: Page, { canvas, from }: { canvas: Locator; from: Point }): Promise<Dragged> => {
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  const { x: left = 0, y: top = 0 } = (await page.locator("iframe").boundingBox()) ?? {};
+  const { between, drop } = await canvas.evaluate((element, { x, y }) => {
+    const tell = (type: string, by: number): number => {
+      const started = performance.now();
+      element.dispatchEvent(new PointerEvent(type, { clientX: x + by * 2, clientY: y + by, pointerId: 1, pointerType: "mouse", isPrimary: true, buttons: 1, bubbles: true, cancelable: true }));
+      return performance.now() - started;
+    };
+    return new Promise<{ between: number[]; drop: number }>((resolve) => {
+      const times = new Array<number>();
+      const next = (last: number): void => {
+        requestAnimationFrame((now) => {
+          times.push(now - last);
+          if (times.length === 90) {
+            resolve({ between: times, drop: tell("pointerup", 89) });
+            return;
+          }
+          tell("pointermove", times.length);
+          next(now);
+        });
+      };
+      requestAnimationFrame(next);
+    });
+  }, { x: from.x - left, y: from.y - top });
+  await page.mouse.up();
+  return { frame: p95(between), drop };
+};
+
 /** When a message came to a view that changed the board, when the board had changed, and when a person saw it, in ms since the view was asked for. */
 interface Drawn {
   came: number;

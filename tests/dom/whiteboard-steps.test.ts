@@ -49,7 +49,7 @@ test("[WHITEBOARD-9] Mod+D puts a copy a little aside, which is selected, as one
   expect([made, savesOf(board), newIn(board)]).toStrictEqual([["A 16px 0px 0px 16px", "A 32px 0px 0px 32px"], 2, ["A 16px 0px 0px 16px"]]);
 });
 
-test("[WHITEBOARD-9] a line between copied elements is between the copies", async () => {
+test("[WHITEBOARD-9] [BOARD-36] a line between copied elements is between the copies", async () => {
   const board = await open([...NOTES, LINE]);
   mod("a");
   mod("d");
@@ -70,7 +70,7 @@ test("[WHITEBOARD-9] a drag with Alt leaves the element and takes a copy along, 
   expect([made, margin, savesOf(board), newIn(board)]).toStrictEqual([["A 300px 0px 0px 23px"], "0px", 1, []]);
 });
 
-test("[WHITEBOARD-9] what is copied from one board is pasted on another, where it was, and then aside", async () => {
+test("[WHITEBOARD-9] [BOARD-36] what is copied from one board is pasted on another, where it was, and then aside", async () => {
   const [from, clipboard] = [await open([...NOTES, LINE]), new Map<string, string>()];
   const nothing = clipOn(document.body, { type: "copy", clipboard });
   pick(from, "a", "b", "l");
@@ -84,7 +84,7 @@ test("[WHITEBOARD-9] what is copied from one board is pasted on another, where i
   expect(toldIn(to).filter((told) => told.startsWith("Arrow"))).toStrictEqual(["Arrow from Note: A to Note: B", "Arrow from Note: A to Note: B"]);
 });
 
-test("[WHITEBOARD-9] a line that is copied without its elements ends where it was", async () => {
+test("[WHITEBOARD-9] [BOARD-36] a line that is copied without its elements ends where it was", async () => {
   const [board, clipboard] = [await open([...NOTES, LINE]), new Map<string, string>()];
   pick(board, "l");
   clipOn(document.body, { type: "copy", clipboard });
@@ -112,7 +112,7 @@ test("[WHITEBOARD-9] plain text is pasted as a note", async () => {
   expect([isTaken, toldIn(board).at(-1), clipOn(document.body, { type: "paste", clipboard: new Map([["text/plain", "  "]]) })]).toStrictEqual([true, "Note: One\ntwo", false]);
 });
 
-test.each(["no JSON", '{"kind":"sticky"}', '[{"kind":"script"}]', '[{"kind":"sticky","set":{"at":["a","b"]}}]'])("[WHITEBOARD-9] a clipboard with %s is not pasted", async (held) => {
+test.each(["no JSON", '{"kind":"sticky"}', '[{"kind":"script"}]', '[{"kind":"sticky","set":{"at":["a","b"]}}]'])("[WHITEBOARD-9] [BOARD-36] a clipboard with %s is not pasted", async (held) => {
   const board = await open();
   clipOn(document.body, { type: "paste", clipboard: new Map([["application/x-agentpages-board", held]]) });
 

@@ -46,7 +46,7 @@ export class BoardClipboard {
     const [clip, { board }] = [data.getData(CLIP_TYPE), session];
     const things = clip === "" ? noteFrom(data.getData("text/plain"), canvas.seen) : thingsFromClip(clip, canvas.seen);
     if (board === undefined || things.length === 0) return false;
-    session.run([adding(copiesOf(clearOf(board, things), newIds()))]);
+    session.run([adding(copiesOf(clearOf(board, things), newIds()))], "Pasted");
     return true;
   }
 }

@@ -126,6 +126,30 @@ test("[WHITEBOARD-2] two fingers at one place move it and keep its size", async 
   expect(placeOf(board)).toStrictEqual([410, 250, 1]);
 });
 
+/** Tells of a pinch on a trackpad as Safari does. */
+const pinch = (board: ViewedBoard, ...[type, scale]: ["start" | "change", number]): boolean =>
+  !canvasOf(board).dispatchEvent(Object.assign(new MouseEvent(`gesture${type}`, { clientX: 100, clientY: 50, bubbles: true, cancelable: true }), { scale }));
+
+test("[WHITEBOARD-2] a pinch on a trackpad in Safari changes its size around the pointer, and that of the page stays", async () => {
+  const board = await viewBoard([SMALL]);
+  const isTaken = [pinch(board, "start", 1), pinch(board, "change", 1.5), pinch(board, "change", 2), pinch(board, "start", 1), pinch(board, "change", 0.5)];
+
+  expect([isTaken, placeOf(board)]).toStrictEqual([[true, true, true, true, true], [400, 250, 1]]);
+  pinch(board, "change", 1);
+  expect(placeOf(board)).toStrictEqual([700, 450, 2]);
+});
+
+test("[WHITEBOARD-2] two fingers on a screen are followed once, though Safari tells of a pinch too", async () => {
+  const board = await viewBoard([SMALL]);
+  touch(board, "down", { at: [400, 250], pointerId: 1 });
+  touch(board, "down", { at: [500, 250], pointerId: 2 });
+  pinch(board, "start", 1);
+  touch(board, "move", { at: [600, 250], pointerId: 2 });
+  pinch(board, "change", 2);
+
+  expect(placeOf(board)).toStrictEqual([400, 250, 2]);
+});
+
 test.each<[string, KeyboardEventInit, number[]]>([
   ["ArrowLeft", {}, [500, 250, 1]],
   ["ArrowRight", {}, [300, 250, 1]],
