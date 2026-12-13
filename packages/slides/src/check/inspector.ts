@@ -18,13 +18,11 @@ const heldDeck = (now: DeckNow): HeldDeck => {
 };
 
 /** Resolves once a picture can be drawn, or cannot be had. */
-const loaded = async (picture: HTMLImageElement): Promise<void> => {
-  if (picture.hasAttribute("src")) await picture.decode().catch(() => {});
-};
+const loaded = (picture: HTMLImageElement): Promise<void> => picture.decode().catch(() => {});
 
 /** Shows slides one after the other, each alone and as large as there is room for, and says what looks wrong on them. */
 export class Inspector {
-  readonly element: HTMLElement = make("div", { attributes: { class: "inspected", hidden: "" } });
+  readonly element: HTMLElement = Object.assign(make("div", { attributes: { class: "inspected" } }), { hidden: true });
   readonly #pictures: Pictures;
   #deck: Promise<HeldDeck>;
   #came: (first: HeldDeck) => void = () => {};
@@ -56,10 +54,10 @@ export class Inspector {
   }
 
   async #report({ canvas, theme }: HeldDeck, { part, ...slide }: ReturnType<ShownDeck["slide"]> & { part: string }): Promise<PartReport> {
-    const asked: Promise<unknown>[] = [];
+    let asked: Promise<unknown> = Promise.resolve();
     const address: Pictures["address"] = (file, crop) => {
       const found = this.#pictures.address(file, crop);
-      asked.push(found);
+      asked = Promise.all([asked, found]);
       return found;
     };
     const { element } = this;
@@ -69,9 +67,9 @@ export class Inspector {
     element.style.setProperty("--slide-height", String(canvas.height));
     element.replaceChildren(view.element);
     view.draw({ ...slide, theme, pictures: { address }, isStill: true });
-    await Promise.all(asked);
+    await asked;
     await Promise.all([...view.section.querySelectorAll("img")].map(loaded));
     view.fit({ width: element.clientWidth, height: element.clientHeight });
-    return { part, ...findingsOn(view.section) };
+    return { part, ...findingsOn(view) };
   }
 }

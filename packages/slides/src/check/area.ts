@@ -30,5 +30,3 @@ export const pastOf = (area: SlideArea, edge: SlideArea): { left: number; top: n
 
 /** The number of a length as a browser computes it, such as `12px`. */
 export const pxOf = (length: string): number => Number(length.replace(/px$/u, ""));
-
-export const sizeOf = ({ width, height }: SlideArea): number => width * height;

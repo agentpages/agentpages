@@ -1,9 +1,9 @@
 import type { LayoutFinding, LaidOut, PastEdges } from "@agentpages/protocol";
 import type { SlideArea, SlideSpot } from "../draw/path.js";
-import { around, joined, pastOf, pxOf, shared, sizeOf } from "./area.js";
+import { around, joined, pastOf, pxOf, shared } from "./area.js";
 import { coloursBehind, hidesAt } from "./behind.js";
 import { hexOf, over, ratioOf } from "./colour.js";
-import { isBoxed, ownerOf, type DrawnElement, type WordRun, type Worded } from "./read.js";
+import { heldBy, isBoxed, type DrawnElement, type WordRun, type Worded } from "./read.js";
 import type { Sheet } from "./sheet.js";
 
 /** What is checked: a slide, and its elements in their order. */
@@ -42,14 +42,14 @@ const isDrawnOut = ({ style }: DrawnElement): boolean => isPinned(style) || isOf
 const isTurned = (element: Element | null): boolean => element !== null && (getComputedStyle(element).transform !== "none" || isTurned(element.parentElement));
 
 /** Where the words of an element and the boxes in it are, without those that are put past it on purpose. */
-const contentOf = ({ element, runs }: Worded, elements: readonly Worded[]): SlideArea | undefined => {
-  const held = elements.filter((one) => ownerOf(one.element.parentElement) === element && !isDrawnOut(one));
-  return around([...runs, ...held].map(({ area }) => area));
+const contentOf = (one: Worded, elements: readonly Worded[]): SlideArea | undefined => {
+  const held = heldBy(one, elements).filter((inner) => !isDrawnOut(inner));
+  return around([...one.runs, ...held].map(({ area }) => area));
 };
 
 const HOLDERS = new Set([...TEXTS, "div", "shape"]);
 
-const holds = ({ element }: DrawnElement): boolean => HOLDERS.has(element.localName) && element.querySelector(":scope > .missing") === null && !element.matches(".missing") && !isTurned(element);
+const holds = ({ element }: DrawnElement): boolean => HOLDERS.has(element.localName) && !element.matches(".missing") && !isTurned(element);
 
 /** How far words may go past a box that nobody sees before it shows: a quarter of a letter. */
 const slackOf = (one: Worded): number => (isBoxed(one) ? 1 : Math.max(1, ...one.runs.map(({ size }) => size / 4)));
@@ -67,8 +67,6 @@ const shownAreaOf = (one: Worded): SlideArea | undefined => (isBoxed(one) ? one.
 
 const DRAWN = new Set(["img", "video", "svg"]);
 
-const isLeaf = (one: DrawnElement, elements: readonly Worded[]): boolean => elements.every(({ element }) => ownerOf(element.parentElement) !== one.element);
-
 const isGone = (area: SlideArea, { canvas }: Sheet): boolean => {
   const seen = shared(area, canvas);
   return seen.width <= 0 || seen.height <= 0;
@@ -81,7 +79,7 @@ const missedOf = (one: Worded, checked: Checked): SlideArea | undefined => {
   if (one.element.localName === "chart") return one.area;
   if (one.runs.length > 0) return one.runs.some(({ area }) => isPast(area, checked.sheet)) ? shownAreaOf(one) : undefined;
   const shows = isBoxed(one) || DRAWN.has(one.element.localName);
-  return shows && isLeaf(one, checked.elements) && isGone(one.area, checked.sheet) ? one.area : undefined;
+  return shows && heldBy(one, checked.elements).length === 0 && isGone(one.area, checked.sheet) ? one.area : undefined;
 };
 
 const offCanvas: Check = (checked) =>
@@ -113,38 +111,39 @@ interface Seen {
   behind: string;
 }
 
-/** How well some words stand out from what is behind their middle. Where that is one of several colours, it is the one they stand out from best. */
+/** How badly some words stand out from what is behind their middle, if they do. Where that is one of several colours, it is the one they stand out from best. */
 const seenAs = (run: WordRun, sheet: Sheet): Seen[] => {
   const painted = sheet.at(middleOf(run.area));
   const own = painted.indexOf(run.element);
-  const [ink, behind] = [run.ink, own < 0 ? undefined : coloursBehind(painted.slice(own))];
+  const { ink, behind } = { ink: run.ink, behind: own < 0 ? undefined : coloursBehind(painted.slice(own)) };
   if (ink === undefined || behind === undefined) return [];
   const least = run.size >= LARGE_SIZE ? 3 : 4.5;
   return behind
-    .map((colour) => ({ ratio: ratioOf(over(ink, colour), colour), least, color: hexOf(over(ink, colour)), behind: hexOf(colour) }))
+    .map((colour) => ({ ratio: Math.floor(ratioOf(over(ink, colour), colour) * 10) / 10, least, color: hexOf(over(ink, colour)), behind: hexOf(colour) }))
     .toSorted((one, other) => other.ratio - one.ratio)
-    .slice(0, 1);
+    .slice(0, 1)
+    .filter(({ ratio }) => ratio < least);
 };
 
 const contrast: Check = ({ sheet, elements }) =>
   elements.flatMap((one) => {
     const [worst] = one.runs
       .flatMap((run) => seenAs(run, sheet))
-      .filter(({ ratio, least }) => ratio < least)
       .toSorted((a, b) => a.ratio / a.least - b.ratio / b.least);
-    return worst === undefined ? [] : [{ kind: "contrast", elements: [laidOut(one)], ...worst, ratio: Math.floor(worst.ratio * 10) / 10 }];
+    return worst === undefined ? [] : [{ kind: "contrast", elements: [laidOut(one)], ...worst }];
   });
 
 /** How much two things must share on both sides to touch each other. */
 const TOUCH = 4;
+
+const clashIn = ({ width, height }: SlideArea): number => (width > TOUCH && height > TOUCH ? width * height : 0);
 
 /** How much of some words lies on those of another element, or under something of it that hides them. */
 const clashOf = (run: WordRun, { other, sheet }: { other: Worded; sheet: Sheet }): number => {
   const covered = shared(run.area, other.area);
   const painted = sheet.at(middleOf(covered));
   const above = painted.slice(0, Math.max(0, painted.findIndex((one) => run.of.element.contains(one)))).filter((one) => other.element.contains(one));
-  const clashes = [...other.runs.map(({ area }) => shared(run.area, area)), ...(hidesAt(above) ? [covered] : [])];
-  return Math.max(0, ...clashes.filter(({ width, height }) => width > TOUCH && height > TOUCH).map(sizeOf));
+  return Math.max(hidesAt(above) ? clashIn(covered) : 0, ...other.runs.map(({ area }) => clashIn(shared(run.area, area))));
 };
 
 const pairsOf = <T>(all: readonly T[]): [T, T][] => all.flatMap((one, at) => all.slice(at + 1).map((other): [T, T] => [one, other]));

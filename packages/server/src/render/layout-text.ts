@@ -41,7 +41,7 @@ interface Edited {
 
 /** What an agent reads of the slides that it changed: what looks wrong, or why nobody looked. Nothing when all is well. */
 export const layoutText = (report: LayoutReport, { seq, slides }: Edited): string | undefined => {
-  if (report.kind === "unavailable") return report.message;
+  if ("message" in report) return report.message;
   const unseen = slides.length > MAX_INSPECTED ? [`Only the first ${MAX_INSPECTED} of ${slides.length} slides were checked.`] : [];
   const lines = [...report.reports.flatMap(linesOf), ...unseen];
   const later = report.seq > seq ? ", which is later than this edit: somebody changed the page in between" : "";

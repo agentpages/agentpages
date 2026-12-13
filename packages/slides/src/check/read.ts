@@ -35,9 +35,6 @@ export interface Worded extends DrawnElement {
 
 const ID = "data-element";
 
-/** What the element of the slide is drawn as that something is a part of. */
-export const ownerOf = (element: Element | null): Element | null | undefined => element?.closest(`[${ID}]`);
-
 /** Some words, and what they stand in, which has their look. */
 interface Words {
   words: Text;
@@ -65,7 +62,7 @@ const CAPITAL = 0.7;
 /** A line of words without the space over and under its letters, which a browser counts to it. One that does not lie flat is left as it is. */
 const lettersIn = (line: SlideArea, size: number): SlideArea => {
   const letters = size * CAPITAL;
-  return line.height > size * 2 ? line : { ...line, top: line.top + (line.height - letters) / 2, height: letters };
+  return line.height >= size * 2 ? line : { ...line, top: line.top + (line.height - letters) / 2, height: letters };
 };
 
 const GHOST_SIZE = 150;
@@ -97,11 +94,16 @@ const placed = (element: Element, sheet: Sheet): Worded => {
 /** Every element of a slide, in the order of the slide. */
 export const elementsIn = (sheet: Sheet): Worded[] => [...sheet.section.querySelectorAll(`[${ID}]`)].map((element) => placed(element, sheet));
 
+/** The elements that an element holds, without those that are in one of them. */
+export const heldBy = ({ element }: DrawnElement, elements: readonly Worded[]): Worded[] => {
+  const inside = elements.filter((one) => one.element !== element && element.contains(one.element));
+  return inside.filter((one) => !inside.some((holder) => holder !== one && holder.element.contains(one.element)));
+};
+
 const SIDES = ["Top", "Right", "Bottom", "Left"] as const;
 
 /** Whether an element shows where its box is. */
 export const isBoxed = ({ element, style }: DrawnElement): boolean =>
   element.querySelector(":scope > .behind") !== null ||
-  style.backgroundImage !== "none" ||
-  coloursIn(style.backgroundColor).some(({ alpha }) => alpha > 0) ||
+  coloursIn(`${style.backgroundImage} ${style.backgroundColor}`).some(({ alpha }) => alpha > 0) ||
   SIDES.some((side) => pxOf(style[`border${side}Width`]) > 0);
