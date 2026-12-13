@@ -1,4 +1,4 @@
-import type { FrameLocator, Locator, Page } from "@playwright/test";
+import { expect, type FrameLocator, type Locator, type Page } from "@playwright/test";
 import { inTurn } from "../../tests/support/store.ts";
 import type { Deployment } from "../../tests/support/agent.ts";
 import { openDeck, publishDeck, type PublishedDeck } from "./deck.ts";
@@ -22,7 +22,7 @@ export const editDeck = async (page: Page, { command, html }: { command: Deploym
 
 export const openEditor = async (page: Page, deck: PublishedDeck): Promise<OpenEditor> => {
   const view = await openDeck(page, deck);
-  await view.getByRole("application").waitFor();
+  await expect(view.getByRole("application")).toBeFocused();
   return { deck, page, view };
 };
 

@@ -73,7 +73,7 @@ A test states a requirement from the spec or a feature from [spec/features.md](s
 | Pull request description within 250 words | CI |
 | Design rules 1 to 7 | review |
 
-`pnpm check:quick` builds, then runs all of them at the same time except `test:mutation`, `test:browser` and `check:upstream`. `pnpm check` adds `test:mutation`. CI runs the same commands and `test:browser`, with mutation testing split into shards that take equally long.
+`pnpm check:quick` builds, then runs all of them at the same time except `test:mutation`, `test:browser` and `check:upstream`. `pnpm check` adds `test:mutation`. CI runs the same commands and `test:browser`, with mutation testing split into shards that take equally long. To run all of it for a pushed branch that has no pull request yet, start it by hand: `gh workflow run CI --ref <branch>`.
 
 ## Roles
 
