@@ -18,6 +18,9 @@ export const textOf = (part: CssPart): string => generate(fromPlainObject(struct
 
 export const textOfAll = (parts: readonly CssPart[]): string => parts.map(textOf).join(" ").replaceAll(/ ?, ?/gu, ", ");
 
+/** The part that stands alone, if one does. */
+export const only = (parts: readonly CssPart[]): CssPart | undefined => (parts.length === 1 ? parts[0] : undefined);
+
 const MOST_NESTED = 24;
 
 /** Whether brackets are in each other no deeper than anybody writes them, so that nothing that follows them in runs out of room. */

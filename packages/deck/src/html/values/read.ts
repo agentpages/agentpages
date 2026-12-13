@@ -1,5 +1,5 @@
 import { STYLES, type StyleName } from "../../properties/styles.js";
-import { type CssPart, textOf, textOfAll, wordOf } from "../css/nodes.js";
+import { type CssPart, only, textOf, textOfAll, wordOf } from "../css/nodes.js";
 import { Unfit } from "../faults/unfit.js";
 import { amountText, numberText, type Surroundings } from "./amount.js";
 import { colourText } from "./colour.js";
@@ -8,8 +8,6 @@ import { printed } from "./print.js";
 import { weightBeside } from "./weight.js";
 
 type Reader = (parts: readonly CssPart[], around: Surroundings) => string;
-
-const only = (parts: readonly CssPart[]): CssPart | undefined => (parts.length === 1 ? parts[0] : undefined);
 
 /** Reads a value that is one word of a table as what stands there, and any other as `reader` does. */
 const withWords =

@@ -1,4 +1,4 @@
-import { isOperator, type CssPart, splitAt, textOf, wordOf } from "../css/nodes.js";
+import { isOperator, type CssPart, only, splitAt, textOf, wordOf } from "../css/nodes.js";
 import { amountText, type Surroundings } from "./amount.js";
 import { colourText } from "./colour.js";
 import { positionText } from "./position.js";
@@ -11,10 +11,10 @@ const withCentre: Printer = (parts, around) => {
   return at === -1 ? printed(parts, around) : [printed(parts.slice(0, at), around), "at", positionText(parts.slice(at + 1), around)].filter((text) => text !== "").join(" ");
 };
 
-const isZero = (part: CssPart): boolean => part.type === "Number" && Number(part.value) === 0;
+const isZero = (part: CssPart | undefined): boolean => part?.type === "Number" && Number(part.value) === 0;
 
 /** A `0` that stands alone is a turn. */
-const turnText: Printer = (parts, around) => (parts.length === 1 && parts.every(isZero) ? "0deg" : printed(parts, around));
+const turnText: Printer = (parts, around) => (isZero(only(parts)) ? "0deg" : printed(parts, around));
 
 const isStop = (parts: readonly CssPart[], around: Surroundings): boolean => parts.some((part) => colourText(part, around.colour) !== undefined);
 
