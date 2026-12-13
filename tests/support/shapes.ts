@@ -37,10 +37,10 @@ const FIELD_RULES: Record<string, RuleName> = {
 };
 
 /** Sections 5.7 and 5.8: the id of a block, a slide or an element is what the Store finds it by, and any text can be looked for. */
-const UNRULED = new Set(["DocView.id", "DeckView.id"]);
+const UNRULED = new Set(["DocView.id", "DeckView.id", "DeckFill.id", "section.id"]);
 
 /** Sections 5.7 and 5.8: the types whose fields are all there are. */
-const CLOSED = new Set(["DocTarget", "DocContent", "DocOp", "DocView", "DeckPlace", "DeckThings", "DeckWhere", "where", "DeckSettable", "DeckWritten", "DeckContent", "DeckOp", "DeckView"]);
+const CLOSED = new Set(["DocTarget", "DocContent", "DocOp", "DocView", "DeckPlace", "DeckThings", "DeckWhere", "where", "DeckSettable", "DeckWritten", "DeckContent", "DeckInserted", "DeckFill", "section", "DeckOp", "DeckView"]);
 
 /** The keys of these maps are ids. A key of `exports` is also not `pdf`. */
 const KEY_RULES: Record<string, RuleName> = { collections: "id", exports: "exportFormat" };
@@ -144,8 +144,8 @@ const referenceOf = (node: TSTypeReference, parent: string): Shape => {
   return named(name);
 };
 
-/** Section 5.8: an edit of a deck has at least one op. */
-const NEVER_EMPTY = new Set(["DeckOp"]);
+/** Section 5.8: an edit of a deck has at least one op, and an insert from layouts at least one slide. */
+const NEVER_EMPTY = new Set(["DeckOp", "DeckFill"]);
 
 const nameOf = (node: TSType): string => (node.type === "TSTypeReference" && node.typeName.type === "Identifier" ? node.typeName.name : "");
 

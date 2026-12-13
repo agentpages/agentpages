@@ -18,7 +18,7 @@ const looseIn = (snapshot: Snapshot): Map<string, Set<string>> => {
   const { deck: { theme } } = snapshot;
   const there = new Set(namesOf(snapshot));
   const loose = new Map<string, Set<string>>();
-  const users = [...Object.entries(theme.kinds).map(([kind, named]) => ({ name: `the kind ${kind}`, named })), ...theme.styles.map(({ name, style }) => ({ name: `the style ${name}`, named: style })), ...lookedIn(snapshot)];
+  const users = [...Object.entries(snapshot.deck.layouts).map(([name, named]) => ({ name: `the layout ${name}`, named })), ...Object.entries(theme.kinds).map(([kind, named]) => ({ name: `the kind ${kind}`, named })), ...theme.styles.map(({ name, style }) => ({ name: `the style ${name}`, named: style })), ...lookedIn(snapshot)];
   for (const { name: user, named } of users) {
     for (const name of namesIn(named).filter((one) => !there.has(one))) loose.set(name, (loose.get(name) ?? new Set()).add(user));
   }

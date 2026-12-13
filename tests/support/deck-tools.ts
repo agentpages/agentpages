@@ -70,7 +70,7 @@ export const themeOf = ({ read }: AgentDeck): Promise<string> => read({ kind: "t
 export const idsOn = async (deck: AgentDeck, id: string): Promise<string[]> => [...(await slideOf(deck, id)).matchAll(/<(?!section)\S+ id="(?<id>[^"]+)"/gu)].map(([, one = ""]) => one);
 
 /** The ids of the slides of a deck, in order. */
-export const orderIn = async ({ read }: AgentDeck): Promise<string[]> => [...(await read({ kind: "outline" })).matchAll(/^@(?!deck )(\S+)/gmu)].map(([, id = ""]) => id);
+export const orderIn = async ({ read }: AgentDeck): Promise<string[]> => [...(await read({ kind: "outline" })).matchAll(/^@(?!(?:deck|layouts|section) )(\S+)/gmu)].map(([, id = ""]) => id);
 
 /** Three slides about a pilot, whose ids a test can name. */
 export const PILOT = `<style>

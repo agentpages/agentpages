@@ -14,3 +14,5 @@ Agents edit and read decks with `deck_edit` and `deck_read`: slides and elements
 A merge that changes something which another had removed, or moved to another slide, says so in the `notices` of its change. `WORDS` is exported by `@agentpages/deck`, no longer by `@agentpages/slides`, and a `DeckEditor` names it as `words`.
 
 An edit that leaves something with a colour or a font that the theme does not have is refused as `token_none`. A restyle says which elements keep a look of their own, and which had a style that is gone.
+
+The theme of a deck holds `layouts`. `insert` takes `{ slides }`, slides made from layouts with the words for each, and `{ section }`. An op can name a section, and the `attrs` of a slide take `notes`. A deck without layouts offers eight starters.

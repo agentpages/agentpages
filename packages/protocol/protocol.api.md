@@ -246,11 +246,33 @@ export interface DeckEditResult {
 }
 
 // @public
+export interface DeckFill {
+    // (undocumented)
+    id?: string;
+    // (undocumented)
+    layout: string;
+    notes?: string;
+    // (undocumented)
+    words?: Record<string, string>;
+}
+
+// @public
+export type DeckInserted = DeckContent | {
+    slides: DeckFill[];
+} | {
+    section: {
+        title: string;
+        slides?: string[];
+        id?: string;
+    };
+};
+
+// @public
 export type DeckOp = {
     op: "insert";
     at: DeckPlace;
     side: DeckSide;
-    content: DeckContent;
+    content: DeckInserted;
 } | {
     op: "replace";
     target: DeckWritten;
@@ -282,6 +304,8 @@ export type DeckOp = {
 // @public
 export type DeckPlace = {
     deck: true;
+} | {
+    section: string;
 } | {
     slide: string;
 } | {
@@ -320,6 +344,8 @@ export type DeckSide = "before" | "after" | "start" | "end";
 
 // @public
 export type DeckThings = {
+    section: string;
+} | {
     slide: string;
 } | {
     slides: string[];

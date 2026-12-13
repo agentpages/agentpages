@@ -1,0 +1,165 @@
+import { layoutsOf, STARTER_STYLES } from "@agentpages/deck";
+import type { DeckFill, DeckOp } from "@agentpages/protocol";
+import { expect, test } from "vitest";
+import { called } from "./support/app.ts";
+import { saying } from "./support/deck-live.ts";
+import { elementOf, idsOn, newDeck, orderIn, PILOT, slideOf, themeOf } from "./support/deck-tools.ts";
+import { inTurn, op, PAGE } from "./support/store.ts";
+
+const THEME = { theme: true } as const;
+
+const fills = (...slides: DeckFill[]): DeckOp => ({ op: "insert", at: { deck: true }, side: "end", content: { slides } });
+
+const layouts = (set: Record<string, string | null>): DeckOp => ({ op: "set", target: THEME, attrs: { layouts: set } });
+
+const without = (html: string): string => html.replaceAll(/ id="[^"]+"/gu, "");
+
+/** Ten slides, as a small model wrote them at its first try from the description of the tool. */
+const TEN: DeckFill[] = [
+  { layout: "title", words: { title: "Harbour &amp; Sons", subtitle: "Plan for 2027" } },
+  { layout: "section", words: { title: "Where we are" } },
+  { layout: "title-body", words: { title: "Three things changed", body: "<ul><li>Costs fell &lt;10%&gt;</li><li>Two ports opened</li><li><b>Ana</b> leads sales</li></ul>" } },
+  { layout: "big-number", words: { number: "42%", label: "of orders now come from the app" } },
+  { layout: "two-columns", words: { title: "Before and after", left: "<p>Paper forms</p>", right: "<ul><li>One app</li><li>One list</li></ul>" } },
+  { layout: "section", words: { title: "What is next" } },
+  { layout: "picture-caption", words: { picture: '<img src="file:quay" alt="The quay at dawn">', caption: "Berth 4, June" } },
+  { layout: "quote", words: { quote: "It just works.", by: "Mo Li, Rotterdam" }, notes: "Pause here." },
+  { layout: "title-body", words: { title: "Budget", body: '<chart>{"mark":"bar","x":"year","y":["cost"]}\n\nyear,cost\n2026,10\n2027,8</chart>' } },
+  { layout: "closing", words: { title: "Questions?" } },
+];
+
+const withFile = async (html?: string): ReturnType<typeof newDeck> => {
+  const deck = await newDeck(html);
+  await called(deck.server, ["files_put", { opId: op(5), pageId: PAGE, id: "quay", name: "quay", mimeType: "image/png", blob: "iVBORw0KGgo=" }]);
+  return deck;
+};
+
+test("[DECK-52] [DECK-53] makes ten slides from the starters in one op", async () => {
+  const deck = await withFile();
+  const { notices } = await deck.edit(fills(...TEN));
+  const order = await orderIn(deck);
+  const html = await inTurn(order, async (id) => without(await slideOf(deck, id)));
+
+  expect(order).toHaveLength(10);
+  expect(notices).toStrictEqual([saying(/^Left out, for nothing was sent for them: subtitle of \w+; subtitle of \w+; subtitle of \w+\.$/u)]);
+  expect(html[0]).toContain(">Harbour &amp; Sons</h1>");
+  expect(html[1]).not.toContain("What it is about");
+  expect(html[2]).toContain("<b>Ana</b>");
+  expect(html[6]).toMatch(/<img class="body" src="file:quay" alt="The quay at dawn" style="[^"]*object-fit:cover[^"]*">/u);
+  expect(html[7]).toContain("<aside><p>Pause here.</p></aside>");
+  expect(html[8]).toMatch(/<chart class="body" style="[^"]*flex:1/u);
+  await expect(themeOf(deck)).resolves.toContain(".number");
+});
+
+test("[DECK-53] a slide from a layout has ids of its own, and stays when the layout changes", async () => {
+  const deck = await newDeck();
+  await deck.edit(fills({ layout: "quote", id: "q1", words: { quote: "One", by: "A" } }, { layout: "quote", words: { quote: "Two", by: "B" } }));
+  const before = await slideOf(deck, "q1");
+  const ids = await inTurn(await orderIn(deck), (id) => idsOn(deck, id));
+  await deck.edit(layouts({ quote: '<section><h1 id="quote">x</h1></section>' }));
+  await deck.edit(layouts({ quote: null }));
+
+  expect(new Set(ids.flat())).toHaveProperty("size", 4);
+  expect(ids.flat()).not.toContain("quote");
+  await expect(slideOf(deck, "q1")).resolves.toBe(before);
+});
+
+test("[DECK-52] a starter takes the styles of the deck where it has them", async () => {
+  const deck = await newDeck(PILOT);
+  const before = await themeOf(deck);
+  await deck.edit(fills({ layout: "title", id: "t", words: { title: "Next year" } }));
+  await deck.edit({ op: "set", target: THEME, attrs: { styles: { title: { "font-size": "80px" } } } });
+
+  expect(before).toContain("font-size:120px");
+  expect(without(await slideOf(deck, "t"))).toContain('<h1 class="title">Next year</h1>');
+  await expect(themeOf(deck)).resolves.not.toContain("112px");
+});
+
+test("[DECK-51] [DECK-52] keeps a layout of the deck with its styles, and shows it", async () => {
+  const deck = await newDeck(PILOT);
+  const { notices } = await deck.edit(layouts({ agenda: '<style>.row{color:#333333}</style><section style="padding:96px"><h1 id="heading" class="title">Agenda</h1><p class="row">1</p><p class="row" id="first">x</p></section>' }));
+  await deck.edit(fills({ layout: "agenda", id: "t", words: { heading: "Today", first: "Costs" } }));
+  const theme = await themeOf(deck);
+
+  expect(notices).toStrictEqual([saying(/^The deck has layouts of its own now: agenda\. .*closing\.$/u)]);
+  expect(theme).toContain('@layout agenda\n<section style="padding:96px');
+  expect(theme).toContain('<p class="row">1</p>');
+  expect(theme).toContain('<h1 id="heading" class="title">Agenda</h1>');
+  await expect(deck.read({ kind: "outline" })).resolves.toContain("@layouts agenda(heading, first)\n");
+  expect(without(await slideOf(deck, "t"))).toMatch(/<h1 class="title">Today<\/h1>\s+<p class="row">1<\/p>\s+<p class="row">Costs<\/p>/u);
+});
+
+const EMPTY: DeckOp = { op: "insert", at: { deck: true }, side: "end", content: { section: { title: "Empty", id: "r" } } };
+
+const REFUSED: [code: string, asked: DeckOp, says: RegExp][] = [
+  ["target_none", fills({ layout: "hero" }), /content\.slides\[0\]: .*"hero".*title\(title, subtitle\) .*quote\(quote, by\)/u],
+  ["attribute_unknown", fills({ layout: "quote", words: { quote: "a" } }, { layout: "quote", words: { text: "a" } }), /content\.slides\[1\]: .*no text\. It has: quote, by\./u],
+  ["style_value", fills({ layout: "quote", words: { quote: 'one\n<b style="color:shiny">x</b>' } }), /words\.quote: line 2, column 11, <b>: color is "shiny"/u],
+  ["style_value", fills({ layout: "title-body", words: { body: '<svg style="color:shiny"></svg>' } }), /words\.body: line 1, column 1, <svg[^:]*>: color is "shiny"/u],
+  ["words_box", fills({ layout: "quote", words: { quote: "a" }, notes: "<ul><li>x</li></ul>" }), /notes: line 1, column 1, <ul>: Notes are/u],
+  ["id_taken", fills({ layout: "quote", id: "s1", words: { quote: "a" } }), /s1/u],
+  ["op_form", { op: "insert", at: { slide: "s1" }, side: "end", content: { slides: [{ layout: "quote" }] } }, /Elements are sent as html/u],
+  ["op_form", layouts({ two: "<section></section><section></section>" }), /layouts: two: It has 2 slides/u],
+  ["op_form", layouts({ a: '<section><div id="x"><p id="y">a</p><p>b</p></div></section>' }), /"y" is in another/u],
+  ["op_form", layouts({ a: "<section><p>b</p><aside>n</aside></section>" }), /no notes/u],
+  ["tag_unknown", layouts({ a: "<section><marquee>b</marquee></section>" }), /layouts: a: line 1, column 10, <marquee>/u],
+  ["attribute_value", { op: "set", target: THEME, attrs: { layouts: { a: 3 } } }, /takes the HTML of one <section>, or null/u],
+  ["target_none", { op: "delete", target: { section: "zz" } }, /no section "zz"/u],
+  ["target_none", { op: "insert", at: { deck: true }, side: "end", content: { section: { title: "x", slides: ["s9"] } } }, /content\.section: .*"s9"/u],
+  ["op_form", { op: "copy", target: { section: "r" }, to: { deck: true }, side: "end" }, /not copied/u],
+  ["op_form", { op: "set", target: { section: "r" }, style: { color: "#000000" } }, /a section has none/u],
+  ["op_form", { op: "move", target: { element: "a" }, to: { section: "r" }, side: "end" }, /Elements go beside/u],
+  ["op_form", { op: "move", target: { section: "r" }, to: { slide: "s1" }, side: "end" }, /Slides go beside/u],
+  ["parent_unfit", { op: "insert", at: { section: "r" }, side: "end", content: { section: { title: "In" } } }, /r/u],
+  ["attribute_unknown", { op: "set", target: { section: "r" }, attrs: { name: "x" } }, /title/u],
+];
+
+test.each(REFUSED.map((row): [string, typeof row] => [JSON.stringify(row[1]), row]))("[DECK-51] [DECK-54] [DECK-55] refuses what no layout and no section has or can hold: %s", async (_title, [code, asked, says]) => {
+  const deck = await newDeck(PILOT);
+  await deck.edit(EMPTY);
+
+  await expect(deck.refused(asked)).resolves.toMatchObject({ code, message: saying(says) });
+});
+
+test("[DECK-49] a layout counts as one that names a colour", async () => {
+  const deck = await newDeck(PILOT);
+  await deck.edit(layouts({ a: '<section><p id="x" style="color:var(--accent)">a</p></section>' }));
+
+  await expect(deck.refused({ op: "set", target: THEME, attrs: { colors: { accent: null }, styles: { caption: { color: "#000000" } } } })).resolves.toMatchObject({ code: "token_none", message: saying(/these name it: the layout a\./u) });
+});
+
+test("[DECK-38] sets and clears the notes of a slide, and changes nothing else of it", async () => {
+  const deck = await newDeck(PILOT);
+  const before = await elementOf(deck, "a");
+  await deck.edit({ op: "set", target: { slide: "s1" }, attrs: { notes: "<p>One.</p><p>Two <b>now</b>.</p>" } });
+
+  await expect(slideOf(deck, "s1")).resolves.toContain("<aside><p>One.</p><p>Two <b>now</b>.</p></aside>");
+  await expect(elementOf(deck, "a")).resolves.toBe(before);
+  await deck.edit({ op: "set", target: { slide: "s1" }, attrs: { notes: null } });
+  await expect(slideOf(deck, "s1")).resolves.not.toContain("<aside>");
+  await expect(deck.refused({ op: "set", target: { slide: "s1" }, attrs: { notes: '<b style="color:shiny">x</b>' } })).resolves.toMatchObject({ code: "style_value", message: saying(/attrs: notes: line 1, column 11/u) });
+  await expect(deck.refused({ op: "set", target: { slide: "s1" }, attrs: { notes: 3 } })).resolves.toMatchObject({ code: "attribute_value" });
+  await expect(deck.refused({ op: "set", target: { element: "a" }, attrs: { notes: "x" } })).resolves.toMatchObject({ code: "attribute_unknown" });
+});
+
+test("[DECK-55] groups slides in a section, renames it, adds to it, moves it and takes it away without them", async () => {
+  const deck = await newDeck(PILOT);
+  const { text } = await deck.edit({ op: "insert", at: { deck: true }, side: "start", content: { section: { title: "Results", slides: ["s3", "s2"], id: "r" } } });
+  expect(text).toContain('@order s3 s2 s1\n@section r "Results" of 2 slides');
+  await deck.edit({ op: "set", target: { section: "r" }, attrs: { title: "What we saw" } }, { op: "insert", at: { section: "r" }, side: "end", content: { html: '<section id="s4"><p>x</p></section>' } });
+  await expect(deck.read({ kind: "outline" })).resolves.toContain('@section r "What we saw" of 3 slides');
+  await deck.edit({ op: "move", target: { section: "r" }, to: { slide: "s1" }, side: "after" });
+  await expect(orderIn(deck)).resolves.toStrictEqual(["s1", "s3", "s2", "s4"]);
+  const { text: after } = await deck.edit({ op: "delete", target: { section: "r" } });
+
+  expect(after).toContain("@gone r");
+  await expect(orderIn(deck)).resolves.toStrictEqual(["s1", "s3", "s2", "s4"]);
+});
+
+test("[DECK-52] an editor offers the same starters, which name only styles that come with them", () => {
+  const starters = layoutsOf({ layouts: {} });
+  const named = Object.values(starters).flatMap((html) => [...html.matchAll(/class="([^"]+)"/gu)].map(([, name = ""]) => name));
+
+  expect(Object.keys(starters)).toStrictEqual(["title", "section", "title-body", "two-columns", "picture-caption", "quote", "big-number", "closing"]);
+  expect(new Set(named)).toStrictEqual(new Set(STARTER_STYLES.keys()));
+});
