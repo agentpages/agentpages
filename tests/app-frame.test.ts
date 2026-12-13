@@ -1,6 +1,6 @@
 import { createDecipheriv, createHmac } from "node:crypto";
 import { expect, test } from "vitest";
-import { ALICE, answerOf, BOB, called, DOWN, get, KEY, opened, opening, ORIGIN, POLICY, post, published, shown, signIn, started } from "./support/app.ts";
+import { ALICE, answerOf, BOB, called, DOWN, get, KEY, opened, opening, ORIGIN, POLICY, post, published, shown, signIn, started, viewAt } from "./support/app.ts";
 import { declaring, HTML, op, PAGE, START, uuid } from "./support/store.ts";
 
 const FRAME = `http://${PAGE}.localhost:4747`;
@@ -36,11 +36,22 @@ test("[SEC-1] the frame of a page answers its html with the policy of a page, an
   await expect(response.text()).resolves.toBe(HTML);
 });
 
-test.each([["document", 403], ["iframe", 200]])("[SEC-10] a view that a browser asks for as a %s is answered %i", async (destination, status) => {
+test.each([["document", 403], ["iframe", 200]])("[SEC-10] a view, and what opens it, that a browser asks for as a %s is answered %i", async (destination, status) => {
   const { server, src } = await shown();
-  const response = await server.app.fetch(new Request(src, { headers: { "sec-fetch-dest": destination } }));
+  const responses = [src, viewAt(src)].map((url) => server.app.fetch(new Request(url, { headers: { "sec-fetch-dest": destination } })));
 
-  expect(response.status).toBe(status);
+  expect((await Promise.all(responses)).map((response) => response.status)).toStrictEqual([status, status]);
+});
+
+test("[HOST-27] a frame starts with a document that holds nothing of the page, under the policy of a page", async () => {
+  const { server, src } = await shown();
+  const response = await server.app.fetch(new Request(src));
+  const text = await response.text();
+
+  expect(Object.fromEntries(response.headers)).toStrictEqual(HTML_HEADERS);
+  expect(text).toContain("<html data-opening>");
+  expect(text).not.toContain(HTML);
+  expect(server.logs.at(-1)).toMatchObject({ route: "opening" });
 });
 
 test("[SEC-1] a ticket opens the page it is for, and is nothing at the origin of another page or the main one", async () => {
@@ -133,8 +144,8 @@ test("[SEC-3] a ticket is a bearer address, which opens the page as the viewer i
   await expect(opening(bob.app, { url, authorization: await signIn(bob) })).resolves.toMatchObject({ failure: { error: "Forbidden" } });
 });
 
-test.each(["/", "/frame", "/frame/", "/frame/a/b", "/x/frame/a", "/frame/a.b", "/open", "/host", "/view", "/mcp", "/signin", "/assets/shell.js", "/p/a/b"])(
-  "[SEC-3] the origin of a page serves nothing but its view: not %s",
+test.each(["/", "/frame/", "/frame/a/b", "/x/frame/a", "/frame/a.b", "/open", "/host", "/view", "/mcp", "/signin", "/assets/shell.js", "/p/a/b"])(
+  "[SEC-3] the origin of a page serves nothing but its view and what opens it: not %s",
   async (path) => {
     const server = await started();
     const authorization = await signIn(server);
