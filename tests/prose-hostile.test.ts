@@ -1,6 +1,7 @@
 import { proseModel, TEXT } from "@agentpages/prose";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
+import { idBytes, structUpdate, varString, varUint } from "./support/forged.ts";
 import { blocksOf, docFrom, doneBy, editedIn, heldIn, idAt, type Kept, kept, markerOf, mergedInto, readings, readText, refusalOf, removeBlock, writtenAs } from "./support/prose-live.ts";
 import { below, seeded } from "./support/random.ts";
 
@@ -36,14 +37,6 @@ test("[PROSE-12] a block deeper than 23 is refused, and an agent's lists nest no
   expect(refused).toStrictEqual([false, false, false, false]);
   expect(Math.max(...depths.map(Number))).toBe(46);
 });
-
-const varUint = (number: number): number[] => (number < 0x80 ? [number] : [0x80 | number % 0x80, ...varUint(Math.floor(number / 0x80))]);
-
-const varString = (text: string): number[] => [...varUint(text.length), ...new TextEncoder().encode(text)];
-
-/** An update of one struct, as Yjs writes it, with the deletes after it. */
-const structUpdate = ({ client, clock, struct, deletes = [0] }: { client: number; clock: number; struct: number[]; deletes?: number[] }): Uint8Array =>
-  Uint8Array.from([1, 1, ...varUint(client), ...varUint(clock), ...struct, ...deletes]);
 
 const GC = (length: number): number[] => [0, ...varUint(length)];
 
@@ -140,8 +133,6 @@ const target = () => {
   const language = structs.find((struct) => struct instanceof Y.Item && struct.parentSub === "language")?.id ?? Y.createID(0, 0);
   return { document, last: letterAt(document, 4), marker: letterAt(document, 5), language };
 };
-
-const idBytes = ({ client, clock }: Y.ID): number[] => [...varUint(client), ...varUint(clock)];
 
 const SELF = Y.createID(77, 0);
 

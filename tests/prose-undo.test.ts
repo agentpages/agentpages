@@ -49,19 +49,39 @@ const actOf = (random: () => number) => (person: Undoer): boolean => {
   return act === 6 ? person.sync() : (acts[act]?.(), true);
 };
 
-/** Two people join, delete, undo and redo at random, at once or not. Whether every update merged, and the people, the state and the log agree. */
-const undoPlay = (seed: number): boolean => {
+/** Two people do things at random, at once or not. Whether every update merged, and the people, the state and the log agree. */
+const undoPlay = (seed: number, doing: typeof actOf): boolean => {
   const document = writtenAs("abcdef\n\nghijkl\n\nmnop");
   const people = [undoerOf(document, 1), undoerOf(document, 2)];
   const random = seeded(seed);
-  const merged = Array.from({ length: 40 }, () => people.filter(() => random() < 0.5).every(actOf(random))).every(Boolean);
+  const merged = Array.from({ length: 40 }, () => people.filter(() => random() < 0.5).every(doing(random))).every(Boolean);
   const synced = [...people, ...people].map((person) => person.sync()).every(Boolean);
   const shown = [...people.map(({ text }) => JSON.stringify(text.toDelta())), JSON.stringify(docFrom(proseModel.state(document)).getText(TEXT).toDelta())];
   return merged && synced && new Set(shown).size === 1 && new Set(readings(document)).size === 1;
 };
 
 test("[PROSE-12] what Yjs's UndoManager writes to undo a join or a delete merges, and everyone has the same document", () => {
-  expect(Array.from({ length: 700 }, (_, seed) => seed).filter((seed) => !undoPlay(seed))).toStrictEqual([]);
+  expect(Array.from({ length: 700 }, (_, seed) => seed).filter((seed) => !undoPlay(seed, actOf))).toStrictEqual([]);
+});
+
+/** One thing a person does to the marker of one of two blocks, at random, or a sync. Whether what they sent, if they synced, merged. */
+const markOf = (random: () => number) => (person: Undoer): boolean => {
+  const marker = runsIn(person.text)[below(random, 2)]?.marker;
+  const acts: (() => unknown)[] = [
+    () => marker?.set("depth", below(random, 5)),
+    () => marker?.set("kind", ["heading", "bullet", "check", "quote"][below(random, 4)]),
+    () => marker?.set("checked", random() < 0.5),
+    () => { marker?.delete(["depth", "checked", "language", "id"][below(random, 4)] ?? ""); },
+    () => person.undo.undo(),
+    () => person.undo.undo(),
+    () => person.undo.redo(),
+  ];
+  const act = below(random, acts.length + 2);
+  return act >= acts.length ? person.sync() : (acts[act]?.(), true);
+};
+
+test("[PROSE-12] what people set, unset and undo of the same markers at once merges, and everyone has the same document", () => {
+  expect(Array.from({ length: 700 }, (_, seed) => seed).filter((seed) => !undoPlay(seed, markOf))).toStrictEqual([]);
 });
 
 test("[PROSE-19] two people who remove one word at once and both undo see it once", () => {
