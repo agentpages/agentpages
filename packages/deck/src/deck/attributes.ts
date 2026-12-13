@@ -1,9 +1,5 @@
-import { type Entries, inRoot } from "../entries/entries.js";
-import { NAME, type Rules } from "../properties/attributes.js";
-import { attributeFault } from "../properties/check.js";
-import { fitting } from "../properties/fitting.js";
-import { oneOf } from "../properties/rule.js";
-import { ID, type DocumentLayout } from "../things/things.js";
+import { attributeFault, type DocumentLayout, type Entries, fitting, ID, inRoot, oneOf, type Rules } from "@agentpages/things";
+import { NAME } from "../properties/attributes.js";
 
 /** What a deck is, beside its slides and its theme. */
 export interface DeckAttributes {

@@ -1,5 +1,5 @@
 import { DESCRIPTION_PATTERN, ID_PATTERN, NAME_PATTERN, UUID_PATTERN } from "@agentpages/protocol";
-import { FLAG, listOf, matching, oneOf, type Rule, wholeFrom, written } from "./rule.js";
+import { FLAG, listOf, matching, oneOf, type Rule, type Rules, wholeFrom, written } from "@agentpages/things";
 import { COLOURS } from "./values.js";
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -73,9 +73,6 @@ export interface ElementAttributes {
   lang?: string;
   dir?: "ltr" | "rtl" | "auto";
 }
-
-/** The rules of some attributes. */
-export type Rules<A> = { readonly [N in keyof A]-?: Rule<NonNullable<A[N]>> };
 
 export const ELEMENT_ATTRIBUTES: Rules<ElementAttributes> = {
   tag: oneOf("h1", "h2", "h3", "p", "ul", "ol", "pre", "table"),

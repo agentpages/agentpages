@@ -1,4 +1,4 @@
-import { oneOf, type Rule, written } from "./rule.js";
+import { oneOf, type Rule, written } from "@agentpages/things";
 
 const COUNT = String.raw`(?:0|[1-9]\d{0,5})(?:\.\d{1,3})?`;
 const PX = `${COUNT}px`;
