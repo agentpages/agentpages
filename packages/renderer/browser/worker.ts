@@ -51,7 +51,7 @@ const launch = async (deployment: string): Promise<Browser> => {
     handleSIGTERM: false,
     handleSIGHUP: false,
     proxy: { server: `http://127.0.0.1:${typeof address === "object" ? address?.port : 0}`, bypass: "<-loopback>" },
-    args: ["--force-webrtc-ip-handling-policy=disable_non_proxied_udp"],
+    args: ["--force-webrtc-ip-handling-policy=disable_non_proxied_udp", "--disable-blink-features=CaretBlinking"],
   });
 };
 
