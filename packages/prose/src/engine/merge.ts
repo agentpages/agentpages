@@ -22,6 +22,6 @@ export const mergeOf: LiveModel["merge"] = (document, update) =>
     const change = recorded(yjs);
     const outcome = arrived(yjs, update);
     if (!outcome.ok) return ["spoiled", outcome];
-    const made = change(repaired(yjs, { document, broken: outcome.value }));
+    const made = change(...repaired(yjs, { document, broken: outcome.value }));
     return [made, { ok: true, value: made }];
   });

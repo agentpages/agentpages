@@ -99,8 +99,9 @@ export const deleted = (text: Y.Text, [at, tokens]: [number, readonly Token[]]):
 /** A place that stays, as it is and as it is to be: both a letter, or both a marker. */
 type Pair = [was: Token, now: Token];
 
-const pairsOf = (was: readonly Token[], now: readonly Token[]): Pair[] =>
-  was.flatMap((token, at) => now.slice(at, at + 1).map((other): Pair => [token, other]));
+/** Places that stay, with what each is now: the tokens from a place on. */
+const pairsOf = (now: readonly Token[], [was, from]: [readonly Token[], number]): Pair[] =>
+  now.flatMap((token, at) => was.slice(from + at, from + at + 1).map((before): Pair => [before, token]));
 
 /** The marker of a place that stays, when its attributes are to be others: as it is, and as it is to be. */
 const changedIn = ([was, now]: Pair): [Node, Node][] =>
@@ -126,13 +127,13 @@ export const hunksWritten = (text: Y.Text, { at, was, now, hunks }: { at: number
   let [wasAt, nowAt, place] = [0, 0, at];
   const writes: TextWrite[][] = [];
   for (const hunk of hunks) {
-    const stays = pairsOf(was.slice(wasAt, hunk.was), now.slice(nowAt, hunk.now));
+    const stays = pairsOf(now.slice(nowAt, hunk.now), [was, wasAt]);
     const come = now.slice(hunk.now, hunk.now + hunk.come);
     const next = place + sizeIn(now.slice(nowAt, hunk.now));
     writes.push(restyled(text, [place, stays]), deleted(text, [next, was.slice(hunk.was, hunk.was + hunk.gone)]), inserted(text, [next, come]));
     [wasAt, nowAt, place] = [hunk.was + hunk.gone, hunk.now + hunk.come, next + sizeIn(come)];
   }
-  writes.push(restyled(text, [place, pairsOf(was.slice(wasAt), now.slice(nowAt))]));
+  writes.push(restyled(text, [place, pairsOf(now.slice(nowAt), [was, wasAt])]));
   return writes.flat();
 };
 

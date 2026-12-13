@@ -7,7 +7,8 @@ import { documentIn, folded } from "./fold.js";
 interface Folded {
   session: string;
   count: number;
-  last: Uint8Array;
+  /** None of a document that nobody wrote in yet. */
+  last: Uint8Array | undefined;
   yjs: Y.Doc;
 }
 
@@ -16,15 +17,12 @@ const MOST = 8;
 
 const folds = new Map<string, Folded>();
 
-/** Whether two updates are the same. None is the start of another. */
-const isSame = (one: Uint8Array, other: Uint8Array | undefined): boolean => other !== undefined && one.every((byte, at) => byte === other[at]);
-
 /**
  * Whether the fold of a session holds the parts of a document, or the start of them. The parts of a revision never
  * change, and no update of a session is ever saved twice, since the second would bring nothing new: so the same last
- * part at the same place is the same revision, in any process.
+ * part at the same place is the same revision, in any process. No update is the start of another.
  */
-const isStartOf = ({ parts }: LiveDocument, { count, last }: Folded): boolean => isSame(last, parts[count - 1]);
+const isStartOf = ({ parts }: LiveDocument, { count, last }: Folded): boolean => last !== undefined && last.every((byte, at) => byte === parts[count - 1]?.[at]);
 
 const caughtUp = ({ parts }: LiveDocument, fold: Folded): Folded =>
   parts.slice(fold.count).reduce(({ session, count, yjs }, last) => {
@@ -37,7 +35,7 @@ const foldOf = (document: LiveDocument): Folded => {
   folds.delete(document.session);
   if (cached !== undefined && isStartOf(document, cached)) return caughtUp(document, cached);
   const { session, parts } = document;
-  return { session, count: parts.length, last: parts.at(-1) ?? new Uint8Array(), yjs: folded(parts) };
+  return { session, count: parts.length, last: parts.at(-1), yjs: folded(parts) };
 };
 
 const keep = (fold: Folded): void => {

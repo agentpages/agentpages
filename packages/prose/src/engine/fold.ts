@@ -27,14 +27,14 @@ export const folded = (parts: readonly Uint8Array[]): Y.Doc => {
  */
 export const documentIn = (yjs: Y.Doc): Node => schema.node("doc", null, blocksIn(textOf(yjs)));
 
-/** What is done to a live document from now on, until it is asked for. */
-export const recorded = (yjs: Y.Doc): ((notices: string[]) => LiveChange | null) => {
+/** What is done to a live document from now on, until it is asked for with the notices of it. */
+export const recorded = (yjs: Y.Doc): ((...notices: string[]) => LiveChange | null) => {
   const updates: Uint8Array[] = [];
   const record = (update: Uint8Array): void => {
     updates.push(update);
   };
   yjs.on("update", record);
-  return (notices) => {
+  return (...notices) => {
     yjs.off("update", record);
     return updates.length === 0 ? null : { update: Y.mergeUpdates(updates), notices };
   };
