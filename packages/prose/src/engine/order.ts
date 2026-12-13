@@ -76,7 +76,7 @@ const arrives = ([doc, places]: [Y.Doc, Places], { item, next: first, side, goal
 
 const isBefore = (one: Place, other: Place): boolean => Math.min(one.at, other.at) === one.at;
 
-/** Whether an item, which Yjs puts after the one it names on its left, comes to the one it names on a side, or to the end when it names none, past nothing that its maker had. */
+/** Whether an item comes to the one it names on a side, or to the end when it names none, past nothing that its maker had. */
 const reaches =
   ([doc, places]: [Y.Doc, Places], [item, own]: [Y.Item, Place]) =>
   (side: Side): boolean => {
@@ -87,7 +87,7 @@ const reaches =
     }
     const named = Y.getItem(doc.store, id);
     const place = named.id.client === item.id.client ? places.get(named) : undefined;
-    if (own.row === place?.row) return side === "left" || isBefore(own, place);
+    if (own.row === place?.row) return side === "left" ? isBefore(place, own) : isBefore(own, place);
     return arrives([doc, places], { item, next: own.row[side], side, goal: { named, place } });
   };
 
