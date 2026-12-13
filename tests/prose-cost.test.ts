@@ -3,7 +3,7 @@ import { Fragment } from "prosemirror-model";
 import { expect, test, vi } from "vitest";
 import * as Y from "yjs";
 import { idBytes, structUpdate, varString } from "./support/forged.ts";
-import { doneBy, editedIn, idAt, kept, type Kept, keyOf, markerOf, mergedInto, readText, writtenAs, writtenFirst } from "./support/prose-live.ts";
+import { doneBy, editedIn, idAt, kept, type Kept, keyOf, markerOf, mergedInto, readText, startedByTwo, writtenAs, writtenFirst } from "./support/prose-live.ts";
 import { stepsOf } from "./support/steps.ts";
 
 const documentOf = (blocks: number): Kept => writtenAs(Array.from({ length: blocks }, (_, at) => `Paragraph ${String(at)} with **some** words.`).join("\n\n"));
@@ -184,12 +184,7 @@ const farNeighbours = (count: number, put: (clock: number, right: Y.ID) => Uint8
 
 /** The steps of merging an update into a document with the letters of clients 1 and 2. */
 const stepsTo = (update: Uint8Array): number => {
-  const document = kept();
-  const block = writtenFirst(2, (text) => {
-    text.insert(0, "z");
-    text.insertEmbed(1, markerOf({ type: "textblock", id: "a" }));
-  });
-  mergedInto(document, Y.mergeUpdates([writtenFirst(1, (text) => { text.insert(0, "l"); }), block]));
+  const document = startedByTwo();
   return stepsOf(() => { mergedInto(document, update); });
 };
 

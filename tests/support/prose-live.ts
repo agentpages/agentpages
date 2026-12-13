@@ -141,3 +141,14 @@ export const writtenFirst = (client: number, write: (text: Y.Text) => void): Uin
   write(yjs.getText(TEXT));
   return Y.encodeStateAsUpdate(yjs);
 };
+
+/** A document of one block: the letter `l` of client 1, then `z` of client 2. */
+export const startedByTwo = (): Kept => {
+  const document = kept();
+  const block = writtenFirst(2, (text) => {
+    text.insert(0, "z");
+    text.insertEmbed(1, markerOf({ type: "textblock", id: "a" }));
+  });
+  mergedInto(document, Y.mergeUpdates([writtenFirst(1, (text) => { text.insert(0, "l"); }), block]));
+  return document;
+};

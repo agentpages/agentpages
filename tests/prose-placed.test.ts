@@ -1,8 +1,8 @@
 import { proseModel } from "@agentpages/prose";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
+import { type Kept, mergedInto, readText, refusalOf, startedByTwo } from "./support/prose-live.ts";
 import { idBytes, structUpdate, varString } from "./support/forged.ts";
-import { kept, type Kept, markerOf, mergedInto, readText, refusalOf, writtenFirst } from "./support/prose-live.ts";
 
 /** Letters of a client that say what they were made right of, or that nothing was there, and what left of. */
 const letters = ({ client, clock }: Y.ID, [origin, right]: [Y.ID[], Y.ID]): Uint8Array =>
@@ -12,12 +12,7 @@ const [LAST, FIRST, MIDDLE, END] = [Y.createID(1, 0), Y.createID(1, 1), Y.create
 
 /** The letters `ab` and `l` of client 1, the later of them first, `ab` of client 3 and `z` of client 2. */
 const company = (): Kept => {
-  const document = kept();
-  const block = writtenFirst(2, (text) => {
-    text.insert(0, "z");
-    text.insertEmbed(1, markerOf({ type: "textblock", id: "a" }));
-  });
-  mergedInto(document, Y.mergeUpdates([writtenFirst(1, (text) => { text.insert(0, "l"); }), block]));
+  const document = startedByTwo();
   mergedInto(document, letters(FIRST, [[], LAST]));
   mergedInto(document, letters(MIDDLE, [[LAST], END]));
   return document;
