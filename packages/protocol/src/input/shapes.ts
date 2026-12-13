@@ -11,7 +11,7 @@ export const isObjectLike = (schema: Any): schema is ObjectLike => "entries" in 
 
 export const isVariantLike = (schema: Any): schema is VariantLike => schema.type === "variant";
 
-export const isUnionLike = (schema: Any): schema is Any & { options: readonly ObjectLike[] } => schema.type === "union";
+export const isUnionLike = (schema: Any): schema is Any & { options: readonly Any[] } => schema.type === "union";
 
 export const isArrayLike = (schema: Any): schema is Any & { item: Any } => schema.type === "array";
 

@@ -133,6 +133,10 @@ test.each([
   [{ op: "delete", target: { find: "a", blocks: ["b"] } }, "ops[0].target.blocks: there is no such field. The fields are find, nth?, within?."],
   [{ op: "replace", target: { root: true }, content: "a" }, 'ops[0].content: must be { "markdown": "…" } or { "text": "…" }, not the text "a".'],
   [{ op: "insert", at: { root: true }, side: "in", content: { text: "a" } }, 'ops[0].side: must be "before", "after", "start" or "end", not the text "in".'],
+  [
+    { op: "delete", target: { blocks: ["b"] }, ifHash: { b: "00000000" } },
+    "ops[0].ifHash: must be the hash of the block as you read it, or a list of one for each block, not an object with b.",
+  ],
 ])("[DOC-83] [PROSE-10] is refused %j by name, with what there is", async (edit, message) => {
   const server = await withDocument();
   await expect(called(server, docEdit(2, edit))).resolves.toStrictEqual({ error: "InvalidParams", message, opIndex: 0, requestId: expect.any(String) as unknown, retryable: false });
