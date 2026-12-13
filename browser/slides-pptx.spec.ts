@@ -1,20 +1,11 @@
 import { writeFile } from "node:fs/promises";
-import { fileURLToPath } from "node:url";
-import type * as slidesApi from "@agentpages/slides";
 import { expect, type FrameLocator, type Page } from "@playwright/test";
 import JSZip from "jszip";
-import { build } from "tsdown";
 import { inTurn } from "../tests/support/store.ts";
-import { accepted } from "../tests/support/deck-html.ts";
 import { deckOf } from "../tests/support/trial-decks.ts";
 import { openDeck, publishDeck } from "./support/deck.ts";
+import { pptxFrom } from "./support/pptx.ts";
 import { test } from "./support/test.ts";
-
-declare global {
-  interface Window {
-    slides: typeof slidesApi;
-  }
-}
 
 test.use({ viewport: { width: 1920, height: 1400 } });
 
@@ -27,30 +18,6 @@ const measured = (view: FrameLocator) => view.locator(".box section").evaluate(a
     return { id: String(node.dataset.element), box: [left - origin.left, top - origin.top, width, height].map((x) => x / scale) };
   });
 });
-
-const exported = async (page: Page, html: string): Promise<Uint8Array> => {
-  const { bundles } = await build({
-    config: false, entry: fileURLToPath(import.meta.resolve("@agentpages/slides")), outputOptions: { name: "slides" }, deps: { alwaysBundle: /./u }, format: "iife", platform: "browser", write: false, clean: false, dts: false,
-  });
-  const script = bundles.flatMap(({ chunks }) => chunks).find((chunk) => chunk.type === "chunk");
-  if (script?.type !== "chunk") throw new Error("Missing browser entry");
-  await page.goto("about:blank");
-  await page.addScriptTag({ content: script.code });
-  const { slides, contents, added } = accepted(html);
-  const bytes = await page.evaluate(async ({ sources, entries, theme }) => {
-    const result = await window.slides.pptxOf({
-      canvas: { width: 1920, height: 1080 }, theme,
-      slides: sources.map((_, at) => ({ id: String(at) })),
-      slide: (id) => {
-        const source = sources[Number(id)];
-        if (source === undefined) throw new Error(id);
-        return { slide: source.slide, notes: source.notes, contents: new Map(entries) };
-      },
-    });
-    return Array.from(result.bytes);
-  }, { sources: slides, entries: Array.from(contents), theme: added });
-  return new Uint8Array(bytes);
-};
 
 const boxes = (page: Page, source: string) => page.evaluate((xml) => {
   const slide = new DOMParser().parseFromString(xml, "application/xml");
@@ -74,7 +41,7 @@ test("[SLIDE-44] the PowerPoint boxes of the board report agree with the viewer 
     await page.keyboard.press("ArrowRight");
     return { number, elements };
   });
-  const bytes = await exported(page, html);
+  const bytes = await pptxFrom(page, html);
   await writeFile(test.info().outputPath("board-report.pptx"), bytes);
   const deck = await JSZip.loadAsync(bytes);
   expect(deck.file(/^ppt\/slides\/slide\d+\.xml$/u)).toHaveLength(4);
