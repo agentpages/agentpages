@@ -147,7 +147,7 @@ test("[HOST-18] a host whose view is not initialized yet asks without waiting wh
   expect(inputs(served)).toStrictEqual([FIRST, after(), FIRST]);
 });
 
-const NOT_LIVE: Capability = { ...CAPABILITY, state: { maxDocumentBytes: 1024, maxOpsPerCommit: 10, maxTreeDepth: 4, liveChanges: false } };
+const NOT_LIVE: Capability = { ...CAPABILITY, state: { maxDocumentBytes: 1024, maxOpsPerCommit: 10, maxUpdateBytes: 256, maxLiveBytes: 4096, liveChanges: false, models: [] } };
 
 test.each([
   ["liveChanges is false", NOT_LIVE],

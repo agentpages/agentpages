@@ -71,6 +71,9 @@ export const existingPage =
   ({ pageId }) =>
     pageAt(pageId, { need, absent: missing });
 
+/** A page that must exist, for a caller who may read it. */
+export const readablePage = <P extends PageId>(): FindTarget<P, Page> => existingPage<P>(NEED.read);
+
 /** The page a view shows: the one the link its host holds names, for a viewer who presents that link. */
 export const shownPage =
   (url: string) =>

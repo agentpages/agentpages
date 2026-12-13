@@ -2,6 +2,7 @@ import type { SchemaCompiler } from "./compiler.js";
 import type { Ids } from "./ids.js";
 import type { RateLimiter } from "./limiter.js";
 import type { Logger } from "./logger.js";
+import type { LiveModel } from "@agentpages/protocol";
 import type { Renderer } from "./renderer.js";
 import type { Timers } from "@agentpages/protocol";
 import type { Clock, Storage, Wake } from "@agentpages/storage";
@@ -17,6 +18,8 @@ export interface Ports {
   logger: Logger;
   limiter: RateLimiter;
   compiler: SchemaCompiler;
+  /** The models of live collections, by the names a type declares them under. */
+  models: ReadonlyMap<string, LiveModel>;
   /** What renders pages. A Store without one does not advertise `render`. */
   renderer?: Renderer;
 }

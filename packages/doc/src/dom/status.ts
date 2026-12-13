@@ -5,23 +5,20 @@ import type { DocStatus } from "../session/types.js";
 /** How long a person waits for something before they are told of it. */
 const PATIENCE_MS = 2000;
 
-interface Telling {
-  status: DocStatus;
+interface Telling extends DocStatus {
   /** Whether the document was read. */
   loaded: boolean;
-  /** Whether the person is in the document. */
-  focused: boolean;
+  /** Whether it holds something this editor does not know. */
+  foreign: boolean;
 }
 
 /** What a person is told about a document. Nothing when all is well. */
-const wordsOf = ({ status: { readOnly, saved, current, refused, notice }, loaded, focused }: Telling, isLong: boolean): string => {
+const wordsOf = ({ readOnly, loaded, current, foreign, saved }: Telling, isLong: boolean): string => {
   const told: [boolean, string][] = [
     [readOnly && !saved, "Read only. Your last changes are not saved."],
     [!loaded, isLong ? "Loading…" : ""],
+    [foreign, "This page is newer than its editor. Reload to write."],
     [!current, readOnly ? "Offline" : "Offline, will save when reconnected"],
-    [refused.length > 0, "The marked text cannot be saved. It may be too long."],
-    [notice === "removed-by-other" && focused, "Someone else deleted the text you were in."],
-    [notice === "kept-yours", "Someone else changed this text too. Yours was kept."],
     [!saved && isLong, "Saving…"],
   ];
   return told.find(([applies]) => applies)?.[1] ?? "";

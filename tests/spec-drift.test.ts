@@ -32,6 +32,7 @@ import {
   pageResourceUri,
   PDF_FORMAT,
   PING,
+  PROSE,
   PROTOCOL_VERSION,
   RENDER_DEFAULTS,
   RETRY_BASE_MS,
@@ -40,7 +41,6 @@ import {
   TOOL_SCHEMAS,
   TOOL_VISIBILITY,
   TOOLS,
-  TREE_INDEX_PATTERN,
   UI_INITIALIZE,
   UI_INITIALIZED,
   UI_TEARDOWN,
@@ -66,9 +66,15 @@ const methodsOfSpec: [string, unknown][] = methodRows.map((row) => [
 /** Section 5.5: `pages_render` needs `render`. */
 const RENDERING: Record<string, Feature[]> = { pages_render: ["render"] };
 
+/** Section 5.7: the tools of documents need the model `prose` of live documents. */
+const NEEDING_PROSE = { requires: ["state"], model: PROSE };
+
+const neededBy = ({ name, section }: Exchange): object =>
+  section.includes("Documents") ? NEEDING_PROSE : { requires: RENDERING[name] ?? featureOf(name.split("_")[0]) };
+
 const toolsOfSpec: [string, unknown][] = allTools.map((row) => [
   row.name,
-  { requires: RENDERING[row.name] ?? featureOf(row.name.split("_")[0]), mutates: row.params.includes("opId") },
+  { ...neededBy(row), mutates: row.params.includes("opId") },
 ]);
 
 test("[PKG-1] the spec is the version the package implements", () => {
@@ -159,7 +165,6 @@ test("[PKG-1] the numbers are the ones the spec states", () => {
 
 test("[PKG-1] the patterns are the ones the spec writes out", () => {
   expect(spec).toContain(`match \`${ID_PATTERN.source}\`. \`[COMMON-1]\``);
-  expect(spec).toContain(`\`index\` matches \`${TREE_INDEX_PATTERN.source}\``);
 });
 
 test("[PKG-1] the patterns hold the numbers and the layouts the spec states", () => {

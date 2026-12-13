@@ -11,6 +11,7 @@ import { Diagnostic } from '@agentpages/protocol';
 import { HostRequest } from '@agentpages/protocol';
 import { Issue } from '@agentpages/protocol';
 import { JsonSchema } from '@agentpages/protocol';
+import { LiveModel } from '@agentpages/protocol';
 import { LogRecord } from '@agentpages/protocol';
 import { PageInfo } from '@agentpages/protocol';
 import { Problem } from '@agentpages/protocol';
@@ -63,6 +64,14 @@ export interface HostCall extends HostRequest {
 export interface Ids {
     id(): string;
     secret(): string;
+}
+
+// @public
+export interface LiveCall {
+    // (undocumented)
+    input: unknown;
+    // (undocumented)
+    principal: Agent;
 }
 
 // @public (undocumented)
@@ -126,6 +135,7 @@ export interface Ports {
     limiter: RateLimiter;
     // (undocumented)
     logger: Logger;
+    models: ReadonlyMap<string, LiveModel>;
     renderer?: Renderer;
     // (undocumented)
     storage: Storage_2;
@@ -198,7 +208,9 @@ export interface SchemaCompiler {
 export interface Store {
     call(request: ToolCall): Promise<Answer>;
     readonly capability: Capability;
+    edit(request: LiveCall): Promise<Answer>;
     host(request: HostCall): Promise<Answer>;
+    read(request: LiveCall): Promise<Answer>;
     release(): void;
     sweep(limit: number): Promise<number>;
     readonly tools: readonly ToolName[];

@@ -1,6 +1,6 @@
 import type { Attrs } from "prosemirror-model";
-import type { EditorProps, EditorView, NodeViewConstructor } from "prosemirror-view";
-import { NEW_TAB } from "../model/schema.js";
+import type { EditorView, NodeViewConstructor } from "prosemirror-view";
+import { NEW_TAB } from "./schema/schema.js";
 
 /** Shows a link with its address and how to open it. */
 const linkView =
@@ -26,7 +26,7 @@ const clickedLink = ({ editable }: EditorView, { target, metaKey, ctrlKey }: Mou
   target instanceof Element && (!editable || metaKey || ctrlKey) ? target.closest("a") : null;
 
 /** Opens the links that are clicked. The press that begins such a click selects nothing. */
-export const openingLinks = (openLink: (url: string) => void): NonNullable<EditorProps["handleDOMEvents"]> => ({
+export const openingLinks = (openLink: (url: string) => void): { mousedown: (view: EditorView, event: MouseEvent) => boolean; click: (view: EditorView, event: MouseEvent) => void } => ({
   mousedown: (view, event) => clickedLink(view, event) !== null,
   click: (view, event) => {
     const link = clickedLink(view, event);

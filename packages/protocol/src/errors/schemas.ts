@@ -12,6 +12,8 @@ const detailEntries = {
   message: v.string(),
   retryAfterMs: v.exactOptional(CountSchema),
   opIndex: v.exactOptional(CountSchema),
+  code: v.exactOptional(IdSchema),
+  current: v.exactOptional(v.string()),
 };
 
 export const ErrorDataSchema: Raw<ErrorData> = v.object({ ...detailEntries, retryable: v.boolean() });

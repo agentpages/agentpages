@@ -33,6 +33,7 @@ export const METHODS: { readonly [M in MethodName]: MethodInfo<M> } = {
   "agentpages/state/list": { feature: "state", to: "host", mutates: false },
   "agentpages/state/commit": { feature: "state", to: "host", mutates: true },
   "agentpages/state/commits": { feature: "state", to: "host", mutates: false },
+  "agentpages/state/history": { feature: "state", to: "host", mutates: false },
   "agentpages/identity/get": { feature: "identity", to: "host", mutates: false },
   "agentpages/files/put": { feature: "files", to: "host", mutates: true },
   "agentpages/files/get": { feature: "files", to: "host", mutates: false },

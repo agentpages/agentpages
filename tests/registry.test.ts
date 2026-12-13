@@ -23,6 +23,7 @@ const STORE_METHODS = [
   "agentpages/state/list",
   "agentpages/state/commit",
   "agentpages/state/commits",
+  "agentpages/state/history",
   "agentpages/files/put",
   "agentpages/files/get",
   "agentpages/files/list",
@@ -111,7 +112,7 @@ const withUnknownFields = (value: unknown, { shape, extra }: Unknowns): unknown 
     name,
     withUnknownFields(child, { shape: shapeUnder(chosen, name), extra }),
   ]);
-  return { ...Object.fromEntries(known), ...(chosen.kind === "object" && chosen.open !== true ? extra : {}) };
+  return { ...Object.fromEntries(known), ...(chosen.kind === "object" && chosen.closed !== true ? extra : {}) };
 };
 
 test.each(SUBJECTS)("[VER-1] fields the spec does not know never change whether $name is valid", ({ shape, schema }) => {

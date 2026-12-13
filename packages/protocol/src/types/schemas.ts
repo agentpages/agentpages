@@ -5,6 +5,7 @@ import {
   CountSchema,
   DescriptionSchema,
   IdSchema,
+  isJsonObject,
   JsonObjectSchema,
   mapOf,
   NameSchema,
@@ -20,6 +21,12 @@ import { PDF_FORMAT } from "./constants.js";
 import type { TypesTools } from "./tools.js";
 import type { TypeContent, TypeInfo } from "./types.js";
 
+type Collection = TypeInfo["collections"][string];
+
+const LiveSchema: Raw<Collection> = v.object({ live: v.string() });
+
+const DataSchema: Raw<Collection> = v.object({ schema: JsonObjectSchema });
+
 const describedEntries = {
   typeId: IdSchema,
   title: NameSchema,
@@ -27,7 +34,7 @@ const describedEntries = {
   instructions: BodySchema,
   collections: mapOf({
     key: IdSchema,
-    value: v.object({ schema: JsonObjectSchema, tree: v.exactOptional(v.literal(true)) }),
+    value: v.lazy((input) => (isJsonObject(input) && "live" in input ? LiveSchema : DataSchema)),
   }),
   exports: mapOf({
     key: v.pipe(v.string(), v.regex(ID_PATTERN), v.notValue(PDF_FORMAT)),
