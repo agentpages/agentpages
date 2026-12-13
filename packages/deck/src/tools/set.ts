@@ -8,7 +8,7 @@ import { inField, refusedFor } from "./refused.js";
 import { elementsIn } from "./snapshot.js";
 import { type Bench, isThings, mustBeSlide, namedIn, namedWhere, styleNamed } from "./targets.js";
 import { setTheme } from "./set-theme.js";
-import { notesFrom } from "./fills.js";
+import { setNotes } from "./notes.js";
 
 type Setting = Extract<DeckOp, { op: "set" }>;
 
@@ -57,19 +57,13 @@ const setEach = (bench: Bench, { targets, setOf }: { targets: readonly Target[];
   }
 };
 
-/** Gives slides notes in place of those they have. */
-const setNotes = ({ draft }: Bench, { slides, notes }: { slides: readonly Target[]; notes: unknown }): void => {
-  if (notes !== null && typeof notes !== "string") throw refusedFor("attribute_value", `notes is ${JSON.stringify(notes)}, and takes HTML, such as <p>…</p>, or null.`);
-  for (const { slide } of slides) draft.change(slide, { words: { ...draft.slide(slide).words, notes: notes === null ? [] : notesFrom(draft, notes) } });
-};
-
 /** Sets the attributes of slides and elements. Whether a slide is skipped is in the outline. */
 const setAttributes = (bench: Bench, { targets, attrs }: { targets: readonly Target[]; attrs: Properties }): void => {
   mustBeNoStyles(attrs);
   const { class: names, skipped, notes, ...own } = attrs;
   const slides = targets.filter(({ element }) => element === undefined);
   if (skipped !== undefined && slides.length > 0) bench.draft.share(slides.map(({ slide }) => ({ op: "set", root: OUTLINE, id: slide, set: { skipped } })));
-  if (notes !== undefined) setNotes(bench, { slides, notes });
+  if (notes !== undefined) setNotes(bench.draft, { slides: slides.map(({ slide }) => slide), notes });
   const onElement = { ...(skipped !== undefined && { skipped }), ...(notes !== undefined && { notes }) };
   setEach(bench, {
     targets,

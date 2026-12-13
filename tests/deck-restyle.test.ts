@@ -51,6 +51,15 @@ test("[DECK-50] names the elements whose style an edit takes out of the theme", 
   expect(notices).toStrictEqual(["The style caption is gone, and these had it: b, d."]);
 });
 
+test("[DECK-50] names the layouts whose style an edit takes out of the theme", async () => {
+  const deck = await newDeck(PILOT);
+  const layouts = { end: '<section><p id="by" class="title caption">By</p></section>', start: '<section><p id="name" class="title">Name</p></section>' };
+  await deck.edit({ op: "set", target: { theme: true }, attrs: { layouts } });
+  const { notices } = await deck.edit({ op: "set", target: { theme: true }, attrs: { styles: { caption: null } } });
+
+  expect(notices).toStrictEqual(["The style caption is gone, and these had it: b, d, the layout end."]);
+});
+
 test("[DECK-49] counts the colours of a chart and of words as names, and not what the words say", async () => {
   const deck = await newDeck(PILOT);
   await deck.edit({ op: "insert", at: { slide: "s3" }, side: "end", content: { html: '<pre id="code">var(--none)</pre><p id="w">a <span style="color:var(--ink)">b</span></p><chart id="ch">{"mark":"bar","x":"m","y":["v"],"colors":["var(--accent)"]}\n\nm,v\nJan,1</chart>' } });

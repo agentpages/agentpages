@@ -4,7 +4,7 @@ import { STARTER_STYLES } from "../theme/starters.js";
 import { addingOps } from "./adding.js";
 import type { Draft } from "./draft.js";
 import { mustBeFree, readInto } from "./html.js";
-import { layoutsOf, layoutsText, namesIn } from "./layouts.js";
+import { classesIn, layoutsOf, layoutsText, namesIn } from "./layouts.js";
 import { inField, refusedFor } from "./refused.js";
 import { type NewSlide, newSlides } from "./slides.js";
 import type { SlideWords } from "../html/content.js";
@@ -25,7 +25,7 @@ const mustHaveNames = (layout: string, { layout: name, words = {} }: DeckFill): 
 /** Adds the styles that a starter names and the theme does not have. */
 const addStyles = (draft: Draft, layout: string): void => {
   const there = new Set(draft.now.deck.theme.styles.map(({ name }) => name));
-  const named = new Set([...layout.matchAll(/ class="([^"]+)"/gu)].flatMap(([, names = ""]) => names.split(" ")));
+  const named = classesIn(layout);
   const styles = [...STARTER_STYLES].filter(([name]) => named.has(name) && !there.has(name)).map(([name, style]) => ({ id: draft.newId(), name, style }));
   draft.share(addingOps({ colors: {}, fonts: {}, kinds: {}, styles }));
 };

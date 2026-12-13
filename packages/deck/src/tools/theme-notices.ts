@@ -1,6 +1,7 @@
 import type { Style } from "../properties/styles.js";
-import type { Theme } from "../theme/theme.js";
+import type { Theme, ThemeStyle } from "../theme/theme.js";
 import type { DeckChange } from "./changes.js";
+import { classesIn } from "./layouts.js";
 import { type Looked, lookedIn, someOf } from "./shared.js";
 
 type Looks = ReadonlyMap<string, Style>;
@@ -30,12 +31,18 @@ const keptIn = ({ was, now }: DeckChange): string[] => {
   return kept.length === 0 ? [] : [`These keep what they have of their own over the theme: ${someOf(kept.map(({ one, names }) => `${one.name} ${names.join(" ")}`))}. Set it to null on them to let the theme through.`];
 };
 
+/** Who names a style: the slides and the elements that have it, and the layouts whose HTML does. */
+const namersOf = (now: DeckChange["now"], { id, name }: ThemeStyle): string[] => [
+  ...lookedIn(now).filter(({ classes }) => classes.includes(id)).map((one) => one.name),
+  ...Object.entries(now.deck.layouts).filter(([, html]) => classesIn(html).has(name)).map(([layout]) => `the layout ${layout}`),
+];
+
 const goneIn = ({ was, now }: DeckChange): string[] => {
   const there = new Set(now.deck.theme.styles.map(({ id }) => id));
   const gone = was.deck.theme.styles.filter(({ id }) => !there.has(id));
-  return gone.flatMap(({ id, name }) => {
-    const users = lookedIn(now).filter(({ classes }) => classes.includes(id));
-    return users.length === 0 ? [] : [`The style ${name} is gone, and these had it: ${someOf(users.map((one) => one.name))}.`];
+  return gone.flatMap((style) => {
+    const users = namersOf(now, style);
+    return users.length === 0 ? [] : [`The style ${style.name} is gone, and these had it: ${someOf(users)}.`];
   });
 };
 

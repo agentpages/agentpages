@@ -128,6 +128,15 @@ test("[DECK-49] a layout counts as one that names a colour", async () => {
   await expect(deck.refused({ op: "set", target: THEME, attrs: { colors: { accent: null }, styles: { caption: { color: "#000000" } } } })).resolves.toMatchObject({ code: "token_none", message: saying(/these name it: the layout a\./u) });
 });
 
+test("[DECK-38] says which notes a set writes over, and nothing when there were none or the same", async () => {
+  const deck = await newDeck(PILOT);
+  const setting = async (notes: string | null): Promise<string[]> => (await deck.edit({ op: "set", target: { slides: ["s1", "s2"] }, attrs: { notes } })).notices;
+
+  await expect(setting("<p>Pause <b>here</b>.</p>")).resolves.toStrictEqual(["The notes of s1 were these, which nothing keeps: <aside><p>Welcome all.</p></aside>"]);
+  await deck.edit({ op: "set", target: { slide: "s2" }, attrs: { notes: null } });
+  await expect(setting("Pause <b>here</b>.")).resolves.toStrictEqual([]);
+});
+
 test("[DECK-38] sets and clears the notes of a slide, and changes nothing else of it", async () => {
   const deck = await newDeck(PILOT);
   const before = await elementOf(deck, "a");

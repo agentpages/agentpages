@@ -14,6 +14,9 @@ export const layoutsOf = ({ layouts }: Pick<DeckReading, "layouts">): Layouts =>
 /** The names of the elements of a layout that are to be filled. */
 export const namesIn = (html: string): string[] => slotsIn(html).map(({ name }) => name);
 
+/** The names of the styles that some HTML names. */
+export const classesIn = (html: string): Set<string> => new Set([...html.matchAll(/ class="([^"]+)"/gu)].flatMap(([, names = ""]) => names.split(" ")));
+
 /** Each layout with the names of its elements, such as `quote(quote, by)`. */
 export const layoutsText = (layouts: Layouts): string => Object.entries(layouts).map(([name, html]) => `${name}(${namesIn(html).join(", ")})`).join(" ");
 
