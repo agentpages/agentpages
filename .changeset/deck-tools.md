@@ -12,3 +12,5 @@
 Agents edit and read decks with `deck_edit` and `deck_read`: slides and elements as HTML, many ops over many slides in one commit. A Store that has the models `deck` and `slide` takes a `DeckEditor` as the port `decks`, which `createDeckEditor` makes. `ToolInfo` names its `models` in place of one `model`.
 
 A merge that changes something which another had removed, or moved to another slide, says so in the `notices` of its change. `WORDS` is exported by `@agentpages/deck`, no longer by `@agentpages/slides`, and a `DeckEditor` names it as `words`.
+
+An edit that leaves something with a colour or a font that the theme does not have is refused as `token_none`. A restyle says which elements keep a look of their own, and which had a style that is gone.
