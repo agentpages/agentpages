@@ -26,7 +26,7 @@ test.each(TOOL_NAMES)("[STORE-1] the description of %s says what the tool does, 
 });
 
 test("[STORE-1] what a tool says of a field is in sentences", () => {
-  const said = TOOL_NAMES.flatMap((tool) => [...JSON.stringify(toolInputSchema(tool)).matchAll(/"description":"([^"]*)"/gu)].map(([, words]) => words));
+  const said = TOOL_NAMES.flatMap((tool) => [...JSON.stringify(toolInputSchema(tool)).matchAll(/"description":"((?:[^"\\]|\\.)*)"/gu)].map(([, words]) => words));
 
   expect(said.length).toBeGreaterThan(10);
   expect(said.filter((words) => !/^[A-Z].+\.$/u.test(String(words)))).toStrictEqual([]);
@@ -46,7 +46,7 @@ test.each(CHANGING)("[REL-2] [COMMON-2] the description of %s says how to choose
 
 test("[STORE-5] only the description of a tool that changes something speaks of an opId", () => {
   expect(READING.filter((tool) => TOOL_DESCRIPTIONS[tool].includes("opId"))).toStrictEqual([]);
-  expect(CHANGING).toHaveLength(10);
+  expect(CHANGING).toHaveLength(11);
 });
 
 test.each(PAGED)("[COMMON-4] the description of %s says how to page", (tool) => {

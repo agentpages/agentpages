@@ -2,10 +2,10 @@ import { type Heads, type HeadsParams, HOST_OPERATION_SCHEMAS, type Problem } fr
 import type { Visitor } from "../access/principal.js";
 import type { Hold } from "../holds/holds.js";
 import { type Context, type Deps, type Handler, ok, type Outcome, slowQuery } from "../pipeline/index.js";
-import { type Standing, standingAt } from "./standing.js";
+import { type PageStanding, standingAt } from "./standing.js";
 import { linked } from "./target.js";
 
-type Asked = Context<HeadsParams, Standing, Visitor>;
+type Asked = Context<HeadsParams, PageStanding, Visitor>;
 
 const tooLong = ({ waitMs = 0 }: HeadsParams, { limits: { maxWaitMs } }: Deps["capability"]): Problem | undefined =>
   waitMs > maxWaitMs ? { error: "LimitExceeded", message: `waitMs ${waitMs} is more than ${maxWaitMs}.` } : undefined;
@@ -26,7 +26,7 @@ const firstNew = async (hold: Hold, read: () => Promise<Outcome<Asked>>): Promis
 };
 
 /** Section 5.6 of the spec: the numbers a host compares to learn that a page, its state or its comments changed. */
-export const pagesHeads: Handler<HeadsParams, Heads, Visitor> = slowQuery<HeadsParams, Standing, Asked, Heads, Visitor>(HOST_OPERATION_SCHEMAS.pages_heads, {
+export const pagesHeads: Handler<HeadsParams, Heads, Visitor> = slowQuery<HeadsParams, PageStanding, Asked, Heads, Visitor>(HOST_OPERATION_SCHEMAS.pages_heads, {
   target: linked(standingAt),
   limits: tooLong,
   run: (asked) => Promise.resolve(ok(asked)),

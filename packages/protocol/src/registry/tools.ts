@@ -1,18 +1,10 @@
-import type { CommentsTools } from "../comments/tools.js";
-import { type DocTools, PROSE } from "../documents/tools.js";
+import { BOARD } from "../boards/values.js";
+import { PROSE } from "../documents/tools.js";
 import type { Feature } from "../extension/constants.js";
-import type { ToolsOf } from "../extension/names.js";
-import type { FilesMethods } from "../files/methods.js";
-import type { PagesTools } from "../pages/tools.js";
-import type { RenderTools } from "../render/tools.js";
-import type { StateMethods } from "../state/methods.js";
-import type { TypesTools } from "../types/tools.js";
 import type { Mutates } from "./methods.js";
+import type { ToolName, Tools } from "./tool-types.js";
 
-/** Every tool of a Store. */
-export interface Tools extends ToolsOf<StateMethods>, ToolsOf<FilesMethods>, PagesTools, CommentsTools, RenderTools, TypesTools, DocTools {}
-
-export type ToolName = keyof Tools;
+export type { ToolName, Tools };
 
 export const isToolName = (name: string): name is ToolName => Object.hasOwn(TOOLS, name);
 
@@ -49,4 +41,6 @@ export const TOOLS: { readonly [T in ToolName]: ToolInfo<T> } = {
   types_list: { requires: [], mutates: false },
   doc_edit: { requires: ["state"], model: PROSE, mutates: true },
   doc_read: { requires: ["state"], model: PROSE, mutates: false },
+  board_edit: { requires: ["state"], model: BOARD, mutates: true },
+  board_read: { requires: ["state"], model: BOARD, mutates: false },
 };

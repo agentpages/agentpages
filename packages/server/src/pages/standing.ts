@@ -10,7 +10,7 @@ import { metaKey } from "./keys.js";
 import { readPage } from "./target.js";
 
 /** Where a page stands, and the lock that every change to it holds. */
-export interface Standing {
+export interface PageStanding {
   heads: Heads;
   lock: Key;
 }
@@ -19,7 +19,7 @@ export interface Standing {
  * Where the page with this `pageId` stands, for a viewer who presents `url` and may read the page. It is one read of
  * the page and its heads, under no lock: a host asks often, and no writer waits for it.
  */
-export const standingAt = (pageId: string, url: string): TargetLookup<HeadsParams, Standing, Visitor> => ({
+export const standingAt = (pageId: string, url: string): TargetLookup<HeadsParams, PageStanding, Visitor> => ({
   names: { pageId },
   locks: [],
   find: async ({ principal }, tx) => {

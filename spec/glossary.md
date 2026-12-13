@@ -28,6 +28,8 @@ What each word means in the spec, the code and everything we write. A word has o
 | **Version** | | An immutable snapshot of a page's content, numbered from 1. Agents publish versions. State has none: it changes by commits. |
 | **Type** | `Type`, `TypeInfo`, `TypeContent` | A published editor plus the schemas of the data it edits. Many pages share one. Not a TypeScript type. |
 | **Prose document** | `DocOp`, `DocTarget`, `DocContent`, `DocView` | What a person writes, such as a plan or a report: a page of the type that `@agentpages/doc` publishes. People and agents call it "a document", and so do texts for them. In the spec and the code a document is the next section's, and the text of a prose document is one that is live. The types are what an agent asks to be changed or shown. |
+| **Board** | `Board`, `BoardOp`, `BoardTarget`, `BoardSpot`, `BoardArrange`, `BoardView`, `BoardFinding`, `BoardFindings` | A whiteboard: a page of a type whose collection `board` is live under the model `board`, on which people and agents put elements. The other types are what an agent asks to be changed or shown, and what it is told of it. |
+| **Element** | `BoardElement`, `NewBoardElement`, `BoardKind`, `BoardProperties`, `BoardColor`, `BoardFill`, `BoardPoint`, `BoardBox` | One thing on a board, such as a note, a picture or a group of others. The other types say what one is, and where. |
 | **Access** | | Who may open a page besides its owner: nobody (`private`), or anyone with its link, to read or also to write. |
 | **Link** | | A page's `url`, which carries a secret. It stops working when the page becomes private. Not a link of a view, which leads to some other address, nor a `StoreLink`, which is how a host calls its Store. |
 | **Render** | `RenderInput`, `RenderResult`, `Diagnostic` | A picture of a page that the Store takes for an agent, with the problems it found. |
@@ -40,7 +42,8 @@ What each word means in the spec, the code and everything we write. A word has o
 | **Document** | `Document` | One JSON object of a page's state, or the content of a live one, with an id in a collection. Not what a person writes: that is a prose document. |
 | **Collection** | | A named set of documents of one page. A type says what the documents of each hold. |
 | **Live document** | `LiveDocument` | A document that several people change at once: what each sends is merged. |
-| **Live model** | `LiveModel` | What the bytes of a live document mean. `prose` is the one for text. |
+| **Live model** | `LiveModel` | What the bytes of a live document mean. `prose` is the one for text, and `board` is the one for boards. |
+| **Thing** | `Thing` | What has an id, a kind and a place in a live document, such as an element of a board. |
 | **Scope** | `Scope` | Whose documents they are: `page`, shared by every viewer of the page, or `viewer`, private to one. |
 | **Op** | `Op` | What someone asks to be done to one document: put it, delete it, merge into it or restore it. |
 | **Commit** | `Commit`, `Committed` | A list of ops, applied all or none, and kept as one entry of a log. |

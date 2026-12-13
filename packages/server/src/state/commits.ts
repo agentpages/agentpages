@@ -1,15 +1,22 @@
-import { type Commit, DEFAULT_LIMIT, type StateCommitsParams, type StateCommitsResult } from "@agentpages/protocol";
+import { type Commit, DEFAULT_LIMIT, type StateCommitsParams, type StateCommitsResult, TOOL_SCHEMAS } from "@agentpages/protocol";
 import type { Principal } from "../access/principal.js";
 import { type Context, type Handler, MS_PER_SECOND, ok, type Outcome, parsed, query, refuse } from "../pipeline/index.js";
-import type { Tx } from "@agentpages/storage";
+import type { Key, Reader } from "@agentpages/storage";
 import { logKey, logPrefix } from "./keys.js";
 import { seqOf } from "./records.js";
 import { type Arrival, scopeOf, toRead, type Within } from "./scope.js";
 
 type Following<P> = Context<P, Within>;
 
+/** The commits of a scope after one, of which so many are read at once. */
+interface After extends Pick<Following<unknown>, "at" | "deps"> {
+  scope: Key;
+  since: number;
+  limit: number;
+}
+
 /** Section 4.1 of the spec: the last commit is always kept, and another while it is at most `commitRetentionSeconds` old, whatever the storage holds. */
-const isKept = ({ at, deps }: Following<unknown>, { commit, seq }: { commit: Commit; seq: number }): boolean =>
+const isKept = ({ at, deps }: After, { commit, seq }: { commit: Commit; seq: number }): boolean =>
   commit.seq === seq ||
   Date.parse(at) - Date.parse(commit.at) <= deps.capability.limits.commitRetentionSeconds * MS_PER_SECOND;
 
@@ -17,24 +24,36 @@ const isKept = ({ at, deps }: Following<unknown>, { commit, seq }: { commit: Com
  * Whether the log still reaches `since`: the commits that follow it are the next ones with none missing, each of them
  * kept. A commit that is missing was deleted after its retention.
  */
-const reaches = (context: Following<StateCommitsParams>, { commits, seq }: StateCommitsResult): boolean => {
-  const { since } = context.params;
-  return commits.every((kept, index) => kept.seq === since + 1 + index && isKept(context, { commit: kept, seq }));
+const reaches = (after: After, { commits, seq }: StateCommitsResult): boolean => {
+  const { since } = after;
+  return commits.every((kept, index) => kept.seq === since + 1 + index && isKept(after, { commit: kept, seq }));
 };
 
-const follow =
-  <P extends StateCommitsParams>({ schemas }: Arrival<P, StateCommitsResult>) =>
-  async (context: Following<P>, tx: Tx): Promise<Outcome<StateCommitsResult>> => {
-    const { since, limit = DEFAULT_LIMIT } = context.params;
-    const { scope } = context.target;
-    const seq = await seqOf(tx, scope);
-    if (since > seq) return refuse({ error: "InvalidParams", message: `since ${since} is beyond the current seq ${seq}.` });
-    const rows = await tx.scan({ prefix: logPrefix(scope), after: logKey(scope, since), limit });
-    const followed = parsed(schemas.result, { commits: rows.map(([, stored]) => stored), seq });
-    return reaches(context, followed)
-      ? ok(followed)
-      : refuse({ error: "ResyncRequired", message: `The log no longer reaches since ${since}. List again.` });
-  };
+/** The commits that follow one, when the log still has them all. */
+const commitsAfter = async (tx: Reader, after: After): Promise<Outcome<StateCommitsResult>> => {
+  const { scope, since, limit } = after;
+  const seq = await seqOf(tx, scope);
+  if (since > seq) return refuse({ error: "InvalidParams", message: `since ${since} is beyond the current seq ${seq}.` });
+  const rows = await tx.scan({ prefix: logPrefix(scope), after: logKey(scope, since), limit });
+  const followed = parsed(TOOL_SCHEMAS.state_commits.result, { commits: rows.map(([, stored]) => stored), seq });
+  return reaches(after, followed)
+    ? ok(followed)
+    : refuse({ error: "ResyncRequired", message: `The log no longer reaches since ${since}. List again.` });
+};
+
+/** Every commit of a scope after one, while the log has them all. */
+export const everyCommitAfter = async (tx: Reader, after: Omit<After, "limit">): Promise<Outcome<Commit[]>> => {
+  const page = await commitsAfter(tx, { ...after, limit: DEFAULT_LIMIT });
+  if (!page.ok) return page;
+  const { commits, seq } = page.value;
+  const last = commits.at(-1)?.seq ?? seq;
+  if (last === seq) return ok(commits);
+  const more = await everyCommitAfter(tx, { ...after, since: last });
+  return more.ok ? ok([...commits, ...more.value]) : more;
+};
 
 export const stateCommits = <P extends StateCommitsParams>(arrival: Arrival<P, StateCommitsResult>): Handler<P, StateCommitsResult, Principal> =>
-  query(arrival.schemas, { target: scopeOf(arrival, toRead), run: follow(arrival) });
+  query<P, Within, StateCommitsResult>(arrival.schemas, {
+    target: scopeOf(arrival, toRead),
+    run: ({ at, deps, target: { scope }, params: { since, limit = DEFAULT_LIMIT } }, tx) => commitsAfter(tx, { at, deps, scope, since, limit }),
+  });
