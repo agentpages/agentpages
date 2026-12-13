@@ -142,6 +142,13 @@ test("[DECK-89] an edit is stored before its slides are looked at, waits no long
   expect([stored.seq, early, answers.map(({ layout }) => layout), jobs, told]).toStrictEqual([1, 0, [BUSY], [], [new Error("Nobody waits for the report any more.")]]);
 });
 
+test("[REL-24] the log record of an edit has the seq that it made", async () => {
+  const target = await deckWith();
+  const { seq } = await edit(target, [20, ONE]);
+
+  expect([seq, target.logs.at(-1)]).toMatchObject([1, { method: "deck_edit", seq }]);
+});
+
 test("[DECK-90] a repeated edit has its first result with a look at the slides as they are by then, and no record has either look", async () => {
   const picture = pictureOf([{ findings: [EMPTY] }]);
   const { renderer, jobs } = rendererOf(picture);
