@@ -1,5 +1,5 @@
 import type { SheetRule } from "../css/sheet.js";
-import type { TagNode } from "../source/nodes.js";
+import { attributeOf, type TagNode } from "../source/nodes.js";
 import { Budget } from "../faults/budget.js";
 import { outermostWith } from "./environment.js";
 import type { Environment, Look } from "./look.js";
@@ -8,6 +8,9 @@ import { reachingOf, RuleBook, type Styling } from "./rule-book.js";
 import { ownOf, sizeOf } from "./tags.js";
 import { Tokens } from "./tokens.js";
 import { Expander, expandedText, themeVariables, type Variables } from "./variables.js";
+
+/** What a rule puts before or after an element is words in a line. */
+const PSEUDO_TAG = "span";
 
 /** Says what each element looks like, by the theme, the stylesheets and its own `style`. */
 export class Styler {
@@ -36,9 +39,12 @@ export class Styler {
 
   /** The look of an element, or of what a rule puts before or after it. */
   lookOf(node: TagNode, { around, pseudo }: { around: Environment; pseudo?: "before" | "after" }): Look {
-    const reaching = pseudo === undefined ? [...sizeOf(node), ...this.#book.reaching(node, pseudo), ...ownOf(node, this.#styling.faults)] : this.#book.reaching(node, pseudo);
+    const ofRules = this.#book.reaching(node, pseudo);
+    if (pseudo !== undefined) return this.#resolved({ reaching: ofRules, around, tag: PSEUDO_TAG });
+    this.#book.spendCss(attributeOf(node, "style") ?? "");
+    const reaching = [...sizeOf(node), ...ofRules, ...ownOf(node, this.#styling.faults)];
     const isPage = node.tag === "html" || node.tag === "body";
-    return this.#resolved({ reaching, around, tag: pseudo === undefined ? node.tag : "span" }, isPage ? this.tokens : undefined);
+    return this.#resolved({ reaching, around, tag: node.tag }, isPage ? this.tokens : undefined);
   }
 
   /** A text with what its variables stand for. Throws `Unfit`. */
@@ -48,7 +54,7 @@ export class Styler {
 
   /** The look that some rules alone give an element. */
   lookBy(rules: readonly SheetRule[], around: Environment): Look {
-    return this.#resolved({ reaching: rules.flatMap(reachingOf), around, tag: "span" });
+    return this.#resolved({ reaching: rules.flatMap(reachingOf), around, tag: PSEUDO_TAG });
   }
 
   #resolved(reached: Reached, tokens?: Tokens): Look {

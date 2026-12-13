@@ -11,8 +11,9 @@ import type { Winner } from "./winners.js";
 
 /** The value that `inherit` and its like stand for. */
 const wideValue = (name: StyleName, { word, around }: { word: string; around: Environment }): string => {
-  const held = around.own[name] ?? (isInherited(name) ? around.inherited[name] : INITIAL[name]);
-  return word === "inherit" || (word !== "initial" && isInherited(name)) ? held : INITIAL[name];
+  if (word === "initial") return INITIAL[name];
+  if (isInherited(name)) return around.inherited[name];
+  return (word === "inherit" ? around.own[name] : undefined) ?? INITIAL[name];
 };
 
 /** Gives an element a property, or says why its value cannot be kept. */

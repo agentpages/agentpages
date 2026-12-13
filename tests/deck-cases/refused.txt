@@ -177,19 +177,19 @@ line 1, column 15, <style>: This is not CSS near "p{color}": colon is expected. 
 line 1, column 10, <style>: This is not CSS near "p{{}}": identifier is expected. Write name: value; in selector { }
 ---
 <style>p:hover{color:red}</style><section><p>x</p></section>
-line 1, column 8, p:hover: This selector is not read. There are: tags, classes, ids, attributes, descendant, >, +, ~, :first-child, :last-child, :only-child, :nth-child(), :first-of-type, :last-of-type, :nth-of-type(), :not(), :is(), ::before and ::after
+line 1, column 8, p:hover: This selector is not read. There are: tags, classes, ids, attributes, descendant, >, +, ~, :root, :first-child, :last-child, :only-child, :nth-child(), :nth-last-child(), :first-of-type, :last-of-type, :nth-of-type(), :nth-last-of-type(), :not(), :is(), ::before and ::after
 ---
 <style>p::first-line{color:red}</style><section><p>x</p></section>
-line 1, column 8, p::first-line: This selector is not read. There are: tags, classes, ids, attributes, descendant, >, +, ~, :first-child, :last-child, :only-child, :nth-child(), :first-of-type, :last-of-type, :nth-of-type(), :not(), :is(), ::before and ::after
+line 1, column 8, p::first-line: This selector is not read. There are: tags, classes, ids, attributes, descendant, >, +, ~, :root, :first-child, :last-child, :only-child, :nth-child(), :nth-last-child(), :first-of-type, :last-of-type, :nth-of-type(), :nth-last-of-type(), :not(), :is(), ::before and ::after
 ---
 <style>p:nth-child(2 of .a){color:red}</style><section><p>x</p></section>
-line 1, column 8, p:nth-child(2 of .a): This selector is not read. There are: tags, classes, ids, attributes, descendant, >, +, ~, :first-child, :last-child, :only-child, :nth-child(), :first-of-type, :last-of-type, :nth-of-type(), :not(), :is(), ::before and ::after
+line 1, column 8, p:nth-child(2 of .a): This selector is not read. There are: tags, classes, ids, attributes, descendant, >, +, ~, :root, :first-child, :last-child, :only-child, :nth-child(), :nth-last-child(), :first-of-type, :last-of-type, :nth-of-type(), :nth-last-of-type(), :not(), :is(), ::before and ::after
 ---
 <style>p:not(:hover){color:red}</style><section><p>x</p></section>
-line 1, column 8, p:not(:hover): This selector is not read. There are: tags, classes, ids, attributes, descendant, >, +, ~, :first-child, :last-child, :only-child, :nth-child(), :first-of-type, :last-of-type, :nth-of-type(), :not(), :is(), ::before and ::after
+line 1, column 8, p:not(:hover): This selector is not read. There are: tags, classes, ids, attributes, descendant, >, +, ~, :root, :first-child, :last-child, :only-child, :nth-child(), :nth-last-child(), :first-of-type, :last-of-type, :nth-of-type(), :nth-last-of-type(), :not(), :is(), ::before and ::after
 ---
 <style>p:is(a::before){color:red}</style><section><p>x</p></section>
-line 1, column 8, p:is(a::before): This selector is not read. There are: tags, classes, ids, attributes, descendant, >, +, ~, :first-child, :last-child, :only-child, :nth-child(), :first-of-type, :last-of-type, :nth-of-type(), :not(), :is(), ::before and ::after
+line 1, column 8, p:is(a::before): This selector is not read. There are: tags, classes, ids, attributes, descendant, >, +, ~, :root, :first-child, :last-child, :only-child, :nth-child(), :nth-last-child(), :first-of-type, :last-of-type, :nth-of-type(), :nth-last-of-type(), :not(), :is(), ::before and ::after
 ---
 <style>p || a{color:red}</style><section><p>x</p></section>
 line 1, column 11, <style>: This is not CSS near "p || a{color:red}": identifier or asterisk is expected. Write name: value; in selector { }
@@ -216,10 +216,10 @@ line 1, column 30, <p>: This is not CSS near "color:red;}": identifier is expect
 line 1, column 20, @x: A slide has no @x. Write plain rules, without it
 ---
 <style>p:root(1){color:red}</style><section><p>x</p></section>
-line 1, column 8, p:root(1): This selector is not read. There are: tags, classes, ids, attributes, descendant, >, +, ~, :first-child, :last-child, :only-child, :nth-child(), :first-of-type, :last-of-type, :nth-of-type(), :not(), :is(), ::before and ::after
+line 1, column 8, p:root(1): This selector is not read. There are: tags, classes, ids, attributes, descendant, >, +, ~, :root, :first-child, :last-child, :only-child, :nth-child(), :nth-last-child(), :first-of-type, :last-of-type, :nth-of-type(), :nth-last-of-type(), :not(), :is(), ::before and ::after
 ---
 <style>p:nth-child(){color:red}</style><section><p>x</p></section>
-line 1, column 8, p:nth-child(): This selector is not read. There are: tags, classes, ids, attributes, descendant, >, +, ~, :first-child, :last-child, :only-child, :nth-child(), :first-of-type, :last-of-type, :nth-of-type(), :not(), :is(), ::before and ::after
+line 1, column 8, p:nth-child(): This selector is not read. There are: tags, classes, ids, attributes, descendant, >, +, ~, :root, :first-child, :last-child, :only-child, :nth-child(), :nth-last-child(), :first-of-type, :last-of-type, :nth-of-type(), :nth-last-of-type(), :not(), :is(), ::before and ::after
 ---
 <section><p style="width:10foo">x</p></section>
 line 1, column 20, <p>: width is "10foo", and takes px or %, such as 480px or 50%, fit-content or auto

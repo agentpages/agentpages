@@ -1,26 +1,16 @@
-import { isStyleName } from "../../properties/check.js";
 import { type Style, type StyleName, STYLES } from "../../properties/styles.js";
 
+const keysOf = <T extends object>(held: T): Extract<keyof T, string>[] => {
+  const keys: Extract<keyof T, string>[] = [];
+  for (const key in held) keys.push(key);
+  return keys;
+};
+
 /** Every property of a look, in the order in which they are written. */
-export const STYLE_NAMES: readonly StyleName[] = Object.keys(STYLES).filter(isStyleName);
+export const STYLE_NAMES: readonly StyleName[] = keysOf(STYLES);
 
-/** A property that an element takes from the one it is in when nothing says otherwise. */
-export type InheritedName =
-  | "color"
-  | "font-family"
-  | "font-size"
-  | "font-weight"
-  | "font-style"
-  | "font-variant-numeric"
-  | "line-height"
-  | "letter-spacing"
-  | "text-align"
-  | "text-transform"
-  | "text-shadow"
-  | "white-space"
-  | "writing-mode";
-
-export const INHERITED: readonly InheritedName[] = [
+/** The properties that an element takes from the one it is in when nothing says otherwise. */
+export const INHERITED = [
   "color",
   "font-family",
   "font-size",
@@ -34,7 +24,9 @@ export const INHERITED: readonly InheritedName[] = [
   "text-shadow",
   "white-space",
   "writing-mode",
-];
+] as const;
+
+export type InheritedName = (typeof INHERITED)[number];
 
 export const isInherited = (name: string): name is InheritedName => INHERITED.some((one) => one === name);
 
@@ -160,10 +152,8 @@ export const layered = (looks: readonly (Style | undefined)[]): Style => {
   return all;
 };
 
-const byCode = ([one]: readonly [string, unknown], [other]: readonly [string, unknown]): number => (one < other ? -1 : 1);
-
 /** The same text for two things that say the same in another order. */
-export const keyOf = (all: object): string => JSON.stringify(Object.entries(all).toSorted(byCode));
+export const keyOf = (all: object): string => JSON.stringify(Object.entries(all).map((entry) => JSON.stringify(entry)).toSorted());
 
 /** What HTML says of the look of a tag. */
 export const lookOfTag = (tag: string): Style => (Object.hasOwn(LOOKS, tag) ? (LOOKS[tag] ?? {}) : {});

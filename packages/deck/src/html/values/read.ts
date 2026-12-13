@@ -1,5 +1,5 @@
 import { STYLES, type StyleName } from "../../properties/styles.js";
-import { type CssPart, splitAt, textOf, wordOf } from "../css/nodes.js";
+import { type CssPart, textOf, textOfAll, wordOf } from "../css/nodes.js";
 import { Unfit } from "../faults/unfit.js";
 import { amountText, numberText, type Surroundings } from "./amount.js";
 import { colourText } from "./colour.js";
@@ -13,12 +13,12 @@ const only = (parts: readonly CssPart[]): CssPart | undefined => (parts.length =
 
 /** Reads a value that is one word of a table as what stands there, and any other as `reader` does. */
 const withWords =
-  (words: Readonly<Record<string, string>>, reader: Reader): Reader =>
+  (words: ReadonlyMap<string | undefined, string>, reader: Reader): Reader =>
   (parts, around) =>
-    words[wordOf(only(parts)) ?? ""] ?? reader(parts, around);
+    words.get(wordOf(only(parts))) ?? reader(parts, around);
 
 /** Reads numbers as they are, where `0` is no length. */
-const numbers: Reader = (parts, around) => parts.map((part) => (part.type === "Operator" ? part.value : (amountText(part, around) ?? textOf(part).toLowerCase()))).join(" ");
+const numbers: Reader = (parts, around) => parts.map((part) => amountText(part, around) ?? textOf(part).toLowerCase()).join(" ");
 
 /** Parts whose shares are lengths, for they are of the font's size. */
 const withoutShares = (parts: readonly CssPart[], size: number): CssPart[] =>
@@ -40,20 +40,15 @@ const spacing: Reader = (parts, around) => {
   return part?.type === "Dimension" && part.unit.toLowerCase() === "em" ? `${numberText(Number(part.value))}em` : printed(parts, around);
 };
 
-const family = (parts: readonly CssPart[]): string => {
-  const [part, ...more] = parts;
-  if (part?.type === "String" && more.length === 0) return `"${part.value}"`;
-  return parts.map((one) => (one.type === "Identifier" ? one.name : textOf(one))).join(" ");
-};
-
-const families: Reader = (parts) => splitAt(parts, ",").map(family).join(", ");
+const families: Reader = (parts) => textOfAll(parts);
 
 const shadow: Reader = (parts, around) => {
   if (parts.some((part) => wordOf(part) === "inset")) throw new Unfit("A shadow inside an element is not kept. Use a border, or a gradient as its background");
-  const isColour = (part: CssPart): boolean => part.type !== "Operator" && amountText(part, around) === undefined && colourText(part, around.colour) !== undefined;
+  if (wordOf(only(parts)) === "none") return "none";
+  const isColour = (part: CssPart): boolean => colourText(part, around.colour) !== undefined;
+  const colours = parts.filter(isColour);
   const lengths = parts.filter((part) => !isColour(part));
-  if (wordOf(only(parts)) === "none" || splitAt(parts, ",").length > 1) return printed(parts, around);
-  return [printed(lengths, around), colourText(parts.find(isColour) ?? { type: "Identifier", name: "currentcolor" }, around.colour)].join(" ");
+  return [printed(lengths, around), colours.length === 0 ? around.colour : printed(colours, around)].join(" ");
 };
 
 /** Reads a shadow of words, which has a blur even when none is written. */
@@ -62,9 +57,9 @@ const wordShadow: Reader = (parts, around) => {
   return text.split(" ").length === 3 ? text.replace(/ (?=\S+$)/u, " 0px ") : text;
 };
 
-const SIZES = { "xx-small": "9px", "x-small": "10px", small: "13px", medium: "16px", large: "18px", "x-large": "24px", "xx-large": "32px" };
+const SIZES = new Map([["xx-small", "9px"], ["x-small", "10px"], ["small", "13px"], ["medium", "16px"], ["large", "18px"], ["x-large", "24px"], ["xx-large", "32px"]]);
 
-const REGULAR = { normal: "400", bold: "700" };
+const REGULAR = new Map([["normal", "400"], ["bold", "700"]]);
 
 const READERS: Partial<Record<StyleName, Reader>> = {
   "z-index": numbers,
@@ -76,13 +71,13 @@ const READERS: Partial<Record<StyleName, Reader>> = {
   "font-style": (parts, around) => (wordOf(parts[0]) === "oblique" ? "italic" : printed(parts, around)),
   "font-size": withWords(SIZES, ofSize),
   "line-height": (parts, around) => (only(parts)?.type === "Number" ? numbers(parts, around) : ofSize(parts, around)),
-  "letter-spacing": withWords({ normal: "0px" }, spacing),
+  "letter-spacing": withWords(new Map([["normal", "0px"]]), spacing),
   "font-family": families,
   "object-position": positionText,
-  "min-height": withWords({ auto: "0px" }, printed),
+  "min-height": withWords(new Map([["auto", "0px"]]), printed),
   "box-shadow": shadow,
   "text-shadow": wordShadow,
-  "text-decoration-thickness": withWords({ "from-font": "auto" }, printed),
+  "text-decoration-thickness": withWords(new Map([["from-font", "auto"]]), printed),
 };
 
 /** The colour that one part is, or nothing. */

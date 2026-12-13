@@ -1,5 +1,6 @@
-import { faultMessage, isStyleName, styleFault } from "../../properties/check.js";
+import { faultMessage, type PropertyFault, styleFault, unknownFault } from "../../properties/check.js";
 import { cut } from "../faults/faults.js";
+import { STYLE_NAMES } from "./base.js";
 
 const DRAW = "Draw it in an <svg>";
 const GROUP = "Use a flex or grid group with a gap";
@@ -45,13 +46,11 @@ const INSTEAD: Readonly<Record<string, string>> = {
   "border-image": "Use a border of one colour, or draw it in an <svg>",
   "border-spacing": "Leave it out: cells touch. Give them padding, or use a grid group of boxes",
   "border-collapse": "Leave it out, or write collapse: the borders of cells are one",
-  "list-style-type": "Use <ul> for dots and <ol> for numbers, or list-style: none and an element for each mark",
   "text-decoration-style": "The line under words is solid: leave the style out, or draw another line in an <svg>",
   "text-indent": "Use padding-left",
   "text-overflow": "Make the box wide enough for its words",
   outline: "Use a border",
   "outline-offset": "Use a border",
-  content: "Put the words in an element",
   direction: 'Put dir="rtl" on the element',
 };
 
@@ -66,17 +65,19 @@ const INSTEAD_OF_VALUE: Readonly<Record<string, string>> = {
   "font-size": "For clamp() and the like give one size: a slide has one",
 };
 
+/** That no look has a property, and which there are. */
+const strangerTo = (name: string): PropertyFault => unknownFault({ code: "style_unknown", names: STYLE_NAMES }, [name, undefined]);
+
 /** Why a property of CSS cannot be kept, and what to write. */
 export const unknownReason = (name: string): string => {
   const instead = Object.hasOwn(INSTEAD, name) ? INSTEAD[name] : undefined;
   if (instead !== undefined) return `${name} is not kept. ${instead}`;
-  const fault = styleFault(name, "");
-  return fault === undefined ? `${name} is not kept here` : faultMessage(fault).replace(/\.$/u, "");
+  return faultMessage(strangerTo(name)).replace(/\.$/u, "");
 };
 
 /** Why a value cannot be kept, as it was written, and what may be. */
 export const valueReason = (name: string, text: string): string => {
-  const allowed = isStyleName(name) ? styleFault(name, null)?.allowed : undefined;
+  const { allowed } = styleFault(name, null) ?? strangerTo(name);
   const instead = Object.hasOwn(INSTEAD_OF_VALUE, name) ? `. ${String(INSTEAD_OF_VALUE[name])}` : "";
-  return `${name} is "${cut(text)}", and takes ${allowed ?? "another value"}${instead}`;
+  return `${name} is "${cut(text)}", and takes ${allowed}${instead}`;
 };

@@ -1,5 +1,5 @@
 import type { Theme } from "../../theme/theme.js";
-import { functionIn, type CssPart, partsOf, splitAt, textOfAll } from "../css/nodes.js";
+import { childrenOf, functionIn, type CssPart, partsOf, splitAt, textOfAll } from "../css/nodes.js";
 import type { Declaration } from "../css/sheet.js";
 import type { Budget } from "../faults/budget.js";
 import type { Place } from "../faults/faults.js";
@@ -27,7 +27,7 @@ const MOST_PARTS = 1000;
 const sizeOf = (parts: readonly CssPart[], place?: Place): number => {
   let size = parts.length;
   for (const part of parts) {
-    if (part.type === "Function" || part.type === "Parentheses") size += sizeOf(part.children, place);
+    size += sizeOf(childrenOf(part), place);
     if (size > MOST_PARTS) throw new TooMuch(`A variable stands for more than ${String(MOST_PARTS)} values. Write what it is for, and not variables of variables`, place);
   }
   return size;

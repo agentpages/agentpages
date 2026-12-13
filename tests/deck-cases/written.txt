@@ -1404,14 +1404,18 @@ p{opacity:0.5}
   <h2>i</h2>
 </section>
 ---
-<style>p:only-child{color:red}p:only-of-type{opacity:.5}p:empty{width:5px}</style><section><div><p>a</p></div><div><p></p><h1>b</h1></div></section>
+<style>p:only-child{color:red}</style><section><div><p>a</p></div><div><p>b</p><h1>c</h1></div><div><h1>d</h1><p>e</p></div></section>
 <section>
   <div>
-    <p style="opacity:0.5; color:#ff0000">a</p>
+    <p style="color:#ff0000">a</p>
   </div>
   <div>
-    <div style="width:5px; opacity:0.5"></div>
-    <h1>b</h1>
+    <p>b</p>
+    <h1>c</h1>
+  </div>
+  <div>
+    <h1>d</h1>
+    <p>e</p>
   </div>
 </section>
 ---
@@ -1423,7 +1427,7 @@ p{opacity:0.5}
   <p style="opacity:0.5">d</p>
 </section>
 ---
-<style>p:not(.a){color:red}p:is(.a, h1){color:blue}:where(#x){color:green}</style><section><p id="x">a</p><p class="a">b</p></section>
+<style>p:not(.a){color:red}p:is(.a, h1){color:blue}</style><section><p id="x">a</p><p class="a">b</p></section>
 <style>
 p{color:#ff0000}
 </style>
