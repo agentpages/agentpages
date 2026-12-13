@@ -127,7 +127,7 @@ const inParts = (given: Given): Issue[] => {
   if (!isJsonObject(input)) return [];
   if (isMapLike(schema)) return inMap({ ...given, input }, schema.map);
   if (isVariantLike(schema)) return inVariant({ ...given, schema, input });
-  if (isUnionLike(schema)) return inUnion({ ...given, input }, schema.options);
+  if (isUnionLike(schema)) return inUnion({ ...given, input }, schema.options.filter(isObjectLike));
   return isObjectLike(schema) ? inObject({ ...given, schema, input }) : [];
 };
 

@@ -20,7 +20,7 @@ const objectSketch = ({ entries }: ObjectLike): string => {
 /** The least that a value of a schema has, as JSON to fill in. */
 function sketch(schema: Any): string {
   if (isObjectLike(schema)) return objectSketch(schema);
-  if (isVariantLike(schema) || isUnionLike(schema)) return schema.options.slice(0, 1).map(objectSketch).join("");
+  if (isVariantLike(schema) || isUnionLike(schema)) return schema.options.slice(0, 1).map(sketch).join("");
   if (isArrayLike(schema)) return `[${sketch(schema.item)}]`;
   return choicesOf(schema)[0] ?? PLAIN[schema.type] ?? "{}";
 }
@@ -35,7 +35,7 @@ const WORDS: Record<string, string> = { string: "text", boolean: "true or false"
 export const asked = (schema: Any): string => {
   if (isTold(schema)) return schema.told.replace("{uuid}", () => crypto.randomUUID());
   if (isVariantLike(schema)) return variantSketch(schema);
-  if (isUnionLike(schema)) return either(schema.options.map(objectSketch));
+  if (isUnionLike(schema)) return either(schema.options.map(sketch));
   if (isArrayLike(schema)) return `a list of ${asked(schema.item)}`;
   if (isMapLike(schema)) return `an object with ${asked(schema.map.value)} under each name`;
   if (isObjectLike(schema)) return objectSketch(schema);
