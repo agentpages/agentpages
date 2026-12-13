@@ -135,20 +135,23 @@ test("[THING-7] when things that went back are in each other again, all that the
 });
 
 test("[THING-6] [THING-7] orphans inside an alive parent, nested gone parents, id 'undefined', and ring opening order", () => {
-  const sheet = sheetWith(
-    thing("outer", { kind: "group", holds: [thing("a"), thing("g", { kind: "group", holds: [thing("n1"), thing("n2"), thing("h", { kind: "group", holds: [thing("deep")] })] }), thing("b")] }),
-  );
+  const nested = thing("g", { kind: "group", holds: [thing("n1"), thing("n2"), thing("h1", { kind: "group", holds: [thing("d1")] }), thing("h2", { kind: "group", holds: [thing("d2")] })] });
+  const sheet = sheetWith(thing("outer", { kind: "group", holds: [thing("a"), nested, thing("b")] }));
   merging(sheet, personPuts(sheet, {
     "a/place": { parent: "outer", order: "B" },
     "g/place": { parent: "outer", order: "M" },
     "b/place": { parent: "outer", order: "Z" },
     "n1/place": { parent: "g", order: "A" },
     "n2/place": { parent: "g", order: "C" },
-    "h/place": { parent: "g", order: "D" },
+    "h1/place": { parent: "g", order: "Z" },
+    "h2/place": { parent: "g", order: "D" },
+    "d1/place": { parent: "h1", order: "A" },
+    "d2/place": { parent: "h2", order: "Z" },
     "g/gone": true,
-    "h/gone": true,
+    "h1/gone": true,
+    "h2/gone": true,
   }));
-  expect(shape(sheet)).toBe("outer(a n1 n2 deep b)");
+  expect(shape(sheet)).toBe("outer(a n1 n2 d2 d1 b)");
 
   const undefTree = treeOf({
     things: new Map([

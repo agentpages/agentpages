@@ -40,6 +40,7 @@ test("[BOARD-3] [BOARD-4] [BOARD-33] empty groups, partial groups, and inserted 
   expect(boxOn(board, "u1")).not.toStrictEqual(boxOn(board, "u2"));
   expect(elementOn(board, "gl")).toMatchObject({ from: point(10, 20), to: point(60, 70) });
   editBoard(board, { op: "place", target: { element: "empty" }, at: point(0, 0) });
+  expect(refusalOf(board.of.model.edit(board, { ops: [{ op: "copy", target: { element: "empty" }, at: { beside: "missing", side: "right" } }], files: [] }))).toMatchObject({ code: "target_none" });
   editBoard(board, { op: "insert", elements: [{ id: "empty2", kind: "group" }], arrange: { as: "row" } });
   editBoard(board, { op: "insert", elements: [{ id: "movedLine", kind: "line", from: point(10, 20), to: point(60, 70) }], at: point(200, 300) });
   expect(elementOn(board, "movedLine")).toMatchObject({ from: point(200, 300), to: point(250, 350) });

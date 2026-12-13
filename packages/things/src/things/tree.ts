@@ -64,15 +64,16 @@ export type Stands = ReadonlyMap<string | null, Standing>;
 
 /** The standings that stand in each other, each in the next, that the way up from a thing ends in. None when it ends at the top, or at what was passed before. */
 const loopAbove = (standing: Stands, [start, passed]: [Standing, Set<string>]): Standing[] => {
-  const walked: Standing[] = [];
+  const walked = new Set<Standing>();
   let at: Standing | undefined = start;
   while (at !== undefined && !passed.has(at.thing.id)) {
     passed.add(at.thing.id);
-    walked.push(at);
+    walked.add(at);
     at = standing.get(at.parent);
   }
-  const cut = walked.findIndex((each) => each === at);
-  return cut < 0 ? [] : walked.slice(cut);
+  const ring = [...walked];
+  const cut = ring.findIndex((each) => each === at);
+  return cut < 0 ? [] : ring.slice(cut);
 };
 
 /** Every ring of things that stand in each other, sorted by their ids. */

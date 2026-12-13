@@ -86,7 +86,7 @@ const changeOf = (was: Board, board: Board): BoardChange => {
 
 const NOTHING: Board = boardOf(boardTree(new Map()));
 
-const isChange = ({ changed, gone, isRearranged }: BoardChange): boolean => changed.size > 0 || gone.size > 0 || isRearranged;
+const isChange = ({ changed, isRearranged }: BoardChange): boolean => changed.size > 0 || isRearranged;
 
 /**
  * Tells of the board that a document holds: at once of all that is on it, and then of every change, until the function

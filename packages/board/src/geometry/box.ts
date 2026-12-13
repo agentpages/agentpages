@@ -20,11 +20,14 @@ export const boxAround = (boxes: readonly BoardBox[]): BoardBox | undefined => {
   return first === undefined ? undefined : boxOfBoxes([first, ...rest]);
 };
 
+/** The box of an element that has an `at` position. */
+export const placedBox = (element: Extract<BoardElement, { at: unknown }>): BoardBox =>
+  element.kind === "pen" ? around(pointsOf(element)) : ownBox(element);
+
 /** The box of an element, without what its line, its words or its head take around it. None of a group, whose box is that of what it holds. */
 export const boxOf = (element: BoardElement, surroundings: LineSurroundings): BoardBox | undefined => {
+  if ("at" in element) return placedBox(element);
   if (element.kind === "group") return undefined;
-  if (element.kind === "pen") return around(pointsOf(element));
-  if (element.kind !== "line") return ownBox(element);
   const ends = lineEnds(element, surroundings);
   return ends && around(ends);
 };
