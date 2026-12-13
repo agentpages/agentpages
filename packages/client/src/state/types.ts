@@ -7,6 +7,7 @@ import type {
   Scope,
   StateGetParams,
   StateHistoryResult,
+  StateLimits,
   StateListParams,
   StateListResult,
 } from "@agentpages/protocol";
@@ -53,6 +54,8 @@ export interface LiveHandle {
 }
 
 export interface State {
+  /** What the host advertises of the state. */
+  readonly limits: StateLimits;
   get(params: StateGetParams): Promise<CallResult<Document | null>>;
   list(params: StateListParams): Promise<CallResult<StateListResult>>;
   /** Queues a commit behind earlier ones (REL-18). The client chooses the `opId`. */

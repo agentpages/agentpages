@@ -207,8 +207,8 @@ test("what others write waits while the session is held, also a page that is rea
 
 /** A session whose Store is the test, once it read an empty document, with how often it told of it. */
 const lone = (maxUpdateBytes: number): { live: FakeLive; timers: ManualTimers; body: Y.Text; told: () => number; stop: () => void; close: () => void } => {
-  const [live, timers] = [fakeLive(), manualTimers()];
-  const session = createDocSession({ state: live.state, timers, access: "write", maxUpdateBytes });
+  const [live, timers] = [fakeLive(maxUpdateBytes), manualTimers()];
+  const session = createDocSession({ state: live.state, timers, access: "write" });
   live.followers[0]?.reset(null);
   const seen: (Y.Text | null)[] = [];
   const stop = session.watch((body) => { seen.push(body); });
@@ -283,7 +283,7 @@ test("[DOC-56] a session that was closed tells nobody of anything", async () => 
 });
 
 test("[REL-15] [REL-21] a document that was not read yet is not current, and has nothing unsaved", () => {
-  const session = createDocSession({ state: fakeLive().state, timers: manualTimers(), access: "write", maxUpdateBytes: MOST });
+  const session = createDocSession({ state: fakeLive(MOST).state, timers: manualTimers(), access: "write" });
   const seen: unknown[] = [];
   session.watch((...told) => { seen.push(told); });
 

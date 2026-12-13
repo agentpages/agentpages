@@ -16,7 +16,7 @@ export interface StatePorts {
 }
 
 export interface LiveState {
-  state: State;
+  state: Omit<State, "limits">;
   /** Takes a commit the host sent (STATE-21). */
   committed: (committed: Committed) => void;
   /** Stops every follower and tells each, once, that it is not current. A later follower is told the same and follows nothing. */

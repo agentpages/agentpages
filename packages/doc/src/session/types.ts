@@ -7,8 +7,6 @@ export interface DocPorts {
   state: State;
   /** What the person may do to the page. */
   access: ViewerAccess;
-  /** The most bytes of an update that the Store takes. */
-  maxUpdateBytes: number;
   timers: Timers;
 }
 

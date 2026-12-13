@@ -10,7 +10,7 @@ const lettersOf = (block: Node): Token[] => {
   const marks = block.children.flatMap((words) => Array.from({ length: words.nodeSize }, () => words.marks));
   let at = 0;
   return lettersIn(block.textContent).map((letter) => {
-    const token = { letter, marks: marks[at] ?? [] };
+    const token = { letter, marks: marks.slice(at, at + 1).flat() };
     at += letter.length;
     return token;
   });

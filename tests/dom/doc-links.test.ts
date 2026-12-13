@@ -86,7 +86,7 @@ test("[EXT-9] a link never takes the place of the document", () => {
   expect({ href, target, rel, textContent }).toStrictEqual({ href: ADDRESS, target: "_blank", rel: "noopener noreferrer", textContent: "this" });
 });
 
-test("[EXT-9] a click that opens a link does not select the block, which the next key would replace", () => {
+test("[EXT-9] a click that opens a link does not select the block, which the next key would replace, and one beside a link does", () => {
   const editor = editable();
   vi.stubGlobal("document", Object.assign(document, { elementFromPoint: () => linkIn(editor) }));
   const held = { metaKey: true, ctrlKey: true };
@@ -96,5 +96,5 @@ test("[EXT-9] a click that opens a link does not select the block, which the nex
     return editor.view.state.selection instanceof NodeSelection;
   };
 
-  expect(selectsBlock(linkIn(editor))).toBe(false);
+  expect([selectsBlock(linkIn(editor)), selectsBlock(box(editor))]).toStrictEqual([false, true]);
 });

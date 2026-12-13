@@ -22,9 +22,11 @@ const refusing = (): never => {
   throw new Error("An editor only uses its live document.");
 };
 
-const stateWith = (live: LiveHandle): State => ({ get: refusing, list: refusing, commit: refusing, watchUnsent: refusing, follow: refusing, live: () => live });
+const LIMITS = { maxDocumentBytes: 1024, maxLiveBytes: 1_000_000, maxOpsPerCommit: 10, liveChanges: true, models: [] };
 
-export const fakeLive = (): FakeLive => {
+const stateWith = (live: LiveHandle, maxUpdateBytes: number): State => ({ limits: { ...LIMITS, maxUpdateBytes }, get: refusing, list: refusing, commit: refusing, watchUnsent: refusing, follow: refusing, live: () => live });
+
+export const fakeLive = (maxUpdateBytes: number): FakeLive => {
   const [sent, followers]: [Sent[], LiveFollower[]] = [[], []];
   let stopped = 0;
   const live: LiveHandle = {
@@ -48,7 +50,7 @@ export const fakeLive = (): FakeLive => {
     history: refuse,
     at: refuse,
   };
-  return { state: stateWith(live), sent, followers, stopped: () => stopped };
+  return { state: stateWith(live, maxUpdateBytes), sent, followers, stopped: () => stopped };
 };
 
 /** The outcome of a save that the Store took. */

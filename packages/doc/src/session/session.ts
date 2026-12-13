@@ -102,7 +102,7 @@ const failed = (run: Run, [outcome, oldest]: [Failed, Uint8Array | undefined]): 
   if (!run.status.readOnly) follow(run);
 };
 
-const begin = ({ state, timers, access, maxUpdateBytes }: DocPorts): Run => {
+const begin = ({ state, timers, access }: DocPorts): Run => {
   const live = state.live({ collection: BODY, id: MAIN });
   const run: Run = {
     live,
@@ -110,7 +110,7 @@ const begin = ({ state, timers, access, maxUpdateBytes }: DocPorts): Run => {
     outbox: createOutbox({
       merge: (update) => live.merge(update),
       timers,
-      maxUpdateBytes,
+      maxUpdateBytes: state.limits.maxUpdateBytes,
       ended: (outcome, oldest) => {
         if (!outcome.ok) failed(run, [outcome, oldest]);
         tell(run);

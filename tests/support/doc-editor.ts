@@ -38,7 +38,7 @@ export interface Editor extends DocEditor {
 export const mounted = (access: Parameters<typeof mountDocEditor>[1]["access"] = "write"): Editor => {
   const element = document.createElement("main");
   document.body.append(element);
-  const [timers, { state, sent, followers, stopped }] = [manualTimers(), fakeLive()];
+  const [timers, { state, sent, followers, stopped }] = [manualTimers(), fakeLive(MAX_UPDATE_BYTES)];
   let drawn = 0;
   const random = (): number => {
     drawn = (drawn * 48_271 + 11) % 2_147_483_647;
@@ -48,7 +48,7 @@ export const mounted = (access: Parameters<typeof mountDocEditor>[1]["access"] =
   const openLink = (url: string): void => {
     links.push(url);
   };
-  const editor = mountDocEditor(element, { state, timers, random, access, openLink, maxUpdateBytes: MAX_UPDATE_BYTES });
+  const editor = mountDocEditor(element, { state, timers, random, access, openLink });
   onTestFinished(() => {
     editor.close();
     element.remove();

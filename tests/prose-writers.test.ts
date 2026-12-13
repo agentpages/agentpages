@@ -13,7 +13,7 @@ const doneIn = (editor: Y.Doc, change: (text: Y.Text) => void): Uint8Array => {
   return Y.encodeStateAsUpdate(editor, known);
 };
 
-const taken = { error: "InvalidParams", code: "writer_taken" };
+const taken = { error: "InvalidParams", code: "writer_taken", message: expect.stringContaining("two editors write as one Yjs client") as unknown };
 
 test("[LIVE-16] [PROSE-20] the writers of an update are the Yjs clients that bring something new", () => {
   const document = writtenAs("One");
