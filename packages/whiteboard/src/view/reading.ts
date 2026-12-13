@@ -8,12 +8,12 @@ export class Reading {
   readonly element: HTMLElement = make("ol", { attributes: { class: "said", "aria-label": "On the board" } });
   readonly #items = new Map<string, HTMLElement>();
 
-  show({ board, changed, gone, isRearranged }: BoardChange): void {
+  show({ board, gone }: BoardChange): void {
     for (const id of gone) this.#items.delete(id);
     const items: HTMLElement[] = [];
     for (const [id, element] of board.elements) {
       const item = this.#items.get(id) ?? make("li");
-      if (changed.has(id) || (isRearranged && element.kind === "group")) item.textContent = inWords(board, element);
+      item.textContent = inWords(board, element);
       this.#items.set(id, item);
       items.push(item);
     }

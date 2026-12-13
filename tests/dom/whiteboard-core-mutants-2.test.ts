@@ -142,16 +142,29 @@ test("[WHITEBOARD-1] editable board note, group reading updates, button keys, pi
   const pinchHeld = Object.hasOwn(canvasOf(editable).dataset, "held");
   touch(editable, "up", { at: [10, 10], pointerId: 1 });
   touch(editable, "up", { at: [110, 10], pointerId: 2 });
+  touch(editable, "down", { at: [10, 10], pointerId: 3, button: 1 });
+  const middleHeld = Object.hasOwn(canvasOf(editable).dataset, "held");
+  touch(editable, "up", { at: [10, 10], pointerId: 3, button: 1 });
   pressOn(" ");
   document.dispatchEvent(new KeyboardEvent("keyup", { key: " ", bubbles: true }));
 
-  expect([editNote, afterGroup, spaceOnBtn, enterOnBtn, unheldCap, pinchHeld, pressOn("q")]).toStrictEqual([
+  expect([editNote, afterGroup, spaceOnBtn, enterOnBtn, unheldCap, pinchHeld, middleHeld, pressOn("q")]).toStrictEqual([
     "Nothing on this board yet. Pick a tool below, or ask your agent to draw something.",
     "Group of 1",
     false,
     false,
     0,
     true,
+    true,
     false,
   ]);
+});
+
+test("[WHITEBOARD-1] empty note starts hidden while loading", async () => {
+  const loading = await viewBoard([], { leaves: ["agentpages/state/list"] });
+  const whileLoading = inside(loading.element, ".note").hidden;
+  loading.answer();
+  await loading.pass();
+
+  expect([whileLoading, inside(loading.element, ".note").hidden]).toStrictEqual([true, false]);
 });

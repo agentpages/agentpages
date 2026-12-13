@@ -23,7 +23,7 @@ export class BoardView {
   readonly #scene: Scene;
   readonly #canvas: Canvas;
   readonly #reading = new Reading();
-  readonly #note = make("p", { attributes: { class: "note", hidden: "" } });
+  readonly #note = make("p", { attributes: { class: "note" } });
   #editor: BoardEditor | undefined;
 
   constructor({ pictures, timers }: BoardViewPorts) {
@@ -48,6 +48,7 @@ export class BoardView {
       if (this.#editor === undefined) this.#lookAt(this.#canvas.pointerAt(event).element);
     });
     this.#followKeys();
+    this.#note.hidden = true;
     this.#invite("Ask your agent to draw something.");
   }
 

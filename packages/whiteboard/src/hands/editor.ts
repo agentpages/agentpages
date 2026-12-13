@@ -45,7 +45,6 @@ export class BoardEditor {
       this.#typing.leave();
     });
     this.#pointer.follow();
-    this.bar.changed();
   }
 
   /** Whether the pointer moves the board itself. */

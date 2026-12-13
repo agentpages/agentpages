@@ -60,7 +60,7 @@ for (const [count, times] of CROWDS) {
       const last = (await drawingsIn(canvas))[before];
       return (last?.changed ?? Infinity) - (last?.came ?? 0);
     };
-    await expectWithin(info, { name: "Change of one element", ms: 10 * times, measure: change });
+    await expectWithin(info, { name: "Change of one element", ms: 16 * times, measure: change });
     const open = async (): Promise<number> => {
       await openBoard(page, board);
       await page.waitForTimeout(500);

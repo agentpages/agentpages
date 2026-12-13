@@ -13,8 +13,9 @@ interface Course {
 }
 
 const courseOf = ([from, to]: readonly [BoardPoint, BoardPoint]): Course => {
-  const length = Math.hypot(to.x - from.x, to.y - from.y);
-  return { from, to, length, way: { x: (to.x - from.x) / length, y: (to.y - from.y) / length } };
+  const [dx, dy] = [to.x - from.x, to.y - from.y];
+  const length = Math.hypot(dx, dy);
+  return { from, to, length, way: { x: dx / length, y: dy / length } };
 };
 
 /** The point so far from another on the way. */

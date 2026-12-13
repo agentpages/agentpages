@@ -44,24 +44,22 @@ export const shiftedThings = (things: readonly NewThing[], by: Point): NewThing[
 };
 
 /** The same things with the ends of lines as points that are bound to what is not among them, as they are somewhere else. */
-export const freedThings = (board: Board, things: readonly NewThing[]): NewThing[] => {
-  const inside = new Set(idsWithin(things));
+export const freedThings = (board: Board, ids: readonly string[]): NewThing[] => {
+  const inside = new Set(idsWithin(thingsOf(board, ids)));
   const isInside = (end: BoardEnd): boolean => "element" in end && inside.has(end.element);
-  const freedLine = (id: string | undefined): { from?: BoardEnd; to?: BoardEnd } => {
-    if (id === undefined) return {};
-    const line = board.elements.get(id);
-    if (line?.kind !== "line") return {};
-    const ends = lineEnds(line, board);
-    if (ends === undefined) return {};
-    return { from: isInside(line.from) ? line.from : rounded(ends[0]), to: isInside(line.to) ? line.to : rounded(ends[1]) };
+  const freed = (element: BoardElement): Record<string, unknown> => {
+    const { id: _, kind: __, ...set } = element;
+    if (element.kind !== "line") return set;
+    const ends = lineEnds(element, board);
+    return ends === undefined ? set : { ...set, from: isInside(element.from) ? element.from : rounded(ends[0]), to: isInside(element.to) ? element.to : rounded(ends[1]) };
   };
-  const free = ({ id, set = {}, holds, ...thing }: NewThing): NewThing => ({
-    ...thing,
-    ...(id !== undefined && { id }),
-    set: { ...set, ...freedLine(id) },
-    ...(holds !== undefined && { holds: holds.map(free) }),
+  const free = (element: BoardElement): NewThing => ({
+    id: element.id,
+    kind: element.kind,
+    set: freed(element),
+    holds: [...board.elements.values()].filter((child) => board.parentOf(child.id) === element.id).map(free),
   });
-  return things.map(free);
+  return [...board.elements.values()].filter(({ id }) => ids.includes(id)).map(free);
 };
 
 const rounded = ({ x, y }: BoardPoint): BoardPoint => ({ x: Math.round(x), y: Math.round(y) });

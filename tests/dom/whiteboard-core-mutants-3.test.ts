@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { click, editFromCorner, lieUnder, outlinesIn, spokenIn } from "../support/board-hands.ts";
 import { inside } from "../support/opened-view.ts";
-import { showPictures } from "../support/pictures.ts";
+import { addressed, showPictures } from "../support/pictures.ts";
 import { canvasOf, one, paintedIn, pressOn, toldIn, type ViewedBoard } from "../support/whiteboard-view.ts";
 import { clipOn } from "../support/worked-in.ts";
 
@@ -71,22 +71,26 @@ test("[WHITEBOARD-8] ordering, grouping, ungrouping, and deleting announce actio
   ]);
 });
 
-test("[WHITEBOARD-8] reordering works inside a group", async () => {
+test("[WHITEBOARD-8] reordering to front stays inside group and grouping three elements places group after topmost", async () => {
   const board = await editFromCorner([{ id: "g", kind: "group", holds: [note("a", 0), note("b", 200)] }, note("c", 400)]);
   pick(board, "a");
   canvasOf(board).dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
-  mod("]", { code: "BracketRight" });
+  mod("]", { code: "BracketRight", shiftKey: true });
+  const inGroupFront = paintedIn(board);
+  const board2 = await editFromCorner([note("a", 0), note("b", 200), note("c", 400), note("d", 600)]);
+  pick(board2, "a", "b", "d");
+  mod("g");
 
-  expect(paintedIn(board)).toBe("b a c");
+  expect([inGroupFront, paintedIn(board2)]).toStrictEqual(["b a c", "c a b d"]);
 });
 
 test("[WHITEBOARD-9] duplicating a free-end line shifts both endpoints", async () => {
   const board = await editFromCorner([one("l", "line", { from: { x: 10, y: 20 }, to: { x: 110, y: 120 } })]);
   pick(board, "l");
   mod("d");
-  const margins = Array.from(inside(board.element, ".world").querySelectorAll<HTMLElement>(".line"), ({ style }) => style.margin);
+  const lines = Array.from(inside(board.element, ".world").querySelectorAll<HTMLElement>(".line"), ({ style }) => [style.margin, style.width, style.height]);
 
-  expect(margins).toStrictEqual(["20px 0px 0px 10px", "36px 0px 0px 26px"]);
+  expect(lines).toStrictEqual([["20px 0px 0px 10px", "100px", "100px"], ["36px 0px 0px 26px", "100px", "100px"]]);
 });
 
 test("[WHITEBOARD-9] clipboard sets board type, announces paste, handles non-text elements, CR, long text, empty group, and null data", async () => {
@@ -101,15 +105,19 @@ test("[WHITEBOARD-9] clipboard sets board type, announces paste, handles non-tex
   const longLen = lastNoteLength(board);
   clipOn(document.body, { type: "paste", clipboard: new Map([["application/x-agentpages-board", '[{"id":"g","kind":"group"}]']]) });
   const hasGroup = toldIn(board).includes("Group of 0");
+  const badJsonPaste = clipOn(document.body, { type: "paste", clipboard: new Map([["application/x-agentpages-board", "no JSON"]]) });
   const nullPaste = !document.body.dispatchEvent(Object.assign(new Event("paste", { bubbles: true, cancelable: true }), { clipboardData: null }));
+  const groupOverlap = await editFromCorner([note("a", 0)]);
+  clipOn(document.body, { type: "paste", clipboard: new Map([["application/x-agentpages-board", '[{"id":"g","kind":"group","holds":[{"id":"c","kind":"sticky","set":{"at":[0,0],"size":[100,100],"text":"C"}}]}]']]) });
+  const shiftedChild = inside(groupOverlap.element, ".world").querySelectorAll<HTMLElement>("[data-id]")[1]?.style.margin;
 
-  expect([hasType, plainPic, pastedSaid, crNote, longLen, hasGroup, nullPaste]).toStrictEqual([true, "", "Pasted", "Note: a\nb", 4000, true, false]);
+  expect([hasType, plainPic, pastedSaid, crNote, longLen, hasGroup, badJsonPaste, nullPaste, shiftedChild]).toStrictEqual([true, "", "Pasted", "Note: a\nb", 4000, true, false, false, "16px 0px 0px 16px"]);
 });
 
-test("[BOARD-37] carried files copy two distinct pictures across boards", async () => {
+test("[BOARD-37] carried files copy two distinct pictures and grouped pictures across boards", async () => {
   showPictures();
   const from = await editFromCorner(
-    [one("p1", "picture", { at: [0, 0], size: [100, 100], file: "f1", alt: "One" }), one("p2", "picture", { at: [200, 0], size: [100, 100], file: "f2", alt: "Two" })],
+    [one("p1", "picture", { at: [0, 0], size: [100, 100], file: "f1", alt: "One" }), { id: "g", kind: "group", holds: [one("p2", "picture", { at: [200, 0], size: [100, 100], file: "f2", alt: "Two" })] }],
     { files: ["f1", "f2"], person: 2 },
   );
   await from.pass();
@@ -119,9 +127,9 @@ test("[BOARD-37] carried files copy two distinct pictures across boards", async 
   const to = await editFromCorner([]);
   clipOn(document.body, { type: "paste", clipboard: twoClip });
   await to.pass();
-  const srcs = Array.from(to.element.querySelectorAll<HTMLImageElement>("img"), ({ src }) => src);
+  const texts = await Promise.all(Array.from(to.element.querySelectorAll<HTMLImageElement>("img"), ({ src }) => Promise.resolve(addressed.get(src)?.text())));
 
-  expect([srcs.length, srcs[0] !== srcs[1]]).toStrictEqual([2, true]);
+  expect(texts).toStrictEqual(["f1", "f2"]);
 });
 
 test("[BOARD-37] carried files handle missing files and malformed carried payloads", async () => {
@@ -133,9 +141,11 @@ test("[BOARD-37] carried files handle missing files and malformed carried payloa
   const n1 = await pasteBadPic(badBoard, "{}");
   const n2 = await pasteBadPic(badBoard, '{"from":123,"files":"bad"}');
   const n3 = await pasteBadPic(badBoard, '{"from":"x","files":[{"id":"f1","name":"a.png","mimeType":"image/png","blob":"!!!"}]}');
+  const n4 = await pasteBadPic(badBoard, '{"from":"x","files":[{"id":"f1","name":"a.png","mimeType":"image/png","blob":123}]}');
 
-  expect([missingClip.get("application/x-agentpages-board-files")?.includes('"files":[]'), n1, n2, n3]).toStrictEqual([
+  expect([missingClip.get("application/x-agentpages-board-files")?.includes('"files":[]'), n1, n2, n3, n4]).toStrictEqual([
     true,
+    "A picture could not be copied here.",
     "A picture could not be copied here.",
     "A picture could not be copied here.",
     "A picture could not be copied here.",

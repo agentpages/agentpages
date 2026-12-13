@@ -18,14 +18,14 @@ export class Controls {
   readonly #size: HTMLButtonElement;
 
   constructor(does: (size: Size) => void) {
-    const button = (size: Size, { label, shows }: { label: string; shows: Node | string }): HTMLButtonElement => {
-      const made = make("button", { attributes: { type: "button", class: size, title: label, "aria-label": label }, children: [shows] });
+    const button = (size: Size, { label, shows }: { label: string; shows?: Node }): HTMLButtonElement => {
+      const made = make("button", { attributes: { type: "button", class: size, title: label, "aria-label": label }, ...(shows !== undefined && { children: [shows] }) });
       made.addEventListener("click", () => {
         does(size);
       });
       return made;
     };
-    this.#size = button("actual", { label: "Show at 100% (Ctrl+0)", shows: "100%" });
+    this.#size = button("actual", { label: "Show at 100% (Ctrl+0)" });
     this.element = make("div", {
       attributes: { class: "controls", role: "group", "aria-label": "Size" },
       children: [

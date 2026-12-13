@@ -52,7 +52,7 @@ export class Commands {
       const { session } = this.#ports;
       const groups = groupsIn(board, ids);
       const freed = groups.flatMap((group) => board.childrenOf(group));
-      session.select([...ids.filter((id) => !groups.includes(id)), ...freed]);
+      session.select([...ids, ...freed]);
       session.run(ungroupOps(board, groups), "Ungrouped");
     });
   };

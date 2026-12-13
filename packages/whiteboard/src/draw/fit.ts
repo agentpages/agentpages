@@ -31,7 +31,7 @@ const narrowed = (one: Sought): Sought => {
 const search = (all: readonly Sought[]): Sought[] => {
   all.forEach(write);
   const open = all.filter(({ least, most }) => least < most);
-  const found = all.filter(({ least, most }) => least >= most && most <= SMALLEST);
+  const found = all.filter(({ most }) => most <= SMALLEST);
   return open.length === 0 ? found : [...found, ...search(open.map(narrowed))];
 };
 
@@ -40,8 +40,7 @@ const search = (all: readonly Sought[]): Sought[] => {
  * them out a few times in all. The smallest are broken where their box ends, and what is still too much is cut off.
  */
 export const fitWords = (all: readonly RoomyWords[]): void => {
-  const tooLarge = all.filter((one) => !isFitting(one));
-  const smallest = search(tooLarge.map(({ words, room, size }) => ({ words, room, size, least: SMALLEST, most: size })));
+  const smallest = search(all.map(({ words, room, size }) => ({ words, room, size, least: SMALLEST, most: size })));
   for (const { words, room: [, height] } of smallest) {
     words.classList.add("tight");
     words.style.maxHeight = `${String(height)}px`;

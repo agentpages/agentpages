@@ -21,7 +21,10 @@ interface Span {
   size: number;
 }
 
-const spanOf = ({ left, top, width, height }: Area, axis: "x" | "y"): Span => (axis === "x" ? { start: left, size: width } : { start: top, size: height });
+const spanOn: Readonly<Record<"x" | "y", (area: Area) => Span>> = {
+  x: ({ left, width }) => ({ start: left, size: width }),
+  y: ({ top, height }) => ({ start: top, size: height }),
+};
 
 const placesOn = ({ start, size }: Span, parts: readonly number[]): number[] => parts.map((part) => start + size * part);
 
@@ -36,10 +39,10 @@ const SAME = 0.25;
 
 const guidesOn = (axis: "x" | "y", { area, targets, parts }: { area: Area; targets: readonly Area[]; parts: readonly number[] }): GuideLine[] => {
   const across = axis === "x" ? "y" : "x";
-  return placesOn(spanOf(area, axis), parts).flatMap((at) => {
-    const level = targets.filter((target) => placesOn(spanOf(target, axis), EVERY).some((place) => Math.abs(place - at) < SAME));
+  return placesOn(spanOn[axis](area), parts).flatMap((at) => {
+    const level = targets.filter((target) => placesOn(spanOn[axis](target), EVERY).some((place) => Math.abs(place - at) < SAME));
     if (level.length === 0) return [];
-    const spans = [...level, area].map((one) => spanOf(one, across));
+    const spans = [...level, area].map(spanOn[across]);
     return [{ axis, at, from: Math.min(...spans.map(({ start }) => start)), to: Math.max(...spans.map(({ start, size }) => start + size)) }];
   });
 };
@@ -55,7 +58,7 @@ export interface Snapping {
 /** How far to move a box so that it is level with what is near. */
 export const snapBy = (area: Area, { targets, parts, within }: Snapping): Point => {
   const on = (axis: "x" | "y"): number =>
-    pullTo(placesOn(spanOf(area, axis), parts[axis]), { others: targets.flatMap((target) => placesOn(spanOf(target, axis), EVERY)), within }) ?? 0;
+    pullTo(placesOn(spanOn[axis](area), parts[axis]), { others: targets.flatMap((target) => placesOn(spanOn[axis](target), EVERY)), within }) ?? 0;
   return { x: on("x"), y: on("y") };
 };
 

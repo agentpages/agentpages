@@ -8,7 +8,7 @@ import type { GuideLine, SnapParts } from "../snap/snap.js";
 
 const partsOf = (handle: HandleName): SnapParts => {
   const { x, y } = REACHES[handle];
-  return { x: x === 0 ? [] : [(x + 1) / 2], y: y === 0 ? [] : [(y + 1) / 2] };
+  return { x: [(x + 1) / 2].filter(() => x !== 0), y: [(y + 1) / 2].filter(() => y !== 0) };
 };
 
 /** What a drag of a handle makes of a box, and the guides it is then on. With Shift it keeps its ratio, and without Alt it goes to what is near. */

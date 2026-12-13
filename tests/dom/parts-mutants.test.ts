@@ -1,8 +1,9 @@
 import type { CallResult, ClientPorts, Files } from "@agentpages/client";
-import type { Commit, FileInfo } from "@agentpages/protocol";
+import { type Commit, type FileInfo, UI_INITIALIZE } from "@agentpages/protocol";
 import { expect, test, vi } from "vitest";
 import { createPictures, isArrow, make, makeNamed, makeSvg, Nudge, nudgeOf, openView, refusalOf, Status, type StepFault } from "@agentpages/parts";
 import { manualTimers, portPair } from "../support/bridge.ts";
+import { bench, CAPABILITY, initialized } from "../support/client.ts";
 import { addressed, showPictures } from "../support/pictures.ts";
 import { seeded } from "../support/random.ts";
 
@@ -61,7 +62,7 @@ test("[WHITEBOARD-3] DOM helpers create HTML, custom, and SVG elements while ski
   expect([icon.namespaceURI, icon.getAttribute("viewBox")]).toStrictEqual(["http://www.w3.org/2000/svg", "0 0 10 10"]);
 });
 
-test("[PKG-6] openView shows an alert when connect rejects or lacks state", async () => {
+test("[PKG-6] openView shows an alert when connect rejects and calls show when connected", async () => {
   const [view] = portPair();
   const timers = manualTimers();
   const ports: ClientPorts = { port: view, timers, random: seeded(1), clock: { now: () => 0 }, opId: () => "op-1", report: () => {} };
@@ -74,6 +75,16 @@ test("[PKG-6] openView shows an alert when connect rejects or lacks state", asyn
 
   expect(show).not.toHaveBeenCalled();
   expect(root.querySelector("[role='alert']")?.textContent).toBe("Gone");
+
+  const live = bench();
+  const rootOk = document.createElement("div");
+  const shown = vi.fn<() => void>();
+  const openingOk = openView(rootOk, { ports: live.ports, closed: "Gone", show: shown });
+  await live.host.answer(UI_INITIALIZE, initialized(CAPABILITY));
+  await openingOk;
+
+  expect(shown).toHaveBeenCalledTimes(1);
+  expect(rootOk.querySelector("[role='alert']")).toBeNull();
 });
 
 test("[DOC-56] Status reports loading, saving, faults, and final refusals accurately", () => {
@@ -83,7 +94,11 @@ test("[DOC-56] Status reports loading, saving, faults, and final refusals accura
   const shown = vi.fn<(now: string) => void>();
   const page = status.following<string>({ show: shown, closed });
 
-  expect([status.element.className, status.element.textContent]).toStrictEqual(["status", ""]);
+  expect([status.element.className, status.element.getAttribute("role"), status.element.textContent]).toStrictEqual(["status", "status", ""]);
+  page.current(false);
+  expect(status.element.textContent).toBe("Offline");
+  page.current(true);
+  expect(status.element.textContent).toBe("");
 
   timers.advance(2000);
   expect(status.element.textContent).toBe("Loading…");

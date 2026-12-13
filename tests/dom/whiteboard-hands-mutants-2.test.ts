@@ -76,13 +76,15 @@ test("[WHITEBOARD-2] [WHITEBOARD-3] holding Space or picking the hand tool moves
 
 test("[BOARD-20] arrow keys nudge only when selected, save on arrow release or another key, and unknown keys are ignored", async () => {
   const board = await editFromCorner([NOTE]);
+  const beforeIdleArrow = placeOf(board);
   pressOn("ArrowRight");
-  const idle = [nodeOf(board, "a").style.margin, pressOn("q"), savesOf(board)];
+  const idle = [placeOf(board), nodeOf(board, "a").style.margin, pressOn("q"), savesOf(board)];
   lieUnder(board, "a");
   click(board, [50, 50]);
   const nudged = pressOn("ArrowRight");
   const whileHeld = [nodeOf(board, "a").style.transform, savesOf(board)];
   releaseOn("a");
+  await board.pass();
   const afterOtherRelease = savesOf(board);
   releaseOn("ArrowRight");
   await board.pass();
@@ -99,7 +101,8 @@ test("[BOARD-20] arrow keys nudge only when selected, save on arrow release or a
   pressOn("z", { metaKey: true });
   pressOn("y", { metaKey: true });
 
-  expect(idle).toStrictEqual(["0px", false, 0]);
+  expect(idle[0]).not.toStrictEqual(beforeIdleArrow);
+  expect(idle.slice(1)).toStrictEqual(["0px", false, 0]);
   expect([nudged, whileHeld, afterOtherRelease]).toStrictEqual([true, ["translate(1px)", 0], 0]);
   expect(afterArrowRelease).toStrictEqual(["0px 0px 0px 1px", 1]);
   expect(afterFlushed).toStrictEqual(["1px 0px 0px 1px", 2, true]);
@@ -149,8 +152,7 @@ test("[WHITEBOARD-7] [BOARD-35] keyboard edits keep the board still, wheel updat
   const board = await editBoard([NOTE]);
   const initialPlace = placeOf(board);
   pressOn("a", { metaKey: true });
-  pressOn("ArrowRight", { shiftKey: true });
-  releaseOn("ArrowRight");
+  pressOn("d", { metaKey: true });
   await board.pass();
   const afterKeyboardMove = placeOf(board);
   const outlineBefore = outlinesIn(board);
@@ -168,7 +170,7 @@ test("[WHITEBOARD-7] [BOARD-35] keyboard edits keep the board still, wheel updat
   expect(afterStop).toStrictEqual([true, [], null, "hand"]);
 });
 
-test("[BOARD-35] a forbidden refusal cancels an in-progress drag and resets the element transform", async () => {
+test("[BOARD-35] a forbidden refusal cancels an in-progress drag and stops further pointer moves", async () => {
   const board = await editFromCorner([NOTE]);
   lieUnder(board, "a");
   click(board, [50, 50]);
@@ -177,6 +179,7 @@ test("[BOARD-35] a forbidden refusal cancels an in-progress drag and resets the 
   hold(board, [[50, 50], [100, 100]]);
   const held = nodeOf(board, "a").style.transform;
   await board.pass();
+  canvasOf(board).dispatchEvent(new PointerEvent("pointermove", { clientX: 200, clientY: 200, pointerId: 1, bubbles: true }));
 
   expect([held, nodeOf(board, "a").style.transform]).toStrictEqual(["translate(50px, 50px)", ""]);
 });

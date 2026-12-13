@@ -13,7 +13,7 @@ interface CarriedFile {
 
 /** The files of what is on a clipboard, and the view that it was copied in. */
 interface Carried {
-  from: string;
+  from: unknown;
   files: CarriedFile[];
 }
 
@@ -31,7 +31,7 @@ const isCarriedFile = (value: unknown): value is CarriedFile =>
 const carriedIn = (text: string): Carried => {
   const read = jsonFrom(text);
   const { from, files } = isObject(read) ? read : {};
-  return { from: typeof from === "string" ? from : "", files: Array.isArray(files) ? files.filter(isCarriedFile) : [] };
+  return { from, files: Array.isArray(files) ? files.filter(isCarriedFile) : [] };
 };
 
 const filesOf = (things: readonly NewThing[]): string[] => things.flatMap(({ set = {}, holds = [] }) => [...(typeof set.file === "string" ? [set.file] : []), ...filesOf(holds)]);

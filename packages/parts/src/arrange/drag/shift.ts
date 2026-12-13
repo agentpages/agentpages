@@ -7,7 +7,10 @@ import { ALL_PARTS, type GuideLine, type SnapParts } from "../snap/snap.js";
 const axisOf = ({ x, y }: Point): "x" | "y" => (Math.abs(x) >= Math.abs(y) ? "x" : "y");
 
 /** What snaps of something that goes along one axis, or along both. */
-const partsOn = (axis: "x" | "y" | undefined): SnapParts => ({ ...ALL_PARTS, ...(axis === "x" && { y: [] }), ...(axis === "y" && { x: [] }) });
+const partsOn = (axis: "x" | "y" | undefined): SnapParts => ({
+  x: ALL_PARTS.x.filter(() => axis !== "y"),
+  y: ALL_PARTS.y.filter(() => axis !== "x"),
+});
 
 /** How far a drag moves a box, and the guides it is then on. With Shift it goes straight, and without Alt to what is near. */
 export const shifted = (area: Area, { now: { by: { x, y }, shift, alt }, levels }: { now: HandNow; levels: Levels }): { by: Point; guides: GuideLine[] } => {

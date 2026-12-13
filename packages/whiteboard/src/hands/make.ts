@@ -9,7 +9,7 @@ type Pair = [number, number];
 const MADE: Readonly<Record<BoxTool, { kind: "sticky" | "text" | "shape"; set: Record<string, unknown> }>> = {
   sticky: { kind: "sticky", set: {} },
   text: { kind: "text", set: {} },
-  rect: { kind: "shape", set: { shape: "rect" } },
+  rect: { kind: "shape", set: {} },
   ellipse: { kind: "shape", set: { shape: "ellipse" } },
   diamond: { kind: "shape", set: { shape: "diamond" } },
 };

@@ -28,11 +28,15 @@ test("[WHITEBOARD-7] followPointer enforces mouse and touch slack, pointerId fil
   asWorkedIn();
   const on = document.createElement("div");
   const capture = vi.spyOn(on, "setPointerCapture");
+  const addListener = vi.spyOn(on, "addEventListener");
 
   const mouseClick = startDrag(on, ptr("pointerdown", { clientX: 10, clientY: 20, pointerId: 5 }));
   expect(capture).toHaveBeenCalledWith(5);
+  const lostCall = addListener.mock.calls.find(([event]) => event === "lostpointercapture");
+  expect(lostCall?.[2]).toHaveProperty("signal");
   on.dispatchEvent(ptr("pointermove", { clientX: 100, clientY: 20, pointerId: 9 }));
   on.dispatchEvent(ptr("pointerup", { clientX: 100, clientY: 20, pointerId: 9 }));
+  expect(mouseClick.events).toStrictEqual([]);
   on.dispatchEvent(ptr("pointermove", { clientX: 12, clientY: 20, pointerId: 5 }));
   const preKey = new KeyboardEvent("keydown", { key: "Escape", cancelable: true });
   window.dispatchEvent(preKey);
@@ -59,9 +63,11 @@ test("[WHITEBOARD-7] followPointer captures Shift/Alt/Escape keys, lostpointerca
   onTestFinished(() => { on.remove(); });
   const bubbled = vi.fn<() => void>();
   on.addEventListener("keydown", bubbled);
+  on.addEventListener("keyup", bubbled);
 
   const drag = startDrag(on, ptr("pointerdown", { clientX: 10, clientY: 20 }));
   on.dispatchEvent(ptr("pointermove", { clientX: 13, clientY: 20 }));
+  on.dispatchEvent(ptr("pointermove", { clientX: 14, clientY: 20 }));
   drawFrame();
 
   const shiftDown = new KeyboardEvent("keydown", { key: "Shift", shiftKey: true, bubbles: true, cancelable: true });
@@ -71,6 +77,7 @@ test("[WHITEBOARD-7] followPointer captures Shift/Alt/Escape keys, lostpointerca
 
   const altUp = new KeyboardEvent("keyup", { key: "Alt", shiftKey: true, altKey: true, bubbles: true, cancelable: true });
   on.dispatchEvent(altUp);
+  expect([altUp.defaultPrevented, bubbled.mock.calls.length]).toStrictEqual([true, 0]);
   drawFrame();
 
   const otherKey = new KeyboardEvent("keydown", { key: "a", bubbles: true, cancelable: true });
@@ -83,9 +90,9 @@ test("[WHITEBOARD-7] followPointer captures Shift/Alt/Escape keys, lostpointerca
   drawFrame();
   expect(drag.events).toStrictEqual([
     "begin",
-    ["move", { at: { x: 13, y: 20 }, shift: false, alt: false }],
-    ["move", { at: { x: 13, y: 20 }, shift: true, alt: false }],
-    ["move", { at: { x: 13, y: 20 }, shift: true, alt: true }],
+    ["move", { at: { x: 14, y: 20 }, shift: false, alt: false }],
+    ["move", { at: { x: 14, y: 20 }, shift: true, alt: false }],
+    ["move", { at: { x: 14, y: 20 }, shift: true, alt: true }],
     "cancel",
   ]);
 
@@ -143,19 +150,36 @@ test("[WHITEBOARD-2] scrollAtEdges scrolls proportionally near all four edges an
   expect(deltas).toHaveLength(6);
 });
 
-test("[WHITEBOARD-7] awaitHold fires held after 300ms, tapped on early release, and cancels on move beyond 8px or pointercancel", () => {
+test("[WHITEBOARD-7] awaitHold fires held after 300ms and cleans up listeners", () => {
   const on = document.createElement("div");
   const timers = manualTimers();
 
-  const held1 = vi.fn<() => void>();
-  const tapped1 = vi.fn<() => void>();
-  awaitHold({ on, pressed: ptr("pointerdown", { clientX: 10, clientY: 20 }), timers, held: held1, tapped: tapped1 });
+  const held = vi.fn<() => void>();
+  const tapped = vi.fn<() => void>();
+  const cancel = vi.fn<() => void>();
+  const trackedTimers = {
+    after: (ms: number, run: () => void) => {
+      const stop = timers.after(ms, run);
+      return () => {
+        cancel();
+        stop();
+      };
+    },
+  };
+  awaitHold({ on, pressed: ptr("pointerdown", { clientX: 10, clientY: 20 }), timers: trackedTimers, held, tapped });
   on.dispatchEvent(ptr("pointermove", { clientX: 18, clientY: 20 }));
   timers.advance(299);
-  expect(held1).not.toHaveBeenCalled();
+  expect(held).not.toHaveBeenCalled();
   timers.advance(1);
+  on.dispatchEvent(ptr("pointercancel"));
+  on.dispatchEvent(ptr("pointermove", { clientX: 40, clientY: 20 }));
   on.dispatchEvent(ptr("pointerup", { clientX: 18, clientY: 20 }));
-  expect([held1.mock.calls.length, tapped1.mock.calls.length]).toStrictEqual([1, 0]);
+  expect([held.mock.calls.length, tapped.mock.calls.length, cancel.mock.calls.length]).toStrictEqual([1, 0, 0]);
+});
+
+test("[WHITEBOARD-7] awaitHold fires tapped on early release and cancels on move beyond 8px or pointercancel", () => {
+  const on = document.createElement("div");
+  const timers = manualTimers();
 
   const held2 = vi.fn<() => void>();
   const tapped2 = vi.fn<() => void>();

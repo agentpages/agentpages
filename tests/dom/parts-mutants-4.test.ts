@@ -35,6 +35,20 @@ test("[WHITEBOARD-10] slotAt finds the nearest box along x or y and places the s
     line: { left: 100, top: 126, width: 50, height: 0 },
   });
   expect(slotAt({ x: 125, y: 10 }, { areas, axis: "x", gap: 4 })?.beside).toBe(1);
+  expect(slotAt({ x: 60, y: 35 }, { areas, axis: "x", gap: 4 })?.beside).toBe(0);
+});
+
+test("[WHITEBOARD-10] slotAt measures distance to box edges along both axes", () => {
+  const vertical = [
+    { left: 10, top: 20, width: 40, height: 30 },
+    { left: 10, top: 100, width: 40, height: 30 },
+  ];
+  const wide = [
+    { left: 70, top: 80, width: 20, height: 40 },
+    { left: 100, top: 80, width: 200, height: 40 },
+  ];
+  expect(slotAt({ x: 30, y: 60 }, { areas: vertical, axis: "y", gap: 4 })?.beside).toBe(0);
+  expect(slotAt({ x: 125, y: 100 }, { areas: wide, axis: "x", gap: 4 })?.beside).toBe(1);
 });
 
 test("[WHITEBOARD-7] snapBy, guidesOf, and Levels snap to nearest targets within scale-adjusted reach", () => {
@@ -116,8 +130,9 @@ test("[WHITEBOARD-7] Overlay grip enforces handle room thresholds, cursors, isOn
   const grip = child(overlay.element, ".grip");
   const pressed: string[] = [];
   overlay.onHandle((handle) => { pressed.push(handle); });
-  child(overlay.element, "[data-handle='se']").dispatchEvent(new MouseEvent("pointerdown"));
-  expect(pressed).toStrictEqual(["se"]);
+  const se = child(overlay.element, "[data-handle='se']");
+  se.dispatchEvent(new MouseEvent("pointerdown"));
+  expect([se.className, pressed]).toStrictEqual(["handle", ["se"]]);
 
   const projection = { scale: 2, origin: { x: 10, y: 20 } };
   overlay.show({ ...NO_MARKS, grip: { area: { left: 0, top: 0, width: 24, height: 23.5, angle: 90 }, canTurn: false } }, projection);

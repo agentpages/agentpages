@@ -112,9 +112,8 @@ export class Session {
 
   /** Outlines what a click would select. */
   hover(id?: string): void {
-    const isOther = id !== this.#hovered;
     this.#hovered = id;
-    if (isOther) this.mark();
+    this.mark();
   }
 
   /** Writes what was done. Returns the ids of what that made, which is selected then. */
@@ -122,7 +121,6 @@ export class Session {
     const outcome = this.#doing?.outcome ?? NOTHING_DONE;
     this.#doing = undefined;
     const made = this.run(opsOf(outcome));
-    this.#show();
     this.mark();
     if (outcome.selects !== undefined) this.#saySelection();
     if (outcome.isPlaced === true && this.#board !== undefined) this.#ports.say(placeInWords(this.#board, this.#selected));
@@ -140,7 +138,6 @@ export class Session {
     if (ops.length === 0) return [];
     const made = this.#ports.write(ops, this.#selected);
     if (made.length > 0) this.select(made);
-    this.#ports.changed();
     if (done !== undefined) this.#ports.say(done);
     return made;
   }

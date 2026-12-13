@@ -43,13 +43,11 @@ const setsOf = (elements: readonly BoardElement[], scaling: Scaling): Map<string
 /** The elements that are in sight and stay where they are, by which what is moved can stand. */
 const levelsOf = (board: Board, { held, sight }: { held: readonly BoardElement[]; sight: InSight }): Levels => {
   const ids = new Set(held.map(({ id }) => id));
-  const areas: Area[] = [];
-  for (const id of sight.ids) {
+  const boxes = sight.ids.map((id) => {
     const element = ids.has(id) ? undefined : board.elements.get(id);
-    const box = element === undefined || element.kind === "line" ? undefined : boxOf(element, board);
-    if (box !== undefined) areas.push(areaOf(box));
-  }
-  return new Levels(areas, sight.scale);
+    return element === undefined || element.kind === "line" ? undefined : boxOf(element, board);
+  });
+  return new Levels(boxes.filter((box) => box !== undefined).map(areaOf), sight.scale);
 };
 
 /** What a drag makes of the box around some elements, and the guides that this is on. */

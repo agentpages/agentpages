@@ -14,7 +14,7 @@ const wordsIn = (element: BoardElement): string => ("text" in element ? element.
 
 /** Elements as a clipboard holds them for a board, and as words for all else. */
 export const clipOf = (board: Board, ids: readonly string[]): { things: NewThing[]; words: string } => ({
-  things: freedThings(board, thingsOf(board, ids)),
+  things: freedThings(board, ids),
   words: drawnOf(board, ids).map(wordsIn).filter((words) => words !== "").join("\n"),
 });
 
@@ -48,10 +48,18 @@ export const noteFrom = (words: string, seen: BoardBox): NewThing[] => {
   return [{ ...note, set: { ...note.set, text } }];
 };
 
-const spotsIn = (things: readonly NewThing[]): string[] => things.flatMap(({ set = {}, holds }) => [...("at" in set ? [JSON.stringify(set.at)] : []), ...(holds === undefined ? [] : spotsIn(holds))]);
+const spotsIn = (things: readonly NewThing[]): string[] => {
+  const spots: string[] = [];
+  for (const { set = {}, holds } of things) {
+    if ("at" in set) spots.push(JSON.stringify(set.at));
+    if (holds !== undefined) spots.push(...spotsIn(holds));
+  }
+  return spots;
+};
 
 /** The things so far aside that none of them lies just over an element of the board. */
 export const clearOf = (board: Board, things: readonly NewThing[]): readonly NewThing[] => {
-  const taken = new Set([...board.elements.values()].flatMap((element) => ("at" in element ? [JSON.stringify(element.at)] : [])));
+  const taken = new Set<string>();
+  for (const element of board.elements.values()) if ("at" in element) taken.add(JSON.stringify(element.at));
   return spotsIn(things).some((spot) => taken.has(spot)) ? clearOf(board, shiftedThings(things, APART)) : things;
 };

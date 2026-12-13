@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { click, drag, editFromCorner, gripOf, hold, letGo, lieUnder, LINE, lineEnd, NOTE, outlinesIn, savesOf } from "../support/board-hands.ts";
+import { click, drag, editFromCorner, gripOf, hold, letGo, lieUnder, LINE, lineEnd, NOTE, outlinesIn, pullHandle, savesOf } from "../support/board-hands.ts";
 import { canvasOf, nodeOf, one, pressOn, toldIn, type ViewedBoard } from "../support/whiteboard-view.ts";
 
 const hoverIn = (board: ViewedBoard): HTMLElement | null => board.element.querySelector(".hover:not([hidden])");
@@ -42,10 +42,14 @@ test("[BOARD-38] pointer selection handles press, Shift toggle, Shift drag, and 
   hold(board, [[50, 50], [60, 50], [80, 50]], { shiftKey: true });
   const shiftDraggedBoth = outlinesIn(board).length;
   letGo(board, [80, 50]);
+  click(board, [80, 50]);
+  hold(board, [[80, 50], [90, 50], [100, 50]], { shiftKey: true });
+  const shiftDragAlreadyHeld = outlinesIn(board).length;
+  letGo(board, [100, 50]);
   lieUnder(board);
   click(board, [500, 500]);
 
-  expect([onDown, afterShiftEmpty, afterShiftAdd, heldKeepsBoth, clickBAlone, shiftDraggedBoth, outlinesIn(board).length]).toStrictEqual([1, 1, 2, 2, 1, 2, 0]);
+  expect([onDown, afterShiftEmpty, afterShiftAdd, heldKeepsBoth, clickBAlone, shiftDraggedBoth, shiftDragAlreadyHeld, outlinesIn(board).length]).toStrictEqual([1, 1, 2, 2, 1, 2, 1, 0]);
 });
 
 test("[BOARD-38] marquee framing shows its box, skips empty groups, replaces selection without Shift, and adds with Shift", async () => {
@@ -59,29 +63,22 @@ test("[BOARD-38] marquee framing shows its box, skips empty groups, replaces sel
   lieUnder(board);
   hold(board, [[10, 10], [20, 20], [200, 200]]);
   const box = marqueeIn(board);
-  const frameShown = [box !== null, box?.style.width !== "0px", box?.style.height !== "0px"];
+  const frameShown = [box?.style.width, box?.style.height, box?.style.transform];
   letGo(board, [200, 200]);
   const replaced = outlinesIn(board);
   drag(board, [[380, 10], [390, 20], [520, 200]], { shiftKey: true });
 
-  expect(frameShown).toStrictEqual([true, true, true]);
+  expect(frameShown).toStrictEqual(["190px", "190px", "translate(10px, 10px) rotate(0deg)"]);
   expect([replaced, outlinesIn(board).length]).toStrictEqual([["translate(50px, 50px) rotate(0deg)"], 2]);
 });
 
-test("[BOARD-38] [WHITEBOARD-9] framing and Alt-copying inside a nested group stay within the inner group", async () => {
+test("[BOARD-38] [WHITEBOARD-9] framing and Alt-copying inside a group stay within that group", async () => {
   const board = await editFromCorner([
-    {
-      id: "outer",
-      kind: "group",
-      holds: [
-        one("out", "sticky", { at: [0, 0], size: [80, 80], text: "Out" }),
-        { id: "inner", kind: "group", holds: [one("x", "sticky", { at: [100, 0], size: [80, 80], text: "X" }), one("y", "sticky", { at: [200, 0], size: [80, 80], text: "Y" })] },
-      ],
-    },
+    one("out", "sticky", { at: [0, 0], size: [80, 80], text: "Out" }),
+    { id: "inner", kind: "group", holds: [one("x", "sticky", { at: [100, 0], size: [80, 80], text: "X" }), one("y", "sticky", { at: [200, 0], size: [80, 80], text: "Y" })] },
   ]);
   lieUnder(board, "x");
   click(board, [140, 40]);
-  canvasOf(board).dispatchEvent(new MouseEvent("dblclick", { clientX: 140, clientY: 40, bubbles: true }));
   canvasOf(board).dispatchEvent(new MouseEvent("dblclick", { clientX: 140, clientY: 40, bubbles: true }));
   lieUnder(board);
   drag(board, [[10, 10], [50, 50], [290, 90]]);
@@ -95,10 +92,10 @@ test("[BOARD-38] [WHITEBOARD-9] framing and Alt-copying inside a nested group st
 
   expect(innerFramed).toBe(2);
   expect(innerGroupAfterCopy).toStrictEqual(["translate(100px) rotate(0deg)"]);
-  expect(toldIn(board).length).toBe(6);
+  expect(toldIn(board).length).toBe(5);
 });
 
-test("[BOARD-20] [WHITEBOARD-4] non-primary or secondary button presses are ignored on canvas, resize handles, turn handle, and line ends", async () => {
+test("[BOARD-20] [WHITEBOARD-4] non-primary or secondary button drags are ignored on canvas, resize handles, turn handle, and line ends", async () => {
   const pair = [one("a", "sticky", { size: [100, 100], at: [0, 0], text: "A" }), one("b", "sticky", { size: [100, 100], at: [300, 0], text: "B" }), LINE];
   const board = await editFromCorner(pair);
   lieUnder(board, "a");
@@ -107,16 +104,23 @@ test("[BOARD-20] [WHITEBOARD-4] non-primary or secondary button presses are igno
   const beforeSelect = outlinesIn(board).length;
   click(board, [50, 50]);
   const se = gripOf(board, "se");
-  se.dispatchEvent(new PointerEvent("pointerdown", { clientX: 100, clientY: 100, button: 2, isPrimary: true, bubbles: true }));
-  se.dispatchEvent(new PointerEvent("pointerdown", { clientX: 100, clientY: 100, button: 0, isPrimary: false, bubbles: true }));
-  const turn = board.element.querySelector<HTMLElement>('[data-handle="turn"]');
-  turn?.dispatchEvent(new PointerEvent("pointerdown", { clientX: 50, clientY: -20, button: 0, isPrimary: true, bubbles: true }));
+  lieUnder(board);
+  pullHandle(board, se, [[100, 100], [120, 120], [150, 150]], { button: 2 });
+  pullHandle(board, se, [[100, 100], [120, 120], [150, 150]], { isPrimary: false });
+  pullHandle(board, gripOf(board, "turn"), [[50, -20], [70, 0], [100, 20]]);
+
+  const end = lineEnd(board, "to");
+  let hiddenEndBubbled = false;
+  const onHidden = (): void => { hiddenEndBubbled = true; };
+  canvasOf(board).addEventListener("pointerdown", onHidden);
+  end.dispatchEvent(new PointerEvent("pointerdown", { clientX: 300, clientY: 50, button: 0, isPrimary: true, pointerId: 1, bubbles: true }));
+  canvasOf(board).removeEventListener("pointerdown", onHidden);
+  letGo(board, [300, 50]);
 
   lieUnder(board, "l");
   click(board, [200, 50]);
-  const end = lineEnd(board, "to");
-  end.dispatchEvent(new PointerEvent("pointerdown", { clientX: 300, clientY: 50, button: 2, isPrimary: true, bubbles: true }));
-  end.dispatchEvent(new PointerEvent("pointerdown", { clientX: 300, clientY: 50, button: 0, isPrimary: false, bubbles: true }));
+  pullHandle(board, end, [[300, 50], [250, 100], [200, 200]], { button: 2 });
+  pullHandle(board, end, [[300, 50], [250, 100], [200, 200]], { isPrimary: false });
   let canvasSawPull = false;
   const onDown = (): void => { canvasSawPull = true; };
   canvasOf(board).addEventListener("pointerdown", onDown);
@@ -125,10 +129,10 @@ test("[BOARD-20] [WHITEBOARD-4] non-primary or secondary button presses are igno
   letGo(board, [300, 50]);
   lieUnder(board);
   click(board, [500, 500]);
-  end.dispatchEvent(new PointerEvent("pointerdown", { clientX: 300, clientY: 50, button: 0, isPrimary: true, bubbles: true }));
+  pullHandle(board, end, [[300, 50], [250, 100], [200, 200]]);
   await board.pass();
 
-  expect([beforeSelect, canvasSawPull, savesOf(board), nodeOf(board, "a").style.width]).toStrictEqual([0, false, 0, "100px"]);
+  expect([beforeSelect, hiddenEndBubbled, canvasSawPull, savesOf(board), nodeOf(board, "a").style.width]).toStrictEqual([0, true, false, 0, "100px"]);
 });
 
 test("[BOARD-20] [WHITEBOARD-7] double-clicking empty board places text only in select mode, and handle drags restore the canvas cursor on drop and cancel", async () => {

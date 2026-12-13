@@ -1,8 +1,9 @@
 import { expect, test } from "vitest";
-import { click, drag, editFromCorner, hold, hover, letGo, lieUnder, outlinesIn, pressInField, savesOf, spokenIn } from "../support/board-hands.ts";
+import { click, drag, editFromCorner, hold, hover, letGo, lieUnder, outlinesIn, pressInField, savesOf, spokenIn, type } from "../support/board-hands.ts";
 import { inserting, setting } from "../support/drawn-boards.ts";
 import { inside } from "../support/opened-view.ts";
 import { nodeOf, one, paintedIn, pressOn, touch, type ViewedBoard, viewBoard } from "../support/whiteboard-view.ts";
+import { clipOn } from "../support/worked-in.ts";
 
 const note = (id: string, left: number): ReturnType<typeof one> => one(id, "sticky", { size: [100, 100], at: [left, 0], text: id.toUpperCase() });
 
@@ -14,6 +15,8 @@ const handlesIn = (board: ViewedBoard): string[] =>
 const endsCount = (board: ViewedBoard): number => board.element.querySelectorAll("[data-end]:not([hidden])").length;
 
 const hoverCount = (board: ViewedBoard): number => board.element.querySelectorAll(".hover:not([hidden])").length;
+
+const lastId = (board: ViewedBoard): string => paintedIn(board).split(" ").at(-1) ?? "";
 
 test("[WHITEBOARD-9] undo and redo buttons track history, restore selection, and remote edits are not re-saved", async () => {
   const board = await editFromCorner([note("a", 0), note("b", 200)]);
@@ -30,29 +33,54 @@ test("[WHITEBOARD-9] undo and redo buttons track history, restore selection, and
   await board.pass();
   const afterNoopRedo = savesOf(board);
   pressOn("z", { metaKey: true });
+  await board.pass();
   const afterUndo = [isDisabled(board, ".undo"), isDisabled(board, ".redo")];
+  pressOn("Delete");
+  await board.pass();
+  const afterDeletedUndo = [spokenIn(board), savesOf(board)];
   pressOn("z", { metaKey: true, shiftKey: true });
-  const afterRedo = [isDisabled(board, ".undo"), isDisabled(board, ".redo"), outlinesIn(board).length];
+  const afterRedo = [isDisabled(board, ".undo"), isDisabled(board, ".redo"), outlinesIn(board)];
 
-  expect([initial, afterRemoteUndo, afterDup, afterNoopRedo, afterUndo, afterRedo]).toStrictEqual([
+  expect([initial, afterRemoteUndo, afterDup, afterNoopRedo, afterUndo, afterDeletedUndo, afterRedo]).toStrictEqual([
     [true, true],
     0,
     [false, true, 1],
     1,
     [true, false],
-    [false, true, 1],
+    ["Nothing selected", 2],
+    [false, true, ["translate(16px, 16px) rotate(0deg)"]],
   ]);
 });
 
-test("[WHITEBOARD-9] escaping an empty new text element unmakes it without leaving redo", async () => {
+test("[WHITEBOARD-9] undo selects the second step target and generated ids avoid taken ids", async () => {
+  const board = await editFromCorner([note("a", 0), note("b", 200)]);
+  lieUnder(board, "a");
+  drag(board, [[10, 10], [20, 10], [60, 10]]);
+  lieUnder(board, "b");
+  drag(board, [[210, 10], [220, 10], [260, 10]]);
+  pressOn("z", { metaKey: true });
+  const undoneSecond = spokenIn(board);
+  pressOn("d", { metaKey: true });
+  const firstId = lastId(board);
+  const board2 = await editFromCorner([note(firstId, 0)]);
+  lieUnder(board2, firstId);
+  click(board2, [10, 10]);
+  pressOn("d", { metaKey: true });
+
+  expect([undoneSecond, paintedIn(board2).split(" ").length]).toStrictEqual(["Note: B, selected", 2]);
+});
+
+test("[WHITEBOARD-9] escaping an empty new text element unmakes it, saves the unmake, and leaves no redo", async () => {
   const board = await editFromCorner([note("a", 0)]);
   pressOn("t");
   lieUnder(board);
   click(board, [300, 300]);
   pressInField(board, "Escape");
   await board.pass();
+  const afterEscape = [paintedIn(board), isDisabled(board, ".undo"), isDisabled(board, ".redo"), savesOf(board)];
+  pressOn("z", { metaKey: true, shiftKey: true });
 
-  expect([paintedIn(board), isDisabled(board, ".undo"), isDisabled(board, ".redo"), savesOf(board) > 0]).toStrictEqual(["a", true, true, true]);
+  expect([afterEscape, paintedIn(board)]).toStrictEqual([["a", true, true, 2], "a"]);
 });
 
 test("[WHITEBOARD-1] editing keys while board is still loading do not fail", async () => {
@@ -74,10 +102,10 @@ test("[BOARD-35] refusal stops old follow loop before restarting", async () => {
   await board.pass();
   board.denied.clear();
   const beforePolls = board.asked.filter((m) => m === "agentpages/state/commits").length;
-  await board.pass(2000);
+  await board.edit(setting("a", { text: "X" }));
   const afterPolls = board.asked.filter((m) => m === "agentpages/state/commits").length;
 
-  expect(afterPolls - beforePolls).toBeLessThanOrEqual(2);
+  expect(afterPolls - beforePolls).toBe(1);
 });
 
 test("[WHITEBOARD-8] selection, placement, hover, and no-op order announce and mark accurately", async () => {
@@ -143,17 +171,32 @@ test("[WHITEBOARD-4] single text shows width-only handles, two texts show all ha
   ]);
 });
 
-test("[WHITEBOARD-1] remote edits during hold, remote delete of selected/held element, and pinch cancel work cleanly", async () => {
+test("[WHITEBOARD-1] marquee announces only on drop and typing keeps selection announcement", async () => {
+  const board = await editFromCorner([note("a", 0), note("b", 200)]);
+  lieUnder(board);
+  hold(board, [[-10, -10], [0, 0], [120, 120]]);
+  const duringMarquee = spokenIn(board);
+  letGo(board, [120, 120]);
+  const afterMarquee = spokenIn(board);
+  pressOn("Enter");
+  type(board, "A2");
+  pressInField(board, "Escape");
+  const afterType = spokenIn(board);
+  const emptyGrp = await editFromCorner([]);
+  clipOn(document.body, { type: "paste", clipboard: new Map([["application/x-agentpages-board", '[{"id":"g","kind":"group"}]']]) });
+  pressOn("a", { metaKey: true });
+
+  expect([duringMarquee, afterMarquee, afterType, outlinesIn(emptyGrp)]).toStrictEqual(["", "Note: A, selected", "Note: A, selected", []]);
+});
+
+test("[WHITEBOARD-1] remote edits during drag show immediately, pinch cancels, and remote delete clears selection", async () => {
   const board = await editFromCorner([note("a", 0), note("b", 200)]);
   lieUnder(board, "a");
-  hold(board, [[10, 10]]);
-  await board.edit(inserting(note("c", 400)));
-  letGo(board, [10, 10]);
-  const afterHoldEdit = [paintedIn(board), nodeOf(board, "a").style.margin];
   hold(board, [[10, 10], [30, 30]]);
-  const movedOutline = outlinesIn(board)[0];
+  await board.edit(inserting(note("c", 400)));
+  const duringHoldEdit = paintedIn(board);
   touch(board, "down", { at: [200, 200], pointerId: 2 });
-  const afterCancel = [nodeOf(board, "a").style.margin, outlinesIn(board)[0] !== movedOutline];
+  const afterCancel = nodeOf(board, "a").style.margin;
   touch(board, "up", { at: [10, 10], pointerId: 1 });
   touch(board, "up", { at: [200, 200], pointerId: 2 });
   hold(board, [[10, 10], [30, 30]]);
@@ -163,11 +206,8 @@ test("[WHITEBOARD-1] remote edits during hold, remote delete of selected/held el
   lieUnder(board, "b");
   click(board, [210, 10]);
   await board.edit({ op: "delete", root: "elements", ids: ["b"], force: true });
+  const beforeDel = savesOf(board);
+  pressOn("Delete");
 
-  expect([afterHoldEdit, afterCancel, lostMsg, outlinesIn(board)]).toStrictEqual([
-    ["a b c", "0px"],
-    ["0px", true],
-    "Someone deleted what you had hold of",
-    [],
-  ]);
+  expect([duringHoldEdit, afterCancel, lostMsg, savesOf(board) - beforeDel]).toStrictEqual(["a b c", "0px", "Someone deleted what you had hold of", 0]);
 });

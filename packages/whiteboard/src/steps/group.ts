@@ -3,10 +3,9 @@ import { siblingsIn } from "./order.js";
 
 /** Puts two or more elements that stand together into a group, in the place of the one on top. */
 export const groupOps = (board: Board, { ids, id }: { ids: readonly string[]; id: string }): ThingOp[] => {
-  const groups = [...siblingsIn(board, ids).values()];
-  const members = groups.length === 1 ? groups[0] : undefined;
-  const last = members !== undefined && members.length >= 2 ? members.at(-1) : undefined;
-  if (members === undefined || last === undefined) return [];
+  const [members, second] = siblingsIn(board, ids).values();
+  const last = members?.at(-1);
+  if (members === undefined || second !== undefined || members.length < 2 || last === undefined) return [];
   return [
     { op: "insert", root: ELEMENTS, things: [{ id, kind: "group" }], at: { side: "after", of: last } },
     { op: "move", root: ELEMENTS, ids: members, at: { side: "end", in: id } },

@@ -23,9 +23,8 @@ export class Status {
   #isLoaded = false;
   #isLate = false;
   #isCurrent = true;
-  #isSaved = true;
+  #saving: "saved" | "saving" | "slow" = "saved";
   #isAnswered = true;
-  #isSlow = false;
   #fault = "";
   #stopWaiting: Cancel = nothing;
   readonly #timers: Timers;
@@ -42,11 +41,10 @@ export class Status {
   unsent(count: number, isAnswered: boolean): void {
     this.#stopWaiting();
     this.#isAnswered = isAnswered;
-    this.#isSaved = count === 0;
-    if (!this.#isSaved) this.#fault = "";
-    this.#isSlow = false;
-    this.#stopWaiting = this.#isSaved ? nothing : this.#timers.after(PATIENCE_MS, () => {
-      this.#isSlow = true;
+    this.#saving = count === 0 ? "saved" : "saving";
+    if (this.#saving !== "saved") this.#fault = "";
+    this.#stopWaiting = this.#saving === "saved" ? nothing : this.#timers.after(PATIENCE_MS, () => {
+      this.#saving = "slow";
       this.#say();
     });
     this.#say();
@@ -82,9 +80,9 @@ export class Status {
     const isWaiting = this.#isLate && !this.#isLoaded;
     const told: [boolean, string][] = [
       [this.#fault !== "", this.#fault],
-      [!this.#isCurrent || !this.#isAnswered, this.#isSaved ? "Offline" : "Offline, will save when reconnected"],
+      [!this.#isCurrent || !this.#isAnswered, this.#saving === "saved" ? "Offline" : "Offline, will save when reconnected"],
       [isWaiting, "Loading…"],
-      [!this.#isSaved && this.#isSlow, "Saving…"],
+      [this.#saving === "slow", "Saving…"],
     ];
     this.element.textContent = told.find(([applies]) => applies)?.[1] ?? "";
   }

@@ -93,7 +93,13 @@ test("[WHITEBOARD-7] shifted locks to the stronger axis with Shift and skips sna
 
 test("[WHITEBOARD-7] stretched snaps only the dragged handle edges and bypasses snap on Alt, Shift, or angle", () => {
   const box = { left: 10, top: 20, width: 100, height: 50, angle: 0 };
-  const levels = new Levels([{ left: 12, top: 18, width: 120, height: 64 }], 1);
+  const levels = new Levels(
+    [
+      { left: 12, top: 18, width: 120, height: 64 },
+      { left: 60, top: 45, width: 10, height: 10 },
+    ],
+    1,
+  );
 
   expect(stretched(box, { handle: "e", now: hand({ x: 20, y: 0, alt: true }), levels }).guides).toStrictEqual([]);
   expect(stretched(box, { handle: "se", now: hand({ x: 20, y: 0, shift: true }), levels })).toStrictEqual({

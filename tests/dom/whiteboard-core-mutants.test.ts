@@ -17,7 +17,7 @@ test("[WHITEBOARD-1] whiteboard type describes the board", () => {
 
 test("[BOARD-22] words that fit horizontally on the edge stay full size, and words shrunk above 10px are not marked tight", async () => {
   const board = await viewBoard([
-    one("edge", "sticky", { at: [0, 0], size: [100, 100], text: "ABCDEFGHI" }),
+    one("edge", "sticky", { at: [0, 0], size: [104, 100], text: "ABCDEFGHIJ" }),
     one("mid", "sticky", { at: [200, 0], size: [100, 100], text: "LongerWord" }),
   ]);
   const [edgeWords, midWords] = [inside(nodeOf(board, "edge"), ".words"), inside(nodeOf(board, "mid"), ".words")];
@@ -48,6 +48,11 @@ test("[WHITEBOARD-2] diagonal lines with both heads draw exact paths and reverse
     "M7.353910524340094 7.353910524340094L92.6460894756599 92.6460894756599",
     "M100 100L86.94680881929634 94.66841486985342L94.66841486985342 86.94680881929634Z",
     "M0 0L13.053191180703667 5.331585130146568L5.331585130146568 13.053191180703667Z",
+  ]);
+  expect(pathsOf(board, "rev")).toStrictEqual([
+    "M92.6460894756599 92.6460894756599L7.353910524340094 7.353910524340094",
+    "M0 0L13.053191180703667 5.331585130146568L5.331585130146568 13.053191180703667Z",
+    "M100 100L86.94680881929634 94.66841486985342L94.66841486985342 86.94680881929634Z",
   ]);
   expect([nodeOf(board, "rev").style.margin, nodeOf(board, "rev").style.width, nodeOf(board, "rev").style.height]).toStrictEqual(["20px 0px 0px 10px", "100px", "100px"]);
 });
@@ -114,4 +119,15 @@ test("[BOARD-17] editing a picture alt keeps its existing img src without rewrit
   observer.disconnect();
 
   expect([img.getAttribute("alt"), mutations.length]).toStrictEqual(["After", 0]);
+});
+
+test("[WHITEBOARD-1] deleting and undoing an element creates a fresh reading item", async () => {
+  const board = await editFromCorner([note("a", [0, 0])]);
+  const oldLi = inside(board.element, ".said").children[0];
+  lieUnder(board, "a");
+  click(board, [10, 10]);
+  pressOn("Delete");
+  pressOn("z", { metaKey: true });
+
+  expect(inside(board.element, ".said").children[0]).not.toBe(oldLi);
 });

@@ -46,8 +46,9 @@ export class Typing {
   /** Lets a person type in an element, if it holds words. */
   open(id: string, isNew = false): void {
     const { board } = this.#ports.session;
-    const element = board?.elementOf(id);
-    if (board === undefined || !holdsWords(element)) return;
+    if (board === undefined) return;
+    const element = board.elementOf(id);
+    if (!holdsWords(element)) return;
     this.#editing = { id, isNew };
     this.field.open(element);
     this.#ports.hideWords(id);
