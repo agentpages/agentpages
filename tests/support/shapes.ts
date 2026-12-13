@@ -98,6 +98,7 @@ const UNDECLARED_FIELDS: Record<string, string> = {
   baseVersion: "number",
   threadId: "string",
   format: "string",
+  states: "boolean",
 };
 
 const KEYWORDS: Record<string, string> = {

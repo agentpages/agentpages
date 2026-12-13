@@ -9,13 +9,19 @@ import { changesOf, historyOf, lines, merge, ofTexts, removeText, restore, state
 const lineOf = (bytes: number, n: number): string => `${String(n).padStart(bytes - 2, "a")}=x`;
 
 const ON_BOTH: ActingCases = {
-  "[LIVE-2] the data of a live document is empty, and get alone returns its state, also once it is deleted": async (acting) => {
+  "[LIVE-2] the data of a live document is empty, and get returns its state, also once it is deleted, and so does a list that is asked for states": async (acting) => {
     const { commit } = await acting.ok(COMMIT, committing([merge("a", "1=h", "2=i"), merge("c", "1=h")]));
     await acting.ok(COMMIT, committing([removeText("c")]));
     const document = within(TEXTS, stored(commit, { id: "a", data: {}, revision: 1 }));
     return {
-      got: [await acting.ok(STATE_GET, text("a")), await acting.ok(STATE_GET, text("b")), await acting.ok(STATE_GET, text("c")), await acting.ok(STATE_LIST, within(TEXTS, listing()))],
-      want: [{ document, state: lines("1=h", "2=i") }, { document: null }, { document: null, state: lines("1=") }, { documents: [document], seq: 2 }],
+      got: [await acting.ok(STATE_GET, text("a")), await acting.ok(STATE_GET, text("b")), await acting.ok(STATE_GET, text("c")), await acting.ok(STATE_LIST, within(TEXTS, listing())), await acting.ok(STATE_LIST, { ...within(TEXTS, listing()), states: true })],
+      want: [
+        { document, state: lines("1=h", "2=i") },
+        { document: null },
+        { document: null, state: lines("1=") },
+        { documents: [document], seq: 2 },
+        { documents: [{ ...document, state: lines("1=h", "2=i") }], seq: 2 },
+      ],
     };
   },
 
@@ -131,6 +137,17 @@ const ON_BOTH: ActingCases = {
       ],
       want: [["InvalidParams", 1], ["LimitExceeded", 1], 2, maxLiveBytes],
     };
+  },
+
+  "[LIVE-19] a page of a list with states ends before they are more than maxLiveBytes, and the next one goes on from there": async (acting, driver) => {
+    const { maxUpdateBytes, maxLiveBytes } = limitsOf(driver);
+    const rows = Math.ceil((maxLiveBytes * 2) / 3 / maxUpdateBytes);
+    const large = (id: string): Promise<unknown>[] => Array.from({ length: rows }, (_, n) => acting.ok(COMMIT, committing([merge(id, lineOf(maxUpdateBytes, n))])));
+    await Promise.all([...large("a"), ...large("b"), acting.ok(COMMIT, committing([merge("c", "1=h")]))]);
+    const params = { ...within(TEXTS, listing()), states: true };
+    const first = await acting.ok(STATE_LIST, params);
+    const next = await acting.ok(STATE_LIST, { ...params, cursor: first.nextCursor });
+    return { got: [first.documents.map(({ id }) => id), next.documents.map(({ id }) => id), next.nextCursor], want: [["a"], ["b", "c"], undefined] };
   },
 
   "[REL-2] [REL-3] a merge repeated with its opId is applied once and gets the first commit again, and other ops under it are malformed": async (acting) => {

@@ -1,13 +1,13 @@
-import { createDeckDocument, createSlideDocument, type HtmlSlide, type NewThing, propertiesOf, type StoredWords, type WordsForm, type Style, type Theme, thingOf, type ThingOp, isData, writeWords } from "@agentpages/deck";
+import { createDeckDocument, createSlideDocument, type HtmlResult, type HtmlSlide, type NewThing, propertiesOf, type StoredWords, type WordsForm, type Style, type Theme, thingOf, type ThingOp, isData, writeWords } from "@agentpages/deck";
 import { DATA, DECK, MAIN, type Op, SLIDES, toBase64, WORDS } from "@agentpages/protocol";
 import * as Y from "yjs";
-import { accepted, NO_THEME } from "./deck-html.ts";
+import { accepted, counter, NO_THEME } from "./deck-html.ts";
 import { seeded } from "./random.ts";
 import { type CopyEdit, editOf, merge } from "./live-ops.ts";
 
 const SLIDE_DOCUMENT = createSlideDocument({ maxElements: 1000 });
 
-const DECK_DOCUMENT = createDeckDocument({ maxSlides: 100, maxStyles: 200 });
+const DECK_DOCUMENT = createDeckDocument({ maxSlides: 500, maxStyles: 200 });
 
 /** An op that edits a slide, of which `yjs` is a copy. */
 export const slideEdit = (id: string, { yjs = new Y.Doc(), ops }: Pick<CopyEdit, "ops"> & Partial<CopyEdit>): Op => merge(SLIDES, { id, update: editOf(SLIDE_DOCUMENT, { yjs, ops }) });
@@ -64,9 +64,16 @@ export interface DeckSaid {
   outline?: NewThing[];
 }
 
+/** What the HTML of a deck says, which may come in parts: one has no more than 2,000 elements. The first says the styles. */
+const readParts = (html: string | readonly string[]): Pick<HtmlResult, "slides" | "contents" | "added"> => {
+  const newId = counter();
+  const parts = [html].flat().map((part) => accepted(part, { newId }));
+  return { slides: parts.flatMap(({ slides }) => slides), contents: new Map(parts.flatMap(({ contents }) => [...contents])), added: parts[0]?.added ?? NO_THEME };
+};
+
 /** The ops that write a deck from HTML, all in one commit. */
-export const deckOps = (html: string, { set = {}, outline }: DeckSaid = {}): Op[] => {
-  const { slides, contents, added } = accepted(html);
+export const deckOps = (html: string | readonly string[], { set = {}, outline }: DeckSaid = {}): Op[] => {
+  const { slides, contents, added } = readParts(html);
   const written = slides.map(({ slide, notes }, at) => ({ slide, notes, id: `s${String(at + 1)}` }));
   const things = outline ?? written.map(({ id }) => ({ id, kind: "slide" }));
   return [

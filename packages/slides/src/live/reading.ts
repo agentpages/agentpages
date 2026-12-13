@@ -33,14 +33,19 @@ export class LiveReading<T extends object> {
     return this.#says;
   }
 
-  /** Reads the document as a revision left it, beside what is here already. Resolves with whether it could. */
-  async open(live: LiveHandle, revision: number): Promise<boolean> {
+  /** Reads the document as a revision left it or as it is now, beside what is here already. Resolves with whether it could. */
+  async open(live: LiveHandle, revision?: number): Promise<boolean> {
     const got = await live.at(revision);
     const state = got.ok ? got.value : null;
     if (state === null) return false;
+    this.take(state);
+    return true;
+  }
+
+  /** Takes all that the document holds. */
+  take(state: Uint8Array): void {
     Y.applyUpdate(this.yjs, state, STORE);
     this.isRead = true;
-    return true;
   }
 
   merge(update: string): void {

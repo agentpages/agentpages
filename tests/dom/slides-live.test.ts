@@ -1,9 +1,10 @@
 import { mountSlidesView } from "@agentpages/slides";
-import { UI_INITIALIZE } from "@agentpages/protocol";
+import { type Op, SLIDES, UI_INITIALIZE } from "@agentpages/protocol";
 import { expect, test } from "vitest";
 import { bench, CAPABILITY, initialized } from "../support/client.ts";
 import { copySaying, rewordedOf, slideEdit, wordsOf } from "../support/slides.ts";
-import { buttonIn, drawnIn, FOUR, placeIn, press, sectionIn, type ViewedDeck, viewDeck } from "../support/slides-view.ts";
+import { buttonIn, drawnIn, FOUR, openStored, placeIn, press, sectionIn, type ViewedDeck, viewDeck } from "../support/slides-view.ts";
+import { storeDeck } from "../support/stored-deck.ts";
 
 const GET = "agentpages/state/get";
 const LIST = "agentpages/state/list";
@@ -75,7 +76,7 @@ test("[DECK-28] a deck that nobody wrote yet says what to do, and has no show", 
 });
 
 test("[DECK-29] a deck that cannot be read is read anew after a while", async () => {
-  const deck = await viewDeck({ html: FOUR, refuses: [GET] });
+  const deck = await viewDeck({ html: FOUR, refuses: [GET, LIST] });
   const before = [statusOf(deck), placeIn(deck)];
   deck.refused.clear();
   await deck.pass(4999);
@@ -87,13 +88,13 @@ test("[DECK-29] a deck that cannot be read is read anew after a while", async ()
 });
 
 test("[DECK-29] keys before the deck is there do nothing", async () => {
-  const deck = await viewDeck({ html: FOUR, refuses: [GET] });
+  const deck = await viewDeck({ html: FOUR, refuses: [GET, LIST] });
 
   expect([press("ArrowRight"), press("f"), placeIn(deck)]).toStrictEqual([true, true, " browse"]);
 });
 
-test.each([LIST, GET])("[DECK-29] a person who waits for the answers to %s is told so, until the deck is there", async (method) => {
-  const deck = await viewDeck({ html: FOUR, leaves: [method] });
+test("[DECK-29] a person who waits for a deck is told so, until it is there", async () => {
+  const deck = await viewDeck({ html: FOUR, leaves: [LIST, GET] });
   deck.timers.advance(1999);
   const early = statusOf(deck);
   deck.timers.advance(1);
@@ -108,10 +109,13 @@ test.each([LIST, GET])("[DECK-29] a person who waits for the answers to %s is to
 const group = (id: string): Parameters<ViewedDeck["commit"]>[0] => slideEdit(id, { ops: [{ op: "insert", root: "elements", things: [{ id: "a", kind: "group" }], at: { side: "end" } }] });
 
 test("[DECK-29] two changes that cannot be read make the view read the deck anew once, and nothing meanwhile", async () => {
-  const deck = await viewDeck({ html: FOUR });
+  const stored = await storeDeck({ html: FOUR });
+  await stored.commit(group("x"), group("y"));
+  await stored.commit(...["x", "y"].map((id): Op => ({ op: "delete", collection: SLIDES, id })));
+  const deck = await openStored(stored);
   deck.refused.add(GET);
-  await deck.commit(group("x"));
-  await deck.commit(group("y"));
+  await deck.commit({ op: "restore", collection: SLIDES, id: "x", revision: 1, ifRevision: 2 });
+  await deck.commit({ op: "restore", collection: SLIDES, id: "y", revision: 1, ifRevision: 2 });
   await deck.pass();
   deck.refused.clear();
   const before = deck.asked.length;

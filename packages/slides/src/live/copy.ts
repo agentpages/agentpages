@@ -1,6 +1,6 @@
 import type { State } from "@agentpages/client";
 import { dataIn, type DeckReading, type ElementData, type HeldWords, idsEver, readDeck, readSlide, readWords, type Slide, type SlideReading } from "@agentpages/deck";
-import { type Change, DATA, DECK, type Document, MAIN, SLIDES, WORDS } from "@agentpages/protocol";
+import { type Change, DATA, DECK, type Document, fromBase64, MAIN, SLIDES, WORDS } from "@agentpages/protocol";
 import * as Y from "yjs";
 import { SaidWords } from "../words/said.js";
 import { Readings, type ReadingsPorts } from "./readings.js";
@@ -99,17 +99,24 @@ export class Copy {
   }
 
   /** Takes a document as it is. Resolves with whether it could be read. */
-  add({ collection, id, revision, data }: Document): Promise<boolean> {
-    if (isLive(collection)) return this.#live[collection].made(id).open(this.#ports.state.live({ collection, id }), revision);
-    this.hold(id, data);
+  add({ collection, id, revision, data, state }: Document): Promise<boolean> {
+    if (isLive(collection)) {
+      if (state === undefined) return this.open({ collection, id }, revision);
+      this.#live[collection].made(id).take(fromBase64(state));
+    } else this.hold(id, data);
     return Promise.resolve(true);
   }
 
-  /** Takes a change of a document. Resolves with whether the document could be read, if this is the first of it. Only a live one has an update (LIVE-7). */
-  change({ collection, id, document, update }: Change): Promise<boolean> {
+  /** Reads a live document as a revision left it, or as it is now. Resolves with whether it could. */
+  open(part: LivePart, revision?: number): Promise<boolean> {
+    return this.#live[part.collection].made(part.id).open(this.#ports.state.live(part), revision);
+  }
+
+  /** Takes a change of a document. Resolves with whether the document could be read, if this is the first of it. Only a live one has an update, and the first one is all of it (LIVE-7). */
+  change({ collection, id, revision, document, update }: Change): Promise<boolean> {
     const held = isLive(collection) ? this.#live[collection].held(id) : undefined;
     if (update !== undefined && held !== undefined) held.merge(update);
-    else if (document !== null) return this.add(document);
+    else if (document !== null) return this.add({ ...document, ...(update !== undefined && revision === 1 && { state: update }) });
     else if (collection === DATA) this.#data.delete(id);
     return Promise.resolve(true);
   }

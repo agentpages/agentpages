@@ -924,6 +924,7 @@ interface Document_2 {
     id: string;
     // (undocumented)
     revision: number;
+    state?: string;
     // (undocumented)
     updatedAt: string;
     // (undocumented)
@@ -2305,6 +2306,8 @@ export interface StateListParams {
     limit?: number;
     // (undocumented)
     scope: Scope;
+    // (undocumented)
+    states?: boolean;
 }
 
 // @public (undocumented)

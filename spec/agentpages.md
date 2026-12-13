@@ -106,6 +106,7 @@ interface Document {
   revision: number;
   updatedAt: string;
   updatedBy: Actor;
+  state?: string;
 }
 
 type Op =
@@ -147,7 +148,7 @@ interface Revision {
 | Id | Method | Params | Result |
 |---|---|---|---|
 | `[STATE-1]` | `agentpages/state/get` | `{ scope, collection, id, revision? }` | `{ document: Document \| null, state?: string }` |
-| `[STATE-2]` | `agentpages/state/list` | `{ scope, collection, cursor?, limit? }` | `{ documents: Document[], seq: number, nextCursor?: string }` |
+| `[STATE-2]` | `agentpages/state/list` | `{ scope, collection, cursor?, limit?, states? }` | `{ documents: Document[], seq: number, nextCursor?: string }` |
 | `[STATE-3]` | `agentpages/state/commit` | `{ scope, opId, ops: Op[] }` | `{ commit: Commit }` |
 | `[STATE-4]` | `agentpages/state/commits` | `{ scope, since, limit? }` | `{ commits: Commit[], seq: number }` |
 | `[LIVE-1]` | `agentpages/state/history` | `{ scope, collection, id, cursor?, limit? }` | `{ revisions: Revision[], nextCursor?: string }` |
@@ -195,7 +196,7 @@ A commit can arrive more than once or out of order, and one before the last may 
 
 A type can declare a collection live, under a model (section 6). The rules below apply to that collection in the `page` scope. A live document holds a state instead of JSON: clients send updates, and the updates of several people merge. The model says what the bytes of a state and of an update mean.
 
-- The `data` of a live document is `{}`. `get` returns its state as `state`, and no other method returns it. `get` of a deleted document returns `document: null` and its `state`. `update` and `state` are base64. `[LIVE-2]`
+- The `data` of a live document is `{}`. `get` returns its state as `state`, `list` with `states: true` returns that of each document as the `state` of the document, and nothing else returns it. `get` of a deleted document returns `document: null` and its `state`. `update` and `state` are base64. `[LIVE-2]`
 - A `merge` merges `update` into the document, which it creates if there is none. Updates that merge in another order leave the same state. `[LIVE-3]`
 - A `put` into a live collection, and a `merge` or a `restore` into any other, returns `InvalidParams`. `[LIVE-4]`
 - A `merge` whose `update` the model cannot read, or that builds on an update the document does not hold, returns `InvalidParams`. `[LIVE-5]`
@@ -208,8 +209,9 @@ A type can declare a collection live, under a model (section 6). The rules below
 - An `update` of more than `maxUpdateBytes` bytes returns `LimitExceeded`. A view that has more to save saves it in several updates, oldest first, and writes a change that would be larger as several. `[LIVE-12]`
 - A view cuts a change only where the document is whole on its own after each update, and one undo takes all of them back. After each update of a move, or of its undo or redo, every letter that moves is in the document. A part that cannot be cut, and may be larger than `maxUpdateBytes`, is not written: the view tells the person, who goes on writing. `[LIVE-18]`
 - A commit that would leave a state of more than `maxLiveBytes` bytes returns `LimitExceeded`. A Store may take the bytes it keeps of a document since its last state for the size of the state. It measures the state before it refuses. `[LIVE-13]`
-- A view that follows a live document lists its collection and then gets the document, and starts from the `seq` of that list (REL-14). It ignores every `Change` up to the revision it got and merges the `update` of each later one. `[LIVE-14]`
+- A view that follows a live document lists its collection and then gets the document, and starts from the `seq` of that list (REL-14). One that follows all documents of a collection lists them with their states instead, so that it needs no request for each. It ignores every `Change` up to the revision it got and merges the `update` of each later one. `[LIVE-14]`
 - A model may say under which names an update writes. A `merge` that brings something new under a name that another caller wrote under first in that document returns `InvalidParams` with the `code` `writer_taken`, and so nobody writes as someone else. A caller is who an `opId` belongs to (REL-29). `[LIVE-16]`
+- A page of a `list` with `states: true` has at least one document if any is left, and ends before the document whose state would take the states of the page beyond `maxLiveBytes` bytes. `[LIVE-19]`
 
 ### 4.3 Identity
 
@@ -1085,6 +1087,7 @@ A page of the type `slides` is a deck. Its collections are `deck`, `slides` and 
 - Nothing of a slide runs, is loaded from an address, or has an effect on the view around it. A drawing keeps only what a drawing may have. A `frame` shows its `alt` in place of the page. `[DECK-26]`
 - A line ends at the boxes of the elements it names, as they are laid out. It is not drawn while one of them is not there. `[DECK-27]`
 - A view shows a commit as one change, over however many slides. It stays at the slide that a person is at, or at the one that takes its place when that is deleted. `[DECK-28]`
+- A view shows the first slide as soon as it has what that slide holds, and the others once it has all of the deck. Nothing can be changed before that. `[DECK-106]`
 - A view that could not read a document reads the deck anew after `syncIntervalMs`, and shows what it had until then. `[DECK-29]`
 - A show passes over the slides that are `skipped`. After the last one it shows that it ended, and goes on from there to leave. `[DECK-30]`
 

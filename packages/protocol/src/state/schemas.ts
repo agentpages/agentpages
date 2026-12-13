@@ -36,6 +36,7 @@ const DocumentSchema: Raw<Document> = v.object({
   revision: CountSchema,
   updatedAt: TimestampSchema,
   updatedBy: ActorSchema,
+  state: v.exactOptional(Base64Schema),
 });
 
 const named = { collection: IdSchema, id: IdSchema };
@@ -69,7 +70,7 @@ export const CommittedSchema: Schema<Committed> = sealed(v.object({ scope: Scope
 
 const get = { scope: ScopeSchema, ...named, revision: v.exactOptional(CountSchema) };
 const got = v.object({ document: v.nullable(DocumentSchema), state: v.exactOptional(Base64Schema) });
-const list = { scope: ScopeSchema, collection: IdSchema, ...pagingEntries };
+const list = { scope: ScopeSchema, collection: IdSchema, ...pagingEntries, states: v.exactOptional(v.boolean()) };
 const listed = v.object({
   documents: v.array(DocumentSchema),
   seq: CountSchema,

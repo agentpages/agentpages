@@ -2,6 +2,8 @@ import type { State } from "@agentpages/client";
 import { type DeckReading, type HeldWords, type Slide } from "@agentpages/deck";
 import type { FollowedPage } from "@agentpages/parts";
 import { type Cancel, DATA, DECK, MAIN, SLIDES, type Timers, WORDS } from "@agentpages/protocol";
+import type { Copy } from "./copy.js";
+import { glimpseOf } from "./glimpse.js";
 import { createIds } from "./ids.js";
 import { type DeckStep, Edits } from "./edits.js";
 import type { StepPlace } from "./history.js";
@@ -26,6 +28,8 @@ export interface FeedPorts {
 
 const nothing = (): void => {};
 
+const nowIn = (copy: Copy): DeckNow => ({ deck: copy.deck(MAIN), slide: (id) => copy.slide(id), words: (id) => copy.words(id) });
+
 /** Follows every document of a deck through one log, so that a commit over several slides is shown as one. */
 export class DeckFeed {
   readonly #ports: FeedPorts;
@@ -43,9 +47,15 @@ export class DeckFeed {
     this.#edits = this.#unedited();
   }
 
+  /** Shows the first slide as soon as it can, and then the deck and all that becomes of it. */
   follow(): void {
+    void this.#glimpse();
+    this.#follow();
+  }
+
+  #follow(): void {
     this.#stop = this.#ports.state.follow(
-      { scope: "page", collections: [DECK, SLIDES, WORDS, DATA] },
+      { scope: "page", collections: [DECK, SLIDES, WORDS, DATA], states: true },
       {
         reset: (documents) => {
           this.#reading = Symbol("reading");
@@ -94,15 +104,19 @@ export class DeckFeed {
         this.#edits = this.#unedited();
         this.#isShown = false;
         this.#to.refused(fault);
-        this.follow();
+        this.#follow();
       },
     });
   }
 
+  async #glimpse(): Promise<void> {
+    const copy = await glimpseOf(this.#ports.state);
+    if (copy !== undefined && !this.#isShown) this.#to.show(nowIn(copy));
+  }
+
   #show(): void {
-    const { copy } = this.#edits;
     this.#isShown = true;
-    this.#to.show({ deck: copy.deck(MAIN), slide: (id) => copy.slide(id), words: (id) => copy.words(id) });
+    this.#to.show(nowIn(this.#edits.copy));
   }
 
   async #took(reads: Promise<boolean>[]): Promise<void> {
@@ -119,7 +133,7 @@ export class DeckFeed {
     this.#reading = Symbol("reading");
     this.#to.current(false);
     this.#ports.timers.after(this.#ports.retryMs, () => {
-      this.follow();
+      this.#follow();
     });
   }
 }
