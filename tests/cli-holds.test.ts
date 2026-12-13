@@ -82,3 +82,23 @@ test("[HOST-17] [CMD-4] the signal answers the held requests, and the command en
   await expect(command.exit).resolves.toBe(0);
   agent.destroy();
 });
+
+/** Whether a request took a connection that had one before it. Resolves once its answer is read. */
+const isReused = (port: number, agent: Agent): Promise<boolean> =>
+  new Promise((resolve) => {
+    const asked = request({ ...postTo(port), host: "127.0.0.1", agent }, (answer) => {
+      answer.resume().once("end", () => { resolve(asked.reusedSocket); });
+    });
+    asked.end();
+  });
+
+test("[CMD-4] a command that runs keeps a connection for the next request", async () => {
+  const { command } = await serving();
+  const agent = new Agent({ keepAlive: true });
+  const first = await isReused(command.port, agent);
+  await later(HELD_MS);
+  const second = await isReused(command.port, agent);
+  agent.destroy();
+
+  expect([first, second]).toStrictEqual([false, true]);
+});
