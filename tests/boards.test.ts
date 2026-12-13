@@ -79,10 +79,19 @@ test("[BOARD-28] a read since a commit has what changed after it", async () => {
 test("[BOARD-28] a read since more commits than a page of the log has counts them all", async () => {
   const target = await newBoard();
   const edits = Array.from({ length: 10 }, (_, index) => noting(20 + index, { [`n${index}`]: "x" }));
-  const idle = Array.from({ length: 100 }, (_, index) => noting(100 + index, {}));
+  const idle = Array.from({ length: 100 }, (_, index) => drawing(100 + index, { op: "set", target: { element: "n0" }, set: { text: ["y", "x"][index % 2] } }));
   await callEach(target, [...edits.slice(0, 1), ...idle, ...edits.slice(1)]);
 
   await expect(changedSince(target, 1)).resolves.toStrictEqual([110, edits.slice(1).map((_, index) => `new @n${index + 1}`)]);
+});
+
+test("[BOARD-2] an edit that changes nothing makes no commit and returns the last seq with a notice", async () => {
+  const target = await newBoard();
+  await call(target, noting(2, { a: "one" }));
+  const quiet = resultOf(TOOL_SCHEMAS.board_edit.result, await call(target, drawing(3, { op: "set", target: { where: { fill: "blue" } }, set: { text: "none" } })));
+
+  expect(quiet).toStrictEqual({ seq: 1, text: "", notices: ['ops[0] set did nothing: {"fill":"blue"} matches no element.'], findings: { shown: [], more: 0 } });
+  await expect(said(target, { kind: "since", seq: 1 })).resolves.toStrictEqual({ seq: 1, text: "" });
 });
 
 test("[BOARD-30] [STATE-20] a read since a commit that the log no longer reaches says so", async () => {

@@ -38,7 +38,7 @@ test("[BOARD-2] reword, recolour and resize only matching yellow notes inside a 
   expect(look(board, { kind: "search", text: "Ship it" }).split("\n")).toHaveLength(3);
 });
 
-test("[BOARD-2] copying a group once gives fresh ids, rebinds internal lines and keeps external and point ends", () => {
+test("[BOARD-2] [BOARD-33] copying a group once gives fresh ids, rebinds internal lines and moves point ends with it", () => {
   const holds: NewBoardElement[] = [sticky("a", [0, 0]), sticky("b", [300, 0]), arrow("a", "b"), arrow("b", "c"), { kind: "line", from: { x: 0, y: 1 }, to: "a" }];
   const board = startBoard({ id: "g", kind: "group", holds }, sticky("c", [600, 0]));
   const result = editBoard(board, { op: "copy", target: { elements: ["g", "b", "g"] }, at: { x: 100, y: 400 } });
@@ -50,7 +50,7 @@ test("[BOARD-2] copying a group once gives fresh ids, rebinds internal lines and
   expect(second).toMatchObject({ at: [400, 400] });
   expect(inner).toMatchObject({ from: { element: first?.id }, to: { element: second?.id }, head: "end" });
   expect(outer).toMatchObject({ from: { element: second?.id }, to: { element: "c" } });
-  expect(loose).toMatchObject({ from: { x: 0, y: 1 }, to: { element: first?.id } });
+  expect(loose).toMatchObject({ from: { x: 100, y: 401 }, to: { element: first?.id } });
   expect(readingOf(board).parentOf(String(first?.id))).toBe(g?.id);
 });
 
@@ -98,7 +98,7 @@ const failures: [string, BoardOp, RegExp][] = [
   ["parent_cycle", { op: "move", target: group, to: { element: "inner" }, side: "start" }, /to.*inner.*outside/u],
   ["at_twice", { op: "insert", elements: [sticky("s", [-1, 2])], at: { free: true } }, /s.at received \[-1,2\].*only once/u],
   ["at_twice", { op: "insert", elements: [{ kind: "group", holds: [sticky("s", [1, 2])] }], arrange: { as: "grid" } }, /s.at received \[1,2\].*only once/u],
-  ["guard_missing", { op: "delete", target: a }, /ifHash received "undefined".*force/u],
+  ["guard_missing", { op: "delete", target: a }, /without ifHash.*force/u],
   ["guard_missing", { op: "delete", target: all, ifHash: "x" }, /ifHash received "x".*each/u],
   ["guard_mismatch", { op: "delete", target: a, ifHash: "stale" }, /ifHash received "stale".*hash is/u],
 ];

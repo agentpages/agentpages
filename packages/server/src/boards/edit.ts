@@ -17,7 +17,7 @@ export const boardEdit = (limits: StateLimits): Handler<BoardEditParams, BoardEd
       const board = await mainOf(tx, { page, sought: "board" });
       if (!board.ok) return board;
       const edit: BoardAsk = { ops, files: await fileIdsOf(tx, pageId) };
-      const made = await edited(tx, { context, limits, named: board.value, edit });
-      return made.ok ? ok(parsed(SCHEMAS.result, Object.assign({}, made.value.answer, { seq: made.value.commit.seq }))) : made;
+      const made = await edited(tx, { context, limits, named: board.value, edit, isQuiet: true });
+      return made.ok ? ok(parsed(SCHEMAS.result, Object.assign({}, made.value.answer, { seq: made.value.seq }))) : made;
     },
   });

@@ -1,65 +1,78 @@
-import type { BoardArrange, BoardPoint, BoardSpot } from "@agentpages/protocol";
-import { EditRefused, type ThingOp } from "@agentpages/things";
-import { ancestors, type BoardScene, ELEMENTS, includingMembers, outermost } from "../document/scene.js";
-import { propertyFault } from "../elements/rules.js";
+import type { BoardArrange, BoardBox, BoardPoint, BoardSpot } from "@agentpages/protocol";
+import { ancestors, type BoardScene, includingMembers, outermost } from "../document/scene.js";
 import { boxAround } from "../geometry/box.js";
-import { arrange, type LayoutBox } from "./arrange.js";
+import type { PropertySet } from "../plan/draft.js";
+import { arrange } from "./arrange.js";
 import { linesAt } from "./lines.js";
-import { type SettledElement, settledIn } from "./settled.js";
 import { destination } from "./spot.js";
+import { away, joined, type Unit, unitOf, writesOf } from "./unit.js";
 import { wrapped } from "./wrap.js";
 
 interface BoardPlacement {
   ids: string[];
-  /** Whether they have had no place yet. */
-  isNew?: true;
   at?: BoardSpot | undefined;
   arrange?: BoardArrange | undefined;
 }
 
-const movable = (scene: BoardScene, ids: string[]): LayoutBox[] => {
-  const { boxes } = settledIn(scene);
-  return outermost(scene, ids).flatMap((id) => {
-    const box = boxAround(includingMembers(scene, id).flatMap((one) => boxes.get(one) ?? []));
-    return box === undefined ? [] : [{ id, origin: box, ...box }];
-  });
+const isInPlace = ({ at, arrange: how }: BoardPlacement): boolean => how?.as === "tidy" && (at === undefined || "free" in at);
+
+/** Where a block of some elements goes. */
+const pointFor = (scene: BoardScene, [block, { ids, at }]: [BoardBox, BoardPlacement]): BoardPoint => {
+  const moving = new Set(ids.flatMap((id) => ancestors(scene, id).concat(includingMembers(scene, id))));
+  const omitted = new Set([...moving, ...linesAt(scene, moving).map(({ id }) => id)]);
+  return destination(scene, [at === undefined || "free" in at ? undefined : at, block, omitted]);
 };
 
-const shifted = ({ id, at: [x, y], kind }: SettledElement, by: BoardPoint): ThingOp => {
-  const at = [x + by.x, y + by.y];
-  const fault = propertyFault(kind, ["at", at]);
-  if (fault !== undefined) throw new EditRefused(fault.code, `${id}.at would be ${fault.received}. Allowed: ${fault.allowed}.`);
-  return { op: "set", root: ELEMENTS, id, set: { at } };
+const isLine = ({ elements }: BoardScene, { id }: Unit): boolean => elements.get(id)?.kind === "line";
+
+/** What an arrangement takes, and the lines that go along with it. Lines alone are arranged themselves. */
+const split = (scene: BoardScene, units: Unit[]): [taken: Unit[], along: Unit[]] => {
+  const taken = units.filter((unit) => !isLine(scene, unit));
+  return taken.length === 0 ? [units, []] : [taken, units.filter((unit) => isLine(scene, unit))];
 };
 
-const arranged = (scene: BoardScene, { ids, isNew, arrange: how }: BoardPlacement): LayoutBox[] => {
-  const boxes = movable(scene, ids);
-  if (how !== undefined) arrange(boxes, [scene, how]);
-  else if (isNew) wrapped(boxes);
-  return boxes;
+/** Places what is on the board. */
+export const placed = (scene: BoardScene, request: BoardPlacement): PropertySet[] => {
+  const { ids, arrange: how } = request;
+  const all = outermost(scene, ids).flatMap((id) => unitOf(scene, id));
+  const [units, along] = how === undefined ? [all, []] : split(scene, all);
+  const start = boxAround(units);
+  if (start === undefined) return [];
+  if (how !== undefined) arrange(units, [scene, how]);
+  const block = boxAround(units) ?? start;
+  const point = isInPlace(request) ? block : pointFor(scene, [block, request]);
+  return [...units.flatMap((unit) => writesOf(unit, away(block, point))), ...along.flatMap((unit) => writesOf(unit, away(start, point)))];
 };
 
-export const placed = (scene: BoardScene, request: BoardPlacement): ThingOp[] => {
-  const { ids, isNew, at } = request;
-  const spot = at === undefined || "free" in at ? undefined : at;
-  const boxes = arranged(scene, request);
-  const block = boxAround(boxes);
+/** Whether whoever made an element said where it is. */
+const isGiven = ({ tree, elements }: BoardScene, id: string): boolean => {
+  const element = elements.get(id);
+  if (element?.kind === "line") return "x" in element.from || "x" in element.to;
+  return tree.things.get(id)?.properties.has("at") === true;
+};
+
+/** What of a new element has no place yet: all of it, or some of what it holds. */
+const unplacedIn = (scene: BoardScene, id: string): string[] => {
+  if (!includingMembers(scene, id).some((one) => isGiven(scene, one))) return [id];
+  return scene.childrenOf(id).flatMap((child) => unplacedIn(scene, child));
+};
+
+const laidOut = (scene: BoardScene, [units, how]: [Unit[], BoardArrange | undefined]): Unit[] => {
+  if (how === undefined) wrapped(units);
+  else arrange(units, [scene, how]);
+  return units;
+};
+
+/** New elements, those of a group laid out in it as the groups are among each other. */
+const unitsIn = (scene: BoardScene, [ids, how]: [string[], BoardArrange | undefined]): Unit[] =>
+  laidOut(scene, [ids.flatMap((id) => (scene.elements.get(id)?.kind === "group" ? joined(id, unitsIn(scene, [scene.childrenOf(id), how])) : unitOf(scene, id))), how]);
+
+/** Places those of some new elements that have no place yet. */
+export const unpacked = (scene: BoardScene, request: BoardPlacement): PropertySet[] => {
+  const ids = request.ids.flatMap((id) => unplacedIn(scene, id));
+  const units = unitsIn(scene, [ids, request.arrange]);
+  const block = boxAround(units);
   if (block === undefined) return [];
-  const moved = new Set(ids.flatMap((id) => ancestors(scene, id).concat(includingMembers(scene, id))));
-  const omitted = new Set([...moved, ...linesAt(scene, moved).map(({ id }) => id)]);
-  const isInPlace = isNew === undefined && request.arrange?.as === "tidy" && spot === undefined;
-  const point = isInPlace ? block : destination(scene, [spot, block, omitted]);
-  const { elements } = settledIn(scene);
-  return boxes.flatMap((box) => {
-    const by = { x: Math.round(box.x + point.x - block.x - box.origin.x), y: Math.round(box.y + point.y - block.y - box.origin.y) };
-    return includingMembers(scene, box.id).flatMap((id) => elements.get(id) ?? []).map((element) => shifted(element, by));
-  });
-};
-
-export const unpacked = (scene: BoardScene, request: BoardPlacement): ThingOp[] => {
-  const ids = request.ids.flatMap((id) => includingMembers(scene, id));
-  const { elements } = settledIn(scene);
-  const given = new Set([...scene.tree.things].filter(([, { properties }]) => properties.has("at")).map(([id]) => id));
-  const auto = ids.filter((id) => elements.has(id) && !given.has(id));
-  return placed(scene, { ...request, ids: auto, isNew: true });
+  const by = away(block, pointFor(scene, [block, { ...request, ids }]));
+  return units.flatMap((unit) => writesOf(unit, by));
 };

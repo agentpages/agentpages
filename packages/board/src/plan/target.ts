@@ -1,7 +1,7 @@
 import type { BoardTarget } from "@agentpages/protocol";
 import { EditRefused, shown } from "@agentpages/things";
 import type { Board } from "../document/board.js";
-import { ancestors } from "../document/scene.js";
+import { ancestors, includingMembers, outermost } from "../document/scene.js";
 import type { BoardElement } from "../elements/types.js";
 
 export const named = <T>(items: ReadonlyMap<string, T>, [field, id]: [string, string]): T => {
@@ -29,4 +29,15 @@ export const targets = (board: Board, target: BoardTarget): string[] => {
   const group = target.where.in;
   if (group !== undefined) required(board, ["where.in", group]);
   return [...board.elements.values()].filter((element) => matches(element, target.where) && (group === undefined || ancestors(board, element.id).includes(group))).map(({ id }) => id);
+};
+
+/** Refuses to place a line that only follows what it is bound to, when neither of those moves. */
+export const mustMove = (board: Board, ids: string[]): void => {
+  const moving = new Set(ids.flatMap((id) => includingMembers(board, id)));
+  for (const id of outermost(board, ids)) {
+    const line = required(board, ["target", id]);
+    if (line.kind !== "line" || "x" in line.from || "x" in line.to) continue;
+    const [from, to] = [line.from.element, line.to.element];
+    if (!moving.has(from) && !moving.has(to)) throw new EditRefused("end_unfit", `${id} is a line from ${from} to ${to} and goes where they go. Place one of them, or set from or to.`);
+  }
 };

@@ -1,10 +1,10 @@
-import type { BoardKind, BoardOp, NewBoardElement } from "@agentpages/protocol";
-import { EditRefused, type EditBasis, freeId, type NewThing, shown } from "@agentpages/things";
-import type { BoardScene } from "../document/scene.js";
-import { includingMembers, outermost } from "../document/scene.js";
+import type { BoardKind, BoardOp, BoardProperties, NewBoardElement } from "@agentpages/protocol";
+import { EditRefused, freeId, type NewThing, shown } from "@agentpages/things";
+import { type BoardScene, ELEMENTS, includingMembers, outermost } from "../document/scene.js";
 import { heldOf } from "../elements/rules.js";
 import type { BoardEnd } from "../elements/types.js";
 import { growth } from "../geometry/words.js";
+import type { PropertySet } from "./draft.js";
 import { type BoardChecks, checkFile, properties } from "./properties.js";
 import { named, required } from "./target.js";
 
@@ -17,7 +17,7 @@ interface Named extends NewThing {
 
 export interface BoardDraft extends BoardChecks {
   scene: BoardScene;
-  basis: EditBasis;
+  random: () => number;
 }
 
 export const checking = (scene: BoardScene, files: Set<string>): BoardChecks => ({ files, kinds: new Map([...scene.elements].map(([id, element]) => [id, element.kind])) });
@@ -29,10 +29,10 @@ const reserve = (draft: BoardDraft, elements: NewBoardElement[]): void => {
   }
 };
 
-const fresh = ({ scene, basis, kinds }: BoardDraft): (() => string) => {
+const fresh = ({ scene, random, kinds }: BoardDraft): (() => string) => {
   const taken = new Set([...scene.tree.things.keys(), ...kinds.keys()]);
   return () => {
-    const id = freeId(taken, basis.random);
+    const id = freeId(taken, random);
     taken.add(id);
     return id;
   };
@@ -65,3 +65,6 @@ export const copied = (draft: BoardDraft, ids: string[]): Named[] => {
   };
   return roots.map(copy);
 };
+
+export const updated = (draft: BoardDraft, [ids, set]: [string[], BoardProperties]): PropertySet[] =>
+  ids.map((id) => ({ op: "set", root: ELEMENTS, id, set: properties(draft, [required(draft.scene, ["target", id]), set]) }));

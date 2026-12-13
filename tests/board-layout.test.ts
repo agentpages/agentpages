@@ -1,9 +1,10 @@
 import type { BoardArrange, BoardOp, BoardSpot, NewBoardElement } from "@agentpages/protocol";
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
-import { apart, boxOn, point } from "./support/board.ts";
+import { apart, boxOn, elementOn, point } from "./support/board.ts";
 import { arrow, editBoard, positions, startBoard, sticky } from "./support/board-agent.ts";
-import { entriesOf, readingOf } from "./support/things-live.ts";
+import { refusalOf } from "./support/prose-live.ts";
+import { entriesOf, readingOf, saying } from "./support/things-live.ts";
 
 const all = { where: {} };
 
@@ -269,4 +270,26 @@ test("[BOARD-4] the upward pass orders by the mean of the places of all successo
   const edges = [arrow("a", "d"), arrow("b", "d"), arrow("a", "e"), arrow("c", "e")];
   const positionsOf = flow([...nodes, ...edges]);
   expect(positionsOf).toStrictEqual([[0, 240], [0, 0], [0, 480], [280, 120], [280, 360]]);
+});
+
+test("[BOARD-33] placing takes along each point end of lines placed with it, and in an arrange shifts them with the corner", () => {
+  const board = startBoard(
+    sticky("a", [100, 100]),
+    sticky("b", [100, 400]),
+    { id: "free", kind: "line", from: point(10, 20), to: point(60, 70) },
+    { id: "half", kind: "line", from: point(120, 150), to: "a" },
+  );
+  editBoard(board, { op: "place", target: { element: "free" }, at: point(200, 300) });
+  expect(elementOn(board, "free")).toMatchObject({ from: point(200, 300), to: point(250, 350) });
+  editBoard(board, { op: "place", target: { elements: ["a", "b", "half"] }, at: point(500, 600), arrange: { as: "row", gap: 40 } });
+  expect([boxOn(board, "a"), boxOn(board, "b")]).toStrictEqual([{ x: 500, y: 600, w: 200, h: 200 }, { x: 740, y: 600, w: 200, h: 200 }]);
+  expect(elementOn(board, "half")).toMatchObject({ from: point(520, 650), to: { element: "a" } });
+});
+
+test("[BOARD-33] placing a bound line whose ends stay returns end_unfit, and placing it with an end moves the end", () => {
+  const board = startBoard(sticky("a", [0, 0]), sticky("b", [300, 0]), { ...arrow("a", "b"), id: "l" });
+  const refused = refusalOf(board.of.model.edit(board, { ops: [{ op: "place", target: { element: "l" }, at: point(100, 100) }], files: [] }));
+  expect(refused).toStrictEqual({ error: "InvalidParams", code: "end_unfit", opIndex: 0, message: saying(/l is a line from a to b/u) });
+  editBoard(board, { op: "place", target: { elements: ["a", "l"] }, at: point(50, 60) });
+  expect(boxOn(board, "a")).toMatchObject({ x: 50, y: 60 });
 });

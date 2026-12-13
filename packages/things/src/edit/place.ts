@@ -1,4 +1,4 @@
-import { type Gap, ordersIn } from "../things/order.js";
+import { type Gap, MOST_ORDER, ordersIn } from "../things/order.js";
 import type { Standing, Tree } from "../things/tree.js";
 import { mustHold, type Plot, standingAt, treeIn } from "./ground.js";
 import type { OpOf, ThingTarget } from "./ops.js";
@@ -36,11 +36,17 @@ const spotAt = (tree: Tree, { at, going }: { at: ThingTarget; going: ReadonlySet
   return { parent, before: others.slice(0, cut), after: others.slice(cut) };
 };
 
-const orderOf = (standing: Standing | undefined): string | null => standing?.path.split(" ")[0] ?? null;
+const orderOf = (standing: Standing | undefined): string | null => (standing === undefined ? null : (standing.after[0] ?? standing.thing).place.order);
 
-/** Writes that things are in one parent or none, in order, in a gap between two orders. */
-export const writePlaces = ({ entries, random }: Plot, { parent, ids, gap }: { parent: string | null; ids: readonly string[]; gap: Gap }): void => {
-  const orders = ordersIn(gap, { count: ids.length, random });
+/** Refuses a place beside things whose orders leave none that is short enough, and names the one with the longest. */
+const refuseFull = (beside: readonly Standing[]): never => {
+  const [longest] = beside.map((standing) => ({ id: standing.thing.id, length: String(orderOf(standing)).length })).toSorted((one, other) => other.length - one.length);
+  const id = String(longest?.id);
+  throw new EditRefused("limit", `There is no place left beside ${id}. Move ${id} elsewhere first, such as to the other end of what it is in, and then do this again.`);
+};
+
+/** Writes that things are in one parent or none, in order. */
+export const writePlaces = ({ entries }: Plot, { parent, ids, orders }: { parent: string | null; ids: readonly string[]; orders: readonly string[] }): void => {
   ids.forEach((id, index) => {
     entries.set(`${id}/place`, { ...(parent !== null && { parent }), order: orders[index] });
   });
@@ -50,10 +56,14 @@ export const writePlaces = ({ entries, random }: Plot, { parent, ids, gap }: { p
 export const place = (plot: Plot, { tree, things, at }: { tree: Tree; things: readonly Placed[]; at: ThingTarget }): void => {
   const { parent, before, after } = spotAt(tree, { at, going: new Set(things.map(({ id }) => id)) });
   mustHold(plot, [parent === null ? null : standingAt(tree, parent).thing, things.map(({ kind }) => kind)]);
-  const low = orderOf(before.at(-1));
+  const [last, low] = [before.at(-1), orderOf(before.at(-1))];
   const twins = after.filter((standing) => orderOf(standing) === low).map(({ thing }) => thing);
+  const next = after[twins.length];
+  const gap: Gap = [low ?? "", orderOf(next)];
   const going = [...things, ...twins];
-  writePlaces(plot, { parent, ids: going.map(({ id }) => id), gap: [low ?? "", orderOf(after[twins.length])] });
+  const orders = ordersIn(gap, { count: going.length, random: plot.random });
+  if (orders.some((order) => order.length > MOST_ORDER)) refuseFull([last, next].filter((beside) => beside !== undefined));
+  writePlaces(plot, { parent, ids: going.map(({ id }) => id), orders });
 };
 
 /** Moves things to a place, in the order they are named. */

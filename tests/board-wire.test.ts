@@ -66,7 +66,7 @@ const WRONG: [string, object, unknown[]][] = [
   ["a spot of no form", placing({ at: { x: 1 } }), ["ops.0.at: Expected { x, y }, { beside, side, gap? } or { free: true }"]],
   ["a gap below nothing", placing({ arrange: { as: "row", gap: -1 } }), ["ops.0.arrange.gap: Expected >=0"]],
   ["a grid without columns", placing({ arrange: { as: "grid", columns: 0 } }), ["ops.0.arrange.columns: Expected >=1"]],
-  ["a set of a place", { op: "set", target: { element: "a" }, set: { at: [0, 0] } }, [expect.stringMatching(/^ops\.0\.set\.at: Expected one of size, /u)]],
+  ["a set of a place", { op: "set", target: { element: "a" }, set: { at: [0, 0] } }, ["ops.0.set: Expected no at, for set moves nothing: send the op place"]],
 ];
 
 test.each(WRONG)("[BOARD-25] %s is refused, with where it is and what may stand there", (...[, op, issues]) => {

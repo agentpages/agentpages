@@ -19,6 +19,7 @@ import {
   BOARD_TEXT_ALIGNS,
   BOARD_TEXT_PATTERN,
   BOARD_TEXT_SIZES,
+  MOST_BOARD_OPS,
   MOST_COORDINATE,
   MOST_SIDE,
 } from "./values.js";
@@ -61,7 +62,14 @@ const PROPERTIES = {
   alt: v.exactOptional(described(v.pipe(v.string(), v.regex(DESCRIPTION_PATTERN)), "What a picture shows.")),
 };
 
-const PropertiesSchema: Raw<BoardProperties> = closed(PROPERTIES);
+/** What a `set` changes. A place is no property: an element that moves may have to move others. */
+const PropertiesSchema: Raw<BoardProperties> = v.pipe(
+  v.unknown(),
+  v.rawCheck(({ dataset, addIssue }) => {
+    if (typeof dataset.value === "object" && dataset.value !== null && "at" in dataset.value) addIssue({ expected: "no at, for set moves nothing: send the op place" });
+  }),
+  closed(PROPERTIES),
+);
 
 const MAKING = {
   id: v.exactOptional(described(IdSchema, "An id of your choice, for later ops to name it by.")),
@@ -136,11 +144,14 @@ const OTHERS = [
 
 const OpSchema: Raw<BoardOp> = v.variant("op", [insertOf(ElementSchema), setOf(PropertiesSchema), ...OTHERS]);
 
-/** The ops, whose elements are looked through only when they are not too deep in each other. */
+const isTooLong = (ops: unknown): boolean => Array.isArray(ops) && ops.length > MOST_BOARD_OPS;
+
+/** The ops, which are looked through only when they are not too many, and their elements not too deep in each other. */
 const OpsSchema: Raw<BoardOp[]> = v.pipe(
   v.unknown(),
   v.rawCheck(({ dataset, addIssue }) => {
-    if (dataset.typed && isTooDeep(dataset.value)) addIssue({ expected: `elements at most ${String(MOST_DEEP)} deep in each other` });
+    if (isTooLong(dataset.value)) addIssue({ expected: `at most ${String(MOST_BOARD_OPS)} ops in an edit, and the others in the next one` });
+    else if (dataset.typed && isTooDeep(dataset.value)) addIssue({ expected: `elements at most ${String(MOST_DEEP)} deep in each other` });
   }),
   v.array(OpSchema),
   v.minLength(1),

@@ -684,11 +684,12 @@ interface BoardFindings {
 The properties are those of section 6.3, but `from` and `to` name an element by its id alone. A `gap` is 0 to 20,000 and `columns` 1 to 20,000. A side of the box of a `region` is 1 to 2,000,000, and a box in a finding may be of any whole numbers. `move` changes what is painted over what, and which group holds it. A revision is restored with `state_commit`.
 
 - A Store lists both tools exactly when `state.models` has `board`. `[BOARD-1]`
-- An edit has at least one op. It is one commit of all its ops or none. A target is one on the board before the first op, or one that an earlier op of the edit names. `[BOARD-2]`
+- An edit has 1 to 100 ops, and more return `InvalidParams`. It is one commit of all its ops or none. Each op finds the board as the ops before it left it. An op with a `where` that nothing matches does nothing, and a notice says so. An edit that changes nothing makes no commit, and returns the `seq` of the last one. `[BOARD-2]`
 - On a page that is no board they return `InvalidParams`, which says what to call instead. `[BOARD-29]`
 - `since` beyond the log returns `ResyncRequired`, as `state/commits` does. `[BOARD-30]`
 - Elements that are inserted without a place stand in rows in their order, on one screen of 1920 × 1080 when they fit and else in about the shape of one. All that goes where there is room goes to the right of what is there, or to another side of it, and overlaps nothing. The lines of what is placed follow it, so they are not in its way. An empty board has room for 5,000 elements of any size. What has no room is refused with its size. The answer names the id and the box of every element the edit made or placed. `[BOARD-3]`
-- An `arrange` leaves no two of the elements it arranges overlapping. It writes their `at` and nothing else. `[BOARD-4]`
+- An `arrange` leaves no two of the elements it arranges overlapping. A group is arranged as one, with its elements as they stand in it. An `insert` arranges the elements of each new group in the same way first. Nothing but where elements stand is written. `[BOARD-4]`
+- What is placed takes along each end at a point of the lines that are placed with it. In an `arrange` such a line is not arranged, and goes as far as the corner of all that is. A `place` of a line whose ends are both at elements that stay returns `end_unfit`, for the line goes where they go. `[BOARD-33]`
 - A `flow` puts each element after those that a line leads from to it, whatever the head of the line, but for a line that closes a cycle. A `gap` is the least room between two layers, between neighbors of a `row`, a `column` or a `grid`, and between what is put `beside` an element and that element. Where a line there has words, the room is at least theirs and 30 units of the line on both sides. `[BOARD-31]`
 - A `delete` takes the hash of each element as `ifHash`, or `force: true`. Every other op merges with what others do. `[BOARD-5]`
 - In `ops` and in `view`, a field or a value that is not of these types returns `InvalidParams` that names it and what may stand there. VER-1 is of every other field. `[BOARD-25]`
@@ -700,7 +701,7 @@ The properties are those of section 6.3, but `from` and `to` name an element by 
 | `id_taken` | `InvalidParams` | An element has or had the id. |
 | `attribute_unknown` | `InvalidParams` | An element of the kind has no such property. |
 | `attribute_missing` | `InvalidParams` | A `line` without `from` or `to`, a `pen` without `points`, or a `picture` without `file`. |
-| `end_unfit` | `InvalidParams` | A line cannot be bound to that element, or both its ends would be at one. |
+| `end_unfit` | `InvalidParams` | A line cannot be bound to that element, both its ends would be at one, or it is to be placed and follows what it is bound to. |
 | `file_none` | `Conflict` | The page has no file with the id. |
 | `parent_unfit` | `InvalidParams` | What is not a group holds nothing. |
 | `parent_cycle` | `InvalidParams` | An element would be in itself. |
@@ -780,12 +781,12 @@ interface TypeContent {
 A live document can hold things: what has an id, a kind and a place, such as the elements of a board. A state and an update are those of Yjs 13, as in section 6.1, and every root is a `Map` whose entries hold one JSON value each. Those of a thing have the keys `id/property`.
 
 - A thing is there when it has a `kind` and a `place`, and is not `gone`. Other entries of one that is not there are kept and have no effect. `[THING-1]`
-- A `place` is `{ parent?, order }`. Things with one `parent`, and those with none, stand in the order of their `order`, compared by code unit, and then of their id. An `order` is letters and digits and does not end in `0`, so there is always another between two. `[THING-2]`
+- A `place` is `{ parent?, order }`. Things with one `parent`, and those with none, stand in the order of their `order`, compared by code unit, and then of their id. An `order` is 1 to 1,024 letters and digits and does not end in `0`. An edit that finds no order between two things is refused with the `code` `limit`, and says which of them to move first. `[THING-2]`
 - A move writes a `place` and nothing else, so whatever else is written to the thing at the same time stays. Of two moves of one thing one stands, whole. `[THING-3]`
 - A delete sets `gone` on the thing and on all that is in it. An undo of it takes `gone` away again. `[THING-4]`
 - A `merge` that changes a thing which was `gone` before it, and leaves it `gone`, is kept, and a notice names the thing. `[THING-5]`
-- A model says which kinds of things hold others. A thing whose parent is gone, is not there or holds nothing reads as if it stood right after that parent, or where its own `order` puts it when that parent has no place. Nothing is written, so it is back in its parent when the parent is back. `[THING-6]`
-- A `merge` that would leave things in each other puts each of them that it moved back where it was, with a notice. `[THING-7]`
+- A model says which kinds of things hold others. A thing whose parent is gone, is not there or holds nothing reads as if it stood right after that parent, or where its own `order` puts it when that parent has no place. Nothing is written, so it is back in its parent when the parent is back. The way up passes at most 64 such parents: what has more above it, or comes back to itself, stands where its own `order` puts it, in nothing. `[THING-6]`
+- A `merge` that would leave things in each other puts each of them that it moved back where it was, with a notice. When that leaves others in each other, everything that it moved goes back. `[THING-7]`
 - The `kind` of a thing does not change. A `merge` that gives a thing that is there another one returns `InvalidParams` with the `code` `id_taken`. `[THING-8]`
 - A `restore` leaves every entry as the revision has it. What others write meanwhile merges with that. `[THING-9]`
 

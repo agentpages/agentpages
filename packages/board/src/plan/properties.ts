@@ -1,5 +1,5 @@
 import type { BoardKind, BoardProperties, NewBoardElement } from "@agentpages/protocol";
-import { EditRefused, shown } from "@agentpages/things";
+import { EditRefused, type PropertyFault, shown } from "@agentpages/things";
 import { propertyFault } from "../elements/rules.js";
 import type { BoardElement, BoardEnd, StoredProperties } from "../elements/types.js";
 import { named } from "./target.js";
@@ -36,13 +36,19 @@ const checkRequired = (checks: BoardChecks, [kind, values]: [BoardKind, StoredPr
   checkFile(checks, values.file);
 };
 
+/** What a fault says is allowed. An element that is there has no `at` to set: it is placed. */
+const allowedIn = (element: object, { code, allowed }: PropertyFault): string => {
+  const isSet = code === "attribute_unknown" && "id" in element;
+  return (isSet ? allowed.split(", ").filter((name) => name !== "at").join(", ") : allowed) || "no properties";
+};
+
 export const properties = (checks: BoardChecks, [element, writes]: [BoardElement | Pick<NewBoardElement, "kind">, BoardProperties & Pick<NewBoardElement, "at">]): Record<string, unknown> => {
   const { from, to, ...rest } = writes;
   const set = { ...rest, ...(from !== undefined && { from: end(from) }), ...(to !== undefined && { to: end(to) }) };
   checkRequired(checks, [element.kind, { ...element, ...set }]);
   for (const pair of Object.entries(set)) {
     const fault = propertyFault(element.kind, pair);
-    if (fault !== undefined) throw new EditRefused(fault.code, `${element.kind}.${fault.property} received ${fault.received}. Allowed: ${fault.allowed || "no properties"}.`);
+    if (fault !== undefined) throw new EditRefused(fault.code, `${element.kind}.${fault.property} received ${fault.received}. Allowed: ${allowedIn(element, fault)}.`);
   }
   return set;
 };

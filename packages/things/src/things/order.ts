@@ -5,27 +5,34 @@ const DIGITS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 
 const MIDDLE = 30;
 
+const LAST = DIGITS.length - 1;
+
 const digitAt = (value: number): string => DIGITS.charAt(value);
 
-const firstOf = (order: string): number => DIGITS.indexOf(order.charAt(0));
+/** The digit of an order at an index, which is 0 beyond its end. */
+const digitOf = (order: string, index: number): number => DIGITS.indexOf(order.charAt(index));
 
 /** Two digits, the last of them not 0, so that two people who choose a place at once seldom choose the same. */
 const tail = (random: RandomNumber): string => digitAt(Math.floor(random() * 62)) + digitAt(1 + Math.floor(random() * 61));
 
-const above = (low: string, random: RandomNumber): string => {
-  if (low === "") return digitAt(MIDDLE) + tail(random);
-  const first = firstOf(low);
-  return first === DIGITS.length - 1 ? digitAt(first) + above(low.slice(1), random) : digitAt(first + 1) + tail(random);
+/** An order after another, the same up to an index. */
+const above = (low: string, { from, random }: { from: number; random: RandomNumber }): string => {
+  let index = from;
+  while (digitOf(low, index) === LAST) index += 1;
+  const next = index < low.length ? digitOf(low, index) + 1 : MIDDLE;
+  return low.slice(0, index) + digitAt(next) + tail(random);
 };
 
 /** The two orders that another goes between. `""` is before all, and null after all. */
 export type Gap = [low: string, high: string | null];
 
 const between = ([low, high]: Gap, random: RandomNumber): string => {
-  if (high === null) return above(low, random);
-  const [first, last] = [firstOf(low), firstOf(high)];
-  if (first === last) return digitAt(first) + between([low.slice(1), high.slice(1)], random);
-  return last - first > 1 ? digitAt(first + Math.floor((last - first) / 2)) + tail(random) : digitAt(first) + above(low.slice(1), random);
+  if (high === null) return above(low, { from: 0, random });
+  let index = 0;
+  while (digitOf(low, index) === digitOf(high, index)) index += 1;
+  const [first, last] = [digitOf(low, index), digitOf(high, index)];
+  if (last - first > 1) return high.slice(0, index) + digitAt(first + Math.floor((last - first) / 2)) + tail(random);
+  return above(low.padEnd(index + 1, digitAt(0)), { from: index + 1, random });
 };
 
 /** So many orders in a gap, from the first to the last, as short as can be. */
@@ -35,4 +42,7 @@ export const ordersIn = ([low, high]: Gap, { count, random }: { count: number; r
   return [...ordersIn([low, middle], { count: before, random }), middle, ...ordersIn([middle, high], { count: count - before - 1, random })];
 };
 
-export const ORDER_PATTERN: RegExp = /^[0-9A-Za-z]*[1-9A-Za-z]$/u;
+/** How long an order may be. */
+export const MOST_ORDER = 1024;
+
+export const ORDER_PATTERN: RegExp = new RegExp(`^[0-9A-Za-z]{0,${String(MOST_ORDER - 1)}}[1-9A-Za-z]$`, "u");

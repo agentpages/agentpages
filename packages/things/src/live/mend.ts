@@ -13,22 +13,45 @@ type Things = ReadonlyMap<string, Thing>;
 
 const wasMoved = (was: Things, { id, place }: Thing): boolean => !isSame(was.get(id)?.place, place);
 
+/** The rings of things that stand in each other. */
+const ringsIn = ({ kinds }: ThingsRule, { entries }: Mended): Thing[][] => {
+  const things = thingsIn(entries);
+  return loopsIn(standingIn({ things, kinds })).map((ring) => ring.flatMap((id) => things.get(id) ?? []));
+};
+
 /** Where a thing goes that stands in what it holds: to where it was before the merge, or out of everything when the merge did not move it. */
 const placeBefore = (was: Things, thing: Thing): ThingPlace | undefined => {
   const before = wasMoved(was, thing) ? was.get(thing.id)?.place : undefined;
   return before ?? (thing.place && { order: thing.place.order });
 };
 
-/** Opens every ring of things that stand in each other. It ends, for each turn puts back something that the merge moved, or takes something out. */
+/** What goes elsewhere so that a ring opens: what the merge moved, or else the first. */
+const movedIn = (ring: readonly Thing[], moved: Things): Thing[] => {
+  const back = ring.filter(({ id }) => moved.has(id));
+  return back.length > 0 ? back : ring.slice(0, 1);
+};
+
+const putBack = ({ entries, back }: Mended, [was, thing]: [Things, Thing]): void => {
+  entries.set(`${thing.id}/place`, placeBefore(was, thing));
+  back.push(thing.id);
+};
+
+/**
+ * Opens every ring of things that stand in each other. What the merge moved into one goes back first. Where that makes
+ * others, all that it moved goes back. A ring that is there then was not made by a move, and opens at its first thing.
+ */
 const opened = (rule: ThingsRule, { was, now }: { was: Things; now: Mended }): Mended => {
-  const things = thingsIn(now.entries);
-  const [loop] = loopsIn(standingIn({ things, kinds: rule.kinds }));
-  if (loop === undefined) return now;
-  const ring = [...things.values()].filter(({ id }) => loop.includes(id));
-  const moved = ring.filter((thing) => wasMoved(was, thing));
-  const back = moved.length > 0 ? moved : ring.slice(0, 1);
-  for (const thing of back) now.entries.set(`${thing.id}/place`, placeBefore(was, thing));
-  return opened(rule, { was, now: { entries: now.entries, back: [...now.back, ...back.map(({ id }) => id)] } });
+  const moved = new Map([...thingsIn(now.entries)].filter(([, thing]) => wasMoved(was, thing)));
+  let others: Iterable<[string, Thing]> = [];
+  for (let rings = ringsIn(rule, now); rings.length > 0; rings = ringsIn(rule, now)) {
+    const back = new Map([...others, ...rings.flatMap((ring) => movedIn(ring, moved)).map((thing): [string, Thing] => [thing.id, thing])]);
+    for (const thing of back.values()) {
+      moved.delete(thing.id);
+      putBack(now, [was, thing]);
+    }
+    others = moved;
+  }
+  return now;
 };
 
 const noticeOf = ({ back }: Mended): string[] => (back.length === 0 ? [] : [`Two moves put things into each other, so these went back to where they were: ${back.join(", ")}.`]);

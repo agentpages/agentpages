@@ -6,7 +6,6 @@ import { tidy } from "./tidy.js";
 
 export interface LayoutBox extends BoardBox {
   id: string;
-  origin: BoardBox;
 }
 
 export const GAP = 40;

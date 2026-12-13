@@ -175,12 +175,12 @@ export interface Planned {
     ops: ThingOp[];
 }
 
+// Warning: (ae-forgotten-export) The symbol "PlacedThing" needs to be exported by the entry point index.d.ts
+//
 // @public
-export interface Present extends Thing {
+export interface Present extends PlacedThing {
     // (undocumented)
     kind: string;
-    // (undocumented)
-    place: ThingPlace;
 }
 
 // @public (undocumented)
@@ -234,9 +234,9 @@ export const shown: (value: unknown) => string;
 
 // @public
 export interface Standing {
+    after: readonly PlacedThing[];
     // (undocumented)
     parent: string | null;
-    path: string;
     // (undocumented)
     thing: Present;
 }

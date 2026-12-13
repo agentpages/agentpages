@@ -14,20 +14,25 @@ export interface Proposal {
   scope: Scope;
   ops: StoreOp[];
   limits: StateLimits;
+  /** Makes no commit when the ops change nothing. */
+  isQuiet?: true;
 }
 
 export interface Proposed {
   commit: Commit;
+  /** The last commit there is. */
+  seq: number;
   /** What the model of each op's document answered. */
   answers: unknown[];
 }
 
-const made = async (tx: Tx, [{ params, principal, target, at, deps }, before]: [Proposal["context"], Before]): Promise<Proposed> => {
+const made = async (tx: Tx, [{ context: { params, principal, target, at, deps }, isQuiet }, before]: [Proposal, Before]): Promise<Proposed> => {
   const { pageId } = target.page.info;
   const by = await deps.actors.actorOf({ principal, pageId });
   const commit = applied(before, { opId: params.opId, at, by });
-  await saveCommit(tx, { scope: target.scope, pending: before.pending, commit, pageId });
-  return { commit, answers: before.pending.map(({ answer }) => answer) };
+  const isMade = isQuiet !== true || commit.changes.length > 0;
+  if (isMade) await saveCommit(tx, { scope: target.scope, pending: before.pending, commit, pageId });
+  return { commit, seq: isMade ? commit.seq : before.seq, answers: before.pending.map(({ answer }) => answer) };
 };
 
 /**
@@ -35,12 +40,12 @@ const made = async (tx: Tx, [{ params, principal, target, at, deps }, before]: [
  * does not allow, what is wrong with the change of a live document, what it leaves too large, a condition that no
  * longer holds.
  */
-export const proposed = async (tx: Tx, { context, scope: named, ops, limits }: Proposal): Promise<Outcome<Proposed>> => {
-  const { deps, principal, target: { page, scope } } = context;
+export const proposed = async (tx: Tx, proposal: Proposal): Promise<Outcome<Proposed>> => {
+  const { context: { deps, principal, target: { page, scope } }, scope: named, ops, limits } = proposal;
   const { wrong, models } = await misfit(tx, { page, scope: named, ops, checks: deps.checks });
   if (wrong !== undefined) return refuse(wrong);
   const before = await revise(tx, { deps, limits, scope, principal, models, before: await readBefore(tx, { scope, ops }) });
   if (!before.ok) return before;
   const refused = stale(before.value);
-  return refused === undefined ? ok(await made(tx, [context, before.value])) : refuse(refused);
+  return refused === undefined ? ok(await made(tx, [proposal, before.value])) : refuse(refused);
 };

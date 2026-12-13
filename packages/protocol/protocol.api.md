@@ -1324,6 +1324,9 @@ export const METHODS: { readonly [M in MethodName]: MethodInfo<M>; };
 export interface Methods extends StateMethods, IdentityMethods, FilesMethods, ViewMethods {}
 
 // @public
+export const MOST_BOARD_OPS = 100;
+
+// @public
 export const MOST_COORDINATE = 1e6;
 
 // @public

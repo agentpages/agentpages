@@ -1,4 +1,4 @@
-import type { RandomNumber } from "../things/order.js";
+import { ordersIn, type RandomNumber } from "../things/order.js";
 import { ID, thingsIn } from "../things/things.js";
 import { assign } from "./assign.js";
 import { kindRule, mustHold, type Plot, treeIn } from "./ground.js";
@@ -29,7 +29,7 @@ const make = (plot: Plot, [{ id: chosen, kind, set = {}, holds = [] }, taken]: [
   plot.entries.set(`${id}/kind`, kind);
   assign(plot.entries, { id, set, fault });
   mustHold(plot, [{ id, kind }, holds.map((held) => held.kind)]);
-  writePlaces(plot, { parent: id, ids: holds.map((held) => make(plot, [held, taken])), gap: ["", null] });
+  writePlaces(plot, { parent: id, ids: holds.map((held) => make(plot, [held, taken])), orders: ordersIn(["", null], { count: holds.length, random: plot.random }) });
   return id;
 };
 
