@@ -1,6 +1,6 @@
 import { type Commit, DECK, type DeckEditor, type HeldDeck, type LiveDocument, MAIN, SLIDES, TOOL_SCHEMAS } from "@agentpages/protocol";
 import type { Reader } from "@agentpages/storage";
-import { infosPrefix } from "../files/keys.js";
+import { fileIdsOf } from "../files/ids.js";
 import { found, keptAt } from "../live/find.js";
 import type { Models } from "../live/other-page.js";
 import type { Page } from "../pages/records.js";
@@ -32,15 +32,15 @@ const idIn = ([key]: [string, unknown]): string => key.slice(key.lastIndexOf("/"
 
 /** Every document of a deck as it is, with what else says what its slides may hold. */
 export const heldNow = async (tx: Reader, holding: Holding): Promise<HeldDeck> => {
-  const [scope, files] = [scopeOf(holding), infosPrefix(holding.page.info.pageId)];
+  const scope = scopeOf(holding);
   const rowsIn = (prefix: string): ReturnType<Reader["scan"]> => tx.scan({ prefix, limit: ALL });
-  const [slides, words, stored] = [await rowsIn(documentsPrefix(scope, SLIDES)), await rowsIn(documentsPrefix(scope, holding.editor.words)), await rowsIn(files)];
+  const [slides, words] = [await rowsIn(documentsPrefix(scope, SLIDES)), await rowsIn(documentsPrefix(scope, holding.editor.words))];
   const { documents } = parsed(TOOL_SCHEMAS.state_list.result, { documents: words.map(([, document]) => document), seq: 0 });
   return {
     deck: await documentNow(tx, { holding, named: { collection: DECK, id: MAIN } }),
     slides: new Map(await inTurn(slides, async (row): Promise<[string, LiveDocument]> => [idIn(row), await documentNow(tx, { holding, named: { collection: SLIDES, id: idIn(row) } })])),
     words: new Map(documents.map(({ id, data }) => [id, data])),
-    files: new Set(stored.map(idIn)),
+    files: new Set(await fileIdsOf(tx, holding.page.info.pageId)),
   };
 };
 

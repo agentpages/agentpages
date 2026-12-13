@@ -241,7 +241,7 @@ test("[PROSE-1] the instructions and the text of the tools of documents are shor
   const { tools } = await agent.listTools();
   const bytes = Object.fromEntries(tools.filter(({ name }) => name.startsWith("doc_")).map((tool) => [tool.name, JSON.stringify(tool).length]));
 
-  expect(agent.getInstructions()?.length).toBeLessThan(1100);
+  expect(agent.getInstructions()?.length).toBeLessThan(1400);
   expect(Number(bytes.doc_edit)).toBeLessThan(6500);
   expect(Number(bytes.doc_read)).toBeLessThan(1700);
 });

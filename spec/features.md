@@ -236,9 +236,9 @@ These need other people to be able to reach a document, so they come after it is
 
 | Tag | Feature | What a person can do | What an agent can do | Status |
 |---|---|---|---|---|
-| WHITEBOARD-10 | Arrange | — | Lay out as a row, a grid or a flow, or tidy | Planned |
-| WHITEBOARD-11 | Findings | — | Learn what overlaps, does not fit or is far away | Planned |
-| WHITEBOARD-12 | Cheap reads | — | Read the board, an element, a region, a search, or what changed | Planned |
+| WHITEBOARD-10 | Arrange | — | Lay out as a row, a grid or a flow, or tidy | Built |
+| WHITEBOARD-11 | Findings | — | Learn what overlaps, does not fit or is far away | Built |
+| WHITEBOARD-12 | Cheap reads | — | Read the board, an element, a region, a search, or what changed | Built |
 | WHITEBOARD-13 | See a board | — | `pages_render` of all of it | Planned |
 
 ## Boards together

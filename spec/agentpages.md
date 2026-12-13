@@ -766,7 +766,7 @@ A refusal names all faults at once, up to a hundred. A Store refuses as `limit` 
 
 ### 5.9 Boards
 
-A board is a page of a type whose collection `board` is live under the model `board` (section 6.4). What is on it is the document `main` of that collection. An agent puts elements on a board and changes them by op. `board_edit` takes `{ opId, pageId, ops }`, where `ops` is `BoardOp[]`, and returns `{ seq, text, notices, findings }`, where `findings` is `BoardFindings`. `board_read` takes `{ pageId, view }`, where `view` is a `BoardView`, and returns `{ seq, text }`.
+A board is a page of a type whose collection `board` is live under the model `board` (section 6.4). What is on it is the document `main` of that collection. An agent puts elements on a board and changes them by op.
 
 ```ts
 type BoardKind = "sticky" | "text" | "shape" | "line" | "pen" | "picture" | "group";
@@ -838,12 +838,20 @@ interface BoardFindings {
 }
 ```
 
-The properties are those of section 6.4, but `from` and `to` name an element by its id alone. A `gap` is 0 to 20,000 and `columns` 1 to 20,000. `move` changes what is painted over what, and which group holds it. A revision is restored with `state_commit`.
+| Id | Tool | Input | Output |
+|---|---|---|---|
+| `[BOARD-27]` | `board_edit` | `{ opId, pageId, ops: BoardOp[] }` | `{ seq: number, text: string, notices: string[], findings: BoardFindings }` |
+| `[BOARD-28]` | `board_read` | `{ pageId, view: BoardView }` | `{ seq: number, text: string }` |
+
+The properties are those of section 6.4, but `from` and `to` name an element by its id alone. A `gap` is 0 to 20,000 and `columns` 1 to 20,000. A side of the box of a `region` is 1 to 2,000,000, and a box in a finding may be of any whole numbers. `move` changes what is painted over what, and which group holds it. A revision is restored with `state_commit`.
 
 - A Store lists both tools exactly when `state.models` has `board`. `[BOARD-1]`
-- An edit is one commit of all its ops or none. A target is one on the board before the first op, or one that an earlier op of the edit names. `[BOARD-2]`
+- An edit has at least one op. It is one commit of all its ops or none. A target is one on the board before the first op, or one that an earlier op of the edit names. `[BOARD-2]`
+- On a page that is no board they return `InvalidParams`, which says what to call instead. `[BOARD-29]`
+- `since` beyond the log returns `ResyncRequired`, as `state/commits` does. `[BOARD-30]`
 - An element that is inserted without a place stands where it overlaps nothing. The answer names the id and the box of every element the edit made or placed. `[BOARD-3]`
 - An `arrange` leaves no two of the elements it arranges overlapping. It writes their `at` and nothing else. `[BOARD-4]`
+- A `flow` puts each element after those that a line leads from to it, whatever the head of the line, but for a line that closes a cycle. Without a `gap` it leaves room for the words of the lines between two layers. `[BOARD-31]`
 - A `delete` takes the hash of each element as `ifHash`, or `force: true`. Every other op merges with what others do. `[BOARD-5]`
 - In `ops` and in `view`, a field or a value that is not of these types returns `InvalidParams` that names it and what may stand there. VER-1 is of every other field. `[BOARD-25]`
 - An op that cannot be made is refused with one of these as its `code`. The message names the op, the field, what was received and what is allowed. `[BOARD-6]`
@@ -1029,7 +1037,7 @@ A page of the type `slides` is a deck. Its collections are `deck` and `slides` (
 | `sticky` | `at` `[0, 0]`, `size` `[200, 200]`, `fill` `yellow`, `text` empty, `text-size` `m`, `text-align` `center` |
 | `text` | `at` `[0, 0]`, `size` `[240, 50]`, `color` `black`, `text` empty, `text-size` `m`, `text-align` `left` |
 | `shape` | `shape` `rect`, `at` `[0, 0]`, `size` `[160, 80]`, `fill` `none`, `color` `black`, `stroke-width` `medium`, `stroke-style` `solid`, `text` empty, `text-size` `m`, `text-align` `center` |
-| `line` | `from`, `to`, `head` `none`, `color` `black`, `stroke-width` `medium`, `stroke-style` `solid`, `text` empty |
+| `line` | `from`, `to`, `head` `end`, `color` `black`, `stroke-width` `medium`, `stroke-style` `solid`, `text` empty |
 | `pen` | `at` `[0, 0]`, `points`, `color` `black`, `stroke-width` `medium` |
 | `picture` | `at` `[0, 0]`, `size` `[320, 240]`, `file`, `alt` empty |
 | `group` | none |
@@ -1040,10 +1048,11 @@ The values of each are those of `BoardProperties` in section 5.9. `thin`, `mediu
 
 - The view draws the board from its document alone. Nothing of a board runs or is loaded from an address. `[BOARD-17]`
 - A view opens with the whole board in sight, at 100% at most. `[BOARD-18]`
-- A line ends 4 units before the outline of each element it is bound to, on the way between their centres. Where there is no room for it, it has no length. It follows them with no write. `[BOARD-19]`
+- A line ends 4 units before the outline of each element it is bound to, on the way between their centres. Where there is no room for it, it has no length. It follows them with no write. Lines between the same two elements, either way, lie beside each other in the order of their ids, as far apart as their words need and the elements have room for. `[BOARD-19]`
 - A gesture of a person is one commit, and one step of their undo. `[BOARD-20]`
 - An undo takes back only what its viewer wrote, and leaves what another wrote to the same property since. `[BOARD-21]`
 - Words that do not fit a sticky or a shape are shown smaller, down to 10. Nothing is written for it. `[BOARD-22]`
+- Words have the box of a `text`, that of a `sticky` or a `rect` less 12 at each side, 76% of the width and 64% of the height of an `ellipse`, and 60% and 40% of a `diamond`. An agent is told of words that do not fit there. `[BOARD-32]`
 - A view writes a change of more than `maxUpdateBytes` as several updates (LIVE-12), and no pen stroke needs more than one. `[BOARD-23]`
 - A view shows where each other viewer points, what they have selected and which element they type in, from presence. `[BOARD-24]`
 
