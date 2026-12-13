@@ -74,7 +74,7 @@ export const STARTER_THEME: Pick<Theme, "colors" | "fonts" | "kinds"> = {
     h3: { "font-family": "var(--head)", "font-size": "48px", "line-height": "1.2" },
     ul: { "padding-left": "48px", "row-gap": "36px" },
     ol: { "padding-left": "56px", "row-gap": "36px" },
-    table: { width: "100%", height: "100%" },
+    table: { width: "100%" },
     th: { "padding-top": "16px", "padding-bottom": "16px", "padding-right": "24px", color: "var(--muted)", "font-size": "32px", "text-align": "left" },
     td: { "padding-top": "18px", "padding-bottom": "18px", "padding-right": "24px", "border-top": THIN, "font-size": "40px" },
   },

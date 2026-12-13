@@ -40,7 +40,7 @@ A deck without layouts of its own has ten to fill, from \`title\` to \`closing\`
 A chart shows how numbers move or compare, a table lets people look one up, and a number that says it alone stands alone. The title says what they mean.
 
 - \`mark\` is \`bar\`, \`line\`, \`area\` or \`point\`. The rows follow an empty line. \`highlight\` is the one to look at. \`labels\` writes the values, and then no axis is needed.
-- A table has at most five columns and seven rows. Numbers stand to the right: \`<td style="text-align:right">\`, and their \`<th>\` too.
+- A table has at most five columns and seven rows. Numbers stand to the right: \`<td style="text-align:right">\`, and their \`<th>\` too. One of few rows fills the layout \`wide\` as \`<table style="height:100%">\`.
 
 ## Before you say it is done
 
