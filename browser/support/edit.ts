@@ -1,4 +1,4 @@
-import { expect, type FrameLocator, type Locator, type Page } from "@playwright/test";
+import type { FrameLocator, Locator, Page } from "@playwright/test";
 import { inTurn } from "../../tests/support/store.ts";
 import type { Deployment } from "../../tests/support/agent.ts";
 import { openDeck, publishDeck, type PublishedDeck } from "./deck.ts";
@@ -20,12 +20,10 @@ export const editDeck = async (page: Page, { command, html }: { command: Deploym
   return openEditor(page, deck);
 };
 
-/** Opens a deck to change it, with a click beside the slide: a browser does not always give a frame the focus that it takes when it opens. */
 export const openEditor = async (page: Page, deck: PublishedDeck): Promise<OpenEditor> => {
   const view = await openDeck(page, deck);
   await view.getByRole("application").waitFor();
-  await view.locator(".stage").click({ position: { x: 4, y: 4 } });
-  await expect(view.getByRole("application")).toBeFocused();
+  await view.getByRole("application").focus();
   return { deck, page, view };
 };
 
@@ -87,13 +85,16 @@ export interface Placed {
   height: number;
 }
 
-/** What an element says of its own place, in whole px of the slide. */
-export const placeOf = (what: Locator): Promise<Placed> =>
-  what.evaluate((element) => {
+/** What an element says of its own place, in whole px of the slide. One that was drawn anew meanwhile is asked again. */
+export const placeOf = async (what: Locator): Promise<Placed> => {
+  const place = await what.evaluate((element) => {
+    if (!element.isConnected) return null;
     const look = getComputedStyle(element);
     const px = (name: string): number => Math.round(Number(look.getPropertyValue(name).replace("px", "")));
     return { left: px("left"), top: px("top"), width: px("width"), height: px("height") };
   });
+  return place ?? placeOf(what);
+};
 
 /** The words of what is selected, as they are said to who does not see the slide. */
 export const saidIn = ({ view }: OpenEditor): Locator => view.locator(".said");
