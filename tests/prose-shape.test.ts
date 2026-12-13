@@ -237,3 +237,23 @@ test.each<[string, unknown]>([
 
   expect(refusalOf(proseModel.merge(document, update))).toMatchObject({ error: "InvalidParams" });
 });
+
+const SECTIONS = "# One\n\na\n\n## Two\n\nb\n\n# Last";
+
+/** The notices of a move to the end, and of a delete, of the same blocks. */
+const toldOf = (...blocks: string[]): string[][] =>
+  [move(blocks, { at: { root: true }, side: "end" }), { op: "delete", target: { blocks }, force: true } as const].map((op) => done(docFrom(SECTIONS), op).notices);
+
+const alone = (heading: string): string => `Only the heading "${heading}" went, and what is under it stayed. For the whole section, name each of its blocks.`;
+
+test("[PROSE-8] a heading that goes without any of its section is told, and no other", () => {
+  expect([["a0"], ["a2", "a1"], ["a0", "a2"], ["a0", "a1"], ["a1"], ["a0", "a1", "a2", "a3"]].map((ids) => toldOf(...ids))).toStrictEqual([
+    [[alone("One")], [alone("One")]],
+    [[alone("Two")], [alone("Two")]],
+    [[alone("Two")], [alone("Two")]],
+    [[], []],
+    [[], []],
+    [[], []],
+  ]);
+  expect(done(docFrom(SECTIONS), { op: "delete", target: { blocks: ["a4"] }, force: true }).notices).toStrictEqual([]);
+});

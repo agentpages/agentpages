@@ -77,10 +77,14 @@ const flow = (nodes: readonly Flowing[], level: Level): Node[] => {
 const isFenced = ([only, ...more]: readonly Node[]): boolean =>
   only !== undefined && more.length === 0 && isKind(only, "code") && /^(?:md|markdown)$/iu.test(String(only.attrs.language));
 
+/** The sign of a callout, which a quote begins with in some Markdown. */
+const calloutIn = (block: Node): string[] => (isKind(block, "quote") ? (/^\[!\w+\]/u.exec(block.textContent) ?? []) : []);
+
 const mistakesIn = (markdown: string, { blocks, isCut }: { blocks: readonly Node[]; isCut: boolean }): string[] => [
   ...(isCut ? ["A code fence is never closed, so everything after it is code."] : []),
   ...(isFenced(blocks) ? ["All of it is one block of code. For text, send the Markdown without a fence around it."] : []),
   ...(/^[^\n]*\\n[^\n]*$/u.test(markdown) ? [String.raw`It has \n as two characters, which is not a new line.`] : []),
+  ...blocks.flatMap(calloutIn).map((sign) => `There are no callouts, so ${sign} stays as text. Start the quote with a bold word in its place, such as > **Note:**`),
 ];
 
 /** The blocks of some Markdown. Nothing is an error: what a document cannot hold is text, and a notice says so. */

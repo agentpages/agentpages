@@ -101,6 +101,13 @@ test.each<[string, string, RegExp]>([
   expect(parseMarkdown(markdown).notices).toStrictEqual([expect.stringMatching(notice)]);
 });
 
+test("[PROSE-16] a callout is a quote, and a notice says what to send", () => {
+  const notice = "There are no callouts, so [!NOTE] stays as text. Start the quote with a bold word in its place, such as > **Note:**";
+  const notices = ["> [!NOTE]\n> Pay first.", "[!NOTE]", "> See [!NOTE]", "> [!NOTE", "> [NOTE]"].map((markdown) => parseMarkdown(markdown).notices);
+
+  expect(notices).toStrictEqual([[notice], [], [], [], []]);
+});
+
 test.each(["```md\na\n```\n\nb", "```markdowns\na\n```", "```amd\na\n```", "```ts\na\n```", "a\\nb\nc", "a\nb\\nc", "a\\nb\nc\\nd\n", "# md"])("[PROSE-16] %j has no notice", (markdown) => {
   expect(parseMarkdown(markdown).notices).toStrictEqual([]);
 });

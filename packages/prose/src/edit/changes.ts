@@ -11,7 +11,7 @@ import type { Edits } from "./types.js";
 
 const changeOfOp = (doc: Node, { op, naming }: { op: DocOp; naming: Naming }): OpChange => {
   const change = identified(changeFor(doc, op), naming);
-  return op.op === "replace" ? { ...change, notices: [...change.notices, ...lossesOf(doc, change)] } : change;
+  return { ...change, notices: [...change.notices, ...lossesOf(doc, { op, change })] };
 };
 
 type Made = OpChange | { refusal: ProseRefusal };
