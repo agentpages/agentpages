@@ -1,4 +1,4 @@
-import { againOf, blockOf, canWrite, complete, differenceOf, groupsIn, isTyping, type Run, spansOf, stepsWritten, typeOfGroup, Unreadable, yjsOf } from "@agentpages/prose";
+import { againOf, blockOf, complete, differenceOf, groupsIn, isTyping, type Run, spansOf, stepsWritten, tooLargeOf, typeOfGroup, type TooLarge, Unreadable, yjsOf } from "@agentpages/prose";
 import { Fragment, type Node } from "prosemirror-model";
 import { type EditorState, Plugin, PluginKey, type Transaction } from "prosemirror-state";
 import { ReplaceStep, Transform } from "prosemirror-transform";
@@ -151,7 +151,7 @@ export interface Bound {
   text: Y.Text;
   most: number;
   /** Is told when a change is stopped, for a part of it that cannot be parted is larger than that. */
-  stopped: () => void;
+  stopped: (unit: TooLarge) => void;
 }
 
 /** Writes into the text what the person did. Returns whether more went from the text than from the editor. */
@@ -169,9 +169,10 @@ const addedTo = (doc: Node): Transform => {
 
 /** Whether a change of the person can be written, and says so when it cannot. What the editor adds to one is written with it. */
 const isWritable = ({ text, most, stopped }: Bound, transaction: Transaction): boolean => {
-  const can = transaction.getMeta(COMPLETING) === true || isTyping(transaction) || canWrite(text, [[transaction, addedTo(transaction.doc)], most]);
-  if (!can) stopped();
-  return can;
+  if (transaction.getMeta(COMPLETING) === true || isTyping(transaction)) return true;
+  const unit = tooLargeOf(text, [[transaction, addedTo(transaction.doc)], most]);
+  if (unit !== undefined) stopped(unit);
+  return unit === undefined;
 };
 
 /** Keeps an editor and a Yjs text the same: what the person does goes to the text, and what others do to the editor. */

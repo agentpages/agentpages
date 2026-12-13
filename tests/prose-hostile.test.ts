@@ -154,7 +154,7 @@ const undoerOf = (document: Kept, client: number) => {
   };
   const undo = new Y.UndoManager(text, { captureTimeout: 0 });
   undo.on("stack-item-popped", ({ stackItem }) => {
-    sayRedone(text, stackItem);
+    sayRedone(text, { undone: stackItem, rest: [], done: [], most: Infinity });
   });
   return { yjs, text, undo, sync };
 };

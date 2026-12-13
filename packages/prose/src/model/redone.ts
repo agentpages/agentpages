@@ -1,20 +1,14 @@
 import * as Y from "yjs";
-import { idsOf, itemOf, keyOf, lettersOf, type Rewritten, sayAgain, yjsOf } from "./again.js";
-import { othersOf, type LetterRead, takenOut } from "./copies.js";
+import { entriesIn, idsOf, keyOf, type Rewritten, sayAgain, yjsOf } from "./again.js";
+import { othersOf, runOfOld, takenOut } from "./copies.js";
 import { AGAIN } from "./names.js";
+import { byKey, isWithin } from "./ranges.js";
 import { rootsOf } from "./roots.js";
-import { allWritten, AT_ONCE } from "./writing.js";
-
-type Deletes = Y.Transaction["deleteSet"];
-
-/** What Yjs's undo keeps of one change: what it deleted, and what it wrote. */
-interface Undone {
-  deletions: Deletes;
-  insertions: Deletes;
-}
+import { goneIn, standingIn, standingNow, type Undone } from "./standing.js";
+import { allWritten, type YjsWrite } from "./writing.js";
 
 /** The letters, atoms and markers that a change deleted and that Yjs's undo or redo wrote again. */
-const rewrittenIn = (yjs: Y.Doc, deletions: Deletes): Y.ID[] => {
+const rewrittenIn = (yjs: Y.Doc, deletions: Undone["deletions"]): Y.ID[] => {
   const ids: Y.ID[][] = [];
   yjs.transact((transaction) => {
     Y.iterateDeletedStructs(transaction, deletions, (struct) => {
@@ -24,43 +18,58 @@ const rewrittenIn = (yjs: Y.Doc, deletions: Deletes): Y.ID[] => {
   return ids.flat();
 };
 
-/** The letters, atoms and markers of a text that some deletes took. */
-const goneIn = (text: Y.Text, deletes: Deletes): LetterRead[] => {
-  const gone: LetterRead[][] = [];
-  yjsOf(text).transact((transaction) => {
-    Y.iterateDeletedStructs(transaction, deletes, (struct) => {
-      if (struct instanceof Y.Item && struct.parent === text && struct.deleted && struct.countable) gone.push(lettersOf(struct, 0));
-    });
-  });
-  return gone.flat();
+/** An undo or redo of one change, and how to say what it did. */
+export interface Redone {
+  undone: Undone;
+  /** The changes that the same undo or redo takes back after this one. */
+  rest: readonly Undone[];
+  /** The changes that it took back before this one. */
+  done: readonly Undone[];
+  /** The most bytes that one change is to take. */
+  most: number;
+}
+
+/** Takes the first copy that a letter may be in place of. As long as there are others, no other letter gets it. */
+const takenFrom = (copies: Y.ID[], mayBe: (id: Y.ID) => boolean): Y.ID | undefined => {
+  const at = copies.findIndex(mayBe);
+  return copies.length > 1 && at !== -1 ? copies.splice(at, 1)[0] : copies[at];
 };
 
-/** The letter that stands for one now: the last that Yjs's undo or redo wrote again for it. */
-const standingNow = (yjs: Y.Doc, id: Y.ID): Y.ID => {
-  const item = itemOf(yjs, id);
-  if (item === null || item.redone === null) return id;
-  return standingNow(yjs, Y.createID(item.redone.client, item.redone.clock + id.clock - item.id.clock));
-};
-
-/** The letters written again by an undo or redo, each with the copy that it took out of the text, or else the one it brings back. */
-const replacedBy = (text: Y.Text, { deletions, insertions }: Undone): Rewritten[] => {
+/**
+ * The letters written again by an undo or redo, each with a copy that it takes out of the text next, or that it took
+ * out, or else the one it brings back. So the Store keeps what is written again before the copy goes. Nothing says yet
+ * what those written again are: the same as what they bring back. One that goes next is in place of no other of them.
+ */
+const replacedBy = (text: Y.Text, { undone, rest }: Redone): Rewritten[] => {
   const yjs = yjsOf(text);
   const rootOf = rootsOf(yjs);
-  const taken = new Map(goneIn(text, insertions).map(({ id }) => [keyOf(rootOf(id)), id]));
-  return rewrittenIn(yjs, deletions).map((was) => ({ now: standingNow(yjs, was), was: taken.get(keyOf(rootOf(was))) ?? was }));
+  const rewritten = rewrittenIn(yjs, undone.deletions).map((was): Rewritten => ({ now: standingNow(yjs, was), was }));
+  const broughtBy = new Map(rewritten.map(({ now, was }) => [keyOf(now), was]));
+  const firstOf = (id: Y.ID): string => keyOf(rootOf(broughtBy.get(keyOf(id)) ?? id));
+  const isReplaced = isWithin(entriesIn(yjs).map(runOfOld));
+  const standing = standingIn(text, rest);
+  const copies = [...standing.filter((id) => !isReplaced(id)), ...standing.filter(isReplaced), ...goneIn(text, undone.insertions).map(({ id }) => id)];
+  const left = byKey(copies, firstOf);
+  const goesNext = new Set(standing.map(keyOf));
+  return rewritten.map(({ now, was }) => {
+    const isLast = !goesNext.has(keyOf(now));
+    return { now, was: takenFrom(left.get(firstOf(was)) ?? [], (id) => isLast || !broughtBy.has(keyOf(id))) ?? was };
+  });
 };
 
 /**
  * Says of the letters that Yjs's undo or redo wrote again which copies they replace, and takes every copy of those that
- * it took away as they were first typed, in a change of its own.
+ * it took away as they were typed, or as it brought those back before, in changes of their own.
  */
-export const sayRedone = (text: Y.Text, undone: Undone): void => {
+export const sayRedone = (text: Y.Text, redone: Redone): void => {
   const yjs = yjsOf(text);
-  const [copies, rootOf] = [replacedBy(text, undone), rootsOf(yjs)];
-  const typed = goneIn(text, undone.insertions).filter(({ id }) => keyOf(rootOf(id)) === keyOf(id));
-  const written = new Set(copies.map(({ now }) => keyOf(now)));
-  yjs.transact(() => {
-    allWritten(yjs, [sayAgain(yjs, copies), AT_ONCE]);
-    allWritten(yjs, [takenOut(text, othersOf(text, { gone: typed, isNew: (id) => written.has(keyOf(id)) })), AT_ONCE]);
-  }, AGAIN);
+  const { undone, done, most } = redone;
+  const [copies, rootOf] = [replacedBy(text, redone), rootsOf(yjs)];
+  const typed = goneIn(text, undone.insertions).filter(({ id }) => keyOf(standingNow(yjs, rootOf(id))) === keyOf(standingNow(yjs, id)));
+  const written = new Set([undone, ...done].flatMap(({ deletions }) => rewrittenIn(yjs, deletions)).map((id) => keyOf(standingNow(yjs, id))));
+  const writes = function* (): Generator<YjsWrite> {
+    yield* sayAgain(yjs, copies);
+    yield* takenOut(text, othersOf(text, { gone: typed, isNew: (id) => written.has(keyOf(id)) }));
+  };
+  allWritten(yjs, [writes(), { origin: AGAIN, most }]);
 };

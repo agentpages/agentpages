@@ -1,6 +1,6 @@
 # Features
 
-What agentpages offers beyond the [protocol](agentpages.md), and how much of it is built. A feature is `Built` exactly when a test names its tag, such as `[DOC-1]`; `pnpm lint:spec` checks it.
+What agentpages offers beyond the [protocol](agentpages.md), and how much of it is built. A feature is `Built` exactly when a test names its tag, such as `[DOC-1]`; `pnpm lint:spec` checks it. `Rough:` says where a built one falls short.
 
 The sections up to the page shell are about prose documents, as the [glossary](glossary.md) has them.
 
@@ -113,7 +113,7 @@ The sections up to the page shell are about prose documents, as the [glossary](g
 | DOC-73 | Insert and edit by quote | See only those words change | Edit with no read first | Built |
 | DOC-74 | Pick among repeated words | — | Choose which occurrence, or change all | Planned |
 | DOC-75 | Whole-block edits are guarded | Keep one's own recent typing | Be refused, with the current text, when a block changed | Built |
-| DOC-76 | Move blocks | Drag a block | Move by id | Built |
+| DOC-76 | Move blocks | Drag a block. Rough: undoing a large move on a lost connection, while another types in a moved paragraph, may leave an empty paragraph | Move by id | Built |
 | DOC-77 | Change a block's kind | Use a menu | Reshape without resending words | Built |
 | DOC-78 | Several edits, all or nothing | Never see half a change | Send many edits in one call | Built |
 | DOC-79 | Safe retry | Never see a change twice | Resend the same call safely | Built |

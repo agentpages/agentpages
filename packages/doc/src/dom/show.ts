@@ -7,7 +7,7 @@ import { isForeign, openState } from "./live/live.js";
 import type { Look } from "./menus/look.js";
 import { type Behavior, pluginsOf } from "./plugins.js";
 import { typing } from "./props.js";
-import type { StatusLine } from "./status.js";
+import type { StatusLine, Telling } from "./status.js";
 
 /** What shows a document, and says how it is. */
 export interface Showing extends Behavior {
@@ -29,8 +29,8 @@ const open = ({ view, random, openLink }: Showing, [bound, telling]: [Parameters
 export const createShow = (showing: Showing): ((body: Y.Text | null, status: DocStatus) => void) => {
   const { view, line, look, most } = showing;
   let shown: Y.Text | null | undefined;
-  /** The document that the last change was too large for. */
-  let unchanged: EditorView["state"]["doc"] | undefined;
+  /** The document that the last change was too large for, and what of it was. */
+  let unchanged: { doc: EditorView["state"]["doc"]; unit: Telling["stopped"] } | undefined;
   let tell: () => void;
   const telling = new Plugin({
     view: () => ({
@@ -39,13 +39,13 @@ export const createShow = (showing: Showing): ((body: Y.Text | null, status: Doc
       },
     }),
   });
-  const stopped = (): void => {
-    unchanged = view.state.doc;
+  const stopped = (unit: Telling["stopped"]): void => {
+    unchanged = { doc: view.state.doc, unit };
     tell();
   };
   return (body, status) => {
     tell = () => {
-      line.show(view.state.doc, { ...status, loaded: body !== null, foreign: isForeign(view.state), stopped: view.state.doc === unchanged });
+      line.show(view.state.doc, { ...status, loaded: body !== null, foreign: isForeign(view.state), stopped: view.state.doc === unchanged?.doc ? unchanged.unit : undefined });
     };
     if (body !== null && body !== shown) open(showing, [{ text: body, most, stopped }, telling]);
     shown = body;

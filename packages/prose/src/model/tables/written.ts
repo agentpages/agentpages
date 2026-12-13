@@ -22,6 +22,9 @@ const changesTable = ([was, now]: [readonly Piece[], readonly Piece[]]): boolean
   return was.some(({ key }) => tables.has(key)) && differing(was, now).some(({ node }) => isOfTable(node));
 };
 
+/** Whether every table is whole while pieces of a text are at both places, the one they go from and the one they go to. */
+export const canMove = (sides: [readonly Piece[], readonly Piece[]]): boolean => !changesTable(sides) || isByRows(sides);
+
 /** Pieces of a text and those that they are to be, and the most bytes that one change is to take. */
 export interface TableChange extends PieceChange {
   most: number;

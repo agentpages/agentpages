@@ -5,12 +5,21 @@ export interface YjsWrite {
   bytes: number;
   act: () => void;
   /** What it is a part of that is never there in part, if it is. */
-  whole?: Whole;
+  whole?: Uncut;
+  /** The block that it is a part of, which is there in part only when it is too large for one change. */
+  block?: Whole;
 }
 
-/** Changes in a row that are made at once, whatever they take together. */
+/** Changes in a row, and what they take together. */
 interface Whole {
   bytes: number;
+}
+
+/** What is written at once or not at all. */
+export type TooLarge = "block" | "row";
+
+interface Uncut extends Whole {
+  unit: TooLarge;
 }
 
 /** A change of a text that leaves a document. */
@@ -21,6 +30,9 @@ export interface TextWrite extends YjsWrite {
 
 /** What Yjs writes of a change beside what it holds: ids and lengths. */
 export const BARE = 100;
+
+/** What an entry that says what is written again takes in bytes at most. */
+export const ENTRY = 2 * BARE;
 
 /** What a text, or the JSON of a value, takes in bytes at most. */
 export const bytesOf = (value: unknown): number => {
@@ -40,28 +52,39 @@ export interface Writing {
   most: number;
 }
 
-export const bytesIn = (writes: readonly YjsWrite[]): number => writes.reduce((sum, { bytes }) => sum + bytes, 0);
+export const bytesIn = (writes: readonly Pick<YjsWrite, "bytes">[]): number => writes.reduce((sum, { bytes }) => sum + bytes, 0);
 
-/** Makes changes one whole. */
-export const asWhole = <T extends YjsWrite>(writes: readonly T[]): T[] => {
-  const whole = { bytes: bytesIn(writes) };
+const asUncut = <T extends YjsWrite>(writes: readonly T[], unit: TooLarge): T[] => {
+  const whole = { bytes: bytesIn(writes), unit };
   return writes.map((write) => Object.assign(write, { whole }));
+};
+
+/** Makes changes one whole, of rows that go together. */
+export const asWhole = <T extends YjsWrite>(writes: readonly T[]): T[] => asUncut(writes, "row");
+
+/** Makes changes one whole, of a block that moves. */
+export const asMoved = <T extends YjsWrite>(writes: readonly T[]): T[] => asUncut(writes, "block");
+
+/** Makes changes those of one block. */
+export const asBlock = <T extends YjsWrite>(writes: readonly T[]): T[] => {
+  const block = { bytes: bytesIn(writes) };
+  return writes.map((write) => Object.assign(write, { block }));
 };
 
 /** What is noted of a text between its changes. It changes nothing. */
 export const noting = (act: () => void): TextWrite => ({ bytes: 0, act });
 
-/** Whether changes can be made with none above so many bytes. It makes none of them. */
-export const areWithin = (writes: Iterable<YjsWrite>, most: number): boolean => {
-  for (const { whole } of writes) if (whole !== undefined && whole.bytes > most) return false;
-  return true;
-};
+/** What is too large among changes of which none is to be above so many bytes, if anything is. It makes none of them. */
+export const tooLargeIn = (writes: readonly YjsWrite[], most: number): TooLarge | undefined => writes.find(({ whole }) => whole !== undefined && whole.bytes > most)?.whole?.unit;
 
 /** All in one transaction: the one that is under way, if there is one. */
 export const AT_ONCE: Writing = { most: Infinity };
 
 /** Whether a change goes with the one before it, when so many bytes are left. */
-const goesWith = (last: YjsWrite, [{ bytes, whole }, left]: [YjsWrite, number]): boolean => (whole !== undefined && whole === last.whole) || (whole?.bytes ?? bytes) <= left;
+const goesWith = (last: YjsWrite, [{ bytes, whole, block }, left]: [YjsWrite, number]): boolean => {
+  if (whole !== undefined) return whole === last.whole || whole.bytes <= left;
+  return (block === last.block ? bytes : (block?.bytes ?? bytes)) <= left;
+};
 
 /** Makes changes in order, as many at once as fit. Each is asked for once those before it are made. */
 export const allWritten = (yjs: Y.Doc, [writes, { origin, most }]: [Iterable<YjsWrite>, Writing]): void => {

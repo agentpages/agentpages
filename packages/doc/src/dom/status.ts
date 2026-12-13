@@ -1,17 +1,19 @@
 import type { Cancel, Timers } from "@agentpages/protocol";
+import type { TooLarge } from "@agentpages/prose";
 import type { Node } from "prosemirror-model";
 import type { DocStatus } from "../session/types.js";
 
 /** How long a person waits for something before they are told of it. */
 const PATIENCE_MS = 2000;
 
-interface Telling extends DocStatus {
+/** How a document is, and what the person is to know of it. */
+export interface Telling extends DocStatus {
   /** Whether the document was read. */
   loaded: boolean;
   /** Whether it holds something this editor does not know. */
   foreign: boolean;
-  /** Whether what the person just did was too large to be done. */
-  stopped: boolean;
+  /** What was too large in what the person just did, when that was not done. */
+  stopped: TooLarge | undefined;
 }
 
 /** What a person is told about a document. Nothing when all is well. */
@@ -20,7 +22,8 @@ const wordsOf = ({ readOnly, loaded, current, foreign, stopped, saved }: Telling
     [readOnly && !saved, "Read only. Your last changes are not saved."],
     [!loaded, isLong ? "Loading…" : ""],
     [foreign, "This page is newer than its editor. Reload to write."],
-    [stopped, "That row is too large to be saved at once. Shorten it, or split its merged cells, and try again."],
+    [stopped === "block", "That block is too large to be moved at once. Shorten it, or split it, and try again."],
+    [stopped === "row", "That row is too large to be saved at once. Shorten it, or split its merged cells, and try again."],
     [!current, readOnly ? "Offline" : "Offline, will save when reconnected"],
     [!saved && isLong, "Saving…"],
   ];

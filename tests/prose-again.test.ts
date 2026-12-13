@@ -95,7 +95,7 @@ test("[PROSE-19] letters that a person deletes and brings back, while a restore 
   const person = docFrom(proseModel.state(document));
   const text = person.getText(TEXT);
   const undo = new Y.UndoManager(text);
-  undo.on("stack-item-popped", ({ stackItem }) => { sayRedone(text, stackItem); });
+  undo.on("stack-item-popped", ({ stackItem }) => { sayRedone(text, { undone: stackItem, rest: [], done: [], most: Infinity }); });
   text.delete(4, 3);
   mergedInto(document, Y.encodeStateAsUpdate(person));
   save(document, proseModel.restore(document, earlier));
@@ -163,7 +163,7 @@ const undoerOf = (document: Kept): { person: Y.Doc; text: Y.Text; undo: Y.UndoMa
   const person = docFrom(proseModel.state(document));
   const text = person.getText("prose");
   const undo = new Y.UndoManager(text, { captureTimeout: 0 });
-  undo.on("stack-item-popped", ({ stackItem }) => { sayRedone(text, stackItem); });
+  undo.on("stack-item-popped", ({ stackItem }) => { sayRedone(text, { undone: stackItem, rest: [], done: [], most: Infinity }); });
   return { person, text, undo };
 };
 

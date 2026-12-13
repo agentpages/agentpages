@@ -4,7 +4,8 @@ import { type IdRun, isWithin, joinedBy } from "./ranges.js";
 import { rootsOf } from "./roots.js";
 import { allWritten, AT_ONCE, deleted, type TextWrite } from "./writing.js";
 
-const runOfOld = ({ client, clock, length }: Again): IdRun => ({ client, from: clock, to: clock + length });
+/** The letters that an entry says are replaced. */
+export const runOfOld = ({ client, clock, length }: Again): IdRun => ({ client, from: clock, to: clock + length });
 
 const runOfNew = ({ by, copy, length }: Again): IdRun => ({ client: by, from: copy, to: copy + length });
 
@@ -29,13 +30,13 @@ export type LetterRead = Pick<Letter, "id" | "letter">;
  * What the copies of one letter have in common. One that is said to be another letter than it reads is no copy of it,
  * so that no entry deletes the words of others.
  */
-const samesOf = (yjs: Y.Doc): ((read: LetterRead) => string) => {
+export const samesOf = (yjs: Y.Doc): ((read: LetterRead) => string) => {
   const rootOf = rootsOf(yjs);
   return ({ id, letter }) => `${keyOf(rootOf(id))} ${letter}`;
 };
 
 /** The letters of a text that may have copies. */
-const copiedIn = (text: Y.Text): Letter[] => {
+export const copiedIn = (text: Y.Text): Letter[] => {
   const named = namedIn(yjsOf(text));
   return named.size === 0 ? [] : lettersIn(text, (item) => named.has(item));
 };

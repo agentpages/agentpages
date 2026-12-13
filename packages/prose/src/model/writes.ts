@@ -5,10 +5,7 @@ import { attributesOf, embedOf, entriesOf, markerAt, setAttrs } from "./flat.js"
 import type { Hunk } from "./letters.js";
 import { unitsIn } from "./tables/units.js";
 import { sizeIn, sizeOf, type Token, tokensOf, widthOf } from "./tokens.js";
-import { allWritten, asWhole, AT_ONCE, BARE, bytesOf, deleted, type TextWrite } from "./writing.js";
-
-/** What an entry that says what is written again takes in bytes at most. */
-const ENTRY = 2 * BARE;
+import { allWritten, asBlock, asMoved, asWhole, AT_ONCE, BARE, bytesOf, deleted, ENTRY, type TextWrite } from "./writing.js";
 
 /** The most code units of letters that one change writes. */
 const MOST = 4096;
@@ -101,12 +98,13 @@ const blockInserted = (text: Y.Text, [at, tokens]: [number, readonly Token[]]): 
   ...spansIn(tokens, at).map((span) => spanInserted(text, span)),
 ];
 
+/** What writes blocks. One that is written again is never there in part, for the Store leaves each of its letters in one place. */
 const blocksInserted = (text: Y.Text, [at, tokens]: [number, readonly Token[]]): TextWrite[] => {
   let place = at;
   return blocksIn(tokens).flatMap((block) => {
     const writes = blockInserted(text, [place, block]);
     place += sizeIn(block);
-    return writes;
+    return block.some(({ again }) => again !== undefined) ? asMoved(writes) : asBlock(writes);
   });
 };
 
@@ -117,32 +115,17 @@ export const inserted = (text: Y.Text, [at, tokens]: [number, readonly Token[]])
     return unit.isWhole ? asWhole(writes) : writes;
   });
 
-/** Places in a row, each part of them no larger than what one change writes. */
-const chunksIn = (tokens: readonly Token[]): Token[][] => {
-  const chunks: Token[][] = [];
-  let left = 0;
-  for (const token of tokens) {
-    if (left <= 0) {
-      chunks.push([]);
-      left = MOST;
-    }
-    chunks.at(-1)?.push(token);
-    left -= "node" in token ? bytesOf(entriesOf(token.node)) : widthOf(token.letter);
-  }
-  return chunks;
-};
+/** The letters of a block, and then its marker, if it has one. */
+const partsIn = (block: readonly Token[]): Token[][] => [block.filter((token) => "letter" in token), block.filter((token) => "node" in token)];
 
 /**
  * What takes places out of a text, from the last to the first, and the last rows of a table before the first. Each change
- * counts as what it takes to bring back what it takes out.
+ * counts as what it takes to bring back what it takes out, and to say so.
  */
 export const removed = (text: Y.Text, [at, tokens]: [number, readonly Token[]]): TextWrite[] =>
   unitsIn(tokens).toReversed().flatMap((unit) => {
-    const parts = unit.isWhole ? [unit.tokens] : chunksIn(unit.tokens);
-    return parts.flatMap((part) => {
-      const writes = deleted(text, [at + unit.from, sizeIn(part)]).map((write) => Object.assign(write, { bytes: weightOfAll(part) }));
-      return unit.isWhole ? asWhole(writes) : writes;
-    });
+    const taken = (part: readonly Token[]): TextWrite[] => deleted(text, [at + unit.from, sizeIn(part)]).map((write) => Object.assign(write, { bytes: weightOfAll(part) + ENTRY }));
+    return unit.isWhole ? asWhole(taken(unit.tokens)) : blocksIn(unit.tokens).flatMap((block) => asBlock(partsIn(block).flatMap(taken)));
   });
 
 /** A place that stays, as it is and as it is to be. */

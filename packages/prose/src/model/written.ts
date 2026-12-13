@@ -31,6 +31,7 @@ interface Part {
   removed?: boolean;
 }
 
+/** What two lists of pieces have in the same order, and what only one of them has there. */
 const partsIn = (was: readonly Piece[], now: readonly Piece[]): Part[] =>
   was.length + now.length === 0 ? [] : diffArrays(was.map(({ key }) => key), now.map(({ key }) => key));
 
@@ -38,7 +39,7 @@ const partsIn = (was: readonly Piece[], now: readonly Piece[]): Part[] =>
 const textsIn = (pieces: readonly Piece[]): number[] => [...pieces.keys()].filter((at) => pieces[at]?.node.isTextblock === true);
 
 /** A part of the difference of two lists, and where it begins in each. */
-interface PlacedPart extends Part {
+export interface PlacedPart extends Part {
   was: number;
   now: number;
 }
@@ -53,7 +54,8 @@ const placed = (parts: readonly Part[]): PlacedPart[] => {
   });
 };
 
-const isInBoth = ({ added = false, removed = false }: Part): boolean => !added && !removed;
+/** Whether both lists have a part. */
+export const isInBoth = ({ added = false, removed = false }: Part): boolean => !added && !removed;
 
 /** The places, in two lists of pieces, of the blocks of text that both have in the same order. */
 const textsInBoth = (was: readonly Piece[], now: readonly Piece[]): [number, number][] => {
@@ -63,12 +65,9 @@ const textsInBoth = (was: readonly Piece[], now: readonly Piece[]): [number, num
     before.slice(part.was, part.was + part.count).map((at, offset): [number, number] => [at, after[part.now + offset] ?? 0]));
 };
 
-/**
- * What differs between two lists of pieces. As many texts stay as can, and the markers of tables go around them: a
- * marker is one place, and a text has letters.
- */
-const partsBetween = (was: readonly Piece[], now: readonly Piece[]): PlacedPart[] => {
-  const ends = [...textsInBoth(was, now), [was.length, now.length]];
+/** What differs between two lists of pieces when the ones at some places of both stay, and between those as many as can. */
+export const partsAround = ([was, now]: [readonly Piece[], readonly Piece[]], stay: readonly [number, number][]): PlacedPart[] => {
+  const ends = [...stay, [was.length, now.length]];
   let [wasAt, nowAt] = [0, 0];
   const parts = ends.map(([wasNext = 0, nowNext = 0]): Part[] => {
     const between = partsIn(was.slice(wasAt, wasNext), now.slice(nowAt, nowNext));
@@ -79,7 +78,7 @@ const partsBetween = (was: readonly Piece[], now: readonly Piece[]): PlacedPart[
 };
 
 /** What makes pieces that stay, and begin at a place of the text, the ones they are now. */
-const keptWrites = (text: Y.Text, [start, was, now]: [number, readonly Piece[], readonly Piece[]]): TextWrite[] => {
+export const keptWrites = (text: Y.Text, [start, was, now]: [number, readonly Piece[], readonly Piece[]]): TextWrite[] => {
   let at = start;
   return now.flatMap((piece, offset) => {
     const writes = pieceWrites(text, [at, was[offset] ?? piece, piece]);
@@ -108,11 +107,12 @@ export interface PieceChange {
 }
 
 /**
- * What makes pieces of a text others, so that whatever is the same stays what it is to Yjs. All that goes is gone before
+ * What makes pieces of a text others, so that whatever is the same stays what it is to Yjs. As many texts stay as can, and
+ * the markers of tables go around them: a marker is one place, and a text has letters. All that goes is gone before
  * anything comes, so that no piece is there twice between two changes.
  */
 export const piecesWrites = (text: Y.Text, { at: start, was, now, moves }: PieceChange): TextWrite[] => {
-  const parts = partsBetween(was, now);
+  const parts = partsAround([was, now], textsInBoth(was, now));
   const gone = parts.filter(({ removed }) => removed === true).toReversed();
   const places = placesOf(was, start);
   let at = start;

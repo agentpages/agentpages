@@ -23,10 +23,13 @@ const pairsOf = (was: HeldPiece, now: HeldPiece): Rewritten[] => {
   });
 };
 
+/** Whether a piece is the beginning or the end of a table. Of a table that moves by rows they are new ones: the Store takes the old away with the last row. */
+const isAround = ({ node }: Piece): boolean => ["table", "end"].includes(node.type.name);
+
 /** The places of pieces that come into a text, each with the one that it is written again for. */
 export const againIn = (pieces: readonly Piece[], { before }: Moves): Token[] =>
   pieces.flatMap((piece) => {
-    const [tokens, was] = [tokensIn([piece]), before?.get(piece.key)];
+    const [tokens, was] = [tokensIn([piece]), isAround(piece) ? undefined : before?.get(piece.key)];
     if (was === undefined) return tokens;
     const originals = originalsOf(was, piece);
     let at = 0;
@@ -59,4 +62,4 @@ const pairedIn = ({ gone, come }: Moves): [HeldPiece, HeldPiece][] => {
 };
 
 /** The letters and markers that a change took out and put in again, which is all Yjs knows of a move. */
-export const movedIn = (moves: Moves): Rewritten[] => pairedIn(moves).flatMap(([gone, come]) => pairsOf(gone, come));
+export const movedIn = (moves: Moves): Rewritten[] => pairedIn(moves).filter(([{ piece }]) => moves.before === undefined || !isAround(piece)).flatMap(([gone, come]) => pairsOf(gone, come));

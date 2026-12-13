@@ -77,7 +77,7 @@ const withAgain = (): Kept => {
   const yjs = docFrom(proseModel.state(document));
   const [text, before] = [yjs.getText(TEXT), Y.encodeStateVector(yjs)];
   const undo = new Y.UndoManager(text);
-  undo.on("stack-item-popped", ({ stackItem }) => { sayRedone(text, stackItem); });
+  undo.on("stack-item-popped", ({ stackItem }) => { sayRedone(text, { undone: stackItem, rest: [], done: [], most: Infinity }); });
   text.delete(5, 4);
   undo.undo();
   mergedInto(document, Y.encodeStateAsUpdate(yjs, before));
