@@ -11,7 +11,8 @@ import { wrapped } from "./wrap.js";
 
 interface BoardPlacement {
   ids: string[];
-  newLines?: string[];
+  /** Whether they have had no place yet. */
+  isNew?: true;
   at?: BoardSpot | undefined;
   arrange?: BoardArrange | undefined;
 }
@@ -44,21 +45,21 @@ const shifted = (scene: BoardScene, [box, dx, dy]: [LayoutBox, number, number]):
 };
 
 
-const arranged = (scene: BoardScene, { ids, newLines, arrange: how }: BoardPlacement): LayoutBox[] => {
+const arranged = (scene: BoardScene, { ids, isNew, arrange: how }: BoardPlacement): LayoutBox[] => {
   const boxes = movable(scene, ids);
   if (how !== undefined) arrange(boxes, [scene, how]);
-  else if (newLines !== undefined) wrapped(boxes);
+  else if (isNew) wrapped(boxes);
   return boxes;
 };
 
 export const placed = (scene: BoardScene, request: BoardPlacement): ThingOp[] => {
-  const { ids, newLines, at = { free: true } } = request;
+  const { ids, isNew, at = { free: true } } = request;
   const boxes = arranged(scene, request);
   const block = boxAround(boxes);
   const moved = new Set(ids.flatMap((id) => ancestors(scene, id).concat(includingMembers(scene, id))));
   const omitted = new Set([...moved, ...linesAt(scene, moved).map(({ id }) => id)]);
   if (block === undefined) return [];
-  const point = newLines === undefined && request.arrange?.as === "tidy" && "free" in at ? block : destination(scene, [at, block, omitted]);
+  const point = isNew === undefined && request.arrange?.as === "tidy" && "free" in at ? block : destination(scene, [at, block, omitted]);
   return boxes.flatMap((box) => shifted(scene, [box, point.x - block.x, point.y - block.y]));
 };
 
@@ -68,6 +69,5 @@ export const unpacked = (scene: BoardScene, request: BoardPlacement): ThingOp[] 
     const element = scene.elements.get(id);
     return element !== undefined && "at" in element && scene.tree.things.get(id)?.properties.has("at") === false;
   });
-  const newLines = ids.filter((id) => scene.elements.get(id)?.kind === "line");
-  return placed(scene, { ...request, ids: auto, newLines });
+  return placed(scene, { ...request, ids: auto, isNew: true });
 };

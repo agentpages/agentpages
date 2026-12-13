@@ -32,6 +32,24 @@ test.each(sides)("[BOARD-3] put a shape %s of a note, centred with a gap of 40",
   expect(text).toContain(`shape ${expected.join(",")} 160x80`);
 });
 
+const WAYS = [
+  { does: "passes a near one and then a far one", others: [[240, 0], [440, 0]], expected: [680, 0] },
+  { does: "passes them though the far one was made first", others: [[440, 0], [240, 0]], expected: [680, 0] },
+  { does: "touches one above and one that ends where it begins", others: [[240, -200], [40, 0]], expected: [240, 0] },
+];
+
+test.each(WAYS)("[BOARD-3] what is put beside an element $does", ({ others, expected }) => {
+  const board = startBoard(sticky("a", [0, 0]), ...others.map(([x = 0, y = 0], i) => sticky(`o${String(i)}`, [x, y])), sticky("s", [0, 900]));
+  editBoard(board, { op: "place", target: { element: "s" }, at: { beside: "a", side: "right" } });
+  expect(positions(board).at(-1)).toStrictEqual(expected);
+});
+
+test("[BOARD-3] a member goes beside its own group by the gap", () => {
+  const board = startBoard({ kind: "group", id: "g", holds: [sticky("s", [0, 0])] });
+  editBoard(board, { op: "place", target: { element: "s" }, at: { beside: "g", side: "right" } });
+  expect(positions(board)).toStrictEqual([[240, 0]]);
+});
+
 test("[BOARD-3] the lines of what is placed are not in its way, wherever there is room or beside an element", () => {
   const board = startBoard(sticky("a", [0, 0]), sticky("b", [260, 0]), sticky("c", [300, 900]), arrow("b", "c"));
   editBoard(board, { op: "place", target: { element: "b" }, at: { beside: "a", side: "right" } });
@@ -248,6 +266,8 @@ test("[BOARD-31] a gap stays as it is given where no line with words is between,
   editBoard(board, { op: "place", target: { element: "c" }, at: { beside: "a", side: "below", gap: 300 } });
   editBoard(board, { op: "place", target: { element: "b" }, at: { beside: "a", side: "right", gap: 10 } });
   expect(positions(board)).toStrictEqual([[0, 0], [210, 0], [0, 500]]);
+  editBoard(board, { op: "place", target: { element: "c" }, at: { beside: "a", side: "below", gap: 10 } });
+  expect(positions(board)).toStrictEqual([[0, 0], [210, 0], [0, 279]]);
 });
 
 test("[BOARD-4] flow uses existing arrows between named targets and leaves their ends and unrelated elements alone", () => {
