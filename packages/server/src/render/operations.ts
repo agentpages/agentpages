@@ -37,8 +37,10 @@ const diagnosed = ({ diagnostics, diagnosticsTruncated, inspection }: Picture): 
 const pictured = ({ job, seq }: Beginning, picture: Picture): Outcome<RenderResult> => {
   const { png, settled, page, inspection } = picture;
   const [part] = job.parts;
-  if (part !== undefined && inspection === undefined) return refuse(NO_PARTS);
-  if (part !== undefined && inspection?.reports.length === 0) return refuse(absent(part, inspection));
+  if (part !== undefined) {
+    if (inspection === undefined) return refuse(NO_PARTS);
+    if (inspection.reports.length === 0) return refuse(absent(part, inspection));
+  }
   const mimeType = "image/png";
   return { ...ok({ version: job.version, seq: inspection?.seq ?? seq, settled, image: { mimeType, ...job.viewport }, page, ...diagnosed(picture) }), image: { mimeType, data: png } };
 };

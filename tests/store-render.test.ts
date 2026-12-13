@@ -288,10 +288,10 @@ test("[RENDER-21] a render is answered nothing that only a real host has", async
   expect(answers).toStrictEqual(methods.map(() => ({ kind: "unknown-method", code: -32_601 })));
 });
 
-test("[RENDER-5] a Store without state renders too, at seq 0", async () => {
+test("[RENDER-5] [RENDER-16] a Store without state renders too, at seq 0, and says that nothing went wrong", async () => {
   const { renderer } = rendererOf(PICTURE);
   const target = world({ ports: { renderer }, config: { capability: { limits: ADVERTISED.limits } } });
   await call(target, PUBLISHED);
 
-  expect(resultOf(TOOL_SCHEMAS.pages_render.result, await rendering(target)).seq).toBe(0);
+  expect(resultOf(TOOL_SCHEMAS.pages_render.result, await rendering(target))).toMatchObject({ seq: 0, diagnostics: [], diagnosticsTruncated: false });
 });
