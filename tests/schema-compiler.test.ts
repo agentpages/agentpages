@@ -55,6 +55,21 @@ test("[TYPES-14] each way to miss a schema is said in words", () => {
   expect(cases.map(([schema, data]) => compiled(schema).check(data).at(-1)?.message)).toStrictEqual(cases.map(([, , words]) => words));
 });
 
+test("[TYPES-14] a place in a list is a number, and a field with digits in its name is text", () => {
+  const texts = compiled({ additionalProperties: { items: { type: "string" } } });
+
+  expect(texts.check({ "1st": [...Array.from({ length: 10 }, String), 10], day1: [1] }).map(({ path }) => path)).toStrictEqual([
+    ["1st", 10],
+    ["day1", 0],
+  ]);
+});
+
+test("[TYPES-14] what a long part of a schema says is cut short", () => {
+  const found = compiled({ contains: { const: "a".repeat(1000) } }).check([1]);
+
+  expect(found.at(-1)?.message).toBe(`does not fit what the schema of the collection says with contains: {"const":"${"a".repeat(290)}, not a list.`);
+});
+
 test("[TYPES-14] a field that the schema does not have is named, with the one it is like", () => {
   const strict = compiled({ properties: { title: {}, done: {} }, additionalProperties: false });
 
@@ -78,7 +93,8 @@ test("[TYPES-14] a schema that is not valid JSON Schema 2020-12 is told every pl
   );
   expect(wrongWith({ properties: [] })).toStrictEqual([["properties", "must be an object, not an empty list."]]);
   expect(wrongWith({ notAKeyword: true })).toStrictEqual([["", '"notAKeyword" is no keyword of JSON Schema 2020-12. Leave it out, or say it in a description.']]);
-  expect(wrongWith({ type: "string", pattern: "(" })).toStrictEqual([["", expect.stringMatching(/^this is no JSON Schema 2020-12 that stands alone: .*\(.*\.$/u)]]);
+  expect(wrongWith({ type: "string", pattern: "(" })).toStrictEqual([["", "this is no JSON Schema 2020-12 that stands alone: SyntaxError: Invalid regular expression: /(/u: Unterminated group."]]);
+  expect(wrongWith({ if: {} })).toStrictEqual([["", 'this is no JSON Schema 2020-12 that stands alone: "if" without "then" and "else" is ignored.']]);
 });
 
 const lost = (name: string): unknown[] => [["", `$ref names ${name}, which is not in this schema. Put it under $defs, and name it as #/$defs/<name>.`]];

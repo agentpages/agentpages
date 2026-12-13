@@ -31,11 +31,11 @@ type GivenObject = Given & { schema: ObjectLike; input: JsonObject };
 
 const under = ({ path }: Given, key: PropertyKey): PropertyKey[] => [...path, key];
 
-const didYouMean = (names: readonly string[], wanted: unknown): string =>
-  alike(names, typeof wanted === "string" ? wanted : "")
-    .slice(0, 1)
-    .map((name) => ` Did you mean ${name}?`)
-    .join("");
+/** The choice that a value is like. The choices are JSON, whose marks do not count. */
+const didYouMean = (choices: readonly string[], input: unknown): string => {
+  const [meant] = alike(choices, JSON.stringify([input]));
+  return meant === undefined ? "" : ` Did you mean ${meant}?`;
+};
 
 const isJsonText = (input: unknown): boolean => typeof input === "string" && /^\s*[[{]/u.test(input);
 
@@ -98,8 +98,7 @@ const inVariant = (given: Given & { schema: VariantLike; input: JsonObject }): I
 };
 
 /** How many fields of an object are, or are like, those of a schema. */
-const likeness = ({ entries }: ObjectLike, input: JsonObject): number =>
-  Object.keys(input).filter((name) => Object.hasOwn(entries, name)).length + Object.keys(input).filter((name) => alike(Object.keys(entries), name).length > 0).length;
+const likeness = ({ entries }: ObjectLike, input: JsonObject): number => Object.keys(input).filter((name) => alike(Object.keys(entries), name).length > 0).length;
 
 const inUnion = (given: Given & { input: JsonObject }, options: readonly ObjectLike[]): Issue[] => {
   const shared = options.map((schema) => likeness(schema, given.input));
@@ -117,7 +116,7 @@ const inMap = (given: Given & { input: JsonObject }, { key, value }: MapRules<un
 };
 
 const inList = (given: Given, items: readonly unknown[]): Issue[] => {
-  const lists = [given.schema, ...(isUnionLike(given.schema) ? given.schema.options : [])].filter(isArrayLike);
+  const lists = (isUnionLike(given.schema) ? given.schema.options : [given.schema]).filter(isArrayLike);
   return lists.flatMap(({ item }) => items.flatMap((input, at) => mistakesIn({ schema: item, input, path: under(given, at) })));
 };
 
