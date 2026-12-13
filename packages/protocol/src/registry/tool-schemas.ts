@@ -1,5 +1,6 @@
 import { COMMENTS_TOOL_SCHEMAS } from "../comments/schemas.js";
 import type { ExchangeSchemas } from "../common/validate.js";
+import { DECK_TOOL_SCHEMAS } from "../decks/schemas.js";
 import { DOC_TOOL_SCHEMAS } from "../documents/schemas.js";
 import { FILES_TOOL_SCHEMAS } from "../files/schemas.js";
 import { PAGES_TOOL_SCHEMAS } from "../pages/schemas.js";
@@ -16,4 +17,5 @@ export const TOOL_SCHEMAS: ExchangeSchemas<Tools> = {
   ...RENDER_TOOL_SCHEMAS,
   ...TYPES_TOOL_SCHEMAS,
   ...DOC_TOOL_SCHEMAS,
+  ...DECK_TOOL_SCHEMAS,
 };
