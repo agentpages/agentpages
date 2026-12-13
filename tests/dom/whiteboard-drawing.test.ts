@@ -174,6 +174,13 @@ test("[BOARD-22] words that are hidden are made to fit when they come into sight
   expect([fontOf(board, "a")[0], fontOf(board, "b")[0]]).toStrictEqual(["16px", "16px"]);
 });
 
+test("[BOARD-22] words that are written where the board grows are made to fit at once", async () => {
+  const board = await viewBoard([one("a", "sticky")]);
+  await board.edit(inserting(one("b", "sticky", { at: [900, 0], text: "x".repeat(22) })));
+
+  expect(fontOf(board, "b")[0]).toBe("16px");
+});
+
 test("[BOARD-17] a picture leaves its place empty until it is there, and shows its words only when it cannot be had", async () => {
   const board = await viewBoard([one("a", "picture", { file: "dusk", alt: "Dusk" }), one("b", "picture", { file: "none", alt: "Dawn" })], { files: ["dusk"] });
   const [there, missing] = [nodeOf(board, "a"), nodeOf(board, "b")];

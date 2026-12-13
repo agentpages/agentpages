@@ -44,7 +44,7 @@ export class Canvas {
   readonly #grid = new Grid();
   #camera = NOWHERE;
   #room = NO_ROOM;
-  /** The part of the board outside of which all is hidden. */
+  /** The part of the board outside of which all is hidden. None when something on it was not looked at yet. */
   #shown: BoardBox | undefined;
   /** Whether the whole board stays in sight as it grows. */
   #isWhole = true;
@@ -132,6 +132,7 @@ export class Canvas {
     const [box, seen] = [this.#ports.world.box(), this.seen];
     const isOutside = box !== undefined && (this.#wasEmpty || !isInside(box, seen));
     this.#wasEmpty = box === undefined;
+    this.#shown = undefined;
     if (this.#isWhole && isOutside) this.fit();
     else this.#show();
   }
