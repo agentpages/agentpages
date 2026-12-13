@@ -66,9 +66,12 @@ export const post = (app: App, { path, body, headers = {}, to = ORIGIN }: Post):
   return app.fetch(new Request(`${to}${path}`, { method: "POST", headers: all, body: typeof body === "string" ? new TextEncoder().encode(body) : JSON.stringify(body) }));
 };
 
-/** A GET, which may carry the `Authorization` of a browser. */
+/** The address of the view that a frame opens. */
+export const viewAt = (src: string): string => src.replace("/frame#", "/frame/");
+
+/** A GET of a page, or of the view that a frame opens, which may carry the `Authorization` of a browser. */
 export const get = (app: App, [url, authorization]: [string, string?]): Promise<Response> =>
-  app.fetch(new Request(url, { headers: authorization === undefined ? {} : { authorization } }));
+  app.fetch(new Request(viewAt(url), { headers: authorization === undefined ? {} : { authorization } }));
 
 /** The session of whoever signs in with the token of a server. */
 export const sessionOf = async ({ app, token }: Server): Promise<string> => {
