@@ -5,12 +5,15 @@
 ```ts
 
 import { Agent } from '@agentpages/server';
+import { Capability } from '@agentpages/protocol';
 import { Clock } from '@agentpages/storage';
 import { LogRecord } from '@agentpages/protocol';
 import { McpUiPermissions } from '@agentpages/protocol';
 import { PageInfo } from '@agentpages/protocol';
+import { RateLimiter } from '@agentpages/server';
 import { RenderProcess } from '@agentpages/renderer';
 import { Storage as Storage_2 } from '@agentpages/storage';
+import { StoreConfig } from '@agentpages/server';
 import { TypeInfo } from '@agentpages/protocol';
 import { TypesPublishParams } from '@agentpages/protocol';
 import { ViewerAccess } from '@agentpages/protocol';
@@ -52,6 +55,9 @@ export interface Authenticator {
 //
 // @public (undocumented)
 export type Browser = Pick<ServeOptions, "assets" | "startBrowser">;
+
+// @public
+export const CAPABILITY: Omit<Capability, "version" | "render">;
 
 // @public
 export interface CliProcess {
@@ -110,13 +116,16 @@ export interface OpenRequest {
 export interface Options {
     // (undocumented)
     assets: Assets;
+    authenticator: Authenticator;
+    capability: StoreConfig["capability"];
     // (undocumented)
     clock: Clock;
+    key: string;
+    // (undocumented)
+    limiter: RateLimiter;
     // (undocumented)
     logger: AppLogger;
     origin: string;
-    // (undocumented)
-    secrets: Secrets;
     startBrowser?: () => RenderProcess;
     // (undocumented)
     storage: Storage_2;
@@ -130,21 +139,23 @@ export interface Output {
 }
 
 // @public
-export const run: (process: CliProcess, browser: Browser) => Promise<number>;
+export const readAssets: (folder: URL) => Pick<Options, "assets" | "types">;
 
 // @public
-export interface Secrets {
-    key: string;
-    name: string;
-    subject: string;
-    token: string;
-}
+export const run: (process: CliProcess, browser: Browser) => Promise<number>;
 
 // @public
 export type SeededType = Omit<TypesPublishParams, "opId" | "baseVersion">;
 
 // @public
-export const tokenAuthenticator: (secrets: Secrets) => Authenticator;
+export const tokenAuthenticator: (input: TokenUser) => Authenticator;
+
+// @public
+export interface TokenUser {
+    name: string;
+    subject: string;
+    token: string;
+}
 
 // (No @packageDocumentation comment for this package)
 

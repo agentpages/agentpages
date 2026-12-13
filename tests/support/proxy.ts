@@ -30,6 +30,8 @@ export interface Proxied {
 }
 
 interface Proxying {
+  /** The origin of the server whose pages the browser takes pictures of. */
+  deployment?: string;
   /** The address of a name. The answer may be another one each time. */
   lookup?: (name: string) => string;
   answer?: (incoming: IncomingMessage, outgoing: ServerResponse) => void;
@@ -44,10 +46,10 @@ const dialing = (port: number, dialed: string[]): Network["dial"] => async (to) 
 };
 
 /** A proxy whose every connection ends at a server of the test, whatever address it dialed. */
-export const proxied = async ({ lookup = (name) => name, answer = (_, outgoing) => { outgoing.end("reached"); }, own = [] }: Proxying = {}): Promise<Proxied> => {
+export const proxied = async ({ deployment = DEPLOYMENT, lookup = (name) => name, answer = (_, outgoing) => { outgoing.end("reached"); }, own = [] }: Proxying = {}): Promise<Proxied> => {
   const [dialed, asked]: [string[], string[]] = [[], []];
   const server = await startProxy({
-    deployment: DEPLOYMENT,
+    deployment,
     lookup: (name) => {
       asked.push(name);
       return Promise.resolve().then(() => ({ address: lookup(name) }));

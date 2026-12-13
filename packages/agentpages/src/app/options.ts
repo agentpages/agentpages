@@ -1,15 +1,22 @@
 import type { RenderProcess } from "@agentpages/renderer";
+import type { RateLimiter, StoreConfig } from "@agentpages/server";
 import type { Clock, Storage } from "@agentpages/storage";
-import type { Secrets } from "../auth/secrets.js";
+import type { Authenticator } from "../auth/authenticator.js";
 import type { Assets } from "../main/documents.js";
 import type { SeededType } from "../types/seed.js";
 import type { AppLogger } from "./log.js";
 
 export interface Options {
   storage: Storage;
-  /** Scheme, host and port with no path, such as `http://localhost:4747`. Each page is served from a subdomain of it. */
+  /** Where browsers and agents reach the server, such as `https://pages.example`. Each page is served from a subdomain of it. */
   origin: string;
-  secrets: Secrets;
+  /** What every secret of the server is made from: at least 32 characters that nobody can guess. */
+  key: string;
+  /** Says who each request is from. */
+  authenticator: Authenticator;
+  /** The limits and the features of the Store, such as `CAPABILITY`. */
+  capability: StoreConfig["capability"];
+  limiter: RateLimiter;
   clock: Clock;
   logger: AppLogger;
   assets: Assets;

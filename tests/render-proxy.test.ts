@@ -107,13 +107,42 @@ test("[RENDER-22] a redirect to a refused address is handed to the browser, whos
   expect(await fetched(proxy, ["http://127.0.0.1:5432/"])).toBe("refused");
 });
 
-test("[RENDER-22] the origin of the deployment and those of its pages are reached on this computer, and no name is looked up", async () => {
-  const proxy = await proxied({ lookup: () => "127.0.0.1" });
+test("[RENDER-22] the origin of the deployment and those of its pages are reached where its own name leads, this computer included", async () => {
+  const proxy = await proxied({ lookup: (name) => name.replace(/^localhost$/u, "127.0.0.1") });
   const urls = ["http://localhost:4747/render", "http://page.localhost:4747/frame"];
   const got = await Promise.all(urls.map((url) => fetched(proxy, [url])));
 
   expect(got).toMatchObject([{ status: 200 }, { status: 200 }]);
-  expect([proxy.dialed, proxy.asked]).toStrictEqual([["127.0.0.1 4747", "127.0.0.1 4747"], []]);
+  expect([proxy.dialed, proxy.asked]).toStrictEqual([["127.0.0.1 4747", "127.0.0.1 4747"], ["localhost", "localhost"]]);
+});
+
+const MACHINE = "203.0.114.7";
+
+test.each([
+  ["https://pages.example", "443"],
+  ["https://pages.example:8443", "8443"],
+])("[RENDER-22] the pages of %s are reached through a tunnel, when its name leads to this computer", async (deployment, port) => {
+  const proxy = await proxied({ deployment, own: [MACHINE], lookup: (name) => name.replace(/^pages\.example$/u, MACHINE) });
+  const outcomes = [await tunneled(proxy, `abc.pages.example:${port}`), await tunneled(proxy, `pages.example:${port}`)].map(({ outcome }) => outcome);
+
+  expect(outcomes).toStrictEqual(["200", "200"]);
+  expect(proxy.dialed).toStrictEqual([`${MACHINE} ${port}`, `${MACHINE} ${port}`]);
+});
+
+test("[RENDER-22] a host behind the proxy of a deployment opens nothing else on this computer", async () => {
+  const proxy = await proxied({ deployment: "https://pages.example", own: [MACHINE], lookup: () => MACHINE });
+  const tunnels = ["pages.example:80", "pages.example:22", "abc.pages.example:5432", "other.example:443", "notpages.example:443"];
+
+  expect(await Promise.all(tunnels.map(async (target) => (await tunneled(proxy, target)).outcome))).toStrictEqual(tunnels.map(() => "refused"));
+  expect(await fetched(proxy, ["http://pages.example/"])).toBe("refused");
+  expect(proxy.dialed).toStrictEqual([]);
+});
+
+test("[RENDER-22] a deployment at the port of its scheme is reached there", async () => {
+  const proxy = await proxied({ deployment: "http://localhost", lookup: () => "127.0.0.1" });
+
+  expect(await fetched(proxy, ["http://page.localhost/frame"])).toMatchObject({ status: 200 });
+  expect(proxy.dialed).toStrictEqual(["127.0.0.1 80"]);
 });
 
 test.each(["http://localhost/", "http://localhost:4748/", "http://notlocalhost:4747/", "http://localhost.evil.test:4747/", "http://localhost.:4747/", "http://127.0.0.1:4747/", "/", "/etc/passwd", "http://"])(
