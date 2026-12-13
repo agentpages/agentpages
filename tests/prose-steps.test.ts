@@ -1,4 +1,4 @@
-import { blocksIn, type Difference, differenceOf, schema, stepsWritten, TEXT } from "@agentpages/prose";
+import { blocksIn, type Difference, differenceOf, runsIn, schema, stepsWritten, TEXT } from "@agentpages/prose";
 import * as fc from "fast-check";
 import type { Node } from "prosemirror-model";
 import { Transform } from "prosemirror-transform";
@@ -174,4 +174,14 @@ test.each([
   const counts = [2 * bytes - 1, 2 * bytes].map((most) => sizesIn(["a", "b"], [change, most]).length);
 
   expect(counts).toStrictEqual([2, 1]);
+});
+
+test("[PROSE-12] an attribute that a block has no more is not in its marker", () => {
+  const text = textOf(["a"]);
+  const startAt = (start: number | null): boolean | undefined => {
+    written(text, [new Transform(docIn(text)).setNodeAttribute(0, "start", start), 1000]);
+    return runsIn(text)[0]?.marker?.has("start");
+  };
+
+  expect([startAt(3), startAt(null)]).toStrictEqual([true, false]);
 });

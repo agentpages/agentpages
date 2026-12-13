@@ -1,6 +1,7 @@
 import { proseModel, runsIn, TEXT } from "@agentpages/prose";
 import { expect, test } from "vitest";
-import { docFrom, doneBy, editedIn, idsOf, type Kept, mergedInto, personAt, readText, refusalOf, writtenAs } from "./support/prose-live.ts";
+import * as Y from "yjs";
+import { docFrom, doneBy, editedIn, idAt, idsOf, type Kept, mergedInto, personAt, readText, refusalOf, writtenAs } from "./support/prose-live.ts";
 
 /** The lines of a document, without those of ids, and with the names that footnotes have in the Markdown they were written as. */
 const linesOf = (document: Kept): string[] => {
@@ -27,6 +28,20 @@ test.each<[string, object]>([
   const document = writtenAs("one");
 
   expect(refusalOf(proseModel.merge(document, doneBy(document, (text) => { text.insertEmbed(1, atom); })))).toMatchObject({ error: "InvalidParams" });
+});
+
+/** Puts an atom among the letters of a text whose content is what no editor can write. */
+const strangeAtom =
+  (embed: unknown) =>
+  (text: Y.Text, yjs: Y.Doc): void => {
+    text.insertEmbed(1, { kind: "footnote", note: "a" });
+    Object.assign(Y.getItem(yjs.store, idAt(text, 1)).content, { embed });
+  };
+
+test.each([null, 7, "footnote"])("[PROSE-12] an atom that is %j and no object is refused", (embed) => {
+  const document = writtenAs("one");
+
+  expect(refusalOf(proseModel.merge(document, doneBy(document, strangeAtom(embed))))).toStrictEqual({ error: "InvalidParams", message: "The update is not one of a document: A document has no atom undefined." });
 });
 
 test("[PROSE-12] the number of a footnote is one place of the text, an object that names the note", () => {
