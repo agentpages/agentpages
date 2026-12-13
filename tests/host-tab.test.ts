@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { ADVERTISED, call, committed, inTurn, put, type World } from "./support/store.ts";
-import { openTab, rest } from "./support/tab.ts";
+import { openTab } from "./support/tab.ts";
 
 /** A commit of alice's for each of these tasks, one after the other. */
 const write = (target: World, ids: string[]): Promise<unknown> => inTurn(ids, (id) => call(target, committed(Number.parseInt(id, 16), [put(id)])));
@@ -14,37 +14,34 @@ const forget = async ({ driver, sweep }: World): Promise<void> => {
 test("[STATE-21] a view that is seen gets each commit", async () => {
   const { target, told } = await openTab(true);
   await write(target, ["a", "b"]);
-  await rest();
-  expect(told).toStrictEqual([["reset"], ["apply", "a"], ["apply", "b"]]);
+  await expect.poll(() => told).toStrictEqual([["reset"], ["apply", "a"], ["apply", "b"]]);
 });
 
 test("[HOST-8] [HOST-19] a view that was opened unseen has every commit it missed as soon as it is shown", async () => {
   const { target, told, show } = await openTab(false);
   await write(target, ["a", "b", "c"]);
-  await rest();
-  const before = [...told];
-  await show(true);
-  expect(before).toStrictEqual([["reset"]]);
-  expect(told).toStrictEqual([["reset"], ["apply", "a"], ["apply", "b"], ["apply", "c"]]);
+  expect(told).toStrictEqual([["reset"]]);
+  show(true);
+  await expect.poll(() => told).toStrictEqual([["reset"], ["apply", "a"], ["apply", "b"], ["apply", "c"]]);
 });
 
 test("[HOST-8] [REL-16] a view that was unseen while commits left the log lists again as soon as it is shown", async () => {
   const { target, told, show } = await openTab(true);
   await write(target, ["a"]);
-  await rest();
-  await show(false);
+  await expect.poll(() => told).toStrictEqual([["reset"], ["apply", "a"]]);
+  show(false);
   await write(target, ["b", "c"]);
   await forget(target);
   await write(target, ["d"]);
-  await show(true);
-  expect(told).toStrictEqual([["reset"], ["apply", "a"], ["reset", "a", "b", "c", "d"]]);
+  show(true);
+  await expect.poll(() => told).toStrictEqual([["reset"], ["apply", "a"], ["reset", "a", "b", "c", "d"]]);
 });
 
 test("[HOST-8] [STATE-20] a view that was unseen for longer than commits are kept lists again as soon as it is shown", async () => {
   const { target, told, show } = await openTab(true);
-  await show(false);
+  show(false);
   await write(target, ["a", "b"]);
   await forget(target);
-  await show(true);
-  expect(told).toStrictEqual([["reset"], ["reset", "a", "b"]]);
+  show(true);
+  await expect.poll(() => told).toStrictEqual([["reset"], ["reset", "a", "b"]]);
 });
