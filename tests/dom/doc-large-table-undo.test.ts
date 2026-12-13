@@ -49,7 +49,7 @@ const move = ({ view }: Opened, side: Side): void => {
 const typeInRow = ({ view }: Opened, typed: string): void => {
   let place = 0;
   view.state.doc.descendants((node, pos) => {
-    if (node.isText && ROWS.some((name) => node.text?.startsWith(name))) place = pos + 1;
+    if (node.isText && ROWS.some((name) => node.textContent.startsWith(name))) place = pos + 1;
   });
   view.dispatch(view.state.tr.insertText(typed, place));
 };

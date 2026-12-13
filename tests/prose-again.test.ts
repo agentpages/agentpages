@@ -95,7 +95,7 @@ test("[PROSE-19] letters that a person deletes and brings back, while a restore 
   const person = docFrom(proseModel.state(document));
   const text = person.getText(TEXT);
   const undo = new Y.UndoManager(text);
-  undo.on("stack-item-popped", ({ stackItem }) => { sayRedone(text, { undone: stackItem, rest: [], done: [], most: Infinity }); });
+  undo.on("stack-item-popped", ({ stackItem }) => { sayRedone(text, { undone: stackItem, rest: [], most: Infinity }); });
   text.delete(4, 3);
   mergedInto(document, Y.encodeStateAsUpdate(person));
   save(document, proseModel.restore(document, earlier));
@@ -134,6 +134,22 @@ test("[PROSE-19] of the copies of a letter the Store leaves the first that none 
   expect(blocksOf(document)).toStrictEqual(["bac"]);
 });
 
+test("[PROSE-19] [PROSE-26] a delete takes only the copy it names when it comes before what says that letters are copies", () => {
+  const document = writtenAs("words");
+  const [writer, other] = [docFrom(proseModel.state(document)), docFrom(proseModel.state(document))];
+  const first = letterAt(writer.getText(TEXT), 0);
+  writer.getText(TEXT).insert(0, "wo");
+  mergedInto(document, Y.encodeStateAsUpdate(writer));
+  const both = blocksOf(document);
+  other.getText(TEXT).delete(0, 2);
+  mergedInto(document, Y.encodeStateAsUpdate(other));
+  const named = blocksOf(document);
+  againOf(writer).set(keyOf(letterAt(writer.getText(TEXT), 0)), `2.${keyOf(first)}`);
+  mergedInto(document, Y.encodeStateAsUpdate(writer));
+
+  expect([both, named, blocksOf(document)]).toStrictEqual([["wowords"], ["words"], ["words"]]);
+});
+
 /** What a person writes who writes the first two letters again, the second first, and says of each which it is, the last that they wrote first. */
 const inTwoItems = (document: Kept): Uint8Array =>
   doneBy(document, (text, yjs) => {
@@ -163,7 +179,7 @@ const undoerOf = (document: Kept): { person: Y.Doc; text: Y.Text; undo: Y.UndoMa
   const person = docFrom(proseModel.state(document));
   const text = person.getText("prose");
   const undo = new Y.UndoManager(text, { captureTimeout: 0 });
-  undo.on("stack-item-popped", ({ stackItem }) => { sayRedone(text, { undone: stackItem, rest: [], done: [], most: Infinity }); });
+  undo.on("stack-item-popped", ({ stackItem }) => { sayRedone(text, { undone: stackItem, rest: [], most: Infinity }); });
   return { person, text, undo };
 };
 

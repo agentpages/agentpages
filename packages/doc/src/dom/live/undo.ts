@@ -1,4 +1,4 @@
-import { broughtBack, sayRedone, spansOf, weightOf, yjsOf } from "@agentpages/prose";
+import { sayRedone, spansOf, undoneNow, weightOf, yjsOf } from "@agentpages/prose";
 import { keymap } from "prosemirror-keymap";
 import type { Command, Plugin } from "prosemirror-state";
 import * as Y from "yjs";
@@ -25,7 +25,6 @@ const restOf = (stack: readonly StackItem[], popped: StackItem): StackItem[] => 
  */
 const historyOf = ({ text, most }: Bound): Y.UndoManager => {
   let [weight, isJoined] = [0, false];
-  let done: StackItem[] = [];
   const manager = new Y.UndoManager([text, spansOf(yjsOf(text))], {
     trackedOrigins: new Set([BINDING]),
     captureTimeout: TOGETHER_MS,
@@ -44,9 +43,7 @@ const historyOf = ({ text, most }: Bound): Y.UndoManager => {
   });
   manager.on("stack-item-popped", ({ stackItem, type }) => {
     const stack = type === "undo" ? manager.undoStack : manager.redoStack;
-    const rest = restOf(stack, stackItem);
-    sayRedone(text, { undone: stackItem, rest, done, most });
-    done = rest.length === 0 ? [] : [...done, stackItem];
+    sayRedone(text, { undone: stackItem, rest: restOf(stack, stackItem), most });
   });
   return manager;
 };
@@ -60,13 +57,13 @@ const togetherIn = (stack: readonly StackItem[]): StackItem[][] =>
     return all;
   }, []);
 
-/** Undoes or redoes while no change of a stack brings back what someone else has put elsewhere since. The next time they may. */
-const leavingOthers = (text: Y.Text, [stack, act]: [readonly StackItem[], () => void]): void => {
-  const changes = stack.map((stackItem) => ({ stackItem, deletions: stackItem.deletions }));
-  const back = broughtBack(text, togetherIn(stack));
-  changes.forEach(({ stackItem, deletions }, at) => { stackItem.deletions = back[at] ?? deletions; });
+/** Undoes or redoes while the changes of a stack are what they come to beside what others did since. The next time that may be something else. */
+const besideOthers = (text: Y.Text, [stack, act]: [readonly StackItem[], () => void]): void => {
+  const changes = stack.map((stackItem) => ({ stackItem, was: { deletions: stackItem.deletions, insertions: stackItem.insertions } }));
+  const now = undoneNow(text, togetherIn(stack));
+  changes.forEach(({ stackItem }, at) => { Object.assign(stackItem, now[at]); });
   act();
-  changes.forEach(({ stackItem, deletions }) => { stackItem.deletions = deletions; });
+  changes.forEach(({ stackItem, was }) => { Object.assign(stackItem, was); });
 };
 
 /** Undoes or redoes one change after another until all that was done at once is. The same then goes for what brings it back. */
@@ -87,7 +84,7 @@ export const undoing = (bound: Bound): Plugin => {
   const doing =
     (act: "undo" | "redo"): Command =>
     () => {
-      leavingOthers(bound.text, [act === "undo" ? manager.undoStack : manager.redoStack, () => { doneAtOnce(manager, act); }]);
+      besideOthers(bound.text, [act === "undo" ? manager.undoStack : manager.redoStack, () => { doneAtOnce(manager, act); }]);
       return true;
     };
   return keymap({ "Mod-z": doing("undo"), "Mod-y": doing("redo"), "Shift-Mod-z": doing("redo") });

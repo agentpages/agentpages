@@ -1,31 +1,13 @@
 import type { Node } from "prosemirror-model";
 import { ReplaceStep, type Step, type Transform } from "prosemirror-transform";
 import type * as Y from "yjs";
-import type { Piece } from "./pieces.js";
-import { heldAt, type HeldPiece, type Moves, noMoves } from "./held.js";
-import { isWhole, wholeWrites } from "./moves.js";
+import { heldAt, type HeldPiece, noMoves } from "./held.js";
 import { isMove, movedParts, movedWrites } from "./moving.js";
-import { stepWrites } from "./steps.js";
+import { type Editing, stepsWrites, writesOfEach } from "./stepwise.js";
 import { type EditsOutcome, outcomeOf } from "./survived.js";
 import { canMove, tableWrites } from "./tables/written.js";
 import { bytesIn, ENTRY, type TextWrite, tooLargeIn, type TooLarge } from "./writing.js";
 import { piecesWrites } from "./written.js";
-
-/** Some edits, each on the document that the one before it left, and how to write them. */
-export interface Editing {
-  edits: readonly Transform[];
-  moves: Moves;
-  /** The most bytes that one change is to take. */
-  most: number;
-}
-
-/** What writes some edits step by step. */
-const stepsWrites = (text: Y.Text, { edits, moves, most }: Editing): TextWrite[] =>
-  edits.flatMap(({ steps, docs, doc }) =>
-    steps.flatMap((step, at) => {
-      const [was, now] = [docs[at] ?? doc, docs[at + 1] ?? doc];
-      return isWhole(step, was) ? wholeWrites(text, { step, doc: was, moves }) : stepWrites(text, { was, now, map: step.getMap(), moves, most });
-    }));
 
 /** The document before some edits, and the one after them. */
 export const endsOf = (edits: readonly Transform[]): [Node, Node] | null => {
@@ -50,14 +32,10 @@ const cutWrites = (text: Y.Text, [editing, hasTables]: [Editing, boolean]): Text
   if (outcome === null) return [];
   editing.moves.before = goingOf(text, outcome);
   const change = { ...outcome, moves: editing.moves, most: editing.most };
-  const sides: [Piece[], Piece[]] = [outcome.was, outcome.now];
-  const parts = movedParts(sides, outcome.stay);
-  if (isMove(sides, parts) && canMove(sides)) return movedWrites(text, { ...change, parts });
+  const parts = movedParts([outcome.was, outcome.now], outcome.stay);
+  if (isMove([outcome.was, outcome.now], parts) && canMove([outcome.was, outcome.now])) return movedWrites(text, { ...change, parts });
   return hasTables ? (tableWrites(text, change) ?? piecesWrites(text, change)) : stepsWrites(text, editing);
 };
-
-/** What writes each of some edits step by step. */
-const writesOfEach = (text: Y.Text, editing: Editing): TextWrite[][] => editing.edits.map((edit) => stepsWrites(text, { ...editing, edits: [edit] }));
 
 /** Whether some writes are of rows of a table. */
 const isOfTable = (writes: readonly TextWrite[]): boolean => writes.some(({ whole }) => whole !== undefined);

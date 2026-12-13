@@ -67,7 +67,7 @@ export const personAt = (document: Kept): { text: Y.Text; history: Y.UndoManager
   const yjs = docFrom(proseModel.state(document));
   const text = yjs.getText(TEXT);
   const history = new Y.UndoManager(text);
-  history.on("stack-item-popped", ({ stackItem }) => { sayRedone(text, { undone: stackItem, rest: [], done: [], most: Infinity }); });
+  history.on("stack-item-popped", ({ stackItem }) => { sayRedone(text, { undone: stackItem, rest: [], most: Infinity }); });
   return { text, history, save: () => { mergedInto(document, Y.encodeStateAsUpdate(yjs, Y.encodeStateVector(docFrom(proseModel.state(document))))); } };
 };
 

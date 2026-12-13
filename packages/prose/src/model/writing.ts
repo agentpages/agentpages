@@ -32,7 +32,7 @@ export interface TextWrite extends YjsWrite {
 export const BARE = 100;
 
 /** What an entry that says what is written again takes in bytes at most. */
-export const ENTRY = 2 * BARE;
+export const ENTRY: number = 2 * BARE;
 
 /** What a text, or the JSON of a value, takes in bytes at most. */
 export const bytesOf = (value: unknown): number => {

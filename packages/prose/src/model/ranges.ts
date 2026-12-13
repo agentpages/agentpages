@@ -1,4 +1,4 @@
-import type * as Y from "yjs";
+import * as Y from "yjs";
 
 /** Some letters of a client, by their clocks from `from` up to `to`. */
 export interface IdRun {
@@ -6,6 +6,15 @@ export interface IdRun {
   from: number;
   to: number;
 }
+
+/** The run of one letter. */
+export const runOf = ({ client, clock }: Y.ID): IdRun => ({ client, from: clock, to: clock + 1 });
+
+/** The run of all letters of an item. */
+export const runOfItem = ({ id: { client, clock }, length }: Y.Item): IdRun => ({ client, from: clock, to: clock + length });
+
+/** The letters of a run. */
+export const idsIn = ({ client, from, to }: IdRun): Y.ID[] => Array.from({ length: to - from }, (_, at) => Y.createID(client, from + at));
 
 /** The last of some things in order that begins at a clock or before it. */
 export const lastUpTo = <T>(things: readonly T[], [clock, startOf]: [number, (thing: T) => number]): T | undefined => {
@@ -23,8 +32,9 @@ export const lastUpTo = <T>(things: readonly T[], [clock, startOf]: [number, (th
 export const byKey = <K, T>(things: readonly T[], keyOf: (thing: T) => K): Map<K, T[]> => {
   const found = new Map<K, T[]>();
   for (const thing of things) {
-    const others = found.get(keyOf(thing));
-    if (others === undefined) found.set(keyOf(thing), [thing]);
+    const key = keyOf(thing);
+    const others = found.get(key);
+    if (others === undefined) found.set(key, [thing]);
     else others.push(thing);
   }
   return found;
@@ -47,4 +57,18 @@ export const joinedBy = (runs: readonly IdRun[]): Map<number, IdRun[]> =>
 export const isWithin = (runs: readonly IdRun[]): ((id: Y.ID) => boolean) => {
   const all = joinedBy(runs);
   return ({ client, clock }) => clock < (lastUpTo(all.get(client) ?? [], [clock, ({ from }) => from])?.to ?? 0);
+};
+
+/** Letters of a client that lead to others in a row, and the first of those. */
+export interface Lead extends IdRun {
+  first: Y.ID;
+}
+
+/** Finds which letter each letter leads to. Letters in a row that do so together are looked up once. */
+export const leadingTo = (leadOf: (id: Y.ID) => Lead): ((id: Y.ID) => Y.ID) => {
+  let last: Lead | undefined;
+  return (id) => {
+    if (last?.client !== id.client || id.clock < last.from || id.clock >= last.to) last = leadOf(id);
+    return Y.createID(last.first.client, last.first.clock + id.clock - last.from);
+  };
 };

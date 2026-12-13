@@ -1,6 +1,6 @@
 export { edit } from "./edit/edit.js";
 export { sayRedone } from "./model/redone.js";
-export { broughtBack } from "./model/standing.js";
+export { undoneNow } from "./model/standing.js";
 export type { EditResult, Edits } from "./edit/types.js";
 export { proseModel } from "./engine/model.js";
 export { parseMarkdown, type Written } from "./markdown/parse.js";

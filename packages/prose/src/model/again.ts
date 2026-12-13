@@ -1,6 +1,6 @@
 import * as Y from "yjs";
 import { AGAIN } from "./names.js";
-import { isWithin } from "./ranges.js";
+import { idsIn, isWithin, runOfItem } from "./ranges.js";
 import { entryWritten, type YjsWrite } from "./writing.js";
 
 /**
@@ -49,8 +49,6 @@ export const itemOf = (yjs: Y.Doc, id: Y.ID): Y.Item | null => {
   return struct instanceof Y.Item ? struct : null;
 };
 
-export const idsOf = ({ id, length }: Y.Item): Y.ID[] => Array.from({ length }, (_, offset) => Y.createID(id.client, id.clock + offset));
-
 /** A letter, an atom or a marker of a text, and where it is. */
 export interface Letter {
   id: Y.ID;
@@ -73,7 +71,7 @@ const letterOf = (content: Y.Item["content"], offset: number): string => {
 };
 
 /** The letters of an item, the first of them at a place. */
-export const lettersOf = (item: Y.Item, at: number): Letter[] => idsOf(item).map((id, offset) => ({ id, at: at + offset, letter: letterOf(item.content, offset) }));
+export const lettersOf = (item: Y.Item, at: number): Letter[] => idsIn(runOfItem(item)).map((id, offset) => ({ id, at: at + offset, letter: letterOf(item.content, offset) }));
 
 /** The letters, atoms and markers of a text that are there, in the items asked for. */
 export const lettersIn = (text: Y.Text, isAsked: (item: Y.Item) => boolean = () => true): Letter[] => {

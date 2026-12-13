@@ -196,33 +196,25 @@ test.each(STOPS)("[LIVE-18] [PROSE-19] an undo and a redo of a move to the $side
   expect(stops.map(({ after }) => after.map((has) => has.lines))).toStrictEqual([BEFORE, AGAIN].map((lines) => [lines[side], lines[side], lines[side]]));
 });
 
-/** Puts the document where the next act is the undo, or the redo, of a move. */
-const READY = {
-  "Ctrl-z": () => Promise.resolve(),
-  "Ctrl-y": async ({ doc, one }: Company): Promise<void> => {
-    press(one.opened, "Ctrl-z");
-    await doc.rest();
-  },
-};
+/** Limits under which letters that are brought back fill a save, and what is pressed before. */
+const FULL = [{ key: "Ctrl-z", most: 2110, before: [] }, { key: "Ctrl-y", most: 2225, before: ["Ctrl-z"] }];
 
-/** Limits under which letters that are brought back fill a save. */
-const FULL = [
-  { key: "Ctrl-z", most: 2110 },
-  { key: "Ctrl-y", most: 2225 },
-] as const;
+/** The blocks that are there twice. */
+const doubledIn = (lines: readonly string[]): string[] => lines.filter((line, at) => line !== "" && lines.indexOf(line) !== at);
 
-test.each(FULL)("[LIVE-18] [PROSE-19] letters that $key brings back are there once after each save, for what says which they are comes with them", async ({ key, most }) => {
-  const company = await opened(BEFORE.end, most);
-  const { doc, one } = company;
+test.each(FULL)("[LIVE-18] [PROSE-19] letters that $key brings back are there once after each save, for what says which they are comes with them", async ({ key, most, before }) => {
+  const { doc, one } = await opened(BEFORE.end, most);
   passForYjs(1000);
   move(one.opened, "end");
   await doc.rest();
-  await READY[key](company);
+  await inTurn(before, async (pressedFirst) => {
+    press(one.opened, pressedFirst);
+    await doc.rest();
+  });
   press(one.opened, key);
   const doubled = await inTurn(Array.from({ length: SAVES }), async () => {
     await doc.pass(250);
-    const stored = linesIn(await doc.stored());
-    return stored.filter((line, at) => line !== "" && stored.indexOf(line) !== at);
+    return doubledIn(linesIn(await doc.stored()));
   });
   expect(doubled.flat()).toStrictEqual([]);
 });

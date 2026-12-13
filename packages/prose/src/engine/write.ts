@@ -1,7 +1,7 @@
 import type { Node } from "prosemirror-model";
 import type * as Y from "yjs";
 import { setAttrs } from "../model/flat.js";
-import { changeSaid } from "../model/moved.js";
+import { changeSaid } from "../model/said.js";
 import { type Moves, noMoves } from "../model/held.js";
 import { piecesOf } from "../model/pieces.js";
 import { allWritten, AT_ONCE } from "../model/writing.js";

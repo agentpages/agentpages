@@ -19,6 +19,9 @@ import { Transform } from 'prosemirror-transform';
 import * as Y from 'yjs';
 
 // @public
+export const AGAIN = "again";
+
+// @public
 export const againOf: (yjs: Y.Doc) => Y.Map<unknown>;
 
 // @public
@@ -54,9 +57,6 @@ export const blocksIn: (text: Y.Text, into?: DocSchema) => Node_2[];
 export const blocksOf: (doc: Node_2) => Block[];
 
 export { BODY }
-
-// @public
-export const canWrite: (text: Y.Text, input: [readonly Transform[], number]) => boolean;
 
 // @public
 export const COLUMN_WIDTHS: readonly [40, 1200];
@@ -248,10 +248,10 @@ export interface Run {
 // @public
 export const runsIn: (text: Y.Text) => Run[];
 
-// Warning: (ae-forgotten-export) The symbol "Undone" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "Redone" needs to be exported by the entry point index.d.ts
 //
 // @public
-export const sayRedone: (text: Y.Text, undone: Undone) => void;
+export const sayRedone: (text: Y.Text, redone: Redone) => void;
 
 // @public
 export const schema: DocSchema;
@@ -292,7 +292,18 @@ export type TablePart = "row" | "cell";
 export const TEXT = "prose";
 
 // @public
+export type TooLarge = "block" | "row";
+
+// @public
+export const tooLargeOf: (text: Y.Text, input: [readonly Transform[], number]) => TooLarge | undefined;
+
+// @public
 export const typeOfGroup: (group: readonly Run[]) => string;
+
+// Warning: (ae-forgotten-export) The symbol "Undone" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const undoneNow: (text: Y.Text, changes: readonly (readonly Undone[])[]) => Undone[];
 
 // @public
 export const unmerged: (grid: Grid, cell: Area) => Grid;

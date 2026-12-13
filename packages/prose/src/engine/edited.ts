@@ -1,7 +1,7 @@
 import type { Node } from "prosemirror-model";
 import { ReplaceStep, type Step, type Transform } from "prosemirror-transform";
 import type * as Y from "yjs";
-import { changeSaid } from "../model/moved.js";
+import { changeSaid } from "../model/said.js";
 import { type Moves, noMoves } from "../model/held.js";
 import { isWhole, wholeWrites } from "../model/moves.js";
 import { stepWrites } from "../model/steps.js";

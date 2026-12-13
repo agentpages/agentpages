@@ -19,7 +19,7 @@ const writerOf = (document: Kept, client: number): Writer => {
   const yjs = Object.assign(docFrom(proseModel.state(document)), { clientID: client });
   const text = yjs.getText(TEXT);
   const history = new Y.UndoManager([text, spansOf(yjs)], { trackedOrigins: new Set([client]), captureTimeout: 0 });
-  history.on("stack-item-popped", ({ stackItem }) => { sayRedone(text, { undone: stackItem, rest: [], done: [], most: Infinity }); });
+  history.on("stack-item-popped", ({ stackItem }) => { sayRedone(text, { undone: stackItem, rest: [], most: Infinity }); });
   const unsent: Uint8Array[] = [];
   yjs.on("update", (update: Uint8Array, origin: unknown) => {
     if (origin !== REMOTE) unsent.push(update);

@@ -1,6 +1,6 @@
 import * as Y from "yjs";
 import { type Again, entriesIn } from "./again.js";
-import { byKey, lastUpTo } from "./ranges.js";
+import { byKey, lastUpTo, type Lead, leadingTo } from "./ranges.js";
 import { Unreadable } from "./unreadable.js";
 
 /** Letters of a client that an entry says the same of, and what: which client wrote those they replace, and how many clocks on. Nothing is said of the others. */
@@ -8,14 +8,6 @@ interface Stretch {
   from: number;
   to: number;
   was: { client: number; by: number } | null;
-}
-
-/** Letters that one first letter each is found for at once. */
-interface Found {
-  client: number;
-  from: number;
-  to: number;
-  first: Y.ID;
 }
 
 const unsaid = (from: number, to: number): Stretch => ({ from, to, was: null });
@@ -39,7 +31,7 @@ const stretchesIn = (yjs: Y.Doc): ((id: Y.ID) => Stretch) => {
 };
 
 /** Follows the entries from a letter to the first one, with the letters around it that each of them names too. One entry is on the way once. */
-const followedIn = (yjs: Y.Doc): ((id: Y.ID) => Found) => {
+const followedIn = (yjs: Y.Doc): ((id: Y.ID) => Lead) => {
   const [stretchAt, most] = [stretchesIn(yjs), entriesIn(yjs).length];
   return (id) => {
     let [first, before, after] = [id, Infinity, Infinity];
@@ -55,14 +47,7 @@ const followedIn = (yjs: Y.Doc): ((id: Y.ID) => Found) => {
 };
 
 /** Reads which letter each letter of a document is: the first one, by the entries from each copy to the one it replaced. */
-export const rootsOf = (yjs: Y.Doc): ((id: Y.ID) => Y.ID) => {
-  const followed = followedIn(yjs);
-  let last: Found | undefined;
-  return (id) => {
-    if (last?.client !== id.client || id.clock < last.from || id.clock >= last.to) last = followed(id);
-    return Y.createID(last.first.client, last.first.clock + id.clock - last.from);
-  };
-};
+export const rootsOf = (yjs: Y.Doc): ((id: Y.ID) => Y.ID) => leadingTo(followedIn(yjs));
 
 /** Follows some entries to the first letters. Letters that are in place of each other are an error. */
 export const checkEntries = (yjs: Y.Doc, entries: readonly Again[]): void => {
