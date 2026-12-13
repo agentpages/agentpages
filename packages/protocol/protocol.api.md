@@ -818,6 +818,9 @@ export interface JsonRpcResult {
 // @public
 export type JsonSchema = JsonObject;
 
+// @public
+export const largestWindow: (input: RenderLimits) => string;
+
 // @public (undocumented)
 export interface Limits {
     // (undocumented)
