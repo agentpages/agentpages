@@ -1,7 +1,7 @@
 import { vi } from "vitest";
 
 /** A place on a slide, in px of the slide. */
-interface Area {
+export interface Area {
   left: number;
   top: number;
   width: number;
@@ -10,6 +10,9 @@ interface Area {
 
 /** How large the stage and each small slide are. A test changes them and calls `resized`. */
 export const room = { stage: { width: 960, height: 540 }, thumb: { width: 192, height: 108 } };
+
+/** Where elements are that a browser lays out in a flow, by their ids. A test says it. */
+export const laid = new Map<string, Area>();
 
 const NOTHING: Area = { left: 0, top: 0, width: 0, height: 0 };
 
@@ -30,15 +33,25 @@ const canvasOf = (element: Element): { width: number; height: number } => {
 const areaOf = (element: Element | null, host: HTMLElement): Area => {
   if (element === null) return NOTHING;
   if (element.localName === "section") return { ...NOTHING, ...canvasOf(host) };
+  const said = element instanceof HTMLElement ? laid.get(element.dataset.element ?? "") : undefined;
+  if (said !== undefined) return said;
   const around = areaOf(element.parentElement, host);
   if (!(element instanceof HTMLElement)) return { ...around, width: 0, height: 0 };
   const { left, top, width, height } = element.style;
   return { left: around.left + px(left), top: around.top + px(top), width: px(width), height: px(height) };
 };
 
+/** The strip shows its lines one under the other, each 90 px high with 10 px between. */
+const stripRectOf = (element: Element): DOMRect => {
+  if (element.matches(".strip")) return new DOMRect(0, 0, 200, 400);
+  const lines = element.matches(".strip li") ? [...(element.parentElement?.children ?? [])] : [];
+  return lines.includes(element) ? new DOMRect(0, lines.indexOf(element) * 100, 200, 90) : new DOMRect();
+};
+
 const rectOf = (element: Element): DOMRect => {
   const host = hostOf(element);
-  if (host === undefined) return new DOMRect();
+  if (element.matches(".overlay")) return new DOMRect(50, 70);
+  if (host === undefined) return stripRectOf(element);
   const [scale, { left, top, width, height }] = [Number(host.style.getPropertyValue("--scale")), areaOf(element, host)];
   return new DOMRect(50 + left * scale, 70 + top * scale, width * scale, height * scale);
 };
@@ -105,6 +118,7 @@ export const layOut = (): void => {
   vi.stubGlobal("Uint8Array", Object.getPrototypeOf(Buffer));
   vi.stubGlobal("ResizeObserver", Observer);
   watched.clear();
+  laid.clear();
   scrolledTo.length = 0;
   Object.defineProperty(document, "fullscreenElement", { configurable: true, value: null });
   Element.prototype.getBoundingClientRect = measured;

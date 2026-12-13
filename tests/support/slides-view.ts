@@ -5,8 +5,11 @@ import { onTestFinished, vi } from "vitest";
 import { counter, type ManualTimers, manualTimers, portPair } from "./bridge.ts";
 import { failed, settle } from "./host.ts";
 import { layOut, resized } from "./layout.ts";
+import { seeded } from "./random.ts";
 import { uuid } from "./store.ts";
 import { CAPABILITY, type DeckToStore, storeDeck, type StoredDeck } from "./stored-deck.ts";
+
+type Denial = Parameters<typeof failed>[0];
 
 /** A deck in a real Store, open in the view of someone who reads it. */
 export interface ViewedDeck extends StoredDeck {
@@ -14,6 +17,8 @@ export interface ViewedDeck extends StoredDeck {
   timers: ManualTimers;
   /** The methods that the Store fails at. A test changes them. */
   refused: Set<string>;
+  /** Why the Store takes nothing by a method, whenever it is asked. A test changes them. */
+  denied: Map<string, Denial>;
   /** Lets the Store answer what it left waiting. */
   answer: () => void;
   /** What the view asked of the Store, by method. */
@@ -35,7 +40,7 @@ interface Late {
   answered: Promise<void>;
 }
 
-const linkTo = ({ target }: StoredDeck, { refused, asked, waiting, late }: Pick<ViewedDeck, "refused" | "asked"> & { waiting: Waiting; late: Late }): StoreLink => {
+const linkTo = ({ target }: StoredDeck, { refused, denied, asked, waiting, late }: Pick<ViewedDeck, "refused" | "denied" | "asked"> & { waiting: Waiting; late: Late }): StoreLink => {
   const principal = { kind: "viewer", subject: "reader" } as const;
   return {
     host: (request) => target.host({ ...request, principal }),
@@ -43,7 +48,8 @@ const linkTo = ({ target }: StoredDeck, { refused, asked, waiting, late }: Pick<
       asked.push(request.method);
       if (late.methods.includes(request.method)) await late.answered;
       waiting.count += 1;
-      const answer = refused.has(request.method) ? failed("Internal") : await target.view({ ...request, principal });
+      const denial = denied.get(request.method) ?? (refused.has(request.method) ? "Internal" : undefined);
+      const answer = denial !== undefined ? failed(denial) : await target.view({ ...request, principal });
       waiting.count -= 1;
       return answer;
     },
@@ -74,19 +80,19 @@ const placed = (): HTMLElement => {
 };
 
 /** Opens a view of a deck and resolves once it shows. `refuses` is what the Store fails at from the start, `leaves` what it answers only once it is let, and `lacks` what its host does not have. */
-export const openStored = async (stored: StoredDeck, { refuses, leaves = [], lacks }: Pick<Viewing, "refuses" | "leaves" | "lacks"> = {}): Promise<ViewedDeck> => {
+export const openStored = async (stored: StoredDeck, { refuses, leaves = [], lacks, access = "read" }: Pick<Viewing, "refuses" | "leaves" | "lacks" | "access"> = {}): Promise<ViewedDeck> => {
   forgetListeners();
   const [opIds, waiting, near, far] = [counter(), { count: 0 }, ...portPair()];
-  const kept = { refused: new Set(refuses), asked: new Array<string>(), links: new Array<string>(), timers: manualTimers(), element: placed() };
+  const kept = { refused: new Set(refuses), denied: new Map<string, Denial>(), asked: new Array<string>(), links: new Array<string>(), timers: manualTimers(), element: placed() };
   const late = { methods: leaves, answer: (): void => {}, answered: Promise.resolve() };
   late.answered = new Promise((resolve) => { late.answer = resolve; });
-  const ports = { timers: kept.timers, random: () => 0.5 };
+  const ports = { timers: kept.timers, random: seeded(1) };
   const on: Parameters<typeof serve>[0]["on"] = (event) => {
     if (event.kind === "link") kept.links.push(event.url);
   };
   const { files, ...others } = CAPABILITY;
   const capability = { version: PROTOCOL_VERSION, ...others, ...(lacks !== "files" && { files }) };
-  serve({ url: stored.url, version: 1, capability, access: "read", link: linkTo(stored, { ...kept, waiting, late }), on, intervalMs: 100 }, { ...ports, port: far, id: counter("host-") });
+  serve({ url: stored.url, version: 1, capability, access, link: linkTo(stored, { ...kept, waiting, late }), on, intervalMs: 100 }, { ...ports, port: far, id: counter("host-") });
   await mountSlidesView(kept.element, { ...ports, port: near, clock: { now: () => 0 }, opId: () => uuid(opIds()), report: (error) => { throw error; } });
   await settled(waiting);
   resized();
@@ -106,12 +112,14 @@ export interface Viewing extends DeckToStore {
   leaves?: string[] | undefined;
   /** What the host does not have. */
   lacks?: "files" | undefined;
+  /** What the person may do to the page. */
+  access?: "read" | "write" | undefined;
 }
 
 /** Stores a deck and opens a view of it. */
-export const viewDeck = async ({ refuses, leaves, lacks, ...deck }: Viewing = {}): Promise<ViewedDeck> => {
+export const viewDeck = async ({ refuses, leaves, lacks, access, ...deck }: Viewing = {}): Promise<ViewedDeck> => {
   layOut();
-  return openStored(await storeDeck(deck), { refuses, leaves, lacks });
+  return openStored(await storeDeck(deck), { refuses, leaves, lacks, access });
 };
 
 /** The one element that a selector finds. */

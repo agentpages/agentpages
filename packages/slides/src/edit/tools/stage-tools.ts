@@ -12,5 +12,5 @@ export const STAGE_TOOLS: readonly ToolButton<StageTool>[] = [
   { name: "forward", label: "Bring forward", keys: "Mod+]", icon: "M10 16V4.5M5.5 9 10 4.5 14.5 9" },
   { name: "back", label: "Send back", keys: "Mod+[", icon: "M10 4v11.5M5.5 11l4.5 4.5 4.5-4.5" },
   { name: "duplicate", label: "Duplicate", keys: "Mod+D", icon: "M7 7h9.5v9.5H7zM13 7V3.5H3.5V13H7" },
-  { name: "delete", label: "Delete", keys: "Delete", icon: "M3.5 5.5h13M8 5.5v-2h4v2M5 5.5l.8 11h8.400l.8-11" },
+  { name: "delete", label: "Delete", keys: "Delete", icon: "M3.5 5.5h13M8 5.5v-2h4v2M5 5.5l.8 11h8.4l.8-11" },
 ];
