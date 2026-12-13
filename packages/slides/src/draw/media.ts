@@ -5,7 +5,7 @@ import type { Draw } from "./source.js";
 
 const shareOf = (part: string | undefined): number => (part === undefined ? 0 : Number(part.slice(0, -1)) / 100);
 
-const cropOf = (attributes: ElementAttributes): Crop | undefined => {
+export const cropOf = (attributes: ElementAttributes): Crop | undefined => {
   const crop = {
     top: shareOf(attributes["crop-top"]),
     right: shareOf(attributes["crop-right"]),

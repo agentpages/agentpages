@@ -1,6 +1,6 @@
 import { defineConfig, type OxlintOverride } from "oxlint";
 
-const packages = ["protocol", "storage", "client", "host", "react", "server", "sqlite", "mcp", "conformance", "shell", "doc", "prose", "deck", "slides", "renderer", "agentpages"];
+const packages = ["protocol", "storage", "client", "host", "react", "server", "sqlite", "mcp", "conformance", "shell", "doc", "prose", "deck", "slides", "pptx", "renderer", "agentpages"];
 const uiFrameworks = ["react", "react-dom", "vue", "svelte"];
 
 const relativeIntoAnotherPackage = {
@@ -66,7 +66,8 @@ export default defineConfig({
     boundary("prose", [onlyThesePackages(["protocol"]), noUiFramework]),
     boundary("deck", [onlyThesePackages(["protocol", "prose"]), noUiFramework]),
     boundary("doc", [onlyThesePackages(["protocol", "client", "prose"])]),
-    boundary("slides", [onlyThesePackages(["protocol", "client", "prose", "deck"]), noUiFramework]),
+    boundary("slides", [onlyThesePackages(["protocol", "client", "prose", "deck", "pptx"]), noUiFramework]),
+    boundary("pptx", [onlyThesePackages([]), noUiFramework]),
     boundary("renderer", [onlyThesePackages(["protocol", "server", "renderer"]), noUiFramework]),
     boundary("agentpages", [onlyThesePackages(["protocol", "storage", "server", "sqlite", "mcp", "doc", "prose", "deck", "slides", "shell", "renderer"])]),
     testsUsePublicApi,

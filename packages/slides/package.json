@@ -28,6 +28,7 @@
   "dependencies": {
     "@agentpages/client": "workspace:^",
     "@agentpages/deck": "workspace:^",
+    "@agentpages/pptx": "workspace:^",
     "@agentpages/prose": "workspace:^",
     "@agentpages/protocol": "workspace:^",
     "@valibot/to-json-schema": "^1.8.0",

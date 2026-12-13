@@ -1,12 +1,11 @@
 import type { ElementAttributes, Theme } from "@agentpages/deck";
 import { make, makeSvg } from "../../dom/make.js";
+import { px } from "../../dom/px.js";
 import { aroundOf } from "./around.js";
 import { marksOf } from "./marks.js";
 import { plotOf, type Room } from "./plot.js";
 
-const px = (length: string): number => Number(length.replace("px", ""));
-
-const roomOf = (element: HTMLElement): Room => {
+export const roomOf = (element: Element): Room => {
   const look = getComputedStyle(element);
   return {
     width: element.clientWidth - px(look.paddingLeft) - px(look.paddingRight),

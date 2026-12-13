@@ -9,6 +9,7 @@
   },
   "scripts": {
     "build": "pnpm -r build",
+    "pptx:sample": "node scripts/pptx-sample.ts",
     "start": "node --disable-warning=ExperimentalWarning packages/agentpages/bin/agentpages.js",
     "typecheck": "pnpm -r typecheck && tsc --noEmit",
     "lint:docs": "node scripts/check-markdown.ts",
@@ -33,6 +34,10 @@
     "release": "pnpm build && changeset publish"
   },
   "size-limit": [
+    {
+      "path": "packages/pptx/dist/index.js",
+      "limit": "40 kB"
+    },
     {
       "path": "packages/client/dist/index.js",
       "limit": "8.4 kB"
@@ -97,6 +102,7 @@
     "@agentpages/doc": "workspace:*",
     "@agentpages/host": "workspace:*",
     "@agentpages/mcp": "workspace:*",
+    "@agentpages/pptx": "workspace:*",
     "@agentpages/prose": "workspace:*",
     "@agentpages/protocol": "workspace:*",
     "@agentpages/renderer": "workspace:*",
@@ -122,6 +128,7 @@
     "fast-check": "^4.11.0",
     "jscpd": "^5.4.3",
     "jsdom": "^31.0.1",
+    "jszip": "^3.10.2",
     "knip": "^6.48.0",
     "oxc-parser": "^0.160.0",
     "oxlint": "^1.95.0",

@@ -25,3 +25,16 @@ await mountSlidesView(element, ports);
 - **Following.** One log has every document of the deck, so a commit over several slides is one change on the screen. A live document is read at the revision that the list names, and what arrives meanwhile waits in its copy.
 - **Keys.** Arrows, Page Up, Page Down, Home and End go through the deck. F or ⌘-Enter starts a show. In a show, Space, Enter and a click go on, Backspace goes back, and F or Escape leaves.
 - **Colours.** Those of the interface are the variables at the top of [view.css](browser/view.css).
+
+## PowerPoint
+
+```ts
+import { pptxOf, type PptxDeck } from "@agentpages/slides";
+
+declare const deck: PptxDeck;
+const { bytes, notices } = await pptxOf(deck);
+```
+
+In a browser, pass the canvas, theme, ordered slide ids and a `slide(id)` that gives the slide, its contents and its notes. Supply `files.get` for pictures and video posters. Keep the snapshot stable until the export finishes.
+
+[Export](src/export) draws one slide at a time with the viewer, waits for fonts and pictures, and sends its measurements to the [PowerPoint writer](../pptx/README.md). Drawings become PNGs. A frame shows the same label as in the viewer. Check the notices for omitted elements, still pictures and effects that PowerPoint could not keep.

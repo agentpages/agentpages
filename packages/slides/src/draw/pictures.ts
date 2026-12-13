@@ -7,10 +7,16 @@ export interface Pictures {
   address: (file: string, crop?: Crop) => Promise<string | undefined>;
 }
 
+export interface Original {
+  url: string;
+  bytes: Uint8Array;
+  mimeType: string;
+}
+
 type Address = Promise<string | undefined>;
 
 /** Reads each file once. One that cannot be had is asked for again the next time. */
-export const createPictures = (files: Files | undefined): Pictures => {
+export const createPictures = (files: Pick<Files, "get"> | undefined, loaded?: (id: string, image: Original) => void): Pictures => {
   const known = new Map<string, Address>();
   const read = async (key: string, reading: () => Address): Address => {
     const address = await reading();
@@ -22,10 +28,15 @@ export const createPictures = (files: Files | undefined): Pictures => {
     known.set(key, one);
     return one;
   };
+  const remember = (id: string, { bytes, file: { mimeType } }: { bytes: Uint8Array; file: { mimeType: string } }): string => {
+    const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: mimeType }));
+    loaded?.(id, { url, bytes, mimeType });
+    return url;
+  };
   const whole = (id: string): Address =>
     once(id, async () => {
       const got = await files?.get(id);
-      return got?.ok === true ? URL.createObjectURL(new Blob([new Uint8Array(got.value.bytes)], { type: got.value.file.mimeType })) : undefined;
+      return got?.ok === true ? remember(id, got.value) : undefined;
     });
   const cropped = (id: string, crop: Crop): Address =>
     once(`${id} ${JSON.stringify(crop)}`, async () => {

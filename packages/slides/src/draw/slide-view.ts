@@ -50,6 +50,14 @@ export class SlideView {
     [this.#section, this.#drawn, this.#late] = [section, drawing.drawn, drawing.late];
   }
 
+  get section(): HTMLElement {
+    return this.#section;
+  }
+
+  get drawn(): ReadonlyMap<string, HTMLElement | SVGElement> {
+    return this.#drawn;
+  }
+
   /** Makes the slide as large as a box lets it be, and draws what goes by that. */
   fit({ width, height }: Canvas): void {
     const { element } = this;
@@ -60,11 +68,11 @@ export class SlideView {
   /** Draws what goes by the layout of the slide, once it has one. */
   #settle(): void {
     if (this.#section.getBoundingClientRect().width === 0) return;
-    const layout = this.#layout();
+    const layout = this.layout();
     for (const draw of this.#late) draw(layout);
   }
 
-  #layout(): SlideLayout {
+  layout(): SlideLayout {
     const slide = this.#section.getBoundingClientRect();
     const scale = slide.width / this.#section.offsetWidth;
     const spotOf = ({ left, top }: DOMRect): SlideSpot => ({ x: (left - slide.left) / scale, y: (top - slide.top) / scale });
