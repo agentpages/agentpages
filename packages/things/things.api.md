@@ -238,13 +238,13 @@ export interface Standing {
     thing: Present;
 }
 
+// @public
+export const standingAt: (tree: Tree, id: string) => Standing;
+
 // Warning: (ae-forgotten-export) The symbol "Siblings" needs to be exported by the entry point index.d.ts
 //
 // @public
 export const steppedTo: (step: OrderStep, input: Siblings) => ThingTarget;
-
-// @public
-export const standingAt: (tree: Tree, id: string) => Standing;
 
 // @public
 export interface Thing {

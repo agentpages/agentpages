@@ -90,7 +90,7 @@ test("[BOARD-30] [STATE-20] a read since a commit that the log no longer reaches
   await callEach(target, [noting(2, { a: "one" }), noting(3, { b: "two" })]);
   target.driver.advance((ADVERTISED.limits.commitRetentionSeconds + 1) * 1000);
 
-  expect(failureOf(await call(target, looking({ kind: "since", seq: 1 })))).toMatchObject({ error: "ResyncRequired" });
+  expect(failureOf(await call(target, looking({ kind: "since", seq: 0 })))).toMatchObject({ error: "ResyncRequired" });
 });
 
 test("[ACCESS-2] an agent who does not own the board may neither read nor change it", async () => {

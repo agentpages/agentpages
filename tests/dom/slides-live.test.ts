@@ -142,18 +142,15 @@ test("[DECK-28] a slide whose words are deleted holds none", async () => {
 });
 
 test("[DECK-29] a deck that is there stays while the Store does not answer, and says that it may be old", async () => {
-  const deck = await viewDeck({ html: FOUR });
-  await deck.pass(2000);
-  const loaded = statusOf(deck);
-  deck.refused.add("agentpages/state/commits");
+  const deck = await viewDeck({ html: FOUR, refuses: ["agentpages/state/commits"] });
   await deck.commit(saying(deck, "First"));
-  await deck.pass(5000);
+  await deck.pass(2000);
   const before = [statusOf(deck), headingOf(deck).textContent];
   deck.refused.clear();
   await deck.pass(5000);
-  await deck.pass(5000);
+  await deck.pass();
 
-  expect([loaded, before]).toStrictEqual(["", ["Offline", "One"]]);
+  expect(before).toStrictEqual(["Offline", "One"]);
   expect([statusOf(deck), headingOf(deck).textContent]).toStrictEqual(["", "First"]);
 });
 

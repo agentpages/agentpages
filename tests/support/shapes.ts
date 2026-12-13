@@ -93,6 +93,8 @@ const UNDECLARED_FIELDS: Record<string, string> = {
   cursor: "string",
   limit: "number",
   since: "number",
+  after: "Heads",
+  waitMs: "number",
   blob: "string",
   baseVersion: "number",
   threadId: "string",

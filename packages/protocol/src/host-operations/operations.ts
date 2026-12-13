@@ -7,6 +7,13 @@ export interface Presented {
   url: string;
 }
 
+export interface HeadsParams extends Presented {
+  /** The heads the host had last. While the page is at them the Store holds the request. */
+  after?: Heads;
+  /** How long the Store may hold the request. */
+  waitMs?: number;
+}
+
 export interface CommentsStartParams extends Presented {
   opId: string;
   quote?: string;
@@ -23,7 +30,7 @@ export interface ForViewer<T extends keyof CommentsTools> {
 export interface HostOperations {
   pages_open: { params: Presented; result: Opened };
   comments_start: { params: CommentsStartParams; result: Thread };
-  pages_heads: { params: Presented; result: Heads };
+  pages_heads: { params: HeadsParams; result: Heads };
   comments_list: ForViewer<"comments_list">;
   comments_reply: ForViewer<"comments_reply">;
   comments_resolve: ForViewer<"comments_resolve">;

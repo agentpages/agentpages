@@ -5,6 +5,7 @@
 ```ts
 
 import { Answer } from '@agentpages/protocol';
+import { Cancel } from '@agentpages/protocol';
 import { Capability } from '@agentpages/protocol';
 import { HostRequest } from '@agentpages/protocol';
 import { Port } from '@agentpages/protocol';
@@ -41,8 +42,13 @@ export type HostEvent = {
 // @public (undocumented)
 export interface HostPorts {
     id: () => string;
+    now: () => number;
+    // (undocumented)
+    places: Places;
     port: Port;
     random: () => number;
+    // (undocumented)
+    sight: Sight;
     // (undocumented)
     timers: Timers;
 }
@@ -58,13 +64,15 @@ export interface Mounted {
 }
 
 // @public
+export type Places = <T>(run: (hasPlace: boolean) => Promise<T>) => Promise<T>;
+
+// @public
 export const serve: (serving: Serving, ports: HostPorts) => Mounted;
 
 // @public (undocumented)
 export interface Serving {
     access: ViewerAccess;
     capability: Capability;
-    intervalMs?: number;
     // (undocumented)
     link: StoreLink;
     on: (event: HostEvent) => void;
@@ -73,8 +81,15 @@ export interface Serving {
 }
 
 // @public
+export interface Sight {
+    // (undocumented)
+    isVisible(): boolean;
+    watch(changed: () => void): Cancel;
+}
+
+// @public
 export interface StoreLink {
-    host(request: HostRequest): Promise<Answer>;
+    host(request: HostRequest, signal?: AbortSignal): Promise<Answer>;
     view(request: ViewRequest): Promise<Answer>;
 }
 

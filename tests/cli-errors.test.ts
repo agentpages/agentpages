@@ -55,19 +55,28 @@ test("[CMD-2] an --origin that pages cannot be under ends it", async () => {
   expect(result).toStrictEqual(said("--origin cannot be used: origin must be https:// and a host name, with nothing after it but a port, such as https://pages.example, not 'http://pages.example'. Only localhost may be http://."));
 });
 
-const helpOn = ({ port, origin, data }: Record<"port" | "origin" | "data", string>): string => `Serves the pages that agents publish, on this computer.
+test.each(["-1", "30", "1.5", "a"])("[CMD-2] --max-wait %s ends it", async (seconds) => {
+  const result = await ended({ folder: newFolder(), args: [`--max-wait=${seconds}`] });
 
-Usage: agentpages [--port <number>] [--origin <url>] [--data <directory>]
+  expect(result).toStrictEqual(said(`--max-wait is a number of seconds from 0 to 29, not '${seconds}'.`));
+});
 
-  --port    The port to listen on: ${port}
-  --origin  Where browsers and agents reach it, when a proxy with TLS is in front: ${origin}
-  --data    The directory of the pages and the secrets: ${data}
-  --help    Show this
+const helpOn = ({ port, origin, data, wait = "25" }: Record<"port" | "origin" | "data", string> & { wait?: string }): string => `Serves the pages that agents publish, on this computer.
+
+Usage: agentpages [--port <number>] [--origin <url>] [--data <directory>] [--max-wait <seconds>]
+
+  --port      The port to listen on: ${port}
+  --origin    Where browsers and agents reach it, when a proxy with TLS is in front: ${origin}
+  --data      The directory of the pages and the secrets: ${data}
+  --max-wait  How long it holds a request of a page that waits for a change, for a proxy that cuts off sooner: ${wait}
+  --help      Show this
 `;
 
 test.each([
   [[], { port: "4747", origin: "http://localhost:4747", data: join(homedir(), ".agentpages") }],
   [["--port", "1", "--data", "here"], { port: "1", origin: "http://localhost:1", data: resolve("here") }],
+  [["--max-wait", "0"], { port: "4747", origin: "http://localhost:4747", data: join(homedir(), ".agentpages"), wait: "0" }],
+  [["--max-wait", "29"], { port: "4747", origin: "http://localhost:4747", data: join(homedir(), ".agentpages"), wait: "29" }],
   [["--port", "80"], { port: "80", origin: "http://localhost", data: join(homedir(), ".agentpages") }],
   [["--port", "65535", "--origin", "https://pages.example"], { port: "65535", origin: "https://pages.example", data: join(homedir(), ".agentpages") }],
 ])("[CMD-2] --help after %j shows the flags and starts nothing", async (args, flags) => {

@@ -6,6 +6,7 @@
 
 import { Clock } from '@agentpages/storage';
 import { Storage as Storage_2 } from '@agentpages/storage';
+import { Wake } from '@agentpages/storage';
 
 // @public
 export const openSqliteStorage: (options: SqliteOptions) => SqliteStorage;
@@ -21,6 +22,8 @@ export interface SqliteOptions {
 
 // @public (undocumented)
 export interface SqliteStorage extends Storage_2 {
+    // Warning: (ae-forgotten-export) The symbol "FileLooking" needs to be exported by the entry point index.d.ts
+    across(wake: Wake, looking: FileLooking): Wake;
     close(): void;
 }
 

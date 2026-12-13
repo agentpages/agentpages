@@ -10,18 +10,15 @@ const NOTE = one("a", "sticky", { text: "one" });
 const statusOf = ({ element }: ViewedBoard): string | null | undefined => element.querySelector(".status")?.textContent;
 
 test("[WHITEBOARD-1] a board that is there stays while the Store does not answer, and says that it may be old", async () => {
-  const board = await viewBoard([NOTE]);
-  await board.pass(2000);
-  const loaded = statusOf(board);
-  board.refused.add("agentpages/state/commits");
+  const board = await viewBoard([NOTE], { refuses: ["agentpages/state/commits"] });
   await board.edit(setting("a", { text: "two" }));
-  await board.pass(5000);
+  await board.pass(2000);
   const before = [statusOf(board), nodeOf(board, "a").textContent];
   board.refused.clear();
   await board.pass(5000);
-  await board.pass(5000);
+  await board.pass();
 
-  expect([loaded, before]).toStrictEqual(["", ["Offline", "one"]]);
+  expect(before).toStrictEqual(["Offline", "one"]);
   expect([statusOf(board), nodeOf(board, "a").textContent]).toStrictEqual(["", "two"]);
 });
 

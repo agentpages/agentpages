@@ -1,4 +1,5 @@
 import type { LogRecord } from "@agentpages/protocol";
+import type { WakeRecord } from "@agentpages/server";
 
 /** One HTTP request. It names the route and never the path, which can hold a secret. */
 export interface HttpRecord {
@@ -12,7 +13,7 @@ export interface HttpRecord {
 }
 
 export interface AppLogger {
-  log(record: LogRecord | HttpRecord): void;
+  log(record: LogRecord | WakeRecord | HttpRecord): void;
 }
 
 /** What a log says of an error: nothing it holds. */

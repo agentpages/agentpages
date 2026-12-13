@@ -1,7 +1,8 @@
 import type { Answer } from "@agentpages/protocol";
 import { expect, test } from "vitest";
-import { ALICE, ask, BASE_URL, call, callEach, COMMIT, committed, committing, declaring, errorOf, op, PAGE, PUBLISHED, publishing, put, saved, TYPED_PAGE, uuid, world, type World } from "./support/store.ts";
+import { ALICE, ask, BASE_URL, call, callEach, COMMIT, committed, committing, declaring, errorOf, op, PAGE, PUBLISHED, publishing, put, saved, uuid, world, type World } from "./support/store.ts";
 import { editing, LIVE_PAGE, merge, REMOVE } from "./support/texts.ts";
+import { TYPED_PAGE } from "./support/typed-page.ts";
 
 interface Scenario {
   tool: string;
@@ -160,7 +161,7 @@ test("[REL-8] a commit that loses any one of the reads it makes is unavailable a
   const [typed, live] = [await lostReads(TYPED_COMMIT), await lostReads(LIVE_COMMIT)];
   const lost = [...typed, ...live];
 
-  expect(typed).toHaveLength(5);
+  expect(typed).toHaveLength(6);
   expect(live.length).toBeGreaterThan(typed.length);
   expect(lost.map((attempt) => attempt.held)).toStrictEqual(lost.map(() => [true, true, true]));
 });

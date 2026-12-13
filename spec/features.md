@@ -332,3 +332,4 @@ What `@agentpages/protocol`, `@agentpages/client` and `@agentpages/conformance` 
 | PKG-8 | Run in a browser | Supplies a browser's clock, ids and messages to a page | Built |
 | PKG-9 | Conformance tests | Proves that another Store or storage follows the spec | Built |
 | PKG-10 | Cause failures | Makes a storage fail at a chosen step, for tests | Built |
+| PKG-11 | Read the docs | Compiles the code that each README shows | Built |

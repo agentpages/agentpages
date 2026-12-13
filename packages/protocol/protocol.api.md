@@ -1067,6 +1067,12 @@ export interface Heads {
     viewerSeq?: number;
 }
 
+// @public (undocumented)
+export interface HeadsParams extends Presented {
+    after?: Heads;
+    waitMs?: number;
+}
+
 // @public
 export interface HeldDeck {
     deck: LiveDocument;
@@ -1111,7 +1117,7 @@ export interface HostOperations {
     };
     // (undocumented)
     pages_heads: {
-        params: Presented;
+        params: HeadsParams;
         result: Heads;
     };
     // (undocumented)
@@ -1307,6 +1313,7 @@ export interface Limits {
     maxSchemaBytes: number;
     // (undocumented)
     maxThreadEntries: number;
+    maxWaitMs: number;
     // (undocumented)
     opRetentionSeconds: number;
     // (undocumented)

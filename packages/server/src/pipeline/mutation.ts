@@ -99,5 +99,5 @@ export const mutation = <P extends { opId: string }, T, R, Who extends Principal
   change: Mutation<P, T, R, Who>,
 ): Handler<P, R, Who> => ({
   schemas,
-  answer: (call) => handle({ schemas, spec: { ...change, target: withOpId(change.target) }, inside: once(schemas, change) }, call),
+  answer: (call) => handle({ schemas, spec: { ...change, target: withOpId(change.target) }, inside: once(schemas, change), changes: true }, call),
 });

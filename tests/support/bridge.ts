@@ -1,5 +1,6 @@
 import { MessageChannel, type MessagePort } from "node:worker_threads";
 import { type Cancel, type JsonRpcMessage, JsonRpcMessageSchema, type Port, type Timers, validate } from "@agentpages/protocol";
+import type { Places, Sight } from "@agentpages/host";
 import { onTestFinished } from "vitest";
 
 const portOver = (end: MessagePort): Port => ({
@@ -85,6 +86,8 @@ interface Timer {
 export interface ManualTimers extends Timers {
   /** Moves the time on by `ms` and runs every timer that is due, in the order of their times. */
   advance(ms: number): void;
+  /** How far the time was moved on, in milliseconds. */
+  now: () => number;
   /** How many timers neither ran nor were cancelled. */
   waiting(): number;
   /** How many times a timer was cancelled that had run or been cancelled before: each is a request kept too long. */
@@ -115,10 +118,17 @@ export const manualTimers = (): ManualTimers => {
       state.now += ms;
       runDue();
     },
+    now: () => state.now,
     waiting: () => timers.size,
     staleCancels: () => state.staleCancels,
   };
 };
+
+/** The sight of a viewer who looks at the page all the time. */
+export const LOOKING: Sight = { isVisible: () => true, watch: () => () => {} };
+
+/** A browser with a place for every request. */
+export const ROOM: Places = (run) => run(true);
 
 /** An id source that counts from 1: `1`, `2`, and with a prefix `host-1`, `host-2`. */
 export function counter(): () => number;

@@ -4,7 +4,8 @@ import { type Commit, fromBase64, LIVE_SCHEMAS, toBase64, TOOL_SCHEMAS } from "@
 import * as Y from "yjs";
 import { type Reads, updateOf } from "./deck-live.ts";
 import { below, type Random, seeded } from "./random.ts";
-import { ADVERTISED, ALICE, call, callEach, committed, inTurn, op, PAGE, pageOfType, resultOf, uuid, world, type World } from "./store.ts";
+import { ADVERTISED, ALICE, call, callEach, committed, inTurn, op, PAGE, resultOf, uuid, world, type World } from "./store.ts";
+import { pageOfType } from "./typed-page.ts";
 
 /** What a play is about: a live document whose root `things` people change. */
 export interface Stage<T> {
@@ -262,9 +263,8 @@ const lostIn = <T>(play: Play<T>): string[] => {
 
 /** The things that stand in what they hold, as the Store has them. */
 const ringsIn = <T>({ stage, stored }: Play<T>): string[] => {
-  const place = (id: string): unknown => stored.getMap(stage.things).get(`${id}/place`);
   const parentOf = (id: string): string | undefined => {
-    const held = place(id);
+    const held: unknown = stored.getMap(stage.things).get(`${id}/place`);
     return typeof held === "object" && held !== null && "parent" in held ? String(held.parent) : undefined;
   };
   const there = new Set(stage.ids(stage.of.read(stored)).there);

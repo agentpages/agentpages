@@ -11,7 +11,8 @@ import type { Client } from "@modelcontextprotocol/client";
 import { expect, test } from "vitest";
 import { REVISIONS } from "./support/mcp.ts";
 import { PICTURE, rendererOf } from "./support/renderer.ts";
-import { ADVERTISED, BOB, committed, HTML, PAGE, PUBLISHED, publishing, put, TYPED_PAGE, uuid, world } from "./support/store.ts";
+import { ADVERTISED, BOB, committed, HTML, PAGE, PUBLISHED, publishing, put, uuid, world } from "./support/store.ts";
+import { TYPED_PAGE } from "./support/typed-page.ts";
 
 const { limits } = ADVERTISED;
 
