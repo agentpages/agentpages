@@ -1,9 +1,11 @@
 import { isSpreading } from "../overlap.js";
 import { type ElementDraft, entriesOf, isPinned, pinnedAxes, styleOf, valueOf } from "./draft.js";
 
+/** Where an element is painted: only what is raised has a level, and the rest lies under level 0. */
 const levelOf = (draft: ElementDraft): number => {
-  const level = Number((valueOf(draft, "z-index") ?? "auto").replace("auto", "0"));
-  return level === 0 && !draft.isRaised ? -0.5 : level;
+  const level = Number(valueOf(draft, "z-index"));
+  if (!draft.isRaised) return -0.5;
+  return Number.isNaN(level) ? 0 : level;
 };
 
 const withLevel = (draft: ElementDraft, level: number): ElementDraft => ({ ...draft, entries: new Map([...draft.entries, ...entriesOf({ "z-index": String(level) })]) });

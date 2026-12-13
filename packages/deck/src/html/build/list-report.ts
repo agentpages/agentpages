@@ -10,7 +10,10 @@ import { WORD_LOOK } from "./marks.js";
 
 type Gap = "margin-top" | "margin-bottom";
 
-const spaceOf = ({ look }: Box, name: Gap): number => pxOf((valueOf(look, name) ?? "auto").replace("auto", "0"));
+const spaceOf = ({ look }: Box, name: Gap): number => {
+  const value = valueOf(look, name);
+  return value === undefined || value === "auto" ? 0 : pxOf(value);
+};
 
 /** Two items, one under the other. */
 interface Pair {
@@ -33,7 +36,7 @@ const pairsOf = (items: readonly Box[]): Pair[] =>
 /** The look of a list, where the space between its items is its own: what they have comes on top of what it has. */
 export const spacedLook = (making: Making, list: Box): LookEntries => {
   const gap = valueOf(list.look, "row-gap");
-  const own = pxOf(gap ?? "0");
+  const own = gap === undefined ? 0 : pxOf(gap);
   const isLaidOut = isFlex(list) || gap !== undefined;
   const pairs = pairsOf(list.children.filter(isBox)).map((pair) => ({ pair, space: own + spaceBetween(pair, isLaidOut) }));
   const space = pairs[0]?.space ?? own;
@@ -49,11 +52,11 @@ const refuseGap = (making: Making, { above, below }: Pair): void => {
 
 const isOfItem = (name: StyleName): boolean => WORD_LOOK.includes(name) || ["margin-top", "margin-bottom", "position"].includes(name);
 
-const MARKS: Readonly<Record<string, RegExp>> = { ul: /^(?:disc|circle)$/u, ol: /^decimal$/u };
+const isOfTag = (mark: string, tag: string): boolean => (tag === "ol" ? mark === "decimal" : ["disc", "circle"].includes(mark));
 
 /** Says which mark of a list is none that a slide has. */
 export const reportMark = ({ notices }: Making, { node: { tag }, look: { environment: { mark } } }: Box): void => {
-  if (MARKS[tag]?.test(mark) === false) notices.add(`list-style-type: ${mark} is left out: a <ul> has dots and an <ol> has numbers.`);
+  if (!isOfTag(mark, tag)) notices.add(`list-style-type: ${mark} is left out: a <ul> has dots and an <ol> has numbers.`);
 };
 
 /** Refuses what an item of a list, or a list in one, cannot have. */
