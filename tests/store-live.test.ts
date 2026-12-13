@@ -103,6 +103,14 @@ describe.each(STORAGES)("over %s", (_, storage) => {
   });
 });
 
+test("[LIVE-11] a revision that a live document never had is not found, and the message names it", async () => {
+  const target = await withTexts();
+  await call(target, committed(2, [merge("a=o")]));
+  const answer = await call(target, ["state_get", { pageId: PAGE, scope: "page", collection: "texts", id: "a", revision: 9 }]);
+
+  expect(failureOf(answer)).toMatchObject({ error: "NotFound", message: "The document does not exist at revision 9." });
+});
+
 test("[LIVE-10] a sweep of the commits of a live document leaves every revision of it", async () => {
   const target = await withTexts();
   await callEach(target, [committed(2, [merge("a=o")]), committed(3, [merge("b=h")])]);

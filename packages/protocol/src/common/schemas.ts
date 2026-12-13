@@ -62,9 +62,8 @@ export const mapOf = <T>({ key, value }: MapRules<T>): Raw<Record<string, T>> =>
     JsonObjectSchema,
     v.rawTransform<JsonObject, Record<string, T>>(({ dataset, addIssue, NEVER }) => {
       const entries = Object.entries(dataset.value);
-      const wrong = entries.filter(([name, item]) => !v.is(key, name) || !v.is(value, item)).map(([name]) => name);
-      if (wrong.length === 0) return Object.fromEntries(entries.map(([name, item]) => [name, v.parse(value, item)]));
-      addIssue({ expected: `an object without ${wrong.join(", ")}` });
+      if (entries.every(([name, item]) => v.is(key, name) && v.is(value, item))) return Object.fromEntries(entries.map(([name, item]) => [name, v.parse(value, item)]));
+      addIssue({ expected: "an object in which every name and value fits" });
       return NEVER;
     }),
   );

@@ -41,5 +41,5 @@ export const answerCall = async (arrived: Arrived): Promise<CallToolResult> => {
   const { store, params: { name, arguments: input = {} }, principal } = arrived;
   if (typeof name !== "string") return { ...unnamed(name, store) };
   const answer = await asked(store, { tool: name, input, principal });
-  return answer === undefined ? { ...failed() } : resultOf(arrived, { name, answer });
+  return answer === null ? { ...failed() } : resultOf(arrived, { name, answer });
 };
