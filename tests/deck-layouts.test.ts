@@ -85,6 +85,8 @@ test("[DECK-52] the starters take the colors and the fonts of the theme, and say
   expect(notices).toStrictEqual([]);
   expect(theme).toMatch(/:root\{--accent:#f0a63c; [^}]*--ink:#f2ede1; --muted:#93a1ab; --paper:#101820; --body:Arial, sans-serif; --head:Georgia, serif\}/u);
   expect(theme).toMatch(/section\{background:var\(--paper\); color:var\(--ink\); font-family:var\(--body\)/u);
+  expect(theme).toMatch(/h1\{font-family:var\(--head\)/u);
+  expect(theme).toMatch(/h2\{font-family:var\(--head\)/u);
   expect(theme).toMatch(/\.number\{color:var\(--accent\); font-family:var\(--head\)/u);
 });
 

@@ -46,10 +46,12 @@ export const STARTERS: Layouts = {
 
 const HEAD: Style = { "font-family": "var(--head)", "font-weight": "700" };
 
+const HEADING_LOOK: Style = { ...HEAD, "font-size": "72px", "line-height": "1.12" };
+
 /** The styles that the starters name. A deck that has one of the name keeps its own. */
 export const STARTER_STYLES: ReadonlyMap<string, Style> = new Map<string, Style>([
   ["title", { ...HEAD, "font-size": "128px", "line-height": "1.06" }],
-  ["heading", { ...HEAD, "font-size": "72px", "line-height": "1.12" }],
+  ["heading", HEADING_LOOK],
   ["subtitle", { "font-size": "48px", "line-height": "1.35" }],
   ["body", { "font-size": "52px", "line-height": "1.35" }],
   ["caption", { "font-size": "32px", "line-height": "1.4" }],
@@ -67,10 +69,12 @@ export const STARTER_THEME: Pick<Theme, "colors" | "fonts" | "kinds"> = {
   fonts: { head: SANS, body: SANS },
   kinds: {
     slide: { background: "var(--paper)", color: "var(--ink)", "font-family": "var(--body)", "font-size": "44px", "line-height": "1.35" },
+    h1: HEADING_LOOK,
+    h2: HEADING_LOOK,
     h3: { "font-family": "var(--head)", "font-size": "48px", "line-height": "1.2" },
     ul: { "padding-left": "48px", "row-gap": "36px" },
     ol: { "padding-left": "56px", "row-gap": "36px" },
-    table: { width: "100%" },
+    table: { width: "100%", height: "100%" },
     th: { "padding-top": "16px", "padding-bottom": "16px", "padding-right": "24px", color: "var(--muted)", "font-size": "32px", "text-align": "left" },
     td: { "padding-top": "18px", "padding-bottom": "18px", "padding-right": "24px", "border-top": THIN, "font-size": "40px" },
   },

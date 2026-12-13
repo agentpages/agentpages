@@ -10,40 +10,29 @@ export const DESIGNING = `# Designing a deck
 
 ## The look, before any slide
 
-Set the theme and a layout for each sort of slide first, then fill the layouts. So every slide stands on the same lines, one \`set\` changes them all, and people can add slides that fit. In the theme, the kind \`slide\` is what all slides share.
-
-This deck is about trams. For yours, choose colors and a font that suit its subject and its people, and the layouts it needs.
+A deck without layouts of its own has ten to fill, from \`title\` to \`closing\`. They take four colors and two fonts from the theme, and look right at any length that a slide should have. Set those first, for the subject and its people. The ones below are for trams: yours are others.
 
 \`\`\`json
 [
   { "op": "set", "target": { "theme": true }, "attrs": {
-    "colors": { "ground": "#f6f1e7", "ink": "#17262b", "quiet": "#5b6a6e", "accent": "#c2452d", "deep": "#17343b" },
-    "kinds": {
-      "slide": { "background": "var(--ground)", "color": "var(--ink)", "font-family": "Avenir Next, Segoe UI, sans-serif", "font-size": "44px", "line-height": "1.35" },
-      "h2": { "font-size": "72px", "line-height": "1.12" },
-      "th": { "font-size": "32px", "color": "var(--quiet)", "text-align": "left" },
-      "td": { "border-top": "2px solid #d8d0c0" }
-    },
-    "styles": { "figure": { "font-size": "180px", "font-weight": "700", "line-height": "1.1", "color": "var(--accent)" } },
-    "layouts": {
-      "opening": "<section style='background:var(--deep); color:var(--ground); display:flex; flex-direction:column; justify-content:space-between; padding:110px 120px'><p id='occasion'>For whom, and when</p><h1 id='title' style='font-size:136px; line-height:1.05'>What it comes down to</h1></section>",
-      "point": "<section style='display:grid; grid-template-columns:620px 1fr; column-gap:120px; padding:110px 120px'><h2 id='title'>The point</h2><ul id='items' style='align-self:center; font-size:56px; row-gap:48px'><li>Why it is so</li></ul></section>",
-      "wide": "<section style='display:flex; flex-direction:column; row-gap:56px; padding:110px 120px'><h2 id='title'>What the numbers say</h2><div id='main' style='flex:1; min-height:0'>A chart or a table</div></section>",
-      "numbers": "<section style='display:flex; flex-direction:column; padding:110px 120px'><h2 id='title'>What the numbers say</h2><div style='flex:1; display:flex; justify-content:space-between; align-items:center'><div><p id='first' class='figure'>12</p><p id='first-is'>of what</p></div><div><p id='second' class='figure'>34</p><p id='second-is'>of what</p></div><div><p id='third' class='figure'>56</p><p id='third-is'>of what</p></div></div></section>",
-      "ask": "<section style='background:var(--accent); color:#ffffff; display:flex; flex-direction:column; justify-content:space-between; padding:110px 120px'><h2 id='ask' style='font-size:136px; line-height:1.05'>What to decide</h2><p id='why' style='font-size:52px'>What follows from it</p></section>"
-    }
+    "colors": { "paper": "#eef3f1", "ink": "#12302b", "accent": "#b5306b", "muted": "#4f6661" },
+    "fonts": { "head": "Georgia, serif", "body": "Avenir Next, Segoe UI, sans-serif" }
   } },
   { "op": "insert", "at": { "deck": true }, "side": "end", "content": { "slides": [
-    { "layout": "opening", "words": { "occasion": "City trams, board, spring", "title": "More trams, fewer riders" }, "notes": "<p>Two numbers matter today: we run more, and we carry less.</p>" },
+    { "layout": "title", "words": { "title": "More trams, fewer riders", "subtitle": "City trams, board, spring" }, "notes": "<p>Two numbers matter today: we run more, and we carry less.</p>" },
+    { "layout": "numbers", "words": { "title": "We run more and carry less", "first": "+12%", "first-is": "trams on the road since January", "second": "−21%", "second-is": "riders in the same months" } },
     { "layout": "wide", "words": { "title": "The fare rise in March cost us riders", "main": "<chart>{\\"mark\\":\\"bar\\",\\"x\\":\\"month\\",\\"y\\":[\\"riders\\"],\\"highlight\\":\\"March\\",\\"labels\\":true,\\"axis\\":false,\\"colors\\":[\\"var(--accent)\\"]}\\n\\nmonth,riders\\nJanuary,48\\nFebruary,47\\nMarch,39\\nApril,38</chart>" } },
-    { "layout": "wide", "words": { "title": "Only the coast line still grows", "main": "<table style='width:100%; height:100%'><tr><th>Line</th><th style='text-align:right'>Riders</th></tr><tr><td>Coast</td><td style='text-align:right'>+4%</td></tr><tr><td>City</td><td style='text-align:right'>−9%</td></tr></table>" } }
+    { "layout": "title-body", "words": { "title": "Short trips went first", "body": "<ul><li>A short trip costs as much as a long one</li><li>Season tickets held</li><li>Only the coast line grew</li></ul>" } },
+    { "layout": "closing", "words": { "title": "Take back the rise on short trips", "subtitle": "It costs 40 thousand a month. The council votes on 3 May." } }
   ] } }
 ]
 \`\`\`
 
+- \`paper\` is the ground and \`ink\` the words on it, dark on light or light on dark. \`accent\` is a strong color on which \`paper\` can be read, since whole slides have it. \`muted\` is for small words, and still easy to read.
+- Make a layout of your own only for a sort of slide that none of them is for. It is the HTML of one \`<section>\` under \`layouts\` in the theme. With it the ten are gone, so set all that the deck needs.
 - Titles are 64 px or more, other words 40 or more, and only a label or a source is 28. Dark words on light or light on dark, also over a picture.
 - One accent, for what matters most on a slide. Where everything has it, nothing has.
-- The one thing of a slide takes all the room there is. When half a slide is empty, it wants another layout: larger words, a number, a picture.
+- When half a slide is empty, it wants another layout: a number, a quote, a chart or a picture.
 - Let neighbours differ: after two slides with words, a number, a chart or a picture.
 
 ## Numbers
@@ -51,7 +40,7 @@ This deck is about trams. For yours, choose colors and a font that suit its subj
 A chart shows how numbers move or compare, a table lets people look one up, and a number that says it alone stands alone. The title says what they mean.
 
 - \`mark\` is \`bar\`, \`line\`, \`area\` or \`point\`. The rows follow an empty line. \`highlight\` is the one to look at. \`labels\` writes the values, and then no axis is needed.
-- A table has at most five columns and seven rows, numbers to the right.
+- A table has at most five columns and seven rows. Numbers stand to the right: \`<td style="text-align:right">\`, and their \`<th>\` too.
 
 ## Before you say it is done
 
@@ -59,4 +48,5 @@ Look at each slide with \`pages_render\`, one after the other, as from the back 
 
 ## A deck that others work on
 
-Change what you were asked to, with the smallest op that does it: words, a cell and a style each have their own. A slide that is written anew loses what somebody is doing to it. Keep to the colors, styles and layouts that are there. On \`guard_mismatch\`, look at \`current\`, keep what they wrote, and make your change to that. \`force\` is only for what you made yourself.`;
+Change what you were asked to, with the smallest op that does it: words, a cell and a style each have their own. A slide that is written anew loses what somebody is doing to it. Keep to the colors, styles and layouts that are there. On \`guard_mismatch\`, look at \`current\`, keep what they wrote, and make your change to that. \`force\` is only for what you made yourself.
+`;
