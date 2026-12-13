@@ -1,4 +1,4 @@
-import { type Answer, MAX_LIMIT } from "@agentpages/protocol";
+import { type Answer, MAX_LIMIT, TypeInfoSchema, validate } from "@agentpages/protocol";
 import { expect, test } from "vitest";
 import { comment, REPLY, THREAD, withThread } from "./support/comments.ts";
 import { docEdit, documentWorld, DOC_TYPE, NEW_DOCUMENT, writing } from "./support/documents.ts";
@@ -118,4 +118,11 @@ test("[PROSE-14] two ops that are refused are told together, with what the block
     message: expect.stringMatching(/^Nothing was done\. Put these 2 right and call again:\n- ops\[0\]: These blocks do not follow each other\. .*\n- ops\[1\]: This takes whole blocks away/u) as unknown,
     current: expect.stringMatching(/^@\w+ \w+\nOne$/u) as unknown,
   });
+});
+
+test("[PKG-2] a map with a name or a value that does not fit is one issue, at the map", () => {
+  const type = { typeId: "a", title: "A", description: "", collections: {}, exports: {}, topics: [], version: 1, updatedAt: "2026-01-01T00:00:00.000Z" };
+  const issues = [{ message: "Expected an object in which every name and value fits", path: ["collections"] }];
+
+  expect(validate(TypeInfoSchema, { ...type, collections: { "no id": { live: "prose" }, a: 7 } })).toStrictEqual({ ok: false, issues });
 });
