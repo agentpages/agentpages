@@ -99,7 +99,7 @@ const LIST_BOUNDS: Record<string, Bounds> = {
   entries: { min: 1, max: Infinity },
   diagnostics: { min: 0, max: numberIn(/At most (\d+) diagnostics are returned/u) },
   findings: { min: 0, max: numberIn(/A `PartReport` has at most (\d+) of them/u) },
-  elements: { min: 1, max: 2 },
+  "LayoutFinding.elements": { min: 1, max: 2 },
   parts: { min: 0, max: MAX_PARTS },
   reports: { min: 0, max: MAX_PARTS },
 };
@@ -176,8 +176,8 @@ const fieldOf = (member: TSSignature, parent: string): Field[] => {
   if (member.type !== "TSPropertySignature" || name === "") return [];
   if (member.typeAnnotation === null) throw new Error("A field without a type.");
   const declared = shapeOf(member.typeAnnotation.typeAnnotation, name);
-  const shape = bounded(itemized(keyed(declared, KEY_RULES[name]), ITEM_RULES[name]), LIST_BOUNDS[name]);
   const path = `${parent}.${name}`;
+  const shape = bounded(itemized(keyed(declared, KEY_RULES[name]), ITEM_RULES[name]), LIST_BOUNDS[path] ?? LIST_BOUNDS[name]);
   const rule = UNRULED.has(path) ? undefined : (FIELD_RULES[path] ?? FIELD_RULES[name]);
   return [{ name, optional: member.optional, shape: ruled(shape, rule) }];
 };
