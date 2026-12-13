@@ -14,13 +14,12 @@ const isKept = ({ at, deps }: Following<unknown>, { commit, seq }: { commit: Com
   Date.parse(at) - Date.parse(commit.at) <= deps.capability.limits.commitRetentionSeconds * MS_PER_SECOND;
 
 /**
- * Whether the log still reaches `since`: `since` is the head or commits follow it, and they are the next ones with
- * none missing, each of them kept. A commit that is missing was deleted after its retention.
+ * Whether the log still reaches `since`: the commits that follow it are the next ones with none missing, each of them
+ * kept. A commit that is missing was deleted after its retention.
  */
 const reaches = (context: Following<StateCommitsParams>, { commits, seq }: StateCommitsResult): boolean => {
   const { since } = context.params;
-  const unbroken = commits.every((kept, index) => kept.seq === since + 1 + index && isKept(context, { commit: kept, seq }));
-  return unbroken && (commits.length > 0 || since === seq);
+  return commits.every((kept, index) => kept.seq === since + 1 + index && isKept(context, { commit: kept, seq }));
 };
 
 const follow =

@@ -30,6 +30,15 @@ const HELD_MS = 100;
 
 const headsIn = ({ logged }: Command): unknown[] => logged().filter((record) => JSON.stringify(record).includes('"pages_heads"'));
 
+test("[HOST-14] the command looks for what another one on its data changed, ten times a second", async () => {
+  const repeated = vi.spyOn(globalThis, "setInterval");
+  await serving();
+  const everyMs = repeated.mock.calls.map(([, ms]) => ms);
+  repeated.mockRestore();
+
+  expect(everyMs).toContain(100);
+});
+
 test("[HOST-17] a held request ends when its connection closes", async () => {
   const { command, url } = await serving();
   const asked: ClientRequest = request({ host: "127.0.0.1", ...postTo(command.port) });

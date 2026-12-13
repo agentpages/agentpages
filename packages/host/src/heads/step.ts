@@ -10,7 +10,7 @@ import {
 import type { HostEvent } from "../types.js";
 
 /** What one `pages_heads` answer means for a view that shows `version`: the poll ends, or goes on with these heads. */
-export type Read = { kind: "end"; event: HostEvent } | { kind: "heads"; heads: Heads };
+export type Read = { event: HostEvent } | { heads: Heads };
 
 /** Where one scope stands: `since` is the last `seq` the view was sent, `head` the one the Store is at. */
 export interface Position {
@@ -26,14 +26,14 @@ export interface Fetched {
 }
 
 const readFailure = (error: string): Read | undefined =>
-  error === "NotFound" || error === "Forbidden" ? { kind: "end", event: { kind: "closed", error } } : undefined;
+  error === "NotFound" || error === "Forbidden" ? { event: { kind: "closed", error } } : undefined;
 
 const readHeads = (result: unknown, version: number): Read | undefined => {
   const heads = validate(HOST_OPERATION_SCHEMAS.pages_heads.result, result);
   if (!heads.ok) return undefined;
   return heads.value.version === version
-    ? { kind: "heads", heads: heads.value }
-    : { kind: "end", event: { kind: "version", version: heads.value.version } };
+    ? { heads: heads.value }
+    : { event: { kind: "version", version: heads.value.version } };
 };
 
 /** Nothing when the answer says nothing of the page: a failure that does not close it, or what is no `Heads`. */

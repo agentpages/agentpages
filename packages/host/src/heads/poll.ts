@@ -18,9 +18,9 @@ export const startPoll = ([serving, ports]: [Serving, HostPorts], view: Followed
   const { syncIntervalMs: maxBackoffMs, maxWaitMs: waitMs } = capability.limits;
   const pace = createPace({ maxBackoffMs, random: ports.random });
   const feed = createFeed([serving, ports], view);
-  const last = { gaveHeads: false };
+  const last: { gaveHeads?: boolean } = {};
   const asked = (chain: Chain): Promise<Asked> => {
-    const after = last.gaveHeads ? feed.passed() : undefined;
+    const after = last.gaveHeads === true ? feed.passed() : undefined;
     const send = async (hasPlace: boolean): Promise<Asked> => {
       const input = { url, ...(hasPlace && after && { after, waitMs }) };
       return { answer: await link.host({ operation: "pages_heads", input, requestId: ports.id() }, chain.signal), hasPlace };
@@ -33,7 +33,7 @@ export const startPoll = ([serving, ports]: [Serving, HostPorts], view: Followed
     if (chain.stopped()) return;
     const restMs = pace(answer, ports.now() - askedAt);
     const read = readAnswer(answer, version);
-    if (read?.kind === "end") {
+    if (read !== undefined && "event" in read) {
       stop();
       on(read.event);
       return;

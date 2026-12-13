@@ -9,7 +9,7 @@ const AT = { version: 3, seq: 0, comments: 2 };
 
 /** What a host sends for the heads, the first time and then with the heads it has. */
 const FIRST = { url: LINK };
-const after = (changed: Partial<typeof AT> = {}): object => ({ url: LINK, after: { ...AT, ...changed }, waitMs: WAIT_MS });
+const after = (changed: Partial<typeof AT> & { viewerSeq?: number } = {}): object => ({ url: LINK, after: { ...AT, ...changed }, waitMs: WAIT_MS });
 
 const inputs = ({ hosts }: Subject): unknown[] => hosts.map(({ input }) => input);
 
@@ -93,6 +93,22 @@ test.each([
   await answer(heads());
   expect(asksAfter(served)).toBe(restMs);
   expect(inputs(served)).toStrictEqual([FIRST, after(), after()]);
+});
+
+test.each([{ seq: 1 }, { viewerSeq: 1 }, { comments: 3 }])("[HOST-18] a host that is told at once of %j asks again at once", async (changed) => {
+  const { served, answer } = await holding({ first: heads({ viewerSeq: 0 }) });
+  served.store.view = () => commits(1);
+  await answer(heads({ viewerSeq: 0, ...changed }));
+  expect(asksAfter(served)).toBe(0);
+  expect(inputs(served).at(-1)).toStrictEqual(after({ viewerSeq: 0, ...changed }));
+});
+
+test("[HOST-18] a host that lacks the commits of one scope alone asks without waiting", async () => {
+  const { served, answer } = await holding({ first: heads({ viewerSeq: 0 }) });
+  served.store.view = () => failed("Unavailable");
+  await answer(heads({ viewerSeq: 0, seq: 1 }));
+  expect(asksAfter(served)).toBe(1000);
+  expect(inputs(served).at(-1)).toStrictEqual(FIRST);
 });
 
 test("[HOST-18] a host that could not send every commit asks without waiting, no more than once a second, until it has", async () => {

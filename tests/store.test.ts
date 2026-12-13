@@ -243,8 +243,8 @@ const databases = sqliteFiles();
 
 afterAll(databases.remove);
 
-describe("a Store over the SQLite storage, with every feature", () => {
-  storeSuite(() => world({ ports: { renderer: rendererOf(PICTURE).renderer, storage: databases.open({ path: databases.path() }) } }).driver);
+describe("a Store over the SQLite storage, with every feature, that holds no request", () => {
+  storeSuite(() => world({ ports: { renderer: rendererOf(PICTURE).renderer, storage: databases.open({ path: databases.path() }) }, config: { holds: { perPage: 0, total: 0 } } }).driver);
 
   test("[PKG-9] the suite registered every test of such a Store", ({ task }) => {
     expect(titlesBeside(task)).toStrictEqual([...CORE, ...STATE, ...IDENTITY, ...IDENTITY_IN_STATE, ...FILES, ...RENDER]);

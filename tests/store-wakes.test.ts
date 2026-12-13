@@ -66,6 +66,18 @@ const stuck = (): never => {
   throw new RangeError("secret detail");
 };
 
+test("[HOST-17] a request that a Store has no room for is not watched", async () => {
+  const watched: string[] = [];
+  const watch = (key: string): Promise<() => void> => {
+    watched.push(key);
+    return DEAF.watch(key, () => {});
+  };
+  const { target, url } = await sharedPage({ ports: { wake: { ...DEAF, watch } } });
+  const asked = [await waiting(target, { url }), await waiting(target, { url }), await waiting(target, { url })];
+  expect(await areHeld(asked)).toStrictEqual([true, true, false]);
+  expect(watched).toHaveLength(2);
+});
+
 test("[HOST-17] a watch that cannot be ended is logged and leaves the answer as it is", async () => {
   const { target, url } = await sharedPage({ ports: { wake: { ...DEAF, watch: () => Promise.resolve(stuck) } } });
   const { before, answer } = await waiting(target, { url, waitMs: 1000 });

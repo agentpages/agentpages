@@ -1,5 +1,6 @@
 import { type Heads, HOST_OPERATION_SCHEMAS } from "@agentpages/protocol";
 import type { Driver } from "../contract.js";
+import { settled } from "../settled.js";
 import { anonymous, type Cases, DELETE, deleting, LINK_READ, page, pageId, PRIVATE, PUBLISH, SET_ACCESS, sharing, times, viewer, type Visit } from "./kit.js";
 import { COMMIT, committing, mine, type StateOp, toolsOf, viewOf } from "./surface.js";
 import { collected, hostOf, REPLY, replying, RESOLVE, resolving, saying, scene, START } from "./threads.js";
@@ -12,12 +13,14 @@ const headsFor = (driver: Driver, visit: Visit): Promise<Heads> => hostOf(driver
 /** What `waited` gives once the Store has more to say than the heads it was asked after: it may answer any request early. */
 const later = async (waited: () => Promise<Heads>, before: Heads): Promise<Heads> => {
   const heads = await waited();
+  await settled();
   return heads.version === before.version ? later(waited, before) : heads;
 };
 
 /** Asks for the heads of a page again and again until its viewer may not read them, and gives the error. */
 const refusal = async (asked: () => Promise<string>): Promise<string> => {
   const outcome = await asked();
+  await settled();
   return outcome === "done" ? refusal(asked) : outcome;
 };
 
@@ -73,21 +76,25 @@ export const WAITING_CASES: Cases = {
     const waiting = { after: before, waitMs: driver.capability.limits.maxWaitMs };
     const learned = later(() => hostOf(driver, viewer(2, url)).ok(HEADS, waiting), before);
     await alice.ok(PUBLISH, page(1, 1));
-    return { got: await learned, want: { ...before, version: 2 } };
+    return { got: await learned, want: { ...waiting.after, version: 2 } };
   },
 
   "[HOST-14] a host that says where the page is no longer, or not how long the Store may wait, is answered at once": async (driver) => {
     const { url } = await scene(driver);
     const heads = await headsFor(driver, anonymous(url));
     const asked = [{ after: heads }, { after: { ...heads, comments: 1 }, waitMs: driver.capability.limits.maxWaitMs }, { waitMs: 1 }];
-    return { got: await collected(asked, (params) => hostOf(driver, anonymous(url)).ok(HEADS, params)), want: asked.map(() => heads) };
+    const { maxWaitMs } = driver.capability.limits;
+    return {
+      got: await collected(asked, async (params) => [params, await hostOf(driver, anonymous(url)).ok(HEADS, params)]),
+      want: [[{ after: heads }, heads], [{ after: { ...heads, comments: 1 }, waitMs: maxWaitMs }, heads], [{ waitMs: 1 }, heads]],
+    };
   },
 
   "[HOST-15] a waitMs over maxWaitMs is beyond the limit, and maxWaitMs is less than requestTimeoutMs": async (driver) => {
     const { url } = await scene(driver);
     const { maxWaitMs, requestTimeoutMs } = driver.capability.limits;
     const longer = await hostOf(driver, anonymous(url)).fails(HEADS, { waitMs: maxWaitMs + 1 });
-    return { got: [longer, maxWaitMs < requestTimeoutMs], want: ["LimitExceeded", true] };
+    return { got: [longer, Math.max(maxWaitMs + 1, requestTimeoutMs)], want: ["LimitExceeded", requestTimeoutMs] };
   },
 
   "[HOST-16] a viewer who may no longer read the page gets the error while the Store waits, and no heads": async (driver) => {

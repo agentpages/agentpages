@@ -123,6 +123,21 @@ test("[REL-27] a remembered commit that the storage damaged is an Internal error
   expect(broken.logs).toStrictEqual([expect.objectContaining({ error: "Internal", cause: "CorruptRecord", pageId: PAGE, scope: "page" })]);
 });
 
+/** `storage`, whose transactions find a log whose commits do not say when they were made. */
+const timeless = (storage: Storage): Storage =>
+  transactingAs(storage, (tx) => ({
+    get: async (key) => (key.includes("/l/") ? Object.assign({}, await tx.get(key), { at: 5 }) : tx.get(key)),
+  }));
+
+test("[REL-27] a commit after one that the storage damaged is an Internal error", async () => {
+  const { target } = await sharedPage();
+  await call(target, committed(3, [put("a")]));
+  const broken = world({ ports: { storage: timeless(target.storage) } });
+
+  expect(errorOf(await call(broken, committed(4, [put("a")])))).toBe("Internal");
+  expect(broken.logs).toMatchObject([{ error: "Internal", cause: "CorruptRecord" }]);
+});
+
 /** A compiler that takes every schema until it is `broken`, and none after. */
 const fickle = (state: { broken: boolean }): Ports["compiler"] => ({
   compile: (schema) => (state.broken ? { error: "InvalidParams", message: "The compiler changed its mind." } : ajvSchemaCompiler.compile(schema)),

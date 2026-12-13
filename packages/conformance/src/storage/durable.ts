@@ -1,5 +1,6 @@
 import type { Storage } from "@agentpages/storage";
-import { changing, everyKey, type Gate, gate, key, locks, numbered, put, register, settled, type StorageCases } from "./kit.js";
+import { changing, everyKey, type Gate, gate, key, locks, numbered, put, register, type StorageCases } from "./kit.js";
+import { settled } from "../settled.js";
 
 /** A storage that outlives the process that opened it. */
 export interface Durable {

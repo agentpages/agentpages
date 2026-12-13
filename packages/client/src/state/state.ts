@@ -79,8 +79,7 @@ export const createState = ({ asking, requests, call, hearsCommits, opId }: Stat
       [...follows.keys()].forEach((one) => {
         one.stop();
       });
-      follows.forEach((to, one) => {
-        follows.delete(one);
+      follows.forEach((to) => {
         end(call, to);
       });
     },
