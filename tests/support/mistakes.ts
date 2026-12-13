@@ -49,8 +49,13 @@ const plain = ({ node, definitions, whole, path }: Place): JsonObject => {
 /** Whether a text may be empty. */
 const takesNothing = (node: JsonObject): boolean => node.minLength === undefined && (typeof node.pattern !== "string" || new RegExp(node.pattern, "u").test(""));
 
+const tooLow = (node: JsonObject): number => (typeof node.minimum === "number" ? node.minimum - 1 : -1);
+
 const ofType = (node: JsonObject): Wrong[] => {
-  if (node.type === "integer") return [{ what: "a number in quotes", value: "1", says: ['not the text "1"'] }, { what: "half a number", value: 1.5, says: ["not 1.5"] }, { what: "a number too low", value: -1, says: ["not -1"] }];
+  if (node.type === "integer") {
+    const low = tooLow(node);
+    return [{ what: "a number in quotes", value: "1", says: ['not the text "1"'] }, { what: "half a number", value: 1.5, says: ["not 1.5"] }, { what: "a number too low", value: low, says: [`not ${String(low)}`] }];
+  }
   if (node.type === "array") return [{ what: "no list", value: {}, says: ["not an empty object"] }, ...(node.minItems === 1 ? [{ what: "an empty list", value: [], says: ["not an empty list"] }] : [])];
   if (node.type === "object") return [{ what: "a list for an object", value: [], says: ["not an empty list"] }, { what: "an object as text", value: "{}", says: ["Send the JSON itself"] }];
   return node.type === "string" && !takesNothing(node) ? [{ what: "an empty text", value: "", says: ['not the text ""'] }] : [];
@@ -69,8 +74,12 @@ const wrongValues = (node: JsonObject): Wrong[] => {
   return [...always.filter(({ value }) => value !== node.const), ...ofType(node)];
 };
 
-const valueMistakes = ({ whole, path }: Place, node: JsonObject): Mistake[] =>
-  wrongValues(node).map(({ what, value, says = [] }) => ({ what, input: withChange(whole, { path, replacement: value, remove: false }), at: pathText(path), says }));
+const valueMistakes = ({ whole, path, node: raw }: Place, node: JsonObject): Mistake[] => {
+  const allowsText = listIn(raw.anyOf).some((option) => objectIn(option).type === "string");
+  return wrongValues(node)
+    .filter(({ value }) => !(allowsText && typeof value === "string"))
+    .map(({ what, value, says = [] }) => ({ what, input: withChange(whole, { path, replacement: value, remove: false }), at: pathText(path), says }));
+};
 
 const fieldMistakes = ({ whole, path }: Place, node: JsonObject): Mistake[] => {
   const value = objectIn(valueAt(whole, path));
@@ -84,7 +93,7 @@ const fieldMistakes = ({ whole, path }: Place, node: JsonObject): Mistake[] => {
 const partsOf = (place: Place, node: JsonObject): Place[] => {
   const value = valueAt(place.whole, place.path);
   const under = (key: string | number, part: unknown): Place => ({ ...place, path: [...place.path, key], node: objectIn(part) });
-  if (Array.isArray(value)) return value.map((_, at) => under(at, node.items));
+  if (Array.isArray(value)) return value.map((_, at) => under(at, Array.isArray(node.prefixItems) ? node.prefixItems[at] : node.items));
   return Object.entries(objectIn(node.properties)).flatMap(([name, part]) => (Object.hasOwn(objectIn(value), name) ? [under(name, part)] : []));
 };
 

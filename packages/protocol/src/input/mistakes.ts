@@ -98,7 +98,8 @@ const inVariant = (given: Given & { schema: VariantLike; input: JsonObject }): I
 };
 
 /** How many fields of an object are, or are like, those of a schema. */
-const likeness = ({ entries }: ObjectLike, input: JsonObject): number => Object.keys(input).filter((name) => alike(Object.keys(entries), name).length > 0).length;
+const likeness = ({ entries }: ObjectLike, input: JsonObject): number =>
+  Object.keys(input).reduce((score, name) => score + (Object.hasOwn(entries, name) ? 2 : alike(Object.keys(entries), name).length > 0 ? 1 : 0), 0);
 
 const inUnion = (given: Given & { input: JsonObject }, options: readonly ObjectLike[]): Issue[] => {
   const shared = options.map((schema) => likeness(schema, given.input));
@@ -115,18 +116,25 @@ const inMap = (given: Given & { input: JsonObject }, { key, value }: MapRules<un
   return [...wrong, ...names.flatMap((name) => mistakesIn({ schema: value, input: given.input[name], path: under(given, name) }))];
 };
 
+const isTupleLike = (schema: Any): schema is Any & { items: readonly Any[] } => schema.type === "strict_tuple";
+
 const inList = (given: Given, items: readonly unknown[]): Issue[] => {
-  const lists = (isUnionLike(given.schema) ? given.schema.options : [given.schema]).filter(isArrayLike);
-  return lists.flatMap(({ item }) => items.flatMap((input, at) => mistakesIn({ schema: item, input, path: under(given, at) })));
+  const options = isUnionLike(given.schema) ? given.schema.options : [given.schema];
+  const tuples = options.filter(isTupleLike).flatMap((tuple) => tuple.items.flatMap((schema, at) => (at < items.length ? mistakesIn({ schema, input: items[at], path: under(given, at) }) : [])));
+  const lists = options.filter(isArrayLike).flatMap(({ item }) => items.flatMap((input, at) => mistakesIn({ schema: item, input, path: under(given, at) })));
+  return [...tuples, ...lists];
 };
 
+const isLazy = (schema: Any): schema is Any & { getter: (input: unknown) => Any } => schema.type === "lazy";
+
 const inParts = (given: Given): Issue[] => {
-  const { schema, input } = given;
-  if (Array.isArray(input)) return inList(given, input);
+  const schema = isLazy(given.schema) ? given.schema.getter(given.input) : given.schema;
+  const { input } = given;
+  if (Array.isArray(input)) return inList({ ...given, schema }, input);
   if (!isJsonObject(input)) return [];
-  if (isMapLike(schema)) return inMap({ ...given, input }, schema.map);
+  if (isMapLike(schema)) return inMap({ ...given, schema, input }, schema.map);
   if (isVariantLike(schema)) return inVariant({ ...given, schema, input });
-  if (isUnionLike(schema)) return inUnion({ ...given, input }, schema.options.filter(isObjectLike));
+  if (isUnionLike(schema)) return inUnion({ ...given, schema, input }, schema.options.filter(isObjectLike));
   return isObjectLike(schema) ? inObject({ ...given, schema, input }) : [];
 };
 

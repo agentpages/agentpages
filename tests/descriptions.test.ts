@@ -21,7 +21,7 @@ test.each(TOOL_NAMES)("[STORE-1] the description of %s says what the tool does, 
 });
 
 test("[STORE-1] what a tool says of a field is in sentences", () => {
-  const said = TOOL_NAMES.flatMap((tool) => [...JSON.stringify(toolInputSchema(tool)).matchAll(/"description":"([^"]*)"/gu)].map(([, words]) => words));
+  const said = TOOL_NAMES.flatMap((tool) => [...JSON.stringify(toolInputSchema(tool)).matchAll(/"description":"((?:[^"\\]|\\.)*)"/gu)].map(([, words]) => words));
 
   expect(said.length).toBeGreaterThan(10);
   expect(said.filter((words) => !/^[A-Z].+\.$/u.test(String(words)))).toStrictEqual([]);
@@ -29,7 +29,7 @@ test("[STORE-1] what a tool says of a field is in sentences", () => {
 
 test("[STORE-5] [STORE-8] no tool says of its opId or its cursor what holds for every tool", () => {
   expect(TOOL_NAMES.filter((tool) => /opId|[cC]ursor|retryable|UUID/u.test(TOOL_DESCRIPTIONS[tool]))).toStrictEqual([]);
-  expect(CHANGING).toHaveLength(10);
+  expect(CHANGING).toHaveLength(11);
 });
 
 test("[TOOLS-2] the description of every state tool tells the agent to use the page scope", () => {

@@ -38,7 +38,7 @@ Because the Store is the single owner of data, a write through a view is visible
 - Timestamps are real UTC dates and times, written as `YYYY-MM-DDTHH:mm:ss.sssZ`. `[COMMON-3]`
 - Every `limit` is 1 to 100 and defaults to 100. A method that takes `cursor?` returns `nextCursor` exactly when more items exist. A `cursor` is opaque: the caller sends back a `nextCursor` unchanged, with the same other parameters. A cursor is printable ASCII. `[COMMON-4]`
 - A request is checked in this order, and the first check that fails decides the error: it is well formed (`InvalidParams`); the page or type it names exists, unless the request creates it (`NotFound`); the caller has access (`Forbidden`); the viewer is signed in where that is required (`Unauthenticated`); it is within the limits (`LimitExceeded`). An `InvalidParams` that depends on what the Store holds is decided after the limits and before `Conflict`. A limit that depends on what the Store holds is decided after that `InvalidParams` and before `Conflict`. `[COMMON-5]`
-- Every number in a request, a result or an advertised capability is an integer from 0 to 2^53 − 1. `[COMMON-6]`
+- Every number in a request, a result or an advertised capability is an integer from 0 to 2^53 − 1, but for a coordinate of a board, which may be below 0 (BOARD-10). `[COMMON-6]`
 - `title`, `name` and `mimeType` are 1 to 255 characters. `description` and `quote` are at most 1024. `body` and a text of `guides` are at most 65536. A character is a Unicode code point. `[COMMON-7]`
 - Base64 uses the standard alphabet with padding (RFC 4648, section 4), in canonical form: unused bits are zero. `[COMMON-8]`
 - A value that breaks a rule of this section returns `InvalidParams`. `[COMMON-9]` So does every request of a viewer whose `name`, as they signed in, breaks COMMON-7. The `message` says so, and no other viewer is affected.
@@ -202,7 +202,7 @@ A type can declare a collection live, under a model (section 6). The rules below
 - A `merge` whose `update` the model cannot read, or that builds on an update the document does not hold, returns `InvalidParams`. `[LIVE-5]`
 - A `merge` that brings nothing new, or a `restore` of what the document already holds, changes nothing and produces no `Change`. `[LIVE-6]`
 - The `Change` of a `merge`, a `restore`, or a `delete` of a live document carries an `update`, and no other does. Whoever holds the document as the revision before left it merges `update` to hold it as this one leaves it. `[LIVE-7]`
-- A model may repair what a change would leave, in the same commit. The `update` then includes the repair, and `notices` says in words what was repaired. Without a repair there are no `notices`. `[LIVE-8]`
+- A model may repair what a change would leave, in the same commit. The `update` then includes the repair, and `notices` says in words what was repaired. A model may also say there what of an update has no effect. Without either there are no `notices`. `[LIVE-8]`
 - A `restore` makes the document what `revision` left it, as a new revision. It brings a deleted document back. A delete and a restore are edits of the one state. What neither had seen stays. `[LIVE-9]`
 - Every revision is kept for as long as the page: after its commit is no longer kept, and after its document is deleted. `history` returns them newest first. `deleted` says that the revision deleted the document. `[LIVE-10]`
 - `get` with a `revision` returns the document as that revision left it. A `revision` that is not in the history, or that deleted the document, returns `NotFound` from `get` and from `restore`, which decides it where it decides an `InvalidParams` of section 2.1 that depends on what the Store holds. A document that is not live has no history. `[LIVE-11]`
@@ -680,6 +680,117 @@ With the feature `presence`, the same requests carry who is here:
 - A host whose viewer cannot see the page asks for no heads (HOST-19), and keeps its view present by sending the newest `data` again every 2 seconds, for 4 minutes, also while the Store does not answer. A browser slows the timers of a page that is hidden for longer, so after that the host sends nothing and the view is gone. When the viewer can see the page again, the host sends the newest `data` at once. `[HOST-25]`
 - After an answer that is new for `others` alone, a host asks again once `nextMs` has passed since it last asked. `[HOST-26]`
 
+### 5.8 Boards
+
+A board is a page of a type whose collection `board` is live under the model `board` (section 6.3). What is on it is the document `main` of that collection. An agent puts elements on a board and changes them by op.
+
+```ts
+type BoardKind = "sticky" | "text" | "shape" | "line" | "pen" | "picture" | "group";
+type BoardColor = "black" | "gray" | "red" | "orange" | "yellow" | "green" | "teal" | "blue" | "purple" | "pink";
+type BoardFill = BoardColor | "none";
+type BoardPoint = { x: number; y: number };
+type BoardBox = { x: number; y: number; w: number; h: number };
+
+interface BoardProperties {
+  size?: [number, number];
+  shape?: "rect" | "ellipse" | "diamond";
+  fill?: BoardFill;
+  color?: BoardColor;
+  "stroke-width"?: "thin" | "medium" | "thick";
+  "stroke-style"?: "solid" | "dashed" | "dotted";
+  text?: string;
+  "text-size"?: "s" | "m" | "l" | "xl";
+  "text-align"?: "left" | "center" | "right";
+  from?: string | BoardPoint;
+  to?: string | BoardPoint;
+  head?: "none" | "end" | "both";
+  points?: string;
+  file?: string;
+  alt?: string;
+}
+
+type NewBoardElement = { id?: string; kind: BoardKind; at?: [number, number]; holds?: NewBoardElement[] } & BoardProperties;
+
+type BoardTarget =
+  | { element: string }
+  | { elements: string[] }
+  | { where: { kind?: BoardKind; fill?: BoardFill; in?: string; text?: string } };
+
+type BoardSpot =
+  | { x: number; y: number }
+  | { beside: string; side: "right" | "left" | "below" | "above"; gap?: number }
+  | { free: true };
+
+type BoardArrange =
+  | { as: "row" | "column"; gap?: number }
+  | { as: "grid"; columns?: number; gap?: number }
+  | { as: "flow"; direction?: "right" | "down"; gap?: number }
+  | { as: "tidy" };
+
+type BoardOp =
+  | { op: "insert"; elements: NewBoardElement[]; at?: BoardSpot; arrange?: BoardArrange; in?: string }
+  | { op: "set"; target: BoardTarget; set: BoardProperties }
+  | { op: "place"; target: BoardTarget; at: BoardSpot; arrange?: BoardArrange }
+  | { op: "move"; target: BoardTarget; to: { element: string } | { board: true }; side: "before" | "after" | "start" | "end" }
+  | { op: "copy"; target: BoardTarget; at?: BoardSpot }
+  | { op: "delete"; target: BoardTarget; ifHash?: string | string[]; force?: boolean };
+
+type BoardView =
+  | { kind: "board" }
+  | { kind: "element"; id: string }
+  | { kind: "region"; box: BoardBox }
+  | { kind: "search"; text: string }
+  | { kind: "since"; seq: number };
+
+type BoardFinding =
+  | { finding: "overlap"; elements: [string, string]; boxes: [BoardBox, BoardBox] }
+  | { finding: "text_overflow"; element: string; size: [number, number] }
+  | { finding: "line_crosses"; line: string; element: string }
+  | { finding: "far"; element: string };
+
+interface BoardFindings {
+  shown: BoardFinding[];
+  more: number;
+}
+```
+
+| Id | Tool | Input | Output |
+|---|---|---|---|
+| `[BOARD-27]` | `board_edit` | `{ opId, pageId, ops: BoardOp[] }` | `{ seq: number, text: string, notices: string[], findings: BoardFindings }` |
+| `[BOARD-28]` | `board_read` | `{ pageId, view: BoardView }` | `{ seq: number, text: string }` |
+
+The properties are those of section 6.3, but `from` and `to` name an element by its id alone. A `gap` is 0 to 20,000 and `columns` 1 to 20,000. A side of the box of a `region` is 1 to 2,000,000, and a box in a finding may be of any whole numbers. `move` changes what is painted over what, and which group holds it. A revision is restored with `state_commit`.
+
+- A Store lists both tools exactly when `state.models` has `board`. `[BOARD-1]`
+- An edit has 1 to 100 ops, and more return `InvalidParams`. It is one commit of all its ops or none. Each op finds the board as the ops before it left it. An op with a `where` that nothing matches does nothing, and a notice says so. An edit that changes nothing makes no commit, and returns the `seq` of the last one. `[BOARD-2]`
+- On a page that is no board they return `InvalidParams`, which says what to call instead. `[BOARD-29]`
+- `since` beyond the log returns `ResyncRequired`, as `state/commits` does. `[BOARD-30]`
+- Elements that are inserted without a place stand in rows in their order, on one screen of 1920 × 1080 when they fit and else in about the shape of one. All that goes where there is room goes to the right of what is there, or to another side of it, and overlaps nothing. The lines of what is placed follow it, so they are not in its way. An empty board has room for 5,000 elements of any size. What has no room is refused with its size. The answer names the id and the box of every element the edit made or placed. `[BOARD-3]`
+- An `arrange` leaves no two of the elements it arranges overlapping. A group is arranged as one, with its elements as they stand in it. An `insert` arranges the elements of each new group in the same way first. Nothing but where elements stand is written. `[BOARD-4]`
+- What is placed takes along each end at a point of the lines that are placed with it. In an `arrange` such a line is not arranged, and goes as far as the corner of all that is. A `place` of a line whose ends are both at elements that stay returns `end_unfit`, for the line goes where they go. `[BOARD-33]`
+- A `flow` puts each element after those that a line leads from to it, whatever the head of the line, but for a line that closes a cycle. A `gap` is the least room between two layers, between neighbors of a `row`, a `column` or a `grid`, and between what is put `beside` an element and that element. Where a line there has words, the room is at least theirs and 30 units of the line on both sides. `[BOARD-31]`
+- A `delete` takes the hash of each element as `ifHash`, or `force: true`. Every other op merges with what others do. `[BOARD-5]`
+- In `ops` and in `view`, a field or a value that is not of these types returns `InvalidParams` that names it and what may stand there. VER-1 is of every other field. `[BOARD-25]`
+- An op that cannot be made is refused with one of these as its `code`. The message names the op, the field, what was received and what is allowed. `[BOARD-6]`
+
+| Code | Error | Meaning |
+|---|---|---|
+| `target_none` | `Conflict` | No element has the id. The message names some that do. |
+| `id_taken` | `InvalidParams` | An element has or had the id. |
+| `attribute_unknown` | `InvalidParams` | An element of the kind has no such property. |
+| `attribute_missing` | `InvalidParams` | A `line` without `from` or `to`, a `pen` without `points`, or a `picture` without `file`. |
+| `end_unfit` | `InvalidParams` | A line cannot be bound to that element, both its ends would be at one, or it is to be placed and follows what it is bound to. |
+| `file_none` | `Conflict` | The page has no file with the id. |
+| `parent_unfit` | `InvalidParams` | What is not a group holds nothing. |
+| `parent_cycle` | `InvalidParams` | An element would be in itself. |
+| `at_twice` | `InvalidParams` | Both the op and one of its elements say where the element goes. |
+| `guard_missing` | `InvalidParams` | The op needs an `ifHash`. |
+| `guard_mismatch` | `Conflict` | A hash does not match the element as it is now. |
+| `limit` | `LimitExceeded` | The board would hold too many elements, or one too deep in others. |
+
+- `findings` lists what the agent may want to mend among what the edit touched: two elements that overlap, words that do not fit, with the size that would hold them, a line that crosses an element it is not bound to, and an element far from all others. `shown` is the first 20 and `more` counts the rest. A finding never refuses an edit. `[BOARD-7]`
+- A read of the board has one line for each element that is there, in the order they are painted, with its id, hash, kind and box. `[BOARD-8]`
+
 ## 6. Types
 
 A type is an editor that many pages share. Its page is ordinary HTML that reads and writes state through section 4. Its schemas say what that state may contain, so a person using the editor and an agent using Store tools work on the same validated data.
@@ -747,6 +858,56 @@ interface TypeContent {
 | `textblock` | `kind` (`paragraph`, `heading`, `bullet`, `ordered`, `check`, `quote` or `code`), `level`, `checked`, `start`, `language` |
 | `divider` | none |
 | `pending` | `intent`, what is to be written there |
+
+### 6.2 Things
+
+A live document can hold things: what has an id, a kind and a place, such as the elements of a board. A state and an update are those of Yjs 13, as in section 6.1, and every root is a `Map` whose entries hold one JSON value each. Those of a thing have the keys `id/property`.
+
+- A thing is there when it has a `kind` and a `place`, and is not `gone`. Other entries of one that is not there are kept and have no effect. `[THING-1]`
+- A `place` is `{ parent?, order }`. Things with one `parent`, and those with none, stand in the order of their `order`, compared by code unit, and then of their id. An `order` is 1 to 1,024 letters and digits and does not end in `0`. An edit that finds no order between two things is refused with the `code` `limit`, and says which of them to move first. `[THING-2]`
+- A move writes a `place` and nothing else, so whatever else is written to the thing at the same time stays. Of two moves of one thing one stands, whole. `[THING-3]`
+- A delete sets `gone` on the thing and on all that is in it. An undo of it takes `gone` away again. `[THING-4]`
+- A `merge` that changes a thing which was `gone` before it, and leaves it `gone`, is kept, and a notice names the thing. `[THING-5]`
+- A model says which kinds of things hold others. A thing whose parent is gone, is not there or holds nothing reads as if it stood right after that parent, or where its own `order` puts it when that parent has no place. Nothing is written, so it is back in its parent when the parent is back. The way up passes at most 64 such parents: what has more above it, or comes back to itself, stands where its own `order` puts it, in nothing. `[THING-6]`
+- A `merge` that would leave things in each other puts each of them that it moved back where it was, with a notice. When that leaves others in each other, everything that it moved goes back. `[THING-7]`
+- The `kind` of a thing does not change. A `merge` that gives a thing that is there another one returns `InvalidParams` with the `code` `id_taken`. `[THING-8]`
+- A `restore` leaves every entry as the revision has it. What others write meanwhile merges with that. `[THING-9]`
+
+**Checks.**
+
+- A `merge` that brings a root, a key or a value that is not of the model returns `InvalidParams`. Its message names the entry, what it holds and what it may hold. `[THING-10]`
+- PROSE-20 holds for these models too, and so does its `writer_taken` for a value in place of a letter. `[THING-11]`
+- A Store may limit how many things a document holds. A `merge` that leaves more than it found and more than that returns `LimitExceeded`, and so does one that leaves a thing more than 64 deep in others. `[THING-12]`
+- The hash of a thing is eight digits of its properties and of what it holds, in order. Its id and its place are no part of it. `[THING-13]`
+
+### 6.3 The board model
+
+`board` is the model of a whiteboard. The collection `board` holds one document, `main`. A state and an update are those of Yjs 13, as in section 6.1. The one root, `elements`, holds things (section 6.2).
+
+- The elements are things. Only a `group` holds elements, and it may hold any. `[BOARD-9]`
+- `at` is `[x, y]`, the top left corner, and `size` is `[w, h]`. Each is one entry, so of two writes one stands whole. They are whole numbers of board units, of which one is a CSS px at 100%: a coordinate is from −1,000,000 to 1,000,000, and grows to the right and downwards, and a side from 1 to 20,000. Coordinates are of the board, whatever group holds the element. `[BOARD-10]`
+- The kinds and their properties are those of the table. A `merge` that brings another returns `InvalidParams`, naming the entry and what it may hold. `[BOARD-11]`
+- `from` and `to`, the ends of a line, are each `{ element }` or `{ x, y }`. A line is there only while each element it names is there and is a `sticky`, `text`, `shape` or `picture`, and while its ends are not at one element. `[BOARD-12]`
+- `points` is 1 to 2,000 steps `dx,dy` of whole numbers with a space between, the first from `at`. `[BOARD-13]`
+- `text` is at most 4,000 characters. Two writes of it do not merge: one stands. `[BOARD-14]`
+- A Store may limit the elements of a board, as THING-12 says. `[BOARD-15]`
+- A colour is a name of the palette. The view says what each looks like. `[BOARD-16]`
+
+| Kind | Properties, each with what it is when it is not written |
+|---|---|
+| `sticky` | `at` `[0, 0]`, `size` `[200, 200]`, `fill` `yellow`, `text` empty, `text-size` `m`, `text-align` `center` |
+| `text` | `at` `[0, 0]`, `size` `[240, 50]`, `color` `black`, `text` empty, `text-size` `m`, `text-align` `left` |
+| `shape` | `shape` `rect`, `at` `[0, 0]`, `size` `[160, 80]`, `fill` `none`, `color` `black`, `stroke-width` `medium`, `stroke-style` `solid`, `text` empty, `text-size` `m`, `text-align` `center` |
+| `line` | `from`, `to`, `head` `end`, `color` `black`, `stroke-width` `medium`, `stroke-style` `solid`, `text` empty |
+| `pen` | `at` `[0, 0]`, `points`, `color` `black`, `stroke-width` `medium` |
+| `picture` | `at` `[0, 0]`, `size` `[320, 240]`, `file`, `alt` empty |
+| `group` | none |
+
+The values of each are those of `BoardProperties` in section 5.8. `thin`, `medium` and `thick` are 1, 2 and 4 units, and `s`, `m`, `l` and `xl` are 14, 20, 28 and 40. An element without its `from`, `to`, `points` or `file` is not shown and is in no read. `[BOARD-26]`
+
+- A line ends 4 units before the outline of each element it is bound to, on the way between their centres. Where there is no room for it, it has no length. It follows them with no write. Lines between the same two elements, either way, lie beside each other in the order of their ids, as far apart as their words need and the elements have room for. `[BOARD-19]`
+- Words have the box of a `text`, that of a `sticky` or a `rect` less 12 at each side, 76% of the width and 64% of the height of an `ellipse`, and 60% and 40% of a `diamond`. An agent is told of words that do not fit there. A `text` or a `shape` that an agent makes without a `size` is as large as its words need: at most 400 wide, unless lines of that width would make it higher than a side may be. `[BOARD-32]`
+- An undo takes back only what its viewer wrote, and leaves what another wrote to the same property since. `[BOARD-21]`
 
 ## 7. Reliability
 

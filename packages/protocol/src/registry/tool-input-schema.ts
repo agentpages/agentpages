@@ -26,7 +26,12 @@ export const toolInputSchema = (tool: ToolName): ToolInputSchema => {
   const { $schema: _dialect, ...schema } = toJsonSchema(TOOL_PARAMS[tool], {
     errorMode: "ignore",
     definitions: PARTS[tool] ?? {},
-    overrideSchema: ({ valibotSchema, jsonSchema }) => (valibotSchema.type === "object" ? { ...jsonSchema, additionalProperties: false } : undefined),
+    overrideSchema: ({ valibotSchema, jsonSchema }) =>
+      valibotSchema.type === "object"
+        ? { ...jsonSchema, additionalProperties: false }
+        : Array.isArray(jsonSchema.items)
+          ? { type: "array", prefixItems: jsonSchema.items, minItems: jsonSchema.items.length, maxItems: jsonSchema.items.length, items: false }
+          : undefined,
     overrideAction: ({ valibotAction }) => STANDS_FOR[valibotAction.type],
   });
   return { ...schema, type: "object" };

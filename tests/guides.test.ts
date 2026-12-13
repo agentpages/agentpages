@@ -34,7 +34,8 @@ test("[TYPES-16] the instructions offer the topics of documents, each with what 
 });
 
 /** Section 5.7 of the spec: the codes of its table. */
-const codes = [...spec.matchAll(/^\| `(\w+)` \| `(?:Conflict|InvalidParams)` \|/gmu)].map(([, code = ""]) => code);
+const docSection = spec.split("### 5.7 Documents")[1]?.split("### 5.8 Boards")[0] ?? "";
+const codes = [...docSection.matchAll(/^\| `(\w+)` \| `(?:Conflict|InvalidParams)` \|/gmu)].map(([, code = ""]) => code);
 
 test.each(codes)("[TYPES-19] one guide teaches what to do about %s", (code) => {
   expect(Object.values(DOC.guides).filter((text) => text.includes(`\`${code}\``))).toHaveLength(1);

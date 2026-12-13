@@ -1,5 +1,6 @@
+import { createBoardDocument } from "@agentpages/board";
 import { proseModel } from "@agentpages/prose";
-import { browserTimers, PROSE } from "@agentpages/protocol";
+import { BOARD, browserTimers, PROSE } from "@agentpages/protocol";
 import { ajvSchemaCompiler, type Ports } from "@agentpages/server";
 import { IDS } from "./ids.js";
 
@@ -7,6 +8,9 @@ import { IDS } from "./ids.js";
 export const ADAPTERS: Pick<Ports, "compiler" | "ids" | "models" | "timers"> = {
   compiler: ajvSchemaCompiler,
   ids: IDS,
-  models: new Map([[PROSE, proseModel]]),
+  models: new Map([
+    [PROSE, proseModel],
+    [BOARD, createBoardDocument({ maxElements: 5000 }).model],
+  ]),
   timers: browserTimers,
 };

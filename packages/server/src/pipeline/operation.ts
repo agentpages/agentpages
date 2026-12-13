@@ -77,7 +77,7 @@ export interface Spec<P, T, R, Who extends Principal> {
   limits?: (params: P, capability: Capability) => Problem | undefined;
   run: (context: Context<P, T, Who>, tx: Tx) => Promise<Outcome<R>>;
   /** What the log record says the request created. */
-  created?: (result: R) => { seq: number };
+  created?: (result: R) => { seq?: number };
 }
 
 export interface Schemas<P, R> {

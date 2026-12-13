@@ -42,9 +42,11 @@ It prints two lines to use once each: a `claude mcp add …` command that connec
 | `@agentpages/mcp` | MCP server of a Store, for agents | protocol, server |
 | `@agentpages/shell` | The browser shell around a view. Private: it ships inside `agentpages` | protocol, host |
 | `@agentpages/prose` | The document model: its schema, Markdown, and how an agent reads and edits it | protocol |
+| `@agentpages/things` | What live documents of things share: ids, kinds, places and properties, and how edits merge | protocol |
+| `@agentpages/board` | The model of whiteboards: their elements and where they are, and how an agent edits and reads them | protocol, things |
 | `@agentpages/doc` | The document type and its editor | protocol, client, prose |
 | `@agentpages/renderer` | The renderer of a Store: pictures of pages, taken in Chromium | protocol, server |
-| `agentpages` | A Store, its host and the document editor as one local server | protocol, storage, server, sqlite, mcp, prose, doc, shell, renderer |
+| `agentpages` | A Store, its host and the document editor as one local server | protocol, storage, server, sqlite, mcp, prose, doc, board, shell, renderer |
 
 ## License
 

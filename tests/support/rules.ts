@@ -1,4 +1,5 @@
 import * as fc from "fast-check";
+import { BOARD_STATED, isStroke, strokeOf, strokes } from "./board-rules.ts";
 import { numberIn, textIn } from "./spec.ts";
 
 export interface Rule {
@@ -218,6 +219,8 @@ const integerRule = (min: number, max: number): Rule => ({
   near: numbers,
 });
 
+const whole: Rule = { base: "number", accepts: Number.isInteger, valid: fc.integer(), near: numbers };
+
 const isVersion = (text: string): boolean => {
   const parts = text.split(".");
   return parts.length === 2 && parts.every((part) => part.length > 0 && madeOf(DIGITS)(part));
@@ -280,6 +283,14 @@ export const RULES = {
   quote: stringRule({ accepts: (text) => /\S/u.test(text), valid: fc.string().map((text) => `${text}a`), extremes: [" ", "\n\t", " a "] }),
   count: integerRule(0, MAX_COUNT),
   side: integerRule(1, MAX_COUNT),
+  coordinate: integerRule(-BOARD_STATED.coordinate, BOARD_STATED.coordinate),
+  boardSide: integerRule(1, BOARD_STATED.boardSide),
+  columns: integerRule(1, BOARD_STATED.columns),
+  gap: integerRule(0, BOARD_STATED.gap),
+  span: integerRule(1, BOARD_STATED.span),
+  whole,
+  boardText: sized(0, BOARD_STATED.boardText),
+  points: stringRule({ accepts: isStroke, valid: strokes, extremes: [strokeOf(BOARD_STATED.steps), strokeOf(BOARD_STATED.steps + 1), "-0,1", "01,1", "1,1 "] }),
   limit: integerRule(STATED.limitFrom, STATED.limitTo),
 } satisfies Record<string, Rule>;
 
