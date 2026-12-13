@@ -16,7 +16,7 @@ export const stateHistory = <P extends StateHistoryParams>(arrival: Arrival<P, S
       const listed = await list({ tx, prefix: editionsPrefix(scope, params), paging: params, reverse: true });
       if (!listed.ok) return listed;
       const { rows, next } = listed.value;
-      if (rows.length === 0 && params.cursor === undefined && principal.kind === "agent") return refuse(neverWritten(params));
+      if (rows.length === 0 && principal.kind === "agent") return refuse(neverWritten(params));
       return ok(parsed(arrival.schemas.result, { revisions: rows.map(([, stored]) => stored), ...next }));
     },
   });

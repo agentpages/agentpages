@@ -244,9 +244,10 @@ export const FILES_CASES: Cases = {
   "[FILES-9] a delete of a missing file succeeds for a view, and is not found for an agent": async (driver) => {
     const [tools, view] = await sides(driver);
     await Promise.all([tools.ok(PUT, putting("a")), view.ok(PUT, putting("a"))]);
+    const held = [await idsOf(tools), await idsOf(view)];
     const deleted = [await tools.ok(FILE_DELETE, removing("a")), await view.ok(FILE_DELETE, removing("a"))];
     const again = [await tools.fails(FILE_DELETE, removing("a")), await view.ok(FILE_DELETE, removing("a"))];
-    return { got: [deleted, again, await tools.fails(FILE_DELETE, removing("never"))], want: [[{}, {}], ["NotFound", {}], "NotFound"] };
+    return { got: [held, deleted, again, await tools.fails(FILE_DELETE, removing("never"))], want: [[["a"], ["a"]], [{}, {}], ["NotFound", {}], "NotFound"] };
   },
 
   "[PAGES-14] a deleted page's files are gone": async (driver) => {

@@ -1,7 +1,7 @@
 import type { Issue, Issues, JsonSchema } from "@agentpages/protocol";
 import { Ajv2020 } from "ajv/dist/2020.js";
 import type { CompiledSchema, SchemaCompiler } from "../ports/compiler.js";
-import { issueOf } from "./words.js";
+import { type Finding, issueOf } from "./words.js";
 
 /**
  * Ajv is strict by default: it rejects what JSON Schema 2020-12 does not define. Its opinions about schemas that are
@@ -9,24 +9,24 @@ import { issueOf } from "./words.js";
  */
 const OPTIONS = { strictTypes: false, strictTuples: false, validateFormats: false, allErrors: true, verbose: true } as const;
 
-const UNKNOWN_KEYWORD = /unknown keyword: "(?<name>[^"]*)"/u;
-const LOST_REFERENCE = /can't resolve reference (?<name>\S+)/u;
+const UNKNOWN_KEYWORD = /unknown keyword: "([^"]*)"/u;
+const LOST_REFERENCE = /can't resolve reference (\S+)/u;
 
 /** What Ajv throws at a schema that is of the right form and still has no meaning. */
 const thrown = (error: unknown): Issue => {
   const text = String(error);
-  const keyword = UNKNOWN_KEYWORD.exec(text)?.groups?.name;
+  const keyword = UNKNOWN_KEYWORD.exec(text)?.at(1);
   if (keyword !== undefined) return { message: `"${keyword}" is no keyword of JSON Schema 2020-12. Leave it out, or say it in a description.` };
-  const reference = LOST_REFERENCE.exec(text)?.groups?.name;
+  const reference = LOST_REFERENCE.exec(text)?.at(1);
   if (reference !== undefined) return { message: `$ref names ${reference}, which is not in this schema. Put it under $defs, and name it as #/$defs/<name>.` };
   return { message: `this is no JSON Schema 2020-12 that stands alone: ${text.replace(/^Error: /u, "").replace("strict mode: ", "")}.` };
 };
 
 /** Each place in a schema that its dialect does not allow, once: the first finding there says what is wrong. */
-const malformed = (ajv: Ajv2020, schema: JsonSchema): Issue[] => {
+const malformed = (ajv: Ajv2020, schema: JsonSchema): Finding[] => {
   void ajv.validateSchema(schema);
   const found = (ajv.errors ?? []).map(issueOf);
-  return found.filter(({ path = [] }, at) => found.findIndex((other) => String(other.path) === String(path)) === at);
+  return found.filter(({ path }, at) => found.findIndex((other) => String(other.path) === String(path)) === at);
 };
 
 /** A fresh Ajv for every schema, so that no schema can refer to another one. Nothing is ever loaded from a `$ref`. */

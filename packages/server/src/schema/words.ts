@@ -1,7 +1,13 @@
-import { insteadOf, type Issue, received } from "@agentpages/protocol";
+import { insteadOf, received } from "@agentpages/protocol";
 import type { ErrorObject } from "ajv/dist/2020.js";
 
 type Params = Record<string, unknown>;
+
+/** What is wrong at one place of a value. */
+export interface Finding {
+  path: PropertyKey[];
+  message: string;
+}
 
 const KINDS: Record<string, string> = { object: "an object", array: "a list", string: "text", number: "a number", integer: "a whole number", boolean: "true or false", null: "nothing (null)" };
 
@@ -42,7 +48,7 @@ const ASKED: Record<string, (params: Params) => string> = {
   uniqueItems: ({ i, j }) => `must not have the same item twice, as at ${String(j)} and ${String(i)}`,
 };
 
-const MORE: Record<string, (error: ErrorObject) => Issue> = {
+const MORE: Record<string, (error: ErrorObject) => Finding> = {
   required: ({ params }) => ({ path: [String(params.missingProperty)], message: "missing. The schema of the collection asks for it." }),
   additionalProperties: (error) => {
     const name = String(error.params.additionalProperty);
@@ -59,10 +65,10 @@ const MOST_SHOWN = 300;
 const otherwise = ({ keyword, schema }: ErrorObject): string => `does not fit what the schema of the collection says with ${keyword}: ${JSON.stringify(schema).slice(0, MOST_SHOWN)}`;
 
 /** A finding of Ajv in plain words, at the place it is about. */
-export const issueOf = (error: ErrorObject): Issue => {
+export const issueOf = (error: ErrorObject): Finding => {
   const at = pathOf(error);
   const more = MORE[error.keyword]?.(error);
-  if (more !== undefined) return { path: [...at, ...(more.path ?? [])], message: more.message };
+  if (more !== undefined) return { path: [...at, ...more.path], message: more.message };
   const ask = ASKED[error.keyword]?.(error.params) ?? otherwise(error);
   return { path: at, message: `${ask}, not ${received(error.data)}.` };
 };
