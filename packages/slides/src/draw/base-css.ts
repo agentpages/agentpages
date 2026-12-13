@@ -12,6 +12,7 @@ svg { overflow: visible; }
 a { color: inherit; text-decoration: none; cursor: pointer; }
 table { border-collapse: collapse; }
 pre { font-family: monospace; }
+ul, ol { display: flex; flex-direction: column; }
 li > :is(ul, ol) { padding-left: 1.4em; }
 shape { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
 line { position: absolute; inset: 0; display: block; border: none !important; pointer-events: none; }

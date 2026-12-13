@@ -77,6 +77,14 @@ test("[DECK-25] [DECK-61] an agent gets the picture of a deck that a person who 
   await expectSame(page, { originals: [seen], others: [rendered] });
 });
 
+test("[DECK-25] the items of a list have the space between them that the list says", async ({ page, command }) => {
+  const deck = await publishDeck(command, { html: `<section><ul style="row-gap: 24px; font-size: 20px; line-height: 1.5"><li>One</li><li>Two</li><li>Three</li></ul></section>` });
+  const items = (await openDeck(page, deck)).locator(".box li");
+  const tops = await items.evaluateAll((all: HTMLElement[]) => all.map(({ offsetTop }) => offsetTop));
+
+  expect(tops).toEqual([0, 54, 108]);
+});
+
 test("[DECK-26] nothing of a slide asks another address for anything", async ({ page, command }) => {
   const asked: string[] = [];
   page.on("request", (request) => { asked.push(new URL(request.url()).origin); });
