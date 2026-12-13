@@ -24,20 +24,19 @@ interface Editing extends Edit {
  * An agent's edit of a live document, in the transaction of its request: the model makes it of the document as it is,
  * and what that changes is a commit like that of a `merge`.
  */
-export const edited = async (tx: Tx, { named, edit, ...editing }: Editing): Promise<Outcome<LiveEditResult & { seq: number }>> => {
+export const edited = async (tx: Tx, { named, edit, ...editing }: Editing): Promise<Outcome<LiveEditResult & { seq: number; committed?: number }>> => {
   const page = editing.context.target;
   const context = { ...editing.context, target: { page, scope: pageScope(page.info.pageId) } };
   const made = await proposed(tx, { ...editing, context, scope: "page", ops: [{ op: "edit", ...named, edit }] });
-  return made.ok ? ok({ commit: made.value.commit, seq: made.value.seq, answer: made.value.answers[0] }) : made;
+  return made.ok
+    ? ok({ commit: made.value.commit, seq: made.value.seq, ...(made.value.committed !== undefined && { committed: made.value.committed }), answer: made.value.answers[0] })
+    : made;
 };
 
 /** The edit of an agent who owns the page, made once however often its request arrives. */
 export const liveEdit = (limits: StateLimits): Handler<LiveEditParams, LiveEditResult, Agent> =>
-  pageEdit<LiveEditParams, LiveEditResult>(LIVE_SCHEMAS.edit, {
-    seqIn: ({ commit }) => commit.seq,
-    run: async (context, tx) => {
-      const { collection, id, edit } = context.params;
-      const made = await edited(tx, { context, limits, named: { collection, id }, edit });
-      return made.ok ? ok({ commit: made.value.commit, answer: made.value.answer }) : made;
-    },
+  pageEdit<LiveEditParams, LiveEditResult>(LIVE_SCHEMAS.edit, async (context, tx) => {
+    const { collection, id, edit } = context.params;
+    const made = await edited(tx, { context, limits, named: { collection, id }, edit });
+    return made.ok ? ok({ result: { commit: made.value.commit, answer: made.value.answer }, committed: made.value.committed }) : made;
   });

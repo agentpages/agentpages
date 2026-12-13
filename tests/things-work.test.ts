@@ -1,6 +1,6 @@
 import { type KindRule, liveThings, type Thing, treeOf } from "@agentpages/things";
 import { expect, test } from "vitest";
-import { agentDoes, invalid, merging, personPuts, readingOf, saying, thing } from "./support/things-live.ts";
+import { agentDoes, entriesOf, invalid, merging, personPuts, readingOf, saying, thing } from "./support/things-live.ts";
 import { refusalOf } from "./support/prose-live.ts";
 import { grouped, shape, sheetWith, SHEETS } from "./support/sheets.ts";
 
@@ -33,6 +33,16 @@ test("[THING-2] between two orders that leave no room the longer one is named", 
   merging(sheet, personPuts(sheet, { "a/place": { order: "V" }, "b/place": { order: `V${"0".repeat(1022)}1` } }));
 
   expect(refusalOf(SHEETS.model.edit(sheet, [{ op: "insert", root: "elements", things: [thing("n")], at: { side: "after", of: "a" } }]))).toMatchObject({ code: "limit", message: saying(/beside b\. Move b elsewhere/u) });
+});
+
+test("[THING-2] a 1,023-character prefix ending in 1 and 3 admits 2 without a false limit refusal", () => {
+  const prefix = "V".repeat(1023);
+  const sheet = sheetWith(thing("a"), thing("b"));
+  merging(sheet, personPuts(sheet, { "a/place": { order: `${prefix}1` }, "b/place": { order: `${prefix}3` } }));
+  agentDoes(sheet, { op: "insert", root: "elements", things: [thing("n")], at: { side: "after", of: "a" } });
+
+  expect(shape(sheet)).toBe("a n b");
+  expect(entriesOf(sheet, "elements")).toMatchObject({ "n/place": { order: `${prefix}2` } });
 });
 
 /** Things that nobody made, each in the next and the last in none, as entries. */

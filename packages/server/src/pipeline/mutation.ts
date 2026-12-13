@@ -65,15 +65,20 @@ export const callerOf = ({ kind, subject }: { kind: string; subject?: string }):
  * the target exists and the caller has access. A repeat with the same params gets the first result again, before the
  * limits, as the memory of the change recalls it. An `opId` that was used for other params is refused after them.
  */
+export interface StagedMutation<P, T, M, R, Who extends Principal = Agent> extends Spec<P, T, M, Who> {
+  remembers: (params: P, target: T) => Remembered;
+  memory: Memory<P, T, M, Who>;
+  answer: (made: M) => R;
+}
+
 const once =
-  <P extends { opId: string }, T, R, Who extends Principal>(schemas: Schemas<P, R>, change: Mutation<P, T, R, Who>) =>
+  <P extends { opId: string }, T, M, Who extends Principal>(memory: Memory<P, T, M, Who>, change: Spec<P, T, M, Who> & { remembers: (params: P, target: T) => Remembered }) =>
   (place: TargetLookup<P, T, Who>) =>
-  async (request: CheckedRequest<P, Who>, tx: Tx): Promise<Outcome<R>> => {
+  async (request: CheckedRequest<P, Who>, tx: Tx): Promise<Outcome<M>> => {
     const { method, params, principal, at } = request;
     const found = await place.find(request, tx);
     if (!found.ok) return found;
     const context = { ...request, target: found.value };
-    const memory = change.memory ?? whole(schemas);
     const { prefix, lock } = change.remembers(params, found.value);
     const key = `${prefix}${callerOf(principal)}/${params.opId}`;
     const paramsHash = await fingerprint([method, params]);
@@ -99,5 +104,24 @@ export const mutation = <P extends { opId: string }, T, R, Who extends Principal
   change: Mutation<P, T, R, Who>,
 ): Handler<P, R, Who> => ({
   schemas,
-  answer: (call) => handle({ schemas, spec: { ...change, target: withOpId(change.target) }, inside: once(schemas, change), changes: true }, call),
+  answer: (call) => handle({ schemas, spec: { ...change, target: withOpId(change.target) }, inside: once(change.memory ?? whole(schemas), change), changes: true }, call),
+});
+
+/** A mutation whose transaction produces more than the answer it sends back, such as whether it made a commit. */
+export const stagedMutation = <P extends { opId: string }, T, M, R, Who extends Principal = Agent>(
+  schemas: Schemas<P, R>,
+  change: StagedMutation<P, T, M, R, Who>,
+): Handler<P, R, Who> => ({
+  schemas,
+  answer: (call) =>
+    handle(
+      {
+        schemas,
+        spec: { ...change, target: withOpId(change.target) },
+        inside: once(change.memory, change),
+        after: (made) => Promise.resolve(ok(change.answer(made))),
+        changes: true,
+      },
+      call,
+    ),
 });

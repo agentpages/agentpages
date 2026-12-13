@@ -1,7 +1,7 @@
 import type { BoardTarget } from "@agentpages/protocol";
 import { EditRefused, shown } from "@agentpages/things";
 import type { Board } from "../document/board.js";
-import { ancestors, includingMembers, outermost } from "../document/scene.js";
+import { ancestors, includingMembers } from "../document/scene.js";
 import type { BoardElement } from "../elements/types.js";
 
 export const named = <T>(items: ReadonlyMap<string, T>, [field, id]: [string, string]): T => {
@@ -34,7 +34,7 @@ export const targets = (board: Board, target: BoardTarget): string[] => {
 /** Refuses to place a line that only follows what it is bound to, when neither of those moves. */
 export const mustMove = (board: Board, ids: string[]): void => {
   const moving = new Set(ids.flatMap((id) => includingMembers(board, id)));
-  for (const id of outermost(board, ids)) {
+  for (const id of ids) {
     const line = required(board, ["target", id]);
     if (line.kind !== "line" || "x" in line.from || "x" in line.to) continue;
     const [from, to] = [line.from.element, line.to.element];

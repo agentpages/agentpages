@@ -10,9 +10,15 @@ const around = (points: readonly BoardPoint[]): BoardBox => {
   return { x, y, w: Math.max(...xs) - x, h: Math.max(...ys) - y };
 };
 
+/** The box that one or more boxes fill. */
+export const boxOfBoxes = (boxes: readonly [BoardBox, ...BoardBox[]]): BoardBox =>
+  around(boxes.flatMap(({ x, y, w, h }) => [{ x, y }, { x: x + w, y: y + h }]));
+
 /** The box that some boxes fill. None of no boxes. */
-export const boxAround = (boxes: readonly BoardBox[]): BoardBox | undefined =>
-  boxes.length === 0 ? undefined : around(boxes.flatMap(({ x, y, w, h }) => [{ x, y }, { x: x + w, y: y + h }]));
+export const boxAround = (boxes: readonly BoardBox[]): BoardBox | undefined => {
+  const [first, ...rest] = boxes;
+  return first === undefined ? undefined : boxOfBoxes([first, ...rest]);
+};
 
 /** The box of an element, without what its line, its words or its head take around it. None of a group, whose box is that of what it holds. */
 export const boxOf = (element: BoardElement, surroundings: LineSurroundings): BoardBox | undefined => {

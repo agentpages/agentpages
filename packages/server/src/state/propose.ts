@@ -22,6 +22,8 @@ export interface Proposed {
   commit: Commit;
   /** The last commit there is. */
   seq: number;
+  /** The commit this proposal created, when it created one. */
+  committed?: number;
   /** What the model of each op's document answered. */
   answers: unknown[];
 }
@@ -32,7 +34,7 @@ const made = async (tx: Tx, [{ context: { params, principal, target, at, deps },
   const commit = applied(before, { opId: params.opId, at, by });
   const isMade = isQuiet !== true || commit.changes.length > 0;
   if (isMade) await saveCommit(tx, { scope: target.scope, pending: before.pending, commit, pageId });
-  return { commit, seq: isMade ? commit.seq : before.seq, answers: before.pending.map(({ answer }) => answer) };
+  return { commit, seq: isMade ? commit.seq : before.seq, ...(isMade && { committed: commit.seq }), answers: before.pending.map(({ answer }) => answer) };
 };
 
 /**

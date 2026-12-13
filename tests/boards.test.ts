@@ -85,12 +85,27 @@ test("[BOARD-28] a read since more commits than a page of the log has counts the
   await expect(changedSince(target, 1)).resolves.toStrictEqual([110, edits.slice(1).map((_, index) => `new @n${index + 1}`)]);
 });
 
-test("[BOARD-2] an edit that changes nothing makes no commit and returns the last seq with a notice", async () => {
-  const target = await newBoard();
-  await call(target, noting(2, { a: "one" }));
-  const quiet = resultOf(TOOL_SCHEMAS.board_edit.result, await call(target, drawing(3, { op: "set", target: { where: { fill: "blue" } }, set: { text: "none" } })));
+const quiet = (opNumber: number): [string, unknown] => drawing(opNumber, { op: "set", target: { where: { fill: "blue" } }, set: { text: "none" } });
 
-  expect(quiet).toStrictEqual({ seq: 1, text: "", notices: ['ops[0] set did nothing: {"fill":"blue"} matches no element.'], findings: { shown: [], more: 0 } });
+test("[BOARD-2] [REL-2] [REL-26] an edit that changes nothing makes no commit, returns the last seq with a notice, and logs no seq even on retry", async () => {
+  const target = await newBoard();
+  const atZero = resultOf(TOOL_SCHEMAS.board_edit.result, await call(target, quiet(2)));
+  const atZeroRetry = resultOf(TOOL_SCHEMAS.board_edit.result, await call(target, quiet(2)));
+  await call(target, noting(3, { a: "one" }));
+  await call(target, noting(3, { a: "one" }));
+  const atOne = resultOf(TOOL_SCHEMAS.board_edit.result, await call(target, quiet(4)));
+  const atOneRetry = resultOf(TOOL_SCHEMAS.board_edit.result, await call(target, quiet(4)));
+  const logged = target.logs.filter((record) => record.method === "board_edit");
+
+  expect([atZero, atZeroRetry]).toStrictEqual([
+    { seq: 0, text: "", notices: ['ops[0] set did nothing: {"fill":"blue"} matches no element.'], findings: { shown: [], more: 0 } },
+    { seq: 0, text: "", notices: ['ops[0] set did nothing: {"fill":"blue"} matches no element.'], findings: { shown: [], more: 0 } },
+  ]);
+  expect([atOne, atOneRetry]).toStrictEqual([
+    { seq: 1, text: "", notices: ['ops[0] set did nothing: {"fill":"blue"} matches no element.'], findings: { shown: [], more: 0 } },
+    { seq: 1, text: "", notices: ['ops[0] set did nothing: {"fill":"blue"} matches no element.'], findings: { shown: [], more: 0 } },
+  ]);
+  expect(logged.map(({ seq }) => seq)).toStrictEqual([undefined, undefined, 1, 1, undefined, undefined]);
   await expect(said(target, { kind: "since", seq: 1 })).resolves.toStrictEqual({ seq: 1, text: "" });
 });
 

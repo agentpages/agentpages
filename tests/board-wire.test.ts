@@ -85,6 +85,16 @@ test("[BOARD-25] an end of a line is an id or a point, and words are a text that
 
 const nested = (levels: number): object => Array.from({ length: levels }).reduce<object>((held) => ({ kind: "group", holds: [held] }), { kind: "group" });
 
+test("[BOARD-2] [BOARD-25] an edit takes up to 100 ops and refuses 101", () => {
+  const one = { op: "set", target: { element: "a" }, set: { fill: "blue" } };
+  const hundred = Array.from({ length: 100 }, () => one);
+  const more = [...hundred, one];
+
+  expect(told(EDIT.params, { ...ids, ops: hundred })).toStrictEqual({ ...ids, ops: hundred });
+  expect(told(EDIT.params, { ...ids, ops: more })).toStrictEqual(["ops: Expected at most 100 ops in an edit, and the others in the next one"]);
+  expect(told(BoardAskSchema, { ops: more, files: [] })).toStrictEqual(["ops: Expected at most 100 ops in an edit, and the others in the next one"]);
+});
+
 test("[BOARD-9] [BOARD-25] elements far deeper in each other than a board holds are refused before they are looked through", () => {
   expect(told(BoardAskSchema, { ops: [inserting(nested(63))], files: [] })).toStrictEqual({ ops: [inserting(nested(63))], files: [] });
   expect(told(EDIT.params, { ...ids, ops: [inserting(nested(60_000))] })).toStrictEqual(["ops: Expected elements at most 64 deep in each other"]);

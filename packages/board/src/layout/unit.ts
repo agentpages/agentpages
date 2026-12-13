@@ -45,11 +45,22 @@ export const unitOf = (scene: BoardScene, id: string): Unit[] => {
   return box === undefined ? [] : [{ id, ...box, held: parts.map(({ element, property, point }) => ({ element, property, point: away(box, point) })) }];
 };
 
-/** A group that holds some units where their boxes are. */
-export const joined = (id: string, units: readonly Unit[]): Unit[] => {
-  const box = boxAround(units);
-  return box === undefined ? [] : [{ id, ...box, held: units.flatMap((unit) => unit.held.map((held) => ({ ...held, point: moved(held.point, away(box, unit)) }))) }];
-};
+interface JoinedUnits {
+  units: readonly [Unit, ...Unit[]];
+  along: readonly Unit[];
+  start: BoardPoint;
+  block: BoardBox;
+}
+
+const heldFrom = (units: readonly Unit[], origin: BoardPoint): Held[] =>
+  units.flatMap((unit) => unit.held.map((held) => ({ ...held, point: moved(held.point, away(origin, unit)) })));
+
+/** A group that holds some units where their boxes are, and lines that go along with them. */
+export const joined = (id: string, { units, along, start, block }: JoinedUnits): Unit => ({
+  id,
+  ...block,
+  held: [...heldFrom(units, block), ...heldFrom(along, start)],
+});
 
 /** What puts a unit where its box is, and as much further as everything goes. */
 export const writesOf = (unit: Unit, by: BoardPoint): PropertySet[] =>

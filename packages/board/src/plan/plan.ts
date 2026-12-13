@@ -27,7 +27,12 @@ interface Call {
   notices: string[];
 }
 
+const checkSpot = (scene: BoardScene, at: BoardSpot | undefined): void => {
+  if (at !== undefined && "beside" in at) required(scene, ["at.beside", at.beside]);
+};
+
 const add = ({ sketch, touched }: Call, [draft, op]: [BoardDraft, Adding]): void => {
+  checkSpot(draft.scene, op.at);
   const parent = op.op === "insert" ? op.in : undefined;
   if (parent !== undefined) required(draft.scene, ["in", parent]);
   const things = op.op === "insert" ? inserted(draft, op) : copied(draft, targets(draft.scene, op.target));
@@ -38,10 +43,6 @@ const add = ({ sketch, touched }: Call, [draft, op]: [BoardDraft, Adding]): void
     if (!draft.scene.elements.has(id)) touched.add(id);
   }
   sketch.write(op.op === "insert" ? unpacked(scene, { ids, at: op.at, arrange: op.arrange }) : placed(scene, { ids, at: op.at }));
-};
-
-const checkSpot = (scene: BoardScene, at: BoardSpot): void => {
-  if ("beside" in at) required(scene, ["at.beside", at.beside]);
 };
 
 const rearranged = (scene: BoardScene, [op, ids]: [Extract<Changing, { op: "move" | "delete" }>, string[]]): ThingOp =>
@@ -57,7 +58,10 @@ const alter = (call: Call, [draft, op, ids]: [BoardDraft, Changing, string[]]): 
     sketch.change(rearranged(scene, [op, ids]));
     return;
   }
-  if (op.op === "place") mustMove(scene, ids);
+  if (op.op === "place") {
+    checkSpot(scene, op.at);
+    mustMove(scene, ids);
+  }
   const sets = op.op === "place" ? placed(scene, { ids, at: op.at, arrange: op.arrange }) : updated(draft, [ids, op.set]);
   for (const { id } of sets) touched.add(id);
   sketch.write(sets);
@@ -65,7 +69,6 @@ const alter = (call: Call, [draft, op, ids]: [BoardDraft, Changing, string[]]): 
 
 const change = (call: Call, [op, index]: [BoardOp, number]): void => {
   const { scene, random } = call.sketch;
-  if ("at" in op) checkSpot(scene, op.at);
   const draft = { scene, random, ...checking(scene, call.files) };
   if (op.op === "insert") {
     add(call, [draft, op]);

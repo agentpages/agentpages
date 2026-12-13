@@ -1,6 +1,6 @@
 import { type Entries, inRoot, isSame } from "../entries/entries.js";
 import { type DocumentLayout, type Thing, type ThingPlace, type ThingsRule, thingsIn } from "../things/things.js";
-import { loopsIn, standingIn } from "../things/tree.js";
+import { loopsIn, type Standing, standingIn } from "../things/tree.js";
 import { unseen } from "./unseen.js";
 
 /** Entries of a root, and what was put back. */
@@ -13,11 +13,11 @@ type Things = ReadonlyMap<string, Thing>;
 
 const wasMoved = (was: Things, { id, place }: Thing): boolean => !isSame(was.get(id)?.place, place);
 
+const thingsOf = ([first, ...rest]: readonly [Standing, ...Standing[]]): [Thing, ...Thing[]] => [first.thing, ...rest.map(({ thing }) => thing)];
+
 /** The rings of things that stand in each other. */
-const ringsIn = ({ kinds }: ThingsRule, { entries }: Mended): Thing[][] => {
-  const things = thingsIn(entries);
-  return loopsIn(standingIn({ things, kinds })).map((ring) => ring.flatMap((id) => things.get(id) ?? []));
-};
+const ringsIn = ({ kinds }: ThingsRule, { entries }: Mended): [Thing, ...Thing[]][] =>
+  loopsIn(standingIn({ things: thingsIn(entries), kinds })).map(thingsOf);
 
 /** Where a thing goes that stands in what it holds: to where it was before the merge, or out of everything when the merge did not move it. */
 const placeBefore = (was: Things, thing: Thing): ThingPlace | undefined => {
@@ -26,9 +26,9 @@ const placeBefore = (was: Things, thing: Thing): ThingPlace | undefined => {
 };
 
 /** What goes elsewhere so that a ring opens: what the merge moved, or else the first. */
-const movedIn = (ring: readonly Thing[], moved: Things): Thing[] => {
+const movedIn = (ring: readonly [Thing, ...Thing[]], moved: Things): Thing[] => {
   const back = ring.filter(({ id }) => moved.has(id));
-  return back.length > 0 ? back : ring.slice(0, 1);
+  return back.length > 0 ? back : [ring[0]];
 };
 
 const putBack = ({ entries, back }: Mended, [was, thing]: [Things, Thing]): void => {

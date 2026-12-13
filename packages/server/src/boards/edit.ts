@@ -10,14 +10,11 @@ const { board_edit: SCHEMAS } = TOOL_SCHEMAS;
 
 /** `board_edit` of a Store with these limits: one commit of every op, or none. */
 export const boardEdit = (limits: StateLimits): Handler<BoardEditParams, BoardEditResult, Agent> =>
-  pageEdit<BoardEditParams, BoardEditResult>(SCHEMAS, {
-    seqIn: ({ seq }) => seq,
-    run: async (context, tx) => {
-      const { params: { ops, pageId }, target: page } = context;
-      const board = await mainOf(tx, { page, sought: "board" });
-      if (!board.ok) return board;
-      const edit: BoardAsk = { ops, files: await fileIdsOf(tx, pageId) };
-      const made = await edited(tx, { context, limits, named: board.value, edit, isQuiet: true });
-      return made.ok ? ok(parsed(SCHEMAS.result, Object.assign({}, made.value.answer, { seq: made.value.seq }))) : made;
-    },
+  pageEdit<BoardEditParams, BoardEditResult>(SCHEMAS, async (context, tx) => {
+    const { params: { ops, pageId }, target: page } = context;
+    const board = await mainOf(tx, { page, sought: "board" });
+    if (!board.ok) return board;
+    const edit: BoardAsk = { ops, files: await fileIdsOf(tx, pageId) };
+    const made = await edited(tx, { context, limits, named: board.value, edit, isQuiet: true });
+    return made.ok ? ok({ result: parsed(SCHEMAS.result, Object.assign({}, made.value.answer, { seq: made.value.seq })), committed: made.value.committed }) : made;
   });

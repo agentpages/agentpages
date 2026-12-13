@@ -12,15 +12,21 @@ const digitAt = (value: number): string => DIGITS.charAt(value);
 /** The digit of an order at an index, which is 0 beyond its end. */
 const digitOf = (order: string, index: number): number => DIGITS.indexOf(order.charAt(index));
 
-/** Two digits, the last of them not 0, so that two people who choose a place at once seldom choose the same. */
-const tail = (random: RandomNumber): string => digitAt(Math.floor(random() * 62)) + digitAt(1 + Math.floor(random() * 61));
+const nonZero = (random: RandomNumber): string => digitAt(1 + Math.floor(random() * 61));
+
+/** Up to two digits within `MOST_ORDER`, the last of them not 0, so that two people who choose a place at once seldom choose the same. */
+const withTail = (base: string, random: RandomNumber): string => {
+  const room = MOST_ORDER - base.length;
+  if (room <= 0) return base;
+  return base + (room === 1 ? nonZero(random) : digitAt(Math.floor(random() * 62)) + nonZero(random));
+};
 
 /** An order after another, the same up to an index. */
 const above = (low: string, { from, random }: { from: number; random: RandomNumber }): string => {
   let index = from;
   while (digitOf(low, index) === LAST) index += 1;
   const next = index < low.length ? digitOf(low, index) + 1 : MIDDLE;
-  return low.slice(0, index) + digitAt(next) + tail(random);
+  return withTail(low.slice(0, index) + digitAt(next), random);
 };
 
 /** The two orders that another goes between. `""` is before all, and null after all. */
@@ -31,7 +37,7 @@ const between = ([low, high]: Gap, random: RandomNumber): string => {
   let index = 0;
   while (digitOf(low, index) === digitOf(high, index)) index += 1;
   const [first, last] = [digitOf(low, index), digitOf(high, index)];
-  if (last - first > 1) return high.slice(0, index) + digitAt(first + Math.floor((last - first) / 2)) + tail(random);
+  if (last - first > 1) return withTail(high.slice(0, index) + digitAt(first + Math.floor((last - first) / 2)), random);
   return above(low.padEnd(index + 1, digitAt(0)), { from: index + 1, random });
 };
 

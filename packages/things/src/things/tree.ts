@@ -62,22 +62,26 @@ const waysIn = (ground: Ground): ((thing: Present) => Way) => {
 /** What stands where, by its id. */
 export type Stands = ReadonlyMap<string | null, Standing>;
 
-/** The ids of things that stand in each other, each in the next, that the way up from a thing ends in. None when it ends at the top, or at what was passed before. */
-const loopAbove = (standing: Stands, [start, passed]: [string, Set<string>]): string[] => {
-  const walked: string[] = [];
-  let at: string | null = start;
-  while (at !== null && !passed.has(at)) {
-    passed.add(at);
+/** The standings that stand in each other, each in the next, that the way up from a thing ends in. None when it ends at the top, or at what was passed before. */
+const loopAbove = (standing: Stands, [start, passed]: [Standing, Set<string>]): Standing[] => {
+  const walked: Standing[] = [];
+  let at: Standing | undefined = start;
+  while (at !== undefined && !passed.has(at.thing.id)) {
+    passed.add(at.thing.id);
     walked.push(at);
-    at = standing.get(at)?.parent ?? null;
+    at = at.parent === null ? undefined : standing.get(at.parent);
   }
-  return at === null || !walked.includes(at) ? [] : walked.slice(walked.indexOf(at));
+  const cut = at === undefined ? -1 : walked.indexOf(at);
+  return cut < 0 ? [] : walked.slice(cut);
 };
 
-/** Every ring of things that stand in each other, as their ids, sorted. */
-export const loopsIn = (standing: ReadonlyMap<string, Standing>): string[][] => {
+/** Every ring of things that stand in each other, sorted by their ids. */
+export const loopsIn = (standing: ReadonlyMap<string, Standing>): [Standing, ...Standing[]][] => {
   const passed = new Set<string>();
-  return [...standing.keys()].map((id) => loopAbove(standing, [id, passed]).toSorted()).filter((loop) => loop.length > 0);
+  return [...standing.values()].flatMap((start) => {
+    const [first, ...rest] = sortedBy(loopAbove(standing, [start, passed]), ({ thing }) => thing.id);
+    return first === undefined ? [] : [[first, ...rest]];
+  });
 };
 
 /** Where each thing that is there stands, as it is written: some may stand in each other. */
@@ -114,9 +118,8 @@ const childrenIn = (sorted: readonly Standing[]): Map<string | null, Standing[]>
 /** What is where. Of things that stand in each other, which the Store has not mended yet, the first by id stands in none. */
 export const treeOf = (ground: Ground): Tree => {
   const standing = standingIn(ground);
-  for (const [first] of loopsIn(standing)) {
-    const opened = first === undefined ? undefined : standing.get(first);
-    if (opened !== undefined) standing.set(opened.thing.id, { thing: opened.thing, ...NOWHERE });
+  for (const [{ thing }] of loopsIn(standing)) {
+    standing.set(thing.id, { thing, ...NOWHERE });
   }
   const children = childrenIn(inOrder([...standing.values()]));
   return { things: ground.things, standing, childrenOf: (parent) => children.get(parent) ?? NONE };

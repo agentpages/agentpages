@@ -1,7 +1,7 @@
 import { createBoardDocument } from "@agentpages/board";
 import type { BoardOp, NewBoardElement } from "@agentpages/protocol";
 import { expect, test } from "vitest";
-import { boxOn, elementOn, idsOn } from "./support/board.ts";
+import { boxOn, elementOn, idsOn, point } from "./support/board.ts";
 import { arrow, editBoard, look, startBoard, sticky } from "./support/board-agent.ts";
 import { readingOf, saying } from "./support/things-live.ts";
 import { refusalOf } from "./support/prose-live.ts";
@@ -35,6 +35,9 @@ test("[BOARD-2] reword, recolour and resize only matching yellow notes inside a 
   expect(result.text).toMatch(/^    @a \w{8} sticky .* 320x160 green "Ship v2"$/u);
   expect(elementOn(board, "a")).toMatchObject({ text: "Ship v2", fill: "green", size: [320, 160] });
   expect(editBoard(board, { op: "set", target, set: { fill: "blue" } }).text).toBe("");
+  expect(editBoard(board, { op: "place", target, at: { beside: "missing", side: "right" } }).notices).toStrictEqual([
+    'ops[0] place did nothing: {"kind":"sticky","fill":"yellow","in":"g","text":"HIP"} matches no element.',
+  ]);
   expect(look(board, { kind: "search", text: "Ship it" }).split("\n")).toHaveLength(3);
 });
 
@@ -194,4 +197,49 @@ test("[BOARD-2] later ops use the current ids, text, fill, position and line bin
   expect(result.text).toBe(look(board).split("\n").slice(1).join("\n"));
   expect(result.text).toContain('sticky -500,0 200x200 blue "next"');
   expect(result.text).toContain('line -296,100 292x0 b -> a "connect"');
+});
+
+test("[BOARD-33] placing takes along each point end of lines placed with it, and in an arrange shifts them with the corner", () => {
+  const board = startBoard(
+    sticky("a", [100, 100]),
+    sticky("b", [100, 400]),
+    { id: "free", kind: "line", from: point(10, 20), to: point(60, 70) },
+    { id: "half", kind: "line", from: point(120, 150), to: "a" },
+  );
+  editBoard(board, { op: "place", target: { element: "free" }, at: point(200, 300) });
+  expect(elementOn(board, "free")).toMatchObject({ from: point(200, 300), to: point(250, 350) });
+  editBoard(board, { op: "place", target: { elements: ["a", "b", "half"] }, at: point(500, 600), arrange: { as: "row", gap: 40 } });
+  expect([boxOn(board, "a"), boxOn(board, "b")]).toStrictEqual([{ x: 500, y: 600, w: 200, h: 200 }, { x: 740, y: 600, w: 200, h: 200 }]);
+  expect(elementOn(board, "half")).toMatchObject({ from: point(520, 650), to: { element: "a" } });
+});
+
+test("[BOARD-33] placing a bound line whose ends stay returns end_unfit, and placing it with an end moves the end", () => {
+  const board = startBoard(sticky("a", [0, 0]), sticky("b", [300, 0]), { ...arrow("a", "b"), id: "l" });
+  const refused = refusalOf(board.of.model.edit(board, { ops: [{ op: "place", target: { element: "l" }, at: point(100, 100) }], files: [] }));
+  expect(refused).toStrictEqual({ error: "InvalidParams", code: "end_unfit", opIndex: 0, message: saying(/l is a line from a to b/u) });
+  editBoard(board, { op: "place", target: { elements: ["a", "l"] }, at: point(50, 60) });
+  expect(boxOn(board, "a")).toMatchObject({ x: 50, y: 60 });
+});
+
+test("[BOARD-33] placing a group and a bound line inside it still returns end_unfit when both ends stay", () => {
+  const board = startBoard(sticky("a", [0, 0]), sticky("b", [300, 0]), { id: "g", kind: "group", holds: [sticky("c", [0, 300]), { ...arrow("a", "b"), id: "l" }] });
+  const refused = refusalOf(board.of.model.edit(board, { ops: [{ op: "place", target: { elements: ["g", "l"] }, at: point(100, 100) }], files: [] }));
+  expect(refused).toStrictEqual({ error: "InvalidParams", code: "end_unfit", opIndex: 0, message: saying(/l is a line from a to b/u) });
+});
+
+test("[BOARD-4] [BOARD-33] a point-ended line inside a new group keeps the group intact in a grid and moves with it", () => {
+  const board = startBoard();
+  editBoard(board, {
+    op: "insert",
+    elements: [
+      { id: "g", kind: "group", holds: [sticky("a"), sticky("c"), { id: "l", kind: "line", from: point(10, 20), to: "a" }] },
+      sticky("b"),
+    ],
+    at: point(500, 600),
+    arrange: { as: "grid", columns: 2, gap: 40 },
+  });
+  expect(boxOn(board, "a")).toMatchObject({ x: 500, y: 600 });
+  expect(boxOn(board, "c")).toMatchObject({ x: 740, y: 600 });
+  expect(boxOn(board, "b")).toMatchObject({ x: 1100, y: 600 });
+  expect(elementOn(board, "l")).toMatchObject({ from: point(510, 620), to: { element: "a" } });
 });
