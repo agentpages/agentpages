@@ -3149,3 +3149,8 @@ c</span> <span style="white-space:nowrap">d<br>e</span></p>
 <section>
   <p><a href="https://a.example"><b style="background:#ff0000">a</b><span style="background:#ff0000">b</span></a></p>
 </section>
+---
+<section><p><a href="https://a.example" style="color:red"><b style="background:red">a</b>b</a></p></section>
+<section>
+  <p><a href="https://a.example" style="color:#ff0000"><b style="background:#ff0000">a</b>b</a></p>
+</section>
