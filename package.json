@@ -91,6 +91,7 @@
     }
   ],
   "devDependencies": {
+    "@agentpages/board": "workspace:*",
     "@agentpages/client": "workspace:*",
     "@agentpages/conformance": "workspace:*",
     "@agentpages/deck": "workspace:*",

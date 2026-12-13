@@ -26,7 +26,7 @@ const HANDLES: [string, place: string, cursor: string][] = [
   ["w", "220 200 280 200", "ew-resize"],
 ];
 
-test.each(HANDLES)("[DECK-35] the handle %s moves its own sides and leaves those opposite", async (name, place, cursor) => {
+test.each(HANDLES)("[DECK-55] the handle %s moves its own sides and leaves those opposite", async (name, place, cursor) => {
   const deck = await editDeck(BOXES);
   gripA(deck, [name, [20, 30]]);
   await deck.pass();
@@ -43,14 +43,14 @@ const RATIOS: [string, Way, place: string][] = [
   ["se", [-2000, -2000], "200 200 12 8"],
 ];
 
-test.each(RATIOS)("[DECK-35] with Shift the handle %s dragged by %j keeps the ratio", async (name, by, place) => {
+test.each(RATIOS)("[DECK-55] with Shift the handle %s dragged by %j keeps the ratio", async (name, by, place) => {
   const deck = await editDeck(BOXES);
   gripA(deck, [name, by], { shiftKey: true });
 
   expect(placeOf(deck, "A")).toBe(place);
 });
 
-test("[DECK-35] no side becomes less than 8 px", async () => {
+test("[DECK-55] no side becomes less than 8 px", async () => {
   const deck = await editDeck(BOXES);
   gripA(deck, ["se", [-400, -400]]);
 
@@ -83,15 +83,15 @@ test.each<[Way, number]>([
   [[-100, 173], 30],
   [[-100, 157], 32],
   [[-3, 200], 0],
-])("[DECK-35] the handle under an element that is dragged to %j turns it by %d°", async (to, angle) => {
+])("[DECK-55] the handle under an element that is dragged to %j turns it by %d°", async (to, angle) => {
   expect(await turnsTo(to)).toBe(angle === 0 ? "200 200 300 200" : `200 200 300 200 rotate(${String(angle)}deg)`);
 });
 
-test("[DECK-35] with Shift an element turns in steps of 15°", async () => {
+test("[DECK-55] with Shift an element turns in steps of 15°", async () => {
   expect(await turnsTo([-100, 157], { shiftKey: true })).toBe("200 200 300 200 rotate(30deg)");
 });
 
-test("[DECK-35] a turned element shows its outline while it turns, and is resized along its own sides", async () => {
+test("[DECK-55] a turned element shows its outline while it turns, and is resized along its own sides", async () => {
   const deck = await editDeck(BOXES);
   click(deck, { on: elementIn(deck, "A") });
   pull(deck, { on: handleIn(deck, "turn"), path: [{ x: 350, y: 500 }, { x: 150, y: 300 }] });
@@ -104,7 +104,7 @@ test("[DECK-35] a turned element shows its outline while it turns, and is resize
   expect(placeOf(deck, "A")).toBe("150 250 400 200 rotate(90deg)");
 });
 
-test("[DECK-35] several elements are resized in one box, and cannot be turned", async () => {
+test("[DECK-55] several elements are resized in one box, and cannot be turned", async () => {
   const deck = await editDeck(BOXES);
   click(deck, { on: elementIn(deck, "A") });
   press("a", { metaKey: true });
@@ -115,7 +115,7 @@ test("[DECK-35] several elements are resized in one box, and cannot be turned", 
   expect([placeOf(deck, "A"), placeOf(deck, "B")]).toStrictEqual(["200 200 600 400", "1400 400 600 400"]);
 });
 
-test("[DECK-35] what is pinned in a group grows with it, at every depth, and what is in % is left", async () => {
+test("[DECK-55] what is pinned in a group grows with it, at every depth, and what is in % is left", async () => {
   const deck = await editDeck(
     `<section><div style="${BOX};left:200px;top:200px"><div style="position:absolute;left:10px;top:20px;width:100px;height:50px"><h1 style="position:absolute;right:10px;bottom:4px;width:50%;height:20px">A</h1></div><h2>B</h2></div></section>`,
   );
@@ -137,7 +137,7 @@ const FLOWS: [title: string, parent: string, child: string, name: string, after:
   ["a block, by its height", "display:block", "min-height:90px;max-width:220px", "s", { height: "150px", "min-height": "0px", "max-width": "220px" }],
 ];
 
-test.each(FLOWS)("[DECK-35] an element that flows in %s gets the size that it is dragged to", async (_title, parent, child, name, after) => {
+test.each(FLOWS)("[DECK-55] an element that flows in %s gets the size that it is dragged to", async (_title, parent, child, name, after) => {
   const deck = await editDeck(`<section><div style="${parent}"><div style="${child}"><p>A</p></div><div><p>B</p></div></div></section>`);
   laid.set(elementIn(deck, "A").dataset.element ?? "", { left: 100, top: 100, width: 200, height: 100 });
   click(deck, { on: elementIn(deck, "A") });
@@ -147,7 +147,7 @@ test.each(FLOWS)("[DECK-35] an element that flows in %s gets the size that it is
   expect(lookOf(deck, "A")).toStrictEqual(after);
 });
 
-test("[DECK-35] a handle in the middle of a short side is not there, as it would cover the corners", async () => {
+test("[DECK-55] a handle in the middle of a short side is not there, as it would cover the corners", async () => {
   const deck = await editDeck(BOXES.replace("width:300px", "width:80px"));
   click(deck, { on: elementIn(deck, "A") });
 

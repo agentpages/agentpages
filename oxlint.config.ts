@@ -1,6 +1,6 @@
 import { defineConfig, type OxlintOverride } from "oxlint";
 
-const packages = ["protocol", "storage", "client", "host", "react", "server", "sqlite", "mcp", "conformance", "shell", "doc", "prose", "things", "deck", "slides", "renderer", "agentpages"];
+const packages = ["protocol", "storage", "client", "host", "react", "server", "sqlite", "mcp", "conformance", "shell", "doc", "prose", "things", "board", "deck", "slides", "renderer", "agentpages"];
 const uiFrameworks = ["react", "react-dom", "vue", "svelte"];
 
 const relativeIntoAnotherPackage = (from: string) => ({
@@ -75,6 +75,7 @@ export default defineConfig({
     boundary("shell", [onlyThesePackages(["protocol", "host"]), noUiFramework]),
     boundary("prose", [onlyThesePackages(["protocol"]), noUiFramework]),
     boundary("things", [onlyThesePackages(["protocol"]), noUiFramework]),
+    boundary("board", [onlyThesePackages(["protocol", "things"]), noUiFramework]),
     boundary("deck", [onlyThesePackages(["protocol", "prose", "things"]), noUiFramework]),
     boundary("doc", [onlyThesePackages(["protocol", "client", "prose"])]),
     boundary("slides", [onlyThesePackages(["protocol", "client", "prose", "deck"]), noUiFramework]),

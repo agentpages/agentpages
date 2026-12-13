@@ -142,7 +142,7 @@ test("[DECK-19] a slide holds as many elements as its host lets it, and one that
 
 const nested = (deep: number): object => (deep === 0 ? { kind: "text" } : { kind: "group", holds: [nested(deep - 1)] });
 
-test("[DECK-40] things from elsewhere are read when each has the form of a thing, and else none of them is", () => {
+test("[DECK-60] things from elsewhere are read when each has the form of a thing, and else none of them is", () => {
   const things = [{ id: "a", kind: "group", set: { left: "1px" }, holds: [{ kind: "text" }] }];
   const others = [undefined, "a", {}, [{ id: "a" }], [{ kind: "text", style: {} }], [{ kind: "group", holds: [{}] }], [nested(500)]];
 
@@ -151,7 +151,7 @@ test("[DECK-40] things from elsewhere are read when each has the form of a thing
   expect(others.map(thingsFrom)).toStrictEqual(others.map(() => {}));
 });
 
-test("[DECK-40] an element is inserted again as it was, with all that it holds", () => {
+test("[DECK-60] an element is inserted again as it was, with all that it holds", () => {
   const slide = slideWith(thing("g", { kind: "group", set: { left: "1px", "class/aa": true, locked: true }, holds: [{ id: "b", kind: "text", set: { tag: "p" } }] }));
   const { elements } = readingOf(slide).slide;
   const copy = slideWith(...elements.map(thingOf));

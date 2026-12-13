@@ -122,6 +122,9 @@ export const liveThings: (layout: DocumentLayout, model: ThingsModel) => LiveThi
 export const matching: (pattern: RegExp, allowed: string) => Rule<string>;
 
 // @public
+export const namedBy: (key: string) => [id: string, property: string];
+
+// @public
 export interface NewThing {
     // (undocumented)
     holds?: NewThing[] | undefined;
@@ -296,6 +299,16 @@ export interface Tree {
 //
 // @public
 export const treeOf: (ground: Ground) => Tree;
+
+// @public
+export interface Undo {
+    redo: () => boolean;
+    stop: () => void;
+    undo: () => boolean;
+}
+
+// @public
+export const undoIn: (yjs: Y.Doc, roots: readonly string[]) => Undo;
 
 // @public
 export const unknownFault: (input: {

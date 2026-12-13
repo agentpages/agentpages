@@ -31,7 +31,7 @@ const UNDO = "ControlOrMeta+z";
 
 const REDO = "ControlOrMeta+Shift+z";
 
-test("[DECK-37] a click selects the outermost element, another goes into it, and Escape comes out", async ({ page, command }) => {
+test("[DECK-57] a click selects the outermost element, another goes into it, and Escape comes out", async ({ page, command }) => {
   const editor = await editDeck(page, { command, html: ROW });
   const card = await middleOf(editor.view.locator("p", { hasText: "Two" }).last());
   await page.mouse.click(card.x, card.y);
@@ -52,7 +52,7 @@ test("[DECK-37] a click selects the outermost element, another goes into it, and
   await expect(outlinesIn(editor)).toHaveCount(0);
 });
 
-test("[DECK-37] Tab walks through the elements and leaves the slide after the last, and Enter goes into one", async ({ page, command }) => {
+test("[DECK-57] Tab walks through the elements and leaves the slide after the last, and Enter goes into one", async ({ page, command }) => {
   const editor = await editDeck(page, { command, html: ROW });
   await page.keyboard.press("Tab");
   await expect(saidIn(editor)).toHaveText("Heading: Title, 1 of 2");
@@ -70,7 +70,7 @@ test("[DECK-37] Tab walks through the elements and leaves the slide after the la
   await expect(editor.view.getByRole("application")).not.toBeFocused();
 });
 
-test("[DECK-37] a frame selects what it touches, and Shift adds to that and takes from it", async ({ page, command }) => {
+test("[DECK-57] a frame selects what it touches, and Shift adds to that and takes from it", async ({ page, command }) => {
   const editor = await editDeck(page, { command, html: BOXES });
   await drag(page, [await pointAt(editor, { x: 100, y: 100 }), await pointAt(editor, { x: 900, y: 300 })]);
   await expect(saidIn(editor)).toHaveText("2 selected");
@@ -84,7 +84,7 @@ test("[DECK-37] a frame selects what it touches, and Shift adds to that and take
   await expect(outlinesIn(editor)).toHaveCount(2);
 });
 
-test("[DECK-34] [DECK-33] a pinned element goes where it is dragged, in one step that undo takes back and redo does again", async ({ page, command }) => {
+test("[DECK-54] [DECK-53] a pinned element goes where it is dragged, in one step that undo takes back and redo does again", async ({ page, command }) => {
   const editor = await editDeck(page, { command, html: BOXES });
   const box = onStage(editor, "A");
   await page.keyboard.down("Alt");
@@ -99,7 +99,7 @@ test("[DECK-34] [DECK-33] a pinned element goes where it is dragged, in one step
   await expect(editor.view.getByRole("button", { name: "Redo" })).toBeDisabled();
 });
 
-test("[DECK-32] Escape gives up a drag, and nothing was done", async ({ page, command }) => {
+test("[DECK-52] Escape gives up a drag, and nothing was done", async ({ page, command }) => {
   const editor = await editDeck(page, { command, html: BOXES });
   const box = onStage(editor, "A");
   const { x, y } = await middleOf(box);
@@ -111,7 +111,7 @@ test("[DECK-32] Escape gives up a drag, and nothing was done", async ({ page, co
   await expectUntouched(editor, box);
 });
 
-test("[DECK-34] a card that is dragged along its row goes to another place in it", async ({ page, command }) => {
+test("[DECK-54] a card that is dragged along its row goes to another place in it", async ({ page, command }) => {
   const editor = await editDeck(page, { command, html: ROW });
   const row = onStage(editor, "One");
   const [one, three] = [await middleOf(row.locator("p", { hasText: "One" })), await middleOf(row.locator("p", { hasText: "Three" }))];
@@ -127,7 +127,7 @@ test("[DECK-34] a card that is dragged along its row goes to another place in it
   expect([dragged, nudged]).toStrictEqual([["Two", "Three", "One"], ["Two", "One", "Three"]]);
 });
 
-test("[DECK-34] a card that is dragged out of its row is pinned where it is dropped, and looks the same", async ({ page, command }) => {
+test("[DECK-54] a card that is dragged out of its row is pinned where it is dropped, and looks the same", async ({ page, command }) => {
   const editor = await editDeck(page, { command, html: ROW });
   const card = editor.view.locator(".box p", { hasText: "One" });
   const from = await middleOf(card);
@@ -143,7 +143,7 @@ test("[DECK-34] a card that is dragged out of its row is pinned where it is drop
   expect((await orderIn(sectionOf(editor))).at(-1)).toBe("One");
 });
 
-test("[DECK-35] a handle resizes from its side, and a corner with Shift keeps the ratio", async ({ page, command }) => {
+test("[DECK-55] a handle resizes from its side, and a corner with Shift keeps the ratio", async ({ page, command }) => {
   const { editor, box } = await withBox(page, command);
   await page.keyboard.down("Alt");
   await dragBy(editor, { what: handleOf(editor, "e"), by: { x: 100, y: 50 } });
@@ -157,7 +157,7 @@ test("[DECK-35] a handle resizes from its side, and a corner with Shift keeps th
   expect(await placeOf(box)).toStrictEqual({ left: 0, top: 100, width: 600, height: 300 });
 });
 
-test("[DECK-35] several elements are resized together, each as much", async ({ page, command }) => {
+test("[DECK-55] several elements are resized together, each as much", async ({ page, command }) => {
   const editor = await editDeck(page, { command, html: BOXES });
   await page.keyboard.press("ControlOrMeta+a");
   await page.keyboard.down("Shift");
@@ -170,7 +170,7 @@ test("[DECK-35] several elements are resized together, each as much", async ({ p
   ]);
 });
 
-test("[DECK-35] an element is turned by its handle, in steps with Shift, and then resized along its own sides", async ({ page, command }) => {
+test("[DECK-55] an element is turned by its handle, in steps with Shift, and then resized along its own sides", async ({ page, command }) => {
   const { editor, box } = await withBox(page, command);
   const [middle, handle] = [await middleOf(box), await middleOf(handleOf(editor, "turn"))];
   await page.keyboard.down("Shift");
@@ -201,7 +201,7 @@ test("[SLIDE-10] an element snaps to what is near and shows the guide, and Alt l
   expect((await placeOf(box)).top).toBe(244);
 });
 
-test("[DECK-32] an arrow that is held moves an element in one step, and Shift goes further", async ({ page, command }) => {
+test("[DECK-52] an arrow that is held moves an element in one step, and Shift goes further", async ({ page, command }) => {
   const { editor, box } = await withBox(page, command);
   await page.keyboard.down("ArrowRight");
   await page.keyboard.down("ArrowRight");
@@ -215,7 +215,7 @@ test("[DECK-32] an arrow that is held moves an element in one step, and Shift go
   await expectUntouched(editor, box);
 });
 
-test("[DECK-36] elements are grouped and ungrouped where they are", async ({ page, command }) => {
+test("[DECK-56] elements are grouped and ungrouped where they are", async ({ page, command }) => {
   const editor = await editDeck(page, { command, html: BOXES });
   const seen = async (): Promise<unknown> => [await onStage(editor, "A").boundingBox(), await editor.view.locator("shape", { hasText: "B" }).last().boundingBox()];
   const before = await seen();
@@ -230,7 +230,7 @@ test("[DECK-36] elements are grouped and ungrouped where they are", async ({ pag
   expect([await orderIn(sectionOf(editor)), await seen()]).toStrictEqual([["A", "B", "C"], before]);
 });
 
-test("[DECK-32] keys and buttons paint an element over others, or under them", async ({ page, command }) => {
+test("[DECK-52] keys and buttons paint an element over others, or under them", async ({ page, command }) => {
   const editor = await editDeck(page, { command, html: BOXES });
   await onStage(editor, "A").click();
   await editor.view.getByRole("button", { name: "Bring forward" }).click();
@@ -242,7 +242,7 @@ test("[DECK-32] keys and buttons paint an element over others, or under them", a
   expect([forward, front, await orderIn(sectionOf(editor))]).toStrictEqual([["B", "A", "C"], ["B", "C", "A"], ["A", "B", "C"]]);
 });
 
-test("[DECK-40] an element is duplicated with its words, and deleted", async ({ page, command }) => {
+test("[DECK-60] an element is duplicated with its words, and deleted", async ({ page, command }) => {
   const editor = await editDeck(page, { command, html: BOXES });
   await onStage(editor, "A").click();
   await page.keyboard.press("ControlOrMeta+d");
@@ -254,7 +254,7 @@ test("[DECK-40] an element is duplicated with its words, and deleted", async ({ 
   expect(await orderIn(sectionOf(editor))).toStrictEqual(["A", "B", "C"]);
 });
 
-test("[DECK-40] what is cut from one slide is pasted on another", async ({ page, command }) => {
+test("[DECK-60] what is cut from one slide is pasted on another", async ({ page, command }) => {
   const editor = await editDeck(page, { command, html: `${BOXES}<section><h1>Two</h1></section>` });
   await onStage(editor, "B").click();
   await page.keyboard.press("ControlOrMeta+x");

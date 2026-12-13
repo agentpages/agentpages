@@ -51,7 +51,7 @@ const slotIn = (deck: ViewedDeck): string | undefined => {
   return slot.hidden ? undefined : slot.style.transform;
 };
 
-test("[DECK-41] a slide is added after the one that a person is at, empty and with the look of that", async () => {
+test("[DECK-61] a slide is added after the one that a person is at, empty and with the look of that", async () => {
   const deck = await editDeck(THREE);
   toolIn(deck, "Add a slide").click();
   await deck.pass();
@@ -60,7 +60,7 @@ test("[DECK-41] a slide is added after the one that a person is at, empty and wi
   expect([drawnIn(deck), sectionIn(deck).getAttribute("style"), sectionIn(deck).getAttribute("lang")]).toStrictEqual(["", "background: rgb(254, 243, 199);", "de"]);
 });
 
-test("[DECK-41] the first slide of a deck is added by a person too", async () => {
+test("[DECK-61] the first slide of a deck is added by a person too", async () => {
   const deck = await editDeck("");
   const before = ["Duplicate the slide", "Skip the slide in a show", "Delete the slide"].map((name) => toolIn(deck, name).disabled);
   toolIn(deck, "Add a slide").click();
@@ -70,7 +70,7 @@ test("[DECK-41] the first slide of a deck is added by a person too", async () =>
   expect([before, titles(deck), placeIn(deck), savedBy(deck)]).toStrictEqual([[true, true, true], ["", ""], "2 / 2 browse", 2]);
 });
 
-test("[DECK-41] a copy of a slide has all that is on it, and is skipped if that is", async () => {
+test("[DECK-61] a copy of a slide has all that is on it, and is skipped if that is", async () => {
   const deck = await editDeck(THREE);
   go(deck, 1);
   toolIn(deck, "Skip the slide in a show").click();
@@ -85,7 +85,7 @@ test("[DECK-41] a copy of a slide has all that is on it, and is skipped if that 
   expect([titles(deck), savedBy(deck)]).toStrictEqual([["One", ", skipped: Two", "Two", "Three"], 3]);
 });
 
-test.each(["Delete", "Backspace"])("[DECK-41] %s deletes the slide that has the focus, and goes to the next", async (key) => {
+test.each(["Delete", "Backspace"])("[DECK-61] %s deletes the slide that has the focus, and goes to the next", async (key) => {
   const deck = await editDeck(THREE);
   go(deck, 1);
   press(key);
@@ -97,7 +97,7 @@ test.each(["Delete", "Backspace"])("[DECK-41] %s deletes the slide that has the 
   expect([titles(deck), placeIn(deck)]).toStrictEqual([[], "0 / 0 browse"]);
 });
 
-test("[DECK-41] a key that is for a slide of the strip does nothing to one when the focus is elsewhere", async () => {
+test("[DECK-61] a key that is for a slide of the strip does nothing to one when the focus is elsewhere", async () => {
   const deck = await editDeck(THREE);
   inside(deck.element, ".box").focus();
   press("Delete");
@@ -122,7 +122,7 @@ const DROPS: [line: number, to: number, slot: string | undefined, after: string]
   [2, 480, "translate(0px, 493px)", "One [A] [B] Three Two"],
 ];
 
-test.each(DROPS)("[DECK-41] the line %d that is dragged to %d px goes to where the line shows", async (line, to, slot, after) => {
+test.each(DROPS)("[DECK-61] the line %d that is dragged to %d px goes to where the line shows", async (line, to, slot, after) => {
   const deck = await editDeck(THREE, { outline: SECTIONS });
   pullLine(deck, { line, to });
   const held = [slotIn(deck), lineOf(deck, line).classList.contains("held")];
@@ -132,7 +132,7 @@ test.each(DROPS)("[DECK-41] the line %d that is dragged to %d px goes to where t
   expect([slotIn(deck), deck.element.querySelector(".strip .held"), titles(deck).join(" ")]).toStrictEqual([undefined, null, after]);
 });
 
-test("[DECK-41] a drag that is given up leaves the slides in order, and a press that does not move goes to the slide", async () => {
+test("[DECK-61] a drag that is given up leaves the slides in order, and a press that does not move goes to the slide", async () => {
   const deck = await editDeck(THREE);
   pullLine(deck, { line: 0, to: 280 });
   const held = slotIn(deck);
@@ -147,7 +147,7 @@ test("[DECK-41] a drag that is given up leaves the slides in order, and a press 
   expect([placeIn(deck), saidIn(deck), savedBy(deck)]).toStrictEqual(["3 / 3 browse", "Slide 3 of 3: Three", 0]);
 });
 
-test("[DECK-41] a finger scrolls the strip, unless it holds a slide for a while first", async () => {
+test("[DECK-61] a finger scrolls the strip, unless it holds a slide for a while first", async () => {
   const deck = await editDeck(THREE);
   const touch = { pointerType: "touch" };
   pullLine(deck, { line: 0, to: 280, ...touch });
@@ -168,7 +168,7 @@ test("[DECK-41] a finger scrolls the strip, unless it holds a slide for a while 
   expect(placeIn(deck)).toBe("2 / 3 browse");
 });
 
-test("[DECK-41] a slide that is dragged to an edge of the strip scrolls that", async () => {
+test("[DECK-61] a slide that is dragged to an edge of the strip scrolls that", async () => {
   const deck = await editDeck(THREE);
   pullLine(deck, { line: 0, to: 390 });
   drawFrame();
@@ -194,7 +194,7 @@ const SHIFTS: [line: number, keys: string[], after: string][] = [
   [4, ["ArrowLeft", "ArrowLeft", "ArrowLeft", "ArrowLeft", "ArrowLeft"], "Three One [A] Two [B]"],
 ];
 
-test.each(SHIFTS)("[DECK-41] the line %d goes with Alt and %j a step at a time, and keeps the focus", async (line, keys, after) => {
+test.each(SHIFTS)("[DECK-61] the line %d goes with Alt and %j a step at a time, and keeps the focus", async (line, keys, after) => {
   const deck = await editDeck(THREE, { outline: SECTIONS });
   go(deck, line);
   const button = document.activeElement;

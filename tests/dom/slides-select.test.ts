@@ -20,7 +20,7 @@ const saidAfter = (deck: ViewedDeck, keys: readonly (string | [string, KeyboardE
 
 const wordsOf = (deck: ViewedDeck, words: string): Element => [...sectionIn(deck).querySelectorAll("[data-element]")].findLast((element) => element.textContent === words) ?? sectionIn(deck);
 
-test("[DECK-37] each click on an element goes one step further in, and then stays beside that", async () => {
+test("[DECK-57] each click on an element goes one step further in, and then stays beside that", async () => {
   const deck = await editDeck(DEEP);
   const clicked = ["One", "One", "One", "One", "Two", "Three", "Four"].map((words) => {
     click(deck, { on: wordsOf(deck, words) });
@@ -30,7 +30,7 @@ test("[DECK-37] each click on an element goes one step further in, and then stay
   expect(clicked).toStrictEqual(["Group of 2, 1 of 2", "Group of 2, 1 of 2", "Heading: One, 1 of 2", "Heading: One, 1 of 2", "Text: Two, 2 of 2", "Text: Three, 2 of 2", "Heading: Four, 2 of 2"]);
 });
 
-test("[DECK-37] a click on nothing selects nothing, and with Shift leaves what is selected", async () => {
+test("[DECK-57] a click on nothing selects nothing, and with Shift leaves what is selected", async () => {
   const deck = await editDeck(BOXES);
   click(deck, { on: elementIn(deck, "A") });
   click(deck, { on: elementIn(deck, "B"), shiftKey: true });
@@ -44,7 +44,7 @@ test("[DECK-37] a click on nothing selects nothing, and with Shift leaves what i
   expect([saidIn(deck), shownOver(deck, "outline"), shownOver(deck, "grip")]).toStrictEqual(["Nothing selected", [], []]);
 });
 
-test("[DECK-37] a click on one of several selects that one", async () => {
+test("[DECK-57] a click on one of several selects that one", async () => {
   const deck = await editDeck(BOXES);
   press("a", { ctrlKey: true });
   const all = saidIn(deck);
@@ -53,7 +53,7 @@ test("[DECK-37] a click on one of several selects that one", async () => {
   expect([all, saidIn(deck)]).toStrictEqual(["3 selected", "Group of 1, 2 of 3"]);
 });
 
-test("[DECK-37] what is in something that is selected takes the place of that", async () => {
+test("[DECK-57] what is in something that is selected takes the place of that", async () => {
   const deck = await editDeck(DEEP);
   click(deck, { on: wordsOf(deck, "Four") });
   click(deck, { on: wordsOf(deck, "Three"), shiftKey: true });
@@ -64,7 +64,7 @@ test("[DECK-37] what is in something that is selected takes the place of that", 
   expect([two, saidIn(deck)]).toStrictEqual(["2 selected", "2 selected"]);
 });
 
-test("[DECK-37] Tab walks through what stands together, Enter goes in and Escape out", async () => {
+test("[DECK-57] Tab walks through what stands together, Enter goes in and Escape out", async () => {
   const deck = await editDeck(DEEP);
 
   expect(saidAfter(deck, ["Tab", "Enter", "Tab", ["Tab", { shiftKey: true }], "Enter", "Enter", "Escape", "Escape", "Escape"])).toStrictEqual([
@@ -80,7 +80,7 @@ test("[DECK-37] Tab walks through what stands together, Enter goes in and Escape
   ]);
 });
 
-test("[DECK-37] Tab leaves the slide after the last element, and before the first", async () => {
+test("[DECK-57] Tab leaves the slide after the last element, and before the first", async () => {
   const deck = await editDeck(DEEP);
   const taken = [press("Tab", { shiftKey: true }), press("Tab"), press("Tab", { shiftKey: true }), press("Tab", { shiftKey: true })];
 
@@ -88,7 +88,7 @@ test("[DECK-37] Tab leaves the slide after the last element, and before the firs
   expect([press("Escape"), press("Escape")]).toStrictEqual([true, false]);
 });
 
-test("[DECK-37] a frame selects what it touches, and not what it begins on or what is locked", async () => {
+test("[DECK-57] a frame selects what it touches, and not what it begins on or what is locked", async () => {
   const deck = await editDeck(BOXES.replace('<div style="position:absolute;width:300px;height:200px;left:500px', '<div locked style="position:absolute;width:300px;height:200px;left:500px'));
   pull(deck, { on: sectionIn(deck), path: [{ x: 100, y: 100 }, { x: 240, y: 240 }, { x: 900, y: 700 }, { x: 900, y: 300 }] });
   const held = [shownOver(deck, "marquee"), shownOver(deck, "outline").length, shownOver(deck, "grip")];
@@ -99,7 +99,7 @@ test("[DECK-37] a frame selects what it touches, and not what it begins on or wh
   expect([saidIn(deck), shownOver(deck, "marquee"), savedBy(deck)]).toStrictEqual(["2 selected", [], 0]);
 });
 
-test("[DECK-37] a frame with Shift adds to what is selected, and one that touches nothing selects nothing", async () => {
+test("[DECK-57] a frame with Shift adds to what is selected, and one that touches nothing selects nothing", async () => {
   const deck = await editDeck(BOXES);
   click(deck, { on: elementIn(deck, "C") });
   drag(deck, { on: sectionIn(deck), path: [{ x: 100, y: 100 }, { x: 240, y: 240 }], shiftKey: true });
@@ -109,7 +109,7 @@ test("[DECK-37] a frame with Shift adds to what is selected, and one that touche
   expect([added, saidIn(deck)]).toStrictEqual(["2 selected", "Nothing selected"]);
 });
 
-test("[DECK-37] a group that fills the slide is gone through, and a frame in it selects what it holds", async () => {
+test("[DECK-57] a group that fills the slide is gone through, and a frame in it selects what it holds", async () => {
   const deck = await editDeck(`<section><div style="position:absolute;left:0px;top:0px;width:1920px;height:1080px"><div style="${BOX};left:200px;top:200px"><p>A</p></div></div></section>`);
   const [all] = [...sectionIn(deck).children];
   const inner = all?.firstElementChild;
@@ -126,7 +126,7 @@ test("[DECK-37] a group that fills the slide is gone through, and a frame in it 
   expect(shownOver(deck, "outline")).toStrictEqual(["0 0 960 540"]);
 });
 
-test("[DECK-37] a picture that fills the slide is what the others are on, and is dragged only once it is selected", async () => {
+test("[DECK-57] a picture that fills the slide is what the others are on, and is dragged only once it is selected", async () => {
   const deck = await editDeck('<section><shape kind="rect" style="position:absolute;left:0px;top:0px;width:1920px;height:1080px"></shape></section>');
   const picture = sectionIn(deck).firstElementChild ?? sectionIn(deck);
   const path = [{ x: 50, y: 50 }, { x: 250, y: 250 }];
@@ -138,7 +138,7 @@ test("[DECK-37] a picture that fills the slide is what the others are on, and is
   expect([framed, placeOf(deck, "")]).toStrictEqual([["0 0 1920 1080", []], "200 200 1920 1080"]);
 });
 
-test("[DECK-37] a mouse over an element shows what a click would select, and not what is selected", async () => {
+test("[DECK-57] a mouse over an element shows what a click would select, and not what is selected", async () => {
   const deck = await editDeck(BOXES);
   const over = (on: Element, held = {}): unknown => {
     point("pointermove", { on, at: { x: 0, y: 0 }, ...held });
@@ -153,14 +153,14 @@ test("[DECK-37] a mouse over an element shows what a click would select, and not
   expect([over(elementIn(deck, "A")), over(elementIn(deck, "B"), { pointerType: "touch" }), over(elementIn(deck, "B"), { buttons: 1 })]).toStrictEqual([[[], "move"], [[], "move"], [[], "move"]]);
 });
 
-test("[DECK-37] only the first button of the first pointer does something", async () => {
+test("[DECK-57] only the first button of the first pointer does something", async () => {
   const deck = await editDeck(BOXES);
   const taken = [{ button: 2 }, { isPrimary: false }, {}].map((held) => !point("pointerdown", { on: elementIn(deck, "A"), at: { x: 0, y: 0 }, ...held }));
 
   expect([taken, saidIn(deck)]).toStrictEqual([[false, false, true], "Group of 1, 1 of 3"]);
 });
 
-test("[DECK-37] another finger does not move what the first holds", async () => {
+test("[DECK-57] another finger does not move what the first holds", async () => {
   const deck = await editDeck(BOXES);
   const box = inside(deck.element, ".box");
   pull(deck, { on: elementIn(deck, "A"), path: [{ x: 300, y: 300 }, { x: 400, y: 300 }], altKey: true });
@@ -172,7 +172,7 @@ test("[DECK-37] another finger does not move what the first holds", async () => 
   expect([held, placeOf(deck, "A")]).toStrictEqual([[], "300 200 300 200"]);
 });
 
-test("[DECK-37] a line is hit also a little beside it", async () => {
+test("[DECK-57] a line is hit also a little beside it", async () => {
   const deck = await editDeck('<section><line from="100,100" to="900,100" style="border:2px solid #000000"></line></section>');
   const line = sectionIn(deck).querySelector("line[data-element]");
   ShadowRoot.prototype.elementFromPoint = (x, y) => (x === 50 && y === 75 ? line : null);
@@ -195,7 +195,7 @@ const NAMES: [html: string, said: string][] = [
   ['<chart>{"mark":"bar","x":"a","y":["b"],"title":"Orders"}\n\na,b\n1,2</chart>', "Chart: Orders"],
 ];
 
-test.each(NAMES)("[DECK-37] %s is said as what it is", async (html, said) => {
+test.each(NAMES)("[DECK-57] %s is said as what it is", async (html, said) => {
   const deck = await editDeck(`<section>${html}</section>`);
   press("Tab");
 
@@ -204,7 +204,7 @@ test.each(NAMES)("[DECK-37] %s is said as what it is", async (html, said) => {
 
 const pinned = (id: string, left: number): NewThing => ({ id, kind: "shape", set: { position: "absolute", left: `${String(left)}px`, top: "200px", width: "300px", height: "200px" } });
 
-test("[DECK-37] a group without a size has the outline of what it holds, and is dragged by that", async () => {
+test("[DECK-57] a group without a size has the outline of what it holds, and is dragged by that", async () => {
   const deck = await editDeck("<section></section>");
   await deck.commit(slideEdit("s1", { ops: [{ op: "insert", root: "elements", things: [{ id: "g", kind: "group", set: { position: "absolute", left: "0px", top: "0px" }, holds: [pinned("a", 200), pinned("b", 800)] }], at: { side: "end" } }] }));
   await deck.pass();
@@ -218,7 +218,7 @@ test("[DECK-37] a group without a size has the outline of what it holds, and is 
   expect([left, top, width, shape().style.left]).toStrictEqual(["100px", "20px", "", "200px"]);
 });
 
-test("[DECK-31] who may only read has nothing to change the deck by", async () => {
+test("[DECK-51] who may only read has nothing to change the deck by", async () => {
   const deck = await viewDeck({ html: BOXES });
   const taken = point("pointerdown", { on: elementIn(deck, "A"), at: { x: 300, y: 300 } });
   press("Tab");
@@ -226,7 +226,7 @@ test("[DECK-31] who may only read has nothing to change the deck by", async () =
   expect([taken, deck.element.querySelectorAll(".overlay, .tools").length, inside(deck.element, ".box").getAttribute("role"), saidIn(deck)]).toStrictEqual([true, 0, "group", ""]);
 });
 
-test("[DECK-31] nothing is changed in a show, and all can be again after it", async () => {
+test("[DECK-51] nothing is changed in a show, and all can be again after it", async () => {
   const deck = await editDeck(BOXES);
   const box = inside(deck.element, ".box");
   const stateOf = (): unknown[] => [box.getAttribute("role"), box.tabIndex, inside(deck.element, ".bar .tools").hidden, inside(deck.element, ".strip .tools").hidden, shownOver(deck, "outline").length];
@@ -239,7 +239,7 @@ test("[DECK-31] nothing is changed in a show, and all can be again after it", as
   expect([before, show, stateOf()]).toStrictEqual([["application", 0, false, false, 1], [["group", -1, true, true, 0], true, false], ["application", 0, false, false, 0]]);
 });
 
-test("[DECK-31] a link is opened with ⌘ or Ctrl, and else only selected", async () => {
+test("[DECK-51] a link is opened with ⌘ or Ctrl, and else only selected", async () => {
   const deck = await editDeck('<section><p><a href="https://a.test/">A</a></p></section>');
   const link = (): Element => sectionIn(deck).querySelector("a") ?? sectionIn(deck);
   click(deck, { on: link() });

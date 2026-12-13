@@ -14,7 +14,7 @@ const dragA = (deck: ViewedDeck, [x, y]: [number, number], held: Partial<Paramet
   drag(deck, { on: elementIn(deck, "A"), path: [{ x: 300, y: 300 }, { x: 300 + x, y: 300 + y }], altKey: true, ...held });
 };
 
-test("[DECK-32] a dragged element follows the pointer, and is written once, when it is dropped", async () => {
+test("[DECK-52] a dragged element follows the pointer, and is written once, when it is dropped", async () => {
   const deck = await editDeck(BOXES);
   pull(deck, { on: elementIn(deck, "A"), path: [{ x: 300, y: 300 }, { x: 410, y: 410 }, { x: 440, y: 420 }], altKey: true });
   const held = [placeOf(deck, "A"), shownOver(deck, "outline"), shownOver(deck, "grip"), savedBy(deck)];
@@ -27,7 +27,7 @@ test("[DECK-32] a dragged element follows the pointer, and is written once, when
   expect([placeOf(deck, "A"), savedBy(deck), saidIn(deck)]).toStrictEqual(["340 320 300 200", 1, "At 340, 320, 300 by 200"]);
 });
 
-test("[DECK-32] a drag is shown once for each picture that is drawn, and its last place counts", async () => {
+test("[DECK-52] a drag is shown once for each picture that is drawn, and its last place counts", async () => {
   const deck = await editDeck(BOXES);
   const box = inside(deck.element, ".box");
   point("pointerdown", { on: elementIn(deck, "A"), at: { x: 300, y: 300 }, altKey: true });
@@ -42,7 +42,7 @@ test("[DECK-32] a drag is shown once for each picture that is drawn, and its las
   expect([before, drawn, placeOf(deck, "A")]).toStrictEqual(["200 200 300 200", "400 200 300 200", "500 200 300 200"]);
 });
 
-test("[DECK-32] a press that hardly moves is no drag, and for a finger that is further", async () => {
+test("[DECK-52] a press that hardly moves is no drag, and for a finger that is further", async () => {
   const deck = await editDeck(BOXES);
   dragA(deck, [4, 0]);
   dragA(deck, [14, 0], { pointerType: "touch" });
@@ -54,7 +54,7 @@ test("[DECK-32] a press that hardly moves is no drag, and for a finger that is f
   expect([still, placeOf(deck, "A"), savedBy(deck)]).toStrictEqual(["200 200 300 200", "222 200 300 200", 2]);
 });
 
-test("[DECK-32] a drag that ends where it began writes nothing", async () => {
+test("[DECK-52] a drag that ends where it began writes nothing", async () => {
   const deck = await editDeck(BOXES);
   drag(deck, { on: elementIn(deck, "A"), path: [{ x: 300, y: 300 }, { x: 400, y: 300 }, { x: 300, y: 300 }], altKey: true });
   await deck.pass();
@@ -67,7 +67,7 @@ const GIVEN_UP: Record<string, (deck: ViewedDeck) => void> = {
   "when the browser takes the pointer": (deck) => { point("lostpointercapture", { on: inside(deck.element, ".box"), at: { x: 0, y: 0 } }); },
 };
 
-test.each(Object.entries(GIVEN_UP))("[DECK-32] a drag that is given up %s leaves all as it was", async (_way, giveUp) => {
+test.each(Object.entries(GIVEN_UP))("[DECK-52] a drag that is given up %s leaves all as it was", async (_way, giveUp) => {
   const deck = await editDeck(BOXES);
   pull(deck, { on: elementIn(deck, "A"), path: [{ x: 300, y: 300 }, { x: 400, y: 400 }] });
   giveUp(deck);
@@ -77,7 +77,7 @@ test.each(Object.entries(GIVEN_UP))("[DECK-32] a drag that is given up %s leaves
   expect([placeOf(deck, "A"), savedBy(deck), shownOver(deck, "grip")]).toStrictEqual(["200 200 300 200", 0, ["100 100 150 100 0"]]);
 });
 
-test("[DECK-32] no key does anything else during a drag", async () => {
+test("[DECK-52] no key does anything else during a drag", async () => {
   const deck = await editDeck(BOXES);
   pull(deck, { on: elementIn(deck, "A"), path: [{ x: 300, y: 300 }, { x: 400, y: 400 }], altKey: true });
   const taken = [press("Delete"), press("ArrowRight")];
@@ -116,7 +116,7 @@ test.each(Object.entries(SNAPS))("[SLIDE-10] an element snaps to %s", async (_wh
   expect(placeOf(deck, "A")).toBe(place);
 });
 
-test("[DECK-34] with Shift an element goes along one axis, the one that it went further on", async () => {
+test("[DECK-54] with Shift an element goes along one axis, the one that it went further on", async () => {
   const deck = await editDeck(BOXES);
   dragA(deck, [100, 60], { shiftKey: true });
   const across = placeOf(deck, "A");
@@ -125,7 +125,7 @@ test("[DECK-34] with Shift an element goes along one axis, the one that it went 
   expect([across, placeOf(deck, "A")]).toStrictEqual(["300 200 300 200", "300 100 300 200"]);
 });
 
-test("[DECK-34] a drag of one of those that are selected takes all of them along", async () => {
+test("[DECK-54] a drag of one of those that are selected takes all of them along", async () => {
   const deck = await editDeck(BOXES);
   click(deck, { on: elementIn(deck, "B") });
   click(deck, { on: elementIn(deck, "A"), shiftKey: true });
@@ -135,7 +135,7 @@ test("[DECK-34] a drag of one of those that are selected takes all of them along
   expect([placeOf(deck, "A"), placeOf(deck, "B"), savedBy(deck)]).toStrictEqual(["210 220 300 200", "810 260 300 200", 1]);
 });
 
-test("[DECK-34] an element that is not selected is taken alone, and with Shift beside those that are", async () => {
+test("[DECK-54] an element that is not selected is taken alone, and with Shift beside those that are", async () => {
   const deck = await editDeck(BOXES);
   click(deck, { on: elementIn(deck, "B") });
   dragA(deck, [10, 0]);
@@ -152,7 +152,7 @@ const HELD: Record<string, [look: string, after: Record<string, string>]> = {
   "with a margin": ["position:absolute;left:100px;top:50px;width:300px;height:200px;margin-left:30px;margin-top:40px", { left: "80px", top: "30px", width: "300px", height: "200px", "margin-left": "30px", "margin-top": "40px" }],
 };
 
-test.each(Object.entries(HELD))("[DECK-34] an element that is held %s goes as far as it is dragged", async (_how, [look, after]) => {
+test.each(Object.entries(HELD))("[DECK-54] an element that is held %s goes as far as it is dragged", async (_how, [look, after]) => {
   const deck = await editDeck(`<section><div style="${look}"><p>A</p></div></section>`);
   if (after.right === "auto" && after.bottom === "auto") laid.set(elementIn(deck, "A").dataset.element ?? "", { left: 100, top: 0, width: 300, height: 200 });
   dragA(deck, [10, 20]);
@@ -162,7 +162,7 @@ test.each(Object.entries(HELD))("[DECK-34] an element that is held %s goes as fa
 
 const LINES = `<section><shape id="a" kind="rect" style="${BOX};left:100px;top:100px">A</shape><line from="a" to="900,200" style="border:4px solid #000000"></line><line from="300,600" to="900,700" style="border:4px solid #000000"></line></section>`;
 
-test("[DECK-34] a line is dragged by its points, and one that is bound goes where its element goes", async () => {
+test("[DECK-54] a line is dragged by its points, and one that is bound goes where its element goes", async () => {
   const deck = await editDeck(LINES);
   const [bound, loose] = [...sectionIn(deck).querySelectorAll("line[data-element]")];
   if (bound === undefined || loose === undefined) throw new Error("There are no lines.");
@@ -204,7 +204,7 @@ const FLOWS: Record<string, [look: string, areas: [string, Area][], to: [number,
   "a row that runs back": ["display:flex;flex-direction:row-reverse", across, [120, 140], "46 50 0 50 0", "A B C"],
 };
 
-test.each(Object.entries(FLOWS))("[DECK-34] what stands in %s is dragged to another place in it", async (_flow, [look, areas, [x, y], slot, order]) => {
+test.each(Object.entries(FLOWS))("[DECK-54] what stands in %s is dragged to another place in it", async (_flow, [look, areas, [x, y], slot, order]) => {
   const deck = await flowing(look, areas);
   const at = areas[1]?.[1] ?? { left: 0, top: 0 };
   pull(deck, { on: elementIn(deck, "B"), path: [{ x: at.left + 10, y: at.top + 10 }, { x, y }] });
@@ -216,7 +216,7 @@ test.each(Object.entries(FLOWS))("[DECK-34] what stands in %s is dragged to anot
   expect(elementIn(deck, "B").style.position).toBe("");
 });
 
-test("[DECK-34] what is put back to its place in a flow is not written", async () => {
+test("[DECK-54] what is put back to its place in a flow is not written", async () => {
   const deck = await flowing("display:flex", across);
   drag(deck, { on: elementIn(deck, "B"), path: [{ x: 400, y: 150 }, { x: 320, y: 150 }, { x: 280, y: 150 }] });
   await deck.pass();
@@ -224,7 +224,7 @@ test("[DECK-34] what is put back to its place in a flow is not written", async (
   expect([flowIn(deck), savedBy(deck)]).toStrictEqual([["A", "B", "C"], 0]);
 });
 
-test("[DECK-34] what is dragged out of a flow is pinned on the slide, and has the look that it had from there", async () => {
+test("[DECK-54] what is dragged out of a flow is pinned on the slide, and has the look that it had from there", async () => {
   const deck = await flowing("display:flex", across);
   pull(deck, { on: elementIn(deck, "B"), path: [{ x: 400, y: 150 }, { x: 1000, y: 800 }], altKey: true });
   const slots = shownOver(deck, "slot");
@@ -236,7 +236,7 @@ test("[DECK-34] what is dragged out of a flow is pinned on the slide, and has th
   expect(savedBy(deck)).toBe(1);
 });
 
-test("[DECK-37] what is locked can be selected, and neither dragged nor resized", async () => {
+test("[DECK-57] what is locked can be selected, and neither dragged nor resized", async () => {
   const deck = await editDeck(BOXES.replace('<div style="position', '<div locked style="position'));
   dragA(deck, [100, 100]);
   await deck.pass();

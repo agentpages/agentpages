@@ -1,10 +1,8 @@
+import { MOST_DEEP } from "@agentpages/protocol";
 import { type Entries, inRoot } from "../entries/entries.js";
 import { isPresent, type DocumentLayout, thingsIn } from "../things/things.js";
 import { type Standing, standingIn, type Stands } from "../things/tree.js";
 import { EditRefused } from "./refusal.js";
-
-/** How many things may stand in each other, each in the next. */
-export const MOST_DEEP = 64;
 
 const countIn = (entries: Entries, root: string): number => [...thingsIn(inRoot(entries, root)).values()].filter(isPresent).length;
 
