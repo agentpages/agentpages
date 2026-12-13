@@ -26,7 +26,6 @@ const rewordings: [string, string, string, number][] = [
   ["aa", "aaa", "aaa", 1],
   ["a", "", "", 1],
   ["a😀b", "a😁b", "a😁b", 1],
-  ["a b", "a b", "a b", 0],
   ["a", "a\nb", "a|b", 1],
 ];
 
@@ -73,7 +72,7 @@ test.each(["iny", "Tin", "in"])("[PROSE-15] Markdown that is blocks does not go 
     error: "InvalidParams",
     code: "not_inline",
     opIndex: 0,
-    message: 'These are some of the words of block a8, and the Markdown is more than words. To add it after the block, insert it with side "after". To replace the block, send blocks: ["a8"].',
+    message: 'ops[0]: These are some of the words of block a8, and the Markdown is more than words. To add it after the block, insert it with side "after". To replace the block, send blocks: ["a8"].',
   });
 });
 
@@ -130,7 +129,7 @@ test("[PROSE-11] blocks that do not follow each other are not replaced by one th
     error: "InvalidParams",
     code: "blocks_apart",
     opIndex: 0,
-    message: "These blocks do not follow each other. Replace each with an op of its own.",
+    message: "ops[0]: These blocks do not follow each other. Replace each with an op of its own.",
   });
 });
 

@@ -14,6 +14,7 @@ const detailEntries = {
   opIndex: v.exactOptional(CountSchema),
   code: v.exactOptional(IdSchema),
   current: v.exactOptional(v.string()),
+  topic: v.exactOptional(IdSchema),
 };
 
 export const ErrorDataSchema: Raw<ErrorData> = v.object({ ...detailEntries, retryable: v.boolean() });

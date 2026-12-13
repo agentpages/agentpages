@@ -9,7 +9,9 @@ export const pagesVersions: Handler<PagesVersionsParams, PagesVersionsResult, Pr
   {
     target: readablePage(),
     run: async ({ params }, tx) => {
-      const { rows, next } = await list({ tx, prefix: versionsPrefix(params.pageId), paging: params });
+      const listed = await list({ tx, prefix: versionsPrefix(params.pageId), paging: params });
+      if (!listed.ok) return listed;
+      const { rows, next } = listed.value;
       const versions = rows.map(([, stored]) => stored);
       return ok(parsed(TOOL_SCHEMAS.pages_versions.result, { versions, ...next }));
     },

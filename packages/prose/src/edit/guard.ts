@@ -13,9 +13,9 @@ const isSpare = ({ node }: Block): boolean => node.type === schema.nodes.pending
 
 const check = ({ ifHash, force }: Guard, { hashes, current }: { hashes: string[]; current: string }): void => {
   if (force === true) return;
-  const ask = `If what is there now may go, send ifHash: ${JSON.stringify(hashes.length === 1 ? hashes[0] : hashes)}.`;
-  if (ifHash === undefined) throw new Refused("guard_missing", { message: `Whole blocks need a guard. ${ask}`, current });
-  if (!hashes.every((hash) => [ifHash].flat().includes(hash))) throw new Refused("guard_mismatch", { message: `The hash does not match what is there now. ${ask}`, current });
+  const key = `send ifHash: ${JSON.stringify(hashes.length === 1 ? hashes[0] : hashes)}`;
+  if (ifHash === undefined) throw new Refused("guard_missing", { message: `This takes whole blocks away, and current has what they say. If all of that may go, ${key}.`, current });
+  if (!hashes.every((hash) => [ifHash].flat().includes(hash))) throw new Refused("guard_mismatch", { message: `This changed, by somebody or by an edit of yours, since the read your ifHash is from, and current has what it says now. If your change still fits that, ${key}. If not, change your content first.`, current });
 };
 
 /** Whether quoted words are all that their block holds. */

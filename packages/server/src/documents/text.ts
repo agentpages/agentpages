@@ -10,8 +10,8 @@ const TEXT: DocumentId = { collection: BODY, id: MAIN };
 
 const insteadOf = (content: PageContent): string =>
   content.kind === "html"
-    ? "This page is HTML, not a document. Read it with pages_get and change it with pages_publish."
-    : `This page is of the type ${content.typeId}, which is no document. Read it with state_list and change it with state_commit.`;
+    ? "pageId: this page is HTML, not a document. Read it with pages_get and change it with pages_publish."
+    : `pageId: this page is of the type ${content.typeId}, which is no document. Read it with state_list and change it with state_commit.`;
 
 /** The text of a page that is a document. */
 export const textOf = async (tx: Reader, page: Page): Promise<Outcome<DocumentId>> => {

@@ -1,9 +1,9 @@
-import { HOST_OPERATION_SCHEMAS, METHOD_SCHEMAS, type Schema, TOOL_SCHEMAS, toolInputSchema, validate } from "@agentpages/protocol";
+import { HOST_OPERATION_SCHEMAS, METHOD_SCHEMAS, type Schema, toolInputSchema, validate } from "@agentpages/protocol";
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
 import { isObject } from "./support/json.ts";
 import { shapeOfType } from "./support/shapes.ts";
-import { hostRows, methodRows, notificationRows, numberIn, toolRows } from "./support/spec.ts";
+import { hostRows, methodRows, notificationRows, numberIn, spec, toolRows } from "./support/spec.ts";
 import {
   inputSchemaVerdict,
   methodToolRows,
@@ -21,7 +21,13 @@ const HAS_ID_KEYED_MAPS = new Set(["types_publish"]);
 /** Bytes are a string in JSON Schema, which says that it holds base64 and not that the base64 is canonical. */
 const HAS_BYTES = new Set(["files_put", "state_commit"]);
 
-const exact = TOOL_NAMES.filter((tool) => !HAS_ID_KEYED_MAPS.has(tool) && !HAS_BYTES.has(tool));
+/** The ops of a document are one object in JSON Schema, which lists the fields of all ops together. */
+const HAS_OPS_AS_ONE = new Set(["doc_edit"]);
+
+/** That a domain is an origin is told when one is not, and is no part of the listing. */
+const HAS_ORIGINS = new Set(["pages_publish"]);
+
+const exact = TOOL_NAMES.filter((tool) => !HAS_ORIGINS.has(tool) && !HAS_ID_KEYED_MAPS.has(tool) && !HAS_BYTES.has(tool) && !HAS_OPS_AS_ONE.has(tool));
 
 const standalone = ["TypeInfo", "LogRecord", "Capability", "agentpages/state/committed params", ...notificationRows.map(({ name }) => `${name} params`)];
 
@@ -66,7 +72,7 @@ test.each(TOOL_NAMES)("[PKG-1] the input schema of %s is JSON Schema 2020-12 and
   const { shape } = subject(`${tool} params`);
   const accepts = inputSchemaVerdict(tool);
 
-  expect(toolInputSchema(tool)).toMatchObject({ $schema: "https://json-schema.org/draft/2020-12/schema" });
+  expect(toolInputSchema(tool)).not.toHaveProperty("$schema");
   fc.assert(
     fc.property(shape.valid, (value) => {
       expect(accepts(value)).toBe(true);
@@ -131,7 +137,7 @@ test("[PKG-1] an input schema says that document data and a map of collections a
 
 test("[COMMON-8] an input schema says that a blob is a string of base64, and leaves its canonical form to the Store", () => {
   const put = inputSchemaVerdict("files_put");
-  const params = { opId: OP_ID, pageId: OP_ID, id: "a", name: "a", mimeType: "a" };
+  const params = { opId: OP_ID, pageId: OP_ID, id: "a", name: "a", mimeType: "a/b" };
 
   expect(toolInputSchema("files_put")).toMatchObject({ properties: { blob: { type: "string", contentEncoding: "base64" } } });
   expect(["AA==", "AB==", 7, null].map((blob) => put({ ...params, blob }))).toStrictEqual([true, true, false, false]);
@@ -141,11 +147,38 @@ test.each(TOOL_NAMES)("[STORE-1] the input schema of %s is one object, as MCP as
   const schema = toolInputSchema(tool);
 
   expect(schema.type).toBe("object");
-  expect(new Set(Object.keys(schema))).toStrictEqual(new Set(["$schema", "properties", "required", "type"]));
+  expect(new Set(["$defs", ...Object.keys(schema)])).toStrictEqual(new Set(["$defs", "additionalProperties", "properties", "required", "type"]));
+});
+
+/** The fields of each op of `DocOp`, as the spec declares it, with `?` after those an op may leave out. */
+const declared = new Map(
+  [...spec.slice(spec.indexOf("type DocOp ="), spec.indexOf("type DocView =")).matchAll(/^ {2}\| \{ op: "(?<op>\w+)"; (?<fields>.+?) \};?$/gmu)].map(({ groups }) => [String(groups?.op), String(groups?.fields).split("; ").map((field) => field.replace(/:.*/u, ""))]),
+);
+
+const opsListed = toolInputSchema("doc_edit").properties;
+
+const plain = (field: string): string => field.replace("?", "");
+
+test("[PROSE-32] the ops of doc_edit are listed as one object, with every field of every op once and no other", () => {
+  const fields = [...declared.values()].flat().map(plain);
+
+  expect(opsListed).toMatchObject({ ops: { type: "array", items: { type: "object", required: ["op"], additionalProperties: false } } });
+  expect(opsListed).toHaveProperty("ops.items.properties.op.enum", [...declared.keys()]);
+  expect(opsListed).toHaveProperty("ops.items.properties", Object.fromEntries(["op", ...fields].map((field) => [field, expect.any(Object) as unknown])));
+});
+
+test("[PROSE-32] the op of doc_edit names the fields that go with each, and those it may leave out", () => {
+  const signatures = [...declared].map(([op, fields]) => `${op}: ${fields.join(", ")}`);
+
+  expect(opsListed).toHaveProperty("ops.items.properties.op.description", `The fields of each: ${signatures.join("; ")}.`);
+});
+
+test("[STORE-1] a part that an input schema has more than once is in its $defs", () => {
+  expect(TOOL_NAMES.filter((tool) => "$defs" in toolInputSchema(tool))).toStrictEqual(["doc_edit"]);
+  expect(JSON.stringify(toolInputSchema("doc_edit")).split("Words of one block")).toHaveLength(2);
 });
 
 const EXCHANGES: [string, Record<string, { params: Schema<unknown> }>][] = [
-  ["tool", TOOL_SCHEMAS],
   ["host operation", HOST_OPERATION_SCHEMAS],
   ["method", METHOD_SCHEMAS],
 ];
@@ -153,10 +186,10 @@ const EXCHANGES: [string, Record<string, { params: Schema<unknown> }>][] = [
 const PARAMS = EXCHANGES.flatMap(([kind, schemas]) => Object.entries(schemas).map(([name, { params }]): [string, Schema<unknown>] => [`${kind} ${name}`, params]));
 
 /** The params that start with a field which is not required: these refuse what is no JSON object before anything else. */
-const PAGED_FIRST = new Set(["tool pages_list", "tool types_list", "tool files_list", "method agentpages/files/list", "method agentpages/identity/get"]);
+const PAGED_FIRST = new Set(["method agentpages/files/list", "method agentpages/identity/get"]);
 
 /** The params whose first object has only fields that are not required: an array passes it and fails the next check. */
-const ARRAY_REFUSED = new Set([...PAGED_FIRST, "tool comments_list", "host operation comments_list"]);
+const ARRAY_REFUSED = new Set([...PAGED_FIRST, "host operation comments_list"]);
 
 const firstIssue = (schema: Schema<unknown>, input: unknown): unknown => {
   const checked = validate(schema, input);

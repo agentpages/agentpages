@@ -140,6 +140,9 @@ export const within = <N extends { collection: string }>(collection: string, nam
 /** The params that commit `ops` to the page scope, under an `opId` of their own. */
 export const committing = (ops: readonly unknown[]): { scope: string; opId: string; ops: readonly unknown[] } => ({ scope: "page", opId: opId(), ops });
 
+/** A commit of some document that no case looks at. */
+export const touching = (): { scope: string; opId: string; ops: readonly unknown[] } => committing([within("touched", put("a", {}))]);
+
 /** The params that read one document of the page scope. */
 export const doc = (id: string): { scope: string; collection: string; id: string } => ({ scope: "page", collection: TASKS, id });
 
@@ -194,8 +197,8 @@ export interface Acting extends Surface {
 /** Publishes a second version of the type of the page, which declares these collections, and moves the page to it. */
 export const retyped = async (driver: Driver, { page: n, collections }: { page: number; collections: object }): Promise<void> => {
   const alice = actingAs(driver, agent(1));
-  await alice.ok(TYPE_PUBLISH, having(type(n, 1), ["collections", collections]));
-  await alice.ok(PUBLISH, having(page(n, 1), ["content", typed(n, 2)]));
+  await alice.ok(TYPE_PUBLISH, having(type(n, 1), { collections }));
+  await alice.ok(PUBLISH, having(page(n, 1), { content: typed(n, 2) }));
 };
 
 export type ActingCases = Record<string, (acting: Acting, driver: Driver) => Promise<Check>>;
@@ -208,8 +211,8 @@ const plain: Prepare = (_, n) => Promise.resolve(html(n));
 /** Page 1 through the tools of its owner, and page 2 through the view of a link holder who may write, with that holder. */
 export const twoSides = async (driver: Driver, prepare: Prepare = plain): Promise<[Surface, Surface, Visit]> => {
   const alice = actingAs(driver, agent(1));
-  await alice.ok(PUBLISH, having(page(1, 0), ["content", await prepare(alice, 1)]));
-  await alice.ok(PUBLISH, having(page(2, 0), ["content", await prepare(alice, 2)]));
+  await alice.ok(PUBLISH, having(page(1, 0), { content: await prepare(alice, 1) }));
+  await alice.ok(PUBLISH, having(page(2, 0), { content: await prepare(alice, 2) }));
   const holder = viewer(2, (await alice.ok(SET_ACCESS, sharing(2, LINK_WRITE))).url);
   return [toolsOf(driver, { by: 1, on: 1 }), viewOf(driver, holder), holder];
 };

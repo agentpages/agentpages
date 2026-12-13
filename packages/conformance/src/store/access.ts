@@ -146,7 +146,7 @@ export const ACCESS_CASES: Cases = {
 export const HOST_CASES: Cases = {
   "[HOST-1] pages_open returns the page and what the host renders": async (driver) => {
     const alice = actingAs(driver, agent(1));
-    await alice.ok(PUBLISH, having(page(1, 0), ["content", { ...html(1), ...guards(1) }]));
+    await alice.ok(PUBLISH, having(page(1, 0), { content: { ...html(1), ...guards(1) } }));
     const linked = await alice.ok(SET_ACCESS, sharing(1, LINK_READ));
     return {
       got: await opens(driver, anonymous(linked.url)),
@@ -156,9 +156,9 @@ export const HOST_CASES: Cases = {
 
   "[HOST-3] the view is the page's own html, or that of its type version, with the type": async (driver) => {
     const alice = actingAs(driver, agent(1));
-    const deck = await alice.ok(TYPE_PUBLISH, having(type(2, 0), ["content", { html: markup(2), ...guards(2) }]));
+    const deck = await alice.ok(TYPE_PUBLISH, having(type(2, 0), { content: { html: markup(2), ...guards(2) } }));
     const own = await alice.ok(PUBLISH, page(1, 0));
-    const ofType = await alice.ok(PUBLISH, having(page(3, 0), ["content", typed(2, 1)]));
+    const ofType = await alice.ok(PUBLISH, having(page(3, 0), { content: typed(2, 1) }));
     return {
       got: [await opens(driver, viewer(1, own.url)), await opens(driver, viewer(1, ofType.url))],
       want: [

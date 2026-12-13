@@ -10,7 +10,7 @@ export const TEXTS = "texts";
 
 /** Publishes the first version of type `n`, whose `texts` are live and whose `tasks` are not, and returns the content of a page of it. */
 export const ofTexts = async (alice: Session, n: number): Promise<PageContent> => {
-  await alice.ok(TYPE_PUBLISH, having(type(n, 0), ["collections", { [TEXTS]: { live: LETTERS }, tasks: collection({}) }]));
+  await alice.ok(TYPE_PUBLISH, having(type(n, 0), { collections: { [TEXTS]: { live: LETTERS }, tasks: collection({}) } }));
   return typed(n, 1);
 };
 
