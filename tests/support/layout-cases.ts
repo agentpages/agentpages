@@ -102,6 +102,7 @@ const MEANT: LayoutCase[] = [
   { name: "a picture that bleeds off the slide", html: photo({ at: [1700, 900, 400, 300] }), finds: [] },
   { name: "a label whose fill goes past the edge and whose words do not", html: words("Tab", { at: [-20, 100, 200, 60], look: "padding-left:40px;background-color:#eeeeee" }), finds: [] },
   { name: "a picture pinned half out of its card", html: group({ at: [100, 100, 300, 200], look: "background-color:#eeeeee" }, photo({ at: [200, -50, 200, 100] })), finds: [] },
+  { name: "a card with a box in it that is pinned half out of another card", html: group({ at: [100, 100, 300, 200], look: "background-color:#eeeeee" }, group({ at: [200, 50, 200, 100], look: "background-color:#dddddd" }, `<div style="width:150px;height:50px;background-color:#cccccc"></div>`)), finds: [] },
   { name: "a box that a margin pulls out of its card", html: group({ at: [100, 100, 300, 200], look: "background-color:#eeeeee" }, `<div style="margin-left:-20px;width:100px;height:50px;background-color:#cccccc"></div>`), finds: [] },
   { name: "large words that are as pale as large words may be", html: words("Pale", { at: [100, 100, 400, 80], look: "font-size:44px;color:#808080" }), finds: [] },
   { name: "words that stand out from a colour of a gradient", html: fill({ at: [90, 90, 500, 80], look: "background-image:linear-gradient(90deg,#222222,#eeeeee)" }) + words("Dark", { at: [100, 100, 400, 60] }), finds: [] },
@@ -164,6 +165,18 @@ export const saidOf: { html: string; finding: LayoutFinding }[] = [
   {
     html: group({ at: [100, 200, 300, 100], look: "background-color:#eeeeee" }, `<div style="width:500px;height:150px;background-color:#cccccc"></div>`),
     finding: { kind: "overflow", elements: [{ id: "n1", box: { x: 100, y: 200, width: 300, height: 100 } }], content: { width: 500, height: 150 } },
+  },
+  {
+    html: `<chart ${styled({ at: [1700, 100, 600, 400], look: "font-size:24px" })}>${CSV}</chart>`,
+    finding: { kind: "off_canvas", elements: [{ id: "n1", box: { x: 1700, y: 100, width: 600, height: 400 } }], past: { right: 380 } },
+  },
+  {
+    html: words("Some words", { at: [100, 100, 400, 60] }) + fill({ at: [90, 90, 500, 80] }),
+    finding: { kind: "overlap", elements: [{ id: "n1", box: { x: 100, y: 100, width: 400, height: 60 } }, { id: "n2", box: { x: 90, y: 90, width: 500, height: 80 } }], area: 3584 },
+  },
+  {
+    html: words(LONG, { at: [100, 100, 400, 60], look: "padding-left:40px" }),
+    finding: { kind: "overflow", elements: [{ id: "n1", box: { x: 100, y: 100, width: 400, height: 60 } }], content: { width: 440, height: 299 } },
   },
   {
     html: words("Words", { at: [100, 100, 400, 60], look: "color:#808080" }),

@@ -8,20 +8,22 @@ interface Asking extends Pick<Mounted, "inspect" | "print"> {
   begin: () => void;
 }
 
+const nothing = (): void => {};
+
 /** Asks a view about its page, once it is initialized. */
 export const askingView = (peer: Peer, timeoutMs: number): Asking => {
-  const state = { begin: (): void => {} };
+  let begin = nothing;
   const initialized = new Promise<void>((resolve) => {
-    state.begin = resolve;
+    begin = resolve;
   });
   const ask = async <M extends Asked>(method: M, params: Methods[M]["params"]): Promise<Methods[M]["result"] | undefined> => {
     await initialized;
-    const reply = await peer.request({ method, params, timeoutMs });
-    const read = validate(METHOD_SCHEMAS[method].result, reply.kind === "result" ? reply.result : undefined);
+    const { result } = { result: undefined, ...(await peer.request({ method, params, timeoutMs })) };
+    const read = validate(METHOD_SCHEMAS[method].result, result);
     return read.ok ? read.value : undefined;
   };
   return {
-    begin: state.begin,
+    begin,
     inspect: (parts) => ask("agentpages/view/inspect", { parts }),
     print: (asked) => ask("agentpages/view/print", asked),
   };
