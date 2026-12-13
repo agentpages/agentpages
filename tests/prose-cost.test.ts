@@ -2,6 +2,7 @@ import { proseModel, TEXT } from "@agentpages/prose";
 import { Fragment } from "prosemirror-model";
 import { expect, test, vi } from "vitest";
 import * as Y from "yjs";
+import { idBytes, structUpdate, varString } from "./support/forged.ts";
 import { doneBy, editedIn, idAt, kept, type Kept, keyOf, markerOf, mergedInto, readText, writtenAs } from "./support/prose-live.ts";
 
 const documentOf = (blocks: number): Kept => writtenAs(Array.from({ length: blocks }, (_, at) => `Paragraph ${String(at)} with **some** words.`).join("\n\n"));
@@ -153,4 +154,38 @@ test("[PROSE-26] thousands of entries that name the same letters are read at onc
   const [time] = timesOf(document, [manySayings(document, 6000)]);
 
   expect(time).toBeLessThan(1000);
+});
+
+/** What a person whose Yjs client has this number writes in a new document. */
+const writtenFirst = (client: number, write: (text: Y.Text) => void): Uint8Array => {
+  const yjs = new Y.Doc();
+  yjs.clientID = client;
+  write(yjs.getText(TEXT));
+  return Y.encodeStateAsUpdate(yjs);
+};
+
+/** A letter of client 3 between two others, the one before and the one after. */
+const between = (clock: number, [origin, right]: [Y.ID, Y.ID]): Uint8Array =>
+  structUpdate({ client: 3, clock, struct: [0xc0 | 4, ...idBytes(origin), ...idBytes(right), ...varString("x")] });
+
+/** The last letter of client 3, as many each put before the last one, and as many more that all say they are between the letter of client 1 and that last letter. */
+const farNeighbours = (count: number): Uint8Array => {
+  const [first, second, last] = [Y.createID(1, 0), Y.createID(2, 0), Y.createID(3, 0)];
+  return Y.mergeUpdates([
+    writtenFirst(3, (text) => { text.insert(0, "r"); }),
+    ...Array.from({ length: count }, (_, at) => between(1 + at, [second, Y.createID(3, at)])),
+    ...Array.from({ length: count }, (_, at) => between(1 + count + at, [first, last])),
+  ]);
+};
+
+test("[LIVE-3] thousands of letters that name a neighbour far away among letters of the same person merge at once", () => {
+  const document = kept();
+  const block = writtenFirst(2, (text) => {
+    text.insert(0, "z");
+    text.insertEmbed(1, markerOf({ type: "textblock", id: "a" }));
+  });
+  mergedInto(document, Y.mergeUpdates([writtenFirst(1, (text) => { text.insert(0, "l"); }), block]));
+  const [time] = timesOf(document, [farNeighbours(6000)]);
+
+  expect(time).toBeLessThan(400);
 });

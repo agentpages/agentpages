@@ -1,4 +1,4 @@
-import { blocksIn, type Difference, differenceOf, schema, stepWritten, TEXT } from "@agentpages/prose";
+import { blocksIn, type Difference, differenceOf, runsIn, schema, stepWritten, TEXT } from "@agentpages/prose";
 import * as fc from "fast-check";
 import type { Node } from "prosemirror-model";
 import { Transform } from "prosemirror-transform";
@@ -148,6 +148,36 @@ test("[LIVE-12] what fits exactly is one change, where each thing done counts 10
   const bytes = 2 * 100 + 3 * JSON.stringify(["b", unmarked]).length;
 
   expect([bytes - 1, bytes].map((most) => sizesOf(replaced, most).length)).toStrictEqual([2, 1]);
+});
+
+/** A text of two blocks after a change of it, and how many changes that took when none may have more than so many bytes. */
+const rewritten = (change: (doc: Transform) => Transform, most: number): { text: Y.Text; changes: number } => {
+  const text = textOf(["abc", "def"]);
+  const changed = vi.fn<() => void>();
+  text.observeDeep(changed);
+  written(text, [change(new Transform(docIn(text))), most]);
+  return { text, changes: changed.mock.calls.length };
+};
+
+const bytesOf = (values: readonly unknown[]): number => values.reduce<number>((sum, one) => sum + 100 + 3 * JSON.stringify(one).length, 0);
+
+const attributesIn = (text: Y.Text): unknown[] => runsIn(text).map(({ marker }) => Array.from(marker?.entries() ?? []));
+
+test("[LIVE-12] new styles of letters that stay are one change when they fit exactly, and else two", () => {
+  const bold = [schema.mark("bold")];
+  const style = Object.assign(Object.fromEntries(Object.keys(schema.marks).map((mark): [string, unknown] => [mark, null])), { bold: {} });
+  const bytes = bytesOf([style, style]);
+  const restyled = (doc: Transform): Transform => doc.replaceWith(1, 4, [schema.text("a", bold), schema.text("b"), schema.text("c", bold)]);
+
+  expect([bytes - 1, bytes].map((most) => rewritten(restyled, most).changes)).toStrictEqual([2, 1]);
+});
+
+const quoted = (doc: Transform): Transform => doc.replaceWith(0, 10, ["abc", "def"].map((letters) => schema.node("textblock", { kind: "quote" }, schema.text(letters))));
+
+test("[LIVE-12] new attributes of blocks that stay are one change when they fit exactly, and else two", () => {
+  const bytes = bytesOf(attributesIn(rewritten(quoted, Infinity).text));
+
+  expect([bytes - 1, bytes].map((most) => rewritten(quoted, most).changes)).toStrictEqual([2, 1]);
 });
 
 test("[LIVE-12] blocks that are too large for one change by what they are, and not by their letters, are made in some that fit", () => {
