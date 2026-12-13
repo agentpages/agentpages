@@ -24,18 +24,21 @@ const folds = new Map<string, Folded>();
  */
 const isStartOf = ({ parts }: LiveDocument, { count, last }: Folded): boolean => last !== undefined && last.every((byte, at) => byte === parts[count - 1]?.[at]);
 
+/** The fold with the parts of the document that came after it. */
 const caughtUp = ({ parts }: LiveDocument, fold: Folded): Folded =>
-  parts.slice(fold.count).reduce(({ session, count, yjs }, last) => {
-    Y.applyUpdate(yjs, last);
-    return { session, count: count + 1, last, yjs };
-  }, fold);
+  fold.yjs.transact(() =>
+    parts.slice(fold.count).reduce(({ session, count, yjs }, last) => {
+      Y.applyUpdate(yjs, last);
+      return { session, count: count + 1, last, yjs };
+    }, fold),
+  );
 
 const foldOf = (document: LiveDocument): Folded => {
-  const cached = folds.get(document.session);
-  folds.delete(document.session);
-  if (cached !== undefined && isStartOf(document, cached)) return caughtUp(document, cached);
-  const { session, parts } = document;
-  return { session, count: parts.length, last: parts.at(-1), yjs: folded(parts) };
+  const { session } = document;
+  const cached = folds.get(session);
+  folds.delete(session);
+  const isCached = cached !== undefined && isStartOf(document, cached);
+  return caughtUp(document, isCached ? cached : { session, count: 0, last: undefined, yjs: folded([]) });
 };
 
 const keep = (fold: Folded): void => {
