@@ -26,7 +26,7 @@ export const serve = (serving: Serving, ports: HostPorts): Mounted => {
   const begin = (): void => {
     if (view.status !== "connecting") return;
     view.status = "ready";
-    inspector.begin();
+    beginAsking();
     view.stopPings = startPings({ peer, timers: ports.timers, timeoutMs, lost });
   };
   const peer = createPeer(ports, {
@@ -35,7 +35,7 @@ export const serve = (serving: Serving, ports: HostPorts): Mounted => {
       if (method === UI_INITIALIZED) begin();
     },
   });
-  const inspector = askingView(peer, timeoutMs);
+  const { begin: beginAsking, ...asking } = askingView(peer, timeoutMs);
   const stopPoll = startPoll([serving, ports], {
     live: () => capability.state?.liveChanges === true && (view.status === "ready" || view.status === "unresponsive"),
     send: (params) => {
@@ -49,7 +49,7 @@ export const serve = (serving: Serving, ports: HostPorts): Mounted => {
     peer.close();
   };
   return {
-    inspect: inspector.inspect,
+    ...asking,
     close: () => {
       view.closed ??= close();
       return view.closed;

@@ -159,6 +159,8 @@ export interface State {
 export interface ViewHandlers {
     // (undocumented)
     inspect?: (params: Methods["agentpages/view/inspect"]["params"]) => Promise<Methods["agentpages/view/inspect"]["result"]>;
+    // (undocumented)
+    print?: (params: Methods["agentpages/view/print"]["params"]) => Promise<Methods["agentpages/view/print"]["result"]>;
 }
 
 // (No @packageDocumentation comment for this package)

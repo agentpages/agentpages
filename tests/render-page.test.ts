@@ -17,7 +17,7 @@ test("[RENDER-11] a picture is taken once the page is loaded and has asked for n
   expect(before).toStrictEqual(["loaded", "scrollTo 30"]);
   expect(early).toBe(false);
   expect(calls).toStrictEqual(["loaded", "scrollTo 30", "scrollTo 30", "capture", "measure"]);
-  await expect(picture).resolves.toStrictEqual({ png: "UE5H", settled: true, page: { width: 800, height: 2000 }, diagnostics: [], diagnosticsTruncated: false });
+  await expect(picture).resolves.toStrictEqual({ data: "UE5H", settled: true, page: { width: 800, height: 2000 }, diagnostics: [], diagnosticsTruncated: false });
 });
 
 test("[RENDER-11] a request that is pending holds the picture back until 500 ms after its end", async () => {
@@ -59,7 +59,7 @@ test("[RENDER-12] a picture of a page that does not settle is taken all the same
   await pass(1);
 
   expect(early).toBe(false);
-  await expect(picture).resolves.toMatchObject({ settled: false, png: "UE5H" });
+  await expect(picture).resolves.toMatchObject({ settled: false, data: "UE5H" });
 });
 
 const INSPECTION = { seq: 3, parts: ["s1", "s2"], reports: [{ part: "s2", findings: [], truncated: false }] };
@@ -69,14 +69,14 @@ test("[RENDER-27] a picture of a part is taken at once when the view has answere
   await pass(0);
 
   expect(calls).toStrictEqual(["loaded", "inspect s2", "scrollTo 0", "capture", "measure"]);
-  await expect(picture).resolves.toMatchObject({ settled: true, png: "UE5H", inspection: INSPECTION });
+  await expect(picture).resolves.toMatchObject({ settled: true, data: "UE5H", inspection: INSPECTION });
 });
 
 test("[RENDER-26] a picture says nothing of the parts of a page whose view has none", async () => {
   const { picture } = taking({}, { parts: ["s2"] });
   await pass(0);
 
-  expect(await picture).toStrictEqual({ png: "UE5H", settled: true, page: { width: 800, height: 2000 }, diagnostics: [], diagnosticsTruncated: false });
+  expect(await picture).toStrictEqual({ data: "UE5H", settled: true, page: { width: 800, height: 2000 }, diagnostics: [], diagnosticsTruncated: false });
 });
 
 test("[RENDER-27] there is no picture of a part that the view did not show in time", async () => {
@@ -85,6 +85,34 @@ test("[RENDER-27] there is no picture of a part that the view did not show in ti
 
   await expect(picture).resolves.toBeUndefined();
   expect(calls).toStrictEqual(["loaded", "inspect s2"]);
+});
+
+const PRINTOUT = { seq: 3, parts: ["s1", "s2"], sheets: ["s2"], sheet: { width: 1920, height: 1080 }, losses: [] };
+
+test("[VIEW-21] a file is made at once when the view has laid the page out, and comes with what it has", async () => {
+  const { calls, picture } = taking({ print: () => Promise.resolve(PRINTOUT) }, { print: { as: "pdf", part: "s2" } });
+  await pass(0);
+
+  expect(calls).toStrictEqual(["loaded", "print pdf s2", "scrollTo 0", "file s2", "measure"]);
+  expect(await picture).toStrictEqual({ data: "RklMRQ==", settled: true, page: { width: 800, height: 2000 }, printout: PRINTOUT, diagnostics: [], diagnosticsTruncated: false });
+});
+
+test.each([
+  ["lays out nothing", { ...PRINTOUT, sheets: [] }],
+  ["cannot lay it out", undefined],
+])("[DECK-97] no file is made of a page whose view %s", async (_, printout) => {
+  const { calls, picture } = taking({ print: () => Promise.resolve(printout) }, { print: { as: "png" } });
+  await pass(0);
+
+  expect((await picture)?.printout).toStrictEqual(printout);
+  expect(calls).not.toContain("file");
+});
+
+test("[DECK-97] there is no file of a page that the view did not lay out in time", async () => {
+  const { picture } = taking({ print: () => new Promise(() => {}) }, { print: { as: "png" } });
+  await pass(10_000);
+
+  await expect(picture).resolves.toBeUndefined();
 });
 
 test("[RENDER-12] a picture of a page whose fonts never load is taken all the same", async () => {

@@ -12,9 +12,9 @@ const nothing = (): void => {};
 /**
  * Fills the document the server sent with one page, for a picture of it: the same frame as in the shell, with nothing
  * around it. The element `deployment` holds the capability of the Store, the `url`, the `version` and the `src` of the page,
- * and the `pass` that proves it is a render. `inspect` of what it returns shows parts of the page alone.
+ * and the `pass` that proves it is a render. Of what it returns, `inspect` shows parts of the page alone, and `print` lays it out for a file.
  */
-export const mountRender = (document: Document): Pick<Mounted, "inspect"> => {
+export const mountRender = (document: Document): Pick<Mounted, "inspect" | "print"> => {
   const { capability, held } = readDeployment(document);
   const { origin } = document.location;
   const url = String(held.url);

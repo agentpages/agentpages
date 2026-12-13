@@ -36,6 +36,22 @@ test("[RENDERER-1] a render is over once its process has ended, and not before",
   expect(ended).toHaveBeenCalledTimes(1);
 });
 
+test("[DECK-97] a process that makes a file is told of what, and has 30 seconds for it once the page settled", async () => {
+  const rendering = renderingWith();
+  const rendered = rendering.renderer.render(() => Promise.resolve({ ...JOB, print: { as: "pdf" } }));
+  await pass();
+  const child = current(rendering);
+  child.say({ kind: "ready" });
+  child.say({ kind: "opened" });
+  await pass(39_999);
+  const before = [...child.got];
+  await pass(1);
+
+  expect(before).toMatchObject([{ print: { as: "pdf" } }]);
+  expect(child.got.at(-1)).toBe("SIGTERM");
+  await expect(rendered).resolves.toStrictEqual({ kind: "overrun" });
+});
+
 test("[RENDER-23] every render has a process that no other had", async () => {
   const rendering = renderingWith();
   const both = [rendering.renderer.render(begin), rendering.renderer.render(begin)];

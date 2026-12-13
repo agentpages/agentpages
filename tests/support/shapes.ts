@@ -1,7 +1,8 @@
 import { parseSync, type TSSignature, type TSTupleElement, type TSType, type TSTypeReference } from "oxc-parser";
 import { RULES, type RuleName } from "./rules.ts";
 import { ANYTHING, array, type Bounds, type Field, format, later, literal, object, record, type Shape, simple, tuple, union } from "./values.ts";
-import { numberIn, typeBlocks } from "./spec.ts";
+import { LIST_BOUNDS } from "./list-bounds.ts";
+import { typeBlocks } from "./spec.ts";
 
 /** Section 2.1 of the spec: the rule a field follows, by its name. Every number is a count unless named here. */
 const FIELD_RULES: Record<string, RuleName> = {
@@ -69,6 +70,8 @@ const FIELD_RULES: Record<string, RuleName> = {
   "BoardFinding.size": "boardSide",
   "BoardView.text": "quote",
   "where.text": "quote",
+  "sheet.width": "sheetSide",
+  "sheet.height": "sheetSide",
   "viewport.width": "side",
   "viewport.height": "side",
 };
@@ -90,19 +93,7 @@ const OF_THEIR_OWN = new Set(["boxes"]);
 const KEY_RULES: Record<string, RuleName> = { collections: "id", guides: "id", exports: "exportFormat" };
 
 /** The items of these lists are ids. */
-const ITEM_RULES: Record<string, RuleName> = { parts: "id" };
-
-const MAX_PARTS = numberIn(/such as slides, at most (\d+)\. The view/u);
-
-/** Sections 4.5, 5.4 and 5.5: a thread has at least one entry, a render at most so many diagnostics. */
-const LIST_BOUNDS: Record<string, Bounds> = {
-  entries: { min: 1, max: Infinity },
-  diagnostics: { min: 0, max: numberIn(/At most (\d+) diagnostics are returned/u) },
-  findings: { min: 0, max: numberIn(/A `PartReport` has at most (\d+) of them/u) },
-  "LayoutFinding.elements": { min: 1, max: 2 },
-  parts: { min: 0, max: MAX_PARTS },
-  reports: { min: 0, max: MAX_PARTS },
-};
+const ITEM_RULES: Record<string, RuleName> = { parts: "id", sheets: "id", losses: "loss" };
 
 /** Fields the tables use in shorthand and no `ts` block declares. */
 const UNDECLARED_FIELDS: Record<string, string> = {

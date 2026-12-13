@@ -10,8 +10,10 @@ import { Capability } from '@agentpages/protocol';
 import { HostRequest } from '@agentpages/protocol';
 import { Inspection } from '@agentpages/protocol';
 import { Port } from '@agentpages/protocol';
+import { Printout } from '@agentpages/protocol';
 import { Timers } from '@agentpages/protocol';
 import { ViewerAccess } from '@agentpages/protocol';
+import { ViewPrintParams } from '@agentpages/protocol';
 import { ViewRequest } from '@agentpages/protocol';
 
 // @public
@@ -63,6 +65,7 @@ export const mount: (input: Serving & {
 export interface Mounted {
     close(): Promise<void>;
     inspect(parts: string[]): Promise<Inspection | undefined>;
+    print(asked: ViewPrintParams): Promise<Printout | undefined>;
 }
 
 // @public

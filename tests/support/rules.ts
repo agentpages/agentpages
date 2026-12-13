@@ -2,8 +2,6 @@ import * as fc from "fast-check";
 import { numberIn, textIn } from "./spec.ts";
 import { applyEdit, isString, type Rule, stringRule } from "./string-rule.ts";
 
-const countIn = (sentence: RegExp): number => Number(textIn(sentence).replaceAll(",", ""));
-
 /** What section 2.1 and the sections it points to state in numbers and words. */
 const STATED = {
   idLength: numberIn(/match `\^\[A-Za-z0-9_-\]\{1,(\d+)\}\$`/u),
@@ -16,13 +14,15 @@ const STATED = {
   nameTo: numberIn(/`mimeType` are \d+ to (\d+) characters/u),
   descriptionTo: numberIn(/`quote` are at most (\d+)\./u),
   bodyTo: numberIn(/`guides` are at most (\d+)\./u),
-  coordinate: countIn(/a coordinate is from −[\d,]+ to ([\d,]+),/u),
-  boardSide: countIn(/and a side from 1 to ([\d,]+)\./u),
-  gap: countIn(/A `gap` is 0 to ([\d,]+) and/u),
-  columns: countIn(/`columns` 1 to ([\d,]+)\./u),
-  span: countIn(/A side of the box of a `region` is 1 to ([\d,]+),/u),
-  boardText: countIn(/`text` is at most ([\d,]+) characters/u),
-  steps: countIn(/`points` is 1 to ([\d,]+) steps/u),
+  coordinate: numberIn(/a coordinate is from −[\d,]+ to ([\d,]+),/u),
+  boardSide: numberIn(/and a side from 1 to ([\d,]+)\./u),
+  sheetSide: numberIn(/each with sides of 1 to ([\d,]+) px/u),
+  loss: numberIn(/`losses` of at most ([\d,]+) characters/u),
+  gap: numberIn(/A `gap` is 0 to ([\d,]+) and/u),
+  columns: numberIn(/`columns` 1 to ([\d,]+)\./u),
+  span: numberIn(/A side of the box of a `region` is 1 to ([\d,]+),/u),
+  boardText: numberIn(/`text` is at most ([\d,]+) characters/u),
+  steps: numberIn(/`points` is 1 to ([\d,]+) steps/u),
   reservedFormat: textIn(/A key of `exports` is an id, as in section 2\.1, other than `(\w+)`/u),
 };
 
@@ -37,8 +37,7 @@ const MAX_COUNT = 2 ** STATED.countBits - 1;
 
 const charactersOf = (alphabet: string): fc.Arbitrary<string> => fc.constantFrom(...Array.from(alphabet));
 
-const madeOf = (alphabet: string) => (text: string): boolean =>
-  Array.from(text).every((character) => alphabet.includes(character));
+const madeOf = (alphabet: string) => (text: string): boolean => Array.from(text).every((character) => alphabet.includes(character));
 
 const textOf = (alphabet: string, length: fc.StringConstraints): fc.Arbitrary<string> =>
   fc.string({ ...length, unit: charactersOf(alphabet) });
@@ -270,6 +269,8 @@ export const RULES = {
   color: stringRule({ accepts: isColor, valid: hex(6).map((digits) => `#${digits}`), extremes: ["#fff", "#FFFFFF", "ffffff0"] }),
   coordinate: integerRule(-STATED.coordinate, STATED.coordinate),
   boardSide: integerRule(1, STATED.boardSide),
+  sheetSide: integerRule(1, STATED.sheetSide),
+  loss: sized(0, STATED.loss),
   columns: integerRule(1, STATED.columns),
   gap: integerRule(0, STATED.gap),
   span: integerRule(1, STATED.span),

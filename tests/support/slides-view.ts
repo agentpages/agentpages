@@ -1,5 +1,7 @@
-import { DECK, SLIDE } from "@agentpages/protocol";
+import { DECK, SLIDE, UI_INITIALIZE } from "@agentpages/protocol";
 import { mountSlidesView } from "@agentpages/slides";
+import { bench, initialized, STATELESS } from "./client.ts";
+import type { Heard } from "./fake-host.ts";
 import { layOut } from "./layout.ts";
 import { inside, openStoredView, type OpenView, type Viewing as PageViewing } from "./opened-view.ts";
 import { type DeckToStore, storeDeck, type StoredDeck } from "./stored-deck.ts";
@@ -25,8 +27,17 @@ export const viewDeck = async ({ refuses, leaves, lacks, access, ...deck }: View
   return openStored(await storeDeck(deck), { refuses, leaves, lacks, access });
 };
 
+/** Asks the view of a host without state, which has no deck to show. */
+export const askWithoutDeck = async (method: string, params: object): Promise<Heard> => {
+  const { host, ports } = bench();
+  const mounting = mountSlidesView(document.createElement("div"), ports);
+  await host.answer(UI_INITIALIZE, initialized(STATELESS));
+  await mounting;
+  return host.ask(method, params);
+};
+
 /** The slide on the stage, or in a small picture of the strip. */
-export const sectionIn = (deck: ViewedDeck, box = ".box"): Element => {
+export const sectionIn = (deck: ViewedDeck, box = ".box"): HTMLElement => {
   const section = inside(deck.element, `${box} .slide`).shadowRoot?.querySelector("section");
   if (section === null || section === undefined) throw new Error("There is no slide.");
   return section;

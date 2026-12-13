@@ -4,6 +4,9 @@ import { end, ended, type RenderProcess } from "./process.js";
 
 const CAPTURE_MS = 5000;
 
+/** A file takes longer than a picture: it has every slide of a long deck. */
+const FILE_MS = 30_000;
+
 /**
  * What a new process renders, once it has ended. A process that ends while the page is open was stopped by the page:
  * the page kept it busy past its deadline, or crashed it. It rejects when the process never opened the page.
@@ -15,7 +18,7 @@ export const run = async (child: RenderProcess, task: Task): Promise<Rendered> =
     if (report.kind === "picture") state.rendered = report;
     if (report.kind !== "opened") return;
     state.rendered = { kind: "overrun" };
-    move(task.settleTimeoutMs + CAPTURE_MS);
+    move(task.settleTimeoutMs + (task.print === undefined ? CAPTURE_MS : FILE_MS));
   });
   if (state.rendered === undefined) throw new Error("The browser failed.");
   return state.rendered;

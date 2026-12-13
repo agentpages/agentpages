@@ -195,7 +195,7 @@ test.each(REVISIONS)("[RENDER-4] a render returns its result as structuredConten
   expect(validate(TOOL_SCHEMAS.pages_render.result, rendered.structuredContent)).toMatchObject({ ok: true, value: { version: 1 } });
   expect(wired(rendered.content)).toStrictEqual([
     { type: "text", text: JSON.stringify(rendered.structuredContent) },
-    { type: "image", mimeType: "image/png", data: PICTURE.png },
+    { type: "image", mimeType: "image/png", data: PICTURE.data },
   ]);
 });
 

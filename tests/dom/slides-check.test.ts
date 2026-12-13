@@ -1,11 +1,9 @@
-import { type LayoutFinding, type PartReport, UI_INITIALIZE } from "@agentpages/protocol";
-import { mountSlidesView } from "@agentpages/slides";
+import type { LayoutFinding, PartReport } from "@agentpages/protocol";
 import { expect, onTestFinished, test } from "vitest";
-import { bench, initialized, STATELESS } from "../support/client.ts";
 import { caseDecks, deckOf, group, type LayoutCase, measuredOf, photo, saidOf, words } from "../support/layout-cases.ts";
 import { paint } from "../support/painted.ts";
 import { inside } from "../support/opened-view.ts";
-import { type ViewedDeck, viewDeck } from "../support/slides-view.ts";
+import { askWithoutDeck, type ViewedDeck, viewDeck } from "../support/slides-view.ts";
 import { inTurn } from "../support/store.ts";
 
 const FILES = [{ id: "dusk", mimeType: "image/png", text: "a dusk" }];
@@ -135,12 +133,9 @@ test("[VIEW-11] a view looks at a slide once its pictures can be drawn or cannot
 });
 
 test("[VIEW-11] a view that cannot show a deck has no parts", async () => {
-  const { host, ports } = bench();
-  const mounting = mountSlidesView(document.createElement("div"), ports);
-  await host.answer(UI_INITIALIZE, initialized(STATELESS));
-  await mounting;
+  const { result } = await askWithoutDeck("agentpages/view/inspect", { parts: ["s1"] });
 
-  expect(await host.ask("agentpages/view/inspect", { parts: ["s1"] })).toMatchObject({ result: { seq: 0, parts: [], reports: [] } });
+  expect(result).toStrictEqual({ seq: 0, parts: [], reports: [] });
 });
 
 test("[VIEW-11] a view looks at a slide as it is now", async () => {

@@ -1,7 +1,7 @@
 import type { Picture, Rendered, Renderer, RenderJob } from "@agentpages/server";
 
 /** A picture of a page with nothing wrong. Its bytes are no PNG. */
-export const PICTURE: Picture = { png: "UE5H", settled: true, page: { width: 1280, height: 2400 }, diagnostics: [], diagnosticsTruncated: false };
+export const PICTURE: Picture = { data: "UE5H", settled: true, page: { width: 1280, height: 2400 }, diagnostics: [], diagnosticsTruncated: false };
 
 export interface FakeRenderer {
   renderer: Renderer;
@@ -14,7 +14,7 @@ export const rendererOf = (answer: Picture | Exclude<Rendered, { kind: "picture"
   const jobs: RenderJob[] = [];
   const rendered = (): Rendered => {
     if (answer instanceof Error) throw answer;
-    return "png" in answer ? { kind: "picture", picture: answer } : answer;
+    return "data" in answer ? { kind: "picture", picture: answer } : answer;
   };
   const renderer: Renderer = {
     limits: { maxWidth: 1400, maxHeight: 900, settleTimeoutMs: 10_000 },
