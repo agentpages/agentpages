@@ -244,6 +244,9 @@ export interface Standing {
 export const steppedTo: (step: OrderStep, input: Siblings) => ThingTarget;
 
 // @public
+export const standingAt: (tree: Tree, id: string) => Standing;
+
+// @public
 export interface Thing {
     // (undocumented)
     id: string;

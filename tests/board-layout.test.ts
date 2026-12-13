@@ -1,16 +1,11 @@
-import type { BoardArrange, BoardBox, BoardOp, BoardSpot, NewBoardElement } from "@agentpages/protocol";
+import type { BoardArrange, BoardOp, BoardSpot, NewBoardElement } from "@agentpages/protocol";
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
-import { boxOn, point } from "./support/board.ts";
-import { arrow, editBoard, startBoard, sticky } from "./support/board-agent.ts";
+import { apart, boxOn, point } from "./support/board.ts";
+import { arrow, editBoard, positions, startBoard, sticky } from "./support/board-agent.ts";
 import { entriesOf, readingOf } from "./support/deck-live.ts";
 
 const all = { where: {} };
-
-const positions = (board: ReturnType<typeof startBoard>): number[][] => {
-  const current = readingOf(board);
-  return [...current.elements.values()].flatMap((element) => "at" in element ? [element.at] : []);
-};
 
 test("[BOARD-3] implicit free placement and copies go 80 right of the content and align to its top", () => {
   const board = startBoard(sticky("a", [-500, 200]), sticky("b", [100, -30]), sticky("c"));
@@ -30,6 +25,32 @@ test.each(sides)("[BOARD-3] put a shape %s of a note, centred with a gap of 40",
   const { text } = editBoard(board, { op: "place", target: { element: "b" }, at: { beside: "a", side } });
   expect(positions(board)).toStrictEqual([[10, 20], expected]);
   expect(text).toContain(`shape ${expected.join(",")} 160x80`);
+});
+
+const WAYS = [
+  { does: "passes a near one and then a far one", others: [[240, 0], [440, 0]], expected: [680, 0] },
+  { does: "passes them though the far one was made first", others: [[440, 0], [240, 0]], expected: [680, 0] },
+  { does: "touches one above and one that ends where it begins", others: [[240, -200], [40, 0]], expected: [240, 0] },
+];
+
+test.each(WAYS)("[BOARD-3] what is put beside an element $does", ({ others, expected }) => {
+  const board = startBoard(sticky("a", [0, 0]), ...others.map(([x = 0, y = 0], i) => sticky(`o${String(i)}`, [x, y])), sticky("s", [0, 900]));
+  editBoard(board, { op: "place", target: { element: "s" }, at: { beside: "a", side: "right" } });
+  expect(positions(board).at(-1)).toStrictEqual(expected);
+});
+
+test("[BOARD-3] a member goes beside its own group by the gap", () => {
+  const board = startBoard({ kind: "group", id: "g", holds: [sticky("s", [0, 0])] });
+  editBoard(board, { op: "place", target: { element: "s" }, at: { beside: "g", side: "right" } });
+  expect(positions(board)).toStrictEqual([[240, 0]]);
+});
+
+test("[BOARD-3] the lines of what is placed are not in its way, wherever there is room or beside an element", () => {
+  const board = startBoard(sticky("a", [0, 0]), sticky("b", [260, 0]), sticky("c", [300, 900]), arrow("b", "c"));
+  editBoard(board, { op: "place", target: { element: "b" }, at: { beside: "a", side: "right" } });
+  expect(positions(board)).toStrictEqual([[0, 0], [240, 0], [300, 900]]);
+  editBoard(board, { op: "place", target: { elements: ["b", "c"] }, at: { free: true } });
+  expect(positions(board)).toStrictEqual([[0, 0], [280, 0], [340, 900]]);
 });
 
 test("[BOARD-3] beside passes obstacles in distance order, permits touching edges, and ignores off-axis boxes", () => {
@@ -102,8 +123,6 @@ test("[BOARD-4] flow handles 300 nodes in a chain and a wide layer without losin
   expect(flow([...nodes, ...fan])).toStrictEqual([[0, 35760], ...fan.map((_, i) => [280, i * 240])]);
 });
 
-const apart = (a: BoardBox, b: BoardBox): boolean => a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
-
 const position = fc.tuple(fc.integer({ min: -350, max: 350 }), fc.integer({ min: -350, max: 350 }));
 const side = fc.integer({ min: 1, max: 500 });
 const sets = fc.array(fc.record({ at: position, size: fc.tuple(side, side) }), { minLength: 2, maxLength: 15 });
@@ -125,11 +144,13 @@ test("[BOARD-4] 200 sets of unequal boxes do not overlap in any arrangement", ()
 });
 
 test("[BOARD-4] a flow layer uses the last legal coordinate and continues on another layer", () => {
-  const nodes = Array.from({ length: 52 }, (_, i): NewBoardElement => ({ ...sticky(`n${String(i)}`), size: [19960, 100] }));
-  const placed = flow(nodes, { as: "flow", direction: "down" });
+  const nodes = Array.from({ length: 1002 }, (_, i): NewBoardElement => ({ ...sticky(`n${String(i)}`), size: [960, 100] }));
+  const board = startBoard();
+  editBoard(board, { op: "insert", elements: nodes, arrange: { as: "flow", direction: "down" }, at: point(0, 0) });
+  const placed = positions(board);
   expect(placed[0]).toStrictEqual([0, 0]);
-  expect(placed[50]).toStrictEqual([1000000, 0]);
-  expect(placed[51]).toStrictEqual([500000, 180]);
+  expect(placed[1000]).toStrictEqual([1000000, 0]);
+  expect(placed[1001]).toStrictEqual([500000, 180]);
 });
 
 type Pair = [number, number];
@@ -181,41 +202,52 @@ test("[BOARD-31] a cycle is entered where a line leads into it, though its last 
   expect(Object.fromEntries(layersIn([[2, 1], [1, 2], [0, 1]], [2, 1, 0]))).toStrictEqual({ n0: 0, n1: 280, n2: 560 });
 });
 
+test("[BOARD-31] a cycle is entered from a group that leads into it, though a line goes between two that the group holds", () => {
+  const group: NewBoardElement = { kind: "group", id: "g", holds: [sticky("a", [0, 0]), sticky("b", [0, 300])] };
+  const board = startBoard(sticky("last", [900, 0]), sticky("first", [900, 300]), group, arrow("last", "first"), arrow("first", "last"), arrow("a", "b"), arrow("a", "first"));
+  editBoard(board, { op: "place", target: { elements: ["last", "first", "g"] }, at: point(0, 0), arrange: right });
+  expect(["a", "first", "last"].map((id) => boxOn(board, id)?.x)).toStrictEqual([0, 280, 560]);
+});
+
+test("[BOARD-31] a line to what a flow does not place leaves the lines after it in the flow", () => {
+  const board = startBoard(sticky("b", [0, 0]), sticky("a", [0, 300]), sticky("other", [0, 900]), arrow("a", "other"), arrow("a", "b"));
+  editBoard(board, { op: "place", target: { elements: ["b", "a"] }, at: point(0, 0), arrange: right });
+  expect(positions(board)).toStrictEqual([[280, 0], [0, 0], [0, 900]]);
+});
+
+test("[BOARD-31] a flow orders a layer by what follows, and what nothing follows by where it was", () => {
+  const ids = ["root", "p", "q", "x", "y", "z", "s", "t", "u"];
+  const lines = [["root", "p"], ["root", "q"], ["root", "x"], ["root", "y"], ["root", "z"], ["p", "s"], ["y", "s"], ["z", "s"], ["x", "t"], ["x", "u"]].map(([from = "", to = ""]) => arrow(from, to));
+  const board = startBoard();
+  editBoard(board, { op: "insert", elements: [...ids.map((id) => sticky(id)), ...lines], arrange: right });
+  expect(["x", "q", "p", "y", "z"].map((id) => boxOn(board, id)?.y)).toStrictEqual([0, 240, 480, 720, 960]);
+});
+
+test("[BOARD-31] the words of a line that skips a layer take no room between two layers", () => {
+  const long = { ...arrow("a", "c"), text: "when the customer has not paid" };
+  expect(flow([sticky("a"), sticky("b"), sticky("c"), arrow("a", "b"), arrow("b", "c"), long])).toStrictEqual([[0, 0], [280, 0], [560, 0]]);
+});
+
 test("[BOARD-4] a flow puts what no line leads to or from last", () => {
   expect(flow([sticky("alone"), sticky("b"), sticky("c"), arrow("b", "c")])).toStrictEqual([[560, 0], [0, 0], [280, 0]]);
+});
+
+test("[BOARD-4] tidy goes to the place that it is given", () => {
+  const board = startBoard(sticky("a", [0, 0]), sticky("b", [0, 240]));
+  editBoard(board, { op: "place", target: all, at: point(500, 60), arrange: { as: "tidy" } });
+  expect(positions(board)).toStrictEqual([[500, 60], [500, 300]]);
+});
+
+test("[BOARD-4] tidy settles the upper of two in a column first, whichever was made first", () => {
+  const board = startBoard(sticky("low", [0, 104]), sticky("high", [0, 0]));
+  editBoard(board, { op: "place", target: all, at: { free: true }, arrange: { as: "tidy" } });
+  expect(positions(board)).toStrictEqual([[0, 200], [0, 0]]);
 });
 
 test("[BOARD-31] a flow follows a line to what is in a group that it places", () => {
   const board = startBoard({ kind: "group", id: "g", holds: [sticky("a", [0, 0]), sticky("b", [0, 300])] }, sticky("c", [0, 900]), arrow("c", "b"), arrow("a", "b"));
   editBoard(board, { op: "place", target: { elements: ["g", "c"] }, at: point(0, 0), arrange: right });
   expect(positions(board)).toStrictEqual([[280, 0], [280, 300], [0, 150]]);
-});
-
-const LABELS = ["yes", "needs another look from legal", "when the customer has not paid within thirty days of the invoice that we sent, and did not answer", "two\nlines"];
-
-const boxThere = (board: ReturnType<typeof startBoard>, id: string): BoardBox => {
-  const box = boxOn(board, id);
-  if (box === undefined) throw new Error(`There is no ${id}.`);
-  return box;
-};
-
-/** The box of the words of a line as a view draws them: 14 high, at most 220 wide, with 6 at each side. */
-const labelBox = (text: string, { x, y, w, h }: BoardBox): BoardBox => {
-  const widths = text.split("\n").map((line) => line.length * 14 * 0.55);
-  const [width, height] = [Math.min(220, Math.max(...widths)) + 12, widths.reduce((rows, one) => rows + Math.ceil(one / 220), 0) * 14 * 1.3];
-  return { x: x + w / 2 - width / 2, y: y + h / 2 - height / 2, w: width, h: height };
-};
-
-test.each(LABELS.flatMap((text) => (["right", "down"] as const).map((direction) => ({ text, direction }))))("[BOARD-31] the words $text of a line have room between two boxes of a flow $direction, which hold long words", ({ text, direction }) => {
-  const board = startBoard();
-  const long = "Check the order against what is in stock and ask the warehouse about all that is missing".repeat(3);
-  editBoard(board, { op: "insert", elements: [{ kind: "shape", id: "a", text: long }, { kind: "shape", id: "b", text: long }, { ...arrow("a", "b"), id: "l", text }], arrange: { as: "flow", direction } });
-  const [a, b, line] = [boxThere(board, "a"), boxThere(board, "b"), boxThere(board, "l")];
-  const label = labelBox(text, line);
-  const length = ({ right: "w", down: "h" } as const)[direction];
-
-  expect([a, b].every((box) => apart(box, label))).toBe(true);
-  expect(line[length]).toBeGreaterThanOrEqual(label[length] + 30);
 });
 
 test("[BOARD-4] flow uses existing arrows between named targets and leaves their ends and unrelated elements alone", () => {

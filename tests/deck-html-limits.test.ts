@@ -1,6 +1,6 @@
-import { cpuUsage } from "node:process";
 import { expect, test } from "vitest";
 import { refused } from "./support/deck-html.js";
+import { stepsOf } from "./support/steps.js";
 import { decks } from "./support/trial-decks.js";
 
 const inSlide = (style: string, inner: string): string => `<style>${style}</style><section>${inner}</section>`;
@@ -33,25 +33,18 @@ const WORDY: readonly [what: string, html: string][] = [
   ["rules that all say the same", inSlide("a{b:c}".repeat(16_000), "")],
 ];
 
-/** Ten times what each takes, as a machine in CI is slower and reads them cold. */
-const SECONDS = 2;
-
-/** Seconds of work, whatever else the machine does. */
-const timed = (html: string): { messages: string[]; seconds: number } => {
-  const start = cpuUsage();
-  const messages = refused(html);
-  const { user, system } = cpuUsage(start);
-  return { messages, seconds: (user + system) / 1_000_000 };
-};
+/** What the HTML that takes the most steps takes, and a tenth more. */
+const MOST_STEPS = 5_900_000;
 
 test.for(LIMITS)("[DECK-3] %s are more than is read, and the refusal says so", ([, html, limit]) => {
-  const { messages, seconds } = timed(html);
+  let messages: string[] = [];
+  const steps = stepsOf(() => { messages = refused(html); });
   expect(messages.at(-1)).toContain(limit);
-  expect(seconds).toBeLessThan(SECONDS);
+  expect(steps).toBeLessThan(MOST_STEPS);
 });
 
-test.for(WORDY)("[DECK-3] %s take no longer than their number", ([, html]) => {
-  expect(timed(html).seconds).toBeLessThan(SECONDS);
+test.for(WORDY)("[DECK-3] %s take no more steps than is allowed", ([, html]) => {
+  expect(stepsOf(() => { refused(html); })).toBeLessThan(MOST_STEPS);
 });
 
 test("[DECK-3] of thousands of faults the first hundred come back, and that there are more", () => {

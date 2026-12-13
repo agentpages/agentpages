@@ -1,5 +1,6 @@
 export { applied, type EditBasis } from "./edit/apply.js";
 export { createIds, idsWithin, renamedThings } from "./edit/copies.js";
+export { standingAt } from "./edit/ground.js";
 export { freeId } from "./edit/insert.js";
 export { type NewThing, opsFrom, type ThingOp, jsonFrom, thingsFrom, thingsFromText, type ThingTarget } from "./edit/ops.js";
 export { type OrderStep, reordering, steppedTo } from "./edit/reorder.js";

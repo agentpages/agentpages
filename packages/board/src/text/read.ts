@@ -1,5 +1,5 @@
 import { BoardLookSchema, type BoardLook } from "@agentpages/protocol";
-import { type Entries, entriesIn, hashOfAll } from "@agentpages/things";
+import { type Entries, entriesIn, hashOfAll, standingAt } from "@agentpages/things";
 import * as Y from "yjs";
 import { type BoardScene, ELEMENTS, sceneOf } from "../document/scene.js";
 import { checked } from "../document/validate.js";
@@ -21,7 +21,7 @@ const detail = (scene: BoardScene, id: string): string[] => {
   return [lineOf(scene, element), JSON.stringify(element), ...bound.map((line) => lineOf(scene, line))];
 };
 
-const place = (scene: BoardScene, id: string): string => JSON.stringify(scene.tree.standing.get(id)?.thing.place);
+const place = (scene: BoardScene, id: string): string => JSON.stringify(standingAt(scene.tree, id).thing.place);
 
 const since = (scene: BoardScene, was: Uint8Array[]): string[] => {
   const doc = new Y.Doc();

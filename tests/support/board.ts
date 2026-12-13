@@ -57,3 +57,6 @@ const statedOf = (kind: BoardKind): Map<string, unknown> => {
 
 /** The properties of each kind by section 6.4, each with what it is when it is not written. */
 export const STATED: [BoardKind, Map<string, unknown>][] = BOARD_KINDS.map((kind) => [kind, statedOf(kind)]);
+
+/** Whether two boxes share nothing but an edge. */
+export const apart = (a: BoardBox, b: BoardBox): boolean => a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;

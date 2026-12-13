@@ -11,5 +11,6 @@ export { lineEnds, type LineSurroundings } from "./geometry/ends.js";
 export { pointsOf, strokeThrough } from "./geometry/pen.js";
 export { TEXT_SIZES, wordRoom } from "./geometry/words.js";
 export { bindableAt } from "./geometry/under.js";
+export { BOARD_GUIDES } from "./guides/index.js";
 export { scaled, type Scaling } from "./geometry/scale.js";
 export { createIds, idsWithin, jsonFrom, type NewThing, type OrderStep, renamedThings, reordering, steppedTo, type ThingOp, thingsFromText, type Undo } from "@agentpages/things";

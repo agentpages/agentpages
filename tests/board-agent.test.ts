@@ -77,6 +77,7 @@ const put = (element: NewBoardElement): BoardOp => ({ op: "insert", elements: [e
 
 const failures: [string, BoardOp, RegExp][] = [
   ["target_none", { op: "set", target: { elements: ["a", "x"] }, set: { text: "no" } }, /target.elements received "x".*a, g/u],
+  ["target_none", { op: "copy", target: { element: "x" } }, /target.element received "x".*a, g/u],
   ["target_none", { op: "copy", target: { where: { in: "missing" } } }, /where.in.*missing.*a, g/u],
   ["target_none", { op: "place", target: a, at: { beside: "x", side: "left" } }, /at.beside.*"x".*a, g/u],
   ["target_none", put(arrow("x", "a")), /from.*"x".*a, g/u],

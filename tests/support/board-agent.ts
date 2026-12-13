@@ -1,6 +1,6 @@
 import { createBoardDocument, readBoard, type Board } from "@agentpages/board";
 import { TOOL_SCHEMAS, type BoardEdited, type BoardLook, type BoardOp, type NewBoardElement, type Schema, validate } from "@agentpages/protocol";
-import { type Open } from "./deck-live.ts";
+import { type Open, readingOf } from "./deck-live.ts";
 import { kept, save, worked } from "./prose-live.ts";
 
 const answer = <T>(schema: Schema<T>, result: unknown): T => {
@@ -31,3 +31,9 @@ export const startBoard = (...elements: NewBoardElement[]): Open<Board> => {
 export const sticky = (id: string, at?: [number, number]): NewBoardElement => ({ id, kind: "sticky", ...(at && { at }) });
 
 export const arrow = (from: string, to: string): NewBoardElement => ({ kind: "line", from, to, head: "end" });
+
+/** Where each element with a place of its own is, in the order they are painted. */
+export const positions = (board: Open<Board>): number[][] => {
+  const current = readingOf(board);
+  return [...current.elements.values()].flatMap((element) => "at" in element ? [element.at] : []);
+};
