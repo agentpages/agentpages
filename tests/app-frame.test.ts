@@ -144,7 +144,7 @@ test("[SEC-3] a ticket is a bearer address, which opens the page as the viewer i
   await expect(opening(bob.app, { url, authorization: await signIn(bob) })).resolves.toMatchObject({ failure: { error: "Forbidden" } });
 });
 
-test.each(["/", "/frame/", "/frame/a/b", "/x/frame/a", "/frame/a.b", "/open", "/host", "/view", "/mcp", "/signin", "/assets/shell.js", "/p/a/b"])(
+test.each(["/", "/frame/", "/frame/a/b", "/x/frame", "/x/frame/a", "/frame/a.b", "/open", "/host", "/view", "/mcp", "/signin", "/assets/shell.js", "/p/a/b"])(
   "[SEC-3] the origin of a page serves nothing but its view and what opens it: not %s",
   async (path) => {
     const server = await started();
