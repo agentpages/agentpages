@@ -130,6 +130,9 @@ export interface ProseRefusal {
 // @public
 export const read: (doc: Node_2, view: DocView) => ReadResult;
 
+// @public
+export const readOr: <T>(read: () => T) => T | Unreadable;
+
 // @public (undocumented)
 export type ReadResult = {
     text: string;

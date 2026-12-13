@@ -1,4 +1,4 @@
-import { blockOf, blocksIn, proseModel, runsIn, sayRedone, TEXT, Unreadable } from "@agentpages/prose";
+import { blockOf, blocksIn, proseModel, readOr, runsIn, sayRedone, TEXT, Unreadable } from "@agentpages/prose";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
 import { blocksOf, docFrom, doneBy, idsOf, type Kept, markerOf, mergedInto, readText, refusalOf, writtenAs } from "./support/prose-live.ts";
@@ -18,6 +18,7 @@ test.each(["type", "kind"])("[PROSE-12] a merge that makes the `%s` of a marker 
 test.each<[string, (text: Y.Text) => void]>([
   ["no block chart", (text) => { text.insertEmbed(0, markerOf({ type: "chart" })); }],
   ["no block doc", (text) => { text.insertEmbed(0, markerOf({ type: "doc" })); }],
+  ["no block divider", (text) => { text.insertEmbed(0, markerOf({ type: ["divider"] })); }],
   ["no block 7", (text) => { text.insertEmbed(0, markerOf({ type: 7 })); }],
   ["no attribute size on a textblock", (text) => { runsIn(text)[0]?.marker?.set("size", 3); }],
   ["no mark glow", (text) => { text.format(0, 2, { glow: {} }); }],
@@ -54,6 +55,17 @@ test("[PROSE-12] a merge that deletes the `type` of a marker is refused, and one
 
   expect(refusalOf(proseModel.merge(document, bare))).toStrictEqual(REFUSED);
   expect(refusalOf(proseModel.merge(document, gone))).toBe("done");
+  expect(blocksOf(document)).toStrictEqual(["one", "two"]);
+});
+
+test("[PROSE-12] letters right before a marker whose `type` the same update deletes, or makes one no block has, are refused with it", () => {
+  const document = writtenAs("one\n\ntwo");
+  const updates = [
+    doneBy(document, (text) => { text.insert(3, "x"); runsIn(text)[0]?.marker?.delete("type"); }),
+    doneBy(document, (text) => { text.insert(3, "x"); runsIn(text)[0]?.marker?.set("type", ["divider"]); }),
+  ];
+
+  expect(updates.map((update) => refusalOf(proseModel.merge(document, update)))).toStrictEqual([REFUSED, REFUSED]);
   expect(blocksOf(document)).toStrictEqual(["one", "two"]);
 });
 
@@ -143,6 +155,17 @@ test("[PROSE-26] an update that says more letters are written again than their w
 
   expect(refusalOf(proseModel.merge(document, doneBy(document, sayNine)))).toStrictEqual({ error: "InvalidParams", message: expect.stringContaining("letters written again") as unknown });
   expect(blocksOf(document)).toStrictEqual(["more than nine letters"]);
+});
+
+const failing = (error: Error) => () => {
+  throw error;
+};
+
+test("[PROSE-12] a read gives why something cannot be read, and throws what is a fault of its own", () => {
+  const cannot = new Unreadable("A document has no block chart.");
+
+  expect([readOr(() => "read"), readOr(failing(cannot))]).toStrictEqual(["read", cannot]);
+  expect(() => readOr(failing(new TypeError("ours")))).toThrow(new TypeError("ours"));
 });
 
 test("[PROSE-12] a mark that is null where its attributes belong cannot be read", () => {

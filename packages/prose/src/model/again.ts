@@ -83,9 +83,9 @@ export interface Letter {
   letter: string;
 }
 
-/** The first item of a text that is there. */
-const firstOf = (text: Y.Text): Y.Item | null => {
-  const { item } = Y.createRelativePositionFromTypeIndex(text, 0);
+/** The item at a place of a text, if there is one. */
+export const itemAt = (text: Y.Text, at: number): Y.Item | null => {
+  const { item } = Y.createRelativePositionFromTypeIndex(text, at);
   return item === null ? null : itemOf(docOf(text), item);
 };
 
@@ -93,7 +93,7 @@ const firstOf = (text: Y.Text): Y.Item | null => {
 export const lettersIn = (text: Y.Text, isAsked: (item: Y.Item) => boolean = () => true): Letter[] => {
   const letters: Letter[][] = [];
   let at = 0;
-  for (let item = firstOf(text); item !== null; item = item.right) {
+  for (let item = itemAt(text, 0); item !== null; item = item.right) {
     if (item.deleted || !item.countable) continue;
     const [{ content }, start] = [item, at];
     if (content instanceof Y.ContentString && isAsked(item)) letters.push(idsOf(item).map((id, offset) => ({ id, at: start + offset, letter: content.str.charAt(offset) })));

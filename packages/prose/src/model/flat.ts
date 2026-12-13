@@ -1,5 +1,6 @@
 import type { Attrs, Mark, Node, NodeType, Schema } from "prosemirror-model";
 import * as Y from "yjs";
+import { itemAt } from "./again.js";
 import { type BlockName, type MarkName, schema } from "./schema.js";
 
 /** What Yjs holds that is no part of a document. */
@@ -48,9 +49,28 @@ const markIn =
     return into.mark(name, attrs);
   };
 
+/** Makes what Yjs holds into a part of a document. A value that the schema refuses cannot be read. */
+const valid = <T>(make: () => T): T => {
+  try {
+    return make();
+  } catch (error) {
+    throw error instanceof RangeError ? new Unreadable(error.message) : error;
+  }
+};
+
+/** What a read gives, or why it cannot be read. Any other error is a fault of the reader, and is thrown. */
+export const readOr = <T>(read: () => T): T | Unreadable => {
+  try {
+    return read();
+  } catch (error) {
+    if (error instanceof Unreadable) return error;
+    throw error;
+  }
+};
+
 /** The marks of some letters. */
 export const marksIn = (attributes: Record<string, unknown> = {}, into: Into = schema): Mark[] =>
-  Object.entries(attributes).map(markIn(into));
+  valid(() => Object.entries(attributes).map(markIn(into)));
 
 const lengthOf = ({ insert }: Op): number => (typeof insert === "string" ? insert.length : 1);
 
@@ -63,14 +83,13 @@ const nameOf = (marker: Y.Map<unknown>): BlockName => {
 
 const typeOf = (marker: Y.Map<unknown>): NodeType => schema.nodes[nameOf(marker)];
 
-const markerIn = (insert: unknown): Y.Map<unknown> | null => {
-  if (typeof insert === "string") return null;
+const markerOf = (insert: unknown): Y.Map<unknown> => {
   if (insert instanceof Y.Map) return insert;
   throw unreadable("object in a text");
 };
 
-/** Whether something is the marker of a block of text. */
-export const isTextMarker = (type: unknown): boolean => type instanceof Y.Map && isBlock(type.get(TYPE)) && typeOf(type).isTextblock;
+/** Whether a marker is one of a block of text. */
+export const isTextMarker = (type: unknown): boolean => typeOf(markerOf(type)).isTextblock;
 
 const lettersLength = (ops: readonly Op[]): number => ops.reduce((sum, op) => sum + lengthOf(op), 0);
 
@@ -89,11 +108,10 @@ export const runsIn = (text: Ops): Run[] => {
   const runs: Run[][] = [];
   let [ops, start, at]: [Op[], number, number] = [[], 0, 0];
   for (const op of text.toDelta()) {
-    const marker = markerIn(op.insert);
     at += lengthOf(op);
-    if (marker === null) ops.push(op);
+    if (typeof op.insert === "string") ops.push(op);
     else {
-      runs.push(endedBy(marker, [ops, start]));
+      runs.push(endedBy(markerOf(op.insert), [ops, start]));
       [ops, start] = [[], at];
     }
   }
@@ -121,13 +139,7 @@ const made = ({ marker, ops }: Run, into: Into): Node => {
 };
 
 /** The block that a run is. It changes nothing. An attribute or a mark that is not valid cannot be read. */
-export const blockOf = (run: Run, into: Into = schema): Node => {
-  try {
-    return made(run, into);
-  } catch (error) {
-    throw error instanceof RangeError ? new Unreadable(error.message) : error;
-  }
-};
+export const blockOf = (run: Run, into: Into = schema): Node => valid(() => made(run, into));
 
 /** The blocks of a text. It changes nothing: what cannot be read is an error, and never removed. */
 export const blocksIn = (text: Ops, into: Into = schema): Node[] => runsIn(text).map((run) => blockOf(run, into));
@@ -155,12 +167,7 @@ const NO_MARKS: Record<string, null> = Object.fromEntries(Object.keys(schema.mar
 export const attributesOf = (marks: readonly Mark[]): Record<string, Attrs | null> => ({ ...NO_MARKS, ...Object.fromEntries(marks.map(({ type, attrs }) => [type.name, attrs])) });
 
 /** The marker at a place of the text. */
-export const markerAt = (text: Y.Text, at: number): Y.Map<unknown> => {
-  const { item } = Y.createRelativePositionFromTypeIndex(text, at);
-  const found = item === null || text.doc === null ? null : Y.getItem(text.doc.store, item);
-  if (found instanceof Y.Item && found.content instanceof Y.ContentType && found.content.type instanceof Y.Map) return found.content.type;
-  throw new RangeError(`The text has no marker at ${at}.`);
-};
+export const markerAt = (text: Y.Text, at: number): Y.Map<unknown> => markerOf(itemAt(text, at)?.content.getContent()[0]);
 
 /** Writes the attributes of a block that changed into its marker. */
 export const setAttrs = (marker: Y.Map<unknown>, [was, now]: [Node, Node]): void => {

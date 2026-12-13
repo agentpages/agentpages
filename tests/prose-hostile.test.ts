@@ -168,6 +168,26 @@ test.each<[string, (ids: ReturnType<typeof target>) => number[], string]>([
   expect(stillWorks(ids.document)).toBe(true);
 });
 
+/** An update of letters and, right after them, something that Yjs wrote as these bytes. */
+const lettersBefore = (last: Y.ID, [kind = 0, ...bytes]: number[]): Uint8Array =>
+  Uint8Array.from([1, 2, 77, 0, 0x80 | 4, ...idBytes(last), ...varString("x"), 0x80 | kind, ...idBytes(SELF), ...bytes, 0]);
+
+test.each<[string, number[]]>([
+  ["a list", [7, 0]],
+  ["a map that says no type", [7, 1]],
+  ["a text", [7, 2]],
+  ["an XML element", [7, 3, ...varString("p")]],
+  ["an XML fragment", [7, 4]],
+  ["an XML text", [7, 6]],
+  ["an object", [5, ...varString('{"image":"x"}')]],
+  ["a document", [9, ...varString("guid"), 118, 0]],
+])("[PROSE-12] letters right before %s in the text are refused with it", (_what, bytes) => {
+  const { document, last } = target();
+
+  expect(refusalOf(proseModel.merge(document, lettersBefore(last, bytes)))).toStrictEqual({ error: "InvalidParams", message: expect.stringContaining("is not one of a document") as unknown });
+  expect(stillWorks(document)).toBe(true);
+});
+
 test("[PROSE-20] the first client of a Store and the clock after the last are refused with the reason, and the last clock is not", () => {
   const { document } = target();
   const outcomes = [
