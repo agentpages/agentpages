@@ -81,6 +81,9 @@ export const ID: Rule<string>;
 // @public
 export const inRoot: (entries: Entries, root: string) => ReadonlyMap<string, unknown>;
 
+// @public (undocumented)
+export const isPresent: (thing: Thing | undefined) => thing is Present;
+
 // @public
 export interface KindRule {
     // (undocumented)
@@ -107,6 +110,9 @@ export const liveThings: (layout: DocumentLayout, model: ThingsModel) => LiveThi
 
 // @public (undocumented)
 export const matching: (pattern: RegExp, allowed: string) => Rule<string>;
+
+// @public
+export const namedBy: (key: string) => [id: string, property: string];
 
 // @public
 export interface NewThing {

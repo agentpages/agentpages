@@ -1,0 +1,56 @@
+import type { BoardBox } from "@agentpages/protocol";
+import { type DocumentLayout, type Entries, inRoot, type Standing, thingsIn, type Tree, treeOf } from "@agentpages/things";
+import { elementOf } from "../elements/elements.js";
+import { KINDS } from "../elements/rules.js";
+import type { BoardElement, ElementById } from "../elements/types.js";
+import { boxAround, boxOf } from "../geometry/box.js";
+import { lineEnds } from "../geometry/ends.js";
+
+/** The root of the elements of a board. */
+export const ELEMENTS = "elements";
+
+/** How a document holds a board of at most so many elements. */
+export const boardLayout = (maxElements: number): DocumentLayout => ({ values: new Map(), things: new Map([[ELEMENTS, { kinds: KINDS, most: maxElements }]]) });
+
+/** What is on a board. */
+export interface Board {
+  /** Every element that is there, by its id, in the order they are painted: a group, and then what it holds. */
+  elements: ReadonlyMap<string, BoardElement>;
+  /** The ids of what stands in a group, or in none, in the order they are painted. */
+  childrenOf: (group: string | null) => string[];
+  /** The group that an element stands in, if any. */
+  parentOf: (id: string) => string | null;
+}
+
+/** What is where among the things of a board, those that are no whole elements among them. */
+export const boardTree = (entries: Entries): Tree => treeOf({ things: thingsIn(inRoot(entries, ELEMENTS)), kinds: KINDS });
+
+const inOrder = (tree: Tree, parent: string | null): Standing[] => tree.childrenOf(parent).flatMap((standing) => [standing].concat(inOrder(tree, standing.thing.id)));
+
+const isDrawn = (element: BoardElement, byId: ElementById): boolean => element.kind !== "line" || lineEnds(element, byId) !== undefined;
+
+/** What a board is whose things stand so. */
+export const boardOf = (tree: Tree): Board => {
+  const whole = new Map(inOrder(tree, null).flatMap(({ thing }) => {
+    const element = elementOf(thing);
+    return element === undefined ? [] : [[thing.id, element] as const];
+  }));
+  const elements = new Map([...whole].filter(([, element]) => isDrawn(element, (id) => whole.get(id))));
+  return {
+    elements,
+    childrenOf: (group) => tree.childrenOf(group).map(({ thing }) => thing.id).filter((id) => elements.has(id)),
+    parentOf: (id) => tree.standing.get(id)?.parent ?? null,
+  };
+};
+
+/** The box of every element of a board, by its id. A group has that of what it holds, and none while it holds nothing. */
+export const boxesOf = ({ elements, childrenOf }: Board): Map<string, BoardBox> => {
+  const boxes = new Map<string, BoardBox>();
+  const boxIn = (id: string, element: BoardElement): BoardBox | undefined =>
+    element.kind === "group" ? boxAround(childrenOf(id).flatMap((child) => boxes.get(child) ?? [])) : boxOf(element, (other) => elements.get(other));
+  for (const [id, element] of [...elements].toReversed()) {
+    const box = boxIn(id, element);
+    if (box !== undefined) boxes.set(id, box);
+  }
+  return boxes;
+};

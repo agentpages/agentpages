@@ -56,7 +56,7 @@ test.each(ODD)("[DECK-17] a merge that brings %s is refused", (_name, write) => 
   const slide = grouped();
   const update = updateOf(opened(slide), write);
 
-  expect(merged(slide, update)).toStrictEqual(invalid("update_form", "The update is not one of a deck: it writes something that is no entry of a map with one value."));
+  expect(merged(slide, update)).toStrictEqual(invalid("update_form", "The update is not one of this model: it writes something that is no entry of a map with one value."));
 });
 
 test("[DECK-17] a value that its writer wrote over in the same update does no harm", () => {
@@ -113,7 +113,7 @@ test("[DECK-18] an update with a clock or a delete beyond any that an editor rea
     invalid("update_form", "It deletes at a clock beyond 2^32, which no editor reaches."),
     invalid("update_form", "It deletes at a clock beyond 2^32, which no editor reaches."),
     invalid("update_form", "It has a clock beyond 2^32, which no editor reaches."),
-    invalid("update_form", saying(/^The update is not one of a deck/u)),
+    invalid("update_form", saying(/^The update is not one of this model/u)),
   ]);
   expect(merged(slide, deletes(FAR - 2, 2))).toStrictEqual(invalid("update_form", "The update builds on one that the document does not hold."));
 });
@@ -142,7 +142,7 @@ test("[DECK-18] an entry that names itself, a later one, one on its right or a p
     [entry([KEY, ...ELEMENTS, ...textOf("a/locked")], 2)],
   ];
 
-  expect(odd.map((entries) => merged(slide, byClient5(...entries)))).toStrictEqual(odd.map(() => invalid("update_form", saying(/^The update is not one of a deck/u))));
+  expect(odd.map((entries) => merged(slide, byClient5(...entries)))).toStrictEqual(odd.map(() => invalid("update_form", saying(/^The update is not one of this model/u))));
   expect(merged(slide, byClient5(fine))).toBe("done");
 });
 

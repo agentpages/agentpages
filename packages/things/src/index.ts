@@ -7,5 +7,5 @@ export { attributeFault, faultMessage, type PropertyCode, type PropertyFault, ty
 export { fitting, type Rules } from "./properties/fitting.js";
 export { FLAG, listOf, matching, ONLY_TRUE, oneOf, type Rule, shown, wholeFrom, written } from "./properties/rule.js";
 export { hashesIn, hashOfAll, hashOfThing } from "./things/hash.js";
-export { type DocumentLayout, ID, type KindRule, type Present, type Thing, type ThingPlace, thingsIn, type ThingsRule } from "./things/things.js";
+export { type DocumentLayout, ID, isPresent, type KindRule, namedBy, type Present, type Thing, type ThingPlace, thingsIn, type ThingsRule } from "./things/things.js";
 export { type Standing, type Tree, treeOf } from "./things/tree.js";

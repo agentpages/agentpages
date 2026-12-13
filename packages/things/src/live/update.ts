@@ -33,7 +33,7 @@ export const writersIn = (yjs: Y.Doc, bytes: Uint8Array): string[] => {
   return [...new Set(brought.map(({ id }) => String(id.client)))];
 };
 
-const NO_ENTRY = "The update is not one of a deck: it writes something that is no entry of a map with one value.";
+const NO_ENTRY = "The update is not one of this model: it writes something that is no entry of a map with one value.";
 
 const isLater = ({ id }: Y.Item, named: Y.ID | null): boolean => named?.client === id.client && named.clock >= id.clock;
 
