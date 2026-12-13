@@ -13,37 +13,27 @@ import { restoreWritten } from "./restored.js";
 export const randomIn = (yjs: Y.Doc, { session }: LiveDocument): Random => randomFrom(`${session}/${String(Y.encodeStateVector(yjs))}`);
 
 /** Writes into a live document in the name of the Store. */
-export const writing = (yjs: Y.Doc, [{ session }, write]: [LiveDocument, () => void]): void => {
+export const writing = <T>(yjs: Y.Doc, [{ session }, write]: [LiveDocument, () => T]): T => {
   yjs.clientID = clientOf(session);
-  yjs.transact(write);
+  return yjs.transact(write);
 };
 
 /**
  * Repairs a live document after a merge, and says what was repaired: one of letters that are the same letter, an id of
  * its own on every block, a block for every letter, and a cell in every place of a table.
  */
-export const repaired = (yjs: Y.Doc, { document, broken }: { document: LiveDocument; broken: Broken }): string[] => {
-  let notices: string[] = [];
-  if (!broken.again && !broken.blocks) return notices;
+export const repaired = (yjs: Y.Doc, { document, broken }: { document: LiveDocument; broken: Broken }): string[] =>
   writing(yjs, [
     document,
-    () => {
-      const isCut = broken.again && onceEach(textOf(yjs));
-      if (isCut || broken.blocks) notices = mended(yjs, { random: randomIn(yjs, document), isNew: broken.isNew });
-    },
+    () => (onceEach(textOf(yjs)) || broken.blocks ? mended(yjs, { random: randomIn(yjs, document), isNew: broken.isNew }) : []),
   ]);
-  return notices;
-};
 
 /** Makes a live document what an earlier one was, whose tables are whole, and says what was repaired. */
-export const restored = (yjs: Y.Doc, { document, now, past }: { document: LiveDocument; now: Node; past: Y.Doc }): string[] => {
-  let notices: string[] = [];
+export const restored = (yjs: Y.Doc, { document, now, past }: { document: LiveDocument; now: Node; past: Y.Doc }): string[] =>
   writing(yjs, [
     document,
     () => {
       restoreWritten(yjs, [now, past]);
-      notices = mended(yjs, { random: randomIn(yjs, document), isNew: () => false });
+      return mended(yjs, { random: randomIn(yjs, document), isNew: () => false });
     },
   ]);
-  return notices;
-};

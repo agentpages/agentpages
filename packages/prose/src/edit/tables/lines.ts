@@ -3,13 +3,11 @@ import type { Node } from "prosemirror-model";
 import { most } from "../../model/numbers.js";
 import { idOf } from "../../model/places.js";
 import { Refused } from "../../model/refusal.js";
-import { covers, type Slot } from "../../model/tables/grid.js";
+import { type Slot } from "../../model/tables/grid.js";
 import { type Lines, withLines, withoutLines } from "../../model/tables/shape.js";
 import type { OpChange } from "../change.js";
 import { type CellRows, retexted, rowsFrom } from "./content.js";
-import { type Cells, shapeOf, tableChange } from "./place.js";
-
-export type Row = Cells & { lines: Lines };
+import { type Row, shapeOf, tableChange } from "./place.js";
 
 /** The rows or columns to insert, and what is in them. */
 interface Insertion {
@@ -48,8 +46,7 @@ export const linesReplaced = ({ grid, lines, slots, table }: Row, content: DocCo
   const cellOf = (slot: Slot): Node | undefined => cellFor({ lines, rows }, slot);
   const count = lines.axis === "row" ? rows.length : longest(rows);
   if (count !== 1) throw new Refused("wrong_target", { message: `Write one ${lines.axis} in place of one. Table ${idOf(table.node)} has ${shapeOf(grid)}.` });
-  const isIn = ({ row, col }: Slot): boolean => slots.some((slot) => covers(slot, { row, col }));
-  const now = grid.slots.map((slot) => (isIn(slot) ? { ...slot, node: retexted(slot.node, cellOf(slot)?.children ?? []) } : slot));
+  const now = grid.slots.map((slot) => (slots.includes(slot) ? { ...slot, node: retexted(slot.node, cellOf(slot)?.children ?? []) } : slot));
   return tableChange({ table }, { grid: { ...grid, slots: now } });
 };
 

@@ -4,7 +4,7 @@ import { type EditorState, TextSelection, type Transaction } from "prosemirror-s
 import { schema } from "../schema/schema.js";
 import { aroundIn } from "./around.js";
 
-const spanOf = (value: string | null): number => Math.min(1000, Math.max(1, Number(/^\d{1,4}$/u.exec(value ?? "")?.[0] ?? 1)));
+const spanOf = (value: string | null): number => Math.min(1000, Math.max(1, /^\d{1,4}$/u.test(String(value)) ? Number(value) : 1));
 
 const alignOf = ({ style, dataset }: HTMLElement): string | null => {
   const align = dataset.align ?? style.textAlign;
@@ -38,7 +38,10 @@ const isTabbed = (text: string): boolean => {
   return lines.length > 1 && lines.every((line) => line.includes("\t"));
 };
 
-const cellOf = (words = ""): Node => schema.node("cell", null, schema.node("textblock", null, words.trim() === "" ? [] : [schema.text(words.trim())]));
+const cellOf = (words = ""): Node => {
+  const trimmed = words.trim();
+  return schema.node("cell", null, schema.node("textblock", null, trimmed === "" ? [] : [schema.text(trimmed)]));
+};
 
 /** A table of what a spreadsheet copies as text: a row a line, and a tab between cells. */
 export const tabbedTable = (state: EditorState, text: string): Transaction | undefined => {
@@ -46,6 +49,6 @@ export const tabbedTable = (state: EditorState, text: string): Transaction | und
   const lines = text.trim().split(/\r?\n/u).map((line) => line.split("\t"));
   const width = Math.max(...lines.map((line) => line.length));
   const rows = lines.map((line) => schema.node("row", null, Array.from({ length: width }, (_, at) => cellOf(line[at]))));
-  const edit = state.tr.replaceSelectionWith(schema.node("table", { header: true }, rows));
+  const edit = state.tr.replaceSelectionWith(schema.node("table", null, rows));
   return edit.setSelection(TextSelection.near(edit.doc.resolve(edit.selection.from)));
 };

@@ -17,7 +17,7 @@ export interface Cell {
 const typeOf = ({ node }: Piece): string => node.type.name;
 
 const isSame = (one: readonly Piece[], other: readonly Piece[]): boolean =>
-  one.length === other.length && one.every(({ key, node }, at) => key === other[at]?.key && node.eq(other[at].node));
+  one.length === other.length && one.every(({ key, node }, at) => other.slice(at, at + 1).some((piece) => key === piece.key && node.eq(piece.node)));
 
 /** Whether a piece is a cell in one place, or a block of the cell before it. */
 const isOfCell = ({ node }: Piece, isInside: boolean): boolean => (node.type.name === "cell" ? node.attrs.rowspan === 1 && node.attrs.colspan === 1 : isInside);
@@ -25,7 +25,10 @@ const isOfCell = ({ node }: Piece, isInside: boolean): boolean => (node.type.nam
 /** Whether some pieces are others and whole cells beside them. */
 export const hasOnlyCells = (pieces: readonly Piece[], others: readonly Piece[]): boolean => {
   const known = keySetOf(others);
-  return isSame(pieces.filter(({ key }) => known.has(key)), others) && pieces.every((piece, at) => known.has(piece.key) || isOfCell(piece, !known.has(pieces[at - 1]?.key ?? "")));
+  return isSame(pieces.filter(({ key }) => known.has(key)), others) && pieces.every((piece, at) => {
+    const prev = pieces[at - 1];
+    return known.has(piece.key) || isOfCell(piece, prev !== undefined && !known.has(prev.key));
+  });
 };
 
 /** Notes of each cell of a column which one is above it, and how many are below. */
@@ -49,7 +52,7 @@ export const cellsIn = (pieces: readonly Piece[], others: readonly Piece[]): Cel
   for (const piece of pieces) {
     if (typeOf(piece) === "row") row += 1;
     if (!known.has(piece.key) && typeOf(piece) === "cell") cells.push({ pieces: [], node: piece.node, at, row, above: undefined, below: 0 });
-    if (!known.has(piece.key)) cells.at(-1)?.pieces.push(piece);
+    if (!known.has(piece.key)) cells.slice(-1).forEach((cell) => { cell.pieces.push(piece); });
     at += lengthOf(piece);
   }
   return linked(cells);

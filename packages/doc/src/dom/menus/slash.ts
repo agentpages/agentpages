@@ -29,14 +29,14 @@ const TYPED = /(?:^|\s)\/([\p{L}\p{N} ]{0,20})$/u;
 const typedIn = ({ selection: { empty, $from } }: EditorState): { from: number; words: string } | undefined => {
   const { parent, parentOffset, pos } = $from;
   if (!empty || !parent.isTextblock || isCode(parent)) return undefined;
-  const [match, words] = TYPED.exec(parent.textContent.slice(0, parentOffset)) ?? [];
-  return match === undefined || words === undefined ? undefined : { from: pos - words.length - 1, words };
+  const words = TYPED.exec(parent.textContent.slice(0, parentOffset))?.[1];
+  return words === undefined ? undefined : { from: pos - words.length - 1, words };
 };
 
 /** What a key asked of the menu. */
 const askedIn = (transaction: Transaction): Partial<Slash> | undefined => {
   const asked: unknown = transaction.getMeta(key);
-  return typeof asked === "object" && asked !== null ? asked : undefined;
+  return asked instanceof Object ? asked : undefined;
 };
 
 /** The menu after some typing, which goes on with the one before when the slash is the same. */
@@ -54,9 +54,10 @@ const next = (state: EditorState, change: { before: Slash | null; transaction: T
 };
 
 /** The menu, when there is one to show. */
-const openIn = (state: EditorState): Slash | undefined => {
-  const slash = key.getState(state);
-  return slash === null || slash === undefined || slash.isDismissed || slash.found.length === 0 ? undefined : slash;
+const openIn = (state: EditorState): (Slash & { choice: EditChoice }) | undefined => {
+  const slash = key.getState(state) ?? null;
+  const choice = slash?.found[slash.at];
+  return slash === null || slash.isDismissed || choice === undefined ? undefined : { ...slash, choice };
 };
 
 const set = (view: EditorView, change: Partial<Slash>): boolean => {
@@ -65,18 +66,18 @@ const set = (view: EditorView, change: Partial<Slash>): boolean => {
 };
 
 /** Takes what was typed away, and does what was chosen. */
-const choose = (view: EditorView, { from, choice }: { from: number; choice: EditChoice | undefined }): boolean => {
+const choose = (view: EditorView, { from, choice }: { from: number; choice: EditChoice }): boolean => {
   view.dispatch(view.state.tr.delete(from, view.state.selection.from));
-  if (choice !== undefined) commandOf(choice.edit)(view.state, view.dispatch);
+  commandOf(choice.edit)(view.state, view.dispatch);
   view.focus();
   return true;
 };
 
-const KEYS: Record<string, (view: EditorView, slash: Slash) => boolean> = {
+const KEYS: Record<string, (view: EditorView, slash: Slash & { choice: EditChoice }) => boolean> = {
   ArrowDown: (view, { at, found }) => set(view, { at: (at + 1) % found.length }),
   ArrowUp: (view, { at, found }) => set(view, { at: (at - 1 + found.length) % found.length }),
-  Enter: (view, { from, at, found }) => choose(view, { from, choice: found[at] }),
-  Tab: (view, { from, at, found }) => choose(view, { from, choice: found[at] }),
+  Enter: choose,
+  Tab: choose,
   Escape: (view) => set(view, { isDismissed: true }),
 };
 
@@ -103,8 +104,8 @@ const menuView = (view: EditorView): { update: () => void; destroy: () => void }
         return;
       }
       floating.element.replaceChildren(...optionsOf(view, slash));
-      floating.show(view.coordsAtPos(slash.from), "below");
-      floating.element.children[slash.at]?.scrollIntoView({ block: "nearest" });
+      floating.show(view.coordsAtPos(slash.from));
+      for (const option of floating.element.querySelectorAll("[aria-selected=true]")) option.scrollIntoView({ block: "nearest" });
     },
     destroy: () => {
       view.dom.removeEventListener("blur", hide);

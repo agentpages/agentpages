@@ -39,12 +39,13 @@ export const readerOf = (markdown: string): { tree: Root; isCut: boolean; reader
   const { tree, columns, directives, isCut } = parse(markdown);
   const nodes = everyNode(tree);
   const linked = new Set(nodes.filter((node) => node.type === "linkReference").map(({ identifier }) => identifier));
+  const definitions = nodes.filter((node) => node.type === "definition");
   const reader: MarkdownReader = {
     source: markdown,
     columns,
     directives,
-    addresses: new Map(nodes.flatMap((node): [string, string][] => (node.type === "definition" ? [[node.identifier, node.url]] : []))),
-    used: new Set(nodes.filter((node) => node.type === "definition" && linked.has(node.identifier))),
+    addresses: new Map(definitions.map(({ identifier, url }) => [identifier, url])),
+    used: new Set(definitions.filter(({ identifier }) => linked.has(identifier))),
     notes: [],
     notices: new Set(),
   };

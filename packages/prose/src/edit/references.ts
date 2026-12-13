@@ -62,11 +62,13 @@ const numbersSettled = (edit: Transform, was: Node): string[] => {
     });
 };
 
+const numberIds = (doc: Node): Set<string> => new Set(numbersIn(doc).map(({ to }) => to));
+
 /** Takes away the footnotes whose numbers are gone. */
 const notesSettled = (edit: Transform, was: Node): string[] => {
-  const [before, after] = [numbersIn(was), numbersIn(edit.doc)].map((numbers) => new Set(numbers.map(({ to }) => to)));
+  const [before, after] = [numberIds(was), numberIds(edit.doc)];
   return notesIn(edit.doc)
-    .filter(({ node }) => before?.has(idOf(node)) === true && after?.has(idOf(node)) === false)
+    .filter(({ node }) => before.has(idOf(node)) && !after.has(idOf(node)))
     .toReversed()
     .map((note) => {
       const whole = wholeOf(blocksOf(edit.doc), note);

@@ -75,7 +75,6 @@ export const onceEach = (text: Y.Text): boolean => {
 
 /** The copies that a text has of letters that a person took away, when none of them was written again by now. */
 export const othersOf = (text: Y.Text, { gone, isNew }: { gone: readonly LetterRead[]; isNew: (id: Y.ID) => boolean }): Letter[] => {
-  if (gone.length === 0) return [];
   const { sameOf, all } = copiesOf(text);
   const copies = [...new Set(gone.map(sameOf))].map((same) => all.get(same) ?? []);
   return copies.filter((ofOne) => !ofOne.some(({ id }) => isNew(id))).flat().toSorted((one, other) => one.at - other.at);

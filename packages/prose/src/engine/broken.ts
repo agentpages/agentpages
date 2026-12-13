@@ -1,5 +1,4 @@
 import * as Y from "yjs";
-import { againOf } from "../model/again.js";
 import { isTextMarker } from "../model/flat.js";
 import type { MergeEffect } from "./touched.js";
 
@@ -15,17 +14,14 @@ const isOfWords = (content: Y.Item["content"]): boolean => content instanceof Y.
 
 /** What a merge leaves to mend. */
 export interface Broken {
-  /** Whether it says which letters are written again of others. */
-  again: boolean;
   /** Whether it touched a marker, or brought letters that no marker ends. */
   blocks: boolean;
   isNew: MergeEffect["isNew"];
 }
 
-export const brokenBy = (yjs: Y.Doc, { brought, removed, markers, isNew }: MergeEffect): Broken => {
+export const brokenBy = (_yjs: Y.Doc, { brought, removed, markers, isNew }: MergeEffect): Broken => {
   const live = brought.filter(({ deleted }) => !deleted);
   return {
-    again: live.some(({ parent }) => parent === againOf(yjs)),
     isNew,
     blocks: markers.size > 0 || removed.some(({ content }) => content instanceof Y.ContentType) || live.some((item) => isOfWords(item.content) && isHomeless(item)),
   };

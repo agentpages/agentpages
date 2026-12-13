@@ -30,7 +30,6 @@ const partsOf = (node: Flowing, reader: MarkdownReader): Part[] => {
   if (node.type !== "html" || !TAGS.test(node.value)) return [{ node }];
   return node.value
     .split(TAGS)
-    .filter((piece) => piece.trim() !== "")
     .flatMap((piece): Part[] => (isTag(piece) ? [{ tag: piece }] : within(piece, reader).map((inner) => ({ node: inner }))));
 };
 
@@ -58,7 +57,7 @@ const nested = (parts: readonly Part[], reader: MarkdownReader): Flowing[] => {
     const last = open.at(-1);
     if (/^<details/iu.test(tag)) open.push({ tag, toggle: { type: "toggle", summary: [], children: [] } });
     else if (last === undefined) add([asHtml(tag)]);
-    else if (/^<summary/iu.test(tag)) last.toggle.summary = summaryIn(tag, reader);
+    else if (tag.toLowerCase().startsWith("<summary")) last.toggle.summary = summaryIn(tag, reader);
     else add(open.splice(-1).map(({ toggle }) => toggle));
   };
   for (const part of parts) {

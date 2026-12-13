@@ -6,13 +6,7 @@ import { attrsOf, blocksOf, endOf, isToggle, type Placed } from "../schema/block
 
 type Ids = ReadonlySet<unknown>;
 
-/** Which toggles the reader opened, by the ids of their blocks. It is the reader's own, and not in the document. */
-interface Toggles {
-  open: Ids;
-  shown: DecorationSet;
-}
-
-const key: PluginKey<Toggles> = new PluginKey("toggles");
+const key: PluginKey<Ids> = new PluginKey();
 
 const idOf = ({ node }: Placed): unknown => attrsOf(node).id;
 
@@ -49,11 +43,10 @@ const shownIn = (doc: Node, open: Ids): DecorationSet => {
   return DecorationSet.create(doc, decorations);
 };
 
-const togglesOf = (doc: Node, open: Ids): Toggles => ({ open, shown: shownIn(doc, open) });
-
 /** The caret opens what it is in. */
 const openedBy = ({ doc, selection: { $head } }: EditorState, open: Ids): Ids => {
-  const around = $head.depth === 0 ? [] : togglesAround(blocksOf(doc), $head.index(0)).map(idOf);
+  if ($head.depth === 0) return open;
+  const around = togglesAround(blocksOf(doc), $head.index(0)).map(idOf);
   return around.every((id) => open.has(id)) ? open : new Set([...open, ...around]);
 };
 
@@ -64,22 +57,21 @@ const flipped = (open: Ids, id: unknown): Ids => {
 };
 
 /** The toggles a reader has open. */
-export const openIn = (state: EditorState): Ids => key.getState(state)?.open ?? new Set();
+export const openIn = (state: EditorState): Ids => key.getState(state) ?? new Set();
 
 /** Hides what is in a toggle until it is opened. `open` are those that are open already. */
 export const toggles = (open: Ids): Plugin =>
   new Plugin({
     key,
     state: {
-      init: (...[, { doc }]) => togglesOf(doc, open),
-      apply: (transaction, ...[before, was, state]) => {
+      init: () => open,
+      apply: (transaction, ...[before, , state]) => {
         const id: unknown = transaction.getMeta(key);
-        const asked = id === undefined ? before.open : flipped(before.open, id);
-        const now = transaction.docChanged || transaction.selectionSet ? openedBy(state, asked) : asked;
-        return now === before.open && state.doc === was.doc ? before : togglesOf(state.doc, now);
+        const asked = id === undefined ? before : flipped(before, id);
+        return transaction.docChanged || transaction.selectionSet ? openedBy(state, asked) : asked;
       },
     },
-    props: { decorations: (state) => key.getState(state)?.shown },
+    props: { decorations: (state) => shownIn(state.doc, openIn(state)) },
   });
 
 /** Opens a toggle, or closes it. A caret in what it hides goes to the end of its line. */

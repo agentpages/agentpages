@@ -55,12 +55,14 @@ const blocksSet = (doc: Node, { op, attrs }: { op: SetOp; attrs: DocAttrs }): Op
   };
 };
 
+const NONE: readonly never[] = [];
+
 const rootSet = (op: SetOp, look: DocLook): OpChange => {
   if (!("root" in op.target)) throw wrong("`font`, `headingFont` and `width` are of the whole document. Send them with the target { \"root\": true }.");
   return {
-    reach: [],
-    splices: [],
-    notices: [],
+    reach: NONE,
+    splices: NONE,
+    notices: NONE,
     restyle: (edit) => {
       for (const [name, value] of Object.entries(look)) edit.setDocAttribute(name, value);
     },

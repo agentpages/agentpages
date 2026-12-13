@@ -77,7 +77,7 @@ export const spotOf = (doc: Node, place: SpotPlace): BlockSpot => {
   if (anchor === undefined) return { pos: isFirst(place.side) ? 0 : endOfText(doc), depth: 0, isInCell: false };
   const { block } = anchor;
   const $block = doc.resolve(block.pos);
-  const siblings = block.cell === undefined ? blocks : blocksIn($block.parent, $block.start());
+  const siblings = blocksIn($block.parent, $block.start());
   return { ...blockSpot(siblings, { block, side: place.side }), isInCell: block.cell !== undefined };
 };
 

@@ -20,7 +20,7 @@ export interface Destination {
 }
 
 const runOf = (blocks: readonly Placed[]): BlockRun => ({
-  from: blocks[0]?.pos ?? 0,
+  from: Math.min(...blocks.map(({ pos }) => pos)),
   to: Math.max(0, ...blocks.map(endOf)),
   nodes: blocks.map(({ node }) => node),
   depth: Math.min(...blocks.map(({ node }) => depthOf(node))),
@@ -29,7 +29,7 @@ const runOf = (blocks: readonly Placed[]): BlockRun => ({
 /** The selected blocks and what they hold. */
 export const selectedRun = ({ doc, selection: { $from, $to } }: Pick<EditorState, "doc" | "selection">): BlockRun => {
   const blocks = blocksOf(doc);
-  const first = Math.min($from.index(0), blocks.length - 1);
+  const first = $from.index(0);
   const last = Math.max(first, $to.indexAfter(0) - 1);
   const ends = Array.from({ length: last - first + 1 }, (_each, at) => first + at + wholeOf(blocks, first + at).length);
   return runOf(blocks.slice(first, Math.max(...ends)));
@@ -70,8 +70,10 @@ const above = (blocks: readonly Placed[], { from, depth }: BlockRun): Destinatio
 
 const below = (blocks: readonly Placed[], { to }: BlockRun): Destination | undefined => {
   const at = blocks.findIndex(({ pos }) => pos === to);
-  const last = wholeOf(blocks, at).at(-1);
-  return at === -1 || blocks[at] === undefined || last === undefined ? undefined : { pos: endOf(last), depth: depthOf(blocks[at].node) };
+  const target = blocks[at];
+  if (target === undefined) return undefined;
+  const last = wholeOf(blocks, at).at(-1) ?? target;
+  return { pos: endOf(last), depth: depthOf(target.node) };
 };
 
 /** Moves the selected blocks past the one above or below. */

@@ -93,7 +93,6 @@ const toolsIn = (view: EditorView, { element }: Floating): Tools["update"] => {
     for (const tool of styles) tool.update(state);
     press(link, markOn(state, "link") !== undefined);
     update(state);
-    if (state.selection.empty) colors.hidden = true;
   };
 };
 
@@ -123,7 +122,7 @@ const update = ({ view, floating, show, isDragging }: Bubble): void => {
     return;
   }
   show(view.state);
-  floating.show(selectionRect(view), isTouch() ? "below" : "above");
+  floating.show(selectionRect(view), isTouch() ? undefined : "above");
 };
 
 /** Shows the bubble once the person is done selecting. */
@@ -148,17 +147,20 @@ const watched = (bubble: Bubble): (() => void) => {
 
 /** What can be done to selected words, above them. On a phone it is below them, where the phone's own menu is not. */
 export const bubble = (): Plugin => {
-  const shown: { bubble?: Bubble } = {};
-  const focus = (): boolean => {
-    shown.bubble?.floating.element.querySelector("button")?.focus();
-    return shown.bubble?.floating.isShown() === true;
-  };
+  const focusers: (() => boolean)[] = [];
   return new Plugin({
-    props: { handleKeyDown: (_view, { key, altKey }) => altKey && key === "F10" && focus() },
+    props: { handleKeyDown: (_view, { key, altKey }) => altKey && key === "F10" && focusers.some((focus) => focus()) },
     view: (view) => {
       const floating = createFloating({ editor: view.dom, attributes: { role: "toolbar", "aria-label": "Style" }, leave: () => { view.focus(); } });
       const made: Bubble = { view, floating, show: toolsIn(view, floating), isDragging: false };
-      shown.bubble = made;
+      focusers.push(() => {
+        if (!floating.isShown()) return false;
+        for (const button of floating.element.querySelectorAll("button")) {
+          button.focus();
+          break;
+        }
+        return true;
+      });
       const stop = watched(made);
       return {
         update: () => {

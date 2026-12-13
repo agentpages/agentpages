@@ -3,22 +3,17 @@ import * as Y from "yjs";
 import { type Again, againOf, saidBy } from "../model/again.js";
 import { spanIn, spansOf } from "../model/spans.js";
 import { type Broken, brokenBy } from "./broken.js";
-import { isComplete, lookOf, textOf } from "./fold.js";
+import { isComplete, textOf } from "./fold.js";
 import { tooLargeIn } from "./large.js";
 import { isOutOfPlace } from "./order.js";
 import { type MergeEffect, touchedBy } from "./touched.js";
 import { unreadIn } from "./unread.js";
 
-const isMarker = (text: Y.Text, type: unknown): boolean => type instanceof Y.Map && type.parent === text;
-
 /** Whether an item is where a document holds what it is: letters, atoms, marks and markers in the text, and the rest in a marker, in the look, among the spans or among what is written again. */
 const isPlaced =
   (yjs: Y.Doc) =>
-  ({ parent, parentSub, content }: Y.Item): boolean => {
-    const text = textOf(yjs);
-    if (parent === text) return parentSub === null && !(content instanceof Y.ContentAny);
-    return (isMarker(text, parent) || [againOf(yjs), spansOf(yjs), lookOf(yjs)].some((root) => root === parent)) && parentSub !== null && content instanceof Y.ContentAny;
-  };
+  ({ parent, parentSub, content }: Y.Item): boolean =>
+    parent === textOf(yjs) ? parentSub === null && !(content instanceof Y.ContentAny) : parentSub !== null && content instanceof Y.ContentAny;
 
 /** Whether the document has some letters of a client, gone or not. */
 const isHeld = (yjs: Y.Doc, [client, end]: [number, number]): boolean => end <= Y.getState(yjs.store, client);

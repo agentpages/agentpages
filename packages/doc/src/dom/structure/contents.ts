@@ -22,7 +22,6 @@ const entryOf = (heading: Placed, highest: number): HTMLElement => {
 
 const fill = ({ dom, state: { doc } }: EditorView): void => {
   const lists = dom.querySelectorAll("nav");
-  if (lists.length === 0) return;
   const headings = headingsIn(doc);
   const highest = Math.min(...headings.map(levelOf));
   lists.forEach((list) => {

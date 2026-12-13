@@ -10,7 +10,6 @@ import { lookOf, textOf } from "./fold.js";
 
 /** Writes what is different in a document into Yjs, so that whatever is the same merges with what others do. It notes what moves. */
 export const written = (yjs: Y.Doc, { was, now, moves }: { was: Node; now: Node; moves: Moves }): void => {
-  if (was === now) return;
   setAttrs(lookOf(yjs), [was, now]);
   allWritten(yjs, [piecesWrites(textOf(yjs), { at: 0, was: piecesOf(was.children), now: piecesOf(now.children), moves }), AT_ONCE]);
 };

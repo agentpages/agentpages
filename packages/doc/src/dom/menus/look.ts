@@ -59,7 +59,7 @@ const lookButton = (editor: HTMLElement, floating: Floating): HTMLButtonElement 
     sign: "Aa",
     act: () => {
       if (floating.isShown()) floating.hide();
-      else floating.show(button.getBoundingClientRect(), "below");
+      else floating.show(button.getBoundingClientRect());
     },
   });
   button.className = "look-button";

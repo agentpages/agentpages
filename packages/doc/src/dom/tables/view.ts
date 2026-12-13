@@ -42,7 +42,7 @@ export class TableView implements NodeView {
   }
 
   ignoreMutation(mutation: ViewMutationRecord): boolean {
-    return mutation.type === "attributes" && (mutation.target === this.dom || mutation.target === this.#table || this.#columns.contains(mutation.target));
+    return mutation.type === "attributes" && !this.contentDOM.contains(mutation.target);
   }
 
   #draw(): void {

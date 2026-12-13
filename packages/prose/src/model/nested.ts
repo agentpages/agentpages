@@ -4,17 +4,14 @@ import { LOOSE, nodeOf, type Run, runsIn, typeIn } from "./flat.js";
 import { type DocSchema, schema } from "./schema.js";
 import { Unreadable } from "./unreadable.js";
 
-const PARTS = new Set<string>(["table", "row", "cell", "end"]);
+const PARTS = new Set<string>(["table", "row", "cell"]);
 
 const IN_TABLES = new Set<string>(["row", "cell", "textblock"]);
 
 /** Where the table that begins at a run ends, if it is one: its end comes after a cell, and nothing before that cannot be in a table. */
 const endFrom = (types: readonly string[], start: number): number | undefined => {
   let [at, hasCell] = [start + 1, false];
-  while (IN_TABLES.has(types[at] ?? "")) {
-    hasCell ||= types[at] === "cell";
-    at += 1;
-  }
+  for (let type = types[at]; type !== undefined && IN_TABLES.has(type); at += 1, type = types[at]) hasCell ||= type === "cell";
   return hasCell && types[at] === "end" ? at : undefined;
 };
 

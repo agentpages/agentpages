@@ -67,7 +67,6 @@ const startOfId = (doc: Node, id: string): number | null => {
   let found: number | null = null;
   doc.descendants((block, pos) => {
     if (block.isTextblock && block.attrs.id === id) found = pos + 1;
-    return found === null && !block.isTextblock;
   });
   return found;
 };

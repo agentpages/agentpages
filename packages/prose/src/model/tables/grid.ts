@@ -42,10 +42,10 @@ export const covers = (slot: Omit<Slot, "node">, { row, col }: GridPlace): boole
 
 /** The places that some cells take. */
 export class Taken {
-  readonly #keys: Set<string>;
+  readonly #keys = new Set<string>();
 
-  constructor(slots: readonly Omit<Slot, "node">[]) {
-    this.#keys = new Set(slots.flatMap(placesOf).map(keyOf));
+  constructor(slots?: readonly Omit<Slot, "node">[]) {
+    if (slots !== undefined) for (const slot of slots) this.add(slot);
   }
 
   add(slot: Omit<Slot, "node">): void {
@@ -64,7 +64,7 @@ export class Taken {
 
 /** Lays out a table as a browser does. */
 export const gridOf = (table: Node): Grid => {
-  const taken = new Taken([]);
+  const taken = new Taken();
   const slots: Slot[] = [];
   table.forEach((rowNode, ...[start, row]) => {
     rowNode.forEach((node, inner) => {
@@ -101,15 +101,11 @@ export const filled = (grid: Grid): Grid => {
   return { ...grid, slots: [...grid.slots, ...free.map((place) => Object.assign(place, { node: blankCell(grid.schema, likeness(place.col)), rowspan: 1, colspan: 1 }))] };
 };
 
-const spanned = ({ node, rowspan, colspan }: Slot): Node =>
-  node.attrs.rowspan === rowspan && node.attrs.colspan === colspan ? node : withAttrs(node, { rowspan, colspan });
+const spanned = ({ node, rowspan, colspan }: Slot): Node => withAttrs(node, { rowspan, colspan });
 
 /** The rows of a grid, with their cells. */
-export const rowsOf = ({ rows, slots }: Grid): Node[] => {
-  const byRow = rows.map((): Slot[] => []);
-  for (const slot of slots) byRow[slot.row]?.push(slot);
-  return rows.map((row, at) => row.copy(Fragment.from(byRow[at]?.toSorted((one, other) => one.col - other.col).map(spanned))));
-};
+export const rowsOf = ({ rows, slots }: Grid): Node[] =>
+  rows.map((row, at) => row.copy(Fragment.from(slots.filter((slot) => slot.row === at).toSorted((one, other) => one.col - other.col).map(spanned))));
 
 /** A table laid out as a grid is. */
 export const tableOf = (table: Node, grid: Grid): Node => table.copy(Fragment.from(rowsOf(grid)));

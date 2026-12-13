@@ -1,11 +1,9 @@
 import type { DocOp } from "@agentpages/protocol";
 import type { Node } from "prosemirror-model";
 import type { OpChange } from "../change.js";
-import { removed } from "../remove.js";
-import { replaced } from "../replace.js";
 import { cellAdded, cellCleared, cellReplaced } from "./cell.js";
-import { linesInserted, linesRemoved, linesReplaced, type Row } from "./lines.js";
-import { type Cells, cellsNamed, guarded, isCell, type TableCells } from "./place.js";
+import { linesInserted, linesRemoved, linesReplaced } from "./lines.js";
+import { type Cells, cellsNamed, guarded, isCell, type Row, type TableCells } from "./place.js";
 import { cellsFormatted, cellsSet } from "./set.js";
 
 const isRow = (cells: Cells): cells is Row => cells.lines !== undefined;
@@ -21,14 +19,12 @@ const inserted = (doc: Node, { op: { side, content }, cells }: On<"insert">): Op
 
 const replacedIn = (doc: Node, { op, cells }: On<"replace">): OpChange => {
   const named = guarded(doc, { cells, guard: op });
-  if (isCell(named)) return cellReplaced(doc, { cells: named, content: op.content });
-  return isRow(named) ? linesReplaced(named, op.content) : replaced(doc, { ...op, target: { blocks: [cells.table] } });
+  return isCell(named) ? cellReplaced(doc, { cells: named, content: op.content }) : linesReplaced(named, op.content);
 };
 
 const removedIn = (doc: Node, { op, cells }: On<"delete">): OpChange => {
   const named = guarded(doc, { cells, guard: op });
-  if (isCell(named)) return cellCleared(named);
-  return isRow(named) ? linesRemoved(named) : removed(doc, { ...op, target: { blocks: [cells.table] } });
+  return isCell(named) ? cellCleared(named) : linesRemoved(named);
 };
 
 const setIn = (doc: Node, { op, cells }: On<"set">): OpChange => cellsSet(cellsNamed(doc, cells), op);

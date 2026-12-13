@@ -29,13 +29,13 @@ const positionsOf = (doc: Node): number[] => {
 
 /** Where an edit left each piece of a document, if it did not replace it. */
 const leftBy = ({ before, doc, mapping }: Transform): (number | undefined)[] => {
-  const [was, now, places] = [piecesOf(before.children), piecesOf(doc.children), new Map(positionsOf(doc).map((pos, at) => [pos, at]))];
+  const [was, now, after] = [piecesOf(before.children), piecesOf(doc.children), positionsOf(doc)];
+  const places = new Map(now.map((piece, at) => [after[at], { at, piece }]));
   const positions = positionsOf(before);
   return was.map((piece, index) => {
     const { pos, deletedAfter } = mapping.mapResult(positions[index] ?? 0, 1);
-    const at = deletedAfter ? undefined : places.get(pos);
-    const other = at === undefined ? undefined : now[at];
-    return other !== undefined && typeOf(other) === typeOf(piece) ? at : undefined;
+    const hit = deletedAfter ? undefined : places.get(pos);
+    return hit !== undefined && typeOf(hit.piece) === typeOf(piece) ? hit.at : undefined;
   });
 };
 
@@ -103,7 +103,8 @@ export const outcomeOf = ([before, after]: [Node, Node], edits: readonly Transfo
   const { first, blocks } = between;
   const [all, skipped] = [piecesOf(after.children), piecesOf(before.children.slice(0, first)).length];
   const survivors = everywhere.slice(skipped);
-  const names = survivors.map((survivor) => (survivor === undefined ? undefined : all[survivor.at]?.key));
+  const keys = new Map(all.map(({ key }, at) => [at, key]));
+  const names = survivors.map((survivor) => (survivor === undefined ? undefined : keys.get(survivor.at)));
   const known = new Set(names);
   const was = piecesOf(blocks[0]).map((piece, at) => Object.assign(piece, { key: names[at] ?? (known.has(piece.key) ? `gone ${String(at)}` : piece.key) }));
   const stay = new Set(was.filter((_piece, at) => survivors[at]?.stays === true).map(({ key }) => key));

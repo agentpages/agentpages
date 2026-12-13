@@ -7,7 +7,7 @@ import type { Level, MarkdownReader } from "./reader.js";
 import { wordsOf } from "./words.js";
 
 /** The sign of a list at the start of a line, and what is right of it. */
-const ITEM = /^(?<indent>\s*)(?:[-*+]|(?<number>\d{1,6})[.)])\s+(?:\[(?<box>[ xX])\]\s+)?(?=\S)/u;
+const ITEM = /^\s*(?:[-*+]|(\d{1,6})[.)])\s+(?:\[([ xX])\]\s+)?(?=\S)/u;
 
 const isBreak = (node: PhrasingContent): boolean => node.type === "html" && /^<br\s*\/?>$/iu.test(node.value);
 
@@ -24,8 +24,8 @@ const linesOf = (nodes: readonly PhrasingContent[]): PhrasingContent[][] => {
 const isEscaped = ([first]: readonly PhrasingContent[], { source }: MarkdownReader): boolean => source[first?.position?.start.offset ?? 0] === "\\";
 
 /** How deep an item is: as its indent says, but at most one deeper than the item before it. */
-const depthFor = (indent: string, before: Node | undefined): number =>
-  Math.min(Math.ceil(indent.length / 2), before === undefined || isKind(before, "paragraph") ? 0 : depthOf(before) + 1);
+const depthFor = (indent: number, before: Node | undefined): number =>
+  Math.min(Math.ceil(indent / 2), before === undefined || isKind(before, "paragraph") ? 0 : depthOf(before) + 1);
 
 /** What an item is: a task, a bullet, or a number that starts a list unless it goes on with one. */
 const kindFor = ({ number, box }: { number?: string | undefined; box?: string | undefined }, before: Node | undefined): Attrs => {
@@ -39,8 +39,9 @@ const kindFor = ({ number, box }: { number?: string | undefined; box?: string | 
 const itemOf = (line: Node, before: Node | undefined): Node | undefined => {
   const match = ITEM.exec(line.textContent);
   if (match === null) return undefined;
-  const { indent = "", ...signs } = match.groups ?? {};
-  return textblock({ ...kindFor(signs, before), depth: depthFor(indent, before) }, line.cut(match[0].length).children);
+  const [, number, box] = match;
+  const indent = line.textContent.length - line.textContent.trimStart().length;
+  return textblock({ ...kindFor({ number, box }, before), depth: depthFor(indent, before) }, line.cut(match[0].length).children);
 };
 
 const trimmed = (line: Node): Node => line.cut(line.textContent.length - line.textContent.trimStart().length, line.textContent.trimEnd().length);
@@ -50,10 +51,10 @@ const continued = (paragraph: Node, line: Node): Node => paragraph.copy(Fragment
 
 /** The texts of a cell with one more line: an item, the next line of the paragraph before, or a paragraph. An empty line ends a paragraph. */
 const withLine = ({ texts, isOpen }: { texts: Node[]; isOpen: boolean }, { line, item }: { line: Node; item: Node | undefined }): { texts: Node[]; isOpen: boolean } => {
-  const last = texts.at(-1);
   if (item !== undefined) return { texts: [...texts, item], isOpen: false };
   if (isBlank(line)) return { texts, isOpen: false };
-  return { texts: isOpen && last !== undefined ? [...texts.slice(0, -1), continued(last, line)] : [...texts, line], isOpen: true };
+  const last = isOpen ? texts.at(-1) : undefined;
+  return { texts: last === undefined ? [...texts, line] : [...texts.slice(0, -1), continued(last, line)], isOpen: true };
 };
 
 const NO_TEXTS: Node[] = [];
@@ -75,7 +76,10 @@ const cellOf = ({ children }: TableCell, reader: MarkdownReader): Node => {
 
 /** A pipe table. One whose header is empty has none. */
 export const tableFrom = ({ align, children }: Table, { reader, depth }: Level): Node => {
-  const aligned = (cell: Node, col: number): Node => (["center", "right"].includes(align?.[col] ?? "") ? withAttrs(cell, { align: align?.[col] }) : cell);
+  const aligned = (cell: Node, col: number): Node => {
+    const side = align?.[col];
+    return side === "center" || side === "right" ? withAttrs(cell, { align: side }) : cell;
+  };
   const rows = children.map((row) => schema.node("row", null, row.children.map((cell, col) => aligned(cellOf(cell, reader), col))));
   const header = rows[0]?.children.every(isBlankCell) !== true;
   const table = schema.node("table", { depth, header }, header ? rows : rows.slice(1));

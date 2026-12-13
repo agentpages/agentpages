@@ -23,24 +23,25 @@ export const rowKey = (id: unknown): string => `row ${String(id)}`;
 export const cellKey = (row: unknown, column: unknown): string => `cell ${String(row)} ${String(column)}`;
 
 /** What each of some pieces is found by. The end of a table is found by the table, and one of no table by nothing. */
-const keysOf = (pieces: readonly Named[]): string[] => {
+const keyed = <T>(items: readonly T[], namedOf: (item: T) => Named): { item: T; key: string }[] => {
   let [table, row]: unknown[] = [null, null];
-  return pieces.map(({ type, name }) => {
-    if (type === "cell") return cellKey(row, name);
+  return items.map((item) => {
+    const { type, name } = namedOf(item);
+    if (type === "cell") return { item, key: cellKey(row, name) };
     if (type === "row") {
       row = name;
-      return rowKey(name);
+      return { item, key: rowKey(name) };
     }
     const of = type === "end" ? table : name;
     if (type === "table") table = name;
     if (type === "end") table = null;
-    return `${type} ${String(of)}`;
+    return { item, key: `${type} ${String(of)}` };
   });
 };
 
 /** What each of some runs is found by, as the pieces they are. */
 export const keysIn = (runs: readonly Run[]): string[] =>
-  keysOf(runs.map((run) => ({ type: typeIn(run), name: run.marker?.get("column") ?? run.marker?.get("id") })));
+  keyed(runs, (run) => ({ type: typeIn(run), name: run.marker?.get("column") ?? run.marker?.get("id") })).map(({ key }) => key);
 
 const isTable = ({ type }: Node): boolean => type.name === "table";
 
@@ -56,8 +57,7 @@ const partsOf = (table: Node): Node[] => [
 /** The pieces that some blocks, rows or cells are. */
 export const piecesOf = (nodes: readonly Node[]): Piece[] => {
   const parts = nodes.flatMap((node) => (isTable(node) ? partsOf(node) : [node]));
-  const keys = keysOf(parts.map((node) => ({ type: node.type.name, name: nameOf(node) })));
-  return parts.map((node, at) => ({ node, key: keys[at] ?? "" }));
+  return keyed(parts, (node) => ({ type: node.type.name, name: nameOf(node) })).map(({ item: node, key }) => ({ node, key }));
 };
 
 /** How many places of the text a piece takes. */

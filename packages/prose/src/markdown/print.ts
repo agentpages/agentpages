@@ -87,7 +87,7 @@ const noteOf = ({ node, held }: Entry): FootnoteDefinition => ({
 
 const codeOf = (node: Node): BlockContent => {
   const [lang, ...meta] = oneLine(String(node.attrs.language)).split(" ");
-  return { type: "code", lang: lang ?? null, meta: meta.join(" "), value: node.textBetween(0, node.content.size, "", numberOf) };
+  return { type: "code", lang: lang ?? null, meta: meta.join(" "), value: node.textBetween(0, node.content.size, undefined, numberOf) };
 };
 
 /** A heading or the words of a toggle are one line. */

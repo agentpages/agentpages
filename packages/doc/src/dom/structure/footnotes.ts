@@ -11,7 +11,7 @@ interface NumberPlace {
   to: number;
 }
 
-const key: PluginKey<DecorationSet> = new PluginKey("footnotes");
+const key: PluginKey<DecorationSet> = new PluginKey();
 
 export const numbersIn = (doc: Node): NumberPlace[] => {
   const places: NumberPlace[] = [];

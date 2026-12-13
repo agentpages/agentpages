@@ -45,8 +45,9 @@ export const addLine = (axis: "row" | "col", side: Side): Edit =>
 
 /** Adds a row after that of the caret, and puts the caret at its start. */
 const addRowAfter: Edit = onTable((around, state) => {
-  const row = around.area.row + around.area.rowspan;
-  return changed(state, { around, grid: withLines(around.grid, { axis: "row", at: row, count: 1 }), focus: { row, col: 0 } });
+  const [at, span] = AXES.row;
+  const row = around.area[at] + around.area[span];
+  return changed(state, { around, grid: withLines(around.grid, { axis: at, at: row, count: 1 }), focus: { row, col: 0 } });
 });
 
 /** Adds a row after the last, or a column after the last. */
@@ -76,12 +77,11 @@ export const splitCell: Edit = onTable((around, state) =>
   isSplittable(around) ? changed(state, { around, grid: unmerged(around.grid, around.cell), focus: around.cell }) : undefined,
 );
 
-/** Sets attributes of the cells selected, or of every cell in their rows or their columns. */
-export const setCells = (attrs: Attrs, { line }: { line?: "row" | "col" } = {}): Edit =>
+/** Sets attributes of every cell in the selected rows or columns. */
+export const setCells = (attrs: Attrs, { line }: { line: "row" | "col" }): Edit =>
   onTable((around, state) => {
     const { grid, area } = around;
-    const lines: Record<string, Area> = { row: { ...area, col: 0, colspan: grid.width }, col: { ...area, row: 0, rowspan: grid.rows.length } };
-    const named = line === undefined ? area : (lines[line] ?? area);
+    const named: Area = line === "row" ? { ...area, col: 0, colspan: grid.width } : { ...area, row: 0, rowspan: grid.rows.length };
     const cells = new Set(slotsIn(grid, named).map(({ node }) => node));
     const slots = grid.slots.map((slot) => (cells.has(slot.node) ? { ...slot, node: slot.node.type.create({ ...slot.node.attrs, ...attrs }, slot.node.content) } : slot));
     return changed(state, { around, grid: { ...grid, slots }, focus: around.cell });
@@ -94,7 +94,7 @@ export const removeTable: Edit = onTable(({ pos, table }, state) => state.tr.del
 /** A table of empty cells with a header row. */
 const tableNode = ({ rows, cols }: { rows: number; cols: number }): Node =>
   schema.nodes.table.create(
-    { header: true },
+    null,
     Array.from({ length: rows }, () => schema.nodes.row.create(null, Array.from({ length: cols }, () => blankCell(schema)))),
   );
 
@@ -113,7 +113,7 @@ export const setWidths = (state: EditorState, { pos, widths }: { pos: number; wi
 const tableAfter = (state: EditorState): Transaction => {
   const { $from } = state.selection;
   const block = $from.node(1);
-  const isBlank = block.isTextblock && block.content.size === 0 && block.attrs.kind === "paragraph";
+  const isBlank = block.content.size === 0 && block.attrs.kind === "paragraph";
   const pos = isBlank ? $from.before(1) : $from.after(1);
   const table = tableNode({ rows: 3, cols: 3 });
   const edit = isBlank ? state.tr.replaceWith(pos, pos + block.nodeSize, table) : state.tr.insert(pos, table);
@@ -121,10 +121,10 @@ const tableAfter = (state: EditorState): Transaction => {
 };
 
 /** Puts a table of three rows and three columns after the block of the caret, or in its place when that is empty, and the caret in its first cell. */
-export const insertTable: Edit = (state) => (aroundIn(state) === undefined && state.selection.$from.depth > 0 ? tableAfter(state) : undefined);
+export const insertTable: Edit = (state) => (aroundIn(state) === undefined ? tableAfter(state) : undefined);
 
 /** Tab in the last cell adds a row. */
-export const nextOrNew: Command = (state, dispatch) => goToNextCell(1)(state, dispatch) || (aroundIn(state) !== undefined && commandOf(addRowAfter)(state, dispatch));
+export const nextOrNew: Command = (state, dispatch) => goToNextCell(1)(state, dispatch) || commandOf(addRowAfter)(state, dispatch);
 
 /** Typing over selected cells empties them, and writes in the cell where the selection ends. */
 export const typedOver = (text: string): Edit =>

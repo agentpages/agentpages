@@ -64,7 +64,7 @@ export const iconButton = (choice: Choice): HTMLButtonElement => {
 /** A button on a line of its own, with an icon and words. */
 export const lineButton = (choice: Choice): HTMLButtonElement => {
   const { label, keys, icon, sign } = choice;
-  const start = icon === undefined ? make("span", { attributes: { class: "sign", "aria-hidden": "true" }, children: [sign ?? ""] }) : iconOf(icon);
+  const start = icon === undefined ? make("span", { attributes: { class: "sign", "aria-hidden": "true" }, children: [sign ?? label] }) : iconOf(icon);
   const end = keys === undefined ? [] : [make("kbd", { attributes: { "aria-hidden": "true" }, children: [keysOf(keys)] })];
   const button = pressable(choice, [start, make("span", { children: [label] }), ...end]);
   button.setAttribute("aria-label", label);

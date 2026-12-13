@@ -2,14 +2,12 @@ import type { DocContent, DocSide } from "@agentpages/protocol";
 import type { Node } from "prosemirror-model";
 import { type Block, endOf } from "../../model/places.js";
 import { Refused } from "../../model/refusal.js";
-import { isBlankCell, type Slot, textsIn } from "../../model/tables/grid.js";
+import { isBlankCell, textsIn } from "../../model/tables/grid.js";
 import { changeOf, type OpChange } from "../change.js";
 import { typed } from "../letters.js";
 import { innerOf, rewording } from "../words.js";
 import { retexted, textsFrom } from "./content.js";
-import { type Cells, tableChange } from "./place.js";
-
-export type OneCell = Cells & { cell: Slot };
+import { type OneCell, tableChange } from "./place.js";
 
 const changedTo = ({ grid, table, cell }: OneCell, texts: readonly Node[]): OpChange =>
   tableChange({ table }, { grid: { ...grid, slots: grid.slots.map((slot) => (slot === cell ? { ...slot, node: retexted(slot.node, texts) } : slot)) } });

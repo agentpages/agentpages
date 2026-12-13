@@ -7,15 +7,15 @@ import { BINDING, type Bound } from "./binding.js";
 /** For how long after a change the next one is undone with it. */
 const TOGETHER_MS = 500;
 
-/** What says of a change that the one before it is undone with it. */
-const JOINED = "joined";
-
 type StackItem = Y.UndoManager["undoStack"][number];
+
+/** Whether a change is undone or redone with the one before it. */
+const joined = new WeakMap<StackItem, boolean>();
 
 /** The changes of a stack that are undone or redone with one that was on top of it. */
 const restOf = (stack: readonly StackItem[], popped: StackItem): StackItem[] => {
   const below = stack.toReversed();
-  const last = [popped, ...below].findIndex(({ meta }) => meta.get(JOINED) !== true);
+  const last = [popped, ...below].findIndex((item) => joined.get(item) !== true);
   return below.slice(0, last);
 };
 
@@ -39,7 +39,7 @@ const historyOf = ({ text, most }: Bound): Y.UndoManager => {
     },
   });
   manager.on("stack-item-added", ({ stackItem, origin }) => {
-    if (origin === BINDING) stackItem.meta.set(JOINED, isJoined);
+    if (origin === BINDING) joined.set(stackItem, isJoined);
   });
   manager.on("stack-item-popped", ({ stackItem, type }) => {
     const stack = type === "undo" ? manager.undoStack : manager.redoStack;
@@ -52,7 +52,7 @@ const historyOf = ({ text, most }: Bound): Y.UndoManager => {
 const togetherIn = (stack: readonly StackItem[]): StackItem[][] =>
   stack.reduce<StackItem[][]>((all, stackItem) => {
     const last = all.at(-1);
-    if (last !== undefined && stackItem.meta.get(JOINED) === true) last.push(stackItem);
+    if (last !== undefined && joined.get(stackItem) === true) last.push(stackItem);
     else all.push([stackItem]);
     return all;
   }, []);
@@ -73,8 +73,9 @@ const doneAtOnce = (manager: Y.UndoManager, act: "undo" | "redo"): void => {
   do {
     const stackItem = manager[act]();
     if (stackItem === null) return;
-    back.at(-1)?.meta.set(JOINED, isJoined);
-    isJoined = stackItem.meta.get(JOINED) === true;
+    const top = back.at(-1);
+    if (top !== undefined) joined.set(top, isJoined);
+    isJoined = joined.get(stackItem) === true;
   } while (isJoined);
 };
 

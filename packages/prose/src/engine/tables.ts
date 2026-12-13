@@ -20,7 +20,6 @@ const isRest = (node: Node, before: Node | undefined): boolean => isEnd(node) ||
  */
 export const tablesMended = (yjs: Y.Doc, { naming, isNew }: { naming: Naming; isNew: (id: Y.ID) => boolean }): string[] => {
   const [was, text] = [documentIn(yjs), textOf(yjs)];
-  if (!was.children.some((node) => isTable(node) || isEnd(node))) return [];
   const squaring = { brought: broughtIn(text, isNew), random: naming.random };
   const stay = was.children.filter((node, at) => !isRest(node, was.children[at - 1]));
   const blocks = stay.flatMap((node) => (isTable(node) ? squared(node, squaring).map((one) => identified(one, naming)) : [node]));

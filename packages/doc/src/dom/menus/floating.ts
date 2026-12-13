@@ -3,7 +3,7 @@ import { make } from "./make.js";
 const GAP = 8;
 
 /** A length of CSS as a number of pixels. */
-export const pixels = (length: string): number => Number(length.replace(/px$/u, ""));
+export const pixels = (length: string): number => Number(length.replace("px", ""));
 
 /** What a floating box is beside. */
 export type Beside = Pick<DOMRect, "top" | "bottom" | "left">;
@@ -13,7 +13,7 @@ export interface Floating {
   element: HTMLElement;
   isShown: () => boolean;
   /** Shows it above or below something, wherever there is room. */
-  show: (beside: Beside, side: "above" | "below") => void;
+  show: (beside: Beside, side?: "above" | "below") => void;
   hide: () => void;
   remove: () => void;
 }
@@ -49,7 +49,7 @@ const walk = (element: HTMLElement, event: KeyboardEvent): void => {
 
 const clamp = (value: number, [least, most]: [number, number]): number => Math.max(least, Math.min(value, most));
 
-const topFor = (beside: Beside, { height, side }: { height: number; side: "above" | "below" }): number => {
+const topFor = (beside: Beside, { height, side }: { height: number; side: "above" | "below" | undefined }): number => {
   const [above, below] = [beside.top - height - GAP, beside.bottom + GAP];
   const fits = side === "above" ? above >= GAP : below + height <= innerHeight - GAP;
   if (side === "above") return fits ? above : below;
@@ -94,9 +94,9 @@ export const onOutside = (elements: readonly Element[], act: () => void): (() =>
   const pressed = ({ target }: Event): void => {
     if (target instanceof Node && !elements.some((element) => element.contains(target))) act();
   };
-  document.addEventListener("pointerdown", pressed);
+  window.addEventListener("pointerdown", pressed);
   return () => {
-    document.removeEventListener("pointerdown", pressed);
+    window.removeEventListener("pointerdown", pressed);
   };
 };
 

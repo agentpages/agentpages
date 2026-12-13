@@ -14,7 +14,7 @@ const unsaid = (from: number, to: number): Stretch => ({ from, to, was: null });
 
 /** All letters of a client, as what its entries say parts them. Each entry says it up to the next one. */
 const stretchesOf = (entries: readonly Again[]): Stretch[] => {
-  const all = [unsaid(0, entries[0]?.copy ?? Infinity)];
+  const all = entries.slice(0, 1).map(({ copy }) => unsaid(0, copy));
   for (const [at, { copy, length, client, clock }] of entries.entries()) {
     const next = entries[at + 1]?.copy ?? Infinity;
     const to = Math.min(copy + length, next);
@@ -54,6 +54,6 @@ export const checkEntries = (yjs: Y.Doc, entries: readonly Again[]): void => {
   const followed = followedIn(yjs);
   for (const { client, from, to } of [...joinedBy(entries.map(runOfNew)).values()].flat()) {
     let clock = from;
-    while (clock < to) clock = followed(Y.createID(client, clock)).to;
+    while (clock !== to) clock = Math.min(to, followed(Y.createID(client, clock)).to);
   }
 };

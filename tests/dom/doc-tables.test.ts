@@ -1,34 +1,8 @@
-import { proseModel, runsIn } from "@agentpages/prose";
-import { TextSelection } from "prosemirror-state";
+import { runsIn } from "@agentpages/prose";
 import { expect, test } from "vitest";
-import * as Y from "yjs";
-import { answered, box, editing, type Editor, others, paste, press, reset, type } from "../support/doc-editor.ts";
-import { caretAfter, click, posOf } from "../support/doc-tables.ts";
-import { markerOf, readText, writtenAs } from "../support/prose-live.ts";
-
-const TABLE = "| a | b |\n|---|---|\n| c | d |";
-
-/** An editor of a document that an agent wrote as Markdown. */
-const editingTable = (markdown = TABLE): Editor => {
-  const editor = editing([]);
-  Y.applyUpdate(editor.stored, proseModel.state(writtenAs(markdown)));
-  reset(editor);
-  box(editor).focus();
-  return editor;
-};
-
-const cellsBetween = (editor: Editor, [first, last]: [string, string]): void => {
-  const { doc } = editor.view.state;
-  editor.view.dispatch(editor.view.state.tr.setSelection(TextSelection.create(doc, posOf(editor, first), posOf(editor, last) + last.length)));
-};
-
-/** The document as the Store would have it, read by an agent. */
-const readBack = async (editor: Editor): Promise<string> => {
-  editor.flush();
-  for (const { update } of editor.sent) Y.applyUpdate(editor.stored, update);
-  await answered(editor);
-  return readText({ session: "s", parts: [Y.encodeStateAsUpdate(editor.stored)] }).replace(/^@root.*\n/u, "").replaceAll(/^@\w+ [0-9a-f]{8}(?:\n| )/gmu, "");
-};
+import { editing, type Editor, others, paste, press, type } from "../support/doc-editor.ts";
+import { caretAfter, cellsBetween, click, editingTable, readBack } from "../support/doc-tables.ts";
+import { markerOf } from "../support/prose-live.ts";
 
 /** Puts the caret after some words, and chooses from a menu of the table. */
 const choose = (editor: Editor, { after, names }: { after: string; names: string[] }): void => {

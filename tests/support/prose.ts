@@ -134,3 +134,13 @@ export const idsIn = (doc: Node): string[] => doc.children.map(({ attrs }) => St
 export const matching = (pattern: RegExp): unknown => expect.stringMatching(pattern);
 
 export const containing = (text: string): unknown => expect.stringContaining(text);
+
+const SAMPLE_TABLE = `# Plan
+
+| Item | Owner | Due |
+| --- | :-: | --: |
+| Ship | Ann | Fri |
+| Test | Bob<br>- one<br>- two | Mon |`;
+
+/** A heading, a 3-column table, and a trailing empty paragraph with ids. */
+export const sampleTableDoc = (): Node => done(docFrom(SAMPLE_TABLE), { op: "insert", at: { root: true }, side: "end", content: { text: "" } }).doc;

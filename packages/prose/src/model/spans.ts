@@ -27,8 +27,9 @@ export const isSpanName = (name: unknown): name is SpanName => SPAN_NAMES.some((
 const isEntry = (value: unknown): value is Attrs => typeof value === "object" && value !== null && !Array.isArray(value);
 
 const runIn = (text: string): IdRun => {
-  const [client, from, length] = (RUN.exec(text) ?? []).slice(1).map(Number);
-  if (client === undefined || from === undefined || length === undefined) throw unreadable(`run ${text}`);
+  const match = RUN.exec(text);
+  if (match === null) throw unreadable(`run ${text}`);
+  const [client, from, length] = [Number(match[1]), Number(match[2]), Number(match[3])];
   return { client, from, to: from + length };
 };
 
@@ -72,7 +73,8 @@ export const spannedIn = (yjs: Y.Doc): ((id: Y.ID) => Spanned) => {
   const rootOf = rootsOf(yjs);
   return (id) => {
     const { client, clock } = rootOf(id);
-    return lastUpTo(stretches.get(client) ?? [], [clock, ({ from }) => from])?.spans ?? NONE;
+    const list = stretches.get(client);
+    return list === undefined ? NONE : (lastUpTo(list, [clock, ({ from }) => from])?.spans ?? NONE);
   };
 };
 

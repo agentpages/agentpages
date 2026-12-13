@@ -12,8 +12,8 @@ import { between, withAttrsSet } from "./between.js";
 /** A table, and a row, a column or a cell of it, from 1. */
 export interface TableCells {
   table: string;
-  row?: number;
-  col?: number;
+  row?: number | undefined;
+  col?: number | undefined;
 }
 
 /** Some cells of a table. */
@@ -21,12 +21,16 @@ export interface Cells {
   table: Block;
   grid: Grid;
   /** Those that are named, and every one that a merged cell brings along. */
-  slots: Slot[];
+  slots: readonly Slot[];
   /** The row or the column they are, if they are one. */
   lines?: Lines;
   /** The cell, if it is one. */
   cell?: Slot;
 }
+
+export type OneCell = Cells & { cell: Slot };
+
+export type Row = Cells & { lines: Lines };
 
 export const shapeOf = ({ rows, width }: Grid): string => `${String(rows.length)} rows and ${String(width)} columns`;
 
@@ -48,8 +52,8 @@ const checked = ({ grid, table }: Pick<Cells, "grid" | "table">, { row = 1, col 
   if (!isThere) throw new Refused("cell_none", { message: `Table ${idOf(table.node)} has ${shapeOf(grid)}, counted from 1. There is no row ${String(row)} column ${String(col)}.` });
 };
 
-/** The cells that a target names. */
-export const cellsNamed = (doc: Node, target: TableCells): Cells => {
+/** A single cell, or a row or a column of a table. */
+const partNamed = (doc: Node, target: TableCells): OneCell | Row => {
   const table = tableNamed(doc, target.table);
   const grid = gridOf(table.node);
   checked({ grid, table }, target);
@@ -57,16 +61,24 @@ export const cellsNamed = (doc: Node, target: TableCells): Cells => {
   const area = areaNamed(grid, target);
   const slots = slotsIn(grid, area);
   const [cell] = slots;
-  if (row !== undefined && col !== undefined) return { table, grid, slots, ...(cell === undefined ? {} : { cell }) };
-  if (row === undefined && col === undefined) return { table, grid, slots };
+  if (row !== undefined && col !== undefined && cell !== undefined) return { table, grid, slots, cell };
   const lines: Lines = row === undefined ? { axis: "col", at: area.col, count: 1 } : { axis: "row", at: area.row, count: 1 };
   return { table, grid, slots, lines };
 };
 
+/** The cells that a target names. */
+export const cellsNamed = (doc: Node, target: TableCells): Cells => {
+  if (target.row !== undefined || target.col !== undefined) return partNamed(doc, target);
+  const table = tableNamed(doc, target.table);
+  const grid = gridOf(table.node);
+  return { table, grid, slots: grid.slots };
+};
+
 /** The table that a target is, and nothing else. */
 export const wholeTable = (doc: Node, target: DocTarget): TableCells | undefined => {
-  if (!("blocks" in target) || target.blocks.length !== 1) return undefined;
-  const [id = ""] = target.blocks;
+  if (!("blocks" in target)) return undefined;
+  const [id, ...more] = target.blocks;
+  if (id === undefined || more.length > 0) return undefined;
   const { node } = blockNamed(blocksOf(doc), id);
   return isTable(node) ? { table: idOf(node) } : undefined;
 };
@@ -89,11 +101,11 @@ export const tableChange = ({ table }: Pick<Cells, "table">, { grid, attrs = {} 
 };
 
 /** Cells that are one. */
-export const isCell = (cells: Cells): cells is Cells & { cell: Slot } => cells.cell !== undefined;
+export const isCell = (cells: Cells): cells is OneCell => cells.cell !== undefined;
 
 /** The cells that an op may change: what is in a table is guarded by the hash of the table, and what is empty is not. */
-export const guarded = (doc: Node, { cells, guard }: { cells: TableCells; guard: DocGuard }): Cells => {
-  const named = cellsNamed(doc, cells);
+export const guarded = (doc: Node, { cells, guard }: { cells: TableCells; guard: DocGuard }): OneCell | Row => {
+  const named = partNamed(doc, cells);
   if (!isCell(named) || !isBlankCell(named.cell.node)) guardedBlocks(doc, { ids: [cells.table], guard });
   return named;
 };

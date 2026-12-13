@@ -68,12 +68,13 @@ const placesOf = (tokens: readonly Token[]): number[] => {
 
 /** Which tokens stay, each by its index before and after. One that letters before or after it became part of does not. */
 const keptOf = (stays: readonly Stay[], [was, now]: [readonly Token[], readonly Token[]]): [number, number][] => {
-  const [places, indexes] = [placesOf(was), new Map(placesOf(now).map((place, at) => [place, at]))];
+  const [places, nowPlaces] = [placesOf(was), placesOf(now)];
+  const indexes = new Map(now.map((token, at): [number, [number, Token]] => [Number(nowPlaces[at]), [at, token]]));
   return was.flatMap((token, at): [number, number][] => {
     const place = Number(places[at]);
     const stay = stays.find(({ from, to }) => from <= place && place + sizeOfToken(token) <= to);
-    const index = stay === undefined ? undefined : indexes.get(place + stay.by);
-    return index !== undefined && isSame(token, now[index]) ? [[at, index]] : [];
+    const pair = stay === undefined ? undefined : indexes.get(place + stay.by);
+    return pair !== undefined && isSame(token, pair[1]) ? [[at, pair[0]]] : [];
   });
 };
 

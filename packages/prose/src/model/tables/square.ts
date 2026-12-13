@@ -44,12 +44,12 @@ const putInto = (rows: readonly Map<string, Node>[], left: Node[]): Node[] => {
  * The cells of a row that stay, each once. What is written in one that goes is put into the cell before it, or else the
  * one after, and so is what comes before the first.
  */
-const keptIn = (cells: readonly Node[], { first, goes }: { first: readonly Node[]; goes: (column: string) => boolean }): { kept: Map<string, Node>; left: Node[] } => {
+const keptIn = (cells: readonly Node[], { first, removed }: { first: readonly Node[]; removed: ReadonlySet<string> }): { kept: Map<string, Node>; left: Node[] } => {
   const kept = new Map<string, Node>();
   let left = [...first];
   for (const cell of cells) {
     const column = columnOf(cell);
-    if (column !== LOOSE && !kept.has(column) && !goes(column)) {
+    if (column !== LOOSE && !kept.has(column) && !removed.has(column)) {
       kept.set(column, holding(cell, { before: left, after: [] }));
       left = [];
     } else left = putInto([kept], [...left, ...wordsIn([cell])]);
@@ -58,14 +58,17 @@ const keptIn = (cells: readonly Node[], { first, goes }: { first: readonly Node[
 };
 
 /** The rows of a table with the cells that stay. What is left of a row without any goes to the one before it, or else the next. */
-const rowsIn = (rows: readonly Node[], goes: (column: string) => boolean): { rows: Row[]; left: Node[] } => {
+const rowsIn = (rows: readonly Node[], removed: ReadonlySet<string>): { rows: Row[]; left: Node[] } => {
   const all: Row[] = [];
   let first: Node[] = [];
   for (const node of rows) {
-    const isLoose = nameOf(node) === LOOSE;
-    const { kept, left } = keptIn(node.children, { first, goes: isLoose ? () => true : goes });
-    first = putInto(all.map(({ cells }) => cells), left);
-    if (!isLoose) all.push({ node, cells: kept });
+    if (nameOf(node) === LOOSE) {
+      first = putInto(all.map(({ cells }) => cells), [...first, ...wordsIn(node.children)]);
+    } else {
+      const { kept, left } = keptIn(node.children, { first, removed });
+      first = putInto(all.map(({ cells }) => cells), left);
+      all.push({ node, cells: kept });
+    }
   }
   return { rows: all, left: first };
 };
@@ -139,7 +142,6 @@ const columnsIn = ({ slots }: Grid, random: Random): ((slot: Slot) => string) =>
 /** A table with a column for every cell. Nothing else in it changes. */
 export const columned = (table: Node, random: Random): Node => {
   const grid = gridOf(table);
-  if (grid.slots.every(({ node }) => node.attrs.column !== null)) return table;
   const columnAt = columnsIn(grid, random);
   const slots = grid.slots.map((slot) => (slot.node.attrs.column === null ? { ...slot, node: withAttrs(slot.node, { column: columnAt(slot) }) } : slot));
   return tableOf(table, { ...grid, slots });
@@ -158,10 +160,10 @@ const completed = (slot: Slot, column: string | undefined): Slot => ({ ...slot, 
  */
 export const squared = (table: Node, squaring: Squaring): Node[] => {
   const known = columned(table, squaring.random);
-  const all = rowsIn(known.children, () => false);
+  const all = rowsIn(known.children, new Set());
   const columns = orderIn(all.rows);
   const removed = new Set(removedIn({ rows: all.rows, columns }, squaring));
-  const { rows, left } = removed.size === columns.length ? all : rowsIn(known.children, (column) => removed.has(column));
+  const { rows, left } = removed.size === columns.length ? all : rowsIn(known.children, removed);
   const stay = orderIn(rows);
   if (stay.length === 0) return left;
   const grid = filled({ schema: known.type.schema, rows: rows.map(({ node }) => node), width: stay.length, slots: placed({ rows, columns: stay }) });

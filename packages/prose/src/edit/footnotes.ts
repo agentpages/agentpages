@@ -2,7 +2,6 @@ import { Fragment, type Node } from "prosemirror-model";
 import { NEW_NOTE } from "../markdown/notes.js";
 import { named, type Naming } from "../model/ids.js";
 import { withAttrs } from "../model/places.js";
-import { schema } from "../model/schema.js";
 import type { OpChange } from "./change.js";
 
 const idIn = ({ attrs }: Node): unknown => attrs.id;
@@ -16,7 +15,7 @@ interface Names extends Naming {
 
 /** Words in which the number of a new footnote names the block of the note. */
 const numbered = (words: Node, { notes }: Names): Node => {
-  const note = words.type === schema.nodes.footnote ? notes.get(words.attrs.note) : undefined;
+  const note = notes.get(words.attrs.note);
   return note === undefined ? words : words.type.create({ note }, null, words.marks);
 };
 

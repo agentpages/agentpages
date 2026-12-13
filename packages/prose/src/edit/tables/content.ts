@@ -25,11 +25,13 @@ const ruled = (markdown: string): string => {
 
 const withoutEnd = (cells: readonly Node[]): Node[] => cells.slice(0, cells.findLastIndex((cell) => cell.textContent !== "") + 1);
 
+const rowsOf = (table: Node): CellRows => table.children.map((row) => withoutEnd(row.children));
+
 /** The cells of the rows that some content is: a pipe table, or lines with or without bars. */
 export const rowsFrom = (content: DocContent): CellRows => {
   const markdown = "markdown" in content ? content.markdown : content.text;
-  const table = tableIn(markdown) ?? tableIn(ruled(markdown));
-  return table === undefined ? [] : table.children.map((row) => withoutEnd(row.children));
+  const table = tableIn(markdown);
+  return (table === undefined ? parseMarkdown(ruled(markdown)).blocks : [table]).flatMap(rowsOf);
 };
 
 /** Whether a cell can hold a block. */

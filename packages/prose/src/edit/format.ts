@@ -27,15 +27,22 @@ const linkTo = (href: string): Mark => {
 
 /** The styles to put on, and those to take away. */
 const stylesOf = ({ bold, italic, underline, strike, code, highlight, color, link }: DocStyles): (Mark | MarkType)[] => {
-  const plain = Object.entries({ bold, italic, underline, strike, code }).flatMap(([name, isOn]) => {
-    const type = schema.marks[name];
-    return isOn === undefined || type === undefined ? [] : [isOn ? type.create() : type];
-  });
-  const colored = Object.entries({ highlight, color }).flatMap(([name, shade]) => {
-    const type = schema.marks[name];
-    return shade === undefined || type === undefined ? [] : [shade === false ? type : type.create({ color: shade })];
-  });
-  return [...plain, ...colored, ...(link === undefined ? [] : [link === false ? schema.marks.link : linkTo(link)])];
+  const plain: [MarkType, boolean | undefined][] = [
+    [schema.marks.bold, bold],
+    [schema.marks.italic, italic],
+    [schema.marks.underline, underline],
+    [schema.marks.strike, strike],
+    [schema.marks.code, code],
+  ];
+  const colored: [MarkType, string | false | undefined][] = [
+    [schema.marks.highlight, highlight],
+    [schema.marks.color, color],
+  ];
+  return [
+    ...plain.flatMap(([type, isOn]) => (isOn === undefined ? [] : [isOn ? type.create() : type])),
+    ...colored.flatMap(([type, shade]) => (shade === undefined ? [] : [shade === false ? type : type.create({ color: shade })])),
+    ...(link === undefined ? [] : [link === false ? schema.marks.link : linkTo(link)]),
+  ];
 };
 
 const restyled = (edit: Transform, { from, to, style }: LetterRange & { style: Mark | MarkType }): void => {
@@ -46,7 +53,7 @@ const restyled = (edit: Transform, { from, to, style }: LetterRange & { style: M
 const restyledIn = (ranges: readonly LetterRange[], op: DocStyles): OpChange => {
   const styles = stylesOf(op);
   return {
-    reach: ranges.map(({ from, to }) => ({ from, to })),
+    reach: ranges,
     splices: [],
     notices: [],
     restyle: (edit) => {

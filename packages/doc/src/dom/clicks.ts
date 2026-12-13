@@ -8,7 +8,7 @@ import { flip } from "./structure/toggles.js";
 /** A click on something in the document. */
 interface Click {
   view: EditorView;
-  target: Element;
+  target: HTMLElement;
   /** The block it is in. */
   block: Placed;
 }
@@ -27,7 +27,7 @@ const CLICKS: Record<string, (click: Click) => void> = {
   },
   ".back": jumpBack,
   "sup[data-note]": ({ view, target }) => {
-    jump(view, target instanceof HTMLElement ? String(target.dataset.note) : "");
+    jump(view, String(target.dataset.note));
   },
   "nav a": ({ view, target }) => {
     jump(view, String(target.getAttribute("href")).slice(1));
@@ -40,15 +40,21 @@ const blockAround = (view: EditorView, element: Element): Placed | undefined => 
   return blocksOf(view.state.doc)[at];
 };
 
+const match = (clicked: Element): [HTMLElement, (click: Click) => void] | undefined => {
+  for (const [selector, run] of Object.entries(CLICKS)) {
+    const target = clicked.closest(selector);
+    if (target instanceof HTMLElement) return [target, run];
+  }
+  return undefined;
+};
+
 /** Does what a click on a box, an arrow, a number or a table of contents does. */
 export const clickOn = (view: EditorView, event: Event): boolean => {
-  const { target: clicked } = event;
-  if (!(clicked instanceof Element)) return false;
-  const selector = Object.keys(CLICKS).find((one) => clicked.closest(one) !== null);
-  const target = selector === undefined ? null : clicked.closest(selector);
-  const block = target === null ? undefined : blockAround(view, target);
-  if (selector === undefined || target === null || block === undefined) return false;
+  if (!(event.target instanceof Element)) return false;
+  const found = match(event.target);
+  const block = found === undefined ? undefined : blockAround(view, found[0]);
+  if (found === undefined || block === undefined) return false;
   event.preventDefault();
-  CLICKS[selector]?.({ view, target, block });
+  found[1]({ view, target: found[0], block });
   return true;
 };

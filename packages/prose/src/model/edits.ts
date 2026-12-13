@@ -56,7 +56,7 @@ export const editsWrites = function* (text: Y.Text, editing: Editing): Generator
 const isInBlock = (step: Step, doc: Node): boolean => {
   if (!(step instanceof ReplaceStep) || step.slice.openStart + step.slice.openEnd > 0) return false;
   const from = doc.resolve(step.from);
-  return from.parent.isTextblock && from.sameParent(doc.resolve(step.to)) && step.slice.content.content.every(({ isInline }) => isInline);
+  return from.parent.isTextblock && from.sameParent(doc.resolve(step.to));
 };
 
 /** Whether an edit only writes letters in one block. However many they are, they can be written. */

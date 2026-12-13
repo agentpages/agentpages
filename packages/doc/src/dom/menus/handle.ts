@@ -37,8 +37,8 @@ const isTouch = (): boolean => matchMedia("(pointer: coarse)").matches;
 /** On a phone, where nothing hovers, the handle is beside the block of the caret. */
 const followCaret = (handle: Handle): void => {
   const { view } = handle;
-  const element = view.dom.children[view.state.selection.$from.index(0)];
-  if (view.hasFocus() && view.editable && element !== undefined) showAt(handle, element);
+  const element = view.dom.children[view.state.selection.$from.index(0)] ?? view.dom;
+  if (view.hasFocus() && view.editable) showAt(handle, element);
   else hide(handle);
 };
 
@@ -46,10 +46,10 @@ const followCaret = (handle: Handle): void => {
 const elementAt = ({ dom }: EditorView, y: number): Element | undefined => {
   const { left, width } = dom.getBoundingClientRect();
   const found = document.elementFromPoint(left + width / 2, y);
-  return [...dom.children].find((block) => found !== null && block.contains(found));
+  return [...dom.children].find((block) => block.contains(found));
 };
 
-const isNear = ({ view: { dom } }: Handle, target: Node): boolean => target === dom || dom.contains(target) || target.contains(dom);
+const isNear = ({ view: { dom } }: Handle, target: Node): boolean => dom.contains(target) || target.contains(dom);
 
 const followPointer = (handle: Handle, { target, clientY }: MouseEvent): void => {
   if (!(target instanceof Node) || handle.button.contains(target) || isTouch()) return;
@@ -62,8 +62,8 @@ const followPointer = (handle: Handle, { target, clientY }: MouseEvent): void =>
 };
 
 const openMenu = ({ view, menu }: Handle): void => {
-  const element = view.dom.children[view.state.selection.$from.index(0)];
-  if (element !== undefined) menu.open(element.getBoundingClientRect());
+  const element = view.dom.children[view.state.selection.$from.index(0)] ?? view.dom;
+  menu.open(element.getBoundingClientRect());
 };
 
 /** A press of the handle drags its block, or opens its menu. */
@@ -78,7 +78,7 @@ const pressed = async (handle: Handle, press: PointerEvent): Promise<void> => {
 };
 
 const handleOf = (view: EditorView): Handle => {
-  const button = iconButton({ label: "Block menu", icon: "grip", keys: "Mod-/", act: () => false });
+  const button = iconButton({ label: "Block menu", icon: "grip", keys: "Mod-/", act: () => {} });
   button.className = "handle";
   button.hidden = true;
   view.dom.after(button);
@@ -91,29 +91,31 @@ const handleOf = (view: EditorView): Handle => {
 
 /** A handle at the start of the block under the pointer, to drag it by, with a menu. Mod-/ opens the menu too. */
 export const handles = (): Plugin => {
-  const shown: { handle?: Handle } = {};
+  const open: (() => void)[] = [];
   return new Plugin({
     props: {
       handleKeyDown: (view, { key, metaKey, ctrlKey }) => {
-        const isAsking = key === "/" && (metaKey || ctrlKey) && view.editable && shown.handle !== undefined;
-        if (isAsking && shown.handle !== undefined) openMenu(shown.handle);
+        const isAsking = key === "/" && (metaKey || ctrlKey) && view.editable;
+        if (isAsking) for (const act of open) act();
         return isAsking;
       },
     },
     view: (view) => {
       const handle = handleOf(view);
-      shown.handle = handle;
+      open.push(() => {
+        openMenu(handle);
+      });
       const overs = (event: MouseEvent): void => {
         followPointer(handle, event);
       };
-      document.addEventListener("mousemove", overs);
+      window.addEventListener("mousemove", overs);
       return {
         update: (_view, before) => {
           if (isTouch()) followCaret(handle);
           else if (before.doc !== view.state.doc) hide(handle);
         },
         destroy: () => {
-          document.removeEventListener("mousemove", overs);
+          window.removeEventListener("mousemove", overs);
           handle.button.remove();
           handle.menu.remove();
         },

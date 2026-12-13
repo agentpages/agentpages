@@ -23,8 +23,10 @@ const markOf = (name: string, shade: string): Mark | undefined => {
 
 const tagOf = (node: PhrasingContent): Tag | undefined => {
   if (node.type !== "html") return undefined;
-  const [tag, end, name = "", shade = DEFAULT_COLOR] = TAG.exec(node.value.toLowerCase()) ?? [];
-  return tag === undefined ? undefined : { name, isEnd: end !== "", mark: markOf(name, shade) };
+  const match = TAG.exec(node.value.toLowerCase());
+  if (match === null) return undefined;
+  const [, end, name, shade = DEFAULT_COLOR] = match;
+  return { name: String(name), isEnd: end !== "", mark: markOf(String(name), shade) };
 };
 
 /** What is between a tag and the one that ends it. */
@@ -47,15 +49,20 @@ const closing = (open: OpenTag[], name: string): OpenTag[] => {
   return start === -1 ? [] : open.splice(start).slice(0, 1);
 };
 
+const takeTag = (tag: Tag, { at, open, pairs }: { at: number; open: OpenTag[]; pairs: Map<number, Tagged> }): void => {
+  if (tag.isEnd) {
+    const [start] = closing(open, tag.name);
+    if (start !== undefined) pairs.set(start.at, { mark: start.mark, end: at });
+  } else if (tag.mark !== undefined) open.push({ name: tag.name, mark: tag.mark, at });
+};
+
 /** The pairs of HTML tags that style words, by the place of the first. */
 export const tagsIn = (nodes: readonly PhrasingContent[]): Map<number, Tagged> => {
   const pairs = new Map<number, Tagged>();
   const open: OpenTag[] = [];
   for (const [at, node] of nodes.entries()) {
     const tag = tagOf(node);
-    const [start] = tag?.isEnd === true ? closing(open, tag.name) : [];
-    if (start !== undefined) pairs.set(start.at, { mark: start.mark, end: at });
-    if (tag?.isEnd === false && tag.mark !== undefined) open.push({ name: tag.name, mark: tag.mark, at });
+    if (tag !== undefined) takeTag(tag, { at, open, pairs });
   }
   return pairs;
 };

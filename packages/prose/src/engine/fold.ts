@@ -31,7 +31,6 @@ export const isComplete = ({ store }: Y.Doc): boolean => store.pendingStructs ==
 /** A live document that nobody wrote in yet. Its roots are opened first: until then Yjs does not know what they are. */
 export const unwritten = (): Y.Doc => {
   const yjs = new Y.Doc();
-  textOf(yjs);
   againOf(yjs);
   spansOf(yjs);
   lookOf(yjs);

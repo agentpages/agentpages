@@ -78,10 +78,10 @@ const withMore = (named: Deletes, letters: readonly Y.ID[]): Deletes => (letters
 const besideOthers = (text: Y.Text, [{ sameOf, all, named }, together]: [Copies, readonly Undone[]]): Undone[] => {
   const readIn = (names: Deletes): LetterRead[] => itemsIn(text, names).filter((item) => named.has(item)).flatMap((item) => lettersOf(item, 0));
   const isOwn = isWithin(standingIn(text, together));
-  const taken = together.map(({ deletions }) => readIn(deletions).map((letter) => ({ id: letter.id, same: sameOf(letter) })));
-  const moved = new Set(taken.flat().map(({ same }) => same));
-  return together.map(({ deletions, insertions }, at) => ({
-    deletions: without(deletions, (taken[at] ?? []).filter(({ same }) => all.get(same)?.every(({ id }) => !isOwn(id)) === true).map(({ id }) => id)),
+  const pairs = together.map((one) => ({ ...one, taken: readIn(one.deletions).map((letter) => ({ id: letter.id, same: sameOf(letter) })) }));
+  const moved = new Set(pairs.flatMap(({ taken }) => taken.map(({ same }) => same)));
+  return pairs.map(({ deletions, insertions, taken }) => ({
+    deletions: without(deletions, taken.filter(({ same }) => all.get(same)?.every(({ id }) => !isOwn(id)) === true).map(({ id }) => id)),
     insertions: withMore(insertions, readIn(insertions).map(sameOf).filter((same) => !moved.has(same)).flatMap((same) => all.get(same) ?? []).map(({ id }) => id)),
   }));
 };
