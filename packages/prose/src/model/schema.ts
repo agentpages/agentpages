@@ -14,9 +14,9 @@ export const SPAN_NAMES = ["link"] as const;
 export type SpanName = (typeof SPAN_NAMES)[number];
 
 /** What stands in a line for itself and is no word. `footnote` is the number of one, and `note` the id of its block. */
-export type AtomName = (typeof ATOM_NAMES)[number];
+export type AtomName = "footnote";
 
-export const ATOM_NAMES = ["footnote"] as const;
+export const ATOM_NAMES: readonly AtomName[] = ["footnote"];
 
 export type Kind = DocKind | "footnote";
 
