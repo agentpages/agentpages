@@ -56,7 +56,7 @@ export const STARTER_STYLES: ReadonlyMap<string, Style> = new Map<string, Style>
   ["quote", { ...HEAD, "font-size": "72px", "line-height": "1.25" }],
   ["number", { ...HEAD, color: "var(--accent)", "font-size": "320px", "line-height": "1" }],
   ["figure", { ...HEAD, color: "var(--accent)", "font-size": "128px", "line-height": "1" }],
-  ["label", { color: "var(--muted)", "font-size": "36px", "line-height": "1.25" }],
+  ["label", { color: "var(--muted)", "font-size": "40px", "line-height": "1.2" }],
 ]);
 
 const SANS = "Avenir Next, Segoe UI, Roboto, Helvetica Neue, sans-serif";
