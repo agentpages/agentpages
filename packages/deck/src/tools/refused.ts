@@ -1,14 +1,5 @@
 import type { LiveRefusal, LiveVerdict } from "@agentpages/protocol";
-
-/** An op that cannot be made, and why. */
-export class Refused extends Error {
-  readonly refusal: LiveRefusal;
-
-  constructor(refusal: LiveRefusal) {
-    super(refusal.message);
-    this.refusal = refusal;
-  }
-}
+import { Refused } from "@agentpages/things";
 
 const ERRORS: ReadonlyMap<string, LiveRefusal["error"]> = new Map([
   ["target_none", "Conflict"],
@@ -34,13 +25,3 @@ export const rewording = <T>(run: () => T, reword: (refusal: LiveRefusal) => Liv
 
 /** Does something that is about a field of an op. A refusal says which. */
 export const inField = <T>(field: string, run: () => T): T => rewording(run, (refusal) => ({ ...refusal, message: `${field}: ${refusal.message}` }));
-
-/** What a function returns, or the refusal it throws. */
-export const verdictOf = <T>(run: () => T): LiveVerdict<T> => {
-  try {
-    return { ok: true, value: run() };
-  } catch (error) {
-    if (error instanceof Refused) return { ok: false, refusal: error.refusal };
-    throw error;
-  }
-};

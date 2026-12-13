@@ -659,7 +659,7 @@ type DeckView =
 | `set` | Changes the properties it names and no others |
 
 - A Store lists both tools exactly when `state.models` has `deck` and `slide`. `[DECK-1]`
-- An edit is one commit of all its ops or none, over as many slides as they name. Every target is the one in the deck as it was before the first op, or one that an earlier op of the edit names. `[DECK-2]`
+- An edit has at least one op. It is one commit of all its ops or none, over as many slides as they name. Every target is the one in the deck as it was before the first op, or one that an earlier op of the edit names. `[DECK-2]`
 - On a page that is no deck they return `InvalidParams`, which says what to call instead. A deck nobody has written yet has no slides. `[DECK-33]`
 - The sides `before` and `after` of a slide or an element are beside it, and `start` and `end` are in it. `{ deck: true }` has only `start` and `end`. HTML that goes beside a slide or in the deck is slides, and any other is elements. `[DECK-34]`
 - A `<section>` and an element may bring an `id` that nothing in the deck has or had. Without one they get one. `[DECK-35]`

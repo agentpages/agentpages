@@ -2,7 +2,7 @@ import { deckLine, elementLine, slideLines } from "./lines.js";
 import { elementsIn, type OpenSlide, type Snapshot, within } from "./snapshot.js";
 
 /** A deck as it was, and as it is now. */
-export interface Change {
+export interface DeckChange {
   was: Snapshot;
   now: Snapshot;
 }
@@ -15,7 +15,7 @@ const orderIn = ({ slides }: Snapshot): string => `@order ${[...slides.keys()].j
 const themeIn = ({ deck: { theme } }: Snapshot): string => JSON.stringify(theme);
 
 /** The lines of the elements of a slide that are new, changed, or were on another slide. */
-const changedOn = ({ was, now }: Change, id: string): string[] => {
+const changedOn = ({ was, now }: DeckChange, id: string): string[] => {
   const [before, after] = [was.slides.get(id), now.slides.get(id)];
   if (before === undefined || after === undefined || before === after) return [];
   const known = new Set(within(before.slide.elements).map((one) => elementLine(before, one)));
@@ -25,13 +25,13 @@ const changedOn = ({ was, now }: Change, id: string): string[] => {
 const isOn = (slides: ReadonlyMap<string, OpenSlide>, id: string): boolean => slides.has(id);
 
 /** What was on a slide that is still there, and is on none now. */
-const goneElements = ({ was, now }: Change): string[] => {
+const goneElements = ({ was, now }: DeckChange): string[] => {
   const there = elementsIn(now);
   return [...elementsIn(was)].filter(([id, { slide }]) => isOn(now.slides, slide) && !there.has(id)).map(([id]) => `@gone ${id}`);
 };
 
 /** A line for what is new, changed or gone. Empty when nothing is. */
-export const changesText = (change: Change): string => {
+export const changesText = (change: DeckChange): string => {
   const { was, now } = change;
   const [before, after] = [slideLines(was), slideLines(now)];
   return [

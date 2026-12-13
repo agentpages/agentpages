@@ -1,9 +1,10 @@
 import type { DeckEdited, DeckEditor, DeckOp, HeldDeck } from "@agentpages/protocol";
+import { verdictOf } from "@agentpages/things";
 import { changesText } from "./changes.js";
 import { type DeckDocuments, Draft } from "./draft.js";
 import { work } from "./ops.js";
 import { viewOf } from "./read.js";
-import { inField, refusedFor, rewording, verdictOf } from "./refused.js";
+import { inField, refusedFor, rewording } from "./refused.js";
 import type { Bench } from "./targets.js";
 
 /** Does an op. A refusal names it, and the field that is to blame. */

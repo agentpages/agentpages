@@ -17,11 +17,11 @@ const answer = await store.call({ tool: "pages_publish", input, principal: { kin
 
 `call` answers a tool call of an agent. `host` answers an operation a host runs for a viewer, and `view` a method a view calls on its host, both under the `requestId` the host chose. An `Answer` is a result, a failure of the spec, or `unknown-method` for what the Store does not have. `createStore` throws when its capability is not one of section 3 of the spec, its `baseUrl` is not a URL, or its `actorKey` is shorter than 32 bytes. `capability` is what the Store advertises, and `tools` the tools it lists. All the Store knows is in the storage. In memory it keeps only the 1024 compiled schemas it used last.
 
-This package has the pages tools, the types tools, `pages_open`, the comments tools and host operations, `pages_heads`, the state tools and methods, the document tools, `identity/get`, and the files tools and methods. The tools and methods of a feature exist exactly when the capability has the feature. Comments are no feature: every Store has them. A Store given a `renderer` advertises its limits as `render` and lists `pages_render`. `createStore` also throws when `maxRequestBytes` is below `maxHtmlBytes` or below the base64 length of `maxFileBytes` or of `maxUpdateBytes`, or when the capability names a model that `models` lacks.
+This package has the pages tools, the types tools, `pages_open`, the comments tools and host operations, `pages_heads`, the state tools and methods, the document tools, the deck tools, `identity/get`, and the files tools and methods. The tools and methods of a feature exist exactly when the capability has the feature. Comments are no feature: every Store has them. A Store given a `renderer` advertises its limits as `render` and lists `pages_render`. `createStore` also throws when `maxRequestBytes` is below `maxHtmlBytes` or below the base64 length of `maxFileBytes` or of `maxUpdateBytes`, or when the capability names a model that `models` lacks, or the two of decks without `decks`.
 
 ## Ports
 
-A Store depends on seven interfaces, and on nothing else outside the protocol. With an eighth it renders pages.
+A Store depends on seven interfaces, and on nothing else outside the protocol. With an eighth it renders pages, and with a ninth it edits decks.
 
 | Port | What it gives the Store | Adapter here |
 |---|---|---|
@@ -33,6 +33,7 @@ A Store depends on seven interfaces, and on nothing else outside the protocol. W
 | `SchemaCompiler` | Whether a JSON Schema is valid, and whether data matches it | `ajvSchemaCompiler` |
 | `Model` | What the bytes of a live collection mean. A map holds one for each name a type can declare. Its contract is its doc comment in `@agentpages/protocol` | |
 | `Renderer` | A picture of a page, taken in a browser | |
+| `DeckEditor` | What ops write to the documents of a deck, and what its views say. Its type is in `@agentpages/protocol` | `createDeckEditor` of [@agentpages/deck](../deck/README.md) |
 
 Who makes a request is not a port but a value the transport passes: a `Principal`. Agents and viewers share one namespace of subjects. The page link a viewer presents is the `url` in the input of a host operation, or the `url` beside the params of a view method, and nowhere else. It names the page, and makes the viewer a link holder when it is the page's current one. What a view sends is never trusted to name a page. A `render` principal is the browser that renders one page: it reads that page whatever its access, changes nothing, and is anonymous to the page.
 
@@ -63,6 +64,8 @@ A storage that fails, or a rate limiter whose promise rejects, makes the answer 
 A commit folds each live document it changes, lets the model change it, and saves what the model returns. Every revision is two rows under its scope that are never deleted but with the page: `h/`, who made it and when and how its document is kept, and `b/`, the bytes of the update it brought, or of the whole state when the revision is a checkpoint. A revision is a checkpoint when it creates the document, and once 255 updates follow the last one, so a fold is one scan of at most 256 rows. A row `w/` says which caller first wrote under a name that the model finds in an update (LIVE-16), and is kept as long. A deleted document has its first row and no second, and is made again with another `session`.
 
 `edit` and `read` of a `Store` are the ground of the tools that edit documents. An edit takes the same path as a commit, as an op whose update the model makes: inside the Store, `edited` in `src/live/edit.ts` runs it in the transaction of any request, and `shown` in `src/live/read.ts` reads.
+
+A deck is many documents. `deck_edit` reads all of them, has the `DeckEditor` say what to write to each, and makes that one commit. What the text of an edit says is put together in [src/decks/edit.ts](src/decks/edit.ts) alone.
 
 ## Files
 

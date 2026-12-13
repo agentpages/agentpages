@@ -12,13 +12,16 @@ interface Later {
   instead: ReadonlyMap<string, string>;
 }
 
+const laterIn = (value: unknown, { namesIn, instead }: Later): string[] =>
+  isRecord(value) ? namesIn(value).filter((name) => typeof name === "string").filter((name) => instead.has(name)) : [];
+
 /** Refuses by name what is in a later version only, with what to do until then. */
-export const unlessLater = <T>(schema: Raw<T>, { expects, namesIn, instead }: Later): Raw<T> =>
+export const unlessLater = <T>(schema: Raw<T>, later: Later): Raw<T> =>
   v.pipe(
     v.unknown(),
-    v.rawCheck(({ dataset, addIssue }) => {
-      const name = dataset.typed && isRecord(dataset.value) ? namesIn(dataset.value).find((one) => typeof one === "string" && instead.has(one)) : undefined;
-      if (typeof name === "string") addIssue({ expected: `${expects}. "${name}" is not in this version: ${String(instead.get(name))}` });
-    }),
+    v.check(
+      (value) => laterIn(value, later).length === 0,
+      ({ input }) => [later.expects, ...laterIn(input, later).map((name) => `"${name}" is not in this version: ${String(later.instead.get(name))}`)].join(". "),
+    ),
     schema,
   );

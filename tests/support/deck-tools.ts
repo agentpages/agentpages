@@ -24,7 +24,7 @@ const asResult = <T>(schema: Schema<T>, result: unknown): T => resultOf(schema, 
 const reading = (server: Server) => async (view: DeckView): Promise<DeckReadResult> => asResult(TOOL_SCHEMAS.deck_read.result, await called(server, ["deck_read", { pageId: PAGE, view }]));
 
 /** The tools of a deck, for the agent of a server. */
-export const deckOf = (server: Server): AgentDeck => {
+const deckOf = (server: Server): AgentDeck => {
   const count = counter();
   const call = (ops: unknown[]): Promise<unknown> => called(server, ["deck_edit", { pageId: PAGE, opId: op(100 + count()), ops }]);
   const readingOf = reading(server);

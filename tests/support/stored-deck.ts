@@ -1,5 +1,6 @@
 import { createDeckDocument, createDeckEditor, createSlideDocument } from "@agentpages/deck";
 import { DECK, fromBase64, type Op, SLIDE } from "@agentpages/protocol";
+import type { Ports } from "@agentpages/server";
 import { slidesType } from "@agentpages/slides";
 import { expect } from "vitest";
 import * as Y from "yjs";
@@ -16,7 +17,8 @@ export const CAPABILITY = {
 
 const DOCUMENTS = { deck: createDeckDocument({ maxSlides: 100, maxStyles: 100 }), slide: createSlideDocument({ maxElements: 1000 }) };
 
-const PORTS = {
+/** What a Store needs to have decks. */
+export const DECK_PORTS: Required<Pick<Ports, "models" | "decks">> = {
   models: new Map([
     [DECK, DOCUMENTS.deck.model],
     [SLIDE, DOCUMENTS.slide.model],
@@ -56,7 +58,7 @@ const PUBLISHED: [string, unknown][] = [
 ];
 
 const deckPage = async (): Promise<Pick<StoredDeck, "target" | "url">> => {
-  const target = world({ ports: PORTS, config: { capability: CAPABILITY } });
+  const target = world({ ports: DECK_PORTS, config: { capability: CAPABILITY } });
   await inTurn(PUBLISHED, (request) => succeeding(target, request));
   return { target, url: await share(target) };
 };

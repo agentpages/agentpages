@@ -7,6 +7,7 @@
 import { Answer } from '@agentpages/protocol';
 import { Capability } from '@agentpages/protocol';
 import { Clock } from '@agentpages/storage';
+import { DeckEditor } from '@agentpages/protocol';
 import { Diagnostic } from '@agentpages/protocol';
 import { HostRequest } from '@agentpages/protocol';
 import { Issue } from '@agentpages/protocol';
@@ -116,6 +117,7 @@ export interface Ports {
     clock: Clock;
     // (undocumented)
     compiler: SchemaCompiler;
+    decks?: DeckEditor;
     // (undocumented)
     ids: Ids;
     // (undocumented)

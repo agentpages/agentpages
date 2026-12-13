@@ -48,11 +48,11 @@ export const listedIn = ({ outline }: DeckReading): Listed[] =>
   outline.flatMap((one): Listed[] => (one.kind === "slide" ? [one] : one.slides.map((slide) => Object.assign({}, slide, { section: one }))));
 
 /** An element, with the slide it is on. */
-export interface Found {
+export interface ElementOn {
   slide: string;
   element: SlideElement;
 }
 
 /** Every element of a deck, by its id. */
-export const elementsIn = ({ slides }: Snapshot): Map<string, Found> =>
-  new Map([...slides].flatMap(([slide, open]) => within(open.slide.elements).map((element): [string, Found] => [element.id, { slide, element }])));
+export const elementsIn = ({ slides }: Snapshot): Map<string, ElementOn> =>
+  new Map([...slides].flatMap(([slide, open]) => within(open.slide.elements).map((element): [string, ElementOn] => [element.id, { slide, element }])));

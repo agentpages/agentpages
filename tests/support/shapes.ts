@@ -31,15 +31,16 @@ const FIELD_RULES: Record<string, RuleName> = {
   "Capability.version": "version",
   "DocTarget.find": "quote",
   "DocView.text": "quote",
+  "DeckView.text": "quote",
   "viewport.width": "side",
   "viewport.height": "side",
 };
 
-/** Section 5.7: the id of a block is what the Store finds it by, and any text can be looked for. */
-const UNRULED = new Set(["DocView.id"]);
+/** Sections 5.7 and 5.8: the id of a block, a slide or an element is what the Store finds it by, and any text can be looked for. */
+const UNRULED = new Set(["DocView.id", "DeckView.id"]);
 
-/** Section 5.7: the types whose fields are all there are. */
-const CLOSED = new Set(["DocTarget", "DocContent", "DocOp", "DocView"]);
+/** Sections 5.7 and 5.8: the types whose fields are all there are. */
+const CLOSED = new Set(["DocTarget", "DocContent", "DocOp", "DocView", "DeckPlace", "DeckThings", "DeckWhere", "where", "DeckSettable", "DeckWritten", "DeckContent", "DeckOp", "DeckView"]);
 
 /** The keys of these maps are ids. A key of `exports` is also not `pdf`. */
 const KEY_RULES: Record<string, RuleName> = { collections: "id", exports: "exportFormat" };
@@ -143,8 +144,13 @@ const referenceOf = (node: TSTypeReference, parent: string): Shape => {
   return named(name);
 };
 
+/** Section 5.8: an edit of a deck has at least one op. */
+const NEVER_EMPTY = new Set(["DeckOp"]);
+
+const nameOf = (node: TSType): string => (node.type === "TSTypeReference" && node.typeName.type === "Identifier" ? node.typeName.name : "");
+
 const compositeOf = (node: TSType, parent: string): Shape => {
-  if (node.type === "TSArrayType") return array(shapeOf(node.elementType, parent));
+  if (node.type === "TSArrayType") return bounded(array(shapeOf(node.elementType, parent)), NEVER_EMPTY.has(nameOf(node.elementType)) ? { min: 1, max: Infinity } : undefined);
   if (node.type === "TSUnionType") return union(node.types.map((option) => shapeOf(option, parent)));
   if (node.type === "TSIntersectionType") return object(node.types.flatMap((part) => shapeOf(part, parent).fields));
   if (node.type === "TSLiteralType") return literal(literalValue(node));

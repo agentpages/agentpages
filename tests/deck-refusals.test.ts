@@ -40,12 +40,21 @@ const MODEL: Row[] = [
   ["no_change", { op: "set", target: { element: "a" }, attrs: { class: "title" } }, ["already"]],
 ];
 
-test.each(MODEL)("[DECK-8] refuses as %s: %j", async (code, asked, says) => {
-  const deck = await newDeck(PILOT);
-  const { error, message, code: got } = await deck.refused(asked);
+/** The table of section 5.8: what is not there is a conflict, and what cannot be asked is not. */
+const errorFor = (code: string): string => (code === "target_none" ? "Conflict" : "InvalidParams");
 
-  expect([got, error]).toStrictEqual([code, code === "target_none" ? "Conflict" : "InvalidParams"]);
-  expect(says.filter((part) => !message.includes(part))).toStrictEqual([]);
+/** The code and the error with which a new deck refuses an op, and what the message should say and does not. */
+const refusalOf = async ([, asked, says]: Row): Promise<unknown[]> => {
+  const { error, message, code } = await (await newDeck(PILOT)).refused(asked);
+  return [code, error, says.filter((part) => !message.includes(part))];
+};
+
+const titled = <T>(rows: T[]): [string, T][] => rows.map((row) => [JSON.stringify(row), row]);
+
+test.each(titled(MODEL))("[DECK-8] refuses with a code, the field, what was received and what is allowed: %s", async (_title, row) => {
+  const [code] = row;
+
+  expect(await refusalOf(row)).toStrictEqual([code, errorFor(code), []]);
 });
 
 const HTML: [code: string, html: string, says: string[]][] = [
@@ -58,12 +67,8 @@ const HTML: [code: string, html: string, says: string[]][] = [
   ["file_none", '<img src="file:moon" alt="">', ["line 1, column", "file:moon"]],
 ];
 
-test.each(HTML)("[DECK-8] refuses HTML as %s, and says where: %s", async (code, html, says) => {
-  const deck = await newDeck(PILOT);
-  const { error, message, code: got } = await deck.refused(into(html));
-
-  expect([got, error]).toStrictEqual([code, "InvalidParams"]);
-  expect(says.filter((part) => !message.includes(part))).toStrictEqual([]);
+test.each(titled(HTML))("[DECK-8] refuses HTML with a code, and says where each fault is: %s", async (_title, [code, html, says]) => {
+  expect(await refusalOf([code, into(html), says])).toStrictEqual([code, "InvalidParams", []]);
 });
 
 test("[DECK-8] names every fault of some HTML at once", async () => {
@@ -114,7 +119,7 @@ const LATER: [name: string, op: object, instead: string][] = [
   ["text", { op: "insert", at: { slide: "s1" }, side: "end", content: { text: "x" } }, "send html"],
 ];
 
-test.each(LATER)("[DECK-46] refuses %s by name, with what to do instead", async (name, asked, instead) => {
+test.each(titled(LATER))("[DECK-46] refuses what is not in this version by name, with what to do instead: %s", async (_title, [name, asked, instead]) => {
   const deck = await newDeck(PILOT);
   const { error, message } = await deck.refused(asked);
 
@@ -155,7 +160,7 @@ test("[DECK-33] says what to call instead for a page that is no deck", async () 
 
 test("[DECK-8] refuses as limit a slide that would hold too much", async () => {
   const deck = await newDeck(PILOT);
-  const many = (): DeckOp => into("<p>x</p>".repeat(400));
+  const many = into("<p>x</p>".repeat(400));
 
-  await expect(deck.refused(many(), many())).resolves.toMatchObject({ error: "LimitExceeded", code: "limit", opIndex: 1 });
+  await expect(deck.refused(many, many)).resolves.toMatchObject({ error: "LimitExceeded", code: "limit", opIndex: 1 });
 });

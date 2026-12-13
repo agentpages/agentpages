@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
-import { called } from "./support/app.ts";
+import { agentOf, called, type Server, started } from "./support/app.ts";
 import { elementOf, idsOn, newDeck, orderIn, PILOT, slideOf, slides, themeOf } from "./support/deck-tools.ts";
-import { inTurn, op, PAGE } from "./support/store.ts";
+import { DECK_PORTS } from "./support/stored-deck.ts";
+import { ADVERTISED, ALICE, inTurn, op, PAGE, world } from "./support/store.ts";
 
 test("[DECK-31] [DECK-32] [DECK-33] [DECK-34] [DECK-35] writes a deck in one call, whose ids are those that were sent, and reads it back", async () => {
   const deck = await newDeck();
@@ -25,14 +26,15 @@ test("[DECK-35] gives an id to each slide and element that was sent without one"
   await expect(slideOf(deck, String(ids[1]))).resolves.toContain(">two</p>");
 });
 
+const slideNamed = (id: string): { html: string } => ({ html: `<section id="${id}"><p>${id}</p></section>` });
+
 test("[DECK-34] adds slides before, after, first and last", async () => {
   const deck = await newDeck(PILOT);
-  const one = (id: string): { html: string } => ({ html: `<section id="${id}"><p>${id}</p></section>` });
   await deck.edit(
-    { op: "insert", at: { slide: "s2" }, side: "before", content: one("n1") },
-    { op: "insert", at: { slide: "s2" }, side: "after", content: one("n2") },
-    { op: "insert", at: { deck: true }, side: "start", content: one("n3") },
-    { op: "insert", at: { deck: true }, side: "end", content: one("n4") },
+    { op: "insert", at: { slide: "s2" }, side: "before", content: slideNamed("n1") },
+    { op: "insert", at: { slide: "s2" }, side: "after", content: slideNamed("n2") },
+    { op: "insert", at: { deck: true }, side: "start", content: slideNamed("n3") },
+    { op: "insert", at: { deck: true }, side: "end", content: slideNamed("n4") },
   );
 
   await expect(orderIn(deck)).resolves.toStrictEqual(["n3", "s1", "n1", "s2", "n2", "s3", "n4"]);
@@ -141,7 +143,7 @@ test("[DECK-7] deletes slides and elements under their hashes", async () => {
   const hashes = await inTurn([{ slide: "s1" }, { slide: "s3" }], deck.hashOf);
   const { text } = await deck.edit({ op: "delete", target: { slides: ["s1", "s3"] }, ifHash: hashes }, { op: "delete", target: { elements: ["g", "d"] }, force: true });
 
-  expect((text.match(/^@gone \S+$/gmu) ?? []).toSorted()).toStrictEqual(["@gone d", "@gone e", "@gone f", "@gone g", "@gone s1", "@gone s3"]);
+  expect(text.split("\n").filter((line) => line.startsWith("@gone")).toSorted()).toStrictEqual(["@gone d", "@gone e", "@gone f", "@gone g", "@gone s1", "@gone s3"]);
   await expect(orderIn(deck)).resolves.toStrictEqual(["s2"]);
   await expect(idsOn(deck, "s2")).resolves.toStrictEqual(["c"]);
 });
@@ -181,4 +183,42 @@ test("[DECK-31] makes an edit once however often it is sent", async () => {
 
   expect(answers[1]).toStrictEqual(answers[0]);
   await expect(orderIn(deck)).resolves.toHaveLength(4);
+});
+
+/** The ops that the instructions of a server show an agent. */
+const opsTold = async (server: Server): Promise<unknown> => {
+  const [, ops = "null"] = /`deck_edit` with `ops: (.+?)`/u.exec(String((await agentOf(server)).getInstructions())) ?? [];
+  return JSON.parse(ops);
+};
+
+test("[DECK-31] an agent that does just what the instructions of the server say makes a deck", async () => {
+  const deck = await newDeck();
+  const ops = await opsTold(deck.server);
+
+  await expect(called(deck.server, ["deck_edit", { pageId: PAGE, opId: op(2), ops }])).resolves.toMatchObject({ seq: 1, notices: [] });
+  await expect(orderIn(deck)).resolves.toHaveLength(1);
+});
+
+test("[DECK-1] a Store without the models of decks lists neither tool", async () => {
+  const server = world();
+
+  expect(server.tools.filter((name) => name.startsWith("deck_"))).toStrictEqual([]);
+  await expect(server.call({ tool: "deck_read", input: {}, principal: ALICE })).resolves.toMatchObject({ kind: "unknown-method" });
+});
+
+test("[DECK-1] a Store that has the models of decks lists both tools, in few words", async () => {
+  const { tools } = await (await agentOf(await started())).listTools();
+  const bytes = new Map(tools.filter(({ name }) => name.startsWith("deck_")).map((tool) => [tool.name, JSON.stringify(tool).length]));
+
+  expect([...bytes.keys()]).toStrictEqual(["deck_edit", "deck_read"]);
+  expect(bytes.get("deck_edit")).toBeLessThan(6500);
+  expect(bytes.get("deck_read")).toBeLessThan(2000);
+});
+
+test("[DECK-1] a Store that has the models of decks and nothing to edit them with does not start", () => {
+  const { models, decks } = DECK_PORTS;
+  const config = { capability: { ...ADVERTISED, state: { maxDocumentBytes: 1024, maxOpsPerCommit: 10, liveChanges: true, maxUpdateBytes: 1000, maxLiveBytes: 1000, models: [...models.keys()] } } };
+
+  expect(() => world({ ports: { models }, config })).toThrow(new RangeError("The Store has the models deck and slide, and no decks to edit them with."));
+  expect(() => world({ ports: { models, decks }, config })).not.toThrow();
 });

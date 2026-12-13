@@ -3,7 +3,7 @@ import type { ThingTarget } from "@agentpages/things";
 import { ELEMENT_KINDS } from "../elements/elements.js";
 import type { Draft } from "./draft.js";
 import { inField, refusedFor } from "./refused.js";
-import { elementsIn, type Found, listedIn, type Snapshot } from "./snapshot.js";
+import { elementsIn, type ElementOn, listedIn, type Snapshot } from "./snapshot.js";
 
 /** An op at work: the deck as the ops before it leave it, and as it was before the first. */
 export interface Bench {
@@ -12,13 +12,13 @@ export interface Bench {
 }
 
 /** The slides or the elements that an op names. */
-export interface Named {
+export interface Targeted {
   kind: "slides" | "elements";
   ids: string[];
 }
 
 /** Where slides or elements go. */
-export type Spot = { kind: "slides"; at: ThingTarget } | { kind: "elements"; slide: string; at: ThingTarget };
+export type Landing = { kind: "slides"; at: ThingTarget } | { kind: "elements"; slide: string; at: ThingTarget };
 
 const MOST_LISTED = 30;
 
@@ -34,25 +34,25 @@ export const mustBeSlide = ({ slides }: Snapshot, id: string): void => {
 };
 
 /** An element that is there. */
-export const foundIn = (elements: ReadonlyMap<string, Found>, id: string): Found => {
+export const foundIn = (elements: ReadonlyMap<string, ElementOn>, id: string): ElementOn => {
   const found = elements.get(id);
   if (found !== undefined) return found;
   throw refusedFor("target_none", `There is no element ${JSON.stringify(id)} in the deck. ${listed([...elements.keys()])}. The outline and a slide read with deck_read have the ids.`);
 };
 
-const several = (kind: Named["kind"], ids: readonly string[]): Named => {
+const several = (kind: Targeted["kind"], ids: readonly string[]): Targeted => {
   if (ids.length === 0) throw refusedFor("op_form", `${kind} is empty, and takes at least one id.`);
   return { kind, ids: [...new Set(ids)] };
 };
 
-const namedBy = (target: DeckThings): Named => {
+const namedBy = (target: DeckThings): Targeted => {
   if ("slide" in target) return several("slides", [target.slide]);
   if ("slides" in target) return several("slides", target.slides);
   return several("elements", "element" in target ? [target.element] : target.elements);
 };
 
 /** What an op names, all of which is there. */
-export const namedIn = ({ draft }: Bench, target: DeckThings): Named =>
+export const namedIn = ({ draft }: Bench, target: DeckThings): Targeted =>
   inField("target", () => {
     const [named, { now }] = [namedBy(target), draft];
     const elements = elementsIn(now);
@@ -95,7 +95,7 @@ const matching = ({ draft, was }: Bench, { where: { kind, class: name, slide, se
 };
 
 /** The elements that a `where` is of. */
-export const namedWhere = (bench: Bench, target: DeckWhere): Named =>
+export const namedWhere = (bench: Bench, target: DeckWhere): Targeted =>
   inField("target.where", () => {
     const ids = matching(bench, target);
     if (ids.length === 0) throw refusedFor("target_none", `No element fits ${JSON.stringify(target.where)}.`);
@@ -108,7 +108,7 @@ export const isThings = (target: DeckSettable): target is DeckThings => ["slide"
 const besideOrIn = (id: string, side: DeckSide): ThingTarget => (side === "before" || side === "after" ? { side, of: id } : { side, in: id });
 
 /** Where a place and a side are. */
-export const spotIn = ({ draft: { now } }: Bench, { place, side }: { place: DeckPlace; side: DeckSide }): Spot => {
+export const spotIn = ({ draft: { now } }: Bench, { place, side }: { place: DeckPlace; side: DeckSide }): Landing => {
   if ("deck" in place) {
     if (side === "before" || side === "after") throw refusedFor("op_form", `side is "${side}", and for { deck: true } takes "start" or "end".`);
     return { kind: "slides", at: { side } };

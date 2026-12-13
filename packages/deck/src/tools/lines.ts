@@ -15,7 +15,7 @@ const titleOf = ({ slide, words }: OpenSlide): string => {
 };
 
 /** A slide in one line: its id, its hash, and what tells it from others. */
-export const slideLine = (open: OpenSlide, { id, skipped, section }: Listed): string => {
+const slideLine = (open: OpenSlide, { id, skipped, section }: Listed): string => {
   const inSection = section === undefined ? "" : ` [${section.id}${quoted(section.title ?? "")}]`;
   return `@${id} ${open.hash} ${counted(within(open.slide.elements).length, "element")}${quoted(titleOf(open))}${inSection}${skipped === true ? " skipped" : ""}`;
 };

@@ -2,11 +2,11 @@ import { LIVE_SCHEMAS, type LiveReadParams, type LiveReadResult } from "@agentpa
 import type { Reader } from "@agentpages/storage";
 import type { Agent } from "../access/principal.js";
 import type { Page } from "../pages/records.js";
-import { readablePage } from "../pages/target.js";
-import { countIn, type Deps, type Handler, ok, type Outcome, query, refuse } from "../pipeline/index.js";
+import { countIn, type Deps, type Handler, ok, type Outcome, refuse } from "../pipeline/index.js";
 import { type DocumentId, pageScope, revisionKey } from "../state/keys.js";
 import { liveModels } from "../types/conform.js";
 import { found, foundAt, modelOf } from "./find.js";
+import { pageRead } from "./tools.js";
 
 export interface Reading {
   deps: Deps;
@@ -32,7 +32,6 @@ export const shown = async (tx: Reader, { deps, page, named, revision, view }: R
 };
 
 /** What an agent who owns the page reads of one of its live documents. */
-export const liveRead: Handler<LiveReadParams, LiveReadResult, Agent> = query<LiveReadParams, Page, LiveReadResult, Agent>(LIVE_SCHEMAS.read, {
-  target: readablePage(),
-  run: ({ deps, params: { collection, id, view, ...asked }, target: page }, tx) => shown(tx, { deps, page, named: { collection, id }, view, ...asked }),
-});
+export const liveRead: Handler<LiveReadParams, LiveReadResult, Agent> = pageRead<LiveReadParams, LiveReadResult>(LIVE_SCHEMAS.read, ({ deps, params: { collection, id, view, ...asked }, target: page }, tx) =>
+  shown(tx, { deps, page, named: { collection, id }, view, ...asked }),
+);

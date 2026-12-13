@@ -7,7 +7,7 @@ import { classesIn, lookFault, styleIn } from "../properties/look.js";
 const OF_SLIDE = ["transition", "lang", "dir"] as const;
 
 /** The root of the slide itself. */
-export const SLIDE = "slide";
+const SLIDE = "slide";
 
 /** The root of what is on a slide. */
 export const ELEMENTS = "elements";

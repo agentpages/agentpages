@@ -9,10 +9,13 @@ import { within } from "./snapshot.js";
 import type { HeldWords } from "./words.js";
 
 /** Of what some elements hold, that which the elements of a slide hold. */
-export const heldOn = ({ elements }: Pick<Slide, "elements">, contents: ReadonlyMap<string, ElementContent>): Map<string, ElementContent> => {
-  const ids = new Set(within(elements).map(({ id }) => id));
-  return new Map([...contents].filter(([id]) => ids.has(id)));
-};
+export const heldOn = ({ elements }: Pick<Slide, "elements">, contents: ReadonlyMap<string, ElementContent>): Map<string, ElementContent> =>
+  new Map(
+    within(elements).flatMap(({ id }): [string, ElementContent][] => {
+      const content = contents.get(id);
+      return content === undefined ? [] : [[id, content]];
+    }),
+  );
 
 /** A slide to be made. */
 export interface NewSlide {

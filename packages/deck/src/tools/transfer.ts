@@ -7,13 +7,13 @@ import { addSlides, heldOn, type NewSlide, withWords } from "./slides.js";
 import { type Names, renamed, renamedSlide, rekeyed, thingFor } from "./making.js";
 import { inField, refusedFor } from "./refused.js";
 import { elementsIn, listedIn, within } from "./snapshot.js";
-import { type Bench, foundIn, type Named, namedIn, type Spot, spotIn } from "./targets.js";
+import { type Bench, foundIn, type Targeted, namedIn, type Landing, spotIn } from "./targets.js";
 
 type Going = Extract<DeckOp, { op: "move" | "copy" }>;
 
-type OnSlide = Extract<Spot, { kind: "elements" }>;
+type OnSlide = Extract<Landing, { kind: "elements" }>;
 
-const unfit = ({ kind }: Named): Error =>
+const unfit = ({ kind }: Targeted): Error =>
   refusedFor("op_form", kind === "slides" ? "Slides go beside a slide, or to the start or end of { deck: true }." : "Elements go beside an element, or to the start or end of an element or a slide.");
 
 /** Whether things that are put there one after the other would stand in the other order. */
@@ -48,13 +48,28 @@ const moveElement = ({ draft }: Bench, { id, spot }: { id: string; spot: OnSlide
   for (const [was, now] of names) draft.notices.add(`${was} is ${now} now: the slide ${spot.slide} had another ${was} before.`);
 };
 
-export const move = (bench: Bench, { target, to: place, side }: Going): void => {
+/** What an op does with slides, and what with elements, where they go. */
+interface Doing {
+  slides: (ids: string[], at: ThingTarget) => void;
+  elements: (ids: readonly string[], spot: OnSlide) => void;
+}
+
+/** Finds what an op names and where it goes, and does it. */
+const goingTo = (bench: Bench, { op: { target, to: place, side }, slides, elements }: Doing & { op: Going }): void => {
   const named = namedIn(bench, target);
   inField("to", () => {
     const spot = spotIn(bench, { place, side });
     if (spot.kind !== named.kind) throw unfit(named);
-    if (spot.kind === "slides") bench.draft.share([{ op: "move", root: OUTLINE, ids: named.ids, at: spot.at }]);
-    else for (const id of isBackwards(spot.at) ? named.ids.toReversed() : named.ids) moveElement(bench, { id, spot });
+    if (spot.kind === "slides") slides(named.ids, spot.at);
+    else elements(named.ids, spot);
+  });
+};
+
+export const move = (bench: Bench, op: Going): void => {
+  goingTo(bench, {
+    op,
+    slides: (ids, at) => { bench.draft.share([{ op: "move", root: OUTLINE, ids, at }]); },
+    elements: (ids, spot) => { for (const id of isBackwards(spot.at) ? ids.toReversed() : ids) moveElement(bench, { id, spot }); },
   });
 };
 
@@ -75,13 +90,11 @@ const copyElements = ({ draft }: Bench, { ids, spot }: { ids: readonly string[];
   for (const { slide: from, element } of isBackwards(spot.at) ? all.toReversed() : all) putOn(draft, { element, from, spot, names });
 };
 
-export const copy = (bench: Bench, { target, to: place, side }: Going): void => {
+export const copy = (bench: Bench, op: Going): void => {
   const { draft } = bench;
-  const named = namedIn(bench, target);
-  inField("to", () => {
-    const spot = spotIn(bench, { place, side });
-    if (spot.kind !== named.kind) throw unfit(named);
-    if (spot.kind === "slides") addSlides(draft, { slides: named.ids.map((id) => copyOf(draft, id)), at: spot.at });
-    else copyElements(bench, { ids: named.ids, spot });
+  goingTo(bench, {
+    op,
+    slides: (ids, at) => { addSlides(draft, { slides: ids.map((id) => copyOf(draft, id)), at }); },
+    elements: (ids, spot) => { copyElements(bench, { ids, spot }); },
   });
 };

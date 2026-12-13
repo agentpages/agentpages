@@ -1,7 +1,7 @@
 import { viewOf } from "./read.js";
-import { Refused } from "./refused.js";
+import { Refused } from "@agentpages/things";
 import { elementsIn, type Snapshot } from "./snapshot.js";
-import type { Bench, Named } from "./targets.js";
+import type { Bench, Targeted } from "./targets.js";
 
 interface Guard {
   ifHash?: string | string[];
@@ -9,7 +9,7 @@ interface Guard {
 }
 
 /** The hash of each thing that was there before the first op, by its id. */
-const hashesOf = (was: Snapshot, { kind, ids }: Named): Map<string, string> => {
+const hashesOf = (was: Snapshot, { kind, ids }: Targeted): Map<string, string> => {
   const elements = elementsIn(was);
   return new Map(
     ids.flatMap((id): [string, string][] => {
@@ -23,7 +23,7 @@ const hashesOf = (was: Snapshot, { kind, ids }: Named): Map<string, string> => {
 const asField = (hashes: readonly string[]): string => `ifHash: ${JSON.stringify(hashes.length === 1 ? hashes[0] : hashes)}`;
 
 /** Refuses to take away what the agent has not read as it is now. What an earlier op of the edit made needs no hash. */
-export const mustBeRead = ({ was }: Pick<Bench, "was">, { named, guard: { ifHash, force = false } }: { named: Named; guard: Guard }): void => {
+export const mustBeRead = ({ was }: Pick<Bench, "was">, { named, guard: { ifHash, force = false } }: { named: Targeted; guard: Guard }): void => {
   const hashes = hashesOf(was, named);
   if (force || hashes.size === 0) return;
   const [now, sent] = [[...hashes.values()], [ifHash ?? []].flat()];

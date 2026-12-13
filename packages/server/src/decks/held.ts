@@ -2,10 +2,10 @@ import { type Commit, DECK, type HeldDeck, type LiveDocument, MAIN, SLIDES, TOOL
 import type { Reader } from "@agentpages/storage";
 import { infosPrefix } from "../files/keys.js";
 import { found, keptAt } from "../live/find.js";
+import type { Models } from "../live/other-page.js";
 import type { Page } from "../pages/records.js";
 import { countIn, type Deps, inTurn, parsed } from "../pipeline/index.js";
 import { type DocumentId, documentsPrefix, pageScope, revisionKey } from "../state/keys.js";
-import type { Models } from "./deck.js";
 
 const ALL = Number.MAX_SAFE_INTEGER;
 

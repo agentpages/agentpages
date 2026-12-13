@@ -5,7 +5,7 @@ import { PAGE } from "./support/store.ts";
 
 const WEEK = 604_800_000;
 
-test("[DECK-42] shows a slide as a line for it and for each element right in it, and then its HTML", async () => {
+test("[DECK-42] [SLIDE-35] shows a slide as a line for it and for each element right in it, and then its HTML", async () => {
   const deck = await newDeck(PILOT);
   const { seq, text } = await deck.reading({ kind: "slide", id: "s2" });
 
