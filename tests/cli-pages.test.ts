@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { viewAt } from "./support/app.ts";
 import { publish } from "./support/cli-page.ts";
-import { DOC_VIEW, newPlace, stopped } from "./support/cli.ts";
+import { DOC_VIEW, newPlace, stopped, WHITEBOARD_VIEW } from "./support/cli.ts";
 import { isObject } from "./support/json.ts";
 import { ask } from "./support/sockets.ts";
 import { HTML, PAGE } from "./support/store.ts";
@@ -17,6 +17,7 @@ const frameOf = async (port: number, url: string): Promise<URL> => {
 test.each([
   ["a page", { text: HTML, content: { kind: "html", html: HTML } }],
   ["a document", { text: DOC_VIEW, content: { kind: "type", typeId: "doc", typeVersion: 1 } }],
+  ["a board", { text: WHITEBOARD_VIEW, content: { kind: "type", typeId: "whiteboard", typeVersion: 1 } }],
 ])("[CMD-7] %s an agent published is there for a browser, after a restart too", async (_, { text, content }) => {
   const { start } = await newPlace();
   const first = await start();

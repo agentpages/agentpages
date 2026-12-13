@@ -8,9 +8,7 @@ For every call:
 - A refused call did nothing. Its message says what to change: correct the input and send it, with the same \`opId\`. After a call that succeeded or got no answer, never send its \`opId\` with other input.
 - A result with a \`nextCursor\` has a next page: send it back unchanged as \`cursor\`, with the same other input.`;
 
-const DOCUMENTS = `${EVERY_CALL}
-
-Make a document of what people will read, discuss or change: a plan, a report, notes. Make a page of HTML only of what a document cannot hold, such as an app.
+const DOCUMENTS = `Make a document of what people will read, discuss or change: a plan, a report, notes. Make a page of HTML only of what a document cannot hold, such as an app.
 
 To make a document:
 1. \`pages_publish\` with \`baseVersion: 0\`, a \`title\` and \`content: { "kind": "type", "typeId": "doc" }\`.
@@ -21,5 +19,8 @@ To change one, use \`doc_edit\` alone: \`ops: [{ "op": "replace", "target": { "f
 
 \`types_guide\` of \`doc\` teaches more: \`editing\` before you change whole blocks or sections, \`comments\` before you answer people.`;
 
+const BOARDS = `Make a whiteboard of what is better drawn than written, such as a diagram, a map or notes to sort: publish it the same way with \`"typeId": "whiteboard"\`, then draw it in one \`board_edit\` with \`ops: [{ "op": "insert", "elements": […], "arrange": { "as": "flow" } }]\`. To change one, name elements by the ids that \`board_read\` and \`board_edit\` return.`;
+
 /** What a server tells an agent before it calls any tool. */
-export const instructionsOf = (tools: readonly ToolName[]): string => (tools.includes("doc_edit") ? DOCUMENTS : EVERY_CALL);
+export const instructionsOf = (tools: readonly ToolName[]): string =>
+  [EVERY_CALL, ...(tools.includes("doc_edit") ? [DOCUMENTS] : []), ...(tools.includes("board_edit") ? [BOARDS] : [])].join("\n\n");

@@ -2,7 +2,7 @@
 
 What agentpages offers beyond the [protocol](agentpages.md), and how much of it is built. A feature is `Built` exactly when a test names its tag, such as `[DOC-1]`; `pnpm lint:spec` checks it.
 
-The sections up to Boards and agents are about prose documents, and that one about boards, as the [glossary](glossary.md) has them.
+The sections up to The board are about prose documents, and those from there to The page shell about boards, as the [glossary](glossary.md) has them.
 
 ## Text
 
@@ -141,6 +141,20 @@ These need other people to be able to reach a document, so they come after it is
 |---|---|---|---|---|
 | DOC-90 | Mention people by email | Mention someone by their email address, and they hear of it | Mention someone when its person asks it to | Planned |
 
+## The board
+
+| Tag | Feature | What a person can do | What an agent can do | Status |
+|---|---|---|---|---|
+| WHITEBOARD-1 | Create a board | Open it at once, at the size that shows all of it | Publish, then draw in one call | Built |
+| WHITEBOARD-2 | Pan and zoom | Scroll, pinch, fit | — | Built |
+| WHITEBOARD-3 | Notes, text, shapes | Draw them and type in them | Insert them, reword, recolour | Built |
+| WHITEBOARD-4 | Lines and arrows | Draw; ends follow elements | Connect two elements by id | Built |
+| WHITEBOARD-5 | Pen | Draw by hand | Read where a stroke is | Planned |
+| WHITEBOARD-6 | Pictures | Drop or paste | Place a file | Planned |
+| WHITEBOARD-7 | Move, resize, snap | Drag one or many | Put beside something | Built |
+| WHITEBOARD-8 | Groups, paint order | Group; forward, back | Group; move among others | Built |
+| WHITEBOARD-9 | Copy, paste, duplicate | By keys or by dragging | Copy with new ids | Built |
+
 ## Boards and agents
 
 | Tag | Feature | What a person can do | What an agent can do | Status |
@@ -148,6 +162,15 @@ These need other people to be able to reach a document, so they come after it is
 | WHITEBOARD-10 | Arrange | — | Lay out as a row, a grid or a flow, or tidy | Built |
 | WHITEBOARD-11 | Findings | — | Learn what overlaps, does not fit or is far away | Built |
 | WHITEBOARD-12 | Cheap reads | — | Read the board, an element, a region, a search, or what changed | Built |
+| WHITEBOARD-13 | See a board | — | `pages_render` of all of it | Built |
+
+## Boards together
+
+| Tag | Feature | What a person can do | What an agent can do | Status |
+|---|---|---|---|---|
+| WHITEBOARD-14 | Live editing | Draw at once with others | Edit while people draw | Planned |
+| WHITEBOARD-15 | Undo one's own | Take back a gesture, and nothing of another's | — | Planned |
+| WHITEBOARD-16 | Cursors | See where others point, what they hold and type in | — | Planned |
 
 ## The page shell
 
