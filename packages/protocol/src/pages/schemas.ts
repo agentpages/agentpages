@@ -17,7 +17,7 @@ import { exchange } from "../common/seal.js";
 import type { JsonObject } from "../common/types.js";
 import type { ExchangeSchemas } from "../common/validate.js";
 import type { PagesTools } from "./tools.js";
-import type { PageContent, PageInfo } from "./types.js";
+import type { NewContent, PageContent, PageInfo } from "./types.js";
 
 const AccessSchema: Raw<PageInfo["access"]> = v.picklist(["private", "link-read", "link-write"]);
 
@@ -42,6 +42,11 @@ const PageContentSchema: Raw<PageContent> = v.variant("kind", [
   v.object({ kind: v.literal("type"), typeId: IdSchema, typeVersion: CountSchema }),
 ]);
 
+const NewContentSchema: Raw<NewContent> = v.variant("kind", [
+  v.object({ kind: v.literal("html"), ...htmlEntries }),
+  v.object({ kind: v.literal("type"), typeId: IdSchema, typeVersion: v.exactOptional(CountSchema) }),
+]);
+
 const pageOp = { opId: UuidSchema, pageId: UuidSchema };
 
 export const PAGES_TOOL_PARAMS: { readonly [T in keyof PagesTools]: Raw<PagesTools[T]["params"]> } = {
@@ -50,7 +55,7 @@ export const PAGES_TOOL_PARAMS: { readonly [T in keyof PagesTools]: Raw<PagesToo
     baseVersion: CountSchema,
     title: NameSchema,
     description: v.exactOptional(DescriptionSchema),
-    content: PageContentSchema,
+    content: NewContentSchema,
   }),
   pages_get: v.object({ pageId: UuidSchema, version: v.exactOptional(CountSchema) }),
   pages_list: PagingSchema,

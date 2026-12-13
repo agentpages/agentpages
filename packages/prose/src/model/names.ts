@@ -1,0 +1,7 @@
+export { BODY, MAIN } from "@agentpages/protocol";
+
+/** The root of the Yjs document of a live document that holds its blocks: a text. */
+export const TEXT = "prose";
+
+/** The root that says which letters are written again of which: a map. */
+export const AGAIN = "again";

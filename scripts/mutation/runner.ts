@@ -26,6 +26,9 @@ type Mutant = MutantRunOptions["activeMutant"];
 const SLACK = 1.5;
 const START_LIMIT_MS = 30_000;
 
+/** The most memory a test file may hold with a mutant before it counts as endless. Eight run at once on a machine of CI, which has 16 GB. Without a mutant none holds 600 MB. */
+const MOST_MEMORY_BYTES = 1_500_000_000;
+
 const busySince = (before: NodeJS.CpuUsage): number => {
   const { user, system } = process.cpuUsage(before);
   return (user + system) / 1000;
@@ -49,6 +52,13 @@ process.on("worker", (thread) => {
 
 /** Vitest did not run the file, which says nothing of the mutant. Stryker starts a runner anew that throws, and tests the mutant again. */
 const isOfPool = (result: MutantRunResult): result is ErrorMutantRunResult => result.status === MutantRunStatus.Error && result.errorMessage.includes("[vitest-pool]");
+
+/** What a thread holds, in its heap and outside it. It answers while it is busy, and one that has ended holds nothing. */
+const heldBy = (thread: Worker): Promise<number> =>
+  thread.getHeapStatistics().then(
+    ({ used_heap_size: heap, external_memory: outside }) => heap + outside,
+    () => 0,
+  );
 
 interface Noticed {
   result: MutantRunResult;
@@ -115,10 +125,14 @@ class LikeliestTestFirst implements TestRunner {
   async #runUnlessEndless(options: MutantRunOptions, batch: Timed[]): Promise<MutantRunResult> {
     const endless = new AbortController();
     const before = process.cpuUsage();
-    const watch = setInterval(() => {
-      if (busySince(before) < SLACK * timeOf(batch) + START_LIMIT_MS) return;
+    const isLate = (): boolean => busySince(before) >= SLACK * timeOf(batch) + START_LIMIT_MS;
+    const endIfEndless = async (thread: Worker): Promise<void> => {
+      if (!isLate() && (await heldBy(thread)) <= MOST_MEMORY_BYTES) return;
       endless.abort();
-      threads.forEach((thread) => void thread.terminate());
+      await thread.terminate();
+    };
+    const watch = setInterval(() => {
+      threads.forEach((thread) => void endIfEndless(thread));
     }, 250);
     try {
       const result = await this.#vitest.mutantRun({ ...options, testFilter: batch.map(({ id }) => id) });

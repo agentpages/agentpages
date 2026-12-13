@@ -1,8 +1,9 @@
 import { docType } from "@agentpages/doc";
 import { serve } from "@agentpages/host";
-import { type Capability, CapabilitySchema, type Document, EXTENSION_ID, type Thread, TOOL_SCHEMAS } from "@agentpages/protocol";
+import { type Capability, CapabilitySchema, EXTENSION_ID, type Thread, TOOL_SCHEMAS } from "@agentpages/protocol";
 import { createShell, httpLink, type Framed, type Screen, type Shell, type ShellLink } from "@agentpages/shell";
 import { agentOf, called, get, ORIGIN, published, type Server, sessionOf, started } from "./app.ts";
+import { type Body, bodyOf, updateBy, wordsIn, writeIn } from "./body.ts";
 import { counter } from "./bridge.ts";
 import { gate, settle } from "./host.ts";
 import { inTurn, op, PAGE, resultOf, uuid } from "./store.ts";
@@ -18,29 +19,26 @@ export interface Publication {
   /** Puts a paragraph of an id. */
   write: (id: string, text: string) => Promise<void>;
   /** What each paragraph says, by its id. */
-  read: () => Promise<Record<string, unknown>>;
+  read: () => Promise<Record<string, string>>;
   comments: () => Promise<Thread[]>;
   reply: (threadId: string, body: string) => Promise<void>;
 }
 
-const textOf = ({ data }: Document): unknown => data.content;
-
-/** The contents of a paragraph that says `text`. */
-export const saying = (text: string): object[] => [{ text }];
-
 const agentIn = (server: Server): Omit<Publication, "server" | "url"> => {
   const opIds = counter();
   const opId = (): string => op(200 + opIds());
+  const MAIN_TEXT = { collection: "body", id: "main" };
+  const read = async (): Promise<Body> => {
+    const result = await called(server, ["state_get", { pageId: PAGE, scope: "page", ...MAIN_TEXT }]);
+    return bodyOf(resultOf(TOOL_SCHEMAS.state_get.result, { kind: "result", result }).state);
+  };
   return {
     write: async (id, text) => {
-      const data = { parent: null, index: id, kind: "paragraph", content: saying(text) };
-      await called(server, ["state_commit", { pageId: PAGE, scope: "page", opId: opId(), ops: [{ op: "put", collection: "blocks", id, data }] }]);
+      const now = await read();
+      const update = updateBy(now, () => { writeIn(now, [id, text]); });
+      await called(server, ["state_commit", { pageId: PAGE, scope: "page", opId: opId(), ops: [{ op: "merge", ...MAIN_TEXT, update }] }]);
     },
-    read: async () => {
-      const result = await called(server, ["state_list", { pageId: PAGE, scope: "page", collection: "blocks" }]);
-      const { documents } = resultOf(TOOL_SCHEMAS.state_list.result, { kind: "result", result });
-      return Object.fromEntries(documents.map((document) => [document.id, textOf(document)]));
-    },
+    read: async () => wordsIn(await read()),
     comments: async () => resultOf(TOOL_SCHEMAS.comments_list.result, { kind: "result", result: await called(server, ["comments_list", { pageId: PAGE }]) }).threads,
     reply: async (threadId, body) => {
       await called(server, ["comments_reply", { pageId: PAGE, threadId, opId: opId(), body }]);
@@ -125,5 +123,5 @@ export const visit = async ({ server, url }: Publication): Promise<Visit> => {
   });
   const frame = (): Framed | undefined => frames.at(-1);
   const html = async (): Promise<string> => (await get(server.app, [String(frame()?.src)])).text();
-  return { ...view, shell: await opening.promise, screen: () => screens.at(-1) ?? {}, proof, frame, html, until: passing(view.advance) };
+  return Object.assign(view, { shell: await opening.promise, screen: () => screens.at(-1) ?? {}, proof, frame, html, until: passing(view.advance) });
 };

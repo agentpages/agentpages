@@ -1,13 +1,15 @@
-import type { Commit, Document, Op, Scope } from "./types.js";
+import type { Commit, Document, Op, Revision, Scope } from "./types.js";
 
 export interface StateGetParams {
   scope: Scope;
   collection: string;
   id: string;
+  revision?: number;
 }
 
 export interface StateGetResult {
   document: Document | null;
+  state?: string;
 }
 
 export interface StateListParams {
@@ -44,9 +46,23 @@ export interface StateCommitsResult {
   seq: number;
 }
 
+export interface StateHistoryParams {
+  scope: Scope;
+  collection: string;
+  id: string;
+  cursor?: string;
+  limit?: number;
+}
+
+export interface StateHistoryResult {
+  revisions: Revision[];
+  nextCursor?: string;
+}
+
 export interface StateMethods {
   "agentpages/state/get": { params: StateGetParams; result: StateGetResult };
   "agentpages/state/list": { params: StateListParams; result: StateListResult };
   "agentpages/state/commit": { params: StateCommitParams; result: StateCommitResult };
   "agentpages/state/commits": { params: StateCommitsParams; result: StateCommitsResult };
+  "agentpages/state/history": { params: StateHistoryParams; result: StateHistoryResult };
 }

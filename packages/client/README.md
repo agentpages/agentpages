@@ -31,9 +31,18 @@ const outcome = await client.state.commit({ scope: "page", ops: [{ op: "put", co
 
 `follow` lists the collections, calls `reset` with every document, then calls `apply` with each commit once, in `seq` order, with only the changes of followed collections the page has not seen. It asks for `commits` after it listed, whenever a commit arrives past a gap, and `syncIntervalMs` after a try that failed, and calls `current` after each try. When the Store does not advertise `liveChanges` it asks every `syncIntervalMs`. On `ResyncRequired` it lists again and calls `reset`. Cancelling stops it at once: it sends nothing more and is told nothing more.
 
-`commit` chooses the `opId` and sends commits one at a time, in order. A commit that runs out of attempts stays first in line and is tried again every `syncIntervalMs`, so its promise can stay pending for a long time: `watchUnsent` tells the page how many commits are unsent. A commit that fails for good takes every commit behind it with it, as `not-sent`. The page's own commits reach its followers as the host answers them, with `isOwn`: `apply(commit, isOwn)`.
+`commit` chooses the `opId` and sends commits one at a time, in order. A commit that runs out of attempts stays first in line and is tried again every `syncIntervalMs`, so its promise can stay pending for a long time: `watchUnsent` tells the page how many commits are unsent, and whether one of them got no answer. A commit that fails for good takes every commit behind it with it, as `not-sent`. The page's own commits reach its followers as the host answers them, with `isOwn`: `apply(commit, isOwn)`.
 
-`indexBetween` makes the `index` of a tree document placed between two siblings.
+`live` is one live document (section 4.1 of the spec):
+
+```ts
+const live = client.state.live({ collection: "texts", id });
+const stop = live.follow({ reset: (state) => replace(state), merge: (update) => apply(update), current: (current) => showStale(!current) });
+
+await live.merge(update);
+```
+
+`follow` calls `reset` with the state, or with `null` while there is no document, and `merge` with each update once, in order. `live.merge` queues an update as `commit` queues its ops, and every update queued is a commit of its own: an editor merges those it makes while one is on its way. What the Store saved comes back to the follower, the page's own included, with whatever the model repaired. After a resync `reset` is called again, and the editor rebuilds from that state. `history` lists the revisions, and `at` reads the state one left.
 
 ## Files
 

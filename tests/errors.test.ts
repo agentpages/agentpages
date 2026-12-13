@@ -14,8 +14,6 @@ import {
   toJsonRpcError,
   TOOL_SCHEMAS,
   toToolError,
-  TREE_INDEX_PATTERN,
-  TreeNodeSchema,
   validate,
 } from "@agentpages/protocol";
 import * as fc from "fast-check";
@@ -114,14 +112,10 @@ test("[ERR-3] the message says what was expected of a number, a map and a JSON o
   expect(rejected(schema, changed(["collections"], [])).message).toBe("params.collections: Expected a JSON object");
 });
 
-test("[ERR-3] the message names the field of a tree node and the day of a timestamp that is wrong", () => {
+test("[ERR-3] the message names the day of a timestamp that is wrong", () => {
   const record = fc.sample(subject("LogRecord").shape.valid, 1)[0];
   const dated = withChange(record, { path: ["at"], replacement: "2023-02-29T00:00:00.000Z", remove: false });
 
-  expect(rejected(TreeNodeSchema, { parent: 1, index: "a" }).message).toBe("params.parent: Expected string");
-  expect(rejected(TreeNodeSchema, { parent: null, index: "a0" }).message).toBe(
-    `params.index: Expected ${String(TREE_INDEX_PATTERN)}`,
-  );
   expect(rejected(LogRecordSchema, dated).message).toBe("params.at: Expected a day that exists");
 });
 

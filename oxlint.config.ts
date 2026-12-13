@@ -1,6 +1,6 @@
 import { defineConfig, type OxlintOverride } from "oxlint";
 
-const packages = ["protocol", "storage", "client", "host", "react", "server", "sqlite", "mcp", "conformance", "shell", "doc", "renderer", "agentpages"];
+const packages = ["protocol", "storage", "client", "host", "react", "server", "sqlite", "mcp", "conformance", "shell", "doc", "prose", "renderer", "agentpages"];
 const uiFrameworks = ["react", "react-dom", "vue", "svelte"];
 
 const relativeIntoAnotherPackage = {
@@ -34,6 +34,16 @@ const testsUsePublicApi: OxlintOverride = {
   ]),
 };
 
+const COUNT_WORK = "A test of speed counts work, as with stepsOf. Only browser tests read a clock.";
+
+const testsCountWork: OxlintOverride = {
+  files: ["tests/**"],
+  rules: {
+    "eslint/no-restricted-globals": ["error", { name: "performance", message: COUNT_WORK }],
+    "eslint/no-restricted-properties": ["error", ...["cpuUsage", "hrtime"].map((property) => ({ object: "process", property, message: COUNT_WORK }))],
+  },
+};
+
 export default defineConfig({
   plugins: ["eslint", "typescript", "unicorn", "oxc", "import", "promise", "node", "vitest"],
   options: { typeAware: true, reportUnusedDisableDirectives: "error" },
@@ -63,9 +73,11 @@ export default defineConfig({
     boundary("mcp", [onlyThesePackages(["protocol", "server"])]),
     boundary("conformance", [onlyThesePackages(["protocol", "storage"]), noUiFramework]),
     boundary("shell", [onlyThesePackages(["protocol", "host"]), noUiFramework]),
-    boundary("doc", [onlyThesePackages(["protocol", "client"])]),
+    boundary("prose", [onlyThesePackages(["protocol"]), noUiFramework]),
+    boundary("doc", [onlyThesePackages(["protocol", "client", "prose"])]),
     boundary("renderer", [onlyThesePackages(["protocol", "server", "renderer"]), noUiFramework]),
-    boundary("agentpages", [onlyThesePackages(["protocol", "storage", "server", "sqlite", "mcp", "doc", "shell", "renderer"])]),
+    boundary("agentpages", [onlyThesePackages(["protocol", "storage", "server", "sqlite", "mcp", "doc", "prose", "shell", "renderer"])]),
     testsUsePublicApi,
+    testsCountWork,
   ],
 });

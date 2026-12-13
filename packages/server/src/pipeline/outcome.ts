@@ -5,6 +5,10 @@ export type Refusal = Named<{
   message: string;
   /** The op of a commit that is to blame. */
   opIndex?: number;
+  /** Which rule of a live document's model the request broke. */
+  code?: string;
+  /** What is there now. */
+  current?: string;
 }>;
 
 /** The picture that goes beside a result. */

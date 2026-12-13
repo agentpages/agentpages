@@ -9,7 +9,6 @@ import {
   toolInputSchema,
   type ToolName,
   TOOLS,
-  TreeNodeSchema,
   TypeInfoSchema,
   validate,
 } from "@agentpages/protocol";
@@ -33,7 +32,6 @@ interface Schemas {
 
 /** The schemas the package exports on their own, by the name of the type the spec declares. */
 const TYPE_SCHEMAS: Record<string, Schema<unknown>> = {
-  TreeNode: TreeNodeSchema,
   TypeInfo: TypeInfoSchema,
   LogRecord: LogRecordSchema,
 };

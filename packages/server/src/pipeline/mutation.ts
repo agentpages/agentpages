@@ -57,8 +57,8 @@ const remember = (tx: Tx, { key, lock, record }: Remembering): void => {
 const reused = (): Promise<Outcome<never>> =>
   Promise.resolve(refuse({ error: "InvalidParams", message: "This opId was used before, for a request with other params." }));
 
-/** Whose requests a record of an `opId` belongs to. All anonymous viewers are one caller, named after their kind. */
-const callerOf = ({ kind, subject }: { kind: string; subject?: string }): string => `${kind}/${segment(subject ?? kind)}`;
+/** Whose requests a record of an `opId` belongs to, and who writes to a live document. All anonymous viewers are one caller, named after their kind. */
+export const callerOf = ({ kind, subject }: { kind: string; subject?: string }): string => `${kind}/${segment(subject ?? kind)}`;
 
 /**
  * A request and its `opId` are saved in one transaction, and only a success is saved. The record is looked for once

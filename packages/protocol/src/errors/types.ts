@@ -6,6 +6,10 @@ export interface ErrorData {
   retryable: boolean;
   retryAfterMs?: number;
   opIndex?: number;
+  /** Which rule of a tool the request broke, for a tool that names its rules. */
+  code?: string;
+  /** What is there now, where that helps to decide again. */
+  current?: string;
 }
 
 /** `Data` under one of the spec's error names. `RateLimited` always carries `retryAfterMs`. */
