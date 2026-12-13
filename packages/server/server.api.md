@@ -5,9 +5,11 @@
 ```ts
 
 import { Answer } from '@agentpages/protocol';
+import { Cancel } from '@agentpages/protocol';
 import { Capability } from '@agentpages/protocol';
 import { Clock } from '@agentpages/storage';
 import { Diagnostic } from '@agentpages/protocol';
+import { Here } from '@agentpages/protocol';
 import { HostRequest } from '@agentpages/protocol';
 import { Issue } from '@agentpages/protocol';
 import { Issues } from '@agentpages/protocol';
@@ -15,6 +17,7 @@ import { JsonSchema } from '@agentpages/protocol';
 import { LiveModel } from '@agentpages/protocol';
 import { LogRecord } from '@agentpages/protocol';
 import { PageInfo } from '@agentpages/protocol';
+import { Present } from '@agentpages/protocol';
 import { RenderInput } from '@agentpages/protocol';
 import { RenderLimits } from '@agentpages/protocol';
 import { Storage as Storage_2 } from '@agentpages/storage';
@@ -31,10 +34,25 @@ export type Agent = Extract<Principal, {
 // @public
 export const ajvSchemaCompiler: SchemaCompiler;
 
+// @public
+export interface Appearance extends Pick<Present, "name" | "data"> {
+    // (undocumented)
+    person?: string;
+}
+
+// @public
+export interface Attendee extends Pick<Here, "isSet">, Pick<Appearance, "person"> {
+    // (undocumented)
+    key: string;
+}
+
 // @public (undocumented)
 export interface CompiledSchema {
     check(data: unknown): Issue[];
 }
+
+// @public
+export const createMemoryPresences: (input: PresencePorts) => Presences;
 
 // @public
 export const createMemoryStorage: () => Storage_2;
@@ -89,6 +107,14 @@ export const NEED: {
 // @public (undocumented)
 export type Need = keyof typeof NEED;
 
+// @public
+export interface Onlooker {
+    // (undocumented)
+    key: string;
+    // (undocumented)
+    pageId: string;
+}
+
 // @public (undocumented)
 export interface Permit {
     link?: string;
@@ -136,12 +162,30 @@ export interface Ports {
     // (undocumented)
     logger: Logger;
     models: ReadonlyMap<string, LiveModel>;
+    presences: Presences;
     renderer?: Renderer;
     // (undocumented)
     storage: Storage_2;
     // (undocumented)
     timers: Timers;
     wake: Wake;
+}
+
+// @public (undocumented)
+export interface PresencePorts {
+    id: () => string;
+    // (undocumented)
+    timers: Timers;
+}
+
+// @public
+export interface Presences {
+    attending(pageId: string): Attendee[];
+    read(seat: Onlooker): Seen;
+    set(seat: Onlooker, shown: Appearance): void;
+    stay(seat: Onlooker): (lingerMs: number) => void;
+    unset(seat: Onlooker): void;
+    watch(pageId: string, changed: () => void): Cancel;
 }
 
 // @public
@@ -204,6 +248,11 @@ export interface SchemaCompiler {
     compile(schema: JsonSchema): CompiledSchema | {
         issues: Issues;
     };
+}
+
+// @public
+export interface Seen extends Pick<Here, "mark" | "others" | "isSet"> {
+    isAlone: boolean;
 }
 
 // @public (undocumented)

@@ -34,14 +34,14 @@ Because the Store is the single owner of data, a write through a view is visible
 ### 2.1 Common rules
 
 - Ids (`collection`, document `id`, file `id`, `typeId`, a `topic`, an export `format`, `requestId`, and every id the Store chooses) match `^[A-Za-z0-9_-]{1,128}$`. `[COMMON-1]`
-- A `pageId` and an `opId` are UUIDs chosen by the caller, written in lowercase as `8-4-4-4-12` hexadecimal digits. `[COMMON-2]`
+- A `pageId`, an `opId` and a `viewId` are UUIDs chosen by the caller, written in lowercase as `8-4-4-4-12` hexadecimal digits. `[COMMON-2]`
 - Timestamps are real UTC dates and times, written as `YYYY-MM-DDTHH:mm:ss.sssZ`. `[COMMON-3]`
 - Every `limit` is 1 to 100 and defaults to 100. A method that takes `cursor?` returns `nextCursor` exactly when more items exist. A `cursor` is opaque: the caller sends back a `nextCursor` unchanged, with the same other parameters. A cursor is printable ASCII. `[COMMON-4]`
 - A request is checked in this order, and the first check that fails decides the error: it is well formed (`InvalidParams`); the page or type it names exists, unless the request creates it (`NotFound`); the caller has access (`Forbidden`); the viewer is signed in where that is required (`Unauthenticated`); it is within the limits (`LimitExceeded`). An `InvalidParams` that depends on what the Store holds is decided after the limits and before `Conflict`. A limit that depends on what the Store holds is decided after that `InvalidParams` and before `Conflict`. `[COMMON-5]`
 - Every number in a request, a result or an advertised capability is an integer from 0 to 2^53 − 1. `[COMMON-6]`
 - `title`, `name` and `mimeType` are 1 to 255 characters. `description` and `quote` are at most 1024. `body` and a text of `guides` are at most 65536. A character is a Unicode code point. `[COMMON-7]`
 - Base64 uses the standard alphabet with padding (RFC 4648, section 4), in canonical form: unused bits are zero. `[COMMON-8]`
-- A value that breaks a rule of this section returns `InvalidParams`. `[COMMON-9]`
+- A value that breaks a rule of this section returns `InvalidParams`. `[COMMON-9]` So does every request of a viewer whose `name`, as they signed in, breaks COMMON-7. The `message` says so, and no other viewer is affected.
 
 ## 3. Extension identifier
 
@@ -66,6 +66,7 @@ The extension is `io.github.agentpages/agentpages`, following the MCP extension 
     "state": { "maxDocumentBytes": 262144, "maxUpdateBytes": 262144, "maxLiveBytes": 33554432, "maxOpsPerCommit": 100, "liveChanges": true, "models": ["prose"] },
     "identity": {},
     "files": { "maxFileBytes": 10485760 },
+    "presence": { "maxDataBytes": 1024, "maxViews": 100 },
     "render": { "maxWidth": 1568, "maxHeight": 1568, "settleTimeoutMs": 10000 }
   }
 }
@@ -74,7 +75,7 @@ The extension is `io.github.agentpages/agentpages`, following the MCP extension 
 - A Store advertises this object under `capabilities.extensions`. `[EXT-1]`
 - The numbers above are examples. Each Store chooses its own and advertises them. `[EXT-5]`
 - A host advertises the same object, without `render`, in the `ui/initialize` result under `hostCapabilities.experimental`. `[EXT-2]`
-- `state`, `identity`, `files` and `render` are features. A feature is available exactly when its key is present. `[EXT-3]`
+- `state`, `identity`, `files`, `presence` and `render` are features. A feature is available exactly when its key is present. `[EXT-3]`
 - A host MUST answer a method of an absent feature with JSON-RPC error `-32601`. `[EXT-4]`
 - A view and a host send `protocolVersion` `2026-01-26`. `[EXT-7]`
 - A host sends `ui/resource-teardown` with params `{ reason: string }`. A view ignores `reason`. `[EXT-8]`
@@ -311,6 +312,39 @@ interface ErrorData {
 - `code` names the rule a request broke, where a section of this spec names its rules, and `current` is what is there now, where that helps to decide again. `[ERR-4]`
 - `topic` names the guide of the page's type that teaches the rule `code` names (section 6). `[ERR-5]`
 
+### 4.7 Presence
+
+Which views of a page are open now, and what each shows the others, such as a pointer or a selection. It is of the moment: nobody can ask what it was.
+
+```ts
+interface Present {
+  key: string;
+  name: string;
+  data: Record<string, unknown>;
+}
+```
+
+Both messages are notifications.
+
+| Id | Notification | Params | To |
+|---|---|---|---|
+| `[PRESENCE-1]` | `agentpages/presence/set` | `{ data }` | host |
+| `[PRESENCE-2]` | `agentpages/presence/others` | `{ others: Present[] }` | view |
+
+- A view is present from its first `set`. One that never sets is not present, and others do not learn that it watches: a page that shows who is here sets `{}` when it starts. `data` is a JSON object that only the page understands, and replaces what the view set before. `[PRESENCE-3]`
+- `others` is every other view of the page that is present, and never the view it is sent to. A host sends it whenever it changes, and an empty one while it cannot reach its Store. `[PRESENCE-4]`
+- Whoever may read the page may set and see presence. A render does neither. `[PRESENCE-5]`
+- A view is there while its host has a request for it held, and for 5 seconds after any request for it ended. After one that the Store held for 5 seconds or more, and that its host did not give up, it is 2 seconds. With HOST-23, others so see a view for at most 10 seconds after its browser vanished. `[PRESENCE-6]`
+- `data` of more than `maxDataBytes` as UTF-8 JSON, and a view more than `maxViews` on one page, get `LimitExceeded` and change nothing. A signed-in viewer is present with at most 10 views of a page, those that came last: one more takes the place of their oldest, which gets `LimitExceeded` when it sets again. Viewers who are not signed in cannot be told apart, so together they have half of `maxViews`, and at least one. `[PRESENCE-7]`
+- `key` is an id the Store makes of the page and the view. It is the same while the view is present, another for every view and on every page, and MUST NOT be computable without a secret of the Store. `[PRESENCE-8]`
+- `name` is the `name` by which the threads of the page show the viewer (section 5.4), and `Guest` for a viewer who has none there. `[PRESENCE-9]`
+- The Store alone says `key` and `name`. What `data` says of them is only data, and as untrusted as any other view. `[PRESENCE-10]`
+- Presence is in no document, commit, `seq` or log record, and a Store saves none of it. `[PRESENCE-11]`
+
+A page that is hidden, such as in a background tab, SHOULD set `data` without a pointer. Its view stays present as HOST-25 says.
+
+Several processes that are one Store share presence as their deployment lets them. Without that, each shows the views whose hosts it answers.
+
 ## 5. Store
 
 The Store is an MCP server. MCP is the only agent interface.
@@ -545,6 +579,13 @@ interface Heads {
   viewerSeq?: number;
   comments: number;
 }
+
+interface Here {
+  mark: string;
+  others: Present[];
+  isSet: boolean;
+  nextMs: number;
+}
 ```
 
 `url` is the URL the viewer presented. `version` is the page's current version, `seq` the current `seq` of its `page` scope, and `viewerSeq` that of the viewer's `viewer` scope, present for a signed-in viewer. `comments` increases by 1 with every `comments_start`, `comments_reply` and `comments_resolve`.
@@ -553,7 +594,8 @@ interface Heads {
 |---|---|---|---|
 | `[HOST-1]` | `pages_open` | `{ url }` | `Opened` |
 | `[HOST-2]` | `comments_start` | `{ opId, url, quote?, body }` | `Thread` |
-| `[HOST-7]` | `pages_heads` | `{ url, after?, waitMs? }` | `Heads` |
+| `[HOST-7]` | `pages_heads` | `{ url, after?, waitMs?, here?: { viewId, mark? } }` | `Heads & { here?: Here }` |
+| `[HOST-21]` | `presence_set` | `{ url, viewId, data }` | `{}` |
 
 - `view` is what the host renders: the page's own `html`, `csp` and `permissions`, or those of its type version. `type` is present for a typed page. `[HOST-3]`
 - `viewerAccess` is what section 5.1 lets the viewer do to the page: `"write"` when they may write it, `"read"` when they may only read it. `[HOST-12]`
@@ -629,6 +671,14 @@ type DocView =
 | `blocks_apart` | `InvalidParams` | The blocks do not follow each other. |
 | `overlap` | `InvalidParams` | Two ops change the same words or blocks. |
 | `no_change` | `InvalidParams` | The document says already what the ops send. |
+
+With the feature `presence`, the same requests carry who is here:
+
+- `viewId` is a UUID that only the host and its Store know. It is one for as long as the viewer has the page open in a tab, also when another version takes the place of the one shown: the others go on seeing one view, with what it last set. A host sends `here` with every `pages_heads`, and the Store answers with `Here`: the `others` of section 4.7, with `isSet` whether it has what this view set, and `mark`, which stands for this answer and is opaque. A Store without the feature, and one asked by a render, answers without `here`. `[HOST-22]`
+- A held request also ends when `others` differ from what they were at the `mark` it came with, but for that alone no sooner than `nextMs` after it came. A Store makes `nextMs` at least 50, and at least 10 for each view present, so that all the views of a page together cost it a bounded number of requests: others see what a view sets after about 50 ms with up to 5 views present, 300 ms with 30 and 500 ms with 50, beside the time on the way. While a view that has set is not alone, its request is held for at most 8 seconds, and one that was held for longer ends as soon as another view comes. A change to the page ends the request at once, as it does without presence. `[HOST-23]`
+- `presence_set` is never held, so it takes none of the places of HOST-20. A host sends it beside the request the Store holds, and does not give that one up. It sends one at a time, no sooner than `nextMs` after the one before, and then only the newest `data` of the view. While nobody else is present it sends at most one a second. A view that never sets is not present, so it does not count here. When `isSet` is false it sends the newest `data` again. A set that gets no answer or a retryable error goes again after the wait of REL-12, with a random time of at most `syncIntervalMs`, as whatever is the newest `data` then. After any other error a host sends no set for `syncIntervalMs`. `[HOST-24]`
+- A host whose viewer cannot see the page asks for no heads (HOST-19), and keeps its view present by sending the newest `data` again every 2 seconds, for 4 minutes, also while the Store does not answer. A browser slows the timers of a page that is hidden for longer, so after that the host sends nothing and the view is gone. When the viewer can see the page again, the host sends the newest `data` at once. `[HOST-25]`
+- After an answer that is new for `others` alone, a host asks again once `nextMs` has passed since it last asked. `[HOST-26]`
 
 ## 6. Types
 
@@ -751,7 +801,7 @@ These rules bind a view. An agent is told to repeat a failed call with the same 
 
 ### 7.7 Logging
 
-A Store and a host emit one log record for every request they handle. `[REL-24]` A host that is one deployment with its Store need emit no record of its own for a request it passes to the Store.
+A Store and a host emit one log record for every request they handle, except one that succeeds and carries presence alone: a `presence_set`, and a held `pages_heads` that ended because of `others`. `[REL-24]` A host that is one deployment with its Store need emit no record of its own for a request it passes to the Store.
 
 ```ts
 interface LogRecord {

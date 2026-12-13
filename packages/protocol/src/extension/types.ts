@@ -27,6 +27,13 @@ export interface FilesLimits {
   maxFileBytes: number;
 }
 
+export interface PresenceLimits {
+  /** The largest `data` a view may set, as UTF-8 JSON. */
+  maxDataBytes: number;
+  /** How many views of one page can be present. */
+  maxViews: number;
+}
+
 export interface RenderLimits {
   maxWidth: number;
   maxHeight: number;
@@ -43,5 +50,6 @@ export interface Capability {
   state?: StateLimits;
   identity?: Empty;
   files?: FilesLimits;
+  presence?: PresenceLimits;
   render?: RenderLimits;
 }
