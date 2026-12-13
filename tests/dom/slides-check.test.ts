@@ -105,7 +105,7 @@ test("[VIEW-11] a view that has no deck yet reports once it has one", async () =
 });
 
 test("[VIEW-11] a view looks at a slide once its pictures can be drawn or cannot be had, with nothing that plays", async () => {
-  const deck = await checked(`<section><img src="file:dusk" alt=""><img src="file:dusk" alt=""><video src="file:dusk"></video></section>`);
+  const deck = await checked(`<section><img src="file:dusk" alt=""><img src="file:dusk" alt=""><video src="file:dusk"></video></section>`, { leaves: ["agentpages/files/get"] });
   const decoding: { address: string; resolve: () => void; reject: (error: Error) => void }[] = [];
   Object.assign(HTMLImageElement.prototype, {
     decode(this: HTMLImageElement) {
@@ -116,6 +116,8 @@ test("[VIEW-11] a view looks at a slide once its pictures can be drawn or cannot
   });
   const reports: PartReport[][] = [];
   const looking = reportsOn(deck).then((report) => reports.push(report));
+  await deck.pass();
+  deck.answer();
   await deck.pass();
   const before = reports.length;
   decoding[0]?.resolve();
