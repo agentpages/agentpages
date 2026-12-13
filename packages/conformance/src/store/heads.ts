@@ -93,8 +93,8 @@ export const WAITING_CASES: Cases = {
   "[HOST-15] a waitMs over maxWaitMs is beyond the limit, and maxWaitMs is less than requestTimeoutMs": async (driver) => {
     const { url } = await scene(driver);
     const { maxWaitMs, requestTimeoutMs } = driver.capability.limits;
-    const longer = await hostOf(driver, anonymous(url)).fails(HEADS, { waitMs: maxWaitMs + 1 });
-    return { got: [longer, Math.max(maxWaitMs + 1, requestTimeoutMs)], want: ["LimitExceeded", requestTimeoutMs] };
+    const longer = [{ waitMs: maxWaitMs + 1 }, { waitMs: requestTimeoutMs }];
+    return { got: await collected(longer, (params) => hostOf(driver, anonymous(url)).fails(HEADS, params)), want: times(2, "LimitExceeded") };
   },
 
   "[HOST-16] a viewer who may no longer read the page gets the error while the Store waits, and no heads": async (driver) => {
@@ -102,7 +102,7 @@ export const WAITING_CASES: Cases = {
     const waiting = { after: await headsFor(driver, anonymous(url)), waitMs: driver.capability.limits.maxWaitMs };
     const refused = refusal(() => hostOf(driver, anonymous(url)).outcome(HEADS, waiting));
     await alice.ok(SET_ACCESS, sharing(1, PRIVATE));
-    return { got: await refused, want: "Forbidden" };
+    return { got: [waiting.after, await refused], want: [{ version: 1, seq: 0, comments: 0 }, "Forbidden"] };
   },
 };
 
