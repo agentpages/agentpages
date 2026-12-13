@@ -58,7 +58,7 @@ test.each<[string, Named, string]>([
     one("a", "pen", { points: "3,4" }),
     '<div data-id="a" style="margin: 4px 0px 0px 3px; width: 0px; height: 0px;" class="pen" data-color="black" data-stroke-width="medium"><svg width="1" height="1"><path class="reach" d="M0 0L0 0"></path><path class="stroke" d="M0 0L0 0"></path></svg></div>',
   ],
-  ["a picture", one("a", "picture", { file: "none", alt: "Dusk" }), '<div data-id="a" style="margin: 0px; width: 320px; height: 240px;" class="picture"><img draggable="false" alt="Dusk"></div>'],
+  ["a picture", one("a", "picture", { file: "none", alt: "Dusk" }), '<div data-id="a" style="margin: 0px; width: 320px; height: 240px;" class="picture" data-picture="lost"><img draggable="false" alt="Dusk"></div>'],
 ])("[BOARD-16] [BOARD-26] %s is drawn from its properties, with its colours by their names", async (...[, element, html]) => {
   expect(await drawn(element)).toBe(html);
 });
@@ -172,6 +172,17 @@ test("[BOARD-22] words that are hidden are made to fit when they come into sight
 
   expect(hidden).toStrictEqual(["16px", "20px"]);
   expect([fontOf(board, "a")[0], fontOf(board, "b")[0]]).toStrictEqual(["16px", "16px"]);
+});
+
+test("[BOARD-17] a picture leaves its place empty until it is there, and shows its words only when it cannot be had", async () => {
+  const board = await viewBoard([one("a", "picture", { file: "dusk", alt: "Dusk" }), one("b", "picture", { file: "none", alt: "Dawn" })], { files: ["dusk"] });
+  const [there, missing] = [nodeOf(board, "a"), nodeOf(board, "b")];
+  const before = [there.dataset.picture, missing.dataset.picture];
+  inside(there, "img").dispatchEvent(new Event("load"));
+  const loaded = there.dataset.picture;
+  inside(there, "img").dispatchEvent(new Event("error"));
+
+  expect([...before, loaded, there.dataset.picture, toldIn(board)]).toStrictEqual(["late", "lost", "shown", "lost", ["Picture: Dusk", "Picture: Dawn"]]);
 });
 
 test("[BOARD-17] a picture is shown from the files of the page, and stays the same one while it moves", async () => {

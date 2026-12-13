@@ -173,3 +173,16 @@ for (const colorScheme of ["light", "dark"] as const) {
     expect(Math.min(...contrasts)).toBeGreaterThanOrEqual(4.5);
   });
 }
+
+test("[BOARD-17] a picture that is on its way has a quiet place of its size, without its words", async ({ page, command }) => {
+  const view = await openBoard(page, await publishBoard(command, [{ id: "p", kind: "picture", set: { size: [300, 200], file: "dusk", alt: "Dusk over the bay" } }]));
+  const picture = view.locator("[data-id=p]");
+  await expect(picture).toHaveAttribute("data-picture", "shown");
+  const isSeen = await picture.locator("img").isVisible();
+  await picture.evaluate((node) => { node.dataset.picture = "late"; });
+
+  expect(isSeen).toBe(true);
+  await expect(picture.locator("img")).toBeHidden();
+  await expect(picture).toHaveCSS("width", "300px");
+  await expect(picture).not.toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
+});

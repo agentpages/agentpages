@@ -32,17 +32,31 @@ export const lookOf = (element: BoardElement): Record<string, string> => ({
 const outlineOf = ({ shape, size: [w, h] }: BoardShape): Element[] =>
   shape === "diamond" ? [drawing([makeSvg("path", { attributes: { class: "stroke", d: `M${String(w / 2)} 0L${String(w)} ${String(h / 2)}L${String(w / 2)} ${String(h)}L0 ${String(h / 2)}Z` } })])] : [];
 
-const show = async (image: HTMLImageElement, address: Promise<string | undefined>): Promise<void> => {
+/** Says of a picture how it is: `late` until it is there, then `shown`, or `lost` when it cannot be. Its words are seen only then. */
+const pictureIn = (node: HTMLElement): HTMLImageElement => {
+  const image = make("img", { attributes: { draggable: "false" } });
+  node.dataset.picture = "late";
+  image.addEventListener("load", () => {
+    node.dataset.picture = "shown";
+  });
+  image.addEventListener("error", () => {
+    node.dataset.picture = "lost";
+  });
+  return image;
+};
+
+const show = async ({ node, image }: { node: HTMLElement; image: HTMLImageElement }, address: Promise<string | undefined>): Promise<void> => {
   const found = await address;
-  if (found !== undefined && image.src !== found) image.src = found;
+  if (found === undefined) node.dataset.picture = "lost";
+  else if (image.src !== found) image.src = found;
 };
 
 /** The picture that was shown already stays, so that it does not blink. */
 const drawPicture = ({ file, alt }: BoardPicture, { node, pictures }: Drawing): void => {
-  const image = node.querySelector("img") ?? make("img", { attributes: { draggable: "false" } });
+  const image = node.querySelector("img") ?? pictureIn(node);
   image.alt = alt;
   node.replaceChildren(image);
-  void show(image, pictures.address(file));
+  void show({ node, image }, pictures.address(file));
 };
 
 const filledWith = (node: HTMLElement, { roomy, before = [] }: { roomy: RoomyWords; before?: Element[] }): RoomyWords => {

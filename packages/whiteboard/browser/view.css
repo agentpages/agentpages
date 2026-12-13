@@ -409,6 +409,15 @@ svg {
   object-fit: contain;
 }
 
+.picture[data-picture="late"] {
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+
+.picture[data-picture="late"] img {
+  visibility: hidden;
+}
+
 .note {
   position: absolute;
   top: 50%;
