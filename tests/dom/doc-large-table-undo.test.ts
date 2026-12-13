@@ -1,12 +1,8 @@
-import { asAgent, passForYjs, sameYjs, seeded, together, type Typist } from "../support/doc-company.ts";
+import { movePart, type Opened, type Pair, pairOn, passForYjs, type Side } from "../support/doc-pair.ts";
 import { expect, test } from "vitest";
 import { linesIn } from "../support/body.ts";
 import { press, told } from "../support/doc-editor.ts";
-import { docEdit } from "../support/documents.ts";
-import type { LiveDoc } from "../support/live-doc.ts";
 import { inTurn } from "../support/store.ts";
-
-type Opened = Typist["opened"];
 
 const ROWS = Array.from({ length: 24 }, (_each, at) => String.fromCodePoint(0x4e_00 + at));
 
@@ -15,34 +11,18 @@ const PAST = Array.from({ length: 70 }, (_each, at) => `p${at}`).join("\n\n");
 
 const MARKDOWN = `${PAST}\n\n| top | x |\n|---|---|\n${ROWS.map((name) => `| ${name} | y |`).join("\n")}\n\n${PAST}`;
 
-interface Company {
-  doc: LiveDoc<Opened>;
-  one: Typist;
-  two: Typist;
-}
-
-const opened = async (): Promise<Company> => {
-  sameYjs(7);
-  const doc = await together({ viewers: [0, 1], random: seeded(7), maxUpdateBytes: 5000 });
-  const [one, two] = doc.people;
-  if (one === undefined || two === undefined) throw new Error("Nobody opened the document.");
-  await asAgent(doc, docEdit(700, { op: "insert", at: { root: true }, side: "end", content: { markdown: MARKDOWN } }));
-  await doc.rest();
+const opened = async (): Promise<Pair> => {
+  const pair = await pairOn([{ markdown: MARKDOWN }], { seed: 7, maxUpdateBytes: 5000 });
   passForYjs(1000);
-  return { doc, one, two };
+  return pair;
 };
 
-type Side = "start" | "end";
-
 /** Moves the table before all else, or after it. */
-const move = ({ view }: Opened, side: Side): void => {
-  const { tr, doc } = view.state;
-  const at = doc.children.findIndex(({ type }) => type.name === "table");
-  const table = doc.child(at);
-  const from = doc.children.slice(0, at).reduce((sum, { nodeSize }) => sum + nodeSize, 0);
-  const to = { start: 0, end: doc.content.size }[side];
-  tr.insert(to, table);
-  view.dispatch(tr.delete(tr.mapping.map(from), tr.mapping.map(from + table.nodeSize, -1)));
+const move = (editor: Opened, side: Side): void => {
+  const { children } = editor.view.state.doc;
+  const at = children.findIndex(({ type }) => type.name === "table");
+  const from = children.slice(0, at).reduce((sum, { nodeSize }) => sum + nodeSize, 0);
+  movePart(editor, { from, size: children[at]?.nodeSize ?? 0, side });
 };
 
 /** Types in the last row that a person sees. */
@@ -55,7 +35,7 @@ const typeInRow = ({ view }: Opened, typed: string): void => {
 };
 
 /** What a person or the Store has of the document, as one text. */
-const everywhere = async ({ doc, one, two }: Company): Promise<string[]> =>
+const everywhere = async ({ doc, one, two }: Pair): Promise<string[]> =>
   [one, two].map(({ opened: { view } }) => view.state.doc.textContent).concat(linesIn(await doc.stored()).join(""));
 
 const countOf = (text: string, letter: string): number => text.split(letter).length - 1;

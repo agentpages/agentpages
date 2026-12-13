@@ -51,16 +51,15 @@ const againIn = (yjs: Parameters<typeof againOf>[0]): number => [...againOf(yjs)
 
 test("[PROSE-19] [PROSE-46] when a large table is moved, each update that writes letters again says which they are", () => {
   const text = textOf([TABLE, ...rowsOf("r", 5), END, { type: "table", id: "t2" }, ...rowsOf("s", 9), END]);
-  const yjs = yjsOf(text);
+  const [yjs, before] = [yjsOf(text), lettersIn(text)];
   const updates: { letters: number; said: number }[] = [];
   yjs.on("afterTransaction", () => { updates.push({ letters: lettersIn(text), said: againIn(yjs) }); });
   const edit = new Transform(schema.node("doc", null, blocksIn(text)));
   const table = edit.doc.child(0);
   edit.insert(edit.doc.content.size, table).delete(0, table.nodeSize);
   stepsWritten(text, [[edit], { most: 600 }]);
-  const others = 9 * "word s0".length;
-  const coming = updates.slice(updates.findIndex(({ letters }) => letters === others));
+  const coming = updates.filter(({ letters }) => letters > before);
 
   expect(coming.length).toBeGreaterThan(4);
-  expect(coming.filter(({ letters, said }) => said < letters - others)).toStrictEqual([]);
+  expect(coming.filter(({ letters, said }) => said < letters - before)).toStrictEqual([]);
 });

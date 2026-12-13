@@ -1,32 +1,18 @@
-import { asAgent, passForYjs, sameYjs, seeded, together, type Typist } from "../support/doc-company.ts";
-import { TextSelection } from "prosemirror-state";
+import { linesOf, type Pair, pairOn, passForYjs } from "../support/doc-pair.ts";
 import { expect, test } from "vitest";
 import { linesIn } from "../support/body.ts";
+import { TextSelection } from "prosemirror-state";
 import { press } from "../support/doc-editor.ts";
-import { docEdit } from "../support/documents.ts";
-import type { LiveDoc } from "../support/live-doc.ts";
+import type { Typist } from "../support/doc-company.ts";
 import { inTurn } from "../support/store.ts";
 
-interface Company {
-  doc: LiveDoc<Typist["opened"]>;
-  one: Typist;
-  two: Typist;
-}
-
-const opened = async (): Promise<Company> => {
-  sameYjs(3);
-  const doc = await together({ viewers: [0, 1], random: seeded(3) });
-  const [one, two] = doc.people;
-  if (one === undefined || two === undefined) throw new Error("Nobody opened the document.");
-  await asAgent(doc, docEdit(900, { op: "insert", at: { root: true }, side: "end", content: { markdown: "first\n\nsecond\n\nthird" } }));
-  await doc.rest();
+const opened = async (): Promise<Pair> => {
+  const pair = await pairOn([{ markdown: "first\n\nsecond\n\nthird" }], { seed: 3 });
   passForYjs(1000);
-  return { doc, one, two };
+  return pair;
 };
 
-const linesOf = ({ opened: { view } }: Typist): string[] => view.state.doc.children.map(({ textContent }) => textContent);
-
-const everywhere = async ({ doc, one, two }: Company): Promise<string[][]> => [linesOf(one), linesOf(two), linesIn(await doc.stored())];
+const everywhere = async ({ doc, one, two }: Pair): Promise<string[][]> => [linesOf(one), linesOf(two), linesIn(await doc.stored())];
 
 const same = (lines: readonly string[]): (readonly string[])[] => [lines, lines, lines];
 
@@ -43,8 +29,16 @@ const typeFirst = ({ opened: { view } }: Typist, words: string): void => {
   view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, 6)).insertText(words));
 };
 
+/** A document in which the first person typed. */
+const typed = async (): Promise<Pair> => {
+  const company = await opened();
+  typeFirst(company.one, " words");
+  await company.doc.rest();
+  return company;
+};
+
 /** Presses keys one after the other, and lets some time pass after each. */
-const pressed = (company: Company, [keys, ms]: [readonly string[], number]): Promise<void[]> =>
+const pressed = (company: Pair, [keys, ms]: [readonly string[], number]): Promise<void[]> =>
   inTurn([...keys], async (key) => {
     press(company.one.opened, key);
     passForYjs(1000);
@@ -52,7 +46,7 @@ const pressed = (company: Company, [keys, ms]: [readonly string[], number]): Pro
   });
 
 /** The first person moves the first block to the end, and the second one puts it in the middle before they see that. The Store leaves the one in the middle. */
-const bothMoved = async (): Promise<Company> => {
+const bothMoved = async (): Promise<Pair> => {
   const company = await opened();
   const { doc, one, two } = company;
   move(one, ["first", 2]);
@@ -74,10 +68,8 @@ test.each([{ ms: 0 }, { ms: 250 }, { ms: 300 }, { ms: 2000 }])("[PROSE-19] an un
 });
 
 test("[PROSE-19] an undo of typing takes the words from where someone else has moved them, and nothing that others wrote there", async () => {
-  const company = await opened();
-  const { doc, one, two } = company;
-  typeFirst(one, " words");
-  await doc.rest();
+  const company = await typed();
+  const { doc, two } = company;
   typeFirst(two, " more");
   move(two, ["first", 2]);
   await doc.rest();
@@ -88,10 +80,8 @@ test("[PROSE-19] an undo of typing takes the words from where someone else has m
 });
 
 test("[PROSE-19] an undo of typing that was undone and done again takes the words from where someone else has moved them", async () => {
-  const company = await opened();
-  const { doc, one, two } = company;
-  typeFirst(one, " words");
-  await doc.rest();
+  const company = await typed();
+  const { doc, two } = company;
   await pressed(company, [["Ctrl-z", "Ctrl-y"], 2000]);
   await doc.rest();
   move(two, ["first", 2]);

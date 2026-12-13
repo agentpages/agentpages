@@ -1,13 +1,12 @@
-import { asAgent, passForYjs, sameYjs, seeded, together, type Typist } from "../support/doc-company.ts";
+import { linesOf, movePart, type Opened, type Pair, pairOn, passForYjs, type Side } from "../support/doc-pair.ts";
 import { TextSelection } from "prosemirror-state";
 import { expect, test } from "vitest";
 import { linesIn } from "../support/body.ts";
 import { press, told } from "../support/doc-editor.ts";
 import { docEdit } from "../support/documents.ts";
-import type { LiveDoc, Way } from "../support/live-doc.ts";
+import { asAgent } from "../support/doc-company.ts";
+import type { Way } from "../support/live-doc.ts";
 import { inTurn } from "../support/store.ts";
-
-type Opened = Typist["opened"];
 
 const MOST = 2000;
 
@@ -19,8 +18,6 @@ const paragraphs = (name: string, count: number): string[] =>
   Array.from({ length: count }, (_each, at) => Array.from({ length: 80 }, (_word, word) => `${name}${at}x${word}`).join(" "));
 
 const [MOVED, STAYS] = [paragraphs("m", 6), paragraphs("s", 9)];
-
-type Side = "start" | "end";
 
 const BEFORE: Record<Side, string[]> = { end: [...MOVED, ...STAYS], start: [...STAYS, ...MOVED] };
 
@@ -35,14 +32,10 @@ const BACK: Record<Side, string[]> = { end: BEFORE.end, start: [...BEFORE.start,
 /** The document once such an undo, in which someone typed in what went from the end, is done again. */
 const AGAIN: Record<Side, string[]> = { end: [...AFTER.end, ""], start: AFTER.start };
 
-/** Moves the paragraphs to a side of the document, as one change. */
-const move = ({ view }: Opened, side: Side): void => {
-  const { tr, doc } = view.state;
+/** Moves the paragraphs to a side of the document. */
+const move = (editor: Opened, side: Side): void => {
   const size = MOVED.reduce((sum, words) => sum + words.length + 2, 0);
-  const { from, to } = { end: { from: 0, to: doc.content.size }, start: { from: doc.content.size - size, to: 0 } }[side];
-  const { content } = doc.slice(from, from + size);
-  tr.insert(to, content);
-  view.dispatch(tr.delete(tr.mapping.map(from), tr.mapping.map(from + size, -1)));
+  movePart(editor, { from: { end: 0, start: editor.view.state.doc.content.size - size }[side], size, side });
 };
 
 /** What the other person types: each is there once, and in no word of the document. */
@@ -61,23 +54,7 @@ const typeInMoved = ({ view }: Opened, when: string): string[] =>
     return [typed];
   });
 
-interface Company {
-  doc: LiveDoc<Opened>;
-  one: Typist;
-  two: Typist;
-}
-
-const opened = async (paragraphsOf: readonly string[], maxUpdateBytes = MOST): Promise<Company> => {
-  sameYjs(7);
-  const doc = await together({ viewers: [0, 1], random: seeded(7), maxUpdateBytes });
-  const [one, two] = doc.people;
-  if (one === undefined || two === undefined) throw new Error("Nobody opened the document.");
-  await inTurn([...paragraphsOf.entries()], ([at, words]) => asAgent(doc, docEdit(700 + at, { op: "insert", at: { root: true }, side: "end", content: { text: words } })));
-  await doc.rest();
-  return { doc, one, two };
-};
-
-const linesOf = ({ opened: { view } }: Typist): string[] => view.state.doc.children.map(({ textContent }) => textContent);
+const opened = (paragraphsOf: readonly string[], maxUpdateBytes = MOST): Promise<Pair> => pairOn(paragraphsOf.map((text) => ({ text })), { seed: 7, maxUpdateBytes });
 
 const bare = (lines: readonly string[]): string[] => lines.map((line) => line.replaceAll(/<\w+>/gu, ""));
 
@@ -87,11 +64,11 @@ const isOfDocument = (line: string): boolean => line === "" || bare([line]).join
 const typedIn = (lines: readonly string[]): string[] => (lines.join("").match(/<\w+>/gu) ?? []).toSorted();
 
 /** The document as both people and the Store have it: without what was typed, and what was. */
-const everywhere = async ({ doc, one, two }: Company): Promise<{ lines: string[]; typed: string[] }[]> =>
+const everywhere = async ({ doc, one, two }: Pair): Promise<{ lines: string[]; typed: string[] }[]> =>
   [linesOf(one), linesOf(two), linesIn(await doc.stored())].map((lines) => ({ lines: bare(lines.filter(isOfDocument)), typed: typedIn(lines) }));
 
 /** Lets one save after the other arrive, and then no more. */
-const droppedAfter = async ({ doc, one }: Company, [saves, way]: [number, Way]): Promise<void> => {
+const droppedAfter = async ({ doc, one }: Pair, [saves, way]: [number, Way]): Promise<void> => {
   await inTurn(Array.from({ length: saves }), () => doc.pass(250));
   one.way = way;
 };
@@ -169,7 +146,7 @@ const countIn = (lines: readonly string[], letter: string): number => bare(lines
 const LETTERS = [...new Set(BEFORE.end.join(""))];
 
 /** The letters that a person or the Store has fewer of than the document. A save may part a word, whose letters are then in two places. */
-const missing = async ({ doc, one, two }: Company): Promise<string[][]> =>
+const missing = async ({ doc, one, two }: Pair): Promise<string[][]> =>
   [linesOf(one), linesOf(two), linesIn(await doc.stored())].map((lines) => LETTERS.filter((letter) => countIn(lines, letter) < countIn(BEFORE.end, letter)));
 
 const STOPS = (["end", "start"] as const).flatMap((side) => [...Array.from({ length: SAVES + 1 }).keys()].map((saves) => ({ side, saves })));
@@ -222,7 +199,7 @@ test.each(FULL)("[LIVE-18] [PROSE-19] letters that $key brings back are there on
 const codeOf = (length: number): string => Array.from({ length }, (_each, at) => `line${at}();`).join("\n");
 
 /** A document that begins with a block of code, which one person moves to the end. */
-const codeMoved = async (code: string): Promise<Company> => {
+const codeMoved = async (code: string): Promise<Pair> => {
   const company = await opened(["stays", "last"]);
   const { doc, one } = company;
   await asAgent(doc, docEdit(800, { op: "insert", at: { root: true }, side: "start", content: { markdown: `\`\`\`\n${code}\n\`\`\`` } }));
@@ -260,7 +237,7 @@ const longOf = (name: string, words: number): string => Array.from({ length: wor
 const LONG = { "one paragraph": [longOf("m0", 20_000)], "six paragraphs": ["m0", "m1", "m2", "m3", "m4", "m5"].map((name) => longOf(name, 4000)) };
 
 /** What passes between one act and the next: all is saved, or nothing yet. */
-const PAUSES = { "once it is saved": ({ doc }: Company) => doc.rest(), "at once": () => Promise.resolve() };
+const PAUSES = { "once it is saved": ({ doc }: Pair) => doc.rest(), "at once": () => Promise.resolve() };
 
 const LONG_CASES = (["start", "end"] as const).flatMap((side) =>
   (["one paragraph", "six paragraphs"] as const).flatMap((what) => (["once it is saved", "at once"] as const).map((when) => ({ side, what, when }))));
