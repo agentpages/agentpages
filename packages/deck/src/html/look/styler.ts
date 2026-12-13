@@ -1,5 +1,5 @@
 import type { SheetRule } from "../css/sheet.js";
-import { attributeOf, type TagNode } from "../source/nodes.js";
+import type { TagNode } from "../source/nodes.js";
 import { Budget } from "../faults/budget.js";
 import { outermostWith } from "./environment.js";
 import type { Environment, Look } from "./look.js";
@@ -41,8 +41,8 @@ export class Styler {
   lookOf(node: TagNode, { around, pseudo }: { around: Environment; pseudo?: "before" | "after" }): Look {
     const ofRules = this.#book.reaching(node, pseudo);
     if (pseudo !== undefined) return this.#resolved({ reaching: ofRules, around, tag: PSEUDO_TAG });
-    this.#book.spendCss(attributeOf(node, "style") ?? "");
-    const reaching = [...sizeOf(node), ...ofRules, ...ownOf(node, this.#styling.faults)];
+    const own = ownOf(node, { faults: this.#styling.faults, spendCss: (css) => { this.#book.spendCss(css); } });
+    const reaching = [...sizeOf(node), ...ofRules, ...own];
     const isPage = node.tag === "html" || node.tag === "body";
     return this.#resolved({ reaching, around, tag: node.tag }, isPage ? this.tokens : undefined);
   }

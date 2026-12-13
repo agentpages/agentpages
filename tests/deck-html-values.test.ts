@@ -10,10 +10,11 @@ const VALUES: readonly [property: string, forms: Readonly<Record<string, string>
   ["font-size", { "xx-small": "9px", "x-small": "10px", small: "13px", medium: "16px", large: "18px", "x-large": "24px", "xx-large": "32px", "150%": "24px", "calc(50% + 2px)": "10px", "calc((50% + 1em) / 2)": "12px", "2em": "32px" }],
   ["font-weight", { normal: "400", bold: "700", BOLD: "700", "500": "500", bolder: "700", lighter: "100" }],
   ["font-style", { italic: "italic", normal: "normal", oblique: "italic", "oblique 10deg": "italic" }],
-  ["line-height", { "1.5": "1.5", "150%": "24px", "1.5em": "24px", "20px": "20px", normal: "normal", "calc(100% + 4px)": "20px", "0": "0" }],
+  ["line-height", { "1.5": "1.5", "150%": "24px", "1.5em": "24px", "20px": "20px", normal: "normal", "calc(1 + .25)": "1.25", "calc(3 - 1.5)": "1.5", "calc(2 * .75)": "1.5", "calc(3 / 2)": "1.5", "calc(100% + 4px)": "20px", "0": "0" }],
   ["letter-spacing", { normal: "0px", "0": "0px", ".05em": "0.05em", "-.1EM": "-0.1em", "1pt": "1.333px", "calc(1em + 1px)": "17px" }],
   ["font-family", { '"Gill Sans", serif': '"Gill Sans", serif', "Gill Sans,serif": "Gill Sans, serif", '"Inter"': '"Inter"', "Avenir Next Condensed": "Avenir Next Condensed", Georgia: "Georgia" }],
   ["opacity", { "50%": "0.5", ".25": "0.25", "0": "0", "0%": "0", "12.5%": "0.125", "1": "1" }],
+  ["width", { "max(0%, 50%)": "50%", "max(0px, 5px)": "5px", "CLAMP(10%, 5%, 30%)": "10%", "clamp(1px, 9px, 5px)": "5px", "clamp(1px, 3px, 5px)": "3px", "clamp(9px, 1px, 5px)": "9px" }],
   ["z-index", { "0": "0", "3": "3", "-2": "-2" }],
   ["flex-grow", { "0": "0", "2": "2" }],
   ["flex-shrink", { "0": "0", "3": "3" }],
@@ -50,6 +51,17 @@ test.for(CASES)("[DECK-3] %s: %s is stored as %s", ([property, written, stored])
   expect(keptBy("a", styled(`position:relative;${property}:${written}`))).toMatchObject({ [property]: stored });
 });
 
+/** What `bolder` and `lighter` are beside each weight, by the table of CSS. */
+const BESIDE: readonly [around: string, bolder: string, lighter: string][] = [
+  ["100", "400", "100"], ["200", "400", "100"], ["300", "400", "100"], ["400", "700", "100"], ["500", "700", "100"],
+  ["600", "900", "400"], ["700", "900", "400"], ["800", "900", "700"], ["900", "900", "700"],
+];
+
+test.for(BESIDE)("[DECK-3] in words of weight %s, bolder is %s and lighter is %s", ([around, bolder, lighter]) => {
+  const weights = ["bolder", "lighter"].map((word) => keptBy("a", `<section style="font-weight:${around}"><p id="a" style="font-weight:${word}">x</p></section>`));
+  expect(weights).toEqual([{ "font-weight": bolder }, { "font-weight": lighter }]);
+});
+
 const UNFIT: readonly [css: string, message: string][] = [
   ["line-height:1 2", 'line-height is "1 2", and takes a number such as 1.2, px or normal'],
   ["opacity:50% 50%", 'opacity is "50% 50%", and takes a number from 0 to 1'],
@@ -66,6 +78,10 @@ const UNFIT: readonly [css: string, message: string][] = [
   ["transform:rotate()", 'transform is "rotate()", and takes rotate(12deg) or none'],
   ["transform:rotate(0 0)", 'transform is "rotate(0 0)", and takes rotate(12deg) or none'],
   ["background:linear-gradient(0px, red, blue)", 'background is "linear-gradient(0px, red, blue)", and takes'],
+  ["width:clamp(1px, 2px, 3px, 4px)", "width: clamp() takes three sizes: the least, the one wanted and the most"],
+  ["width:calc(50% * 50%)", "width: A length is multiplied only by a number"],
+  ["width:calc(50px / 50%)", "width: A length is divided only by a number, and not by 0"],
+  ["display:var(--x)", "display: var(--x) is not set"],
   ["display:flex wrap", 'display is "flex wrap", and takes block, flex, grid'],
   ["background:linear-gradient(12px, red, blue)", "A picture is url(file:<id>) with cover, contain or 100%, and what else there is can be drawn in an <svg>"],
   ["color:red blue", 'color is "red blue", and takes a hex colour'],

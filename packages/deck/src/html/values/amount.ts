@@ -102,9 +102,10 @@ const sharedUnit = (amounts: readonly Amount[]): Unit => {
 
 type Pick = (values: readonly number[]) => number;
 
-const between: Pick = ([least, wanted, most, ...more]) => {
-  if (least === undefined || wanted === undefined || most === undefined || more.length > 0) throw new Unfit("clamp() takes three sizes: the least, the one wanted and the most");
-  return Math.max(least, Math.min(wanted, most));
+/** Of the least, the one wanted and the most. */
+const between: Pick = (values) => {
+  if (values.length !== 3) throw new Unfit("clamp() takes three sizes: the least, the one wanted and the most");
+  return Math.max(...values.slice(0, 1), Math.min(...values.slice(1)));
 };
 
 const PICKS: ReadonlyMap<string, Pick> = new Map<string, Pick>([

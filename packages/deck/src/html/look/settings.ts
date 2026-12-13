@@ -26,8 +26,8 @@ export const setDisplay = ({ winners, look }: Resolving): void => {
   const winner = taken(winners, "display");
   if (winner === undefined) return;
   if (!(winner.parts instanceof Unfit)) look.display = textOfAll(winner.parts).toLowerCase();
-  const layout = winner.parts instanceof Unfit ? undefined : LAYOUTS.get(look.display);
-  if (layout === undefined) setAside(look, { ...winner, name: "display" });
+  const layout = LAYOUTS.get(look.display);
+  if (layout === undefined || winner.parts instanceof Unfit) setAside(look, { ...winner, name: "display" });
   else look.entries.set("display", entryOf(winner, layout));
 };
 

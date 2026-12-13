@@ -36,9 +36,10 @@ export const sizeOf = (node: TagNode): Reaching[] =>
     return [{ declaration, weight: NONE, isOwn: false }];
   });
 
-/** What an element says in its own `style`. */
-export const ownOf = (node: TagNode, faults: Faults): Reaching[] => {
+/** What an element says in its own `style`, whose letters are counted. */
+export const ownOf = (node: TagNode, { faults, spendCss }: { faults: Faults; spendCss: (css: string) => void }): Reaching[] => {
   const style = node.attributes.get("style");
   if (style === undefined) return [];
+  spendCss(style.value);
   return inlineIn({ css: style.value, place: style.valuePlace, faults }, tagText(node)).map((declaration) => ({ declaration, weight: NONE, isOwn: true }));
 };

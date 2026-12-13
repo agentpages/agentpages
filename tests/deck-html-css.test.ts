@@ -104,8 +104,32 @@ test("[DECK-3] the letters of a style count as those of a stylesheet, once for e
   expect(refused(ruled(comment(110_000), "<p>x</p>"))).toEqual([expect.stringContaining("most of it for its CSS")]);
 });
 
-const added = (selector: string): unknown => accepted(ruled(`${selector}{--ink:#112233}p{color:var(--ink)}`, "<p>x</p>"), OLD_DECK).added.colors;
+const coloursSetOn = (selector: string): unknown => accepted(ruled(`${selector}{--ink:#112233}p{color:var(--ink)}`, "<p>x</p>"), OLD_DECK).added.colors;
 
 test("[DECK-4] a colour that the whole page sets is one of the theme, and one that an element sets is not", () => {
-  expect([added("html"), added(":root"), added("body"), added("section")]).toEqual([{ ink: "#112233" }, { ink: "#112233" }, { ink: "#112233" }, {}]);
+  expect([coloursSetOn("html"), coloursSetOn(":root"), coloursSetOn("body"), coloursSetOn("section")]).toEqual([{ ink: "#112233" }, { ink: "#112233" }, { ink: "#112233" }, {}]);
+});
+
+const INK: Theme = { ...NO_THEME, colors: { ink: "#112233", "ink-3": "#334455", brand: "#445566" }, fonts: { head: "Georgia, serif" } };
+
+const NAMES: readonly [what: string, css: string, added: Partial<Theme>, color: string, notices: string[]][] = [
+  ["the same colour under the same name", "--ink:#123;color:var(--ink)", {}, "var(--ink)", []],
+  ["a colour that the deck has under the name with a number", "--ink:#345;color:var(--ink)", {}, "var(--ink-3)", []],
+  ["a colour that the deck has under another name", "--new:#445566;color:var(--new)", { colors: { new: "#445566" } }, "var(--new)", []],
+  ["another colour under a name that is taken", "--ink:red;color:var(--ink)", { colors: { "ink-2": "#ff0000" } }, "var(--ink-2)", ["The deck has another --ink, which stays as it is. The one of this HTML is --ink-2."]],
+  ["a colour under the name of a font", "--head:red;color:var(--head)", { colors: { "head-2": "#ff0000" } }, "var(--head-2)", ["The deck has another --head, which stays as it is. The one of this HTML is --head-2."]],
+];
+
+test.for(NAMES)("[DECK-4] %s of the page: the theme of the deck never changes, and gets only what it has not", ([, css, added, color, notices]) => {
+  const [names = "", set = ""] = css.split(";");
+  const read = accepted(ruled(`:root{${names}}`, `<p style="${set}">x</p>`), { theme: INK, hasSlides: true });
+  expect(read.added).toEqual({ ...NO_THEME, ...added });
+  expect(read.notices).toEqual(notices);
+  expect(read.slides[0]?.slide.elements[0]?.style).toEqual({ color });
+});
+
+test("[DECK-4] a font of the page under the name of a colour gets a number after its name", () => {
+  const { added, notices } = accepted(ruled(":root{--ink:Arial, serif}", "<p>x</p>"), { theme: INK, hasSlides: true });
+  expect(added.fonts).toEqual({ "ink-2": "Arial, serif" });
+  expect(notices).toEqual(["The deck has another --ink, which stays as it is. The one of this HTML is --ink-2."]);
 });

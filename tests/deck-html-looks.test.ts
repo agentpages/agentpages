@@ -1,6 +1,6 @@
 import type { ElementContent, Style } from "@agentpages/deck";
 import { expect, test } from "vitest";
-import { accepted } from "./support/deck-html.js";
+import { accepted, refused } from "./support/deck-html.js";
 import { elementsOf, keptBy, OLD_DECK, ruled } from "./support/deck-looks.js";
 
 const contentOf = (id: string, html: string): ElementContent | undefined => accepted(html, OLD_DECK).contents.get(id);
@@ -170,4 +170,51 @@ test.for(WIDE)("[DECK-3] %s in an element that is red and half clear is as in CS
 test("[DECK-3] the looks of elements stand in one order, whatever the order of the CSS", () => {
   const looks = elementsOf('<section><p style="white-space:pre;color:red;opacity:.5;padding-left:1px;width:2px">x</p></section>').map(({ style }) => Object.keys(style));
   expect(looks).toEqual([["width", "padding-left", "opacity", "color", "white-space"]]);
+});
+
+const SIZED: readonly [tag: string, html: (size: string) => string][] = [
+  ["img", (size) => `<img id="a" src="file:dusk" alt="" ${size}>`],
+  ["video", (size) => `<video id="a" src="file:dusk" ${size}></video>`],
+  ["frame", (size) => `<frame id="a" page="3f2b8c1e-0d4a-4b7e-9c55-1a2b3c4d5e6f" ${size}></frame>`],
+  ["svg", (size) => `<svg id="a" viewBox="0 0 1 1" ${size}><path d="M0 0"/></svg>`],
+  ["table", (size) => `<table id="a" ${size}><tr><td>x</td></tr></table>`],
+];
+
+test.for(SIZED)("[DECK-3] width and height of <%s> are its size in px, under every rule and its own style", ([, html]) => {
+  const write = (css: string, size: string): Style | undefined => keptBy("a", ruled(css, html(size)));
+  expect(write("", 'width="70" height="20.5"')).toEqual({ width: "70px", height: "20.5px" });
+  expect(write("", 'width="50%" height="9"')).toEqual({ width: "50%", height: "9px" });
+  expect(write("#a{width:40px}", 'width="70" height="20"')).toEqual({ width: "40px", height: "20px" });
+  expect(write("", 'width="70" height="20" style="width:30px"')).toEqual({ width: "30px", height: "20px" });
+});
+
+test("[DECK-3] a width that is no number is refused where it stands", () => {
+  expect(refused('<section><img src="file:dusk" alt="" width="a5" height="20"></section>')).toEqual([expect.stringContaining('line 1, column 38, <img>: width is "a5", and takes px or %')]);
+});
+
+test.for(["th", "td"])("[DECK-3] the width of a <%s> is kept on the cell", (tag) => {
+  expect(contentOf("a", `<section><table id="a"><tr><${tag} width="70">x</${tag}></tr></table></section>`)).toMatchObject({ rows: [[{ style: { width: "70px" } }]] });
+});
+
+test("[DECK-3] a drawing in a line of words is a box, like a picture", () => {
+  expect(refused('<section><p>a <svg viewBox="0 0 1 1"><path d="M0 0"/></svg> b</p></section>')).toEqual([expect.stringContaining("line 1, column 15, <svg>:")]);
+});
+
+test("[DECK-3] a list that takes the mark around it has the one of a browser, which needs no word", () => {
+  expect(accepted('<section><ul style="list-style-type:inherit"><li>a</li></ul></section>').notices).toEqual([]);
+});
+
+const PASSED_ON: readonly [css: string, stored: Style][] = [
+  ["letter-spacing:.1em", { "letter-spacing": "2px" }],
+  ["letter-spacing:3px", { "letter-spacing": "3px" }],
+  ["font-family:Totem", { "font-family": "Totem" }],
+];
+
+test.for(PASSED_ON)("[DECK-3] %s goes to the elements in one of 20px as what it is there", ([css, stored]) => {
+  const [name = ""] = Object.keys(stored);
+  expect(keptBy("a", `<section><div style="font-size:20px;${css}"><p id="a" style="font-size:40px;${name}:inherit">x</p></div></section>`)).toEqual({ "font-size": "40px", ...stored });
+});
+
+test.for(["grid", "inline-grid"])("[DECK-3] display: %s lays out what is in an element as a grid", (display) => {
+  expect(keptBy("a", `<section><div id="a" style="display:${display};grid-template-columns:1fr 1fr"><p>x</p><p>y</p></div></section>`)).toMatchObject({ display: "grid" });
 });
