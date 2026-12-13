@@ -1,7 +1,7 @@
 import { type Area, laid } from "./layout.ts";
 import { inside } from "./opened-view.ts";
 import { openStored, sectionIn, type ViewedDeck, type Viewing, viewDeck } from "./slides-view.ts";
-import { asWorkedIn, drawFrame } from "./worked-in.ts";
+import { asWorkedIn, type ClipboardUse, clipOn, drawFrame } from "./worked-in.ts";
 
 interface Point {
   x: number;
@@ -122,8 +122,4 @@ export const toolIn = ({ element }: ViewedDeck, name: string): HTMLButtonElement
 };
 
 /** Uses the clipboard as a browser does for its keys. Returns whether the view took it. */
-export const clip = (deck: ViewedDeck, { type, clipboard }: { type: "copy" | "cut" | "paste"; clipboard: Map<string, string> }): boolean => {
-  const event = new Event(type, { bubbles: true, cancelable: true });
-  const clipboardData = { setData: (format: string, text: string) => { clipboard.set(format, text); }, getData: (format: string) => clipboard.get(format) ?? "" };
-  return !boxOf(deck).dispatchEvent(Object.assign(event, { clipboardData }));
-};
+export const clip = (deck: ViewedDeck, use: ClipboardUse): boolean => clipOn(boxOf(deck), use);

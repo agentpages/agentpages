@@ -25,3 +25,15 @@ export const asWorkedIn = (): void => {
   ShadowRoot.prototype.elementFromPoint = () => null;
   onTestFinished(() => { vi.unstubAllGlobals(); });
 };
+
+export interface ClipboardUse {
+  type: "copy" | "cut" | "paste";
+  clipboard: Map<string, string>;
+}
+
+/** Uses the clipboard on an element as a browser does for its keys. Returns whether the view took it. */
+export const clipOn = (element: Element, { type, clipboard }: ClipboardUse): boolean => {
+  const event = new Event(type, { bubbles: true, cancelable: true });
+  const clipboardData = { setData: (format: string, text: string) => { clipboard.set(format, text); }, getData: (format: string) => clipboard.get(format) ?? "" };
+  return !element.dispatchEvent(Object.assign(event, { clipboardData }));
+};

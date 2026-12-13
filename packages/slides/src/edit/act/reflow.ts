@@ -1,11 +1,10 @@
-import type { Style } from "@agentpages/deck";
+import { reordering, type Style } from "@agentpages/deck";
 import { type Area, levelArea, type Slot, slotAt, widened } from "@agentpages/parts";
 import { isFlowing, type SceneElement, type SlideScene } from "../scene/scene.js";
-import type { ActNow, HandAct } from "./act.js";
+import { type ActNow, ELEMENTS, type HandAct } from "./act.js";
 import { grabbed } from "./grab.js";
 import { aroundElements } from "./levels.js";
 import { liftedBy } from "./lift.js";
-import { reorderOps } from "./reorder.js";
 
 /** How far from a flow something is still dragged within it, in px of the slide. */
 const LEEWAY = 24;
@@ -54,7 +53,7 @@ export const reflowAct = (scene: SlideScene, { elements, flow }: { elements: rea
     return {
       looks: new Map(all.map((one) => [one.element.one.id, liftedBy(one, by)])),
       marks: { slots: slot === undefined ? [] : [slot.line] },
-      ops: () => (slot === undefined || beside === undefined ? [] : reorderOps(flow.all, { ids, at: { side: sideIn(flow, slot), of: beside.one.id } })),
+      ops: () => (slot === undefined || beside === undefined ? [] : reordering(flow.all, { root: ELEMENTS, ids, at: { side: sideIn(flow, slot), of: beside.one.id } })),
     };
   };
 };

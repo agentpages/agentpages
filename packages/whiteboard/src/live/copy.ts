@@ -20,7 +20,7 @@ export class BoardCopy {
   readonly #places = new Map<number, readonly string[]>();
   readonly #stopShowing: () => void;
   #written: Uint8Array[] = [];
-  #ids: ReadonlySet<string> = new Set();
+  #board: Board | undefined;
 
   constructor({ state, random, show }: CopyPorts) {
     this.#random = random;
@@ -29,7 +29,7 @@ export class BoardCopy {
       if (origin !== STORE) this.#written.push(update);
     });
     this.#stopShowing = followBoard(this.#yjs, (change) => {
-      this.#ids = idsOf(change.board);
+      this.#board = change.board;
       show(change);
     });
   }
@@ -51,12 +51,12 @@ export class BoardCopy {
     return new Set(Array.from(this.#yjs.getMap(ELEMENTS).keys(), (key) => key.slice(0, key.indexOf("/"))));
   }
 
-  /** Does one step, whole or not at all. Returns the ids of what it made. */
+  /** Does one step, whole or not at all. Returns the ids of what it made, without what that holds. */
   do(ops: readonly ThingOp[], ids: readonly string[]): readonly string[] {
-    const before = this.#ids;
+    const before = this.#board;
     const verdict = editBoard(this.#yjs, { ops, random: this.#random });
     if (!verdict.ok) throw new Error(verdict.refusal.message);
-    const made = [...this.#ids].filter((id) => !before.has(id));
+    const made = madeBetween(before, this.#board);
     if (this.#undo.undoes !== undefined) this.#places.set(this.#undo.undoes, made.length === 0 ? ids : made);
     return made;
   }
@@ -87,4 +87,7 @@ export class BoardCopy {
   }
 }
 
-const idsOf = ({ elements }: Board): ReadonlySet<string> => new Set(elements.keys());
+const madeBetween = (before: Board | undefined, now: Board | undefined): string[] => {
+  const isNew = (id: string | null): boolean => id !== null && before?.elements.has(id) !== true;
+  return now === undefined ? [] : [...now.elements.keys()].filter((id) => isNew(id) && !isNew(now.parentOf(id)));
+};

@@ -52,7 +52,7 @@ export const lining = (tool: LineTool, { id, from, scale }: LineStart): BeginGes
   return (now) => {
     const { end, marks } = followed(board, { now, from, scale });
     if (isLoop(start.end, end)) return { ...NOTHING_DONE, marks };
-    return { ...NOTHING_DONE, adds: [{ id, kind: "line", set: { from: start.end, to: end, head: tool === "arrow" ? "end" : "none" } }], marks };
+    return { ...NOTHING_DONE, adds: { things: [{ id, kind: "line", set: { from: start.end, to: end, head: tool === "arrow" ? "end" : "none" } }], into: null }, marks };
   };
 };
 

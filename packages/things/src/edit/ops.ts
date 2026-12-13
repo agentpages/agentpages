@@ -37,6 +37,14 @@ export const thingsFrom = (value: unknown): NewThing[] | undefined => {
   return read?.success === true ? read.output : undefined;
 };
 
+const JsonSchema = v.pipe(v.string(), v.parseJson());
+
+/** Things from the text of a clipboard, or nothing when it holds no list of them. */
+export const thingsFromText = (text: string): NewThing[] | undefined => {
+  const read = v.safeParse(JsonSchema, text);
+  return read.success ? thingsFrom(read.output) : undefined;
+};
+
 const IdsSchema = v.array(v.string());
 
 const AtSchema = v.variant("side", [

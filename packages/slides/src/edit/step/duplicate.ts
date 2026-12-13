@@ -1,9 +1,9 @@
-import { type NewThing, thingOf, type ThingOp } from "@agentpages/deck";
+import { createIds, type NewThing, thingOf, type ThingOp } from "@agentpages/deck";
 import { movedBy } from "@agentpages/parts";
 import { ELEMENTS } from "../act/act.js";
 import { changeTo, grabbed } from "../act/grab.js";
 import { isPinned, type SceneElement, type SlideScene } from "../scene/scene.js";
-import { APART, contentsOf, copied, createIds, idsOf, withLook } from "./copies.js";
+import { APART, contentsOf, copied, idsOf, withLook } from "./copies.js";
 import { siblingsIn } from "./order.js";
 import type { SlideStep } from "./step.js";
 

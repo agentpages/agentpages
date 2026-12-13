@@ -1,9 +1,10 @@
-import { type Board, type BoardElement, type BoardLine, scaled, type Scaling, type StoredProperties } from "@agentpages/board";
+import { type Board, type BoardElement, type BoardLine, renamedThings, scaled, type Scaling, type StoredProperties } from "@agentpages/board";
 import { type Area, type GuideLine, type HandleName, type HandNow, Levels, movedBy, shifted, stretched } from "@agentpages/parts";
 import type { Canvas } from "../canvas/canvas.js";
 import type { Scene } from "../draw/scene.js";
-import { type BeginGesture, NOTHING_DONE } from "../session/outcome.js";
+import { type BeginGesture, type GestureOutcome, NOTHING_DONE } from "../session/outcome.js";
 import { areaOf, boxAroundAll, boxIn, drawnOf } from "../session/places.js";
+import { shiftedThings, thingsOf } from "../steps/copies.js";
 
 /** What a person sees of a board while they move something. */
 interface InSight {
@@ -46,23 +47,49 @@ const levelsOf = (board: Board, { held, sight }: { held: readonly BoardElement[]
 /** What a drag makes of the box around some elements, and the guides that this is on. */
 type Dragged = (from: Area, drag: { now: HandNow; levels: Levels }) => { to: Area; guides: GuideLine[] };
 
-const dragging = ({ ids, sight }: Held, dragged: Dragged): BeginGesture => (board) => {
+interface Dragging {
+  dragged: Dragged;
+  /** What is written of the elements. Without it they go where they are dragged. */
+  written?: (elements: readonly BoardElement[], scaling: Scaling) => Pick<GestureOutcome, "adds" | "sets">;
+}
+
+const writtenOfAll: NonNullable<Dragging["written"]> = (elements, scaling) => ({ ...NOTHING_DONE, sets: setsOf(elements, scaling) });
+
+const dragging = ({ ids, sight }: Held, { dragged, written = writtenOfAll }: Dragging): BeginGesture => (board) => {
   const elements = looseOf(board, ids);
   const from = boxAroundAll(board, elements);
   if (from === undefined) return from;
   const levels = levelsOf(board, { held: elements, sight });
   return (now) => {
     const { to, guides } = dragged(areaOf(from), { now, levels });
-    return { ...NOTHING_DONE, sets: setsOf(elements, { from, to: boxIn(to) }), marks: { guides } };
+    return { ...written(elements, { from, to: boxIn(to) }), marks: { guides } };
   };
 };
 
+const byHand: Dragged = (from, drag) => {
+  const { by, guides } = shifted(from, drag);
+  return { to: movedBy(from, by), guides };
+};
+
 /** Moves elements to wherever they are dragged. */
-export const moving = (held: Held): BeginGesture =>
-  dragging(held, (from, drag) => {
-    const { by, guides } = shifted(from, drag);
-    return { to: movedBy(from, by), guides };
-  });
+export const moving = (held: Held): BeginGesture => dragging(held, { dragged: byHand });
+
+/** Puts copies of elements wherever they are dragged, in the group that those are in. The elements stay. */
+export const copying = (held: Held, { into, newId }: { into: string | null; newId: () => string }): BeginGesture => {
+  const names = new Map<string, string>();
+  const nameOf = (id: string): string => {
+    const name = names.get(id) ?? newId();
+    names.set(id, name);
+    return name;
+  };
+  return (board) => {
+    const copies = renamedThings(thingsOf(board, held.ids), nameOf);
+    return dragging(held, {
+      dragged: (from, { now, levels }) => byHand(from, { now: { ...now, alt: false }, levels }),
+      written: (_, { from, to }) => ({ ...NOTHING_DONE, adds: { things: shiftedThings(copies, { x: to.x - from.x, y: to.y - from.y }), into } }),
+    })(board);
+  };
+};
 
 /** Resizes elements by a handle of the box around them. */
-export const stretching = (held: Held, handle: HandleName): BeginGesture => dragging(held, (from, drag) => stretched({ ...from, angle: 0 }, { handle, ...drag }));
+export const stretching = (held: Held, handle: HandleName): BeginGesture => dragging(held, { dragged: (from, drag) => stretched({ ...from, angle: 0 }, { handle, ...drag }) });

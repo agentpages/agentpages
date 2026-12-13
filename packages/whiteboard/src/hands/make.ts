@@ -36,5 +36,5 @@ const squared = (from: Point, { x, y }: Point): Point => {
 /** Makes an element in the box that is dragged. With Shift it is as high as it is wide. */
 export const making = (tool: BoxTool, { id, from }: { id: string; from: Point }): BeginGesture => () => ({ at, shift }) => {
   const area = aroundPoints([from, shift ? squared(from, at) : at]);
-  return { ...NOTHING_DONE, adds: [{ id, ...thingOf(tool, whole(area)) }], marks: { outlines: [{ ...area, angle: 0 }] } };
+  return { ...NOTHING_DONE, adds: { things: [{ id, ...thingOf(tool, whole(area)) }], into: null }, marks: { outlines: [{ ...area, angle: 0 }] } };
 };

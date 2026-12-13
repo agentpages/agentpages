@@ -8,13 +8,19 @@ import { BoardBox } from '@agentpages/protocol';
 import { BoardKind } from '@agentpages/protocol';
 import { BoardPoint } from '@agentpages/protocol';
 import { BoardProperties } from '@agentpages/protocol';
+import { createIds } from '@agentpages/things';
 import { EditThings } from '@agentpages/things';
-import { freeId } from '@agentpages/things';
+import { idsWithin } from '@agentpages/things';
 import { LiveThings } from '@agentpages/things';
 import { NewThing } from '@agentpages/things';
+import { OrderStep } from '@agentpages/things';
 import { PropertyFault } from '@agentpages/things';
 import { PropertyWrite } from '@agentpages/things';
+import { renamedThings } from '@agentpages/things';
+import { reordering } from '@agentpages/things';
+import { steppedTo } from '@agentpages/things';
 import { ThingOp } from '@agentpages/things';
+import { thingsFromText } from '@agentpages/things';
 import { Undo } from '@agentpages/things';
 import * as Y from 'yjs';
 
@@ -113,7 +119,10 @@ export interface BoardText extends Having<"at" | "size" | "color">, Words {
 // @public
 export interface BoardUnsaved {
     // (undocumented)
-    adds: readonly NewThing[];
+    adds: {
+        things: readonly NewThing[];
+        into: string | null;
+    };
     // (undocumented)
     sets: BoardSets;
 }
@@ -138,6 +147,8 @@ export const createBoardDocument: (input: {
     maxElements: number;
 }) => LiveThings;
 
+export { createIds }
+
 // @public
 export const drafted: (board: Board, input: BoardUnsaved) => Board;
 
@@ -153,7 +164,7 @@ export const ELEMENTS = "elements";
 // @public
 export const followBoard: (yjs: Y.Doc, to: (change: BoardChange) => void) => (() => void);
 
-export { freeId }
+export { idsWithin }
 
 // @public
 export const lineEnds: (line: Pick<BoardLine, "id" | "from" | "to">, input: LineSurroundings) => [BoardPoint, BoardPoint] | undefined;
@@ -166,6 +177,8 @@ export interface LineSurroundings {
 }
 
 export { NewThing }
+
+export { OrderStep }
 
 // Warning: (ae-forgotten-export) The symbol "Stroke" needs to be exported by the entry point index.d.ts
 //
@@ -181,6 +194,10 @@ export const propertyFault: (kind: BoardKind, write: PropertyWrite) => PropertyF
 // @public
 export const readBoard: (yjs: Y.Doc) => Board;
 
+export { renamedThings }
+
+export { reordering }
+
 // @public
 export const scaled: (element: BoardElement, scaling: Scaling) => StoredProperties;
 
@@ -191,6 +208,8 @@ export interface Scaling {
     // (undocumented)
     to: BoardBox;
 }
+
+export { steppedTo }
 
 // @public
 export interface StoredProperties extends Omit<BoardProperties, "from" | "to"> {
@@ -209,6 +228,8 @@ export const strokeThrough: (points: readonly BoardPoint[]) => Stroke;
 export const TEXT_SIZES: Readonly<Record<NonNullable<BoardProperties["text-size"]>, number>>;
 
 export { ThingOp }
+
+export { thingsFromText }
 
 export { Undo }
 

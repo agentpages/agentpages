@@ -1,15 +1,11 @@
 import { chordOf, isArrow, type KeyPress, Nudge, nudgeOf } from "@agentpages/parts";
-import { ELEMENTS } from "@agentpages/board";
-import type { Canvas } from "../canvas/canvas.js";
-import type { Scene } from "../draw/scene.js";
-import type { Session } from "../session/session.js";
+import { BoardClipboard } from "../steps/clipboard.js";
+import { Commands } from "../steps/commands.js";
 import { moving, sightOf } from "./move.js";
+import type { HandsPorts } from "./ports.js";
 import { type BoardTool, toolOf } from "./tools.js";
 
-export interface KeyPorts {
-  session: Session;
-  canvas: Canvas;
-  scene: Scene;
+export interface KeyPorts extends HandsPorts {
   take: (tool: BoardTool) => void;
   turn: (way: "undo" | "redo") => void;
   /** Lets a person type in an element. */
@@ -20,11 +16,15 @@ export interface KeyPorts {
 export class BoardKeys {
   readonly #ports: KeyPorts;
   readonly #arrows: Nudge;
+  readonly #commands: Commands;
+  readonly #clipboard: BoardClipboard;
   readonly #does: Readonly<Record<string, () => void>>;
 
   constructor(ports: KeyPorts) {
     this.#ports = ports;
     const { session } = ports;
+    this.#commands = new Commands(ports);
+    this.#clipboard = new BoardClipboard({ ...ports, commands: this.#commands });
     this.#arrows = new Nudge({
       begin: () => {
         session.start(moving({ ids: session.selected, sight: sightOf(ports) }));
@@ -58,25 +58,32 @@ export class BoardKeys {
     if (isArrow(event)) this.#arrows.let();
   }
 
+  /** Takes what the browser says of its clipboard. */
+  clip(event: ClipboardEvent): void {
+    this.#clipboard.take(event);
+  }
+
   #named(): Record<string, () => void> {
     const { turn, session, type } = this.#ports;
-    const [remove, redo] = [(): void => { this.#delete(); }, (): void => { turn("redo"); }];
+    const commands = this.#commands;
+    const redo = (): void => { turn("redo"); };
     return {
-      Delete: remove,
-      Backspace: remove,
+      Delete: commands.delete,
+      Backspace: commands.delete,
       Escape: () => { this.#leave(); },
       Enter: () => { session.selected.slice(0, 1).forEach((id) => { type(id); }); },
       "Mod+a": () => { session.select(session.board?.childrenOf(null) ?? []); },
       "Mod+z": () => { turn("undo"); },
       "Mod+Shift+z": redo,
       "Mod+y": redo,
+      "Mod+d": commands.duplicate,
+      "Mod+g": commands.group,
+      "Mod+Shift+g": commands.ungroup,
+      "Mod+BracketRight": () => { commands.order("forward"); },
+      "Mod+BracketLeft": () => { commands.order("back"); },
+      "Mod+Shift+BracketRight": () => { commands.order("front"); },
+      "Mod+Shift+BracketLeft": () => { commands.order("rear"); },
     };
-  }
-
-  #delete(): void {
-    const { session } = this.#ports;
-    const ids = [...session.selected];
-    if (ids.length > 0) session.run([{ op: "delete", root: ELEMENTS, ids, force: true }]);
   }
 
   /** Goes a step out: out of the group, then to nothing. */

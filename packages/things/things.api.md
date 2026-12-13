@@ -25,6 +25,9 @@ export const attributeFault: <N extends string>(input: {
 export const chance: (yjs: Y.Doc, input: LiveDocument) => RandomNumber;
 
 // @public
+export const createIds: (taken: Iterable<string>, random: () => number) => (() => string);
+
+// @public
 export interface DocumentLayout {
     // (undocumented)
     things: ReadonlyMap<string, ThingsRule>;
@@ -101,6 +104,9 @@ export const heldIn: (parts: readonly Uint8Array[]) => Y.Doc;
 export const ID: Rule<string>;
 
 // @public
+export const idsWithin: (things: readonly NewThing[]) => string[];
+
+// @public
 export const inRoot: (entries: Entries, root: string) => ReadonlyMap<string, unknown>;
 
 // @public
@@ -153,6 +159,9 @@ export const ONLY_TRUE: Rule<true>;
 export const opsFrom: (asked: unknown) => ThingOp[];
 
 // @public
+export type OrderStep = "forward" | "back" | "front" | "rear";
+
+// @public
 export interface Planned {
     // (undocumented)
     answer: (after: Entries) => unknown;
@@ -194,6 +203,16 @@ export class Refused extends Error {
 }
 
 // @public
+export const renamedThings: (things: readonly NewThing[], nameOf: (id: string) => string) => NewThing[];
+
+// @public
+export const reordering: (all: readonly string[], input: {
+    root: string;
+    ids: readonly string[];
+    at: ThingTarget;
+}) => ThingOp[];
+
+// @public
 export interface Rule<T> {
     // (undocumented)
     readonly allowed: string;
@@ -215,6 +234,11 @@ export interface Standing {
     // (undocumented)
     thing: Present;
 }
+
+// Warning: (ae-forgotten-export) The symbol "Siblings" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const steppedTo: (step: OrderStep, input: Siblings) => ThingTarget;
 
 // @public
 export interface Thing {
@@ -266,6 +290,9 @@ export type ThingsCode = PropertyCode | "at_twice" | "end_unfit" | "file_none" |
 
 // @public
 export const thingsFrom: (value: unknown) => NewThing[] | undefined;
+
+// @public
+export const thingsFromText: (text: string) => NewThing[] | undefined;
 
 // @public
 export const thingsIn: (entries: ReadonlyMap<string, unknown>) => Map<string, Thing>;

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
-import { click, drag, editBoard, goToCorner, hold, lieUnder, lineEnd, pressInField, pullHandle, savesOf, type } from "../support/board-hands.ts";
+import { click, drag, editFromCorner, LINE, hold, lieUnder, lineEnd, pressInField, pullHandle, savesOf, type } from "../support/board-hands.ts";
 import { inside } from "../support/opened-view.ts";
-import { canvasOf, one, pressOn, toldIn, type ViewedBoard } from "../support/whiteboard-view.ts";
+import { canvasOf, type Named, one, pressOn, toldIn, type ViewedBoard } from "../support/whiteboard-view.ts";
 
 const BOXES = [
   one("a", "shape", { at: [0, 0], size: [100, 100], text: "A" }),
@@ -9,14 +9,7 @@ const BOXES = [
   one("c", "shape", { at: [300, 300], size: [100, 100], shape: "diamond", text: "C" }),
 ];
 
-const LINE = one("l", "line", { from: { element: "a" }, to: { element: "b" } });
-
-/** Opens the boxes with the corner of the board in the corner of the view. */
-const open = async (...more: Parameters<typeof editBoard>[0] & object): Promise<ViewedBoard> => {
-  const board = await editBoard([...BOXES, ...more]);
-  goToCorner(board);
-  return board;
-};
+const open = (...more: Named[]): Promise<ViewedBoard> => editFromCorner([...BOXES, ...more]);
 
 /** Opens the boxes with a line between two of them, which is selected. */
 const openWithLine = async (): Promise<ViewedBoard> => {
@@ -48,12 +41,12 @@ test.each([
 test("[WHITEBOARD-4] [BOARD-19] a line follows what it is bound to while a person drags that, and nothing of it is written", async () => {
   const board = await open(LINE);
   lieUnder(board, "b");
-  hold(board, [[350, 50], [350, 60], [350, 250]], { altKey: true });
+  hold(board, [[350, 50], [350, 60], [350, 230]]);
   const dragged = marginIn(board);
   pressOn("Escape");
   await board.pass();
 
-  expect([dragged, marginIn(board), savesOf(board)]).toStrictEqual(["85.5521px 0px 0px 103.328px", "50px 0px 0px 104px", 0]);
+  expect([dragged, marginIn(board), savesOf(board)]).toStrictEqual(["82.058px 0px 0px 103.43px", "50px 0px 0px 104px", 0]);
 });
 
 test.each<[name: string, to: [number, number], how: PointerEventInit, told: string]>([

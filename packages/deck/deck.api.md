@@ -4,15 +4,20 @@
 
 ```ts
 
+import { createIds } from '@agentpages/things';
 import { DeckEditor } from '@agentpages/protocol';
 import { faultMessage } from '@agentpages/things';
-import { freeId } from '@agentpages/things';
+import { idsWithin } from '@agentpages/things';
 import { LiveThings } from '@agentpages/things';
 import { NewThing } from '@agentpages/things';
+import { OrderStep } from '@agentpages/things';
 import { PropertyCode } from '@agentpages/things';
 import { PropertyFault } from '@agentpages/things';
 import { PropertyWrite } from '@agentpages/things';
+import { renamedThings } from '@agentpages/things';
+import { reordering } from '@agentpages/things';
 import { Rule } from '@agentpages/things';
+import { steppedTo } from '@agentpages/things';
 import { ThingOp } from '@agentpages/things';
 import { thingsFrom } from '@agentpages/things';
 import { ThingTarget } from '@agentpages/things';
@@ -27,6 +32,8 @@ export const createDeckDocument: (input: {
 
 // @public
 export const createDeckEditor: (documents: DeckDocuments) => DeckEditor;
+
+export { createIds }
 
 // @public
 export const createSlideDocument: (input: {
@@ -156,8 +163,6 @@ export type ElementKind = (typeof ELEMENT_KINDS)[number];
 
 export { faultMessage }
 
-export { freeId }
-
 // @public
 export const holdsElements: (kind: ElementKind) => boolean;
 
@@ -213,6 +218,8 @@ export interface HtmlSource {
     // (undocumented)
     theme: Theme;
 }
+
+export { idsWithin }
 
 // @public (undocumented)
 export const INHERITED: readonly InheritedName[];
@@ -279,6 +286,8 @@ export const lookOfSlide: (theme: Theme, slide: Slide) => Style;
 
 export { NewThing }
 
+export { OrderStep }
+
 // @public
 export interface OutlineSection {
     // (undocumented)
@@ -339,6 +348,10 @@ export const readHtml: (input: HtmlInput) => {
 
 // @public
 export const readSlide: (yjs: Y.Doc) => SlideReading;
+
+export { renamedThings }
+
+export { reordering }
 
 export { Rule }
 
@@ -409,6 +422,8 @@ export interface SlideWords {
     // (undocumented)
     underline?: true;
 }
+
+export { steppedTo }
 
 // @public
 export type Style = { [N in StyleName]?: string; };

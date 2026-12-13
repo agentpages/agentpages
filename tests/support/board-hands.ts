@@ -1,7 +1,10 @@
 import type { NewThing } from "@agentpages/things";
 import { asWorkedIn, drawFrame } from "./worked-in.ts";
-import { canvasOf, nodeOf, placeOf, type ViewedBoard, viewBoard, wheel } from "./whiteboard-view.ts";
+import { canvasOf, nodeOf, one, placeOf, type ViewedBoard, viewBoard, wheel } from "./whiteboard-view.ts";
 import { inside, type Viewing } from "./opened-view.ts";
+
+/** A line from the element `a` to the element `b`. */
+export const LINE = one("l", "line", { from: { element: "a" }, to: { element: "b" } });
 
 export type Spot = readonly [x: number, y: number];
 
@@ -82,4 +85,11 @@ export const outlinesIn = (board: ViewedBoard): string[] => Array.from(board.ele
 export const goToCorner = (board: ViewedBoard): void => {
   const [deltaX = 0, deltaY = 0] = placeOf(board);
   wheel(board, { deltaX, deltaY });
+};
+
+/** A board that a person may write, with its corner, 0,0, in the corner of the view. */
+export const editFromCorner = async (elements: readonly NewThing[]): Promise<ViewedBoard> => {
+  const board = await editBoard(elements);
+  goToCorner(board);
+  return board;
 };

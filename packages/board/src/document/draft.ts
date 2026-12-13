@@ -8,10 +8,10 @@ import type { Board } from "./board.js";
 /** Properties of some elements that are not written yet, by the ids of those. */
 export type BoardSets = ReadonlyMap<string, StoredProperties>;
 
-/** What is not written to a board yet: what it changes of elements, and the elements it adds, each with an id. */
+/** What is not written to a board yet: what it changes of elements, and the elements it adds to a group or to none, each with an id. */
 export interface BoardUnsaved {
   sets: BoardSets;
-  adds: readonly NewThing[];
+  adds: { things: readonly NewThing[]; into: string | null };
 }
 
 /** An element that is added, and what it stands in. */
@@ -33,7 +33,7 @@ const isThere = (element: BoardElement, all: ReadonlyMap<string, BoardElement>):
 
 /** What a board is once a draft is written to it. An element that the draft does not name is the same object. */
 export const drafted = (board: Board, { sets, adds }: BoardUnsaved): Board => {
-  const added = new Map(addedFrom(adds, null).map((one) => [one.element.id, one]));
+  const added = new Map(addedFrom(adds.things, adds.into).map((one) => [one.element.id, one]));
   const all = new Map([...board.elements].map(([id, element]) => [id, withProperties(element, sets.get(id))]));
   for (const [id, { element }] of added) all.set(id, element);
   const elements = new Map([...all].filter(([, element]) => isThere(element, all)));

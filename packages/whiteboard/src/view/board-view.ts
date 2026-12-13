@@ -84,6 +84,11 @@ export class BoardView {
     document.addEventListener("keydown", (event) => {
       if (!isForButton(event) && this.#pressed(event)) event.preventDefault();
     });
+    for (const type of ["copy", "cut", "paste"] as const) {
+      document.addEventListener(type, (event) => {
+        this.#editor?.clip(event);
+      });
+    }
     document.addEventListener("keyup", (event) => {
       this.#editor?.release(event);
     });

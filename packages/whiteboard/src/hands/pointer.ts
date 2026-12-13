@@ -2,12 +2,12 @@ import { cursorOf, followPointer, type GripHandle, type HandNow, minus, pickedWi
 import { rebinding } from "./line.js";
 import { Maker, type MakerPorts } from "./maker.js";
 import { sightOf, stretching } from "./move.js";
-import { picking, type PickerPorts } from "./picker.js";
+import { picking } from "./picker.js";
 import { nothing, type Press } from "./press.js";
 import type { BoardTool } from "./tools.js";
 import { underAt, type UnderPointer } from "./under.js";
 
-export interface PointerPorts extends PickerPorts, MakerPorts {
+export interface PointerPorts extends MakerPorts {
   tool: () => BoardTool;
   /** Lets a person type in an element. */
   type: (id: string) => void;
@@ -30,7 +30,7 @@ export class BoardPointer {
     element.addEventListener("pointerdown", (event) => {
       const tool = this.#ports.tool();
       if (event.button !== 0 || !event.isPrimary || tool === "hand") return;
-      this.#follow(event, tool === "select" ? picking(this.#ports, { under: this.#under(event), isAdding: event.shiftKey }) : this.#maker.press(tool, canvas.pointerAt(event).at));
+      this.#follow(event, tool === "select" ? picking(this.#ports, { under: this.#under(event), isAdding: event.shiftKey, isCopying: event.altKey }) : this.#maker.press(tool, canvas.pointerAt(event).at));
     });
     element.addEventListener("dblclick", (event) => {
       this.#enter(event);

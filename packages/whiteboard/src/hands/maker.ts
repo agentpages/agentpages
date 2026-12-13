@@ -1,16 +1,12 @@
 import type { Point } from "@agentpages/parts";
-import type { Canvas } from "../canvas/canvas.js";
 import { adding } from "../session/outcome.js";
-import type { Session } from "../session/session.js";
 import { lining } from "./line.js";
 import { madeAt, making } from "./make.js";
+import type { HandsPorts } from "./ports.js";
 import { nothing, type Press } from "./press.js";
 import { type BoxTool, drawsLine, type LineTool } from "./tools.js";
 
-export interface MakerPorts {
-  canvas: Canvas;
-  session: Session;
-  newId: () => string;
+export interface MakerPorts extends HandsPorts {
   /** Called when a tool made an element that has room for words. */
   made: (ids: readonly string[]) => void;
   /** Called when a tool drew a line. */
@@ -33,8 +29,8 @@ export class Maker {
 
   /** What a press with a tool does. */
   press(tool: BoxTool | LineTool, at: Point): Press {
-    const { canvas, newId, made, drawn } = this.#ports;
-    const id = newId();
+    const { canvas, newIds, made, drawn } = this.#ports;
+    const id = newIds()();
     if (drawsLine(tool)) return { begin: (from) => lining(tool, { id, from, scale: canvas.camera.scale }), click: nothing, dropped: drawn };
     return {
       begin: (from) => making(tool, { id, from }),

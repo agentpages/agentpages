@@ -108,7 +108,7 @@ export class Session {
   drop(): readonly string[] {
     const ops = this.#doing === undefined ? [] : opsOf(this.#doing.outcome);
     this.#doing = undefined;
-    const made = ops.length === 0 ? [] : this.run(ops);
+    const made = this.run(ops);
     this.#show();
     this.mark();
     return made;
@@ -122,6 +122,7 @@ export class Session {
 
   /** Writes a step at once, and selects what it made. */
   run(ops: readonly ThingOp[]): readonly string[] {
+    if (ops.length === 0) return [];
     const made = this.#ports.write(ops, this.#selected);
     if (made.length > 0) this.select(made);
     this.#ports.changed();
@@ -164,7 +165,7 @@ export class Session {
     const [board, was] = [this.#board, this.#shown];
     if (board === undefined || was === undefined) return;
     const draft = this.#doing?.outcome;
-    const next = draft === undefined || (draft.sets.size === 0 && draft.adds.length === 0) ? board : drafted(board, draft);
+    const next = draft === undefined || (draft.sets.size === 0 && draft.adds.things.length === 0) ? board : drafted(board, draft);
     if (next === was) return;
     this.#shown = next;
     this.#ports.draw(changeBetween(was, next));

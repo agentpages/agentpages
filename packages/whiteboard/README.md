@@ -27,6 +27,7 @@ await mountWhiteboardView(element, ports);
 | [draw](src/draw) | Each kind of element, and `Scene`, which draws only what changed |
 | [session](src/session) | What a person has selected, and what they are doing, which is shown before it is written |
 | [hands](src/hands) | The pointer, the keys and the tools, on the gestures of [@agentpages/parts](../parts/README.md) |
+| [steps](src/steps) | What is done at once to all that is selected: copies, the clipboard, order and groups |
 | [words](src/words) | The field that a person types in |
 | [view](src/view) | The whole: the canvas, the buttons over it, the board in words, and what it is changed by |
 

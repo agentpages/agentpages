@@ -1,4 +1,4 @@
-import { type NewThing, thingOf } from "@agentpages/deck";
+import { createIds, type NewThing, thingOf } from "@agentpages/deck";
 import type { Point } from "@agentpages/parts";
 import { ELEMENTS } from "../act/act.js";
 import { grabbed } from "../act/grab.js";
@@ -6,7 +6,7 @@ import { pinnedOnSlide } from "../act/leave.js";
 import { lengthOf, px } from "../scene/length.js";
 import { inOrder } from "../scene/reach.js";
 import type { SlideScene } from "../scene/scene.js";
-import { APART, type Clip, contentsOf, copied, createIds, idsOf, withLook } from "./copies.js";
+import { APART, type Clip, contentsOf, copied, idsOf, withLook } from "./copies.js";
 import type { SlideStep } from "./step.js";
 
 /** Elements as they are put on the clipboard: each pinned where it shows, with the look that it has there. */

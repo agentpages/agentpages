@@ -229,8 +229,8 @@ These need other people to be able to reach a document, so they come after it is
 | WHITEBOARD-5 | Pen | Draw by hand | Read where a stroke is | Planned |
 | WHITEBOARD-6 | Pictures | Drop or paste | Place a file | Planned |
 | WHITEBOARD-7 | Move, resize, snap | Drag one or many | Put beside something | Planned |
-| WHITEBOARD-8 | Groups, paint order | Group; forward, back | Group; move among others | Planned |
-| WHITEBOARD-9 | Copy, paste, duplicate | By keys or by dragging | Copy with new ids | Planned |
+| WHITEBOARD-8 | Groups, paint order | Group; forward, back | Group; move among others | Built |
+| WHITEBOARD-9 | Copy, paste, duplicate | By keys or by dragging | Copy with new ids | Built |
 
 ## Boards and agents
 

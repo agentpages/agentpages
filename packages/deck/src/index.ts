@@ -22,5 +22,5 @@ export type { DeckAttributes } from "./deck/attributes.js";
 export { createDeckDocument, type DeckReading, readDeck, undoDeck } from "./deck/deck.js";
 export type { OutlineSection, OutlineSlide } from "./deck/outline.js";
 export { propertiesOf, thingOf } from "./elements/thing.js";
-export { faultMessage, freeId, type LiveThings, type NewThing, type PropertyCode, type PropertyFault, type PropertyWrite, type Rule, type ThingOp, thingsFrom, type ThingTarget, type Undo } from "@agentpages/things";
+export { createIds, faultMessage, idsWithin, type LiveThings, type NewThing, type OrderStep, type PropertyCode, type PropertyFault, type PropertyWrite, renamedThings, reordering, type Rule, steppedTo, type ThingOp, thingsFrom, type ThingTarget, type Undo } from "@agentpages/things";
 export { createSlideDocument, readSlide, type SlideReading, undoSlide } from "./slide/slide.js";

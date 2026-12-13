@@ -1,10 +1,10 @@
+import { createIds, type OrderStep } from "@agentpages/deck";
 import { canChange } from "../scene/reach.js";
 import type { SlideScene } from "../scene/scene.js";
-import { createIds } from "../step/copies.js";
 import { deleteStep } from "../step/delete.js";
 import { duplicateStep } from "../step/duplicate.js";
 import { canGroup, groupStep } from "../step/group.js";
-import { type OrderStep, orderStep } from "../step/order.js";
+import { orderStep } from "../step/order.js";
 import type { SlideStep } from "../step/step.js";
 import { canUngroup, ungroupStep } from "../step/ungroup.js";
 

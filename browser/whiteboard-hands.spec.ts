@@ -1,7 +1,7 @@
 import { type BrowserContext, expect, type FrameLocator, type Locator, type Page } from "@playwright/test";
 import type { Deployment } from "../tests/support/agent.ts";
 import { PLAN } from "../tests/support/drawn-boards.ts";
-import { editBoard, openBoard } from "./support/board.ts";
+import { editBoard, openBoard, publishBoard } from "./support/board.ts";
 import { drag, middleOf } from "./support/edit.ts";
 import { test } from "./support/test.ts";
 
@@ -67,4 +67,19 @@ test("[WHITEBOARD-4] [BOARD-19] an arrow that is drawn between two elements has 
   await expect.poll(async () => (await strokeBox(others.locator("[data-id].line", { hasText: "ask them first" }))).right).toBeCloseTo(followed.right, 0);
   expect(drawn.right).toBeLessThan(to.x);
   expect(Math.abs(followed.right - drawn.right - 120)).toBeLessThan(12);
+});
+
+test("[WHITEBOARD-9] what is copied from one board by the keys is pasted on another", async ({ page, context, command }) => {
+  const { view } = await editBoard(page, { command, elements: PLAN });
+  const other = await context.newPage();
+  const there = await openBoard(other, await publishBoard(command, [{ id: "n", kind: "sticky", set: { at: [2000, 0], text: "Here already" } }]));
+  await page.bringToFront();
+  await noteIn(view, "Love the dark mode").click();
+  await page.keyboard.press("ControlOrMeta+c");
+  await other.bringToFront();
+  await there.getByRole("button", { name: "Select" }).click();
+  await other.keyboard.press("ControlOrMeta+v");
+
+  await expect(there.locator("[data-id].sticky")).toHaveCount(5);
+  await expect(noteIn(there, "Love the dark mode")).toBeVisible();
 });
