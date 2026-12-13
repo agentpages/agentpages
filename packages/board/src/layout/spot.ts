@@ -32,10 +32,11 @@ const beside = ({ side, gap }: { side: Beside["side"]; gap: number }, [anchor, b
   return { x: centre, y: centre, [axis]: forward ? edge : -edge - block[span] };
 };
 
-export const destination = (scene: BoardScene, [spot, block, omitted]: [BoardSpot, BoardBox, Set<string>]): BoardPoint => {
-  if ("x" in spot) return spot;
+/** Where what is placed goes: at the spot, or where there is room. */
+export const destination = (scene: BoardScene, [spot, block, omitted]: [Exclude<BoardSpot, { free: true }> | undefined, BoardBox, Set<string>]): BoardPoint => {
   const others = [...scene.boxes].flatMap(([id, box]) => omitted.has(id) ? [] : [box]);
-  if ("free" in spot) return roomFor(block, others);
+  if (spot === undefined) return roomFor(block, others);
+  if ("x" in spot) return spot;
   const anchor = scene.boxes.get(spot.beside);
   if (anchor === undefined) throw new EditRefused("op_form", `at.beside received ${spot.beside}. Name an element with a box.`);
   return beside({ side: spot.side, gap: gapTo(scene, [spot, omitted]) }, [anchor, block, others]);

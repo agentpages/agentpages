@@ -210,6 +210,9 @@ export interface Standing {
 }
 
 // @public
+export const standingAt: (tree: Tree, id: string) => Standing;
+
+// @public
 export interface Thing {
     // (undocumented)
     id: string;

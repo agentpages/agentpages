@@ -66,6 +66,16 @@ test("[BOARD-19] lines between the same two elements lie beside each other by th
   expect(sideBySide(false, ["m", "a", "b"])).toStrictEqual({ m: [point(104, 30), point(396, 30)] });
 });
 
+const startIn = (board: Board, id: string): BoardPoint => lineEnds({ id, from: { element: "a" }, to: { element: "b" } }, board)?.[0] ?? point(0, 0);
+
+test("[BOARD-19] lines beside each other keep to the smaller of the elements", () => {
+  const ends = ["l", "m"].map((id) => element(id, "line", { from: { element: "a" }, to: { element: "b" }, text: "needs changes" }));
+  const board = readingOf(boardWith(shapeAt("a", [0, 0]), element("b", "shape", { at: [-450, 400], size: [1000, 60] }), ...ends));
+  const [l, m] = ["l", "m"].map((id) => startIn(board, id));
+
+  expect(Math.abs(Number(l?.x) - Number(m?.x))).toBeCloseTo(75, 6);
+});
+
 test("[BOARD-19] lines beside each other leave their words room, up to what the elements have", () => {
   const apart = ({ l, m }: ReturnType<typeof sideBySide>, axis: "x" | "y"): number => Math.abs(Number(l?.[0][axis]) - Number(m?.[0][axis]));
 
@@ -73,8 +83,6 @@ test("[BOARD-19] lines beside each other leave their words room, up to what the 
   expect(apart(sideBySide(true, ["l", "a", "b", "yes"], ["m", "b", "a", "no"]), "x")).toBeCloseTo((36 + 28) / 2 + 4, 6);
   expect(apart(sideBySide(true, ["l", "a", "b", "approved"], ["m", "b", "a", "needs changes"]), "x")).toBeCloseTo(75, 6);
 });
-
-const startIn = (board: Board, id: string): BoardPoint => lineEnds({ id, from: { element: "a" }, to: { element: "b" } }, board)?.[0] ?? point(0, 0);
 
 /** Half of each side of a shape, and how a point is on its outline: 1 of it. */
 const OUTLINES: [string, (across: number, down: number) => number][] = [["rect", Math.max], ["ellipse", Math.hypot], ["diamond", (across, down) => across + down]];

@@ -56,7 +56,8 @@ const KEPT = 0.75;
 /** How far beside the centres a line goes, for those between the same two elements. It is the same direction whichever way each of them goes. */
 const besideOf = (id: string, { aims: [from, to], bundle, way }: { aims: [Aim, Aim]; bundle: readonly BoardLine[]; way: BoardPoint }): BoardPoint => {
   if (from.element === undefined || to.element === undefined) return { x: 0, y: 0 };
-  const { x, y } = from.element.id < to.element.id ? way : backwards(way);
+  const [first] = [from.element.id, to.element.id].toSorted();
+  const { x, y } = from.element.id === first ? way : backwards(way);
   const across = { x: -y / Math.hypot(x, y), y: x / Math.hypot(x, y) };
   const aside = asideOf(id, { bundle, across, room: KEPT * Math.min(reachOf(from.element, across), reachOf(to.element, across)) });
   return { x: across.x * aside, y: across.y * aside };
@@ -77,5 +78,6 @@ export const lineEnds = (line: Pick<BoardLine, "id" | "from" | "to">, { elementO
   const beside = besideOf(line.id, { aims, bundle: bundleOf(line.id), way });
   const at = (share: number): BoardPoint => ({ x: from.centre.x + beside.x + way.x * share, y: from.centre.y + beside.y + way.y * share });
   const [start, end] = [leftOut(from, { way, beside }), 1 - leftOut(to, { way: backwards(way), beside })];
-  return start < end ? [at(start), at(end)] : [at((start + end) / 2), at((start + end) / 2)];
+  const middle = (start + end) / 2;
+  return [at(Math.min(start, middle)), at(Math.max(end, middle))];
 };

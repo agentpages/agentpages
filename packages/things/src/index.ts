@@ -1,4 +1,5 @@
 export { applied, type EditBasis } from "./edit/apply.js";
+export { standingAt } from "./edit/ground.js";
 export { freeId } from "./edit/insert.js";
 export { type NewThing, opsFrom, type ThingOp, type ThingTarget } from "./edit/ops.js";
 export { Refused } from "./edit/refused.js";

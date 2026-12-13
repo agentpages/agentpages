@@ -1,6 +1,5 @@
 import type { BoardBox } from "@agentpages/protocol";
-import { hashOfThing } from "@agentpages/things";
-import { named } from "../plan/target.js";
+import { hashOfThing, standingAt } from "@agentpages/things";
 import { ancestors, type BoardScene } from "../document/scene.js";
 import type { BoardElement, BoardEnd, BoardLine } from "../elements/types.js";
 
@@ -33,8 +32,7 @@ const brief = (element: BoardElement): string => {
 
 export const lineOf = (scene: BoardScene, element: BoardElement): string => {
   const { id, kind } = element;
-  const standing = named(scene.tree.standing, ["id", id]);
-  const hash = hashOfThing(scene.tree, standing.thing);
+  const hash = hashOfThing(scene.tree, standingAt(scene.tree, id).thing);
   return `${"  ".repeat(ancestors(scene, id).length)}@${id} ${hash} ${kind} ${boxText(scene.boxes.get(id))}${brief(element)}`;
 };
 
