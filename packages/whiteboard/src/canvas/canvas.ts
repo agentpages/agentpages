@@ -55,8 +55,8 @@ export class Canvas {
     followHand(this.element, (motion) => {
       this.move(motion);
     });
-    new ResizeObserver(([entry]) => {
-      if (entry !== undefined) this.#resize(entry.contentRect);
+    new ResizeObserver((entries) => {
+      for (const { contentRect } of entries) this.#resize(contentRect);
     }).observe(this.element);
   }
 

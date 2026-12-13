@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
+import { inserting } from "../support/drawn-boards.ts";
 import { room, resized } from "../support/layout.ts";
 import { inside } from "../support/opened-view.ts";
-import { buttonIn, canvasOf, one, paintedIn, placeOf, pressOn, touch, type ViewedBoard, viewBoard, wheel } from "../support/whiteboard-view.ts";
+import { buttonIn, canvasOf, nodeOf, one, paintedIn, placeOf, pressOn, touch, type ViewedBoard, viewBoard, wheel } from "../support/whiteboard-view.ts";
 
 const SMALL = one("a", "sticky", { at: [0, 0], size: [200, 100] });
 
@@ -245,4 +246,30 @@ test("[WHITEBOARD-2] a double click shows the element under it as large as it ca
     [48, 295.48, 0.09],
     [48, 295.48, 0.09],
   ]);
+});
+
+test("[WHITEBOARD-2] a person who looks at one element stays there as the board grows", async () => {
+  const board = await viewBoard([SMALL]);
+  document.elementFromPoint = () => board.element.querySelector('[data-id="a"]');
+  canvasOf(board).dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+  await board.edit(inserting(FAR));
+
+  expect(placeOf(board)).toStrictEqual([400, 250, 1]);
+});
+
+test("[WHITEBOARD-2] a board that loses all that is on it stays where it is, and says that nothing is there", async () => {
+  const board = await viewBoard([SMALL]);
+  await board.edit({ op: "delete", root: "elements", ids: ["a"], force: true });
+
+  expect([placeOf(board), inside(board.element, ".note").hidden]).toStrictEqual([[400, 250, 1], false]);
+});
+
+test("[WHITEBOARD-2] a move writes nothing to what stays in sight, nor the size that stays the same", async () => {
+  const board = await viewBoard([SMALL]);
+  const [size, seen] = [buttonIn(board, "actual").firstChild, new MutationObserver(() => {})];
+  seen.observe(nodeOf(board, "a"), { attributes: true });
+  wheel(board, { deltaX: 5 });
+
+  expect(seen.takeRecords()).toStrictEqual([]);
+  expect(buttonIn(board, "actual").firstChild).toBe(size);
 });

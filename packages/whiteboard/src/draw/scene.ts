@@ -43,10 +43,7 @@ export class Scene implements World {
   /** Draws what changed of a board, and nothing else. */
   draw({ board, changed, isRearranged }: BoardChange): void {
     const elementOf: ElementById = (id) => board.elements.get(id);
-    for (const id of changed) {
-      const element = elementOf(id);
-      if (element !== undefined) this.#draw(element, elementOf);
-    }
+    for (const element of [...changed].flatMap((id) => elementOf(id) ?? [])) this.#draw(element, elementOf);
     if (isRearranged) this.#arrange(board.elements.keys());
   }
 
