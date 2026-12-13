@@ -3119,3 +3119,33 @@ c</span> <span style="white-space:nowrap">d<br>e</span></p>
 <section>
   <p><a href="https://a.example" style="text-decoration-color:#ff0000"><b>a</b>b<i style="color:#00ff00">c</i></a></p>
 </section>
+---
+<section><p><b><i style="color:red">x</i></b></p></section>
+<section>
+  <p><b><i style="color:#ff0000">x</i></b></p>
+</section>
+---
+<section><p style="font-size:90px"><a href="https://a.example" style="color:red"><b>aaaa</b>bbbb</a></p></section>
+<section>
+  <p style="font-size:90px"><a href="https://a.example" style="color:#ff0000"><b>aaaa</b>bbbb</a></p>
+</section>
+---
+<section><p style="font-size:30px"><a href="https://a.example" style="color:red;font-size:90px"><b>aaaa</b>bbbb</a></p></section>
+<section>
+  <p style="font-size:30px"><a href="https://a.example" style="color:#ff0000; font-size:90px"><b>aaaa</b>bbbb</a></p>
+</section>
+---
+<section><p style="font-size:90px"><a href="https://a.example"><b style="color:red">aaaa</b>bbbb</a></p></section>
+<section>
+  <p style="font-size:90px"><a href="https://a.example"><b style="color:#ff0000">aaaa</b>bbbb</a></p>
+</section>
+---
+<section><p><a href="https://a.example"><span style="text-decoration:line-through">a</span>b<b style="text-decoration:line-through">c</b></a></p></section>
+<section>
+  <p><a href="https://a.example"><span style="text-decoration:line-through">a</span>b<b style="text-decoration:line-through">c</b></a></p>
+</section>
+---
+<section><p><a href="https://a.example" style="background:red"><b>a</b>b</a></p></section>
+<section>
+  <p><a href="https://a.example"><b style="background:#ff0000">a</b><span style="background:#ff0000">b</span></a></p>
+</section>

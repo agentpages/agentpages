@@ -1,6 +1,6 @@
-import type { Style } from "../../properties/styles.js";
+import type { Style, StyleName } from "../../properties/styles.js";
 import type { SlideWords } from "../content.js";
-import { isDecoration } from "../decoration.js";
+import { DECORATION } from "../decoration.js";
 import { escaped } from "./escape.js";
 import { type Attributes, element, styleText } from "./tags.js";
 
@@ -46,9 +46,14 @@ const without = (said: Style, runs: readonly SlideWords[]): SlideWords[] =>
     return Object.assign({}, run, { look });
   });
 
-/** The line under all the words of a link, which only the link itself can change. */
-const lineUnder = ([first, ...more]: Group["runs"]): Style =>
-  Object.fromEntries(Object.entries(first.look ?? {}).filter(([name, value]) => isDecoration(name) && more.every(({ look }) => look?.[name] === value)));
+/** What the line under a link has from the link itself, and from no words in it. */
+const OF_LINE: readonly StyleName[] = ["color", ...DECORATION];
+
+/** What all the words of a link say of the line under them. A raised word has a size of its own. */
+const lineUnder = (runs: Group["runs"]): Style => {
+  const names = runs.some(({ script }) => script !== undefined) ? OF_LINE : [...OF_LINE, "font-size" as const];
+  return Object.fromEntries(Object.entries(runs[0].look ?? {}).filter(([name, value]) => names.some((one) => one === name && runs.every(({ look }) => look?.[one] === value))));
+};
 
 /** What the tag of a mark says of the look of the words in it: all of it, when nothing else does. */
 const lookOn = ([first, ...more]: Group["runs"], { mark, rest }: { mark: Mark; rest: readonly Mark[] }): Style => {

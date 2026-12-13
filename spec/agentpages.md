@@ -631,7 +631,7 @@ A deck is a page of a type whose collection `deck` is live under the model `deck
 | a picture in a `background` | a `picture` pinned behind what the element holds |
 | `:root`, with colours and fonts as variables | the colours and fonts of the theme |
 
-Rough: a picture behind a box may sit up to half a pixel off when its height is not whole. At the rounded corners of the box, its colour may show through the edge of the picture.
+Rough: a picture behind a box may sit up to half a pixel off when its height is not whole. At the rounded corners of the box, its colour may show through the edge of the picture. The line under a link with a size of its own and a raised word in it is as thick as it is for the words around the link.
 
 Elements stand in the order in which CSS paints them. One that is pinned in an element that is not positioned stands where CSS measures it from. One that is pinned with no offset on an axis keeps its place among the others, as that is where it is, and gets a `z-index` when something would be painted over it. A grid that has no columns and only places what is in it is a flex group. The rows of a `<chart>` follow its attributes, which are one line of JSON, and an empty line.
 
