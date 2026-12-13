@@ -207,8 +207,8 @@ test("what others write waits while the session is held, also a page that is rea
 
 /** A session whose Store is the test, once it read an empty document, with how often it told of it. */
 const lone = (maxUpdateBytes: number): { live: FakeLive; timers: ManualTimers; body: Y.Text; told: () => number; stop: () => void; close: () => void } => {
-  const [live, timers] = [fakeLive(), manualTimers()];
-  const session = createDocSession({ state: live.state, timers, access: "write", maxUpdateBytes });
+  const [live, timers] = [fakeLive(maxUpdateBytes), manualTimers()];
+  const session = createDocSession({ state: live.state, timers, access: "write" });
   live.followers[0]?.reset(null);
   const seen: (Y.Text | null)[] = [];
   const stop = session.watch((body) => { seen.push(body); });
@@ -232,17 +232,30 @@ const lettersOf = (update: Uint8Array): string =>
 
 const MOST = 2000;
 
+/** Lets a session save what waits, and then what did not fit. */
+const savedTwice = async ({ live, timers }: { live: FakeLive; timers: ManualTimers }): Promise<void> => {
+  timers.advance(250);
+  await live.sent[0]?.answer(accepted);
+  timers.advance(250);
+};
+
 test.each([{ over: 0, saves: [3, 1] }, { over: 1, saves: [2, 2] }])("[LIVE-12] a save has as many updates as make at most maxUpdateBytes ($over over)", async ({ over, saves }) => {
   const { live, timers, body } = lone(MOST);
   const [first = 0, second = 0] = sizesOf(body, ["a".repeat(300), "b".repeat(300)]);
   const left = MOST - first - second;
   const sizes = sizesOf(body, ["c".repeat(left - (second - 300) + over), "d".repeat(300)]);
-  timers.advance(250);
-  await live.sent[0]?.answer(accepted);
-  timers.advance(250);
+  await savedTwice({ live, timers });
 
   expect(sizes[0]).toBe(left + over);
   expect(live.sent.map(({ update }) => new Set(Array.from(lettersOf(update))).size)).toStrictEqual(saves);
+});
+
+test("[LIVE-12] an update beyond maxUpdateBytes is sent alone, and the next ones after it", async () => {
+  const { live, timers, body } = lone(100);
+  sizesOf(body, ["a".repeat(300), "b"]);
+  await savedTwice({ live, timers });
+
+  expect(live.sent.map(({ update }) => lettersOf(update))).toStrictEqual(["a".repeat(300), "b"]);
 });
 
 test("[DOC-56] who watches a document is told once of changes made together, and not at all after they stop", async () => {
@@ -270,9 +283,18 @@ test("[DOC-56] a session that was closed tells nobody of anything", async () => 
 });
 
 test("[REL-15] [REL-21] a document that was not read yet is not current, and has nothing unsaved", () => {
-  const session = createDocSession({ state: fakeLive().state, timers: manualTimers(), access: "write", maxUpdateBytes: MOST });
+  const session = createDocSession({ state: fakeLive(MOST).state, timers: manualTimers(), access: "write" });
   const seen: unknown[] = [];
   session.watch((...told) => { seen.push(told); });
 
   expect(seen).toStrictEqual([[null, { saved: true, current: false, readOnly: false }]]);
+});
+
+test("[REL-21] a session that is closed watches its saves no more", () => {
+  const { state, watching } = fakeLive(MOST);
+  const session = createDocSession({ state, timers: manualTimers(), access: "write" });
+  const open = watching();
+  session.close();
+
+  expect([open, watching()]).toStrictEqual([1, 0]);
 });

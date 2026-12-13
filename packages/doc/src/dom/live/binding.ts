@@ -1,4 +1,4 @@
-import { blockOf, differenceOf, type Run, runsIn, stepWritten, Unreadable } from "@agentpages/prose";
+import { blockOf, differenceOf, readOr, type Run, runsIn, stepWritten, Unreadable } from "@agentpages/prose";
 import { Fragment, type Node } from "prosemirror-model";
 import { type EditorState, Plugin, PluginKey, type Transaction } from "prosemirror-state";
 import { ReplaceStep } from "prosemirror-transform";
@@ -22,18 +22,8 @@ const made = (nodes: readonly Node[]): Node => schema.node("doc", null, nodes);
 
 const blocksOf = (runs: readonly Run[]): Node[] => runs.map((run) => blockOf(run, schema));
 
-/** What a read gives, or null when the text holds what this editor does not know. */
-const readOrNull = <T>(read: () => T): T | null => {
-  try {
-    return read();
-  } catch (error) {
-    if (error instanceof Unreadable) return null;
-    throw error;
-  }
-};
-
-/** The document of a text, as this editor shows it, or null when it holds what this editor does not know. */
-export const documentOf = (text: Y.Text): Node | null => readOrNull(() => made(blocksOf(shownIn(text))));
+/** The document of a text, as this editor shows it, or why it cannot when the text holds what this editor does not know. */
+export const documentOf = (text: Y.Text): Node | Unreadable => readOr(() => made(blocksOf(shownIn(text))));
 
 type Events = readonly Y.YEvent<Y.AbstractType<unknown>>[];
 
@@ -109,8 +99,8 @@ const allBlocks = (text: Y.Text, doc: Node): [number, number, Node[]] => [0, doc
  */
 const shownChange = (view: EditorView, [text, events]: [Y.Text, Events]): void => {
   const { doc } = view.state;
-  const touched = readOrNull(() => (isForeign(view.state) ? allBlocks(text, doc) : touchedBlocks(text, [events, doc])));
-  view.dispatch(touched === null ? view.state.tr.setMeta(BINDING, true) : replaced(view.state, touched).setMeta(BINDING, false));
+  const touched = readOr(() => (isForeign(view.state) ? allBlocks(text, doc) : touchedBlocks(text, [events, doc])));
+  view.dispatch(touched instanceof Unreadable ? view.state.tr.setMeta(BINDING, true) : replaced(view.state, touched).setMeta(BINDING, false));
 };
 
 /** Whether a transaction is of the person, and not one that shows what others changed. */

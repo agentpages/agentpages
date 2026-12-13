@@ -1,6 +1,6 @@
 import { diffArrays } from "diff";
 
-const SEGMENTER = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+const SEGMENTER = new Intl.Segmenter();
 
 /** The letters of a text as a person sees them: an emoji of many code points is one, and so is a letter with its accents. */
 export const lettersIn = (text: string): string[] => Array.from(SEGMENTER.segment(text), ({ segment }) => segment);
@@ -13,17 +13,13 @@ export interface Hunk {
   come: number;
 }
 
-const WORD = /^[\p{Script=Latin}\p{N}_]/u;
+const WORD = /[\p{Script=Latin}\p{N}_]/u;
 
-const SPACE = /^\s/u;
-
-/** Whether a letter goes on with the word, or the spaces, that end with another one. Any other letter stands alone. */
-const goesOn = (last: string, letter: string): boolean => [WORD, SPACE].some((kind) => kind.test(last) && kind.test(letter));
-
+/** Words, each with its letters. A letter that is of no word stands alone. */
 const wordsIn = (letters: readonly string[]): string[][] =>
   letters.reduce<string[][]>((words, letter) => {
     const word = words.at(-1);
-    if (word !== undefined && goesOn(String(word.at(-1)), letter)) word.push(letter);
+    if (word !== undefined && WORD.test(letter) && WORD.test(String(word.at(-1)))) word.push(letter);
     else words.push([letter]);
     return words;
   }, []);
@@ -46,11 +42,11 @@ export const trimmed =
     return { was: hunk.was + start, gone: hunk.gone - start - end, now: hunk.now + start, come: hunk.come - start - end };
   };
 
-/** Adds letters that go or come right after others that do, or after some that stay. */
+/** Adds letters that go or come after some that stay, or that come in the place of the last that go. */
 const added = (hunks: readonly Hunk[], hunk: Hunk): Hunk[] => {
   const last = hunks.at(-1);
   if (last === undefined || last.was + last.gone < hunk.was) return [...hunks, hunk];
-  return [...hunks.slice(0, -1), { ...last, gone: last.gone + hunk.gone, come: last.come + hunk.come }];
+  return [...hunks.slice(0, -1), { ...last, come: hunk.come }];
 };
 
 /** What differs between two lists of letters, first to last: word by word, and of a word only the letters that differ. */

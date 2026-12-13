@@ -96,9 +96,6 @@ export const KINDS: readonly ["paragraph", "heading", "bullet", "ordered", "chec
 // @public
 export const LINK_PATTERN: RegExp;
 
-// @public
-export const LOOSE = "";
-
 export { MAIN }
 
 // @public (undocumented)
@@ -132,6 +129,9 @@ export interface ProseRefusal {
 
 // @public
 export const read: (doc: Node_2, view: DocView) => ReadResult;
+
+// @public
+export const readOr: <T>(read: () => T) => T | Unreadable;
 
 // @public (undocumented)
 export type ReadResult = {

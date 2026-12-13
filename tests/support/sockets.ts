@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import { once } from "node:events";
 import { type Agent, type IncomingMessage, request, type RequestOptions } from "node:http";
 import { connect, createServer, type Server, type Socket } from "node:net";
@@ -20,13 +21,15 @@ const closed = async (server: Server): Promise<void> => {
   await once(server, "close");
 };
 
-/** A port nothing listens on, at either loopback address. */
+/** Above the ports of well-known servers, and below those a system gives to whoever asks for any. */
+const PORTS = [10_000, 32_768] as const;
+
+const isFree = (host: string, port: number): Promise<boolean> => listening(host, port).then(closed).then(() => true, () => false);
+
+/** A port nothing listens on, at either loopback address. The system gives it to no other process, before a test uses it or after. */
 export const freePort = async (): Promise<number> => {
-  const server = await listening("127.0.0.1", 0);
-  const port = portOf(server);
-  const isFree = await listening("::1", port).then(closed).then(() => true, () => false);
-  await closed(server);
-  return isFree ? port : freePort();
+  const port = randomInt(...PORTS);
+  return (await isFree("127.0.0.1", port)) && (await isFree("::1", port)) ? port : freePort();
 };
 
 /** A server of something else, which keeps a port to itself at one loopback address. */

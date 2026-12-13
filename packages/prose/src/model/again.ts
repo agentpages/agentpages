@@ -14,13 +14,16 @@ export interface Again {
 }
 
 /** A key and a value, with a space between. */
-const ENTRY = /^(0|[1-9]\d*)\.(0|[1-9]\d*) ([1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/u;
+const ENTRY = /^(0|[1-9]\d*)\.(0|[1-9]\d*) ([1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/gu;
 
-/** What an entry says, or null for one that says nothing. */
-export const againIn = (key: unknown, value: unknown): Again | null => {
-  const said = typeof value === "string" ? ENTRY.exec(`${String(key)} ${value}`) : null;
-  return said === null ? null : { by: Number(said[1]), copy: Number(said[2]), length: Number(said[3]), client: Number(said[4]), clock: Number(said[5]) };
-};
+const isText = (value: unknown): value is string => typeof value === "string";
+
+/** What an entry says: one thing, or nothing. */
+export const againIn = (key: unknown, value: unknown): Again[] =>
+  [value]
+    .filter(isText)
+    .flatMap((said) => Array.from(`${String(key)} ${said}`.matchAll(ENTRY)))
+    .map(([, by, copy, length, client, clock]) => ({ by: Number(by), copy: Number(copy), length: Number(length), client: Number(client), clock: Number(clock) }));
 
 export const docOf = ({ doc }: Y.Text): Y.Doc => {
   if (doc === null) throw new TypeError("The text is in no document.");
@@ -33,46 +36,33 @@ export const againOf = (yjs: Y.Doc): Y.Map<unknown> => yjs.getMap(AGAIN);
 /** The letter that a letter is written again of, or itself. */
 type RootOf = (id: Y.ID) => Y.ID;
 
-const entriesIn = (yjs: Y.Doc): Again[] => [...againOf(yjs).entries()].flatMap(([key, value]) => againIn(key, value) ?? []);
+const entriesIn = (yjs: Y.Doc): Again[] => [...againOf(yjs).entries()].flatMap(([key, value]) => againIn(key, value));
 
-/** What is said of the letters of each client, from the first clock to the last. */
-const saidIn = (yjs: Y.Doc): Map<number, Again[]> => {
-  const byClient = new Map<number, Again[]>();
-  for (const again of entriesIn(yjs).toSorted((one, other) => one.copy - other.copy)) {
-    const said = byClient.get(again.by);
-    if (said === undefined) byClient.set(again.by, [again]);
-    else said.push(again);
-  }
-  return byClient;
-};
+const areInOrder = (one: Y.ID, other: Y.ID): boolean => one.client < other.client || (one.client === other.client && one.clock <= other.clock);
 
-/** The last of some entries that begins at a clock or before it. */
-const entryAt = (entries: readonly Again[], clock: number): Again | undefined => {
-  let [low, high] = [0, entries.length];
-  while (low < high) {
-    const middle = Math.floor((low + high) / 2);
-    if ((entries[middle]?.copy ?? 0) <= clock) low = middle + 1;
-    else high = middle;
+const copyOf = ({ by, copy }: Again): Y.ID => Y.createID(by, copy);
+
+/** The last of some entries that begins at a letter or before it. A step that is past the end is not taken. */
+const entryAt = (entries: readonly Again[], id: Y.ID): Again | undefined => {
+  let at = -1;
+  for (let step = 2 ** 31; step >= 1; step /= 2) {
+    const next = entries[at + step];
+    if (next !== undefined && areInOrder(copyOf(next), id)) at += step;
   }
-  return entries[low - 1];
+  return entries[at];
 };
 
 /** Reads which letter each letter of a document is. */
 const rootsOf = (yjs: Y.Doc): RootOf => {
-  const entries = saidIn(yjs);
+  const entries = entriesIn(yjs).toSorted((one, other) => (areInOrder(copyOf(one), copyOf(other)) ? -1 : 1));
   return (id) => {
-    const again = entryAt(entries.get(id.client) ?? [], id.clock);
-    const isSaid = again !== undefined && id.clock < again.copy + again.length;
+    const again = entryAt(entries, id);
+    const isSaid = again !== undefined && again.by === id.client && id.clock < again.copy + again.length;
     return isSaid ? Y.createID(again.client, again.clock + id.clock - again.copy) : id;
   };
 };
 
 const isSame = (one: Y.ID, other: Y.ID): boolean => one.client === other.client && one.clock === other.clock;
-
-export const itemOf = (yjs: Y.Doc, id: Y.ID): Y.Item | null => {
-  const struct = Y.getItem(yjs.store, id);
-  return struct instanceof Y.Item ? struct : null;
-};
 
 export const idsOf = ({ id, length }: Y.Item): Y.ID[] => Array.from({ length }, (_, offset) => Y.createID(id.client, id.clock + offset));
 
@@ -83,17 +73,17 @@ export interface Letter {
   letter: string;
 }
 
-/** The first item of a text that is there. */
-const firstOf = (text: Y.Text): Y.Item | null => {
-  const { item } = Y.createRelativePositionFromTypeIndex(text, 0);
-  return item === null ? null : itemOf(docOf(text), item);
+/** The item at a place of a text: one, or none at its end. */
+export const itemsAt = (text: Y.Text, at: number): Y.Item[] => {
+  const { item } = Y.createRelativePositionFromTypeIndex(text, at);
+  return item === null ? [] : [Y.getItem(docOf(text).store, item)];
 };
 
 /** The letters of a text that are there, in the items asked for. */
 export const lettersIn = (text: Y.Text, isAsked: (item: Y.Item) => boolean = () => true): Letter[] => {
   const letters: Letter[][] = [];
   let at = 0;
-  for (let item = firstOf(text); item !== null; item = item.right) {
+  for (let [item = null]: (Y.Item | null)[] = itemsAt(text, 0); item !== null; item = item.right) {
     if (item.deleted || !item.countable) continue;
     const [{ content }, start] = [item, at];
     if (content instanceof Y.ContentString && isAsked(item)) letters.push(idsOf(item).map((id, offset) => ({ id, at: start + offset, letter: content.str.charAt(offset) })));

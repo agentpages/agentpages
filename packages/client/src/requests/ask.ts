@@ -12,7 +12,7 @@ import {
   type Timers,
   validate,
 } from "@agentpages/protocol";
-import { CLOSED, faulted, isRetryable, MALFORMED, succeeded } from "./outcomes.js";
+import { CLOSED, faulted, isRetryable, isUnanswered, MALFORMED, succeeded } from "./outcomes.js";
 import { createPauses } from "./pauses.js";
 import type { CallResult } from "./types.js";
 
@@ -24,6 +24,8 @@ interface Request<M extends keyof Asked> {
   params: Asked[M]["params"];
   /** The time after which the request's `opId` may no longer be sent (REL-5). */
   expiresAt?: number;
+  /** Is told of each attempt that got no answer. */
+  unanswered?: () => void;
 }
 
 export interface Requests {
@@ -65,9 +67,12 @@ const outcomeOf = <M extends keyof Asked>(method: M, reply: Reply): CallResult<A
 export const createRequests = ({ peer, timers, clock, random, limits }: Asking): Requests => {
   const pauses = createPauses(timers);
   const state = { open: true };
-  const send = async <M extends keyof Asked>({ method, params }: Request<M>): Promise<CallResult<Asked[M]["result"]>> => {
+  const send = async <M extends keyof Asked>({ method, params, unanswered }: Request<M>): Promise<CallResult<Asked[M]["result"]>> => {
     const reply = await peer.request({ method, params, timeoutMs: limits.requestTimeoutMs });
-    return state.open ? outcomeOf(method, reply) : CLOSED;
+    if (!state.open) return CLOSED;
+    const outcome = outcomeOf(method, reply);
+    if (isUnanswered(outcome)) unanswered?.();
+    return outcome;
   };
   const attempt = async <M extends keyof Asked>(
     request: Request<M>,

@@ -9,5 +9,5 @@ export const seeded = (seed: number): Random => {
   };
 };
 
-/** A whole number from 0 that is less than a count. */
+/** A whole number from 0 up to a count, and not the count. */
 export const below = (random: Random, count: number): number => Math.floor(random() * count);

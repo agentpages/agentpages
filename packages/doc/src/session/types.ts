@@ -7,8 +7,6 @@ export interface DocPorts {
   state: State;
   /** What the person may do to the page. */
   access: ViewerAccess;
-  /** The most bytes of an update that the Store takes. */
-  maxUpdateBytes: number;
   timers: Timers;
 }
 
@@ -16,7 +14,7 @@ export interface DocPorts {
 export interface DocStatus {
   /** Whether everything typed is saved. */
   saved: boolean;
-  /** Whether what others write arrives. */
+  /** Whether what others write arrives, and no save goes without an answer. */
   current: boolean;
   /** Whether nothing typed is saved, or not any more: the person may not write, or the host took the view down. */
   readOnly: boolean;

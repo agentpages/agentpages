@@ -1,22 +1,17 @@
 import type { LiveVerdict } from "@agentpages/protocol";
 import * as Y from "yjs";
 import { type Again, againIn, againOf } from "../model/again.js";
-import { blockOf, marksIn, Unreadable } from "../model/flat.js";
+import { blockOf, marksIn, readOr, Unreadable } from "../model/flat.js";
 import { isComplete, textOf } from "./fold.js";
 import { isOutOfPlace } from "./order.js";
 import { type Broken, brokenBy } from "./repair.js";
 import { type MergeEffect, touchedBy } from "./touched.js";
 
-const isMarker = (text: Y.Text, type: unknown): boolean => type instanceof Y.Map && type.parent === text;
-
 /** Whether an item is where a document holds what it is: letters, marks and markers in the text, and the rest in a marker or among what is written again. */
 const isPlaced =
   (yjs: Y.Doc) =>
-  ({ parent, parentSub, content }: Y.Item): boolean => {
-    const text = textOf(yjs);
-    if (parent === text) return parentSub === null && !(content instanceof Y.ContentAny);
-    return (isMarker(text, parent) || parent === againOf(yjs)) && parentSub !== null && content instanceof Y.ContentAny;
-  };
+  ({ parent, parentSub, content }: Y.Item): boolean =>
+    parent === textOf(yjs) ? parentSub === null && !(content instanceof Y.ContentAny) : parentSub !== null && content instanceof Y.ContentAny;
 
 /** Whether the document has some letters of a client, gone or not. */
 const isHeld = (yjs: Y.Doc, [client, end]: [number, number]): boolean => end <= Y.getState(yjs.store, client);
@@ -30,8 +25,8 @@ const isUnsound =
   (yjs: Y.Doc) =>
   (item: Y.Item): boolean => {
     if (item.parent !== againOf(yjs)) return false;
-    const again = againIn(item.parentSub, againOf(yjs).get(String(item.parentSub)));
-    return again === null || !isSound(yjs, [item, again]);
+    const [again] = againIn(item.parentSub, againOf(yjs).get(String(item.parentSub)));
+    return again === undefined || !isSound(yjs, [item, again]);
   };
 
 /** What an update did that no document can have, if anything. */
@@ -53,14 +48,11 @@ const readMarks = ({ content, deleted }: Y.Item): void => {
 
 /** Reads every mark and every marker that an update touched, as it leaves them: no other can be unreadable after it. Returns what cannot be read. */
 const unreadIn = ({ brought, markers }: MergeEffect): string | undefined => {
-  try {
+  const read = readOr(() => {
     brought.forEach(readMarks);
     for (const marker of markers) blockOf({ marker, ops: [], start: 0 });
-    return undefined;
-  } catch (error) {
-    if (error instanceof Unreadable || error instanceof RangeError) return `The update is not one of a document: ${error.message}`;
-    throw error;
-  }
+  });
+  return read instanceof Unreadable ? `The update is not one of a document: ${read.message}` : undefined;
 };
 
 export const malformed = (message: string): LiveVerdict<never> => ({ ok: false, refusal: { error: "InvalidParams", message } });

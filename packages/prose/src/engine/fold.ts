@@ -11,10 +11,9 @@ export const textOf = (yjs: Y.Doc): Y.Text => yjs.getText(TEXT);
 /** Whether a Yjs document holds every update that what it was given builds on. */
 export const isComplete = ({ store }: Y.Doc): boolean => store.pendingStructs === null && store.pendingDs === null;
 
-/** A live document as Yjs holds it. Its roots are opened first: until then Yjs does not know what they are. */
+/** A live document as Yjs holds it. What says which letters are written again is opened first: Yjs would not know later whose the removed entries were. */
 export const folded = (parts: readonly Uint8Array[]): Y.Doc => {
   const yjs = new Y.Doc();
-  textOf(yjs);
   againOf(yjs);
   yjs.transact(() => {
     for (const part of parts) Y.applyUpdate(yjs, part);

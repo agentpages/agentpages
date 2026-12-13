@@ -1,5 +1,5 @@
 import * as Y from "yjs";
-import { type Rewritten, docOf, idsOf, itemOf, sayAgain } from "./again.js";
+import { type Rewritten, docOf, idsOf, sayAgain } from "./again.js";
 import { AGAIN } from "./names.js";
 
 /** What Yjs's undo keeps of one change: what it deleted. */
@@ -20,9 +20,8 @@ const rewrittenIn = (yjs: Y.Doc, { deletions }: Undone): Y.ID[] => {
 
 /** The letter that stands for one now: the last that Yjs's undo or redo wrote again for it. */
 const standingNow = (yjs: Y.Doc, id: Y.ID): Y.ID => {
-  const item = itemOf(yjs, id);
-  if (item === null || item.redone === null) return id;
-  return standingNow(yjs, Y.createID(item.redone.client, item.redone.clock + id.clock - item.id.clock));
+  const { id: first, redone } = Y.getItem(yjs.store, id);
+  return redone === null ? id : standingNow(yjs, Y.createID(redone.client, redone.clock + id.clock - first.clock));
 };
 
 /** Says of the letters that Yjs's undo or redo wrote again which letters they are, in a change of their own. */

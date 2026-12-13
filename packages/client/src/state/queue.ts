@@ -3,6 +3,7 @@ import type { CallPage } from "../page/call.js";
 import type { Requests } from "../requests/ask.js";
 import { CLOSED, isRetryable, NOT_SENT, succeeded } from "../requests/outcomes.js";
 import type { CallResult } from "../requests/types.js";
+import type { State } from "./types.js";
 
 export interface Queueing {
   requests: Requests;
@@ -12,9 +13,11 @@ export interface Queueing {
   committed: (committed: Committed) => void;
 }
 
+type Listen = Parameters<State["watchUnsent"]>[0];
+
 export interface CommitQueue {
   add: (params: StateCommitParams) => Promise<CallResult<Commit>>;
-  watch: (listen: (unsent: number) => void) => Cancel;
+  watch: (listen: Listen) => Cancel;
 }
 
 interface Waiting {
@@ -27,13 +30,15 @@ interface Waiting {
 interface Line extends Queueing {
   waiting: Waiting[];
   sending: boolean;
-  watchers: Set<(unsent: number) => void>;
+  /** Whether no attempt went unanswered since the last commit left. */
+  answered: boolean;
+  watchers: Set<Listen>;
 }
 
 const announce = (line: Line): void => {
   line.watchers.forEach((listen) => {
     line.call(() => {
-      listen(line.waiting.length);
+      listen(line.waiting.length, line.answered);
     });
   });
 };
@@ -46,6 +51,7 @@ interface Leaving {
 
 const leave = (line: Line, { left, outcome }: Leaving): void => {
   line.waiting = line.waiting.slice(left.length);
+  line.answered = true;
   left.forEach((waiting, place) => {
     waiting.settle(place === 0 || outcome === CLOSED ? outcome : NOT_SENT);
   });
@@ -56,7 +62,11 @@ const leave = (line: Line, { left, outcome }: Leaving): void => {
 const send = async (line: Line, first: Waiting): Promise<void> => {
   first.expiresAt ??= line.requests.deadline();
   const { params, expiresAt } = first;
-  const outcome = await line.requests.ask({ method: "agentpages/state/commit", params, expiresAt });
+  const unanswered = (): void => {
+    line.answered = false;
+    announce(line);
+  };
+  const outcome = await line.requests.ask({ method: "agentpages/state/commit", params, expiresAt, unanswered });
   if (outcome.ok) {
     leave(line, { left: [first], outcome: succeeded(outcome.value.commit) });
     line.committed({ scope: params.scope, commit: outcome.value.commit });
@@ -74,7 +84,7 @@ const drain = async (line: Line): Promise<void> => {
 };
 
 export const createQueue = (queueing: Queueing): CommitQueue => {
-  const line: Line = { ...queueing, waiting: [], sending: false, watchers: new Set() };
+  const line: Line = { ...queueing, waiting: [], sending: false, answered: true, watchers: new Set() };
   return {
     add: (params) =>
       new Promise((settle) => {
@@ -85,7 +95,7 @@ export const createQueue = (queueing: Queueing): CommitQueue => {
     watch: (listen) => {
       line.watchers.add(listen);
       line.call(() => {
-        listen(line.waiting.length);
+        listen(line.waiting.length, line.answered);
       });
       return () => {
         line.watchers.delete(listen);

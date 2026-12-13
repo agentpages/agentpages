@@ -19,3 +19,10 @@ test("[TYPES-1] [TYPES-9] a Store that has the model takes the type, and a page 
 
   expect(errors).toStrictEqual([undefined, undefined]);
 });
+
+test("[TYPES-1] the type says what a document is for, and which tools an agent writes and reads it with", () => {
+  expect(docType(HTML)).toMatchObject({
+    description: expect.stringContaining("write together") as unknown,
+    instructions: expect.stringMatching(/`doc_edit`.*`doc_read`/u) as unknown,
+  });
+});

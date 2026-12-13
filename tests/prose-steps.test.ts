@@ -1,4 +1,4 @@
-import { blocksIn, type Difference, differenceOf, schema, stepWritten, TEXT } from "@agentpages/prose";
+import { blocksIn, type Difference, differenceOf, runsIn, schema, stepWritten, TEXT } from "@agentpages/prose";
 import * as fc from "fast-check";
 import type { Node } from "prosemirror-model";
 import { Transform } from "prosemirror-transform";
@@ -108,5 +108,82 @@ test("[DOC-56] putting what differs in place of what did makes one document the 
       expect(was.content.cut(0, start).toJSON()).toStrictEqual(now.content.cut(0, start).toJSON());
       expect(was.content.cut(end.was).toJSON()).toStrictEqual(now.content.cut(end.now).toJSON());
     }),
+    { examples: [[["aaa"], ["a"]], [["a"], ["aaa"]]] },
   );
+});
+
+test("[LIVE-12] a step is one change when the Store takes it as one, and else as many as it needs", () => {
+  const paste = new Transform(docIn(textOf(["ab"]))).replaceWith(2, 2, schema.text("x".repeat(10_000)));
+  const changesOf = (most: number): number => {
+    const text = textOf(["ab"]);
+    const changed = vi.fn<() => void>();
+    text.observe(changed);
+    written(text, [paste, most]);
+    expect(docIn(text).textContent).toBe(paste.doc.textContent);
+    return changed.mock.calls.length;
+  };
+
+  expect([changesOf(1_000_000), changesOf(15_000)]).toStrictEqual([1, 3]);
+});
+
+/** How large the updates are that a change of a text of one letter makes, in changes of at most so many bytes. */
+const sizesOf = (change: (doc: Transform) => Transform, most: number): number[] => {
+  const text = textOf(["a"]);
+  const sizes: number[] = [];
+  text.doc?.on("update", (update: Uint8Array) => { sizes.push(update.length); });
+  written(text, [change(new Transform(docIn(text))), most]);
+  return sizes;
+};
+
+test("[LIVE-12] a change of many letters is made in changes of 4,096 of them where more do not fit", () => {
+  const counts = [4096, 4097].map((length) => sizesOf((doc) => doc.insert(2, schema.text("b".repeat(length))), 1).length);
+
+  expect(counts).toStrictEqual([1, 2]);
+});
+
+const replaced = (doc: Transform): Transform => doc.replaceWith(1, 2, schema.text("b"));
+
+test("[LIVE-12] what fits exactly is one change, where each thing done counts 100 bytes and 3 for each character of its JSON", () => {
+  const unmarked = Object.fromEntries(Object.keys(schema.marks).map((mark) => [mark, null]));
+  const bytes = 2 * 100 + 3 * JSON.stringify(["b", unmarked]).length;
+
+  expect([bytes - 1, bytes].map((most) => sizesOf(replaced, most).length)).toStrictEqual([2, 1]);
+});
+
+/** A text of two blocks after a change of it, and how many changes that took when none may have more than so many bytes. */
+const rewritten = (change: (doc: Transform) => Transform, most: number): { text: Y.Text; changes: number } => {
+  const text = textOf(["abc", "def"]);
+  const changed = vi.fn<() => void>();
+  text.observeDeep(changed);
+  written(text, [change(new Transform(docIn(text))), most]);
+  return { text, changes: changed.mock.calls.length };
+};
+
+const bytesOf = (values: readonly unknown[]): number => values.reduce<number>((sum, one) => sum + 100 + 3 * JSON.stringify(one).length, 0);
+
+const attributesIn = (text: Y.Text): unknown[] => runsIn(text).map(({ marker }) => Array.from(marker?.entries() ?? []));
+
+test("[LIVE-12] new styles of letters that stay are one change when they fit exactly, and else two", () => {
+  const bold = [schema.mark("bold")];
+  const style = Object.assign(Object.fromEntries(Object.keys(schema.marks).map((mark): [string, unknown] => [mark, null])), { bold: {} });
+  const bytes = bytesOf([style, style]);
+  const restyled = (doc: Transform): Transform => doc.replaceWith(1, 4, [schema.text("a", bold), schema.text("b"), schema.text("c", bold)]);
+
+  expect([bytes - 1, bytes].map((most) => rewritten(restyled, most).changes)).toStrictEqual([2, 1]);
+});
+
+const quoted = (doc: Transform): Transform => doc.replaceWith(0, 10, ["abc", "def"].map((letters) => schema.node("textblock", { kind: "quote" }, schema.text(letters))));
+
+test("[LIVE-12] new attributes of blocks that stay are one change when they fit exactly, and else two", () => {
+  const bytes = bytesOf(attributesIn(rewritten(quoted, Infinity).text));
+
+  expect([bytes - 1, bytes].map((most) => rewritten(quoted, most).changes)).toStrictEqual([2, 1]);
+});
+
+test("[LIVE-12] blocks that are too large for one change by what they are, and not by their letters, are made in some that fit", () => {
+  const block = schema.node("textblock", { kind: "code", language: "x".repeat(200) });
+  const sizes = sizesOf((doc) => doc.insert(3, Array.from({ length: 10 }, () => block)), 2000);
+
+  expect(sizes.length).toBeGreaterThan(1);
+  expect(Math.max(...sizes)).toBeLessThan(2000);
 });

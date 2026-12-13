@@ -27,7 +27,6 @@ interface Tools {
   state: State;
   timers: ManualTimers;
   random: () => number;
-  maxUpdateBytes: number;
 }
 
 export interface Person<T> {
@@ -92,7 +91,7 @@ const join = async <T>(setting: Setting, { key, viewer, open }: { key: number; v
   const report = (error: unknown): void => { setting.reported.push(error); };
   const { state } = await connect({ timers, random, clock, port: near, opId: () => uuid(1000 * (key + 1) + opIds()), report });
   if (state === undefined) throw new Error("The client has no state.");
-  return Object.assign(travel, { opened: open({ state, timers, random, maxUpdateBytes: CAPABILITY.state.maxUpdateBytes }) });
+  return Object.assign(travel, { opened: open({ state, timers, random }) });
 };
 
 const storedIn = async (target: World): Promise<Body | undefined> => {

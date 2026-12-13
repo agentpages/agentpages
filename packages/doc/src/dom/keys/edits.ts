@@ -5,8 +5,8 @@ export type Edit = (state: EditorState) => Transaction | undefined;
 
 export const commandOf =
   (edit: Edit): Command =>
-  (state, dispatch) => {
+  (state, dispatch = () => {}) => {
     const transaction = edit(state);
-    if (transaction !== undefined) dispatch?.(transaction.scrollIntoView());
+    if (transaction !== undefined) dispatch(transaction.scrollIntoView());
     return transaction !== undefined;
   };

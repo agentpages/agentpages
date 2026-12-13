@@ -1,6 +1,6 @@
 import type { Transform } from "prosemirror-transform";
 import { LOOSE } from "./flat.js";
-import { type Block, blocksOf } from "./places.js";
+import { blocksOf } from "./places.js";
 
 const LETTERS = "abcdefghjkmnpqrstuvwxyz";
 const CHARACTERS = `${LETTERS}23456789`;
@@ -13,15 +13,11 @@ const pick = (characters: string, random: Random): string => characters.charAt(M
 /** Five characters, the first a letter so that no id reads as a number. */
 const anId = (random: Random): string => pick(LETTERS, random) + Array.from({ length: 4 }, () => pick(CHARACTERS, random)).join("");
 
-/** An id that no block has. */
-export const freshId = (taken: ReadonlySet<unknown>, random: Random): string => {
+/** An id that is not taken yet, and is from now on. */
+export const freshId = (taken: Set<unknown>, random: Random): string => {
   const id = anId(random);
-  return taken.has(id) ? freshId(taken, random) : id;
-};
-
-/** Gives a block another id, and returns it. */
-const renamed = (edit: Transform, { block: { pos }, id }: { block: Block; id: string }): string => {
-  edit.setNodeAttribute(pos, "id", id);
+  if (taken.has(id)) return freshId(taken, random);
+  taken.add(id);
   return id;
 };
 
@@ -32,7 +28,7 @@ export const repairIds = (edit: Transform, random: Random): void => {
   const seen = new Set<unknown>([null, LOOSE]);
   for (const block of blocks) {
     const { id } = block.node.attrs;
-    if (seen.has(id)) taken.add(renamed(edit, { block, id: freshId(taken, random) }));
+    if (seen.has(id)) edit.setNodeAttribute(block.pos, "id", freshId(taken, random));
     seen.add(id);
   }
 };

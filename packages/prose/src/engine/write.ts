@@ -5,7 +5,7 @@ import { sizeOf, startOf } from "../model/flat.js";
 import { hunksBetween, lettersIn } from "../model/letters.js";
 import { idOf } from "../model/places.js";
 import { tokensOf } from "../model/tokens.js";
-import { allWritten, deleted, hunksWritten, inserted, type TextWrite } from "../model/writes.js";
+import { deleted, hunksWritten, inserted, type TextWrite, writtenAtOnce } from "../model/writes.js";
 import { textOf } from "./fold.js";
 
 /** Blocks are the same when they have one id. One of another type is another marker to Yjs. */
@@ -37,5 +37,5 @@ export const written = (yjs: Y.Doc, [was, now]: [Node, Node]): void => {
     if (added) return inserted(text, [at, tokensOf(come)]);
     return removed ? deleted(text, [at, tokensOf(gone)]) : keptWritten(text, [at, gone, come]).flat();
   });
-  allWritten(text, [writes.flat(), { most: Infinity }]);
+  writtenAtOnce(text, [writes.flat()]);
 };

@@ -28,12 +28,6 @@ interface Naming {
   random: Random;
 }
 
-const named = (naming: Naming): string => {
-  const id = freshId(naming.taken, naming.random);
-  naming.taken.add(id);
-  return id;
-};
-
 const markersIn = (runs: readonly Run[]): Y.Map<unknown>[] => runs.flatMap(({ marker }) => (marker === null ? [] : [marker]));
 
 /** Gives an id to every block that has none, or one that an earlier block has, and returns how many it gave. */
@@ -45,7 +39,7 @@ const identify = (markers: readonly Y.Map<unknown>[], naming: Naming): number =>
     seen.add(id);
     return isCopy;
   });
-  for (const marker of copies) marker.set("id", named(naming));
+  for (const marker of copies) marker.set("id", freshId(naming.taken, naming.random));
   return copies.length;
 };
 
@@ -54,7 +48,7 @@ const wordsOf = ({ ops }: Run): string => ops.map(({ insert }) => String(insert)
 /** Gives letters that no marker of a block of text ends a paragraph, from the last to the first, and returns their words. */
 const home = (text: Y.Text, [runs, naming]: [readonly Run[], Naming]): string[] => {
   const homeless = runs.filter(({ marker }) => marker === null).toReversed();
-  for (const run of homeless) text.insertEmbed(run.start + wordsOf(run).length, new Y.Map(entriesOf(schema.nodes.textblock.create({ id: named(naming) }))));
+  for (const run of homeless) text.insertEmbed(run.start + wordsOf(run).length, new Y.Map(entriesOf(schema.nodes.textblock.create({ id: freshId(naming.taken, naming.random) }))));
   return homeless.toReversed().map(wordsOf);
 };
 
@@ -97,7 +91,6 @@ const mended = (yjs: Y.Doc, document: LiveDocument): string[] => {
  */
 export const repaired = (yjs: Y.Doc, { document, broken }: { document: LiveDocument; broken: Broken }): string[] => {
   let notices: string[] = [];
-  if (!broken.again && !broken.blocks) return notices;
   writing(yjs, [
     document,
     () => {
