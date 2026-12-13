@@ -13,6 +13,9 @@ const MOST = 2000;
 /** What a Store takes at once when nothing else is said. */
 const MAX_UPDATE_BYTES = 262_144;
 
+/** A limit large enough for several 4,096-character chunks of a paragraph, and small enough that the long moves below take several saves. */
+const LONG_UPDATE_BYTES = 10_000;
+
 /** Paragraphs of words that are nowhere else. */
 const paragraphs = (name: string, count: number): string[] =>
   Array.from({ length: count }, (_each, at) => Array.from({ length: 80 }, (_word, word) => `${name}${at}x${word}`).join(" "));
@@ -233,8 +236,8 @@ test("[LIVE-18] a block of code that is larger than one save is not moved, and t
 
 const longOf = (name: string, words: number): string => Array.from({ length: words }, (_each, at) => `${name}x${at}`).join(" ");
 
-/** Paragraphs that take more than one save to move and to bring back, under the limit that a Store has by itself. */
-const LONG = { "one paragraph": [longOf("m0", 20_000)], "six paragraphs": ["m0", "m1", "m2", "m3", "m4", "m5"].map((name) => longOf(name, 4000)) };
+/** Paragraphs that take more than one save to move and to bring back, while each paragraph fits in one. */
+const LONG = { "one paragraph": [longOf("m0", 900)], "six paragraphs": ["m0", "m1", "m2", "m3", "m4", "m5"].map((name) => longOf(name, 220)) };
 
 /** What passes between one act and the next: all is saved, or nothing yet. */
 const PAUSES = { "once it is saved": ({ doc }: Pair) => doc.rest(), "at once": () => Promise.resolve() };
@@ -254,7 +257,7 @@ const moveGone = ({ view }: Opened, { side, count }: { side: Side; count: number
 test.each(LONG_CASES)("[LIVE-12] [PROSE-19] a move of $what, larger than one save, to the $side is whole for everyone, $when undone and done again", async ({ side, what, when }) => {
   const [moved, stays] = [LONG[what], STAYS.slice(0, 3)];
   const { before, after } = { end: { before: [...moved, ...stays], after: [...stays, ...moved] }, start: { before: [...stays, ...moved], after: [...moved, ...stays] } }[side];
-  const company = await opened(before, MAX_UPDATE_BYTES);
+  const company = await opened(before, LONG_UPDATE_BYTES);
   const placesIn = async (): Promise<string[]> => (await everywhere(company)).map(({ lines }) => lines.map((line) => before.indexOf(line)).join(" "));
   const having = (lines: readonly string[]): string[] => Array.from({ length: 3 }, () => lines.map((line) => before.indexOf(line)).join(" "));
   moveGone(company.one.opened, { side, count: moved.length });
