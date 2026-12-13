@@ -7,6 +7,6 @@ export const fileProblem = ({ blob, limits }: { blob: string; limits: FilesLimit
   base64Size(blob) > limits.maxFileBytes
     ? {
         error: "LimitExceeded",
-        message: `file of ${base64Size(blob)} bytes is larger than maxFileBytes ${limits.maxFileBytes}`,
+        message: `blob: the file has ${base64Size(blob)} bytes, and a file may have at most ${limits.maxFileBytes}. Send a smaller one, or split it.`,
       }
     : undefined;

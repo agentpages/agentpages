@@ -1,17 +1,16 @@
 import * as v from "valibot";
-import { exchange } from "../common/seal.js";
-import type { ExchangeSchemas } from "../common/validate.js";
+import { idOf, ofPage, OpIdSchema } from "../common/inputs.js";
+import { WRITTEN_PATTERN } from "../common/patterns.js";
 import {
   BodySchema,
   CountSchema,
   DescriptionSchema,
   IdSchema,
-  NoArraySchema,
-  ofPage,
   type Optional,
   pagingEntries,
   type Raw,
   TimestampSchema,
+  told,
   UuidSchema,
 } from "../common/schemas.js";
 import { ViewerSchema } from "../identity/schemas.js";
@@ -40,11 +39,13 @@ interface CommentsEntries {
   readonly comments_resolve: { opId: Raw<string>; threadId: Raw<string> };
 }
 
+const ThreadIdSchema: Raw<string> = idOf("the id of a thread, as comments_list returns it");
+
 /** The entries of the params of each comments tool, without the page they name. */
 export const COMMENTS_ENTRIES: CommentsEntries = {
   comments_list: { status: v.exactOptional(StatusSchema), ...pagingEntries },
-  comments_reply: { opId: UuidSchema, threadId: IdSchema, body: BodySchema },
-  comments_resolve: { opId: UuidSchema, threadId: IdSchema },
+  comments_reply: { opId: OpIdSchema, threadId: ThreadIdSchema, body: BodySchema },
+  comments_resolve: { opId: OpIdSchema, threadId: ThreadIdSchema },
 };
 
 export const ThreadsSchema: Raw<CommentsListResult> = v.object({
@@ -52,14 +53,10 @@ export const ThreadsSchema: Raw<CommentsListResult> = v.object({
   nextCursor: v.exactOptional(v.string()),
 });
 
-export const COMMENTS_TOOL_PARAMS: { readonly [T in keyof CommentsTools]: Raw<CommentsTools[T]["params"]> } = {
-  comments_list: v.pipe(NoArraySchema, ofPage(COMMENTS_ENTRIES.comments_list)),
-  comments_reply: ofPage(COMMENTS_ENTRIES.comments_reply),
-  comments_resolve: ofPage(COMMENTS_ENTRIES.comments_resolve),
-};
+const WrittenSchema: Raw<string> = told(v.pipe(v.string(), v.regex(WRITTEN_PATTERN)), "your reply: text of 1 to 65536 characters");
 
-export const COMMENTS_TOOL_SCHEMAS: ExchangeSchemas<CommentsTools> = {
-  comments_list: exchange(COMMENTS_TOOL_PARAMS.comments_list, ThreadsSchema),
-  comments_reply: exchange(COMMENTS_TOOL_PARAMS.comments_reply, ThreadSchema),
-  comments_resolve: exchange(COMMENTS_TOOL_PARAMS.comments_resolve, ThreadSchema),
+export const COMMENTS_TOOL_PARAMS: { readonly [T in keyof CommentsTools]: Raw<CommentsTools[T]["params"]> } = {
+  comments_list: ofPage(COMMENTS_ENTRIES.comments_list),
+  comments_reply: ofPage({ ...COMMENTS_ENTRIES.comments_reply, body: WrittenSchema }),
+  comments_resolve: ofPage(COMMENTS_ENTRIES.comments_resolve),
 };

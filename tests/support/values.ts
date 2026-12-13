@@ -12,6 +12,9 @@ export interface Shape {
   /** The shape of each item of a list of a fixed length. */
   items?: Shape[];
   options?: Shape[];
+  /** The rule the keys of a map follow. */
+  key?: Simple;
+  bounds?: Bounds;
   /** Whether the object is refused for fields the spec does not name, where others ignore them. */
   closed?: boolean;
 }
@@ -68,6 +71,7 @@ export const array = (item: Shape, { min, max }: Bounds = ANY_LENGTH): Shape => 
   valid: fc.array(item.valid, { minLength: min, maxLength: Math.max(min, 3) }),
   fields: [],
   item,
+  bounds: { min, max },
 });
 
 /** A list with one item of each shape, in order. */
@@ -94,6 +98,7 @@ export const record = (item: Shape, key: Simple = anyKey): Shape => ({
   valid: fc.dictionary(validKey(key), item.valid, { maxKeys: 3, noNullPrototype: true }),
   fields: [],
   item,
+  key,
 });
 
 const hasField = (value: JsonObject, { name, optional, shape }: Field): boolean =>

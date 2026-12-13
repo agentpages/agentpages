@@ -57,20 +57,20 @@ const inserting = (element: object): object => ({ op: "insert", elements: [eleme
 const placing = (more: object): object => ({ op: "place", target: { element: "a" }, at: { free: true }, ...more });
 
 const WRONG: [string, object, unknown[]][] = [
-  ["an op that there is not", { op: "paint" }, [expect.stringMatching(/^ops\.0\.op: Expected .*"insert"/u)]],
-  ["a kind that there is not", inserting({ kind: "frame" }), [expect.stringMatching(/^ops\.0\.elements\.0\.kind: Expected .*"sticky"/u)]],
-  ["a property that there is not", inserting({ kind: "sticky", colour: "red" }), [expect.stringMatching(/^ops\.0\.elements\.0\.colour: Expected one of id, kind, at, holds, size, /u)]],
-  ["a colour that is no name", inserting({ kind: "sticky", fill: "#fff" }), [expect.stringMatching(/^ops\.0\.elements\.0\.fill: Expected .*"yellow"/u)]],
-  ["what a group holds", inserting({ kind: "group", holds: [{ kind: "text", at: [0.5, 0] }] }), ["ops.0.elements.0.holds.0.at.0: Expected integer"]],
-  ["a coordinate beyond the board", inserting({ kind: "text", at: [0, 1_000_001] }), ["ops.0.elements.0.at.1: Expected <=1000000"]],
-  ["a side of nothing", inserting({ kind: "text", size: [0, 1] }), ["ops.0.elements.0.size.0: Expected >=1"]],
-  ["a size of three", inserting({ kind: "text", size: [1, 1, 1] }), ["ops.0.elements.0.size.2: Expected never"]],
-  ["a target of no form", { op: "copy", target: { id: "a" } }, ["ops.0.target: Expected { element }, { elements } or { where }"]],
-  ["a spot of no form", placing({ at: { x: 1 } }), ["ops.0.at: Expected { x, y }, { beside, side, gap? } or { free: true }"]],
-  ["a gap below nothing", placing({ arrange: { as: "row", gap: -1 } }), ["ops.0.arrange.gap: Expected >=0"]],
-  ["a grid without columns", placing({ arrange: { as: "grid", columns: 0 } }), ["ops.0.arrange.columns: Expected >=1"]],
-  ["a set of a place", { op: "set", target: { element: "a" }, set: { at: [0, 0] } }, ["ops.0.set: Expected no at, for set moves nothing: send the op place"]],
-  ["a move to no place", { op: "move", target: { element: "a" }, to: { id: "b" }, side: "end" }, ["ops.0.to: Expected { element } or { board: true }"]],
+  ["an op that there is not", { op: "paint" }, [expect.stringMatching(/^ops\.0\.op: must be .*"insert"/u)]],
+  ["a kind that there is not", inserting({ kind: "frame" }), [expect.stringMatching(/^ops\.0\.elements\.0\.kind: must be .*"sticky"/u)]],
+  ["a property that there is not", inserting({ kind: "sticky", colour: "red" }), [expect.stringMatching(/^ops\.0\.elements\.0\.colour: there is no such field/u)]],
+  ["a colour that is no name", inserting({ kind: "sticky", fill: "#fff" }), [expect.stringMatching(/^ops\.0\.elements\.0\.fill: must be .*"yellow"/u)]],
+  ["what a group holds", inserting({ kind: "group", holds: [{ kind: "text", at: [0.5, 0] }] }), [expect.stringMatching(/^ops\.0\.elements\.0\.holds\.0\.at\.0: must be a whole number/u)]],
+  ["a coordinate beyond the board", inserting({ kind: "text", at: [0, 1_000_001] }), [expect.stringMatching(/^ops\.0\.elements\.0\.at\.1: must be a whole number/u)]],
+  ["a side of nothing", inserting({ kind: "text", size: [0, 1] }), [expect.stringMatching(/^ops\.0\.elements\.0\.size\.0: must be a whole number from 1/u)]],
+  ["a size of three", inserting({ kind: "text", size: [1, 1, 1] }), [expect.stringMatching(/^ops\.0\.elements\.0\.size: must be a pair of width and height/u)]],
+  ["a target of no form", { op: "copy", target: { id: "a" } }, [expect.stringMatching(/^ops\.0\.target: must be /u)]],
+  ["a spot of no form", placing({ at: { x: 1 } }), [expect.stringMatching(/^ops\.0\.at\.y: missing\./u)]],
+  ["a gap below nothing", placing({ arrange: { as: "row", gap: -1 } }), [expect.stringMatching(/^ops\.0\.arrange\.gap: must be a whole number from 0/u)]],
+  ["a grid without columns", placing({ arrange: { as: "grid", columns: 0 } }), [expect.stringMatching(/^ops\.0\.arrange\.columns: must be a whole number from 1/u)]],
+  ["a set of a place", { op: "set", target: { element: "a" }, set: { at: [0, 0] } }, [expect.stringMatching(/^ops\.0\.set\.at: there is no such field/u)]],
+  ["a move to no place", { op: "move", target: { element: "a" }, to: { id: "b" }, side: "end" }, [expect.stringMatching(/^ops\.0\.to: must be /u)]],
 ];
 
 test.each(WRONG)("[BOARD-25] %s is refused, with where it is and what may stand there", (...[, op, issues]) => {
@@ -81,7 +81,7 @@ const setting = (set: unknown): unknown => told(EDIT.params, { ...ids, ops: [{ o
 
 test("[BOARD-25] an end of a line is an id or a point, and words are a text that is not too long", () => {
   expect([setting({ from: { element: "b" } }), setting({ text: "a".repeat(4001) }), setting({ points: "1" }), setting(null), setting("bad")]).toStrictEqual([
-    ["ops.0.set.from: Expected the id of an element or { x, y }"],
+    [expect.stringMatching(/^ops\.0\.set\.from: must be /u)],
     [expect.stringMatching(/^ops\.0\.set\.text: /u)],
     [expect.stringMatching(/^ops\.0\.set\.points: /u)],
     [expect.stringMatching(/^ops\.0\.set: /u)],
@@ -98,21 +98,21 @@ test("[BOARD-2] [BOARD-25] an edit takes up to 100 ops and refuses 101", () => {
   const more = [...hundred, one];
 
   expect(told(EDIT.params, { ...ids, ops: hundred })).toStrictEqual({ ...ids, ops: hundred });
-  expect(told(EDIT.params, { ...ids, ops: more })).toStrictEqual(["ops: Expected at most 100 ops in an edit, and the others in the next one"]);
+  expect(told(EDIT.params, { ...ids, ops: more })).toStrictEqual(["ops: at most 100 ops in an edit, and the others in the next one"]);
   expect(told(BoardAskSchema, { ops: more, files: [] })).toStrictEqual(["ops: Expected at most 100 ops in an edit, and the others in the next one"]);
 });
 
 test("[BOARD-9] [BOARD-25] elements far deeper in each other than a board holds are refused before they are looked through", () => {
   expect(told(BoardAskSchema, { ops: [inserting(nested(63))], files: [] })).toStrictEqual({ ops: [inserting(nested(63))], files: [] });
-  expect(told(EDIT.params, { ...ids, ops: [inserting(nested(60_000))] })).toStrictEqual(["ops: Expected elements at most 64 deep in each other"]);
+  expect(told(EDIT.params, { ...ids, ops: [inserting(nested(60_000))] })).toStrictEqual(["ops: elements at most 64 deep in each other"]);
 });
 
 const reading = (view: object): unknown => told(READ.params, { pageId: ids.pageId, view });
 
 test("[BOARD-25] views of no form are refused", () => {
   expect([reading({ kind: "outline" }), reading({ kind: "region", box: { x: 0, y: 0, w: 0, h: 1 } }), reading({ kind: "search", text: " " })]).toStrictEqual([
-    [expect.stringMatching(/^view\.kind: Expected .*"since"/u)],
-    ["view.box.w: Expected >=1"],
+    [expect.stringMatching(/^view\.kind: must be .*"since"/u)],
+    ["view.box.w: must be a whole number from 1 to 2000000, not 0."],
     [expect.stringMatching(/^view\.text: /u)],
   ]);
 });

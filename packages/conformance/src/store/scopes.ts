@@ -1,5 +1,5 @@
 import { anonymous, type Cases, DELETE, deleting, having, LINK_READ, LINK_WRITE, objectOfBytes, text, times, viewer } from "./kit.js";
-import { actorOf, after, COMMIT, COMMITS, committing, doc, limitsOf, listing, mine, onlyIf, put, seqOf, seqsAfter, shared, STATE_GET, STATE_LIST, stored, toolsOf, viewOf } from "./surface.js";
+import { actorOf, after, COMMIT, COMMITS, committing, doc, limitsOf, listing, mine, onlyIf, put, seqOf, seqsAfter, shared, STATE_GET, STATE_LIST, stored, toolsOf, touching, viewOf } from "./surface.js";
 
 export const SCOPE_CASES: Cases = {
   "[STATE-5] page scope documents are shared by every viewer of the page, and with its agent": async (driver) => {
@@ -120,7 +120,7 @@ export const SCOPE_CASES: Cases = {
     const refused = await Promise.all([
       owner.fails(STATE_GET, mine(doc("a"))),
       owner.fails(STATE_LIST, mine(listing())),
-      owner.fails(COMMIT, mine(committing([]))),
+      owner.fails(COMMIT, mine(touching())),
       owner.fails(COMMITS, mine(after(0))),
     ]);
     return { got: [refused, await owner.ok(COMMITS, after(0))], want: [times(4, "Forbidden"), { commits: [], seq: 0 }] };
@@ -131,7 +131,7 @@ export const SCOPE_CASES: Cases = {
     const [nowhere, owner, nobody] = [toolsOf(driver, { by: 1, on: 2 }), toolsOf(driver, { by: 1, on: 1 }), viewOf(driver, anonymous(url))];
     const [read, first] = [doc("a"), put("a", {})];
     const tooLarge = [put("b", objectOfBytes(limitsOf(driver).maxDocumentBytes + 1))];
-    const malformedFirst = [await nowhere.fails(STATE_GET, having(read, ["scope", text(1)])), await nowhere.fails(COMMIT, committing([first, first]))];
+    const malformedFirst = [await nowhere.fails(STATE_GET, having(read, { scope: text(1) })), await nobody.fails(COMMIT, committing([first, first]))];
     const namedNext = [await nowhere.fails(COMMIT, mine(committing(tooLarge))), await nowhere.fails(COMMITS, after(1))];
     const accessNext = [
       await toolsOf(driver, { by: 2, on: 1 }).fails(COMMIT, mine(committing(tooLarge))),

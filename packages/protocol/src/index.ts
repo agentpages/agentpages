@@ -34,6 +34,7 @@ export * from "./files/limits.js";
 export type * from "./host-operations/operations.js";
 export { HOST_OPERATION_SCHEMAS } from "./host-operations/schemas.js";
 export type * from "./host-operations/types.js";
+export * from "./input/words.js";
 export type * from "./files/methods.js";
 export type * from "./files/types.js";
 export type * from "./identity/methods.js";

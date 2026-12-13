@@ -27,8 +27,6 @@ import type * as Protocol from "@agentpages/protocol";
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;
 type Flat<T> = { [K in keyof T]: T[K] };
-type McpUiCsp = Protocol.McpUiCsp;
-type McpUiPermissions = Protocol.McpUiPermissions;
 type JsonSchema = Protocol.JsonSchema;
 
 interface StandardSchemaV1<Input = unknown, Output = Input> {
@@ -61,7 +59,7 @@ const exchangeChecks = (registry: string) => ({ name, params, result }: Exchange
 
 const source = [
   PRELUDE,
-  typeBlocks,
+  typeOf(typeBlocks),
   ...declaredNames.map(declarationCheck),
   ...methodRows.flatMap(exchangeChecks("Methods")),
   ...[...toolRows, ...methodToolRows].flatMap(exchangeChecks("Tools")),

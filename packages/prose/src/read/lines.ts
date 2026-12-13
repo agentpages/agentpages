@@ -29,10 +29,15 @@ export const headOf = (blocks: readonly Block[], block: Block): string => `@${id
 const indentOf = ({ node }: Block): string => "  ".repeat(depthOf(node));
 
 /** A block in one line: its id, its hash and how it starts. */
-export const lineIn =
+const lineIn =
   (blocks: readonly Block[]) =>
   (block: Block): string =>
     `${headOf(blocks, block)} ${indentOf(block)}${wordsOf(blocks, block)}`.trimEnd();
+
+const EMPTY = 'The document has no text yet. Insert some at { "root": true }.';
+
+/** How every block starts, a line each. */
+export const outlineOf = (blocks: readonly Block[]): string => (blocks.length === 0 ? EMPTY : blocks.map(lineIn(blocks)).join("\n"));
 
 /** An item with its number, as it stands alone. */
 const numbered = (blocks: readonly Block[], block: Block): Node =>

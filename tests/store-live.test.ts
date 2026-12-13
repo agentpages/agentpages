@@ -1,7 +1,7 @@
 import { LETTERS } from "@agentpages/conformance";
 import { fromBase64, LIVE_SCHEMAS, type LiveEditResult, type StateGetResult, TOOL_SCHEMAS } from "@agentpages/protocol";
 import { createMemoryStorage, type StoreConfig } from "@agentpages/server";
-import type { Storage } from "@agentpages/storage";
+import type { Storage, Value } from "@agentpages/storage";
 import { afterAll, describe, expect, test } from "vitest";
 import { sqliteFiles } from "./support/sqlite.ts";
 import { ADVERTISED, ALICE, ask, BOB, call, callEach, committed, declaring, errorOf, failureOf, inTurn, op, PAGE, publishing, put, resultOf, saved, share, transactingAs, uuid, world, type World } from "./support/store.ts";
@@ -21,6 +21,17 @@ const withTexts = async (storage: Storage = createMemoryStorage()): Promise<Worl
   const target = world({ ports: { storage } });
   await callEach(target, LIVE_PAGE);
   return target;
+};
+
+/** `storage`, with these rows put in it in one run. A disk that syncs slowly does so once, however many they are. */
+const holding = async (storage: Storage, rows: [string, Value][]): Promise<Storage> => {
+  await storage.transact(["rows"], (tx) => {
+    rows.forEach(([key, value]) => {
+      tx.put(key, value);
+    });
+    return Promise.resolve();
+  });
+  return storage;
 };
 
 /** A line whose id is `length` characters long. */
@@ -63,17 +74,19 @@ describe.each(STORAGES)("over %s", (_, storage) => {
 
   test("[LIVE-10] a document of hundreds of revisions is read from no more than 256 rows, and none of its revisions is lost", async () => {
     const read256: number[] = [];
-    const kept = storage();
-    const counting = transactingAs(kept, (tx) => ({
-      scan: async (range) => {
-        const rows = await tx.scan(range);
-        read256.push(rows.length);
-        return rows;
-      },
-    }));
-    const target = await withTexts(counting);
-    await inTurn(Array.from({ length: 520 }, (_each, n) => n), (n) => call(target, committed(100 + n, [merge(`${n}=`)])));
-    const rows = await kept.scan({ prefix: "", limit: 10_000 });
+    const counting = (from: Storage): Storage =>
+      transactingAs(from, (tx) => ({
+        scan: async (range) => {
+          const rows = await tx.scan(range);
+          read256.push(rows.length);
+          return rows;
+        },
+      }));
+    const written = createMemoryStorage();
+    const writer = await withTexts(counting(written));
+    await inTurn(Array.from({ length: 520 }, (_each, n) => n), (n) => call(writer, committed(100 + n, [merge(`${n}=`)])));
+    const rows = await written.scan({ prefix: "", limit: 10_000 });
+    const target = world({ ports: { storage: counting(await holding(storage(), rows)) } });
     const under = (part: string): unknown[] => rows.filter(([key]) => key.includes(part));
 
     expect(Math.max(...read256)).toBe(256);
@@ -88,6 +101,14 @@ describe.each(STORAGES)("over %s", (_, storage) => {
 
     expect(JSON.stringify(await saved(target.storage))).not.toContain("texts/a");
   });
+});
+
+test("[LIVE-11] a revision that a live document never had is not found, and the message names it", async () => {
+  const target = await withTexts();
+  await call(target, committed(2, [merge("a=o")]));
+  const answer = await target.read({ input: reading({ revision: 9 }), principal: ALICE });
+
+  expect(failureOf(answer)).toMatchObject({ error: "NotFound", message: "The document does not exist at revision 9." });
 });
 
 test("[LIVE-10] a sweep of the commits of a live document leaves every revision of it", async () => {
@@ -132,7 +153,11 @@ test("[ERR-3] the message of an op or a read that is not for its collection name
     await target.read({ input: reading({ collection: "tasks" }), principal: ALICE }),
   ];
 
-  expect(refused.map((answer) => /tasks|texts/u.exec(String(failureOf(answer)?.message))?.[0])).toStrictEqual(["tasks", "texts", "tasks"]);
+  expect(refused.map((answer) => failureOf(answer)?.message)).toStrictEqual([
+    "ops[0].op: merge is for a live collection, and tasks is not one. Send a put with the whole data.",
+    "ops[0].op: texts is live, so a put cannot change it. Use the tool that edits it, such as doc_edit for a document.",
+    expect.stringContaining("tasks"),
+  ]);
 });
 
 test("[LIVE-3] [LIVE-9] the Store writes to a document in one session for as long as the page, through a delete", async () => {
@@ -219,14 +244,14 @@ test("[LIVE-15] a Store that advertises a model it does not have is refused, and
 
   expect(() => world({ config: { capability: advertising([LETTERS, "none"]) } })).toThrow(new RangeError("The Store has no model none."));
   expect(() => world({ config: { capability: advertising([]) } })).not.toThrow();
-  expect(failureOf(published)).toMatchObject({ error: "InvalidParams", message: "collections.texts.live: the Store has no model letters" });
+  expect(failureOf(published)).toMatchObject({ error: "InvalidParams", message: "collections.texts.live: there is no model letters. There are none." });
 });
 
 test("[TYPES-12] a collection that stops being live is named", async () => {
   const target = await withTexts();
   const answer = await call(target, ["types_publish", { ...declaring("deck", 9), baseVersion: 1, collections: { texts: { schema: {} } } }]);
 
-  expect(failureOf(answer)).toMatchObject({ error: "InvalidParams", message: "The collection texts cannot stop or start being live, or change its model." });
+  expect(failureOf(answer)).toMatchObject({ error: "InvalidParams", message: expect.stringMatching(/^collections\.texts: .*another name\.$/u) as unknown });
 });
 
 test("[REL-27] a live document whose model the Store no longer has, or whose bytes the storage damaged, is an Internal error", async () => {

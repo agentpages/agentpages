@@ -33,12 +33,12 @@ const reaches = (after: After, { commits, seq }: StateCommitsResult): boolean =>
 const commitsAfter = async (tx: Reader, after: After): Promise<Outcome<StateCommitsResult>> => {
   const { scope, since, limit } = after;
   const seq = await seqOf(tx, scope);
-  if (since > seq) return refuse({ error: "InvalidParams", message: `since ${since} is beyond the current seq ${seq}.` });
+  if (since > seq) return refuse({ error: "InvalidParams", message: `since: ${since} is beyond the last commit, whose seq is ${seq}. Send since: ${seq} for what comes after it, or a lower one for what was before.` });
   const rows = await tx.scan({ prefix: logPrefix(scope), after: logKey(scope, since), limit });
   const followed = parsed(TOOL_SCHEMAS.state_commits.result, { commits: rows.map(([, stored]) => stored), seq });
   return reaches(after, followed)
     ? ok(followed)
-    : refuse({ error: "ResyncRequired", message: `The log no longer reaches since ${since}. List again.` });
+    : refuse({ error: "ResyncRequired", message: `The commits after ${since} are not all kept any more. Read the documents again with state_list, and go on from the seq it returns.` });
 };
 
 /** Every commit of a scope after one, while the log has them all. */

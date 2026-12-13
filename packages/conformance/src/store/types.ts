@@ -19,22 +19,26 @@ import {
   times,
   type,
   TYPE_GET,
+  TYPE_GUIDE,
   TYPE_LIST,
   TYPE_PUBLISH,
   typed,
   viewer,
 } from "./kit.js";
 
+/** The params that ask type 1 for these topics. */
+const asking = (...topics: string[]): unknown => ({ ...readingType(1), topics });
+
 /** The params that publish a version of type 1 with these collections. */
-const declaring = (baseVersion: number, collections: unknown): unknown => having(type(1, baseVersion), ["collections", collections]);
+const declaring = (baseVersion: number, collections: unknown): unknown => having(type(1, baseVersion), { collections });
 
 const flat = collection({});
 
 export const TYPES_CASES: Cases = {
   "[TYPES-1] types_publish creates a type and returns its TypeInfo": async (driver) => {
     const collections = { slides: { schema: { type: "object", required: ["title"] } }, notes: { schema: {} } };
-    const exports = { pptx: { title: text(2), mimeType: text(3), extension: text(4) } };
-    const deck = await actingAs(driver, agent(1)).ok(TYPE_PUBLISH, { ...type(1, 0), instructions: text(5), collections, exports });
+    const exports = { pptx: { title: text(2), mimeType: "application/zip", extension: text(4) } };
+    const deck = await actingAs(driver, agent(1)).ok(TYPE_PUBLISH, { ...type(1, 0), guides: { slides: text(5), notes: text(6) }, collections, exports });
     return {
       got: deck,
       want: {
@@ -42,9 +46,9 @@ export const TYPES_CASES: Cases = {
         version: 1,
         title: "Text 1",
         description: "Text 1",
-        instructions: "Text 5",
+        topics: ["notes", "slides"],
         collections: { slides: { schema: { type: "object", required: ["title"] } }, notes: { schema: {} } },
-        exports: { pptx: { title: "Text 2", mimeType: "Text 3", extension: "Text 4" } },
+        exports: { pptx: { title: "Text 2", mimeType: "application/zip", extension: "Text 4" } },
         updatedAt: deck.updatedAt,
       },
     };
@@ -52,21 +56,21 @@ export const TYPES_CASES: Cases = {
 
   "[TYPES-2] types_get returns the TypeInfo and exactly the content that was published": async (driver) => {
     const alice = actingAs(driver, agent(1));
-    const first = await alice.ok(TYPE_PUBLISH, having(type(1, 0), ["content", { html: markup(2), ...guards(2) }]));
+    const first = await alice.ok(TYPE_PUBLISH, having(type(1, 0), { content: { html: markup(2), ...guards(2) } }));
     tick(driver);
-    const second = await alice.ok(TYPE_PUBLISH, having(type(1, 1), ["title", text(3)]));
+    const second = await alice.ok(TYPE_PUBLISH, having(type(1, 1), { title: text(3) }));
     return {
       got: [
-        await alice.ok(TYPE_GET, having(readingType(1), ["version", 1])),
+        await alice.ok(TYPE_GET, having(readingType(1), { version: 1 })),
         await alice.ok(TYPE_GET, readingType(1)),
-        await alice.fails(TYPE_GET, having(readingType(1), ["version", 3])),
+        await alice.fails(TYPE_GET, having(readingType(1), { version: 3 })),
         await alice.fails(TYPE_GET, readingType(2)),
         timeOf(second.updatedAt) - timeOf(first.updatedAt),
         second.title,
       ],
       want: [
-        { ...first, content: { html: markup(2), ...guards(2) } },
-        { ...second, content: { html: "<!doctype html><title>1</title>" } },
+        { ...first, guides: { filling: text(1) }, content: { html: markup(2), ...guards(2) } },
+        { ...second, guides: { filling: text(1) }, content: { html: "<!doctype html><title>1</title>" } },
         "NotFound",
         "NotFound",
         1000,
@@ -94,7 +98,7 @@ export const TYPES_CASES: Cases = {
     const stale = [await alice.fails(TYPE_PUBLISH, type(1, 0)), await alice.fails(TYPE_PUBLISH, type(1, 2))];
     const second = await alice.ok(TYPE_PUBLISH, { ...type(1, 1), title: text(2), content: { html: markup(2) } });
     return {
-      got: [[early, ...stale], [first.version, second.version, second.title], await alice.ok(TYPE_GET, having(readingType(1), ["version", 1]))],
+      got: [[early, ...stale], [first.version, second.version, second.title], await alice.ok(TYPE_GET, having(readingType(1), { version: 1 }))],
       want: [times(3, "Conflict"), [1, 2, text(2)], { ...before, title: text(1), content: { html: markup(1) } }],
     };
   },
@@ -107,26 +111,50 @@ export const TYPES_CASES: Cases = {
         await bob.fails(TYPE_PUBLISH, type(1, 1)),
         await bob.ok(TYPE_GET, readingType(1)),
         await bob.ok(TYPE_LIST, {}),
-        (await bob.ok(PUBLISH, having(page(1, 0), ["content", typed(1, 1)]))).version,
+        (await bob.ok(PUBLISH, having(page(1, 0), { content: typed(1, 1) }))).version,
         (await bob.ok(GET, reading(1))).content,
         (await alice.ok(TYPE_PUBLISH, type(1, 1))).version,
       ],
-      want: ["Forbidden", { ...deck, content: { html: markup(1) } }, { types: [deck] }, 1, typed(1, 1), 2],
+      want: ["Forbidden", { ...deck, guides: { filling: text(1) }, content: { html: markup(1) } }, { types: [deck] }, 1, typed(1, 1), 2],
     };
   },
 
   "[TYPES-6] types_list orders by typeId, ascending by code point": async (driver) => {
     const alice = actingAs(driver, agent(1));
     const ids = ["b", "B", "a_1", "a-1", "10", "9"];
-    await Promise.all(ids.map((id) => alice.ok(TYPE_PUBLISH, having(type(1, 0), ["typeId", id]))));
+    await Promise.all(ids.map((id) => alice.ok(TYPE_PUBLISH, having(type(1, 0), { typeId: id }))));
     const { types } = await alice.ok(TYPE_LIST, {});
     return { got: types.map((listed) => listed.typeId), want: ["10", "9", "B", "a-1", "a_1", "b"] };
   },
 
+  "[TYPES-16] [TYPES-18] types_guide returns the topics it names, of the current version of a type": async (driver) => {
+    const [alice, bob] = [actingAs(driver, agent(1)), actingAs(driver, agent(2))];
+    await alice.ok(TYPE_PUBLISH, type(1, 0));
+    await alice.ok(TYPE_PUBLISH, having(type(1, 1), { guides: { slides: text(2), notes: text(3), constructor: text(4) } }));
+    return {
+      got: [
+        await bob.ok(TYPE_GUIDE, asking("slides", "constructor", "slides")),
+        await bob.fails(TYPE_GUIDE, asking("slides", "filling")),
+        await bob.fails(TYPE_GUIDE, asking("toString")),
+        await bob.fails(TYPE_GUIDE, { ...readingType(2), topics: ["slides"] }),
+        await bob.fails(TYPE_GUIDE, asking()),
+      ],
+      want: [{ guides: { slides: text(2), constructor: text(4) } }, ...times(3, "NotFound"), "InvalidParams"],
+    };
+  },
+
+  "[TYPES-17] the topics of a type are the keys of its guides, ascending by code point": async (driver) => {
+    const alice = actingAs(driver, agent(1));
+    const ids = ["b", "B", "a_1", "a-1", "10", "9"];
+    const deck = await alice.ok(TYPE_PUBLISH, having(type(1, 0), { guides: Object.fromEntries(ids.map((id) => [id, text(1)])) }));
+    const notAnId = await alice.fails(TYPE_PUBLISH, having(type(1, 1), { guides: { "not an id": text(1) } }));
+    return { got: [deck.topics, notAnId], want: [["10", "9", "B", "a-1", "a_1", "b"], "InvalidParams"] };
+  },
+
   "[TYPES-7] a typed page renders the html, csp and permissions of its type version": async (driver) => {
     const alice = actingAs(driver, agent(1));
-    await alice.ok(TYPE_PUBLISH, having(type(1, 0), ["content", { html: markup(2), ...guards(3) }]));
-    const { url } = await alice.ok(PUBLISH, having(page(1, 0), ["content", typed(1, 1)]));
+    await alice.ok(TYPE_PUBLISH, having(type(1, 0), { content: { html: markup(2), ...guards(3) } }));
+    const { url } = await alice.ok(PUBLISH, having(page(1, 0), { content: typed(1, 1) }));
     return {
       got: [(await opens(driver, viewer(1, url))).view, (await alice.ok(GET, reading(1))).content],
       want: [
@@ -139,19 +167,19 @@ export const TYPES_CASES: Cases = {
   "[TYPES-8] pages_publish with a type or a type version that does not exist is not found": async (driver) => {
     const alice = actingAs(driver, agent(1));
     await alice.ok(TYPE_PUBLISH, type(1, 0));
-    const missing = [typed(2, 1), typed(1, 2), typed(1, 0)].map((content) => alice.fails(PUBLISH, having(page(1, 0), ["content", content])));
+    const missing = [typed(2, 1), typed(1, 2), typed(1, 0)].map((content) => alice.fails(PUBLISH, having(page(1, 0), { content })));
     const refused = await Promise.all(missing);
-    await alice.ok(PUBLISH, having(page(1, 0), ["content", typed(1, 1)]));
+    await alice.ok(PUBLISH, having(page(1, 0), { content: typed(1, 1) }));
     return { got: [refused, (await alice.ok(GET, reading(1))).content], want: [times(3, "NotFound"), typed(1, 1)] };
   },
 
   "[TYPES-10] a page moves to a newer type version only when a version of the page names it": async (driver) => {
     const alice = actingAs(driver, agent(1));
     const first = await alice.ok(TYPE_PUBLISH, type(1, 0));
-    const { url } = await alice.ok(PUBLISH, having(page(1, 0), ["content", typed(1, 1)]));
-    const second = await alice.ok(TYPE_PUBLISH, having(type(1, 1), ["content", { html: markup(2) }]));
+    const { url } = await alice.ok(PUBLISH, having(page(1, 0), { content: typed(1, 1) }));
+    const second = await alice.ok(TYPE_PUBLISH, having(type(1, 1), { content: { html: markup(2) } }));
     const before = await opens(driver, viewer(1, url));
-    await alice.ok(PUBLISH, having(page(1, 1), ["content", typed(1, 2)]));
+    await alice.ok(PUBLISH, having(page(1, 1), { content: typed(1, 2) }));
     const after = await opens(driver, viewer(1, url));
     return {
       got: [before.view, before.type, after.view, after.type],
@@ -161,13 +189,13 @@ export const TYPES_CASES: Cases = {
 
   "[TYPES-13] a key of exports is an id other than pdf": async (driver) => {
     const alice = actingAs(driver, agent(1));
-    const format = { title: text(1), mimeType: text(2), extension: text(3) };
-    const reserved = await alice.fails(TYPE_PUBLISH, having(type(1, 0), ["exports", { pdf: format }]));
-    const notAnId = await alice.fails(TYPE_PUBLISH, having(type(1, 0), ["exports", { "not an id": format }]));
-    const deck = await alice.ok(TYPE_PUBLISH, having(type(1, 0), ["exports", { "pdf-a_2": format }]));
+    const format = { title: text(1), mimeType: "application/zip", extension: text(3) };
+    const reserved = await alice.fails(TYPE_PUBLISH, having(type(1, 0), { exports: { pdf: format } }));
+    const notAnId = await alice.fails(TYPE_PUBLISH, having(type(1, 0), { exports: { "not an id": format } }));
+    const deck = await alice.ok(TYPE_PUBLISH, having(type(1, 0), { exports: { "pdf-a_2": format } }));
     return {
       got: [reserved, notAnId, deck.exports],
-      want: ["InvalidParams", "InvalidParams", { "pdf-a_2": { title: "Text 1", mimeType: "Text 2", extension: "Text 3" } }],
+      want: ["InvalidParams", "InvalidParams", { "pdf-a_2": { title: "Text 1", mimeType: "application/zip", extension: "Text 3" } }],
     };
   },
 

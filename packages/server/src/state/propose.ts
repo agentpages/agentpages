@@ -3,7 +3,7 @@ import type { Tx } from "@agentpages/storage";
 import { revise } from "../live/revise.js";
 import { type Context, ok, type Outcome, refuse } from "../pipeline/index.js";
 import { misfit } from "../types/conform.js";
-import { applied, stale } from "./apply.js";
+import { applied, missing, stale } from "./apply.js";
 import { type Before, readBefore, type StoreOp } from "./records.js";
 import { saveCommit } from "./save.js";
 import type { Within } from "./scope.js";
@@ -48,6 +48,6 @@ export const proposed = async (tx: Tx, proposal: Proposal): Promise<Outcome<Prop
   if (wrong !== undefined) return refuse(wrong);
   const before = await revise(tx, { deps, limits, scope, principal, models, before: await readBefore(tx, { scope, ops }) });
   if (!before.ok) return before;
-  const refused = stale(before.value);
+  const refused = stale(before.value) ?? (principal.kind === "agent" ? missing(before.value) : undefined);
   return refused === undefined ? ok(await made(tx, [proposal, before.value])) : refuse(refused);
 };

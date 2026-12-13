@@ -1,4 +1,5 @@
 import * as fc from "fast-check";
+import { BOARD_STATED, isStroke, strokeOf, strokes } from "./board-rules.ts";
 import { numberIn, textIn } from "./spec.ts";
 
 export interface Rule {
@@ -7,8 +8,6 @@ export interface Rule {
   valid: fc.Arbitrary<unknown>;
   near: fc.Arbitrary<unknown>;
 }
-
-const countIn = (sentence: RegExp): number => Number(textIn(sentence).replaceAll(",", ""));
 
 /** What section 2.1 and the sections it points to state in numbers and words. */
 const STATED = {
@@ -21,14 +20,7 @@ const STATED = {
   nameFrom: numberIn(/`mimeType` are (\d+) to \d+ characters/u),
   nameTo: numberIn(/`mimeType` are \d+ to (\d+) characters/u),
   descriptionTo: numberIn(/`quote` are at most (\d+)\./u),
-  bodyTo: numberIn(/`instructions` are at most (\d+)\./u),
-  coordinate: countIn(/a coordinate is from −[\d,]+ to ([\d,]+),/u),
-  boardSide: countIn(/and a side from 1 to ([\d,]+)\./u),
-  gap: countIn(/A `gap` is 0 to ([\d,]+) and/u),
-  columns: countIn(/`columns` 1 to ([\d,]+)\./u),
-  span: countIn(/A side of the box of a `region` is 1 to ([\d,]+),/u),
-  boardText: countIn(/`text` is at most ([\d,]+) characters/u),
-  steps: countIn(/`points` is 1 to ([\d,]+) steps/u),
+  bodyTo: numberIn(/`guides` are at most (\d+)\./u),
   reservedFormat: textIn(/A key of `exports` is an id, as in section 2\.1, other than `(\w+)`/u),
 };
 
@@ -229,19 +221,6 @@ const integerRule = (min: number, max: number): Rule => ({
 
 const whole: Rule = { base: "number", accepts: Number.isInteger, valid: fc.integer(), near: numbers };
 
-const isWhole = (text: string): boolean => Number.isInteger(Number(text)) && String(Number(text)) === text;
-
-const isStep = (text: string): boolean => text.split(",").length === 2 && text.split(",").every(isWhole);
-
-/** Section 6.3: steps `dx,dy` with a space between. */
-const isStroke = (text: string): boolean => text.split(" ").length <= STATED.steps && text.split(" ").every(isStep);
-
-const steps: fc.Arbitrary<string> = fc.tuple(fc.integer({ min: -99, max: 99 }), fc.integer({ min: -99, max: 99 })).map((step) => step.join(","));
-
-const strokes: fc.Arbitrary<string> = fc.array(steps, { minLength: 1, maxLength: 4 }).map((all) => all.join(" "));
-
-const strokeOf = (count: number): string => Array.from({ length: count }, () => "1,0").join(" ");
-
 const isVersion = (text: string): boolean => {
   const parts = text.split(".");
   return parts.length === 2 && parts.every((part) => part.length > 0 && madeOf(DIGITS)(part));
@@ -256,12 +235,45 @@ const isCursor = (text: string): boolean => Array.from(text).every((character) =
 
 const DATES = ["2024-02-29T00:00:00.000Z", "2023-02-29T00:00:00.000Z", "2100-02-29T00:00:00.000Z", "2000-02-29T00:00:00.000Z"];
 
+const saysSomething = (text: string): boolean => text.trim() !== "";
+
+const SPACE = /\s/u;
+
+/** A type and a subtype, and after a semicolon its parameters on one line. */
+const isMediaType = (text: string): boolean => {
+  const [type = "", ...parameters] = text.split(";");
+  const parts = type.split("/");
+  return length(text) <= STATED.nameTo && parts.length === 2 && parts.every((part) => part !== "" && !SPACE.test(part)) && !/[\r\n]/u.test(parameters.join(";"));
+};
+
+const isHost = (text: string): boolean => text.split(".").every((label) => label !== "" && madeOf(`${ALPHANUMERIC}-`)(label));
+
+const isPort = (text: string): boolean => text !== "" && madeOf(DIGITS)(text);
+
+/** A scheme, a host that may start with a wildcard, and a port. */
+const isOrigin = (text: string): boolean => {
+  const [scheme = "", named = "", ...more] = text.split("://");
+  const [host = "", port = "0", ...rest] = named.split(":");
+  return ["http", "https", "ws", "wss"].includes(scheme) && [...more, ...rest].length === 0 && isHost(host.replace(/^\*\./u, "")) && isPort(port);
+};
+
 export const RULES = {
   id: stringRule({ accepts: isId, valid: ids, extremes: idExtremes }),
   exportFormat: stringRule({ accepts: isExportFormat, valid: ids.filter(isExportFormat), extremes: idExtremes }),
   uuid: stringRule({ accepts: isUuid, valid: uuids }),
   timestamp: stringRule({ accepts: isTimestamp, valid: timestamps, also: looseClocks, extremes: DATES }),
   clockReading: stringRule({ accepts: isClockReading, valid: timestamps, also: looseClocks, extremes: DATES }),
+  /** Section 5 (STORE-10): what the input of a tool asks for beyond section 2.1. */
+  filled: stringRule({ accepts: (text) => text !== "" && isBase64(text), valid: base64s.filter((text) => text !== ""), also: looseBase64s, extremes: BASE64_EXTREMES }),
+  written: {
+    base: "string",
+    accepts: (value) => isString(value) && saysSomething(value) && length(value) <= STATED.bodyTo,
+    valid: fc.string({ minLength: 1, maxLength: 20, unit: "binary" }).filter(saysSomething),
+    near: fc.oneof(fc.string({ maxLength: 3 }), fc.constantFrom("", " ", "\n\t", "\u3000", ` ${"a".repeat(STATED.bodyTo)}`, "a".repeat(STATED.bodyTo)), fc.jsonValue()),
+  },
+  mediaType: stringRule({ accepts: isMediaType, valid: fc.constantFrom("image/png", "text/plain;charset=utf-8", "application/vnd.a+json"), extremes: ["text", "text/", "/png", "a b/c", "text/plain\n", `a/${"b".repeat(253)}`, `a/${"b".repeat(254)}`] }),
+  origin: stringRule({ accepts: isOrigin, valid: fc.constantFrom("https://cdn.example", "https://*.example", "wss://live.example:8443"), extremes: ["*", "https:", "https://a.example/b", "https://", "https://*", "https://a..b", "https://a.example:"] }),
+  ordinal: integerRule(1, MAX_COUNT),
   base64: stringRule({ accepts: isBase64, valid: base64s, also: looseBase64s, extremes: BASE64_EXTREMES }),
   version: stringRule({ accepts: isVersion, valid: versions, extremes: ["0.1", "1", "1.", ".1", "1.2.3"] }),
   name: sized(STATED.nameFrom, STATED.nameTo),
@@ -271,14 +283,14 @@ export const RULES = {
   quote: stringRule({ accepts: (text) => /\S/u.test(text), valid: fc.string().map((text) => `${text}a`), extremes: [" ", "\n\t", " a "] }),
   count: integerRule(0, MAX_COUNT),
   side: integerRule(1, MAX_COUNT),
-  coordinate: integerRule(-STATED.coordinate, STATED.coordinate),
-  boardSide: integerRule(1, STATED.boardSide),
-  columns: integerRule(1, STATED.columns),
-  gap: integerRule(0, STATED.gap),
-  span: integerRule(1, STATED.span),
+  coordinate: integerRule(-BOARD_STATED.coordinate, BOARD_STATED.coordinate),
+  boardSide: integerRule(1, BOARD_STATED.boardSide),
+  columns: integerRule(1, BOARD_STATED.columns),
+  gap: integerRule(0, BOARD_STATED.gap),
+  span: integerRule(1, BOARD_STATED.span),
   whole,
-  boardText: sized(0, STATED.boardText),
-  points: stringRule({ accepts: isStroke, valid: strokes, extremes: [strokeOf(STATED.steps), strokeOf(STATED.steps + 1), "-0,1", "01,1", "1,1 "] }),
+  boardText: sized(0, BOARD_STATED.boardText),
+  points: stringRule({ accepts: isStroke, valid: strokes, extremes: [strokeOf(BOARD_STATED.steps), strokeOf(BOARD_STATED.steps + 1), "-0,1", "01,1", "1,1 "] }),
   limit: integerRule(STATED.limitFrom, STATED.limitTo),
 } satisfies Record<string, Rule>;
 

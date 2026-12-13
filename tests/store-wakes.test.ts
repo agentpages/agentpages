@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { areHeld, DEAF, headsIn, waiting } from "./support/holds.ts";
 import { gate, settle } from "./support/host.ts";
 import { call, committed, put, sharedPage } from "./support/store.ts";
@@ -18,6 +18,17 @@ test.each(FAILURES)("[HOST-17] a commit is answered though the wake after it %s,
   expect(await call(target, committed(20, [put("a")]))).toMatchObject({ kind: "result" });
   await settle();
   expect(target.wakes).toStrictEqual(recordsOf(causes));
+});
+
+test("[HOST-14] a commit that is refused wakes nobody, for nothing changed", async () => {
+  const wake = vi.fn<() => Promise<void>>(() => Promise.resolve());
+  const { target } = await sharedPage({ ports: { wake: { ...DEAF, wake } } });
+  wake.mockClear();
+  await call(target, committed(20, [{ ...put("a"), ifRevision: 7 }]));
+  const refused = wake.mock.calls.length;
+  await call(target, committed(21, [put("a")]));
+
+  expect([refused, wake.mock.calls.length]).toStrictEqual([0, 1]);
 });
 
 test("[HOST-17] a request whose watch hangs ends after waitMs, when nobody waits for it and when the Store is released", async () => {

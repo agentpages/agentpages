@@ -149,7 +149,7 @@ test("[BOARD-29] a page that is no board says what it is and what to call instea
   const target = boardWorld();
   await call(target, PUBLISHED);
   const answers = [await call(target, noting(2, { a: "one" })), await call(target, looking({ kind: "board" }))];
-  const message = "This page is HTML, not a board. Read it with pages_get and change it with pages_publish.";
+  const message = "pageId: this page is HTML, not a board. Read it with pages_get and change it with pages_publish.";
 
   expect(answers.map(failureOf)).toMatchObject([{ error: "InvalidParams", message }, { error: "InvalidParams", message }]);
 
@@ -165,11 +165,11 @@ test("[BOARD-29] a page that is no board says what it is and what to call instea
   ]);
   expect(failureOf(await call(both, ["board_read", { pageId: uuid(11), view: { kind: "board" } }]))).toMatchObject({
     error: "InvalidParams",
-    message: "This page is of the type doc, which is no board. Read it with doc_read and change it with doc_edit.",
+    message: "pageId: this page is of the type doc, which is no board. Read it with doc_read and change it with doc_edit.",
   });
   expect(failureOf(await call(both, ["doc_read", { pageId: uuid(13), view: { kind: "outline" } }]))).toMatchObject({
     error: "InvalidParams",
-    message: "This page is of the type brd, which is no document. Read it with board_read and change it with board_edit.",
+    message: "pageId: this page is of the type brd, which is no document. Read it with board_read and change it with board_edit.",
   });
 });
 

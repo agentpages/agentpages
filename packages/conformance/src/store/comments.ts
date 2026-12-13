@@ -214,8 +214,8 @@ export const COMMENTS_CASES: Cases = {
     const replies = Array.from({ length: maxThreadEntries - 1 }, () => replying(started.id, 2));
     await inTurn(replies, (reply) => bob.ok(REPLY, reply));
     const ids = [started.id, ...replies.map((reply) => reply.opId)];
-    const taken = await collected(ids, (id) => carol.fails(REPLY, having(replying(started.id, 3), ["opId", id])));
-    const refused = [await carol.fails(START, having(saying(4), ["opId", started.id])), await carol.fails(REPLY, replying(started.id, 5))];
+    const taken = await collected(ids, (id) => carol.fails(REPLY, having(replying(started.id, 3), { opId: id })));
+    const refused = [await carol.fails(START, having(saying(4), { opId: started.id })), await carol.fails(REPLY, replying(started.id, 5))];
     const { threads } = await bob.ok(THREADS, {});
     return {
       got: [taken, refused, threads.map((thread) => thread.entries.map((entry) => entry.id))],
