@@ -1,5 +1,6 @@
+import { type BoardShape, type BoardSticky, type BoardText, wordRoom } from "@agentpages/board";
 import type { BoardFinding, NewBoardElement } from "@agentpages/protocol";
-import { boxOn, point } from "./support/board.ts";
+import { boxOn, elementOn, point } from "./support/board.ts";
 import { expect, test } from "vitest";
 import { arrow, editBoard, startBoard, sticky } from "./support/board-agent.ts";
 
@@ -77,7 +78,37 @@ test("[BOARD-3] text and shape sizes grow up to 400 wide, explicit sizes and not
   const sizes = ["s", "t", "l", "small", "xl", "a"].map((id) => [boxOn(board, id)?.w, boxOn(board, id)?.h]);
   const empty = startBoard({ kind: "text", id: "empty", text: "", "text-size": "xl" });
   expect(boxOn(empty, "empty")).toStrictEqual({ x: 0, y: 0, w: 240, h: 50 });
-  expect(sizes).toStrictEqual([[244, 80], [400, 76], [332, 80], [332, 50], [400, 128], [200, 200]]);
+  expect(sizes).toStrictEqual([[244, 80], [400, 52], [332, 80], [308, 50], [400, 104], [200, 200]]);
+});
+
+const wordyOn = (board: ReturnType<typeof startBoard>, id: string): BoardSticky | BoardShape | BoardText => {
+  const element = elementOn(board, id);
+  if (element === undefined || !("text-size" in element)) throw new Error(`There is no ${id} with words.`);
+  return element;
+};
+
+const sizesIn = (finding: BoardFinding): [number, number][] => (finding.finding === "text_overflow" ? [finding.size] : []);
+
+test.each(["rect", "ellipse", "diamond"] as const)("[BOARD-3] [BOARD-7] [BOARD-22] a %s grows until its words have room in it, and one that is smaller says which size has", (shape) => {
+  const text = "Has the customer paid for all that they ordered?";
+  const board = startBoard({ kind: "shape", id: "a", shape, text });
+  const grown = wordyOn(board, "a");
+  const [width, height] = wordRoom(grown);
+  const rows = Math.ceil(text.length / Math.floor(width / 11));
+
+  expect(grown.size[0]).toBeLessThanOrEqual(400);
+  expect(height).toBeGreaterThanOrEqual(rows * 26);
+  const set = (size: [number, number]): BoardFinding[] => editBoard(board, { op: "set", target: { element: "a" }, set: { size } }).findings.shown;
+  const told = set([100, 60]).flatMap(sizesIn);
+
+  expect(told).toHaveLength(1);
+  expect(told.flatMap(set)).toStrictEqual([]);
+});
+
+test("[BOARD-22] words have the room in each form that the spec gives them", () => {
+  const board = startBoard(...(["rect", "ellipse", "diamond"] as const).map((shape): NewBoardElement => ({ kind: "shape", id: shape, shape, size: [100, 200] })), { kind: "sticky", id: "note", size: [100, 200] }, { kind: "text", id: "text", size: [100, 200] });
+
+  expect(["rect", "ellipse", "diamond", "note", "text"].map((id) => wordRoom(wordyOn(board, id)))).toStrictEqual([[76, 176], [76, 128], [60, 80], [76, 176], [100, 200]]);
 });
 
 test("[BOARD-7] only the first 20 findings are shown and more counts every remaining pair once", () => {

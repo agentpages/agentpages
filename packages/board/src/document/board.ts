@@ -4,7 +4,8 @@ import { elementOf } from "../elements/elements.js";
 import { KINDS } from "../elements/rules.js";
 import type { BoardElement, ElementById } from "../elements/types.js";
 import { boxAround, boxOf } from "../geometry/box.js";
-import { lineEnds } from "../geometry/ends.js";
+import { bundlesIn } from "../geometry/bundle.js";
+import { isLineThere, type Surroundings } from "../geometry/ends.js";
 
 /** The root of the elements of a board. */
 export const ELEMENTS = "elements";
@@ -13,7 +14,7 @@ export const ELEMENTS = "elements";
 export const boardLayout = (maxElements: number): DocumentLayout => ({ values: new Map(), things: new Map([[ELEMENTS, { kinds: KINDS, most: maxElements }]]) });
 
 /** What is on a board. */
-export interface Board {
+export interface Board extends Surroundings {
   /** Every element that is there, by its id, in the order they are painted: a group, and then what it holds. */
   elements: ReadonlyMap<string, BoardElement>;
   /** The ids of what stands in a group, or in none, in the order they are painted. */
@@ -37,7 +38,7 @@ const idsInOrder = (tree: Tree): string[] => {
   return ids;
 };
 
-const isDrawn = (element: BoardElement, byId: ElementById): boolean => element.kind !== "line" || lineEnds(element, byId) !== undefined;
+const isDrawn = (element: BoardElement, byId: ElementById): boolean => element.kind !== "line" || isLineThere(element, byId);
 
 /** What a board is whose things stand as in a tree and are some elements. */
 export const boardWith = (tree: Tree, elementAt: ElementById): Board => {
@@ -48,6 +49,8 @@ export const boardWith = (tree: Tree, elementAt: ElementById): Board => {
   }
   return {
     elements,
+    elementOf: (id) => elements.get(id),
+    bundleOf: bundlesIn([...elements.values()].filter((element) => element.kind === "line")),
     childrenOf: (group) => tree.childrenOf(group).map(({ thing }) => thing.id).filter((id) => elements.has(id)),
     parentOf: (id) => tree.standing.get(id)?.parent ?? null,
   };
@@ -60,10 +63,11 @@ export const boardOf = (tree: Tree): Board => {
 };
 
 /** The box of every element of a board, by its id. A group has that of what it holds, and none while it holds nothing. */
-export const boxesOf = ({ elements, childrenOf }: Board): Map<string, BoardBox> => {
+export const boxesOf = (board: Board): Map<string, BoardBox> => {
+  const { elements, childrenOf } = board;
   const boxes = new Map<string, BoardBox>();
   const boxIn = (id: string, element: BoardElement): BoardBox | undefined =>
-    element.kind === "group" ? boxAround(childrenOf(id).flatMap((child) => boxes.get(child) ?? [])) : boxOf(element, (other) => elements.get(other));
+    element.kind === "group" ? boxAround(childrenOf(id).flatMap((child) => boxes.get(child) ?? [])) : boxOf(element, board);
   for (const [id, element] of [...elements].toReversed()) {
     const box = boxIn(id, element);
     if (box !== undefined) boxes.set(id, box);

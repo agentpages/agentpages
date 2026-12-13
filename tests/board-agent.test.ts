@@ -192,5 +192,5 @@ test("[BOARD-2] later ops use the current ids, text, fill, position and line bin
   expect(board.parts).toHaveLength(2);
   expect(result.text).toBe(look(board).split("\n").slice(1).join("\n"));
   expect(result.text).toContain('sticky -500,0 200x200 blue "next"');
-  expect(result.text).toContain('line -296,100 292x0 b -> a end "connect"');
+  expect(result.text).toContain('line -296,100 292x0 b -> a "connect"');
 });

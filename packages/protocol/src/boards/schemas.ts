@@ -55,7 +55,7 @@ const PROPERTIES = {
   "text-align": v.exactOptional(v.picklist(BOARD_TEXT_ALIGNS)),
   from: v.exactOptional(described(EndSchema, "Where a line begins. It follows an element that it names.")),
   to: v.exactOptional(EndSchema),
-  head: v.exactOptional(described(v.picklist(BOARD_HEADS), "Which ends of a line have an arrow head.")),
+  head: v.exactOptional(described(v.picklist(BOARD_HEADS), "Which ends of a line have an arrow head. `end` when you leave it out.")),
   points: v.exactOptional(described(v.pipe(v.string(), v.regex(BOARD_POINTS_PATTERN)), "The steps of a pen stroke as `dx,dy dx,dy`, the first from `at`.")),
   file: v.exactOptional(described(IdSchema, "The id of a file of the page.")),
   alt: v.exactOptional(described(v.pipe(v.string(), v.regex(DESCRIPTION_PATTERN)), "What a picture shows.")),

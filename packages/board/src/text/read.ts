@@ -49,7 +49,7 @@ const viewOf = (scene: BoardScene, view: BoardLook): string[] => {
     case "search": return [...scene.elements.values()].filter((element) => says(element, view.text)).map((element) => lineOf(scene, element));
     case "region": return [...scene.elements.values()].flatMap((element) => {
       if (element.kind === "line") {
-        const ends = lineEnds(element, (id) => scene.elements.get(id));
+        const ends = lineEnds(element, scene);
         return ends && intersects(ends, [view.box, true]) ? [lineOf(scene, element)] : [];
       }
       const box = scene.boxes.get(element.id);

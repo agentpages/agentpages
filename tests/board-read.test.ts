@@ -8,15 +8,15 @@ const diagram: NewBoardElement[] = [
   { id: "a", kind: "shape", text: "Draft" },
   { id: "b", kind: "shape", shape: "diamond", text: "Approved?" },
   { id: "c", kind: "shape", text: "Ship" },
-  { id: "l", ...arrow("a", "b") }, { id: "m", ...arrow("b", "c"), text: "yes" },
+  { id: "l", ...arrow("a", "b"), head: "none" }, { id: "m", ...arrow("b", "c"), text: "yes" },
 ];
 
 const drawing = [
   '@a 539a8bcb shape 0,0 160x80 rect none "Draft"',
-  '@b 2f772ab1 shape 240,0 160x80 diamond none "Approved?"',
-  '@c 01e4b1d1 shape 480,0 160x80 rect none "Ship"',
-  "@l 006977bc line 164,40 72x0 a -> b end",
-  '@m dca7481e line 404,40 72x0 b -> c end "yes"',
+  '@b f08a5b70 shape 240,0 165x80 diamond none "Approved?"',
+  '@c 5720f3fa shape 485,0 160x80 rect none "Ship"',
+  "@l 2f6fb5fb line 164,40 72x0 a -> b none",
+  '@m dca7481e line 409,40 72x0 b -> c "yes"',
 ];
 
 test("[BOARD-3] [BOARD-8] a diagram from nothing is acknowledged in the same lines as a board read", () => {
@@ -24,10 +24,10 @@ test("[BOARD-3] [BOARD-8] a diagram from nothing is acknowledged in the same lin
   expect(look(board)).toBe("board 643d5437 0 elements box empty");
   const reply = editBoard(board, { op: "insert", elements: diagram, arrange: { as: "flow" } });
   expect(reply).toStrictEqual({ text: drawing.join("\n"), notices: [], findings: { shown: [], more: 0 } });
-  expect(look(board)).toBe(["board e302a40a 5 elements box 0,0 640x80", ...drawing].join("\n"));
+  expect(look(board)).toBe(["board 62f20576 5 elements box 0,0 645x80", ...drawing].join("\n"));
   const detail = look(board, { kind: "element", id: "b" });
   expect(detail.split("\n")).toStrictEqual([drawing[1],
-    '{"id":"b","kind":"shape","shape":"diamond","at":[240,0],"size":[160,80],"fill":"none","color":"black","stroke-width":"medium","stroke-style":"solid","text":"Approved?","text-size":"m","text-align":"center"}',
+    '{"id":"b","kind":"shape","shape":"diamond","at":[240,0],"size":[165,80],"fill":"none","color":"black","stroke-width":"medium","stroke-style":"solid","text":"Approved?","text-size":"m","text-align":"center"}',
     ...drawing.slice(3)]);
   expect(refusalOf(board.of.model.read(board, { kind: "element", id: "absent" }))).toMatchObject({ code: "target_none", error: "Conflict" });
 });

@@ -14,4 +14,4 @@ The model of whiteboards of [agentpages](../../README.md): what is on a board an
 
 `createBoardDocument({ maxElements })` returns a `model` for a Store, and `edit(yjs, { ops, random })` for whoever has a copy of the document.
 
-`readBoard(yjs)` gives every element that is there, in the order they are painted. `followBoard(yjs, to)` gives the same at once and after every change, with what changed. It reads only that from the document. `undoBoard(yjs)` undoes and redoes what the viewer of that copy did, and nothing of others. `boxesOf(board)` gives the box of each, and `lineEnds(line, elementOf)` where a line begins and ends.
+`readBoard(yjs)` gives every element that is there, in the order they are painted. `followBoard(yjs, to)` gives the same at once and after every change, with what changed. It reads only that from the document. `undoBoard(yjs)` undoes and redoes what the viewer of that copy did, and nothing of others. `boxesOf(board)` gives the box of each, `lineEnds(line, board)` where a line begins and ends, and `wordRoom(element)` how much room words have in an element.

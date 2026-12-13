@@ -10,7 +10,7 @@ const whole = ({ x, y, w, h }: BoardBox): BoardBox => ({ x: Math.round(x), y: Ma
 
 const crossing = (scene: BoardScene, [line, other]: [BoardLine, Located]): BoardFinding | undefined => {
   if (boundTo(line, other.id) || ["line", "group"].includes(String(scene.elements.get(other.id)?.kind))) return undefined;
-  const ends = lineEnds(line, (id) => scene.elements.get(id));
+  const ends = lineEnds(line, scene);
   return ends && intersects(ends, [other.box, false]) ? { finding: "line_crosses", line: line.id, element: other.id } : undefined;
 };
 
@@ -25,7 +25,7 @@ const pair = (scene: BoardScene, [a, b]: [Located, Located]): BoardFinding | und
 
 const textSize = (scene: BoardScene, id: string): [number, number] | undefined => {
   const element = scene.elements.get(id);
-  return element !== undefined && "text-size" in element ? overflow(element.text, element.size) : undefined;
+  return element !== undefined && "text-size" in element ? overflow(element) : undefined;
 };
 
 const affected = (scene: BoardScene, touched: Set<string>): Set<string> => {

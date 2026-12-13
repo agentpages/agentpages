@@ -231,7 +231,6 @@ export interface BoardProperties {
     // (undocumented)
     fill?: BoardFill;
     from?: string | BoardPoint;
-    // (undocumented)
     head?: (typeof BOARD_HEADS)[number];
     // (undocumented)
     points?: string;
