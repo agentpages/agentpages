@@ -16,7 +16,7 @@ const expectUndone = async (editor: OpenEditor): Promise<void> => {
 
 const tool = ({ view }: OpenEditor, name: string): Locator => view.getByRole("group", { name: "Slide", exact: true }).getByRole("button", { name });
 
-test("[DECK-61] a slide is added after the one that a person is at, with the look of that", async ({ page, command }) => {
+test("[DECK-71] a slide is added after the one that a person is at, with the look of that", async ({ page, command }) => {
   const editor = await editDeck(page, { command, html: THREE });
   await tool(editor, "Add").click();
 
@@ -27,7 +27,7 @@ test("[DECK-61] a slide is added after the one that a person is at, with the loo
   await expectUndone(editor);
 });
 
-test("[DECK-61] a slide is dragged to another place in the strip, and stays picked", async ({ page, command }) => {
+test("[DECK-71] a slide is dragged to another place in the strip, and stays picked", async ({ page, command }) => {
   const editor = await editDeck(page, { command, html: THREE });
   const [from, to] = [await middleOf(thumb(editor, 1)), await middleOf(thumb(editor, 3))];
   await drag(page, [from, { x: to.x, y: to.y + 20 }]);
@@ -37,7 +37,7 @@ test("[DECK-61] a slide is dragged to another place in the strip, and stays pick
   await expectUndone(editor);
 });
 
-test("[DECK-61] Alt with an arrow moves the slide that has the focus", async ({ page, command }) => {
+test("[DECK-71] Alt with an arrow moves the slide that has the focus", async ({ page, command }) => {
   const editor = await editDeck(page, { command, html: THREE });
   await thumb(editor, 1).click();
   await page.keyboard.press("Alt+ArrowDown");
@@ -46,7 +46,7 @@ test("[DECK-61] Alt with an arrow moves the slide that has the focus", async ({ 
   await expect(thumb(editor, 2)).toBeFocused();
 });
 
-test("[DECK-61] a slide is duplicated with all that is on it", async ({ page, command }) => {
+test("[DECK-71] a slide is duplicated with all that is on it", async ({ page, command }) => {
   const editor = await editDeck(page, { command, html: THREE });
   await thumb(editor, 2).click();
   await tool(editor, "Duplicate").click();
@@ -55,7 +55,7 @@ test("[DECK-61] a slide is duplicated with all that is on it", async ({ page, co
   await expect(onStage(editor, "Two")).toBeVisible();
 });
 
-test("[DECK-61] a slide is skipped and shown again, and deleted with the key", async ({ page, command }) => {
+test("[DECK-71] a slide is skipped and shown again, and deleted with the key", async ({ page, command }) => {
   const editor = await editDeck(page, { command, html: THREE });
   await thumb(editor, 2).click();
   await tool(editor, "Skip").click();

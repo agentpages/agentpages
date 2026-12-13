@@ -13,7 +13,7 @@ const together = async (page: Page, command: Command): Promise<[OpenEditor, Open
   return [one, await openEditor(await page.context().newPage(), one.deck)];
 };
 
-test("[DECK-58] two people change one element at the same time, and each change stays", async ({ page, command }) => {
+test("[DECK-68] two people change one element at the same time, and each change stays", async ({ page, command }) => {
   const [one, two] = await together(page, command);
   const { x, y } = await middleOf(onStage(one, "A"));
   await one.page.keyboard.down("Alt");
@@ -30,7 +30,7 @@ test("[DECK-58] two people change one element at the same time, and each change 
   expect(await placeOf(onStage(one, "A"))).toStrictEqual(held);
 });
 
-test("[DECK-58] when one person deletes what another drags, it is gone for both and the drag ends", async ({ page, command }) => {
+test("[DECK-68] when one person deletes what another drags, it is gone for both and the drag ends", async ({ page, command }) => {
   const [one, two] = await together(page, command);
   const { x, y } = await middleOf(onStage(one, "A"));
   await pull(one.page, [{ x, y }, { x: x + 100, y: y + 100 }]);
@@ -46,7 +46,7 @@ test("[DECK-58] when one person deletes what another drags, it is gone for both 
   await expect(outlinesIn(one)).toHaveCount(1);
 });
 
-test("[DECK-53] an undo takes back what this person did, and not what another did after it", async ({ page, command }) => {
+test("[DECK-63] an undo takes back what this person did, and not what another did after it", async ({ page, command }) => {
   const [one, two] = await together(page, command);
   await dragBy(one, { what: onStage(one, "A"), by: { x: 0, y: 400 } });
   await expect.poll(async () => (await placeOf(onStage(two, "A"))).top).toBeGreaterThan(500);

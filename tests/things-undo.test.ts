@@ -8,7 +8,7 @@ const copies = (): { mine: Y.Doc; theirs: Y.Doc; undo: ReturnType<typeof undoIn>
   return { mine, theirs, undo: undoIn(mine, ["a", "b"]), arrive: () => { Y.applyUpdate(mine, Y.encodeStateAsUpdate(theirs)); } };
 };
 
-test("[DECK-53] the steps of an undo are numbered as they were made, and keep their numbers when undone and redone", () => {
+test("[DECK-63] the steps of an undo are numbered as they were made, and keep their numbers when undone and redone", () => {
   const { mine, undo } = copies();
   const next = (): unknown[] => [undo.undoes, undo.redoes];
   const seen = [next()];
@@ -23,7 +23,7 @@ test("[DECK-53] the steps of an undo are numbered as they were made, and keep th
   expect(seen).toStrictEqual([[undefined, undefined], [1, undefined], [0, 1], [1, undefined]]);
 });
 
-test("[DECK-53] what another wrote under the same name in another root leaves a step whole", () => {
+test("[DECK-63] what another wrote under the same name in another root leaves a step whole", () => {
   const { mine, theirs, undo, arrive } = copies();
   mine.getMap("a").set("x", 1);
   theirs.getMap("b").set("x", 2);
@@ -32,7 +32,7 @@ test("[DECK-53] what another wrote under the same name in another root leaves a 
   expect([undo.undo(), mine.getMap("a").has("x"), mine.getMap("b").get("x")]).toStrictEqual([true, false, 2]);
 });
 
-test("[DECK-53] what was undone is forgotten when asked", () => {
+test("[DECK-63] what was undone is forgotten when asked", () => {
   const { mine, undo } = copies();
   mine.getMap("a").set("x", 1);
   undo.undo();
@@ -41,7 +41,7 @@ test("[DECK-53] what was undone is forgotten when asked", () => {
   expect([undo.redoes, undo.redo(), mine.getMap("a").has("x")]).toStrictEqual([undefined, false, false]);
 });
 
-test("[DECK-53] an undo that stopped hears of nothing more", () => {
+test("[DECK-63] an undo that stopped hears of nothing more", () => {
   const { mine, undo } = copies();
   mine.getMap("a").set("x", 1);
   undo.stop();
@@ -50,4 +50,12 @@ test("[DECK-53] an undo that stopped hears of nothing more", () => {
   undo.redo();
 
   expect(mine.getMap("a").toJSON()).toStrictEqual({ y: 1 });
+});
+
+test("[DECK-63] an undo that stops while a change is made does not keep that change", () => {
+  const { mine, undo } = copies();
+  mine.getMap("a").observe(undo.stop.bind(undo));
+  mine.getMap("a").set("x", 1);
+
+  expect([undo.undoes, undo.undo(), mine.getMap("a").toJSON()]).toStrictEqual([undefined, false, { x: 1 }]);
 });

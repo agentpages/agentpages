@@ -27,7 +27,7 @@ const between = (from: Point, to: Point): Point[] => [1, 2, 3, 4, 5, 6].map((ste
 test.describe("with a finger", () => {
   test.use(FINGER);
 
-  test("[DECK-54] a finger drags an element, and its handles are large enough to press", async ({ page, command }) => {
+  test("[DECK-64] a finger drags an element, and its handles are large enough to press", async ({ page, command }) => {
     const editor = await editDeck(page, { command, html: ONE });
     const finger = await fingerOn(page);
     const [from, to] = [await middleOf(onStage(editor, "A")), await pointAt(editor, { x: 900, y: 700 })];
@@ -40,7 +40,7 @@ test.describe("with a finger", () => {
     expect((await handleOf(editor, "se").boundingBox())?.width).toBeGreaterThanOrEqual(24);
   });
 
-  test("[DECK-61] a finger that rests on a slide of the strip takes it along, and one that does not scrolls", async ({ page, command }) => {
+  test("[DECK-71] a finger that rests on a slide of the strip takes it along, and one that does not scrolls", async ({ page, command }) => {
     const editor = await editDeck(page, { command, html: ONE });
     const finger = await fingerOn(page);
     const slides = editor.view.locator("[data-slide]");
@@ -77,7 +77,7 @@ const framesWhile = async (page: Page, act: () => Promise<void>): Promise<number
 
 const MANY = `<section>${Array.from({ length: 120 }, (_, at) => `<shape kind="rect" style="position:absolute;left:${String(60 + (at % 12) * 150)}px;top:${String(60 + Math.floor(at / 12) * 100)}px;width:120px;height:70px;background:#dbeafe">${String(at)}</shape>`).join("")}</section>`;
 
-test("[DECK-54] a drag over a slide with 120 elements keeps up with the screen", async ({ page, command }) => {
+test("[DECK-64] a drag over a slide with 120 elements keeps up with the screen", async ({ page, command }) => {
   const editor = await editDeck(page, { command, html: MANY });
   const from = await middleOf(onStage(editor, "0"));
   await pull(page, [from, { x: from.x + 10, y: from.y + 10 }]);

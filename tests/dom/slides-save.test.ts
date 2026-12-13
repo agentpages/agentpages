@@ -28,7 +28,7 @@ const use = (deck: ViewedDeck, ...tools: ("Undo" | "Redo")[]): void => {
 
 const canDo = (deck: ViewedDeck): boolean[] => [toolIn(deck, "Undo"), toolIn(deck, "Redo")].map(({ disabled }) => !disabled);
 
-test("[DECK-53] steps are taken back one by one and done again, until something else is done", async () => {
+test("[DECK-63] steps are taken back one by one and done again, until something else is done", async () => {
   const deck = await editDeck(BOXES);
   const seen = [canDo(deck)];
   move(deck, { x: 100 });
@@ -55,7 +55,7 @@ test("[DECK-53] steps are taken back one by one and done again, until something 
   expect(savedBy(deck)).toBe(8);
 });
 
-test("[DECK-53] an undo goes over the slides in the order of the steps, and to where each was", async () => {
+test("[DECK-63] an undo goes over the slides in the order of the steps, and to where each was", async () => {
   const deck = await editDeck(`${BOXES}<section><div style="${BOX};left:200px;top:200px"><p>C</p></div></section>`);
   move(deck, { x: 100 });
   press("Escape");
@@ -78,7 +78,7 @@ test("[DECK-53] an undo goes over the slides in the order of the steps, and to w
   expect([again, placeIn(deck), canDo(deck)]).toStrictEqual([["2 / 2 browse", "250 200 300 200"], "2 / 3 browse", [true, false]]);
 });
 
-test("[DECK-53] what was undone on one slide cannot be done again after a step on another", async () => {
+test("[DECK-63] what was undone on one slide cannot be done again after a step on another", async () => {
   const deck = await editDeck(`${BOXES}<section><div style="${BOX};left:200px;top:200px"><p>C</p></div></section>`);
   move(deck, { x: 100 });
   use(deck, "Undo");
@@ -93,7 +93,7 @@ test("[DECK-53] what was undone on one slide cannot be done again after a step o
   expect([after, before, placeOf(deck, "C"), canDo(deck)]).toStrictEqual([[true, false], [false, true], "250 200 300 200", [true, false]]);
 });
 
-test("[DECK-53] a copy of a slide goes with one undo, and comes back with its words", async () => {
+test("[DECK-63] a copy of a slide goes with one undo, and comes back with its words", async () => {
   const deck = await editDeck(BOXES);
   toolIn(deck, "Duplicate the slide").click();
   use(deck, "Undo");
@@ -104,7 +104,7 @@ test("[DECK-53] a copy of a slide goes with one undo, and comes back with its wo
   expect([before, placeIn(deck), wordsIn(sectionIn(deck))]).toStrictEqual(["1 / 1 browse", "2 / 2 browse", ["A", "B"]]);
 });
 
-test("[DECK-53] an undo leaves what another wrote since: one who wrote over it undoes to that, and no further", async () => {
+test("[DECK-63] an undo leaves what another wrote since: one who wrote over it undoes to that, and no further", async () => {
   const { ann, ben, meet } = await editTogether(BOXES);
   await inOrder(meet, [() => { move(ann, { x: 100 }); }, () => { move(ben, { x: 300 }); }]);
   move(ann, { x: 50 });
@@ -120,7 +120,7 @@ test("[DECK-53] an undo leaves what another wrote since: one who wrote over it u
   expect([placeOf(ann, "A"), placeOf(ben, "A")]).toStrictEqual(["600 200 300 200", "600 200 300 200"]);
 });
 
-test("[DECK-53] what another wrote since stays in an undo of the rest of the step", async () => {
+test("[DECK-63] what another wrote since stays in an undo of the rest of the step", async () => {
   const { ann, ben, meet } = await editTogether(BOXES);
   move(ann, { x: 100, y: 100 });
   await meet();
@@ -133,7 +133,7 @@ test("[DECK-53] what another wrote since stays in an undo of the rest of the ste
   expect([placeOf(ann, "A"), placeOf(ben, "A")]).toStrictEqual(["250 200 350 200", "250 200 350 200"]);
 });
 
-test("[DECK-53] a step of which nothing is left is passed over, and can no longer be undone", async () => {
+test("[DECK-63] a step of which nothing is left is passed over, and can no longer be undone", async () => {
   const { ann, ben, meet } = await editTogether(BOXES);
   move(ann, { what: "B", x: 100 });
   await inOrder(meet, [() => { move(ann, { x: 100 }); }, () => { move(ben, { x: 300 }); }]);
@@ -142,7 +142,7 @@ test("[DECK-53] a step of which nothing is left is passed over, and can no longe
   expect([placeOf(ann, "A"), placeOf(ann, "B"), canDo(ann)]).toStrictEqual(["600 200 300 200", "800 240 300 200", [false, true]]);
 });
 
-test.each(["ann", "ben"] as const)("[DECK-53] of two who move one element at once %s undoes, and it is where it was or where the other put it, and never nowhere", async (who) => {
+test.each(["ann", "ben"] as const)("[DECK-63] of two who move one element at once %s undoes, and it is where it was or where the other put it, and never nowhere", async (who) => {
   const { [who]: undoes, ann, ben, meet } = await editTogether(BOXES);
   move(ann, { x: 100 });
   move(ben, { x: 300 });
@@ -158,7 +158,7 @@ test.each(["ann", "ben"] as const)("[DECK-53] of two who move one element at onc
   expect(after[1]).toBe(after[0]);
 });
 
-test.each(["ann", "ben"] as const)("[DECK-53] of two who order elements at once %s undoes, and no element is gone", async (who) => {
+test.each(["ann", "ben"] as const)("[DECK-63] of two who order elements at once %s undoes, and no element is gone", async (who) => {
   const { [who]: undoes, ann, ben, meet } = await editTogether(BOXES);
   for (const deck of [ann, ben]) {
     click(deck, { on: elementIn(deck, "A") });
@@ -172,7 +172,7 @@ test.each(["ann", "ben"] as const)("[DECK-53] of two who order elements at once 
   expect(wordsIn(sectionIn(ben))).toStrictEqual(wordsIn(sectionIn(ann)));
 });
 
-test("[DECK-58] what others write shows during a drag, and the drag goes on from there", async () => {
+test("[DECK-68] what others write shows during a drag, and the drag goes on from there", async () => {
   const { ann, ben, meet } = await editTogether(BOXES);
   pull(ann, { on: elementIn(ann, "A"), path: [{ x: 300, y: 300 }, { x: 400, y: 300 }], altKey: true });
   move(ben, { what: "B", y: 100 });
@@ -189,7 +189,7 @@ test("[DECK-58] what others write shows during a drag, and the drag goes on from
   expect([placeOf(ann, "A"), placeOf(ben, "A"), savedBy(ann)]).toStrictEqual(["400 200 400 200", "400 200 400 200", 1]);
 });
 
-test("[DECK-58] a drag ends when someone deletes what it holds, and goes on with what is left", async () => {
+test("[DECK-68] a drag ends when someone deletes what it holds, and goes on with what is left", async () => {
   const { ann, ben, meet } = await editTogether(BOXES);
   click(ann, { on: elementIn(ann, "B") });
   click(ann, { on: elementIn(ann, "A"), shiftKey: true });
@@ -210,7 +210,7 @@ test("[DECK-58] a drag ends when someone deletes what it holds, and goes on with
 
 const FINAL = ["Unauthenticated", "Forbidden", "NotFound"] as const;
 
-test.each(FINAL)("[DECK-59] when the Store answers %s the change is gone, and nothing more can be changed", async (denial) => {
+test.each(FINAL)("[DECK-69] when the Store answers %s the change is gone, and nothing more can be changed", async (denial) => {
   const deck = await editDeck(BOXES);
   click(deck, { on: elementIn(deck, "A") });
   deck.denied.set(COMMIT, denial);
@@ -222,7 +222,7 @@ test.each(FINAL)("[DECK-59] when the Store answers %s the change is gone, and no
   expect([shownOver(deck, "outline"), inside(deck.element, ".bar .tools").hidden, inside(deck.element, ".box").getAttribute("role")]).toStrictEqual([[], true, "group"]);
 });
 
-test("[DECK-59] a change that the Store refuses is gone, and said so until the next one, and none before it is undone", async () => {
+test("[DECK-69] a change that the Store refuses is gone, and said so until the next one, and none before it is undone", async () => {
   const deck = await editDeck(BOXES);
   move(deck, { x: 100 });
   await deck.pass();
@@ -239,7 +239,7 @@ test("[DECK-59] a change that the Store refuses is gone, and said so until the n
   expect([placeOf(deck, "A"), statusOf(deck), canDo(deck)]).toStrictEqual(["300 300 300 200", "", [true, false]]);
 });
 
-test("[DECK-59] a change that waits for the Store is kept, said when it takes long, and saved once", async () => {
+test("[DECK-69] a change that waits for the Store is kept, said when it takes long, and saved once", async () => {
   const deck = await editDeck(BOXES);
   deck.denied.set(COMMIT, "Unavailable");
   move(deck, { x: 100 });

@@ -27,7 +27,7 @@ const ORDERS: [selected: string, key: KeyboardEventInit & { key: string }, order
   ["C A", { key: "[", code: "BracketLeft" }, "A C B", "Moved back"],
 ];
 
-test.each(ORDERS)("[DECK-52] of A, B and C, %s selected and %j pressed, the order is %s", async (...[selected, { key, ...held }, after, said]) => {
+test.each(ORDERS)("[DECK-62] of A, B and C, %s selected and %j pressed, the order is %s", async (...[selected, { key, ...held }, after, said]) => {
   const deck = await editDeck(THREE);
   selecting(deck, selected);
   press(key, { metaKey: true, ...held });
@@ -35,7 +35,7 @@ test.each(ORDERS)("[DECK-52] of A, B and C, %s selected and %j pressed, the orde
   expect([order(deck), saidIn(deck)]).toStrictEqual([after, said]);
 });
 
-test("[DECK-52] the buttons do what the keys do, and only what can be done", async () => {
+test("[DECK-62] the buttons do what the keys do, and only what can be done", async () => {
   const deck = await editDeck(THREE);
   const allowed = (): string[] => ["Undo", "Redo", "Group", "Ungroup", "Bring forward", "Send back", "Duplicate", "Delete"].filter((name) => !toolIn(deck, name).disabled);
   const none = allowed();
@@ -54,7 +54,7 @@ test("[DECK-52] the buttons do what the keys do, and only what can be done", asy
   expect([order(deck), allowed()]).toStrictEqual(["AB C", ["Undo", "Ungroup", "Bring forward", "Send back", "Duplicate", "Delete"]]);
 });
 
-test("[DECK-56] pinned elements are grouped in a box around them, and ungrouped where they are", async () => {
+test("[DECK-66] pinned elements are grouped in a box around them, and ungrouped where they are", async () => {
   const deck = await editDeck(THREE);
   selecting(deck, "B A");
   press("g", { ctrlKey: true });
@@ -67,7 +67,7 @@ test("[DECK-56] pinned elements are grouped in a box around them, and ungrouped 
   expect(shownOver(deck, "outline")).toHaveLength(2);
 });
 
-test("[DECK-56] what was grouped stays where it shows when the group was turned or is under a look of its own", async () => {
+test("[DECK-66] what was grouped stays where it shows when the group was turned or is under a look of its own", async () => {
   const deck = await editDeck(`<section><div style="${BOX};left:200px;top:200px;transform:rotate(90deg);color:#112233;font-size:30px">${boxed("A", "left:20px;top:40px;font-size:50px")}<p>B</p></div></section>`);
   click(deck, { on: elementIn(deck, "B") });
   press("g", { metaKey: true, shiftKey: true });
@@ -83,7 +83,7 @@ const groupInFlow = (deck: ViewedDeck): void => {
   press("g", { metaKey: true });
 };
 
-test("[DECK-56] elements that flow are grouped in a group that flows as they do", async () => {
+test("[DECK-66] elements that flow are grouped in a group that flows as they do", async () => {
   const deck = await editDeck('<section><div style="display:flex;gap:20px;align-items:center"><div style="flex:1 1 0"><p>A</p></div><div style="flex:2 1 0"><p>B</p></div><div style="flex:1 1 0"><p>C</p></div></div></section>');
   ["A", "B", "C"].forEach((words, at) => { layAt(deck, [words, { left: 100 + at * 200, top: 100, width: 180, height: 100 }]); });
   groupInFlow(deck);
@@ -94,14 +94,14 @@ test("[DECK-56] elements that flow are grouped in a group that flows as they do"
   expect([wordsIn(onSlideIn(deck, "section > div")), lookOf(deck, "A").position]).toStrictEqual([["A", "B", "C"], undefined]);
 });
 
-test("[DECK-56] elements of a grid are grouped over as many columns", async () => {
+test("[DECK-66] elements of a grid are grouped over as many columns", async () => {
   const deck = await editDeck('<section><div style="display:grid;grid-template-columns:1fr 1fr 1fr"><div><p>A</p></div><div><p>B</p></div><div><p>C</p></div></div></section>');
   groupInFlow(deck);
 
   expect(lookOf(deck, "AB")).toMatchObject({ display: "grid", "grid-column-start": "span 2", "grid-template-columns": "repeat(2, 1fr)" });
 });
 
-test("[DECK-56] what does not stand together is not grouped", async () => {
+test("[DECK-66] what does not stand together is not grouped", async () => {
   const deck = await editDeck(`<section><div><h1>One</h1><p>Two</p></div>${boxed("A", "left:200px;top:200px")}</section>`);
   click(deck, { on: elementIn(deck, "One") });
   click(deck, { on: elementIn(deck, "One") });
@@ -116,7 +116,7 @@ const BOUND = `<section><shape id="a" kind="rect" style="${BOX};left:100px;top:1
 
 const linesOf = (deck: ViewedDeck): string[] => partsIn(deck).filter((part) => part.includes("stroke")).map((part) => (/d=(?<d>M[\d. L]+)/u.exec(part)?.groups?.d ?? part).trim());
 
-test("[DECK-60] a copy stands a little aside with new ids, and a line between copies is bound to them", async () => {
+test("[DECK-70] a copy stands a little aside with new ids, and a line between copies is bound to them", async () => {
   const deck = await editDeck(BOUND);
   press("a", { metaKey: true });
   press("d", { metaKey: true });
@@ -128,7 +128,7 @@ test("[DECK-60] a copy stands a little aside with new ids, and a line between co
   expect(shownOver(deck, "outline")).toHaveLength(3);
 });
 
-test("[DECK-60] a copy of what flows comes after it, with its words, and looks the same", async () => {
+test("[DECK-70] a copy of what flows comes after it, with its words, and looks the same", async () => {
   const deck = await editDeck('<section><div><h1 style="color:#112233">One</h1><p>Two</p></div></section>');
   click(deck, { on: elementIn(deck, "One") });
   click(deck, { on: elementIn(deck, "One") });
@@ -139,7 +139,7 @@ test("[DECK-60] a copy of what flows comes after it, with its words, and looks t
   expect(group?.innerHTML.replaceAll(/ data-element="[^"]*"/gu, "")).toBe('<h1 style="color: rgb(17, 34, 51);">One</h1><h1 style="color: rgb(17, 34, 51);">One</h1><p>Two</p>');
 });
 
-test("[DECK-54] lines that are bound to what is deleted go with it", async () => {
+test("[DECK-64] lines that are bound to what is deleted go with it", async () => {
   const deck = await editDeck(BOUND);
   selecting(deck, "A");
   press("Backspace");
@@ -148,7 +148,7 @@ test("[DECK-54] lines that are bound to what is deleted go with it", async () =>
   expect([order(deck), linesOf(deck), saidIn(deck), shownOver(deck, "outline"), savedBy(deck)]).toStrictEqual(["B", [], "Deleted", [], 1]);
 });
 
-test("[DECK-57] what is locked is neither deleted nor copied with the others", async () => {
+test("[DECK-67] what is locked is neither deleted nor copied with the others", async () => {
   const deck = await editDeck(THREE.replace("<div style", "<div locked style"));
   selecting(deck, "A B");
   press("Delete");
@@ -160,7 +160,7 @@ test("[DECK-57] what is locked is neither deleted nor copied with the others", a
   expect([left, order(deck)]).toStrictEqual(["A C", "A C"]);
 });
 
-test("[DECK-60] elements go over the clipboard with their words, pinned where they showed", async () => {
+test("[DECK-70] elements go over the clipboard with their words, pinned where they showed", async () => {
   const clipboard = new Map<string, string>();
   const deck = await editDeck(`${THREE}<section><h1>Two</h1></section>`);
   const nothing = clip(deck, { type: "copy", clipboard });
@@ -179,7 +179,7 @@ test("[DECK-60] elements go over the clipboard with their words, pinned where th
   expect([order(deck), placeOf(deck, "A"), savedBy(deck)]).toStrictEqual(["Two A B", "224 224 300 200", 3]);
 });
 
-test("[DECK-60] the words of a text are on the clipboard for other programs too", async () => {
+test("[DECK-70] the words of a text are on the clipboard for other programs too", async () => {
   const clipboard = new Map<string, string>();
   const deck = await editDeck("<section><h1>One</h1><p>Two</p></section>");
   press("a", { metaKey: true });
@@ -199,7 +199,7 @@ const REFUSED: Record<string, string> = {
   "a look that no element may have": clipped([{ id: "a", kind: "text", set: { background: "url(https://a.test/)" } }]),
 };
 
-test.each(Object.entries(REFUSED))("[DECK-60] %s on the clipboard is not pasted", async (_what, text) => {
+test.each(Object.entries(REFUSED))("[DECK-70] %s on the clipboard is not pasted", async (_what, text) => {
   const deck = await editDeck(THREE);
   const taken = clip(deck, { type: "paste", clipboard: new Map([["application/x-agentpages-elements", text]]) });
   await deck.pass();
@@ -207,7 +207,7 @@ test.each(Object.entries(REFUSED))("[DECK-60] %s on the clipboard is not pasted"
   expect([taken, order(deck), savedBy(deck)]).toStrictEqual([false, "A B C", 0]);
 });
 
-test("[DECK-60] words on the clipboard that no element may hold are left out", async () => {
+test("[DECK-70] words on the clipboard that no element may hold are left out", async () => {
   const deck = await editDeck("<section></section>");
   clip(deck, { type: "paste", clipboard: new Map([["application/x-agentpages-elements", clipped([{ id: "a", kind: "text", set: { tag: "p" } }], { a: { words: [{ text: "x", href: "javascript:alert(1)" }] } })]]) });
 
@@ -215,7 +215,7 @@ test("[DECK-60] words on the clipboard that no element may hold are left out", a
   expect(sectionIn(deck).querySelectorAll("p")).toHaveLength(1);
 });
 
-test("[DECK-52] arrows that are held move what is pinned in one step", async () => {
+test("[DECK-62] arrows that are held move what is pinned in one step", async () => {
   const deck = await editDeck(THREE);
   selecting(deck, "A B");
   press("ArrowRight");
@@ -234,7 +234,7 @@ test("[DECK-52] arrows that are held move what is pinned in one step", async () 
 
 const ARROWS: [string, place: string][] = [["ArrowLeft", "199 200"], ["ArrowRight", "201 200"], ["ArrowUp", "200 199"], ["ArrowDown", "200 201"]];
 
-test.each(ARROWS)("[DECK-52] %s moves by 1 px, and is over once the focus goes", async (key, place) => {
+test.each(ARROWS)("[DECK-62] %s moves by 1 px, and is over once the focus goes", async (key, place) => {
   const deck = await editDeck(THREE);
   selecting(deck, "A");
   press(key);
@@ -244,7 +244,7 @@ test.each(ARROWS)("[DECK-52] %s moves by 1 px, and is over once the focus goes",
   expect([placeOf(deck, "A"), savedBy(deck)]).toStrictEqual([`${place} 300 200`, 1]);
 });
 
-test("[DECK-54] arrows move what flows a step in its flow, and with nothing selected go through the slides", async () => {
+test("[DECK-64] arrows move what flows a step in its flow, and with nothing selected go through the slides", async () => {
   const deck = await editDeck("<section><h1>One</h1><p>Two</p></section><section></section>");
   press("Tab");
   press("ArrowDown");
@@ -257,7 +257,7 @@ test("[DECK-54] arrows move what flows a step in its flow, and with nothing sele
   expect([down, up, order(deck)]).toStrictEqual(["Two One", "One Two", ""]);
 });
 
-test("[DECK-56] a group that someone else filled meanwhile is ungrouped with all that it holds", async () => {
+test("[DECK-66] a group that someone else filled meanwhile is ungrouped with all that it holds", async () => {
   const deck = await editDeck(THREE);
   selecting(deck, "A B");
   press("g", { metaKey: true });
