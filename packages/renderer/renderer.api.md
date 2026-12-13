@@ -18,6 +18,9 @@ export interface ClosableRenderer extends Renderer {
 // @public
 export const createRenderer: (input: RendererOptions) => ClosableRenderer;
 
+// @public
+export const footprintIn: (report: string) => number;
+
 // @public (undocumented)
 export interface Network {
     deployment: string;
@@ -93,6 +96,9 @@ export interface Task extends Pick<RenderJob, "viewport" | "theme" | "y"> {
 
 // @public
 export const treeMemory: (table: string, pid: number) => number;
+
+// @public
+export const treePids: (table: string, pid: number) => number[];
 
 // @public (undocumented)
 export interface Watch {

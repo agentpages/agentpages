@@ -1,4 +1,4 @@
-import { treeMemory, whyNot } from "@agentpages/renderer";
+import { footprintIn, treeMemory, treePids, whyNot } from "@agentpages/renderer";
 import { beforeEach, expect, test, vi } from "vitest";
 import { begin, begun, current, fakeProcess, JOB, LIMITS, pass, renderingWith, succeed } from "./support/render-process.ts";
 import { PICTURE } from "./support/renderer.ts";
@@ -199,6 +199,15 @@ test("[RENDER-17] the memory of a process is that of it and of every process und
   const table = "    1     0   9999\n  100     1     10\n  101   100     20\n 1020   101     30\n  103     1   5000\n  104  1000   7000\n";
 
   expect([100, 101, 1020, 7].map((pid) => treeMemory(table, pid))).toStrictEqual([60 * 1024, 50 * 1024, 30 * 1024, 0]);
+  expect([100, 101, 1020, 7].map((pid) => treePids(table, pid))).toStrictEqual([[100, 101, 1020], [101, 1020], [1020], []]);
+});
+
+/** What `footprint` says of a process that has this much memory. */
+const footprintOf = (bytes: number): string =>
+  `chrome-headless-shell [7]: 64-bit    Footprint: ${bytes + 1} B (16384 bytes per page)\nAuxiliary data:\n    phys_footprint: ${bytes} B\n    phys_footprint_peak: 99999 B\n`;
+
+test("[RENDER-17] a footprint is that of every process of the report, each one once", () => {
+  expect([footprintIn(footprintOf(1500)), footprintIn(`${footprintOf(1500)}${footprintOf(20)}Summary Footprint: 1522 B\n`)]).toStrictEqual([1500, 1520]);
 });
 
 test("[RENDER-5] a render learns what to render when its turn comes", async () => {
