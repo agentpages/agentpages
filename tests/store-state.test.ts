@@ -1,9 +1,9 @@
 import { type Answer, LogRecordSchema, type StateListResult, TOOL_SCHEMAS, validate } from "@agentpages/protocol";
 import { ajvSchemaCompiler, type Ports } from "@agentpages/server";
-import type { Storage } from "@agentpages/storage";
 import { expect, test } from "vitest";
 import { savedRows, seqOf } from "./support/results.ts";
-import { ask, BASE_URL, call, callEach, COMMIT, committed, committing, declaring, errorOf, failureOf, op, PAGE, publishing, put, transactingAs, resultOf, saved, sharedPage, uuid, viewerId, world, type World } from "./support/store.ts";
+import type { Storage } from "@agentpages/storage";
+import { ADVERTISED, ask, BASE_URL, call, callEach, COMMIT, committed, committing, declaring, errorOf, failureOf, HTML, op, PAGE, publishing, put, transactingAs, resultOf, saved, sharedPage, uuid, viewerId, world, type World } from "./support/store.ts";
 
 const IDENTITY = "agentpages/identity/get";
 
@@ -182,6 +182,64 @@ test("[ERR-3] the message of a commit that the type of its page does not allow n
     ["ops[1].data.title: missing. The schema of the collection asks for it.", 1],
     ["ops[0].ifRevision: tasks/a does not exist. To create it, send ifRevision: 0.", 0],
     ["ops[0].collection: the type of this page has no collection constructor. There are: tasks.", 0],
+  ]);
+});
+
+const refusalOf = (answer: Answer): unknown[] => [failureOf(answer)?.error, failureOf(answer)?.message, failureOf(answer)?.current];
+
+const isAt = (id: string): string => `tasks/${id} is at revision 1, and current has what it says now. Make your change in that, then send ifRevision: 1.`;
+
+test("[ERR-3] [ERR-4] a commit that others were before in says which of its documents changed, and what they hold now", async () => {
+  const { target } = await sharedPage({ config: { capability: { ...ADVERTISED, state: { maxDocumentBytes: 4096, maxUpdateBytes: 256, maxLiveBytes: 4096, maxOpsPerCommit: 10, liveChanges: true, models: [] } } } });
+  const [whole, long] = [{ x: "x".repeat(1992) }, { x: "x".repeat(1993) }];
+  await call(target, committed(3, [put("a", whole), put("b", long), put("c")]));
+  const alone = await call(target, committed(5, [{ ...put("d"), ifRevision: 2 }]));
+  const answers = [
+    await call(target, committed(4, [{ ...put("a"), ifRevision: 7 }, { ...put("b"), ifRevision: 0 }, put("c"), { ...put("d"), ifRevision: 2 }])),
+    alone,
+  ];
+
+  expect(answers.map(refusalOf)).toStrictEqual([
+    [
+      "Conflict",
+      ["Nothing was done. Put these 3 right and call again:", `ops[0].ifRevision: ${isAt("a")}`, `ops[1].ifRevision: ${isAt("b")}`, "ops[3].ifRevision: tasks/d does not exist. To create it, send ifRevision: 0."].join("\n- "),
+      `tasks/a at revision 1: ${JSON.stringify(whole)}\ntasks/b at revision 1: ${JSON.stringify(long).slice(0, 2000)}… (cut: state_get has the rest)`,
+    ],
+    ["Conflict", "ops[0].ifRevision: tasks/d does not exist. To create it, send ifRevision: 0.", undefined],
+  ]);
+  expect(failureOf(alone)).not.toHaveProperty("current");
+});
+
+test("[ERR-3] an agent that deletes what is not there is told which op that is, and a cursor that is none is refused", async () => {
+  const { target } = await sharedPage();
+  const answers = [
+    await call(target, committed(3, [put("a"), { op: "delete", collection: "tasks", id: "b" }])),
+    await call(target, ["state_list", { pageId: PAGE, scope: "page", collection: "tasks", cursor: "x" }]),
+  ];
+
+  expect(answers.map(refusalOf)).toMatchObject([
+    ["NotFound", "ops[1].id: there is no tasks/b to delete. If it should be gone, leave this op out; or else state_list has the ids there are.", undefined],
+    ["InvalidParams", expect.stringMatching(/^cursor: this call returned no such cursor\./u), undefined],
+  ]);
+});
+
+test("[ERR-3] a version that a page does not have is refused with those it has", async () => {
+  const target = world();
+  await callEach(target, [["pages_publish", publishing({ page: 1, baseVersion: 0, op: 1 })]]);
+
+  expect(failureOf(await call(target, ["pages_get", { pageId: PAGE, version: 3 }]))?.message).toBe("The page has no version 3. It has only version 1. Without a version you get the newest.");
+});
+
+test("[ERR-3] the message says what each field of a new page must be", async () => {
+  const page = publishing({ page: 1, baseVersion: 0, op: 1 });
+  const wrong = [{ pageId: "x" }, { baseVersion: -1 }, { content: { kind: "html", html: " " } }, { content: { kind: "html", html: HTML, permissions: { camera: true } } }];
+  const answers = await Promise.all(wrong.map((fields) => call(world(), ["pages_publish", { ...page, ...fields }])));
+
+  expect(answers.map((answer) => failureOf(answer)?.message)).toStrictEqual([
+    expect.stringMatching(/^pageId: must be a UUID in lowercase: the pageId of your page, or for a new page one that you make up, such as [0-9a-f-]{36}, not the text "x"\.$/u),
+    "baseVersion: must be a whole number: 0 for a new page, or the version you read of the page, not -1.",
+    'content.html: must be a whole HTML document, as text, not the text " ".',
+    "content.permissions.camera: must be an empty object, {}, to ask for it, not true.",
   ]);
 });
 

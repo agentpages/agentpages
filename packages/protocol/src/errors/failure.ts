@@ -9,9 +9,8 @@ const MOST_ISSUES = 20;
 /** Builds a failure whose `retryable` is the spec's value for that error. */
 export const failure = (input: FailureInput): Failure => ({ ...input, retryable: ERRORS[input.error].retryable });
 
-const opIndexOf = ([, position]: readonly PropertyKey[] = []): { opIndex?: number } => (typeof position === "number" ? { opIndex: position } : {});
-
-const isAboutOp = ({ path = [] }: Issue): boolean => path[0] === "ops" && typeof path[1] === "number";
+/** The op that an issue is about, if it is about one. */
+const opOf = ({ path }: Issue): number[] => (path?.[0] === "ops" && typeof path[1] === "number" ? [path[1]] : []);
 
 const line = ({ message, path = [] }: Issue): string => `${pathText(path) || "The input"}: ${message}`;
 
@@ -21,11 +20,10 @@ const sentence = ([first, ...rest]: Issues): string =>
   rest.length === 0 ? line(first) : [`Nothing was done. Put these ${rest.length + 1} right and call again:`, ...[first, ...rest].slice(0, MOST_ISSUES).map(line), ...more(rest.length + 1 - MOST_ISSUES)].join("\n- ");
 
 /** What is wrong with a request as one problem, whose message names every field that is wrong and whose `opIndex` is the first op that is. */
-export const problemOf = (issues: Issues): Problem => ({
-  error: "InvalidParams",
-  message: sentence(issues),
-  ...opIndexOf(issues.find(isAboutOp)?.path),
-});
+export const problemOf = (issues: Issues): Problem => {
+  const [opIndex] = issues.flatMap(opOf);
+  return { error: "InvalidParams", message: sentence(issues), ...(opIndex !== undefined && { opIndex }) };
+};
 
 /** Turns the issues of a failed validation into `InvalidParams`, naming every field that is wrong and the first op that is. */
 export const invalidParams = ({ requestId, issues }: { requestId: string; issues: Issues }): Failure => failure({ ...problemOf(issues), requestId });

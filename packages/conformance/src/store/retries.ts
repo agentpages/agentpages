@@ -13,16 +13,19 @@ import {
   LINK_READ,
   LINK_WRITE,
   LIST,
+  opId,
   page,
   PUBLISH,
   reading,
   readingType,
   type Session,
+  sentAs,
   SET_ACCESS,
   sharing,
   text,
   timeOf,
   times,
+  titled,
   type,
   TYPE_GET,
   TYPE_LIST,
@@ -50,10 +53,10 @@ export const RETRY_CASES: Cases = {
     const alice = await settledStore(driver);
     const before = await everything(alice);
     const withoutOpId = await Promise.all([
-      alice.fails(PUBLISH, having(page(1, 2), ["opId", undefined])),
-      alice.fails(SET_ACCESS, having(sharing(1, LINK_READ), ["opId", undefined])),
-      alice.fails(DELETE, having(deleting(1), ["opId", undefined])),
-      alice.fails(TYPE_PUBLISH, having(type(1, 1), ["opId", undefined])),
+      alice.fails(PUBLISH, sentAs(page(1, 2))),
+      alice.fails(SET_ACCESS, sentAs(sharing(1, LINK_READ))),
+      alice.fails(DELETE, sentAs(deleting(1))),
+      alice.fails(TYPE_PUBLISH, sentAs(type(1, 1))),
     ]);
     return { got: [withoutOpId, await everything(alice)], want: [times(4, "InvalidParams"), before] };
   },
@@ -62,7 +65,7 @@ export const RETRY_CASES: Cases = {
     const alice = await settledStore(driver);
     const [page1, { versions }, { pages }, { types }] = await everything(alice);
     const deck = await alice.ok(TYPE_GET, readingType(1));
-    const next = await alice.ok(PUBLISH, page(1, 2));
+    const next = await alice.ok(PUBLISH, sentAs(page(1, 2), opId()));
     return {
       got: [page1.version, versions.length, pages.length, types.length, deck.version, next.version],
       want: [2, 2, 1, 1, 1, 3],
@@ -100,9 +103,9 @@ export const RETRY_CASES: Cases = {
     const published = await alice.ok(PUBLISH, rich);
     const reordered = { ...publish, content: { ...html(1), csp: { connectDomains: [], frameDomains: ["https://a.test", "https://b.test"] } } };
     const others = await Promise.all([
-      alice.fails(PUBLISH, having(rich, ["title", text(2)])),
-      alice.fails(SET_ACCESS, having(sharing(1, LINK_READ), ["opId", publish.opId])),
-      alice.fails(DELETE, having(deleting(1), ["opId", publish.opId])),
+      alice.fails(PUBLISH, titled(rich, text(2))),
+      alice.fails(SET_ACCESS, sentAs(sharing(1, LINK_READ), publish.opId)),
+      alice.fails(DELETE, sentAs(deleting(1), publish.opId)),
     ]);
     return {
       got: [others, await alice.ok(PUBLISH, reordered), await alice.ok(LIST, {})],
@@ -163,7 +166,7 @@ export const RETRY_CASES: Cases = {
     const first = await alice.ok(PUBLISH, publish);
     await alice.ok(PUBLISH, page(1, 1));
     return {
-      got: [await alice.ok(PUBLISH, publish), await alice.fails(PUBLISH, tooLarge), await alice.fails(PUBLISH, having(publish, ["title", text(2)])), await bob.fails(PUBLISH, tooLarge)],
+      got: [await alice.ok(PUBLISH, publish), await alice.fails(PUBLISH, tooLarge), await alice.fails(PUBLISH, titled(publish, text(2))), await bob.fails(PUBLISH, tooLarge)],
       want: [first, "LimitExceeded", "InvalidParams", "Forbidden"],
     };
   },

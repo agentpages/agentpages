@@ -210,6 +210,12 @@ export const linkOf = async (driver: Driver, [n, access]: [number, string]): Pro
   return (await alice.ok(SET_ACCESS, sharing(n, access))).url;
 };
 
+/** `params` of a request with another `opId`, or without one. */
+export const sentAs = (params: object, id?: string): unknown => ({ ...params, opId: id });
+
+/** `params` of a request with another title. */
+export const titled = (params: object, title: string): unknown => ({ ...params, title });
+
 /** `params` with one field given another value. */
 export const having = (params: object, [name, value]: [string, unknown]): unknown => ({ ...params, [name]: value });
 

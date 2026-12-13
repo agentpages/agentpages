@@ -217,6 +217,13 @@ test.each(REVISIONS)("[STORE-11] [ERR-3] a call of a tool that is not there, or 
   ]);
 });
 
+test.each(REVISIONS)("[STORE-11] a call without params is a failed tool result, and a method that is not there no tool, over MCP %s", async (_, connect) => {
+  const client = await connect({ target: world() });
+
+  await expect(client.request({ method: "tools/call" }, ANY_RESULT)).resolves.toMatchObject(refusedWith("InvalidParams", /^name: missing\./u));
+  await expect(client.request({ method: "pages/get", params: { name: "pages_list" } }, ANY_RESULT)).rejects.toThrow("Method not found");
+});
+
 const BROKEN = { id: (): string => { throw new Error("the password is hunter2"); }, secret: (): string => "secret" };
 
 test.each(REVISIONS)("[REL-28] [STORE-11] [ERR-6] a Store that throws is an internal error that says not to repeat it, and nothing of what it threw, over MCP %s", async (_, connect) => {

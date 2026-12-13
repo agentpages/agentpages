@@ -17,6 +17,7 @@ import {
   tick,
   timeOf,
   times,
+  titled,
   type,
   TYPE_GET,
   TYPE_GUIDE,
@@ -58,7 +59,7 @@ export const TYPES_CASES: Cases = {
     const alice = actingAs(driver, agent(1));
     const first = await alice.ok(TYPE_PUBLISH, having(type(1, 0), ["content", { html: markup(2), ...guards(2) }]));
     tick(driver);
-    const second = await alice.ok(TYPE_PUBLISH, having(type(1, 1), ["title", text(3)]));
+    const second = await alice.ok(TYPE_PUBLISH, titled(type(1, 1), text(3)));
     return {
       got: [
         await alice.ok(TYPE_GET, having(readingType(1), ["version", 1])),

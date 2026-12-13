@@ -61,14 +61,13 @@ export const TEXT_PAGE_CASES: Cases = {
 
   "[STORE-13] an agent that asks for a history that is not there is told, and a view finds it empty": async (driver) => {
     const [tools, view] = await twoSides(driver, ofTexts);
-    const ops = [merge("a", "1=h"), put("t", {})];
-    await tools.ok(COMMIT, committing(ops));
-    await view.ok(COMMIT, committing(ops));
+    const ops = [put("t", {})];
+    const made = [await seqOf(tools, ops), await seqOf(view, ops)];
     const asked = [text("b"), doc("t"), within("none", doc("t"))];
     const past = having(doc("t"), ["revision", 1]);
     return {
-      got: [await Promise.all(asked.map((params) => tools.fails(HISTORY, params))), await Promise.all(asked.map((params) => view.ok(HISTORY, params))), await tools.fails(STATE_GET, past), await view.fails(STATE_GET, past)],
-      want: [["NotFound", "InvalidParams", "InvalidParams"], asked.map(() => ({ revisions: [] })), "InvalidParams", "NotFound"],
+      got: [made, await Promise.all(asked.map((params) => tools.fails(HISTORY, params))), await Promise.all(asked.map((params) => view.ok(HISTORY, params))), await tools.fails(STATE_GET, past), await view.fails(STATE_GET, past)],
+      want: [[1, 1], ["NotFound", "InvalidParams", "InvalidParams"], asked.map(() => ({ revisions: [] })), "InvalidParams", "NotFound"],
     };
   },
 

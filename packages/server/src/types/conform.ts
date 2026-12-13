@@ -10,23 +10,23 @@ import { declaredKey, typeVersionKey } from "./keys.js";
 /** What may change the documents of a collection: puts whose data passes a check, or the ops of a live document. */
 type Rule = CompiledSchema | "live";
 
-/** The rule of a collection. Nothing when the type does not declare the collection. */
-type RuleOf = (collection: string) => Rule | undefined;
+/** The rule of a collection, or what is told of one that the type does not declare. */
+type RuleOf = (collection: string) => Rule | { absent: string };
 
-type Named = (collection: string) => string;
+type Misfit = Issue & Required<Pick<Issue, "path">>;
 
 /** What is wrong with an op on a page of a type. Whatever the type declares, a document can be deleted. */
-const wrongWith = (op: StoreOp, { ruleOf, instead }: { ruleOf: RuleOf; instead: Named }): Issue[] => {
+const wrongWith = (op: StoreOp, ruleOf: RuleOf): Misfit[] => {
   if (op.op === "delete") return [];
   const rule = ruleOf(op.collection);
-  if (rule === undefined) return [{ path: ["collection"], message: `the type of this page has no collection ${op.collection}. ${instead(op.collection)}` }];
-  if (op.op !== "put") return rule === "live" ? [] : [{ path: ["op"], message: `${op.op} is for a live collection, and ${op.collection} is not one. Send a put with the whole data.` }];
-  if (rule === "live") return [{ path: ["op"], message: `${op.collection} is live, so a put cannot change it. Use the tool that edits it, such as doc_edit for a document.` }];
+  if (rule === "live") return op.op === "put" ? [{ path: ["op"], message: `${op.collection} is live, so a put cannot change it. Use the tool that edits it, such as doc_edit for a document.` }] : [];
+  if ("absent" in rule) return [{ path: ["collection"], message: rule.absent }];
+  if (op.op !== "put") return [{ path: ["op"], message: `${op.op} is for a live collection, and ${op.collection} is not one. Send a put with the whole data.` }];
   return rule.check(op.data).map(({ path = [], message }) => ({ path: ["data", ...path], message }));
 };
 
-const misfits = (ops: StoreOp[], rules: { ruleOf: RuleOf; instead: Named }): Problem | undefined => {
-  const [first, ...rest] = ops.flatMap((op, opIndex) => wrongWith(op, rules).map(({ path = [], message }): Issue => ({ path: ["ops", opIndex, ...path], message })));
+const misfits = (ops: StoreOp[], ruleOf: RuleOf): Problem | undefined => {
+  const [first, ...rest] = ops.flatMap((op, opIndex) => wrongWith(op, ruleOf).map(({ path, message }): Issue => ({ path: ["ops", opIndex, ...path], message })));
   return first && problemOf([first, ...rest]);
 };
 
@@ -48,7 +48,7 @@ export interface Typed {
 const ANYTHING: CompiledSchema = { check: () => [] };
 
 /** A page of html, and a viewer's own scope, hold whatever is put there, and nothing live. */
-const untyped = (ops: StoreOp[]): Typed => ({ wrong: misfits(ops, { ruleOf: () => ANYTHING, instead: () => "" }), models: new Map() });
+const untyped = (ops: StoreOp[]): Typed => ({ wrong: misfits(ops, () => ANYTHING), models: new Map() });
 
 type Collections = TypeInfo["collections"];
 
@@ -80,9 +80,9 @@ export const misfit = async (tx: Reader, { page, scope, ops, checks }: Fitting):
   const declared = new Map(Object.entries(collections));
   const ruleOf: RuleOf = (collection) => {
     const found = declared.get(collection);
-    if (found === undefined || "live" in found) return found && "live";
+    if (found === undefined) return { absent: `the type of this page has no collection ${collection}. ${insteadOf(collection, [...declared.keys()])}` };
+    if ("live" in found) return "live";
     return checks.of({ typeId, version, collection }, found.schema);
   };
-  const wrong = misfits(ops, { ruleOf, instead: (collection) => insteadOf(collection, [...declared.keys()]) });
-  return { wrong, models: modelsIn(ever) };
+  return { wrong: misfits(ops, ruleOf), models: modelsIn(ever) };
 };

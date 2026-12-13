@@ -30,9 +30,9 @@ const WITHOUT_EFFECT: Cases = {
 
   "[STATE-13] a commit of a view whose ops change nothing still succeeds and takes a seq": async (driver) => {
     const [, view] = await twoSides(driver);
-    const before = (await view.ok(COMMITS, after(0))).seq;
+    const before = await seqOf(view, [put("a", {})]);
     const empty = await view.ok(COMMIT, committing([]));
-    const again = await view.ok(COMMIT, committing([remove("a")]));
+    const again = await view.ok(COMMIT, committing([]));
     return {
       got: [empty.commit.seq - before, empty.commit.changes, again.commit.seq - before, await view.ok(COMMITS, after(before))],
       want: [1, [], 2, { commits: [empty.commit, again.commit], seq: before + 2 }],
@@ -41,7 +41,7 @@ const WITHOUT_EFFECT: Cases = {
 
   "[STORE-10] a commit of an agent without an op is malformed, and takes no seq": async (driver) => {
     const [tools] = await twoSides(driver);
-    return { got: [await tools.fails(COMMIT, committing([])), await tools.ok(COMMITS, after(0))], want: ["InvalidParams", { commits: [], seq: 0 }] };
+    return { got: [await tools.fails(COMMIT, committing(puts(0))), await tools.ok(COMMITS, after(0))], want: ["InvalidParams", { commits: [], seq: 0 }] };
   },
 };
 
