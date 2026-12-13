@@ -39,11 +39,14 @@ export const thingsFrom = (value: unknown): NewThing[] | undefined => {
 
 const JsonSchema = v.pipe(v.string(), v.parseJson());
 
-/** Things from the text of a clipboard, or nothing when it holds no list of them. */
-export const thingsFromText = (text: string): NewThing[] | undefined => {
+/** What a text that may come from anywhere says as JSON. Undefined when it is none. */
+export const jsonFrom = (text: string): unknown => {
   const read = v.safeParse(JsonSchema, text);
-  return read.success ? thingsFrom(read.output) : undefined;
+  return read.success ? read.output : undefined;
 };
+
+/** Things from the text of a clipboard, or nothing when it holds no list of them. */
+export const thingsFromText = (text: string): NewThing[] | undefined => thingsFrom(jsonFrom(text));
 
 const IdsSchema = v.array(v.string());
 

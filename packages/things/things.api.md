@@ -110,6 +110,9 @@ export const idsWithin: (things: readonly NewThing[]) => string[];
 export const inRoot: (entries: Entries, root: string) => ReadonlyMap<string, unknown>;
 
 // @public
+export const jsonFrom: (text: string) => unknown;
+
+// @public
 export interface KindRule {
     // (undocumented)
     fault: (write: PropertyWrite) => PropertyFault | undefined;

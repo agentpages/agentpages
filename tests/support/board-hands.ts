@@ -1,7 +1,7 @@
 import type { NewThing } from "@agentpages/things";
 import { asWorkedIn, drawFrame } from "./worked-in.ts";
 import { canvasOf, nodeOf, one, placeOf, type ViewedBoard, viewBoard, wheel } from "./whiteboard-view.ts";
-import { inside, type Viewing } from "./opened-view.ts";
+import { inside } from "./opened-view.ts";
 
 /** A note in the corner of the board. */
 export const NOTE = one("a", "sticky", { at: [0, 0], size: [200, 100], text: "Plan" });
@@ -12,7 +12,7 @@ export const LINE = one("l", "line", { from: { element: "a" }, to: { element: "b
 export type Spot = readonly [x: number, y: number];
 
 /** A board that a person may write. A point of it is one px of the view, from 0,0 on. */
-export const editBoard = (elements: readonly NewThing[] = [], viewing: Viewing = {}): Promise<ViewedBoard> => {
+export const editBoard = (elements: readonly NewThing[] = [], viewing: Parameters<typeof viewBoard>[1] = {}): Promise<ViewedBoard> => {
   asWorkedIn();
   document.elementFromPoint = () => null;
   return viewBoard(elements, { access: "write", ...viewing });

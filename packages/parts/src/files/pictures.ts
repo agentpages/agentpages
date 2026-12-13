@@ -1,10 +1,20 @@
 import type { Files } from "@agentpages/client";
+import type { FileInfo } from "@agentpages/protocol";
 import { type Crop, cut } from "./crop.js";
+
+/** A file that a view has read. */
+export interface PictureFile {
+  name: string;
+  mimeType: string;
+  bytes: Uint8Array;
+}
 
 /** The files of a page as addresses that an element can show. */
 export interface Pictures {
   /** The address of a file, or of what a crop leaves of it, once it is here. Undefined when it cannot be had. */
   address: (file: string, crop?: Crop) => Promise<string | undefined>;
+  /** A file that is here already. */
+  held: (file: string) => PictureFile | undefined;
 }
 
 type Address = Promise<string | undefined>;
@@ -12,6 +22,7 @@ type Address = Promise<string | undefined>;
 /** Reads each file once. One that cannot be had is asked for again the next time. */
 export const createPictures = (files: Files | undefined): Pictures => {
   const known = new Map<string, Address>();
+  const held = new Map<string, PictureFile>();
   const read = async (key: string, reading: () => Address): Address => {
     const address = await reading();
     if (address === undefined) known.delete(key);
@@ -22,10 +33,14 @@ export const createPictures = (files: Files | undefined): Pictures => {
     known.set(key, one);
     return one;
   };
+  const hold = (id: string, { file: { name, mimeType }, bytes }: { file: FileInfo; bytes: Uint8Array }): string => {
+    held.set(id, { name, mimeType, bytes });
+    return URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: mimeType }));
+  };
   const whole = (id: string): Address =>
     once(id, async () => {
       const got = await files?.get(id);
-      return got?.ok === true ? URL.createObjectURL(new Blob([new Uint8Array(got.value.bytes)], { type: got.value.file.mimeType })) : undefined;
+      return got?.ok === true ? hold(id, got.value) : undefined;
     });
   const cropped = (id: string, crop: Crop): Address =>
     once(`${id} ${JSON.stringify(crop)}`, async () => {
@@ -34,5 +49,6 @@ export const createPictures = (files: Files | undefined): Pictures => {
     });
   return {
     address: (file, crop) => (crop === undefined ? whole(file) : cropped(file, crop)),
+    held: (file) => held.get(file),
   };
 };

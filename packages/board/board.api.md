@@ -11,6 +11,7 @@ import { BoardProperties } from '@agentpages/protocol';
 import { createIds } from '@agentpages/things';
 import { EditThings } from '@agentpages/things';
 import { idsWithin } from '@agentpages/things';
+import { jsonFrom } from '@agentpages/things';
 import { LiveThings } from '@agentpages/things';
 import { NewThing } from '@agentpages/things';
 import { OrderStep } from '@agentpages/things';
@@ -165,6 +166,8 @@ export const ELEMENTS = "elements";
 export const followBoard: (yjs: Y.Doc, to: (change: BoardChange) => void) => (() => void);
 
 export { idsWithin }
+
+export { jsonFrom }
 
 // @public
 export const lineEnds: (line: Pick<BoardLine, "id" | "from" | "to">, input: LineSurroundings) => [BoardPoint, BoardPoint] | undefined;

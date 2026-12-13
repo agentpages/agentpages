@@ -1,8 +1,9 @@
 import type { BoardChange } from "@agentpages/board";
 import type { Files, State } from "@agentpages/client";
-import { Status } from "@agentpages/parts";
+import { createPictures, Status } from "@agentpages/parts";
 import type { Timers } from "@agentpages/protocol";
 import { LiveBoard } from "../live/live-board.js";
+import { CarriedFiles } from "../steps/carried.js";
 import { BoardView } from "./board-view.js";
 
 interface ShownBoardPorts {
@@ -17,7 +18,8 @@ interface ShownBoardPorts {
 /** Shows a board in an element, as it is and as it changes. Who may change it can do so there. */
 export const showBoard = (parent: Element, { state, random, canEdit, timers, files }: ShownBoardPorts): void => {
   const status = new Status(timers);
-  const view = new BoardView({ files, timers });
+  const pictures = createPictures(files);
+  const view = new BoardView({ pictures, timers });
   parent.append(view.element, status.element);
   const live = new LiveBoard({ state, random }, status.following<BoardChange>({
     show: (change) => {
@@ -28,7 +30,7 @@ export const showBoard = (parent: Element, { state, random, canEdit, timers, fil
     },
   }));
   if (canEdit) {
-    view.edit({ live, timers });
+    view.edit({ live, timers, carried: new CarriedFiles({ files, pictures, random }), tell: (words) => { status.tell(words); } });
     state.watchUnsent((count) => {
       status.unsent(count);
     });

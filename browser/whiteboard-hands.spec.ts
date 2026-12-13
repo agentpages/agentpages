@@ -4,6 +4,7 @@ import { PLAN } from "../tests/support/drawn-boards.ts";
 import { editBoard, elementIn, openBoard, publishBoard } from "./support/board.ts";
 import { drag, middleOf } from "./support/edit.ts";
 import { test } from "./support/test.ts";
+import { publishTyped } from "./support/typed-page.ts";
 
 const noteIn = (view: FrameLocator, words: string): Locator => view.locator("[data-id].sticky", { hasText: words });
 
@@ -96,4 +97,18 @@ test("[WHITEBOARD-7] a text that is made narrower is as high as its words are in
   expect(width).toBeLessThan(200);
   expect(height).toBeGreaterThan(100);
   expect(height).toBe(words);
+});
+
+test("[BOARD-37] a picture that is pasted on another page is seen there", async ({ page, context, command }) => {
+  const { view } = await editBoard(page, { command, elements: PLAN });
+  const other = await context.newPage();
+  const there = await openBoard(other, await publishTyped(command, { typeId: "whiteboard", title: "Another" }));
+  await page.bringToFront();
+  await view.locator('[data-picture="shown"]').click();
+  await page.keyboard.press("ControlOrMeta+c");
+  await other.bringToFront();
+  await there.getByRole("button", { name: "Select" }).click();
+  await other.keyboard.press("ControlOrMeta+v");
+
+  await expect(there.locator('[data-picture="shown"]')).toBeVisible();
 });

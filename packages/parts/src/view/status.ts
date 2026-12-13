@@ -25,7 +25,7 @@ export class Status {
   #isCurrent = true;
   #isSaved = true;
   #isSlow = false;
-  #refusal = "";
+  #fault = "";
   #stopWaiting: Cancel = nothing;
   readonly #timers: Timers;
 
@@ -41,12 +41,18 @@ export class Status {
   unsent(count: number): void {
     this.#stopWaiting();
     this.#isSaved = count === 0;
-    if (!this.#isSaved) this.#refusal = "";
+    if (!this.#isSaved) this.#fault = "";
     this.#isSlow = false;
     this.#stopWaiting = this.#isSaved ? nothing : this.#timers.after(PATIENCE_MS, () => {
       this.#isSlow = true;
       this.#say();
     });
+    this.#say();
+  }
+
+  /** Tells of something that could not be done, until the next change of this person. */
+  tell(words: string): void {
+    this.#fault = words;
     this.#say();
   }
 
@@ -64,8 +70,7 @@ export class Status {
       },
       refused: (fault) => {
         const isClosed = isFinal(fault);
-        this.#refusal = isClosed ? "Read only. Your last changes are not saved." : "Your last change could not be saved.";
-        this.#say();
+        this.tell(isClosed ? "Read only. Your last changes are not saved." : "Your last change could not be saved.");
         if (isClosed) closed();
       },
     };
@@ -74,7 +79,7 @@ export class Status {
   #say(): void {
     const isWaiting = this.#isLate && !this.#isLoaded;
     const told: [boolean, string][] = [
-      [this.#refusal !== "", this.#refusal],
+      [this.#fault !== "", this.#fault],
       [!this.#isCurrent, this.#isSaved ? "Offline" : "Offline, will save when reconnected"],
       [isWaiting, "Loading…"],
       [!this.#isSaved && this.#isSlow, "Saving…"],

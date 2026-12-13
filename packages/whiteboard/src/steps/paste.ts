@@ -12,9 +12,9 @@ const MOST_WORDS = 4000;
 
 const wordsIn = (element: BoardElement): string => ("text" in element ? element.text : "");
 
-/** Elements as the text that a clipboard holds, for a board and for all else. */
-export const clipOf = (board: Board, ids: readonly string[]): { things: string; words: string } => ({
-  things: JSON.stringify(freedThings(board, thingsOf(board, ids))),
+/** Elements as a clipboard holds them for a board, and as words for all else. */
+export const clipOf = (board: Board, ids: readonly string[]): { things: NewThing[]; words: string } => ({
+  things: freedThings(board, thingsOf(board, ids)),
   words: drawnOf(board, ids).map(wordsIn).filter((words) => words !== "").join("\n"),
 });
 

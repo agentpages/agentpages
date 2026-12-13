@@ -1,6 +1,5 @@
 import type { BoardChange } from "@agentpages/board";
-import type { Files } from "@agentpages/client";
-import { createPictures, make } from "@agentpages/parts";
+import { make, type Pictures } from "@agentpages/parts";
 import { Canvas } from "../canvas/canvas.js";
 import { type BoardAct, actOf } from "../canvas/keys.js";
 import { Scene } from "../draw/scene.js";
@@ -10,7 +9,7 @@ import { Controls } from "./controls.js";
 import { Reading } from "./reading.js";
 
 interface BoardViewPorts extends Pick<BoardEditorPorts, "timers"> {
-  files: Files | undefined;
+  pictures: Pictures;
 }
 
 /** A button that has the focus is pressed by these. */
@@ -27,11 +26,11 @@ export class BoardView {
   readonly #note = make("p", { attributes: { class: "note", hidden: "" } });
   #editor: BoardEditor | undefined;
 
-  constructor({ files, timers }: BoardViewPorts) {
+  constructor({ pictures, timers }: BoardViewPorts) {
     const controls = new Controls((act) => {
       this.#act(act);
     });
-    this.#scene = new Scene(createPictures(files));
+    this.#scene = new Scene(pictures);
     this.#canvas = new Canvas({
       world: this.#scene,
       timers,
@@ -53,7 +52,7 @@ export class BoardView {
   }
 
   /** Lets a person change the board. */
-  edit(ports: Pick<BoardEditorPorts, "live" | "timers">): void {
+  edit(ports: Omit<BoardEditorPorts, "canvas" | "scene" | "draw">): void {
     this.#editor = new BoardEditor({ ...ports, canvas: this.#canvas, scene: this.#scene, draw: this.#draw });
     this.element.append(this.#editor.bar.element);
     this.#invite("Pick a tool below, or ask your agent to draw something.");

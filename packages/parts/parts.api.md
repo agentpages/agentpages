@@ -229,8 +229,19 @@ export const pickedBy: (input: Hover, around: readonly string[]) => string | und
 export const pickedWithin: (path: readonly string[], selected: string) => string;
 
 // @public
+export interface PictureFile {
+    // (undocumented)
+    bytes: Uint8Array;
+    // (undocumented)
+    mimeType: string;
+    // (undocumented)
+    name: string;
+}
+
+// @public
 export interface Pictures {
     address: (file: string, crop?: Crop) => Promise<string | undefined>;
+    held: (file: string) => PictureFile | undefined;
 }
 
 // @public (undocumented)
@@ -333,6 +344,7 @@ export class Status {
         show: (now: T) => void;
         closed: () => void;
     }): FollowedPage<T>;
+    tell(words: string): void;
     unsent(count: number): void;
 }
 

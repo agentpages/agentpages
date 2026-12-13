@@ -12,4 +12,4 @@ export { pointsOf, strokeThrough } from "./geometry/pen.js";
 export { TEXT_SIZES, wordRoom } from "./geometry/words.js";
 export { bindableAt } from "./geometry/under.js";
 export { scaled, type Scaling } from "./geometry/scale.js";
-export { createIds, idsWithin, type NewThing, type OrderStep, renamedThings, reordering, steppedTo, type ThingOp, thingsFromText, type Undo } from "@agentpages/things";
+export { createIds, idsWithin, jsonFrom, type NewThing, type OrderStep, renamedThings, reordering, steppedTo, type ThingOp, thingsFromText, type Undo } from "@agentpages/things";

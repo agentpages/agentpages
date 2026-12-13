@@ -16,7 +16,7 @@ export { Levels } from "./arrange/snap/levels.js";
 export { ALL_PARTS, type GuideLine, guidesOf, snapBy, type SnapParts, type Snapping } from "./arrange/snap/snap.js";
 export { make, makeNamed, makeSvg } from "./dom/make.js";
 export type { Crop } from "./files/crop.js";
-export { createPictures, type Pictures } from "./files/pictures.js";
+export { createPictures, type PictureFile, type Pictures } from "./files/pictures.js";
 export { chordOf, isArrow, type KeyPress, nudgeOf } from "./keys/chord.js";
 export { Nudge } from "./keys/nudge.js";
 export { refusalOf, type StepFault } from "./live/fault.js";

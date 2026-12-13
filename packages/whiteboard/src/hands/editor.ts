@@ -20,7 +20,7 @@ export class BoardEditor {
   readonly #pointer: BoardPointer;
   readonly #keys: BoardKeys;
 
-  constructor({ canvas, scene, live, timers, draw }: BoardEditorPorts) {
+  constructor({ canvas, scene, live, timers, draw, carried, tell }: BoardEditorPorts) {
     this.#live = live;
     const spoken = make("p", { attributes: { class: "spoken", "aria-live": "polite" } });
     this.#session = new Session({
@@ -34,7 +34,7 @@ export class BoardEditor {
       changed: () => { this.bar.changed(); },
     });
     this.#typing = new Typing({ session: this.#session, timers, hideWords: (id) => { scene.hideWords(id); }, unmake: () => { live.unmake(); } });
-    const hands = { canvas, scene, session: this.#session, type: this.#type, newIds: () => live.newIds() };
+    const hands = { canvas, scene, carried, tell, session: this.#session, type: this.#type, newIds: () => live.newIds() };
     this.#pointer = new BoardPointer({ ...hands, tool: () => this.bar.tool, heightOf: (text) => this.#typing.measure.heightOf(text), made: this.#made, drawn: () => { this.bar.take("select"); } });
     this.#marks = new BoardMarks({ canvas, gripped: this.#pointer.grip, pulled: this.#pointer.pull });
     this.bar = new ToolBar({ on: canvas.element, live, turn: this.#turn });
