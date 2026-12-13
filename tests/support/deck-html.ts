@@ -30,6 +30,12 @@ export const refused = (html: string, deck?: Partial<HtmlInput>): string[] => {
   return "faults" in read ? read.faults.map(({ message }) => message) : [];
 };
 
+/** Which rules some HTML breaks. */
+export const codesOf = (html: string): string[] => {
+  const read = readHtml(inputOf(html));
+  return "faults" in read ? read.faults.map(({ code }) => code) : [];
+};
+
 /** What the reader makes of some HTML that it takes. */
 export const accepted = (html: string, deck?: Partial<HtmlInput>): HtmlResult => {
   const read = readHtml(inputOf(html, deck));
