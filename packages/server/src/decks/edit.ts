@@ -6,7 +6,7 @@ import type { Renderer } from "../ports/renderer.js";
 import { committed } from "./commit.js";
 import { deckModels } from "./deck.js";
 import { heldNow } from "./held.js";
-import { EDIT_MEMORY, lookedAt, type Made } from "./look.js";
+import { EDIT_MEMORY, lookedAt, type StoredEdit } from "./look.js";
 
 const { deck_edit: SCHEMAS } = TOOL_SCHEMAS;
 
@@ -18,7 +18,7 @@ interface DeckEditing {
 
 /** `deck_edit` of a Store with these limits: one commit of every op, over however many slides, or none. */
 export const deckEdit = ({ editor, limits, renderer }: DeckEditing): Handler<DeckEditParams, DeckEditResult, Agent> =>
-  slowPageEdit<DeckEditParams, Made, DeckEditResult>(SCHEMAS, {
+  slowPageEdit<DeckEditParams, StoredEdit, DeckEditResult>(SCHEMAS, {
     seqIn: ({ result }) => result.seq,
     memory: EDIT_MEMORY,
     run: async (context, tx) => {

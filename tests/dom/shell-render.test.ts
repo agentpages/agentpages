@@ -66,8 +66,8 @@ test("[RENDER-25] a render asks the view of its page for the parts to show", asy
   say({ jsonrpc: "2.0", method: UI_INITIALIZED });
   await settle();
   const asked = posted.map(([message]) => message).find(isInspect);
-  say({ jsonrpc: "2.0", id: asked?.id, result: { parts: [], reports: [] } });
+  say({ jsonrpc: "2.0", id: asked?.id, result: { seq: 0, parts: [], reports: [] } });
 
   expect(asked).toMatchObject({ params: { parts: ["s1"] } });
-  expect(await inspecting).toStrictEqual({ parts: [], reports: [] });
+  expect(await inspecting).toStrictEqual({ seq: 0, parts: [], reports: [] });
 });

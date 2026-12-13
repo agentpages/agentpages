@@ -6,7 +6,7 @@ import { layoutOf } from "../render/layout.js";
 import { layoutText } from "../render/layout-text.js";
 
 /** An edit that is stored, and whose slides nobody looked at yet. */
-export interface Made {
+export interface StoredEdit {
   result: Omit<DeckEditResult, "layout">;
   /** The slides that it made or changed. */
   slides: string[];
@@ -18,14 +18,14 @@ const isText = (value: unknown): value is string => typeof value === "string";
 const idsIn = (value: unknown): string[] => (Array.isArray(value) && value.every(isText) ? value : corrupt());
 
 /** The record of an edit has which slides to look at, and never what they look like. */
-export const EDIT_MEMORY: Memory<DeckEditParams, Page, Made> = {
+export const EDIT_MEMORY: Memory<DeckEditParams, Page, StoredEdit> = {
   kept: ({ result, slides }) => ({ result, slides }),
   recalled: (_, { kept, context: { target } }) =>
     Promise.resolve({ result: parsed(TOOL_SCHEMAS.deck_edit.result, kept.result), slides: idsIn(kept.slides), page: target.info }),
 };
 
 /** The answer to an edit, with what looks wrong on its slides. */
-export const lookedAt = async ({ result, slides, page }: Made, renderer: Renderer | undefined): Promise<DeckEditResult> => {
+export const lookedAt = async ({ result, slides, page }: StoredEdit, renderer: Renderer | undefined): Promise<DeckEditResult> => {
   if (slides.length === 0) return result;
   const layout = layoutText(await layoutOf(renderer, { page, parts: slides }), { seq: result.seq, slides });
   return layout === undefined ? result : { ...result, layout };
