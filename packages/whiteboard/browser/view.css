@@ -152,7 +152,7 @@ body {
   cursor: default;
 }
 
-.canvas:not([data-held]):is([data-tool="sticky"], [data-tool="rect"], [data-tool="ellipse"], [data-tool="diamond"]) {
+.canvas:not([data-held]):is([data-tool="sticky"], [data-tool="rect"], [data-tool="ellipse"], [data-tool="diamond"], [data-tool="line"], [data-tool="arrow"]) {
   cursor: crosshair;
 }
 
@@ -261,7 +261,7 @@ div.text {
   background: none;
 }
 
-[data-typed] .words {
+[data-typed] :is(.words, .middle) {
   visibility: hidden;
 }
 
@@ -281,7 +281,7 @@ div.text {
   grid-area: 1 / 1;
 }
 
-.typing .words {
+.typing > p {
   visibility: hidden;
 }
 
@@ -307,6 +307,24 @@ div.text {
 
 .text .field {
   place-self: start;
+}
+
+.typing.line {
+  grid-template: none;
+  place-content: center;
+}
+
+.line .field {
+  background: var(--ground);
+}
+
+.handle.end {
+  top: 0;
+  left: 0;
+}
+
+.handle.end::after {
+  border-radius: 50%;
 }
 
 svg {
@@ -367,7 +385,9 @@ svg {
   place-content: center;
 }
 
-.middle p {
+.middle p,
+.typing.line > * {
+  min-width: 24px;
   width: max-content;
   max-width: 220px;
   padding: 1px 6px;

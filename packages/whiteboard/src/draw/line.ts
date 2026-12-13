@@ -38,10 +38,14 @@ const pathsOf = ({ from, to, length, way }: Course, { head, width }: { head: Boa
   };
 };
 
+/** Where the words of a line are: their middle is there. */
+export const middleOfLine = ([from, to]: readonly [BoardPoint, BoardPoint]): BoardPoint => ({ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 });
+
 const labelOf = ({ text }: BoardLine, { from, to }: Course): HTMLElement[] => {
   if (text === "") return [];
+  const { x, y } = middleOfLine([from, to]);
   const middle = make("div", { attributes: { class: "middle" }, children: [make("p", { children: [text] })] });
-  middle.style.margin = `${String((from.y + to.y) / 2)}px 0 0 ${String((from.x + to.x) / 2)}px`;
+  middle.style.margin = `${String(y)}px 0 0 ${String(x)}px`;
   return [middle];
 };
 

@@ -1,4 +1,4 @@
-import { ELEMENTS, type ThingOp, UNWRITTEN } from "@agentpages/board";
+import { type NewThing, UNWRITTEN } from "@agentpages/board";
 import { type Area, aroundPoints, type Point } from "@agentpages/parts";
 import { type BeginGesture, NOTHING_DONE } from "../session/outcome.js";
 import type { BoxTool } from "./tools.js";
@@ -14,15 +14,15 @@ const MADE: Readonly<Record<BoxTool, { kind: "sticky" | "text" | "shape"; set: R
   diamond: { kind: "shape", set: { shape: "diamond" } },
 };
 
-const inserting = (tool: BoxTool, place: { at: Pair; size?: Pair }): ThingOp => {
+const thingOf = (tool: BoxTool, place: { at: Pair; size?: Pair }): NewThing => {
   const { kind, set } = MADE[tool];
-  return { op: "insert", root: ELEMENTS, things: [{ kind, set: { ...set, ...place } }], at: { side: "end" } };
+  return { kind, set: { ...set, ...place } };
 };
 
-/** Makes an element about a point, or words that begin there. */
-export const madeAt = (tool: BoxTool, { x, y }: Point): ThingOp => {
+/** An element about a point, or words that begin there. */
+export const madeAt = (tool: BoxTool, { x, y }: Point): NewThing => {
   const [width, height] = UNWRITTEN[MADE[tool].kind].size;
-  return inserting(tool, { at: [Math.round(tool === "text" ? x : x - width / 2), Math.round(y - height / 2)] });
+  return thingOf(tool, { at: [Math.round(tool === "text" ? x : x - width / 2), Math.round(y - height / 2)] });
 };
 
 const whole = ({ left, top, width, height }: Area): { at: Pair; size: Pair } => ({ at: [Math.round(left), Math.round(top)], size: [Math.max(1, Math.round(width)), Math.max(1, Math.round(height))] });
@@ -34,7 +34,7 @@ const squared = (from: Point, { x, y }: Point): Point => {
 };
 
 /** Makes an element in the box that is dragged. With Shift it is as high as it is wide. */
-export const making = (tool: BoxTool, from: Point): BeginGesture => () => ({ at, shift }) => {
+export const making = (tool: BoxTool, { id, from }: { id: string; from: Point }): BeginGesture => () => ({ at, shift }) => {
   const area = aroundPoints([from, shift ? squared(from, at) : at]);
-  return { ...NOTHING_DONE, ops: [inserting(tool, whole(area))], marks: { marquee: [area] } };
+  return { ...NOTHING_DONE, adds: [{ id, ...thingOf(tool, whole(area)) }], marks: { outlines: [{ ...area, angle: 0 }] } };
 };

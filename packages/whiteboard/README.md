@@ -32,6 +32,7 @@ await mountWhiteboardView(element, ports);
 
 - **Moving.** A wheel, two fingers, the middle button, the hand tool and a drag with Space move the board. For who only reads it any drag does. A wheel with Ctrl or ⌘, and two fingers, change its size about the pointer. Arrows move it, with Shift by half a view. `+`, `-`, Ctrl+0 and Shift+1 go to a size up, a size down, 100% and all of it. A double click shows one element, or on empty board all of it.
 - **A step.** A gesture shows on the board what it would write, and writes it as one commit once the person lets go. What another person writes meanwhile is drawn, and the gesture goes on from there.
+- **Ends of lines.** An end binds to the element on top under the pointer, or within 10 px of the screen of it. With Alt it binds to nothing, and with Shift the line goes at a multiple of 15°.
 - **In sight.** A board opens whole, and stays so as it grows until a person moves it.
 - **Hidden.** What is more than a view away is `display: none`. So the canvas is hidden from a screen reader, which gets [a list in words](src/view/reading.ts) of everything in the order it is painted.
 - **Words.** They are laid out at their size, and those that do not fit are made smaller together, so that the browser lays a board out a few times and not once for each element. What is hidden waits until it shows.

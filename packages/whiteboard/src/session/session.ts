@@ -1,11 +1,18 @@
-import { type Board, type BoardChange, changeBetween, drafted, type ThingOp } from "@agentpages/board";
+import { type Board, type BoardChange, type BoardLine, changeBetween, drafted, lineEnds, type ThingOp } from "@agentpages/board";
 import { type HandNow, NO_MARKS, type OverlayMarks, type TurnedArea } from "@agentpages/parts";
+import type { BoardPoint } from "@agentpages/protocol";
 import { type BeginGesture, type Gesture, NOTHING_DONE, opsOf, type GestureOutcome } from "./outcome.js";
 import { areaOf, boxAroundAll, drawnOf, pathTo } from "./places.js";
 
+/** What is shown over a board. */
+export interface BoardMarking extends OverlayMarks {
+  /** Where the line that is selected begins and ends. */
+  ends: readonly BoardPoint[];
+}
+
 export interface SessionPorts {
   draw: (change: BoardChange) => void;
-  mark: (marks: OverlayMarks) => void;
+  mark: (marks: BoardMarking) => void;
   /** Writes a step that was done to some elements, and shows the board after it. Returns the ids of what it made. */
   write: (ops: readonly ThingOp[], ids: readonly string[]) => readonly string[];
   /** Called when something else is selected, or the board is another. */
@@ -52,6 +59,13 @@ export class Session {
   get around(): string[] {
     const [first] = this.#selected;
     return this.#board === undefined || first === undefined ? [] : pathTo(this.#board, first).slice(0, -1);
+  }
+
+  /** The line that is selected and nothing else. */
+  get #line(): BoardLine | undefined {
+    const [id, ...others] = this.#selected;
+    const element = id === undefined || others.length > 0 ? undefined : this.#shown?.elements.get(id);
+    return element?.kind === "line" ? element : undefined;
   }
 
   /** Takes the board as it was written, and goes on with what the person does. */
@@ -116,9 +130,15 @@ export class Session {
 
   /** Shows over the board what is selected and what is being done. */
   mark(): void {
-    const outlines = this.#selected.flatMap((id) => this.#areaOf([id]) ?? []);
-    const area = this.#doing === undefined ? this.#areaOf(this.#selected) : undefined;
-    this.#ports.mark({ ...NO_MARKS, outlines, grip: area && { area, canTurn: false }, ...this.#doing?.outcome.marks });
+    const line = this.#line;
+    const outlines = this.#selected.flatMap((id) => (this.#shown?.elements.get(id)?.kind === "line" ? [] : this.#areaOf([id]) ?? []));
+    const area = this.#doing === undefined && line === undefined ? this.#areaOf(this.#selected) : undefined;
+    const ends = this.#doing === undefined && line !== undefined ? this.#endsOf(line) : [];
+    this.#ports.mark({ ...NO_MARKS, outlines, grip: area && { area, canTurn: false }, ends, ...this.#doing?.outcome.marks });
+  }
+
+  #endsOf(line: BoardLine): readonly BoardPoint[] {
+    return (this.#shown && lineEnds(line, this.#shown)) ?? [];
   }
 
   #areaOf(ids: readonly string[]): TurnedArea | undefined {
@@ -143,8 +163,8 @@ export class Session {
   #show(): void {
     const [board, was] = [this.#board, this.#shown];
     if (board === undefined || was === undefined) return;
-    const sets = this.#doing?.outcome.sets;
-    const next = sets === undefined || sets.size === 0 ? board : drafted(board, sets);
+    const draft = this.#doing?.outcome;
+    const next = draft === undefined || (draft.sets.size === 0 && draft.adds.length === 0) ? board : drafted(board, draft);
     if (next === was) return;
     this.#shown = next;
     this.#ports.draw(changeBetween(was, next));

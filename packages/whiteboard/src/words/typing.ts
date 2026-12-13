@@ -1,4 +1,4 @@
-import { type BoardElement, ELEMENTS, type StoredProperties } from "@agentpages/board";
+import { type Board, type BoardElement, ELEMENTS, type StoredProperties } from "@agentpages/board";
 import type { Cancel, Timers } from "@agentpages/protocol";
 import type { Camera } from "../canvas/camera.js";
 import { type BeginGesture, NOTHING_DONE } from "../session/outcome.js";
@@ -42,11 +42,12 @@ export class Typing {
 
   /** Lets a person type in an element, if it holds words. */
   open(id: string, isNew = false): void {
-    const element = this.#ports.session.board?.elementOf(id);
-    if (!holdsWords(element)) return;
+    const { board } = this.#ports.session;
+    const element = board?.elementOf(id);
+    if (board === undefined || !holdsWords(element)) return;
     this.#id = id;
     this.#isNew = isNew;
-    this.field.open(element);
+    this.field.open(element, board);
     this.#ports.hideWords(id);
     this.#begin(id);
   }
@@ -75,15 +76,14 @@ export class Typing {
   #words(id: string): BeginGesture {
     return (board) => {
       const element = board.elementOf(id);
-      return holdsWords(element) ? () => ({ ...NOTHING_DONE, sets: this.#setOf(element) }) : undefined;
+      return holdsWords(element) ? () => ({ ...NOTHING_DONE, sets: this.#setOf(element, board) }) : undefined;
     };
   }
 
-  #setOf(element: WordedElement): Map<string, StoredProperties> {
-    const height = this.field.put(element);
-    const [text, [width, before]] = [this.field.words, element.size];
+  #setOf(element: WordedElement, board: Board): Map<string, StoredProperties> {
+    const [height, text] = [this.field.put(element, board), this.field.words];
     if (text === element.text) return new Map();
-    return new Map([[element.id, { text, ...(element.kind === "text" && height !== before && { size: [width, height] }) }]]);
+    return new Map([[element.id, { text, ...(element.kind === "text" && height !== element.size[1] && { size: [element.size[0], height] }) }]]);
   }
 
   #typed(): void {

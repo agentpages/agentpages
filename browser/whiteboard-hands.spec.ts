@@ -1,4 +1,5 @@
-import { expect, type FrameLocator, type Locator } from "@playwright/test";
+import { type BrowserContext, expect, type FrameLocator, type Locator, type Page } from "@playwright/test";
+import type { Deployment } from "../tests/support/agent.ts";
 import { PLAN } from "../tests/support/drawn-boards.ts";
 import { editBoard, openBoard } from "./support/board.ts";
 import { drag, middleOf } from "./support/edit.ts";
@@ -6,14 +7,20 @@ import { test } from "./support/test.ts";
 
 const noteIn = (view: FrameLocator, words: string): Locator => view.locator("[data-id].sticky", { hasText: words });
 
+/** A board that one person changes, and that another one has open too. */
+const openTwice = async (page: Page, { command, context }: { command: Deployment; context: BrowserContext }): Promise<[FrameLocator, FrameLocator]> => {
+  const { board, view } = await editBoard(page, { command, elements: PLAN });
+  const others = await openBoard(await context.newPage(), board);
+  await page.bringToFront();
+  return [view, others];
+};
+
 const isNear = (one: { x: number; y: number }, other: { x: number; y: number }): boolean => Math.hypot(one.x - other.x, one.y - other.y) < 8;
 
 test.use({ viewport: { width: 1440, height: 900 } });
 
 test("[BOARD-20] a person makes a note, types in it and moves it, others see it, and each is taken back as one step", async ({ page, context, command }) => {
-  const { board, view } = await editBoard(page, { command, elements: PLAN });
-  const others = await openBoard(await context.newPage(), board);
-  await page.bringToFront();
+  const [view, others] = await openTwice(page, { command, context });
   await view.getByRole("button", { name: "Note" }).click();
   await page.mouse.click(700, 640);
   await page.keyboard.type("Made by hand");
@@ -33,4 +40,31 @@ test("[BOARD-20] a person makes a note, types in it and moves it, others see it,
   expect([isNear(made, { x: 700, y: 640 }), isNear(moved, { x: 1060, y: 250 }), isNear(back, made)]).toStrictEqual([true, true, true]);
   await expect(view.locator("[data-id].sticky")).toHaveCount(4);
   await expect(others.locator("[data-id].sticky")).toHaveCount(4);
+});
+
+const strokeBox = (line: Locator): Promise<{ left: number; top: number; right: number; bottom: number }> =>
+  line.locator(".stroke").evaluate((stroke) => {
+    const { left, top, right, bottom } = stroke.getBoundingClientRect();
+    return { left, top, right, bottom };
+  });
+
+test("[WHITEBOARD-4] [BOARD-19] an arrow that is drawn between two elements has words and follows them, for others too", async ({ page, context, command }) => {
+  const [view, others] = await openTwice(page, { command, context });
+  const [note, box] = [noteIn(view, "Love the dark mode"), view.locator("[data-id=fix]")];
+  const [from, to] = [await middleOf(note), await middleOf(box)];
+  await view.getByRole("button", { name: "Arrow" }).click();
+  await drag(page, [from, { x: 600, y: 600 }, to]);
+  const words = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
+  const arrow = view.locator("[data-id].line").last();
+  await page.mouse.dblclick(words.x, words.y);
+  await page.keyboard.type("ask them first");
+  await page.keyboard.press("Escape");
+  const drawn = await strokeBox(arrow);
+  await drag(page, [to, { x: to.x + 40, y: to.y - 20 }, { x: to.x + 120, y: to.y - 60 }]);
+  const followed = await strokeBox(arrow);
+
+  await expect(others.locator("[data-id].line", { hasText: "ask them first" })).toHaveCount(1);
+  await expect.poll(async () => (await strokeBox(others.locator("[data-id].line", { hasText: "ask them first" }))).right).toBeCloseTo(followed.right, 0);
+  expect(drawn.right).toBeLessThan(to.x);
+  expect(Math.abs(followed.right - drawn.right - 120)).toBeLessThan(12);
 });

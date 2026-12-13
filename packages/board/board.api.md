@@ -9,12 +9,20 @@ import { BoardKind } from '@agentpages/protocol';
 import { BoardPoint } from '@agentpages/protocol';
 import { BoardProperties } from '@agentpages/protocol';
 import { EditThings } from '@agentpages/things';
+import { freeId } from '@agentpages/things';
 import { LiveThings } from '@agentpages/things';
+import { NewThing } from '@agentpages/things';
 import { PropertyFault } from '@agentpages/things';
 import { PropertyWrite } from '@agentpages/things';
 import { ThingOp } from '@agentpages/things';
 import { Undo } from '@agentpages/things';
 import * as Y from 'yjs';
+
+// @public
+export const bindableAt: (elements: Iterable<BoardElement>, input: {
+    at: BoardPoint;
+    near: number;
+}) => BoxedElement | undefined;
 
 // @public
 export interface Board extends LineSurroundings {
@@ -103,6 +111,14 @@ export interface BoardText extends Having<"at" | "size" | "color">, Words {
 }
 
 // @public
+export interface BoardUnsaved {
+    // (undocumented)
+    adds: readonly NewThing[];
+    // (undocumented)
+    sets: BoardSets;
+}
+
+// @public
 export const boxAround: (boxes: readonly BoardBox[]) => BoardBox | undefined;
 
 // @public
@@ -123,7 +139,7 @@ export const createBoardDocument: (input: {
 }) => LiveThings;
 
 // @public
-export const drafted: (board: Board, draft: BoardSets) => Board;
+export const drafted: (board: Board, input: BoardUnsaved) => Board;
 
 // @public
 export const editBoard: EditThings;
@@ -137,6 +153,8 @@ export const ELEMENTS = "elements";
 // @public
 export const followBoard: (yjs: Y.Doc, to: (change: BoardChange) => void) => (() => void);
 
+export { freeId }
+
 // @public
 export const lineEnds: (line: Pick<BoardLine, "id" | "from" | "to">, input: LineSurroundings) => [BoardPoint, BoardPoint] | undefined;
 
@@ -146,6 +164,8 @@ export interface LineSurroundings {
     // (undocumented)
     elementOf: ElementById;
 }
+
+export { NewThing }
 
 // Warning: (ae-forgotten-export) The symbol "Stroke" needs to be exported by the entry point index.d.ts
 //

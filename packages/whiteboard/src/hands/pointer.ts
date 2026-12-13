@@ -1,50 +1,36 @@
-import { cursorOf, followPointer, type GripHandle, type HandNow, minus, pickedWithin, type Point, type PointerNow, toggled } from "@agentpages/parts";
-import type { Canvas } from "../canvas/canvas.js";
-import type { Scene } from "../draw/scene.js";
-import type { BeginGesture } from "../session/outcome.js";
-import type { Session } from "../session/session.js";
-import { framing } from "./frame.js";
-import { madeAt, making } from "./make.js";
-import { moving, sightOf, stretching } from "./move.js";
-import { type BoardTool, type BoxTool, makesBox } from "./tools.js";
+import { cursorOf, followPointer, type GripHandle, type HandNow, minus, pickedWithin, type Point, type PointerNow } from "@agentpages/parts";
+import { rebinding } from "./line.js";
+import { Maker, type MakerPorts } from "./maker.js";
+import { sightOf, stretching } from "./move.js";
+import { picking, type PickerPorts } from "./picker.js";
+import { nothing, type Press } from "./press.js";
+import type { BoardTool } from "./tools.js";
 import { underAt, type UnderPointer } from "./under.js";
 
-export interface PointerPorts {
-  canvas: Canvas;
-  scene: Scene;
-  session: Session;
+export interface PointerPorts extends PickerPorts, MakerPorts {
   tool: () => BoardTool;
-  /** Called when something was made with a tool. */
-  made: (ids: readonly string[]) => void;
   /** Lets a person type in an element. */
   type: (id: string) => void;
 }
 
-/** What a drag does, and what a press does that is no drag. */
-interface Press {
-  cursor?: string;
-  begin: (from: Point) => BeginGesture;
-  click: () => void;
-  dropped?: (made: readonly string[]) => void;
-}
-
-const nothing = (): void => {};
-
 /** What a pointer does on a board: selects, moves, resizes, makes things, and draws a frame around what to select. */
 export class BoardPointer {
   readonly #ports: PointerPorts;
+  readonly #maker: Maker;
   #cancel = nothing;
 
   constructor(ports: PointerPorts) {
     this.#ports = ports;
+    this.#maker = new Maker(ports);
   }
 
   follow(): void {
-    const { element } = this.#ports.canvas;
+    const { canvas } = this.#ports;
+    const { element } = canvas;
     element.addEventListener("pointerdown", (event) => {
       const tool = this.#ports.tool();
       if (event.button !== 0 || !event.isPrimary || tool === "hand") return;
-      this.#follow(event, makesBox(tool) ? this.#making(tool, event) : this.#selecting(event));
+      this.#follow(event, tool === "select" ? picking(this.#ports, { under: this.#under(event), isAdding: event.shiftKey }) : this.#maker.press(tool, canvas.pointerAt(event).at));
     });
     element.addEventListener("dblclick", (event) => {
       this.#enter(event);
@@ -59,47 +45,27 @@ export class BoardPointer {
     this.#follow(event, { cursor: cursorOf(handle, 0), begin: () => stretching(held, handle), click: nothing });
   };
 
+  /** Follows an end of the line that is selected. */
+  readonly pull = (end: "from" | "to", { event, other }: { event: PointerEvent; other: Point }): void => {
+    const { session, canvas } = this.#ports;
+    const [id] = session.selected;
+    if (event.button !== 0 || !event.isPrimary || id === undefined) return;
+    event.stopPropagation();
+    this.#follow(event, { begin: () => rebinding(id, { end, other, scale: canvas.camera.scale }), click: nothing });
+  };
+
   /** Gives up what the pointer does, as two fingers take hold of the board. */
   cancel(): void {
     this.#cancel();
   }
 
-  #selecting(event: PointerEvent): Press {
-    const { session } = this.#ports;
-    const [under, isAdding] = [this.#under(event), event.shiftKey];
-    const { held, picked } = under;
-    if (held === undefined && picked !== undefined && !isAdding) session.select([picked]);
-    return {
-      begin: (from) => {
-        if (picked === undefined) return framing({ from, within: session.around.at(-1) ?? null, beside: isAdding ? session.selected : [] });
-        if (held === undefined && isAdding) session.select([...session.selected, picked]);
-        return moving({ ids: session.selected, sight: sightOf(this.#ports) });
-      },
-      click: () => {
-        if (isAdding) session.select(picked === undefined ? session.selected : toggled(session.selected, picked));
-        else session.select(picked === undefined ? [] : [picked]);
-      },
-    };
-  }
-
-  #making(tool: BoxTool, event: PointerEvent): Press {
-    const { session, canvas, made } = this.#ports;
-    return {
-      begin: (from) => making(tool, from),
-      click: () => {
-        made(session.run([madeAt(tool, canvas.pointerAt(event).at)]));
-      },
-      dropped: made,
-    };
-  }
-
   /** Goes into a group that is double-clicked, then into the words of an element. On empty board it begins new ones. */
   #enter(event: MouseEvent): void {
-    const { session, canvas, type, made, tool } = this.#ports;
+    const { session, canvas, type, tool } = this.#ports;
     if (tool() !== "select") return;
     const { path, held } = this.#under(event);
     if (held === undefined) {
-      if (path.length === 0) made(session.run([madeAt("text", canvas.pointerAt(event).at)]));
+      if (path.length === 0) this.#maker.place("text", canvas.pointerAt(event).at);
       return;
     }
     const inner = pickedWithin(path, held);

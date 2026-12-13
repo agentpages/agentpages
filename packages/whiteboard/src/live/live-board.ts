@@ -1,4 +1,4 @@
-import type { BoardChange, ThingOp } from "@agentpages/board";
+import { type BoardChange, freeId, type ThingOp } from "@agentpages/board";
 import type { LiveHandle, State } from "@agentpages/client";
 import { type FollowedPage, refusalOf } from "@agentpages/parts";
 import { BOARD, type Cancel, MAIN } from "@agentpages/protocol";
@@ -43,6 +43,11 @@ export class LiveBoard {
 
   get canRedo(): boolean {
     return this.#copy?.canRedo === true;
+  }
+
+  /** An id that nothing on the board has or had. */
+  newId(): string {
+    return freeId(this.#copy?.taken ?? new Set(), this.#random);
   }
 
   /** Does a step and shows it at once. Returns the ids of what it made. Nothing is done while the board is read. */

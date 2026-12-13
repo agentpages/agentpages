@@ -30,8 +30,8 @@ export class BoardEditor {
     });
     this.#typing = new Typing({ session: this.#session, timers, hideWords: (id) => { scene.hideWords(id); }, unmake: () => { live.unmake(); } });
     const hands = { canvas, scene, session: this.#session, type: this.#type };
-    this.#pointer = new BoardPointer({ ...hands, tool: () => this.bar.tool, made: this.#made });
-    this.#marks = new BoardMarks(canvas, this.#pointer.grip);
+    this.#pointer = new BoardPointer({ ...hands, tool: () => this.bar.tool, newId: () => live.newId(), made: this.#made, drawn: () => { this.bar.take("select"); } });
+    this.#marks = new BoardMarks({ canvas, gripped: this.#pointer.grip, pulled: this.#pointer.pull });
     this.bar = new ToolBar({ on: canvas.element, live, turn: this.#turn });
     this.#keys = new BoardKeys({ ...hands, take: this.bar.take, turn: this.#turn });
     canvas.element.append(this.#typing.field.element);

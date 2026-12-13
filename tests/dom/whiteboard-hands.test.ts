@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { click, drag, editBoard, hold, lieUnder, pressInField, savesOf, type } from "../support/board-hands.ts";
+import { click, drag, editBoard, goToCorner, hold, lieUnder, outlinesIn, pressInField, savesOf, type } from "../support/board-hands.ts";
 import { canvasOf, nodeOf, one, pressOn, toldIn } from "../support/whiteboard-view.ts";
 
 const NOTE = one("a", "sticky", { at: [0, 0], size: [200, 100], text: "Plan" });
@@ -74,4 +74,14 @@ test("[WHITEBOARD-3] who may only read a board has no tools, and a drag moves th
   drag(board, [[500, 300], [600, 400]]);
 
   expect([board.element.querySelector(".bar"), marginOf(nodeOf(board, "a")), pressOn("s")]).toStrictEqual([null, "0px", false]);
+});
+
+test("[BOARD-33] an area selects what it touches, and nothing is written", async () => {
+  const board = await editBoard([NOTE, one("b", "sticky", { at: [300, 0], size: [200, 100] }), one("c", "sticky", { at: [600, 0], size: [200, 100] })]);
+  goToCorner(board);
+  lieUnder(board);
+  drag(board, [[190, 300], [250, 200], [310, 90]]);
+  await board.pass();
+
+  expect([outlinesIn(board), savesOf(board)]).toStrictEqual([["translate(0px) rotate(0deg)", "translate(300px) rotate(0deg)"], 0]);
 });

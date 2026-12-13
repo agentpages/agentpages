@@ -1,6 +1,6 @@
 export { type Board, boxesOf, ELEMENTS } from "./document/board.js";
 export { createBoardDocument, editBoard, readBoard, undoBoard } from "./document/document.js";
-export { type BoardSets, drafted } from "./document/draft.js";
+export { type BoardSets, type BoardUnsaved, drafted } from "./document/draft.js";
 export { type BoardChange, changeBetween, followBoard } from "./document/follow.js";
 export { UNWRITTEN, type Unwritten } from "./elements/elements.js";
 export { propertiesOf, propertyFault } from "./elements/rules.js";
@@ -10,5 +10,6 @@ export type { BoxedElement } from "./geometry/boxed.js";
 export { lineEnds, type LineSurroundings } from "./geometry/ends.js";
 export { pointsOf, strokeThrough } from "./geometry/pen.js";
 export { TEXT_SIZES, wordRoom } from "./geometry/words.js";
+export { bindableAt } from "./geometry/under.js";
 export { scaled, type Scaling } from "./geometry/scale.js";
-export type { ThingOp, Undo } from "@agentpages/things";
+export { freeId, type NewThing, type ThingOp, type Undo } from "@agentpages/things";

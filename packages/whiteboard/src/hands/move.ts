@@ -2,7 +2,7 @@ import { type Board, type BoardElement, type BoardLine, scaled, type Scaling, ty
 import { type Area, type GuideLine, type HandleName, type HandNow, Levels, movedBy, shifted, stretched } from "@agentpages/parts";
 import type { Canvas } from "../canvas/canvas.js";
 import type { Scene } from "../draw/scene.js";
-import type { BeginGesture } from "../session/outcome.js";
+import { type BeginGesture, NOTHING_DONE } from "../session/outcome.js";
 import { areaOf, boxAroundAll, boxIn, drawnOf } from "../session/places.js";
 
 /** What a person sees of a board while they move something. */
@@ -53,7 +53,7 @@ const dragging = ({ ids, sight }: Held, dragged: Dragged): BeginGesture => (boar
   const levels = levelsOf(board, { held: elements, sight });
   return (now) => {
     const { to, guides } = dragged(areaOf(from), { now, levels });
-    return { sets: setsOf(elements, { from, to: boxIn(to) }), ops: [], marks: { guides } };
+    return { ...NOTHING_DONE, sets: setsOf(elements, { from, to: boxIn(to) }), marks: { guides } };
   };
 };
 

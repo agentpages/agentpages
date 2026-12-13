@@ -1,7 +1,7 @@
 import type { NewThing } from "@agentpages/things";
 import { asWorkedIn, drawFrame } from "./worked-in.ts";
-import { canvasOf, nodeOf, type ViewedBoard, viewBoard } from "./whiteboard-view.ts";
-import type { Viewing } from "./opened-view.ts";
+import { canvasOf, nodeOf, placeOf, type ViewedBoard, viewBoard, wheel } from "./whiteboard-view.ts";
+import { inside, type Viewing } from "./opened-view.ts";
 
 export type Spot = readonly [x: number, y: number];
 
@@ -23,14 +23,17 @@ const point = (on: Element, { type, at: [clientX, clientY], ...how }: PointerEve
 
 type Way = readonly [Spot, ...Spot[]];
 
-/** Presses the pointer at one place and takes it to others, still pressed. */
-export const hold = (board: ViewedBoard, ...[[from, ...to], how = {}]: [way: Way, how?: PointerEventInit]): void => {
-  const canvas = canvasOf(board);
-  point(canvas, { type: "pointerdown", at: from, ...how });
+const goOn = (board: ViewedBoard, ...[to, how]: [to: readonly Spot[], how: PointerEventInit]): void => {
   for (const at of to) {
-    point(canvas, { type: "pointermove", at, ...how });
+    point(canvasOf(board), { type: "pointermove", at, ...how });
     drawFrame();
   }
+};
+
+/** Presses the pointer at one place and takes it to others, still pressed. */
+export const hold = (board: ViewedBoard, ...[[from, ...to], how = {}]: [way: Way, how?: PointerEventInit]): void => {
+  point(canvasOf(board), { type: "pointerdown", at: from, ...how });
+  goOn(board, to, how);
 };
 
 /** Presses the pointer at one place, takes it to others, and lets go. */
@@ -61,3 +64,22 @@ export const pressInField = (board: ViewedBoard, key: string): void => {
 
 /** How often the view saved something. */
 export const savesOf = (board: ViewedBoard): number => board.asked.filter((method) => method === "agentpages/state/commit").length;
+
+/** The handle on one end of the line that is selected. */
+export const lineEnd = (board: ViewedBoard, end: "from" | "to"): HTMLElement => inside(board.element, `[data-end="${end}"]`);
+
+/** Takes a handle from one place to another. */
+export const pullHandle = (board: ViewedBoard, ...[handle, [from, ...to], how = {}]: [handle: HTMLElement, way: Way, how?: PointerEventInit]): void => {
+  point(handle, { type: "pointerdown", at: from, ...how });
+  goOn(board, to, how);
+  point(canvasOf(board), { type: "pointerup", at: to.at(-1) ?? from, ...how });
+};
+
+/** Where the outlines are of what is selected. */
+export const outlinesIn = (board: ViewedBoard): string[] => Array.from(board.element.querySelectorAll<HTMLElement>(".outline:not([hidden])"), ({ style }) => style.transform);
+
+/** Puts the corner of the board, 0,0, in the corner of the view. */
+export const goToCorner = (board: ViewedBoard): void => {
+  const [deltaX = 0, deltaY = 0] = placeOf(board);
+  wheel(board, { deltaX, deltaY });
+};

@@ -1,4 +1,4 @@
-import { type Board, type BoardChange, editBoard, followBoard, type ThingOp, undoBoard } from "@agentpages/board";
+import { type Board, type BoardChange, editBoard, ELEMENTS, followBoard, type ThingOp, undoBoard } from "@agentpages/board";
 import * as Y from "yjs";
 
 /** The origin of every change that came from the Store. */
@@ -44,6 +44,11 @@ export class BoardCopy {
 
   merge(update: Uint8Array): void {
     Y.applyUpdate(this.#yjs, update, STORE);
+  }
+
+  /** The ids of all that is or was on the board. */
+  get taken(): ReadonlySet<string> {
+    return new Set(Array.from(this.#yjs.getMap(ELEMENTS).keys(), (key) => key.slice(0, key.indexOf("/"))));
   }
 
   /** Does one step, whole or not at all. Returns the ids of what it made. */

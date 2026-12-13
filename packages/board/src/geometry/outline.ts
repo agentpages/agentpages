@@ -34,3 +34,11 @@ export const reachOf = (element: BoxedElement, { x, y }: BoardPoint): number => 
   const [across, down] = [(Math.abs(x) * element.size[0]) / 2, (Math.abs(y) * element.size[1]) / 2];
   return { rect: across + down, ellipse: Math.hypot(across, down), diamond: Math.max(across, down) }[outlineOf(element)];
 };
+
+/** Whether a point is inside the outline of an element. */
+export const holds = (element: BoxedElement, { x, y }: BoardPoint): boolean => {
+  const { at: [left, top], size: [w, h] } = element;
+  const from = scaledTo(element, { x: x - left - w / 2, y: y - top - h / 2 });
+  const outline = outlineOf(element);
+  return outline === "ellipse" ? Math.hypot(from.x, from.y) <= 1 : EDGES[outline].every((edge) => times(edge, from) <= 1);
+};

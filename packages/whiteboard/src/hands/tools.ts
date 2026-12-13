@@ -3,8 +3,11 @@ import type { ToolButton } from "@agentpages/parts";
 /** A tool that makes an element with a box. */
 export type BoxTool = "sticky" | "text" | "rect" | "ellipse" | "diamond";
 
+/** A tool that draws a line between two ends. */
+export type LineTool = "line" | "arrow";
+
 /** What the pointer does. */
-export type BoardTool = "select" | "hand" | BoxTool;
+export type BoardTool = "select" | "hand" | BoxTool | LineTool;
 
 export const BOARD_TOOLS: readonly (ToolButton<BoardTool> & { keys: string })[] = [
   { name: "select", label: "Select", keys: "V", icon: "M5 3.5v12l3.2-3 2 4.5 2-.9-2-4.4h4.3z" },
@@ -14,6 +17,8 @@ export const BOARD_TOOLS: readonly (ToolButton<BoardTool> & { keys: string })[] 
   { name: "rect", label: "Box", keys: "R", icon: "M3.5 5h13v10h-13z" },
   { name: "ellipse", label: "Ellipse", keys: "O", icon: "M16.5 10a6.5 5.5 0 1 1-13 0 6.5 5.5 0 0 1 13 0z" },
   { name: "diamond", label: "Diamond", keys: "D", icon: "M10 3l7 7-7 7-7-7z" },
+  { name: "arrow", label: "Arrow", keys: "A", icon: "M4 16 16 4M8.5 4H16v7.5" },
+  { name: "line", label: "Line", keys: "L", icon: "M4 16 16 4" },
 ];
 
 export const CHANGES: readonly ToolButton<"undo" | "redo">[] = [
@@ -26,4 +31,4 @@ const BY_KEY: ReadonlyMap<string, BoardTool> = new Map(BOARD_TOOLS.map(({ name, 
 /** The tool that a key takes. */
 export const toolOf = (chord: string): BoardTool | undefined => BY_KEY.get(chord);
 
-export const makesBox = (tool: BoardTool): tool is BoxTool => tool !== "select" && tool !== "hand";
+export const drawsLine = (tool: BoardTool): tool is LineTool => tool === "line" || tool === "arrow";

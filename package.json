@@ -63,7 +63,7 @@
     },
     {
       "path": "packages/whiteboard/dist/view.html",
-      "limit": "60 kB",
+      "limit": "75 kB",
       "disablePlugins": [
         "@size-limit/esbuild"
       ],
