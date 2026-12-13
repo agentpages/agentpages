@@ -16,6 +16,8 @@ const adviceOn = (finding: LayoutFinding): string => {
       return `what it holds needs ${sized(finding.content)}. Enlarge the box, cut words or lower the font-size.`;
     case "overlap":
       return `they share ${finding.area} square px, which hides words. Move or shrink one.`;
+    case "touching":
+      return `only ${finding.gap} px between their words, which read as one. Add a gap, or shrink one.`;
     case "contrast":
       return `${finding.color} on ${finding.behind} has a ratio of ${finding.ratio}. Change a colour until it is ${finding.least} or more.`;
     case "small_text":

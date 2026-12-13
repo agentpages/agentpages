@@ -10,7 +10,7 @@ import { test } from "./support/test.ts";
 const MANY = 2 * 60_000;
 
 for (const { about, cases } of caseDecks) {
-  test(`[DECK-82] [DECK-83] [DECK-84] [DECK-85] [DECK-86] [DECK-87] in renders of slides ${about}`, async ({ command }) => {
+  test(`[DECK-82] [DECK-83] [DECK-84] [DECK-85] [DECK-86] [DECK-87] [DECK-98] in renders of slides ${about}`, async ({ command }) => {
     test.setTimeout(MANY);
     const { pageId } = await publishDeck(command, { html: deckOf(cases) });
     const { render } = await photographerOn(command);
@@ -37,6 +37,23 @@ test("[DECK-86] words in a drawing are as large as the drawing shows them", asyn
   const { result } = await (await photographerOn(command)).render(pageId, { part: "s1" });
 
   expect(result?.diagnostics).toEqual([expect.objectContaining({ kind: "small_text", size: 20 })]);
+});
+
+/** A row with no gap, of a figure over each caption. */
+const rowOf = (...all: [figure: string, caption: string][]): string =>
+  `<section style="padding:110px 120px;display:flex;flex-direction:column;font-family:'Courier New',monospace"><div style="display:flex;justify-content:space-between;align-items:center;flex:1">${all.map(([figure, caption]) => `<div><p style="font-size:180px;line-height:1.1">${figure}</p><p style="font-size:24px">${caption}</p></div>`).join("")}</div></section>`;
+
+const ROWS = [
+  rowOf(["1,286", "thousand euros in the quarter, against a plan of 1,200"], ["+27%", "on last year"], ["467", "thousand euros in September, our best month"]),
+  rowOf(["212", "new shops this quarter, more than ever before"], ["1,460", "shops in all"], ["31", "shops left, most of them for long delivery times"]),
+];
+
+test("[DECK-98] figures in a row without a gap that read as one are found", async ({ command }) => {
+  const { pageId } = await publishDeck(command, { html: ROWS.join("") });
+  const { render } = await photographerOn(command);
+  const found = await inTurn(["s1", "s2"], async (part) => (await render(pageId, { part })).result?.diagnostics);
+
+  expect(found).toEqual(ROWS.map(() => [expect.objectContaining({ kind: "touching", gap: expect.any(Number) })]));
 });
 
 const CARD = "A card that holds far too many words for its fixed height. ";

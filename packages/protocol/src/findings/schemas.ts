@@ -25,6 +25,7 @@ export const LayoutFindingSchema: Raw<LayoutFinding> = v.variant("kind", [
     past: v.object({ left: v.exactOptional(CountSchema), top: v.exactOptional(CountSchema), right: v.exactOptional(CountSchema), bottom: v.exactOptional(CountSchema) }),
   }),
   v.object({ kind: v.literal("overlap"), elements, area: CountSchema }),
+  v.object({ kind: v.literal("touching"), elements, gap: CountSchema }),
   v.object({ kind: v.literal("small_text"), elements, size: CountSchema, least: MeasureSchema }),
   v.object({ kind: v.literal("contrast"), elements, ratio: MeasureSchema, least: MeasureSchema, color: ColorSchema, behind: ColorSchema }),
   v.object({ kind: v.literal("empty"), elements }),

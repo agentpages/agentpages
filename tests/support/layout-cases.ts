@@ -23,6 +23,9 @@ const group = (spot: Spot, html: string): string => `<div ${styled(spot)}>${html
 
 const photo = (spot: Spot): string => `<img src="file:dusk" alt="Dusk" ${styled(spot)}>`;
 
+/** Two figures of one digit each, the second of which begins this far right of the first. */
+const digits = (offset: number, look = ""): string => [100, 100 + offset].map((left, at) => words(String(at + 1), { at: [left, 100, 90, 200], look: `font-size:160px;font-family:'Courier New',monospace;${look}` })).join("");
+
 const LONG = "Far too many words for a box that is this low and this narrow. ".repeat(3);
 
 const CSV = `\n{"mark":"bar","x":"name","y":["a"]}\n\nname,a\nx,1\ny,2\n`;
@@ -48,6 +51,7 @@ const FAULTS: LayoutCase[] = [
   { name: "words on words", html: words("Some words", { at: [100, 100, 400, 60] }) + words("Other words", { at: [110, 110, 400, 60] }), finds: ["overlap"] },
   { name: "words under a fill", html: words("Some words", { at: [100, 100, 400, 60] }) + fill({ at: [90, 90, 500, 80] }), finds: ["overlap"] },
   { name: "words under a picture", html: words("Some words", { at: [100, 100, 400, 60] }) + photo({ at: [90, 90, 500, 80] }), finds: ["overlap"] },
+  { name: "figures that read as one", html: digits(100), finds: ["touching"] },
   { name: "pale words on white", html: words("Pale", { at: [100, 100, 400, 60], look: "color:#808080" }), finds: ["contrast"] },
   { name: "pale words on a fill", html: fill({ at: [90, 90, 500, 80], look: "background-color:#336699" }) + words("Pale", { at: [100, 100, 400, 60] }), finds: ["contrast"] },
   { name: "large words that are paler than large words may be", html: words("Pale", { at: [100, 100, 400, 80], look: "font-size:44px;color:#999999" }), finds: ["contrast"] },
@@ -82,6 +86,9 @@ const MEANT: LayoutCase[] = [
   { name: "a box that an offset moves out of its card", html: group({ at: [100, 100, 300, 200], look: "background-color:#eeeeee" }, `<div style="position:relative;left:250px;width:100px;height:50px;background-color:#cccccc"></div>`), finds: [] },
   { name: "a box that is moved out of its card", html: group({ at: [100, 100, 300, 200], look: "background-color:#eeeeee" }, `<div style="transform:rotate(90deg);width:280px;height:20px;background-color:#cccccc"></div>`), finds: [] },
   { name: "words that touch those under them by a hair", html: words("One", { at: [100, 100, 400, 40], look: "line-height:1.2" }) + words("Two", { at: [100, 120, 400, 40], look: "line-height:1.2" }), finds: [] },
+  { name: "figures with a space between them", html: digits(140), finds: [] },
+  { name: "figures close to each other that are turned", html: digits(104, "transform:rotate(3deg);"), finds: [] },
+  { name: "a unit close to a large figure", html: words("4", { at: [100, 100, 100, 200], look: "font-size:160px;font-family:'Courier New',monospace" }) + words("k", { at: [215, 180, 60, 60], look: "font-size:44px" }), finds: [] },
   { name: "a small picture whose file is not there", html: photo({ at: [100, 100, 60, 30] }), finds: [] },
   { name: "a text that is only a border", html: words("&nbsp;", { at: [100, 100, 400, 60], look: "border-left:4px solid #111111" }), finds: [] },
   { name: "a box pinned to the corner of a smaller one", html: group({ at: [100, 100, 300, 200], look: "background-color:#eeeeee" }, fill({ at: [0, 0, 400, 100] })), finds: [] },

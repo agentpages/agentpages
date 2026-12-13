@@ -157,7 +157,21 @@ const overlap: Check = ({ sheet, elements }) =>
       return area === 0 ? [] : [{ kind: "overlap", elements: [laidOut(one), laidOut(other)], area }];
     });
 
-const CHECKS: readonly Check[] = [offCanvas, overflow, overlap, contrast, smallText, empty];
+/** How much is between words that are beside each other on one line and read as one word. */
+const gapOf = (one: WordRun, other: WordRun): number[] => {
+  const { width, height } = shared(one.area, other.area);
+  const isOneLine = height > Math.min(one.area.height, other.area.height) / 2;
+  return isOneLine && width <= TOUCH && -width < Math.min(one.size, other.size) / 4 ? [Math.max(0, -width)] : [];
+};
+
+const touching: Check = ({ elements }) =>
+  pairsOf(elements.filter(({ element }) => !isTurned(element)))
+    .flatMap(([one, other]) => {
+      const gaps = one.runs.flatMap((run) => other.runs.flatMap((another) => gapOf(run, another)));
+      return gaps.length === 0 ? [] : [{ kind: "touching", elements: [laidOut(one), laidOut(other)], gap: Math.round(Math.min(...gaps)) }];
+    });
+
+const CHECKS: readonly Check[] = [offCanvas, overflow, overlap, touching, contrast, smallText, empty];
 
 /** Everything that looks wrong on a slide, the worst kinds first. */
 export const faultsOf = (checked: Checked): LayoutFinding[] => CHECKS.flatMap((check) => check(checked));

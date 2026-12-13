@@ -475,6 +475,7 @@ type LayoutFinding =
   | { kind: "overflow"; elements: LaidOut[]; content: { width: number; height: number } }
   | { kind: "off_canvas"; elements: LaidOut[]; past: PastEdges }
   | { kind: "overlap"; elements: LaidOut[]; area: number }
+  | { kind: "touching"; elements: LaidOut[]; gap: number }
   | { kind: "small_text"; elements: LaidOut[]; size: number; least: number }
   | { kind: "contrast"; elements: LaidOut[]; ratio: number; least: number; color: string; behind: string }
   | { kind: "empty"; elements: LaidOut[] };
@@ -537,7 +538,7 @@ interface PartReport {
 
 - `script-error` reports an uncaught exception, an unhandled rejection or a `console.error` of the page. `[RENDER-13]`
 - `request-failed` reports a request the page's CSP blocked (`csp`), one that got no response, a refused address included (`network`), and a response with status 400 or above (`http`, with `status`). `[RENDER-14]`
-- A `LayoutFinding` reports something that looks wrong on the `part`, after what went wrong in the page. It names one element, or the two that overlap, and gives each `box` and every other length in whole px of the part at its full size. A colour is `#` and six lowercase hexadecimal digits. A `PartReport` has at most 20 of them, and `truncated` says whether more existed. Section 6.3 says what is wrong on a slide. `[RENDER-28]`
+- A `LayoutFinding` reports something that looks wrong on the `part`, after what went wrong in the page. It names one element, or the two that overlap or touch, and gives each `box` and every other length in whole px of the part at its full size. A colour is `#` and six lowercase hexadecimal digits. A `PartReport` has at most 20 of them, and `truncated` says whether more existed. Section 6.3 says what is wrong on a slide. `[RENDER-28]`
 - At most 20 diagnostics are returned, each one once, each string cut to 300 characters. `diagnosticsTruncated` says whether more existed. `[RENDER-16]`
 - A page with problems is a successful render. A browser that fails returns `Unavailable`, a full render queue `RateLimited`, and a page that stops the browser from taking the picture `LimitExceeded`. `[RENDER-17]`
 
@@ -1050,6 +1051,7 @@ A page of the type `slides` is a deck. Its collections are `deck` and `slides` (
 - `off_canvas`: some words of an element are past an edge of the slide, by `past` px at each edge. So a background, a picture or a shape may go past the edges, and it is a fault only when none of it is on the slide. A chart must be on it whole. `[DECK-82]`
 - `overflow`: the words of an element, or an element in it, go past its box. `content` is the size that would hold them. An element that is pinned, offset, turned or has a margin under 0 is put there on purpose. Where nobody sees the box, words may go past it by a quarter of their size. `[DECK-83]`
 - `overlap`: the words of one element lie on the words of another, or under something of it that hides them in the middle of what the two share, by more than 4 px both ways. `area` is how much, in square px. Two elements of which one holds the other never overlap, and words over a picture, a shape or a fill do not. `[DECK-84]`
+- `touching`: words of two elements are beside each other on one line and read as one word, with a `gap` in px of less than a quarter of the smaller font size. They are on one line when they share more than half the height of the lower letters. Words that are turned never touch. `[DECK-98]`
 - `contrast`: the colours of some words and of what is behind their middle have a contrast ratio of WCAG under `least`: 4.5, or 3 from 44 px. On a gradient, the colour that they stand out from best counts. Over a picture, or under a filter or a blend, nothing can be said and nothing is. `[DECK-85]`
 - `small_text`: words are under 24 px as they are drawn, in a drawing that is scaled too. Superscripts and subscripts are not counted. `[DECK-86]`
 - `empty`: a text has no words, and no fill, border or picture that would make it decoration. `[DECK-87]`

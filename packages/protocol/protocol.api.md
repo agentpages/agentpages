@@ -1354,6 +1354,10 @@ export type LayoutFinding = {
     elements: LaidOut[];
     area: number;
 } | {
+    kind: "touching";
+    elements: LaidOut[];
+    gap: number;
+} | {
     kind: "small_text";
     elements: LaidOut[];
     size: number;
