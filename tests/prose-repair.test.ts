@@ -105,3 +105,23 @@ test("[PROSE-12] a person who changes one attribute twice before it is sent is n
 
   expect(blocksOf(document)).toStrictEqual(["- one", "  - two"]);
 });
+
+/** What a person writes first into a document: a block of an id, and letters after it that no block ends. */
+const withLettersAfter = (id: string): Kept => {
+  const [document, yjs] = [kept(), new Y.Doc()];
+  yjs.clientID = 5;
+  const text = yjs.getText(TEXT);
+  text.insertEmbed(0, markerOf({ type: "textblock", id }));
+  text.insert(1, "loose");
+  mergedInto(document, Y.encodeStateAsUpdate(yjs));
+  return document;
+};
+
+test("[PROSE-14] an id that the Store draws for a block is none that another block has", () => {
+  const [, drawn = ""] = idsOf(withLettersAfter("aaaaa"));
+  const [first, second] = idsOf(withLettersAfter(drawn));
+
+  expect(first).toBe(drawn);
+  expect(second).toStrictEqual(expect.stringMatching(/^[a-z][a-z2-9]{4}$/u));
+  expect(second).not.toBe(drawn);
+});
