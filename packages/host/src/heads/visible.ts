@@ -2,14 +2,14 @@ import type { Cancel } from "@agentpages/protocol";
 import { type Chain, createChain } from "../chain.js";
 import type { HostPorts } from "../types.js";
 
-export interface Showing {
+interface Visibility {
   begin: (chain: Chain) => void;
   /** Called before anything else with whether the viewer can see the page. */
   seen: (isSeen: boolean) => void;
 }
 
 /** Runs `begin` with a chain of its own each time the viewer can see the page, now included, and stops the chain when they no longer can. Nothing runs once it is cancelled. */
-export const whileVisible = ({ sight, timers }: Pick<HostPorts, "sight" | "timers">, { begin, seen }: Showing): Cancel => {
+export const whileVisible = ({ sight, timers }: Pick<HostPorts, "sight" | "timers">, { begin, seen }: Visibility): Cancel => {
   const state = { chain: createChain(timers) };
   const turn = (): void => {
     state.chain.stop();

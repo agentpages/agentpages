@@ -142,7 +142,7 @@ export const createMemoryPresences = ({ timers, id }: PresencePorts): Presences 
       const { visits, leftAt } = rooms.look(pageId);
       const others = [...visits].filter(([other]) => other !== key).map(([, visit]) => visit);
       return {
-        mark: `${epoch}.${Math.max(leftAt, ...others.map(({ changedAt }) => changedAt))}`,
+        mark: `${epoch}.${others.reduce((latest, { changedAt }) => Math.max(latest, changedAt), leftAt)}`,
         others: others.flatMap(({ present }) => present ?? []),
         isSet: visits.get(key)?.present !== undefined,
         isAlone: others.length === 0,
