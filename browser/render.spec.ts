@@ -5,7 +5,7 @@ import { createServer } from "node:net";
 import { networkInterfaces } from "node:os";
 import { agentOn } from "./support/agent.ts";
 import { type Command, startCommand } from "./support/command.ts";
-import { alive, below, isConfined } from "./support/processes.ts";
+import { alive, below, confinedOf, processes } from "./support/processes.ts";
 import { type Photographer, photographerOn, sizeOf } from "./support/render.ts";
 
 interface Fixtures {
@@ -237,12 +237,13 @@ test("[RENDERER-2] the process of a render that is killed takes its browser with
 
 test("[RENDER-19] the processes that run a page are in the sandbox of Chromium, as they are not in a browser without one", async ({ photographer, command, page }) => {
   await page.goto("about:blank");
-  const { pids } = await rendering(command, photographer);
+  await rendering(command, photographer);
+  const all = processes();
+  const ofCommand = below(command.pid, all);
+  const confined = confinedOf(below(process.pid, all));
 
-  const confined = alive(below(process.pid)).filter((pid) => isConfined(pid));
-
-  expect(confined.filter((pid) => pids.includes(pid))).not.toEqual([]);
-  expect(confined.filter((pid) => !below(command.pid).includes(pid))).toEqual([]);
+  expect(confined.filter((pid) => ofCommand.includes(pid))).not.toEqual([]);
+  expect(confined.filter((pid) => !ofCommand.includes(pid))).toEqual([]);
 });
 
 test("[RENDER-23] a page in a render starts no service worker", async ({ photographer }) => {

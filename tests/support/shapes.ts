@@ -11,6 +11,7 @@ const FIELD_RULES: Record<string, RuleName> = {
   threadId: "id",
   format: "id",
   requestId: "id",
+  part: "id",
   pageId: "uuid",
   opId: "uuid",
   updatedAt: "timestamp",
@@ -34,6 +35,12 @@ const FIELD_RULES: Record<string, RuleName> = {
   "DocQuote.find": "quote",
   "DocView.text": "quote",
   "DeckQuote.find": "quote",
+  "PartBox.x": "place",
+  "PartBox.y": "place",
+  ratio: "measure",
+  least: "measure",
+  color: "color",
+  behind: "color",
   "DeckView.text": "quote",
   "NewBoardElement.at": "coordinate",
   "BoardProperties.size": "boardSide",
@@ -82,10 +89,19 @@ const OF_THEIR_OWN = new Set(["boxes"]);
 /** The keys of these maps are ids. A key of `exports` is also not `pdf`. */
 const KEY_RULES: Record<string, RuleName> = { collections: "id", guides: "id", exports: "exportFormat" };
 
-/** Sections 5.4 and 5.5: a thread has at least one entry, a render at most so many diagnostics. */
+/** The items of these lists are ids. */
+const ITEM_RULES: Record<string, RuleName> = { parts: "id" };
+
+const MAX_PARTS = numberIn(/such as slides, at most (\d+)\. The view/u);
+
+/** Sections 4.5, 5.4 and 5.5: a thread has at least one entry, a render at most so many diagnostics. */
 const LIST_BOUNDS: Record<string, Bounds> = {
   entries: { min: 1, max: Infinity },
   diagnostics: { min: 0, max: numberIn(/At most (\d+) diagnostics are returned/u) },
+  findings: { min: 0, max: numberIn(/A `PartReport` has at most (\d+) of them/u) },
+  "LayoutFinding.elements": { min: 1, max: 2 },
+  parts: { min: 0, max: MAX_PARTS },
+  reports: { min: 0, max: MAX_PARTS },
 };
 
 /** Fields the tables use in shorthand and no `ts` block declares. */
@@ -149,6 +165,9 @@ function ruled(shape: Shape, rule: RuleName | undefined): Shape {
 const bounded = (shape: Shape, bounds: Bounds | undefined): Shape =>
   bounds !== undefined && shape.item !== undefined ? array(shape.item, bounds) : shape;
 
+const itemized = (shape: Shape, rule: RuleName | undefined): Shape =>
+  rule !== undefined && shape.item !== undefined ? array(ruled(shape.item, rule)) : shape;
+
 const keyed = (shape: Shape, rule: RuleName | undefined): Shape =>
   rule !== undefined && shape.kind === "record" && shape.item !== undefined ? record(shape.item, RULES[rule]) : shape;
 
@@ -165,7 +184,7 @@ const fieldOf = (member: TSSignature, parent: string): Field[] => {
   const path = `${parent}.${name}`;
   const rule = UNRULED.has(path) ? undefined : (FIELD_RULES[path] ?? FIELD_RULES[name]);
   const declared = ruled(shapeOf(member.typeAnnotation.typeAnnotation, name), rule);
-  return [{ name, optional: member.optional, shape: bounded(keyed(declared, KEY_RULES[name]), LIST_BOUNDS[name]) }];
+  return [{ name, optional: member.optional, shape: bounded(itemized(keyed(declared, KEY_RULES[name]), ITEM_RULES[name]), LIST_BOUNDS[path] ?? LIST_BOUNDS[name]) }];
 };
 
 const objectOf = (members: TSSignature[], parent: string): Shape =>

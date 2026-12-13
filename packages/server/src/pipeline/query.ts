@@ -29,7 +29,8 @@ export const query = <P, T, R, Who extends Principal = Principal>(
   answer: (call) => handle({ schemas, spec, inside: reading(spec) }, call),
 });
 
-interface Slow<P, T, Found, R, Who extends Principal> extends Spec<P, T, Found, Who> {
+/** What a request does once its transaction is over. */
+export interface After<Found, R> {
   /** What the request comes to, from what the transaction found. It holds no lock. `again` runs the transaction anew. */
   after: (found: Found, again: () => Promise<Outcome<Found>>) => Promise<Outcome<R>>;
 }
@@ -37,7 +38,7 @@ interface Slow<P, T, Found, R, Who extends Principal> extends Spec<P, T, Found, 
 /** An operation that changes nothing, and that takes longer than a transaction may. */
 export const slowQuery = <P, T, Found, R, Who extends Principal = Principal>(
   schemas: Schemas<P, R>,
-  { after, ...spec }: Slow<P, T, Found, R, Who>,
+  { after, ...spec }: Spec<P, T, Found, Who> & After<Found, R>,
 ): Handler<P, R, Who> => ({
   schemas,
   answer: (call) => handle({ schemas, spec, inside: reading(spec), after }, call),

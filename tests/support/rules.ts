@@ -180,6 +180,14 @@ const integerRule = (min: number, max: number): Rule => ({
   near: numbers,
 });
 
+/** Section 2.1: where something is on a part, which may begin before it. */
+const placeRule: Rule = { ...integerRule(-MAX_COUNT, MAX_COUNT), valid: fc.integer() };
+
+/** Section 2.1: a ratio may have a decimal. */
+const measureRule: Rule = { base: "number", accepts: (value) => typeof value === "number" && value >= 0 && value <= MAX_COUNT, valid: fc.constantFrom(0, 1, 4.5, 21), near: numbers };
+
+const isColor = (text: string): boolean => text.length === 7 && text.startsWith("#") && madeOf(HEX)(text.slice(1));
+
 const whole: Rule = { base: "number", accepts: Number.isInteger, valid: fc.integer(), near: numbers };
 
 const isWhole = (text: string): boolean => Number.isInteger(Number(text)) && String(Number(text)) === text;
@@ -257,6 +265,9 @@ export const RULES = {
   quote: stringRule({ accepts: (text) => /\S/u.test(text), valid: fc.string().map((text) => `${text}a`), extremes: [" ", "\n\t", " a "] }),
   count: integerRule(0, MAX_COUNT),
   side: integerRule(1, MAX_COUNT),
+  place: placeRule,
+  measure: measureRule,
+  color: stringRule({ accepts: isColor, valid: hex(6).map((digits) => `#${digits}`), extremes: ["#fff", "#FFFFFF", "ffffff0"] }),
   coordinate: integerRule(-STATED.coordinate, STATED.coordinate),
   boardSide: integerRule(1, STATED.boardSide),
   columns: integerRule(1, STATED.columns),

@@ -56,7 +56,7 @@ test("[RENDER-1] [RENDER-4] an agent asks for a picture of its page and gets it"
   finish(child);
   const { structuredContent, content } = await asking;
 
-  expect(task).toStrictEqual({ address: expect.stringMatching(/^http:\/\/localhost:4747\/render\/[\w.-]+$/u) as unknown, settleTimeoutMs: 10_000, viewport: { width: 400, height: 300 }, theme: "light", y: 7 });
+  expect(task).toStrictEqual({ address: expect.stringMatching(/^http:\/\/localhost:4747\/render\/[\w.-]+$/u) as unknown, settleTimeoutMs: 10_000, viewport: { width: 400, height: 300 }, theme: "light", y: 7, parts: [] });
   expect(structuredContent).toMatchObject({ version: 1, seq: 0, settled: true, image: { mimeType: "image/png", width: 400, height: 300 } });
   expect(content).toMatchObject([{ type: "text" }, { type: "image", mimeType: "image/png", data: PICTURE.png }]);
 });

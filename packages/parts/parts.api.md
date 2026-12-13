@@ -12,6 +12,7 @@ import { Commit } from '@agentpages/protocol';
 import { Files } from '@agentpages/client';
 import { State } from '@agentpages/client';
 import { Timers } from '@agentpages/protocol';
+import { ViewHandlers } from '@agentpages/client';
 
 // @public (undocumented)
 export const ALL_PARTS: SnapParts;

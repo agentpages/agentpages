@@ -1,7 +1,7 @@
-import { mount, type StoreLink } from "@agentpages/host";
+import { mount, type Mounted, type StoreLink } from "@agentpages/host";
 import type { Capability, McpUiPermissions } from "@agentpages/protocol";
 import { isRecord } from "../records.js";
-import type { ShellPorts } from "../types.js";
+import type { Embedded, Framed } from "../types.js";
 import type { Make } from "./make.js";
 
 /**
@@ -39,16 +39,19 @@ const allowOf = (permissions: McpUiPermissions, src: string): { allow?: string }
   return features.length > 0 ? { allow: features.join("; ") } : {};
 };
 
+type OnEvent = Parameters<typeof mount>[0]["on"];
+
 /** Puts a page into a sandboxed frame on the stage and serves it there. */
 export const embedOn =
-  (make: Make, { element, ...serving }: Stage): ShellPorts["embed"] =>
-  ({ src, title, version, permissions, access }, on) => {
+  (make: Make, { element, ...serving }: Stage) =>
+  ({ src, title, version, permissions, access }: Framed, on: OnEvent): Embedded & Pick<Mounted, "inspect"> => {
     const frame = make("iframe", {
       attributes: { title, sandbox: SANDBOX, referrerpolicy: "no-referrer", ...allowOf(permissions, src), src },
     });
     element.append(frame);
     const mounted = mount({ ...serving, frame, version, access, on });
     return {
+      inspect: (parts) => mounted.inspect(parts),
       close: () => mounted.close(),
       remove: () => {
         void mounted.close();

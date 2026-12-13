@@ -1,5 +1,5 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import { answered, message, pass, requestTo, taking, watched } from "./support/render-page.ts";
+import { answered, message, pass, requestTo, saying, taking, watched } from "./support/render-page.ts";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -7,7 +7,7 @@ beforeEach(() => {
 });
 
 test("[RENDER-11] a picture is taken once the page is loaded and has asked for nothing for 500 ms", async () => {
-  const { calls, picture, taken } = taking({}, 30);
+  const { calls, picture, taken } = taking({}, { y: 30 });
   await pass(500);
   const before = [...calls];
   await pass(499);
@@ -60,6 +60,31 @@ test("[RENDER-12] a picture of a page that does not settle is taken all the same
 
   expect(early).toBe(false);
   await expect(picture).resolves.toMatchObject({ settled: false, png: "UE5H" });
+});
+
+const INSPECTION = { seq: 3, parts: ["s1", "s2"], reports: [{ part: "s2", findings: [], truncated: false }] };
+
+test("[RENDER-27] a picture of a part is taken at once when the view has answered, with what it said", async () => {
+  const { calls, picture } = taking({ inspect: saying(INSPECTION) }, { parts: ["s2"] });
+  await pass(0);
+
+  expect(calls).toStrictEqual(["loaded", "inspect s2", "scrollTo 0", "capture", "measure"]);
+  await expect(picture).resolves.toMatchObject({ settled: true, png: "UE5H", inspection: INSPECTION });
+});
+
+test("[RENDER-26] a picture says nothing of the parts of a page whose view has none", async () => {
+  const { picture } = taking({}, { parts: ["s2"] });
+  await pass(0);
+
+  expect(await picture).toStrictEqual({ png: "UE5H", settled: true, page: { width: 800, height: 2000 }, diagnostics: [], diagnosticsTruncated: false });
+});
+
+test("[RENDER-27] there is no picture of a part that the view did not show in time", async () => {
+  const { calls, picture } = taking({ inspect: () => new Promise(() => {}) }, { parts: ["s2"] });
+  await pass(10_000);
+
+  await expect(picture).resolves.toBeUndefined();
+  expect(calls).toStrictEqual(["loaded", "inspect s2"]);
 });
 
 test("[RENDER-12] a picture of a page whose fonts never load is taken all the same", async () => {

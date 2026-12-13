@@ -46,7 +46,7 @@ export const fakeProcess = (heeded: Signal[] = ["SIGTERM", "SIGKILL"], complaint
 
 export const LIMITS = { maxWidth: 1568, maxHeight: 1568, settleTimeoutMs: 10_000 };
 
-export const JOB: RenderJob = { pageId: "page", url: "https://pages.test/p/page/secret", version: 3, viewport: { width: 800, height: 600 }, theme: "dark", y: 40 };
+export const JOB: RenderJob = { pageId: "page", url: "https://pages.test/p/page/secret", version: 3, viewport: { width: 800, height: 600 }, theme: "dark", y: 40, parts: ["s2"] };
 
 export const begin = (): Promise<RenderJob> => Promise.resolve(JOB);
 

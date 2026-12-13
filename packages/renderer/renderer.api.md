@@ -4,6 +4,7 @@
 
 ```ts
 
+import { Inspection } from '@agentpages/protocol';
 import { Picture } from '@agentpages/server';
 import { Renderer } from '@agentpages/server';
 import { RenderJob } from '@agentpages/server';
@@ -34,6 +35,7 @@ export interface Network {
 // @public
 export interface OpenPage {
     capture(): Promise<string>;
+    inspect(parts: string[]): Promise<Inspection | undefined>;
     loaded(): Promise<unknown>;
     measure(): Promise<{
         width: unknown;
@@ -79,10 +81,10 @@ export const startProxy: (network: Network) => Promise<Server>;
 // Warning: (ae-forgotten-export) The symbol "Taking" needs to be exported by the entry point index.d.ts
 //
 // @public
-export const takePicture: (page: OpenPage, input: Taking) => Promise<Picture>;
+export const takePicture: (page: OpenPage, input: Taking) => Promise<Picture | undefined>;
 
 // @public
-export interface Task extends Pick<RenderJob, "viewport" | "theme" | "y"> {
+export interface Task extends Pick<RenderJob, "viewport" | "theme" | "y" | "parts"> {
     address: string;
     // (undocumented)
     settleTimeoutMs: number;

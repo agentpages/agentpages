@@ -2,6 +2,7 @@ import { type Cancel, createPeer, type NotificationName, type TeardownParams, UI
 import { startPoll } from "../heads/poll.js";
 import { startPings } from "../liveness/ping.js";
 import type { HostPorts, Mounted, Serving } from "../types.js";
+import { askingView } from "./asking.js";
 import { answering } from "./requests.js";
 
 const COMMITTED: NotificationName = "agentpages/state/committed";
@@ -16,8 +17,7 @@ interface View {
 
 /** Serves one view of one page for one viewer over `ports`, until closed. */
 export const serve = (serving: Serving, ports: HostPorts): Mounted => {
-  const { capability, on } = serving;
-  const timeoutMs = capability.limits.requestTimeoutMs;
+  const { capability, capability: { limits: { requestTimeoutMs: timeoutMs } }, on } = serving;
   const view: View = { status: "connecting", stopPings: () => {} };
   const lost = (): void => {
     view.status = "unresponsive";
@@ -26,6 +26,7 @@ export const serve = (serving: Serving, ports: HostPorts): Mounted => {
   const begin = (): void => {
     if (view.status !== "connecting") return;
     view.status = "ready";
+    inspector.begin();
     view.stopPings = startPings({ peer, timers: ports.timers, timeoutMs, lost });
   };
   const peer = createPeer(ports, {
@@ -34,6 +35,7 @@ export const serve = (serving: Serving, ports: HostPorts): Mounted => {
       if (method === UI_INITIALIZED) begin();
     },
   });
+  const inspector = askingView(peer, timeoutMs);
   const stopPoll = startPoll([serving, ports], {
     live: () => capability.state?.liveChanges === true && (view.status === "ready" || view.status === "unresponsive"),
     send: (params) => {
@@ -47,6 +49,7 @@ export const serve = (serving: Serving, ports: HostPorts): Mounted => {
     peer.close();
   };
   return {
+    inspect: inspector.inspect,
     close: () => {
       view.closed ??= close();
       return view.closed;

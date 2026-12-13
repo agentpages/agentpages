@@ -1,7 +1,9 @@
-import { type Answer, type Diagnostic, TOOL_SCHEMAS } from "@agentpages/protocol";
+import { type Answer, type LayoutFinding, type PartReport, TOOL_SCHEMAS } from "@agentpages/protocol";
+import type { PageProblem, Picture, RenderJob } from "@agentpages/server";
 import { expect, test } from "vitest";
 import { PICTURE, rendererOf } from "./support/renderer.ts";
-import { ADVERTISED, call, COMMIT, committed, committing, failureOf, HOST_REQUEST, op, PAGE, PUBLISHED, publishing, put, resultOf, UNANSWERED, uuid, world, type World } from "./support/store.ts";
+import { ADVERTISED, call, callEach, COMMIT, committed, committing, failureOf, HOST_REQUEST, op, PAGE, PUBLISHED, publishing, put, resultOf, UNANSWERED, uuid, world, type World } from "./support/store.ts";
+import { TYPED_PAGE } from "./support/typed-page.ts";
 
 const urlOf = (answer: Answer): string => resultOf(TOOL_SCHEMAS.pages_publish.result, answer).url;
 
@@ -27,7 +29,7 @@ test("[RENDER-3] a Store advertises the limits of its renderer, and lists pages_
 });
 
 test("[RENDER-1] [RENDER-4] [RENDER-5] a render answers its result with the picture beside it, and the seq of the page scope", async () => {
-  const diagnostics: Diagnostic[] = [{ kind: "script-error", message: "Error: no" }];
+  const diagnostics: PageProblem[] = [{ kind: "script-error", message: "Error: no" }];
   const { target, url, jobs } = await withPage({ ...PICTURE, settled: false, diagnostics, diagnosticsTruncated: true });
   const answer = await rendering(target, { viewport: { width: 400, height: 300 }, theme: "dark", y: 50 });
 
@@ -44,14 +46,14 @@ test("[RENDER-1] [RENDER-4] [RENDER-5] a render answers its result with the pict
     },
     image: { mimeType: "image/png", data: "UE5H" },
   });
-  expect(jobs).toStrictEqual([{ pageId: PAGE, url, version: 1, viewport: { width: 400, height: 300 }, theme: "dark", y: 50 }]);
+  expect(jobs).toStrictEqual([{ pageId: PAGE, url, version: 1, viewport: { width: 400, height: 300 }, theme: "dark", y: 50, parts: [] }]);
 });
 
 test("[RENDER-6] a render is of the top of the page in a light window of 1280 by 800, when the agent does not say", async () => {
   const { target, url, jobs } = await withPage(PICTURE);
   const answer = await rendering(target);
 
-  expect(jobs).toStrictEqual([{ pageId: PAGE, url, version: 1, viewport: { width: 1280, height: 800 }, theme: "light", y: 0 }]);
+  expect(jobs).toStrictEqual([{ pageId: PAGE, url, version: 1, viewport: { width: 1280, height: 800 }, theme: "light", y: 0, parts: [] }]);
   expect(resultOf(TOOL_SCHEMAS.pages_render.result, answer).image).toStrictEqual({ mimeType: "image/png", width: 1280, height: 800 });
 });
 
@@ -103,6 +105,56 @@ test("[SERVER-4] a render holds no lock of its page while the browser takes the 
 
   expect(meanwhile.map(({ kind }) => kind)).toStrictEqual(["result"]);
   expect(resultOf(TOOL_SCHEMAS.pages_render.result, answer).seq).toBe(0);
+});
+
+const SMALL: LayoutFinding = { kind: "small_text", elements: [{ id: "t1", box: { x: 1, y: 2, width: 30, height: 4 } }], size: 14, least: 24 };
+
+const reportOf = (findings: LayoutFinding[], truncated = false): PartReport => ({ part: "s2", findings, truncated });
+
+/** The answer to a render of the slide `s2` of a deck, whose view said this of it. */
+const renderingPart = async (picture: Partial<Picture>): Promise<{ answer: Answer; jobs: RenderJob[] }> => {
+  const { renderer, jobs } = rendererOf({ ...PICTURE, ...picture });
+  const target = world({ ports: { renderer } });
+  await callEach(target, TYPED_PAGE);
+  return { answer: await rendering(target, { part: "s2" }), jobs };
+};
+
+test("[RENDER-5] [RENDER-25] [RENDER-28] a render of a part shows that part, says at which commit, and says what looks wrong on it after what went wrong in the page", async () => {
+  const error: PageProblem = { kind: "script-error", message: "no" };
+  const { answer, jobs } = await renderingPart({ diagnostics: [error], inspection: { seq: 7, parts: ["s1", "s2"], reports: [reportOf([SMALL])] } });
+
+  expect(jobs).toMatchObject([{ parts: ["s2"] }]);
+  expect(resultOf(TOOL_SCHEMAS.pages_render.result, answer)).toMatchObject({ seq: 7, diagnostics: [error, SMALL], diagnosticsTruncated: false });
+});
+
+test.each([
+  { name: "20 findings", problems: 0, findings: 20, truncated: false, kept: 20, said: false },
+  { name: "a problem and 20 findings", problems: 1, findings: 20, truncated: false, kept: 20, said: true },
+  { name: "a report that has more", problems: 0, findings: 20, truncated: true, kept: 20, said: true },
+])("[RENDER-16] of $name at most 20 are returned, and the result says whether there were more", async ({ problems, findings, truncated, kept, said }) => {
+  const diagnostics: PageProblem[] = Array.from({ length: problems }, () => ({ kind: "script-error", message: "no" }));
+  const { answer } = await renderingPart({ diagnostics, inspection: { seq: 7, parts: ["s2"], reports: [reportOf(Array.from({ length: findings }, () => SMALL), truncated)] } });
+  const result = resultOf(TOOL_SCHEMAS.pages_render.result, answer);
+
+  expect([result.diagnostics.length, result.diagnosticsTruncated]).toStrictEqual([kept, said]);
+});
+
+test("[RENDER-26] a part that the page does not have is not found, and the message names those there are", async () => {
+  const [some, none] = [await renderingPart({ inspection: { seq: 7, parts: ["s1", "s3"], reports: [] } }), await renderingPart({ inspection: { seq: 7, parts: [], reports: [] } })];
+
+  expect([some, none].map(({ answer }) => failureOf(answer))).toMatchObject([
+    { error: "NotFound", message: "The page has no part s2. Its parts are s1, s3." },
+    { error: "NotFound", message: "The page has no part s2, nor any other." },
+  ]);
+});
+
+test("[RENDER-26] a part of a page that has no parts is refused, and no browser opens a page of html for it", async () => {
+  const { target, jobs } = await withPage(PICTURE);
+  const refusal = { error: "InvalidParams", message: "This page has no parts. Leave `part` out to see all of it." };
+
+  expect(failureOf(await rendering(target, { part: "s2" }))).toMatchObject(refusal);
+  expect(jobs).toStrictEqual([]);
+  expect(failureOf((await renderingPart({})).answer)).toMatchObject(refusal);
 });
 
 /** A Store that renders `PAGE`, and the answer to a render of which `meanwhile` happens while it waits for its turn. */
@@ -237,10 +289,10 @@ test("[RENDER-21] a render is answered nothing that only a real host has", async
   expect(answers).toStrictEqual(methods.map(() => ({ kind: "unknown-method", code: -32_601 })));
 });
 
-test("[RENDER-5] a Store without state renders too, at seq 0", async () => {
+test("[RENDER-5] [RENDER-16] a Store without state renders too, at seq 0, and says that nothing went wrong", async () => {
   const { renderer } = rendererOf(PICTURE);
   const target = world({ ports: { renderer }, config: { capability: { limits: ADVERTISED.limits } } });
   await call(target, PUBLISHED);
 
-  expect(resultOf(TOOL_SCHEMAS.pages_render.result, await rendering(target)).seq).toBe(0);
+  expect(resultOf(TOOL_SCHEMAS.pages_render.result, await rendering(target))).toMatchObject({ seq: 0, diagnostics: [], diagnosticsTruncated: false });
 });

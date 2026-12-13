@@ -10,6 +10,8 @@ import type { StepPlace } from "./history.js";
 
 /** A deck as a commit left it. What did not change since the last one is the same object. */
 export interface DeckNow {
+  /** The commit that left it so. Undefined of a first look, which has the first slide alone. */
+  seq: number | undefined;
   /** Undefined when nobody wrote the deck yet. */
   deck: DeckReading | undefined;
   /** A slide that is in the deck and that nobody wrote yet is undefined. */
@@ -28,7 +30,7 @@ export interface FeedPorts {
 
 const nothing = (): void => {};
 
-const nowIn = (copy: Copy): DeckNow => ({ deck: copy.deck(MAIN), slide: (id) => copy.slide(id), words: (id) => copy.words(id) });
+const nowIn = (copy: Copy, seq?: number): DeckNow => ({ seq, deck: copy.deck(MAIN), slide: (id) => copy.slide(id), words: (id) => copy.words(id) });
 
 /** Follows every document of a deck through one log, so that a commit over several slides is shown as one. */
 export class DeckFeed {
@@ -40,6 +42,8 @@ export class DeckFeed {
   #isShown = false;
   /** The last reading of every document. What is on its way to one before it is dropped. */
   #reading = Symbol("reading");
+  /** The last commit that the copy has. */
+  #seq = 0;
 
   constructor(ports: FeedPorts, to: FollowedPage<DeckNow>) {
     this.#ports = ports;
@@ -57,11 +61,13 @@ export class DeckFeed {
     this.#stop = this.#ports.state.follow(
       { scope: "page", collections: [DECK, SLIDES, WORDS, DATA], states: true },
       {
-        reset: (documents) => {
+        reset: (documents, seq) => {
+          this.#seq = seq;
           this.#reading = Symbol("reading");
           void this.#took(this.#edits.copy.addAll(documents));
         },
-        apply: ({ changes }) => {
+        apply: ({ changes, seq }) => {
+          this.#seq = seq;
           void this.#took(changes.map((change) => this.#edits.copy.change(change)));
         },
         current: this.#to.current,
@@ -116,7 +122,7 @@ export class DeckFeed {
 
   #show(): void {
     this.#isShown = true;
-    this.#to.show(nowIn(this.#edits.copy));
+    this.#to.show(nowIn(this.#edits.copy, this.#seq));
   }
 
   async #took(reads: Promise<boolean>[]): Promise<void> {

@@ -1,7 +1,7 @@
 import type { Picture, RenderJob } from "@agentpages/server";
 
 /** What a process is asked to take a picture of. */
-export interface Task extends Pick<RenderJob, "viewport" | "theme" | "y"> {
+export interface Task extends Pick<RenderJob, "viewport" | "theme" | "y" | "parts"> {
   /** The URL of a document whose only frame is the page. */
   address: string;
   settleTimeoutMs: number;

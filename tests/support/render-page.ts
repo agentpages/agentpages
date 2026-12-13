@@ -1,4 +1,5 @@
 import { type OpenPage, takePicture, type Watch, type WatchedPage, watchPage } from "@agentpages/renderer";
+import type { Inspection } from "@agentpages/protocol";
 import type { Picture } from "@agentpages/server";
 import { Readable } from "node:stream";
 import { vi } from "vitest";
@@ -38,14 +39,17 @@ export const watched = (): Watched => {
 export interface Taking {
   /** Every call the page got, oldest first. */
   calls: string[];
-  picture: Promise<Picture>;
+  picture: Promise<Picture | undefined>;
   emit: Watched["emit"];
   /** Whether the picture was taken. */
   taken: () => boolean;
 }
 
-/** Takes a picture of a page, some of whose answers a test chooses. */
-export const taking = (page: Partial<OpenPage> = {}, y = 0): Taking => {
+/** What a view says of its parts: nothing, when it has none. */
+export const saying = (inspection?: Inspection): OpenPage["inspect"] => () => Promise.resolve(inspection);
+
+/** Takes a picture of a page, some of whose answers a test chooses, or of some parts of it. */
+export const taking = (page: Partial<OpenPage> = {}, { y = 0, parts = [] }: { y?: number; parts?: string[] } = {}): Taking => {
   const { watch, emit } = watched();
   const calls: string[] = [];
   const noting = <T>(name: string, answer: () => Promise<T>): Promise<T> => {
@@ -55,11 +59,12 @@ export const taking = (page: Partial<OpenPage> = {}, y = 0): Taking => {
   const picture = takePicture(
     {
       loaded: () => noting("loaded", page.loaded ?? (() => Promise.resolve())),
+      inspect: (asked) => noting(`inspect ${asked.join(" ")}`, () => (page.inspect ?? saying())(asked)),
       scrollTo: (top) => noting(`scrollTo ${top}`, () => Promise.resolve()),
       measure: () => noting("measure", page.measure ?? (() => Promise.resolve({ width: 800, height: 2000 }))),
       capture: () => noting("capture", () => Promise.resolve("UE5H")),
     },
-    { watch, y, settleTimeoutMs: 10_000 },
+    { watch, y, parts, settleTimeoutMs: 10_000 },
   );
   return { calls, picture, emit, taken: () => calls.includes("capture") };
 };

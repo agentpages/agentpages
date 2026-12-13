@@ -9,4 +9,4 @@ export const MAX_DIAGNOSTIC_LENGTH = 300;
 export const SETTLE_QUIET_MS = 500;
 
 /** What a render shows when its input does not say. */
-export const RENDER_DEFAULTS: Required<Omit<RenderInput, "pageId">> = { viewport: { width: 1280, height: 800 }, theme: "light", y: 0 };
+export const RENDER_DEFAULTS: Required<Omit<RenderInput, "pageId" | "part">> = { viewport: { width: 1280, height: 800 }, theme: "light", y: 0 };

@@ -6,7 +6,7 @@ import { keep } from "./kept.js";
 import { segment } from "./keys.js";
 import type { CheckedRequest, Context, FindTarget, Handler, Schemas, Spec, TargetLookup } from "./operation.js";
 import { ok, type Outcome, refuse } from "./outcome.js";
-import { settle } from "./query.js";
+import { type After, settle } from "./query.js";
 import { parsed, recordOf } from "./records.js";
 
 /** Where a page or type keeps the requests it remembers. */
@@ -31,11 +31,18 @@ export interface Memory<P, T, R, Who extends Principal = Agent> {
   recalled: (tx: Tx, first: First<P, T, Who>) => Promise<R>;
 }
 
-export interface Mutation<P, T, R, Who extends Principal = Agent> extends Spec<P, T, R, Who> {
+interface Change<P, T, R, Who extends Principal> extends Spec<P, T, R, Who> {
   remembers: (params: P, target: T) => Remembered;
+  memory: Memory<P, T, R, Who>;
+}
+
+export interface Mutation<P, T, R, Who extends Principal = Agent> extends Omit<Change<P, T, R, Who>, "memory"> {
   /** Without it the record holds the whole result. A change whose results grow with what it changes keeps less. */
   memory?: Memory<P, T, R, Who>;
 }
+
+/** A change whose answer says more than its transaction came to, which no record holds. */
+export type SlowMutation<P, T, Found, R, Who extends Principal = Agent> = Change<P, T, Found, Who> & After<Found, R>;
 
 interface Remembering {
   key: Key;
@@ -66,14 +73,14 @@ export const callerOf = ({ kind, subject }: { kind: string; subject?: string }):
  * limits, as the memory of the change recalls it. An `opId` that was used for other params is refused after them.
  */
 const once =
-  <P extends { opId: string }, T, R, Who extends Principal>(schemas: Schemas<P, R>, change: Mutation<P, T, R, Who>) =>
+  <P extends { opId: string }, T, R, Who extends Principal>(change: Change<P, T, R, Who>) =>
   (place: TargetLookup<P, T, Who>) =>
   async (request: CheckedRequest<P, Who>, tx: Tx): Promise<Outcome<R>> => {
     const { method, params, principal, at } = request;
     const found = await place.find(request, tx);
     if (!found.ok) return found;
     const context = { ...request, target: found.value };
-    const memory = change.memory ?? whole(schemas);
+    const { memory } = change;
     const { prefix, lock } = change.remembers(params, found.value);
     const key = `${prefix}${callerOf(principal)}/${params.opId}`;
     const paramsHash = await fingerprint([method, params]);
@@ -96,8 +103,17 @@ const withOpId =
 /** An operation that changes something, and so happens once however often its request arrives. */
 export const mutation = <P extends { opId: string }, T, R, Who extends Principal = Agent>(
   schemas: Schemas<P, R>,
-  change: Mutation<P, T, R, Who>,
+  { memory = whole(schemas), ...change }: Mutation<P, T, R, Who>,
 ): Handler<P, R, Who> => ({
   schemas,
-  answer: (call) => handle({ schemas, spec: { ...change, target: withOpId(change.target) }, inside: once(schemas, change), changes: true }, call),
+  answer: (call) => handle({ schemas, spec: { ...change, target: withOpId(change.target) }, inside: once({ ...change, memory }), changes: true }, call),
+});
+
+/** The same, with something to do after that takes longer than a transaction may. A repeat does that part anew. */
+export const slowMutation = <P extends { opId: string }, T, Found, R, Who extends Principal = Agent>(
+  schemas: Schemas<P, R>,
+  { after, ...change }: SlowMutation<P, T, Found, R, Who>,
+): Handler<P, R, Who> => ({
+  schemas,
+  answer: (call) => handle({ schemas, spec: { ...change, target: withOpId(change.target) }, inside: once(change), after, changes: true }, call),
 });

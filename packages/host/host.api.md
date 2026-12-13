@@ -8,6 +8,7 @@ import { Answer } from '@agentpages/protocol';
 import { Cancel } from '@agentpages/protocol';
 import { Capability } from '@agentpages/protocol';
 import { HostRequest } from '@agentpages/protocol';
+import { Inspection } from '@agentpages/protocol';
 import { Port } from '@agentpages/protocol';
 import { Timers } from '@agentpages/protocol';
 import { ViewerAccess } from '@agentpages/protocol';
@@ -61,6 +62,7 @@ export const mount: (input: Serving & {
 // @public (undocumented)
 export interface Mounted {
     close(): Promise<void>;
+    inspect(parts: string[]): Promise<Inspection | undefined>;
 }
 
 // @public

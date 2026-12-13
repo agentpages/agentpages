@@ -1,7 +1,8 @@
-import { EXTENSION_ID, MCP_APPS_VERSION, UI_INITIALIZE } from "@agentpages/protocol";
+import { EXTENSION_ID, MCP_APPS_VERSION, UI_INITIALIZE, UI_INITIALIZED } from "@agentpages/protocol";
 import { mountRender } from "@agentpages/shell";
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { CAPABILITY, settle } from "../support/host.ts";
+import { isObject } from "../support/json.ts";
 import { SRC } from "../support/shell.ts";
 import { deploy, discard, find, FRAME_ORIGIN, frameView, prepare, serving, type Server } from "../support/shell-dom.ts";
 
@@ -11,12 +12,12 @@ afterEach(discard);
 
 const RENDERED = { capability: CAPABILITY, url: "https://pages.test/p/page/secret", version: 3, src: SRC, pass: "the.pass" };
 
-const rendered = async (): Promise<Server> => {
+const rendered = async (): Promise<Server & ReturnType<typeof mountRender>> => {
   deploy(RENDERED);
   const server = serving();
-  mountRender(document);
+  const mounted = mountRender(document);
   await settle();
-  return server;
+  return Object.assign(server, mounted);
 };
 
 test("[RENDER-19] [RENDER-21] a render is the frame of the page, as the shell makes it, with no feature allowed and nothing around it", async () => {
@@ -53,4 +54,20 @@ test("[RENDER-19] [EXT-10] a page in a render is told it may only read", async (
   await settle();
 
   expect(posted).toMatchObject([[{ id: 1, result: { hostCapabilities: { experimental: { [EXTENSION_ID]: { access: "read" } } } } }, FRAME_ORIGIN]]);
+});
+
+const isInspect = (message: unknown): message is Record<string, unknown> => isObject(message) && message.method === "agentpages/view/inspect";
+
+test("[RENDER-25] a render asks the view of its page for the parts to show", async () => {
+  const { inspect } = await rendered();
+  const { say, posted } = frameView();
+  const inspecting = inspect(["s1"]);
+  say({ jsonrpc: "2.0", id: 1, method: UI_INITIALIZE, params: { protocolVersion: MCP_APPS_VERSION, appInfo: { name: "page", version: "1" }, appCapabilities: {} } });
+  say({ jsonrpc: "2.0", method: UI_INITIALIZED });
+  await settle();
+  const asked = posted.map(([message]) => message).find(isInspect);
+  say({ jsonrpc: "2.0", id: asked?.id, result: { seq: 0, parts: [], reports: [] } });
+
+  expect(asked).toMatchObject({ params: { parts: ["s1"] } });
+  expect(await inspecting).toStrictEqual({ seq: 0, parts: [], reports: [] });
 });

@@ -36,6 +36,8 @@ export * from "./extension/names.js";
 export { CapabilitySchema } from "./extension/schemas.js";
 export type * from "./extension/types.js";
 export * from "./files/limits.js";
+export * from "./findings/constants.js";
+export type * from "./findings/types.js";
 export type * from "./host-operations/operations.js";
 export { HOST_OPERATION_SCHEMAS } from "./host-operations/schemas.js";
 export type * from "./host-operations/types.js";
