@@ -28,10 +28,10 @@ export const updateBy = (yjs: Y.Doc, act: () => void): Uint8Array | null => {
 /** Numbers for what a Store chooses, the same whenever the same document is changed. */
 export const chance = (yjs: Y.Doc, { session }: LiveDocument): RandomNumber => {
   const seed = `${session}/${String(Y.encodeStateVector(yjs))}`;
-  let last = 0;
+  let count = 0;
   return () => {
-    last = numberFor(`${seed}/${String(last)}`);
-    return last / STORE_CLIENTS;
+    count += 1;
+    return numberFor(`${seed}/${String(count)}`) / STORE_CLIENTS;
   };
 };
 
