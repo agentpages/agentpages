@@ -34,6 +34,14 @@ test("[LIVE-3] a keystroke, an edit of one block and a read of a document cost a
   expect(costsIn(2000)).toStrictEqual(costsIn(200));
 });
 
+test("[PROSE-13] letters typed into a block mend nothing, so the text is not read for them", () => {
+  const document = documentOf(3);
+  readText(document);
+  const typed = doneBy(document, (text) => { text.insert(1, "x"); });
+
+  expect(readsIn(() => { mergedInto(document, typed); })).toBe(0);
+});
+
 test("[LIVE-2] the state of a document is the same from the log, however many calls came before", () => {
   const document = documentOf(3);
   const typed = doneBy(document, (text) => { text.insert(1, "x"); });

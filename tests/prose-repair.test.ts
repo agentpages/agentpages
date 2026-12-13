@@ -95,3 +95,13 @@ test("[PROSE-14] of blocks that a person gives one id, the first keeps it", () =
   expect(new Set(idsOf(document)).size).toBe(3);
   expect(change?.notices).toStrictEqual(["Blocks without an id of their own got one: 1."]);
 });
+
+test("[PROSE-12] a person who changes one attribute twice before it is sent is not refused", () => {
+  const document = writtenAs("- one\n- two");
+  const yjs = docFrom(proseModel.state(document));
+  const before = Y.encodeStateVector(yjs);
+  for (const depth of [2, 1]) runsIn(yjs.getText(TEXT))[1]?.marker?.set("depth", depth);
+  mergedInto(document, Y.encodeStateAsUpdate(yjs, before));
+
+  expect(blocksOf(document)).toStrictEqual(["- one", "  - two"]);
+});

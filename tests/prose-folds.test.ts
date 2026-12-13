@@ -1,7 +1,6 @@
 import { proseModel } from "@agentpages/prose";
-import { expect, test, vi } from "vitest";
-import * as Y from "yjs";
-import { doneBy, type Kept, mergedInto, readText, writtenAs } from "./support/prose-live.ts";
+import { expect, test } from "vitest";
+import { doneBy, heldIn, type Kept, mergedInto, readText, writtenAs } from "./support/prose-live.ts";
 
 /** A document of one line, with a session of its own. */
 const lineOf = (words: string): Kept => ({ ...writtenAs(words), session: words });
@@ -10,15 +9,6 @@ const typed = (document: Kept, letters: string): Uint8Array => doneBy(document, 
 
 /** A document with one update more, as another process leaves it. */
 const laterOf = ({ session, parts }: Kept, update: Uint8Array): Kept => ({ session, parts: [...parts, update] });
-
-/** How many documents Yjs holds while something is done. */
-const heldIn = (act: () => void): number => {
-  const get = vi.spyOn(Y.Doc.prototype, "get");
-  act();
-  const held = new Set(get.mock.contexts).size;
-  get.mockRestore();
-  return held;
-};
 
 const readAll = (documents: readonly Kept[]): void => {
   documents.forEach((document) => { readText(document); });

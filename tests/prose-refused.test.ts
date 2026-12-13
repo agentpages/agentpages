@@ -1,4 +1,4 @@
-import { proseModel, runsIn, sayRedone, TEXT } from "@agentpages/prose";
+import { blockOf, blocksIn, proseModel, runsIn, sayRedone, TEXT, Unreadable } from "@agentpages/prose";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
 import { blocksOf, docFrom, doneBy, idsOf, type Kept, markerOf, mergedInto, readText, refusalOf, writtenAs } from "./support/prose-live.ts";
@@ -91,11 +91,12 @@ const BAD: ((text: Y.Text, yjs: Y.Doc) => void)[] = [
   (_, yjs) => { yjs.getMap("again").clear(); },
 ];
 
+const idAt = (text: Y.Text, at: number): Y.ID => Y.createRelativePositionFromTypeIndex(text, at).item ?? Y.createID(0, 0);
+
 /** An update that puts letters between two that are the other way round, beside other ones. */
 const reversed = (document: Kept, update: Uint8Array): Uint8Array => {
   const yjs = docFrom(proseModel.state(document));
-  const idAt = (at: number): Y.ID => Y.createRelativePositionFromTypeIndex(yjs.getText(TEXT), at).item ?? Y.createID(0, 0);
-  const [origin, right] = [idAt(2), idAt(0)];
+  const [origin, right] = [idAt(yjs.getText(TEXT), 2), idAt(yjs.getText(TEXT), 0)];
   const number = (value: number): number[] => (value < 0x80 ? [value] : [0x80 | value % 0x80, ...number(Math.floor(value / 0x80))]);
   const ids = [origin.client, origin.clock, right.client, right.clock].flatMap(number);
   return Y.mergeUpdates([update, Uint8Array.from([1, 1, 77, 0, 0xc0 | 4, ...ids, 1, 120, 0])]);
@@ -131,4 +132,31 @@ test("[LIVE-5] a document that refused updates goes on as one that never got the
   expect(new Set(verdicts.flat())).toStrictEqual(new Set([false]));
   expect(readText(document)).toBe(readText(anew(document)));
   expect(proseModel.state(document)).toStrictEqual(proseModel.state(anew(document)));
+});
+
+/** Types two letters first, and says that nine from the first of them on are the nine that were first. */
+const sayNine = (text: Y.Text, yjs: Y.Doc): void => {
+  const other = idAt(text, 0);
+  text.insert(0, "mo");
+  const own = idAt(text, 0);
+  yjs.getMap("again").set(`${String(own.client)}.${String(own.clock)}`, `9.${String(other.client)}.${String(other.clock)}`);
+};
+
+test("[PROSE-26] an update that says more letters are written again than their writer wrote is refused, however many the document has", () => {
+  const document = writtenAs("more than nine letters");
+
+  expect(refusalOf(proseModel.merge(document, doneBy(document, sayNine)))).toStrictEqual({ error: "InvalidParams", message: expect.stringContaining("letters written again") as unknown });
+  expect(blocksOf(document)).toStrictEqual(["more than nine letters"]);
+});
+
+test("[PROSE-12] a mark that is null where its attributes belong cannot be read", () => {
+  const text = { toDelta: () => [{ insert: "a", attributes: { bold: null } }] };
+
+  expect(() => blocksIn(text)).toThrow(new Unreadable("A document has no mark bold."));
+});
+
+test("[PROSE-12] a divider that holds letters cannot be read", () => {
+  const runs = runsIn(docFrom(proseModel.state(writtenAs("---"))).getText(TEXT));
+
+  expect(() => runs.map(({ marker, start }) => blockOf({ marker, ops: [{ insert: "a" }], start }))).toThrow(Unreadable);
 });

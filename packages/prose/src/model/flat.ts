@@ -36,7 +36,7 @@ const isMark = (name: string): name is MarkName => Object.hasOwn(schema.marks, n
 
 const isBlock = (name: unknown): name is BlockName => typeof name === "string" && schema.nodes[name]?.isInGroup("block") === true;
 
-const isRecord = (value: unknown): value is Attrs => typeof value === "object" && !Array.isArray(value);
+const isRecord = (value: unknown): value is Attrs => typeof value === "object" && value !== null && !Array.isArray(value);
 
 /** The schema a document is read into: that of this package, or one that shows it the same. */
 type Into = Schema<BlockName | "doc" | "text", MarkName>;
@@ -115,7 +115,9 @@ const lettersIn =
 
 const made = ({ marker, ops }: Run, into: Into): Node => {
   const type = into.nodes[marker === null ? "textblock" : nameOf(marker)];
-  return type.create(marker === null ? { id: LOOSE } : attrsOf(marker, type), ops.map(lettersIn(into)));
+  const node = type.create(marker === null ? { id: LOOSE } : attrsOf(marker, type), ops.map(lettersIn(into)));
+  node.check();
+  return node;
 };
 
 /** The block that a run is. It changes nothing. An attribute or a mark that is not valid cannot be read. */

@@ -1,5 +1,6 @@
 import type { LiveChange, LiveDocument, LiveEdited, LiveVerdict } from "@agentpages/protocol";
 import { proseModel, runsIn, TEXT } from "@agentpages/prose";
+import { vi } from "vitest";
 import * as Y from "yjs";
 import { type Letters, textAt } from "./body.ts";
 
@@ -114,3 +115,15 @@ export const blocksOf = (document: LiveDocument): string[] =>
   readText(document, "outline").split("\n").slice(1).map((line) => line.replace(/^@\w+ [0-9a-f]{8} ?/u, ""));
 
 export const idsOf = (document: LiveDocument): string[] => [...readText(document, "outline").matchAll(/^@(\w+)/gmu)].map(([, id = ""]) => id).slice(1);
+
+/** How many documents Yjs holds while something is done. */
+export const heldIn = (act: () => void): number => {
+  const get = vi.spyOn(Y.Doc.prototype, "get");
+  act();
+  const held = new Set(get.mock.contexts).size;
+  get.mockRestore();
+  return held;
+};
+
+/** What a document reads as, and what its state reads as when it is all a document holds. */
+export const readings = (document: Kept): string[] => [readText(document), readText({ session: document.session, parts: [proseModel.state(document)] })];
