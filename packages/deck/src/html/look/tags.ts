@@ -21,7 +21,9 @@ const MARKS: Readonly<Record<string, string>> = { ul: "disc", ol: "decimal" };
 /** What stands before an item in an element: what its CSS says, or its tag, or what is around it. */
 export const markOf = (tag: string, { strays, around }: Look): string => {
   const said = wordOf(strays.get("list-style-type")?.parts[0]);
-  return said === "inherit" ? around.mark : (said ?? MARKS[tag] ?? around.mark);
+  if (said === "inherit" || said === "unset") return around.mark;
+  if (said === "initial") return "disc";
+  return said === undefined || said === "revert" ? (MARKS[tag] ?? around.mark) : said;
 };
 
 const SIZED = new Set(["svg", "img", "video", "frame", "table", "th", "td"]);

@@ -200,8 +200,20 @@ test("[DECK-3] a drawing in a line of words is a box, like a picture", () => {
   expect(refused('<section><p>a <svg viewBox="0 0 1 1"><path d="M0 0"/></svg> b</p></section>')).toEqual([expect.stringContaining("line 1, column 15, <svg>:")]);
 });
 
-test("[DECK-3] a list that takes the mark around it has the one of a browser, which needs no word", () => {
-  expect(accepted('<section><ul style="list-style-type:inherit"><li>a</li></ul></section>').notices).toEqual([]);
+const marksIn = (tag: string, mark: string): string[] => accepted(`<section><${tag} style="list-style-type:${mark}"><li>a</li></${tag}></section>`).notices;
+
+test.for([
+  ["ul", "inherit"],
+  ["ul", "unset"],
+  ["ul", "initial"],
+  ["ul", "revert"],
+  ["ol", "revert"],
+] as const)("[DECK-3] <%s> with list-style-type: %s has the mark of a browser, which needs no word", ([tag, mark]) => {
+  expect(marksIn(tag, mark)).toEqual([]);
+});
+
+test.for(["inherit", "unset", "initial"])("[DECK-3] <ol> with list-style-type: %s has dots in CSS, and a notice says that it gets numbers", (mark) => {
+  expect(marksIn("ol", mark)).toEqual(["list-style-type: disc is left out: a <ul> has dots and an <ol> has numbers."]);
 });
 
 const PASSED_ON: readonly [css: string, stored: Style][] = [
