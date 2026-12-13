@@ -1,0 +1,188 @@
+import { asAgent, passForYjs, type Random, readByAgent, sameYjs, seeded, together, type Typist } from "./doc-company.ts";
+import { runsIn } from "@agentpages/prose";
+import * as Y from "yjs";
+import { page, told } from "./doc-editor.ts";
+import { docEdit } from "./documents.ts";
+import { isObject } from "./json.ts";
+import type { LiveDoc } from "./live-doc.ts";
+import { inTurn } from "./store.ts";
+import { notingUncaught, rejectionsSaid } from "./uncaught.ts";
+import { onTestFinished } from "vitest";
+
+/** The letter that is typed after some others: each is another one, and none is of an alphabet. */
+export type Alphabet = (count: number) => string;
+
+export const HAN: Alphabet = (count) => String.fromCodePoint(0x34_00 + count);
+
+/** Emoji that share the first of their two halves, as those that a person picks from one palette do. */
+export const EMOJI: Alphabet = (count) => String.fromCodePoint(0x1_f3_00 + count);
+
+/** Every fourth letter is an emoji, which is two places of a text. */
+const WITH_EMOJI: Alphabet = (count) => (count % 4 === 3 ? EMOJI(count) : HAN(count));
+
+/** The letters that were typed. Markdown writes some of them as numbers. */
+export const wordsIn = (text: string): string[] => text.replaceAll(/&#x([0-9a-f]+);/giu, (...[, code]) => String.fromCodePoint(Number.parseInt(String(code), 16))).match(/[\u{3400}-\u{9FFF}\u{1F300}-\u{1FAFF}]/gu) ?? [];
+
+/** The atoms of a text, each by the note it names. No two that were made name one note. */
+export const atomsIn = (text: string): string[] => [...text.matchAll(/\[\^(\w+)\](?!:)/gu)].map(([, note = ""]) => note);
+
+/** All that was typed, the atoms too. */
+export const typedIn = (text: string): string[] => [...wordsIn(text), ...atomsIn(text)];
+
+/** A document as a person has it, with its atoms as Markdown has them. */
+const textOf = ({ opened: { view } }: Typist): string => {
+  const { doc } = view.state;
+  return doc.textBetween(0, doc.content.size, "", ({ attrs, isInline }) => (isInline ? `[^${String(attrs.note)}]` : ""));
+};
+
+/** The text of the document in the Store, with its atoms as Markdown has them. */
+export const storedIn = async ({ doc }: Play): Promise<string> => {
+  const body = await doc.stored();
+  const ops = body === undefined ? [] : runsIn(body).flatMap((run) => run.ops);
+  return ops.map(({ insert }) => (isObject(insert) ? `[^${String(insert.note)}]` : String(insert))).join("");
+};
+
+export const lettersIn = (person: Typist): Set<string> => new Set(typedIn(textOf(person)));
+
+export const pageOf = ({ opened }: Typist): string[] => page(opened).map((line) => line.replaceAll("|", ""));
+
+/** A play: what was typed, and what was taken back by whoever saw it. */
+export interface Play {
+  doc: LiveDoc<Typist["opened"]>;
+  random: Random;
+  alphabet: Alphabet;
+  typed: Set<string>;
+  removed: Set<string>;
+  /** How many commits the agent made. */
+  commits: number;
+}
+
+export const below = (random: Random, count: number): number => Math.floor(random() * count);
+
+/** Letters that nobody typed yet. */
+export const newWord = ({ typed, random, alphabet }: Play): string[] => {
+  const word = Array.from({ length: 1 + below(random, 3) }, (_each, at) => alphabet(typed.size + at));
+  word.forEach((letter) => { typed.add(letter); });
+  return word;
+};
+
+/** Notes what is gone of what was there: whoever acted took it away. */
+export const note = ({ removed }: Play, [before, after]: [Set<string>, Set<string>]): void => {
+  before.forEach((letter) => {
+    if (!after.has(letter)) removed.add(letter);
+  });
+};
+
+/** What may happen in a turn: what the agent does, what people do, and how often the agent acts. */
+export interface Turns {
+  agent: ((play: Play) => Promise<void>)[];
+  people: ((play: Play, person: Typist) => void)[];
+  often: number;
+}
+
+/** A person does something. What they offered to write and were told is too large was never there. */
+const actedBy = (play: Play, { person, act }: { person: Typist; act: Turns["people"][number] | undefined }): void => {
+  const earlier = new Set(play.typed);
+  act?.(play, person);
+  if (told(person.opened)?.includes("too large") !== true) return;
+  const there = lettersIn(person);
+  play.typed.forEach((letter) => {
+    if (!earlier.has(letter) && !there.has(letter)) play.removed.add(letter);
+  });
+};
+
+export const turnOf =
+  ({ agent, people, often }: Turns) =>
+  async (play: Play): Promise<void> => {
+    const { doc, random } = play;
+    const person = doc.people[below(random, doc.people.length)];
+    if (random() < often) await agent[below(random, agent.length)]?.(play);
+    else if (person !== undefined) actedBy(play, { person, act: people[below(random, people.length)] });
+    const ms = random() < 0.5 ? below(random, 400) : 0;
+    passForYjs(ms);
+    await doc.pass(ms);
+  };
+
+/** A play to run: who has the document open, for how many turns, and what happens in each. The same seed is the same play. */
+export interface Setting {
+  seed: number;
+  /** The viewer of each page. The same one twice has it open in two tabs. */
+  viewers: readonly number[];
+  turns?: number;
+  turn: (play: Play, at: number) => Promise<void>;
+  alphabet?: Alphabet;
+  /** What the agent writes before anyone else does. */
+  start?: string;
+  /** The most bytes of an update that the Store takes. */
+  maxUpdateBytes?: number;
+}
+
+/** Makes Yjs the same in every run. It cannot be when it was loaded before what makes it so. */
+const sameFrom = (seed: number): void => {
+  sameYjs(seed);
+  const { clientID } = new Y.Doc();
+  sameYjs(seed);
+  if (new Y.Doc().clientID !== clientID) throw new Error("Import the play before Yjs, or it is another one in every run.");
+  sameYjs(seed);
+};
+
+/** Plays all turns, and lets everything arrive. What nobody caught until the test ends is among what was reported. */
+export const played = async ({ seed, viewers, turns = 120, turn, alphabet = WITH_EMOJI, start, maxUpdateBytes }: Setting): Promise<Play> => {
+  sameFrom(seed);
+  const random = seeded(seed);
+  const play: Play = { doc: await together({ viewers, random, ...(maxUpdateBytes !== undefined && { maxUpdateBytes }) }), random, alphabet, typed: new Set(), removed: new Set(), commits: 0 };
+  onTestFinished(notingUncaught(play.doc.reported));
+  if (start !== undefined) await asAgent(play.doc, docEdit(4999, { op: "insert", at: { root: true }, side: "end", content: { markdown: start } }));
+  await inTurn([...Array.from({ length: turns }).keys()], (at) => turn(play, at));
+  await play.doc.rest();
+  await rejectionsSaid();
+  return play;
+};
+
+/** What of a play should be there in the end and is not. */
+export const lostIn = ({ typed, removed }: Play, person: Typist): string[] => {
+  const there = lettersIn(person);
+  return [...typed].filter((letter) => !removed.has(letter) && !there.has(letter));
+};
+
+/** How many times each letter that was typed is there, when it is there more than once. */
+const doubledIn = (text: string): string[] => {
+  const letters = typedIn(text);
+  return [...new Set(letters.filter((letter, at) => letters.indexOf(letter) !== at))];
+};
+
+/** What went wrong in a play. */
+interface Faults {
+  lost: string[];
+  doubled: string[];
+  /** The letters that the Store has and an agent does not read. */
+  unread: string[];
+  /** Whether people see different pages. */
+  apart: boolean;
+  /** How many people may not write any more. */
+  readOnly: number;
+  /** What callbacks of a page threw, and what nobody caught. */
+  reported: unknown[];
+}
+
+export const NO_FAULTS: Faults = { lost: [], doubled: [], unread: [], apart: false, readOnly: 0, reported: [] };
+
+export const faultsOf = async (play: Play): Promise<Faults> => {
+  const { people, reported } = play.doc;
+  const kept = await storedIn(play);
+  const read = new Set(typedIn(await readByAgent(play.doc)));
+  return {
+    lost: people.flatMap((person) => lostIn(play, person)),
+    doubled: [...people.map(textOf), kept].flatMap(doubledIn),
+    unread: typedIn(kept).filter((letter) => !read.has(letter)),
+    apart: new Set(people.map((person) => pageOf(person).join("\n"))).size > 1,
+    readOnly: people.filter(({ opened }) => !opened.view.editable).length,
+    reported,
+  };
+};
+
+/** The seeds of some plays, or as many from one on as `PLAYS=first:count` asks for. */
+export const seedsOf = (usual: readonly number[]): readonly number[] => {
+  const [first, count] = (process.env.PLAYS ?? "").split(":").map(Number);
+  return first === undefined || count === undefined ? usual : Array.from({ length: count }, (_each, at) => first + at);
+};

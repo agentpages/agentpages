@@ -15,30 +15,30 @@ interface After extends Pick<Following<unknown>, "at" | "deps"> {
   limit: number;
 }
 
-/** Section 4.1 of the spec: a commit is kept while it is at most `commitRetentionSeconds` old, whatever the storage holds. */
-const isKept = ({ at, deps }: After, commit: Commit): boolean =>
+/** Section 4.1 of the spec: the last commit is always kept, and another while it is at most `commitRetentionSeconds` old, whatever the storage holds. */
+const isKept = ({ at, deps }: After, { commit, seq }: { commit: Commit; seq: number }): boolean =>
+  commit.seq === seq ||
   Date.parse(at) - Date.parse(commit.at) <= deps.capability.limits.commitRetentionSeconds * MS_PER_SECOND;
 
 /**
- * Whether the log still reaches `since`: `since` is the head or commits follow it, and they are the next ones with
- * none missing, each of them kept. A commit that is missing was deleted after its retention.
+ * Whether the log still reaches `since`: the commits that follow it are the next ones with none missing, each of them
+ * kept. A commit that is missing was deleted after its retention.
  */
 const reaches = (after: After, { commits, seq }: StateCommitsResult): boolean => {
   const { since } = after;
-  const unbroken = commits.every((kept, index) => kept.seq === since + 1 + index && isKept(after, kept));
-  return unbroken && (commits.length > 0 || since === seq);
+  return commits.every((kept, index) => kept.seq === since + 1 + index && isKept(after, { commit: kept, seq }));
 };
 
 /** The commits that follow one, when the log still has them all. */
 const commitsAfter = async (tx: Reader, after: After): Promise<Outcome<StateCommitsResult>> => {
   const { scope, since, limit } = after;
   const seq = await seqOf(tx, scope);
-  if (since > seq) return refuse({ error: "InvalidParams", message: `since ${since} is beyond the current seq ${seq}.` });
+  if (since > seq) return refuse({ error: "InvalidParams", message: `since: ${since} is beyond the last commit, whose seq is ${seq}. Send since: ${seq} for what comes after it, or a lower one for what was before.` });
   const rows = await tx.scan({ prefix: logPrefix(scope), after: logKey(scope, since), limit });
   const followed = parsed(TOOL_SCHEMAS.state_commits.result, { commits: rows.map(([, stored]) => stored), seq });
   return reaches(after, followed)
     ? ok(followed)
-    : refuse({ error: "ResyncRequired", message: `The log no longer reaches since ${since}. List again.` });
+    : refuse({ error: "ResyncRequired", message: `The commits after ${since} are not all kept any more. Read the documents again with state_list, and go on from the seq it returns.` });
 };
 
 /** Every commit of a scope after one, while the log has them all. */

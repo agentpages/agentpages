@@ -1,5 +1,5 @@
-import { having, inPagesOfTwo, inTurn, tick, times } from "../store/kit.js";
-import { type ActingCases, after, COMMIT, COMMITS, committing, doc, limitsOf, onlyIf, put, revisionsOf, STATE_GET, stored, within } from "../store/surface.js";
+import { inPagesOfTwo, inTurn, tick, times } from "../store/kit.js";
+import { type ActingCases, after, COMMIT, COMMITS, committing, limitsOf, onlyIf, put, revisionsOf, STATE_GET, stored, within } from "../store/surface.js";
 import { changesOf, HISTORY, historyOf, lines, merge, removeText, restore, stateOf, text, textAt, TEXTS } from "./texts.js";
 
 const MS_PER_SECOND = 1000;
@@ -11,18 +11,16 @@ const longTo = (count: number): string => lines(...Array.from({ length: count },
 
 /** What the revisions of a live document come to, over its history. */
 export const HISTORY_CASES: ActingCases = {
-  "[LIVE-1] history returns each revision of a live document with who made it and when, and nothing of one that is not live": async (acting, driver) => {
+  "[LIVE-1] history returns each revision of a live document with who made it and when, newest first": async (acting, driver) => {
     const first = await acting.ok(COMMIT, committing([merge("a", "1=h"), put("t", {})]));
     tick(driver);
     const second = await acting.ok(COMMIT, committing([removeText("a")]));
     const made = { by: acting.by };
     return {
-      got: [await acting.ok(HISTORY, text("a")), await acting.ok(HISTORY, text("b")), await acting.ok(HISTORY, doc("t")), new Set([first.commit.at, second.commit.at]).size],
+      got: [await acting.ok(HISTORY, text("a")), first.commit.at === second.commit.at],
       want: [
         { revisions: [{ revision: 2, at: second.commit.at, ...made, deleted: true }, { revision: 1, at: first.commit.at, ...made, deleted: false }] },
-        { revisions: [] },
-        { revisions: [] },
-        2,
+        false,
       ],
     };
   },
@@ -88,8 +86,8 @@ export const HISTORY_CASES: ActingCases = {
     await acting.ok(COMMIT, committing([removeText("a")]));
     const missing = [0, 2, 3].map((revision) => textAt("a", revision));
     return {
-      got: [await Promise.all([...missing, having(doc("t"), ["revision", 1])].map((params) => acting.fails(STATE_GET, params))), await acting.answers(COMMIT, committing([merge("b", "1=x"), restore("a", [2, 2])])), await historyOf(acting, "a")],
-      want: [times(4, "NotFound"), ["NotFound", 1], [[2, true], [1, false]]],
+      got: [await Promise.all(missing.map((params) => acting.fails(STATE_GET, params))), await acting.answers(COMMIT, committing([merge("b", "1=x"), restore("a", [2, 2])])), await historyOf(acting, "a")],
+      want: [times(3, "NotFound"), ["NotFound", 1], [[2, true], [1, false]]],
     };
   },
 

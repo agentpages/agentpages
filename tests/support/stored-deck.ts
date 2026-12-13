@@ -1,10 +1,10 @@
 import { createDeckDocument, createDeckEditor, createSlideDocument } from "@agentpages/deck";
 import { DECK, fromBase64, type Op, SLIDE } from "@agentpages/protocol";
-import type { Ports } from "@agentpages/server";
+import type { Ports, StoreConfig } from "@agentpages/server";
 import { slidesType } from "@agentpages/slides";
 import * as Y from "yjs";
 import { deckEdit, deckOps, type DeckSaid } from "./slides.ts";
-import { HTML, inTurn } from "./store.ts";
+import { ADVERTISED, HTML, inTurn } from "./store.ts";
 import { type StoredFile, type StoredPage, storePage } from "./stored-page.ts";
 
 const DOCUMENTS = { deck: createDeckDocument({ maxSlides: 100, maxStyles: 100 }), slide: createSlideDocument({ maxElements: 1000 }) };
@@ -16,6 +16,12 @@ export const DECK_PORTS: Required<Pick<Ports, "models" | "decks">> = {
     [SLIDE, DOCUMENTS.slide.model],
   ]),
   decks: createDeckEditor(DOCUMENTS),
+};
+
+/** The capability of a Store that has decks. */
+export const WITH_DECKS: StoreConfig["capability"] = {
+  ...ADVERTISED,
+  state: { maxDocumentBytes: 1024, maxOpsPerCommit: 10, liveChanges: true, maxUpdateBytes: 1000, maxLiveBytes: 1000, models: [...DECK_PORTS.models.keys()] },
 };
 
 /** A page of the type of slides in a real Store, as an agent has it. */

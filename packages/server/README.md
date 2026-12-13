@@ -5,11 +5,12 @@ The Store of the [agentpages protocol](../../spec/agentpages.md): what it does, 
 ## Create a Store
 
 ```ts
-import { ajvSchemaCompiler, createMemoryStorage, createStore, unlimited } from "@agentpages/server";
+import { browserTimers } from "@agentpages/protocol";
+import { ajvSchemaCompiler, createMemoryStorage, createMemoryWake, createStore, unlimited } from "@agentpages/server";
 
 const store = createStore(
-  { storage: createMemoryStorage(), clock, ids, logger, limiter: unlimited, compiler: ajvSchemaCompiler, models: new Map() },
-  { capability: { limits }, baseUrl: "https://pages.example/p/", actorKey },
+  { storage: createMemoryStorage(), wake: createMemoryWake(), timers: browserTimers, clock, ids, logger, limiter: unlimited, compiler: ajvSchemaCompiler, models: new Map() },
+  { capability: { limits }, holds: { perPage: 100, total: 1000 }, baseUrl: "https://pages.example/p/", actorKey },
 );
 
 const answer = await store.call({ tool: "pages_publish", input, principal: { kind: "agent", subject: "alice" } });
@@ -17,18 +18,20 @@ const answer = await store.call({ tool: "pages_publish", input, principal: { kin
 
 `call` answers a tool call of an agent. `host` answers an operation a host runs for a viewer, and `view` a method a view calls on its host, both under the `requestId` the host chose. An `Answer` is a result, a failure of the spec, or `unknown-method` for what the Store does not have. `createStore` throws when its capability is not one of section 3 of the spec, its `baseUrl` is not a URL, or its `actorKey` is shorter than 32 bytes. `capability` is what the Store advertises, and `tools` the tools it lists. All the Store knows is in the storage. In memory it keeps only the 1024 compiled schemas it used last.
 
-This package has the pages tools, the types tools, `pages_open`, the comments tools and host operations, `pages_heads`, the state tools and methods, the document tools, the deck tools, the board tools, `identity/get`, and the files tools and methods. The tools and methods of a feature exist exactly when the capability has the feature. Comments are no feature: every Store has them. A Store given a `renderer` advertises its limits as `render` and lists `pages_render`. `createStore` also throws when `maxRequestBytes` is below `maxHtmlBytes` or below the base64 length of `maxFileBytes` or of `maxUpdateBytes`, or when the capability names a model that `models` lacks, or the two of decks without `decks`.
+This package has the pages tools, the types tools, `pages_open`, the comments tools and host operations, `pages_heads`, the state tools and methods, the document tools, the deck tools, the board tools, `identity/get`, and the files tools and methods. The tools and methods of a feature exist exactly when the capability has the feature. Comments are no feature: every Store has them. A Store given a `renderer` advertises its limits as `render` and lists `pages_render`. `createStore` also throws when `maxRequestBytes` is below `maxHtmlBytes` or below the base64 length of `maxFileBytes` or of `maxUpdateBytes`, when `maxWaitMs` is not below `requestTimeoutMs`, or when the capability names a model that `models` lacks, or the two of decks without `decks`.
 
 ## Ports
 
-A Store depends on seven interfaces, and on nothing else outside the protocol. With an eighth it renders pages, and with a ninth it edits decks.
+A Store depends on nine interfaces, and on nothing else outside the protocol. With a tenth it renders pages, and with an eleventh it edits decks.
 
 | Port | What it gives the Store | Adapter here |
 |---|---|---|
 | `Storage` | An ordered key-value store with transactions that are serial per lock key. Its types are [@agentpages/storage](../storage/README.md) | `createMemoryStorage` |
 | `Clock` | The time. Its type is in `@agentpages/storage` | |
+| `Wake` | That a page changed, for the requests it holds. Its type is in `@agentpages/storage` | `createMemoryWake`, for one process |
+| `Timers` | When a held request is over. Its type is in `@agentpages/protocol`, and so is `browserTimers` | |
 | `Ids` | Request ids, and the secret of a page's `url` | |
-| `Logger` | Where log records go | |
+| `Logger` | Where log records go, and what a `Wake` failed with | |
 | `RateLimiter` | Whether a request must wait | `unlimited` |
 | `SchemaCompiler` | Whether a JSON Schema is valid, and whether data matches it | `ajvSchemaCompiler` |
 | `Model` | What the bytes of a live collection mean. A map holds one for each name a type can declare. Its contract is its doc comment in `@agentpages/protocol` | |
@@ -55,7 +58,19 @@ An operation declares its target, the access it needs and its checks, and brings
 
 A comments operation is declared once too, and answers as a tool of an agent and as a host operation for a viewer, who names the page by the `url` they present. A thread is saved once, under a key that sorts by when it was started and then by its id, which is the order of `comments_list`. A second row per thread, under its status, is what a list of one status pages through, and a third finds a thread by its id. Every start, reply and resolve also adds 1 to a count of the page, in the same transaction. The record of a remembered reply or resolve does not hold the thread: it holds how many entries the thread had and its status, and a repeat gets the stored thread cut back to that. A change says how its result is remembered and recalled, and one that says nothing has its whole result remembered.
 
-`pages_heads` is one read of four rows under no lock: the page, the heads of the page scope and of the viewer's own scope, and the count of the comments. A host polls it, and no writer waits for it.
+`pages_heads` is one read of four rows under no lock: the page, the heads of the page scope and of the viewer's own scope, and the count of the comments. No writer waits for it.
+
+## Held requests
+
+A host says in `pages_heads` which heads it knows and how long the Store may hold the request. The Store then watches the lock of the page, and only once it is watched reads again, so it misses no change. A change that held the lock and may have been saved wakes it: it runs the whole read again, access included, and answers if the heads are new. No transaction is open while it waits, and a held request is one log record, written when it ends.
+
+`holds` is how many requests one process holds, for a page and in all. One more than that is answered at once. A request also ends when the `signal` of its `HostCall` is aborted, which the transport does when the connection closes, and when `release()` is called, after which the Store holds no other.
+
+A `Wake` may be another process, so nothing waits for it: a commit is answered before its wake is heard, and a held request ends on time while `watch` hangs. What a `Wake` throws or rejects with is logged as a `WakeRecord`, and counts as no wake: a request that cannot be watched is answered at once and gives its place back.
+
+Rough: there is no limit for one viewer, so one person with many browsers can take every place of a page. Nobody is locked out by that: a page beyond the limits asks once a second.
+
+Many processes over one storage need a `Wake` that reaches them all, as `across` of [@agentpages/sqlite](../sqlite/README.md) gives. With `createMemoryWake` alone, a held request learns of the change of another process when it ends.
 
 A storage that fails, or a rate limiter whose promise rejects, makes the answer `Unavailable`. A stored record that is not what the Store saved, such as a page without an owner, is a defect. Anything else that is thrown is a defect: the answer is `Internal`, and the log record names the cause.
 
@@ -75,9 +90,9 @@ A files operation is declared once, as a state operation is. A file is two rows 
 
 A files operation is declared once, as a state operation is. A file is two rows under its page: its `FileInfo`, and its bytes as the storage takes them, so a list reads no bytes and deleting the page deletes its files with it. `maxFileBytes` is the largest value the storage must take. A put decodes the `blob` once, and what the Store remembers of it is the `FileInfo` alone. The Store keeps `name` and `mimeType` as they came and serves no file by URL.
 
-`sweep(limit)` deletes what is past its retention: the requests the Store remembers, `requestTimeoutMs` after `opRetentionSeconds`, and the commits of its logs, `requestTimeoutMs` after `commitRetentionSeconds`. Nothing else expires. No request triggers it and it is not a tool: the deployment calls it on a timer. It clears at most `limit` of each of the two kinds, the oldest first, and resolves with how many it cleared: 0 means nothing is past retention now. A `limit` that is not a positive safe integer throws a `RangeError`. Any number of processes may call it at any time. When it rejects, the storage failed: call it again.
+`sweep(limit)` deletes what is past its retention: the requests the Store remembers, `requestTimeoutMs` after `opRetentionSeconds`, and the commits of its logs but the last of each, `requestTimeoutMs` after `commitRetentionSeconds`. Nothing else expires. No request triggers it and it is not a tool: the deployment calls it on a timer. It clears at most `limit` of each of the two kinds, the oldest first, and resolves with how many it cleared: 0 means nothing is past retention now. A `limit` that is not a positive safe integer throws a `RangeError`. Any number of processes may call it at any time. When it rejects, the storage failed: call it again.
 
-With every remembered request and every commit, the Store writes a note of when, in the same transaction, under a key that sorts by time. A sweep scans the oldest notes without a lock. Then, for each page or type, in one transaction under its lock, it reads the notes again with their rows, and deletes each note that is still there, with its row when the row was written when the note says. A request that was remembered again under the same `opId` was written at another time, and stays. The notes of a deleted page stay until a sweep deletes them. `state/commits` answers `ResyncRequired` when a commit is missing among those it would return.
+With every remembered request the Store writes a note of when, in the same transaction, under a key that sorts by time. A commit gets its note when the next one of its scope is saved, so the last one has none and a sweep never deletes it: it shows a view that comes back after a long time what it lacks. A sweep scans the oldest notes without a lock. Then, for each page or type, in one transaction under its lock, it reads the notes again with their rows, and deletes each note that is still there, with its row when the row was written when the note says. A request that was remembered again under the same `opId` was written at another time, and stays. The notes of a deleted page stay until a sweep deletes them. `state/commits` answers `ResyncRequired` when a commit is missing among those it would return.
 
 ## Where things are
 
@@ -86,8 +101,9 @@ With every remembered request and every commit, the Store writes a note of when,
 | `ports` | The interfaces above |
 | `access` | `Principal`, the access table, and who a log record names |
 | `pipeline` | The steps of a request, shared by every operation, and the sweep |
+| `holds` | The requests that wait, and the limit of them |
 | `pages`, `types`, `state`, `identity`, `files`, `comments`, `render` | The operations, and the keys and records of what they store |
 | `documents` | What `doc_edit` and `doc_read` answer, over `live` |
 | `boards` | What `board_edit` and `board_read` answer, over `live` |
 | `ops` | The table of operations, and `createStore` |
-| `memory`, `schema` | The two adapters |
+| `memory`, `schema` | The adapters |

@@ -1,8 +1,8 @@
 import type { ClientPorts } from "@agentpages/client";
-import { serve, type StoreLink } from "@agentpages/host";
+import { type Places, serve, type StoreLink } from "@agentpages/host";
 import { type Port, PROTOCOL_VERSION } from "@agentpages/protocol";
 import { onTestFinished, vi } from "vitest";
-import { counter, type ManualTimers, manualTimers, portPair } from "./bridge.ts";
+import { counter, LOOKING, type ManualTimers, manualTimers, portPair } from "./bridge.ts";
 import { failed, settle } from "./host.ts";
 import { resized } from "./layout.ts";
 import { seeded } from "./random.ts";
@@ -25,7 +25,7 @@ export interface OpenView {
   asked: string[];
   /** The links that the view asked the host to open. */
   links: string[];
-  /** Lets some time pass, and everything on its way arrive. */
+  /** Lets some time pass, as much as the host needs to see a change, and everything on its way arrive. */
   pass: (ms?: number) => Promise<void>;
 }
 
@@ -52,11 +52,17 @@ interface Underway {
   count: number;
 }
 
+/** A browser with no place for a request that the Store holds, so that all are answered soon. */
+const NO_ROOM: Places = (run) => run(false);
+
 /** The methods that the Store answers only once it is let. */
 interface Late {
   methods: readonly string[];
   answered: Promise<void>;
 }
+
+/** How long the host waits between two requests for the heads (HOST-18). */
+const SPACING_MS = 1000;
 
 /** How many turns of the event loop pass before the Store begins with a request, as on a slow machine. */
 const SLOW_TURNS = 60;
@@ -133,11 +139,11 @@ export const openStoredView = async (stored: StoredPage, { mount, models, refuse
   };
   const { files, ...others } = capabilityWith(models);
   const capability = { version: PROTOCOL_VERSION, ...others, ...(lacks !== "files" && { files }) };
-  serve({ url: stored.url, version: 1, capability, access, link: linkTo(stored, { ...kept, underway, late }), on, intervalMs: 100 }, { ...ports, port: counted(far, underway), id: counter("host-") });
+  serve({ url: stored.url, version: 1, capability, access, link: linkTo(stored, { ...kept, underway, late }), on }, { ...ports, now: kept.timers.now, sight: LOOKING, places: NO_ROOM, port: counted(far, underway), id: counter("host-") });
   await mount(kept.element, { ...ports, port: counted(near, underway), clock: { now: () => 0 }, opId: () => uuid(person * 1000 + opIds()), report: (error) => { throw error; } });
   await settled(underway);
   resized();
-  const pass = async (ms = 100): Promise<void> => {
+  const pass = async (ms = SPACING_MS): Promise<void> => {
     kept.timers.advance(ms);
     await settled(underway);
   };

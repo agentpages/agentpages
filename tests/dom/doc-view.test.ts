@@ -96,3 +96,10 @@ test("a view whose host keeps no state says that it cannot be opened", async () 
 
   expect(element.innerHTML).toBe(FAILED);
 });
+
+test("a view has a look for each depth that a block can have", async () => {
+  const { element } = await loaded(CAPABILITY);
+  const styled = [...String(element.querySelector("style")?.textContent).matchAll(/data-depth="(\d+)"\] /gu)].map(([, depth]) => Number(depth));
+
+  expect(styled).toStrictEqual(Array.from({ length: 24 }, (_, depth) => depth));
+});

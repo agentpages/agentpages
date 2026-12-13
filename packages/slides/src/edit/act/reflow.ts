@@ -1,5 +1,5 @@
 import type { Style } from "@agentpages/deck";
-import { type Area, levelArea, type Slot, slotAt, widened } from "@agentpages/parts";
+import { type Area, levelArea, type FlowSlot, slotAt, widened } from "@agentpages/parts";
 import { isFlowing, type SceneElement, type SlideScene } from "../scene/scene.js";
 import type { ActNow, HandAct } from "./act.js";
 import { grabbed } from "./grab.js";
@@ -40,7 +40,7 @@ export const flowAround = (scene: SlideScene, elements: readonly SceneElement[])
   };
 };
 
-const sideIn = ({ isReversed }: Flow, { side }: Slot): Slot["side"] => ((side === "after") === isReversed ? "before" : "after");
+const sideIn = ({ isReversed }: Flow, { side }: FlowSlot): FlowSlot["side"] => ((side === "after") === isReversed ? "before" : "after");
 
 /** Puts elements elsewhere in the flow that they stand in. */
 export const reflowAct = (scene: SlideScene, { elements, flow }: { elements: readonly SceneElement[]; flow: Flow }): HandAct => {

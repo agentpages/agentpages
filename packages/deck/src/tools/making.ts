@@ -1,10 +1,10 @@
 import type { NewThing } from "@agentpages/things";
 import type { Slide, SlideElement } from "../elements/elements.js";
-import { type Looking, propertiesOf, thingOf } from "../elements/thing.js";
+import { type Looked, propertiesOf, thingOf } from "../elements/thing.js";
 import type { LineEnd } from "../properties/attributes.js";
 
 /** What to set so that something has some properties and no others. */
-export const differenceIn = (was: Looking, now: Looking): Record<string, unknown> => {
+export const differenceIn = (was: Looked, now: Looked): Record<string, unknown> => {
   const [before, after] = [new Map(Object.entries(propertiesOf(was))), Object.entries(propertiesOf(now))];
   const changed = after.filter(([name, value]) => JSON.stringify(before.get(name)) !== JSON.stringify(value));
   const kept = new Set(after.map(([name]) => name));

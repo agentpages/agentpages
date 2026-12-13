@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import * as Y from "yjs";
 import { agentDoes, entriesOf, grouped, invalid, merging, type Open, opened, personPuts, personWrites, readingOf, saying, SLIDES, thing, insertAt, updateOf } from "./support/deck-live.ts";
-import { docFrom, refusalOf } from "./support/prose-live.ts";
+import { asking, docFrom, refusalOf } from "./support/prose-live.ts";
 import { bothAfterBroken, ODD, wrongAfterBroken } from "./support/hostile.ts";
 import type { Random } from "./support/random.ts";
 
@@ -223,7 +223,7 @@ test("[DECK-18] [LIVE-3] an update with bytes changed is refused or merges, and 
 
 /** What an agent's first edit of a document with a session writes. */
 const firstEdit = (session: string): Uint8Array[] => {
-  const verdict = SLIDES.model.edit({ session, parts: [] }, [{ op: "insert", root: "elements", things: [{ kind: "text" }], at: { side: "end" } }]);
+  const verdict = SLIDES.model.edit({ session, parts: [] }, asking([{ op: "insert", root: "elements", things: [{ kind: "text" }], at: { side: "end" } }]));
   return verdict.ok && verdict.value.change !== null ? [verdict.value.change.update] : [];
 };
 

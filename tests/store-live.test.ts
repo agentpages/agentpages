@@ -35,7 +35,7 @@ const editFails = async (target: World, input: unknown): Promise<unknown> => err
 /** What a read of the text answers alice: its revision and its letters, or the error. */
 const read = async (target: World, fields: object = {}): Promise<unknown> => {
   const answer = await target.read({ input: reading(fields), principal: ALICE });
-  return answer.kind === "result" ? answer.result : errorOf(answer);
+  return answer.kind === "result" ? resultOf(LIVE_SCHEMAS.read.result, answer) : errorOf(answer);
 };
 
 const get = async (target: World, fields: object = {}): Promise<StateGetResult> =>
@@ -219,14 +219,14 @@ test("[LIVE-15] a Store that advertises a model it does not have is refused, and
 
   expect(() => world({ config: { capability: advertising([LETTERS, "none"]) } })).toThrow(new RangeError("The Store has no model none."));
   expect(() => world({ config: { capability: advertising([]) } })).not.toThrow();
-  expect(failureOf(published)).toMatchObject({ error: "InvalidParams", message: "collections.texts.live: the Store has no model letters" });
+  expect(failureOf(published)).toMatchObject({ error: "InvalidParams", message: "collections.texts.live: there is no model letters. There are none." });
 });
 
 test("[TYPES-12] a collection that stops being live is named", async () => {
   const target = await withTexts();
   const answer = await call(target, ["types_publish", { ...declaring("deck", 9), baseVersion: 1, collections: { texts: { schema: {} } } }]);
 
-  expect(failureOf(answer)).toMatchObject({ error: "InvalidParams", message: "The collection texts cannot stop or start being live, or change its model." });
+  expect(failureOf(answer)).toMatchObject({ error: "InvalidParams", message: expect.stringMatching(/^collections\.texts: .*another name\.$/u) as unknown });
 });
 
 test("[REL-27] a live document whose model the Store no longer has, or whose bytes the storage damaged, is an Internal error", async () => {

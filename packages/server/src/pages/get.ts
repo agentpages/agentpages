@@ -1,7 +1,8 @@
 import { type PagesGetParams, type PagesGetResult, TOOL_SCHEMAS } from "@agentpages/protocol";
-import { type Handler, ok, query, refuse } from "../pipeline/index.js";
+import { type Handler, ok, query } from "../pipeline/index.js";
 import { NEED } from "../access/permits.js";
 import type { Principal } from "../access/principal.js";
+import { noVersion } from "../types/absent.js";
 import { readVersion } from "./records.js";
 import { existingPage } from "./target.js";
 
@@ -11,7 +12,7 @@ export const pagesGet: Handler<PagesGetParams, PagesGetResult, Principal> = quer
     const version = params.version ?? page.info.version;
     const found = await readVersion({ tx, page, version });
     return found === undefined
-      ? refuse({ error: "NotFound", message: `The page has no version ${version}.` })
+      ? noVersion("The page", { asked: version, version: page.info.version })
       : ok(found);
   },
 });

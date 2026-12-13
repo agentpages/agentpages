@@ -3,7 +3,7 @@ import type { Tx } from "@agentpages/storage";
 import { revise } from "../live/revise.js";
 import { type Context, ok, type Outcome, refuse } from "../pipeline/index.js";
 import { misfit } from "../types/conform.js";
-import { applied, stale } from "./apply.js";
+import { applied, missing, stale } from "./apply.js";
 import { type Before, readBefore, type StoreOp } from "./records.js";
 import { saveCommit } from "./save.js";
 import type { Within } from "./scope.js";
@@ -26,7 +26,7 @@ const made = async (tx: Tx, [{ params, principal, target, at, deps }, before]: [
   const { pageId } = target.page.info;
   const by = await deps.actors.actorOf({ principal, pageId });
   const commit = applied(before, { opId: params.opId, at, by });
-  saveCommit(tx, { scope: target.scope, pending: before.pending, commit, pageId });
+  await saveCommit(tx, { scope: target.scope, pending: before.pending, commit, pageId });
   return { commit, answers: before.pending.map(({ answer }) => answer) };
 };
 
@@ -41,6 +41,6 @@ export const proposed = async (tx: Tx, { context, scope: named, ops, limits }: P
   if (wrong !== undefined) return refuse(wrong);
   const before = await revise(tx, { deps, limits, scope, principal, models, before: await readBefore(tx, { scope, ops }) });
   if (!before.ok) return before;
-  const refused = stale(before.value);
+  const refused = stale(before.value) ?? (context.principal.kind === "agent" ? missing(before.value) : undefined);
   return refused === undefined ? ok(await made(tx, [context, before.value])) : refuse(refused);
 };

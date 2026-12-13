@@ -17,7 +17,8 @@ import {
 } from "@agentpages/protocol";
 import * as fc from "fast-check";
 import { expect, test } from "vitest";
-import { RESERVED_FORMAT, type Rule, RULES } from "./support/rules.ts";
+import { RESERVED_FORMAT, RULES } from "./support/rules.ts";
+import type { Rule } from "./support/string-rule.ts";
 import { capabilityExample } from "./support/spec.ts";
 import { subject, SUBJECTS, verdict } from "./support/subjects.ts";
 import { isObject } from "./support/json.ts";
@@ -101,7 +102,7 @@ test("[COMMON-7] description and quote are at most 1024 characters", () => {
   expect(fieldBreaking(RULES.description)).toBeNull();
 });
 
-test("[COMMON-7] body and instructions are at most 65536 characters", () => {
+test("[COMMON-7] body and a text of guides are at most 65536 characters", () => {
   expect(patternBreaking(BODY_PATTERN, RULES.body)).toBeNull();
   expect(fieldBreaking(RULES.body)).toBeNull();
 });

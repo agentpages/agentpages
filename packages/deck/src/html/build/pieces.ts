@@ -5,7 +5,7 @@ import type { LookEntries } from "../look/look.js";
 import { numberText } from "../values/amount.js";
 
 /** Some words as they were written. */
-export interface Piece {
+export interface WordPiece {
   words: SlideWords;
   /** Whether each space and each new line in them counts. */
   isPre: boolean;
@@ -13,19 +13,19 @@ export interface Piece {
 
 const BREAK = "\n";
 
-const stripped = (piece: Piece | undefined): void => {
+const stripped = (piece: WordPiece | undefined): void => {
   if (piece !== undefined && !piece.isPre) piece.words.text = piece.words.text.replace(/ $/u, "");
 };
 
-const spacedText = ({ words: { text }, isPre }: Piece, isAfterSpace: boolean): string => {
+const spacedText = ({ words: { text }, isPre }: WordPiece, isAfterSpace: boolean): string => {
   if (isPre) return text.replaceAll(/\r\n?/gu, BREAK);
   const single = text.replaceAll(/[ \t\n\r\f]+/gu, " ");
   return isAfterSpace ? single.replace(/^ /u, "") : single;
 };
 
 /** Space as a browser shows it: one between words, and none at the start and the end of a line. */
-const collapsed = (pieces: readonly Piece[]): Piece[] => {
-  const shown: Piece[] = [];
+const collapsed = (pieces: readonly WordPiece[]): WordPiece[] => {
+  const shown: WordPiece[] = [];
   let isAfterSpace = true;
   for (const piece of pieces) {
     const text = spacedText(piece, isAfterSpace);
@@ -38,19 +38,19 @@ const collapsed = (pieces: readonly Piece[]): Piece[] => {
   return shown;
 };
 
-const looksOf = ({ words }: Piece): string => keyOf({ ...words, text: "", look: keyOf(words.look ?? {}) });
+const looksOf = ({ words }: WordPiece): string => keyOf({ ...words, text: "", look: keyOf(words.look ?? {}) });
 
-const isSpaced = ({ words: { look } }: Piece): boolean => look?.["margin-left"] !== undefined || look?.["margin-right"] !== undefined;
+const isSpaced = ({ words: { look } }: WordPiece): boolean => look?.["margin-left"] !== undefined || look?.["margin-right"] !== undefined;
 
-const withoutLastBreak = (pieces: Piece[]): Piece[] => {
+const withoutLastBreak = (pieces: WordPiece[]): WordPiece[] => {
   const last = pieces.at(-1);
   if (last?.words.text.endsWith(BREAK) === true) last.words.text = last.words.text.slice(0, -1);
   return pieces;
 };
 
 /** Words as they are shown, those of one look together. The last break shows nothing, so it is none. */
-export const flowed = (pieces: readonly Piece[]): SlideWords[] => {
-  const runs: Piece[] = [];
+export const flowed = (pieces: readonly WordPiece[]): SlideWords[] => {
+  const runs: WordPiece[] = [];
   for (const piece of withoutLastBreak(collapsed(pieces)).filter(({ words }) => words.text !== "")) {
     const last = runs.at(-1);
     if (last !== undefined && !isSpaced(last) && looksOf(last) === looksOf(piece)) last.words.text += piece.words.text;
@@ -61,14 +61,14 @@ export const flowed = (pieces: readonly Piece[]): SlideWords[] => {
 
 const marginOf = (value: string | undefined): number => (value?.endsWith("px") === true ? pxOf(value) : 0);
 
-const withMargin = (piece: Piece | undefined, { name, margin }: { name: "margin-left" | "margin-right"; margin: number }): void => {
+const withMargin = (piece: WordPiece | undefined, { name, margin }: { name: "margin-left" | "margin-right"; margin: number }): void => {
   if (piece === undefined || margin === 0) return;
   const { look } = piece.words;
   piece.words.look = { ...look, [name]: `${numberText(marginOf(look?.[name]) + margin)}px` };
 };
 
 /** The space before and after an element is that of its first words and of its last. */
-export const spaced = (pieces: Piece[], entries: LookEntries): Piece[] => {
+export const spaced = (pieces: WordPiece[], entries: LookEntries): WordPiece[] => {
   withMargin(pieces[0], { name: "margin-left", margin: marginOf(entries.get("margin-left")?.value) });
   withMargin(pieces.at(-1), { name: "margin-right", margin: marginOf(entries.get("margin-right")?.value) });
   return pieces;

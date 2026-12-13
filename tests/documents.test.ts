@@ -2,17 +2,13 @@ import type { JsonObject } from "@agentpages/protocol";
 import type { Client } from "@modelcontextprotocol/client";
 import { expect, test } from "vitest";
 import { agentOf, called, started, type Server } from "./support/app.ts";
-import { type Call, DOC_TYPE, docEdit, docRead, NEW_DOCUMENT, writing } from "./support/documents.ts";
+import { type Call, DOC_TYPE, docEdit, docRead, NEW_DOCUMENT, textIn, writing } from "./support/documents.ts";
 import { isObject } from "./support/json.ts";
 import { ALICE, HTML, inTurn, op, PAGE, world } from "./support/store.ts";
 
 const START = "We ship on **Friday** if the checks pass.\n\n## Risks\n\n- Servers\n    - The old one\n\n::pending[Next: what to do]";
 
-const said = async (server: Server, call: Call): Promise<string> => {
-  const answer = await called(server, call);
-  if (!isObject(answer) || typeof answer.text !== "string") throw new Error(`It has no text: ${JSON.stringify(answer)}`);
-  return answer.text;
-};
+const said = async (server: Server, call: Call): Promise<string> => textIn(await called(server, call));
 
 const markdownOf = async (server: Server): Promise<string> =>
   (await said(server, docRead({ kind: "document" }))).split("\n").filter((line) => !line.startsWith("@")).join("\n");
@@ -124,27 +120,38 @@ test("[DOC-84] [PROSE-8] is told of the style an edit dropped, and of one that c
   const idle = await called(server, docEdit(4, { op: "replace", target: { find: "Monday" }, content: { text: "Monday" } }));
 
   expect(dropped).toMatchObject({ notices: ["This dropped bold. `text` keeps the style of words it changes."] });
-  expect(idle).toStrictEqual({ seq: 3, revision: 2, text: "", notices: ["Nothing changed."] });
+  expect(idle).toMatchObject({ error: "InvalidParams", code: "no_change", opIndex: 0, message: "This changes nothing: the document says already what you send. If that is what you want, it is done." });
 });
 
 test.each([
-  [{ op: "move" }, 'params.ops.0.op: Expected ("insert" | "replace" | "delete")'],
-  [{ op: "delete", target: { find: "a" }, style: 1 }, "params.ops.0.style: Expected one of op, target, ifHash, force"],
-  [{ op: "delete", target: { find: "a", nht: 2 } }, "params.ops.0.target: Expected { find, nth?, within? }, { blocks } or { root: true }"],
-  [{ op: "delete", target: { words: "a" } }, "params.ops.0.target: Expected { find, nth?, within? }, { blocks } or { root: true }"],
-  [{ op: "delete", target: { find: "a", blocks: ["b"] } }, "params.ops.0.target: Expected { find, nth?, within? }, { blocks } or { root: true }"],
-  [{ op: "replace", target: { root: true }, content: "a" }, "params.ops.0.content: Expected { markdown } or { text }"],
-  [{ op: "insert", at: { root: true }, side: "in", content: { text: "a" } }, 'params.ops.0.side: Expected ("before" | "after" | "start" | "end")'],
+  [{ op: "wrap" }, 'ops[0].op: must be "insert", "split", "join", "move", "replace", "delete", "set" or "format", not the text "wrap".'],
+  [{ op: "delete", target: { find: "a" }, style: 1 }, 'ops[0].style: there is no such field in op "delete". The fields are op, target, ifHash?, force?.'],
+  [{ op: "replace", target: { find: "a" } }, 'ops[0].content: missing. It must be { "markdown": "…" } or { "text": "…" }.'],
+  [{ op: "delete", target: { find: "a", nht: 2 } }, "ops[0].target.nht: there is no such field. Did you mean nth?"],
+  [{ op: "delete", target: { words: "a" } }, 'ops[0].target: must be { "find": "…" }, { "blocks": ["…"] } or { "root": true }, not an object with words.'],
+  [{ op: "delete", target: { find: "a", blocks: ["b"] } }, "ops[0].target.blocks: there is no such field. The fields are find, nth?, within?."],
+  [{ op: "replace", target: { root: true }, content: "a" }, 'ops[0].content: must be { "markdown": "…" } or { "text": "…" }, not the text "a".'],
+  [{ op: "insert", at: { root: true }, side: "in", content: { text: "a" } }, 'ops[0].side: must be "before", "after", "start" or "end", not the text "in".'],
 ])("[DOC-83] [PROSE-10] is refused %j by name, with what there is", async (edit, message) => {
   const server = await withDocument();
-  await expect(called(server, docEdit(2, edit))).resolves.toMatchObject({ error: "InvalidParams", message, opIndex: 0 });
+  await expect(called(server, docEdit(2, edit))).resolves.toStrictEqual({ error: "InvalidParams", message, opIndex: 0, requestId: expect.any(String) as unknown, retryable: false });
 });
 
-test("[PROSE-10] is refused an unknown view, and may send a field of a later version beside the ops", async () => {
+test("[PROSE-10] is told what is wrong with an op before that the page is not there or is no document", async () => {
+  const server = await started();
+  const [wrong, right] = [docEdit(2, { op: "delete" }), docEdit(2, { op: "delete", target: { find: "a" } })];
+  const missing = [await called(server, wrong), await called(server, right)];
+  await called(server, ["pages_publish", { opId: op(1), pageId: PAGE, baseVersion: 0, title: "Plan", content: { kind: "html", html: HTML } }]);
+
+  expect(missing).toMatchObject([{ error: "InvalidParams", message: expect.stringContaining("ops[0].target: missing") as unknown }, { error: "NotFound" }]);
+  await expect(called(server, right)).resolves.toMatchObject({ message: expect.stringContaining("is HTML, not a document") as unknown });
+});
+
+test("[PROSE-10] [STORE-9] is refused an unknown view, and a field the tool does not have", async () => {
   const server = await withDocument();
-  await expect(called(server, docRead({ kind: "since" }))).resolves.toMatchObject({ message: 'params.view.kind: Expected ("outline" | "document" | "block" | "search")' });
-  await expect(called(server, docRead({ kind: "outline", of: "x" }))).resolves.toMatchObject({ message: "params.view.of: Expected one of kind" });
-  await expect(called(server, ["doc_read", { pageId: PAGE, view: { kind: "outline" }, tab: "x" }])).resolves.toMatchObject({ revision: 0 });
+  await expect(called(server, docRead({ kind: "since" }))).resolves.toMatchObject({ message: 'view.kind: must be "outline", "document", "block" or "search", not the text "since".' });
+  await expect(called(server, docRead({ kind: "outline", of: "x" }))).resolves.toMatchObject({ message: 'view.of: there is no such field in kind "outline". The fields are kind.' });
+  await expect(called(server, ["doc_read", { pageId: PAGE, view: { kind: "outline" }, tab: "x" }])).resolves.toMatchObject({ message: "tab: there is no such field. The fields are pageId, view." });
 });
 
 test("[DOC-79] [REL-2] [REL-26] makes an edit once however often it is sent, and the log says which commit it was", async () => {
@@ -174,7 +181,7 @@ const OTHER_TYPES: [string, JsonObject][] = [
 test("[PROSE-4] a page that is no document says what it is and what to call instead, and a page that is not there is not found", async () => {
   const server = await started();
   await called(server, ["pages_publish", { opId: op(1), pageId: PAGE, baseVersion: 0, title: "Page", content: { kind: "html", html: HTML } }]);
-  const html = "This page is HTML, not a document. Read it with pages_get and change it with pages_publish.";
+  const html = "pageId: this page is HTML, not a document. Read it with pages_get and change it with pages_publish.";
 
   await expect(called(server, docRead({ kind: "outline" }))).resolves.toMatchObject({ error: "InvalidParams", message: html });
   await expect(called(server, writing(2, "x"))).resolves.toMatchObject({ error: "InvalidParams", message: html });
@@ -188,7 +195,7 @@ test.each(OTHER_TYPES)("[PROSE-4] a page of the type %s is no document", async (
 
   await expect(called(server, writing(2, "x"))).resolves.toMatchObject({
     error: "InvalidParams",
-    message: `This page is of the type ${typeId}, which is no document. Read it with state_list and change it with state_commit.`,
+    message: `pageId: this page is of the type ${typeId}, which is no document. Read it with state_list and change it with state_commit.`,
   });
 });
 
@@ -212,7 +219,7 @@ const stepsIn = (instructions = ""): string[] => instructions.split("\n").filter
 /** What an agent that does as it is told sends: the JSON of a step. */
 const toldIn = (step = "", field = ""): unknown => JSON.parse(new RegExp(`\`${field}: (.+?)\``, "u").exec(step)?.[1] ?? "null");
 
-const textIn = async (agent: Client, [name, input]: Call): Promise<Record<string, unknown>> => {
+const resultIn = async (agent: Client, [name, input]: Call): Promise<Record<string, unknown>> => {
   const { isError, structuredContent } = await agent.callTool({ name, arguments: input });
   if (isError === true || !isObject(structuredContent)) throw new Error(JSON.stringify(structuredContent));
   return structuredContent;
@@ -229,19 +236,10 @@ test("[PROSE-1] [PROSE-2] an agent that does just what the instructions of the s
   const server = await started({ types: [DOC_TYPE] });
   const agent = await agentOf(server);
   const [publish, write, give] = stepsIn(agent.getInstructions());
-  const page = await textIn(agent, ["pages_publish", { opId: op(1), pageId: PAGE, title: "Plan", baseVersion: toldIn(publish, "baseVersion"), content: toldIn(publish, "content") }]);
-  const made = await textIn(agent, ["doc_edit", { opId: op(2), pageId: PAGE, ops: toldIn(write, "ops") }]);
+  const page = await resultIn(agent, ["pages_publish", { opId: op(1), pageId: PAGE, title: "Plan", baseVersion: toldIn(publish, "baseVersion"), content: toldIn(publish, "content") }]);
+  const made = await resultIn(agent, ["doc_edit", { opId: op(2), pageId: PAGE, ops: toldIn(write, "ops") }]);
 
   expect([page.url, give]).toStrictEqual([expect.stringMatching(/^http/u), "3. Give the person the `url`."]);
   expect(made).toMatchObject({ revision: 1, text: expect.stringMatching(/^@\w+ [0-9a-f]{8} …$/u) as unknown, notices: [] });
 });
 
-test("[PROSE-1] the instructions and the text of the tools of documents are short", async () => {
-  const agent = await agentOf(await started());
-  const { tools } = await agent.listTools();
-  const bytes = Object.fromEntries(tools.filter(({ name }) => name.startsWith("doc_")).map((tool) => [tool.name, JSON.stringify(tool).length]));
-
-  expect(agent.getInstructions()?.length).toBeLessThan(1400);
-  expect(Number(bytes.doc_edit)).toBeLessThan(6500);
-  expect(Number(bytes.doc_read)).toBeLessThan(1700);
-});

@@ -12,12 +12,6 @@ import { CURSOR, KINDS, type Line, lineOf, write } from "./written.ts";
 /** The most bytes of an update that the Store of an editor takes. */
 export const MAX_UPDATE_BYTES = 20_000;
 
-const NO_RECT = { top: 0, bottom: 0, left: 0, right: 0 };
-
-Object.assign(globalThis.Selection.prototype, { modify: () => {} });
-
-Object.assign(Range.prototype,{ getClientRects: () => [], getBoundingClientRect: () => NO_RECT });
-
 /** An editor whose Store is the test. */
 export interface Editor extends DocEditor {
   element: HTMLElement;
@@ -30,6 +24,8 @@ export interface Editor extends DocEditor {
   asked: () => number;
   /** How often it stopped following the document. */
   stopped: () => number;
+  /** Says whether the saves are answered. */
+  answering: (answered: boolean) => void;
   /** The links the editor asked to open, in order. */
   links: string[];
 }
@@ -38,7 +34,7 @@ export interface Editor extends DocEditor {
 export const mounted = (access: Parameters<typeof mountDocEditor>[1]["access"] = "write"): Editor => {
   const element = document.createElement("main");
   document.body.append(element);
-  const [timers, { state, sent, followers, stopped }] = [manualTimers(), fakeLive()];
+  const [timers, { state, sent, followers, stopped, answering }] = [manualTimers(), fakeLive(MAX_UPDATE_BYTES)];
   let drawn = 0;
   const random = (): number => {
     drawn = (drawn * 48_271 + 11) % 2_147_483_647;
@@ -48,7 +44,7 @@ export const mounted = (access: Parameters<typeof mountDocEditor>[1]["access"] =
   const openLink = (url: string): void => {
     links.push(url);
   };
-  const editor = mountDocEditor(element, { state, timers, random, access, openLink, maxUpdateBytes: MAX_UPDATE_BYTES });
+  const editor = mountDocEditor(element, { state, timers, random, access, openLink });
   onTestFinished(() => {
     editor.close();
     element.remove();
@@ -58,7 +54,7 @@ export const mounted = (access: Parameters<typeof mountDocEditor>[1]["access"] =
     if (last === undefined) throw new Error("Nothing is followed.");
     return last;
   };
-  return { ...editor, element, timers, sent, stored: new Y.Doc(), follower, asked: () => followers.length, stopped, links };
+  return { ...editor, element, timers, sent, stored: new Y.Doc(), follower, asked: () => followers.length, stopped, answering, links };
 };
 
 /** The element a person types in. */
@@ -145,7 +141,7 @@ export const spansOf = ({ view }: Editor, at: number): unknown[] =>
 
 export const attrsOf = ({ view }: Editor, at: number): Record<string, unknown> => view.state.doc.child(at).attrs;
 
-export const idsIn = ({ view }: Editor): string[] => view.state.doc.children.map(({ attrs }) => String(attrs.id));
+export const idsIn = ({ view }: Pick<Editor, "view">): string[] => view.state.doc.children.map(({ attrs }) => String(attrs.id));
 
 /** Saves, and returns the text of the Store's document then. */
 export const savedIn = (editor: Editor): string => {
@@ -206,7 +202,15 @@ export const copied = (editor: Editor, kind = "text/html"): string => {
 };
 
 /** What the person is told. */
-export const told = ({ element }: Editor): string | null | undefined => element.querySelector("[role=status]")?.textContent;
+export const told = ({ element }: Pick<Editor, "element">): string | null | undefined => element.querySelector("[role=status]")?.textContent;
+
+/** An editor in which `b` was typed after `a`, and is on its way. */
+export const saving = async (): Promise<Editor> => {
+  const editor = editing(["a|"]);
+  await type(editor, "b");
+  editor.flush();
+  return editor;
+};
 
 /** The Store takes the last save. */
 export const answered = async ({ sent }: Editor): Promise<void> => {

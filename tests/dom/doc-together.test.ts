@@ -1,20 +1,16 @@
 import { expect, test } from "vitest";
-import type { Typist } from "../support/doc-company.ts";
-import { page } from "../support/doc-editor.ts";
-import { actAsAgent, ACTS, type Cast, deleteDoc, lettersIn, lostIn, moveBlock, type Play, playOf, redo, restoreDoc, revisionsOf, turnOf, typedIn, wrongIn } from "../support/doc-play.ts";
+import { actAsAgent, deleteDoc, restoreDoc, revisionsOf } from "../support/play-agent.ts";
+import { ACTS, moveBlock, redo } from "../support/play-people.ts";
+import { EMOJI, faultsOf, lettersIn, lostIn, NO_FAULTS, pageOf, type Play, played, seedsOf, storedIn, turnOf, typedIn } from "../support/play.ts";
 
-const pageOf = ({ opened }: Typist): string[] => page(opened).map((line) => line.replaceAll("|", ""));
+const turnOfTwo = turnOf({ agent: [actAsAgent], people: ACTS, often: 0.1 });
 
-const storedIn = async ({ doc }: Play): Promise<string[]> => [...new Set(typedIn((await doc.stored())?.toJSON() ?? ""))].toSorted();
-
-const TWO: Cast = { viewers: [0, 1], turns: 120, turn: turnOf({ agent: [actAsAgent], people: ACTS, often: 0.1 }) };
-
-const SEEDS = Array.from({ length: 20 }, (_each, seed) => seed * 7919 + 3);
+const SEEDS = seedsOf(Array.from({ length: 20 }, (_each, seed) => seed * 7919 + 3));
 
 test.each(SEEDS)("[DOC-56] [LIVE-3] two people and an agent write one document over a bad network, and everyone has all of it (play %i)", async (seed) => {
-  const play = await playOf(seed, TWO);
+  const play = await played({ seed, viewers: [0, 1], turn: turnOfTwo });
   const { people, reported } = play.doc;
-  const [pages, stored] = [people.map(pageOf), await storedIn(play)];
+  const [pages, stored] = [people.map(pageOf), [...new Set(typedIn(await storedIn(play)))].toSorted()];
 
   expect(pages[0]).toStrictEqual(pages[1]);
   expect(people.map((person) => [...lettersIn(person)].toSorted())).toStrictEqual([stored, stored]);
@@ -24,20 +20,18 @@ test.each(SEEDS)("[DOC-56] [LIVE-3] two people and an agent write one document o
 
 const turnOfThree = turnOf({ agent: [actAsAgent, actAsAgent, deleteDoc, restoreDoc], people: [...ACTS.filter((act) => act !== moveBlock), redo], often: 0.08 });
 
-const THREE: Cast = { viewers: [0, 1, 2], turns: 120, turn: turnOfThree };
+const THREE = { viewers: [0, 1, 2], turn: turnOfThree };
 
-const NOTHING = { lost: [], doubled: [], readOnly: 0, reported: [] };
-
-const PLAYS_OF_THREE = [19_728_989_469, ...Array.from({ length: 20 }, (_each, seed) => seed * 104_729 + 11)];
+const PLAYS_OF_THREE = seedsOf([19_728_989_469, ...Array.from({ length: 20 }, (_each, seed) => seed * 104_729 + 11)]);
 
 test.each(PLAYS_OF_THREE)("[PROSE-19] [LIVE-9] three people who type, split, join, undo and redo while an agent edits, deletes and restores, lose and double no letter (play %i)", async (seed) => {
-  expect(await wrongIn(await playOf(seed, THREE))).toStrictEqual(NOTHING);
+  expect(await faultsOf(await played({ ...THREE, seed }))).toStrictEqual(NO_FAULTS);
 });
 
-const FEW = Array.from({ length: 8 }, (_each, seed) => seed * 15_485_863 + 7);
+const FEW = seedsOf(Array.from({ length: 8 }, (_each, seed) => seed * 15_485_863 + 7));
 
 test.each(FEW)("[LIVE-16] [PROSE-19] a person who writes in two tabs beside another person loses and doubles no letter (play %i)", async (seed) => {
-  expect(await wrongIn(await playOf(seed, { ...THREE, viewers: [0, 0, 1] }))).toStrictEqual(NOTHING);
+  expect(await faultsOf(await played({ ...THREE, seed, viewers: [0, 0, 1] }))).toStrictEqual(NO_FAULTS);
 });
 
 /** One person is cut off from the start. When they are back the Store no longer has the commits they missed. */
@@ -49,7 +43,7 @@ const turnCutOff = async (play: Play, at: number): Promise<void> => {
 };
 
 test.each(FEW)("[REL-16] [REL-18] a person who writes offline for long, while others go on, loses and doubles no letter (play %i)", async (seed) => {
-  expect(await wrongIn(await playOf(seed, { ...THREE, turns: 220, turn: turnCutOff }))).toStrictEqual(NOTHING);
+  expect(await faultsOf(await played({ ...THREE, seed, turns: 220, turn: turnCutOff }))).toStrictEqual(NO_FAULTS);
 });
 
 /** The document saves more often than in other plays, so that it passes checkpoints. */
@@ -59,15 +53,12 @@ const turnOfMany = async (play: Play): Promise<void> => {
 };
 
 test.each(FEW.slice(0, 2))("[LIVE-3] [LIVE-10] people who write through hundreds of revisions lose and double no letter (play %i)", async (seed) => {
-  const play = await playOf(seed, { ...THREE, turns: 900, turn: turnOfMany });
+  const play = await played({ ...THREE, seed, turns: 900, turn: turnOfMany });
 
-  expect(await wrongIn(play)).toStrictEqual(NOTHING);
+  expect(await faultsOf(play)).toStrictEqual(NO_FAULTS);
   expect((await revisionsOf(play))[0]?.revision).toBeGreaterThan(256);
 }, 60_000);
 
-/** Emoji that share the first of their two halves, as those that a person picks from one palette do. */
-const EMOJI = 0x1_F3_00;
-
 test.each(FEW)("[PROSE-19] three people who write emoji lose, double and break none (play %i)", async (seed) => {
-  expect(await wrongIn(await playOf(seed, { ...THREE, first: EMOJI }))).toStrictEqual(NOTHING);
+  expect(await faultsOf(await played({ ...THREE, seed, alphabet: EMOJI }))).toStrictEqual(NO_FAULTS);
 });

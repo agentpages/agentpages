@@ -1,11 +1,12 @@
 import type { DocTarget } from "@agentpages/protocol";
-import { blockNamed } from "../model/named.js";
 import { type Block, idOf, partOf } from "../model/places.js";
 import { Refused } from "../model/refusal.js";
+import { outermost } from "../model/tables/grid.js";
 import { cut } from "../model/text.js";
 import { closest, find, type Hit, pendingWith, runsAcross } from "../read/find.js";
 import { hitLines } from "../read/hits.js";
-import { viewIn } from "../read/lines.js";
+import { outlineOf, viewIn } from "../read/lines.js";
+import { blockNamed } from "../read/named.js";
 
 export type Words = Extract<DocTarget, { find: string }>;
 
@@ -19,12 +20,12 @@ const notFound = (blocks: readonly Block[], quote: string): Refused => {
   }
   const across = runsAcross(blocks, quote);
   if (across.length > 0) {
-    const ids = JSON.stringify(across.map(({ node }) => idOf(node)));
-    return new Refused("find_none", { message: `Those words run across blocks. Quote words of one block, or send blocks: ${ids}.`, current: viewIn(blocks, across) });
+    const ids = JSON.stringify(outermost(across).map(({ node }) => idOf(node)));
+    return new Refused("find_none", { message: `Those words run across blocks. Quote words of one block, or send blocks: ${ids}.`, current: viewIn(blocks, outermost(across)) });
   }
   const alike = closest(blocks, quote);
-  const message = `Not found: "${cut(quote, 60)}". ${alike.length > 0 ? "The closest is below: quote it as it is." : "Read the document and quote it as it is."}`;
-  return new Refused("find_none", { message, ...(alike.length > 0 ? { current: viewIn(blocks, alike) } : {}) });
+  const message = `"${cut(quote, 60)}" is not there. ${alike.length > 0 ? "current has what is closest: quote that as it is." : "current has how each block starts: read the one you mean, and quote it as it is."}`;
+  return new Refused("find_none", { message, current: alike.length > 0 ? viewIn(blocks, outermost(alike)) : outlineOf(blocks) });
 };
 
 /** The one place that a quote is at. */
@@ -34,7 +35,7 @@ export const hitOf = (blocks: readonly Block[], { find: quote, nth, within }: Wo
   const hit = hits[(nth ?? 1) - 1];
   if (hits.length === 0) throw notFound(among, quote);
   if (hit === undefined || (nth === undefined && hits.length > 1)) {
-    const message = `"${cut(quote, 60)}" is there ${String(hits.length)} times. Send nth, 1 to ${String(hits.length)}, or a longer quote.`;
+    const message = `"${cut(quote, 60)}" is there ${String(hits.length)} times. current numbers them: send nth, 1 to ${String(hits.length)}, or a longer quote.`;
     throw new Refused("find_repeats", { message, current: hitLines(blocks, { hits, most: MOST_HITS }) });
   }
   return hit;
@@ -47,6 +48,6 @@ export type Blocks = [Block, ...Block[]];
 export const namedIn = (blocks: readonly Block[], ids: readonly string[]): Blocks => {
   const named = new Set(ids.map((id) => blockNamed(blocks, id)));
   const [first, ...rest] = blocks.filter((block) => named.has(block));
-  if (first === undefined) throw new Refused("block_gone", { message: "`blocks` is empty. Send the id of a block." });
+  if (first === undefined) throw new RangeError("An op names at least one block.");
   return [first, ...rest];
 };

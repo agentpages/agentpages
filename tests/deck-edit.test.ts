@@ -1,9 +1,9 @@
 import { createSlideDocument, thingOf, thingsFrom } from "@agentpages/deck";
 import { expect, test } from "vitest";
 import { agentDoes, entriesOf, grouped, insertAt, invalid, merging, type Open, personPuts, readingOf, saying, shape, slideWith, SLIDES, thing } from "./support/deck-live.ts";
-import { kept, refusalOf } from "./support/prose-live.ts";
+import { asking, kept, refusalOf } from "./support/prose-live.ts";
 
-const refused = (slide: Open<unknown>, ...ops: unknown[]): unknown => refusalOf(SLIDES.model.edit(slide, ops));
+const refused = (slide: Open<unknown>, ...ops: unknown[]): unknown => refusalOf(SLIDES.model.edit(slide, asking(ops)));
 
 const insert = (...things: object[]): object => insertAt("elements", ...things);
 
@@ -12,7 +12,7 @@ const insertAfter = (of: string): object => ({ op: "insert", root: "elements", t
 test("[DECK-9] an insert makes things with all that they hold, in order, and gives an id to each that has none", () => {
   const slide = { ...kept(), of: SLIDES };
   const holds = [{ kind: "text", set: { tag: "h1", color: "#112233" } }, { kind: "shape", holds: [{ kind: "line" }, { kind: "chart" }, { kind: "video" }] }];
-  const answer = SLIDES.model.edit(slide, [insert({ kind: "group", holds }, { kind: "text" })]);
+  const answer = SLIDES.model.edit(slide, asking([insert({ kind: "group", holds }, { kind: "text" })]));
   agentDoes(slide, insert({ kind: "group", holds }, { kind: "text" }));
   const { elements } = readingOf(slide).slide;
 
@@ -93,7 +93,7 @@ test.each(REFUSALS)("[DECK-17] %s is refused, with what there is", (_name, { op,
 });
 
 test("[DECK-17] what is no list of ops is refused", () => {
-  expect(refusalOf(SLIDES.model.edit(kept(), "draw"))).toMatchObject({ code: "op_form", message: saying(/^ops: /u) });
+  expect(refusalOf(SLIDES.model.edit(kept(), asking("draw")))).toMatchObject({ code: "op_form", message: saying(/^ops: /u) });
 });
 
 test("[DECK-17] a target that is not there among many is refused with the first of them", () => {
@@ -109,14 +109,14 @@ test("[DECK-10] a thing alone in another has as much room before it as after it"
 });
 
 test("[LIVE-3] parts that the model never made are a defect, and no refusal", () => {
-  expect(() => SLIDES.model.edit({ session: "s", parts: [Uint8Array.of(9, 9)] }, [])).toThrow(Error);
+  expect(() => SLIDES.model.edit({ session: "s", parts: [Uint8Array.of(9, 9)] }, asking([]))).toThrow(Error);
 });
 
 const chain = (length: number): object => Array.from({ length }).reduce<object>((held) => ({ kind: "group", holds: [held] }), { kind: "group", id: "end" });
 
 test("[DECK-19] things stand at most 64 deep in each other, however they get there", () => {
   const slide = { ...kept(), of: { ...SLIDES, ...createSlideDocument({ maxElements: 100 }) } };
-  const ask = (op: object): unknown => refusalOf(slide.of.model.edit(slide, [op]));
+  const ask = (op: object): unknown => refusalOf(slide.of.model.edit(slide, asking([op])));
   const deep = { error: "LimitExceeded", code: "limit", message: "n would be more than 64 deep in others. Put it in one that is less deep." };
   const answers = [chain(63), chain(64), chain(64_000)].map((things) => ask(insert(things)));
   agentDoes(slide, insert(chain(62)), insert(thing("m", { kind: "group" }), thing("n")));

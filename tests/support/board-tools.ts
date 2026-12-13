@@ -1,6 +1,7 @@
 import { createBoardDocument } from "@agentpages/board";
 import { BOARD } from "@agentpages/protocol";
-import { ADVERTISED, call, op, PAGE, pageOfType, type World, world } from "./store.ts";
+import { ADVERTISED, call, op, PAGE, type World, world } from "./store.ts";
+import { pageOfType } from "./typed-page.ts";
 
 const { model } = createBoardDocument({ maxElements: 40 });
 

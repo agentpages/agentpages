@@ -1,8 +1,8 @@
 import { type Answer, TOOL_SCHEMAS } from "@agentpages/protocol";
-import { createMemoryStorage, unlimited } from "@agentpages/server";
+import { createMemoryStorage, createMemoryWake, unlimited } from "@agentpages/server";
 import { SESSION_SCHEME } from "@agentpages/shell";
 import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
-import { type App, CAPABILITY, open, type OpenedView, type Options, tokenAuthenticator, type TokenUser } from "agentpages";
+import { type App, CAPABILITY, HOLD_LIMITS, open, type OpenedView, type Options, tokenAuthenticator, type TokenUser } from "agentpages";
 import { isObject } from "./json.ts";
 import { fakeProcess, type FakeProcess } from "./render-process.ts";
 import { HTML, op, PAGE, resultOf, START } from "./store.ts";
@@ -47,7 +47,7 @@ export const started = async ({ user = ALICE, ...changed }: Partial<Options> & {
       logs.push(record);
     },
   };
-  const parts = { storage: createMemoryStorage(), authenticator: tokenAuthenticator(user), capability: CAPABILITY, limiter: unlimited, logger };
+  const parts = { storage: createMemoryStorage(), wake: createMemoryWake(), holds: HOLD_LIMITS, authenticator: tokenAuthenticator(user), capability: CAPABILITY, limiter: unlimited, logger };
   const options: Options = { ...parts, origin: ORIGIN, key: KEY, clock: { now: () => clock.time }, assets: ASSETS, types: [], ...changed };
   return { app: await open(options), options, token: user.token, logs, clock };
 };
@@ -143,7 +143,7 @@ export interface Published {
 
 /** Publishes a page as the agent, and resolves with its link. */
 export const published = async (server: Server, { pageId = PAGE, baseVersion = 0, content = {}, access }: Published = {}): Promise<string> => {
-  const page = await called(server, ["pages_publish", { opId: op(baseVersion + 1), pageId, baseVersion, title: "Page", content: { kind: "html", html: HTML, ...content } }]);
+  const page = await called(server, ["pages_publish", { opId: op(baseVersion + 1), pageId, baseVersion, title: "Page", content: "kind" in content ? content : { kind: "html", html: HTML, ...content } }]);
   const shared = access === undefined ? page : await called(server, ["pages_set_access", { opId: op(99), pageId, access }]);
   return resultOf(TOOL_SCHEMAS.pages_publish.result, { kind: "result", result: shared }).url;
 };

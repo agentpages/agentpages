@@ -1,6 +1,6 @@
 export { shifted } from "./arrange/drag/shift.js";
 export { stretched } from "./arrange/drag/stretch.js";
-export { type Slot, slotAt } from "./arrange/flow/slot.js";
+export { type FlowSlot, slotAt } from "./arrange/flow/slot.js";
 export { type Area, aroundAll, aroundPoints, holdsPoint, middleOf, minus, movedBy, plus, type Point, widened } from "./arrange/geometry/area.js";
 export { areaAt, levelArea, turned, type TurnedArea, turnedPoint, type TurnPull } from "./arrange/geometry/turn.js";
 export { scrollAtEdges } from "./arrange/gesture/edge-scroll.js";

@@ -87,6 +87,14 @@ export interface DragStart {
 }
 
 // @public
+export interface FlowSlot {
+    beside: number;
+    line: Area;
+    // (undocumented)
+    side: "before" | "after";
+}
+
+// @public
 export interface FollowedPage<T> {
     current: (isCurrent: boolean) => void;
     refused: (fault: StepFault) => void;
@@ -295,19 +303,11 @@ export const shifted: (area: Area, input: {
 };
 
 // @public
-export interface Slot {
-    beside: number;
-    line: Area;
-    // (undocumented)
-    side: "before" | "after";
-}
-
-// @public
 export const slotAt: (point: Point, input: {
     areas: readonly Area[];
     axis: "x" | "y";
     gap: number;
-}) => Slot | undefined;
+}) => FlowSlot | undefined;
 
 // @public
 export const snapBy: (area: Area, input: Snapping) => Point;
@@ -332,7 +332,7 @@ export class Status {
         show: (now: T) => void;
         closed: () => void;
     }): FollowedPage<T>;
-    unsent(count: number): void;
+    unsent(count: number, isAnswered: boolean): void;
 }
 
 // @public

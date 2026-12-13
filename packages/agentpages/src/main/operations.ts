@@ -42,20 +42,20 @@ const ViewSchema = v.object({ method: v.string(), params: v.optional(v.unknown()
 
 interface Operation<T> {
   schema: v.GenericSchema<unknown, T>;
-  /** The `Answer` to the body a visitor posted. */
-  answer: (body: T, principal: Visitor) => Promise<unknown>;
+  /** The `Answer` to the body a visitor posted. `signal` is aborted when their browser no longer waits for it. */
+  answer: (body: T, from: { principal: Visitor; signal: AbortSignal }) => Promise<unknown>;
 }
 
 /** Answers what the shell posts for a visitor. A proof that is wrong is refused: it never makes a visitor anonymous. */
 const operation = <T>({ store, visitorOf }: OperationsContext, { schema, answer }: Operation<T>): Route["answer"] =>
   browserPost({ schema, maxBytes: store.capability.limits.maxRequestBytes }, async (body, request) => {
     const visitor = await visitorOf(request);
-    return visitor === undefined ? refusal(401, { "www-authenticate": SESSION_SCHEME }) : Response.json(await answer(body, visitor));
+    return visitor === undefined ? refusal(401, { "www-authenticate": SESSION_SCHEME }) : Response.json(await answer(body, { principal: visitor, signal: request.signal }));
   });
 
 const opens =
   ({ openPage, ...addressing }: OperationsContext): Operation<OpenRequest>["answer"] =>
-  async ({ url, requestId }, visitor) => {
+  async ({ url, requestId }, { principal: visitor }) => {
     const { answer, opened } = await openPage({ url, visitor, requestId });
     if (opened === undefined) return answer;
     const { page, type, view, viewerAccess } = opened;
@@ -70,11 +70,11 @@ export const operationsOf = (context: OperationsContext): Record<"open" | "host"
     open: operation(context, { schema: OpenSchema, answer: opens(context) }),
     host: operation(context, {
       schema: HostSchema,
-      answer: ({ operation: name, input, requestId }, principal) => store.host({ operation: name, input, requestId, principal }),
+      answer: ({ operation: name, input, requestId }, from) => store.host({ operation: name, input, requestId, ...from }),
     }),
     view: operation(context, {
       schema: ViewSchema,
-      answer: ({ method, params, url, requestId }, principal) => store.view({ method, params, url, requestId, principal }),
+      answer: ({ method, params, url, requestId }, { principal }) => store.view({ method, params, url, requestId, principal }),
     }),
   };
 };

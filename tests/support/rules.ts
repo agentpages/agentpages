@@ -1,12 +1,6 @@
 import * as fc from "fast-check";
 import { numberIn, textIn } from "./spec.ts";
-
-export interface Rule {
-  base: "string" | "number";
-  accepts: (value: unknown) => boolean;
-  valid: fc.Arbitrary<unknown>;
-  near: fc.Arbitrary<unknown>;
-}
+import { applyEdit, isString, type Rule, stringRule } from "./string-rule.ts";
 
 const countIn = (sentence: RegExp): number => Number(textIn(sentence).replaceAll(",", ""));
 
@@ -21,7 +15,7 @@ const STATED = {
   nameFrom: numberIn(/`mimeType` are (\d+) to \d+ characters/u),
   nameTo: numberIn(/`mimeType` are \d+ to (\d+) characters/u),
   descriptionTo: numberIn(/`quote` are at most (\d+)\./u),
-  bodyTo: numberIn(/`instructions` are at most (\d+)\./u),
+  bodyTo: numberIn(/`guides` are at most (\d+)\./u),
   coordinate: countIn(/a coordinate is from −[\d,]+ to ([\d,]+),/u),
   boardSide: countIn(/and a side from 1 to ([\d,]+)\./u),
   gap: countIn(/A `gap` is 0 to ([\d,]+) and/u),
@@ -38,57 +32,16 @@ const ALPHANUMERIC = `${DIGITS}${LOWER}${LOWER.toUpperCase()}`;
 const ID_CHARACTERS = `${ALPHANUMERIC}_-`;
 const HEX = `${DIGITS}abcdef`;
 const BASE64_CHARACTERS = `${ALPHANUMERIC}+/`;
-const STRAY_CHARACTERS = Array.from("09afAFgzGZ_-+/=.:TZ \né\u{1F600}");
 const RESERVED_KEYS = ["constructor", "prototype", "__proto__", "toString", STATED.reservedFormat];
 const MAX_COUNT = 2 ** STATED.countBits - 1;
 
 const charactersOf = (alphabet: string): fc.Arbitrary<string> => fc.constantFrom(...Array.from(alphabet));
-
-const isString = (value: unknown): value is string => typeof value === "string";
 
 const madeOf = (alphabet: string) => (text: string): boolean =>
   Array.from(text).every((character) => alphabet.includes(character));
 
 const textOf = (alphabet: string, length: fc.StringConstraints): fc.Arbitrary<string> =>
   fc.string({ ...length, unit: charactersOf(alphabet) });
-
-interface Edit {
-  at: number;
-  remove: number;
-  insert: string;
-}
-
-const applyEdit = (text: string, { at, remove, insert }: Edit): string => {
-  const position = at % (text.length + 1);
-  return `${text.slice(0, position)}${insert}${text.slice(position + remove)}`;
-};
-
-const edits: fc.Arbitrary<Edit> = fc.record({
-  at: fc.nat(),
-  remove: fc.constantFrom(0, 1),
-  insert: fc.oneof(fc.constant(""), fc.constantFrom(...STRAY_CHARACTERS), fc.string({ maxLength: 2 })),
-});
-
-interface StringRule {
-  accepts: (text: string) => boolean;
-  valid: fc.Arbitrary<string>;
-  extremes?: string[];
-  also?: fc.Arbitrary<string>;
-}
-
-/** Valid values, values one edit away from valid, and arbitrary values. */
-const stringRule = ({ accepts, valid, extremes = [], also = valid }: StringRule): Rule => ({
-  base: "string",
-  accepts: (value) => isString(value) && accepts(value),
-  valid,
-  near: fc.oneof(
-    valid,
-    also,
-    fc.tuple(valid, edits).map(([text, edit]) => applyEdit(text, edit)),
-    fc.constantFrom("", ...extremes),
-    fc.jsonValue(),
-  ),
-});
 
 const isId = (text: string): boolean =>
   text.length > 0 && text.length <= STATED.idLength && madeOf(ID_CHARACTERS)(text);
@@ -256,12 +209,45 @@ const isCursor = (text: string): boolean => Array.from(text).every((character) =
 
 const DATES = ["2024-02-29T00:00:00.000Z", "2023-02-29T00:00:00.000Z", "2100-02-29T00:00:00.000Z", "2000-02-29T00:00:00.000Z"];
 
+const saysSomething = (text: string): boolean => text.trim() !== "";
+
+const SPACE = /\s/u;
+
+/** A type and a subtype, and after a semicolon its parameters on one line. */
+const isMediaType = (text: string): boolean => {
+  const [type = "", ...parameters] = text.split(";");
+  const parts = type.split("/");
+  return length(text) <= STATED.nameTo && parts.length === 2 && parts.every((part) => part !== "" && !SPACE.test(part)) && !/[\r\n]/u.test(parameters.join(";"));
+};
+
+const isHost = (text: string): boolean => text.split(".").every((label) => label !== "" && madeOf(`${ALPHANUMERIC}-`)(label));
+
+const isPort = (text: string): boolean => text !== "" && madeOf(DIGITS)(text);
+
+/** A scheme, a host that may start with a wildcard, and a port. */
+const isOrigin = (text: string): boolean => {
+  const [scheme = "", named = "", ...more] = text.split("://");
+  const [host = "", port = "0", ...rest] = named.split(":");
+  return ["http", "https", "ws", "wss"].includes(scheme) && [...more, ...rest].length === 0 && isHost(host.replace(/^\*\./u, "")) && isPort(port);
+};
+
 export const RULES = {
   id: stringRule({ accepts: isId, valid: ids, extremes: idExtremes }),
   exportFormat: stringRule({ accepts: isExportFormat, valid: ids.filter(isExportFormat), extremes: idExtremes }),
   uuid: stringRule({ accepts: isUuid, valid: uuids }),
   timestamp: stringRule({ accepts: isTimestamp, valid: timestamps, also: looseClocks, extremes: DATES }),
   clockReading: stringRule({ accepts: isClockReading, valid: timestamps, also: looseClocks, extremes: DATES }),
+  /** Section 5 (STORE-10): what the input of a tool asks for beyond section 2.1. */
+  filled: stringRule({ accepts: (text) => text !== "" && isBase64(text), valid: base64s.filter((text) => text !== ""), also: looseBase64s, extremes: BASE64_EXTREMES }),
+  written: {
+    base: "string",
+    accepts: (value) => isString(value) && saysSomething(value) && length(value) <= STATED.bodyTo,
+    valid: fc.string({ minLength: 1, maxLength: 20, unit: "binary" }).filter(saysSomething),
+    near: fc.oneof(fc.string({ maxLength: 3 }), fc.constantFrom("", " ", "\n\t", "\u3000", ` ${"a".repeat(STATED.bodyTo)}`, "a".repeat(STATED.bodyTo)), fc.jsonValue()),
+  },
+  mediaType: stringRule({ accepts: isMediaType, valid: fc.constantFrom("image/png", "text/plain;charset=utf-8", "application/vnd.a+json"), extremes: ["text", "text/", "/png", "a b/c", "text/plain\n", `a/${"b".repeat(253)}`, `a/${"b".repeat(254)}`] }),
+  origin: stringRule({ accepts: isOrigin, valid: fc.constantFrom("https://cdn.example", "https://*.example", "wss://live.example:8443"), extremes: ["*", "https:", "https://a.example/b", "https://", "https://*", "https://a..b", "https://a.example:"] }),
+  ordinal: integerRule(1, MAX_COUNT),
   base64: stringRule({ accepts: isBase64, valid: base64s, also: looseBase64s, extremes: BASE64_EXTREMES }),
   version: stringRule({ accepts: isVersion, valid: versions, extremes: ["0.1", "1", "1.", ".1", "1.2.3"] }),
   name: sized(STATED.nameFrom, STATED.nameTo),

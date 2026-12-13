@@ -2,9 +2,8 @@ import { type DocEditParams, type DocEditResult, type StateLimits, TOOL_SCHEMAS 
 import type { Agent } from "../access/principal.js";
 import { edited } from "../live/edit.js";
 import { pageEdit } from "../live/tools.js";
-import { countIn, type Handler, ok, parsed } from "../pipeline/index.js";
-import { pageScope, revisionKey } from "../state/keys.js";
-import { textOf } from "./text.js";
+import { type Handler, ok, parsed } from "../pipeline/index.js";
+import { revisionOf, textOf } from "./text.js";
 
 const { doc_edit: SCHEMAS } = TOOL_SCHEMAS;
 
@@ -15,7 +14,7 @@ export const docEdit = (limits: StateLimits): Handler<DocEditParams, DocEditResu
     run: async (context, tx) => {
       const text = await textOf(tx, context.target);
       if (!text.ok) return text;
-      const before = countIn(await tx.get(revisionKey(pageScope(context.params.pageId), text.value)), "revision");
+      const before = await revisionOf(tx, { page: context.target, named: text.value });
       const made = await edited(tx, { context, limits, named: text.value, edit: context.params.ops });
       if (!made.ok) return made;
       const { commit, answer } = made.value;

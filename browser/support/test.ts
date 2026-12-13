@@ -30,6 +30,9 @@ export const test = base.extend<Fixtures, WorkerFixtures>({
   },
 });
 
+/** What a test on a phone uses. */
+export const PHONE = { viewport: { width: 390, height: 760 }, isMobile: true, hasTouch: true };
+
 /** Opens a document, and resolves with its editor once it can be written in. */
 export const openDoc = async (page: Page, { url }: Doc): Promise<Locator> => {
   await page.goto(url);

@@ -1,6 +1,7 @@
 import type { Mark, Node } from "prosemirror-model";
 import { isKind } from "../model/places.js";
 import { schema } from "../model/schema.js";
+import { printed } from "./print.js";
 
 /** Words in which Markdown reads nothing but words. */
 const PLAIN = /^[\p{L}\p{N}](?:[\p{L}\p{N} ,.;:'"?()]*[\p{L}\p{N}.?)'"])?$/u;
@@ -29,7 +30,7 @@ const isApart = (spans: readonly Node[]): boolean => spans.every((span, at) => s
 
 const wordsOf = (block: Node): string | undefined => {
   const spans = block.children;
-  const words = spans.map(({ text = "", marks }) => spanOf(text, marks));
+  const words = spans.map(({ text, marks }) => (text === undefined ? undefined : spanOf(text, marks)));
   const all = words.join("");
   const fits = isApart(spans) && words.every((each) => each !== undefined) && /^[\p{L}].*[^ ]$/u.test(all) && !/www\./iu.test(all);
   return fits ? all : undefined;
@@ -46,8 +47,15 @@ const leadOf = (block: Node): string | undefined => {
  * One block of plain words as Markdown, without building the tree of it: the printer of Markdown takes a fifth of a
  * millisecond a block, which a document of thousands of blocks reads as seconds. Undefined where it takes more than words.
  */
-export const quickly = (block: Node): string | undefined => {
+const quickly = (block: Node): string | undefined => {
   const lead = block.type === schema.nodes.textblock ? leadOf(block) : undefined;
   const words = lead === undefined ? undefined : wordsOf(block);
   return lead === undefined || words === undefined ? undefined : lead + words;
+};
+
+/** Blocks as Markdown: one that Markdown reads as plain words at once, and any others through the printer. */
+export const printMarkdown = (blocks: readonly Node[]): string => {
+  const [only, ...more] = blocks;
+  const quick = only === undefined || more.length > 0 ? undefined : quickly(only);
+  return quick ?? printed(blocks);
 };

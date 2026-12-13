@@ -2,7 +2,7 @@ import { TOOL_SCHEMAS } from "@agentpages/protocol";
 import type { Storage } from "@agentpages/storage";
 import { expect, test } from "vitest";
 import { savedRows, seqOf } from "./support/results.ts";
-import { ADVERTISED, call, callEach, committed, committing, declaring, errorOf, op, PAGE, PUBLISHED, publishing, resultOf, saved, uuid, world, type World } from "./support/store.ts";
+import { ADVERTISED, call, callEach, committed, committing, declaring, errorOf, op, PAGE, PUBLISHED, publishing, put, resultOf, saved, uuid, world, type World } from "./support/store.ts";
 
 const { opRetentionSeconds, commitRetentionSeconds, requestTimeoutMs } = ADVERTISED.limits;
 
@@ -14,7 +14,7 @@ const COMMIT_KEPT_MS: number = commitRetentionSeconds * 1000 + requestTimeoutMs;
 
 type Request = [string, unknown];
 
-const EMPTY_COMMIT: Request = committed(2, []);
+const EMPTY_COMMIT: Request = committed(2, [put("a")]);
 
 const OTHER_PAGE: Request = ["pages_publish", publishing({ page: 2, baseVersion: 0, op: 3 })];
 
@@ -39,18 +39,21 @@ test("[REL-4] a record inside retention survives a sweep, and one that is reques
   expect([early, late]).toStrictEqual([[0, 1], [2, 2]]);
 });
 
-test("[STATE-20] commits inside retention are served after a sweep, and a since before a swept commit is ResyncRequired", async () => {
+test("[STATE-20] commits inside retention and the last one, whatever its age, are served after a sweep, and a since before a swept commit is ResyncRequired", async () => {
   const target = world();
   await callEach(target, [PUBLISHED, EMPTY_COMMIT]);
   target.driver.advance(requestTimeoutMs + 1);
-  await call(target, committed(3, []));
+  await call(target, committed(3, [put("a")]));
   target.driver.advance(commitRetentionSeconds * 1000);
   const first = [await target.sweep(100), await followingEach(target)];
   target.driver.advance(COMMIT_KEPT_MS);
   const second = [await target.sweep(100), await followingEach(target)];
+  await call(target, committed(4, [put("b")]));
+  const third = [await target.sweep(100), await followingEach(target)];
 
   expect(first).toStrictEqual([4, ["ResyncRequired", [[2], 2], [[], 2]]]);
-  expect(second).toStrictEqual([1, ["ResyncRequired", "ResyncRequired", [[], 2]]]);
+  expect(second).toStrictEqual([0, ["ResyncRequired", [[2], 2], [[], 2]]]);
+  expect(third).toStrictEqual([1, ["ResyncRequired", "ResyncRequired", [[3], 3]]]);
   expect(await target.sweep(100)).toBe(0);
 });
 
@@ -58,11 +61,11 @@ test("[STATE-20] a since before a commit that was swept between two that are kep
   const target = world();
   await call(target, PUBLISHED);
   target.driver.advance(40_000);
-  await call(target, committed(2, []));
+  await call(target, committed(2, [put("a")]));
   target.driver.advance(-80_000);
-  await call(target, committed(3, []));
+  await call(target, committed(3, [put("a")]));
   target.driver.advance(90_000);
-  await call(target, committed(4, []));
+  await call(target, committed(4, [put("a")]));
   target.driver.advance(COMMIT_KEPT_MS + 1 - 90_000);
 
   expect([await target.sweep(100), await followingEach(target)]).toStrictEqual([5, ["ResyncRequired", "ResyncRequired", [[3], 3]]]);
@@ -70,10 +73,10 @@ test("[STATE-20] a since before a commit that was swept between two that are kep
 
 test("[SERVER-2] a sweep clears no more than its limit of remembered requests, and no more than its limit of commits", async () => {
   const target = world();
-  await callEach(target, [PUBLISHED, EMPTY_COMMIT, committed(3, [])]);
+  await callEach(target, [PUBLISHED, EMPTY_COMMIT, committed(3, [put("a")])]);
   target.driver.advance(COMMIT_KEPT_MS + 1);
 
-  expect([await target.sweep(1), await target.sweep(2), await target.sweep(2)]).toStrictEqual([2, 3, 0]);
+  expect([await target.sweep(1), await target.sweep(2), await target.sweep(2)]).toStrictEqual([2, 2, 0]);
 });
 
 test.each([0, -1, Number.NaN, 1.5, Number.MAX_SAFE_INTEGER + 1])("[SERVER-2] a sweep with the limit %d throws", (limit) => {
@@ -86,11 +89,11 @@ test.each([0, -1, Number.NaN, 1.5, Number.MAX_SAFE_INTEGER + 1])("[SERVER-2] a s
 const HISTORY: Request[] = [
   PUBLISHED,
   EMPTY_COMMIT,
-  committed(3, []),
-  committed(4, []),
+  committed(3, [put("a")]),
+  committed(4, [put("a")]),
   ["pages_delete", { opId: op(5), pageId: PAGE }],
   ["pages_publish", publishing({ page: 2, baseVersion: 0, op: 6 })],
-  ["state_commit", { pageId: uuid(2), ...committing(7, []) }],
+  ["state_commit", { pageId: uuid(2), ...committing(7, [put("a")]) }],
 ];
 
 /** What sweeps with `limit` resolve with, one after the other until one finds nothing. */
@@ -109,7 +112,7 @@ test("[SERVER-2] sweeps with a small limit until one resolves with 0 leave what 
   large.driver.advance(COMMIT_KEPT_MS + 1);
   const [bySmall, byLarge] = [await drained(small, 2), await large.sweep(100)];
 
-  expect([total(bySmall), Math.max(...bySmall), byLarge]).toStrictEqual([11, 4, 11]);
+  expect([total(bySmall), Math.max(...bySmall), byLarge]).toStrictEqual([9, 4, 9]);
   expect(await saved(small.storage)).toStrictEqual(await saved(large.storage));
 });
 

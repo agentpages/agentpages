@@ -2,7 +2,7 @@ import { createDeckDocument, createSlideDocument, type DeckReading, type LiveThi
 import type { LiveChange } from "@agentpages/protocol";
 import { expect } from "vitest";
 import * as Y from "yjs";
-import { docFrom, type Kept, kept, save, worked } from "./prose-live.ts";
+import { asking, docFrom, type Kept, kept, save, worked } from "./prose-live.ts";
 import { seeded } from "./random.ts";
 
 /** A kind of live document, with what reads one. */
@@ -21,7 +21,7 @@ export const DECKS: Reads<DeckReading> = { ...createDeckDocument({ maxSlides: 6,
 
 /** What an agent does, saved. */
 export const agentDoes = <T>(document: Open<T>, ...ops: unknown[]): LiveChange | null => {
-  const { change } = worked(document.of.model.edit(document, ops));
+  const { change } = worked(document.of.model.edit(document, asking(ops)));
   save(document, change);
   return change;
 };

@@ -1,4 +1,6 @@
-export const oneLine = (text: string): string => text.replaceAll(/\s+/gu, " ").trim();
+import { ATOM_LETTER } from "./schema.js";
+
+export const oneLine = (text: string): string => text.replaceAll(ATOM_LETTER, "").replaceAll(/\s+/gu, " ").trim();
 
 /** How many letters of a text a notice quotes. */
 const QUOTED = 80;

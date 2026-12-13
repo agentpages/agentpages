@@ -11,16 +11,18 @@ import { DeckEditor } from '@agentpages/protocol';
 import { Diagnostic } from '@agentpages/protocol';
 import { HostRequest } from '@agentpages/protocol';
 import { Issue } from '@agentpages/protocol';
+import { Issues } from '@agentpages/protocol';
 import { JsonSchema } from '@agentpages/protocol';
 import { LiveModel } from '@agentpages/protocol';
 import { LogRecord } from '@agentpages/protocol';
 import { PageInfo } from '@agentpages/protocol';
-import { Problem } from '@agentpages/protocol';
 import { RenderInput } from '@agentpages/protocol';
 import { RenderLimits } from '@agentpages/protocol';
 import { Storage as Storage_2 } from '@agentpages/storage';
+import { Timers } from '@agentpages/protocol';
 import { ToolName } from '@agentpages/protocol';
 import { ViewRequest } from '@agentpages/protocol';
+import { Wake } from '@agentpages/storage';
 
 // @public
 export type Agent = Extract<Principal, {
@@ -39,12 +41,24 @@ export interface CompiledSchema {
 export const createMemoryStorage: () => Storage_2;
 
 // @public
+export const createMemoryWake: () => Wake;
+
+// @public
 export const createStore: (ports: Ports, config: StoreConfig) => Store;
+
+// @public
+export interface HoldLimits {
+    // (undocumented)
+    perPage: number;
+    // (undocumented)
+    total: number;
+}
 
 // @public (undocumented)
 export interface HostCall extends HostRequest {
     // (undocumented)
     principal: Visitor;
+    signal?: AbortSignal;
 }
 
 // @public (undocumented)
@@ -63,8 +77,7 @@ export interface LiveCall {
 
 // @public (undocumented)
 export interface Logger {
-    // (undocumented)
-    log(record: LogRecord): void;
+    log(record: LogRecord | WakeRecord): void;
 }
 
 // @public
@@ -128,6 +141,9 @@ export interface Ports {
     renderer?: Renderer;
     // (undocumented)
     storage: Storage_2;
+    // (undocumented)
+    timers: Timers;
+    wake: Wake;
 }
 
 // @public
@@ -187,7 +203,9 @@ export interface RenderJob extends Required<RenderInput> {
 
 // @public (undocumented)
 export interface SchemaCompiler {
-    compile(schema: JsonSchema): CompiledSchema | Problem;
+    compile(schema: JsonSchema): CompiledSchema | {
+        issues: Issues;
+    };
 }
 
 // @public (undocumented)
@@ -197,6 +215,7 @@ export interface Store {
     edit(request: LiveCall): Promise<Answer>;
     host(request: HostCall): Promise<Answer>;
     read(request: LiveCall): Promise<Answer>;
+    release(): void;
     sweep(limit: number): Promise<number>;
     readonly tools: readonly ToolName[];
     view(request: ViewCall): Promise<Answer>;
@@ -207,6 +226,7 @@ export interface StoreConfig {
     actorKey: string;
     baseUrl: string;
     capability: Omit<Capability, "version" | "render">;
+    holds: HoldLimits;
 }
 
 // @public (undocumented)
@@ -230,6 +250,16 @@ export interface ViewCall extends ViewRequest {
 
 // @public
 export type Visitor = Exclude<Principal, Agent>;
+
+// @public
+export interface WakeRecord {
+    // (undocumented)
+    at: string;
+    // (undocumented)
+    cause: string;
+    // (undocumented)
+    source: "wake";
+}
 
 // (No @packageDocumentation comment for this package)
 

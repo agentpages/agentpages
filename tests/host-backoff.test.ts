@@ -13,7 +13,7 @@ const waited = async (served: Subject, ms = 0): Promise<number> => {
   return served.hosts.length > length ? ms + STEP_MS : waited(served, ms + STEP_MS);
 };
 
-/** How long a host waits after its first heads, and then after each of these answers. */
+/** How long a host waits after its first heads, which are new to it, and then after each of these answers. */
 const waits = async (answers: Answer[], serving: Parameters<typeof subject>[0] = {}): Promise<number[]> => {
   const served = subject(serving);
   const found: number[] = [];
@@ -30,19 +30,19 @@ const DOWN = failed("Unavailable");
 const SYNCING_OFTEN: Capability = { ...CAPABILITY, limits: { ...CAPABILITY.limits, syncIntervalMs: 2500 } };
 
 test("[HOST-10] a host waits longer after each pages_heads in a row that gets no answer, and as before once one does", async () => {
-  expect(await waits([DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, heads(), DOWN])).toStrictEqual([1000, 1000, 1000, 1000, 1000, 2000, 4000, 1000, 1000]);
+  expect(await waits([DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, heads(), DOWN])).toStrictEqual([STEP_MS, 1000, 1000, 1000, 1000, 2000, 4000, 1000, 1000]);
 });
 
 test("[HOST-10] a host waits no longer than syncIntervalMs, however often it gets no answer", async () => {
-  expect(await waits([DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, DOWN], { capability: SYNCING_OFTEN })).toStrictEqual([1000, 1000, 1000, 1000, 1000, 2000, 2500, 2500, 2500]);
+  expect(await waits([DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, DOWN, DOWN], { capability: SYNCING_OFTEN })).toStrictEqual([STEP_MS, 1000, 1000, 1000, 1000, 2000, 2500, 2500, 2500]);
 });
 
 test("[HOST-10] a host waits at least as long as the Store says, and no less than after an answer", async () => {
-  expect(await waits([rateLimited(3000), rateLimited(100), rateLimited(6000)], { capability: SYNCING_OFTEN })).toStrictEqual([1000, 3125, 1000, 6500]);
+  expect(await waits([rateLimited(3000), rateLimited(100), rateLimited(6000)], { capability: SYNCING_OFTEN })).toStrictEqual([STEP_MS, 3125, 1000, 6500]);
 });
 
 test("[HOST-10] an error that is not for now ends the longer waits, as an answer does", async () => {
-  expect(await waits([DOWN, DOWN, DOWN, DOWN, DOWN, failed("Internal"), DOWN, UNKNOWN])).toStrictEqual([1000, 1000, 1000, 1000, 1000, 2000, 1000, 1000, 1000]);
+  expect(await waits([DOWN, DOWN, DOWN, DOWN, DOWN, failed("Internal"), DOWN, UNKNOWN])).toStrictEqual([STEP_MS, 1000, 1000, 1000, 1000, 2000, 1000, 1000, 1000]);
 });
 
 test("[HOST-10] a host whose first pages_heads gets no answer asks again", async () => {

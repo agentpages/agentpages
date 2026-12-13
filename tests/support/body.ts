@@ -1,5 +1,7 @@
-import { blocksIn, insertBlocks, runsIn, schema, TEXT } from "@agentpages/prose";
+import { blocksIn, runsIn, schema, stepsWritten, TEXT } from "@agentpages/prose";
 import { fromBase64, toBase64 } from "@agentpages/protocol";
+import type { Node } from "prosemirror-model";
+import { Transform } from "prosemirror-transform";
 import * as Y from "yjs";
 
 /** The text of a document. */
@@ -46,20 +48,19 @@ export const textAt = (body: Maybe, at: number): Letters => {
 /** What a paragraph says: words, or words that are a link. */
 export type Said = string | { text: string; link: string };
 
-const attributesOf = (said: Said): Record<string, unknown> => ({ link: typeof said === "string" ? null : { href: said.link } });
-
-const wordsOf = (said: Said): string => (typeof said === "string" ? said : said.text);
+const blockOf = (id: string, said: Said): Node => {
+  const [words, marks] = typeof said === "string" ? [said, []] : [said.text, [schema.mark("link", { href: said.link })]];
+  return schema.node("textblock", { id }, words === "" ? [] : [schema.text(words, marks)]);
+};
 
 /** Writes the paragraph of an id: at the end of the document, or in place of what it says. */
 export const writeIn = (body: Maybe, [id, said]: [string, Said]): void => {
   if (body === null || body === undefined) return;
-  const at = blocksIn(body).findIndex((block) => block.attrs.id === id);
-  body.doc?.transact(() => {
-    if (at === -1) insertBlocks(body, [body.length, [schema.node("textblock", { id })]]);
-    const { start, length } = lettersAt(body, at === -1 ? blocksIn(body).length - 1 : at);
-    body.delete(start, length);
-    body.insert(start, wordsOf(said), attributesOf(said));
-  });
+  const edit = new Transform(schema.node("doc", null, blocksIn(body)));
+  const at = edit.doc.children.findIndex((block) => block.attrs.id === id);
+  const from = edit.doc.children.slice(0, at === -1 ? undefined : at).reduce((pos, { nodeSize }) => pos + nodeSize, 0);
+  edit.replaceWith(from, from + (edit.doc.children[at]?.nodeSize ?? 0), blockOf(id, said));
+  body.doc?.transact(() => { stepsWritten(body, [[edit], { most: Infinity }]); });
 };
 
 /** The text of a live document. */

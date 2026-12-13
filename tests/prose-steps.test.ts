@@ -1,4 +1,4 @@
-import { blocksIn, type Difference, differenceOf, schema, stepWritten, TEXT } from "@agentpages/prose";
+import { blocksIn, type Difference, differenceOf, schema, stepsWritten, TEXT } from "@agentpages/prose";
 import * as fc from "fast-check";
 import type { Node } from "prosemirror-model";
 import { Transform } from "prosemirror-transform";
@@ -16,9 +16,7 @@ const docIn = (text: Y.Text): Node => schema.node("doc", null, blocksIn(text));
 
 /** Writes the steps of a change into a text, in changes of at most so many bytes. */
 const written = (text: Y.Text, [change, most]: [Transform, number]): void => {
-  change.steps.forEach((step, at) => {
-    stepWritten(text, [{ was: change.docs[at] ?? change.doc, now: change.docs[at + 1] ?? change.doc, map: step.getMap() }, { most }]);
-  });
+  stepsWritten(text, [[change], { most }]);
 };
 
 /** Who wrote each place of a text, and when: what it is to Yjs. */
@@ -110,4 +108,50 @@ test("[DOC-56] putting what differs in place of what did makes one document the 
       expect(was.content.cut(end.was).toJSON()).toStrictEqual(now.content.cut(end.now).toJSON());
     }),
   );
+});
+
+test("[LIVE-12] a step is one change when the Store takes it as one, and else as many as it needs", () => {
+  const paste = new Transform(docIn(textOf(["ab"]))).replaceWith(2, 2, schema.text("x".repeat(10_000)));
+  const changesOf = (most: number): number => {
+    const text = textOf(["ab"]);
+    const changed = vi.fn<() => void>();
+    text.observe(changed);
+    written(text, [paste, most]);
+    expect(docIn(text).textContent).toBe(paste.doc.textContent);
+    return changed.mock.calls.length;
+  };
+
+  expect([changesOf(1_000_000), changesOf(6_000)]).toStrictEqual([1, 3]);
+});
+
+/** How large the updates are that a change of a text of one letter makes, in changes of at most so many bytes. */
+const sizesOf = (change: (doc: Transform) => Transform, most: number): number[] => {
+  const text = textOf(["a"]);
+  const sizes: number[] = [];
+  text.doc?.on("update", (update: Uint8Array) => { sizes.push(update.length); });
+  written(text, [change(new Transform(docIn(text))), most]);
+  return sizes;
+};
+
+test("[LIVE-12] a change of many letters is made in changes of 4,096 of them where more do not fit", () => {
+  const counts = [4096, 4097].map((length) => sizesOf((doc) => doc.insert(2, schema.text("b".repeat(length))), 1).length);
+
+  expect(counts).toStrictEqual([1, 2]);
+});
+
+const replaced = (doc: Transform): Transform => doc.replaceWith(1, 2, schema.text("b"));
+
+test("[LIVE-12] what fits exactly is one change, where letters count 100 bytes and their JSON, and a delete what brings them back and 200 bytes to say so", () => {
+  const unmarked = { bold: null, italic: null, underline: null, strike: null, code: null, highlight: null, color: null };
+  const bytes = 2 * (100 + JSON.stringify(["b", unmarked]).length) + 200;
+
+  expect([bytes - 1, bytes].map((most) => sizesOf(replaced, most).length)).toStrictEqual([2, 1]);
+});
+
+test("[LIVE-12] blocks that are too large for one change by what they are, and not by their letters, are made in some that fit", () => {
+  const block = schema.node("textblock", { kind: "code", language: "x".repeat(200) });
+  const sizes = sizesOf((doc) => doc.insert(3, Array.from({ length: 10 }, () => block)), 2000);
+
+  expect(sizes.length).toBeGreaterThan(1);
+  expect(Math.max(...sizes)).toBeLessThan(2000);
 });

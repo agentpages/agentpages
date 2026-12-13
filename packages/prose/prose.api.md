@@ -4,7 +4,9 @@
 
 ```ts
 
+import { Attrs } from 'prosemirror-model';
 import { BODY } from '@agentpages/protocol';
+import { DocKind } from '@agentpages/protocol';
 import { DocOp } from '@agentpages/protocol';
 import { DocView } from '@agentpages/protocol';
 import { ErrorName } from '@agentpages/protocol';
@@ -13,26 +15,55 @@ import { LiveModel } from '@agentpages/protocol';
 import { MAIN } from '@agentpages/protocol';
 import { Node as Node_2 } from 'prosemirror-model';
 import { Schema } from 'prosemirror-model';
-import { StepMap } from 'prosemirror-transform';
 import { Transform } from 'prosemirror-transform';
 import * as Y from 'yjs';
 
+// @public
+export const AGAIN = "again";
+
+// @public
+export const againOf: (yjs: Y.Doc) => Y.Map<unknown>;
+
+// @public
+export const areaOf: (grid: Grid, slots: readonly TableArea[]) => TableArea;
+
+// @public
+export const ATOM_LETTER = "￼";
+
+// @public
+export type AtomName = "footnote";
+
 // @public (undocumented)
-export type BlockName = "textblock" | "divider" | "pending";
+export type Axis = "row" | "col";
 
-// Warning: (ae-forgotten-export) The symbol "Into" needs to be exported by the entry point index.d.ts
-//
-// @public
-export const blockOf: (run: Run, into?: Into) => Node_2;
+// @public (undocumented)
+export const blankCell: (schema: Schema, attrs?: Attrs) => Node_2;
 
-// Warning: (ae-forgotten-export) The symbol "Ops" needs to be exported by the entry point index.d.ts
-//
+// @public (undocumented)
+export type BlockName = "textblock" | "divider" | "contents" | "pending" | "table" | "end";
+
 // @public
-export const blocksIn: (text: Ops, into?: Into) => Node_2[];
+export const blockOf: (group: readonly Run[], into?: DocSchema) => Node_2;
+
+// @public
+export const blocksIn: (text: Y.Text, into?: DocSchema) => Node_2[];
+
+// Warning: (ae-forgotten-export) The symbol "Block" needs to be exported by the entry point index.d.ts
+//
+// @public (undocumented)
+export const blocksOf: (doc: Node_2) => Block[];
 
 export { BODY }
 
-// @public (undocumented)
+// @public
+export const COLUMN_WIDTHS: readonly [40, 1200];
+
+// Warning: (ae-forgotten-export) The symbol "Random" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const complete: (edit: Transform, random: Random) => void;
+
+// @public
 export const depthOf: (node: Node_2) => number;
 
 // @public
@@ -47,6 +78,9 @@ export interface Difference {
 
 // @public
 export const differenceOf: (was: Fragment, now: Fragment) => Difference | null;
+
+// @public
+export type DocSchema = Schema<BlockName | TablePart | AtomName | "doc" | "text", MarkName>;
 
 // @public
 export const edit: (doc: Node_2, input: Edits) => EditResult;
@@ -67,16 +101,45 @@ export interface Edits {
     random: () => number;
 }
 
+// @public (undocumented)
+export const endOf: (input: Pick<Block, "node" | "pos">) => number;
+
 // @public
-export type Guard = Pick<Extract<DocOp, {
-    op: "replace";
-}>, "ifHash" | "force">;
+export const freshId: (taken: Set<unknown>, random: Random) => string;
+
+// @public
+export interface Grid {
+    // (undocumented)
+    rows: readonly Node_2[];
+    schema: Schema;
+    // (undocumented)
+    slots: readonly Slot[];
+    // (undocumented)
+    width: number;
+}
+
+// @public
+export const gridOf: (table: Node_2) => Grid;
+
+// @public
+export interface GridPlace {
+    // (undocumented)
+    col: number;
+    // (undocumented)
+    row: number;
+}
+
+// @public
+export const groupsIn: (text: Y.Text) => Run[][];
 
 // @public
 export const hashOf: (nodes: readonly Node_2[]) => string;
 
 // @public
 export const insertBlocks: (text: Y.Text, input: [number, readonly Node_2[]]) => void;
+
+// @public (undocumented)
+export const isBlankCell: (cell: Node_2) => boolean;
 
 // @public
 export const isHolder: (node: Node_2) => boolean;
@@ -87,14 +150,30 @@ export const isItem: (node: Node_2) => boolean;
 // @public (undocumented)
 export const isKind: (node: Node_2, ...kinds: Kind[]) => boolean;
 
+// @public
+export const isTyping: (input: Transform) => boolean;
+
 // @public (undocumented)
-export type Kind = (typeof KINDS)[number];
+export type Kind = DocKind | "footnote";
 
 // @public
-export const KINDS: readonly ["paragraph", "heading", "bullet", "ordered", "check", "quote", "code"];
+export const KINDS: readonly Kind[];
+
+// @public
+export interface Lines {
+    // (undocumented)
+    at: number;
+    // (undocumented)
+    axis: Axis;
+    // (undocumented)
+    count: number;
+}
 
 // @public
 export const LINK_PATTERN: RegExp;
+
+// @public
+export const LOOK = "look";
 
 // @public
 export const LOOSE = "";
@@ -102,10 +181,16 @@ export const LOOSE = "";
 export { MAIN }
 
 // @public (undocumented)
-export type MarkName = "link" | "bold" | "italic" | "strike" | "code";
+export type MarkName = "link" | "underline" | "highlight" | "color" | "bold" | "italic" | "strike" | "code";
 
 // @public
 export const MAX_DEPTH = 23;
+
+// @public
+export const merged: (grid: Grid, area: TableArea) => Grid;
+
+// @public
+export const MOST_CELLS = 1e4;
 
 // @public
 export const parseMarkdown: (markdown: string) => Written;
@@ -133,6 +218,9 @@ export interface ProseRefusal {
 // @public
 export const read: (doc: Node_2, view: DocView) => ReadResult;
 
+// @public
+export const readOr: <T>(read: () => T) => T | Unreadable;
+
 // @public (undocumented)
 export type ReadResult = {
     text: string;
@@ -141,10 +229,8 @@ export type ReadResult = {
 };
 
 // @public
-export type RefusalCode = "guard_mismatch" | "find_none" | "block_gone" | "guard_missing" | "find_repeats" | "not_inline" | "blocks_apart" | "overlap";
+export type RefusalCode = "guard_mismatch" | "find_none" | "block_gone" | "guard_missing" | "find_repeats" | "not_inline" | "blocks_apart" | "overlap" | "wrong_target" | "bad_link" | "cell_none" | "row_too_large" | "no_change";
 
-// Warning: (ae-forgotten-export) The symbol "Random" needs to be exported by the entry point index.d.ts
-//
 // @public
 export const repairIds: (edit: Transform, random: Random) => void;
 
@@ -160,39 +246,82 @@ export interface Run {
 }
 
 // @public
-export const runsIn: (text: Ops) => Run[];
+export const runsIn: (text: Y.Text) => Run[];
 
-// Warning: (ae-forgotten-export) The symbol "Undone" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "Redone" needs to be exported by the entry point index.d.ts
 //
 // @public
-export const sayRedone: (text: Y.Text, undone: Undone) => void;
+export const sayRedone: (text: Y.Text, redone: Redone) => void;
 
 // @public
-export const schema: Schema<BlockName | "doc" | "text", MarkName>;
-
-// @public (undocumented)
-export type Side = Extract<DocOp, {
-    op: "insert";
-}>["side"];
+export const schema: DocSchema;
 
 // @public
-export interface Stepped {
+export interface Slot extends GridPlace {
+    at?: number;
     // (undocumented)
-    map: StepMap;
+    colspan: number;
     // (undocumented)
-    now: Node_2;
+    node: Node_2;
     // (undocumented)
-    was: Node_2;
+    rowspan: number;
 }
 
+// @public (undocumented)
+export const slotAt: (input: Grid, place: GridPlace) => Slot | undefined;
+
 // @public
-export const stepWritten: (text: Y.Text, input: [Stepped, Writing]) => void;
+export const slotsIn: (input: Grid, area: TableArea) => Slot[];
+
+// @public
+export const spansOf: (yjs: Y.Doc) => Y.Map<unknown>;
+
+// @public
+export const startOf: (nodes: readonly Node_2[]) => number;
+
+// @public
+export const stepsWritten: (text: Y.Text, input: [readonly Transform[], Writing]) => boolean;
+
+// @public
+export type TableArea = Omit<Slot, "node" | "at">;
+
+// @public
+export const tableOf: (table: Node_2, grid: Grid) => Node_2;
+
+// @public
+export type TablePart = "row" | "cell";
 
 // @public
 export const TEXT = "prose";
 
 // @public
+export type TooLarge = "block" | "row";
+
+// @public
+export const tooLargeOf: (text: Y.Text, input: [readonly Transform[], number]) => TooLarge | undefined;
+
+// @public
+export const typeOfGroup: (group: readonly Run[]) => string;
+
+// Warning: (ae-forgotten-export) The symbol "Undone" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const undoneNow: (text: Y.Text, changes: readonly (readonly Undone[])[]) => Undone[];
+
+// @public
+export const unmerged: (grid: Grid, cell: TableArea) => Grid;
+
+// @public
 export class Unreadable extends Error {}
+
+// @public
+export const weightOf: (transaction: Y.Transaction) => number;
+
+// @public
+export const withLines: (grid: Grid, lines: Lines) => Grid;
+
+// @public
+export const withoutLines: (grid: Grid, lines: Lines) => Grid;
 
 // @public
 export interface Writing {
@@ -209,6 +338,9 @@ export interface Written {
     // (undocumented)
     notices: string[];
 }
+
+// @public
+export const yjsOf: (input: Y.Text) => Y.Doc;
 
 // (No @packageDocumentation comment for this package)
 

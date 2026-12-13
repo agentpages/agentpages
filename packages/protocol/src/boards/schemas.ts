@@ -1,12 +1,11 @@
 import * as v from "valibot";
 import { isTooDeep, MOST_DEEP } from "../common/depth.js";
-import { DESCRIPTION_PATTERN, QUOTE_PATTERN } from "../common/patterns.js";
-import { closed, CountSchema, described, IdSchema, JsonObjectSchema, oneOf, type Raw, UuidSchema } from "../common/schemas.js";
-import { exchange, sealed } from "../common/seal.js";
-import type { ExchangeSchemas, Schema } from "../common/validate.js";
+import { OpIdSchema, PageIdSchema } from "../common/inputs.js";
+import { QUOTE_PATTERN } from "../common/patterns.js";
+import { closed, CountSchema, described, DescriptionSchema, IdSchema, JsonObjectSchema, oneOf, type Raw, told } from "../common/schemas.js";
 import { listedOps } from "../documents/listed-ops.js";
-import type { BoardAsk, BoardLook, BoardTools } from "./tools.js";
-import type { BoardArrange, BoardBox, BoardFinding, BoardFindings, BoardOp, BoardPoint, BoardProperties, BoardSpot, BoardTarget, BoardView, NewBoardElement } from "./types.js";
+import type { BoardEditParams, BoardReadParams, BoardTools } from "./tools.js";
+import type { BoardArrange, BoardBox, BoardOp, BoardPoint, BoardProperties, BoardSpot, BoardTarget, BoardView, NewBoardElement } from "./types.js";
 import {
   BOARD_COLORS,
   BOARD_FILLS,
@@ -23,7 +22,7 @@ import {
   MOST_SIDE,
 } from "./values.js";
 
-const whole = (least: number, most: number): Raw<number> => v.pipe(v.number(), v.integer(), v.minValue(least), v.maxValue(most));
+const whole = (least: number, most: number): Raw<number> => told(v.pipe(v.number(), v.integer(), v.minValue(least), v.maxValue(most)), `a whole number from ${least} to ${most}`);
 
 const CoordinateSchema = whole(-MOST_COORDINATE, MOST_COORDINATE);
 
@@ -31,7 +30,7 @@ const SideSchema = whole(1, MOST_SIDE);
 
 const GapSchema = described(whole(0, MOST_SIDE), "The room between two elements, in board units.");
 
-const RefSchema: Raw<string> = described(v.string(), "The id of an element, also of one that an earlier op of the call gives.");
+const RefSchema: Raw<string> = described(told(v.string(), "the id of an element"), "The id of an element, also of one that an earlier op of the call gives.");
 
 const PointSchema: Raw<BoardPoint> = closed({ x: CoordinateSchema, y: CoordinateSchema });
 
@@ -39,9 +38,9 @@ const SpanSchema = whole(1, 2 * MOST_COORDINATE);
 
 const BoxSchema: Raw<BoardBox> = closed({ x: CoordinateSchema, y: CoordinateSchema, w: SpanSchema, h: SpanSchema });
 
-const SizeSchema: Raw<[number, number]> = v.strictTuple([SideSchema, SideSchema]);
+export const SizeSchema: Raw<[number, number]> = told(v.strictTuple([SideSchema, SideSchema]), "a list of exactly two whole numbers, the width and the height, such as [200, 100]");
 
-const EndSchema: Raw<string | BoardPoint> = oneOf("the id of an element or { x, y }", [v.string(), PointSchema]);
+const EndSchema: Raw<string | BoardPoint> = told(oneOf("the id of an element or { x, y }", [v.string(), PointSchema]), "the id of an element or { \"x\": 0, \"y\": 0 }");
 
 const PROPERTIES = {
   size: v.exactOptional(described(SizeSchema, "Width and height.")),
@@ -50,15 +49,15 @@ const PROPERTIES = {
   color: v.exactOptional(described(v.picklist(BOARD_COLORS), "Of the words, the line or the outline.")),
   "stroke-width": v.exactOptional(v.picklist(BOARD_STROKE_WIDTHS)),
   "stroke-style": v.exactOptional(v.picklist(BOARD_STROKE_STYLES)),
-  text: v.exactOptional(described(v.pipe(v.string(), v.regex(BOARD_TEXT_PATTERN)), "Plain words, at most 4000 characters. `\\n` breaks a line.")),
+  text: v.exactOptional(described(told(v.pipe(v.string(), v.regex(BOARD_TEXT_PATTERN)), "text of at most 4000 characters"), "Plain words, at most 4000 characters. `\\n` breaks a line.")),
   "text-size": v.exactOptional(v.picklist(BOARD_TEXT_SIZES)),
   "text-align": v.exactOptional(v.picklist(BOARD_TEXT_ALIGNS)),
   from: v.exactOptional(described(EndSchema, "Where a line begins. It follows an element that it names.")),
   to: v.exactOptional(EndSchema),
   head: v.exactOptional(described(v.picklist(BOARD_HEADS), "Which ends of a line have an arrow head. `end` when you leave it out.")),
-  points: v.exactOptional(described(v.pipe(v.string(), v.regex(BOARD_POINTS_PATTERN)), "The steps of a pen stroke as `dx,dy dx,dy`, the first from `at`.")),
+  points: v.exactOptional(described(told(v.pipe(v.string(), v.regex(BOARD_POINTS_PATTERN)), 'steps of whole numbers, such as "4,0 3,2"'), "The steps of a pen stroke as `dx,dy dx,dy`, the first from `at`.")),
   file: v.exactOptional(described(IdSchema, "The id of a file of the page.")),
-  alt: v.exactOptional(described(v.pipe(v.string(), v.regex(DESCRIPTION_PATTERN)), "What a picture shows.")),
+  alt: v.exactOptional(described(DescriptionSchema, "What a picture shows.")),
 };
 
 const PropertiesSchema: Raw<BoardProperties> = closed(PROPERTIES);
@@ -66,7 +65,7 @@ const PropertiesSchema: Raw<BoardProperties> = closed(PROPERTIES);
 const MAKING = {
   id: v.exactOptional(described(IdSchema, "An id of your choice, for later ops to name it by.")),
   kind: v.picklist(BOARD_KINDS),
-  at: v.exactOptional(described(v.strictTuple([CoordinateSchema, CoordinateSchema]), "The top left corner, when the op gives no place.")),
+  at: v.exactOptional(described(told(v.strictTuple([CoordinateSchema, CoordinateSchema]), "a list of exactly two whole numbers, x and y, such as [200, 100]"), "The top left corner, when the op gives no place.")),
 };
 
 const ElementSchema: Raw<NewBoardElement> = closed({
@@ -129,26 +128,32 @@ const OTHERS = [
   closed({
     op: v.literal("delete"),
     target: TargetSchema,
-    ifHash: v.exactOptional(described(v.union([v.string(), v.array(v.string())]), "The 8 digits after the id of each, as you read them. Refused when they do not match what is there now.")),
+    ifHash: v.exactOptional(described(told(v.union([v.string(), v.array(v.string())]), "the hash of the element as you read it, or a list of one for each"), "The 8 digits after the id of each, as you read them. Refused when they do not match what is there now.")),
     force: v.exactOptional(described(v.boolean(), "In place of `ifHash`: whatever is there now may go.")),
   }),
 ] as const;
 
 const OpSchema: Raw<BoardOp> = v.variant("op", [insertOf(ElementSchema), setOf(PropertiesSchema), ...OTHERS]);
 
-/** The ops, whose elements are looked through only when they are not too deep in each other. */
-const OpsSchema: Raw<BoardOp[]> = v.pipe(
-  v.unknown(),
-  v.rawCheck(({ dataset, addIssue }) => {
-    if (dataset.typed && isTooDeep(dataset.value)) addIssue({ expected: `elements at most ${String(MOST_DEEP)} deep in each other` });
-  }),
-  v.array(OpSchema),
-  v.minLength(1),
+const DEPTH = `ops whose elements are at most ${String(MOST_DEEP)} deep in each other`;
+
+const ShallowSchema: Raw<unknown> = told(
+  v.pipe(
+    v.unknown(),
+    v.rawCheck(({ dataset, addIssue }) => {
+      if (dataset.typed && isTooDeep(dataset.value)) addIssue({ expected: DEPTH });
+    }),
+  ),
+  DEPTH,
 );
+
+/** The ops, whose elements are looked through only when they are not too deep in each other. */
+export const OpsSchema: Raw<BoardOp[]> = v.pipe(ShallowSchema, v.pipe(v.array(OpSchema), v.minLength(1)));
 
 const kind = <K extends BoardView["kind"]>(name: K, description: string): Raw<K> => described(v.literal(name), description);
 
-const SHOWN = [
+/** The views that need no more than the board as it is. */
+export const SHOWN = [
   closed({ kind: kind("board", "Every element in one line.") }),
   closed({ kind: kind("element", "All of one element, and the lines that are bound to it."), id: v.string() }),
   closed({ kind: kind("region", "What touches a part of the board."), box: BoxSchema }),
@@ -157,35 +162,14 @@ const SHOWN = [
 
 const ViewSchema: Raw<BoardView> = v.variant("kind", [...SHOWN, closed({ kind: kind("since", "What is new, changed or gone after the commit `seq`."), seq: CountSchema })]);
 
-const WholeSchema = v.pipe(v.number(), v.integer());
+const request = { opId: OpIdSchema, pageId: PageIdSchema };
 
-const FoundBoxSchema: Raw<BoardBox> = v.object({ x: WholeSchema, y: WholeSchema, w: WholeSchema, h: WholeSchema });
+export const BoardEditSchema: Raw<BoardEditParams> = v.object({ ...request, ops: OpsSchema });
 
-const FindingSchema: Raw<BoardFinding> = v.variant("finding", [
-  v.object({ finding: v.literal("overlap"), elements: v.strictTuple([IdSchema, IdSchema]), boxes: v.strictTuple([FoundBoxSchema, FoundBoxSchema]) }),
-  v.object({ finding: v.literal("text_overflow"), element: IdSchema, size: SizeSchema }),
-  v.object({ finding: v.literal("line_crosses"), line: IdSchema, element: IdSchema }),
-  v.object({ finding: v.literal("far"), element: IdSchema }),
-]);
-
-const FindingsSchema: Raw<BoardFindings> = v.object({ shown: v.array(FindingSchema), more: CountSchema });
-
-/** What the model `BOARD` takes as an edit. */
-export const BoardAskSchema: Schema<BoardAsk> = sealed(v.object({ ops: OpsSchema, files: v.array(IdSchema) }));
-
-/** What the model `BOARD` takes as a view. */
-export const BoardLookSchema: Schema<BoardLook> = sealed(v.variant("kind", [...SHOWN, closed({ kind: v.literal("since"), was: v.array(v.instance(Uint8Array)) })]));
+export const BoardReadSchema: Raw<BoardReadParams> = v.object({ pageId: PageIdSchema, view: ViewSchema });
 
 /** The params of the tools of boards as a list of tools shows them. */
 export const BOARD_TOOL_PARAMS: { readonly [T in keyof BoardTools]: Raw<unknown> } = {
-  board_edit: v.object({ opId: UuidSchema, pageId: UuidSchema, ops: listedOps([insertOf(ListedElementSchema), setOf(ListedPropertiesSchema), ...OTHERS]) }),
-  board_read: v.object({ pageId: UuidSchema, view: ViewSchema }),
-};
-
-export const BOARD_TOOL_SCHEMAS: ExchangeSchemas<BoardTools> = {
-  board_edit: exchange(
-    v.object({ opId: UuidSchema, pageId: UuidSchema, ops: OpsSchema }),
-    v.object({ seq: CountSchema, text: v.string(), notices: v.array(v.string()), findings: FindingsSchema }),
-  ),
-  board_read: exchange(v.object({ pageId: UuidSchema, view: ViewSchema }), v.object({ seq: CountSchema, text: v.string() })),
+  board_edit: v.object({ ...request, ops: listedOps([insertOf(ListedElementSchema), setOf(ListedPropertiesSchema), ...OTHERS]) }),
+  board_read: BoardReadSchema,
 };

@@ -15,6 +15,9 @@ export type Actor = {
 };
 
 // @public
+export const alike: (names: readonly string[], wanted: string) => string[];
+
+// @public
 export type Answer = Settled | {
     kind: "unknown-method";
     code: typeof METHOD_NOT_FOUND;
@@ -696,8 +699,59 @@ export type Diagnostic = {
     status?: number;
 };
 
+// @public (undocumented)
+export const DOC_ALIGNS: readonly ["left", "center", "right", "justify"];
+
 // @public
 export const DOC_ATTRIBUTE = "data-agentpages-doc";
+
+// @public
+export const DOC_COLORS: readonly ["red", "orange", "yellow", "green", "blue", "purple", "gray"];
+
+// @public
+export const DOC_FONTS: readonly ["sans", "serif", "rounded", "mono"];
+
+// @public
+export const DOC_KINDS: readonly ["paragraph", "heading", "bullet", "ordered", "check", "toggle", "quote", "code"];
+
+// @public
+export const DOC_WIDTHS: readonly ["normal", "wide"];
+
+// @public
+export interface DocAttrs {
+    // (undocumented)
+    align?: (typeof DOC_ALIGNS)[number];
+    // (undocumented)
+    checked?: boolean;
+    // (undocumented)
+    kind?: DocKind;
+    // (undocumented)
+    language?: string;
+    // (undocumented)
+    level?: 1 | 2 | 3 | 4 | 5 | 6;
+    // (undocumented)
+    start?: number;
+}
+
+// @public
+export interface DocBlocks {
+    // (undocumented)
+    blocks: string[];
+}
+
+// @public
+export interface DocCellAttrs {
+    // (undocumented)
+    color?: DocColor | false;
+    // (undocumented)
+    colspan?: number;
+    header?: boolean;
+    // (undocumented)
+    rowspan?: number;
+}
+
+// @public (undocumented)
+export type DocColor = (typeof DOC_COLORS)[number];
 
 // @public
 export type DocContent = {
@@ -726,26 +780,80 @@ export interface DocEditResult {
 }
 
 // @public (undocumented)
+export type DocFont = (typeof DOC_FONTS)[number];
+
+// @public (undocumented)
+export interface DocGuard {
+    // (undocumented)
+    force?: boolean;
+    // (undocumented)
+    ifHash?: string | string[];
+}
+
+// @public (undocumented)
+export type DocKind = (typeof DOC_KINDS)[number];
+
+// @public
+export interface DocLook {
+    // (undocumented)
+    font?: DocFont;
+    // (undocumented)
+    headingFont?: DocFont;
+    width?: (typeof DOC_WIDTHS)[number] | number;
+}
+
+// @public (undocumented)
 export type DocOp = {
     op: "insert";
     at: DocTarget;
-    side: "before" | "after" | "start" | "end";
+    side: DocSide;
     content: DocContent;
 } | {
+    op: "split";
+    target: DocQuote;
+} | {
+    op: "join";
+    target: DocBlocks;
+} | {
+    op: "move";
+    target: DocBlocks;
+    at: DocTarget;
+    side: DocSide;
+} | ({
     op: "replace";
     target: DocTarget;
     content: DocContent;
-    ifHash?: string | string[];
-    force?: boolean;
-} | {
+} & DocGuard) | ({
     op: "delete";
     target: DocTarget;
-    ifHash?: string | string[];
-    force?: boolean;
-};
+} & DocGuard) | ({
+    op: "set";
+    target: DocTarget;
+} & DocAttrs & DocCellAttrs & DocLook) | ({
+    op: "format";
+    target: DocTarget;
+} & DocStyles);
 
 // @public
 export const DocOpsSchema: Schema<DocOp[]>;
+
+// @public
+export interface DocPlaces extends DocBlocks {
+    // (undocumented)
+    col?: number;
+    // (undocumented)
+    row?: number;
+}
+
+// @public
+export interface DocQuote {
+    // (undocumented)
+    find: string;
+    // (undocumented)
+    nth?: number;
+    // (undocumented)
+    within?: string;
+}
 
 // @public (undocumented)
 export interface DocReadParams {
@@ -763,13 +871,30 @@ export interface DocReadResult {
 }
 
 // @public
-export type DocTarget = {
-    find: string;
-    nth?: number;
-    within?: string;
-} | {
-    blocks: string[];
-} | {
+export type DocSide = "before" | "after" | "start" | "end";
+
+// @public
+export interface DocStyles {
+    // (undocumented)
+    bold?: boolean;
+    // (undocumented)
+    code?: boolean;
+    // (undocumented)
+    color?: DocColor | false;
+    // (undocumented)
+    highlight?: DocColor | false;
+    // (undocumented)
+    italic?: boolean;
+    // (undocumented)
+    link?: string | false;
+    // (undocumented)
+    strike?: boolean;
+    // (undocumented)
+    underline?: boolean;
+}
+
+// @public
+export type DocTarget = DocQuote | DocPlaces | {
     root: true;
 };
 
@@ -821,6 +946,9 @@ export type DocView = {
 export const DocViewSchema: Schema<DocView>;
 
 // @public
+export const either: (names: readonly string[]) => string;
+
+// @public
 export type Empty = Record<string, never>;
 
 // @public (undocumented)
@@ -852,6 +980,7 @@ export interface ErrorData {
     retryable: boolean;
     // (undocumented)
     retryAfterMs?: number;
+    topic?: string;
 }
 
 // @public (undocumented)
@@ -1067,6 +1196,12 @@ export interface Heads {
     viewerSeq?: number;
 }
 
+// @public (undocumented)
+export interface HeadsParams extends Presented {
+    after?: Heads;
+    waitMs?: number;
+}
+
 // @public
 export interface HeldDeck {
     deck: LiveDocument;
@@ -1111,7 +1246,7 @@ export interface HostOperations {
     };
     // (undocumented)
     pages_heads: {
-        params: Presented;
+        params: HeadsParams;
         result: Heads;
     };
     // (undocumented)
@@ -1189,6 +1324,9 @@ export interface InitializeResult {
 
 // @public
 export const InitializeResultSchema: Schema<InitializeResult>;
+
+// @public
+export const insteadOf: (wanted: string, names: readonly string[]) => string;
 
 // @public
 export const invalidParams: (input: {
@@ -1307,6 +1445,7 @@ export interface Limits {
     maxSchemaBytes: number;
     // (undocumented)
     maxThreadEntries: number;
+    maxWaitMs: number;
     // (undocumented)
     opRetentionSeconds: number;
     // (undocumented)
@@ -1314,6 +1453,9 @@ export interface Limits {
     // (undocumented)
     syncIntervalMs: number;
 }
+
+// @public
+export const listed: (names: readonly string[]) => string;
 
 // @public (undocumented)
 export const LIVE_SCHEMAS: ExchangeSchemas<LiveCalls>;
@@ -1376,7 +1518,10 @@ export interface LiveEditResult {
 
 // @public
 export interface LiveModel {
-    edit(document: LiveDocument, edit: unknown): LiveVerdict<LiveEdited>;
+    edit(document: LiveDocument, asked: {
+        edit: unknown;
+        maxUpdateBytes: number;
+    }): LiveVerdict<LiveEdited>;
     merge(document: LiveDocument, update: Uint8Array): LiveVerdict<LiveChange | null>;
     read(document: LiveDocument, view: unknown): LiveVerdict<unknown>;
     restore(document: LiveDocument, earlier: readonly Uint8Array[]): LiveChange | null;
@@ -1477,10 +1622,30 @@ export const MAX_LIMIT = 100;
 export const MCP_APPS_VERSION = "2026-01-26";
 
 // @public
-export type McpUiCsp = JsonObject;
+export interface McpUiCsp {
+    // (undocumented)
+    baseUriDomains?: string[];
+    // (undocumented)
+    connectDomains?: string[];
+    // (undocumented)
+    frameDomains?: string[];
+    // (undocumented)
+    resourceDomains?: string[];
+}
 
 // @public
-export type McpUiPermissions = JsonObject;
+export interface McpUiPermissions {
+    // (undocumented)
+    camera?: Empty;
+    // (undocumented)
+    clipboardWrite?: Empty;
+    // (undocumented)
+    fullscreen?: Empty;
+    // (undocumented)
+    geolocation?: Empty;
+    // (undocumented)
+    microphone?: Empty;
+}
 
 // @public
 export const METHOD_NOT_FOUND = -32601;
@@ -1516,6 +1681,9 @@ export const METHODS: { readonly [M in MethodName]: MethodInfo<M>; };
 
 // @public
 export interface Methods extends StateMethods, IdentityMethods, FilesMethods, ViewMethods {}
+
+// @public
+export const MIME_TYPE_PATTERN: RegExp;
 
 // @public
 export const MOST_COORDINATE = 1e6;
@@ -1793,6 +1961,9 @@ export interface Paging {
 }
 
 // @public
+export const pathText: (path: readonly PropertyKey[]) => string;
+
+// @public
 export const PDF_FORMAT = "pdf";
 
 // @public (undocumented)
@@ -1856,6 +2027,9 @@ export interface Problem {
 }
 
 // @public
+export const problemOf: (issues: Issues) => Problem;
+
+// @public
 export const PROSE = "prose";
 
 // @public (undocumented)
@@ -1863,6 +2037,12 @@ export const PROTOCOL_VERSION = "0.1";
 
 // @public
 export const QUOTE_PATTERN: RegExp;
+
+// @public
+export const quoted: (text: string) => string;
+
+// @public
+export const received: (value: unknown) => string;
 
 // @public
 export const RENDER_DEFAULTS: Required<Omit<RenderInput, "pageId">>;
@@ -2016,6 +2196,9 @@ export const SLIDE = "slide";
 
 // @public
 export const SLIDES = "slides";
+
+// @public
+export const SOURCE_PATTERN: RegExp;
 
 // @public (undocumented)
 export interface StateCommitParams {
@@ -2258,7 +2441,7 @@ export type ToolsOf<M> = { [K in keyof M & string as ToolNameOf<K>]: M[K] extend
         result: M[K]["result"];
     } : never; };
 
-// @public (undocumented)
+// @public
 export const toToolError: (failed: Failure) => ToolError;
 
 // @public (undocumented)
@@ -2270,6 +2453,9 @@ export interface TypeContent {
     // (undocumented)
     permissions?: McpUiPermissions;
 }
+
+// @public
+export type TypeGuides = Record<string, string>;
 
 // @public (undocumented)
 export interface TypeInfo {
@@ -2288,9 +2474,8 @@ export interface TypeInfo {
         extension: string;
     }>;
     // (undocumented)
-    instructions: string;
-    // (undocumented)
     title: string;
+    topics: string[];
     // (undocumented)
     typeId: string;
     // (undocumented)
@@ -2312,8 +2497,23 @@ export interface TypesGetParams {
 
 // @public (undocumented)
 export type TypesGetResult = TypeInfo & {
+    guides: TypeGuides;
     content: TypeContent;
 };
+
+// @public (undocumented)
+export interface TypesGuideParams {
+    // (undocumented)
+    topics: string[];
+    // (undocumented)
+    typeId: string;
+}
+
+// @public (undocumented)
+export interface TypesGuideResult {
+    // (undocumented)
+    guides: TypeGuides;
+}
 
 // @public (undocumented)
 export interface TypesListResult {
@@ -2336,7 +2536,7 @@ export interface TypesPublishParams {
     // (undocumented)
     exports: TypeInfo["exports"];
     // (undocumented)
-    instructions: string;
+    guides: TypeGuides;
     // (undocumented)
     opId: string;
     // (undocumented)
@@ -2351,6 +2551,11 @@ export interface TypesTools {
     types_get: {
         params: TypesGetParams;
         result: TypesGetResult;
+    };
+    // (undocumented)
+    types_guide: {
+        params: TypesGuideParams;
+        result: TypesGuideResult;
     };
     // (undocumented)
     types_list: {
@@ -2478,6 +2683,9 @@ export interface WindowPort {
 
 // @public
 export const windowPort: (input: WindowPort) => Port;
+
+// @public
+export const WRITTEN_PATTERN: RegExp;
 
 // (No @packageDocumentation comment for this package)
 

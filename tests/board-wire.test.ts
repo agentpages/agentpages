@@ -54,19 +54,19 @@ const inserting = (element: object): object => ({ op: "insert", elements: [eleme
 const placing = (more: object): object => ({ op: "place", target: { element: "a" }, at: { free: true }, ...more });
 
 const WRONG: [string, object, unknown[]][] = [
-  ["an op that there is not", { op: "paint" }, [expect.stringMatching(/^ops\.0\.op: Expected .*"insert"/u)]],
-  ["a kind that there is not", inserting({ kind: "frame" }), [expect.stringMatching(/^ops\.0\.elements\.0\.kind: Expected .*"sticky"/u)]],
-  ["a property that there is not", inserting({ kind: "sticky", colour: "red" }), [expect.stringMatching(/^ops\.0\.elements\.0\.colour: Expected one of id, kind, at, holds, size, /u)]],
-  ["a colour that is no name", inserting({ kind: "sticky", fill: "#fff" }), [expect.stringMatching(/^ops\.0\.elements\.0\.fill: Expected .*"yellow"/u)]],
-  ["what a group holds", inserting({ kind: "group", holds: [{ kind: "text", at: [0.5, 0] }] }), ["ops.0.elements.0.holds.0.at.0: Expected integer"]],
-  ["a coordinate beyond the board", inserting({ kind: "text", at: [0, 1_000_001] }), ["ops.0.elements.0.at.1: Expected <=1000000"]],
-  ["a side of nothing", inserting({ kind: "text", size: [0, 1] }), ["ops.0.elements.0.size.0: Expected >=1"]],
-  ["a size of three", inserting({ kind: "text", size: [1, 1, 1] }), ["ops.0.elements.0.size.2: Expected never"]],
-  ["a target of no form", { op: "copy", target: { id: "a" } }, ["ops.0.target: Expected { element }, { elements } or { where }"]],
-  ["a spot of no form", placing({ at: { x: 1 } }), ["ops.0.at: Expected { x, y }, { beside, side, gap? } or { free: true }"]],
-  ["a gap below nothing", placing({ arrange: { as: "row", gap: -1 } }), ["ops.0.arrange.gap: Expected >=0"]],
-  ["a grid without columns", placing({ arrange: { as: "grid", columns: 0 } }), ["ops.0.arrange.columns: Expected >=1"]],
-  ["a set of a place", { op: "set", target: { element: "a" }, set: { at: [0, 0] } }, [expect.stringMatching(/^ops\.0\.set\.at: Expected one of size, /u)]],
+  ["an op that there is not", { op: "paint" }, [expect.stringMatching(/^ops\.0\.op: must be "insert", .*, not the text "paint"\.$/u)]],
+  ["a kind that there is not", inserting({ kind: "frame" }), [expect.stringMatching(/^ops\.0\.elements\.0\.kind: must be "sticky", .*, not the text "frame"\.$/u)]],
+  ["a property that there is not", inserting({ kind: "sticky", colour: "red" }), ["ops.0.elements.0.colour: there is no such field. Did you mean color?"]],
+  ["a colour that is no name", inserting({ kind: "sticky", fill: "#fff" }), [expect.stringMatching(/^ops\.0\.elements\.0\.fill: must be .*"yellow", .*, not the text "#fff"\.$/u)]],
+  ["what a group holds", inserting({ kind: "group", holds: [{ kind: "text", at: [0.5, 0] }] }), ["ops.0.elements.0.holds.0.at.0: must be a whole number from -1000000 to 1000000, not 0.5."]],
+  ["a coordinate beyond the board", inserting({ kind: "text", at: [0, 1_000_001] }), ["ops.0.elements.0.at.1: must be a whole number from -1000000 to 1000000, not 1000001."]],
+  ["a side of nothing", inserting({ kind: "text", size: [0, 1] }), ["ops.0.elements.0.size.0: must be a whole number from 1 to 20000, not 0."]],
+  ["a size of three", inserting({ kind: "text", size: [1, 1, 1] }), ["ops.0.elements.0.size: must be a list of exactly two whole numbers, the width and the height, such as [200, 100], not a list."]],
+  ["a target of no form", { op: "copy", target: { id: "a" } }, ['ops.0.target: must be { "element": "…" }, { "elements": ["…"] } or { "where": {} }, not an object with id.']],
+  ["a spot of no form", placing({ at: { x: 1 } }), ["ops.0.at.y: missing. It must be a whole number from -1000000 to 1000000."]],
+  ["a gap below nothing", placing({ arrange: { as: "row", gap: -1 } }), ["ops.0.arrange.gap: must be a whole number from 0 to 20000, not -1."]],
+  ["a grid without columns", placing({ arrange: { as: "grid", columns: 0 } }), ["ops.0.arrange.columns: must be a whole number from 1 to 20000, not 0."]],
+  ["a set of a place", { op: "set", target: { element: "a" }, set: { at: [0, 0] } }, [expect.stringMatching(/^ops\.0\.set\.at: there is no such field\./u)]],
 ];
 
 test.each(WRONG)("[BOARD-25] %s is refused, with where it is and what may stand there", (...[, op, issues]) => {
@@ -77,7 +77,7 @@ const setting = (set: object): unknown => told(EDIT.params, { ...ids, ops: [{ op
 
 test("[BOARD-25] an end of a line is an id or a point, and words are a text that is not too long", () => {
   expect([setting({ from: { element: "b" } }), setting({ text: "a".repeat(4001) }), setting({ points: "1" })]).toStrictEqual([
-    ["ops.0.set.from: Expected the id of an element or { x, y }"],
+    ['ops.0.set.from: must be the id of an element or { "x": 0, "y": 0 }, not an object with element.'],
     [expect.stringMatching(/^ops\.0\.set\.text: /u)],
     [expect.stringMatching(/^ops\.0\.set\.points: /u)],
   ]);
@@ -87,15 +87,15 @@ const nested = (levels: number): object => Array.from({ length: levels }).reduce
 
 test("[BOARD-9] [BOARD-25] elements far deeper in each other than a board holds are refused before they are looked through", () => {
   expect(told(BoardAskSchema, { ops: [inserting(nested(63))], files: [] })).toStrictEqual({ ops: [inserting(nested(63))], files: [] });
-  expect(told(EDIT.params, { ...ids, ops: [inserting(nested(60_000))] })).toStrictEqual(["ops: Expected elements at most 64 deep in each other"]);
+  expect(told(EDIT.params, { ...ids, ops: [inserting(nested(60_000))] })).toStrictEqual(["ops: must be ops whose elements are at most 64 deep in each other, not a list."]);
 });
 
 const reading = (view: object): unknown => told(READ.params, { pageId: ids.pageId, view });
 
 test("[BOARD-25] views of no form are refused", () => {
   expect([reading({ kind: "outline" }), reading({ kind: "region", box: { x: 0, y: 0, w: 0, h: 1 } }), reading({ kind: "search", text: " " })]).toStrictEqual([
-    [expect.stringMatching(/^view\.kind: Expected .*"since"/u)],
-    ["view.box.w: Expected >=1"],
+    [expect.stringMatching(/^view\.kind: must be .* or "since", not the text "outline"\.$/u)],
+    ["view.box.w: must be a whole number from 1 to 2000000, not 0."],
     [expect.stringMatching(/^view\.text: /u)],
   ]);
 });

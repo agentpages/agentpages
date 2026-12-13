@@ -1,7 +1,8 @@
 import type { Answer } from "@agentpages/protocol";
 import { expect, test } from "vitest";
-import { ALICE, ask, BASE_URL, call, callEach, COMMIT, committed, committing, declaring, errorOf, op, PAGE, PUBLISHED, publishing, put, saved, TYPED_PAGE, uuid, world, type World } from "./support/store.ts";
+import { ALICE, ask, BASE_URL, call, callEach, COMMIT, committed, committing, declaring, errorOf, op, PAGE, PUBLISHED, publishing, put, saved, UNANSWERED, uuid, world, type World } from "./support/store.ts";
 import { editing, LIVE_PAGE, merge, REMOVE } from "./support/texts.ts";
+import { TYPED_PAGE } from "./support/typed-page.ts";
 
 interface Scenario {
   tool: string;
@@ -78,7 +79,7 @@ const undisturbed = async (scenario: Scenario): Promise<{ answer: Answer; effect
 
 const unavailable = {
   kind: "failure",
-  failure: { error: "Unavailable", retryable: true, requestId: expect.any(String) as unknown, message: "The storage did not answer. Repeat the request with the same opId." },
+  failure: { error: "Unavailable", retryable: true, requestId: expect.any(String) as unknown, message: UNANSWERED },
 };
 
 interface Crash {
@@ -160,7 +161,7 @@ test("[REL-8] a commit that loses any one of the reads it makes is unavailable a
   const [typed, live] = [await lostReads(TYPED_COMMIT), await lostReads(LIVE_COMMIT)];
   const lost = [...typed, ...live];
 
-  expect(typed).toHaveLength(5);
+  expect(typed).toHaveLength(6);
   expect(live.length).toBeGreaterThan(typed.length);
   expect(lost.map((attempt) => attempt.held)).toStrictEqual(lost.map(() => [true, true, true]));
 });
@@ -208,7 +209,7 @@ test("[REL-8] a request the Store refuses saves nothing", async () => {
 test.each([
   { point: "get", request: ["pages_get", { pageId: PAGE }] },
   { point: "scan", request: ["pages_list", {}] },
-  { point: "getMany", request: ["pages_publish", publishing({ page: 1, baseVersion: 1, op: 2 })] },
+  { point: "get", request: ["pages_publish", publishing({ page: 1, baseVersion: 1, op: 2 })] },
   { point: "get", request: ["types_publish", declaring("deck", 2)] },
 ] as const)("[REL-7] a storage that fails at $point makes $request.0 unavailable, and changes nothing", async ({ point, request }) => {
   const target = await prepared({ tool: "", before: [PUBLISHED], input: {} });

@@ -1,17 +1,16 @@
 import * as v from "valibot";
+import { idOf, MimeTypeSchema, ofPage, OpIdSchema } from "../common/inputs.js";
 import {
   Base64Schema,
   CountSchema,
   EmptySchema,
   IdSchema,
-  JsonObjectSchema,
   NameSchema,
-  ofPage,
   pagingEntries,
   PagingSchema,
   type Raw,
   TimestampSchema,
-  UuidSchema,
+  told,
 } from "../common/schemas.js";
 import { exchange } from "../common/seal.js";
 import type { ExchangeSchemas } from "../common/validate.js";
@@ -31,12 +30,13 @@ const FileInfoSchema: Raw<FileInfo> = v.object({
   updatedBy: ActorSchema,
 });
 
-const put = { opId: UuidSchema, id: IdSchema, name: NameSchema, mimeType: NameSchema, blob: Base64Schema };
+const put = { opId: OpIdSchema, id: IdSchema, name: NameSchema, mimeType: NameSchema, blob: Base64Schema };
 const stored = v.object({ file: FileInfoSchema });
-const get = { id: IdSchema };
+const StoredIdSchema: Raw<string> = idOf("the id of a file, not its name, as files_list returns it");
+const get = { id: StoredIdSchema };
 const got = v.object({ file: FileInfoSchema, blob: Base64Schema });
 const listed = v.object({ files: v.array(FileInfoSchema), nextCursor: v.exactOptional(v.string()) });
-const remove = { opId: UuidSchema, id: IdSchema };
+const remove = { opId: OpIdSchema, id: StoredIdSchema };
 
 export const FILES_METHOD_SCHEMAS: ExchangeSchemas<FilesMethods> = {
   "agentpages/files/put": exchange(v.object(put), stored),
@@ -45,16 +45,11 @@ export const FILES_METHOD_SCHEMAS: ExchangeSchemas<FilesMethods> = {
   "agentpages/files/delete": exchange(v.object(remove), EmptySchema),
 };
 
-export const FILES_TOOL_PARAMS: { readonly [T in keyof FilesTools]: Raw<FilesTools[T]["params"]> } = {
-  files_put: ofPage(put),
-  files_get: ofPage(get),
-  files_list: v.pipe(JsonObjectSchema, ofPage(pagingEntries)),
-  files_delete: ofPage(remove),
-};
+const FilledSchema: Raw<string> = told(v.pipe(Base64Schema, v.minLength(1)), "the bytes of the file as base64 in the standard alphabet, with padding: at least one byte");
 
-export const FILES_TOOL_SCHEMAS: ExchangeSchemas<FilesTools> = {
-  files_put: exchange(FILES_TOOL_PARAMS.files_put, stored),
-  files_get: exchange(FILES_TOOL_PARAMS.files_get, got),
-  files_list: exchange(FILES_TOOL_PARAMS.files_list, listed),
-  files_delete: exchange(FILES_TOOL_PARAMS.files_delete, EmptySchema),
+export const FILES_TOOL_PARAMS: { readonly [T in keyof FilesTools]: Raw<FilesTools[T]["params"]> } = {
+  files_put: ofPage({ ...put, mimeType: MimeTypeSchema, blob: FilledSchema }),
+  files_get: ofPage(get),
+  files_list: ofPage(pagingEntries),
+  files_delete: ofPage(remove),
 };

@@ -1,4 +1,4 @@
-import { type Area, awaitHold, type DragActs, followPointer, make, type PointerNow, scrollAtEdges, type Slot, slotAt } from "@agentpages/parts";
+import { type Area, awaitHold, type DragActs, followPointer, make, type PointerNow, scrollAtEdges, type FlowSlot, slotAt } from "@agentpages/parts";
 import type { Timers } from "@agentpages/protocol";
 
 /** A slide that is dragged, and where it would go. */
@@ -6,7 +6,7 @@ interface StripDrop {
   slide: string;
   /** The line of the strip that it comes beside, by the id of that. */
   beside: string;
-  side: Slot["side"];
+  side: FlowSlot["side"];
 }
 
 interface StripDragPorts {

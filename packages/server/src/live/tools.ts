@@ -5,6 +5,7 @@ import { rememberedBy } from "../pages/keys.js";
 import type { Page } from "../pages/records.js";
 import { existingPage, readablePage } from "../pages/target.js";
 import { type Context, type Handler, mutation, type Outcome, query, type Schemas } from "../pipeline/index.js";
+import { taught } from "../types/guides.js";
 
 type Run<P, R> = (context: Context<P, Page, Agent>, tx: Tx) => Promise<Outcome<R>>;
 
@@ -19,8 +20,8 @@ export const pageEdit = <P extends { opId: string; pageId: string }, R>(schemas:
     target: existingPage(NEED.write),
     remembers: ({ pageId }) => rememberedBy(pageId),
     created: (result) => ({ seq: seqIn(result) }),
-    run,
+    run: taught(run),
   });
 
 /** What an agent who owns a page reads of its live documents. */
-export const pageRead = <P extends { pageId: string }, R>(schemas: Schemas<P, R>, run: Run<P, R>): Handler<P, R, Agent> => query<P, Page, R, Agent>(schemas, { target: readablePage(), run });
+export const pageRead = <P extends { pageId: string }, R>(schemas: Schemas<P, R>, run: Run<P, R>): Handler<P, R, Agent> => query<P, Page, R, Agent>(schemas, { target: readablePage(), run: taught(run) });

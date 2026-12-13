@@ -17,11 +17,11 @@ export default defineConfig({
   resolve: { alias: Object.fromEntries(readdirSync(packagesDir).map(sourceEntry)) },
   test: {
     exclude: ["**/node_modules/**", "**/dist/**", "reports/**", "browser/**"],
-    expect: { requireAssertions: true },
+    expect: { requireAssertions: true, poll: { timeout: 10_000 } },
     testTimeout: 20_000,
     projects: [
       { extends: true, test: { name: "node", exclude: [domTests] } },
-      { extends: true, test: { name: "dom", include: [domTests], environment: "jsdom" } },
+      { extends: true, test: { name: "dom", include: [domTests], environment: "jsdom", setupFiles: ["tests/support/screen.ts"] } },
     ],
   },
 });

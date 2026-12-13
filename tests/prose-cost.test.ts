@@ -1,8 +1,8 @@
-import { proseModel } from "@agentpages/prose";
+import { proseModel, TEXT } from "@agentpages/prose";
 import { Fragment } from "prosemirror-model";
 import { expect, test, vi } from "vitest";
 import * as Y from "yjs";
-import { doneBy, editedIn, kept, type Kept, markerOf, mergedInto, readText, writtenAs } from "./support/prose-live.ts";
+import { doneBy, editedIn, idAt, kept, type Kept, keyOf, markerOf, mergedInto, readText, writtenAs, MAX_UPDATE_BYTES } from "./support/prose-live.ts";
 
 const documentOf = (blocks: number): Kept => writtenAs(Array.from({ length: blocks }, (_, at) => `Paragraph ${String(at)} with **some** words.`).join("\n\n"));
 
@@ -34,10 +34,59 @@ test("[LIVE-3] a keystroke, an edit of one block and a read of a document cost a
   expect(costsIn(2000)).toStrictEqual(costsIn(200));
 });
 
+const FIRST = "Paragraph 0 with some words.";
+
+/** Writes the first letter of the text again, and says so. */
+const writeAgain = (text: Y.Text, yjs: Y.Doc): void => {
+  const was = idAt(text, 0);
+  text.insert(0, FIRST.charAt(0));
+  yjs.getMap("again").set(keyOf(idAt(text, 0)), `1.${keyOf(was)}`);
+};
+
+/** Letters after the last block, and that they are gone again, from an editor whose Yjs keeps what was deleted. */
+const goneAtTheEnd = (document: Kept): Uint8Array => {
+  const yjs = new Y.Doc({ gc: false });
+  Y.applyUpdate(yjs, proseModel.state(document));
+  const [text, before] = [yjs.getText(TEXT), Y.encodeStateVector(yjs)];
+  text.insert(text.length, "gone");
+  text.delete(text.length - 4, 4);
+  return Y.encodeStateAsUpdate(yjs, before);
+};
+
+test.each<[string, (document: Kept) => Uint8Array]>([
+  ["typed into a block", (document) => doneBy(document, (text) => { text.insert(1, "x"); })],
+  ["typed at the end of a block", (document) => doneBy(document, (text) => { text.insert(FIRST.length, "x"); })],
+  ["written again", (document) => doneBy(document, writeAgain)],
+  ["typed after the last block and gone again", goneAtTheEnd],
+])("[PROSE-13] letters %s leave no block to mend, so the text is not read for them", (_what, updateOf) => {
+  const document = documentOf(3);
+  readText(document);
+  const update = updateOf(document);
+
+  expect(readsIn(() => { mergedInto(document, update); })).toBe(0);
+  expect(readText(document)).toContain("Paragraph 2 with");
+});
+
+/** How many times something of a Yjs document is looked at, to see whether it is there, while a keystroke merges. */
+const looksIn = (blocks: number): number => {
+  const document = documentOf(blocks);
+  readText(document);
+  const typed = doneBy(document, (text) => { text.insert(1, "x"); });
+  const look = vi.spyOn(Y.Item.prototype, "deleted", "get");
+  mergedInto(document, typed);
+  const count = look.mock.calls.length;
+  look.mockRestore();
+  return count;
+};
+
+test("[LIVE-3] a keystroke looks at no more of a document of 500 blocks than of one of 50", () => {
+  expect(looksIn(500)).toBe(looksIn(50));
+});
+
 test("[LIVE-2] the state of a document is the same from the log, however many calls came before", () => {
   const document = documentOf(3);
   const typed = doneBy(document, (text) => { text.insert(1, "x"); });
-  proseModel.edit({ ...document, parts: [...document.parts] }, [{ op: "insert", at: { root: true }, side: "end", content: { text: "never saved" } }]);
+  proseModel.edit({ ...document, parts: [...document.parts] }, { edit: [{ op: "insert", at: { root: true }, side: "end", content: { text: "never saved" } }], maxUpdateBytes: MAX_UPDATE_BYTES });
   mergedInto(document, typed);
 
   expect(readText(document)).not.toContain("never saved");
@@ -88,4 +137,28 @@ test.each(LEADS.flatMap((lead) => SPANS.map((words) => lead + words)))("[LIVE-3]
   const document = writtenAs(markdown);
 
   expect(comparisonsIn(() => { expect(readText(document)).toContain(markdown); })).toBe(0);
+});
+
+/** Letters of one person that each are an item of their own, and as many entries that all say they are the same other letters. */
+const manySayings = (document: Kept, count: number): Uint8Array =>
+  doneBy(document, (text, yjs) => {
+    const was = idAt(text, 0);
+    for (let at = 0; at < 2 * count; at += 1) text.insert(0, "y");
+    const { client, clock } = idAt(text, 2 * count - 1);
+    for (let at = 0; at < count; at += 1) yjs.getMap("again").set(keyOf(Y.createID(client, clock + at)), `${String(count)}.${keyOf(was)}`);
+  });
+
+/** How many times something is looked up by its key while an update merges that says so much of the same letters. */
+const lookupsIn = (count: number): number => {
+  const document = writtenAs("x".repeat(count));
+  const update = manySayings(document, count);
+  const look = vi.spyOn(Map.prototype, "get");
+  mergedInto(document, update);
+  const lookups = look.mock.calls.length;
+  look.mockRestore();
+  return lookups;
+};
+
+test("[PROSE-26] twice as many entries that name the same letters take at most twice as many lookups", () => {
+  expect(lookupsIn(400)).toBeLessThanOrEqual(2 * lookupsIn(200));
 });

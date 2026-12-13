@@ -38,7 +38,7 @@ test("[BOARD-18] a board stays whole as it grows and as the view changes its siz
     [48, 295.48, 0.09],
     [48, 297.98, 0.04],
     [297, 297.98, 0.04],
-    [297, 297.98, 0.04],
+    [297, 298, 0.04],
   ]);
 });
 

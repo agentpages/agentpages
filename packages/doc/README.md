@@ -7,36 +7,39 @@ The document type of the [agentpages protocol](../../spec/agentpages.md), and it
 ```ts
 import { docType } from "@agentpages/doc";
 
-const { typeId, title, description, instructions, collections, exports, content } = docType(html);
+const { typeId, title, description, guides, collections, exports, content } = docType(html);
 ```
 
-`docType(html)` is the input of `types_publish` without its `opId` and `baseVersion`. A page of the type has one live collection, `body`, under the model of [@agentpages/prose](../prose/README.md). Its one document, `main`, is the text of the page.
+`docType(html)` is the input of `types_publish` without its `opId` and `baseVersion`. A page of the type has one live collection, `body`, under the model of [@agentpages/prose](../prose/README.md). Its one document, `main`, is the text of the page. [guides](src/type/guides) holds what `types_guide` teaches an agent of documents, a file for each topic. A topic that names a refusal's `code` in backquotes is the `topic` of that refusal.
 
 ## The session
 
 ```ts
-const session = createDocSession({ state, timers, access: capability.access, maxUpdateBytes });
+const session = createDocSession({ state, timers, access: capability.access });
 const stop = session.watch((body, status) => show(body, status));
 ```
 
 `createDocSession` keeps a [Yjs](https://yjs.dev) document equal to the Store's, and saves every change made in it. It has no DOM. `body` is the text that holds the blocks; it is null until the document was read, and another one once the document was deleted and read again.
 
-- **Saving.** Changes are gathered for 250 ms and saved one update at a time: what is made meanwhile is merged into the next, up to `maxUpdateBytes` in each. One change that is larger by itself is refused. `flush()` saves at once.
-- **Reading again.** After a resync, or a save that does not fit or whose outcome is unknown, what the Store has goes into the copy, so undo still works. The copy is made anew, with what the Store does not have yet, when the Store no longer has the rest of it. A delete is an edit like any other: what the person typed and the Store did not have yet stays.
+- **Saving.** Changes are gathered for 250 ms and saved one update at a time: what is made meanwhile is merged into the next, up to the `maxUpdateBytes` of `state.limits` in each. A change that is larger is written as several, and one undo takes all of them back. What an undo says of the letters it brings back goes in the same save as they do. A row of a table, or a block that moves, that is too large by itself is not written, and the person is told. `flush()` saves at once.
+- **Reading again.** After a resync, or a save that does not fit or whose outcome is unknown, what the Store has goes into the copy, so undo still works. The copy keeps what was deleted (`gc: false`): Yjs would collect items that an undo step still leads to. The copy is made anew, with what the Store does not have yet, when the Store no longer has the rest of it. A delete is an edit like any other: what the person typed and the Store did not have yet stays.
 - **Read only.** With the `access` `"read"` from the start. After `Forbidden`, `NotFound` or `LimitExceeded`, once the view is torn down, or when the same update does not fit twice, nothing more is saved, and the person's text stays on the screen.
 - **Holding.** Between `hold()` and the cancel it returns, what others write waits.
 
 ## The editor
 
 ```ts
-const editor = mountDocEditor(element, { state, timers, random, access, maxUpdateBytes, openLink });
+const editor = mountDocEditor(element, { state, timers, random, access, openLink });
 ```
 
-`mountDocEditor` makes a session and fills an element with a [ProseMirror](https://prosemirror.net) editor of it and a status line. `mountDocView` does so once the [client](../client/README.md) is connected. The build puts that, with [view.css](browser/view.css), into the one file `@agentpages/doc/view.html`, the `html` of `docType`. It loads nothing and runs under the default policy of MCP Apps.
+`mountDocEditor` makes a session and fills an element with a [ProseMirror](https://prosemirror.net) editor of it and a status line. `mountDocView` does so once the [client](../client/README.md) is connected. The build puts that, with [view.css](browser/view.css) and [menus.css](browser/menus.css), into the one file `@agentpages/doc/view.html`, the `html` of `docType`. It loads nothing and runs under the default policy of MCP Apps.
 
-- **Keys.** Tab and Shift-Tab put items into others and take them out. Enter on an empty item, or after an empty line at the end of code, leaves it. Backspace at the start of a block makes it a paragraph. Mod-Enter ticks a task. Mod-Alt-1 to 6 make headings, and Mod-Shift-7, 8 and 9 lists. Escape leaves the editor, so that Tab goes on.
+- **Keys.** Tab and Shift-Tab put items into others and take them out. Enter on an empty item, or after an empty line at the end of code, leaves it. Backspace at the start of a block makes it a paragraph. Mod-Enter ticks a task. Mod-Alt-1 to 6 make headings, and Mod-Shift-7, 8 and 9 lists. Mod-U underlines, Mod-Shift-H highlights, Mod-K links, Mod-Shift-L, E and R align, Shift-Alt-Up and Down move blocks, Mod-D duplicates them. Mod-/ opens the menu of a block and Alt-F10 the bubble. Escape leaves the editor, so that Tab goes on.
 - **Markdown.** `#` to `######`, `-`, `1.`, `[ ]` and `>` with a space, three backticks and three dashes, at the start of a paragraph; signs around words; an address before a space. Backspace right after takes a block back.
-- **Pasting.** ProseMirror's parser reads the HTML, with rules of its own in [parser.ts](src/dom/paste/parser.ts). It cannot tell the cells of a table apart, and does not collapse the spaces of a page, so [html.ts](src/dom/paste/html.ts) does that first. An address is pasted as a link.
-- **Links.** A click opens a link of a read-only document, through `openLink`. While editing it places the cursor, and ⌘-click or Ctrl-click opens the link. The link's title says which.
+- **Pasting.** ProseMirror's parser reads the HTML, with rules of its own in [parser.ts](src/dom/paste/parser.ts). It does not collapse the spaces of a page, so [html.ts](src/dom/paste/html.ts) does that first. An address is pasted as a link, and lines with tabs from a spreadsheet as a table.
+- **Menus.** [menus](src/dom/menus) are plain DOM beside the editor: a bubble over selected words, a handle at the start of the block under the pointer (or of the caret, on a phone) to drag it by or open its menu, a slash menu of what to insert, a box for the link at the caret, and the page's style. A menu takes a key before the editor does. Arrow keys go from button to button, and Escape goes back.
+- **Structure.** [structure](src/dom/structure) numbers footnotes and keeps tables of contents current with decorations, and keeps which toggles are open, which is the reader's own and is never saved. The caret opens a toggle it goes into.
+- **Links.** A click opens a link of a read-only document, through `openLink`. While editing it places the cursor, and ⌘-click or Ctrl-click opens the link. The link's title says which. A link to a heading goes to it.
+- **Tables.** [tables](src/dom/tables) shows a table in a box that scrolls sideways, with the widths of its columns. Tab and Shift-Tab go from cell to cell, and Tab in the last one adds a row. A selection across cells selects the cells, as [prosemirror-tables](https://github.com/ProseMirror/prosemirror-tables) does, without the repair it makes of tables: the Store makes that. Grips above the column and before the row of the caret open their menus; bars at the edges add a column or a row; a border is dragged to make a column wider.
 - **Lists.** Blocks are siblings on the screen, so [depths.ts](src/dom/depths.ts) makes the CSS that indents and counts them.
-- **Writing together.** [live](src/dom/live) binds the editor to the Yjs text. Each step of the person is written from the positions it replaced ([steps.ts](../prose/src/model/steps.ts)), and a change larger than the Store takes is written as several, and what others change is shown as one step over the blocks it touched, so the caret keeps its place ([binding.ts](src/dom/live/binding.ts)). New blocks get ids, and undo takes back only what the person did. A block that the editor does not know is left as it is, and pauses the typing.
+- **Writing together.** [live](src/dom/live) binds the editor to the Yjs text. Each step of the person is written from the positions it replaced ([steps.ts](../prose/src/model/steps.ts)), and a change larger than the Store takes is written as several. What others change is shown as one step over the blocks it touched, so the caret keeps its place ([binding.ts](src/dom/live/binding.ts)). Blocks that the person moves, with the keys, the handle or a drop, are written where they go as the same letters and marker ([moved.ts](../prose/src/model/moved.ts)), and the caret goes with a block that others move. A link is kept beside the text, so a change of those entries draws the document again where it differs. New blocks get ids, and undo takes back only what the person did. A block that the editor does not know is left as it is, and pauses the typing.

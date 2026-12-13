@@ -1,10 +1,11 @@
-import { blockOf, differenceOf, type Run, runsIn, stepWritten, Unreadable } from "@agentpages/prose";
+import { againOf, blockOf, complete, differenceOf, groupsIn, isTyping, readOr, type Run, spansOf, stepsWritten, tooLargeOf, typeOfGroup, type TooLarge, Unreadable, yjsOf } from "@agentpages/prose";
 import { Fragment, type Node } from "prosemirror-model";
 import { type EditorState, Plugin, PluginKey, type Transaction } from "prosemirror-state";
-import { ReplaceStep } from "prosemirror-transform";
-import type { EditorView } from "prosemirror-view";
+import { ReplaceStep, Transform } from "prosemirror-transform";
 import * as Y from "yjs";
+import { followed } from "../caret.js";
 import { schema } from "../schema/schema.js";
+import { cellsFollowed } from "../tables/selected.js";
 
 /**
  * The origin of what the editor writes into the text, and the key of what the binding knows: whether the text holds
@@ -12,39 +13,43 @@ import { schema } from "../schema/schema.js";
  */
 export const BINDING: PluginKey<boolean> = new PluginKey<boolean>();
 
-/** The runs of a text, and an empty paragraph for a text that has none. */
-const shownIn = (text: Y.Text): Run[] => {
-  const runs = runsIn(text);
-  return runs.length === 0 ? [{ marker: null, ops: [], start: 0 }] : runs;
+/** What says of a transaction that the editor completes with it what the person did. */
+export const COMPLETING = "completing";
+
+/** The runs of one block of a text: one, or all those of a table. */
+type Group = readonly Run[];
+
+/** The blocks of a text, and an empty paragraph for a text that has none. */
+const shownIn = (text: Y.Text): Group[] => {
+  const groups = groupsIn(text);
+  return groups.length === 0 ? [[{ marker: null, ops: [], start: 0 }]] : groups;
 };
 
 const made = (nodes: readonly Node[]): Node => schema.node("doc", null, nodes);
 
-const blocksOf = (runs: readonly Run[]): Node[] => runs.map((run) => blockOf(run, schema));
+const blocksOf = (groups: readonly Group[]): Node[] => groups.map((group) => blockOf(group, schema));
 
-/** What a read gives, or null when the text holds what this editor does not know. */
-const readOrNull = <T>(read: () => T): T | null => {
-  try {
-    return read();
-  } catch (error) {
-    if (error instanceof Unreadable) return null;
-    throw error;
-  }
-};
-
-/** The document of a text, as this editor shows it, or null when it holds what this editor does not know. */
-export const documentOf = (text: Y.Text): Node | null => readOrNull(() => made(blocksOf(shownIn(text))));
+/** The document of a text, as this editor shows it, or why it cannot when the text holds what this editor does not know. */
+export const documentOf = (text: Y.Text): Node | Unreadable => readOr(() => made(blocksOf(shownIn(text))));
 
 type Events = readonly Y.YEvent<Y.AbstractType<unknown>>[];
+
+type Change = Y.YEvent<Y.AbstractType<unknown>>["delta"][number];
+
+/** How many places of the text a part of a change is, as it is after it. */
+const lengthOf = ({ retain = 0, insert = "" }: Change): number => retain + (typeof insert === "string" ? insert.length : 1);
+
+/** Whether a part of a change may end the block before it, or undo its end: a marker comes, or anything goes. */
+const isCut = ({ insert = "", delete: removed }: Change): boolean => typeof insert !== "string" || removed !== undefined;
 
 /** Where what a change of the letters and markers of the text touched begins and ends, as it is after it. */
 const changedIn = ({ delta }: Y.YEvent<Y.AbstractType<unknown>>): number[] => {
   const places: number[] = [];
   let at = 0;
-  for (const { retain = 0, insert, delete: removed = 0, attributes } of delta) {
-    const length = retain + (typeof insert === "string" ? insert.length : Number(insert !== undefined));
-    if (attributes !== undefined || insert !== undefined || removed > 0) places.push(at, at + length);
-    at += length;
+  for (const change of delta) {
+    const end = at + lengthOf(change);
+    if (change.retain === undefined || change.attributes !== undefined) places.push(Math.max(0, at - Number(isCut(change))), end);
+    at = end;
   }
   return places;
 };
@@ -58,8 +63,8 @@ const touchedIn = (events: Events, runs: readonly Run[]): [number, number] => {
   return [Math.min(...places), Math.max(...places)];
 };
 
-/** The run that a place of the text is in. */
-const runAt = (runs: readonly Run[], at: number): number => runs.findLastIndex(({ start }) => start <= at);
+/** The block that a place of the text is in. */
+const blockAt = (groups: readonly Group[], at: number): number => groups.findLastIndex(([run]) => run !== undefined && run.start <= at);
 
 /** Replaces what differs between what is at a position of the editor and what a node holds. */
 const contentReplaced = (tr: Transaction, [from, was, now]: [number, Fragment, Node]): void => {
@@ -67,68 +72,97 @@ const contentReplaced = (tr: Transaction, [from, was, now]: [number, Fragment, N
   if (difference !== null) tr.step(new ReplaceStep(from + difference.start, from + difference.was, now.slice(difference.start, difference.now)));
 };
 
-/** Makes a block of the editor another of the same type: its attributes, then what differs of its letters. */
-const blockReplaced = (tr: Transaction, [pos, at, now]: [number, number, Node]): void => {
-  const was = tr.doc.child(at);
-  if (!was.hasMarkup(now.type, now.attrs)) tr.setNodeMarkup(pos, now.type, now.attrs);
-  contentReplaced(tr, [pos + 1, was.content, now]);
+/** Makes blocks, rows or cells of the editor that follow each other as many others. */
+const allReplaced = (tr: Transaction, [from, nodes]: [number, readonly Node[]]): void => {
+  nodes.reduce((pos, node) => {
+    blockReplaced(tr, [pos, node]);
+    return pos + node.nodeSize;
+  }, from);
 };
 
-const typesOf = (nodes: readonly Node[]): string => nodes.map(({ type }) => type.name).join();
+/** Makes a block of the editor, or a part of a table, another of the same type: its attributes, then what differs in it. */
+const blockReplaced = (tr: Transaction, [pos, now]: [number, Node]): void => {
+  const was = tr.doc.resolve(pos).nodeAfter;
+  if (was === null || was.type !== now.type) {
+    contentReplaced(tr, [pos, Fragment.from(was), made([now])]);
+    return;
+  }
+  if (!was.hasMarkup(now.type, now.attrs)) tr.setNodeMarkup(pos, now.type, now.attrs);
+  if (!now.isTextblock && was.childCount === now.childCount) allReplaced(tr, [pos + 1, now.children]);
+  else contentReplaced(tr, [pos + 1, was.content, now]);
+};
 
 /** Makes the blocks of an editor from one to the one before another the given ones, changing only what differs, so that the caret keeps its place. */
 const replaced = ({ tr, doc }: EditorState, [first, end, nodes]: [number, number, Node[]]): Transaction => {
   const from = doc.children.slice(0, first).reduce((pos, node) => pos + node.nodeSize, 0);
   const was = doc.children.slice(first, end);
-  if (typesOf(was) !== typesOf(nodes)) {
-    contentReplaced(tr, [from, Fragment.from(was), made(nodes)]);
-    return tr;
-  }
-  let pos = from;
-  for (const [at, node] of nodes.entries()) {
-    blockReplaced(tr, [pos, first + at, node]);
-    pos += node.nodeSize;
-  }
+  if (was.length === nodes.length) allReplaced(tr, [from, nodes]);
+  else contentReplaced(tr, [from, Fragment.from(was), made(nodes)]);
   return tr;
 };
 
-/** The blocks that a change of the text touched, made anew: where they begin, where those they replace end, and the blocks. */
+/** How many blocks are of the same types at the start of two lists. */
+const alikeIn = (was: readonly string[], now: readonly string[]): number => {
+  const end = now.findIndex((type, at) => type !== was[at]);
+  return end === -1 ? now.length : end;
+};
+
+/**
+ * The blocks that a change of the text touched, made anew: where they begin, where those they replace end, and the
+ * blocks. One marker that comes or goes can make a table of many blocks, or many blocks of a table.
+ */
 const touchedBlocks = (text: Y.Text, [events, doc]: [Events, Node]): [number, number, Node[]] => {
-  const runs = shownIn(text);
-  const [low, high] = touchedIn(events, runs);
-  const [first, end] = [runAt(runs, low), runAt(runs, high) + 1];
-  return [first, doc.childCount - (runs.length - end), blocksOf(runs.slice(first, end))];
+  const groups = shownIn(text);
+  const [low, high] = touchedIn(events, groups.flat());
+  const [was, now] = [doc.children.map(({ type }) => type.name), groups.map(typeOfGroup)];
+  const first = Math.min(blockAt(groups, low), alikeIn(was, now));
+  const end = Math.max(blockAt(groups, high) + 1, now.length - alikeIn(was.toReversed(), now.toReversed()));
+  return [first, doc.childCount - (groups.length - end), blocksOf(groups.slice(first, end))];
 };
 
 /** All the blocks of the text, in place of all those of the editor. */
 const allBlocks = (text: Y.Text, doc: Node): [number, number, Node[]] => [0, doc.childCount, blocksOf(shownIn(text))];
 
 /**
- * Shows in the editor what others changed in the text: the blocks it touched, and of them only what differs. What it
- * cannot read stops it until the whole text can be read again.
+ * Makes an editor show what changed in the text without it: the blocks it touched, and of them only what differs. What
+ * it cannot read stops it until the whole text can be read again.
  */
-const shownChange = (view: EditorView, [text, events]: [Y.Text, Events]): void => {
-  const { doc } = view.state;
-  const touched = readOrNull(() => (isForeign(view.state) ? allBlocks(text, doc) : touchedBlocks(text, [events, doc])));
-  view.dispatch(touched === null ? view.state.tr.setMeta(BINDING, true) : replaced(view.state, touched).setMeta(BINDING, false));
+const shownChange = (state: EditorState, [text, events]: [Y.Text, Events | "all"]): Transaction => {
+  const { doc } = state;
+  const touched = readOr(() => (events === "all" || isForeign(state) ? allBlocks(text, doc) : touchedBlocks(text, [events, doc])));
+  return touched instanceof Unreadable ? state.tr.setMeta(BINDING, true) : followed(cellsFollowed(replaced(state, touched), state), state).setMeta(BINDING, false);
 };
 
-/** Whether a transaction is of the person, and not one that shows what others changed. */
+/** Whether a transaction is of the person, and not one that shows what changed without it. */
 export const isOwn = (transaction: Transaction): boolean => transaction.docChanged && transaction.getMeta(BINDING) === undefined;
 
 /** The text that a person writes into, and the most bytes that one change of it takes. */
 export interface Bound {
   text: Y.Text;
   most: number;
+  /** Is told when a change is stopped, for a part of it that cannot be parted is larger than that. */
+  stopped: (unit: TooLarge) => void;
 }
 
-/** Writes into the text what the person did, step by step. */
-const written = ({ text, most }: Bound, transactions: readonly Transaction[]): void => {
-  for (const { steps, docs, doc } of transactions.filter(isOwn)) {
-    steps.forEach((step, at) => {
-      stepWritten(text, [{ was: docs[at] ?? doc, now: docs[at + 1] ?? doc, map: step.getMap() }, { origin: BINDING, most }]);
-    });
-  }
+/** Writes into the text what the person did. Returns whether more went from the text than from the editor. */
+const written = ({ text, most }: Bound, transactions: readonly Transaction[]): boolean => {
+  const own = transactions.filter(isOwn);
+  return own.length > 0 && stepsWritten(text, [own, { origin: BINDING, most }]);
+};
+
+/** What the editor adds to a change that left a document, under other names: every name is as long. */
+const addedTo = (doc: Node): Transform => {
+  const edit = new Transform(doc);
+  complete(edit, Math.random);
+  return edit;
+};
+
+/** Whether a change of the person can be written, and says so when it cannot. What the editor adds to one is written with it. */
+const isWritable = ({ text, most, stopped }: Bound, transaction: Transaction): boolean => {
+  if (transaction.getMeta(COMPLETING) === true || isTyping(transaction)) return true;
+  const unit = tooLargeOf(text, [[transaction, addedTo(transaction.doc)], most]);
+  if (unit !== undefined) stopped(unit);
+  return unit === undefined;
 };
 
 /** Keeps an editor and a Yjs text the same: what the person does goes to the text, and what others do to the editor. */
@@ -142,16 +176,20 @@ export const binding = (bound: Bound, foreign: boolean): Plugin<boolean> =>
         return typeof said === "boolean" ? said : known;
       },
     },
-    filterTransaction: (transaction, state) => !isForeign(state) || !isOwn(transaction),
-    appendTransaction: (transactions) => {
-      written(bound, transactions);
-      return null;
-    },
+    filterTransaction: (transaction, state) => !isOwn(transaction) || (!isForeign(state) && isWritable(bound, transaction)),
+    appendTransaction: (...[transactions, , state]) => (written(bound, transactions) ? shownChange(state, [bound.text, "all"]) : null),
     view: (view) => {
       const observe = (events: Y.YEvent<Y.AbstractType<unknown>>[], transaction: Y.Transaction): void => {
-        if (transaction.origin !== BINDING) shownChange(view, [bound.text, events]);
+        if (transaction.origin !== BINDING) view.dispatch(shownChange(view.state, [bound.text, events]));
       };
-      bound.text.observeDeep(observe);
+      const { text } = bound;
+      const [spans, again] = [spansOf(yjsOf(text)), againOf(yjsOf(text))];
+      const observeMarks = (event: Y.YMapEvent<unknown>, transaction: Y.Transaction): void => {
+        if (transaction.origin !== BINDING && (event.target === spans || spans.size > 0)) view.dispatch(shownChange(view.state, [text, "all"]));
+      };
+      text.observeDeep(observe);
+      spans.observe(observeMarks);
+      again.observe(observeMarks);
       return {};
     },
   });

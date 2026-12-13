@@ -3,6 +3,7 @@ import { mountShell } from "@agentpages/shell";
 import { expect, onTestFinished, vi } from "vitest";
 import { CAPABILITY, heads, settle } from "./host.ts";
 import { isObject, type JsonObject } from "./json.ts";
+import { locksOf } from "./locks.ts";
 import { listed, opened, openedResult, result, SRC, thread } from "./shell.ts";
 
 const PATH = "/p/1/the-secret";
@@ -123,6 +124,7 @@ const serverOf = (scripts: Partial<Server>): Server => ({
 export const serving = (scripts: Partial<Server> = {}): Server => {
   const server = serverOf(scripts);
   vi.stubGlobal("fetch", fetchFrom(server));
+  Object.assign(navigator, { locks: locksOf() });
   return server;
 };
 

@@ -7,7 +7,7 @@ The type of slides of the [agentpages protocol](../../spec/agentpages.md), and t
 ```ts
 import { slidesType } from "@agentpages/slides";
 
-const { typeId, title, description, instructions, collections, exports, content } = slidesType(html);
+const { typeId, title, description, guides, collections, exports, content } = slidesType(html);
 ```
 
 `slidesType(html)` is the input of `types_publish` without its `opId` and `baseVersion`. Section 6.3 of the spec says what its collections hold. `words` has a document for each element that holds something; only [words](src/words) knows of it.

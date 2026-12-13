@@ -47,7 +47,7 @@ test("[PKG-9] a restore removes what came since and brings back what was lost un
 });
 
 const editing = (document: LiveDocument, text: unknown): unknown => {
-  const verdict = lettersModel.edit(document, text);
+  const verdict = lettersModel.edit(document, { edit: text, maxUpdateBytes: 256 });
   return verdict.ok ? { change: told(document, verdict.value.change), answer: verdict.value.answer } : verdict.refusal;
 };
 

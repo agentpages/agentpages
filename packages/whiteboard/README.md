@@ -7,7 +7,7 @@ The type of whiteboards of the [agentpages protocol](../../spec/agentpages.md), 
 ```ts
 import { whiteboardType } from "@agentpages/whiteboard";
 
-const { typeId, title, description, instructions, collections, exports, content } = whiteboardType(html);
+const { typeId, title, description, guides, collections, exports, content } = whiteboardType(html);
 ```
 
 `whiteboardType(html)` is the input of `types_publish` without its `opId` and `baseVersion`.

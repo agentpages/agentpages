@@ -242,16 +242,26 @@ test("[DECK-69] a change that the Store refuses is gone, and said so until the n
 });
 
 test("[DECK-69] a change that waits for the Store is kept, said when it takes long, and saved once", async () => {
+  const deck = await editDeck(BOXES, { leaves: [COMMIT] });
+  move(deck, { x: 100 });
+  await deck.pass(1999);
+  const told = [statusOf(deck)];
+  await deck.pass(1);
+  told.push(statusOf(deck));
+  deck.answer();
+  await deck.pass();
+
+  expect([...told, statusOf(deck), placeOf(deck, "A")]).toStrictEqual(["", "Saving…", "", "300 200 300 200"]);
+});
+
+test("[REL-21] a person whose change gets no answer is told that they are offline, until it is saved", async () => {
   const deck = await editDeck(BOXES);
   deck.denied.set(COMMIT, "Unavailable");
   move(deck, { x: 100 });
-  await deck.pass(1999);
-  const early = statusOf(deck);
-  await deck.pass(1);
-  const late = statusOf(deck);
+  await deck.pass();
+  const offline = statusOf(deck);
   deck.denied.clear();
   await deck.pass(5000);
-  await deck.pass(5000);
 
-  expect([early, late, statusOf(deck), placeOf(deck, "A")]).toStrictEqual(["", "Saving…", "", "300 200 300 200"]);
+  expect([offline, statusOf(deck), placeOf(deck, "A")]).toStrictEqual(["Offline, will save when reconnected", "", "300 200 300 200"]);
 });

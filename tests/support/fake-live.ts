@@ -14,6 +14,10 @@ export interface FakeLive {
   followers: LiveFollower[];
   /** How many of them were stopped. */
   stopped: () => number;
+  /** Says whether the saves are answered, to whoever watches it. */
+  answering: (answered: boolean) => void;
+  /** How many watch that. */
+  watching: () => number;
 }
 
 const refuse = (): Promise<never> => Promise.reject(new Error("An editor reads no history."));
@@ -22,10 +26,13 @@ const refusing = (): never => {
   throw new Error("An editor only uses its live document.");
 };
 
-const stateWith = (live: LiveHandle): State => ({ get: refusing, list: refusing, commit: refusing, watchUnsent: refusing, follow: refusing, live: () => live });
+const LIMITS = { maxDocumentBytes: 1024, maxLiveBytes: 1_000_000, maxOpsPerCommit: 10, liveChanges: true, models: [] };
 
-export const fakeLive = (): FakeLive => {
+const stateWith = (live: LiveHandle, given: Pick<State, "limits" | "watchUnsent">): State => ({ ...given, get: refusing, list: refusing, commit: refusing, follow: refusing, live: () => live });
+
+export const fakeLive = (maxUpdateBytes: number): FakeLive => {
   const [sent, followers]: [Sent[], LiveFollower[]] = [[], []];
+  const watchers = new Set<Parameters<State["watchUnsent"]>[0]>();
   let stopped = 0;
   const live: LiveHandle = {
     follow: (to) => {
@@ -48,7 +55,17 @@ export const fakeLive = (): FakeLive => {
     history: refuse,
     at: refuse,
   };
-  return { state: stateWith(live), sent, followers, stopped: () => stopped };
+  const watchUnsent: State["watchUnsent"] = (listen) => {
+    watchers.add(listen);
+    listen(0, true);
+    return () => {
+      watchers.delete(listen);
+    };
+  };
+  const answering = (answered: boolean): void => {
+    watchers.forEach((listen) => { listen(1, answered); });
+  };
+  return { state: stateWith(live, { limits: { ...LIMITS, maxUpdateBytes }, watchUnsent }), sent, followers, stopped: () => stopped, answering, watching: () => watchers.size };
 };
 
 /** The outcome of a save that the Store took. */

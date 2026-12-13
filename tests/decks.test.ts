@@ -3,8 +3,8 @@ import { expect, test } from "vitest";
 import { agentOf, called, type Server, started } from "./support/app.ts";
 import { commitIn, doing, noticesIn, opening, sent } from "./support/deck-person.ts";
 import { type AgentDeck, elementOf, idsOn, newDeck, orderIn, PILOT, slideOf, slides, themeOf } from "./support/deck-tools.ts";
-import { DECK_PORTS } from "./support/stored-deck.ts";
-import { ADVERTISED, ALICE, inTurn, op, PAGE, resultOf, uuid, world } from "./support/store.ts";
+import { DECK_PORTS, WITH_DECKS } from "./support/stored-deck.ts";
+import { ALICE, inTurn, op, PAGE, resultOf, uuid, world } from "./support/store.ts";
 
 test("[DECK-31] [DECK-32] [DECK-33] [DECK-34] [DECK-35] writes a deck in one call, whose ids are those that were sent, and reads it back", async () => {
   const deck = await newDeck();
@@ -243,7 +243,7 @@ test("[DECK-1] a Store that has the models of decks lists both tools, in few wor
 
 test("[DECK-1] a Store that has the models of decks and nothing to edit them with does not start", () => {
   const { models, decks } = DECK_PORTS;
-  const config = { capability: { ...ADVERTISED, state: { maxDocumentBytes: 1024, maxOpsPerCommit: 10, liveChanges: true, maxUpdateBytes: 1000, maxLiveBytes: 1000, models: [...models.keys()] } } };
+  const config = { capability: WITH_DECKS };
 
   expect(() => world({ ports: { models }, config })).toThrow(new RangeError("The Store has the models deck and slide, and no decks to edit them with."));
   expect(() => world({ ports: { models, decks }, config })).not.toThrow();

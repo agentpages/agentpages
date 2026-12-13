@@ -6,7 +6,7 @@ import { attributeOf } from "../source/nodes.js";
 import { type Box, type Inside, isBox, isPre } from "./boxes.js";
 import { type Making, refuse } from "./making.js";
 import { lookIn, type Marks, marksIn, marksOf } from "./marks.js";
-import { flowed, type Piece, spaced } from "./pieces.js";
+import { flowed, type WordPiece, spaced } from "./pieces.js";
 import { reportWords } from "./word-report.js";
 
 /** Words in a line, as runs of one look. */
@@ -25,7 +25,7 @@ export class Wording {
   /** The words of some lines, one under the other. */
   ofLines(lines: readonly Inside[][], around: Environment): SlideWords[] {
     return flowed(
-      lines.flatMap((line, at): Piece[] => {
+      lines.flatMap((line, at): WordPiece[] => {
         const pieces = this.of(line, { around }).map((words) => ({ words, isPre: true }));
         return at === 0 ? pieces : [{ words: { text: "\n" }, isPre: true }, ...pieces];
       }),
@@ -42,7 +42,7 @@ export class Wording {
     return { href };
   }
 
-  #pieces(inside: Inside, { around, marks }: { around: Environment; marks: Marks }): Piece[] {
+  #pieces(inside: Inside, { around, marks }: { around: Environment; marks: Marks }): WordPiece[] {
     if (!isBox(inside)) return [{ words: { ...marks, text: inside.text }, isPre: isPre(around) }];
     if (inside.node.tag === "br") return [{ words: { ...marks, text: "\n" }, isPre: true }];
     reportWords(this.#making, inside);

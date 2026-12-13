@@ -1,4 +1,4 @@
-import { type Problem, type Scope, TOOL_SCHEMAS, type TypeInfo, TypeInfoSchema } from "@agentpages/protocol";
+import { insteadOf, type Issue, type Problem, problemOf, type Scope, TOOL_SCHEMAS, type TypeInfo, TypeInfoSchema } from "@agentpages/protocol";
 import type { Reader } from "@agentpages/storage";
 import { currentContent, type Page } from "../pages/records.js";
 import { parsed } from "../pipeline/index.js";
@@ -13,24 +13,22 @@ type Rule = CompiledSchema | "live";
 /** The rule of a collection. Nothing when the type does not declare the collection. */
 type RuleOf = (collection: string) => Rule | undefined;
 
+type Named = (collection: string) => string;
+
 /** What is wrong with an op on a page of a type. Whatever the type declares, a document can be deleted. */
-const wrongWith = (op: StoreOp, ruleOf: RuleOf): string | undefined => {
-  if (op.op === "delete") return undefined;
+const wrongWith = (op: StoreOp, { ruleOf, instead }: { ruleOf: RuleOf; instead: Named }): Issue[] => {
+  if (op.op === "delete") return [];
   const rule = ruleOf(op.collection);
-  if (rule === undefined) return `the type does not declare the collection ${op.collection}`;
-  if (op.op !== "put") return rule === "live" ? undefined : `the collection ${op.collection} is not live`;
-  if (rule === "live") return `the collection ${op.collection} is live`;
-  const [issue] = rule.check(op.data);
-  return issue && `${["data", ...(issue.path ?? [])].join(".")}: ${issue.message}`;
+  if (rule === undefined) return [{ path: ["collection"], message: `the type of this page has no collection ${op.collection}. ${instead(op.collection)}` }];
+  if (op.op !== "put") return rule === "live" ? [] : [{ path: ["op"], message: `${op.op} is for a live collection, and ${op.collection} is not one. Send a put with the whole data.` }];
+  if (rule === "live") return [{ path: ["op"], message: `${op.collection} is live, so a put cannot change it. Use the tool that edits it, such as doc_edit for a document.` }];
+  return rule.check(op.data).map(({ path = [], message }) => ({ path: ["data", ...path], message }));
 };
 
-const firstMisfit = (ops: StoreOp[], ruleOf: RuleOf): Problem | undefined =>
-  ops
-    .flatMap((op, opIndex): Problem[] => {
-      const wrong = wrongWith(op, ruleOf);
-      return wrong === undefined ? [] : [{ error: "InvalidParams", message: `op ${opIndex}: ${wrong}`, opIndex }];
-    })
-    .at(0);
+const misfits = (ops: StoreOp[], rules: { ruleOf: RuleOf; instead: Named }): Problem | undefined => {
+  const [first, ...rest] = ops.flatMap((op, opIndex) => wrongWith(op, rules).map(({ path = [], message }): Issue => ({ path: ["ops", opIndex, ...path], message })));
+  return first && problemOf([first, ...rest]);
+};
 
 export interface Fitting {
   page: Page;
@@ -41,7 +39,7 @@ export interface Fitting {
 
 /** What the type of a page makes of a commit. */
 export interface Typed {
-  /** The first op it does not allow. */
+  /** What it does not allow. */
   wrong: Problem | undefined;
   /** The model of each of its live collections. */
   models: ReadonlyMap<string, string>;
@@ -50,22 +48,24 @@ export interface Typed {
 const ANYTHING: CompiledSchema = { check: () => [] };
 
 /** A page of html, and a viewer's own scope, hold whatever is put there, and nothing live. */
-const untyped = (ops: StoreOp[]): Typed => ({ wrong: firstMisfit(ops, () => ANYTHING), models: new Map() });
+const untyped = (ops: StoreOp[]): Typed => ({ wrong: misfits(ops, { ruleOf: () => ANYTHING, instead: () => "" }), models: new Map() });
 
 type Collections = TypeInfo["collections"];
 
 const modelsIn = (collections: Collections): Map<string, string> =>
   new Map(Object.entries(collections).flatMap(([name, collection]): [string, string][] => ("live" in collection ? [[name, collection.live]] : [])));
 
-/** The model of each live collection of a page. */
-export const liveModels = async (tx: Reader, page: Page): Promise<ReadonlyMap<string, string>> => {
+/** The type of a page with every collection any of its versions declared. Nothing for a page of html. */
+export const collectionsOf = async (tx: Reader, page: Page): Promise<TypeInfo | undefined> => {
   const content = await currentContent(tx, page);
-  if (content.kind !== "type") return new Map();
-  return modelsIn(parsed(TypeInfoSchema, await tx.get(declaredKey(content.typeId))).collections);
+  return content.kind === "type" ? parsed(TypeInfoSchema, await tx.get(declaredKey(content.typeId))) : undefined;
 };
 
+/** The model of each live collection of a page. */
+export const liveModels = async (tx: Reader, page: Page): Promise<ReadonlyMap<string, string>> => modelsIn((await collectionsOf(tx, page))?.collections ?? {});
+
 /**
- * Section 6 of the spec: the first op that the type version the page names now does not allow, because the type does
+ * Section 6 of the spec: every op that the type version the page names now does not allow, because the type does
  * not declare its collection, the collection is live and the op is not, or the other way round, or its data does not
  * match the schema. A collection is live in every version of its type, so it is so even while the version of the page
  * leaves it out. Only the schemas of the collections that the puts name are compiled.
@@ -78,10 +78,11 @@ export const misfit = async (tx: Reader, { page, scope, ops, checks }: Fitting):
   const { typeId, version, collections } = parsed(TOOL_SCHEMAS.types_get.result, named);
   const ever = parsed(TypeInfoSchema, every).collections;
   const declared = new Map(Object.entries(collections));
-  const wrong = firstMisfit(ops, (collection) => {
+  const ruleOf: RuleOf = (collection) => {
     const found = declared.get(collection);
     if (found === undefined || "live" in found) return found && "live";
     return checks.of({ typeId, version, collection }, found.schema);
-  });
+  };
+  const wrong = misfits(ops, { ruleOf, instead: (collection) => insteadOf(collection, [...declared.keys()]) });
   return { wrong, models: modelsIn(ever) };
 };

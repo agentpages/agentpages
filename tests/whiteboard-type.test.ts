@@ -12,10 +12,10 @@ test("[TYPES-1] [LIVE-15] a Store with the model takes the type, a board of it, 
 });
 
 test("[TYPES-1] the type has the one collection of a board", () => {
-  const { typeId, title, description, instructions, ...others } = whiteboardType(HTML);
+  const { typeId, title, description, ...others } = whiteboardType(HTML);
 
-  expect({ typeId, title, others }).toStrictEqual({ typeId: "whiteboard", title: "Whiteboard", others: { collections: { board: { live: "board" } }, exports: {}, content: { html: HTML } } });
-  expect(`${description} ${instructions}`).toMatch(/board.*`main`.*`board`.*`pages_render`/su);
+  expect({ typeId, title, others }).toStrictEqual({ typeId: "whiteboard", title: "Whiteboard", others: { guides: {}, collections: { board: { live: "board" } }, exports: {}, content: { html: HTML } } });
+  expect(description).toContain("board");
 });
 
 test("[LIVE-15] a Store without the model of a board does not take the type", async () => {

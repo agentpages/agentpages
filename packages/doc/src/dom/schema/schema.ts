@@ -1,9 +1,13 @@
-import { type BlockName, depthOf, isKind, type MarkName, schema as base } from "@agentpages/prose";
+import { type AtomName, type BlockName, depthOf, type DocSchema, isKind, type MarkName, schema as base, type TablePart } from "@agentpages/prose";
 import { type Attrs, type DOMOutputSpec, type MarkSpec, type Node, type NodeSpec, Schema } from "prosemirror-model";
-import { attrsOf } from "./blocks.js";
+import { TABLE_SHOWN } from "../tables/schema.js";
+import { attrsOf, isFootnote, isToggle } from "./blocks.js";
 
 /** What every block says in the DOM: the id it is addressed by, and all that another editor needs to read it back. */
-const placeOf = (block: Node): Attrs => ({ "data-block": attrsOf(block).id, "data-depth": depthOf(block) });
+const placeOf = (block: Node): Attrs => {
+  const { id, align = null } = attrsOf(block);
+  return { "data-block": id, "data-depth": depthOf(block), ...(align === null ? {} : { "data-align": align }) };
+};
 
 /** What sets the number of the first item of a list. The style sheet counts on from it. */
 const startOf = (block: Node): Attrs => {
@@ -16,8 +20,14 @@ const boxOf = ({ attrs }: Node): DOMOutputSpec => [
   { class: "checkbox", role: "checkbox", contenteditable: "false", "aria-label": "Done", "aria-checked": String(attrs.checked) },
 ];
 
+const ARROW: DOMOutputSpec = ["span", { class: "arrow", role: "button", contenteditable: "false", "aria-label": "Open or close" }];
+
+const NUMBER: DOMOutputSpec = ["span", { class: "back", role: "link", contenteditable: "false", "aria-label": "Back to the text" }];
+
 const itemOf = (block: Node): DOMOutputSpec => {
   const attrs = { ...placeOf(block), "data-kind": attrsOf(block).kind };
+  if (isToggle(block)) return ["li", attrs, ARROW, ["div", 0]];
+  if (isFootnote(block)) return ["li", attrs, NUMBER, ["div", 0]];
   if (isKind(block, "check")) return ["li", { ...attrs, "data-checked": String(block.attrs.checked) }, boxOf(block), ["div", 0]];
   return ["li", { ...attrs, ...(isKind(block, "ordered") ? startOf(block) : {}) }, 0];
 };
@@ -36,22 +46,33 @@ const textOf = (block: Node): DOMOutputSpec => {
   return tag === undefined ? itemOf(block) : [tag, attrs, 0];
 };
 
-const SHOWN: Record<BlockName, Pick<NodeSpec, "toDOM" | "defining">> = {
+const SHOWN: Record<Exclude<BlockName, "table">, Pick<NodeSpec, "toDOM" | "defining">> = {
   textblock: { defining: true, toDOM: textOf },
   divider: { toDOM: (block) => ["hr", placeOf(block)] },
+  contents: { toDOM: (block) => ["nav", { ...placeOf(block), "data-kind": "contents", "aria-label": "Table of contents" }] },
+  end: { toDOM: () => ["div", { hidden: "" }] },
   pending: { toDOM: (block) => ["div", { ...placeOf(block), "data-kind": "pending", "data-intent": attrsOf(block).intent }, String(block.attrs.intent)] },
 };
 
-const NODES: Record<BlockName | "doc" | "text", NodeSpec> = {
+const NODES: Record<BlockName | TablePart | AtomName | "doc" | "text", NodeSpec> = {
   doc: { content: "block+" },
   textblock: { ...base.nodes.textblock.spec, ...SHOWN.textblock },
   divider: { ...base.nodes.divider.spec, ...SHOWN.divider },
+  contents: { ...base.nodes.contents.spec, ...SHOWN.contents },
   pending: { ...base.nodes.pending.spec, ...SHOWN.pending },
+  end: { ...base.nodes.end.spec, ...SHOWN.end },
+  table: { ...base.nodes.table.spec, ...TABLE_SHOWN.table },
+  row: { ...base.nodes.row.spec, ...TABLE_SHOWN.row },
+  cell: { ...base.nodes.cell.spec, ...TABLE_SHOWN.cell },
   text: base.nodes.text.spec,
+  footnote: { ...base.nodes.footnote.spec, toDOM: ({ attrs }) => ["sup", { "data-note": String(attrs.note) }] },
 };
 
 const MARKS: Record<MarkName, MarkSpec> = {
   link: { ...base.marks.link.spec, toDOM: ({ attrs }) => ["a", { href: String(attrs.href), ...NEW_TAB }, 0] },
+  underline: { ...base.marks.underline.spec, toDOM: () => ["u", 0] },
+  highlight: { ...base.marks.highlight.spec, toDOM: ({ attrs }) => ["mark", { "data-color": String(attrs.color) }, 0] },
+  color: { ...base.marks.color.spec, toDOM: ({ attrs }) => ["span", { "data-color": String(attrs.color) }, 0] },
   bold: { ...base.marks.bold.spec, toDOM: () => ["strong", 0] },
   italic: { ...base.marks.italic.spec, toDOM: () => ["em", 0] },
   strike: { ...base.marks.strike.spec, toDOM: () => ["s", 0] },
@@ -59,4 +80,4 @@ const MARKS: Record<MarkName, MarkSpec> = {
 };
 
 /** The schema of `@agentpages/prose`, as the editor shows it. A document to type in has a block to type in. */
-export const schema: Schema<BlockName | "doc" | "text", MarkName> = new Schema({ nodes: NODES, marks: MARKS });
+export const schema: DocSchema = new Schema({ nodes: NODES, marks: MARKS });

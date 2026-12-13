@@ -1,9 +1,10 @@
-import type { Node } from "prosemirror-model";
+import type { Attrs, Node } from "prosemirror-model";
 import { hashIn, hashOf } from "../model/hash.js";
-import { type Block, blocksOf, depthOf, idOf, isKind, numberOf, withAttrs } from "../model/places.js";
+import { type Block, blocksOf, depthOf, idOf, isKind, isTable, numberOf, withAttrs } from "../model/places.js";
 import { schema } from "../model/schema.js";
 import { cut } from "../model/text.js";
-import { printMarkdown } from "../markdown/print.js";
+import { printMarkdown } from "../markdown/quick.js";
+import { tableLooks, tableStart } from "./tables.js";
 
 const SHORT = 48;
 
@@ -13,26 +14,36 @@ const markerOf = (blocks: readonly Block[], block: Block): string => {
   if (isKind(node, "check")) return node.attrs.checked === true ? "- [x] " : "- [ ] ";
   if (isKind(node, "code")) return `\`\`\`${cut(String(node.attrs.language), SHORT)} `;
   if (isKind(node, "ordered")) return `${String(numberOf(blocks, block))}. `;
-  const markers: Record<string, string> = { bullet: "- ", quote: "> " };
+  const markers: Record<string, string> = { bullet: "- ", quote: "> ", toggle: "<details> ", footnote: `[^${idOf(node)}]: ` };
   return markers[String(node.attrs.kind)] ?? "";
 };
 
 const wordsOf = (blocks: readonly Block[], block: Block): string => {
   const { node } = block;
   if (node.type === schema.nodes.divider) return "---";
+  if (node.type === schema.nodes.contents) return "::toc";
   if (node.type === schema.nodes.pending) return `::pending[${cut(String(node.attrs.intent), SHORT)}]`;
+  if (isTable(node)) return tableStart(node);
   return markerOf(blocks, block) + cut(node.textContent, SHORT);
 };
 
-export const headOf = (blocks: readonly Block[], block: Block): string => `@${idOf(block.node)} ${hashIn(blocks, block)}`;
+/** Attributes that Markdown has no words for. */
+const namedIn = (attrs: Attrs, ...names: string[]): string[] => names.filter((name) => typeof attrs[name] === "string").map((name) => `${name}=${String(attrs[name])}`);
+
+export const headOf = (blocks: readonly Block[], block: Block): string => [`@${idOf(block.node)}`, hashIn(blocks, block), ...namedIn(block.node.attrs, "align"), ...(isTable(block.node) ? tableLooks(block.node) : [])].join(" ");
 
 const indentOf = ({ node }: Block): string => "  ".repeat(depthOf(node));
 
 /** A block in one line: its id, its hash and how it starts. */
-export const lineIn =
+const lineIn =
   (blocks: readonly Block[]) =>
   (block: Block): string =>
     `${headOf(blocks, block)} ${indentOf(block)}${wordsOf(blocks, block)}`.trimEnd();
+
+const EMPTY = 'The document has no text yet. Insert some at { "root": true }.';
+
+/** How every block starts, a line each. */
+export const outlineOf = (blocks: readonly Block[]): string => (blocks.length === 0 ? EMPTY : blocks.map(lineIn(blocks)).join("\n"));
 
 /** An item with its number, as it stands alone. */
 const numbered = (blocks: readonly Block[], block: Block): Node =>
@@ -47,7 +58,7 @@ const bodyOf = (blocks: readonly Block[], block: Block): string[] => {
 export const viewIn = (blocks: readonly Block[], shown: readonly Block[]): string =>
   shown.flatMap((block) => [headOf(blocks, block), ...bodyOf(blocks, block)]).join("\n");
 
-export const rootLine = (doc: Node): string => `@root ${hashOf(doc.children)}`;
+export const rootLine = (doc: Node): string => [`@root`, hashOf(doc.children), ...namedIn(doc.attrs, "font", "headingFont", "width")].join(" ");
 
 const hashesIn = (blocks: readonly Block[]): Map<string, string> => new Map(blocks.map((block) => [idOf(block.node), hashIn(blocks, block)]));
 
@@ -57,5 +68,6 @@ export const changeLines = (before: Node, after: Node): string => {
   const blocks = blocksOf(after);
   const now = hashesIn(blocks);
   const changed = blocks.filter(({ node }) => was.get(idOf(node)) !== now.get(idOf(node)));
-  return [...changed.map(lineIn(blocks)), ...[...was.keys()].filter((id) => !now.has(id)).map((id) => `@gone ${id}`)].join("\n");
+  const root = after.sameMarkup(before) ? [] : [rootLine(after)];
+  return [...root, ...changed.map(lineIn(blocks)), ...[...was.keys()].filter((id) => !now.has(id)).map((id) => `@gone ${id}`)].join("\n");
 };

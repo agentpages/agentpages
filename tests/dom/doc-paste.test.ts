@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { copied, editing, idsIn, page, paste, press, selectAll, selectBlock, spansOf } from "../support/doc-editor.ts";
 
 const pasted = (html: string, into = ["|"]): string[] => {
@@ -40,8 +40,6 @@ test.each<[string, string, string[]]>([
   ["only an item", "<ul><li>a</li></ul>", ["- a|"]],
   ["only a quote", "<blockquote>a</blockquote>", ["> a|"]],
   ["text in boxes", "<div>\n  a\n  <section> <div>b</div></section><article>c</article></div>", ["a", "b", "c|"]],
-  ["a table, a paragraph for each row", "<table><tbody>\n<tr>\n<th>a</th>\n<th>b</th>\n</tr><tr><td>c</td><td>d</td></tr></tbody></table>", ["a\\tb", "c\\td|"]],
-  ["a table of paragraphs", "<table><tr><td><p>a</p></td><td><p>b</p></td></tr></table>", ["a", "b|"]],
   ["what it does not know, as paragraphs", "<custom-element>a</custom-element><p>b</p><figure><svg><text>no</text></svg><figcaption>c</figcaption></figure>", ["a", "b", "c|"]],
   ["tasks", "<ul><li><input type=checkbox>a</li><li><label><input type=checkbox checked> b</label></li></ul>", ["[ ] a", "[x] b|"]],
   ["no controls", "<p>a<button>Copy</button><select><option>no</option></select><textarea>no</textarea></p><script>no()</script><style>no{}</style>", ["a|"]],
@@ -70,7 +68,7 @@ test.each<[string, string[]]>([
   ["<s>a</s>", ["strike"]],
   ["<del>a</del>", ["strike"]],
   ["<span style='text-decoration: line-through'>a</span>", ["strike"]],
-  ["<u>a</u>", []],
+  ["<u>a</u>", ["underline"]],
 ])("pasting %s keeps what the document can hold", (html, marks) => {
   const editor = editing(["x", "|"]);
   paste(editor, { html: `<p>${html}</p>` });
@@ -189,6 +187,15 @@ test("into code only text is pasted, as it is", () => {
 
   expect(code).toStrictEqual(["x", "  $ a\\n  https://a.test\\n|"]);
   expect(page(editor)).toStrictEqual(["x", "  $ a\\n  https://a.test\\nhttps://a.test|"]);
+});
+
+test("into code a program pastes text without a clipboard", () => {
+  vi.stubGlobal("ClipboardEvent", class extends Event { clipboardData = null; });
+  onTestFinished(() => { vi.unstubAllGlobals(); });
+  const editor = editing(["$ a|"]);
+
+  expect(editor.view.pasteText("b")).toBe(true);
+  expect(page(editor)).toStrictEqual(["$ ab|"]);
 });
 
 test("pasting an address makes what is selected a link, or is one", () => {

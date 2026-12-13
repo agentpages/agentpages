@@ -334,10 +334,10 @@ export type Placing = Style & {
     isolation?: "isolate";
 };
 
-// Warning: (ae-forgotten-export) The symbol "Looking" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "Looked" needs to be exported by the entry point index.d.ts
 //
 // @public
-export const propertiesOf: (input: Looking) => Record<string, unknown>;
+export const propertiesOf: (input: Looked) => Record<string, unknown>;
 
 export { PropertyCode }
 

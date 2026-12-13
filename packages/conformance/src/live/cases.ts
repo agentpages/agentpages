@@ -147,7 +147,8 @@ const ON_BOTH: ActingCases = {
 
   "[STATE-9] a commit that is refused makes no revision of a live document": async (acting) => {
     const refused = await acting.answers(COMMIT, committing([merge("a", "1=h"), onlyIf(put("t", {}), 1)]));
-    return { got: [refused, await historyOf(acting, "a"), await seqOf(acting, [])], want: [["Conflict", 1], [], 1] };
+    const seq = await seqOf(acting, [merge("a", "2=i")]);
+    return { got: [refused, seq, await historyOf(acting, "a")], want: [["Conflict", 1], 1, [[1, false]]] };
   },
 
   "[TYPES-12] a type version that leaves a live collection out does not change it: its documents stay live": async (acting, driver) => {

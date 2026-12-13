@@ -1,7 +1,7 @@
 import type { ThingOp } from "@agentpages/deck";
 import { expect, test } from "vitest";
 import { agentDoes, DECKS, insertAt, invalid, merging, type Open, opened, personDoes, personWrites, readingOf, restoring, saying, thing } from "./support/deck-live.ts";
-import { kept, refusalOf } from "./support/prose-live.ts";
+import { asking, kept, refusalOf } from "./support/prose-live.ts";
 
 type Deck = Open<ReturnType<typeof DECKS.read>>;
 
@@ -35,7 +35,7 @@ test("[DECK-9] a deck reads as its title, its size, its cover, its theme and its
   });
 });
 
-const refused = (op: object): unknown => refusalOf(DECKS.model.edit(deck(), [op]));
+const refused = (op: object): unknown => refusalOf(DECKS.model.edit(deck(), asking([op])));
 
 test.each<[object, unknown]>([
   [put("words", { a: 1 }), invalid("op_form", "set has no root words. There are: outline, styles, deck, tokens, kinds.")],

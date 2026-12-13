@@ -25,7 +25,6 @@ export interface DocEditor extends Pick<DocSession, "close" | "flush"> {
 // @public
 export interface DocPorts {
     access: ViewerAccess;
-    maxUpdateBytes: number;
     // (undocumented)
     state: State;
     // (undocumented)
@@ -51,10 +50,10 @@ export interface DocStatus {
 // @public
 export const docType: (html: string) => Omit<TypesPublishParams, "opId" | "baseVersion">;
 
+// Warning: (ae-forgotten-export) The symbol "Behavior" needs to be exported by the entry point index.d.ts
+//
 // @public
-export interface EditorPorts extends DocPorts, Pick<ClientPorts, "random"> {
-    openLink: (url: string) => void;
-}
+export interface EditorPorts extends DocPorts, Behavior {}
 
 // @public
 export const mountDocEditor: (element: Element, input: EditorPorts) => DocEditor;

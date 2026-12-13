@@ -2,8 +2,8 @@ import { BODY, depthOf, MAIN } from "@agentpages/prose";
 import type { Node } from "prosemirror-model";
 import { EditorState } from "prosemirror-state";
 import type { EditorProps } from "prosemirror-view";
-import { clickBox } from "./checkbox.js";
-import { linkViews, openingLinks } from "./links.js";
+import { clickOn } from "./clicks.js";
+import { linkViews } from "./links.js";
 import { pasting } from "./paste/paste.js";
 import { isParagraph } from "./schema/blocks.js";
 import { schema } from "./schema/schema.js";
@@ -19,23 +19,12 @@ const attributesOf = ({ doc }: EditorState): Record<string, string> => ({
   ...(isBlank(doc) ? { "data-empty": "true" } : {}),
 });
 
-/** How an editor looks and is used, with what opens the links that are clicked. */
-export const propsOf = (openLink: (url: string) => void): EditorProps => {
-  const links = openingLinks(openLink);
-  return {
-    ...pasting,
-    attributes: attributesOf,
-    handleDOMEvents: {
-      mousedown: links.mousedown,
-      click: (view, event) => {
-        if (!clickBox(view, event)) links.click(view, event);
-      },
-    },
-    handleKeyDown: ({ dom }, { key }) => {
-      if (key === "Escape") dom.blur();
-      return key === "Escape";
-    },
-  };
+/** How every editor looks and is used. */
+export const PROPS: EditorProps = {
+  ...pasting,
+  attributes: attributesOf,
+  nodeViews: linkViews(false),
+  handleDOMEvents: { click: clickOn },
 };
 
 /** What can be done in an editor in which a person can type, or cannot. */

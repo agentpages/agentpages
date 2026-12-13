@@ -1,11 +1,10 @@
 import * as v from "valibot";
+import { OpIdSchema, PageIdSchema } from "../common/inputs.js";
 import { QUOTE_PATTERN } from "../common/patterns.js";
-import { closed, CountSchema, described, JsonObjectSchema, mapOf, oneOf, type Raw, UuidSchema } from "../common/schemas.js";
-import { exchange } from "../common/seal.js";
-import type { ExchangeSchemas } from "../common/validate.js";
+import { closed, CountSchema, described, JsonObjectSchema, mapOf, oneOf, type Raw, told } from "../common/schemas.js";
 import { listedOps } from "../documents/listed-ops.js";
 import { unlessLater } from "./later.js";
-import type { DeckTools } from "./tools.js";
+import type { DeckEditParams, DeckReadParams, DeckTools } from "./tools.js";
 import type { DeckContent, DeckOp, DeckPlace, DeckSettable, DeckSide, DeckThings, DeckView, DeckWhere, DeckWritten } from "./types.js";
 
 const IdsSchema: Raw<string[]> = v.array(v.string());
@@ -27,10 +26,7 @@ const TARGETS = new Map([
   ["notes", "read the slide with deck_read, and replace it with html that has the notes in an <aside>"],
 ]);
 
-/** One of some targets. `expects` names them all. */
-const targetOf = <T>(schema: Raw<T>, expects: string): Raw<T> => unlessLater(schema, { expects, namesIn: Object.keys, instead: TARGETS });
-
-const target = <Options extends v.UnionOptions>(expects: string, options: Options): Raw<v.InferOutput<v.UnionSchema<Options, undefined>>> => targetOf(oneOf(expects, options), expects);
+const target = <Options extends v.UnionOptions>(expects: string, options: Options): Raw<v.InferOutput<v.UnionSchema<Options, undefined>>> => unlessLater(oneOf(expects, options), TARGETS);
 
 const ONE = "{ slide } or { element }";
 
@@ -63,16 +59,12 @@ const HTML =
 
 const IN_HTML = "send html";
 
-const ContentSchema: Raw<DeckContent> = unlessLater(oneOf("{ html }", [closed({ html: described(v.string(), HTML) })]), {
-  expects: "{ html }",
-  namesIn: Object.keys,
-  instead: new Map([["text", IN_HTML], ["markdown", IN_HTML]]),
-});
+const ContentSchema: Raw<DeckContent> = unlessLater(closed({ html: described(told(v.pipe(v.string(), v.regex(QUOTE_PATTERN)), "the HTML of slides or elements, as text"), HTML) }), new Map([["text", IN_HTML], ["markdown", IN_HTML]]));
 
 const SideSchema: Raw<DeckSide> = described(v.picklist(["before", "after", "start", "end"]), "Beside it, or first or last in it.");
 
 const guard = {
-  ifHash: v.exactOptional(described(v.union([v.string(), IdsSchema]), "The 8 digits after the id of each, as you read them. Refused when they do not match what is there now.")),
+  ifHash: v.exactOptional(described(told(v.union([v.string(), IdsSchema]), "the hash of the slide or element as you read it, or a list of one for each"), "The 8 digits after the id of each, as you read them. Refused when they do not match what is there now.")),
   force: v.exactOptional(described(v.boolean(), "In place of `ifHash`: whatever is there now may go.")),
 };
 
@@ -90,19 +82,18 @@ const FORMS = [
   closed({
     op: v.literal("set"),
     target: SettableSchema,
-    style: v.exactOptional(described(mapOf({ key: v.string(), value: v.nullable(v.string()) }), STYLE)),
+    style: v.exactOptional(described(mapOf({ key: v.string(), value: told(v.nullable(v.string()), "text or null") }), STYLE)),
     attrs: v.exactOptional(described(JsonObjectSchema, ATTRS)),
   }),
 ] as const;
 
-const OpSchema: Raw<DeckOp> = unlessLater(v.variant("op", FORMS), {
-  expects: "one of the ops insert, replace, delete, move, copy, set",
-  namesIn: ({ op }) => [op],
-  instead: new Map([
+const OpSchema: Raw<DeckOp> = unlessLater(
+  v.variant("op", FORMS),
+  new Map([
     ["format", "replace the whole text with html that has <b>, <i> or a <span style>"],
     ["restore", "list the revisions with state_history, and restore one with state_commit"],
   ]),
-});
+);
 
 const kind = <K extends DeckView["kind"]>(name: K, description: string): Raw<K> => described(v.literal(name), description);
 
@@ -120,18 +111,16 @@ const LATER_VIEWS = new Map([
   ["at", "list the revisions with state_history, and get one with state_get"],
 ]);
 
-const ViewSchema: Raw<DeckView> = unlessLater(ViewsSchema, { expects: "one of the kinds outline, slide, element, search, since, theme", namesIn: (view) => [view.kind], instead: LATER_VIEWS });
+const ViewSchema: Raw<DeckView> = unlessLater(ViewsSchema, LATER_VIEWS);
+
+const request = { opId: OpIdSchema, pageId: PageIdSchema };
+
+export const DeckEditSchema: Raw<DeckEditParams> = v.object({ ...request, ops: v.pipe(v.array(OpSchema), v.minLength(1)) });
+
+export const DeckReadSchema: Raw<DeckReadParams> = v.object({ pageId: PageIdSchema, view: ViewSchema });
 
 /** The params of the tools of decks as a list of tools shows them. */
 export const DECK_TOOL_PARAMS: { readonly [T in keyof DeckTools]: Raw<unknown> } = {
-  deck_edit: v.object({ opId: UuidSchema, pageId: UuidSchema, ops: listedOps(FORMS) }),
-  deck_read: v.object({ pageId: UuidSchema, view: ViewsSchema }),
-};
-
-export const DECK_TOOL_SCHEMAS: ExchangeSchemas<DeckTools> = {
-  deck_edit: exchange(
-    v.object({ opId: UuidSchema, pageId: UuidSchema, ops: v.pipe(v.array(OpSchema), v.minLength(1)) }),
-    v.object({ seq: CountSchema, text: v.string(), notices: v.array(v.string()) }),
-  ),
-  deck_read: exchange(v.object({ pageId: UuidSchema, view: ViewSchema }), v.object({ seq: CountSchema, text: v.string() })),
+  deck_edit: v.object({ ...request, ops: listedOps(FORMS) }),
+  deck_read: DeckReadSchema,
 };

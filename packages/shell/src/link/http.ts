@@ -27,13 +27,21 @@ const failed = (error: "Unavailable" | "Unauthenticated", [requestId, message]: 
 
 const isUnavailable = (answer: Answer): boolean => answer.kind === "failure" && answer.failure.error === "Unavailable";
 
-const post = ({ fetch, origin, timeoutMs, session }: Http, [route, body]: [string, object]): Promise<Posted> =>
+/** What is sent where. */
+interface Sending {
+  route: string;
+  body: { requestId: string };
+  /** Aborted when nobody waits for the answer any more. */
+  signal: AbortSignal | undefined;
+}
+
+const post = ({ fetch, origin, timeoutMs, session }: Http, { route, body, signal }: Sending): Promise<Posted> =>
   postJson({
     fetch,
     address: `${origin}${route}`,
     body,
     headers: session === undefined ? {} : { authorization: `${SESSION_SCHEME} ${session}` },
-    signal: AbortSignal.timeout(timeoutMs),
+    signal: AbortSignal.any([AbortSignal.timeout(timeoutMs), ...(signal === undefined ? [] : [signal])]),
   });
 
 const answerOf = ({ status, body }: Posted, requestId: string): Answer => {
@@ -45,6 +53,7 @@ const answerOf = ({ status, body }: Posted, requestId: string): Answer => {
 /**
  * A link over the routes `/host`, `/view` and `/open` of a server. It never rejects: status 401 is `Unauthenticated`,
  * and a network error, any other status but 200, a body that is not an `Answer` and a late answer are `Unavailable`.
+ * So is a request given up, of which `onReach` is not told.
  */
 export const httpLink = (http: Http): ShellLink => {
   const requests = { sent: 0, lastReached: 0 };
@@ -56,12 +65,12 @@ export const httpLink = (http: Http): ShellLink => {
   };
   const ask =
     (route: string) =>
-    async (request: { requestId: string }): Promise<Answer> => {
+    async (body: { requestId: string }, signal?: AbortSignal): Promise<Answer> => {
       requests.sent += 1;
       const number = requests.sent;
-      const posted = await post(http, [route, request]);
-      const answer = answerOf(posted, request.requestId);
-      report(answer, number);
+      const posted = await post(http, { route, body, signal });
+      const answer = answerOf(posted, body.requestId);
+      if (signal?.aborted !== true) report(answer, number);
       if (posted.status === 401) http.onSignedOut();
       return answer;
     };

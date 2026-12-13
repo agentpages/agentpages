@@ -17,6 +17,8 @@ interface OutboxPorts {
 /** The updates a person makes, on their way to the Store. */
 export interface Outbox {
   add: (update: Uint8Array) => void;
+  /** Adds to the update added just before, which goes with it in one save. */
+  addTo: (update: Uint8Array) => void;
   /** Every update that the Store is not known to have, oldest first. */
   unsent: () => readonly Uint8Array[];
   send: () => void;
@@ -77,6 +79,9 @@ export const createOutbox = (ports: OutboxPorts): Outbox => {
     add: (update) => {
       line.unsent.push(update);
       if (line.way === "idle") gather(line);
+    },
+    addTo: (update) => {
+      line.unsent.push(Y.mergeUpdates([...line.unsent.splice(-1), update]));
     },
     unsent: () => line.unsent,
     send: () => {

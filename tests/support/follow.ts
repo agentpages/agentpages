@@ -1,4 +1,5 @@
 import type { Follower, Following } from "@agentpages/client";
+import type { HostCapability } from "@agentpages/protocol";
 import { type Bench, COMMITS, COMMITTED, doc, LIST, type WithState, withState } from "./client.ts";
 
 /** What a follower is told of commits without changes it follows. */
@@ -46,14 +47,14 @@ export interface Followed extends WithState {
 }
 
 /** A view that began to follow `tasks`: its first list is not answered yet. */
-export const following = async ({ follower, told }: Recorder = recorder()): Promise<Followed> => {
-  const made = await withState();
+export const following = async ({ follower, told }: Recorder = recorder(), capability?: HostCapability): Promise<Followed> => {
+  const made = await withState(capability);
   return { ...made, told, stop: made.state.follow(TASKS, follower) };
 };
 
 /** A view that follows `tasks`: it listed document `a` at revision 1 and `seq` 5, and its first `commits` found nothing new. */
-export const followed = async (): Promise<Followed> => {
-  const made = await following();
+export const followed = async (capability?: HostCapability): Promise<Followed> => {
+  const made = await following(recorder(), capability);
   const { told } = made;
   await made.host.answer(LIST, { documents: [doc("a", 1)], seq: 5 });
   await made.host.answer(COMMITS, { commits: [], seq: 5 });

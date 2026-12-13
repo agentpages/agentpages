@@ -1,7 +1,7 @@
 import { attributeFault, type DocumentLayout, EditRefused, type Entries, entriesIn, hashesIn, inRoot, type KindRule, liveThings, oneOf, opsFrom, thingsIn, type Tree, treeOf } from "@agentpages/things";
 import { expect, test } from "vitest";
 import { agentDoes, insertAt, invalid, merging, type Open, personDoes, type Reads, readingOf, thing } from "./support/deck-live.ts";
-import { kept, refusalOf, save, worked } from "./support/prose-live.ts";
+import { asking, kept, refusalOf, save, worked } from "./support/prose-live.ts";
 
 const COLOURED = { names: ["colour"], rules: { colour: oneOf("red", "blue") } } as const;
 
@@ -86,10 +86,10 @@ test("[DECK-11] [DECK-14] what two people do at once to things of any layout mer
   expect(shape(toys)).toBe("d:red e(b(c:red)) a:blue");
 });
 
-const asking = (op: object): unknown => refusalOf(TOYS.model.edit(played(), [op]));
+const answerTo = (op: object): unknown => refusalOf(TOYS.model.edit(played(), asking([op])));
 
 test("[DECK-17] a layout refuses what it has no name for, and says what there is", () => {
-  expect([asking(insertAt("toys", thing("n", { kind: "kite" }))), asking(insertAt("toys", ball("n", "green"))), asking(insertAt("games", ball("n")))]).toStrictEqual([
+  expect([answerTo(insertAt("toys", thing("n", { kind: "kite" }))), answerTo(insertAt("toys", ball("n", "green"))), answerTo(insertAt("games", ball("n")))]).toStrictEqual([
     invalid("kind_unknown", "toys has no kite. There are: box, ball."),
     invalid("attribute_value", 'n: colour is "green", and takes red, blue.'),
     invalid("op_form", "insert has no root games. There are: toys."),
@@ -98,7 +98,7 @@ test("[DECK-17] a layout refuses what it has no name for, and says what there is
 
 test("[DECK-9] a model makes ops of its own ask, and answers as its plan says", () => {
   const toys = played();
-  const { change, answer } = worked(TOYS.model.edit(toys, "tidy"));
+  const { change, answer } = worked(TOYS.model.edit(toys, asking("tidy")));
   save(toys, change);
 
   expect(answer).toBe("tidied");

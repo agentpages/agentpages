@@ -1,7 +1,7 @@
 import { failure, ID_PATTERN, invalidParams, type LogRecord, type Settled, type Validation, validate } from "@agentpages/protocol";
 import type { Tx } from "@agentpages/storage";
 import type { Principal } from "../access/principal.js";
-import type { Logger } from "../ports/logger.js";
+import { causeOf, written } from "./log.js";
 import type { CheckedRequest, IncomingRequest, Schemas, Spec, TargetLookup } from "./operation.js";
 import type { Outcome, Refusal } from "./outcome.js";
 import { transact } from "./transaction.js";
@@ -13,6 +13,8 @@ export interface Operation<P, T, R, Who extends Principal> {
   inside: (place: TargetLookup<P, T, Who>) => (request: CheckedRequest<P, Who>, tx: Tx) => Promise<Outcome<R>>;
   /** What the request comes to once its transaction is over, when that is not what the transaction came to. */
   after?: (found: R, again: () => Promise<Outcome<R>>) => Promise<Outcome<unknown>>;
+  /** Whether it may change what is under its locks. */
+  changes?: true;
 }
 
 interface Attempt<P, T, R, Who extends Principal> {
@@ -45,20 +47,22 @@ const settled = (requestId: string, outcome: Outcome<unknown>): Settled => {
   return { kind: "result", result: value, ...image };
 };
 
+const AGAIN = "This is not a mistake in your call: the server could not answer now, and whether the call was done is unknown. Repeat the very same call, with the same opId if it has one: it is done once.";
+
 const STORAGE_DOWN: Outcome<never> = {
   ok: false,
-  refusal: { error: "Unavailable", message: "The storage did not answer. Repeat the request with the same opId." },
+  refusal: { error: "Unavailable", message: AGAIN },
 };
 
 const LIMITER_DOWN: Refusal = {
   error: "Unavailable",
-  message: "The rate limiter did not answer. Repeat the request with the same opId.",
+  message: AGAIN,
 };
 
 const nowhere = (): Refusal => ({ error: "NotFound", message: "The request names no page of this Store." });
 
 const rateLimited = (requestId: string, retryAfterMs: number): Settled =>
-  failed(requestId, { error: "RateLimited", message: `Too many requests. Wait ${retryAfterMs} ms.`, retryAfterMs });
+  failed(requestId, { error: "RateLimited", message: `These are too many calls for now, and this one was not done. Wait ${retryAfterMs} ms, then repeat it as it is.`, retryAfterMs });
 
 const none = (): undefined => {};
 
@@ -101,43 +105,40 @@ const finished = async <P, T, R, Who extends Principal>(
   return { outcome, last: outcome.ok && after !== undefined ? await after(outcome.value, once) : outcome };
 };
 
+/** Whether a change may be saved: it succeeded, or its storage did not answer. */
+const maySave = (outcome: Outcome<unknown>): boolean => outcome.ok || outcome === STORAGE_DOWN;
+
 /** The checks of a request in the order the spec gives them. The first that fails decides the answer. */
 const decide = async <P, T, R, Who extends Principal>(attempt: Attempt<P, T, R, Who>): Promise<Decided> => {
   const { operation, call, requestId, at, checked, place } = attempt;
-  const { deps, method, principal } = call;
+  const { deps, method, principal, signal } = call;
   const turned = await turnedAway(attempt);
   if (turned !== undefined) return plain(turned);
   if (!checked.ok) return plain({ kind: "failure", failure: invalidParams({ requestId, issues: checked.issues }) });
   const malformed = operation.spec.malformed?.(checked.value, deps);
   if (malformed !== undefined) return plain(failed(requestId, malformed));
   if (place === undefined) return plain(failed(requestId, nowhere()));
-  const request = { deps, method, principal, requestId, at, params: checked.value };
+  const request = { deps, method, principal, requestId, at, params: checked.value, signal };
   const run = (tx: Tx): Promise<Outcome<R>> => operation.inside(place)(request, tx);
   const once = async (): Promise<Outcome<R>> => (await transact({ storage: deps.storage, locks: place.locks, run })) ?? STORAGE_DOWN;
   const { outcome, last } = await finished(operation, once);
+  if (operation.changes && maySave(outcome)) deps.waking.wake(place.locks);
   return { answer: settled(requestId, last), noted: createdBy(operation.spec, outcome) };
 };
 
-const causeOf = (error: unknown): string => (error instanceof Error ? error.name : typeof error);
+/** What is told of a defect, which no other input avoids. */
+const failedText = (requestId: string): string =>
+  `This is not a mistake in your call: the Store failed, and its log has the cause under requestId ${requestId}. Do not repeat the call. Tell your person, with that requestId.`;
 
 const crashed =
   (requestId: string) =>
   (error: unknown): Decided => ({
-    answer: failed(requestId, { error: "Internal", message: "The Store failed. Its log has the cause." }),
+    answer: failed(requestId, { error: "Internal", message: failedText(requestId) }),
     noted: { cause: causeOf(error) },
   });
 
 const verdictOf = (answer: Settled): { outcome: "ok" } | { outcome: "error"; error: string } =>
   answer.kind === "failure" ? { outcome: "error", error: answer.failure.error } : { outcome: "ok" };
-
-/** Section 7.7 of the spec: a log record that cannot be written is lost, and the answer stays what it was. */
-const written = (logger: Logger, record: LogRecord): Promise<unknown> =>
-  Promise.resolve(record)
-    .then((whole) => {
-      logger.log(whole);
-      return whole;
-    })
-    .catch(none);
 
 interface Arrived<Who extends Principal> {
   call: IncomingRequest<Who>;

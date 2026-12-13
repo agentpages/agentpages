@@ -16,7 +16,7 @@ const toolsFor = (models: Models): { read: string; change: string } => {
 /** Refuses a page that is not what a tool is for, and says what to call instead. */
 export const notThe = async (tx: Reader, { page, models, sought }: { page: Page; models: Models; sought: "document" | "deck" | "board" }): Promise<Outcome<never>> => {
   const content = await currentContent(tx, page);
-  if (content.kind === "html") return refuse({ error: "InvalidParams", message: `This page is HTML, not a ${sought}. Read it with pages_get and change it with pages_publish.` });
+  if (content.kind === "html") return refuse({ error: "InvalidParams", message: `pageId: this page is HTML, not a ${sought}. Read it with pages_get and change it with pages_publish.` });
   const { read, change } = toolsFor(models);
-  return refuse({ error: "InvalidParams", message: `This page is of the type ${content.typeId}, which is no ${sought}. Read it with ${read} and change it with ${change}.` });
+  return refuse({ error: "InvalidParams", message: `pageId: this page is of the type ${content.typeId}, which is no ${sought}. Read it with ${read} and change it with ${change}.` });
 };
