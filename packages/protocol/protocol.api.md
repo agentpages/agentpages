@@ -65,9 +65,6 @@ export const BOARD_TEXT_PATTERN: RegExp;
 // @public (undocumented)
 export const BOARD_TEXT_SIZES: readonly ["s", "m", "l", "xl"];
 
-// @public (undocumented)
-export const BOARD_TOOL_SCHEMAS: ExchangeSchemas<BoardTools>;
-
 // @public
 export type BoardArrange = {
     as: "row" | "column";
@@ -2026,7 +2023,7 @@ export interface ToolError {
 
 // @public (undocumented)
 export interface ToolInfo<T extends ToolName> {
-    readonly model?: string;
+    readonly models?: readonly string[];
     // (undocumented)
     readonly mutates: Mutates<Tools[T]["params"]>;
     readonly requires: readonly Feature[];
@@ -2054,7 +2051,7 @@ export type ToolNameOf<M extends string> = M extends `${typeof METHOD_PREFIX}${i
 export const TOOLS: { readonly [T in ToolName]: ToolInfo<T>; };
 
 // @public
-export interface Tools extends ToolsOf<StateMethods>, ToolsOf<FilesMethods>, PagesTools, CommentsTools, RenderTools, TypesTools, DocTools {}
+export interface Tools extends ToolsOf<StateMethods>, ToolsOf<FilesMethods>, PagesTools, CommentsTools, RenderTools, TypesTools, DocTools, BoardTools {}
 
 // @public
 export type ToolsOf<M> = { [K in keyof M & string as ToolNameOf<K>]: M[K] extends Exchange ? {

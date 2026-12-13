@@ -21,7 +21,10 @@ const HAS_ID_KEYED_MAPS = new Set(["types_publish"]);
 /** Bytes are a string in JSON Schema, which says that it holds base64 and not that the base64 is canonical. */
 const HAS_BYTES = new Set(["files_put", "state_commit"]);
 
-const exact = TOOL_NAMES.filter((tool) => !HAS_ID_KEYED_MAPS.has(tool) && !HAS_BYTES.has(tool));
+/** The list of tools shows the ops as one object, which says less than the schema that checks them. */
+const HAS_LISTED_OPS = new Set(["board_edit"]);
+
+const exact = TOOL_NAMES.filter((tool) => [HAS_ID_KEYED_MAPS, HAS_BYTES, HAS_LISTED_OPS].every((inexact) => !inexact.has(tool)));
 
 const standalone = ["TypeInfo", "LogRecord", "Capability", "agentpages/state/committed params"];
 

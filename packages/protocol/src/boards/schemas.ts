@@ -1,9 +1,10 @@
 import * as v from "valibot";
 import { isTooDeep, MOST_DEEP } from "../common/depth.js";
 import { DESCRIPTION_PATTERN, QUOTE_PATTERN } from "../common/patterns.js";
-import { closed, CountSchema, described, IdSchema, oneOf, type Raw, UuidSchema } from "../common/schemas.js";
+import { closed, CountSchema, described, IdSchema, JsonObjectSchema, oneOf, type Raw, UuidSchema } from "../common/schemas.js";
 import { exchange, sealed } from "../common/seal.js";
 import type { ExchangeSchemas, Schema } from "../common/validate.js";
+import { listedOps } from "../documents/listed-ops.js";
 import type { BoardAsk, BoardLook, BoardTools } from "./tools.js";
 import type { BoardArrange, BoardBox, BoardFinding, BoardFindings, BoardOp, BoardPoint, BoardProperties, BoardSpot, BoardTarget, BoardView, NewBoardElement } from "./types.js";
 import {
@@ -62,11 +63,22 @@ const PROPERTIES = {
 
 const PropertiesSchema: Raw<BoardProperties> = closed(PROPERTIES);
 
-const ElementSchema: Raw<NewBoardElement> = closed({
+const MAKING = {
   id: v.exactOptional(described(IdSchema, "An id of your choice, for later ops to name it by.")),
   kind: v.picklist(BOARD_KINDS),
   at: v.exactOptional(described(v.strictTuple([CoordinateSchema, CoordinateSchema]), "The top left corner, when the op gives no place.")),
-  holds: v.exactOptional(described(v.array(v.lazy(() => ElementSchema)), "Of a group: what is in it.")),
+};
+
+const ElementSchema: Raw<NewBoardElement> = closed({
+  ...MAKING,
+  holds: v.exactOptional(v.array(v.lazy(() => ElementSchema))),
+  ...PROPERTIES,
+});
+
+/** An element as the list of tools shows it, which no schema of a tool can do for what holds its own like. */
+const ListedElementSchema = closed({
+  ...MAKING,
+  holds: v.exactOptional(described(v.array(JsonObjectSchema), "Of a group: the elements in it, each written as this one is.")),
   ...PROPERTIES,
 });
 
@@ -100,9 +112,17 @@ const ArrangeSchema: Raw<BoardArrange> = v.variant("as", [
 
 const PlaceSchema = oneOf("{ element } or { board: true }", [closed({ element: RefSchema }), closed({ board: v.literal(true) })]);
 
-const OpSchema: Raw<BoardOp> = v.variant("op", [
-  closed({ op: v.literal("insert"), elements: v.array(ElementSchema), at: v.exactOptional(SpotSchema), arrange: v.exactOptional(ArrangeSchema), in: v.exactOptional(RefSchema) }),
-  closed({ op: v.literal("set"), target: TargetSchema, set: PropertiesSchema }),
+/** The op that makes elements, in one form of them. */
+const insertOf = <T>(element: Raw<T>) =>
+  closed({ op: v.literal("insert"), elements: v.array(element), at: v.exactOptional(SpotSchema), arrange: v.exactOptional(ArrangeSchema), in: v.exactOptional(RefSchema) });
+
+/** The op that changes properties, in one form of them. */
+const setOf = <T>(properties: Raw<T>) => closed({ op: v.literal("set"), target: TargetSchema, set: properties });
+
+const ListedPropertiesSchema = described(JsonObjectSchema, "The properties to change, as `elements` has them: `{ \"text\": \"Ship\", \"fill\": \"green\" }`.");
+
+/** The ops that have one form. */
+const OTHERS = [
   closed({ op: v.literal("place"), target: TargetSchema, at: SpotSchema, arrange: v.exactOptional(ArrangeSchema) }),
   closed({ op: v.literal("move"), target: TargetSchema, to: PlaceSchema, side: described(v.picklist(["before", "after", "start", "end"]), "What is later is painted over what is before it.") }),
   closed({ op: v.literal("copy"), target: TargetSchema, at: v.exactOptional(SpotSchema) }),
@@ -112,7 +132,9 @@ const OpSchema: Raw<BoardOp> = v.variant("op", [
     ifHash: v.exactOptional(described(v.union([v.string(), v.array(v.string())]), "The 8 digits after the id of each, as you read them. Refused when they do not match what is there now.")),
     force: v.exactOptional(described(v.boolean(), "In place of `ifHash`: whatever is there now may go.")),
   }),
-]);
+] as const;
+
+const OpSchema: Raw<BoardOp> = v.variant("op", [insertOf(ElementSchema), setOf(PropertiesSchema), ...OTHERS]);
 
 /** The ops, whose elements are looked through only when they are not too deep in each other. */
 const OpsSchema: Raw<BoardOp[]> = v.pipe(
@@ -121,6 +143,7 @@ const OpsSchema: Raw<BoardOp[]> = v.pipe(
     if (dataset.typed && isTooDeep(dataset.value)) addIssue({ expected: `elements at most ${String(MOST_DEEP)} deep in each other` });
   }),
   v.array(OpSchema),
+  v.minLength(1),
 );
 
 const kind = <K extends BoardView["kind"]>(name: K, description: string): Raw<K> => described(v.literal(name), description);
@@ -152,6 +175,12 @@ export const BoardAskSchema: Schema<BoardAsk> = sealed(v.object({ ops: OpsSchema
 
 /** What the model `BOARD` takes as a view. */
 export const BoardLookSchema: Schema<BoardLook> = sealed(v.variant("kind", [...SHOWN, closed({ kind: v.literal("since"), was: v.array(v.instance(Uint8Array)) })]));
+
+/** The params of the tools of boards as a list of tools shows them. */
+export const BOARD_TOOL_PARAMS: { readonly [T in keyof BoardTools]: Raw<unknown> } = {
+  board_edit: v.object({ opId: UuidSchema, pageId: UuidSchema, ops: listedOps([insertOf(ListedElementSchema), setOf(ListedPropertiesSchema), ...OTHERS]) }),
+  board_read: v.object({ pageId: UuidSchema, view: ViewSchema }),
+};
 
 export const BOARD_TOOL_SCHEMAS: ExchangeSchemas<BoardTools> = {
   board_edit: exchange(

@@ -1,3 +1,4 @@
+import { BOARD_TOOL_SCHEMAS } from "../boards/schemas.js";
 import { COMMENTS_TOOL_SCHEMAS } from "../comments/schemas.js";
 import type { ExchangeSchemas } from "../common/validate.js";
 import { DOC_TOOL_SCHEMAS } from "../documents/schemas.js";
@@ -16,4 +17,5 @@ export const TOOL_SCHEMAS: ExchangeSchemas<Tools> = {
   ...RENDER_TOOL_SCHEMAS,
   ...TYPES_TOOL_SCHEMAS,
   ...DOC_TOOL_SCHEMAS,
+  ...BOARD_TOOL_SCHEMAS,
 };

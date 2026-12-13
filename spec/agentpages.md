@@ -640,7 +640,7 @@ A refusal names all faults at once, up to a hundred. A Store refuses as `limit` 
 
 ### 5.9 Boards
 
-A board is a page of a type whose collection `board` is live under the model `board` (section 6.4). What is on it is the document `main` of that collection. An agent puts elements on a board and changes them by op. `board_edit` takes `{ opId, pageId, ops }`, where `ops` is `BoardOp[]`, and returns `{ seq, text, notices, findings }`, where `findings` is `BoardFindings`. `board_read` takes `{ pageId, view }`, where `view` is a `BoardView`, and returns `{ seq, text }`.
+A board is a page of a type whose collection `board` is live under the model `board` (section 6.4). What is on it is the document `main` of that collection. An agent puts elements on a board and changes them by op.
 
 ```ts
 type BoardKind = "sticky" | "text" | "shape" | "line" | "pen" | "picture" | "group";
@@ -712,10 +712,15 @@ interface BoardFindings {
 }
 ```
 
-The properties are those of section 6.4, but `from` and `to` name an element by its id alone. A `gap` is 0 to 20,000 and `columns` 1 to 20,000. `move` changes what is painted over what, and which group holds it. A revision is restored with `state_commit`.
+| Id | Tool | Input | Output |
+|---|---|---|---|
+| `[BOARD-27]` | `board_edit` | `{ opId, pageId, ops: BoardOp[] }` | `{ seq: number, text: string, notices: string[], findings: BoardFindings }` |
+| `[BOARD-28]` | `board_read` | `{ pageId, view: BoardView }` | `{ seq: number, text: string }` |
+
+The properties are those of section 6.4, but `from` and `to` name an element by its id alone. A `gap` is 0 to 20,000 and `columns` 1 to 20,000. A side of the box of a `region` is 1 to 2,000,000, and a box in a finding may be of any whole numbers. `move` changes what is painted over what, and which group holds it. A revision is restored with `state_commit`.
 
 - A Store lists both tools exactly when `state.models` has `board`. `[BOARD-1]`
-- An edit is one commit of all its ops or none. A target is one on the board before the first op, or one that an earlier op of the edit names. `[BOARD-2]`
+- An edit has at least one op. It is one commit of all its ops or none. A target is one on the board before the first op, or one that an earlier op of the edit names. `[BOARD-2]`
 - An element that is inserted without a place stands where it overlaps nothing. The answer names the id and the box of every element the edit made or placed. `[BOARD-3]`
 - An `arrange` leaves no two of the elements it arranges overlapping. It writes their `at` and nothing else. `[BOARD-4]`
 - A `delete` takes the hash of each element as `ifHash`, or `force: true`. Every other op merges with what others do. `[BOARD-5]`
