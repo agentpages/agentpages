@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { saying } from "./support/deck-live.ts";
 import { commitIn, doing, opening, sent } from "./support/deck-person.ts";
 import { elementOf, newDeck, PILOT, slideOf, slides, themeOf } from "./support/deck-tools.ts";
 import { inTurn, uuid } from "./support/store.ts";
@@ -75,7 +76,7 @@ test("[DECK-39] restyles what is on the slides of one section", async () => {
 
   expect([...text.matchAll(/^@([a-i]) /gmu)].map(([, id]) => id)).toStrictEqual(["a", "c"]);
   await expect(elementOf(deck, "h")).resolves.not.toContain("opacity");
-  await expect(deck.refused({ op: "set", target: { where: { section: "q2" } }, style: { opacity: "0.5" } })).resolves.toMatchObject({ code: "target_none", message: expect.stringContaining("q1") });
+  await expect(deck.refused({ op: "set", target: { where: { section: "q2" } }, style: { opacity: "0.5" } })).resolves.toMatchObject({ code: "target_none", message: saying(/There are: q1\./u) });
 });
 
 test("[DECK-38] skips a slide, says how the next one comes, and changes the size and the cover of the deck", async () => {

@@ -7,7 +7,6 @@ import { type DocumentLayout, rootsOf } from "../things/things.js";
 import { admit } from "./admit.js";
 import { mended } from "./mend.js";
 import { asStore } from "./store.js";
-import { unseen } from "./unseen.js";
 import { contradicts, readUpdate, updateFault } from "./update.js";
 
 const checkUpdate = (yjs: Y.Doc, [layout, bytes]: [DocumentLayout, Uint8Array]): void => {
@@ -33,5 +32,5 @@ export const merged = (yjs: Y.Doc, [layout, document, update]: [DocumentLayout, 
   const { entries, notices } = mended(layout, [was, now]);
   refuseDepth(layout, entries);
   asStore(yjs, [document, () => { writeEntries(yjs, [now, entries]); }]);
-  return [...notices, ...unseen(layout, [was, now])];
+  return notices;
 };
