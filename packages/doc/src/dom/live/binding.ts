@@ -96,7 +96,7 @@ const allBlocks = (text: Y.Text, doc: Node): [number, number, Node[]] => [0, doc
  * Shows in the editor what others changed in the text: the blocks it touched, and of them only what differs. What it
  * cannot read stops it until the whole text can be read again.
  */
-const shownChange = (view: EditorView, [text, events, held]: [Y.Text, Events, Anchor | null]): Anchor | null => {
+const shownChange = (view: EditorView, [text, events, isLocal, held]: [Y.Text, Events, boolean, Anchor | null]): Anchor | null => {
   const { doc } = view.state;
   const isStopped = isForeign(view.state);
   const anchor = advanced(isStopped ? held : anchorOf(view.state), events);
@@ -106,7 +106,7 @@ const shownChange = (view: EditorView, [text, events, held]: [Y.Text, Events, An
     return anchor;
   }
   const edit = replaced(view.state, touched);
-  view.dispatch(caretKept(edit, [view.state, anchor, events]).setMeta(BINDING, false));
+  view.dispatch((isLocal ? edit : caretKept(edit, [view.state, anchor])).setMeta(BINDING, false));
   return null;
 };
 
@@ -147,7 +147,7 @@ export const binding = (bound: Bound, foreign: boolean): Plugin<boolean> =>
     view: (view) => {
       let held: Anchor | null = null;
       const observe = (events: Y.YEvent<Y.AbstractType<unknown>>[], transaction: Y.Transaction): void => {
-        if (transaction.origin !== BINDING) held = shownChange(view, [bound.text, events, held]);
+        if (transaction.origin !== BINDING) held = shownChange(view, [bound.text, events, transaction.local, held]);
       };
       bound.text.observeDeep(observe);
       return {};
