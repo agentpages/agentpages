@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { accepted, counter, deckOf, decks, NO_THEME, refused } from "./support/deck-html.js";
+import { accepted, counter, NO_THEME, refused } from "./support/deck-html.js";
+import { deckOf, decks } from "./support/trial-decks.js";
 
 const REFUSED = new Set(["p2f", "p3f", "p6f"]);
 
