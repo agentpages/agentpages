@@ -5,7 +5,7 @@ import type { Environment } from "../look/look.js";
 import { attributeOf } from "../source/nodes.js";
 import { type Box, type Inside, isBox, isPre } from "./boxes.js";
 import { type Making, refuse } from "./making.js";
-import { lookIn, type Marks, marksIn, marksOf } from "./marks.js";
+import { decorationOf, lookIn, type Marks, marksIn, marksOf } from "./marks.js";
 import { flowed, type Piece, spaced } from "./pieces.js";
 import { reportWords } from "./word-report.js";
 
@@ -33,13 +33,14 @@ export class Wording {
   }
 
   /** What every word of an element has when the element is a link. */
-  linkOf({ node }: Box): Marks {
+  linkOf(box: Box): Marks {
+    const { node } = box;
     const href = node.tag === "a" ? attributeOf(node, "href") : undefined;
     if (href === undefined) return {};
     if (!LINK_PATTERN.test(href)) {
       refuse(this.#making, { node, code: "attribute_value", property: "href", reason: `href is "${cut(href)}", and takes an address that starts with https://, http://, mailto: or #` });
     }
-    return { href };
+    return { href, ...decorationOf(box) };
   }
 
   #pieces(inside: Inside, { around, marks }: { around: Environment; marks: Marks }): Piece[] {

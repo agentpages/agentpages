@@ -483,16 +483,16 @@ line 1, column 15, <svg>: A drawing has no foo. Its look is in attributes such a
 line 1, column 22, <svg>: filter is "drop-shadow(0 0 1px red)", and takes blur(8px) or none
 ---
 <section><p>a <span style="padding:1px">b</span></p></section>
-line 1, column 28, <span>: padding: 1px makes a box of words in a line. Words take a colour, a font, a size, a weight, a spacing and a background. For a box, put it and the words beside it in a group with display: flex and a gap
+line 1, column 28, <span>: padding: 1px makes a box of words in a line. Words take a colour, a font, a size, a weight, a spacing and a background. For a box, use a <div>, and put it and the words beside it in a group with display: flex and a gap
 ---
 <section><p>a <span style="border:1px solid red">b</span></p></section>
-line 1, column 28, <span>: border: 1px solid red makes a box of words in a line. Words take a colour, a font, a size, a weight, a spacing and a background. For a box, put it and the words beside it in a group with display: flex and a gap
+line 1, column 28, <span>: border: 1px solid red makes a box of words in a line. Words take a colour, a font, a size, a weight, a spacing and a background. For a box, use a <div>, and put it and the words beside it in a group with display: flex and a gap
 ---
 <section><p>a <span style="opacity:.5">b</span></p></section>
-line 1, column 28, <span>: opacity: .5 makes a box of words in a line. Words take a colour, a font, a size, a weight, a spacing and a background. For a box, put it and the words beside it in a group with display: flex and a gap
+line 1, column 28, <span>: opacity: .5 makes a box of words in a line. Words take a colour, a font, a size, a weight, a spacing and a background. For a box, use a <div>, and put it and the words beside it in a group with display: flex and a gap
 ---
 <section><p>a <span style="position:relative;top:2px">b</span></p></section>
-line 1, column 46, <span>: top: 2px makes a box of words in a line. Words take a colour, a font, a size, a weight, a spacing and a background. For a box, put it and the words beside it in a group with display: flex and a gap
+line 1, column 46, <span>: top: 2px makes a box of words in a line. Words take a colour, a font, a size, a weight, a spacing and a background. For a box, use a <div>, and put it and the words beside it in a group with display: flex and a gap
 ---
 <section><p>a <a href="x">b</a></p></section>
 line 1, column 18, <a>: href is "x", and takes an address that starts with https://, http://, mailto: or #
@@ -531,3 +531,88 @@ line 1, column 20, <p>: padding-top is "5%", and takes px, such as 24px
 line 1, column 20, <p>: padding-right is "5%", and takes px, such as 24px
 line 1, column 20, <p>: padding-bottom is "5%", and takes px, such as 24px
 line 1, column 20, <p>: padding-left is "5%", and takes px, such as 24px
+---
+<section><line from="a.middle" to="1234567,2"></line></section>
+line 1, column 16, <line>: from is "a.middle", and takes the id of an element and the side to keep to, such as api.right, or a point such as 640,320
+line 1, column 32, <line>: to is "1234567,2", and takes the id of an element and the side to keep to, such as api.right, or a point such as 640,320
+---
+<section><line from="x1,2" to="1,2x"></line></section>
+line 1, column 16, <line>: from is "x1,2", and takes the id of an element and the side to keep to, such as api.right, or a point such as 640,320
+line 1, column 28, <line>: to is "1,2x", and takes the id of an element and the side to keep to, such as api.right, or a point such as 640,320
+---
+<section><line from="1.2345,2" to="1,2.3456"></line></section>
+line 1, column 16, <line>: from is "1.2345,2", and takes the id of an element and the side to keep to, such as api.right, or a point such as 640,320
+line 1, column 32, <line>: to is "1,2.3456", and takes the id of an element and the side to keep to, such as api.right, or a point such as 640,320
+---
+<section><line from="1.x,2" to="1,2.x"></line></section>
+line 1, column 16, <line>: from is "1.x,2", and takes the id of an element and the side to keep to, such as api.right, or a point such as 640,320
+line 1, column 29, <line>: to is "1,2.x", and takes the id of an element and the side to keep to, such as api.right, or a point such as 640,320
+---
+<section><line from="a.top.b" to=""></line></section>
+line 1, column 16, <line>: from is "a.top.b", and takes the id of an element and the side to keep to, such as api.right, or a point such as 640,320
+line 1, column 31, <line>: to is "", and takes the id of an element and the side to keep to, such as api.right, or a point such as 640,320
+---
+<section><video src="file:dusk" loop="yes"></video></section>
+line 1, column 33, <video>: loop is "yes", and takes true, false
+---
+<section><img src="xfile:dusk" alt=""></section>
+line 1, column 15, <img>: src is "xfile:dusk", and takes file: and the id of a file, such as file:k3f9a
+---
+<section transition="zoom" lang="en"><p>a</p></section>
+line 1, column 10, <section>: transition is "zoom", and takes none, fade, push, move
+---
+<section><p noon="x">a</p></section>
+line 1, column 13, <p>: There is no noon here. It takes id, class, style, step, enter, locked, lang, dir
+---
+<section><a href="#a"><p>x</p></a></section>
+line 1, column 13, <a>: There is no href here. A link goes around words, and not around a box: put the <a> in the element that holds the words
+---
+<section><p>a <b foo="1">b</b> <a foo="1">b</a></p></section>
+line 1, column 18, <b>: There is no foo here. It takes id, class, style
+line 1, column 35, <a>: There is no foo here. It takes id, class, style, href, target, rel
+---
+<style>path{fill:url(x)}</style><section><svg><path d="M0"/></svg></section>
+line 1, column 13, <path>: fill leads out of the drawing. It takes only #id, of something in the same <svg>
+---
+<section><svg><path style="transform:scale(2)"/></svg></section>
+line 1, column 28, <path>: transform of <path> is not kept in a drawing. Write it as an attribute, such as transform="rotate(20 960 540)"
+---
+<section><svg><path style="overflow:hidden"/></svg></section>
+line 1, column 28, <path>: overflow of <path> is not kept in a drawing. A drawing is not cut at its box. To cut it, use a <clipPath>
+---
+<section><div style="display:grid;justify-items:center"><p>x</p><p>y</p></div></section>
+line 1, column 35, <div>: justify-items is not kept. Use a flex group with align-items, or align-self on each
+---
+<section><div style="display:grid;align-content:center;justify-content:center"><p>x</p><p>y</p></div></section>
+line 1, column 35, <div>: align-content is not kept. Use a flex group with justify-content
+---
+<section><div style="display:grid;align-content:center;justify-content:space-between"><p>x</p></div></section>
+line 1, column 35, <div>: align-content is not kept. Use a flex group with justify-content
+---
+<section><div style="display:grid;align-content:space-around"><p>x</p></div></section>
+line 1, column 35, <div>: align-content is not kept. Use a flex group with justify-content
+---
+<section><div style="align-content:center"><p>x</p></div></section>
+line 1, column 22, <div>: align-content is not kept. Use a flex group with justify-content
+---
+<section><div style="display:grid;align-content:unsafe center"><p>x</p></div></section>
+line 1, column 35, <div>: align-content is not kept. Use a flex group with justify-content
+---
+<section><div>a <div style="display:inline-block">b</div></div></section>
+line 1, column 17, <div>: It is a box in a line with others. Put them in a group with display: flex, align-items: center and a gap, and the words beside it in a <span>
+---
+<section><div><div style="display:inline-block">a</div><div style="display:inline-block">b</div></div></section>
+line 1, column 15, <div>: It is a box in a line with others. Put them in a group with display: flex, align-items: center and a gap, and the words beside it in a <span>
+line 1, column 56, <div>: It is a box in a line with others. Put them in a group with display: flex, align-items: center and a gap, and the words beside it in a <span>
+---
+<section><div><img src="file:dusk" alt=""> a</div></section>
+line 1, column 15, <img>: It is a box in a line with others. Put them in a group with display: flex, align-items: center and a gap, and the words beside it in a <span>
+---
+<section><div style="display:flex;place-items:center;flex-wrap:wrap"><p>x</p></div></section>
+line 1, column 54, <div>: flex-wrap is not kept. Use display: grid with grid-template-columns, such as repeat(3, 1fr)
+---
+<section><div style="display:grid;align-content:center foo"><p>x</p></div></section>
+line 1, column 35, <div>: align-content is not kept. Use a flex group with justify-content
+---
+<section><line from="a.to.p" to="1,2"></line></section>
+line 1, column 16, <line>: from is "a.to.p", and takes the id of an element and the side to keep to, such as api.right, or a point such as 640,320

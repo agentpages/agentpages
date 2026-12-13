@@ -1,5 +1,6 @@
 import type { Style, StyleName } from "../../properties/styles.js";
 import type { SlideWords } from "../content.js";
+import { DECORATION } from "../decoration.js";
 import { INITIAL, isInherited } from "../look/base.js";
 import { baseIn } from "../look/environment.js";
 import type { Box } from "./boxes.js";
@@ -7,7 +8,7 @@ import type { Box } from "./boxes.js";
 /** What words in a line may look like. */
 export const WORD_LOOK: readonly StyleName[] = [
   "color", "font-family", "font-size", "font-weight", "font-style", "font-variant-numeric", "line-height", "letter-spacing", "text-transform", "text-shadow", "white-space",
-  "background", "text-decoration", "text-decoration-color", "text-decoration-thickness",
+  "background", ...DECORATION,
 ];
 
 /** What words have beside their text. */
@@ -68,6 +69,12 @@ export const lookIn = (box: Box, outer: Style = {}): Style => {
   const implied = impliedBy(box, marksOf(box));
   const kept = Object.entries(outer).filter(([name]) => !Object.hasOwn(implied, name));
   return { ...Object.fromEntries(kept), ...lookBeside(box, { names: WORD_LOOK, implied }) };
+};
+
+/** What a link that is a box of its own says of the line under its words, where that is not the line of any link. */
+export const decorationOf = (box: Box): Pick<Marks, "look"> => {
+  const look = lookBeside(box, { names: DECORATION, implied: baseIn(box.look.tagLook, box.look.around) });
+  return Object.keys(look).length === 0 ? {} : { look };
 };
 
 /** The marks of some words and those of an element in them, without a look that says nothing. */

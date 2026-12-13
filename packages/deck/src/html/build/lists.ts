@@ -1,14 +1,14 @@
 import type { Style } from "../../properties/styles.js";
 import type { ListItem, SlideWords } from "../content.js";
-import type { LookEntry, Environment } from "../look/look.js";
+import type { LookEntries, Environment } from "../look/look.js";
 import { type Box, type Inside, isBlank, isBox } from "./boxes.js";
 import { rebased } from "./draft.js";
 import { isLine, linesOf } from "./line.js";
-import { gapOf, reportItem, reportMark } from "./list-report.js";
+import { reportItem, reportMark, spacedLook } from "./list-report.js";
 import { lookBeside, WORD_LOOK } from "./marks.js";
 import { WordReader } from "./word-reader.js";
 
-const isListTag = ({ node: { tag } }: Box): boolean => tag === "ul" || tag === "ol";
+export const isListTag = ({ node: { tag } }: Box): boolean => tag === "ul" || tag === "ol";
 
 const markOf = (box: Box): string => box.look.environment.mark;
 
@@ -39,9 +39,9 @@ export class Lists extends WordReader {
     return this.#items({ list, depth: 0, around: list.look.environment });
   }
 
-  /** The space between the items, if a rule sets it for them. */
-  gapOf(list: Box): LookEntry | undefined {
-    return gapOf(this.making, boxesIn(list));
+  /** The look of a list, where the space between its items is its own. */
+  spacedLook(list: Box): LookEntries {
+    return spacedLook(this.making, { list, items: boxesIn(list) });
   }
 
   /** An item that is in no list, and those in it. */

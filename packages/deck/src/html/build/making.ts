@@ -23,9 +23,19 @@ export const shownLook = ({ styler, notices }: Making, { node, around }: { node:
   return undefined;
 };
 
+interface Refusal {
+  node: TagNode;
+  code: HtmlFaultCode;
+  reason: string;
+  /** The attribute or the property that it is about. */
+  property?: string;
+  /** What it is at, when that is no attribute of the element and not its start. */
+  at?: { place: Place } | undefined;
+}
+
 /** Refuses something about an element, where it starts or at one of its attributes. */
-export const refuse = ({ faults }: Making, { node, code, reason, property, place }: { node: TagNode; code: HtmlFaultCode; reason: string; property?: string; place?: Place }): void => {
-  faults.add({ code, place: place ?? node.attributes.get(property ?? "")?.place ?? node.place, element: tagText(node), reason, ...(property === undefined ? {} : { property }) });
+export const refuse = ({ faults }: Making, { node, code, reason, property, at }: Refusal): void => {
+  faults.add({ code, place: at?.place ?? node.attributes.get(property ?? "")?.place ?? node.place, element: tagText(node), reason, ...(property === undefined ? {} : { property }) });
 };
 
 /** Refuses a value that is none of its property. */

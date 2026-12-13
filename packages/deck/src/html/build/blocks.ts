@@ -1,4 +1,4 @@
-import { attributesOf } from "./attributes.js";
+import { attributesOf, ofWords } from "./attributes.js";
 import { type Box, type Inside, isFlex } from "./boxes.js";
 import type { ElementDraft } from "./draft.js";
 import { isMarked } from "./lists.js";
@@ -78,12 +78,17 @@ export class Blocks {
     return draft === undefined ? this.#flow(box) : { draft, outer: [] };
   }
 
+  /** An element that holds no others: words, or the picture behind it. */
+  #leaf(box: Box): ElementDraft | undefined {
+    return this.#readers.texts.of(box) ?? this.#readers.pictures.of(box);
+  }
+
   #flow(box: Box): Placed {
     const kind = box.node.tag === "shape" ? "shape" : "group";
-    const attributes = attributesOf(this.#making, { node: box.node, kind });
-    const draft = kind === "shape" ? undefined : (this.#readers.texts.of(box, attributes) ?? this.#readers.pictures.of(box, attributes));
+    const draft = kind === "shape" ? undefined : this.#leaf(box);
+    const attributes = attributesOf(this.#making, { node: box.node, kind, known: draft?.kind === "text" ? ofWords(box.node) : [] });
     reportLook(this.#making, { look: box.look, without: draft === undefined ? [] : ["overflow"] });
-    if (draft !== undefined) return { draft, outer: [] };
+    if (draft !== undefined) return { draft: { ...draft, attributes: { ...draft.attributes, ...attributes } }, outer: [] };
     if (isMarked(box)) this.#making.notices.add("The mark of an <li> that holds a box is left out. Write the box beside the list, or list-style: none.");
     const { children, outer } = this.heldBy(box);
     return { draft: draftOf(box, { kind, attributes, children }), outer };

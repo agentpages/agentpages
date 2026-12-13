@@ -504,7 +504,7 @@ NOTICE Line 1: <g> has display: none and is left out.
 ---
 <section><div style="display:grid;justify-items:end;align-content:center">a</div></section>
 <section>
-  <div style="display:flex; justify-content:end; align-items:center">a</div>
+  <div style="display:flex; flex-direction:column; justify-content:center; align-items:end">a</div>
 </section>
 ---
 <section><div style="display:grid;grid-template-columns:repeat(3, minmax(0, 1fr)) 20px;grid-auto-flow:row"><p style="grid-column:1 / span 2">a</p></div></section>
@@ -1831,3 +1831,677 @@ section{color:#ff0000; white-space:pre}
 </style>
 <section><p>a  b</p></section>
 <section><p>c  d</p></section>
+---
+<section><div><span style="font-size:40px">x</span><p>y</p></div></section>
+<section>
+  <div>
+    <div style="font-size:40px">x</div>
+    <p>y</p>
+  </div>
+</section>
+---
+<section><div> <span style="font-size:40px">x</span> <p>y</p></div></section>
+<section>
+  <div>
+    <div style="font-size:40px">x</div>
+    <p>y</p>
+  </div>
+</section>
+---
+<section><div><span style="font-size:10px">x</span><p>y</p></div></section>
+<section>
+  <div>
+    <div><span style="font-size:10px">x</span></div>
+    <p>y</p>
+  </div>
+</section>
+---
+<section><div style="line-height:40px"><span style="font-size:30px">x</span><p>y</p></div></section>
+<section>
+  <div style="line-height:40px">
+    <div><span style="font-size:30px">x</span></div>
+    <p>y</p>
+  </div>
+</section>
+---
+<section><div style="line-height:40px"><span style="font-size:29px">x</span><p>y</p></div></section>
+<section>
+  <div style="line-height:40px">
+    <div><span style="font-size:29px">x</span></div>
+    <p>y</p>
+  </div>
+</section>
+---
+<section><div style="line-height:40px"><span style="line-height:normal;font-size:29px">x</span><p>y</p></div></section>
+<section>
+  <div style="line-height:40px">
+    <div><span style="font-size:29px; line-height:normal">x</span></div>
+    <p>y</p>
+  </div>
+</section>
+---
+<section><div style="line-height:40px"><span style="line-height:normal;font-size:30px">x</span><p>y</p></div></section>
+<section>
+  <div style="line-height:40px">
+    <div><span style="font-size:30px; line-height:normal">x</span></div>
+    <p>y</p>
+  </div>
+</section>
+---
+<section><div style="line-height:2"><span style="line-height:1.5;font-size:20px">x</span><p>y</p></div></section>
+<section>
+  <div style="line-height:2">
+    <div><span style="font-size:20px; line-height:1.5">x</span></div>
+    <p>y</p>
+  </div>
+</section>
+---
+<section><div><span style="font-size:40px">x</span>a<p>y</p></div></section>
+<section>
+  <div>
+    <div><span style="font-size:40px">x</span>a</div>
+    <p>y</p>
+  </div>
+</section>
+---
+<section><div><br><p>y</p></div></section>
+<section>
+  <div>
+    <div><br></div>
+    <p>y</p>
+  </div>
+</section>
+---
+<section><div><span style="background:red">x</span><p>y</p></div></section>
+<section>
+  <div>
+    <div><span style="background:#ff0000">x</span></div>
+    <p>y</p>
+  </div>
+</section>
+---
+<section><div><span style="background:none;opacity:.5">x</span><p>y</p></div></section>
+<section>
+  <div>
+    <div style="background:transparent; opacity:0.5">x</div>
+    <p>y</p>
+  </div>
+</section>
+---
+<section><div><span style="font-size:40px;margin:8px 4px;width:10px;text-align:right">x</span><p>y</p></div></section>
+<section>
+  <div>
+    <div style="margin-right:4px; margin-left:4px; font-size:40px">x</div>
+    <p>y</p>
+  </div>
+</section>
+---
+<section><div style="text-align:center"><div style="display:inline-flex;background:red"><p>x</p></div></div></section>
+<section>
+  <div style="text-align:center">
+    <div style="width:fit-content; margin-right:auto; margin-left:auto; display:flex; background:#ff0000">
+      <p>x</p>
+    </div>
+  </div>
+</section>
+---
+<section><div style="text-align:right"><div style="display:inline-flex;background:red"><p>x</p></div></div></section>
+<section>
+  <div style="text-align:right">
+    <div style="width:fit-content; margin-left:auto; display:flex; background:#ff0000">
+      <p>x</p>
+    </div>
+  </div>
+</section>
+---
+<section><div style="text-align:end"><div style="display:inline-flex;background:red"><p>x</p></div></div></section>
+<section>
+  <div style="text-align:end">
+    <div style="width:fit-content; margin-left:auto; display:flex; background:#ff0000">
+      <p>x</p>
+    </div>
+  </div>
+</section>
+---
+<section><div style="text-align:left"><div style="display:inline-flex;background:red"><p>x</p></div></div></section>
+<section>
+  <div style="text-align:left">
+    <div style="width:fit-content; display:flex; background:#ff0000">
+      <p>x</p>
+    </div>
+  </div>
+</section>
+---
+<section><div><div style="display:inline-block;width:40px"><p>x</p></div></div></section>
+<section>
+  <div>
+    <div style="width:40px">
+      <p>x</p>
+    </div>
+  </div>
+</section>
+---
+<section><div><div style="display:inline-block">a</div><p>c</p><div style="display:inline-block">b</div></div></section>
+<section>
+  <div>
+    <div style="width:fit-content">a</div>
+    <p>c</p>
+    <div style="width:fit-content">b</div>
+  </div>
+</section>
+---
+<section><div style="position:relative">a<div style="display:inline-block;position:absolute;left:0;top:0">b</div></div></section>
+<section>
+  <div style="position:relative">
+    <div>a</div>
+    <div style="position:absolute; left:0; top:0; width:fit-content">b</div>
+  </div>
+</section>
+---
+<section><div><svg style="width:20px;height:20px"></svg><p>a</p>b</div></section>
+<section>
+  <div>
+    <svg style="width:20px; height:20px"/>
+    <p>a</p>
+    <div>b</div>
+  </div>
+</section>
+---
+<section><div style="display:flex">a<br>b<span>c</span></div></section>
+<section>
+  <div style="display:flex">
+    <div>a<br>b</div>
+    <div>c</div>
+  </div>
+</section>
+---
+<section><div style="display:flex;white-space:pre"> <b>x</b> </div></section>
+<section>
+  <div style="display:flex; white-space:pre"><div style="font-weight:700">x</div></div>
+</section>
+---
+<section><div style="display:flex"><span>x</span></div></section>
+<section>
+  <div style="display:flex">x</div>
+</section>
+---
+<section><div style="display:flex"> <span>x<b>y</b></span> </div></section>
+<section>
+  <div style="display:flex"><span>x<b>y</b></span></div>
+</section>
+---
+<section><div style="display:flex"><span class="a">x</span></div></section>
+<section>
+  <div style="display:flex">
+    <div>x</div>
+  </div>
+</section>
+---
+<section><div style="display:flex"><b>x</b></div></section>
+<section>
+  <div style="display:flex">
+    <div style="font-weight:700">x</div>
+  </div>
+</section>
+---
+<section><div style="display:flex"><span>x</span><span>y</span></div></section>
+<section>
+  <div style="display:flex">
+    <div>x</div>
+    <div>y</div>
+  </div>
+</section>
+---
+<section><div style="display:flex"><br></div></section>
+<section>
+  <div style="display:flex"><br></div>
+</section>
+---
+<section><ul style="row-gap:4px"><li style="margin-bottom:8px">x</li><li>y</li></ul></section>
+<section>
+  <ul style="row-gap:12px"><li>x</li><li>y</li></ul>
+</section>
+---
+<section><div style="display:flex"><a href="#a">x</a><a href="#a" style="text-decoration:none;color:red">y</a></div></section>
+<section>
+  <div style="display:flex">
+    <div><a href="#a">x</a></div>
+    <div style="color:#ff0000"><a href="#a" style="text-decoration:none">y</a></div>
+  </div>
+</section>
+---
+<section><p>a <a href="#a" style="text-decoration:none">y <b>z</b></a></p></section>
+<section>
+  <p>a <a href="#a" style="text-decoration:none">y <b>z</b></a></p>
+</section>
+---
+<section><p><a href="#a">y <i style="text-decoration:line-through">z</i></a></p></section>
+<section>
+  <p><a href="#a">y <i style="text-decoration:line-through">z</i></a></p>
+</section>
+---
+<section><div style="display:grid;height:100px;align-content:center"><p style="background:red">x</p></div></section>
+<section>
+  <div style="height:100px; display:flex; flex-direction:column; justify-content:center">
+    <p style="background:#ff0000">x</p>
+  </div>
+</section>
+---
+<section><div style="display:grid;height:100px;align-content:flex-end"><p style="background:red">x</p></div></section>
+<section>
+  <div style="height:100px; display:flex; flex-direction:column; justify-content:flex-end">
+    <p style="background:#ff0000">x</p>
+  </div>
+</section>
+---
+<section><div style="display:grid;height:100px;place-content:center"><p style="background:red">x</p></div></section>
+<section>
+  <div style="height:100px; display:flex; flex-direction:column; justify-content:center; align-items:center">
+    <p style="background:#ff0000">x</p>
+  </div>
+</section>
+---
+<section><div style="display:grid;height:100px;place-content:center;place-items:end"><p style="background:red">x</p></div></section>
+<section>
+  <div style="height:100px; display:flex; flex-direction:column; justify-content:center; align-items:center">
+    <p style="background:#ff0000">x</p>
+  </div>
+</section>
+---
+<section><div style="display:grid;height:100px;align-content:END;align-items:center"><p style="background:red">x</p><p style="background:red">x</p></div></section>
+<section>
+  <div style="height:100px; display:flex; flex-direction:column; justify-content:end">
+    <p style="background:#ff0000">x</p>
+    <p style="background:#ff0000">x</p>
+  </div>
+</section>
+---
+<section><div style="display:grid;height:100px;align-content:start;justify-items:end"><p style="background:red">x</p><p style="background:red">x</p></div></section>
+<section>
+  <div style="height:100px; display:flex; flex-direction:column; justify-content:start; align-items:end">
+    <p style="background:#ff0000">x</p>
+    <p style="background:#ff0000">x</p>
+  </div>
+</section>
+---
+<section><div style="display:grid;height:100px;justify-items:start"><p style="background:red">x</p></div></section>
+<section>
+  <div style="height:100px; display:flex; justify-content:start">
+    <p style="background:#ff0000">x</p>
+  </div>
+</section>
+---
+<section><div style="display:grid;height:100px;justify-items:center;align-items:end"><p style="background:red">x</p></div></section>
+<section>
+  <div style="height:100px; display:flex; justify-content:center; align-items:end">
+    <p style="background:#ff0000">x</p>
+  </div>
+</section>
+---
+<section><div style="display:grid;height:100px;justify-items:stretch"><p style="background:red">x</p></div></section>
+<section>
+  <div style="height:100px; display:grid">
+    <p style="background:#ff0000">x</p>
+  </div>
+</section>
+---
+<section><div style="display:grid;height:100px;align-items:center"><p style="background:red">x</p></div></section>
+<section>
+  <div style="height:100px; display:grid; align-items:center">
+    <p style="background:#ff0000">x</p>
+  </div>
+</section>
+---
+<section><div style="display:grid;height:100px;justify-content:center"><p style="background:red">x</p><p style="background:red">x</p></div></section>
+<section>
+  <div style="height:100px; display:grid; justify-content:center">
+    <p style="background:#ff0000">x</p>
+    <p style="background:#ff0000">x</p>
+  </div>
+</section>
+---
+<section><div style="display:grid;height:100px;grid-template-columns:1fr 1fr;justify-content:center"><p style="background:red">x</p></div></section>
+<section>
+  <div style="height:100px; display:grid; justify-content:center; grid-template-columns:1fr 1fr">
+    <p style="background:#ff0000">x</p>
+  </div>
+</section>
+---
+<section><div style="display:flex;height:100px;place-items:center"><p style="background:red">x</p><p style="background:red">x</p></div></section>
+<section>
+  <div style="height:100px; display:flex; align-items:center">
+    <p style="background:#ff0000">x</p>
+    <p style="background:#ff0000">x</p>
+  </div>
+</section>
+---
+<section><div style="display:flex;height:100px;align-content:center"><p style="background:red">x</p></div></section>
+<section>
+  <div style="height:100px; display:flex">
+    <p style="background:#ff0000">x</p>
+  </div>
+</section>
+---
+<section><div style="display:inline-grid;height:100px;place-items:center;width:90px"><p style="background:red">x</p></div></section>
+<section>
+  <div style="width:90px; height:100px; display:flex; justify-content:center; align-items:center">
+    <p style="background:#ff0000">x</p>
+  </div>
+</section>
+---
+<section><div style="display:grid;height:100px;justify-items:end"> <p style="background:red">x</p> </div></section>
+<section>
+  <div style="height:100px; display:flex; justify-content:end">
+    <p style="background:#ff0000">x</p>
+  </div>
+</section>
+---
+<section><p style="position:relative;transform:rotate(5deg)">a</p><p>b</p></section>
+<section>
+  <p style="position:relative; z-index:1; transform:rotate(5deg)">a</p>
+  <p style="position:relative">b</p>
+</section>
+---
+<section><p style="position:relative;filter:blur(4px)">a</p><p>b</p></section>
+<section>
+  <p style="position:relative; z-index:1; filter:blur(4px)">a</p>
+  <p style="position:relative">b</p>
+</section>
+---
+<section><p style="position:relative;box-shadow:0 0 8px red">a</p><p>b</p></section>
+<section>
+  <p style="position:relative; z-index:1; box-shadow:0px 0px 8px #ff0000">a</p>
+  <p style="position:relative">b</p>
+</section>
+---
+<section><p style="position:relative;height:10px">a</p><p>b</p></section>
+<section>
+  <p style="position:relative; z-index:1; height:10px">a</p>
+  <p style="position:relative">b</p>
+</section>
+---
+<section><p style="position:relative;left:4px">a</p><p>b</p></section>
+<section>
+  <p style="position:relative; left:4px; z-index:1">a</p>
+  <p style="position:relative">b</p>
+</section>
+---
+<section><p style="position:relative;top:4px">a</p><p>b</p></section>
+<section>
+  <p style="position:relative; top:4px; z-index:1">a</p>
+  <p style="position:relative">b</p>
+</section>
+---
+<section><p style="position:relative;right:4px">a</p><p>b</p></section>
+<section>
+  <p style="position:relative; right:4px; z-index:1">a</p>
+  <p style="position:relative">b</p>
+</section>
+---
+<section><p style="position:relative;bottom:4px">a</p><p>b</p></section>
+<section>
+  <p style="position:relative; bottom:4px; z-index:1">a</p>
+  <p style="position:relative">b</p>
+</section>
+---
+<section><p style="position:relative;margin-top:-4px">a</p><p>b</p></section>
+<section>
+  <p style="position:relative; z-index:1; margin-top:-4px">a</p>
+  <p style="position:relative">b</p>
+</section>
+---
+<section><p style="position:relative;margin-right:-4px">a</p><p>b</p></section>
+<section>
+  <p style="position:relative; z-index:1; margin-right:-4px">a</p>
+  <p style="position:relative">b</p>
+</section>
+---
+<section><p style="position:relative;margin-bottom:-4px">a</p><p>b</p></section>
+<section>
+  <p style="position:relative; z-index:1; margin-bottom:-4px">a</p>
+  <p style="position:relative">b</p>
+</section>
+---
+<section><p style="position:relative;margin-left:-4px">a</p><p>b</p></section>
+<section>
+  <p style="position:relative; z-index:1; margin-left:-4px">a</p>
+  <p style="position:relative">b</p>
+</section>
+---
+<section><p style="position:relative;transform:none">a</p><p>b</p></section>
+<section>
+  <p style="transform:none">a</p>
+  <p>b</p>
+</section>
+---
+<section><p style="position:relative;filter:none">a</p><p>b</p></section>
+<section>
+  <p style="filter:none">a</p>
+  <p>b</p>
+</section>
+---
+<section><p style="position:relative;box-shadow:none">a</p><p>b</p></section>
+<section>
+  <p style="box-shadow:none">a</p>
+  <p>b</p>
+</section>
+---
+<section><p style="position:relative;height:auto">a</p><p>b</p></section>
+<section>
+  <p style="height:auto">a</p>
+  <p>b</p>
+</section>
+---
+<section><p style="position:relative;width:40px">a</p><p>b</p></section>
+<section>
+  <p style="width:40px">a</p>
+  <p>b</p>
+</section>
+---
+<section><p style="position:relative;margin:4px 5px 6px 7px">a</p><p>b</p></section>
+<section>
+  <p style="margin:4px 5px 6px 7px">a</p>
+  <p>b</p>
+</section>
+---
+<section><p style="position:relative;inset:auto">a</p><p>b</p></section>
+<section>
+  <p style="position:relative; inset:auto">a</p>
+  <p>b</p>
+</section>
+---
+<section><div style="position:relative"><p style="position:absolute;left:0;top:0">a</p></div><p>b</p></section>
+<section>
+  <div style="position:relative; z-index:1">
+    <p style="position:absolute; left:0; top:0">a</p>
+  </div>
+  <p style="position:relative">b</p>
+</section>
+---
+<section><svg viewBox="0 0 9 9" width="90" height="90"><path d="M0 0h9" style="stroke:red;stroke-width:12.5px;stroke-dasharray:1px 2px"/></svg></section>
+<section>
+  <svg style="width:90px; height:90px" viewBox="0 0 9 9"><path d="M0 0h9" stroke="red" stroke-width="12.5" stroke-dasharray="1px 2px"/></svg>
+</section>
+---
+<section><svg viewBox="0 0 9 9" width="90" height="90"><rect width="5" height="5" style="transform:rotate(10deg);filter:none;padding:5%"/></svg></section>
+<section>
+  <svg style="width:90px; height:90px" viewBox="0 0 9 9"><rect width="5" height="5" transform="rotate(10)"/></svg>
+</section>
+---
+<section><svg viewBox="0 0 9 9" width="90" height="90"><g class="a" xmlns:xlink="x" xml:space="preserve" data-ab="1" aria-ab="1" role="img" version="1" focusable="false"/></svg></section>
+<section>
+  <svg style="width:90px; height:90px" viewBox="0 0 9 9"><g/></svg>
+</section>
+---
+<section><svg viewBox="0 0 9 9" width="90" height="90"><g style="font-stretch:condensed;direction:rtl;box-sizing:content-box"/></svg></section>
+<section>
+  <svg style="width:90px; height:90px" viewBox="0 0 9 9"><g/></svg>
+</section>
+---
+<section><p id="a">x</p><line from="a.right" to="12.345,-6.25"></line></section>
+<section>
+  <p id="a">x</p>
+  <line from="a.right" to="12.345,-6.25">
+</section>
+---
+<section><p id="a-1">x</p><line from="-120, 6.789" to="a-1"></line></section>
+<section>
+  <p id="a-1">x</p>
+  <line from="-120,6.789" to="a-1">
+</section>
+---
+<section><video src="file:dusk" loop="loop" sound="true"></video></section>
+<section>
+  <video src="file:dusk" sound loop></video>
+</section>
+---
+<section><video src="file:dusk" loop="false" sound=""></video></section>
+<section>
+  <video src="file:dusk" sound loop="false"></video>
+</section>
+---
+<section><svg viewBox="0 0 9 9" width="90" height="90"><text y="9" style="display:block;font-size:20px">a</text></svg></section>
+<section>
+  <svg style="width:90px; height:90px" viewBox="0 0 9 9"><text y="9" font-size="20">a</text></svg>
+</section>
+---
+<section transition="fade" lang="en" dir="rtl"><p>a</p></section>
+<section transition="fade" lang="en" dir="rtl">
+  <p>a</p>
+</section>
+---
+<section><div style="white-space:pre"><p>a</p> <p>b</p></div></section>
+<section>
+  <div style="white-space:pre"><p>a</p><div> </div><p>b</p></div>
+</section>
+---
+<section><div><svg style="display:block;width:20px;height:20px"></svg> a</div></section>
+<section>
+  <div>
+    <svg style="width:20px; height:20px; display:block"/>
+    <div>a</div>
+  </div>
+</section>
+---
+<html transition="fade"><body transition="push" lang="en"><section><p>a</p></section></body></html>
+<section lang="en">
+  <p>a</p>
+</section>
+---
+<section data-ab="1"><p>a</p></section>
+<section>
+  <p>a</p>
+</section>
+NOTICE data-ab is not kept on a slide and is left out.
+---
+<section><svg viewBox="0 0 9 9" width="90" height="90"><g xmlns="http://www.w3.org/2000/svg"/></svg></section>
+<section>
+  <svg style="width:90px; height:90px" viewBox="0 0 9 9"><g/></svg>
+</section>
+---
+<section><div style="display:grid;place-items:center"><span>x</span></div></section>
+<section>
+  <div style="display:flex; justify-content:center; align-items:center">x</div>
+</section>
+---
+<section><div style="display:inline-flex;place-items:center"><p>x</p></div></section>
+<section>
+  <div style="width:fit-content; display:flex; align-items:center">
+    <p>x</p>
+  </div>
+</section>
+---
+<section><ol>x</ol></section>
+<section>
+  <div>
+    <div>x</div>
+  </div>
+</section>
+---
+<section><p>b</p><p style="position:absolute;left:40px">a</p><p>c</p></section>
+<section>
+  <p>b</p>
+  <p style="position:absolute; left:40px; z-index:1">a</p>
+  <p style="position:relative">c</p>
+</section>
+---
+<section><p>b</p><p style="position:absolute;top:40px">a</p><p>c</p></section>
+<section>
+  <p>b</p>
+  <p style="position:absolute; top:40px; z-index:1">a</p>
+  <p style="position:relative">c</p>
+</section>
+---
+<section><p style="position:absolute">a</p><p>b</p></section>
+<section>
+  <p style="position:absolute; z-index:1">a</p>
+  <p style="position:relative">b</p>
+</section>
+---
+<section><div style="position:relative"><p style="position:absolute">a</p></div><p>b</p></section>
+<section>
+  <div style="position:relative; z-index:1">
+    <p style="position:absolute">a</p>
+  </div>
+  <p style="position:relative">b</p>
+</section>
+---
+<section><p>b</p><p style="position:absolute;top:0;left:40px">a</p><p>c</p></section>
+<section>
+  <p>b</p>
+  <p>c</p>
+  <p style="position:absolute; left:40px; top:0">a</p>
+</section>
+---
+<section><div style="line-height:40px"><span style="font-size:30px;line-height:54px">x</span><p>y</p></div></section>
+<section>
+  <div style="line-height:40px">
+    <div style="font-size:30px; line-height:54px">x</div>
+    <p>y</p>
+  </div>
+</section>
+---
+<section><div style="line-height:40px"><span style="font-size:30px;line-height:53px">x</span><p>y</p></div></section>
+<section>
+  <div style="line-height:40px">
+    <div><span style="font-size:30px; line-height:53px">x</span></div>
+    <p>y</p>
+  </div>
+</section>
+---
+<section><div style="line-height:40px"><span style="font-size:10px;line-height:46px">x</span><p>y</p></div></section>
+<section>
+  <div style="line-height:40px">
+    <div style="font-size:10px; line-height:46px">x</div>
+    <p>y</p>
+  </div>
+</section>
+---
+<section><div style="line-height:40px"><span style="font-size:10px;line-height:45px">x</span><p>y</p></div></section>
+<section>
+  <div style="line-height:40px">
+    <div><span style="font-size:10px; line-height:45px">x</span></div>
+    <p>y</p>
+  </div>
+</section>
+---
+<section><div style="line-height:20px"><span style="font-size:30px;line-height:1">x</span><p>y</p></div></section>
+<section>
+  <div style="line-height:20px">
+    <div><span style="font-size:30px; line-height:1">x</span></div>
+    <p>y</p>
+  </div>
+</section>
+---
+<section><div style="line-height:20px"><span style="font-size:30px;line-height:2">x</span><p>y</p></div></section>
+<section>
+  <div style="line-height:20px">
+    <div style="font-size:30px; line-height:2">x</div>
+    <p>y</p>
+  </div>
+</section>
+---
+<section><svg viewBox="0 0 9 9" width="90" height="90"><g style="display:inline-table"/></svg></section>
+<section>
+  <svg style="width:90px; height:90px" viewBox="0 0 9 9"><g/></svg>
+</section>

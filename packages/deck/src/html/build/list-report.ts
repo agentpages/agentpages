@@ -1,5 +1,7 @@
 import { INHERITED, INITIAL, STYLE_NAMES } from "../look/base.js";
-import type { LookEntry } from "../look/look.js";
+import { pxOf } from "../look/environment.js";
+import type { LookEntries, LookEntry } from "../look/look.js";
+import { numberText } from "../values/amount.js";
 import { reportAttributes } from "./attributes.js";
 import type { Box } from "./boxes.js";
 import { type Making, reportLook } from "./making.js";
@@ -9,7 +11,7 @@ import { WORD_LOOK } from "./marks.js";
 const GAPS = ["margin-top", "margin-bottom"] as const;
 
 /** The space between the items, if a rule sets it for them. */
-export const gapOf = (making: Making, items: readonly Box[]): LookEntry | undefined => {
+const gapOf = (making: Making, items: readonly Box[]): LookEntry | undefined => {
   const gaps = items.flatMap(({ look: { entries } }, at) =>
     GAPS.flatMap((name) => {
       const entry = entries.get(name);
@@ -25,6 +27,15 @@ export const gapOf = (making: Making, items: readonly Box[]): LookEntry | undefi
 
 const refuseGap = ({ faults }: Making, { place, element, name }: NonNullable<LookEntry["declaration"]>): void => {
   faults.add({ code: "style_value", place, element, property: name, reason: "The items of a list have one space between all of them. Set row-gap on the list" });
+};
+
+/** The look of a list, where the space between its items is its own: what they have comes on top of what it has. */
+export const spacedLook = (making: Making, { list, items }: { list: Box; items: readonly Box[] }): LookEntries => {
+  const entries: LookEntries = new Map(list.look.entries);
+  const gap = gapOf(making, items);
+  const own = entries.get("row-gap")?.value ?? INITIAL["row-gap"];
+  if (gap !== undefined) entries.set("row-gap", { ...gap, value: `${numberText(pxOf(gap.value) + pxOf(own))}px` });
+  return entries;
 };
 
 const isOfItem = (name: string): boolean => [...WORD_LOOK, ...INHERITED, ...GAPS, "position"].some((one) => one === name);

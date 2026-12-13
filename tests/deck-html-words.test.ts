@@ -111,3 +111,14 @@ test("[DECK-4] the colours and fonts of the whole page are those of the theme", 
   expect(added).toEqual({ colors: { ink: "#112233" }, fonts: { head: "Georgia, serif" }, kinds: { h1: { color: "var(--ink)", "font-family": "var(--head)" } }, styles: [] });
   expect(slides[0]?.slide.elements.map(({ style }) => style)).toEqual([{}, {}]);
 });
+
+test("[DECK-3] words and lists are texts, with the tag that says what they are, and no tag when none does", () => {
+  const { slides } = accepted("<section><div>a</div><h4>b</h4><ol><li>c</li></ol><li>d</li></section>");
+  const made = slides.flatMap(({ slide }) => slide.elements).map(({ kind, attributes }) => ({ kind, attributes }));
+  expect(made).toStrictEqual([
+    { kind: "text", attributes: {} },
+    { kind: "text", attributes: { tag: "h3" } },
+    { kind: "text", attributes: { tag: "ol" } },
+    { kind: "text", attributes: { tag: "ul" } },
+  ]);
+});

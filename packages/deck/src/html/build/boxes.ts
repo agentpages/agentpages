@@ -96,7 +96,8 @@ export class Boxes {
     const display = displayWith(inner, { look, node });
     const isInFlex = isLaidOut(display) || node.tag === "shape";
     const shown = inner.filter((child) => isInFlex || !isBox(child) || child.node.isImplied !== true);
-    return centred({ node, look, display, children: shown.map((child) => blockified(child, isInFlex)) });
+    const isOne = shown.filter((child) => !isBlank(child)).length <= 1;
+    return centred({ node, look, display, children: shown.map((child) => blockified(child, isInFlex)) }, isOne);
   }
 
   #inside(node: TagNode, look: Look): Inside[] {

@@ -1,4 +1,4 @@
-import { type HtmlInput, type HtmlResult, readHtml, type Theme } from "@agentpages/deck";
+import { type HtmlFault, type HtmlInput, type HtmlResult, readHtml, type Theme } from "@agentpages/deck";
 
 export const NO_THEME: Theme = { colors: {}, fonts: {}, kinds: {}, styles: [] };
 
@@ -24,11 +24,14 @@ const inputOf = (html: string, deck: Partial<HtmlInput> = {}): HtmlInput => ({
   ...deck,
 });
 
-/** What the reader refuses, one line for each. */
-export const refused = (html: string, deck?: Partial<HtmlInput>): string[] => {
+/** What the reader finds wrong with some HTML. */
+export const faultsOf = (html: string, deck?: Partial<HtmlInput>): HtmlFault[] => {
   const read = readHtml(inputOf(html, deck));
-  return "faults" in read ? read.faults.map(({ message }) => message) : [];
+  return "faults" in read ? read.faults : [];
 };
+
+/** What the reader refuses, one line for each. */
+export const refused = (html: string, deck?: Partial<HtmlInput>): string[] => faultsOf(html, deck).map(({ message }) => message);
 
 /** What the reader makes of some HTML that it takes. */
 export const accepted = (html: string, deck?: Partial<HtmlInput>): HtmlResult => {

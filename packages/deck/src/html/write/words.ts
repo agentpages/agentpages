@@ -1,5 +1,6 @@
 import type { Style } from "../../properties/styles.js";
 import type { SlideWords } from "../content.js";
+import { DECORATION } from "../decoration.js";
 import { keyOf } from "../look/base.js";
 import { escaped } from "./escape.js";
 import { type Attributes, element, styleText } from "./tags.js";
@@ -45,13 +46,21 @@ const bare = (run: SlideWords, isPre: boolean): string => {
   return style === undefined ? text : element("span", { attributes: { style }, inner: text });
 };
 
-/** Runs whose look is said around them already. */
-const withoutLook = (runs: readonly SlideWords[]): SlideWords[] =>
+/** Runs without what is said of their look around them already. */
+const without = (said: Style, runs: readonly SlideWords[]): SlideWords[] =>
   runs.map((run) => {
-    const plain = { ...run };
-    delete plain.look;
-    return plain;
+    const look = Object.fromEntries(Object.entries(run.look ?? {}).filter(([name]) => !Object.hasOwn(said, name)));
+    return Object.assign({}, run, { look });
   });
+
+/** The line under all the words of a link, which only the link itself can change. */
+const lineUnder = (runs: readonly SlideWords[]): Style =>
+  Object.fromEntries(
+    DECORATION.flatMap((name) => {
+      const value = runs[0]?.look?.[name];
+      return value !== undefined && runs.every(({ look }) => look?.[name] === value) ? [[name, value]] : [];
+    }),
+  );
 
 const marked = (runs: readonly SlideWords[], { marks, isPre }: { marks: readonly Mark[]; isPre: boolean }): string => {
   const [mark, ...rest] = marks;
@@ -65,9 +74,10 @@ const marked = (runs: readonly SlideWords[], { marks, isPre }: { marks: readonly
 const wrapped = (group: readonly SlideWords[], { mark, rest, isPre }: { mark: Mark; rest: readonly Mark[]; isPre: boolean }): string => {
   const [first] = group;
   if (first?.[mark] === undefined) return marked(group, { marks: rest, isPre });
-  const look = group.some((run) => isMarked(run, rest)) ? undefined : commonLook(group);
-  const inner = marked(look === undefined ? group : withoutLook(group), { marks: rest, isPre: isPre || isPreLook(look) });
-  const attributes: Attributes = { ...(mark === "href" && { href: first.href }), style: look && styleText(look) };
+  const common = group.some((run) => isMarked(run, rest)) ? undefined : commonLook(group);
+  const look = common ?? (mark === "href" ? lineUnder(group) : {});
+  const inner = marked(without(look, group), { marks: rest, isPre: isPre || isPreLook(look) });
+  const attributes: Attributes = { ...(mark === "href" && { href: first.href }), style: styleText(look) };
   return element(tagOf(mark, first), { attributes, inner });
 };
 

@@ -1,14 +1,10 @@
 import { expect, test } from "vitest";
 import { accepted, counter, NO_THEME, refused } from "./support/deck-html.js";
-import { deckOf, decks } from "./support/trial-decks.js";
-
-const REFUSED = new Set(["p2f", "p3f", "p6f"]);
-
-const passing = decks.filter(([name]) => !REFUSED.has(name));
+import { deckOf, keptDecks } from "./support/trial-decks.js";
 
 const slide = (style: string, inner: string): string => `<style>${style}</style><section>${inner}</section>`;
 
-test.for(passing)("[DECK-3] the deck %s is read whole", ([, html]) => {
+test.for(keptDecks)("[DECK-3] the deck %s is read whole", ([, html]) => {
   expect(refused(html)).toEqual([]);
 });
 

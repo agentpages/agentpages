@@ -47,7 +47,7 @@ export class Tables extends WordReader {
 
   #refuseInside({ node }: Box, child: Inside): void {
     const found = isBox(child) ? `<${child.node.tag}>` : "words";
-    refuse(this.making, { node, code: "tag_unknown", place: isBox(child) ? child.node.place : child.place, reason: `A <${node.tag}> holds ${node.tag === "tr" ? "cells" : "rows"}, and here are ${found}. Write <tr> with <th> and <td>, and other words over or under the table` });
+    refuse(this.making, { node, code: "tag_unknown", at: isBox(child) ? child.node : child, reason: `A <${node.tag}> holds ${node.tag === "tr" ? "cells" : "rows"}, and here are ${found}. Write <tr> with <th> and <td>, and other words over or under the table` });
   }
 
   #cells(row: Row, around: Environment): DraftCell[] {
