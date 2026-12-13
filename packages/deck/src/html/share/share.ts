@@ -1,5 +1,5 @@
 import type { Style } from "../../properties/styles.js";
-import { STYLE_CLASS, type Theme, type ThemeStyle } from "../../theme/theme.js";
+import type { Theme, ThemeStyle } from "../../theme/theme.js";
 import type { Dressed } from "../build/draft.js";
 import { freeName, isNumbered } from "../look/names.js";
 import type { Styler } from "../look/styler.js";
@@ -93,7 +93,7 @@ export class Shared {
   #giveStyle(group: Group): void {
     const same = this.#sharing.theme.styles.find(({ name, style }) => isNumbered(name, group.name) && this.#isLookOf(group, style));
     const style = sharedLook(group, this.#rules);
-    const isShared = group.members.length > 1 && !isEmpty(style) && STYLE_CLASS.allows(group.name);
+    const isShared = group.members.length > 1 && !isEmpty(style);
     if (same !== undefined) this.#give(group, same.id);
     else if (isShared) this.#give(group, this.#added(group.name, style));
     else this.#noticeHeld(group.name, "Here one element has that class, and it keeps its look itself.");

@@ -1,4 +1,4 @@
-import { THEMED_KINDS, type ThemedKind } from "../../theme/theme.js";
+import { STYLE_CLASS, THEMED_KINDS, type ThemedKind } from "../../theme/theme.js";
 import type { Dressed } from "../build/draft.js";
 import { TAG_OF_KIND } from "../write/css.js";
 import { placedName, type SharedRules } from "./rules.js";
@@ -14,10 +14,13 @@ export interface Group {
   members: Dressed[];
 }
 
-const placedNames = ({ entries, themed }: Dressed): string[] =>
-  [...entries.values()].map(({ rule }) => (themed === undefined && rule !== undefined ? placedName(rule) : undefined)).filter((name) => name !== undefined);
+const placedNames = ({ entries, themed }: Dressed): (string | undefined)[] =>
+  [...entries.values()].map(({ rule }) => (themed === undefined && rule !== undefined ? placedName(rule) : undefined));
 
-const namesOf = (dressed: Dressed): Set<string> => new Set([...new Set(dressed.node?.classes), ...placedNames(dressed)]);
+const isStyleName = (name: string | undefined): name is string => STYLE_CLASS.allows(name);
+
+/** The names of the styles that something may have. */
+const namesOf = (dressed: Dressed): Set<string> => new Set([...new Set(dressed.node?.classes), ...placedNames(dressed)].filter(isStyleName));
 
 const ofClasses = (dressed: readonly Dressed[]): Group[] => {
   const held = new Map<string, Dressed[]>();
