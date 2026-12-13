@@ -23,11 +23,11 @@ const broughtBy = (transaction: Y.Transaction): Y.Item[] =>
   [...transaction.doc.store.clients].flatMap(([client, structs]) => structs.slice(firstOf(transaction, [client, structs])).filter(isItem));
 
 const removedBy = (transaction: Y.Transaction): Y.Item[] => {
-  const removed: Y.Item[] = [];
+  const removed = new Set<Y.Item>();
   Y.iterateDeletedStructs(transaction, transaction.deleteSet, (struct) => {
-    if (isItem(struct) && struct.id.clock < (transaction.beforeState.get(struct.id.client) ?? 0)) removed.push(struct);
+    if (isItem(struct) && struct.id.clock < (transaction.beforeState.get(struct.id.client) ?? 0)) removed.add(struct);
   });
-  return removed;
+  return [...removed];
 };
 
 /** The marker that an item is, or is an attribute of, if any. */

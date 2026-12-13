@@ -125,3 +125,35 @@ test("[LIVE-12] a step is one change when the Store takes it as one, and else as
 
   expect([changesOf(1_000_000), changesOf(15_000)]).toStrictEqual([1, 3]);
 });
+
+/** How large the updates are that a change of a text of one letter makes, in changes of at most so many bytes. */
+const sizesOf = (change: (doc: Transform) => Transform, most: number): number[] => {
+  const text = textOf(["a"]);
+  const sizes: number[] = [];
+  text.doc?.on("update", (update: Uint8Array) => { sizes.push(update.length); });
+  written(text, [change(new Transform(docIn(text))), most]);
+  return sizes;
+};
+
+test("[LIVE-12] a change of many letters is made in changes of 4,096 of them where more do not fit", () => {
+  const counts = [4096, 4097].map((length) => sizesOf((doc) => doc.insert(2, schema.text("b".repeat(length))), 1).length);
+
+  expect(counts).toStrictEqual([1, 2]);
+});
+
+const replaced = (doc: Transform): Transform => doc.replaceWith(1, 2, schema.text("b"));
+
+test("[LIVE-12] what fits exactly is one change, where each thing done counts 100 bytes and 3 for each character of its JSON", () => {
+  const unmarked = Object.fromEntries(Object.keys(schema.marks).map((mark) => [mark, null]));
+  const bytes = 2 * 100 + 3 * JSON.stringify(["b", unmarked]).length;
+
+  expect([bytes - 1, bytes].map((most) => sizesOf(replaced, most).length)).toStrictEqual([2, 1]);
+});
+
+test("[LIVE-12] blocks that are too large for one change by what they are, and not by their letters, are made in some that fit", () => {
+  const block = schema.node("textblock", { kind: "code", language: "x".repeat(200) });
+  const sizes = sizesOf((doc) => doc.insert(3, Array.from({ length: 10 }, () => block)), 2000);
+
+  expect(sizes.length).toBeGreaterThan(1);
+  expect(Math.max(...sizes)).toBeLessThan(2000);
+});

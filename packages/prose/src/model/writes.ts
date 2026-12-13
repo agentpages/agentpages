@@ -54,10 +54,14 @@ const itself = (token: Token): Token => token;
 
 /** Letters in a row, and the marker after them, if there is one. */
 const blocksIn = (tokens: readonly Token[]): Token[][] => {
-  const blocks: Token[][] = [[]];
+  let block: Token[] = [];
+  const blocks = [block];
   for (const token of tokens) {
-    blocks.at(-1)?.push(token);
-    if ("node" in token) blocks.push([]);
+    block.push(token);
+    if ("node" in token) {
+      block = [];
+      blocks.push(block);
+    }
   }
   return blocks;
 };
@@ -139,14 +143,14 @@ export interface Writing {
 }
 
 const grouped = (writes: readonly TextWrite[], most: number): TextWrite[][] => {
-  const groups: TextWrite[][] = [];
-  let left = 0;
+  let [group, left]: [TextWrite[], number] = [[], most];
+  const groups = [group];
   for (const write of writes) {
     if (write.bytes > left) {
-      groups.push([]);
-      left = most;
+      [group, left] = [[], most];
+      groups.push(group);
     }
-    groups.at(-1)?.push(write);
+    group.push(write);
     left -= write.bytes;
   }
   return groups;

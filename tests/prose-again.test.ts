@@ -195,3 +195,17 @@ test("[PROSE-19] a restore says nothing of letters that an agent wrote before it
 
   expect(proseModel.restore(document, then)).toBeNull();
 });
+
+test("[PROSE-26] an update that said something else of its letters before it was sent is not refused", () => {
+  const document = writtenAs("words");
+  mergedInto(document, doneBy(document, (text) => { text.insert(0, "wo"); }));
+  const writer = docFrom(proseModel.state(document));
+  const own = idAt(writer.getText(TEXT), 0);
+  writer.clientID = own.client;
+  const known = Y.encodeStateVector(writer);
+  const other = keyOf(idAt(writer.getText(TEXT), 2));
+  againOf(writer).set(keyOf(own), `2.${other}`);
+  againOf(writer).set(keyOf(own), `1.${other}`);
+
+  expect(refusalOf(proseModel.merge(document, Y.encodeStateAsUpdate(writer, known)))).toBe("done");
+});
