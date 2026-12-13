@@ -161,11 +161,39 @@ body {
 }
 
 .grid {
-  --old: var(--dot) 1px, transparent 1.5px;
-  --new: color-mix(in srgb, var(--dot) var(--fresh), transparent) 1px, transparent 1.5px;
-  background-image:
-    radial-gradient(circle at 25% 25%, var(--old)), radial-gradient(circle at 75% 25%, var(--new)), radial-gradient(circle at 25% 75%, var(--new)),
-    radial-gradient(circle at 75% 75%, var(--new));
+  overflow: clip;
+}
+
+.dots,
+.dots::before {
+  --dots: var(--dot) calc(1px * var(--size)), transparent calc(1.5px * var(--size));
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 25% 25%, var(--dots)) 0 0 / 28px 28px;
+}
+
+.dots {
+  --size: var(--px, 1);
+
+  right: -28px;
+  bottom: -28px;
+  transform-origin: 0 0;
+}
+
+.dots::before {
+  background-image: radial-gradient(circle at 75% 25%, var(--dots)), radial-gradient(circle at 25% 75%, var(--dots)), radial-gradient(circle at 75% 75%, var(--dots));
+  content: "";
+  opacity: var(--fresh);
+}
+
+.dots[data-moving] {
+  --size: 1;
+
+  will-change: transform;
+}
+
+.dots[data-moving]::before {
+  will-change: opacity;
 }
 
 .world {

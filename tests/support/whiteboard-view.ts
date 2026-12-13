@@ -42,6 +42,11 @@ export interface Named extends NewThing {
 
 export const one = (...[id, kind, set = {}]: [id: string, kind: string, set?: Record<string, unknown>]): Named => ({ id, kind, set });
 
+export const SMALL = one("a", "sticky", { at: [0, 0], size: [200, 100] });
+
+/** So far from `SMALL` that a view at 100% has only one of them. */
+export const FAR = one("z", "sticky", { at: [9800, 0], size: [200, 100] });
+
 export const canvasOf = (view: ViewedBoard): HTMLElement => inside(view.element, ".canvas");
 
 export const nodeOf = (view: ViewedBoard, id: string): HTMLElement => inside(view.element, `[data-id="${id}"]`);

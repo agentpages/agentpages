@@ -2,11 +2,7 @@ import { expect, test } from "vitest";
 import { inserting } from "../support/drawn-boards.ts";
 import { room, resized } from "../support/layout.ts";
 import { inside } from "../support/opened-view.ts";
-import { buttonIn, canvasOf, nodeOf, one, paintedIn, placeOf, pressOn, touch, type ViewedBoard, viewBoard, wheel } from "../support/whiteboard-view.ts";
-
-const SMALL = one("a", "sticky", { at: [0, 0], size: [200, 100] });
-
-const FAR = one("z", "sticky", { at: [9800, 0], size: [200, 100] });
+import { buttonIn, canvasOf, FAR, one, placeOf, pressOn, SMALL, touch, type ViewedBoard, viewBoard, wheel } from "../support/whiteboard-view.ts";
 
 test("[BOARD-18] a small board opens in the middle at 100%, and a large one as a whole, with 48 px around it", async () => {
   const small = placeOf(await viewBoard([SMALL]));
@@ -207,52 +203,6 @@ test("[WHITEBOARD-2] the buttons go from size to size, and say which it is", asy
   expect([...board.element.querySelectorAll("button")].map((button) => button.title)).toStrictEqual(["Zoom out (−)", "Show at 100% (Ctrl+0)", "Zoom in (+)", "Show all (Shift+1)"]);
 });
 
-test("[WHITEBOARD-2] what is more than a view away is hidden until it comes near", async () => {
-  const board = await viewBoard([SMALL, one("b", "sticky", { at: [2000, 0] }), FAR]);
-  const whole = paintedIn(board);
-  buttonIn(board, "actual").click();
-  const middle = paintedIn(board);
-  wheel(board, { deltaX: -2400 });
-  const left = paintedIn(board);
-  wheel(board, { deltaX: 6000 });
-
-  expect([whole, middle, left, paintedIn(board)]).toStrictEqual(["a b z", "(a) (b) (z)", "(a) b (z)", "(a) (b) z"]);
-});
-
-test("[WHITEBOARD-2] at rest the board lies on whole px and is drawn sharp", async () => {
-  const board = await viewBoard([SMALL]);
-  const { dataset, style } = inside(board.element, ".world");
-  const isMoving = (): boolean => "moving" in dataset;
-  wheel(board, { deltaX: 0.4, deltaY: -10, ctrlKey: true });
-  const moving = [placeOf(board), isMoving()];
-  board.timers.advance(149);
-  wheel(board, { deltaX: 0, ctrlKey: true });
-  board.timers.advance(149);
-  const still = isMoving();
-  board.timers.advance(1);
-
-  expect([...moving, still]).toStrictEqual([[431.55, 271.03, 1.11], true, true]);
-  expect([placeOf(board), isMoving(), Number(style.getPropertyValue("--px")).toFixed(2)]).toStrictEqual([[432, 271, 1.11], false, "0.90"]);
-});
-
-test("[WHITEBOARD-2] the dots lie on the board, 14 to 28 px apart, and new ones come between them as it grows", async () => {
-  const board = await viewBoard([SMALL]);
-  const grid = (): string[] => {
-    const { style } = inside(board.element, ".grid");
-    return [style.backgroundSize, style.backgroundPosition, style.getPropertyValue("--fresh")];
-  };
-  const actual = grid();
-  buttonIn(board, "in").click();
-  const larger = grid();
-  buttonIn(board, "in").click();
-
-  expect([actual, larger, grid()]).toStrictEqual([
-    ["28px 28px", "393px 243px", "0%"],
-    ["42px 42px", "339.5px 214.5px", "50%"],
-    ["28px 28px", "293px 193px", "0%"],
-  ]);
-});
-
 test("[WHITEBOARD-2] a double click shows the element under it as large as it can be read, and beside all of them the whole board", async () => {
   const board = await viewBoard([SMALL, FAR]);
   const doubleClick = (under: Element | null): void => {
@@ -286,14 +236,4 @@ test("[WHITEBOARD-2] a board that loses all that is on it stays where it is, and
   await board.edit({ op: "delete", root: "elements", ids: ["a"], force: true });
 
   expect([placeOf(board), inside(board.element, ".note").hidden]).toStrictEqual([[400, 250, 1], false]);
-});
-
-test("[WHITEBOARD-2] a move writes nothing to what stays in sight, nor the size that stays the same", async () => {
-  const board = await viewBoard([SMALL]);
-  const [size, seen] = [buttonIn(board, "actual").firstChild, new MutationObserver(() => {})];
-  seen.observe(nodeOf(board, "a"), { attributes: true });
-  wheel(board, { deltaX: 5 });
-
-  expect(seen.takeRecords()).toStrictEqual([]);
-  expect(buttonIn(board, "actual").firstChild).toBe(size);
 });

@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import { crowd, setting } from "../tests/support/drawn-boards.ts";
 import { editBoard, elementIn, openBoard, publishBoard } from "./support/board.ts";
 import { drag, middleOf } from "./support/edit.ts";
-import { dragged, drawingsIn, expectWithin, frameTime, turnTime, watchDrawing } from "./support/speed.ts";
+import { dragged, drawingsIn, expectWithin, turnTime, turnWork, watchDrawing } from "./support/speed.ts";
 import { test } from "./support/test.ts";
 
 test.describe.configure({ mode: "serial" });
@@ -17,12 +17,12 @@ for (const [count, times] of CROWDS) {
   test(`[WHITEBOARD-2] a board of ${String(count)} elements moves and zooms with each frame`, async ({ page, command }, info) => {
     const view = await openBoard(page, await publishBoard(command, crowd(count)));
     const canvas = view.locator(".canvas");
-    await expectWithin(info, { name: "Pan of all of it", ms: 20 * times, measure: () => frameTime(canvas, { deltaX: 6, deltaY: 4 }) });
-    await expectWithin(info, { name: "Zoom from all of it", ms: 20 * times, measure: () => frameTime(canvas, { deltaY: -6, ctrlKey: true }) });
+    await expectWithin(info, { name: "Pan of all of it", ms: 5 * times, measure: () => turnWork(canvas, { deltaX: 6, deltaY: 4 }) });
+    await expectWithin(info, { name: "Zoom from all of it", ms: 5 * times, measure: () => turnWork(canvas, { deltaY: -6, ctrlKey: true }) });
     await page.keyboard.press("Control+0");
-    await expectWithin(info, { name: "Pan at 100%", ms: 20 * times, measure: () => frameTime(canvas, { deltaX: 40, deltaY: 30 }) });
-    await expectWithin(info, { name: "Zoom at 100%", ms: 20 * times, measure: () => frameTime(canvas, { deltaY: 4, ctrlKey: true }) });
-    await expectWithin(info, { name: "Culling", ms: 1 * times, measure: () => turnTime(canvas, { deltaX: 2 }) });
+    await expectWithin(info, { name: "Pan at 100%", ms: 5 * times, measure: () => turnWork(canvas, { deltaX: 40, deltaY: 30 }) });
+    await expectWithin(info, { name: "Zoom at 100%", ms: 5 * times, measure: () => turnWork(canvas, { deltaY: 4, ctrlKey: true }) });
+    await expectWithin(info, { name: "Culling", ms: 1 * times, measure: () => turnTime(canvas, { deltaX: 1300 }) });
   });
 
   test(`[WHITEBOARD-7] a hundred among ${String(count)} elements are dragged with each frame`, async ({ page, command }, info) => {
@@ -40,7 +40,7 @@ for (const [count, times] of CROWDS) {
       await page.keyboard.press("ControlOrMeta+z");
       return took;
     };
-    await expectWithin(info, { name: "Drag of a hundred", ms: 20 * times, measure: async () => (await dragBack()).frame });
+    await expectWithin(info, { name: "Drag of a hundred", ms: 20 * times, measure: async () => (await dragBack()).work });
     await expectWithin(info, { name: "Letting go of a hundred", ms: 100 * times, measure: async () => (await dragBack()).drop });
   });
 

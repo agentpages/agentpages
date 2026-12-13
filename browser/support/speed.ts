@@ -1,8 +1,6 @@
 import { expect, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { loadavg } from "node:os";
 
-const p95 = (times: readonly number[]): number => times.toSorted((one, other) => one - other)[Math.floor(times.length * 0.95)] ?? Infinity;
-
 const median = (times: readonly number[]): number => times.toSorted((one, other) => one - other)[Math.floor(times.length / 2)] ?? Infinity;
 
 /** What something may take, in ms. */
@@ -36,38 +34,51 @@ interface Turn {
   frames: number;
 }
 
-interface Turned {
-  between: number[];
-  inside: number[];
-}
-
-/** Turns a wheel over something once in each frame. Gives the time between the frames, and that which the turns took themselves. */
-const turned = (canvas: Locator, turn: Turn): Promise<Turned> =>
-  canvas.evaluate((element, { wheel, frames }) => new Promise<Turned>((resolve) => {
+/** Turns a wheel over something once in each frame. Gives the time that each turn took itself. */
+const turned = (canvas: Locator, turn: Turn): Promise<number[]> =>
+  canvas.evaluate((element, { wheel, frames }) => new Promise<number[]>((resolve) => {
     const { deltaX = 0, deltaY = 0, ctrlKey = false } = wheel;
-    const [between, inside] = [new Array<number>(), new Array<number>()];
-    const next = (last: number): void => {
-      requestAnimationFrame((now) => {
-        between.push(now - last);
-        if (between.length === frames) {
-          resolve({ between, inside });
+    const inside = new Array<number>();
+    const next = (): void => {
+      requestAnimationFrame(() => {
+        if (inside.length === frames) {
+          resolve(inside);
           return;
         }
-        const way = between.length < frames / 2 ? 1 : -1;
+        const way = inside.length < frames / 2 ? 1 : -1;
         const started = performance.now();
         element.dispatchEvent(new WheelEvent("wheel", { deltaX: deltaX * way, deltaY: deltaY * way, ctrlKey, clientX: 700, clientY: 400, bubbles: true, cancelable: true }));
         inside.push(performance.now() - started);
-        next(now);
+        next();
       });
     };
-    requestAnimationFrame(next);
+    next();
   }), turn);
 
-/** The time between two frames that 95 of 100 stay within while a wheel turns. */
-export const frameTime = async (canvas: Locator, wheel: Wheel): Promise<number> => p95((await turned(canvas, { wheel, frames: 90 })).between);
+const FRAMES = 90;
+
+/** What a view does itself before the browser paints. To paint takes a computer without a graphics chip much longer, and no view can help it. */
+const WORK = new Set(["ScriptDuration", "RecalcStyleDuration", "LayoutDuration"]);
+
+/** How long a view works in each frame while something goes on in it for `FRAMES` of them, in ms. */
+const workOf = async (canvas: Locator, act: () => Promise<unknown>): Promise<number> => {
+  const frame = await (await canvas.elementHandle()).ownerFrame();
+  if (!frame) throw new Error("There is no view.");
+  const session = await canvas.page().context().newCDPSession(frame);
+  await session.send("Performance.enable");
+  const spent = async (): Promise<number> => (await session.send("Performance.getMetrics")).metrics.reduce((sum, { name, value }) => (WORK.has(name) ? sum + value : sum), 0);
+  const before = await spent();
+  await act();
+  const took = (await spent()) - before;
+  await session.detach();
+  return (took * 1000) / FRAMES;
+};
+
+/** How long a view works in each frame while a wheel turns. */
+export const turnWork = (canvas: Locator, wheel: Wheel): Promise<number> => workOf(canvas, () => turned(canvas, { wheel, frames: FRAMES }));
 
 /** What one turn of a wheel takes before the browser draws it. */
-export const turnTime = async (canvas: Locator, wheel: Wheel): Promise<number> => median((await turned(canvas, { wheel, frames: 60 })).inside);
+export const turnTime = async (canvas: Locator, wheel: Wheel): Promise<number> => median(await turned(canvas, { wheel, frames: 60 }));
 
 interface Point {
   x: number;
@@ -75,8 +86,8 @@ interface Point {
 }
 
 interface Dragged {
-  /** The time between two frames that 95 of 100 stay within. */
-  frame: number;
+  /** How long the view works in each frame. */
+  work: number;
   /** What letting go takes before the browser draws it. */
   drop: number;
 }
@@ -86,30 +97,27 @@ export const dragged = async (page: Page, { canvas, from }: { canvas: Locator; f
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   const { x: left = 0, y: top = 0 } = (await page.locator("iframe").boundingBox()) ?? {};
-  const { between, drop } = await canvas.evaluate((element, { x, y }) => {
-    const tell = (type: string, by: number): number => {
-      const started = performance.now();
-      element.dispatchEvent(new PointerEvent(type, { clientX: x + by * 2, clientY: y + by, pointerId: 1, pointerType: "mouse", isPrimary: true, buttons: 1, bubbles: true, cancelable: true }));
-      return performance.now() - started;
+  const start = { x: from.x - left, y: from.y - top };
+  const work = await workOf(canvas, () => canvas.evaluate((element, { x, y, frames }) => new Promise<void>((resolve) => {
+    const move = (by: number): void => {
+      requestAnimationFrame(() => {
+        if (by === frames) {
+          resolve();
+          return;
+        }
+        element.dispatchEvent(new PointerEvent("pointermove", { clientX: x + by * 2, clientY: y + by, pointerId: 1, pointerType: "mouse", isPrimary: true, buttons: 1, bubbles: true, cancelable: true }));
+        move(by + 1);
+      });
     };
-    return new Promise<{ between: number[]; drop: number }>((resolve) => {
-      const times = new Array<number>();
-      const next = (last: number): void => {
-        requestAnimationFrame((now) => {
-          times.push(now - last);
-          if (times.length === 90) {
-            resolve({ between: times, drop: tell("pointerup", 89) });
-            return;
-          }
-          tell("pointermove", times.length);
-          next(now);
-        });
-      };
-      requestAnimationFrame(next);
-    });
-  }, { x: from.x - left, y: from.y - top });
+    move(1);
+  }), { ...start, frames: FRAMES }));
+  const drop = await canvas.evaluate((element, { x, y, by }) => {
+    const started = performance.now();
+    element.dispatchEvent(new PointerEvent("pointerup", { clientX: x + by * 2, clientY: y + by, pointerId: 1, pointerType: "mouse", isPrimary: true, bubbles: true, cancelable: true }));
+    return performance.now() - started;
+  }, { ...start, by: FRAMES - 1 });
   await page.mouse.up();
-  return { frame: p95(between), drop };
+  return { work, drop };
 };
 
 /** When a message came to a view that changed the board, when the board had changed, and when a person saw it, in ms since the view was asked for. */

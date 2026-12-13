@@ -1,7 +1,7 @@
 import { make } from "@agentpages/parts";
 import type { BoardBox, BoardPoint, Cancel, Timers } from "@agentpages/protocol";
 import { around, type Camera, fitted, isInside, type Motion, moved, onBoard, resized, type ViewSize, seenBy } from "./camera.js";
-import { dotsAt } from "./grid.js";
+import { Grid } from "./grid.js";
 import { followHand, type HandPorts } from "./hand.js";
 import { stepFrom } from "./steps.js";
 
@@ -41,9 +41,11 @@ const px = (value: number): string => `${String(value)}px`;
 export class Canvas {
   readonly element: HTMLElement;
   readonly #ports: CanvasPorts;
-  readonly #grid = make("div", { attributes: { class: "grid", "aria-hidden": "true" } });
+  readonly #grid = new Grid();
   #camera = NOWHERE;
   #room = NO_ROOM;
+  /** The part of the board outside of which all is hidden. */
+  #shown: BoardBox | undefined;
   /** Whether the whole board stays in sight as it grows. */
   #isWhole = true;
   #wasEmpty = true;
@@ -51,7 +53,7 @@ export class Canvas {
 
   constructor(ports: CanvasPorts) {
     this.#ports = ports;
-    this.element = make("div", { attributes: { class: "canvas" }, children: [this.#grid, ports.world.element] });
+    this.element = make("div", { attributes: { class: "canvas" }, children: [this.#grid.element, ports.world.element] });
     followHand(this.element, {
       move: (motion) => {
         this.move(motion);
@@ -131,7 +133,7 @@ export class Canvas {
     const isOutside = box !== undefined && (this.#wasEmpty || !isInside(box, seen));
     this.#wasEmpty = box === undefined;
     if (this.#isWhole && isOutside) this.fit();
-    else this.#ports.world.show(around(seen));
+    else this.#show();
   }
 
   #whole(): Camera {
@@ -151,20 +153,23 @@ export class Canvas {
     this.#rest();
     world.element.toggleAttribute("data-moving", true);
     this.#place([-camera.x * camera.scale, -camera.y * camera.scale]);
-    world.show(around(seenBy(camera, this.#room)));
+    if (this.#shown === undefined || !isInside(this.seen, this.#shown)) this.#show();
     looked(camera);
     this.#rest = timers.after(REST_MS, () => {
       this.#settle();
     });
   }
 
-  #place([left, top]: readonly [number, number]): void {
-    this.#ports.world.element.style.transform = `translate(${px(left)}, ${px(top)}) scale(${String(this.#camera.scale)})`;
-    const { apart, fresh } = dotsAt(this.#camera.scale);
-    const { style } = this.#grid;
-    style.backgroundSize = `${px(2 * apart)} ${px(2 * apart)}`;
-    style.backgroundPosition = `${px(left - apart / 2)} ${px(top - apart / 2)}`;
-    style.setProperty("--fresh", `${String(Math.round(fresh * 100))}%`);
+  /** Shows what is near, and hides the rest. While the board moves it is done only where more comes into sight, as it has the browser paint anew. */
+  #show(): void {
+    this.#shown = around(this.seen);
+    this.#ports.world.show(this.#shown);
+  }
+
+  #place(corner: readonly [number, number]): void {
+    const { scale } = this.#camera;
+    this.#ports.world.element.style.transform = `translate(${px(corner[0])}, ${px(corner[1])}) scale(${String(scale)})`;
+    this.#grid.place(corner, scale);
   }
 
   /** Puts the board on whole px, where words are sharp, and lets the browser draw it anew at its size. */
@@ -173,5 +178,7 @@ export class Canvas {
     this.#place([Math.round(-x * scale), Math.round(-y * scale)]);
     this.#ports.world.element.style.setProperty("--px", String(1 / scale));
     this.#ports.world.element.toggleAttribute("data-moving", false);
+    this.#grid.rest(scale);
+    this.#show();
   }
 }
