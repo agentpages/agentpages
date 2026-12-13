@@ -5,32 +5,39 @@ import { elementsOf, keptBy, OLD_DECK, ruled } from "./support/deck-looks.js";
 
 const contentOf = (id: string, html: string): ElementContent | undefined => accepted(html, OLD_DECK).contents.get(id);
 
-const sides = (named: (side: string) => string, value: string): Record<string, string> => Object.fromEntries(["top", "right", "bottom", "left"].map((side) => [named(side), value]));
+const SIDES = ["top", "right", "bottom", "left"];
 
-/** What CSS says each property is when nothing sets it, in the form the store has. */
-const INITIALS: Record<string, string> = {
-  position: "relative", left: "auto", top: "auto", right: "auto", bottom: "auto", "z-index": "auto",
-  width: "auto", height: "auto", "max-width": "none", "min-height": "0px",
-  ...sides((side) => `margin-${side}`, "0px"),
-  ...sides((side) => `padding-${side}`, "0px"),
-  "flex-direction": "row", "row-gap": "0px", "column-gap": "0px", "justify-content": "normal", "align-items": "normal", "align-self": "auto",
-  "flex-grow": "0", "flex-shrink": "1", "flex-basis": "auto", "grid-template-columns": "none", "grid-column": "auto", "vertical-align": "baseline",
-  ...sides((side) => `border-${side}`, "none"),
-  "border-top-left-radius": "0px", "border-top-right-radius": "0px", "border-bottom-right-radius": "0px", "border-bottom-left-radius": "0px",
-  "box-shadow": "none", opacity: "1", filter: "none", transform: "none", "object-fit": "fill", "object-position": "50% 50%", "mix-blend-mode": "normal",
-  color: "#000000", "font-family": "serif", "font-size": "16px", "font-weight": "400", "font-style": "normal", "font-variant-numeric": "normal",
-  "line-height": "normal", "letter-spacing": "0px", "text-align": "start", "text-transform": "none", "text-shadow": "none",
-  "text-decoration": "none", "text-decoration-thickness": "auto", "white-space": "normal", "writing-mode": "horizontal-tb",
-};
+/** What CSS says properties are when nothing sets them, in the form the store has. */
+const BY_INITIAL: readonly [value: string, names: readonly string[]][] = [
+  ["auto", ["left", "top", "right", "bottom", "z-index", "width", "height", "align-self", "flex-basis", "grid-column", "text-decoration-thickness"]],
+  ["0px", ["min-height", "row-gap", "column-gap", "letter-spacing", ...SIDES.flatMap((side) => [`margin-${side}`, `padding-${side}`])]],
+  ["0px", ["border-top-left-radius", "border-top-right-radius", "border-bottom-right-radius", "border-bottom-left-radius"]],
+  ["none", ["max-width", "grid-template-columns", "box-shadow", "filter", "transform", "text-transform", "text-shadow", "text-decoration", ...SIDES.map((side) => `border-${side}`)]],
+  ["normal", ["justify-content", "align-items", "mix-blend-mode", "font-style", "font-variant-numeric", "line-height", "white-space"]],
+  ["0", ["flex-grow"]],
+  ["1", ["flex-shrink", "opacity"]],
+  ["row", ["flex-direction"]],
+  ["baseline", ["vertical-align"]],
+  ["fill", ["object-fit"]],
+  ["50% 50%", ["object-position"]],
+  ["#000000", ["color"]],
+  ["serif", ["font-family"]],
+  ["16px", ["font-size"]],
+  ["400", ["font-weight"]],
+  ["start", ["text-align"]],
+  ["horizontal-tb", ["writing-mode"]],
+];
 
-/** Where an element stands says itself that it is nowhere else. */
-const { position: _position, "z-index": _level, ...SAID } = INITIALS;
+const INITIALS = BY_INITIAL.flatMap(([value, names]) => names.map((name): [name: string, value: string] => [name, value]));
 
-test.for(Object.entries(SAID))("[DECK-3] %s: initial is %s, as in CSS", ([name, value]) => {
+/** An element that stands at no level of its own keeps none. */
+const SAID = INITIALS.filter(([name]) => name !== "z-index");
+
+test.for(SAID)("[DECK-3] %s: initial is %s, as in CSS", ([name, value]) => {
   expect(keptBy("a", `<section><div id="a" style="position:absolute;${name}:initial"><p>x</p></div></section>`)).toMatchObject({ [name]: value });
 });
 
-test.for(Object.entries({ ...INITIALS, display: "block", background: "transparent" }))("[DECK-3] a rule that sets %s to %s, which it is anyway, leaves nothing to keep", ([name, value]) => {
+test.for([...INITIALS, ["position", "relative"], ["display", "block"], ["background", "transparent"]])("[DECK-3] a rule that sets %s to %s, which it is anyway, leaves nothing to keep", ([name, value]) => {
   expect(keptBy("a", ruled(`div{${name}:${value}}`, '<div id="a"><p>x</p></div>'))).toEqual({});
 });
 

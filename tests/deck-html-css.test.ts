@@ -57,21 +57,18 @@ const colourIn = (css: string, inner: string): string | undefined => {
   return slides.flatMap(({ slide }) => slide.elements).map((element) => lookOfElement({ ...THEME, styles: [...THEME.styles, ...added.styles] }, element).color)[0];
 };
 
-test.for([
-  ["p{opacity:.5}", "<p>x</p>", "#000000"],
-  [".card{opacity:.5}", '<h1 class="card">x</h1>', undefined],
-] as const)("[DECK-4] %s takes the place of all that the theme says of the same", ([css, inner, colour]) => {
-  expect(colourIn(css, inner)).toBe(colour);
-});
+const CARD = '<h1 class="card b">x</h1>';
 
 test.for([
-  ["section .card{opacity:.5}", '<h1 class="card">x</h1>', "#222222"],
-  ["h1.card{opacity:.5}", '<h1 class="card">x</h1>', "#222222"],
-  [".card.b{opacity:.5}", '<h1 class="card b">x</h1>', "#222222"],
-  ['.card::before{content:"a"}', '<h1 class="card">x</h1>', "#222222"],
-  ["h1{opacity:.5}", '<h1 class="card">x</h1>', "#222222"],
+  ["p{opacity:.5}", "<p>x</p>", "#000000"],
   ["section p{opacity:.5}", "<p>x</p>", "#111111"],
-] as const)("[DECK-4] %s leaves what the theme says of a tag or a class alone", ([css, inner, colour]) => {
+  [".card{opacity:.5}", CARD, undefined],
+  [".card.b{opacity:.5}", CARD, "#222222"],
+  ["h1.card{opacity:.5}", CARD, "#222222"],
+  ["section .card{opacity:.5}", CARD, "#222222"],
+  ['.card::before{content:"a"}', CARD, "#222222"],
+  ["h1{opacity:.5}", CARD, "#222222"],
+] as const)("[DECK-4] with %s the theme says nothing more of a tag or a class that it is for alone, and all of any other", ([css, inner, colour]) => {
   expect(colourIn(css, inner)).toBe(colour);
 });
 
@@ -82,11 +79,9 @@ test.for([
   ["section .card{opacity:.5}", ["s"]],
   ['.card::before{content:"a"}', ["s"]],
 ] as const)("[DECK-4] with %s a class of the theme is that of an element only when it is not set anew", ([css, classes]) => {
-  const { slides } = accepted(ruled(css, '<h1 class="card b">x</h1>'), { theme: THEME, hasSlides: true });
+  const { slides } = accepted(ruled(css, CARD), { theme: THEME, hasSlides: true });
   expect(slides[0]?.slide.elements[0]?.classes).toEqual(classes);
 });
-
-const many = (count: number, each: (at: number) => string): string => Array.from({ length: count }, (_, at) => each(at)).join("");
 
 const FOR_OTHERS: readonly [what: string, selector: (at: number) => string][] = [
   ["ids", (at) => `#i${String(at)}`],
@@ -96,7 +91,7 @@ const FOR_OTHERS: readonly [what: string, selector: (at: number) => string][] = 
 ];
 
 test.for(FOR_OTHERS)("[DECK-3] a thousand rules for %s that others have do not count against the words of a slide", ([, selector]) => {
-  const css = many(1000, (at) => `${selector(at)}{left:0}`);
+  const css = Array.from({ length: 1000 }, (_, at) => `${selector(at)}{left:0}`).join("");
   expect(refused(ruled(css, '<p class="y">x</p>'.repeat(1000)))).toEqual([]);
 });
 
