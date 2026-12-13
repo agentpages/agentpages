@@ -167,6 +167,14 @@ export const saidOf: { html: string; finding: LayoutFinding }[] = [
     finding: { kind: "overflow", elements: [{ id: "n1", box: { x: 100, y: 200, width: 300, height: 100 } }], content: { width: 500, height: 150 } },
   },
   {
+    html: `<chart ${styled({ at: [1700, 100, 600, 400], look: "font-size:24px" })}>${CSV}</chart>`,
+    finding: { kind: "off_canvas", elements: [{ id: "n1", box: { x: 1700, y: 100, width: 600, height: 400 } }], past: { right: 380 } },
+  },
+  {
+    html: words("Some words", { at: [100, 100, 400, 60] }) + fill({ at: [90, 90, 500, 80] }),
+    finding: { kind: "overlap", elements: [{ id: "n1", box: { x: 100, y: 100, width: 400, height: 60 } }, { id: "n2", box: { x: 90, y: 90, width: 500, height: 80 } }], area: 3584 },
+  },
+  {
     html: words("Words", { at: [100, 100, 400, 60], look: "color:#808080" }),
     finding: { kind: "contrast", elements: [{ id: "n1", box: { x: 100, y: 100, width: 400, height: 60 } }], ratio: 3.9, least: 4.5, color: "#808080", behind: "#ffffff" },
   },
