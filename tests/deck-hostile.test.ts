@@ -2,7 +2,8 @@ import { expect, test } from "vitest";
 import * as Y from "yjs";
 import { agentDoes, entriesOf, grouped, invalid, merging, type Open, opened, personPuts, personWrites, readingOf, saying, SLIDES, thing, insertAt, updateOf } from "./support/deck-live.ts";
 import { docFrom, refusalOf } from "./support/prose-live.ts";
-import { seeded } from "./support/random.ts";
+import { bothAfterBroken, ODD, wrongAfterBroken } from "./support/hostile.ts";
+import type { Random } from "./support/random.ts";
 
 const merged = (slide: Open<unknown>, update: Uint8Array): unknown => refusalOf(SLIDES.model.merge(slide, update));
 
@@ -41,16 +42,6 @@ test("[DECK-17] what a thing of no known kind has is what any kind may have", ()
 
   expect(merged(slide, personPuts(slide, { "n/mark": "bar", "n/color": "#112233" }))).toBe("done");
 });
-
-const ODD: [string, (yjs: Y.Doc) => void][] = [
-  ["a map in an entry", (yjs) => { yjs.getMap("elements").set("a/color", new Y.Map()); }],
-  ["a text in an entry", (yjs) => { yjs.getMap("elements").set("a/color", new Y.Text("red")); }],
-  ["bytes in an entry", (yjs) => { yjs.getMap("elements").set("a/color", new Uint8Array(3)); }],
-  ["a document in an entry", (yjs) => { yjs.getMap("elements").set("a/color", new Y.Doc()); }],
-  ["a map that holds something", (yjs) => { yjs.getMap("elements").set("n/color", new Y.Map([["a", 1]])); }],
-  ["a map after a value", (yjs) => { yjs.getMap("elements").set("a/top", "1px"); yjs.getMap("elements").set("a/color", new Y.Map()); }],
-  ["a list in place of a map", (yjs) => { yjs.getArray("more").push([1]); }],
-];
 
 test.each(ODD)("[DECK-17] a merge that brings %s is refused", (_name, write) => {
   const slide = grouped();
@@ -218,32 +209,16 @@ test("[DECK-18] an update that comes again after its value was written over chan
   expect(entriesOf(slide, "elements")).toStrictEqual(before);
 });
 
-/** An update with some bytes of it changed. */
-const broken = (update: Uint8Array, random: () => number): Uint8Array => {
-  const changes = new Map(Array.from({ length: 1 + Math.floor(random() * 3) }, () => [Math.floor(random() * update.length), Math.floor(random() * 256)]));
-  return update.map((byte, at) => changes.get(at) ?? byte);
-};
-
-const updatesOf = (verdict: ReturnType<typeof SLIDES.model.merge>): Uint8Array[] => (verdict.ok && verdict.value !== null ? [verdict.value.update] : []);
-
-/** What a slide reads as once two people's updates came with bytes changed: to the Store, and to whoever has what it sent. */
-const afterBroken = (random: () => number): unknown[] => {
+/** What a slide reads as once two people's updates came with bytes changed. */
+const afterBroken = (random: Random): string[] => {
   const slide = grouped();
   const color = personPuts(slide, { "a/color": "#112233", "n/kind": "text", "n/place": { order: "V", parent: "g" } });
   const place = personPuts(slide, { "a/color": "#445566", "a/place": { order: "Z" } });
-  for (const update of [color, place]) slide.parts.push(...updatesOf(SLIDES.model.merge(slide, broken(update, random))));
-  agentDoes(slide, insertAt("elements", thing("last")));
-  const other = new Y.Doc();
-  slide.parts.forEach((part) => { Y.applyUpdate(other, part); });
-  return [readingOf(slide), SLIDES.read(other)].map((reading) => JSON.stringify(reading));
+  return bothAfterBroken(slide, { updates: [color, place], last: (document) => { agentDoes(document, insertAt("elements", thing("last"))); }, random });
 };
 
 test("[DECK-18] [LIVE-3] an update with bytes changed is refused or merges, and the Store and everyone who has the updates have the same", () => {
-  const random = seeded(77);
-  const ends = Array.from({ length: 200 }, () => afterBroken(random));
-
-  expect(ends.filter(([stored, held]) => stored !== held)).toStrictEqual([]);
-  expect(ends.filter(([stored]) => !String(stored).includes('"last"'))).toStrictEqual([]);
+  expect(wrongAfterBroken(77, afterBroken)).toStrictEqual({ different: [], stuck: [] });
 });
 
 /** What an agent's first edit of a document with a session writes. */

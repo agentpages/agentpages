@@ -11,6 +11,7 @@ import { BoardProperties } from '@agentpages/protocol';
 import { LiveThings } from '@agentpages/things';
 import { PropertyFault } from '@agentpages/things';
 import { PropertyWrite } from '@agentpages/things';
+import { Undo } from '@agentpages/things';
 import * as Y from 'yjs';
 
 // @public
@@ -159,6 +160,9 @@ export interface StoredProperties extends Omit<BoardProperties, "from" | "to"> {
 
 // @public
 export const strokeThrough: (points: readonly BoardPoint[]) => Stroke;
+
+// @public
+export const undoBoard: (yjs: Y.Doc) => Undo;
 
 // @public (undocumented)
 export const UNWRITTEN: Readonly<Unwritten>;

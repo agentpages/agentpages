@@ -3,12 +3,9 @@ import { type Board, type BoardChange, followBoard, lineEnds, readBoard } from "
 import type { ThingOp } from "@agentpages/things";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
-import { BOARDS, boardWith, element, shapeAt } from "./support/board.ts";
+import { boardWith, doing, element, shapeAt } from "./support/board.ts";
 import { opened } from "./support/deck-live.ts";
-import { worked } from "./support/prose-live.ts";
 import { below, type Random, seeded } from "./support/random.ts";
-
-const doing = (yjs: Y.Doc, ...ops: ThingOp[]): void => { worked(BOARDS.edit(yjs, { ops, random: seeded(1) })); };
 
 const setting = (id: string, set: Record<string, unknown>): ThingOp => ({ op: "set", root: "elements", id, set });
 

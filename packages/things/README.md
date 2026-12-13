@@ -11,3 +11,5 @@ What the live documents of [agentpages](../../README.md) that hold things share,
 | [live](src/live) | What a Store asks: which updates may merge, and what a merge leaves to mend |
 
 `liveThings(layout, { read, plan })` returns a `model` for a Store, and `edit(yjs, { ops, random })` for whoever has a copy of the document. The layout says which roots a document has, and which kinds of things each holds. `read` says what an agent sees of it. `plan` makes ops of what an agent asks for, and says what it is told after them: `opsFrom` when it asks in ops.
+
+`undoIn(yjs, roots)` undoes and redoes what one viewer wrote to their copy, a transaction at a time, and leaves what others wrote since.

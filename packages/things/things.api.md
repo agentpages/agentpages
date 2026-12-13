@@ -278,6 +278,16 @@ export interface Tree {
 export const treeOf: (ground: Ground) => Tree;
 
 // @public
+export interface Undo {
+    redo: () => boolean;
+    stop: () => void;
+    undo: () => boolean;
+}
+
+// @public
+export const undoIn: (yjs: Y.Doc, roots: readonly string[]) => Undo;
+
+// @public
 export const unknownFault: (input: {
     code: PropertyCode;
     names: readonly string[];

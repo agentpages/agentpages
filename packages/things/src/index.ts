@@ -3,6 +3,7 @@ export { type NewThing, opsFrom, type ThingOp, type ThingTarget } from "./edit/o
 export { EditRefused, type ThingsCode, verdictOf } from "./edit/refusal.js";
 export { type Entries, entriesIn, type EntryDraft, inRoot } from "./entries/entries.js";
 export { type LiveThings, liveThings, type Planned, type ThingsModel } from "./live/model.js";
+export { type Undo, undoIn } from "./live/undo.js";
 export { attributeFault, faultMessage, type PropertyCode, type PropertyFault, type PropertyWrite, unknownFault, valueFault } from "./properties/check.js";
 export { fitting, type Rules } from "./properties/fitting.js";
 export { FLAG, listOf, matching, ONLY_TRUE, oneOf, type Rule, shown, wholeFrom, written } from "./properties/rule.js";
