@@ -1,7 +1,8 @@
-import { fromBase64 } from "@agentpages/protocol";
+import { type Capability, fromBase64 } from "@agentpages/protocol";
 import { type Cases, having, inTurn } from "../store/kit.js";
 import { type ActingCases, after, COMMIT, COMMITS, committing, limitsOf, listing, onBoth, onlyIf, put, remove, retyped, seqOf, STATE_GET, STATE_LIST, stored, within } from "../store/surface.js";
 import { HISTORY_CASES } from "./history.js";
+import { LETTERS } from "./letters.js";
 import { TEXT_PAGE_CASES } from "./pages.js";
 import { changesOf, historyOf, lines, merge, ofTexts, removeText, restore, stateOf, text, textAt, TEXTS, unreadable } from "./texts.js";
 
@@ -161,4 +162,5 @@ const ON_BOTH: ActingCases = {
 };
 
 /** What a Store that has the model `letters` does with live documents, through the tools of an agent and the methods of a view. */
-export const LIVE_CASES: Cases = { ...onBoth(ON_BOTH, ofTexts), ...onBoth(HISTORY_CASES, ofTexts), ...TEXT_PAGE_CASES };
+export const liveCasesOf = ({ state }: Capability): Cases =>
+  state?.models.includes(LETTERS) === true ? { ...onBoth(ON_BOTH, ofTexts), ...onBoth(HISTORY_CASES, ofTexts), ...TEXT_PAGE_CASES } : {};

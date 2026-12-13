@@ -45,6 +45,8 @@ export * from "./pages/limits.js";
 export * from "./pages/resources.js";
 export type * from "./pages/tools.js";
 export type * from "./pages/types.js";
+export * from "./presence/limits.js";
+export type * from "./presence/types.js";
 export * from "./registry/host-operations.js";
 export * from "./registry/method-schemas.js";
 export * from "./registry/methods.js";

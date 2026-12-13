@@ -6,6 +6,8 @@ export interface Route {
   /** What the log calls it. */
   name: string;
   answer: Answer;
+  /** Whether it passes its requests on to the Store, which keeps the record of each that it answers. */
+  isPassedOn?: true;
 }
 
 /** What one origin serves. */
@@ -36,8 +38,8 @@ export const routeIn =
     const { pathname } = new URL(request.url);
     const found = routes.find(({ path }) => path.test(pathname));
     if (found === undefined) return otherwise;
-    const { name, method, answer } = found;
-    return { name, answer: request.method === method ? answer : () => refusal(405, { allow: method }) };
+    const { method, ...route } = found;
+    return request.method === method ? route : { name: route.name, answer: () => refusal(405, { allow: method }) };
   };
 
 /** `response` with the headers of its site. */

@@ -86,7 +86,7 @@ const join = async <T>(setting: Setting, { key, viewer, open }: { key: number; v
   const travel: Pick<Person<T>, "way"> = { way: "up" };
   const [near, far] = wire();
   const capability = { version: PROTOCOL_VERSION, ...CAPABILITY };
-  serve({ url, version: 1, capability, access: "write", link: linkOf(setting, { viewer, travel }), on: () => {} }, { port: far, timers, now: timers.now, sight: LOOKING, places: ROOM, random, id: counter(`host-${key}-`) });
+  serve({ url, viewId: uuid(700 + key), version: 1, capability, access: "write", link: linkOf(setting, { viewer, travel }), on: () => {} }, { port: far, timers, now: timers.now, sight: LOOKING, places: ROOM, random, id: counter(`host-${key}-`) });
   const opIds = counter();
   const report = (error: unknown): void => { setting.reported.push(error); };
   const { state } = await connect({ timers, random, clock, port: near, opId: () => uuid(1000 * (key + 1) + opIds()), report });

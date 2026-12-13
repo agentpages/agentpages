@@ -1,6 +1,7 @@
 import { type Answer, type Feature, METHOD_NOT_FOUND, METHODS, TOOLS } from "@agentpages/protocol";
 import type { Driver } from "../contract.js";
-import { agent, type Cases, LIST, viewer, withPage } from "./kit.js";
+import { agent, type Cases, HOST_REQUEST, LIST, viewer, withPage } from "./kit.js";
+import { SET } from "./presence.js";
 import { asking } from "./surface.js";
 
 /** What a Store answers a tool or a method it does not know. */
@@ -61,6 +62,14 @@ export const WITHOUT_FILES_CASES: Cases = {
       { files_put: UNKNOWN, files_get: UNKNOWN, files_list: UNKNOWN, files_delete: UNKNOWN, pages_list: { kind: "result", result: { pages: [] } } },
       { "agentpages/files/put": UNKNOWN, "agentpages/files/get": UNKNOWN, "agentpages/files/list": UNKNOWN, "agentpages/files/delete": UNKNOWN },
     ],
+  }),
+};
+
+/** What a Store that does not advertise `presence` answers where another says who is here. */
+export const WITHOUT_PRESENCE_CASES: Cases = {
+  "[EXT-3] presence_set is unknown": async (driver) => ({
+    got: await driver.host({ operation: SET.name, input: {}, viewer: {}, requestId: HOST_REQUEST }),
+    want: UNKNOWN,
   }),
 };
 

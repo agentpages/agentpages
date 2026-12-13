@@ -47,9 +47,10 @@ What each word means in the spec, the code and everything we write. A word has o
 | **Change** | `Change` | What a commit did to one document. One op can cause none, or several. |
 | **Log** | | The commits of one scope in order, each with its `seq`. Not the log of requests. |
 | **Revision** | `Revision` | How often one document has changed, and the one of a live document that a change made. A version counts for a page, and a `seq` for a log. |
-| **Heads** | `Heads` | The numbers that tell a host whether a page changed since it last looked. |
+| **Heads** | `Heads`, `HeadsResult` | The numbers that tell a host whether a page changed since it last looked. |
 | **Hold** | `Hold`, `Holds`, `HoldLimits` | To keep a request for the heads of a page unanswered until they change. |
 | **Wake** | `Wake` | What tells the requests a Store holds that a page may have changed. |
+| **Presence** | `Presence`, `Present`, `Presences`, `Onlooker`, `Here` | Which views of a page are open now, and what each shows the others. `Presence` is what a page uses, and `Presences` where a Store keeps it. |
 
 ## Files and comments
 

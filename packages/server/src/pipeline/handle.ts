@@ -1,4 +1,4 @@
-import { failure, ID_PATTERN, invalidParams, type LogRecord, type Settled, type Validation, validate } from "@agentpages/protocol";
+import { failure, ID_PATTERN, invalidParams, type LogRecord, NAME_PATTERN, type Settled, type Validation, validate } from "@agentpages/protocol";
 import type { Tx } from "@agentpages/storage";
 import type { Principal } from "../access/principal.js";
 import { causeOf, written } from "./log.js";
@@ -30,6 +30,8 @@ interface Decided {
   answer: Settled;
   /** What the log record says beside the outcome. */
   noted: Pick<LogRecord, "seq" | "cause">;
+  /** Whether the request gets no log record. */
+  isQuiet?: boolean;
   /** What the request was about, once its params say. */
   names?: Pick<LogRecord, "opId" | "pageId" | "scope">;
 }
@@ -43,7 +45,7 @@ const failed = (requestId: string, refusal: Refusal): Settled => ({
 
 const settled = (requestId: string, outcome: Outcome<unknown>): Settled => {
   if (!outcome.ok) return failed(requestId, outcome.refusal);
-  const { ok: _ok, value, ...image } = outcome;
+  const { ok: _ok, isQuiet: _isQuiet, value, ...image } = outcome;
   return { kind: "result", result: value, ...image };
 };
 
@@ -76,6 +78,10 @@ const strayEnvelope = ({ principal, requestId }: IncomingRequest<Principal>): Re
   if (Object.values(principal).some((text) => LONE_SURROGATE.test(text))) {
     return { error: "InvalidParams", message: "principal: Expected well-formed Unicode." };
   }
+  const { name = principal.kind }: { kind: string; name?: string } = principal;
+  if (!NAME_PATTERN.test(name)) {
+    return { error: "InvalidParams", message: "principal: The name of the viewer must be 1 to 255 characters. Change it where they sign in." };
+  }
   return ID_PATTERN.test(requestId) ? undefined : { error: "InvalidParams", message: "requestId: Expected an id." };
 };
 
@@ -106,6 +112,8 @@ const finished = async <P, T, R, Who extends Principal>(
 /** Whether a change may be saved: it succeeded, or its storage did not answer. */
 const maySave = (outcome: Outcome<unknown>): boolean => outcome.ok || outcome === STORAGE_DOWN;
 
+const isQuiet = (outcome: Outcome<unknown>): boolean => outcome.ok && outcome.isQuiet === true;
+
 /** The checks of a request in the order the spec gives them. The first that fails decides the answer. */
 const decide = async <P, T, R, Who extends Principal>(attempt: Attempt<P, T, R, Who>): Promise<Decided> => {
   const { operation, call, requestId, at, checked, place } = attempt;
@@ -121,7 +129,7 @@ const decide = async <P, T, R, Who extends Principal>(attempt: Attempt<P, T, R, 
   const once = async (): Promise<Outcome<R>> => (await transact({ storage: deps.storage, locks: place.locks, run })) ?? STORAGE_DOWN;
   const { outcome, last } = await finished(operation, once);
   if (operation.changes && maySave(outcome)) deps.waking.wake(place.locks);
-  return { answer: settled(requestId, last), noted: createdBy(operation.spec, outcome) };
+  return { answer: settled(requestId, last), isQuiet: isQuiet(last), noted: createdBy(operation.spec, outcome) };
 };
 
 const crashed =
@@ -148,7 +156,7 @@ const answered = async <P, T, R, Who extends Principal>(operation: Operation<P, 
   return { ...decided, names: place?.names ?? {} };
 };
 
-/** Answers one request and writes its one log record. An id its host chose badly is replaced, and the request refused. */
+/** Answers one request and writes its one log record, unless it is a quiet one. An id its host chose badly is replaced, and the request refused. */
 export const handle = async <P, T, R, Who extends Principal>(
   operation: Operation<P, T, R, Who>,
   call: IncomingRequest<Who>,
@@ -157,7 +165,8 @@ export const handle = async <P, T, R, Who extends Principal>(
   const started = clock.now();
   const at = new Date(started).toISOString();
   const requestId = ID_PATTERN.test(call.requestId) ? call.requestId : ids.id();
-  const { answer, noted, names } = await answered(operation, { call, requestId, at }).catch(crashed(requestId));
+  const { answer, isQuiet: isUnlogged, noted, names } = await answered(operation, { call, requestId, at }).catch(crashed(requestId));
+  if (isUnlogged === true) return answer;
   await written(logger, {
     at,
     requestId,

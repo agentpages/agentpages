@@ -2,6 +2,7 @@ import { mountShell } from "@agentpages/shell";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { CAPABILITY, failed, heads, settle, SHOWN } from "../support/host.ts";
 import { isObject } from "../support/json.ts";
+import { PRESENCE } from "../support/presence.ts";
 import { opened, openedResult, result, SRC } from "../support/shell.ts";
 import { A_UUID, ADDRESS, button, deploy, discard, find, FRAME_ORIGIN, frameView, mounted, mountedAnonymously, pass, permitting, prepare, textOf, viewIn } from "../support/shell-dom.ts";
 import { inTurn } from "../support/store.ts";
@@ -26,6 +27,20 @@ test("[SHELL-11] nothing in the shell has a style of its own, which its policy w
 test("[SHELL-1] the shell opens the page at the address of the document, without its query", async () => {
   const { asked } = await mounted();
   expect(asked[0]).toStrictEqual({ address: `${location.origin}/open`, body: { url: ADDRESS, requestId: A_UUID } });
+});
+
+test("[HOST-22] a tab is one view to its Store, over every version of the page", async () => {
+  deploy({ capability: { ...CAPABILITY, presence: PRESENCE } });
+  const server = await mounted({ heads: heads({ version: SHOWN + 1 }) });
+  server.open = opened({ version: SHOWN + 1 });
+  server.heads = heads({ version: SHOWN + 2 });
+  await pass(0);
+  await pass();
+  const views = server.asked.map(({ body }) => Object.assign({ here: undefined }, body.input).here).filter(isObject);
+
+  expect(views.length).toBeGreaterThan(1);
+  expect(new Set(views.map((view) => JSON.stringify(view))).size).toBe(1);
+  expect(views[0]).toStrictEqual({ viewId: A_UUID });
 });
 
 test("[SHELL-1] the shell shows the title of the page, its access and its frame", async () => {

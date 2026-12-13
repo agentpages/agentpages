@@ -47,7 +47,7 @@ import {
   UUID_PATTERN,
 } from "@agentpages/protocol";
 import { expect, test } from "vitest";
-import { advertised, capabilityExample, errorRows, type Exchange, hostRows, methodRows, numberIn, spec, textIn, toolRows } from "./support/spec.ts";
+import { advertised, capabilityExample, errorRows, type Exchange, hostRows, methodRows, notificationRows, numberIn, spec, textIn, toolRows } from "./support/spec.ts";
 import { methodToolRows, notificationExample, verdict } from "./support/subjects.ts";
 
 const allTools: Exchange[] = [...toolRows, ...methodToolRows];
@@ -100,10 +100,12 @@ test("[PKG-1] the registry has exactly the methods of the spec's tables, each wi
   expect(new Set(methodRows.map((row) => row.tag)).size).toBe(methodRows.length);
 });
 
-test("[PKG-1] the registry has exactly the notification of the spec's example", () => {
-  expect(Object.keys(NOTIFICATIONS)).toStrictEqual(notificationExample);
-  expect(Object.keys(NOTIFICATION_SCHEMAS)).toStrictEqual(notificationExample);
-  expect(NOTIFICATIONS["agentpages/state/committed"]).toStrictEqual({ feature: "state", to: "view" });
+test("[PKG-1] the registry has exactly the notifications of the spec's example and of its table", () => {
+  const presence = notificationRows.map(({ name, to }) => [name, { feature: "presence", to }]);
+
+  expect(notificationExample).toStrictEqual(["agentpages/state/committed"]);
+  expect(Object.entries(NOTIFICATIONS)).toStrictEqual([["agentpages/state/committed", { feature: "state", to: "view" }], ...presence]);
+  expect(Object.keys(NOTIFICATION_SCHEMAS)).toStrictEqual(Object.keys(NOTIFICATIONS));
 });
 
 test("[PKG-1] the registry has exactly the tools of the spec's tables and of its state and files methods", () => {
@@ -112,7 +114,7 @@ test("[PKG-1] the registry has exactly the tools of the spec's tables and of its
   expect(new Set(toolRows.map((row) => row.tag)).size).toBe(toolRows.length);
 });
 
-const HOST_SECTIONS = ["5.6 Host operations", "5.6 Host operations", "5.6 Host operations"];
+const HOST_SECTIONS = ["5.6 Host operations", "5.6 Host operations", "5.6 Host operations", "5.6 Host operations"];
 const COMMENTS_SECTIONS = ["5.4 Comments", "5.4 Comments", "5.4 Comments"];
 
 test("[PKG-1] the registry has exactly the host operations of the spec, and only its comments tools are among them", () => {

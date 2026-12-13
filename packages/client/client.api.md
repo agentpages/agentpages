@@ -11,9 +11,11 @@ import { Failure } from '@agentpages/protocol';
 import { FileInfo } from '@agentpages/protocol';
 import { FilesListResult } from '@agentpages/protocol';
 import { HostCapability } from '@agentpages/protocol';
+import { JsonObject } from '@agentpages/protocol';
 import { Op } from '@agentpages/protocol';
 import { Paging } from '@agentpages/protocol';
 import { Port } from '@agentpages/protocol';
+import { Present } from '@agentpages/protocol';
 import { Scope } from '@agentpages/protocol';
 import { StateGetParams } from '@agentpages/protocol';
 import { StateHistoryResult } from '@agentpages/protocol';
@@ -43,6 +45,8 @@ export interface Client {
     // (undocumented)
     readonly identity?: Identity;
     readonly openLink?: (url: string) => Promise<boolean>;
+    // (undocumented)
+    readonly presence?: PresenceOf;
     readonly state?: State;
 }
 
@@ -133,6 +137,15 @@ export interface LiveHandle {
     history(paging: Paging): Promise<CallResult<StateHistoryResult>>;
     merge(update: Uint8Array): Promise<CallResult<Commit>>;
 }
+
+// @public
+export interface Presence<T extends JsonObject> {
+    follow(to: (others: Present<T>[]) => void): Cancel;
+    set(data: T): void;
+}
+
+// @public
+export type PresenceOf = <T extends JsonObject>(read: (data: JsonObject) => T | undefined) => Presence<T>;
 
 // @public (undocumented)
 export interface State {
