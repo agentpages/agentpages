@@ -127,3 +127,14 @@ test("[DECK-4] styles are added in the order of the first rule for each", () => 
   const { added } = accepted(slide(".b{color:red}.a{width:4px}", '<p class="a b">a</p><p class="a b">b</p>'));
   expect(added.styles.map(({ name }) => name)).toEqual(["b", "a"]);
 });
+
+test("[DECK-5] a rule for a tag that no element has says nothing of a style of the deck with that name", () => {
+  const theme = { ...NO_THEME, styles: [{ id: "s1", name: "h1", style: { color: "#ff0000" } }] };
+  const { added, notices } = accepted(slide("h1{color:green}", "<p>a</p>"), { theme, hasSlides: true });
+  expect({ added, notices }).toEqual({ added: NO_THEME, notices: [] });
+});
+
+test("[DECK-4] a class is one style, whatever its name is", () => {
+  const { added } = accepted(slide(".undefined{color:red}", '<p class="undefined">a</p><p class="undefined">b</p>'));
+  expect(added.styles.map(({ name }) => name)).toEqual(["undefined"]);
+});
