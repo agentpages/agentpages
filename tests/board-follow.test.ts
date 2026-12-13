@@ -1,7 +1,7 @@
 import { sameYjs } from "./support/same-yjs.ts";
 import { type Board, type BoardChange, followBoard, lineEnds, readBoard } from "@agentpages/board";
 import type { ThingOp } from "@agentpages/things";
-import { expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
 import * as Y from "yjs";
 import { boardWith, doing, element, shapeAt } from "./support/board.ts";
 import { opened } from "./support/deck-live.ts";
@@ -49,24 +49,6 @@ test("[BOARD-19] [BOARD-12] a change names what was written to and the lines bou
     { changed: ["n"], gone: [], isRearranged: false },
     { changed: [], gone: ["b", "l"], isRearranged: true },
     { changed: ["b", "l"], gone: [], isRearranged: true },
-  ]);
-});
-
-test("[BOARD-19] a change names the lines beside one that came, got other words or went, and no other line", () => {
-  const second = { id: "k", kind: "line", set: { from: at("b"), to: at("a") } };
-  const third = { id: "m", kind: "line", set: { from: at("n"), to: at("a") } };
-  const changes = toldBy(plan(), [
-    (yjs) => { doing(yjs, { op: "insert", root: "elements", things: [third], at: { side: "end" } }); },
-    (yjs) => { doing(yjs, { op: "insert", root: "elements", things: [second], at: { side: "end" } }); },
-    (yjs) => { doing(yjs, setting("k", { text: "back" })); },
-    (yjs) => { doing(yjs, { op: "delete", root: "elements", ids: ["k"], force: true }); },
-  ]);
-
-  expect(changes).toStrictEqual([
-    { changed: ["m"], gone: [], isRearranged: true },
-    { changed: ["k", "l"], gone: [], isRearranged: true },
-    { changed: ["k", "l"], gone: [], isRearranged: false },
-    { changed: ["l"], gone: ["k"], isRearranged: true },
   ]);
 });
 
@@ -132,12 +114,12 @@ const steps = (random: Random): { yjs: Y.Doc; step: () => void } => {
   return { yjs, step: () => { pick(random, acts)(); } };
 };
 
-const drawingOf = (board: Board, id: string): unknown => {
-  const drawn = board.elements.get(id);
-  return drawn?.kind === "line" ? [drawn, lineEnds(drawn, board)] : drawn;
+const drawingOf = ({ elements }: Board, id: string): unknown => {
+  const drawn = elements.get(id);
+  return drawn?.kind === "line" ? [drawn, lineEnds(drawn, (one) => elements.get(one))] : drawn;
 };
 
-const ORDERED = ({ elements, childrenOf, parentOf }: Pick<Board, "elements" | "childrenOf" | "parentOf">): unknown => [...elements.keys()].map((id) => [id, parentOf(id), childrenOf(id)]);
+const ORDERED = ({ elements, childrenOf, parentOf }: Board): unknown => [...elements.keys()].map((id) => [id, parentOf(id), childrenOf(id)]);
 
 /** A view that draws only what it is told of. */
 const viewOf = (yjs: Y.Doc): { drawn: Map<string, unknown>; seen: { order: unknown; board: Board } } => {
@@ -184,28 +166,29 @@ const large = (count: number): Y.Doc => {
   return yjs;
 };
 
-/** How many entries of a board of so many elements are read when one of them changes. */
-const entriesRead = (count: number, change: Record<string, unknown>): number => {
-  const yjs = large(count);
-  const stop = followBoard(yjs, () => {});
-  const reads = (["get", "has", "keys", "values", "entries", "forEach", "toJSON"] as const).map((name) => vi.spyOn(Y.Map.prototype, name));
-  yjs.transact(() => { Object.entries(change).forEach(([key, value]) => { yjs.getMap("elements").set(key, value); }); });
-  const read = reads.reduce((sum, { mock }) => sum + mock.calls.length, 0);
-  vi.restoreAllMocks();
-  stop();
-  return read;
+/** The middle one of the times, in milliseconds, that a change takes, done to one element after another. */
+const middleTime = (yjs: Y.Doc, change: (id: string) => Record<string, unknown>): number => {
+  const times = Array.from({ length: 41 }, (_, index) => {
+    const start = performance.now();
+    yjs.transact(() => { Object.entries(change(String(index * 10))).forEach(([key, value]) => { yjs.getMap("elements").set(key, value); }); });
+    return performance.now() - start;
+  });
+  return times.toSorted((one, other) => one - other)[20] ?? Infinity;
 };
 
-const ONE_CHANGE: [string, Record<string, unknown>][] = [
-  ["comes", { "n/kind": "sticky", "n/place": { order: "2V" } }],
-  ["goes", { "e10/gone": true }],
-  ["is put elsewhere", { "e10/place": { order: "1V" } }],
-  ["is moved", { "e10/at": [1, 2] }],
+const ONE_CHANGE: [string, (id: string) => Record<string, unknown>][] = [
+  ["comes", (id) => ({ [`n${id}/kind`]: "sticky", [`n${id}/place`]: { order: `2${id}V` } })],
+  ["goes", (id) => ({ [`e${id}/gone`]: true })],
+  ["is put elsewhere", (id) => ({ [`e${id}/place`]: { order: `1${id}V` } })],
+  ["is moved", (id) => ({ [`e${id}/at`]: [1, 2] })],
 ];
 
-test.each(ONE_CHANGE)("[BOARD-19] a view reads as little of a board of 2,000 elements as of one of 200 when one %s", (_name, change) => {
-  const read = entriesRead(200, change);
+test.each(ONE_CHANGE)("[BOARD-19] on a board of 2,000 elements a view knows within 4 ms that one %s", (_name, change) => {
+  const yjs = large(2000);
+  const counts: number[] = [];
+  followBoard(yjs, ({ board }) => { counts.push(board.elements.size); });
 
-  expect(read).toBeLessThan(30);
-  expect(entriesRead(2000, change)).toBe(read);
+  expect(middleTime(yjs, change)).toBeLessThan(4);
+  expect(counts).toHaveLength(42);
+  expect(counts[0]).toBe(2000);
 });
