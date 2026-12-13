@@ -89,6 +89,15 @@ export const shape = (slide: Open<SlideReading>): string => shapeOf(readingOf(sl
 /** Every entry of a root, as the document holds it. */
 export const entriesOf = <T>(document: Open<T>, root: string): Record<string, unknown> => opened(document).getMap(root).toJSON();
 
+/** The entries of a root that an update writes, also those that it writes as they were. */
+export const writtenBy = <T>(document: Open<T>, { root, update }: { root: string; update: Uint8Array }): string[] => {
+  const yjs = opened(document);
+  const written: string[] = [];
+  yjs.getMap(root).observe(({ keysChanged }) => { written.push(...[...keysChanged].map(String)); });
+  Y.applyUpdate(yjs, update);
+  return written;
+};
+
 /** A text that a pattern finds something in. */
 export const saying = (pattern: RegExp): unknown => expect.stringMatching(pattern);
 

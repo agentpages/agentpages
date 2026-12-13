@@ -1,7 +1,7 @@
 import type { ThingOp, ThingTarget } from "@agentpages/deck";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
-import { agentDoes, entriesOf, grouped, insertAt, merging, type Open, opened, personDoes, personPuts, readingOf, restoring, shape, shapeOf, slideWith, SLIDES, thing, updateOf } from "./support/deck-live.ts";
+import { agentDoes, entriesOf, grouped, insertAt, merging, type Open, opened, personDoes, personPuts, readingOf, restoring, shape, shapeOf, slideWith, SLIDES, thing, updateOf, writtenBy } from "./support/deck-live.ts";
 import { refusalOf } from "./support/prose-live.ts";
 import { seeded } from "./support/random.ts";
 
@@ -47,12 +47,12 @@ const PLACES: [ThingTarget, string][] = [
 
 test.each(PLACES)("[DECK-10] [DECK-11] a move to %j writes the place of what moves and nothing else", (at, after) => {
   const slide = grouped();
-  const before = entriesOf(slide, "elements");
-  merging(slide, personDoes(slide, move(["d"], at)));
-  const now = entriesOf(slide, "elements");
+  const update = personDoes(slide, move(["d"], at));
+  const written = writtenBy(slide, { root: "elements", update });
+  merging(slide, update);
 
   expect(shape(slide)).toBe(after);
-  expect(Object.keys(now).filter((key) => JSON.stringify(now[key]) !== JSON.stringify(before[key]))).toStrictEqual(["d/place"]);
+  expect(written).toStrictEqual(["d/place"]);
 });
 
 test("[DECK-10] several things move in the order they are named, and one that is named twice moves once", () => {
