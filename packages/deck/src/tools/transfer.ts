@@ -14,7 +14,12 @@ type Going = Extract<DeckOp, { op: "move" | "copy" }>;
 type OnSlide = Extract<Landing, { kind: "elements" }>;
 
 const unfit = ({ kind }: Targeted): Error =>
-  refusedFor("op_form", kind === "slides" ? "Slides go beside a slide, or to the start or end of { deck: true }." : "Elements go beside an element, or to the start or end of an element or a slide.");
+  refusedFor(
+    "op_form",
+    kind === "elements"
+      ? "Elements go beside an element, or to the start or end of an element or a slide."
+      : "Slides go beside a slide or a section, or to the start or end of a section or of { deck: true }. A section goes in no other.",
+  );
 
 /** Whether things that are put there one after the other would stand in the other order. */
 const isBackwards = ({ side }: ThingTarget): boolean => side === "after" || side === "start";
@@ -59,7 +64,7 @@ const goingTo = (bench: Bench, { op: { target, to: place, side }, slides, elemen
   const named = namedIn(bench, target);
   inField("to", () => {
     const spot = spotIn(bench, { place, side });
-    if (spot.kind !== named.kind) throw unfit(named);
+    if ((spot.kind === "elements") !== (named.kind === "elements")) throw unfit(named);
     if (spot.kind === "slides") slides(named.ids, spot.at);
     else elements(named.ids, spot);
   });
@@ -92,6 +97,7 @@ const copyElements = ({ draft }: Bench, { ids, spot }: { ids: readonly string[];
 
 export const copy = (bench: Bench, op: Going): void => {
   const { draft } = bench;
+  if ("section" in op.target) throw refusedFor("op_form", "A section is not copied. Copy its slides, and insert a section with them.");
   goingTo(bench, {
     op,
     slides: (ids, at) => { addSlides(draft, { slides: ids.map((id) => copyOf(draft, id)), at }); },

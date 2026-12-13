@@ -1,14 +1,15 @@
 import type { DeckShown } from "@agentpages/protocol";
 import type { SlideElement } from "../elements/elements.js";
 import { writeElements, writeSlide, writeTheme } from "../html/write/write.js";
-import { deckLine, elementLine, quoted, slideLines } from "./lines.js";
+import { layoutsOf, layoutsText } from "./layouts.js";
+import { deckLine, elementLine, quoted, sectionLines, slideLines } from "./lines.js";
 import { elementsIn, type OpenSlide, type Snapshot, within } from "./snapshot.js";
 import { foundIn, mustBeSlide } from "./targets.js";
 import { notesText, textOf } from "./words.js";
 
 const outlineOf = (snapshot: Snapshot): string => {
   const lines = [...slideLines(snapshot).values()];
-  return [deckLine(snapshot), ...(lines.length === 0 ? ['The deck has no slides yet. Insert some at { "deck": true }.'] : lines)].join("\n");
+  return [deckLine(snapshot), `@layouts ${layoutsText(layoutsOf(snapshot.deck))}`, ...sectionLines(snapshot).values(), ...(lines.length === 0 ? ['The deck has no slides yet. Insert some at { "deck": true }.'] : lines)].join("\n");
 };
 
 /** The lines of some elements, then HTML. */
@@ -55,10 +56,12 @@ const search = ({ slides }: Snapshot, text: string): string => {
   return hits.length === 0 ? `Nothing in the deck says${quoted(text)}.` : hits.join("\n");
 };
 
+const themeOf = ({ deck: { theme, layouts } }: Snapshot): string => [writeTheme(theme), ...Object.entries(layouts).map(([name, html]) => `@layout ${name}\n${html}`)].join("\n");
+
 /** What an agent asked to see of a deck. */
 export const viewOf = (snapshot: Snapshot, view: DeckShown): string => {
   if (view.kind === "outline") return outlineOf(snapshot);
   if (view.kind === "slide") return slideOf(snapshot, view.id);
   if (view.kind === "element") return elementOf(snapshot, view.id);
-  return view.kind === "search" ? search(snapshot, view.text) : writeTheme(snapshot.deck.theme);
+  return view.kind === "search" ? search(snapshot, view.text) : themeOf(snapshot);
 };

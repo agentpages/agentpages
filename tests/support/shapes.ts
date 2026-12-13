@@ -71,17 +71,17 @@ const FIELD_RULES: Record<string, RuleName> = {
 };
 
 /** Sections 5.7 to 5.9: the id of a block, a slide or an element is what the Store finds it by, and any text can be looked for. */
-const UNRULED = new Set(["DocView.id", "DeckView.id", "BoardView.id"]);
+const UNRULED = new Set(["DocView.id", "DeckView.id", "BoardView.id", "DeckFill.id", "section.id"]);
 
 /** Sections 5.7 to 5.9: the types whose fields are all there are. */
 const CLOSED = new Set([
   "DocTarget", "DocContent", "DocOp", "DocView",
-  "DeckPlace", "DeckThings", "DeckWhere", "DeckSettable", "DeckWritten", "DeckContent", "DeckOp", "DeckView",
+  "DeckPlace", "DeckThings", "DeckWhere", "DeckSettable", "DeckWritten", "DeckContent", "DeckInserted", "DeckFill", "section", "DeckOp", "DeckView",
   "BoardPoint", "BoardBox", "BoardProperties", "NewBoardElement", "BoardTarget", "where", "BoardSpot", "BoardArrange", "BoardOp", "to", "BoardView",
 ]);
 
-/** Sections 5.8 and 5.9: an edit of a deck or a board has at least one op. */
-const NEVER_EMPTY = new Set(["DeckOp", "BoardOp"]);
+/** Sections 5.8 and 5.9: an edit of a deck or a board has at least one op, and an insert from layouts at least one slide. */
+const NEVER_EMPTY = new Set(["DeckOp", "DeckFill", "BoardOp"]);
 
 /** Section 5.9: the fields whose types are held to rules of their own there. */
 const OF_THEIR_OWN = new Set(["boxes"]);

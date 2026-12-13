@@ -50,5 +50,12 @@ export const sent = ({ server }: AgentDeck, { copies, opId }: { copies: readonly
 /** The commit of an answer to one. */
 export const commitIn = (result: unknown): Commit => resultOf(TOOL_SCHEMAS.state_commit.result, { kind: "result", result }).commit;
 
+/** What a person does to what the slides share, sent at once. */
+export const personShares = async (deck: AgentDeck, { ops, opId }: { ops: ThingOp[]; opId: string }): Promise<Commit> => {
+  const copy = await opening(deck);
+  doing(copy, { ops });
+  return commitIn(await sent(deck, { copies: [copy], opId }));
+};
+
 /** All that a commit says of what it mended, and of what shows nowhere. */
 export const noticesIn = ({ changes }: Commit): string[] => changes.flatMap(({ notices = [] }) => notices);
