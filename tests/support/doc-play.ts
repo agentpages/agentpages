@@ -48,12 +48,25 @@ const newWord = ({ typed, random, first }: Play): string[] => {
   return word;
 };
 
-const typeLetter = (play: Play, person: Typist): void => {
-  placeCaret(person, play.random);
-  const { view } = person.opened;
-  newWord(play).forEach((letter) => {
+/** Types a word where the person's caret is, and returns it. */
+const typeOn = (play: Play, { opened: { view } }: Typist): string => {
+  const word = newWord(play);
+  word.forEach((letter) => {
     view.dispatch(view.state.tr.insertText(letter));
   });
+  return word.join("");
+};
+
+/** Types on where the person's caret is, and keeps all that each person said. */
+export const goingOn =
+  (said: Map<Typist, string>) =>
+  (play: Play, person: Typist): void => {
+    said.set(person, (said.get(person) ?? "") + typeOn(play, person));
+  };
+
+const typeLetter = (play: Play, person: Typist): void => {
+  placeCaret(person, play.random);
+  typeOn(play, person);
 };
 
 const pasteBlocks = (play: Play, person: Typist): void => {
@@ -126,6 +139,12 @@ export const actAsAgent = async (play: Play): Promise<void> => {
   note(play, [new Set([...typedIn(before), ...offered]), new Set(typedIn(await readByAgent(play.doc)))]);
 };
 
+/** An agent adds a block before all others, or after them. */
+export const addAsAgent = async (play: Play): Promise<void> => {
+  const side = play.random() < 0.5 ? "start" : "end";
+  await asAgent(play.doc, docEdit(5000 + play.typed.size, { op: "insert", at: { root: true }, side, content: { text: newWord(play).join("") } }));
+};
+
 const pressing =
   (...keys: string[]) =>
   ({ random }: Play, person: Typist): void => {
@@ -172,6 +191,10 @@ export const restoreDoc = async (play: Play): Promise<void> => {
 
 const WAYS: Way[] = ["up", "up", "up", "down", "deaf", "behind"];
 
+export const changeWay = ({ random }: Play, person: Typist): void => {
+  person.way = WAYS[below(random, WAYS.length)] ?? "up";
+};
+
 export const ACTS: ((play: Play, person: Typist) => void)[] = [
   ...Array.from({ length: 10 }, () => typeLetter),
   pressing("Enter"),
@@ -188,9 +211,7 @@ export const ACTS: ((play: Play, person: Typist) => void)[] = [
   erase,
   pasteBlocks,
   moveBlock,
-  ({ random }, person) => {
-    person.way = WAYS[below(random, WAYS.length)] ?? "up";
-  },
+  changeWay,
 ];
 
 /** What may happen in a turn: what the agent does, what people do, and how often the agent acts. */
@@ -246,6 +267,9 @@ export const lostIn = ({ typed, removed }: Play, person: Typist): string[] => {
 };
 
 const textsOf = async ({ doc }: Play): Promise<string[]> => [...doc.people.map(({ opened }) => opened.view.state.doc.textContent), (await doc.stored())?.toJSON() ?? ""];
+
+/** What went wrong in a play where nothing did. */
+export const NOTHING = { lost: [], doubled: [], readOnly: 0, reported: [] };
 
 /** What went wrong in a play: letters that are lost or doubled, people who may not write any more, and what callbacks threw. */
 export const wrongIn = async (play: Play): Promise<unknown> => ({

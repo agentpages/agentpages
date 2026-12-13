@@ -94,6 +94,9 @@ export type Kind = (typeof KINDS)[number];
 export const KINDS: readonly ["paragraph", "heading", "bullet", "ordered", "check", "quote", "code"];
 
 // @public
+export const lettersIn: (text: string) => string[];
+
+// @public
 export const LINK_PATTERN: RegExp;
 
 export { MAIN }
@@ -174,6 +177,9 @@ export const schema: Schema<BlockName | "doc" | "text", MarkName>;
 export type Side = Extract<DocOp, {
     op: "insert";
 }>["side"];
+
+// @public
+export const startOf: (nodes: readonly Node_2[]) => number;
 
 // @public
 export interface Stepped {
