@@ -4,7 +4,7 @@ import { OpIdSchema, PageIdSchema } from "../common/inputs.js";
 import { QUOTE_PATTERN } from "../common/patterns.js";
 import { closed, CountSchema, described, DescriptionSchema, IdSchema, JsonObjectSchema, oneOf, type Raw, told } from "../common/schemas.js";
 import { listedOps } from "../documents/listed-ops.js";
-import type { BoardEditParams, BoardReadParams, BoardTools } from "./tools.js";
+import type { BoardEditParams, BoardLook, BoardReadParams, BoardTools } from "./tools.js";
 import type { BoardArrange, BoardBox, BoardOp, BoardPoint, BoardProperties, BoardSpot, BoardTarget, BoardView, NewBoardElement } from "./types.js";
 import {
   BOARD_COLORS,
@@ -153,7 +153,7 @@ export const OpsSchema: Raw<BoardOp[]> = v.pipe(ShallowSchema, v.pipe(v.array(Op
 const kind = <K extends BoardView["kind"]>(name: K, description: string): Raw<K> => described(v.literal(name), description);
 
 /** The views that need no more than the board as it is. */
-export const SHOWN = [
+const SHOWN = [
   closed({ kind: kind("board", "Every element in one line.") }),
   closed({ kind: kind("element", "All of one element, and the lines that are bound to it."), id: v.string() }),
   closed({ kind: kind("region", "What touches a part of the board."), box: BoxSchema }),
@@ -161,6 +161,9 @@ export const SHOWN = [
 ] as const;
 
 const ViewSchema: Raw<BoardView> = v.variant("kind", [...SHOWN, closed({ kind: kind("since", "What is new, changed or gone after the commit `seq`."), seq: CountSchema })]);
+
+/** What the model `BOARD` takes as a view. */
+export const LookSchema: Raw<BoardLook> = v.variant("kind", [...SHOWN, closed({ kind: v.literal("since"), was: v.array(v.instance(Uint8Array)) })]);
 
 const request = { opId: OpIdSchema, pageId: PageIdSchema };
 

@@ -10,7 +10,7 @@ import { slidesType } from "@agentpages/slides";
 const { typeId, title, description, guides, collections, exports, content } = slidesType(html);
 ```
 
-`slidesType(html)` is the input of `types_publish` without its `opId` and `baseVersion`. Section 6.3 of the spec says what its collections hold. `words` has a document for each element that holds something; only [words](src/words) knows of it.
+`slidesType(html)` is the input of `types_publish` without its `opId` and `baseVersion`. Section 6.3 of the spec says what its collections hold. The view reads the words of each element as a live document of its own.
 
 ## The view
 
