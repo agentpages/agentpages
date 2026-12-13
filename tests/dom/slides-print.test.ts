@@ -1,6 +1,7 @@
 import type { Printout, ViewPrintParams } from "@agentpages/protocol";
 import { beforeEach, expect, test, vi } from "vitest";
 import { paint } from "../support/painted.ts";
+import { cuts, showPictures } from "../support/pictures.ts";
 import { inside, type ViewedDeck, viewDeck, type Viewing } from "../support/slides-view.ts";
 
 const DUSK = { id: "dusk", mimeType: "image/png", text: "a dusk" };
@@ -136,6 +137,32 @@ test("[DECK-94] a video is its poster, its first picture once that is there, or 
   await printing;
 
   expect(picturesIn(deck, "poster")).toStrictEqual([`data:image/png;base64,${Buffer.from("a dusk").toString("base64")}`, expect.stringMatching(/^data:cut/u), null]);
+});
+
+const FILMED = `<section><video src="file:arches"></video></section>`;
+
+test("[DECK-94] a video that has loaded already is its first picture at its full size", async () => {
+  const deck = await deckWith(FILMED);
+  vi.spyOn(HTMLMediaElement.prototype, "readyState", "get").mockReturnValue(2);
+  vi.spyOn(HTMLVideoElement.prototype, "videoWidth", "get").mockReturnValue(640);
+  vi.spyOn(HTMLVideoElement.prototype, "videoHeight", "get").mockReturnValue(360);
+  Object.assign(HTMLCanvasElement.prototype, { toDataURL(this: HTMLCanvasElement) { return `data:${this.width}x${this.height}`; } });
+  await printOf(deck);
+
+  expect([picturesIn(deck, "poster"), cuts]).toStrictEqual([["data:640x360"], [[0, 0, "2d".length]]]);
+});
+
+test("[DECK-94] a video that failed already, or whose picture cannot be drawn, holds nothing up", async () => {
+  Object.defineProperty(HTMLMediaElement.prototype, "error", { configurable: true, value: new Error("It cannot be played.") });
+  const deck = await deckWith(FILMED);
+  await printOf(deck);
+  const failed = picturesIn(deck, "poster");
+  Object.defineProperty(HTMLMediaElement.prototype, "error", { configurable: true, value: null });
+  vi.spyOn(HTMLMediaElement.prototype, "readyState", "get").mockReturnValue(2);
+  showPictures({ canDraw: false });
+  await printOf(deck);
+
+  expect([failed, picturesIn(deck, "poster")]).toStrictEqual([[null], ["data:cut 0"]]);
 });
 
 test("[DECK-94] a video whose file is not there holds nothing up", async () => {
