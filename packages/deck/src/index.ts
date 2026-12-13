@@ -18,8 +18,8 @@ export { STYLE_CLASS, type Theme, THEMED_KINDS, type ThemedKind, type ThemeStyle
 export { createDeckEditor } from "./tools/editor.js";
 export type { DeckDocuments } from "./tools/draft.js";
 export type { DeckAttributes } from "./deck/attributes.js";
-export { createDeckDocument, type DeckReading, readDeck } from "./deck/deck.js";
+export { createDeckDocument, type DeckReading, readDeck, undoDeck } from "./deck/deck.js";
 export type { OutlineSection, OutlineSlide } from "./deck/outline.js";
 export { propertiesOf, thingOf } from "./elements/thing.js";
-export { faultMessage, freeId, type LiveThings, type NewThing, type PropertyCode, type PropertyFault, type PropertyWrite, type Rule, type ThingOp, thingsFrom, type ThingTarget } from "@agentpages/things";
-export { createSlideDocument, readSlide, type SlideReading } from "./slide/slide.js";
+export { faultMessage, freeId, type LiveThings, type NewThing, type PropertyCode, type PropertyFault, type PropertyWrite, type Rule, type ThingOp, thingsFrom, type ThingTarget, type Undo } from "@agentpages/things";
+export { createSlideDocument, readSlide, type SlideReading, undoSlide } from "./slide/slide.js";

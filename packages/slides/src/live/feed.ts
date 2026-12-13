@@ -3,7 +3,7 @@ import type { DeckReading, Slide } from "@agentpages/deck";
 import { type Cancel, DECK, MAIN, SLIDES, type Timers } from "@agentpages/protocol";
 import { WORDS, type WordsOfSlide } from "../words/words.js";
 import { type DeckStep, Edits, type StepFault } from "./edits.js";
-import type { DeckPlace } from "./history.js";
+import type { StepPlace } from "./history.js";
 
 /** A deck as a commit left it. What did not change since the last one is the same object. */
 export interface DeckNow {
@@ -83,7 +83,7 @@ export class DeckFeed {
   }
 
   /** Takes back or does again the last step of the person, and shows that. Returns where it was, if there was one. */
-  turn(way: "undo" | "redo"): DeckPlace | undefined {
+  turn(way: "undo" | "redo"): StepPlace | undefined {
     if (!this.#isShown) return undefined;
     const place = this.#edits.turn(way);
     this.#show();

@@ -1,4 +1,4 @@
-import { type Entries, entriesIn, fitting, hashesIn, hashOfAll, inRoot, type KindRule, type LiveThings, liveThings, opsFrom, type Standing, thingsIn, type Tree, treeOf } from "@agentpages/things";
+import { type Entries, entriesIn, fitting, hashesIn, hashOfAll, inRoot, type KindRule, type LiveThings, liveThings, opsFrom, type Standing, thingsIn, type Tree, treeOf, type Undo, undoIn } from "@agentpages/things";
 import type * as Y from "yjs";
 import { attributesOf, ELEMENT_KINDS, type ElementKind, holdsElements, type Slide, SLIDE_ATTRIBUTES, type SlideAttributes, type SlideElement } from "../elements/elements.js";
 import { ELEMENT_ATTRIBUTES, type ElementAttributes } from "../properties/attributes.js";
@@ -49,6 +49,9 @@ const slideIn = (entries: Entries): SlideReading => {
 
 /** What the document of a slide says. */
 export const readSlide = (yjs: Y.Doc): SlideReading => slideIn(entriesIn(yjs, [SLIDE, ELEMENTS]));
+
+/** Undoes what the viewer of a copy of a slide writes to it, an edit at a time, and leaves what others wrote since. */
+export const undoSlide = (yjs: Y.Doc): Undo => undoIn(yjs, [SLIDE, ELEMENTS]);
 
 /** The documents of slides, each of at most `maxElements` elements. */
 export const createSlideDocument = ({ maxElements }: { maxElements: number }): LiveThings =>

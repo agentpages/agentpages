@@ -1,10 +1,10 @@
 import type { CallResult, State } from "@agentpages/client";
-import { createDeckDocument, createSlideDocument, type LiveThings, type ThingOp } from "@agentpages/deck";
+import { createDeckDocument, createSlideDocument, type LiveThings, type ThingOp, type Undo, undoDeck, undoSlide } from "@agentpages/deck";
 import { type Commit, DECK, MAIN, type Op, SLIDES, toBase64 } from "@agentpages/protocol";
 import * as Y from "yjs";
 import { type NewWords, wordsOp } from "../words/words.js";
 import { Copy, type DeckPart } from "./copy.js";
-import { DeckHistory, type DeckPlace } from "./history.js";
+import { DeckHistory, type StepPlace } from "./history.js";
 
 /** One step of a person, done whole or not at all, with the ops that an agent has too. */
 export interface DeckStep {
@@ -15,7 +15,7 @@ export interface DeckStep {
   /** What the elements hold that the step makes, by the slide that they are on. */
   words?: ReadonlyMap<string, NewWords>;
   /** What an undo goes back to. */
-  place: DeckPlace;
+  place: StepPlace;
 }
 
 /** Why a step was not saved. */
@@ -29,10 +29,12 @@ export interface EditsPorts {
 }
 
 /** The documents as the Store has them. It alone knows how much they may hold, and refuses more. */
-const DOCUMENTS: Readonly<Record<string, LiveThings>> = {
-  [DECK]: createDeckDocument({ maxSlides: Infinity, maxStyles: Infinity }),
-  [SLIDES]: createSlideDocument({ maxElements: Infinity }),
+const DOCUMENTS: Readonly<Record<typeof DECK | typeof SLIDES, Pick<LiveThings, "edit"> & { undo: (yjs: Y.Doc) => Undo }>> = {
+  [DECK]: { edit: createDeckDocument({ maxSlides: Infinity, maxStyles: Infinity }).edit, undo: undoDeck },
+  [SLIDES]: { edit: createSlideDocument({ maxElements: Infinity }).edit, undo: undoSlide },
 };
+
+type EditedPart = { collection: keyof typeof DOCUMENTS; id: string };
 
 interface Written {
   part: DeckPart;
@@ -59,23 +61,24 @@ export class Edits {
   }
 
   do({ deck = [], slides = new Map(), words = new Map(), place }: DeckStep): void {
-    const edited: [DeckPart, readonly ThingOp[]][] = [[{ collection: DECK, id: MAIN }, deck], ...[...slides].map(([id, ops]): [DeckPart, readonly ThingOp[]] => [{ collection: SLIDES, id }, ops])];
-    const parts = edited.filter(([, ops]) => ops.length > 0);
-    this.history.begin(place, parts.map(([part]) => this.copy.yjs(part)));
-    for (const [part, ops] of parts) this.#edit(part, ops);
+    const parts: [EditedPart, readonly ThingOp[]][] = [[{ collection: DECK, id: MAIN }, deck], ...[...slides].map(([id, ops]): [EditedPart, readonly ThingOp[]] => [{ collection: SLIDES, id }, ops])];
+    for (const [part, ops] of parts) if (ops.length > 0) this.#edit(part, ops);
+    this.history.add(place);
     this.#save([...words].map(([id, added]) => wordsOp(id, this.copy.words.add(id, added))));
   }
 
   /** Takes back or does again the last step. Returns where it was, or undefined when there is none. */
-  turn(way: "undo" | "redo"): DeckPlace | undefined {
+  turn(way: "undo" | "redo"): StepPlace | undefined {
     const place = this.history[way]();
     this.#save([]);
     return place;
   }
 
-  #edit(part: DeckPart, ops: readonly ThingOp[]): void {
-    const verdict = DOCUMENTS[part.collection]?.edit(this.copy.yjs(part), { ops, random: this.#ports.random });
-    if (verdict?.ok !== true) throw new Error(verdict?.refusal.message);
+  #edit(part: EditedPart, ops: readonly ThingOp[]): void {
+    const [yjs, { edit, undo }] = [this.copy.yjs(part), DOCUMENTS[part.collection]];
+    this.history.follow(yjs, undo);
+    const verdict = edit(yjs, { ops, random: this.#ports.random });
+    if (!verdict.ok) throw new Error(verdict.refusal.message);
   }
 
   #save(words: readonly Op[]): void {

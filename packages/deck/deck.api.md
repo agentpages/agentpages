@@ -16,6 +16,7 @@ import { Rule } from '@agentpages/things';
 import { ThingOp } from '@agentpages/things';
 import { thingsFrom } from '@agentpages/things';
 import { ThingTarget } from '@agentpages/things';
+import { Undo } from '@agentpages/things';
 import * as Y from 'yjs';
 
 // @public
@@ -499,6 +500,14 @@ export const TOKEN: Rule<ThemeToken>;
 
 // @public
 export const TOKEN_NAME: Rule<string>;
+
+export { Undo }
+
+// @public
+export const undoDeck: (yjs: Y.Doc) => Undo;
+
+// @public
+export const undoSlide: (yjs: Y.Doc) => Undo;
 
 // @public
 export const writeElements: (elements: readonly SlideElement[], source: HtmlSource) => string;

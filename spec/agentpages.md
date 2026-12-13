@@ -965,7 +965,7 @@ A person who may write the page changes the deck in the same view:
 
 - Who may only read gets nothing to change the deck by, and neither does a picture of `pages_render`. `[DECK-51]`
 - What a person does until they let go, be it a drag or a key that is held, is one commit and one step of undo. It writes only the properties that it changes. `[DECK-52]`
-- An undo takes back the last step of this person in this view, over however many documents, and nothing that others did. A redo does it again until the person does something else. `[DECK-53]`
+- An undo takes back the last step of this person in this view, over however many documents, of which something is left: what another wrote to the same property since stays. A redo does it again until the person does something else. `[DECK-53]`
 - A pinned element that is dragged gets another `left` and `top`. One in the flow gets another place among those beside it. One that is dragged out of what it stands in becomes pinned on the slide where it is dropped, with the look that it had from there. `[DECK-54]`
 - A resize or a turn of a pinned element leaves what is opposite the handle, or its middle, where it is. What is pinned in a group grows with the group. `[DECK-55]`
 - Grouping and ungrouping leave every element where it shows. `[DECK-56]`

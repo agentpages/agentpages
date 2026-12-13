@@ -4,8 +4,7 @@ import { OUTLINE } from "../deck/outline.js";
 import type { SlideElement } from "../elements/elements.js";
 import type { Draft } from "./draft.js";
 import { addSlides, heldOn, type NewSlide, withWords } from "./slides.js";
-import { thingOf } from "../elements/thing.js";
-import { type Names, renamed, renamedSlide, rekeyed } from "./making.js";
+import { type Names, renamedSlide, renamedThings, rekeyed } from "./making.js";
 import { inField, refusedFor } from "./refused.js";
 import { elementsIn, listedIn, within } from "./snapshot.js";
 import { type Bench, foundIn, type Targeted, namedIn, type Landing, spotIn } from "./targets.js";
@@ -23,7 +22,7 @@ const isBackwards = ({ side }: ThingTarget): boolean => side === "after" || side
 /** Puts an element with all in it on a slide, under other names. */
 const putOn = (draft: Draft, { element, from, spot, names }: { element: SlideElement; from: string; spot: OnSlide; names: Names }): void => {
   const contents = rekeyed(names, heldOn({ elements: [element] }, draft.slide(from).words.contents));
-  draft.change(spot.slide, { ops: [{ op: "insert", root: "elements", things: renamed(names, [element]).map(thingOf), at: spot.at }], words: withWords(draft.slide(spot.slide).words, { contents }) });
+  draft.change(spot.slide, { ops: [{ op: "insert", root: "elements", things: renamedThings(names, [element]), at: spot.at }], words: withWords(draft.slide(spot.slide).words, { contents }) });
 };
 
 /** Takes an element off a slide, with what it holds. */
