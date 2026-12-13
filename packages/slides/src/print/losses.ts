@@ -9,13 +9,15 @@ const allIn = (elements: readonly SlideElement[]): SlideElement[] => elements.fl
 
 const some = (is: (one: SlideElement) => boolean) => ({ slide }: StillSlide): boolean => allIn(slide.elements).some(is);
 
-const wordsIn = (content: ElementContent): readonly SlideWords[] => {
-  if ("words" in content) return content.words;
-  if ("items" in content) return content.items.flatMap(({ words }) => words);
-  return "rows" in content ? content.rows.flat().flatMap(({ words }) => words) : [];
+const isLinked = ({ words }: { words: readonly SlideWords[] }): boolean => words.some(({ href }) => href !== undefined);
+
+const leadsOn = (content: ElementContent): boolean => {
+  if ("words" in content) return isLinked(content);
+  if ("items" in content) return content.items.some(isLinked);
+  return "rows" in content && content.rows.flat().some(isLinked);
 };
 
-const hasLink = ({ contents }: StillSlide): boolean => [...contents.values()].some((content) => wordsIn(content).some(({ href }) => href !== undefined));
+const hasLink = ({ contents }: StillSlide): boolean => [...contents.values()].some(leadsOn);
 
 /** What no file shows, and which slides have it. */
 const ALWAYS: readonly [says: string, isOn: (slide: StillSlide) => boolean][] = [

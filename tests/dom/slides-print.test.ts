@@ -95,9 +95,9 @@ test("[DECK-93] the notes of a slide follow it when they are asked for", async (
 });
 
 const ALL = `<section transition="push"><video src="file:arches"></video><frame page="${PAGE_ID}"></frame><p enter="fade">A <a href="https://example.com">link</a></p></section>
-<section><div><p step="2">Later</p></div><ul><li><a href="#s1">Back</a></li></ul></section>
-<section transition="none"><table><tr><td><a href="#s1">Back</a></td></tr></table><aside>Hello</aside></section>
-<section><p>Nothing</p><img src="file:dusk" alt=""></section>`;
+<section><div><p step="2">Later</p></div><ul><li><a href="#s1">Back</a></li><li>On</li></ul></section>
+<section transition="none"><table><tr><td><a href="#s1">Back</a></td><td>On</td></tr></table><aside>Hello</aside></section>
+<section><p>Nothing</p><ul><li>Nor here</li></ul><img src="file:dusk" alt=""><svg viewBox="0 0 1 1"><rect width="1" height="1"/></svg></section>`;
 
 const ON_ALL = ["Videos are still pictures without sound: slide 1 (s1).", "Another page in a slide is only named: slide 1 (s1).", "What comes step by step is there at once: slides 1 (s1), 2 (s2).", "Transitions are left out: slide 1 (s1)."];
 
