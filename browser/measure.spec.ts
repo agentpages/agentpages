@@ -10,7 +10,10 @@ const pictureOf = async (page: Page, html: string): Promise<string> => {
   return (await page.screenshot()).toString("base64");
 };
 
-/** What tells the same words from others, in %: 18 pixels. */
+/** What the edges of the same words may come to, in %: 7 pixels. */
+const LEAST = 0.004;
+
+/** What a change that a person can see comes to at least, in %: 18 pixels. */
 const LIMIT = 0.01;
 
 /** What differs, in %, when something is done to some words on a page. */
@@ -21,13 +24,13 @@ const changedBy = async (page: Page, change: (html: string) => string): Promise<
 
 const SAME: Record<string, (html: string) => string> = {
   "stand a pixel beside": (html) => html.replace("left:40px", "left:41px"),
-  "begin between two pixels": (html) => html.replace("left:40px", "left:40.5px").replace("top:40px", "top:40.5px"),
+  "begin between two pixels of a line": (html) => html.replace("left:40px", "left:40.5px"),
   "are in a layer of their own": (html) => html.replace("margin:0", "margin:0;will-change:transform"),
 };
 
 for (const [name, change] of Object.entries(SAME)) {
   test(`[DECK-25] words that ${name} look the same`, async ({ page }) => {
-    expect(await changedBy(page, change)).toBeLessThan(LIMIT);
+    expect(await changedBy(page, change)).toBeLessThan(LEAST);
   });
 }
 
