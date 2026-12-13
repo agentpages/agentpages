@@ -20,7 +20,7 @@ const rewrittenIn = (yjs: Y.Doc, deletions: Undone["deletions"]): Rewritten[] =>
 };
 
 /** An undo or redo of one change, and how to say what it did. */
-export interface Redone {
+interface Redone {
   undone: Undone;
   /** The changes that the same undo or redo takes back after this one. */
   rest: readonly Undone[];

@@ -55,7 +55,7 @@ const placed = (parts: readonly Part[]): PlacedPart[] => {
 };
 
 /** Whether both lists have a part. */
-export const isInBoth = ({ added = false, removed = false }: Part): boolean => !added && !removed;
+const isInBoth = ({ added = false, removed = false }: Part): boolean => !added && !removed;
 
 /** The places, in two lists of pieces, of the blocks of text that both have in the same order. */
 const textsInBoth = (was: readonly Piece[], now: readonly Piece[]): [number, number][] => {
