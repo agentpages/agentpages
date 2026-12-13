@@ -2,6 +2,7 @@ import type { Answer, Capability, Problem, Schema, Scope } from "@agentpages/pro
 import type { Actors } from "../access/actor.js";
 import type { Principal, Visitor } from "../access/principal.js";
 import type { Holds } from "../holds/holds.js";
+import type { Waking } from "../holds/waking.js";
 import type { Ports } from "../ports/ports.js";
 import type { Checks } from "../types/checks.js";
 import type { Key, Tx } from "@agentpages/storage";
@@ -15,6 +16,7 @@ export interface Deps extends Ports {
   readonly actors: Actors;
   /** The compiled schemas the Store keeps in memory. */
   readonly checks: Checks;
+  readonly waking: Waking;
   /** The requests the Store holds. */
   readonly holds: Holds;
 }

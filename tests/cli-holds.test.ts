@@ -19,9 +19,9 @@ const postTo = (port: number): object => ({
 const headsOf = (url: string): string => JSON.stringify({ operation: "pages_heads", requestId: "heads", input: { url, after: HEADS, waitMs: 20_000 } });
 
 /** The command with a page that nobody changes, and the link of the page. */
-const serving = async (): Promise<{ command: Command; url: string }> => {
+const serving = async (more: string[] = []): Promise<{ command: Command; url: string }> => {
   const { start } = await newPlace();
-  const command = await start();
+  const command = await start(undefined, more);
   return { command, url: await publish(command, { kind: "html", html: HTML }) };
 };
 
@@ -43,6 +43,13 @@ test("[HOST-17] a held request ends when its connection closes", async () => {
 
   expect(before).toStrictEqual([]);
   expect(headsIn(command)).toMatchObject([{ method: "pages_heads", outcome: "ok" }]);
+});
+
+test("[CMD-2] [HOST-15] --max-wait is the longest the server holds a request", async () => {
+  const { command, url } = await serving(["--max-wait", "0"]);
+  const { text } = await ask({ ...postTo(command.port), port: command.port, body: headsOf(url) });
+
+  expect(JSON.parse(text)).toMatchObject({ kind: "failure", failure: { error: "LimitExceeded" } });
 });
 
 test("[HOST-17] [CMD-4] the signal answers the held requests, and the command ends at once", async () => {

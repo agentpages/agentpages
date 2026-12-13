@@ -1,4 +1,5 @@
 import { browserTimers, type Port, windowPort } from "@agentpages/protocol";
+import { browserPlaces } from "./places.js";
 import { serve } from "../serve/serve.js";
 import type { Mounted, Serving, Sight } from "../types.js";
 
@@ -35,4 +36,4 @@ const windowSight: Sight = {
  * is that of `frame.src`, and posts to that origin only (SEC-2).
  */
 export const mount = ({ frame, ...serving }: Serving & { frame: Frame }): Mounted =>
-  serve(serving, { port: framePort(frame), timers: browserTimers, now: () => performance.now(), sight: windowSight, id: () => crypto.randomUUID(), random: () => Math.random() });
+  serve(serving, { port: framePort(frame), timers: browserTimers, now: () => performance.now(), sight: windowSight, places: browserPlaces, id: () => crypto.randomUUID(), random: () => Math.random() });

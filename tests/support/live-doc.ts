@@ -2,7 +2,7 @@ import { type Client, connect, type State } from "@agentpages/client";
 import { createDocSession, docType, type DocSession } from "@agentpages/doc";
 import { serve, type StoreLink } from "@agentpages/host";
 import { type Answer, type Commit, type Document, METHOD_SCHEMAS, PROTOCOL_VERSION, TOOL_SCHEMAS, validate } from "@agentpages/protocol";
-import { counter, LOOKING, type ManualTimers, manualTimers } from "./bridge.ts";
+import { counter, LOOKING, ROOM, type ManualTimers, manualTimers } from "./bridge.ts";
 import { createLine, type Line, wire } from "./line.ts";
 import { failed } from "./host.ts";
 import { ADVERTISED, call, declaring, inTurn, op, PAGE, publishing, resultOf, share, uuid, type World, world } from "./store.ts";
@@ -132,7 +132,7 @@ const join = async (setting: Setting, key: number): Promise<Person> => {
   const way = wayToStore();
   const [near, far] = wire();
   const capability = { version: PROTOCOL_VERSION, ...CAPABILITY };
-  serve({ url, version: 1, capability, access: "write", link: linkOf(setting, Object.assign(way, { key })), on: () => {} }, { port: far, timers, now: timers.now, sight: LOOKING, random, id: counter(`host-${String(key)}-`) });
+  serve({ url, version: 1, capability, access: "write", link: linkOf(setting, Object.assign(way, { key })), on: () => {} }, { port: far, timers, now: timers.now, sight: LOOKING, places: ROOM, random, id: counter(`host-${String(key)}-`) });
   const opIds = counter();
   const report = (error: unknown): void => { setting.reported.push(error); };
   const state = stateOf(await connect({ timers, random, clock, port: near, opId: () => uuid(1000 * (key + 1) + opIds()), report }));

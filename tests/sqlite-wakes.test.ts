@@ -69,6 +69,19 @@ test("[HOST-14] a look finds every lock that was woken since the one before, eac
   expect(heard.toSorted()).toStrictEqual(["a", "b", "c"]);
 });
 
+test("[HOST-14] a process hears its own wake once, and again only with one of another process before it", async () => {
+  const path = files.path();
+  const [one, other] = [opening(path), opening(path)];
+  const { heard } = await watching(one, "a", "b");
+  await one.wake("a");
+  vi.advanceTimersByTime(EVERY_MS);
+  expect(heard).toStrictEqual(["a"]);
+  await other.wake("b");
+  await one.wake("a");
+  vi.advanceTimersByTime(EVERY_MS);
+  expect(heard.toSorted()).toStrictEqual(["a", "a", "a", "b"]);
+});
+
 test("[HOST-14] a process hears no wake from before it opened the file, and none once it does not watch", async () => {
   const path = files.path();
   const one = opening(path);

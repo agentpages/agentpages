@@ -5,10 +5,10 @@ import { tokenAuthenticator } from "../auth/token.js";
 import type { Secrets } from "./secrets.js";
 
 /** The parts the command gives `open`: those of one person, on a computer of their own. */
-export const partsWith = ({ key, ...user }: Secrets): Pick<Options, "key" | "authenticator" | "capability" | "holds" | "limiter"> => ({
+export const partsWith = ({ key, ...user }: Secrets, maxWaitMs: number): Pick<Options, "key" | "authenticator" | "capability" | "holds" | "limiter"> => ({
   key,
   authenticator: tokenAuthenticator(user),
-  capability: CAPABILITY,
+  capability: { ...CAPABILITY, limits: { ...CAPABILITY.limits, maxWaitMs } },
   holds: HOLD_LIMITS,
   limiter: unlimited,
 });

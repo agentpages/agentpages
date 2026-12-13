@@ -22,7 +22,7 @@ Every process on one machine that opens the file shares the storage. `openSqlite
 - All processes that open the file need one clock.
 - A step that cannot get the write lock of the file within `leaseMs` rejects.
 - A run that fails gives its ticket back. A ticket that cannot be given back lasts until its lease ends, and `transact` rejects with both errors.
-- A wake is a row of its own table, added after the process told its own waiters. Every other process reads the new rows every `everyMs`, with one read however many wait, so it hears a wake that much later. The table keeps the last 10 000. A process that dies between a commit and its wake tells no other process of that commit: their held requests learn of it when they end.
+- A wake is a row of its own table, added after the process told its own waiters. Every other process reads the new rows every `everyMs`, with one read however many wait, so it hears a wake that much later. It passes over its own rows, unless one of another process came before. The table keeps the last 10 000. A process that dies between a commit and its wake tells no other process of that commit: their held requests learn of it when they end.
 - No test covers a power loss. The sync settings are checked by review.
 
 ## Where things are

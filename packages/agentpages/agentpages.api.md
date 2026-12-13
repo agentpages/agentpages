@@ -20,6 +20,7 @@ import { TypesPublishParams } from '@agentpages/protocol';
 import { ViewerAccess } from '@agentpages/protocol';
 import { Visitor } from '@agentpages/server';
 import { Wake } from '@agentpages/storage';
+import { WakeRecord } from '@agentpages/server';
 
 // @public (undocumented)
 export interface App {
@@ -31,7 +32,7 @@ export interface App {
 // @public (undocumented)
 export interface AppLogger {
     // (undocumented)
-    log(record: LogRecord | HttpRecord): void;
+    log(record: LogRecord | WakeRecord | HttpRecord): void;
 }
 
 // @public

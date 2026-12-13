@@ -16,6 +16,7 @@ import {
 import { actorsUnder } from "../access/actor.js";
 import type { Agent, Visitor } from "../access/principal.js";
 import { createHolds, type HoldLimits } from "../holds/holds.js";
+import { createWaking } from "../holds/waking.js";
 import type { Ports } from "../ports/ports.js";
 import { type Handler, type Shown, sweep } from "../pipeline/index.js";
 import { checksWith } from "../types/checks.js";
@@ -120,7 +121,8 @@ export const createStore = (ports: Ports, config: StoreConfig): Store => {
   const capability = advertised(ports, config);
   if (!URL.canParse(config.baseUrl)) throw new TypeError("baseUrl must be a URL.");
   const actors = actorsUnder(config.actorKey);
-  const deps = { ...ports, capability, baseUrl: config.baseUrl, actors, checks: checksWith(ports.compiler), holds: createHolds(ports, config.holds) };
+  const waking = createWaking(ports);
+  const deps = { ...ports, capability, baseUrl: config.baseUrl, actors, checks: checksWith(ports.compiler), waking, holds: createHolds({ waking, timers: ports.timers }, config.holds) };
   const tools = byName<Handler<unknown, unknown, Agent>>(toolsOf(capability, ports.renderer));
   const operations = byName<Handler<unknown, unknown, Visitor>>(HOST_HANDLERS);
   const methods = byName<Shown<unknown, unknown>>(methodsOf(capability));

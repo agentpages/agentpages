@@ -4,7 +4,7 @@ import { createMemoryStorage, createMemoryWake, type Visitor } from "@agentpages
 import type { Storage, Wake } from "@agentpages/storage";
 import { expect, test } from "vitest";
 import { comment } from "./support/comments.ts";
-import { ANYONE, askHeads, headsIn, LONGEST, VIEWER, waiting } from "./support/holds.ts";
+import { ANYONE, areHeld, askHeads, DEAF, headsIn, LONGEST, VIEWER, waiting } from "./support/holds.ts";
 import { settle } from "./support/host.ts";
 import { ADVERTISED, ask, call, COMMIT, committed, committing, errorOf, failureOf, op, PAGE, publishing, put, resultOf, sharedPage, uuid, type World, world } from "./support/store.ts";
 
@@ -120,9 +120,6 @@ test("[HOST-14] a Store reads the page again once it holds a request, and no mor
   expect(reads.filter((point) => point === "getMany")).toHaveLength(2);
 });
 
-/** A Wake that no one hears. */
-const DEAF: Wake = { wake: () => Promise.resolve(), watch: () => Promise.resolve(() => {}) };
-
 test("[HOST-16] a held request whose time is over is checked again: a viewer who lost access gets the error", async () => {
   const { target, answer, isAnswered } = await held({}, { ports: { wake: DEAF } });
   await call(target, ["pages_set_access", { opId: op(24), pageId: PAGE, access: "private" }]);
@@ -208,19 +205,6 @@ test("[HOST-14] only a request that changed something wakes the held ones, under
   await commits(target);
   expect(woken.slice(before)).toStrictEqual([`page/${PAGE}/meta`]);
 });
-
-const broken = (): Promise<never> => Promise.reject(new Error("The wake is down."));
-
-test("[HOST-17] a Store whose wakes fail answers every request as it is, and holds none", async () => {
-  const { target, url } = await sharedPage({ ports: { wake: { wake: broken, watch: broken } } });
-  expect(await commits(target)).toMatchObject({ kind: "result" });
-  const asked = [await waiting(target, { url }), await waiting(target, { url }), await waiting(target, { url }), await waiting(target, { url })];
-  expect(await Promise.all(asked.map(({ isAnswered }) => isAnswered()))).toStrictEqual([true, true, true, true]);
-  expect(target.timers.waiting()).toBe(0);
-});
-
-/** Whether each of some requests is held. */
-const areHeld = async (asked: { isAnswered: () => Promise<boolean> }[]): Promise<boolean[]> => (await Promise.all(asked.map(({ isAnswered }) => isAnswered()))).map((isAnswered) => !isAnswered);
 
 const otherPage = async (target: World): Promise<string> => {
   await call(target, ["pages_publish", publishing({ page: 2, baseVersion: 0, op: 31 })]);

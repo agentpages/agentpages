@@ -1,4 +1,4 @@
-import { type HostEvent, type Mounted, serve, type Serving, type Sight } from "@agentpages/host";
+import { type HostEvent, type HostPorts, type Mounted, serve, type Serving } from "@agentpages/host";
 import {
   type Answer,
   type Capability,
@@ -12,7 +12,7 @@ import {
   PROTOCOL_VERSION,
   type ViewRequest,
 } from "@agentpages/protocol";
-import { counter, LOOKING, type ManualTimers, manualTimers, type Scripted, scriptedPort } from "./bridge.ts";
+import { counter, LOOKING, ROOM, type ManualTimers, manualTimers, type Scripted, scriptedPort } from "./bridge.ts";
 import { ADVERTISED, op } from "./store.ts";
 
 /** The link of the viewer. Its last part is the secret a view must never see. */
@@ -48,7 +48,7 @@ export interface Subject {
 
 export const heads = (changed: Partial<Heads> = {}): Answer => ({
   kind: "result",
-  result: { version: SHOWN, seq: 5, comments: 2, ...changed },
+  result: { version: SHOWN, seq: 0, comments: 2, ...changed },
 });
 
 /** What a host reports of the first `heads` it gets. */
@@ -76,14 +76,14 @@ export const commits = (...seqs: number[]): Answer => ({
 });
 
 /** A host that serves a view over a scripted port, with a link that records what it is asked. */
-export const subject = ({ sight = LOOKING, ...serving }: Partial<Serving> & { sight?: Sight } = {}): Subject => {
+export const subject = ({ sight = LOOKING, places = ROOM, first = heads(), ...serving }: Partial<Serving> & { first?: Answer } & Partial<Pick<HostPorts, "places" | "sight">> = {}): Subject => {
   const { port, peer: view } = scriptedPort();
   const timers = manualTimers();
   const events: HostEvent[] = [];
   const hosts: HostRequest[] = [];
   const signals: Subject["signals"] = [];
   const views: ViewRequest[] = [];
-  const store: Scripts = { heads: heads(), view: () => ({ kind: "result", result: {} }) };
+  const store: Scripts = { heads: first, view: () => ({ kind: "result", result: {} }) };
   const link: Serving["link"] = {
     host: (request, signal) => {
       hosts.push(request);
@@ -99,7 +99,7 @@ export const subject = ({ sight = LOOKING, ...serving }: Partial<Serving> & { si
     events.push(event);
   };
   const served: Serving = { url: LINK, version: SHOWN, capability: CAPABILITY, access: "write", link, on, ...serving };
-  const mounted = serve(served, { port, timers, now: timers.now, sight, id: counter("host-"), random: () => 0.5 });
+  const mounted = serve(served, { port, timers, now: timers.now, sight, places, id: counter("host-"), random: () => 0.5 });
   return { mounted, view, timers, events, hosts, signals, views, store };
 };
 
@@ -119,11 +119,11 @@ export const idOf = (message: JsonRpcMessage): number | string => ("id" in messa
 
 export const methodOf = (message: JsonRpcMessage): string => ("method" in message ? message.method : "none");
 
-/** A Store that has `seqs` as the commits of the `viewer` scope and `6` as the one of the `page` scope. */
+/** A Store that has `seqs` as the commits of the `viewer` scope and `1` as the one of the `page` scope. */
 export const commitsByScope =
   (...seqs: number[]) =>
   ({ params }: ViewRequest): Answer =>
-    JSON.stringify(params).includes("viewer") ? commits(...seqs) : commits(6);
+    JSON.stringify(params).includes("viewer") ? commits(...seqs) : commits(1);
 
 /** A Store that answers its first request with the first of `answers`, and so on. */
 export const inTurn = (...answers: Answer[]): (() => Answer) => {
@@ -131,9 +131,9 @@ export const inTurn = (...answers: Answer[]): (() => Answer) => {
   return () => left.shift() ?? failed("Internal");
 };
 
-/** A Store that has commit 6 and refuses every other request. */
+/** A Store that has commit 1 and refuses every other request. */
 export const commitsOnly = ({ method }: ViewRequest): Answer =>
-  method === "agentpages/state/commits" ? commits(6) : failed("Forbidden");
+  method === "agentpages/state/commits" ? commits(1) : failed("Forbidden");
 
 /** Answers a request of the host with `{}`. */
 export const answer = (view: Scripted, message: JsonRpcMessage): Promise<void> =>

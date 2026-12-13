@@ -5,11 +5,12 @@ The Store of the [agentpages protocol](../../spec/agentpages.md): what it does, 
 ## Create a Store
 
 ```ts
-import { ajvSchemaCompiler, createMemoryStorage, createStore, unlimited } from "@agentpages/server";
+import { browserTimers } from "@agentpages/protocol";
+import { ajvSchemaCompiler, createMemoryStorage, createMemoryWake, createStore, unlimited } from "@agentpages/server";
 
 const store = createStore(
-  { storage: createMemoryStorage(), clock, ids, logger, limiter: unlimited, compiler: ajvSchemaCompiler },
-  { capability: { limits }, baseUrl: "https://pages.example/p/", actorKey },
+  { storage: createMemoryStorage(), wake: createMemoryWake(), timers: browserTimers, clock, ids, logger, limiter: unlimited, compiler: ajvSchemaCompiler },
+  { capability: { limits }, holds: { perPage: 100, total: 1000 }, baseUrl: "https://pages.example/p/", actorKey },
 );
 
 const answer = await store.call({ tool: "pages_publish", input, principal: { kind: "agent", subject: "alice" } });
@@ -30,7 +31,7 @@ A Store depends on eight interfaces, and on nothing else outside the protocol. W
 | `Wake` | That a page changed, for the requests it holds. Its type is in `@agentpages/storage` | `createMemoryWake`, for one process |
 | `Timers` | When a held request is over. Its type is in `@agentpages/protocol`, and so is `browserTimers` | |
 | `Ids` | Request ids, and the secret of a page's `url` | |
-| `Logger` | Where log records go | |
+| `Logger` | Where log records go, and what a `Wake` failed with | |
 | `RateLimiter` | Whether a request must wait | `unlimited` |
 | `SchemaCompiler` | Whether a JSON Schema is valid, and whether data matches it | `ajvSchemaCompiler` |
 | `Renderer` | A picture of a page, taken in a browser | |
@@ -59,9 +60,13 @@ A comments operation is declared once too, and answers as a tool of an agent and
 
 ## Held requests
 
-A host says in `pages_heads` which heads it knows and how long the Store may hold the request. The Store then watches the lock of the page, and only after that reads again, so it misses no change. A change that held the lock and may have been saved wakes it: it runs the whole read again, access included, and answers if the heads are new. No transaction is open while it waits, and a held request is one log record, written when it ends.
+A host says in `pages_heads` which heads it knows and how long the Store may hold the request. The Store then watches the lock of the page, and only once it is watched reads again, so it misses no change. A change that held the lock and may have been saved wakes it: it runs the whole read again, access included, and answers if the heads are new. No transaction is open while it waits, and a held request is one log record, written when it ends.
 
-`holds` is how many requests one process holds, for a page and in all. One more than that is answered at once. A request also ends when the `signal` of its `HostCall` is aborted, which the transport does when the connection closes, and when `release()` is called, after which the Store holds no other. A Store whose `Wake` fails holds none.
+`holds` is how many requests one process holds, for a page and in all. One more than that is answered at once. A request also ends when the `signal` of its `HostCall` is aborted, which the transport does when the connection closes, and when `release()` is called, after which the Store holds no other.
+
+A `Wake` may be another process, so nothing waits for it: a commit is answered before its wake is heard, and a held request ends on time while `watch` hangs. What a `Wake` throws or rejects with is logged as a `WakeRecord`, and counts as no wake: a request that cannot be watched is answered at once and gives its place back.
+
+Rough: there is no limit for one viewer, so one person with many browsers can take every place of a page. Nobody is locked out by that: a page beyond the limits asks once a second.
 
 Many processes over one storage need a `Wake` that reaches them all, as `across` of [@agentpages/sqlite](../sqlite/README.md) gives. With `createMemoryWake` alone, a held request learns of the change of another process when it ends.
 

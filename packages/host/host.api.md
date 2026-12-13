@@ -43,6 +43,8 @@ export type HostEvent = {
 export interface HostPorts {
     id: () => string;
     now: () => number;
+    // (undocumented)
+    places: Places;
     port: Port;
     random: () => number;
     // (undocumented)
@@ -60,6 +62,9 @@ export const mount: (input: Serving & {
 export interface Mounted {
     close(): Promise<void>;
 }
+
+// @public
+export type Places = <T>(run: (hasPlace: boolean) => Promise<T>) => Promise<T>;
 
 // @public
 export const serve: (serving: Serving, ports: HostPorts) => Mounted;

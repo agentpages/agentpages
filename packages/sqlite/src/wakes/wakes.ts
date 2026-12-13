@@ -1,5 +1,5 @@
 import type { DatabaseSync } from "node:sqlite";
-import type { Wake } from "@agentpages/storage";
+import type { Key, Wake } from "@agentpages/storage";
 import { atomically } from "../database/connect.js";
 
 export interface Looking {
@@ -32,6 +32,12 @@ export const sharing = (db: DatabaseSync, { wake, everyMs }: Sharing): { shared:
   const forget = db.prepare("DELETE FROM wakes WHERE number<=?");
   const since = db.prepare("SELECT lock, max(number) AS number FROM wakes WHERE number>? GROUP BY lock");
   const last = { number: 0 };
+  const save = (lock: Key): number =>
+    atomically(db, () => {
+      const number = Number(add.run(lock).lastInsertRowid);
+      forget.run(number - KEPT);
+      return number;
+    });
   const look = (): void => {
     for (const { lock, number } of rowsOf(() => since.all(last.number))) {
       last.number = Math.max(last.number, Number(number));
@@ -44,7 +50,8 @@ export const sharing = (db: DatabaseSync, { wake, everyMs }: Sharing): { shared:
     shared: {
       wake: async (lock) => {
         await wake.wake(lock);
-        atomically(db, () => forget.run(Number(add.run(lock).lastInsertRowid) - KEPT));
+        const number = save(lock);
+        if (number === last.number + 1) last.number = number;
       },
       watch: (lock, woken) => wake.watch(lock, woken),
     },

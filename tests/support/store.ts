@@ -9,6 +9,7 @@ import {
   type Store,
   type StoreConfig,
   unlimited,
+  type WakeRecord,
   type Visitor,
 } from "@agentpages/server";
 import type { Storage, Tx } from "@agentpages/storage";
@@ -73,6 +74,8 @@ export interface World {
   tools: Store["tools"];
   /** Every log record the Store wrote, oldest first. */
   logs: LogRecord[];
+  /** Every failure of its Wake. */
+  wakes: WakeRecord[];
   /** The storage as it is on disk, without faults. */
   storage: Storage;
   /** Makes the storage fail the next time it reaches `point`. */
@@ -108,7 +111,7 @@ const failingOnceAt = (state: State, point: FaultPoint): FaultPlan => (reached) 
   throw new Error("The storage crashed.");
 };
 
-const portsOf = (state: State, { storage, logs, timers }: Pick<World, "storage" | "logs" | "timers">): Ports => {
+const portsOf = (state: State, { storage, logs, wakes, timers }: Pick<World, "storage" | "logs" | "wakes" | "timers">): Ports => {
   const next = counter();
   return {
     storage: faulty(storage, (point, touched) => state.plan(point, touched)),
@@ -116,7 +119,8 @@ const portsOf = (state: State, { storage, logs, timers }: Pick<World, "storage" 
     ids: { id: () => `request-${next()}`, secret: () => `secret-${next()}` },
     logger: {
       log: (record) => {
-        logs.push(record);
+        if ("source" in record) wakes.push(record);
+        else logs.push(record);
       },
     },
     wake: createMemoryWake(),
@@ -139,7 +143,7 @@ const driverOf = (running: { store: Store }, advance: (ms: number) => void): Dri
 });
 
 export const world = ({ ports = {}, config = {} }: WorldOptions = {}): World => {
-  const kept = { storage: createMemoryStorage(), logs: [], timers: manualTimers() };
+  const kept = { storage: createMemoryStorage(), logs: [], wakes: [], timers: manualTimers() };
   const state: State = { now: START, plan: calm };
   const all = { ...portsOf(state, kept), ...ports };
   const start = (): Store => createStore(all, { capability: ADVERTISED, holds: { perPage: 2, total: 3 }, baseUrl: BASE_URL, actorKey: ACTOR_KEY, ...config });

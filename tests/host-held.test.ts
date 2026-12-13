@@ -5,7 +5,7 @@ import { CAPABILITY, commits, COUNTED, failed, gate, heads, initialize, LINK, se
 
 const WAIT_MS = CAPABILITY.limits.maxWaitMs;
 
-const AT = { version: 3, seq: 5, comments: 2 };
+const AT = { version: 3, seq: 0, comments: 2 };
 
 /** What a host sends for the heads, the first time and then with the heads it has. */
 const FIRST = { url: LINK };
@@ -60,6 +60,28 @@ test("[HOST-18] a host asks again at once after new heads, and never two at once
   expect(inputs(served)).toStrictEqual([FIRST, after(), after({ comments: 3 })]);
 });
 
+test("[HOST-20] a host without a place asks without waiting, once a second however often the heads are new", async () => {
+  const { served, answer } = await holding({ places: (run) => run(false) });
+  await answer(heads({ comments: 3 }));
+  const first = asksAfter(served);
+  await settle();
+  served.store.heads = heads({ comments: 4 });
+  const others = [asksAfter(served)];
+  await settle();
+  expect([first, ...others, asksAfter(served)]).toStrictEqual([1000, 1000, 1000]);
+  expect(inputs(served)).toStrictEqual(served.hosts.map(() => FIRST));
+});
+
+test("[HOST-20] a host gives its place back with each answer", async () => {
+  const given: string[] = [];
+  const { answer } = await holding({
+    places: (run) => run(true).finally(() => { given.push("back"); }),
+  });
+  const before = [...given];
+  await answer(heads());
+  expect([before, given]).toStrictEqual([[], ["back"]]);
+});
+
 test.each([
   ["at once", 0, 1000],
   ["after 600 ms", 600, 400],
@@ -76,15 +98,15 @@ test.each([
 test("[HOST-18] a host that could not send every commit asks without waiting, no more than once a second, until it has", async () => {
   const { served, answer } = await holding();
   served.store.view = () => failed("Unavailable");
-  served.store.heads = heads({ seq: 6 });
-  await answer(heads({ seq: 6 }));
+  served.store.heads = heads({ seq: 1 });
+  await answer(heads({ seq: 1 }));
   expect(asksAfter(served)).toBe(1000);
   await settle();
-  served.store.view = () => commits(6);
+  served.store.view = () => commits(1);
   expect(asksAfter(served)).toBe(1000);
   await settle();
   asksAfter(served);
-  expect(inputs(served)).toStrictEqual([FIRST, after(), FIRST, FIRST, after({ seq: 6 })]);
+  expect(inputs(served)).toStrictEqual([FIRST, after(), FIRST, FIRST, after({ seq: 1 })]);
 });
 
 test("[HOST-18] a host whose request gave no heads asks without waiting, so that it learns at once when the Store answers again", async () => {
@@ -103,7 +125,7 @@ test("[HOST-18] a host whose request gave no heads asks without waiting, so that
 test("[HOST-18] a host whose view is not initialized yet asks without waiting while there are commits to send", async () => {
   const served = subject();
   await settle();
-  served.store.heads = heads({ seq: 6 });
+  served.store.heads = heads({ seq: 1 });
   await tick(served, 0);
   await tick(served);
   expect(inputs(served)).toStrictEqual([FIRST, after(), FIRST]);
@@ -116,9 +138,9 @@ test.each([
   ["there is no state", { version: CAPABILITY.version, limits: CAPABILITY.limits }],
 ])("[HOST-18] a host lets the Store wait although it sends no commits when %s", async (_name, capability) => {
   const { served, answer } = await holding({ capability });
-  await answer(heads({ seq: 6 }));
+  await answer(heads({ seq: 1 }));
   asksAfter(served);
-  expect(inputs(served)).toStrictEqual([FIRST, after(), after({ seq: 6 })]);
+  expect(inputs(served)).toStrictEqual([FIRST, after(), after({ seq: 1 })]);
 });
 
 interface Looked {
@@ -176,13 +198,13 @@ test("[HOST-19] a host that is shown again goes on from the commits it sent", as
   const { sight, show } = looking(true);
   const { served } = await holding({ sight });
   show(false);
-  served.store.heads = heads({ seq: 8 });
-  served.store.view = () => commits(6, 7, 8);
+  served.store.heads = heads({ seq: 3 });
+  served.store.view = () => commits(1, 2, 3);
   show(true);
   await settle();
   expect(inputs(served).slice(2)).toStrictEqual([after()]);
-  expect(served.views.map(({ params }) => params)).toStrictEqual([{ scope: "page", since: 5 }]);
-  expect([await served.view.next(), await served.view.next(), await served.view.next()]).toMatchObject([6, 7, 8].map((seq) => ({ params: { commit: { seq } } })));
+  expect(served.views.map(({ params }) => params)).toStrictEqual([{ scope: "page", since: 0 }]);
+  expect([await served.view.next(), await served.view.next(), await served.view.next()]).toMatchObject([1, 2, 3].map((seq) => ({ params: { commit: { seq } } })));
 });
 
 test("[HOST-19] a host that is hidden while it fetches commits sends them once it is shown", async () => {
@@ -190,17 +212,17 @@ test("[HOST-19] a host that is hidden while it fetches commits sends them once i
   const { served, answer } = await holding({ sight });
   const slow = gate<Answer>();
   served.store.view = () => slow.promise;
-  await answer(heads({ seq: 6 }));
+  await answer(heads({ seq: 1 }));
   show(false);
-  slow.open(commits(6));
+  slow.open(commits(1));
   await settle();
-  served.store.heads = heads({ seq: 6 });
-  served.store.view = () => commits(6);
+  served.store.heads = heads({ seq: 1 });
+  served.store.view = () => commits(1);
   show(true);
   await settle();
   expect(inputs(served).slice(2)).toStrictEqual([FIRST]);
   expect(served.views).toHaveLength(2);
-  expect(await served.view.next()).toMatchObject({ params: { commit: { seq: 6 } } });
+  expect(await served.view.next()).toMatchObject({ params: { commit: { seq: 1 } } });
 });
 
 test.each([

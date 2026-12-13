@@ -1,7 +1,8 @@
 import { type HostEvent, type Mounted, mount, type Serving } from "@agentpages/host";
-import { type HostRequest, UUID_PATTERN, type ViewRequest } from "@agentpages/protocol";
+import { type Answer, type HostRequest, UUID_PATTERN, type ViewRequest } from "@agentpages/protocol";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { CAPABILITY, heads, LINK, request, settle, SHOWN } from "./support/host.ts";
+import { locksOf } from "./support/locks.ts";
+import { CAPABILITY, gate, heads, LINK, request, settle, SHOWN } from "./support/host.ts";
 
 const ORIGIN = "https://page-1.pages.test";
 
@@ -50,7 +51,7 @@ const seen = (): Pick<Subject, "show" | "watchers"> => {
   return { watchers, show };
 };
 
-const subject = (): Subject => {
+const subject = (answer = (): Promise<Answer> => Promise.resolve(heads())): Subject => {
   const sight = seen();
   const listeners = new Set<Listener>();
   const posted: Subject["posted"] = [];
@@ -69,7 +70,7 @@ const subject = (): Subject => {
   const link: Serving["link"] = {
     host: (asked) => {
       hosts.push(asked);
-      return Promise.resolve(heads());
+      return answer();
     },
     view: (asked) => {
       views.push(asked);
@@ -92,6 +93,7 @@ const subject = (): Subject => {
 const IDENTITY = request(1, { method: "agentpages/identity/get" });
 
 beforeEach(() => {
+  vi.stubGlobal("navigator", { locks: locksOf() });
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
 });
 
@@ -147,6 +149,44 @@ test("[HOST-19] a mounted host asks for heads only while its window is visible",
   expect(hosts).toHaveLength(1);
   show("visible");
   expect(hosts).toHaveLength(2);
+});
+
+/** A host whose Store holds each request that may wait, until the window is closed. */
+const held = async (second: Promise<Answer> = new Promise(() => {})): Promise<Subject> => {
+  const asked = { times: 0 };
+  const made = subject(() => {
+    asked.times += 1;
+    return asked.times === 1 ? Promise.resolve(heads()) : second;
+  });
+  await settle();
+  vi.advanceTimersByTime(0);
+  await settle();
+  return made;
+};
+
+const mayWait = ({ hosts }: Subject): boolean => JSON.stringify(hosts.at(-1)?.input).includes("waitMs");
+
+test("[HOST-20] the windows of one browser let the Store hold three requests, and another asks without waiting", async () => {
+  const windows = [await held(), await held(), await held(), await held()];
+  expect(windows.map(mayWait)).toStrictEqual([true, true, true, false]);
+});
+
+test("[HOST-20] a window that has no place takes one as soon as it asks after another gave its place back", async () => {
+  const ended = gate<Answer>();
+  const first = await held(ended.promise);
+  await held();
+  await held();
+  const last = subject();
+  await settle();
+  vi.advanceTimersByTime(0);
+  await settle();
+  const before = mayWait(last);
+  await first.mounted.close();
+  ended.open(heads());
+  await settle();
+  vi.advanceTimersByTime(1000);
+  await settle();
+  expect([before, mayWait(last)]).toStrictEqual([false, true]);
 });
 
 test("[REL-17] a mounted host that is closed leaves no listener and no timer behind", async () => {

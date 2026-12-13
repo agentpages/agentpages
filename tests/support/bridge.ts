@@ -1,6 +1,6 @@
 import { MessageChannel, type MessagePort } from "node:worker_threads";
 import { type Cancel, type JsonRpcMessage, JsonRpcMessageSchema, type Port, type Timers, validate } from "@agentpages/protocol";
-import type { Sight } from "@agentpages/host";
+import type { Places, Sight } from "@agentpages/host";
 import { onTestFinished } from "vitest";
 
 const portOver = (end: MessagePort): Port => ({
@@ -126,6 +126,9 @@ export const manualTimers = (): ManualTimers => {
 
 /** The sight of a viewer who looks at the page all the time. */
 export const LOOKING: Sight = { isVisible: () => true, watch: () => () => {} };
+
+/** A browser with a place for every request. */
+export const ROOM: Places = (run) => run(true);
 
 /** An id source that counts from 1: `1`, `2`, and with a prefix `host-1`, `host-2`. */
 export function counter(): () => number;

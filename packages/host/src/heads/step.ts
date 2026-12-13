@@ -49,9 +49,12 @@ export const isSame = (before: Heads | undefined, { version, seq, viewerSeq, com
 const headsByScope = ({ seq, viewerSeq }: Heads): [Scope, number][] =>
   viewerSeq === undefined ? [["page", seq]] : [["page", seq], ["viewer", viewerSeq]];
 
-/** The position of every scope the heads name. A scope seen for the first time starts at its head (HOST-8). */
+/** The `seq` after which only the last commit comes. */
+const lastBefore = (head: number): number => Math.max(0, head - 1);
+
+/** The position of every scope the heads name. A scope seen for the first time starts at the commit before its last (HOST-8). */
 export const positionsOf = (heads: Heads, sent: ReadonlyMap<Scope, number>): Position[] =>
-  headsByScope(heads).map(([scope, head]) => ({ scope, head, since: sent.get(scope) ?? head }));
+  headsByScope(heads).map(([scope, head]) => ({ scope, head, since: sent.get(scope) ?? lastBefore(head) }));
 
 const fetchedCommits = ({ since }: Position, result: unknown): Fetched => {
   const page = validate(METHOD_SCHEMAS["agentpages/state/commits"].result, result);
@@ -59,9 +62,10 @@ const fetchedCommits = ({ since }: Position, result: unknown): Fetched => {
   return { commits, cursor: commits.at(-1)?.seq ?? since };
 };
 
-/** What a `commits` answer gives the view. `ResyncRequired` skips to the head, any other failure changes nothing. */
+/** What a `commits` answer gives the view. `ResyncRequired` skips to the last commit, and past it when it is gone too. Any other failure changes nothing. */
 export const fetchedOf = (position: Position, answer: Answer): Fetched => {
   if (answer.kind === "result") return fetchedCommits(position, answer.result);
   const resync = answer.kind === "failure" && answer.failure.error === "ResyncRequired";
-  return { commits: [], cursor: resync ? position.head : position.since };
+  const skipped = position.since < lastBefore(position.head) ? lastBefore(position.head) : position.head;
+  return { commits: [], cursor: resync ? skipped : position.since };
 };

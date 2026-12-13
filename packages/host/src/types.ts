@@ -42,6 +42,9 @@ export interface Sight {
   watch(changed: () => void): Cancel;
 }
 
+/** Calls `run` with whether this host may have its Store hold a request now, and keeps its place until `run` is done (HOST-20). */
+export type Places = <T>(run: (hasPlace: boolean) => Promise<T>) => Promise<T>;
+
 export interface HostPorts {
   /** The channel to the view. */
   port: Port;
@@ -49,6 +52,7 @@ export interface HostPorts {
   /** Milliseconds that only go up. */
   now: () => number;
   sight: Sight;
+  places: Places;
   /** A new id of section 2.1 of the spec on every call: a `requestId`, or the `id` of a request to the view. */
   id: () => string;
   /** A number from 0 to 1, 1 excluded. */

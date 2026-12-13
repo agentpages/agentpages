@@ -67,8 +67,7 @@ export interface Ids {
 
 // @public (undocumented)
 export interface Logger {
-    // (undocumented)
-    log(record: LogRecord): void;
+    log(record: LogRecord | WakeRecord): void;
 }
 
 // @public
@@ -235,6 +234,16 @@ export interface ViewCall extends ViewRequest {
 
 // @public
 export type Visitor = Exclude<Principal, Agent>;
+
+// @public
+export interface WakeRecord {
+    // (undocumented)
+    at: string;
+    // (undocumented)
+    cause: string;
+    // (undocumented)
+    source: "wake";
+}
 
 // (No @packageDocumentation comment for this package)
 

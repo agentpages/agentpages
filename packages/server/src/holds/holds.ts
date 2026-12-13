@@ -1,6 +1,7 @@
-import type { Cancel, Timers } from "@agentpages/protocol";
-import type { Key, Wake } from "@agentpages/storage";
+import type { Timers } from "@agentpages/protocol";
+import type { Key } from "@agentpages/storage";
 import { createLatch, type Latch } from "./latch.js";
+import type { Waking } from "./waking.js";
 
 /** How many requests a Store holds at a time, in one process. */
 export interface HoldLimits {
@@ -9,7 +10,7 @@ export interface HoldLimits {
 }
 
 export interface HoldPorts {
-  wake: Wake;
+  waking: Waking;
   timers: Timers;
 }
 
@@ -28,8 +29,8 @@ export interface Hold extends Pick<Latch, "isOver" | "next"> {
 }
 
 export interface Holds {
-  /** Holds a request from when it resolves. The hold is over at once when there is no room for it, or no wake would be heard. */
-  open(holding: Holding): Promise<Hold>;
+  /** Holds a request. It is first stirred once a wake would be heard, and is over at once when there is no room for it. */
+  open(holding: Holding): Hold;
   /** Ends every hold, and opens no other. */
   release(): void;
 }
@@ -45,26 +46,23 @@ const onAbort = (signal: AbortSignal | undefined, run: () => void): void => {
   if (signal?.aborted === true) run();
 };
 
-export const createHolds = ({ wake, timers }: HoldPorts, { perPage, total }: HoldLimits): Holds => {
+export const createHolds = ({ waking, timers }: HoldPorts, { perPage, total }: HoldLimits): Holds => {
   const holds = new Set<Held>();
   const released = new AbortController();
   const hasRoom = (key: Key): boolean => !released.signal.aborted && holds.size < total && [...holds].filter((held) => held.key === key).length < perPage;
-  const watch = (key: Key, { stir, finish }: Latch): Promise<Cancel> =>
-    wake.watch(key, stir).catch((): Cancel => {
-      finish();
-      return () => {};
-    });
   return {
-    open: async ({ key, waitMs, signal }) => {
+    open: ({ key, waitMs, signal }) => {
       const latch = createLatch();
+      const { isOver, next, stir, finish } = latch;
+      if (!hasRoom(key)) finish();
+      if (isOver()) return { isOver, next, end: () => {} };
       const held = { key, latch };
-      if (hasRoom(key)) holds.add(held);
-      else latch.finish();
-      onAbort(signal, latch.finish);
-      const ending = [await watch(key, latch), timers.after(waitMs, latch.finish), () => holds.delete(held)];
+      holds.add(held);
+      onAbort(signal, finish);
+      const ending = [timers.after(waitMs, finish), waking.watch(key, { woken: stir, begun: stir, failed: finish }), () => holds.delete(held)];
       return {
-        isOver: latch.isOver,
-        next: latch.next,
+        isOver,
+        next,
         end: () => {
           ending.forEach((each) => {
             each();

@@ -16,7 +16,7 @@ export interface Followed {
 export interface Feed {
   /** The last heads, once all they tell of was passed on. */
   passed(): Heads | undefined;
-  /** Passes on what the heads tell of, unless `chain` is stopped. Returns whether they are new and all of it was passed on. */
+  /** Passes on what the heads tell of, unless `chain` is stopped. Returns whether more is passed on than before, with nothing left. */
   take(heads: Heads, chain: Chain): Promise<boolean>;
 }
 
@@ -49,11 +49,11 @@ export const createFeed = ([serving, ports]: [Serving, HostPorts], view: Followe
   return {
     passed,
     take: async (heads, chain) => {
-      const before = seen.heads;
+      const [before, had] = [seen.heads, passed()];
       seen.heads = heads;
       if (before?.comments !== heads.comments) on({ kind: "comments", comments: heads.comments });
       await Promise.all(positionsOf(heads, seen.sent).map((position) => pump(position, chain)));
-      return !isSame(before, heads) && passed() !== undefined;
+      return !isSame(had, heads) && passed() !== undefined;
     },
   };
 };
