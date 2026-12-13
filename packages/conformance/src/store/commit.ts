@@ -156,7 +156,7 @@ const ON_BOTH: Cases = onBoth({
   "[REL-3] the opId of a commit used again with other params is malformed": async (acting) => {
     const [params, swapped, none] = [committing([put("a", { x: 1, y: [1, 2] })]), committing([put("a", { x: 1, y: [2, 1] })]), touching()];
     const first = await acting.ok(COMMIT, params);
-    const others = await Promise.all([swapped, none].map((other) => acting.fails(COMMIT, having(other, ["opId", params.opId]))));
+    const others = await Promise.all([swapped, none].map((other) => acting.fails(COMMIT, having(other, { opId: params.opId }))));
     const reordered = await acting.ok(COMMIT, { ...params, ops: [put("a", { y: [1, 2], x: 1 })] });
     const second = await acting.ok(COMMIT, swapped);
     return {
@@ -172,8 +172,8 @@ const ON_BOTH: Cases = onBoth({
     return {
       got: [
         await acting.ok(COMMIT, params),
-        await acting.answers(COMMIT, having(params, ["ops", [tooLarge]])),
-        await acting.answers(COMMIT, having(params, ["ops", puts(1)])),
+        await acting.answers(COMMIT, having(params, { ops: [tooLarge] })),
+        await acting.answers(COMMIT, having(params, { ops: puts(1) })),
         await acting.ok(COMMITS, after(0)),
       ],
       want: [first, ["LimitExceeded", 0], ["InvalidParams", undefined], { commits: [first.commit], seq: 1 }],

@@ -23,6 +23,7 @@ export const docEdit = (limits: StateLimits): Handler<DocEditParams, DocEditResu
       const made = await edited(tx, { context, limits, named: text.value, edit: context.params.ops });
       if (!made.ok) return made;
       const { commit, answer } = made.value;
-      return ok(parsed(SCHEMAS.result, Object.assign({}, answer, { seq: commit.seq, revision: commit.changes[0]?.revision })));
+      const [revision] = commit.changes.map((change) => change.revision);
+      return ok(parsed(SCHEMAS.result, Object.assign({}, answer, { seq: commit.seq, revision })));
     }),
   });

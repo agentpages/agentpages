@@ -17,19 +17,12 @@ export type Raw<T> = v.GenericSchema<unknown, T>;
 
 export type Optional<T> = v.ExactOptionalSchema<Raw<T>, undefined>;
 
-type Finding = NonNullable<Parameters<v.RawTransformContext<unknown>["addIssue"]>[0]>;
-
-interface Entry {
-  name: string;
-  item: unknown;
-}
-
 export interface MapRules<T> {
   key: Raw<string>;
   value: Raw<T>;
 }
 
-export const expectationOf = (issue: v.BaseIssue<unknown>): string => (issue.type === "strict_object" ? issue.message : (issue.expected ?? issue.type));
+export const expectationOf = (issue: v.BaseIssue<unknown>): string => issue.expected ?? issue.type;
 
 const isJsonObject = (input: unknown): input is JsonObject =>
   typeof input === "object" && input !== null && !Array.isArray(input);
@@ -61,20 +54,6 @@ export const JsonObjectSchema: Raw<JsonObject> = told(jsonObject(NOT_AN_ARRAY), 
  */
 export const NoArraySchema: Raw<JsonObject> = jsonObject("Object");
 
-/** The issues of one entry of an object, each placed under the entry's key. */
-const underKey = ({ name, item }: Entry, schema: Raw<unknown>): v.BaseIssue<unknown>[] =>
-  v.safeParse(v.object({ [name]: schema }), { [name]: item }).issues ?? [];
-
-const keyProblems = (entry: Entry, key: Raw<string>): Finding[] =>
-  underKey(entry, v.pipe(v.unknown(), v.transform(() => entry.name), key)).map((issue) => ({
-    expected: `key ${expectationOf(issue)}`,
-    path: issue.path,
-  }));
-
-/** What is wrong with one value of an object. */
-const valueProblems = (entry: Entry, value: Raw<unknown>): Finding[] =>
-  underKey(entry, value).map((issue) => ({ expected: expectationOf(issue), path: issue.path }));
-
 /**
  * An object used as a map. Unlike `v.record`, it checks and keeps every key, `constructor` and `__proto__` included.
  */
@@ -82,28 +61,19 @@ export const mapOf = <T>({ key, value }: MapRules<T>): Raw<Record<string, T>> =>
   const schema = v.pipe(
     JsonObjectSchema,
     v.rawTransform<JsonObject, Record<string, T>>(({ dataset, addIssue, NEVER }) => {
-      const entries = Object.entries(dataset.value).map(([name, item]) => ({ name, item }));
-      const problems = entries.flatMap((entry) => [...keyProblems(entry, key), ...valueProblems(entry, value)]);
-      problems.forEach((problem) => {
-        addIssue(problem);
-      });
-      return problems.length > 0
-        ? NEVER
-        : Object.fromEntries(entries.map((entry) => [entry.name, v.parse(value, entry.item)]));
+      const entries = Object.entries(dataset.value);
+      const wrong = entries.filter(([name, item]) => !v.is(key, name) || !v.is(value, item)).map(([name]) => name);
+      if (wrong.length === 0) return Object.fromEntries(entries.map(([name, item]) => [name, v.parse(value, item)]));
+      addIssue({ expected: `an object without ${wrong.join(", ")}` });
+      return NEVER;
     }),
   );
   const mapped = { ...schema, map: { key, value } };
   return mapped;
 };
 
-type Told = (issue: v.StrictObjectIssue) => string;
-
-/**
- * An object with no field but these. A field it does not have is refused with the names of those it has, and one it
- * lacks with its own. `place` follows the names, and says which object it is.
- */
-export const closed = <Entries extends v.ObjectEntries>(entries: Entries, place = ""): v.StrictObjectSchema<Entries, Told> =>
-  v.strictObject(entries, ({ expected }) => `${expected === "never" ? `one of ${Object.keys(entries).join(", ")}` : expected}${place}`);
+/** An object with no field but these. */
+export const closed = <Entries extends v.ObjectEntries>(entries: Entries): v.StrictObjectSchema<Entries, undefined> => v.strictObject(entries);
 
 /** One of several objects. `expects` names them all, for a value that is none of them. */
 export const oneOf = <Options extends v.UnionOptions>(expects: string, options: Options): v.UnionSchema<Options, undefined> => ({

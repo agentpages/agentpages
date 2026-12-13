@@ -45,8 +45,8 @@ const guard = {
 
 const SIDE = "The `end` of a heading is the end of its section.";
 
-const op = <Name extends DocOp["op"], Fields extends v.ObjectEntries>(name: Name, fields: Fields): v.StrictObjectSchema<{ op: v.LiteralSchema<Name, undefined> } & Fields, v.ErrorMessage<v.StrictObjectIssue>> =>
-  closed({ op: v.literal(name), ...fields }, ` in the op ${name}`);
+const op = <Name extends DocOp["op"], Fields extends v.ObjectEntries>(name: Name, fields: Fields): v.StrictObjectSchema<{ op: v.LiteralSchema<Name, undefined> } & Fields, undefined> =>
+  closed({ op: v.literal(name), ...fields });
 
 const FormsSchema = v.variant("op", [
   op("insert", { at: TargetSchema, side: described(v.picklist(["before", "after", "start", "end"]), SIDE), content: BroughtSchema }),

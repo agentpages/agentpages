@@ -19,13 +19,11 @@ import {
   reading,
   readingType,
   type Session,
-  sentAs,
   SET_ACCESS,
   sharing,
   text,
   timeOf,
   times,
-  titled,
   type,
   TYPE_GET,
   TYPE_LIST,
@@ -53,10 +51,10 @@ export const RETRY_CASES: Cases = {
     const alice = await settledStore(driver);
     const before = await everything(alice);
     const withoutOpId = await Promise.all([
-      alice.fails(PUBLISH, sentAs(page(1, 2))),
-      alice.fails(SET_ACCESS, sentAs(sharing(1, LINK_READ))),
-      alice.fails(DELETE, sentAs(deleting(1))),
-      alice.fails(TYPE_PUBLISH, sentAs(type(1, 1))),
+      alice.fails(PUBLISH, having(page(1, 2), { opId: undefined })),
+      alice.fails(SET_ACCESS, having(sharing(1, LINK_READ), { opId: undefined })),
+      alice.fails(DELETE, having(deleting(1), { opId: undefined })),
+      alice.fails(TYPE_PUBLISH, having(type(1, 1), { opId: undefined })),
     ]);
     return { got: [withoutOpId, await everything(alice)], want: [times(4, "InvalidParams"), before] };
   },
@@ -65,7 +63,7 @@ export const RETRY_CASES: Cases = {
     const alice = await settledStore(driver);
     const [page1, { versions }, { pages }, { types }] = await everything(alice);
     const deck = await alice.ok(TYPE_GET, readingType(1));
-    const next = await alice.ok(PUBLISH, sentAs(page(1, 2), opId()));
+    const next = await alice.ok(PUBLISH, having(page(1, 2), { opId: opId() }));
     return {
       got: [page1.version, versions.length, pages.length, types.length, deck.version, next.version],
       want: [2, 2, 1, 1, 1, 3],
@@ -103,9 +101,9 @@ export const RETRY_CASES: Cases = {
     const published = await alice.ok(PUBLISH, rich);
     const reordered = { ...publish, content: { ...html(1), csp: { connectDomains: [], frameDomains: ["https://a.test", "https://b.test"] } } };
     const others = await Promise.all([
-      alice.fails(PUBLISH, titled(rich, text(2))),
-      alice.fails(SET_ACCESS, sentAs(sharing(1, LINK_READ), publish.opId)),
-      alice.fails(DELETE, sentAs(deleting(1), publish.opId)),
+      alice.fails(PUBLISH, having(rich, { title: text(2) })),
+      alice.fails(SET_ACCESS, having(sharing(1, LINK_READ), { opId: publish.opId })),
+      alice.fails(DELETE, having(deleting(1), { opId: publish.opId })),
     ]);
     return {
       got: [others, await alice.ok(PUBLISH, reordered), await alice.ok(LIST, {})],
@@ -134,8 +132,8 @@ export const RETRY_CASES: Cases = {
     const refused = await Promise.all([
       alice.fails(PUBLISH, page(1, 1)),
       alice.fails(TYPE_PUBLISH, type(1, 0)),
-      alice.fails(PUBLISH, having(page(1, 2), ["content", tooLarge])),
-      alice.fails(PUBLISH, having(page(1, 2), ["content", typed(1, 2)])),
+      alice.fails(PUBLISH, having(page(1, 2), { content: tooLarge })),
+      alice.fails(PUBLISH, having(page(1, 2), { content: typed(1, 2) })),
       bob.fails(SET_ACCESS, sharing(1, LINK_WRITE)),
       bob.fails(DELETE, deleting(1)),
       bob.fails(TYPE_PUBLISH, type(1, 1)),
@@ -162,11 +160,11 @@ export const RETRY_CASES: Cases = {
   "[REL-30] a repeat with the same params gets its first result, and an opId used again with other params is decided after the limits": async (driver) => {
     const [alice, bob] = [actingAs(driver, agent(1)), actingAs(driver, agent(2))];
     const publish = page(1, 0);
-    const tooLarge = having(publish, ["content", htmlOfBytes(driver.capability.limits.maxHtmlBytes + 1)]);
+    const tooLarge = having(publish, { content: htmlOfBytes(driver.capability.limits.maxHtmlBytes + 1) });
     const first = await alice.ok(PUBLISH, publish);
     await alice.ok(PUBLISH, page(1, 1));
     return {
-      got: [await alice.ok(PUBLISH, publish), await alice.fails(PUBLISH, tooLarge), await alice.fails(PUBLISH, titled(publish, text(2))), await bob.fails(PUBLISH, tooLarge)],
+      got: [await alice.ok(PUBLISH, publish), await alice.fails(PUBLISH, tooLarge), await alice.fails(PUBLISH, having(publish, { title: text(2) })), await bob.fails(PUBLISH, tooLarge)],
       want: [first, "LimitExceeded", "InvalidParams", "Forbidden"],
     };
   },
@@ -175,8 +173,8 @@ export const RETRY_CASES: Cases = {
     const alice = actingAs(driver, agent(1));
     const [stale, large] = [page(1, 3), page(2, 0)];
     const tooLarge = htmlOfBytes(driver.capability.limits.maxHtmlBytes + 1);
-    const errors = [await alice.fails(PUBLISH, stale), await alice.fails(PUBLISH, having(large, ["content", tooLarge]))];
-    const published = [await alice.ok(PUBLISH, having(stale, ["baseVersion", 0])), await alice.ok(PUBLISH, large)];
+    const errors = [await alice.fails(PUBLISH, stale), await alice.fails(PUBLISH, having(large, { content: tooLarge }))];
+    const published = [await alice.ok(PUBLISH, having(stale, { baseVersion: 0 })), await alice.ok(PUBLISH, large)];
     return {
       got: [errors, published.map((info) => info.version), await alice.ok(PUBLISH, large)],
       want: [["Conflict", "LimitExceeded"], [1, 1], published[1]],

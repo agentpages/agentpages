@@ -16,7 +16,7 @@ export const REPEAT_CASES: Cases = {
     const seqOf = async (visit: Visit): Promise<number> => (await viewOf(driver, visit).ok(COMMIT, params)).commit.seq;
     const taken = [await seqOf(viewer(2, first)), await seqOf(viewer(3, first)), await seqOf(anonymous(first)), await seqOf(viewer(2, second))];
     const repeated = [await seqOf(viewer(2, first)), await seqOf(anonymous(first)), await seqOf(viewer(3, first))];
-    const otherParams = await viewOf(driver, anonymous(first)).fails(COMMIT, having(other, ["opId", params.opId]));
+    const otherParams = await viewOf(driver, anonymous(first)).fails(COMMIT, having(other, { opId: params.opId }));
     const applied = await viewOf(driver, anonymous(first)).ok(COMMIT, other);
     return { got: [taken, repeated, otherParams, applied.commit.seq], want: [[1, 2, 3, 1], [1, 3, 2], "InvalidParams", 4] };
   },
