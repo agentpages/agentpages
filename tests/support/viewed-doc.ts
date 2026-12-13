@@ -30,10 +30,10 @@ const recordingPort = (port: Port, heard: unknown[]): Port => ({
 /** The view of a document, connected to the host that `host` starts on the ports it gets. */
 export const viewDoc = async (host: (ports: HostPorts) => void): Promise<ViewedDoc> => {
   const [near, far] = portPair();
-  const [timers, time, opIds] = [manualTimers(), { now: 0 }, counter()];
+  const [timers, time, opIds, hostIds] = [manualTimers(), { now: 0 }, counter(), counter()];
   const [heard, reported]: [unknown[], unknown[]] = [[], []];
   const ports = { timers, random: () => 0.5 };
-  host({ ...ports, now: timers.now, sight: LOOKING, places: ROOM, port: far, id: counter("host-") });
+  host({ ...ports, now: timers.now, sight: LOOKING, places: ROOM, port: far, id: () => uuid(9000 + hostIds()) });
   const report = (error: unknown): void => { reported.push(error); };
   const { state, identity, capability } = await connect({ ...ports, port: recordingPort(near, heard), clock: { now: () => time.now }, opId: () => uuid(opIds()), report });
   if (state === undefined || capability.state === undefined) throw new Error("The client has no state.");

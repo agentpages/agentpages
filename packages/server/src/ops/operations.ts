@@ -5,11 +5,14 @@ import { type FilesMethodHandlers, filesMethods } from "../files/operations.js";
 import { identityGet } from "../identity/get.js";
 import { PAGES_HOST_OPERATIONS } from "../pages/host.js";
 import type { Handler, Shown } from "../pipeline/index.js";
+import { presenceOperations } from "../presence/set.js";
 import { type StateMethodHandlers, stateMethods } from "../state/operations.js";
 
+type PresenceHandlers = ReturnType<typeof presenceOperations>;
+
 type HostHandlers = {
-  readonly [O in HostOperationName]: Handler<HostOperations[O]["params"], HostOperations[O]["result"], Visitor>;
-};
+  readonly [O in Exclude<HostOperationName, keyof PresenceHandlers>]: Handler<HostOperations[O]["params"], HostOperations[O]["result"], Visitor>;
+} & Partial<PresenceHandlers>;
 
 type FeatureMethodHandlers = StateMethodHandlers & FilesMethodHandlers & { readonly "agentpages/identity/get": typeof identityGet };
 
@@ -20,7 +23,8 @@ type MethodHandlers = {
   readonly [M in Exclude<StoreMethodName, keyof FeatureMethodHandlers>]: Shown<Methods[M]["params"], Methods[M]["result"]>;
 } & Partial<FeatureMethodHandlers>;
 
-export const HOST_HANDLERS: HostHandlers = { ...PAGES_HOST_OPERATIONS, ...COMMENTS_HOST_OPERATIONS };
+/** The host operations of a Store that advertises `capability`. */
+export const operationsOf = ({ presence }: Capability): HostHandlers => ({ ...PAGES_HOST_OPERATIONS, ...COMMENTS_HOST_OPERATIONS, ...(presence && presenceOperations(presence)) });
 
 /** The view methods of a Store that advertises `capability`, by the same rules as its tools. */
 export const methodsOf = ({ state, identity, files }: Capability): MethodHandlers => ({

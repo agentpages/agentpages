@@ -18,7 +18,7 @@ A Store of the [agentpages protocol](../../spec/agentpages.md), its MCP server a
 ```ts
 import { HOLD_LIMITS, open } from "agentpages";
 
-const app = await open({ storage, wake, holds: HOLD_LIMITS, origin: "https://pages.example", key, authenticator, capability, limiter, clock, logger, assets, types });
+const app = await open({ storage, wake, presences, holds: HOLD_LIMITS, origin: "https://pages.example", key, authenticator, capability, limiter, clock, logger, assets, types });
 
 const response = await app.fetch(request);
 ```
@@ -45,6 +45,7 @@ For more than that, call `open` with parts of your own:
 |---|---|---|
 | `storage` | `openSqliteStorage` of [@agentpages/sqlite](../sqlite/README.md) | Any `Storage` |
 | `wake` | `storage.across(createMemoryWake(), { everyMs: 100 })` | Any `Wake` that reaches every process of the server |
+| `presences` | `createMemoryPresences({ timers, id })` | Any `Presences` that reaches every process of the server |
 | `key` | Made once, in `secrets.json` | 32 characters or more that nobody can guess. Another key changes the ids of viewers |
 | `authenticator` | `tokenAuthenticator({ subject, name, token })` | An `Authenticator` over your login. `/signin` is a part of `tokenAuthenticator`, so yours answers its own sign-in from `respond` |
 | `capability` | `CAPABILITY` | `{ ...CAPABILITY, limits: { … } }`. `--max-wait` is its `maxWaitMs` |
@@ -81,7 +82,7 @@ Any other host is refused with 403, in words that name the origin.
 - **The pass.** A render proves with a pass that it may read one page, for a minute, as a viewer nobody knows. It is sealed as a ticket is, with a key of its own: a page can read its ticket, and a ticket is never a pass. It is in the address of the document around the page, which the page cannot read, and goes with each request as `Authorization: Render <pass>`.
 - **The policy.** A view gets the content security policy MCP Apps builds from its `csp`. A source that is not a plain scheme, host and port is left out, and so is one that covers the deployment.
 - **Who is who.** An `Authenticator` says which person a request is from. `tokenAuthenticator` knows one person, as an agent by the token and as a viewer by the session, which is made from the token. So they read and write in a browser what their agent published.
-- **Logs.** The logger gets every record of the Store, and one `HttpRecord` for each HTTP request, which names the route and never the path.
+- **Logs.** The logger gets every record of the Store, and one `HttpRecord` for each other HTTP request, which names the route and never the path. A request that `/open`, `/host` or `/view` passed to the Store has the record of the Store alone, and a cursor that moves has none.
 
 ## Where things are
 

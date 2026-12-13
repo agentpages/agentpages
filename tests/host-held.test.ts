@@ -1,7 +1,6 @@
-import type { Sight } from "@agentpages/host";
 import type { Answer, Capability } from "@agentpages/protocol";
 import { expect, test } from "vitest";
-import { CAPABILITY, commits, COUNTED, failed, gate, heads, initialize, LINK, settle, subject, type Subject, tick } from "./support/host.ts";
+import { CAPABILITY, commits, COUNTED, failed, gate, heads, initialize, LINK, looking, settle, subject, type Subject, tick } from "./support/host.ts";
 
 const WAIT_MS = CAPABILITY.limits.maxWaitMs;
 
@@ -158,28 +157,6 @@ test.each([
   asksAfter(served);
   expect(inputs(served)).toStrictEqual([FIRST, after(), after({ seq: 1 })]);
 });
-
-interface Looked {
-  sight: Sight;
-  show: (isVisible: boolean) => void;
-  watching: () => number;
-}
-
-const looking = (isVisible: boolean): Looked => {
-  const state = { isVisible };
-  const watchers = new Set<() => void>();
-  const watch: Sight["watch"] = (changed) => {
-    watchers.add(changed);
-    return () => {
-      watchers.delete(changed);
-    };
-  };
-  const show: Looked["show"] = (visible) => {
-    state.isVisible = visible;
-    watchers.forEach((watcher) => { watcher(); });
-  };
-  return { sight: { isVisible: () => state.isVisible, watch }, show, watching: () => watchers.size };
-};
 
 test("[HOST-19] a host that no one sees asks nothing, and asks at once when it is shown", async () => {
   const { sight, show } = looking(false);

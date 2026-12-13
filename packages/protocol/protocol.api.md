@@ -57,6 +57,8 @@ export interface Capability {
     // (undocumented)
     limits: Limits;
     // (undocumented)
+    presence?: PresenceLimits;
+    // (undocumented)
     render?: RenderLimits;
     // (undocumented)
     state?: StateLimits;
@@ -341,7 +343,7 @@ export const FailureSchema: Schema<Failure>;
 export type Feature = (typeof FEATURES)[number];
 
 // @public (undocumented)
-export const FEATURES: readonly ["state", "identity", "files", "render"];
+export const FEATURES: readonly ["state", "identity", "files", "presence", "render"];
 
 // @public (undocumented)
 export interface FileInfo {
@@ -477,7 +479,27 @@ export interface Heads {
 // @public (undocumented)
 export interface HeadsParams extends Presented {
     after?: Heads;
+    here?: HereParams;
     waitMs?: number;
+}
+
+// @public
+export interface HeadsResult extends Heads {
+    here?: Here;
+}
+
+// @public
+export interface Here {
+    isSet: boolean;
+    mark: string;
+    nextMs: number;
+    // (undocumented)
+    others: Present[];
+}
+
+// @public (undocumented)
+export interface HereParams extends Watched {
+    mark?: string;
 }
 
 // @public (undocumented)
@@ -517,12 +539,17 @@ export interface HostOperations {
     // (undocumented)
     pages_heads: {
         params: HeadsParams;
-        result: Heads;
+        result: HeadsResult;
     };
     // (undocumented)
     pages_open: {
         params: Presented;
         result: Opened;
+    };
+    // (undocumented)
+    presence_set: {
+        params: SetParams;
+        result: Empty;
     };
 }
 
@@ -853,6 +880,14 @@ export const NOTIFICATIONS: { readonly [N in NotificationName]: MethodRoute; };
 // @public (undocumented)
 export interface Notifications {
     // (undocumented)
+    "agentpages/presence/others": {
+        params: PresenceOthersParams;
+    };
+    // (undocumented)
+    "agentpages/presence/set": {
+        params: PresenceSetParams;
+    };
+    // (undocumented)
     "agentpages/state/committed": {
         params: Committed;
     };
@@ -1108,6 +1143,40 @@ export interface Port {
     post(message: JsonRpcMessage): void;
 }
 
+// @public (undocumented)
+export interface PresenceLimits {
+    maxDataBytes: number;
+    maxViews: number;
+}
+
+// @public
+export interface PresenceOthersParams {
+    // (undocumented)
+    others: Present[];
+}
+
+// @public
+export const presenceProblem: (input: {
+    data: JsonObject;
+    limits: PresenceLimits;
+}) => Problem | undefined;
+
+// @public
+export interface PresenceSetParams {
+    // (undocumented)
+    data: JsonObject;
+}
+
+// @public
+export interface Present<T = JsonObject> {
+    // (undocumented)
+    data: T;
+    // (undocumented)
+    key: string;
+    // (undocumented)
+    name: string;
+}
+
 // @public
 export interface Presented {
     // (undocumented)
@@ -1245,6 +1314,12 @@ export type Served = {
 } | {
     error: JsonRpcFailed["error"];
 };
+
+// @public (undocumented)
+export interface SetParams extends Presented, Watched {
+    // (undocumented)
+    data: JsonObject;
+}
 
 // @public
 export const SETTLE_QUIET_MS = 500;
@@ -1691,6 +1766,11 @@ export interface ViewRevealParams {
     collection: string;
     // (undocumented)
     id: string;
+}
+
+// @public
+export interface Watched {
+    viewId: string;
 }
 
 // @public

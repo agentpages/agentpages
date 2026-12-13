@@ -81,7 +81,7 @@ test("[EXT-3] a feature is available exactly when its key is present", () => {
   );
 });
 
-test("[EXT-3] state, identity, files and render are the features", () => {
+test("[EXT-3] state, identity, files, presence and render are the features", () => {
   expect(/- (.+) are features\./u.exec(spec)?.[1]?.replaceAll("`", "").split(/, | and /u)).toStrictEqual([...FEATURES]);
   expect(FEATURES.every(isFeature)).toBe(true);
   expect(isFeature("camera")).toBe(false);

@@ -1,5 +1,5 @@
 import type { RenderProcess } from "@agentpages/renderer";
-import type { HoldLimits, RateLimiter, StoreConfig } from "@agentpages/server";
+import type { HoldLimits, Presences, RateLimiter, StoreConfig } from "@agentpages/server";
 import type { Clock, Storage, Wake } from "@agentpages/storage";
 import type { Authenticator } from "../auth/authenticator.js";
 import type { Assets } from "../main/documents.js";
@@ -10,6 +10,8 @@ export interface Options {
   storage: Storage;
   /** How every process over `storage` learns of what another changed. One process alone needs `createMemoryWake()`. */
   wake: Wake;
+  /** Which views are open now, over every process that answers for the same pages. One process alone needs `createMemoryPresences`. */
+  presences: Presences;
   /** Where browsers and agents reach the server, such as `https://pages.example`. Each page is served from a subdomain of it. */
   origin: string;
   /** What every secret of the server is made from: at least 32 characters that nobody can guess. */

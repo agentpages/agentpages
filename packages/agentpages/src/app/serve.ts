@@ -30,7 +30,10 @@ const write = (logger: AppLogger, record: HttpRecord): void => {
   } catch {}
 };
 
-/** Answers HTTP requests, and writes one log record for each. */
+/** Whether the Store has the record of a request. */
+const isRecorded = ({ isPassedOn }: Route, { status }: Response): boolean => isPassedOn === true && status === 200;
+
+/** Answers HTTP requests, and writes one log record for each that the Store has none of. */
 export const serving =
   ({ clock, logger, siteOf }: Serving) =>
   async (request: Request): Promise<Response> => {
@@ -38,6 +41,7 @@ export const serving =
     const site = siteOf(request);
     const route = site.route(request);
     const { response, ...failed } = await served(route, request);
+    if (isRecorded(route, response)) return dressed(response, site);
     write(logger, {
       at: new Date(started).toISOString(),
       source: "http",

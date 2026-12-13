@@ -1,4 +1,4 @@
-import { type HostEvent, type HostPorts, type Mounted, serve, type Serving } from "@agentpages/host";
+import { type HostEvent, type HostPorts, type Mounted, serve, type Serving, type Sight } from "@agentpages/host";
 import {
   type Answer,
   type Capability,
@@ -28,6 +28,8 @@ export const SHOWN = 3;
 /** What the fake Store answers. A test replaces either while it runs. */
 interface Scripts {
   heads: Answer | Promise<Answer>;
+  /** What it answers a `presence_set`. */
+  set: Answer | Promise<Answer>;
   view: (request: ViewRequest) => Answer | Promise<Answer>;
 }
 
@@ -50,6 +52,8 @@ export const heads = (changed: Partial<Heads> = {}): Answer => ({
   kind: "result",
   result: { version: SHOWN, seq: 0, comments: 2, ...changed },
 });
+
+const DONE: Answer = { kind: "result", result: {} };
 
 /** What a host reports of the first `heads` it gets. */
 export const COUNTED: HostEvent = { kind: "comments", comments: 2 };
@@ -83,12 +87,12 @@ export const subject = ({ sight = LOOKING, places = ROOM, first = heads(), ...se
   const hosts: HostRequest[] = [];
   const signals: Subject["signals"] = [];
   const views: ViewRequest[] = [];
-  const store: Scripts = { heads: first, view: () => ({ kind: "result", result: {} }) };
+  const store: Scripts = { heads: first, set: DONE, view: () => ({ kind: "result", result: {} }) };
   const link: Serving["link"] = {
     host: (request, signal) => {
       hosts.push(request);
       signals.push(signal);
-      return Promise.resolve(store.heads);
+      return Promise.resolve(request.operation === "presence_set" ? store.set : store.heads);
     },
     view: (request) => {
       views.push(request);
@@ -169,4 +173,27 @@ export const gate = <T>(): { promise: Promise<T>; open: (value: T) => void } => 
     opened.open = resolve;
   });
   return { promise, open: (value) => { opened.open(value); } };
+};
+
+export interface Looked {
+  sight: Sight;
+  show: (isVisible: boolean) => void;
+  watching: () => number;
+}
+
+/** The sight of a viewer who looks at the page when a test says so. */
+export const looking = (isVisible: boolean): Looked => {
+  const state = { isVisible };
+  const watchers = new Set<() => void>();
+  const watch: Sight["watch"] = (changed) => {
+    watchers.add(changed);
+    return () => {
+      watchers.delete(changed);
+    };
+  };
+  const show: Looked["show"] = (visible) => {
+    state.isVisible = visible;
+    watchers.forEach((watcher) => { watcher(); });
+  };
+  return { sight: { isVisible: () => state.isVisible, watch }, show, watching: () => watchers.size };
 };

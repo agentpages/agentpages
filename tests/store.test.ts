@@ -204,6 +204,25 @@ const FILES = [
 /** What it proves of a Store that does not advertise `files`. */
 const WITHOUT_FILES = ["[EXT-3] [TOOLS-3] files tools and methods are unknown"];
 
+/** What it proves of a Store that advertises `presence`. */
+const PRESENCE = [
+  "[PRESENCE-3] [PRESENCE-4] [HOST-21] every other view of the page sees the last data a view set, and the view itself does not",
+  "[PRESENCE-5] whoever may read the page sets and sees presence, and nobody else",
+  "[PRESENCE-6] a view is there for 5 seconds after its last request ended, whichever that was, and then gone",
+  "[PRESENCE-7] data of maxDataBytes, as UTF-8 JSON, is shown, and one byte more is beyond the limit and changes nothing",
+  "[PRESENCE-7] maxViews views of a page are present, one more is beyond the limit, and those that are can go on",
+  "[PRESENCE-8] the key of a view is an id that stays, another for each view and on every page, and not the viewId",
+  "[PRESENCE-9] the name of a view is the one its viewer has in the threads of the page, and Guest without one there",
+  "[PRESENCE-10] what data says of a key and a name is only data",
+  "[PRESENCE-11] presence moves no number of the page",
+  "[HOST-22] a host is told whether the Store has what its view set, and gets the same mark until the others differ",
+  "[HOST-23] a host that waits learns of another view, of what it shows next and of its leaving",
+  "[HOST-23] nextMs is at least 50, and at least 10 for each view present",
+];
+
+/** What it proves of a Store that does not advertise `presence`. */
+const WITHOUT_PRESENCE = ["[EXT-3] [HOST-22] a Store without presence knows no presence_set, and tells a host that asks of nobody"];
+
 /** What it proves of a Store that advertises `render`. */
 const RENDER = [
   "[RENDER-1] [RENDER-3] [RENDER-5] pages_render shows the current version of a page, in a window of the size it was given",
@@ -216,6 +235,8 @@ const WITHOUT_RENDER = ["[EXT-3] [RENDER-3] pages_render is unknown"];
 
 const { limits, state, identity, files } = ADVERTISED;
 
+const presence = { maxDataBytes: 1024, maxViews: 12 };
+
 interface Kind {
   /** What the Store advertises beside its limits. */
   features: object;
@@ -223,12 +244,13 @@ interface Kind {
 }
 
 const KINDS: Record<string, Kind> = {
-  "state and identity": { features: { state, identity }, titles: [...CORE, ...STATE, ...IDENTITY, ...IDENTITY_IN_STATE, ...WITHOUT_FILES, ...WITHOUT_RENDER] },
-  "neither state nor identity": { features: {}, titles: [...CORE, ...WITHOUT_STATE, ...WITHOUT_IDENTITY, ...WITHOUT_FILES, ...WITHOUT_RENDER] },
-  "state and no identity": { features: { state }, titles: [...CORE, ...STATE, ...WITHOUT_IDENTITY, ...WITHOUT_FILES, ...WITHOUT_RENDER] },
-  "identity and no state": { features: { identity }, titles: [...CORE, ...WITHOUT_STATE, ...IDENTITY, ...WITHOUT_FILES, ...WITHOUT_RENDER] },
-  "files alone": { features: { files }, titles: [...CORE, ...WITHOUT_STATE, ...WITHOUT_IDENTITY, ...FILES, ...WITHOUT_RENDER] },
-  "state, identity and files": { features: { state, identity, files }, titles: [...CORE, ...STATE, ...IDENTITY, ...IDENTITY_IN_STATE, ...FILES, ...WITHOUT_RENDER] },
+  "state and identity": { features: { state, identity }, titles: [...CORE, ...STATE, ...IDENTITY, ...IDENTITY_IN_STATE, ...WITHOUT_FILES, ...WITHOUT_PRESENCE, ...WITHOUT_RENDER] },
+  "neither state nor identity": { features: {}, titles: [...CORE, ...WITHOUT_STATE, ...WITHOUT_IDENTITY, ...WITHOUT_FILES, ...WITHOUT_PRESENCE, ...WITHOUT_RENDER] },
+  "state and no identity": { features: { state }, titles: [...CORE, ...STATE, ...WITHOUT_IDENTITY, ...WITHOUT_FILES, ...WITHOUT_PRESENCE, ...WITHOUT_RENDER] },
+  "identity and no state": { features: { identity }, titles: [...CORE, ...WITHOUT_STATE, ...IDENTITY, ...WITHOUT_FILES, ...WITHOUT_PRESENCE, ...WITHOUT_RENDER] },
+  "files alone": { features: { files }, titles: [...CORE, ...WITHOUT_STATE, ...WITHOUT_IDENTITY, ...FILES, ...WITHOUT_PRESENCE, ...WITHOUT_RENDER] },
+  "presence alone": { features: { presence }, titles: [...CORE, ...WITHOUT_STATE, ...WITHOUT_IDENTITY, ...WITHOUT_FILES, ...PRESENCE, ...WITHOUT_RENDER] },
+  "state, identity and files": { features: { state, identity, files }, titles: [...CORE, ...STATE, ...IDENTITY, ...IDENTITY_IN_STATE, ...FILES, ...WITHOUT_PRESENCE, ...WITHOUT_RENDER] },
 };
 
 describe.each(Object.entries(KINDS))("a Store over the memory storage, with %s", (_, { features, titles }) => {
@@ -244,9 +266,9 @@ const databases = sqliteFiles();
 afterAll(databases.remove);
 
 describe("a Store over the SQLite storage, with every feature, that holds no request", () => {
-  storeSuite(() => world({ ports: { renderer: rendererOf(PICTURE).renderer, storage: databases.open({ path: databases.path() }) }, config: { holds: { perPage: 0, total: 0 } } }).driver);
+  storeSuite(() => world({ ports: { renderer: rendererOf(PICTURE).renderer, storage: databases.open({ path: databases.path() }) }, config: { capability: { ...ADVERTISED, presence }, holds: { perPage: 0, total: 0 } } }).driver);
 
   test("[PKG-9] the suite registered every test of such a Store", ({ task }) => {
-    expect(titlesBeside(task)).toStrictEqual([...CORE, ...STATE, ...IDENTITY, ...IDENTITY_IN_STATE, ...FILES, ...RENDER]);
+    expect(titlesBeside(task)).toStrictEqual([...CORE, ...STATE, ...IDENTITY, ...IDENTITY_IN_STATE, ...FILES, ...PRESENCE, ...RENDER]);
   });
 });

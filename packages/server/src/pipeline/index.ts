@@ -3,7 +3,7 @@ export { counted, segment } from "./keys.js";
 export { type Memory, mutation, type Remembered } from "./mutation.js";
 export { nothing } from "./nothing.js";
 export type { Context, Deps, FindTarget, Handler, Schemas, Shown, TargetLookup } from "./operation.js";
-export { ok, type Outcome, type Refusal, refuse } from "./outcome.js";
+export { ok, type Outcome, quietly, type Refusal, refuse } from "./outcome.js";
 export { list } from "./paging.js";
 export { query, slowQuery } from "./query.js";
 export { inTurn } from "./turns.js";

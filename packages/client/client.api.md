@@ -12,9 +12,11 @@ import { FileInfo } from '@agentpages/protocol';
 import { FilesListResult } from '@agentpages/protocol';
 import { HostCapability } from '@agentpages/protocol';
 import { indexBetween } from '@agentpages/protocol';
+import { JsonObject } from '@agentpages/protocol';
 import { Op } from '@agentpages/protocol';
 import { Paging } from '@agentpages/protocol';
 import { Port } from '@agentpages/protocol';
+import { Present } from '@agentpages/protocol';
 import { Scope } from '@agentpages/protocol';
 import { StateGetParams } from '@agentpages/protocol';
 import { StateListParams } from '@agentpages/protocol';
@@ -42,6 +44,8 @@ export interface Client {
     // (undocumented)
     readonly identity?: Identity;
     readonly openLink?: (url: string) => Promise<boolean>;
+    // (undocumented)
+    readonly presence?: PresenceOf;
     readonly state?: State;
 }
 
@@ -119,6 +123,15 @@ export interface Identity {
 }
 
 export { indexBetween }
+
+// @public
+export interface Presence<T extends JsonObject> {
+    follow(to: (others: Present<T>[]) => void): Cancel;
+    set(data: T): void;
+}
+
+// @public
+export type PresenceOf = <T extends JsonObject>(read: (data: JsonObject) => T | undefined) => Presence<T>;
 
 // @public (undocumented)
 export interface State {

@@ -53,7 +53,7 @@ export interface HostPorts {
   now: () => number;
   sight: Sight;
   places: Places;
-  /** A new id of section 2.1 of the spec on every call: a `requestId`, or the `id` of a request to the view. */
+  /** A new UUID on every call, as section 2.1 of the spec writes one: a `viewId`, a `requestId`, or the `id` of a request to the view. */
   id: () => string;
   /** A number from 0 to 1, 1 excluded. */
   random: () => number;

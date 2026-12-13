@@ -16,12 +16,12 @@ const SWEEP_LIMIT = 1000;
  * be published.
  */
 export const open = async (options: Options): Promise<App> => {
-  const { storage, wake, origin, clock, logger, limiter, capability, holds, types } = options;
+  const { storage, wake, presences, origin, clock, logger, limiter, capability, holds, types } = options;
   const key = strong("key", options.key);
   const baseUrl = `${exactOrigin(origin)}/p/`;
   const pictures = picturesIn(options);
   const store = createStore(
-    { storage, wake, clock, timers: browserTimers, logger, ids: IDS, limiter, compiler: ajvSchemaCompiler, ...pictures },
+    { storage, wake, presences, clock, timers: browserTimers, logger, ids: IDS, limiter, compiler: ajvSchemaCompiler, ...pictures },
     { capability, holds, baseUrl, actorKey: derived(key, "actor").toString("base64url") },
   );
   const siteOf = sitesOf(options, store);

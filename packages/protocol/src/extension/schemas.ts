@@ -30,6 +30,7 @@ const hostEntries = {
   ),
   identity: v.exactOptional(EmptySchema),
   files: v.exactOptional(v.object({ maxFileBytes: CountSchema })),
+  presence: v.exactOptional(v.object({ maxDataBytes: CountSchema, maxViews: CountSchema })),
 };
 
 export const ViewerAccessSchema: Raw<ViewerAccess> = v.picklist(["read", "write"]);

@@ -1,10 +1,22 @@
+import type { Empty, JsonObject } from "../common/types.js";
 import type { CommentsTools } from "../comments/tools.js";
 import type { Thread } from "../comments/types.js";
-import type { Heads, Opened } from "./types.js";
+import type { Heads, HeadsResult, Opened } from "./types.js";
 
 /** The `url` a viewer presented. */
 export interface Presented {
   url: string;
+}
+
+/** The view a host asks for. */
+export interface Watched {
+  /** The UUID the host chose for the view. No other host and no view learns it. */
+  viewId: string;
+}
+
+export interface HereParams extends Watched {
+  /** The `mark` of the last answer. */
+  mark?: string;
 }
 
 export interface HeadsParams extends Presented {
@@ -12,6 +24,12 @@ export interface HeadsParams extends Presented {
   after?: Heads;
   /** How long the Store may hold the request. */
   waitMs?: number;
+  /** Asks who else is here. */
+  here?: HereParams;
+}
+
+export interface SetParams extends Presented, Watched {
+  data: JsonObject;
 }
 
 export interface CommentsStartParams extends Presented {
@@ -30,7 +48,8 @@ export interface ForViewer<T extends keyof CommentsTools> {
 export interface HostOperations {
   pages_open: { params: Presented; result: Opened };
   comments_start: { params: CommentsStartParams; result: Thread };
-  pages_heads: { params: HeadsParams; result: Heads };
+  pages_heads: { params: HeadsParams; result: HeadsResult };
+  presence_set: { params: SetParams; result: Empty };
   comments_list: ForViewer<"comments_list">;
   comments_reply: ForViewer<"comments_reply">;
   comments_resolve: ForViewer<"comments_resolve">;

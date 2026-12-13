@@ -171,7 +171,7 @@ test.each([
 
 const isHttp = (record: unknown): record is HttpRecord => JSON.stringify(record).includes('"source":"http"');
 
-test("[REL-28] each HTTP request is one log record, of its route and with no secret", async () => {
+test("[REL-24] [REL-28] each HTTP request is one log record with no secret: of its route, or that of the Store when it was passed on", async () => {
   const server = await started();
   const url = await published(server, { access: "link-read" });
   const before = server.logs.length;
@@ -184,8 +184,8 @@ test("[REL-28] each HTTP request is one log record, of its route and with no sec
   const secrets = [ALICE.token, KEY, authorization.split(" ")[1], url.split("/").at(-1), src.split("/").at(-1)];
 
   expect(new Set(server.logs.slice(0, before).filter(isHttp).map(({ route }) => route))).toStrictEqual(new Set(["mcp"]));
-  expect(server.logs.slice(before).filter(isHttp).map(({ route }) => route)).toStrictEqual(["other", "open", "frame", "page", "host"]);
-  expect(server.logs.at(-1)).toStrictEqual({ at: new Date(START).toISOString(), source: "http", route: "host", status: 200, durationMs: 0 });
+  expect(server.logs.slice(before).filter(isHttp).map(({ route }) => route)).toStrictEqual(["other", "frame", "page"]);
+  expect(server.logs.at(-1)).toMatchObject({ requestId: "request", method: "pages_heads", outcome: "ok" });
   expect(secrets.filter((secret) => text.includes(String(secret)))).toStrictEqual([]);
 });
 

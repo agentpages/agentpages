@@ -1,6 +1,7 @@
 import type { ExchangeSchemas, Schema } from "../common/validate.js";
 import { FILES_METHOD_SCHEMAS } from "../files/schemas.js";
 import { IDENTITY_METHOD_SCHEMAS } from "../identity/schemas.js";
+import { PresenceOthersSchema, PresenceSetSchema } from "../presence/schemas.js";
 import { CommittedSchema, STATE_METHOD_SCHEMAS } from "../state/schemas.js";
 import { VIEW_METHOD_SCHEMAS } from "../view/schemas.js";
 import type { Methods, NotificationName, Notifications } from "./methods.js";
@@ -16,4 +17,6 @@ export const NOTIFICATION_SCHEMAS: {
   readonly [N in NotificationName]: { readonly params: Schema<Notifications[N]["params"]> };
 } = {
   "agentpages/state/committed": { params: CommittedSchema },
+  "agentpages/presence/set": { params: PresenceSetSchema },
+  "agentpages/presence/others": { params: PresenceOthersSchema },
 };

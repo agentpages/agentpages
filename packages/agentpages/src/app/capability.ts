@@ -18,6 +18,7 @@ export const CAPABILITY: Omit<Capability, "version" | "render"> = {
   state: { maxDocumentBytes: 262_144, maxOpsPerCommit: 100, maxTreeDepth: 64, liveChanges: true },
   identity: {},
   files: { maxFileBytes: 10_485_760 },
+  presence: { maxDataBytes: 1024, maxViews: 100 },
 };
 
 /** Each takes a connection and no more. Who finds no room asks once a second. */
