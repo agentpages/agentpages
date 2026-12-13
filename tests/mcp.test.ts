@@ -63,6 +63,14 @@ test.each(REVISIONS)("[STORE-1] [STORE-4] every tool is listed for the model alo
   expect(tools.filter((tool) => "outputSchema" in tool)).toStrictEqual([]);
 });
 
+test.each(REVISIONS)("[RENDER-9] the list of tools says how large a window may be in this deployment, over MCP %s", async (_, connect) => {
+  const { renderer } = rendererOf(PICTURE);
+  const target = world({ ports: { renderer: { ...renderer, limits: { ...renderer.limits, maxWidth: 1400, maxHeight: 900 } } } });
+  const { tools } = await (await connect({ target })).listTools();
+
+  expect(tools.filter(({ description = "" }) => description.includes("A window is at most 1400 by 900.")).map(({ name }) => name)).toStrictEqual(["pages_render"]);
+});
+
 test.each(REVISIONS)("[PROSE-3] a server without the tools of documents says what agentpages makes, and nothing of them, over MCP %s", async (_, connect) => {
   const client = await connect({ target: world() });
 

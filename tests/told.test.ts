@@ -25,7 +25,7 @@ const FIELDS: Told[] = [
   ["types_guide", { topics: [] }, "topics: must be a list of at least one topic of the type, as types_list gives them, not an empty list."],
 ];
 
-test.each(FIELDS)("[ERR-3] %s with %j says what that field must be", async (tool, input, message) => {
+test.each(FIELDS)("[ERR-3] %s with %j says what that field must be", async (...[tool, input, message]) => {
   const told = String(toldOf(await call(world(), [tool, input])));
 
   expect(told.split("\n- ")).toContain(message);
