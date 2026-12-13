@@ -1,11 +1,11 @@
-import { COMMENTS_TOOL_SCHEMAS } from "../comments/schemas.js";
+import { COMMENTS_TOOL_SCHEMAS } from "../comments/tool-schemas.js";
 import type { ExchangeSchemas } from "../common/validate.js";
-import { DOC_TOOL_SCHEMAS } from "../documents/schemas.js";
-import { FILES_TOOL_SCHEMAS } from "../files/schemas.js";
-import { PAGES_TOOL_SCHEMAS } from "../pages/schemas.js";
-import { RENDER_TOOL_SCHEMAS } from "../render/schemas.js";
-import { STATE_TOOL_SCHEMAS } from "../state/schemas.js";
-import { TYPES_TOOL_SCHEMAS } from "../types/schemas.js";
+import { DOC_TOOL_SCHEMAS } from "../documents/tool-schemas.js";
+import { FILES_TOOL_SCHEMAS } from "../files/tool-schemas.js";
+import { PAGES_TOOL_SCHEMAS } from "../pages/tool-schemas.js";
+import { RENDER_TOOL_SCHEMAS } from "../render/tool-schemas.js";
+import { STATE_TOOL_SCHEMAS } from "../state/tool-schemas.js";
+import { TYPES_TOOL_SCHEMAS } from "../types/tool-schemas.js";
 import type { Tools } from "./tools.js";
 
 export const TOOL_SCHEMAS: ExchangeSchemas<Tools> = {

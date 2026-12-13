@@ -75,7 +75,7 @@ test("[PROSE-9] a whole block that changed since it was read is refused, with wh
     error: "Conflict",
     code: "guard_mismatch",
     opIndex: 0,
-    message: `The hash does not match what is there now. If what is there now may go, send ifHash: "${hash(8)}".`,
+    message: `ops[0]: This changed, by somebody or by an edit of yours, since the read your ifHash is from, and current has what it says now. If your change still fits that, send ifHash: "${hash(8)}". If not, change your content first.`,
     current: `@a8 ${hash(8)}\nTiny`,
   });
   expect(refused(PLAN, deleted([])).code).toBe("guard_mismatch");
@@ -88,9 +88,9 @@ test("[PROSE-11] a refusal is never long", () => {
   const long = docFrom("word ".repeat(1000));
   const { current } = refused(long, { op: "delete", target: { blocks: ["a0"] } });
 
-  expect(current).toHaveLength(736);
-  expect(current).toMatch(/…\n\(cut: read the block for the rest\)$/u);
-  expect(refused(docFrom("a".repeat(687)), { op: "delete", target: { blocks: ["a0"] } }).current).toMatch(/a$/u);
+  expect(current).toHaveLength(2030);
+  expect(current).toMatch(/…\n\(cut: doc_read has the rest\)$/u);
+  expect(refused(docFrom("a".repeat(1987)), { op: "delete", target: { blocks: ["a0"] } }).current).toMatch(/a$/u);
 });
 
 test("[PROSE-7] an edit says which blocks are new, changed or gone, and what each has now", () => {
@@ -99,9 +99,11 @@ test("[PROSE-7] an edit says which blocks are new, changed or gone, and what eac
   expect(bare(text)).toMatch(/^@a2 - Book the room\n@a3 {3}- Ask Ana\n@[a-z]\w{4} {5}- deep\n@a8 Small\n@gone a6$/u);
 });
 
-test("[PROSE-8] an edit that changes nothing says so", () => {
-  expect(done(PLAN, { op: "insert", at: { root: true }, side: "end", content: { markdown: "" } })).toMatchObject({ text: "", notices: ["Nothing changed."] });
-  expect(done(PLAN).notices).toStrictEqual(["Nothing changed."]);
+test("[PROSE-10] an edit that changes nothing is refused, and says that it is done already", () => {
+  const refusal = { error: "InvalidParams", code: "no_change", message: "This changes nothing: the document says already what you send. If that is what you want, it is done." };
+
+  expect(refused(PLAN, { op: "insert", at: { root: true }, side: "end", content: { markdown: "" } })).toMatchObject(refusal);
+  expect(refused(PLAN, { op: "replace", target: { find: "Tiny" }, content: { text: "Tiny" } })).toMatchObject(refusal);
 });
 
 test("[PROSE-8] what Markdown cannot say is a notice, once", () => {
@@ -151,8 +153,16 @@ test.each<[DocOp, DocOp]>([
     error: "InvalidParams",
     code: "overlap",
     opIndex: 2,
-    message: "Ops 1 and 2 change the same words or blocks. Make them one op.",
+    message: "ops[1] and ops[2] change the same words or blocks. Make them one op.",
   });
+});
+
+test("[ERR-3] every op that is refused is named, with the text that each needs, and the code is of the first", () => {
+  const refusal = refused(PLAN, { op: "delete", target: { blocks: ["a8"] } }, tiny, { op: "delete", target: { find: "nowhere" } }, { op: "delete", target: { blocks: ["a6", "a1"] } });
+
+  expect(refusal).toMatchObject({ error: "InvalidParams", code: "guard_missing", opIndex: 0 });
+  expect(refusal.message.split("\n- ").map((line) => line.split(":")[0])).toStrictEqual(["Nothing was done. Put these 3 right and call again", "ops[0]", "ops[2]", "ops[3]"]);
+  expect(refusal.current).toMatch(/^@a8 [0-9a-f]{8}\nTiny\n\n@a0 [0-9a-f]{8} # Launch plan\n[\s\S]*\n\n@a1 [0-9a-f]{8}\nWe ship/u);
 });
 
 test("[PROSE-5] either every op is done or none", () => {
@@ -164,7 +174,7 @@ test("[PROSE-9] a whole block that is changed without a guard is refused, with w
     error: "InvalidParams",
     code: "guard_missing",
     opIndex: 1,
-    message: `Whole blocks need a guard. If what is there now may go, send ifHash: "${hash(2, 3)}".`,
+    message: `ops[1]: This takes whole blocks away, and current has what they say. If all of that may go, send ifHash: "${hash(2, 3)}".`,
     current: `@a2 ${hash(2, 3)}\n- Book the room\n@a3 ${hash(3)}\n  - Ask Ana`,
   });
   expect(refused(PLAN, { op: "delete", target: { blocks: ["a8", "a2"] }, force: false }).message).toContain(`send ifHash: ["${hash(2, 3)}","${hash(8)}"].`);

@@ -71,13 +71,19 @@ const blamed = (error: string, opIndex: number): unknown[] => (opIndex === -1 ? 
 /** Why a commit is refused: a condition that does not hold. */
 const refusalOf = (log: Log, sent: CommitRequest): unknown => blamed("Conflict", sent.ops.findIndex(isStale(log)))[0];
 
+/** Why a commit of an agent is refused: it has no op, or one that deletes what is not there. */
+const refusedToAgent = (log: Log, { seat, ops }: CommitRequest): unknown => {
+  if (seat.caller !== "agent") return undefined;
+  return blamed("NotFound", ops.findIndex((op) => op.op === "delete" && !log.documents.has(keyOf(op))))[0];
+};
+
 /** The changes of a commit: those of each op in turn. */
 const changesOf = (log: Log, { sent, ...stamp }: Omit<Sent, "opId">): Change[] => sent.ops.flatMap(changeOf(log, stamp));
 
 /** A new commit of the model: its refusal, or else the next commit of its log. */
 const decided = (model: Model, { opId, ...asked }: Sent): unknown => {
   const log = model.logs[asked.sent.seat.log];
-  const refusal = refusalOf(log, asked.sent);
+  const refusal = refusalOf(log, asked.sent) ?? refusedToAgent(log, asked.sent);
   if (refusal !== undefined) return refusal;
   const made = { seq: log.commits.length + 1, opId, at: asked.at, by: asked.by, changes: changesOf(log, asked) };
   record(log, made);
@@ -87,6 +93,7 @@ const decided = (model: Model, { opId, ...asked }: Sent): unknown => {
 /** What the model answers a commit: the first answer again for a repeat, and nothing remembered of a failure. */
 const committed = (model: Model, asked: Sent): unknown => {
   const { seat: asking, opId, ops } = asked.sent;
+  if (asking.caller === "agent" && ops.length === 0) return ["InvalidParams", undefined];
   const [key, wire] = [`${asking.caller}/${opId}`, JSON.stringify([asking.scope, ops])];
   const known = model.remembered.get(key);
   if (known !== undefined) return known.sent === wire ? known.answer : ["InvalidParams", undefined];

@@ -26,6 +26,7 @@ import {
   times,
   type,
   TYPE_LIST,
+  TYPE_GUIDE,
   TYPE_PUBLISH,
   typed,
   typeId,
@@ -85,8 +86,20 @@ export const COMMON_CASES: Cases = {
     const alice = await withVersions(driver, 1);
     const from = (cursor: string): Promise<string> => alice.fails(VERSIONS, having(reading(1), ["cursor", cursor]));
     return {
-      got: [await from("\u0001a"), await from("a\u007F"), await from("\u00E9"), (await alice.ok(VERSIONS, having(reading(1), ["cursor", "~ "]))).versions],
-      want: ["InvalidParams", "InvalidParams", "InvalidParams", []],
+      got: [await from("\u0001a"), await from("a\u007F"), await from("\u00E9")],
+      want: times(3, "InvalidParams"),
+    };
+  },
+
+  "[STORE-12] a cursor is refused that the list did not return, or that another list did": async (driver) => {
+    const alice = await withVersions(driver, 2);
+    await alice.ok(PUBLISH, page(2, 0));
+    const one = await alice.ok(VERSIONS, having(reading(1), ["limit", 1]));
+    const { nextCursor } = await alice.ok(LIST, { limit: 1 });
+    const from = (n: number, cursor: unknown): Promise<string> => alice.fails(VERSIONS, having(reading(n), ["cursor", cursor]));
+    return {
+      got: [await from(1, "a"), await from(1, "~"), await from(1, ""), await from(1, `0${String(one.nextCursor)}`), await from(1, nextCursor), await from(2, one.nextCursor), await alice.fails(LIST, { cursor: one.nextCursor })],
+      want: times(7, "InvalidParams"),
     };
   },
 
@@ -151,13 +164,14 @@ export const COMMON_CASES: Cases = {
       alice.fails(PUBLISH, having(page(1, 0), ["description", ofLength(1025)])),
       alice.fails(TYPE_PUBLISH, having(type(1, 0), ["typeId", ofLength(129)])),
       alice.fails(TYPE_PUBLISH, having(type(1, 0), ["typeId", String(1.5)])),
-      alice.fails(TYPE_PUBLISH, having(type(1, 0), ["instructions", ofLength(65_537)])),
+      alice.fails(TYPE_PUBLISH, having(type(1, 0), ["guides", { filling: ofLength(65_537) }])),
     ]);
     const longest = await alice.ok(PUBLISH, { ...page(1, 0), title: ofLength(255), description: ofLength(1024) });
-    const type128 = await alice.ok(TYPE_PUBLISH, { ...type(1, 0), typeId: ofLength(128), instructions: ofLength(65_536) });
+    const type128 = await alice.ok(TYPE_PUBLISH, { ...type(1, 0), typeId: ofLength(128), guides: { [ofLength(128)]: ofLength(65_536) } });
+    const { guides } = await alice.ok(TYPE_GUIDE, { typeId: ofLength(128), topics: [ofLength(128)] });
     return {
-      got: [broken, longest.title.length, longest.description, type128.typeId.length, type128.instructions.length],
-      want: [times(12, "InvalidParams"), 255, ofLength(1024), 128, 65_536],
+      got: [broken, longest.title.length, longest.description, type128.typeId.length, guides],
+      want: [times(12, "InvalidParams"), 255, ofLength(1024), 128, { [ofLength(128)]: ofLength(65_536) }],
     };
   },
 

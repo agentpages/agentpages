@@ -10,6 +10,9 @@ export interface Shape {
   fields: Field[];
   item?: Shape;
   options?: Shape[];
+  /** The rule the keys of a map follow. */
+  key?: Simple;
+  bounds?: Bounds;
   /** Whether the object is refused for fields the spec does not name, where others ignore them. */
   closed?: boolean;
 }
@@ -66,6 +69,7 @@ export const array = (item: Shape, { min, max }: Bounds = ANY_LENGTH): Shape => 
   valid: fc.array(item.valid, { minLength: min, maxLength: Math.max(min, 3) }),
   fields: [],
   item,
+  bounds: { min, max },
 });
 
 const anyKey: Simple = {
@@ -83,6 +87,7 @@ export const record = (item: Shape, key: Simple = anyKey): Shape => ({
   valid: fc.dictionary(validKey(key), item.valid, { maxKeys: 3, noNullPrototype: true }),
   fields: [],
   item,
+  key,
 });
 
 const hasField = (value: JsonObject, { name, optional, shape }: Field): boolean =>

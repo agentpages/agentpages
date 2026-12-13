@@ -22,7 +22,9 @@ const FIELD_RULES: Record<string, RuleName> = {
   description: "description",
   quote: "description",
   body: "body",
-  instructions: "body",
+  guides: "body",
+  topic: "id",
+  topics: "id",
   blob: "base64",
   update: "base64",
   state: "base64",
@@ -42,7 +44,7 @@ const UNRULED = new Set(["DocView.id"]);
 const CLOSED = new Set(["DocTarget", "DocContent", "DocOp", "DocView"]);
 
 /** The keys of these maps are ids. A key of `exports` is also not `pdf`. */
-const KEY_RULES: Record<string, RuleName> = { collections: "id", exports: "exportFormat" };
+const KEY_RULES: Record<string, RuleName> = { collections: "id", guides: "id", exports: "exportFormat" };
 
 /** Sections 5.4 and 5.5: a thread has at least one entry, a render at most so many diagnostics. */
 const LIST_BOUNDS: Record<string, Bounds> = {
@@ -100,6 +102,7 @@ export const declaredNames: string[] = [...declarations.keys()];
 function ruled(shape: Shape, rule: RuleName | undefined): Shape {
   if (rule === undefined) return shape;
   if (shape.options !== undefined) return union(shape.options.map((option) => ruled(option, rule)));
+  if (shape.item !== undefined) return (shape.kind === "record" ? record : array)(ruled(shape.item, rule));
   return shape.kind === RULES[rule].base ? format(rule) : shape;
 }
 
@@ -113,11 +116,10 @@ const fieldOf = (member: TSSignature, parent: string): Field[] => {
   if (member.type !== "TSPropertySignature" || member.key.type !== "Identifier") return [];
   if (member.typeAnnotation === null) throw new Error("A field without a type.");
   const { name } = member.key;
-  const declared = shapeOf(member.typeAnnotation.typeAnnotation, name);
-  const shape = bounded(keyed(declared, KEY_RULES[name]), LIST_BOUNDS[name]);
   const path = `${parent}.${name}`;
   const rule = UNRULED.has(path) ? undefined : (FIELD_RULES[path] ?? FIELD_RULES[name]);
-  return [{ name, optional: member.optional, shape: ruled(shape, rule) }];
+  const declared = ruled(shapeOf(member.typeAnnotation.typeAnnotation, name), rule);
+  return [{ name, optional: member.optional, shape: bounded(keyed(declared, KEY_RULES[name]), LIST_BOUNDS[name]) }];
 };
 
 const objectOf = (members: TSSignature[], parent: string): Shape =>
@@ -166,3 +168,41 @@ export const shapeOfType = (type: string, name = ""): Shape => {
   if (statement?.type !== "TSTypeAliasDeclaration") throw new Error(`Not a type: ${type}`);
   return shapeOf(statement.typeAnnotation, name);
 };
+
+/** Section 5 (STORE-10): the fields that a tool asks more of than section 2.1 does. */
+const INPUT_RULES: Record<string, RuleName> = {
+  blob: "filled",
+  body: "written",
+  html: "quote",
+  mimeType: "mediaType",
+  nth: "ordinal",
+  connectDomains: "origin",
+  resourceDomains: "origin",
+  frameDomains: "origin",
+  baseUriDomains: "origin",
+};
+
+/** The lists of which an empty one asks for nothing. */
+const NEVER_EMPTY = new Set(["ops", "topics", "blocks"]);
+
+const FILLED: Bounds = { min: 1, max: Infinity };
+
+const saying = (shape: Shape): Shape => union((shape.options ?? []).map(({ fields }) => object(fields.map((field) => ({ ...field, shape: format("quote") })), true)));
+
+const inputField = ({ name, optional, shape }: Field, owner: Shape): Field => {
+  const isInserted = name === "content" && owner.fields.some((field) => field.name === "side");
+  return { name, optional, shape: isInserted ? saying(shape) : asInput(shape, name) };
+};
+
+const simpleInput = (shape: Shape, name: string): Shape => {
+  const rule = INPUT_RULES[name];
+  return rule === undefined || shape.kind === "literal" ? shape : format(rule);
+};
+
+/** Section 5 (STORE-9): what a tool takes where a method takes `shape`. Every object in it is closed. */
+export function asInput(shape: Shape, name = ""): Shape {
+  const { kind, options, item, fields, key, bounds } = shape;
+  if (options !== undefined) return union(options.map((option) => asInput(option, name)));
+  if (item !== undefined) return kind === "record" ? record(asInput(item), key) : array(asInput(item, name), NEVER_EMPTY.has(name) ? FILLED : bounds);
+  return kind === "object" ? object(fields.map((field) => inputField(field, shape)), true) : simpleInput(shape, name);
+}

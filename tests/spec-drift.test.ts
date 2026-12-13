@@ -173,7 +173,7 @@ test("[PKG-1] the patterns hold the numbers and the layouts the spec states", ()
 
   expect(NAME_PATTERN.source).toContain(`{1,${numberIn(/`mimeType` are 1 to (\d+) characters/u)}}`);
   expect(DESCRIPTION_PATTERN.source).toContain(`{0,${numberIn(/`quote` are at most (\d+)\./u)}}`);
-  expect(BODY_PATTERN.source).toContain(`{0,${numberIn(/`instructions` are at most (\d+)\./u)}}`);
+  expect(BODY_PATTERN.source).toContain(`{0,${numberIn(/`guides` are at most (\d+)\./u)}}`);
   expect(UUID_PATTERN.source).toBe(`^${uuid.map((size) => `[0-9a-f]{${size}}`).join("-")}$`);
   expect(timestamp).toMatch(TIMESTAMP_PATTERN);
   expect(timestamp).toHaveLength(24);

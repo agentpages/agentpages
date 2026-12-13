@@ -140,6 +140,9 @@ export const within = <N extends { collection: string }>(collection: string, nam
 /** The params that commit `ops` to the page scope, under an `opId` of their own. */
 export const committing = (ops: readonly unknown[]): { scope: string; opId: string; ops: readonly unknown[] } => ({ scope: "page", opId: opId(), ops });
 
+/** A commit of some document that no case looks at. */
+export const touching = (): { scope: string; opId: string; ops: readonly unknown[] } => committing([within("touched", put("a", {}))]);
+
 /** The params that read one document of the page scope. */
 export const doc = (id: string): { scope: string; collection: string; id: string } => ({ scope: "page", collection: TASKS, id });
 

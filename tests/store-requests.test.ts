@@ -2,7 +2,7 @@ import { type Answer, ID_PATTERN, LogRecordSchema, type PageInfo, TOOL_SCHEMAS, 
 import type { Ports, RateRequest } from "@agentpages/server";
 import type { Storage, Value } from "@agentpages/storage";
 import { expect, test } from "vitest";
-import { ALICE, BASE_URL, BOB, call, committed, declaring, errorOf, failureOf, HOST_REQUEST, HTML, op, open, PAGE, PUBLISHED, publishing, put, transactingAs, resultOf, saved, START, uuid, viewerId, world, type World } from "./support/store.ts";
+import { ALICE, BASE_URL, BOB, call, committed, declaring, errorOf, failureOf, HOST_REQUEST, HTML, op, open, PAGE, PUBLISHED, publishing, put, transactingAs, resultOf, saved, START, UNANSWERED, uuid, viewerId, world, type World } from "./support/store.ts";
 
 const publish = async (target: World): Promise<PageInfo> =>
   resultOf(TOOL_SCHEMAS.pages_publish.result, await call(target, PUBLISHED));
@@ -289,7 +289,7 @@ test("[REL-22] a rate limiter that cannot tell makes the request unavailable, an
 
   expect(answer).toStrictEqual({
     kind: "failure",
-    failure: { error: "Unavailable", retryable: true, requestId: "request-1", message: "The rate limiter did not answer. Repeat the request with the same opId." },
+    failure: { error: "Unavailable", retryable: true, requestId: "request-1", message: UNANSWERED },
   });
   expect(target.logs).toStrictEqual([{ at: "2026-01-01T00:00:00.000Z", requestId: "request-1", opId: op(1), pageId: PAGE, actor: { kind: "agent" }, method: "pages_publish", outcome: "error", error: "Unavailable", durationMs: 0 }]);
   expect(await saved(target.storage)).toStrictEqual([]);

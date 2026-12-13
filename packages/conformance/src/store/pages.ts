@@ -65,7 +65,7 @@ export const PAGES_CASES: Cases = {
       content: {
         kind: "html",
         html: "<!doctype html><title>1</title>",
-        csp: { connectDomains: ["https://1.example"], frames: { last: null, first: [1, { deep: true }] } },
+        csp: { connectDomains: ["https://1.example"], frameDomains: [] },
         permissions: { camera: {} },
       },
     };
@@ -195,13 +195,13 @@ export const PAGES_CASES: Cases = {
     return { got: [refused, await alice.ok(LIST, {})], want: [times(5, "NotFound"), { pages: [kept] }] };
   },
 
-  "[PAGES-15] pages_delete of a page that does not exist succeeds": async (driver) => {
+  "[PAGES-15] pages_delete of a deleted page succeeds, and of one that never was, is not found": async (driver) => {
     const { alice } = await withPage(driver);
-    const never = await alice.ok(DELETE, deleting(2));
+    const never = await alice.fails(DELETE, deleting(2));
     const first = await alice.ok(DELETE, deleting(1));
     const again = await alice.ok(DELETE, deleting(1));
     const byAnother = await actingAs(driver, agent(2)).ok(DELETE, deleting(1));
-    return { got: [never, first, again, byAnother, await alice.fails(GET, reading(1))], want: [{}, {}, {}, {}, "NotFound"] };
+    return { got: [never, first, again, byAnother, await alice.fails(GET, reading(1)), (await alice.ok(PUBLISH, page(2, 0))).version], want: ["NotFound", {}, {}, {}, "NotFound", 1] };
   },
 
   "[PAGES-17] html larger than maxHtmlBytes, in UTF-8 bytes, is beyond the limit": async (driver) => {
