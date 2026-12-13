@@ -1792,3 +1792,42 @@ NOTICE list-style-type: square is left out: a <ul> has dots and an <ol> has numb
   <p>a b</p>
 </section>
 NOTICE z-index on <span> is left out: words in a line have no level. Put them in an element of their own.
+---
+<section><div style="position:relative;filter:none"><p style="position:absolute;left:0;top:0">a</p></div></section>
+<section>
+  <div style="position:relative; filter:none">
+    <p style="position:absolute; left:0; top:0">a</p>
+  </div>
+</section>
+---
+<section><p style="height:10px">a</p><p>b</p></section>
+<section>
+  <p style="height:10px">a</p>
+  <p>b</p>
+</section>
+---
+<section><p style="height:10px;opacity:1">a</p><p>b</p></section>
+<section>
+  <p style="height:10px; opacity:1">a</p>
+  <p>b</p>
+</section>
+---
+<section><p style="position:absolute;left:0;top:0;z-index:-1">a</p><p style="position:relative;z-index:auto">c</p></section>
+<section>
+  <p style="position:absolute; left:0; top:0; z-index:-1">a</p>
+  <p style="position:relative; z-index:auto">c</p>
+</section>
+---
+<section><shape kind="rect" style="position:relative;width:40px;height:40px"><p style="position:absolute;left:0;top:0">a</p></shape></section>
+<section>
+  <shape kind="rect" style="position:relative; width:40px; height:40px">
+    <p style="position:absolute; left:0; top:0">a</p>
+  </shape>
+</section>
+---
+<style>section{white-space:pre;color:red}</style><section><p>a  b</p></section><section><p>c  d</p></section>
+<style>
+section{color:#ff0000; white-space:pre}
+</style>
+<section><p>a  b</p></section>
+<section><p>c  d</p></section>

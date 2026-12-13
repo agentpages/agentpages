@@ -11,7 +11,7 @@ type Styled = Pick<SlideElement, "classes" | "style">;
 
 /** All of a look that an element has: that of its kind, of its styles, and its own. */
 const wholeLook = (theme: Theme, { classes, style, themed }: Styled & { themed: ReturnType<typeof themedKindOf> }): Style =>
-  layered([lookOfTag(themed ?? ""), themed && theme.kinds[themed], ...theme.styles.filter(({ id }) => classes.includes(id)).map((one) => one.style), style]);
+  layered([themed && lookOfTag(themed), themed && theme.kinds[themed], ...theme.styles.filter(({ id }) => classes.includes(id)).map((one) => one.style), style]);
 
 export const lookOfElement = (theme: Theme, element: SlideElement): Style => wholeLook(theme, { ...element, themed: themedKindOf(element) });
 
@@ -30,7 +30,7 @@ const hasLevel = (look: Style): boolean => isSet(look["z-index"], "auto");
 
 /** Whether an element must say that it is placed, for what it says of its offsets, or for what is pinned in it. */
 const needsPlace = (theme: Theme, { element, look }: Looked): boolean =>
-  OFFSETS.some((name) => look[name] !== undefined) || (element.kind !== "shape" && !isContainer(look) && element.children.some((child) => isPinned(lookOfElement(theme, child))));
+  OFFSETS.some((name) => look[name] !== undefined) || (!isContainer(look) && element.children.some((child) => isPinned(lookOfElement(theme, child))));
 
 /** What to say of the place of an element beside its look. */
 export type Placing = Style & { isolation?: "isolate" };
