@@ -1,20 +1,10 @@
-import type { CommentsTools } from "../comments/tools.js";
 import { DECK, SLIDE } from "../decks/names.js";
-import type { DeckTools } from "../decks/tools.js";
-import { type DocTools, PROSE } from "../documents/tools.js";
+import { PROSE } from "../documents/tools.js";
 import type { Feature } from "../extension/constants.js";
-import type { ToolsOf } from "../extension/names.js";
-import type { FilesMethods } from "../files/methods.js";
-import type { PagesTools } from "../pages/tools.js";
-import type { RenderTools } from "../render/tools.js";
-import type { StateMethods } from "../state/methods.js";
-import type { TypesTools } from "../types/tools.js";
 import type { Mutates } from "./methods.js";
+import type { ToolName, Tools } from "./tool-types.js";
 
-/** Every tool of a Store. */
-export interface Tools extends ToolsOf<StateMethods>, ToolsOf<FilesMethods>, PagesTools, CommentsTools, RenderTools, TypesTools, DocTools, DeckTools {}
-
-export type ToolName = keyof Tools;
+export type { ToolName, Tools };
 
 export const isToolName = (name: string): name is ToolName => Object.hasOwn(TOOLS, name);
 

@@ -14,6 +14,8 @@ export type { ElementAttributes, LineEnd } from "./properties/attributes.js";
 export { isStyleName, styleFault } from "./properties/style-fault.js";
 export { type Style, type StyleName, STYLES } from "./properties/styles.js";
 export { STYLE_CLASS, type Theme, THEMED_KINDS, type ThemedKind, type ThemeStyle, type ThemeToken, TOKEN, TOKEN_NAME } from "./theme/theme.js";
+export { createDeckEditor } from "./tools/editor.js";
+export type { DeckDocuments } from "./tools/draft.js";
 export type { DeckAttributes } from "./deck/attributes.js";
 export { createDeckDocument, type DeckReading, readDeck } from "./deck/deck.js";
 export type { OutlineSection, OutlineSlide } from "./deck/outline.js";

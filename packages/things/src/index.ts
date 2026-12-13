@@ -1,11 +1,13 @@
 export { applied, type EditBasis } from "./edit/apply.js";
+export { freeId } from "./edit/insert.js";
 export { type NewThing, opsFrom, type ThingOp, type ThingTarget } from "./edit/ops.js";
 export { EditRefused, type ThingsCode, verdictOf } from "./edit/refusal.js";
 export { type Entries, entriesIn, type EntryDraft, inRoot } from "./entries/entries.js";
 export { type LiveThings, liveThings, type Planned, type ThingsModel } from "./live/model.js";
+export { chance, heldIn } from "./live/store.js";
 export { attributeFault, faultMessage, type PropertyCode, type PropertyFault, type PropertyWrite, unknownFault, valueFault } from "./properties/check.js";
 export { fitting, type Rules } from "./properties/fitting.js";
 export { FLAG, listOf, matching, ONLY_TRUE, oneOf, type Rule, shown, wholeFrom, written } from "./properties/rule.js";
-export { hashesIn, hashOfAll, hashOfThing } from "./things/hash.js";
+export { hashesIn, hashOf, hashOfAll, hashOfThing } from "./things/hash.js";
 export { type DocumentLayout, ID, type KindRule, type Present, type Thing, type ThingPlace, thingsIn, type ThingsRule } from "./things/things.js";
 export { type Standing, type Tree, treeOf } from "./things/tree.js";
