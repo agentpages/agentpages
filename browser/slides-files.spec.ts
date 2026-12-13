@@ -75,6 +75,15 @@ test("[DECK-92] soft shadows are pictures in a PDF and words are still words, on
   expect(page?.pictures).toBeGreaterThanOrEqual(3);
 });
 
+test("[DECK-92] a slide whose whole background fades makes a PDF of less than 1 MB", async ({ press }) => {
+  const look = "background:radial-gradient(circle,rgba(80,60,200,0.35),rgba(80,60,200,0)),linear-gradient(160deg,#0b1020,#1c2748)";
+  const { pageId } = await publishDeck(press, { html: `<section style="${look}"><h1>Glow</h1></section>` });
+  const { bytes } = await madeOf(press, [pageId, { as: "pdf" }]);
+
+  expect(pagesOf(bytes)).toMatchObject([{ words: "Glow", pictures: 1 }]);
+  expect(bytes.length).toBeLessThan(1_000_000);
+});
+
 test("[DECK-93] notes follow their slide, on as many pages as they take, at the size of the deck", async ({ press }) => {
   const line = "Pause here and let them read. ";
   const { pageId } = await publishDeck(press, { html: `<section><h1>One</h1><aside><p>${line.repeat(120)}</p></aside></section><section><h1>Two</h1></section>`, set: { size: "4:3" } });

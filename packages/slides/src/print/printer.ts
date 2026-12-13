@@ -31,7 +31,7 @@ export class Printer {
     await sheets.reduce<Promise<void>>(async (before, slide) => {
       await before;
       const view = await this.#lay(deck, slide);
-      if (asked.as === "pdf") soften(view.section);
+      if (asked.as === "pdf") await soften(view.section);
       if (notes && slide.notes.length > 0) this.element.append(notesOf(slide));
     }, Promise.resolve());
     return { seq, parts: slides.map(({ id }) => id).slice(0, MAX_INSPECTED), sheets: sheets.map(({ id }) => id), sheet: canvas, losses: lossesOf(asked, { sheets, left }) };

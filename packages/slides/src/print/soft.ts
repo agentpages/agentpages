@@ -2,6 +2,7 @@ import { opacityOf } from "../check/behind.js";
 import { type Colour, coloursIn, hexOf, over } from "../check/colour.js";
 import { isBlended } from "../check/read.js";
 import { make, makeSvg } from "../dom/make.js";
+import { flatten } from "./flat.js";
 
 /** Changes nothing of what an element looks like, and has Chromium put it into a PDF as a picture. */
 const AS_PICTURE = "opacity(1)";
@@ -125,7 +126,7 @@ const isSolid = (element: HTMLElement, section: HTMLElement): boolean =>
  * Has a slide print its soft shadows and the fills that fade as pictures, and its words as words. Programs that draw a PDF
  * with macOS, such as Preview, show such a shadow or fill as a plain box where Chromium writes it as a drawing.
  */
-export const soften = (section: HTMLElement): void => {
+export const soften = async (section: HTMLElement): Promise<void> => {
   const elements = [section, ...section.querySelectorAll<HTMLElement>("*")].filter((one) => one instanceof HTMLElement && !isPicture(one));
   const boxes = elements.filter((one) => !isInline(one) && !one.matches("img, video"));
   const [shadows, fades, texts] = [boxes.filter(hasSoftShadow), boxes.filter(isFading), shadowed(elements)];
@@ -134,7 +135,8 @@ export const soften = (section: HTMLElement): void => {
   asPictures([...section.querySelectorAll<SVGElement>(SHAPES)].filter(isFilledByAnother));
   for (const one of [...section.querySelectorAll<SVGElement>("text")].filter(isFilledByAnother)) softenFilled(one);
   for (const one of texts) softenWords(one);
-  for (const one of fades.filter((fade) => !solid.includes(fade))) softenFade(one);
+  for (const one of fades.filter((fade) => fade !== section && !solid.includes(fade))) softenFade(one);
   for (const one of solid) mix(one);
   for (const one of shadows) softenShadow(one);
+  if (fades.includes(section) && !solid.includes(section)) await flatten(section);
 };

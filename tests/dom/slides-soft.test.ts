@@ -1,6 +1,7 @@
 import type { ViewPrintParams } from "@agentpages/protocol";
 import { beforeEach, expect, test, vi } from "vitest";
 import { paint } from "../support/painted.ts";
+import { cuts } from "../support/pictures.ts";
 import { inside, type ViewedDeck, viewDeck } from "../support/slides-view.ts";
 
 const SHADOW = "box-shadow:0px 8px 20px rgba(0,0,0,0.5)";
@@ -14,13 +15,20 @@ const sheetOf = ({ element }: ViewedDeck): HTMLElement => {
   return section;
 };
 
-/** The slide of a file, which is laid out from this html. */
-const printed = async (html: string, as: ViewPrintParams["as"] = "pdf"): Promise<HTMLElement> => {
-  const deck = await viewDeck({ html: `<section>${html}</section>`, files: [{ id: "dusk", mimeType: "image/png", text: "a dusk" }] });
+const opened = async (html: string): Promise<ViewedDeck> => {
+  const deck = await viewDeck({ html, files: [{ id: "dusk", mimeType: "image/png", text: "a dusk" }] });
   paint();
+  return deck;
+};
+
+/** The slide of a file, which is laid out from this html. */
+const slideOf = async (html: string, as: ViewPrintParams["as"] = "pdf"): Promise<HTMLElement> => {
+  const deck = await opened(html);
   await deck.print({ as });
   return sheetOf(deck);
 };
+
+const printed = (html: string, as?: ViewPrintParams["as"]): Promise<HTMLElement> => slideOf(`<section>${html}</section>`, as);
 
 const layersIn = (slide: Element): HTMLElement[] => [...slide.querySelectorAll<HTMLElement>(".behind")];
 
@@ -164,4 +172,26 @@ test("[DECK-92] words that a gradient fills are a picture, with words over it th
   expect(picturesIn(slide)).toStrictEqual(["g"]);
   expect([picture?.parentElement?.localName, picture?.style.fill, picture?.textContent]).toStrictEqual(["g", "", "Filled"]);
   expect([words?.style.fill, words?.style.stroke, words?.textContent]).toStrictEqual(["rgba(0, 0, 0, 0.004)", "none", "Filled"]);
+});
+
+test("[DECK-92] a fade over other fills that is behind a whole slide is one JPEG", async () => {
+  const deck = await opened(`<section style="${FADE},linear-gradient(0deg,#ff0000,#00ff00);background-color:#ffff00"><p>Words</p></section>`);
+  const drawings: string[] = [];
+  vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(1920);
+  vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(1080);
+  Object.assign(HTMLImageElement.prototype, { decode(this: HTMLImageElement) { drawings.push(decodeURIComponent(this.src)); return Promise.resolve(); } });
+  Object.assign(HTMLCanvasElement.prototype, { toDataURL(this: HTMLCanvasElement, ...made: unknown[]) { return `data:${[this.width, this.height, cuts.length, ...made].join(" ")}`; } });
+  await deck.print({ as: "pdf" });
+  const [slide, drawn] = [sheetOf(deck), drawings.join("")];
+
+  expect(drawn).toMatch(/^data:image\/svg\+xml,<svg [^>]*width="1920" height="1080"><foreignObject width="1920" height="1080"><div /u);
+  expect(drawn).toMatch(/height: 100%;.*rgb\(255, 255, 0\).*rgba\(255, 0, 0, 0\)/u);
+  expect(slide.style.background).toContain("data:1920 1080 1 image/jpeg 1");
+  expect([cuts, layersIn(slide)]).toStrictEqual([[[0, 0, "2d".length]], []]);
+});
+
+test("[DECK-92] a fade over the colour of a slide is written in the colours that it has", async () => {
+  const slide = await slideOf(`<section style="${FADE}"><p>Words</p></section>`);
+
+  expect(slide.style.backgroundImage.replaceAll(/rgb\(([^)]*)\)/gu, "$1")).toContain("linear-gradient(90deg, 255, 128, 128, 255, 255, 255)");
 });
