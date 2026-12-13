@@ -1,6 +1,6 @@
 import { expect, type FrameLocator, type Locator, type Page } from "@playwright/test";
 import { DRAWN } from "../tests/support/drawn-deck.ts";
-import { deckEdit, wordsOf } from "../tests/support/slides.ts";
+import { copySaying, deckEdit, rewordedOf } from "../tests/support/slides.ts";
 import { inTurn } from "../tests/support/store.ts";
 import { openDeck, publishDeck } from "./support/deck.ts";
 import { expectSame } from "./support/look.ts";
@@ -18,9 +18,9 @@ const titleOf = (view: FrameLocator): Locator => stageOf(view).locator("h1");
 const screenOf = (view: FrameLocator): Locator => view.locator(".screen");
 
 /** Writes a heading anew, as an agent does. Resolves once each page shows it. */
-const reword = async (deck: TypedPage, { views, text }: { views: readonly [FrameLocator, FrameLocator]; text: string }): Promise<void> => {
+const reword = async (deck: TypedPage, { views, was, text }: { views: readonly [FrameLocator, FrameLocator]; was: string; text: string }): Promise<void> => {
   const id = (await titleOf(views[0]).getAttribute("data-element")) ?? "";
-  await deck.commit([wordsOf(id, { words: [{ text }] })]);
+  await deck.commit([rewordedOf(id, { yjs: copySaying(was), now: { words: [{ text }] } })]);
   await Promise.all(views.map((view) => titleOf(view).filter({ hasText: text }).waitFor()));
 };
 
@@ -29,7 +29,7 @@ const another = async (page: Page, deck: TypedPage): Promise<FrameLocator> => op
 test("[DECK-28] two windows agree: each shows what an agent changes, and keeps the slide it is at", async ({ page, command }) => {
   const deck = await publishDeck(command, { html: FOUR });
   const views = [await openDeck(page, deck), await another(page, deck)] as const;
-  await reword(deck, { views, text: "Third" });
+  await reword(deck, { views, was: "One", text: "Third" });
   await page.keyboard.press("ArrowRight");
   await deck.commit([deckEdit({ ops: [{ op: "set", root: "kinds", set: { "h1/color": "#ff0000" } }] })]);
 

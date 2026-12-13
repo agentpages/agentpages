@@ -1,52 +1,32 @@
-import { DECK, SLIDE } from "@agentpages/protocol";
+import type { StoredWords } from "@agentpages/deck";
+import { DECK, type Op, SLIDE, WORDS } from "@agentpages/protocol";
 import { slidesType } from "@agentpages/slides";
 import { expect, test } from "vitest";
 import { call, errorOf, HTML, inTurn, PAGE, world } from "./support/store.ts";
+import { wordsOf } from "./support/slides.ts";
 import { storeDeck } from "./support/stored-deck.ts";
 
 const NO_ERROR = undefined;
 
-const ACCEPTED = [
-  { words: [{ text: "x", bold: true, italic: true, underline: true, strike: true, code: true, script: "sub", href: "https://a.test/", look: { color: "#ff0000" } }] },
-  { items: [{ depth: 0, ordered: true, words: [], look: {} }, { depth: 8, ordered: false, words: [] }] },
-  { rows: [[{ header: true, colspan: 100, rowspan: 1, classes: ["b"], style: {}, words: [] }]] },
-  { csv: "a,b" },
-  { svg: "<svg></svg>" },
-  { notes: [[{ text: "note" }]] },
-];
+const ACCEPTED: StoredWords[] = [{ words: [{ text: "x" }] }, { csv: "a,b" }, { svg: "<svg></svg>" }, { notes: [[{ text: "note" }]] }];
 
-const REFUSED = [
-  {},
-  { words: [{ text: 1 }] },
-  { words: [{ text: "x", bold: false }] },
-  { words: [{ text: "x", script: "up" }] },
-  { words: [{ text: "x", other: 1 }] },
-  { items: [{ depth: 9, ordered: true, words: [] }] },
-  { items: [{ depth: -1, ordered: true, words: [] }] },
-  { items: [{ depth: 0.5, ordered: true, words: [] }] },
-  { rows: [[{ header: true, colspan: 0, classes: [], style: {}, words: [] }]] },
-  { rows: [[{ header: true, rowspan: 101, classes: [], style: {}, words: [] }]] },
-  { csv: "a", svg: "b" },
-  { notes: [{ text: "no line" }] },
-  { notes: [], more: 1 },
-];
+const REFUSED = [{}, { csv: 1 }, { csv: "a", svg: "b" }, { words: [] }];
 
-test("[TYPES-1] [TYPES-9] a Store with the two models takes the type, a deck of it, and the words of its elements", async () => {
+test("[TYPES-1] [TYPES-9] a Store with the models of a deck takes the type, a deck of it, and what its elements hold", async () => {
   const { target } = await storeDeck({ html: "<section><h1>One</h1></section>" });
-  const errorFor = async (data: object, at: number): Promise<string | undefined> =>
-    errorOf(await call(target, ["state_commit", { pageId: PAGE, scope: "page", opId: `00000000-0000-4000-8000-0000000009${String(at + 10)}`, ops: [{ op: "put", collection: "words", id: "n1", data }] }]));
+  const errorFor = async (written: Op, at: number): Promise<string | undefined> =>
+    errorOf(await call(target, ["state_commit", { pageId: PAGE, scope: "page", opId: `00000000-0000-4000-8000-0000000009${String(at + 10)}`, ops: [written] }]));
 
-  expect(await inTurn([...ACCEPTED.entries()], ([at, data]) => errorFor(data, at))).toStrictEqual(Array.from(ACCEPTED, () => NO_ERROR));
-  expect(await inTurn([...REFUSED.entries()], ([at, data]) => errorFor(data, at + 20))).toStrictEqual(REFUSED.map(() => "InvalidParams"));
+  expect(await inTurn([...ACCEPTED.entries()], ([at, words]) => errorFor(wordsOf(`e${String(at)}`, words), at))).toStrictEqual(Array.from(ACCEPTED, () => NO_ERROR));
+  expect(await inTurn([...REFUSED.entries()], ([at, data]) => errorFor({ op: "put", collection: "data", id: "e1", data }, at + 20))).toStrictEqual(REFUSED.map(() => "InvalidParams"));
 });
 
 test("[TYPES-1] [PAGES-23] the type has the collections of a deck, and a view that may fill the screen", () => {
   const { typeId, title, description, collections, exports, content } = slidesType(HTML);
 
   expect({ typeId, title, exports, content }).toStrictEqual({ typeId: "slides", title: "Slides", exports: {}, content: { html: HTML, permissions: { fullscreen: {} } } });
-  expect(Object.keys(collections)).toStrictEqual(["deck", "slides", "words"]);
-  expect(collections.words).toMatchObject({ schema: { $schema: "https://json-schema.org/draft/2020-12/schema" } });
-  expect([collections.deck, collections.slides]).toStrictEqual([{ live: DECK }, { live: SLIDE }]);
+  expect(Object.keys(collections)).toStrictEqual(["deck", "slides", "words", "data"]);
+  expect([collections.deck, collections.slides, collections.words]).toStrictEqual([{ live: DECK }, { live: SLIDE }, { live: WORDS }]);
   expect(description).toContain("slides");
 });
 

@@ -3,7 +3,7 @@ export { freeId } from "./edit/insert.js";
 export { type NewThing, opsFrom, type ThingOp, thingsFrom, type ThingTarget } from "./edit/ops.js";
 export { Refused } from "./edit/refused.js";
 export { EditRefused, type ThingsCode, verdictOf } from "./edit/refusal.js";
-export { type Entries, entriesIn, type EntryDraft, inRoot } from "./entries/entries.js";
+export { type Entries, entriesIn, type EntryDraft, inRoot, isSame } from "./entries/entries.js";
 export { editorOf, type EditThings } from "./live/edit.js";
 export { type LiveThings, liveThings } from "./live/kind.js";
 export type { Planned, ThingsModel } from "./live/model.js";

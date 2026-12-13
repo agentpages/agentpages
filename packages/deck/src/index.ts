@@ -1,5 +1,5 @@
 export { ELEMENT_KINDS, type ElementKind, elementFault, holdsElements, type Slide, type SlideAttributes, type SlideElement, slideFault } from "./elements/elements.js";
-export type { ElementContent, ListItem, SlideWords, TableCell } from "./html/content.js";
+export type { ElementContent, ElementData, ListItem, SlideWords, TableCell } from "./html/content.js";
 export { isDrawingAttribute, isDrawingTag } from "./html/drawing.js";
 export type { HtmlFault, HtmlFaultCode, Place } from "./html/faults/faults.js";
 export { type ItemBranch, type ItemList, itemTree } from "./html/item-tree.js";
@@ -18,7 +18,9 @@ export { STYLE_CLASS, type Theme, THEMED_KINDS, type ThemedKind, type ThemeStyle
 export { createDeckEditor } from "./tools/editor.js";
 export type { DeckDocuments } from "./tools/draft.js";
 export { idsEver } from "./tools/ids.js";
-export { type HeldWords, type Notes, type StoredWords, WORDS, wordsOn } from "./tools/words.js";
+export { readWords, wordsModel, writeWords } from "./words/document.js";
+export { dataIn, isData, type Notes, type StoredWords, type WordsForm } from "./words/forms.js";
+export { type HeldIn, type HeldWords, wordsOn } from "./words/held.js";
 export type { DeckAttributes } from "./deck/attributes.js";
 export { createDeckDocument, type DeckReading, readDeck, undoDeck } from "./deck/deck.js";
 export type { OutlineSection, OutlineSlide } from "./deck/outline.js";

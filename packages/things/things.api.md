@@ -104,6 +104,9 @@ export const ID: Rule<string>;
 export const inRoot: (entries: Entries, root: string) => ReadonlyMap<string, unknown>;
 
 // @public
+export const isSame: (held: unknown, sent: unknown) => boolean;
+
+// @public
 export interface KindRule {
     // (undocumented)
     fault: (write: PropertyWrite) => PropertyFault | undefined;

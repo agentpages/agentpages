@@ -4,7 +4,7 @@ import type { DeckReading } from "../deck/deck.js";
 import type { OutlineSection, OutlineSlide } from "../deck/outline.js";
 import type { Slide, SlideElement } from "../elements/elements.js";
 import { readSlide } from "../slide/slide.js";
-import { type HeldWords, type StoredWords, wordsOn } from "./words.js";
+import { type HeldIn, type HeldWords, wordsOn } from "../words/held.js";
 
 /** A slide as it reads, with what its elements hold. */
 export interface OpenSlide {
@@ -27,9 +27,9 @@ export interface Snapshot {
 export const within = (elements: readonly SlideElement[]): SlideElement[] => elements.flatMap((one) => [one, ...within(one.children)]);
 
 /** A slide with its words. The hashes of the model leave out what the model does not hold yet, and these add it. */
-export const openSlide = (yjs: Y.Doc, { id, stored }: { id: string; stored: ReadonlyMap<string, StoredWords> }): OpenSlide => {
+export const openSlide = (yjs: Y.Doc, { id, held }: { id: string; held: HeldIn }): OpenSlide => {
   const { slide, hash, hashes } = readSlide(yjs);
-  const words = wordsOn(stored, { id, elements: slide.elements });
+  const words = wordsOn(held, { id, elements: slide.elements });
   const heldBy = (elements: readonly SlideElement[]): unknown[] => within(elements).map((one) => words.contents.get(one.id) ?? null);
   return {
     slide,

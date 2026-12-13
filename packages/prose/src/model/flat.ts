@@ -146,9 +146,11 @@ const atomIn = ({ [KIND]: kind, ...fields }: Attrs, { into, marks }: { into: Doc
 };
 
 /** Reads an atom that an update brings. */
-export const checkAtom = (embed: unknown): void => {
+export const checkAtom = (embed: unknown): Node => {
   if (!isRecord(embed)) throw unreadable(`atom ${String(embed)}`);
-  atomIn(embed, { into: schema, marks: [] }).check();
+  const atom = atomIn(embed, { into: schema, marks: [] });
+  atom.check();
+  return atom;
 };
 
 /** Letters or an atom, with their marks. */

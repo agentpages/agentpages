@@ -1,7 +1,7 @@
 import { createBoardDocument } from "@agentpages/board";
-import { createDeckDocument, createDeckEditor, createSlideDocument } from "@agentpages/deck";
+import { createDeckDocument, createDeckEditor, createSlideDocument, wordsModel } from "@agentpages/deck";
 import { proseModel } from "@agentpages/prose";
-import { BOARD, browserTimers, DECK, PROSE, SLIDE } from "@agentpages/protocol";
+import { BOARD, browserTimers, DECK, PROSE, SLIDE, WORDS } from "@agentpages/protocol";
 import { ajvSchemaCompiler, type Ports } from "@agentpages/server";
 import { IDS } from "./ids.js";
 
@@ -15,6 +15,7 @@ export const ADAPTERS: Pick<Ports, "compiler" | "decks" | "ids" | "models" | "ti
     [PROSE, proseModel],
     [DECK, DECKS.deck.model],
     [SLIDE, DECKS.slide.model],
+    [WORDS, wordsModel],
     [BOARD, createBoardDocument({ maxElements: 5000 }).model],
   ]),
   decks: createDeckEditor(DECKS),

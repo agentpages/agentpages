@@ -234,7 +234,7 @@ test.each([
 
 test("[DECK-25] a chart that nobody wrote rows for says so", async () => {
   const deck = await viewDeck({ html: "<section><chart>{}\n\nm,A\nx,1</chart></section>" });
-  await deck.commit({ op: "delete", collection: "words", id: chartIn(deck) });
+  await deck.commit({ op: "delete", collection: "data", id: chartIn(deck) });
   await deck.pass();
 
   expect(partsIn(deck)).toStrictEqual(["p class=missing This chart has no numbers yet."]);

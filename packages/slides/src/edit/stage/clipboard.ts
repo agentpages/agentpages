@@ -2,7 +2,7 @@ import { createSlideDocument, type ElementContent, type NewThing, thingsFrom } f
 import * as v from "valibot";
 import * as Y from "yjs";
 import { wordsOfText } from "../../draw/title.js";
-import { type Contents, storedIn } from "../../words/words.js";
+import { contentIn, type Contents } from "../../words/words.js";
 import { ELEMENTS } from "../act/act.js";
 import type { Clip } from "../step/copies.js";
 import { clipOf, pasteStep } from "../step/paste.js";
@@ -23,8 +23,8 @@ const areAllowed = (things: NewThing[], random: () => number): boolean =>
 /** What elements on a clipboard hold, without what none may. */
 const contentsIn = (held: Record<string, unknown>): Contents =>
   new Map(Object.entries(held).flatMap(([id, data]): [string, ElementContent][] => {
-    const content = storedIn(data);
-    return content === undefined || "notes" in content ? [] : [[id, content]];
+    const content = contentIn(data);
+    return content === undefined ? [] : [[id, content]];
   }));
 
 /** Elements from the text of a clipboard. Undefined when it has none. */

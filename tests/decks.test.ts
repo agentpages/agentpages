@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import { agentOf, called, type Server, started } from "./support/app.ts";
 import { commitIn, doing, noticesIn, opening, sent } from "./support/deck-person.ts";
 import { type AgentDeck, elementOf, idsOn, newDeck, orderIn, PILOT, slideOf, slides, themeOf } from "./support/deck-tools.ts";
+import { wordsOf } from "./support/slides.ts";
 import { DECK_PORTS, WITH_DECKS } from "./support/stored-deck.ts";
 import { ALICE, inTurn, op, PAGE, resultOf, uuid, world } from "./support/store.ts";
 
@@ -126,9 +127,9 @@ test("[DECK-100] [DECK-101] an agent writes only what it changes of what element
 
 test("[DECK-40] what changed since a commit names the element whose words are others, and no other", async () => {
   const deck = await newDeck(PILOT);
-  await called(deck.server, ["state_commit", { pageId: PAGE, scope: "page", opId: op(50), ops: [{ op: "put", collection: "words", id: "d", data: { words: [{ text: "Three teams" }] } }] }]);
+  await called(deck.server, ["state_commit", { pageId: PAGE, scope: "page", opId: op(50), ops: [wordsOf("d", { words: [{ text: "Three teams, " }] })] }]);
 
-  await expect(deck.read({ kind: "since", seq: 1 })).resolves.toMatch(/^@s2 [0-9a-f]{8} .*\n@d [0-9a-f]{8} p "Three teams"$/u);
+  await expect(deck.read({ kind: "since", seq: 1 })).resolves.toMatch(/^@s2 [0-9a-f]{8} .*\n@d [0-9a-f]{8} p "(?:Three teams, Two teams|Two teams Three teams,)"$/u);
 });
 
 test("[DECK-34] regroups elements, and paints one over another", async () => {
@@ -245,7 +246,7 @@ test("[DECK-1] a Store that has the models of decks and nothing to edit them wit
   const { models, decks } = DECK_PORTS;
   const config = { capability: WITH_DECKS };
 
-  expect(() => world({ ports: { models }, config })).toThrow(new RangeError("The Store has the models deck and slide, and no decks to edit them with."));
+  expect(() => world({ ports: { models }, config })).toThrow(new RangeError("The Store has the models deck, slide and words, and no decks to edit them with."));
   expect(() => world({ ports: { models, decks }, config })).not.toThrow();
 });
 

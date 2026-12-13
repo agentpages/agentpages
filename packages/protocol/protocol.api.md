@@ -490,6 +490,9 @@ export const createPeer: (ports: PeerPorts, handlers: PeerHandlers) => Peer;
 export const CURSOR_PATTERN: RegExp;
 
 // @public
+export const DATA = "data";
+
+// @public
 export const DECK = "deck";
 
 // @public (undocumented)
@@ -514,7 +517,6 @@ export interface DeckEditor {
     edit(held: HeldDeck, ops: readonly DeckOp[]): LiveVerdict<DeckEdited>;
     // (undocumented)
     read(held: HeldDeck, view: DeckShown): LiveVerdict<string>;
-    readonly words: string;
 }
 
 // @public (undocumented)
@@ -1204,10 +1206,11 @@ export interface HeadsParams extends Presented {
 
 // @public
 export interface HeldDeck {
+    data: ReadonlyMap<string, Record<string, unknown>>;
     deck: LiveDocument;
     files: ReadonlySet<string>;
     slides: ReadonlyMap<string, LiveDocument>;
-    words: ReadonlyMap<string, Record<string, unknown>>;
+    words: ReadonlyMap<string, LiveDocument>;
 }
 
 // @public (undocumented)
@@ -2683,6 +2686,9 @@ export interface WindowPort {
 
 // @public
 export const windowPort: (input: WindowPort) => Port;
+
+// @public
+export const WORDS = "words";
 
 // @public
 export const WRITTEN_PATTERN: RegExp;

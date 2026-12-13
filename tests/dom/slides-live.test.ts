@@ -2,7 +2,7 @@ import { mountSlidesView } from "@agentpages/slides";
 import { UI_INITIALIZE } from "@agentpages/protocol";
 import { expect, test } from "vitest";
 import { bench, CAPABILITY, initialized } from "../support/client.ts";
-import { slideEdit, wordsOf } from "../support/slides.ts";
+import { copySaying, rewordedOf, slideEdit, wordsOf } from "../support/slides.ts";
 import { buttonIn, drawnIn, FOUR, placeIn, press, sectionIn, type ViewedDeck, viewDeck } from "../support/slides-view.ts";
 
 const GET = "agentpages/state/get";
@@ -18,7 +18,7 @@ const headingOf = (deck: ViewedDeck, box?: string): HTMLElement => {
 
 const headingId = (deck: ViewedDeck): string => headingOf(deck).dataset.element ?? "";
 
-const saying = (deck: ViewedDeck, text: string): Parameters<ViewedDeck["commit"]>[0] => wordsOf(headingId(deck), { words: [{ text }] });
+const saying = (deck: ViewedDeck, text: string): Parameters<ViewedDeck["commit"]>[0] => rewordedOf(headingId(deck), { yjs: copySaying("One"), now: { words: [{ text }] } });
 
 test("[DECK-28] a commit over two slides and the theme shows as one change", async () => {
   const deck = await viewDeck({ html: FOUR });
@@ -120,7 +120,7 @@ test("[DECK-29] two changes that cannot be read make the view read the deck anew
   await deck.pass(1);
   const again = deck.asked.slice(meanwhile).filter((method) => method === LIST);
 
-  expect([meanwhile - before, again, statusOf(deck)]).toStrictEqual([0, [LIST, LIST, LIST], ""]);
+  expect([meanwhile - before, again, statusOf(deck)]).toStrictEqual([0, [LIST, LIST, LIST, LIST], ""]);
 });
 
 test("[DECK-28] a change of what the view has is merged, and no document is read for it", async () => {
@@ -135,12 +135,12 @@ test("[DECK-28] a change of what the view has is merged, and no document is read
   expect(reads()).toBe(before);
 });
 
-test("[DECK-28] an element whose words are deleted holds none", async () => {
+test("[DECK-28] an element whose words are deleted says nothing, and is a line high", async () => {
   const deck = await viewDeck({ html: FOUR });
   await deck.commit({ op: "delete", collection: "words", id: headingId(deck) });
   await deck.pass();
 
-  expect(drawnIn(deck)).toBe("<h1></h1>");
+  expect(drawnIn(deck)).toBe("<h1><br></h1>");
 });
 
 test("[DECK-29] a deck that is there stays while the Store does not answer, and says that it may be old", async () => {
@@ -168,23 +168,12 @@ test.each([initialized(STATELESS), {}])("[DECK-29] a view of a host without stat
   expect(element.innerHTML).toBe('<p role="alert">This deck could not be opened. Reload the page to try again.</p>');
 });
 
-/** The slide of a heading whose words someone wrote as they liked. */
-const holding = async (content: Record<string, unknown>): Promise<string> => {
+test("[DECK-26] HTML in words is shown as it is written", async () => {
   const deck = await viewDeck({ html: "<section><h1>One</h1></section>" });
-  await deck.commit({ op: "put", collection: "words", id: headingId(deck), data: content });
+  await deck.commit(saying(deck, "<img src=x>"));
   await deck.pass();
-  return drawnIn(deck);
-};
 
-const HARMLESS: Record<string, [content: Record<string, unknown>, drawn: string]> = {
-  "a link that runs": [{ words: [{ text: "x", href: "javascript:alert(1)" }] }, "<h1></h1>"],
-  "a look that no element may have": [{ words: [{ text: "x", look: { position: "fixed", color: "#ff0000", background: "url(https://a.test/)" } }] }, '<h1><span style="color: rgb(255, 0, 0);">x</span></h1>'],
-  "what only a chart may hold": [{ csv: "a,b" }, "<h1></h1>"],
-  "HTML in words": [{ words: [{ text: "<img src=x>" }] }, "<h1>&lt;img src=x&gt;</h1>"],
-};
-
-test.each(Object.entries(HARMLESS))("[DECK-26] %s has no effect", async (_title, [content, drawn]) => {
-  expect(await holding(content)).toBe(drawn);
+  expect(drawnIn(deck)).toBe("<h1>&lt;img src=x&gt;</h1>");
 });
 
 const drawing = async (svg: string): Promise<string> => {

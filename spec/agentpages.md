@@ -676,7 +676,7 @@ type DocView =
 
 ### 5.8 Decks
 
-A deck is a page of a type whose collection `deck` is live under the model `deck` and whose collection `slides` is live under the model `slide` (section 6.2). An agent reads and writes slides as HTML and CSS, and edits them by op.
+A deck is a page of a type whose collection `deck` is live under the model `deck` and whose collections `slides` and `words` are live under the models `slide` and `words` (section 6.2). An agent reads and writes slides as HTML and CSS, and edits them by op.
 
 ```ts
 type DeckPlace =
@@ -991,9 +991,9 @@ interface TypeContent {
 
 The words of a slide are written so too (section 6.2), and have what a document has not: the marks `script`, with a `position` (`super` or `sub`), and `look`, with its `css`; a `look` on a `textblock` or a `cell`; and `header`, which is `true`, and `classes` on a `cell`. A `merge` that brings one of these into a document of `prose` returns `InvalidParams`. `[PROSE-60]`
 
-### 6.2 The deck and slide models
+### 6.2 The models of a deck
 
-`deck` is the model of what the slides of a deck share, and `slide` the model of one slide. The collection `deck` holds one document, `main`, and the collection `slides` one for each slide, whose id is that of the slide. A state and an update are those of Yjs 13, as in section 6.1, and here every root is a `Map` whose entries hold one JSON value each.
+`deck` is the model of what the slides of a deck share, `slide` the model of one slide, and `words` that of what one element says. The collection `deck` holds one document, `main`, and the collection `slides` one for each slide, whose id is that of the slide. A state and an update are those of Yjs 13, as in section 6.1. Every root of `deck` and `slide` is a `Map` whose entries hold one JSON value each.
 
 | Model | Root | Key | Holds |
 |---|---|---|---|
@@ -1020,7 +1020,7 @@ The words of a slide are written so too (section 6.2), and have what a document 
 **Checks.**
 
 - A `merge` that brings a root, a key or a value that is not of this section returns `InvalidParams`. Its message names the entry, what it holds and what it may hold. `[DECK-17]`
-- PROSE-20 holds for both models, and so does its `writer_taken` for a value in place of a letter. `[DECK-18]`
+- PROSE-20 holds for `deck` and `slide`, and so does its `writer_taken` for a value in place of a letter. `[DECK-18]`
 - A Store may limit how many elements a slide holds, how many slides and sections a deck, and how many styles a theme. A `merge` that leaves more than it found and more than that returns `LimitExceeded`, and so does one that leaves a thing more than 64 deep in others. `[DECK-19]`
 - The hash of a thing is eight digits of its properties and of what it holds, in order. Its id and its place are no part of it. `[DECK-20]`
 
@@ -1059,16 +1059,27 @@ The words of a slide are written so too (section 6.2), and have what a document 
 | `drawing` | `alt` |
 | `frame` | `page`, the `pageId` of another page, `alt` |
 
-The words of a text, the rows of a chart and the source of a drawing are not part of this version of the model.
+**Words.** A document of `words` is text, with the states and updates of section 6.1 and all that holds for them there, but only what this table has. `[DECK-102]`
+
+| What | Has |
+|---|---|
+| `textblock` | `kind` `paragraph`, `bullet` or `ordered`; `depth` from 0 to 8; `look` |
+| `table` | `depth` 0 and `header` `false`, for each cell says whether it is a head |
+| `cell` | `colspan`, `rowspan`, `header`, `look`, and `classes`, the ids of its styles with a space between |
+| Marks | `bold`, `italic`, `underline`, `strike`, `code`, `script`, `link`, `look` |
+
+- A `look` is CSS: properties of the table of looks above, each once, as `name:value`, ascending by code unit, with `;` between. `[DECK-103]`
+- The `tag` of a text says how its words are read. Of a `table` they are the rows, of a `ul` or an `ol` each block is an item, and of any other tag all blocks are one text, with a line break between two. Words of a `table` that are in no row are a row each. `[DECK-104]`
 
 ### 6.3 The type of slides
 
-A page of the type `slides` is a deck. Its collections are `deck` and `slides` (section 6.2), and `words`, which holds what the model does not have yet. What an element holds is the document with its id: `{ words }`, `{ items }`, `{ rows }`, `{ csv }` or `{ svg }`. The notes of a slide are the document with the id of the slide: `{ notes }`, a list of paragraphs.
+A page of the type `slides` is a deck. Its collections are `deck`, `slides` and `words`, live under the models of section 6.2, and `data`. What an element says is the document of `words` with its id, and the notes of a slide are the one with the id of the slide, a paragraph each. The rows of a chart are the document of `data` with its id, `{ csv }`, and the source of a drawing is `{ svg }`.
 
 - Nothing in a deck, be it a slide, a section, a style or an element, gets the id that another of them has or had. `[DECK-99]`
-- What makes elements writes what they hold in the same commit, and no document of `words` but theirs. So of two who add to one slide at once both keep all that they added. `[DECK-100]`
+- What makes elements writes what they hold in the same commit, and no document of `words` or `data` but theirs. So of two who add to one slide at once both keep all that they added. `[DECK-100]`
 - A delete leaves what an element holds where it is, so an undo brings the element back with it, as it was last written. `[DECK-101]`
-- Rough: of two who write what one element holds at once, one stands, whole. The same is so of the notes of a slide.
+- Two who write in one element at once both keep what they wrote: whoever makes an element say something else writes only what differs. `[DECK-105]`
+- Rough: of two who write the rows of one chart or the source of one drawing at once, one stands, whole.
 
 - The view draws a slide from its documents alone, at the size of the deck, and then scales it to the room there is. So a slide looks the same on the stage, in a show, in the strip of slides and in a picture of `pages_render`. `[DECK-25]`
 - Nothing of a slide runs, is loaded from an address, or has an effect on the view around it. A drawing keeps only what a drawing may have. A `frame` shows its `alt` in place of the page. `[DECK-26]`

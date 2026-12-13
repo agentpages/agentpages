@@ -1,7 +1,8 @@
-import { createDeckDocument, createSlideDocument, type HtmlSlide, type NewThing, propertiesOf, type StoredWords, type Style, type Theme, thingOf, type ThingOp, WORDS } from "@agentpages/deck";
-import { DECK, MAIN, type Op, SLIDES } from "@agentpages/protocol";
+import { createDeckDocument, createSlideDocument, type HtmlSlide, type NewThing, propertiesOf, type StoredWords, type WordsForm, type Style, type Theme, thingOf, type ThingOp, isData, writeWords } from "@agentpages/deck";
+import { DATA, DECK, MAIN, type Op, SLIDES, toBase64, WORDS } from "@agentpages/protocol";
 import * as Y from "yjs";
 import { accepted, NO_THEME } from "./deck-html.ts";
+import { seeded } from "./random.ts";
 import { type CopyEdit, editOf, merge } from "./live-ops.ts";
 
 const SLIDE_DOCUMENT = createSlideDocument({ maxElements: 1000 });
@@ -19,8 +20,31 @@ const slideOps = (slide: HtmlSlide["slide"]): ThingOp[] => [
   { op: "insert", root: "elements", things: slide.elements.map(thingOf), at: { side: "end" } },
 ];
 
-/** An op that writes what an element holds, or the notes of a slide. */
-export const wordsOf = (id: string, words: StoredWords): Op => ({ op: "put", collection: WORDS, id, data: { ...words } });
+/** A Yjs client for who writes something first, the same each time. */
+const clientFor = (form: WordsForm): number => Buffer.from(JSON.stringify(form)).reduce((sum, byte) => (sum * 31 + byte) % 1_000_003, 7);
+
+/** A copy of a document of words as `wordsOf` first wrote it, which is the same each time. */
+const firstWords = (form: WordsForm): Y.Doc => {
+  const yjs = new Y.Doc();
+  yjs.clientID = clientFor(form);
+  writeWords(yjs, { form, random: seeded(1) });
+  return yjs;
+};
+
+/** An op that first writes what an element holds, or the notes of a slide. */
+export const wordsOf = (id: string, words: StoredWords): Op =>
+  isData(words) ? { op: "put", collection: DATA, id, data: { ...words } } : merge(WORDS, { id, update: toBase64(Y.encodeStateAsUpdate(firstWords(words))) });
+
+/** A copy of the words of an element that `wordsOf` wrote some text in. */
+export const copySaying = (text: string): Y.Doc => firstWords({ words: [{ text }] });
+
+/** An op that makes an element say something else, of whose words `yjs` is a copy. */
+export const rewordedOf = (id: string, { yjs, now }: { yjs: Y.Doc; now: WordsForm }): Op => {
+  const known = Y.encodeStateVector(yjs);
+  yjs.clientID = 1_000_003 + clientFor(now);
+  writeWords(yjs, { form: now, random: seeded(2) });
+  return merge(WORDS, { id, update: toBase64(Y.encodeStateAsUpdate(yjs, known)) });
+};
 
 const named = (kind: string, look: Style): [string, string][] => Object.entries<string>(look).map(([name, value]) => [`${kind}/${name}`, value]);
 

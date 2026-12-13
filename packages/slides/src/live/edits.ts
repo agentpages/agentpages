@@ -1,9 +1,8 @@
 import type { State } from "@agentpages/client";
-import { createDeckDocument, createSlideDocument, type LiveThings, type StoredWords, type ThingOp, type Undo, undoDeck, undoSlide } from "@agentpages/deck";
+import { createDeckDocument, createSlideDocument, isData, type LiveThings, type StoredWords, type ThingOp, type Undo, undoDeck, undoSlide, writeWords } from "@agentpages/deck";
 import { refusalOf, type StepFault } from "@agentpages/parts";
-import { DECK, MAIN, type Op, SLIDES, toBase64 } from "@agentpages/protocol";
+import { DATA, DECK, MAIN, type Op, SLIDES, toBase64, WORDS } from "@agentpages/protocol";
 import * as Y from "yjs";
-import { wordsOp } from "../words/words.js";
 import { Copy, type DeckPart } from "./copy.js";
 import { DeckHistory, type StepPlace } from "./history.js";
 
@@ -62,8 +61,7 @@ export class Edits {
     const parts: [EditedPart, readonly ThingOp[]][] = [[{ collection: DECK, id: MAIN }, deck], ...[...slides].map(([id, ops]): [EditedPart, readonly ThingOp[]] => [{ collection: SLIDES, id }, ops])];
     for (const [part, ops] of parts) if (ops.length > 0) this.#edit(part, ops);
     this.history.add(place);
-    for (const [id, held] of words) this.copy.hold(id, held);
-    this.#save([...words].map(([id, held]) => wordsOp(id, held)));
+    this.#save([...words].flatMap(([id, held]) => this.#hold(id, held)));
   }
 
   /** Takes back or does again the last step. Returns where it was, or undefined when there is none. */
@@ -80,10 +78,20 @@ export class Edits {
     if (!verdict.ok) throw new Error(verdict.refusal.message);
   }
 
-  #save(words: readonly Op[]): void {
+  /** Writes what an element that the step makes holds, or the notes of a slide. Returns the op of what is no live document. */
+  #hold(id: string, held: StoredWords): Op[] {
+    if (!isData(held)) {
+      writeWords(this.copy.yjs({ collection: WORDS, id }), { form: held, random: this.#ports.random });
+      return [];
+    }
+    this.copy.hold(id, { ...held });
+    return [{ op: "put", collection: DATA, id, data: { ...held } }];
+  }
+
+  #save(puts: readonly Op[]): void {
     const merges = [...this.#written.values()].map(({ part: { collection, id }, updates }): Op => ({ op: "merge", collection, id, update: toBase64(Y.mergeUpdates(updates)) }));
     this.#written = new Map();
-    const ops = [...merges, ...words];
+    const ops = [...merges, ...puts];
     if (ops.length > 0) void this.#send(ops);
   }
 

@@ -1,5 +1,6 @@
 ---
 "@agentpages/prose": minor
+"@agentpages/things": minor
 "@agentpages/deck": minor
 "@agentpages/slides": minor
 "@agentpages/protocol": minor

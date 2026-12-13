@@ -1,6 +1,6 @@
 import type { SlideElement } from "../elements/elements.js";
 import { type Listed, listedIn, type OpenSlide, type Snapshot, within } from "./snapshot.js";
-import { textOf } from "./words.js";
+import { textOf } from "../words/held.js";
 
 const MOST_SHOWN = 48;
 

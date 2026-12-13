@@ -1,4 +1,4 @@
-import { isStyleName, type StoredWords, type Style, styleFault } from "@agentpages/deck";
+import { type ElementContent, isStyleName, type Style, styleFault } from "@agentpages/deck";
 import { LINK_PATTERN } from "@agentpages/prose";
 import * as v from "valibot";
 
@@ -30,12 +30,11 @@ const ItemSchema = v.strictObject({ depth: v.pipe(v.number(), v.integer(), v.min
 
 const CellSchema = v.strictObject({ header: v.boolean(), colspan: Span, rowspan: Span, classes: v.array(v.string()), style: LookSchema, words: LineSchema });
 
-/** A document of `WORDS`. */
-export const StoredWordsSchema: v.GenericSchema<unknown, StoredWords> = v.union([
+/** What an element holds. */
+export const ElementContentSchema: v.GenericSchema<unknown, ElementContent> = v.union([
   v.strictObject({ words: LineSchema }),
   v.strictObject({ items: v.array(ItemSchema) }),
   v.strictObject({ rows: v.array(v.array(CellSchema)) }),
   v.strictObject({ csv: v.string() }),
   v.strictObject({ svg: v.string() }),
-  v.strictObject({ notes: v.array(LineSchema) }),
 ]);

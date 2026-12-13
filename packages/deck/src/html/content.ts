@@ -33,5 +33,11 @@ export interface TableCell {
   words: SlideWords[];
 }
 
-/** What an element holds that is not part of its properties: the words of a text, the rows of a chart, the source of a drawing. */
-export type ElementContent = { words: SlideWords[] } | { items: ListItem[] } | { rows: TableCell[][] } | { csv: string } | { svg: string };
+/** What a text holds: its words, the items of a list, or the rows of a table. */
+export type ElementText = { words: SlideWords[] } | { items: ListItem[] } | { rows: TableCell[][] };
+
+/** What an element holds that is no text: the rows of a chart, or the source of a drawing. */
+export type ElementData = { csv: string } | { svg: string };
+
+/** What an element holds that is not part of its properties. */
+export type ElementContent = ElementText | ElementData;

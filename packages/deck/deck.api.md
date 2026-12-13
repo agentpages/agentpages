@@ -7,8 +7,10 @@
 import { DeckEditor } from '@agentpages/protocol';
 import { faultMessage } from '@agentpages/things';
 import { freeId } from '@agentpages/things';
+import { LiveModel } from '@agentpages/protocol';
 import { LiveThings } from '@agentpages/things';
 import { NewThing } from '@agentpages/things';
+import { Node as Node_2 } from 'prosemirror-model';
 import { PropertyCode } from '@agentpages/things';
 import { PropertyFault } from '@agentpages/things';
 import { PropertyWrite } from '@agentpages/things';
@@ -32,6 +34,9 @@ export const createDeckEditor: (documents: DeckDocuments) => DeckEditor;
 export const createSlideDocument: (input: {
     maxElements: number;
 }) => LiveThings;
+
+// @public
+export const dataIn: (documents: ReadonlyMap<string, Record<string, unknown>>) => Map<string, ElementData>;
 
 // @public
 export interface DeckAttributes {
@@ -135,14 +140,13 @@ export interface ElementAttributes {
     y?: string[];
 }
 
+// Warning: (ae-forgotten-export) The symbol "ElementText" needs to be exported by the entry point index.d.ts
+//
 // @public
-export type ElementContent = {
-    words: SlideWords[];
-} | {
-    items: ListItem[];
-} | {
-    rows: TableCell[][];
-} | {
+export type ElementContent = ElementText | ElementData;
+
+// @public
+export type ElementData = {
     csv: string;
 } | {
     svg: string;
@@ -157,6 +161,12 @@ export type ElementKind = (typeof ELEMENT_KINDS)[number];
 export { faultMessage }
 
 export { freeId }
+
+// @public
+export interface HeldIn {
+    data: Pick<ReadonlyMap<string, ElementData>, "get">;
+    words: Pick<ReadonlyMap<string, Node_2>, "get">;
+}
 
 // @public
 export interface HeldWords extends Notes {
@@ -231,6 +241,9 @@ export const INHERITED: readonly InheritedName[];
 
 // @public
 export type InheritedName = "color" | "font-family" | "font-size" | "font-weight" | "font-style" | "font-variant-numeric" | "line-height" | "letter-spacing" | "text-align" | "text-transform" | "text-shadow" | "white-space" | "writing-mode";
+
+// @public
+export const isData: (stored: StoredWords) => stored is ElementData;
 
 // @public
 export const isDrawingAttribute: (name: string, value: string) => boolean;
@@ -358,6 +371,9 @@ export const readHtml: (input: HtmlInput) => {
 // @public
 export const readSlide: (yjs: Y.Doc) => SlideReading;
 
+// @public
+export const readWords: (yjs: Y.Doc) => Node_2;
+
 export { Rule }
 
 // @public
@@ -429,7 +445,7 @@ export interface SlideWords {
 }
 
 // @public
-export type StoredWords = ElementContent | Notes;
+export type StoredWords = WordsForm | ElementData;
 
 // @public
 export type Style = { [N in StyleName]?: string; };
@@ -531,10 +547,13 @@ export const undoDeck: (yjs: Y.Doc) => Undo;
 export const undoSlide: (yjs: Y.Doc) => Undo;
 
 // @public
-export const WORDS = "words";
+export type WordsForm = ElementText | Notes;
 
 // @public
-export const wordsOn: (stored: ReadonlyMap<string, StoredWords>, input: {
+export const wordsModel: LiveModel;
+
+// @public
+export const wordsOn: (held: HeldIn, input: {
     id: string;
     elements: readonly SlideElement[];
 }) => HeldWords;
@@ -547,6 +566,12 @@ export const writeSlide: (input: HtmlSlide, source: HtmlSource) => string;
 
 // @public
 export const writeTheme: (theme: Theme) => string;
+
+// @public
+export const writeWords: (yjs: Y.Doc, input: {
+    form: WordsForm;
+    random: () => number;
+}) => void;
 
 // Warnings were encountered during analysis:
 //

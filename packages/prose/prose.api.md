@@ -12,7 +12,9 @@ import { DocView } from '@agentpages/protocol';
 import { ErrorName } from '@agentpages/protocol';
 import { Fragment } from 'prosemirror-model';
 import { LiveModel } from '@agentpages/protocol';
+import { LiveVerdict } from '@agentpages/protocol';
 import { MAIN } from '@agentpages/protocol';
+import { Mark } from 'prosemirror-model';
 import { Node as Node_2 } from 'prosemirror-model';
 import { Schema } from 'prosemirror-model';
 import { Transform } from 'prosemirror-transform';
@@ -85,6 +87,9 @@ export const differenceOf: (was: Fragment, now: Fragment) => Difference | null;
 export type DocSchema = Schema<NodeName, MarkName>;
 
 // @public
+export const documentIn: (yjs: Y.Doc) => Node_2;
+
+// @public
 export const edit: (doc: Node_2, input: Edits) => EditResult;
 
 // @public (undocumented)
@@ -105,6 +110,9 @@ export interface Edits {
 
 // @public (undocumented)
 export const endOf: (input: Pick<Block, "node" | "pos">) => number;
+
+// @public
+export const filled: (grid: Grid) => Grid;
 
 // @public
 export const freshId: (taken: Set<unknown>, random: Random) => string;
@@ -178,6 +186,9 @@ export const LINK_PATTERN: RegExp;
 export const LOOK = "look";
 
 // @public
+export type LookMarkName = "script" | "look";
+
+// @public
 export const LOOSE = "";
 
 export { MAIN }
@@ -201,7 +212,20 @@ export const parseMarkdown: (markdown: string) => Written;
 export const printMarkdown: (blocks: readonly Node_2[]) => string;
 
 // @public
+export interface ProseEdited {
+    // (undocumented)
+    answer: unknown;
+    // (undocumented)
+    now: Node_2;
+    // (undocumented)
+    write: (yjs: Y.Doc) => void;
+}
+
+// @public
 export const proseModel: LiveModel;
+
+// @public
+export const proseOf: (input: ProseUse) => LiveModel;
 
 // @public
 export interface ProseRefusal {
@@ -215,6 +239,19 @@ export interface ProseRefusal {
     // (undocumented)
     message: string;
     opIndex?: number;
+}
+
+// @public
+export interface ProseUse {
+    // (undocumented)
+    edit: (was: Node_2, asked: {
+        edit: unknown;
+        random: Random;
+    }) => LiveVerdict<ProseEdited>;
+    // (undocumented)
+    read: (now: Node_2, view: unknown) => LiveVerdict<unknown>;
+    // (undocumented)
+    strayIn: StrayIn;
 }
 
 // @public
@@ -237,6 +274,12 @@ export type RefusalCode = "guard_mismatch" | "find_none" | "block_gone" | "guard
 export const repairIds: (edit: Transform, random: Random) => void;
 
 // @public
+export const rewritten: (doc: Node_2, input: {
+    blocks: readonly Node_2[];
+    random: Random;
+}) => Node_2;
+
+// @public
 export interface Run {
     // (undocumented)
     marker: Y.Map<unknown> | null;
@@ -255,8 +298,6 @@ export const runsIn: (text: Y.Text) => Run[];
 // @public
 export const sayRedone: (text: Y.Text, redone: Redone) => void;
 
-// Warning: (ae-forgotten-export) The symbol "LookMarkName" needs to be exported by the entry point index.d.ts
-//
 // @public
 export const schema: Schema<NodeName, MarkName | LookMarkName>;
 
@@ -285,6 +326,9 @@ export const startOf: (nodes: readonly Node_2[]) => number;
 
 // @public
 export const stepsWritten: (text: Y.Text, input: [readonly Transform[], Writing]) => boolean;
+
+// @public
+export type StrayIn = (read: Mark | Node_2) => string | undefined;
 
 // @public
 export type TableArea = Omit<Slot, "node" | "at">;
@@ -342,6 +386,9 @@ export interface Written {
     // (undocumented)
     notices: string[];
 }
+
+// @public
+export const writtenAndSaid: (yjs: Y.Doc, input: [Node_2, Node_2]) => void;
 
 // @public
 export const yjsOf: (input: Y.Text) => Y.Doc;

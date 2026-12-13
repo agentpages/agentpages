@@ -6,7 +6,7 @@ import type { Draft } from "./draft.js";
 import type { ReadIn } from "./html.js";
 import { propertiesOf, thingOf } from "../elements/thing.js";
 import { within } from "./snapshot.js";
-import type { HeldWords } from "./words.js";
+import type { HeldWords } from "../words/held.js";
 
 /** Of what some elements hold, that which the elements of a slide hold. */
 export const heldOn = ({ elements }: Pick<Slide, "elements">, contents: ReadonlyMap<string, ElementContent>): Map<string, ElementContent> =>

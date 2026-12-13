@@ -1,7 +1,7 @@
 import type { State } from "@agentpages/client";
-import { type DeckReading, type HeldWords, type Slide, WORDS } from "@agentpages/deck";
+import { type DeckReading, type HeldWords, type Slide } from "@agentpages/deck";
 import type { FollowedPage } from "@agentpages/parts";
-import { type Cancel, DECK, MAIN, SLIDES, type Timers } from "@agentpages/protocol";
+import { type Cancel, DATA, DECK, MAIN, SLIDES, type Timers, WORDS } from "@agentpages/protocol";
 import { createIds } from "./ids.js";
 import { type DeckStep, Edits } from "./edits.js";
 import type { StepPlace } from "./history.js";
@@ -45,7 +45,7 @@ export class DeckFeed {
 
   follow(): void {
     this.#stop = this.#ports.state.follow(
-      { scope: "page", collections: [DECK, SLIDES, WORDS] },
+      { scope: "page", collections: [DECK, SLIDES, WORDS, DATA] },
       {
         reset: (documents) => {
           this.#reading = Symbol("reading");

@@ -1,6 +1,6 @@
 # @agentpages/things
 
-What the live documents of [agentpages](../../README.md) that hold things share, such as the elements of a slide: ids, kinds, places and properties, and how the edits of several people to them merge. It knows no kind of thing, no Store and no DOM. [The spec](../../spec/agentpages.md#62-the-deck-and-slide-models) says what its bytes are.
+What the live documents of [agentpages](../../README.md) that hold things share, such as the elements of a slide: ids, kinds, places and properties, and how the edits of several people to them merge. It knows no kind of thing, no Store and no DOM. [The spec](../../spec/agentpages.md#62-the-models-of-a-deck) says what its bytes are.
 
 | Folder | Holds |
 |---|---|

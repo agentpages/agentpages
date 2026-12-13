@@ -31,7 +31,6 @@
     "@agentpages/parts": "workspace:^",
     "@agentpages/prose": "workspace:^",
     "@agentpages/protocol": "workspace:^",
-    "@valibot/to-json-schema": "^1.8.0",
     "valibot": "^1.5.0",
     "yjs": "^13.6.33"
   }

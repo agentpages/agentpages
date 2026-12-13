@@ -1,5 +1,5 @@
-import { createDeckDocument, createDeckEditor, createSlideDocument } from "@agentpages/deck";
-import { DECK, fromBase64, type Op, SLIDE } from "@agentpages/protocol";
+import { createDeckDocument, createDeckEditor, createSlideDocument, wordsModel } from "@agentpages/deck";
+import { DECK, fromBase64, type Op, SLIDE, WORDS } from "@agentpages/protocol";
 import type { Ports, StoreConfig } from "@agentpages/server";
 import { slidesType } from "@agentpages/slides";
 import * as Y from "yjs";
@@ -14,6 +14,7 @@ export const DECK_PORTS: Required<Pick<Ports, "models" | "decks">> = {
   models: new Map([
     [DECK, DOCUMENTS.deck.model],
     [SLIDE, DOCUMENTS.slide.model],
+    [WORDS, wordsModel],
   ]),
   decks: createDeckEditor(DOCUMENTS),
 };

@@ -32,8 +32,8 @@ const CHANGED: Record<string, [html: string, drawn: string]> = {
   "a link over two marks is one": ['<p>see <a href="https://a.test/">the <b>site</b></a></p>', '<p>see <a href="https://a.test/" rel="noopener"><span style="text-decoration: underline;">the </span><b style="text-decoration: underline;">site</b></a></p>'],
   "a link has the line that its look says": ['<p><a href="https://a.test/" style="text-decoration:none">a</a></p>', '<p><a href="https://a.test/" rel="noopener"><span style="text-decoration: none;">a</span></a></p>'],
   "a table has its heads, its cells over several others, and their looks": [
-    '<table><tr><th>h</th><th colspan="2">i</th></tr><tr><td rowspan="2" style="color:#ff0000">a</td><td>b</td><td>c</td></tr></table>',
-    '<table><tbody><tr><th>h</th><th colspan="2">i</th></tr><tr><td rowspan="2" style="color: rgb(255, 0, 0);">a</td><td>b</td><td>c</td></tr></tbody></table>',
+    '<table><tr><th>h</th><th colspan="2">i</th></tr><tr><td rowspan="2" style="color:#ff0000">a</td><td>b</td><td>c</td></tr><tr><td>d</td><td>e</td></tr></table>',
+    '<table><tbody><tr><th>h</th><th colspan="2">i</th></tr><tr><td rowspan="2" style="color: rgb(255, 0, 0);">a</td><td>b</td><td>c</td></tr><tr><td>d</td><td>e</td></tr></tbody></table>',
   ],
 };
 

@@ -7,8 +7,10 @@ export interface HeldDeck {
   deck: LiveDocument;
   /** Each slide that is or was in it, by its id. */
   slides: ReadonlyMap<string, LiveDocument>;
-  /** The documents of the collection that `DeckEditor` names, by their ids. */
-  words: ReadonlyMap<string, Record<string, unknown>>;
+  /** What the elements say and the notes of the slides: the documents of `WORDS`. */
+  words: ReadonlyMap<string, LiveDocument>;
+  /** What else the elements hold: the documents of `DATA`. */
+  data: ReadonlyMap<string, Record<string, unknown>>;
   /** The ids of the files of its page. */
   files: ReadonlySet<string>;
 }
@@ -29,8 +31,6 @@ export type DeckShown = Exclude<DeckView, { kind: "since" }>;
 
 /** What a Store asks of whoever knows what a deck holds. It keeps nothing between two calls, and changes nothing it is given. */
 export interface DeckEditor {
-  /** The collection of what the elements of slides hold, with a document for each element and one for the notes of a slide, until the model `SLIDE` has it. */
-  readonly words: string;
   /** What some ops do to a deck, all of them or none. */
   edit(held: HeldDeck, ops: readonly DeckOp[]): LiveVerdict<DeckEdited>;
   read(held: HeldDeck, view: DeckShown): LiveVerdict<string>;

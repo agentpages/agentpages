@@ -4,7 +4,7 @@ import { writeElements, writeSlide, writeTheme } from "../html/write/write.js";
 import { deckLine, elementLine, quoted, slideLines } from "./lines.js";
 import { elementsIn, type OpenSlide, type Snapshot, within } from "./snapshot.js";
 import { foundIn, mustBeSlide } from "./targets.js";
-import { notesText, textOf } from "./words.js";
+import { notesText, textOf } from "../words/held.js";
 
 const outlineOf = (snapshot: Snapshot): string => {
   const lines = [...slideLines(snapshot).values()];
