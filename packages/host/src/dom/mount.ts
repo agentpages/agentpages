@@ -10,12 +10,17 @@ export interface Frame {
   readonly contentWindow: { postMessage(message: unknown, targetOrigin: string): void } | null;
 }
 
+/** Posts to what is in a frame, as long as it is of the origin of `frame.src`. */
+export const postTo =
+  (frame: Frame) =>
+  (message: unknown): void => {
+    frame.contentWindow?.postMessage(message, new URL(frame.src).origin);
+  };
+
 const framePort = (frame: Frame): Port => {
   const { origin } = new URL(frame.src);
   return windowPort({
-    post: (message) => {
-      frame.contentWindow?.postMessage(message, origin);
-    },
+    post: postTo(frame),
     accepts: (event) => event.source === frame.contentWindow && event.origin === origin,
   });
 };
