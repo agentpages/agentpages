@@ -20,8 +20,11 @@ export const editDeck = async (page: Page, { command, html }: { command: Deploym
   return openEditor(page, deck);
 };
 
+/** Opens a deck to change it, with a click beside the slide: a browser does not always give a frame the focus that it takes when it opens. */
 export const openEditor = async (page: Page, deck: PublishedDeck): Promise<OpenEditor> => {
   const view = await openDeck(page, deck);
+  await view.getByRole("application").waitFor();
+  await view.locator(".stage").click({ position: { x: 4, y: 4 } });
   await expect(view.getByRole("application")).toBeFocused();
   return { deck, page, view };
 };
