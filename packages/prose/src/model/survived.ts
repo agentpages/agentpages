@@ -1,6 +1,6 @@
 import type { Node } from "prosemirror-model";
 import type { Transform } from "prosemirror-transform";
-import { blocksBetween } from "./between.js";
+import { type Between, blocksBetween } from "./between.js";
 import { startOf } from "./flat.js";
 import { type Piece, piecesOf } from "./pieces.js";
 import { byKey } from "./ranges.js";
@@ -70,13 +70,39 @@ export interface EditsOutcome {
   stay: ReadonlySet<string>;
 }
 
+/** How many of some blocks come before the first that holds a moved piece. */
+const unmovedIn = (blocks: readonly Node[], isMoved: readonly boolean[]): number => {
+  let at = 0;
+  const first = blocks.findIndex((block) => {
+    const start = at;
+    at += piecesOf([block]).length;
+    return isMoved.slice(start, at).includes(true);
+  });
+  return first === -1 ? blocks.length : first;
+};
+
+/**
+ * The blocks from the first that some edits changed to the last. One that went where its copy was reads as if nothing
+ * had changed there, so what moved is among them too.
+ */
+const changedBlocks = ([before, after]: [Node, Node], survivors: readonly (Survivor | undefined)[]): Between | null => {
+  const between = blocksBetween(before, after);
+  if (between === null) return null;
+  const longer = piecesOf(after.children).length - survivors.length;
+  const movedBy = (by: number): boolean[] => survivors.map((survivor, at) => survivor?.at !== at + by);
+  const first = Math.min(between.first, unmovedIn(before.children, movedBy(0)));
+  const last = Math.min(before.childCount - between.first - between.blocks[0].length, unmovedIn(before.children.toReversed(), movedBy(longer).toReversed()));
+  return { first, blocks: [before.children.slice(first, before.childCount - last), after.children.slice(first, after.childCount - last)] };
+};
+
 /** What some edits came to. A piece is the same one after them, also when they gave it another name, and no other piece is. */
 export const outcomeOf = ([before, after]: [Node, Node], edits: readonly Transform[]): EditsOutcome | null => {
-  const between = blocksBetween(before, after);
+  const everywhere = survivorsAfter(piecesOf(before.children), edits);
+  const between = changedBlocks([before, after], everywhere);
   if (between === null) return null;
   const { first, blocks } = between;
   const [all, skipped] = [piecesOf(after.children), piecesOf(before.children.slice(0, first)).length];
-  const survivors = survivorsAfter(piecesOf(before.children), edits).slice(skipped);
+  const survivors = everywhere.slice(skipped);
   const names = survivors.map((survivor) => (survivor === undefined ? undefined : all[survivor.at]?.key));
   const known = new Set(names);
   const was = piecesOf(blocks[0]).map((piece, at) => Object.assign(piece, { key: names[at] ?? (known.has(piece.key) ? `gone ${String(at)}` : piece.key) }));

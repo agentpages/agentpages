@@ -26,7 +26,7 @@ export const blockAfter = (doc: Node, pos: number): number => {
 };
 
 /** Blocks of two documents that differ: how many come before them in both, and which they are in each. */
-interface Between {
+export interface Between {
   first: number;
   blocks: [was: readonly Node[], now: readonly Node[]];
 }

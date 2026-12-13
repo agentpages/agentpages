@@ -1,4 +1,4 @@
-import { againOf, blocksIn, repairIds, schema, stepsWritten, yjsOf } from "@agentpages/prose";
+import { againOf, blocksIn, complete, repairIds, schema, stepsWritten, yjsOf } from "@agentpages/prose";
 import { Transform } from "prosemirror-transform";
 import { expect, test } from "vitest";
 import { seeded } from "./support/random.ts";
@@ -62,4 +62,19 @@ test("[PROSE-19] [PROSE-46] when a large table is moved, each update that writes
 
   expect(coming.length).toBeGreaterThan(4);
   expect(coming.filter(({ letters, said }) => said < letters - before)).toStrictEqual([]);
+});
+
+test("[PROSE-19] blocks that move past others of the same names and words are said to be written again", () => {
+  const names = ["one", "two", "three"];
+  const parts = [...names, "one", "two", "last"].flatMap((name) => [`words of ${name}`, bullet(name)]);
+  const text = textOf(parts);
+  const move = new Transform(schema.node("doc", null, blocksIn(text)));
+  const moved = move.doc.children.slice(0, names.length);
+  move.insert(move.doc.content.size, moved).delete(0, moved.reduce((sum, { nodeSize }) => sum + nodeSize, 0));
+  const completing = new Transform(move.doc);
+  complete(completing, seeded(1));
+  stepsWritten(text, [[move, completing], { most: 600 }]);
+
+  expect(blocksIn(text).map(({ textContent }) => textContent)).toStrictEqual(["one", "two", "last", ...names].map((name) => `words of ${name}`));
+  expect(againIn(yjsOf(text))).toBe(names.reduce((sum, name) => sum + `words of ${name}`.length + 1, 0));
 });

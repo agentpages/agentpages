@@ -19,7 +19,7 @@ const allSaved = async ({ doc }: Play): Promise<void> => {
 };
 
 /** Plays that once lost or doubled letters, or had a save refused. */
-const ONCE_WRONG = [15, 18, 22, 30, 46, 73, 76, 78, 97, 121, 146, 185, 190, 253, 256, 275, 287].map((seed) => 3_000_000 + seed);
+const ONCE_WRONG = [15, 18, 22, 30, 46, 73, 76, 78, 97, 121, 146, 185, 190, 253, 256, 275, 287, 963].map((seed) => 3_000_000 + seed);
 
 const SEEDS = seedsOf([...ONCE_WRONG, ...Array.from({ length: 12 }, (_each, seed) => seed * 104_729 + 11)]);
 
