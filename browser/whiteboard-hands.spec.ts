@@ -4,7 +4,7 @@ import { PLAN } from "../tests/support/drawn-boards.ts";
 import { editBoard, elementIn, openBoard, publishBoard } from "./support/board.ts";
 import { drag, middleOf } from "./support/edit.ts";
 import { test } from "./support/test.ts";
-import { publishTyped } from "./support/typed-page.ts";
+import { publishTyped, type TypedPage } from "./support/typed-page.ts";
 
 const noteIn = (view: FrameLocator, words: string): Locator => view.locator("[data-id].sticky", { hasText: words });
 
@@ -70,16 +70,23 @@ test("[WHITEBOARD-4] [BOARD-19] an arrow that is drawn between two elements has 
   expect(Math.abs(followed.right - drawn.right - 120)).toBeLessThan(12);
 });
 
-test("[WHITEBOARD-9] what is copied from one board by the keys is pasted on another", async ({ page, context, command }) => {
+/** Copies an element of the plan by the keys, and pastes it on another board. Gives the view of that. */
+const pasteOn = async (page: Page, { command, copied, board }: { command: Deployment; copied: string; board: TypedPage }): Promise<FrameLocator> => {
   const { view } = await editBoard(page, { command, elements: PLAN });
-  const other = await context.newPage();
-  const there = await openBoard(other, await publishBoard(command, [{ id: "n", kind: "sticky", set: { at: [2000, 0], text: "Here already" } }]));
+  const other = await page.context().newPage();
+  const there = await openBoard(other, board);
   await page.bringToFront();
-  await noteIn(view, "Love the dark mode").click();
+  await elementIn(view, copied).click();
   await page.keyboard.press("ControlOrMeta+c");
   await other.bringToFront();
   await there.getByRole("button", { name: "Select" }).click();
   await other.keyboard.press("ControlOrMeta+v");
+  return there;
+};
+
+test("[WHITEBOARD-9] what is copied from one board by the keys is pasted on another", async ({ page, command }) => {
+  const board = await publishBoard(command, [{ id: "n", kind: "sticky", set: { at: [2000, 0], text: "Here already" } }]);
+  const there = await pasteOn(page, { command, copied: "n4", board });
 
   await expect(there.locator("[data-id].sticky")).toHaveCount(5);
   await expect(noteIn(there, "Love the dark mode")).toBeVisible();
@@ -99,16 +106,8 @@ test("[WHITEBOARD-7] a text that is made narrower is as high as its words are in
   expect(height).toBe(words);
 });
 
-test("[BOARD-37] a picture that is pasted on another page is seen there", async ({ page, context, command }) => {
-  const { view } = await editBoard(page, { command, elements: PLAN });
-  const other = await context.newPage();
-  const there = await openBoard(other, await publishTyped(command, { typeId: "whiteboard", title: "Another" }));
-  await page.bringToFront();
-  await view.locator('[data-picture="shown"]').click();
-  await page.keyboard.press("ControlOrMeta+c");
-  await other.bringToFront();
-  await there.getByRole("button", { name: "Select" }).click();
-  await other.keyboard.press("ControlOrMeta+v");
+test("[BOARD-37] a picture that is pasted on another page is seen there", async ({ page, command }) => {
+  const there = await pasteOn(page, { command, copied: "dusk", board: await publishTyped(command, { typeId: "whiteboard", title: "Another" }) });
 
   await expect(there.locator('[data-picture="shown"]')).toBeVisible();
 });

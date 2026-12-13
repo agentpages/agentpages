@@ -39,6 +39,12 @@ const paste = async (board: ViewedBoard, clipboard: Map<string, string>): Promis
   await board.pass();
 };
 
+const pasteOnAnother = async (clipboard: Map<string, string>, viewing: Opening = {}): Promise<ViewedBoard> => {
+  const board = await open(viewing);
+  await paste(board, clipboard);
+  return board;
+};
+
 /** The words of each picture, and what is in its file. */
 const shownIn = (board: ViewedBoard): Promise<string[]> =>
   Promise.all(Array.from(canvasOf(board).querySelectorAll("img"), async ({ alt, src }) => `${alt}: ${(await addressed.get(src)?.text()) ?? "none"}`));
@@ -49,8 +55,7 @@ const putsOf = ({ asked }: ViewedBoard): number => asked.filter((method) => meth
 
 test("[BOARD-37] a picture that is pasted on another page brings its file, once for all that show it", async () => {
   const clipboard = await copied({ elements: [picture("a", "dusk"), picture("b", "dusk"), LINE], files: ["dusk"] });
-  const board = await open({});
-  await paste(board, clipboard);
+  const board = await pasteOnAnother(clipboard);
 
   expect([await shownIn(board), putsOf(board), statusOf(board)]).toStrictEqual([["dusk: dusk", "dusk: dusk"], 1, ""]);
   expect(toldIn(board)).toStrictEqual(["Picture: dusk", "Picture: dusk", "Arrow from Picture: dusk to Picture: dusk"]);
@@ -58,8 +63,7 @@ test("[BOARD-37] a picture that is pasted on another page brings its file, once 
 
 test("[BOARD-37] a picture in a group brings its file too", async () => {
   const clipboard = await copied({ elements: [{ ...one("g", "group"), holds: [picture("a", "dusk"), one("n", "sticky")] }], files: ["dusk"] });
-  const board = await open({});
-  await paste(board, clipboard);
+  const board = await pasteOnAnother(clipboard);
 
   expect([await shownIn(board), toldIn(board)]).toStrictEqual([["dusk: dusk"], ["Group of 2", "Picture: dusk", "Note"]]);
 });
@@ -67,8 +71,7 @@ test("[BOARD-37] a picture in a group brings its file too", async () => {
 test("[BOARD-37] a file that is there already is not copied, and one that only has its id stays as it is", async () => {
   const clipboard = await copied({ elements: [picture("a", "dusk")], files: ["dusk"] });
   const other = withOtherFile(clipboard);
-  const board = await open({ elements: [picture("b", "dusk")], files: ["dusk"] });
-  await paste(board, clipboard);
+  const board = await pasteOnAnother(clipboard, { elements: [picture("b", "dusk")], files: ["dusk"] });
   const same = [await shownIn(board), putsOf(board)];
   await paste(board, other);
 
@@ -80,8 +83,7 @@ test("[BOARD-37] a picture that is pasted on the board it is from asks for nothi
   showPictures();
   const [board, clipboard] = [await open({ elements: [picture("a", "gone")] }), new Map<string, string>()];
   pressOn("a", { metaKey: true });
-  clipOn(document.body, { type: "copy", clipboard });
-  clipOn(document.body, { type: "paste", clipboard });
+  for (const type of ["copy", "paste"] as const) clipOn(document.body, { type, clipboard });
 
   expect([await shownIn(board), putsOf(board), statusOf(board)]).toStrictEqual([["gone: none", "gone: none"], 0, ""]);
 });
@@ -92,8 +94,7 @@ test.each<[string, Opening, Viewing]>([
   ["on a page without files", { files: ["dusk"] }, { lacks: "files" }],
 ])("[BOARD-37] a picture %s is shown by its words, and the person is told until their next change", async (...[, from, to]) => {
   const clipboard = await copied({ elements: [picture("a", "dusk")], ...from });
-  const board = await open({ files: ["dusk"], elements: [picture("b", "dusk")], ...to });
-  await paste(board, withOtherFile(clipboard));
+  const board = await pasteOnAnother(withOtherFile(clipboard), { files: ["dusk"], elements: [picture("b", "dusk")], ...to });
   const pasted = Array.from(canvasOf(board).querySelectorAll<HTMLElement>(".picture"), ({ dataset }) => dataset.picture).at(-1);
   const told = statusOf(board);
   pressOn("Backspace");
@@ -103,8 +104,7 @@ test.each<[string, Opening, Viewing]>([
 
 test.each(["", "no JSON", "null", "[]", '{"from":1,"files":1}', '{"from":"x","files":[1,{"id":"dusk","name":"a","mimeType":"b","blob":"%"},{"id":"dusk","name":"a","blob":"ZA=="}]}'])("[BOARD-37] the pictures are pasted without their files when the clipboard has %s for those", async (files) => {
   const clipboard = await copied({ elements: [picture("a", "dusk"), picture("b", "dawn")], files: ["dusk", "dawn"] });
-  const board = await open({});
-  await paste(board, new Map([...clipboard, [FILES, files]]));
+  const board = await pasteOnAnother(new Map([...clipboard, [FILES, files]]));
 
   expect([await shownIn(board), putsOf(board), statusOf(board)]).toStrictEqual([["dusk: none", "dawn: none"], 0, "2 pictures could not be copied here."]);
 });
