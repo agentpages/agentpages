@@ -11,11 +11,10 @@ const withCentre: Printer = (parts, around) => {
   return at === -1 ? printed(parts, around) : [printed(parts.slice(0, at), around), "at", positionText(parts.slice(at + 1), around)].filter((text) => text !== "").join(" ");
 };
 
+const isZero = (part: CssPart): boolean => part.type === "Number" && Number(part.value) === 0;
+
 /** A `0` that stands alone is a turn. */
-const turnText: Printer = (parts, around) => {
-  const text = printed(parts, around);
-  return text === "0px" ? "0deg" : text;
-};
+const turnText: Printer = (parts, around) => (parts.length === 1 && parts.every(isZero) ? "0deg" : printed(parts, around));
 
 const isStop = (parts: readonly CssPart[], around: Surroundings): boolean => parts.some((part) => colourText(part, around.colour) !== undefined);
 
@@ -34,8 +33,6 @@ const FUNCTIONS: ReadonlyMap<string, Printer> = new Map([
   ["radial-gradient", gradient(withCentre)],
   ["rotate", turnText],
 ]);
-
-const isZero = (part: CssPart): boolean => part.type === "Number" && Number(part.value) === 0;
 
 const pieceText = (part: CssPart, around: Surroundings): string => {
   if (isZero(part)) return "0px";
