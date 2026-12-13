@@ -2,10 +2,13 @@ import {
   type Committed,
   createPeer,
   EXTENSION_ID,
+  failure,
   type HostCapability,
   type InitializeParams,
   InitializeResultSchema,
   MCP_APPS_VERSION,
+  METHOD_SCHEMAS,
+  type MethodName,
   methodNotFound,
   NOTIFICATION_SCHEMAS,
   type Peer,
@@ -13,6 +16,7 @@ import {
   PING,
   PROTOCOL_VERSION,
   type Served,
+  toJsonRpcError,
   UI_INITIALIZE,
   UI_INITIALIZED,
   UI_TEARDOWN,
@@ -24,10 +28,12 @@ import { linkOpener } from "../links/open.js";
 import { pageCaller }from "../page/call.js";
 import { createRequests } from "../requests/ask.js";
 import { createState } from "../state/state.js";
-import type { Client, ClientPorts } from "./types.js";
+import type { Client, ClientPorts, ViewHandlers } from "./types.js";
 
 /** How long a view waits for the answer to `ui/initialize`, before it knows the host's `requestTimeoutMs`. */
 const INITIALIZE_TIMEOUT_MS = 30_000;
+
+const INSPECT: Extract<MethodName, "agentpages/view/inspect"> = "agentpages/view/inspect";
 
 const INITIALIZE: InitializeParams = {
   appInfo: { name: "@agentpages/client", version: PROTOCOL_VERSION },
@@ -37,21 +43,33 @@ const INITIALIZE: InitializeParams = {
 
 /** What the host's messages reach. Before the view is connected, a commit reaches nothing and a teardown ends nothing. */
 interface Session {
+  handlers: ViewHandlers;
   committed: (committed: Committed) => void;
   /** Ends what the client is doing, when the host tears the view down. The peer closes itself after the answer. */
   end: () => void;
 }
 
+type Asked = Parameters<PeerHandlers["request"]>[0];
+
+const inspected = async ({ id, params }: Asked, { inspect }: ViewHandlers): Promise<Served> => {
+  if (inspect === undefined) return { error: methodNotFound() };
+  const asked = validate(METHOD_SCHEMAS[INSPECT].params, params);
+  if (!asked.ok) return { error: toJsonRpcError(failure({ error: "InvalidParams", requestId: String(id), message: "parts must be a list of at most 100 ids." })) };
+  return { result: await inspect(asked.value) };
+};
+
 /** The answer to a request of the host. That to a teardown is the last thing the view sends (EXT-8, RPC-4). */
-const serve = (session: Session, method: string): Served => {
+const serve = (session: Session, asked: Asked): Promise<Served> | Served => {
+  const { method } = asked;
   if (method === PING) return { result: {} };
+  if (method === INSPECT) return inspected(asked, session.handlers);
   if (method !== UI_TEARDOWN) return { error: methodNotFound() };
   session.end();
   return { result: {}, last: true };
 };
 
 const handlersOf = (session: Session): PeerHandlers => ({
-  request: ({ method }) => Promise.resolve(serve(session, method)),
+  request: (asked) => Promise.resolve(serve(session, asked)),
   notification: ({ method, params }) => {
     const committed = validate(NOTIFICATION_SCHEMAS["agentpages/state/committed"].params, params);
     if (method === "agentpages/state/committed" && committed.ok) session.committed(committed.value);
@@ -79,9 +97,10 @@ const initialize = async (peer: Peer): Promise<Host> => {
 /**
  * Runs the `ui/initialize` handshake with the host. Rejects when the host does not answer it as one that advertises
  * agentpages, or tears the view down first. A feature is on the client exactly when the host advertises it (EXT-3).
+ * The host may ask for what `handlers` answer as soon as it is initialized.
  */
-export const connect = async (ports: ClientPorts): Promise<Client> => {
-  const session: Session = { committed: () => {}, end: () => {} };
+export const connect = async (ports: ClientPorts, handlers: ViewHandlers = {}): Promise<Client> => {
+  const session: Session = { handlers, committed: () => {}, end: () => {} };
   const sent = { requests: 0 };
   const id = (): number => {
     sent.requests += 1;

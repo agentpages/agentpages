@@ -1,4 +1,4 @@
-import { type Client, type ClientPorts, connect, type State } from "@agentpages/client";
+import { type Client, type ClientPorts, connect, type State, type ViewHandlers } from "@agentpages/client";
 import {
   type Commit,
   type Document,
@@ -102,9 +102,9 @@ export interface Opening extends Bench {
 }
 
 /** A client that sent `ui/initialize` and waits for the answer. */
-export const opening = async (): Promise<Opening> => {
+export const opening = async (handlers?: ViewHandlers): Promise<Opening> => {
   const made = bench();
-  const connecting = connect(made.ports);
+  const connecting = connect(made.ports, handlers);
   const heard = await made.host.next();
   expect(heard.method).toBe(UI_INITIALIZE);
   return { ...made, connecting, opening: heard };
@@ -119,8 +119,8 @@ export interface Connected extends Bench {
 }
 
 /** A client that finished its handshake with a host that advertises `capability`. */
-export const connected = async (capability: HostCapability = CAPABILITY): Promise<Connected> => {
-  const made = await opening();
+export const connected = async (capability: HostCapability = CAPABILITY, handlers?: ViewHandlers): Promise<Connected> => {
+  const made = await opening(handlers);
   await admit(made, capability);
   const client = await made.connecting;
   await made.host.next();

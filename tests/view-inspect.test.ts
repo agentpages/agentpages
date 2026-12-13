@@ -1,0 +1,67 @@
+import { ERRORS, type Inspection, type JsonRpcMessage, METHOD_NOT_FOUND } from "@agentpages/protocol";
+import { expect, test } from "vitest";
+import type { Scripted } from "./support/bridge.ts";
+import { connected } from "./support/client.ts";
+import { idOf, initialize, settle, subject, TIMEOUT_MS } from "./support/host.ts";
+
+/** What a host asks a view once it is initialized, after its ping. */
+const firstAsked = async (view: Scripted): Promise<JsonRpcMessage> => {
+  await initialize(view);
+  return view.next();
+};
+
+const INSPECT = "agentpages/view/inspect";
+
+const INSPECTION: Inspection = { parts: ["s1"], reports: [{ part: "s1", findings: [], truncated: false }] };
+
+test("[VIEW-10] a view answers inspect with what its page says of the parts", async () => {
+  const asked: unknown[] = [];
+  const { host } = await connected(undefined, {
+    inspect: (params) => {
+      asked.push(params);
+      return Promise.resolve(INSPECTION);
+    },
+  });
+
+  expect(await host.ask(INSPECT, { parts: ["s1", "s2"] })).toMatchObject({ result: INSPECTION });
+  expect(asked).toStrictEqual([{ parts: ["s1", "s2"] }]);
+});
+
+test("[VIEW-10] [VIEW-8] a view refuses parts that are none, under the id of the request, and one that has no parts knows no such method", async () => {
+  const [able, unable] = [await connected(undefined, { inspect: () => Promise.resolve(INSPECTION) }), await connected()];
+  const refused = await able.host.ask(INSPECT, { parts: Array.from({ length: 101 }, () => "s1") });
+
+  expect(refused).toMatchObject({ error: { code: ERRORS.InvalidParams.code, message: "parts must be a list of at most 100 ids.", data: { requestId: refused.id } } });
+  expect(await unable.host.ask(INSPECT, { parts: [] })).toMatchObject({ error: { code: METHOD_NOT_FOUND } });
+});
+
+test("[VIEW-10] a host asks a view once it is initialized, and takes what it says when that is an inspection", async () => {
+  const { mounted, view } = subject();
+  const inspecting = mounted.inspect(["s1"]);
+  const asked = await firstAsked(view);
+  await view.send({ jsonrpc: "2.0", id: idOf(asked), result: INSPECTION });
+
+  expect(asked).toStrictEqual({ jsonrpc: "2.0", id: idOf(asked), method: INSPECT, params: { parts: ["s1"] } });
+  expect(await inspecting).toStrictEqual(INSPECTION);
+});
+
+test.each([
+  ["something else", { result: { parts: "s1" } }],
+  ["an error", { error: { code: METHOD_NOT_FOUND, message: "Method not found." } }],
+])("[VIEW-10] [VIEW-11] a host has nothing from a view that answers %s", async (_, answer) => {
+  const { mounted, view } = subject();
+  const inspecting = mounted.inspect(["s1"]);
+  await view.send({ jsonrpc: "2.0", id: idOf(await firstAsked(view)), ...answer });
+
+  expect(await inspecting).toBeUndefined();
+});
+
+test("[VIEW-10] a host has nothing from a view that does not answer within requestTimeoutMs", async () => {
+  const { mounted, view, timers } = subject();
+  const inspecting = mounted.inspect(["s1"]);
+  await initialize(view);
+  await settle();
+  timers.advance(TIMEOUT_MS);
+
+  expect(await inspecting).toBeUndefined();
+});

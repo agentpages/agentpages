@@ -11,6 +11,7 @@ import { Failure } from '@agentpages/protocol';
 import { FileInfo } from '@agentpages/protocol';
 import { FilesListResult } from '@agentpages/protocol';
 import { HostCapability } from '@agentpages/protocol';
+import { Methods } from '@agentpages/protocol';
 import { Op } from '@agentpages/protocol';
 import { Paging } from '@agentpages/protocol';
 import { Port } from '@agentpages/protocol';
@@ -61,7 +62,7 @@ export interface ClientPorts {
 }
 
 // @public
-export const connect: (ports: ClientPorts) => Promise<Client>;
+export const connect: (ports: ClientPorts, handlers?: ViewHandlers) => Promise<Client>;
 
 // @public
 export type Fault = {
@@ -149,6 +150,12 @@ export interface State {
         id: string;
     }): LiveHandle;
     watchUnsent(listen: (unsent: number) => void): Cancel;
+}
+
+// @public
+export interface ViewHandlers {
+    // (undocumented)
+    inspect?: (params: Methods["agentpages/view/inspect"]["params"]) => Promise<Methods["agentpages/view/inspect"]["result"]>;
 }
 
 // (No @packageDocumentation comment for this package)
