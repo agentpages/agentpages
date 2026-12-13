@@ -26,7 +26,12 @@ const costs = mutatedSources()
 
 const total = costs.reduce((sum, { ms }) => sum + ms, 0);
 
-const shards = Array.from({ length: Math.ceil(total / SHARD_MS) }, (): Shard => ({ ms: 0, sources: [] }));
+/** GitHub Actions caps a matrix at 256 jobs. */
+const MAX_SHARDS = 200;
+
+const count = Math.min(MAX_SHARDS, Math.max(1, Math.ceil(total / SHARD_MS)));
+
+const shards = Array.from({ length: count }, (): Shard => ({ ms: 0, sources: [] }));
 
 const lightest = (): Shard => shards.reduce((least, shard) => (shard.ms < least.ms ? shard : least));
 
