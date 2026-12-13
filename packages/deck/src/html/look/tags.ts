@@ -10,6 +10,9 @@ const INLINE = new Set([
   "span", "b", "strong", "i", "em", "cite", "dfn", "small", "u", "ins", "s", "del", "a", "code", "kbd", "samp", "var", "br", "mark", "sup", "sub", "label", "time", "abbr", "svg", "img",
 ]);
 
+/** The tag that a browser shows an element as: an `<a>` that leads nowhere is only words. */
+export const shownTagOf = ({ tag, attributes }: TagNode): string => (tag === "a" && !attributes.has("href") ? "span" : tag);
+
 /** The display that HTML gives a tag. */
 export const displayOfTag = (tag: string): string => {
   if (INLINE.has(tag)) return "inline";

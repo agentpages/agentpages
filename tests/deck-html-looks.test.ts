@@ -122,6 +122,10 @@ test.for(LINE_TAGS)("[DECK-3] what a browser shows of <%s> in a line is in its m
   expect(JSON.stringify(write(""))).not.toContain("look");
 });
 
+test("[DECK-3] an <a> that leads nowhere has no line under it, as in a browser", () => {
+  expect(contentOf("a", '<section><p id="a"><a>x</a> y</p></section>')).toEqual({ words: [{ text: "x y" }] });
+});
+
 test.for([
   ["small", { "font-size": "13.333px" }],
   ["mark", { background: "#ffff00", color: "#000000" }],

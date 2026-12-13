@@ -5,7 +5,7 @@ import { outermostWith } from "./environment.js";
 import type { Environment, Look } from "./look.js";
 import { lookOf, type Reached } from "./resolve.js";
 import { reachingOf, RuleBook, type Styling } from "./rule-book.js";
-import { ownOf, sizeOf } from "./tags.js";
+import { ownOf, shownTagOf, sizeOf } from "./tags.js";
 import { Tokens } from "./tokens.js";
 import { Expander, expandedText, themeVariables, type Variables } from "./variables.js";
 
@@ -44,7 +44,7 @@ export class Styler {
     const own = ownOf(node, { faults: this.#styling.faults, spendCss: (css) => { this.#book.spendCss(css); } });
     const reaching = [...sizeOf(node), ...ofRules, ...own];
     const isPage = node.tag === "html" || node.tag === "body";
-    return this.#resolved({ reaching, around, tag: node.tag }, isPage ? this.tokens : undefined);
+    return this.#resolved({ reaching, around, tag: shownTagOf(node) }, isPage ? this.tokens : undefined);
   }
 
   /** A text with what its variables stand for. Throws `Unfit`. */
