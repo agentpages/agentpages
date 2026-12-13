@@ -4,7 +4,7 @@ export type { EditResult, Edits, Guard, Side } from "./edit/types.js";
 export { proseModel } from "./engine/model.js";
 export { parseMarkdown, type Written } from "./markdown/parse.js";
 export { printMarkdown } from "./markdown/print.js";
-export { blockOf, blocksIn, readOr, type Run, runsIn, Unreadable } from "./model/flat.js";
+export { blockOf, blocksIn, readOr, type Run, runsIn, startOf, Unreadable } from "./model/flat.js";
 export { type Difference, differenceOf, type Stepped, stepWritten } from "./model/steps.js";
 export { insertBlocks, type Writing } from "./model/writes.js";
 export { hashOf } from "./model/hash.js";

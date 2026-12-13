@@ -176,6 +176,9 @@ export type Side = Extract<DocOp, {
 }>["side"];
 
 // @public
+export const startOf: (nodes: readonly Node_2[]) => number;
+
+// @public
 export interface Stepped {
     // (undocumented)
     map: StepMap;

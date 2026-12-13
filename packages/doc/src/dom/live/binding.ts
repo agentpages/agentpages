@@ -5,6 +5,7 @@ import { ReplaceStep } from "prosemirror-transform";
 import type { EditorView } from "prosemirror-view";
 import * as Y from "yjs";
 import { schema } from "../schema/schema.js";
+import { caretKept, type Events } from "./caret-kept.js";
 
 /**
  * The origin of what the editor writes into the text, and the key of what the binding knows: whether the text holds
@@ -24,8 +25,6 @@ const blocksOf = (runs: readonly Run[]): Node[] => runs.map((run) => blockOf(run
 
 /** The document of a text, as this editor shows it, or why it cannot when the text holds what this editor does not know. */
 export const documentOf = (text: Y.Text): Node | Unreadable => readOr(() => made(blocksOf(shownIn(text))));
-
-type Events = readonly Y.YEvent<Y.AbstractType<unknown>>[];
 
 /** Where what a change of the letters and markers of the text touched begins and ends, as it is after it. */
 const changedIn = ({ delta }: Y.YEvent<Y.AbstractType<unknown>>): number[] => {
@@ -99,8 +98,14 @@ const allBlocks = (text: Y.Text, doc: Node): [number, number, Node[]] => [0, doc
  */
 const shownChange = (view: EditorView, [text, events]: [Y.Text, Events]): void => {
   const { doc } = view.state;
-  const touched = readOr(() => (isForeign(view.state) ? allBlocks(text, doc) : touchedBlocks(text, [events, doc])));
-  view.dispatch(touched instanceof Unreadable ? view.state.tr.setMeta(BINDING, true) : replaced(view.state, touched).setMeta(BINDING, false));
+  const isStopped = isForeign(view.state);
+  const touched = readOr(() => (isStopped ? allBlocks(text, doc) : touchedBlocks(text, [events, doc])));
+  if (touched instanceof Unreadable) {
+    view.dispatch(view.state.tr.setMeta(BINDING, true));
+    return;
+  }
+  const edit = replaced(view.state, touched);
+  view.dispatch((isStopped ? edit : caretKept(edit, [view.state, events])).setMeta(BINDING, false));
 };
 
 /** Whether a transaction is of the person, and not one that shows what others changed. */
