@@ -79,21 +79,48 @@ test.each(KEPT)("[PROSE-61] a caret stays behind its letter when others write %s
 const paragraph = (id: string, text: string) => schema.node("textblock", { id, kind: "paragraph" }, schema.text(text));
 
 test("[PROSE-61] a caret at the start of a block stays there when others write there, or add a block before it", () => {
-  const editor = editing(["one", "|two"]);
-  others(editor, (body) => { body.insert(4, "t"); });
+  const editor = editing(["|one", "two"]);
+  others(editor, (body) => { body.insert(0, "t"); });
   const written = page(editor);
   others(editor, (body) => { insertBlocks(body, [0, [paragraph("b0", "first")]]); });
   const prepended = page(editor);
   others(editor, (body) => {
-    body.insert(10, "x");
+    body.insert(6, "x");
     insertBlocks(body, [0, [paragraph("b9", "zero")]]);
   });
 
   expect([written, prepended, page(editor)]).toStrictEqual([
-    ["one", "|ttwo"],
-    ["first", "one", "|ttwo"],
-    ["zero", "first", "one", "|xttwo"],
+    ["|tone", "two"],
+    ["first", "|tone", "two"],
+    ["zero", "first", "|xtone", "two"],
   ]);
+});
+
+test("[PROSE-61] a caret behind a letter stays there when others add a block before it and write at it in one update", () => {
+  const editor = editing(["one", "a|b"]);
+  others(editor, (body) => {
+    body.insert(5, "X");
+    insertBlocks(body, [0, [paragraph("b0", "first")]]);
+  });
+
+  expect(page(editor)).toStrictEqual(["first", "one", "a|Xb"]);
+});
+
+test("[PROSE-61] a selected range stays selected when others write beside it", () => {
+  const editor = editing(["o|ne |two"]);
+  others(editor, (body) => { body.insert(0, "x"); });
+
+  expect(page(editor)).toStrictEqual(["xo|ne |two"]);
+});
+
+test("[PROSE-61] when others leave only a divider, it is selected", () => {
+  const editor = editing(["a|b"]);
+  others(editor, (body) => {
+    body.delete(0, body.length);
+    insertBlocks(body, [0, [schema.node("divider", { id: "d1" })]]);
+  });
+
+  expect(editor.view.state.selection.toJSON()).toMatchObject({ type: "node" });
 });
 
 const typistAt = (people: readonly Typist[], at: number): Typist => {

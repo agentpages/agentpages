@@ -132,13 +132,14 @@ const shownAll = (state: EditorState, text: Y.Text): Transaction => {
   return followed(cellsFollowed(replaced(state, touched), state), state).setMeta(BINDING, false);
 };
 
-const shownChange = (state: EditorState, [text, events, held]: [Y.Text, Events, CaretAnchor | null]): { tr: Transaction; held: CaretAnchor | null } => {
+const shownChange = (state: EditorState, [text, events, isLocal, held]: [Y.Text, Events, boolean, CaretAnchor | null]): { tr: Transaction; held: CaretAnchor | null } => {
   const isStopped = isForeign(state);
   const anchor = advanced(isStopped ? held : anchorOf(state), events);
   const touched = readOr(() => (isStopped ? allBlocks(text, state.doc) : touchedBlocks(text, [events, state.doc])));
   if (touched instanceof Unreadable) return { tr: state.tr.setMeta(BINDING, true), held: anchor };
   const edit = replaced(state, touched);
-  return { tr: followed(cellsFollowed(caretKept(edit, [state, anchor, events]), state), state).setMeta(BINDING, false), held: null };
+  const kept = isLocal ? edit : caretKept(edit, [state, anchor]);
+  return { tr: followed(cellsFollowed(kept, state), state).setMeta(BINDING, false), held: null };
 };
 
 /** Whether a transaction is of the person, and not one that shows what changed without it. */
@@ -190,7 +191,7 @@ export const binding = (bound: Bound, foreign: boolean): Plugin<boolean> =>
       let held: CaretAnchor | null = null;
       const observe = (events: Y.YEvent<Y.AbstractType<unknown>>[], transaction: Y.Transaction): void => {
         if (transaction.origin === BINDING) return;
-        const shown = shownChange(view.state, [bound.text, events, held]);
+        const shown = shownChange(view.state, [bound.text, events, transaction.local, held]);
         held = shown.held;
         view.dispatch(shown.tr);
       };
