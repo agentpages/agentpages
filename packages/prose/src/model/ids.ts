@@ -35,12 +35,12 @@ export const named = ({ taken, random }: Naming): string => freshId(taken, rando
 
 /** Every id in a document, and where it is. */
 const idsIn = (doc: Node): { id: unknown; pos: number; isRow: boolean }[] => {
-  const ids = new Array<{ id: unknown; pos: number; isRow: boolean }>();
+  const ids = new Map<number, { id: unknown; pos: number; isRow: boolean }>();
   doc.descendants((node, pos) => {
-    if (node.attrs.id !== undefined) ids.push({ id: node.attrs.id, pos, isRow: node.type.name === "row" });
+    if (node.attrs.id !== undefined) ids.set(pos, { id: node.attrs.id, pos, isRow: node.type.name === "row" });
     return !node.isTextblock;
   });
-  return ids;
+  return [...ids.values()];
 };
 
 export const namingIn = (doc: Node, random: Random): Naming => ({ taken: new Set(idsIn(doc).map(({ id }) => id)), random });

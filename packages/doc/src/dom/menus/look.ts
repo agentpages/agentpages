@@ -47,7 +47,7 @@ const rowOf = ({ name, label, values, usual }: (typeof ROWS)[number], set: (name
 const drawn = (editor: HTMLElement, look: LookMap): void => {
   for (const { name } of ROWS) {
     const value = look.get(name);
-    const attribute = `data-${name.toLowerCase()}`;
+    const attribute = `data-${name}`;
     if (value === undefined) editor.parentElement?.removeAttribute(attribute);
     else editor.parentElement?.setAttribute(attribute, value);
   }
