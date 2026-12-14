@@ -26,18 +26,24 @@ export interface Board extends LineSurroundings {
 /** What is where among the things of a board, those that are no whole elements among them. */
 export const boardTree = (entries: Entries): Tree => treeOf({ things: thingsIn(inRoot(entries, ELEMENTS)), kinds: KINDS });
 
-const idsInOrder = (tree: Tree, parent: string | null = null): string[] =>
-  tree.childrenOf(parent).flatMap(({ thing }) => [thing.id].concat(idsInOrder(tree, thing.id)));
-
 const isDrawn = (element: BoardElement, byId: ElementById): boolean => element.kind !== "line" || isLineThere(element, byId);
+
+const fillElements = (tree: Tree, elementAt: ElementById): Map<string, BoardElement> => {
+  const elements = new Map<string, BoardElement>();
+  const pass = (parent: string | null): void => {
+    for (const { thing } of tree.childrenOf(parent)) {
+      const element = elementAt(thing.id);
+      if (element !== undefined && isDrawn(element, elementAt)) elements.set(thing.id, element);
+      pass(thing.id);
+    }
+  };
+  pass(null);
+  return elements;
+};
 
 /** What a board is whose things stand as in a tree and are some elements. */
 export const boardWith = (tree: Tree, elementAt: ElementById): Board => {
-  const elements = new Map<string, BoardElement>();
-  for (const id of idsInOrder(tree)) {
-    const element = elementAt(id);
-    if (element !== undefined && isDrawn(element, elementAt)) elements.set(id, element);
-  }
+  const elements = fillElements(tree, elementAt);
   return {
     elements,
     elementOf: (id) => elements.get(id),

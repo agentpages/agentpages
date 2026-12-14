@@ -968,6 +968,20 @@ The values of each are those of `BoardProperties` in section 5.8. `thin`, `mediu
 - Words have the box of a `text`, that of a `sticky` or a `rect` less 12 at each side, 76% of the width and 64% of the height of an `ellipse`, and 60% and 40% of a `diamond`. An agent is told of words that do not fit there. A `text` or a `shape` that an agent makes without a `size` is as large as its words need: at most 400 wide, unless lines of that width would make it higher than a side may be. `[BOARD-32]`
 - An undo takes back only what its viewer wrote, and leaves what another wrote to the same property since. `[BOARD-21]`
 
+### 6.4 The type of whiteboards
+
+- The view draws the board from its document alone. Nothing of a board runs or is loaded from an address. `[BOARD-17]`
+- A view opens with the whole board in sight, at 100% at most. `[BOARD-18]`
+- A gesture of a person is one commit, and one step of their undo. `[BOARD-20]`
+- An area that a person draws selects what it touches. `[BOARD-38]`
+- What others write shows during a gesture, which goes on with what is left of what it holds, and ends without a commit when nothing is. `[BOARD-34]`
+- When a commit of a person fails for good, the view reads the board anew, says that the change was not saved, and no longer offers to undo what came before. `[BOARD-35]`
+- What a person pastes is checked as what anyone writes. Its elements get new ids, and lines between them stay bound. An end bound to an element that is not copied lies where it was. `[BOARD-36]`
+- A picture that is pasted on another page has its file copied there. Where that fails the picture is shown by its words, and the person is told. `[BOARD-37]`
+- Words that do not fit a sticky or a shape are shown smaller, down to 10. Nothing is written for it. `[BOARD-22]`
+- A view writes a change of more than `maxUpdateBytes` as several updates (LIVE-12), and no pen stroke needs more than one. `[BOARD-23]`
+- A view shows where each other viewer points, what they have selected and which element they type in, from presence. `[BOARD-24]`
+
 ## 7. Reliability
 
 A client must be able to assume that the network fails, that requests arrive twice, and that notifications arrive late, out of order or not at all.
