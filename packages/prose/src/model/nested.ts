@@ -32,8 +32,10 @@ export const groupsIn = (text: Y.Text): Run[][] => {
 
 /** What a block is of, by its runs. A marker that belongs to no table is the end of one, which is nothing. */
 export const typeOfGroup = (group: readonly Run[]): string => {
-  const [type] = group.map(typeIn);
-  return type !== undefined && group.length === 1 && PARTS.has(type) ? "end" : (type ?? "textblock");
+  const [head] = group;
+  if (head === undefined) return "textblock";
+  const type = typeIn(head);
+  return group.length === 1 && PARTS.has(type) ? "end" : type;
 };
 
 /** Some runs after a marker of a type, or before the first. */

@@ -14,7 +14,7 @@ const tableIn = (markdown: string): Node | undefined => {
   return only !== undefined && more.length === 0 && isTable(only) ? only : undefined;
 };
 
-const barsIn = (line: string): number => line.split(/(?<!\\)\|/u).length - 1;
+const barsIn = (line: string): number => line.split(/(?<!\\)\|/u).length;
 
 /** Lines without a rule as the body of a pipe table. A line without bars is one cell. */
 const ruled = (markdown: string): string => {

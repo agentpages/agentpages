@@ -5,8 +5,8 @@ import { attrsOf, isFootnote, isToggle } from "./blocks.js";
 
 /** What every block says in the DOM: the id it is addressed by, and all that another editor needs to read it back. */
 const placeOf = (block: Node): Attrs => {
-  const { id, align = null } = attrsOf(block);
-  return { "data-block": id, "data-depth": depthOf(block), ...(align === null ? {} : { "data-align": align }) };
+  const { id, align } = attrsOf(block);
+  return { "data-block": id, "data-depth": depthOf(block), "data-align": align };
 };
 
 /** What sets the number of the first item of a list. The style sheet counts on from it. */

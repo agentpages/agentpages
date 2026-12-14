@@ -43,14 +43,12 @@ const namedIn = (yjs: Y.Doc): Set<unknown> => itemsOf(yjs, entriesIn(yjs).flatMa
 export interface Copies {
   sameOf: (read: LetterRead) => string;
   all: ReadonlyMap<string, readonly Letter[]>;
-  /** The items of all letters that have copies or had them. */
-  named: ReadonlySet<unknown>;
 }
 
 /** Looks through a text for copies, once for all that is asked of them. */
 export const copiesOf = (text: Y.Text): Copies => {
   const [sameOf, named] = [samesOf(yjsOf(text)), namedIn(yjsOf(text))];
-  return { sameOf, named, all: byKey(lettersAmong(text, named), sameOf) };
+  return { sameOf, all: byKey(lettersAmong(text, named), sameOf) };
 };
 
 /** What takes letters out of a text, from the last to the first. */

@@ -44,11 +44,8 @@ const shownIn = (doc: Node, open: Ids): DecorationSet => {
 };
 
 /** The caret opens what it is in. */
-const openedBy = ({ doc, selection: { $head } }: EditorState, open: Ids): Ids => {
-  if ($head.depth === 0) return open;
-  const around = togglesAround(blocksOf(doc), $head.index(0)).map(idOf);
-  return around.every((id) => open.has(id)) ? open : new Set([...open, ...around]);
-};
+const openedBy = ({ doc, selection: { $head } }: EditorState, open: Ids): Ids =>
+  $head.depth === 0 ? open : new Set([...open, ...togglesAround(blocksOf(doc), $head.index(0)).map(idOf)]);
 
 const flipped = (open: Ids, id: unknown): Ids => {
   const ids = new Set(open);

@@ -11,8 +11,8 @@ import { piecesWrites } from "./written.js";
 
 /** The document before some edits, and the one after them. */
 export const endsOf = (edits: readonly Transform[]): [Node, Node] | null => {
-  const [first, last] = [edits[0], edits.at(-1)];
-  return first === undefined || last === undefined ? null : [first.before, last.doc];
+  const [first] = edits;
+  return first === undefined ? null : [first.before, edits.reduce((_, edit) => edit, first).doc];
 };
 
 /** What goes of a text, by what it is found by if it comes back. */
@@ -49,7 +49,7 @@ export const editsWrites = function* (text: Y.Text, editing: Editing): Generator
     return;
   }
   const lead = Math.max(0, each.findIndex(isOfTable));
-  if (lead > 0) yield* cutWrites(text, [{ ...editing, edits: editing.edits.slice(0, lead) }, false]);
+  yield* cutWrites(text, [{ ...editing, edits: editing.edits.slice(0, lead) }, false]);
   yield* cutWrites(text, [{ ...editing, edits: editing.edits.slice(lead) }, each.some(isOfTable)]);
 };
 

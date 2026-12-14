@@ -5,16 +5,16 @@ import { hasMarker, sizeOf, startOf } from "./flat.js";
 import { type Hunk, trimmed } from "./letters.js";
 import { isSame, sizeOf as sizeOfToken, type Token } from "./tokens.js";
 
-/** What a step replaced: from where to where in the document before it, and in the one after. */
+/** What a step replaced: from where to where in the document before it, and where it ends in the one after. */
 export interface Replaced {
   was: [from: number, to: number];
-  now: [from: number, to: number];
+  nowTo: number;
 }
 
 export const rangesOf = (map: StepMap): Replaced[] => {
   const ranges: Replaced[] = [];
-  map.forEach((...[wasFrom, wasTo, nowFrom, nowTo]) => {
-    ranges.push({ was: [wasFrom, wasTo], now: [nowFrom, nowTo] });
+  map.forEach((...[wasFrom, wasTo, , nowTo]) => {
+    ranges.push({ was: [wasFrom, wasTo], nowTo });
   });
   return ranges;
 };
@@ -49,12 +49,13 @@ interface Stay {
   by: number;
 }
 
-/** What a step left alone: all before, between and after what it replaced. */
-const staysOf = (ranges: readonly Replaced[], [was, now]: [PlacedBlocks, PlacedBlocks]): Stay[] => {
-  const starts = [{ from: 0, by: 0 }, ...ranges.map((range) => ({ from: placesTo(was, range.was[1]), by: placesTo(now, range.now[1]) - placesTo(was, range.was[1]) }))];
-  const ends = [...ranges.map((range) => placesTo(was, range.was[0])), Infinity];
-  return starts.flatMap(({ from, by }, at) => ends.slice(at, at + 1).map((to) => ({ from, to, by })));
-};
+/** What a step left alone: all between and after what it replaced. */
+const staysOf = (ranges: readonly Replaced[], [was, now]: [PlacedBlocks, PlacedBlocks]): Stay[] =>
+  ranges.map((range, at) => {
+    const next = ranges[at + 1];
+    const from = placesTo(was, range.was[1]);
+    return { from, to: next === undefined ? Infinity : placesTo(was, next.was[0]), by: placesTo(now, range.nowTo) - from };
+  });
 
 /** The place of each token. */
 const placesOf = (tokens: readonly Token[]): number[] => {
@@ -91,14 +92,14 @@ const hunksAround = (kept: readonly [number, number][], [was, now]: [readonly To
 /** The smallest range that holds two. */
 export const around = (one: Replaced, other: Replaced): Replaced => ({
   was: [Math.min(one.was[0], other.was[0]), Math.max(one.was[1], other.was[1])],
-  now: [Math.min(one.now[0], other.now[0]), Math.max(one.now[1], other.now[1])],
+  nowTo: Math.max(one.nowTo, other.nowTo),
 });
 
 /** The blocks that a range touches, before a step and after it, and the place of the text that they begin at. */
 export const touchedIn = ([was, now]: [Node, Node], range: Replaced): { at: number; blocks: [PlacedBlocks, PlacedBlocks] } => {
   const first = blockAt(was, range.was[0]);
   const pos = was.children.slice(0, first).reduce((at, { nodeSize }) => at + nodeSize, 0);
-  return { at: startOf(was.children.slice(0, first)), blocks: [{ nodes: was.children.slice(first, blockAfter(was, range.was[1])), pos }, { nodes: now.children.slice(first, blockAfter(now, range.now[1])), pos }] };
+  return { at: startOf(was.children.slice(0, first)), blocks: [{ nodes: was.children.slice(first, blockAfter(was, range.was[1])), pos }, { nodes: now.children.slice(first, blockAfter(now, range.nowTo)), pos }] };
 };
 
 /** What goes and comes of the blocks around what a step replaced, when all that it left alone stays. */

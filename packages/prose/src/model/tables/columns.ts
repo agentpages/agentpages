@@ -12,7 +12,7 @@ import { type Cell, cellsIn, hasOnlyCells, stagesOf } from "./cells.js";
 /** A cell that also is in the rows further down, whose own cells are not there. */
 const reaching = ({ node, below }: Cell): Node => withAttrs(node, { rowspan: below + 1 });
 
-const reachingTokens = (cell: Cell): Token[] => tokensIn([{ key: "", node: reaching(cell) }, ...cell.pieces.slice(1)]);
+const reachingTokens = (cell: Cell): Token[] => [{ node: reaching(cell) }, ...tokensIn(cell.pieces.slice(1))];
 
 /** What makes the cell above one that comes or goes as many rows high as it then is. */
 const aboveSet = (text: Y.Text, [start, { above }, isThere]: [number, Cell, boolean]): TextWrite[] => {

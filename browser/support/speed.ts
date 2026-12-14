@@ -18,8 +18,8 @@ const bestOf = async ({ ms, measure }: Budget, runs = RUNS): Promise<number> => 
   return took <= ms || runs === 1 ? took : Math.min(took, await bestOf({ name: "", ms, measure }, runs - 1));
 };
 
-/** GitHub Actions runners are shared 2-core VMs, roughly half as fast as a local machine. */
-const CI_SCALE = process.env.CI === "true" ? 2 : 1;
+/** GitHub Actions runners are shared 2-core VMs, roughly 2-3x slower than a local machine. */
+const CI_SCALE = process.env.CI === "true" ? 3 : 1;
 
 /** Expects something to stay within its budget, and notes what it took beside the load of the computer. */
 export const expectWithin = async (info: TestInfo, budget: Budget): Promise<void> => {

@@ -4,10 +4,12 @@ import type * as Y from "yjs";
 import { createFloating, type Floating, onOutside } from "./floating.js";
 import { iconButton, make, press } from "./make.js";
 
-const ROWS: { name: string; label: string; values: readonly string[]; usual: string }[] = [
-  { name: "font", label: "Text", values: DOC_FONTS, usual: "sans" },
-  { name: "headingFont", label: "Headings", values: DOC_FONTS, usual: "" },
-  { name: "width", label: "Page", values: DOC_WIDTHS, usual: "normal" },
+type LookMap = Y.Map<string>;
+
+const ROWS: { name: string; label: string; values: readonly string[]; usual: (look: LookMap) => string }[] = [
+  { name: "font", label: "Text", values: DOC_FONTS, usual: () => "sans" },
+  { name: "headingFont", label: "Headings", values: DOC_FONTS, usual: (look) => look.get("font") ?? "sans" },
+  { name: "width", label: "Page", values: DOC_WIDTHS, usual: () => "normal" },
 ];
 
 const NAMES: Record<string, string> = { sans: "Sans", serif: "Serif", rounded: "Round", mono: "Mono", normal: "Normal", wide: "Wide" };
@@ -18,8 +20,6 @@ export interface Look {
   show: (body: Y.Text, editable: boolean) => void;
   close: () => void;
 }
-
-type LookMap = Y.Map<string>;
 
 interface Row {
   name: string;
@@ -37,7 +37,7 @@ const rowOf = ({ name, label, values, usual }: (typeof ROWS)[number], set: (name
     name,
     element: make("div", { attributes: { role: "group", "aria-label": label }, children: [make("small", { children: [label] }), ...buttons.map(({ button }) => button)] }),
     update: (look) => {
-      const shown = look.get(name) ?? (name === "headingFont" ? (look.get("font") ?? "sans") : usual);
+      const shown = look.get(name) ?? usual(look);
       for (const { value, button } of buttons) press(button, value === shown);
     },
   };

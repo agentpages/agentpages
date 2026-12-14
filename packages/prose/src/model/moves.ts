@@ -27,7 +27,7 @@ export const piecesPut = (text: Y.Text, [at, pieces, moves]: [number, readonly P
 
 /** Whether a step takes whole blocks out, puts them in, or puts others in their place. */
 export const isWhole = (step: Step, doc: Node): step is ReplaceStep => {
-  if (!(step instanceof ReplaceStep) || step.slice.openStart > 0 || step.slice.openEnd > 0) return false;
+  if (!(step instanceof ReplaceStep) || step.slice.openEnd > 0) return false;
   const [from, to] = [doc.resolve(step.from), doc.resolve(step.to)];
   const gone = new Set<unknown>(doc.children.slice(from.index(), to.index()).map(({ attrs }): unknown => attrs.id));
   return from.depth === 0 && !step.slice.content.content.some(({ attrs }) => gone.has(attrs.id));

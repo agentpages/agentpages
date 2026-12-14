@@ -56,7 +56,7 @@ export const bytesIn = (writes: readonly Pick<YjsWrite, "bytes">[]): number => w
 
 const asUncut = <T extends YjsWrite>(writes: readonly T[], unit: TooLarge): T[] => {
   const whole = { bytes: bytesIn(writes), unit };
-  return writes.map((write) => Object.assign(write, { whole }));
+  return writes.map((write) => Object.assign(write, { whole, block: undefined }));
 };
 
 /** Makes changes one whole, of rows that go together. */
@@ -75,7 +75,8 @@ export const asBlock = <T extends YjsWrite>(writes: readonly T[]): T[] => {
 export const noting = (act: () => void): TextWrite => ({ bytes: 0, act });
 
 /** What is too large among changes of which none is to be above so many bytes, if anything is. It makes none of them. */
-export const tooLargeIn = (writes: readonly YjsWrite[], most: number): TooLarge | undefined => writes.find(({ whole }) => whole !== undefined && whole.bytes > most)?.whole?.unit;
+export const tooLargeIn = (writes: readonly YjsWrite[], most: number): TooLarge | undefined =>
+  writes.map(({ whole }) => whole).find((whole) => whole !== undefined && whole.bytes > most)?.unit;
 
 /** All in one transaction: the one that is under way, if there is one. */
 export const AT_ONCE: Writing = { most: Infinity };

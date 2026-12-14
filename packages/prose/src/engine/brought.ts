@@ -7,5 +7,6 @@ import { keysIn } from "../model/pieces.js";
 export const broughtIn = (text: Y.Text, isNew: (id: Y.ID) => boolean): Set<string> => {
   const markers = runsIn(text).flatMap(({ marker, start, ops }) => (marker === null ? [] : [{ marker, at: start + lengthOf(ops) }]));
   const places = new Set(lettersIn(text, ({ content }) => content instanceof Y.ContentType).filter(({ id }) => isNew(id)).map(({ at }) => at));
-  return new Set(keysIn(markers.map(({ marker }) => marker)).filter((_, at) => markers.slice(at, at + 1).some(({ at: place }) => places.has(place))));
+  const kept = new Set(markers.map(({ at: place }, at) => (places.has(place) ? at : undefined)));
+  return new Set(keysIn(markers.map(({ marker }) => marker)).filter((_, at) => kept.has(at)));
 };

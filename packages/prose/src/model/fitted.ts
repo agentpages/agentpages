@@ -14,8 +14,8 @@ const weightsOf = (taken: readonly LetterRead[]): number[] =>
 
 /** What takes letters of a block out, in parts that an undo can bring back one by one. What is written at once stays so. */
 export const cutToFit = (text: Y.Text, { write, taken }: { write: TextWrite; taken: readonly LetterRead[] }): TextWrite[] => {
-  const { takes, block, whole } = write;
-  if (takes === undefined || block === undefined || whole !== undefined || takes[1] < 2) return [write];
+  const { takes, block } = write;
+  if (takes === undefined || block === undefined || takes[1] < 2) return [write];
   const parts = weightsOf(taken).flatMap((bytes) => deleted(text, [takes[0], 1]).map((part) => Object.assign(part, { bytes, block })));
   block.bytes += bytesIn(parts) - write.bytes;
   return parts;

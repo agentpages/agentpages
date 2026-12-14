@@ -41,21 +41,21 @@ const lastIn = (yjs: Y.Doc): ((id: Y.ID) => Lead) => (id) => {
 export const standingNow = (yjs: Y.Doc): ((id: Y.ID) => Y.ID) => leadingTo(lastIn(yjs));
 
 /** The runs of letters that stand for those of an item and are still there. */
-const standingFor = (yjs: Y.Doc, { id: { client, clock: from }, length }: Y.Item): IdRun[] => {
-  const [leadOf, runs]: [(id: Y.ID) => Lead, IdRun[]] = [lastIn(yjs), []];
-  let clock = from;
-  while (clock < from + length) {
+const standingFor = function* (yjs: Y.Doc, { id: { client, clock: from }, length }: Y.Item): Generator<IdRun> {
+  const leadOf = lastIn(yjs);
+  for (let clock = from; clock < from + length; ) {
     const lead = leadOf(Y.createID(client, clock));
-    const [start, to] = [lead.first.clock + clock - lead.from, Math.min(lead.to, from + length)];
-    if (!Y.getItem(yjs.store, lead.first).deleted) runs.push({ client: lead.first.client, from: start, to: start + to - clock });
-    clock = to;
+    if (!Y.getItem(yjs.store, lead.first).deleted) {
+      const start = lead.first.clock + clock - lead.from;
+      yield { client: lead.first.client, from: start, to: start + lead.to - clock };
+    }
+    clock = lead.to;
   }
-  return runs;
 };
 
 /** The letters, atoms and markers of a text that some changes wrote, and that are still there. */
 export const standingIn = (text: Y.Text, changes: readonly Undone[]): IdRun[] =>
-  changes.flatMap(({ insertions }) => itemsIn(text, insertions)).flatMap((item) => standingFor(yjsOf(text), item));
+  changes.flatMap(({ insertions }) => itemsIn(text, insertions)).flatMap((item) => Array.from(standingFor(yjsOf(text), item)));
 
 const runsOf = ({ clients }: Deletes): IdRun[] => [...clients].flatMap(([client, ranges]) => ranges.map(({ clock, len }) => ({ client, from: clock, to: clock + len })));
 
@@ -66,17 +66,16 @@ const naming = (runs: readonly IdRun[]): Deletes =>
 
 /** What a change names, without some letters. */
 const without = (named: Deletes, letters: readonly Y.ID[]): Deletes => {
-  if (letters.length === 0) return named;
   const isLeftOut = isWithin(letters.map(runOf));
   return naming(runsOf(named).flatMap(idsIn).filter((id) => !isLeftOut(id)).map(runOf));
 };
 
 /** What a change names, and some letters more. */
-const withMore = (named: Deletes, letters: readonly Y.ID[]): Deletes => (letters.length === 0 ? named : naming([...runsOf(named), ...letters.map(runOf)]));
+const withMore = (named: Deletes, letters: readonly Y.ID[]): Deletes => naming([...runsOf(named), ...letters.map(runOf)]);
 
 /** What a person did at once, as it is to be taken back beside what others did since. */
-const besideOthers = (text: Y.Text, [{ sameOf, all, named }, together]: [Copies, readonly Undone[]]): Undone[] => {
-  const readIn = (names: Deletes): LetterRead[] => itemsIn(text, names).filter((item) => named.has(item)).flatMap((item) => lettersOf(item, 0));
+const besideOthers = (text: Y.Text, [{ sameOf, all }, together]: [Copies, readonly Undone[]]): Undone[] => {
+  const readIn = (names: Deletes): LetterRead[] => itemsIn(text, names).flatMap((item) => lettersOf(item, 0));
   const isOwn = isWithin(standingIn(text, together));
   const pairs = together.map((one) => ({ ...one, taken: readIn(one.deletions).map((letter) => ({ id: letter.id, same: sameOf(letter) })) }));
   const moved = new Set(pairs.flatMap(({ taken }) => taken.map(({ same }) => same)));
