@@ -17,7 +17,7 @@ export const refuseExcess = ({ things }: DocumentLayout, [was, now]: [Entries, E
 /** How many things a thing stands in, as they are written, or more than there may be. */
 const depthOf = (standing: Stands, start: Standing): number => {
   let [at, depth]: [Standing | undefined, number] = [start, 0];
-  while (at !== undefined) {
+  while (at !== undefined && depth <= MOST_DEEP) {
     at = standing.get(at.parent);
     depth += 1;
   }

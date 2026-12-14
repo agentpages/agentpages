@@ -6,6 +6,7 @@ import * as Y from "yjs";
 import { boardWith, doing, element, shapeAt } from "./support/board.ts";
 import { opened } from "./support/things-live.ts";
 import { below, type Random, seeded } from "./support/random.ts";
+import { stepsOf } from "./support/steps.ts";
 
 const setting = (id: string, set: Record<string, unknown>): ThingOp => ({ op: "set", root: "elements", id, set });
 
@@ -237,4 +238,14 @@ test.each(ONE_CHANGE)("[BOARD-19] a view reads as little of a board of 2,000 ele
 
   expect(read).toBeLessThan(30);
   expect(entriesRead(2000, change)).toBe(read);
+});
+
+test("[BOARD-19] changing an element without moving it does not rebuild the order of 2,000 elements", () => {
+  const yjs = large(2000);
+  const stop = followBoard(yjs, () => {});
+  const textSteps = stepsOf(() => { yjs.transact(() => { yjs.getMap("elements").set("e10/text", "Again"); }); });
+  const placeSteps = stepsOf(() => { yjs.transact(() => { yjs.getMap("elements").set("e10/place", { order: "1V" }); }); });
+  stop();
+
+  expect(textSteps).toBeLessThan(placeSteps * 0.6);
 });

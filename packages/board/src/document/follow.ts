@@ -19,7 +19,7 @@ export interface BoardChange {
 }
 
 /** What says whether a thing is there and where it stands. */
-const OF_STANDING = ["place", "gone"];
+const OF_STANDING = ["kind", "place", "gone"];
 
 /** What says what an element is, wherever it stands. */
 const OF_ELEMENTS = ["kind", ...new Set(BOARD_KINDS.flatMap(propertiesOf))];
@@ -54,7 +54,7 @@ class KeptBoard {
       for (const [found, thing] of thingAt(this.#map, id)) this.#things.set(found, thing);
     }
     for (const id of written) this.#elements.set(id, elementIn(this.#things.get(id)));
-    this.#tree = treeOf({ things: this.#things, kinds: KINDS });
+    if (standing.size > 0) this.#tree = treeOf({ things: this.#things, kinds: KINDS });
     const { standing: there } = this.#tree;
     return boardWith(this.#tree, (id) => (there.has(id) ? this.#elements.get(id) : undefined));
   }
@@ -73,7 +73,8 @@ const isBesideOthers = (id: string, [was, now]: [Board, Board]): boolean => {
   return before.length !== after.length || after.some((line, at) => line !== before[at]);
 };
 
-const changeOf = (was: Board, board: Board): BoardChange => {
+/** What is to be drawn of a board where another one is drawn. */
+export const changeBetween = (was: Board, board: Board): BoardChange => {
   const anew = new Set([...board.elements].filter(([id, element]) => was.elements.get(id) !== element).map(([id]) => id));
   const bound = [...board.elements.values()].filter((element) => element.kind === "line" && (isAtOne(element.from, anew) || isAtOne(element.to, anew) || isBesideOthers(element.id, [was, board])));
   return {
@@ -96,9 +97,9 @@ export const followBoard = (yjs: Y.Doc, to: (change: BoardChange) => void): (() 
   const map = yjs.getMap(ELEMENTS);
   const kept = new KeptBoard(map);
   let board = kept.after(map.keys());
-  to(changeOf(NOTHING, board));
+  to(changeBetween(NOTHING, board));
   const tell = ({ keysChanged }: Y.YMapEvent<unknown>): void => {
-    const change = changeOf(board, kept.after(keysChanged));
+    const change = changeBetween(board, kept.after(keysChanged));
     ({ board } = change);
     if (isChange(change)) to(change);
   };

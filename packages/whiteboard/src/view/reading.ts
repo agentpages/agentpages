@@ -1,0 +1,22 @@
+import type { BoardChange } from "@agentpages/board";
+import { make } from "@agentpages/parts";
+import { putInOrder } from "../draw/in-order.js";
+import { inWords } from "./said.js";
+
+/** The board as a list in words, in the order that it is painted. It has what is out of sight too, which the canvas hides. */
+export class Reading {
+  readonly element: HTMLElement = make("ol", { attributes: { class: "said", "aria-label": "On the board" } });
+  readonly #items = new Map<string, HTMLElement>();
+
+  show({ board, changed, gone, isRearranged }: BoardChange): void {
+    for (const id of gone) this.#items.delete(id);
+    const items: HTMLElement[] = [];
+    for (const [id, element] of board.elements) {
+      const item = this.#items.get(id) ?? make("li");
+      if (changed.has(id) || (isRearranged && element.kind === "group")) item.textContent = inWords(board, element);
+      this.#items.set(id, item);
+      items.push(item);
+    }
+    putInOrder(this.element, items);
+  }
+}

@@ -42,6 +42,7 @@
     "@agentpages/server": "workspace:^",
     "@agentpages/sqlite": "workspace:^",
     "@agentpages/storage": "workspace:^",
+    "@agentpages/whiteboard": "workspace:^",
     "@modelcontextprotocol/server": "^2.4.0",
     "valibot": "^1.5.0"
   },

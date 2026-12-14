@@ -7,7 +7,8 @@ const MIN_FONT = 12;
 /** How wide an element grows with its words. */
 const MOST_WIDE = 400;
 
-const FONT = { s: 14, m: 20, l: 28, xl: 40 };
+/** How large words are, in board units. */
+export const TEXT_SIZES: Readonly<Record<NonNullable<BoardProperties["text-size"]>, number>> = { s: 14, m: 20, l: 28, xl: 40 };
 
 type Size = [number, number];
 
@@ -69,8 +70,8 @@ export const growth = (element: NewBoardElement): BoardProperties => {
   const { kind, text, size, "text-size": scale = "m" } = element;
   if (size !== undefined || text === undefined || text === "" || !grows(kind)) return {};
   const [first, room, lines] = [UNWRITTEN[kind].size, roomOf(element), lengths(text)];
-  const longest = around(Math.ceil(Math.max(...lines) * advanceOf(FONT[scale])), [room.share[0], room.padding]);
-  const grown = more(first, needed(lines, { room, width: Math.min(MOST_WIDE, Math.max(first[0], longest)), font: FONT[scale] }));
+  const longest = around(Math.ceil(Math.max(...lines) * advanceOf(TEXT_SIZES[scale])), [room.share[0], room.padding]);
+  const grown = more(first, needed(lines, { room, width: Math.min(MOST_WIDE, Math.max(first[0], longest)), font: TEXT_SIZES[scale] }));
   return grown === undefined ? {} : { size: grown };
 };
 

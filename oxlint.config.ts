@@ -1,6 +1,6 @@
 import { defineConfig, type OxlintOverride } from "oxlint";
 
-const packages = ["protocol", "storage", "client", "host", "react", "server", "sqlite", "mcp", "conformance", "shell", "doc", "prose", "things", "board", "renderer", "agentpages"];
+const packages = ["protocol", "storage", "client", "host", "react", "server", "sqlite", "mcp", "conformance", "shell", "doc", "prose", "things", "board", "parts", "whiteboard", "renderer", "agentpages"];
 const uiFrameworks = ["react", "react-dom", "vue", "svelte"];
 
 const relativeIntoAnotherPackage = (from: string) => ({
@@ -16,6 +16,11 @@ const onlyThesePackages = (allowed: string[]) => ({
 const noUiFramework = {
   group: uiFrameworks.flatMap((name) => [name, `${name}/*`]),
   message: "This package is framework-free.",
+};
+
+const knowsOnlyBoxes = {
+  regex: "/(dom|files|tools|view)/",
+  message: "arrange/ knows only of boxes and points.",
 };
 
 const restrictImports = (patterns: object[]): NonNullable<OxlintOverride["rules"]> => ({
@@ -77,8 +82,11 @@ export default defineConfig({
     boundary("things", [onlyThesePackages(["protocol"]), noUiFramework]),
     boundary("board", [onlyThesePackages(["protocol", "things"]), noUiFramework]),
     boundary("doc", [onlyThesePackages(["protocol", "client", "prose"])]),
+    boundary("parts", [onlyThesePackages(["protocol", "client"]), noUiFramework]),
+    boundary("whiteboard", [onlyThesePackages(["protocol", "client", "board", "parts"]), noUiFramework]),
+    { files: ["packages/parts/src/arrange/**"], rules: restrictImports([relativeIntoAnotherPackage("parts"), onlyThesePackages(["protocol"]), knowsOnlyBoxes, noUiFramework]) },
     boundary("renderer", [onlyThesePackages(["protocol", "server", "renderer"]), noUiFramework]),
-    boundary("agentpages", [onlyThesePackages(["protocol", "storage", "server", "sqlite", "mcp", "doc", "prose", "board", "shell", "renderer"])]),
+    boundary("agentpages", [onlyThesePackages(["protocol", "storage", "server", "sqlite", "mcp", "doc", "prose", "board", "whiteboard", "shell", "renderer"])]),
     testsUsePublicApi,
     testsCountWork,
   ],

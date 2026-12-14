@@ -26,6 +26,9 @@ importers:
       '@agentpages/mcp':
         specifier: workspace:*
         version: link:packages/mcp
+      '@agentpages/parts':
+        specifier: workspace:*
+        version: link:packages/parts
       '@agentpages/prose':
         specifier: workspace:*
         version: link:packages/prose
@@ -50,6 +53,9 @@ importers:
       '@agentpages/things':
         specifier: workspace:*
         version: link:packages/things
+      '@agentpages/whiteboard':
+        specifier: workspace:*
+        version: link:packages/whiteboard
       '@arethetypeswrong/cli':
         specifier: ^0.18.5
         version: 0.18.5
@@ -170,6 +176,9 @@ importers:
       '@agentpages/storage':
         specifier: workspace:^
         version: link:../storage
+      '@agentpages/whiteboard':
+        specifier: workspace:^
+        version: link:../whiteboard
       '@modelcontextprotocol/server':
         specifier: ^2.4.0
         version: 2.4.0
@@ -271,6 +280,15 @@ importers:
       '@modelcontextprotocol/server':
         specifier: ^2.4.0
         version: 2.4.0
+
+  packages/parts:
+    dependencies:
+      '@agentpages/client':
+        specifier: workspace:^
+        version: link:../client
+      '@agentpages/protocol':
+        specifier: workspace:^
+        version: link:../protocol
 
   packages/prose:
     dependencies:
@@ -389,6 +407,24 @@ importers:
       valibot:
         specifier: ^1.5.0
         version: 1.5.0(typescript@7.0.2)
+      yjs:
+        specifier: ^13.6.33
+        version: 13.6.33
+
+  packages/whiteboard:
+    dependencies:
+      '@agentpages/board':
+        specifier: workspace:^
+        version: link:../board
+      '@agentpages/client':
+        specifier: workspace:^
+        version: link:../client
+      '@agentpages/parts':
+        specifier: workspace:^
+        version: link:../parts
+      '@agentpages/protocol':
+        specifier: workspace:^
+        version: link:../protocol
       yjs:
         specifier: ^13.6.33
         version: 13.6.33
