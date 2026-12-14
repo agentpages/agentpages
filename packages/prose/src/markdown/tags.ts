@@ -5,7 +5,7 @@ import { schema } from "../model/schema.js";
 
 const { underline, highlight, color } = schema.marks;
 
-const TAG = /^<(\/?)(u|mark|font)(?:\s+color=["']?(\w+)["']?)?\s*>$/u;
+const TAG = /^<(\/?)(u|mark|font)(?:\s+color=["']?(\w+)["']?)?\s*>/u;
 
 const DEFAULT_COLOR = "yellow";
 

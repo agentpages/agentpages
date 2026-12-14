@@ -60,11 +60,11 @@ export const selectedBlocks = ({ selection: { $from, $to } }: Pick<EditorState, 
 export const blockWith = (doc: Node, id: unknown): Placed | undefined => blocksOf(doc).find(({ node }) => attrsOf(node).id === id);
 
 /** A block and those it holds. */
-export const wholeOf = (blocks: readonly Placed[], at: number): Placed[] => {
-  const [first, ...after] = blocks.slice(at);
-  if (first === undefined) return [];
-  const end = isHolder(first.node) ? after.findIndex(({ node }) => depthOf(node) <= depthOf(first.node)) : 0;
-  return [first, ...after.slice(0, end === -1 ? after.length : end)];
-};
+export const wholeOf = (blocks: readonly Placed[], at: number): Placed[] =>
+  blocks.slice(at, at + 1).flatMap((first) => {
+    const after = blocks.slice(at + 1);
+    const end = isHolder(first.node) ? after.findIndex(({ node }) => depthOf(node) <= depthOf(first.node)) : 0;
+    return [first].concat(after.slice(0, end === -1 ? after.length : end));
+  });
 
 export { blocksOf, endOf } from "@agentpages/prose";

@@ -41,7 +41,6 @@ export const createShow = (showing: Showing): ((body: Y.Text | null, status: Doc
   });
   const stopped = (unit: Telling["stopped"]): void => {
     unchanged = { doc: view.state.doc, unit };
-    tell();
   };
   return (body, status) => {
     tell = () => {

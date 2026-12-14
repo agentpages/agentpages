@@ -3,7 +3,7 @@ import type { EditorView } from "prosemirror-view";
 import { commandOf } from "../keys/edits.js";
 import { isOwn } from "../live/binding.js";
 import { isCode } from "../schema/blocks.js";
-import { type EditChoice, insertChoices, matching } from "./choices.js";
+import { type EditChoice, type InsertChoice, insertChoices, matching } from "./choices.js";
 import { createFloating } from "./floating.js";
 import { lineButton } from "./make.js";
 
@@ -36,7 +36,7 @@ const typedIn = ({ selection: { empty, $from } }: EditorState): { from: number; 
 const asked = new WeakMap<Transaction, Slash>();
 
 /** The menu after some typing, which goes on with the one before when the slash is the same. */
-const typing = (state: EditorState, { before, transaction, choices }: { before: Slash | null; transaction: Transaction; choices: readonly EditChoice[] }): Slash | null => {
+const typing = (state: EditorState, { before, transaction, choices }: { before: Slash | null; transaction: Transaction; choices: readonly InsertChoice[] }): Slash | null => {
   const typed = typedIn(state);
   const goesOn = before !== null && before.from === typed?.from;
   if (typed === undefined || (!goesOn && !isOwn(transaction))) return null;
@@ -44,7 +44,7 @@ const typing = (state: EditorState, { before, transaction, choices }: { before: 
   return goesOn ? { ...before, found, at: transaction.docChanged ? 0 : before.at } : { from: typed.from, found, at: 0, isDismissed: false };
 };
 
-const next = (state: EditorState, change: { before: Slash | null; transaction: Transaction; choices: readonly EditChoice[] }): Slash | null =>
+const next = (state: EditorState, change: { before: Slash | null; transaction: Transaction; choices: readonly InsertChoice[] }): Slash | null =>
   asked.get(change.transaction) ?? typing(state, change);
 
 /** The menu, when there is one to show. */

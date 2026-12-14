@@ -17,7 +17,7 @@ export interface Cell {
 const typeOf = ({ node }: Piece): string => node.type.name;
 
 const isSame = (one: readonly Piece[], other: readonly Piece[]): boolean =>
-  one.length === other.length && one.every(({ key, node }, at) => other.slice(at, at + 1).some((piece) => key === piece.key && node.eq(piece.node)));
+  one.every(({ node }, at) => other[at]?.node.eq(node) === true) && one.length === other.length;
 
 /** Whether a piece is a cell in one place, or a block of the cell before it. */
 const isOfCell = ({ node }: Piece, isInside: boolean): boolean => (node.type.name === "cell" ? node.attrs.rowspan === 1 && node.attrs.colspan === 1 : isInside);

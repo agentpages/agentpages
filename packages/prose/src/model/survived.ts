@@ -11,8 +11,6 @@ interface Survivor {
   stays: boolean;
 }
 
-const typeOf = ({ node }: Piece): string => node.type.name;
-
 /** The position of each piece of a document. That of the end of a table is in the table, after all else. */
 const positionsOf = (doc: Node): number[] => {
   const positions: number[] = [];
@@ -29,13 +27,10 @@ const positionsOf = (doc: Node): number[] => {
 
 /** Where an edit left each piece of a document, if it did not replace it. */
 const leftBy = ({ before, doc, mapping }: Transform): (number | undefined)[] => {
-  const [was, now, after] = [piecesOf(before.children), piecesOf(doc.children), positionsOf(doc)];
-  const places = new Map(now.map((piece, at) => [after[at], { at, piece }]));
-  const positions = positionsOf(before);
-  return was.map((piece, index) => {
-    const { pos, deletedAfter } = mapping.mapResult(positions[index] ?? 0, 1);
-    const hit = deletedAfter ? undefined : places.get(pos);
-    return hit !== undefined && typeOf(hit.piece) === typeOf(piece) ? hit.at : undefined;
+  const places = new Map(positionsOf(doc).map((pos, at) => [pos, at]));
+  return positionsOf(before).map((beforePos) => {
+    const { pos, deletedAfter } = mapping.mapResult(beforePos, 1);
+    return deletedAfter ? undefined : places.get(pos);
   });
 };
 
@@ -106,7 +101,7 @@ export const outcomeOf = ([before, after]: [Node, Node], edits: readonly Transfo
   const keys = new Map(all.map(({ key }, at) => [at, key]));
   const names = survivors.map((survivor) => (survivor === undefined ? undefined : keys.get(survivor.at)));
   const known = new Set(names);
-  const was = piecesOf(blocks[0]).map((piece, at) => Object.assign(piece, { key: names[at] ?? (known.has(piece.key) ? `gone ${String(at)}` : piece.key) }));
+  const was = piecesOf(blocks[0]).map((piece, at) => Object.assign(piece, { key: names[at] ?? (known.has(piece.key) ? String(at) : piece.key) }));
   const stay = new Set(was.filter((_piece, at) => survivors[at]?.stays === true).map(({ key }) => key));
   return { at: startOf(before.children.slice(0, first)), was, now: piecesOf(blocks[1]), stay };
 };

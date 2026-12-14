@@ -16,23 +16,24 @@ const hrefOf = (node: Node): string | undefined => {
   return mark === undefined ? undefined : String(mark.attrs.href);
 };
 
-/** The links of a block that starts at a position, each with all of its words. */
-const linksIn = (block: Node, start: number): LinkPlace[] => {
-  const links: LinkPlace[] = [];
+/** The link in a block that covers a range, merging adjacent spans with the same address. */
+const linkIn = (block: Node, { start, from, to }: { start: number; from: number; to: number }): LinkPlace | undefined => {
+  let current: LinkPlace | undefined;
+  let found: LinkPlace | undefined;
   block.forEach((words, offset) => {
     const href = hrefOf(words);
-    const last = links.at(-1);
-    const [from, to] = [start + offset, start + offset + words.nodeSize];
+    const [at, end] = [start + offset, start + offset + words.nodeSize];
     if (href === undefined) return;
-    if (last?.href === href && last.to === from) last.to = to;
-    else links.push({ href, from, to });
+    if (current?.href === href && current.to === at) current.to = end;
+    else current = { href, from: at, to: end };
+    if (current.from <= from && to <= current.to) found = current;
   });
-  return links;
+  return found;
 };
 
 /** The link that the caret is in, or that is around the selection. */
-export const linkAt = ({ selection: { $from, $to, from, to } }: EditorState): LinkPlace | undefined =>
-  $from.parent.isTextblock && $from.sameParent($to) ? linksIn($from.parent, $from.start()).find((link) => link.from <= from && to <= link.to) : undefined;
+export const linkAt = ({ selection: { $from, from, to } }: EditorState): LinkPlace | undefined =>
+  linkIn($from.parent, { start: $from.start(), from, to });
 
 const MAIL = /^[^\s@/:]+@[^\s@/]+\.\w+$/u;
 

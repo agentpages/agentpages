@@ -2,7 +2,7 @@ import * as Y from "yjs";
 import { entriesIn, keyOf, type Rewritten, sayAgain, yjsOf } from "./again.js";
 import { runOfOld } from "./copies.js";
 import { AGAIN } from "./names.js";
-import { byKey, idsIn, isWithin, runOf, runOfItem } from "./ranges.js";
+import { byKey, idsIn, isWithin, runOfItem } from "./ranges.js";
 import { rootsOf } from "./roots.js";
 import { goneIn, standingIn, standingNow, type Undone } from "./standing.js";
 import { allWritten } from "./writing.js";
@@ -45,11 +45,11 @@ const replacedBy = (text: Y.Text, { undone, rest }: Redone): Rewritten[] => {
   const broughtBy = new Map(rewritten.map(({ now, was }) => [now.clock, was]));
   const broughtFor = (id: Y.ID): Y.ID | undefined => (id.client === yjs.clientID ? broughtBy.get(id.clock) : undefined);
   const firstOf = (id: Y.ID): Y.ID => rootOf(broughtFor(id) ?? id);
-  const [isAsked, isReplaced] = [isWithin(rewritten.map(({ was }) => runOf(rootOf(was)))), isWithin(entriesIn(yjs).map(runOfOld))];
+  const isReplaced = isWithin(entriesIn(yjs).map(runOfOld));
   const next = standingIn(text, rest);
   const standing = next.flatMap(idsIn);
   const copies = [...standing.filter((id) => !isReplaced(id)), ...standing.filter(isReplaced), ...goneIn(text, undone.insertions).flatMap(idsIn)];
-  const left = byKey(copies.filter((id) => isAsked(firstOf(id))), (id) => keyOf(firstOf(id)));
+  const left = byKey(copies, (id) => keyOf(firstOf(id)));
   const goesNext = isWithin(next);
   return rewritten.map(({ now, was }) => {
     const isLast = !goesNext(now);

@@ -12,10 +12,12 @@ const typeOf = (token: Token): string | undefined => ("node" in token ? token.no
 
 const rowspanOf = (token: Token): number => (typeOf(token) === "cell" && "node" in token ? Number(token.node.attrs.rowspan) : 1);
 
+type NonEmpty<T> = [T, ...T[]];
+
 /** Places in a row, cut before each that begins a part. */
-const cutAt = (tokens: readonly Token[], begins: (token: Token, before: Token) => boolean): Token[][] => {
-  const parts: Token[][] = [];
-  let current: { list: Token[]; last: Token } | undefined;
+const cutAt = (tokens: readonly Token[], begins: (token: Token, before: Token) => boolean): NonEmpty<Token>[] => {
+  const parts: NonEmpty<Token>[] = [];
+  let current: { list: NonEmpty<Token>; last: Token } | undefined;
   for (const token of tokens) {
     if (current === undefined || begins(token, current.last)) {
       current = { list: [token], last: token };
@@ -41,7 +43,7 @@ export const rowsIn = (tokens: readonly Token[]): Token[][] => {
 };
 
 /** Places cut into tables, rows of a table that stays, and what stands between. */
-const partsIn = (tokens: readonly Token[]): Token[][] => cutAt(tokens, (token, before) => typeOf(token) === "table" || typeOf(before) === "end");
+const partsIn = (tokens: readonly Token[]): NonEmpty<Token>[] => cutAt(tokens, (token, before) => typeOf(token) === "table" || typeOf(before) === "end");
 
 /** Units that follow each other. */
 const inOrder = (parts: readonly Token[][], start: number): WriteUnit[] => {
@@ -60,13 +62,20 @@ const tableUnits = (table: readonly Token[], from: number): WriteUnit[] => {
   return [{ from, tokens: [...table.slice(0, 1), ...first, ...table.slice(-1)], isWhole: true }, ...inOrder(rows.slice(1), from + 1 + sizeIn(first))];
 };
 
-const unitsOf = (part: Token[], from: number): WriteUnit[] => {
-  if (part.slice(0, 1).some((token) => typeOf(token) === "table") && part.slice(-1).some((token) => typeOf(token) === "end")) return tableUnits(part, from);
-  return part.slice(0, 1).some((token) => typeOf(token) === "row") ? inOrder(rowsIn(part), from) : [{ from, tokens: part, isWhole: false }];
+const unitsOf = (part: NonEmpty<Token>, from: number): WriteUnit[] => {
+  if (typeOf(part[0]) === "table" && part.slice(-1).some((token) => typeOf(token) === "end")) return tableUnits(part, from);
+  return typeOf(part[0]) === "row" ? inOrder(rowsIn(part), from) : [{ from, tokens: part, isWhole: false }];
 };
 
 /**
  * Places in a row as units, in the order that they can go into a text. Once each is there, or once it is gone again when
  * they go out from the last to the first, every table is whole.
  */
-export const unitsIn = (tokens: readonly Token[]): WriteUnit[] => inOrder(partsIn(tokens), 0).flatMap((part) => unitsOf(part.tokens, part.from));
+export const unitsIn = (tokens: readonly Token[]): WriteUnit[] => {
+  let from = 0;
+  return partsIn(tokens).flatMap((part) => {
+    const units = unitsOf(part, from);
+    from += sizeIn(part);
+    return units;
+  });
+};

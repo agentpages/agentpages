@@ -9,8 +9,8 @@ import { isUneven } from "./selected.js";
 import { TableView } from "./view.js";
 
 /** The cells that a selection of text runs across, from one cell into another of the same table. */
-const acrossCells = ({ tr }: EditorState, { $anchor, $head }: TextSelection): Transaction | null => {
-  const [anchor, head] = [cellAround($anchor), cellAround($head)];
+const acrossCells = ({ tr, selection }: EditorState): Transaction | null => {
+  const [anchor, head] = [cellAround(selection.$anchor), cellAround(selection.$head)];
   if (anchor === null || head === null || anchor.pos === head.pos || !inSameTable(anchor, head)) return null;
   return tr.setSelection(new CellSelection(anchor, head));
 };
@@ -22,7 +22,7 @@ const acrossCells = ({ tr }: EditorState, { $anchor, $head }: TextSelection): Tr
 const cellsSelected = (state: EditorState): Transaction | null => {
   const { selection } = state;
   if (selection instanceof CellSelection && isUneven(selection)) return state.tr.setSelection(TextSelection.near(selection.$headCell));
-  return selection instanceof TextSelection && !selection.empty ? acrossCells(state, selection) : null;
+  return acrossCells(state);
 };
 
 /** Selecting cells, and what `prosemirror-tables` does with keys and pasted cells, without the repair it makes of tables: the Store makes that. */

@@ -18,19 +18,17 @@ export interface Around {
 const depthOfTable = ($pos: ResolvedPos): number | undefined =>
   Array.from({ length: $pos.depth }, (_, at) => $pos.depth - at).find((depth) => $pos.node(depth).type.name === "table");
 
-/** The position right before the cell that a position is in or right before. */
-const cellStart = ($pos: ResolvedPos, table: number): number => ($pos.depth === table + 1 ? $pos.pos : $pos.before(table + 2));
-
-const slotOf = ({ grid, pos }: Pick<Around, "grid" | "pos">, cell: number): GridSlot | undefined => grid.slots.find(({ at }) => pos + 1 + Number(at) === cell);
+const slotAt = (found: Pick<Around, "grid" | "pos">, { $pos, depth }: { $pos: ResolvedPos; depth: number }): GridSlot | undefined =>
+  $pos.depth > depth ? found.grid.slots.find(({ at }) => found.pos + 1 + Number(at) === $pos.before(depth + 2)) : undefined;
 
 /** The table around the selection, if it is in one. */
 export const aroundIn = ({ selection }: Pick<EditorState, "selection">): Around | undefined => {
   const [$anchor, $head] = selection instanceof CellSelection ? [selection.$anchorCell, selection.$headCell] : [selection.$anchor, selection.$head];
   const depth = depthOfTable($head);
-  if (depth === undefined || depthOfTable($anchor) !== depth || $anchor.before(depth) !== $head.before(depth)) return undefined;
+  if (depth === undefined) return undefined;
   const table = $head.node(depth);
   const found = { grid: gridOf(table), pos: $head.before(depth) };
-  const [first, cell] = [slotOf(found, cellStart($anchor, depth)), slotOf(found, cellStart($head, depth))];
+  const [first, cell] = [slotAt(found, { $pos: $anchor, depth }), slotAt(found, { $pos: $head, depth })];
   if (first === undefined || cell === undefined) return undefined;
   return { table, ...found, cell, area: areaOf(found.grid, [first, cell]) };
 };

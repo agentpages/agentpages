@@ -15,7 +15,8 @@ interface Click {
 
 const jumpBack = ({ view, block }: Click): void => {
   const number = numbersIn(view.state.doc).find(({ note }) => note === attrsOf(block.node).id);
-  if (number !== undefined) view.domAtPos(number.from).node.parentElement?.scrollIntoView({ behavior: "smooth", block: "center" });
+  const element = number === undefined ? undefined : view.dom.children[view.state.doc.resolve(number.from).index(0)];
+  if (element !== undefined) element.scrollIntoView({ behavior: "smooth", block: "center" });
 };
 
 const CLICKS: Record<string, (click: Click) => void> = {
@@ -49,12 +50,12 @@ const match = (clicked: Element): [HTMLElement, (click: Click) => void] | undefi
 };
 
 /** Does what a click on a box, an arrow, a number or a table of contents does. */
-export const clickOn = (view: EditorView, event: Event): boolean => {
-  if (!(event.target instanceof Element)) return false;
+export const clickOn = (view: EditorView, event: Event): void => {
+  if (!(event.target instanceof Element)) return;
   const found = match(event.target);
-  const block = found === undefined ? undefined : blockAround(view, found[0]);
-  if (found === undefined || block === undefined) return false;
+  if (found === undefined) return;
+  const block = blockAround(view, found[0]);
+  if (block === undefined) return;
   event.preventDefault();
   found[1]({ view, target: found[0], block });
-  return true;
 };

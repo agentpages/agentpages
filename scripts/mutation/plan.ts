@@ -14,8 +14,8 @@ const SHARD_MS = 8 * 240_000;
 /** The measured mean, for a source that no run has measured. */
 const MS_PER_BYTE = 5;
 
-/** GitHub Actions runs 20 jobs at once; more shards repeat the dry run sequentially. */
-const MAX_SHARDS = 20;
+/** Cap shards so huge PRs stay under 60m per shard without repeating dry runs across 100+ jobs. */
+const MAX_SHARDS = 40;
 
 const changedSince = (base: string): Set<string> =>
   new Set(execFileSync("git", ["diff", "--name-only", "--merge-base", base, "HEAD"], { encoding: "utf8" }).split("\n"));

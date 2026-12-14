@@ -28,7 +28,7 @@ const placeIn = (doc: Node, { id, offset }: Caret): Selection => {
 export const followed = (edit: Transaction, was: EditorState): Transaction => {
   const caret = caretIn(was);
   const found = blockOf(edit.doc, caret.id);
-  const isMoved = found !== undefined && caretIn(edit).id !== caret.id && found.block.textContent === blockOf(was.doc, caret.id)?.block.textContent;
+  const isMoved = found !== undefined && caretIn(edit).id !== caret.id && found.block.textContent === was.selection.$head.parent.textContent;
   return isMoved ? edit.setSelection(placeIn(edit.doc, caret)) : edit;
 };
 

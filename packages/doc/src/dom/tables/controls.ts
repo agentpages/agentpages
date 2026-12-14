@@ -51,10 +51,10 @@ const LINES: Record<Axis, { before: string; after: string; remove: string }> = {
 };
 
 /** What a menu of a row or a column has. */
-const itemsOf = (view: EditorView, { around, axis }: { around: Around; axis: Axis }): HTMLElement[] => {
+const itemsOf = (view: EditorView, { around, axis }: { around: Around; axis: Axis }): [HTMLButtonElement, ...HTMLElement[]] => {
   const words = LINES[axis];
-  const line = (label: string, edit: Edit): HTMLElement => lineButton({ label, act: () => { run(view, edit); } });
-  const removing = (label: string, edit: Edit): HTMLElement => lineButton({ label, icon: "trash", act: () => { run(view, edit); } });
+  const line = (label: string, edit: Edit): HTMLButtonElement => lineButton({ label, act: () => { run(view, edit); } });
+  const removing = (label: string, edit: Edit): HTMLButtonElement => lineButton({ label, icon: "trash", act: () => { run(view, edit); } });
   const header = axis === "row" && around.area.row === 0 ? [line(around.table.attrs.header === true ? "Plain first row" : "Header row", toggleHeader)] : [];
   const cells = [...(isMergeable(around) ? [line("Merge cells", mergeCells)] : []), ...(isSplittable(around) ? [line("Split cell", splitCell)] : [])];
   return [
@@ -74,10 +74,10 @@ const openMenu = (controls: Controls, axis: Axis): void => {
   const { view, menu, grips } = controls;
   const around = aroundIn(view.state);
   if (around === undefined) return;
-  menu.element.replaceChildren(...itemsOf(view, { around, axis }));
-  menu.element.addEventListener("click", () => { menu.hide(); }, { once: true });
+  const items = itemsOf(view, { around, axis });
+  menu.element.replaceChildren(...items);
   menu.show(grips[axis].getBoundingClientRect());
-  menu.element.querySelector("button")?.focus();
+  items[0].focus();
   const stop = onOutside([menu.element, grips[axis]], () => {
     stop();
     menu.hide();
@@ -132,6 +132,7 @@ const follow = (controls: Controls): void => {
 
 const controlsOf = (view: EditorView): Controls => {
   const menu = createFloating({ editor: view.dom, attributes: { role: "menu", "aria-label": "Table", class: "floating lines table-menu" }, leave: () => { view.focus(); } });
+  menu.element.addEventListener("click", () => { menu.hide(); });
   const holder: { controls?: Controls } = {};
   const grip = (axis: Axis): HTMLButtonElement => {
     const button = iconButton({ label: axis === "row" ? "Row menu" : "Column menu", icon: "grip", act: () => { if (holder.controls !== undefined) openMenu(holder.controls, axis); } });

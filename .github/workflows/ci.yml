@@ -72,7 +72,7 @@ jobs:
           overwrite: true
           retention-days: 1
   remember:
-    if: ${{ !cancelled() && needs.mutation.result == 'success' }}
+    if: ${{ !cancelled() }}
     needs: [mutation]
     runs-on: ubuntu-latest
     steps:

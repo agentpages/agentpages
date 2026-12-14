@@ -28,7 +28,7 @@ export const stepsWritten = (text: Y.Text, [edits, writing]: [readonly Transform
     for (const write of saidWrites(text, { edits, moves: noMoves(), most: writing.most })) {
       const taken = write.takes === undefined ? [] : lettersAt(text, write.takes);
       gone.push(taken);
-      yield* cutToFit(text, { write, taken, most: writing.most });
+      yield* cutToFit(text, { write, taken });
     }
     const others = othersOf(text, { gone: gone.flat(), isNew: ({ client, clock }) => client === yjs.clientID && clock >= first });
     rid = others.length;

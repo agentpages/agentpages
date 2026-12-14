@@ -44,7 +44,7 @@ export const tokensIn = (pieces: readonly Piece[]): Token[] => pieces.flatMap(({
 /** The places that blocks take in a text. */
 export const tokensOf = (nodes: readonly Node[]): Token[] => tokensIn(piecesOf(nodes));
 
-export const sizeOf = (token: Token): number => ("node" in token ? 1 : widthOf(token.letter));
+export const sizeOf = (token: Token): number => ("letter" in token ? widthOf(token.letter) : 1);
 
 export const sizeIn = (tokens: readonly Token[]): number => tokens.reduce((sum, token) => sum + sizeOf(token), 0);
 

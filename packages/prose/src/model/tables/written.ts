@@ -7,8 +7,7 @@ import { type PieceChange, piecesWrites } from "../written.js";
 import { columnWrites } from "./columns.js";
 import { isByRows } from "./rows.js";
 
-const isSamePiece = (one: Piece | undefined, other: Piece | undefined): boolean =>
-  one !== undefined && other !== undefined && one.key === other.key && one.node.eq(other.node);
+const isSamePiece = (one: Piece, other: Piece | undefined): boolean => other !== undefined && one.node.eq(other.node);
 
 /** The pieces of two lists that differ, from the first to the last. */
 const differing = (was: readonly Piece[], now: readonly Piece[]): Piece[] => {

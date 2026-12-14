@@ -12,8 +12,14 @@ export interface EditChoice extends Omit<Choice, "act"> {
   words?: string;
 }
 
+/** Something a menu inserts or turns a block into, found by words. */
+export interface InsertChoice extends EditChoice {
+  /** Other words it is found by. */
+  words: string;
+}
+
 /** A kind that a block can become. */
-export interface KindChoice extends EditChoice {
+export interface KindChoice extends InsertChoice {
   attrs: Attrs;
 }
 
@@ -38,23 +44,22 @@ export const KIND_CHOICES: readonly KindChoice[] = [
   { label: "Code", icon: "code", words: "pre block", attrs: { kind: "code" }, edit: become("code") },
 ];
 
+const isSmall = ({ label }: EditChoice): boolean => /Heading [4-6]/u.test(label);
+
 /** What can be inserted at the caret. */
-export const insertChoices = (random: () => number): EditChoice[] => {
-  const isSmall = ({ label }: EditChoice): boolean => /Heading [4-6]/u.test(label);
-  return [
-    ...KIND_CHOICES.filter((choice) => !isSmall(choice)),
-    { label: "Table", icon: "table", words: "grid rows columns cells", edit: insertTable },
-    { label: "Divider", icon: "divider", words: "line rule", edit: insertDivider },
-    { label: "Table of contents", icon: "contents", words: "toc outline", edit: insertContents },
-    { label: "Footnote", sign: "1", words: "note reference", edit: insertFootnote(random) },
-    ...KIND_CHOICES.filter(isSmall),
-  ];
-};
+export const insertChoices = (random: () => number): InsertChoice[] => [
+  ...KIND_CHOICES.filter((choice) => !isSmall(choice)),
+  { label: "Table", icon: "table", words: "grid rows columns cells", edit: insertTable },
+  { label: "Divider", icon: "divider", words: "line rule", edit: insertDivider },
+  { label: "Table of contents", icon: "contents", words: "toc outline", edit: insertContents },
+  { label: "Footnote", sign: "1", words: "note reference", edit: insertFootnote(random) },
+  ...KIND_CHOICES.filter(isSmall),
+];
 
 /** The choices that some typed words are of: those whose name starts so first. */
-export const matching = (choices: readonly EditChoice[], typed: string): EditChoice[] => {
+export const matching = (choices: readonly InsertChoice[], typed: string): InsertChoice[] => {
   const query = typed.trim().toLowerCase();
   const starting = choices.filter(({ label }) => label.toLowerCase().startsWith(query));
-  const others = choices.filter((choice) => !starting.includes(choice) && `${choice.label} ${choice.words ?? ""}`.toLowerCase().includes(query));
+  const others = choices.filter((choice) => !starting.includes(choice) && `${choice.label} ${choice.words}`.toLowerCase().includes(query));
   return [...starting, ...others];
 };
