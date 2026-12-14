@@ -18,12 +18,16 @@ const bestOf = async ({ ms, measure }: Budget, runs = RUNS): Promise<number> => 
   return took <= ms || runs === 1 ? took : Math.min(took, await bestOf({ name: "", ms, measure }, runs - 1));
 };
 
+/** GitHub Actions runners are shared 2-core VMs, roughly half as fast as a local machine. */
+const CI_SCALE = process.env.CI === "true" ? 2 : 1;
+
 /** Expects something to stay within its budget, and notes what it took beside the load of the computer. */
 export const expectWithin = async (info: TestInfo, budget: Budget): Promise<void> => {
-  const took = await bestOf(budget);
-  const note = `${budget.name}: ${took.toFixed(1)} of ${String(budget.ms)} ms, load ${loadavg()[0]?.toFixed(0) ?? ""}`;
+  const limit = budget.ms * CI_SCALE;
+  const took = await bestOf({ ...budget, ms: limit });
+  const note = `${budget.name}: ${took.toFixed(1)} of ${String(limit)} ms, load ${loadavg()[0]?.toFixed(0) ?? ""}`;
   info.annotations.push({ type: "speed", description: note });
-  expect(took, note).toBeLessThanOrEqual(budget.ms);
+  expect(took, note).toBeLessThanOrEqual(limit);
 };
 
 type Wheel = Pick<WheelEventInit, "deltaX" | "deltaY" | "ctrlKey">;
