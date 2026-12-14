@@ -25,10 +25,7 @@ export const AGAIN = "again";
 export const againOf: (yjs: Y.Doc) => Y.Map<unknown>;
 
 // @public
-export type Area = Omit<Slot, "node" | "at">;
-
-// @public
-export const areaOf: (grid: Grid, slots: readonly Area[]) => Area;
+export const areaOf: (grid: Grid, slots: readonly GridArea[]) => GridArea;
 
 // @public
 export const ATOM_LETTER = "￼";
@@ -116,10 +113,13 @@ export interface Grid {
     rows: readonly Node_2[];
     schema: Schema;
     // (undocumented)
-    slots: readonly Slot[];
+    slots: readonly GridSlot[];
     // (undocumented)
     width: number;
 }
+
+// @public
+export type GridArea = Omit<GridSlot, "node" | "at">;
 
 // @public
 export const gridOf: (table: Node_2) => Grid;
@@ -130,6 +130,17 @@ export interface GridPlace {
     col: number;
     // (undocumented)
     row: number;
+}
+
+// @public
+export interface GridSlot extends GridPlace {
+    at?: number;
+    // (undocumented)
+    colspan: number;
+    // (undocumented)
+    node: Node_2;
+    // (undocumented)
+    rowspan: number;
 }
 
 // @public
@@ -196,7 +207,7 @@ export type MarkName = "link" | "underline" | "highlight" | "color" | "bold" | "
 export const MAX_DEPTH = 23;
 
 // @public
-export const merged: (grid: Grid, area: Area) => Grid;
+export const merged: (grid: Grid, area: GridArea) => Grid;
 
 // @public
 export const MOST_CELLS = 1e4;
@@ -265,22 +276,11 @@ export const sayRedone: (text: Y.Text, redone: Redone) => void;
 // @public
 export const schema: DocSchema;
 
-// @public
-export interface Slot extends GridPlace {
-    at?: number;
-    // (undocumented)
-    colspan: number;
-    // (undocumented)
-    node: Node_2;
-    // (undocumented)
-    rowspan: number;
-}
-
 // @public (undocumented)
-export const slotAt: (input: Grid, place: GridPlace) => Slot | undefined;
+export const slotAt: (input: Grid, place: GridPlace) => GridSlot | undefined;
 
 // @public
-export const slotsIn: (input: Grid, area: Area) => Slot[];
+export const slotsIn: (input: Grid, area: GridArea) => GridSlot[];
 
 // @public
 export const spansOf: (yjs: Y.Doc) => Y.Map<unknown>;
@@ -315,7 +315,7 @@ export const typeOfGroup: (group: readonly Run[]) => string;
 export const undoneNow: (text: Y.Text, changes: readonly (readonly Undone[])[]) => Undone[];
 
 // @public
-export const unmerged: (grid: Grid, cell: Area) => Grid;
+export const unmerged: (grid: Grid, cell: GridArea) => Grid;
 
 // @public
 export class Unreadable extends Error {}

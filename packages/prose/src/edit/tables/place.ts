@@ -3,8 +3,8 @@ import { Fragment, type Node } from "prosemirror-model";
 import { blockNamed } from "../../read/named.js";
 import { type Block, blocksOf, endOf, idOf, isTable } from "../../model/places.js";
 import { Refused } from "../../model/refusal.js";
-import { type Area, type Lines, slotsIn } from "../../model/tables/shape.js";
-import { type Grid, gridOf, isBlankCell, MOST_CELLS, type Slot, tableOf } from "../../model/tables/grid.js";
+import { type GridArea, type Lines, slotsIn } from "../../model/tables/shape.js";
+import { type Grid, gridOf, isBlankCell, MOST_CELLS, type GridSlot, tableOf } from "../../model/tables/grid.js";
 import { changeOf, type OpChange } from "../change.js";
 import { guardedBlocks } from "../guard.js";
 import { between, withAttrsSet } from "./between.js";
@@ -21,14 +21,14 @@ export interface Cells {
   table: Block;
   grid: Grid;
   /** Those that are named, and every one that a merged cell brings along. */
-  slots: readonly Slot[];
+  slots: readonly GridSlot[];
   /** The row or the column they are, if they are one. */
   lines?: Lines;
   /** The cell, if it is one. */
-  cell?: Slot;
+  cell?: GridSlot;
 }
 
-export type OneCell = Cells & { cell: Slot };
+export type OneCell = Cells & { cell: GridSlot };
 
 export type Row = Cells & { lines: Lines };
 
@@ -40,7 +40,7 @@ const tableNamed = (doc: Node, id: string): Block => {
   return block;
 };
 
-const areaNamed = ({ rows, width }: Grid, { row, col }: TableCells): Area => ({
+const areaNamed = ({ rows, width }: Grid, { row, col }: TableCells): GridArea => ({
   row: (row ?? 1) - 1,
   rowspan: row === undefined ? rows.length : 1,
   col: (col ?? 1) - 1,

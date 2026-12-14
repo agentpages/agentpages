@@ -1,4 +1,4 @@
-import { type Area, areaOf, type Grid, gridOf, type Slot } from "@agentpages/prose";
+import { type GridArea, areaOf, type Grid, gridOf, type GridSlot } from "@agentpages/prose";
 import type { Node, ResolvedPos } from "prosemirror-model";
 import type { EditorState } from "prosemirror-state";
 import { CellSelection } from "prosemirror-tables";
@@ -10,9 +10,9 @@ export interface Around {
   pos: number;
   grid: Grid;
   /** The cell of the caret, or the last that is selected. */
-  cell: Slot;
+  cell: GridSlot;
   /** The cells selected, or the one of the caret, and every cell between the ends of a selection. */
-  area: Area;
+  area: GridArea;
 }
 
 const depthOfTable = ($pos: ResolvedPos): number | undefined =>
@@ -21,7 +21,7 @@ const depthOfTable = ($pos: ResolvedPos): number | undefined =>
 /** The position right before the cell that a position is in or right before. */
 const cellStart = ($pos: ResolvedPos, table: number): number => ($pos.depth === table + 1 ? $pos.pos : $pos.before(table + 2));
 
-const slotOf = ({ grid, pos }: Pick<Around, "grid" | "pos">, cell: number): Slot | undefined => grid.slots.find(({ at }) => pos + 1 + Number(at) === cell);
+const slotOf = ({ grid, pos }: Pick<Around, "grid" | "pos">, cell: number): GridSlot | undefined => grid.slots.find(({ at }) => pos + 1 + Number(at) === cell);
 
 /** The table around the selection, if it is in one. */
 export const aroundIn = ({ selection }: Pick<EditorState, "selection">): Around | undefined => {

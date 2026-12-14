@@ -1,8 +1,8 @@
 import type { DocAttrs, DocCellAttrs, DocLook, DocStyles } from "@agentpages/protocol";
 import type { Attrs } from "prosemirror-model";
 import { withAttrs } from "../../model/places.js";
-import { type Grid, type Slot, textsIn } from "../../model/tables/grid.js";
-import { type Area, areaOf, merged, slotsIn, unmerged } from "../../model/tables/shape.js";
+import { type Grid, type GridSlot, textsIn } from "../../model/tables/grid.js";
+import { type GridArea, areaOf, merged, slotsIn, unmerged } from "../../model/tables/shape.js";
 import { COLUMN_WIDTHS } from "../../model/schema.js";
 import type { OpChange } from "../change.js";
 import { type SetOp, wrong } from "../set.js";
@@ -29,10 +29,10 @@ const widthFor = ({ width }: Asked): Attrs => {
   return width === undefined ? {} : { width: Math.min(WIDEST, Math.max(NARROWEST, width)) };
 };
 
-const isAlike = (one: Area, other: Area): boolean => one.row === other.row && one.col === other.col && one.rowspan === other.rowspan && one.colspan === other.colspan;
+const isAlike = (one: GridArea, other: GridArea): boolean => one.row === other.row && one.col === other.col && one.rowspan === other.rowspan && one.colspan === other.colspan;
 
 /** A grid in which a cell is in as many rows and columns as asked. */
-const spanning = (grid: Grid, { cell, colspan, rowspan }: { cell: Slot; colspan: number; rowspan: number }): Grid => {
+const spanning = (grid: Grid, { cell, colspan, rowspan }: { cell: GridSlot; colspan: number; rowspan: number }): Grid => {
   const area = { row: cell.row, col: cell.col, colspan, rowspan };
   if (area.row + rowspan > grid.rows.length || area.col + colspan > grid.width) throw wrong(`The table has ${shapeOf(grid)}. A cell cannot be in more.`);
   const apart = unmerged(grid, cell);
@@ -52,7 +52,7 @@ export const cellsSet = (cells: Cells, { op: _op, target: _target, ...asked }: S
   if (stray !== undefined) throw wrong(`Cells have no \`${stray}\`. They have align, color, width, colspan and rowspan, and a table has header.`);
   const named = new Set(cells.slots.map(({ node }) => node));
   const columns = new Set(cells.slots.filter(({ colspan }) => colspan === 1).map(({ col }) => col));
-  const restyled = (slot: Slot): Slot => {
+  const restyled = (slot: GridSlot): GridSlot => {
     const attrs = { ...(named.has(slot.node) ? attrsFor(asked) : {}), ...(columns.has(slot.col) && slot.colspan === 1 ? widthFor(asked) : {}) };
     return { ...slot, node: withAttrs(slot.node, attrs) };
   };

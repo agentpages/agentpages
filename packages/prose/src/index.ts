@@ -26,5 +26,5 @@ export type { ProseRefusal, RefusalCode } from "./model/refusal.js";
 export { ATOM_LETTER, type AtomName, type BlockName, COLUMN_WIDTHS, type DocSchema, KINDS, type Kind, LINK_PATTERN, type MarkName, MAX_DEPTH, schema, type TablePart } from "./model/schema.js";
 export { read, type ReadResult } from "./read/read.js";
 export { complete } from "./edit/complete.js";
-export { blankCell, type Grid, type GridPlace, gridOf, isBlankCell, MOST_CELLS, type Slot, slotAt, tableOf } from "./model/tables/grid.js";
-export { type Area, areaOf, type Axis, type Lines, merged, slotsIn, unmerged, withLines, withoutLines } from "./model/tables/shape.js";
+export { blankCell, type Grid, type GridPlace, gridOf, isBlankCell, MOST_CELLS, type GridSlot, slotAt, tableOf } from "./model/tables/grid.js";
+export { type GridArea, areaOf, type Axis, type Lines, merged, slotsIn, unmerged, withLines, withoutLines } from "./model/tables/shape.js";

@@ -1,5 +1,5 @@
 import type { Node } from "prosemirror-model";
-import { type Grid, gridOf, type Slot, upTo } from "../model/tables/grid.js";
+import { type Grid, gridOf, type GridSlot, upTo } from "../model/tables/grid.js";
 import { cut } from "../model/text.js";
 
 /** A value of something, and all that has it. */
@@ -17,11 +17,11 @@ export const tableStart = (table: Node): string => {
   return `| ${cut(first.join(" | "), SHORT * 4)} | (${String(rows.length)} rows)`;
 };
 
-const isAll = (slots: readonly Slot[], color: unknown): boolean => slots.every(({ node }) => node.attrs.color === color);
+const isAll = (slots: readonly GridSlot[], color: unknown): boolean => slots.every(({ node }) => node.attrs.color === color);
 
 /** The cells of one colour: a row of them, or else a cell. */
 const colorsIn = ({ slots }: Grid): Look[] => {
-  const lines = new Map<number, Slot[]>();
+  const lines = new Map<number, GridSlot[]>();
   for (const slot of slots) lines.set(slot.row, [...(lines.get(slot.row) ?? []), slot]);
   return [...lines].flatMap(([row, line]) => {
     const colored = line.filter(({ node }) => node.attrs.color !== null);

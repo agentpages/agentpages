@@ -3,7 +3,7 @@ import { LOOSE, nameOf } from "../flat.js";
 import { freshId, type Random } from "../ids.js";
 import { cellKey, rowKey } from "../pieces.js";
 import { isBlank, runOf, withAttrs } from "../places.js";
-import { filled, type Grid, gridOf, type Slot, tableOf, Taken, upTo } from "./grid.js";
+import { filled, type Grid, gridOf, type GridSlot, tableOf, Taken, upTo } from "./grid.js";
 
 /** What a table is made whole with: the rows and cells that a merge brought, by what they are found by, and a source of new ids. */
 export interface Squaring {
@@ -96,7 +96,7 @@ interface Columned {
 const reach = (most: number, isFree: (by: number) => boolean): number => runOf(upTo(most), (by) => by === 0 || isFree(by)).length;
 
 /** Where every cell is, none on another: one that would be gets smaller. */
-const placed = ({ rows, columns }: Columned): Slot[] => {
+const placed = ({ rows, columns }: Columned): GridSlot[] => {
   const places = new Map(columns.map((column, at) => [column, at]));
   const slots = rows.flatMap(({ cells }, row) =>
     [...cells].map(([column, node]) => ({ node, row, col: places.get(column) ?? 0, rowspan: 1, colspan: 1 })),
@@ -111,7 +111,7 @@ const placed = ({ rows, columns }: Columned): Slot[] => {
   });
 };
 
-const isSmaller = ({ node, rowspan, colspan }: Slot): boolean => rowspan < Number(node.attrs.rowspan) || colspan < Number(node.attrs.colspan);
+const isSmaller = ({ node, rowspan, colspan }: GridSlot): boolean => rowspan < Number(node.attrs.rowspan) || colspan < Number(node.attrs.colspan);
 
 /**
  * The columns that someone removed while another one added a row, which still has a cell in them. It shows in the rows
@@ -129,7 +129,7 @@ const removedIn = ({ rows, columns }: Columned, { brought }: Squaring): string[]
 };
 
 /** The columns that cells without one are in: those of the cells above and below them. */
-const columnsIn = ({ slots }: Grid, random: Random): ((slot: Slot) => string) => {
+const columnsIn = ({ slots }: Grid, random: Random): ((slot: GridSlot) => string) => {
   const known = new Map(slots.filter(({ node }) => node.attrs.column !== null).map(({ col, node }) => [col, columnOf(node)]));
   const taken = new Set<string>(known.values());
   return ({ col }) => {
@@ -151,7 +151,7 @@ export const columned = (table: Node, random: Random): Node => {
 export const writable = (cell: Node): Node => (cell.childCount === 0 ? cell.copy(Fragment.from(cell.type.schema.node("textblock"))) : cell);
 
 /** A cell with a place to write in, in its column. */
-const completed = (slot: Slot, column: string | undefined): Slot => ({ ...slot, node: withAttrs(writable(slot.node), { column }) });
+const completed = (slot: GridSlot, column: string | undefined): GridSlot => ({ ...slot, node: withAttrs(writable(slot.node), { column }) });
 
 /**
  * Makes a table whole after a merge: every place of it is in one cell, and every cell is in a column. It has no more

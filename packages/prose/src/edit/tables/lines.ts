@@ -3,7 +3,7 @@ import type { Node } from "prosemirror-model";
 import { most } from "../../model/numbers.js";
 import { idOf } from "../../model/places.js";
 import { Refused } from "../../model/refusal.js";
-import { type Slot } from "../../model/tables/grid.js";
+import { type GridSlot } from "../../model/tables/grid.js";
 import { type Lines, withLines, withoutLines } from "../../model/tables/shape.js";
 import type { OpChange } from "../change.js";
 import { type CellRows, retexted, rowsFrom } from "./content.js";
@@ -25,10 +25,10 @@ const insertionOf = ({ grid, lines: { axis, at } }: Row, rows: CellRows): Insert
 };
 
 /** What is written in a cell of new rows or columns. */
-const cellFor = ({ lines: { axis, at }, rows }: Insertion, { row, col }: Slot): Node | undefined =>
+const cellFor = ({ lines: { axis, at }, rows }: Insertion, { row, col }: GridSlot): Node | undefined =>
   axis === "row" ? rows[row - at]?.[col] : rows[row]?.[col - at];
 
-const written = (slot: Slot, cell: Node | undefined): Slot => (cell === undefined ? slot : { ...slot, node: retexted(slot.node, cell.children) });
+const written = (slot: GridSlot, cell: Node | undefined): GridSlot => (cell === undefined ? slot : { ...slot, node: retexted(slot.node, cell.children) });
 
 /** Puts rows or columns before or after one. */
 export const linesInserted = ({ lines, ...cells }: Row, { side, content }: { side: DocSide; content: DocContent }): OpChange => {
@@ -43,7 +43,7 @@ export const linesRemoved = ({ grid, lines, table }: Row): OpChange => tableChan
 /** Writes the cells of a row or a column anew. */
 export const linesReplaced = ({ grid, lines, slots, table }: Row, content: DocContent): OpChange => {
   const { rows } = insertionOf({ grid, lines, slots, table }, rowsFrom(content));
-  const cellOf = (slot: Slot): Node | undefined => cellFor({ lines, rows }, slot);
+  const cellOf = (slot: GridSlot): Node | undefined => cellFor({ lines, rows }, slot);
   const count = lines.axis === "row" ? rows.length : longest(rows);
   if (count !== 1) throw new Refused("wrong_target", { message: `Write one ${lines.axis} in place of one. Table ${idOf(table.node)} has ${shapeOf(grid)}.` });
   const now = grid.slots.map((slot) => (slots.includes(slot) ? { ...slot, node: retexted(slot.node, cellOf(slot)?.children ?? []) } : slot));

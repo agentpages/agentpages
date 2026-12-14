@@ -1,7 +1,7 @@
 import { Fragment } from "prosemirror-model";
 import { least, most } from "../numbers.js";
 import { isBlank } from "../places.js";
-import { blankCell, covers, filled, type Grid, isBlankCell, placesOf, type Slot } from "./grid.js";
+import { blankCell, covers, filled, type Grid, isBlankCell, placesOf, type GridSlot } from "./grid.js";
 
 export type Axis = "row" | "col";
 
@@ -20,7 +20,7 @@ const resized = (grid: Grid, { axis, at, count }: Lines): Omit<Grid, "slots"> =>
   return { schema: grid.schema, rows: [...grid.rows.slice(0, at), ...come, ...grid.rows.slice(at + Math.max(0, -count))], width: grid.width };
 };
 
-const pushed = (slot: Slot, { axis, at, count }: Lines): Slot => {
+const pushed = (slot: GridSlot, { axis, at, count }: Lines): GridSlot => {
   const span = SPANS[axis];
   if (slot[axis] >= at) return { ...slot, [axis]: slot[axis] + count };
   return slot[axis] + slot[span] > at ? { ...slot, [span]: slot[span] + count } : slot;
@@ -29,7 +29,7 @@ const pushed = (slot: Slot, { axis, at, count }: Lines): Slot => {
 /** Puts empty rows or columns before one. A cell that is on both sides of them gets wider. */
 export const withLines = (grid: Grid, lines: Lines): Grid => filled({ ...resized(grid, lines), slots: grid.slots.map((slot) => pushed(slot, lines)) });
 
-const pulled = (slot: Slot, { axis, at, count }: Lines): Slot[] => {
+const pulled = (slot: GridSlot, { axis, at, count }: Lines): GridSlot[] => {
   const span = SPANS[axis];
   const [start, end] = [slot[axis], slot[axis] + slot[span]];
   const gone = Math.max(0, Math.min(end, at + count) - Math.max(start, at));
@@ -44,10 +44,10 @@ export const withoutLines = (grid: Grid, lines: Lines): Grid => ({
 });
 
 /** Where some cells are: their first row and column, and how many. */
-export type Area = Omit<Slot, "node" | "at">;
+export type GridArea = Omit<GridSlot, "node" | "at">;
 
 /** The smallest area with some cells in it, and every cell that reaches into it. */
-export const areaOf = (grid: Grid, slots: readonly Area[]): Area => {
+export const areaOf = (grid: Grid, slots: readonly GridArea[]): GridArea => {
   const [row, col] = [least(slots.map((slot) => slot.row)), least(slots.map((slot) => slot.col))];
   const rowspan = most(slots.map((slot) => slot.row + slot.rowspan)) - row;
   const colspan = most(slots.map((slot) => slot.col + slot.colspan)) - col;
@@ -57,15 +57,15 @@ export const areaOf = (grid: Grid, slots: readonly Area[]): Area => {
 };
 
 /** The cells that reach into an area. */
-export const slotsIn = ({ slots }: Grid, area: Area): Slot[] =>
+export const slotsIn = ({ slots }: Grid, area: GridArea): GridSlot[] =>
   slots.filter((slot) => slot.row < area.row + area.rowspan && area.row < slot.row + slot.rowspan && slot.col < area.col + area.colspan && area.col < slot.col + slot.colspan);
 
 /** The texts of some cells in one. */
-const textsOf = (slots: readonly Pick<Slot, "node">[]): Fragment =>
+const textsOf = (slots: readonly Pick<GridSlot, "node">[]): Fragment =>
   Fragment.from(slots.flatMap(({ node }) => node.children.filter((block) => !isBlank(block))));
 
 /** Makes the cells of an area one, which is the first of them and has the texts of all. */
-export const merged = (grid: Grid, area: Area): Grid => {
+export const merged = (grid: Grid, area: GridArea): Grid => {
   const [first, ...more] = slotsIn(grid, area).toSorted((one, other) => one.row - other.row || one.col - other.col);
   if (first === undefined) return grid;
   const node = more.every((slot) => isBlankCell(slot.node)) ? first.node : first.node.copy(textsOf([first, ...more]));
@@ -73,7 +73,7 @@ export const merged = (grid: Grid, area: Area): Grid => {
 };
 
 /** Makes a cell one of a row and a column again. */
-export const unmerged = (grid: Grid, cell: Area): Grid => ({
+export const unmerged = (grid: Grid, cell: GridArea): Grid => ({
   ...grid,
   slots: [
     ...grid.slots.map((slot) => (covers(slot, cell) ? { ...slot, rowspan: 1, colspan: 1 } : slot)),

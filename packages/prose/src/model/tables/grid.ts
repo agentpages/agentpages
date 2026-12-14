@@ -9,7 +9,7 @@ export interface GridPlace {
 }
 
 /** A cell, the first row and column it is in, and how many it is in. */
-export interface Slot extends GridPlace {
+export interface GridSlot extends GridPlace {
   node: Node;
   rowspan: number;
   colspan: number;
@@ -23,7 +23,7 @@ export interface Grid {
   schema: Schema;
   rows: readonly Node[];
   width: number;
-  slots: readonly Slot[];
+  slots: readonly GridSlot[];
 }
 
 /** How many cells a table can have. */
@@ -34,21 +34,21 @@ const keyOf = ({ row, col }: GridPlace): string => `${String(row)},${String(col)
 export const upTo = (count: number): number[] => Array.from({ length: count }, (_, at) => at);
 
 /** Every place that a cell takes. */
-export const placesOf = ({ row, col, rowspan, colspan }: Omit<Slot, "node">): GridPlace[] =>
+export const placesOf = ({ row, col, rowspan, colspan }: Omit<GridSlot, "node">): GridPlace[] =>
   upTo(rowspan).flatMap((down) => upTo(colspan).map((right) => ({ row: row + down, col: col + right })));
 
-export const covers = (slot: Omit<Slot, "node">, { row, col }: GridPlace): boolean =>
+export const covers = (slot: Omit<GridSlot, "node">, { row, col }: GridPlace): boolean =>
   row >= slot.row && row < slot.row + slot.rowspan && col >= slot.col && col < slot.col + slot.colspan;
 
 /** The places that some cells take. */
 export class Taken {
   readonly #keys = new Set<string>();
 
-  constructor(slots?: readonly Omit<Slot, "node">[]) {
+  constructor(slots?: readonly Omit<GridSlot, "node">[]) {
     if (slots !== undefined) for (const slot of slots) this.add(slot);
   }
 
-  add(slot: Omit<Slot, "node">): void {
+  add(slot: Omit<GridSlot, "node">): void {
     for (const place of placesOf(slot)) this.#keys.add(keyOf(place));
   }
 
@@ -65,7 +65,7 @@ export class Taken {
 /** Lays out a table as a browser does. */
 export const gridOf = (table: Node): Grid => {
   const taken = new Taken();
-  const slots: Slot[] = [];
+  const slots: GridSlot[] = [];
   table.forEach((rowNode, ...[start, row]) => {
     rowNode.forEach((node, inner) => {
       const { colspan, rowspan } = node.attrs;
@@ -78,7 +78,7 @@ export const gridOf = (table: Node): Grid => {
   return { schema: table.type.schema, rows: table.children, width: most([0, ...slots.map(({ col, colspan }) => col + colspan)]), slots };
 };
 
-export const slotAt = ({ slots }: Grid, place: GridPlace): Slot | undefined => slots.find((slot) => covers(slot, place));
+export const slotAt = ({ slots }: Grid, place: GridPlace): GridSlot | undefined => slots.find((slot) => covers(slot, place));
 
 export const blankCell = (schema: Schema, attrs: Attrs = {}): Node => schema.node("cell", attrs, schema.node("textblock"));
 
@@ -101,7 +101,7 @@ export const filled = (grid: Grid): Grid => {
   return { ...grid, slots: [...grid.slots, ...free.map((place) => Object.assign(place, { node: blankCell(grid.schema, likeness(place.col)), rowspan: 1, colspan: 1 }))] };
 };
 
-const spanned = ({ node, rowspan, colspan }: Slot): Node => withAttrs(node, { rowspan, colspan });
+const spanned = ({ node, rowspan, colspan }: GridSlot): Node => withAttrs(node, { rowspan, colspan });
 
 /** The rows of a grid, with their cells. */
 export const rowsOf = ({ rows, slots }: Grid): Node[] =>
@@ -111,7 +111,7 @@ export const rowsOf = ({ rows, slots }: Grid): Node[] =>
 export const tableOf = (table: Node, grid: Grid): Node => table.copy(Fragment.from(rowsOf(grid)));
 
 /** The texts of a cell. */
-export const textsIn = (table: Block, { node, row, col, at = 0 }: Slot): Block[] =>
+export const textsIn = (table: Block, { node, row, col, at = 0 }: GridSlot): Block[] =>
   blocksIn(node, table.pos + at + 2).map((block) => Object.assign(block, { cell: { table, row, col } }));
 
 /** Blocks, with the texts of a table in place of it. */
