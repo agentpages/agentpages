@@ -33,3 +33,11 @@ test("[DOC-27] [PROSE-46] loose row between two real rows rescues its text into 
   expect(readText(store)).toContain("- one<br>- stray");
   expect(readText(store)).not.toContain("stray<br>- two");
 });
+
+test("[DOC-28] [DOC-33] table cell accepts an ordered list via markdown", () => {
+  const doc = writtenAs("| a |\n|---|\n| b |");
+  const [tableId = ""] = idsOf(doc);
+  editedIn(doc, { op: "replace", target: { blocks: [tableId], row: 2, col: 1 }, content: { markdown: "1. first" }, force: true });
+  const slot = blocksIn(docFrom(proseModel.state(doc)).getText("prose"))[0]?.child(1).child(0);
+  expect([slot?.child(0).attrs.kind, slot?.child(0).textContent]).toStrictEqual(["ordered", "first"]);
+});

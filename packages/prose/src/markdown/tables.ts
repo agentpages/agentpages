@@ -79,8 +79,9 @@ const cellOf = ({ children }: TableCell, reader: MarkdownReader): Node => {
 
 /** A pipe table. One whose header is empty has none. */
 export const tableFrom = ({ align, children }: Table, { reader, depth }: Level): Node => {
+  const sides = [align].flat();
   const aligned = (cell: Node, col: number): Node => {
-    const side = align?.[col];
+    const side = sides[col];
     return side === "center" || side === "right" ? withAttrs(cell, { align: side }) : cell;
   };
   const rows = children.map((row) => schema.node("row", null, row.children.map((cell, col) => aligned(cellOf(cell, reader), col))));
