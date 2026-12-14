@@ -1,6 +1,6 @@
 import type { BoardLine } from "@agentpages/board";
 import { make, makeSvg } from "@agentpages/parts";
-import type { BoardBox, BoardPoint } from "@agentpages/protocol";
+import type { BoardPoint } from "@agentpages/protocol";
 import { drawing, said } from "./drawing.js";
 import { STROKES } from "./units.js";
 
@@ -51,14 +51,6 @@ const labelOf = ({ text }: BoardLine, { from, to }: Course): HTMLElement[] => {
 };
 
 const relative = ({ x, y }: BoardPoint, corner: BoardPoint): BoardPoint => ({ x: x - corner.x, y: y - corner.y });
-
-/** The bounding box of a line's two ends. */
-export const lineBox = ([from, to]: readonly [BoardPoint, BoardPoint]): BoardBox => ({
-  x: Math.min(from.x, to.x),
-  y: Math.min(from.y, to.y),
-  w: Math.abs(to.x - from.x),
-  h: Math.abs(to.y - from.y),
-});
 
 /** What a line is drawn of, in the units of the board from a corner of it. One without room between its ends is nothing. */
 export const lineParts = (line: BoardLine, { corner, ends: [from, to] }: { corner: BoardPoint; ends: readonly [BoardPoint, BoardPoint] }): Element[] => {

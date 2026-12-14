@@ -29,8 +29,11 @@ export type Gesture = (now: HandNow) => GestureOutcome;
 /** Begins a gesture on a board as it is. Undefined when nothing of what was held is there. */
 export type BeginGesture = (board: Board) => Gesture | undefined;
 
+/** The end of a group, or of the whole board. */
+export const atEnd = (into?: string): { side: "end"; in: string | undefined } => ({ side: "end", in: into });
+
 /** The op that puts things over all that a group holds, or over the whole board. */
-export const adding = (things: readonly NewThing[], into: string | null = null): ThingOp => ({ op: "insert", root: ELEMENTS, things: [...things], at: { side: "end", in: into ?? undefined } });
+export const adding = (things: readonly NewThing[], into: string | null = null): ThingOp => ({ op: "insert", root: ELEMENTS, things: [...things], at: atEnd(into ?? undefined) });
 
 /** The ops that write an outcome. */
 export const opsOf = ({ sets, adds }: GestureOutcome): ThingOp[] => [

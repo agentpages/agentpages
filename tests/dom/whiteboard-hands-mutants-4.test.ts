@@ -83,6 +83,9 @@ test("[WHITEBOARD-4] [WHITEBOARD-2] line ends start hidden, follow pan and zoom,
   const shown = [fromEnd.hidden, fromEnd.style.transform, lineEnd(board, "to").style.transform];
   lieUnder(board);
   click(board, [500, 500]);
+  fromEnd.dispatchEvent(new PointerEvent("pointerdown", { clientX: 100, clientY: 50, pointerId: 1, button: 0, isPrimary: true, bubbles: true }));
+  canvasOf(board).dispatchEvent(new PointerEvent("pointermove", { clientX: 200, clientY: 150, pointerId: 1, button: 0, isPrimary: true, bubbles: true }));
+  letGo(board, [200, 150]);
 
   expect(initial).toStrictEqual(["handle end", "", true]);
   expect(boxOutline).toStrictEqual(["translate(-50.85px, -25.425px) rotate(0deg)"]);

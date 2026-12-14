@@ -7,7 +7,6 @@ import { type RoomyWords, fitWords } from "./fit.js";
 import { putInOrder } from "./in-order.js";
 import { draw, type DrawnElement } from "./kinds.js";
 import { liftedWith } from "./lift.js";
-import { lineBox } from "./line.js";
 
 /** An element as it stands on the board. */
 interface Placed {
@@ -49,12 +48,10 @@ const NEAR = 2 ** 14;
 const farthest = ({ x, y, w, h }: BoardBox): number => Math.max(-x, -y, x + w, y + h);
 
 const located = (element: BoardElement, board: Board): DrawnElement | undefined => {
-  if (element.kind === "line") {
-    const ends = lineEnds(element, board);
-    return ends === undefined ? undefined : { element, box: lineBox(ends), ends };
-  }
   const box = boxOf(element, board);
-  return box === undefined ? undefined : { element, box };
+  if (box === undefined) return undefined;
+  const ends = element.kind === "line" ? lineEnds(element, board) : undefined;
+  return { element, box, ...(ends !== undefined && { ends }) };
 };
 
 /** Everything on a board as it is drawn, each element in a node of its own with its id. A group is seen only by what it holds. */

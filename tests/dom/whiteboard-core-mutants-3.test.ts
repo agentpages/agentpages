@@ -142,7 +142,7 @@ test("[BOARD-37] carried files handle missing files and malformed carried payloa
   const n1 = await pasteBadPic(badBoard, "{}");
   const n2 = await pasteBadPic(badBoard, '{"from":123,"files":"bad"}');
   const n3 = await pasteBadPic(badBoard, '{"from":"x","files":[{"id":"f1","name":"a.png","mimeType":"image/png","blob":"!!!"}]}');
-  const n4 = await pasteBadPic(badBoard, '{"from":"x","files":[{"id":"f1","name":"a.png","mimeType":"image/png","blob":1234}]}');
+  const n4 = await pasteBadPic(badBoard, '{"from":"x","files":[{"id":"f1","name":"a.png","mimeType":"image/png","blob":[]}]}');
 
   expect([missingClip.get("application/x-agentpages-board-files")?.includes('"files":[]'), n1, n2, n3, n4]).toStrictEqual([
     true,
@@ -150,5 +150,30 @@ test("[BOARD-37] carried files handle missing files and malformed carried payloa
     "A picture could not be copied here.",
     "A picture could not be copied here.",
     "A picture could not be copied here.",
+  ]);
+});
+
+test("[WHITEBOARD-8] grouping requires two elements, places the group at the top member, and ungrouping removes the group", async () => {
+  const board = await editFromCorner([note("z", 0), note("a", 150), note("b", 300), note("c", 450), note("d", 600)]);
+  pick(board, "a");
+  mod("g");
+  await board.pass();
+  const singleSpoken = spokenIn(board);
+  pick(board, "a", "b");
+  mod("g");
+  await board.pass();
+  const grouped = [toldIn(board), paintedIn(board)];
+  mod("g", { shiftKey: true });
+  await board.pass();
+  const ungrouped = [toldIn(board), paintedIn(board)];
+  pick(board, "c");
+  pressOn("Delete");
+  await board.pass();
+
+  expect([singleSpoken, grouped, ungrouped, paintedIn(board)]).toStrictEqual([
+    "Note: A, selected",
+    [["Note: Z", "Group of 2", "Note: A", "Note: B", "Note: C", "Note: D"], "z a b c d"],
+    [["Note: Z", "Note: A", "Note: B", "Note: C", "Note: D"], "z a b c d"],
+    "z a b d",
   ]);
 });

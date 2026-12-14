@@ -15,22 +15,25 @@ interface ShownBoardPorts {
   canEdit: boolean;
 }
 
+const nothing = (): void => {};
+
 /** Shows a board in an element, as it is and as it changes. Who may change it can do so there. */
 export const showBoard = (parent: Element, { state, random, canEdit, timers, files }: ShownBoardPorts): void => {
   const status = new Status(timers);
   const pictures = createPictures(files);
   const view = new BoardView({ pictures, timers });
   parent.append(view.element, status.element);
+  let stop = nothing;
   const live = new LiveBoard({ state, random }, status.following<BoardChange>({
     show: (change) => {
       view.show(change);
     },
     closed: () => {
-      view.stopEditing();
+      stop();
     },
   }));
   if (canEdit) {
-    view.edit({ live, timers, carried: new CarriedFiles({ files, pictures, random }), tell: (words) => { status.tell(words); } });
+    stop = view.edit({ live, timers, carried: new CarriedFiles({ files, pictures, random }), tell: (words) => { status.tell(words); } });
     state.watchUnsent((count, answered) => {
       status.unsent(count, answered);
     });

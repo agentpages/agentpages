@@ -28,7 +28,6 @@ export class LineEnds {
 
   /** Shows the handles at the ends of a line, or none without ends. `seenAt` says where a point of the board is in the view. */
   show(ends: readonly Point[], seenAt: (point: Point) => Point): void {
-    this.#other.clear();
     for (const [at, { other, element }] of this.#handles.entries()) {
       const end = ends[at];
       element.hidden = end === undefined;

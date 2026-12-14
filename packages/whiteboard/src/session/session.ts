@@ -120,8 +120,8 @@ export class Session {
     const made = this.run(opsOf(outcome));
     this.mark();
     if (outcome.selects !== undefined) this.#saySelection();
-    const placed = outcome.isPlaced === true ? placeInWords(this.#board, this.#selected) : undefined;
-    if (placed !== undefined) this.#ports.say(placed);
+    const box = outcome.isPlaced === true ? boxAroundAll(this.#board, drawnOf(this.#board, this.#selected)) : undefined;
+    if (box !== undefined) this.#ports.say(placeInWords(box));
     return made;
   }
 
@@ -163,7 +163,10 @@ export class Session {
 
   /** The boxes of elements. A line has none to be seen by. */
   #outlinesOf(ids: readonly string[]): TurnedArea[] {
-    return [...this.#shown.elements.values()].filter(({ id, kind }) => ids.includes(id) && kind !== "line").flatMap(({ id }) => this.#areaOf([id]) ?? Array.of());
+    return ids.flatMap((id) => {
+      const box = boxAroundAll(this.#shown, drawnOf(this.#shown, [id]).filter(({ kind }) => kind !== "line"));
+      return box === undefined ? Array.of() : [{ ...areaOf(box), angle: 0 }];
+    });
   }
 
   #areaOf(ids: readonly string[]): TurnedArea | undefined {

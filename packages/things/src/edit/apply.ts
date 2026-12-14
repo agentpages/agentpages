@@ -32,9 +32,16 @@ const inThings = ([plot, trees]: [Plot, Map<string, Tree>], op: ThingOp): void =
     return;
   }
   trees.delete(plot.root);
-  if (op.op === "insert") insert(plot, op);
-  else if (op.op === "move") move(plot, op);
-  else remove(plot, op);
+  switch (op.op) {
+    case "insert":
+      insert(plot, op);
+      return;
+    case "move":
+      move(plot, op);
+      return;
+    case "delete":
+      remove(plot, op);
+  }
 };
 
 const noRoot = ({ things, values }: DocumentLayout, { op, root }: ThingOp): EditRefused => {

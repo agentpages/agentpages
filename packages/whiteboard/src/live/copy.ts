@@ -17,7 +17,7 @@ export class BoardCopy {
   readonly #random: () => number;
   readonly #undo = undoBoard(this.#yjs);
   /** What each step was done to, by the number of that. */
-  readonly #places = new Map<number, readonly string[]>();
+  readonly #places = new Map<number | undefined, readonly string[]>();
   #written: Uint8Array[] = [];
   #board: Board;
 
@@ -56,7 +56,7 @@ export class BoardCopy {
     const before = this.#board;
     editBoard(this.#yjs, { ops, random: this.#random });
     const made = madeBetween(before, this.#board);
-    if (this.#undo.undoes !== undefined) this.#places.set(this.#undo.undoes, made.length === 0 ? ids : made);
+    this.#places.set(this.#undo.undoes, made.length === 0 ? ids : made);
     return made;
   }
 
@@ -64,7 +64,7 @@ export class BoardCopy {
   turn(way: "undo" | "redo"): readonly string[] {
     const step = way === "undo" ? this.#undo.undoes : this.#undo.redoes;
     this.#undo[way]();
-    return [...this.#places].find(([at]) => at === step)?.[1] ?? Array.of();
+    return this.#places.get(step) ?? Array.of();
   }
 
   /** Takes back the last step for good. */

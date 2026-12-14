@@ -185,3 +185,26 @@ test("[WHITEBOARD-2] before first resize, actual size button is empty and zoom s
 
   expect([beforeResize, inside(element, ".world").style.transform]).toStrictEqual(["", "translate(0px) scale(1.5)"]);
 });
+
+const watchItems = (list: HTMLElement): { touched: string[]; stop: () => void } => {
+  const touched: string[] = [];
+  const observer = new MutationObserver((records) => {
+    for (const { target } of records) if (target instanceof HTMLElement && target.localName === "li") touched.push(target.textContent);
+  });
+  observer.observe(list, { childList: true, subtree: true });
+  return { touched, stop: () => { observer.disconnect(); } };
+};
+
+test("[WHITEBOARD-1] reading skips rewriting unchanged non-group items on edit and rearrange", async () => {
+  const board = await viewBoard([
+    one("a", "sticky", { at: [0, 0], size: [100, 100], text: "A" }),
+    one("b", "sticky", { at: [150, 0], size: [100, 100], text: "B" }),
+    { id: "g", kind: "group", holds: [one("c", "sticky", { at: [300, 0], size: [100, 100], text: "C" })] },
+  ]);
+  const { touched, stop } = watchItems(inside(board.element, ".said"));
+  await board.edit({ op: "set", root: "elements", id: "a", set: { text: "A2" } });
+  await board.edit({ op: "move", root: "elements", ids: ["a"], at: { side: "end" } });
+  stop();
+
+  expect(touched).toStrictEqual(["Note: A2", "Group of 1"]);
+});

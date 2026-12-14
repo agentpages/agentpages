@@ -17,7 +17,7 @@ export const picking = (ports: HandsPorts, { under: { held, picked }, isAdding, 
   if (held === undefined && !isAdding) session.select([picked]);
   return {
     begin: () => {
-      if (held === undefined && isAdding) session.select([...session.selected, picked]);
+      session.select([...new Set([...session.selected, picked])]);
       const grabbed = { ids: session.selected, sight: sightOf(ports) };
       return isCopying ? copying(grabbed, { into: session.around.at(-1) ?? null, newId: newIds() }) : moving(grabbed);
     },

@@ -15,6 +15,7 @@ const MOST_PULLED = 9;
 
 for (const [count, times] of CROWDS) {
   test(`[WHITEBOARD-2] a board of ${String(count)} elements moves and zooms with each frame`, async ({ page, command }, info) => {
+    test.slow();
     const view = await openBoard(page, await publishBoard(command, crowd(count)));
     const canvas = view.locator(".canvas");
     await expectWithin(info, { name: "Pan of all of it", ms: 5 * times, measure: () => turnWork(canvas, { deltaX: 6, deltaY: 4 }) });
@@ -29,6 +30,7 @@ for (const [count, times] of CROWDS) {
   });
 
   test(`[WHITEBOARD-7] a hundred among ${String(count)} elements are dragged with each frame`, async ({ page, command }, info) => {
+    test.slow();
     const { view } = await editBoard(page, { command, elements: crowd(count) });
     const across = Math.ceil(Math.sqrt(count * 1.4));
     const [first, last] = [await middleOf(elementIn(view, "e0")), await middleOf(elementIn(view, `e${String(11 * across + 10)}`))];

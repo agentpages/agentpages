@@ -52,16 +52,16 @@ export class BoardView {
     this.#invite("Ask your agent to draw something.");
   }
 
-  /** Lets a person change the board. */
-  edit(ports: Omit<BoardEditorPorts, "canvas" | "scene" | "draw">): void {
-    this.#editor = new BoardEditor({ ...ports, canvas: this.#canvas, scene: this.#scene, draw: this.#draw });
-    this.element.append(this.#editor.bar.element);
+  /** Lets a person change the board. Returns what stops it. */
+  edit(ports: Omit<BoardEditorPorts, "canvas" | "scene" | "draw">): () => void {
+    const editor = new BoardEditor({ ...ports, canvas: this.#canvas, scene: this.#scene, draw: this.#draw });
+    this.#editor = editor;
+    this.element.append(editor.bar.element);
     this.#invite("Pick a tool below, or ask your agent to draw something.");
-  }
-
-  stopEditing(): void {
-    this.#editor?.stop();
-    this.#editor = undefined;
+    return () => {
+      editor.stop();
+      this.#editor = undefined;
+    };
   }
 
   show(change: BoardChange): void {

@@ -49,9 +49,10 @@ export const freedThings = (board: Board, ids: readonly string[]): NewThing[] =>
   const isInside = (end: BoardEnd): boolean => "element" in end && inside.has(end.element);
   const freed = (element: BoardElement): Record<string, unknown> => {
     const { id: _, kind: __, ...set } = element;
-    if (element.kind !== "line") return set;
-    const ends = lineEnds(element, board);
-    return ends === undefined ? set : { ...set, from: isInside(element.from) ? element.from : rounded(ends[0]), to: isInside(element.to) ? element.to : rounded(ends[1]) };
+    const free = element.kind === "line" ? { line: element, ends: lineEnds(element, board) } : undefined;
+    return free?.ends === undefined
+      ? set
+      : { ...set, from: isInside(free.line.from) ? free.line.from : rounded(free.ends[0]), to: isInside(free.line.to) ? free.line.to : rounded(free.ends[1]) };
   };
   const free = (element: BoardElement): NewThing => ({
     id: element.id,

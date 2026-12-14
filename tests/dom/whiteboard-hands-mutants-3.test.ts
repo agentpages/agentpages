@@ -169,3 +169,15 @@ test("[BOARD-20] [WHITEBOARD-7] double-clicking empty board places text only in 
   expect([ignoredInSticky, ignoredUnselected, placedText]).toStrictEqual([1, 1, [2, false]]);
   expect([dragCursor, resizeCursor !== "", afterDropCursor, canvasOf(board).style.cursor]).toStrictEqual(["", true, "", ""]);
 });
+
+test("[WHITEBOARD-7] shift-dragging an unselected element adds it to selection and shift-dragging a selected one keeps no duplicate", async () => {
+  const board = await editFromCorner([one("a", "sticky", { at: [0, 0], size: [100, 100] }), one("b", "sticky", { at: [200, 0], size: [100, 100] })]);
+  lieUnder(board, "a");
+  click(board, [50, 50]);
+  drag(board, [[50, 50], [60, 50], [70, 50]], { shiftKey: true });
+  const singleOutlines = outlinesIn(board).length;
+  lieUnder(board, "b");
+  drag(board, [[250, 50], [270, 50], [310, 50]], { shiftKey: true });
+
+  expect([singleOutlines, nodeOf(board, "a").style.margin, nodeOf(board, "b").style.margin]).toStrictEqual([1, "0px 0px 0px 80px", "0px 0px 0px 260px"]);
+});

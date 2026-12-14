@@ -205,7 +205,7 @@ test("[WHITEBOARD-1] marquee announces only on drop and typing keeps selection a
   hold(board, [[-10, -10], [0, 0], [120, 120]]);
   const duringMarquee = spokenIn(board);
   letGo(board, [120, 120]);
-  const afterMarquee = spokenIn(board);
+  const afterMarquee = [spokenIn(board), inside(board.element, ".marquee").hidden];
   pressOn("Enter");
   type(board, "A2");
   pressInField(board, "Escape");
@@ -214,8 +214,9 @@ test("[WHITEBOARD-1] marquee announces only on drop and typing keeps selection a
   clipOn(document.body, { type: "paste", clipboard: new Map([["application/x-agentpages-board", '[{"id":"g","kind":"group"}]']]) });
   pressOn("a", { metaKey: true });
   pressOn("ArrowRight");
+  document.dispatchEvent(new KeyboardEvent("keyup", { key: "ArrowRight", bubbles: true }));
 
-  expect([duringMarquee, afterMarquee, afterType, outlinesIn(emptyGrp)]).toStrictEqual(["", "Note: A, selected", "Note: A, selected", []]);
+  expect([duringMarquee, afterMarquee, afterType, outlinesIn(emptyGrp)]).toStrictEqual(["", ["Note: A, selected", true], "Note: A, selected", []]);
 });
 
 test("[WHITEBOARD-1] remote edits during drag keep draft, pinch cancels outlines, and remote delete clears selection", async () => {
@@ -244,4 +245,25 @@ test("[WHITEBOARD-1] remote edits during drag keep draft, pinch cancels outlines
     "Someone deleted what you had hold of",
     0,
   ]);
+});
+
+test("[WHITEBOARD-7] offscreen elements do not snap, nudging a bound line keeps prior undo target, and repeated refusals stop cleanly", async () => {
+  const board = await editFromCorner([note("a", 0)]);
+  await board.edit(inserting(one("far", "sticky", { at: [2000, 100], size: [100, 100], text: "Far" }), one("l", "line", { from: { element: "a" }, to: { element: "far" } })));
+  lieUnder(board, "a");
+  drag(board, [[10, 10], [10, 30], [10, 108]]);
+  const draggedTop = nodeOf(board, "a").style.margin;
+  lieUnder(board, "l");
+  click(board, [500, 50]);
+  pressOn("ArrowRight");
+  pressOn("z", { metaKey: true });
+  const afterNoopUndo = spokenIn(board);
+  lieUnder(board, "a");
+  click(board, [20, 20]);
+  board.denied.set("agentpages/state/commit", "Forbidden");
+  pressOn("d", { metaKey: true });
+  await board.pass();
+  await board.edit(inserting(note("c", 600)));
+
+  expect([draggedTop, afterNoopUndo, paintedIn(board).includes("c")]).toStrictEqual(["98px 0px 0px", "Note: A, selected", true]);
 });

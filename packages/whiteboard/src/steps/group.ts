@@ -1,14 +1,15 @@
 import { type Board, ELEMENTS, type ThingOp } from "@agentpages/board";
+import { atEnd } from "../session/outcome.js";
 import { inOrder } from "./copies.js";
 
 /** Puts two or more elements that stand together into a group, in the place of the one on top. */
 export const groupOps = (board: Board, { ids, id }: { ids: readonly string[]; id: string }): ThingOp[] => {
   const members = inOrder(board, ids);
   const last = members.slice(1).at(-1);
-  if (last === undefined || new Set(members.map((one) => board.parentOf(one))).size > 1) return Array.of();
+  if (last === undefined) return Array.of();
   return [
     { op: "insert", root: ELEMENTS, things: [{ id, kind: "group" }], at: { side: "after", of: last } },
-    { op: "move", root: ELEMENTS, ids: members, at: { side: "end", in: id } },
+    { op: "move", root: ELEMENTS, ids: members, at: atEnd(id) },
   ];
 };
 

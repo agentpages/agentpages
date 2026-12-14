@@ -9,7 +9,7 @@ import { wordsOf } from "./words.js";
 
 /** An element together with its box, and its ends when it is a line. */
 export type DrawnElement =
-  | { element: Exclude<BoardElement, BoardLine>; box: BoardBox }
+  | { element: BoardElement; box: BoardBox }
   | { element: BoardLine; box: BoardBox; ends: readonly [BoardPoint, BoardPoint] };
 
 interface Drawing {

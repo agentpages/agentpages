@@ -1,5 +1,6 @@
 import { bindableAt, type Board, type BoardElement, drafted } from "@agentpages/board";
 import { applied, type DocumentLayout, EditRefused, type Entries } from "@agentpages/things";
+import { CURSOR_PATTERN } from "@agentpages/protocol";
 import { expect, test } from "vitest";
 import { agentOf, started } from "./support/app.ts";
 import { boardWith, element, point, shapeAt } from "./support/board.ts";
@@ -132,4 +133,8 @@ test("[WHITEBOARD-7] drafted reuses bundles when ends do not change and recomput
   expect(reboundTo.bundleOf("l1").map(({ id }) => id)).toStrictEqual(["l1", "l2"]);
   expect(reboundFrom.bundleOf("l2").map(({ id }) => id)).toStrictEqual(["l2"]);
   expect(reboundFrom.bundleOf).not.toBe(board.bundleOf);
+});
+
+test("[STORE-8] CURSOR_PATTERN rejects control characters at either end", () => {
+  expect([CURSOR_PATTERN.test("abc~ "), CURSOR_PATTERN.test("\nabc"), CURSOR_PATTERN.test("abc\n")]).toStrictEqual([true, false, false]);
 });
