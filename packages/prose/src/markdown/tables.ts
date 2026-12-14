@@ -13,10 +13,13 @@ const isBreak = (node: PhrasingContent): boolean => node.type === "html" && ["<b
 
 /** What is between the line breaks of a cell. */
 const linesOf = (nodes: readonly PhrasingContent[]): PhrasingContent[][] => {
-  const lines: PhrasingContent[][] = [[]];
+  let line: PhrasingContent[] = [];
+  const lines: PhrasingContent[][] = [line];
   for (const node of nodes) {
-    if (isBreak(node)) lines.push([]);
-    else lines.at(-1)?.push(node);
+    if (isBreak(node)) {
+      line = [];
+      lines.push(line);
+    } else line.push(node);
   }
   return lines;
 };

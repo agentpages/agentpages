@@ -6,12 +6,12 @@ import { Unreadable } from "./unreadable.js";
 
 const PARTS = new Set<string>(["table", "row", "cell"]);
 
-const IN_TABLES = new Set<string>(["row", "cell", "textblock"]);
+const IN_TABLES = new Set<string | undefined>(["row", "cell", "textblock"]);
 
 /** Where the table that begins at a run ends, if it is one: its end comes after a cell, and nothing before that cannot be in a table. */
 const endFrom = (types: readonly string[], start: number): number | undefined => {
   let [at, hasCell] = [start + 1, false];
-  for (let type = types[at]; type !== undefined && IN_TABLES.has(type); at += 1, type = types[at]) hasCell ||= type === "cell";
+  for (let type = types[at]; IN_TABLES.has(type); at += 1, type = types[at]) hasCell ||= type === "cell";
   return hasCell && types[at] === "end" ? at : undefined;
 };
 
@@ -48,10 +48,13 @@ interface Section {
 
 /** Runs in sections, each of which a marker of a type begins. What is before the first is a section too, if there is any. */
 const sectionsOf = (runs: readonly Run[], type: string): Section[] => {
-  const sections: Section[] = [{ head: undefined, runs: [] }];
+  let current: Section = { head: undefined, runs: [] };
+  const sections: Section[] = [current];
   for (const run of runs) {
-    if (typeIn(run) === type) sections.push({ head: run, runs: [] });
-    else sections.at(-1)?.runs.push(run);
+    if (typeIn(run) === type) {
+      current = { head: run, runs: [] };
+      sections.push(current);
+    } else current.runs.push(run);
   }
   return sections.filter(({ head, runs: held }) => head !== undefined || held.length > 0);
 };
