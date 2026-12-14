@@ -3,12 +3,11 @@ import { ReplaceStep, type Transform } from "prosemirror-transform";
 import type { Random } from "../../model/ids.js";
 import { type Block, blocksOf, endOf, isTable } from "../../model/places.js";
 import { columned, writable } from "../../model/tables/square.js";
-import { between, withAttrsSet } from "./between.js";
+import { between } from "./between.js";
 
 /** Makes a table another, from its end to its start, so that no position moves before it is used. */
 const changedTo = (edit: Transform, { table, now }: { table: Block; now: Node }): void => {
-  const { splices, attrs } = between({ was: table, now });
-  withAttrsSet(edit, attrs);
+  const { splices } = between({ was: table, now });
   for (const { from, to, content } of splices.toSorted((one, other) => other.from - one.from)) edit.step(new ReplaceStep(from, to, new Slice(content, 0, 0)));
 };
 

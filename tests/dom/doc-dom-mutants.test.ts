@@ -164,4 +164,8 @@ test("[DOC-17] toggles keep other open toggles, move caret out on close, and ign
   selectBlock(editor, 3);
   expect(openStates(editor)[0]).toBe("false");
   expect(spansOf(editor, 0)).toStrictEqual([["beforex"]]);
+
+  const nested = editing(["v Outer", "  v Inner", "    leaf|"]);
+  fireClick(nested.element.querySelector(".arrow"));
+  expect(page(nested)[0]).toBe("v Outer|");
 });

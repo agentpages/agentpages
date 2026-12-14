@@ -21,8 +21,7 @@ export const lastUpTo = <T>(things: readonly T[], [clock, startOf]: [number, (th
   let [low, high] = [0, things.length];
   while (low < high) {
     const middle = Math.floor((low + high) / 2);
-    const thing = things[middle];
-    if (thing !== undefined && startOf(thing) <= clock) low = middle + 1;
+    if (things.slice(middle, middle + 1).some((thing) => startOf(thing) <= clock)) low = middle + 1;
     else high = middle;
   }
   return things[low - 1];
@@ -56,7 +55,10 @@ export const joinedBy = (runs: readonly IdRun[]): Map<number, IdRun[]> =>
 /** Tells whether a letter is in one of some runs. */
 export const isWithin = (runs: readonly IdRun[]): ((id: Y.ID) => boolean) => {
   const all = joinedBy(runs);
-  return ({ client, clock }) => clock < (lastUpTo(all.get(client) ?? [], [clock, ({ from }) => from])?.to ?? 0);
+  return ({ client, clock }) => {
+    const own = all.get(client);
+    return own !== undefined && clock < (lastUpTo(own, [clock, ({ from }) => from])?.to ?? 0);
+  };
 };
 
 /** Letters of a client that lead to others in a row, and the first of those. */

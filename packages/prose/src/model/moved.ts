@@ -23,7 +23,7 @@ const saidWrites = function* (text: Y.Text, editing: Editing): Generator<TextWri
 export const stepsWritten = (text: Y.Text, [edits, writing]: [readonly Transform[], Writing]): boolean => {
   const yjs = yjsOf(text);
   const [first, gone]: [number, LetterRead[][]] = [Y.getState(yjs.store, yjs.clientID), []];
-  let isRid = false;
+  let rid = 0;
   const writes = function* (): Generator<YjsWrite> {
     for (const write of saidWrites(text, { edits, moves: noMoves(), most: writing.most })) {
       const taken = write.takes === undefined ? [] : lettersAt(text, write.takes);
@@ -31,9 +31,9 @@ export const stepsWritten = (text: Y.Text, [edits, writing]: [readonly Transform
       yield* cutToFit(text, { write, taken, most: writing.most });
     }
     const others = othersOf(text, { gone: gone.flat(), isNew: ({ client, clock }) => client === yjs.clientID && clock >= first });
-    isRid = others.length > 0;
+    rid = others.length;
     yield* takenOut(text, others);
   };
   allWritten(yjs, [writes(), writing]);
-  return isRid;
+  return rid > 0;
 };

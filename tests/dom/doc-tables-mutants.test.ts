@@ -137,4 +137,10 @@ test("[DOC-33] typing over selected cells writes in the head cell even when sele
   view.someProp("handleTextInput", (handle) => handle(view, from, to, "x", () => view.state.tr));
 
   expect(await readBack(editor)).toBe("top\n| x |  |\n|---|---|\n|  |  |");
+
+  const trailing = editingTable("| a | b |\n|---|---|\n| c | d |\n\nafter");
+  caretAfter(trailing, "d");
+  press(trailing, "Tab");
+  await type(trailing, "e");
+  expect(await readBack(trailing)).toBe("| a | b |\n|---|---|\n| c | d |\n| e |  |\nafter");
 });

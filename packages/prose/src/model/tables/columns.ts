@@ -18,7 +18,7 @@ const reachingTokens = (cell: Cell): Token[] => tokensIn([{ key: "", node: reach
 const aboveSet = (text: Y.Text, [start, { above }, isThere]: [number, Cell, boolean]): TextWrite[] => {
   if (above === undefined) return [];
   const [alone, high] = [above.node, reaching(above)];
-  return [{ bytes: 2 * BARE, act: () => { setAttrs(markerAt(text, start + above.at), isThere ? [high, alone] : [alone, high]); } }];
+  return [{ bytes: 2 * BARE, act: () => { markerAt(text, start + above.at).forEach((marker) => { setAttrs(marker, isThere ? [high, alone] : [alone, high]); }); } }];
 };
 
 /** What puts in a cell that is also in the rows further down. */

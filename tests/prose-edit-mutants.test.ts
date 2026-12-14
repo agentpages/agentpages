@@ -188,7 +188,7 @@ test("[DOC-33] reads a table whose columns are all covered by horizontal merges"
   const oneMerged = done(base, { op: "set", target: { blocks: [id], row: 1, col: 1 }, colspan: 2, align: "right" }).doc;
   expect(textOf(oneMerged, { kind: "document" })).not.toContain("row 2 col 1: align=left");
 
-  const multiFirst = docFrom("| A<br>B | C |\n|---|---|\n| 1 | 2 |");
+  const multiFirst = docFrom("| A<br>- B | C |\n|---|---|\n| 1 | 2 |");
   expect(textOf(multiFirst, { kind: "outline" })).toContain("| A B | C | (2 rows)");
 });
 

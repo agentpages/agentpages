@@ -9,7 +9,7 @@ import { wordsOf } from "./words.js";
 /** The sign of a list at the start of a line, and what is right of it. */
 const ITEM = /^\s*(?:[-*+]|(\d{1,6})[.)])\s+(?:\[([ xX])\]\s+)?(?=\S)/u;
 
-const isBreak = (node: PhrasingContent): boolean => node.type === "html" && /^<br\s*\/?>$/iu.test(node.value);
+const isBreak = (node: PhrasingContent): boolean => node.type === "html" && ["<br>", "<br/>"].includes(node.value.toLowerCase().replaceAll(" ", ""));
 
 /** What is between the line breaks of a cell. */
 const linesOf = (nodes: readonly PhrasingContent[]): PhrasingContent[][] => {

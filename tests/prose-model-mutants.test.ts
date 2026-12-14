@@ -144,8 +144,13 @@ test("[DOC-26] parses breaks, escaped markers, checkboxes, list depths, ordered 
 test("[DOC-26] prints ordered lists, nested bullets, start numbers, and colspan cells in table cells", () => {
   const md = "| H | K |\n|---|---|\n| 5. five<br>6. six<br>- a<br>  - b | c |";
   expect(printMarkdown(parseMarkdown(md).blocks)).toContain("5. five<br>6. six<br>- a<br>  - b");
-  const mergedTbl = schema.nodes.table.create({ id: "t1" }, [schema.nodes.row.create({ id: "r1" }, [schema.nodes.cell.create({ column: "c1", colspan: 2 }, [schema.nodes.textblock.create({ id: "p1" }, [schema.text("span")])])])]);
-  expect(printMarkdown([mergedTbl])).toContain("| span |  |");
+  const mergedTbl = schema.nodes.table.create({ id: "t1" }, [
+    schema.nodes.row.create({ id: "r1" }, [schema.nodes.cell.create({ column: "c1", colspan: 2, align: "right" }, [schema.nodes.textblock.create({ id: "p1" }, [schema.text("span")])])]),
+    schema.nodes.row.create({ id: "r2" }, [schema.nodes.cell.create({ column: "c1", align: "center" }, [schema.nodes.textblock.create({ id: "p2" }, [schema.text("x")])]), schema.nodes.cell.create({ column: "c2" }, [schema.nodes.textblock.create({ id: "p3" }, [schema.text("y")])])]),
+  ]);
+  const printedMerged = printMarkdown([mergedTbl]);
+  expect(printedMerged).toContain("| span |  |");
+  expect(printedMerged).toContain("|:-:|---|");
 });
 
 test("[PROSE-1] parses toggle summaries with headings and non-text blocks, and footnotes without lead paragraphs", () => {
@@ -153,23 +158,26 @@ test("[PROSE-1] parses toggle summaries with headings and non-text blocks, and f
   expect(blocks[0]?.attrs.kind).toBe("toggle");
   expect(blocks[0]?.textContent).toBe("Title");
   expect(blocks[2]?.attrs.kind).toBe("toggle");
-  expect(blocks[2]?.textContent).toBe("");
+  expect(blocks[2]?.childCount).toBe(0);
   const notes = blocks.filter((b) => b.attrs.kind === "footnote");
+  expect(notes[0]?.childCount).toBe(0);
   expect(notes.map((n) => n.textContent)).toStrictEqual(["", "first"]);
   expect(blocks.map((b) => b.textContent)).toContain("item");
   expect(blocks.at(-1)?.textContent).toBe("second");
 });
 
 test("[PROSE-1] parses inline HTML tags with quotes, spaces, unmatched closers, and prints mark colors", () => {
-  const md = '<font color="red">r</font> <font color=\'blue\'>b</font> <font color=green>g</font> <u >u</u> <span>s</span> end</u> <u><mark>x</u></mark> <mark>y</mark> <mark color="blue">mb</mark>';
+  const md = '<font color="red">r</font> <font color=\'blue\'>b</font> <font color=green>g</font> <u  >u</u> <span>s</span> end</u> <u>open</mark>still</u> <u><mark>x</u></mark> <mark>y</mark> <mark  color="blue">mb</mark> <mark color="red" id="1">no</mark>';
   const out = printMarkdown(parseMarkdown(md).blocks);
   expect(out).toContain('<font color="red">r</font>');
   expect(out).toContain('<font color="blue">b</font>');
   expect(out).toContain('<font color="green">g</font>');
   expect(out).toContain("<u>u</u>");
+  expect(out).toContain("<u>open\\</mark>still</u>");
   expect(out).toContain("<u>\\<mark>x</u>");
   expect(out).toContain("<mark>y</mark>");
   expect(out).toContain('<mark color="blue">mb</mark>');
+  expect(out).toContain('\\<mark color="red" id="1">no\\</mark>');
 });
 
 test("[PROSE-1] preserves whitespace-only inline code and parses lists, directives, and indented summaries in toggles", () => {

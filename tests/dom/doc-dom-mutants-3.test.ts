@@ -3,7 +3,7 @@ import { insertBlocks, schema, spansOf as yjsSpansOf, yjsOf } from "@agentpages/
 import { TextSelection } from "prosemirror-state";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
-import { box, editing, others, page, paste, press, savedIn, told } from "../support/doc-editor.ts";
+import { box, editing, type Editor, others, page, paste, press, savedIn, spansOf, told } from "../support/doc-editor.ts";
 import { posOf } from "../support/doc-tables.ts";
 
 const paragraph = (id: string, text: string): ReturnType<typeof schema.nodeFromJSON> =>
@@ -80,4 +80,27 @@ test("[DOC-56] [PROSE-19] joined large edits within 500ms undo and redo together
   expect(editor.view.state.doc.textContent).toBe("again more theirs first ");
   press(editor, "Ctrl-z");
   expect(editor.view.state.doc.textContent).toBe("again more theirs ");
+});
+
+const enterLink = ({ element }: Editor, value: string): HTMLInputElement => {
+  const input = [...element.ownerDocument.querySelectorAll<HTMLInputElement>("[aria-label='Address or heading']")].find((el) => el.closest("[hidden]") === null);
+  if (input === undefined) throw new Error("No link input.");
+  input.value = value;
+  for (const event of [new Event("input"), new KeyboardEvent("keydown", { key: "Enter", bubbles: true })]) input.dispatchEvent(event);
+  return input;
+};
+
+test("[DOC-1] [DOC-7] Escape blurs the editor, and mail regex rejects URLs, paths, double-at, and unescaped dots", () => {
+  const editor = editing(["|see|"]);
+  expect(document.activeElement).toBe(box(editor));
+  expect(press(editor, "Escape")).toBe(true);
+  expect(document.activeElement).not.toBe(box(editor));
+
+  const bad = editing(["|see|"]);
+  press(bad, "Ctrl-k");
+  expect(enterLink(bad, "a@b@c.io").getAttribute("aria-invalid")).toBe("true");
+  expect(enterLink(bad, "a@b-io").getAttribute("aria-invalid")).toBe("true");
+  expect(enterLink(bad, "a@b.io/x").getAttribute("aria-invalid")).toBe("true");
+  expect(enterLink(bad, "https://a@b.io").getAttribute("aria-invalid")).toBeNull();
+  expect(spansOf(bad, 0)).toStrictEqual([["see", "https://a@b.io"]]);
 });

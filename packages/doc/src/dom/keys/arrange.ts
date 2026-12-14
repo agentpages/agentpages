@@ -47,8 +47,7 @@ const deepened = ({ tr }: EditorState, { run: { nodes, from }, by }: { run: Bloc
 };
 
 /** Takes a run of blocks to another place, with the caret in them where it was. */
-const transplanted = ({ tr: edit, selection }: EditorState, { run: { from, to, nodes }, pos }: { run: BlockRun; pos: number }): Transaction => {
-  const start = pos < from ? pos : pos - (to - from);
+const transplanted = ({ tr: edit, selection }: EditorState, { run: { from, to, nodes }, start }: { run: BlockRun; start: number }): Transaction => {
   edit.delete(from, to).insert(start, Fragment.from(nodes));
   const within = (place: number): number => Math.min(Math.max(place, from), to) - from + start;
   if (selection instanceof NodeSelection) return edit.setSelection(NodeSelection.create(edit.doc, within(selection.from)));
@@ -58,7 +57,9 @@ const transplanted = ({ tr: edit, selection }: EditorState, { run: { from, to, n
 /** Puts blocks somewhere else. Where they are already, only their depth changes. */
 export const relocate = (state: EditorState, { run, pos, depth }: Destination & { run: BlockRun }): Transaction | undefined => {
   const by = depth - run.depth;
-  if (pos < run.from || pos > run.to) return transplanted(state, { run: { ...run, nodes: run.nodes.map((node) => deeper(node, by)) }, pos });
+  const moved = (): BlockRun => ({ ...run, nodes: run.nodes.map((node) => deeper(node, by)) });
+  if (pos < run.from) return transplanted(state, { run: moved(), start: pos });
+  if (pos > run.to) return transplanted(state, { run: moved(), start: pos - (run.to - run.from) });
   const isEdge = pos === run.from || pos === run.to;
   return isEdge && by !== 0 ? deepened(state, { run, by }) : undefined;
 };

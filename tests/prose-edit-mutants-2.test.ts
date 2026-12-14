@@ -95,8 +95,12 @@ test("[DOC-28] replaces rows and columns, clears trailing cells, and refuses wro
   expect(tooTall.message).toContain("4 by 1 cells");
 
   const rowReplaced = done(doc, { op: "replace", target: { blocks: [id], row: 2 }, content: { markdown: "| X | Y |" }, force: true });
+  expect(rowReplaced.notices).toEqual([]);
   expect(readDoc(rowReplaced.doc)).toContain("| X | Y |  |");
   expect(readDoc(rowReplaced.doc)).toContain("| Item | Owner | Due |");
+
+  const rowBefore = done(doc, { op: "insert", at: { blocks: [id], row: 2 }, side: "before", content: { markdown: "| Pre | Zoe | Wed |" } });
+  expect(readDoc(rowBefore.doc)).toContain("| Item | Owner | Due |\n|---|:-:|--:|\n| Pre | Zoe | Wed |\n| Ship | Ann | Fri |");
 
   const colReplaced = done(doc, { op: "replace", target: { blocks: [id], col: 2 }, content: { markdown: "Lead\nCara\nDan" }, force: true });
   expect(readDoc(colReplaced.doc)).toContain("| Item | Lead | Due |");

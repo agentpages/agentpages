@@ -58,7 +58,8 @@ const topFor = (beside: Beside, { height, side }: { height: number; side: "above
 
 /** Makes a box that floats over the document. It takes no focus when it is clicked, and Escape leaves it. */
 export const createFloating = ({ editor, attributes, leave }: FloatingSetup): Floating => {
-  const element = make("div", { attributes: { class: "floating", hidden: "", ...attributes } });
+  const element = make("div", { attributes: { class: "floating", ...attributes } });
+  element.hidden = true;
   const hide = (): void => {
     element.hidden = true;
   };

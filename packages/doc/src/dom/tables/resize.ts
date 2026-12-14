@@ -1,7 +1,6 @@
 import { gridOf } from "@agentpages/prose";
 import { Plugin } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
-import { listen } from "../menus/floating.js";
 import { setWidths } from "./commands.js";
 
 /** How near the border of a cell a pointer has to be to drag it. */
@@ -15,14 +14,23 @@ interface Border {
   col: number;
 }
 
+const slotOf = (view: EditorView, { table, cell }: { table: HTMLTableElement; cell: HTMLTableCellElement }): Border | undefined => {
+  const $pos = view.state.doc.resolve(view.posAtDOM(cell, 0));
+  const [pos, cellPos] = [$pos.before(1), $pos.before(3)];
+  for (const { at, col, colspan } of gridOf($pos.node(1)).slots) {
+    if (pos + 1 + Number(at) === cellPos) return { table, pos, col: col + colspan - 1 };
+  }
+  return undefined;
+};
+
 /** The border right of a pointer, if it is near one. */
 const borderAt = (view: EditorView, { target, clientX }: MouseEvent): Border | undefined => {
   const cell = target instanceof Element ? target.closest("td") : null;
   if (cell === null || clientX < cell.getBoundingClientRect().right - NEAR) return undefined;
-  const table = cell.closest("table");
-  const $pos = view.state.doc.resolve(view.posAtDOM(cell, 0));
-  const slot = gridOf($pos.node(1)).slots.find(({ at }) => $pos.before(1) + 1 + Number(at) === $pos.before(3));
-  return table === null || slot === undefined ? undefined : { table, pos: $pos.before(1), col: slot.col + slot.colspan - 1 };
+  for (const table of view.dom.querySelectorAll("table")) {
+    if (table.contains(cell)) return slotOf(view, { table, cell });
+  }
+  return undefined;
 };
 
 /** How wide each column of a table is on the screen. */
@@ -46,18 +54,18 @@ const preview = ({ table }: Border, widths: readonly number[]): void => {
 const drag = (view: EditorView, { border, start }: { border: Border; start: MouseEvent }): void => {
   const widths = shownWidths(border);
   const from = widths[border.col] ?? 0;
-  const moved = (event: Event): void => {
-    if (event instanceof MouseEvent) widths[border.col] = Math.max(40, Math.round(from + event.clientX - start.clientX));
+  const moved = (event: MouseEvent): void => {
+    widths[border.col] = Math.max(40, Math.round(from + event.clientX - start.clientX));
     preview(border, widths);
   };
-  const stop = listen(window, {
-    mousemove: moved,
-    mouseup: () => {
-      stop();
-      view.dom.classList.remove("resizing");
-      view.dispatch(setWidths(view.state, { pos: border.pos, widths }));
-    },
-  });
+  const done = (): void => {
+    window.removeEventListener("mousemove", moved);
+    window.removeEventListener("mouseup", done);
+    view.dom.classList.remove("resizing");
+    view.dispatch(setWidths(view.state, { pos: border.pos, widths }));
+  };
+  window.addEventListener("mousemove", moved);
+  window.addEventListener("mouseup", done);
   view.dom.classList.add("resizing");
 };
 
@@ -68,14 +76,12 @@ export const resizing = (): Plugin =>
       handleDOMEvents: {
         mousemove: (view, event) => {
           view.dom.classList.toggle("on-border", view.editable && borderAt(view, event) !== undefined);
-          return false;
         },
         mousedown: (view, event) => {
           const border = view.editable && event.button === 0 ? borderAt(view, event) : undefined;
-          if (border === undefined) return false;
+          if (border === undefined) return;
           event.preventDefault();
           drag(view, { border, start: event });
-          return true;
         },
       },
     },

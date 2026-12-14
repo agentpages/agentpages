@@ -33,11 +33,7 @@ const typedIn = ({ selection: { empty, $from } }: EditorState): { from: number; 
   return words === undefined ? undefined : { from: pos - words.length - 1, words };
 };
 
-/** What a key asked of the menu. */
-const askedIn = (transaction: Transaction): Partial<Slash> | undefined => {
-  const asked: unknown = transaction.getMeta(key);
-  return asked instanceof Object ? asked : undefined;
-};
+const asked = new WeakMap<Transaction, Slash>();
 
 /** The menu after some typing, which goes on with the one before when the slash is the same. */
 const typing = (state: EditorState, { before, transaction, choices }: { before: Slash | null; transaction: Transaction; choices: readonly EditChoice[] }): Slash | null => {
@@ -48,10 +44,8 @@ const typing = (state: EditorState, { before, transaction, choices }: { before: 
   return goesOn ? { ...before, found, at: transaction.docChanged ? 0 : before.at } : { from: typed.from, found, at: 0, isDismissed: false };
 };
 
-const next = (state: EditorState, change: { before: Slash | null; transaction: Transaction; choices: readonly EditChoice[] }): Slash | null => {
-  const asked = askedIn(change.transaction);
-  return change.before !== null && asked !== undefined ? { ...change.before, ...asked } : typing(state, change);
-};
+const next = (state: EditorState, change: { before: Slash | null; transaction: Transaction; choices: readonly EditChoice[] }): Slash | null =>
+  asked.get(change.transaction) ?? typing(state, change);
 
 /** The menu, when there is one to show. */
 const openIn = (state: EditorState): (Slash & { choice: EditChoice }) | undefined => {
@@ -60,8 +54,10 @@ const openIn = (state: EditorState): (Slash & { choice: EditChoice }) | undefine
   return slash === null || slash.isDismissed || choice === undefined ? undefined : { ...slash, choice };
 };
 
-const set = (view: EditorView, change: Partial<Slash>): boolean => {
-  view.dispatch(view.state.tr.setMeta(key, change));
+const set = (view: EditorView, nextSlash: Slash): boolean => {
+  const { tr } = view.state;
+  asked.set(tr, nextSlash);
+  view.dispatch(tr);
   return true;
 };
 
@@ -74,11 +70,11 @@ const choose = (view: EditorView, { from, choice }: { from: number; choice: Edit
 };
 
 const KEYS: Record<string, (view: EditorView, slash: Slash & { choice: EditChoice }) => boolean> = {
-  ArrowDown: (view, { at, found }) => set(view, { at: (at + 1) % found.length }),
-  ArrowUp: (view, { at, found }) => set(view, { at: (at - 1 + found.length) % found.length }),
+  ArrowDown: (view, slash) => set(view, { ...slash, at: (slash.at + 1) % slash.found.length }),
+  ArrowUp: (view, slash) => set(view, { ...slash, at: (slash.at - 1 + slash.found.length) % slash.found.length }),
   Enter: choose,
   Tab: choose,
-  Escape: (view) => set(view, { isDismissed: true }),
+  Escape: (view, slash) => set(view, { ...slash, isDismissed: true }),
 };
 
 const optionsOf = (view: EditorView, { from, found, at }: Slash): HTMLElement[] =>

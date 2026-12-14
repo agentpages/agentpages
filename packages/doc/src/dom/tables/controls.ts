@@ -84,12 +84,10 @@ const openMenu = (controls: Controls, axis: Axis): void => {
   });
 };
 
-const place = (element: HTMLElement, { top, left, width, height }: { top: number; left: number; width?: number; height?: number }): void => {
+const place = (element: HTMLElement, { top, left }: { top: number; left: number }): void => {
   element.hidden = false;
   element.style.top = `${String(top + scrollY)}px`;
   element.style.left = `${String(left + scrollX)}px`;
-  element.style.width = width === undefined ? "" : `${String(width)}px`;
-  element.style.height = height === undefined ? "" : `${String(height)}px`;
 };
 
 const hideAll = ({ grips, adds }: Controls): void => {
@@ -102,13 +100,13 @@ const rectsOf = (view: EditorView): [DOMRect, DOMRect, DOMRect] | undefined => {
   if (around === undefined) return undefined;
   const [box, cell] = [view.nodeDOM(around.pos), view.nodeDOM(around.pos + 1 + Number(around.cell.at))];
   if (!(box instanceof HTMLElement) || !(cell instanceof HTMLElement)) return undefined;
-  const table = box.querySelector("table");
-  return table === null ? undefined : [box.getBoundingClientRect(), table.getBoundingClientRect(), cell.getBoundingClientRect()];
+  for (const table of box.querySelectorAll("table")) return [box.getBoundingClientRect(), table.getBoundingClientRect(), cell.getBoundingClientRect()];
+  return undefined;
 };
 
 /** How far left the grip of a row can be: right of the handle of the block, where that is as high, so that both can be pressed. */
 const besideHandle = (view: EditorView, { top, left }: { top: number; left: number }): number => {
-  const handle = view.dom.parentElement?.querySelector(".handle:not([hidden])")?.getBoundingClientRect();
+  const handle = view.dom.ownerDocument.querySelector(".handle:not([hidden])")?.getBoundingClientRect();
   const isBeside = handle !== undefined && top < handle.bottom && top + GRIP > handle.top && left < handle.right;
   return isBeside ? handle.right + 2 : left;
 };
@@ -126,8 +124,10 @@ const follow = (controls: Controls): void => {
   place(grips.col, { top: whole.top - GRIP / 2 - 2, left: Math.min(Math.max(at.left + at.width / 2, shown.left), right) - GRIP / 2 });
   const top = at.top + at.height / 2 - GRIP / 2;
   place(grips.row, { top, left: besideHandle(view, { top, left: shown.left + 1 }) });
-  place(adds.col, { top: whole.top, left: right + 4, height: whole.height });
-  place(adds.row, { top: whole.bottom + 4, left: shown.left, width: right - shown.left });
+  place(adds.col, { top: whole.top, left: right + 4 });
+  adds.col.style.height = `${String(whole.height)}px`;
+  place(adds.row, { top: whole.bottom + 4, left: shown.left });
+  adds.row.style.width = `${String(right - shown.left)}px`;
 };
 
 const controlsOf = (view: EditorView): Controls => {

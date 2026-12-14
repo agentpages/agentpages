@@ -49,13 +49,11 @@ const depthAt = (view: EditorView, { x, before, after }: { x: number; before: Ro
   return Math.max(Math.min(Math.round((x - start) / step), most), Math.min(least, most));
 };
 
-const rowsOf = (view: EditorView): Row[] => {
-  const blocks = blocksOf(view.state.doc);
-  return [...view.dom.children].flatMap((element, at) => {
-    const block = blocks[at];
-    return !element.matches("[data-hidden=true]") && block !== undefined ? [{ element, block }] : [];
+const rowsOf = (view: EditorView): Row[] =>
+  blocksOf(view.state.doc).flatMap((block, at) => {
+    const element = view.dom.children[at] ?? view.dom;
+    return element.matches("[data-hidden=true]") ? [] : [{ element, block }];
   });
-};
 
 const dropAt = (view: EditorView, { x, y }: { x: number; y: number }): Drop | undefined => {
   const rows = rowsOf(view);
@@ -86,7 +84,8 @@ const dropped = (view: EditorView, drop: Drop): void => {
 
 /** Drags the selected blocks from a press of their handle, until it is released. Resolves to whether they were dragged. */
 export const dragBlocks = (view: EditorView, { handle, press }: { handle: HTMLElement; press: PointerEvent }): Promise<boolean> => {
-  const line = make("div", { attributes: { class: "drop", hidden: "" } });
+  const line = make("div", { attributes: { class: "drop" } });
+  line.hidden = true;
   let drop: Drop | undefined;
   handle.setPointerCapture(press.pointerId);
   view.dom.after(line);

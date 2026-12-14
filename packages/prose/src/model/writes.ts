@@ -158,7 +158,7 @@ const restyled = (text: Y.Text, [start, pairs]: [number, readonly Pair[]]): Text
       return { bytes: 2 * BARE + bytesOf(attributes), act: () => { text.format(at, widthOf(letters), attributes); } };
     }),
     ...places.flatMap(([at, pair]) =>
-      changedIn(pair).map(([was, now]): TextWrite => ({ bytes: bytesOfMarker(now), act: () => { setAttrs(markerAt(text, at), [was, now]); } })),
+      changedIn(pair).map(([was, now]): TextWrite => ({ bytes: bytesOfMarker(now), act: () => { markerAt(text, at).forEach((marker) => { setAttrs(marker, [was, now]); }); } })),
     ),
   ];
 };

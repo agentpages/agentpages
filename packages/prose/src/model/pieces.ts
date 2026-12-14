@@ -24,7 +24,8 @@ export const cellKey = (row: unknown, column: unknown): string => `cell ${String
 
 /** What each of some pieces is found by. The end of a table is found by the table, and one of no table by nothing. */
 const keyed = <T>(items: readonly T[], namedOf: (item: T) => Named): { item: T; key: string }[] => {
-  let [table, row]: unknown[] = [null, null];
+  let table: unknown = null;
+  let row: unknown = null;
   return items.map((item) => {
     const { type, name } = namedOf(item);
     if (type === "cell") return { item, key: cellKey(row, name) };

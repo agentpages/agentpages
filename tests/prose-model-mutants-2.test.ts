@@ -94,7 +94,7 @@ test("[DOC-28] splits column writes across two tables and handles non-cell edits
   const t2 = table("t2", row("r3", cell({ column: "c1" }, para("p3", "c"))), row("r4", cell({ column: "c1" }, para("p4", "d"))));
   const was = schema.node("doc", null, [t1, t2]);
   const t1New = table("t1", row("r1", cell({ column: "c1" }, para("p1", "a")), cell({ column: "c2" }, para("p5", "x".repeat(40)))), row("r2", cell({ column: "c1" }, para("p2", "b")), cell({ column: "c2" }, para("p6", "y".repeat(40)))));
-  const t2New = table("t2", row("r3", cell({ column: "c1" }, para("p3", "c")), cell({ column: "c2" }, para("p7", "z".repeat(40)))), row("r4", cell({ column: "c1" }, para("p4", "d")), cell({ column: "c2" }, para("p8", "w".repeat(40)))));
+  const t2New = table("t2", row("r3", cell({ column: "c1" }, para("p3", "c")), cell({ column: "c3" }, para("p7", "z".repeat(40)))), row("r4", cell({ column: "c1" }, para("p4", "d")), cell({ column: "c3" }, para("p8", "w".repeat(40)))));
   const now = schema.node("doc", null, [t1New, t2New]);
   const tr = new Transform(was).replaceWith(0, was.content.size, now.content);
   const res = runSteps(was, [[tr], 220]);

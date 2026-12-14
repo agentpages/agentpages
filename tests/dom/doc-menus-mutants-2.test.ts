@@ -148,13 +148,13 @@ test("[DOC-76] block handle press opens menu on click, hides on drag, ignores ri
   handle.dispatchEvent(new PointerEvent("pointermove", { clientX: 50, clientY: 180 }));
   handle.dispatchEvent(new PointerEvent("pointercancel"));
   await waitTick();
-  const afterCancelDrag = [handle.hidden, menu.hidden];
+  const afterCancelDrag = [handle.hidden, menu.hidden, page(editor)];
   expect([press(editor, "/"), press(editor, "Meta-/")]).toStrictEqual([false, true]);
   const openedByMeta = menu.hidden;
   const winRemoved = vi.spyOn(window, "removeEventListener");
   editor.view.destroy();
 
-  expect([beforeHover.defaultPrevented, rightClick.defaultPrevented, leftClick.defaultPrevented, openedByClick, afterCancelDrag, openedByMeta, editor.element.querySelector(".handle"), editor.element.querySelector("[role=dialog][aria-label=Block]")]).toStrictEqual([false, false, true, [false, "178px", ["a", "|b"]], [true, true], false, null, null]);
+  expect([beforeHover.defaultPrevented, rightClick.defaultPrevented, leftClick.defaultPrevented, openedByClick, afterCancelDrag, openedByMeta, editor.element.querySelector(".handle"), editor.element.querySelector("[role=dialog][aria-label=Block]")]).toStrictEqual([false, false, true, [false, "178px", ["a", "|b"]], [true, true, ["|a", "b"]], false, null, null]);
   expect(winRemoved).toHaveBeenCalledWith("mousemove", expect.any(Function));
   expect(winRemoved).toHaveBeenCalledWith("pointerdown", expect.any(Function));
 });
@@ -167,19 +167,23 @@ test("[DOC-2] [DOC-14] floating keyboard navigation wraps visible buttons, handl
 
   const list = must(editor.element, "#slash-list");
   expect(() => { keyOn(list, "ArrowRight"); }).not.toThrow();
-  expect(steps).toStrictEqual([[true, "Italic"], [true, "Underline"], [true, "Italic"], [true, "Bold"], [true, "Link"], [true, "Bold"], [true, "Link"], [true, "Bold"], [false, "Bold"]]);
+  const btnDown = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+  must(toolbar, "button").dispatchEvent(btnDown);
+  expect([toolbar.className, btnDown.defaultPrevented, steps]).toStrictEqual(["floating", true, [[true, "Italic"], [true, "Underline"], [true, "Italic"], [true, "Bold"], [true, "Link"], [true, "Bold"], [true, "Link"], [true, "Bold"], [false, "Bold"]]]);
 
   const ordered = editing(["1. |a"]);
   press(ordered, "Ctrl-/");
   const menu = must(ordered.element, "[role=dialog][aria-label=Block]");
   const input = must(menu, "input");
+  const inputDown = new MouseEvent("mousedown", { bubbles: true, cancelable: true });
+  input.dispatchEvent(inputDown);
   input.focus();
   const keptOnRight = [keyOn(menu, "ArrowRight"), document.activeElement === input];
   const leftOnDown = [keyOn(menu, "ArrowDown"), document.activeElement === input];
   input.focus();
   const leftOnUp = [keyOn(menu, "ArrowUp"), document.activeElement === input];
 
-  expect([keptOnRight, leftOnDown, leftOnUp]).toStrictEqual([[false, true], [true, false], [true, false]]);
+  expect([inputDown.defaultPrevented, keptOnRight, leftOnDown, leftOnUp]).toStrictEqual([false, [false, true], [true, false], [true, false]]);
 });
 
 const bubbleSetup = (isCoarse: () => boolean): { editor: ReturnType<typeof editing>; toolbar: HTMLElement; nudge: (to: number) => [string, string] } => {
@@ -214,13 +218,23 @@ test("[DOC-2] floating placement flips at exact gap boundaries above and below",
   height = 60;
   coords.mockReturnValue({ top: 20, bottom: 40, left: 50, right: 80 });
   const stayedBelow = nudge(2)[0];
+  height = 200;
+  coords.mockReturnValue({ top: 120, bottom: 144, left: 50, right: 80 });
+  const exactBelowFits = nudge(3)[0];
+  coords.mockReturnValue({ top: 120, bottom: 145, left: 50, right: 80 });
+  const onePxOverFlips = nudge(2)[0];
 
-  expect([exactAbove, flippedBelow, flippedAbove, exactFlipAbove, stayedBelow]).toStrictEqual(["8px", "83px", "702px", "8px", "48px"]);
+  expect([exactAbove, flippedBelow, flippedAbove, exactFlipAbove, stayedBelow, exactBelowFits, onePxOverFlips]).toStrictEqual(["8px", "83px", "702px", "8px", "48px", "152px", "72px"]);
 });
 
-test("[DOC-2] floating rectBetween uses min left on one line, start left across lines, and cleans up on close", () => {
+test("[DOC-2] floating rectBetween uses min left on one line, clamps right edge, adds scroll, and cleans up on destroy", () => {
   vi.spyOn(window, "innerHeight", "get").mockReturnValue(800);
-  vi.spyOn(document.documentElement, "clientWidth", "get").mockReturnValue(800);
+  let width = 800;
+  let sx = 0;
+  let sy = 0;
+  vi.spyOn(document.documentElement, "clientWidth", "get").mockImplementation(() => width);
+  vi.spyOn(window, "scrollX", "get").mockImplementation(() => sx);
+  vi.spyOn(window, "scrollY", "get").mockImplementation(() => sy);
   let coarse = false;
   const { editor, nudge } = bubbleSetup(() => coarse);
 
@@ -230,10 +244,17 @@ test("[DOC-2] floating rectBetween uses min left on one line, start left across 
   const multiAbove = nudge(2);
   coarse = true;
   const multiBelow = nudge(3);
+  width = 200;
+  sx = 12;
+  sy = 20;
+  stubCoords(editor.view, [{ top: 100, bottom: 120, left: 180, right: 190 }, { top: 100, bottom: 120, left: 180, right: 190 }]);
+  const clampedScrolled = nudge(2);
   const removed = vi.spyOn(document, "removeEventListener");
-  editor.close();
+  const boxRemoved = vi.spyOn(box(editor), "removeEventListener");
+  editor.view.destroy();
 
-  expect([sameLine, multiAbove, multiBelow, editor.element.querySelector("[role=toolbar]")]).toStrictEqual([["152px", "30px"], ["52px", "80px"], ["168px", "80px"], null]);
+  expect([sameLine, multiAbove, multiBelow, clampedScrolled, editor.element.querySelector("[role=toolbar]")]).toStrictEqual([["152px", "30px"], ["52px", "80px"], ["168px", "80px"], ["148px", "104px"], null]);
   expect(removed).toHaveBeenCalledWith("pointerup", expect.any(Function));
   expect(removed).toHaveBeenCalledWith("pointercancel", expect.any(Function));
+  expect(boxRemoved).toHaveBeenCalledWith("keydown", expect.any(Function));
 });

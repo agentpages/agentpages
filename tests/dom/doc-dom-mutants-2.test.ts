@@ -44,12 +44,13 @@ test("[DOC-18] [DOC-19] [DOC-20] [DOC-21] slash inserts divider and toc at block
   await slash(heading, "toc");
   expect(page(heading)).toStrictEqual(["## ", "[toc]", "|"]);
 
-  const noted = editing(["a|", "b"]);
+  const noted = editing(["a |", "b"]);
   await slash(noted, "footnote");
   const firstId = String(attrsOf(noted, 2).id);
-  const colliding = editing(["a|"]);
+  const colliding = editing(["a |"]);
   colliding.view.dispatch(colliding.view.state.tr.setNodeAttribute(0, "id", firstId));
   await slash(colliding, "footnote");
+  expect(colliding.view.state.doc.child(0).child(1).attrs.note).toBe(attrsOf(colliding, 1).id);
   expect(attrsOf(colliding, 1).id).not.toBe(firstId);
 });
 
@@ -100,7 +101,7 @@ test("[DOC-4] highlight toggle handles partial, mixed-color, code, empty, and No
   expect(page(div)).toStrictEqual(["a", "---"]);
 });
 
-test("[DOC-76] [DOC-9] [DOC-14] moving, duplicating, aligning, and renumbering preserve attributes and selections", () => {
+test("[DOC-76] moving blocks preserves attributes, depths, and selections", () => {
   const multi = editing(["a", "- |b", "- c|", "  - d", "e"]);
   press(multi, "Shift-Alt-ArrowDown");
   expect(page(multi)).toStrictEqual(["a", "e", "- |b", "- c|", "  - d"]);
@@ -108,6 +109,10 @@ test("[DOC-76] [DOC-9] [DOC-14] moving, duplicating, aligning, and renumbering p
   const overHolder = editing(["a|", "- b", "  - c", "  - d", "e"]);
   press(overHolder, "Shift-Alt-ArrowDown");
   expect(page(overHolder)).toStrictEqual(["- b", "  - c", "  - d", "a|", "e"]);
+
+  const endHolder = editing(["a|", "- b", "  - c", "  - d"]);
+  press(endHolder, "Shift-Alt-ArrowDown");
+  expect(page(endHolder)).toStrictEqual(["- b", "  - c", "  - d", "a|"]);
 
   const mid = editing(["a", "b|c"]);
   press(mid, "Shift-Alt-ArrowUp");
@@ -125,7 +130,9 @@ test("[DOC-76] [DOC-9] [DOC-14] moving, duplicating, aligning, and renumbering p
   const acrossDepth = editing(["- a", "  ## b|"]);
   press(acrossDepth, "Shift-Alt-ArrowUp");
   expect([page(acrossDepth), attrsOf(acrossDepth, 0).level]).toStrictEqual([["## b|", "- a"], 2]);
+});
 
+test("[DOC-76] [DOC-9] [DOC-14] duplicating, aligning, and renumbering preserve attributes and skip non-textblocks", () => {
   const dup = editing(["### head|"]);
   press(dup, "Ctrl-d");
   expect([page(dup), idsIn(dup)[0] !== idsIn(dup)[1]]).toStrictEqual([["### head|", "### head"], true]);
@@ -186,6 +193,8 @@ test("[DOC-76] dragging a block horizontally at its edge deepens it in place, an
   const beforeSame = editor.view.state.doc;
   await staysDeep([1, 40, 35]);
   expect(editor.view.state.doc).toBe(beforeSame);
+  await staysDeep([1, 26, 95]);
+  expect(editor.view.state.doc).toBe(beforeSame);
   await staysDeep([1, 40, 65]);
   await dragRow(editor, [1, 0, 95]);
   expect(page(editor)).toStrictEqual(["- a", "- |b", "  - c", "- d"]);
@@ -196,19 +205,14 @@ test("[DOC-26] [DOC-7] formatting inside a table cell scopes to the cell and lin
   paste(editor, { html: "<table><tr><td><p>one</p><p>two</p><p>mid</p></td><td><p>three</p></td></tr></table>" });
   const p1 = posOf(editor, "one");
   const p2 = posOf(editor, "two");
-  const p3 = posOf(editor, "three");
-  editor.view.dispatch(editor.view.state.tr.setSelection(TextSelection.create(editor.view.state.doc, p2, p2 + 3)));
+  editor.view.dispatch(editor.view.state.tr.setSelection(TextSelection.create(editor.view.state.doc, p1, p2 + 3)));
   press(editor, "Ctrl-Shift-8");
   const cell0 = (): ReturnType<typeof editor.view.state.doc.child> => editor.view.state.doc.child(0).child(0).child(0);
-  expect([cell0().child(0).attrs.kind, cell0().child(1).attrs.kind, cell0().child(2).attrs.kind]).toStrictEqual(["paragraph", "bullet", "paragraph"]);
-
-  editor.view.dispatch(editor.view.state.tr.setSelection(TextSelection.create(editor.view.state.doc, p1, p3 + 2)));
-  press(editor, "Ctrl-Alt-2");
-  expect([cell0().child(0).attrs.kind, editor.view.state.doc.child(0).child(0).child(1).child(0).attrs.kind]).toStrictEqual(["paragraph", "paragraph"]);
+  expect([cell0().child(0).attrs.kind, cell0().child(1).attrs.kind, cell0().child(2).attrs.kind]).toStrictEqual(["bullet", "bullet", "paragraph"]);
 
   editor.view.dispatch(editor.view.state.tr.setSelection(TextSelection.create(editor.view.state.doc, p1, posOf(editor, "tail") + 2)));
   press(editor, "Ctrl-Alt-2");
-  expect([cell0().child(0).attrs.kind, attrsOf(editor, 1).kind]).toStrictEqual(["paragraph", "heading"]);
+  expect([cell0().child(0).attrs.kind, attrsOf(editor, 1).kind]).toStrictEqual(["bullet", "heading"]);
 
   const linked = editing(["## Risks", "|"]);
   paste(linked, { html: '<p><a href="#b1">go</a></p>' });

@@ -50,8 +50,8 @@ const runsOf = (ids: readonly Y.ID[]): IdRun[] =>
 
 /** What is left of a run when another one is taken out of it. */
 const cut = (run: IdRun, { client, from, to }: IdRun): IdRun[] => {
-  if (run.client !== client || to <= run.from || run.to <= from) return [run];
-  return [{ ...run, to: from }, { ...run, from: to }].filter((left) => left.from < left.to);
+  if (run.client !== client) return [run];
+  return [{ ...run, to: Math.min(run.to, from) }, { ...run, from: Math.max(run.from, to) }].filter((left) => left.from < left.to);
 };
 
 /** What takes letters out of every entry that says they have a span. */
@@ -72,16 +72,15 @@ const isNext = (yjs: Y.Doc, [last, next]: [IdRun, IdRun]): boolean => {
 };
 
 /** The entry of this writer that says the same span of the letters before some others, and says it of those too. */
-const extended = (yjs: Y.Doc, { kind, fields, runs: [first, ...more] }: Span): [string, Span] | undefined => {
-  if (first === undefined) return undefined;
+const extended = (yjs: Y.Doc, { kind, fields, runs }: Span): [string, Span] | undefined => {
   const own = [...spansOf(yjs).entries()].filter(([key]) => key.startsWith(`${String(yjs.clientID)}.`));
-  for (const [key, value] of own) {
-    const entry = spanIn(value);
-    const last = entry.runs.slice(-1).find((run) => isNext(yjs, [run, first]));
-    if (!isSame(entry, { kind, fields }) || last === undefined) continue;
-    return [key, { ...entry, runs: [...entry.runs.slice(0, -1), { ...last, to: first.to }, ...more] }];
-  }
-  return undefined;
+  return runs.slice(0, 1).flatMap((first) =>
+    own.flatMap(([key, value]): [string, Span][] => {
+      const entry = spanIn(value);
+      const last = entry.runs.slice(-1).find((run) => isNext(yjs, [run, first]));
+      return !isSame(entry, { kind, fields }) || last === undefined ? [] : [[key, { ...entry, runs: [...entry.runs.slice(0, -1), { ...last, to: first.to }, ...runs.slice(1)] }]];
+    }),
+  )[0];
 };
 
 /** What says of letters that they have a span. */
@@ -103,15 +102,13 @@ const lettersOf = (changes: readonly Change[], of: "gone" | "come"): [Cover, Y.I
   return [...letters.values()];
 };
 
-const hasSpan = (blocks: readonly Node[]): boolean => piecesOf(blocks).some(({ node }) => node.children.some(({ marks }) => marks.some(({ type }) => isSpanName(type.name))));
-
 /**
  * What says which letters have which spans, once a change of a document is in its text and its moves are said: only of
  * the blocks it touched, and only what is not said already.
  */
 export const spansWritten = function* (text: Y.Text, [was, now]: [Node, Node]): Generator<YjsWrite> {
   const between = blocksBetween(was, now);
-  if (between === null || !between.blocks.some(hasSpan)) return;
+  if (between === null) return;
   const [yjs, { first, blocks: [, after] }] = [yjsOf(text), between];
   const changes = changesIn(text, [startOf(now.children.slice(0, first)), after]);
   for (const change of lettersOf(changes, "gone")) yield* uncovered(yjs, change);

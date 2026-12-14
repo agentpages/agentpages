@@ -12,16 +12,16 @@ export const toggleWords =
   (state, dispatch) =>
     isCode(selectedBlock(state)) || toggleMark(schema.marks[name])(state, dispatch);
 
-/** The mark that all of the selected words have, or else what is typed at the caret. */
-export const markOn = ({ doc, selection: { empty, from, to, $from }, storedMarks }: EditorState, name: MarkName): Mark | undefined => {
+/** The mark that all of the selected words have. */
+export const markOn = ({ doc, selection: { from, to } }: EditorState, name: MarkName): Mark | undefined => {
   const type = schema.marks[name];
-  if (empty) return type.isInSet(storedMarks ?? $from.marks());
   const marks: (Mark | undefined)[] = [];
   doc.nodesBetween(from, to, (node) => {
     if (node.isText) marks.push(type.isInSet(node.marks));
   });
-  const [first] = marks;
-  return first !== undefined && marks.every((mark) => mark?.eq(first) === true) ? first : undefined;
+  const [first, ...rest] = marks;
+  if (first === undefined) return undefined;
+  return rest.every((mark) => mark?.eq(first) === true) ? first : undefined;
 };
 
 /** Colours the selected words, or takes their colour away. */

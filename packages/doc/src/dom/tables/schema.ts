@@ -6,8 +6,8 @@ const cellOf = ({ attrs }: Node): DOMOutputSpec => {
   const shown: Attrs = {
     ...(colspan === 1 ? {} : { colspan }),
     ...(rowspan === 1 ? {} : { rowspan }),
-    ...(color === null ? {} : { "data-color": color }),
-    ...(align === null ? {} : { "data-align": align }),
+    "data-color": color,
+    "data-align": align,
   };
   return ["td", shown, 0];
 };

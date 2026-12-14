@@ -18,9 +18,9 @@ const isRest = (node: Node, before: Node | undefined): boolean => isEnd(node) ||
  * Makes every table whole, takes away what is left of one that someone removed while another person changed it, and
  * says what it did. Every block has an id by then.
  */
-export const tablesMended = (yjs: Y.Doc, { naming, isNew }: { naming: Naming; isNew: (id: Y.ID) => boolean }): string[] => {
+export const tablesMended = (yjs: Y.Doc, { naming, isNew }: { naming: Naming; isNew?: ((id: Y.ID) => boolean) | undefined }): string[] => {
   const [was, text] = [documentIn(yjs), textOf(yjs)];
-  const squaring = { brought: broughtIn(text, isNew), random: naming.random };
+  const squaring = { brought: isNew === undefined ? new Set<string>() : broughtIn(text, isNew), random: naming.random };
   const stay = was.children.filter((node, at) => !isRest(node, was.children[at - 1]));
   const blocks = stay.flatMap((node) => (isTable(node) ? squared(node, squaring).map((one) => identified(one, naming)) : [node]));
   const now = was.type.create(was.attrs, blocks);

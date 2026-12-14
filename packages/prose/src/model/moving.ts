@@ -44,7 +44,7 @@ const renamed = (comes: readonly Piece[], { before }: Moves): Piece[] =>
 const namedBack = (text: Y.Text, [at, was, now]: [number, Node, Node]): [TextWrite, TextWrite] => {
   const markers: Y.Map<unknown>[] = [];
   return [
-    noting(() => { markers.push(markerAt(text, at)); }),
+    noting(() => { markerAt(text, at).forEach((marker) => { markers.push(marker); }); }),
     { bytes: 2 * BARE, act: () => { markers.forEach((marker) => { setAttrs(marker, [was, now]); }); } },
   ];
 };

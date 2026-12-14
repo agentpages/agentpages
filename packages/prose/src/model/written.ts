@@ -65,7 +65,8 @@ const textsInBoth = (was: readonly Piece[], now: readonly Piece[]): [number, num
   const [before, after] = [textsIn(was), textsIn(now)];
   const parts = placed(diffArrays(before.map(({ key }) => key), after.map(({ key }) => key)));
   return parts.filter(isInBoth).flatMap((part) =>
-    before.slice(part.was, part.was + part.count).map(({ at }, offset): [number, number] => [at, after[part.now + offset]?.at ?? 0]));
+    before.slice(part.was, part.was + part.count).flatMap(({ at }, offset) =>
+      after.slice(part.now + offset, part.now + offset + 1).map((other): [number, number] => [at, other.at])));
 };
 
 /** What differs between two lists of pieces when the ones at some places of both stay, and between those as many as can. */

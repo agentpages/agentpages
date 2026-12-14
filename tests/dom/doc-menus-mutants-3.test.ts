@@ -61,6 +61,7 @@ test("[DOC-76] selectBlock preserves caret inside block and selects adjacent blo
   divs.handle.dispatchEvent(new PointerEvent("pointerup", { button: 0 }));
   await delay();
   const selectedFirst = divs.editor.view.state.selection.from;
+  selectBlock(divs.editor, 1);
   divs.blocks[2]?.dispatchEvent(new MouseEvent("mousemove", { clientY: 170, bubbles: true }));
   divs.handle.dispatchEvent(new PointerEvent("pointerdown", { button: 0, clientX: 50, clientY: 170, cancelable: true }));
   divs.handle.dispatchEvent(new PointerEvent("pointerup", { button: 0 }));
@@ -82,18 +83,20 @@ test("[DOC-76] drag computes drop line geometry, respects slack, nests under hol
   const initialHidden = dropLine.hidden;
   handle.dispatchEvent(new PointerEvent("pointermove", { clientX: 63, clientY: 220 }));
   const underSlack = dropLine.hidden;
+  handle.dispatchEvent(new PointerEvent("pointermove", { clientX: 65, clientY: 220 }));
+  const atExactSlack = dropLine.hidden;
   handle.dispatchEvent(new PointerEvent("pointermove", { clientX: 65, clientY: 120 }));
   const atMidpoint = [dropLine.hidden, dropLine.style.top, dropLine.style.left, dropLine.style.width];
   handle.dispatchEvent(new PointerEvent("pointermove", { clientX: 86, clientY: 145 }));
   const nested = [dropLine.style.top, dropLine.style.left, dropLine.style.width];
   handle.dispatchEvent(new PointerEvent("pointermove", { clientX: 60, clientY: 220 }));
-  const afterBackToOrigin = dropLine.hidden;
+  const afterBackToOrigin = [dropLine.hidden, dropLine.style.top];
   box(editor).blur();
   handle.dispatchEvent(new PointerEvent("pointermove", { clientX: 86, clientY: 145 }));
   handle.dispatchEvent(new PointerEvent("pointerup", { button: 0 }));
   await delay();
 
-  expect([initialHidden, underSlack, atMidpoint, nested, afterBackToOrigin]).toStrictEqual([true, true, [false, "160px", "65px", "350px"], ["160px", "91px", "324px"], false]);
+  expect([initialHidden, underSlack, atExactSlack, atMidpoint, nested, afterBackToOrigin]).toStrictEqual([true, true, false, [false, "160px", "65px", "350px"], ["160px", "91px", "324px"], [false, "220px"]]);
   expect([editor.element.querySelector(".drop"), document.activeElement === box(editor), page(editor)]).toStrictEqual([null, true, ["- a", "  - |b", "v t", "  hid"]]);
   expect(capture).toHaveBeenCalledWith(7);
   expect(added).toHaveBeenCalledWith("pointerup", expect.any(Function), { once: true });
@@ -125,6 +128,15 @@ test("[DOC-76] drag handles top/bottom drops on 3 blocks, scroll edges, cancel, 
   await delay();
 
   expect([noEdgeScroll, scrolled.mock.calls, bottomTop, topTop, hiddenWhenNoRows, page(editor)]).toStrictEqual([0, [[0, -12], [0, 12]], "240px", "100px", true, ["b", "c", "a|"]]);
+
+  const indented = setupDrag(["- a", "  - b", "c|"], [[100, 140], [150, 190], [200, 240]]);
+  indented.blocks[2]?.dispatchEvent(new MouseEvent("mousemove", { clientY: 210, bubbles: true }));
+  indented.handle.dispatchEvent(new PointerEvent("pointerdown", { button: 0, clientX: 60, clientY: 210, cancelable: true }));
+  indented.handle.dispatchEvent(new PointerEvent("pointermove", { clientX: 60, clientY: 155 }));
+  const clampedToLeast = findEl(indented.editor.element, ".drop").style.left;
+  indented.handle.dispatchEvent(new PointerEvent("pointercancel"));
+  await delay();
+  expect(clampedToLeast).toBe("86px");
 });
 
 test("[DOC-9] [DOC-12] [DOC-16] block menu renders headings group, kind/alignment pressed states, divider menu, and dismisses cleanly", () => {
@@ -133,10 +145,14 @@ test("[DOC-9] [DOC-12] [DOC-16] block menu renders headings group, kind/alignmen
   const menu = findEl(heading.element, "[role=dialog][aria-label=Block]");
   const headingsGroup = findEl(menu, ".tools.headings");
   const headingLabels = [...headingsGroup.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"));
+  const firstHeadingChildren = headingsGroup.children[0]?.children.length;
+  const headingOnesCount = menu.querySelectorAll("[aria-label='Heading 1']").length;
+  const menuChildOrder = [menu.children[0]?.getAttribute("aria-label"), menu.children[1]?.className, menu.children[2]?.getAttribute("aria-label")];
+  const noStrayTextNodes = menu.childNodes.length === menu.children.length;
+  const alignGroupClass = findEl(menu, "[aria-label='Align left']").parentElement?.className;
   const kindPressed = ["Heading 2", "Heading 1", "Text"].map((label) => findEl(menu, `[aria-label="${label}"]`).getAttribute("aria-pressed"));
   const alignPressed = ["Align left", "Align centre"].map((label) => findEl(menu, `[aria-label="${label}"]`).getAttribute("aria-pressed"));
   const focusedInMenu = menu.contains(document.activeElement);
-  const firstMenuChild = menu.children[0]?.getAttribute("aria-label");
   const hasStartOnHeading = menu.querySelector("input") !== null;
   findEl(menu, "[aria-label='Align centre']").click();
   const afterClick = [menu.hidden, document.activeElement === box(heading)];
@@ -154,7 +170,7 @@ test("[DOC-9] [DOC-12] [DOC-16] block menu renders headings group, kind/alignmen
   const divMenu = findEl(divider.element, "[role=dialog][aria-label=Block]");
   const divButtons = [...divMenu.querySelectorAll("button")].map((b) => b.getAttribute("aria-label"));
 
-  expect([headingLabels.length, firstMenuChild, kindPressed, alignPressed, focusedInMenu, hasStartOnHeading]).toStrictEqual([6, "Text", ["true", "false", "false"], ["true", "false"], true, false]);
+  expect([headingLabels.length, firstHeadingChildren, headingOnesCount, menuChildOrder, noStrayTextNodes, alignGroupClass, kindPressed, alignPressed, focusedInMenu, hasStartOnHeading]).toStrictEqual([6, 1, 1, ["Text", "tools headings", "Bulleted list"], true, "tools", ["true", "false", "false"], ["true", "false"], true, false]);
   expect([afterClick, alignAfterCentre, afterEsc, afterOutside, divButtons]).toStrictEqual([[true, true], ["false", "true"], [true, true], true, ["Move up", "Move down", "Duplicate", "Delete"]]);
 });
 

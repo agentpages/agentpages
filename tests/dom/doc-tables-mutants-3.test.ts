@@ -48,9 +48,13 @@ test("[DOC-26] [DOC-30] [DOC-31] [DOC-33] table schema renders cell attributes, 
   caretAfter(isolated, "b");
   press(isolated, "ArrowLeft");
   press(isolated, "Backspace");
+  caretAfter(isolated, "after");
+  for (let step = 0; step < 5; step += 1) press(isolated, "ArrowLeft");
+  press(isolated, "Backspace");
   expect(isolated.view.state.doc.child(0).textContent).toBe("top");
   expect(isolated.view.state.doc.child(1).child(0).child(0).textContent).toBe("a");
   expect(isolated.view.state.doc.child(1).child(0).child(1).textContent).toBe("b");
+  expect(isolated.view.state.doc.child(2).textContent).toBe("after");
 });
 
 test("[DOC-29] [DOC-30] [DOC-31] table menus show active fill and align states, clear alignment to left, and hide header toggle off row 0", () => {
@@ -60,6 +64,7 @@ test("[DOC-29] [DOC-30] [DOC-31] table menus show active fill and align states, 
   const menu = elementOf(editor.element, '[role="menu"][aria-label="Table"]');
 
   expect(menu.className).toBe("floating lines table-menu");
+  expect(menu.querySelector('[aria-label="Fill"] small')?.textContent).toBe("Fill");
   expect(menu.querySelector('[aria-label="Plain first row"]')).toBeNull();
   expect(menu.querySelector('[aria-label="Align"]')).toBeNull();
   expect(menu.textContent).not.toContain("Stryker");
@@ -70,7 +75,9 @@ test("[DOC-29] [DOC-30] [DOC-31] table menus show active fill and align states, 
   box(editor).focus();
   caretAfter(editor, "c");
   click(editor, "Column menu");
-  expect(menu.querySelector('[role="group"][aria-label="Align"]')).not.toBeNull();
+  const alignGroup = elementOf(menu, '[role="group"][aria-label="Align"]');
+  expect(alignGroup.className).toBe("swatches");
+  expect(alignGroup.querySelector("small")?.textContent).toBe("Align");
   expect(buttonOf(editor, "Align left").getAttribute("aria-pressed")).toBe("true");
   expect(buttonOf(editor, "Align centre").getAttribute("aria-pressed")).toBe("false");
   click(editor, "Align centre");
@@ -100,14 +107,19 @@ test("[DOC-27] [DOC-28] table menu closes on outside click or Escape, grips prev
 
   box(editor).focus();
   caretAfter(editor, "a");
-  click(editor, "Row menu");
+  click(editor, "Column menu");
+  buttonOf(editor, "Column menu").dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+  expect(menu.hidden).toBe(false);
   menu.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   expect(menu.hidden).toBe(true);
   expect(document.activeElement).toBe(box(editor));
 
   const grip = buttonOf(editor, "Row menu");
+  expect(grip.className).toBe("table-grip row");
+  expect(buttonOf(editor, "Column menu").className).toBe("table-grip col");
+  expect(grip.querySelector("svg")).not.toBeNull();
   const dom = box(editor);
-  editor.close();
+  editor.view.destroy();
   expect(editor.element.querySelector('[role="menu"][aria-label="Table"]')).toBeNull();
   expect(editor.element.querySelectorAll(".table-grip, .table-add")).toHaveLength(0);
   dom.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
@@ -121,7 +133,7 @@ test("[DOC-27] table grips position relative to table rect and shift right of a 
   const handle = elementOf(editor.element, ".handle");
   const cell = cellAt(editor, 0);
 
-  wrapper.getBoundingClientRect = () => new DOMRect(10, 100, 300, 80);
+  wrapper.getBoundingClientRect = () => new DOMRect(10, 100, 200, 80);
   tableEl.getBoundingClientRect = () => new DOMRect(10, 100, 300, 80);
   cell.getBoundingClientRect = () => new DOMRect(10, 100, 100, 40);
   handle.hidden = false;
@@ -131,23 +143,26 @@ test("[DOC-27] table grips position relative to table rect and shift right of a 
   expect(buttonOf(editor, "Column menu").style.top).toBe("87px");
   expect(buttonOf(editor, "Column menu").style.left).toBe("49px");
   expect(buttonOf(editor, "Row menu").style.left).toBe("22px");
+  expect(buttonOf(editor, "Add a column").style.left).toBe("214px");
+  expect(buttonOf(editor, "Add a column").style.height).toBe("80px");
+  expect(buttonOf(editor, "Add a row").style.width).toBe("200px");
 
   for (const rect of [new DOMRect(0, 89, 20, 20), new DOMRect(0, 131, 20, 20), new DOMRect(0, 105, 11, 20)]) {
     handle.getBoundingClientRect = () => rect;
-    box(editor).dispatchEvent(new Event("scroll"));
+    wrapper.dispatchEvent(new Event("scroll"));
     expect(buttonOf(editor, "Row menu").style.left).toBe("11px");
   }
 });
 
 test("[DOC-32] column border hover, preview, span division, and read-only or secondary-button guards work during resize", () => {
-  const editor = editingTable();
+  const editor = editingTable("| x |\n|---|\n| y |\n\n| a | b |\n|---|---|\n| c | d |");
   cellsBetween(editor, ["a", "b"]);
   click(editor, "Row menu");
   click(editor, "Merge cells");
 
-  const merged = cellAt(editor, 0);
-  const cellC = cellAt(editor, 1);
-  const tableEl = elementOf(editor.element, "table");
+  const merged = cellAt(editor, 2);
+  const cellC = cellAt(editor, 3);
+  const tableEl = editor.element.querySelectorAll("table").item(1);
   merged.getBoundingClientRect = () => new DOMRect(0, 0, 240, 20);
   cellC.getBoundingClientRect = () => new DOMRect(0, 20, 120, 20);
 
@@ -172,7 +187,7 @@ test("[DOC-32] column border hover, preview, span division, and read-only or sec
   expect([...tableEl.querySelectorAll<HTMLTableColElement>("col")].map((col) => col.style.width)).toStrictEqual(["150px", "120px"]);
   window.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, clientX: 150 }));
   expect(box(editor).classList.contains("resizing")).toBe(false);
-  expect(editor.view.state.doc.firstChild?.child(1).child(0).attrs.width).toBe(150);
+  expect(editor.view.state.doc.child(1).child(1).child(0).attrs.width).toBe(150);
 
   const reader = mounted("read");
   Y.applyUpdate(reader.stored, proseModel.state(writtenAs("| a | b |\n|---|---|\n| c | d |")));

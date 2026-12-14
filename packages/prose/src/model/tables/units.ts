@@ -8,16 +8,22 @@ export interface WriteUnit {
   isWhole: boolean;
 }
 
-const typeOf = (token: Token | undefined): string => (token !== undefined && "node" in token ? token.node.type.name : "");
+const typeOf = (token: Token): string | undefined => ("node" in token ? token.node.type.name : undefined);
 
 const rowspanOf = (token: Token): number => (typeOf(token) === "cell" && "node" in token ? Number(token.node.attrs.rowspan) : 1);
 
 /** Places in a row, cut before each that begins a part. */
-const cutAt = (tokens: readonly Token[], begins: (token: Token, before: Token | undefined) => boolean): Token[][] => {
+const cutAt = (tokens: readonly Token[], begins: (token: Token, before: Token) => boolean): Token[][] => {
   const parts: Token[][] = [];
-  for (const [at, token] of tokens.entries()) {
-    if (at === 0 || begins(token, tokens[at - 1])) parts.push([token]);
-    else parts.at(-1)?.push(token);
+  let current: { list: Token[]; last: Token } | undefined;
+  for (const token of tokens) {
+    if (current === undefined || begins(token, current.last)) {
+      current = { list: [token], last: token };
+      parts.push(current.list);
+    } else {
+      current.list.push(token);
+      current.last = token;
+    }
   }
   return parts;
 };
@@ -55,8 +61,8 @@ const tableUnits = (table: readonly Token[], from: number): WriteUnit[] => {
 };
 
 const unitsOf = (part: Token[], from: number): WriteUnit[] => {
-  if (typeOf(part[0]) === "table" && typeOf(part.at(-1)) === "end") return tableUnits(part, from);
-  return typeOf(part[0]) === "row" ? inOrder(rowsIn(part), from) : [{ from, tokens: part, isWhole: false }];
+  if (part.slice(0, 1).some((token) => typeOf(token) === "table") && part.slice(-1).some((token) => typeOf(token) === "end")) return tableUnits(part, from);
+  return part.slice(0, 1).some((token) => typeOf(token) === "row") ? inOrder(rowsIn(part), from) : [{ from, tokens: part, isWhole: false }];
 };
 
 /**

@@ -44,14 +44,14 @@ interface OpenTag {
 }
 
 /** Takes out the last open tag of a name, and those after it. */
-const closing = (open: OpenTag[], name: string): OpenTag[] => {
+const closing = (open: OpenTag[], name: string): OpenTag | undefined => {
   const start = open.findLastIndex((tag) => tag.name === name);
-  return start === -1 ? [] : open.splice(start).slice(0, 1);
+  return start === -1 ? undefined : open.splice(start)[0];
 };
 
 const takeTag = (tag: Tag, { at, open, pairs }: { at: number; open: OpenTag[]; pairs: Map<number, Tagged> }): void => {
   if (tag.isEnd) {
-    const [start] = closing(open, tag.name);
+    const start = closing(open, tag.name);
     if (start !== undefined) pairs.set(start.at, { mark: start.mark, end: at });
   } else if (tag.mark !== undefined) open.push({ name: tag.name, mark: tag.mark, at });
 };

@@ -46,13 +46,16 @@ test("[DOC-2] [DOC-12] [DOC-76] buttons carry accessible attributes, SVG icons, 
   const delBtn = buttonIn(editor, "Delete");
   const toggleBtn = buttonIn(editor, "Toggle");
   const moveUpBtn = buttonIn(editor, "Move up");
+  const moveDownBtn = buttonIn(editor, "Move down");
+  const orderedBtn = buttonIn(editor, "Numbered list");
+  const quoteBtn = buttonIn(editor, "Quote");
 
   expect([bold.getAttribute("type"), bold.getAttribute("tabindex"), pick(bold, "span").getAttribute("aria-hidden")]).toStrictEqual(["button", "-1", "true"]);
   expect([bold.title, strike.title, colour.title]).toStrictEqual(["Bold (Ctrl+B)", "Strikethrough (Shift+Ctrl+X)", "Colour"]);
-  expect([linkIcon.namespaceURI, linkIcon.getAttribute("viewBox")]).toStrictEqual(["http://www.w3.org/2000/svg", "0 0 20 20"]);
+  expect([linkIcon.namespaceURI, linkIcon.getAttribute("viewBox"), pick(linkIcon, "path").getAttribute("d")]).toStrictEqual(["http://www.w3.org/2000/svg", "0 0 20 20", expect.stringContaining("M8.5 11.5")]);
   expect([item(textBtn, 0).tagName, item(textBtn, 0).getAttribute("aria-hidden"), item(textBtn, 1).textContent, item(textBtn, 2).getAttribute("aria-hidden"), item(textBtn, 2).textContent]).toStrictEqual(["SPAN", "true", "Text", "true", "Ctrl+Alt+0"]);
   expect([item(bulletBtn, 0).tagName.toLowerCase(), delBtn.children.length]).toStrictEqual(["svg", 2]);
-  expect([toggleBtn, delBtn, moveUpBtn].map((btn) => pick(btn, "path").getAttribute("d"))).toStrictEqual([expect.stringContaining("M4 7"), expect.stringContaining("M4 6"), expect.stringContaining("M10 16")]);
+  expect([toggleBtn, delBtn, moveUpBtn, moveDownBtn, orderedBtn, quoteBtn].map((btn) => pick(btn, "path").getAttribute("d"))).toStrictEqual([expect.stringContaining("M4 7"), expect.stringContaining("M4 6"), expect.stringContaining("M10 16"), expect.stringContaining("M10 4v12M5 11"), expect.stringContaining("M9 5h8"), expect.stringContaining("M4 4v12M8 6")]);
 });
 
 test("[DOC-2] [DOC-76] Mac user agent formats shortcut labels with macOS modifier symbols", () => {

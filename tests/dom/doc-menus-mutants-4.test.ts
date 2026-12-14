@@ -41,7 +41,7 @@ test("[DOC-7] link popover displays external, mailto, heading, and deleted-headi
 
   putCaret(editor, 11);
   const httpsBtn = getEl(dialog, ".tools button");
-  const httpsInfo = [dialog.hidden, httpsBtn.getAttribute("aria-label"), httpsBtn.title, getEl(dialog, "[aria-label='Edit link']").title, getEl(dialog, "[aria-label='Remove link'] path").getAttribute("d")];
+  const httpsInfo = [dialog.hidden, httpsBtn.getAttribute("aria-label"), httpsBtn.title, getEl(httpsBtn, "path").getAttribute("d"), getEl(dialog, "[aria-label='Edit link']").title, getEl(dialog, "[aria-label='Edit link'] path").getAttribute("d"), getEl(dialog, "[aria-label='Remove link'] path").getAttribute("d")];
   httpsBtn.click();
 
   putCaret(editor, 15);
@@ -59,7 +59,7 @@ test("[DOC-7] link popover displays external, mailto, heading, and deleted-headi
   putCaret(editor, 35);
   const hiddenOutside = dialog.hidden;
 
-  expect(httpsInfo).toStrictEqual([false, "a.com/https://b", "https://a.com/https://b", "Edit link (Ctrl+K)", expect.stringContaining("M4 4l12 12")]);
+  expect(httpsInfo).toStrictEqual([false, "a.com/https://b", "https://a.com/https://b", expect.stringContaining("M8 5H5"), "Edit link (Ctrl+K)", expect.stringContaining("M4 16l"), expect.stringContaining("M4 4l12 12")]);
   expect([editor.links, httpLabel, mailLabel, headInfo, jumpedToHeading, goneLabel, hiddenOutside]).toStrictEqual([["https://a.com/https://b"], "plain.org", "x@y.io", ["Risks", expect.stringContaining("M3 5h10")], 1, "A heading that is gone", true]);
 });
 
@@ -70,7 +70,7 @@ test("[DOC-7] link popover edit button and read-only mode work cleanly", () => {
   const dialog = getEl(editor.element, "[role=dialog][aria-label=Link]");
   getEl(dialog, "[aria-label='Edit link']").click();
   const editInput = getInput(dialog);
-  const selectedLink = [editInput.value, editor.view.state.selection.from, editor.view.state.selection.to, document.activeElement === editInput];
+  const selectedLink = [editInput.value, editInput.selectionStart, editInput.selectionEnd, editInput.parentElement?.className, editor.view.state.selection.from, editor.view.state.selection.to, document.activeElement === editInput];
   dialog.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
   const afterEsc = [dialog.hidden, document.activeElement === box(editor)];
 
@@ -82,20 +82,24 @@ test("[DOC-7] link popover edit button and read-only mode work cleanly", () => {
   putCaret(reader, 2);
   const readerButtons = [...getEl(reader.element, "[role=dialog][aria-label=Link] .tools").querySelectorAll("button")].map((b) => b.getAttribute("aria-label"));
 
-  expect([selectedLink, afterEsc, readerButtons]).toStrictEqual([["https://example.com", 1, 3, true], [true, true], ["example.com"]]);
+  expect([selectedLink, afterEsc, readerButtons]).toStrictEqual([["https://example.com", 0, 19, "tools", 1, 3, true], [true, true], ["example.com"]]);
 });
 
 test("[DOC-7] link editor filters headings, caps at 6, submits heading on Enter, handles #heading edit and remove", () => {
-  const editor = editing(["# One", "# Two", "# Three", "# Four", "# Five", "# Six", "# Seven", "# ", "Not heading", "|pick|"]);
-  expect(press(editor, "Meta-k")).toBe(true);
+  const editor = editing(["# ", "# One", "# Two", "# Three", "# Four", "# Five", "# Six", "# Seven", "Not heading", "|pick|"]);
+  expect([press(editor, "k"), press(editor, "Meta-k")]).toStrictEqual([false, true]);
   const dialog = getEl(editor.element, "[role=dialog][aria-label=Link]");
   const input = getInput(dialog);
-  const inputAttrs = [input.type, input.placeholder, input.getAttribute("autocomplete"), input.getAttribute("spellcheck"), input.getAttribute("inputmode"), input.value];
+  const inputAttrs = [input.getAttribute("type"), input.placeholder, input.getAttribute("autocomplete"), input.getAttribute("spellcheck"), input.getAttribute("inputmode"), input.value];
   const initialCount = getEl(dialog, ".lines").children.length;
-  const noRemoveWhenNew = dialog.querySelector("[aria-label='Remove link']");
+  const suggestionIcon = getEl(dialog, ".lines button path").getAttribute("d");
+  const toolsNodesWhenNew = getEl(dialog, ".tools").childNodes.length;
   input.value = "https://example.com";
   input.dispatchEvent(new Event("input"));
   const clearedOnUrl = getEl(dialog, ".lines").children.length;
+  input.value = "#Three";
+  input.dispatchEvent(new Event("input"));
+  const matchedHash = [...getEl(dialog, ".lines").querySelectorAll("button")].map((b) => b.getAttribute("aria-label"));
   input.value = "#  THREE  ";
   input.dispatchEvent(new Event("input"));
   const matchedLabels = [...getEl(dialog, ".lines").querySelectorAll("button")].map((b) => b.getAttribute("aria-label"));
@@ -108,11 +112,12 @@ test("[DOC-7] link editor filters headings, caps at 6, submits heading on Enter,
   putCaret(editor, editor.view.state.doc.content.size - 2);
   press(editor, "Ctrl-k");
   const headEditVal = getInput(dialog).value;
+  const removeIcon = getEl(dialog, "[aria-label='Remove link'] path").getAttribute("d");
   getEl(dialog, "[aria-label='Remove link']").click();
   const afterRemove = [dialog.hidden, spansOf(editor, 9)];
 
-  expect([inputAttrs, initialCount, noRemoveWhenNew, clearedOnUrl, matchedLabels, nonEnter.defaultPrevented, enterEvt.defaultPrevented]).toStrictEqual([["text", "Paste an address or find a heading", "off", "false", "url", ""], 6, null, 0, ["Three"], false, true]);
-  expect([afterHeadingEnter, headEditVal, afterRemove]).toStrictEqual([[true, [["pick", "#b3"]]], "", [true, [["pick"]]]]);
+  expect([inputAttrs, initialCount, suggestionIcon, toolsNodesWhenNew, clearedOnUrl, matchedHash, matchedLabels, nonEnter.defaultPrevented, enterEvt.defaultPrevented]).toStrictEqual([["text", "Paste an address or find a heading", "off", "false", "url", ""], 6, expect.stringContaining("M3 5h10"), 1, 0, ["Three"], ["Three"], false, true]);
+  expect([afterHeadingEnter, headEditVal, removeIcon, afterRemove]).toStrictEqual([[true, [["pick", "#b4"]]], "", expect.stringContaining("M4 4l12 12"), [true, [["pick"]]]]);
 });
 
 test("[DOC-7] link popover hides on range selection or blur, preserves active edit on update, and follows Ctrl-click only", () => {
@@ -141,10 +146,14 @@ test("[DOC-7] link popover hides on range selection or blur, preserves active ed
   input.focus();
   others(editor, (body) => { body.insert(body.length, "!"); });
   const stillEditingAfterUpdate = [dialog.hidden, dialog.contains(input)];
+  dialog.dispatchEvent(new FocusEvent("focusout", { relatedTarget: document.body }));
+  const hiddenOnFocusOut = dialog.hidden;
   input.blur();
   box(editor).blur();
   putCaret(editor, 2);
   const hiddenWhenUnfocused = dialog.hidden;
+  const dialogRemoved = vi.spyOn(dialog, "remove");
+  editor.close();
 
-  expect([hiddenOnRange, hiddenOnCaret, plainClick.defaultPrevented, ctrlClick.defaultPrevented, editor.links, hiddenOnFocusIntoDialog, hiddenOnBlurOut, stillEditingAfterUpdate, hiddenWhenUnfocused]).toStrictEqual([true, false, false, true, ["https://example.com"], false, true, [false, true], true]);
+  expect([hiddenOnRange, hiddenOnCaret, plainClick.defaultPrevented, ctrlClick.defaultPrevented, editor.links, hiddenOnFocusIntoDialog, hiddenOnBlurOut, stillEditingAfterUpdate, hiddenOnFocusOut, hiddenWhenUnfocused, dialogRemoved.mock.calls.length]).toStrictEqual([true, false, false, true, ["https://example.com"], false, true, [false, true], true, true, 1]);
 });

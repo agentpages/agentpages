@@ -12,7 +12,7 @@ import { weightOfAll } from "../model/writes.js";
 /** Whether a table would have more cells than one can have, once each of its rows is in each of its columns. */
 const isTooLarge = (group: readonly Run[]): boolean => {
   const rows = group.filter((run) => typeIn(run) === "row").length;
-  const columns = new Set(group.filter((run) => typeIn(run) === "cell").map(({ marker }) => marker?.get("column")));
+  const columns = new Set(group.flatMap(({ marker }) => (marker !== null && marker.get("type") === "cell" ? [marker.get("column")] : [])));
   return rows * columns.size > MOST_CELLS;
 };
 
@@ -21,7 +21,7 @@ export const tooLargeIn = (text: Y.Text): string | undefined =>
   groupsIn(text).some(isTooLarge) ? `The update makes a table of more than ${String(MOST_CELLS)} cells.` : undefined;
 
 const rowIdIn = (tokens: readonly Token[]): unknown =>
-  tokens.flatMap((token): unknown[] => ("node" in token && token.node.type.name === "row" ? [token.node.attrs.id] : []))[0];
+  tokens.flatMap((token): unknown[] => ("node" in token && token.node.type.name === "row" ? [token.node.attrs.id] : [])).at(0);
 
 /** What each row of the tables of a document takes, with those that its merged cells hold it together with, by the name of the first. */
 const rowsOf = (doc: Node): Map<unknown, number> =>

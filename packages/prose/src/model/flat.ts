@@ -1,6 +1,6 @@
 import type { Attrs, Mark, Node, NodeType } from "prosemirror-model";
 import * as Y from "yjs";
-import { yjsOf } from "./again.js";
+import { idsAt, yjsOf } from "./again.js";
 import { KIND } from "./names.js";
 import { ATOM_NAMES, type AtomName, type BlockName, type DocSchema, type MarkName, schema, type SpanName, type TablePart } from "./schema.js";
 import { isSpanName, type Spanned, stretchesIn } from "./spans.js";
@@ -202,12 +202,8 @@ export const attributesOf = (marks: readonly Mark[]): Record<string, Attrs | nul
 export const embedOf = ({ type, attrs }: Node): Attrs => ({ [KIND]: type.name, ...attrs });
 
 /** The marker at a place of the text. */
-export const markerAt = (text: Y.Text, at: number): Y.Map<unknown> => {
-  const { item } = Y.createRelativePositionFromTypeIndex(text, at);
-  const marker = item === null ? undefined : Y.getItem(yjsOf(text).store, item).content.getContent().find((one) => one instanceof Y.Map);
-  if (marker === undefined) throw new RangeError();
-  return marker;
-};
+export const markerAt = (text: Y.Text, at: number): Y.Map<unknown>[] =>
+  idsAt(text, [at, 1]).flatMap((id) => Y.getItem(yjsOf(text).store, id).content.getContent().filter((one): one is Y.Map<unknown> => one instanceof Y.Map));
 
 /** Writes the attributes of a block that changed into its marker, or those of a document into its look. */
 export const setAttrs = (marker: Y.Map<unknown>, [was, now]: [Node, Node]): void => {

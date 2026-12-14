@@ -38,7 +38,8 @@ const AXES = { row: ["row", "rowspan"], col: ["col", "colspan"] } as const;
 export const addLine = (axis: "row" | "col", side: Side): Edit =>
   onTable((around, state) => {
     const [at, span] = AXES[axis];
-    const place = side === "before" ? around.area[at] : around.area[at] + around.area[span];
+    const places: Record<Side, number> = { before: around.area[at], after: around.area[at] + around.area[span] };
+    const place = places[side];
     const grid = withLines(around.grid, { axis, at: place, count: 1 });
     return changed(state, { around, grid, focus: { ...around.cell, [at]: place } });
   });
@@ -100,7 +101,7 @@ const tableNode = ({ rows, cols }: { rows: number; cols: number }): Node =>
 
 /** Sets how wide every column of a table is. */
 export const setWidths = (state: EditorState, { pos, widths }: { pos: number; widths: readonly number[] }): Transaction => {
-  const table = pos < state.doc.content.size ? state.doc.nodeAt(pos) : null;
+  const table = state.doc.nodeAt(Math.min(pos, state.doc.content.size));
   const edit = state.tr;
   if (table === null) return edit;
   for (const { col, colspan, at, node } of gridOf(table).slots) {

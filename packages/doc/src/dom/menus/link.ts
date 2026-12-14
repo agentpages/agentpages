@@ -9,7 +9,7 @@ import { createFloating, type Floating, rectBetween } from "./floating.js";
 import { iconButton, lineButton, make } from "./make.js";
 
 /** What the box of links asks for: that it be edited. */
-const key: PluginKey<number> = new PluginKey("link");
+const key: PluginKey<boolean> = new PluginKey("link");
 
 /** Opens the editor of the link at the caret, or of one for the selected words. */
 export const editLink = (view: EditorView): void => {
@@ -25,7 +25,7 @@ const follow = (view: EditorView, { href, openLink }: { href: string; openLink: 
 };
 
 /** What a link is called: its address, or the heading it goes to. */
-const nameOf = ({ state: { doc } }: EditorView, href: string): string => (href.startsWith("#") ? (blockWith(doc, href.slice(1))?.node.textContent ?? "A heading that is gone") : href.replace(/^https?:\/\/|^mailto:/u, ""));
+const nameOf = ({ state: { doc } }: EditorView, href: string): string => (href.startsWith("#") ? (blockWith(doc, href.slice(1))?.node.textContent ?? "A heading that is gone") : href.replace(/https?:\/\/|mailto:/u, ""));
 
 const MOST_HEADINGS = 6;
 
@@ -62,13 +62,12 @@ const showLink = (box: LinkBox, href: string): void => {
   floating.element.replaceChildren(make("div", { attributes: { class: "tools" }, children: view.editable ? [name, edit, remove] : [name] }));
 };
 
-const suggestionsOf = ({ view, floating }: LinkBox, typed: string): HTMLElement[] =>
+const suggestionsOf = ({ view }: LinkBox, typed: string): HTMLElement[] =>
   (addressOf(typed) === undefined || typed.startsWith("#") ? headingsLike(view, typed.replace("#", "")) : []).map(({ id, words }) =>
     lineButton({
       label: words,
       icon: "contents",
       act: () => {
-        floating.hide();
         run(view, linkWords({ href: `#${id}`, words }));
       },
     }),
@@ -80,7 +79,7 @@ const askAddress = (box: LinkBox, href: string): HTMLInputElement => {
   const isOut = !href.startsWith("#");
   const input = make("input", { attributes: { type: "text", "aria-label": "Address or heading", placeholder: "Paste an address or find a heading", autocomplete: "off", spellcheck: "false", inputmode: "url", value: isOut ? href : "" } });
   const suggestions = make("div", { attributes: { class: "lines" }, children: suggestionsOf(box, input.value) });
-  const remove = href === "" ? [] : [iconButton({ label: "Remove link", icon: "unlink", act: () => { floating.hide(); run(view, unlinkWords); } })];
+  const remove = href === "" ? [] : [iconButton({ label: "Remove link", icon: "unlink", act: () => { run(view, unlinkWords); } })];
   input.addEventListener("input", () => {
     input.removeAttribute("aria-invalid");
     suggestions.replaceChildren(...suggestionsOf(box, input.value));
@@ -90,10 +89,8 @@ const askAddress = (box: LinkBox, href: string): HTMLInputElement => {
     event.preventDefault();
     const address = addressOf(input.value);
     const [heading] = suggestions.children;
-    if (address !== undefined) {
-      floating.hide();
-      run(view, linkWords({ href: address, words: input.value.trim() }));
-    } else if (heading instanceof HTMLElement) heading.click();
+    if (address !== undefined) run(view, linkWords({ href: address, words: input.value.trim() }));
+    else if (heading instanceof HTMLElement) heading.click();
     else input.setAttribute("aria-invalid", "true");
   });
   floating.element.replaceChildren(make("div", { attributes: { class: "tools" }, children: [input, ...remove] }), suggestions);
@@ -141,14 +138,13 @@ const clickedLink = ({ editable }: EditorView, { target, metaKey, ctrlKey }: Mou
   target instanceof Element && (!editable || metaKey || ctrlKey) ? target.closest("a[href]")?.getAttribute("href") : undefined;
 
 /** Follows the links that are clicked. */
-const following = (openLink: OpenLink): { mousedown: (view: EditorView, event: MouseEvent) => boolean; click: (view: EditorView, event: MouseEvent) => boolean } => ({
+const following = (openLink: OpenLink): { mousedown: (view: EditorView, event: MouseEvent) => boolean; click: (view: EditorView, event: MouseEvent) => void } => ({
   mousedown: (view, event) => typeof clickedLink(view, event) === "string",
   click: (view, event) => {
     const href = clickedLink(view, event);
-    if (typeof href !== "string") return false;
+    if (typeof href !== "string") return;
     event.preventDefault();
     follow(view, { href, openLink });
-    return true;
   },
 });
 
@@ -156,7 +152,7 @@ const following = (openLink: OpenLink): { mousedown: (view: EditorView, event: M
 export const links = (openLink: OpenLink): Plugin =>
   new Plugin({
     key,
-    state: { init: () => 0, apply: (transaction, asked) => asked + Number(transaction.getMeta(key) === true) },
+    state: { init: () => false, apply: (transaction, asked) => asked !== (transaction.getMeta(key) === true) },
     props: {
       handleKeyDown: (view, event) => {
         const isAsking = event.key === "k" && (event.metaKey || event.ctrlKey) && view.editable;

@@ -34,6 +34,6 @@ export const restored = (yjs: Y.Doc, { document, now, past }: { document: LiveDo
     document,
     () => {
       restoreWritten(yjs, [now, past]);
-      return mended(yjs, { random: randomIn(yjs, document), isNew: () => false });
+      return mended(yjs, { random: randomIn(yjs, document) });
     },
   ]);
