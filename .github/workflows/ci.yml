@@ -10,14 +10,16 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  quick:
+  plan:
     runs-on: ubuntu-latest
     outputs:
       shards: ${{ steps.plan.outputs.shards }}
+      has_shards: ${{ steps.plan.outputs.has_shards }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: ./.github/actions/install
-      - run: pnpm check:quick
       - uses: actions/cache/restore@v4
         with:
           path: reports/mutation/known
@@ -25,16 +27,32 @@ jobs:
           restore-keys: mutation-
       - id: plan
         name: Share the source files out over shards that take equally long
-        run: echo "shards=$(pnpm --silent test:mutation:plan)" >> "$GITHUB_OUTPUT"
+        env:
+          MUTATION_BASE: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.base_ref) || '' }}
+        run: |
+          shards=$(pnpm --silent test:mutation:plan)
+          echo "shards=$shards" >> "$GITHUB_OUTPUT"
+          if [ "$shards" = "[]" ]; then
+            echo "has_shards=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_shards=true" >> "$GITHUB_OUTPUT"
+          fi
+  quick:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/install
+      - run: pnpm check:quick
   mutation:
-    needs: quick
+    needs: plan
+    if: ${{ needs.plan.outputs.has_shards == 'true' }}
     name: mutation ${{ strategy.job-index }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        sources: ${{ fromJSON(needs.quick.outputs.shards) }}
+        sources: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/install
@@ -54,8 +72,8 @@ jobs:
           overwrite: true
           retention-days: 1
   remember:
-    if: ${{ !cancelled() && needs.quick.result == 'success' }}
-    needs: [quick, mutation]
+    if: ${{ !cancelled() && needs.mutation.result == 'success' }}
+    needs: [mutation]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -72,7 +90,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/install
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
         with:
           path: ~/.cache/ms-playwright
           key: chromium-whole-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
@@ -82,8 +100,8 @@ jobs:
       - run: pnpm test:browser
   check:
     if: always()
-    needs: [quick, mutation, browser]
+    needs: [plan, quick, mutation, browser]
     runs-on: ubuntu-latest
     steps:
       - name: Every part of pnpm check and the browser tests passed
-        run: test "${{ needs.quick.result }}" = success && test "${{ needs.mutation.result }}" = success && test "${{ needs.browser.result }}" = success
+        run: test "${{ needs.plan.result }}" = success && test "${{ needs.quick.result }}" = success && (test "${{ needs.mutation.result }}" = success || test "${{ needs.mutation.result }}" = skipped) && test "${{ needs.browser.result }}" = success
