@@ -77,11 +77,11 @@ test("[WHITEBOARD-8] reordering to front stays inside group and grouping three e
   canvasOf(board).dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
   mod("]", { code: "BracketRight", shiftKey: true });
   const inGroupFront = paintedIn(board);
-  const board2 = await editFromCorner([note("a", 0), note("b", 200), note("c", 400), note("d", 600)]);
-  pick(board2, "a", "b", "d");
+  const board2 = await editFromCorner([note("a", 0), note("b", 200), note("c", 400), note("d", 600), note("e", 800)]);
+  pick(board2, "a", "c", "d");
   mod("g");
 
-  expect([inGroupFront, paintedIn(board2)]).toStrictEqual(["b a c", "c a b d"]);
+  expect([inGroupFront, paintedIn(board2)]).toStrictEqual(["b a c", "b a c d e"]);
 });
 
 test("[WHITEBOARD-9] duplicating a free-end line shifts both endpoints", async () => {
@@ -105,6 +105,7 @@ test("[WHITEBOARD-9] clipboard sets board type, announces paste, handles non-tex
   const longLen = lastNoteLength(board);
   clipOn(document.body, { type: "paste", clipboard: new Map([["application/x-agentpages-board", '[{"id":"g","kind":"group"}]']]) });
   const hasGroup = toldIn(board).includes("Group of 0");
+  clipOn(document.body, { type: "paste", clipboard: new Map([["application/x-agentpages-board", '[{"id":"l2","kind":"line","set":{"from":{"x":10,"y":10},"to":{"x":60,"y":60}}}]']]) });
   const badJsonPaste = clipOn(document.body, { type: "paste", clipboard: new Map([["application/x-agentpages-board", "no JSON"]]) });
   const nullPaste = !document.body.dispatchEvent(Object.assign(new Event("paste", { bubbles: true, cancelable: true }), { clipboardData: null }));
   const groupOverlap = await editFromCorner([note("a", 0)]);

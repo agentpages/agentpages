@@ -11,9 +11,9 @@ export const selectionInWords = (board: Board, ids: readonly string[]): string =
 };
 
 /** Where elements are, in words. */
-export const placeInWords = (board: Board, ids: readonly string[]): string => {
+export const placeInWords = (board: Board, ids: readonly string[]): string | undefined => {
   const box = boxAroundAll(board, drawnOf(board, ids));
-  if (box === undefined) return "";
+  if (box === undefined) return undefined;
   const [x, y, w, h] = [box.x, box.y, box.w, box.h].map((side) => String(Math.round(side)));
   return `At ${String(x)}, ${String(y)}, ${String(w)} by ${String(h)}`;
 };

@@ -75,7 +75,7 @@ export class WordsField {
   /** The middle of a line has no size, and its words reach around it. */
   #putOnLine(line: BoardLine, board: Board): number {
     const ends = lineEnds(line, board);
-    if (ends !== undefined) this.#place(middleOfLine(ends), [0, 0]);
+    this.#place((ends && middleOfLine(ends)) ?? this.#at, [0, 0]);
     this.#copyWords(make("p", { children: [`${this.words}${LAST_LINE}`] }));
     const { offsetWidth, offsetHeight } = this.#copy;
     Object.assign(this.#field.style, { width: px(offsetWidth + 1), height: px(offsetHeight), fontSize: "" });

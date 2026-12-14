@@ -64,7 +64,7 @@ export class BoardCopy {
   turn(way: "undo" | "redo"): readonly string[] {
     const step = way === "undo" ? this.#undo.undoes : this.#undo.redoes;
     this.#undo[way]();
-    return [...this.#places].find(([at]) => at === step)?.[1] ?? [];
+    return [...this.#places].find(([at]) => at === step)?.[1] ?? Array.of();
   }
 
   /** Takes back the last step for good. */

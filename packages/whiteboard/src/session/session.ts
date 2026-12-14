@@ -1,7 +1,8 @@
-import { type Board, type BoardChange, type BoardLine, changeBetween, drafted, lineEnds, type ThingOp } from "@agentpages/board";
+import { type Board, type BoardChange, type BoardLine, changeBetween, drafted, lineEnds, readBoard, type ThingOp } from "@agentpages/board";
 import { type HandNow, NO_MARKS, type OverlayMarks, type TurnedArea } from "@agentpages/parts";
 import type { BoardPoint } from "@agentpages/protocol";
-import { type BeginGesture, type Gesture, NOTHING_DONE, opsOf, type GestureOutcome } from "./outcome.js";
+import * as Y from "yjs";
+import { type BeginGesture, type Gesture, NOTHING_DONE, opsOf, START, type GestureOutcome } from "./outcome.js";
 import { placeInWords, selectionInWords } from "./say.js";
 import { areaOf, boxAroundAll, drawnOf, isOneText, pathTo } from "./places.js";
 
@@ -33,17 +34,17 @@ interface Doing {
   lost: () => void;
 }
 
-const START: HandNow = { at: { x: 0, y: 0 }, by: { x: 0, y: 0 }, shift: false, alt: false };
+const EMPTY: Board = readBoard(new Y.Doc());
 
 const nothing = (): void => {};
 
 /** A person at work on a board: what is selected, and what is being done, which is shown on the board before it is written. */
 export class Session {
   readonly #ports: SessionPorts;
-  #board: Board | undefined;
+  #board: Board = EMPTY;
   /** The board as it is drawn. */
-  #shown: Board | undefined;
-  #selected: readonly string[] = [];
+  #shown: Board = EMPTY;
+  #selected: readonly string[] = Array.of();
   #hovered: string | undefined;
   #doing: Doing | undefined;
 
@@ -52,7 +53,7 @@ export class Session {
   }
 
   /** The board as it is written. */
-  get board(): Board | undefined {
+  get board(): Board {
     return this.#board;
   }
 
@@ -62,14 +63,14 @@ export class Session {
 
   /** The groups that the selection stands in, from the outside in. */
   get around(): string[] {
-    const [first] = this.#selected;
-    return this.#board === undefined || first === undefined ? [] : pathTo(this.#board, first).slice(0, -1);
+    for (const id of this.#selected) return pathTo(this.#board, id).slice(0, -1);
+    return Array.of();
   }
 
   /** The line that is selected and nothing else. */
   get #line(): BoardLine | undefined {
-    const [id, ...others] = this.#selected;
-    const element = id === undefined || others.length > 0 ? undefined : this.#shown?.elements.get(id);
+    if (this.#selected.length !== 1) return undefined;
+    const [element] = drawnOf(this.#shown, this.#selected);
     return element?.kind === "line" ? element : undefined;
   }
 
@@ -78,16 +79,13 @@ export class Session {
     this.#board = change.board;
     this.#selected = this.#selected.filter((id) => change.board.elements.has(id));
     if (this.#doing !== undefined) this.#resume(this.#doing);
-    if (this.#shown === undefined) {
-      this.#shown = change.board;
-      this.#ports.draw(change);
-    } else this.#show();
+    this.#show();
     this.mark();
     this.#ports.changed();
   }
 
   select(ids: readonly string[]): void {
-    this.#selected = ids.filter((id) => this.#board?.elements.has(id) === true);
+    this.#selected = ids.filter((id) => this.#board.elements.has(id));
     if (this.#doing === undefined) this.#saySelection();
     this.mark();
     this.#ports.changed();
@@ -95,7 +93,7 @@ export class Session {
 
   /** Begins something that ends when the person lets go. */
   start(begin: BeginGesture, lost: () => void = nothing): void {
-    const gesture = this.#board && begin(this.#board);
+    const gesture = begin(this.#board);
     if (gesture !== undefined) this.#doing = { begin, gesture, now: START, outcome: NOTHING_DONE, lost };
   }
 
@@ -122,7 +120,8 @@ export class Session {
     const made = this.run(opsOf(outcome));
     this.mark();
     if (outcome.selects !== undefined) this.#saySelection();
-    if (outcome.isPlaced === true && this.#board !== undefined) this.#ports.say(placeInWords(this.#board, this.#selected));
+    const placed = outcome.isPlaced === true ? placeInWords(this.#board, this.#selected) : undefined;
+    if (placed !== undefined) this.#ports.say(placed);
     return made;
   }
 
@@ -134,7 +133,7 @@ export class Session {
 
   /** Writes a step at once, and selects what it made. `done` says it to who does not see it. */
   run(ops: readonly ThingOp[], done?: string): readonly string[] {
-    if (ops.length === 0) return [];
+    if (ops.length === 0) return Array.of();
     const made = this.#ports.write(ops, this.#selected);
     if (made.length > 0) this.select(made);
     if (done !== undefined) this.#ports.say(done);
@@ -151,38 +150,30 @@ export class Session {
   /** The handles of what is selected, and what a click would select. */
   #marksAtRest(): Partial<BoardMarking> {
     const line = this.#line;
-    const hover = this.#hovered === undefined || this.#selected.includes(this.#hovered) ? [] : this.#outlinesOf([this.#hovered]);
-    if (line !== undefined) return { hover, ends: this.#endsOf(line) };
+    const hover = this.#outlinesOf([...this.#shown.elements.keys()].filter((id) => id === this.#hovered && !this.#selected.includes(id)));
+    const ends = line && lineEnds(line, this.#shown);
+    if (ends !== undefined) return { hover, ends };
     const area = this.#areaOf(this.#selected);
-    return { hover, grip: area && { area, canTurn: false, isOnlyWidened: this.#isOneText } };
-  }
-
-  get #isOneText(): boolean {
-    return this.#shown !== undefined && isOneText(drawnOf(this.#shown, this.#selected));
+    return { hover, grip: area && { area, canTurn: false, isOnlyWidened: isOneText(drawnOf(this.#shown, this.#selected)) } };
   }
 
   #saySelection(): void {
-    if (this.#board !== undefined) this.#ports.say(selectionInWords(this.#board, this.#selected));
+    this.#ports.say(selectionInWords(this.#board, this.#selected));
   }
 
   /** The boxes of elements. A line has none to be seen by. */
   #outlinesOf(ids: readonly string[]): TurnedArea[] {
-    return ids.flatMap((id) => (this.#shown?.elements.get(id)?.kind === "line" ? [] : this.#areaOf([id]) ?? []));
-  }
-
-  #endsOf(line: BoardLine): readonly BoardPoint[] {
-    return (this.#shown && lineEnds(line, this.#shown)) ?? [];
+    return [...this.#shown.elements.values()].filter(({ id, kind }) => ids.includes(id) && kind !== "line").flatMap(({ id }) => this.#areaOf([id]) ?? Array.of());
   }
 
   #areaOf(ids: readonly string[]): TurnedArea | undefined {
-    const board = this.#shown;
-    const box = board && boxAroundAll(board, drawnOf(board, ids));
+    const box = boxAroundAll(this.#shown, drawnOf(this.#shown, ids));
     return box && { ...areaOf(box), angle: 0 };
   }
 
   /** Goes on with what a person does on the board as it is now. */
   #resume(doing: Doing): void {
-    const gesture = this.#board && doing.begin(this.#board);
+    const gesture = doing.begin(this.#board);
     if (gesture === undefined) {
       this.#doing = undefined;
       doing.lost();
@@ -195,11 +186,10 @@ export class Session {
 
   /** Draws the board with what is being done to it. */
   #show(): void {
-    const [board, was] = [this.#board, this.#shown];
-    if (board === undefined || was === undefined) return;
     const draft = this.#doing?.outcome ?? NOTHING_DONE;
     const isUnsaved = draft.sets.size > 0 || draft.adds.things.length > 0;
-    const next = isUnsaved ? drafted(board, draft) : board;
+    const next = isUnsaved ? drafted(this.#board, draft) : this.#board;
+    const was = this.#shown;
     this.#shown = next;
     this.#ports.draw(changeBetween(was, next), isUnsaved);
   }

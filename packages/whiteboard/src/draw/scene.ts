@@ -91,7 +91,7 @@ export class Scene implements World {
 
   /** The elements that a part of the board touches. */
   idsIn(part: BoardBox): string[] {
-    return [...this.#placed].flatMap(([id, { box }]) => (touches(box, part) ? [id] : []));
+    return [...this.#placed].filter(([, { box }]) => touches(box, part)).map(([id]) => id);
   }
 
   /** Hides the words of one element, over which a person types. */

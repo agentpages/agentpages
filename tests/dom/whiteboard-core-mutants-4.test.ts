@@ -18,16 +18,20 @@ const hoverCount = (board: ViewedBoard): number => board.element.querySelectorAl
 
 const lastId = (board: ViewedBoard): string => paintedIn(board).split(" ").at(-1) ?? "";
 
+const duplicate = async (board: ViewedBoard, id: string): Promise<void> => {
+  lieUnder(board, id);
+  click(board, [10, 10]);
+  pressOn("d", { metaKey: true });
+  await board.pass();
+};
+
 test("[WHITEBOARD-9] undo and redo buttons track history, restore selection, and remote edits are not re-saved", async () => {
   const board = await editFromCorner([note("a", 0), note("b", 200)]);
   const initial = [isDisabled(board, ".undo"), isDisabled(board, ".redo")];
   await board.edit(setting("b", { text: "B2" }));
   pressOn("z", { metaKey: true });
   const afterRemoteUndo = savesOf(board);
-  lieUnder(board, "a");
-  click(board, [10, 10]);
-  pressOn("d", { metaKey: true });
-  await board.pass();
+  await duplicate(board, "a");
   const afterDup = [isDisabled(board, ".undo"), isDisabled(board, ".redo"), savesOf(board)];
   pressOn("z", { metaKey: true, shiftKey: true });
   await board.pass();
@@ -83,29 +87,47 @@ test("[WHITEBOARD-9] escaping an empty new text element unmakes it, saves the un
   expect([afterEscape, paintedIn(board)]).toStrictEqual([["a", true, true, 2], "a"]);
 });
 
-test("[WHITEBOARD-1] editing keys while board is still loading do not fail", async () => {
+test("[WHITEBOARD-1] editing keys while board is still loading do not fail or delete", async () => {
   const board = await viewBoard([note("a", 0)], { access: "write", leaves: ["agentpages/state/list"] });
   pressOn("z", { metaKey: true });
   pressOn("z", { metaKey: true, shiftKey: true });
   pressOn("Delete");
+  const whileLoading = spokenIn(board);
   board.answer();
   await board.pass();
 
-  expect(paintedIn(board)).toBe("a");
+  expect([whileLoading, paintedIn(board)]).toStrictEqual(["Nothing selected", "a"]);
+});
+
+test("[REL-14] resync merges remote state while keeping local undo history, and handles empty board resync", async () => {
+  const board = await editFromCorner([note("a", 0)], { refuses: ["agentpages/state/commits"] });
+  await duplicate(board, "a");
+  await board.edit(inserting(note("b", 200)));
+  board.refused.clear();
+  board.denied.set("agentpages/state/commits", "ResyncRequired");
+  await board.pass(5000);
+  board.denied.clear();
+  await board.pass(5000);
+  const empty = await editFromCorner([], { refuses: ["agentpages/state/commits"] });
+  empty.refused.clear();
+  empty.denied.set("agentpages/state/commits", "ResyncRequired");
+  await empty.pass(5000);
+
+  expect([paintedIn(board).includes("b"), isDisabled(board, ".undo"), paintedIn(empty)]).toStrictEqual([true, false, ""]);
 });
 
 test("[BOARD-35] refusal stops old follow loop before restarting", async () => {
-  const board = await editFromCorner([note("a", 0)]);
+  const board = await editFromCorner([note("a", 0)], { refuses: ["agentpages/state/commits"] });
   board.denied.set("agentpages/state/commit", "LimitExceeded");
   lieUnder(board, "a");
   drag(board, [[10, 10], [20, 10], [110, 10]]);
   await board.pass();
   board.denied.clear();
-  const beforePolls = board.asked.filter((m) => m === "agentpages/state/commits").length;
-  await board.edit(setting("a", { text: "X" }));
-  const afterPolls = board.asked.filter((m) => m === "agentpages/state/commits").length;
+  const before = board.asked.filter((m) => m === "agentpages/state/commits").length;
+  await board.pass(5000);
+  const after = board.asked.filter((m) => m === "agentpages/state/commits").length;
 
-  expect(afterPolls - beforePolls).toBe(1);
+  expect(after - before).toBe(2);
 });
 
 test("[WHITEBOARD-8] selection, placement, hover, and no-op order announce and mark accurately", async () => {
@@ -161,13 +183,19 @@ test("[WHITEBOARD-4] single text shows width-only handles, two texts show all ha
   lieUnder(board, "t1");
   click(board, [10, 10], { shiftKey: true });
   const mixedLine = [outlinesIn(board).length, endsCount(board)];
+  const board2 = await editFromCorner([one("t1", "text", { at: [0, 0], size: [120, 40], text: "One" }), note("s", 200)]);
+  lieUnder(board2, "t1");
+  click(board2, [10, 10]);
+  lieUnder(board2, "s");
+  click(board2, [210, 10], { shiftKey: true });
 
-  expect([oneTextHandles, twoTextHandles, lineSelected, lineDraggingEnds, mixedLine]).toStrictEqual([
+  expect([oneTextHandles, twoTextHandles, lineSelected, lineDraggingEnds, mixedLine, handlesIn(board2).length]).toStrictEqual([
     ["nw", "ne", "se", "sw"],
     8,
     [0, 2],
     0,
     [1, 0],
+    8,
   ]);
 });
 

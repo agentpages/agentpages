@@ -126,8 +126,14 @@ test("[WHITEBOARD-4] line drawing respects zoom binding distance, hovers targets
   await board.edit({ op: "delete", root: "elements", ids: ["l"], force: true });
   letGo(board, [80, 300]);
 
+  lieUnder(board);
+  pressOn("l");
+  drag(board, [[100, 200], [150, 200], [200, 200]]);
+  pullHandle(board, lineEnd(board, "to"), [[200, 200], [150, 200], [100, 200]]);
+  const freeSamePoint = lineEnd(board, "to").style.transform;
+
   expect(zoomedFreeFrom).toBe("translate(110px, 50px)");
-  expect([targetHovered, snappedTo]).toStrictEqual([["translate(300px) rotate(0deg)", "100px", "100px"], "translate(201px, 127px)"]);
+  expect([targetHovered, snappedTo, freeSamePoint]).toStrictEqual([["translate(300px) rotate(0deg)", "100px", "100px"], "translate(201px, 127px)", "translate(100px, 200px)"]);
   expect(loopPrevented).toBe("translate(104px, 50px)");
   expect(reboundFrom).not.toBe("translate(104px, 50px)");
 });

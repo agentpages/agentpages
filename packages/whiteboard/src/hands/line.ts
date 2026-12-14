@@ -37,7 +37,7 @@ const followed = (board: Board, { now: { at, shift, alt }, from, scale }: { now:
   return alt ? freeAt(at) : reachedAt(board, { at, scale });
 };
 
-const isLoop = (one: BoardEnd, other: BoardEnd): boolean => "element" in one && "element" in other && one.element === other.element;
+const isLoop = (one: BoardEnd, other: BoardEnd): boolean => JSON.stringify(one) === JSON.stringify(other) && "element" in one;
 
 interface LineStart {
   id: string;

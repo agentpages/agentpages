@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { click, drag, editBoard, editFromCorner, hold, lieUnder, NOTE, outlinesIn, savesOf, type } from "../support/board-hands.ts";
 import { inside } from "../support/opened-view.ts";
 import { canvasOf, nodeOf, one, paintedIn, placeOf, pressOn, toldIn, type ViewedBoard, wheel } from "../support/whiteboard-view.ts";
+import { drawFrame } from "../support/worked-in.ts";
 
 const releaseOn = (key: string): void => {
   document.body.dispatchEvent(new KeyboardEvent("keyup", { key, bubbles: true, cancelable: true }));
@@ -150,11 +151,11 @@ test("[WHITEBOARD-8] [BOARD-20] Escape steps out of nested groups and resets the
 });
 
 test("[WHITEBOARD-7] [BOARD-35] keyboard edits keep the board still, wheel updates outlines, and a forbidden refusal stops typing, dragging, and selection", async () => {
-  const board = await editBoard([one("a", "sticky", { at: [0, 0], size: [950, 100], text: "Plan" })]);
+  const board = await editBoard([one("a", "sticky", { at: [0, 0], size: [1000, 100], text: "Plan" })]);
   await board.pass(200);
   const initialPlace = placeOf(board);
   pressOn("a", { metaKey: true });
-  pressOn("d", { metaKey: true });
+  for (const _ of [0, 1, 2, 3, 4]) pressOn("d", { metaKey: true });
   await board.pass();
   const afterKeyboardMove = placeOf(board);
   const outlineBefore = outlinesIn(board);
@@ -182,7 +183,22 @@ test("[BOARD-35] a forbidden refusal cancels an in-progress drag and stops furth
   const held = nodeOf(board, "a").style.transform;
   await board.pass();
   canvasOf(board).dispatchEvent(new PointerEvent("pointermove", { clientX: 200, clientY: 200, pointerId: 1, bubbles: true }));
+  drawFrame();
   await board.pass();
 
   expect([held, nodeOf(board, "a").style.transform]).toStrictEqual(["translate(50px, 50px)", ""]);
+});
+
+test("[BOARD-20] [WHITEBOARD-7] Mod+A and hover are safe before the board snapshot arrives", async () => {
+  const board = await editBoard([NOTE], { leaves: ["agentpages/state/list"] });
+  const dummy = document.createElement("div");
+  dummy.dataset.id = "x";
+  document.elementFromPoint = () => dummy;
+  canvasOf(board).dispatchEvent(new PointerEvent("pointermove", { clientX: 10, clientY: 10, buttons: 0, pointerType: "mouse", bubbles: true }));
+  pressOn("a", { metaKey: true });
+  const beforeLoad = outlinesIn(board);
+  board.answer();
+  await board.pass();
+
+  expect([beforeLoad, toldIn(board)]).toStrictEqual([[], ["Note: Plan"]]);
 });

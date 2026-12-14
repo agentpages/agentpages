@@ -14,7 +14,7 @@ export interface UnderPointer {
 
 /** What a click on an element is on, and what it selects. Without an element it is on empty board. */
 export const underAt = ({ board, selected, around }: Session, element: string | undefined): UnderPointer => {
-  const path = element === undefined || board === undefined ? [] : pathTo(board, element);
+  const path = element === undefined ? [] : pathTo(board, element);
   const held = path.find((id) => selected.includes(id));
   return { path, held, picked: held ?? pickedBy({ path, passed: 0 }, around) };
 };

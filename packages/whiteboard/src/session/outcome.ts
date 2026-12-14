@@ -1,5 +1,16 @@
 import { type Board, type BoardUnsaved, ELEMENTS, type NewThing, type ThingOp } from "@agentpages/board";
 import type { HandNow, OverlayMarks } from "@agentpages/parts";
+import { Origin } from "./places.js";
+
+class RestHand implements HandNow {
+  readonly at = new Origin();
+  readonly by = new Origin();
+  readonly shift = Boolean(0);
+  readonly alt = Boolean(0);
+}
+
+/** A hand at rest, for gestures that take no pointer. */
+export const START: HandNow = new RestHand();
 
 /** What a gesture has come to. What it writes is shown at once, and written once the person lets go. */
 export interface GestureOutcome extends BoardUnsaved {

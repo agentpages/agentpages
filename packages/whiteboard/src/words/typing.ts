@@ -1,4 +1,4 @@
-import { type Board, type BoardElement, ELEMENTS, type StoredProperties } from "@agentpages/board";
+import type { Board, StoredProperties } from "@agentpages/board";
 import type { Cancel, Timers } from "@agentpages/protocol";
 import type { Camera } from "../canvas/camera.js";
 import { type BeginGesture, NOTHING_DONE } from "../session/outcome.js";
@@ -17,6 +17,8 @@ export interface TypingPorts {
   hideWords: (id?: string) => void;
   /** Takes back the last step for good. */
   unmake: () => void;
+  /** Deletes an element that is nothing but words and has none. */
+  remove: (id: string) => void;
 }
 
 const nothing: Cancel = () => {};
@@ -26,8 +28,8 @@ export class Typing {
   readonly field: WordsField;
   readonly measure: Measure = new Measure();
   readonly #ports: TypingPorts;
-  /** The element being typed in, and whether it was made to be typed in and has no words yet. */
-  #editing: { id: string; isNew: boolean } | undefined;
+  /** The element being typed in, whether it is plain text, and whether it was just made. */
+  #editing: { id: string; isText: boolean; isNew: boolean } | undefined;
   #stopWaiting = nothing;
 
   constructor(ports: TypingPorts) {
@@ -45,11 +47,9 @@ export class Typing {
 
   /** Lets a person type in an element, if it holds words. */
   open(id: string, isNew = false): void {
-    const { board } = this.#ports.session;
-    if (board === undefined) return;
-    const element = board.elementOf(id);
+    const element = this.#ports.session.board.elementOf(id);
     if (!holdsWords(element)) return;
-    this.#editing = { id, isNew };
+    this.#editing = { id, isText: element.kind === "text", isNew };
     this.field.open(element);
     this.#ports.hideWords(id);
     this.#begin(id);
@@ -57,10 +57,14 @@ export class Typing {
 
   leave(): void {
     if (this.#editing === undefined) return;
-    const { id, isNew } = this.#editing;
+    const { id, isText, isNew } = this.#editing;
+    const isBlank = this.field.words.trim() === "";
     this.#ports.session.drop();
     this.#close();
-    this.#clear(this.#ports.session.board?.elementOf(id), isNew);
+    if (isText && isBlank) {
+      if (isNew) this.#ports.unmake();
+      else this.#ports.remove(id);
+    }
   }
 
   look(camera: Camera): void {
@@ -86,17 +90,17 @@ export class Typing {
   #setOf(element: WordedElement, board: Board): Map<string, StoredProperties> {
     const [height, text] = [this.field.put(element, board), this.field.words];
     if (text === element.text) return new Map();
-    return new Map([[element.id, { text, ...(element.kind === "text" && height !== element.size[1] && { size: [element.size[0], height] }) }]]);
+    return new Map([[element.id, { text, ...(element.kind === "text" && { size: [element.size[0], height] }) }]]);
   }
 
   #typed(): void {
     if (this.#editing === undefined) return;
-    const { id } = this.#editing;
+    const { id, isText } = this.#editing;
     this.#ports.session.move();
     this.#stopWaiting();
     this.#stopWaiting = this.#ports.timers.after(IDLE_MS, () => {
       this.#ports.session.drop();
-      this.#editing = { id, isNew: false };
+      this.#editing = { id, isText, isNew: false };
       this.#begin(id);
     });
   }
@@ -106,12 +110,5 @@ export class Typing {
     this.#stopWaiting();
     this.#ports.hideWords();
     this.field.close();
-  }
-
-  /** Takes away an element that is nothing but words and has none. One that never had any was never there. */
-  #clear(element: BoardElement | undefined, isNew: boolean): void {
-    if (element?.kind !== "text" || element.text.trim() !== "") return;
-    if (isNew) this.#ports.unmake();
-    else this.#ports.session.run([{ op: "delete", root: ELEMENTS, ids: [element.id], force: true }]);
   }
 }

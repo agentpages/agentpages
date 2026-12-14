@@ -59,6 +59,6 @@ export class Commands {
 
   #do(act: (board: Board, ids: readonly string[]) => void): void {
     const { board, selected } = this.#ports.session;
-    if (board !== undefined && selected.length > 0) act(board, [...selected]);
+    if (selected.length > 0) act(board, [...selected]);
   }
 }

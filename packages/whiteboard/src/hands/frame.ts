@@ -8,7 +8,7 @@ interface FrameStart {
   /** The group whose elements it selects. Null when it selects what is in none. */
   within: string | null;
   /** What stays selected. */
-  beside: readonly string[];
+  beside?: readonly string[] | undefined;
 }
 
 const areasIn = (board: Board, group: string | null): Map<string, Area> =>
@@ -22,5 +22,8 @@ const areasIn = (board: Board, group: string | null): Map<string, Area> =>
 /** Selects what a frame touches that is drawn over the board. */
 export const framing = ({ from, within, beside }: FrameStart): BeginGesture => (board) => {
   const areas = areasIn(board, within);
-  return ({ at }) => ({ ...NOTHING_DONE, marks: { marquee: [aroundPoints([from, at])] }, selects: [...new Set([...beside, ...caughtBetween([from, at], areas)])] });
+  return ({ at }) => {
+    const caught = caughtBetween([from, at], areas);
+    return { ...NOTHING_DONE, marks: { marquee: [aroundPoints([from, at])] }, selects: beside === undefined ? caught : [...new Set([...beside, ...caught])] };
+  };
 };

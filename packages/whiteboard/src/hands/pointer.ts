@@ -51,10 +51,11 @@ export class BoardPointer {
   /** Follows an end of the line that is selected. */
   readonly pull = (end: "from" | "to", { event, other }: { event: PointerEvent; other: Point }): void => {
     const { session, canvas } = this.#ports;
-    const [id] = session.selected;
-    if (event.button !== 0 || !event.isPrimary || id === undefined) return;
+    if (event.button !== 0 || !event.isPrimary) return;
     event.stopPropagation();
-    this.#follow(event, { begin: () => rebinding(id, { end, other, scale: canvas.camera.scale }), click: nothing });
+    for (const id of session.selected) {
+      this.#follow(event, { begin: () => rebinding(id, { end, other, scale: canvas.camera.scale }), click: nothing });
+    }
   };
 
   /** Gives up what the pointer does, as two fingers take hold of the board. */

@@ -32,7 +32,7 @@ export class BoardClipboard {
 
   #copy(data: DataTransfer): boolean {
     const { board, selected } = this.#ports.session;
-    if (board === undefined || selected.length === 0) return false;
+    if (selected.length === 0) return false;
     const { things, words } = clipOf(board, selected);
     data.setData(CLIP_TYPE, JSON.stringify(things));
     data.setData(FILES_TYPE, this.#ports.carried.clipOf(things));
@@ -60,6 +60,6 @@ export class BoardClipboard {
 
   #put(things: readonly NewThing[]): void {
     const { session, newIds } = this.#ports;
-    if (session.board !== undefined) session.run([adding(copiesOf(clearOf(session.board, things), newIds()))], "Pasted");
+    session.run([adding(copiesOf(clearOf(session.board, things), newIds()))], "Pasted");
   }
 }

@@ -166,19 +166,22 @@ test("[BOARD-34] [BOARD-20] typing closes on remote delete, resets its idle time
   type(board, "Two");
   await board.pass(600);
   const beforeIdle = savesOf(board);
+  const waitingBeforeClose = board.timers.waiting();
   pressInField(board, "Escape");
+  await board.pass(100);
+  const waitingDelta = board.timers.waiting() - waitingBeforeClose;
   await board.pass(1500);
   const field = textareaIn(board);
   field.value = "Stale";
   field.dispatchEvent(new Event("input", { bubbles: true }));
   await board.pass(1000);
-  const afterStale = [savesOf(board), toldIn(board)[0]];
+  const afterStale = [waitingDelta, savesOf(board), toldIn(board)[0]];
 
   pressOn("Enter");
   await board.edit({ op: "delete", root: "elements", ids: ["a"], force: true });
 
   expect([measureInit, measured]).toStrictEqual([["text measure", "true"], ["blue", 1, "Measure me"]]);
-  expect([beforeIdle, afterStale, typingBox(board).hidden]).toStrictEqual([1, [2, "Note: Two"], true]);
+  expect([beforeIdle, afterStale, typingBox(board).hidden]).toStrictEqual([1, [-1, 2, "Note: Two"], true]);
 });
 
 test("[BOARD-21] [BOARD-20] undoing a same-height text edit leaves another person's width change intact", async () => {

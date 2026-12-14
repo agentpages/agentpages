@@ -151,6 +151,7 @@ test("[BOARD-20] [WHITEBOARD-7] double-clicking empty board places text only in 
   pressOn("Escape");
 
   lieUnder(board, "a");
+  canvasOf(board).style.cursor = "pointer";
   hold(board, [[50, 50], [70, 70]]);
   const dragCursor = canvasOf(board).style.cursor;
   pressOn("Escape");

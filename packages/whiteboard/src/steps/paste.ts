@@ -1,9 +1,10 @@
-import { type Board, type BoardElement, editBoard, ELEMENTS, type NewThing, readBoard, thingsFromText } from "@agentpages/board";
+import { type Board, type BoardElement, editBoard, type NewThing, readBoard, thingsFromText } from "@agentpages/board";
 import type { Point } from "@agentpages/parts";
 import type { BoardBox } from "@agentpages/protocol";
 import * as Y from "yjs";
 import { touches } from "../canvas/camera.js";
 import { madeAt } from "../hands/make.js";
+import { adding } from "../session/outcome.js";
 import { boxAroundAll, drawnOf } from "../session/places.js";
 import { APART, freedThings, shiftedThings, thingsOf } from "./copies.js";
 
@@ -22,7 +23,7 @@ export const clipOf = (board: Board, ids: readonly string[]): { things: NewThing
 const boardFrom = (text: string): Board | undefined => {
   const [things, yjs] = [thingsFromText(text), new Y.Doc()];
   if (things === undefined) return undefined;
-  const { ok } = editBoard(yjs, { ops: [{ op: "insert", root: ELEMENTS, things, at: { side: "end" } }], random: Math.random });
+  const { ok } = editBoard(yjs, { ops: [adding(things)], random: Math.random });
   return ok ? readBoard(yjs) : undefined;
 };
 
@@ -48,18 +49,12 @@ export const noteFrom = (words: string, seen: BoardBox): NewThing[] => {
   return [{ ...note, set: { ...note.set, text } }];
 };
 
-const spotsIn = (things: readonly NewThing[]): string[] => {
-  const spots: string[] = [];
-  for (const { set = {}, holds } of things) {
-    if ("at" in set) spots.push(JSON.stringify(set.at));
-    if (holds !== undefined) spots.push(...spotsIn(holds));
-  }
-  return spots;
-};
+const spotsIn = (things: readonly NewThing[]): unknown[] =>
+  things.flatMap(({ set = {}, holds }) => [JSON.stringify(set.at), ...(holds === undefined ? Array.of() : spotsIn(holds))]);
 
 /** The things so far aside that none of them lies just over an element of the board. */
 export const clearOf = (board: Board, things: readonly NewThing[]): readonly NewThing[] => {
-  const taken = new Set<string>();
+  const taken = new Set<unknown>();
   for (const element of board.elements.values()) if ("at" in element) taken.add(JSON.stringify(element.at));
   return spotsIn(things).some((spot) => taken.has(spot)) ? clearOf(board, shiftedThings(things, APART)) : things;
 };

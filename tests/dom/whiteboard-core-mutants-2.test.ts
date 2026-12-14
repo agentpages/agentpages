@@ -183,5 +183,5 @@ test("[WHITEBOARD-2] before first resize, actual size button is empty and zoom s
   const beforeResize = inside(element, ".controls .actual").textContent;
   pressOn("+");
 
-  expect([beforeResize, inside(element, ".world").style.transform.includes("NaN")]).toStrictEqual(["", false]);
+  expect([beforeResize, inside(element, ".world").style.transform]).toStrictEqual(["", "translate(0px) scale(1.5)"]);
 });

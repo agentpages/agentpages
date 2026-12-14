@@ -63,6 +63,12 @@ export class BoardKeys {
     this.#clipboard.take(event);
   }
 
+  /** Deletes one element. */
+  remove(id: string): void {
+    this.#ports.session.select([id]);
+    this.#commands.delete();
+  }
+
   #named(): Record<string, () => void> {
     const { turn, session, type } = this.#ports;
     const commands = this.#commands;
@@ -72,7 +78,7 @@ export class BoardKeys {
       Backspace: commands.delete,
       Escape: () => { this.#leave(); },
       Enter: () => { session.selected.slice(0, 1).forEach((id) => { type(id); }); },
-      "Mod+a": () => { if (session.board !== undefined) session.select(session.board.childrenOf(null)); },
+      "Mod+a": () => { session.select(session.board.childrenOf(null)); },
       "Mod+z": () => { turn("undo"); },
       "Mod+Shift+z": redo,
       "Mod+y": redo,

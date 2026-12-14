@@ -31,7 +31,7 @@ const isCarriedFile = (value: unknown): value is CarriedFile =>
 const carriedIn = (text: string): Carried => {
   const read = jsonFrom(text);
   const { from, files } = isObject(read) ? read : {};
-  return { from, files: Array.isArray(files) ? files.filter(isCarriedFile) : [] };
+  return { from, files: Array.isArray(files) ? files.filter(isCarriedFile) : Array.of() };
 };
 
 const filesOf = (things: readonly NewThing[]): string[] => things.flatMap(({ set = {}, holds = [] }) => [...(typeof set.file === "string" ? [set.file] : []), ...filesOf(holds)]);
