@@ -16,6 +16,7 @@ const MS_PER_BYTE = 5;
 
 /** Cap shards so huge PRs stay under 60m per shard without repeating dry runs across 100+ jobs. */
 const MAX_SHARDS = 40;
+const MAX_FILES_PER_SHARD = 10;
 
 const changedSince = (base: string): Set<string> =>
   new Set(execFileSync("git", ["diff", "--name-only", "--merge-base", base, "HEAD"], { encoding: "utf8" }).split("\n"));
@@ -41,7 +42,7 @@ const costs = sources
   .toSorted((a, b) => b.ms - a.ms);
 
 const total = costs.reduce((sum, { ms }) => sum + ms, 0);
-const count = Math.min(MAX_SHARDS, sources.length, Math.max(1, Math.ceil(total / SHARD_MS)));
+const count = Math.min(MAX_SHARDS, sources.length, Math.max(1, Math.ceil(total / SHARD_MS), Math.ceil(sources.length / MAX_FILES_PER_SHARD)));
 
 const shards = Array.from({ length: count }, (): Shard => ({ ms: 0, sources: [] }));
 

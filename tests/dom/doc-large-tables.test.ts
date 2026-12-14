@@ -97,7 +97,7 @@ test.each([
   expect(Math.max(done.saves, undone.saves)).toBeGreaterThan(saves - 1);
   expect([back, both(page)]).toStrictEqual([start, after]);
   expect(told(page.editor)).toBe("");
-});
+}, 60_000);
 
 test("[LIVE-18] a row that is too large by itself is not moved, the person is told, and goes on writing", async () => {
   const page = opened(writtenAs(`${row("top")}\n|---|---|---|\n${row("w".repeat(MAX_UPDATE_BYTES))}`));

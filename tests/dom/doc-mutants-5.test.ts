@@ -186,3 +186,18 @@ test("[ERR-3] doc_edit refuses an invalid format link with its expected descript
   const message = String(failureOf(answer)?.message);
   expect(message.split("\n- ")).toContain("ops[0].link: must be an address, # and the id of a heading, or false, not 7.");
 });
+
+test("[DOC-12] [DOC-14] block menu marks numbered and task list states, and slash menu shows footnote sign and keywords", async () => {
+  const block = editing(["plain|"]);
+  press(block, "Ctrl-/");
+  const menu = query(block.element, "[role=dialog][aria-label=Block]");
+  expect(query(menu, '[aria-label="Numbered list"]').getAttribute("aria-pressed")).toBe("false");
+  query(menu, '[aria-label="Task list"]').click();
+  press(block, "Ctrl-/");
+  expect(query(menu, '[aria-label="Task list"]').getAttribute("aria-pressed")).toBe("true");
+
+  const slash = editing(["|"]);
+  await type(slash, "/reference");
+  const list = query(slash.element, "[role=listbox][aria-label=Insert]");
+  expect([optionLabels(list), query(list, '[aria-label="Footnote"] .sign').textContent]).toStrictEqual([["Footnote"], "1"]);
+});
