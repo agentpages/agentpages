@@ -126,6 +126,17 @@ export const runsIn = (text: Y.Text): Run[] => {
   return [...runs.flat(), ...(ops.length === 0 ? [] : [{ marker: null, ops, start }])];
 };
 
+/** Every marker of a text, and where it is. */
+export const markersIn = (text: Y.Text): { marker: Y.Map<unknown>; at: number }[] => {
+  const markers: { marker: Y.Map<unknown>; at: number }[] = [];
+  let at = 0;
+  for (const op of deltaOf(text)) {
+    if (op.insert instanceof Y.Map) markers.push({ marker: op.insert, at });
+    at += sizeOfOp(op);
+  }
+  return markers;
+};
+
 /** The attributes of a block or an atom, all of which it must have in the schema. */
 const attrsOf = (entries: Iterable<[string, unknown]>, type: NodeType): Attrs => {
   const attrs = Object.fromEntries(entries);

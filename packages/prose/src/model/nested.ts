@@ -23,9 +23,11 @@ export const groupsIn = (text: Y.Text): Run[][] => {
   const runs = runsIn(text);
   const types = runs.map(typeIn);
   const groups: Run[][] = [];
-  for (let at = 0; at < runs.length; at += groups.at(-1)?.length ?? 1) {
+  for (let at = 0; at < runs.length; ) {
     const end = types[at] === "table" ? endFrom(types, at) : undefined;
-    groups.push(runs.slice(at, (end ?? at) + 1));
+    const next = (end ?? at) + 1;
+    groups.push(runs.slice(at, next));
+    at = next;
   }
   return groups;
 };

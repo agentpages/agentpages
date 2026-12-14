@@ -35,7 +35,7 @@ export const named = ({ taken, random }: Naming): string => freshId(taken, rando
 
 /** Every id in a document, and where it is. */
 const idsIn = (doc: Node): { id: unknown; pos: number; isRow: boolean }[] => {
-  const ids: { id: unknown; pos: number; isRow: boolean }[] = [];
+  const ids = new Array<{ id: unknown; pos: number; isRow: boolean }>();
   doc.descendants((node, pos) => {
     if (node.attrs.id !== undefined) ids.push({ id: node.attrs.id, pos, isRow: node.type.name === "row" });
     return !node.isTextblock;

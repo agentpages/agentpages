@@ -50,23 +50,23 @@ const trimmed = (line: Node): Node => line.cut(line.textContent.length - line.te
 const continued = (paragraph: Node, line: Node): Node => paragraph.copy(Fragment.from([...paragraph.children, ...lettersOf("\n", []), ...line.children]));
 
 /** The texts of a cell with one more line: an item, the next line of the paragraph before, or a paragraph. An empty line ends a paragraph. */
-const withLine = ({ texts, isOpen }: { texts: Node[]; isOpen: boolean }, { line, item }: { line: Node; item: Node | undefined }): { texts: Node[]; isOpen: boolean } => {
-  if (item !== undefined) return { texts: [...texts, item], isOpen: false };
-  if (isBlank(line)) return { texts, isOpen: false };
-  const last = isOpen ? texts.at(-1) : undefined;
-  return { texts: last === undefined ? [...texts, line] : [...texts.slice(0, -1), continued(last, line)], isOpen: true };
+const withLine = ({ texts, open }: { texts: Node[]; open?: Node }, { line, item }: { line: Node; item: Node | undefined }): { texts: Node[]; open?: Node } => {
+  if (item !== undefined) return { texts: [...texts, item] };
+  if (isBlank(line)) return { texts };
+  const next = open === undefined ? line : continued(open, line);
+  return { texts: [...(open === undefined ? texts : texts.slice(0, -1)), next], open: next };
 };
 
 const NO_TEXTS: Node[] = [];
 
 /** What is in a cell: paragraphs and lists. */
 const textsOf = (nodes: readonly PhrasingContent[], reader: MarkdownReader): Node[] =>
-  linesOf(nodes).reduce(
+  linesOf(nodes).reduce<{ texts: Node[]; open?: Node }>(
     (made, line) => {
       const words = textblock({}, wordsOf(line, reader));
       return withLine(made, { line: trimmed(words), item: isEscaped(line, reader) ? undefined : itemOf(words, made.texts.at(-1)) });
     },
-    { texts: NO_TEXTS, isOpen: false },
+    { texts: NO_TEXTS },
   ).texts;
 
 const cellOf = ({ children }: TableCell, reader: MarkdownReader): Node => {
@@ -81,7 +81,7 @@ export const tableFrom = ({ align, children }: Table, { reader, depth }: Level):
     return side === "center" || side === "right" ? withAttrs(cell, { align: side }) : cell;
   };
   const rows = children.map((row) => schema.node("row", null, row.children.map((cell, col) => aligned(cellOf(cell, reader), col))));
-  const header = rows[0]?.children.every(isBlankCell) !== true;
+  const header = rows.some((row, at) => at === 0 && !row.children.every(isBlankCell));
   const table = schema.node("table", { depth, header }, header ? rows : rows.slice(1));
   return table.copy(Fragment.from(rowsOf(filled(gridOf(table)))));
 };
@@ -96,7 +96,7 @@ const lineOf = (cell: Node, wordsIn: (node: Node) => string): string => {
   const blocks = blocksIn(cell, 0).filter(({ node }) => !isBlank(node));
   const lines = blocks.map((block, at) => {
     const { node } = block;
-    const words = wordsIn(node).replaceAll(/\\?\n/gu, "<br>").replaceAll("|", String.raw`\|`);
+    const words = wordsIn(node).replaceAll("\\\n", "<br>").replaceAll("|", String.raw`\|`);
     const mark = isKind(node, "ordered") ? `${String(numberOf(blocks, block))}. ` : MARKS[String(node.attrs.kind)]?.(node);
     if (mark !== undefined) return `${at === 0 ? "" : "<br>"}${"  ".repeat(depthOf(node))}${mark}${words}`;
     return `${at === 0 ? "" : "<br><br>"}${words}`;
@@ -106,7 +106,7 @@ const lineOf = (cell: Node, wordsIn: (node: Node) => string): string => {
 
 const RULES: Record<string, string> = { center: ":-:", right: "--:" };
 
-const rowOf = (cells: readonly string[]): string => `|${cells.map((cell) => (cell === "" ? "  " : ` ${cell} `)).join("|")}|`;
+const rowOf = (cells: readonly string[]): string => `|${cells.map((cell) => ` ${cell} `).join("|")}|`;
 
 /** A table as a pipe table. A place that a merged cell takes is empty. */
 export const tableLines = (table: Node, wordsIn: (node: Node) => string): string => {
