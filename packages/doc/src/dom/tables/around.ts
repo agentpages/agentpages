@@ -19,7 +19,7 @@ const depthOfTable = ($pos: ResolvedPos): number | undefined =>
   Array.from({ length: $pos.depth }, (_, at) => $pos.depth - at).find((depth) => $pos.node(depth).type.name === "table");
 
 const slotAt = (found: Pick<Around, "grid" | "pos">, { $pos, depth }: { $pos: ResolvedPos; depth: number }): GridSlot | undefined =>
-  $pos.depth > depth ? found.grid.slots.find(({ at }) => found.pos + 1 + Number(at) === $pos.before(depth + 2)) : undefined;
+  found.grid.slots.find(({ at }) => found.pos + 1 + Number(at) === $pos.before(depth + 2));
 
 /** The table around the selection, if it is in one. */
 export const aroundIn = ({ selection }: Pick<EditorState, "selection">): Around | undefined => {

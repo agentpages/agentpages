@@ -21,8 +21,7 @@ export const lastUpTo = <T>(things: readonly T[], [clock, startOf]: [number, (th
   let [low, high] = [0, things.length];
   while (low < high) {
     const middle = Math.floor((low + high) / 2);
-    if (things.slice(middle, middle + 1).some((thing) => startOf(thing) <= clock)) low = middle + 1;
-    else high = middle;
+    for (const thing of things.slice(middle, middle + 1)) [low, high] = startOf(thing) <= clock ? [middle + 1, high] : [low, middle];
   }
   return things[low - 1];
 };

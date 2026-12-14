@@ -14,7 +14,6 @@ const blockOf = (doc: Node, id: unknown): { block: Node; pos: number } | undefin
   let found: { block: Node; pos: number } | undefined;
   doc.descendants((block, pos) => {
     if (block.isTextblock && typeof id === "string" && block.attrs.id === id) found = { block, pos };
-    return !block.isTextblock;
   });
   return found;
 };

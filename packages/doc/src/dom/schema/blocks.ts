@@ -47,7 +47,7 @@ export const blocksFrom = (doc: Node, [first, end]: [number, number]): Placed[] 
 /** The blocks a selection touches: those of one cell when it is in one, or else those of the document. */
 export const selectedBlocks = ({ selection: { $from, $to } }: Pick<EditorState, "doc" | "selection">): Placed[] => {
   const inner = flowDepth($from);
-  const depth = inner > 0 && flowDepth($to) === inner && $from.before(inner) === $to.before(inner) ? inner : 0;
+  const depth = inner > 0 && $from.before(inner) === $to.before(inner) ? inner : 0;
   const blocks: Placed[] = [];
   const start = $from.start(depth);
   $from.node(depth).forEach((node, ...[offset, index]) => {

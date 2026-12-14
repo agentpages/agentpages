@@ -36,9 +36,10 @@ const hiddenIn = (blocks: readonly Placed[], open: Ids): boolean[] => {
 const shownIn = (doc: Node, open: Ids): DecorationSet => {
   const blocks = blocksOf(doc);
   const hidden = hiddenIn(blocks, open);
-  const decorations = blocks.flatMap((block, at) => {
-    const state = isToggle(block.node) ? [{ "data-open": String(open.has(idOf(block))) }] : [];
-    return [...state, ...(hidden[at] === true ? [{ "data-hidden": "true" }] : [])].map((attrs) => Decoration.node(block.pos, endOf(block), attrs));
+  const decorations: Decoration[] = [];
+  blocks.forEach((block, at) => {
+    if (isToggle(block.node)) decorations.push(Decoration.node(block.pos, endOf(block), { "data-open": String(open.has(idOf(block))) }));
+    if (hidden[at] === true) decorations.push(Decoration.node(block.pos, endOf(block), { "data-hidden": "true" }));
   });
   return DecorationSet.create(doc, decorations);
 };
@@ -63,9 +64,8 @@ export const toggles = (open: Ids): Plugin =>
     state: {
       init: () => open,
       apply: (transaction, ...[before, , state]) => {
-        const id: unknown = transaction.getMeta(key);
-        const asked = id === undefined ? before : flipped(before, id);
-        return openedBy(state, asked);
+        const asked: unknown = transaction.getMeta(key);
+        return openedBy(state, asked instanceof Set ? asked : before);
       },
     },
     props: { decorations: (state) => shownIn(state.doc, openIn(state)) },
@@ -73,7 +73,7 @@ export const toggles = (open: Ids): Plugin =>
 
 /** Opens a toggle, or closes it. A caret in what it hides goes to the end of its line. */
 export const flip = (state: EditorState, toggle: Placed): Transaction => {
-  const edit = state.tr.setMeta(key, idOf(toggle));
+  const edit = state.tr.setMeta(key, flipped(openIn(state), idOf(toggle)));
   const isWithin = togglesAround(blocksOf(state.doc), state.selection.$head.index(0)).some(({ pos }) => pos === toggle.pos);
   return isWithin && openIn(state).has(idOf(toggle)) ? edit.setSelection(TextSelection.create(state.doc, endOf(toggle) - 1)) : edit;
 };

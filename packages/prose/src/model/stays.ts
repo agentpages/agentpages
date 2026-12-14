@@ -82,10 +82,10 @@ const keptOf = (stays: readonly Stay[], [was, now]: [readonly Token[], readonly 
 /** What goes and comes between the tokens that stay. */
 const hunksAround = (kept: readonly [number, number][], [was, now]: [readonly Token[], readonly Token[]]): Hunk[] => {
   let next = { was: 0, now: 0 };
-  return [...kept, [was.length, now.length] as const].flatMap(([wasAt, nowAt]) => {
-    const hunk = { ...next, gone: wasAt - next.was, come: nowAt - next.now };
+  return [...kept, [was.length, now.length] as const].map(([wasAt, nowAt]) => {
+    const hunk = { was: next.was, now: next.now, gone: wasAt - next.was, come: nowAt - next.now };
     next = { was: wasAt + 1, now: nowAt + 1 };
-    return hunk.gone + hunk.come === 0 ? [] : [hunk];
+    return hunk;
   });
 };
 

@@ -40,7 +40,8 @@ const kindsOf = (block: Placed, pressed: Pressed): HTMLElement[] => {
   };
   const headings = make("div", { attributes: { class: "tools headings" }, children: KIND_CHOICES.filter(({ label }) => label.startsWith("Heading")).map(makeOne) });
   const others = KIND_CHOICES.filter(({ label }) => !label.startsWith("Heading")).map(makeOne);
-  return [...others.slice(0, 1), headings, ...others.slice(1)];
+  others.splice(1, 0, headings);
+  return others;
 };
 
 const alignsOf = ({ node }: Placed, pressed: Pressed): HTMLElement => {

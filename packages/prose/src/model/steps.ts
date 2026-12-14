@@ -29,5 +29,5 @@ export const stepWrites = (text: Y.Text, step: Stepped): TextWrite[] => {
   const table = tableWrites(text, { at, was: piecesOf(blocks[0].nodes), now: piecesOf(blocks[1].nodes), moves: step.moves, most: step.most });
   if (table !== null) return table;
   const tokens: [Token[], Token[]] = [tokensOf(blocks[0].nodes), tokensOf(blocks[1].nodes)];
-  return hunksWritten(text, { at, was: tokens[0], now: tokens[1], hunks: hunksOf(ranges.length === 0 ? [differs] : ranges, [blocks, tokens]) });
+  return hunksWritten(text, { at, was: tokens[0], now: tokens[1], hunks: hunksOf(ranges, [blocks, tokens]) });
 };

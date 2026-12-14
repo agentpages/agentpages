@@ -1,4 +1,4 @@
-import { LOOK } from "@agentpages/prose";
+import { LOOK, yjsOf } from "@agentpages/prose";
 import { DOC_FONTS, DOC_WIDTHS } from "@agentpages/protocol";
 import type * as Y from "yjs";
 import { createFloating, type Floating, onOutside } from "./floating.js";
@@ -44,9 +44,9 @@ const rowOf = ({ name, label, values, usual }: (typeof ROWS)[number], set: (name
 };
 
 /** Puts how a document looks on the element around its editor, where the styles find it. */
-const drawn = (editor: HTMLElement, look: LookMap | undefined): void => {
+const drawn = (editor: HTMLElement, look: LookMap): void => {
   for (const { name } of ROWS) {
-    const value = look?.get(name);
+    const value = look.get(name);
     const attribute = `data-${name.toLowerCase()}`;
     if (value === undefined) editor.parentElement?.removeAttribute(attribute);
     else editor.parentElement?.setAttribute(attribute, value);
@@ -71,28 +71,30 @@ const lookButton = (editor: HTMLElement, floating: Floating): HTMLButtonElement 
 
 /** Makes what shows how a document looks: the fonts of its editor, the width of its page, and a menu of both. */
 export const createLook = (editor: HTMLElement): Look => {
-  const shown: { look: LookMap | undefined } = { look: undefined };
+  const shown: { look: LookMap | undefined; stop: () => void } = { look: undefined, stop: () => {} };
   const floating = createFloating({ editor, attributes: { role: "dialog", "aria-label": "Page style", class: "floating look" }, leave: () => { button.focus(); } });
   const rows = ROWS.map((row) => rowOf(row, (name, value) => { shown.look?.set(name, value); }));
   const button = lookButton(editor, floating);
   floating.element.append(...rows.map(({ element }) => element));
   const stop = onOutside([floating.element, button], () => { floating.hide(); });
-  const draw = (): void => {
-    drawn(editor, shown.look);
-    for (const row of rows) if (shown.look !== undefined) row.update(shown.look);
+  const draw = (look: LookMap): void => {
+    drawn(editor, look);
+    for (const row of rows) row.update(look);
   };
   return {
-    show: ({ doc }, editable) => {
-      const look = doc?.getMap<string>(LOOK);
+    show: (body, editable) => {
+      const look = yjsOf(body).getMap<string>(LOOK);
       button.hidden = !editable;
       if (look === shown.look) return;
-      shown.look?.unobserve(draw);
+      shown.stop();
+      const redraw = (): void => { draw(look); };
+      look.observe(redraw);
       shown.look = look;
-      look?.observe(draw);
-      draw();
+      shown.stop = () => { look.unobserve(redraw); };
+      draw(look);
     },
     close: () => {
-      shown.look?.unobserve(draw);
+      shown.stop();
       stop();
       floating.remove();
       button.remove();
