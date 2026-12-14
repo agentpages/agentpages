@@ -12,7 +12,7 @@ const hashes = (nodes: readonly Node[]): string[] => nodes.map((node) => hashOf(
 const goesOn = (was: Node): boolean => isKind(was, "ordered") && was.attrs.start === null;
 
 /** A table written in the place of a table keeps what it can of it. */
-const succeeded = (node: Node, was: Node): Node => (isTable(node) && isTable(was) ? tableSucceeding(node, was) : node);
+const succeeded = (node: Node, was: Node): Node => (isTable(node) ? tableSucceeding(node, was) : node);
 
 const namedAs = (node: Node, was: Node | undefined): Node => {
   if (was === undefined) return node;

@@ -6,7 +6,6 @@ import { commandOf } from "../keys/edits.js";
 import { colorWords, markOn, toggleWords } from "../keys/styles.js";
 import { isCode } from "../schema/blocks.js";
 import { createFloating, type Floating, listen, rectBetween } from "./floating.js";
-import { editLink } from "./link.js";
 import { iconButton, make, press } from "./make.js";
 
 const STYLES: { name: MarkName; label: string; sign: string; keys: string }[] = [
@@ -77,16 +76,14 @@ const colorTools = (view: EditorView): { button: HTMLElement; colors: HTMLElemen
   };
 };
 
-const toolsIn = (view: EditorView, { element }: Floating): Tools["update"] => {
+const toolsIn = (view: EditorView, { floating: { element }, editLink }: { floating: Floating; editLink: () => void }): Tools["update"] => {
   const styles = styleTools(view);
   const { button, colors, update } = colorTools(view);
   const link = iconButton({
     label: "Link",
     icon: "link",
     keys: "Mod-K",
-    act: () => {
-      editLink(view);
-    },
+    act: editLink,
   });
   element.append(make("div", { attributes: { class: "tools" }, children: [...styles.map((tool) => tool.element), button, link] }), colors);
   return (state) => {
@@ -146,11 +143,11 @@ const watched = (bubble: Bubble): (() => void) => {
 };
 
 /** What can be done to selected words, above them. On a phone it is below them, where the phone's own menu is not. */
-export const bubble = (): Plugin =>
+export const bubble = (editLink: () => void): Plugin =>
   new Plugin({
     view: (view) => {
       const floating = createFloating({ editor: view.dom, attributes: { role: "toolbar", "aria-label": "Style" }, leave: () => { view.focus(); } });
-      const made: Bubble = { view, floating, show: toolsIn(view, floating), isDragging: false };
+      const made: Bubble = { view, floating, show: toolsIn(view, { floating, editLink }), isDragging: false };
       const keydown = (event: KeyboardEvent): void => {
         if (!event.altKey || event.key !== "F10" || !floating.isShown()) return;
         event.preventDefault();

@@ -1,5 +1,5 @@
 import { isKind } from "@agentpages/prose";
-import { Plugin, PluginKey, TextSelection } from "prosemirror-state";
+import { Plugin, TextSelection } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
 import { addressOf, linkAt, linkWords, unlinkWords } from "../keys/links.js";
 import { commandOf, type Edit } from "../keys/edits.js";
@@ -7,14 +7,6 @@ import { attrsOf, blocksOf, blockWith } from "../schema/blocks.js";
 import { jump } from "../structure/jump.js";
 import { createFloating, type Floating, rectBetween } from "./floating.js";
 import { iconButton, lineButton, make } from "./make.js";
-
-/** What the box of links asks for: that it be edited. */
-const key: PluginKey<boolean> = new PluginKey("link");
-
-/** Opens the editor of the link at the caret, or of one for the selected words. */
-export const editLink = (view: EditorView): void => {
-  view.dispatch(view.state.tr.setMeta(key, true));
-};
 
 type OpenLink = (url: string) => void;
 
@@ -57,7 +49,7 @@ const showLink = (box: LinkBox, href: string): void => {
   const { view, floating, openLink } = box;
   const name = lineButton({ label: nameOf(view, href), icon: href.startsWith("#") ? "contents" : "open", act: () => { follow(view, { href, openLink }); } });
   name.title = href;
-  const edit = iconButton({ label: "Edit link", icon: "pen", keys: "Mod-K", act: () => { editLink(view); } });
+  const edit = iconButton({ label: "Edit link", icon: "pen", keys: "Mod-K", act: () => { openEditor(box); } });
   const remove = iconButton({ label: "Remove link", icon: "unlink", act: () => { run(view, unlinkWords); } });
   floating.element.replaceChildren(make("div", { attributes: { class: "tools" }, children: view.editable ? [name, edit, remove] : [name] }));
 };
@@ -149,14 +141,16 @@ const following = (openLink: OpenLink): { mousedown: (view: EditorView, event: M
 });
 
 /** Shows where the link at the caret goes, and edits links. Mod-K edits one, and Mod-click follows one. */
-export const links = (openLink: OpenLink): Plugin =>
-  new Plugin({
-    key,
-    state: { init: () => false, apply: (transaction, asked) => asked !== (transaction.getMeta(key) === true) },
+export const links = (openLink: OpenLink): { plugin: Plugin; edit: () => void } => {
+  const open: (() => void)[] = [];
+  const edit = (): void => {
+    for (const act of open) act();
+  };
+  const plugin = new Plugin({
     props: {
       handleKeyDown: (view, event) => {
         const isAsking = event.key === "k" && (event.metaKey || event.ctrlKey) && view.editable;
-        if (isAsking) editLink(view);
+        if (isAsking) edit();
         return isAsking;
       },
       handleDOMEvents: following(openLink),
@@ -164,15 +158,15 @@ export const links = (openLink: OpenLink): Plugin =>
     view: (view) => {
       const floating = createFloating({ editor: view.dom, attributes: { role: "dialog", "aria-label": "Link" }, leave: () => { view.focus(); } });
       const box: LinkBox = { view, floating, openLink };
+      open.push(() => { openEditor(box); });
       const left = ({ relatedTarget }: FocusEvent): void => {
         if (!(relatedTarget instanceof Node && floating.element.contains(relatedTarget))) floating.hide();
       };
       view.dom.addEventListener("blur", left);
       floating.element.addEventListener("focusout", left);
       return {
-        update: (_view, before) => {
-          if (key.getState(before) === key.getState(view.state)) updateBox(box);
-          else openEditor(box);
+        update: () => {
+          updateBox(box);
         },
         destroy: () => {
           view.dom.removeEventListener("blur", left);
@@ -181,3 +175,5 @@ export const links = (openLink: OpenLink): Plugin =>
       };
     },
   });
+  return { plugin, edit };
+};

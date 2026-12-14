@@ -17,7 +17,7 @@ interface Slash {
   isDismissed: boolean;
 }
 
-const key: PluginKey<Slash | null> = new PluginKey("slash");
+const key: PluginKey<Slash | null> = new PluginKey();
 
 const LIST = "slash-list";
 

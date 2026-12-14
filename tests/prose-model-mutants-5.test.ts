@@ -1,6 +1,6 @@
 import type { Node } from "prosemirror-model";
 import { Transform } from "prosemirror-transform";
-import { againOf, areaOf, blocksIn, gridOf, insertBlocks, merged, proseModel, runsIn, schema, slotAt, spansOf, stepsWritten, TEXT } from "@agentpages/prose";
+import { againOf, areaOf, blocksIn, gridOf, insertBlocks, merged, proseModel, runsIn, sayRedone, schema, slotAt, spansOf, stepsWritten, TEXT, tooLargeOf } from "@agentpages/prose";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
 import { docFrom, doneBy, markerOf, mergedInto, readText, writtenAs } from "./support/prose-live.ts";
@@ -23,6 +23,15 @@ const clockAt = (text: Y.Text, pos: number): Y.ID => {
   const found = Y.createRelativePositionFromTypeIndex(text, pos).item;
   if (found === null) throw new Error(`none at ${String(pos)}`);
   return found;
+};
+
+const againCount = (yjs: Y.Doc): number =>
+  [...againOf(yjs).values()].reduce<number>((sum, value) => sum + Number(String(value).split(".")[0]), 0);
+
+const stackItemAt = (um: Y.UndoManager, index: number): { deletions: Y.Transaction["deleteSet"]; insertions: Y.Transaction["deleteSet"] } => {
+  const item = um.undoStack[index];
+  if (item === undefined) throw new Error(`no stack item at ${String(index)}`);
+  return item;
 };
 
 test("[PROSE-12] schema rejects zero colspan/rowspan and insertBlocks writes atomically in one update", () => {
@@ -130,7 +139,114 @@ test("[DOC-28] cells, written, and edits preserve lead split ids, handle row del
 });
 
 test("[DOC-35] large checks new row id against existing table and enforces exact byte boundary", () => {
-  const doc = writtenAs("| a |\n|---|\n| 1 |");
-  const row1 = proseModel.edit(doc, { edit: [{ op: "insert", at: { blocks: [String(blocksIn(docFrom(proseModel.state(doc)).getText(TEXT))[0]?.attrs.id)], row: 1 }, side: "before", content: { markdown: `| ${"x".repeat(80)} |` } }], maxUpdateBytes: 120 });
-  expect(row1.ok).toBe(false);
+  const md = `| a |\n|---|\n| 1 |\n\n| ${"y".repeat(400)} |\n|---|\n| 2 |`;
+  const op = { op: "replace" as const, target: { find: "a" }, content: { markdown: "x".repeat(300) } };
+  expect(proseModel.edit(writtenAs(md), { edit: [op], maxUpdateBytes: 1292 })).toMatchObject({ ok: false, refusal: { code: "row_too_large" } });
+  expect(proseModel.edit(writtenAs(md), { edit: [op], maxUpdateBytes: 1293 }).ok).toBe(true);
+});
+
+test("[DOC-26] [PROSE-19] table end keys distinguish tables and table moves record around markers only in single saves", () => {
+  const t1 = tblOf("t1", [rowOf("r1", [cellOf({ column: "c1" }, block("p1", "a"))])]);
+  const t2 = tblOf("t2", [rowOf("r2", [cellOf({ column: "c2" }, block("p2", "b"))])]);
+  const dRep = schema.node("doc", null, [t1]);
+  const yRep = initDoc(dRep.children);
+  stepsWritten(yRep.getText(TEXT), [[new Transform(dRep).replaceWith(0, dRep.content.size, t2)], { most: 1000 }]);
+  expect(againOf(yRep).size).toBe(0);
+  const p = block("p0", "keep");
+  const dMove = schema.node("doc", null, [t1, p]);
+  const trMove = new Transform(dMove).delete(0, t1.nodeSize).insert(p.nodeSize, t1);
+  const [yOne, yMany] = [initDoc(dMove.children), initDoc(dMove.children)];
+  stepsWritten(yOne.getText(TEXT), [[trMove], { most: 10000 }]);
+  stepsWritten(yMany.getText(TEXT), [[trMove], { most: 300 }]);
+  expect(againCount(yOne)).toBe(6);
+  expect(againCount(yMany)).toBe(4);
+});
+
+test("[PROSE-19] [LIVE-18] moved edited blocks pair only unchanged edges, mark moved as uncut, and drop same-marker roundtrips", () => {
+  const d0 = schema.node("doc", null, [block("p1", "axb"), block("p2", "q")]);
+  const y0 = initDoc(d0.children);
+  const tr0 = new Transform(d0).delete(0, d0.child(0).nodeSize).insert(d0.child(1).nodeSize, block("p1", "ayzb"));
+  stepsWritten(y0.getText(TEXT), [[tr0], { most: 1000 }]);
+  expect(againCount(y0)).toBe(3);
+  const yBig = initDoc(d0.children);
+  const trBig = new Transform(d0).delete(0, d0.child(0).nodeSize).insert(d0.child(1).nodeSize, block("p1", `a${"y".repeat(200)}b`));
+  expect(tooLargeOf(yBig.getText(TEXT), [[trBig], 250])).toBe("block");
+  const d1 = schema.node("doc", null, [block("p0", "keep")]);
+  const y1 = initDoc(d1.children);
+  const tr1 = new Transform(d1).insert(d1.content.size, block("p1", "abc"));
+  tr1.replaceWith(d1.content.size + 1, d1.content.size + 4, schema.text("xyz"));
+  tr1.delete(d1.content.size, tr1.doc.content.size);
+  stepsWritten(y1.getText(TEXT), [[tr1], { most: 1000 }]);
+  expect(againOf(y1).size).toBe(0);
+});
+
+test("[PROSE-19] [LIVE-18] survived and between track replaced tails, shifted duplicates, and block boundaries", () => {
+  const d0 = schema.node("doc", null, [block("p0", "x"), block("p1", "same")]);
+  const y0 = initDoc(d0.children);
+  const trA = new Transform(d0).replaceWith(0, d0.content.size, block("p0", "x".repeat(100)));
+  const trB = new Transform(trA.doc).insert(trA.doc.content.size, block("p1", "same"));
+  stepsWritten(y0.getText(TEXT), [[trA, trB], { most: 200 }]);
+  expect(againCount(y0)).toBeGreaterThan(0);
+  const p0Long = block("p0", "a".repeat(60));
+  const d1 = schema.node("doc", null, [p0Long, block("p1", "b"), block("p0", "c")]);
+  const y1 = initDoc(d1.children);
+  const cClock1 = clockAt(y1.getText(TEXT), y1.getText(TEXT).length - 2).clock;
+  const trShift = new Transform(d1).delete(0, p0Long.nodeSize).insert(0, block("pN", "n".repeat(60)));
+  trShift.insert(trShift.doc.child(0).nodeSize + trShift.doc.child(1).nodeSize, p0Long);
+  stepsWritten(y1.getText(TEXT), [[trShift], { most: 200 }]);
+  expect(clockAt(y1.getText(TEXT), y1.getText(TEXT).length - 2).clock).toBe(cClock1);
+  const d2 = schema.node("doc", null, [block("p0", "a"), block("p1", "b".repeat(60)), block("p2", "x"), block("p1", "c")]);
+  const y2 = initDoc(d2.children);
+  const cClock2 = clockAt(y2.getText(TEXT), y2.getText(TEXT).length - 2).clock;
+  const trMid = new Transform(d2).delete(d2.child(0).nodeSize, d2.child(0).nodeSize + d2.child(1).nodeSize);
+  trMid.insert(trMid.doc.child(0).nodeSize + trMid.doc.child(1).nodeSize, d2.child(1));
+  stepsWritten(y2.getText(TEXT), [[trMid], { most: 200 }]);
+  expect(clockAt(y2.getText(TEXT), y2.getText(TEXT).length - 2).clock).toBe(cClock2);
+});
+
+test("[PROSE-19] [LIVE-18] sayRedone ignores un-redone deletions and prefers unreplaced standing copies", () => {
+  const y0 = initDoc([block("p1", "abc")]);
+  const t0 = y0.getText(TEXT);
+  const um0 = new Y.UndoManager(t0);
+  y0.transact(() => { t0.delete(0, 1); });
+  sayRedone(t0, { undone: stackItemAt(um0, 0), rest: [], most: 1000 });
+  expect(againOf(y0).size).toBe(0);
+  const y1 = initDoc([block("p1", "a")]);
+  const t1 = y1.getText(TEXT);
+  const c0 = clockAt(t1, 0);
+  const um1 = new Y.UndoManager(t1, { captureTimeout: 0 });
+  y1.transact(() => { t1.insert(1, "a"); });
+  const c1 = clockAt(t1, 1);
+  againOf(y1).set(`${String(y1.clientID)}.${String(c1.clock)}`, `1.${String(c0.client)}.${String(c0.clock)}`);
+  y1.transact(() => { t1.insert(2, "a"); });
+  const c2 = clockAt(t1, 2);
+  againOf(y1).set(`${String(y1.clientID)}.${String(c2.clock)}`, `1.${String(c1.client)}.${String(c1.clock)}`);
+  y1.transact(() => { t1.delete(0, 1); });
+  const [s1, s2, s3] = [stackItemAt(um1, 0), stackItemAt(um1, 1), stackItemAt(um1, 2)];
+  um1.undo();
+  const c3 = clockAt(t1, 0);
+  sayRedone(t1, { undone: s3, rest: [s1, s2], most: 1000 });
+  expect(againOf(y1).get(`${String(y1.clientID)}.${String(c3.clock)}`)).toBe(`1.${String(c2.client)}.${String(c2.clock)}`);
+});
+
+test("[PROSE-34] cover leaves another client's overlapping span clocks intact when unlinking", () => {
+  const link = schema.mark("link", { href: "https://a.test" });
+  const [yA, yB] = [new Y.Doc(), new Y.Doc()];
+  yA.clientID = 1;
+  yB.clientID = 2;
+  yA.transact(() => {
+    yA.getText(TEXT).insert(0, "hello");
+    yA.getText(TEXT).insertEmbed(5, markerOf({ type: "textblock", id: "p1", kind: "paragraph" }));
+    spansOf(yA).set("1.0", { kind: "link", href: "https://a.test", runs: "1.0.5" });
+  });
+  yB.transact(() => {
+    yB.getText(TEXT).insert(0, "world");
+    yB.getText(TEXT).insertEmbed(5, markerOf({ type: "textblock", id: "p2", kind: "paragraph" }));
+    spansOf(yB).set("2.0", { kind: "link", href: "https://a.test", runs: "2.0.5" });
+  });
+  Y.applyUpdate(yA, Y.encodeStateAsUpdate(yB));
+  const d = schema.node("doc", null, blocksIn(yA.getText(TEXT)));
+  const startA = d.child(0).nodeSize + 1;
+  stepsWritten(yA.getText(TEXT), [[new Transform(d).removeMark(startA, startA + 5, link)], { most: 1000 }]);
+  expect(spansOf(yA).size).toBe(1);
 });

@@ -1,6 +1,6 @@
 import { diffArrays } from "diff";
 import type * as Y from "yjs";
-import { type Hunk, hunksBetween } from "./letters.js";
+import { hunksBetween } from "./letters.js";
 import type { Moves } from "./held.js";
 import { piecesPut, piecesTaken } from "./moves.js";
 import { lengthOf, lengthOfAll, type Piece } from "./pieces.js";
@@ -10,18 +10,15 @@ import type { TextWrite } from "./writing.js";
 
 const wordsOf = (tokens: readonly Token[]): string[] => tokens.flatMap((token) => ("letter" in token ? [readingOf(token.letter)] : []));
 
-/** The marker of a piece that comes or goes after its letters, for only one of the two has one. */
-const markerHunk = ([was, now]: [readonly Token[], readonly Token[]], [wasAt, nowAt]: [number, number]): Hunk[] => {
-  const [gone, come] = [was.length - wasAt, now.length - nowAt];
-  return gone === come ? [] : [{ was: wasAt, gone, now: nowAt, come }];
-};
-
 /** What makes a piece that begins at a place of the text another one: of its letters and atoms, all that both have stay. */
 const pieceWrites = (text: Y.Text, [at, before, after]: [number, Piece, Piece]): TextWrite[] => {
   if (before.node.eq(after.node)) return [];
   const [was, now] = [tokensIn([before]), tokensIn([after])];
   const [wordsWas, wordsNow] = [wordsOf(was), wordsOf(now)];
-  return hunksWritten(text, { at, was, now, hunks: hunksBetween(wordsWas, wordsNow).concat(markerHunk([was, now], [wordsWas.length, wordsNow.length])) });
+  const hunks = hunksBetween(wordsWas, wordsNow);
+  const [gone, come] = [was.length - wordsWas.length, now.length - wordsNow.length];
+  if (gone !== come) hunks.push({ was: wordsWas.length, gone, now: wordsNow.length, come });
+  return hunksWritten(text, { at, was, now, hunks });
 };
 
 /** Some pieces that one list has and the other one not, or that both have. */
@@ -33,7 +30,7 @@ interface Part {
 
 /** What two lists of pieces have in the same order, and what only one of them has there. */
 const partsIn = (was: readonly Piece[], now: readonly Piece[]): Part[] =>
-  was.length + now.length === 0 ? [] : diffArrays(was.map(({ key }) => key), now.map(({ key }) => key));
+  diffArrays(was.map(({ key }) => key), now.map(({ key }) => key));
 
 /** The places of the blocks of text among some pieces. */
 const textsIn = (pieces: readonly Piece[]): { at: number; key: string }[] =>

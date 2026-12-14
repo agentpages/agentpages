@@ -50,9 +50,10 @@ const leadOf = (block: Node): string | undefined => {
  * millisecond a block, which a document of thousands of blocks reads as seconds. Undefined where it takes more than words.
  */
 const quickly = (block: Node): string | undefined => {
-  const lead = block.type === schema.nodes.textblock ? leadOf(block) : undefined;
-  const words = lead === undefined ? undefined : wordsOf(block);
-  return lead === undefined || words === undefined ? undefined : lead + words;
+  const lead = leadOf(block);
+  if (lead === undefined) return undefined;
+  const words = wordsOf(block);
+  return words === undefined ? undefined : lead + words;
 };
 
 /** Blocks as Markdown: one that Markdown reads as plain words at once, and any others through the printer. */

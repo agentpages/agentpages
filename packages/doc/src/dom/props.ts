@@ -23,7 +23,6 @@ const attributesOf = ({ doc }: EditorState): Record<string, string> => ({
 export const PROPS: EditorProps = {
   ...pasting,
   attributes: attributesOf,
-  nodeViews: linkViews(false),
   handleDOMEvents: { click: clickOn },
 };
 

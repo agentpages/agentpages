@@ -41,7 +41,7 @@ export const againIn = (pieces: readonly Piece[], { before }: Moves): Token[] =>
   });
 
 /** The marker that a piece ends with, or is. It stays when letters of the piece change. */
-const markOf = ({ ids }: HeldPiece): string => ids.slice(-1).map(keyOf).join("");
+const markOf = ({ ids }: HeldPiece): string | undefined => ids.slice(-1).map(keyOf)[0];
 
 /** Those of some pieces that are not among others. */
 const without = (some: readonly HeldPiece[], others: readonly HeldPiece[]): HeldPiece[] => {

@@ -63,7 +63,7 @@ const tableUnits = (table: readonly Token[], from: number): WriteUnit[] => {
 };
 
 const unitsOf = (part: NonEmpty<Token>, from: number): WriteUnit[] => {
-  if (typeOf(part[0]) === "table" && part.slice(-1).some((token) => typeOf(token) === "end")) return tableUnits(part, from);
+  if (typeOf(part[0]) === "table" && part.some((token) => typeOf(token) === "end")) return tableUnits(part, from);
   return typeOf(part[0]) === "row" ? inOrder(rowsIn(part), from) : [{ from, tokens: part, isWhole: false }];
 };
 

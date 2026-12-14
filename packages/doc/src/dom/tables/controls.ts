@@ -70,15 +70,14 @@ const itemsOf = (view: EditorView, { around, axis }: { around: Around; axis: Axi
   ];
 };
 
-const openMenu = (controls: Controls, axis: Axis): void => {
-  const { view, menu, grips } = controls;
+const openMenu = ({ view, menu }: Pick<Controls, "view" | "menu">, { axis, grip }: { axis: Axis; grip: HTMLButtonElement }): void => {
   const around = aroundIn(view.state);
   if (around === undefined) return;
   const items = itemsOf(view, { around, axis });
   menu.element.replaceChildren(...items);
-  menu.show(grips[axis].getBoundingClientRect());
+  menu.show(grip.getBoundingClientRect());
   items[0].focus();
-  const stop = onOutside([menu.element, grips[axis]], () => {
+  const stop = onOutside([menu.element, grip], () => {
     stop();
     menu.hide();
   });
@@ -133,9 +132,8 @@ const follow = (controls: Controls): void => {
 const controlsOf = (view: EditorView): Controls => {
   const menu = createFloating({ editor: view.dom, attributes: { role: "menu", "aria-label": "Table", class: "floating lines table-menu" }, leave: () => { view.focus(); } });
   menu.element.addEventListener("click", () => { menu.hide(); });
-  const holder: { controls?: Controls } = {};
   const grip = (axis: Axis): HTMLButtonElement => {
-    const button = iconButton({ label: axis === "row" ? "Row menu" : "Column menu", icon: "grip", act: () => { if (holder.controls !== undefined) openMenu(holder.controls, axis); } });
+    const button = iconButton({ label: axis === "row" ? "Row menu" : "Column menu", icon: "grip", act: () => { openMenu({ view, menu }, { axis, grip: button }); } });
     button.className = `table-grip ${axis}`;
     return button;
   };
@@ -145,7 +143,6 @@ const controlsOf = (view: EditorView): Controls => {
     return button;
   };
   const controls: Controls = { view, menu, grips: { row: grip("row"), col: grip("col") }, adds: { row: add("row"), col: add("col") } };
-  holder.controls = controls;
   for (const element of [controls.grips.row, controls.grips.col, controls.adds.row, controls.adds.col]) {
     element.addEventListener("mousedown", (event) => { event.preventDefault(); });
     view.dom.after(element);

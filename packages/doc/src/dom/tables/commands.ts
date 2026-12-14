@@ -1,4 +1,4 @@
-import { type GridArea, blankCell, type Grid, type GridPlace, gridOf, merged, slotAt, slotsIn, tableOf, unmerged, withLines, withoutLines } from "@agentpages/prose";
+import { type GridArea, blankCell, type Grid, type GridPlace, gridOf, merged, slotsIn, tableOf, unmerged, withLines, withoutLines } from "@agentpages/prose";
 import type { Attrs, Node } from "prosemirror-model";
 import { type Command, type EditorState, TextSelection, type Transaction } from "prosemirror-state";
 import { goToNextCell } from "prosemirror-tables";
@@ -8,21 +8,16 @@ import { type Around, aroundIn } from "./around.js";
 
 export type Side = "before" | "after";
 
-/** Puts the caret at the start of a cell. */
-const focused = (edit: Transaction, { pos, focus }: { pos: number; focus: GridPlace }): Transaction => {
-  const table = edit.doc.nodeAt(pos);
-  const slot = table === null ? undefined : slotAt(gridOf(table), focus);
-  return slot === undefined ? edit : edit.setSelection(TextSelection.near(edit.doc.resolve(pos + Number(slot.at) + 2)));
-};
-
 /** Makes the table around the selection what a grid says, and puts the caret in a cell of it. A table without cells goes. */
 const changed = (state: EditorState, { around, grid, attrs = {}, focus }: { around: Around; grid: Grid; attrs?: Attrs; focus: GridPlace }): Transaction => {
   const { table, pos } = around;
   if (grid.rows.length === 0 || grid.width === 0) return state.tr.delete(pos, pos + table.nodeSize);
   const laid = tableOf(table, grid);
   const edit = state.tr.replaceWith(pos, pos + table.nodeSize, laid.type.create({ ...laid.attrs, ...attrs }, laid.content));
-  const at = { row: Math.min(focus.row, grid.rows.length - 1), col: Math.min(focus.col, grid.width - 1) };
-  return focused(edit, { pos, focus: at });
+  for (const { at } of slotsIn(gridOf(laid), { ...focus, rowspan: 1, colspan: 1 })) {
+    return edit.setSelection(TextSelection.near(edit.doc.resolve(pos + Number(at) + 2)));
+  }
+  return edit;
 };
 
 const onTable =

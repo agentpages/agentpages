@@ -1,5 +1,6 @@
 import type { Node } from "prosemirror-model";
-import { hasMarker, nameOf, type Run, sizeOf, typeIn } from "./flat.js";
+import type * as Y from "yjs";
+import { hasMarker, nameOf, sizeOf } from "./flat.js";
 
 /**
  * What one marker of a text is of: a block with its letters, or a table, a row, a cell or the end of a table, without
@@ -40,9 +41,9 @@ const keyed = <T>(items: readonly T[], namedOf: (item: T) => Named): { item: T; 
   });
 };
 
-/** What each of some runs is found by, as the pieces they are. */
-export const keysIn = (runs: readonly Run[]): string[] =>
-  keyed(runs, (run) => ({ type: typeIn(run), name: run.marker?.get("column") ?? run.marker?.get("id") })).map(({ key }) => key);
+/** What each of some markers is found by, as the pieces they are. */
+export const keysIn = (markers: readonly Y.Map<unknown>[]): string[] =>
+  keyed(markers, (marker) => ({ type: String(marker.get("type")), name: marker.get("column") ?? marker.get("id") })).map(({ key }) => key);
 
 const isTable = ({ type }: Node): boolean => type.name === "table";
 

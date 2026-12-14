@@ -26,8 +26,10 @@ const wordsIn = (nodes: readonly Node[]): Node[] => nodes.flatMap((node) => (nod
 const lastOf = (cells: Map<string, Node>): [string, Node] | undefined => [...cells].at(-1);
 
 /** A cell with what was written in others before and after it. */
-const holding = (cell: Node, { before, after }: { before: readonly Node[]; after: readonly Node[] }): Node =>
-  before.length + after.length === 0 ? cell : cell.copy(Fragment.from([...before, ...(wordsIn(cell.children).length === 0 ? [] : cell.children), ...after]));
+const holding = (cell: Node, { before, after }: { before: readonly Node[]; after: readonly Node[] }): Node => {
+  const content = [...before, ...(wordsIn(cell.children).length === 0 ? [] : cell.children), ...after];
+  return content.length === 0 ? cell : cell.copy(Fragment.from(content));
+};
 
 /** Puts what is left into the last cell of some rows, if there is one. Returns what has no place yet. */
 const putInto = (rows: readonly Map<string, Node>[], left: Node[]): Node[] => {

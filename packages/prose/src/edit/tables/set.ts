@@ -29,7 +29,7 @@ const widthFor = ({ width }: Asked): Attrs => {
   return width === undefined ? {} : { width: Math.min(WIDEST, Math.max(NARROWEST, width)) };
 };
 
-const isAlike = (one: GridArea, other: GridArea): boolean => one.row === other.row && one.col === other.col && one.rowspan === other.rowspan && one.colspan === other.colspan;
+const isAlike = (one: GridArea, other: GridArea): boolean => one.rowspan === other.rowspan && one.colspan === other.colspan;
 
 /** A grid in which a cell is in as many rows and columns as asked. */
 const spanning = (grid: Grid, { cell, colspan, rowspan }: { cell: GridSlot; colspan: number; rowspan: number }): Grid => {

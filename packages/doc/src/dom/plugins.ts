@@ -16,13 +16,16 @@ export interface Behavior {
 }
 
 /** All that an editor can do, with the toggles open that were in the state before. Menus take a key before the editor does. */
-export const pluginsOf = ({ random, openLink }: Behavior, before: EditorState): Plugin[] => [
-  slash(random),
-  links(openLink),
-  bubble(),
-  handles(),
-  ...structure(before),
-  ...tables(),
-  markdown(),
-  ...keys(),
-];
+export const pluginsOf = ({ random, openLink }: Behavior, before: EditorState): Plugin[] => {
+  const link = links(openLink);
+  return [
+    slash(random),
+    link.plugin,
+    bubble(link.edit),
+    handles(),
+    ...structure(before),
+    ...tables(),
+    markdown(),
+    ...keys(),
+  ];
+};

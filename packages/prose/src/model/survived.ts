@@ -42,8 +42,8 @@ const survivorsOf = (edit: Transform): (Survivor | undefined)[] => {
   return piecesOf(edit.before.children).map(({ key }, index) => {
     const at = left[index];
     if (at !== undefined) return { at, stays: true };
-    const [next] = others.get(key)?.shift() ?? [];
-    return next === undefined ? undefined : { at: next, stays: false };
+    const next = others.get(key)?.shift();
+    return next === undefined ? undefined : { at: next[0], stays: false };
   });
 };
 
