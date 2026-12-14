@@ -11,7 +11,6 @@ export type Side = "before" | "after";
 /** Makes the table around the selection what a grid says, and puts the caret in a cell of it. A table without cells goes. */
 const changed = (state: EditorState, { around, grid, attrs = {}, focus }: { around: Around; grid: Grid; attrs?: Attrs; focus: GridPlace }): Transaction => {
   const { table, pos } = around;
-  if (grid.rows.length === 0 || grid.width === 0) return state.tr.delete(pos, pos + table.nodeSize);
   const laid = tableOf(table, grid);
   const edit = state.tr.replaceWith(pos, pos + table.nodeSize, laid.type.create({ ...laid.attrs, ...attrs }, laid.content));
   for (const { at } of slotsIn(gridOf(laid), { ...focus, rowspan: 1, colspan: 1 })) {

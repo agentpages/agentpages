@@ -147,7 +147,6 @@ const controlsOf = (view: EditorView): Controls => {
     element.addEventListener("mousedown", (event) => { event.preventDefault(); });
     view.dom.after(element);
   }
-  hideAll(controls);
   return controls;
 };
 

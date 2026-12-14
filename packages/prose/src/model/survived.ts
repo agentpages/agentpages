@@ -52,8 +52,9 @@ const survivorsAfter = (first: readonly Piece[], edits: readonly Transform[]): (
   edits.reduce<(Survivor | undefined)[]>((all, edit) => {
     const next = survivorsOf(edit);
     return all.map((one) => {
-      const other = one === undefined ? undefined : next[one.at];
-      return one === undefined || other === undefined ? undefined : { at: other.at, stays: one.stays && other.stays };
+      if (one === undefined) return one;
+      const other = next[one.at];
+      return other === undefined ? undefined : { at: other.at, stays: one.stays && other.stays };
     });
   }, first.map((_piece, at) => ({ at, stays: true })));
 

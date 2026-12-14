@@ -35,8 +35,5 @@ const fill = ({ dom, state: { doc } }: EditorView): void => {
 /** Keeps every table of contents the list of the headings there are. */
 export const contents = (): Plugin =>
   new Plugin({
-    view: (view) => {
-      fill(view);
-      return { update: fill };
-    },
+    view: () => ({ update: fill }),
   });

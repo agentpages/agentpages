@@ -68,7 +68,7 @@ export const toggles = (open: Ids): Plugin =>
       apply: (transaction, ...[before, , state]) => {
         const id: unknown = transaction.getMeta(key);
         const asked = id === undefined ? before : flipped(before, id);
-        return transaction.docChanged || transaction.selectionSet ? openedBy(state, asked) : asked;
+        return openedBy(state, asked);
       },
     },
     props: { decorations: (state) => shownIn(state.doc, openIn(state)) },

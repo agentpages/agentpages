@@ -10,21 +10,15 @@ const TOGETHER_MS = 500;
 type StackItem = Y.UndoManager["undoStack"][number];
 
 /** Whether a change is undone or redone with the one before it. */
-const joined = new WeakMap<StackItem, boolean>();
-
-/** The changes of a stack that are undone or redone with one that was on top of it. */
-const restOf = (stack: readonly StackItem[], popped: StackItem): StackItem[] => {
-  const below = stack.toReversed();
-  const last = [popped, ...below].findIndex((item) => joined.get(item) !== true);
-  return below.slice(0, last);
-};
+const joined = new WeakMap<StackItem, boolean | undefined>();
 
 /**
  * What a person did, to undo and redo. What is done at once is undone at once, as several changes when one would be more
  * than the Store takes.
  */
 const historyOf = ({ text, most }: Bound): Y.UndoManager => {
-  let [weight, isJoined] = [0, false];
+  let weight = 0;
+  let isJoined: boolean | undefined;
   const manager = new Y.UndoManager([text, spansOf(yjsOf(text))], {
     trackedOrigins: new Set([BINDING]),
     captureTimeout: TOGETHER_MS,
@@ -38,24 +32,30 @@ const historyOf = ({ text, most }: Bound): Y.UndoManager => {
       return true;
     },
   });
-  manager.on("stack-item-added", ({ stackItem, origin }) => {
-    if (origin === BINDING) joined.set(stackItem, isJoined);
+  manager.on("stack-item-added", ({ stackItem }) => {
+    joined.set(stackItem, isJoined);
   });
   manager.on("stack-item-popped", ({ stackItem, type }) => {
     const stack = type === "undo" ? manager.undoStack : manager.redoStack;
-    sayRedone(text, { undone: stackItem, rest: restOf(stack, stackItem), most });
+    sayRedone(text, { undone: stackItem, rest: stack, most });
   });
   return manager;
 };
 
 /** The changes of a stack, each with those that are undone or redone with it. */
-const togetherIn = (stack: readonly StackItem[]): StackItem[][] =>
-  stack.reduce<StackItem[][]>((all, stackItem) => {
-    const last = all.at(-1);
-    if (last !== undefined && joined.get(stackItem) === true) last.push(stackItem);
-    else all.push([stackItem]);
-    return all;
-  }, []);
+const togetherIn = ([first, ...rest]: readonly StackItem[]): StackItem[][] => {
+  if (first === undefined) return [];
+  let current = [first];
+  const groups = [current];
+  for (const item of rest) {
+    if (joined.get(item) === true) current.push(item);
+    else {
+      current = [item];
+      groups.push(current);
+    }
+  }
+  return groups;
+};
 
 /** Undoes or redoes while the changes of a stack are what they come to beside what others did since. The next time that may be something else. */
 const besideOthers = (text: Y.Text, [stack, act]: [readonly StackItem[], () => void]): void => {

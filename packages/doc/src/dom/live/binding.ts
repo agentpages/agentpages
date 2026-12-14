@@ -39,7 +39,7 @@ type Change = Y.YEvent<Y.AbstractType<unknown>>["delta"][number];
 const lengthOf = ({ retain = 0, insert = "" }: Change): number => retain + (typeof insert === "string" ? insert.length : 1);
 
 /** Whether a part of a change may end the block before it, or undo its end: a marker comes, or anything goes. */
-const isCut = ({ insert = "", delete: removed }: Change): boolean => typeof insert !== "string" || removed !== undefined;
+const isCut = ({ insert, delete: removed }: Change): boolean => typeof insert === "object" || removed !== undefined;
 
 /** Where what a change of the letters and markers of the text touched begins and ends, as it is after it. */
 const changedIn = ({ delta }: Y.YEvent<Y.AbstractType<unknown>>): number[] => {
@@ -63,7 +63,7 @@ const touchedIn = (events: Events, runs: readonly Run[]): [number, number] => {
 };
 
 /** The block that a place of the text is in. */
-const blockAt = (groups: readonly Group[], at: number): number => groups.findLastIndex(([run]) => run !== undefined && run.start <= at);
+const blockAt = (groups: readonly Group[], at: number): number => groups.findLastIndex((group) => group.some(({ start }) => start <= at));
 
 /** Replaces what differs between what is at a position of the editor and what a node holds. */
 const contentReplaced = (tr: Transaction, [from, was, now]: [number, Fragment, Node]): void => {
@@ -81,8 +81,9 @@ const allReplaced = (tr: Transaction, [from, nodes]: [number, readonly Node[]]):
 
 /** Makes a block of the editor, or a part of a table, another of the same type: its attributes, then what differs in it. */
 const blockReplaced = (tr: Transaction, [pos, now]: [number, Node]): void => {
-  const was = tr.doc.resolve(pos).nodeAfter;
-  if (was === null || was.type !== now.type) {
+  const $pos = tr.doc.resolve(pos);
+  const was = $pos.parent.child($pos.index());
+  if (was.type !== now.type) {
     contentReplaced(tr, [pos, Fragment.from(was), made([now])]);
     return;
   }
@@ -170,8 +171,9 @@ const addedTo = (doc: Node): Transform => {
 const isWritable = ({ text, most, stopped }: Bound, transaction: Transaction): boolean => {
   if (transaction.getMeta(COMPLETING) === true || isTyping(transaction)) return true;
   const unit = tooLargeOf(text, [[transaction, addedTo(transaction.doc)], most]);
-  if (unit !== undefined) stopped(unit);
-  return unit === undefined;
+  if (unit === undefined) return true;
+  stopped(unit);
+  return false;
 };
 
 /** Keeps an editor and a Yjs text the same: what the person does goes to the text, and what others do to the editor. */

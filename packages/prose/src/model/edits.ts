@@ -30,10 +30,11 @@ const cutWrites = (text: Y.Text, [editing, hasTables]: [Editing, boolean]): Text
   const ends = endsOf(editing.edits);
   const outcome = ends === null ? null : outcomeOf(ends, editing.edits);
   if (outcome === null) return [];
-  editing.moves.before = goingOf(text, outcome);
+  const before = goingOf(text, outcome);
+  editing.moves.before = before;
   const change = { ...outcome, moves: editing.moves, most: editing.most };
   const parts = movedParts([outcome.was, outcome.now], outcome.stay);
-  if (isMove([outcome.was, outcome.now], parts) && canMove([outcome.was, outcome.now])) return movedWrites(text, { ...change, parts });
+  if (isMove([outcome.was, outcome.now], parts) && canMove([outcome.was, outcome.now])) return movedWrites(text, { ...change, before, parts });
   return hasTables ? (tableWrites(text, change) ?? piecesWrites(text, change)) : stepsWrites(text, editing);
 };
 
