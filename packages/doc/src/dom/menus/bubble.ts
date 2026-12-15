@@ -57,7 +57,8 @@ const colorRow = (view: EditorView, name: "color" | "highlight"): Tools => {
 
 const colorTools = (view: EditorView): { button: HTMLElement; colors: HTMLElement; update: Tools["update"] } => {
   const rows = [colorRow(view, "color"), colorRow(view, "highlight")];
-  const colors = make("div", { attributes: { class: "colors", hidden: "" }, children: rows.map(({ element }) => element) });
+  const colors = make("div", { attributes: { class: "colors" }, children: rows.map(({ element }) => element) });
+  colors.hidden = true;
   const button = iconButton({
     label: "Colour",
     sign: "A",

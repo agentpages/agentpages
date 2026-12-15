@@ -12,7 +12,6 @@ const wordsOf = (tokens: readonly Token[]): string[] => tokens.flatMap((token) =
 
 /** What makes a piece that begins at a place of the text another one: of its letters and atoms, all that both have stay. */
 const pieceWrites = (text: Y.Text, [at, before, after]: [number, Piece, Piece]): TextWrite[] => {
-  if (before.node.eq(after.node)) return [];
   const [was, now] = [tokensIn([before]), tokensIn([after])];
   const [wordsWas, wordsNow] = [wordsOf(was), wordsOf(now)];
   const hunks = hunksBetween(wordsWas, wordsNow);

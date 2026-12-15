@@ -65,7 +65,7 @@ const rowsIn = (rows: readonly Node[], removed: ReadonlySet<string>): { rows: Ro
   let first: Node[] = [];
   for (const node of rows) {
     if (nameOf(node) === LOOSE) {
-      first = putInto(all.map(({ cells }) => cells), [...first, ...wordsIn(node.children)]);
+      first = first.concat(wordsIn(node.children));
     } else {
       const { kept, left } = keptIn(node.children, { first, removed });
       first = putInto(all.map(({ cells }) => cells), left);
