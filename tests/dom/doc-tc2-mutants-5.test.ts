@@ -138,12 +138,14 @@ const tabButton = (root: HTMLElement, name: string): HTMLButtonElement => {
   return found;
 };
 
-test("[DOC-22] toast mounts with polite aria-live and empty hidden attribute", () => {
-  const { element } = mounted("write");
+test("[DOC-22] toast mounts with polite aria-live and empty hidden attribute, and removes itself on close", () => {
+  const { element, close } = mounted("write");
   const toast = mustQuery(element, ".toast");
 
   expect(toast.getAttribute("aria-live")).toBe("polite");
   expect(toast.getAttribute("hidden")).toBe("");
+  close();
+  expect(element.querySelector(".toast")).toBeNull();
 });
 
 test("[DOC-10] [DOC-11] page style dialog has no extra nodes without files port and hides button for readers", () => {

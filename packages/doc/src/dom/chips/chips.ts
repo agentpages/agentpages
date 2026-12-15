@@ -21,7 +21,7 @@ export interface ChipSetup {
   openTab: (tab: string) => void;
 }
 
-const chipsKey: PluginKey<Chips> = new PluginKey("chips");
+const chipsKey: PluginKey<Chips> = new PluginKey();
 
 /** The chip at a place, or right before it. */
 const chipAt = (doc: Node, pos: number): Chip | undefined => chipsIn(doc).find(({ from }) => from === pos || from === pos - 1);
@@ -47,7 +47,7 @@ export const renamedChips = (transaction: Transaction): Transaction => transacti
 const menuView = (view: EditorView, setup: ChipSetup): { update: () => void; destroy: () => void } => {
   const floating: Floating = createFloating({ editor: view.dom, attributes: { role: "dialog", "aria-label": "Chip", class: "floating lines chip-menu" }, leave: () => { view.focus(); } });
   const close = (): void => {
-    if (chipsKey.getState(view.state)?.open !== undefined) view.dispatch(openChip(view.state.tr, null));
+    if (floating.isShown()) view.dispatch(openChip(view.state.tr, null));
   };
   const stop = onOutside([floating.element], close);
   return {
@@ -59,7 +59,7 @@ const menuView = (view: EditorView, setup: ChipSetup): { update: () => void; des
         return;
       }
       floating.element.replaceChildren(...menuOf({ view, chip, ...setup, close }));
-      floating.show(view.coordsAtPos(chip.from), "below");
+      floating.show(view.coordsAtPos(chip.from));
     },
     destroy: () => {
       stop();

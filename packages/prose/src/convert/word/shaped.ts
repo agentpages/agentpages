@@ -45,14 +45,14 @@ const asCodeRun = (child: WordNode): WordNode => (isMonospace(child) ? { ...chil
 const shapedParagraph = (paragraph: WordNode, children: readonly WordNode[]): WordNode =>
   isCode(paragraph, children) ? { ...paragraph, styleId: CODE_STYLE } : (asTask(paragraph, children) ?? { ...paragraph, children: children.map(asCodeRun) });
 
-const cleaned = (children: readonly WordNode[], onImage: () => void): WordNode[] =>
-  children.flatMap((child) => {
-    if (child.type === "image") {
-      onImage();
-      return [];
-    }
-    return [shaped(child, onImage)];
-  });
+const cleaned = (children: readonly WordNode[], onImage: () => void): WordNode[] => {
+  const kept: WordNode[] = [];
+  for (const child of children) {
+    if (child.type === "image") onImage();
+    else kept.push(shaped(child, onImage));
+  }
+  return kept;
+};
 
 export const shaped = (element: WordNode, onImage: () => void): WordNode => {
   if (element.children === undefined) return element;

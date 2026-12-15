@@ -7,7 +7,7 @@ const READ_MS = 100;
 const NOTHING: Cancel = () => {};
 
 /** Keeps what others write waiting while the person composes a character, which a change of the page would break off. */
-export const holdWhileComposing = (element: Element, { session, timers }: { session: DocSession; timers: Timers }): void => {
+export const holdWhileComposing = (element: Element, { session, timers }: { session: Pick<DocSession, "hold">; timers: Timers }): void => {
   let release: Cancel = NOTHING;
   element.addEventListener("compositionstart", () => {
     release = session.hold();

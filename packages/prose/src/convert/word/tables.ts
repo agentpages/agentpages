@@ -1,4 +1,4 @@
-import { Paragraph, Table, TableCell, TableRow, WidthType } from "docx";
+import { Table, TableCell, TableRow, WidthType } from "docx";
 import type { Node } from "prosemirror-model";
 import { gridOf, type GridSlot } from "../../model/tables/grid.js";
 import { shadesOf } from "./colors.js";
@@ -18,10 +18,8 @@ const cellLook = ({ node, colspan, rowspan }: GridSlot): Omit<ConstructorParamet
   };
 };
 
-const cellOf = (slot: GridSlot, notes: Notes): TableCell => {
-  const paragraphs = slot.node.children.map((text) => paragraphOf(text, notes));
-  return new TableCell({ ...cellLook(slot), children: paragraphs.length === 0 ? [new Paragraph({})] : paragraphs });
-};
+const cellOf = (slot: GridSlot, notes: Notes): TableCell =>
+  new TableCell({ ...cellLook(slot), children: slot.node.children.map((text) => paragraphOf(text, notes)) });
 
 /** A table as Word has it: a merged cell is in the first row and column it covers. */
 export const tableOf = (table: Node, notes: Notes): Table => {

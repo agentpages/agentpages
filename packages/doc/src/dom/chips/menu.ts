@@ -50,7 +50,7 @@ const optionRow = (menu: Menu, { list, option }: { list: DocEnum; option: DocOpt
   name.addEventListener("change", () => {
     if (name.value.trim() !== "") saveList(menu.shelf, { ...list, options: others({ name: name.value.trim() }) });
   });
-  const color = make("select", { attributes: { "aria-label": `Colour of ${option.name}` }, children: ["none", ...DOC_COLORS].map((tint) => make("option", { attributes: { value: tint }, children: [tint] })) });
+  const color = make("select", { attributes: { "aria-label": `Colour of ${option.name}` }, children: ["none", ...DOC_COLORS].map((tint) => make("option", { children: [tint] })) });
   color.value = option.color ?? "none";
   color.addEventListener("change", () => {
     const tint = DOC_COLORS.find((one) => one === color.value);

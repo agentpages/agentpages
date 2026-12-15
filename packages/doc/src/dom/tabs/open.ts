@@ -45,8 +45,7 @@ const left = ({ session, stop }: Open): void => {
 };
 
 /** A session that is always that of the tab that is open. */
-const sessionOf = (open: { now: Open }): DocSession => ({
-  watch: (listen) => open.now.session.watch(listen),
+const sessionOf = (open: { now: Open }): Omit<DocSession, "watch"> => ({
   hold: () => open.now.session.hold(),
   flush: () => {
     open.now.session.flush();

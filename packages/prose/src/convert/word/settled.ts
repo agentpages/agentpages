@@ -25,7 +25,8 @@ const numbered = (): ((xml: string) => string) => {
 const change = async (zip: JSZip, { paths, by }: { paths: string[]; by: (xml: string) => string }): Promise<void> => {
   const entries = await Promise.all(
     paths
-      .flatMap((path) => Object.values(zip.files).filter((file) => file.name === path))
+      .map((path) => zip.file(path))
+      .filter((file) => file !== null)
       .map(async (file): Promise<[string, string]> => [file.name, await file.async("string")]),
   );
   for (const [name, text] of entries) zip.file(name, by(text));

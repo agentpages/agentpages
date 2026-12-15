@@ -37,8 +37,7 @@ const restore = async (panel: Panel, revision: number): Promise<void> => {
 };
 
 const look = async (panel: Panel, { version, isCurrent }: { version: Batch; isCurrent: boolean }): Promise<void> => {
-  const [newest] = version.revisions;
-  if (newest === undefined) return;
+  const { newest } = version;
   const state = await panel.state.live({ collection: BODY, id: panel.tab() }).at(newest.revision);
   const then = state.ok ? shown(state.value, panel.shelf.names()) : null;
   if (then === null) {

@@ -6,7 +6,7 @@ import { TOKEN } from "../model/text.js";
 /** A chip as Markdown has it: `:date[2026-09-29]`, `:mention[me]`, `:pick[Done]{enum=status}`, `:tab[Budget]{id=t2}`. */
 export const CHIP_PATTERN: RegExp = /(:(?:date|mention|pick|tab)\[[^\]\n]*\](?:\{[^}\n]*\})?)/u;
 
-const ATTRIBUTE = /([\w-]+)(?:=(?:"([^"]*)"|(\S+)))?/gu;
+const ATTRIBUTE = /([\w-]+)=(?:"([^"]*)"|(\S+))/gu;
 
 interface Written {
   label: string;
@@ -39,7 +39,7 @@ export const chipFrom = (markdown: string): Node | string => {
   const close = markdown.indexOf("]", open);
   const name = markdown.slice(1, open);
   const label = markdown.slice(open + 1, close).trim();
-  const pairs = [...markdown.slice(close + 2, -1).matchAll(ATTRIBUTE)].map(([, key, quoted, bare]): [string, string] => [String(key), quoted ?? bare ?? ""]);
+  const pairs = [...markdown.slice(close + 2, -1).matchAll(ATTRIBUTE)].map(([, key, quoted, bare]): [string, string] => [String(key), quoted ?? String(bare)]);
   const written = { label, attributes: new Map(pairs) };
   if (name === "date") return dateOf(written);
   if (name === "mention") return mentionOf(written);

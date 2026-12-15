@@ -152,12 +152,14 @@ test("[DOC-22] [DOC-23] dragging tabs reorders before first, between tabs, besid
   dragTab(rig.element, { from: "t2", over: "p1", lower: false });
   dragTab(rig.element, { from: "t2", over: "c1", lower: false });
   dragTab(rig.element, { from: "c1", over: "t2", lower: true });
+  dragTab(rig.element, { from: MAIN, over: "p1", lower: false });
 
   expect(rig.commits).toStrictEqual([
     [{ op: "put", collection: TABS, id: "t2", data: { name: "End", order: 3 } }],
     [{ op: "put", collection: TABS, id: "t2", data: { name: "End", order: 6 } }],
     [{ op: "put", collection: TABS, id: "t2", data: { name: "End", order: 5, parent: "p1" } }],
     [{ op: "put", collection: TABS, id: "c1", data: { name: "Child", order: 13 } }],
+    [{ op: "put", collection: TABS, id: MAIN, data: { name: "Home", order: 7 } }],
   ]);
 });
 

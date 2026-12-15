@@ -74,7 +74,7 @@ const remove = (tabs: Tabs, tab: DocTab): void => {
   tabs.toast.show(`Deleted “${tab.name}”.`, { label: "Undo", act: () => { change(tabs, undo); } });
 };
 
-const menuChoices = (tabs: Tabs, tab: DocTab): HTMLElement[] => {
+const menuChoices = (tabs: Tabs, tab: DocTab): [HTMLButtonElement, ...HTMLButtonElement[]] => {
   const act = (ops: (names: Names) => Op[]) => () => {
     tabs.menu.hide();
     change(tabs, ops(tabs.shelf.names()));
@@ -90,18 +90,19 @@ const menuChoices = (tabs: Tabs, tab: DocTab): HTMLElement[] => {
 };
 
 const openMenu = (tabs: Tabs, { tab, button }: { tab: DocTab; button: HTMLElement }): void => {
-  tabs.menu.element.replaceChildren(...menuChoices(tabs, tab));
-  tabs.menu.show(button.getBoundingClientRect(), "below");
-  tabs.menu.element.querySelector("button")?.focus();
+  const choices = menuChoices(tabs, tab);
+  tabs.menu.element.replaceChildren(...choices);
+  tabs.menu.show(button.getBoundingClientRect());
+  choices[0].focus();
 };
 
 /** Where a dragged tab goes: before the tab it is dropped on, or after it when dropped on its lower half. */
-const dropped = (tabs: Tabs, { tab, event }: { tab: DocTab; event: DragEvent }): void => {
+const dropped = (tabs: Tabs, { item, tab, event }: { item: HTMLElement; tab: DocTab; event: DragEvent }): void => {
   const { dragging } = tabs;
   tabs.dragging = undefined;
-  if (dragging === undefined || dragging === tab.id || !(event.currentTarget instanceof HTMLElement)) return;
+  if (dragging === undefined || dragging === tab.id) return;
   event.preventDefault();
-  const { top, height } = event.currentTarget.getBoundingClientRect();
+  const { top, height } = item.getBoundingClientRect();
   const names = tabs.shelf.names();
   const others = names.tabs.filter(({ id }) => id !== dragging);
   const before = event.clientY > top + height / 2 ? others[others.findIndex(({ id }) => id === tab.id) + 1]?.id : tab.id;
@@ -118,7 +119,7 @@ const draggable = (tabs: Tabs, { item, tab }: { item: HTMLElement; tab: DocTab }
     if (tabs.dragging !== undefined) event.preventDefault();
   });
   item.addEventListener("drop", (event) => {
-    dropped(tabs, { tab, event });
+    dropped(tabs, { item, tab, event });
   });
 };
 
@@ -168,7 +169,7 @@ export const createTabList = (element: Element, setup: TabSetup): TabList => {
   const tabs: Tabs = { ...setup, nav, list, current: MAIN, renaming: undefined, dragging: undefined, toast: createToast(nav, setup.timers), menu: createFloating({ editor: nav, attributes: { role: "menu", "aria-label": "Tab", class: "floating lines" }, leave: () => {} }) };
   if (setup.shelf.canWrite) nav.append(addButton(tabs));
   const stopOutside = onOutside([tabs.menu.element, nav], () => { tabs.menu.hide(); });
-  const stopWatching = setup.shelf.watch(() => { draw(tabs); });
+  setup.shelf.watch(() => { draw(tabs); });
   return {
     show: (current) => {
       tabs.current = current;
@@ -176,7 +177,6 @@ export const createTabList = (element: Element, setup: TabSetup): TabList => {
     },
     close: () => {
       stopOutside();
-      stopWatching();
       tabs.menu.remove();
       tabs.toast.close();
       nav.remove();

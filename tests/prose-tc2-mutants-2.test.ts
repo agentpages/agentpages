@@ -77,15 +77,26 @@ test("[PROSE-44] [PROSE-16] day pattern rejects trailing text and quick markdown
   expect(stepsOf(() => { printMarkdown([quote]); })).toBeLessThan(stepsOf(() => { printMarkdown([quote, quote]); }) / 2);
 });
 
-test("[DOC-89] [FILES-15] word export keeps trailing body outside footnotes, indents ordered levels, fills yellow cells, and pads empty cells", async () => {
-  const noteBlob = worked(await exportDoc(writtenAs("Body[^1]\n\n[^1]: Note text\n\nAfter note"), "docx")).blob;
-  expect(await zipEntry(noteBlob, "word/document.xml")).toContain("After note");
+test("[DOC-89] [FILES-15] word export keeps trailing body outside footnotes, indents ordered levels, aligns paragraphs, fills yellow cells, and pads empty cells", async () => {
+  const noteDoc = schema.node("doc", null, [
+    schema.nodes.textblock.create({ kind: "footnote", id: "fn1" }, schema.text("Note text")),
+    schema.nodes.textblock.create({ kind: "paragraph" }, schema.text("After note")),
+    schema.nodes.textblock.create({ kind: "paragraph", align: "left" }, schema.text("L")),
+    schema.nodes.textblock.create({ kind: "paragraph", align: "right" }, schema.text("R")),
+    schema.nodes.textblock.create({ kind: "paragraph", align: "justify" }, schema.text("J")),
+  ]);
+  const noteBlob = worked(await exportDoc(liveOfNode(noteDoc), "docx")).blob;
+  const noteBody = await zipEntry(noteBlob, "word/document.xml");
+  expect(noteBody).toContain("After note");
+  expect(noteBody).toContain('w:jc w:val="left"');
+  expect(noteBody).toContain('w:jc w:val="right"');
+  expect(noteBody).toContain('w:jc w:val="both"');
   expect(await zipEntry(noteBlob, "word/footnotes.xml")).not.toContain("After note");
 
   const listBlob = worked(await exportDoc(writtenAs("1. First"), "docx")).blob;
   const numbering = await zipEntry(listBlob, "word/numbering.xml");
   expect(numbering).toContain('w:left="360"');
-  expect(numbering).toContain('w:left="720"');
+  expect(numbering).toContain('w:left="3240"');
 
   const table = schema.node("table", { id: "t0", header: false }, [
     schema.node("row", { id: "r0" }, [
@@ -153,9 +164,9 @@ test("[DOC-89] word import converts two-digit footnote definitions and ignores o
 
   const listBase = worked(await exportDoc(writtenAs("1. Start"), "docx")).blob;
   const fake = await mutateZip(listBase, async (zip) => {
-    await addBodyXml(zip, '<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>item </w:t></w:r><w:hyperlink w:anchor="footnote-ref-1"><w:r><w:t>↑</w:t></w:r></w:hyperlink><w:r><w:t> tail</w:t></w:r></w:p>');
+    await addBodyXml(zip, '<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>item </w:t></w:r><w:hyperlink w:anchor="footnote-ref-2"><w:r><w:t>↑</w:t></w:r></w:hyperlink><w:r><w:t> tail</w:t></w:r></w:p>');
   });
-  expect((await readImported(fake)).markdown).toContain("footnote-ref-1");
+  expect((await readImported(fake)).markdown).toContain("footnote-ref-2");
 });
 
 test("[PROSE-19] [PROSE-44] merging different footnotes linked in again preserves both footnotes", () => {
