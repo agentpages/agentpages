@@ -18,6 +18,8 @@ const hashFrom = (result: ReturnType<typeof edit>): string =>
 
 const textFrom = (result: ReturnType<typeof edit>): string => ("transform" in result ? result.transform.doc.textContent : "");
 
+const countFrom = (result: ReturnType<typeof edit>): number => ("transform" in result ? result.transform.doc.childCount : -1);
+
 const deletesOf = (client: number, clock: number): Y.Transaction["deleteSet"] =>
   Object.assign(Y.createDeleteSet(), { clients: new Map([[client, [{ clock, len: 1 }]]]) });
 
@@ -163,4 +165,29 @@ test("[DOC-33] [PROSE-25] a paragraph before an orphaned table body does not swa
   const text = yjs.getText(TEXT);
   text.delete(7, 1);
   expect(blocksIn(text).map((node) => node.textContent)).toStrictEqual(["before", "", "", "inside", ""]);
+});
+
+test("[DOC-28] [DOC-33] deleting the only row of a table removes the table completely", () => {
+  const cell = schema.node("cell", { column: "c1" }, [schema.node("textblock", { id: "b1" }, [schema.text("only")])]);
+  const doc = schema.node("doc", null, [schema.node("table", { id: "t1", header: true }, [schema.node("row", { id: "r1" }, [cell])])]);
+  const result = edit(doc, {
+    ops: [{ op: "delete", target: { blocks: ["t1"], row: 1 }, force: true }],
+    random: makeRandom(),
+  });
+  expect(textFrom(result)).toBe("");
+  expect(countFrom(result)).toBe(0);
+});
+
+test("[DOC-28] [DOC-33] two ops deleting the same table row in one edit are refused as overlapping", () => {
+  const row1 = schema.node("row", { id: "r1" }, [schema.node("cell", { column: "c1" }, [schema.node("textblock", { id: "b1" }, [schema.text("a")])])]);
+  const row2 = schema.node("row", { id: "r2" }, [schema.node("cell", { column: "c1" }, [schema.node("textblock", { id: "b2" }, [schema.text("b")])])]);
+  const doc = schema.node("doc", null, [schema.node("table", { id: "t1", header: true }, [row1, row2])]);
+  const result = edit(doc, {
+    ops: [
+      { op: "delete", target: { blocks: ["t1"], row: 1 }, force: true },
+      { op: "delete", target: { blocks: ["t1"], row: 1 }, force: true },
+    ],
+    random: makeRandom(),
+  });
+  expect(result).toMatchObject({ refusal: { message: expect.stringContaining("same") as unknown } });
 });
