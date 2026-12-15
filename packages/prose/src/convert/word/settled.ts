@@ -1,10 +1,5 @@
 import JSZip from "jszip";
 
-const PROPERTIES = "docProps/core.xml";
-
-/** The parts that name links, each before the list of its links. */
-const LINKED = ["word/document.xml", "word/_rels/document.xml.rels", "word/footnotes.xml", "word/_rels/footnotes.xml.rels"];
-
 const TIME = /(?<=<dcterms:\w+ [^>]*>)[^<]*/gu;
 
 /** The name that `docx` draws for a link. */
@@ -21,23 +16,15 @@ const numbered = (): ((xml: string) => string) => {
   return (xml) => xml.replaceAll(LINK, nameOf);
 };
 
-/** Changes parts of a file, one after another. */
-const change = async (zip: JSZip, { paths, by }: { paths: string[]; by: (xml: string) => string }): Promise<void> => {
-  const entries = await Promise.all(
-    paths
-      .map((path) => zip.file(path))
-      .filter((file) => file !== null)
-      .map(async (file): Promise<[string, string]> => [file.name, await file.async("string")]),
-  );
-  for (const [name, text] of entries) zip.file(name, by(text));
-};
-
 /** A Word file with one time throughout, and without the names that `docx` draws by chance: one document is always the same bytes. */
 export const settled = async (blob: ArrayBuffer, at: string): Promise<Uint8Array> => {
   const zip = await JSZip.loadAsync(blob);
-  await change(zip, { paths: [PROPERTIES], by: (xml) => xml.replaceAll(TIME, at) });
-  await change(zip, { paths: LINKED, by: numbered() });
+  const renumber = numbered();
+  const entries = await Promise.all(
+    Object.values(zip.files).map(async (file): Promise<[string, string]> => [file.name, await file.async("string")]),
+  );
+  for (const [name, text] of entries) zip.file(name, renumber(text.replaceAll(TIME, at)));
   const date = new Date(at);
   for (const file of Object.values(zip.files)) file.date = date;
-  return zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
+  return zip.generateAsync({ type: "uint8array" });
 };

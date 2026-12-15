@@ -41,9 +41,9 @@ const depthOf = (names: Names, tab: DocTab): number => {
   return parent === undefined ? 0 : 1 + depthOf(names, parent);
 };
 
-const finishRenaming = (tabs: Tabs, { id, name }: { id: string; name: string | undefined }): void => {
+const finishRenaming = (tabs: Tabs, rename?: { id: string; name: string }): void => {
   tabs.renaming = undefined;
-  if (name !== undefined) change(tabs, renamed(tabs.shelf.names(), { id, name }));
+  if (rename !== undefined) change(tabs, renamed(tabs.shelf.names(), rename));
   draw(tabs);
 };
 
@@ -51,7 +51,7 @@ const nameInput = (tabs: Tabs, tab: DocTab): HTMLInputElement => {
   const input = make("input", { attributes: { "aria-label": "Tab name", class: "tab-name", value: tab.name, maxlength: "100" } });
   input.addEventListener("keydown", (event) => {
     if (event.key === "Enter") finishRenaming(tabs, { id: tab.id, name: input.value });
-    if (event.key === "Escape") finishRenaming(tabs, { id: tab.id, name: undefined });
+    if (event.key === "Escape") finishRenaming(tabs);
   });
   input.addEventListener("blur", () => {
     if (tabs.renaming === tab.id) finishRenaming(tabs, { id: tab.id, name: input.value });

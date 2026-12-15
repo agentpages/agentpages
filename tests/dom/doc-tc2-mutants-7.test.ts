@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import type { CallResult, LiveHandle, State } from "@agentpages/client";
 import { type DocEditor, mountDocEditor } from "@agentpages/doc";
 import { BODY, schema, stepsWritten, TEXT } from "@agentpages/prose";
@@ -129,9 +129,10 @@ test("[DOC-85] version history opens, toggles, reports load failure and empty li
   queryEl(aside, 'button[aria-label="Close history"]').click();
   expect(aside.hidden).toBe(true);
 
+  const removeButton = vi.spyOn(button, "remove");
+  const removeAside = vi.spyOn(aside, "remove");
   editor.close();
-  expect(element.querySelector(".history-button")).toBeNull();
-  expect(element.querySelector("aside.history")).toBeNull();
+  expect([removeButton.mock.calls.length, removeAside.mock.calls.length]).toStrictEqual([1, 1]);
 });
 
 test("[DOC-85] version history hides restore on current or read-only views and restores or reloads on conflict", async () => {

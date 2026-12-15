@@ -9,13 +9,13 @@ const appliedDoc = (doc: Node, op: DocOp): Node => {
   return outcome.transform.doc;
 };
 
-test("[PROSE-44] inserting an atom-only markdown chip at the start or end of a block inserts it inline", () => {
-  const initial = schema.node("doc", null, [schema.node("textblock", { id: "p1" }, [schema.text("Alpha")])]);
+test("[PROSE-44] inserting an atom-only markdown chip inline at start, end, or mid-paragraph keeps one block", () => {
+  const initial = schema.node("doc", null, [schema.node("textblock", { id: "p1" }, [schema.text("Alpha Beta")])]);
   const atEnd = appliedDoc(initial, { op: "insert", at: { blocks: ["p1"] }, side: "end", content: { markdown: ":date[2026-10-15]" } });
   const atStart = appliedDoc(initial, { op: "insert", at: { blocks: ["p1"] }, side: "start", content: { markdown: ":date[2026-10-15]" } });
+  const mid = appliedDoc(initial, { op: "insert", at: { find: "Beta" }, side: "before", content: { markdown: ":date[2026-10-15]" } });
 
-  expect(atEnd.childCount).toBe(1);
-  expect(printMarkdown(atEnd.children)).toBe("Alpha:date[2026-10-15]");
-  expect(atStart.childCount).toBe(1);
-  expect(printMarkdown(atStart.children)).toBe(":date[2026-10-15]Alpha");
+  expect([atEnd.childCount, printMarkdown(atEnd.children)]).toStrictEqual([1, "Alpha Beta:date[2026-10-15]"]);
+  expect([atStart.childCount, printMarkdown(atStart.children)]).toStrictEqual([1, ":date[2026-10-15]Alpha Beta"]);
+  expect([mid.childCount, printMarkdown(mid.children)]).toStrictEqual([1, "Alpha :date[2026-10-15]Beta"]);
 });

@@ -67,14 +67,17 @@ const RICH_NAMES: DocNames = {
 };
 
 test("[PROSE-44] [PROSE-16] day pattern rejects trailing text and quick markdown printing avoids full printer for plain blocks", () => {
-  expect(DAY_PATTERN.test("2026-09-29extra")).toBe(false);
+  expect([DAY_PATTERN.test("2026-09-29extra"), DAY_PATTERN.test("extra2026-09-29")]).toStrictEqual([false, false]);
   const para = schema.nodes.textblock.create({ kind: "paragraph" }, schema.text("hello"));
   const bullet = schema.nodes.textblock.create({ kind: "bullet" }, schema.text("hello"));
   const quote = schema.nodes.textblock.create({ kind: "quote" }, schema.text("hello"));
+  const h1Plain = schema.nodes.textblock.create({ kind: "heading", level: 1 }, schema.text("hello"));
+  const h1Escaped = schema.nodes.textblock.create({ kind: "heading", level: 1 }, schema.text("hello*"));
 
   expect(stepsOf(() => { printMarkdown([para]); })).toBeLessThan(stepsOf(() => { printMarkdown([para, para]); }) / 2);
   expect(stepsOf(() => { printMarkdown([bullet]); })).toBeLessThan(stepsOf(() => { printMarkdown([bullet, bullet]); }) / 2);
   expect(stepsOf(() => { printMarkdown([quote]); })).toBeLessThan(stepsOf(() => { printMarkdown([quote, quote]); }) / 2);
+  expect(stepsOf(() => { printMarkdown([h1Plain]); })).toBeLessThan(stepsOf(() => { printMarkdown([h1Escaped]); }) / 2);
 });
 
 test("[DOC-89] [FILES-15] word export keeps trailing body outside footnotes, indents ordered levels, aligns paragraphs, fills yellow cells, and pads empty cells", async () => {
@@ -155,6 +158,12 @@ test("[DOC-89] word import handles mid-text checkboxes, styleName code, hyperlin
   expect((await readImported(imgOnly)).losses).toStrictEqual(["Images were dropped."]);
 });
 
+const orderedNumId = (xml: string): string => {
+  const match = xml.match(/<w:numId w:val="(\d+)"\/>/u)?.[1];
+  if (match === undefined) throw new Error("Missing numId");
+  return match;
+};
+
 test("[DOC-89] word import converts two-digit footnote definitions and ignores ordered items with trailing text", async () => {
   const refs = Array.from({ length: 10 }, (_, idx) => `W${String(idx + 1)}[^f${String(idx + 1)}]`).join(" ");
   const defs = Array.from({ length: 10 }, (_, idx) => `[^f${String(idx + 1)}]: Def ${String(idx + 1)}`).join("\n\n");
@@ -163,10 +172,11 @@ test("[DOC-89] word import converts two-digit footnote definitions and ignores o
   expect(ten.markdown).not.toContain("footnote-ref-10");
 
   const listBase = worked(await exportDoc(writtenAs("1. Start"), "docx")).blob;
+  const numId = orderedNumId(await zipEntry(listBase, "word/document.xml"));
   const fake = await mutateZip(listBase, async (zip) => {
-    await addBodyXml(zip, '<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>item </w:t></w:r><w:hyperlink w:anchor="footnote-ref-2"><w:r><w:t>↑</w:t></w:r></w:hyperlink><w:r><w:t> tail</w:t></w:r></w:p>');
+    await addBodyXml(zip, `<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="${numId}"/></w:numPr></w:pPr><w:r><w:t>item </w:t></w:r><w:hyperlink w:anchor="footnote-ref-2"><w:r><w:t>↑</w:t></w:r></w:hyperlink><w:r><w:t> tail</w:t></w:r></w:p>`);
   });
-  expect((await readImported(fake)).markdown).toContain("footnote-ref-2");
+  expect((await readImported(fake)).markdown).toContain("2. item [↑](#footnote-ref-2) tail");
 });
 
 test("[PROSE-19] [PROSE-44] merging different footnotes linked in again preserves both footnotes", () => {
@@ -181,9 +191,9 @@ test("[PROSE-19] [PROSE-44] merging different footnotes linked in again preserve
 });
 
 test("[PROSE-44] escaped chip after an unescaped chip in earlier text stays plain text", () => {
-  const parsed = parseMarkdown(":date[2026-09-29]\n\n\\:date[2026-09-29]");
+  const parsed = parseMarkdown(":date[ 2026-09-29 ]\n\nlead \\:date[2026-09-29]");
   expect(chipsIn(schema.node("doc", null, parsed.blocks))).toHaveLength(1);
-  expect(parsed.blocks[1]?.textContent).toBe(":date[2026-09-29]");
+  expect(parsed.blocks[1]?.textContent).toBe("lead :date[2026-09-29]");
 });
 
 test("[PROSE-44] [DOC-37] [DOC-38] chip settling trims names and attributes, matches ids and me, and preserves existing gone chips", () => {

@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import type { CallResult, Follower, LiveFollower, LiveHandle } from "@agentpages/client";
 import { type DocEditor, mountDocEditor } from "@agentpages/doc";
 import { schema, stepsWritten, TEXT } from "@agentpages/prose";
@@ -141,11 +141,12 @@ const tabButton = (root: HTMLElement, name: string): HTMLButtonElement => {
 test("[DOC-22] toast mounts with polite aria-live and empty hidden attribute, and removes itself on close", () => {
   const { element, close } = mounted("write");
   const toast = mustQuery(element, ".toast");
+  const removeSpy = vi.spyOn(toast, "remove");
 
   expect(toast.getAttribute("aria-live")).toBe("polite");
   expect(toast.getAttribute("hidden")).toBe("");
   close();
-  expect(element.querySelector(".toast")).toBeNull();
+  expect(removeSpy).toHaveBeenCalledTimes(1);
 });
 
 test("[DOC-10] [DOC-11] page style dialog has no extra nodes without files port and hides button for readers", () => {

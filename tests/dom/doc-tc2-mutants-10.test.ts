@@ -16,12 +16,12 @@ const OK_COMMIT: CallResult<Commit> = { ok: true, value: { seq: 1, at: "2026-10-
 const BOX = { top: 100, bottom: 120, left: 0, right: 100, width: 100, height: 20, x: 0, y: 100, toJSON: () => ({}) };
 
 const makeTab = (id: string, data: DocTabData): Document => ({
-  collection: TABS,
-  id,
-  data: { ...data },
-  revision: 1,
-  updatedAt: "2026-10-03T12:00:00.000Z",
   updatedBy: { kind: "agent" },
+  updatedAt: "2026-10-03T12:00:00.000Z",
+  revision: 1,
+  data: { ...data },
+  id,
+  collection: TABS,
 });
 
 const applyEcho = (follower: Follower, ops: readonly Op[]): void => {
@@ -128,7 +128,8 @@ test("[DOC-22] read-only mode hides add button, menu triggers, drag, and double-
   const { root } = buildHarness([makeTab("p1", { name: "Parent", order: 2 })], { access: "read" });
   expect(root.querySelector("button.add-tab")).toBeNull();
   expect(root.querySelector("button.tab-more")).toBeNull();
-  expect(queryEl(root, 'li[data-tab="p1"]').draggable).toBe(false);
+  const p1 = queryEl(root, 'li[data-tab="p1"]');
+  expect([p1.draggable, p1.childNodes.length]).toStrictEqual([false, 1]);
   queryEl(root, 'li[data-tab="p1"] button.tab').dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
   expect(root.querySelector("input.tab-name")).toBeNull();
 });
@@ -172,7 +173,7 @@ test("[DOC-22] tab menu renders icons, signs, focus, outside-click dismissal, an
   const { root, commits } = buildHarness([makeTab("t1", { name: "One", order: 2 })]);
 
   const menu = openMenuFor(root, MAIN_NAME);
-  expect(menu.hidden).toBe(false);
+  expect([menu.hidden, menu.childNodes.length]).toStrictEqual([false, 5]);
   const choices = Array.from(menu.querySelectorAll<HTMLButtonElement>("button"));
   expect(choices.map((btn) => btn.getAttribute("aria-label"))).toStrictEqual(["Rename", "Move up", "Move down", "Put under the tab above", "Take out"]);
   expect(document.activeElement).toBe(choices[0]);
