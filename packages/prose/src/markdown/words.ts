@@ -39,9 +39,12 @@ const isWritten = (markdown: string, raw: string): boolean => raw.split(markdown
 const chipsFrom = (text: string, { span, raw }: { span: Span; raw: string }): Node[] =>
   text.split(CHIP_PATTERN).flatMap((piece, at) => (at % 2 === 1 && isWritten(piece, raw) ? chipOf(piece, span) : lettersOf(piece, span.marks)));
 
+const sliceOf = (source: string, { start = {}, end = {} }: { start?: { offset?: number | undefined }; end?: { offset?: number | undefined } } = {}): string =>
+  source.slice(start.offset, end.offset);
+
 /** A text with the chips in it and the footnotes that it names by the ids of their blocks. */
 const lettersFrom = ({ value, position }: Text, span: Span): Node[] => {
-  const raw = span.reader.source.slice(position?.start.offset, position?.end.offset);
+  const raw = sliceOf(span.reader.source, position);
   return value
     .replaceAll("\n", " ")
     .split(NOTES)

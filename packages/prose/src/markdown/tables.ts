@@ -103,7 +103,7 @@ const lineOf = (cell: Node, wordsIn: (node: Node) => string): string => {
   const blocks = blocksIn(cell, 0);
   const numbers = numbersIn(blocks);
   const lines = blocks.filter(({ node }) => !isBlank(node)).map(({ node, index }, at) => {
-    const words = wordsIn(node).replaceAll(/\\?\n/gu, "<br>").replaceAll("|", String.raw`\|`);
+    const words = wordsIn(node).replaceAll("\\\n", "<br>").replaceAll("|", String.raw`\|`);
     const mark = isKind(node, "ordered") ? `${String(numbers.get(index))}. ` : MARKS[String(node.attrs.kind)]?.(node);
     if (mark !== undefined) return `${at === 0 ? "" : "<br>"}${"  ".repeat(depthOf(node))}${mark}${words}`;
     return `${at === 0 ? "" : "<br><br>"}${words}`;

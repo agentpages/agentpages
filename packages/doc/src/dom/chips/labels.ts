@@ -33,7 +33,7 @@ const labelOf = ({ type, attrs }: Node, names: Names): Label => {
 };
 
 /** The attributes of the element of a chip, under the names there are now. */
-export const shownAs = (chip: Node, names: Names): Record<string, string> => {
+export const shownAs = (chip: Node, names: Names): Record<string, string | undefined> => {
   const { words, color, isBroken } = labelOf(chip, names);
-  return { class: "chip", "data-chip": chip.type.name, "data-label": words, ...(color === undefined ? {} : { "data-tint": color }), ...(isBroken ? { "data-broken": "true" } : {}) };
+  return { class: "chip", "data-chip": chip.type.name, "data-label": words, "data-tint": color, ...(isBroken ? { "data-broken": "true" } : {}) };
 };

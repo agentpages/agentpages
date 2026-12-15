@@ -35,11 +35,8 @@ const documentsOf = async <T>(tx: Reader, { scope, collection, schema }: { scope
     return checked.ok ? [{ id: String(id), data: checked.value, by: updatedBy }] : [];
   });
 
-const isActor = (by: unknown, id: string): boolean => typeof by === "object" && by !== null && "id" in by && by.id === id && "kind" in by && by.kind === "viewer";
-
-/** Of those named in `PEOPLE`, the ones who wrote their own name. */
 const peopleOf = (named: readonly Named<{ name: string }>[]): DocPerson[] =>
-  named.filter(({ id, by }) => isActor(by, id)).map(({ id, data: { name } }) => ({ id, name }));
+  named.filter(({ id, by }) => Reflect.get(new Object(by), "id") === id).map(({ id, data: { name } }) => ({ id, name }));
 
 /** The documents of `TABS` of a page. */
 const tabRecordsOf = (tx: Reader, page: Page): Promise<Named<DocTabData>[]> =>

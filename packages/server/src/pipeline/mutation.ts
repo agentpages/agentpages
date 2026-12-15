@@ -60,15 +60,13 @@ const reused = (): Promise<Outcome<never>> =>
 /** Whose requests a record of an `opId` belongs to, and who writes to a live document. All anonymous viewers are one caller, named after their kind. */
 export const callerOf = ({ kind, subject }: { kind: string; subject?: string }): string => `${kind}/${segment(subject ?? kind)}`;
 
-/** A request on what it names, with where it is remembered, and what the first one with its `opId` came to. */
-interface Asked<P, T, M, Who extends Principal> {
+interface Fresh<P, T, Who extends Principal> {
   context: Context<P, T, Who>;
   remembering: Omit<Remembering, "record"> & { paramsHash: string };
-  /** The first result, for a repeat of the request. */
-  first?: { result: M };
-  /** Whether the `opId` was used for other params. */
   isReused: boolean;
 }
+
+type Asked<P, T, M, Who extends Principal> = { first: M } | Fresh<P, T, Who>;
 
 const askedIn =
   <P extends { opId: string }, T, M, Who extends Principal>(memory: Memory<P, T, M, Who>, change: { remembers: (params: P, target: T) => Remembered }) =>
@@ -85,13 +83,13 @@ const askedIn =
     const kept = stored && recordOf(stored);
     const asked = { context, remembering: { key, lock, paramsHash } };
     if (kept?.paramsHash !== paramsHash) return ok({ ...asked, isReused: kept !== undefined });
-    return ok({ ...asked, first: { result: await memory.recalled(tx, { kept, context }) }, isReused: false });
+    return ok({ first: await memory.recalled(tx, { kept, context }) });
   };
 
 /** What to answer a repeat with, and what to do for a request that comes for the first time. */
 interface Turns<P, T, M, Answered, Who extends Principal> {
   again: (first: M) => Answered;
-  act: (asked: Asked<P, T, M, Who>, tx: Tx) => Promise<Outcome<Answered>>;
+  act: (asked: Fresh<P, T, Who>, tx: Tx) => Promise<Outcome<Answered>>;
 }
 
 const unlessRepeated =
@@ -101,8 +99,7 @@ const unlessRepeated =
   async (request, tx) => {
     const asked = await askedIn(memory, change)(place)(request, tx);
     if (!asked.ok) return asked;
-    const { first } = asked.value;
-    return first === undefined ? act(asked.value, tx) : ok(again(first.result));
+    return "first" in asked.value ? ok(again(asked.value.first)) : act(asked.value, tx);
   };
 
 /**

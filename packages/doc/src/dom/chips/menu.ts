@@ -94,7 +94,10 @@ const tabMenu = (menu: Menu): HTMLElement[] => {
   return [...opening, ...others];
 };
 
-const MENUS: Record<string, (menu: Menu) => HTMLElement[]> = { date: dateMenu, mention: mentionMenu, pick: pickMenu, tab: tabMenu };
-
 /** What can be done to a chip. */
-export const menuOf = (menu: Menu): HTMLElement[] => MENUS[menu.chip.node.type.name]?.(menu) ?? [];
+export const menuOf = (menu: Menu): HTMLElement[] => {
+  const { name } = menu.chip.node.type;
+  if (name === "date") return dateMenu(menu);
+  if (name === "mention") return mentionMenu(menu);
+  return name === "pick" ? pickMenu(menu) : tabMenu(menu);
+};

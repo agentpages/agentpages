@@ -30,8 +30,7 @@ export const moved = (names: Names, { id, before }: { id: string; before: string
   const others = names.tabs.filter((tab) => tab.id !== id);
   const at = before === undefined ? others.length : others.findIndex((tab) => tab.id === before);
   const order = between(orderOf(names, others[at - 1]), orderOf(names, others[at]));
-  const parent = others[at]?.parent ?? others.at(-1)?.parent;
-  return [put(id, withParent({ ...recordOf(names, id), order }, before === undefined ? undefined : parent))];
+  return [put(id, withParent({ ...recordOf(names, id), order }, others[at]?.parent))];
 };
 
 const siblingsOf = (names: Names, id: string): DocTab[] => {

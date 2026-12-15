@@ -11,7 +11,7 @@ import { unwritten } from "./fold.js";
 const NOT_WORD: LiveVerdict<never> = { ok: false, refusal: { error: "InvalidParams", message: "The file is not a Word file (.docx), which is all that a tab is made of. Write other text into the document instead." } };
 
 /** A file names nothing a chip could point to. */
-const NO_NAMES: DocNames = { tabs: [], enums: [], people: [], me: "" };
+const NO_NAMES: DocNames = { tabs: [], enums: [], people: [], me: String() };
 
 /** An update that writes Markdown into a new document, as a client would, and what the document could not hold. */
 const tabOf = (markdown: string, losses: readonly string[]): LiveVerdict<LiveImport> => {

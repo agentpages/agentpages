@@ -1,33 +1,21 @@
 import type { Node } from "prosemirror-model";
 import { isChip } from "../model/chips.js";
-import { type ChipName, CHIPS, DAY_PATTERN, schema } from "../model/schema.js";
+import { DAY_PATTERN, schema } from "../model/schema.js";
 import { TOKEN } from "../model/text.js";
 
 /** A chip as Markdown has it: `:date[2026-09-29]`, `:mention[me]`, `:pick[Done]{enum=status}`, `:tab[Budget]{id=t2}`. */
 export const CHIP_PATTERN: RegExp = /(:(?:date|mention|pick|tab)\[[^\]\n]*\](?:\{[^}\n]*\})?)/u;
 
-const PARTS = /^:(?<name>\w+)\[(?<label>[^\]]*)\](?:\{(?<attributes>[^}]*)\})?$/u;
+const ATTRIBUTE = /([\w-]+)(?:=(?:"([^"]*)"|(\S+)))?/gu;
 
-const ATTRIBUTE = /(?<key>[\w-]+)(?:=(?:"(?<quoted>[^"]*)"|(?<bare>\S+)))?/gu;
-
-/** What a chip says, before the names in it are settled. */
 interface Written {
-  name: ChipName;
   label: string;
   attributes: Map<string, string>;
 }
 
-const isChipName = (name: string): name is ChipName => CHIPS.some((chip) => chip === name);
-
-const writtenIn = (markdown: string): Written | undefined => {
-  const { name = "", label = "", attributes = "" } = PARTS.exec(markdown)?.groups ?? {};
-  const pairs = [...attributes.matchAll(ATTRIBUTE)].map(({ groups = {} }): [string, string] => [groups.key ?? "", groups.quoted ?? groups.bare ?? ""]);
-  return isChipName(name) ? { name, label: label.trim(), attributes: new Map(pairs) } : undefined;
-};
-
 const isDay = (day: string): boolean => DAY_PATTERN.test(day) && new Date(`${day}T00:00:00Z`).toISOString().startsWith(day);
 
-type Making = (written: Omit<Written, "name">) => Node | string;
+type Making = (written: Written) => Node | string;
 
 const dateOf: Making = ({ label }) => (isDay(label) ? schema.nodes.date.create({ day: label }) : "A date is a day that exists, as in :date[2026-09-29]");
 
@@ -46,13 +34,17 @@ const tabOf: Making = ({ label, attributes }) => {
   return tab === "" ? "A link to a tab is :tab[Name] or :tab[]{id=…}" : schema.nodes.tab.create({ tab });
 };
 
-/** A chip as it is written, with the names that an edit settles, or why it is no chip. */
-const MAKING: Record<ChipName, Making> = { date: dateOf, mention: mentionOf, pick: pickOf, tab: tabOf };
-
-/** A chip written in Markdown, or why it stays text. */
 export const chipFrom = (markdown: string): Node | string => {
-  const written = writtenIn(markdown);
-  return written === undefined ? "Not a chip" : MAKING[written.name](written);
+  const open = markdown.indexOf("[");
+  const close = markdown.indexOf("]", open);
+  const name = markdown.slice(1, open);
+  const label = markdown.slice(open + 1, close).trim();
+  const pairs = [...markdown.slice(close + 2, -1).matchAll(ATTRIBUTE)].map(([, key, quoted, bare]): [string, string] => [String(key), quoted ?? bare ?? ""]);
+  const written = { label, attributes: new Map(pairs) };
+  if (name === "date") return dateOf(written);
+  if (name === "mention") return mentionOf(written);
+  if (name === "pick") return pickOf(written);
+  return tabOf(written);
 };
 
 const { open: OPEN, separator: SEPARATOR, close: CLOSE } = TOKEN;

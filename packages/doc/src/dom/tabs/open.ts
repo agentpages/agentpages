@@ -52,7 +52,6 @@ const sessionOf = (open: { now: Open }): DocSession => ({
     open.now.session.flush();
   },
   close: () => {
-    open.now.stop();
     open.now.session.close();
   },
 });
@@ -80,7 +79,7 @@ export const openTabs = (editor: Shown, { ports, shelf, first, opened: told }: T
   };
   holdWhileComposing(view.dom, { session, timers: ports.timers });
   watchLeaving(session);
-  const stopNames = shelf.watch(() => {
+  shelf.watch(() => {
     view.dispatch(renamedChips(view.state.tr));
     if (!shelf.names().tabs.some(({ id }) => id === open.now.tab)) go(MAIN);
   });
@@ -91,7 +90,6 @@ export const openTabs = (editor: Shown, { ports, shelf, first, opened: told }: T
       session.flush();
     },
     close: () => {
-      stopNames();
       session.close();
     },
   };

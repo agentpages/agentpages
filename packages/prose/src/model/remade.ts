@@ -18,11 +18,10 @@ const chipKindOf = (token: Token): string | null =>
 /** The places of the chips that take the place of one of their kind: where that one stands, and where the new one does. */
 const placesOf = ({ at, gone, come }: Put): [was: number, now: number][] =>
   gone.length === come.length
-    ? come.flatMap((token, index): [number, number][] => {
-        const kind = chipKindOf(token);
-        const before = gone.slice(index, index + 1).map(chipKindOf)[0];
-        return kind !== null && kind === before ? [[at + sizeIn(gone.slice(0, index)), at + sizeIn(come.slice(0, index))]] : [];
-      })
+    ? come
+        .map((token, index) => ({ index, kind: chipKindOf(token), before: gone.slice(index, index + 1).map(chipKindOf)[0] }))
+        .filter(({ kind, before }) => kind !== null && kind === before)
+        .map(({ index }) => [at + sizeIn(gone.slice(0, index)), at + sizeIn(come.slice(0, index))])
     : [];
 
 /**
