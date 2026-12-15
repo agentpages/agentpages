@@ -212,9 +212,11 @@ export const attributesOf = (marks: readonly Mark[]): Record<string, Attrs | nul
 /** What an embed holds that is an atom. */
 export const embedOf = ({ type, attrs }: Node): Attrs => ({ [KIND]: type.name, ...attrs });
 
+const contentOf = (content: { getContent(): Y.Map<unknown>[] }): Y.Map<unknown>[] => content.getContent();
+
 /** The marker at a place of the text. */
 export const markerAt = (text: Y.Text, at: number): Y.Map<unknown>[] =>
-  idsAt(text, [at, 1]).flatMap((id) => Y.getItem(yjsOf(text).store, id).content.getContent().filter((one): one is Y.Map<unknown> => one instanceof Y.Map));
+  idsAt(text, [at, 1]).flatMap((id) => contentOf(Y.getItem(yjsOf(text).store, id).content));
 
 /** Writes the attributes of a block that changed into its marker, or those of a document into its look. */
 export const setAttrs = (marker: Y.Map<unknown>, [was, now]: [Node, Node]): void => {
