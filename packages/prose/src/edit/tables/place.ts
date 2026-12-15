@@ -1,11 +1,11 @@
 import type { DocGuard, DocTarget } from "@agentpages/protocol";
-import { Fragment, type Node } from "prosemirror-model";
+import type { Node } from "prosemirror-model";
 import { blockNamed } from "../../read/named.js";
-import { type Block, blocksOf, endOf, idOf, isTable } from "../../model/places.js";
+import { type Block, blocksOf, idOf, isTable } from "../../model/places.js";
 import { Refused } from "../../model/refusal.js";
 import { type GridArea, type Lines, slotsIn } from "../../model/tables/shape.js";
 import { type Grid, gridOf, isBlankCell, MOST_CELLS, type GridSlot, tableOf } from "../../model/tables/grid.js";
-import { changeOf, type OpChange } from "../change.js";
+import type { OpChange } from "../change.js";
 import { guardedBlocks } from "../guard.js";
 import { between, withAttrsSet } from "./between.js";
 
@@ -86,7 +86,6 @@ export const wholeTable = (doc: Node, target: DocTarget): TableCells | undefined
 
 /** Makes a table what a grid says, or nothing when there are no cells left. */
 export const tableChange = ({ table }: Pick<Cells, "table">, { grid, attrs = {} }: { grid: Grid; attrs?: Record<string, unknown> }): OpChange => {
-  if (grid.rows.length === 0 || grid.width === 0) return changeOf({ from: table.pos, to: endOf(table), content: Fragment.empty }, []);
   if (grid.rows.length * grid.width > MOST_CELLS) throw new Refused("wrong_target", { message: `A table has at most ${String(MOST_CELLS)} cells.` });
   const laid = tableOf(table.node, grid);
   const now = laid.type.create({ ...laid.attrs, ...attrs }, laid.content);
