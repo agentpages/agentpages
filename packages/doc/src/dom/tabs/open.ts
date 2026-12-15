@@ -3,7 +3,6 @@ import type { EditorView } from "prosemirror-view";
 import { createDocSession } from "../../session/session.js";
 import type { DocPorts, DocSession } from "../../session/types.js";
 import type { Shelf } from "../../shelf/shelf.js";
-import { renamedChips } from "../chips/chips.js";
 import { holdWhileComposing } from "../composing.js";
 import { watchLeaving } from "../leaving.js";
 import { blank } from "../props.js";
@@ -79,7 +78,7 @@ export const openTabs = (editor: Shown, { ports, shelf, first, opened: told }: T
   holdWhileComposing(view.dom, { session, timers: ports.timers });
   watchLeaving(session);
   shelf.watch(() => {
-    view.dispatch(renamedChips(view.state.tr));
+    view.dispatch(view.state.tr);
     if (!shelf.names().tabs.some(({ id }) => id === open.now.tab)) go(MAIN);
   });
   return {

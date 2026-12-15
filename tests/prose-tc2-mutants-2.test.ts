@@ -76,7 +76,9 @@ test("[PROSE-44] [PROSE-16] day pattern rejects trailing text and quick markdown
   expect(stepsOf(() => { printMarkdown([para]); })).toBeLessThan(stepsOf(() => { printMarkdown([para, para]); }) / 2);
   expect(stepsOf(() => { printMarkdown([bullet]); })).toBeLessThan(stepsOf(() => { printMarkdown([bullet, bullet]); }) / 2);
   expect(stepsOf(() => { printMarkdown([quote]); })).toBeLessThan(stepsOf(() => { printMarkdown([quote, quote]); }) / 2);
+  expect(stepsOf(() => { printMarkdown([para, para]); })).toBeLessThan(550);
   expect(stepsOf(() => { printMarkdown([para, para]); })).toBeLessThan(stepsOf(() => { printMarkdown([paraEscaped, paraEscaped]); }) / 2);
+  expect(printMarkdown([schema.nodes.textblock.create({ kind: "code" }, schema.text("x"))])).toBe("```\nx\n```");
 });
 
 test("[DOC-89] [FILES-15] word export keeps trailing body outside footnotes, indents ordered levels, aligns paragraphs, fills yellow cells, and pads empty cells", async () => {
@@ -85,11 +87,11 @@ test("[DOC-89] [FILES-15] word export keeps trailing body outside footnotes, ind
     schema.nodes.textblock.create({ kind: "paragraph" }, schema.text("After note")),
     schema.nodes.textblock.create({ kind: "paragraph", align: "left" }, schema.text("L")),
     schema.nodes.textblock.create({ kind: "paragraph", align: "right" }, schema.text("R")),
-    schema.nodes.textblock.create({ kind: "paragraph", align: "justify" }, schema.text("J")),
+    schema.nodes.textblock.create({ kind: "paragraph", align: "justify" }, schema.text("J", [schema.marks.color.create({ color: "gray" })])),
   ]);
   const noteExp = worked(await exportDoc(liveOfNode(noteDoc), "docx"));
   const noteBody = await zipEntry(noteExp.blob, "word/document.xml");
-  expect([noteExp.losses, noteBody]).toStrictEqual([[], expect.stringContaining("After note")]);
+  expect([noteExp.losses, noteBody.includes("After note"), noteBody.includes("5F6368")]).toStrictEqual([[], true, true]);
   expect(noteBody).toContain('w:jc w:val="left"');
   expect(noteBody).toContain('w:jc w:val="right"');
   expect(noteBody).toContain('w:jc w:val="both"');
@@ -107,14 +109,14 @@ test("[DOC-89] [FILES-15] word export keeps trailing body outside footnotes, ind
       schema.node("cell", { column: "c0", color: "yellow", colspan: 2, width: 120 }, [schema.nodes.textblock.create(null, schema.text("Hi"))]),
     ]),
     schema.node("row", { id: "r1" }, [
-      schema.node("cell", { column: "c0" }, [schema.nodes.textblock.create(null, schema.text("A"))]),
-      schema.node("cell", { column: "c1" }, []),
+      schema.node("cell", { column: "c0", color: "purple" }, [schema.nodes.textblock.create(null, schema.text("A"))]),
+      schema.node("cell", { column: "c1", color: "gray" }, []),
     ]),
   ]);
   const tableExp = worked(await exportDoc(liveOfNode(schema.node("doc", null, [table])), "docx"));
   expect(tableExp.losses).toStrictEqual([]);
   const tableXml = await zipEntry(tableExp.blob, "word/document.xml");
-  expect(tableXml).toContain("FEF7E0");
+  expect([tableXml.includes("FEF7E0"), tableXml.includes("F3E8FD"), tableXml.includes("F1F3F4")]).toStrictEqual([true, true, true]);
   expect(tableXml.match(/<w:tc>.*?<\/w:tc>/gsu)?.every((cell) => cell.includes("<w:p"))).toBe(true);
 
   const mdLosses = worked(await exportDoc(writtenAs('<font color="red">r</font> <mark color="yellow">y</mark>'), "md")).losses;

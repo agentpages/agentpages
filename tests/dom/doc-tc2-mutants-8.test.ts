@@ -141,9 +141,10 @@ test("[DOC-36] Escape returns focus to the editor, outside pointerdown only disp
 
   expect(clickAt(editor, { target: chip, pos })).toBe(true);
   const dispatchSpy = vi.spyOn(editor.view, "dispatch");
+  const removeSpy = vi.spyOn(menu, "remove");
   editor.close();
   dispatchSpy.mockClear();
-  expect(host.querySelector(".chip-menu")).toBeNull();
+  expect(removeSpy).toHaveBeenCalledTimes(1);
   pressOutside();
   expect(dispatchSpy).not.toHaveBeenCalled();
 });

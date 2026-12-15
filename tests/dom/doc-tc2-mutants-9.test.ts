@@ -21,6 +21,7 @@ interface ShelfStateBag {
   state: State;
   commits: Parameters<State["commit"]>[0][];
   liveTargets: { collection: string; id: string }[];
+  unfollowed: () => number;
   resetDocs: (docs: Document[]) => void;
 }
 
@@ -89,12 +90,13 @@ const buildState = (opts: ShelfCaseOpts): ShelfStateBag => {
   const commits: Parameters<State["commit"]>[0][] = [];
   const liveTargets: { collection: string; id: string }[] = [];
   let follower: Follower | null = null;
+  let stops = 0;
   const state: State = {
     live: buildLive(mentionBytes(opts.mentionIds ?? []), liveTargets),
     follow: (_spec, to) => {
       follower = to;
       if (opts.deferReset !== true) { to.reset(opts.docs ?? []); to.current(true); }
-      return () => {};
+      return () => { stops += 1; };
     },
     commit: (input) => { commits.push(input); return Promise.resolve(COMMIT_OK); },
     list: unused,
@@ -102,13 +104,13 @@ const buildState = (opts: ShelfCaseOpts): ShelfStateBag => {
     limits: { maxDocumentBytes: 1024, maxLiveBytes: 1_000_000, maxUpdateBytes: 65_536, maxOpsPerCommit: 10, liveChanges: true, models: [] },
     watchUnsent: (notify) => { notify(0, true); return () => {}; },
   };
-  return { state, commits, liveTargets, resetDocs: (docs) => { follower?.reset(docs); } };
+  return { state, commits, liveTargets, unfollowed: () => stops, resetDocs: (docs) => { follower?.reset(docs); } };
 };
 
 const mountShelfCase = (opts: ShelfCaseOpts): ShelfHarness => {
   const element = document.createElement("div");
   document.body.append(element);
-  const { state, commits, liveTargets, resetDocs } = buildState(opts);
+  const { state, commits, liveTargets, unfollowed, resetDocs } = buildState(opts);
   const { identity, resolveViewer } = buildIdentity(opts);
   const editor = mountDocEditor(element, {
     state,
@@ -126,7 +128,7 @@ const mountShelfCase = (opts: ShelfCaseOpts): ShelfHarness => {
     editor.close();
   };
   onTestFinished(() => { close(); element.remove(); });
-  return { element, close, commits, liveTargets, resetDocs, resolveViewer };
+  return { element, close, commits, liveTargets, unfollowed, resetDocs, resolveViewer };
 };
 
 const mentionLabels = (root: ParentNode): { id: string | undefined; label: string | undefined; broken: string | undefined }[] =>
@@ -191,8 +193,8 @@ test("[DOC-37] shelf waits for initial reset before introducing viewer and notif
   const beforeReset = mountShelfCase({ deferReset: true, viewer: { id: "v1", name: "Ada" } });
   await tick();
   expect(beforeReset.commits).toStrictEqual([]);
-  beforeReset.resetDocs([personDoc({ collection: PEOPLE, id: "v1", name: "Ada", updatedBy: { kind: "viewer", id: "v1" } })]);
-  expect(beforeReset.commits).toStrictEqual([]);
+  beforeReset.resetDocs([]);
+  expect(beforeReset.commits).toStrictEqual([{ scope: "page", ops: [{ op: "put", collection: PEOPLE, id: "v1", data: { name: "Ada" } }] }]);
 
   const afterReset = mountShelfCase({ docs: [], deferIdentity: true, mentionIds: ["v1"] });
   expect(mentionLabels(afterReset.element)).toStrictEqual([{ id: "v1", label: "@someone", broken: "true" }]);
@@ -209,6 +211,7 @@ test("[DOC-22] [DOC-23] shelf close clears listeners so late identity resolution
   expect(harness.liveTargets).toStrictEqual([{ collection: BODY, id: "t2" }]);
 
   harness.close();
+  expect(harness.unfollowed()).toBe(1);
   harness.resolveViewer({ id: "v1", name: "Ada" });
   await tick();
 

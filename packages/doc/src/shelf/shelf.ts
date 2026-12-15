@@ -1,6 +1,5 @@
 import type { CallResult, Follower, Identity, State } from "@agentpages/client";
 import {
-  type Cancel,
   type Commit,
   type DocEnum,
   DocEnumDataSchema,
@@ -36,7 +35,7 @@ export interface Names {
 export interface Shelf {
   names: () => Names;
   /** Calls `listen` once the names were read, and on every change of them. */
-  watch: (listen: () => void) => Cancel;
+  watch: (listen: () => void) => void;
   /** Whether the person may change the document. */
   canWrite: boolean;
   /** Changes documents of these collections, all or none. */
@@ -126,9 +125,6 @@ export const createShelf = ({ state, access, identity }: ShelfPorts): Shelf => {
     names: () => namesIn([...kept.documents.values()], kept.viewer),
     watch: (listen) => {
       kept.listeners.add(listen);
-      return () => {
-        kept.listeners.delete(listen);
-      };
     },
     commit: (ops) => state.commit({ scope: "page", ops }),
     close: () => {

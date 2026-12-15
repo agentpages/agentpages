@@ -1,5 +1,5 @@
 import { freshId } from "@agentpages/prose";
-import { type DocEnum, ENUMS, MAIN } from "@agentpages/protocol";
+import { type DocEnum, ENUMS } from "@agentpages/protocol";
 import type { Node } from "prosemirror-model";
 import type { Edit } from "../keys/edits.js";
 import type { InsertChoice } from "../menus/choices.js";
@@ -19,8 +19,7 @@ const insertChip =
   (chipOf: () => Node | undefined): Edit =>
   (state) => {
     const chip = chipOf();
-    const { from, $from } = state.selection;
-    return chip === undefined || !$from.parent.isTextblock ? undefined : openChip(state.tr.replaceSelectionWith(chip), from);
+    return chip === undefined ? undefined : openChip(state.tr.replaceSelectionWith(chip), state.selection.from);
   };
 
 /** The first list of choices, or a new one of the usual choices. */
@@ -40,10 +39,15 @@ const mentionOf = ({ shelf }: ChipSetup): Node | undefined => {
   return id === undefined ? undefined : schema.nodes.mention.create({ id });
 };
 
+const firstTabOf = ({ shelf }: ChipSetup): Node | undefined => {
+  for (const tab of shelf.names().tabs) return schema.nodes.tab.create({ tab: tab.id });
+  return undefined;
+};
+
 /** The chips that the slash menu inserts. */
 export const chipChoices = (setup: ChipSetup): InsertChoice[] => [
   { label: "Date", sign: "▦", words: "day today calendar", edit: insertChip(() => schema.nodes.date.create({ day: today() })) },
   { label: "Mention", sign: "@", words: "person people someone", edit: insertChip(() => mentionOf(setup)) },
   { label: "Dropdown", sign: "▾", words: "choice status select pick", edit: insertChip(() => schema.nodes.pick.create({ enum: listFor(setup).id, option: "" })) },
-  { label: "Link to tab", icon: "link", words: "tab page", edit: insertChip(() => schema.nodes.tab.create({ tab: setup.shelf.names().tabs[0]?.id ?? MAIN })) },
+  { label: "Link to tab", icon: "link", words: "tab page", edit: insertChip(() => firstTabOf(setup)) },
 ];
