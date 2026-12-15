@@ -4,9 +4,13 @@ import { editing, press, type } from "../support/doc-editor.ts";
 const styleButton = (root: ParentNode, label: string): HTMLElement | null =>
   root.querySelector<HTMLElement>(`[role="toolbar"][aria-label="Style"] [aria-label="${label}"]`);
 
+const blockMenuButton = (root: ParentNode, label: string): HTMLButtonElement | null =>
+  root.querySelector<HTMLButtonElement>(`[role=dialog][aria-label=Block] [aria-label="${label}"]`);
+
 test("[DOC-4] bubble toolbar shows style signs and shortcut titles for bold, italic, underline, and strikethrough", () => {
   const editor = editing(["|hello|"]);
   expect(styleButton(editor.element, "Bold")?.textContent).toBe("B");
+  expect(styleButton(editor.element, "Italic")?.textContent).toBe("I");
   expect(styleButton(editor.element, "Italic")?.title).toContain("I)");
   expect(styleButton(editor.element, "Underline")?.textContent).toBe("U");
   expect(styleButton(editor.element, "Underline")?.title).toContain("U)");
@@ -31,15 +35,20 @@ test("[DOC-9] [DOC-14] block menu Move up moves the selected block before the pr
   expect(editor.view.state.doc.children.map((node) => node.textContent)).toStrictEqual(["second", "first"]);
 });
 
-test("[DOC-9] [DOC-14] Task list and Bulleted list choices show their shortcuts and slash keywords", async () => {
+test("[DOC-9] [DOC-14] Task list and Bulleted list choices show their shortcuts and pressed state", () => {
   const editor = editing(["|"]);
   press(editor, "Ctrl-/");
-  editor.element.querySelector<HTMLButtonElement>('[role=dialog][aria-label=Block] [aria-label="Turn into"]')?.click();
-  const options = [...editor.element.querySelectorAll<HTMLElement>('[role="menuitem"], [role="option"], button')];
-  expect(options.find((el) => el.textContent.includes("Task list"))?.textContent).toContain("9");
-  expect(options.find((el) => el.textContent.includes("Bulleted list"))?.textContent).toContain("8");
+  blockMenuButton(editor.element, "Turn into")?.click();
+  expect(blockMenuButton(editor.element, "Task list")?.textContent).toContain("9");
+  expect(blockMenuButton(editor.element, "Bulleted list")?.textContent).toContain("8");
+  blockMenuButton(editor.element, "Bulleted list")?.click();
+  press(editor, "Ctrl-/");
+  expect(blockMenuButton(editor.element, "Bulleted list")?.getAttribute("aria-pressed")).toBe("true");
+});
 
+test("[DOC-14] slash menu finds Bulleted list by unordered keyword", async () => {
   const slash = editing(["|"]);
   await type(slash, "/unordered");
-  expect(slash.element.querySelector("[role=listbox][aria-label=Insert]")?.textContent).toContain("Bulleted list");
+  const visible = [...slash.element.querySelectorAll<HTMLElement>("[role=listbox][aria-label=Insert] [role=option]")].filter((el) => el.hidden === false);
+  expect(visible.map((el) => el.getAttribute("aria-label"))).toStrictEqual(["Bulleted list"]);
 });

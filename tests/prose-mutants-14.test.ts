@@ -3,7 +3,7 @@ import { expect, test } from "vitest";
 import { ReplaceAroundStep, Transform } from "prosemirror-transform";
 import { Fragment, Slice } from "prosemirror-model";
 import { AGAIN, blocksIn, edit, insertBlocks, MOST_CELLS, parseMarkdown, schema, stepsWritten, TEXT, undoneNow } from "@agentpages/prose";
-import { idAt } from "./support/prose-live.ts";
+import { blocksOf, editedIn, idAt, idsOf, writtenAs } from "./support/prose-live.ts";
 
 const makeRandom = (): (() => number) => {
   let state = 1;
@@ -15,6 +15,8 @@ const makeRandom = (): (() => number) => {
 
 const hashFrom = (result: ReturnType<typeof edit>): string =>
   "refusal" in result ? (/ifHash: "([^"]+)"/u.exec(result.refusal.message)?.[1] ?? "") : "";
+
+const textFrom = (result: ReturnType<typeof edit>): string => ("transform" in result ? result.transform.doc.textContent : "");
 
 const deletesOf = (client: number, clock: number): Y.Transaction["deleteSet"] =>
   Object.assign(Y.createDeleteSet(), { clients: new Map([[client, [{ clock, len: 1 }]]]) });
@@ -110,4 +112,26 @@ test("[DOC-28] [DOC-33] replacing a multi-block table cell with markdown-like te
     random: makeRandom(),
   });
   expect(result).toMatchObject({ notices: [expect.stringContaining("Markdown")] });
+  expect(textFrom(result)).toBe("**bold**");
+});
+
+test("[DOC-28] [DOC-33] inserting plain text at the end of a table cell emits no notices", () => {
+  const cell = schema.node("cell", { column: "c1" }, [schema.node("textblock", { id: "b1" }, [schema.text("one")])]);
+  const doc = schema.node("doc", null, [schema.node("table", { id: "t1", header: true }, [schema.node("row", { id: "r1" }, [cell])])]);
+  const result = edit(doc, {
+    ops: [{ op: "insert", at: { blocks: ["t1"], row: 1, col: 1 }, side: "end", content: { text: " two" } }],
+    random: makeRandom(),
+  });
+  expect(result).toMatchObject({ notices: [] });
+});
+
+test("[LIVE-18] [PROSE-19] editWritten handles a split step following an earlier step in the same edit", () => {
+  const document = writtenAs("first\n\nhello world");
+  const [firstId] = idsOf(document);
+  editedIn(
+    document,
+    { op: "insert", at: { blocks: [String(firstId)] }, side: "end", content: { text: "!" } },
+    { op: "split", target: { find: "hello" } },
+  );
+  expect(blocksOf(document)).toStrictEqual(["first!", "hello", "world"]);
 });
