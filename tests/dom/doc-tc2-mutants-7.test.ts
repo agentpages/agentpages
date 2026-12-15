@@ -103,6 +103,10 @@ test("[DOC-85] version history opens, toggles, reports load failure and empty li
   const aside = queryEl(element, "aside.history");
 
   expect(button.getAttribute("tabindex")).toBeNull();
+  expect(button.textContent).toBe("↺");
+  expect(aside.getAttribute("aria-label")).toBe("Version history");
+  expect(aside.getAttribute("hidden")).toBe("");
+  expect(queryEl(aside, 'button[aria-label="Close history"]').textContent).toBe("×");
   expect(queryEl(aside, "h2").textContent).toBe("Version history");
   expect(aside.hidden).toBe(true);
 
@@ -142,7 +146,7 @@ test("[DOC-85] version history hides restore on current or read-only views and r
   const readButtons = Array.from(readOnly.element.querySelectorAll<HTMLButtonElement>(".version"));
   readButtons[1]?.click();
   await flushMicrotasks();
-  expect(queryEl(readOnly.element, ".preview").children).toHaveLength(1);
+  expect(queryEl(readOnly.element, ".preview").childNodes).toHaveLength(1);
 
   const writable = setupHistory("write");
   const aside = queryEl(writable.element, "aside.history");
@@ -154,14 +158,14 @@ test("[DOC-85] version history hides restore on current or read-only views and r
 
   buttons[0]?.click();
   await flushMicrotasks();
-  expect(queryEl(aside, ".preview").children).toHaveLength(1);
+  expect(queryEl(aside, ".preview").childNodes).toHaveLength(1);
 
   buttons[1]?.click();
   await flushMicrotasks();
   expect(writable.spy.liveCalls.at(-1)).toStrictEqual({ collection: BODY, id: MAIN });
   const restoreBtn = queryEl(aside, ".preview button");
   expect(restoreBtn.textContent).toContain("Restore this version");
-  expect(restoreBtn.querySelector("svg path")).not.toBeNull();
+  expect(restoreBtn.querySelector("svg path")?.getAttribute("d")).toMatch(/^M/u);
 
   writable.spy.commitReply = CONFLICT_COMMIT;
   restoreBtn.click();

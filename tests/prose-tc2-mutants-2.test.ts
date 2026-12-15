@@ -71,13 +71,13 @@ test("[PROSE-44] [PROSE-16] day pattern rejects trailing text and quick markdown
   const para = schema.nodes.textblock.create({ kind: "paragraph" }, schema.text("hello"));
   const bullet = schema.nodes.textblock.create({ kind: "bullet" }, schema.text("hello"));
   const quote = schema.nodes.textblock.create({ kind: "quote" }, schema.text("hello"));
-  const h1Plain = schema.nodes.textblock.create({ kind: "heading", level: 1 }, schema.text("hello"));
-  const h1Escaped = schema.nodes.textblock.create({ kind: "heading", level: 1 }, schema.text("hello*"));
+  const boldPlain = schema.nodes.textblock.create({ kind: "paragraph" }, schema.text("hello", [schema.marks.bold.create()]));
+  const boldEscaped = schema.nodes.textblock.create({ kind: "paragraph" }, schema.text("hello*", [schema.marks.bold.create()]));
 
   expect(stepsOf(() => { printMarkdown([para]); })).toBeLessThan(stepsOf(() => { printMarkdown([para, para]); }) / 2);
   expect(stepsOf(() => { printMarkdown([bullet]); })).toBeLessThan(stepsOf(() => { printMarkdown([bullet, bullet]); }) / 2);
   expect(stepsOf(() => { printMarkdown([quote]); })).toBeLessThan(stepsOf(() => { printMarkdown([quote, quote]); }) / 2);
-  expect(stepsOf(() => { printMarkdown([h1Plain]); })).toBeLessThan(stepsOf(() => { printMarkdown([h1Escaped]); }) / 2);
+  expect(stepsOf(() => { printMarkdown([boldPlain]); })).toBeLessThan(stepsOf(() => { printMarkdown([boldEscaped]); }) / 2);
 });
 
 test("[DOC-89] [FILES-15] word export keeps trailing body outside footnotes, indents ordered levels, aligns paragraphs, fills yellow cells, and pads empty cells", async () => {
@@ -88,7 +88,9 @@ test("[DOC-89] [FILES-15] word export keeps trailing body outside footnotes, ind
     schema.nodes.textblock.create({ kind: "paragraph", align: "right" }, schema.text("R")),
     schema.nodes.textblock.create({ kind: "paragraph", align: "justify" }, schema.text("J")),
   ]);
-  const noteBlob = worked(await exportDoc(liveOfNode(noteDoc), "docx")).blob;
+  const noteExp = worked(await exportDoc(liveOfNode(noteDoc), "docx"));
+  expect(noteExp.losses).toStrictEqual([]);
+  const noteBlob = noteExp.blob;
   const noteBody = await zipEntry(noteBlob, "word/document.xml");
   expect(noteBody).toContain("After note");
   expect(noteBody).toContain('w:jc w:val="left"');
@@ -100,14 +102,18 @@ test("[DOC-89] [FILES-15] word export keeps trailing body outside footnotes, ind
   const numbering = await zipEntry(listBlob, "word/numbering.xml");
   expect(numbering).toContain('w:left="360"');
   expect(numbering).toContain('w:left="3240"');
+  expect(numbering).toContain('w:val="%1."');
+  expect(numbering).toContain('w:val="%2."');
 
   const table = schema.node("table", { id: "t0", header: false }, [
     schema.node("row", { id: "r0" }, [
-      schema.node("cell", { column: "c0", color: "yellow" }, [schema.nodes.textblock.create(null, schema.text("Hi"))]),
+      schema.node("cell", { column: "c0", color: "yellow", colspan: 2, width: 120 }, [schema.nodes.textblock.create(null, schema.text("Hi"))]),
       schema.node("cell", { column: "c1" }, []),
     ]),
   ]);
-  const tableXml = await zipEntry(worked(await exportDoc(liveOfNode(schema.node("doc", null, [table])), "docx")).blob, "word/document.xml");
+  const tableExp = worked(await exportDoc(liveOfNode(schema.node("doc", null, [table])), "docx"));
+  expect(tableExp.losses).toStrictEqual([]);
+  const tableXml = await zipEntry(tableExp.blob, "word/document.xml");
   expect(tableXml).toContain("FEF7E0");
   expect(tableXml.match(/<w:tc>.*?<\/w:tc>/gsu)?.every((cell) => cell.includes("<w:p"))).toBe(true);
 
@@ -191,9 +197,10 @@ test("[PROSE-19] [PROSE-44] merging different footnotes linked in again preserve
 });
 
 test("[PROSE-44] escaped chip after an unescaped chip in earlier text stays plain text", () => {
-  const parsed = parseMarkdown(":date[ 2026-09-29 ]\n\nlead \\:date[2026-09-29]");
-  expect(chipsIn(schema.node("doc", null, parsed.blocks))).toHaveLength(1);
-  expect(parsed.blocks[1]?.textContent).toBe("lead :date[2026-09-29]");
+  const parsed = parseMarkdown("lead \\:date[2026-09-29]\n\n:date[ 2026-09-29 ]\n\n:tab[id=wrong]");
+  expect(chipsIn(schema.node("doc", null, parsed.blocks))).toHaveLength(2);
+  expect(parsed.blocks[0]?.textContent).toBe("lead :date[2026-09-29]");
+  expect(parsed.blocks[2]?.firstChild?.attrs.tab).toBe("id=wrong");
 });
 
 test("[PROSE-44] [DOC-37] [DOC-38] chip settling trims names and attributes, matches ids and me, and preserves existing gone chips", () => {
