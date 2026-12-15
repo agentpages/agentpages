@@ -65,11 +65,8 @@ export interface Lead extends IdRun {
   first: Y.ID;
 }
 
-/** Finds which letter each letter leads to. Letters in a row that do so together are looked up once. */
-export const leadingTo = (leadOf: (id: Y.ID) => Lead): ((id: Y.ID) => Y.ID) => {
-  let last: Lead | undefined;
-  return (id) => {
-    if (last?.client !== id.client || (id.clock - last.from) >>> 0 >= last.to - last.from) last = leadOf(id);
-    return Y.createID(last.first.client, last.first.clock + id.clock - last.from);
-  };
+/** Finds which letter each letter leads to. */
+export const leadingTo = (leadOf: (id: Y.ID) => Lead): ((id: Y.ID) => Y.ID) => (id) => {
+  const lead = leadOf(id);
+  return Y.createID(lead.first.client, lead.first.clock + id.clock - lead.from);
 };

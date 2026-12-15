@@ -8,7 +8,7 @@ import { readingOf, type Token, tokensIn } from "./tokens.js";
 import { hunksWritten } from "./writes.js";
 import type { TextWrite } from "./writing.js";
 
-const wordsOf = (tokens: readonly Token[]): string[] => tokens.flatMap((token) => ("letter" in token ? [readingOf(token.letter)] : []));
+const wordsOf = (tokens: readonly Token[]): string[] => tokens.filter((token) => "letter" in token).map((token) => readingOf(token.letter));
 
 /** What makes a piece that begins at a place of the text another one: of its letters and atoms, all that both have stay. */
 const pieceWrites = (text: Y.Text, [at, before, after]: [number, Piece, Piece]): TextWrite[] => {

@@ -35,11 +35,12 @@ export const rowsIn = (tokens: readonly Token[]): Token[][] => {
   const groups: Token[][][] = [];
   let reach = 0;
   for (const [at, row] of cutAt(tokens, (token) => typeOf(token) === "row").entries()) {
-    if (at < reach) groups.at(-1)?.push(row);
-    else groups.push([row]);
+    const group = at < reach ? groups.at(-1) : undefined;
+    if (group === undefined) groups.push([row]);
+    else group.push(row);
     reach = row.reduce((most, token) => Math.max(most, at + rowspanOf(token)), reach);
   }
-  return groups.map((rows) => rows.flat());
+  return groups.map((parts) => parts.flat());
 };
 
 /** Places cut into tables, rows of a table that stays, and what stands between. */
