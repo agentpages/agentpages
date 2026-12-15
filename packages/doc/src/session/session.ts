@@ -1,5 +1,5 @@
 import type { CallResult, LiveHandle, State } from "@agentpages/client";
-import { BODY, MAIN, TEXT } from "@agentpages/prose";
+import { AGAIN, BODY, MAIN, TEXT } from "@agentpages/prose";
 import type { Cancel, Commit } from "@agentpages/protocol";
 import * as Y from "yjs";
 import { readInto, STORE } from "./copy.js";
@@ -56,7 +56,8 @@ const tellSoon = (run: Run): void => {
 const listenTo = (run: Run, doc: Y.Doc): void => {
   doc.on("update", (update: Uint8Array, origin: unknown) => {
     if (origin === STORE || run.readOnly) return;
-    run.outbox.add(update);
+    if (origin === AGAIN) run.outbox.addTo(update);
+    else run.outbox.add(update);
     tellSoon(run);
   });
 };

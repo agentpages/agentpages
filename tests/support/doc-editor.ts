@@ -12,12 +12,6 @@ import { CURSOR, KINDS, type Line, lineOf, write } from "./written.ts";
 /** The most bytes of an update that the Store of an editor takes. */
 export const MAX_UPDATE_BYTES = 20_000;
 
-const NO_RECT = { top: 0, bottom: 0, left: 0, right: 0 };
-
-Object.assign(globalThis.Selection.prototype, { modify: () => {} });
-
-Object.assign(Range.prototype,{ getClientRects: () => [], getBoundingClientRect: () => NO_RECT });
-
 /** An editor whose Store is the test. */
 export interface Editor extends DocEditor {
   element: HTMLElement;
@@ -147,7 +141,7 @@ export const spansOf = ({ view }: Editor, at: number): unknown[] =>
 
 export const attrsOf = ({ view }: Editor, at: number): Record<string, unknown> => view.state.doc.child(at).attrs;
 
-export const idsIn = ({ view }: Editor): string[] => view.state.doc.children.map(({ attrs }) => String(attrs.id));
+export const idsIn = ({ view }: Pick<Editor, "view">): string[] => view.state.doc.children.map(({ attrs }) => String(attrs.id));
 
 /** Saves, and returns the text of the Store's document then. */
 export const savedIn = (editor: Editor): string => {
@@ -208,7 +202,7 @@ export const copied = (editor: Editor, kind = "text/html"): string => {
 };
 
 /** What the person is told. */
-export const told = ({ element }: Editor): string | null | undefined => element.querySelector("[role=status]")?.textContent;
+export const told = ({ element }: Pick<Editor, "element">): string | null | undefined => element.querySelector("[role=status]")?.textContent;
 
 /** An editor in which `b` was typed after `a`, and is on its way. */
 export const saving = async (): Promise<Editor> => {

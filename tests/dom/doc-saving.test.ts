@@ -2,6 +2,7 @@ import { runsIn } from "@agentpages/prose";
 import { expect, test, vi } from "vitest";
 import * as Y from "yjs";
 import { answered, box, editing, MAX_UPDATE_BYTES, mounted, others, page, press, refused, reset, savedIn, saving, selectBlock, told, type } from "../support/doc-editor.ts";
+import { answeredAll } from "../support/doc-saves.ts";
 import { textAt, textIn } from "../support/body.ts";
 import { inTurn } from "../support/store.ts";
 import { write } from "../support/written.ts";
@@ -86,12 +87,6 @@ const insert = ({ view }: ReturnType<typeof editing>, letters: string): void => 
   view.dispatch(view.state.tr.insertText(letters));
 };
 
-const answeredAll = (editor: ReturnType<typeof editing>, saves: number): Promise<unknown> =>
-  inTurn(Array.from({ length: saves }), async () => {
-    await answered(editor);
-    editor.timers.advance(250);
-  });
-
 test("[LIVE-12] what is typed while a save is on its way is saved in updates the Store takes, oldest first", async () => {
   const editor = editing(["a|"]);
   insert(editor, "b");
@@ -100,7 +95,7 @@ test("[LIVE-12] what is typed while a save is on its way is saved in updates the
   await answeredAll(editor, 4);
   const sizes = editor.sent.map(({ update }) => update.length);
 
-  expect([sizes.length, sizes.every((size) => size <= MAX_UPDATE_BYTES), told(editor)]).toStrictEqual([4, true, ""]);
+  expect([sizes.length, sizes.every((size) => size <= MAX_UPDATE_BYTES), told(editor)]).toStrictEqual([5, true, ""]);
   expect(savedIn(editor)).toBe(`ab${["c", "d", "e", "f"].map(long).join("")}`);
 });
 
@@ -241,6 +236,13 @@ test("[PROSE-19] a letter is written where the person typed it, beside others th
   others(editor, (body) => { body.insert(1, "x"); });
 
   expect(page(editor)).toStrictEqual(["a|axab"]);
+});
+
+test("[PROSE-13] [DOC-56] a divider that others put among the letters of a block parts them", () => {
+  const editor = editing(["ab"]);
+  others(editor, (body) => { body.insertEmbed(1, new Y.Map(Object.entries({ type: "divider", id: "d", depth: 0 }))); });
+
+  expect(page(editor).map((line) => line.replace("|", ""))).toStrictEqual(["a", "---", "b"]);
 });
 
 test("[DOC-56] a divider stays selected when others change the blocks around it", () => {

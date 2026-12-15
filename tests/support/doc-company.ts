@@ -3,8 +3,7 @@ import { type DocEditor, mountDocEditor } from "@agentpages/doc";
 import { onTestFinished } from "vitest";
 import { docRead } from "./documents.ts";
 import { isObject } from "./json.ts";
-import { type LiveDoc, liveDoc, type Person } from "./live-doc.ts";
-import type { Random } from "./random.ts";
+import { type Company, type LiveDoc, liveDoc, type Person } from "./live-doc.ts";
 import { call } from "./store.ts";
 
 export { type Random, seeded } from "./random.ts";
@@ -18,10 +17,9 @@ Object.assign(globalThis, { Uint8Array: BYTES });
 export type Typist = Person<DocEditor & { element: HTMLElement }>;
 
 /** A document that some people have open in their editors, with a host and a Store behind it. */
-export const together = (viewers: readonly number[], random: Random): Promise<LiveDoc<Typist["opened"]>> =>
+export const together = (company: Omit<Company<unknown>, "open">): Promise<LiveDoc<Typist["opened"]>> =>
   liveDoc({
-    viewers,
-    random,
+    ...company,
     open: (tools) => {
       const element = document.createElement("main");
       document.body.append(element);

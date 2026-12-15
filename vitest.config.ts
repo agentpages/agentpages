@@ -21,7 +21,7 @@ export default defineConfig({
     testTimeout: 20_000,
     projects: [
       { extends: true, test: { name: "node", exclude: [domTests] } },
-      { extends: true, test: { name: "dom", include: [domTests], environment: "jsdom" } },
+      { extends: true, test: { name: "dom", include: [domTests], environment: "jsdom", setupFiles: ["tests/support/screen.ts"] } },
     ],
   },
 });

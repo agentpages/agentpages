@@ -1,4 +1,5 @@
-import type { List, RootContent } from "mdast";
+import type { List } from "mdast";
+import type { Flowing } from "./toggles.js";
 
 type Columns = ReadonlyMap<unknown, number>;
 
@@ -27,8 +28,8 @@ const merged = ({ list, column, hasMore }: Taken, next: Taken): Taken[] => {
  * Nests a list that is further to the right than the list before it under that list's last item, and goes on with that
  * list after it. Two spaces do not nest under a number in CommonMark, yet that is what whoever wrote them meant.
  */
-export const nestLists = (nodes: readonly RootContent[], columns: Columns): RootContent[] => {
-  const all: (RootContent | Taken)[] = [];
+export const nestLists = (nodes: readonly Flowing[], columns: Columns): Flowing[] => {
+  const all: (Flowing | Taken)[] = [];
   for (const node of nodes) {
     const before = all.at(-1);
     const next = node.type === "list" ? { list: node, column: Number(columns.get(node)), hasMore: false } : node;

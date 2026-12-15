@@ -1,9 +1,11 @@
 import { expect, test } from "vitest";
 import { agentDoes, entriesOf, insertAt, invalid, merging, type Open, personPuts, readingOf, saying, thing } from "./support/things-live.ts";
-import { kept, refusalOf } from "./support/prose-live.ts";
+import { kept, MAX_UPDATE_BYTES, refusalOf } from "./support/prose-live.ts";
 import { grouped, shape, sheetsOf, sheetWith, SHEETS } from "./support/sheets.ts";
 
-const refused = (sheet: Open<unknown>, ...ops: unknown[]): unknown => refusalOf(SHEETS.model.edit(sheet, ops));
+const withEdit = (edit: unknown): { edit: unknown; maxUpdateBytes: number } => ({ edit, maxUpdateBytes: MAX_UPDATE_BYTES });
+
+const refused = (sheet: Open<unknown>, ...ops: unknown[]): unknown => refusalOf(SHEETS.model.edit(sheet, withEdit(ops)));
 
 const insert = (...things: object[]): object => insertAt("elements", ...things);
 
@@ -12,7 +14,7 @@ const insertAfter = (of: string): object => ({ op: "insert", root: "elements", t
 test("[THING-1] an insert makes things with all that they hold, in order, and gives an id to each that has none", () => {
   const sheet = { ...kept(), of: SHEETS };
   const holds = [{ kind: "text", set: { tag: "h1", color: "#112233" } }, { kind: "shape", holds: [{ kind: "line" }, { kind: "text" }, { kind: "line" }] }];
-  const answer = SHEETS.model.edit(sheet, [insert({ kind: "group", holds }, { kind: "text" })]);
+  const answer = SHEETS.model.edit(sheet, withEdit([insert({ kind: "group", holds }, { kind: "text" })]));
   agentDoes(sheet, insert({ kind: "group", holds }, { kind: "text" }));
   const { elements } = readingOf(sheet);
 
@@ -86,7 +88,7 @@ test.each(REFUSALS)("[THING-10] %s is refused, with what there is", (_name, { op
 });
 
 test("[THING-10] what is no list of ops is refused", () => {
-  expect(refusalOf(SHEETS.model.edit(kept(), "draw"))).toMatchObject({ code: "op_form", message: saying(/^ops: /u) });
+  expect(refusalOf(SHEETS.model.edit(kept(), withEdit("draw")))).toMatchObject({ code: "op_form", message: saying(/^ops: /u) });
 });
 
 test("[THING-10] a target that is not there among many is refused with the first of them", () => {
@@ -102,14 +104,14 @@ test("[THING-2] a thing alone in another has as much room before it as after it"
 });
 
 test("[LIVE-3] parts that the model never made are a defect, and no refusal", () => {
-  expect(() => SHEETS.model.edit({ session: "s", parts: [Uint8Array.of(9, 9)] }, [])).toThrow(Error);
+  expect(() => SHEETS.model.edit({ session: "s", parts: [Uint8Array.of(9, 9)] }, withEdit([]))).toThrow(Error);
 });
 
 const chain = (length: number): object => Array.from({ length }).reduce<object>((held) => ({ kind: "group", holds: [held] }), { kind: "group", id: "end" });
 
 test("[THING-12] things stand at most 64 deep in each other, however they get there", () => {
   const sheet = { ...kept(), of: { ...SHEETS, ...sheetsOf(100) } };
-  const ask = (op: object): unknown => refusalOf(sheet.of.model.edit(sheet, [op]));
+  const ask = (op: object): unknown => refusalOf(sheet.of.model.edit(sheet, withEdit([op])));
   const deep = { error: "LimitExceeded", code: "limit", message: "n would be more than 64 deep in others. Put it in one that is less deep." };
   const answers = [chain(63), chain(64), chain(64_000)].map((things) => ask(insert(things)));
   agentDoes(sheet, insert(chain(62)), insert(thing("m", { kind: "group" }), thing("n")));

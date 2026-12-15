@@ -1,3 +1,4 @@
+import { runsIn } from "@agentpages/prose";
 import { expect, type Locator, type Page } from "@playwright/test";
 import type { Agent, Doc } from "./support/agent.ts";
 import { openDoc, placeCaret, test } from "./support/test.ts";
@@ -164,8 +165,10 @@ test("what a person copied from a web page is pasted as blocks, without a link t
     "bullet: Inner < 1",
     "bullet: Two",
   ]);
-  expect(JSON.stringify((await doc.body()).toDelta())).toContain("https://example.com/");
-  expect(JSON.stringify((await doc.body()).toDelta())).not.toContain("javascript");
+  const words = JSON.stringify(runsIn(await doc.body()).map(({ ops }) => ops));
+
+  expect(words).toContain("https://example.com/");
+  expect(words).not.toContain("javascript");
   await expect(editor.locator("a")).toHaveText(["the site"]);
 });
 
@@ -232,6 +235,8 @@ test("[SHELL-9] a person comments with the keyboard alone, and the agent reads i
   await keyboard.press("Enter");
   await expect(page.getByRole("complementary", { name: "Comments" })).toBeVisible();
   await passThrough(editor, "Tab");
+  await expect(page.frameLocator("iframe").getByRole("button", { name: "Page style" })).toBeFocused();
+  await keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Close" })).toBeFocused();
   await keyboard.press("Tab");
   await expect(page.getByRole("textbox", { name: "Add a comment" })).toBeFocused();

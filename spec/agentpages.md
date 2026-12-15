@@ -207,6 +207,7 @@ A type can declare a collection live, under a model (section 6). The rules below
 - Every revision is kept for as long as the page: after its commit is no longer kept, and after its document is deleted. `history` returns them newest first. `deleted` says that the revision deleted the document. `[LIVE-10]`
 - `get` with a `revision` returns the document as that revision left it. A `revision` that is not in the history, or that deleted the document, returns `NotFound` from `get` and from `restore`, which decides it where it decides an `InvalidParams` of section 2.1 that depends on what the Store holds. A document that is not live has no history. `[LIVE-11]`
 - An `update` of more than `maxUpdateBytes` bytes returns `LimitExceeded`. A view that has more to save saves it in several updates, oldest first, and writes a change that would be larger as several. `[LIVE-12]`
+- A view cuts a change only where the document is whole on its own after each update, and one undo takes all of them back. After each update of a move, or of its undo or redo, every letter that moves is in the document. A part that cannot be cut, and may be larger than `maxUpdateBytes`, is not written: the view tells the person, who goes on writing. `[LIVE-18]`
 - A commit that would leave a state of more than `maxLiveBytes` bytes returns `LimitExceeded`. A Store may take the bytes it keeps of a document since its last state for the size of the state. It measures the state before it refuses. `[LIVE-13]`
 - A view that follows a live document lists its collection and then gets the document, and starts from the `seq` of that list (REL-14). It ignores every `Change` up to the revision it got and merges the `update` of each later one. `[LIVE-14]`
 - A model may say under which names an update writes. A `merge` that brings something new under a name that another caller wrote under first in that document returns `InvalidParams` with the `code` `writer_taken`, and so nobody writes as someone else. A caller is who an `opId` belongs to (REL-29). `[LIVE-16]`
@@ -620,19 +621,52 @@ interface Here {
 A document is a page of a type whose collection `body` is live under the model `prose` (section 6.1). Its text is the document `main` of that collection. An agent reads and edits the text as Markdown.
 
 ```ts
-type DocTarget =
-  | { find: string; nth?: number; within?: string }
-  | { blocks: string[] }
-  | { root: true };
+type DocQuote = { find: string; nth?: number; within?: string };
+type DocBlocks = { blocks: string[] };
+type DocPlaces = { blocks: string[]; row?: number; col?: number };
+type DocTarget = DocQuote | DocPlaces | { root: true };
+type DocSide = "before" | "after" | "start" | "end";
+type DocGuard = { ifHash?: string | string[]; force?: boolean };
+type DocColor = "red" | "orange" | "yellow" | "green" | "blue" | "purple" | "gray";
+type DocFont = "sans" | "serif" | "rounded" | "mono";
 
 type DocContent =
   | { markdown: string }
   | { text: string };
 
+type DocAttrs = {
+  kind?: "paragraph" | "heading" | "bullet" | "ordered" | "check" | "toggle" | "quote" | "code";
+  level?: 1 | 2 | 3 | 4 | 5 | 6;
+  checked?: boolean;
+  start?: number;
+  language?: string;
+  align?: "left" | "center" | "right" | "justify";
+};
+
+type DocCellAttrs = { color?: DocColor | false; header?: boolean; colspan?: number; rowspan?: number };
+
+type DocLook = { font?: DocFont; headingFont?: DocFont; width?: "normal" | "wide" | number };
+
+type DocStyles = {
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+  strike?: boolean;
+  code?: boolean;
+  highlight?: DocColor | false;
+  color?: DocColor | false;
+  link?: string | false;
+};
+
 type DocOp =
-  | { op: "insert"; at: DocTarget; side: "before" | "after" | "start" | "end"; content: DocContent }
-  | { op: "replace"; target: DocTarget; content: DocContent; ifHash?: string | string[]; force?: boolean }
-  | { op: "delete"; target: DocTarget; ifHash?: string | string[]; force?: boolean };
+  | { op: "insert"; at: DocTarget; side: DocSide; content: DocContent }
+  | { op: "split"; target: DocQuote }
+  | { op: "join"; target: DocBlocks }
+  | { op: "move"; target: DocBlocks; at: DocTarget; side: DocSide }
+  | { op: "replace"; target: DocTarget; content: DocContent } & DocGuard
+  | { op: "delete"; target: DocTarget } & DocGuard
+  | { op: "set"; target: DocTarget } & DocAttrs & DocCellAttrs & DocLook
+  | { op: "format"; target: DocTarget } & DocStyles;
 
 type DocView =
   | { kind: "outline" }
@@ -651,9 +685,14 @@ type DocView =
 - An edit is one commit of all its ops or none. Every target is the one in the document as it was before the first op. `[PROSE-5]`
 - `find` is words of one block, and the `text` of a search some words: each has a letter that is not a space. `nth`, from 1, says which when they are there more than once, and `within` names a block to look in. `blocks` is ids of blocks, and `root` is the whole document. `[PROSE-6]`
 - The `text` of an edit has a line for each block that it made or changed, `@<id> <hash> <start>`, and `@gone <id>` for each it removed. A line `@<id> <hash>` comes before each block that is read. `[PROSE-7]`
-- Markdown is CommonMark with tasks and strikethrough. What a document does not hold, such as a table or a picture, becomes plain text, and a notice names it. `[PROSE-16]`
+- Markdown is CommonMark with tasks, strikethrough and footnotes. `<u>`, `<mark color="green">` and `<font color="red">` style words, `<details>` with a `<summary>` is a toggle, `::toc` is a table of contents, and a pipe table is a table. What a document does not hold, such as a picture, becomes plain text, and a notice names it. `[PROSE-16]`
+- A table is read as a pipe table. A table without a header row has an empty one. A place that a merged cell takes is empty, and `<br>` ends a line of a cell, which holds paragraphs and lists. Before the table, its line has what a pipe table cannot say, in the words of `set`, as in `(col 2: width=120) (row 3 col 1: colspan=2, color=green)`. `[PROSE-23]`
+- `blocks` with the id of a table and `row`, `col` or both names a row, a column or a cell, counted from 1 and the header row first. A place that a merged cell takes names that cell. Rows and columns are inserted `before` or `after` one, as lines of a pipe table or plain lines, a line for each row; inserted at the `start` or `end` of a table they are rows, and of a cell they are words in it. A replace or delete of cells, rows or columns takes the hash of the table as `ifHash`, unless a cell is empty. `set` gives cells `align` and `color`, the columns of cells `width` in pixels, a table `header`, and a cell `colspan` and `rowspan`, from 1: more than 1 merges, and the words of all are in it, and 1 splits. `[PROSE-24]`
 - An insert goes `before` or `after` what its target names, or to the `start` or `end` inside it: the end of a heading is the end of its section, and that of an item or a quote the end of what it holds. `[PROSE-17]`
 - `text` goes in line, and in place of words changes only the letters that differ. `markdown` beside words goes before or after their block. A block that takes the place of another has its `id`. `[PROSE-18]`
+- A block keeps its `id`, its words and their marks when it is moved or set. `move` puts blocks, with what they hold, where an insert would put them. `set` changes what blocks are: a list or a quote is the kind of each of its blocks, so to wrap or unwrap blocks is to set their kind. With the target `root` it changes how the document looks. `split` ends a block after some words, and what comes after them is a new block of the same kind. `join` makes blocks that follow each other the first of them. None of these writes a letter again, but a `move` to another place: Yjs moves no letters, so it writes those of the blocks that move where they go and says in `again` which they are. What others write in such a block before they see the move begins the block after its old place. `[PROSE-33]`
+- `format` styles words: a style that is `true` or has a value is put on, one that is `false` goes, and any other stays. A link to `#` and the id of a block leads to that block. Markdown that links to `#` and the words of a heading, as in `#the-risks`, gets the id in their place. `[PROSE-21]`
+- The note of a footnote is a block at the end of the document, and Markdown names it by the id of that block, as in `[^k3f9a]`. A new one may have any name. When either the note or the last number of it goes, so does the other. `[PROSE-22]`
 - `notices` says in words what an edit did that the agent may not expect, such as dropping a style. `[PROSE-8]`
 - An op that replaces or deletes whole blocks, or deletes all the words of a block and so the block, takes the hash of each as `ifHash`, or `force: true`, unless the block is empty or pending. `[PROSE-9]`
 - An edit after which the document is as it was is refused. `[PROSE-10]`
@@ -670,6 +709,10 @@ type DocView =
 | `not_inline` | `InvalidParams` | Blocks cannot take the place of some words of one. |
 | `blocks_apart` | `InvalidParams` | The blocks do not follow each other. |
 | `overlap` | `InvalidParams` | Two ops change the same words or blocks. |
+| `wrong_target` | `InvalidParams` | What the op does cannot be done to its target. |
+| `bad_link` | `InvalidParams` | A link cannot have that address. |
+| `row_too_large` | `InvalidParams` | A row of a table, with the rows that its merged cells reach, would be too large. The message says how large one can be. |
+| `cell_none` | `Conflict` | The table has no such row or column. The message says how many it has. |
 | `no_change` | `InvalidParams` | The document says already what the ops send. |
 
 With the feature `presence`, the same requests carry who is here:
@@ -842,22 +885,38 @@ interface TypeContent {
 
 ### 6.1 The prose model
 
-`prose` is the model of text. A state and an update are those of [Yjs](https://docs.yjs.dev) 13, in version 1 of its update format. The Yjs document has two roots: a `Text` named `prose`, and a `Map` named `again`.
+`prose` is the model of text. A state and an update are those of [Yjs](https://docs.yjs.dev) 13, in version 1 of its update format. The Yjs document has four roots: a `Text` named `prose`, and three of the type `Map`, `again`, `spans` and `look`.
 
-- The text holds letters, whose attributes are the marks `bold`, `italic`, `strike`, `code` and `link`, the last with an `href`, and markers. A marker is an embedded `Map`: `type` names a block of the table below, and its other entries are the attributes of that block. It ends the block, which holds the letters since the marker before. A `merge` that would leave anything else, anywhere, or an item that Yjs could place elsewhere on another replica, returns `InvalidParams`: one that does not stand after the item it names on its left and before the one it names on its right, or that has between them letters or markers of another client that its writer had, as those items or the items they name show. What its writer wrote itself, as Yjs's undo writes it, stands where Yjs puts it. `[PROSE-12]`
-- `again` says which letters are written again of which. An entry `by.copy`: `length.client.clock`, of strings of decimal numbers without leading zeros, says that the letters of the client `by` from the clock `copy` on, `length` of them, are those of `client` from `clock` on. A `merge` returns `InvalidParams` when its update changes or deletes an entry, or brings one that is not of this form, whose `by` is not the client that writes it, whose `length` is 0, that says letters are themselves, or that names clocks the document does not have once the update is merged. `[PROSE-26]`
+- The text holds letters, atoms and markers. The attributes of letters and atoms are the marks `bold`, `italic`, `underline`, `strike`, `code`, `highlight` and `color`, with a `color` each. An atom is what stands in a line for itself and is no word: an embedded JSON object, whose `kind` is of the table of atoms below and whose other entries are the fields of that kind, all of them and no more. It never changes: another atom takes its place. What this section says of letters holds for atoms too. A marker is an embedded `Map`: `type` names a block of the table below, and its other entries are the attributes of that block. It ends the block, which holds the letters since the marker before. `look` is how the document looks: it has what `DocLook` has, and no more. A `merge` that would leave anything else, anywhere, or an item that Yjs could place elsewhere on another replica, returns `InvalidParams`: one that does not stand after the item it names on its left and before the one it names on its right, or that has between them letters or markers of another client that its writer had, as those items or the items they name show. What its writer wrote itself, as Yjs's undo writes it, stands where Yjs puts it. `[PROSE-12]`
+- `again` says which letters, atoms and markers, here called letters, were written in place of which. An entry `by.copy`: `length.client.clock`, of strings of decimal numbers without leading zeros, says that the letters of the client `by` from the clock `copy` on, `length` of them, are copies of those of `client` from `clock` on, written in place of them: an entry names the copy that was replaced, which may be one of another itself. A letter is the first that its entries lead to, from each copy to the one it replaced. A `merge` returns `InvalidParams` when its update changes or deletes an entry, or brings one that is not of this form, whose `by` is not the client that writes it, whose `length` is 0, whose letters are among those it names, after which letters are in place of each other, or that names clocks the document does not have once the update is merged. Until an entry arrives its letters are no copies: the document holds both, and a delete takes only the one that it names. `[PROSE-26]`
+- `spans` says which letters have a mark that must stay with its letters: in a Yjs text the attributes of letters can spread to others, or be lost, when people write and delete at once. An entry is a JSON object that names its mark: its `kind` is of the table of spans below, `runs` says the letters, and its other entries are the fields of that kind, all of them and no more. `runs` is one or more of `client.clock.length`, with a space between, each the letters of a client from a clock on, as `again` names them. A letter has the mark when the letter that it is, by what `again` says, is in a run. So a letter keeps it that is moved, or that an undo or a restore writes again, and letters typed between do not have it until an editor says so. Of two spans of a kind that a letter has once, it has the one whose key sorts last. The key is free to choose: `client.clock`, of the next letter that its writer would write, is of no other entry. A `merge` returns `InvalidParams` when its update brings an entry that is not of this form, or that names clocks the document does not have once the update is merged. `[PROSE-34]`
 - A Yjs client of 2^32 or more is a Store's: Yjs gives an editor a smaller one. A `merge` whose update holds a struct of such a client that the document does not hold, or a clock or a delete beyond 2^32, which no editor reaches, returns `InvalidParams`. The names an update writes under (LIVE-16) are the Yjs clients of its structs. A `merge` whose update has other letters than the document at a client and clock returns `InvalidParams` with the `code` `writer_taken`: no letter is taken for one that is saved. `[PROSE-20]`
-- Letters that no marker of a `textblock` ends, at the end or before a `divider` or a `pending`, are a paragraph. The Store gives them a marker, with a notice. `[PROSE-13]`
-- An editor splits a block by inserting a marker, which ends the first half and takes its id, and joins two by deleting the marker of the first; the marker that stays takes its id. It never writes again a letter the document holds, but where Yjs's undo and redo, or a restore, write new letters for those they bring back: their writer says in `again` which letters those are, or, for letters that are written again themselves, what `again` says of them. Letters are the same letter when `again`, read once, gives them one client and clock, and they read the same. Of those the Store leaves the first in the text and deletes the others. Letters typed at the end of a block stand before its marker, and a block added after it stands after the marker, so neither moves into the other. A letter is an extended grapheme cluster of Unicode, such as an emoji: an editor and an edit write it whole and delete it whole. `[PROSE-19]`
+- Letters that no marker of a `textblock` ends, at the end or before a block that holds no letters, are a paragraph. The Store gives them a marker, with a notice. `[PROSE-13]`
+- An editor splits a block by inserting a marker, which ends the first half and takes its id, and joins two by deleting the marker of the first; the marker that stays takes its id. It never writes again a letter the document holds, but where Yjs's undo and redo, or a restore, write new letters for those they bring back, or where blocks move: their writer says in `again` which copies those replace. For an undo or a redo that is the copy that it took away, or the one that it takes away next, or else the one it brings back: what it brings back is saved before the copy that stood in its place goes. Copies of one letter are those that `again` leads to one client and clock, and that read the same; a marker is the same as another by what `again` says alone. Only a Store drops a copy for being one: after a merge it leaves, of the copies of a letter, the first in the text that none was written in place of, or the first of all when there is no such copy, and deletes the others, so a block that two people move is there once. So a copy that its editor is about to replace is never the one that is left. Until the Store answers an editor may show a letter twice, and it drops neither: when a person deletes a letter, or undoes typing it, the editor deletes every copy of it that they see. An undo, or a redo, takes back what its person did and leaves what others did since. Someone who undoes typing sees those words go, wherever another person has put the block by then: what others wrote in it stays, and so does the block, where it was put. Someone who undoes a move sees a block that another person has moved since stay where that one put it. Letters typed at the end of a block stand before its marker, and a block added after it stands after the marker, so neither moves into the other. A letter is an extended grapheme cluster of Unicode, such as an emoji: an editor and an edit write it whole and delete it whole. `[PROSE-19]`
 - The caret of an editor stays right behind the letter it stands behind, or at the start of its block, whatever others write there, so what each of several people types at one place stays whole. `[PROSE-61]`
-- Every block has an `id` that no other block of the document has. The Store gives one to a block that has none, an empty one, or one that an earlier block has. `[PROSE-14]`
-- An edit, or a `restore`, leaves every block and every letter that stays what it was to Yjs, so that it merges with what others write meanwhile. `[PROSE-15]`
+- A table is written with a marker before each of its parts: one of the `table`, one of each `row` and one of each `cell`, whose blocks of text follow it, and one of the `end` after the last. What stands in a table before its first row or cell belongs to the first one after it, or, when the marker of a row or a cell was removed, to the cell before. `[PROSE-27]`
+- Several updates that put in or take out a table do so by rows, for the Store removes what is left of one that is not whole: the table, its first row and its end come first and go last. A table that moves comes whole, under another id, before the old one goes, and then takes the id of that one. Rows that a merged cell reaches go together. A column that comes or goes by several updates also does so by rows: while a row has no cell of its own in it, the one above reaches it. An agent's edit that leaves rows that go together larger than they were, and too large for one update of `maxUpdateBytes`, is refused as `row_too_large`. `[PROSE-46]`
+- Every block and every row has an `id` that no other block of the document has. The Store gives one to a block that has none, an empty one, or one that an earlier block has. `[PROSE-14]`
+- After a merge, every place of a table is in one cell, and every cell names its `column`. A row that someone added while another person added a column gets a cell in it. A column that someone removed while another person added a row is removed from that row too, and its words go to the cell beside them. Of overlapping merged cells, each one shrinks until none covers another. A table without rows or columns is removed, and so is a marker of a table that is not whole. What is written in a cell that goes stays in one beside it, or in paragraphs when no table is left. A table holds at most 10,000 cells: a `merge` that would leave more returns `InvalidParams`. `[PROSE-25]`
+- An edit, or a `restore`, leaves every block, letter and atom that stays what it was to Yjs, so that it merges with what others write meanwhile. `[PROSE-15]`
 
 | Element | Attributes beside `id` and `depth`, a whole number from 0 to 23 |
 |---|---|
-| `textblock` | `kind` (`paragraph`, `heading`, `bullet`, `ordered`, `check`, `quote` or `code`), `level`, `checked`, `start`, `language` |
-| `divider` | none |
+| `textblock` | `kind` (`paragraph`, `heading`, `bullet`, `ordered`, `check`, `toggle`, `quote`, `code` or `footnote`), `level`, `checked`, `start`, `language`, `align` |
+| `divider`, `contents` | none |
 | `pending` | `intent`, what is to be written there |
+| `table` | `header`, whether its first row is one |
+| `row` | `id`, and no `depth` |
+| `end`, where a table ends | none, and no `id` or `depth` |
+| `cell` | `column`, its id among the columns of its table; `colspan`, `rowspan`, `align` (`center`, `right`), `color`, `width`; no `id` or `depth` |
+
+| Atom | Fields |
+|---|---|
+| `footnote`, the number of a footnote | `note`, the `id` of the block of its note |
+
+| Span | Fields |
+|---|---|
+| `link`, once for a letter | `href` |
 
 ### 6.2 Things
 

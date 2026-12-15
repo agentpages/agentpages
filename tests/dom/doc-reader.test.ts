@@ -27,10 +27,10 @@ test("[EXT-10] someone who may only read a page sees what others write", () => {
 });
 
 test("[EXT-10] someone who may only read a page is told that they are offline, not that anything will be saved", () => {
-  const { follower, ...editor } = reader();
+  const editor = reader();
   const said = [false, true].map((current) => {
-    follower().current(current);
-    return told({ follower, ...editor });
+    editor.follower().current(current);
+    return told(editor);
   });
 
   expect(said).toStrictEqual(["Offline", ""]);

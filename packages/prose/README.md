@@ -13,7 +13,7 @@ else refuse(result.refusal);
 
 ## The document
 
-[schema.ts](src/model/schema.ts) is a flat list of blocks, valid in any order and at any depth. The deeper blocks right after an item or a quote are in it. Every block has an `id`; `repairIds(transform, random)` gives one to each block that lacks it, and another one to a block that repeats it. `h`, the hash of a block, covers the block and everything it holds. `hashOf(doc.children)` is the hash of a document.
+[schema.ts](src/model/schema.ts) is a flat list of blocks, valid in any order and at any depth. The deeper blocks right after an item, a quote or a footnote are in it. A list or a quote is the kind of each of its blocks, so wrapping and unwrapping is setting a kind. What is in a line and is no word, such as the number of a footnote, is an atom: an inline node here and an embed in Yjs, named by its `kind` with its fields beside it. It is no letter with a mark, since Yjs can move a mark to the letters beside it when people edit at once. A new kind is a node in the schema and a row in the spec. How the document looks is the attributes of its root, and a Yjs map `look` beside the text. Every block has an `id`; `repairIds(transform, random)` gives one to each block that lacks it, and another one to a block that repeats it. `h`, the hash of a block, covers the block and everything it holds. `hashOf(doc.children)` is the hash of a document.
 
 ## Markdown
 
@@ -24,7 +24,14 @@ else refuse(result.refusal);
 | Headings, paragraphs, quotes, dividers, code, links | CommonMark |
 | Tasks, strike, bare addresses | GFM |
 | Line break | `\` at the end of a line, or `<br>` |
+| Underline, highlight, text colour | `<u>`, `<mark color="green">`, `<font color="red">` |
+| Toggle | `<details><summary>…</summary>` and what it hides |
+| Footnote | `[^k3f9a]` and `[^k3f9a]: …`, named by the id of the note's block |
+| Table of contents | `::toc` |
 | Pending block | `::pending[Risks: what could slip]` |
+| Table | GFM pipe table, `<br>` between the lines of a cell; widths, colours and merged cells on the line of its id |
+
+What has no Markdown, alignment and the look of the document, is on the line of ids, as `align=center` or `font=serif`.
 
 ## Reading
 
@@ -45,17 +52,28 @@ else refuse(result.refusal);
 - **`find` is forgiving.** It looks for the words as they are, then whatever the case, spaces and quotation marks, then read as Markdown. When it takes the last, a replacement `text` is read as Markdown too.
 - **`text` goes in line, `markdown` goes in blocks.** Inserted next to quoted words, `text` joins them and `markdown` comes before or after their block. In a replace, Markdown that is only words goes in line too.
 - **A whole block holds what is under it.** Replacing or deleting an item takes its deeper items along. `end` of an item is the end of what it holds, and of a heading the end of its section.
-- **Ids last.** A block that replaces another one takes its id.
+- **Ids last.** A block that replaces another one takes its id. `move`, `set`, `split` (the first half) and `join` (the first block) keep ids.
+- **References are settled after the ops.** A link to `#` and the words of a heading gets the heading's id. A new footnote gets an id. A footnote and its last number go together.
 
 The codes of a refusal are in [refusal.ts](src/model/refusal.ts).
 
+## Tables
+
+A table is a block of rows of cells, and a cell holds paragraphs and lists. [grid.ts](src/model/tables/grid.ts) lays a table out as a browser does; [shape.ts](src/model/tables/shape.ts) inserts, removes, merges and splits rows and columns of the layout, for an agent's ops and a person's editor alike.
+
+- **A table is markers in the text.** `table`, `row` and `cell` stand before what they hold and `end` after the last, so what people type in cells is letters like any others. [nested.ts](src/model/nested.ts) reads the text as nodes, and [pieces.ts](src/model/pieces.ts) takes nodes apart into what one marker is of.
+- **Every cell names its column.** So a row and a column that two people add at once can be told apart: the row lacks a cell, it does not have one too many.
+- **The Store squares a table after a merge** ([square.ts](src/model/tables/square.ts)): every place in one cell, overlapping merged cells shrunk, missing cells added, a column that someone removed while another added a row removed from that row too. An editor only names its own new cells (`complete`), so a repair is never made twice.
+- **What changes in a table, and no more,** is written ([between.ts](src/edit/tables/between.ts)): rows by id, cells by column, so that typing in one cell merges with a column added elsewhere. Markers move around the texts that stay ([written.ts](src/model/written.ts)), and a text that goes to another cell is said in `again`.
+
 ## The engine
 
-`proseModel` is the `Model` of live documents named `prose`. [The spec](../../spec/agentpages.md#61-the-prose-model) says what its bytes are: one Yjs text, in which a marker ends each block ([flat.ts](src/model/flat.ts)). A split inserts a marker and a join deletes one, so no letter is ever copied. What one person types at the end of a block stays in it while another adds a block after it, and what one types where another removes a block begins the block after.
+`proseModel` is the `Model` of live documents named `prose`. [The spec](../../spec/agentpages.md#61-the-prose-model) says what its bytes are: one Yjs text, in which a marker ends each block ([flat.ts](src/model/flat.ts)). A split inserts a marker and a join deletes one, for an agent as for a person, so neither copies a letter. A move to another place must: Yjs moves no letters. What one person types at the end of a block stays in it while another adds a block after it, and what one types where another removes a block begins the block after.
 
 - **The reader never writes.** What it cannot read is an error. The editor's binding reads with the same code.
 - **Blocks are matched by id.** So an edit of one block leaves every other alone, and a block that is reworded keeps the letters that stay.
 - **Letters always have a block.** Letters that no marker of a block of text ends get one, with a notice.
-- **One of each letter.** Yjs's undo and redo, and a restore, write new letters for those they bring back. Their writer says in the map `again` which letters they are, once and beside the text, where no format or place can change it ([again.ts](src/model/again.ts), [redone.ts](src/model/redone.ts)), and the Store leaves the first of letters that are the same letter.
+- **Marks that must not slip.** Yjs can carry an attribute of letters over to others, or drop it, when people write and delete at once. That is a blemish for bold and a fault for a link, so a link is a span: an entry of the map `spans` that names its letters by their ids ([spans.ts](src/model/spans.ts)). It is a mark to ProseMirror, which every read adds to the letters. Once a change is written, the blocks it touched are compared with what the spans say, and only the difference is written ([cover.ts](src/model/cover.ts)). Two people who each unlink a part of one link at once may leave one of the parts linked. A new kind is a mark in the schema, a name in `SPAN_NAMES` and a row in the spec.
+- **One of each letter.** Yjs's undo and redo, and a restore, write new letters for those they bring back, and so does a move ([moved.ts](src/model/moved.ts)) for those it takes along. Letters here are atoms and markers too, so a block that two people move is there once. A step that takes whole blocks out, or puts them in, is written as just that, and a block that one change takes out and puts in again has moved, whoever wrote the step. A move larger than the Store takes at once writes all that comes before anything goes ([moving.ts](src/model/moving.ts)), and its undo brings all back before anything goes, so no letter is ever in neither place. Their writer says in the map `again` which copies they replace, once and beside the text, where no format or place can change it ([again.ts](src/model/again.ts), [redone.ts](src/model/redone.ts)), and the first of those is the letter ([roots.ts](src/model/roots.ts)). The Store leaves one copy of each, and a delete takes every copy ([copies.ts](src/model/copies.ts)). An undo does so for what its person typed, and leaves alone what others have moved since ([standing.ts](src/model/standing.ts)).
 - **Folds are kept.** [cache.ts](src/engine/cache.ts) keeps the last eight documents folded, keyed by session and last part: the parts of a revision never change, so a keystroke costs what its update holds, in any process.
 - **The Store's Yjs client** comes from the session of the document, and is beyond 2^32, where no editor chooses its own. An update that writes as a Store, or reaches a clock beyond 2^32, is refused: the first would clash with what the Store writes next, and the second would push clocks past what a number holds exactly.

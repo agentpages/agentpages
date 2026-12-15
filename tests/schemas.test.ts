@@ -150,9 +150,12 @@ test.each(TOOL_NAMES)("[STORE-1] the input schema of %s is one object, as MCP as
   expect(new Set(["$defs", ...Object.keys(schema)])).toStrictEqual(new Set(["$defs", "additionalProperties", "properties", "required", "type"]));
 });
 
+/** The fields that the spec declares of a type, with `?` after those that may be left out. */
+const fieldsOf = (type: string): string[] => [...String(spec.split(`type ${type} = {`)[1]?.split("};")[0]).matchAll(/(\w+\??): /gu)].map(([, field = ""]) => field);
+
 /** The fields of each op of `DocOp`, as the spec declares it, with `?` after those an op may leave out. */
 const declared = new Map(
-  [...spec.slice(spec.indexOf("type DocOp ="), spec.indexOf("type DocView =")).matchAll(/^ {2}\| \{ op: "(?<op>\w+)"; (?<fields>.+?) \};?$/gmu)].map(({ groups }) => [String(groups?.op), String(groups?.fields).split("; ").map((field) => field.replace(/:.*/u, ""))]),
+  [...spec.slice(spec.indexOf("type DocOp ="), spec.indexOf("type DocView =")).matchAll(/^ {2}\| \{ op: "(?<op>\w+)"; (?<fields>.+?) \}(?<more>.*)$/gmu)].map(({ groups }) => [String(groups?.op), [...String(groups?.fields).split("; ").map((field) => field.replace(/:.*/u, "")), ...[...String(groups?.more).matchAll(/\w+/gu)].flatMap(([type]) => fieldsOf(type))]]),
 );
 
 const opsListed = toolInputSchema("doc_edit").properties;

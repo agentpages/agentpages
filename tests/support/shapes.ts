@@ -33,7 +33,7 @@ const FIELD_RULES: Record<string, RuleName> = {
   limit: "limit",
   cursor: "cursor",
   "Capability.version": "version",
-  "DocTarget.find": "quote",
+  "DocQuote.find": "quote",
   "DocView.text": "quote",
   "NewBoardElement.at": "coordinate",
   "BoardProperties.size": "boardSide",
@@ -71,7 +71,7 @@ const UNRULED = new Set(["DocView.id", "BoardView.id"]);
 
 /** Sections 5.7 and 5.8: the types whose fields are all there are. */
 const CLOSED = new Set([
-  "DocTarget", "DocContent", "DocOp", "DocView",
+  "DocTarget", "DocQuote", "DocBlocks", "DocPlaces", "DocContent", "DocOp", "DocView",
   "BoardPoint", "BoardBox", "BoardProperties", "NewBoardElement", "BoardTarget", "where", "BoardSpot", "BoardArrange", "BoardOp", "to", "BoardView",
 ]);
 
@@ -244,6 +244,10 @@ const INPUT_RULES: Record<string, RuleName> = {
   html: "quote",
   mimeType: "mediaType",
   nth: "ordinal",
+  row: "ordinal",
+  col: "ordinal",
+  colspan: "ordinal",
+  rowspan: "ordinal",
   connectDomains: "origin",
   resourceDomains: "origin",
   frameDomains: "origin",

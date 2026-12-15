@@ -6,13 +6,18 @@ const overlap = (one: LetterRange, other: LetterRange): boolean => one.from < ot
 
 const isInsert = ({ from, to }: LetterRange): boolean => from === to;
 
+/** Does one change. Blocks in the place of letters split the block of those: the first and the last are its halves. */
 const splice = (edit: Transform, { from, to, content }: Splice): void => {
   const start = edit.mapping.map(from, 1);
   const end = isInsert({ from, to }) ? start : edit.mapping.map(to, -1);
-  edit.step(new ReplaceStep(start, end, new Slice(content, 0, 0)));
+  const open = Number(content.firstChild?.isTextblock === true && edit.doc.resolve(start).parent.isTextblock);
+  edit.step(new ReplaceStep(start, end, new Slice(content, open, open)));
 };
 
-const touch = (one: OpChange, other: OpChange): boolean => one.reach.some((range) => other.reach.some((another) => overlap(range, another)));
+const isStyle = ({ splices }: OpChange): boolean => splices.length === 0;
+
+const touch = (one: OpChange, other: OpChange): boolean =>
+  !(isStyle(one) && isStyle(other)) && one.reach.some((range) => other.reach.some((another) => overlap(range, another)));
 
 /** Two changes of the same words or blocks, if there are two. */
 export const clashIn = (changes: readonly OpChange[]): [number, number] | undefined =>
@@ -23,6 +28,7 @@ export const clashIn = (changes: readonly OpChange[]): [number, number] | undefi
 /** Applies changes of one document. What is inserted goes first, so that it stays beside what another change replaces. */
 export const applied = (doc: Node, changes: readonly OpChange[]): Transform => {
   const edit = new Transform(doc);
+  for (const { restyle } of changes) restyle?.(edit);
   const splices = changes.flatMap((change) => change.splices);
   for (const one of [...splices.filter(isInsert), ...splices.filter((other) => !isInsert(other))]) splice(edit, one);
   return edit;

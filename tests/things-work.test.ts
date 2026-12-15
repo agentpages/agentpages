@@ -2,7 +2,9 @@ import { chance, type KindRule, liveThings, opsFrom, type Thing, treeOf } from "
 import { expect, test } from "vitest";
 import * as Y from "yjs";
 import { agentDoes, entriesOf, invalid, merging, opened, personPuts, readingOf, saying, thing, updateOf } from "./support/things-live.ts";
-import { refusalOf, worked } from "./support/prose-live.ts";
+import { MAX_UPDATE_BYTES, refusalOf, worked } from "./support/prose-live.ts";
+
+const withEdit = (edit: unknown): { edit: unknown; maxUpdateBytes: number } => ({ edit, maxUpdateBytes: MAX_UPDATE_BYTES });
 import { grouped, shape, sheetWith, SHEETS } from "./support/sheets.ts";
 
 const LONGEST = "z".repeat(1024);
@@ -24,7 +26,7 @@ test.each(ENDS)("[THING-2] an edit that finds no order left at the %s says what 
   merging(sheet, personPuts(sheet, { "a/place": { order } }));
   const insert = { op: "insert", root: "elements", things: [thing("n")], at: { side } };
 
-  expect(refusalOf(SHEETS.model.edit(sheet, [insert]))).toStrictEqual({ error: "LimitExceeded", code: "limit", message: "There is no place left beside a. Move a elsewhere first, such as to the other end of what it is in, and then do this again." });
+  expect(refusalOf(SHEETS.model.edit(sheet, withEdit([insert])))).toStrictEqual({ error: "LimitExceeded", code: "limit", message: "There is no place left beside a. Move a elsewhere first, such as to the other end of what it is in, and then do this again." });
   agentDoes(sheet, { op: "move", root: "elements", ids: ["a"], at: { side: other } }, insert);
   expect(shape(sheet)).toBe({ end: "a g(b c) d n", start: "n g(b c) d a" }[side]);
 });
@@ -32,7 +34,7 @@ test.each(ENDS)("[THING-2] an edit that finds no order left at the %s says what 
 const insertBetween = (first: string, second: string): unknown => {
   const sheet = sheetWith(thing("a"), thing("b"));
   merging(sheet, personPuts(sheet, { "a/place": { order: first }, "b/place": { order: second } }));
-  return refusalOf(SHEETS.model.edit(sheet, [{ op: "insert", root: "elements", things: [thing("n")], at: { side: "after", of: "a" } }]));
+  return refusalOf(SHEETS.model.edit(sheet, withEdit([{ op: "insert", root: "elements", things: [thing("n")], at: { side: "after", of: "a" } }])));
 };
 
 test("[THING-2] between two orders that leave no room the longer one is named, or the earlier one on a tie", () => {
@@ -178,11 +180,11 @@ test("[THING-1] [THING-5] [THING-6] unholdable kind refusal, single-value root e
   ]);
   const { model } = liveThings({ things: new Map([["elements", { kinds, most: 10 }]]), values: new Map([["meta", noFault]]) }, { read: () => null, plan: (input) => ({ ops: opsFrom(input), answer: () => null }) });
   const doc = { session: "s", parts: [] as Uint8Array[] };
-  expect(refusalOf(model.edit(doc, [{ op: "insert", root: "elements", things: [{ id: "g", kind: "group", holds: [{ id: "s", kind: "solo" }] }], at: { side: "end" } }]))).toMatchObject({
+  expect(refusalOf(model.edit(doc, withEdit([{ op: "insert", root: "elements", things: [{ id: "g", kind: "group", holds: [{ id: "s", kind: "solo" }] }], at: { side: "end" } }])))).toMatchObject({
     code: "parent_unfit",
     message: "g is a group and holds no solo. A solo stands in nothing.",
   });
-  const { change } = worked(model.edit(doc, [{ op: "set", root: "meta", set: { title: "hi" } }]));
+  const { change } = worked(model.edit(doc, withEdit([{ op: "set", root: "meta", set: { title: "hi" } }])));
   const metaDoc = new Y.Doc();
   Y.applyUpdate(metaDoc, updateIn(change));
   expect(metaDoc.getMap("meta").get("title")).toBe("hi");

@@ -175,7 +175,7 @@ test("[PKG-2] DocOpsSchema names the union shapes of targets and content", () =>
   ];
 
   expect(invalid.map((ops) => validate(DocOpsSchema, ops))).toMatchObject([
-    { ok: false, issues: [{ message: "Expected { find, nth?, within? }, { blocks } or { root: true }" }] },
+    { ok: false, issues: [{ message: "Expected { find, nth?, within? }, { blocks, row?, col? } or { root: true }" }] },
     { ok: false, issues: [{ message: "Expected { markdown } or { text }" }] },
     { ok: false, issues: [{ message: "Expected { markdown } or { text }" }] },
   ]);

@@ -124,8 +124,8 @@ test("[DOC-84] [PROSE-8] is told of the style an edit dropped, and of one that c
 });
 
 test.each([
-  ["delete", 'ops[0]: must be an object whose op is "insert", "replace" or "delete", such as { "op": "insert", "at": { "find": "…" }, "side": "before", "content": { "markdown": "…" } }, not the text "delete".'],
-  [{ op: "move" }, 'ops[0].op: must be "insert", "replace" or "delete", not the text "move".'],
+  ["delete", 'ops[0]: must be an object whose op is "insert", "split", "join", "move", "replace", "delete", "set" or "format", such as { "op": "insert", "at": { "find": "…" }, "side": "before", "content": { "markdown": "…" } }, not the text "delete".'],
+  [{ op: "wrap" }, 'ops[0].op: must be "insert", "split", "join", "move", "replace", "delete", "set" or "format", not the text "wrap".'],
   [{ op: "delete", target: { find: "a" }, style: 1 }, 'ops[0].style: there is no such field in op "delete". The fields are op, target, ifHash?, force?.'],
   [{ op: "replace", target: { find: "a" } }, 'ops[0].content: missing. It must be { "markdown": "…" } or { "text": "…" }.'],
   [{ op: "delete", target: { find: "a", nht: 2 } }, "ops[0].target.nht: there is no such field. Did you mean nth?"],

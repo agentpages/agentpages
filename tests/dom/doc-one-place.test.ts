@@ -1,78 +1,33 @@
+import { faultsOf, NO_FAULTS, played, turnOf } from "../support/play.ts";
 import { insertBlocks, runsIn, schema } from "@agentpages/prose";
-import { NodeSelection, TextSelection } from "prosemirror-state";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
-import { asAgent, sameYjs, seeded, together, type Typist } from "../support/doc-company.ts";
+import type { Typist } from "../support/doc-company.ts";
 import { editing, others, page, press, spansOf, type } from "../support/doc-editor.ts";
-import { addAsAgent, changeWay, goingOn, NOTHING, playOf, turnOf, wrongIn } from "../support/doc-play.ts";
-import { docEdit } from "../support/documents.ts";
-import type { LiveDoc } from "../support/live-doc.ts";
-import { inTurn } from "../support/store.ts";
+import { caretAfter } from "../support/doc-tables.ts";
+import { company, placeAt, SAID, seenBy, typedInTurns, whole } from "../support/doc-turns.ts";
+import { addAsAgent } from "../support/play-agent.ts";
+import { changeWay, goingOn } from "../support/play-people.ts";
 
-type Company = LiveDoc<Typist["opened"]>;
+/** A document, the words the caret is put after, and the text with a bar where that is. */
+const PLACES = [
+  { where: "the end of a block", markdown: "we won", after: "we won", words: "we won|" },
+  { where: "the start of a block", markdown: "one by one", after: "", words: "|one by one" },
+  { where: "the middle of a block", markdown: "we oone by one", after: "we o", words: "we o|one by one" },
+  { where: "the first cell of a table", markdown: "| won | b |\n|---|---|\n| c | d |", after: "won", words: "won|bcd" },
+  { where: "the middle of the last cell", markdown: "first\n\n| a | b |\n|---|---|\n| c | we won |\n\nlast", after: "we", words: "first\nabcwe| won\nlast" },
+  { where: "a block after two tables", markdown: "| a | b |\n|---|---|\n| c | d |\n\n| e | f |\n|---|---|\n\nwe won", after: "we", words: "abcd\nef\nwe| won" },
+];
 
-/** What two people type, in which many letters are the same. */
-const SAID = ["one too ", "two one "] as const;
+const CASES = PLACES.flatMap(({ where, ...place }) => [1, 2, 3, 4].flatMap((seed) => [0, 300, 700].map((between) => ({ where, place, seed, between }))));
 
-const TURNS = Array.from(SAID[0]).flatMap((_, at) => SAID.map((said, person) => ({ person, letter: said.charAt(at) })));
-
-const company = async (seed: number, markdown: string): Promise<Company> => {
-  sameYjs(seed);
-  const doc = await together([0, 1], seeded(seed));
-  await asAgent(doc, docEdit(700, { op: "insert", at: { root: true }, side: "end", content: { markdown } }));
-  await doc.rest();
-  return doc;
-};
-
-const typistAt = (people: readonly Typist[], at: number): Typist => {
-  const person = people[at];
-  if (person === undefined) throw new Error(`No person ${at}.`);
-  return person;
-};
-
-const placeAt = ({ opened: { view } }: Typist, pos: number): void => {
-  view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, pos)));
-};
-
-const linesOf = ({ opened: { view } }: Typist): string => view.state.doc.children.map((block) => block.textContent).join("\n");
-
-const linesOfCount = (people: readonly Typist[], count: number): [string, ...string[]] => {
-  const [one, ...rest] = people.map(linesOf);
-  if (people.length !== count || one === undefined) throw new Error(`Expected ${count} people, got ${people.length}.`);
-  return [one, ...rest];
-};
-
-const pairOf = (people: readonly Typist[]): [string, string] => {
-  const [one, other] = linesOfCount(people, 2);
-  if (other === undefined) throw new Error("Expected two people.");
-  return [one, other];
-};
-
-/** Two people type their words letter by letter in turns, each from where their caret is. */
-const typedInTurns = async (doc: Company, between: number): Promise<[string, string]> => {
-  await inTurn(TURNS, async ({ person, letter }) => {
-    const { view } = typistAt(doc.people, person).opened;
-    view.dispatch(view.state.tr.insertText(letter));
-    await doc.pass(between);
-  });
-  await doc.rest();
-  return pairOf(doc.people);
-};
-
-/** Some words that hold what two people said whole, whoever is first. */
-const whole = (words: string): string[] => [SAID, SAID.toReversed()].map((said) => words.replace("|", said.join("")));
-
-const PLACES = [["the end", "we won|"], ["the start", "|one by one"], ["the middle", "we o|one by one"]] as const;
-
-const CASES = PLACES.flatMap(([where, words]) => [1, 2, 3, 4].flatMap((seed) => [0, 300, 700].map((between) => ({ where, words, seed, between }))));
-
-test.each(CASES)("[PROSE-61] what two people type in turns at $where of a block stays whole, with $between ms between two letters (seed $seed)", async ({ words, seed, between }) => {
-  const doc = await company(seed, words.replace("|", ""));
-  doc.people.forEach((person) => { placeAt(person, words.indexOf("|") + 1); });
+test.each(CASES)("[PROSE-61] what two people type in turns at $where stays whole, with $between ms between two letters (seed $seed)", async ({ place, seed, between }) => {
+  const doc = await company(seed, place.markdown);
+  doc.people.forEach(({ opened }) => { caretAfter(opened, place.after); });
   const [one, other] = await typedInTurns(doc, between);
 
   expect(other).toBe(one);
-  expect(whole(words)).toContain(one);
+  expect(whole(place.words)).toContain(one);
 });
 
 const SEEDS = [1, 2, 3, 4, 5, 6];
@@ -96,7 +51,7 @@ test.each(SEEDS)("[PROSE-61] what two people type in turns in an empty block sta
 test.each(SEEDS)("[PROSE-61] what two people type in turns after both pressed Enter at one place stays whole (seed %i)", async (seed) => {
   const doc = await company(seed, "one");
   doc.people.forEach(enter);
-  const [one, other] = await typedInTurns(doc, 300);
+  const [one = "", other] = await typedInTurns(doc, 300);
 
   expect(other).toBe(one);
   expect(SAID.filter((said) => !one.includes(said))).toStrictEqual([]);
@@ -165,8 +120,14 @@ test("[PROSE-61] when others leave only a divider, it is selected", () => {
     insertBlocks(body, [0, [schema.node("divider", { id: "d1" })]]);
   });
 
-  expect(editor.view.state.selection).toBeInstanceOf(NodeSelection);
+  expect(editor.view.state.selection.toJSON()).toMatchObject({ type: "node" });
 });
+
+const typistAt = (people: readonly Typist[], at: number): Typist => {
+  const person = people[at];
+  if (person === undefined) throw new Error(`No person ${at}.`);
+  return person;
+};
 
 test("[PROSE-19] [PROSE-61] a caret behind an emoji stays outside it when another editor extends it", async () => {
   const doc = await company(1, "👍");
@@ -178,7 +139,7 @@ test("[PROSE-19] [PROSE-61] a caret behind an emoji stays outside it when anothe
   first.opened.view.dispatch(first.opened.view.state.tr.insertText("X"));
   await doc.rest();
 
-  expect(pairOf(doc.people)).toStrictEqual(["👍🏾X", "👍🏾X"]);
+  expect(doc.people.map(seenBy)).toStrictEqual(["👍🏾X", "👍🏾X"]);
 });
 
 const firstMarker = (body: Y.Text): Y.Map<unknown> => {
@@ -221,10 +182,10 @@ const PLAYS = Array.from({ length: 12 }, (_each, seed) => seed * 7919 + 3);
 test.each(PLAYS)("[PROSE-61] what three people go on typing at one place stays whole, over a bad network and while an agent adds blocks (play %i)", async (seed) => {
   const said = new Map<Typist, string>();
   const goOn = goingOn(said);
-  const play = await playOf(seed, { viewers: [0, 1, 2], turns: 80, turn: turnOf({ agent: [addAsAgent], people: [goOn, goOn, goOn, goOn, changeWay], often: 0.1 }) });
-  const [one, ...rest] = linesOfCount(play.doc.people, 3);
+  const play = await played({ seed, viewers: [0, 1, 2], turns: 80, turn: turnOf({ agent: [addAsAgent], people: [goOn, goOn, goOn, goOn, changeWay], often: 0.1 }) });
+  const [one = "", ...rest] = play.doc.people.map(seenBy);
 
   expect(rest).toStrictEqual([one, one]);
   expect([...said.values()].filter((words) => !one.includes(words))).toStrictEqual([]);
-  expect(await wrongIn(play)).toStrictEqual(NOTHING);
+  expect(await faultsOf(play)).toStrictEqual(NO_FAULTS);
 });

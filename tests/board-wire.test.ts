@@ -1,7 +1,7 @@
 import { createBoardDocument } from "@agentpages/board";
 import { type BoardAsk, BoardAskSchema, BoardLookSchema, type BoardOp, type BoardView, type Schema, TOOL_SCHEMAS, toolInputSchema, validate } from "@agentpages/protocol";
 import { expect, test } from "vitest";
-import { refusalOf } from "./support/prose-live.ts";
+import { MAX_UPDATE_BYTES, refusalOf } from "./support/prose-live.ts";
 import { uuid } from "./support/store.ts";
 import { saying } from "./support/things-live.ts";
 
@@ -157,7 +157,7 @@ test("[PKG-1] an answer of board_edit names its findings, whatever the size of t
 
 test("[BOARD-25] model validation sets opIndex only for ops[i] failures and handles root or non-object inputs", () => {
   const { model } = createBoardDocument({ maxElements: 10 });
-  const edit = (input: unknown): unknown => refusalOf(model.edit({ session: "s", parts: [] }, input));
+  const edit = (input: unknown): unknown => refusalOf(model.edit({ session: "s", parts: [] }, { edit: input, maxUpdateBytes: MAX_UPDATE_BYTES }));
 
   expect(edit(null)).toStrictEqual({ error: "InvalidParams", code: "op_form", message: saying(/^The input:/u) });
   expect(edit({ ops: [{ op: "paint" }], files: [] })).toMatchObject({ code: "op_form", opIndex: 0 });

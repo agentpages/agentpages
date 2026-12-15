@@ -6,25 +6,45 @@ export interface Block {
   node: Node;
   pos: number;
   index: number;
+  /** The cell that a text in a table is in. */
+  cell?: CellPlace;
 }
 
-export const blocksOf = (doc: Node): Block[] => {
+/** A cell of a table: its row and column, from 0. */
+interface CellPlace {
+  table: Block;
+  row: number;
+  col: number;
+}
+
+/** The blocks in a node, when its content starts at a position. */
+export const blocksIn = (parent: Node, start: number): Block[] => {
   const blocks: Block[] = [];
-  doc.forEach((node, pos) => {
-    blocks.push({ node, pos, index: blocks.length });
+  parent.forEach((node, offset) => {
+    blocks.push({ node, pos: start + offset, index: blocks.length });
   });
   return blocks;
 };
 
-export const endOf = ({ node, pos }: Block): number => pos + node.nodeSize;
+export const blocksOf = (doc: Node): Block[] => blocksIn(doc, 0);
+
+export const endOf = ({ node, pos }: Pick<Block, "node" | "pos">): number => pos + node.nodeSize;
 
 export const idOf = (node: Node): string => String(node.attrs.id);
 
-export const depthOf = (node: Node): number => Number(node.attrs.depth);
+/** How deep a block is. What is left of a table is in nothing. */
+export const depthOf = (node: Node): number => Number(node.attrs.depth ?? 0);
 
 export const isKind = (node: Node, ...kinds: Kind[]): boolean => kinds.some((kind) => kind === node.attrs.kind);
 
-export const isItem = (node: Node): boolean => isKind(node, "bullet", "ordered", "check");
+export const isTable = (node: Node): boolean => node.type.name === "table";
+
+export const isItem = (node: Node): boolean => isKind(node, "bullet", "ordered", "check", "toggle");
+
+export const isFootnote = (node: Node): boolean => isKind(node, "footnote");
+
+/** Whether something in a line is no word. */
+export const isAtom = (node: Node): boolean => node.isInline && !node.isText;
 
 /** The blocks from one on, while they are in. */
 const runFrom = (all: readonly Block[], { from, step, isIn }: { from: number; step: 1 | -1; isIn: (one: Block) => boolean }): Block[] => {
@@ -46,7 +66,7 @@ export const numberOf = (blocks: readonly Block[], { node, index }: Block): numb
 export const isBlank = (node: Node): boolean => isKind(node, "paragraph") && node.childCount === 0;
 
 /** Whether the deeper blocks right after a block are in it. */
-export const isHolder = (node: Node): boolean => isItem(node) || isKind(node, "quote");
+export const isHolder = (node: Node): boolean => isItem(node) || isKind(node, "quote", "footnote");
 
 /** The blocks before the first that is not in. */
 export const runOf = <T>(all: readonly T[], isIn: (one: T) => boolean): T[] => {
@@ -57,7 +77,7 @@ export const runOf = <T>(all: readonly T[], isIn: (one: T) => boolean): T[] => {
 const isDeeperThan = (block: Block) => ({ node }: Block): boolean => depthOf(node) > depthOf(block.node);
 
 const isUnder = (heading: Block) => ({ node }: Block): boolean =>
-  depthOf(node) >= depthOf(heading.node) && !(isKind(node, "heading") && Number(node.attrs.level) <= Number(heading.node.attrs.level));
+  depthOf(node) >= depthOf(heading.node) && !isFootnote(node) && !(isKind(node, "heading") && Number(node.attrs.level) <= Number(heading.node.attrs.level));
 
 /** A block and what it holds. */
 export const wholeOf = (blocks: readonly Block[], block: Block): Block[] => [
@@ -68,6 +88,13 @@ export const wholeOf = (blocks: readonly Block[], block: Block): Block[] => [
 /** A block and what it is the head of: what an item holds, or the section of a heading. */
 export const partOf = (blocks: readonly Block[], block: Block): Block[] =>
   isKind(block.node, "heading") ? [block, ...runFrom(blocks, { from: block.index + 1, step: 1, isIn: isUnder(block) })] : wholeOf(blocks, block);
+
+/** Where the footnotes at the end of a document start. */
+export const endOfText = (doc: Node): number => {
+  const blocks = blocksOf(doc);
+  const last = blocks.findLastIndex(({ node }) => !isFootnote(node) && depthOf(node) === 0);
+  return blocks.slice(last + 1).find(({ node }) => isFootnote(node))?.pos ?? doc.content.size;
+};
 
 /** Some blocks with what they hold. */
 export const wholes = (blocks: readonly Block[], some: readonly Block[]): Block[] => {

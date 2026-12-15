@@ -2,9 +2,9 @@ import { proseModel, TEXT } from "@agentpages/prose";
 import { Fragment } from "prosemirror-model";
 import { expect, test, vi } from "vitest";
 import * as Y from "yjs";
-import { idBytes, structUpdate, varString } from "./support/forged.ts";
-import { doneBy, editedIn, idAt, kept, type Kept, keyOf, markerOf, mergedInto, readText, startedByTwo, writtenAs, writtenFirst } from "./support/prose-live.ts";
+import { doneBy, editedIn, idAt, kept, type Kept, keyOf, markerOf, mergedInto, readText, startedByTwo, writtenAs, writtenFirst, MAX_UPDATE_BYTES } from "./support/prose-live.ts";
 import { stepsOf } from "./support/steps.ts";
+import { idBytes, structUpdate, varString } from "./support/forged.ts";
 
 const documentOf = (blocks: number): Kept => writtenAs(Array.from({ length: blocks }, (_, at) => `Paragraph ${String(at)} with **some** words.`).join("\n\n"));
 
@@ -88,7 +88,7 @@ test("[LIVE-3] a keystroke looks at no more of a document of 500 blocks than of 
 test("[LIVE-2] the state of a document is the same from the log, however many calls came before", () => {
   const document = documentOf(3);
   const typed = doneBy(document, (text) => { text.insert(1, "x"); });
-  proseModel.edit({ ...document, parts: [...document.parts] }, [{ op: "insert", at: { root: true }, side: "end", content: { text: "never saved" } }]);
+  proseModel.edit({ ...document, parts: [...document.parts] }, { edit: [{ op: "insert", at: { root: true }, side: "end", content: { text: "never saved" } }], maxUpdateBytes: MAX_UPDATE_BYTES });
   mergedInto(document, typed);
 
   expect(readText(document)).not.toContain("never saved");

@@ -1,5 +1,5 @@
 import * as Y from "yjs";
-import { AGAIN, TEXT } from "../model/names.js";
+import { ROOTS } from "../model/names.js";
 import { STORES } from "./digest.js";
 
 /**
@@ -13,7 +13,7 @@ type Update = ReturnType<typeof Y.decodeUpdate>;
 
 type Struct = Update["structs"][number];
 
-const CONTENTS = [Y.ContentString, Y.ContentFormat, Y.ContentAny, Y.ContentDeleted];
+const CONTENTS = [Y.ContentString, Y.ContentEmbed, Y.ContentFormat, Y.ContentAny, Y.ContentDeleted];
 
 const isKnown = ({ content }: Y.Item): boolean => CONTENTS.some((kind) => content instanceof kind) || (content instanceof Y.ContentType && content.type instanceof Y.Map);
 
@@ -26,7 +26,7 @@ const isTheStores = (yjs: Y.Doc, struct: Struct): boolean => struct.id.client >=
 const isAhead = ({ id, origin, rightOrigin, parent }: Y.Item): boolean => [origin, rightOrigin, parent].some((named) => named instanceof Y.ID && named.client === id.client && named.clock >= id.clock);
 
 /** The root that an item says it is in, if it says so and a document has none of that name. */
-const strayRoot = ({ parent }: Y.Item): string | undefined => (typeof parent === "string" && parent !== TEXT && parent !== AGAIN ? parent : undefined);
+const strayRoot = ({ parent }: Y.Item): string | undefined => (typeof parent === "string" && !ROOTS.includes(parent) ? parent : undefined);
 
 const itemFault = (item: Y.Item): string | undefined => {
   if (!isKnown(item)) return "The update is not one of a document: it holds content that a document has not.";

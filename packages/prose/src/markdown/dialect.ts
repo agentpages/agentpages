@@ -10,9 +10,9 @@ import { gfm } from "micromark-extension-gfm";
 export interface Parsed {
   tree: Root;
   /** How far to the right each list starts. */
-  columns: ReadonlyMap<unknown, number>;
+  columns: Map<unknown, number>;
   /** How each directive was written. */
-  directives: ReadonlyMap<unknown, string>;
+  directives: Map<unknown, string>;
   /** The last code fence was never closed. */
   isCut: boolean;
 }

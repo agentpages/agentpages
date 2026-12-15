@@ -46,11 +46,11 @@ export const modelOf = (layout: DocumentLayout, { read, plan }: ThingsModel): Li
         return changeBy(yjs, () => merged(yjs, [layout, document, update]));
       }),
     restore: (document, earlier) => made(heldIn(document.parts), [document, entriesIn(heldIn(earlier), roots)]),
-    edit: (document, asked) =>
+    edit: (document, { edit }) =>
       verdictOf(() => {
         const yjs = heldIn(document.parts);
         const basis = { layout, entries: entriesIn(yjs, roots), random: chance(yjs, document) };
-        const { ops, answer } = plan(asked, basis);
+        const { ops, answer } = plan(edit, basis);
         const entries = applied(basis, ops);
         return { change: made(yjs, [document, entries]), answer: answer(entries) };
       }),

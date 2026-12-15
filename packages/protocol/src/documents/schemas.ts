@@ -6,7 +6,8 @@ import { sealed } from "../common/seal.js";
 import type { Schema } from "../common/validate.js";
 import { listedOps } from "./listed-ops.js";
 import type { DocEditParams, DocReadParams, DocTools } from "./tools.js";
-import type { DocContent, DocOp, DocTarget, DocView } from "./types.js";
+import type { DocBlocks, DocColor, DocContent, DocOp, DocPlaces, DocQuote, DocSide, DocTarget, DocView } from "./types.js";
+import { DOC_ALIGNS, DOC_COLORS, DOC_FONTS, DOC_KINDS, DOC_WIDTHS } from "./values.js";
 
 const words = (description: string): Raw<string> => described(v.string(), description);
 
@@ -14,15 +15,30 @@ const SoughtSchema: Raw<string> = told(v.pipe(v.string(), v.regex(QUOTE_PATTERN)
 
 const BlockIdSchema: Raw<string> = told(v.string(), 'the id of a block, such as "k3f9a"');
 
-const NthSchema: Raw<number> = told(v.pipe(CountSchema, v.minValue(1)), "a whole number from 1");
+const OrdinalSchema: Raw<number> = told(v.pipe(CountSchema, v.minValue(1)), "a whole number from 1");
 
-const TargetSchema: Raw<DocTarget> = oneOf("{ find, nth?, within? }, { blocks } or { root: true }", [
-  closed({
-    find: described(SoughtSchema, "Words of one block, quoted as they are."),
-    nth: v.exactOptional(described(NthSchema, "Which one, from 1, when they are there more than once.")),
-    within: v.exactOptional(described(BlockIdSchema, "The id of a block, or of the heading of a section, to look in.")),
-  }),
-  closed({ blocks: described(told(v.pipe(v.array(BlockIdSchema), v.minLength(1)), "a list of at least one id of a block, such as [\"k3f9a\"]"), "Ids of whole blocks, such as `k3f9a`.") }),
+const QuoteSchema: Raw<DocQuote> = closed({
+  find: described(SoughtSchema, "Words of one block, quoted as they are."),
+  nth: v.exactOptional(described(OrdinalSchema, "Which one, from 1, when they are there more than once.")),
+  within: v.exactOptional(described(BlockIdSchema, "The id of a block, or of the heading of a section, to look in.")),
+});
+
+const BLOCKS = described(
+  told(v.pipe(v.array(BlockIdSchema), v.minLength(1)), 'a list of at least one id of a block, such as ["k3f9a"]'),
+  "Ids of whole blocks, such as `k3f9a`.",
+);
+
+const BlocksSchema: Raw<DocBlocks> = closed({ blocks: BLOCKS });
+
+const PlacesSchema: Raw<DocPlaces> = closed({
+  blocks: BLOCKS,
+  row: v.exactOptional(described(OrdinalSchema, "With `row`, `col` or both, a row, a column or a cell of the table that `blocks` names, from 1.")),
+  col: v.exactOptional(OrdinalSchema),
+});
+
+const TargetSchema: Raw<DocTarget> = oneOf("{ find, nth?, within? }, { blocks, row?, col? } or { root: true }", [
+  QuoteSchema,
+  PlacesSchema,
   closed({ root: described(v.literal(true), "The whole document.") }),
 ]);
 
@@ -31,10 +47,11 @@ const SaidSchema: Raw<string> = told(SoughtSchema, "text with at least one lette
 /** What an insert brings, which is never nothing. */
 const BroughtSchema: Raw<DocContent> = oneOf("{ markdown } or { text }", [closed({ markdown: SaidSchema }), closed({ text: SaidSchema })]);
 
+const MARKDOWN =
+  "Headings, lists, tasks, quotes, code, links, `---`, `[^1]` footnotes, pipe tables. `::pending[Risks: what could slip]` keeps a place for a section you write later. The guide `styling` has the rest: colours, toggles, a table of contents.";
+
 const ContentSchema: Raw<DocContent> = oneOf("{ markdown } or { text }", [
-  closed({
-    markdown: words("Headings, lists, tasks, quotes, code, links, `---`. `::pending[Risks: what could slip]` keeps a place for a section you write later."),
-  }),
+  closed({ markdown: words(MARKDOWN) }),
   closed({ text: words("Words in line. In a replace they keep the style of those they reword.") }),
 ]);
 
@@ -45,13 +62,58 @@ const guard = {
 
 const SIDE = "The `end` of a heading is the end of its section.";
 
+const SideSchema: Raw<DocSide> = described(v.picklist(["before", "after", "start", "end"]), SIDE);
+
+const attrs = {
+  kind: v.exactOptional(described(v.picklist(DOC_KINDS), "What the blocks become. They keep their ids, words and comments.")),
+  level: v.exactOptional(described(v.picklist([1, 2, 3, 4, 5, 6]), "Of a heading.")),
+  checked: v.exactOptional(v.boolean()),
+  start: v.exactOptional(described(CountSchema, "The first number of a numbered list.")),
+  language: v.exactOptional(v.string()),
+  align: v.exactOptional(v.picklist(DOC_ALIGNS)),
+};
+
+const ColorSchema: Raw<DocColor | false> = told(v.union([v.picklist(DOC_COLORS), v.literal(false)]), `${DOC_COLORS.map((color) => `"${color}"`).join(", ")} or false`);
+
+const SPAN = "How many columns a cell is in. More than 1 merges, 1 splits.";
+
+const cellAttrs = {
+  color: v.exactOptional(ColorSchema),
+  header: v.exactOptional(described(v.boolean(), "Whether the first row of a table is one.")),
+  colspan: v.exactOptional(described(OrdinalSchema, SPAN)),
+  rowspan: v.exactOptional(OrdinalSchema),
+};
+
+const look = {
+  font: v.exactOptional(described(v.picklist(DOC_FONTS), "Of the document, like `headingFont` and `width`: its target is `root`.")),
+  headingFont: v.exactOptional(v.picklist(DOC_FONTS)),
+  width: v.exactOptional(described(told(v.union([v.picklist(DOC_WIDTHS), CountSchema]), '"normal", "wide" or a whole number of pixels'), "Or of a column, in pixels.")),
+};
+
+const styles = {
+  bold: v.exactOptional(described(v.boolean(), "Set with `true`, and taken away with `false`.")),
+  italic: v.exactOptional(v.boolean()),
+  underline: v.exactOptional(v.boolean()),
+  strike: v.exactOptional(v.boolean()),
+  code: v.exactOptional(v.boolean()),
+  highlight: v.exactOptional(ColorSchema),
+  color: v.exactOptional(described(ColorSchema, "Of words, and in a `set` of cells.")),
+  link: v.exactOptional(described(told(v.union([v.string(), v.literal(false)]), "an address, # and the id of a heading, or false"), "An address, or `#` and the id of a heading.")),
+};
+
 const op = <Name extends DocOp["op"], Fields extends v.ObjectEntries>(name: Name, fields: Fields): v.StrictObjectSchema<{ op: v.LiteralSchema<Name, undefined> } & Fields, undefined> =>
   closed({ op: v.literal(name), ...fields });
 
+/** Of the forms that share a field, the last takes the most of it, as `listedOps` asks. */
 const FormsSchema = v.variant("op", [
-  op("insert", { at: TargetSchema, side: described(v.picklist(["before", "after", "start", "end"]), SIDE), content: BroughtSchema }),
+  op("insert", { at: TargetSchema, side: SideSchema, content: BroughtSchema }),
+  op("split", { target: QuoteSchema }),
+  op("join", { target: BlocksSchema }),
+  op("move", { target: BlocksSchema, at: TargetSchema, side: SideSchema }),
   op("replace", { target: TargetSchema, content: ContentSchema, ...guard }),
   op("delete", { target: TargetSchema, ...guard }),
+  op("set", { target: TargetSchema, ...attrs, ...cellAttrs, ...look }),
+  op("format", { target: TargetSchema, ...styles }),
 ]);
 
 const OpsSchema: Raw<DocOp[]> = v.array(FormsSchema);

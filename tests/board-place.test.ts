@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { boxOn, elementOn, point } from "./support/board.ts";
-import { arrow, editBoard, startBoard, sticky } from "./support/board-agent.ts";
+import { arrow, editBoard, startBoard, sticky, withOps } from "./support/board-agent.ts";
 import { refusalOf } from "./support/prose-live.ts";
 import { readingOf, saying } from "./support/things-live.ts";
 
@@ -41,7 +41,7 @@ test("[BOARD-3] [BOARD-4] [BOARD-33] empty groups, partial groups, and inserted 
   expect(elementOn(board, "gl")).toMatchObject({ from: point(10, 20), to: point(60, 70) });
   editBoard(board, { op: "place", target: { element: "empty" }, at: point(0, 0) });
   editBoard(board, { op: "copy", target: { element: "empty" } });
-  expect(refusalOf(board.of.model.edit(board, { ops: [{ op: "copy", target: { element: "empty" }, at: { beside: "missing", side: "right" } }], files: [] }))).toMatchObject({ code: "target_none" });
+  expect(refusalOf(board.of.model.edit(board, withOps([{ op: "copy", target: { element: "empty" }, at: { beside: "missing", side: "right" } }])))).toMatchObject({ code: "target_none" });
   editBoard(board, { op: "insert", elements: [{ id: "empty2", kind: "group" }], arrange: { as: "row" } });
   editBoard(board, { op: "insert", elements: [{ id: "movedLine", kind: "line", from: point(10, 20), to: point(60, 70) }], at: point(200, 300) });
   expect(elementOn(board, "movedLine")).toMatchObject({ from: point(200, 300), to: point(250, 350) });
@@ -59,12 +59,12 @@ test("[BOARD-3] [BOARD-4] [BOARD-33] empty groups, partial groups, and inserted 
 
 test("[BOARD-6] [BOARD-2] refusals distinguish set from insert allowed properties, name fields, and notice empty element targets", () => {
   const board = startBoard(sticky("a"));
-  const setUnknown = refusalOf(board.of.model.edit(board, { ops: [{ op: "set", target: { element: "a" }, set: { shape: "rect" } }], files: [] }));
-  const insertUnknown = refusalOf(board.of.model.edit(board, { ops: [{ op: "insert", elements: [{ kind: "sticky", shape: "rect" }] }], files: [] }));
-  const badIn = refusalOf(board.of.model.edit(board, { ops: [{ op: "insert", elements: [sticky("n")], in: "missing" }], files: [] }));
-  const badDelete = refusalOf(board.of.model.edit(board, { ops: [{ op: "delete", target: { element: "missing" } }], files: [] }));
-  const badSet = refusalOf(board.of.model.edit(board, { ops: [{ op: "set", target: { element: "missing" }, set: { fill: "blue" } }], files: [] }));
-  const unnamedEnd = refusalOf(board.of.model.edit(board, { ops: [{ op: "insert", elements: [{ kind: "sticky" }, arrow("missing", "a")] }], files: [] }));
+  const setUnknown = refusalOf(board.of.model.edit(board, withOps([{ op: "set", target: { element: "a" }, set: { shape: "rect" } }])));
+  const insertUnknown = refusalOf(board.of.model.edit(board, withOps([{ op: "insert", elements: [{ kind: "sticky", shape: "rect" }] }])));
+  const badIn = refusalOf(board.of.model.edit(board, withOps([{ op: "insert", elements: [sticky("n")], in: "missing" }])));
+  const badDelete = refusalOf(board.of.model.edit(board, withOps([{ op: "delete", target: { element: "missing" } }])));
+  const badSet = refusalOf(board.of.model.edit(board, withOps([{ op: "set", target: { element: "missing" }, set: { fill: "blue" } }])));
+  const unnamedEnd = refusalOf(board.of.model.edit(board, withOps([{ op: "insert", elements: [{ kind: "sticky" }, arrow("missing", "a")] }])));
 
   expect(setUnknown).toMatchObject({ code: "attribute_unknown", message: saying(/^ops\[0\] set target: sticky\.shape received "rect"\. Allowed: size, fill, text, text-size, text-align\.$/u) });
   expect(insertUnknown).toMatchObject({ code: "attribute_unknown", message: saying(/^ops\[0\] insert elements: sticky\.shape received "rect"\. Allowed: at, size, fill, text, text-size, text-align\.$/u) });

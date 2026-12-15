@@ -1,7 +1,7 @@
 import { createBoardDocument, readBoard, type Board } from "@agentpages/board";
 import { TOOL_SCHEMAS, type BoardEdited, type BoardLook, type BoardOp, type NewBoardElement, type Schema, validate } from "@agentpages/protocol";
 import { type Open, readingOf } from "./things-live.ts";
-import { kept, save, worked } from "./prose-live.ts";
+import { kept, MAX_UPDATE_BYTES, save, worked } from "./prose-live.ts";
 
 const answer = <T>(schema: Schema<T>, result: unknown): T => {
   if (typeof result !== "object" || result === null) throw new Error("Expected a board answer.");
@@ -10,8 +10,13 @@ const answer = <T>(schema: Schema<T>, result: unknown): T => {
   return check.value;
 };
 
+export const withOps = (ops: unknown[], files: string[] = []): { edit: unknown; maxUpdateBytes: number } => ({
+  edit: { ops, files },
+  maxUpdateBytes: MAX_UPDATE_BYTES,
+});
+
 export const editBoard = (board: Open<Board>, ...ops: BoardOp[]): BoardEdited => {
-  const made = worked(board.of.model.edit(board, { ops, files: ["photo"] }));
+  const made = worked(board.of.model.edit(board, withOps(ops, ["photo"])));
   save(board, made.change);
   const { text, notices, findings } = answer(TOOL_SCHEMAS.board_edit.result, made.answer);
   return { text, notices, findings };

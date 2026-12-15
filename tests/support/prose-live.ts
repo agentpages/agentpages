@@ -1,8 +1,11 @@
 import type { LiveChange, LiveDocument, LiveEdited, LiveVerdict } from "@agentpages/protocol";
-import { proseModel, runsIn, TEXT } from "@agentpages/prose";
+import { proseModel, runsIn, sayRedone, TEXT } from "@agentpages/prose";
 import { vi } from "vitest";
 import * as Y from "yjs";
 import { type Letters, textAt } from "./body.ts";
+
+/** The most bytes of an update that a Store of the tests takes. */
+export const MAX_UPDATE_BYTES = 100_000;
 
 /** What a verdict holds, of a request that must work. */
 export const worked = <T>(verdict: LiveVerdict<T>): T => {
@@ -43,7 +46,7 @@ export const docFrom = (state: Uint8Array): Y.Doc => {
 export const writtenAs = (markdown: string): Kept => {
   const document = kept();
   const edit = { op: "insert", at: { root: true }, side: "end", content: { markdown } };
-  save(document, worked(proseModel.edit(document, [edit])).change);
+  save(document, worked(proseModel.edit(document, { edit: [edit], maxUpdateBytes: MAX_UPDATE_BYTES })).change);
   return document;
 };
 
@@ -58,6 +61,15 @@ export const doneBy = (document: LiveDocument, change: (text: Y.Text, yjs: Y.Doc
     change(yjs.getText(TEXT), yjs);
   });
   return made.update;
+};
+
+/** A person at a document, with undo as an editor has it, who sees nothing that others do meanwhile. */
+export const personAt = (document: Kept): { text: Y.Text; history: Y.UndoManager; save: () => void } => {
+  const yjs = docFrom(proseModel.state(document));
+  const text = yjs.getText(TEXT);
+  const history = new Y.UndoManager(text);
+  history.on("stack-item-popped", ({ stackItem }) => { sayRedone(text, { undone: stackItem, rest: [], most: Infinity }); });
+  return { text, history, save: () => { mergedInto(document, Y.encodeStateAsUpdate(yjs, Y.encodeStateVector(docFrom(proseModel.state(document))))); } };
 };
 
 /** A change that a person's update makes. It is saved. */
@@ -96,7 +108,7 @@ export const refusalOf = (verdict: LiveVerdict<unknown>): unknown => (verdict.ok
 
 /** An agent's edit, saved. */
 export const editedIn = (document: Kept, ...ops: unknown[]): LiveEdited => {
-  const made = worked(proseModel.edit(document, ops));
+  const made = worked(proseModel.edit(document, { edit: ops, maxUpdateBytes: MAX_UPDATE_BYTES }));
   save(document, made.change);
   return made;
 };
@@ -105,7 +117,7 @@ export const editedIn = (document: Kept, ...ops: unknown[]): LiveEdited => {
 export const idAt = (text: Y.Text, at: number): Y.ID => Y.createRelativePositionFromTypeIndex(text, at).item ?? Y.createID(0, 0);
 
 /** A letter as `again` names it. */
-export const keyOf = ({ client, clock }: Y.ID): string => `${String(client)}.${String(clock)}`;
+export const keyOf = (id: Y.ID): string => [id.client, id.clock].join(".");
 
 /** The ids Yjs gave the letters of a block. */
 export const letterIds = (document: LiveDocument, block: number): string[] => {
@@ -121,6 +133,68 @@ export const blocksOf = (document: LiveDocument): string[] =>
   readText(document, "outline").split("\n").slice(1).map((line) => line.replace(/^@\w+ [0-9a-f]{8} ?/u, ""));
 
 export const idsOf = (document: LiveDocument): string[] => [...readText(document, "outline").matchAll(/^@(\w+)/gmu)].map(([, id = ""]) => id).slice(1);
+
+type Struct = Y.Item | Y.GC | Y.Skip;
+
+const movedTo = (id: Y.ID, [from, to]: [number, number]): Y.ID => (id.client === from ? Y.createID(to, id.clock) : id);
+
+/** What is said of letters written again names clients too. */
+const moveSaid = (item: Y.Item, [from, to]: [number, number]): void => {
+  const { content, parentSub } = item;
+  if (!(content instanceof Y.ContentAny) || !/^\d+\.\d+$/u.test(parentSub ?? "")) return;
+  item.parentSub = String(parentSub).replace(new RegExp(`^${String(from)}\\.`, "u"), `${String(to)}.`);
+  content.arr = content.arr.map((value) => String(value).replace(`.${String(from)}.`, `.${String(to)}.`));
+};
+
+const moveStruct = (struct: Struct, clients: [number, number]): void => {
+  struct.id = movedTo(struct.id, clients);
+  if (!(struct instanceof Y.Item)) return;
+  moveSaid(struct, clients);
+  struct.origin = struct.origin && movedTo(struct.origin, clients);
+  struct.rightOrigin = struct.rightOrigin && movedTo(struct.rightOrigin, clients);
+  if (struct.parent instanceof Y.ID) struct.parent = movedTo(struct.parent, clients);
+};
+
+const writeStructs = (encoder: Y.UpdateEncoderV1, structs: readonly Struct[]): void => {
+  const [first] = structs;
+  if (first === undefined) {
+    encoder.writeLen(0);
+    return;
+  }
+  encoder.writeLen(1);
+  encoder.writeLen(structs.length);
+  encoder.writeClient(first.id.client);
+  encoder.writeLen(first.id.clock);
+  for (const struct of structs) struct.write(encoder, 0);
+};
+
+const writeDeletes = (encoder: Y.UpdateEncoderV1, clients: Map<number, { clock: number; len: number }[]>): void => {
+  encoder.writeLen(clients.size);
+  for (const [client, deletes] of clients) {
+    encoder.writeClient(client);
+    encoder.writeLen(deletes.length);
+    for (const { clock, len } of deletes) {
+      encoder.writeDsClock(clock);
+      encoder.writeDsLen(len);
+    }
+  }
+};
+
+/** The Yjs client that wrote into a copy of a document and not into the document. */
+export const clientIn = (copy: LiveDocument, document: LiveDocument): number => {
+  const known = Y.decodeStateVector(Y.encodeStateVectorFromUpdate(proseModel.state(document)));
+  return [...Y.decodeStateVector(Y.encodeStateVectorFromUpdate(proseModel.state(copy))).keys()].find((each) => !known.has(each)) ?? 0;
+};
+
+/** An update of a Store session's client, as an editor with a client of its own would have sent it. */
+export const byEditor = (update: Uint8Array, clients: [number, number]): Uint8Array => {
+  const { structs, ds } = Y.decodeUpdate(update);
+  for (const struct of structs) moveStruct(struct, clients);
+  const encoder = new Y.UpdateEncoderV1();
+  writeStructs(encoder, structs);
+  writeDeletes(encoder, new Map([...ds.clients].map(([at, deletes]) => [at === clients[0] ? clients[1] : at, deletes])));
+  return encoder.toUint8Array();
+};
 
 /** How many documents Yjs holds while something is done. */
 export const heldIn = (act: () => void): number => {

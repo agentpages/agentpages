@@ -75,14 +75,10 @@ test.each<[string, string[], string]>([
   ["**![a](https://a.io)**", ["![a](https://a.io):bold"], "![a](https://a.io)"],
   ["<u>", ["<u>"], "<u>"],
   ["<div>\n\na", ["<div>", "a"], "<div>"],
-  ["| a | b |\n|---|---|\n| 1 | 2 |", ["| a | b ||| - | - ||| 1 | 2 |"], "| a | b | | - | - | | 1 | 2 |"],
-  ["::toc", ["::toc"], "::toc"],
   [":::pending[x]\n:::", [":::pending[x]|:::"], ":::pending[x] :::"],
   ["a <!X <br> b", ["a <!X <br> b"], "<!X <br>"],
   ["- a\n\n  <div>", ["- a", "  <div>"], "<div>"],
-  ["[1][1] a[^1]\n\n[1]: https://a.io\n\n[^1]: b", ["1:https://a.io  a[^1]", "[^1]: b"], "[^1]"],
   [":::note\na\n:::", [":::note|a|:::"], ":::note a :::"],
-  ["a[^1]\n\n[^1]: b", ["a[^1]", "[^1]: b"], "[^1]"],
   ["[a]: https://a.io", ["[a]: https://a.io"], "[a]: https://a.io"],
   [`<a ${"b".repeat(60)}>`, [`<a ${"b".repeat(60)}>`], `<a ${"b".repeat(57)}…`],
 ])("[PROSE-16] %s stays as text, and a notice says so", (...[markdown, shape, named]) => {
@@ -103,6 +99,13 @@ test.each<[string, string, RegExp]>([
   ["new lines that are not", String.raw`# a\n\nbcd`, /^It has \\n as two characters/u],
 ])("[PROSE-16] %s has a notice", (...[, markdown, notice]) => {
   expect(parseMarkdown(markdown).notices).toStrictEqual([expect.stringMatching(notice)]);
+});
+
+test("[PROSE-16] a callout is a quote, and a notice says what to send", () => {
+  const notice = "There are no callouts, so [!NOTE] stays as text. Start the quote with a bold word in its place, such as > **Note:**";
+  const notices = ["> [!NOTE]\n> Pay first.", "[!NOTE]", "> See [!NOTE]", "> [!NOTE", "> [NOTE]"].map((markdown) => parseMarkdown(markdown).notices);
+
+  expect(notices).toStrictEqual([[notice], [], [], [], []]);
 });
 
 test.each(["```md\na\n```\n\nb", "```markdowns\na\n```", "```amd\na\n```", "```ts\na\n```", "a\\nb\nc", "a\nb\\nc", "a\\nb\nc\\nd\n", "# md"])("[PROSE-16] %j has no notice", (markdown) => {

@@ -9,6 +9,8 @@ export interface MergeEffect {
   removed: Y.Item[];
   /** The markers that it brought, or whose attributes it brought or removed, and that are there. */
   markers: Set<Y.Map<unknown>>;
+  /** Whether it brought a letter, an atom or a marker, by its id. */
+  isNew: (id: Y.ID) => boolean;
 }
 
 /** Where the first struct of a client that a transaction brought is among all of that client. */
@@ -37,7 +39,7 @@ const markerOf = (text: Y.Text, { parent, content }: Y.Item): Y.Map<unknown>[] =
 };
 
 /** The markers that some items are, or are attributes of, but for those that went. What Yjs brings to a marker that was gone is gone too. */
-const markersOf = (text: Y.Text, { brought, removed }: Omit<MergeEffect, "markers">): Set<Y.Map<unknown>> => {
+const markersOf = (text: Y.Text, { brought, removed }: Pick<MergeEffect, "brought" | "removed">): Set<Y.Map<unknown>> => {
   const gone = new Set(removed.map(({ content }) => (content instanceof Y.ContentType ? content.type : null)));
   const touched = [...brought.filter(({ deleted }) => !deleted), ...removed];
   return new Set(touched.flatMap((item) => markerOf(text, item)).filter((marker) => !gone.has(marker)));
@@ -45,5 +47,5 @@ const markersOf = (text: Y.Text, { brought, removed }: Omit<MergeEffect, "marker
 
 export const touchedBy = (transaction: Y.Transaction): MergeEffect => {
   const items = { brought: broughtBy(transaction), removed: removedBy(transaction) };
-  return { ...items, markers: markersOf(textOf(transaction.doc), items) };
+  return { ...items, markers: markersOf(textOf(transaction.doc), items), isNew: ({ client, clock }) => clock >= (transaction.beforeState.get(client) ?? 0) };
 };

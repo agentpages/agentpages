@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import * as Y from "yjs";
 import { agentDoes, entriesOf, insertAt, invalid, merging, type Open, opened, personPuts, personWrites, readingOf, saying, thing, updateOf } from "./support/things-live.ts";
-import { docFrom, refusalOf } from "./support/prose-live.ts";
+import { docFrom, MAX_UPDATE_BYTES, refusalOf } from "./support/prose-live.ts";
 import { bothAfterBroken, ODD, wrongAfterBroken } from "./support/hostile.ts";
 import type { Random } from "./support/random.ts";
 import { grouped, SHEETS } from "./support/sheets.ts";
@@ -224,7 +224,7 @@ test("[THING-11] [LIVE-3] an update with bytes changed is refused or merges, and
 
 /** What an agent's first edit of a document with a session writes. */
 const firstEdit = (session: string): Uint8Array[] => {
-  const verdict = SHEETS.model.edit({ session, parts: [] }, [{ op: "insert", root: "elements", things: [{ kind: "text" }], at: { side: "end" } }]);
+  const verdict = SHEETS.model.edit({ session, parts: [] }, { edit: [{ op: "insert", root: "elements", things: [{ kind: "text" }], at: { side: "end" } }], maxUpdateBytes: MAX_UPDATE_BYTES });
   return verdict.ok && verdict.value.change !== null ? [verdict.value.change.update] : [];
 };
 

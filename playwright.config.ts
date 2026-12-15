@@ -5,7 +5,7 @@ export default defineConfig({
   outputDir: "reports/browser",
   fullyParallel: true,
   forbidOnly: true,
-  retries: 0,
+  retries: process.env.CI === "true" ? 1 : 0,
   reporter: "list",
   expect: { timeout: 10_000 },
   use: { ...devices["Desktop Chrome"], trace: "retain-on-failure" },

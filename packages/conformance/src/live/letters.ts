@@ -106,7 +106,7 @@ export const lettersModel: LiveModel = {
   writers,
   merge,
   restore,
-  edit: ({ session, parts }, edit) => {
+  edit: ({ session, parts }, { edit }) => {
     const before = folded(parts);
     if (typeof edit !== "string") return refuse("InvalidParams", "An edit is a text.");
     if (textOf(before).endsWith("!")) return refuse("Conflict", "The text takes no more letters.");

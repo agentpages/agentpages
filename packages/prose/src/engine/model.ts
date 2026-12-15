@@ -3,11 +3,11 @@ import { edit } from "../edit/edit.js";
 import { read } from "../read/read.js";
 import { malformed } from "./admit.js";
 import { changing, type Made, readIn, stateOf } from "./cache.js";
+import { editWritten } from "./edited.js";
 import { folded, recorded } from "./fold.js";
+import { largeRowIn } from "./large.js";
 import { mergeOf, writersOf } from "./merge.js";
-import { randomIn, writing } from "./repair.js";
-import { restoreWritten } from "./restored.js";
-import { written } from "./write.js";
+import { randomIn, restored, writing } from "./repair.js";
 
 const checked = <T>(schema: Schema<T>, input: unknown): LiveVerdict<T> => {
   const result = validate(schema, input);
@@ -16,7 +16,7 @@ const checked = <T>(schema: Schema<T>, input: unknown): LiveVerdict<T> => {
   return malformed([[path].flat().join("."), message].filter(Boolean).join(": "));
 };
 
-const editOf: LiveModel["edit"] = (document, asked) => {
+const editOf: LiveModel["edit"] = (document, { edit: asked, maxUpdateBytes }) => {
   const ops = checked(DocOpsSchema, asked);
   if (!ops.ok) return ops;
   const was = readIn(document);
@@ -24,8 +24,10 @@ const editOf: LiveModel["edit"] = (document, asked) => {
     const result = edit(was, { ops: ops.value, random: randomIn(yjs, document) });
     if ("refusal" in result) return [null, { ok: false, refusal: result.refusal }];
     const { transform, text, notices } = result;
+    const tooLarge = largeRowIn({ was, now: transform.doc, maxUpdateBytes });
+    if (tooLarge !== undefined) return [null, { ok: false, refusal: tooLarge }];
     const change = recorded(yjs);
-    writing(yjs, [document, () => { written(yjs, [was, transform.doc]); }]);
+    writing(yjs, [document, () => { editWritten(yjs, transform); }]);
     const made = change();
     return [made, { ok: true, value: { change: made, answer: { text, notices } } }];
   });
@@ -36,8 +38,7 @@ const restoreOf: LiveModel["restore"] = (document, earlier) => {
   return changing(document, (yjs): [Made, LiveChange | null] => {
     const change = recorded(yjs);
     const past = folded(earlier);
-    writing(yjs, [document, () => { restoreWritten(yjs, [now, past]); }]);
-    const made = change();
+    const made = change(restored(yjs, { document, now, past }));
     return [made, made];
   });
 };

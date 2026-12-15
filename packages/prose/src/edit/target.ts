@@ -1,6 +1,7 @@
 import type { DocTarget } from "@agentpages/protocol";
 import { type Block, idOf, partOf } from "../model/places.js";
 import { Refused } from "../model/refusal.js";
+import { outermost } from "../model/tables/grid.js";
 import { cut } from "../model/text.js";
 import { closest, find, type Hit, pendingWith, runsAcross } from "../read/find.js";
 import { hitLines } from "../read/hits.js";
@@ -19,12 +20,12 @@ const notFound = (blocks: readonly Block[], quote: string): Refused => {
   }
   const across = runsAcross(blocks, quote);
   if (across.length > 0) {
-    const ids = JSON.stringify(across.map(({ node }) => idOf(node)));
-    return new Refused("find_none", { message: `Those words run across blocks. Quote words of one block, or send blocks: ${ids}.`, current: viewIn(blocks, across) });
+    const ids = JSON.stringify(outermost(across).map(({ node }) => idOf(node)));
+    return new Refused("find_none", { message: `Those words run across blocks. Quote words of one block, or send blocks: ${ids}.`, current: viewIn(blocks, outermost(across)) });
   }
   const alike = closest(blocks, quote);
   const message = `"${cut(quote, 60)}" is not there. ${alike.length > 0 ? "current has what is closest: quote that as it is." : "current has how each block starts: read the one you mean, and quote it as it is."}`;
-  return new Refused("find_none", { message, current: alike.length > 0 ? viewIn(blocks, alike) : outlineOf(blocks) });
+  return new Refused("find_none", { message, current: alike.length > 0 ? viewIn(blocks, outermost(alike)) : outlineOf(blocks) });
 };
 
 /** The one place that a quote is at. */

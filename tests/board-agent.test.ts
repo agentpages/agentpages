@@ -2,7 +2,7 @@ import { createBoardDocument } from "@agentpages/board";
 import type { BoardOp, NewBoardElement } from "@agentpages/protocol";
 import { expect, test } from "vitest";
 import { boxOn, elementOn, idsOn, point } from "./support/board.ts";
-import { arrow, editBoard, look, startBoard, sticky } from "./support/board-agent.ts";
+import { arrow, editBoard, look, startBoard, sticky, withOps } from "./support/board-agent.ts";
 import { readingOf, saying } from "./support/things-live.ts";
 import { refusalOf } from "./support/prose-live.ts";
 
@@ -71,7 +71,7 @@ test("[BOARD-5] a changed child invalidates the hash of a group, and force delet
   const ifHash = String(look(board).split("\n")[1]?.split(" ")[1]);
   editBoard(board, { op: "set", target: a, set: { text: "Changed" } });
   const remove = { op: "delete", target: group, ifHash } as const;
-  expect(refusalOf(board.of.model.edit(board, { ops: [remove], files: [] }))).toMatchObject({ error: "Conflict", code: "guard_mismatch", message: saying(/hash is/u) });
+  expect(refusalOf(board.of.model.edit(board, withOps([remove])))).toMatchObject({ error: "Conflict", code: "guard_mismatch", message: saying(/hash is/u) });
   editBoard(board, { ...remove, force: true });
   expect(idsOn(board)).toStrictEqual([]);
 });
@@ -112,7 +112,7 @@ test.each(failures)("[BOARD-6] [BOARD-2] %s refuses the entire call and explains
   const board = startBoard(sticky("a"), { kind: "group", id: "g", holds: [{ id: "inner", kind: "group" }] }, { id: "p", kind: "pen", points: "0,0" }, { ...arrow("a", "a"), id: "l", to: { x: 500, y: 0 } });
   const before = look(board);
   const ops = [{ op: "set", target: a, set: { text: "temporary" } }, op];
-  const result = refusalOf(board.of.model.edit(board, { ops, files: [] }));
+  const result = refusalOf(board.of.model.edit(board, withOps(ops)));
   const error = errorFor(code);
   expect(result).toStrictEqual({ error, code, opIndex: 1, message: saying(detail) });
   expect(result).toMatchObject({ message: saying(/^ops\[1\] /u) });
@@ -122,16 +122,16 @@ test.each(failures)("[BOARD-6] [BOARD-2] %s refuses the entire call and explains
 test("[BOARD-6] [BOARD-15] count and nesting limits name the offending op", () => {
   const board = startBoard(sticky("a"));
   const { model } = createBoardDocument({ maxElements: 1 });
-  expect(refusalOf(model.edit(board, { ops: [put(sticky("b"))], files: [] }))).toStrictEqual({
+  expect(refusalOf(model.edit(board, withOps([put(sticky("b"))])))).toStrictEqual({
     error: "LimitExceeded", code: "limit", opIndex: 0, message: "ops[0] insert elements: elements would hold 2 and may hold 1: 1 too many.",
   });
   const deep = Array.from({ length: 64 }).reduce<NewBoardElement>((child) => ({ kind: "group", holds: [child] }), sticky("bottom"));
-  expect(refusalOf(board.of.model.edit(board, { ops: [put(deep)], files: [] }))).toMatchObject({ code: "limit", opIndex: 0, message: saying(/bottom.*64 deep/u) });
+  expect(refusalOf(board.of.model.edit(board, withOps([put(deep)])))).toMatchObject({ code: "limit", opIndex: 0, message: saying(/bottom.*64 deep/u) });
 });
 
 test("[BOARD-25] model calls take the wire fields and report invalid values and alternatives", () => {
   const board = startBoard();
-  const ask = (op: object): unknown => refusalOf(board.of.model.edit(board, { ops: [op], files: [] }));
+  const ask = (op: object): unknown => refusalOf(board.of.model.edit(board, withOps([op])));
   expect(ask({ op: "paint" })).toMatchObject({ error: "InvalidParams", code: "op_form", opIndex: 0, message: saying(/ops\[0\]\.op: Expected .*insert/u) });
   expect(ask({ op: "insert", elements: [{ kind: "star" }] })).toMatchObject({ message: saying(/kind: Expected .*sticky/u) });
   expect(ask({ op: "set", target: a, set: { fill: "cyan" } })).toMatchObject({ message: saying(/fill: Expected .*yellow/u) });
@@ -141,7 +141,7 @@ test("[BOARD-25] model calls take the wire fields and report invalid values and 
 test("[BOARD-2] a deleted id is taken and cannot be targeted later", () => {
   const board = startBoard(sticky("a"));
   editBoard(board, { op: "delete", target: all, force: true });
-  const ask = (op: BoardOp): unknown => refusalOf(board.of.model.edit(board, { ops: [op], files: [] }));
+  const ask = (op: BoardOp): unknown => refusalOf(board.of.model.edit(board, withOps([op])));
   expect(ask(put(sticky("a")))).toMatchObject({ code: "id_taken" });
   expect(ask({ op: "copy", target: a })).toMatchObject({ code: "target_none", message: saying(/The board is empty/u) });
   expect(boxOn(board, "a")).toBeUndefined();
@@ -149,7 +149,7 @@ test("[BOARD-2] a deleted id is taken and cannot be targeted later", () => {
 
 test("[BOARD-6] a missing file, invalid new end or invalid size cannot partially update a target", () => {
   const board = startBoard({ kind: "picture", file: "photo", id: "pic" }, { ...arrow("pic", "a"), id: "l" }, sticky("a"));
-  const ask = (op: BoardOp): unknown => refusalOf(board.of.model.edit(board, { ops: [op], files: [] }));
+  const ask = (op: BoardOp): unknown => refusalOf(board.of.model.edit(board, withOps([op])));
   const pic = { element: "pic" };
   const edge = { element: "l" };
   expect(ask({ op: "set", target: pic, set: { file: "other" } })).toMatchObject({ code: "file_none", error: "Conflict", message: saying(/other/u) });
@@ -163,7 +163,7 @@ test("[BOARD-6] a missing file, invalid new end or invalid size cannot partially
 
 test("[BOARD-6] a missing anchor, an empty anchor and an impossible placement are different failures", () => {
   const board = startBoard({ kind: "group", id: "g" }, sticky("a", [1_000_000, 20]));
-  const ask = (beside: string): unknown => refusalOf(board.of.model.edit(board, { ops: [{ op: "insert", elements: [sticky("s")], at: { beside, side: "right" } }], files: [] }));
+  const ask = (beside: string): unknown => refusalOf(board.of.model.edit(board, withOps([{ op: "insert", elements: [sticky("s")], at: { beside, side: "right" } }])));
   expect(ask("s")).toMatchObject({ code: "target_none", message: saying(/at.beside.*"s".*g, a/u) });
   expect(ask("g")).toMatchObject({ code: "op_form", message: saying(/g.*with a box/u) });
   expect(ask("a")).toMatchObject({ code: "attribute_value", opIndex: 0, message: saying(/s.at.*1000240.*1000000/u) });
@@ -181,7 +181,7 @@ test("[BOARD-6] a missing reference lists ten current ids and never one of the d
   const board = startBoard(...Array.from({ length: 12 }, (_, i) => sticky(`n${String(i)}`)));
   editBoard(board, { op: "delete", target: { element: "n0" }, force: true });
   const ops = [{ op: "move", target: all, to: { element: "absent" }, side: "before" }];
-  expect(refusalOf(board.of.model.edit(board, { ops, files: [] }))).toMatchObject({
+  expect(refusalOf(board.of.model.edit(board, withOps(ops)))).toMatchObject({
     code: "target_none", message: saying(/to.element received "absent".*n1, n2, n3, n4, n5, n6, n7, n8, n9, n10\.$/u),
   });
 });
@@ -215,7 +215,7 @@ test("[BOARD-33] placing takes along each point end of lines placed with it, and
 
 test("[BOARD-33] placing a bound line whose ends stay returns end_unfit, and placing it with an end moves the end", () => {
   const board = startBoard(sticky("a", [0, 0]), sticky("b", [300, 0]), { ...arrow("a", "b"), id: "l" });
-  const refused = refusalOf(board.of.model.edit(board, { ops: [{ op: "place", target: { element: "l" }, at: point(100, 100) }], files: [] }));
+  const refused = refusalOf(board.of.model.edit(board, withOps([{ op: "place", target: { element: "l" }, at: point(100, 100) }])));
   expect(refused).toStrictEqual({ error: "InvalidParams", code: "end_unfit", opIndex: 0, message: saying(/l is a line from a to b/u) });
   editBoard(board, { op: "place", target: { elements: ["a", "l"] }, at: point(50, 60) });
   expect(boxOn(board, "a")).toMatchObject({ x: 50, y: 60 });
@@ -223,7 +223,7 @@ test("[BOARD-33] placing a bound line whose ends stay returns end_unfit, and pla
 
 test("[BOARD-33] placing a group and a bound line inside it still returns end_unfit when both ends stay", () => {
   const board = startBoard(sticky("a", [0, 0]), sticky("b", [300, 0]), { id: "g", kind: "group", holds: [sticky("c", [0, 300]), { ...arrow("a", "b"), id: "l" }] });
-  const refused = refusalOf(board.of.model.edit(board, { ops: [{ op: "place", target: { elements: ["g", "l"] }, at: point(100, 100) }], files: [] }));
+  const refused = refusalOf(board.of.model.edit(board, withOps([{ op: "place", target: { elements: ["g", "l"] }, at: point(100, 100) }])));
   expect(refused).toStrictEqual({ error: "InvalidParams", code: "end_unfit", opIndex: 0, message: saying(/l is a line from a to b/u) });
 });
 

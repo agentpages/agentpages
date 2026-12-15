@@ -1,5 +1,5 @@
 import { blockOf, blocksIn, proseModel, readOr, runsIn, sayRedone, TEXT, Unreadable } from "@agentpages/prose";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import * as Y from "yjs";
 import { idBytes, structUpdate, varString } from "./support/forged.ts";
 import { blocksOf, docFrom, doneBy, idAt, idsOf, type Kept, markerOf, mergedInto, readings, readText, refusalOf, removeBlock, writtenAs } from "./support/prose-live.ts";
@@ -117,7 +117,7 @@ const withAgain = (): Kept => {
   const yjs = docFrom(proseModel.state(document));
   const [text, before] = [yjs.getText(TEXT), Y.encodeStateVector(yjs)];
   const undo = new Y.UndoManager(text);
-  undo.on("stack-item-popped", ({ stackItem }) => { sayRedone(text, stackItem); });
+  undo.on("stack-item-popped", ({ stackItem }) => { sayRedone(text, { undone: stackItem, rest: [], most: Infinity }); });
   text.delete(5, 4);
   undo.undo();
   mergedInto(document, Y.encodeStateAsUpdate(yjs, before));
@@ -170,7 +170,8 @@ test("[PROSE-12] a read gives why something cannot be read, and throws what is a
 });
 
 test("[PROSE-12] a mark that is null where its attributes belong cannot be read", () => {
-  const text = { toDelta: () => [{ insert: "a", attributes: { bold: null } }] };
+  const text = new Y.Doc().getText(TEXT);
+  vi.spyOn(text, "toDelta").mockReturnValue([{ insert: "a", attributes: { bold: null } }]);
 
   expect(() => blocksIn(text)).toThrow(new Unreadable("A document has no mark bold."));
 });
@@ -178,7 +179,7 @@ test("[PROSE-12] a mark that is null where its attributes belong cannot be read"
 test("[PROSE-12] a divider that holds letters cannot be read", () => {
   const runs = runsIn(docFrom(proseModel.state(writtenAs("---"))).getText(TEXT));
 
-  expect(() => runs.map(({ marker, start }) => blockOf({ marker, ops: [{ insert: "a" }], start }))).toThrow(Unreadable);
+  expect(() => runs.map(({ marker, start }) => blockOf([{ marker, ops: [{ insert: "a" }], start }]))).toThrow(Unreadable);
 });
 
 const OUT_OF_PLACE = { error: "InvalidParams", message: expect.stringContaining("where they say they were not") as unknown };

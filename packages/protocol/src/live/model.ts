@@ -63,8 +63,11 @@ export interface LiveModel {
   merge(document: LiveDocument, update: Uint8Array): LiveVerdict<LiveChange | null>;
   /** The document made what `earlier`, the parts of one of its revisions, hold. What `earlier` lacks is removed again. */
   restore(document: LiveDocument, earlier: readonly Uint8Array[]): LiveChange | null;
-  /** The document after an agent's edit, whose form the model defines. */
-  edit(document: LiveDocument, edit: unknown): LiveVerdict<LiveEdited>;
+  /**
+   * The document after an agent's edit, whose form the model defines. The edit itself can be of any size, but it
+   * brings nothing that an editor could not write again in updates of at most `maxUpdateBytes`.
+   */
+  edit(document: LiveDocument, asked: { edit: unknown; maxUpdateBytes: number }): LiveVerdict<LiveEdited>;
   /** What an agent asked to see of a document, which may not exist yet. The model defines the form of both. */
   read(document: LiveDocument, view: unknown): LiveVerdict<unknown>;
 }

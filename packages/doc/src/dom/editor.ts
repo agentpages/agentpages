@@ -1,19 +1,15 @@
-import type { ClientPorts } from "@agentpages/client";
 import { EditorView } from "prosemirror-view";
 import { createDocSession } from "../session/session.js";
 import type { DocPorts, DocSession } from "../session/types.js";
 import { holdWhileComposing } from "./composing.js";
 import { addFrame } from "./frame.js";
 import { watchLeaving } from "./leaving.js";
-import { blank, propsOf } from "./props.js";
+import type { Behavior } from "./plugins.js";
+import { blank, PROPS } from "./props.js";
 import { createShow } from "./show.js";
-import { createStatusLine } from "./status.js";
 
 /** What an editor works with: what its session does, a source of random numbers for the ids of blocks, and what opens a link. */
-export interface EditorPorts extends DocPorts, Pick<ClientPorts, "random"> {
-  /** Opens a link that the person clicked. */
-  openLink: (url: string) => void;
-}
+export interface EditorPorts extends DocPorts, Behavior {}
 
 export interface DocEditor extends Pick<DocSession, "close" | "flush"> {
   view: EditorView;
@@ -22,11 +18,12 @@ export interface DocEditor extends Pick<DocSession, "close" | "flush"> {
 /** Fills an element with the editor of a page's document, and with what there is to say about it. */
 export const mountDocEditor = (element: Element, { random, openLink, ...ports }: EditorPorts): DocEditor => {
   const session = createDocSession(ports);
-  const view = new EditorView(element, { ...propsOf(openLink), state: blank() });
-  const line = createStatusLine(addFrame(element), ports.timers);
-  holdWhileComposing(view.dom, { session, timers: ports.timers });
+  const { timers } = ports;
+  const view = new EditorView(element, { ...PROPS, state: blank() });
+  const { line, look } = addFrame(element, { editor: view.dom, timers });
+  holdWhileComposing(view.dom, { session, timers });
   watchLeaving(session);
-  session.watch(createShow({ view, line, random, most: ports.state.limits.maxUpdateBytes }));
+  session.watch(createShow({ random, openLink, view, line, look, most: ports.state.limits.maxUpdateBytes }));
   return {
     view,
     flush: () => {
@@ -35,6 +32,7 @@ export const mountDocEditor = (element: Element, { random, openLink, ...ports }:
     close: () => {
       session.close();
       line.close();
+      look.close();
       view.destroy();
       element.replaceChildren();
     },

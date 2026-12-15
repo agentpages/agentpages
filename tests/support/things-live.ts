@@ -2,7 +2,7 @@ import type { LiveChange } from "@agentpages/protocol";
 import type { LiveThings, ThingOp } from "@agentpages/things";
 import { expect } from "vitest";
 import * as Y from "yjs";
-import { docFrom, type Kept, save, worked } from "./prose-live.ts";
+import { docFrom, type Kept, MAX_UPDATE_BYTES, save, worked } from "./prose-live.ts";
 import { seeded } from "./random.ts";
 
 /** A kind of live document, with what reads one. */
@@ -17,7 +17,7 @@ export interface Open<T> extends Kept {
 
 /** What an agent does, saved. */
 export const agentDoes = <T>(document: Open<T>, ...ops: unknown[]): LiveChange | null => {
-  const { change } = worked(document.of.model.edit(document, ops));
+  const { change } = worked(document.of.model.edit(document, { edit: ops, maxUpdateBytes: MAX_UPDATE_BYTES }));
   save(document, change);
   return change;
 };

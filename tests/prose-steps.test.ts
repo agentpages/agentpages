@@ -1,4 +1,4 @@
-import { blocksIn, type Difference, differenceOf, runsIn, schema, stepWritten, TEXT } from "@agentpages/prose";
+import { blocksIn, type Difference, differenceOf, runsIn, schema, stepsWritten, TEXT } from "@agentpages/prose";
 import * as fc from "fast-check";
 import type { Node } from "prosemirror-model";
 import { Transform } from "prosemirror-transform";
@@ -16,9 +16,7 @@ const docIn = (text: Y.Text): Node => schema.node("doc", null, blocksIn(text));
 
 /** Writes the steps of a change into a text, in changes of at most so many bytes. */
 const written = (text: Y.Text, [change, most]: [Transform, number]): void => {
-  change.steps.forEach((step, at) => {
-    stepWritten(text, [{ was: change.docs[at] ?? change.doc, now: change.docs[at + 1] ?? change.doc, map: step.getMap() }, { most }]);
-  });
+  stepsWritten(text, [[change], { most }]);
 };
 
 /** Who wrote each place of a text, and when: what it is to Yjs. */
@@ -123,17 +121,19 @@ test("[LIVE-12] a step is one change when the Store takes it as one, and else as
     return changed.mock.calls.length;
   };
 
-  expect([changesOf(1_000_000), changesOf(15_000)]).toStrictEqual([1, 3]);
+  expect([changesOf(1_000_000), changesOf(6_000)]).toStrictEqual([1, 3]);
 });
 
-/** How large the updates are that a change of a text of one letter makes, in changes of at most so many bytes. */
-const sizesOf = (change: (doc: Transform) => Transform, most: number): number[] => {
-  const text = textOf(["a"]);
+/** How large the updates are that a change of some lines makes, in changes of at most so many bytes. */
+const sizesIn = (lines: string[], [change, most]: [(doc: Transform) => Transform, number]): number[] => {
+  const text = textOf(lines);
   const sizes: number[] = [];
   text.doc?.on("update", (update: Uint8Array) => { sizes.push(update.length); });
   written(text, [change(new Transform(docIn(text))), most]);
   return sizes;
 };
+
+const sizesOf = (change: (doc: Transform) => Transform, most: number): number[] => sizesIn(["a"], [change, most]);
 
 test("[LIVE-12] a change of many letters is made in changes of 4,096 of them where more do not fit", () => {
   const counts = [4096, 4097].map((length) => sizesOf((doc) => doc.insert(2, schema.text("b".repeat(length))), 1).length);
@@ -141,11 +141,12 @@ test("[LIVE-12] a change of many letters is made in changes of 4,096 of them whe
   expect(counts).toStrictEqual([1, 2]);
 });
 
+const UNMARKED = { bold: null, italic: null, underline: null, strike: null, code: null, highlight: null, color: null };
+
 const replaced = (doc: Transform): Transform => doc.replaceWith(1, 2, schema.text("b"));
 
-test("[LIVE-12] what fits exactly is one change, where each thing done counts 100 bytes and 3 for each character of its JSON", () => {
-  const unmarked = Object.fromEntries(Object.keys(schema.marks).map((mark) => [mark, null]));
-  const bytes = 2 * 100 + 3 * JSON.stringify(["b", unmarked]).length;
+test("[LIVE-12] what fits exactly is one change, where letters count 100 bytes and their JSON, and a delete what brings them back and 200 bytes to say so", () => {
+  const bytes = 2 * (100 + JSON.stringify(["b", UNMARKED]).length) + 200;
 
   expect([bytes - 1, bytes].map((most) => sizesOf(replaced, most).length)).toStrictEqual([2, 1]);
 });
@@ -159,23 +160,23 @@ const rewritten = (change: (doc: Transform) => Transform, most: number): { text:
   return { text, changes: changed.mock.calls.length };
 };
 
-const bytesOf = (values: readonly unknown[]): number => values.reduce<number>((sum, one) => sum + 100 + 3 * JSON.stringify(one).length, 0);
+const bytesOf = (values: readonly unknown[]): number => values.reduce<number>((sum, one) => sum + 100 + JSON.stringify(one).length, 0);
 
 const attributesIn = (text: Y.Text): unknown[] => runsIn(text).map(({ marker }) => Array.from(marker?.entries() ?? []));
 
 const bold = [schema.mark("bold")];
 
-const style = Object.assign(Object.fromEntries(Object.keys(schema.marks).map((mark): [string, unknown] => [mark, null])), { bold: {} });
+const style = { ...UNMARKED, bold: {} };
 
 const restyled = (doc: Transform): Transform => doc.replaceWith(1, 4, [schema.text("a", bold), schema.text("b"), schema.text("c", bold)]);
 
 test("[LIVE-12] new styles of letters that stay are one change when they fit exactly, and else two", () => {
-  const bytes = bytesOf([style, style]);
+  const bytes = 200 + bytesOf([style, style]);
 
   expect([bytes - 1, bytes].map((most) => rewritten(restyled, most).changes)).toStrictEqual([2, 1]);
 });
 
-const quoted = (doc: Transform): Transform => doc.replaceWith(0, 10, ["abc", "def"].map((letters) => schema.node("textblock", { kind: "quote" }, schema.text(letters))));
+const quoted = (doc: Transform): Transform => doc.replaceWith(0, 10, doc.doc.children.map((block) => schema.node("textblock", { ...block.attrs, kind: "quote" }, block.content)));
 
 test("[LIVE-12] new attributes of blocks that stay are one change when they fit exactly, and else two", () => {
   const bytes = bytesOf(attributesIn(rewritten(quoted, Infinity).text));
@@ -190,7 +191,7 @@ const relooked = (doc: Transform): Transform =>
   doc.replaceWith(0, 10, doc.doc.children.map((block, at) => schema.node("textblock", { ...block.attrs, kind: LOOKS[at]?.kind }, schema.text(block.textContent, LOOKS[at]?.marks))));
 
 test("[LIVE-12] a block that stays as it is takes nothing of what fits in one change", () => {
-  const bytes = bytesOf([style, ...attributesIn(rewritten(relooked, Infinity).text).slice(1)]);
+  const bytes = 100 + bytesOf([style, ...attributesIn(rewritten(relooked, Infinity).text).slice(1)]);
 
   expect([bytes - 1, bytes].map((most) => rewritten(relooked, most).changes)).toStrictEqual([2, 1]);
 });
@@ -201,4 +202,39 @@ test("[LIVE-12] blocks that are too large for one change by what they are, and n
 
   expect(sizes.length).toBeGreaterThan(1);
   expect(Math.max(...sizes)).toBeLessThan(2000);
+});
+
+test.each([
+  {
+    what: "styles",
+    change: (doc: Transform) => doc.addMark(1, 2, schema.mark("bold")).addMark(4, 5, schema.mark("bold")),
+    bytes: 200 + JSON.stringify({ ...UNMARKED, bold: {} }).length,
+  },
+  {
+    what: "attributes of blocks",
+    change: (doc: Transform) => doc.setNodeAttribute(0, "depth", 1).setNodeAttribute(3, "depth", 1),
+    bytes: 100 + JSON.stringify(Object.entries({ type: "textblock", id: "b1", depth: 1, kind: "paragraph", level: 1, checked: false, language: "" })).length,
+  },
+])("[LIVE-12] two changes of $what are one where both fit exactly, and else two", ({ change, bytes }) => {
+  const counts = [2 * bytes - 1, 2 * bytes].map((most) => sizesIn(["a", "b"], [change, most]).length);
+
+  expect(counts).toStrictEqual([2, 1]);
+});
+
+test("[PROSE-12] an attribute that a block has no more is not in its marker", () => {
+  const text = textOf(["a"]);
+  const startAt = (start: number | null): boolean | undefined => {
+    written(text, [new Transform(docIn(text)).setNodeAttribute(0, "start", start), 1000]);
+    return runsIn(text)[0]?.marker?.has("start");
+  };
+
+  expect([startAt(3), startAt(null)]).toStrictEqual([true, false]);
+});
+
+test("[PROSE-34] a link on two letters, one after the other, is not on the letter between them", () => {
+  const text = textOf(["abc"]);
+  const link = schema.mark("link", { href: "https://a.io" });
+  for (const from of [1, 3]) written(text, [new Transform(docIn(text)).addMark(from, from + 1, link), 1000]);
+
+  expect(docIn(text).child(0).children.map(({ text: letters, marks }) => [letters, marks.length])).toStrictEqual([["a", 1], ["b", 0], ["c", 1]]);
 });

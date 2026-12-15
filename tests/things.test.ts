@@ -1,7 +1,7 @@
 import { attributeFault, type DocumentLayout, EditRefused, type Entries, entriesIn, hashesIn, inRoot, type KindRule, liveThings, oneOf, opsFrom, shown, thingsIn, type Tree, treeOf } from "@agentpages/things";
 import { expect, test } from "vitest";
 import { agentDoes, insertAt, invalid, merging, type Open, personDoes, type Reads, readingOf, thing } from "./support/things-live.ts";
-import { kept, refusalOf, save, worked } from "./support/prose-live.ts";
+import { kept, MAX_UPDATE_BYTES, refusalOf, save, worked } from "./support/prose-live.ts";
 
 const COLOURED = { names: ["colour"], rules: { colour: oneOf("red", "blue") } } as const;
 
@@ -86,7 +86,7 @@ test("[THING-3] [THING-7] what two people do at once to things of any layout mer
   expect(shape(toys)).toBe("d:red e(b(c:red)) a:blue");
 });
 
-const asking = (op: object): unknown => refusalOf(TOYS.model.edit(played(), [op]));
+const asking = (op: object): unknown => refusalOf(TOYS.model.edit(played(), { edit: [op], maxUpdateBytes: MAX_UPDATE_BYTES }));
 
 test("[THING-10] a layout refuses what it has no name for, and says what there is", () => {
   expect([asking(insertAt("toys", thing("n", { kind: "kite" }))), asking(insertAt("toys", ball("n", "green"))), asking(insertAt("games", ball("n")))]).toStrictEqual([
@@ -98,7 +98,7 @@ test("[THING-10] a layout refuses what it has no name for, and says what there i
 
 test("[THING-1] a model makes ops of its own ask, and answers as its plan says", () => {
   const toys = played();
-  const { change, answer } = worked(TOYS.model.edit(toys, "tidy"));
+  const { change, answer } = worked(TOYS.model.edit(toys, { edit: "tidy", maxUpdateBytes: MAX_UPDATE_BYTES }));
   save(toys, change);
 
   expect(answer).toBe("tidied");

@@ -20,7 +20,8 @@ const withSpace = ({ block, from, to }: Hit): LetterRange => {
 
 const wordsRemoved = (hit: Hit): OpChange => {
   const { block } = hit;
-  return changeOf({ ...(isAllOf(hit) ? { from: block.pos, to: endOf(block) } : withSpace(hit)), content: Fragment.empty }, []);
+  const isAll = isAllOf(hit) && block.cell === undefined;
+  return changeOf({ ...(isAll ? { from: block.pos, to: endOf(block) } : withSpace(hit)), content: Fragment.empty }, []);
 };
 
 const blocksRemoved = (doc: Node, named: readonly Block[]): OpChange => {

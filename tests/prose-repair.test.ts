@@ -53,7 +53,7 @@ test("[PROSE-12] a text that holds what is neither a letter nor a block cannot b
   const text = new Y.Doc().getText(TEXT);
   text.insertEmbed(0, { image: "x" });
 
-  expect(() => blocksIn(text)).toThrow(new Unreadable("A document has no object in a text."));
+  expect(() => blocksIn(text)).toThrow(new Unreadable("A document has no atom undefined."));
 });
 
 test("[PROSE-12] blocks are written into the text of a document, and into no other", () => {

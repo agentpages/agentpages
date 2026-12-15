@@ -5,6 +5,7 @@
   "reporters": ["clear-text"],
   "thresholds": { "high": 100, "low": 100, "break": 100 },
   "timeoutMS": 600000,
+  "dryRunTimeoutMinutes": 15,
   "tempDirName": "reports/stryker-tmp",
   "ignorePatterns": ["tsconfig.json"]
 }

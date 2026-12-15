@@ -15,10 +15,10 @@ test("[TYPES-1] [TYPES-9] a Store that has the model takes the type, and a page 
   expect(errors).toStrictEqual([undefined, undefined]);
 });
 
-test("[TYPES-1] the type says what a document is for, and teaches an agent to edit one and to answer its comments", () => {
+test("[TYPES-1] the type says what a document is for, and teaches an agent to write one and to answer its comments", () => {
   const { description, guides } = docType(HTML);
 
   expect(description).toContain("write together");
-  expect(Object.keys(guides)).toStrictEqual(["comments", "editing"]);
+  expect(Object.keys(guides)).toStrictEqual(["comments", "editing", "styling", "tables"]);
   expect(guides.comments).toContain("Comments on a document");
 });

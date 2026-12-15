@@ -1,40 +1,36 @@
 import { Mark, type Node } from "prosemirror-model";
 import * as Y from "yjs";
-import { docOf } from "./again.js";
-import { attributesOf, entriesOf, markerAt, setAttrs } from "./flat.js";
+import { writtenAgain, yjsOf } from "./again.js";
+import { attributesOf, embedOf, entriesOf, markerAt, setAttrs } from "./flat.js";
 import type { Hunk } from "./letters.js";
-import { sizeIn, sizeOf, type Token, tokensOf } from "./tokens.js";
-
-/** A change of the text that leaves a document, and at most how many bytes it takes. */
-export interface TextWrite {
-  bytes: number;
-  act: () => void;
-}
-
-/** What Yjs writes of a change beside what it holds: ids and lengths. */
-const BARE = 100;
+import { unitsIn } from "./tables/units.js";
+import { sizeIn, sizeOf, type Token, tokensOf, widthOf } from "./tokens.js";
+import { allWritten, asBlock, asMoved, asWhole, AT_ONCE, BARE, bytesOf, deleted, ENTRY, type TextWrite } from "./writing.js";
 
 /** The most code units of letters that one change writes. */
 const MOST = 4096;
 
-/** What a text, or the JSON of a value, takes in bytes at most. */
-const bytesOf = (value: unknown): number => 3 * JSON.stringify(value).length;
-
-/** Letters in a row that have the same marks. */
+/** Letters in a row that have the same marks, or an atom. */
 interface Span {
   at: number;
-  letters: string;
+  letters: string | Node;
   marks: readonly Mark[];
+  /** The letter that the first of them is written again for. */
+  again?: Y.ID | undefined;
 }
 
-const isNext = (last: Span | undefined, { at, marks }: Span): last is Span =>
-  last !== undefined && last.at + last.letters.length === at && last.letters.length < MOST && Mark.sameSet(last.marks, marks);
+/** Whether letters that come after so many others are written again for those that come after the same. */
+const goesOn = (last: Y.ID | undefined, [length, next]: [number, Y.ID | undefined]): boolean =>
+  next?.client === last?.client && next?.clock === (last && last.clock + length);
+
+const isNext = (last: Span | undefined, { at, letters, marks, again }: Span): last is Span & { letters: string } =>
+  typeof last?.letters === "string" && typeof letters === "string" && last.at + last.letters.length === at && last.letters.length < MOST && Mark.sameSet(last.marks, marks) && goesOn(last.again, [last.letters.length, again]);
 
 const joined = (spans: readonly Span[]): Span[] => {
   const all: Span[] = [];
   for (const span of spans) {
     const last = all.at(-1);
-    if (isNext(last, span)) last.letters += span.letters;
+    if (isNext(last, span)) last.letters += String(span.letters);
     else all.push({ ...span });
   }
   return all;
@@ -66,35 +62,80 @@ const blocksIn = (tokens: readonly Token[]): Token[][] => {
   return blocks;
 };
 
-const spanOf = ([at, token]: [number, Token]): Span[] => ("letter" in token ? [{ at, letters: token.letter, marks: token.marks }] : []);
+/** At most what some letters take, for an atom takes no more than it does as JSON. */
+const bytesOfSpan = ({ letters, marks }: Span): number => BARE + bytesOf([letters, attributesOf(marks)]);
 
-const nodesOf = (token: Token): Node[] => ("node" in token ? [token.node] : []);
+const bytesOfMarker = (node: Node): number => BARE + bytesOf(entriesOf(node));
+
+/** A write of some letters that also says which they are written again for, if they are. */
+const saying = (text: Y.Text, [{ bytes, act }, original, length]: [TextWrite, Y.ID | undefined, number]): TextWrite =>
+  original === undefined ? { bytes, act } : { bytes: bytes + ENTRY, act: () => { writtenAgain(yjsOf(text), [act, { length, original }]); } };
+
+const spanInserted = (text: Y.Text, span: Span): TextWrite => {
+  const { at, letters, marks } = span;
+  const attributes = attributesOf(marks);
+  const act = (): void => {
+    if (typeof letters === "string") text.insert(at, letters, attributes);
+    else text.insertEmbed(at, embedOf(letters), attributes);
+  };
+  return saying(text, [{ bytes: bytesOfSpan(span), act }, span.again, widthOf(letters)]);
+};
+
+const spanOf = ([at, token]: [number, Token]): Span[] => ("letter" in token ? [{ at, letters: token.letter, marks: token.marks, again: token.again }] : []);
 
 const marksOf = (token: Token): readonly Mark[] => ("letter" in token ? token.marks : []);
 
-/** Inserts the marker of a block and then its letters before it, so that no letter is ever without a block. */
-const blockInserted = (text: Y.Text, [at, tokens]: [number, readonly Token[]]): TextWrite[] => {
-  const markers = tokens.flatMap(nodesOf).map(entriesOf);
-  const letters = placed(tokens, [at, itself]).flatMap(spanOf);
-  return [
-    ...markers.map((entries): TextWrite => ({ bytes: BARE + bytesOf(entries), act: () => { text.insertEmbed(at, new Y.Map(entries)); } })),
-    ...joined(letters).map((span): TextWrite => {
-      const attributes = attributesOf(span.marks);
-      return { bytes: BARE + bytesOf([span.letters, attributes]), act: () => { text.insert(span.at, span.letters, attributes); } };
-    }),
-  ];
+/** The letters and atoms of a block that begins at a place. */
+const spansIn = (tokens: readonly Token[], at: number): Span[] =>
+  joined(placed(tokens, [at, itself]).flatMap(spanOf));
+
+const markersIn = (tokens: readonly Token[]): Node[] => tokens.flatMap((token) => ("node" in token ? [token.node] : []));
+
+/** At most how many bytes it takes to write places into a text. */
+export const weightOfAll = (tokens: readonly Token[]): number =>
+  [...markersIn(tokens).map(bytesOfMarker), ...blocksIn(tokens).flatMap((block) => spansIn(block, 0).map(bytesOfSpan))].reduce((sum, bytes) => sum + bytes, 0);
+
+const markerInserted = (text: Y.Text, [at, token]: [number, Token]): TextWrite[] => {
+  if (!("node" in token)) return [];
+  const { node, again } = token;
+  return [saying(text, [{ bytes: bytesOfMarker(node), act: () => { text.insertEmbed(at, new Y.Map(entriesOf(node))); } }, again, 1])];
 };
 
-export const inserted = (text: Y.Text, [at, tokens]: [number, readonly Token[]]): TextWrite[] => {
+/** Inserts the marker of a block and then its letters before it, so that no letter is ever without a block. */
+const blockInserted = (text: Y.Text, [at, tokens]: [number, readonly Token[]]): TextWrite[] => [
+  ...tokens.flatMap((token) => markerInserted(text, [at, token])),
+  ...spansIn(tokens, at).map((span) => spanInserted(text, span)),
+];
+
+/** What writes blocks. One that is written again is never there in part, for the Store leaves each of its letters in one place. */
+const blocksInserted = (text: Y.Text, [at, tokens]: [number, readonly Token[]]): TextWrite[] => {
   let place = at;
   return blocksIn(tokens).flatMap((block) => {
     const writes = blockInserted(text, [place, block]);
     place += sizeIn(block);
-    return writes;
+    return block.some(({ again }) => again !== undefined) ? asMoved(writes) : asBlock(writes);
   });
 };
 
-export const deleted = (text: Y.Text, [at, tokens]: [number, readonly Token[]]): TextWrite[] => [{ bytes: BARE, act: () => { text.delete(at, sizeIn(tokens)); } }];
+/** What writes places into a text. Rows of a table come as one each, and the first of a new table with the table. */
+export const inserted = (text: Y.Text, [at, tokens]: [number, readonly Token[]]): TextWrite[] =>
+  unitsIn(tokens).flatMap((unit) => {
+    const writes = blocksInserted(text, [at + unit.from, unit.tokens]);
+    return unit.isWhole ? asWhole(writes) : writes;
+  });
+
+/** The letters of a block, and then its marker, if it has one. */
+const partsIn = (block: readonly Token[]): Token[][] => [block.filter((token) => "letter" in token), block.filter((token) => "node" in token)];
+
+/**
+ * What takes places out of a text, from the last to the first, and the last rows of a table before the first. Each change
+ * counts as what it takes to bring back what it takes out, and to say so.
+ */
+export const removed = (text: Y.Text, [at, tokens]: [number, readonly Token[]]): TextWrite[] =>
+  unitsIn(tokens).toReversed().flatMap((unit) => {
+    const taken = (part: readonly Token[]): TextWrite[] => deleted(text, [at + unit.from, sizeIn(part)]).map((write) => Object.assign(write, { bytes: weightOfAll(part) + ENTRY }));
+    return unit.isWhole ? asWhole(taken(unit.tokens)) : blocksIn(unit.tokens).flatMap((block) => asBlock(partsIn(block).flatMap(taken)));
+  });
 
 /** A place that stays, as it is and as it is to be: both a letter, or both a marker. */
 type Pair = [was: Token, now: Token];
@@ -105,7 +146,7 @@ const pairsOf = (now: readonly Token[], [was, from]: [readonly Token[], number])
 
 /** The marker of a place that stays, when its attributes are to be others: as it is, and as it is to be. */
 const changedIn = ([was, now]: Pair): [Node, Node][] =>
-  nodesOf(was).flatMap((before) => nodesOf(now).filter((after) => !after.hasMarkup(before.type, before.attrs)).map((after): [Node, Node] => [before, after]));
+  markersIn([was]).flatMap((before) => markersIn([now]).filter((after) => !after.hasMarkup(before.type, before.attrs)).map((after): [Node, Node] => [before, after]));
 
 /** Writes the marks of letters, and the attributes of blocks, that differ from what the text holds from a place on. */
 const restyled = (text: Y.Text, [start, pairs]: [number, readonly Pair[]]): TextWrite[] => {
@@ -114,10 +155,10 @@ const restyled = (text: Y.Text, [start, pairs]: [number, readonly Pair[]]): Text
   return [
     ...joined(spans).map(({ at, letters, marks }): TextWrite => {
       const attributes = attributesOf(marks);
-      return { bytes: BARE + bytesOf(attributes), act: () => { text.format(at, letters.length, attributes); } };
+      return { bytes: 2 * BARE + bytesOf(attributes), act: () => { text.format(at, widthOf(letters), attributes); } };
     }),
     ...places.flatMap(([at, pair]) =>
-      changedIn(pair).map(([was, now]): TextWrite => ({ bytes: BARE + bytesOf(entriesOf(now)), act: () => { setAttrs(markerAt(text, at), [was, now]); } })),
+      changedIn(pair).map(([was, now]): TextWrite => ({ bytes: bytesOfMarker(now), act: () => { markerAt(text, at).forEach((marker) => { setAttrs(marker, [was, now]); }); } })),
     ),
   ];
 };
@@ -130,46 +171,14 @@ export const hunksWritten = (text: Y.Text, { at, was, now, hunks }: { at: number
     const stays = pairsOf(now.slice(nowAt, hunk.now), [was, wasAt]);
     const come = now.slice(hunk.now, hunk.now + hunk.come);
     const next = place + sizeIn(now.slice(nowAt, hunk.now));
-    writes.push(restyled(text, [place, stays]), deleted(text, [next, was.slice(hunk.was, hunk.was + hunk.gone)]), inserted(text, [next, come]));
+    writes.push(restyled(text, [place, stays]), removed(text, [next, was.slice(hunk.was, hunk.was + hunk.gone)]), inserted(text, [next, come]));
     [wasAt, nowAt, place] = [hunk.was + hunk.gone, hunk.now + hunk.come, next + sizeIn(come)];
   }
   writes.push(restyled(text, [place, pairsOf(now.slice(nowAt), [was, wasAt])]));
   return writes.flat();
 };
 
-/** How changes are to be made: as transactions of an origin, none of them above so many bytes where that can be. */
-export interface Writing {
-  origin?: unknown;
-  most: number;
-}
-
-const grouped = (writes: readonly TextWrite[], most: number): TextWrite[][] => {
-  let [group, left]: [TextWrite[], number] = [[], most];
-  const groups = [group];
-  for (const write of writes) {
-    if (write.bytes > left) {
-      [group, left] = [[], most];
-      groups.push(group);
-    }
-    group.push(write);
-    left -= write.bytes;
-  }
-  return groups;
-};
-
-/** Makes changes of a text in order, all at once. */
-export const writtenAtOnce = (text: Y.Text, [writes, origin]: [readonly TextWrite[], unknown?]): void => {
-  docOf(text).transact(() => {
-    for (const { act } of writes) act();
-  }, origin);
-};
-
-/** Makes changes of a text in order, as many at once as fit. */
-export const allWritten = (text: Y.Text, [writes, { origin, most }]: [readonly TextWrite[], Writing]): void => {
-  for (const group of grouped(writes, most)) writtenAtOnce(text, [group, origin]);
-};
-
-/** Writes blocks into a text at a place. Throws a `TypeError` when the text is in no document. */
+/** Writes blocks into a text at a place. */
 export const insertBlocks = (text: Y.Text, [at, nodes]: [number, readonly Node[]]): void => {
-  writtenAtOnce(text, [inserted(text, [at, tokensOf(nodes)])]);
+  allWritten(yjsOf(text), [inserted(text, [at, tokensOf(nodes)]), AT_ONCE]);
 };

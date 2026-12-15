@@ -83,6 +83,19 @@ test("[REL-18] what is typed while a save is on its way is saved as one", async 
   expect(linesIn(await doc.stored())).toStrictEqual(["4321one", "two"]);
 });
 
+test("[REL-18] what was made while nothing could be sent, and is more than the Store takes at once, is saved in order, and nobody is stopped", async () => {
+  const { doc, ann, ben } = await two();
+  ann.way = "down";
+  const words = Array.from("123", (letter) => letter.repeat(45_000));
+  words.forEach((word) => { textOf(ann, 0).insert(0, word); });
+  await doc.rest();
+  await doc.rest();
+
+  expect(ann.opened.status).toStrictEqual({ saved: true, current: true, readOnly: false });
+  expect(read(ben)[0] === `${words.toReversed().join("")}one`).toBe(true);
+  expect(read(ann)).toStrictEqual(read(ben));
+});
+
 test.each(["down", "deaf"] as const)("what is typed while the way is %s is saved once when it is up", async (way) => {
   const { doc, ann, ben } = await two();
   ann.way = way;
@@ -280,21 +293,4 @@ test("[DOC-56] a session that was closed tells nobody of anything", async () => 
   await Promise.resolve();
 
   expect(told()).toBe(before);
-});
-
-test("[REL-15] [REL-21] a document that was not read yet is not current, and has nothing unsaved", () => {
-  const session = createDocSession({ state: fakeLive(MOST).state, timers: manualTimers(), access: "write" });
-  const seen: unknown[] = [];
-  session.watch((...told) => { seen.push(told); });
-
-  expect(seen).toStrictEqual([[null, { saved: true, current: false, readOnly: false }]]);
-});
-
-test("[REL-21] a session that is closed watches its saves no more", () => {
-  const { state, watching } = fakeLive(MOST);
-  const session = createDocSession({ state, timers: manualTimers(), access: "write" });
-  const open = watching();
-  session.close();
-
-  expect([open, watching()]).toStrictEqual([1, 0]);
 });

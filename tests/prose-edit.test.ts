@@ -104,6 +104,7 @@ test("[PROSE-10] an edit that changes nothing is refused, and says that it is do
 
   expect(refused(plan(), { op: "insert", at: { root: true }, side: "end", content: { markdown: "" } })).toMatchObject(refusal);
   expect(refused(plan(), { op: "replace", target: { find: "Tiny" }, content: { text: "Tiny" } })).toMatchObject(refusal);
+  expect(refused(plan(), { op: "move", target: { blocks: ["a1"] }, at: { blocks: ["a0"] }, side: "start" })).toMatchObject(refusal);
 });
 
 test("[PROSE-8] what Markdown cannot say is a notice, once", () => {
@@ -154,7 +155,7 @@ test.each<[DocOp, DocOp]>([
     error: "InvalidParams",
     code: "overlap",
     opIndex: 2,
-    message: "ops[1] and ops[2] change the same words or blocks. Make them one op.",
+    message: "ops[1] and ops[2] change the same words or blocks. Make them one op, or send one after the other.",
   });
 });
 

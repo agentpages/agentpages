@@ -17,5 +17,5 @@ export interface EditorOpening {
 export const openState = (bound: Bound, { random, plugins }: EditorOpening): EditorState => {
   const doc = documentOf(bound.text);
   const isForeign = doc instanceof Unreadable;
-  return EditorState.create({ schema, ...(isForeign ? {} : { doc }), plugins: [...plugins, undoing(bound.text), ids(random), binding(bound, isForeign)] });
+  return EditorState.create({ schema, ...(isForeign ? {} : { doc }), plugins: [...plugins, undoing(bound), ids(random), binding(bound, isForeign)] });
 };
