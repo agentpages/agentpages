@@ -60,8 +60,9 @@ const partNamed = (doc: Node, target: TableCells): OneCell | Row => {
   const { row, col } = target;
   const area = areaNamed(grid, target);
   const slots = slotsIn(grid, area);
-  const [cell] = slots;
-  if (row !== undefined && col !== undefined && cell !== undefined) return { table, grid, slots, cell };
+  if (row !== undefined && col !== undefined) {
+    for (const cell of slots) return { table, grid, slots, cell };
+  }
   const lines: Lines = row === undefined ? { axis: "col", at: area.col, count: 1 } : { axis: "row", at: area.row, count: 1 };
   return { table, grid, slots, lines };
 };

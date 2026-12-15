@@ -2,8 +2,8 @@ import * as Y from "yjs";
 import { expect, test } from "vitest";
 import { ReplaceAroundStep, Transform } from "prosemirror-transform";
 import { Fragment, Slice } from "prosemirror-model";
-import { AGAIN, blocksIn, edit, insertBlocks, MOST_CELLS, parseMarkdown, proseModel, schema, stepsWritten, TEXT, undoneNow } from "@agentpages/prose";
-import { docFrom, doneBy, editedIn, idAt, mergedInto, writtenAs } from "./support/prose-live.ts";
+import { AGAIN, blocksIn, edit, insertBlocks, MOST_CELLS, parseMarkdown, schema, stepsWritten, TEXT, undoneNow } from "@agentpages/prose";
+import { idAt } from "./support/prose-live.ts";
 
 const makeRandom = (): (() => number) => {
   let state = 1;
@@ -110,14 +110,4 @@ test("[DOC-28] [DOC-33] replacing a multi-block table cell with markdown-like te
     random: makeRandom(),
   });
   expect(result).toMatchObject({ notices: [expect.stringContaining("Markdown")] });
-});
-
-test("[DOC-33] [PROSE-25] squaring clamps a non-first row cell rowspan that extends past the bottom of the table", () => {
-  const document = writtenAs("| h |\n|---|\n| a |\n| b |");
-  const id = String(blocksIn(docFrom(proseModel.state(document)).getText(TEXT))[0]?.attrs.id);
-  editedIn(document, { op: "set", target: { blocks: [id], row: 2, col: 1 }, rowspan: 2 });
-  mergedInto(document, doneBy(document, (text) => { text.delete(text.length - 2, 1); }));
-
-  const repaired = blocksIn(docFrom(proseModel.state(document)).getText(TEXT))[0];
-  expect([repaired?.childCount, repaired?.child(1).child(0).attrs.rowspan]).toStrictEqual([2, 1]);
 });

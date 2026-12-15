@@ -24,7 +24,10 @@ const linesOf = (nodes: readonly PhrasingContent[]): PhrasingContent[][] => {
   return lines;
 };
 
-const isEscaped = ([first]: readonly PhrasingContent[], { source }: MarkdownReader): boolean => source[first?.position?.start.offset ?? 0] === "\\";
+const isEscaped = ([first]: readonly PhrasingContent[], { source }: MarkdownReader): boolean => {
+  const position = first?.position;
+  return position !== undefined && source[position.start.offset ?? 0] === "\\";
+};
 
 /** How deep an item is: as its indent says, but at most one deeper than the item before it. */
 const depthFor = (indent: number, before: Node | undefined): number =>

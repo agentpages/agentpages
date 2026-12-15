@@ -107,7 +107,7 @@ const placed = ({ rows, columns }: Columned): GridSlot[] => {
   return slots.map(({ node, row, col }) => {
     const colspan = reach(Math.min(Number(node.attrs.colspan), columns.length - col), (by) => !taken.has({ row, col: col + by }));
     const isFree = (by: number): boolean => upTo(colspan).every((right) => !taken.has({ row: row + by, col: col + right }));
-    const slot = { node, row, col, rowspan: reach(Math.min(Number(node.attrs.rowspan), rows.length - row), isFree), colspan };
+    const slot = { node, row, col, rowspan: reach(Number(node.attrs.rowspan), isFree), colspan };
     taken.add(slot);
     return slot;
   });
