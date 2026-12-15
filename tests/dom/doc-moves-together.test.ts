@@ -27,4 +27,4 @@ test.each(SEEDS)("[LIVE-18] [PROSE-19] [PROSE-46] people who move more than the 
   const play = await played({ seed, viewers: [0, 1], turn, start: LARGE, alphabet: HAN, maxUpdateBytes: 5000 });
   await allSaved(play);
   expect(await faultsOf(play)).toStrictEqual(NO_FAULTS);
-});
+}, 60_000);

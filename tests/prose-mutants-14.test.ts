@@ -2,7 +2,7 @@ import * as Y from "yjs";
 import { expect, test } from "vitest";
 import { ReplaceAroundStep, Transform } from "prosemirror-transform";
 import { Fragment, Slice } from "prosemirror-model";
-import { blocksIn, edit, insertBlocks, MOST_CELLS, parseMarkdown, schema, stepsWritten, TEXT } from "@agentpages/prose";
+import { AGAIN, blocksIn, edit, insertBlocks, MOST_CELLS, parseMarkdown, schema, stepsWritten, TEXT, undoneNow } from "@agentpages/prose";
 import { idAt } from "./support/prose-live.ts";
 
 const makeRandom = (): (() => number) => {
@@ -12,6 +12,9 @@ const makeRandom = (): (() => number) => {
     return state / 2_147_483_647;
   };
 };
+
+const deletesOf = (client: number, clock: number): Y.Transaction["deleteSet"] =>
+  Object.assign(Y.createDeleteSet(), { clients: new Map([[client, [{ clock, len: 1 }]]]) });
 
 test("[DOC-15] standalone details tag with attributes opens a toggle block", () => {
   const { blocks } = parseMarkdown("<details open>\n\nbody\n\n</details>");
@@ -37,16 +40,53 @@ test("[DOC-28] [DOC-33] inserting a row to reach exact MOST_CELLS succeeds", () 
   expect("transform" in result).toBe(true);
 });
 
-test("[LIVE-18] [PROSE-19] ReplaceAroundStep preserves the Yjs ID of the token ending right at the gap boundary", () => {
+test("[LIVE-18] [PROSE-19] ReplaceAroundStep preserves the Yjs ID of a single token spanning the gap boundary", () => {
   const doc = schema.node("doc", null, [schema.node("textblock", { id: "p1" }, [schema.text("abcde")])]);
   const text = new Y.Doc().getText(TEXT);
   insertBlocks(text, [0, doc.children]);
-  const boundaryId = idAt(text, 3);
+  const keptId = idAt(text, 2);
 
   const slice = new Slice(Fragment.from([schema.text("X"), schema.text("Y")]), 0, 0);
-  const tr = new Transform(doc).step(new ReplaceAroundStep(1, 6, 2, 5, slice, 1));
+  const tr = new Transform(doc).step(new ReplaceAroundStep(1, 6, 3, 4, slice, 1));
   stepsWritten(text, [[tr], { most: 400 }]);
 
-  expect(blocksIn(text)[0]?.textContent).toBe("XbcdY");
-  expect(idAt(text, 3)).toStrictEqual(boundaryId);
+  expect(blocksIn(text)[0]?.textContent).toBe("XcY");
+  expect(idAt(text, 1)).toStrictEqual(keptId);
+});
+
+test("[LIVE-18] [PROSE-19] undoneNow follows the first of two again entries from the same client after reading an earlier letter", () => {
+  const yjs = new Y.Doc();
+  const text = yjs.getText(TEXT);
+  const again = yjs.getMap<unknown>(AGAIN);
+  const client = yjs.clientID;
+  text.insert(0, "c");
+  text.insert(0, "b");
+  text.insert(0, "a");
+  const copy1 = Y.getState(yjs.store, client);
+  text.insert(3, "b");
+  const copy2 = Y.getState(yjs.store, client);
+  text.insert(4, "c");
+  again.set(`${String(client)}.${String(copy1)}`, `1.${String(client)}.1`);
+  again.set(`${String(client)}.${String(copy2)}`, `1.${String(client)}.0`);
+
+  const [change] = undoneNow(text, [[{ deletions: Y.createDeleteSet(), insertions: deletesOf(client, 1) }]]);
+  expect(change?.insertions.clients.get(client)).toStrictEqual([
+    { clock: 1, len: 1 },
+    { clock: copy1, len: 1 },
+  ]);
+});
+
+test("[LIVE-18] [PROSE-19] undoneNow ignores items belonging to another Y.Text even when referenced in again", () => {
+  const yjs = new Y.Doc();
+  const text = yjs.getText(TEXT);
+  const other = yjs.getText("other");
+  const again = yjs.getMap<unknown>(AGAIN);
+  const client = yjs.clientID;
+  text.insert(0, "a");
+  const otherClock = Y.getState(yjs.store, client);
+  other.insert(0, "a");
+  again.set(`${String(client)}.${String(otherClock)}`, `1.${String(client)}.0`);
+
+  const [change] = undoneNow(text, [[{ deletions: Y.createDeleteSet(), insertions: deletesOf(client, otherClock) }]]);
+  expect(change?.insertions.clients.get(client)).toStrictEqual([{ clock: otherClock, len: 1 }]);
 });
