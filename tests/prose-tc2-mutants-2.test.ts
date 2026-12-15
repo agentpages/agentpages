@@ -71,13 +71,12 @@ test("[PROSE-44] [PROSE-16] day pattern rejects trailing text and quick markdown
   const para = schema.nodes.textblock.create({ kind: "paragraph" }, schema.text("hello"));
   const bullet = schema.nodes.textblock.create({ kind: "bullet" }, schema.text("hello"));
   const quote = schema.nodes.textblock.create({ kind: "quote" }, schema.text("hello"));
-  const boldPlain = schema.nodes.textblock.create({ kind: "paragraph" }, schema.text("hello", [schema.marks.bold.create()]));
-  const boldEscaped = schema.nodes.textblock.create({ kind: "paragraph" }, schema.text("hello*", [schema.marks.bold.create()]));
+  const paraEscaped = schema.nodes.textblock.create({ kind: "paragraph" }, schema.text("hello*"));
 
   expect(stepsOf(() => { printMarkdown([para]); })).toBeLessThan(stepsOf(() => { printMarkdown([para, para]); }) / 2);
   expect(stepsOf(() => { printMarkdown([bullet]); })).toBeLessThan(stepsOf(() => { printMarkdown([bullet, bullet]); }) / 2);
   expect(stepsOf(() => { printMarkdown([quote]); })).toBeLessThan(stepsOf(() => { printMarkdown([quote, quote]); }) / 2);
-  expect(stepsOf(() => { printMarkdown([boldPlain]); })).toBeLessThan(stepsOf(() => { printMarkdown([boldEscaped]); }) / 2);
+  expect(stepsOf(() => { printMarkdown([para, para]); })).toBeLessThan(stepsOf(() => { printMarkdown([paraEscaped, paraEscaped]); }) / 2);
 });
 
 test("[DOC-89] [FILES-15] word export keeps trailing body outside footnotes, indents ordered levels, aligns paragraphs, fills yellow cells, and pads empty cells", async () => {
@@ -197,10 +196,10 @@ test("[PROSE-19] [PROSE-44] merging different footnotes linked in again preserve
 });
 
 test("[PROSE-44] escaped chip after an unescaped chip in earlier text stays plain text", () => {
-  const parsed = parseMarkdown("lead \\:date[2026-09-29]\n\n:date[ 2026-09-29 ]\n\n:tab[id=wrong]");
-  expect(chipsIn(schema.node("doc", null, parsed.blocks))).toHaveLength(2);
+  const parsed = parseMarkdown("lead \\:date[2026-09-29]\n\n:date[2026-09-29]\n\n:date[ 2026-09-30 ]\n\n:tab[id=wrong]");
+  expect(chipsIn(schema.node("doc", null, parsed.blocks))).toHaveLength(3);
   expect(parsed.blocks[0]?.textContent).toBe("lead :date[2026-09-29]");
-  expect(parsed.blocks[2]?.firstChild?.attrs.tab).toBe("id=wrong");
+  expect(parsed.blocks[3]?.firstChild?.attrs.tab).toBe("id=wrong");
 });
 
 test("[PROSE-44] [DOC-37] [DOC-38] chip settling trims names and attributes, matches ids and me, and preserves existing gone chips", () => {
