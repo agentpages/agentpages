@@ -2,7 +2,7 @@
   "name": "@agentpages/parts",
   "version": "0.0.0",
   "description": "What the views of the types are made of: elements, pictures, a status line, and how a view opens",
-  "license": "Apache-2.0",
+  "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/agentpages/agentpages.git",

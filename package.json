@@ -2,7 +2,7 @@
   "name": "agentpages-workspace",
   "private": true,
   "type": "module",
-  "license": "Apache-2.0",
+  "license": "AGPL-3.0-only",
   "packageManager": "pnpm@10.33.2",
   "engines": {
     "node": ">=22"
