@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { editing, press } from "../support/doc-editor.ts";
+import { editing, press, type } from "../support/doc-editor.ts";
 
 const styleButton = (root: ParentNode, label: string): HTMLElement | null =>
   root.querySelector<HTMLElement>(`[role="toolbar"][aria-label="Style"] [aria-label="${label}"]`);
@@ -31,10 +31,15 @@ test("[DOC-9] [DOC-14] block menu Move up moves the selected block before the pr
   expect(editor.view.state.doc.children.map((node) => node.textContent)).toStrictEqual(["second", "first"]);
 });
 
-test("[DOC-9] [DOC-14] Task list choice shows its Shift-Mod-9 shortcut", () => {
+test("[DOC-9] [DOC-14] Task list and Bulleted list choices show their shortcuts and slash keywords", async () => {
   const editor = editing(["|"]);
   press(editor, "Ctrl-/");
   editor.element.querySelector<HTMLButtonElement>('[role=dialog][aria-label=Block] [aria-label="Turn into"]')?.click();
-  const taskOption = [...editor.element.querySelectorAll<HTMLElement>('[role="menuitem"], [role="option"], button')].find((el) => el.textContent.includes("Task list"));
-  expect(taskOption?.textContent).toContain("9");
+  const options = [...editor.element.querySelectorAll<HTMLElement>('[role="menuitem"], [role="option"], button')];
+  expect(options.find((el) => el.textContent.includes("Task list"))?.textContent).toContain("9");
+  expect(options.find((el) => el.textContent.includes("Bulleted list"))?.textContent).toContain("8");
+
+  const slash = editing(["|"]);
+  await type(slash, "/unordered");
+  expect(slash.element.querySelector("[role=listbox][aria-label=Insert]")?.textContent).toContain("Bulleted list");
 });
