@@ -2,8 +2,8 @@ import * as Y from "yjs";
 import { expect, test } from "vitest";
 import { ReplaceAroundStep, Transform } from "prosemirror-transform";
 import { Fragment, Slice } from "prosemirror-model";
-import { AGAIN, blocksIn, edit, insertBlocks, MOST_CELLS, parseMarkdown, schema, stepsWritten, TEXT, undoneNow } from "@agentpages/prose";
-import { blocksOf, editedIn, idAt, idsOf, writtenAs } from "./support/prose-live.ts";
+import { AGAIN, blocksIn, edit, insertBlocks, MOST_CELLS, parseMarkdown, proseModel, schema, stepsWritten, TEXT, undoneNow } from "@agentpages/prose";
+import { blocksOf, docFrom, doneBy, editedIn, idAt, idsOf, mergedInto, writtenAs } from "./support/prose-live.ts";
 
 const makeRandom = (): (() => number) => {
   let state = 1;
@@ -144,4 +144,23 @@ test("[DOC-28] [DOC-33] targeting a column beyond table width is refused with ce
     random: makeRandom(),
   });
   expect(result).toMatchObject({ refusal: { code: "cell_none" } });
+});
+
+test("[DOC-33] [PROSE-25] mending a table beside an unchanged paragraph still emits a notice", () => {
+  const document = writtenAs("keep\n\n| a | b |\n|---|---|\n| 1 | 2 |");
+  const change = mergedInto(document, doneBy(document, (text) => { text.delete(text.length - 4, 3); }));
+  expect(change?.notices.length).toBeGreaterThan(0);
+});
+
+test("[DOC-26] parsing a pipe table with an empty cell gives it a blank textblock", () => {
+  const { blocks } = parseMarkdown("| a | |\n|---|---|\n| 1 | |");
+  expect(blocks[0]?.child(0).child(1).childCount).toBe(1);
+});
+
+test("[DOC-33] [PROSE-25] a paragraph before an orphaned table body does not swallow the table runs", () => {
+  const document = writtenAs("before\n\n| inside |\n|---|");
+  const yjs = docFrom(proseModel.state(document));
+  const text = yjs.getText(TEXT);
+  text.delete(7, 1);
+  expect(blocksIn(text).map((node) => node.textContent)).toStrictEqual(["before", "", "", "inside", ""]);
 });
