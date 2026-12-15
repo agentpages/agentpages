@@ -30,3 +30,11 @@ test("[DOC-9] [DOC-14] block menu Move up moves the selected block before the pr
   editor.element.querySelector<HTMLButtonElement>('[role=dialog][aria-label=Block] [aria-label="Move up"]')?.click();
   expect(editor.view.state.doc.children.map((node) => node.textContent)).toStrictEqual(["second", "first"]);
 });
+
+test("[DOC-9] [DOC-14] Task list choice shows its Shift-Mod-9 shortcut", () => {
+  const editor = editing(["|"]);
+  press(editor, "Ctrl-/");
+  editor.element.querySelector<HTMLButtonElement>('[role=dialog][aria-label=Block] [aria-label="Turn into"]')?.click();
+  const taskOption = [...editor.element.querySelectorAll<HTMLElement>('[role="menuitem"], [role="option"], button')].find((el) => el.textContent.includes("Task list"));
+  expect(taskOption?.textContent).toContain("9");
+});
