@@ -46,9 +46,14 @@ test("[DOC-9] [DOC-14] Task list and Bulleted list choices show their shortcuts 
   expect(blockMenuButton(editor.element, "Bulleted list")?.getAttribute("aria-pressed")).toBe("true");
 });
 
-test("[DOC-14] slash menu finds Bulleted list by unordered keyword", async () => {
+test("[DOC-14] slash menu finds Bulleted list by unordered and Text by paragraph", async () => {
   const slash = editing(["|"]);
   await type(slash, "/unordered");
-  const visible = [...slash.element.querySelectorAll<HTMLElement>("[role=listbox][aria-label=Insert] [role=option]")].filter((el) => el.hidden === false);
-  expect(visible.map((el) => el.getAttribute("aria-label"))).toStrictEqual(["Bulleted list"]);
+  const bullets = [...slash.element.querySelectorAll<HTMLElement>("[role=listbox][aria-label=Insert] [role=option]")].filter((el) => el.hidden === false);
+  expect(bullets.map((el) => el.getAttribute("aria-label"))).toStrictEqual(["Bulleted list"]);
+
+  const textSlash = editing(["|"]);
+  await type(textSlash, "/paragraph");
+  const text = [...textSlash.element.querySelectorAll<HTMLElement>("[role=listbox][aria-label=Insert] [role=option]")].filter((el) => el.hidden === false);
+  expect(text.map((el) => el.getAttribute("aria-label"))).toStrictEqual(["Text"]);
 });

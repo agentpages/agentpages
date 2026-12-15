@@ -135,3 +135,13 @@ test("[LIVE-18] [PROSE-19] editWritten handles a split step following an earlier
   );
   expect(blocksOf(document)).toStrictEqual(["first!", "hello", "world"]);
 });
+
+test("[DOC-28] [DOC-33] targeting a column beyond table width is refused with cell_none", () => {
+  const cell = schema.node("cell", { column: "c1" }, [schema.node("textblock", { id: "b1" }, [schema.text("one")])]);
+  const doc = schema.node("doc", null, [schema.node("table", { id: "t1", header: true }, [schema.node("row", { id: "r1" }, [cell])])]);
+  const result = edit(doc, {
+    ops: [{ op: "replace", target: { blocks: ["t1"], row: 1, col: 2 }, content: { text: "x" } }],
+    random: makeRandom(),
+  });
+  expect(result).toMatchObject({ refusal: { code: "cell_none" } });
+});
