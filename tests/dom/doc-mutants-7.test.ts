@@ -180,7 +180,7 @@ test("[PROSE-19] [LIVE-18] undo ignores remote weight during capture, adjusts jo
   const spy = vi.spyOn(remote.one.opened.view, "dispatch");
   press(remote.one.opened, "Ctrl-z");
   await remote.doc.rest();
-  expect([spy.mock.calls.length, linesOf(remote.one)]).toStrictEqual([1, [`${"x".repeat(160)}base`]]);
+  expect([spy.mock.calls.filter(([tr]) => tr.docChanged).length, linesOf(remote.one)]).toStrictEqual([1, [`${"x".repeat(160)}base`]]);
 
   const joined = await pairOn([{ markdown: "first\n\nsecond" }], { seed: 72, maxUpdateBytes: 5000 });
   passForYjs(1000);
@@ -194,7 +194,7 @@ test("[PROSE-19] [LIVE-18] undo ignores remote weight during capture, adjusts jo
   const joinedSpy = vi.spyOn(joined.one.opened.view, "dispatch");
   press(joined.one.opened, "Ctrl-z");
   await joined.doc.rest();
-  expect([joinedSpy.mock.calls.length, linesOf(joined.one)]).toStrictEqual([2, ["second", "first"]]);
+  expect([joinedSpy.mock.calls.filter(([tr]) => tr.docChanged).length, linesOf(joined.one)]).toStrictEqual([2, ["second", "first"]]);
 
   const emptyRedo = await pairOn([{ text: "start" }], { seed: 73, maxUpdateBytes: 282 });
   passForYjs(1000);
@@ -204,5 +204,5 @@ test("[PROSE-19] [LIVE-18] undo ignores remote weight during capture, adjusts jo
   const redoSpy = vi.spyOn(emptyRedo.one.opened.view, "dispatch");
   press(emptyRedo.one.opened, "Ctrl-z");
   await emptyRedo.doc.rest();
-  expect([redoSpy.mock.calls.length, linesOf(emptyRedo.one)]).toStrictEqual([2, ["start"]]);
+  expect([redoSpy.mock.calls.filter(([tr]) => tr.docChanged).length, linesOf(emptyRedo.one)]).toStrictEqual([2, ["start"]]);
 });

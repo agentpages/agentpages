@@ -280,8 +280,7 @@ export const callEach = (target: World, requests: [string, unknown][]): Promise<
   requests.reduce<Promise<unknown>>((earlier, request) => earlier.then(() => call(target, request)), Promise.resolve());
 
 /** What `each` makes of every item, one after the other. */
-export const inTurn = <T, R>(items: T[], each: (item: T) => Promise<R>): Promise<R[]> =>
-  items.reduce<Promise<R[]>>(async (earlier, item) => [...(await earlier), await each(item)], Promise.resolve([]));
+export { inTurn } from "./turns.ts";
 
 /** Shares `PAGE` for writing, and returns its link. */
 export const share = async (target: World): Promise<string> => {

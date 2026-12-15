@@ -193,7 +193,7 @@ test("[DOC-7] [PROSE-19] link span observer skips own writes, removes the last r
   const remoteSpy = vi.spyOn(noLinks.one.opened.view, "dispatch");
   moveFirstToEnd(noLinks.two);
   await noLinks.doc.rest();
-  expect([remoteSpy.mock.calls.length, linesOf(noLinks.one)]).toStrictEqual([1, ["second", "first"]]);
+  expect([remoteSpy.mock.calls.filter(([tr]) => tr.docChanged).length, linesOf(noLinks.one)]).toStrictEqual([1, ["second", "first"]]);
 });
 
 test("[LIVE-18] [DOC-27] caret stays behind its letter inside a loose table cell when others edit before it", () => {

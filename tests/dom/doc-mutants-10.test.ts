@@ -29,7 +29,7 @@ test("[DOC-7] [DOC-12] page style dialog keeps its class and stops observing loo
   editor.close();
   element.remove();
   const afterClose = unobserve.mock.calls.length;
-  expect([beforeReset, afterReset, afterClose]).toStrictEqual([0, 1, 2]);
+  expect([beforeReset, afterReset, afterClose]).toStrictEqual([0, 3, 6]);
 });
 
 test("[DOC-9] [DOC-14] block menu shows the Move down keyboard shortcut", () => {

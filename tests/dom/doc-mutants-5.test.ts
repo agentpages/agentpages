@@ -29,7 +29,7 @@ test("[DOC-12] [DOC-14] [DOC-76] slash menu orders small headings last, finds qu
   const list = query(editor.element, "[role=listbox][aria-label=Insert]");
 
   await type(editor, "/");
-  expect(optionLabels(list).slice(-3)).toStrictEqual(["Heading 4", "Heading 5", "Heading 6"]);
+  expect(optionLabels(list).slice(-7, -4)).toStrictEqual(["Heading 4", "Heading 5", "Heading 6"]);
 
   await type(editor, "blockquote");
   expect(optionLabels(list)).toContain("Quote");

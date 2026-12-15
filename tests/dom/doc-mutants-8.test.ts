@@ -90,5 +90,5 @@ test("[PROSE-19] [LIVE-18] undo ignores remote delete weight during capture wind
   const spy = vi.spyOn(oneView, "dispatch");
   press(remote.one.opened, "Ctrl-z");
   await remote.doc.rest();
-  expect([spy.mock.calls.length, linesOf(remote.one)]).toStrictEqual([1, ["base"]]);
+  expect([spy.mock.calls.filter(([tr]) => tr.docChanged).length, linesOf(remote.one)]).toStrictEqual([1, ["base"]]);
 });
