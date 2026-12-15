@@ -2,7 +2,7 @@
   "name": "@agentpages/board",
   "version": "0.0.0",
   "description": "The model of whiteboards: their elements, where they are, and how the edits of several people merge",
-  "license": "Apache-2.0",
+  "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/agentpages/agentpages.git",
