@@ -88,25 +88,26 @@ test("[DOC-89] [FILES-15] word export keeps trailing body outside footnotes, ind
     schema.nodes.textblock.create({ kind: "paragraph", align: "justify" }, schema.text("J")),
   ]);
   const noteExp = worked(await exportDoc(liveOfNode(noteDoc), "docx"));
-  expect(noteExp.losses).toStrictEqual([]);
-  const noteBlob = noteExp.blob;
-  const noteBody = await zipEntry(noteBlob, "word/document.xml");
-  expect(noteBody).toContain("After note");
+  const noteBody = await zipEntry(noteExp.blob, "word/document.xml");
+  expect([noteExp.losses, noteBody]).toStrictEqual([[], expect.stringContaining("After note")]);
   expect(noteBody).toContain('w:jc w:val="left"');
   expect(noteBody).toContain('w:jc w:val="right"');
   expect(noteBody).toContain('w:jc w:val="both"');
-  expect(await zipEntry(noteBlob, "word/footnotes.xml")).not.toContain("After note");
+  expect(await zipEntry(noteExp.blob, "word/footnotes.xml")).not.toContain("After note");
 
   const listBlob = worked(await exportDoc(writtenAs("1. First"), "docx")).blob;
   const numbering = await zipEntry(listBlob, "word/numbering.xml");
   expect(numbering).toContain('w:left="360"');
   expect(numbering).toContain('w:left="3240"');
   expect(numbering).toContain('w:val="%1."');
-  expect(numbering).toContain('w:val="%2."');
+  expect(numbering).toContain('w:val="%9."');
 
   const table = schema.node("table", { id: "t0", header: false }, [
     schema.node("row", { id: "r0" }, [
       schema.node("cell", { column: "c0", color: "yellow", colspan: 2, width: 120 }, [schema.nodes.textblock.create(null, schema.text("Hi"))]),
+    ]),
+    schema.node("row", { id: "r1" }, [
+      schema.node("cell", { column: "c0" }, [schema.nodes.textblock.create(null, schema.text("A"))]),
       schema.node("cell", { column: "c1" }, []),
     ]),
   ]);
