@@ -20,6 +20,8 @@ const textFrom = (result: ReturnType<typeof edit>): string => ("transform" in re
 
 const countFrom = (result: ReturnType<typeof edit>): number => ("transform" in result ? result.transform.doc.childCount : -1);
 
+const rowsFrom = (result: ReturnType<typeof edit>): number => ("transform" in result ? result.transform.doc.child(0).childCount : -1);
+
 const deletesOf = (client: number, clock: number): Y.Transaction["deleteSet"] =>
   Object.assign(Y.createDeleteSet(), { clients: new Map([[client, [{ clock, len: 1 }]]]) });
 
@@ -138,14 +140,17 @@ test("[LIVE-18] [PROSE-19] editWritten handles a split step following an earlier
   expect(blocksOf(document)).toStrictEqual(["first!", "hello", "world"]);
 });
 
-test("[DOC-28] [DOC-33] targeting a column beyond table width is refused with cell_none", () => {
+test("[DOC-28] [DOC-33] targeting out-of-bounds row or col is refused with cell_none", () => {
   const cell = schema.node("cell", { column: "c1" }, [schema.node("textblock", { id: "b1" }, [schema.text("one")])]);
   const doc = schema.node("doc", null, [schema.node("table", { id: "t1", header: true }, [schema.node("row", { id: "r1" }, [cell])])]);
-  const result = edit(doc, {
-    ops: [{ op: "replace", target: { blocks: ["t1"], row: 1, col: 2 }, content: { text: "x" } }],
-    random: makeRandom(),
-  });
-  expect(result).toMatchObject({ refusal: { code: "cell_none" } });
+  for (const target of [
+    { blocks: ["t1"], row: 0, col: 1 },
+    { blocks: ["t1"], row: 2, col: 1 },
+    { blocks: ["t1"], row: 1, col: 0 },
+    { blocks: ["t1"], row: 1, col: 2 },
+  ]) {
+    expect(edit(doc, { ops: [{ op: "replace", target, content: { text: "x" } }], random: makeRandom() })).toMatchObject({ refusal: { code: "cell_none" } });
+  }
 });
 
 test("[DOC-33] [PROSE-25] mending a table beside an unchanged paragraph still emits a notice", () => {
@@ -192,12 +197,13 @@ test("[DOC-28] [DOC-33] two ops deleting the same table row in one edit are refu
   expect(result).toMatchObject({ refusal: { message: expect.stringContaining("same") as unknown } });
 });
 
-test("[DOC-28] [DOC-33] inserting a row with trailing empty cells trims them to fit a narrow table", () => {
+test("[DOC-28] [DOC-33] inserting a row with trailing empty cells and outer newlines trims both", () => {
   const cell = schema.node("cell", { column: "c1" }, [schema.node("textblock", { id: "b1" }, [schema.text("a")])]);
   const doc = schema.node("doc", null, [schema.node("table", { id: "t1", header: true }, [schema.node("row", { id: "r1" }, [cell])])]);
   const result = edit(doc, {
-    ops: [{ op: "insert", at: { blocks: ["t1"], row: 1 }, side: "after", content: { markdown: "| b | | |" } }],
+    ops: [{ op: "insert", at: { blocks: ["t1"], row: 1 }, side: "after", content: { markdown: "\n| b | | |\n" } }],
     random: makeRandom(),
   });
   expect(textFrom(result)).toBe("ab");
+  expect(rowsFrom(result)).toBe(2);
 });
