@@ -191,3 +191,13 @@ test("[DOC-28] [DOC-33] two ops deleting the same table row in one edit are refu
   });
   expect(result).toMatchObject({ refusal: { message: expect.stringContaining("same") as unknown } });
 });
+
+test("[DOC-28] [DOC-33] inserting a row with trailing empty cells trims them to fit a narrow table", () => {
+  const cell = schema.node("cell", { column: "c1" }, [schema.node("textblock", { id: "b1" }, [schema.text("a")])]);
+  const doc = schema.node("doc", null, [schema.node("table", { id: "t1", header: true }, [schema.node("row", { id: "r1" }, [cell])])]);
+  const result = edit(doc, {
+    ops: [{ op: "insert", at: { blocks: ["t1"], row: 1 }, side: "after", content: { markdown: "| b | | |" } }],
+    random: makeRandom(),
+  });
+  expect(textFrom(result)).toBe("ab");
+});
