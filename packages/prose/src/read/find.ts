@@ -73,10 +73,10 @@ const exactly =
   ({ textContent }: Node): Span[] =>
     placesOf(words, textContent).map((from) => ({ from, to: from + words.length }));
 
-const loosely = (quote: string, labels: (node: Node) => Labels = () => new Map()) => {
+const loosely = (quote: string, labels?: (node: Node) => Labels) => {
   const words = fold(quote).text.trim();
   return (node: Node): Span[] => {
-    const folded = fold(node.textContent, labels(node));
+    const folded = fold(node.textContent, labels?.(node));
     return placesOf(words, folded.text).map((at) => {
       const spans = folded.spans.slice(at, at + words.length);
       return { from: least(spans.map(({ from }) => from)), to: most(spans.map(({ to }) => to)) };
@@ -84,7 +84,7 @@ const loosely = (quote: string, labels: (node: Node) => Labels = () => new Map()
   };
 };
 
-const hitsIn = (blocks: readonly Block[], { spansIn, isMarkdown }: { spansIn: (node: Node) => Span[]; isMarkdown: boolean }): Hit[] =>
+const hitsIn = (blocks: readonly Block[], { spansIn, isMarkdown = false }: { spansIn: (node: Node) => Span[]; isMarkdown?: boolean }): Hit[] =>
   blocks.flatMap((block) =>
     spansIn(block.node).map(({ from, to }) => ({ block, from: block.pos + 1 + from, to: block.pos + 1 + to, isMarkdown })),
   );
@@ -96,7 +96,7 @@ const writtenHits = (blocks: readonly Block[], quote: string): Hit[] => {
   const words = wordsIn(quote);
   const isHeading = parseMarkdown(quote).blocks.map(({ attrs }) => String(attrs.kind)).join() === "heading";
   const among = isHeading ? blocks.filter(({ node }) => isKind(node, "heading")) : blocks;
-  return words === "" ? [] : hitsIn(among, { spansIn: loosely(words), isMarkdown: true });
+  return hitsIn(among, { spansIn: loosely(words), isMarkdown: true });
 };
 
 const WITHIN_A_WORD = /[\p{L}\p{N}_]{2}/u;
@@ -114,15 +114,15 @@ const isWhole = ({ block, from, to }: Hit): boolean => {
 export const find = (among: readonly Block[], quote: string): Hit[] => {
   if (quote.trim() === "") return [];
   const blocks = textsAmong(among);
-  const exact = hitsIn(blocks, { spansIn: exactly(quote), isMarkdown: false });
-  const loose = hitsIn(blocks, { spansIn: loosely(quote), isMarkdown: false });
+  const exact = hitsIn(blocks, { spansIn: exactly(quote) });
+  const loose = hitsIn(blocks, { spansIn: loosely(quote) });
   const found = [exact.filter(isWhole), loose.filter(isWhole), exact, loose].find((hits) => hits.length > 0);
   return found ?? writtenHits(blocks, quote);
 };
 
 /** Where a quote is once each chip reads as its label, as in `2026-09-29` or `Done`, whole words only. */
 export const findLabelled = (among: readonly Block[], { quote, names }: { quote: string; names: DocNames }): Hit[] =>
-  quote.trim() === "" ? [] : hitsIn(textsAmong(among), { spansIn: loosely(quote, labelsIn(names)), isMarkdown: false }).filter(isWhole);
+  hitsIn(textsAmong(among), { spansIn: loosely(quote, labelsIn(names)) }).filter(isWhole);
 
 /** The pending block whose plan a quote is of. */
 export const pendingWith = (blocks: readonly Block[], quote: string): Block | undefined => {

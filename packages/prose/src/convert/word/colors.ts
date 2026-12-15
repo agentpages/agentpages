@@ -14,11 +14,9 @@ const COLORS: Record<DocColor, { text: string; highlight: (typeof HighlightColor
 
 type Shades = (typeof COLORS)[DocColor];
 
-/** The shades of a colour that a mark or a cell holds. */
-export const shadesOf = (value: unknown): Shades | undefined => {
-  const color = DOC_COLORS.find((one) => one === value);
-  return color === undefined ? undefined : COLORS[color];
-};
+const SHADES: ReadonlyMap<unknown, Shades> = new Map(Object.entries(COLORS));
+
+export const shadesOf = (value: unknown): Shades | undefined => SHADES.get(value);
 
 /** Each highlight of Word as the nearest colour of a document. */
 export const WORD_HIGHLIGHTS: Readonly<Record<string, DocColor>> = {

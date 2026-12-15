@@ -4,7 +4,7 @@ import type { Names } from "../../shelf/shelf.js";
 /** How a chip shows: its words, and whether what it names is gone. */
 interface Label {
   words: string;
-  color?: string;
+  color?: string | undefined;
   isBroken: boolean;
 }
 
@@ -18,7 +18,7 @@ const personOf = (id: string, { people, viewer }: Names): Label => {
 const choiceOf = ({ enum: list, option }: Node["attrs"], { enums }: Names): Label => {
   const choice = enums.find(({ id }) => id === list)?.options.find(({ id }) => id === option);
   if (option === "") return { words: "Choose…", isBroken: false };
-  return choice === undefined ? { words: "Removed choice", isBroken: true } : { words: choice.name, ...(choice.color === undefined ? {} : { color: choice.color }), isBroken: false };
+  return choice === undefined ? { words: "Removed choice", isBroken: true } : { words: choice.name, color: choice.color, isBroken: false };
 };
 
 const tabOf = (id: string, { tabs }: Names): Label => {

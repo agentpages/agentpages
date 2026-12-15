@@ -6,7 +6,7 @@ import { print } from "../markdown/dialect.js";
 import { WORD_HIGHLIGHTS } from "./word/colors.js";
 import { colorStyle } from "./word/colored.js";
 import { DIVIDER_STYLE, prepared } from "./word/prepared.js";
-import { CODE_RUN_STYLE, CODE_STYLE, shaped, TASK_STYLE } from "./word/shaped.js";
+import { CODE_RUN_STYLE, CODE_STYLE, type WordNode, shaped, TASK_STYLE } from "./word/shaped.js";
 
 const IMAGES = "Images were dropped.";
 
@@ -40,16 +40,13 @@ const colored: Handle = (state, element) => [
 /** Word's footnotes as Markdown's: a numbered link to each, and a numbered item that links back. */
 const withFootnotes = (markdown: string): string =>
   markdown
-    .replaceAll(/\[\\?\[(\d+)\\?\]\]\(#footnote-\1\)/gu, "[^note$1]")
+    .replaceAll(/\[\\\[(\d+)\\\]\]\(#footnote-\1\)/gu, "[^note$1]")
     .replaceAll(/^(\d+)\. (.*) \[↑\]\(#footnote-ref-\1\)$/gmu, "[^note$1]: $2");
 
 const htmlOf = async (blob: Uint8Array): Promise<{ value: string; losses: string[] }> => {
   const images: string[] = [];
-  const convertImage = mammoth.images.imgElement(() => {
-    images.push(IMAGES);
-    return Promise.resolve({ src: "" });
-  });
-  const options = { convertImage, styleMap: STYLE_MAP, transformDocument: shaped, ignoreEmptyParagraphs: false, externalFileAccess: false };
+  const transformDocument = (element: WordNode): WordNode => shaped(element, () => { images.push(IMAGES); });
+  const options = { styleMap: STYLE_MAP, transformDocument, ignoreEmptyParagraphs: false };
   const { value, messages } = await mammoth.convertToHtml({ buffer: await prepared(blob) }, options);
   return { value, losses: [...messages.map(({ message }) => message), ...images] };
 };
@@ -57,6 +54,6 @@ const htmlOf = async (blob: Uint8Array): Promise<{ value: string; losses: string
 /** A Word file as Markdown, and what Word warned of. */
 export const fromWord = async (blob: Uint8Array): Promise<{ markdown: string; losses: string[] }> => {
   const { value, losses } = await htmlOf(blob);
-  const markdown = withFootnotes(print(toMdast(fromHtml(value, { fragment: true }), { handlers: { u: underlined, mark: highlighted, font: colored } })));
+  const markdown = withFootnotes(print(toMdast(fromHtml(value), { handlers: { u: underlined, mark: highlighted, font: colored } })));
   return { markdown, losses: [...new Set(losses)] };
 };

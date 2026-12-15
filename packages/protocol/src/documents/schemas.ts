@@ -159,7 +159,7 @@ const PartsSchema: Raw<readonly Uint8Array[]> = v.array(v.instance(Uint8Array));
 
 const ReadingSchema: Raw<DocReading> = v.pipe(
   v.object({ view: ViewSchema, names: NamesSchema, since: v.exactOptional(PartsSchema) }),
-  v.check(({ view, since }) => (view.kind === "since") === (since !== undefined), "Expected since with a since view, and only then"),
+  v.check(({ view, since }) => (view.kind === "since") === (since !== undefined)),
 );
 
 /** An edit of the model `PROSE`: the ops of `doc_edit`, with the names they may use. */

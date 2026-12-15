@@ -23,11 +23,10 @@ const numbered = (): ((xml: string) => string) => {
 
 /** Changes parts of a file, one after another. */
 const change = async (zip: JSZip, { paths, by }: { paths: string[]; by: (xml: string) => string }): Promise<void> => {
-  const files = paths.flatMap((path) => zip.file(path) ?? []);
-  const texts = await Promise.all(files.map((file) => file.async("string")));
-  files.forEach(({ name }, at) => {
-    zip.file(name, by(texts[at] ?? ""));
-  });
+  const entries = await Promise.all(
+    paths.flatMap((path) => zip.file(path) ?? []).map(async (file): Promise<[string, string]> => [file.name, await file.async("string")]),
+  );
+  for (const [name, text] of entries) zip.file(name, by(text));
 };
 
 /** A Word file with one time throughout, and without the names that `docx` draws by chance: one document is always the same bytes. */

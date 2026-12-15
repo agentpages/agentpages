@@ -17,7 +17,7 @@ interface Admission {
   url: string;
   version: number;
   /** The part of the page to open. */
-  part?: string;
+  part: string | undefined;
   visitor: Extract<Visitor, { kind: "render" }>;
 }
 
@@ -41,7 +41,7 @@ export const passesUnder = ({ secret, now }: PassOptions): Passes => {
   const admit: Passes["admit"] = (pass) => {
     const pageId = pass.slice(0, PAGE_ID_LENGTH);
     const held = seals.unseal(pageId, pass.slice(PAGE_ID_LENGTH + 1));
-    return held === null || now() > held.exp ? undefined : { url: held.url, version: held.version, ...(held.part === undefined ? {} : { part: held.part }), visitor: { kind: "render", pageId } };
+    return held === null || now() > held.exp ? undefined : { url: held.url, version: held.version, part: held.part, visitor: { kind: "render", pageId } };
   };
   return {
     admit,

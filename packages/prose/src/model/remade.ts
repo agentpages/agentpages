@@ -12,15 +12,16 @@ interface Put {
   remade: Rewritten[];
 }
 
-const chipKindOf = (token: Token | undefined): string | null =>
-  token !== undefined && "letter" in token && typeof token.letter !== "string" && isChip(token.letter) ? token.letter.type.name : null;
+const chipKindOf = (token: Token): string | null =>
+  "letter" in token && typeof token.letter !== "string" && isChip(token.letter) ? token.letter.type.name : null;
 
 /** The places of the chips that take the place of one of their kind: where that one stands, and where the new one does. */
 const placesOf = ({ at, gone, come }: Put): [was: number, now: number][] =>
   gone.length === come.length
     ? come.flatMap((token, index): [number, number][] => {
         const kind = chipKindOf(token);
-        return kind !== null && kind === chipKindOf(gone[index]) ? [[at + sizeIn(gone.slice(0, index)), at + sizeIn(come.slice(0, index))]] : [];
+        const before = gone.slice(index, index + 1).map(chipKindOf)[0];
+        return kind !== null && kind === before ? [[at + sizeIn(gone.slice(0, index)), at + sizeIn(come.slice(0, index))]] : [];
       })
     : [];
 
@@ -31,7 +32,7 @@ const placesOf = ({ at, gone, come }: Put): [was: number, now: number][] =>
 export const notingChips = (text: Y.Text, { put, writes }: { put: Put; writes: readonly TextWrite[] }): TextWrite[] => {
   const places = placesOf(put);
   if (places.length === 0) return [...writes];
-  let old: Y.ID[] = [];
+  let old: Y.ID[];
   const before = (): void => { old = places.flatMap(([was]) => idsAt(text, [was, 1])); };
   const after = (): void => {
     const ids = places.flatMap(([, now]) => idsAt(text, [now, 1]));

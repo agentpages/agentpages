@@ -7,11 +7,10 @@ import type { Notes } from "./runs.js";
 
 const TWIPS_PER_PIXEL = 15;
 
-const cellLook = ({ node, colspan, rowspan }: GridSlot): ConstructorParameters<typeof TableCell>[0] => {
+const cellLook = ({ node, colspan, rowspan }: GridSlot): Omit<ConstructorParameters<typeof TableCell>[0], "children"> => {
   const fill = shadesOf(node.attrs.color)?.fill;
   const width = node.attrs.width === null ? undefined : Number(node.attrs.width) * TWIPS_PER_PIXEL;
   return {
-    children: [],
     columnSpan: colspan,
     rowSpan: rowspan,
     ...(fill === undefined ? {} : { shading: { fill } }),

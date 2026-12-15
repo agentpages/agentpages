@@ -32,7 +32,7 @@ const isAddress = (href: string): boolean => /^(?:https?|mailto):/u.test(href);
 
 const runsOfText = (text: Node, notes: Notes): ParagraphChild[] => {
   if (text.type.name === "footnote") return [new FootnoteReferenceRun(notes.get(String(text.attrs.note)) ?? 0)];
-  const href = String(markOf(text, "link")?.attrs.href ?? "");
+  const href = String(markOf(text, "link")?.attrs.href);
   return isAddress(href) ? [new ExternalHyperlink({ link: href, children: linesOf(text) })] : linesOf(text);
 };
 

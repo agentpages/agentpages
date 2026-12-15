@@ -35,7 +35,7 @@ const reasonOf = (fault: Fault): string => (fault.kind === "failure" ? fault.fai
 const said = (done: string, losses: readonly string[]): string => [done, ...losses].join(" ");
 
 const save = ({ bytes, name, type }: { bytes: Uint8Array; name: string; type: string }): void => {
-  const url = URL.createObjectURL(new Blob([bytes.slice()], { type }));
+  const url = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type }));
   make("a", { attributes: { href: url, download: name } }).click();
   URL.revokeObjectURL(url);
 };

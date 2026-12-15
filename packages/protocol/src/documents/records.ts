@@ -65,15 +65,17 @@ type Ordered = DocTab & Pick<DocTabData, "order">;
 
 /** The tab a tab is under, if that one is a tab and not under it. */
 const parentIn = (tabs: ReadonlyMap<string, Ordered>, tab: Ordered): string | undefined => {
-  const seen = new Set<string>();
-  for (let above = tabs.get(tab.parent ?? ""); above !== undefined && !seen.has(above.id); above = tabs.get(above.parent ?? "")) {
-    if (above.id === tab.id) return undefined;
-    seen.add(above.id);
+  const seen = new Set<string>([tab.id]);
+  let id = tab.parent;
+  while (id !== undefined) {
+    if (seen.has(id)) return id === tab.id ? undefined : tab.parent;
+    seen.add(id);
+    const above = tabs.get(id);
+    if (above === undefined) return id === tab.parent ? undefined : tab.parent;
+    id = above.parent;
   }
-  return tabs.has(tab.parent ?? "") ? tab.parent : undefined;
+  return tab.parent;
 };
-
-const byOrder = (one: Ordered, other: Ordered): number => one.order - other.order || (one.id < other.id ? -1 : 1);
 
 /** Tabs under a tab, or at the top, each followed by those under it. */
 const underEach = (tabs: readonly DocTab[], parent?: string): DocTab[] =>
@@ -83,6 +85,8 @@ const underEach = (tabs: readonly DocTab[], parent?: string): DocTab[] =>
 export const docTabs = (documents: readonly { id: string; data: DocTabData }[]): DocTab[] => {
   const all = new Map<string, Ordered>([[MAIN, { id: MAIN, name: MAIN_NAME, order: 0 }]]);
   for (const { id, data } of documents) all.set(id, { id, ...data });
+  const ranks = new Map([...all.keys()].toSorted().map((id, rank) => [id, rank]));
+  const byOrder = (one: Ordered, other: Ordered): number => one.order - other.order || Number(ranks.get(one.id)) - Number(ranks.get(other.id));
   const tabs = [...all.values()].toSorted(byOrder).map((tab): DocTab => {
     const parent = parentIn(all, tab);
     return parent === undefined ? { id: tab.id, name: tab.name } : { id: tab.id, name: tab.name, parent };

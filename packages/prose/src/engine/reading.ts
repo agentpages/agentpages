@@ -8,7 +8,7 @@ import { documentIn, folded } from "./fold.js";
 export const readOf: LiveModel["read"] = (document, asked) => {
   const reading = checked(DocReadingSchema, asked);
   if (!reading.ok) return reading;
-  const { view, names, since = [] } = reading.value;
-  const result = read(readIn(document), view.kind === "since" ? { view, names, since: documentIn(folded(since)) } : { view, names });
+  const { view, names, since } = reading.value;
+  const result = read(readIn(document), view.kind === "since" ? { view, names, since: documentIn(folded(since ?? document.parts)) } : { view, names });
   return "refusal" in result ? { ok: false, refusal: result.refusal } : { ok: true, value: result };
 };

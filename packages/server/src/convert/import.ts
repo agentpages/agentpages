@@ -22,13 +22,13 @@ export const docImport =
         if (!made.ok) return made;
         const tab = { name: (params.name ?? made.value.name).slice(0, 100), order: await nextOrder(tx, page) };
         const ops = [
-          { op: "put" as const, collection: TABS, id: params.id, data: { ...tab }, ifRevision: 0 },
           { op: "merge" as const, collection: BODY, id: params.id, update: toBase64(made.value.update) },
+          { op: "put" as const, collection: TABS, id: params.id, data: { ...tab }, ifRevision: 0 },
         ];
         const within = { ...context, target: { page, scope: pageScope(page.info.pageId) } };
         const committed = await proposed(tx, { context: within, scope: "page", limits, ops });
         if (!committed.ok) return committed;
         const { commit } = committed.value;
-        return ok({ seq: commit.seq, revision: commit.changes.find(({ collection }) => collection === BODY)?.revision ?? 0, notices: made.value.losses });
+        return ok({ seq: commit.seq, revision: commit.changes.reduce((rev, { collection, revision }) => (collection === BODY ? revision : rev), 0), notices: made.value.losses });
       }),
     });

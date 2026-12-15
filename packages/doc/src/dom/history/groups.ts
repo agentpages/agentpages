@@ -8,10 +8,12 @@ const RUN_MS = 10 * 60 * 1000;
 export interface Batch {
   /** Newest first. */
   revisions: Revision[];
+  newest: Revision;
+  oldest: Revision;
   author: string;
 }
 
-const isSame = (one: Actor, other: Actor): boolean => one.kind === other.kind && (one.kind !== "viewer" || (other.kind === "viewer" && one.id === other.id));
+const actorKey = (actor: Actor): string => (actor.kind === "viewer" ? `viewer:${actor.id}` : actor.kind);
 
 const authorOf = (by: Actor, { people, viewer }: Names): string => {
   if (by.kind === "agent") return "Agent";
@@ -27,9 +29,10 @@ export const versionsOf = (revisions: readonly Revision[], names: Names): Batch[
   const versions: Batch[] = [];
   for (const revision of revisions) {
     const last = versions.at(-1);
-    const oldest = last?.revisions.at(-1);
-    if (last !== undefined && oldest !== undefined && isSame(oldest.by, revision.by) && isNear(oldest, revision)) last.revisions.push(revision);
-    else versions.push({ revisions: [revision], author: authorOf(revision.by, names) });
+    if (last !== undefined && actorKey(last.oldest.by) === actorKey(revision.by) && isNear(last.oldest, revision)) {
+      last.revisions.push(revision);
+      last.oldest = revision;
+    } else versions.push({ revisions: [revision], newest: revision, oldest: revision, author: authorOf(revision.by, names) });
   }
   return versions;
 };
@@ -37,7 +40,7 @@ export const versionsOf = (revisions: readonly Revision[], names: Names): Batch[
 const timeOf = (at: string): string => new Date(at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
 /** When a version was made, from its first revision to its last. */
-export const whenOf = ({ revisions }: Batch): string => {
-  const [newest, oldest] = [timeOf(revisions[0]?.at ?? ""), timeOf(revisions.at(-1)?.at ?? "")];
-  return newest === oldest ? newest : `${oldest} – ${newest}`;
+export const whenOf = ({ newest, oldest }: Batch): string => {
+  const [end, start] = [timeOf(newest.at), timeOf(oldest.at)];
+  return end === start ? end : `${start} – ${end}`;
 };

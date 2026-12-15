@@ -18,7 +18,7 @@ export const docRead: Handler<DocReadParams, DocReadResult, Agent> = pageRead<Do
     const since = await sinceOf(tx, { page, view, tab: tab.value });
     if (!since.ok) return since;
     const { named, names } = tab.value;
-    const read = await shown(tx, { deps, page, named, view: { view, names, ...since.value }, ...(revision === undefined ? {} : { revision }) });
+    const read = await shown(tx, { deps, page, named, revision, view: { view, names, ...since.value } });
     return read.ok ? ok(parsed(SCHEMAS.result, Object.assign({}, read.value.answer, { revision: read.value.revision }))) : read;
   }),
 );
