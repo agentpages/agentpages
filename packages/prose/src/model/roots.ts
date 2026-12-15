@@ -1,6 +1,6 @@
 import * as Y from "yjs";
 import { type Again, entriesIn, runOfNew } from "./again.js";
-import { byKey, joinedBy, lastUpTo, type Lead, leadingTo } from "./ranges.js";
+import { byKey, joinedBy, lastUpTo } from "./ranges.js";
 import { Unreadable } from "./unreadable.js";
 
 /** Letters of a client that an entry says the same of, and what: which client wrote those they replace, and how many clocks on. Nothing is said of the others. */
@@ -33,16 +33,15 @@ const stretchesIn = (yjs: Y.Doc): ((id: Y.ID) => Stretch) => {
   };
 };
 
-/** Follows the entries from a letter to the first one, with the letters around it that each of them names too. One entry is on the way once. */
-const followedIn = (yjs: Y.Doc): ((id: Y.ID) => Lead) => {
+/** Follows the entries from a letter to the first one, with how far ahead letters go the same way. One entry is on the way once. */
+const followedIn = (yjs: Y.Doc): ((id: Y.ID) => { first: Y.ID; to: number }) => {
   const [stretchAt, most] = [stretchesIn(yjs), entriesIn(yjs).length];
   return (id) => {
-    let [first, before, after] = [id, Infinity, Infinity];
+    let [first, after] = [id, Infinity];
     for (let passed = 0; passed <= most; passed += 1) {
-      const { from, to, was } = stretchAt(first);
-      before = Math.min(before, first.clock - from);
+      const { to, was } = stretchAt(first);
       after = Math.min(after, to - first.clock);
-      if (was === null) return { client: id.client, from: id.clock - before, to: id.clock + after, first: Y.createID(first.client, first.clock - before) };
+      if (was === null) return { first, to: id.clock + after };
       first = Y.createID(was.client, first.clock + was.by);
     }
     throw new Unreadable("Letters written again are said to be in place of each other.");
@@ -50,7 +49,10 @@ const followedIn = (yjs: Y.Doc): ((id: Y.ID) => Lead) => {
 };
 
 /** Reads which letter each letter of a document is: the first one, by the entries from each copy to the one it replaced. */
-export const rootsOf = (yjs: Y.Doc): ((id: Y.ID) => Y.ID) => leadingTo(followedIn(yjs));
+export const rootsOf = (yjs: Y.Doc): ((id: Y.ID) => Y.ID) => {
+  const followed = followedIn(yjs);
+  return (id) => followed(id).first;
+};
 
 /** Follows some entries to the first letters, from each letter once. Letters that are in place of each other are an error. */
 export const checkEntries = (yjs: Y.Doc, entries: readonly Again[]): void => {

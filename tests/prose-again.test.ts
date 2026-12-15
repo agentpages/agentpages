@@ -113,6 +113,21 @@ test("[PROSE-26] an update after which letters are in place of each other, by wh
   expect(blocksOf(document)).toStrictEqual(["xwords"]);
 });
 
+test("[PROSE-26] a cycle partway through a run is still refused when the target client has a later entry", () => {
+  const document = writtenAs("words");
+  const [one, two] = [docFrom(proseModel.state(document)), docFrom(proseModel.state(document))];
+  one.getText(TEXT).insert(0, "abcdefghij");
+  two.getText(TEXT).insert(0, "012345678901234567890");
+  mergedInto(document, Y.encodeStateAsUpdate(one));
+  mergedInto(document, Y.encodeStateAsUpdate(two));
+  againOf(two).set(`${String(two.clientID)}.3`, `1.${String(one.clientID)}.8`);
+  againOf(two).set(`${String(two.clientID)}.20`, `1.${String(two.clientID)}.0`);
+  mergedInto(document, Y.encodeStateAsUpdate(two));
+  againOf(one).set(`${String(one.clientID)}.5`, `5.${String(two.clientID)}.0`);
+
+  expect(refusalOf(proseModel.merge(document, Y.encodeStateAsUpdate(one)))).toStrictEqual({ error: "InvalidParams", message: expect.stringContaining("in place of each other") as unknown });
+});
+
 test("[PROSE-19] of the copies of a letter the Store leaves the first that none was written in place of", () => {
   const document = writtenAs("abc");
   const person = docFrom(proseModel.state(document));
