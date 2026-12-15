@@ -2,7 +2,7 @@
   "name": "@agentpages/client",
   "version": "0.0.0",
   "description": "Page-side bridge injected into the sandboxed iframe",
-  "license": "Apache-2.0",
+  "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/agentpages/agentpages.git",

@@ -2,7 +2,7 @@
   "name": "@agentpages/mcp",
   "version": "0.0.0",
   "description": "The MCP server of a Store",
-  "license": "Apache-2.0",
+  "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/agentpages/agentpages.git",

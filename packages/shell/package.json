@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "description": "The browser shell around a view: the frame, its notices and its comments",
-  "license": "Apache-2.0",
+  "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/agentpages/agentpages.git",

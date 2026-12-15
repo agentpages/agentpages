@@ -2,7 +2,7 @@
   "name": "agentpages",
   "version": "0.0.0",
   "description": "A Store, its host and the document editor, as one local server",
-  "license": "Apache-2.0",
+  "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/agentpages/agentpages.git",

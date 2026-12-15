@@ -2,7 +2,7 @@
   "name": "@agentpages/sqlite",
   "version": "0.0.0",
   "description": "A storage adapter that keeps a Store in a SQLite file",
-  "license": "Apache-2.0",
+  "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/agentpages/agentpages.git",

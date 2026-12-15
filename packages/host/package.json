@@ -2,7 +2,7 @@
   "name": "@agentpages/host",
   "version": "0.0.0",
   "description": "Framework-free host runtime that embeds and talks to pages",
-  "license": "Apache-2.0",
+  "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/agentpages/agentpages.git",
