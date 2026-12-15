@@ -25,7 +25,6 @@ export const ADVERTISED: StoreConfig["capability"] = {
     requestTimeoutMs: 30_000,
     maxWaitMs: 20_000,
     syncIntervalMs: 30_000,
-    exportTimeoutMs: 30_000,
     maxHtmlBytes: 400,
     maxSchemaBytes: 200,
     opRetentionSeconds: 3600,

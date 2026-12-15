@@ -49,7 +49,7 @@ test("[DOC-27] [PROSE-46] edit assigns ids to inserted heading, table, rows, and
     seed = (seed * 48_271) % 2_147_483_647;
     return seed / 2_147_483_647;
   };
-  const transform = appliedOf(edit(doc, { ops: [{ op: "insert", at: { root: true }, side: "end", content: { markdown: "## Title\n\n| a |\n|---|\n| b |" } }], random }));
+  const transform = appliedOf(edit(doc, { ops: [{ op: "insert", at: { root: true }, side: "end", content: { markdown: "## Title\n\n| a |\n|---|\n| b |" } }], random, names: { me: "", people: [], enums: [], tabs: [] } }));
   expect(transform.steps.filter(isIdStep)).toHaveLength(0);
   const heading = transform.doc.child(1);
   const table = transform.doc.child(2);

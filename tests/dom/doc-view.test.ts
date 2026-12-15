@@ -4,7 +4,9 @@ import { type HostCapability, toBase64, UI_INITIALIZE } from "@agentpages/protoc
 import { expect, onTestFinished, test } from "vitest";
 import * as Y from "yjs";
 import { writeIn } from "../support/body.ts";
-import { answerNothing, type Bench, bench, CAPABILITY, COMMIT, COMMITS, doc, initialized, later, LIST, SYNC_MS } from "../support/client.ts";
+import { type Bench, bench, CAPABILITY, COMMIT, COMMITS, doc, initialized, later, LIST, SYNC_MS } from "../support/client.ts";
+import type { Heard } from "../support/fake-host.ts";
+import { isObject } from "../support/json.ts";
 
 interface View extends Bench {
   element: HTMLElement;
@@ -30,11 +32,30 @@ const loaded = async (capability: HostCapability): Promise<View> => {
   return view;
 };
 
+const NOTHING: Record<string, unknown> = { [LIST]: { documents: [], seq: 0 }, [COMMITS]: { commits: [], seq: 0 }, "agentpages/state/get": { document: null }, "agentpages/identity/get": { viewer: null } };
+
+/** What a request is for: its method, and the collection it lists. */
+const nameOf = ({ method, params }: Heard): string =>
+  method === LIST && isObject(params) ? `${LIST} ${String(params.collection)}` : String(method);
+
+/** Answers everything a view asks as it opens, and returns what it asked in that order. */
+const answerOpening = async (host: Bench["host"], answers = NOTHING): Promise<string[]> => {
+  if ((await host.unread()).length === 0) return [];
+  const heard = await host.next();
+  await host.reply(heard, { result: answers[String(heard.method)] });
+  return [nameOf(heard), ...(await answerOpening(host, answers))];
+};
+
+/** What a view asks as it opens: who reads, the text, and the documents beside it, with the commits after each of those two. */
+const OPENING = ["agentpages/identity/get", "agentpages/state/get", COMMITS, COMMITS, ...["body", "enums", "people", "tabs"].map((collection) => `${LIST} ${collection}`)].toSorted();
+
+const isList = (asked: string): boolean => asked.startsWith(LIST);
+
 const FAILED = '<p role="alert">This document could not be opened. Reload the page to try again.</p>';
 
 test("a view connects to its host, shows the page and saves what is done to it", async () => {
   const { element, host, timers } = await loaded(CAPABILITY);
-  await answerNothing(host);
+  await answerOpening(host);
   await host.unread();
   const box = element.querySelector(".ProseMirror");
   box?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
@@ -45,11 +66,13 @@ test("a view connects to its host, shows the page and saves what is done to it",
   expect(requests.find(({ method }) => method === COMMIT)?.params).toMatchObject({ scope: "page", ops: [{ op: "merge", collection: "body", id: "main" }] });
 });
 
-test.each([["read", "false"], ["write", "true"]] as const)("[EXT-10] a view whose viewer may %s can be typed in: %s", async (access, editable) => {
+test.each([["read", "false"], ["write", "true"]] as const)("[EXT-10] [REL-14] a view whose viewer may %s can be typed in: %s", async (access, editable) => {
   const { element, host } = await loaded({ ...CAPABILITY, access });
-  await answerNothing(host);
-  await host.unread();
+  const asked = await answerOpening(host);
 
+  expect(asked.toSorted()).toStrictEqual(OPENING);
+  expect(asked.findIndex(isList)).toBeLessThan(asked.indexOf(COMMITS));
+  expect(asked.findLastIndex(isList)).toBeLessThan(asked.lastIndexOf(COMMITS));
   expect(element.querySelector(".ProseMirror")?.getAttribute("contenteditable")).toBe(editable);
 });
 
@@ -68,10 +91,9 @@ const clicking = async (more: { openLinks?: object }): Promise<unknown[]> => {
   await host.answer(UI_INITIALIZE, initialized({ ...CAPABILITY, access: "read" }, more));
   await mounting;
   await host.next();
-  await host.answer(LIST, { documents: [], seq: 1 });
-  await host.answer("agentpages/state/get", { document: { ...doc("body/main", 1), data: {} }, state: linked() });
-  await host.answer(COMMITS, { commits: [], seq: 1 });
-  await host.unread();
+  const text = { document: { ...doc("body/main", 1), data: {} }, state: linked() };
+  const asked = await answerOpening(host, { ...NOTHING, [LIST]: { documents: [], seq: 1 }, "agentpages/state/get": text, [COMMITS]: { commits: [], seq: 1 } });
+  expect(asked.toSorted()).toStrictEqual(OPENING);
   element.querySelector("a")?.click();
   return (await host.unread()).map(({ method, params }) => [method, params]);
 };

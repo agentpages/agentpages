@@ -1,3 +1,4 @@
+import { textWithChips } from "../markdown/chips.js";
 import { hashIn } from "../model/hash.js";
 import { type Block, idOf } from "../model/places.js";
 import { oneLine } from "../model/text.js";
@@ -9,8 +10,8 @@ const AROUND = 24;
 const around = ({ block, from, to }: Hit): string => {
   const text = block.node.textContent;
   const start = Math.max(0, from - block.pos - 1 - AROUND);
-  const end = to - block.pos - 1 + AROUND;
-  return `${start === 0 ? "" : "…"}${oneLine(text.slice(start, end))}${end < text.length ? "…" : ""}`;
+  const end = Math.min(to - block.pos - 1 + AROUND, text.length);
+  return `${start === 0 ? "" : "…"}${oneLine(textWithChips(block.node.cut(start, end)))}${end < text.length ? "…" : ""}`;
 };
 
 const placeOf = (blocks: readonly Block[], block: Block): string =>

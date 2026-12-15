@@ -1,6 +1,7 @@
 import * as Y from "yjs";
 import { AGAIN } from "./names.js";
 import { type IdRun, idsIn, isWithin, runOfItem } from "./ranges.js";
+import { type ChipName, CHIPS } from "./schema.js";
 import { entryWritten, type YjsWrite } from "./writing.js";
 
 /**
@@ -63,9 +64,12 @@ export interface Letter {
   letter: string | null;
 }
 
+const isChipEmbed = (embed: object): embed is { kind: ChipName } => "kind" in embed && CHIPS.some((chip) => chip === embed.kind);
+
+/** What a letter reads, or an atom says. A chip says only its kind: it stays the same whatever it points to now. */
 const letterOf = (content: Y.Item["content"], offset: number): string | null => {
   if (content instanceof Y.ContentString) return content.str.charAt(offset);
-  return content instanceof Y.ContentEmbed ? JSON.stringify(content.embed) : null;
+  return content instanceof Y.ContentEmbed ? JSON.stringify(isChipEmbed(content.embed) ? content.embed.kind : content.embed) : null;
 };
 
 export const isMarker = ({ letter }: Pick<Letter, "letter">): boolean => letter === null;

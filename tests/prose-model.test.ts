@@ -2,7 +2,8 @@ import type { LiveDocument } from "@agentpages/protocol";
 import { proseModel } from "@agentpages/prose";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
-import { blocksOf, changeIn, doneBy, editedIn, idsOf, kept, letterIds, markerOf, mergedInto, noticesOf, readText, refusalOf, removeBlock, save, typedIn, worked, writtenAs, MAX_UPDATE_BYTES } from "./support/prose-live.ts";
+import { NAMES } from "./support/prose.ts";
+import { blocksOf, changeIn, doneBy, editedIn, editing, idsOf, kept, letterIds, markerOf, mergedInto, noticesOf, readText, refusalOf, removeBlock, save, typedIn, worked, writtenAs } from "./support/prose-live.ts";
 
 const mergeOf = (document: LiveDocument, update: Uint8Array): unknown => refusalOf(proseModel.merge(document, update));
 
@@ -227,7 +228,7 @@ test("[PROSE-15] an edit that adds and removes blocks rewords the one between th
 
 test("[PROSE-15] an edit that takes the place of an earlier one is made of the same bytes, whoever asks", () => {
   const asked = [{ op: "insert", at: { root: true }, side: "end", content: { markdown: "a\n\nb" } }];
-  const bytes = [kept(), kept(), { ...kept(), session: "other" }].map((document) => changeIn(worked(proseModel.edit(document, { edit: asked, maxUpdateBytes: MAX_UPDATE_BYTES }))).update);
+  const bytes = [kept(), kept(), { ...kept(), session: "other" }].map((document) => changeIn(worked(proseModel.edit(document, editing(asked)))).update);
   const clients = bytes.map((update) => [...new Set(Y.decodeUpdate(update).structs.map(({ id }) => id.client))]);
 
   expect(bytes[1]).toStrictEqual(bytes[0]);
@@ -260,20 +261,20 @@ test("[LIVE-9] a restore brings back what a revision held, with its ids, and lea
 test("[PROSE-10] an edit or a view in no known form is refused by its name, and one that cannot be made with its code", () => {
   const document = writtenAs("words");
   const refused = [
-    proseModel.edit(document, { edit: [{ op: "wrap" }], maxUpdateBytes: MAX_UPDATE_BYTES }),
-    proseModel.edit(document, { edit: "x", maxUpdateBytes: MAX_UPDATE_BYTES }),
-    proseModel.edit(document, { edit: [{ op: "delete", target: { blocks: ["none"] }, force: true }], maxUpdateBytes: MAX_UPDATE_BYTES }),
-    proseModel.edit(document, { edit: [{ op: "insert", at: { root: true }, side: "end", content: { text: "x" } }, { op: "delete", target: { root: true } }], maxUpdateBytes: MAX_UPDATE_BYTES }),
-    proseModel.read(document, { kind: "since" }),
-    proseModel.read(document, { kind: "block", id: "none" }),
+    proseModel.edit(document, editing([{ op: "wrap" }])),
+    proseModel.edit(document, editing("x")),
+    proseModel.edit(document, editing([{ op: "delete", target: { blocks: ["none"] }, force: true }])),
+    proseModel.edit(document, editing([{ op: "insert", at: { root: true }, side: "end", content: { text: "x" } }, { op: "delete", target: { root: true } }])),
+    proseModel.read(document, { view: { kind: "since" }, names: NAMES }),
+    proseModel.read(document, { view: { kind: "block", id: "none" }, names: NAMES }),
   ];
 
   expect(refused).toMatchObject([
-    { ok: false, refusal: { error: "InvalidParams", message: '0.op: Expected ("insert" | "split" | "join" | "move" | "replace" | "delete" | "set" | "format")' } },
-    { ok: false, refusal: { error: "InvalidParams", message: "Expected Array" } },
+    { ok: false, refusal: { error: "InvalidParams", message: 'ops.0.op: Expected ("insert" | "split" | "join" | "move" | "replace" | "delete" | "set" | "format")' } },
+    { ok: false, refusal: { error: "InvalidParams", message: "ops: Expected Array" } },
     { ok: false, refusal: { error: "Conflict", code: "block_gone", opIndex: 0 } },
     { ok: false, refusal: { error: "InvalidParams", code: "guard_missing", opIndex: 1, current: expect.stringContaining("words") as unknown } },
-    { ok: false, refusal: { error: "InvalidParams", message: 'kind: Expected ("outline" | "document" | "block" | "search")' } },
+    { ok: false, refusal: { error: "InvalidParams", message: 'view.revision: Expected "revision"' } },
     { ok: false, refusal: { error: "Conflict", code: "block_gone" } },
   ]);
 });

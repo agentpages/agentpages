@@ -10,7 +10,7 @@ export interface OpenPage {
   scrollTo(y: number): Promise<unknown>;
   /** The size the page says it has, which may be anything. */
   measure(): Promise<{ width: unknown; height: unknown }>;
-  /** A PNG of what the browser shows, as base64. */
+  /** A PNG of what the browser shows, or a PDF of the page, as base64. */
   capture(): Promise<string>;
 }
 
@@ -37,7 +37,7 @@ interface Taking extends Pick<Task, "y" | "settleTimeoutMs"> {
 export const takePicture = async (page: OpenPage, { watch, y, settleTimeoutMs }: Taking): Promise<Picture> => {
   const inTime = await Promise.race([settled(page, { quiet: watch.quiet, y }), late(settleTimeoutMs)]);
   await page.scrollTo(y);
-  const png = await page.capture();
+  const data = await page.capture();
   const { width, height } = await page.measure();
-  return { png, settled: inTime, page: { width: countOf(width), height: countOf(height) }, ...watch.collected() };
+  return { data, settled: inTime, page: { width: countOf(width), height: countOf(height) }, ...watch.collected() };
 };

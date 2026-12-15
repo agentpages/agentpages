@@ -136,6 +136,7 @@ export const permits: (permit: Permit) => boolean;
 
 // @public (undocumented)
 export interface Picture {
+    data: string;
     // (undocumented)
     diagnostics: Diagnostic[];
     // (undocumented)
@@ -144,7 +145,6 @@ export interface Picture {
         width: number;
         height: number;
     };
-    png: string;
     // (undocumented)
     settled: boolean;
 }
@@ -224,9 +224,6 @@ export type Rendered = {
     kind: "picture";
     picture: Picture;
 } | {
-    kind: "busy";
-    retryAfterMs: number;
-} | {
     kind: "overrun";
 };
 
@@ -234,11 +231,14 @@ export type Rendered = {
 export interface Renderer {
     // (undocumented)
     readonly limits: RenderLimits;
-    render(begin: () => Promise<RenderJob>): Promise<Rendered>;
+    render(job: RenderJob): Promise<Rendered>;
 }
 
 // @public
 export interface RenderJob extends Required<RenderInput> {
+    print?: {
+        part?: string;
+    };
     url: string;
     version: number;
 }

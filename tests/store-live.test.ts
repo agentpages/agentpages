@@ -108,7 +108,7 @@ test("[LIVE-11] a revision that a live document never had is not found, and the 
   await call(target, committed(2, [merge("a=o")]));
   const answer = await target.read({ input: reading({ revision: 9 }), principal: ALICE });
 
-  expect(failureOf(answer)).toMatchObject({ error: "NotFound", message: "The document does not exist at revision 9." });
+  expect(failureOf(answer)).toMatchObject({ error: "NotFound", message: "The document does not exist at revision 9. Read it without a revision to learn its latest one." });
 });
 
 test("[LIVE-10] a sweep of the commits of a live document leaves every revision of it", async () => {

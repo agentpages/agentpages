@@ -1,4 +1,4 @@
-import type { LiveFollower } from "@agentpages/client";
+import type { Files, LiveFollower } from "@agentpages/client";
 import { type DocEditor, mountDocEditor } from "@agentpages/doc";
 import type { Node } from "prosemirror-model";
 import { AllSelection, NodeSelection, type Selection, TextSelection } from "prosemirror-state";
@@ -31,7 +31,7 @@ export interface Editor extends DocEditor {
 }
 
 /** An editor that has read nothing yet. */
-export const mounted = (access: Parameters<typeof mountDocEditor>[1]["access"] = "write"): Editor => {
+export const mounted = (access: Parameters<typeof mountDocEditor>[1]["access"] = "write", files: { files?: Files } = {}): Editor => {
   const element = document.createElement("main");
   document.body.append(element);
   const [timers, { state, sent, followers, stopped, answering }] = [manualTimers(), fakeLive(MAX_UPDATE_BYTES)];
@@ -44,7 +44,7 @@ export const mounted = (access: Parameters<typeof mountDocEditor>[1]["access"] =
   const openLink = (url: string): void => {
     links.push(url);
   };
-  const editor = mountDocEditor(element, { state, timers, random, access, openLink });
+  const editor = mountDocEditor(element, { state, timers, random, access, openLink, first: "main", ...files });
   onTestFinished(() => {
     editor.close();
     element.remove();

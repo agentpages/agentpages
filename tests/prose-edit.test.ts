@@ -2,7 +2,7 @@ import { edit, hashOf, printMarkdown, schema } from "@agentpages/prose";
 import type { DocOp, DocTarget } from "@agentpages/protocol";
 import { expect, test } from "vitest";
 import { bare, blockTo, deleted, hash, left, plan, planWith, rewordedTo, shapes, tiny, without } from "./support/prose-plan.ts";
-import { containing, counting, docFrom, done, matching, refused } from "./support/prose.ts";
+import { containing, counting, docFrom, done, matching, NAMES, refused } from "./support/prose.ts";
 
 test("[PROSE-5] what is inserted beside something stays beside what replaces it", () => {
   const adds = (["before", "after"] as const).map((side): DocOp => ({ op: "insert", at: { blocks: ["a8"] }, side, content: { markdown: side } }));
@@ -128,8 +128,8 @@ test("[PROSE-11] a defect is not a refusal", () => {
     },
   };
 
-  expect(() => edit(plan(), { ops: [broken], random: counting() })).toThrow(TypeError);
-  expect(() => edit(plan(), { ops: [{ op: "delete", target: { blocks: [] } }], random: counting() })).toThrow("An op names at least one block.");
+  expect(() => edit(plan(), { ops: [broken], random: counting(), names: NAMES })).toThrow(TypeError);
+  expect(() => edit(plan(), { ops: [{ op: "delete", target: { blocks: [] } }], random: counting(), names: NAMES })).toThrow("An op names at least one block.");
 });
 
 /** A document and some ops on its blocks. */

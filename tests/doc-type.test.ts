@@ -19,6 +19,6 @@ test("[TYPES-1] the type says what a document is for, and teaches an agent to wr
   const { description, guides } = docType(HTML);
 
   expect(description).toContain("write together");
-  expect(Object.keys(guides)).toStrictEqual(["comments", "editing", "styling", "tables"]);
+  expect(Object.keys(guides)).toStrictEqual(["chips", "comments", "editing", "styling", "tables", "tabs"]);
   expect(guides.comments).toContain("Comments on a document");
 });

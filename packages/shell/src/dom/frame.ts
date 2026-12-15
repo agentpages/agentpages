@@ -26,6 +26,8 @@ export interface Stage {
   /** The view this tab is to the others, whatever version of the page it shows. */
   viewId: string;
   capability: Capability;
+  /** Whether the page may save files to the viewer's computer. */
+  downloads: boolean;
 }
 
 const allowed = (permissions: McpUiPermissions, origin: string): string[] => {
@@ -51,10 +53,10 @@ const letIn = (frame: HTMLIFrameElement): void => {
 
 /** Puts a page into a sandboxed frame on the stage and serves it there. */
 export const embedOn =
-  (make: Make, { element, ...serving }: Stage): ShellPorts["embed"] =>
+  (make: Make, { element, downloads, ...serving }: Stage): ShellPorts["embed"] =>
   ({ src, title, version, permissions, access }, on) => {
     const frame = make("iframe", {
-      attributes: { title, sandbox: SANDBOX, referrerpolicy: "no-referrer", ...allowOf(permissions, src), src },
+      attributes: { title, sandbox: downloads ? `${SANDBOX} allow-downloads` : SANDBOX, referrerpolicy: "no-referrer", ...allowOf(permissions, src), src },
     });
     frame.addEventListener("load", () => { letIn(frame); }, { once: true });
     element.append(frame);

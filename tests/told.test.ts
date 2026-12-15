@@ -1,4 +1,4 @@
-import { type Answer, DocOpsSchema, MAX_LIMIT, TypeInfoSchema, validate } from "@agentpages/protocol";
+import { type Answer, DocEditingSchema, MAX_LIMIT, TypeInfoSchema, validate } from "@agentpages/protocol";
 import { expect, test } from "vitest";
 import { comment, REPLY, THREAD, withThread } from "./support/comments.ts";
 import { docEdit, documentWorld, DOC_TYPE, NEW_DOCUMENT, writing } from "./support/documents.ts";
@@ -167,15 +167,16 @@ test("[ERR-3] pages_render with a zero viewport side says what a side must be", 
   expect(told).toBe("viewport.width: must be a whole number from 1, not 0.");
 });
 
-test("[PKG-2] DocOpsSchema names the union shapes of targets and content", () => {
+test("[PKG-2] DocEditingSchema names the union shapes of targets and content", () => {
+  const names = { tabs: [], enums: [], people: [], me: "" };
   const invalid = [
     [{ op: "delete", target: 7 }],
     [{ op: "insert", at: { root: true }, side: "end", content: 7 }],
     [{ op: "replace", target: { root: true }, content: 7 }],
   ];
 
-  expect(invalid.map((ops) => validate(DocOpsSchema, ops))).toMatchObject([
-    { ok: false, issues: [{ message: "Expected { find, nth?, within? }, { blocks, row?, col? } or { root: true }" }] },
+  expect(invalid.map((ops) => validate(DocEditingSchema, { ops, names }))).toMatchObject([
+    { ok: false, issues: [{ message: "Expected { find, nth?, all?, within? }, { blocks, row?, col? } or { root: true }" }] },
     { ok: false, issues: [{ message: "Expected { markdown } or { text }" }] },
     { ok: false, issues: [{ message: "Expected { markdown } or { text }" }] },
   ]);

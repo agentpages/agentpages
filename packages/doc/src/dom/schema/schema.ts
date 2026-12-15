@@ -66,6 +66,10 @@ const NODES: Record<BlockName | TablePart | AtomName | "doc" | "text", NodeSpec>
   cell: { ...base.nodes.cell.spec, ...TABLE_SHOWN.cell },
   text: base.nodes.text.spec,
   footnote: { ...base.nodes.footnote.spec, toDOM: ({ attrs }) => ["sup", { "data-note": String(attrs.note) }] },
+  date: { ...base.nodes.date.spec, toDOM: ({ attrs }) => ["span", { "data-chip": "date", "data-day": String(attrs.day) }] },
+  mention: { ...base.nodes.mention.spec, toDOM: ({ attrs }) => ["span", { "data-chip": "mention", "data-id": String(attrs.id) }] },
+  pick: { ...base.nodes.pick.spec, toDOM: ({ attrs }) => ["span", { "data-chip": "pick", "data-enum": String(attrs.enum), "data-option": String(attrs.option) }] },
+  tab: { ...base.nodes.tab.spec, toDOM: ({ attrs }) => ["span", { "data-chip": "tab", "data-tab": String(attrs.tab) }] },
 };
 
 const MARKS: Record<MarkName, MarkSpec> = {

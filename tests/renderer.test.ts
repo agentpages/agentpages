@@ -1,6 +1,6 @@
 import { footprintIn, treeMemory, treePids, whyNot } from "@agentpages/renderer";
 import { beforeEach, expect, test, vi } from "vitest";
-import { begin, begun, current, fakeProcess, JOB, LIMITS, pass, renderingWith, succeed } from "./support/render-process.ts";
+import { begun, current, fakeProcess, JOB, LIMITS, pass, succeed } from "./support/render-process.ts";
 import { PICTURE } from "./support/renderer.ts";
 
 beforeEach(() => {
@@ -37,39 +37,26 @@ test("[RENDERER-1] a render is over once its process has ended, and not before",
 });
 
 test("[RENDER-23] every render has a process that no other had", async () => {
-  const rendering = renderingWith();
-  const both = [rendering.renderer.render(begin), rendering.renderer.render(begin)];
-  await pass();
-  const alone = rendering.processes.length;
+  const { rendering, rendered } = await begun();
   await succeed(rendering);
+  const next = rendering.renderer.render(JOB);
+  const started = rendering.processes.length;
   await succeed(rendering);
 
-  await expect(Promise.all(both)).resolves.toMatchObject([taken, taken]);
-  expect([alone, rendering.processes.length]).toStrictEqual([1, 2]);
-});
-
-test("[RENDER-17] one render runs and four wait, and the next one is told that it is too many", async () => {
-  const rendering = renderingWith();
-  const asked = Array.from({ length: 7 }, () => rendering.renderer.render(begin));
-  await expect(Promise.all(asked.slice(5))).resolves.toStrictEqual([{ kind: "busy", retryAfterMs: 10_000 }, { kind: "busy", retryAfterMs: 10_000 }]);
-  await succeed(rendering);
-  asked.push(rendering.renderer.render(begin));
-  await [1, 2, 3, 4, 5].reduce<Promise<unknown>>((earlier) => earlier.then(() => succeed(rendering)), Promise.resolve());
-
-  await expect(Promise.all([...asked.slice(0, 5), ...asked.slice(7)])).resolves.toMatchObject(Array.from({ length: 6 }, () => taken));
-  expect(rendering.processes).toHaveLength(6);
+  await expect(Promise.all([rendered, next])).resolves.toMatchObject([taken, taken]);
+  expect([started, new Set(rendering.processes).size]).toStrictEqual([2, 2]);
 });
 
 test.each(["exit", "error"] as const)("[RENDER-17] a process that never opened the page is a browser that failed: %s", async (how) => {
   const { rendering, child, rendered } = await begun();
-  const others = rendering.renderer.render(begin);
   child.say({ kind: "ready" });
   child.end(how);
 
   await expect(rendered).resolves.toBe("Error: The browser failed.");
+  const next = rendering.renderer.render(JOB);
   await succeed(rendering);
 
-  await expect(others).resolves.toMatchObject(taken);
+  await expect(next).resolves.toMatchObject(taken);
 });
 
 test("[RENDER-17] a process that ends by itself while the page is open was stopped by the page", async () => {
@@ -108,21 +95,20 @@ test("[RENDERER-1] a picture that was taken is kept when its process does not en
   await expect(rendered).resolves.toMatchObject(taken);
 });
 
-test("[RENDERER-2] a renderer that is closed ends its process, fails what waits, and starts no other", async () => {
+test("[RENDERER-2] a renderer that is closed ends its process, fails every later render, and starts no other", async () => {
   const { rendering, child, rendered } = await begun(["SIGKILL"]);
   const closed = vi.fn<() => void>();
-  const waiting = rendering.renderer.render(begin).catch(String);
   child.say({ kind: "opened" });
   void rendering.renderer.close().then(closed);
   await pass(4999);
   expect(closed).not.toHaveBeenCalled();
   await pass(1);
 
-  await expect(Promise.all([rendered, waiting])).resolves.toStrictEqual([{ kind: "overrun" }, "Error: The renderer is closed."]);
+  await expect(rendered).resolves.toStrictEqual({ kind: "overrun" });
   expect(closed).toHaveBeenCalledTimes(1);
   expect(current(rendering).got).toStrictEqual(["SIGTERM", "SIGKILL"]);
+  await expect(rendering.renderer.render(JOB)).rejects.toThrow("The renderer is closed.");
   expect(rendering.processes).toHaveLength(1);
-  await expect(rendering.renderer.render(begin)).rejects.toThrow("The renderer is closed.");
 });
 
 test("[RENDERER-2] a renderer that is closed when nothing runs is closed at once", async () => {
@@ -208,29 +194,4 @@ const footprintOf = (bytes: number): string =>
 
 test("[RENDER-17] a footprint is that of every process of the report, each one once", () => {
   expect([footprintIn(footprintOf(1500)), footprintIn(`${footprintOf(1500)}${footprintOf(20)}Summary Footprint: 1522 B\n`)]).toStrictEqual([1500, 1520]);
-});
-
-test("[RENDER-5] a render learns what to render when its turn comes", async () => {
-  const { rendering, rendered } = await begun();
-  const second = vi.fn<typeof begin>(begin);
-  const waiting = rendering.renderer.render(second);
-  await pass(1000);
-  expect(second).not.toHaveBeenCalled();
-  await succeed(rendering);
-  await rendered;
-  expect(second).toHaveBeenCalledTimes(1);
-  await succeed(rendering);
-
-  await expect(waiting).resolves.toMatchObject(taken);
-});
-
-test("[RENDER-5] a render of a page that is gone when its turn comes starts no process, and the next one does", async () => {
-  const rendering = renderingWith();
-  const gone = rendering.renderer.render(() => Promise.reject(new Error("The page is gone."))).catch(String);
-  const next = rendering.renderer.render(begin);
-  await pass();
-  await succeed(rendering);
-
-  await expect(Promise.all([gone, next])).resolves.toMatchObject(["Error: The page is gone.", taken]);
-  expect(rendering.processes).toHaveLength(1);
 });

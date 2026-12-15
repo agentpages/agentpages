@@ -13,14 +13,14 @@ import {
   validate,
   type ViewRequest,
 } from "@agentpages/protocol";
-import { actorsUnder } from "../access/actor.js";
 import type { Agent, Visitor } from "../access/principal.js";
-import { createHolds, type HoldLimits } from "../holds/holds.js";
-import { createWaking } from "../holds/waking.js";
+import type { HoldLimits } from "../holds/holds.js";
 import type { Ports } from "../ports/ports.js";
 import { type Handler, type Shown, sweep } from "../pipeline/index.js";
-import { checksWith } from "../types/checks.js";
-import { liveHandlersOf, methodsOf, operationsOf } from "./operations.js";
+import { queueOf } from "../render/queue.js";
+import { depsOf } from "./deps.js";
+import { methodsOf } from "./methods.js";
+import { liveHandlersOf, operationsOf } from "./operations.js";
 import { toolsOf } from "./tools.js";
 
 export interface StoreConfig {
@@ -144,15 +144,14 @@ export const createStore = (ports: Ports, config: StoreConfig): Store => {
   const capability = advertised(ports, config);
   checkModels(capability, ports);
   if (!URL.canParse(config.baseUrl)) throw new TypeError("baseUrl must be a URL.");
-  const actors = actorsUnder(config.actorKey);
-  const waking = createWaking(ports);
-  const deps = { ...ports, capability, baseUrl: config.baseUrl, actors, checks: checksWith(ports.compiler), waking, holds: createHolds({ waking, timers: ports.timers }, config.holds) };
-  const tools = byName<Handler<unknown, unknown, Agent>>(toolsOf(capability, ports.renderer));
+  const deps = depsOf(ports, { ...config, capability });
+  const making = { renderer: ports.renderer, queue: queueOf() };
+  const tools = byName<Handler<unknown, unknown, Agent>>(toolsOf(capability, making));
   const operations = byName<Handler<unknown, unknown, Visitor>>(operationsOf(capability));
   const live = byName<Handler<unknown, unknown, Agent>>(liveHandlersOf(capability));
   const answerLive = (name: string, { input, principal }: LiveCall): Promise<Answer> =>
     live.get(name)?.answer({ deps, method: `live_${name}`, input, principal, requestId: ports.ids.id() }) ?? unknownMethod();
-  const methods = byName<Shown<unknown, unknown>>(methodsOf(capability));
+  const methods = byName<Shown<unknown, unknown>>(methodsOf(capability, making));
   return {
     capability,
     tools: listed(capability),

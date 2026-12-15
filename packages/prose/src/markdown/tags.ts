@@ -67,7 +67,8 @@ export const tagsIn = (nodes: readonly PhrasingContent[]): Map<number, Tagged> =
   return pairs;
 };
 
-const around = ({ type, attrs }: Mark): [string, string] => {
+/** The tags that start and end a style. */
+export const around = ({ type, attrs }: Mark): [string, string] => {
   const shade = String(attrs.color);
   if (type === underline) return ["<u>", "</u>"];
   if (type === color) return [`<font color="${shade}">`, "</font>"];

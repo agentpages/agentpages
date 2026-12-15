@@ -35,6 +35,8 @@ export interface Actors {
    * if they have one. Anyone else is nobody.
    */
   viewerOf(seen: Seen): Promise<Viewer | null>;
+  /** The id of the viewer that a subject is on a page. */
+  viewerIdOf(viewer: { subject: string; pageId: string }): Promise<string>;
   /** How the other views of a page know one that is present: the HMAC of the page and of the `viewId` that only its host knows. */
   keyOf(view: { pageId: string; viewId: string }): Promise<string>;
 }
@@ -52,6 +54,7 @@ export const actorsUnder = (actorKey: string): Actors => {
       principal.kind === "viewer" ? { kind: "viewer", id: await idOf(principal.subject, pageId) } : { kind: principal.kind === "agent" ? "agent" : "anonymous" },
     viewerOf: async ({ principal, pageId }) =>
       principal.kind === "viewer" ? { id: await idOf(principal.subject, pageId), ...named(principal) } : null,
+    viewerIdOf: ({ subject, pageId }) => idOf(subject, pageId),
     keyOf: ({ pageId, viewId }) => signed(`view/${pageId}/${viewId}`),
   };
 };

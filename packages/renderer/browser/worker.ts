@@ -1,9 +1,11 @@
-import { OPENING_MARK, type Report, startProxy, takePicture, type Task, watchPage } from "@agentpages/renderer";
+import { framedIn, OPENING_MARK, type Report, startProxy, takePicture, type Task, watchPage } from "@agentpages/renderer";
 import { lookup } from "node:dns/promises";
 import { once } from "node:events";
-import { mkdirSync, rmSync, writeSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync, writeSync } from "node:fs";
 import { connect } from "node:net";
-import { networkInterfaces } from "node:os";
+import { networkInterfaces, tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { type Browser, chromium, type Page } from "playwright-core";
 import { folderOf } from "./folder.js";
 
@@ -74,6 +76,18 @@ const open = async (page: Page, address: string): Promise<void> => {
   await say({ kind: "opened" });
 };
 
+/**
+ * Prints the page in an archive of the document that frames it. A browser cuts a frame where a sheet of paper ends, and
+ * breaks the lines of a page of its own between sheets. Nothing runs in an archive, and it loads nothing.
+ */
+const printed = async (browser: Browser, archive: string): Promise<string> => {
+  const path = join(tmpdir(), "page.mhtml");
+  writeFileSync(path, framedIn(archive));
+  const page = await browser.newPage({ javaScriptEnabled: false, offline: true });
+  await page.goto(String(pathToFileURL(path)));
+  return (await page.pdf({ format: "A4", printBackground: true, preferCSSPageSize: true })).toString("base64");
+};
+
 const render = async (browser: Browser, task: Task): Promise<void> => {
   const page = await newPage(browser, task);
   const watch = watchPage(page);
@@ -89,7 +103,7 @@ const render = async (browser: Browser, task: Task): Promise<void> => {
         }),
       scrollTo: (y) => root.evaluate((_, top) => { scrollTo({ top, behavior: "instant" }); }, y),
       measure: () => root.evaluate(({ scrollWidth, scrollHeight }) => ({ width: scrollWidth, height: scrollHeight })),
-      capture: async () => (await devtools.send("Page.captureScreenshot", { format: "png" })).data,
+      capture: async () => (task.print ? printed(browser, (await devtools.send("Page.captureSnapshot")).data) : (await devtools.send("Page.captureScreenshot", { format: "png" })).data),
     },
     { ...task, watch },
   );

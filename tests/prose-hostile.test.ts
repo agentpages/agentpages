@@ -2,7 +2,8 @@ import { proseModel, TEXT } from "@agentpages/prose";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
 import { idBytes, structUpdate, varString, varUint } from "./support/forged.ts";
-import { blocksOf, docFrom, doneBy, editedIn, heldIn, idAt, type Kept, kept, markerOf, mergedInto, readings, readText, refusalOf, removeBlock, writtenAs, MAX_UPDATE_BYTES } from "./support/prose-live.ts";
+import { blocksOf, docFrom, doneBy, editedIn, editing, heldIn, idAt, type Kept, kept, markerOf, mergedInto, readings, readText, refusalOf, removeBlock, writtenAs } from "./support/prose-live.ts";
+import { NAMES } from "./support/prose.ts";
 import { below, seeded } from "./support/random.ts";
 
 const LONG = 200_000;
@@ -94,8 +95,8 @@ test("[PROSE-12] a merge that brings bytes, JSON or a value among letters, or at
 });
 
 test("[PROSE-10] a find or a search without a letter is refused", () => {
-  const empty = [{ op: "delete", target: { find: "" } }, { op: "delete", target: { find: "  \n" } }].map((op) => refusalOf(proseModel.edit(kept(), { edit: [op], maxUpdateBytes: MAX_UPDATE_BYTES })));
-  const searches = ["", " "].map((text) => refusalOf(proseModel.read(kept(), { kind: "search", text })));
+  const empty = [{ op: "delete", target: { find: "" } }, { op: "delete", target: { find: "  \n" } }].map((op) => refusalOf(proseModel.edit(kept(), editing([op]))));
+  const searches = ["", " "].map((text) => refusalOf(proseModel.read(kept(), { view: { kind: "search", text }, names: NAMES })));
 
   expect([...empty, ...searches]).toStrictEqual(Array.from({ length: 4 }, () => expect.objectContaining({ error: "InvalidParams" }) as unknown));
 });

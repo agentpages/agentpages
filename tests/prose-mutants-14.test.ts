@@ -5,6 +5,8 @@ import { Fragment, Slice } from "prosemirror-model";
 import { AGAIN, blocksIn, edit, insertBlocks, MOST_CELLS, parseMarkdown, proseModel, schema, stepsWritten, TEXT, undoneNow } from "@agentpages/prose";
 import { blocksOf, docFrom, doneBy, editedIn, idAt, idsOf, mergedInto, writtenAs } from "./support/prose-live.ts";
 
+const NO_NAMES = { me: "", people: [], enums: [], tabs: [] };
+
 const makeRandom = (): (() => number) => {
   let state = 1;
   return () => {
@@ -45,6 +47,7 @@ test("[DOC-28] [DOC-33] inserting a row to reach exact MOST_CELLS succeeds", () 
   const result = edit(doc, {
     ops: [{ op: "insert", at: { blocks: ["t1"], row: height }, side: "after", content: { text: "" } }],
     random: makeRandom(),
+    names: NO_NAMES,
   });
   expect("transform" in result).toBe(true);
 });
@@ -109,11 +112,13 @@ test("[DOC-28] [DOC-33] replacing a multi-block table cell with markdown-like te
   const first = edit(doc, {
     ops: [{ op: "replace", target: { blocks: ["t1"], row: 1, col: 1 }, content: { text: "**bold**" } }],
     random: makeRandom(),
+    names: NO_NAMES,
   });
   const hash = hashFrom(first);
   const result = edit(doc, {
     ops: [{ op: "replace", target: { blocks: ["t1"], row: 1, col: 1 }, content: { text: "**bold**" }, ifHash: hash }],
     random: makeRandom(),
+    names: NO_NAMES,
   });
   expect(result).toMatchObject({ notices: [expect.stringContaining("Markdown")] });
   expect(textFrom(result)).toBe("**bold**");
@@ -125,6 +130,7 @@ test("[DOC-28] [DOC-33] inserting plain text at the end of a table cell emits no
   const result = edit(doc, {
     ops: [{ op: "insert", at: { blocks: ["t1"], row: 1, col: 1 }, side: "end", content: { text: " two" } }],
     random: makeRandom(),
+    names: NO_NAMES,
   });
   expect(result).toMatchObject({ notices: [] });
 });
@@ -149,7 +155,7 @@ test("[DOC-28] [DOC-33] targeting out-of-bounds row or col is refused with cell_
     { blocks: ["t1"], row: 1, col: 0 },
     { blocks: ["t1"], row: 1, col: 2 },
   ]) {
-    expect(edit(doc, { ops: [{ op: "replace", target, content: { text: "x" } }], random: makeRandom() })).toMatchObject({ refusal: { code: "cell_none" } });
+    expect(edit(doc, { ops: [{ op: "replace", target, content: { text: "x" } }], random: makeRandom(), names: NO_NAMES })).toMatchObject({ refusal: { code: "cell_none" } });
   }
 });
 
@@ -178,6 +184,7 @@ test("[DOC-28] [DOC-33] deleting the only row of a table removes the table compl
   const result = edit(doc, {
     ops: [{ op: "delete", target: { blocks: ["t1"], row: 1 }, force: true }],
     random: makeRandom(),
+    names: NO_NAMES,
   });
   expect(textFrom(result)).toBe("");
   expect(countFrom(result)).toBe(0);
@@ -193,6 +200,7 @@ test("[DOC-28] [DOC-33] two ops deleting the same table row in one edit are refu
       { op: "delete", target: { blocks: ["t1"], row: 1 }, force: true },
     ],
     random: makeRandom(),
+    names: NO_NAMES,
   });
   expect(result).toMatchObject({ refusal: { message: expect.stringContaining("same") as unknown } });
 });
@@ -203,6 +211,7 @@ test("[DOC-28] [DOC-33] inserting a row with trailing empty cells and outer newl
   const result = edit(doc, {
     ops: [{ op: "insert", at: { blocks: ["t1"], row: 1 }, side: "after", content: { markdown: "\n| b | | |\n" } }],
     random: makeRandom(),
+    names: NO_NAMES,
   });
   expect(textFrom(result)).toBe("ab");
   expect(rowsFrom(result)).toBe(2);

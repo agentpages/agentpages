@@ -12,7 +12,6 @@ const hostEntries = {
     requestTimeoutMs: CountSchema,
     maxWaitMs: CountSchema,
     syncIntervalMs: CountSchema,
-    exportTimeoutMs: CountSchema,
     maxHtmlBytes: CountSchema,
     maxSchemaBytes: CountSchema,
     opRetentionSeconds: CountSchema,

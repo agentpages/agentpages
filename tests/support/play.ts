@@ -5,9 +5,9 @@ import { page, told } from "./doc-editor.ts";
 import { docEdit } from "./documents.ts";
 import { isObject } from "./json.ts";
 import type { LiveDoc } from "./live-doc.ts";
-import { inTurn } from "./store.ts";
+import { call, committed, inTurn } from "./store.ts";
+import { openTab, SECOND, SECOND_TAB } from "./tab-acts.ts";
 import { notingUncaught, rejectionsSaid } from "./uncaught.ts";
-import { onTestFinished } from "vitest";
 
 /** The letter that is typed after some others: each is another one, and none is of an alphabet. */
 export type Alphabet = (count: number) => string;
@@ -24,22 +24,28 @@ const WITH_EMOJI: Alphabet = (count) => (count % 4 === 3 ? EMOJI(count) : HAN(co
 export const wordsIn = (text: string): string[] => text.replaceAll(/&#x([0-9a-f]+);/giu, (...[, code]) => String.fromCodePoint(Number.parseInt(String(code), 16))).match(/[\u{3400}-\u{9FFF}\u{1F300}-\u{1FAFF}]/gu) ?? [];
 
 /** The atoms of a text, each by the note it names. No two that were made name one note. */
-export const atomsIn = (text: string): string[] => [...text.matchAll(/\[\^(\w+)\](?!:)/gu)].map(([, note = ""]) => note);
+export const atomsIn = (text: string): string[] => [...text.matchAll(/\[\^(\w+)\](?!:(?!date\[))/gu)].map(([, note = ""]) => note);
+
+/** The chips of a text. In a play each is a date of a year of its own, and a person who changes it picks another day of that year. */
+const yearsIn = (text: string): string[] => [...text.matchAll(/:date\[(\d{4})-/gu)].map(([, year = ""]) => year);
 
 /** All that was typed, the atoms too. */
-export const typedIn = (text: string): string[] => [...wordsIn(text), ...atomsIn(text)];
+export const typedIn = (text: string): string[] => [...wordsIn(text), ...atomsIn(text), ...yearsIn(text)];
+
+/** An atom as Markdown has it: a date, or the number of a footnote. */
+const atomText = ({ day, note }: Record<string, unknown>): string => (typeof day === "string" ? `:date[${day}]` : `[^${String(note)}]`);
 
 /** A document as a person has it, with its atoms as Markdown has them. */
 const textOf = ({ opened: { view } }: Typist): string => {
   const { doc } = view.state;
-  return doc.textBetween(0, doc.content.size, "", ({ attrs, isInline }) => (isInline ? `[^${String(attrs.note)}]` : ""));
+  return doc.textBetween(0, doc.content.size, "", ({ attrs, isInline }) => (isInline ? atomText(attrs) : ""));
 };
 
-/** The text of the document in the Store, with its atoms as Markdown has them. */
-export const storedIn = async ({ doc }: Play): Promise<string> => {
-  const body = await doc.stored();
+/** The text of a tab in the Store, with its atoms as Markdown has them. */
+export const storedIn = async ({ doc }: Play, tab = "main"): Promise<string> => {
+  const body = await doc.stored(tab);
   const ops = body === undefined ? [] : runsIn(body).flatMap((run) => run.ops);
-  return ops.map(({ insert }) => (isObject(insert) ? `[^${String(insert.note)}]` : String(insert))).join("");
+  return ops.map(({ insert }) => (isObject(insert) ? atomText(insert) : String(insert))).join("");
 };
 
 export const lettersIn = (person: Typist): Set<string> => new Set(typedIn(textOf(person)));
@@ -55,6 +61,9 @@ export interface Play {
   removed: Set<string>;
   /** How many commits the agent made. */
   commits: number;
+  /** The tabs of the document, and the one the agent works in. */
+  tabs: readonly string[];
+  tab: string;
 }
 
 export const below = (random: Random, count: number): number => Math.floor(random() * count);
@@ -115,6 +124,8 @@ export interface Setting {
   start?: string;
   /** The most bytes of an update that the Store takes. */
   maxUpdateBytes?: number;
+  /** Whether the document has a second tab. */
+  hasTabs?: boolean;
 }
 
 /** Makes Yjs the same in every run. It cannot be when it was loaded before what makes it so. */
@@ -140,11 +151,16 @@ const settled = async (doc: Play["doc"], rests = 50): Promise<void> => {
 };
 
 /** Plays all turns, and lets everything arrive. What nobody caught until the test ends is among what was reported. */
-export const played = async ({ seed, viewers, turns = 120, turn, alphabet = WITH_EMOJI, start, maxUpdateBytes }: Setting): Promise<Play> => {
+export const played = async ({ seed, viewers, turns = 120, turn, alphabet = WITH_EMOJI, start, maxUpdateBytes, hasTabs = false }: Setting): Promise<Play> => {
   sameFrom(seed);
   const random = seeded(seed);
-  const play: Play = { doc: await together({ viewers, random, ...(maxUpdateBytes !== undefined && { maxUpdateBytes }) }), random, alphabet, typed: new Set(), removed: new Set(), commits: 0 };
-  onTestFinished(notingUncaught(play.doc.reported));
+  const tabs = hasTabs ? ["main", SECOND] : ["main"];
+  const play: Play = { doc: await together({ viewers, random, ...(maxUpdateBytes !== undefined && { maxUpdateBytes }) }), random, alphabet, typed: new Set(), removed: new Set(), commits: 0, tabs, tab: "main" };
+  notingUncaught(play.doc.reported);
+  if (hasTabs) {
+    await call(play.doc.target, committed(6999, [SECOND_TAB]));
+    await play.doc.rest();
+  }
   if (start !== undefined) await asAgent(play.doc, docEdit(4999, { op: "insert", at: { root: true }, side: "end", content: { markdown: start } }));
   await inTurn([...Array.from({ length: turns }).keys()], (at) => turn(play, at));
   await settled(play.doc);
@@ -152,11 +168,13 @@ export const played = async ({ seed, viewers, turns = 120, turn, alphabet = WITH
   return play;
 };
 
-/** What of a play should be there in the end and is not. */
-export const lostIn = ({ typed, removed }: Play, person: Typist): string[] => {
-  const there = lettersIn(person);
+/** What of a play should be in a text in the end and is not. */
+const lostFrom = ({ typed, removed }: Play, text: string): string[] => {
+  const there = new Set(typedIn(text));
   return [...typed].filter((letter) => !removed.has(letter) && !there.has(letter));
 };
+
+export const lostIn = (play: Play, person: Typist): string[] => lostFrom(play, textOf(person));
 
 /** How many times each letter that was typed is there, when it is there more than once. */
 const doubledIn = (text: string): string[] => {
@@ -180,15 +198,40 @@ interface Faults {
 
 export const NO_FAULTS: Faults = { lost: [], doubled: [], unread: [], apart: false, readOnly: 0, reported: [] };
 
+/** A tab as it is in the end: for each person, in the Store, and for an agent. */
+interface Seen {
+  texts: string[];
+  kept: string;
+  read: string;
+  isApart: boolean;
+}
+
+const seenIn = async (play: Play, tab: string): Promise<Seen> => {
+  const { people } = play.doc;
+  if (play.tabs.length > 1) {
+    people.forEach((person) => { openTab(person, tab); });
+    await play.doc.rest();
+  }
+  return {
+    texts: people.map(textOf),
+    kept: await storedIn(play, tab),
+    read: await readByAgent(play.doc, tab),
+    isApart: new Set(people.map((person) => pageOf(person).join("\n"))).size > 1,
+  };
+};
+
+/** What is wrong in the end in all of the tabs together: a letter is in one of them, once. */
 export const faultsOf = async (play: Play): Promise<Faults> => {
   const { people, reported } = play.doc;
-  const kept = await storedIn(play);
-  const read = new Set(typedIn(await readByAgent(play.doc)));
+  const seen: Seen[] = [];
+  await inTurn([...play.tabs], async (tab) => { seen.push(await seenIn(play, tab)); });
+  const [kept, read] = [seen.map((one) => one.kept).join(""), new Set(typedIn(seen.map((one) => one.read).join("\n")))];
+  const texts = people.map((_person, at) => seen.map((one) => one.texts[at] ?? "").join(""));
   return {
-    lost: people.flatMap((person) => lostIn(play, person)),
-    doubled: [...people.map(textOf), kept].flatMap(doubledIn),
+    lost: texts.flatMap((text) => lostFrom(play, text)),
+    doubled: [...texts, kept].flatMap(doubledIn),
     unread: typedIn(kept).filter((letter) => !read.has(letter)),
-    apart: new Set(people.map((person) => pageOf(person).join("\n"))).size > 1,
+    apart: seen.some((one) => one.isApart),
     readOnly: people.filter(({ opened }) => !opened.view.editable).length,
     reported,
   };

@@ -1,7 +1,8 @@
 import { PROSE, type TypesPublishParams } from "@agentpages/protocol";
 import { proseModel } from "@agentpages/prose";
 import { isObject } from "./json.ts";
-import { ADVERTISED, HTML, op, PAGE, type World, world } from "./store.ts";
+import { DOC_CAPABILITY } from "./doc-world.ts";
+import { HTML, op, PAGE, type World, world } from "./store.ts";
 
 /** A type whose pages are documents, with an editor that shows nothing. */
 export const DOC_TYPE: Omit<TypesPublishParams, "opId" | "baseVersion"> = {
@@ -21,7 +22,10 @@ export const NEW_DOCUMENT: Call = ["pages_publish", { opId: op(1), pageId: PAGE,
 
 export const docEdit = (opNumber: number, ...ops: unknown[]): Call => ["doc_edit", { opId: op(opNumber), pageId: PAGE, ops }];
 
-export const docRead = (view: unknown): Call => ["doc_read", { pageId: PAGE, view }];
+export const docRead = (view: unknown, tab = "main"): Call => ["doc_read", { pageId: PAGE, tab, view }];
+
+/** The same request, for a tab of the document. */
+export const inTab = (tab: string, [name, input]: Call): Call => [name, { ...input, tab }];
 
 /** Writes Markdown at the end of `PAGE`. */
 export const writing = (opNumber: number, markdown: string): Call => docEdit(opNumber, { op: "insert", at: { root: true }, side: "end", content: { markdown } });
@@ -32,9 +36,5 @@ export const textIn = (answer: unknown): string => {
   return answer.text;
 };
 
-const { state } = ADVERTISED;
-
-const WITH_PROSE = { ...ADVERTISED, ...(state && { state: { ...state, models: [PROSE] } }) };
-
 /** A Store that has the model of documents. */
-export const documentWorld = (): World => world({ ports: { models: new Map([[PROSE, proseModel]]) }, config: { capability: WITH_PROSE } });
+export const documentWorld = (): World => world({ ports: { models: new Map([[PROSE, proseModel]]) }, config: { capability: DOC_CAPABILITY } });

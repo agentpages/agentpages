@@ -17,7 +17,7 @@ test("[RENDER-11] a picture is taken once the page is loaded and has asked for n
   expect(before).toStrictEqual(["loaded", "scrollTo 30"]);
   expect(early).toBe(false);
   expect(calls).toStrictEqual(["loaded", "scrollTo 30", "scrollTo 30", "capture", "measure"]);
-  await expect(picture).resolves.toStrictEqual({ png: "UE5H", settled: true, page: { width: 800, height: 2000 }, diagnostics: [], diagnosticsTruncated: false });
+  await expect(picture).resolves.toStrictEqual({ data: "UE5H", settled: true, page: { width: 800, height: 2000 }, diagnostics: [], diagnosticsTruncated: false });
 });
 
 test("[RENDER-11] a request that is pending holds the picture back until 500 ms after its end", async () => {
@@ -59,7 +59,7 @@ test("[RENDER-12] a picture of a page that does not settle is taken all the same
   await pass(1);
 
   expect(early).toBe(false);
-  await expect(picture).resolves.toMatchObject({ settled: false, png: "UE5H" });
+  await expect(picture).resolves.toMatchObject({ settled: false, data: "UE5H" });
 });
 
 test("[RENDER-12] a picture of a page whose fonts never load is taken all the same", async () => {

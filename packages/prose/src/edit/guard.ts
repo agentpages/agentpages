@@ -25,7 +25,7 @@ export const isAllOf = ({ block, from, to }: Hit): boolean => from === block.pos
 export const guardedHit = (doc: Node, { target, guard }: { target: Words; guard: DocGuard }): Hit => {
   const blocks = blocksOf(doc);
   const hit = hitOf(blocks, target);
-  if (isAllOf(hit)) check(guard, { hashes: [hashIn(blocks, hit.block)], current: viewIn(blocks, wholes(blocks, [hit.block])) });
+  if (isAllOf(hit)) check(guard, { hashes: [hashIn(blocks, hit.block)], current: viewIn(blocks)(wholes(blocks, [hit.block])) });
   return hit;
 };
 
@@ -33,13 +33,13 @@ export const guardedHit = (doc: Node, { target, guard }: { target: Words; guard:
 export const guardedBlocks = (doc: Node, { ids, guard }: { ids: readonly string[]; guard: DocGuard }): Blocks => {
   const blocks = blocksOf(doc);
   const named = namedIn(blocks, ids);
-  if (!named.every(isSpare)) check(guard, { hashes: named.map((block) => hashIn(blocks, block)), current: viewIn(blocks, wholes(blocks, named)) });
+  if (!named.every(isSpare)) check(guard, { hashes: named.map((block) => hashIn(blocks, block)), current: viewIn(blocks)(wholes(blocks, named)) });
   return named;
 };
 
 /** Every block, if an op may change them all. */
 export const guardedRoot = (doc: Node, guard: DocGuard): Block[] => {
   const blocks = blocksOf(doc);
-  if (!blocks.every(isSpare)) check(guard, { hashes: [hashOf(doc.children)], current: viewIn(blocks, blocks) });
+  if (!blocks.every(isSpare)) check(guard, { hashes: [hashOf(doc.children)], current: viewIn(blocks)(blocks) });
   return blocks;
 };

@@ -1,4 +1,5 @@
 import { type ClientPorts, connect } from "@agentpages/client";
+import { MAIN } from "@agentpages/protocol";
 import { mountDocEditor } from "./editor.js";
 
 const sayItFailed = (element: Element): void => {
@@ -15,6 +16,7 @@ export const mountDocView = async (element: Element, ports: ClientPorts): Promis
     sayItFailed(element);
     return;
   }
-  const { state, capability, openLink } = connected.value;
-  mountDocEditor(element, { ...ports, state, access: capability.access, openLink: (url) => void openLink?.(url) });
+  const { state, capability, openLink, identity, files } = connected.value;
+  const first = element.ownerDocument.location.hash.slice(1) || MAIN;
+  mountDocEditor(element, { ...ports, state, access: capability.access, openLink: (url) => void openLink?.(url), first, ...(identity && { identity }), ...(files && { files }) });
 };

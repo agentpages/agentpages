@@ -1,4 +1,4 @@
-import { type Schema, type Thread, TOOL_SCHEMAS, validate } from "@agentpages/protocol";
+import { type FileInfo, fromBase64, type Schema, type Thread, TOOL_SCHEMAS, validate } from "@agentpages/protocol";
 import { randomUUID } from "node:crypto";
 import { blocksIn } from "@agentpages/prose";
 import type { Node } from "prosemirror-model";
@@ -16,12 +16,24 @@ export interface Doc {
   read: () => Promise<string[]>;
   body: () => Promise<Text>;
   threads: () => Promise<Thread[]>;
-  /** The document as an agent reads it, without the lines of ids. */
-  markdown: () => Promise<string>;
+  /** A tab as an agent reads it, `main` without one, without the lines of ids. */
+  markdown: (tab?: string) => Promise<string>;
   /** The document as an agent reads it, with the lines of ids but not their hashes. */
   text: () => Promise<string>;
   /** Edits the document as an agent does, and returns the lines of what changed. */
   edit: (...ops: unknown[]) => Promise<string>;
+  /** The same in another tab. */
+  editIn: (tab: string, ops: unknown[]) => Promise<string>;
+  /** Reads the document as an agent does: a view of a tab, or of `main`. */
+  view: (view: unknown, tab?: string) => Promise<string>;
+  /** Changes documents beside the text, such as tabs and lists of choices, in one commit. */
+  commit: (...ops: unknown[]) => Promise<void>;
+  /** Lets anyone with the link read the document, and returns the link. */
+  shareToRead: () => Promise<string>;
+  /** The files that the page holds. */
+  files: () => Promise<FileInfo[]>;
+  /** The bytes of `main` exported in a format of the type. */
+  file: (format: string) => Promise<Uint8Array>;
 }
 
 type Call = <T>(schema: Schema<T>, request: [string, Record<string, unknown>]) => Promise<T>;
@@ -46,6 +58,8 @@ const lineOf = ({ attrs, textContent }: Node): string => {
 const docAt = (call: Call, { pageId, url }: Pick<Doc, "pageId" | "url">): Doc => {
   const body = async (): Promise<Text> =>
     bodyOf((await call(TOOL_SCHEMAS.state_get.result, ["state_get", { pageId, scope: "page", ...MAIN_TEXT }])).state);
+  const editIn = async (tab: string, ops: unknown[]): Promise<string> =>
+    (await call(TOOL_SCHEMAS.doc_edit.result, ["doc_edit", { opId: randomUUID(), pageId, tab, ops }])).text;
   return {
     pageId,
     url,
@@ -57,13 +71,25 @@ const docAt = (call: Call, { pageId, url }: Pick<Doc, "pageId" | "url">): Doc =>
       await call(TOOL_SCHEMAS.state_commit.result, ["state_commit", { pageId, scope: "page", opId: randomUUID(), ops: [{ op: "merge", ...MAIN_TEXT, update }] }]);
     },
     threads: async () => (await call(TOOL_SCHEMAS.comments_list.result, ["comments_list", { pageId }])).threads,
-    edit: async (...ops) => (await call(TOOL_SCHEMAS.doc_edit.result, ["doc_edit", { opId: randomUUID(), pageId, ops }])).text,
+    view: async (view, tab) => (await call(TOOL_SCHEMAS.doc_read.result, ["doc_read", { pageId, view, ...(tab === undefined ? {} : { tab }) }])).text,
+    commit: async (...ops) => {
+      await call(TOOL_SCHEMAS.state_commit.result, ["state_commit", { pageId, scope: "page", opId: randomUUID(), ops }]);
+    },
+    shareToRead: async () => (await call(TOOL_SCHEMAS.pages_set_access.result, ["pages_set_access", { opId: randomUUID(), pageId, access: "link-read" }])).url,
+    files: async () => (await call(TOOL_SCHEMAS.files_list.result, ["files_list", { pageId }])).files,
+    file: async (format) => {
+      const fileId = `export-${format}`;
+      await call(TOOL_SCHEMAS.pages_export.result, ["pages_export", { opId: randomUUID(), pageId, fileId, name: `Plan.${format}`, format }]);
+      return fromBase64((await call(TOOL_SCHEMAS.files_get.result, ["files_get", { pageId, id: fileId }])).blob);
+    },
+    edit: (...ops) => editIn("main", ops),
+    editIn,
     text: async () => {
       const { text } = await call(TOOL_SCHEMAS.doc_read.result, ["doc_read", { pageId, view: { kind: "document" } }]);
       return text.split("\n").slice(1).map((line) => line.replace(/^@\w+ [0-9a-f]{8} ?/u, "@ ").trimEnd()).join("\n");
     },
-    markdown: async () => {
-      const { text } = await call(TOOL_SCHEMAS.doc_read.result, ["doc_read", { pageId, view: { kind: "document" } }]);
+    markdown: async (tab) => {
+      const { text } = await call(TOOL_SCHEMAS.doc_read.result, ["doc_read", { pageId, view: { kind: "document" }, ...(tab === undefined ? {} : { tab }) }]);
       return text.split("\n").filter((line) => !line.startsWith("@")).join("\n");
     },
   };

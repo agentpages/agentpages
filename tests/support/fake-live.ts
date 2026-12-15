@@ -28,7 +28,14 @@ const refusing = (): never => {
 
 const LIMITS = { maxDocumentBytes: 1024, maxLiveBytes: 1_000_000, maxOpsPerCommit: 10, liveChanges: true, models: [] };
 
-const stateWith = (live: LiveHandle, given: Pick<State, "limits" | "watchUnsent">): State => ({ ...given, get: refusing, list: refusing, commit: refusing, follow: refusing, live: () => live });
+/** Collections beside the text, which hold nothing. */
+const nothingBeside: State["follow"] = (_following, to) => {
+  to.reset([]);
+  to.current(true);
+  return () => {};
+};
+
+const stateWith = (live: LiveHandle, given: Pick<State, "limits" | "watchUnsent">): State => ({ ...given, get: refusing, list: refusing, commit: refusing, follow: nothingBeside, live: () => live });
 
 export const fakeLive = (maxUpdateBytes: number): FakeLive => {
   const [sent, followers]: [Sent[], LiveFollower[]] = [[], []];

@@ -8,7 +8,6 @@ export const CAPABILITY: Omit<Capability, "version" | "render"> = {
     requestTimeoutMs: 30_000,
     maxWaitMs: 25_000,
     syncIntervalMs: 5000,
-    exportTimeoutMs: 30_000,
     maxHtmlBytes: 1_048_576,
     maxSchemaBytes: 65_536,
     opRetentionSeconds: 86_400,

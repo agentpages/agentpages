@@ -5,7 +5,6 @@ export interface Limits {
   /** How long the Store holds a `pages_heads` at most. */
   maxWaitMs: number;
   syncIntervalMs: number;
-  exportTimeoutMs: number;
   maxHtmlBytes: number;
   maxSchemaBytes: number;
   opRetentionSeconds: number;

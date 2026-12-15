@@ -21,7 +21,7 @@ import type { FileInfo } from "./types.js";
 
 type FilesTools = ToolsOf<FilesMethods>;
 
-const FileInfoSchema: Raw<FileInfo> = v.object({
+export const FileInfoSchema: Raw<FileInfo> = v.object({
   id: IdSchema,
   name: NameSchema,
   mimeType: NameSchema,
@@ -32,7 +32,7 @@ const FileInfoSchema: Raw<FileInfo> = v.object({
 
 const put = { opId: OpIdSchema, id: IdSchema, name: NameSchema, mimeType: NameSchema, blob: Base64Schema };
 const stored = v.object({ file: FileInfoSchema });
-const StoredIdSchema: Raw<string> = idOf("the id of a file, not its name, as files_list returns it");
+export const StoredIdSchema: Raw<string> = idOf("the id of a file, not its name, as files_list returns it");
 const get = { id: StoredIdSchema };
 const got = v.object({ file: FileInfoSchema, blob: Base64Schema });
 const listed = v.object({ files: v.array(FileInfoSchema), nextCursor: v.exactOptional(v.string()) });

@@ -1,4 +1,8 @@
+import type { DocNames } from "@agentpages/protocol";
+import type { Node } from "prosemirror-model";
+import { labelOf } from "../markdown/naming.js";
 import { parseMarkdown } from "../markdown/parse.js";
+import { isChip } from "../model/chips.js";
 import { least, most } from "../model/numbers.js";
 import { type Block, isKind } from "../model/places.js";
 import { ATOM_LETTER, schema } from "../model/schema.js";
@@ -25,45 +29,54 @@ interface Folded {
 
 const SAME: Record<string, string> = { "‘": "'", "’": "'", "“": '"', "”": '"', "–": "-", "—": "-", "…": "...", [ATOM_LETTER]: "" };
 
+/** What some letters show in place of themselves: the label of each chip, by where it is. */
+type Labels = ReadonlyMap<number, string>;
+
 const foldedLetter = (letter: string): string => (/\s/u.test(letter) ? " " : (SAME[letter] ?? letter.toLowerCase()));
 
-/** The span of a letter, once for each unit of what it folds to. */
-const spanEach = (spans: Span[], { span, units }: { span: Span; units: number }): void => {
-  for (let unit = 0; unit < units; unit += 1) spans.push(span);
+/** Adds a letter as it folds, with the span it is of once for each unit of that. */
+const added = (folded: Folded, { plain, span }: { plain: string; span: Span }): void => {
+  if (plain === " " && folded.text.endsWith(" ")) return;
+  folded.text += plain;
+  for (let unit = 0; unit < plain.length; unit += 1) folded.spans.push(span);
 };
 
 /** Without the difference between cases, between straight and curly quotes, and between one space and more. */
-const fold = (text: string): Folded => {
-  const spans: Span[] = [];
-  let folded = "";
+const fold = (text: string, labels: Labels = new Map()): Folded => {
+  const folded: Folded = { text: "", spans: [] };
   let at = 0;
   for (const letter of text) {
     const span = { from: at, to: at + letter.length };
-    const plain = foldedLetter(letter);
-    if (plain !== " " || !folded.endsWith(" ")) {
-      folded += plain;
-      spanEach(spans, { span, units: plain.length });
-    }
+    for (const shown of labels.get(at) ?? letter) added(folded, { plain: foldedLetter(shown), span });
     at = span.to;
   }
-  return { text: folded, spans };
+  return folded;
+};
+
+const labelsIn = (names: DocNames) => (node: Node): Labels => {
+  const labels = new Map<number, string>();
+  node.forEach((child, at) => {
+    if (isChip(child)) labels.set(at, labelOf(child, names));
+  });
+  return labels;
 };
 
 const placesOf = (words: string, text: string): number[] => {
   const places: number[] = [];
+  if (words === "") return places;
   for (let at = text.indexOf(words); at !== -1; at = text.indexOf(words, at + words.length)) places.push(at);
   return places;
 };
 
 const exactly =
   (words: string) =>
-  (text: string): Span[] =>
-    placesOf(words, text).map((from) => ({ from, to: from + words.length }));
+  ({ textContent }: Node): Span[] =>
+    placesOf(words, textContent).map((from) => ({ from, to: from + words.length }));
 
-const loosely = (quote: string) => {
+const loosely = (quote: string, labels: (node: Node) => Labels = () => new Map()) => {
   const words = fold(quote).text.trim();
-  return (text: string): Span[] => {
-    const folded = fold(text);
+  return (node: Node): Span[] => {
+    const folded = fold(node.textContent, labels(node));
     return placesOf(words, folded.text).map((at) => {
       const spans = folded.spans.slice(at, at + words.length);
       return { from: least(spans.map(({ from }) => from)), to: most(spans.map(({ to }) => to)) };
@@ -71,9 +84,9 @@ const loosely = (quote: string) => {
   };
 };
 
-const hitsIn = (blocks: readonly Block[], { spansIn, isMarkdown }: { spansIn: (text: string) => Span[]; isMarkdown: boolean }): Hit[] =>
+const hitsIn = (blocks: readonly Block[], { spansIn, isMarkdown }: { spansIn: (node: Node) => Span[]; isMarkdown: boolean }): Hit[] =>
   blocks.flatMap((block) =>
-    spansIn(block.node.textContent).map(({ from, to }) => ({ block, from: block.pos + 1 + from, to: block.pos + 1 + to, isMarkdown })),
+    spansIn(block.node).map(({ from, to }) => ({ block, from: block.pos + 1 + from, to: block.pos + 1 + to, isMarkdown })),
   );
 
 /** The words that a quote of Markdown has. */
@@ -106,6 +119,10 @@ export const find = (among: readonly Block[], quote: string): Hit[] => {
   const found = [exact.filter(isWhole), loose.filter(isWhole), exact, loose].find((hits) => hits.length > 0);
   return found ?? writtenHits(blocks, quote);
 };
+
+/** Where a quote is once each chip reads as its label, as in `2026-09-29` or `Done`, whole words only. */
+export const findLabelled = (among: readonly Block[], { quote, names }: { quote: string; names: DocNames }): Hit[] =>
+  quote.trim() === "" ? [] : hitsIn(textsAmong(among), { spansIn: loosely(quote, labelsIn(names)), isMarkdown: false }).filter(isWhole);
 
 /** The pending block whose plan a quote is of. */
 export const pendingWith = (blocks: readonly Block[], quote: string): Block | undefined => {

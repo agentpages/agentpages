@@ -1,43 +1,47 @@
-import type { Rendered, Renderer, RenderJob } from "@agentpages/server";
+import type { Renderer, RenderJob } from "@agentpages/server";
 import { end, type RenderProcess } from "./process/process.js";
 import { run } from "./process/run.js";
-import { turnsOf } from "./turns.js";
-
-const MOST_WAITING = 4;
 
 export interface RendererOptions extends Pick<Renderer, "limits"> {
-  /** Where the document that frames the page of a job is. It is asked for when the render begins. */
+  /** Where the document that frames the page of a job is. */
   address: (job: RenderJob) => string;
   /** Starts the process of a render. */
   start: () => RenderProcess;
 }
 
 export interface ClosableRenderer extends Renderer {
-  /** Ends the render that runs, fails those that wait, and resolves once no process is left. */
+  /** Ends the render that runs, fails every later one, and resolves once no process is left. */
   close(): Promise<void>;
 }
 
-/** A renderer that runs one render at a time, each in a process and a browser of its own. */
+/** The render that runs. */
+interface Running {
+  child: RenderProcess;
+  /** Resolves once its process has ended. */
+  over: Promise<unknown>;
+}
+
+/** A renderer that gives each render a process and a browser of its own. */
 export const createRenderer = ({ limits, address, start }: RendererOptions): ClosableRenderer => {
-  const turns = turnsOf(MOST_WAITING);
-  const state: { closed?: true; child?: RenderProcess } = {};
-  const rendered = async (begin: () => Promise<RenderJob>): Promise<Rendered> => {
-    if (state.closed) throw new Error("The renderer is closed.");
-    const job = await begin();
-    const { viewport, theme, y } = job;
-    state.child = start();
-    const outcome = run(state.child, { address: address(job), settleTimeoutMs: limits.settleTimeoutMs, viewport, theme, y });
-    await outcome.catch(() => {});
-    delete state.child;
-    return outcome;
-  };
+  const state: { closed?: true; running?: Running } = {};
   return {
     limits,
-    render: (begin) => turns.take(() => rendered(begin)) ?? Promise.resolve({ kind: "busy", retryAfterMs: limits.settleTimeoutMs }),
+    render: async (job) => {
+      if (state.closed) throw new Error("The renderer is closed.");
+      const { viewport, theme, y } = job;
+      const child = start();
+      const outcome = run(child, { address: address(job), settleTimeoutMs: limits.settleTimeoutMs, viewport, theme, y, ...(job.print && { print: true }) });
+      const over = outcome.catch(() => {});
+      state.running = { child, over };
+      await over;
+      delete state.running;
+      return outcome;
+    },
     close: async () => {
       state.closed = true;
-      if (state.child) end(state.child);
-      await turns.done();
+      if (state.running === undefined) return;
+      end(state.running.child);
+      await state.running.over;
     },
   };
 };

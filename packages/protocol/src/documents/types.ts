@@ -1,9 +1,11 @@
+import type { DOC_FORMATS } from "./tools.js";
 import type { DOC_ALIGNS, DOC_COLORS, DOC_FONTS, DOC_KINDS, DOC_WIDTHS } from "./values.js";
 
-/** Quoted words of one block. `within` is a block to look for them in. */
+/** Quoted words of one block. `within` is a block to look for them in, and `all` takes every place they are. */
 export interface DocQuote {
   find: string;
   nth?: number;
+  all?: true;
   within?: string;
 }
 
@@ -87,5 +89,72 @@ export type DocOp =
   | ({ op: "set"; target: DocTarget } & DocAttrs & DocCellAttrs & DocLook)
   | ({ op: "format"; target: DocTarget } & DocStyles);
 
-/** What to read: every block in a line, everything, one block with what it holds or its section, or where some words are. */
-export type DocView = { kind: "outline" } | { kind: "document" } | { kind: "block"; id: string } | { kind: "search"; text: string };
+/**
+ * What to read: every block in a line, everything, one block with what it holds or its section, where some words are,
+ * the blocks that changed since a revision, or the tabs of the document.
+ */
+export type DocView =
+  | { kind: "outline" }
+  | { kind: "document" }
+  | { kind: "block"; id: string }
+  | { kind: "search"; text: string }
+  | { kind: "since"; revision: number }
+  | { kind: "tabs" };
+
+/** A tab of a document, in the order of its tabs. */
+export interface DocTab {
+  id: string;
+  name: string;
+  /** The tab it is under. */
+  parent?: string;
+}
+
+/** One choice of a dropdown. */
+export interface DocOption {
+  id: string;
+  name: string;
+  color?: DocColor;
+}
+
+/** A list of choices that every dropdown of it shares. */
+export interface DocEnum {
+  id: string;
+  name: string;
+  options: DocOption[];
+}
+
+/** Someone a chip can name. */
+export interface DocPerson {
+  id: string;
+  name: string;
+}
+
+/** What the chips of a document point to, which lives beside its text: tabs, lists of choices and people. */
+export interface DocNames {
+  tabs: DocTab[];
+  enums: DocEnum[];
+  people: DocPerson[];
+  /** The id of the person on whose behalf the agent writes, which `:mention[me]` names. */
+  me: string;
+}
+
+/** What the model `PROSE` edits: an agent's ops, and the names that they may use. */
+export interface DocEditing {
+  ops: DocOp[];
+  names: DocNames;
+}
+
+/** What the model `PROSE` makes a file of a tab in: a key of `DOC_EXPORTS`, with the names its chips show. */
+export interface DocExporting {
+  format: (typeof DOC_FORMATS)[number];
+  names: DocNames;
+  /** When the text last changed, which is the time that a Word file tells. */
+  at: string;
+}
+
+/** What the model `PROSE` reads. `since` is the document as the revision of a `since` view left it, and only for one. */
+export interface DocReading {
+  view: DocView;
+  names: DocNames;
+  since?: readonly Uint8Array[];
+}

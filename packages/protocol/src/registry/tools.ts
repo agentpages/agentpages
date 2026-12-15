@@ -42,6 +42,8 @@ export const TOOLS: { readonly [T in ToolName]: ToolInfo<T> } = {
   types_guide: { requires: [], mutates: false },
   doc_edit: { requires: ["state"], model: PROSE, mutates: true },
   doc_read: { requires: ["state"], model: PROSE, mutates: false },
+  pages_export: { requires: ["state", "files"], model: PROSE, mutates: true },
+  doc_import: { requires: ["state", "files"], model: PROSE, mutates: true },
   board_edit: { requires: ["state"], model: BOARD, mutates: true },
   board_read: { requires: ["state"], model: BOARD, mutates: false },
 };

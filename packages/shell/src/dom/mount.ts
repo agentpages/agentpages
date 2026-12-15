@@ -38,7 +38,7 @@ export const mountShell = (document: Document): void => {
     now: () => Date.now(),
     id: () => crypto.randomUUID(),
     wait: (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }),
-    embed: embedOn(make, { element: stage, link, url, viewId: crypto.randomUUID(), capability }),
+    embed: embedOn(make, { element: stage, link, url, viewId: crypto.randomUUID(), capability, downloads: true }),
     openLink,
     show: (screen) => {
       layout.show(screen);

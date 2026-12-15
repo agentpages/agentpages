@@ -28,7 +28,6 @@ export const CAPABILITY: HostCapability = {
     requestTimeoutMs: 1000,
     maxWaitMs: 900,
     syncIntervalMs: 5000,
-    exportTimeoutMs: 7000,
     maxHtmlBytes: 1024,
     maxSchemaBytes: 1024,
     maxRequestBytes: 4096,

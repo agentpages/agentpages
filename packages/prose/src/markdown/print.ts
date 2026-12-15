@@ -1,12 +1,12 @@
-import type { BlockContent, FootnoteDefinition, Heading, Link, ListItem, Nodes, Paragraph, Parents, PhrasingContent } from "mdast";
-import { defaultHandlers, type Info, type State } from "mdast-util-to-markdown";
+import type { BlockContent, FootnoteDefinition, Heading, ListItem, Paragraph, PhrasingContent } from "mdast";
 import { Fragment, type Node } from "prosemirror-model";
-import { depthOf, idOf, isAtom, isFootnote, isHolder, isKind, isTable, lettersOf, runOf, withAttrs } from "../model/places.js";
+import { depthOf, idOf, isAtom, isFootnote, isHolder, isKind, isTable, lettersOf, withAttrs } from "../model/places.js";
 import { schema } from "../model/schema.js";
 import { oneLine } from "../model/text.js";
-import { print, type Printer } from "./dialect.js";
-import { parseMarkdown, type Written } from "./parse.js";
-import { numberOf, spansIn } from "./spans.js";
+import { print } from "./dialect.js";
+import { LINES } from "./escapes.js";
+import { plainWords } from "./plain.js";
+import { atomText, spansIn as styledIn } from "./spans.js";
 import { tableLines } from "./tables.js";
 
 type Content = BlockContent | FootnoteDefinition;
@@ -23,15 +23,18 @@ interface Group {
   entries: Entry[];
 }
 
+/** The words of a block, which the printer need not look at when they are plain. */
+const spansIn = (node: Node): PhrasingContent[] => {
+  const words = plainWords(node);
+  return words === undefined ? styledIn(node) : [{ type: "html", value: words }];
+};
+
 const entriesOf = (nodes: readonly Node[]): Entry[] => {
   const entries: Entry[] = [];
-  let covered = 0;
-  for (const [at, node] of nodes.entries()) {
-    if (at >= covered) {
-      const held = isHolder(node) ? runOf(nodes.slice(at + 1), (other) => depthOf(other) > depthOf(node)) : [];
-      entries.push({ node, held });
-      covered = at + 1 + held.length;
-    }
+  for (const node of nodes) {
+    const last = entries.at(-1);
+    if (last !== undefined && isHolder(last.node) && depthOf(node) > depthOf(last.node)) last.held.push(node);
+    else entries.push({ node, held: [] });
   }
   return entries;
 };
@@ -68,12 +71,12 @@ const itemOf = ({ node, held }: Entry): ListItem => {
   return { type: "listItem", spread: !isTight(children), children };
 };
 
-/** Words on one line, as Markdown. */
-const lineOf = (node: Node): string => print({ type: "paragraph", children: spansIn(inOneLine(node)) }, PRINTERS);
+/** The words of a block, without the blocks around it. */
+const wordsOf = (node: Node): string => plainWords(node) ?? print({ type: "paragraph", children: spansIn(node) }, LINES);
 
 /** What is hidden comes between the tags of a toggle. */
 const toggleOf = ({ node, held }: Entry): Content[] => {
-  const start = `<details><summary>${lineOf(node)}</summary>`;
+  const start = `<details><summary>${wordsOf(inOneLine(node))}</summary>`;
   if (held.length === 0) return [{ type: "html", value: `${start}</details>` }];
   return [{ type: "html", value: start }, ...flow(held), { type: "html", value: "</details>" }];
 };
@@ -87,7 +90,7 @@ const noteOf = ({ node, held }: Entry): FootnoteDefinition => ({
 
 const codeOf = (node: Node): BlockContent => {
   const [lang, ...meta] = oneLine(String(node.attrs.language)).split(" ");
-  return { type: "code", lang: lang ?? null, meta: meta.join(" "), value: node.textBetween(0, node.content.size, undefined, numberOf) };
+  return { type: "code", lang: lang ?? null, meta: meta.join(" "), value: node.textBetween(0, node.content.size, undefined, atomText) };
 };
 
 /** A heading or the words of a toggle are one line. */
@@ -105,7 +108,7 @@ const blockOf = (node: Node): BlockContent[] => {
   if (node.type === schema.nodes.divider) return [{ type: "thematicBreak" }];
   if (node.type === schema.nodes.contents) return [{ type: "leafDirective", name: "toc", children: [] }];
   if (node.type === schema.nodes.pending) return [{ type: "leafDirective", name: "pending", children: labelOf(oneLine(String(node.attrs.intent))) }];
-  if (isTable(node)) return [{ type: "html", value: tableLines(node, (text) => print({ type: "paragraph", children: spansIn(text) }, PRINTERS)) }];
+  if (isTable(node)) return [{ type: "html", value: tableLines(node, wordsOf) }];
   if (isKind(node, "code")) return [codeOf(node)];
   return isKind(node, "heading") ? headingOf(node) : paragraphsOf(spansIn(node));
 };
@@ -124,32 +127,5 @@ const isNothing = (node: Node): boolean => isKind(node, "paragraph") && spansIn(
 
 const flow = (nodes: readonly Node[]): Content[] => groupsOf(entriesOf(nodes.filter((node) => !isNothing(node)))).flatMap(groupOf);
 
-type Around = [parent: Parents | undefined, state: State, info: Info];
-
-/** Reads Markdown as items of both sorts of list, which is where most of it can be something else. */
-const readAsItems = (markdown: string): Written => parseMarkdown(["- ", "* "].map((bullet) => bullet + markdown.replaceAll("\n", "\n  ")).join("\n\n"));
-
-const isSame = (one: Written, other: Written): boolean =>
-  one.notices.length === 0 && Fragment.from(one.blocks).eq(Fragment.from(other.blocks));
-
-/** An address is a link even when it is not written as one. */
-const plainLink = (...[node, parent, state, info]: [Link, ...Around]): string => defaultHandlers.link(node, parent, state, info).replace(/\[(.*)\]\((?:mailto\\:)?\1\)/u, "$1");
-
-const AS_IT_IS: Record<string, Printer> = { text: ({ value }) => String(value), link: plainLink };
-
-/** Escapes only what would not be read back as it is. */
-const plainest =
-  <T extends Nodes>(escaping: (...all: [T, ...Around]) => string) =>
-  (...[node, parent, state, info]: [T, ...Around]): string => {
-    const safe = escaping(node, parent, state, info);
-    const plain = print(node, AS_IT_IS);
-    return isSame(readAsItems(plain), readAsItems(safe)) ? plain : safe;
-  };
-
-const PRINTERS: Record<string, Printer> = {
-  paragraph: plainest(defaultHandlers.paragraph),
-  heading: plainest(defaultHandlers.heading),
-};
-
 /** Blocks as Markdown, through the tree of it. */
-export const printed = (blocks: readonly Node[]): string => print({ type: "root", children: flow(blocks) }, PRINTERS);
+export const printed = (blocks: readonly Node[]): string => print({ type: "root", children: flow(blocks) }, LINES);

@@ -4,7 +4,7 @@ import { agentOf, called, type Server, started } from "./support/app.ts";
 import { type Call, docEdit, docRead, documentWorld, NEW_DOCUMENT, textIn, writing } from "./support/documents.ts";
 import { isObject } from "./support/json.ts";
 import { spec } from "./support/spec.ts";
-import { call, HTML, inTurn, op } from "./support/store.ts";
+import { call, HTML, inTurn, op, PAGE } from "./support/store.ts";
 
 const DOC = docType(HTML);
 
@@ -43,13 +43,13 @@ test.each(codes)("[TYPES-19] one guide teaches what to do about %s", (code) => {
 
 const START = "We ship on Friday if the checks pass.\n\nThe old one\n\n# Risks\n\nNone yet.\n\n| Item | Due |\n|---|---|\n| Tests | Mon |";
 
-/** The edits that the examples of a guide are, in a document whose outline this is: the blocks they name are its heading and its table. */
+/** The calls that the examples of a guide are: a list is the ops of an edit, and an object a commit. They are of a document whose outline this is: the blocks they name are its heading and its table. */
 const examplesIn = (guide: string, outline: string): Call[] => {
   const [heading, table] = ["# Risks", "| Item"].map((start) => outline.split("\n").find((line) => line.includes(start))?.slice(1).split(" ") ?? []);
   const there = [["k3f9a", heading?.[0]], ["1a2b3c4d", heading?.[1]], ["t7m2q", table?.[0]], ["5e6f7a8b", table?.[1]]] as const;
   const named = (json: string): string => there.reduce((text, [example, real]) => text.replaceAll(example, String(real)), json);
   const examples = [...guide.matchAll(/```json\n(?<json>.+?)```/gsu)].map(({ groups }): unknown => JSON.parse(named(String(groups?.json))));
-  return examples.map((ops, at) => docEdit(3 + at, ...[ops].flat()));
+  return examples.map((example, at) => (isObject(example) ? ["state_commit", { pageId: PAGE, opId: op(3 + at), ...example }] : docEdit(3 + at, ...[example].flat())));
 };
 
 const isRefusal = (answer: unknown): boolean => isObject(answer) && "error" in answer;
@@ -105,7 +105,7 @@ test("[TYPES-18] the refusal of a topic names those there are", async () => {
 
   await expect(called(server, ["types_guide", { typeId: "doc", topics: ["edits"] }])).resolves.toMatchObject({
     error: "NotFound",
-    message: "The type doc has no topic edits. There are: comments, editing, styling, tables.",
+    message: "The type doc has no topic edits. There are: chips, comments, editing, styling, tables, tabs.",
   });
   await expect(called(server, ["types_guide", { typeId: "bare", topics: ["edits", "more"] }])).resolves.toMatchObject({
     message: "The type bare has no topic edits. There are none.\nThe type bare has no topic more. There are none.",

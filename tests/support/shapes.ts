@@ -9,7 +9,9 @@ const FIELD_RULES: Record<string, RuleName> = {
   id: "id",
   typeId: "id",
   threadId: "id",
+  fileId: "id",
   format: "id",
+  part: "id",
   requestId: "id",
   pageId: "uuid",
   opId: "uuid",
@@ -101,7 +103,10 @@ const UNDECLARED_FIELDS: Record<string, string> = {
   blob: "string",
   baseVersion: "number",
   threadId: "string",
+  fileId: "string",
   format: "string",
+  tab: "string",
+  part: "string",
 };
 
 const KEYWORDS: Record<string, string> = {

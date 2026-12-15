@@ -112,13 +112,23 @@ test("[PROSE-6] the exact words win from words in another case", () => {
 test("[PROSE-11] words that are there more than once are refused, with each place and its number", () => {
   const refusal = refused(plan(), replace("plan", "x"));
 
-  expect(refusal).toMatchObject({ error: "InvalidParams", code: "find_repeats", message: 'ops[0]: "plan" is there 3 times. current numbers them: send nth, 1 to 3, or a longer quote.' });
+  expect(refusal).toMatchObject({ error: "InvalidParams", code: "find_repeats", message: 'ops[0]: "plan" is there 3 times. current numbers them: send nth, 1 to 3, "all": true for every place, or a longer quote.' });
   expect(String(refusal.current).replaceAll(/ [0-9a-f]{8} /gu, " ")).toBe(
     "nth 1 @a0 Launch plan\nnth 2 @a1 The launch plan is short: we say “go” –…\nnth 3 @a10 …onst launch = \"now\"; // plan",
   );
   expect(refused(plan(), { op: "delete", target: { find: "plan", nth: 4 } }).code).toBe("find_repeats");
   expect(refused(plan(), { op: "delete", target: { find: "plan", nth: 0 } }).code).toBe("find_repeats");
   expect(refused(docFrom("a ".repeat(9)), replace("a", "b")).current?.split("\n")).toHaveLength(6);
+});
+
+test.each<[string, DocOp]>([
+  ["a cat, a cat ran", { op: "split", target: { find: "cat", all: true } }],
+  ["a cat cat", { op: "delete", target: { find: "cat", all: true } }],
+])("[PROSE-6] [PROSE-11] places too close together to change at once are refused, with how to go on: %s", (markdown, op) => {
+  expect(refused(docFrom(markdown), op)).toMatchObject({
+    code: "overlap",
+    message: "ops[0]: These places are too close together to change at once. Change one with nth, then send the rest.",
+  });
 });
 
 const remove = (target: DocTarget): string[] => shapes({ op: "delete", target, force: true });

@@ -6,13 +6,15 @@ import type { CheckedRequest, IncomingRequest, Schemas, Spec, TargetLookup } fro
 import type { Outcome, Refusal } from "./outcome.js";
 import { transact } from "./transaction.js";
 
+/** Everything that happens in a transaction, from finding the target on. */
+export type Inside<P, T, R, Who extends Principal> = (place: TargetLookup<P, T, Who>) => (request: CheckedRequest<P, Who>, tx: Tx) => Promise<Outcome<R>>;
+
 export interface Operation<P, T, R, Who extends Principal> {
-  schemas: Pick<Schemas<P, R>, "params">;
-  spec: Spec<P, T, R, Who>;
-  /** Everything that happens in the transaction, from finding the target on. */
-  inside: (place: TargetLookup<P, T, Who>) => (request: CheckedRequest<P, Who>, tx: Tx) => Promise<Outcome<R>>;
-  /** What the request comes to once its transaction is over, when that is not what the transaction came to. */
-  after?: (found: R, again: () => Promise<Outcome<R>>) => Promise<Outcome<unknown>>;
+  schemas: Pick<Schemas<P, unknown>, "params">;
+  spec: Omit<Spec<P, T, R, Who>, "run" | "limits">;
+  inside: Inside<P, T, R, Who>;
+  /** What the request comes to once its transaction is over, when that is not what the transaction came to. `within` runs another transaction for it. */
+  after?: (found: R, within: <X>(inside: Inside<P, T, X, Who>) => Promise<Outcome<X>>) => Promise<Outcome<unknown>>;
   /** Whether it may change what is under its locks. */
   changes?: true;
 }
@@ -69,7 +71,7 @@ const rateLimited = (requestId: string, retryAfterMs: number): Settled =>
 const none = (): undefined => {};
 
 /** What a request that succeeded created, for its log record. */
-const createdBy = <P, T, R, Who extends Principal>(spec: Spec<P, T, R, Who>, outcome: Outcome<R>): { seq?: number } =>
+const createdBy = <P, T, R, Who extends Principal>(spec: Pick<Spec<P, T, R, Who>, "created">, outcome: Outcome<R>): { seq?: number } =>
   outcome.ok ? { ...spec.created?.(outcome.value) } : {};
 
 /** Half of a surrogate pair: text that is not well-formed Unicode, and so cannot be part of a key. */
@@ -104,11 +106,11 @@ const turnedAway = <P, T, R, Who extends Principal>(attempt: Attempt<P, T, R, Wh
 
 /** What a transaction comes to, and what the request then comes to with no lock held. */
 const finished = async <P, T, R, Who extends Principal>(
-  { after }: Operation<P, T, R, Who>,
-  once: () => Promise<Outcome<R>>,
+  { inside, after }: Operation<P, T, R, Who>,
+  within: <X>(inside: Inside<P, T, X, Who>) => Promise<Outcome<X>>,
 ): Promise<{ outcome: Outcome<R>; last: Outcome<unknown> }> => {
-  const outcome = await once();
-  return { outcome, last: outcome.ok && after !== undefined ? await after(outcome.value, once) : outcome };
+  const outcome = await within(inside);
+  return { outcome, last: outcome.ok && after !== undefined ? await after(outcome.value, within) : outcome };
 };
 
 /** Whether a change may be saved: it succeeded, or its storage did not answer. */
@@ -127,10 +129,10 @@ const decide = async <P, T, R, Who extends Principal>(attempt: Attempt<P, T, R, 
   if (malformed !== undefined) return plain(failed(requestId, malformed));
   if (place === undefined) return plain(failed(requestId, nowhere()));
   const request = { deps, method, principal, requestId, at, params: checked.value, signal };
-  const run = (tx: Tx): Promise<Outcome<R>> => operation.inside(place)(request, tx);
-  const once = async (): Promise<Outcome<R>> => (await transact({ storage: deps.storage, locks: place.locks, run })) ?? STORAGE_DOWN;
-  const { outcome, last } = await finished(operation, once);
-  if (operation.changes && maySave(outcome)) deps.waking.wake(place.locks);
+  const within = async <X>(inside: Inside<P, T, X, Who>): Promise<Outcome<X>> =>
+    (await transact({ storage: deps.storage, locks: place.locks, run: (tx: Tx) => inside(place)(request, tx) })) ?? STORAGE_DOWN;
+  const { outcome, last } = await finished(operation, within);
+  if (operation.changes && maySave(last)) deps.waking.wake(place.locks);
   return { answer: settled(requestId, last), isQuiet: isQuiet(last), noted: createdBy(operation.spec, outcome) };
 };
 
