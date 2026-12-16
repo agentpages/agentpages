@@ -1,6 +1,5 @@
 import type { Node } from "prosemirror-model";
 import { isKind } from "../model/places.js";
-import { schema } from "../model/schema.js";
 import { plainWords } from "./plain.js";
 import { printed } from "./print.js";
 
@@ -15,9 +14,10 @@ const leadOf = (block: Node): string | undefined => {
 
 /** One block of plain words, without the tree that the printer takes. */
 const quickly = (block: Node): string | undefined => {
-  const lead = block.type === schema.nodes.textblock ? leadOf(block) : undefined;
-  const words = lead === undefined ? undefined : plainWords(block);
-  return lead === undefined || words === undefined ? undefined : lead + words;
+  const lead = leadOf(block);
+  if (lead === undefined) return undefined;
+  const words = plainWords(block);
+  return words === undefined ? undefined : lead + words;
 };
 
 /** Blocks as Markdown: one of plain words at once, and any others through the printer. */

@@ -190,11 +190,15 @@ test("[DOC-37] shelf introduces viewer with page scope, slices long names, and s
 });
 
 test("[DOC-37] shelf waits for initial reset before introducing viewer and notifies watchers when identity resolves", async () => {
-  const beforeReset = mountShelfCase({ deferReset: true, viewer: { id: "v1", name: "Ada" } });
+  const beforeReset = mountShelfCase({ deferReset: true, viewer: { id: "v1", name: "Ada" }, mentionIds: ["p1"] });
   await tick();
   expect(beforeReset.commits).toStrictEqual([]);
-  beforeReset.resetDocs([]);
+  beforeReset.resetDocs([personDoc({ collection: PEOPLE, id: "p1", name: "Bob", updatedBy: { kind: "viewer", id: "p1" } })]);
   expect(beforeReset.commits).toStrictEqual([{ scope: "page", ops: [{ op: "put", collection: PEOPLE, id: "v1", data: { name: "Ada" } }] }]);
+  expect(mentionLabels(beforeReset.element)).toStrictEqual([{ id: "p1", label: "@Bob", broken: undefined }]);
+  beforeReset.resetDocs([]);
+  expect(beforeReset.commits).toHaveLength(1);
+  expect(mentionLabels(beforeReset.element)).toStrictEqual([{ id: "p1", label: "@someone", broken: "true" }]);
 
   const afterReset = mountShelfCase({ docs: [], deferIdentity: true, mentionIds: ["v1"] });
   expect(mentionLabels(afterReset.element)).toStrictEqual([{ id: "v1", label: "@someone", broken: "true" }]);

@@ -73,8 +73,9 @@ const namesIn = (documents: readonly Document[], viewer: Viewer | null): Names =
 
 /** Puts the name of whoever reads among the people of the document, once it is not there. */
 const introduced = (shelf: Shelf, viewer: Viewer | null): void => {
-  const { name } = viewer ?? {};
-  if (!shelf.canWrite || viewer === null || name === undefined || name === "" || shelf.names().people.some((person) => person.id === viewer.id && person.name === name)) return;
+  if (!shelf.canWrite || viewer === null) return;
+  const { name } = viewer;
+  if (name === undefined || name === "" || shelf.names().people.some((person) => person.id === viewer.id && person.name === name)) return;
   void shelf.commit([{ op: "put", collection: PEOPLE, id: viewer.id, data: { name: name.slice(0, 100) } }]);
 };
 
@@ -119,7 +120,7 @@ const learnWhoReads = async (kept: Kept, { shelf, identity }: { shelf: Shelf; id
 /** Follows the collections beside the text of a document, and says who reads it. */
 export const createShelf = ({ state, access, identity }: ShelfPorts): Shelf => {
   const kept: Kept = { documents: new Map(), viewer: null, ready: false, listeners: new Set() };
-  const stopping = { stop: () => {} };
+  let stop: () => void;
   const shelf: Shelf = {
     canWrite: access === "write",
     names: () => namesIn([...kept.documents.values()], kept.viewer),
@@ -128,11 +129,11 @@ export const createShelf = ({ state, access, identity }: ShelfPorts): Shelf => {
     },
     commit: (ops) => state.commit({ scope: "page", ops }),
     close: () => {
-      stopping.stop();
+      stop();
       kept.listeners.clear();
     },
   };
-  stopping.stop = state.follow({ scope: "page", collections: [TABS, ENUMS, PEOPLE] }, followed(kept, shelf));
+  stop = state.follow({ scope: "page", collections: [TABS, ENUMS, PEOPLE] }, followed(kept, shelf));
   if (identity !== undefined) void learnWhoReads(kept, { shelf, identity });
   return shelf;
 };
