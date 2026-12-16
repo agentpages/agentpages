@@ -73,12 +73,15 @@ test("[PROSE-44] [PROSE-16] day pattern rejects trailing text and quick markdown
   const quote = schema.nodes.textblock.create({ kind: "quote" }, schema.text("hello"));
   const paraEscaped = schema.nodes.textblock.create({ kind: "paragraph" }, schema.text("hello*"));
 
-  expect(stepsOf(() => { printMarkdown([para]); })).toBeLessThan(stepsOf(() => { printMarkdown([para, para]); }) / 2);
-  expect(stepsOf(() => { printMarkdown([bullet]); })).toBeLessThan(stepsOf(() => { printMarkdown([bullet, bullet]); }) / 2);
-  expect(stepsOf(() => { printMarkdown([quote]); })).toBeLessThan(stepsOf(() => { printMarkdown([quote, quote]); }) / 2);
+  const h1 = schema.nodes.textblock.create({ kind: "heading", level: 1 }, schema.text("hello"));
+  const chk = schema.nodes.textblock.create({ kind: "check", checked: true }, schema.text("hello"));
+  const ord = schema.nodes.textblock.create({ kind: "ordered", start: 2 }, schema.text("hello"));
+  const tog = schema.nodes.textblock.create({ kind: "toggle" }, schema.text("hello"));
+
+  expect([para, bullet, quote, h1, chk, ord].map((node) => stepsOf(() => { printMarkdown([node]); }) < 200)).toStrictEqual([true, true, true, true, true, true]);
   expect(stepsOf(() => { printMarkdown([para, para]); })).toBeLessThan(550);
   expect(stepsOf(() => { printMarkdown([para, para]); })).toBeLessThan(stepsOf(() => { printMarkdown([paraEscaped, paraEscaped]); }) / 2);
-  expect(printMarkdown([schema.nodes.textblock.create({ kind: "code" }, schema.text("x"))])).toBe("```\nx\n```");
+  expect([printMarkdown([tog]), printMarkdown([schema.nodes.divider.create({ id: "d1" })])]).toStrictEqual(["<details><summary>hello</summary></details>", "---"]);
 });
 
 test("[DOC-89] [FILES-15] word export keeps trailing body outside footnotes, indents ordered levels, aligns paragraphs, fills yellow cells, and pads empty cells", async () => {
@@ -87,36 +90,26 @@ test("[DOC-89] [FILES-15] word export keeps trailing body outside footnotes, ind
     schema.nodes.textblock.create({ kind: "paragraph" }, schema.text("After note")),
     schema.nodes.textblock.create({ kind: "paragraph", align: "left" }, schema.text("L")),
     schema.nodes.textblock.create({ kind: "paragraph", align: "right" }, schema.text("R")),
-    schema.nodes.textblock.create({ kind: "paragraph", align: "justify" }, schema.text("J", [schema.marks.color.create({ color: "gray" })])),
+    schema.nodes.textblock.create({ kind: "paragraph", align: "justify" }, ["orange", "yellow", "green", "blue", "purple", "gray"].map((color) => schema.text("x", [schema.marks.color.create({ color })]))),
   ]);
   const noteExp = worked(await exportDoc(liveOfNode(noteDoc), "docx"));
   const noteBody = await zipEntry(noteExp.blob, "word/document.xml");
-  expect([noteExp.losses, noteBody.includes("After note"), noteBody.includes("5F6368")]).toStrictEqual([[], true, true]);
-  expect(noteBody).toContain('w:jc w:val="left"');
-  expect(noteBody).toContain('w:jc w:val="right"');
-  expect(noteBody).toContain('w:jc w:val="both"');
+  expect([noteExp.losses, ["After note", "E37400", "B06000", "188038", "1967D2", "8430CE", "5F6368", 'w:jc w:val="left"', 'w:jc w:val="right"', 'w:jc w:val="both"'].every((token) => noteBody.includes(token))]).toStrictEqual([[], true]);
   expect(await zipEntry(noteExp.blob, "word/footnotes.xml")).not.toContain("After note");
 
-  const listBlob = worked(await exportDoc(writtenAs("1. First"), "docx")).blob;
-  const numbering = await zipEntry(listBlob, "word/numbering.xml");
-  expect(numbering).toContain('w:left="360"');
-  expect(numbering).toContain('w:left="3240"');
-  expect(numbering).toContain('w:val="%1."');
-  expect(numbering).toContain('w:val="%9."');
+  const numbering = await zipEntry(worked(await exportDoc(writtenAs("1. First"), "docx")).blob, "word/numbering.xml");
+  expect(['w:left="360"', 'w:left="3240"', 'w:val="%1."', 'w:val="%9."'].every((token) => numbering.includes(token))).toBe(true);
 
   const table = schema.node("table", { id: "t0", header: false }, [
-    schema.node("row", { id: "r0" }, [
-      schema.node("cell", { column: "c0", color: "yellow", colspan: 2, width: 120 }, [schema.nodes.textblock.create(null, schema.text("Hi"))]),
-    ]),
-    schema.node("row", { id: "r1" }, [
-      schema.node("cell", { column: "c0", color: "purple" }, [schema.nodes.textblock.create(null, schema.text("A"))]),
-      schema.node("cell", { column: "c1", color: "gray" }, []),
-    ]),
+    schema.node("row", { id: "r0" }, [schema.node("cell", { column: "c0", color: "yellow", colspan: 2, width: 120 }, [schema.nodes.textblock.create(null, schema.text("Hi"))])]),
+    schema.node("row", { id: "r1" }, [schema.node("cell", { column: "c0", color: "purple" }, [schema.nodes.textblock.create(null, schema.text("A"))]), schema.node("cell", { column: "c1", color: "gray" }, [])]),
+    schema.node("row", { id: "r2" }, [schema.node("cell", { column: "c0", color: "orange" }, [schema.nodes.textblock.create(null, schema.text("B"))]), schema.node("cell", { column: "c1", color: "green" }, [schema.nodes.textblock.create(null, schema.text("C"))])]),
+    schema.node("row", { id: "r3" }, [schema.node("cell", { column: "c0", color: "blue" }, [schema.nodes.textblock.create(null, schema.text("D"))]), schema.node("cell", { column: "c1", color: "red" }, [schema.nodes.textblock.create(null, schema.text("E"))])]),
   ]);
   const tableExp = worked(await exportDoc(liveOfNode(schema.node("doc", null, [table])), "docx"));
   expect(tableExp.losses).toStrictEqual([]);
   const tableXml = await zipEntry(tableExp.blob, "word/document.xml");
-  expect([tableXml.includes("FEF7E0"), tableXml.includes("F3E8FD"), tableXml.includes("F1F3F4")]).toStrictEqual([true, true, true]);
+  expect(["FCE8E6", "FEEFE3", "FEF7E0", "E6F4EA", "E8F0FE", "F3E8FD", "F1F3F4"].every((hex) => tableXml.includes(hex))).toBe(true);
   expect(tableXml.match(/<w:tc>.*?<\/w:tc>/gsu)?.every((cell) => cell.includes("<w:p"))).toBe(true);
 
   const mdLosses = worked(await exportDoc(writtenAs('<font color="red">r</font> <mark color="yellow">y</mark>'), "md")).losses;
@@ -285,4 +278,6 @@ test("[PROSE-44] inline atom insert, cyclic tab tree, substring search, and mult
   expect(refused(docFrom("a a"), { op: "replace", target: { find: "a", nth: 1, all: true }, content: { text: "b" } }).message).toBe(
     "ops[0]: Send nth for one place, or all for every place, not both.",
   );
+  const chipHeading = schema.node("doc", null, [schema.nodes.textblock.create({ id: "h1", kind: "heading", level: 1 }, [schema.node("tab", { tab: "t1" })])]);
+  expect(JSON.stringify(read(chipHeading, { view: { kind: "block", id: "missing" }, names: RICH_NAMES }))).toContain(":tab[  Budget  ]{id=t1}");
 });

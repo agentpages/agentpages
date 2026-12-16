@@ -15,7 +15,7 @@ export interface ChipSetup {
   openTab: (tab: string) => void;
 }
 
-const chipsKey: PluginKey<number | null> = new PluginKey();
+const chipsKey: PluginKey<number | undefined> = new PluginKey();
 
 /** The chip at a place, or right before it. */
 const chipAt = (doc: Node, pos: number): Chip | undefined => chipsIn(doc).find(({ from }) => from === pos || from === pos - 1);
@@ -26,10 +26,10 @@ const decorated = (doc: Node, names: Names): DecorationSet =>
     chipsIn(doc).map(({ node, from }) => Decoration.inline(from, from + 1, shownAs(node, names))),
   );
 
-const opened = (transaction: Transaction, before: number | null): number | null => {
+const opened = (transaction: Transaction, before: number | undefined): number | undefined => {
   const asked: unknown = transaction.getMeta(chipsKey);
   if (typeof asked === "number") return asked;
-  return asked === null || before === null ? null : transaction.mapping.map(before);
+  return asked === null || before === undefined ? undefined : transaction.mapping.map(before);
 };
 
 /** Opens the menu of the chip at a place, or closes the menu with null. */
@@ -69,11 +69,11 @@ const clickedChip = (view: EditorView, { pos, event, openTab }: { pos: number; e
 };
 
 /** Shows chips under the names they point to now, and opens the menu of one that is pressed. */
-export const chips = (setup: ChipSetup): Plugin<number | null> =>
-  new Plugin<number | null>({
+export const chips = (setup: ChipSetup): Plugin<number | undefined> =>
+  new Plugin<number | undefined>({
     key: chipsKey,
     state: {
-      init: () => null,
+      init: () => {},
       apply: (transaction, before) => opened(transaction, before),
     },
     props: {

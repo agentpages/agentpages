@@ -178,12 +178,12 @@ test("[DOC-37] shelf introduces viewer with page scope, slices long names, and s
     viewer: { id: "v1", name: "Ada New" },
   });
   const longName = mountShelfCase({ docs: [], viewer: { id: "v1", name: "z".repeat(120) } });
+  const readOnly = mountShelfCase({ access: "read", docs: [], viewer: { id: "v1", name: "Ada" } });
 
   await tick();
 
   expect(fresh.commits).toStrictEqual([{ scope: "page", ops: [{ op: "put", collection: PEOPLE, id: "v1", data: { name: "Ada" } }] }]);
-  expect(blank.commits).toStrictEqual([]);
-  expect(known.commits).toStrictEqual([]);
+  expect([blank.commits, known.commits, readOnly.commits]).toStrictEqual([[], [], []]);
   expect(sameName.commits).toStrictEqual([{ scope: "page", ops: [{ op: "put", collection: PEOPLE, id: "v1", data: { name: "Ada" } }] }]);
   expect(renamed.commits).toStrictEqual([{ scope: "page", ops: [{ op: "put", collection: PEOPLE, id: "v1", data: { name: "Ada New" } }] }]);
   expect(longName.commits).toStrictEqual([{ scope: "page", ops: [{ op: "put", collection: PEOPLE, id: "v1", data: { name: "z".repeat(100) } }] }]);
