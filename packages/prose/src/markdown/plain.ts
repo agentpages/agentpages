@@ -38,7 +38,7 @@ const isSpace = (letter: string): boolean => letter === "" || letter === " ";
 const isAfterAddress = (text: string): boolean => /^[.,;:!?]?(?:\s|$)/u.test(text);
 
 /** Whether a sign of a style between these two letters starts or ends it. */
-const isEdge = (inner: string, outer: string): boolean => /[\p{L}\p{N}]/u.test(inner) || (!isSpace(inner) && /^[ \p{P}$+<=>^|~]?$/u.test(outer));
+const isEdge = (inner: string, outer: string): boolean => /[\p{L}\p{N}]/u.test(inner) || /^[ \p{P}$+<=>^|~]?$/u.test(outer);
 
 /** Whether the brackets before some words would take them in. */
 const isTaken = ({ text, before }: Span): boolean => before === "]" && /^[([{:]/u.test(text);
@@ -83,9 +83,9 @@ const nested = (span: Span, marks: readonly Mark[]): string | undefined =>
 /** Whether a link is its own address, which is a link without brackets too. */
 const isBare = ({ text, before, after }: Span): boolean => BARE_ADDRESS.test(text) && isSpace(before) && isAfterAddress(after);
 
-const marked = (span: Span, marks: readonly Mark[]): string | undefined => {
+const marked = (span: Span, marks: readonly [Mark, ...Mark[]]): string | undefined => {
   const [first, ...more] = marks;
-  if (first?.attrs.href === span.text) return more.length === 0 && isBare(span) ? span.text : undefined;
+  if (first.attrs.href === span.text) return more.length === 0 && isBare(span) ? span.text : undefined;
   const isWords = isMarked(marks, "code") || !SIGNS.test(span.text);
   return isWords && !/^\s|\s$/u.test(span.text) ? nested(span, marks) : undefined;
 };
@@ -95,12 +95,21 @@ const textOf = (node: Node): string => (isAtom(node) ? atomText(node) : node.tex
 
 const spanOf = (node: Node, span: Span): string | undefined => {
   if (isAtom(node)) return node.marks.length === 0 ? span.text : undefined;
-  if (node.marks.length > 0) return marked(span, node.marks);
+  const [first, ...more] = node.marks;
+  if (first !== undefined) return marked(span, [first, ...more]);
   return SIGNS.test(span.text) || isTaken(span) ? undefined : span.text;
 };
 
 /** Whether no two marked spans touch, where Markdown would join or part them. */
-const isApart = (spans: readonly Node[]): boolean => spans.every((span, at) => span.marks.length === 0 || (spans[at + 1]?.marks.length ?? 0) === 0);
+const isApart = (spans: readonly Node[]): boolean => {
+  let wasMarked = false;
+  for (const span of spans) {
+    const hasMark = span.marks.length > 0;
+    if (wasMarked && hasMark) return false;
+    wasMarked = hasMark;
+  }
+  return true;
+};
 
 /**
  * The words of a block as Markdown, when nothing in them can be read as anything else. The printer of Markdown takes

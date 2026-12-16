@@ -134,12 +134,16 @@ test("[DOC-36] Escape returns focus to the editor, outside pointerdown only disp
   expect(menu.hidden).toBe(true);
   expect(document.activeElement).toBe(surface);
 
-  expect(clickAt(editor, { target: chip, pos })).toBe(true);
+  expect([menu.getAttribute("role"), menu.getAttribute("aria-label")]).toStrictEqual(["dialog", "Chip"]);
+
+  expect([clickAt(editor, { target: chip, pos }), menu.hidden]).toStrictEqual([true, false]);
+  menu.dispatchEvent(new Event("pointerdown", { bubbles: true }));
+  editor.view.dispatch(editor.view.state.tr.insertText("x", 1));
   expect(menu.hidden).toBe(false);
   pressOutside();
   expect(menu.hidden).toBe(true);
 
-  expect(clickAt(editor, { target: chip, pos })).toBe(true);
+  expect(clickAt(editor, { target: chip, pos: pos + 1 })).toBe(true);
   const dispatchSpy = vi.spyOn(editor.view, "dispatch");
   const removeSpy = vi.spyOn(menu, "remove");
   editor.close();
