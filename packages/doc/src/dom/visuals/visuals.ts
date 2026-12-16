@@ -1,19 +1,13 @@
-import { DOMSerializer, type Node } from "prosemirror-model";
 import { type EditorState, Plugin } from "prosemirror-state";
-import { Decoration, DecorationSet, type NodeView } from "prosemirror-view";
+import { Decoration, DecorationSet } from "prosemirror-view";
 import type { VisualPorts } from "../behavior.js";
 import { isCode, selectedBlock } from "../schema/blocks.js";
+import { renderText } from "../schema/schema.js";
 import { CodeView } from "./code-view.js";
 import { embeds } from "./embed-insert.js";
 import { highlight } from "./highlight.js";
 import { PictureView } from "./picture-view.js";
 import { pictures } from "./pictures.js";
-
-/** A block of text as its schema shows it, made again when its attributes change. */
-const plainView = (node: Node): NodeView => {
-  const { dom, contentDOM } = DOMSerializer.renderSpec(document, node.type.spec.toDOM?.(node) ?? ["p", 0]);
-  return { dom, ...(contentDOM === undefined ? {} : { contentDOM }), update: (next) => next.sameMarkup(node) };
-};
 
 /** The code that the caret is in shows its source, even when it is drawn. */
 const editingOf = (state: EditorState): DecorationSet => {
@@ -33,7 +27,7 @@ export const visuals = ({ files, random, frames, scriptsOrigin }: VisualPorts): 
     props: {
       decorations: editingOf,
       nodeViews: {
-        textblock: (node, ...[view, getPos]) => (isCode(node) ? new CodeView(node, { view, place: getPos, around: { scriptsOrigin, ...(files && { files }) } }) : plainView(node)),
+        textblock: (node, ...[view, getPos]) => (isCode(node) ? new CodeView(node, { view, place: getPos, around: { scriptsOrigin, ...(files && { files }) } }) : renderText(node)),
         picture: (node, ...[view, getPos]) => new PictureView(node, { view, place: getPos, files }),
       },
     },

@@ -11,9 +11,8 @@ import { wordsOf } from "./words.js";
 type LeafDirective = Extract<RootContent, { type: "leafDirective" }>;
 
 const onlyImage = (node: RootContent): Image | undefined => {
-  if (node.type !== "paragraph") return undefined;
-  const [image, ...more] = node.children;
-  return image?.type === "image" && more.length === 0 ? image : undefined;
+  if (node.type !== "paragraph" || node.children.length !== 1) return undefined;
+  return node.children.find((child): child is Image => child.type === "image");
 };
 
 /** A paragraph that is only a picture of a file of the page, as in `![what it shows](file:chart-png "caption")`. */

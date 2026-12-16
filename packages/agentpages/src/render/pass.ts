@@ -3,7 +3,7 @@ import { RENDER_SCHEME } from "@agentpages/shell";
 import * as v from "valibot";
 import { sealsOf } from "../auth/seal.js";
 
-const PassSchema = v.object({ url: v.string(), version: v.number(), part: v.exactOptional(v.string()), exp: v.number() });
+const PassSchema = v.object({ url: v.string(), version: v.number(), part: v.optional(v.string()), exp: v.number() });
 
 const PASS_MS = 60_000;
 
@@ -45,7 +45,7 @@ export const passesUnder = ({ secret, now }: PassOptions): Passes => {
   };
   return {
     admit,
-    passFor: ({ pageId, url, version, part }) => `${pageId}.${seals.seal(pageId, { url, version, ...(part !== undefined && { part }), exp: now() + PASS_MS })}`,
+    passFor: ({ pageId, url, version, part }) => `${pageId}.${seals.seal(pageId, { url, version, part, exp: now() + PASS_MS })}`,
     presented: (request) => {
       const header = String(request.headers.get("authorization"));
       return header.startsWith(SCHEME) ? admit(header.slice(SCHEME.length)) : undefined;

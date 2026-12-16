@@ -39,8 +39,8 @@ const admitted = (stored: Value, asked: Arriving): Outcome<Page> => {
   return permits({ ...asked, page: { ...page.info, owner: page.owner } }) ? ok(page) : refuse({ error: "Forbidden", message: forbidden(asked) });
 };
 
-/** A page as it is stored, for a caller who presents `link` and may read the page. */
-export const readPage = (stored: Value | undefined, asked: { principal: Principal; link: string }): Outcome<Page> =>
+/** A page as it is stored, for a caller who may read the page. */
+export const readPage = (stored: Value | undefined, asked: { principal: Principal; link?: string }): Outcome<Page> =>
   stored === undefined ? missing() : admitted(stored, { ...asked, need: NEED.read });
 
 /** The page with this `pageId` as `find` reads it, under no lock: no writer waits for it. */

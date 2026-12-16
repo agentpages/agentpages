@@ -1,4 +1,4 @@
-import { ParseError, renderToString } from "katex";
+import { renderToString } from "katex";
 import type { Node } from "prosemirror-model";
 import { idOf, isKind } from "../model/places.js";
 import { type ProseRefusal, Refused } from "../model/refusal.js";
@@ -11,11 +11,10 @@ const NO_ALT = "A picture needs words that say what it shows, as in ![a bar char
 /** What KaTeX, which draws formulas in the editor, says is wrong with one. */
 const formulaErrors = (tex: string): string[] => {
   try {
-    renderToString(tex, { displayMode: true, output: "mathml", throwOnError: true });
+    renderToString(tex, { displayMode: true });
     return [];
   } catch (error) {
-    if (error instanceof ParseError) return [error.message];
-    throw error;
+    return [String(error)];
   }
 };
 

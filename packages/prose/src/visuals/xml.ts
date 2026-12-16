@@ -81,11 +81,11 @@ const attrsOf = (reader: Reader): [string, string][] => {
   return attrs;
 };
 
-const textOf = (reader: Reader): XmlText | undefined => {
+const textOf = (reader: Reader): XmlText => {
   const from = reader.at;
   const end = reader.text.indexOf("<", from);
   reader.at = end === -1 ? reader.text.length : end;
-  return reader.at === from ? undefined : { text: unescaped(reader.text.slice(from, reader.at), from), from, to: reader.at };
+  return { text: unescaped(reader.text.slice(from, reader.at), from), from, to: reader.at };
 };
 
 const childrenOf = (reader: Reader, name: string): XmlChild[] => {
@@ -94,8 +94,7 @@ const childrenOf = (reader: Reader, name: string): XmlChild[] => {
     match(reader, /(?:<!--[\s\S]*?-->)*/uy);
     if (match(reader, new RegExp(String.raw`</${name.replaceAll(".", String.raw`\.`)}\s*>`, "uy")) !== null) return children;
     if (reader.at >= reader.text.length) fail(reader, `<${name}> is never closed.`);
-    const child = reader.text.startsWith("<", reader.at) ? elementOf(reader) : textOf(reader);
-    if (child !== undefined) children.push(child);
+    children.push(reader.text.startsWith("<", reader.at) ? elementOf(reader) : textOf(reader));
   }
 };
 

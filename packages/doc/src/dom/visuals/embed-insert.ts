@@ -39,7 +39,8 @@ const formOf = (view: EditorView, pos: number): HTMLElement => {
   form.append(input, button, note);
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    if (PAGE_LINK.test(input.value.trim())) showPage(view, { pos, url: input.value.trim() });
+    const url = input.value;
+    if (PAGE_LINK.test(url)) showPage(view, { pos, url });
   });
   input.addEventListener("keydown", (event) => {
     if (event.key === "Escape") view.dispatch(view.state.tr.setMeta(key, null));

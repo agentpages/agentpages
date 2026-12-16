@@ -72,13 +72,16 @@ const specOf = (json: string): Checked<ChartSpec> => {
 const missingColumns = (spec: ChartSpec, header: string[]): string[] =>
   [spec.x, ...spec.y].filter((name) => !header.includes(name)).map((name) => `No column is named \`${name}\`. The columns are ${header.join(", ")}.`);
 
-const isNumber = (value: string | undefined): boolean => value !== undefined && value.trim() !== "" && Number.isFinite(Number(value));
+const isNumber = (value: string): boolean => value.trim() !== "" && Number.isFinite(Number(value));
 
 const cellErrors = (spec: ChartSpec, [header = [], ...rows]: string[][]): string[] =>
   rows.flatMap((row, at) => {
     const line = `Row ${String(at + 1)}`;
     if (row.length !== header.length) return [`${line} has ${String(row.length)} values, the header ${String(header.length)}.`];
-    return spec.y.filter((name) => !isNumber(row[header.indexOf(name)])).map((name) => `${line}, \`${name}\`: "${String(row[header.indexOf(name)])}" is no number.`);
+    return spec.y.flatMap((name) => {
+      const value = String(row[header.indexOf(name)]);
+      return isNumber(value) ? [] : [`${line}, \`${name}\`: "${value}" is no number.`];
+    });
   });
 
 const numbered = (spec: ChartSpec, header: string[]) => (row: string[]): (string | number)[] =>

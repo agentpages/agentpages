@@ -62,11 +62,12 @@ export const drawingFrom = (root: XmlElement, { within, canRelabel, relabel, sco
   const labels = new Map(labelsOf(root).map((label) => [label.id, label]));
   svg.addEventListener("click", (event) => {
     const target = event.target instanceof SVGElement ? event.target.closest<SVGElement>("text[data-label]") : null;
-    const label = labels.get(target?.dataset.label ?? "");
-    if (target === null || label === undefined || !canRelabel()) return;
+    if (target === null || !canRelabel()) return;
+    const label = labels.get(String(target.dataset.label));
+    if (label === undefined) return;
     event.preventDefault();
     editLabel(target, { label, within, relabel });
   });
-  for (const text of svg.querySelectorAll<SVGElement>("text[data-label]")) text.classList.toggle("label", labels.has(text.dataset.label ?? ""));
+  for (const text of svg.querySelectorAll<SVGElement>("text[data-label]")) text.classList.toggle("label", labels.has(String(text.dataset.label)));
   return svg;
 };

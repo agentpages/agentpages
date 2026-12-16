@@ -5,6 +5,7 @@ import { TextSelection } from "prosemirror-state";
 import { expect, test, vi } from "vitest";
 import { aloneStoring, seeded, type Typist } from "../support/doc-company.ts";
 import { box, type Editor, mounted, press, reset, type } from "../support/doc-editor.ts";
+import { buttonIn, collapseSelectionTo, formIn, htmlIn, imageIn, inputIn, pressKey, setTwoParagraphs, tick } from "../support/v2-dom.ts";
 
 type FileOutcome = CallResult<{ file: FileInfo; bytes: Uint8Array }>;
 
@@ -18,38 +19,6 @@ const opening = (url: string): Promise<FrameOpening> =>
   url === SALES
     ? Promise.resolve({ page: { title: "Sales", access: "link-read", version: 1 }, access: "read", src: "https://page-2.pages.test/" })
     : Promise.resolve({ error: "Forbidden" });
-
-const tick = async (): Promise<void> => { await Promise.resolve(); await new Promise((done) => { setTimeout(done, 0); }); };
-
-const nodeIn = (root: ParentNode, selector: string): HTMLElement => {
-  const el = root.querySelector(selector);
-  if (el instanceof HTMLElement) return el;
-  throw new TypeError(`Expected ${selector}`);
-};
-
-const formIn = (root: ParentNode, selector: string): HTMLFormElement => {
-  const found = root.querySelector(selector);
-  if (!(found instanceof HTMLFormElement)) throw new TypeError(`Expected ${selector}`);
-  return found;
-};
-
-const fieldIn = (root: ParentNode, selector: string): HTMLInputElement => {
-  const found = root.querySelector(selector);
-  if (!(found instanceof HTMLInputElement)) throw new TypeError(`Expected ${selector}`);
-  return found;
-};
-
-const buttonIn = (root: ParentNode, selector: string): HTMLButtonElement => {
-  const found = root.querySelector(selector);
-  if (!(found instanceof HTMLButtonElement)) throw new TypeError(`Expected ${selector}`);
-  return found;
-};
-
-const imageIn = (root: ParentNode, selector: string): HTMLImageElement => {
-  const found = root.querySelector(selector);
-  if (!(found instanceof HTMLImageElement)) throw new TypeError(`Expected ${selector}`);
-  return found;
-};
 
 const openAskAt = async (person: Typist["opened"], at: number): Promise<HTMLFormElement> => {
   box(person).focus();
@@ -114,7 +83,7 @@ test("[DOC-54] embed insert registers plugin key, focuses input, validates and t
   expect(Object.keys(person.view.state).some((name) => name.startsWith("embed-insert$"))).toBe(true);
 
   const form = await openAskAt(person, 1);
-  const input = fieldIn(form, "input");
+  const input = inputIn(form, "input");
   const button = buttonIn(form, "button");
 
   expect(document.activeElement).toBe(input);
@@ -141,36 +110,26 @@ test("[DOC-54] embed insert registers plugin key, focuses input, validates and t
 
 test("[DOC-54] embed insert maps across edits, stops widget events, ignores selection, closes on Escape, and handles missing block", async () => {
   const person = await hostedPerson(22);
-  const { state } = person.view;
-  const two = [
-    state.schema.node("textblock", { id: "a1", kind: "paragraph" }, state.schema.text("first")),
-    state.schema.node("textblock", { id: "a2", kind: "paragraph" }),
-  ];
-  person.view.dispatch(state.tr.replaceWith(0, state.doc.content.size, two));
+  setTwoParagraphs(person.view);
 
   const form = await openAskAt(person, person.view.state.doc.child(0).nodeSize + 1);
-  const input = fieldIn(form, "input");
+  const input = inputIn(form, "input");
 
   person.view.dispatch(person.view.state.tr.insertText("X", 1));
   expect(person.element.querySelector("form.embed-ask")).not.toBeNull();
 
-  const enter = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
-  input.dispatchEvent(enter);
+  const enter = pressKey(input, "Enter");
   expect(enter.defaultPrevented).toBe(false);
   expect(person.view.state.doc.childCount).toBe(2);
 
-  person.view.dispatch(person.view.state.tr.setSelection(TextSelection.create(person.view.state.doc, 1)));
-  box(person).focus();
-  getSelection()?.collapse(form, 0);
-  document.dispatchEvent(new Event("selectionchange"));
-  await tick();
+  await collapseSelectionTo(person, form);
   expect(person.view.state.selection.from).toBe(1);
 
   input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
   expect(person.element.querySelector("form.embed-ask")).toBeNull();
 
   const staleForm = await openAskAt(person, person.view.state.doc.child(0).nodeSize + 1);
-  const staleInput = fieldIn(staleForm, "input");
+  const staleInput = inputIn(staleForm, "input");
   const { doc } = person.view.state;
   person.view.dispatch(person.view.state.tr.delete(doc.child(0).nodeSize, doc.content.size));
   staleInput.value = SALES;
@@ -184,12 +143,12 @@ const openPicture = async (): Promise<{ editor: Editor; figure: HTMLElement }> =
   const editor = readyWith(makeFiles((id) => Promise.resolve(pngOutcome(id, [137, 80, 78, 71]))));
   putPicture(editor, { id: "p1", file: "pic-a", alt: "A dot", caption: "", width: null, align: null });
   await tick();
-  return { editor, figure: nodeIn(editor.element, "figure[data-kind=picture]") };
+  return { editor, figure: htmlIn(editor.element, "figure[data-kind=picture]") };
 };
 
 test("[DOC-45] [DOC-53] picture view exposes controls, alignment, and caption visibility", async () => {
   const { editor, figure } = await openPicture();
-  const figcaption = nodeIn(figure, "figcaption");
+  const figcaption = htmlIn(figure, "figcaption");
   const [left, centre, right] = barButtons(figure);
   const [altInput, captionInput] = barInputs(figure);
 
@@ -216,7 +175,7 @@ test("[DOC-45] [DOC-53] picture view exposes controls, alignment, and caption vi
 
 test("[DOC-53] picture view resizes via grip and clears width when reset to null", async () => {
   const { editor, figure } = await openPicture();
-  const grip = nodeIn(figure, ".picture-grip");
+  const grip = htmlIn(figure, ".picture-grip");
   expect(grip.getAttribute("aria-hidden")).toBe("true");
 
   vi.spyOn(figure, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 300, 200));
@@ -238,7 +197,7 @@ test("[DOC-45] picture view marks missing files, skips reload on non-file edits,
   waiters.get("missing")?.(NO_FILE);
   await tick();
 
-  const figure = nodeIn(editor.element, "figure[data-kind=picture]");
+  const figure = htmlIn(editor.element, "figure[data-kind=picture]");
   const img = imageIn(figure, "img");
   expect(figure.dataset.missing).toBe("true");
 

@@ -14,14 +14,15 @@ const DIAGRAMS =
   /^(?:graph|flowchart|sequenceDiagram|classDiagram|stateDiagram|stateDiagram-v2|erDiagram|journey|gantt|pie|quadrantChart|requirementDiagram|gitGraph|mindmap|timeline|sankey-beta|xychart-beta|block-beta|packet-beta|kanban|architecture-beta|radar-beta|C4Context|C4Container|C4Component)\b/u;
 
 const diagramErrors = (source: string): string[] => {
-  const first = source.replace(/^---\n[\s\S]*?\n---\n/u, "").split("\n").map((line) => line.trim()).find((line) => line !== "" && !line.startsWith("%%"));
-  return first !== undefined && DIAGRAMS.test(first) ? [] : [`The first line names no kind of diagram, such as \`flowchart LR\` or \`sequenceDiagram\`: "${first ?? ""}".`];
+  const first = source.replace(/^---\n[\s\S]*?\n---\n/u, "").split("\n").map((line) => line.trim()).find((line) => line !== "" && !line.startsWith("%%")) ?? "";
+  return DIAGRAMS.test(first) ? [] : [`The first line names no kind of diagram, such as \`flowchart LR\` or \`sequenceDiagram\`: "${first}".`];
 };
 
 const braceErrors = (source: string): string[] => {
   let depth = 0;
   for (const [at, letter] of source.replaceAll(/\\./gsu, "  ").split("").entries()) {
-    depth += letter === "{" ? 1 : Number(letter === "}") * -1;
+    if (letter === "{") depth += 1;
+    else if (letter === "}") depth -= 1;
     if (depth < 0) return [`A } at letter ${String(at + 1)} closes no {.`];
   }
   return depth > 0 ? [`${String(depth)} { ${depth === 1 ? "is" : "are"} never closed.`] : [];
@@ -45,7 +46,7 @@ const formulaErrors = (source: string): string[] => [
 const gridErrors = (source: string): string[] => {
   const read = csvOf(source);
   if ("error" in read) return [read.error];
-  const width = read.rows[0]?.length;
+  const [width] = read.rows.map((row) => row.length);
   return read.rows.flatMap((row, at) => (row.length === width ? [] : [`Line ${String(at + 1)} has ${String(row.length)} values, the first ${String(width)}.`]));
 };
 

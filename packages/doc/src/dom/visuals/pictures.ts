@@ -4,7 +4,8 @@ import type { EditorView } from "prosemirror-view";
 import type { Edit } from "../keys/edits.js";
 import { schema } from "../schema/schema.js";
 
-const key = new PluginKey<number>("pictures");
+const key = new PluginKey<object>("pictures");
+const FIRST = {};
 
 /** Asks for a file to show as a picture, where the editor can store files. */
 export const pickPicture: Edit = (state) => state.tr.setMeta(key, true);
@@ -37,20 +38,20 @@ const picker = (view: EditorView, picked: (list: FileList | null) => void): HTML
     picked(input.files);
     input.value = "";
   });
-  view.dom.parentElement?.append(input);
+  view.dom.after(input);
   return input;
 };
 
-const asked = (transaction: Transaction, before: number): number => before + Number(transaction.getMeta(key) === true);
+const asked = (transaction: Transaction, before: object): object => (transaction.getMeta(key) === true ? {} : before);
 
 /** Pictures pasted, dropped or picked are stored as files of the page and shown where they go. */
 export const pictures = ({ files, random }: { files: Files | undefined; random: () => number }): Plugin[] =>
   files === undefined
     ? []
     : [
-        new Plugin<number>({
+        new Plugin<object>({
           key,
-          state: { init: () => 0, apply: asked },
+          state: { init: () => FIRST, apply: asked },
           props: {
             handlePaste: (view, event) => uploadAll(view, { list: event.clipboardData?.files, files, random }),
             handleDrop: (view, event) => uploadAll(view, { list: event.dataTransfer?.files, files, random }),
@@ -59,10 +60,10 @@ export const pictures = ({ files, random }: { files: Files | undefined; random: 
             const input = picker(view, (list) => {
               uploadAll(view, { list, files, random });
             });
-            let seen = 0;
+            let seen: object = FIRST;
             return {
               update: () => {
-                const wanted = key.getState(view.state) ?? 0;
+                const wanted = key.getState(view.state) ?? FIRST;
                 if (wanted !== seen) input.click();
                 seen = wanted;
               },

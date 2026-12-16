@@ -21,8 +21,10 @@ const linkGrants = ({ page: { access }, need }: Permit): boolean =>
 export const permits = (permit: Permit): boolean => {
   const { principal, page, need, link } = permit;
   const { subject }: { kind: string; subject?: string } = principal;
-  if (principal.kind === "render" && need !== NEED.read) return false;
-  if (principal.kind === "render" && principal.pageId === page.pageId) return true;
+  if (principal.kind === "render") {
+    if (need !== NEED.read) return false;
+    if (principal.pageId === page.pageId) return true;
+  }
   if (principal.kind === "agent") return subject === page.owner;
   if (subject === page.owner) return need !== NEED.owner;
   return link === page.url && linkGrants(permit);

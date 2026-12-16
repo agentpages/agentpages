@@ -1,6 +1,7 @@
 import { type AtomName, type BlockName, depthOf, type DocSchema, isKind, type MarkName, schema as base, type TablePart } from "@agentpages/prose";
 import { BLOCK_ATTRIBUTE } from "@agentpages/protocol";
-import { type Attrs, type DOMOutputSpec, type MarkSpec, type Node, type NodeSpec, Schema } from "prosemirror-model";
+import { type Attrs, type DOMOutputSpec, DOMSerializer, type MarkSpec, type Node, type NodeSpec, Schema } from "prosemirror-model";
+import type { NodeView } from "prosemirror-view";
 import { TABLE_SHOWN } from "../tables/schema.js";
 import { attrsOf, isFootnote, isToggle } from "./blocks.js";
 
@@ -94,6 +95,9 @@ const MARKS: Record<MarkName, MarkSpec> = {
   strike: { ...base.marks.strike.spec, toDOM: () => ["s", 0] },
   code: { ...base.marks.code.spec, toDOM: () => ["code", 0] },
 };
+
+/** Renders a non-code text block as its schema shows it. */
+export const renderText = (block: Node): NodeView => DOMSerializer.renderSpec(document, textOf(block));
 
 /** The schema of `@agentpages/prose`, as the editor shows it. A document to type in has a block to type in. */
 export const schema: DocSchema = new Schema({ nodes: NODES, marks: MARKS });

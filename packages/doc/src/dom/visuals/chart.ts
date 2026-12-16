@@ -84,7 +84,7 @@ const pathOf = (frame: Frame, points: [number, number][]): string => points.map(
 const linesOf = (frame: Frame, { spans, isArea }: { spans: Span[][]; isArea: boolean }): SVGElement[] =>
   spans.map((column, series) => {
     const top = pathOf(frame, column.map(({ to }, row) => [row, to]));
-    const bottom = pathOf(frame, column.map(({ from }, row): [number, number] => [row, from]).toReversed()).replace(/^M/u, "L");
+    const bottom = pathOf(frame, column.map(({ from }, row): [number, number] => [row, from]).toReversed()).replace("M", "L");
     const line = svgElement("path", { d: isArea ? `${top}${bottom}Z` : top, class: isArea ? "area" : "line" });
     line.classList.add(`series-${String(series % COLOURS)}`);
     return line;

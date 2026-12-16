@@ -47,12 +47,20 @@ interface Taking extends Omit<Task, "address" | "theme"> {
 
 type Taken = Extract<Rendered, { kind: "picture" | "no-block" }>;
 
+const take = async (page: OpenPage, { viewport, y, block }: Pick<Taking, "viewport" | "y" | "block">): Promise<Pick<Picture, "data" | "size"> | null> => {
+  if (block === undefined) {
+    await page.scrollTo(y);
+    return page.capture();
+  }
+  const box = await page.showBlock(block.id);
+  return box === null ? null : page.capture(clipOf(box, { crop: block.crop, window: viewport }));
+};
+
 /** Takes a picture of a page, or of a block of it, once it has settled, or when it has not settled in time. */
 export const takePicture = async (page: OpenPage, { watch, settleTimeoutMs, viewport, ...place }: Taking): Promise<Taken> => {
   const inTime = await Promise.race([settled(page, { quiet: watch.quiet, ...place }), late(settleTimeoutMs)]);
-  const box = await arrive(page, place);
-  if (place.block !== undefined && box === null) return { kind: "no-block" };
-  const taken = await (box === null ? page.capture() : page.capture(clipOf(box, { crop: place.block?.crop, window: viewport })));
+  const taken = await take(page, { viewport, ...place });
+  if (taken === null) return { kind: "no-block" };
   const { width, height } = await page.measure();
   return { kind: "picture", picture: { ...taken, settled: inTime, page: { width: countOf(width), height: countOf(height) }, ...watch.collected() } };
 };

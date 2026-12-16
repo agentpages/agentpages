@@ -18,7 +18,7 @@ export const droppedSources = (origin: string, { resourceDomains, connectDomains
   const accepted = accepts(new URL(origin).hostname);
   const kept = (source: string): boolean => {
     const [match] = Array.from(source.matchAll(SOURCES));
-    return match !== undefined && match[0] === source && accepted(match);
+    return match !== undefined && accepted(match);
   };
   return [resourceDomains, connectDomains, frameDomains, baseUriDomains].flat().filter((source) => source !== undefined).filter((source) => !kept(source));
 };
