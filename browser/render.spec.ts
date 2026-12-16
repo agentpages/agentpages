@@ -3,7 +3,7 @@ import { createSocket } from "node:dgram";
 import { once } from "node:events";
 import { createServer } from "node:net";
 import { networkInterfaces } from "node:os";
-import { inTurn } from "../tests/support/store.ts";
+import { inTurn } from "../tests/support/turns.ts";
 import { agentOn } from "./support/agent.ts";
 import { type Command, startCommand } from "./support/command.ts";
 import { alive, below, isConfined } from "./support/processes.ts";

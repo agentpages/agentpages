@@ -64,14 +64,18 @@ const methodsOfSpec: [string, unknown][] = methodRows.map((row) => [
   { feature: featureOf(row.name.split("/")[1])[0] ?? null, to: destinationOf(row), mutates: row.params.includes("opId") },
 ]);
 
-/** Section 5.5: `pages_render` needs `render`. */
-const RENDERING: Record<string, Feature[]> = { pages_render: ["render"] };
-
 /** Sections 5.7 and 5.8: the model of live documents that the tools of documents and boards need. */
 const MODELS: Record<string, string> = { "5.7 Documents": PROSE, "5.8 Boards": BOARD };
 
+/** Section 5.5: `pages_render` needs `render`. Section 4.4: the files of documents need `files` and the model `prose` (FILES-14). */
+const NEEDS: Record<string, object> = {
+  pages_render: { requires: ["render"] },
+  pages_export: { requires: ["state", "files"], model: PROSE },
+  doc_import: { requires: ["state", "files"], model: PROSE },
+};
+
 const neededBy = ({ name, section }: Exchange): object =>
-  section in MODELS ? { requires: ["state"], model: MODELS[section] } : { requires: RENDERING[name] ?? featureOf(name.split("_")[0]) };
+  section in MODELS ? { requires: ["state"], model: MODELS[section] } : (NEEDS[name] ?? { requires: featureOf(name.split("_")[0]) });
 
 const toolsOfSpec: [string, unknown][] = allTools.map((row) => [
   row.name,
@@ -144,6 +148,7 @@ test("[PKG-1] the constants are the ones the spec states", () => {
 
   expect(spec).toContain(`use the prefix \`${METHOD_PREFIX}\``);
   expect(spec).toContain(`\`${DOC_ATTRIBUTE}="<collection>/<id>"\``);
+  expect(spec).toContain(`\`${PDF_FORMAT}\` is kept for a PDF`);
   expect(spec).toContain(`MIME type \`${PAGE_RESOURCE_MIME_TYPE}\``);
   expect(pageResourceUri({ pageId: "{pageId}", version: 7 })).toBe(resource?.replace("{version}", "7"));
   expect(PAGE_RESOURCE_URI_TEMPLATE).toBe(resource);

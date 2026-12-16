@@ -3,9 +3,16 @@ import type { Agent } from "../access/principal.js";
 import type { Page } from "../pages/records.js";
 import { readablePage } from "../pages/target.js";
 import { type Handler, ok, type Outcome, type Refusal, refuse, slowQuery } from "../pipeline/index.js";
-import type { Rendered, Renderer, RenderJob } from "../ports/renderer.js";
+import type { Picture, Renderer, RenderJob } from "../ports/renderer.js";
 import { pageScope } from "../state/keys.js";
 import { seqOf } from "../state/records.js";
+import { anew, type Queue } from "./queue.js";
+
+/** What renders pages, and the queue that a render waits in. */
+interface Rendering {
+  renderer: Renderer;
+  queue: Queue;
+}
 
 /** A render that can begin: what to render, and the `seq` it shows at least. */
 interface Beginning {
@@ -20,23 +27,18 @@ const REFUSALS: Record<"overrun" | "failed", Refusal> = {
 
 const failed = (): { kind: "failed" } => ({ kind: "failed" });
 
-const resultOf = ({ job, seq }: Beginning, rendered: Rendered | { kind: "failed" }): Outcome<RenderResult> => {
-  if (rendered.kind === "busy") {
-    const { retryAfterMs } = rendered;
-    return refuse({ error: "RateLimited", message: `Too many pictures are being taken now. Wait ${retryAfterMs} ms, then repeat the same call.`, retryAfterMs });
-  }
-  if (rendered.kind !== "picture") return refuse(REFUSALS[rendered.kind]);
-  const { png, ...shown } = rendered.picture;
+/** The picture or the PDF of a page, or why there is none. */
+export const pictureOf = async (renderer: Renderer, job: RenderJob): Promise<Outcome<Picture>> => {
+  const rendered = await renderer.render(job).catch(failed);
+  return rendered.kind === "picture" ? ok(rendered.picture) : refuse(REFUSALS[rendered.kind]);
+};
+
+const resultOf = ({ job, seq }: Beginning, { data, ...shown }: Picture): Outcome<RenderResult> => {
   const mimeType = "image/png";
-  return { ...ok({ version: job.version, seq, image: { mimeType, ...job.viewport }, ...shown }), image: { mimeType, data: png } };
+  return { ...ok({ version: job.version, seq, image: { mimeType, ...job.viewport }, ...shown }), image: { mimeType, data } };
 };
 
-const jobOf = (found: Outcome<Beginning>): RenderJob => {
-  if (!found.ok) throw new Error("The page is gone.");
-  return found.value.job;
-};
-
-const pagesRender = (renderer: Renderer): Handler<RenderInput, RenderResult, Agent> =>
+const pagesRender = ({ renderer, queue }: Rendering): Handler<RenderInput, RenderResult, Agent> =>
   slowQuery<RenderInput, Page, Beginning, RenderResult, Agent>(TOOL_SCHEMAS.pages_render, {
     target: readablePage(),
     limits: ({ viewport = RENDER_DEFAULTS.viewport }) => viewportProblem({ viewport, limits: renderer.limits }),
@@ -44,20 +46,17 @@ const pagesRender = (renderer: Renderer): Handler<RenderInput, RenderResult, Age
       const seq = await seqOf(tx, pageScope(info.pageId));
       return ok({ job: { ...RENDER_DEFAULTS, ...params, url: info.url, version: info.version }, seq });
     },
-    after: async (asked, again) => {
-      const turn: { found: Promise<Outcome<Beginning>> } = { found: Promise.resolve(ok(asked)) };
-      const begin = async (): Promise<RenderJob> => {
-        turn.found = again();
-        return jobOf(await turn.found);
-      };
-      const rendered = await renderer.render(begin).catch(failed);
-      const found = await turn.found;
-      return found.ok ? resultOf(found.value, rendered) : found;
-    },
+    after: (_asked, again) =>
+      queue.take(
+        anew(again, async (beginning) => {
+          const picture = await pictureOf(renderer, beginning.job);
+          return picture.ok ? resultOf(beginning, picture.value) : picture;
+        }),
+      ),
   });
 
 export type RenderToolHandlers = {
   readonly [T in keyof RenderTools]: Handler<RenderTools[T]["params"], RenderTools[T]["result"], Agent>;
 };
 
-export const renderTools = (renderer: Renderer): RenderToolHandlers => ({ pages_render: pagesRender(renderer) });
+export const renderTools = (rendering: Rendering): RenderToolHandlers => ({ pages_render: pagesRender(rendering) });

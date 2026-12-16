@@ -6,6 +6,8 @@
 
 import { Cancel } from '@agentpages/protocol';
 import { Commit } from '@agentpages/protocol';
+import { DocImportParams } from '@agentpages/protocol';
+import { DocImportResult } from '@agentpages/protocol';
 import { Document as Document_2 } from '@agentpages/protocol';
 import { Failure } from '@agentpages/protocol';
 import { FileInfo } from '@agentpages/protocol';
@@ -13,6 +15,10 @@ import { FilesListResult } from '@agentpages/protocol';
 import { HostCapability } from '@agentpages/protocol';
 import { JsonObject } from '@agentpages/protocol';
 import { Op } from '@agentpages/protocol';
+import { PagesDownloadParams } from '@agentpages/protocol';
+import { PagesDownloadResult } from '@agentpages/protocol';
+import { PagesExportParams } from '@agentpages/protocol';
+import { PagesExportResult } from '@agentpages/protocol';
 import { Paging } from '@agentpages/protocol';
 import { Port } from '@agentpages/protocol';
 import { Present } from '@agentpages/protocol';
@@ -69,6 +75,12 @@ export interface ClientPorts {
 export const connect: (ports: ClientPorts) => Promise<Client>;
 
 // @public
+export interface Download extends Omit<PagesDownloadResult, "blob"> {
+    // (undocumented)
+    bytes: Uint8Array;
+}
+
+// @public
 export type Fault = {
     kind: "failure";
     failure: Failure;
@@ -88,11 +100,14 @@ export type Fault = {
 export interface Files {
     // (undocumented)
     delete(id: string): Promise<CallResult<void>>;
+    download(file: PagesDownloadParams): Promise<CallResult<Download>>;
+    export(file: Omit<PagesExportParams, "opId">): Promise<CallResult<PagesExportResult>>;
     // (undocumented)
     get(id: string): Promise<CallResult<{
         file: FileInfo;
         bytes: Uint8Array;
     }>>;
+    import(file: Omit<DocImportParams, "opId">): Promise<CallResult<DocImportResult>>;
     // (undocumented)
     list(paging: Paging): Promise<CallResult<FilesListResult>>;
     put(file: {

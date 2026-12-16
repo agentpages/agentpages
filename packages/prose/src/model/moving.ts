@@ -82,7 +82,7 @@ export const movedWrites = (text: Y.Text, { at: start, was, now, moves, before, 
       const { puts, names: back } = comeWrites(text, { at, comes: after, moves, before });
       come.push(puts);
       names.push(back);
-    } else come.push(keptWrites(text, [at, beforePart, after]));
+    } else come.push(keptWrites(text, { at, was: beforePart, now: after, moves }));
     at += lengthOfAll(part.removed ? beforePart : after);
   }
   return [...come, ...gone, ...names].flat();

@@ -2,7 +2,7 @@ import type { FrameLocator, Locator, Page } from "@playwright/test";
 import type { NewThing } from "@agentpages/things";
 import type { Deployment } from "../../tests/support/agent.ts";
 import { type BoardWriter, boardWriter, inserting } from "../../tests/support/drawn-boards.ts";
-import { inTurn } from "../../tests/support/store.ts";
+import { inTurn } from "../../tests/support/turns.ts";
 import { PHOTO, publishTyped, type TypedPage } from "./typed-page.ts";
 
 /** A board that an agent published, and that it has a copy of. */

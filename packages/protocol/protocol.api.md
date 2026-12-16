@@ -486,6 +486,20 @@ export interface Committed {
 }
 
 // @public
+export interface ConvertMethods {
+    // (undocumented)
+    "agentpages/doc/import": {
+        params: DocImportParams;
+        result: DocImportResult;
+    };
+    // (undocumented)
+    "agentpages/pages/export": {
+        params: PagesExportParams;
+        result: PagesExportResult;
+    };
+}
+
+// @public
 export const createPeer: (ports: PeerPorts, handlers: PeerHandlers) => Peer;
 
 // @public
@@ -518,7 +532,20 @@ export const DOC_ATTRIBUTE = "data-agentpages-doc";
 export const DOC_COLORS: readonly ["red", "orange", "yellow", "green", "blue", "purple", "gray"];
 
 // @public
+export const DOC_EXPORTS: Record<(typeof DOC_FORMATS)[number], {
+    title: string;
+    mimeType: string;
+    extension: string;
+}>;
+
+// @public
 export const DOC_FONTS: readonly ["sans", "serif", "rounded", "mono"];
+
+// @public
+export const DOC_FORMATS: readonly ["md", "docx"];
+
+// @public
+export const DOC_IMPORT = "docx";
 
 // @public
 export const DOC_KINDS: readonly ["paragraph", "heading", "bullet", "ordered", "check", "toggle", "quote", "code"];
@@ -559,6 +586,11 @@ export interface DocCellAttrs {
     rowspan?: number;
 }
 
+// @public
+export const docCollections: () => Record<typeof TABS | typeof ENUMS | typeof PEOPLE, {
+    schema: JsonSchema;
+}>;
+
 // @public (undocumented)
 export type DocColor = (typeof DOC_COLORS)[number];
 
@@ -569,6 +601,17 @@ export type DocContent = {
     text: string;
 };
 
+// @public
+export interface DocEditing {
+    // (undocumented)
+    names: DocNames;
+    // (undocumented)
+    ops: DocOp[];
+}
+
+// @public
+export const DocEditingSchema: Schema<DocEditing>;
+
 // @public (undocumented)
 export interface DocEditParams {
     // (undocumented)
@@ -577,6 +620,7 @@ export interface DocEditParams {
     ops: DocOp[];
     // (undocumented)
     pageId: string;
+    tab?: string;
 }
 
 // @public (undocumented)
@@ -587,6 +631,43 @@ export interface DocEditResult {
     seq: number;
     text: string;
 }
+
+// @public
+export interface DocEnum {
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    name: string;
+    // (undocumented)
+    options: DocOption[];
+}
+
+// @public
+export interface DocEnumData {
+    // (undocumented)
+    name: string;
+    // (undocumented)
+    options: {
+        id: string;
+        name: string;
+        color?: DocColor;
+    }[];
+}
+
+// @public (undocumented)
+export const DocEnumDataSchema: Schema<DocEnumData>;
+
+// @public
+export interface DocExporting {
+    at: string;
+    // (undocumented)
+    format: (typeof DOC_FORMATS)[number];
+    // (undocumented)
+    names: DocNames;
+}
+
+// @public
+export const DocExportingSchema: Schema<DocExporting>;
 
 // @public (undocumented)
 export type DocFont = (typeof DOC_FONTS)[number];
@@ -600,6 +681,23 @@ export interface DocGuard {
 }
 
 // @public (undocumented)
+export interface DocImportParams {
+    fileId: string;
+    id: string;
+    name?: string;
+    // (undocumented)
+    opId: string;
+}
+
+// @public (undocumented)
+export interface DocImportResult {
+    notices: string[];
+    revision: number;
+    // (undocumented)
+    seq: number;
+}
+
+// @public (undocumented)
 export type DocKind = (typeof DOC_KINDS)[number];
 
 // @public
@@ -609,6 +707,17 @@ export interface DocLook {
     // (undocumented)
     headingFont?: DocFont;
     width?: (typeof DOC_WIDTHS)[number] | number;
+}
+
+// @public
+export interface DocNames {
+    // (undocumented)
+    enums: DocEnum[];
+    me: string;
+    // (undocumented)
+    people: DocPerson[];
+    // (undocumented)
+    tabs: DocTab[];
 }
 
 // @public (undocumented)
@@ -644,7 +753,31 @@ export type DocOp = {
 } & DocStyles);
 
 // @public
-export const DocOpsSchema: Schema<DocOp[]>;
+export interface DocOption {
+    // (undocumented)
+    color?: DocColor;
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    name: string;
+}
+
+// @public
+export interface DocPerson {
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    name: string;
+}
+
+// @public
+export interface DocPersonData {
+    // (undocumented)
+    name: string;
+}
+
+// @public (undocumented)
+export const DocPersonDataSchema: Schema<DocPersonData>;
 
 // @public
 export interface DocPlaces extends DocBlocks {
@@ -657,6 +790,8 @@ export interface DocPlaces extends DocBlocks {
 // @public
 export interface DocQuote {
     // (undocumented)
+    all?: true;
+    // (undocumented)
     find: string;
     // (undocumented)
     nth?: number;
@@ -664,10 +799,25 @@ export interface DocQuote {
     within?: string;
 }
 
+// @public
+export interface DocReading {
+    // (undocumented)
+    names: DocNames;
+    // (undocumented)
+    since?: readonly Uint8Array[];
+    // (undocumented)
+    view: DocView;
+}
+
+// @public
+export const DocReadingSchema: Schema<DocReading>;
+
 // @public (undocumented)
 export interface DocReadParams {
     // (undocumented)
     pageId: string;
+    revision?: number;
+    tab?: string;
     // (undocumented)
     view: DocView;
 }
@@ -701,6 +851,32 @@ export interface DocStyles {
     // (undocumented)
     underline?: boolean;
 }
+
+// @public
+export interface DocTab {
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    name: string;
+    parent?: string;
+}
+
+// @public
+export interface DocTabData {
+    // (undocumented)
+    name: string;
+    order: number;
+    parent?: string;
+}
+
+// @public (undocumented)
+export const DocTabDataSchema: Schema<DocTabData>;
+
+// @public
+export const docTabs: (documents: readonly {
+    id: string;
+    data: DocTabData;
+}[]) => DocTab[];
 
 // @public
 export type DocTarget = DocQuote | DocPlaces | {
@@ -749,10 +925,21 @@ export type DocView = {
 } | {
     kind: "search";
     text: string;
+} | {
+    kind: "since";
+    revision: number;
+} | {
+    kind: "tabs";
 };
 
 // @public
-export const DocViewSchema: Schema<DocView>;
+export interface DownloadMethods {
+    // (undocumented)
+    "agentpages/pages/download": {
+        params: PagesDownloadParams;
+        result: PagesDownloadResult;
+    };
+}
 
 // @public
 export const either: (names: readonly string[]) => string;
@@ -771,6 +958,9 @@ export interface Entry {
     // (undocumented)
     id: string;
 }
+
+// @public
+export const ENUMS = "enums";
 
 // @public (undocumented)
 export const ERROR_NAMES: readonly ["NotFound", "Conflict", "Unauthenticated", "Forbidden", "LimitExceeded", "Unavailable", "RateLimited", "ResyncRequired", "InvalidParams", "Internal"];
@@ -1265,8 +1455,6 @@ export interface Limits {
     // (undocumented)
     commitRetentionSeconds: number;
     // (undocumented)
-    exportTimeoutMs: number;
-    // (undocumented)
     maxHtmlBytes: number;
     // (undocumented)
     maxRequestBytes: number;
@@ -1346,11 +1534,39 @@ export interface LiveEditResult {
 }
 
 // @public
+export interface LiveFile {
+    // (undocumented)
+    blob: Uint8Array;
+    // (undocumented)
+    losses: string[];
+}
+
+// @public
+export interface LiveFiles {
+    export(document: LiveDocument, asked: unknown): Promise<LiveVerdict<LiveFile>>;
+    exports: readonly string[];
+    import(file: {
+        format: string;
+        blob: Uint8Array;
+    }): Promise<LiveVerdict<LiveImport>>;
+    imports: readonly string[];
+}
+
+// @public
+export interface LiveImport {
+    // (undocumented)
+    losses: string[];
+    // (undocumented)
+    update: Uint8Array;
+}
+
+// @public
 export interface LiveModel {
     edit(document: LiveDocument, asked: {
         edit: unknown;
         maxUpdateBytes: number;
     }): LiveVerdict<LiveEdited>;
+    files?: LiveFiles;
     merge(document: LiveDocument, update: Uint8Array): LiveVerdict<LiveChange | null>;
     read(document: LiveDocument, view: unknown): LiveVerdict<unknown>;
     restore(document: LiveDocument, earlier: readonly Uint8Array[]): LiveChange | null;
@@ -1433,6 +1649,9 @@ export const LogRecordSchema: Schema<LogRecord>;
 export const MAIN = "main";
 
 // @public
+export const MAIN_NAME = "Tab 1";
+
+// @public
 export const MAX_ATTEMPTS = 6;
 
 // @public (undocumented)
@@ -1507,7 +1726,7 @@ export interface MethodRoute {
 export const METHODS: { readonly [M in MethodName]: MethodInfo<M>; };
 
 // @public
-export interface Methods extends StateMethods, IdentityMethods, FilesMethods, ViewMethods {}
+export interface Methods extends StateMethods, IdentityMethods, FilesMethods, ConvertMethods, DownloadMethods, ViewMethods {}
 
 // @public
 export const MIME_TYPE_PATTERN: RegExp;
@@ -1680,6 +1899,34 @@ export interface PagesDeleteParams {
     pageId: string;
 }
 
+// @public
+export type PagesDownloadParams = Pick<PagesExportParams, "format" | "part">;
+
+// @public (undocumented)
+export interface PagesDownloadResult extends Pick<PagesExportResult, "losses"> {
+    blob: string;
+    // (undocumented)
+    mimeType: string;
+}
+
+// @public (undocumented)
+export interface PagesExportParams {
+    fileId: string;
+    format: string;
+    // (undocumented)
+    name: string;
+    // (undocumented)
+    opId: string;
+    part?: string;
+}
+
+// @public (undocumented)
+export interface PagesExportResult {
+    // (undocumented)
+    file: FileInfo;
+    losses: string[];
+}
+
 // @public (undocumented)
 export interface PagesGetParams {
     // (undocumented)
@@ -1837,6 +2084,9 @@ export interface PeerPorts {
     // (undocumented)
     timers: Timers;
 }
+
+// @public
+export const PEOPLE = "people";
 
 // @public (undocumented)
 export const PING = "ping";
@@ -2216,6 +2466,9 @@ export interface StateMethods {
 }
 
 // @public
+export const TABS = "tabs";
+
+// @public
 export interface TeardownParams {
     // (undocumented)
     reason: string;
@@ -2303,7 +2556,7 @@ export type ToolNameOf<M extends string> = M extends `${typeof METHOD_PREFIX}${i
 export const TOOLS: { readonly [T in ToolName]: ToolInfo<T>; };
 
 // @public
-export interface Tools extends ToolsOf<StateMethods>, ToolsOf<FilesMethods>, PagesTools, CommentsTools, RenderTools, TypesTools, DocTools, BoardTools {}
+export interface Tools extends ToolsOf<StateMethods>, ToolsOf<FilesMethods>, ToolsOf<ConvertMethods>, PagesTools, CommentsTools, RenderTools, TypesTools, DocTools, BoardTools {}
 
 // @public
 export type ToolsOf<M> = { [K in keyof M & string as ToolNameOf<K>]: M[K] extends Exchange ? {
@@ -2489,24 +2742,7 @@ export interface Viewer {
 export type ViewerAccess = "read" | "write";
 
 // @public (undocumented)
-export interface ViewExportParams {
-    // (undocumented)
-    format: string;
-}
-
-// @public (undocumented)
-export interface ViewExportResult {
-    // (undocumented)
-    blob: string;
-}
-
-// @public (undocumented)
 export interface ViewMethods {
-    // (undocumented)
-    "agentpages/view/export": {
-        params: ViewExportParams;
-        result: ViewExportResult;
-    };
     // (undocumented)
     "agentpages/view/reveal": {
         params: ViewRevealParams;

@@ -21,6 +21,9 @@ export const createRenderer: (input: RendererOptions) => ClosableRenderer;
 // @public
 export const footprintIn: (report: string) => number;
 
+// @public
+export const framedIn: (archive: string) => string;
+
 // @public (undocumented)
 export interface Network {
     deployment: string;
@@ -90,6 +93,7 @@ export const takePicture: (page: OpenPage, input: Taking) => Promise<Picture>;
 // @public
 export interface Task extends Pick<RenderJob, "viewport" | "theme" | "y"> {
     address: string;
+    print?: true;
     // (undocumented)
     settleTimeoutMs: number;
 }

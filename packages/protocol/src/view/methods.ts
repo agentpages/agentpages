@@ -5,15 +5,6 @@ export interface ViewRevealParams {
   id: string;
 }
 
-export interface ViewExportParams {
-  format: string;
-}
-
-export interface ViewExportResult {
-  blob: string;
-}
-
 export interface ViewMethods {
   "agentpages/view/reveal": { params: ViewRevealParams; result: Empty };
-  "agentpages/view/export": { params: ViewExportParams; result: ViewExportResult };
 }

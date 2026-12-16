@@ -97,6 +97,15 @@ test("[FILES-5] files take and give bytes, sent as base64 under an opId the clie
   expect(await deleted).toStrictEqual({ ok: true, value: undefined });
 });
 
+test("[FILES-18] a download gives the bytes of the file, what it is, and what it could not carry", async () => {
+  const { host, files } = await withFeatures();
+  const got = files.download({ format: "md", part: "t2" });
+  const asked = await host.answer("agentpages/pages/download", { blob: toBase64(BYTES), mimeType: "text/markdown", losses: ["Underlines were dropped."] });
+
+  expect(asked.params).toStrictEqual({ format: "md", part: "t2" });
+  expect(await got).toStrictEqual({ ok: true, value: { bytes: BYTES, mimeType: "text/markdown", losses: ["Underlines were dropped."] } });
+});
+
 test("[REL-9] a view gives up on a request after requestTimeoutMs and sends it again; [RPC-3] the late answer is ignored", async () => {
   const made = await withFeatures();
   const { host, timers, identity } = made;

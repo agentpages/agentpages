@@ -7,6 +7,8 @@
 import { Cancel } from '@agentpages/protocol';
 import { ClientPorts } from '@agentpages/client';
 import { EditorView } from 'prosemirror-view';
+import { Files } from '@agentpages/client';
+import { Identity } from '@agentpages/client';
 import { State } from '@agentpages/client';
 import { Timers } from '@agentpages/protocol';
 import { TypesPublishParams } from '@agentpages/protocol';
@@ -14,7 +16,7 @@ import { ViewerAccess } from '@agentpages/protocol';
 import * as Y from 'yjs';
 
 // @public
-export const createDocSession: (ports: DocPorts) => DocSession;
+export const createDocSession: (ports: DocPorts, tab: string) => DocSession;
 
 // @public (undocumented)
 export interface DocEditor extends Pick<DocSession, "close" | "flush"> {
@@ -53,7 +55,13 @@ export const docType: (html: string) => Omit<TypesPublishParams, "opId" | "baseV
 // Warning: (ae-forgotten-export) The symbol "Behavior" needs to be exported by the entry point index.d.ts
 //
 // @public
-export interface EditorPorts extends DocPorts, Behavior {}
+export interface EditorPorts extends DocPorts, Behavior {
+    // (undocumented)
+    files?: Files;
+    first: string;
+    // (undocumented)
+    identity?: Identity;
+}
 
 // @public
 export const mountDocEditor: (element: Element, input: EditorPorts) => DocEditor;

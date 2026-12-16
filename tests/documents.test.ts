@@ -130,7 +130,7 @@ test.each([
   [{ op: "replace", target: { find: "a" } }, 'ops[0].content: missing. It must be { "markdown": "…" } or { "text": "…" }.'],
   [{ op: "delete", target: { find: "a", nht: 2 } }, "ops[0].target.nht: there is no such field. Did you mean nth?"],
   [{ op: "delete", target: { words: "a" } }, 'ops[0].target: must be { "find": "…" }, { "blocks": ["…"] } or { "root": true }, not an object with words.'],
-  [{ op: "delete", target: { find: "a", blocks: ["b"] } }, "ops[0].target.blocks: there is no such field. The fields are find, nth?, within?."],
+  [{ op: "delete", target: { find: "a", blocks: ["b"] } }, "ops[0].target.blocks: there is no such field. The fields are find, nth?, all?, within?."],
   [{ op: "replace", target: { root: true }, content: "a" }, 'ops[0].content: must be { "markdown": "…" } or { "text": "…" }, not the text "a".'],
   [{ op: "insert", at: { root: true }, side: "in", content: { text: "a" } }, 'ops[0].side: must be "before", "after", "start" or "end", not the text "in".'],
   [
@@ -154,9 +154,9 @@ test("[PROSE-10] is told what is wrong with an op before that the page is not th
 
 test("[PROSE-10] [STORE-9] is refused an unknown view, and a field the tool does not have", async () => {
   const server = await withDocument();
-  await expect(called(server, docRead({ kind: "since" }))).resolves.toMatchObject({ message: 'view.kind: must be "outline", "document", "block" or "search", not the text "since".' });
+  await expect(called(server, docRead({ kind: "changes" }))).resolves.toMatchObject({ message: 'view.kind: must be "outline", "document", "block", "search", "since" or "tabs", not the text "changes".' });
   await expect(called(server, docRead({ kind: "outline", of: "x" }))).resolves.toMatchObject({ message: 'view.of: there is no such field in kind "outline". The fields are kind.' });
-  await expect(called(server, ["doc_read", { pageId: PAGE, view: { kind: "outline" }, tab: "x" }])).resolves.toMatchObject({ message: "tab: there is no such field. The fields are pageId, view." });
+  await expect(called(server, ["doc_read", { pageId: PAGE, view: { kind: "outline" }, later: "x" }])).resolves.toMatchObject({ message: "later: there is no such field. The fields are pageId, tab?, revision?, view." });
 });
 
 test("[DOC-79] [REL-2] [REL-26] makes an edit once however often it is sent, and the log says which commit it was", async () => {

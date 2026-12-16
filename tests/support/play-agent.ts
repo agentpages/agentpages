@@ -1,6 +1,6 @@
 import type { DocOp } from "@agentpages/protocol";
 import { asAgent, readByAgent } from "./doc-company.ts";
-import { docEdit } from "./documents.ts";
+import { docEdit, inTab } from "./documents.ts";
 import { isObject } from "./json.ts";
 import { atomsIn, below, newWord, note, type Play, typedIn, wordsIn } from "./play.ts";
 import { call, committed, PAGE } from "./store.ts";
@@ -23,29 +23,33 @@ export interface BlockRead {
   id: string;
   isTable: boolean;
   words: string[];
+  /** The days that its chips say. What is written in code is no chip. */
+  days: string[];
 }
+
+const daysIn = (words: string): string[] => (words.trimStart().startsWith("```") ? [] : [...words.matchAll(/:date\[([\d-]+)\]/gu)].map(([, day = ""]) => day));
 
 const blocksRead = (text: string): BlockRead[] =>
   text.split(/^@/mu).flatMap((block) => {
     const [, id = "", words = ""] = /^(\w+) [0-9a-f]{8}[^\n]*\n(.*)/su.exec(block) ?? [];
-    return id === "" || id === "root" ? [] : [{ id, words: wordsIn(words), isTable: words.startsWith("|") }];
+    return id === "" || id === "root" ? [] : [{ id, words: wordsIn(words), days: daysIn(words), isTable: words.startsWith("|") }];
   });
 
 /** What an agent may do to the blocks it reads, and whether that may take words away. */
 interface Work {
   takes: boolean;
-  opsOf: (play: Play, blocks: BlockRead[]) => DocOp[];
+  opsOf: (play: Play, read: BlockRead[]) => DocOp[];
 }
 
 /** An agent does one of some edits of what it reads, once all that was sent has arrived. What it offers to write and does not is as gone as what it takes away, and the number of a footnote goes with its note. */
 export const actingAsAgent = ({ takes, opsOf }: Work) => async (play: Play): Promise<void> => {
   await play.doc.pass(0);
-  const before = await readByAgent(play.doc);
+  const before = await readByAgent(play.doc, play.tab);
   const earlier = new Set(play.typed);
   const ops = opsOf(play, blocksRead(before));
-  await asAgent(play.doc, docEdit(5000 + play.typed.size, ops[below(play.random, ops.length)]));
+  await asAgent(play.doc, inTab(play.tab, docEdit(5000 + play.typed.size, ops[below(play.random, ops.length)])));
   const offered = [...play.typed].filter((letter) => !earlier.has(letter));
-  const after = await readByAgent(play.doc);
+  const after = await readByAgent(play.doc, play.tab);
   atomsIn(after).forEach((atom) => { play.typed.add(atom); });
   note(play, [new Set([...(takes ? typedIn(before) : atomsIn(before)), ...offered]), new Set(typedIn(after))]);
 };
@@ -58,11 +62,11 @@ export const addAsAgent = async (play: Play): Promise<void> => {
   await asAgent(play.doc, docEdit(5000 + play.typed.size, { op: "insert", at: { root: true }, side, content: { text: newWord(play).join("") } }));
 };
 
-const BODY_MAIN = { collection: "body", id: "main" };
+const bodyOf = ({ tab }: Play): { collection: string; id: string } => ({ collection: "body", id: tab });
 
 /** The revisions of the document, newest first. */
-export const revisionsOf = async ({ doc }: Play): Promise<{ revision: number; deleted: boolean }[]> => {
-  const answer = await call(doc.target, ["state_history", { pageId: PAGE, scope: "page", ...BODY_MAIN }]);
+export const revisionsOf = async (play: Play): Promise<{ revision: number; deleted: boolean }[]> => {
+  const answer = await call(play.doc.target, ["state_history", { pageId: PAGE, scope: "page", ...bodyOf(play) }]);
   return answer.kind === "result" && isObject(answer.result) && Array.isArray(answer.result.revisions) ? answer.result.revisions.filter(isRevision) : [];
 };
 
@@ -71,10 +75,10 @@ const isRevision = (value: unknown): value is { revision: number; deleted: boole
 /** An agent commits an op, once all that was sent has arrived. What the Store had and has no more is gone. */
 const commitAsAgent = async (play: Play, op: Record<string, unknown>): Promise<void> => {
   await play.doc.pass(0);
-  const before = new Set(typedIn(await readByAgent(play.doc)));
+  const before = new Set(typedIn(await readByAgent(play.doc, play.tab)));
   play.commits += 1;
-  await call(play.doc.target, committed(7000 + play.commits, [{ ...op, ...BODY_MAIN }]));
-  note(play, [before, new Set(typedIn(await readByAgent(play.doc)))]);
+  await call(play.doc.target, committed(7000 + play.commits, [{ ...op, ...bodyOf(play) }]));
+  note(play, [before, new Set(typedIn(await readByAgent(play.doc, play.tab)))]);
 };
 
 export const deleteDoc = (play: Play): Promise<void> => commitAsAgent(play, { op: "delete" });

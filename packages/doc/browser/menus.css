@@ -256,10 +256,6 @@ kbd {
   font: 500 15px/1 system-ui, sans-serif;
 }
 
-.floating.look {
-  position: fixed;
-}
-
 .look > [role="group"] {
   display: flex;
   align-items: center;

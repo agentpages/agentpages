@@ -31,6 +31,9 @@ const fakeFiles = (get: Files["get"]): Files => ({
   put: () => Promise.resolve({ ok: false, fault: { kind: "closed" } }),
   list: () => Promise.resolve({ ok: false, fault: { kind: "closed" } }),
   delete: () => Promise.resolve({ ok: false, fault: { kind: "closed" } }),
+  export: () => Promise.resolve({ ok: false, fault: { kind: "closed" } }),
+  download: () => Promise.resolve({ ok: false, fault: { kind: "closed" } }),
+  import: () => Promise.resolve({ ok: false, fault: { kind: "closed" } }),
 });
 
 const spyCanvas = (): {

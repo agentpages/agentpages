@@ -1,8 +1,9 @@
 import { Mark, type Node } from "prosemirror-model";
 import * as Y from "yjs";
-import { writtenAgain, yjsOf } from "./again.js";
+import { type Rewritten, writtenAgain, yjsOf } from "./again.js";
 import { attributesOf, embedOf, entriesOf, markerAt, setAttrs } from "./flat.js";
 import type { Hunk } from "./letters.js";
+import { notingChips } from "./remade.js";
 import { unitsIn } from "./tables/units.js";
 import { sizeIn, sizeOf, type Token, tokensOf, widthOf } from "./tokens.js";
 import { allWritten, asBlock, asMoved, asWhole, AT_ONCE, BARE, bytesOf, deleted, ENTRY, type TextWrite } from "./writing.js";
@@ -163,15 +164,26 @@ const restyled = (text: Y.Text, [start, pairs]: [number, readonly Pair[]]): Text
   ];
 };
 
-/** What is written of tokens that begin at a place of the text, when all but the hunks of them stays. */
-export const hunksWritten = (text: Y.Text, { at, was, now, hunks }: { at: number; was: readonly Token[]; now: readonly Token[]; hunks: readonly Hunk[] }): TextWrite[] => {
+/** Tokens that begin at a place of a text, those that they are to be, and what differs. */
+interface Changed {
+  at: number;
+  was: readonly Token[];
+  now: readonly Token[];
+  hunks: readonly Hunk[];
+  /** The chips that take the place of one of their kind are noted here. */
+  remade: Rewritten[];
+}
+
+/** What is written of tokens, when all but the hunks of them stays. */
+export const hunksWritten = (text: Y.Text, { at, was, now, hunks, remade }: Changed): TextWrite[] => {
   let [wasAt, nowAt, place] = [0, 0, at];
   const writes: TextWrite[][] = [];
   for (const hunk of hunks) {
     const stays = pairsOf(now.slice(nowAt, hunk.now), [was, wasAt]);
-    const come = now.slice(hunk.now, hunk.now + hunk.come);
+    const [gone, come] = [was.slice(hunk.was, hunk.was + hunk.gone), now.slice(hunk.now, hunk.now + hunk.come)];
     const next = place + sizeIn(now.slice(nowAt, hunk.now));
-    writes.push(restyled(text, [place, stays]), removed(text, [next, was.slice(hunk.was, hunk.was + hunk.gone)]), inserted(text, [next, come]));
+    const put = [...removed(text, [next, gone]), ...inserted(text, [next, come])];
+    writes.push(restyled(text, [place, stays]), notingChips(text, { put: { at: next, gone, come, remade }, writes: put }));
     [wasAt, nowAt, place] = [hunk.was + hunk.gone, hunk.now + hunk.come, next + sizeIn(come)];
   }
   writes.push(restyled(text, [place, pairsOf(now.slice(nowAt), [was, wasAt])]));

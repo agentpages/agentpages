@@ -50,7 +50,7 @@ test("[SHELL-1] the shell shows the title of the page, its access and its frame"
   expect(Object.fromEntries(attributes)).toStrictEqual({
     title: "A plan",
     src: SRC,
-    sandbox: "allow-scripts allow-same-origin",
+    sandbox: "allow-scripts allow-same-origin allow-downloads",
     referrerpolicy: "no-referrer",
   });
 });

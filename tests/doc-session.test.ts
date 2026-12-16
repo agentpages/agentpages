@@ -18,7 +18,7 @@ const desks = (...viewers: number[]): Promise<LiveDoc<Desk>> =>
     viewers,
     random: () => 0.5,
     open: (tools) => {
-      const session = createDocSession({ ...tools, access: "write" });
+      const session = createDocSession({ ...tools, access: "write" }, "main");
       const desk: Desk = { session, body: null };
       session.watch((body, status) => {
         Object.assign(desk, { body, status });
@@ -221,7 +221,7 @@ test("what others write waits while the session is held, also a page that is rea
 /** A session whose Store is the test, once it read an empty document, with how often it told of it. */
 const lone = (maxUpdateBytes: number): { live: FakeLive; timers: ManualTimers; body: Y.Text; told: () => number; stop: () => void; close: () => void } => {
   const [live, timers] = [fakeLive(maxUpdateBytes), manualTimers()];
-  const session = createDocSession({ state: live.state, timers, access: "write" });
+  const session = createDocSession({ state: live.state, timers, access: "write" }, "main");
   live.followers[0]?.reset(null);
   const seen: (Y.Text | null)[] = [];
   const stop = session.watch((body) => { seen.push(body); });

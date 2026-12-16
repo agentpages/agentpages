@@ -141,8 +141,9 @@ test("[DOC-28] cells, written, and edits preserve lead split ids, handle row del
 test("[DOC-35] large checks new row id against existing table and enforces exact byte boundary", () => {
   const md = `| a |\n|---|\n| 1 |\n\n| ${"y".repeat(400)} |\n|---|\n| 2 |`;
   const op = { op: "replace" as const, target: { find: "a" }, content: { markdown: "x".repeat(300) } };
-  expect(proseModel.edit(writtenAs(md), { edit: [op], maxUpdateBytes: 1292 })).toMatchObject({ ok: false, refusal: { code: "row_too_large" } });
-  expect(proseModel.edit(writtenAs(md), { edit: [op], maxUpdateBytes: 1293 }).ok).toBe(true);
+  const names = { me: "", people: [], enums: [], tabs: [] };
+  expect(proseModel.edit(writtenAs(md), { edit: { ops: [op], names }, maxUpdateBytes: 1292 })).toMatchObject({ ok: false, refusal: { code: "row_too_large" } });
+  expect(proseModel.edit(writtenAs(md), { edit: { ops: [op], names }, maxUpdateBytes: 1293 }).ok).toBe(true);
 });
 
 test("[DOC-26] [PROSE-19] table end keys distinguish tables and table moves record around markers only in single saves", () => {

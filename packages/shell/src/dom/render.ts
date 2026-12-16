@@ -10,7 +10,7 @@ const nothing = (): void => {};
 
 /**
  * Fills the document the server sent with one page, for a picture of it: the same frame as in the shell, with nothing
- * around it. The element `deployment` holds the capability of the Store, the `url`, the `version` and the `src` of the page,
+ * around it, and no downloads. The element `deployment` holds the capability of the Store, the `url`, the `version` and the `src` of the page,
  * and the `pass` that proves it is a render.
  */
 export const mountRender = (document: Document): void => {
@@ -27,5 +27,5 @@ export const mountRender = (document: Document): void => {
   const make = maker(document);
   const stage = make("main", {});
   document.body.append(stage);
-  embedOn(make, { element: stage, link, url, viewId: crypto.randomUUID(), capability })({ src: String(held.src), title: "Page", version: Number(held.version), permissions: {}, access: "read" }, nothing);
+  embedOn(make, { element: stage, link, url, viewId: crypto.randomUUID(), capability, downloads: false })({ src: String(held.src), title: "Page", version: Number(held.version), permissions: {}, access: "read" }, nothing);
 };

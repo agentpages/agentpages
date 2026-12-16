@@ -58,8 +58,11 @@ const toolRowOf = (row: Exchange): Exchange => ({
   params: `${typeOfCell(row.params)} & { pageId: string }`,
 });
 
-/** Section 5.3: a tool for each method of sections 4.1 and 4.4, with the same params plus `pageId`. */
-export const methodToolRows: Exchange[] = methodRows.filter((row) => /^4\.[14] /u.test(row.section)).map(toolRowOf);
+/** Section 5.3: the methods of sections 4.1 and 4.4 that a tool does too. */
+export const methodsWithTool: Exchange[] = methodRows.filter(({ name, section }) => /^4\.[14] /u.test(section) && name !== "agentpages/pages/download");
+
+/** The tool of each, with the same params plus `pageId`. */
+export const methodToolRows: Exchange[] = methodsWithTool.map(toolRowOf);
 
 /** A schema looked up only when it is used, so that a registry with a hole in it fails the test that needs it. */
 const later = (find: () => Schema<unknown>): Schema<unknown> => ({

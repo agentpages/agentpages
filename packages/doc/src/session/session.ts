@@ -1,5 +1,5 @@
 import type { CallResult, LiveHandle, State } from "@agentpages/client";
-import { AGAIN, BODY, MAIN, TEXT } from "@agentpages/prose";
+import { AGAIN, BODY, TEXT } from "@agentpages/prose";
 import type { Cancel, Commit } from "@agentpages/protocol";
 import * as Y from "yjs";
 import { readInto, STORE } from "./copy.js";
@@ -112,8 +112,8 @@ const failed = (run: Run, [outcome, oldest]: [Failed, Uint8Array | undefined]): 
   if (!run.readOnly) follow(run);
 };
 
-const begin = ({ state, timers, access }: DocPorts): Run => {
-  const live = state.live({ collection: BODY, id: MAIN });
+const begin = ({ state, timers, access }: DocPorts, tab: string): Run => {
+  const live = state.live({ collection: BODY, id: tab });
   const run: Run = {
     live,
     doc: null,
@@ -142,9 +142,9 @@ const begin = ({ state, timers, access }: DocPorts): Run => {
   return run;
 };
 
-/** Keeps a person's copy of the document of a page equal to the Store's, and saves what they type (REL-14 to REL-20). */
-export const createDocSession = (ports: DocPorts): DocSession => {
-  const run = begin(ports);
+/** Keeps a person's copy of a tab of a document equal to the Store's, and saves what they type (REL-14 to REL-20). */
+export const createDocSession = (ports: DocPorts, tab: string): DocSession => {
+  const run = begin(ports, tab);
   return {
     watch: (listen) => {
       run.listeners.add(listen);

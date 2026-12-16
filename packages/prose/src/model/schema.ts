@@ -13,10 +13,18 @@ export const SPAN_NAMES = ["link"] as const;
 
 export type SpanName = (typeof SPAN_NAMES)[number];
 
-/** What stands in a line for itself and is no word. `footnote` is the number of one, and `note` the id of its block. */
-export type AtomName = "footnote";
+/** What a chip is: a day, a person, a choice of a list, or a tab. */
+export const CHIPS = ["date", "mention", "pick", "tab"] as const;
 
-export const ATOM_NAMES: readonly AtomName[] = ["footnote"];
+export type ChipName = (typeof CHIPS)[number];
+
+/**
+ * What stands in a line for itself and is no word. `footnote` is the number of one, and `note` the id of its block. A
+ * chip holds the ids of what it names, whose names may change.
+ */
+export type AtomName = "footnote" | ChipName;
+
+export const ATOM_NAMES: readonly AtomName[] = ["footnote", ...CHIPS];
 
 export type Kind = DocKind | "footnote";
 
@@ -25,6 +33,9 @@ export const KINDS: readonly Kind[] = [...DOC_KINDS, "footnote"];
 
 /** What an atom reads as in the text of a block. */
 export const ATOM_LETTER = "\uFFFC";
+
+/** A day, as a date chip holds it. */
+export const DAY_PATTERN: RegExp = /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/u;
 
 /** What a link may point to. Any other address, `javascript:` above all, is not a link. */
 export const LINK_PATTERN: RegExp = /^(?:https?:\/\/|mailto:|#)\S+$/iu;
@@ -119,6 +130,10 @@ export const schema: DocSchema = new Schema({
     end: { group: "block" },
     text: { group: "inline" },
     footnote: atom({ note: { validate: "string" } }),
+    date: atom({ day: valid((value) => DAY_PATTERN.test(String(value))) }),
+    mention: atom({ id: { validate: "string" } }),
+    pick: atom({ enum: { validate: "string" }, option: { validate: "string" } }),
+    tab: atom({ tab: { validate: "string" } }),
   },
   marks: {
     link: { attrs: { href: valid((value) => LINK_PATTERN.test(String(value))) }, inclusive: false },

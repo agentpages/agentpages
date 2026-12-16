@@ -33,7 +33,7 @@ Because the Store is the single owner of data, a write through a view is visible
 
 ### 2.1 Common rules
 
-- Ids (`collection`, document `id`, file `id`, `typeId`, a `topic`, an export `format`, `requestId`, and every id the Store chooses) match `^[A-Za-z0-9_-]{1,128}$`. `[COMMON-1]`
+- Ids (`collection`, document `id`, file `id`, `typeId`, a `topic`, an export `format`, a `part`, `requestId`, and every id the Store chooses) match `^[A-Za-z0-9_-]{1,128}$`. `[COMMON-1]`
 - A `pageId`, an `opId` and a `viewId` are UUIDs chosen by the caller, written in lowercase as `8-4-4-4-12` hexadecimal digits. `[COMMON-2]`
 - Timestamps are real UTC dates and times, written as `YYYY-MM-DDTHH:mm:ss.sssZ`. `[COMMON-3]`
 - Every `limit` is 1 to 100 and defaults to 100. A method that takes `cursor?` returns `nextCursor` exactly when more items exist. A `cursor` is opaque: the caller sends back a `nextCursor` unchanged, with the same other parameters. A cursor is printable ASCII. `[COMMON-4]`
@@ -55,7 +55,6 @@ The extension is `io.github.agentpages/agentpages`, following the MCP extension 
       "requestTimeoutMs": 30000,
       "maxWaitMs": 25000,
       "syncIntervalMs": 30000,
-      "exportTimeoutMs": 30000,
       "maxHtmlBytes": 1048576,
       "maxSchemaBytes": 65536,
       "opRetentionSeconds": 86400,
@@ -260,20 +259,31 @@ interface FileInfo {
 - `list` orders by `id`, ascending by code point. `[FILES-10]`
 - A view may put an empty file. `files_put` refuses one (STORE-10). A Store does not interpret `name` or `mimeType`, and serves no file by URL: a view builds a `blob:` or `data:` URL from `get`. `[FILES-11]`
 
+A model of a live collection may turn its documents into files and back. These methods use it, in the Store.
+
+| Id | Method | Params | Result |
+|---|---|---|---|
+| `[FILES-12]` | `agentpages/pages/export` | `{ opId, fileId, name, format, part? }` | `{ file: FileInfo, losses: string[] }` |
+| `[FILES-13]` | `agentpages/doc/import` | `{ opId, fileId, id, name? }` | `{ seq: number, revision: number, notices: string[] }` |
+| `[FILES-18]` | `agentpages/pages/download` | `{ format, part? }` | `{ blob, mimeType, losses: string[] }` |
+
+- A Store has all three exactly when it advertises `files` and `state` with the model `prose`. `[FILES-14]`
+- `export` saves as the file `fileId`, under the rules of `put`, the file the model makes of `part` of the page as it is now, with the `mimeType` that the type declares for `format`. A part of a document is a tab, `main` without `part`. `losses` says, in words for a person, what the file could not carry. `pdf` is a format of every page, where the Store advertises `render` (section 5.5). Any other `format` that is not a key of the `exports` of the page's type, or that its model does not make, returns `InvalidParams`. `[FILES-15]`
+- `download` answers with the bytes that `export` would save, and changes nothing. It needs read access, which is checked again when its turn comes (RENDER-26): the file is of the page as it is then. A file larger than `maxFileBytes` returns `LimitExceeded`. `[FILES-19]`
+- A file holds only what the viewer who asks for it sees of the part: no comments, no earlier or deleted text, no other part, and not who wrote what. A mention is `@` and the name that the viewer sees, the owner's too, or `@someone` where they see none. `[FILES-20]`
+- The model `prose` makes `md`, Markdown with tables, tasks and footnotes, where each chip is its label, and `docx`, a Word file, whose times are when the text last changed. The same page gives the same bytes. `[FILES-16]`
+- `import` makes, in one commit, the tab `id`, named `name` or else the name of the file `fileId` without its extension, after every other tab, and its text of the Word file. `notices` says what the text could not carry. A tab that exists returns `Conflict`, a missing file `NotFound`, and a file that is not a Word file `InvalidParams`. `[FILES-17]`
+
 ### 4.5 Requests to the view
 
-These go from the host to the view. A page that shows documents one at a time, such as a deck showing one slide, lets its host ask for a particular one. A typed page produces the export formats its type declares (section 6). These requests belong to no feature: a view that does not implement one answers `-32601`.
+These go from the host to the view. A page that shows documents one at a time, such as a deck showing one slide, lets its host ask for a particular one. The request belongs to no feature: a view that does not implement it answers `-32601`.
 
 | Id | Method | Params | Result |
 |---|---|---|---|
 | `[VIEW-1]` | `agentpages/view/reveal` | `{ collection, id }` | `{}` |
-| `[VIEW-4]` | `agentpages/view/export` | `{ format }` | `{ blob }` |
 
 - The element that shows a document carries the attribute `data-agentpages-doc="<collection>/<id>"`. `[VIEW-2]`
 - A view answers `reveal` only once that element is present and visible. If it cannot show the document, it answers `NotFound`. `[VIEW-3]`
-- `blob` is base64, as for files. A view that cannot produce `format` answers `NotFound`. `[VIEW-5]`
-- A host offers each format in the type's `exports` by its `title`, sends `export` to the view, and saves the answer as the page's `title` plus the format's `extension`. `[VIEW-6]`
-- A host that gets no answer within `exportTimeoutMs` reports the export as failed. `[VIEW-7]`
 - A host's request to a view has a JSON-RPC `id` that is an id of section 2.1. A view's error carries it as `requestId`. `[VIEW-8]`
 - A host that gets no answer to `reveal` within `requestTimeoutMs` treats it as failed. `[VIEW-9]`
 
@@ -375,7 +385,7 @@ A page's `access` is `private`, `link-read` or `link-write`. With a link setting
 | `[ACCESS-3]` | Owner, as a viewer | read and write | read and write | read and write |
 | `[ACCESS-4]` | Link holder | nothing | read | read and write |
 
-- Read covers opening the page and reading its `page` scope state, files and comments. Write adds changing `page` scope state and files, and commenting. `[ACCESS-5]`
+- Read covers opening the page, reading its `page` scope state, files and comments, and downloading a copy of it. Write adds changing `page` scope state and files, and commenting. `[ACCESS-5]`
 - A signed-in viewer with read access can read and write their own `viewer` scope state. `[ACCESS-6]`
 - Access does not depend on whether a viewer is anonymous. `[ACCESS-7]`
 
@@ -453,7 +463,7 @@ A host treats a version's `csp` and `permissions` as MCP Apps specifies. A host 
 
 ### 5.3 State and files
 
-- The Store exposes each method of sections 4.1 and 4.4 as a tool with the same params plus `pageId`, and the same result and errors. The tool name drops `agentpages/`, then replaces `/` with `_`: `state_get`, `state_list`, `state_commit`, `state_commits`, `state_history`, `files_put`, `files_get`, `files_list`, `files_delete`. `[TOOLS-1]`
+- The Store exposes each method of sections 4.1 and 4.4, except `agentpages/pages/download`, as a tool with the same params plus `pageId`, and the same result and errors. The tool name drops `agentpages/`, then replaces `/` with `_`: `state_get`, `state_list`, `state_commit`, `state_commits`, `state_history`, `files_put`, `files_get`, `files_list`, `files_delete`, `pages_export`, `doc_import`. `[TOOLS-1]`
 - Agents use `page` scope only. A tool call with `viewer` scope returns `Forbidden`. `[TOOLS-2]`
 - A Store lists the state tools exactly when it advertises `state`, and the files tools exactly when it advertises `files`. `[TOOLS-3]`
 
@@ -553,11 +563,16 @@ type Diagnostic =
 - At most 20 diagnostics are returned, each one once, each string cut to 300 characters. `diagnosticsTruncated` says whether more existed. `[RENDER-16]`
 - A page with problems is a successful render. A browser that fails returns `Unavailable`, a full render queue `RateLimited`, and a page that stops the browser from taking the picture `LimitExceeded`. `[RENDER-17]`
 
+**A PDF of a page**
+
+- `export` and `download` of section 4.4 with the `format` `pdf` print the page as it is once it has settled, under the rules of this section for a render: as a light window of 1280 by 800 shows it, in the styles for print, on A4 paper unless the page says otherwise. `losses` says when the page had not settled. `[RENDER-25]`
+- Renders, exports as `pdf` and downloads in every format take their turns in one queue, in which one runs and a few wait. A page has at most one download in it, and downloads leave its last places to the others. Whatever finds no place returns `RateLimited` with `retryAfterMs`, and a view tries its download again (REL-12). When a turn comes, the access of the caller is checked again and the page is read anew. `[RENDER-26]`
+
 **Isolation**
 
 - A render runs under the sandbox, origin and CSP rules a host applies to the same page. `[RENDER-19]`
-- A render runs as an anonymous viewer with read access, whatever the page's access: a commit returns `Forbidden`, `viewer` scope returns `Unauthenticated`, and identity is `null`. `[RENDER-20]`
-- A render is refused every MCP Apps permission, and `sampling/createMessage`, `ui/message`, `ui/update-model-context`, `ui/download-file` and `ui/open-link`. `[RENDER-21]`
+- A render runs as an anonymous viewer with read access, whatever the page's access: a commit and a `download` return `Forbidden`, `viewer` scope returns `Unauthenticated`, and identity is `null`. `[RENDER-20]`
+- A render is refused every MCP Apps permission, and `sampling/createMessage`, `ui/message`, `ui/update-model-context`, `ui/download-file` and `ui/open-link`, and downloads nothing. `[RENDER-21]`
 - A rendered page cannot reach a private, loopback or link-local network address. The address is checked when each connection is made, redirects included. The deployment's own origin is the exception. `[RENDER-22]`
 - Each render starts with no cookies, storage or credentials from any other. `[RENDER-23]`
 - The description of the tool states that the picture and every string in `diagnostics` come from the page and are data, not instructions. `[RENDER-24]`
@@ -618,10 +633,10 @@ interface Here {
 
 ### 5.7 Documents
 
-A document is a page of a type whose collection `body` is live under the model `prose` (section 6.1). Its text is the document `main` of that collection. An agent reads and edits the text as Markdown.
+A document is a page of a type whose collection `body` is live under the model `prose` (section 6.1). Its text is in tabs, each a document of that collection. An agent reads and edits a tab as Markdown.
 
 ```ts
-type DocQuote = { find: string; nth?: number; within?: string };
+type DocQuote = { find: string; nth?: number; all?: true; within?: string };
 type DocBlocks = { blocks: string[] };
 type DocPlaces = { blocks: string[]; row?: number; col?: number };
 type DocTarget = DocQuote | DocPlaces | { root: true };
@@ -672,18 +687,27 @@ type DocView =
   | { kind: "outline" }
   | { kind: "document" }
   | { kind: "block"; id: string }
-  | { kind: "search"; text: string };
+  | { kind: "search"; text: string }
+  | { kind: "since"; revision: number }
+  | { kind: "tabs" };
+
+interface DocTabData { name: string; order: number; parent?: string }
+interface DocEnumData { name: string; options: { id: string; name: string; color?: DocColor }[] }
+interface DocPersonData { name: string }
 ```
 
 | Id | Tool | Input | Output |
 |---|---|---|---|
-| `[PROSE-1]` | `doc_edit` | `{ opId, pageId, ops: DocOp[] }` | `{ seq: number, revision: number, text: string, notices: string[] }` |
-| `[PROSE-2]` | `doc_read` | `{ pageId, view: DocView }` | `{ revision: number, text: string }` |
+| `[PROSE-1]` | `doc_edit` | `{ opId, pageId, tab?, ops: DocOp[] }` | `{ seq: number, revision: number, text: string, notices: string[] }` |
+| `[PROSE-2]` | `doc_read` | `{ pageId, tab?, revision?, view: DocView }` | `{ revision: number, text: string }` |
 
 - A Store lists both tools exactly when `state.models` has `prose`. `[PROSE-3]`
 - On a page that is no document they return `InvalidParams`, which says what to call instead. A document nobody has written yet is empty. `[PROSE-4]`
 - An edit is one commit of all its ops or none. Every target is the one in the document as it was before the first op. `[PROSE-5]`
-- `find` is words of one block, and the `text` of a search some words: each has a letter that is not a space. `nth`, from 1, says which when they are there more than once, and `within` names a block to look in. `blocks` is ids of blocks, and `root` is the whole document. `[PROSE-6]`
+- `find` is words of one block, and the `text` of a search some words: each has a letter that is not a space. `nth`, from 1, says which when they are there more than once, `all` takes every place they are, as if each were an op of its own, and `within` names a block to look in. `blocks` is ids of blocks, and `root` is the whole document. `[PROSE-6]`
+- The tabs of a document are `main`, which is always there, and each document of its collection `tabs`, a `DocTabData` under the id of the tab: in the order of `order` and then of the id, under the tab `parent` names. A tab without a document of `tabs` is called `Tab 1` and has the order 0. A `parent` that is no tab, or that is under the tab, is none. The text of a tab is the document of `body` with its id. `tab` names the tab to edit or read, `main` without it, and a tab that is not there returns `InvalidParams` with the code `tab_none`. A page opened with the fragment `#<id of a tab>` shows that tab. The view `tabs` has a line for each tab, `@<id> <name>`, two spaces further in for each tab it is under. `[PROSE-43]`
+- A chip is an atom that stands for a day, a person, a choice or a tab. Markdown writes it `:date[2026-09-29]`, `:mention[me]`, `:pick[Done]{enum=status}` and `:tab[Budget]{id=t2}`. `me` is the owner of the page. Another person is named by the id of their viewer, `{id=…}`, among those who wrote their own `DocPersonData` into the collection `people`. A choice is one of the `options` of a document of the collection `enums`, named by its id or its name, as is the list; one without a name, `:pick[]{enum=status}`, is not chosen yet. A tab is named by its id or its name. A chip is read under the names that it points to now, and one whose name is gone says `gone`, as in `:tab[]{id=t2 gone}`. A chip that an edit writes and that names nothing becomes text, with a notice. A chip that was there stays, and a replace of words keeps the chips among them. A quote that is not found as it is is looked for once more with each chip read as its label, as in `2026-09-29` or `Done`, so a replace of those words with a chip changes the chip alone. `[PROSE-44]`
+- `revision` reads the tab as that revision left it. The view `since` has the blocks that are new or changed after a revision in full, `@gap <count>` for each run of blocks that are not, and `@gone <id>` for each block that went, or `Nothing changed.`. A revision that is not in the history of the tab returns `NotFound`. `[PROSE-45]`
 - The `text` of an edit has a line for each block that it made or changed, `@<id> <hash> <start>`, and `@gone <id>` for each it removed. A line `@<id> <hash>` comes before each block that is read. `[PROSE-7]`
 - Markdown is CommonMark with tasks, strikethrough and footnotes. `<u>`, `<mark color="green">` and `<font color="red">` style words, `<details>` with a `<summary>` is a toggle, `::toc` is a table of contents, and a pipe table is a table. What a document does not hold, such as a picture, becomes plain text, and a notice names it. `[PROSE-16]`
 - A table is read as a pipe table. A table without a header row has an empty one. A place that a merged cell takes is empty, and `<br>` ends a line of a cell, which holds paragraphs and lists. Before the table, its line has what a pipe table cannot say, in the words of `set`, as in `(col 2: width=120) (row 3 col 1: colspan=2, color=green)`. `[PROSE-23]`
@@ -708,12 +732,13 @@ type DocView =
 | `guard_mismatch` | `Conflict` | A hash does not match the block as it is now. |
 | `not_inline` | `InvalidParams` | Blocks cannot take the place of some words of one. |
 | `blocks_apart` | `InvalidParams` | The blocks do not follow each other. |
-| `overlap` | `InvalidParams` | Two ops change the same words or blocks. |
+| `overlap` | `InvalidParams` | Two ops, or two places of one op, change the same words or blocks. |
 | `wrong_target` | `InvalidParams` | What the op does cannot be done to its target. |
 | `bad_link` | `InvalidParams` | A link cannot have that address. |
 | `row_too_large` | `InvalidParams` | A row of a table, with the rows that its merged cells reach, would be too large. The message says how large one can be. |
 | `cell_none` | `Conflict` | The table has no such row or column. The message says how many it has. |
 | `no_change` | `InvalidParams` | The document says already what the ops send. |
+| `tab_none` | `InvalidParams` | The document has no such tab. The message names those it has. |
 
 With the feature `presence`, the same requests carry who is here:
 
@@ -857,7 +882,7 @@ interface TypeContent {
 }
 ```
 
-`guides` teach an agent to fill a page of this type, each text one topic, so that an agent loads only what its task needs. `topics` names them. `schema` is a JSON Schema (2020-12) for the `data` of documents in that collection. `live` makes it live under the model it names (section 4.2), which says what its documents hold in place of a schema. `exports` lists the file formats the type's page can produce, such as a deck as `pptx`.
+`guides` teach an agent to fill a page of this type, each text one topic, so that an agent loads only what its task needs. `topics` names them. `schema` is a JSON Schema (2020-12) for the `data` of documents in that collection. `live` makes it live under the model it names (section 4.2), which says what its documents hold in place of a schema. `exports` lists the file formats the type's page can produce, such as a deck as `pptx`. A model makes those of its live collection in the Store (section 4.4). `pdf` is kept for a PDF of any page.
 
 | Id | Tool | Input | Output |
 |---|---|---|---|
@@ -892,7 +917,7 @@ interface TypeContent {
 - `spans` says which letters have a mark that must stay with its letters: in a Yjs text the attributes of letters can spread to others, or be lost, when people write and delete at once. An entry is a JSON object that names its mark: its `kind` is of the table of spans below, `runs` says the letters, and its other entries are the fields of that kind, all of them and no more. `runs` is one or more of `client.clock.length`, with a space between, each the letters of a client from a clock on, as `again` names them. A letter has the mark when the letter that it is, by what `again` says, is in a run. So a letter keeps it that is moved, or that an undo or a restore writes again, and letters typed between do not have it until an editor says so. Of two spans of a kind that a letter has once, it has the one whose key sorts last. The key is free to choose: `client.clock`, of the next letter that its writer would write, is of no other entry. A `merge` returns `InvalidParams` when its update brings an entry that is not of this form, or that names clocks the document does not have once the update is merged. `[PROSE-34]`
 - A Yjs client of 2^32 or more is a Store's: Yjs gives an editor a smaller one. A `merge` whose update holds a struct of such a client that the document does not hold, or a clock or a delete beyond 2^32, which no editor reaches, returns `InvalidParams`. The names an update writes under (LIVE-16) are the Yjs clients of its structs. A `merge` whose update has other letters than the document at a client and clock returns `InvalidParams` with the `code` `writer_taken`: no letter is taken for one that is saved. `[PROSE-20]`
 - Letters that no marker of a `textblock` ends, at the end or before a block that holds no letters, are a paragraph. The Store gives them a marker, with a notice. `[PROSE-13]`
-- An editor splits a block by inserting a marker, which ends the first half and takes its id, and joins two by deleting the marker of the first; the marker that stays takes its id. It never writes again a letter the document holds, but where Yjs's undo and redo, or a restore, write new letters for those they bring back, or where blocks move: their writer says in `again` which copies those replace. For an undo or a redo that is the copy that it took away, or the one that it takes away next, or else the one it brings back: what it brings back is saved before the copy that stood in its place goes. Copies of one letter are those that `again` leads to one client and clock, and that read the same; a marker is the same as another by what `again` says alone. Only a Store drops a copy for being one: after a merge it leaves, of the copies of a letter, the first in the text that none was written in place of, or the first of all when there is no such copy, and deletes the others, so a block that two people move is there once. So a copy that its editor is about to replace is never the one that is left. Until the Store answers an editor may show a letter twice, and it drops neither: when a person deletes a letter, or undoes typing it, the editor deletes every copy of it that they see. An undo, or a redo, takes back what its person did and leaves what others did since. Someone who undoes typing sees those words go, wherever another person has put the block by then: what others wrote in it stays, and so does the block, where it was put. Someone who undoes a move sees a block that another person has moved since stay where that one put it. Letters typed at the end of a block stand before its marker, and a block added after it stands after the marker, so neither moves into the other. A letter is an extended grapheme cluster of Unicode, such as an emoji: an editor and an edit write it whole and delete it whole. `[PROSE-19]`
+- An editor splits a block by inserting a marker, which ends the first half and takes its id, and joins two by deleting the marker of the first; the marker that stays takes its id. It never writes again a letter the document holds, but where Yjs's undo and redo, or a restore, write new letters for those they bring back, where blocks move, or where a chip takes the place of one of the same `kind`, such as a date with another day: their writer says in `again` which copies those replace. For an undo or a redo that is the copy that it took away, or the one that it takes away next, or else the one it brings back: what it brings back is saved before the copy that stood in its place goes. Copies of one letter are those that `again` leads to one client and clock, and that read the same, where a chip reads as its `kind`; a marker is the same as another by what `again` says alone. Only a Store drops a copy for being one: after a merge it leaves, of the copies of a letter, the first in the text that none was written in place of, or the first of all when there is no such copy, and deletes the others, so a block that two people move is there once. So a copy that its editor is about to replace is never the one that is left. Until the Store answers an editor may show a letter twice, and it drops neither: when a person deletes a letter, or undoes typing it, the editor deletes every copy of it that they see. An undo, or a redo, takes back what its person did and leaves what others did since. Someone who undoes typing sees those words go, wherever another person has put the block by then: what others wrote in it stays, and so does the block, where it was put. Someone who undoes a move sees a block that another person has moved since stay where that one put it. Letters typed at the end of a block stand before its marker, and a block added after it stands after the marker, so neither moves into the other. A letter is an extended grapheme cluster of Unicode, such as an emoji: an editor and an edit write it whole and delete it whole. `[PROSE-19]`
 - The caret of an editor stays right behind the letter it stands behind, or at the start of its block, whatever others write there, so what each of several people types at one place stays whole. `[PROSE-61]`
 - A table is written with a marker before each of its parts: one of the `table`, one of each `row` and one of each `cell`, whose blocks of text follow it, and one of the `end` after the last. What stands in a table before its first row or cell belongs to the first one after it, or, when the marker of a row or a cell was removed, to the cell before. `[PROSE-27]`
 - Several updates that put in or take out a table do so by rows, for the Store removes what is left of one that is not whole: the table, its first row and its end come first and go last. A table that moves comes whole, under another id, before the old one goes, and then takes the id of that one. Rows that a merged cell reaches go together. A column that comes or goes by several updates also does so by rows: while a row has no cell of its own in it, the one above reaches it. An agent's edit that leaves rows that go together larger than they were, and too large for one update of `maxUpdateBytes`, is refused as `row_too_large`. `[PROSE-46]`
@@ -913,6 +938,10 @@ interface TypeContent {
 | Atom | Fields |
 |---|---|
 | `footnote`, the number of a footnote | `note`, the `id` of the block of its note |
+| `date`, a chip | `day`, as `YYYY-MM-DD` |
+| `mention`, a chip | `id`, of a viewer |
+| `pick`, a chip | `enum`, the id of a document of `enums`, and `option`, the id of one of its options, or empty when none is chosen |
+| `tab`, a chip | `tab`, the id of a tab |
 
 | Span | Fields |
 |---|---|
@@ -1095,4 +1124,3 @@ A receiver MUST ignore fields it does not know, except in the input of a tool (S
 9. **History of typed pages.** A live document can be restored. Restoring a whole page to an earlier point is not specified.
 10. **Quotas.** 0.1 sets no limit on how many files, documents or threads a page holds. A Store's rate limit (section 7.6) is the only control.
 11. **Large tool results.** `types_get` returns the editor's HTML twice (STORE-2). Letting a caller leave `content` out is not specified.
-12. **Export by an agent.** An agent cannot save what a page looks like as a file, such as a PDF. The format `pdf` is reserved for it (TYPES-13).

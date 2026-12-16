@@ -26,10 +26,10 @@ export const renderRoute = ({ store, openPage, passes, ...addressing }: RenderCo
       const pass = new URL(request.url).pathname.slice(RENDER_PATH.length);
       const admission = passes.admit(pass);
       if (admission === undefined) return refusal(404);
-      const { url, version, visitor } = admission;
+      const { url, version, part, visitor } = admission;
       const { opened } = await openPage({ url, visitor, requestId: IDS.id() });
       if (opened?.page.version !== version) return refusal(409);
-      const src = frameSrc(addressing, { page: opened.page, url, visitor });
+      const src = `${frameSrc(addressing, { page: opened.page, url, visitor })}${part === undefined ? "" : `#${part}`}`;
       return htmlResponse(htmlDocument({ title: "agentpages", script: "render.js", data: { id: "deployment", value: { capability, url, version, src, pass } } }));
     },
   };

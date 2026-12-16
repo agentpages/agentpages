@@ -1,0 +1,30 @@
+import JSZip from "jszip";
+
+const TIME = /(?<=<dcterms:\w+ [^>]*>)[^<]*/gu;
+
+/** The name that `docx` draws for a link. */
+const LINK = /(?<=<w:hyperlink [^>]*r:id="|<Relationship Id=")rId[\w-]{21}(?=")/gu;
+
+/** Names each link by its number in the file. */
+const numbered = (): ((xml: string) => string) => {
+  const names = new Map<string, string>();
+  const nameOf = (drawn: string): string => {
+    const name = names.get(drawn) ?? `link${String(names.size + 1)}`;
+    names.set(drawn, name);
+    return name;
+  };
+  return (xml) => xml.replaceAll(LINK, nameOf);
+};
+
+/** A Word file with one time throughout, and without the names that `docx` draws by chance: one document is always the same bytes. */
+export const settled = async (blob: ArrayBuffer, at: string): Promise<Uint8Array> => {
+  const zip = await JSZip.loadAsync(blob);
+  const renumber = numbered();
+  const entries = await Promise.all(
+    Object.values(zip.files).map(async (file): Promise<[string, string]> => [file.name, await file.async("string")]),
+  );
+  for (const [name, text] of entries) zip.file(name, renumber(text.replaceAll(TIME, at)));
+  const date = new Date(at);
+  for (const file of Object.values(zip.files)) file.date = date;
+  return zip.generateAsync({ type: "uint8array" });
+};

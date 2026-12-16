@@ -1,5 +1,5 @@
 import { passForYjs } from "../support/doc-company.ts";
-import { expect, onTestFinished, test } from "vitest";
+import { expect, test } from "vitest";
 import { editing, type Editor, others, page, press, savedIn } from "../support/doc-editor.ts";
 import { removeBlock } from "../support/prose-live.ts";
 import { notingUncaught } from "../support/uncaught.ts";
@@ -20,7 +20,7 @@ const typeLast = ({ view }: Editor): void => { view.dispatch(view.state.tr.inser
 
 test("[DOC-56] a person can undo what they did to a block that came back by undo and that others removed since", () => {
   const uncaught: unknown[] = [];
-  onTestFinished(notingUncaught(uncaught));
+  notingUncaught(uncaught);
   const editor = editing(["a", "b"]);
   [indent, removeFirst, undo, indent, undo, typeLast].forEach((act) => { alone(editor, act); });
   savedIn(editor);

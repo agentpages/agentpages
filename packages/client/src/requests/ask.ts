@@ -1,4 +1,6 @@
 import {
+  type ConvertMethods,
+  type DownloadMethods,
   type FilesMethods,
   fromJsonRpcError,
   type IdentityMethods,
@@ -17,7 +19,7 @@ import { createPauses } from "./pauses.js";
 import type { CallResult } from "./types.js";
 
 /** The methods a view calls on its host. */
-interface Asked extends StateMethods, IdentityMethods, FilesMethods {}
+interface Asked extends StateMethods, IdentityMethods, FilesMethods, ConvertMethods, DownloadMethods {}
 
 interface Request<M extends keyof Asked> {
   method: M;

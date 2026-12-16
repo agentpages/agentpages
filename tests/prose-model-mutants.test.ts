@@ -2,7 +2,7 @@ import type { LiveDocument } from "@agentpages/protocol";
 import { LOOK, LOOSE, parseMarkdown, printMarkdown, proseModel, runsIn, schema, TEXT } from "@agentpages/prose";
 import type { Node } from "prosemirror-model";
 import { expect, test } from "vitest";
-import { docFrom as mdDoc, done, refused } from "./support/prose.ts";
+import { docFrom as mdDoc, done, NAMES, refused } from "./support/prose.ts";
 import { docFrom, doneBy, editedIn, kept, markerOf, MAX_UPDATE_BYTES, mergedInto, noticesOf, readText, refusalOf, save, typedIn, worked, writtenAs } from "./support/prose-live.ts";
 
 const straySpanUpdate = (document: LiveDocument): Uint8Array =>
@@ -40,7 +40,7 @@ test("[PROSE-12] refuses unknown look key with its name and records empty notice
   const doc = writtenAs("hello");
   const bad = doneBy(doc, (_text, yjs) => { yjs.getMap(LOOK).set("foo", 1); });
   expect(mergeOf(doc, bad)).toStrictEqual({ error: "InvalidParams", message: "The update is not one of a document: A document has no look foo." });
-  const editRes = worked(proseModel.edit(doc, { edit: [{ op: "replace", target: { find: "hello" }, content: { text: "world" } }], maxUpdateBytes: MAX_UPDATE_BYTES }));
+  const editRes = worked(proseModel.edit(doc, { edit: { ops: [{ op: "replace", target: { find: "hello" }, content: { text: "world" } }], names: NAMES }, maxUpdateBytes: MAX_UPDATE_BYTES }));
   expect(editRes.change?.notices).toStrictEqual([]);
 });
 
@@ -61,10 +61,10 @@ test("[PROSE-12] ignores deleted unreadable items in the same update and rejects
 test("[DOC-35] enforces row_too_large message and unchanged large row allowance, and cell_none conflict", () => {
   const base = writtenAs("para\n\n| a | b |\n|---|---|\n| x | y |");
   const big = "w".repeat(120);
-  const over = proseModel.edit(base, { edit: [{ op: "replace", target: { find: "x" }, content: { text: big } }], maxUpdateBytes: 150 });
+  const over = proseModel.edit(base, { edit: { ops: [{ op: "replace", target: { find: "x" }, content: { text: big } }], names: NAMES }, maxUpdateBytes: 150 });
   expect(refusalOf(over)).toStrictEqual({ error: "InvalidParams", code: "row_too_large", message: "A row of a table, with the rows that its merged cells reach, can take 150 bytes. Put less into its cells, split it into several rows, or write the words as blocks beside the table." });
   editedIn(base, { op: "replace", target: { find: "x" }, content: { text: big } });
-  const ok = proseModel.edit(base, { edit: [{ op: "replace", target: { find: "para" }, content: { text: "ok" } }], maxUpdateBytes: 150 });
+  const ok = proseModel.edit(base, { edit: { ops: [{ op: "replace", target: { find: "para" }, content: { text: "ok" } }], names: NAMES }, maxUpdateBytes: 150 });
   expect(ok.ok).toBe(true);
   const doc = mdDoc("| a |\n|---|\n| b |");
   expect(refused(doc, { op: "replace", target: { blocks: ["a0"], row: 9, col: 1 }, content: { text: "z" }, force: true }).error).toBe("Conflict");

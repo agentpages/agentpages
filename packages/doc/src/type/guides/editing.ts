@@ -14,7 +14,7 @@ Send ops that belong together in one call. A later op cannot see what an earlier
 \`\`\`
 
 - Case, spacing and the kind of quotation marks of a quote do not matter. A quote lies within one block: \`find_none\` says so, or shows the closest words there are.
-- \`find_repeats\` numbers the places. Send the number as \`nth\`, look only \`within\` a block or section, or quote more words. The \`search\` view numbers them the same way.
+- \`find_repeats\` numbers the places. Send the number as \`nth\`, \`"all": true\` for every place, look only \`within\` a block or section, or quote more words. The \`search\` view numbers them the same way.
 - \`text\` in place of words keeps their bold or link. To set a style, replace the words with \`markdown\`. Markdown with more than words in it, such as a heading, cannot take the place of some words: \`not_inline\` says what to send.
 - Words that are all their block holds are the whole block. To delete them needs a guard.
 

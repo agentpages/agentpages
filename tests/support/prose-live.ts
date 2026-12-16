@@ -2,6 +2,7 @@ import type { LiveChange, LiveDocument, LiveEdited, LiveVerdict } from "@agentpa
 import { proseModel, runsIn, sayRedone, TEXT } from "@agentpages/prose";
 import { vi } from "vitest";
 import * as Y from "yjs";
+import { NAMES } from "./prose.ts";
 import { type Letters, textAt } from "./body.ts";
 
 /** The most bytes of an update that a Store of the tests takes. */
@@ -31,7 +32,7 @@ export const save = (document: Kept, change: LiveChange | null): Uint8Array[] =>
 
 /** The text of a live document, as an agent reads all of it. */
 export const readText = (document: LiveDocument, kind = "document"): string => {
-  const shown = worked(proseModel.read(document, { kind }));
+  const shown = worked(proseModel.read(document, { view: { kind }, names: NAMES }));
   return isText(shown) ? shown.text : "";
 };
 
@@ -42,11 +43,14 @@ export const docFrom = (state: Uint8Array): Y.Doc => {
   return yjs;
 };
 
+/** What the Store asks the model for an agent's ops. */
+export const editing = (ops: unknown): { edit: unknown; maxUpdateBytes: number } => ({ edit: { ops, names: NAMES }, maxUpdateBytes: MAX_UPDATE_BYTES });
+
 /** A live document that an agent wrote as Markdown. */
 export const writtenAs = (markdown: string): Kept => {
   const document = kept();
   const edit = { op: "insert", at: { root: true }, side: "end", content: { markdown } };
-  save(document, worked(proseModel.edit(document, { edit: [edit], maxUpdateBytes: MAX_UPDATE_BYTES })).change);
+  save(document, worked(proseModel.edit(document, editing([edit]))).change);
   return document;
 };
 
@@ -108,7 +112,7 @@ export const refusalOf = (verdict: LiveVerdict<unknown>): unknown => (verdict.ok
 
 /** An agent's edit, saved. */
 export const editedIn = (document: Kept, ...ops: unknown[]): LiveEdited => {
-  const made = worked(proseModel.edit(document, { edit: ops, maxUpdateBytes: MAX_UPDATE_BYTES }));
+  const made = worked(proseModel.edit(document, editing(ops)));
   save(document, made.change);
   return made;
 };

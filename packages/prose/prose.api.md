@@ -7,6 +7,7 @@
 import { Attrs } from 'prosemirror-model';
 import { BODY } from '@agentpages/protocol';
 import { DocKind } from '@agentpages/protocol';
+import { DocNames } from '@agentpages/protocol';
 import { DocOp } from '@agentpages/protocol';
 import { DocView } from '@agentpages/protocol';
 import { ErrorName } from '@agentpages/protocol';
@@ -31,7 +32,7 @@ export const areaOf: (grid: Grid, slots: readonly GridArea[]) => GridArea;
 export const ATOM_LETTER = "￼";
 
 // @public
-export type AtomName = "footnote";
+export type AtomName = "footnote" | ChipName;
 
 // @public (undocumented)
 export type Axis = "row" | "col";
@@ -56,12 +57,32 @@ export const blocksOf: (doc: Node_2) => Block[];
 export { BODY }
 
 // @public
+export interface Chip {
+    // (undocumented)
+    from: number;
+    // (undocumented)
+    node: Node_2;
+}
+
+// @public (undocumented)
+export type ChipName = (typeof CHIPS)[number];
+
+// @public
+export const CHIPS: readonly ["date", "mention", "pick", "tab"];
+
+// @public
+export const chipsIn: (doc: Node_2) => Chip[];
+
+// @public
 export const COLUMN_WIDTHS: readonly [40, 1200];
 
 // Warning: (ae-forgotten-export) The symbol "Random" needs to be exported by the entry point index.d.ts
 //
 // @public
 export const complete: (edit: Transform, random: Random) => void;
+
+// @public
+export const DAY_PATTERN: RegExp;
 
 // @public
 export const depthOf: (node: Node_2) => number;
@@ -96,6 +117,7 @@ export type EditResult = {
 
 // @public (undocumented)
 export interface Edits {
+    names: DocNames;
     // (undocumented)
     ops: readonly DocOp[];
     random: () => number;
@@ -157,6 +179,9 @@ export const insertBlocks: (text: Y.Text, input: [number, readonly Node_2[]]) =>
 
 // @public (undocumented)
 export const isBlankCell: (cell: Node_2) => boolean;
+
+// @public (undocumented)
+export const isChip: (input: Node_2) => boolean;
 
 // @public
 export const isHolder: (node: Node_2) => boolean;
@@ -236,7 +261,7 @@ export interface ProseRefusal {
 }
 
 // @public
-export const read: (doc: Node_2, view: DocView) => ReadResult;
+export const read: (doc: Node_2, reading: Reads) => ReadResult;
 
 // @public
 export const readOr: <T>(read: () => T) => T | Unreadable;
@@ -246,6 +271,20 @@ export type ReadResult = {
     text: string;
 } | {
     refusal: ProseRefusal;
+};
+
+// @public
+export type Reads = {
+    view: Exclude<DocView, {
+        kind: "since";
+    }>;
+    names: DocNames;
+} | {
+    view: Extract<DocView, {
+        kind: "since";
+    }>;
+    names: DocNames;
+    since: Node_2;
 };
 
 // @public

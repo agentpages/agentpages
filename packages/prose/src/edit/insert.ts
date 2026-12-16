@@ -13,13 +13,14 @@ type Insert = Extract<DocOp, { op: "insert" }>;
 const textInserted = (doc: Node, { anchor, pos, text }: { anchor: Anchor; pos: number; text: string }): OpChange =>
   changeOf(typed(doc, { from: pos, to: pos, text }), isKind(anchor.block.node, "code") ? [] : textNotices(text));
 
-/** Whether there are only numbers of footnotes. */
-const isOnlyNumbers = ([only, ...more]: readonly Node[]): boolean => more.length === 0 && only?.children.every(isAtom) === true;
+/** Whether the written blocks are a single textblock of inline atoms. */
+const isAtoms = ([only, ...more]: readonly Node[]): boolean =>
+  more.length === 0 && only?.children.every(isAtom) === true;
 
 const blocksInserted = (doc: Node, { op, written }: { op: Insert; written: Written }): OpChange => {
   const { text, notes } = partsOf(written);
   const anchor = anchorOf(blocksOf(doc), op);
-  const pos = anchor === undefined || !isOnlyNumbers(text) ? undefined : lineSpot(anchor, op.side);
+  const pos = anchor === undefined || !isAtoms(text) ? undefined : lineSpot(anchor, op.side);
   const spot = spotOf(doc, op);
   const at = pos ?? spot.pos;
   const content = Fragment.from(deeper(contentAt(spot, text), spot.depth));

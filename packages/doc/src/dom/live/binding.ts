@@ -205,7 +205,13 @@ export const binding = (bound: Bound, foreign: boolean): Plugin<boolean> =>
       text.observeDeep(observe);
       spans.observe(observeMarks);
       again.observe(observeMarks);
-      return {};
+      return {
+        destroy: () => {
+          text.unobserveDeep(observe);
+          spans.unobserve(observeMarks);
+          again.unobserve(observeMarks);
+        },
+      };
     },
   });
 

@@ -237,6 +237,10 @@ test("[SHELL-9] a person comments with the keyboard alone, and the agent reads i
   await passThrough(editor, "Tab");
   await expect(page.frameLocator("iframe").getByRole("button", { name: "Page style" })).toBeFocused();
   await keyboard.press("Tab");
+  await expect(page.frameLocator("iframe").getByRole("button", { name: "Version history" })).toBeFocused();
+  await keyboard.press("Tab");
+  await expect(page.frameLocator("iframe").getByRole("button", { name: "Add tab" })).toBeFocused();
+  await keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "Close" })).toBeFocused();
   await keyboard.press("Tab");
   await expect(page.getByRole("textbox", { name: "Add a comment" })).toBeFocused();

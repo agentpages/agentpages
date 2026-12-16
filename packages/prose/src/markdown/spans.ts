@@ -2,10 +2,8 @@ import type { PhrasingContent } from "mdast";
 import { Mark, type Node } from "prosemirror-model";
 import { isAtom, lettersOf, runOf } from "../model/places.js";
 import { schema } from "../model/schema.js";
+import { chipToken } from "./chips.js";
 import { tagged } from "./tags.js";
-
-/** The number of a footnote as Markdown has it. */
-export const numberOf = ({ attrs }: Node): string => `[^${String(attrs.note)}]`;
 
 const isCode = (node: Node): boolean => schema.marks.code.isInSet(node.marks) !== undefined;
 
@@ -30,8 +28,11 @@ const settled = (nodes: readonly Node[]): Node[] => {
 /** Without blanks at either end of a line. */
 const tidy = (nodes: readonly Node[]): Node[] => settled(settled(nodes).toReversed()).toReversed();
 
+/** The number of a footnote as Markdown has it, or a chip until it is named. */
+export const atomText = (atom: Node): string => (atom.type === schema.nodes.footnote ? `[^${String(atom.attrs.note)}]` : chipToken(atom));
+
 const leafOf = (node: Node): PhrasingContent => {
-  if (node.type === schema.nodes.footnote) return { type: "html", value: numberOf(node) };
+  if (isAtom(node)) return { type: "html", value: atomText(node) };
   if (isCode(node)) return { type: "inlineCode", value: node.textContent.replaceAll("\n", " ") };
   return isBreak(node) ? { type: "break" } : { type: "text", value: node.textContent };
 };
@@ -55,18 +56,25 @@ const runWith = (mark: Mark, nodes: readonly Node[]): Node[] => runOf(nodes, (no
 
 const NONE: Mark | undefined = undefined;
 
+const unopened = ({ marks }: Node, open: readonly Mark[]): Mark[] => marks.filter((mark) => mark.type !== schema.marks.code && !mark.isInSet(open));
+
 /** Of the marks of the first node that are not open yet, the one that closes last. */
 const nextMark = (nodes: readonly Node[], open: readonly Mark[]): Mark | undefined =>
   nodes
     .slice(0, 1)
-    .flatMap(({ marks }) => marks.filter((mark) => mark.type !== schema.marks.code && !mark.isInSet(open)))
+    .flatMap((node) => unopened(node, open))
     .reduce<Mark | undefined>((best, mark) => (best !== undefined && runWith(best, nodes).length >= runWith(mark, nodes).length ? best : mark), NONE);
 
 const spansFrom = (nodes: readonly Node[], open: readonly Mark[]): PhrasingContent[] => {
-  const mark = nextMark(nodes, open);
-  const run = mark === undefined ? nodes.slice(0, 1) : runWith(mark, nodes);
-  const spans = mark === undefined ? run.map(leafOf) : wrapped(mark, spansFrom(run, [...open, mark]));
-  return run.length === 0 ? [] : [...spans, ...spansFrom(nodes.slice(run.length), open)];
+  const spans: PhrasingContent[][] = [];
+  let rest = nodes;
+  while (rest.length > 0) {
+    const mark = nextMark(rest, open);
+    const run = mark === undefined ? runOf(rest, (node) => unopened(node, open).length === 0) : runWith(mark, rest);
+    spans.push(mark === undefined ? run.map(leafOf) : wrapped(mark, spansFrom(run, [...open, mark])));
+    rest = rest.slice(run.length);
+  }
+  return spans.flat();
 };
 
 /** The words of a block of text as Markdown has them, which has no bold space. */

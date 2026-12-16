@@ -1,6 +1,6 @@
 import type { Principal } from "../access/principal.js";
 import type { Tx } from "@agentpages/storage";
-import { handle, type Operation } from "./handle.js";
+import { handle, type Inside } from "./handle.js";
 import type { Context, Handler, Schemas, Spec } from "./operation.js";
 import { type Outcome, refuse } from "./outcome.js";
 
@@ -12,8 +12,9 @@ export const settle =
     return beyond === undefined ? spec.run(context, tx) : Promise.resolve(refuse(beyond));
   };
 
-const reading =
-  <P, T, R, Who extends Principal>(spec: Spec<P, T, R, Who>): Operation<P, T, R, Who>["inside"] =>
+/** Finds what a request names, and does what the request asks of it. */
+export const reading =
+  <P, T, R, Who extends Principal>(spec: Spec<P, T, R, Who>): Inside<P, T, R, Who> =>
   (place) =>
   async (request, tx) => {
     const found = await place.find(request, tx);
@@ -40,5 +41,5 @@ export const slowQuery = <P, T, Found, R, Who extends Principal = Principal>(
   { after, ...spec }: Slow<P, T, Found, R, Who>,
 ): Handler<P, R, Who> => ({
   schemas,
-  answer: (call) => handle({ schemas, spec, inside: reading(spec), after }, call),
+  answer: (call) => handle({ schemas, spec, inside: reading(spec), after: (found, within) => after(found, () => within(reading(spec))) }, call),
 });

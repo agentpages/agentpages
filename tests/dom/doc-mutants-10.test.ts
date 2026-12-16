@@ -14,7 +14,7 @@ test("[DOC-7] [DOC-12] page style dialog keeps its class and stops observing loo
   const element = document.createElement("main");
   document.body.append(element);
   const { state, followers } = fakeLive(MAX_UPDATE_BYTES);
-  const editor = mountDocEditor(element, { state, timers: manualTimers(), random: () => 0.5, access: "write", openLink: () => {} });
+  const editor = mountDocEditor(element, { state, timers: manualTimers(), random: () => 0.5, access: "write", openLink: () => {}, first: "main" });
 
   const first = new Y.Doc();
   first.getText("text").insert(0, "a");
@@ -29,7 +29,7 @@ test("[DOC-7] [DOC-12] page style dialog keeps its class and stops observing loo
   editor.close();
   element.remove();
   const afterClose = unobserve.mock.calls.length;
-  expect([beforeReset, afterReset, afterClose]).toStrictEqual([0, 1, 2]);
+  expect([beforeReset, afterReset, afterClose]).toStrictEqual([0, 3, 6]);
 });
 
 test("[DOC-9] [DOC-14] block menu shows the Move down keyboard shortcut", () => {

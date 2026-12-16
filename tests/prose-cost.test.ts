@@ -1,8 +1,9 @@
-import { proseModel, TEXT } from "@agentpages/prose";
+import { printMarkdown, proseModel, TEXT } from "@agentpages/prose";
 import { Fragment } from "prosemirror-model";
 import { expect, test, vi } from "vitest";
 import * as Y from "yjs";
-import { doneBy, editedIn, idAt, kept, type Kept, keyOf, markerOf, mergedInto, readText, startedByTwo, writtenAs, writtenFirst, MAX_UPDATE_BYTES } from "./support/prose-live.ts";
+import { docFrom, textOf } from "./support/prose.ts";
+import { doneBy, editedIn, editing, idAt, kept, type Kept, keyOf, markerOf, mergedInto, readText, startedByTwo, writtenAs, writtenFirst } from "./support/prose-live.ts";
 import { stepsOf } from "./support/steps.ts";
 import { idBytes, structUpdate, varString } from "./support/forged.ts";
 
@@ -85,10 +86,16 @@ test("[LIVE-3] a keystroke looks at no more of a document of 500 blocks than of 
   expect(looksIn(500)).toBe(looksIn(50));
 });
 
+test("[PROSE-2] an agent reads a paragraph of 20,000 words, whichever of them are bold", () => {
+  const words = "**bold** and not ".repeat(7000).trim();
+
+  expect(readText(writtenAs(words))).toContain(words);
+});
+
 test("[LIVE-2] the state of a document is the same from the log, however many calls came before", () => {
   const document = documentOf(3);
   const typed = doneBy(document, (text) => { text.insert(1, "x"); });
-  proseModel.edit({ ...document, parts: [...document.parts] }, { edit: [{ op: "insert", at: { root: true }, side: "end", content: { text: "never saved" } }], maxUpdateBytes: MAX_UPDATE_BYTES });
+  proseModel.edit({ ...document, parts: [...document.parts] }, editing([{ op: "insert", at: { root: true }, side: "end", content: { text: "never saved" } }]));
   mergedInto(document, typed);
 
   expect(readText(document)).not.toContain("never saved");
@@ -120,6 +127,25 @@ test("[LIVE-3] a letter takes no more steps in a long document, and each block o
 
   expect(long.letter / short.letter).toBeLessThan(1.2);
   expect(long.whole / short.whole).toBeLessThan(11);
+});
+
+const linesOf = (count: number, of: (at: number) => string): string => Array.from({ length: count }, (_, at) => of(at)).join("\n");
+
+/** The steps of reading and writing a document of so many blocks. */
+const stepsThrough = (markdown: string): number => {
+  const doc = docFrom(markdown);
+  return stepsOf(() => {
+    printMarkdown(doc.children);
+    textOf(doc, { kind: "document" });
+  });
+};
+
+test.each<[string, (count: number) => string]>([
+  ["a numbered list", (count) => linesOf(count, (at) => `${String(at + 1)}. Item **${String(at)}** of many`)],
+  ["paragraphs", (count) => linesOf(count, (at) => `Line ${String(at)} with *some* <u>styled</u> words\n`)],
+  ["a table", (count) => `| a | b |\n|---|---|\n${linesOf(count, (at) => `| ${String(at)} | x |`)}`],
+])("[PROSE-2] [PROSE-16] twice as many blocks in %s take twice the steps to read and write", (_what, markdownOf) => {
+  expect(stepsThrough(markdownOf(1000)) / stepsThrough(markdownOf(500))).toBeLessThan(2.2);
 });
 
 /** How many times one document is compared with another while something is done, as it is when Markdown is read back. */

@@ -13,7 +13,7 @@ export interface Reading {
   page: Page;
   named: DocumentId;
   /** The revision to read. Without it, the document as it is. */
-  revision?: number;
+  revision?: number | undefined;
   /** What to show of it, in the form the model of the collection defines. */
   view: unknown;
 }

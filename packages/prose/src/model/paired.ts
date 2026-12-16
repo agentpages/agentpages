@@ -61,5 +61,6 @@ const pairedIn = ({ gone, come }: Moves): [HeldPiece, HeldPiece][] => {
   });
 };
 
-/** The letters and markers that a change took out and put in again, which is all Yjs knows of a move. */
-export const movedIn = (moves: Moves): Rewritten[] => pairedIn(moves).filter(([{ piece }]) => moves.before === undefined || !isAround(piece)).flatMap(([gone, come]) => pairsOf(gone, come));
+/** The letters, atoms and markers that a change took out and put in again, which is all Yjs knows of a move or of another day for a date. */
+export const movedIn = (moves: Moves): Rewritten[] =>
+  moves.remade.concat(pairedIn(moves).filter(([{ piece }]) => moves.before === undefined || !isAround(piece)).flatMap(([gone, come]) => pairsOf(gone, come)));

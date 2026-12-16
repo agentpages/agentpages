@@ -64,8 +64,8 @@ test("[DOC-28] [DOC-33] inserting a piped row trims trailing empty cells, and ta
   expect(readText(doc)).toContain("| x | y |");
 
   const tableHash = hashAt(doc);
-  const runBatch = (edit: Parameters<typeof proseModel.edit>[1]["edit"]): ReturnType<typeof proseModel.edit> =>
-    proseModel.edit(doc, { edit, maxUpdateBytes: MAX_UPDATE_BYTES });
+  const runBatch = (ops: unknown[]): ReturnType<typeof proseModel.edit> =>
+    proseModel.edit(doc, { edit: { ops, names: { me: "", people: [], enums: [], tabs: [] } }, maxUpdateBytes: MAX_UPDATE_BYTES });
   expect(runBatch([
     { op: "insert", at: { blocks: [tableId], col: 1 }, side: "after", content: { text: "m\nn\no" } },
     { op: "delete", target: { blocks: [tableId], row: 1 }, ifHash: tableHash },

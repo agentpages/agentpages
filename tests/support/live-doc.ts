@@ -37,8 +37,8 @@ export interface Person<T> {
 export interface LiveDoc<T> {
   target: World;
   people: Person<T>[];
-  /** The document in the Store. Nothing when there is none. */
-  stored: () => Promise<Body | undefined>;
+  /** The text of a tab in the Store, of the first without one. Nothing when there is none. */
+  stored: (tab?: string) => Promise<Body | undefined>;
   /** Lets some time pass, and everything on its way arrive. */
   pass: (ms: number) => Promise<void>;
   /** Lets everyone's edits reach the Store, and everyone else. */
@@ -95,8 +95,8 @@ const join = async <T>(setting: Setting, { key, viewer, open }: { key: number; v
   return Object.assign(travel, { opened: open({ state, timers, random }) });
 };
 
-const storedIn = async (target: World): Promise<Body | undefined> => {
-  const answer = await call(target, ["state_get", { pageId: PAGE, scope: "page", collection: BODY, id: MAIN }]);
+const storedIn = async (target: World, tab: string): Promise<Body | undefined> => {
+  const answer = await call(target, ["state_get", { pageId: PAGE, scope: "page", collection: BODY, id: tab }]);
   const { state } = resultOf(TOOL_SCHEMAS.state_get.result, answer);
   return state === undefined ? undefined : bodyOf(state);
 };
@@ -128,5 +128,5 @@ export const liveDoc = async <T>({ viewers, random, open, maxUpdateBytes = 100_0
     await inTurn(Array.from({ length: 12 }, () => 1100), pass);
   };
   await rest();
-  return { target: setting.target, people: joined, stored: () => storedIn(setting.target), pass, rest, reported: setting.reported };
+  return { target: setting.target, people: joined, stored: (tab = MAIN) => storedIn(setting.target, tab), pass, rest, reported: setting.reported };
 };

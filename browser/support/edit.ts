@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { inTurn } from "../../tests/support/store.ts";
+import { inTurn } from "../../tests/support/turns.ts";
 
 interface Point {
   x: number;

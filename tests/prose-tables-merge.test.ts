@@ -7,7 +7,7 @@ import { once } from "./support/once.ts";
 import { seedsOf } from "./support/play.ts";
 import { bullet, cell, END, partsPut, rowPart, TABLE } from "./support/table-parts.ts";
 import { matching } from "./support/prose.ts";
-import { byEditor, clientIn, docFrom, doneBy, editedIn, kept, type Kept, mergedInto, readText, save, worked, writtenAs, MAX_UPDATE_BYTES } from "./support/prose-live.ts";
+import { byEditor, clientIn, docFrom, doneBy, editedIn, editing, kept, type Kept, mergedInto, readText, save, worked, writtenAs } from "./support/prose-live.ts";
 
 type Random = () => number;
 
@@ -58,7 +58,7 @@ const editsOf = (random: Random, { copy, name }: { copy: Kept; name: string }): 
   const count = 1 + Math.floor(random() * 3);
   for (let at = 0; at < count; at += 1) {
     const op = opFor(random, { text: readText(copy), word: `${name}${String(at)}z` });
-    const made = op === undefined ? undefined : proseModel.edit(copy, { edit: [op], maxUpdateBytes: MAX_UPDATE_BYTES });
+    const made = op === undefined ? undefined : proseModel.edit(copy, editing([op]));
     if (made?.ok === true) sent.push(...save(copy, made.value.change));
   }
   return sent;
@@ -100,7 +100,7 @@ const idOf = (document: Kept): string => shapeOf(readText(document)).id;
 /** What a person sends from an editor of their own, who does something to their copy of a document. */
 const editedBy = (store: Kept, { client, op }: { client: number; op: DocOp }): Uint8Array[] => {
   const copy = fork(store, `person-${String(client)}`);
-  const sent = save(copy, worked(proseModel.edit(copy, { edit: [op], maxUpdateBytes: MAX_UPDATE_BYTES })).change);
+  const sent = save(copy, worked(proseModel.edit(copy, editing([op]))).change);
   return sent.map((update) => byEditor(update, [clientIn(copy, store), client]));
 };
 
@@ -228,7 +228,7 @@ test.each([
 const tall = (rowspan: number): unknown[] => [{ op: "set", target: { blocks: [idOf(writtenAs(START))], row: 2, col: 1 }, rowspan }];
 
 const asked = (document: Kept, [ops, maxUpdateBytes]: [unknown[], number]): unknown => {
-  const verdict = proseModel.edit(document, { edit: ops, maxUpdateBytes });
+  const verdict = proseModel.edit(document, { ...editing(ops), maxUpdateBytes });
   return verdict.ok ? "done" : verdict.refusal.code;
 };
 

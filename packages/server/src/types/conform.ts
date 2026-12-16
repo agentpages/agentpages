@@ -64,6 +64,9 @@ export const collectionsOf = async (tx: Reader, page: Page): Promise<TypeInfo | 
 /** The model of each live collection of a page. */
 export const liveModels = async (tx: Reader, page: Page): Promise<ReadonlyMap<string, string>> => modelsIn((await collectionsOf(tx, page))?.collections ?? {});
 
+/** The formats that the type of a page exports, as the type declares them. */
+export const exportsOf = async (tx: Reader, page: Page): Promise<ReadonlyMap<string, TypeInfo["exports"][string]>> => new Map(Object.entries((await collectionsOf(tx, page))?.exports ?? {}));
+
 /**
  * Section 6 of the spec: every op that the type version the page names now does not allow, because the type does
  * not declare its collection, the collection is live and the op is not, or the other way round, or its data does not

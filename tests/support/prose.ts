@@ -1,5 +1,5 @@
 import { edit, type EditResult, ATOM_LETTER, parseMarkdown, read, repairIds, schema } from "@agentpages/prose";
-import { DOC_COLORS, DOC_KINDS, type DocOp } from "@agentpages/protocol";
+import { DOC_COLORS, DOC_KINDS, type DocNames, type DocOp, type DocView } from "@agentpages/protocol";
 import * as fc from "fast-check";
 import type { Node } from "prosemirror-model";
 import { Transform } from "prosemirror-transform";
@@ -27,12 +27,20 @@ export const withIds = (doc: Node, random: () => number): Node => {
   return transform.doc;
 };
 
+/** What the chips of a document in a test point to. */
+export const NAMES: DocNames = {
+  tabs: [{ id: "main", name: "Plan" }, { id: "t2", name: "Budget", parent: "main" }],
+  enums: [{ id: "status", name: "Status", options: [{ id: "o1", name: "To do" }, { id: "o2", name: "Done", color: "green" }] }],
+  people: [{ id: "ann", name: "Ann" }],
+  me: "kim",
+};
+
 type Done = Extract<EditResult, { text: string }>;
 type Refused = Extract<EditResult, { refusal: object }>;
 
 /** An edit that must work. */
 export const done = (doc: Node, ...ops: DocOp[]): Done & { doc: Node } => {
-  const result = edit(doc, { ops, random: counting() });
+  const result = edit(doc, { ops, random: counting(), names: NAMES });
   if ("refusal" in result) throw new Error(result.refusal.message);
   result.transform.doc.check();
   return { ...result, doc: result.transform.doc };
@@ -40,15 +48,18 @@ export const done = (doc: Node, ...ops: DocOp[]): Done & { doc: Node } => {
 
 /** An edit that must not. */
 export const refused = (doc: Node, ...ops: DocOp[]): Refused["refusal"] => {
-  const result = edit(doc, { ops, random: counting() });
+  const result = edit(doc, { ops, random: counting(), names: NAMES });
   if ("text" in result) throw new Error(`It did: ${result.text}`);
   return result.refusal;
 };
 
-export const textOf = (doc: Node, view: Parameters<typeof read>[1]): string => {
-  const result = read(doc, view);
+export const textOf = (doc: Node, view: Exclude<DocView, { kind: "since" }>): string => {
+  const result = read(doc, { view, names: NAMES });
   return "text" in result ? result.text : result.refusal.message;
 };
+
+/** What an agent reads of a document, without the lines of ids. */
+export const markdownOf = (doc: Node): string => textOf(doc, { kind: "document" }).split("\n").filter((line) => !line.startsWith("@")).join("\n");
 
 const WORDS = ["plan", " ", "a", " b ", "*", "**", "_", "snake_case", "`", "``", "~", "~~", "#", "# ", "- ", "+ ", "1. ", "2) ", "> ", "[x]", "[ ] ", "](", "[", "]", "(", ")", "<", "<b>", "<u>", "</u>", "<mark>", "<details>", "</details>", "[^1]", "::toc", "&amp;", "&", "\\", "!", ":", "::pending[x]", ":a", "|", "---", "===", "```", "https://a.io/b", "www.a.io", "a@b.io", "^1", "\n", ".", ",", "é", "😀", "$x$", "\t", "“"];
 
