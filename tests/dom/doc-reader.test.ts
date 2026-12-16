@@ -57,7 +57,7 @@ test("[DOC-88] [RENDER-26] a reader whose PDF has to wait is told so", async () 
   editor.element.querySelector<HTMLElement>('[aria-label="Download PDF"]')?.click();
 
   await vi.waitFor(() => { expect(editor.element.querySelector(".toast")?.textContent).toBe(BUSY.message); });
-  expect(downloads).toStrictEqual([{ format: "pdf", tab: "main" }]);
+  expect(downloads).toStrictEqual([{ format: "pdf", part: "main" }]);
 });
 
 test("[EXT-10] someone who may only read a page sees what others write", () => {

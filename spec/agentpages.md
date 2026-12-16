@@ -33,7 +33,7 @@ Because the Store is the single owner of data, a write through a view is visible
 
 ### 2.1 Common rules
 
-- Ids (`collection`, document `id`, file `id`, `typeId`, a `topic`, the `format` and the `tab` of an export, `requestId`, a `frame`, and every id the Store chooses) match `^[A-Za-z0-9_-]{1,128}$`. `[COMMON-1]`
+- Ids (`collection`, document `id`, file `id`, `typeId`, a `topic`, an export `format`, a `part`, `requestId`, a `frame`, and every id the Store chooses) match `^[A-Za-z0-9_-]{1,128}$`. `[COMMON-1]`
 - A `pageId`, an `opId` and a `viewId` are UUIDs chosen by the caller, written in lowercase as `8-4-4-4-12` hexadecimal digits. `[COMMON-2]`
 - Timestamps are real UTC dates and times, written as `YYYY-MM-DDTHH:mm:ss.sssZ`. `[COMMON-3]`
 - Every `limit` is 1 to 100 and defaults to 100. A method that takes `cursor?` returns `nextCursor` exactly when more items exist. A `cursor` is opaque: the caller sends back a `nextCursor` unchanged, with the same other parameters. A cursor is printable ASCII. `[COMMON-4]`
@@ -264,14 +264,14 @@ A model of a live collection may turn its documents into files and back. These m
 
 | Id | Method | Params | Result |
 |---|---|---|---|
-| `[FILES-12]` | `agentpages/pages/export` | `{ opId, fileId, name, format, tab? }` | `{ file: FileInfo, losses: string[] }` |
+| `[FILES-12]` | `agentpages/pages/export` | `{ opId, fileId, name, format, part? }` | `{ file: FileInfo, losses: string[] }` |
 | `[FILES-13]` | `agentpages/doc/import` | `{ opId, fileId, id, name? }` | `{ seq: number, revision: number, notices: string[] }` |
-| `[FILES-18]` | `agentpages/pages/download` | `{ format, tab? }` | `{ blob, mimeType, losses: string[] }` |
+| `[FILES-18]` | `agentpages/pages/download` | `{ format, part? }` | `{ blob, mimeType, losses: string[] }` |
 
 - A Store has all three exactly when it advertises `files` and `state` with the model `prose`. `[FILES-14]`
-- `export` saves as the file `fileId`, under the rules of `put`, the file the model makes of the tab `tab` as it is now, with the `mimeType` that the type declares for `format`. Without `tab` it is `main`. `losses` says, in words for a person, what the file could not carry. `pdf` is a format of every page, where the Store advertises `render` (section 5.5). Any other `format` that is not a key of the `exports` of the page's type, or that its model does not make, returns `InvalidParams`. `[FILES-15]`
+- `export` saves as the file `fileId`, under the rules of `put`, the file the model makes of `part` of the page as it is now, with the `mimeType` that the type declares for `format`. A part of a document is a tab, `main` without `part`. `losses` says, in words for a person, what the file could not carry. `pdf` is a format of every page, where the Store advertises `render` (section 5.5). Any other `format` that is not a key of the `exports` of the page's type, or that its model does not make, returns `InvalidParams`. `[FILES-15]`
 - `download` answers with the bytes that `export` would save, and changes nothing. It needs read access, which is checked again when its turn comes (RENDER-26): the file is of the page as it is then. A file larger than `maxFileBytes` returns `LimitExceeded`. `[FILES-19]`
-- A file holds only what the viewer who asks for it sees of the tab: no comments, no earlier or deleted text, no other tab, and not who wrote what. A mention is `@` and the name that the viewer sees, the owner's too, or `@someone` where they see none. `[FILES-20]`
+- A file holds only what the viewer who asks for it sees of the part: no comments, no earlier or deleted text, no other part, and not who wrote what. A mention is `@` and the name that the viewer sees, the owner's too, or `@someone` where they see none. `[FILES-20]`
 - The model `prose` makes `md`, Markdown with tables, tasks and footnotes, where each chip is its label, and `docx`, a Word file, whose times are when the text last changed. The same page gives the same bytes. `[FILES-16]`
 - `import` makes, in one commit, the tab `id`, named `name` or else the name of the file `fileId` without its extension, after every other tab, and its text of the Word file. `notices` says what the text could not carry. A tab that exists returns `Conflict`, a missing file `NotFound`, and a file that is not a Word file `InvalidParams`. `[FILES-17]`
 

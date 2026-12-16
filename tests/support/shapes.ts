@@ -11,6 +11,7 @@ const FIELD_RULES: Record<string, RuleName> = {
   threadId: "id",
   fileId: "id",
   format: "id",
+  part: "id",
   requestId: "id",
   frame: "id",
   pageId: "uuid",
@@ -35,9 +36,6 @@ const FIELD_RULES: Record<string, RuleName> = {
   limit: "limit",
   cursor: "cursor",
   "agentpages/frames/open.url": "frameUrl",
-  "agentpages/pages/export.part": "id",
-  "pages_export.part": "id",
-  "agentpages/pages/download.part": "id",
   "Capability.version": "version",
   "DocQuote.find": "quote",
   "DocView.text": "quote",
@@ -113,6 +111,7 @@ const UNDECLARED_FIELDS: Record<string, string> = {
   threadId: "string",
   fileId: "string",
   format: "string",
+  part: "string",
   tab: "string",
 };
 

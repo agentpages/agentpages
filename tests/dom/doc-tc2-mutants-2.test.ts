@@ -263,11 +263,11 @@ const replyTabs = async (host: ReturnType<typeof bench>["host"], tabs: Document[
 };
 
 test("[DOC-22] [DOC-87] mountDocView opens the tab from the URL hash and wires the host file tools", async () => {
-  const prevHash = window.location.hash;
-  window.location.hash = "#budget";
+  const [prevHash, meta] = [window.location.hash, Object.assign(document.createElement("meta"), { name: "scripts-origin", content: "https://scripts.example" })];
+  window.location.hash = "#budget"; document.head.append(meta);
   const [element, made] = [document.createElement("main"), bench()];
   document.body.append(element);
-  onTestFinished(() => { window.location.hash = prevHash; element.remove(); });
+  onTestFinished(() => { window.location.hash = prevHash; meta.remove(); element.remove(); });
   const mounting = mountDocView(element, { ...made.ports, random: () => 0.5 });
   await made.host.answer(UI_INITIALIZE, initialized(CAPABILITY));
   await mounting;
