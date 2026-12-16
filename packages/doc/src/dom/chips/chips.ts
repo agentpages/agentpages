@@ -15,7 +15,7 @@ export interface ChipSetup {
   openTab: (tab: string) => void;
 }
 
-const chipsKey: PluginKey<number | undefined> = new PluginKey();
+const chipsKey: PluginKey<{ from: number } | undefined> = new PluginKey();
 
 /** The chip at a place, or right before it. */
 const chipAt = (doc: Node, pos: number): Chip | undefined => chipsIn(doc).find(({ from }) => from === pos || from === pos - 1);
@@ -26,10 +26,10 @@ const decorated = (doc: Node, names: Names): DecorationSet =>
     chipsIn(doc).map(({ node, from }) => Decoration.inline(from, from + 1, shownAs(node, names))),
   );
 
-const opened = (transaction: Transaction, before: number | undefined): number | undefined => {
+const opened = (transaction: Transaction, before: { from: number } | undefined): { from: number } | undefined => {
   const asked: unknown = transaction.getMeta(chipsKey);
-  if (typeof asked === "number") return asked;
-  return asked === null || before === undefined ? undefined : transaction.mapping.map(before);
+  if (typeof asked === "number") return { from: asked };
+  return asked === null || before === undefined ? undefined : { from: transaction.mapping.map(before.from) };
 };
 
 /** Opens the menu of the chip at a place, or closes the menu with null. */
@@ -44,7 +44,7 @@ const menuView = (view: EditorView, setup: ChipSetup): { update: () => void; des
   return {
     update: () => {
       const open = chipsKey.getState(view.state);
-      const chip = chipsIn(view.state.doc).find(({ from }) => from === open);
+      const chip = open === undefined ? undefined : chipsIn(view.state.doc).find(({ from }) => from === open.from);
       if (chip === undefined) {
         floating.hide();
         return;
@@ -69,8 +69,8 @@ const clickedChip = (view: EditorView, { pos, event, openTab }: { pos: number; e
 };
 
 /** Shows chips under the names they point to now, and opens the menu of one that is pressed. */
-export const chips = (setup: ChipSetup): Plugin<number | undefined> =>
-  new Plugin<number | undefined>({
+export const chips = (setup: ChipSetup): Plugin<{ from: number } | undefined> =>
+  new Plugin<{ from: number } | undefined>({
     key: chipsKey,
     state: {
       init: () => {},

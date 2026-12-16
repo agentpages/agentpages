@@ -167,6 +167,7 @@ test.each<[string, [readonly Node[], string]]>([
   ["bold then paren", [[txt("a", [BOLD]), txt("(x)")], "**a**(x)"]],
   ["apart marks", [[txt("a", [BOLD]), txt(" "), txt("b", [ITALIC])], "**a** *b*"]],
   ["plain then bold", [[txt("a"), txt("b", [BOLD])], "a**b**"]],
+  ["bare link then period then space", [[txt("https://a.test", [schema.marks.link.create({ href: "https://a.test" })]), txt("."), txt(" end")], "https://a.test. end"]],
 ])("[PROSE-16] [PROSE-44] %s takes the fast path", (_label, [spans, expected]) => {
   const { out, steps } = run(para(spans));
 
@@ -214,6 +215,7 @@ test.each<[string, [readonly Node[], string]]>([
   ["atom taken bracket", [[DATE, txt("[x")], ":date[2026-01-01][x"]],
   ["atom taken brace", [[DATE, txt("{x}")], ":date[2026-01-01]{x}"]],
   ["atom taken colon", [[DATE, txt(":x")], ":date[2026-01-01]:x"]],
+  ["bare checkbox at end", [[txt("[ ]")], "[ ]"]],
 ])("[PROSE-16] [PROSE-44] %s falls back to printer", (_label, [spans, expected]) => {
   const result = run(para(spans));
   expect([result.out, result.steps > 300]).toStrictEqual([expected, true]);
