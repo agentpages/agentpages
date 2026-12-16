@@ -13,8 +13,8 @@ const isPicture = ({ node }: Block): boolean => node.type === schema.nodes.pictu
 
 /** The pictures that a set names, or none when it names something else. */
 export const picturesIn = (doc: Node, { target }: SetOp): Block[] => {
-  const named = "blocks" in target && target.row === undefined && target.col === undefined ? namedIn(blocksOf(doc), target.blocks) : [];
-  return named.length > 0 && named.every(isPicture) ? named : [];
+  const named = "blocks" in target ? namedIn(blocksOf(doc), target.blocks) : [];
+  return named.every(isPicture) ? named : [];
 };
 
 const widthOf = (width: SetOp["width"]): number | undefined => {

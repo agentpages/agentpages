@@ -31,8 +31,8 @@ export abstract class ShownBlock implements NodeView {
     const { id, depth, align } = this.node.attrs;
     Object.assign(this.dom.dataset, { depth: String(depth), ...more });
     this.dom.setAttribute(BLOCK_ATTRIBUTE, String(id));
-    this.dom.toggleAttribute("data-align", align !== null);
-    if (align !== null) this.dom.dataset.align = String(align);
+    if (align === null) delete this.dom.dataset.align;
+    else this.dom.dataset.align = String(align);
   }
 
   protected abstract isShown(node: Node): boolean;

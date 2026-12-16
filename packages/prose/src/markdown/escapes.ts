@@ -19,7 +19,8 @@ const plainLink = (...[node, parent, state, info]: [Link, ...Around]): string =>
 
 /** A picture, with only what would end its parts escaped. */
 const imagePrinted = ({ alt, url, title }: Image): string => {
-  const caption = title === null || title === undefined || title === "" ? "" : ` "${title.replaceAll(/["\\]/gu, String.raw`\$&`)}"`;
+  const text = title ?? "";
+  const caption = text === "" ? "" : ` "${text.replaceAll(/["\\]/gu, String.raw`\$&`)}"`;
   return `![${(alt ?? "").replaceAll(/[[\]\\]/gu, String.raw`\$&`)}](${url}${caption})`;
 };
 

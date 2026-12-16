@@ -60,7 +60,7 @@ export class CodeView extends ShownBlock {
   }
 
   protected isShown(node: Node): boolean {
-    return node.type === this.node.type && node.attrs.kind === "code";
+    return node.attrs.kind === "code";
   }
 
   protected ownParts(): Element[] {

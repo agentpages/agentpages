@@ -15,7 +15,8 @@ const SHARES = "Showing a page shares its link with everyone who can read this d
 
 const next = (transaction: Transaction, before: number | null): number | null => {
   const asked: unknown = transaction.getMeta(key);
-  if (asked !== undefined) return typeof asked === "number" ? asked : null;
+  if (typeof asked === "number") return asked;
+  if (asked === null) return null;
   return before === null ? null : transaction.mapping.map(before);
 };
 
@@ -49,7 +50,9 @@ const formOf = (view: EditorView, pos: number): HTMLElement => {
 
 const decorationsOf = (state: EditorState): DecorationSet => {
   const pos = key.getState(state);
-  return pos === null || pos === undefined ? DecorationSet.empty : DecorationSet.create(state.doc, [Decoration.widget(pos, (view) => formOf(view, pos), { stopEvent: () => true, ignoreSelection: true })]);
+  return typeof pos === "number"
+    ? DecorationSet.create(state.doc, [Decoration.widget(pos, (view) => formOf(view, pos), { stopEvent: () => true, ignoreSelection: true })])
+    : DecorationSet.empty;
 };
 
 /** Other pages shown in frames, and the box a person pastes the link of a page into. */
