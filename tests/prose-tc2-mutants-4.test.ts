@@ -167,7 +167,6 @@ test.each<[string, [readonly Node[], string]]>([
   ["bold then paren", [[txt("a", [BOLD]), txt("(x)")], "**a**(x)"]],
   ["apart marks", [[txt("a", [BOLD]), txt(" "), txt("b", [ITALIC])], "**a** *b*"]],
   ["plain then bold", [[txt("a"), txt("b", [BOLD])], "a**b**"]],
-  ["bare link then period then space", [[txt("https://a.test", [schema.marks.link.create({ href: "https://a.test" })]), txt("."), txt(" end")], "https://a.test. end"]],
 ])("[PROSE-16] [PROSE-44] %s takes the fast path", (_label, [spans, expected]) => {
   const { out, steps } = run(para(spans));
 

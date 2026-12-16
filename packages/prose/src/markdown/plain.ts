@@ -18,7 +18,7 @@ const SIGNS: RegExp = new RegExp(
 );
 
 /** What is more than words at the start of a line, or at its end. */
-const LINE_SIGNS = /^(?:\s|#+(?:\s|$)|>|[+-](?:[\s-]|$)|::|\d+[.)](?:\s|$)|\[[ x]\](?:\s|$))|\s#*$/iu;
+const LINE_SIGNS = /^(?:\s|#+(?:\s|$)|>|[+-](?:[\s-]|$)|::|\d+[.)](?:\s|$)|\[[ x]\]\s)|\s#*$/iu;
 
 const ADDRESS = /^https?:\/\/[^\s\p{Cc}()<>\\;]+$/u;
 
@@ -118,7 +118,7 @@ const isApart = (spans: readonly Node[]): boolean => {
 export const plainWords = (block: Node): string | undefined => {
   const spans = block.children;
   const texts = spans.map(textOf);
-  const words = spans.map((node, at) => spanOf(node, { text: textOf(node), before: texts[at - 1]?.slice(-1) ?? "", after: texts.slice(at + 1, at + 3).join("") }));
+  const words = spans.map((node, at) => spanOf(node, { text: textOf(node), before: texts[at - 1]?.slice(-1) ?? "", after: (texts[at + 1] ?? "") + (texts[at + 2] ?? "") }));
   const all = words.join("");
   return all !== "" && isApart(spans) && words.every((each) => each !== undefined) && !LINE_SIGNS.test(all) ? all : undefined;
 };
