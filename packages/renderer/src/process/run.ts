@@ -12,7 +12,7 @@ export const run = async (child: RenderProcess, task: Task): Promise<Rendered> =
   const state: { rendered?: Rendered } = {};
   await ended(child, (report, move) => {
     if (report.kind === "ready") child.send(task);
-    if (report.kind === "picture") state.rendered = report;
+    if (report.kind === "picture" || report.kind === "no-block") state.rendered = report;
     if (report.kind !== "opened") return;
     state.rendered = { kind: "overrun" };
     move(task.settleTimeoutMs + CAPTURE_MS);

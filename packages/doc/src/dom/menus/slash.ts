@@ -5,7 +5,7 @@ import { isOwn } from "../live/binding.js";
 import { isCode } from "../schema/blocks.js";
 import type { ChipSetup } from "../chips/chips.js";
 import { chipChoices } from "../chips/insert.js";
-import { type EditChoice, type InsertChoice, insertChoices, matching } from "./choices.js";
+import { type EditChoice, type Insertable, type InsertChoice, insertChoices, matching } from "./choices.js";
 import { createFloating } from "./floating.js";
 import { lineButton } from "./make.js";
 
@@ -113,8 +113,8 @@ const menuView = (view: EditorView): { update: () => void; destroy: () => void }
 };
 
 /** A menu of what to insert, where a person types a slash: blocks, and chips of what lives beside the text. */
-export const slash = (setup: ChipSetup): Plugin => {
-  const choices = [...insertChoices(setup.random), ...chipChoices(setup)];
+export const slash = (setup: ChipSetup & Insertable): Plugin => {
+  const choices = [...insertChoices(setup), ...chipChoices(setup)];
   return new Plugin<Slash | null>({
     key,
     state: {

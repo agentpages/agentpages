@@ -22,6 +22,7 @@ A page is untrusted, and Playwright reads whatever it says: one that writes 512 
 - The process gets one task and sends one picture. What it sends of a page is a PNG and a few short strings.
 - The JavaScript heap of the process has at most 512 MB. The memory of the process and of all under it, the browser included, is added up, and past 2 GB the process is killed. The next look begins a quarter of a second after the last one ended, and a page can go past the limit between two. On macOS `footprint` measures the memory, with what the system compressed or swapped out of it. Elsewhere `ps` does, and what is swapped out is not counted. What a page writes to the disk is not bounded.
 - A renderer keeps no queue: the Store asks for one render at a time.
+- A block of the page is shown alone by moving and enlarging the frame that holds the page, so the browser draws it with as many pixels as the picture has, and the page learns nothing of it.
 - A process has 15 seconds to open the page, `settleTimeoutMs` for the page to settle and 5 more to take the picture. Then it is asked to end, and killed 5 seconds later. One that ends with the page open is an `overrun`, and one that never opened it rejects.
 - A process ends when the one that started it does, and its browser ends with it. The folder it writes to is removed, unless the one that started it was killed.
 

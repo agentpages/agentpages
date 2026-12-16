@@ -1,4 +1,4 @@
-import { type Capability, type MethodName, type Methods, PROSE, type ViewMethods } from "@agentpages/protocol";
+import { type Capability, type FramesMethods, type MethodName, type Methods, PROSE, type ViewMethods } from "@agentpages/protocol";
 import type { Exporting } from "../convert/convert.js";
 import { type ConvertMethodHandlers, convertMethods, type DownloadMethodHandlers } from "../convert/operations.js";
 import { type FilesMethodHandlers, filesMethods } from "../files/operations.js";
@@ -8,8 +8,8 @@ import { type StateMethodHandlers, stateMethods } from "../state/operations.js";
 
 type FeatureMethodHandlers = StateMethodHandlers & FilesMethodHandlers & ConvertMethodHandlers & DownloadMethodHandlers & { readonly "agentpages/identity/get": typeof identityGet };
 
-/** The view methods that go to a Store. The others go to a view. */
-type StoreMethodName = Exclude<MethodName, keyof ViewMethods>;
+/** The view methods that go to a Store. The others go to a view, or are answered by the host itself. */
+type StoreMethodName = Exclude<MethodName, keyof ViewMethods | keyof FramesMethods>;
 
 type MethodHandlers = {
   readonly [M in Exclude<StoreMethodName, keyof FeatureMethodHandlers>]: Shown<Methods[M]["params"], Methods[M]["result"]>;

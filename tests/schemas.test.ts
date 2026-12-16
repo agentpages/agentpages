@@ -7,6 +7,7 @@ import { hostRows, methodRows, notificationRows, numberIn, spec, toolRows } from
 import {
   inputSchemaVerdict,
   methodToolRows,
+  notificationExample,
   parsed,
   subject,
   SUBJECTS,
@@ -29,7 +30,7 @@ const HAS_ORIGINS = new Set(["pages_publish"]);
 
 const exact = TOOL_NAMES.filter((tool) => !HAS_ORIGINS.has(tool) && !HAS_ID_KEYED_MAPS.has(tool) && !HAS_BYTES.has(tool) && !HAS_OPS_AS_ONE.has(tool));
 
-const standalone = ["TypeInfo", "LogRecord", "Capability", "agentpages/state/committed params", ...notificationRows.map(({ name }) => `${name} params`)];
+const standalone = ["TypeInfo", "LogRecord", "Capability", ...notificationExample.map((name) => `${String(name)} params`), ...notificationRows.map(({ name }) => `${name} params`)];
 
 test("[PKG-1] every method, notification, tool and host operation of the spec has a schema", () => {
   const exchanges = [...methodRows, ...toolRows, ...methodToolRows, ...hostRows].flatMap((row) => [

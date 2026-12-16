@@ -8,6 +8,7 @@ import { Cancel } from '@agentpages/protocol';
 import { ClientPorts } from '@agentpages/client';
 import { EditorView } from 'prosemirror-view';
 import { Files } from '@agentpages/client';
+import { Frames } from '@agentpages/client';
 import { Identity } from '@agentpages/client';
 import { State } from '@agentpages/client';
 import { Timers } from '@agentpages/protocol';
@@ -50,14 +51,17 @@ export interface DocStatus {
 }
 
 // @public
-export const docType: (html: string) => Omit<TypesPublishParams, "opId" | "baseVersion">;
+export const docType: (html: string, input: DocTypeOptions) => Omit<TypesPublishParams, "opId" | "baseVersion">;
+
+// @public
+export interface DocTypeOptions {
+    scriptsOrigin: string;
+}
 
 // Warning: (ae-forgotten-export) The symbol "Behavior" needs to be exported by the entry point index.d.ts
 //
 // @public
 export interface EditorPorts extends DocPorts, Behavior {
-    // (undocumented)
-    files?: Files;
     first: string;
     // (undocumented)
     identity?: Identity;

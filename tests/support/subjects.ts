@@ -70,7 +70,7 @@ const later = (find: () => Schema<unknown>): Schema<unknown> => ({
 });
 
 const exchangeSubjects = (row: Exchange, schemas: Schemas): Subject[] => [
-  { name: `${row.name} params`, shape: shapeOfType(typeOfCell(row.params)), schema: later(() => schemas.params) },
+  { name: `${row.name} params`, shape: shapeOfType(typeOfCell(row.params), row.name), schema: later(() => schemas.params) },
   { name: `${row.name} result`, shape: shapeOfType(typeOfCell(row.result)), schema: later(() => schemas.result) },
 ];
 
@@ -81,16 +81,21 @@ const subjectsOf = (rows: Exchange[], registry: Record<string, Schemas>): Subjec
 
 const toolSubjects: Subject[] = subjectsOf([...toolRows, ...methodToolRows], TOOL_SCHEMAS).map(({ name, shape, schema }) => ({ name, shape: name.endsWith(" params") ? asInput(shape) : shape, schema }));
 
-/** The method of the spec's example notification. Section 4.1: its params are a `Committed`. */
+/** The methods of the spec's example notifications. */
 export const notificationExample: unknown[] = jsonExamples
   .filter(isObject)
   .filter((example) => "method" in example)
   .map((example) => example.method);
 
-const COMMITTED = "agentpages/state/committed";
+/** Section 4.1: the params of `committed` are a `Committed`. Section 4.8: those of the frames are a `FrameMessage`. */
+const notified = (name: string): string => (name.startsWith("agentpages/frames/") ? "FrameMessage" : "Committed");
+
+const exampleNotifications = new Set(notificationExample.map(String));
 
 const notificationSubjects: Subject[] = [
-  { name: `${COMMITTED} params`, shape: shapeOfType("Committed"), schema: NOTIFICATION_SCHEMAS[COMMITTED].params },
+  ...Object.entries(NOTIFICATION_SCHEMAS)
+    .filter(([name]) => exampleNotifications.has(name))
+    .map(([name, schemas]) => ({ name: `${name} params`, shape: shapeOfType(notified(name)), schema: schemas.params })),
   ...notificationRows.flatMap(({ name, params }) =>
     Object.entries(NOTIFICATION_SCHEMAS).filter(([method]) => method === name).map(([, schemas]) => ({ name: `${name} params`, shape: shapeOfType(typeOfCell(params)), schema: schemas.params })),
   ),

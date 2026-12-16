@@ -33,6 +33,9 @@ export const base64Length: (bytes: number) => number;
 export const base64Size: (blob: string) => number;
 
 // @public
+export const BLOCK_ATTRIBUTE = "data-block";
+
+// @public
 export const BOARD = "board";
 
 // @public (undocumented)
@@ -345,6 +348,7 @@ export type Cancel = () => void;
 export interface Capability {
     // (undocumented)
     files?: FilesLimits;
+    frames?: Empty;
     // (undocumented)
     identity?: Empty;
     // (undocumented)
@@ -747,7 +751,7 @@ export type DocOp = {
 } & DocGuard) | ({
     op: "set";
     target: DocTarget;
-} & DocAttrs & DocCellAttrs & DocLook) | ({
+} & DocAttrs & DocCellAttrs & DocPictureAttrs & DocLook) | ({
     op: "format";
     target: DocTarget;
 } & DocStyles);
@@ -778,6 +782,14 @@ export interface DocPersonData {
 
 // @public (undocumented)
 export const DocPersonDataSchema: Schema<DocPersonData>;
+
+// @public
+export interface DocPictureAttrs {
+    // (undocumented)
+    alt?: string;
+    // (undocumented)
+    caption?: string;
+}
 
 // @public
 export interface DocPlaces extends DocBlocks {
@@ -1062,7 +1074,7 @@ export const FailureSchema: Schema<Failure>;
 export type Feature = (typeof FEATURES)[number];
 
 // @public (undocumented)
-export const FEATURES: readonly ["state", "identity", "files", "presence", "render"];
+export const FEATURES: readonly ["state", "identity", "files", "presence", "render", "frames"];
 
 // @public (undocumented)
 export interface FileInfo {
@@ -1172,6 +1184,41 @@ export interface ForViewer<T extends keyof CommentsTools> {
     params: Omit<CommentsTools[T]["params"], "pageId"> & Presented;
     // (undocumented)
     result: CommentsTools[T]["result"];
+}
+
+// @public
+export const FRAME_URL_PATTERN: RegExp;
+
+// @public
+export interface FrameMessage {
+    // (undocumented)
+    frame: string;
+    // (undocumented)
+    message: unknown;
+}
+
+// @public (undocumented)
+export interface FramesMethods {
+    // (undocumented)
+    "agentpages/frames/open": {
+        params: FramesOpenParams;
+        result: FramesOpenResult;
+    };
+}
+
+// @public (undocumented)
+export interface FramesOpenParams {
+    url: string;
+}
+
+// @public (undocumented)
+export interface FramesOpenResult {
+    // (undocumented)
+    access: PageInfo["access"];
+    frame: string;
+    src: string;
+    // (undocumented)
+    title: string;
 }
 
 // @public
@@ -1509,6 +1556,7 @@ export interface LiveEdited {
     answer: unknown;
     // (undocumented)
     change: LiveChange | null;
+    files?: string[];
 }
 
 // @public
@@ -1667,6 +1715,9 @@ export const MAX_DIAGNOSTICS = 20;
 export const MAX_LIMIT = 100;
 
 // @public
+export const MAX_PART_SCALE = 4;
+
+// @public
 export const MCP_APPS_VERSION = "2026-01-26";
 
 // @public
@@ -1726,7 +1777,7 @@ export interface MethodRoute {
 export const METHODS: { readonly [M in MethodName]: MethodInfo<M>; };
 
 // @public
-export interface Methods extends StateMethods, IdentityMethods, FilesMethods, ConvertMethods, DownloadMethods, ViewMethods {}
+export interface Methods extends StateMethods, IdentityMethods, FilesMethods, ConvertMethods, DownloadMethods, ViewMethods, FramesMethods {}
 
 // @public
 export const MIME_TYPE_PATTERN: RegExp;
@@ -1789,6 +1840,14 @@ export const NOTIFICATIONS: { readonly [N in NotificationName]: MethodRoute; };
 
 // @public (undocumented)
 export interface Notifications {
+    // (undocumented)
+    "agentpages/frames/receive": {
+        params: FrameMessage;
+    };
+    // (undocumented)
+    "agentpages/frames/send": {
+        params: FrameMessage;
+    };
     // (undocumented)
     "agentpages/presence/others": {
         params: PresenceOthersParams;
@@ -2167,10 +2226,32 @@ export const quoted: (text: string) => string;
 export const received: (value: unknown) => string;
 
 // @public
-export const RENDER_DEFAULTS: Required<Omit<RenderInput, "pageId">>;
+export const RENDER_DEFAULTS: Required<Omit<RenderInput, "pageId" | "block">>;
+
+// @public
+export interface RenderBlock {
+    // (undocumented)
+    crop?: RenderCrop;
+    // (undocumented)
+    id: string;
+}
+
+// @public
+export interface RenderCrop {
+    // (undocumented)
+    height: number;
+    // (undocumented)
+    width: number;
+    // (undocumented)
+    x: number;
+    // (undocumented)
+    y: number;
+}
 
 // @public (undocumented)
 export interface RenderInput {
+    // (undocumented)
+    block?: RenderBlock;
     // (undocumented)
     pageId: string;
     // (undocumented)

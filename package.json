@@ -39,15 +39,15 @@
     },
     {
       "path": "packages/host/dist/index.js",
-      "limit": "10 kB"
+      "limit": "11.5 kB"
     },
     {
       "path": "packages/shell/dist/index.js",
-      "limit": "15 kB"
+      "limit": "16 kB"
     },
     {
       "path": "packages/doc/dist/view.html",
-      "limit": "165 kB",
+      "limit": "177 kB",
       "disablePlugins": [
         "@size-limit/esbuild"
       ],

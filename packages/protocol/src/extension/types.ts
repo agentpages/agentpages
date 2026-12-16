@@ -51,4 +51,6 @@ export interface Capability {
   files?: FilesLimits;
   presence?: PresenceLimits;
   render?: RenderLimits;
+  /** A host that shows other pages in frames of a view. A Store never has it. */
+  frames?: Empty;
 }

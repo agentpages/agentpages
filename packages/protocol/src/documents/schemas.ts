@@ -63,7 +63,7 @@ const SaidSchema: Raw<string> = told(SoughtSchema, "text with at least one lette
 const BroughtSchema: Raw<DocContent> = oneOf("{ markdown } or { text }", [closed({ markdown: SaidSchema }), closed({ text: SaidSchema })]);
 
 const MARKDOWN =
-  "Headings, lists, tasks, quotes, code, links, `---`, `[^1]` footnotes, pipe tables. `::pending[Risks: what could slip]` keeps a place for a section you write later. The guide `styling` has the rest: colours, toggles, a table of contents. The guide `chips` has dates, people, choices and links to tabs.";
+  "Headings, lists, tasks, quotes, code, links, `---`, `[^1]` footnotes, pipe tables. `::pending[Risks: what could slip]` keeps a place for a section you write later. The guide `styling` has the rest: colours, toggles, a table of contents. The guide `visuals` has pictures of page files, charts, drawings, formulas, diagrams and pages shown in the text. The guide `chips` has dates, people, choices and links to tabs.";
 
 const ContentSchema: Raw<DocContent> = oneOf("{ markdown } or { text }", [
   closed({ markdown: words(MARKDOWN) }),
@@ -99,10 +99,15 @@ const cellAttrs = {
   rowspan: v.exactOptional(OrdinalSchema),
 };
 
+const pictureAttrs = {
+  alt: v.exactOptional(described(v.string(), "Of a picture, what it shows.")),
+  caption: v.exactOptional(v.string()),
+};
+
 const look = {
   font: v.exactOptional(described(v.picklist(DOC_FONTS), "Of the document: target `root`.")),
   headingFont: v.exactOptional(v.picklist(DOC_FONTS)),
-  width: v.exactOptional(described(told(v.union([v.picklist(DOC_WIDTHS), CountSchema]), '"normal", "wide" or a whole number of pixels'), "Or of a column, in pixels.")),
+  width: v.exactOptional(described(told(v.union([v.picklist(DOC_WIDTHS), CountSchema]), '"normal", "wide" or a whole number of pixels'), "Or of a column or a picture, in pixels.")),
 };
 
 const styles = {
@@ -127,7 +132,7 @@ const FormsSchema = v.variant("op", [
   op("move", { target: BlocksSchema, at: TargetSchema, side: SideSchema }),
   op("replace", { target: TargetSchema, content: ContentSchema, ...guard }),
   op("delete", { target: TargetSchema, ...guard }),
-  op("set", { target: TargetSchema, ...attrs, ...cellAttrs, ...look }),
+  op("set", { target: TargetSchema, ...attrs, ...cellAttrs, ...pictureAttrs, ...look }),
   op("format", { target: TargetSchema, ...styles }),
 ]);
 

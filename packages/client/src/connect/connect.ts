@@ -1,5 +1,6 @@
 import {
   type Committed,
+  type FrameMessage,
   createPeer,
   EXTENSION_ID,
   type HostCapability,
@@ -20,6 +21,7 @@ import {
   validate,
 } from "@agentpages/protocol";
 import { createFiles } from "../files/files.js";
+import { createFrames } from "../frames/frames.js";
 import { createIdentity } from "../identity/identity.js";
 import { linkOpener } from "../links/open.js";
 import { type CallPage, pageCaller } from "../page/call.js";
@@ -40,6 +42,7 @@ const INITIALIZE: InitializeParams = {
 /** What the host's messages reach. Before the view is connected, a notification reaches nothing and a teardown ends nothing. */
 interface Session {
   committed: (committed: Committed) => void;
+  received: (message: FrameMessage) => void;
   others: (others: Present[]) => void;
   /** Ends what the client is doing, when the host tears the view down. The peer closes itself after the answer. */
   end: () => void;
@@ -57,7 +60,9 @@ const handlersOf = (session: Session): PeerHandlers => ({
   request: ({ method }) => Promise.resolve(serve(session, method)),
   notification: ({ method, params }) => {
     const committed = validate(NOTIFICATION_SCHEMAS["agentpages/state/committed"].params, params);
+    const received = validate(NOTIFICATION_SCHEMAS["agentpages/frames/receive"].params, params);
     if (method === "agentpages/state/committed" && committed.ok) session.committed(committed.value);
+    if (method === "agentpages/frames/receive" && received.ok) session.received(received.value);
     const here = validate(NOTIFICATION_SCHEMAS["agentpages/presence/others"].params, params);
     if (method === "agentpages/presence/others" && here.ok) session.others(here.value.others);
   },
@@ -90,7 +95,7 @@ const attendedBy = ({ presence: limits }: HostCapability, through: { peer: Peer;
  * agentpages, or tears the view down first. A feature is on the client exactly when the host advertises it (EXT-3).
  */
 export const connect = async (ports: ClientPorts): Promise<Client> => {
-  const session: Session = { committed: () => {}, others: () => {}, end: () => {} };
+  const session: Session = { committed: () => {}, received: () => {}, others: () => {}, end: () => {} };
   const sent = { requests: 0 };
   const id = (): number => {
     sent.requests += 1;
@@ -103,6 +108,8 @@ export const connect = async (ports: ClientPorts): Promise<Client> => {
   const call = pageCaller(ports.report);
   const live = createState({ asking, requests, call, hearsCommits: capability.state?.liveChanges === true, opId: ports.opId });
   session.committed = live.committed;
+  const frames = createFrames({ requests, peer });
+  session.received = frames.received;
   const { others, ...attended } = attendedBy(capability, { peer, call });
   session.others = others;
   session.end = () => {
@@ -115,6 +122,7 @@ export const connect = async (ports: ClientPorts): Promise<Client> => {
     ...(capability.state === undefined ? {} : { state: { ...live.state, limits: capability.state } }),
     ...(capability.identity === undefined ? {} : { identity: createIdentity(requests) }),
     ...(capability.files === undefined ? {} : { files: createFiles({ requests, opId: ports.opId }) }),
+    ...(capability.frames === undefined ? {} : { frames: { open: (url: string) => frames.open(url) } }),
     ...attended,
     ...(opensLinks ? { openLink: linkOpener(peer, capability.limits.requestTimeoutMs) } : {}),
   };

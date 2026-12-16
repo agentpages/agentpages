@@ -1,12 +1,12 @@
-import { framedIn, OPENING_MARK, type Report, startProxy, takePicture, type Task, watchPage } from "@agentpages/renderer";
+import { BLOCK_ATTRIBUTE } from "@agentpages/protocol";
+import { OPENING_MARK, type OpenPage, type Report, startProxy, takePicture, type Task, watchPage } from "@agentpages/renderer";
 import { lookup } from "node:dns/promises";
 import { once } from "node:events";
-import { mkdirSync, rmSync, writeFileSync, writeSync } from "node:fs";
+import { mkdirSync, rmSync, writeSync } from "node:fs";
 import { connect } from "node:net";
-import { networkInterfaces, tmpdir } from "node:os";
-import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+import { networkInterfaces } from "node:os";
 import { type Browser, chromium, type Page } from "playwright-core";
+import { capturing } from "./capture.js";
 import { folderOf } from "./folder.js";
 
 interface Parent {
@@ -76,25 +76,24 @@ const open = async (page: Page, address: string): Promise<void> => {
   await say({ kind: "opened" });
 };
 
-/**
- * Prints the page in an archive of the document that frames it. A browser cuts a frame where a sheet of paper ends, and
- * breaks the lines of a page of its own between sheets. Nothing runs in an archive, and it loads nothing.
- */
-const printed = async (browser: Browser, archive: string): Promise<string> => {
-  const path = join(tmpdir(), "page.mhtml");
-  writeFileSync(path, framedIn(archive));
-  const page = await browser.newPage({ javaScriptEnabled: false, offline: true });
-  await page.goto(String(pathToFileURL(path)));
-  return (await page.pdf({ format: "A4", printBackground: true, preferCSSPageSize: true })).toString("base64");
+/** The highest that a window is made, to show all of a block. */
+const HIGHEST_WINDOW = 8000;
+
+const showingBlocks = (page: Page, { width, height }: Task["viewport"]): OpenPage["showBlock"] => async (id) => {
+  const [block] = await page.frameLocator("iframe").locator(`[${BLOCK_ATTRIBUTE}="${id}"]`).all();
+  const box = await block?.boundingBox();
+  if (!block || !box) return null;
+  await page.setViewportSize({ width, height: Math.min(HIGHEST_WINDOW, Math.max(height, Math.ceil(box.height))) });
+  await block.evaluate((element) => { element.scrollIntoView({ block: "start", behavior: "instant" }); });
+  return block.boundingBox();
 };
 
 const render = async (browser: Browser, task: Task): Promise<void> => {
   const page = await newPage(browser, task);
   const watch = watchPage(page);
   await open(page, task.address);
-  const devtools = await page.context().newCDPSession(page);
   const root = page.frameLocator("iframe").locator(`:root:not([${OPENING_MARK}])`);
-  const picture = await takePicture(
+  const taken = await takePicture(
     {
       loaded: () =>
         root.evaluate(async () => {
@@ -103,11 +102,12 @@ const render = async (browser: Browser, task: Task): Promise<void> => {
         }),
       scrollTo: (y) => root.evaluate((_, top) => { scrollTo({ top, behavior: "instant" }); }, y),
       measure: () => root.evaluate(({ scrollWidth, scrollHeight }) => ({ width: scrollWidth, height: scrollHeight })),
-      capture: async () => (task.print ? printed(browser, (await devtools.send("Page.captureSnapshot")).data) : (await devtools.send("Page.captureScreenshot", { format: "png" })).data),
+      showBlock: showingBlocks(page, task.viewport),
+      capture: await capturing(browser, { page, ...task }),
     },
     { ...task, watch },
   );
-  await say({ kind: "picture", picture });
+  await say(taken);
 };
 
 /** Says why the browser does not start, on one line. */

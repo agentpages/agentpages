@@ -31,6 +31,7 @@ const hostEntries = {
   ),
   identity: v.exactOptional(EmptySchema),
   files: v.exactOptional(v.object({ maxFileBytes: CountSchema })),
+  frames: v.exactOptional(EmptySchema),
   presence: v.exactOptional(v.object({ maxDataBytes: CountSchema, maxViews: CountSchema })),
 };
 

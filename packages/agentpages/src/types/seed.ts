@@ -2,6 +2,7 @@ import { type Answer, type Failure, TOOL_SCHEMAS, type TypesGetResult, type Type
 import type { Agent, Store } from "@agentpages/server";
 import { createHash } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
+import { droppedSources } from "../frame/csp.js";
 
 /** A type the server publishes itself. */
 export type SeededType = Omit<TypesPublishParams, "opId" | "baseVersion">;
@@ -10,6 +11,14 @@ export type SeededType = Omit<TypesPublishParams, "opId" | "baseVersion">;
 const SYSTEM: Agent = { kind: "agent", subject: "system" };
 
 const UUID_PARTS = /(.{8})(.{4})(.{4})(.{4})(.{12}).*/u;
+
+/** Rejects a type whose pages would not be allowed to load what it needs. */
+export const requireSources = (origin: string, { typeId, content }: SeededType): void => {
+  const dropped = droppedSources(origin, content.csp);
+  if (dropped.length > 0) {
+    throw new TypeError(`The type ${typeId} cannot load from ${dropped.join(", ")}: name a scheme, a host and a port with no path, outside the domain of ${origin}.`);
+  }
+};
 
 /** The same `opId` for the same request, so that two processes that start together publish once. */
 const opIdOf = (request: unknown): string =>

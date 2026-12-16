@@ -44,7 +44,7 @@ const mountTabs = (docs: Document[], random: () => number = () => 0.5): TabRig =
       return () => {};
     },
   };
-  const mounted = mountDocEditor(host, { state, timers: manualTimers(), random, access: "write", openLink: () => {}, first: MAIN });
+  const mounted = mountDocEditor(host, { scriptsOrigin: "https://scripts.example", state, timers: manualTimers(), random, access: "write", openLink: () => {}, first: MAIN });
   onTestFinished(() => {
     mounted.close();
     host.remove();

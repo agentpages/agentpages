@@ -1,10 +1,10 @@
-import type { JsonObject } from "@agentpages/protocol";
+import { type JsonObject, TOOL_SCHEMAS } from "@agentpages/protocol";
 import type { Client } from "@modelcontextprotocol/client";
 import { expect, test } from "vitest";
 import { agentOf, called, started, type Server } from "./support/app.ts";
 import { type Call, DOC_TYPE, docEdit, docRead, NEW_DOCUMENT, textIn, writing } from "./support/documents.ts";
 import { isObject } from "./support/json.ts";
-import { ALICE, HTML, inTurn, op, PAGE, world } from "./support/store.ts";
+import { ALICE, HTML, inTurn, op, PAGE, resultOf, uuid, world } from "./support/store.ts";
 
 const START = "We ship on **Friday** if the checks pass.\n\n## Risks\n\n- Servers\n    - The old one\n\n::pending[Next: what to do]";
 
@@ -248,3 +248,27 @@ test("[PROSE-1] [PROSE-2] an agent that does just what the instructions of the s
   expect(made).toMatchObject({ revision: 1, text: expect.stringMatching(/^@\w+ [0-9a-f]{8} …$/u) as unknown, notices: [] });
 });
 
+const store = (id: string, opNumber: number): Call => ["files_put", { opId: op(opNumber), pageId: PAGE, id, name: id, mimeType: "text/csv", blob: "YQ==" }];
+
+test("[DOC-45] [DOC-47] [PROSE-54] a picture or a chart of a file that the page does not have is refused with the id of the file, and saved once it has it", async () => {
+  const server = await withDocument("start");
+  const picture = docEdit(3, { op: "insert", at: { root: true }, side: "end", content: { markdown: "![A dot](file:dot-png)" } });
+  const chart = docEdit(4, { op: "insert", at: { root: true }, side: "end", content: { markdown: '```chart\n{"mark": "line", "x": "Month", "y": ["Sales"], "file": "sales-csv"}\n```' } });
+
+  await expect(failureIn(server, picture)).resolves.toMatchObject({ error: "Conflict", code: "file_none", message: expect.stringContaining("no file `dot-png`") as unknown });
+  await expect(failureIn(server, chart)).resolves.toMatchObject({ message: expect.stringContaining("no file `sales-csv`") as unknown });
+  await inTurn([store("dot-png", 5), store("sales-csv", 6)], (call) => called(server, call));
+  await expect(called(server, picture)).resolves.toMatchObject({ revision: 2 });
+  await expect(called(server, chart)).resolves.toMatchObject({ revision: 3 });
+});
+
+test("[DOC-54] [PROSE-55] an agent shows a page it owns by its id, which the Store writes as the page's link; another id is refused", async () => {
+  const server = await withDocument("start");
+  const other = uuid(2);
+  const published = await called(server, ["pages_publish", { opId: op(7), pageId: other, baseVersion: 0, title: "Sales", content: { kind: "html", html: HTML } }]);
+  const { url } = resultOf(TOOL_SCHEMAS.pages_publish.result, { kind: "result", result: published });
+  await called(server, docEdit(8, { op: "insert", at: { root: true }, side: "end", content: { markdown: `::page{id=${other}}` } }));
+
+  await expect(markdownOf(server)).resolves.toBe(`start\n::page{url="${url}"}`);
+  await expect(failureIn(server, docEdit(9, { op: "insert", at: { root: true }, side: "end", content: { markdown: `::page{id=${uuid(3)}}` } }))).resolves.toMatchObject({ error: "NotFound", code: "page_none" });
+});

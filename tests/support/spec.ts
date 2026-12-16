@@ -110,7 +110,7 @@ const typeOfField = ([key, value]: [string, unknown], optional: RegExp): string 
 const arrayOf = (items: unknown[]): string => `${items.map((item) => typeOfExample(item))[0] ?? "never"}[]`;
 
 /** The type of a JSON example. Section 3: every feature of a capability may be absent. */
-export function typeOfExample(value: unknown, optional = /^(?:state|identity|files|presence|render)$/u): string {
+export function typeOfExample(value: unknown, optional = /^(?:state|identity|files|presence|render|frames)$/u): string {
   if (Array.isArray(value)) return arrayOf(value);
   return isObject(value)
     ? `{ ${Object.entries(value)

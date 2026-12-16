@@ -112,7 +112,7 @@ const mountShelfCase = (opts: ShelfCaseOpts): ShelfHarness => {
   document.body.append(element);
   const { state, commits, liveTargets, unfollowed, resetDocs } = buildState(opts);
   const { identity, resolveViewer } = buildIdentity(opts);
-  const editor = mountDocEditor(element, {
+  const editor = mountDocEditor(element, { scriptsOrigin: "https://scripts.example",
     state,
     timers: manualTimers(),
     random: () => 0.5,

@@ -82,9 +82,9 @@ const revised = async (live: Live, [pending, op]: [Pending, Changing]): Promise<
   const now = await found(tx, { deps, sought: { scope, named: op, revision, models } });
   const outcome = await changed(live, [op, now]);
   if (!outcome.ok) return outcome;
-  const { change, claims, answer } = outcome.value;
+  const { change, claims, answer, files } = outcome.value;
   const deleted = op.op === "delete";
-  return ok({ ...pending, answer, ...((change !== null || deleted) && { edition: editionOf(live, [now, { change, claims, revision, deleted }]) }) });
+  return ok({ ...pending, answer, ...(files && { files }), ...((change !== null || deleted) && { edition: editionOf(live, [now, { change, claims, revision, deleted }]) }) });
 };
 
 /** An op, with what it makes of its document when that is a live one. */

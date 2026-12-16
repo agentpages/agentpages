@@ -23,7 +23,7 @@ interface Admission {
 
 /** What lets the browser of one render read one page for a minute, and nothing else. */
 export interface Passes {
-  passFor(job: Pick<RenderJob, "pageId" | "url" | "version" | "print">): string;
+  passFor(job: Pick<RenderJob, "pageId" | "url" | "version" | "part">): string;
   /** Whom a pass admits. Nothing when it is no pass of this server, or over. */
   admit(pass: string): Admission | undefined;
   /** Whom the pass in the headers of a request admits. */
@@ -45,7 +45,7 @@ export const passesUnder = ({ secret, now }: PassOptions): Passes => {
   };
   return {
     admit,
-    passFor: ({ pageId, url, version, print }) => `${pageId}.${seals.seal(pageId, { url, version, ...print, exp: now() + PASS_MS })}`,
+    passFor: ({ pageId, url, version, part }) => `${pageId}.${seals.seal(pageId, { url, version, ...(part !== undefined && { part }), exp: now() + PASS_MS })}`,
     presented: (request) => {
       const header = String(request.headers.get("authorization"));
       return header.startsWith(SCHEME) ? admit(header.slice(SCHEME.length)) : undefined;

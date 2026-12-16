@@ -5,7 +5,7 @@ import { AllSelection, NodeSelection, type Selection, TextSelection } from "pros
 import { onTestFinished } from "vitest";
 import * as Y from "yjs";
 import { linesIn, textIn } from "./body.ts";
-import { type ManualTimers, manualTimers } from "./bridge.ts";
+import { type ManualTimers, manualTimers, SCRIPTS_ORIGIN } from "./bridge.ts";
 import { accepted, fakeLive, refusedWith, type Sent } from "./fake-live.ts";
 import { CURSOR, KINDS, type Line, lineOf, write } from "./written.ts";
 
@@ -44,7 +44,7 @@ export const mounted = (access: Parameters<typeof mountDocEditor>[1]["access"] =
   const openLink = (url: string): void => {
     links.push(url);
   };
-  const editor = mountDocEditor(element, { state, timers, random, access, openLink, first: "main", ...files });
+  const editor = mountDocEditor(element, { state, timers, random, access, openLink, scriptsOrigin: SCRIPTS_ORIGIN, first: "main", ...files });
   onTestFinished(() => {
     editor.close();
     element.remove();
@@ -222,3 +222,9 @@ export const refused = async (editor: Editor, error: "InvalidParams" | "LimitExc
   editor.flush();
   await editor.sent.at(-1)?.answer(refusedWith(error));
 };
+
+/** Removes the first block. */
+export const removeFirst = ({ view }: Editor): void => { view.dispatch(view.state.tr.delete(0, view.state.doc.child(0).nodeSize)); };
+
+/** Types a `z` at the end of the last block. */
+export const typeLast = ({ view }: Editor): void => { view.dispatch(view.state.tr.insertText("z", view.state.doc.content.size - 1)); };

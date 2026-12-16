@@ -1,5 +1,6 @@
 import type { HostCapability, Port, Timers } from "@agentpages/protocol";
 import type { Files } from "../files/files.js";
+import type { Frames } from "../frames/frames.js";
 import type { Identity } from "../identity/identity.js";
 import type { PresenceOf } from "../presence/presence.js";
 import type { State } from "../state/types.js";
@@ -24,6 +25,7 @@ export interface Client {
   readonly state?: State;
   readonly identity?: Identity;
   readonly files?: Files;
+  readonly frames?: Frames;
   readonly presence?: PresenceOf;
   /**
    * Asks the host to open a web or mail address, when the viewer clicks. Resolves with whether the host took it.

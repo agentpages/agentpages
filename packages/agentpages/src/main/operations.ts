@@ -12,6 +12,8 @@ import type { Opening } from "../open/page.js";
 export interface OpenRequest {
   url: string;
   requestId: string;
+  /** The frame origin of the page whose view shows this one in a frame of its own. */
+  within?: string;
 }
 
 /** The result of `POST /open`. */
@@ -34,7 +36,7 @@ export interface OperationsContext extends Addressing {
   visitorOf: (request: Request) => Promise<Visitor | undefined>;
 }
 
-const OpenSchema: v.GenericSchema<unknown, OpenRequest> = v.object({ url: v.string(), requestId: v.string() });
+const OpenSchema: v.GenericSchema<unknown, OpenRequest> = v.object({ url: v.string(), requestId: v.string(), within: v.exactOptional(v.string()) });
 
 const HostSchema = v.object({ operation: v.string(), input: v.optional(v.unknown()), requestId: v.string() });
 
@@ -55,11 +57,11 @@ const operation = <T>({ store, visitorOf }: OperationsContext, { schema, answer 
 
 const opens =
   ({ openPage, ...addressing }: OperationsContext): Operation<OpenRequest>["answer"] =>
-  async ({ url, requestId }, { principal: visitor }) => {
+  async ({ url, requestId, within }, { principal: visitor }) => {
     const { answer, opened } = await openPage({ url, visitor, requestId });
     if (opened === undefined) return answer;
     const { page, type, view, viewerAccess } = opened;
-    const src = frameSrc(addressing, { page, url, visitor });
+    const src = frameSrc(addressing, { page, url, visitor, within });
     return { kind: "result", result: { page, type, permissions: view.permissions, src, visitor: visitor.kind, viewerAccess } };
   };
 

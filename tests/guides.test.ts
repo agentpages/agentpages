@@ -1,12 +1,12 @@
-import { docType } from "@agentpages/doc";
 import { expect, test } from "vitest";
 import { agentOf, called, type Server, started } from "./support/app.ts";
+import { docTypeOf } from "./support/doc-type.ts";
 import { type Call, docEdit, docRead, documentWorld, NEW_DOCUMENT, textIn, writing } from "./support/documents.ts";
 import { isObject } from "./support/json.ts";
 import { spec } from "./support/spec.ts";
 import { call, HTML, inTurn, op, PAGE } from "./support/store.ts";
 
-const DOC = docType(HTML);
+const DOC = docTypeOf(HTML);
 
 const instructionsIn = async (server: Server): Promise<string> => String((await agentOf(server)).getInstructions());
 
@@ -35,7 +35,7 @@ test("[TYPES-16] the instructions offer the topics of documents, each with what 
 
 /** Section 5.7 of the spec: the codes of its table. */
 const docSection = spec.split("### 5.7 Documents")[1]?.split("### 5.8 Boards")[0] ?? "";
-const codes = [...docSection.matchAll(/^\| `(\w+)` \| `(?:Conflict|InvalidParams)` \|/gmu)].map(([, code = ""]) => code);
+const codes = [...docSection.matchAll(/^\| `(\w+)` \| `(?:Conflict|InvalidParams|NotFound)` \|/gmu)].map(([, code = ""]) => code);
 
 test.each(codes)("[TYPES-19] one guide teaches what to do about %s", (code) => {
   expect(Object.values(DOC.guides).filter((text) => text.includes(`\`${code}\``))).toHaveLength(1);
@@ -48,7 +48,7 @@ const examplesIn = (guide: string, outline: string): Call[] => {
   const [heading, table] = ["# Risks", "| Item"].map((start) => outline.split("\n").find((line) => line.includes(start))?.slice(1).split(" ") ?? []);
   const there = [["k3f9a", heading?.[0]], ["1a2b3c4d", heading?.[1]], ["t7m2q", table?.[0]], ["5e6f7a8b", table?.[1]]] as const;
   const named = (json: string): string => there.reduce((text, [example, real]) => text.replaceAll(example, String(real)), json);
-  const examples = [...guide.matchAll(/```json\n(?<json>.+?)```/gsu)].map(({ groups }): unknown => JSON.parse(named(String(groups?.json))));
+  const examples = [...guide.matchAll(/```json\n(?<json>.+?)\n```/gsu)].map(({ groups }): unknown => JSON.parse(named(String(groups?.json))));
   return examples.map((example, at) => (isObject(example) ? ["state_commit", { pageId: PAGE, opId: op(3 + at), ...example }] : docEdit(3 + at, ...[example].flat())));
 };
 
@@ -105,7 +105,7 @@ test("[TYPES-18] the refusal of a topic names those there are", async () => {
 
   await expect(called(server, ["types_guide", { typeId: "doc", topics: ["edits"] }])).resolves.toMatchObject({
     error: "NotFound",
-    message: "The type doc has no topic edits. There are: chips, comments, editing, styling, tables, tabs.",
+    message: "The type doc has no topic edits. There are: chips, comments, editing, styling, tables, tabs, visuals.",
   });
   await expect(called(server, ["types_guide", { typeId: "bare", topics: ["edits", "more"] }])).resolves.toMatchObject({
     message: "The type bare has no topic edits. There are none.\nThe type bare has no topic more. There are none.",

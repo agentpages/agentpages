@@ -3,6 +3,9 @@ import { type Cancel, type JsonRpcMessage, JsonRpcMessageSchema, type Port, type
 import type { Places, Sight } from "@agentpages/host";
 import { onTestFinished } from "vitest";
 
+/** Where the documents of the tests load their scripts from. */
+export const SCRIPTS_ORIGIN = "https://scripts.test";
+
 const portOver = (end: MessagePort): Port => ({
   post: (message) => {
     end.postMessage(message, []);

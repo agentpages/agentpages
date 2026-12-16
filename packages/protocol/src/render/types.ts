@@ -1,8 +1,23 @@
+/** A part of a rectangle, each number a share of its width or its height from 0 to 1. */
+export interface RenderCrop {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** A block of a page, or the part of it that `crop` says. */
+export interface RenderBlock {
+  id: string;
+  crop?: RenderCrop;
+}
+
 export interface RenderInput {
   pageId: string;
   viewport?: { width: number; height: number };
   theme?: "light" | "dark";
   y?: number;
+  block?: RenderBlock;
 }
 
 export interface RenderResult {

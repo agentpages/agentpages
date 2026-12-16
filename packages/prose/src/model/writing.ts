@@ -8,6 +8,8 @@ export interface YjsWrite {
   whole?: Uncut;
   /** The block that it is a part of, which is there in part only when it is too large for one change. */
   block?: Whole;
+  /** At most how many bytes the largest part of it takes that no change can cut, such as the marker of a picture. */
+  uncut?: number;
 }
 
 /** Changes in a row, and what they take together. */
@@ -74,9 +76,13 @@ export const asBlock = <T extends YjsWrite>(writes: readonly T[]): T[] => {
 /** What is noted of a text between its changes. It changes nothing. */
 export const noting = (act: () => void): TextWrite => ({ bytes: 0, act });
 
+const unitAbove = ({ whole, uncut = 0 }: YjsWrite, most: number): TooLarge | undefined => {
+  if (whole !== undefined && whole.bytes > most) return whole.unit;
+  return uncut > most ? "block" : undefined;
+};
+
 /** What is too large among changes of which none is to be above so many bytes, if anything is. It makes none of them. */
-export const tooLargeIn = (writes: readonly YjsWrite[], most: number): TooLarge | undefined =>
-  writes.map(({ whole }) => whole).find((whole) => whole !== undefined && whole.bytes > most)?.unit;
+export const tooLargeIn = (writes: readonly YjsWrite[], most: number): TooLarge | undefined => writes.map((write) => unitAbove(write, most)).find((unit) => unit !== undefined);
 
 /** All in one transaction: the one that is under way, if there is one. */
 export const AT_ONCE: Writing = { most: Infinity };

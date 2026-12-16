@@ -1,6 +1,7 @@
 import type { Feature } from "../extension/constants.js";
 import type { ConvertMethods, DownloadMethods } from "../convert/methods.js";
 import type { FilesMethods } from "../files/methods.js";
+import type { FrameMessage, FramesMethods } from "../frames/methods.js";
 import type { IdentityMethods } from "../identity/methods.js";
 import type { PresenceOthersParams, PresenceSetParams } from "../presence/types.js";
 import type { StateMethods } from "../state/methods.js";
@@ -8,12 +9,14 @@ import type { Committed } from "../state/types.js";
 import type { ViewMethods } from "../view/methods.js";
 
 /** Every request of the view extension, in either direction. */
-export interface Methods extends StateMethods, IdentityMethods, FilesMethods, ConvertMethods, DownloadMethods, ViewMethods {}
+export interface Methods extends StateMethods, IdentityMethods, FilesMethods, ConvertMethods, DownloadMethods, ViewMethods, FramesMethods {}
 
 export type MethodName = keyof Methods;
 
 export interface Notifications {
   "agentpages/state/committed": { params: Committed };
+  "agentpages/frames/send": { params: FrameMessage };
+  "agentpages/frames/receive": { params: FrameMessage };
   "agentpages/presence/set": { params: PresenceSetParams };
   "agentpages/presence/others": { params: PresenceOthersParams };
 }
@@ -47,10 +50,13 @@ export const METHODS: { readonly [M in MethodName]: MethodInfo<M> } = {
   "agentpages/doc/import": { feature: null, to: "host", mutates: true },
   "agentpages/pages/download": { feature: null, to: "host", mutates: false },
   "agentpages/view/reveal": { feature: null, to: "view", mutates: false },
+  "agentpages/frames/open": { feature: "frames", to: "host", mutates: false },
 };
 
 export const NOTIFICATIONS: { readonly [N in NotificationName]: MethodRoute } = {
   "agentpages/state/committed": { feature: "state", to: "view" },
+  "agentpages/frames/send": { feature: "frames", to: "host" },
+  "agentpages/frames/receive": { feature: "frames", to: "view" },
   "agentpages/presence/set": { feature: "presence", to: "host" },
   "agentpages/presence/others": { feature: "presence", to: "view" },
 };

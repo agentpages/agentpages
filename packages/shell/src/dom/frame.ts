@@ -1,7 +1,8 @@
-import { mount, postTo, type StoreLink } from "@agentpages/host";
+import { type FrameOpening, mount, postTo } from "@agentpages/host";
 import type { Capability, McpUiPermissions } from "@agentpages/protocol";
 import { isRecord } from "../records.js";
-import type { ShellPorts } from "../types.js";
+import { readOpened } from "../machine/opened.js";
+import type { ShellLink, ShellPorts } from "../types.js";
 import type { Make } from "./make.js";
 
 /**
@@ -21,14 +22,28 @@ const SANDBOX = "allow-scripts allow-same-origin";
 export interface Stage {
   /** Where the frame goes. */
   element: HTMLElement;
-  link: StoreLink;
+  link: ShellLink;
   url: string;
   /** The view this tab is to the others, whatever version of the page it shows. */
   viewId: string;
   capability: Capability;
   /** Whether the page may save files to the viewer's computer. */
   downloads: boolean;
+  id: () => string;
 }
+
+const FAILURES: ReadonlyMap<string, Extract<FrameOpening, { error: string }>> = new Map([
+  ["not-found", { error: "NotFound" }],
+  ["private", { error: "Forbidden" }],
+]);
+
+/** Opens a page by its link for the viewer, to be shown in a frame of the view at `within`, the origin of its frame. */
+const opener =
+  ({ link, url, id }: Pick<Stage, "link" | "url" | "id">, within: string) =>
+  async (embedded: string): Promise<FrameOpening> => {
+    const opened = readOpened(await link.open({ url: embedded, requestId: id(), within }), url);
+    return typeof opened === "string" ? (FAILURES.get(opened) ?? { error: "Unavailable" }) : { page: opened.page, access: opened.access, src: opened.src };
+  };
 
 const allowed = (permissions: McpUiPermissions, origin: string): string[] => {
   const asked: Record<string, unknown> = { ...permissions };
@@ -53,14 +68,14 @@ const letIn = (frame: HTMLIFrameElement): void => {
 
 /** Puts a page into a sandboxed frame on the stage and serves it there. */
 export const embedOn =
-  (make: Make, { element, downloads, ...serving }: Stage): ShellPorts["embed"] =>
+  (make: Make, { element, id, downloads, ...serving }: Stage): ShellPorts["embed"] =>
   ({ src, title, version, permissions, access }, on) => {
     const frame = make("iframe", {
       attributes: { title, sandbox: downloads ? `${SANDBOX} allow-downloads` : SANDBOX, referrerpolicy: "no-referrer", ...allowOf(permissions, src), src },
     });
     frame.addEventListener("load", () => { letIn(frame); }, { once: true });
     element.append(frame);
-    const mounted = mount({ ...serving, frame, version, access, on });
+    const mounted = mount({ ...serving, frame, version, access, on, open: opener({ ...serving, id }, new URL(src).origin) });
     return {
       close: () => mounted.close(),
       remove: () => {

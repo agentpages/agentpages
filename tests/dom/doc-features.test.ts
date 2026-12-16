@@ -1,8 +1,7 @@
 import { TextSelection } from "prosemirror-state";
 import { expect, test } from "vitest";
-import { asAgent, readByAgent, seeded, together, type Typist } from "../support/doc-company.ts";
+import { agentAt, seeded, together, type Typist } from "../support/doc-company.ts";
 import { box, page, press, type } from "../support/doc-editor.ts";
-import { docEdit } from "../support/documents.ts";
 import { inTurn } from "../support/store.ts";
 
 interface Desk {
@@ -23,7 +22,7 @@ const desk = async (): Promise<Desk> => {
   const [only] = doc.people;
   if (only === undefined) throw new Error("Nobody opened the document.");
   const person = only.opened;
-  let edits = 300;
+  const agent = agentAt(doc, 300);
   const sees = (): string[] => page(person).map((line) => line.replaceAll("|", ""));
   return {
     person,
@@ -37,15 +36,10 @@ const desk = async (): Promise<Desk> => {
       });
     },
     agent: async (...ops) => {
-      edits += 1;
-      await asAgent(doc, docEdit(edits, ...ops));
-      await doc.rest();
+      await agent.edit(...ops);
       return sees();
     },
-    read: async () => {
-      await doc.rest();
-      return (await readByAgent(doc)).split("\n").filter((line) => !line.startsWith("@"));
-    },
+    read: agent.read,
   };
 };
 

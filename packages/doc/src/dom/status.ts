@@ -22,7 +22,7 @@ const wordsOf = ({ readOnly, loaded, current, foreign, stopped, saved }: Telling
     [readOnly && !saved, "Read only. Your last changes are not saved."],
     [!loaded, isLong ? "Loading…" : ""],
     [foreign, "This page is newer than its editor. Reload to write."],
-    [stopped === "block", "That block is too large to be moved at once. Shorten it, or split it, and try again."],
+    [stopped === "block", "That block is too large to be saved at once. Shorten it, or split it, and try again."],
     [stopped === "row", "That row is too large to be saved at once. Shorten it, or split its merged cells, and try again."],
     [!current, readOnly ? "Offline" : "Offline, will save when reconnected"],
     [!saved && isLong, "Saving…"],

@@ -7,7 +7,7 @@ beforeEach(() => {
 });
 
 test("[RENDER-11] a picture is taken once the page is loaded and has asked for nothing for 500 ms", async () => {
-  const { calls, picture, taken } = taking({}, 30);
+  const { calls, picture, taken } = taking({}, { y: 30 });
   await pass(500);
   const before = [...calls];
   await pass(499);
@@ -17,7 +17,7 @@ test("[RENDER-11] a picture is taken once the page is loaded and has asked for n
   expect(before).toStrictEqual(["loaded", "scrollTo 30"]);
   expect(early).toBe(false);
   expect(calls).toStrictEqual(["loaded", "scrollTo 30", "scrollTo 30", "capture", "measure"]);
-  await expect(picture).resolves.toStrictEqual({ data: "UE5H", settled: true, page: { width: 800, height: 2000 }, diagnostics: [], diagnosticsTruncated: false });
+  await expect(picture).resolves.toStrictEqual({ kind: "picture", picture: { data: "UE5H", size: { width: 800, height: 600 }, settled: true, page: { width: 800, height: 2000 }, diagnostics: [], diagnosticsTruncated: false } });
 });
 
 test("[RENDER-11] a request that is pending holds the picture back until 500 ms after its end", async () => {
@@ -36,7 +36,7 @@ test("[RENDER-11] a request that is pending holds the picture back until 500 ms 
 
   expect(early).toBe(false);
   expect(taken()).toBe(true);
-  await expect(picture).resolves.toMatchObject({ settled: true });
+  await expect(picture).resolves.toMatchObject({ picture: { settled: true } });
 });
 
 test("[RENDER-11] a request that comes and goes starts the 500 ms anew", async () => {
@@ -59,14 +59,44 @@ test("[RENDER-12] a picture of a page that does not settle is taken all the same
   await pass(1);
 
   expect(early).toBe(false);
-  await expect(picture).resolves.toMatchObject({ settled: false, data: "UE5H" });
+  await expect(picture).resolves.toMatchObject({ picture: { settled: false, data: "UE5H" } });
 });
 
 test("[RENDER-12] a picture of a page whose fonts never load is taken all the same", async () => {
   const { picture } = taking({ loaded: () => new Promise(() => {}) });
   await pass(10_000);
 
-  await expect(picture).resolves.toMatchObject({ settled: false });
+  await expect(picture).resolves.toMatchObject({ picture: { settled: false } });
+});
+
+const WIDE = { x: 100, y: 0, width: 400, height: 100 };
+
+/** What a picture is of, when the block that is asked for is there. */
+const clipsOf = async (box: typeof WIDE, crop?: typeof WIDE): Promise<unknown[]> => {
+  const { clips, picture } = taking({ showBlock: () => Promise.resolve(box) }, { block: { id: "b1", ...(crop && { crop }) } });
+  await pass(1000);
+  await picture;
+  return clips;
+};
+
+test("[RENDER-28] [RENDER-29] a block is shown alone, as large as fits in the window and at most 4 times its size", async () => {
+  expect(await clipsOf(WIDE)).toStrictEqual([{ ...WIDE, scale: 2 }]);
+  expect(await clipsOf({ x: 0, y: 0, width: 400, height: 1200 })).toStrictEqual([{ x: 0, y: 0, width: 400, height: 1200, scale: 0.5 }]);
+  expect(await clipsOf({ x: 0, y: 0, width: 10, height: 10 })).toStrictEqual([{ x: 0, y: 0, width: 10, height: 10, scale: 4 }]);
+});
+
+test("[RENDER-28] a crop is a part of the block, without what is beyond its edge, and never nothing", async () => {
+  expect(await clipsOf(WIDE, { x: 0.5, y: 0.5, width: 0.25, height: 0.5 })).toStrictEqual([{ x: 300, y: 50, width: 100, height: 50, scale: 4 }]);
+  expect(await clipsOf(WIDE, { x: 0.5, y: 0, width: 1, height: 1 })).toStrictEqual([{ x: 300, y: 0, width: 200, height: 100, scale: 4 }]);
+  expect(await clipsOf(WIDE, { x: 1, y: 0, width: 0, height: 1 })).toStrictEqual([{ x: 500, y: 0, width: 1, height: 100, scale: 4 }]);
+});
+
+test("[RENDER-27] a page that does not show the block has no picture of it, once it has settled", async () => {
+  const { calls, picture } = taking({}, { block: { id: "b1" } });
+  await pass(1000);
+
+  await expect(picture).resolves.toStrictEqual({ kind: "no-block" });
+  expect(calls).toStrictEqual(["loaded", "showBlock b1", "showBlock b1"]);
 });
 
 test("[RENDER-17] a page that crashes fails its picture at once", async () => {
@@ -86,7 +116,7 @@ test.each([
   const { picture } = taking({ measure: () => Promise.resolve(said) });
   await pass(1000);
 
-  await expect(picture).resolves.toMatchObject({ page: size });
+  await expect(picture).resolves.toMatchObject({ picture: { page: size } });
 });
 
 test("[RENDER-13] what a page throws and what it writes as an error are script errors", () => {

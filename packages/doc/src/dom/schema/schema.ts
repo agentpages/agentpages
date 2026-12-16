@@ -1,4 +1,5 @@
 import { type AtomName, type BlockName, depthOf, type DocSchema, isKind, type MarkName, schema as base, type TablePart } from "@agentpages/prose";
+import { BLOCK_ATTRIBUTE } from "@agentpages/protocol";
 import { type Attrs, type DOMOutputSpec, type MarkSpec, type Node, type NodeSpec, Schema } from "prosemirror-model";
 import { TABLE_SHOWN } from "../tables/schema.js";
 import { attrsOf, isFootnote, isToggle } from "./blocks.js";
@@ -6,7 +7,7 @@ import { attrsOf, isFootnote, isToggle } from "./blocks.js";
 /** What every block says in the DOM: the id it is addressed by, and all that another editor needs to read it back. */
 const placeOf = (block: Node): Attrs => {
   const { id, align } = attrsOf(block);
-  return { "data-block": id, "data-depth": depthOf(block), "data-align": align };
+  return { [BLOCK_ATTRIBUTE]: id, "data-depth": depthOf(block), "data-align": align };
 };
 
 /** What sets the number of the first item of a list. The style sheet counts on from it. */
@@ -46,12 +47,21 @@ const textOf = (block: Node): DOMOutputSpec => {
   return tag === undefined ? itemOf(block) : [tag, attrs, 0];
 };
 
+/** A picture as another editor reads it back: the file it shows is its `data-file`. */
+const pictureOf = (block: Node): DOMOutputSpec => {
+  const { file, alt, caption, width } = attrsOf(block);
+  const style = width === null ? {} : { style: `width: ${String(Number(width))}px` };
+  return ["figure", { ...placeOf(block), ...style, "data-kind": "picture", "data-file": file, "data-alt": alt }, ["figcaption", String(caption)]];
+};
+
 const SHOWN: Record<Exclude<BlockName, "table">, Pick<NodeSpec, "toDOM" | "defining">> = {
   textblock: { defining: true, toDOM: textOf },
   divider: { toDOM: (block) => ["hr", placeOf(block)] },
   contents: { toDOM: (block) => ["nav", { ...placeOf(block), "data-kind": "contents", "aria-label": "Table of contents" }] },
   end: { toDOM: () => ["div", { hidden: "" }] },
   pending: { toDOM: (block) => ["div", { ...placeOf(block), "data-kind": "pending", "data-intent": attrsOf(block).intent }, String(block.attrs.intent)] },
+  picture: { toDOM: pictureOf },
+  embed: { toDOM: (block) => ["div", { ...placeOf(block), "data-kind": "embed", "data-url": attrsOf(block).url }] },
 };
 
 const NODES: Record<BlockName | TablePart | AtomName | "doc" | "text", NodeSpec> = {
@@ -60,6 +70,8 @@ const NODES: Record<BlockName | TablePart | AtomName | "doc" | "text", NodeSpec>
   divider: { ...base.nodes.divider.spec, ...SHOWN.divider },
   contents: { ...base.nodes.contents.spec, ...SHOWN.contents },
   pending: { ...base.nodes.pending.spec, ...SHOWN.pending },
+  picture: { ...base.nodes.picture.spec, ...SHOWN.picture },
+  embed: { ...base.nodes.embed.spec, ...SHOWN.embed },
   end: { ...base.nodes.end.spec, ...SHOWN.end },
   table: { ...base.nodes.table.spec, ...TABLE_SHOWN.table },
   row: { ...base.nodes.row.spec, ...TABLE_SHOWN.row },

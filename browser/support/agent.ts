@@ -20,6 +20,8 @@ export interface Doc {
   markdown: (tab?: string) => Promise<string>;
   /** The document as an agent reads it, with the lines of ids but not their hashes. */
   text: () => Promise<string>;
+  /** Stores a file of the page as an agent does. */
+  put: (file: { id: string; mimeType: string; bytes: Uint8Array }) => Promise<void>;
   /** Edits the document as an agent does, and returns the lines of what changed. */
   edit: (...ops: unknown[]) => Promise<string>;
   /** The same in another tab. */
@@ -55,15 +57,19 @@ const lineOf = ({ attrs, textContent }: Node): string => {
   return `${String(attrs.kind)}: ${textContent}${depth === 0 ? "" : ` < ${String(depth)}`}`;
 };
 
-const docAt = (call: Call, { pageId, url }: Pick<Doc, "pageId" | "url">): Doc => {
+type Address = Pick<Doc, "pageId" | "url">;
+
+const docAt = (call: Call, { pageId, url }: Address): Doc => {
   const body = async (): Promise<Text> =>
     bodyOf((await call(TOOL_SCHEMAS.state_get.result, ["state_get", { pageId, scope: "page", ...MAIN_TEXT }])).state);
   const editIn = async (tab: string, ops: unknown[]): Promise<string> =>
     (await call(TOOL_SCHEMAS.doc_edit.result, ["doc_edit", { opId: randomUUID(), pageId, tab, ops }])).text;
+  const view = async (asked: unknown, tab = "main"): Promise<string> => (await call(TOOL_SCHEMAS.doc_read.result, ["doc_read", { pageId, view: asked, tab }])).text;
   return {
     pageId,
     url,
     body,
+    view,
     read: async () => blocksIn(await body()).map(lineOf),
     write: async (id, said) => {
       const now = await body();
@@ -71,7 +77,6 @@ const docAt = (call: Call, { pageId, url }: Pick<Doc, "pageId" | "url">): Doc =>
       await call(TOOL_SCHEMAS.state_commit.result, ["state_commit", { pageId, scope: "page", opId: randomUUID(), ops: [{ op: "merge", ...MAIN_TEXT, update }] }]);
     },
     threads: async () => (await call(TOOL_SCHEMAS.comments_list.result, ["comments_list", { pageId }])).threads,
-    view: async (view, tab) => (await call(TOOL_SCHEMAS.doc_read.result, ["doc_read", { pageId, view, ...(tab === undefined ? {} : { tab }) }])).text,
     commit: async (...ops) => {
       await call(TOOL_SCHEMAS.state_commit.result, ["state_commit", { pageId, scope: "page", opId: randomUUID(), ops }]);
     },
@@ -84,14 +89,11 @@ const docAt = (call: Call, { pageId, url }: Pick<Doc, "pageId" | "url">): Doc =>
     },
     edit: (...ops) => editIn("main", ops),
     editIn,
-    text: async () => {
-      const { text } = await call(TOOL_SCHEMAS.doc_read.result, ["doc_read", { pageId, view: { kind: "document" } }]);
-      return text.split("\n").slice(1).map((line) => line.replace(/^@\w+ [0-9a-f]{8} ?/u, "@ ").trimEnd()).join("\n");
+    put: async ({ id, mimeType, bytes }) => {
+      await call(TOOL_SCHEMAS.files_put.result, ["files_put", { opId: randomUUID(), pageId, id, name: id, mimeType, blob: Buffer.from(bytes).toString("base64") }]);
     },
-    markdown: async (tab) => {
-      const { text } = await call(TOOL_SCHEMAS.doc_read.result, ["doc_read", { pageId, view: { kind: "document" }, ...(tab === undefined ? {} : { tab }) }]);
-      return text.split("\n").filter((line) => !line.startsWith("@")).join("\n");
-    },
+    text: async () => (await view({ kind: "document" })).split("\n").slice(1).map((line) => line.replace(/^@\w+ [0-9a-f]{8} ?/u, "@ ").trimEnd()).join("\n"),
+    markdown: async (tab) => (await view({ kind: "document" }, tab)).split("\n").filter((line) => !line.startsWith("@")).join("\n"),
   };
 };
 
@@ -99,21 +101,26 @@ const docAt = (call: Call, { pageId, url }: Pick<Doc, "pageId" | "url">): Doc =>
 export interface Agent {
   /** Publishes a document with these paragraphs, by their ids. */
   publish: (paragraphs?: Record<string, Said>) => Promise<Doc>;
-  /** Publishes a page of this html, and resolves with its link. */
-  publishHtml: (html: string) => Promise<string>;
+  /** Publishes a page of HTML that is named Sales. */
+  publishHtml: (html: string) => Promise<Address>;
+  /** Lets anyone with the link of a page view it. */
+  share: (pageId: string) => Promise<void>;
 }
 
-const publishAs = (call: Call, content: object): Promise<Pick<Doc, "pageId" | "url">> =>
-  call(TOOL_SCHEMAS.pages_publish.result, ["pages_publish", { opId: randomUUID(), pageId: randomUUID(), baseVersion: 0, title: "Plan", content }]);
+const publishAs = (call: Call, page: { title: string; content: object }): Promise<Address> =>
+  call(TOOL_SCHEMAS.pages_publish.result, ["pages_publish", { opId: randomUUID(), pageId: randomUUID(), baseVersion: 0, ...page }]);
 
 export const agentOn = async (deployment: Deployment): Promise<Agent> => {
   const call = await callerAt(deployment);
   return {
     publish: async (paragraphs = {}) => {
-      const doc = docAt(call, await publishAs(call, { kind: "type", typeId: "doc", typeVersion: 1 }));
+      const doc = docAt(call, await publishAs(call, { title: "Plan", content: { kind: "type", typeId: "doc", typeVersion: 1 } }));
       await Object.entries(paragraphs).reduce((before, [id, text]) => before.then(() => doc.write(id, text)), Promise.resolve());
       return doc;
     },
-    publishHtml: async (html) => (await publishAs(call, { kind: "html", html: `<!doctype html>${html}`, csp: {} })).url,
+    publishHtml: (html) => publishAs(call, { title: "Sales", content: { kind: "html", html: `<!doctype html>${html}`, csp: {} } }),
+    share: async (pageId) => {
+      await call(TOOL_SCHEMAS.pages_set_access.result, ["pages_set_access", { opId: randomUUID(), pageId, access: "link-read" }]);
+    },
   };
 };

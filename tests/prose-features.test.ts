@@ -1,10 +1,8 @@
 import { expect, test } from "vitest";
 import type { Node } from "prosemirror-model";
 import type { DocOp } from "@agentpages/protocol";
-import { docFrom, done, idsIn, markdownOf, textOf } from "./support/prose.ts";
+import { done, idsIn, markdownOf, textOf, written } from "./support/prose.ts";
 import { shapes } from "./support/prose-plan.ts";
-
-const written = (markdown: string): Node => done(docFrom(""), { op: "insert", at: { root: true }, side: "end", content: { markdown } }).doc;
 
 const after = (doc: Node, ...ops: DocOp[]): Node => done(doc, ...ops).doc;
 

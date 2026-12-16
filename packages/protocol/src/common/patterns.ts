@@ -12,6 +12,9 @@ export const NAME_PATTERN: RegExp = /^[\s\S]{1,255}$/u;
 /** `description` and `quote`: at most 1024 characters. */
 export const DESCRIPTION_PATTERN: RegExp = /^[\s\S]{0,1024}$/u;
 
+/** The `url` of a page that a view asks to show: at most 2048 characters. */
+export const FRAME_URL_PATTERN: RegExp = /^[\s\S]{0,2048}$/u;
+
 /** `body` and a text of `guides`: at most 65536 characters. */
 export const BODY_PATTERN: RegExp = /^[\s\S]{0,65536}$/u;
 

@@ -84,7 +84,7 @@ const mountFixture = async (fixture: ShelfFixture, bytes: Uint8Array): Promise<H
   const followers = new Map<string, LiveFollower>();
   const state = makeState(fixture, followers);
   const first = fixture.first ?? MAIN;
-  const editor = mountDocEditor(element, {
+  const editor = mountDocEditor(element, { scriptsOrigin: "https://scripts.example",
     state,
     timers: manualTimers(),
     random: () => 0.5,
@@ -213,7 +213,7 @@ test("[DOC-37] a mention chip shows @someone when no viewer is signed in", async
 });
 
 test("[DOC-36] docType includes the chips guide", () => {
-  expect(docType("").guides.chips).toContain(":date[2026-09-29]");
+  expect(docType("", { scriptsOrigin: "https://scripts.example" }).guides.chips).toContain(":date[2026-09-29]");
 });
 
 test("[DOC-36] [DOC-37] [DOC-38] [DOC-24] pasting chip HTML keeps valid chips and rejects invalid dates", () => {

@@ -3,6 +3,7 @@ import { insertContents, insertDivider, insertFootnote } from "../keys/insert.js
 import type { Edit } from "../keys/edits.js";
 import { become } from "../keys/kinds.js";
 import { insertTable } from "../tables/commands.js";
+import { visualChoices } from "../visuals/choices.js";
 import type { Choice } from "./make.js";
 
 /** Something a menu does to the document. */
@@ -44,15 +45,22 @@ export const KIND_CHOICES: readonly KindChoice[] = [
   { label: "Code", icon: "code", words: "pre block", attrs: { kind: "code" }, edit: become("code") },
 ];
 
+/** Whether the page can store pictures, and show other pages. */
+export interface Insertable {
+  canStore: boolean;
+  canFrame: boolean;
+}
+
 const isSmall = ({ label }: EditChoice): boolean => /Heading [4-6]/u.test(label);
 
 /** What can be inserted at the caret. */
-export const insertChoices = (random: () => number): InsertChoice[] => [
+export const insertChoices = ({ random, ...can }: Insertable & { random: () => number }): InsertChoice[] => [
   ...KIND_CHOICES.filter((choice) => !isSmall(choice)),
   { label: "Table", icon: "table", words: "grid rows columns cells", edit: insertTable },
   { label: "Divider", icon: "divider", words: "line rule", edit: insertDivider },
   { label: "Table of contents", icon: "contents", words: "toc outline", edit: insertContents },
   { label: "Footnote", sign: "1", words: "note reference", edit: insertFootnote(random) },
+  ...visualChoices(can),
   ...KIND_CHOICES.filter(isSmall),
 ];
 

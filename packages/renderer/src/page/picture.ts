@@ -1,5 +1,6 @@
-import type { Picture } from "@agentpages/server";
+import type { Picture, Rendered } from "@agentpages/server";
 import type { Task } from "../messages.js";
+import { type Box, type Clip, clipOf } from "./part.js";
 import type { Watch } from "./watch.js";
 
 /** A page that is open in a browser. */
@@ -8,16 +9,27 @@ export interface OpenPage {
   loaded(): Promise<unknown>;
   /** Shows what is this many pixels down the page. */
   scrollTo(y: number): Promise<unknown>;
+  /** Shows all of a block, in a window that is made higher when it has to be, and says where it is. Nothing when there is none. */
+  showBlock(id: string): Promise<Box | null>;
   /** The size the page says it has, which may be anything. */
   measure(): Promise<{ width: unknown; height: unknown }>;
-  /** A PNG of what the browser shows, or a PDF of the page, as base64. */
-  capture(): Promise<string>;
+  /** A PNG of what the browser shows or of a part of it, or a PDF of the page. */
+  capture(clip?: Clip): Promise<Pick<Picture, "data" | "size">>;
 }
 
-const settled = async (page: OpenPage, { quiet, y }: Pick<Watch, "quiet"> & Pick<Task, "y">): Promise<true> => {
+type Place = Pick<Task, "y" | "block">;
+
+/** Shows what the picture is of, and says where it is when it is a block. */
+const arrive = async (page: OpenPage, { y, block }: Place): Promise<Box | null> => {
+  if (block !== undefined) return page.showBlock(block.id);
+  await page.scrollTo(y);
+  return null;
+};
+
+const settled = async (page: OpenPage, { quiet, ...place }: Pick<Watch, "quiet"> & Place): Promise<true> => {
   await quiet();
   await page.loaded();
-  await page.scrollTo(y);
+  await arrive(page, place);
   await quiet();
   return true;
 };
@@ -29,15 +41,18 @@ const late = (ms: number): Promise<false> =>
 
 const countOf = (value: unknown): number => (Number.isSafeInteger(value) ? Math.max(Number(value), 0) : 0);
 
-interface Taking extends Pick<Task, "y" | "settleTimeoutMs"> {
+interface Taking extends Omit<Task, "address" | "theme"> {
   watch: Watch;
 }
 
-/** Takes a picture of a page once it has settled, or when it has not settled in time. */
-export const takePicture = async (page: OpenPage, { watch, y, settleTimeoutMs }: Taking): Promise<Picture> => {
-  const inTime = await Promise.race([settled(page, { quiet: watch.quiet, y }), late(settleTimeoutMs)]);
-  await page.scrollTo(y);
-  const data = await page.capture();
+type Taken = Extract<Rendered, { kind: "picture" | "no-block" }>;
+
+/** Takes a picture of a page, or of a block of it, once it has settled, or when it has not settled in time. */
+export const takePicture = async (page: OpenPage, { watch, settleTimeoutMs, viewport, ...place }: Taking): Promise<Taken> => {
+  const inTime = await Promise.race([settled(page, { quiet: watch.quiet, ...place }), late(settleTimeoutMs)]);
+  const box = await arrive(page, place);
+  if (place.block !== undefined && box === null) return { kind: "no-block" };
+  const taken = await (box === null ? page.capture() : page.capture(clipOf(box, { crop: place.block?.crop, window: viewport })));
   const { width, height } = await page.measure();
-  return { data, settled: inTime, page: { width: countOf(width), height: countOf(height) }, ...watch.collected() };
+  return { kind: "picture", picture: { ...taken, settled: inTime, page: { width: countOf(width), height: countOf(height) }, ...watch.collected() } };
 };

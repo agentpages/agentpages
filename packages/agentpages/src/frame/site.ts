@@ -6,7 +6,7 @@ import type { Opening } from "../open/page.js";
 import { IDS } from "../app/ids.js";
 import { framePolicy } from "./csp.js";
 import { OPENING } from "./opening.js";
-import { pageOfOrigin } from "./origin.js";
+import { frameOrigin, pageOfOrigin } from "./origin.js";
 import type { Addressing } from "./ticket.js";
 
 export interface FrameContext extends Addressing {
@@ -31,10 +31,11 @@ const view = async ({ origin, tickets, now, openPage }: FrameContext, { pageId, 
   const ticket = tickets.unseal(pageId, sealed);
   if (ticket === null) return refusal(404);
   if (now() > ticket.exp) return refusal(410);
-  const { answer, opened } = await openPage({ ...ticket, requestId: IDS.id() });
+  const { within, ...asked } = ticket;
+  const { answer, opened } = await openPage({ ...asked, requestId: IDS.id() });
   if (opened === undefined) return refusal(statusOf(answer));
   if (opened.page.version !== ticket.version) return refusal(409);
-  return htmlResponse(opened.view.html, { [CSP]: framePolicy(origin, opened.view.csp) });
+  return htmlResponse(opened.view.html, { [CSP]: framePolicy(origin, { csp: opened.view.csp, within }) });
 };
 
 /**
@@ -62,7 +63,7 @@ const frameSite = (context: FrameContext, pageId: string): Site => ({
         name: "opening",
         method: "GET",
         path: /^\/frame$/u,
-        answer: (request) => (isForTab(request) ? refusal(403) : htmlResponse(OPENING)),
+        answer: (request) => (isForTab(request) ? refusal(403) : htmlResponse(OPENING, { [CSP]: framePolicy(context.origin, { within: frameOrigin(context.origin, "*") }) })),
       },
       {
         name: "frame",

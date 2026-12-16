@@ -11,8 +11,8 @@ const FIELD_RULES: Record<string, RuleName> = {
   threadId: "id",
   fileId: "id",
   format: "id",
-  part: "id",
   requestId: "id",
+  frame: "id",
   pageId: "uuid",
   opId: "uuid",
   viewId: "uuid",
@@ -34,6 +34,10 @@ const FIELD_RULES: Record<string, RuleName> = {
   state: "base64",
   limit: "limit",
   cursor: "cursor",
+  "agentpages/frames/open.url": "frameUrl",
+  "agentpages/pages/export.part": "id",
+  "pages_export.part": "id",
+  "agentpages/pages/download.part": "id",
   "Capability.version": "version",
   "DocQuote.find": "quote",
   "DocView.text": "quote",
@@ -66,6 +70,10 @@ const FIELD_RULES: Record<string, RuleName> = {
   "where.text": "quote",
   "viewport.width": "side",
   "viewport.height": "side",
+  "crop.x": "share",
+  "crop.y": "share",
+  "crop.width": "share",
+  "crop.height": "share",
 };
 
 /** Sections 5.7 and 5.8: the id of a block or an element is what the Store finds it by, and any text can be looked for. */
@@ -92,7 +100,7 @@ const LIST_BOUNDS: Record<string, Bounds> = {
   diagnostics: { min: 0, max: numberIn(/At most (\d+) diagnostics are returned/u) },
 };
 
-/** Fields the tables use in shorthand and no `ts` block declares. */
+/** Fields the tables use in shorthand, which no `ts` block declares, or only as something else. */
 const UNDECLARED_FIELDS: Record<string, string> = {
   cursor: "string",
   limit: "number",
@@ -106,7 +114,6 @@ const UNDECLARED_FIELDS: Record<string, string> = {
   fileId: "string",
   format: "string",
   tab: "string",
-  part: "string",
 };
 
 const KEYWORDS: Record<string, string> = {
@@ -123,7 +130,7 @@ const declaredFields = new Map(
 );
 
 const fieldType = (name: string): string => {
-  const type = declaredFields.get(name) ?? UNDECLARED_FIELDS[name];
+  const type = UNDECLARED_FIELDS[name] ?? declaredFields.get(name);
   if (type === undefined) throw new Error(`The spec never gives ${name} a type.`);
   return type;
 };

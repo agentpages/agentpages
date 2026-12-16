@@ -20,6 +20,7 @@ const STATED = {
   nameFrom: numberIn(/`mimeType` are (\d+) to \d+ characters/u),
   nameTo: numberIn(/`mimeType` are \d+ to (\d+) characters/u),
   descriptionTo: numberIn(/`quote` are at most (\d+)\./u),
+  frameUrlTo: numberIn(/The `url` that a view asks for is at most (\d+) characters/u),
   bodyTo: numberIn(/`guides` are at most (\d+)\./u),
   reservedFormat: textIn(/A key of `exports` is an id, as in section 2\.1, other than `(\w+)`/u),
 };
@@ -137,12 +138,7 @@ const isClockReading = (text: string): boolean => isReading(text, 31);
 const isTimestamp = (text: string): boolean => isReading(text, daysIn(fieldOf(text, "YYYY"), fieldOf(text, "MM")));
 
 const isReading = (text: string, days: number): boolean =>
-  fitsTemplate(text) &&
-  within(fieldOf(text, "MM"), [1, 12]) &&
-  within(fieldOf(text, "DD"), [1, days]) &&
-  within(fieldOf(text, "HH"), [0, 23]) &&
-  within(fieldOf(text, "mm"), [0, 59]) &&
-  within(fieldOf(text, "ss"), [0, 59]);
+  fitsTemplate(text) && within(fieldOf(text, "MM"), [1, 12]) && within(fieldOf(text, "DD"), [1, days]) && within(fieldOf(text, "HH"), [0, 23]) && within(fieldOf(text, "mm"), [0, 59]) && within(fieldOf(text, "ss"), [0, 59]);
 
 const padded = (value: number, width: number): string => String(value).padStart(width, "0");
 
@@ -205,12 +201,7 @@ const looseBase64s: fc.Arbitrary<string> = fc
 
 const BASE64_EXTREMES = ["=", "==", "A===", "AA==", "AB==", "AAA=", "AAB=", "AAAA", "A", "AA", "AAA", "AA=A", "===="];
 
-const numbers: fc.Arbitrary<unknown> = fc.oneof(
-  fc.integer(),
-  fc.double({ noNaN: true, noDefaultInfinity: true }),
-  fc.constantFrom(-1, 0, 1, 99, 100, 101, 0.5, MAX_COUNT, MAX_COUNT + 1),
-  fc.jsonValue(),
-);
+const numbers: fc.Arbitrary<unknown> = fc.oneof(fc.integer(), fc.double({ noNaN: true, noDefaultInfinity: true }), fc.constantFrom(-1, 0, 1, 99, 100, 101, 0.5, MAX_COUNT, MAX_COUNT + 1), fc.jsonValue());
 
 const integerRule = (min: number, max: number): Rule => ({
   base: "number",
@@ -218,6 +209,9 @@ const integerRule = (min: number, max: number): Rule => ({
   valid: fc.oneof(fc.integer({ min, max: Math.min(max, min + 5) }), fc.integer({ min, max }), fc.constantFrom(min, max)),
   near: numbers,
 });
+
+/** Section 5.5: a share of a width or a height, from 0 to 1. */
+const share: Rule = { base: "number", accepts: (value) => typeof value === "number" && value >= 0 && value <= 1, valid: fc.double({ min: 0, max: 1, noNaN: true }), near: numbers };
 
 const whole: Rule = { base: "number", accepts: Number.isInteger, valid: fc.integer(), near: numbers };
 
@@ -278,11 +272,13 @@ export const RULES = {
   version: stringRule({ accepts: isVersion, valid: versions, extremes: ["0.1", "1", "1.", ".1", "1.2.3"] }),
   name: sized(STATED.nameFrom, STATED.nameTo),
   description: sized(0, STATED.descriptionTo),
+  frameUrl: sized(0, STATED.frameUrlTo),
   body: sized(0, STATED.bodyTo),
   cursor: stringRule({ accepts: isCursor, valid: fc.string(), extremes: [" ~", "\u001F", "\u007F", "\u00E9"] }),
   quote: stringRule({ accepts: (text) => /\S/u.test(text), valid: fc.string().map((text) => `${text}a`), extremes: [" ", "\n\t", " a "] }),
   count: integerRule(0, MAX_COUNT),
   side: integerRule(1, MAX_COUNT),
+  share,
   coordinate: integerRule(-BOARD_STATED.coordinate, BOARD_STATED.coordinate),
   boardSide: integerRule(1, BOARD_STATED.boardSide),
   columns: integerRule(1, BOARD_STATED.columns),

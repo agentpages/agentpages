@@ -59,11 +59,17 @@ export interface DocCellAttrs {
   rowspan?: number;
 }
 
+/** What a picture says: what it shows, for those who cannot see it, and the words under it. Its `width` and `align` are those of `set`. */
+export interface DocPictureAttrs {
+  alt?: string;
+  caption?: string;
+}
+
 /** How a whole document looks. */
 export interface DocLook {
   font?: DocFont;
   headingFont?: DocFont;
-  /** Of the document, or of a column in pixels. */
+  /** Of the document, or of a column or a picture in pixels. */
   width?: (typeof DOC_WIDTHS)[number] | number;
 }
 
@@ -86,7 +92,7 @@ export type DocOp =
   | { op: "move"; target: DocBlocks; at: DocTarget; side: DocSide }
   | ({ op: "replace"; target: DocTarget; content: DocContent } & DocGuard)
   | ({ op: "delete"; target: DocTarget } & DocGuard)
-  | ({ op: "set"; target: DocTarget } & DocAttrs & DocCellAttrs & DocLook)
+  | ({ op: "set"; target: DocTarget } & DocAttrs & DocCellAttrs & DocPictureAttrs & DocLook)
   | ({ op: "format"; target: DocTarget } & DocStyles);
 
 /**

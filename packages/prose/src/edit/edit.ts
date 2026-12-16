@@ -6,6 +6,7 @@ import { clashIn } from "./apply.js";
 import { changesFor } from "./changes.js";
 import { settled } from "./references.js";
 import type { EditResult, Edits } from "./types.js";
+import { filesShown, visualRefusal } from "./visuals.js";
 import { changedBy } from "./whole.js";
 
 const clashRefusal = ([first, second]: [number, number]): ProseRefusal => {
@@ -25,7 +26,9 @@ export const edit = (doc: Node, { ops, random, names }: Edits): EditResult => {
   const clash = clashIn(changes);
   if (clash !== undefined) return { refusal: clashRefusal(clash) };
   const transform = changedBy(doc, { changes, random });
+  const broken = visualRefusal(doc, transform.doc);
+  if (broken !== undefined) return { refusal: broken };
   const notices = new Set([...changes.flatMap((change) => change.notices), ...settled(transform, { was: doc, names })]);
   if (transform.doc.eq(doc)) return { refusal: NO_CHANGE };
-  return { transform, text: named(changeLines(doc, transform.doc), names), notices: [...notices] };
+  return { transform, text: named(changeLines(doc, transform.doc), names), notices: [...notices], files: filesShown(doc, transform.doc) };
 };

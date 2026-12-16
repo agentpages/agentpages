@@ -58,9 +58,6 @@ export const textOf = (doc: Node, view: Exclude<DocView, { kind: "since" }>): st
   return "text" in result ? result.text : result.refusal.message;
 };
 
-/** What an agent reads of a document, without the lines of ids. */
-export const markdownOf = (doc: Node): string => textOf(doc, { kind: "document" }).split("\n").filter((line) => !line.startsWith("@")).join("\n");
-
 const WORDS = ["plan", " ", "a", " b ", "*", "**", "_", "snake_case", "`", "``", "~", "~~", "#", "# ", "- ", "+ ", "1. ", "2) ", "> ", "[x]", "[ ] ", "](", "[", "]", "(", ")", "<", "<b>", "<u>", "</u>", "<mark>", "<details>", "</details>", "[^1]", "::toc", "&amp;", "&", "\\", "!", ":", "::pending[x]", ":a", "|", "---", "===", "```", "https://a.io/b", "www.a.io", "a@b.io", "^1", "\n", ".", ",", "é", "😀", "$x$", "\t", "“"];
 
 const links = ["https://a.io", "https://a.io/(b)", "mailto:a@b.io", "#k3f9a", "http://x/y_z*"];
@@ -145,6 +142,12 @@ export const idsIn = (doc: Node): string[] => doc.children.map(({ attrs }) => St
 export const matching = (pattern: RegExp): unknown => expect.stringMatching(pattern);
 
 export const containing = (text: string): unknown => expect.stringContaining(text);
+
+/** What an agent reads of a document, without the lines of ids. */
+export const markdownOf = (doc: Node): string => textOf(doc, { kind: "document" }).split("\n").filter((line) => !line.startsWith("@")).join("\n");
+
+/** An empty document after an agent wrote Markdown in it. */
+export const written = (markdown: string): Node => done(docFrom(""), { op: "insert", at: { root: true }, side: "end", content: { markdown } }).doc;
 
 const SAMPLE_TABLE = `# Plan
 

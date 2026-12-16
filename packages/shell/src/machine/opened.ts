@@ -15,7 +15,8 @@ export interface Entrance {
 /** What an answer to `open` means: a page to show, or what to tell the viewer instead. */
 export type OpenResult = Entrance | Notice;
 
-const SIGNED_IN: ReadonlyMap<unknown, boolean> = new Map([["viewer", true], ["anonymous", false]]);
+/** Whom a page is opened for, and whether they are signed in. A render opens the pages that its page shows in frames. */
+const SIGNED_IN: ReadonlyMap<unknown, boolean> = new Map([["viewer", true], ["anonymous", false], ["render", false]]);
 
 const WEB: ReadonlySet<string> = new Set(["http:", "https:"]);
 

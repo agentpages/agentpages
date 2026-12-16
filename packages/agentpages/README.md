@@ -23,7 +23,7 @@ const app = await open({ storage, wake, presences, holds: HOLD_LIMITS, origin: "
 const response = await app.fetch(request);
 ```
 
-`open` opens no socket: an HTTP server passes it each request, with the host the request named and the scheme of `origin` in its URL, and a `signal` that is aborted when the connection closes: the Store then no longer holds the request. It publishes every type of `types` that is missing or changed, and rejects when it cannot. Two versions of this package that share one storage publish their types again at each start: do not run them together. With `startBrowser` it renders pages, through [@agentpages/renderer](../renderer/README.md), and `close` ends the render that runs. `close` also answers every request the Store holds, so call it before the HTTP server waits for its last answers. `sweep` clears up to 1000 records that are past their retention; call it again until it resolves with 0.
+`open` opens no socket: an HTTP server passes it each request, with the host the request named and the scheme of `origin` in its URL, and a `signal` that is aborted when the connection closes: the Store then no longer holds the request. It publishes every type of `types` that is missing or changed, and rejects when it cannot, or when one names a source that [its policy](#security) would leave out. Two versions of this package that share one storage publish their types again at each start: do not run them together. With `startBrowser` it renders pages, through [@agentpages/renderer](../renderer/README.md), and `close` ends the render that runs. `close` also answers every request the Store holds, so call it before the HTTP server waits for its last answers. `sweep` clears up to 1000 records that are past their retention; call it again until it resolves with 0.
 
 ## Hosting it yourself
 
@@ -85,7 +85,7 @@ Any other host is refused with 403, in words that name the origin.
 - **The session.** The server sets no cookie: a browser sends those to every port of `localhost`. The [shell](../shell/README.md) keeps the session in `localStorage`, which only the main origin reads, and sends it as `Authorization: Session <session>`. Without the header a viewer is anonymous, and a header that is wrong is refused with 401. Another token ends every session and leaves the ids of viewers as they are.
 - **The ticket.** `/open` answers the address of the frame, which ends in a ticket for the view. The link and the viewer are sealed in it with AES-256-GCM, so the page learns neither. It lasts a minute, for one version of one page, and access is checked again when it is used.
 - **The pass.** A render proves with a pass that it may read one page, for a minute, as a viewer nobody knows. It is sealed as a ticket is, with a key of its own: a page can read its ticket, and a ticket is never a pass. It is in the address of the document around the page, which the page cannot read, and goes with each request as `Authorization: Render <pass>`.
-- **The policy.** A view gets the content security policy MCP Apps builds from its `csp`. A source that is not a plain scheme, host and port is left out, and so is one that covers the deployment.
+- **The policy.** A view gets the content security policy MCP Apps builds from its `csp`. A source that is not a plain scheme, host and port is left out, and so is one that covers the deployment. Every page may frame the origins of pages, and may be framed by the origin of the page it was opened `within`. What a frame holds first may be framed by any page: nothing of a page is in it.
 - **Who is who.** An `Authenticator` says which person a request is from. `tokenAuthenticator` knows one person, as an agent by the token and as a viewer by the session, which is made from the token. So they read and write in a browser what their agent published.
 - **Logs.** The logger gets every record of the Store, and one `HttpRecord` for each other HTTP request, which names the route and never the path. A request that `/open`, `/host` or `/view` passed to the Store has the record of the Store alone, and a cursor that moves has none.
 
@@ -94,7 +94,7 @@ Any other host is refused with 403, in words that name the origin.
 | Folder | What it holds |
 |---|---|
 | `app` | `open`, its options, the log and the capability |
-| `cli` | `run`, and the types it publishes: `types.ts` |
+| `cli` | `run`, and the types it publishes, with the origin their scripts come from: `types.ts` |
 | `auth` | The `Authenticator`, the token and the secrets |
 | `http` | Routes, refusals and the checks of a browser's POST |
 | `main` | What the main origin serves |

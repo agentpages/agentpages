@@ -54,7 +54,7 @@ const buildHarness = (docs: Document[], { access = "write", echo = false }: { ac
       return Promise.resolve(OK_COMMIT);
     },
   };
-  const editor = mountDocEditor(root, { state, timers: manualTimers(), random: () => 0.5, access, openLink: () => {}, first: MAIN });
+  const editor = mountDocEditor(root, { scriptsOrigin: "https://scripts.example", state, timers: manualTimers(), random: () => 0.5, access, openLink: () => {}, first: MAIN });
   onTestFinished(() => { editor.close(); root.remove(); });
   if (follower === undefined) throw new Error("Follower missing");
   return { root, editor, commits, follower };

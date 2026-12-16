@@ -17,5 +17,7 @@ export type EditResult =
       /** A line for each block that is new, changed or gone. */
       text: string;
       notices: string[];
+      /** The files of the page that the pictures and charts it made or changed show. */
+      files: string[];
     }
   | { refusal: ProseRefusal };
