@@ -49,7 +49,8 @@ interface Admitted extends Pick<Ticket, "url" | "visitor"> {
 
 /** The frame origin of the page that a view is of, or nothing when no page has the origin it says. */
 const framerOf = (origin: string, within: string | undefined): Pick<Ticket, "within"> => {
-  const parent = within === undefined || !URL.canParse(within) ? undefined : pageOfOrigin(origin, new URL(within));
+  const text = String(within);
+  const parent = URL.canParse(text) ? pageOfOrigin(origin, new URL(text)) : undefined;
   return parent === undefined ? {} : { within: frameOrigin(origin, parent) };
 };
 

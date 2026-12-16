@@ -1,7 +1,7 @@
 /** Rows of comma-separated text, or why it is not. */
 export type Csv = { rows: string[][] } | { error: string };
 
-const FIELD = /"((?:[^"]|"")*)"|([^,"\n]*)/uy;
+const FIELD = /(?:"((?:[^"]|"")*)"|[^,"\n]*)(?=[,\n]|$)/uy;
 
 interface Reading {
   text: string;
@@ -14,17 +14,17 @@ const fieldOf = (reading: Reading): string | undefined => {
   const found = FIELD.exec(reading.text);
   if (found === null) return undefined;
   reading.at = FIELD.lastIndex;
-  const [whole, quoted, plain = ""] = found;
+  const [whole, quoted] = found;
   reading.line += whole.split("\n").length - 1;
-  return quoted === undefined ? plain.trim() : quoted.replaceAll('""', '"');
+  return quoted === undefined ? whole.trim() : quoted.replaceAll('""', '"');
 };
 
 const rowOf = (reading: Reading): string[] | string => {
   const row: string[] = [];
   for (;;) {
     const field = fieldOf(reading);
+    if (field === undefined) return `Line ${String(reading.line)}: a quote is not closed, or text follows one.`;
     const next = reading.text[reading.at];
-    if (field === undefined || (next !== undefined && next !== "," && next !== "\n")) return `Line ${String(reading.line)}: a quote is not closed, or text follows one.`;
     row.push(field);
     reading.at += 1;
     if (next !== ",") return row;

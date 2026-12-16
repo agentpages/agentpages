@@ -104,10 +104,10 @@ const headingOf = (node: Node): Heading[] => {
 /** Text between brackets, which is not read as Markdown. */
 const labelOf = (text: string): PhrasingContent[] => [{ type: "html", value: text.replaceAll("[", "(").replaceAll("]", ")").replaceAll("\\", "/") }];
 
-const pictureOf = ({ attrs }: Node): Paragraph => {
-  const caption = String(attrs.caption);
-  return { type: "paragraph", children: [{ type: "image", url: `${FILE}${String(attrs.file)}`, alt: String(attrs.alt), title: caption === "" ? null : caption }] };
-};
+const pictureOf = ({ attrs }: Node): Paragraph => ({
+  type: "paragraph",
+  children: [{ type: "image", url: `${FILE}${String(attrs.file)}`, alt: String(attrs.alt), title: String(attrs.caption) }],
+});
 
 const LEAVES: Partial<Record<string, (node: Node) => BlockContent>> = {
   divider: () => ({ type: "thematicBreak" }),

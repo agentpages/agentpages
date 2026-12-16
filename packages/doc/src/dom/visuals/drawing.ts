@@ -11,7 +11,7 @@ export interface Labelling {
 const scopedAttr = ([name, value]: [string, string], scope: string): [string, string] => {
   if (name === "id") return [name, scope + value];
   if (name === "href" || name === "xlink:href") return [name, value.replace("#", `#${scope}`)];
-  return [name, value.replaceAll(/url\(\s*(['"]?)#/giu, `url($1#${scope}`)];
+  return [name, value.replaceAll(/url\(#/giu, `url(#${scope}`)];
 };
 
 const elementOf = ({ name, attrs, children }: XmlElement, scope: string): SVGElement => {

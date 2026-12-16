@@ -6,8 +6,9 @@ import { plainChange } from "./plain.js";
 import { cellsChange } from "./tables/route.js";
 
 const pictureChange = (doc: Node, op: DocOp): OpChange | undefined => {
-  const pictures = op.op === "set" ? picturesIn(doc, op) : [];
-  return op.op === "set" && pictures.length > 0 ? picturesSet(pictures, op) : undefined;
+  if (op.op !== "set") return undefined;
+  const pictures = picturesIn(doc, op);
+  return pictures.length > 0 ? picturesSet(pictures, op) : undefined;
 };
 
 /** What one op does to a document. */
