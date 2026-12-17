@@ -118,6 +118,7 @@ export interface ShellLink extends StoreLink {
     open(request: {
         url: string;
         requestId: string;
+        within?: string;
     }): Promise<Answer>;
 }
 

@@ -1,4 +1,4 @@
-import type { Heading, Link, Paragraph, Parents } from "mdast";
+import type { Heading, Image, Link, Paragraph, Parents } from "mdast";
 import { defaultHandlers, type Info, type State } from "mdast-util-to-markdown";
 import { Fragment } from "prosemirror-model";
 import { print, type Printer } from "./dialect.js";
@@ -17,10 +17,17 @@ const isSame = (one: Written, other: Written): boolean =>
 /** An address is a link even when it is not written as one. */
 const plainLink = (...[node, parent, state, info]: [Link, ...Around]): string => defaultHandlers.link(node, parent, state, info).replace(/\[(.*)\]\((?:mailto\\:)?\1\)/u, "$1");
 
+/** A picture, with only what would end its parts escaped. */
+const imagePrinted = ({ alt, url, title }: Image): string => {
+  const text = String(title);
+  const caption = text === "" ? "" : ` "${text.replaceAll(/["\\]/gu, String.raw`\$&`)}"`;
+  return `![${String(alt).replaceAll(/[[\]\\]/gu, String.raw`\$&`)}](${url}${caption})`;
+};
+
 /** What the printer may have written without need: an escape, or the brackets of a link whose words are its address. */
 const ESCAPES = /\\|&#x|\[([^\]]*)\]\((?:mailto:)?\1\)/u;
 
-const AS_IT_IS: Record<string, Printer> = { text: ({ value }) => String(value), link: plainLink };
+const AS_IT_IS: Record<string, Printer> = { text: ({ value }) => String(value), link: plainLink, image: imagePrinted };
 
 /** Escapes only what would not be read back as it is. */
 const plainest =
@@ -34,6 +41,7 @@ const plainest =
 
 /** Prints the lines of Markdown with as few escapes as they need. */
 export const LINES: Record<string, Printer> = {
+  image: imagePrinted,
   paragraph: plainest(defaultHandlers.paragraph),
   heading: plainest(defaultHandlers.heading),
 };

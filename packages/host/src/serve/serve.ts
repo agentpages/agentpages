@@ -3,6 +3,7 @@ import { startPoll } from "../heads/poll.js";
 import { createAttendance } from "../presence/attendance.js";
 import { startPings } from "../liveness/ping.js";
 import type { HostPorts, Mounted, Serving } from "../types.js";
+import { type FrameViews, framesOf } from "./frames.js";
 import { answering } from "./requests.js";
 
 const COMMITTED: NotificationName = "agentpages/state/committed";
@@ -19,6 +20,11 @@ interface View {
   stopPings: Cancel;
   closed?: Promise<void>;
 }
+
+const framing = (serving: Serving, { ports, peer }: { ports: HostPorts; peer: () => Peer }): FrameViews | undefined => {
+  const { open } = serving;
+  return open && framesOf({ serving: { ...serving, open }, ports, peer, serve });
+};
 
 /** Tells the view something, once it is ready to hear it. */
 const speaker =
@@ -43,12 +49,14 @@ export const serve = (serving: Serving, ports: HostPorts): Mounted => {
     view.stopPings = startPings({ peer, timers: ports.timers, timeoutMs, lost });
     attendance.begin();
   };
+  const frames = framing(serving, { ports, peer: () => peer });
   const peer = createPeer(ports, {
-    request: answering(serving, ports),
-    notification: ({ method, params }) => {
-      if (method === UI_INITIALIZED) begin();
-      const set = validate(NOTIFICATION_SCHEMAS[SET].params, params);
-      if (method === SET && set.ok && view.isInitialized) attendance.set(set.value.data);
+    request: answering(serving, { ...ports, ...(frames && { frame: frames.request }) }),
+    notification: (message) => {
+      if (message.method === UI_INITIALIZED) begin();
+      frames?.hear(message);
+      const set = validate(NOTIFICATION_SCHEMAS[SET].params, message.params);
+      if (message.method === SET && set.ok && view.isInitialized) attendance.set(set.value.data);
     },
   });
   const say = speaker(peer, view);
@@ -58,13 +66,9 @@ export const serve = (serving: Serving, ports: HostPorts): Mounted => {
   const close = async (): Promise<void> => {
     stopPoll();
     view.stopPings();
+    await frames?.close();
     if (view.isInitialized && view.isResponsive) await peer.request({ method: UI_TEARDOWN, params: TEARDOWN, timeoutMs });
     peer.close();
   };
-  return {
-    close: () => {
-      view.closed ??= close();
-      return view.closed;
-    },
-  };
+  return { close: () => (view.closed ??= close()) };
 };

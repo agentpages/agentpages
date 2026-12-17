@@ -66,11 +66,12 @@ const blocksIn = (tokens: readonly Token[]): Token[][] => {
 /** At most what some letters take, for an atom takes no more than it does as JSON. */
 const bytesOfSpan = ({ letters, marks }: Span): number => BARE + bytesOf([letters, attributesOf(marks)]);
 
-const bytesOfMarker = (node: Node): number => BARE + bytesOf(entriesOf(node));
+/** At most how many bytes the marker of a block takes, with what it says beside the letters, such as a caption. */
+export const bytesOfMarker = (node: Node): number => BARE + bytesOf(entriesOf(node));
 
 /** A write of some letters that also says which they are written again for, if they are. */
-const saying = (text: Y.Text, [{ bytes, act }, original, length]: [TextWrite, Y.ID | undefined, number]): TextWrite =>
-  original === undefined ? { bytes, act } : { bytes: bytes + ENTRY, act: () => { writtenAgain(yjsOf(text), [act, { length, original }]); } };
+const saying = (text: Y.Text, [write, original, length]: [TextWrite, Y.ID | undefined, number]): TextWrite =>
+  original === undefined ? write : { ...write, bytes: write.bytes + ENTRY, act: () => { writtenAgain(yjsOf(text), [write.act, { length, original }]); } };
 
 const spanInserted = (text: Y.Text, span: Span): TextWrite => {
   const { at, letters, marks } = span;
@@ -92,6 +93,9 @@ const spansIn = (tokens: readonly Token[], at: number): Span[] =>
 
 const markersIn = (tokens: readonly Token[]): Node[] => tokens.flatMap((token) => ("node" in token ? [token.node] : []));
 
+/** What the largest marker among some places takes in bytes at most. */
+const largestIn = (tokens: readonly Token[]): number => markersIn(tokens).map(bytesOfMarker).reduce((most, bytes) => Math.max(most, bytes), 0);
+
 /** At most how many bytes it takes to write places into a text. */
 export const weightOfAll = (tokens: readonly Token[]): number =>
   [...markersIn(tokens).map(bytesOfMarker), ...blocksIn(tokens).flatMap((block) => spansIn(block, 0).map(bytesOfSpan))].reduce((sum, bytes) => sum + bytes, 0);
@@ -99,7 +103,8 @@ export const weightOfAll = (tokens: readonly Token[]): number =>
 const markerInserted = (text: Y.Text, [at, token]: [number, Token]): TextWrite[] => {
   if (!("node" in token)) return [];
   const { node, again } = token;
-  return [saying(text, [{ bytes: bytesOfMarker(node), act: () => { text.insertEmbed(at, new Y.Map(entriesOf(node))); } }, again, 1])];
+  const bytes = bytesOfMarker(node);
+  return [saying(text, [{ bytes, uncut: bytes, act: () => { text.insertEmbed(at, new Y.Map(entriesOf(node))); } }, again, 1])];
 };
 
 /** Inserts the marker of a block and then its letters before it, so that no letter is ever without a block. */
@@ -134,7 +139,7 @@ const partsIn = (block: readonly Token[]): Token[][] => [block.filter((token) =>
  */
 export const removed = (text: Y.Text, [at, tokens]: [number, readonly Token[]]): TextWrite[] =>
   unitsIn(tokens).toReversed().flatMap((unit) => {
-    const taken = (part: readonly Token[]): TextWrite[] => deleted(text, [at + unit.from, sizeIn(part)]).map((write) => Object.assign(write, { bytes: weightOfAll(part) + ENTRY }));
+    const taken = (part: readonly Token[]): TextWrite[] => deleted(text, [at + unit.from, sizeIn(part)]).map((write) => Object.assign(write, { bytes: weightOfAll(part) + ENTRY, uncut: largestIn(part) }));
     return unit.isWhole ? asWhole(taken(unit.tokens)) : blocksIn(unit.tokens).flatMap((block) => asBlock(partsIn(block).flatMap(taken)));
   });
 
@@ -159,7 +164,7 @@ const restyled = (text: Y.Text, [start, pairs]: [number, readonly Pair[]]): Text
       return { bytes: 2 * BARE + bytesOf(attributes), act: () => { text.format(at, widthOf(letters), attributes); } };
     }),
     ...places.flatMap(([at, pair]) =>
-      changedIn(pair).map(([was, now]): TextWrite => ({ bytes: bytesOfMarker(now), act: () => { markerAt(text, at).forEach((marker) => { setAttrs(marker, [was, now]); }); } })),
+      changedIn(pair).map(([was, now]): TextWrite => ({ bytes: bytesOfMarker(now), uncut: largestIn(pair), act: () => { markerAt(text, at).forEach((marker) => { setAttrs(marker, [was, now]); }); } })),
     ),
   ];
 };

@@ -22,6 +22,8 @@ export interface Pending {
   edition?: Edition;
   /** What the model of its document answered the op. */
   answer?: unknown;
+  /** The files of the page that the model says the op shows. */
+  files?: string[];
 }
 
 /** Section 4.1 of the spec: every put is a change, and so is the delete of a document that exists, and any edition. */

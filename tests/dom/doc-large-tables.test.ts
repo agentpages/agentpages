@@ -1,10 +1,8 @@
-import { proseModel } from "@agentpages/prose";
 import { expect, test } from "vitest";
-import * as Y from "yjs";
-import { box, editing, type Editor, MAX_UPDATE_BYTES, press, reset, told } from "../support/doc-editor.ts";
-import { answeredAll } from "../support/doc-saves.ts";
+import { type Editor, MAX_UPDATE_BYTES, press, told } from "../support/doc-editor.ts";
+import { opened, type Page, read, saved } from "../support/doc-saves.ts";
 import { caretAfter, click } from "../support/doc-tables.ts";
-import { editedIn, type Kept, mergedInto, readText, writtenAs } from "../support/prose-live.ts";
+import { editedIn, type Kept, readText, writtenAs } from "../support/prose-live.ts";
 
 const row = (words: string): string => `| ${words} | x | y |`;
 
@@ -19,29 +17,8 @@ const merged = (): Kept => {
   return store;
 };
 
-/** An editor of a document, and the same document as a Store has it. */
-const opened = (store: Kept): { editor: Editor; store: Kept } => {
-  const editor = editing([]);
-  Y.applyUpdate(editor.stored, proseModel.state(store));
-  reset(editor);
-  box(editor).focus();
-  return { editor, store };
-};
-
-/** Saves all that waits, and returns what the Store said was not whole, how many saves it took, and whether each fit. */
-const saved = async ({ editor, store }: { editor: Editor; store: Kept }): Promise<{ notices: string[]; saves: number; fit: boolean }> => {
-  const before = editor.sent.length;
-  editor.timers.advance(250);
-  await answeredAll(editor, 40);
-  const updates = editor.sent.slice(before).map(({ update }) => update);
-  const notices = updates.flatMap((update) => mergedInto(store, update)?.notices ?? []);
-  return { notices, saves: updates.length, fit: updates.every(({ length }) => length <= MAX_UPDATE_BYTES) };
-};
-
 /** The document as the person sees it, and as the Store has it. */
-const both = ({ editor: { view }, store }: { editor: Editor; store: Kept }): unknown[] => [view.state.doc.toJSON(), read(store)];
-
-const read = (store: Kept): string => readText(store).replaceAll(/^@.*$/gmu, "");
+const both = ({ editor: { view }, store }: Page): unknown[] => [view.state.doc.toJSON(), read(store)];
 
 /** Where the table begins, and where it ends. */
 const tableIn = ({ view }: Editor): [number, number] => {
@@ -107,7 +84,7 @@ test("[LIVE-18] a row that is too large by itself is not moved, the person is to
   const notice = told(editor);
 
   expect(both(page)).toStrictEqual(start);
-  expect(notice).toMatch(/row is too large/u);
+  expect(notice).toMatch(/too large/u);
   caretAfter(editor, "top");
   editor.view.dispatch(editor.view.state.tr.insertText("!"));
   expect([told(editor), await saved(page)]).toMatchObject(["", WHOLE]);

@@ -2,7 +2,7 @@ import { type RenderProcess, type Report, type Task, createRenderer, type Closab
 import type { RenderJob } from "@agentpages/server";
 import { Readable } from "node:stream";
 import { vi } from "vitest";
-import { PICTURE } from "./renderer.ts";
+import { TAKEN } from "./renderer.ts";
 
 type Signal = "SIGTERM" | "SIGKILL";
 
@@ -105,7 +105,7 @@ export const succeed = (rendering: Rendering): Promise<unknown> => {
   const running = current(rendering);
   running.say({ kind: "ready" });
   running.say({ kind: "opened" });
-  running.say({ kind: "picture", picture: PICTURE });
+  running.say(TAKEN);
   running.end();
   return pass();
 };

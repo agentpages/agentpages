@@ -31,7 +31,7 @@ export const printed = async (tx: Reader, { context, renderer }: { context: Aske
   const known = part === undefined ? ok(null) : await tabOf(tx, { deps, page, tab: part });
   if (!known.ok) return known;
   const { pageId, url, version } = page.info;
-  const job = { ...RENDER_DEFAULTS, pageId, url, version, print: part === undefined ? {} : { part } };
+  const job = { ...RENDER_DEFAULTS, pageId, url, version, print: true as const, ...(part !== undefined && { part }) };
   const make = async (): Promise<Outcome<MadeFile>> => {
     const picture = await pictureOf(renderer, job);
     return picture.ok ? ok({ bytes: fromBase64(picture.value.data), mimeType: "application/pdf", losses: picture.value.settled ? [] : [LOADING] }) : picture;

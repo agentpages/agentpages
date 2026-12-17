@@ -30,7 +30,7 @@ test("[RENDER-3] a Store advertises the limits of its renderer, and lists pages_
 
 test("[RENDER-1] [RENDER-4] [RENDER-5] a render answers its result with the picture beside it, and the seq of the page scope", async () => {
   const diagnostics: Diagnostic[] = [{ kind: "script-error", message: "Error: no" }];
-  const { target, url, jobs } = await withPage({ ...PICTURE, settled: false, diagnostics, diagnosticsTruncated: true });
+  const { target, url, jobs } = await withPage({ ...PICTURE, size: { width: 400, height: 300 }, settled: false, diagnostics, diagnosticsTruncated: true });
   const answer = await rendering(target, { viewport: { width: 400, height: 300 }, theme: "dark", y: 50 });
 
   expect(answer).toStrictEqual({
@@ -63,6 +63,29 @@ test("[RENDER-9] the 1280 by 800 of a render that names no viewport is within th
   await call(target, PUBLISHED);
 
   expect(failureOf(await rendering(target))).toMatchObject({ error: "LimitExceeded", message: expect.stringContaining("viewport: 1280 by 800 is too large. A window is at most 1279 by 900.") as unknown });
+  expect(jobs).toStrictEqual([]);
+});
+
+test("[RENDER-28] [RENDER-29] a render of a part of a block asks the browser for it, and says how large its picture is", async () => {
+  const block = { id: "chart1", crop: { x: 0.5, y: 0, width: 0.5, height: 1 } };
+  const { target, jobs } = await withPage({ ...PICTURE, size: { width: 900, height: 800 } });
+  const answer = await rendering(target, { block });
+
+  expect(jobs).toMatchObject([{ block }]);
+  expect(resultOf(TOOL_SCHEMAS.pages_render.result, answer).image).toStrictEqual({ mimeType: "image/png", width: 900, height: 800 });
+});
+
+test("[RENDER-27] a render of a block that the page does not show says which, and where the ids are", async () => {
+  const { target } = await withPage({ kind: "no-block" });
+
+  expect(failureOf(await rendering(target, { block: { id: "gone1" } }))).toMatchObject({ error: "NotFound", message: expect.stringMatching(/no block `gone1`.*`block\.id`.*`doc_read`/u) as unknown });
+});
+
+test("[RENDER-28] a crop that is no share of the block is refused by its name", async () => {
+  const { target, jobs } = await withPage(PICTURE);
+  const answer = await rendering(target, { block: { id: "chart1", crop: { x: 0, y: 0, width: 300, height: 1 } } });
+
+  expect(failureOf(answer)).toMatchObject({ error: "InvalidParams", message: expect.stringContaining("block.crop.width") as unknown });
   expect(jobs).toStrictEqual([]);
 });
 

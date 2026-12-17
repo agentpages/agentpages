@@ -1,5 +1,5 @@
-import { type OpenPage, takePicture, type Watch, type WatchedPage, watchPage } from "@agentpages/renderer";
-import type { Picture } from "@agentpages/server";
+import { type Clip, type OpenPage, takePicture, type Watch, type WatchedPage, watchPage } from "@agentpages/renderer";
+import type { Rendered, RenderJob } from "@agentpages/server";
 import { Readable } from "node:stream";
 import { vi } from "vitest";
 
@@ -38,16 +38,19 @@ export const watched = (): Watched => {
 export interface Taking {
   /** Every call the page got, oldest first. */
   calls: string[];
-  picture: Promise<Picture>;
+  picture: Promise<Rendered>;
+  /** What the picture is of, when it is not of all that is shown. */
+  clips: Clip[];
   emit: Watched["emit"];
   /** Whether the picture was taken. */
   taken: () => boolean;
 }
 
 /** Takes a picture of a page, some of whose answers a test chooses. */
-export const taking = (page: Partial<OpenPage> = {}, y = 0): Taking => {
+export const taking = (page: Partial<OpenPage> = {}, place: Partial<Pick<RenderJob, "y" | "block">> = {}): Taking => {
   const { watch, emit } = watched();
   const calls: string[] = [];
+  const clips: Clip[] = [];
   const noting = <T>(name: string, answer: () => Promise<T>): Promise<T> => {
     calls.push(name);
     return answer();
@@ -57,11 +60,15 @@ export const taking = (page: Partial<OpenPage> = {}, y = 0): Taking => {
       loaded: () => noting("loaded", page.loaded ?? (() => Promise.resolve())),
       scrollTo: (top) => noting(`scrollTo ${top}`, () => Promise.resolve()),
       measure: () => noting("measure", page.measure ?? (() => Promise.resolve({ width: 800, height: 2000 }))),
-      capture: () => noting("capture", () => Promise.resolve("UE5H")),
+      showBlock: (id) => noting(`showBlock ${id}`, () => page.showBlock?.(id) ?? Promise.resolve(null)),
+      capture: (clip) => {
+        clips.push(...(clip === undefined ? [] : [clip]));
+        return noting("capture", () => Promise.resolve({ data: "UE5H", size: { width: 800, height: 600 } }));
+      },
     },
-    { watch, y, settleTimeoutMs: 10_000 },
+    { watch, viewport: { width: 800, height: 600 }, y: 0, ...place, settleTimeoutMs: 10_000 },
   );
-  return { calls, picture, emit, taken: () => calls.includes("capture") };
+  return { calls, clips, picture, emit, taken: () => calls.includes("capture") };
 };
 
 /** Lets this much time pass. */

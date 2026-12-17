@@ -1,6 +1,7 @@
 import { PROSE, type TypesPublishParams } from "@agentpages/protocol";
 import { proseModel } from "@agentpages/prose";
 import { isObject } from "./json.ts";
+import { atEnd } from "./markdown.ts";
 import { DOC_CAPABILITY } from "./doc-world.ts";
 import { HTML, op, PAGE, type World, world } from "./store.ts";
 
@@ -28,7 +29,7 @@ export const docRead = (view: unknown, tab = "main"): Call => ["doc_read", { pag
 export const inTab = (tab: string, [name, input]: Call): Call => [name, { ...input, tab }];
 
 /** Writes Markdown at the end of `PAGE`. */
-export const writing = (opNumber: number, markdown: string): Call => docEdit(opNumber, { op: "insert", at: { root: true }, side: "end", content: { markdown } });
+export const writing = (opNumber: number, markdown: string): Call => docEdit(opNumber, atEnd(markdown));
 
 /** The text that an edit or a read answered. */
 export const textIn = (answer: unknown): string => {

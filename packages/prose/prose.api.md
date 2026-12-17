@@ -41,7 +41,7 @@ export type Axis = "row" | "col";
 export const blankCell: (schema: Schema, attrs?: Attrs) => Node_2;
 
 // @public (undocumented)
-export type BlockName = "textblock" | "divider" | "contents" | "pending" | "table" | "end";
+export type BlockName = "textblock" | "divider" | "contents" | "pending" | "picture" | "embed" | "table" | "end";
 
 // @public
 export const blockOf: (group: readonly Run[], into?: DocSchema) => Node_2;
@@ -55,6 +55,43 @@ export const blocksIn: (text: Y.Text, into?: DocSchema) => Node_2[];
 export const blocksOf: (doc: Node_2) => Block[];
 
 export { BODY }
+
+// @public
+export interface Chart {
+    // (undocumented)
+    header: string[];
+    // (undocumented)
+    rows: (string | number)[][];
+    // (undocumented)
+    spec: ChartSpec;
+}
+
+// @public
+export const CHART_MARKS: readonly ["bar", "line", "area", "point"];
+
+// @public (undocumented)
+export type ChartMark = (typeof CHART_MARKS)[number];
+
+// Warning: (ae-forgotten-export) The symbol "Checked" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const chartOf: (source: string) => Checked<Chart>;
+
+// @public
+export const chartRows: (spec: ChartSpec, csv: string) => Checked<Chart>;
+
+// @public
+export interface ChartSpec {
+    file?: string;
+    // (undocumented)
+    mark: ChartMark;
+    range?: [number, number];
+    stacked?: boolean;
+    // (undocumented)
+    title?: string;
+    x: string;
+    y: string[];
+}
 
 // @public
 export interface Chip {
@@ -81,6 +118,11 @@ export const COLUMN_WIDTHS: readonly [40, 1200];
 // @public
 export const complete: (edit: Transform, random: Random) => void;
 
+// Warning: (ae-forgotten-export) The symbol "Csv" needs to be exported by the entry point index.d.ts
+//
+// @public
+export const csvOf: (text: string) => Csv;
+
 // @public
 export const DAY_PATTERN: RegExp;
 
@@ -104,6 +146,13 @@ export const differenceOf: (was: Fragment, now: Fragment) => Difference | null;
 export type DocSchema = Schema<BlockName | TablePart | AtomName | "doc" | "text", MarkName>;
 
 // @public
+export const drawingOf: (source: string) => {
+    ok: XmlElement;
+} | {
+    errors: string[];
+};
+
+// @public
 export const edit: (doc: Node_2, input: Edits) => EditResult;
 
 // @public (undocumented)
@@ -111,6 +160,7 @@ export type EditResult = {
     transform: Transform;
     text: string;
     notices: string[];
+    files: string[];
 } | {
     refusal: ProseRefusal;
 };
@@ -125,6 +175,12 @@ export interface Edits {
 
 // @public (undocumented)
 export const endOf: (input: Pick<Block, "node" | "pos">) => number;
+
+// @public
+export const escaped: (text: string) => string;
+
+// @public
+export const FILE = "file:";
 
 // @public
 export const freshId: (taken: Set<unknown>, random: Random) => string;
@@ -196,10 +252,28 @@ export const isKind: (node: Node_2, ...kinds: Kind[]) => boolean;
 export const isTyping: (input: Transform) => boolean;
 
 // @public (undocumented)
+export const isVisual: (language: unknown) => language is VisualLanguage;
+
+// @public (undocumented)
 export type Kind = DocKind | "footnote";
 
 // @public
 export const KINDS: readonly Kind[];
+
+// @public
+export interface Label {
+    // (undocumented)
+    from: number;
+    // (undocumented)
+    id: string;
+    // (undocumented)
+    text: string;
+    // (undocumented)
+    to: number;
+}
+
+// @public
+export const labelsOf: (element: XmlElement) => Label[];
 
 // @public
 export const lettersIn: (text: string) => string[];
@@ -236,6 +310,9 @@ export const merged: (grid: Grid, area: GridArea) => Grid;
 
 // @public
 export const MOST_CELLS = 1e4;
+
+// @public
+export const PAGE_LINK: RegExp;
 
 // @public
 export const parseMarkdown: (markdown: string) => Written;
@@ -288,7 +365,7 @@ export type Reads = {
 };
 
 // @public
-export type RefusalCode = "guard_mismatch" | "find_none" | "block_gone" | "guard_missing" | "find_repeats" | "not_inline" | "blocks_apart" | "overlap" | "wrong_target" | "bad_link" | "cell_none" | "row_too_large" | "no_change";
+export type RefusalCode = "guard_mismatch" | "find_none" | "block_gone" | "guard_missing" | "find_repeats" | "not_inline" | "blocks_apart" | "overlap" | "wrong_target" | "bad_link" | "cell_none" | "visual_invalid" | "row_too_large" | "block_too_large" | "no_change";
 
 // @public
 export const repairIds: (edit: Transform, random: Random) => void;
@@ -331,6 +408,12 @@ export const startOf: (nodes: readonly Node_2[]) => number;
 export const stepsWritten: (text: Y.Text, input: [readonly Transform[], Writing]) => boolean;
 
 // @public
+export const SVG_ATTRIBUTES: readonly string[];
+
+// @public
+export const SVG_ELEMENTS: readonly string[];
+
+// @public
 export const tableOf: (table: Node_2, grid: Grid) => Node_2;
 
 // @public
@@ -360,6 +443,15 @@ export const unmerged: (grid: Grid, cell: GridArea) => Grid;
 export class Unreadable extends Error {}
 
 // @public
+export const VISUAL_LANGUAGES: readonly ["chart", "svg", "csv", "latex", "mermaid", "markdown"];
+
+// @public
+export const visualErrors: (language: VisualLanguage, source: string) => string[];
+
+// @public (undocumented)
+export type VisualLanguage = (typeof VISUAL_LANGUAGES)[number];
+
+// @public
 export const weightOf: (transaction: Y.Transaction) => number;
 
 // @public
@@ -382,6 +474,30 @@ export interface Written {
     blocks: Node_2[];
     // (undocumented)
     notices: string[];
+}
+
+// @public (undocumented)
+export type XmlChild = XmlElement | XmlText;
+
+// @public
+export interface XmlElement {
+    at: number;
+    // (undocumented)
+    attrs: [string, string][];
+    // (undocumented)
+    children: XmlChild[];
+    // (undocumented)
+    name: string;
+}
+
+// @public
+export interface XmlText {
+    // (undocumented)
+    from: number;
+    // (undocumented)
+    text: string;
+    // (undocumented)
+    to: number;
 }
 
 // @public

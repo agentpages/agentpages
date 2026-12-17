@@ -1,9 +1,10 @@
-import { mountDocView } from "@agentpages/doc";
-import { TEXT } from "@agentpages/prose";
+import { docType, mountDocView } from "@agentpages/doc";
+import { insertBlocks, schema, TEXT } from "@agentpages/prose";
 import { type HostCapability, toBase64, UI_INITIALIZE } from "@agentpages/protocol";
+import { writeIn } from "../support/body.ts";
+import { SCRIPTS_ORIGIN } from "../support/bridge.ts";
 import { expect, onTestFinished, test } from "vitest";
 import * as Y from "yjs";
-import { writeIn } from "../support/body.ts";
 import { type Bench, bench, CAPABILITY, COMMIT, COMMITS, doc, initialized, later, LIST, SYNC_MS } from "../support/client.ts";
 import type { Heard } from "../support/fake-host.ts";
 import { isObject } from "../support/json.ts";
@@ -15,10 +16,12 @@ interface View extends Bench {
 
 /** The view of a document, in a page whose host says nothing until it is told to. */
 const loading = (): View => {
-  const element = document.createElement("main");
-  document.body.append(element);
+  const [page, element] = [document.createElement("div"), document.createElement("main")];
+  page.innerHTML = docType("", { scriptsOrigin: SCRIPTS_ORIGIN }).content.html;
+  page.append(element);
+  document.body.append(page);
   onTestFinished(() => {
-    element.remove();
+    page.remove();
   });
   const made = bench();
   return { ...made, element, mounting: mountDocView(element, { ...made.ports, random: Math.random }) };
@@ -78,22 +81,31 @@ test.each([["read", "false"], ["write", "true"]] as const)("[EXT-10] [REL-14] a 
 
 const ADDRESS = "https://example.test/";
 
-/** The state of a document of one paragraph that is a link. */
-const linked = (): string => {
+type Writing = (body: Y.Text) => void;
+
+/** The state of a document that is written. */
+const stateOf = (writing: Writing): string => {
   const yjs = new Y.Doc();
-  writeIn(yjs.getText(TEXT), ["a1", { text: "hello", link: ADDRESS }]);
+  writing(yjs.getText(TEXT));
   return toBase64(Y.encodeStateAsUpdate(yjs));
 };
 
-/** A view of a document with a link, for a reader who clicks it. Resolves with what the host is asked then. */
-const clicking = async (more: { openLinks?: object }): Promise<unknown[]> => {
-  const { element, host, mounting } = loading();
+/** A view of a document that is written, for a reader. */
+const reading = async (writing: Writing, more: { openLinks?: object } = {}): Promise<View> => {
+  const view = loading();
+  const { host, mounting } = view;
   await host.answer(UI_INITIALIZE, initialized({ ...CAPABILITY, access: "read" }, more));
   await mounting;
   await host.next();
-  const text = { document: { ...doc("body/main", 1), data: {} }, state: linked() };
+  const text = { document: { ...doc("body/main", 1), data: {} }, state: stateOf(writing) };
   const asked = await answerOpening(host, { ...NOTHING, [LIST]: { documents: [], seq: 1 }, "agentpages/state/get": text, [COMMITS]: { commits: [], seq: 1 } });
   expect(asked.toSorted()).toStrictEqual(OPENING);
+  return view;
+};
+
+/** Clicks the link of a document that is one link. Resolves with what the host is asked then. */
+const clicking = async (more: { openLinks?: object }): Promise<unknown[]> => {
+  const { element, host } = await reading((body) => { writeIn(body, ["a1", { text: "hello", link: ADDRESS }]); }, more);
   element.querySelector("a")?.click();
   return (await host.unread()).map(({ method, params }) => [method, params]);
 };
@@ -101,6 +113,19 @@ const clicking = async (more: { openLinks?: object }): Promise<unknown[]> => {
 test("[EXT-9] a view asks a host that opens links to open the one that is clicked", async () => {
   expect(await clicking({ openLinks: {} })).toStrictEqual([["ui/open-link", { url: ADDRESS }]]);
   expect(await clicking({})).toStrictEqual([]);
+});
+
+test("[DOC-41] [CMD-11] a view loads the library of a formula from the origin that its deployment names, which is the one its policy allows", async () => {
+  const formula = schema.node("textblock", { id: "a1", kind: "code", language: "latex" }, schema.text("x"));
+  const { element } = await reading((body) => { insertBlocks(body, [0, [formula]]); });
+  const script = document.head.querySelector("script");
+  script?.dispatchEvent(new Event("error"));
+  script?.remove();
+  await later();
+
+  expect(new URL(String(script?.src)).origin).toBe(SCRIPTS_ORIGIN);
+  expect(element.querySelector(".problem")?.textContent).toContain(SCRIPTS_ORIGIN);
+  expect(docType("", { scriptsOrigin: SCRIPTS_ORIGIN }).content.csp).toStrictEqual({ resourceDomains: [SCRIPTS_ORIGIN] });
 });
 
 test("a view whose host does not answer says that it cannot be opened", async () => {

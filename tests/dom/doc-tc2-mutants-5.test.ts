@@ -100,7 +100,7 @@ const mountRig = (options: RigOptions = {}): Rig => {
     },
     live: ({ id }: { id: string }) => createLive(id, bag),
   };
-  const editor = mountDocEditor(element, {
+  const editor = mountDocEditor(element, { scriptsOrigin: "https://scripts.example",
     state,
     timers: manualTimers(),
     random: () => 0.25,

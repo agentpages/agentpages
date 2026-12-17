@@ -47,7 +47,7 @@ test("[DOC-7] [DOC-12] [DOC-14] [DOC-19] [DOC-20] [DOC-21] page style labels, sl
   await type(editor, "/");
   expect(iconD(list, "Table of contents")).toBe("M3 5h10M6 10h11M6 15h8");
   await type(editor, "grid");
-  expect(labelsIn(list, "[role=option]")).toStrictEqual(["Table"]);
+  expect(labelsIn(list, "[role=option]")).toStrictEqual(["Table", "Data grid"]);
 
   const note = editingTable("word[^1]\n\n[^1]: note");
   expect(box(note).querySelector('li[data-kind="footnote"] span.back')?.getAttribute("contenteditable")).toBe("false");

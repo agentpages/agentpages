@@ -1,9 +1,9 @@
 import { type DocEditParams, type DocEditResult, MAIN, type StateLimits, TOOL_SCHEMAS } from "@agentpages/protocol";
 import type { Agent } from "../access/principal.js";
-import { edited } from "../live/edit.js";
 import { pageEdit } from "../live/tools.js";
 import { type Handler, ok, parsed } from "../pipeline/index.js";
 import { taught } from "../types/guides.js";
+import { editedWithLinks } from "./embeds.js";
 import { tabOf } from "./text.js";
 
 /** `doc_edit` of a Store with these limits: one commit of every op, or none. */
@@ -15,7 +15,7 @@ export const docEdit = (limits: StateLimits): Handler<DocEditParams, DocEditResu
       const tab = await tabOf(tx, { deps, page, tab: params.tab ?? MAIN });
       if (!tab.ok) return tab;
       const { named, names } = tab.value;
-      const made = await edited(tx, { context, limits, named, edit: { ops: params.ops, names } });
+      const made = await editedWithLinks(tx, { context, limits, named, names });
       if (!made.ok) return made;
       const { commit, committed, answer } = made.value;
       const [revision] = commit.changes.map((change) => change.revision);

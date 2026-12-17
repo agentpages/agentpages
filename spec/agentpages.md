@@ -33,7 +33,7 @@ Because the Store is the single owner of data, a write through a view is visible
 
 ### 2.1 Common rules
 
-- Ids (`collection`, document `id`, file `id`, `typeId`, a `topic`, an export `format`, a `part`, `requestId`, and every id the Store chooses) match `^[A-Za-z0-9_-]{1,128}$`. `[COMMON-1]`
+- Ids (`collection`, document `id`, file `id`, `typeId`, a `topic`, an export `format`, a `part`, `requestId`, a `frame`, and every id the Store chooses) match `^[A-Za-z0-9_-]{1,128}$`. `[COMMON-1]`
 - A `pageId`, an `opId` and a `viewId` are UUIDs chosen by the caller, written in lowercase as `8-4-4-4-12` hexadecimal digits. `[COMMON-2]`
 - Timestamps are real UTC dates and times, written as `YYYY-MM-DDTHH:mm:ss.sssZ`. `[COMMON-3]`
 - Every `limit` is 1 to 100 and defaults to 100. A method that takes `cursor?` returns `nextCursor` exactly when more items exist. A `cursor` is opaque: the caller sends back a `nextCursor` unchanged, with the same other parameters. A cursor is printable ASCII. `[COMMON-4]`
@@ -66,15 +66,16 @@ The extension is `io.github.agentpages/agentpages`, following the MCP extension 
     "identity": {},
     "files": { "maxFileBytes": 10485760 },
     "presence": { "maxDataBytes": 1024, "maxViews": 100 },
-    "render": { "maxWidth": 1568, "maxHeight": 1568, "settleTimeoutMs": 10000 }
+    "render": { "maxWidth": 1568, "maxHeight": 1568, "settleTimeoutMs": 10000 },
+    "frames": {}
   }
 }
 ```
 
 - A Store advertises this object under `capabilities.extensions`. `[EXT-1]`
 - The numbers above are examples. Each Store chooses its own and advertises them. `[EXT-5]`
-- A host advertises the same object, without `render`, in the `ui/initialize` result under `hostCapabilities.experimental`. `[EXT-2]`
-- `state`, `identity`, `files`, `presence` and `render` are features. A feature is available exactly when its key is present. `[EXT-3]`
+- A host advertises the same object, without `render`, in the `ui/initialize` result under `hostCapabilities.experimental`. `frames` is the host's own: a host advertises it exactly when it shows pages in frames of a view (section 4.8), whatever its Store advertises. `[EXT-2]`
+- `state`, `identity`, `files`, `presence`, `render` and `frames` are features. A feature is available exactly when its key is present. `[EXT-3]`
 - A host MUST answer a method of an absent feature with JSON-RPC error `-32601`. `[EXT-4]`
 - A view and a host send `protocolVersion` `2026-01-26`. `[EXT-7]`
 - A host sends `ui/resource-teardown` with params `{ reason: string }`. A view ignores `reason`. `[EXT-8]`
@@ -356,6 +357,45 @@ A page that is hidden, such as in a background tab, SHOULD set `data` without a 
 
 Several processes that are one Store share presence as their deployment lets them. Without that, each shows the views whose hosts it answers.
 
+### 4.8 Frames
+
+A view shows another page, such as a document showing a chart that is a page of its own, in a frame inside it. The host opens that page by its link for the same viewer, who gets what the link gives them and no more, and serves the page in the frame as it serves any view. The view only passes the messages of the frame along.
+
+```ts
+interface FramesOpenResult {
+  frame: string;
+  src: string;
+  title: string;
+  access: "private" | "link-read" | "link-write";
+}
+
+interface FrameMessage {
+  frame: string;
+  message: unknown;
+}
+```
+
+| Id | Method | Params | Result |
+|---|---|---|---|
+| `[FRAME-1]` | `agentpages/frames/open` | `{ url }` | `FramesOpenResult` |
+
+The `url` that a view asks for is at most 2048 characters. `[FRAME-7]`
+
+The view sends each message that the frame posts to the host as a notification whose params are a `FrameMessage`. `[FRAME-2]`
+
+```json
+{ "method": "agentpages/frames/send", "params": { "frame": "…", "message": {} } }
+```
+
+The host sends each message to the frame to the view the same way. `[FRAME-3]`
+
+```json
+{ "method": "agentpages/frames/receive", "params": { "frame": "…", "message": {} } }
+```
+
+- The host opens `url` as `pages_open` does for the viewer, and answers with its error when that fails: `NotFound` for a page that is gone, `Forbidden` for one that is not shared with the viewer or a link that no longer works. `[FRAME-4]`
+- `src` loads the page at its own origin, under its own policy, which lets the view's origin frame it. A view puts it in an iframe with the sandbox of a host's own frames and no `allow`. `[FRAME-5]`
+- The view passes each message that the frame posts, and only those, as `send`, and posts the `message` of each `receive` to the frame, at the origin of `src`. The host serves the page in the frame as a view of its own, over those messages, without frames of its own, and stops when the view is torn down. `[FRAME-6]`
 ## 5. Store
 
 The Store is an MCP server. MCP is the only agent interface.
@@ -520,6 +560,7 @@ interface RenderInput {
   viewport?: { width: number; height: number };
   theme?: "light" | "dark";
   y?: number;
+  block?: { id: string; crop?: { x: number; y: number; width: number; height: number } };
 }
 
 interface RenderResult {
@@ -548,6 +589,9 @@ type Diagnostic =
 - `pages_render` returns its `RenderResult` as `structuredContent`, and the picture as exactly one MCP image content block beside the text block of STORE-2. `[RENDER-4]`
 - A render shows the current version. `seq` is the `seq` of the `page` scope when the render began: the picture shows every commit up to it and may show later ones. `[RENDER-5]`
 - The picture is what a viewer sees in a `viewport` of that size after scrolling `y` pixels down. `viewport` defaults to 1280 by 800, `theme` to `light`, `y` to 0. `page` is the size of the whole page. `[RENDER-6]`
+- With `block`, the picture is of one block alone, all of it, whatever `y` says: of the first element whose attribute `data-block` is the `id`. Every block of a document has its id there, and the render opens the tab that the block is in. `crop` is the part of the block to show, each number a share of its width or its height from 0 to 1; what is beyond the edge is left out. `[RENDER-28]`
+- A block is shown as large as fits in `viewport`, at most 4 times its size, and drawn anew at that size: a picture that the page shows small is seen with all its pixels. `image` is the size it got. `[RENDER-29]`
+- A `block` that the page does not show returns `NotFound`, and the message says where the ids are. `[RENDER-27]`
 - A `viewport` wider than `maxWidth` or taller than `maxHeight` returns `LimitExceeded`, and one with a side of 0 returns `InvalidParams`. `tools/list` and the refusal both say how large a window may be. `[RENDER-9]`
 - A render uses scale 1, reduced motion, the UTC time zone, the `en-US` locale and a caret that does not blink. `theme` sets `prefers-color-scheme`. `[RENDER-10]`
 
@@ -571,7 +615,7 @@ type Diagnostic =
 **Isolation**
 
 - A render runs under the sandbox, origin and CSP rules a host applies to the same page. `[RENDER-19]`
-- A render runs as an anonymous viewer with read access, whatever the page's access: a commit and a `download` return `Forbidden`, `viewer` scope returns `Unauthenticated`, and identity is `null`. `[RENDER-20]`
+- A render runs as an anonymous viewer with read access, whatever the page's access: a commit and a `download` return `Forbidden`, `viewer` scope returns `Unauthenticated`, and identity is `null`. A page that is shown in a frame of it is read as by anyone who has its link. `[RENDER-20]`
 - A render is refused every MCP Apps permission, and `sampling/createMessage`, `ui/message`, `ui/update-model-context`, `ui/download-file` and `ui/open-link`, and downloads nothing. `[RENDER-21]`
 - A rendered page cannot reach a private, loopback or link-local network address. The address is checked when each connection is made, redirects included. The deployment's own origin is the exception. `[RENDER-22]`
 - Each render starts with no cookies, storage or credentials from any other. `[RENDER-23]`
@@ -628,8 +672,8 @@ interface Here {
 - One browser has a Store hold at most 3 of its requests at a time, over all its tabs and windows: a browser opens few connections to one origin, and the views need them too. A host beyond that asks without `after` and `waitMs`, no more than once a second, until there is a place. `[HOST-20]`
 - A host asks only while the viewer can see the page. When they no longer can, it gives up the request it waits for. When they can again, it asks at once. `[HOST-19]`
 - After a `pages_heads` that gets no answer or a retryable error, a host waits before the next as a view does before a retry (REL-12), with a random time of at most `syncIntervalMs`, and never less than a second. While its requests get no answer it tells the viewer that it is reconnecting. `[HOST-10]`
-- The first script of a view finds the size of its frame. A host does not load a view before the browser knows that size. `[HOST-27]`
-- A view has the keyboard focus when its first script runs, unless the viewer has it on something else in the host, where it stays. `[HOST-28]`
+- The first script of a view finds the size of its frame. A host does not load a view before the browser knows that size, be the view in its own frame or in one of another view. `[HOST-27]`
+- A view has the keyboard focus when its first script runs, unless the viewer has it on something else in the host, where it stays. A view in a frame of another view does not get the focus before the viewer goes into it. `[HOST-28]`
 
 ### 5.7 Documents
 
@@ -660,6 +704,8 @@ type DocAttrs = {
 
 type DocCellAttrs = { color?: DocColor | false; header?: boolean; colspan?: number; rowspan?: number };
 
+type DocPictureAttrs = { alt?: string; caption?: string };
+
 type DocLook = { font?: DocFont; headingFont?: DocFont; width?: "normal" | "wide" | number };
 
 type DocStyles = {
@@ -680,7 +726,7 @@ type DocOp =
   | { op: "move"; target: DocBlocks; at: DocTarget; side: DocSide }
   | { op: "replace"; target: DocTarget; content: DocContent } & DocGuard
   | { op: "delete"; target: DocTarget } & DocGuard
-  | { op: "set"; target: DocTarget } & DocAttrs & DocCellAttrs & DocLook
+  | { op: "set"; target: DocTarget } & DocAttrs & DocCellAttrs & DocPictureAttrs & DocLook
   | { op: "format"; target: DocTarget } & DocStyles;
 
 type DocView =
@@ -709,7 +755,13 @@ interface DocPersonData { name: string }
 - A chip is an atom that stands for a day, a person, a choice or a tab. Markdown writes it `:date[2026-09-29]`, `:mention[me]`, `:pick[Done]{enum=status}` and `:tab[Budget]{id=t2}`. `me` is the owner of the page. Another person is named by the id of their viewer, `{id=…}`, among those who wrote their own `DocPersonData` into the collection `people`. A choice is one of the `options` of a document of the collection `enums`, named by its id or its name, as is the list; one without a name, `:pick[]{enum=status}`, is not chosen yet. A tab is named by its id or its name. A chip is read under the names that it points to now, and one whose name is gone says `gone`, as in `:tab[]{id=t2 gone}`. A chip that an edit writes and that names nothing becomes text, with a notice. A chip that was there stays, and a replace of words keeps the chips among them. A quote that is not found as it is is looked for once more with each chip read as its label, as in `2026-09-29` or `Done`, so a replace of those words with a chip changes the chip alone. `[PROSE-44]`
 - `revision` reads the tab as that revision left it. The view `since` has the blocks that are new or changed after a revision in full, `@gap <count>` for each run of blocks that are not, and `@gone <id>` for each block that went, or `Nothing changed.`. A revision that is not in the history of the tab returns `NotFound`. `[PROSE-45]`
 - The `text` of an edit has a line for each block that it made or changed, `@<id> <hash> <start>`, and `@gone <id>` for each it removed. A line `@<id> <hash>` comes before each block that is read. `[PROSE-7]`
-- Markdown is CommonMark with tasks, strikethrough and footnotes. `<u>`, `<mark color="green">` and `<font color="red">` style words, `<details>` with a `<summary>` is a toggle, `::toc` is a table of contents, and a pipe table is a table. What a document does not hold, such as a picture, becomes plain text, and a notice names it. `[PROSE-16]`
+- Markdown is CommonMark with tasks, strikethrough and footnotes. `<u>`, `<mark color="green">` and `<font color="red">` style words, `<details>` with a `<summary>` is a toggle, `::toc` is a table of contents, and a pipe table is a table. What a document does not hold, such as a picture from outside the page, becomes plain text, and a notice names it. `[PROSE-16]`
+- A paragraph that is only `![alt](file:<id> "caption")` is a picture of the file `<id>` of the page. `set` gives a picture `alt`, `caption`, `width` in pixels and `align`, and its line has `width` and `align`. An edit that leaves what a block says beside its text larger than it was, and too large for one update of `maxUpdateBytes`, is refused as `block_too_large`. `[PROSE-50]`
+- Code in the languages `chart`, `svg`, `csv`, `latex`, `mermaid` and `markdown` is a visual, which an editor shows drawn. An edit that makes or changes a visual that would not be drawn, or a picture without `alt`, is refused with the code `visual_invalid`, and its message says what is wrong and where. `[PROSE-51]`
+- A `chart` is a JSON object, then an empty line and its rows: comma-separated, a header first. The object has `mark` (`bar`, `line`, `area` or `point`), `x`, the column along the bottom, and `y`, the columns of numbers, and may have `title`, `stacked`, `range` (the lowest and highest number shown) and `file`, a CSV file of the page that holds the rows in their place. `[PROSE-52]`
+- An `svg` is one `<svg>` element of the elements and attributes that `@agentpages/prose` exports as `SVG_ELEMENTS` and `SVG_ATTRIBUTES`. An `href`, and a `url()` in any attribute, leads only to an `#id` in it. A `<text>` with an `id` that holds only words is a label. `[PROSE-53]`
+- An edit that makes or changes a picture, or a chart with a `file`, of a file the page does not have is refused with the code `file_none`, and its message names the file. `[PROSE-54]`
+- `::page{url="…"}` shows the page of that link in a frame (section 4.7), opened by whoever reads the document as themselves. In an edit, `::page{id=<pageId>}` of a page the agent owns is written with that page's link, and of any other is refused with the code `page_none`. Showing a page shares its link with everyone who can read the document. `[PROSE-55]`
 - A table is read as a pipe table. A table without a header row has an empty one. A place that a merged cell takes is empty, and `<br>` ends a line of a cell, which holds paragraphs and lists. Before the table, its line has what a pipe table cannot say, in the words of `set`, as in `(col 2: width=120) (row 3 col 1: colspan=2, color=green)`. `[PROSE-23]`
 - `blocks` with the id of a table and `row`, `col` or both names a row, a column or a cell, counted from 1 and the header row first. A place that a merged cell takes names that cell. Rows and columns are inserted `before` or `after` one, as lines of a pipe table or plain lines, a line for each row; inserted at the `start` or `end` of a table they are rows, and of a cell they are words in it. A replace or delete of cells, rows or columns takes the hash of the table as `ifHash`, unless a cell is empty. `set` gives cells `align` and `color`, the columns of cells `width` in pixels, a table `header`, and a cell `colspan` and `rowspan`, from 1: more than 1 merges, and the words of all are in it, and 1 splits. `[PROSE-24]`
 - An insert goes `before` or `after` what its target names, or to the `start` or `end` inside it: the end of a heading is the end of its section, and that of an item or a quote the end of what it holds. `[PROSE-17]`
@@ -736,9 +788,13 @@ interface DocPersonData { name: string }
 | `wrong_target` | `InvalidParams` | What the op does cannot be done to its target. |
 | `bad_link` | `InvalidParams` | A link cannot have that address. |
 | `row_too_large` | `InvalidParams` | A row of a table, with the rows that its merged cells reach, would be too large. The message says how large one can be. |
+| `block_too_large` | `InvalidParams` | What a block says beside its text, such as the caption of a picture, would be too large. The message says how large it can be. |
 | `cell_none` | `Conflict` | The table has no such row or column. The message says how many it has. |
 | `no_change` | `InvalidParams` | The document says already what the ops send. |
 | `tab_none` | `InvalidParams` | The document has no such tab. The message names those it has. |
+| `visual_invalid` | `InvalidParams` | A visual would not be drawn. |
+| `file_none` | `Conflict` | The page has no such file. The message names it. |
+| `page_none` | `NotFound` | The agent owns no page with that id. |
 
 With the feature `presence`, the same requests carry who is here:
 
@@ -930,6 +986,8 @@ interface TypeContent {
 | `textblock` | `kind` (`paragraph`, `heading`, `bullet`, `ordered`, `check`, `toggle`, `quote`, `code` or `footnote`), `level`, `checked`, `start`, `language`, `align` |
 | `divider`, `contents` | none |
 | `pending` | `intent`, what is to be written there |
+| `picture` | `file`, the id of a file of the page; `alt`, `caption`, `width`, `align` |
+| `embed` | `url`, the link of the page it shows |
 | `table` | `header`, whether its first row is one |
 | `row` | `id`, and no `depth` |
 | `end`, where a table ends | none, and no `id` or `depth` |

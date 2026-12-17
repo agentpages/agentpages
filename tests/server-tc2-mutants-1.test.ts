@@ -54,7 +54,7 @@ const deploymentSrc = async (app: TestApp, address: string): Promise<string> => 
 };
 
 const finishBrowser = (child: FakeProcess): void => {
-  for (const message of [{ kind: "opened" }, { kind: "picture", picture: PICTURE }] as const) child.say(message);
+  for (const message of [{ kind: "opened" }, { kind: "picture", picture: { ...PICTURE, size: PICTURE.page } }] as const) child.say(message);
   child.end();
 };
 
@@ -74,7 +74,7 @@ const runRenderTask = async (
 
 const worldWithoutFilesModel = async () => {
   const target = world({ ports: { models: new Map([[PROSE, proseWithoutFiles]]) }, config: { capability: DOC_CAPABILITY } });
-  await call(target, ["types_publish", { ...docType(HTML), opId: op(80), baseVersion: 0 }]);
+  await call(target, ["types_publish", { ...docType(HTML, { scriptsOrigin: "https://scripts.example" }), opId: op(80), baseVersion: 0 }]);
   await call(target, ["pages_publish", { ...publishing({ page: 1, baseVersion: 0, op: 81 }), content: { kind: "type", typeId: "doc" } }]);
   await call(target, ["files_put", { opId: op(82), pageId: PAGE, id: "f1", name: "a.docx", mimeType: "application/octet-stream", blob: toBase64(new Uint8Array([1])) }]);
   return target;
@@ -156,7 +156,7 @@ test("[RENDER-25] framedIn promotes the framed HTML part and rewrites Snapshot-C
 test("[RENDER-19] [RENDER-25] render route appends a part hash only when printing a part", async () => {
   const children: FakeProcess[] = [];
   const server = await started({
-    types: [docType(HTML)],
+    types: [docType(HTML, { scriptsOrigin: "https://scripts.example" })],
     startBrowser: () => {
       const child = fakeProcess();
       children.push(child);

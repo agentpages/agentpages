@@ -1,3 +1,4 @@
+import { docType } from "@agentpages/doc";
 import { open, type SeededType } from "agentpages";
 import { expect, test } from "vitest";
 import { called, DOWN, get, ORIGIN, published, type Server, started } from "./support/app.ts";
@@ -87,6 +88,12 @@ test("[CMD-3] a server whose type belongs to someone else does not start", async
   await called(server, ["types_publish", declaring("deck", 1)]);
 
   await expect(started({ storage: server.options.storage, types: [DECK] })).rejects.toThrow("The type deck cannot be published: Forbidden");
+});
+
+test.each(["https://cdn.pages.example", "https://pages.example", "https://scripts.test/npm", "scripts.test", '"><script>'])("[CMD-3] [CMD-11] a server does not start with a type that loads from %s, which its policy would drop, and says why", async (scriptsOrigin) => {
+  const starting = started({ origin: "https://pages.example", types: [docType("", { scriptsOrigin })] });
+
+  await expect(starting).rejects.toThrow(`The type doc cannot load from ${scriptsOrigin}: name a scheme, a host and a port with no path, outside the domain of https://pages.example.`);
 });
 
 test("[CMD-3] a server whose Store does not answer does not start", async () => {

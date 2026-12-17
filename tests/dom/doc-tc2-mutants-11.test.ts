@@ -51,7 +51,7 @@ const mountSlash = async (opts: { docs?: Document[]; viewer?: Viewer } = {}): Pr
   const identity: Identity | undefined = opts.viewer === undefined ? undefined : { get: () => Promise.resolve({ ok: true, value: opts.viewer ?? null }) };
   let tick = 0;
   const random = (): number => { tick += 1; return (tick * 0.17) % 1; };
-  const editor = mountDocEditor(root, {
+  const editor = mountDocEditor(root, { scriptsOrigin: "https://scripts.example",
     ...(identity === undefined ? {} : { identity }),
     first: MAIN,
     openLink: () => {},

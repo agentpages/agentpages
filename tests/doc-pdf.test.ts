@@ -23,7 +23,7 @@ test("[RENDER-25] [DOC-88] an agent and a person export a tab as a PDF, which is
   expect(byAgent).toMatchObject({ file: { id: "plan", name: "Plan.pdf", mimeType: "application/pdf", size: 3 }, losses: [] });
   expect(byPerson).toMatchObject({ file: { id: "hers", mimeType: "application/pdf" }, losses: [] });
   await expect(doc.agent("files_get", { id: "plan" })).resolves.toMatchObject({ blob: PICTURE.data });
-  expect(jobs).toMatchObject([1, 2].map(() => ({ pageId: PAGE, version: 1, viewport: { width: 1280, height: 800 }, theme: "light", print: { part: "t2" } })));
+  expect(jobs).toMatchObject([1, 2].map(() => ({ pageId: PAGE, version: 1, viewport: { width: 1280, height: 800 }, theme: "light", part: "t2", print: true })));
 });
 
 test("[RENDER-25] an export to PDF says when the page was still loading", async () => {

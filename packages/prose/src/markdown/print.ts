@@ -1,7 +1,7 @@
 import type { BlockContent, FootnoteDefinition, Heading, ListItem, Paragraph, PhrasingContent } from "mdast";
 import { Fragment, type Node } from "prosemirror-model";
 import { depthOf, idOf, isAtom, isFootnote, isHolder, isKind, isTable, lettersOf, withAttrs } from "../model/places.js";
-import { schema } from "../model/schema.js";
+import { FILE } from "../model/schema.js";
 import { oneLine } from "../model/text.js";
 import { print } from "./dialect.js";
 import { LINES } from "./escapes.js";
@@ -104,10 +104,22 @@ const headingOf = (node: Node): Heading[] => {
 /** Text between brackets, which is not read as Markdown. */
 const labelOf = (text: string): PhrasingContent[] => [{ type: "html", value: text.replaceAll("[", "(").replaceAll("]", ")").replaceAll("\\", "/") }];
 
+const pictureOf = ({ attrs }: Node): Paragraph => ({
+  type: "paragraph",
+  children: [{ type: "image", url: `${FILE}${String(attrs.file)}`, alt: String(attrs.alt), title: String(attrs.caption) }],
+});
+
+const LEAVES: Partial<Record<string, (node: Node) => BlockContent>> = {
+  divider: () => ({ type: "thematicBreak" }),
+  contents: () => ({ type: "leafDirective", name: "toc", children: [] }),
+  pending: (node) => ({ type: "leafDirective", name: "pending", children: labelOf(oneLine(String(node.attrs.intent))) }),
+  picture: pictureOf,
+  embed: (node) => ({ type: "leafDirective", name: "page", attributes: { url: String(node.attrs.url) }, children: [] }),
+};
+
 const blockOf = (node: Node): BlockContent[] => {
-  if (node.type === schema.nodes.divider) return [{ type: "thematicBreak" }];
-  if (node.type === schema.nodes.contents) return [{ type: "leafDirective", name: "toc", children: [] }];
-  if (node.type === schema.nodes.pending) return [{ type: "leafDirective", name: "pending", children: labelOf(oneLine(String(node.attrs.intent))) }];
+  const leaf = LEAVES[node.type.name];
+  if (leaf !== undefined) return [leaf(node)];
   if (isTable(node)) return [{ type: "html", value: tableLines(node, wordsOf) }];
   if (isKind(node, "code")) return [codeOf(node)];
   return isKind(node, "heading") ? headingOf(node) : paragraphsOf(spansIn(node));

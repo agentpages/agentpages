@@ -54,8 +54,9 @@ test.each<Asking>([
   expect(grantedTo(stranger)).toStrictEqual([[], [], []]);
 });
 
-test("[RENDER-20] a render reads its own page whatever the access, and does nothing on another", () => {
+test("[RENDER-20] a render reads its own page whatever the access, and another only when its link is shared, without writing", () => {
   expect(grantedTo({ principal: { kind: "render", pageId: "page" } })).toStrictEqual([["read"], ["read"], ["read"]]);
   expect(grantedTo({ principal: { kind: "render", pageId: "page" }, link: URL })).toStrictEqual([["read"], ["read"], ["read"]]);
-  expect(grantedTo({ principal: { kind: "render", pageId: "other" }, link: URL })).toStrictEqual([[], [], []]);
+  expect(grantedTo({ principal: { kind: "render", pageId: "other" }, link: URL })).toStrictEqual([[], ["read"], ["read"]]);
+  expect(grantedTo({ principal: { kind: "render", pageId: "other" } })).toStrictEqual([[], [], []]);
 });

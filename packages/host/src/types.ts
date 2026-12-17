@@ -1,4 +1,4 @@
-import type { Answer, Cancel, Capability, HostRequest, Port, Timers, ViewerAccess, ViewRequest } from "@agentpages/protocol";
+import type { Answer, Cancel, Capability, HostRequest, PageInfo, Port, Timers, ViewerAccess, ViewRequest } from "@agentpages/protocol";
 
 /** The way to the Store, for one viewer. Neither function rejects: a transport failure is `Unavailable`. */
 export interface StoreLink {
@@ -15,6 +15,9 @@ export type HostEvent =
   | { kind: "comments"; comments: number }
   | { kind: "unresponsive" }
   | { kind: "link"; url: string };
+
+/** A page opened by its link to be shown in a frame of a view, with what the viewer may do to it, or why it could not be. */
+export type FrameOpening = { page: Pick<PageInfo, "title" | "access" | "version">; access: ViewerAccess; src: string } | { error: "NotFound" | "Forbidden" | "Unavailable" };
 
 export interface Serving {
   /** The link the viewer presented. Sent to the Store, never to the view. */
@@ -35,6 +38,8 @@ export interface Serving {
    * asks the Store for changes.
    */
   on: (event: HostEvent) => void;
+  /** Opens a page by its link for the same viewer, to be shown in a frame of the view. Without it, a view has no frames. */
+  open?: (url: string) => Promise<FrameOpening>;
 }
 
 /** Whether the viewer can see the page. */

@@ -89,7 +89,7 @@ const setupHistory = (access: ViewerAccess): { element: HTMLElement; editor: Doc
     follow: (_spec, to) => { to.reset([]); to.current(true); return () => {}; },
     live: makeLive(spy),
   };
-  const editor = mountDocEditor(element, { state, timers: manualTimers(), random: () => 0.4, access, openLink: () => {}, first: MAIN });
+  const editor = mountDocEditor(element, { scriptsOrigin: "https://scripts.example", state, timers: manualTimers(), random: () => 0.4, access, openLink: () => {}, first: MAIN });
   onTestFinished(() => {
     editor.close();
     element.remove();

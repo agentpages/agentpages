@@ -1,14 +1,13 @@
 import { footprintIn, treeMemory, treePids, whyNot } from "@agentpages/renderer";
 import { beforeEach, expect, test, vi } from "vitest";
 import { begun, current, fakeProcess, JOB, LIMITS, pass, succeed } from "./support/render-process.ts";
-import { PICTURE } from "./support/renderer.ts";
+import { TAKEN } from "./support/renderer.ts";
 
 beforeEach(() => {
   vi.useFakeTimers();
   return () => vi.useRealTimers();
 });
 
-const taken = { kind: "picture", picture: PICTURE };
 
 test("[RENDERER-1] a render is a process of its own, which is told what to do once its browser runs", async () => {
   const { rendering, child, rendered } = await begun();
@@ -18,8 +17,17 @@ test("[RENDERER-1] a render is a process of its own, which is told what to do on
   expect(rendering.renderer.limits).toStrictEqual(LIMITS);
   expect(before).toStrictEqual([]);
   expect(current(rendering).got).toStrictEqual([{ address: "https://pages.test/render/page/3", settleTimeoutMs: 10_000, viewport: JOB.viewport, theme: "dark", y: 40 }]);
-  await expect(rendered).resolves.toMatchObject(taken);
+  await expect(rendered).resolves.toMatchObject(TAKEN);
   expect(vi.getTimerCount()).toBe(0);
+});
+
+test("[RENDER-27] a process that finds no such block says so", async () => {
+  const { child, rendered } = await begun();
+  child.say({ kind: "opened" });
+  child.say({ kind: "no-block" });
+  child.end();
+
+  await expect(rendered).resolves.toStrictEqual({ kind: "no-block" });
 });
 
 test("[RENDERER-1] a render is over once its process has ended, and not before", async () => {
@@ -27,7 +35,7 @@ test("[RENDERER-1] a render is over once its process has ended, and not before",
   const ended = vi.fn<() => void>();
   void rendered.then(ended);
   child.say({ kind: "opened" });
-  child.say({ kind: "picture", picture: PICTURE });
+  child.say(TAKEN);
   await pass();
 
   expect(ended).not.toHaveBeenCalled();
@@ -43,7 +51,7 @@ test("[RENDER-23] every render has a process that no other had", async () => {
   const started = rendering.processes.length;
   await succeed(rendering);
 
-  await expect(Promise.all([rendered, next])).resolves.toMatchObject([taken, taken]);
+  await expect(Promise.all([rendered, next])).resolves.toMatchObject([TAKEN, TAKEN]);
   expect([started, new Set(rendering.processes).size]).toStrictEqual([2, 2]);
 });
 
@@ -56,7 +64,7 @@ test.each(["exit", "error"] as const)("[RENDER-17] a process that never opened t
   const next = rendering.renderer.render(JOB);
   await succeed(rendering);
 
-  await expect(next).resolves.toMatchObject(taken);
+  await expect(next).resolves.toMatchObject(TAKEN);
 });
 
 test("[RENDER-17] a process that ends by itself while the page is open was stopped by the page", async () => {
@@ -88,11 +96,11 @@ test("[RENDER-17] a browser that opens no page in 15 seconds is ended, and one t
 test("[RENDERER-1] a picture that was taken is kept when its process does not end by itself", async () => {
   const { child, rendered } = await begun();
   child.say({ kind: "opened" });
-  child.say({ kind: "picture", picture: PICTURE });
+  child.say(TAKEN);
   await pass(15_000);
 
   expect(child.got).toStrictEqual(["SIGTERM"]);
-  await expect(rendered).resolves.toMatchObject(taken);
+  await expect(rendered).resolves.toMatchObject(TAKEN);
 });
 
 test("[RENDERER-2] a renderer that is closed ends its process, fails every later render, and starts no other", async () => {

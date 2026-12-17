@@ -1,7 +1,7 @@
 import type { Attrs, Node } from "prosemirror-model";
 import { hashIn, hashOf } from "../model/hash.js";
 import { type Block, blocksOf, depthOf, idOf, isKind, isTable, numbersIn, withAttrs } from "../model/places.js";
-import { schema } from "../model/schema.js";
+import { FILE, schema } from "../model/schema.js";
 import { cut } from "../model/text.js";
 import { textWithChips } from "../markdown/chips.js";
 import { printMarkdown } from "../markdown/quick.js";
@@ -25,6 +25,8 @@ const wordsOf = (numbers: Numbers, block: Block): string => {
   if (node.type === schema.nodes.divider) return "---";
   if (node.type === schema.nodes.contents) return "::toc";
   if (node.type === schema.nodes.pending) return `::pending[${cut(String(node.attrs.intent), SHORT)}]`;
+  if (node.type === schema.nodes.embed) return `::page{url=${String(node.attrs.url)}}`;
+  if (node.type === schema.nodes.picture) return `![${cut(String(node.attrs.alt), SHORT)}](${FILE}${String(node.attrs.file)})`;
   if (isTable(node)) return tableStart(node);
   return markerOf(numbers, block) + cut(textWithChips(node), SHORT);
 };
@@ -32,7 +34,9 @@ const wordsOf = (numbers: Numbers, block: Block): string => {
 /** Attributes that Markdown has no words for. */
 const namedIn = (attrs: Attrs, ...names: string[]): string[] => names.filter((name) => typeof attrs[name] === "string").map((name) => `${name}=${String(attrs[name])}`);
 
-export const headOf = (blocks: readonly Block[], block: Block): string => [`@${idOf(block.node)}`, hashIn(blocks, block), ...namedIn(block.node.attrs, "align"), ...(isTable(block.node) ? tableLooks(block.node) : [])].join(" ");
+const widthOf = ({ type, attrs }: Node): string[] => (type === schema.nodes.picture && attrs.width !== null ? [`width=${String(attrs.width)}`] : []);
+
+export const headOf = (blocks: readonly Block[], block: Block): string => [`@${idOf(block.node)}`, hashIn(blocks, block), ...namedIn(block.node.attrs, "align"), ...widthOf(block.node), ...(isTable(block.node) ? tableLooks(block.node) : [])].join(" ");
 
 const indentOf = ({ node }: Block): string => "  ".repeat(depthOf(node));
 

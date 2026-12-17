@@ -31,7 +31,7 @@ const keepShellBusy = async (page: Page): Promise<void> => {
 };
 
 test("[HOST-27] the first script of a page finds the size of its frame, however busy the shell is", async ({ page, agent }) => {
-  const url = await agent.publishHtml(SAYS_SIZE);
+  const { url } = await agent.publishHtml(SAYS_SIZE);
   await keepShellBusy(page);
   await page.goto(url);
   const view = page.frameLocator("iframe").locator("body[data-ran-at]");
@@ -55,7 +55,7 @@ const tabbed = test.extend<{ tabs: BrowserContext }>({
 });
 
 tabbed("[HOST-27] a page in a tab behind another opens there, and its first script finds the size of its frame", async ({ tabs, agent, command }) => {
-  const url = await agent.publishHtml(SAYS_SIZE);
+  const { url } = await agent.publishHtml(SAYS_SIZE);
   const page = await tabs.newPage();
   await page.goto(command.signin);
   await expect(page.getByRole("status")).toHaveText("You are signed in.");

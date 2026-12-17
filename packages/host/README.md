@@ -25,6 +25,7 @@ await mounted.close();
 - It sends what the view sets with `presence_set`, beside the request the Store holds: one at a time, only the newest, at most every `nextMs`, and once a second while nobody else is present. While the viewer cannot see the page it sends the newest again every 2 seconds, for 4 minutes, and at once when they can see it again. What the Store did not get goes again after a wait that grows, as the newest there is then.
 - It pings an initialized view, and again `requestTimeoutMs` after each answer.
 - Before `ui/notifications/initialized` it sends nothing of its own.
+- Given `open`, it advertises `frames`: `agentpages/frames/open` opens another page by its link for the same viewer, and the host serves that page as a view of its own, without frames, over the messages the view passes along. `close` closes those too.
 
 ## Events
 

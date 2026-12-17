@@ -18,6 +18,7 @@ import { LiveModel } from '@agentpages/protocol';
 import { LogRecord } from '@agentpages/protocol';
 import { PageInfo } from '@agentpages/protocol';
 import { Present } from '@agentpages/protocol';
+import { RenderBlock } from '@agentpages/protocol';
 import { RenderInput } from '@agentpages/protocol';
 import { RenderLimits } from '@agentpages/protocol';
 import { Storage as Storage_2 } from '@agentpages/storage';
@@ -147,6 +148,10 @@ export interface Picture {
     };
     // (undocumented)
     settled: boolean;
+    size: {
+        width: number;
+        height: number;
+    };
 }
 
 // @public
@@ -224,6 +229,8 @@ export type Rendered = {
     kind: "picture";
     picture: Picture;
 } | {
+    kind: "no-block";
+} | {
     kind: "overrun";
 };
 
@@ -235,10 +242,10 @@ export interface Renderer {
 }
 
 // @public
-export interface RenderJob extends Required<RenderInput> {
-    print?: {
-        part?: string;
-    };
+export interface RenderJob extends Required<Omit<RenderInput, "block">> {
+    block?: RenderBlock;
+    part?: string;
+    print?: true;
     url: string;
     version: number;
 }

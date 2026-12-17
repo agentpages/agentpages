@@ -1,7 +1,7 @@
-import { docType } from "@agentpages/doc";
 import { proseModel } from "@agentpages/prose";
 import { type Answer, PROSE, TOOL_SCHEMAS } from "@agentpages/protocol";
 import type { Ports } from "@agentpages/server";
+import { docTypeOf } from "./doc-type.ts";
 import { ADVERTISED, ask, call, HTML, op, PAGE, publishing, resultOf, type World, world } from "./store.ts";
 
 const { state } = ADVERTISED;
@@ -30,7 +30,7 @@ export const outcomeOf = (answer: Answer): unknown => (answer.kind === "result" 
 
 export const docWorld = async (ports: Partial<Pick<Ports, "renderer" | "limiter">> = {}): Promise<DocWorld> => {
   const target = world({ ports: { ...ports, models: new Map([[PROSE, proseModel]]) }, config: { capability: DOC_CAPABILITY } });
-  await call(target, ["types_publish", { ...docType(HTML), opId: op(90), baseVersion: 0 }]);
+  await call(target, ["types_publish", { ...docTypeOf(HTML), opId: op(90), baseVersion: 0 }]);
   const published = await call(target, ["pages_publish", { ...publishing({ page: 1, baseVersion: 0, op: 91 }), content: { kind: "type", typeId: "doc" } }]);
   resultOf(TOOL_SCHEMAS.pages_publish.result, published);
   const url = resultOf(TOOL_SCHEMAS.pages_set_access.result, await call(target, ["pages_set_access", { opId: op(92), pageId: PAGE, access: "link-write" }])).url;

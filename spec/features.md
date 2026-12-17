@@ -67,22 +67,22 @@ The sections up to The board are about prose documents, and those from there to 
 
 | Tag | Feature | What a person can do | What an agent can do | Status |
 |---|---|---|---|---|
-| DOC-40 | Code blocks | Edit highlighted code | Write code with a language | Planned |
-| DOC-41 | Display formulas | See rendered math, edit the source | Write a formula block | Planned |
-| DOC-42 | Diagrams from text | See the drawing, edit the source | Write a diagram in a text language | Planned |
-| DOC-43 | Data grids | See comma-separated text as a grid | Write one | Planned |
-| DOC-44 | Rendered Markdown exhibits | See an example rendered | Write one | Planned |
-| DOC-45 | Pictures | Insert, size and align | Upload and place with alt text | Planned |
-| DOC-46 | Look at a picture | Zoom | Fetch a picture or a cropped part | Planned |
-| DOC-47 | Charts from rows | Hover values, see the data | Write rows and a drawing | Planned |
-| DOC-48 | Change a chart's data | See marks, labels and totals move | Change one number | Planned |
-| DOC-49 | Drawings | Read and edit label words | Draw with vector shapes | Planned |
-| DOC-50 | Edit a label in a drawing | Click the words and type | Change one label by name | Planned |
-| DOC-51 | Check a visual's code | Never see a broken visual | Get exact errors before anything is saved | Planned |
-| DOC-52 | See a visual rendered | See it fit either theme | Get a picture of it | Planned |
-| DOC-53 | Captions and size | Read a caption, resize | Set caption, width, alignment | Planned |
-| DOC-54 | Interactive widgets | Press and type in a widget | Write a small program | Planned |
-| DOC-55 | Draft and publish a visual | See the last good one | Stage, look, publish | Planned |
+| DOC-40 | Code blocks | Edit highlighted code | Write code with a language | Built |
+| DOC-41 | Display formulas | See rendered math, edit the source | Write a formula block | Built |
+| DOC-42 | Diagrams from text | See the drawing, edit the source | Write a diagram in a text language | Built |
+| DOC-43 | Data grids | See comma-separated text as a grid | Write one | Built |
+| DOC-44 | Rendered Markdown exhibits | See an example rendered | Write one | Built |
+| DOC-45 | Pictures | Insert, size and align | Upload and place with alt text | Built |
+| DOC-46 | Look at a picture | Zoom | Fetch a picture or a cropped part | Built |
+| DOC-47 | Charts from rows | Hover values, see the data | Write rows and a drawing | Built |
+| DOC-48 | Change a chart's data | See marks, labels and totals move | Change one number | Built |
+| DOC-49 | Drawings | Read and edit label words | Draw with vector shapes | Built |
+| DOC-50 | Edit a label in a drawing | Click the words and type | Change one label by name | Built |
+| DOC-51 | Check a visual's code | Never see a broken visual | Get exact errors before anything is saved | Built |
+| DOC-52 | See a visual rendered | See it fit either theme | Get a picture of it | Built |
+| DOC-53 | Captions and size | Read a caption, resize | Set caption, width, alignment | Built |
+| DOC-54 | Interactive widgets | Use another page in its own frame, opened as themselves | Show a page it owns by its id, which shares its link with readers | Built |
+| DOC-55 | Draft and publish a visual | See the last good one | Stage, look, publish | Planned: a draft is a second copy of each visual and a second way to commit; DOC-51 already keeps the last good one |
 
 ## Working together
 
@@ -140,6 +140,12 @@ These need other people to be able to reach a document, so they come after it is
 | Tag | Feature | What a person can do | What an agent can do | Status |
 |---|---|---|---|---|
 | DOC-90 | Mention people by email | Mention someone by their email address, and they hear of it | Mention someone when its person asks it to | Planned |
+
+## Later
+
+| Tag | Feature | What a person can do | What an agent can do | Status |
+|---|---|---|---|---|
+| DOC-91 | Visuals without an outside network | See formulas, diagrams and Markdown exhibits drawn with no network, and without a CDN learning who reads what | Nothing more | Planned |
 
 ## The board
 

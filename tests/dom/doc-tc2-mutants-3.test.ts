@@ -62,7 +62,7 @@ const openEditor = async (setup: Setup): Promise<Session> => {
   const identity: Identity | undefined = setup.viewer === undefined ? undefined : { get: () => Promise.resolve({ ok: true, value: setup.viewer ?? { id: "" } }) };
   let arm = false;
   const seq = stepped();
-  const editor = mountDocEditor(element, {
+  const editor = mountDocEditor(element, { scriptsOrigin: "https://scripts.example",
     state: createState(setup.docs, { commits, followers }), timers: manualTimers(), random: () => (arm ? seq() : 0.7),
     access: "write", openLink: () => {}, first: MAIN, ...(identity === undefined ? {} : { identity }),
   });

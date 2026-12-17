@@ -45,7 +45,7 @@ const ATOM_SET: ReadonlySet<unknown> = new Set(ATOM_NAMES);
 
 const isAtomName = (name: unknown): name is AtomName => ATOM_SET.has(name);
 
-const isRecord = (value: unknown): value is Attrs => typeof value === "object" && value !== null && !Array.isArray(value);
+export const isRecord = (value: unknown): value is Attrs => typeof value === "object" && value !== null && !Array.isArray(value);
 
 const markIn =
   (into: DocSchema) =>

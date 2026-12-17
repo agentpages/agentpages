@@ -16,7 +16,7 @@ test("[DOC-87] [DOC-89] a person downloads a tab as Markdown from the document's
   const [download] = await Promise.all([page.waitForEvent("download"), frame.getByRole("button", { name: "Download Markdown" }).click()]);
   const saved = await readFile(await download.path(), "utf8");
   await expect(frame.getByText("Downloaded Tab 1.md. Underlines were dropped.")).toBeVisible();
-  await frame.locator('input[type="file"]').setInputFiles({ name: "Notes.docx", mimeType: DOCX, buffer: Buffer.from(word) });
+  await frame.getByRole("group", { name: "File" }).locator('input[type="file"]').setInputFiles({ name: "Notes.docx", mimeType: DOCX, buffer: Buffer.from(word) });
 
   expect([download.suggestedFilename(), saved]).toStrictEqual(["Tab 1.md", "We ship on Friday"]);
   await expect(frame.getByText("Imported Notes.docx.")).toBeVisible();

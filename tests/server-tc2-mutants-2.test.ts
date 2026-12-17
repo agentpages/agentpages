@@ -62,7 +62,7 @@ describe("renderer print option", () => {
   test("[RENDERER-1] [DOC-88] a print render passes print true to the render process", async () => {
     const child = fakeProcess();
     const renderer = createRenderer({ limits: LIMITS, address: () => "https://pages.test/print", start: () => child });
-    const rendered = renderer.render({ ...JOB, print: {} });
+    const rendered = renderer.render({ ...JOB, print: true });
     await pass();
     await succeed({ renderer, processes: [child] });
 

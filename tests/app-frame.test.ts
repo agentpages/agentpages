@@ -43,12 +43,12 @@ test.each([["document", 403], ["iframe", 200]])("[SEC-10] a view, and what opens
   expect((await Promise.all(responses)).map((response) => response.status)).toStrictEqual([status, status]);
 });
 
-test("[HOST-27] a frame starts with a document that holds nothing of the page, under the policy of a page", async () => {
+test("[HOST-27] a frame starts with a document that holds nothing of the page, which a page may frame too", async () => {
   const { server, src } = await shown();
   const response = await server.app.fetch(new Request(src));
   const text = await response.text();
 
-  expect(Object.fromEntries(response.headers)).toStrictEqual(HTML_HEADERS);
+  expect(Object.fromEntries(response.headers)).toStrictEqual({ ...HTML_HEADERS, "content-security-policy": `${HEADERS["content-security-policy"]} http://*.localhost:4747` });
   expect(text).toContain("<html data-opening>");
   expect(text).not.toContain(HTML);
   expect(server.logs.at(-1)).toMatchObject({ route: "opening" });

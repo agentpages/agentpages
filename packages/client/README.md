@@ -11,7 +11,7 @@ const client = await connect(browserPorts());
 const viewer = await client.identity?.get();
 ```
 
-`connect` runs the `ui/initialize` handshake and rejects when the host does not answer it, within 30 seconds, as one that advertises agentpages, or tears the view down first. `client.capability` is what the host advertises, with `access`: `"read"` or `"write"`, what the viewer may do to the page. `state`, `identity`, `files` and `presence` are on the client exactly when the host advertises the feature.
+`connect` runs the `ui/initialize` handshake and rejects when the host does not answer it, within 30 seconds, as one that advertises agentpages, or tears the view down first. `client.capability` is what the host advertises, with `access`: `"read"` or `"write"`, what the viewer may do to the page. `state`, `identity`, `files`, `presence` and `frames` are on the client exactly when the host advertises the feature.
 
 A call resolves with a `CallResult`: `{ ok: true, value }` or `{ ok: false, fault }`. It never rejects. A `Fault` is the host's `failure`, a `timeout`, `expired` for an `opId` too old to send, `not-sent` for a commit behind one that failed, `closed` once the host took the view down, or `malformed` for an answer that is not of the protocol. A request that times out or gets a retryable error is sent again, up to 6 times, as section 7.3 of the spec says. After the host tears the view down, the view sends nothing more: every call is `closed`, and every follower is told once that it is not current.
 
@@ -48,6 +48,10 @@ await live.merge(update);
 
 `files.put` and `files.get` take and give a `Uint8Array`. The client turns it into the `blob` of the wire. `files.export` saves a file that the Store makes of the page, and `files.download` hands it to the caller instead, also for a viewer who may only read.
 
+## Frames
+
+`frames.open(url)` opens another page by its link, as the viewer, and gives where it loads from, its title and access, and a `channel` for the messages of the view in its frame.
+
 ## Presence
 
 ```ts
@@ -64,6 +68,7 @@ document.addEventListener("visibilitychange", () => here?.set({}));
 `set` shows the other views of the page an object of at most `maxDataBytes`, in place of the one before. Call it as often as it changes: the host sends the newest. A view is present from its first `set`, so call it once at the start, and without a pointer when the page is hidden. `follow` calls back at once and after every change with the others, each with its `key`, the `name` of its viewer or `Guest`, and its `data`.
 
 Any viewer of the page can send any `data`. `client.presence(read)` takes the function that makes a value of your type of it: a view for which it returns `undefined` is left out. Nothing of presence is saved.
+>>>>>>> 247a260f
 
 ## Links
 

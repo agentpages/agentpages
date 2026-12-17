@@ -1,10 +1,10 @@
-import { connect, type State } from "@agentpages/client";
-import { docType } from "@agentpages/doc";
-import { type StoreLink, serve } from "@agentpages/host";
+import { connect, type Files, type Frames, type State } from "@agentpages/client";
+import { type Serving, type StoreLink, serve } from "@agentpages/host";
 import { BODY, MAIN, proseModel } from "@agentpages/prose";
 import { PROSE, type Answer, PROTOCOL_VERSION, TOOL_SCHEMAS, type ViewRequest } from "@agentpages/protocol";
 import { type Body, bodyOf } from "./body.ts";
 import { counter, LOOKING, ROOM, type ManualTimers, manualTimers } from "./bridge.ts";
+import { docTypeOf } from "./doc-type.ts";
 import { failed } from "./host.ts";
 import { createLine, type Line, wire } from "./line.ts";
 import { ADVERTISED, call, declaring, HTML, inTurn, PAGE, publishing, resultOf, share, uuid, type World, world } from "./store.ts";
@@ -25,6 +25,10 @@ export type Way = "up" | "down" | "deaf" | "behind";
 /** What a person opens the document with. */
 interface Tools {
   state: State;
+  /** The files of the page. */
+  files: Files;
+  /** Other pages to show, where the host can open them. */
+  frames?: Frames;
   timers: ManualTimers;
   random: () => number;
 }
@@ -56,11 +60,12 @@ interface Setting {
   clock: { now: () => number };
   random: () => number;
   reported: unknown[];
+  opening?: Serving["open"];
 }
 
 const docPage = async (capability: Setting["capability"]): Promise<Pick<Setting, "target" | "url">> => {
   const target = world({ ports: { models: new Map([[PROSE, proseModel]]) }, config: { capability } });
-  const { typeId, ...type } = docType(HTML);
+  const { typeId, ...type } = docTypeOf(HTML);
   await call(target, ["types_publish", { ...declaring(typeId, 8), ...type }]);
   await call(target, ["pages_publish", { ...publishing({ page: 1, baseVersion: 0, op: 1 }), content: { kind: "type", typeId, typeVersion: 1 } }]);
   return { target, url: await share(target) };
@@ -83,16 +88,16 @@ const linkOf = ({ target, line }: Setting, { viewer, travel }: { viewer: number;
 };
 
 const join = async <T>(setting: Setting, { key, viewer, open }: { key: number; viewer: number; open: (tools: Tools) => T }): Promise<Person<T>> => {
-  const { url, timers, random, clock } = setting;
+  const { url, timers, random, clock, opening } = setting;
   const travel: Pick<Person<T>, "way"> = { way: "up" };
   const [near, far] = wire();
   const capability = { version: PROTOCOL_VERSION, ...setting.capability };
-  serve({ url, viewId: uuid(700 + key), version: 1, capability, access: "write", link: linkOf(setting, { viewer, travel }), on: () => {} }, { port: far, timers, now: timers.now, sight: LOOKING, places: ROOM, random, id: counter(`host-${key}-`) });
+  serve({ url, viewId: uuid(700 + key), version: 1, capability, access: "write", link: linkOf(setting, { viewer, travel }), on: () => {}, ...(opening === undefined ? {} : { open: opening }) }, { port: far, timers, now: timers.now, sight: LOOKING, places: ROOM, random, id: counter(`host-${key}-`) });
   const opIds = counter();
   const report = (error: unknown): void => { setting.reported.push(error); };
-  const { state } = await connect({ timers, random, clock, port: near, opId: () => uuid(1000 * (key + 1) + opIds()), report });
-  if (state === undefined) throw new Error("The client has no state.");
-  return Object.assign(travel, { opened: open({ state, timers, random }) });
+  const { state, files, frames } = await connect({ timers, random, clock, port: near, opId: () => uuid(1000 * (key + 1) + opIds()), report });
+  if (state === undefined || files === undefined) throw new Error("The client has no state or no files.");
+  return Object.assign(travel, { opened: open({ state, files, timers, random, ...(frames === undefined ? {} : { frames }) }) });
 };
 
 const storedIn = async (target: World, tab: string): Promise<Body | undefined> => {
@@ -108,13 +113,15 @@ export interface Company<T> {
   open: (tools: Tools) => T;
   /** The most bytes of an update that the Store takes. */
   maxUpdateBytes?: number;
+  /** How the hosts of the people open other pages to show in frames. Without it, they show none. */
+  opening?: Serving["open"];
 }
 
 /** A document page in a real Store, open in the hosts of some people. */
-export const liveDoc = async <T>({ viewers, random, open, maxUpdateBytes = 100_000 }: Company<T>): Promise<LiveDoc<T>> => {
+export const liveDoc = async <T>({ viewers, random, open, opening, maxUpdateBytes = 100_000 }: Company<T>): Promise<LiveDoc<T>> => {
   const time = { now: 1_000_000 };
   const capability = capabilityOf(maxUpdateBytes);
-  const setting: Setting = { capability, ...(await docPage(capability)), line: createLine(), timers: manualTimers(), clock: { now: () => time.now }, random, reported: [] };
+  const setting: Setting = { capability, ...(await docPage(capability)), line: createLine(), timers: manualTimers(), clock: { now: () => time.now }, random, reported: [], ...(opening === undefined ? {} : { opening }) };
   const joined = await inTurn([...viewers.entries()], ([key, viewer]) => join(setting, { key, viewer, open }));
   const pass = async (ms: number): Promise<void> => {
     await setting.line.quiet();

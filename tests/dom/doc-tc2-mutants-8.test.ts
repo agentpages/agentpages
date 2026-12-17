@@ -49,7 +49,7 @@ const mountChips = async (nodes: Node[], options: { access?: ViewerAccess; docs?
       };
     },
   };
-  const editor = mountDocEditor(host, { state, timers: IDLE_TIMERS, random: () => 0.3, access: options.access ?? "write", openLink: () => {}, first: MAIN });
+  const editor = mountDocEditor(host, { scriptsOrigin: "https://scripts.example", state, timers: IDLE_TIMERS, random: () => 0.3, access: options.access ?? "write", openLink: () => {}, first: MAIN });
   let active = true;
   const close = (): void => {
     if (!active) return;

@@ -7,7 +7,7 @@ import { type ProseRefusal, Refused } from "../model/refusal.js";
 import { MOST_CELLS } from "../model/tables/grid.js";
 import { unitsIn } from "../model/tables/units.js";
 import { type Token, tokensIn } from "../model/tokens.js";
-import { weightOfAll } from "../model/writes.js";
+import { bytesOfMarker, weightOfAll } from "../model/writes.js";
 
 /** Whether a table would have more cells than one can have, once each of its rows is in each of its columns. */
 const isTooLarge = (group: readonly Run[]): boolean => {
@@ -31,11 +31,21 @@ const rowsOf = (doc: Node): Map<unknown, number> =>
       .map(({ tokens }): [unknown, number] => [rowIdIn(tokens), weightOfAll(tokens)]),
   );
 
-/** The refusal of an edit that makes a row too large for an editor to write it again in one update. */
-export const largeRowIn = ({ was, now, maxUpdateBytes }: { was: Node; now: Node; maxUpdateBytes: number }): ProseRefusal | undefined => {
-  const before = rowsOf(was);
-  const isLarge = [...rowsOf(now)].some(([id, bytes]) => bytes > maxUpdateBytes && bytes > (before.get(id) ?? 0));
-  if (!isLarge) return undefined;
-  const message = `A row of a table, with the rows that its merged cells reach, can take ${String(maxUpdateBytes)} bytes. Put less into its cells, split it into several rows, or write the words as blocks beside the table.`;
-  return new Refused("row_too_large", { message }).refusal;
+/** What each block takes beside its letters, such as the caption of a picture, by its name. */
+const markersOf = (doc: Node): Map<unknown, number> => new Map(piecesOf(doc.children).map(({ node }): [unknown, number] => [node.attrs.id, bytesOfMarker(node)]));
+
+const REFUSED = {
+  row_too_large: { sizesOf: rowsOf, said: "A row of a table, with the rows that its merged cells reach,", mend: "Put less into its cells, split it into several rows, or write the words as blocks beside the table." },
+  block_too_large: { sizesOf: markersOf, said: "What a block says beside its text, such as the caption and the alt text of a picture,", mend: "Shorten it, or write the words as a paragraph beside the block." },
+} as const;
+
+/** The refusal of an edit that makes a row, or what a block says beside its text, too large for an editor to write it again in one update. */
+export const tooLargeFor = (maxUpdateBytes: number, [was, now]: [Node, Node]): ProseRefusal | undefined => {
+  for (const code of ["row_too_large", "block_too_large"] as const) {
+    const { sizesOf, said, mend } = REFUSED[code];
+    const before = sizesOf(was);
+    const isLarge = [...sizesOf(now)].some(([id, bytes]) => bytes > maxUpdateBytes && bytes > (before.get(id) ?? 0));
+    if (isLarge) return new Refused(code, { message: `${said} can take ${String(maxUpdateBytes)} bytes. ${mend}` }).refusal;
+  }
+  return undefined;
 };

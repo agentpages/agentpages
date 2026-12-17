@@ -79,3 +79,4 @@ export type * from "./types/tools.js";
 export type * from "./types/types.js";
 export * from "./view/constants.js";
 export type * from "./view/methods.js";
+export type * from "./frames/methods.js";

@@ -66,7 +66,7 @@ const mountHarness = (options: { tabs?: { id: string; name: string; order: numbe
   const state = makeHarnessState(toTabDocs(options.tabs ?? []), { followers, commits });
   let seed = 1;
   const random = (): number => { seed = (seed * 16_807) % 2_147_483_647; return seed / 2_147_483_647; };
-  const editor = mountDocEditor(element, { state, timers, random, access: "write", openLink: () => {}, first: options.first ?? MAIN, ...(options.files === undefined ? {} : { files: options.files }) });
+  const editor = mountDocEditor(element, { scriptsOrigin: "https://scripts.example", state, timers, random, access: "write", openLink: () => {}, first: options.first ?? MAIN, ...(options.files === undefined ? {} : { files: options.files }) });
   onTestFinished(() => { editor.close(); element.remove(); });
   return { element, editor, timers, activeTimers: active, followers, commits };
 };
@@ -263,11 +263,11 @@ const replyTabs = async (host: ReturnType<typeof bench>["host"], tabs: Document[
 };
 
 test("[DOC-22] [DOC-87] mountDocView opens the tab from the URL hash and wires the host file tools", async () => {
-  const prevHash = window.location.hash;
-  window.location.hash = "#budget";
+  const [prevHash, meta] = [window.location.hash, Object.assign(document.createElement("meta"), { name: "scripts-origin", content: "https://scripts.example" })];
+  window.location.hash = "#budget"; document.head.append(meta);
   const [element, made] = [document.createElement("main"), bench()];
   document.body.append(element);
-  onTestFinished(() => { window.location.hash = prevHash; element.remove(); });
+  onTestFinished(() => { window.location.hash = prevHash; meta.remove(); element.remove(); });
   const mounting = mountDocView(element, { ...made.ports, random: () => 0.5 });
   await made.host.answer(UI_INITIALIZE, initialized(CAPABILITY));
   await mounting;

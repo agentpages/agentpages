@@ -1,9 +1,9 @@
-import type { Files, Identity } from "@agentpages/client";
+import type { Identity } from "@agentpages/client";
 import { EditorView } from "prosemirror-view";
 import type { DocPorts, DocSession } from "../session/types.js";
 import { createShelf } from "../shelf/shelf.js";
+import type { Behavior } from "./behavior.js";
 import { addFrame } from "./frame.js";
-import type { Behavior } from "./plugins.js";
 import { blank, PROPS } from "./props.js";
 import { createShow } from "./show.js";
 import { createTabList } from "./tabs/list.js";
@@ -12,7 +12,6 @@ import { openTabs } from "./tabs/open.js";
 /** What an editor works with: what its session does, who reads, a source of random numbers for ids, and what opens a link. */
 export interface EditorPorts extends DocPorts, Behavior {
   identity?: Identity;
-  files?: Files;
   /** The tab to open first. */
   first: string;
 }
@@ -22,8 +21,8 @@ export interface DocEditor extends Pick<DocSession, "close" | "flush"> {
 }
 
 /** Fills an element with the editor of a page's document, its tabs, and what there is to say about it. */
-export const mountDocEditor = (element: Element, { state, timers, access, identity, files, first, ...behavior }: EditorPorts): DocEditor => {
-  const { random } = behavior;
+export const mountDocEditor = (element: Element, { state, timers, access, identity, first, ...behavior }: EditorPorts): DocEditor => {
+  const { random, files } = behavior;
   const shelf = createShelf({ state, access, ...(identity && { identity }) });
   const view = new EditorView(element, { ...PROPS, state: blank() });
   const go = (tab: string): void => { open.go(tab); };

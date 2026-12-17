@@ -5,10 +5,29 @@
 ```ts
 
 import { Picture } from '@agentpages/server';
+import { Rendered } from '@agentpages/server';
 import { Renderer } from '@agentpages/server';
 import { RenderJob } from '@agentpages/server';
 import { Server } from 'node:http';
 import { Socket } from 'node:net';
+
+// @public
+export interface Box {
+    // (undocumented)
+    height: number;
+    // (undocumented)
+    width: number;
+    // (undocumented)
+    x: number;
+    // (undocumented)
+    y: number;
+}
+
+// @public
+export interface Clip extends Box {
+    // (undocumented)
+    scale: number;
+}
 
 // @public (undocumented)
 export interface ClosableRenderer extends Renderer {
@@ -42,13 +61,14 @@ export const OPENING_MARK = "data-opening";
 
 // @public
 export interface OpenPage {
-    capture(): Promise<string>;
+    capture(clip?: Clip): Promise<Pick<Picture, "data" | "size">>;
     loaded(): Promise<unknown>;
     measure(): Promise<{
         width: unknown;
         height: unknown;
     }>;
     scrollTo(y: number): Promise<unknown>;
+    showBlock(id: string): Promise<Box | null>;
 }
 
 // @public (undocumented)
@@ -76,22 +96,22 @@ type Report_2 = {
     kind: "ready";
 } | {
     kind: "opened";
-} | {
-    kind: "picture";
-    picture: Picture;
-};
+} | Extract<Rendered, {
+    kind: "picture" | "no-block";
+}>;
 export { Report_2 as Report }
 
 // @public
 export const startProxy: (network: Network) => Promise<Server>;
 
 // Warning: (ae-forgotten-export) The symbol "Taking" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "Taken" needs to be exported by the entry point index.d.ts
 //
 // @public
-export const takePicture: (page: OpenPage, input: Taking) => Promise<Picture>;
+export const takePicture: (page: OpenPage, input: Taking) => Promise<Taken>;
 
 // @public
-export interface Task extends Pick<RenderJob, "viewport" | "theme" | "y"> {
+export interface Task extends Pick<RenderJob, "viewport" | "theme" | "y" | "block"> {
     address: string;
     print?: true;
     // (undocumented)
