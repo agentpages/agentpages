@@ -1,9 +1,7 @@
 import { LINK_PATTERN } from "@agentpages/prose";
 import { loadScript, type ScriptSource } from "./scripts.js";
 
-const TAGS = new Set(["p", "h1", "h2", "h3", "h4", "h5", "h6", "ul", "ol", "li", "em", "strong", "del", "code", "pre", "blockquote", "a", "hr", "br", "table", "thead", "tbody", "tr", "th", "td", "input"]);
-
-const ATTRIBUTES: Record<string, string[]> = { a: ["href"], ol: ["start"], input: ["type", "checked"], th: ["align"], td: ["align"] };
+const TAGS = new Set("p h1 h2 h3 h4 h5 h6 ul ol li em strong del code pre blockquote a hr br table thead tbody tr th td input".split(" "));
 
 interface Marked {
   parse: (markdown: string, options: { async: false }) => string;
@@ -14,9 +12,10 @@ const isMarked = (value: unknown): value is Marked => typeof value === "object" 
 const isAllowed = ([name, value]: [string, string]): boolean => name !== "href" || (LINK_PATTERN.test(value) && !value.startsWith("#"));
 
 const copyOf = (element: Element, children: Node[]): Element => {
+  const attributes: Record<string, string[]> = { a: ["href"], ol: ["start"], input: ["type", "checked"], th: ["align"], td: ["align"] };
   const tag = element.localName;
   const copy = document.createElement(tag);
-  const attrs = (ATTRIBUTES[tag] ?? []).flatMap((name): [string, string][] => (element.hasAttribute(name) ? [[name, element.getAttribute(name) ?? ""]] : []));
+  const attrs = (attributes[tag] ?? []).flatMap((name): [string, string][] => (element.hasAttribute(name) ? [[name, String(element.getAttribute(name))]] : []));
   for (const [name, value] of attrs.filter(isAllowed)) copy.setAttribute(name, value);
   if (tag === "input") copy.setAttribute("disabled", "");
   copy.append(...children);
@@ -25,7 +24,7 @@ const copyOf = (element: Element, children: Node[]): Element => {
 
 /** A copy of what HTML holds that keeps only the tags and attributes of Markdown, and links out of the page. */
 const kept = (node: ChildNode): Node[] => {
-  if (node.nodeType === Node.TEXT_NODE) return [document.createTextNode(node.textContent ?? "")];
+  if (node.nodeType === Node.TEXT_NODE) return [document.createTextNode(String(node.textContent))];
   if (!(node instanceof Element) || ["script", "style"].includes(node.localName)) return [];
   const children = [...node.childNodes].flatMap(kept);
   return TAGS.has(node.localName) ? [copyOf(node, children)] : children;

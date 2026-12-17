@@ -1,21 +1,19 @@
 import { lineAt, type XmlChild, type XmlElement, XmlError, xmlOf } from "./xml.js";
 
 /** The elements a drawing may have. Nothing that runs, loads or holds HTML. */
-export const SVG_ELEMENTS: readonly string[] = [
-  "svg", "g", "defs", "title", "desc", "symbol", "use", "path", "rect", "circle", "ellipse", "line", "polyline", "polygon", "text", "tspan",
-  "linearGradient", "radialGradient", "stop", "marker", "clipPath", "mask", "pattern",
-];
+export const SVG_ELEMENTS: readonly string[] =
+  "svg g defs title desc symbol use path rect circle ellipse line polyline polygon text tspan linearGradient radialGradient stop marker clipPath mask pattern".split(" ");
 
 /** The attributes a drawing may have. `href` and `url()` lead only within the drawing. No `style`, no events. */
 export const SVG_ATTRIBUTES: readonly string[] = [
-  "xmlns", "id", "class", "viewBox", "preserveAspectRatio", "width", "height", "x", "y", "x1", "y1", "x2", "y2", "cx", "cy", "r", "rx", "ry",
-  "fx", "fy", "d", "points", "transform", "fill", "fill-opacity", "fill-rule", "stroke", "stroke-width", "stroke-opacity", "stroke-dasharray",
-  "stroke-dashoffset", "stroke-linecap", "stroke-linejoin", "stroke-miterlimit", "opacity", "clip-path", "clip-rule", "mask", "font-family",
-  "font-size", "font-weight", "font-style", "text-anchor", "dominant-baseline", "letter-spacing", "dx", "dy", "rotate", "textLength",
-  "offset", "stop-color", "stop-opacity", "gradientUnits", "gradientTransform", "spreadMethod", "markerWidth", "markerHeight", "refX",
-  "refY", "orient", "markerUnits", "marker-start", "marker-mid", "marker-end", "patternUnits", "patternTransform", "maskUnits", "clipPathUnits",
-  "href", "xlink:href", "xmlns:xlink", "vector-effect", "paint-order", "role", "aria-label", "visibility", "display",
-];
+  "xmlns id class viewBox preserveAspectRatio width height x y x1 y1 x2 y2 cx cy r rx ry",
+  "fx fy d points transform fill fill-opacity fill-rule stroke stroke-width stroke-opacity stroke-dasharray",
+  "stroke-dashoffset stroke-linecap stroke-linejoin stroke-miterlimit opacity clip-path clip-rule mask font-family",
+  "font-size font-weight font-style text-anchor dominant-baseline letter-spacing dx dy rotate textLength",
+  "offset stop-color stop-opacity gradientUnits gradientTransform spreadMethod markerWidth markerHeight refX",
+  "refY orient markerUnits marker-start marker-mid marker-end patternUnits patternTransform maskUnits clipPathUnits",
+  "href xlink:href xmlns:xlink vector-effect paint-order role aria-label visibility display",
+].join(" ").split(" ");
 
 const OUTSIDE = /url\(\s*['"]?(?!#)|^\s*(?!#)\S/iu;
 

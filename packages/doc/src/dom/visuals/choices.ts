@@ -12,21 +12,22 @@ const visual =
   (state) => {
     const edit = become("code", { language })(state);
     const isEmpty = selectedBlock(state).textContent === "";
-    return isEmpty && edit !== undefined ? edit.insertText(STARTERS[language] ?? "", state.selection.from) : edit;
+    return isEmpty && edit !== undefined ? edit.insertText(String(STARTERS[language]), state.selection.from) : edit;
   };
 
-const VISUALS: [string, string, string][] = [
-  ["Chart", "chart", "graph bars lines plot data"],
-  ["Drawing", "svg", "svg vector shapes boxes"],
-  ["Formula", "latex", "math equation tex"],
-  ["Diagram", "mermaid", "flowchart sequence mermaid"],
-  ["Data grid", "csv", "csv comma rows"],
-  ["Markdown, shown", "markdown", "exhibit example rendered"],
-];
-
 /** The visuals a person can insert, and a picture where the page can store one. */
-export const visualChoices = ({ canStore, canFrame }: { canStore: boolean; canFrame: boolean }): InsertChoice[] => [
-  ...(canStore ? [{ label: "Picture", icon: "picture", words: "image photo upload", edit: pickPicture } satisfies InsertChoice] : []),
-  ...(canFrame ? [{ label: "Page", icon: "open", words: "embed widget frame link", edit: askForPage } satisfies InsertChoice] : []),
-  ...VISUALS.map(([label, language, words]): InsertChoice => ({ label, icon: "code", words, edit: visual(language) })),
-];
+export const visualChoices = ({ canStore, canFrame }: { canStore: boolean; canFrame: boolean }): InsertChoice[] => {
+  const visuals: [string, string, string][] = [
+    ["Chart", "chart", "graph bars lines plot data"],
+    ["Drawing", "svg", "svg vector shapes boxes"],
+    ["Formula", "latex", "math equation tex"],
+    ["Diagram", "mermaid", "flowchart sequence mermaid"],
+    ["Data grid", "csv", "csv comma rows"],
+    ["Markdown, shown", "markdown", "exhibit example rendered"],
+  ];
+  return [
+    ...(canStore ? [{ label: "Picture", icon: "picture", words: "image photo upload", edit: pickPicture } satisfies InsertChoice] : []),
+    ...(canFrame ? [{ label: "Page", icon: "open", words: "embed widget frame link", edit: askForPage } satisfies InsertChoice] : []),
+    ...visuals.map(([label, language, words]): InsertChoice => ({ label, icon: "code", words, edit: visual(language) })),
+  ];
+};
