@@ -11,8 +11,7 @@ const visual =
   (language: string): Edit =>
   (state) => {
     const edit = become("code", { language })(state);
-    const isEmpty = selectedBlock(state).textContent === "";
-    return isEmpty && edit !== undefined ? edit.insertText(String(STARTERS[language]), state.selection.from) : edit;
+    return selectedBlock(state).textContent === "" ? edit.insertText(String(STARTERS[language]), state.selection.from) : edit;
   };
 
 /** The visuals a person can insert, and a picture where the page can store one. */

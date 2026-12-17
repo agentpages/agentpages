@@ -11,12 +11,17 @@ const isMarked = (value: unknown): value is Marked => typeof value === "object" 
 
 const isAllowed = ([name, value]: [string, string]): boolean => name !== "href" || (LINK_PATTERN.test(value) && !value.startsWith("#"));
 
+const copyAttr = (element: Element, [copy, name]: [Element, string]): void => {
+  const value = element.getAttribute(name);
+  if (value !== null && isAllowed([name, value])) copy.setAttribute(name, value);
+};
+
 const copyOf = (element: Element, children: Node[]): Element => {
   const attributes: Record<string, string[]> = { a: ["href"], ol: ["start"], input: ["type", "checked"], th: ["align"], td: ["align"] };
   const tag = element.localName;
   const copy = document.createElement(tag);
-  const attrs = (attributes[tag] ?? []).flatMap((name): [string, string][] => (element.hasAttribute(name) ? [[name, String(element.getAttribute(name))]] : []));
-  for (const [name, value] of attrs.filter(isAllowed)) copy.setAttribute(name, value);
+  const allowed = attributes[tag];
+  if (allowed !== undefined) for (const name of allowed) copyAttr(element, [copy, name]);
   if (tag === "input") copy.setAttribute("disabled", "");
   copy.append(...children);
   return copy;

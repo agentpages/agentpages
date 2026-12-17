@@ -53,7 +53,7 @@ const gridFrom = (source: string): Node => {
   const read = csvOf(source);
   if ("error" in read) throw new Error(read.error);
   const [width] = read.rows.map((row) => row.length);
-  if (read.rows.some((row) => row.length !== width)) check("csv", source);
+  if (read.rows.some((row) => row.length !== width)) throw new Error(visualErrors("csv", source).join("\n"));
   return gridOf(read.rows);
 };
 

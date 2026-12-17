@@ -1,6 +1,8 @@
 import { TextSelection } from "prosemirror-state";
 import { expect, test, vi } from "vitest";
 import { type Editor, editing, madeAgain, mounted, page, press, reset, type } from "../support/doc-editor.ts";
+import { opened } from "../support/doc-saves.ts";
+import { writtenAs } from "../support/prose-live.ts";
 import { htmlIn, scriptFor, selectIn, setGlobal, tick } from "../support/v2-dom.ts";
 
 const decoCount = (value: unknown): number => {
@@ -118,11 +120,13 @@ test("[DOC-40] syntax highlighting tokenizes HTML, CSS, LaTeX, and skips unknown
   const editor = mounted("write");
   reset(editor);
 
-  codeBlock(editor, { language: "html", text: '<!-- c --><div id="x"></div>' });
+  codeBlock(editor, { language: "html", text: `<!-- c --><div id="ab" data-x='cd' data-y=""></div>` });
   expect(tokensIn(editor)).toStrictEqual([
     ["tk-comment", "<!-- c -->"],
     ["tk-keyword", "<div"],
-    ["tk-string", '"x"'],
+    ["tk-string", '"ab"'],
+    ["tk-string", "'cd'"],
+    ["tk-string", '""'],
     ["tk-keyword", ">"],
     ["tk-keyword", "</div"],
     ["tk-keyword", ">"],
@@ -148,16 +152,28 @@ test("[DOC-40] syntax highlighting tokenizes HTML, CSS, LaTeX, and skips unknown
 
   codeBlock(editor, { language: "unknown", text: "const x = 1;" });
   expect([tokensIn(editor), decoCount(highlightPlugin?.props.decorations?.call(highlightPlugin, editor.view.state))]).toStrictEqual([[], 0]);
+
+  const { state } = editor.view;
+  editor.view.dispatch(state.tr.replaceWith(0, state.doc.content.size, state.schema.node("textblock", { id: "p1", kind: "paragraph", language: "js" }, state.schema.text("const x = 1;"))));
+  expect(tokensIn(editor)).toStrictEqual([]);
+
+  const initial = opened(writtenAs("```js\nconst x = 1;\n```"));
+  expect(tokensIn(initial.editor)).toStrictEqual([["tk-keyword", "const"], ["tk-number", "1"]]);
 });
 
-test("[DOC-44] markdown exhibit rejects invalid marked and sanitizes HTML output", async () => {
-  const badOrigin = "https://exhibit-bad.test";
-  const badEditor = withMarked(badOrigin, null);
+test.each([
+  ["https://exhibit-null.test", null],
+  ["https://exhibit-str.test", "bad"],
+  ["https://exhibit-fn.test", { parse: 123 }],
+] as const)("[DOC-44] markdown exhibit rejects invalid marked (%s)", async (origin, bad) => {
+  const badEditor = withMarked(origin, bad);
   codeBlock(badEditor, { language: "markdown", text: "# Hi" });
-  loadScriptAt(badOrigin);
+  loadScriptAt(origin);
   await tick();
   expect(htmlIn(badEditor.element, ".problem").textContent).toBe("The library that shows Markdown is not what was expected.");
+});
 
+test("[DOC-44] markdown exhibit sanitizes HTML output", async () => {
   const okOrigin = "https://exhibit-ok.test";
   const html = [
     "<script>alert(1)</script><style>body{}</style>",
@@ -176,9 +192,10 @@ test("[DOC-44] markdown exhibit rejects invalid marked and sanitizes HTML output
   expect(parse).toHaveBeenCalledWith("# Demo", { async: false });
   const exhibit = htmlIn(okEditor.element, ".exhibit");
   expect([exhibit.querySelector("script"), exhibit.querySelector("style"), exhibit.querySelector("div")]).toStrictEqual([null, null, null]);
-  expect(exhibit.textContent).toContain("wrap");
+  expect([exhibit.textContent.includes("wrap"), exhibit.textContent.includes("body{}")]).toStrictEqual([true, false]);
   expect(htmlIn(exhibit, "ol").getAttribute("start")).toBe("3");
-  expect(htmlIn(exhibit, "input").hasAttribute("disabled")).toBe(true);
+  const boxEl = htmlIn(exhibit, "input");
+  expect([boxEl.getAttribute("type"), boxEl.hasAttribute("checked"), boxEl.getAttribute("disabled")]).toStrictEqual(["checkbox", true, ""]);
   expect(htmlIn(exhibit, "th").getAttribute("align")).toBe("right");
   expect(htmlIn(exhibit, "td").getAttribute("align")).toBe("center");
   const links = [...exhibit.querySelectorAll("a")];
@@ -187,6 +204,27 @@ test("[DOC-44] markdown exhibit rejects invalid marked and sanitizes HTML output
     [null, false],
     [null, false],
   ]);
+});
+
+const timeoutCall = (): Promise<{ ok: false; fault: { kind: "timeout" } }> => Promise.resolve({ ok: false, fault: { kind: "timeout" } });
+
+test("[DOC-47] [DOC-45] [DOC-46] slash menu lists all visual labels, icons, and search keywords", async () => {
+  const editor = mounted("write", { files: { get: timeoutCall, put: timeoutCall, list: timeoutCall, delete: timeoutCall, export: timeoutCall, download: timeoutCall, import: timeoutCall }, frames: { open: timeoutCall } });
+  reset(editor);
+  editor.element.querySelector<HTMLElement>(".ProseMirror")?.focus();
+  await type(editor, "/");
+  const options = [...editor.element.querySelectorAll("[role=listbox][aria-label=Insert] [role=option]")];
+  const byLabel = (label: string): Element | undefined => options.find((el) => el.textContent.trim() === label);
+  expect(["Chart", "Drawing", "Formula", "Diagram", "Data grid", "Markdown, shown", "Picture", "Page"].every((label) => byLabel(label) !== undefined)).toBe(true);
+  expect(byLabel("Page")?.querySelector("svg path")?.getAttribute("d")).toBeTruthy();
+  expect(byLabel("Chart")?.querySelector("svg path")?.getAttribute("d")).toBeTruthy();
+
+  await type(editor, "photo");
+  expect([...editor.element.querySelectorAll("[role=listbox][aria-label=Insert] [role=option]")].map((el) => el.textContent.trim())).toStrictEqual(["Picture"]);
+  press(editor, "Escape");
+  editor.view.dispatch(editor.view.state.tr.replaceWith(0, editor.view.state.doc.content.size, editor.view.state.schema.node("textblock", { id: "b2", kind: "paragraph" })));
+  await type(editor, "/widget");
+  expect([...editor.element.querySelectorAll("[role=listbox][aria-label=Insert] [role=option]")].map((el) => el.textContent.trim())).toStrictEqual(["Page"]);
 });
 
 test("[DOC-56] opening a new document state preserves caret position", () => {
