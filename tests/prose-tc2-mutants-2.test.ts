@@ -180,15 +180,14 @@ test("[DOC-89] word import converts two-digit footnote definitions and ignores o
   expect((await readImported(fake)).markdown).toContain("2. item [↑](#footnote-ref-2) tail");
 });
 
-test("[PROSE-19] [PROSE-44] merging different footnotes linked in again preserves both footnotes", () => {
+test("[PROSE-19] [PROSE-26] [PROSE-44] linking different footnotes in again is refused", () => {
   const live = writtenAs("a[^1]\n\n[^1]: one");
   const update = doneBy(live, (text, yjs) => {
     const first = idAt(text, 1);
     text.insertEmbed(2, { kind: "footnote", note: "other" });
     againOf(yjs).set(keyOf(idAt(text, 2)), `1.${keyOf(first)}`);
   });
-  mergedInto(live, update);
-  expect(readText(live)).toMatch(/a\[\^[^\]]+\]\[\^other\]/u);
+  expect(proseModel.merge(live, { update, by: { id: "user" } })).toMatchObject({ ok: false, refusal: { error: "InvalidParams", message: expect.stringContaining("others than they read") as unknown } });
 });
 
 test("[PROSE-44] escaped chip after an unescaped chip in earlier text stays plain text", () => {

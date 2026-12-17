@@ -113,8 +113,8 @@ test("[PROSE-26] an update after which letters are in place of each other, by wh
 test("[PROSE-26] a cycle partway through a run is still refused when the target client has a later entry", () => {
   const document = writtenAs("words");
   const [one, two] = [docFrom(proseModel.state(document)), docFrom(proseModel.state(document))];
-  one.getText(TEXT).insert(0, "abcdefghij");
-  two.getText(TEXT).insert(0, "012345678901234567890");
+  one.getText(TEXT).insert(0, "aaaaaaaaaa");
+  two.getText(TEXT).insert(0, "aaaaaaaaaaaaaaaaaaaaa");
   mergedInto(document, Y.encodeStateAsUpdate(one));
   mergedInto(document, Y.encodeStateAsUpdate(two));
   againOf(two).set(`${String(two.clientID)}.3`, `1.${String(one.clientID)}.8`);

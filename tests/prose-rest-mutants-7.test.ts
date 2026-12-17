@@ -60,7 +60,7 @@ test("[PROSE-12] [LIVE-18] admit accepts a non-overlapping adjacent again entry 
   const before = Y.encodeStateVector(writer);
   writer.transact(() => {
     const text = writer.getText(TEXT);
-    text.insert(0, "ab");
+    text.insert(0, "aa");
     const copy = idAt(text, 0);
     const source = idAt(text, 1);
     againOf(writer).set(`${String(copy.client)}.${String(copy.clock)}`, `1.${String(source.client)}.${String(source.clock)}`);
