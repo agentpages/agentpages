@@ -74,7 +74,7 @@ const missingColumns = (spec: ChartSpec, header: string[]): string[] =>
 
 const isNumber = (value: string): boolean => value.trim() !== "" && Number.isFinite(Number(value));
 
-const cellErrors = (spec: ChartSpec, [header = [], ...rows]: string[][]): string[] =>
+const cellErrors = ({ spec, header }: { spec: ChartSpec; header: string[] }, rows: string[][]): string[] =>
   rows.flatMap((row, at) => {
     const line = `Row ${String(at + 1)}`;
     if (row.length !== header.length) return [`${line} has ${String(row.length)} values, the header ${String(header.length)}.`];
@@ -91,10 +91,11 @@ const numbered = (spec: ChartSpec, header: string[]) => (row: string[]): (string
 export const chartRows = (spec: ChartSpec, csv: string): Checked<Chart> => {
   const read = csvOf(csv);
   if ("error" in read) return { errors: [read.error] };
-  const [header = [], ...rows] = read.rows;
+  const header = read.rows.slice(0, 1).flat();
+  const rows = read.rows.slice(1);
   const errors = [...missingColumns(spec, header), ...(rows.length === 0 ? ["There is a header but no row."] : [])];
   if (errors.length > 0) return { errors };
-  const cells = cellErrors(spec, read.rows);
+  const cells = cellErrors({ spec, header }, rows);
   return cells.length > 0 ? { errors: cells } : { ok: { spec, header, rows: rows.map(numbered(spec, header)) } };
 };
 
@@ -105,10 +106,10 @@ const NO_ROWS = "No rows: after the spec, an empty line, a header line and a lin
  * chart whose spec names a `file` has no rows of its own, and the rows it shows are those of the file.
  */
 export const chartOf = (source: string): Checked<Chart> => {
-  const [json = "", ...rest] = source.trim().split(/\n\s*\n/u);
-  const spec = specOf(json);
+  const parts = source.trim().split(/\n\s*\n/u);
+  const spec = specOf(String(parts[0]));
   if ("errors" in spec) return spec;
-  const csv = rest.join("\n").trim();
+  const csv = parts.slice(1).join("\n").trim();
   if (spec.ok.file !== undefined) return csv === "" ? { ok: { spec: spec.ok, header: [], rows: [] } } : { errors: ["Give rows or `file`, not both."] };
   return csv === "" ? { errors: [NO_ROWS] } : chartRows(spec.ok, csv);
 };

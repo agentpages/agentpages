@@ -50,7 +50,7 @@ const GRAMMARS: Record<string, Grammar> = {
 };
 
 const kindOf = (groups: Record<string, string | undefined>, keywords: ReadonlySet<string>): string | undefined => {
-  const [kind] = Object.entries(groups).find(([, text]) => text !== undefined) ?? [];
+  const [kind] = Object.entries(groups).filter(([, text]) => text !== undefined).map(([name]) => name);
   if (kind !== "word") return kind;
   return keywords.size === 0 || keywords.has(String(groups.word)) || keywords.has(String(groups.word).toLowerCase()) ? "keyword" : undefined;
 };
@@ -68,9 +68,9 @@ const tokensOf = (code: string, language: string): { from: number; to: number; k
 const decorationsOf = (doc: Node): DecorationSet => {
   const decorations: Decoration[] = [];
   doc.descendants((node, pos) => {
-    if (!isCode(node)) return node.type.name !== "textblock";
-    for (const { from, to, kind } of tokensOf(node.textContent, String(node.attrs.language))) decorations.push(Decoration.inline(pos + 1 + from, pos + 1 + to, { class: `tk-${kind}` }));
-    return false;
+    if (isCode(node)) {
+      for (const { from, to, kind } of tokensOf(node.textContent, String(node.attrs.language))) decorations.push(Decoration.inline(pos + 1 + from, pos + 1 + to, { class: `tk-${kind}` }));
+    }
   });
   return DecorationSet.create(doc, decorations);
 };

@@ -2,7 +2,7 @@ import { type EditorState, Plugin } from "prosemirror-state";
 import { Decoration, DecorationSet } from "prosemirror-view";
 import type { VisualPorts } from "../behavior.js";
 import { isCode, selectedBlock } from "../schema/blocks.js";
-import { renderText } from "../schema/schema.js";
+import { DOMSerializer, textOf } from "../schema/schema.js";
 import { CodeView } from "./code-view.js";
 import { embeds } from "./embed-insert.js";
 import { highlight } from "./highlight.js";
@@ -27,7 +27,7 @@ export const visuals = ({ files, random, frames, scriptsOrigin }: VisualPorts): 
     props: {
       decorations: editingOf,
       nodeViews: {
-        textblock: (node, ...[view, getPos]) => (isCode(node) ? new CodeView(node, { view, place: getPos, around: { scriptsOrigin, ...(files && { files }) } }) : renderText(node)),
+        textblock: (node, ...[view, getPos]) => (isCode(node) ? new CodeView(node, { view, place: getPos, around: { scriptsOrigin, ...(files && { files }) } }) : DOMSerializer.renderSpec(document, textOf(node))),
         picture: (node, ...[view, getPos]) => new PictureView(node, { view, place: getPos, files }),
       },
     },

@@ -9,7 +9,7 @@ export const tick = async (): Promise<void> => {
   });
 };
 
-export const findEl = <T extends Element>(root: ParentNode, [selector, kind]: [string, abstract new () => T]): T => {
+const findEl = <T extends Element>(root: ParentNode, [selector, kind]: [string, abstract new () => T]): T => {
   const match = root.querySelector(selector);
   if (match instanceof kind) return match;
   throw new TypeError(`Expected ${selector}`);

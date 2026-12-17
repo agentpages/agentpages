@@ -3,6 +3,13 @@ import { expect, test, vi } from "vitest";
 import { type Editor, editing, madeAgain, mounted, page, press, reset, type } from "../support/doc-editor.ts";
 import { htmlIn, scriptFor, selectIn, setGlobal, tick } from "../support/v2-dom.ts";
 
+const decoCount = (value: unknown): number => {
+  const fn: unknown = typeof value === "object" && value !== null ? Reflect.get(value, "find") : null;
+  if (typeof fn !== "function") return -1;
+  const items: unknown = Reflect.apply(fn, value, []);
+  return Array.isArray(items) ? items.length : -1;
+};
+
 const codeBlock = (editor: Editor, spec: { language: string; text: string }): void => {
   const { state } = editor.view;
   const content = spec.text === "" ? undefined : state.schema.text(spec.text);
@@ -126,17 +133,21 @@ test("[DOC-40] syntax highlighting tokenizes HTML, CSS, LaTeX, and skips unknown
     ["tk-comment", "/* c */"],
     ["tk-keyword", "important"],
   ]);
+  const highlightPlugin = editor.view.state.plugins.find((plugin) => Reflect.get(plugin, "key") === "highlight$");
+  expect(highlightPlugin).toBeDefined();
+  expect(decoCount(highlightPlugin?.props.decorations?.call(highlightPlugin, editor.view.state))).toBe(2);
 
-  codeBlock(editor, { language: "latex", text: "% c\n\\frac{1}{2}" });
+  codeBlock(editor, { language: "latex", text: "% c\n\\frac{1}{2} 1.x" });
   expect(tokensIn(editor)).toStrictEqual([
     ["tk-comment", "% c"],
     ["tk-keyword", "\\frac"],
     ["tk-number", "1"],
     ["tk-number", "2"],
+    ["tk-number", "1"],
   ]);
 
   codeBlock(editor, { language: "unknown", text: "const x = 1;" });
-  expect(tokensIn(editor)).toStrictEqual([]);
+  expect([tokensIn(editor), decoCount(highlightPlugin?.props.decorations?.call(highlightPlugin, editor.view.state))]).toStrictEqual([[], 0]);
 });
 
 test("[DOC-44] markdown exhibit rejects invalid marked and sanitizes HTML output", async () => {

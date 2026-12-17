@@ -21,7 +21,7 @@ const pictureOf = (node: RootContent, { depth }: Level): Node | undefined => {
   if (image === undefined || !image.url.startsWith(FILE)) return undefined;
   const file = image.url.slice(FILE.length);
   if (!ID_PATTERN.test(file)) return undefined;
-  return schema.nodes.picture.create({ depth, file, alt: oneLine(image.alt ?? ""), caption: oneLine(image.title ?? "") });
+  return schema.nodes.picture.create({ depth, file, alt: oneLine(String(image.alt)), caption: oneLine(image.title ?? "") });
 };
 
 const textOf = (node: RootContent, { reader, depth }: Level): Node => {

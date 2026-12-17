@@ -40,6 +40,7 @@ test("[DOC-49] [DOC-51] [PROSE-53] xml parser handles prologs, comments, dotted 
   expect(drawingOf('<?xml version="1.0"?><svg><!--a b\nc--><!--d--><rect/></svg> <!--e f\ng--> ')).toMatchObject({
     ok: { name: "svg" },
   });
+  expect(drawingOf("<!--lead--><svg/>")).toMatchObject({ ok: { name: "svg" } });
   expect(drawingOf('<svg width="1" width="2"/>')).toStrictEqual({
     errors: ["At line 1, column 25: width is given twice."],
   });

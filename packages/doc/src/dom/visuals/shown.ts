@@ -35,7 +35,9 @@ export abstract class ShownBlock implements NodeView {
     else this.dom.dataset.align = String(align);
   }
 
-  protected abstract isShown(node: Node): boolean;
+  protected isShown(_node: Node): boolean {
+    return true;
+  }
 
   protected abstract ownParts(): Element[];
 

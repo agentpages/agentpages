@@ -2,7 +2,7 @@ import type { FrameChannel, Frames } from "@agentpages/client";
 import type { Node } from "prosemirror-model";
 import { AtomBlock } from "./atom.js";
 
-const ACCESS: Record<string, string> = {
+const ACCESS: Record<"private" | "link-read" | "link-write", string> = {
   private: "Only its owner can open it",
   "link-read": "Anyone with the link can view it",
   "link-write": "Anyone with the link can edit it",
@@ -93,7 +93,7 @@ export class EmbedView extends AtomBlock {
       return;
     }
     const { src, title, access, channel } = opened.value;
-    this.#title.textContent = `${title} · ${ACCESS[access] ?? ""}`;
+    this.#title.textContent = `${title} · ${ACCESS[access]}`;
     const frame = document.createElement("iframe");
     Object.assign(frame, { title, src });
     frame.setAttribute("sandbox", SANDBOX);

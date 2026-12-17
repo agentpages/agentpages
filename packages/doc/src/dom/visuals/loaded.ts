@@ -40,7 +40,7 @@ export const diagramOf = async (source: string, { scriptsOrigin }: ScriptSource)
   const { svg } = await mermaid.render(`diagram-${String(drawn)}`, source);
   const picture = document.createElement("img");
   picture.className = "diagram";
-  picture.alt = source.split("\n")[0] ?? "";
+  picture.alt = String(source.split("\n")[0]);
   picture.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   return picture;
 };

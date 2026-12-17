@@ -19,9 +19,9 @@ const plainLink = (...[node, parent, state, info]: [Link, ...Around]): string =>
 
 /** A picture, with only what would end its parts escaped. */
 const imagePrinted = ({ alt, url, title }: Image): string => {
-  const text = title ?? "";
+  const text = String(title);
   const caption = text === "" ? "" : ` "${text.replaceAll(/["\\]/gu, String.raw`\$&`)}"`;
-  return `![${(alt ?? "").replaceAll(/[[\]\\]/gu, String.raw`\$&`)}](${url}${caption})`;
+  return `![${String(alt).replaceAll(/[[\]\\]/gu, String.raw`\$&`)}](${url}${caption})`;
 };
 
 /** What the printer may have written without need: an escape, or the brackets of a link whose words are its address. */

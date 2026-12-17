@@ -12,12 +12,13 @@ const rowOf = (tag: "th" | "td", values: readonly (string | number)[]): HTMLTabl
 };
 
 /** Rows as a grid that cannot be typed in: the first row is the header. */
-export const gridOf = ([header = [], ...rows]: readonly (readonly (string | number)[])[]): HTMLElement => {
+export const gridOf = (rows: readonly (readonly (string | number)[])[]): HTMLElement => {
   const table = document.createElement("table");
   const head = document.createElement("thead");
   const body = document.createElement("tbody");
-  head.append(rowOf("th", header));
-  body.append(...rows.map((row) => rowOf("td", row)));
+  rows.forEach((row, at) => {
+    (at === 0 ? head : body).append(rowOf(at === 0 ? "th" : "td", row));
+  });
   table.append(head, body);
   table.className = "grid";
   return table;

@@ -44,24 +44,35 @@ const chartFrom = async (source: string, { files }: DrawPorts): Promise<Node> =>
   return chartWithData(file === undefined ? chart : checked(chartRows(chart.spec, await fileText(files, file))));
 };
 
+const check = (language: VisualLanguage, source: string): void => {
+  const errors = visualErrors(language, source);
+  if (errors.length > 0) throw new Error(errors.join("\n"));
+};
+
 const gridFrom = (source: string): Node => {
   const read = csvOf(source);
-  return gridOf("rows" in read ? read.rows : []);
+  if ("error" in read) throw new Error(read.error);
+  check("csv", source);
+  return gridOf(read.rows);
 };
 
 const DRAWN: Record<VisualLanguage, (source: string, around: DrawPorts) => Node | Promise<Node>> = {
   chart: chartFrom,
   svg: (source, around) => drawingFrom(checked(drawingOf(source)), around),
   csv: gridFrom,
-  latex: formulaOf,
-  mermaid: diagramOf,
+  latex: (source, around) => {
+    check("latex", source);
+    return formulaOf(source, around);
+  },
+  mermaid: (source, around) => {
+    check("mermaid", source);
+    return diagramOf(source, around);
+  },
   markdown: exhibitOf,
 };
 
 /** Draws the source of a visual, or throws an error that says why it cannot. */
 export const drawnOf = async (language: VisualLanguage, { source, around }: { source: string; around: DrawPorts }): Promise<Node> => {
-  const errors = visualErrors(language, source);
-  if (errors.length > 0) throw new Error(errors.join("\n"));
   const drawn = await DRAWN[language](source, around);
   return drawn;
 };

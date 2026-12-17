@@ -1,4 +1,3 @@
-import type { Node } from "prosemirror-model";
 import type { ViewMutationRecord } from "prosemirror-view";
 import { ShownBlock } from "./shown.js";
 
@@ -6,9 +5,5 @@ import { ShownBlock } from "./shown.js";
 export abstract class AtomBlock extends ShownBlock {
   ignoreMutation(_mutation: ViewMutationRecord): boolean {
     return true;
-  }
-
-  protected isShown(node: Node): boolean {
-    return node.type === this.node.type;
   }
 }

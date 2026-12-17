@@ -17,6 +17,7 @@ interface Frame {
 }
 
 interface Span {
+  name: string;
   from: number;
   to: number;
   cells: (string | number)[];
@@ -31,14 +32,14 @@ const spansOf = (frame: Frame): Span[][] => {
       const value = Number(cells[col]);
       const from = frame.chart.spec.stacked === true ? (base[row] ?? 0) : 0;
       base[row] = from + value;
-      return { from, to: from + value, cells };
+      return { name, from, to: from + value, cells };
     });
   });
 };
 
 const niceStep = (span: number): number => {
   const power = 10 ** Math.floor(Math.log10(span / 4));
-  return [1, 2, 5, 10].map((step) => step * power).find((step) => span / step <= 5) ?? power * 10;
+  return [1, 2, 5].map((step) => step * power).find((step) => span / step <= 5) ?? power * 10;
 };
 
 const rangeOf = (chart: Chart, spans: Span[][]): [number, number] => {
@@ -54,8 +55,7 @@ const yOf = ({ top, bottom, low, high }: Frame, value: number): number => bottom
 const xOf = ({ band }: Frame, row: number): number => LEFT + band * (row + 0.5);
 
 /** What a person sees over a mark: its row, its series and its value. */
-const marked = (mark: SVGElement, { frame, series, row, cells }: { frame: Frame; series: number; row: number; cells: (string | number)[] }): SVGElement => {
-  const name = frame.chart.spec.y[series] ?? "";
+const marked = (mark: SVGElement, { frame, series, row, name, cells }: { frame: Frame; series: number; row: number; name: string; cells: (string | number)[] }): SVGElement => {
   const value = cells[frame.chart.header.indexOf(name)];
   mark.classList.add("mark", `series-${String(series % COLOURS)}`);
   mark.dataset.row = String(row + 1);
@@ -68,16 +68,16 @@ const barsOf = (frame: Frame, spans: Span[][]): SVGElement[] => {
   const groups = frame.chart.spec.stacked === true ? 1 : spans.length;
   const width = (frame.band * 0.8) / groups;
   return spans.flatMap((column, series) =>
-    column.map(({ from, to, cells }, row) => {
+    column.map(({ name, from, to, cells }, row) => {
       const x = LEFT + frame.band * (row + 0.1) + (groups === 1 ? 0 : series * width);
       const [y, end] = [yOf(frame, Math.max(from, to)), yOf(frame, Math.min(from, to))];
-      return marked(svgElement("rect", { x, y, width: Math.max(1, width - 1), height: Math.max(0, end - y) }), { frame, series, row, cells });
+      return marked(svgElement("rect", { x, y, width: Math.max(1, width - 1), height: Math.max(0, end - y) }), { frame, series, row, name, cells });
     }),
   );
 };
 
 const pointsOf = (frame: Frame, spans: Span[][]): SVGElement[] =>
-  spans.flatMap((column, series) => column.map(({ to, cells }, row) => marked(svgElement("circle", { cx: xOf(frame, row), cy: yOf(frame, to), r: 4 }), { frame, series, row, cells })));
+  spans.flatMap((column, series) => column.map(({ name, to, cells }, row) => marked(svgElement("circle", { cx: xOf(frame, row), cy: yOf(frame, to), r: 4 }), { frame, series, row, name, cells })));
 
 const pathOf = (frame: Frame, points: [number, number][]): string => points.map(([row, value], at) => `${at === 0 ? "M" : "L"}${String(xOf(frame, row))},${String(yOf(frame, value))}`).join("");
 

@@ -49,7 +49,7 @@ export const framePolicy = (origin: string, { csp = {}, within }: { csp?: McpUiC
     ["object-src", "'none'"],
     ["base-uri", ...listed("baseUriDomains", ["'self'"])],
     ["form-action", "'none'"],
-    ["frame-ancestors", origin, ...(within === undefined ? [] : [within])],
+    ["frame-ancestors", within === undefined ? origin : `${origin} ${within}`],
   ]
     .map((directive) => directive.join(" "))
     .join("; ");

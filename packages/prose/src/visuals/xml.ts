@@ -74,9 +74,9 @@ const fail = (reader: Reader, message: string): never => {
 const attrsOf = (reader: Reader): [string, string][] => {
   const attrs: [string, string][] = [];
   for (let found = match(reader, ATTR); found !== null; found = match(reader, ATTR)) {
-    const [, name = "", double, single] = found;
+    const name = String(found[1]);
     if (attrs.some(([other]) => other === name)) fail(reader, `${name} is given twice.`);
-    attrs.push([name, unescaped(double ?? single ?? "", reader.at)]);
+    attrs.push([name, unescaped(String(found[2] ?? found[3]), reader.at)]);
   }
   return attrs;
 };
@@ -120,5 +120,5 @@ export const xmlOf = (text: string): XmlElement => {
 /** The line and column of a place in a text, from 1. */
 export const lineAt = (text: string, at: number): string => {
   const before = text.slice(0, at).split("\n");
-  return `line ${String(before.length)}, column ${String((before.at(-1) ?? "").length + 1)}`;
+  return `line ${String(before.length)}, column ${String(String(before.at(-1)).length + 1)}`;
 };

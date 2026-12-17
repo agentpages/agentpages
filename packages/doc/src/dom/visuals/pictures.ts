@@ -60,10 +60,10 @@ export const pictures = ({ files, random }: { files: Files | undefined; random: 
             const input = picker(view, (list) => {
               uploadAll(view, { list, files, random });
             });
-            let seen: object = FIRST;
+            let seen: object | undefined = FIRST;
             return {
               update: () => {
-                const wanted = key.getState(view.state) ?? FIRST;
+                const wanted = key.getState(view.state);
                 if (wanted !== seen) input.click();
                 seen = wanted;
               },

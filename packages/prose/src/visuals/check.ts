@@ -30,7 +30,8 @@ const braceErrors = (source: string): string[] => {
 
 const environmentErrors = (source: string): string[] => {
   const open: string[] = [];
-  for (const [, side, name = ""] of source.matchAll(/\\(begin|end)\{([^}]*)\}/gu)) {
+  for (const [, side, matched] of source.matchAll(/\\(begin|end)\{([^}]*)\}/gu)) {
+    const name = String(matched);
     if (side === "begin") open.push(name);
     else if (open.pop() !== name) return [`\\end{${name}} closes no \\begin{${name}}.`];
   }
