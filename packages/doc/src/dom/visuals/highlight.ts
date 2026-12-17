@@ -55,22 +55,20 @@ const kindOf = (groups: Record<string, string | undefined>, keywords: ReadonlySe
   return keywords.size === 0 || keywords.has(String(groups.word)) || keywords.has(String(groups.word).toLowerCase()) ? "keyword" : undefined;
 };
 
-/** The words of some code that look different: comments, strings, numbers and keywords, where they are in it. */
-const tokensOf = (code: string, language: string): { from: number; to: number; kind: string }[] => {
-  const found = GRAMMARS[language.toLowerCase()];
-  if (found === undefined) return [];
-  return [...code.matchAll(found.pattern)].flatMap(({ index, 0: text, groups = {} }) => {
+/** Adds inline decorations for one code block, if its language is known. */
+const addCodeDecorations = (decorations: Decoration[], [node, pos]: [Node, number]): void => {
+  const found = GRAMMARS[String(node.attrs.language).toLowerCase()];
+  if (found === undefined) return;
+  for (const { index, 0: text, groups = {} } of node.textContent.matchAll(found.pattern)) {
     const kind = kindOf(groups, found.keywords);
-    return kind === undefined ? [] : [{ from: index, to: index + text.length, kind }];
-  });
+    if (kind !== undefined) decorations.push(Decoration.inline(pos + 1 + index, pos + 1 + index + text.length, { class: `tk-${kind}` }));
+  }
 };
 
 const decorationsOf = (doc: Node): DecorationSet => {
   const decorations: Decoration[] = [];
   doc.descendants((node, pos) => {
-    if (isCode(node)) {
-      for (const { from, to, kind } of tokensOf(node.textContent, String(node.attrs.language))) decorations.push(Decoration.inline(pos + 1 + from, pos + 1 + to, { class: `tk-${kind}` }));
-    }
+    if (isCode(node)) addCodeDecorations(decorations, [node, pos]);
   });
   return DecorationSet.create(doc, decorations);
 };

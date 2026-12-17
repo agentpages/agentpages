@@ -52,7 +52,6 @@ export class EmbedView extends AtomBlock {
     this.#title.className = "embed-title";
     this.#body.className = "embed-body";
     this.dom.append(this.#title, this.#body);
-    this.dom.contentEditable = "false";
     this.show();
   }
 

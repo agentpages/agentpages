@@ -137,11 +137,11 @@ test("[DOC-40] syntax highlighting tokenizes HTML, CSS, LaTeX, and skips unknown
   expect(highlightPlugin).toBeDefined();
   expect(decoCount(highlightPlugin?.props.decorations?.call(highlightPlugin, editor.view.state))).toBe(2);
 
-  codeBlock(editor, { language: "latex", text: "% c\n\\frac{1}{2} 1.x" });
+  codeBlock(editor, { language: "latex", text: "% c\n\\frac{12.34}{2} 1.x" });
   expect(tokensIn(editor)).toStrictEqual([
     ["tk-comment", "% c"],
     ["tk-keyword", "\\frac"],
-    ["tk-number", "1"],
+    ["tk-number", "12.34"],
     ["tk-number", "2"],
     ["tk-number", "1"],
   ]);

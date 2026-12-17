@@ -57,18 +57,24 @@ const dropFiles = (editor: Editor, files?: File[]): boolean => {
   return event.defaultPrevented;
 };
 
+const readyWithPut = (): { put: ReturnType<typeof vi.fn<Files["put"]>>; editor: Editor; plugin: Plugin } => {
+  const put = vi.fn<Files["put"]>((spec) => Promise.resolve(fileMeta(spec)));
+  const editor = mounted("write", { files: makeFiles(put) });
+  reset(editor);
+  return { put, editor, plugin: picturesPluginOf(editor) };
+};
+
 test("[DOC-45] picture plugin key, optional port, init state, and destroy cleanup", async () => {
   const withoutFiles = mounted("write");
   reset(withoutFiles);
   expect(withoutFiles.element.querySelector("input[type=file]")).toBeNull();
 
-  const put = vi.fn<Files["put"]>((spec) => Promise.resolve(fileMeta(spec)));
-  const editor = mounted("write", { files: makeFiles(put) });
-  reset(editor);
-  expect(pluginKeyOf(picturesPluginOf(editor)).startsWith("pictures$")).toBe(true);
+  const { editor, plugin } = readyWithPut();
+  expect([pluginKeyOf(plugin).startsWith("pictures$"), plugin.getState(editor.view.state) !== undefined]).toStrictEqual([true, true]);
 
   const picker = inputIn(editor.element, "input[type=file]");
   const click = vi.spyOn(picker, "click");
+  const removeSpy = vi.spyOn(picker, "remove");
   box(editor).focus();
   await type(editor, "hello");
   expect(click).toHaveBeenCalledTimes(0);
@@ -81,14 +87,11 @@ test("[DOC-45] picture plugin key, optional port, init state, and destroy cleanu
   expect(click).toHaveBeenCalledTimes(1);
 
   editor.close();
-  expect(editor.element.querySelector("input[type=file]")).toBeNull();
+  expect([editor.element.querySelector("input[type=file]"), removeSpy.mock.calls.length]).toStrictEqual([null, 1]);
 });
 
 test("[DOC-45] pasting and dropping pictures validates image type, builds id and alt, and handles missing payloads", async () => {
-  const put = vi.fn<Files["put"]>((spec) => Promise.resolve(fileMeta(spec)));
-  const editor = mounted("write", { files: makeFiles(put) });
-  reset(editor);
-  const plugin = picturesPluginOf(editor);
+  const { put, editor, plugin } = readyWithPut();
 
   const nullPaste = Object.assign(new Event("paste", { bubbles: true, cancelable: true }), { clipboardData: null });
   const nullDrop = Object.assign(new MouseEvent("drop", { bubbles: true, cancelable: true }), { dataTransfer: null });

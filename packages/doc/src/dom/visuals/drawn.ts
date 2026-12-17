@@ -52,7 +52,8 @@ const check = (language: VisualLanguage, source: string): void => {
 const gridFrom = (source: string): Node => {
   const read = csvOf(source);
   if ("error" in read) throw new Error(read.error);
-  check("csv", source);
+  const [width] = read.rows.map((row) => row.length);
+  if (read.rows.some((row) => row.length !== width)) check("csv", source);
   return gridOf(read.rows);
 };
 
