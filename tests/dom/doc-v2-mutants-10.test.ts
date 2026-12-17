@@ -1,8 +1,6 @@
-import { TextSelection } from "prosemirror-state";
+import { EditorState, TextSelection } from "prosemirror-state";
 import { expect, test, vi } from "vitest";
 import { type Editor, editing, madeAgain, mounted, page, press, reset, type } from "../support/doc-editor.ts";
-import { opened } from "../support/doc-saves.ts";
-import { writtenAs } from "../support/prose-live.ts";
 import { htmlIn, scriptFor, selectIn, setGlobal, tick } from "../support/v2-dom.ts";
 
 const decoCount = (value: unknown): number => {
@@ -30,7 +28,7 @@ const loadScriptAt = (origin: string): void => {
 };
 
 const tokensIn = (editor: Editor): [string, string][] =>
-  [...editor.element.querySelectorAll("code span")].map((span) => [span.className, span.textContent]);
+  [...editor.element.querySelectorAll(".ProseMirror [class^=tk-]")].map((span) => [span.className, span.textContent]);
 
 test("[DOC-40] [DOC-47] visual choices omit picture and page without ports and keep existing text", async () => {
   const editor = editing(["|"]);
@@ -157,8 +155,9 @@ test("[DOC-40] syntax highlighting tokenizes HTML, CSS, LaTeX, and skips unknown
   editor.view.dispatch(state.tr.replaceWith(0, state.doc.content.size, state.schema.node("textblock", { id: "p1", kind: "paragraph", language: "js" }, state.schema.text("const x = 1;"))));
   expect(tokensIn(editor)).toStrictEqual([]);
 
-  const initial = opened(writtenAs("```js\nconst x = 1;\n```"));
-  expect(tokensIn(initial.editor)).toStrictEqual([["tk-keyword", "const"], ["tk-number", "1"]]);
+  codeBlock(editor, { language: "js", text: "const x = 1;" });
+  const fresh = EditorState.create({ doc: editor.view.state.doc, plugins: editor.view.state.plugins });
+  expect(decoCount(highlightPlugin?.props.decorations?.call(highlightPlugin, fresh))).toBe(2);
 });
 
 test.each([
@@ -176,9 +175,10 @@ test.each([
 test("[DOC-44] markdown exhibit sanitizes HTML output", async () => {
   const okOrigin = "https://exhibit-ok.test";
   const html = [
-    "<script>alert(1)</script><style>body{}</style>",
+    "<p>hi</p><script>alert(1)</script><style>body{}</style>",
     "<div><span>wrap</span></div>",
     '<ol start="3"><li><input type="checkbox" checked>item</li></ol>',
+    "<ol><li>plain</li></ol>",
     '<table><thead><tr><th align="right">H</th></tr></thead><tbody><tr><td align="center">D</td></tr></tbody></table>',
     '<a href="https://example.com" onclick="evil()">ok</a>',
     '<a href="javascript:alert(1)">js</a><a href="#sec">hash</a>',
@@ -193,7 +193,8 @@ test("[DOC-44] markdown exhibit sanitizes HTML output", async () => {
   const exhibit = htmlIn(okEditor.element, ".exhibit");
   expect([exhibit.querySelector("script"), exhibit.querySelector("style"), exhibit.querySelector("div")]).toStrictEqual([null, null, null]);
   expect([exhibit.textContent.includes("wrap"), exhibit.textContent.includes("body{}")]).toStrictEqual([true, false]);
-  expect(htmlIn(exhibit, "ol").getAttribute("start")).toBe("3");
+  const lists = [...exhibit.querySelectorAll("ol")];
+  expect(lists.map((ol) => ol.getAttribute("start"))).toStrictEqual(["3", null]);
   const boxEl = htmlIn(exhibit, "input");
   expect([boxEl.getAttribute("type"), boxEl.hasAttribute("checked"), boxEl.getAttribute("disabled")]).toStrictEqual(["checkbox", true, ""]);
   expect(htmlIn(exhibit, "th").getAttribute("align")).toBe("right");
@@ -216,8 +217,8 @@ test("[DOC-47] [DOC-45] [DOC-46] slash menu lists all visual labels, icons, and 
   const options = [...editor.element.querySelectorAll("[role=listbox][aria-label=Insert] [role=option]")];
   const byLabel = (label: string): Element | undefined => options.find((el) => el.textContent.trim() === label);
   expect(["Chart", "Drawing", "Formula", "Diagram", "Data grid", "Markdown, shown", "Picture", "Page"].every((label) => byLabel(label) !== undefined)).toBe(true);
-  expect(byLabel("Page")?.querySelector("svg path")?.getAttribute("d")).toBeTruthy();
-  expect(byLabel("Chart")?.querySelector("svg path")?.getAttribute("d")).toBeTruthy();
+  expect(byLabel("Page")?.querySelector("svg path")?.getAttribute("d")).toBe("M8 5H5v10h10v-3M11 4h5v5M16 4l-7 7");
+  expect(byLabel("Chart")?.querySelector("svg path")?.getAttribute("d")).toBe("M7 6l-4 4 4 4M13 6l4 4-4 4");
 
   await type(editor, "photo");
   expect([...editor.element.querySelectorAll("[role=listbox][aria-label=Insert] [role=option]")].map((el) => el.textContent.trim())).toStrictEqual(["Picture"]);
@@ -225,6 +226,10 @@ test("[DOC-47] [DOC-45] [DOC-46] slash menu lists all visual labels, icons, and 
   editor.view.dispatch(editor.view.state.tr.replaceWith(0, editor.view.state.doc.content.size, editor.view.state.schema.node("textblock", { id: "b2", kind: "paragraph" })));
   await type(editor, "/widget");
   expect([...editor.element.querySelectorAll("[role=listbox][aria-label=Insert] [role=option]")].map((el) => el.textContent.trim())).toStrictEqual(["Page"]);
+
+  codeBlock(editor, { language: "latex", text: "\\begin{a}\\end{b} {" });
+  await tick();
+  expect(htmlIn(editor.element, ".problem").textContent).toContain("\n");
 });
 
 test("[DOC-56] opening a new document state preserves caret position", () => {

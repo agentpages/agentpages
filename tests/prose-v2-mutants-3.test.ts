@@ -85,6 +85,7 @@ test("[DOC-49] [DOC-51] [PROSE-53] svg drawing check validates links, urls, and 
     errors: ['At line 1, column 6: href="#a url(http://x)" leads outside the drawing: only #id.'],
   });
   expect(drawingOf('<svg><use href="#a url(#b)"/></svg>')).toMatchObject({ ok: { name: "svg" } });
+  expect(drawingOf('<svg opacity="1" font-size="12" offset="0" refY="1"/>')).toMatchObject({ ok: { name: "svg" } });
   expect(() => drawingOf("<svg><text>&#x110000;</text></svg>")).toThrow(RangeError);
 });
 
