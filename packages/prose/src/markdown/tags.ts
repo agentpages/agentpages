@@ -67,9 +67,20 @@ export const tagsIn = (nodes: readonly PhrasingContent[]): Map<number, Tagged> =
   return pairs;
 };
 
+/** The author of a suggestion, as a read shows it. */
+const authorOf = ({ by, name }: Mark["attrs"]): string => String(name ?? by).replaceAll('"', "'");
+
+const REVIEW: Partial<Record<string, (attrs: Mark["attrs"]) => [string, string]>> = {
+  comment: ({ thread }) => [`<comment thread="${String(thread)}">`, "</comment>"],
+  ins: (attrs) => [`<ins s="${String(attrs.s)}" by="${authorOf(attrs)}">`, "</ins>"],
+  del: (attrs) => [`<del s="${String(attrs.s)}" by="${authorOf(attrs)}">`, "</del>"],
+};
+
 /** The tags that start and end a style. */
 export const around = ({ type, attrs }: Mark): [string, string] => {
   const shade = String(attrs.color);
+  const review = REVIEW[type.name];
+  if (review !== undefined) return review(attrs);
   if (type === underline) return ["<u>", "</u>"];
   if (type === color) return [`<font color="${shade}">`, "</font>"];
   return [shade === DEFAULT_COLOR ? "<mark>" : `<mark color="${shade}">`, "</mark>"];

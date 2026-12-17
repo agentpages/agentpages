@@ -173,6 +173,7 @@ const LIVE = [
   "[LIVE-4] a page of html, and a viewer's own scope, hold nothing live",
   "[LIVE-1] [ACCESS-4] a link holder who may read a page reads its history, and may not merge",
   "[LIVE-16] nobody merges under a name that someone else wrote under first, and a merge that is refused takes no name",
+  "[LIVE-17] a Store tells the model who writes, and nobody writes in the name of someone else",
   "[STORE-13] an agent that asks for a history that is not there is told, and a view finds it empty",
   "[LIVE-15] [TYPES-12] a collection is live under a model the Store has, in every version of its type or in none",
 ];

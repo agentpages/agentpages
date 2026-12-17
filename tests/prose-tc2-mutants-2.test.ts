@@ -207,6 +207,7 @@ test("[PROSE-44] [DOC-37] [DOC-38] chip settling trims names and attributes, mat
       ops: [{ op: "insert", at: { find: "keep" }, side: "after", content: { markdown: ' :tab[Budget] :tab[Wrong]{id=t2} :pick[o1]{enum=" status "} :mention[]{id=kim}' } }],
       random: counting(),
       names: RICH_NAMES,
+      by: { id: "agent" },
     }),
   );
   expect(res.notices).toStrictEqual([]);
@@ -225,6 +226,7 @@ test("[PROSE-44] [DOC-37] [DOC-38] chip errors report missing lists, empty lists
       ops: [{ op: "insert", at: { root: true }, side: "end", content: { markdown: ":pick[Done]{enum=unknown} :tab[Missing] :mention[Bob] :pick[Done] :tab[] :tab[]{id}" } }],
       random: counting(),
       names: RICH_NAMES,
+      by: { id: "agent" },
     }),
   );
   const notices = bad.notices.join("\n");
@@ -239,6 +241,7 @@ test("[PROSE-44] [DOC-37] [DOC-38] chip errors report missing lists, empty lists
       ops: [{ op: "insert", at: { root: true }, side: "end", content: { markdown: ":pick[Done]{enum=unknown}" } }],
       random: counting(),
       names: { ...RICH_NAMES, enums: [] },
+      by: { id: "agent" },
     }),
   );
   expect(noEnums.notices.join("\n")).toContain("There is no list unknown. Lists: none. Make one with state_commit in enums");

@@ -11,3 +11,6 @@ export const DOC_FONTS = ["sans", "serif", "rounded", "mono"] as const;
 
 /** How wide the page of a document is. */
 export const DOC_WIDTHS = ["normal", "wide"] as const;
+
+/** The emoji a person or an agent reacts to a comment with. */
+export const REACTIONS = ["👍", "❤️", "😄", "🎉", "👀", "✅"] as const;

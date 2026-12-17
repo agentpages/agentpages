@@ -50,7 +50,7 @@ test.each(STATED)("[BOARD-11] [BOARD-10] [BOARD-13] [BOARD-14] [BOARD-16] a %s h
 
 test("[BOARD-11] a merge that brings what no board holds is refused, with what there may be", () => {
   const board = boardWith(element("a", "sticky"));
-  const refused = (written: Record<string, unknown>): unknown => refusalOf(board.of.model.merge(board, personPuts(board, written)));
+  const refused = (written: Record<string, unknown>): unknown => refusalOf(board.of.model.merge(board, { update: personPuts(board, written), by: { id: "agent" } }));
 
   expect([refused({ "b/kind": "frame" }), refused({ "a/color": "red" }), refused({ "a/fill": "#fff" }), refused({ "a/at": [0.5, 0] })]).toStrictEqual([
     invalid("attribute_value", 'elements b: kind is "frame", and takes sticky, text, shape, line, pen, picture, group.'),

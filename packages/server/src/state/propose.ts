@@ -56,7 +56,8 @@ export const proposed = async (tx: Tx, proposal: Proposal): Promise<Outcome<Prop
   const { context: { deps, principal, target: { page, scope } }, scope: named, ops, limits } = proposal;
   const { wrong, models } = await misfit(tx, { page, scope: named, ops, checks: deps.checks });
   if (wrong !== undefined) return refuse(wrong);
-  const before = await revise(tx, { deps, limits, scope, principal, models, before: await readBefore(tx, { scope, ops }) });
+  const author = await deps.actors.authorOf({ principal, pageId: page.info.pageId });
+  const before = await revise(tx, { deps, limits, scope, principal, author, models, before: await readBefore(tx, { scope, ops }) });
   if (!before.ok) return before;
   const refused =
     stale(before.value) ?? (principal.kind === "agent" ? missing(before.value) : undefined) ?? (await missingFile(tx, { pageId: page.info.pageId, pending: before.value.pending }));

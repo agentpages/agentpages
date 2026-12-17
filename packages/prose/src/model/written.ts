@@ -6,7 +6,7 @@ import type { Moves } from "./held.js";
 import { piecesPut, piecesTaken } from "./moves.js";
 import { lengthOf, lengthOfAll, type Piece } from "./pieces.js";
 import { readingOf, type Token, tokensIn } from "./tokens.js";
-import { hunksWritten } from "./writes.js";
+import { hunksWritten } from "./hunks.js";
 import type { TextWrite } from "./writing.js";
 
 const wordsOf = (tokens: readonly Token[]): string[] => tokens.filter((token) => "letter" in token).map((token) => readingOf(token.letter));

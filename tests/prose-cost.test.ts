@@ -167,18 +167,19 @@ test.each(LEADS.flatMap((lead) => SPANS.map((words) => lead + words)))("[LIVE-3]
   expect(comparisonsIn(() => { expect(readText(document)).toContain(markdown); })).toBe(0);
 });
 
-/** Letters of one person that each are an item of their own, and as many entries that all say they are the same other letters. */
+/** Letters of one person that each are an item of their own, in place of others, and as many entries that each name as many of both. */
 const manySayings = (document: Kept, count: number): Uint8Array =>
   doneBy(document, (text, yjs) => {
     const was = idAt(text, 0);
-    for (let at = 0; at < 2 * count; at += 1) text.insert(0, "y");
+    for (let at = 0; at < 2 * count; at += 1) text.insert(0, "x");
     const { client, clock } = idAt(text, 2 * count - 1);
-    for (let at = 0; at < count; at += 1) yjs.getMap("again").set(keyOf(Y.createID(client, clock + at)), `${String(count)}.${keyOf(was)}`);
+    text.delete(2 * count, count);
+    for (let at = 0; at < count; at += 1) yjs.getMap("again").set(keyOf(Y.createID(client, clock + at)), `${String(count)}.${keyOf(Y.createID(was.client, was.clock + at))}`);
   });
 
 /** How many times something is looked up by its key while an update merges that says so much of the same letters. */
 const lookupsIn = (count: number): number => {
-  const document = writtenAs("x".repeat(count));
+  const document = writtenAs("x".repeat(2 * count));
   const update = manySayings(document, count);
   const look = vi.spyOn(Map.prototype, "get");
   mergedInto(document, update);

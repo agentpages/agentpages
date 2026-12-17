@@ -87,8 +87,15 @@ export const notificationExample: unknown[] = jsonExamples
   .filter((example) => "method" in example)
   .map((example) => example.method);
 
-/** Section 4.1: the params of `committed` are a `Committed`. Section 4.8: those of the frames are a `FrameMessage`. */
-const notified = (name: string): string => (name.startsWith("agentpages/frames/") ? "FrameMessage" : "Committed");
+/** Sections 4.1, 4.8 and 4.9: the type of the params of each notification that is not of a frame. */
+const NOTIFICATION_TYPES: Record<string, string> = {
+  "agentpages/state/committed": "Committed",
+  "agentpages/view/threads": "ViewThreads",
+  "agentpages/comments/compose": "CommentsCompose",
+  "agentpages/comments/select": "CommentsSelect",
+};
+
+const notified = (name: string): string => (name.startsWith("agentpages/frames/") ? "FrameMessage" : (NOTIFICATION_TYPES[name] ?? "unknown"));
 
 const exampleNotifications = new Set(notificationExample.map(String));
 

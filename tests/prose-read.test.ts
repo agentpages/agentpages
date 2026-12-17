@@ -278,3 +278,14 @@ test.each([
 
   expect(printMarkdown([node])).toBe(printMarkdown([node, schema.nodes.textblock.create()]));
 });
+
+const LONG = "long words ".repeat(4000).trimEnd();
+
+test.each([
+  { name: "suggested", mark: schema.mark("ins", { s: "aaaaa", by: "v-ann", name: "Ann" }), markdown: `<ins s="aaaaa" by="Ann">${LONG}</ins>` },
+  { name: "bold", mark: schema.mark("bold"), markdown: `**${LONG}**` },
+])("[PROSE-16] [PROSE-39] a block of 44,000 letters that are $name is read whole", ({ mark, markdown }) => {
+  const doc = schema.node("doc", null, schema.node("textblock", { id: "long1" }, schema.text(LONG, [mark])));
+
+  expect(textOf(doc, { kind: "block", id: "long1" })).toContain(`\n${markdown}`);
+});

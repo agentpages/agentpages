@@ -116,7 +116,7 @@ export const visit = async ({ server, url }: Publication): Promise<Visit> => {
       embed: (framed, on) => {
         frames.push(framed);
         const mounted = serve({ link, url, viewId: uuid(700), capability, on, version: framed.version, access: framed.access }, ports);
-        return { close: () => mounted.close(), remove: () => void mounted.close() };
+        return { close: () => mounted.close(), remove: () => void mounted.close(), threads: (threads) => { mounted.threads(threads); } };
       },
       openLink: () => false,
       show: (screen) => { screens.push(screen); },

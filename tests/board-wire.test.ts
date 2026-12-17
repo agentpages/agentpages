@@ -157,7 +157,7 @@ test("[PKG-1] an answer of board_edit names its findings, whatever the size of t
 
 test("[BOARD-25] model validation sets opIndex only for ops[i] failures and handles root or non-object inputs", () => {
   const { model } = createBoardDocument({ maxElements: 10 });
-  const edit = (input: unknown): unknown => refusalOf(model.edit({ session: "s", parts: [] }, { edit: input, maxUpdateBytes: MAX_UPDATE_BYTES }));
+  const edit = (input: unknown): unknown => refusalOf(model.edit({ session: "s", parts: [] }, { edit: input, by: { id: "agent" }, maxUpdateBytes: MAX_UPDATE_BYTES }));
 
   expect(edit(null)).toStrictEqual({ error: "InvalidParams", code: "op_form", message: saying(/^The input:/u) });
   expect(edit({ ops: [{ op: "paint" }], files: [] })).toMatchObject({ code: "op_form", opIndex: 0 });

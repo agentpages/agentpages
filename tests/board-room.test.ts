@@ -92,5 +92,5 @@ test("[BOARD-3] what is larger than the board is refused with its size and what 
   const board = startBoard();
   const ops = [{ op: "insert", elements: notes(200), arrange: { as: "row", gap: 20_000 } }];
 
-  expect(refusalOf(board.of.model.edit(board, { edit: { ops, files: [] }, maxUpdateBytes: MAX_UPDATE_BYTES }))).toMatchObject({ error: "InvalidParams", code: "op_form", opIndex: 0, message: saying(/take 4020000x200 together.*as a grid, insert fewer at once, or give at/u) });
+  expect(refusalOf(board.of.model.edit(board, { edit: { ops, files: [] }, by: { id: "agent" }, maxUpdateBytes: MAX_UPDATE_BYTES }))).toMatchObject({ error: "InvalidParams", code: "op_form", opIndex: 0, message: saying(/take 4020000x200 together.*as a grid, insert fewer at once, or give at/u) });
 });

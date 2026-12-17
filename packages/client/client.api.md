@@ -5,6 +5,7 @@
 ```ts
 
 import { Cancel } from '@agentpages/protocol';
+import { CommentsCompose } from '@agentpages/protocol';
 import { Commit } from '@agentpages/protocol';
 import { DocImportParams } from '@agentpages/protocol';
 import { DocImportResult } from '@agentpages/protocol';
@@ -31,6 +32,7 @@ import { StateListParams } from '@agentpages/protocol';
 import { StateListResult } from '@agentpages/protocol';
 import { Timers } from '@agentpages/protocol';
 import { Viewer } from '@agentpages/protocol';
+import { ViewThreads } from '@agentpages/protocol';
 
 // @public
 export const browserPorts: () => ClientPorts;
@@ -57,6 +59,7 @@ export interface Client {
     // (undocumented)
     readonly presence?: PresenceOf;
     readonly state?: State;
+    readonly threads: Threads;
 }
 
 // @public
@@ -197,6 +200,13 @@ export interface State {
         id: string;
     }): LiveHandle;
     watchUnsent(listen: (unsent: number, answered: boolean) => void): Cancel;
+}
+
+// @public
+export interface Threads {
+    compose(chosen: CommentsCompose): void;
+    select(threadId: string): void;
+    watch(listener: (threads: ViewThreads) => void): Cancel;
 }
 
 // (No @packageDocumentation comment for this package)

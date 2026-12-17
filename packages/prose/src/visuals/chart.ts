@@ -1,4 +1,4 @@
-import { isRecord } from "../model/flat.js";
+import { isRecord } from "../model/schema.js";
 import { csvOf } from "./csv.js";
 
 /** How a chart draws its rows. */

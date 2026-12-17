@@ -19,7 +19,7 @@ const documentsIn = ({ doc: { people } }: Play): number => new Set(people.map(({
 const placedIn = ({ doc: { people } }: Play): unknown[] => people.slice(0, 1).flatMap((person) => shownIn(person, "picture")).filter((file) => file !== STORED);
 
 test("[PROSE-50] [PROSE-55] these plays end with pictures that people placed, and with pages in frames", async () => {
-  const plays = await inTurn([11, 12, 13], (seed) => played({ seed, viewers: [0, 1, 2], turn }));
+  const plays = await inTurn([11, 12, 13, 14, 15], (seed) => played({ seed, viewers: [0, 1, 2], turn }));
   const embeds = plays.flatMap(({ doc: { people } }) => people.flatMap((person) => shownIn(person, "embed")));
 
   expect(plays.flatMap(placedIn)).not.toStrictEqual([]);

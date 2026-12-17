@@ -110,11 +110,21 @@ test("[PKG-1] the registry has exactly the methods of the spec's tables, each wi
 test("[PKG-1] the registry has exactly the notifications of the spec's example and of its table", () => {
   const presence = notificationRows.map(({ name, to }) => [name, { feature: "presence", to }]);
 
-  expect(notificationExample).toStrictEqual(["agentpages/state/committed", "agentpages/frames/send", "agentpages/frames/receive"]);
+  expect(notificationExample).toStrictEqual([
+    "agentpages/state/committed",
+    "agentpages/frames/send",
+    "agentpages/frames/receive",
+    "agentpages/view/threads",
+    "agentpages/comments/compose",
+    "agentpages/comments/select",
+  ]);
   expect(Object.entries(NOTIFICATIONS)).toStrictEqual([
     ["agentpages/state/committed", { feature: "state", to: "view" }],
     ["agentpages/frames/send", { feature: "frames", to: "host" }],
     ["agentpages/frames/receive", { feature: "frames", to: "view" }],
+    ["agentpages/view/threads", { feature: null, to: "view" }],
+    ["agentpages/comments/compose", { feature: null, to: "host" }],
+    ["agentpages/comments/select", { feature: null, to: "host" }],
     ...presence,
   ]);
   expect(Object.keys(NOTIFICATION_SCHEMAS)).toStrictEqual(Object.keys(NOTIFICATIONS));
@@ -126,13 +136,13 @@ test("[PKG-1] the registry has exactly the tools of the spec's tables and of its
   expect(new Set(toolRows.map((row) => row.tag)).size).toBe(toolRows.length);
 });
 
-const HOST_SECTIONS = ["5.6 Host operations", "5.6 Host operations", "5.6 Host operations", "5.6 Host operations"];
-const COMMENTS_SECTIONS = ["5.4 Comments", "5.4 Comments", "5.4 Comments"];
+const HOST_SECTIONS = Array.from({ length: 5 }, () => "5.6 Host operations");
+const COMMENTS_SECTIONS = Array.from({ length: 4 }, () => "5.4 Comments");
 
 test("[PKG-1] the registry has exactly the host operations of the spec, and only its comments tools are among them", () => {
   const operationsOfSpec = hostRows.map((row) => [row.name, { mutates: row.params.includes("opId") }]);
 
-  const commentsTools = ["comments_list", "comments_reply", "comments_resolve"];
+  const commentsTools = ["comments_start", "comments_reply", "comments_list", "comments_resolve", "comments_reopen", "comments_react"];
 
   expect(hostRows.map((row) => row.section)).toStrictEqual([...HOST_SECTIONS, ...COMMENTS_SECTIONS]);
   expect(spec).toContain("with `url` in place of `pageId`");

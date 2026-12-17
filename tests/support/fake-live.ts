@@ -35,7 +35,10 @@ const nothingBeside: State["follow"] = (_following, to) => {
   return () => {};
 };
 
-const stateWith = (live: LiveHandle, given: Pick<State, "limits" | "watchUnsent">): State => ({ ...given, get: refusing, list: refusing, commit: refusing, follow: nothingBeside, live: () => live });
+/** The outcome of a save that the Store took. */
+export const accepted: CallResult<Commit> = { ok: true, value: { seq: 1, at: "2026-01-01T00:00:00Z", by: { kind: "agent" }, opId: "op", changes: [] } };
+
+const stateWith = (live: LiveHandle, given: Pick<State, "limits" | "watchUnsent">): State => ({ ...given, get: refusing, list: refusing, commit: () => Promise.resolve(accepted), follow: nothingBeside, live: () => live });
 
 export const fakeLive = (maxUpdateBytes: number): FakeLive => {
   const [sent, followers]: [Sent[], LiveFollower[]] = [[], []];
@@ -74,9 +77,6 @@ export const fakeLive = (maxUpdateBytes: number): FakeLive => {
   };
   return { state: stateWith(live, { limits: { ...LIMITS, maxUpdateBytes }, watchUnsent }), sent, followers, stopped: () => stopped, answering, watching: () => watchers.size };
 };
-
-/** The outcome of a save that the Store took. */
-export const accepted: CallResult<Commit> = { ok: true, value: { seq: 1, at: "2026-01-01T00:00:00Z", by: { kind: "agent" }, opId: "op", changes: [] } };
 
 /** The outcome of a save that the Store refused. */
 export const refusedWith = (error: "InvalidParams" | "LimitExceeded" | "Forbidden"): CallResult<never> => ({

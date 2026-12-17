@@ -25,12 +25,11 @@ import {
   tick,
   TIMEOUT_MS,
   UNKNOWN,
+  INITIALIZE,
+  INITIALIZED,
   VIEW_ID,
 } from "./support/host.ts";
 
-const INITIALIZE = request(1, { method: "ui/initialize", params: { protocolVersion: "2026-01-26" } });
-
-const INITIALIZED = { jsonrpc: "2.0", method: "ui/notifications/initialized" };
 
 const { render: _render, ...WITHOUT_RENDER } = CAPABILITY;
 

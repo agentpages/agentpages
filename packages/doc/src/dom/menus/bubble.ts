@@ -17,12 +17,15 @@ const STYLES: { name: MarkName; label: string; sign: string; keys: string }[] = 
 ];
 
 /** The buttons of the bubble, and what they say of the selected words. */
-interface Tools {
+interface BubbleTool {
   element: HTMLElement;
   update: (state: EditorState) => void;
 }
 
-const styleTools = (view: EditorView): Tools[] =>
+/** Makes a button of the bubble that something beside the styles adds. */
+export type MoreTool = (view: EditorView) => BubbleTool;
+
+const styleTools = (view: EditorView): BubbleTool[] =>
   STYLES.map(({ name, ...choice }) => {
     const button = iconButton({ ...choice, act: () => toggleWords(name)(view.state, view.dispatch) });
     button.dataset.style = name;
@@ -39,7 +42,7 @@ const capital = (word: string): string => word.charAt(0).toUpperCase() + word.sl
 const TITLES = { color: "Text", highlight: "Highlight" };
 
 /** A row of colours, the first of which is none. */
-const colorRow = (view: EditorView, name: "color" | "highlight"): Tools => {
+const colorRow = (view: EditorView, name: "color" | "highlight"): BubbleTool => {
   const swatches = [null, ...DOC_COLORS].map((color) => {
     const label = color === null ? `No ${name === "color" ? "text colour" : "highlight"}` : `${capital(color)} ${TITLES[name].toLowerCase()}`;
     const button = iconButton({ label, sign: "A", act: () => commandOf(colorWords(name, color))(view.state, view.dispatch) });
@@ -55,7 +58,7 @@ const colorRow = (view: EditorView, name: "color" | "highlight"): Tools => {
   };
 };
 
-const colorTools = (view: EditorView): { button: HTMLElement; colors: HTMLElement; update: Tools["update"] } => {
+const colorTools = (view: EditorView): { button: HTMLElement; colors: HTMLElement; update: BubbleTool["update"] } => {
   const rows = [colorRow(view, "color"), colorRow(view, "highlight")];
   const colors = make("div", { attributes: { class: "colors" }, children: rows.map(({ element }) => element) });
   colors.hidden = true;
@@ -77,8 +80,8 @@ const colorTools = (view: EditorView): { button: HTMLElement; colors: HTMLElemen
   };
 };
 
-const toolsIn = (view: EditorView, { floating: { element }, editLink }: { floating: Floating; editLink: () => void }): Tools["update"] => {
-  const styles = styleTools(view);
+const toolsIn = (view: EditorView, { element, editLink, more }: { element: HTMLElement; editLink: () => void; more: MoreTool }): BubbleTool["update"] => {
+  const styles = [...styleTools(view), more(view)];
   const { button, colors, update } = colorTools(view);
   const link = iconButton({
     label: "Link",
@@ -109,7 +112,7 @@ const selectionRect = (view: EditorView): ReturnType<typeof rectBetween> => {
 interface Bubble {
   view: EditorView;
   floating: Floating;
-  show: Tools["update"];
+  show: BubbleTool["update"];
   isDragging: boolean;
 }
 
@@ -144,11 +147,11 @@ const watched = (bubble: Bubble): (() => void) => {
 };
 
 /** What can be done to selected words, above them. On a phone it is below them, where the phone's own menu is not. */
-export const bubble = (editLink: () => void): Plugin =>
+export const bubble = (editLink: () => void, more: MoreTool): Plugin =>
   new Plugin({
     view: (view) => {
       const floating = createFloating({ editor: view.dom, attributes: { role: "toolbar", "aria-label": "Style" }, leave: () => { view.focus(); } });
-      const made: Bubble = { view, floating, show: toolsIn(view, { floating, editLink }), isDragging: false };
+      const made: Bubble = { view, floating, show: toolsIn(view, { element: floating.element, editLink, more }), isDragging: false };
       const keydown = (event: KeyboardEvent): void => {
         if (!event.altKey || event.key !== "F10" || !floating.isShown()) return;
         event.preventDefault();

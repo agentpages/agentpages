@@ -9,7 +9,10 @@ import { removed } from "./remove.js";
 import { replaced } from "./replace.js";
 import { set } from "./set.js";
 
-const OPS: { readonly [O in DocOp["op"]]: (doc: Node, op: Extract<DocOp, { op: O }>) => OpChange } = {
+/** An op that changes the document itself, and is no decision on what someone suggests. */
+export type PlainOp = Exclude<DocOp, { suggestion: string }>;
+
+const OPS: { readonly [O in PlainOp["op"]]: (doc: Node, op: Extract<PlainOp, { op: O }>) => OpChange } = {
   insert: inserted,
   replace: replaced,
   delete: removed,
@@ -21,4 +24,4 @@ const OPS: { readonly [O in DocOp["op"]]: (doc: Node, op: Extract<DocOp, { op: O
 };
 
 /** What an op that is not about cells does to a document. */
-export const plainChange = <O extends DocOp["op"]>(doc: Node, op: Extract<DocOp, { op: O }>): OpChange => OPS[op.op](doc, op);
+export const plainChange = <O extends PlainOp["op"]>(doc: Node, op: Extract<PlainOp, { op: O }>): OpChange => OPS[op.op](doc, op);

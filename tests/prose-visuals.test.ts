@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { chartOf, drawingOf, labelsOf, printMarkdown, proseModel, runsIn } from "@agentpages/prose";
 import { atEnd as writing, fence } from "./support/markdown.ts";
-import { doneBy, editedIn, editing, idsOf, kept, markerOf, mergedInto, personAt, readText, type Kept, writtenAs } from "./support/prose-live.ts";
+import { doneBy, editedIn, editing, idsOf, kept, markerOf, mergedInto, merging, personAt, readText, type Kept, writtenAs } from "./support/prose-live.ts";
 import { done, idsIn, markdownOf, refused, textOf, written } from "./support/prose.ts";
 import * as Y from "yjs";
 
@@ -106,7 +106,7 @@ test("[DOC-54] [PROSE-55] a page shown in a document is written and read by its 
 
 const isMergedWith = (attributes: Record<string, unknown>): boolean => {
   const document = kept();
-  return proseModel.merge(document, doneBy(document, (text) => { text.insertEmbed(0, markerOf(attributes)); })).ok;
+  return merging(document, doneBy(document, (text) => { text.insertEmbed(0, markerOf(attributes)); })).ok;
 };
 
 test("[PROSE-50] [PROSE-55] [LIVE-3] an editor's picture or page with an attribute that the schema refuses is not saved", () => {

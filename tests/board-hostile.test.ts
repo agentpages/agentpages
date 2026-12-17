@@ -14,7 +14,7 @@ const plan = (): ReturnType<typeof boardWith> =>
 /** What a board says to an update that somebody makes of it. */
 const merged = (make: (board: ReturnType<typeof plan>) => Uint8Array): unknown => {
   const board = plan();
-  return refusalOf(BOARDS.model.merge(board, make(board)));
+  return refusalOf(BOARDS.model.merge(board, { update: make(board), by: { id: "agent" } }));
 };
 
 const WRITES: [string, { put: Record<string, unknown>; refusal: object }][] = [

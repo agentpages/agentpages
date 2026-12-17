@@ -6,7 +6,7 @@ The document model of [agentpages](../../README.md): functions on a plain [Prose
 import { edit, read, repairIds, schema } from "@agentpages/prose";
 
 read(doc, { view: { kind: "outline" }, names });
-const result = edit(doc, { ops: [{ op: "replace", target: { find: "Friday" }, content: { text: "Monday" } }], random: Math.random, names });
+const result = edit(doc, { ops: [{ op: "replace", target: { find: "Friday" }, content: { text: "Monday" } }], by: { id: "v1", name: "Ann" }, random: Math.random, names });
 if ("transform" in result) save(result.transform, result.text, result.notices);
 else refuse(result.refusal);
 ```
@@ -53,7 +53,7 @@ A chip is one letter with the mark of what it names: a day, a person, a choice o
 
 ## Editing
 
-`edit(doc, { ops, random, names })` returns one `transform` for all ops, the changed blocks as lines, and notices of what was lost; or a `refusal`, and nothing is done.
+`edit(doc, { ops, by, random, names })` returns one `transform` for all ops, the changed blocks as lines, and notices of what was lost; or a `refusal`, and nothing is done.
 
 - **Targets are in the document as it was before the first op.** An op that changes what another one changes is refused (`overlap`). Inserts in one place land in the order of their ops.
 - **`all` is an op for each place.** A quote with `all` becomes the same op with `nth` for each place the words are.
@@ -74,9 +74,20 @@ A table is a block of rows of cells, and a cell holds paragraphs and lists. [gri
 - **The Store squares a table after a merge** ([square.ts](src/model/tables/square.ts)): every place in one cell, overlapping merged cells shrunk, missing cells added, a column that someone removed while another added a row removed from that row too. An editor only names its own new cells (`complete`), so a repair is never made twice.
 - **What changes in a table, and no more,** is written ([between.ts](src/edit/tables/between.ts)): rows by id, cells by column, so that typing in one cell merges with a column added elsewhere. Markers move around the texts that stay ([written.ts](src/model/written.ts)), and a text that goes to another cell is said in `again`.
 
+## Review
+
+[review](src/review) is comments and suggestions. Both are spans (see the engine below), so they stay with their letters through every act.
+
+- **A thread is about a passage.** What is written between its letters, or in the place of some of them, is on it too; what is written beside it, or in a copy, is not. A thread on a block or a cell is a span of its marker. An edit of an agent that would remove every letter of a thread is refused unless an op names it in `detach`.
+- **A suggestion is what its author proposed, and no more.** `ins` and `del` are on the letters that come and go, or on the marker of a block, a row or a cell. What has no place to be shown beside the old is said of the marker: `set` with what the block would become, and `move` with the block it would stand after.
+- **Proposing** ([propose.ts](src/review/propose.ts)) takes a plain edit and makes it a suggestion: step by step where a step says which letters go ([strike.ts](src/review/strike.ts)), else by comparing the documents before and after it ([compare.ts](src/review/compare.ts)). What the author proposed before and removes goes at once.
+- **Settling** ([settle.ts](src/review/settle.ts)) is for every other edit: what someone types inside a suggestion is no part of it, and a copy has neither comments nor suggestions.
+- **Deciding** ([decide.ts](src/review/decide.ts)) takes the span from what stays by saying that it is over, which holds whatever other entries say, and says of what goes that it is gone ([decision.ts](src/model/decision.ts)). When the opposite of an earlier decision comes, the Store brings back what it took away and takes back what it says ([contested.ts](src/engine/contested.ts)), so the first one holds for everyone.
+- **Nobody signs for someone else.** A Store names who writes, and the model refuses an update that suggests in another name ([authors.ts](src/engine/authors.ts)).
+
 ## Files
 
-[convert](src/convert) turns a tab into Markdown or a Word file and a Word file into a tab, through [docx](https://www.npmjs.com/package/docx) and [mammoth](https://www.npmjs.com/package/mammoth). Each names in words what did not carry. `docx` stamps the time of day and draws names for links by chance: [settled.ts](src/convert/word/settled.ts) takes both out. An import keeps what a document has a home for: highlights, the nearest colour of coloured words, code in a code style or a monospace font, rules and lines under empty paragraphs as dividers, and boxes to tick as tasks. An import is Markdown that `edit` inserts into an empty document, so ids and footnotes are made as an agent's are. They run in the Store, never in an editor.
+[convert](src/convert) turns a tab into Markdown or a Word file and a Word file into a tab, through [docx](https://www.npmjs.com/package/docx) and [mammoth](https://www.npmjs.com/package/mammoth). Each names in words what did not carry. A file has the document as it stands, without suggestions and comments ([standing.ts](src/convert/standing.ts)). `docx` stamps the time of day and draws names for links by chance: [settled.ts](src/convert/word/settled.ts) takes both out. An import keeps what a document has a home for: highlights, the nearest colour of coloured words, code in a code style or a monospace font, rules and lines under empty paragraphs as dividers, and boxes to tick as tasks. An import is Markdown that `edit` inserts into an empty document, so ids and footnotes are made as an agent's are. They run in the Store, never in an editor.
 
 ## Visuals
 
@@ -94,7 +105,7 @@ Code in the languages of `VISUAL_LANGUAGES` is drawn by an editor; [check.ts](sr
 - **The reader never writes.** What it cannot read is an error. The editor's binding reads with the same code.
 - **Blocks are matched by id.** So an edit of one block leaves every other alone, and a block that is reworded keeps the letters that stay.
 - **Letters always have a block.** Letters that no marker of a block of text ends get one, with a notice.
-- **Marks that must not slip.** Yjs can carry an attribute of letters over to others, or drop it, when people write and delete at once. That is a blemish for bold and a fault for a link, so a link is a span: an entry of the map `spans` that names its letters by their ids ([spans.ts](src/model/spans.ts)). It is a mark to ProseMirror, which every read adds to the letters. Once a change is written, the blocks it touched are compared with what the spans say, and only the difference is written ([cover.ts](src/model/cover.ts)). Two people who each unlink a part of one link at once may leave one of the parts linked. A new kind is a mark in the schema, a name in `SPAN_NAMES` and a row in the spec.
+- **Marks that must not slip.** Yjs can carry an attribute of letters over to others, or drop it, when people write and delete at once. That is a blemish for bold and a fault for a link, so a link, a comment and a suggestion are spans: entries of the map `spans` that name their letters and markers by their ids ([spans.ts](src/model/spans.ts)). A span of letters is a mark to ProseMirror and that of a marker is in the attribute `spans` of its node; every read adds them. Once a change is written, the blocks it touched are compared with what the spans say, and only the difference is written ([cover.ts](src/model/cover.ts)). Two people who each unlink a part of one link at once may leave one of the parts linked. A new kind is a mark in the schema, a name in `SPAN_NAMES` and a row in the spec.
 - **One of each letter.** Yjs's undo and redo, and a restore, write new letters for those they bring back, and so does a move ([moved.ts](src/model/moved.ts)) for those it takes along. Letters here are atoms and markers too, so a block that two people move is there once. A step that takes whole blocks out, or puts them in, is written as just that, and a block that one change takes out and puts in again has moved, whoever wrote the step. A move larger than the Store takes at once writes all that comes before anything goes ([moving.ts](src/model/moving.ts)), and its undo brings all back before anything goes, so no letter is ever in neither place. Their writer says in the map `again` which copies they replace, once and beside the text, where no format or place can change it ([again.ts](src/model/again.ts), [redone.ts](src/model/redone.ts)), and the first of those is the letter ([roots.ts](src/model/roots.ts)). The Store leaves one copy of each, and a delete takes every copy ([copies.ts](src/model/copies.ts)). An undo does so for what its person typed, and leaves alone what others have moved since ([standing.ts](src/model/standing.ts)).
 - **Folds are kept.** [cache.ts](src/engine/cache.ts) keeps the last eight documents folded, keyed by session and last part: the parts of a revision never change, so a keystroke costs what its update holds, in any process.
 - **The Store's Yjs client** comes from the session of the document, and is beyond 2^32, where no editor chooses its own. An update that writes as a Store, or reaches a clock beyond 2^32, is refused: the first would clash with what the Store writes next, and the second would push clocks past what a number holds exactly.

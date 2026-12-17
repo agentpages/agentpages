@@ -45,6 +45,13 @@ test("[SHELL-8] a thread shows who wrote what and when, as text", async () => {
   expect([find("time").getAttribute("datetime"), textOf("time")]).toStrictEqual([CREATED, local]);
 });
 
+test("[SHELL-8] [PROSE-41] a thread shows the words it is on, and says when its block has none", async () => {
+  const anchor = { collection: "body", id: "main" };
+  await mounted({ list: listed(thread({ anchor, quote: "Friday", words: "Monday" }), thread({ id: SECOND, anchor, quote: "", words: "" })) });
+
+  expect([...document.querySelectorAll("aside li blockquote")].map(({ textContent }) => textContent)).toStrictEqual(["Monday", "A block without words"]);
+});
+
 test("[SHELL-8] a thread that gets an entry keeps its element and the entries it had", async () => {
   const server = await mounted({ list: listed(thread({ entries: [entry({})] })) });
   const [first, form] = [find("li li"), find(REPLY)];
@@ -56,12 +63,14 @@ test("[SHELL-8] a thread that gets an entry keeps its element and the entries it
   expect([...document.querySelectorAll("aside > ol > li")].map((item) => item.querySelectorAll("li").length)).toStrictEqual([2, 1]);
 });
 
+const resolveIn = (item: Element): HTMLElement | undefined => [...item.querySelectorAll("button")].find((each) => each.textContent === "Resolve");
+
 test("[SHELL-10] only an open thread can be resolved, and a resolved one says it is", async () => {
   await mounted({ list: listed(thread(), RESOLVED) });
   const items = [...document.querySelectorAll("aside > ol > li")];
   expect(items.map((item) => item.querySelector("em")?.hidden)).toStrictEqual([true, false]);
   expect(textOf("em")).toBe("Resolved");
-  expect(items.map((item) => item.querySelector<HTMLElement>("button[type=button]")?.hidden)).toStrictEqual([false, true]);
+  expect(items.map((item) => resolveIn(item)?.hidden)).toStrictEqual([false, true]);
 });
 
 test("[HOST-2] a viewer starts a thread", async () => {

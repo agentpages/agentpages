@@ -3,7 +3,8 @@ import { afterEach, expect, test, vi } from "vitest";
 import { linesIn } from "../support/body.ts";
 import { box, editing, mounted, press, reset, type } from "../support/doc-editor.ts";
 import { linesOf, pairOn, passForYjs } from "../support/doc-pair.ts";
-import { caretAfter, cellsBetween, click, editingTable } from "../support/doc-tables.ts";
+import { caretAfter, click } from "../support/doc-caret.ts";
+import { cellsBetween, editingTable } from "../support/doc-tables.ts";
 import { documentWorld } from "../support/documents.ts";
 import { call, failureOf } from "../support/store.ts";
 

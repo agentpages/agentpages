@@ -2,7 +2,7 @@ import { proseModel, TEXT } from "@agentpages/prose";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
 import { idBytes, structUpdate, varString, varUint } from "./support/forged.ts";
-import { blocksOf, docFrom, doneBy, editedIn, editing, heldIn, idAt, type Kept, kept, markerOf, mergedInto, readings, readText, refusalOf, removeBlock, writtenAs } from "./support/prose-live.ts";
+import { blocksOf, docFrom, doneBy, editedIn, editing, heldIn, idAt, type Kept, kept, markerOf, mergedInto, readings, readText, refusalOf, removeBlock, writtenAs, merging } from "./support/prose-live.ts";
 import { NAMES } from "./support/prose.ts";
 import { below, seeded } from "./support/random.ts";
 
@@ -29,7 +29,7 @@ const deepBlock = (depth: number) => (text: Y.Text): void => {
 
 test("[PROSE-12] a block deeper than 23 is refused, and an agent's lists nest no deeper", () => {
   const document = kept();
-  const refused = [24, 999_999, 1.5, -1].map((depth) => proseModel.merge(document, doneBy(document, deepBlock(depth))).ok);
+  const refused = [24, 999_999, 1.5, -1].map((depth) => merging(document, doneBy(document, deepBlock(depth))).ok);
   mergedInto(document, doneBy(document, deepBlock(23)));
   const nested = Array.from({ length: 30 }, (_, depth) => `${"  ".repeat(depth)}- item ${String(depth)}`).join("\n");
   editedIn(document, { op: "insert", at: { root: true }, side: "end", content: { markdown: nested } });
@@ -73,7 +73,7 @@ test("[PROSE-20] an update that writes as the Store, or at a clock that no edito
   ];
   const before = readings(document);
 
-  expect(hostile.map((update) => proseModel.merge(document, update).ok)).toStrictEqual([false, false, false, false, false]);
+  expect(hostile.map((update) => merging(document, update).ok)).toStrictEqual([false, false, false, false, false]);
   expect(readings(document)).toStrictEqual(before);
   expect(stillWorks(document)).toBe(true);
 });
@@ -88,7 +88,7 @@ test("[PROSE-12] a merge that brings bytes, JSON or a value among letters, or at
     structUpdate({ client: 77, clock: 0, struct: [0x20 | 8, 1, ...varString(TEXT), ...varString("hidden"), 1, 120] }),
     doneBy(document, (text) => { text.setAttribute("color", "red"); }),
   ];
-  const refusals = hostile.map((update) => refusalOf(proseModel.merge(document, update)));
+  const refusals = hostile.map((update) => refusalOf(merging(document, update)));
 
   expect(refusals).toStrictEqual(Array.from({ length: 5 }, () => ({ error: "InvalidParams", message: expect.stringContaining("is not one of a document") as unknown })));
   expect(stillWorks(document)).toBe(true);
@@ -106,7 +106,7 @@ test("[PROSE-12] letters that say they were made right of one letter and left of
   const [origin, right] = [letterAt(document, 3), letterAt(document, 1)];
   const reversed = structUpdate({ client: 77, clock: 0, struct: [0xc0 | 4, ...varUint(origin.client), ...varUint(origin.clock), ...varUint(right.client), ...varUint(right.clock), ...varString("abc")] });
 
-  expect(refusalOf(proseModel.merge(document, reversed))).toStrictEqual({ error: "InvalidParams", message: expect.stringContaining("where they say they were not") as unknown });
+  expect(refusalOf(merging(document, reversed))).toStrictEqual({ error: "InvalidParams", message: expect.stringContaining("where they say they were not") as unknown });
   expect(stillWorks(document)).toBe(true);
 });
 
@@ -123,7 +123,7 @@ test("[PROSE-12] letters that name neighbours with letters between them that the
   const own = Y.encodeStateAsUpdate(writer, before);
   const pastOwn = Y.mergeUpdates([own, structUpdate({ client: 78, clock: 2, struct: [0x40 | 4, ...varUint(78), 0, ...varString("xy")] })]);
 
-  expect([skipping, pastOwn].map((update) => refusalOf(proseModel.merge(document, update)))).toStrictEqual([OUT_OF_PLACE, OUT_OF_PLACE]);
+  expect([skipping, pastOwn].map((update) => refusalOf(merging(document, update)))).toStrictEqual([OUT_OF_PLACE, OUT_OF_PLACE]);
   expect(stillWorks(document)).toBe(true);
 });
 
@@ -153,7 +153,7 @@ test.each<[string, (ids: ReturnType<typeof target>) => number[], string]>([
   const ids = target();
   const update = structUpdate({ client: 77, clock: 0, struct: struct(ids) });
 
-  expect(refusalOf(proseModel.merge(ids.document, update))).toStrictEqual({ error: "InvalidParams", message: expect.stringContaining(why) as unknown });
+  expect(refusalOf(merging(ids.document, update))).toStrictEqual({ error: "InvalidParams", message: expect.stringContaining(why) as unknown });
   expect(stillWorks(ids.document)).toBe(true);
 });
 
@@ -173,7 +173,7 @@ test.each<[string, number[]]>([
 ])("[PROSE-12] letters right before %s in the text are refused with it", (_what, bytes) => {
   const { document, last } = target();
 
-  expect(refusalOf(proseModel.merge(document, lettersBefore(last, bytes)))).toStrictEqual({ error: "InvalidParams", message: expect.stringContaining("is not one of a document") as unknown });
+  expect(refusalOf(merging(document, lettersBefore(last, bytes)))).toStrictEqual({ error: "InvalidParams", message: expect.stringContaining("is not one of a document") as unknown });
   expect(stillWorks(document)).toBe(true);
 });
 
@@ -183,7 +183,7 @@ test("[PROSE-20] the first client of a Store and the clock after the last are re
     structUpdate({ client: 2 ** 32, clock: 0, struct: GC(1) }),
     structUpdate({ client: 77, clock: 0, struct: GC(2 ** 32 + 1) }),
     structUpdate({ client: 77, clock: 0, struct: GC(2 ** 32) }),
-  ].map((update) => refusalOf(proseModel.merge(document, update)));
+  ].map((update) => refusalOf(merging(document, update)));
 
   expect(outcomes).toStrictEqual([
     { error: "InvalidParams", message: "It writes as a Store, which no editor does." },
@@ -198,7 +198,7 @@ test.each<[string, Uint8Array]>([
 ])("[LIVE-3] [PROSE-20] an update that %s is refused before the document is folded with it", (_what, update) => {
   const document = writtenAs("words");
   const held = heldIn(() => {
-    expect(proseModel.merge(document, update).ok).toBe(false);
+    expect(merging(document, update).ok).toBe(false);
     expect(blocksOf(document)).toStrictEqual(["words"]);
   });
 
@@ -210,7 +210,7 @@ const deletes = (...ranges: number[][]): Uint8Array => Uint8Array.from([0, 1, ..
 
 test("[PROSE-20] a delete beyond the last clock is refused with the reason, be it one of several, and one up to it as what the document does not hold", () => {
   const document = writtenAs("words");
-  const messages = [deletes([0, 2 ** 32 + 1]), deletes([0, 1], [5, 2 ** 32]), deletes([0, 2 ** 32])].map((update) => refusalOf(proseModel.merge(document, update)));
+  const messages = [deletes([0, 2 ** 32 + 1]), deletes([0, 1], [5, 2 ** 32]), deletes([0, 2 ** 32])].map((update) => refusalOf(merging(document, update)));
   const far = { error: "InvalidParams", message: "It deletes at a clock beyond 2^32, which no editor reaches." };
 
   expect(messages).toStrictEqual([far, far, { error: "InvalidParams", message: "The update builds on one that the document does not hold." }]);
@@ -255,7 +255,7 @@ const swept = (seed: number): string => {
   const made = sweeping();
   const structs = Array.from({ length: 1 + below(random, 3) }, () => anyStruct(random, made));
   const gone = picked(random, [[0], [0], [1, 77, 1, 0, 1], [1, 77, 1, 1, 1], [1, 77, 1, 0, 2]]).flat();
-  const verdict = proseModel.merge(made.document, Uint8Array.from([1, structs.length, 77, 0, ...structs.flat(), ...gone]));
+  const verdict = merging(made.document, Uint8Array.from([1, structs.length, 77, 0, ...structs.flat(), ...gone]));
   if (!verdict.ok) return "refused";
   made.document.parts.push(...(verdict.value === null ? [] : [verdict.value.update]));
   const [log, state] = readings(made.document);

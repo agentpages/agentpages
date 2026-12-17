@@ -26,7 +26,7 @@ const offered = (editor: Editor): (string | null)[] => {
 
 /** The editor of a page for someone who may only read it, or who may write. */
 const reader = (files: { files?: Files } = {}, access: "read" | "write" = "read"): Editor => {
-  const editor = mounted(access, files);
+  const editor = mounted({ access, ...files });
   others(editor, (body) => { writeIn(body, ["a1", "a"]); });
   reset(editor);
   return editor;

@@ -1,5 +1,5 @@
 import * as Y from "yjs";
-import { type Again, entriesIn, runOfNew } from "./again.js";
+import { type Again, entriesIn, keyOf, lettersIn, runOfNew, yjsOf } from "./again.js";
 import { byKey, joinedBy, lastUpTo } from "./ranges.js";
 import { Unreadable } from "./unreadable.js";
 
@@ -54,6 +54,12 @@ export const rootsOf = (yjs: Y.Doc): ((id: Y.ID) => Y.ID) => {
   return (id) => followed(id).first;
 };
 
+/** Which markers stand in a text, in its order. */
+export const markersIn = (text: Y.Text): Y.ID[] => {
+  const rootOf = rootsOf(yjsOf(text));
+  return lettersIn(text, ({ content }) => content instanceof Y.ContentType).map(({ id }) => rootOf(id));
+};
+
 /** Follows some entries to the first letters, from each letter once. Letters that are in place of each other are an error. */
 export const checkEntries = (yjs: Y.Doc, entries: readonly Again[]): void => {
   const followed = followedIn(yjs);
@@ -61,4 +67,10 @@ export const checkEntries = (yjs: Y.Doc, entries: readonly Again[]): void => {
     let clock = from;
     while (clock !== to) clock = followed(Y.createID(client, clock)).to;
   }
+};
+
+/** Whether something is the marker of a block that stands in a text: another one is not it too. */
+export const takenIn = (text: Y.Text): ((id: Y.ID) => boolean) => {
+  const [markers, rootOf] = [new Set(markersIn(text).map(keyOf)), rootsOf(yjsOf(text))];
+  return (id) => markers.has(keyOf(rootOf(id)));
 };

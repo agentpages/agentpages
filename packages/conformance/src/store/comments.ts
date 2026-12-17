@@ -38,8 +38,8 @@ export const COMMENTS_CASES: Cases = {
     return {
       got: [first, second],
       want: [
-        { id: quoted.opId, pageId: pageId(1), version: 1, quote: text(2), status: "open", entries: [{ id: quoted.opId, author, body: text(1), createdAt }] },
-        { id: plain.opId, pageId: pageId(1), version: 2, status: "open", entries: [{ id: plain.opId, author, body: text(3), createdAt }] },
+        { id: quoted.opId, pageId: pageId(1), version: 1, quote: text(2), status: "open", seq: 1, entries: [{ id: quoted.opId, author, body: text(1), createdAt }] },
+        { id: plain.opId, pageId: pageId(1), version: 2, status: "open", seq: 2, entries: [{ id: plain.opId, author, body: text(3), createdAt }] },
       ],
     };
   },
@@ -61,7 +61,7 @@ export const COMMENTS_CASES: Cases = {
     ];
     return {
       got: [resolved, await carol.ok(THREADS, {}), new Set([bobs, carols]).size],
-      want: [{ ...started, status: "resolved", entries }, { threads: [resolved] }, 2],
+      want: [{ ...started, status: "resolved", entries, seq: 4 }, { threads: [resolved], seq: 4 }, 2],
     };
   },
 
@@ -73,7 +73,7 @@ export const COMMENTS_CASES: Cases = {
     const pages = await inPagesOfTwo((paging) => owner.ok(THREADS, paging));
     return {
       got: [pages.map(({ threads }) => threads), pages.map((listed) => Object.keys(listed).length), await bob.ok(THREADS, {}), await commentsOf(driver, { by: 1, on: 2 }).ok(THREADS, {})],
-      want: [[[a, b], [c, d], [e]], [2, 2, 1], { threads: [a, b, c, d, e] }, { threads: [elsewhere] }],
+      want: [[[a, b], [c, d], [e]], [3, 3, 2], { threads: [a, b, c, d, e], seq: 5 }, { threads: [elsewhere], seq: 1 }],
     };
   },
 
@@ -84,7 +84,7 @@ export const COMMENTS_CASES: Cases = {
     const answered = await owner.ok(REPLY, reply);
     return {
       got: [answered, await owner.ok(THREADS, {})],
-      want: [{ ...started, entries: [...started.entries, byAgent(reply, published.updatedAt)] }, { threads: [answered] }],
+      want: [{ ...started, entries: [...started.entries, byAgent(reply, published.updatedAt)], seq: 2 }, { threads: [answered], seq: 2 }],
     };
   },
 
@@ -92,7 +92,7 @@ export const COMMENTS_CASES: Cases = {
     const { owner, bob } = await scene(driver);
     const started = await bob.ok(START, saying(1));
     const resolved = await owner.ok(RESOLVE, resolving(started.id));
-    return { got: [resolved, await owner.ok(THREADS, {})], want: [{ ...started, status: "resolved" }, { threads: [resolved] }] };
+    return { got: [resolved, await owner.ok(THREADS, {})], want: [{ ...started, status: "resolved", seq: 2 }, { threads: [resolved], seq: 2 }] };
   },
 
   "[COMMENTS-4] a thread has at least one entry, and its entries are ordered oldest first": async (driver) => {
@@ -117,7 +117,7 @@ export const COMMENTS_CASES: Cases = {
       return bob.ok(START, params);
     });
     const answered = await owner.ok(REPLY, replying(first.opId, 4));
-    return { got: await owner.ok(THREADS, {}), want: { threads: [answered, ...started.slice(1)] } };
+    return { got: await owner.ok(THREADS, {}), want: { threads: [answered, ...started.slice(1)], seq: 4 } };
   },
 
   "[COMMENTS-6] comments_resolve on a resolved thread succeeds": async (driver) => {
@@ -125,7 +125,7 @@ export const COMMENTS_CASES: Cases = {
     const started = await bob.ok(START, saying(1));
     const resolved = [await bob.ok(RESOLVE, resolving(started.id)), await owner.ok(RESOLVE, resolving(started.id))];
     const want = { ...started, status: "resolved" };
-    return { got: [resolved, await owner.ok(THREADS, {})], want: [[want, want], { threads: [want] }] };
+    return { got: [resolved, await owner.ok(THREADS, {})], want: [[{ ...want, seq: 2 }, { ...want, seq: 3 }], { threads: [{ ...want, seq: 3 }], seq: 3 }] };
   },
 
   "[COMMENTS-7] the id of an entry added by comments_reply is its opId": async (driver) => {
@@ -146,7 +146,7 @@ export const COMMENTS_CASES: Cases = {
     const entries = [...started.entries, byAgent(first, published.updatedAt)];
     return {
       got: [resolved.status, reopened, await owner.ok(REPLY, second)],
-      want: ["resolved", { ...started, entries }, { ...started, entries: [...entries, byAgent(second, published.updatedAt)] }],
+      want: ["resolved", { ...started, entries, seq: 3 }, { ...started, entries: [...entries, byAgent(second, published.updatedAt)], seq: 4 }],
     };
   },
 
@@ -164,7 +164,7 @@ export const COMMENTS_CASES: Cases = {
         await commentsOf(driver, { by: 2, on: 1 }).fails(RESOLVE, resolving(id)),
         await owner.ok(THREADS, {}),
       ],
-      want: [...times(4, "NotFound"), "Unauthenticated", "Forbidden", { threads: [] }],
+      want: [...times(4, "NotFound"), "Unauthenticated", "Forbidden", { threads: [], seq: 0 }],
     };
   },
 
@@ -187,7 +187,7 @@ export const COMMENTS_CASES: Cases = {
     const started = await bob.ok(START, saying(1));
     const nobody = hostOf(driver, anonymous(url));
     const refused = [await nobody.fails(START, saying(2)), await nobody.fails(REPLY, replying(started.id, 3)), await nobody.fails(RESOLVE, resolving(started.id))];
-    return { got: [refused, await nobody.ok(THREADS, {})], want: [times(3, "Unauthenticated"), { threads: [started] }] };
+    return { got: [refused, await nobody.ok(THREADS, {})], want: [times(3, "Unauthenticated"), { threads: [started], seq: 1 }] };
   },
 
   "[COMMENTS-12] threads started at the same time are ordered by id, and a status lists only the threads of that status": async (driver) => {
@@ -202,7 +202,7 @@ export const COMMENTS_CASES: Cases = {
     const rest = await bob.ok(THREADS, { status: "open", cursor: first.nextCursor });
     return {
       got: [before, idsOf(first), idsOf(rest), Object.keys(rest), await listed({ status: "resolved" })],
-      want: [[[a.opId, b.opId, c.opId], [a.opId], [b.opId, c.opId]], [a.opId], [b.opId], ["threads"], [c.opId]],
+      want: [[[a.opId, b.opId, c.opId], [a.opId], [b.opId, c.opId]], [a.opId], [b.opId], ["threads", "seq"], [c.opId]],
     };
   },
 
@@ -231,7 +231,7 @@ export const COMMENTS_CASES: Cases = {
     const resolved = await owner.ok(RESOLVE, resolving(started.id));
     return {
       got: [second, await bob.ok(START, params), await owner.ok(THREADS, {})],
-      want: ["InvalidParams", { ...resolved, status: "open" }, { threads: [resolved] }],
+      want: ["InvalidParams", { ...resolved, status: "open", seq: 1 }, { threads: [resolved], seq: 2 }],
     };
   },
 
@@ -245,7 +245,7 @@ export const COMMENTS_CASES: Cases = {
     const started = await bob.ok(START, saying(1));
     const other = commentsOf(driver, { by: 2, on: 1 });
     const refused = [await other.fails(THREADS, {}), await other.fails(REPLY, replying(started.id, 2)), await other.fails(RESOLVE, resolving(started.id))];
-    return { got: [refused, await owner.ok(THREADS, {})], want: [times(3, "Forbidden"), { threads: [started] }] };
+    return { got: [refused, await owner.ok(THREADS, {})], want: [times(3, "Forbidden"), { threads: [started], seq: 1 }] };
   },
 
   "[REL-2] a repeated reply or resolve returns its first result, after later replies and a resolve": async (driver) => {
@@ -256,7 +256,7 @@ export const COMMENTS_CASES: Cases = {
     const last = await bob.ok(REPLY, replying(started.id, 3));
     return {
       got: [await owner.ok(REPLY, reply), await bob.ok(RESOLVE, resolve), first.map((thread) => [thread.status, thread.entries.length]), await owner.ok(THREADS, {})],
-      want: [...first, [["open", 2], ["resolved", 2]], { threads: [last] }],
+      want: [...first, [["open", 2], ["resolved", 2]], { threads: [last], seq: 4 }],
     };
   },
 

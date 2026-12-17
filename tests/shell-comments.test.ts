@@ -103,7 +103,7 @@ test("[HOST-6] a shell lists the threads of its page by the link of the viewer",
 
 test("[SHELL-8] every page of the threads is listed", async () => {
   const subject = shellSubject();
-  subject.store.list = inTurn(result({ threads: [thread()], nextCursor: "next" }), listed(thread({ id: SECOND })));
+  subject.store.list = inTurn(result({ threads: [thread()], seq: 2, nextCursor: "next" }), listed(thread({ id: SECOND })));
   subject.shell.open();
   await settle();
   subject.frames[0]?.on({ kind: "comments", comments: 1 });

@@ -86,7 +86,7 @@ test("[THING-3] [THING-7] what two people do at once to things of any layout mer
   expect(shape(toys)).toBe("d:red e(b(c:red)) a:blue");
 });
 
-const asking = (op: object): unknown => refusalOf(TOYS.model.edit(played(), { edit: [op], maxUpdateBytes: MAX_UPDATE_BYTES }));
+const asking = (op: object): unknown => refusalOf(TOYS.model.edit(played(), { edit: [op], by: { id: "agent" }, maxUpdateBytes: MAX_UPDATE_BYTES }));
 
 test("[THING-10] a layout refuses what it has no name for, and says what there is", () => {
   expect([asking(insertAt("toys", thing("n", { kind: "kite" }))), asking(insertAt("toys", ball("n", "green"))), asking(insertAt("games", ball("n")))]).toStrictEqual([
@@ -98,7 +98,7 @@ test("[THING-10] a layout refuses what it has no name for, and says what there i
 
 test("[THING-1] a model makes ops of its own ask, and answers as its plan says", () => {
   const toys = played();
-  const { change, answer } = worked(TOYS.model.edit(toys, { edit: "tidy", maxUpdateBytes: MAX_UPDATE_BYTES }));
+  const { change, answer } = worked(TOYS.model.edit(toys, { edit: "tidy", by: { id: "agent" }, maxUpdateBytes: MAX_UPDATE_BYTES }));
   save(toys, change);
 
   expect(answer).toBe("tidied");

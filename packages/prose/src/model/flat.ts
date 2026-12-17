@@ -1,8 +1,8 @@
 import type { Attrs, Mark, Node, NodeType } from "prosemirror-model";
 import * as Y from "yjs";
 import { idsAt, yjsOf } from "./again.js";
-import { KIND } from "./names.js";
-import { ATOM_NAMES, type AtomName, type BlockName, type DocSchema, type MarkName, schema, type SpanName, type TablePart } from "./schema.js";
+import { KIND, SPANS } from "./names.js";
+import { ATOM_NAMES, type AtomName, type BlockName, type DocSchema, isRecord, type MarkName, schema, type SpanMark, type TablePart } from "./schema.js";
 import { isSpanName, type Spanned, stretchesIn } from "./spans.js";
 import { unreadable, valid } from "./unreadable.js";
 
@@ -29,12 +29,16 @@ const deltaOf = (text: { toDelta(): Op[] }): Op[] => text.toDelta();
 export interface Run {
   marker: Y.Map<unknown> | null;
   ops: Op[];
+  /** The spans of the marker. */
+  spans?: Spanned;
   /** Where the run begins in the text. */
   start: number;
 }
 
 /** Whether a mark is an attribute of letters in a Yjs text. */
-const isFormat = (name: string): name is Exclude<MarkName, SpanName> => Object.hasOwn(schema.marks, name) && !isSpanName(name);
+const isFormat = (name: string): name is Exclude<MarkName, SpanMark> => Object.hasOwn(schema.marks, name) && !isSpanName(name);
+
+const isSpanMark = (name: string): name is SpanMark => Object.hasOwn(schema.marks, name) && isSpanName(name);
 
 /** What a marker can be of. `end` is that of a table. */
 export type MarkerName = BlockName | TablePart;
@@ -44,8 +48,6 @@ const isMarkerName = (name: unknown): name is MarkerName => typeof name === "str
 const ATOM_SET: ReadonlySet<unknown> = new Set(ATOM_NAMES);
 
 const isAtomName = (name: unknown): name is AtomName => ATOM_SET.has(name);
-
-export const isRecord = (value: unknown): value is Attrs => typeof value === "object" && value !== null && !Array.isArray(value);
 
 const markIn =
   (into: DocSchema) =>
@@ -76,9 +78,9 @@ export const isTextMarker = (type: unknown): boolean => type instanceof Y.Map &&
 export const lengthOf = (ops: readonly Op[]): number => ops.reduce((sum, op) => sum + sizeOfOp(op), 0);
 
 /** The runs that a marker ends: its block with the letters before it, or letters of their own before a block that holds none. */
-const endedBy = (marker: Y.Map<unknown>, [ops, start]: [Op[], number]): Run[] => {
-  if (typeOf(marker).isTextblock) return [{ marker, ops, start }];
-  const own = { marker, ops: [], start: start + lengthOf(ops) };
+const endedBy = ([marker, spans = []]: [Y.Map<unknown>, Spanned | undefined], [ops, start]: [Op[], number]): Run[] => {
+  if (typeOf(marker).isTextblock) return [{ marker, ops, spans, start }];
+  const own = { marker, ops: [], spans, start: start + lengthOf(ops) };
   return ops.length === 0 ? [own] : [{ marker: null, ops, start }, own];
 };
 
@@ -119,7 +121,7 @@ export const runsIn = (text: Y.Text): Run[] => {
   for (const op of opsIn(text)) {
     at += sizeOfOp(op);
     if (op.insert instanceof Y.Map) {
-      runs.push(endedBy(op.insert, [ops, start]));
+      runs.push(endedBy([op.insert, op.spans], [ops, start]));
       [ops, start] = [[], at];
     } else ops.push(op);
   }
@@ -161,19 +163,24 @@ export const checkAtom = (embed: unknown): void => {
 const wordsIn =
   (into: DocSchema) =>
   ({ insert, attributes, spans = [] }: Op): Node => {
-    const marks = spans.reduce<readonly Mark[]>((all, { kind, fields }) => into.mark(kind, fields).addToSet(all), marksIn(attributes, into));
+    const marks = spans.reduce<readonly Mark[]>((all, { kind, fields }) => (isSpanMark(kind) ? into.mark(kind, fields).addToSet(all) : all), marksIn(attributes, into));
     return typeof insert === "string" ? into.text(insert, marks) : atomIn(insert, { into, marks });
   };
 
 /** What a run is of: letters without a marker are a block of text. */
 export const typeIn = ({ marker }: Run): MarkerName => (marker === null ? "textblock" : typeNameOf(marker));
 
-/** The attributes of what a marker is of. */
-const markedBy = (marker: Y.Map<unknown>, type: NodeType): Attrs => attrsOf([...marker.entries()].filter(([name]) => name !== TYPE), type);
+/** The attributes of what a marker is of. Its spans are said beside the text, and never in it. */
+const markedBy = ([marker, spans = []]: [Y.Map<unknown>, Spanned | undefined], type: NodeType): Attrs => {
+  if (marker.has(SPANS)) throw unreadable(`attribute ${SPANS} in a text`);
+  const attrs = attrsOf([...marker.entries()].filter(([name]) => name !== TYPE), type);
+  const covers = spans.filter(({ kind }) => kind !== "link");
+  return covers.length === 0 || type.spec.attrs?.[SPANS] === undefined ? attrs : { ...attrs, [SPANS]: covers };
+};
 
 const made = (run: Run, into: DocSchema): Node => {
   const type = into.nodes[typeIn(run)];
-  const node = type.create(run.marker === null ? { id: LOOSE } : markedBy(run.marker, type), run.ops.map(wordsIn(into)));
+  const node = type.create(run.marker === null ? { id: LOOSE } : markedBy([run.marker, run.spans], type), run.ops.map(wordsIn(into)));
   node.check();
   return node;
 };
@@ -198,10 +205,10 @@ export const startOf = (nodes: readonly Node[]): number => nodes.reduce((at, nod
 
 type Value = string | number | boolean;
 
-/** The entries of a marker: what it is of, and the attributes of that which are not null. */
+/** The entries of a marker: what it is of, and the attributes of that which are not null, its spans aside. */
 export const entriesOf = (node: Node): [string, Value][] => [
   [TYPE, node.type.name],
-  ...Object.entries<Value | null>(node.attrs).filter((entry): entry is [string, Value] => entry[1] !== null),
+  ...Object.entries<Value | null>(node.attrs).filter((entry): entry is [string, Value] => entry[0] !== SPANS && entry[1] !== null),
 ];
 
 const NO_MARKS: Record<string, null> = Object.fromEntries(Object.keys(schema.marks).filter(isFormat).map((name) => [name, null]));
@@ -218,10 +225,10 @@ const contentOf = (content: { getContent(): Y.Map<unknown>[] }): Y.Map<unknown>[
 export const markerAt = (text: Y.Text, at: number): Y.Map<unknown>[] =>
   idsAt(text, [at, 1]).flatMap((id) => contentOf(Y.getItem(yjsOf(text).store, id).content));
 
-/** Writes the attributes of a block that changed into its marker, or those of a document into its look. */
+/** Writes the attributes of a block that changed into its marker, but for its spans, or those of a document into its look. */
 export const setAttrs = (marker: Y.Map<unknown>, [was, now]: [Node, Node]): void => {
   for (const [name, value] of Object.entries<unknown>(now.attrs)) {
-    if (value === was.attrs[name]) continue;
+    if (name === SPANS || value === was.attrs[name]) continue;
     if (value === null) marker.delete(name);
     else marker.set(name, value);
   }

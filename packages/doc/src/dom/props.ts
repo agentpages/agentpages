@@ -19,8 +19,15 @@ const attributesOf = ({ doc }: EditorState): Record<string, string> => ({
   ...(isBlank(doc) ? { "data-empty": "true" } : {}),
 });
 
+/** The height of the bar above the document, which stays in sight while the rest scrolls. */
+const BAR = 44;
+
+const AROUND = { left: 5, right: 5, bottom: 5 };
+
 /** How every editor looks and is used. */
 export const PROPS: EditorProps = {
+  scrollMargin: { ...AROUND, top: BAR + 5 },
+  scrollThreshold: { left: 0, right: 0, bottom: 0, top: BAR },
   ...pasting,
   attributes: attributesOf,
   handleDOMEvents: { click: clickOn },

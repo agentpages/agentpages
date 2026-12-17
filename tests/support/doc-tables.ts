@@ -1,40 +1,21 @@
 import { proseModel } from "@agentpages/prose";
 import { TextSelection } from "prosemirror-state";
 import * as Y from "yjs";
-import { answered, box, editing, type Editor, reset } from "./doc-editor.ts";
+import { posOf } from "./doc-caret.ts";
+import { answered, box, editing, type Editor, reset, type Sources } from "./doc-editor.ts";
 import { readText, writtenAs } from "./prose-live.ts";
 
-/** Where some words are. */
-export const posOf = ({ view }: Pick<Editor, "view">, words: string): number => {
-  let found = -1;
-  view.state.doc.descendants((node, pos) => {
-    if (found === -1 && node.isText && node.text?.includes(words) === true) found = pos + node.text.indexOf(words);
-  });
-  return found;
-};
-
-/** Puts the caret after some words. */
-export const caretAfter = (editor: Pick<Editor, "view">, words: string): void => {
-  const pos = posOf(editor, words) + words.length;
-  editor.view.dispatch(editor.view.state.tr.setSelection(TextSelection.create(editor.view.state.doc, pos)));
-};
-
-/** Presses a button that is there to be seen. */
-export const click = ({ element }: Editor, name: string): void => {
-  const found = [...element.ownerDocument.querySelectorAll("button")].find((button) => button.getAttribute("aria-label") === name && button.closest("[hidden]") === null);
-  if (found === undefined) throw new Error(`There is no button "${name}".`);
-  found.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
-  found.click();
-};
-
-/** Opens an editor on a table document written as Markdown. */
-export const editingTable = (markdown = "| a | b |\n|---|---|\n| c | d |"): Editor => {
-  const editor = editing([]);
+/** An editor of a document that an agent wrote as Markdown. */
+export const editingMarkdown = (markdown: string, sources: Sources = {}): Editor => {
+  const editor = editing([], sources);
   Y.applyUpdate(editor.stored, proseModel.state(writtenAs(markdown)));
   reset(editor);
   box(editor).focus();
   return editor;
 };
+
+/** Opens an editor on a table document written as Markdown. */
+export const editingTable = (markdown = "| a | b |\n|---|---|\n| c | d |"): Editor => editingMarkdown(markdown);
 
 /** Flushes an editor and reads its Markdown back without ids or hashes. */
 export const readBack = async (editor: Editor): Promise<string> => {

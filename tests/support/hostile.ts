@@ -25,7 +25,7 @@ const broken = (update: Uint8Array, random: Random): Uint8Array => {
  */
 export const bothAfterBroken = <T>(document: Open<T>, { updates, last, random }: { updates: Uint8Array[]; last: (document: Open<T>) => void; random: Random }): string[] => {
   for (const update of updates) {
-    const verdict = document.of.model.merge(document, broken(update, random));
+    const verdict = document.of.model.merge(document, { update: broken(update, random), by: { id: "agent" } });
     if (verdict.ok && verdict.value !== null) document.parts.push(verdict.value.update);
   }
   last(document);

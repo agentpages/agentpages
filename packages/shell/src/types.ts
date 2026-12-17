@@ -1,5 +1,5 @@
 import type { HostEvent, StoreLink } from "@agentpages/host";
-import type { Answer, Capability, McpUiPermissions, PageInfo, Thread, ViewerAccess } from "@agentpages/protocol";
+import type { Answer, Capability, CommentsCompose, McpUiPermissions, PageInfo, Reaction, Thread, ViewerAccess, ViewThreads } from "@agentpages/protocol";
 
 /** The host's `StoreLink`, and the way to open a page. No function rejects: a transport failure is `Unavailable`. */
 export interface ShellLink extends StoreLink {
@@ -29,6 +29,8 @@ export interface Embedded {
   close(): Promise<void>;
   /** Takes the frame away at once. */
   remove(): void;
+  /** Tells the view which threads on its words are open. */
+  threads(threads: ViewThreads): void;
 }
 
 export interface ShellPorts {
@@ -73,8 +75,10 @@ export interface CommentsScreen {
   shown: boolean;
   /** Every thread of the page, oldest first. */
   threads: ThreadScreen[];
-  /** The comment that starts a thread. */
-  start: Draft;
+  /** The thread the viewer chose. */
+  selected?: string;
+  /** The comment that starts a thread, and the words it is on, which the viewer chose in the page. */
+  start: Draft & { quote?: string };
   /** Why the threads could not be listed. */
   problem?: string;
 }
@@ -110,8 +114,16 @@ export interface Shell {
   toggleComments: () => void;
   /** Sets the text of a draft. */
   write: (target: DraftTarget, text: string) => void;
-  /** Sends a draft. Sent again as it is after a failure, it is the same request. */
-  send: (target: DraftTarget) => void;
+  /** Sends a draft, to the agent too with `toAgent`. Sent again as it is after a failure, it is the same request. */
+  send: (target: DraftTarget, toAgent?: boolean) => void;
   /** Resolves a thread. */
   resolve: (threadId: string) => void;
+  /** Opens a resolved thread again. */
+  reopen: (threadId: string) => void;
+  /** Adds the viewer's reaction to an entry, or takes it away. */
+  react: (threadId: string, reaction: { entryId: string; emoji: Reaction["emoji"] }) => void;
+  /** Chooses a thread, whose words the page then shows. */
+  select: (threadId: string) => void;
+  /** Lets the viewer comment on letters they chose in the page. Without them, the comment is on the whole page. */
+  compose: (chosen?: CommentsCompose) => void;
 }

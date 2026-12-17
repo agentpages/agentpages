@@ -1,10 +1,10 @@
 import type { DocContent } from "@agentpages/protocol";
-import { Fragment, type Node } from "prosemirror-model";
+import type { Node } from "prosemirror-model";
 import { type Block, depthOf, endOf, idOf, isKind } from "../model/places.js";
 import { Refused } from "../model/refusal.js";
 import type { Hit } from "../read/find.js";
 import { type OpChange, changeOf, type LetterRange, partsOf, withNotes } from "./change.js";
-import { areWords, blocksFrom, codeFrom, isWritten, textNotices, wordsFrom } from "./content.js";
+import { areWords, blocksFrom, codeFrom, isWritten, textNotices, wordsRewritten } from "./content.js";
 import { deeper, succeeding } from "./identity.js";
 import { reworded } from "./letters.js";
 import { fitting } from "./tables/content.js";
@@ -25,14 +25,14 @@ const notInline = ({ node }: Block): Refused => {
   });
 };
 
-/** Some Markdown without the footnotes at its end. */
-const textOf = (markdown: string): string => markdown.replace(/\n\[\^[^\]]+\]:.*/su, "");
-
 /** Writes quoted words anew. When they are all of their block, so can the block be. */
 const rewritten = ({ block, from, to }: Hit, { doc, markdown }: { doc: Node; markdown: string }): OpChange => {
   const { blocks, notices } = blocksFrom({ markdown });
   const { text, notes } = partsOf({ blocks });
-  if (areWords(text)) return withNotes(changeOf({ from, to, content: Fragment.from(wordsFrom(text, textOf(markdown))) }, notices), { doc, notes });
+  if (areWords(text)) {
+    const was = block.node.cut(from - block.pos - 1, to - block.pos - 1);
+    return withNotes(changeOf({ from, to, content: wordsRewritten(was, { text, markdown }) }, notices), { doc, notes });
+  }
   const inner = innerOf(block);
   if (from !== inner.from || to !== inner.to) throw notInline(block);
   return withNotes(changeOf(succeeding([block], deeper(block.cell === undefined ? text : fitting(text), depthOf(block.node))), notices), { doc, notes });

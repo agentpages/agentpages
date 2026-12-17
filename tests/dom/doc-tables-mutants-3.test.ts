@@ -2,7 +2,8 @@ import { proseModel } from "@agentpages/prose";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
 import { box, copied, editing, type Editor, mounted, paste, press, reset, selectAll } from "../support/doc-editor.ts";
-import { caretAfter, cellsBetween, click, editingTable } from "../support/doc-tables.ts";
+import { caretAfter, click } from "../support/doc-caret.ts";
+import { cellsBetween, editingTable } from "../support/doc-tables.ts";
 import { writtenAs } from "../support/prose-live.ts";
 
 const buttonOf = (editor: Editor, label: string): HTMLButtonElement => {
@@ -189,7 +190,7 @@ test("[DOC-32] column border hover, preview, span division, and read-only or sec
   expect(box(editor).classList.contains("resizing")).toBe(false);
   expect(editor.view.state.doc.child(1).child(1).child(0).attrs.width).toBe(150);
 
-  const reader = mounted("read");
+  const reader = mounted({ access: "read" });
   Y.applyUpdate(reader.stored, proseModel.state(writtenAs("| a | b |\n|---|---|\n| c | d |")));
   reset(reader);
   const readCell = cellAt(reader, 0);

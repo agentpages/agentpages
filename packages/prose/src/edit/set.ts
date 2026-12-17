@@ -1,10 +1,11 @@
-import type { DocAttrs, DocKind, DocLook, DocOp } from "@agentpages/protocol";
+import type { DocAttrs, DocLook, DocOp } from "@agentpages/protocol";
 import type { Attrs, Node } from "prosemirror-model";
 import { type Block, blocksOf, idOf } from "../model/places.js";
 import { Refused } from "../model/refusal.js";
 import { MAX_START } from "../model/schema.js";
 import type { OpChange } from "./change.js";
 import { hitOf, namedIn } from "./target.js";
+import { kindIn, strayIn } from "./text-attrs.js";
 
 export type SetOp = Extract<DocOp, { op: "set" }>;
 
@@ -12,17 +13,6 @@ export const wrong = (message: string): Refused => new Refused("wrong_target", {
 
 /** What a block has that is of no kind in particular. */
 const PLAIN: Attrs = { level: 1, checked: false, start: null, language: "" };
-
-/** The kind that an attribute is of, for a block that is made one by it. */
-const kindIn = ({ kind, level, checked, start, language }: DocAttrs): DocKind | undefined => {
-  const meant: [unknown, DocKind][] = [
-    [level, "heading"],
-    [checked, "check"],
-    [start, "ordered"],
-    [language, "code"],
-  ];
-  return kind ?? meant.find(([value]) => value !== undefined)?.[1];
-};
 
 /** The attributes a block gets. Only the first of a numbered list starts at a number. */
 const attrsFor = (attrs: DocAttrs, { node, isFirst }: { node: Node; isFirst: boolean }): Attrs => {
@@ -53,8 +43,12 @@ export const attrsChange = (named: readonly Block[], attrsOf: (block: Block, at:
   },
 });
 
-const blocksSet = (doc: Node, { op, attrs }: { op: SetOp; attrs: DocAttrs }): OpChange =>
-  attrsChange(textsIn(doc, op), ({ node }, at) => attrsFor(attrs, { node, isFirst: at === 0 }));
+const blocksSet = (doc: Node, { op, attrs }: { op: SetOp; attrs: DocAttrs }): OpChange => {
+  const named = textsIn(doc, op);
+  const stray = strayIn(attrs);
+  if (stray !== undefined) throw wrong(stray);
+  return attrsChange(named, ({ node }, at) => attrsFor(attrs, { node, isFirst: at === 0 }));
+};
 
 const NONE: readonly never[] = [];
 

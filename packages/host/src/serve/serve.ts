@@ -1,4 +1,5 @@
-import { type Cancel, createPeer, NOTIFICATION_SCHEMAS, type NotificationName, type Peer, type TeardownParams, UI_INITIALIZED, UI_TEARDOWN, validate } from "@agentpages/protocol";
+import { type Cancel, createPeer, NOTIFICATION_SCHEMAS, type NotificationName, type Peer, type PeerHandlers, type TeardownParams, UI_INITIALIZED, UI_TEARDOWN, validate, type ViewThreads } from "@agentpages/protocol";
+import type { HostEvent } from "../types.js";
 import { startPoll } from "../heads/poll.js";
 import { createAttendance } from "../presence/attendance.js";
 import { startPings } from "../liveness/ping.js";
@@ -19,7 +20,30 @@ interface View {
   isResponsive: boolean;
   stopPings: Cancel;
   closed?: Promise<void>;
+  /** The open threads to tell the view of, the last ones it was told or will be once initialized. */
+  threads?: ViewThreads;
 }
+
+/** Section 4.8 of the spec: what the viewer chose in the view, for the shell to act on. */
+const choiceOf = (method: string, params: unknown): HostEvent | undefined => {
+  const composed = validate(NOTIFICATION_SCHEMAS["agentpages/comments/compose"].params, params);
+  const selected = validate(NOTIFICATION_SCHEMAS["agentpages/comments/select"].params, params);
+  if (method === "agentpages/comments/compose" && composed.ok) return { kind: "compose", ...composed.value };
+  return method === "agentpages/comments/select" && selected.ok ? { kind: "select", ...selected.value } : undefined;
+};
+
+const THREADS: NotificationName = "agentpages/view/threads";
+
+/** What the view hears from its host: the notification it sent, and what the viewer chose in it. */
+const hearing = ({ on, begin, frames, setPresence }: { on: Serving["on"]; begin: () => void; frames: FrameViews | undefined; setPresence: (data: Record<string, unknown>) => void }): PeerHandlers["notification"] => (message) => {
+  const { method, params } = message;
+  if (method === UI_INITIALIZED) begin();
+  const choice = choiceOf(method, params);
+  if (choice !== undefined) on(choice);
+  const set = validate(NOTIFICATION_SCHEMAS[SET].params, params);
+  if (method === SET && set.ok) setPresence(set.value.data);
+  frames?.hear(message);
+};
 
 const framing = (serving: Serving, { ports, peer }: { ports: HostPorts; peer: () => Peer }): FrameViews | undefined => {
   const { open } = serving;
@@ -43,21 +67,20 @@ export const serve = (serving: Serving, ports: HostPorts): Mounted => {
     view.isResponsive = false;
     on({ kind: "unresponsive" });
   };
+  const tell = (): void => {
+    if (view.isInitialized && view.threads !== undefined) peer.notify({ method: THREADS, params: view.threads });
+  };
   const begin = (): void => {
     if (view.isInitialized) return;
     view.isInitialized = true;
     view.stopPings = startPings({ peer, timers: ports.timers, timeoutMs, lost });
+    tell();
     attendance.begin();
   };
   const frames = framing(serving, { ports, peer: () => peer });
   const peer = createPeer(ports, {
     request: answering(serving, { ...ports, ...(frames && { frame: frames.request }) }),
-    notification: (message) => {
-      if (message.method === UI_INITIALIZED) begin();
-      frames?.hear(message);
-      const set = validate(NOTIFICATION_SCHEMAS[SET].params, message.params);
-      if (message.method === SET && set.ok && view.isInitialized) attendance.set(set.value.data);
-    },
+    notification: hearing({ on, begin, frames, setPresence: (data) => { if (view.isInitialized) attendance.set(data); } }),
   });
   const say = speaker(peer, view);
   const attendance = createAttendance([serving, ports], say(OTHERS));
@@ -70,5 +93,8 @@ export const serve = (serving: Serving, ports: HostPorts): Mounted => {
     if (view.isInitialized && view.isResponsive) await peer.request({ method: UI_TEARDOWN, params: TEARDOWN, timeoutMs });
     peer.close();
   };
-  return { close: () => (view.closed ??= close()) };
+  return {
+    threads: (threads) => { view.threads = threads; tell(); },
+    close: () => (view.closed ??= close()),
+  };
 };

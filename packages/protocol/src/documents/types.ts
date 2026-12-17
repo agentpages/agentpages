@@ -14,11 +14,19 @@ export interface DocBlocks {
   blocks: string[];
 }
 
+/** Letters by their ids, the first and the last, or twice the id of the marker of a block or a cell, as `<client in base 36>.<clock>`. */
+export interface DocLetters {
+  chars: [string, string];
+}
+
 /** Whole blocks, or with `row` or `col` a row, a column or a cell of the table that is the one block, from 1. */
 export interface DocPlaces extends DocBlocks {
   row?: number;
   col?: number;
 }
+
+/** What a comment is on: words, or one block or cell. */
+export type DocAnchor = DocQuote | DocPlaces | DocLetters;
 
 /** What an op is about: quoted words, whole blocks, cells, or the document. */
 export type DocTarget = DocQuote | DocPlaces | { root: true };
@@ -90,10 +98,12 @@ export type DocOp =
   | { op: "split"; target: DocQuote }
   | { op: "join"; target: DocBlocks }
   | { op: "move"; target: DocBlocks; at: DocTarget; side: DocSide }
-  | ({ op: "replace"; target: DocTarget; content: DocContent } & DocGuard)
-  | ({ op: "delete"; target: DocTarget } & DocGuard)
+  | ({ op: "replace"; target: DocTarget; content: DocContent; detach?: string[] } & DocGuard)
+  | ({ op: "delete"; target: DocTarget; detach?: string[] } & DocGuard)
   | ({ op: "set"; target: DocTarget } & DocAttrs & DocCellAttrs & DocPictureAttrs & DocLook)
-  | ({ op: "format"; target: DocTarget } & DocStyles);
+  | ({ op: "format"; target: DocTarget } & DocStyles)
+  | { op: "accept"; suggestion: string }
+  | { op: "reject"; suggestion: string };
 
 /**
  * What to read: every block in a line, everything, one block with what it holds or its section, where some words are,
@@ -147,8 +157,20 @@ export interface DocNames {
 /** What the model `PROSE` edits: an agent's ops, and the names that they may use. */
 export interface DocEditing {
   ops: DocOp[];
+  /** Whether the ops are one suggestion. */
+  suggest?: boolean;
   names: DocNames;
 }
+
+/** A thread that the model `PROSE` puts on words, a block or a cell. */
+export interface DocCommenting {
+  thread: string;
+  anchor: DocAnchor;
+  names: DocNames;
+}
+
+/** What a Store asks of the model `PROSE`. */
+export type DocChange = DocEditing | DocCommenting;
 
 /** What the model `PROSE` makes a file of a tab in: a key of `DOC_EXPORTS`, with the names its chips show. */
 export interface DocExporting {

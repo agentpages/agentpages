@@ -1,4 +1,4 @@
-import type { LiveChange, LiveDocument, LiveVerdict, LiveModel } from "@agentpages/protocol";
+import type { LiveBrought, LiveChange, LiveDocument, LiveVerdict, LiveModel } from "@agentpages/protocol";
 
 /** The letter at each id. One that was removed is empty. */
 type Letters = ReadonlyMap<string, string>;
@@ -6,7 +6,7 @@ type Letters = ReadonlyMap<string, string>;
 /** The name under which a Store must have `lettersModel` for the cases of live documents. */
 export const LETTERS = "letters";
 
-const LINE = /^(?<id>[\w.-]+)=(?<letter>.)?(?:<(?<on>[\w.-]+))?$/u;
+const LINE = /^(?<id>[\w.-]+)=(?<letter>.)?(?:<(?<on>[\w.-]+))?(?:@(?<by>[\w-]+))?$/u;
 
 /** Who wrote a letter, as its id names them. */
 const WRITER = /[^_]+(?=_)/u;
@@ -16,6 +16,8 @@ interface Line {
   letter: string;
   /** The id of a letter the document must hold, or the same update bring. */
   on: string | undefined;
+  /** In whose name it is written, if it says so. */
+  by: string | undefined;
 }
 
 const linesIn = (bytes: Uint8Array): Line[] =>
@@ -23,8 +25,8 @@ const linesIn = (bytes: Uint8Array): Line[] =>
     .decode(bytes)
     .split("\n")
     .flatMap((line) => {
-      const { id, letter = "", on } = LINE.exec(line)?.groups ?? {};
-      return id === undefined ? [] : [{ id, letter, on }];
+      const { id, letter = "", on, by } = LINE.exec(line)?.groups ?? {};
+      return id === undefined ? [] : [{ id, letter, on, by }];
     });
 
 /** Letters as bytes: a line for each, in the order of their ids. */
@@ -69,10 +71,11 @@ const repaired = (before: Letters, lines: readonly Pick<Line, "id" | "letter">[]
 
 const refuse = (error: "InvalidParams" | "Conflict", message: string): LiveVerdict<never> => ({ ok: false, refusal: { error, message } });
 
-const merge = ({ parts }: LiveDocument, update: Uint8Array): LiveVerdict<LiveChange | null> => {
+const merge = ({ parts }: LiveDocument, { update, by: author }: LiveBrought): LiveVerdict<LiveChange | null> => {
   const lines = linesIn(update);
   const step = repaired(folded(parts), lines);
   if (lines.length === 0) return refuse("InvalidParams", "The update holds no letters.");
+  if (lines.some(({ by }) => by !== undefined && by !== author.id)) return refuse("InvalidParams", "The update signs letters as someone else.");
   const missing = lines.find(({ on }) => on !== undefined && !step.after.has(on));
   if (missing !== undefined) return refuse("InvalidParams", `The letter at ${missing.id} builds on one the document does not hold.`);
   return { ok: true, value: changeOf(step) };
@@ -96,7 +99,7 @@ const restore = ({ parts }: LiveDocument, earlier: readonly Uint8Array[]): LiveC
 /**
  * The model the cases of live documents use. A document is letters, each under an id for good: an update is a line
  * `id=letter` for each, `id=` removes one, and `id=letter<other` builds on the letter at `other`. An id
- * `name_rest` is one that `name` writes. A bracket that is
+ * `name_rest` is one that `name` writes, and `id=letter@name` says that `name` is its author. A bracket that is
  * opened is closed at the same id with a dot after it, and `restore` gives what comes back new ids. An agent's edit is
  * a text to add at ids that start with the session, which a text that ends in `!` takes no more of, and the one view
  * is `text`.
@@ -114,4 +117,5 @@ export const lettersModel: LiveModel = {
     return { ok: true, value: { change: changeOf(step), answer: textOf(step.after) } };
   },
   read: ({ parts }, view) => (view === "text" ? { ok: true, value: textOf(folded(parts)) } : refuse("InvalidParams", "The only view is text.")),
+  anchors: () => ({}),
 };

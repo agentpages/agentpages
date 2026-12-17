@@ -5,6 +5,7 @@ import { FILE, schema } from "../model/schema.js";
 import { cut } from "../model/text.js";
 import { textWithChips } from "../markdown/chips.js";
 import { printMarkdown } from "../markdown/quick.js";
+import { coverWords } from "./review.js";
 import { tableLooks, tableStart } from "./tables.js";
 
 const SHORT = 48;
@@ -36,7 +37,7 @@ const namedIn = (attrs: Attrs, ...names: string[]): string[] => names.filter((na
 
 const widthOf = ({ type, attrs }: Node): string[] => (type === schema.nodes.picture && attrs.width !== null ? [`width=${String(attrs.width)}`] : []);
 
-export const headOf = (blocks: readonly Block[], block: Block): string => [`@${idOf(block.node)}`, hashIn(blocks, block), ...namedIn(block.node.attrs, "align"), ...widthOf(block.node), ...(isTable(block.node) ? tableLooks(block.node) : [])].join(" ");
+export const headOf = (blocks: readonly Block[], block: Block): string => [`@${idOf(block.node)}`, hashIn(blocks, block), ...namedIn(block.node.attrs, "align"), ...widthOf(block.node), ...coverWords(block.node), ...(isTable(block.node) ? tableLooks(block.node) : [])].join(" ");
 
 const indentOf = ({ node }: Block): string => "  ".repeat(depthOf(node));
 

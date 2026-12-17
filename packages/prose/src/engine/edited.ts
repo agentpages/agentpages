@@ -18,10 +18,11 @@ const writesOf = (text: Y.Text, { step, was, now, moves }: { step: Step; was: No
   return step instanceof ReplaceStep && isSeam(step, was) ? stepWrites(text, { was, now, map: step.getMap(), moves, most: Infinity }) : undefined;
 };
 
-/** Writes an edit into Yjs. No letter is written again, but those of blocks that move. */
-export const editWritten = (yjs: Y.Doc, { steps, docs, before, doc }: Transform): void => {
+/** Writes an edit whose steps say what the words are into Yjs. No letter is written again, but those of blocks that move. */
+export const wordsWritten = (yjs: Y.Doc, { steps, docs, before, doc }: Transform): void => {
   const docAt = (at: number): Node => docs[at] ?? doc;
-  const [text, moves] = [textOf(yjs), noMoves()];
+  const text = textOf(yjs);
+  const moves = noMoves(text);
   let done = 0;
   for (const [at, step] of steps.entries()) {
     const writes = writesOf(text, { step, was: docAt(at), now: docAt(at + 1), moves });

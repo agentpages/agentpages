@@ -1,5 +1,6 @@
 import { Plugin } from "prosemirror-state";
 import type { EditorView } from "prosemirror-view";
+import type { MoreLines } from "../tables/controls.js";
 import { blocksOf } from "../schema/blocks.js";
 import { type BlockMenu, createBlockMenu } from "./block-menu.js";
 import { dragBlocks, selectBlock } from "./drag.js";
@@ -77,20 +78,20 @@ const pressed = async (handle: Handle, press: PointerEvent): Promise<void> => {
   else openMenu(handle);
 };
 
-const handleOf = (view: EditorView): Handle => {
+const handleOf = (view: EditorView, more: MoreLines): Handle => {
   const button = iconButton({ label: "Block menu", icon: "grip", keys: "Mod-/", act: () => {} });
   button.className = "handle";
   button.hidden = true;
   view.dom.after(button);
-  const handle: Handle = { view, button, menu: createBlockMenu(view), element: undefined };
+  const handle: Handle = { view, button, menu: createBlockMenu(view, more), element: undefined };
   button.addEventListener("pointerdown", (press) => {
     void pressed(handle, press);
   });
   return handle;
 };
 
-/** A handle at the start of the block under the pointer, to drag it by, with a menu. Mod-/ opens the menu too. */
-export const handles = (): Plugin => {
+/** A handle at the start of the block under the pointer, to drag it by, with a menu that has more lines. Mod-/ opens the menu too. */
+export const handles = (more: MoreLines): Plugin => {
   const open: (() => void)[] = [];
   return new Plugin({
     props: {
@@ -101,7 +102,7 @@ export const handles = (): Plugin => {
       },
     },
     view: (view) => {
-      const handle = handleOf(view);
+      const handle = handleOf(view, more);
       open.push(() => {
         openMenu(handle);
       });

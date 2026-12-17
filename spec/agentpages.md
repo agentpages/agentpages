@@ -211,6 +211,7 @@ A type can declare a collection live, under a model (section 6). The rules below
 - A commit that would leave a state of more than `maxLiveBytes` bytes returns `LimitExceeded`. A Store may take the bytes it keeps of a document since its last state for the size of the state. It measures the state before it refuses. `[LIVE-13]`
 - A view that follows a live document lists its collection and then gets the document, and starts from the `seq` of that list (REL-14). It ignores every `Change` up to the revision it got and merges the `update` of each later one. `[LIVE-14]`
 - A model may say under which names an update writes. A `merge` that brings something new under a name that another caller wrote under first in that document returns `InvalidParams` with the `code` `writer_taken`, and so nobody writes as someone else. A caller is who an `opId` belongs to (REL-29). `[LIVE-16]`
+- A Store tells the model who writes: a viewer by the `id` and the `name` that `identity/get` returns, an agent by the `id` `agent`, and an anonymous viewer by `anonymous`. What an agent sends never says it. A `merge` that writes in the name of someone else returns `InvalidParams` with the `code` `not_author`. `[LIVE-17]`
 
 ### 4.3 Identity
 
@@ -396,6 +397,44 @@ The host sends each message to the frame to the view the same way. `[FRAME-3]`
 - The host opens `url` as `pages_open` does for the viewer, and answers with its error when that fails: `NotFound` for a page that is gone, `Forbidden` for one that is not shared with the viewer or a link that no longer works. `[FRAME-4]`
 - `src` loads the page at its own origin, under its own policy, which lets the view's origin frame it. A view puts it in an iframe with the sandbox of a host's own frames and no `allow`. `[FRAME-5]`
 - The view passes each message that the frame posts, and only those, as `send`, and posts the `message` of each `receive` to the frame, at the origin of `src`. The host serves the page in the frame as a view of its own, over those messages, without frames of its own, and stops when the view is torn down. `[FRAME-6]`
+### 4.8 Threads in a view
+
+A host that shows the threads of a page (section 5.4) beside a view tells it which threads on its words are open, and the view tells the host what the viewer chose on them. These are notifications. They belong to no feature.
+
+```ts
+interface ViewThreads {
+  open: string[];
+  selected?: string;
+  tab?: string;
+}
+
+interface CommentsCompose {
+  anchor: DocLetters;
+  tab?: string;
+  quote: string;
+}
+
+interface CommentsSelect {
+  threadId: string;
+}
+```
+
+```json
+{ "method": "agentpages/view/threads", "params": { "open": ["3f2b8c1e-9a4d-4e7b-8c2a-5d6f7a8b9c0d"] } }
+```
+
+```json
+{ "method": "agentpages/comments/compose", "params": { "anchor": { "chars": ["k3f9a.12", "k3f9a.17"] }, "quote": "Friday" } }
+```
+
+```json
+{ "method": "agentpages/comments/select", "params": { "threadId": "3f2b8c1e-9a4d-4e7b-8c2a-5d6f7a8b9c0d" } }
+```
+
+- A host sends `agentpages/view/threads` with the ids of the open threads that have an `anchor`, and the thread the viewer chose as `selected` with the `tab` its words are in, after it listed the threads and whenever the viewer chooses another. A view shows the words, blocks and cells of the open threads, and those of `selected` most, in whose `tab` it goes to them, and offers commenting only once it got this notification. `[VIEW-10]`
+- A view sends `agentpages/comments/compose` with the letters, the block or the cell that a viewer chose to comment on, by their ids (section 6.1), and the `tab` they are in, once every letter it shows them in is saved. The host lets the viewer write the comment, and starts its thread with that `anchor` and `tab`. `[VIEW-11]`
+- A view sends `agentpages/comments/select` when the viewer chooses the words of a thread. The host shows that thread. `[VIEW-12]`
+
 ## 5. Store
 
 The Store is an MCP server. MCP is the only agent interface.
@@ -511,7 +550,7 @@ An agent follows other people's edits by calling `state_commits` with the last `
 
 ### 5.4 Comments
 
-Viewers comment in the host's own interface, outside the iframe. Agents read and answer through the Store.
+Viewers comment in the host's own interface, outside the iframe. Agents read, start and answer threads through the Store. A thread on a document is on words, which carry it as a mark through every edit (section 6.1).
 
 ```ts
 interface Thread {
@@ -519,8 +558,17 @@ interface Thread {
   pageId: string;
   version: number;
   quote?: string;
+  anchor?: ThreadAnchor;
+  words?: string;
   status: "open" | "resolved";
+  to?: "agent";
+  seq: number;
   entries: Entry[];
+}
+
+interface ThreadAnchor {
+  collection: string;
+  id: string;
 }
 
 interface Entry {
@@ -528,27 +576,43 @@ interface Entry {
   author: Viewer | null;
   body: string;
   createdAt: string;
+  reactions?: Reaction[];
+}
+
+interface Reaction {
+  emoji: "👍" | "❤️" | "😄" | "🎉" | "👀" | "✅";
+  by: (Viewer | null)[];
 }
 ```
 
-`version` is the version the thread was started on. `quote` is the page text it refers to. `author` is `null` for an agent.
+`version` is the version the thread was started on. `quote` is the page text it refers to. `author` is `null` for an agent, and so is an agent in `by`. `anchor` names the live document whose words carry the thread, and `words` are those words now. `to` says that a viewer sent the thread to the agent. `seq` is the `comments` of the page's heads (section 5.6) after the last change of the thread.
 
 | Id | Tool | Input | Output |
 |---|---|---|---|
-| `[COMMENTS-1]` | `comments_list` | `{ pageId, status?, cursor?, limit? }` | `{ threads: Thread[], nextCursor?: string }` |
+| `[COMMENTS-14]` | `comments_start` | `{ opId, pageId, body, quote?, tab?, anchor?: DocAnchor }` | `Thread` |
+| `[COMMENTS-1]` | `comments_list` | `{ pageId, status?, to?: "agent", since?: number, cursor?, limit? }` | `{ threads: Thread[], seq: number, nextCursor?: string }` |
 | `[COMMENTS-2]` | `comments_reply` | `{ opId, pageId, threadId, body }` | `Thread` |
 | `[COMMENTS-3]` | `comments_resolve` | `{ opId, pageId, threadId }` | `Thread` |
+| `[COMMENTS-15]` | `comments_reopen` | `{ opId, pageId, threadId }` | `Thread` |
+| `[COMMENTS-16]` | `comments_react` | `{ opId, pageId, threadId, entryId, emoji }` | `Thread` |
 
 - `entries` has at least one entry and is ordered oldest first. `[COMMENTS-4]`
 - `comments_list` orders threads by the `createdAt` of their first entry, oldest first. `[COMMENTS-5]`
 - `comments_resolve` on a resolved thread succeeds. `[COMMENTS-6]`
 - The `id` of an entry added by `comments_reply` is its `opId`. `[COMMENTS-7]`
 - `comments_reply` adds one entry and sets `status` to `open`. `[COMMENTS-8]`
-- A `threadId` the page does not have returns `NotFound`, decided where section 2.1 decides an `InvalidParams` that depends on what the Store holds. `[COMMENTS-9]`
+- A `threadId` the page does not have returns `NotFound`, decided where section 2.1 decides an `InvalidParams` that depends on what the Store holds. So does an `entryId` the thread does not have. `[COMMENTS-9]`
 - A thread has at most `maxThreadEntries` entries. A `comments_reply` beyond that returns `LimitExceeded`. `[COMMENTS-10]`
-- An anonymous viewer who starts, answers or resolves a thread gets `Unauthenticated`. `[COMMENTS-11]`
+- An anonymous viewer who changes a thread gets `Unauthenticated`. `[COMMENTS-11]`
 - Threads with equal `createdAt` are ordered by `id`, ascending by code point. With `status`, `comments_list` returns only the threads of that status. `[COMMENTS-12]`
 - A `comments_start` whose `opId` is already the `id` of a thread of the page, or a `comments_reply` whose `opId` is already the `id` of an entry of the thread, returns `InvalidParams`, decided as an `opId` reused with different params is (section 7.1). `[COMMENTS-13]`
+- `comments_start` starts a thread on the current version of the page. The `id` of the thread and of its first entry is the `opId`. `[HOST-5]`
+- On a document, an `anchor` puts the thread on its words, its block or its cell in the same commit as the thread, which then has the `anchor` and those words as its `quote`. On a page that is no document, an `anchor` returns `InvalidParams`, and so does an `anchor` with a `quote`. `tab` names the tab that the `anchor` is in, `main` without it, and returns `InvalidParams` without an `anchor`. An anchor that cannot be found is refused as the target of `doc_edit` is (section 5.7). `[COMMENTS-17]`
+- In `comments_list`, a thread with an `anchor` has the `words` that carry it now, or those in its block or cell. One whose words are all gone has no `words`: it is detached, and keeps its `quote`. `[COMMENTS-18]`
+- A viewer's `comments_start` or `comments_reply` with `to: "agent"` sends the thread to the agent: it has `to` until an agent replies to it or it is resolved. `[COMMENTS-19]`
+- With `to`, `comments_list` returns only the threads that have that `to`. With `since`, it returns only threads whose `seq` is greater. With either, threads are ordered by `seq`, and `status` returns `InvalidParams`. `seq` is the `comments` of the page's heads. `[COMMENTS-20]`
+- `comments_react` adds the caller to those who reacted to the entry with `emoji`, or takes them away when they are there. A reaction that no one is left in goes. `[COMMENTS-21]`
+- `comments_reopen` sets `status` to `open`, and succeeds on an open thread. `[COMMENTS-22]`
 
 ### 5.5 Rendering
 
@@ -648,20 +712,20 @@ interface Here {
 }
 ```
 
-`url` is the URL the viewer presented. `version` is the page's current version, `seq` the current `seq` of its `page` scope, and `viewerSeq` that of the viewer's `viewer` scope, present for a signed-in viewer. `comments` increases by 1 with every `comments_start`, `comments_reply` and `comments_resolve`.
+`url` is the URL the viewer presented. `version` is the page's current version, `seq` the current `seq` of its `page` scope, and `viewerSeq` that of the viewer's `viewer` scope, present for a signed-in viewer. `comments` increases by 1 with every change of a thread.
 
 | Id | Operation | Input | Output |
 |---|---|---|---|
 | `[HOST-1]` | `pages_open` | `{ url }` | `Opened` |
-| `[HOST-2]` | `comments_start` | `{ opId, url, quote?, body }` | `Thread` |
 | `[HOST-7]` | `pages_heads` | `{ url, after?, waitMs?, here?: { viewId, mark? } }` | `Heads & { here?: Here }` |
 | `[HOST-21]` | `presence_set` | `{ url, viewId, data }` | `{}` |
+| `[HOST-2]` | `comments_start` | `{ opId, url, body, quote?, tab?, anchor?: DocAnchor, to?: "agent" }` | `Thread` |
+| `[HOST-13]` | `comments_reply` | `{ opId, url, threadId, body, to?: "agent" }` | `Thread` |
 
 - `view` is what the host renders: the page's own `html`, `csp` and `permissions`, or those of its type version. `type` is present for a typed page. `[HOST-3]`
 - `viewerAccess` is what section 5.1 lets the viewer do to the page: `"write"` when they may write it, `"read"` when they may only read it. `[HOST-12]`
 - `pages_open` with a `url` that names no page returns `NotFound`. A `url` that is not current, presented by anyone but the owner, returns `Forbidden`. `[HOST-4]`
-- `comments_start` records the page's current version. The `id` of the thread and of its first entry is the `opId`. `[HOST-5]`
-- A host also uses `comments_list`, `comments_reply` and `comments_resolve` for a viewer, with `url` in place of `pageId`, under the access rules of section 5.1, with the viewer as `author`. `[HOST-6]`
+- A host uses every comments tool for a viewer, with `url` in place of `pageId`, under the access rules of section 5.1, with the viewer as `author`. `comments_start` and `comments_reply` also take `to`. `[HOST-6]`
 - A host learns of every change to a page it shows by calling `pages_heads`. On a new `version` it reloads the view. On `NotFound` or `Forbidden` it closes it. On a new `seq` or `viewerSeq` it fetches `commits` from the last `seq` it sent the view. Before it has sent any, that is one before the `seq` of its first `pages_heads`. When `commits` answers `ResyncRequired`, it goes on from one before the `seq` of that `pages_heads`. So the view gets the last commit, which a Store always keeps (STATE-20), and fetches what it lacks before it (STATE-22). On a new `comments` it lists the threads again. `[HOST-8]`
 - A Store answers `pages_heads` without waiting for a change to the page that is in progress. `[HOST-9]`
 - `after` is the `Heads` the host had last, and `waitMs` how long the Store may hold the request. While the heads of the page are `after`, the Store holds it: it answers as soon as they differ, or after `waitMs` with the heads as they are then. Without `after` or `waitMs` it answers at once. `[HOST-14]`
@@ -675,6 +739,14 @@ interface Here {
 - The first script of a view finds the size of its frame. A host does not load a view before the browser knows that size, be the view in its own frame or in one of another view. `[HOST-27]`
 - A view has the keyboard focus when its first script runs, unless the viewer has it on something else in the host, where it stays. A view in a frame of another view does not get the focus before the viewer goes into it. `[HOST-28]`
 
+With the feature `presence`, the same requests carry who is here:
+
+- `viewId` is a UUID that only the host and its Store know. It is one for as long as the viewer has the page open in a tab, also when another version takes the place of the one shown: the others go on seeing one view, with what it last set. A host sends `here` with every `pages_heads`, and the Store answers with `Here`: the `others` of section 4.7, with `isSet` whether it has what this view set, and `mark`, which stands for this answer and is opaque. A Store without the feature, and one asked by a render, answers without `here`. `[HOST-22]`
+- A held request also ends when `others` differ from what they were at the `mark` it came with, but for that alone no sooner than `nextMs` after it came. A Store makes `nextMs` at least 50, and at least 10 for each view present, so that all the views of a page together cost it a bounded number of requests: others see what a view sets after about 50 ms with up to 5 views present, 300 ms with 30 and 500 ms with 50, beside the time on the way. While a view that has set is not alone, its request is held for at most 8 seconds, and one that was held for longer ends as soon as another view comes. A change to the page ends the request at once, as it does without presence. `[HOST-23]`
+- `presence_set` is never held, so it takes none of the places of HOST-20. A host sends it beside the request the Store holds, and does not give that one up. It sends one at a time, no sooner than `nextMs` after the one before, and then only the newest `data` of the view. While nobody else is present it sends at most one a second. A view that never sets is not present, so it does not count here. When `isSet` is false it sends the newest `data` again. A set that gets no answer or a retryable error goes again after the wait of REL-12, with a random time of at most `syncIntervalMs`, as whatever is the newest `data` then. After any other error a host sends no set for `syncIntervalMs`. `[HOST-24]`
+- A host whose viewer cannot see the page asks for no heads (HOST-19), and keeps its view present by sending the newest `data` again every 2 seconds, for 4 minutes, also while the Store does not answer. A browser slows the timers of a page that is hidden for longer, so after that the host sends nothing and the view is gone. When the viewer can see the page again, the host sends the newest `data` at once. `[HOST-25]`
+- After an answer that is new for `others` alone, a host asks again once `nextMs` has passed since it last asked. `[HOST-26]`
+
 ### 5.7 Documents
 
 A document is a page of a type whose collection `body` is live under the model `prose` (section 6.1). Its text is in tabs, each a document of that collection. An agent reads and edits a tab as Markdown.
@@ -682,6 +754,8 @@ A document is a page of a type whose collection `body` is live under the model `
 ```ts
 type DocQuote = { find: string; nth?: number; all?: true; within?: string };
 type DocBlocks = { blocks: string[] };
+type DocLetters = { chars: [string, string] };
+type DocAnchor = DocQuote | DocPlaces | DocLetters;
 type DocPlaces = { blocks: string[]; row?: number; col?: number };
 type DocTarget = DocQuote | DocPlaces | { root: true };
 type DocSide = "before" | "after" | "start" | "end";
@@ -724,10 +798,12 @@ type DocOp =
   | { op: "split"; target: DocQuote }
   | { op: "join"; target: DocBlocks }
   | { op: "move"; target: DocBlocks; at: DocTarget; side: DocSide }
-  | { op: "replace"; target: DocTarget; content: DocContent } & DocGuard
-  | { op: "delete"; target: DocTarget } & DocGuard
+  | { op: "replace"; target: DocTarget; content: DocContent; detach?: string[] } & DocGuard
+  | { op: "delete"; target: DocTarget; detach?: string[] } & DocGuard
   | { op: "set"; target: DocTarget } & DocAttrs & DocCellAttrs & DocPictureAttrs & DocLook
-  | { op: "format"; target: DocTarget } & DocStyles;
+  | { op: "format"; target: DocTarget } & DocStyles
+  | { op: "accept"; suggestion: string }
+  | { op: "reject"; suggestion: string };
 
 type DocView =
   | { kind: "outline" }
@@ -744,7 +820,7 @@ interface DocPersonData { name: string }
 
 | Id | Tool | Input | Output |
 |---|---|---|---|
-| `[PROSE-1]` | `doc_edit` | `{ opId, pageId, tab?, ops: DocOp[] }` | `{ seq: number, revision: number, text: string, notices: string[] }` |
+| `[PROSE-1]` | `doc_edit` | `{ opId, pageId, tab?, ops: DocOp[], suggest?: boolean }` | `{ seq: number, revision: number, text: string, notices: string[] }` |
 | `[PROSE-2]` | `doc_read` | `{ pageId, tab?, revision?, view: DocView }` | `{ revision: number, text: string }` |
 
 - A Store lists both tools exactly when `state.models` has `prose`. `[PROSE-3]`
@@ -766,7 +842,7 @@ interface DocPersonData { name: string }
 - `blocks` with the id of a table and `row`, `col` or both names a row, a column or a cell, counted from 1 and the header row first. A place that a merged cell takes names that cell. Rows and columns are inserted `before` or `after` one, as lines of a pipe table or plain lines, a line for each row; inserted at the `start` or `end` of a table they are rows, and of a cell they are words in it. A replace or delete of cells, rows or columns takes the hash of the table as `ifHash`, unless a cell is empty. `set` gives cells `align` and `color`, the columns of cells `width` in pixels, a table `header`, and a cell `colspan` and `rowspan`, from 1: more than 1 merges, and the words of all are in it, and 1 splits. `[PROSE-24]`
 - An insert goes `before` or `after` what its target names, or to the `start` or `end` inside it: the end of a heading is the end of its section, and that of an item or a quote the end of what it holds. `[PROSE-17]`
 - `text` goes in line, and in place of words changes only the letters that differ. `markdown` beside words goes before or after their block. A block that takes the place of another has its `id`. `[PROSE-18]`
-- A block keeps its `id`, its words and their marks when it is moved or set. `move` puts blocks, with what they hold, where an insert would put them. `set` changes what blocks are: a list or a quote is the kind of each of its blocks, so to wrap or unwrap blocks is to set their kind. With the target `root` it changes how the document looks. `split` ends a block after some words, and what comes after them is a new block of the same kind. `join` makes blocks that follow each other the first of them. None of these writes a letter again, but a `move` to another place: Yjs moves no letters, so it writes those of the blocks that move where they go and says in `again` which they are. What others write in such a block before they see the move begins the block after its old place. `[PROSE-33]`
+- A block keeps its `id`, its words and their marks when it is moved or set. `move` puts blocks, with what they hold, where an insert would put them. `set` changes what blocks are: a list or a quote is the kind of each of its blocks, so to wrap or unwrap blocks is to set their kind. What a block does not have, or not as the kind it becomes, is refused as `wrong_target`, and the message says what to send instead. With the target `root` it changes how the document looks. `split` ends a block after some words, and what comes after them is a new block of the same kind. `join` makes blocks that follow each other the first of them. None of these writes a letter again, but a `move` to another place: Yjs moves no letters, so it writes those of the blocks that move where they go and says in `again` which they are. What others write in such a block before they see the move begins the block after its old place. `[PROSE-33]`
 - `format` styles words: a style that is `true` or has a value is put on, one that is `false` goes, and any other stays. A link to `#` and the id of a block leads to that block. Markdown that links to `#` and the words of a heading, as in `#the-risks`, gets the id in their place. `[PROSE-21]`
 - The note of a footnote is a block at the end of the document, and Markdown names it by the id of that block, as in `[^k3f9a]`. A new one may have any name. When either the note or the last number of it goes, so does the other. `[PROSE-22]`
 - `notices` says in words what an edit did that the agent may not expect, such as dropping a style. `[PROSE-8]`
@@ -790,19 +866,26 @@ interface DocPersonData { name: string }
 | `row_too_large` | `InvalidParams` | A row of a table, with the rows that its merged cells reach, would be too large. The message says how large one can be. |
 | `block_too_large` | `InvalidParams` | What a block says beside its text, such as the caption of a picture, would be too large. The message says how large it can be. |
 | `cell_none` | `Conflict` | The table has no such row or column. The message says how many it has. |
+| `char_gone` | `Conflict` | A letter of `chars` is not there any more. |
+| `anchors_affected` | `Conflict` | The edit removes every word of a thread that no `detach` names. |
+| `suggestion_open` | `Conflict` | The op changes what someone else proposes. |
+| `suggestion_none` | `Conflict` | No suggestion has the id. |
+| `not_proposable` | `InvalidParams` | The op cannot be a suggestion. |
+| `decision_too_large` | `InvalidParams` | The decisions are larger than one update can be. The message says to decide on less at once. |
 | `no_change` | `InvalidParams` | The document says already what the ops send. |
 | `tab_none` | `InvalidParams` | The document has no such tab. The message names those it has. |
 | `visual_invalid` | `InvalidParams` | A visual would not be drawn. |
 | `file_none` | `Conflict` | The page has no such file. The message names it. |
 | `page_none` | `NotFound` | The agent owns no page with that id. |
 
-With the feature `presence`, the same requests carry who is here:
-
-- `viewId` is a UUID that only the host and its Store know. It is one for as long as the viewer has the page open in a tab, also when another version takes the place of the one shown: the others go on seeing one view, with what it last set. A host sends `here` with every `pages_heads`, and the Store answers with `Here`: the `others` of section 4.7, with `isSet` whether it has what this view set, and `mark`, which stands for this answer and is opaque. A Store without the feature, and one asked by a render, answers without `here`. `[HOST-22]`
-- A held request also ends when `others` differ from what they were at the `mark` it came with, but for that alone no sooner than `nextMs` after it came. A Store makes `nextMs` at least 50, and at least 10 for each view present, so that all the views of a page together cost it a bounded number of requests: others see what a view sets after about 50 ms with up to 5 views present, 300 ms with 30 and 500 ms with 50, beside the time on the way. While a view that has set is not alone, its request is held for at most 8 seconds, and one that was held for longer ends as soon as another view comes. A change to the page ends the request at once, as it does without presence. `[HOST-23]`
-- `presence_set` is never held, so it takes none of the places of HOST-20. A host sends it beside the request the Store holds, and does not give that one up. It sends one at a time, no sooner than `nextMs` after the one before, and then only the newest `data` of the view. While nobody else is present it sends at most one a second. A view that never sets is not present, so it does not count here. When `isSet` is false it sends the newest `data` again. A set that gets no answer or a retryable error goes again after the wait of REL-12, with a random time of at most `syncIntervalMs`, as whatever is the newest `data` then. After any other error a host sends no set for `syncIntervalMs`. `[HOST-24]`
-- A host whose viewer cannot see the page asks for no heads (HOST-19), and keeps its view present by sending the newest `data` again every 2 seconds, for 4 minutes, also while the Store does not answer. A browser slows the timers of a page that is hidden for longer, so after that the host sends nothing and the view is gone. When the viewer can see the page again, the host sends the newest `data` at once. `[HOST-25]`
-- After an answer that is new for `others` alone, a host asks again once `nextMs` has passed since it last asked. `[HOST-26]`
+- Words carry the threads on them (section 5.4) wherever they go: through a move, a split or a join, and back again by an undo or a `restore`. What is written between the letters of a thread, or in the place of some of them, is on it too, for the thread is about the passage; what is written before its first letter or after its last is not, and a copy of its words is not. Any number of threads can be on a word. An op that would remove every word of a thread is refused unless one op names the thread in `detach`. A viewer's edit and a decision on a suggestion are never refused for that: a thread whose words they remove is detached. A `restore` leaves a thread that began later on the words that stay. `[PROSE-35]`
+- With `suggest`, the ops are one suggestion, with an id of its own, and change nothing that a viewer must accept or reject: what they remove stays, marked `del`, and what they write comes marked `ins` (section 6.1). A block, a row or a cell they insert or remove is proposed whole. One they `set` stays what it is, and has what it would become beside it; one they `move` stays where it is, and has what it would stand after. `insert`, `replace`, `delete`, `move` and `set` can be suggested, but for a `set` of the `root`. A person who suggests changes the styles of words and the look of the page at once. A visual is drawn as it stands, and a suggested change of its source shows in the source. What the author proposed before and now removes or sets changes at once. A suggestion is what its author proposed and no more: what anyone else writes in it is no part of it, and a `merge` that adds to it under another name, or that proposes something as another author than who sends it, returns `InvalidParams` with the `code` `not_author` (LIVE-17). Whose suggestion it is goes by their id: who has another name since goes on with it, under either name. Someone else's editor says again what was proposed of a block when it splits or joins that, or undoes something. So what is proposed of a marker, and anything of a suggestion that the named author has, is not refused: the Store takes it back of every letter and marker that the author did not say it of. A letter that someone writes again keeps what others propose of it. When nothing tells any more what the letter read (PROSE-26), as when a person undoes a rejection long after it, the copy is no letter of that suggestion. The Store says so in `spans`, and proposes of the letter what that suggestion did as a suggestion of who writes it, with an id of its own. So words that someone rejected never come back as if they were accepted. The blocks, rows and cells of that suggestion that the update brings back with such letters go with them. `[PROSE-36]`
+- An op that changes words or blocks of someone else's suggestion is refused, with or without `suggest`. `[PROSE-37]`
+- `accept` makes a suggestion, or `all` of them, what it proposes, and `reject` takes it back: what it adds goes, and what it removes stays. A block all of which goes, goes whole. One that would go after a block that is no longer there stays where it is. Rejecting one's own is withdrawing it. When two people decide the opposite at once, the decision that the Store has first stands: after the `merge` of the second, the document has the words, the blocks and the rows that the first left, and no others, and the `notices` of its `Change` say so to who made it. What the second moved or set stays so. What a decision takes away goes also where someone else has put it meanwhile, by a move of its block or by an undo of their own. `[PROSE-38]`
+- A read shows the threads on words as `<comment thread="…">`, and suggestions as `<ins s="…" by="…">` and `<del s="…" by="…">`, with a name for `by` where the author has one. The line of a block has `comment=<id>` for a thread on it as a whole, and `ins=<id>`, `del=<id>`, `set=<id>` with what it would become, and `move=<id> after=<block>` for what is proposed of it; the lines of a table say the same of its rows and cells. Markdown never writes them. `[PROSE-39]`
+- `chars` names the first and the last of some letters of a block by the ids Yjs gave them, as `<client in base 36>.<clock>`, or a block or a cell by twice the id of its marker. A letter that was written again since is the same letter (section 6.1). `[PROSE-40]`
+- A comment on `{ blocks }` is on one block, and with `row` and `col` on one cell. It moves with it, has all that is in it as its words, and loses them when the block or the cell goes. A chip among the words of a thread is its name. A picture has its caption as its words, or without one its `alt`, and a chart its title where it has one. `[PROSE-41]`
+- A `docx` or `markdown` file of a tab has the document as it stands: nothing that is only suggested, and no comments. `losses` says which of the two it left out. A PDF shows neither. `[PROSE-56]`
 
 ### 5.8 Boards
 
@@ -969,16 +1052,19 @@ interface TypeContent {
 `prose` is the model of text. A state and an update are those of [Yjs](https://docs.yjs.dev) 13, in version 1 of its update format. The Yjs document has four roots: a `Text` named `prose`, and three of the type `Map`, `again`, `spans` and `look`.
 
 - The text holds letters, atoms and markers. The attributes of letters and atoms are the marks `bold`, `italic`, `underline`, `strike`, `code`, `highlight` and `color`, with a `color` each. An atom is what stands in a line for itself and is no word: an embedded JSON object, whose `kind` is of the table of atoms below and whose other entries are the fields of that kind, all of them and no more. It never changes: another atom takes its place. What this section says of letters holds for atoms too. A marker is an embedded `Map`: `type` names a block of the table below, and its other entries are the attributes of that block. It ends the block, which holds the letters since the marker before. `look` is how the document looks: it has what `DocLook` has, and no more. A `merge` that would leave anything else, anywhere, or an item that Yjs could place elsewhere on another replica, returns `InvalidParams`: one that does not stand after the item it names on its left and before the one it names on its right, or that has between them letters or markers of another client that its writer had, as those items or the items they name show. What its writer wrote itself, as Yjs's undo writes it, stands where Yjs puts it. `[PROSE-12]`
-- `again` says which letters, atoms and markers, here called letters, were written in place of which. An entry `by.copy`: `length.client.clock`, of strings of decimal numbers without leading zeros, says that the letters of the client `by` from the clock `copy` on, `length` of them, are copies of those of `client` from `clock` on, written in place of them: an entry names the copy that was replaced, which may be one of another itself. A letter is the first that its entries lead to, from each copy to the one it replaced. A `merge` returns `InvalidParams` when its update changes or deletes an entry, or brings one that is not of this form, whose `by` is not the client that writes it, whose `length` is 0, whose letters are among those it names, after which letters are in place of each other, or that names clocks the document does not have once the update is merged. Until an entry arrives its letters are no copies: the document holds both, and a delete takes only the one that it names. `[PROSE-26]`
-- `spans` says which letters have a mark that must stay with its letters: in a Yjs text the attributes of letters can spread to others, or be lost, when people write and delete at once. An entry is a JSON object that names its mark: its `kind` is of the table of spans below, `runs` says the letters, and its other entries are the fields of that kind, all of them and no more. `runs` is one or more of `client.clock.length`, with a space between, each the letters of a client from a clock on, as `again` names them. A letter has the mark when the letter that it is, by what `again` says, is in a run. So a letter keeps it that is moved, or that an undo or a restore writes again, and letters typed between do not have it until an editor says so. Of two spans of a kind that a letter has once, it has the one whose key sorts last. The key is free to choose: `client.clock`, of the next letter that its writer would write, is of no other entry. A `merge` returns `InvalidParams` when its update brings an entry that is not of this form, or that names clocks the document does not have once the update is merged. `[PROSE-34]`
+- `again` says which letters, atoms and markers, here called letters, were written in place of which. An entry `by.copy`: `length.client.clock`, of strings of decimal numbers without leading zeros, says that the letters of the client `by` from the clock `copy` on, `length` of them, are copies of those of `client` from `clock` on, written in place of them: an entry names the copy that was replaced, which may be one of another itself. A letter is the first that its entries lead to, from each copy to the one it replaced. A `merge` returns `InvalidParams` when its update changes or deletes an entry, or brings one that is not of this form, whose `by` is not the client that writes it, whose `length` is 0, whose letters are among those it names, after which letters are in place of each other, that names clocks the document does not have once the update is merged, or whose letters or atoms read otherwise than those it names. What those read is told by the document, by a copy of them that stood in it before, or by the updates that the Store keeps. Until an entry arrives its letters are no copies: the document holds both, and a delete takes only the one that it names. `[PROSE-26]`
+- `spans` says which letters and markers have a mark that must stay with them: in a Yjs text the attributes of letters can spread to others, or be lost, when people write and delete at once. An entry is a JSON object that names its mark: its `kind` is of the table of spans below, `runs` says the letters, and its other entries are the fields of that kind, all of them and no more. `runs` is one or more of `client.clock.length`, with a space between, each the letters of a client from a clock on, as `again` names them. A letter has the mark when the letter that it is, by what `again` says, is in a run. So a letter keeps it that is moved, or that an undo or a restore writes again, and letters typed between do not have it until an editor says so. What a marker has is said of its block, its row or its cell: that of `ins` and `del` on a block of text is of its end alone. An entry with `over` says that its letters do not have that mark, whatever other entries say. An editor that decides on a suggestion writes it, so that the decision holds over what the author goes on to write: `true` for the letters that stay, and `"gone"`, which changes no mark, for those that the decision takes away, so that a Store can tell it from the opposite one, and can take them away where they stand elsewhere by then. An undo of the decision, or a `restore` that brings letters back, takes them out of that entry. An editor takes a link or a comment from letters by writing the entry without them. Of the markers that have one thread, as when two people split a block and join it at once, the first in the text has it. When an undo or a `restore` takes that marker, or a `merge` takes it or gives it to another block, its writer says the thread of the one that has the id of the block then. Of two spans of a kind that a letter has once, it has the one whose key sorts last. The key is free to choose: `client.clock`, of the next letter that its writer would write, is of no other entry. A `merge` returns `InvalidParams` when its update brings an entry that is not of this form, or that names clocks the document does not have once the update is merged. `[PROSE-34]`
 - A Yjs client of 2^32 or more is a Store's: Yjs gives an editor a smaller one. A `merge` whose update holds a struct of such a client that the document does not hold, or a clock or a delete beyond 2^32, which no editor reaches, returns `InvalidParams`. The names an update writes under (LIVE-16) are the Yjs clients of its structs. A `merge` whose update has other letters than the document at a client and clock returns `InvalidParams` with the `code` `writer_taken`: no letter is taken for one that is saved. `[PROSE-20]`
 - Letters that no marker of a `textblock` ends, at the end or before a block that holds no letters, are a paragraph. The Store gives them a marker, with a notice. `[PROSE-13]`
 - An editor splits a block by inserting a marker, which ends the first half and takes its id, and joins two by deleting the marker of the first; the marker that stays takes its id. It never writes again a letter the document holds, but where Yjs's undo and redo, or a restore, write new letters for those they bring back, where blocks move, or where a chip takes the place of one of the same `kind`, such as a date with another day: their writer says in `again` which copies those replace. For an undo or a redo that is the copy that it took away, or the one that it takes away next, or else the one it brings back: what it brings back is saved before the copy that stood in its place goes. Copies of one letter are those that `again` leads to one client and clock, and that read the same, where a chip reads as its `kind`; a marker is the same as another by what `again` says alone. Only a Store drops a copy for being one: after a merge it leaves, of the copies of a letter, the first in the text that none was written in place of, or the first of all when there is no such copy, and deletes the others, so a block that two people move is there once. So a copy that its editor is about to replace is never the one that is left. Until the Store answers an editor may show a letter twice, and it drops neither: when a person deletes a letter, or undoes typing it, the editor deletes every copy of it that they see. An undo, or a redo, takes back what its person did and leaves what others did since. Someone who undoes typing sees those words go, wherever another person has put the block by then: what others wrote in it stays, and so does the block, where it was put. Someone who undoes a move sees a block that another person has moved since stay where that one put it. Letters typed at the end of a block stand before its marker, and a block added after it stands after the marker, so neither moves into the other. A letter is an extended grapheme cluster of Unicode, such as an emoji: an editor and an edit write it whole and delete it whole. `[PROSE-19]`
 - The caret of an editor stays right behind the letter it stands behind, or at the start of its block, whatever others write there, so what each of several people types at one place stays whole. `[PROSE-61]`
 - A table is written with a marker before each of its parts: one of the `table`, one of each `row` and one of each `cell`, whose blocks of text follow it, and one of the `end` after the last. What stands in a table before its first row or cell belongs to the first one after it, or, when the marker of a row or a cell was removed, to the cell before. `[PROSE-27]`
 - Several updates that put in or take out a table do so by rows, for the Store removes what is left of one that is not whole: the table, its first row and its end come first and go last. A table that moves comes whole, under another id, before the old one goes, and then takes the id of that one. Rows that a merged cell reaches go together. A column that comes or goes by several updates also does so by rows: while a row has no cell of its own in it, the one above reaches it. An agent's edit that leaves rows that go together larger than they were, and too large for one update of `maxUpdateBytes`, is refused as `row_too_large`. `[PROSE-46]`
+- An update that writes letters or markers which are suggested says so of them in its own `spans`. So when a large suggestion takes several updates and some are lost, what arrived is a smaller suggestion, and never words that look accepted. `[PROSE-47]`
+- What accepts or rejects suggestions is one update, with the entries that say what it decided. An editor does not make a decision that would be larger than `maxUpdateBytes`, or that could not be undone in one such update, and tells the person (LIVE-18). An agent's is refused as `decision_too_large`. `[PROSE-48]`
+- An editor never sends an update that brings letters back without the one that says which letters they are. `[PROSE-49]`
 - Every block and every row has an `id` that no other block of the document has. The Store gives one to a block that has none, an empty one, or one that an earlier block has. `[PROSE-14]`
-- After a merge, every place of a table is in one cell, and every cell names its `column`. A row that someone added while another person added a column gets a cell in it. A column that someone removed while another person added a row is removed from that row too, and its words go to the cell beside them. Of overlapping merged cells, each one shrinks until none covers another. A table without rows or columns is removed, and so is a marker of a table that is not whole. What is written in a cell that goes stays in one beside it, or in paragraphs when no table is left. A table holds at most 10,000 cells: a `merge` that would leave more returns `InvalidParams`. `[PROSE-25]`
+- After a merge, every place of a table is in one cell, and every cell names its `column`. A row that someone added while another person added a column gets a cell in it. A column that someone removed while another person added a row is removed from that row too, and its words go to the cell beside them. Of overlapping merged cells, each one shrinks until none covers another. A row or a cell that someone brings back by undoing that they removed it, after a `restore` or a move wrote the table again elsewhere, goes into the table as it is now, after what it stood after. A table without rows or columns is removed, and so is a marker of a table that is not whole. A cell that is there twice stays once, with the threads of both. What is written in a cell that goes stays in one beside it, or in paragraphs when no table is left. A table holds at most 10,000 cells: a `merge` that would leave more returns `InvalidParams`. `[PROSE-25]`
 - An edit, or a `restore`, leaves every block, letter and atom that stays what it was to Yjs, so that it merges with what others write meanwhile. `[PROSE-15]`
 
 | Element | Attributes beside `id` and `depth`, a whole number from 0 to 23 |
@@ -1004,6 +1090,10 @@ interface TypeContent {
 | Span | Fields |
 |---|---|
 | `link`, once for a letter | `href` |
+| `comment`, a thread on it | `thread`, the id of the thread |
+| `ins`, proposed to come; `del`, to go | `s`, the id of the suggestion, five of `a` to `z` and `0` to `9`; `by`, its author, the id of a viewer or `agent`; `name`, what the author is called, or `null` |
+| `set`, proposed to change | those of `ins`, and `to`, the attributes it would have |
+| `move`, proposed to go elsewhere | those of `ins`, and `after`, the `id` or `column` of what it would stand after, or nothing for the first place |
 
 ### 6.2 Things
 

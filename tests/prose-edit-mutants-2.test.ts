@@ -1,6 +1,6 @@
 import { complete, edit, MOST_CELLS, schema } from "@agentpages/prose";
-import type { Node } from "prosemirror-model";
 import { Transform } from "prosemirror-transform";
+import type { Node } from "prosemirror-model";
 import { expect, test } from "vitest";
 import { counting, docFrom, done, NAMES, refused, sampleTableDoc, textOf } from "./support/prose.ts";
 
@@ -232,7 +232,7 @@ test("[DOC-32] table diff, repair, width on spans, pipe-table row insert, and em
   const id = tid(doc);
 
   expect(done(doc, { op: "set", target: { blocks: [id] }, header: false }).transform.steps).toHaveLength(1);
-  expect(() => edit(doc, { ops: [{ op: "set", target: { blocks: [] }, header: false }], random: counting(), names: NAMES })).toThrow(RangeError);
+  expect(() => edit(doc, { ops: [{ op: "set", target: { blocks: [] }, header: false }], by: { id: "agent" }, random: counting(), names: NAMES })).toThrow(RangeError);
 
   const merged = done(doc, { op: "set", target: { blocks: [id], row: 2, col: 1 }, colspan: 2 }).doc;
   const widened = done(merged, { op: "set", target: { blocks: [id], col: 1 }, width: 120 }).doc;

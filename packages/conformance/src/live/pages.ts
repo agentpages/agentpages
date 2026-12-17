@@ -1,5 +1,5 @@
 import { actingAs, agent, type Cases, collection, having, LINK_READ, LINK_WRITE, page, PUBLISH, readingType, SET_ACCESS, sharing, times, type, TYPE_GET, TYPE_PUBLISH, viewer } from "../store/kit.js";
-import { COMMIT, committing, doc, mine, put, seqOf, STATE_GET, toolsOf, twoSides, viewOf, within } from "../store/surface.js";
+import { actorOf, COMMIT, committing, doc, mine, put, seqOf, STATE_GET, type Surface, toolsOf, twoSides, viewOf, within } from "../store/surface.js";
 import { LETTERS } from "./letters.js";
 import { HISTORY, historyOf, lines, merge, ofTexts, stateOf, text, TEXTS } from "./texts.js";
 
@@ -7,6 +7,8 @@ import { HISTORY, historyOf, lines, merge, ofTexts, stateOf, text, TEXTS } from 
 const declaring = (baseVersion: number, collections: object): unknown => having(type(1, baseVersion), { collections });
 
 const liveUnder = (model: string): { live: string } => ({ live: model });
+
+const saving = (by: Surface, ...letters: string[]): Promise<unknown> => by.answers(COMMIT, committing([merge("a", ...letters)]));
 
 /** What live documents have to do with pages, with their viewers and with types. */
 export const TEXT_PAGE_CASES: Cases = {
@@ -57,6 +59,19 @@ export const TEXT_PAGE_CASES: Cases = {
       ],
       want: [["InvalidParams", 0], ["InvalidParams", 0], 2, 3, 4, lines("ann_1=h", "ann_2=n", "ben_1=b", "cat_1=c")],
     };
+  },
+
+  "[LIVE-17] a Store tells the model who writes, and nobody writes in the name of someone else": async (driver) => {
+    const alice = actingAs(driver, agent(1));
+    await alice.ok(PUBLISH, having(page(1, 0), { content: await ofTexts(alice, 1) }));
+    const { url } = await alice.ok(SET_ACCESS, sharing(1, LINK_WRITE));
+    const [bob, carol, tools] = [viewOf(driver, viewer(2, url)), viewOf(driver, viewer(3, url)), toolsOf(driver, { by: 1, on: 1 })];
+    const [bobs, carols] = [await actorOf(driver, viewer(2, url)), await actorOf(driver, viewer(3, url))].map((actor) => `@${Object.assign({ id: "" }, actor).id}`);
+    const refused = [await saving(carol, `1=h${bobs}`), await saving(carol, "1=h@agent"), await saving(tools, `1=h${bobs}`)];
+    await saving(bob, `1=h${bobs}`);
+    await saving(carol, `2=i${carols}`);
+    await saving(tools, "3=!@agent");
+    return { got: [refused, await stateOf(bob, text("a"))], want: [[1, 2, 3].map(() => ["InvalidParams", 0]), lines("1=h", "2=i", "3=!")] };
   },
 
   "[STORE-13] an agent that asks for a history that is not there is told, and a view finds it empty": async (driver) => {

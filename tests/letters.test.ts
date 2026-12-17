@@ -10,7 +10,7 @@ const told = (document: LiveDocument, change: LiveChange | null): unknown =>
   change && { ...change, update: linesIn(change.update), state: linesIn(lettersModel.state({ ...document, parts: [...document.parts, change.update] })) };
 
 const merging = (document: LiveDocument, ...lines: string[]): unknown => {
-  const verdict = lettersModel.merge(document, bytesOf(...lines));
+  const verdict = lettersModel.merge(document, { update: bytesOf(...lines), by: { id: "agent" } });
   return verdict.ok ? told(document, verdict.value) : verdict.refusal;
 };
 
@@ -47,7 +47,7 @@ test("[PKG-9] a restore removes what came since and brings back what was lost un
 });
 
 const editing = (document: LiveDocument, text: unknown): unknown => {
-  const verdict = lettersModel.edit(document, { edit: text, maxUpdateBytes: 256 });
+  const verdict = lettersModel.edit(document, { edit: text, by: { id: "agent" }, maxUpdateBytes: 256 });
   return verdict.ok ? { change: told(document, verdict.value.change), answer: verdict.value.answer } : verdict.refusal;
 };
 

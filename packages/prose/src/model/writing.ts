@@ -1,4 +1,5 @@
 import type * as Y from "yjs";
+import type { Cover } from "./schema.js";
 
 /** A change of what a Yjs document holds, and at most how many bytes it takes. */
 export interface YjsWrite {
@@ -28,6 +29,8 @@ interface Uncut extends Whole {
 export interface TextWrite extends YjsWrite {
   /** What it takes out: from which place on, and how many places. */
   takes?: [at: number, length: number];
+  /** The spans of the letters, the atom or the marker that it puts in. */
+  covers?: readonly Cover[];
 }
 
 /** What Yjs writes of a change beside what it holds: ids and lengths. */
@@ -52,6 +55,8 @@ export const entryWritten = (map: Y.Map<unknown>, [key, value]: [string, unknown
 export interface Writing {
   origin?: unknown;
   most: number;
+  /** What ends each transaction, whatever it made. */
+  closing?: () => void;
 }
 
 export const bytesIn = (writes: readonly Pick<YjsWrite, "bytes">[]): number => writes.reduce((sum, { bytes }) => sum + bytes, 0);
@@ -94,7 +99,7 @@ const goesWith = (last: YjsWrite, [{ bytes, whole, block }, left]: [YjsWrite, nu
 };
 
 /** Makes changes in order, as many at once as fit. Each is asked for once those before it are made. */
-export const allWritten = (yjs: Y.Doc, [writes, { origin, most }]: [Iterable<YjsWrite>, Writing]): void => {
+export const allWritten = (yjs: Y.Doc, [writes, { origin, most, closing }]: [Iterable<YjsWrite>, Writing]): void => {
   const all = writes[Symbol.iterator]();
   let next = all.next();
   const group = (): void => {
@@ -105,6 +110,7 @@ export const allWritten = (yjs: Y.Doc, [writes, { origin, most }]: [Iterable<Yjs
       last.act();
       next = all.next();
     }
+    closing?.();
   };
   while (next.done !== true) yjs.transact(group, origin);
 };

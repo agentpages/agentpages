@@ -1,6 +1,6 @@
 import type { Node } from "prosemirror-model";
 import type { StepMap } from "prosemirror-transform";
-import { blockAfter, blockAt } from "./between.js";
+import { blockAfter, blockAt, differenceOf } from "./between.js";
 import { hasMarker, sizeOf, startOf } from "./flat.js";
 import { type Hunk, trimmed } from "./letters.js";
 import { isSame, sizeOf as sizeOfToken, type Token } from "./tokens.js";
@@ -10,6 +10,12 @@ export interface Replaced {
   was: [from: number, to: number];
   nowTo: number;
 }
+
+/** Where a document differs from another, or null where they are the same. */
+export const differsIn = ([was, now]: [Node, Node]): Replaced | null => {
+  const difference = differenceOf(was.content, now.content);
+  return difference && { was: [difference.start, difference.was], nowTo: difference.now };
+};
 
 export const rangesOf = (map: StepMap): Replaced[] => {
   const ranges: Replaced[] = [];

@@ -1,24 +1,10 @@
 import type { Node } from "prosemirror-model";
-import type * as Y from "yjs";
-import { type Run, typeIn } from "../model/flat.js";
-import { groupsIn } from "../model/nested.js";
+import { uncutOf } from "../model/marker-bytes.js";
 import { piecesOf } from "../model/pieces.js";
 import { type ProseRefusal, Refused } from "../model/refusal.js";
-import { MOST_CELLS } from "../model/tables/grid.js";
 import { unitsIn } from "../model/tables/units.js";
 import { type Token, tokensIn } from "../model/tokens.js";
-import { bytesOfMarker, weightOfAll } from "../model/writes.js";
-
-/** Whether a table would have more cells than one can have, once each of its rows is in each of its columns. */
-const isTooLarge = (group: readonly Run[]): boolean => {
-  const rows = group.filter((run) => typeIn(run) === "row").length;
-  const columns = new Set(group.flatMap(({ marker }) => (marker !== null && marker.get("type") === "cell" ? [marker.get("column")] : [])));
-  return rows * columns.size > MOST_CELLS;
-};
-
-/** What is wrong with a text that has a table of too many cells. */
-export const tooLargeIn = (text: Y.Text): string | undefined =>
-  groupsIn(text).some(isTooLarge) ? `The update makes a table of more than ${String(MOST_CELLS)} cells.` : undefined;
+import { weightOfAll } from "../model/writes.js";
 
 const rowIdIn = (tokens: readonly Token[]): unknown =>
   tokens.flatMap((token): unknown[] => ("node" in token && token.node.type.name === "row" ? [token.node.attrs.id] : [])).at(0);
@@ -32,7 +18,7 @@ const rowsOf = (doc: Node): Map<unknown, number> =>
   );
 
 /** What each block takes beside its letters, such as the caption of a picture, by its name. */
-const markersOf = (doc: Node): Map<unknown, number> => new Map(piecesOf(doc.children).map(({ node }): [unknown, number] => [node.attrs.id, bytesOfMarker(node)]));
+const markersOf = (doc: Node): Map<unknown, number> => new Map(piecesOf(doc.children).map(({ node }): [unknown, number] => [node.attrs.id, uncutOf(node)]));
 
 const REFUSED = {
   row_too_large: { sizesOf: rowsOf, said: "A row of a table, with the rows that its merged cells reach,", mend: "Put less into its cells, split it into several rows, or write the words as blocks beside the table." },
@@ -48,4 +34,10 @@ export const tooLargeFor = (maxUpdateBytes: number, [was, now]: [Node, Node]): P
     if (isLarge) return new Refused(code, { message: `${said} can take ${String(maxUpdateBytes)} bytes. ${mend}` }).refusal;
   }
   return undefined;
+};
+
+/** The refusal of a decision on suggestions that an editor could not make in one update. */
+export const decisionTooLarge = (maxUpdateBytes: number): ProseRefusal => {
+  const message = `A decision is made in one update of at most ${String(maxUpdateBytes)} bytes, and this one takes more. Accept or reject smaller parts: one suggestion at a time, in place of \`all\`.`;
+  return new Refused("decision_too_large", { message }).refusal;
 };

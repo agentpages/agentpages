@@ -1,4 +1,4 @@
-import type { Actor, Viewer } from "@agentpages/protocol";
+import type { Actor, LiveAuthor, Viewer } from "@agentpages/protocol";
 import { base64url, type Bytes, bytesOf, joined, sha256 } from "../pipeline/digest.js";
 import type { Principal } from "./principal.js";
 
@@ -35,6 +35,8 @@ export interface Actors {
    * if they have one. Anyone else is nobody.
    */
   viewerOf(seen: Seen): Promise<Viewer | null>;
+  /** In whose name they write into a live document: a viewer's, as `viewerOf` shows them, or that of what they are. */
+  authorOf(seen: Seen): Promise<LiveAuthor>;
   /** The id of the viewer that a subject is on a page. */
   viewerIdOf(viewer: { subject: string; pageId: string }): Promise<string>;
   /** How the other views of a page know one that is present: the HMAC of the page and of the `viewId` that only its host knows. */
@@ -49,11 +51,14 @@ export const actorsUnder = (actorKey: string): Actors => {
   if (key.length < MIN_KEY_BYTES) throw new RangeError("actorKey must be at least 32 bytes.");
   const signed = async (text: string): Promise<string> => base64url(await hmac(key, bytesOf(text)));
   const idOf = (subject: string, pageId = ""): Promise<string> => signed(`${pageId}/${subject}`);
+  const viewerOf: Actors["viewerOf"] = async ({ principal, pageId }) =>
+    principal.kind === "viewer" ? { id: await idOf(principal.subject, pageId), ...named(principal) } : null;
+  const actorOf: Actors["actorOf"] = async ({ principal, pageId }) =>
+    principal.kind === "viewer" ? { kind: "viewer", id: await idOf(principal.subject, pageId) } : { kind: principal.kind === "agent" ? "agent" : "anonymous" };
   return {
-    actorOf: async ({ principal, pageId }) =>
-      principal.kind === "viewer" ? { kind: "viewer", id: await idOf(principal.subject, pageId) } : { kind: principal.kind === "agent" ? "agent" : "anonymous" },
-    viewerOf: async ({ principal, pageId }) =>
-      principal.kind === "viewer" ? { id: await idOf(principal.subject, pageId), ...named(principal) } : null,
+    actorOf,
+    viewerOf,
+    authorOf: async (seen) => (await viewerOf(seen)) ?? { id: (await actorOf(seen)).kind },
     viewerIdOf: ({ subject, pageId }) => idOf(subject, pageId),
     keyOf: ({ pageId, viewId }) => signed(`view/${pageId}/${viewId}`),
   };

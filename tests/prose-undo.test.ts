@@ -1,7 +1,7 @@
 import { proseModel, runsIn, sayRedone, TEXT } from "@agentpages/prose";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
-import { blocksOf, docFrom, type Kept, readings, writtenAs } from "./support/prose-live.ts";
+import { blocksOf, docFrom, type Kept, readings, writtenAs, merging } from "./support/prose-live.ts";
 import { below, seeded } from "./support/random.ts";
 
 /** A person whose editor undoes and redoes what they did, as Yjs's UndoManager does, and syncs with the Store. */
@@ -11,7 +11,7 @@ const undoerOf = (document: Kept, client: number) => {
   const text = yjs.getText(TEXT);
   let synced = Y.encodeStateVector(yjs);
   const sync = (): boolean => {
-    const verdict = proseModel.merge(document, Y.encodeStateAsUpdate(yjs, synced));
+    const verdict = merging(document, Y.encodeStateAsUpdate(yjs, synced));
     if (verdict.ok) document.parts.push(...(verdict.value === null ? [] : [verdict.value.update]));
     Y.applyUpdate(yjs, proseModel.state(document));
     synced = Y.encodeStateVector(yjs);

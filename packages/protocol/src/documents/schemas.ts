@@ -1,21 +1,19 @@
 import * as v from "valibot";
 import { OpIdSchema, PageIdSchema } from "../common/inputs.js";
-import { QUOTE_PATTERN } from "../common/patterns.js";
 import { closed, CountSchema, described, IdSchema, oneOf, type Raw, TimestampSchema, told } from "../common/schemas.js";
 import { sealed } from "../common/seal.js";
 import type { Schema } from "../common/validate.js";
 import { listedOps } from "./listed-ops.js";
+import { AnchorSchema, BlockIdSchema, BlocksSchema, OrdinalSchema, PlacesSchema, QuoteSchema, SoughtSchema, TabSchema } from "./targets.js";
 import { DOC_FORMATS, type DocEditParams, type DocReadParams, type DocTools } from "./tools.js";
 import type {
-  DocBlocks,
+  DocChange,
   DocColor,
   DocContent,
   DocEditing,
   DocExporting,
   DocNames,
   DocOp,
-  DocPlaces,
-  DocQuote,
   DocReading,
   DocSide,
   DocTarget,
@@ -24,32 +22,6 @@ import type {
 import { DOC_ALIGNS, DOC_COLORS, DOC_FONTS, DOC_KINDS, DOC_WIDTHS } from "./values.js";
 
 const words = (description: string): Raw<string> => described(v.string(), description);
-
-const SoughtSchema: Raw<string> = told(v.pipe(v.string(), v.regex(QUOTE_PATTERN)), "words of the document, as they are there");
-
-const BlockIdSchema: Raw<string> = told(v.string(), 'the id of a block, such as "k3f9a"');
-
-const OrdinalSchema: Raw<number> = told(v.pipe(CountSchema, v.minValue(1)), "a whole number from 1");
-
-const QuoteSchema: Raw<DocQuote> = closed({
-  find: described(SoughtSchema, "Words of one block, quoted as they are, a chip by what it shows."),
-  nth: v.exactOptional(described(OrdinalSchema, "Which one, from 1, when they are there more than once.")),
-  all: v.exactOptional(described(v.literal(true), "Every place they are, in place of `nth`.")),
-  within: v.exactOptional(described(BlockIdSchema, "The id of a block, or of the heading of a section, to look in.")),
-});
-
-const BLOCKS = described(
-  told(v.pipe(v.array(BlockIdSchema), v.minLength(1)), 'a list of at least one id of a block, such as ["k3f9a"]'),
-  "Ids of whole blocks, such as `k3f9a`.",
-);
-
-const BlocksSchema: Raw<DocBlocks> = closed({ blocks: BLOCKS });
-
-const PlacesSchema: Raw<DocPlaces> = closed({
-  blocks: BLOCKS,
-  row: v.exactOptional(described(OrdinalSchema, "With `row`, `col` or both, a row, a column or a cell of the table that `blocks` names, from 1.")),
-  col: v.exactOptional(OrdinalSchema),
-});
 
 const TargetSchema: Raw<DocTarget> = oneOf("{ find, nth?, all?, within? }, { blocks, row?, col? } or { root: true }", [
   QuoteSchema,
@@ -73,6 +45,10 @@ const ContentSchema: Raw<DocContent> = oneOf("{ markdown } or { text }", [
 const guard = {
   ifHash: v.exactOptional(described(told(v.union([v.string(), v.array(v.string())]), "the hash of the block as you read it, or a list of one for each block"), "For whole blocks: the hash of each, as you read it.")),
   force: v.exactOptional(described(v.boolean(), "In place of `ifHash`: whatever the blocks hold now may go.")),
+};
+
+const detach = {
+  detach: v.exactOptional(described(v.array(v.string()), "Ids of the threads this may leave without words, when you mean to.")),
 };
 
 const SIDE = "The `end` of a heading is the end of its section.";
@@ -130,10 +106,12 @@ const FormsSchema = v.variant("op", [
   op("split", { target: QuoteSchema }),
   op("join", { target: BlocksSchema }),
   op("move", { target: BlocksSchema, at: TargetSchema, side: SideSchema }),
-  op("replace", { target: TargetSchema, content: ContentSchema, ...guard }),
-  op("delete", { target: TargetSchema, ...guard }),
+  op("replace", { target: TargetSchema, content: ContentSchema, ...detach, ...guard }),
+  op("delete", { target: TargetSchema, ...detach, ...guard }),
   op("set", { target: TargetSchema, ...attrs, ...cellAttrs, ...pictureAttrs, ...look }),
   op("format", { target: TargetSchema, ...styles }),
+  op("accept", { suggestion: described(v.string(), "The id of a suggestion, or `all`. Only when your person says so.") }),
+  op("reject", { suggestion: v.string() }),
 ]);
 
 const OpsSchema: Raw<DocOp[]> = v.array(FormsSchema);
@@ -167,8 +145,14 @@ const ReadingSchema: Raw<DocReading> = v.pipe(
   v.check(({ view, since }) => (view.kind === "since") === (since !== undefined)),
 );
 
-/** An edit of the model `PROSE`: the ops of `doc_edit`, with the names they may use. */
-export const DocEditingSchema: Schema<DocEditing> = sealed(v.object({ ops: OpsSchema, names: NamesSchema }));
+const EditingSchema: Raw<DocEditing> = v.object({ ops: OpsSchema, suggest: v.exactOptional(v.boolean()), names: NamesSchema });
+
+const CommentingSchema = v.object({ thread: v.string(), anchor: AnchorSchema, names: NamesSchema });
+
+const isThread = (input: unknown): boolean => typeof input === "object" && input !== null && "thread" in input;
+
+/** What a Store asks of the model `PROSE`: the ops of `doc_edit`, with the names they may use, or else a thread, which is told by its `thread`. */
+export const DocChangeSchema: Schema<DocChange> = sealed(v.lazy((input): Raw<DocChange> => (isThread(input) ? CommentingSchema : EditingSchema)));
 
 /** A view of the model `PROSE`: the view of `doc_read`, with the names it shows. */
 export const DocReadingSchema: Schema<DocReading> = sealed(ReadingSchema);
@@ -179,13 +163,13 @@ export const DocExportingSchema: Schema<DocExporting> = sealed(v.object({ format
 /** The parts that `doc_edit` has more than once, each once in its JSON Schema. */
 export const DOC_EDIT_PARTS: Record<string, Raw<unknown>> = { target: TargetSchema };
 
-const TabSchema: Raw<string> = told(v.string(), 'the id of a tab, as the view "tabs" of doc_read lists it, such as "main"');
-
 const page = { pageId: PageIdSchema, tab: v.exactOptional(described(TabSchema, "The id of a tab. Without it, the first, `main`.")) };
 
 const request = { opId: OpIdSchema, ...page };
 
-export const DocEditSchema: Raw<DocEditParams> = v.object({ ...request, ops: v.pipe(OpsSchema, v.minLength(1)) });
+const suggest = v.exactOptional(described(v.boolean(), "Every op becomes a suggestion that people accept or reject."));
+
+export const DocEditSchema: Raw<DocEditParams> = v.object({ ...request, ops: v.pipe(OpsSchema, v.minLength(1)), suggest });
 
 export const DocReadSchema: Raw<DocReadParams> = v.object({
   ...page,
@@ -194,6 +178,6 @@ export const DocReadSchema: Raw<DocReadParams> = v.object({
 });
 
 export const DOC_TOOL_PARAMS: { readonly [T in keyof DocTools]: Raw<unknown> } = {
-  doc_edit: v.object({ ...request, ops: listedOps(FormsSchema.options) }),
+  doc_edit: v.object({ ...request, ops: listedOps(FormsSchema.options), suggest }),
   doc_read: DocReadSchema,
 };

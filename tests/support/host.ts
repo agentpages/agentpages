@@ -179,6 +179,12 @@ export const gate = <T>(): { promise: Promise<T>; open: (value: T) => void } => 
   return { promise, open: (value) => { opened.open(value); } };
 };
 
+/** What a view sends first. */
+export const INITIALIZE: JsonRpcMessage = request(1, { method: "ui/initialize", params: { protocolVersion: "2026-01-26" } });
+
+/** What a view sends once it is initialized. */
+export const INITIALIZED: JsonRpcMessage = { jsonrpc: "2.0", method: "ui/notifications/initialized" };
+
 export interface Looked {
   sight: Sight;
   show: (isVisible: boolean) => void;

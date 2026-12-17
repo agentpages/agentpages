@@ -1,7 +1,10 @@
-import { proseModel, sayRedone, TEXT } from "@agentpages/prose";
+import { blocksIn, proseModel, sayRedone, schema, TEXT } from "@agentpages/prose";
+import { Fragment, Slice } from "prosemirror-model";
+import { Transform } from "prosemirror-transform";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
-import { blocksOf, docFrom, doneBy, editedIn, idAt, type Kept, keyOf, mergedInto, refusalOf, save, writtenAs } from "./support/prose-live.ts";
+import { writeEdit } from "./support/body.ts";
+import { blocksOf, docFrom, doneBy, editedIn, idAt, type Kept, keyOf, mergedInto, merging, refusalOf, save, writtenAs } from "./support/prose-live.ts";
 
 /** The map of a document that says which letters are written again of which. */
 const againOf = (yjs: Y.Doc): Y.Map<unknown> => yjs.getMap("again");
@@ -35,19 +38,20 @@ const LIES: [string, Say][] = [
   ["a value that is no text", ({ own }) => [keyOf(own), 5]],
   ["a list of letters", ({ own, other }) => [keyOf(own), [`1.${keyOf(other)}`]]],
   ["more than a key", ({ own, other }) => [`x${keyOf(own)}`, `1.${keyOf(other)}`]],
+  ["that letters are others than they read", ({ own, other }) => [keyOf(own), `1.${String(other.client)}.${String(other.clock + 1)}`]],
   ["more than letters", ({ own, other }) => [keyOf(own), `1.${keyOf(other)}x`]],
 ];
 
 test.each(LIES)("[PROSE-26] an update that says %s is refused, and the document stays as it was", (_what, say) => {
   const document = writtenAs("words");
 
-  expect(refusalOf(proseModel.merge(document, saying([document, "wo"], say)))).toStrictEqual(REFUSED);
+  expect(refusalOf(merging(document, saying([document, "wo"], say)))).toStrictEqual(REFUSED);
   expect(blocksOf(document)).toStrictEqual(["words"]);
 });
 
 test("[PROSE-26] what is said of letters written again is said once: an update that changes or deletes it is refused", () => {
   const document = writtenAs("words");
-  mergedInto(document, saying([document, "x"], ({ own, other }) => [keyOf(own), `1.${keyOf(other)}`]));
+  mergedInto(document, saying([document, "w"], ({ own, other }) => [keyOf(own), `1.${keyOf(other)}`]));
   const [key = ""] = [...againOf(docFrom(proseModel.state(document))).keys()];
   const changes = [
     doneBy(document, (_text, yjs) => { againOf(yjs).delete(key); }),
@@ -55,7 +59,7 @@ test("[PROSE-26] what is said of letters written again is said once: an update t
     doneBy(document, (_text, yjs) => { againOf(yjs).set(key, `1.${key}`); }),
   ];
 
-  expect(changes.map((update) => refusalOf(proseModel.merge(document, update)))).toStrictEqual([REFUSED, REFUSED, REFUSED]);
+  expect(changes.map((update) => refusalOf(merging(document, update)))).toStrictEqual([REFUSED, REFUSED, REFUSED]);
 });
 
 test("[PROSE-26] an update that puts something else among what is written again is refused", () => {
@@ -65,16 +69,9 @@ test("[PROSE-26] an update that puts something else among what is written again 
     doneBy(document, (_text, yjs) => { yjs.getArray("again").push(["x"]); }),
   ];
 
-  expect(strays.map((update) => refusalOf(proseModel.merge(document, update)))).toStrictEqual(
+  expect(strays.map((update) => refusalOf(merging(document, update)))).toStrictEqual(
     Array.from({ length: 2 }, () => ({ error: "InvalidParams", message: expect.stringContaining("is not one of a document") as unknown })),
   );
-});
-
-test("[PROSE-19] letters that say they are those of someone else, and read otherwise, take nothing away", () => {
-  const document = writtenAs("words");
-  mergedInto(document, saying([document, "xy"], ({ own, other }) => [keyOf(own), `2.${keyOf(other)}`]));
-
-  expect(blocksOf(document)).toStrictEqual(["xywords"]);
 });
 
 test("[PROSE-19] of letters that are the same letter the Store leaves the first", () => {
@@ -109,7 +106,7 @@ test("[PROSE-26] an update after which letters are in place of each other, by wh
   againOf(two).set(`${String(two.clientID)}.0`, `1.${String(one.clientID)}.0`);
   mergedInto(document, Y.encodeStateAsUpdate(one));
 
-  expect(refusalOf(proseModel.merge(document, Y.encodeStateAsUpdate(two)))).toStrictEqual({ error: "InvalidParams", message: expect.stringContaining("in place of each other") as unknown });
+  expect(refusalOf(merging(document, Y.encodeStateAsUpdate(two)))).toStrictEqual({ error: "InvalidParams", message: expect.stringContaining("in place of each other") as unknown });
   expect(blocksOf(document)).toStrictEqual(["xwords"]);
 });
 
@@ -125,7 +122,7 @@ test("[PROSE-26] a cycle partway through a run is still refused when the target 
   mergedInto(document, Y.encodeStateAsUpdate(two));
   againOf(one).set(`${String(one.clientID)}.5`, `5.${String(two.clientID)}.0`);
 
-  expect(refusalOf(proseModel.merge(document, Y.encodeStateAsUpdate(one)))).toStrictEqual({ error: "InvalidParams", message: expect.stringContaining("in place of each other") as unknown });
+  expect(refusalOf(proseModel.merge(document, { update: Y.encodeStateAsUpdate(one), by: { id: "user" } }))).toStrictEqual({ error: "InvalidParams", message: expect.stringContaining("in place of each other") as unknown });
 });
 
 test("[PROSE-19] of the copies of a letter the Store leaves the first that none was written in place of", () => {
@@ -142,6 +139,16 @@ test("[PROSE-19] of the copies of a letter the Store leaves the first that none 
   mergedInto(document, Y.encodeStateAsUpdate(person));
 
   expect(blocksOf(document)).toStrictEqual(["bac"]);
+});
+
+test("[PROSE-19] words that no block holds yet stay the same letters when they are split, so a thread stays on them", () => {
+  const yjs = new Y.Doc();
+  const text = yjs.getText(TEXT);
+  text.insert(0, "one two");
+  const halves = new Slice(Fragment.from(["first", "second"].map((id) => schema.node("textblock", { id }))), 1, 1);
+  writeEdit(text, new Transform(schema.node("doc", null, blocksIn(text))).replace(4, 4, halves).setNodeAttribute(0, "id", "first"));
+
+  expect(Y.createRelativePositionFromTypeIndex(text, 5).item?.clock).toBe(4);
 });
 
 test("[PROSE-19] [PROSE-26] a delete takes only the copy it names when it comes before what says that letters are copies", () => {
@@ -256,5 +263,5 @@ test("[PROSE-26] an update that said something else of its letters before it was
   againOf(writer).set(keyOf(own), `2.${other}`);
   againOf(writer).set(keyOf(own), `1.${other}`);
 
-  expect(refusalOf(proseModel.merge(document, Y.encodeStateAsUpdate(writer, known)))).toBe("done");
+  expect(refusalOf(merging(document, Y.encodeStateAsUpdate(writer, known)))).toBe("done");
 });

@@ -2,11 +2,10 @@ import type { LiveVerdict } from "@agentpages/protocol";
 import * as Y from "yjs";
 import { type Again, againOf, saidBy } from "../model/again.js";
 import { spanIn, spansOf } from "../model/spans.js";
-import { type Broken, brokenBy } from "./broken.js";
 import { isComplete, textOf } from "./fold.js";
-import { tooLargeIn } from "./large.js";
+import { tooLargeIn } from "./large-tables.js";
 import { isOutOfPlace } from "./order.js";
-import { type MergeEffect, touchedBy } from "./touched.js";
+import type { MergeEffect } from "./touched.js";
 import { unreadIn } from "./unread.js";
 
 /** Whether an item is where a document holds what it is: letters, atoms, marks and markers in the text, and the rest in a marker, in the look, among the spans or among what is written again. */
@@ -50,11 +49,6 @@ const strayIn = (yjs: Y.Doc, { brought }: MergeEffect): string | undefined =>
 
 export const malformed = (message: string): LiveVerdict<never> => ({ ok: false, refusal: { error: "InvalidParams", message } });
 
-/** Merges an update. Returns what that leaves to mend, or why the document cannot have it, which is then spoiled. */
-export const arrived = (yjs: Y.Doc, update: Uint8Array): LiveVerdict<Broken> =>
-  yjs.transact((transaction) => {
-    Y.applyUpdate(yjs, update);
-    const touched = touchedBy(transaction);
-    const fault = faultIn(yjs, touched) ?? unreadIn(yjs, touched) ?? strayIn(yjs, touched) ?? (touched.markers.size > 0 ? tooLargeIn(textOf(yjs)) : undefined);
-    return fault === undefined ? { ok: true, value: brokenBy(yjs, touched) } : malformed(fault);
-  });
+/** Why a document cannot have what an update did, if it cannot. */
+export const faultBy = (yjs: Y.Doc, touched: MergeEffect): string | undefined =>
+  faultIn(yjs, touched) ?? unreadIn(yjs, touched) ?? strayIn(yjs, touched) ?? (touched.markers.size > 0 ? tooLargeIn(textOf(yjs)) : undefined);

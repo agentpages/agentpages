@@ -5,11 +5,11 @@ import type { DocPorts, DocSession } from "../../session/types.js";
 import type { Shelf } from "../../shelf/shelf.js";
 import { holdWhileComposing } from "../composing.js";
 import { watchLeaving } from "../leaving.js";
-import { blank } from "../props.js";
+import { between } from "../review/state.js";
 import type { Show } from "../show.js";
 
 /** The tab that is open in an editor, whose text its session keeps. */
-export interface OpenTab {
+export interface OpenTab extends Pick<DocSession, "watch"> {
   tab: () => string;
   /** Saves the tab that is open, and opens another one. */
   go: (tab: string) => void;
@@ -71,7 +71,7 @@ export const openTabs = (editor: Shown, { ports, shelf, first, opened: told }: T
   const go = (tab: string): void => {
     if (tab === open.now.tab) return;
     left(open.now);
-    view.updateState(blank());
+    view.updateState(between(view.state));
     open.now = opened(editor, { ports, tab });
     told(tab);
   };
@@ -84,6 +84,7 @@ export const openTabs = (editor: Shown, { ports, shelf, first, opened: told }: T
   return {
     tab: () => open.now.tab,
     go,
+    watch: (listen) => open.now.session.watch(listen),
     flush: () => {
       session.flush();
     },

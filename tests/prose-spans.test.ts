@@ -1,15 +1,15 @@
-import { blocksIn, proseModel, spansOf, TEXT } from "@agentpages/prose";
+import { blocksIn, proseModel, schema, spansOf, TEXT } from "@agentpages/prose";
 import type { DocOp } from "@agentpages/protocol";
-import { expect, test } from "vitest";
+import { Transform } from "prosemirror-transform";
 import * as Y from "yjs";
-import { docFrom, doneBy, editedIn, idsOf, type Kept, mergedInto, personAt, readText, refusalOf, save, writtenAs } from "./support/prose-live.ts";
+import { expect, test } from "vitest";
+import { writeEdit } from "./support/body.ts";
+import { asking, docFrom, doneBy, editedIn, idsOf, type Kept, linesOf, mergedInto, merging, personAt, readText, refusalOf, save, typedIn, worked, writtenAs } from "./support/prose-live.ts";
 import { seeded } from "./support/random.ts";
 
 const HERE = "https://a.io";
 
 const THERE = "https://b.io";
-
-const linesOf = (document: Kept): string[] => readText(document).split("\n").filter((line) => line !== "" && !line.startsWith("@"));
 
 const entriesIn = (document: Kept): unknown[] => [...spansOf(docFrom(proseModel.state(document))).values()];
 
@@ -27,7 +27,7 @@ test("[PROSE-34] a link is an entry that names its letters, and no attribute of 
 
   expect(JSON.stringify(entriesIn(document))).toMatch(/^\[\{"kind":"link","href":"https:\/\/a\.io","runs":"\d+\.\d+\.3"\}\]$/u);
   expect(linesOf(document)).toStrictEqual([`one [two](${HERE}) three`]);
-  expect(refusalOf(proseModel.merge(document, doneBy(document, (text) => { text.format(0, 3, { link: { href: HERE } }); })))).toMatchObject({ error: "InvalidParams" });
+  expect(refusalOf(merging(document, doneBy(document, (text) => { text.format(0, 3, { link: { href: HERE } }); })))).toMatchObject({ error: "InvalidParams" });
 });
 
 test.each<[string, (client: string) => unknown]>([
@@ -44,7 +44,7 @@ test.each<[string, (client: string) => unknown]>([
 ])("[PROSE-34] a span with %s is refused", (...[, entryFor]) => {
   const document = writtenAs("one");
 
-  expect(refusalOf(proseModel.merge(document, spanning(document, (spans, client) => { spans.set("a", entryFor(client)); })))).toMatchObject({ error: "InvalidParams" });
+  expect(refusalOf(merging(document, spanning(document, (spans, client) => { spans.set("a", entryFor(client)); })))).toMatchObject({ error: "InvalidParams" });
 });
 
 test("[PROSE-34] of two links that a letter has, it has the one whose key sorts last", () => {
@@ -124,4 +124,31 @@ test("[PROSE-34] no letter gets a link or loses its own, however people write an
 
   expect(after.map(({ linked: letters }) => letters).join("")).toMatch(/^[A-Z]{200,}$/u);
   expect(after.map(({ plain }) => plain).join("")).not.toMatch(/[A-Z]/u);
+});
+
+/** A block with a thread on it as a whole, before one that someone suggests to move and that has no words any more. */
+const beforeEmpty = (): Kept => {
+  const document = writtenAs("words\n\nx\n\nlast");
+  const [first = "", second = "", last = ""] = idsOf(document);
+  save(document, worked(asking(document, { thread: "t1", anchor: { blocks: [first] } })).change);
+  save(document, worked(asking(document, { ops: [{ op: "move", target: { blocks: [second] }, at: { blocks: [last] }, side: "after" }], suggest: true })).change);
+  mergedInto(document, typedIn(document, [1, (letters) => { letters.delete(0, 1); }]));
+  return document;
+};
+
+const JOINS: [string, (document: Kept) => void][] = [
+  ["an agent", (document) => { editedIn(document, { op: "join", target: { blocks: idsOf(document).slice(0, 2) } }); }],
+  ["a person", (document) => {
+    mergedInto(document, doneBy(document, (text) => {
+      const edit = new Transform(schema.node("doc", null, blocksIn(text)));
+      writeEdit(text, edit.join(edit.doc.child(0).nodeSize));
+    }));
+  }],
+];
+
+test.each(JOINS)("[PROSE-41] when %s joins a block without words to one with a thread, the block keeps the thread, and nothing that was said of the other", (_who, join) => {
+  const document = beforeEmpty();
+  join(document);
+
+  expect(readText(document).match(/^@\w+ \w+(.*)\nwords$/mu)?.[1]).toBe(" comment=t1");
 });

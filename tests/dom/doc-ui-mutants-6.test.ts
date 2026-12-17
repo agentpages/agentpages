@@ -1,6 +1,7 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { box, editing, paste, press, type } from "../support/doc-editor.ts";
-import { caretAfter, cellsBetween, click, editingTable, posOf } from "../support/doc-tables.ts";
+import { caretAfter, click, posOf } from "../support/doc-caret.ts";
+import { cellsBetween, editingTable } from "../support/doc-tables.ts";
 
 const elementIn = (root: ParentNode, selector: string): HTMLElement => {
   const el = root.querySelector(selector);

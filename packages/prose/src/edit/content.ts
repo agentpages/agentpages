@@ -2,6 +2,7 @@ import type { DocContent } from "@agentpages/protocol";
 import { Fragment, type Node } from "prosemirror-model";
 import { type Written, parseMarkdown } from "../markdown/parse.js";
 import { isKind, lettersOf, textblock } from "../model/places.js";
+import { withThreads } from "./threads.js";
 
 const LOOKS_WRITTEN = /\*\*\S|^#{1,6} |^[-*] |`\S[^`]*`|\[[^\]]+\]\([^)]+\)/mu;
 
@@ -27,11 +28,18 @@ export const blocksFrom = (content: DocContent): Written =>
 export const areWords = (blocks: readonly Node[]): boolean => blocks.length < 2 && blocks.every((node) => isKind(node, "paragraph"));
 
 /** The words that some Markdown is, with the spaces around them, which Markdown does not keep. */
-export const wordsFrom = (blocks: readonly Node[], markdown: string): Node[] => [
+const wordsFrom = (blocks: readonly Node[], markdown: string): Node[] => [
   ...lettersOf(markdown.replace(/[^ \t].*/su, ""), []),
   ...blocks.flatMap((node) => node.children),
   ...lettersOf(markdown.replace(/.*[^ \t]/su, ""), []),
 ];
+
+/** Some Markdown without the footnotes at its end. */
+const textOf = (markdown: string): string => markdown.replace(/\n\[\^[^\]]+\]:.*/su, "");
+
+/** The words that some Markdown is, in the place of those of a block, with the threads that were on those that stay. */
+export const wordsRewritten = (was: Node, { text, markdown }: { text: readonly Node[]; markdown: string }): Fragment =>
+  withThreads(was.copy(Fragment.from(wordsFrom(text, textOf(markdown)))), was).content;
 
 /** What goes into a block of code: it is never read, and a fence around it is not part of it. */
 export const codeFrom = (content: DocContent): string => {

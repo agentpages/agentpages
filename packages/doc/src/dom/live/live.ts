@@ -3,7 +3,7 @@ import { EditorState, type Plugin } from "prosemirror-state";
 import { schema } from "../schema/schema.js";
 import { binding, type Bound, documentOf } from "./binding.js";
 
-export { isForeign } from "./binding.js";
+export { type Bound, isForeign } from "./binding.js";
 import { ids } from "./ids.js";
 import { undoing } from "./undo.js";
 

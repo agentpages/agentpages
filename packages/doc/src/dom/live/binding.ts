@@ -1,21 +1,21 @@
-import { againOf, blockOf, complete, differenceOf, groupsIn, isTyping, readOr, type Run, spansOf, stepsWritten, tooLargeOf, typeOfGroup, type TooLarge, Unreadable, yjsOf } from "@agentpages/prose";
+import { againOf, blockOf, groupsIn, readOr, type Run, spansOf, typeOfGroup, Unreadable, yjsOf } from "@agentpages/prose";
 import { Fragment, type Node } from "prosemirror-model";
 import { type EditorState, Plugin, PluginKey, type Transaction } from "prosemirror-state";
-import { ReplaceStep, Transform } from "prosemirror-transform";
 import * as Y from "yjs";
 import { followed } from "../caret.js";
 import { schema } from "../schema/schema.js";
 import { cellsFollowed } from "../tables/selected.js";
 import { advanced, anchorOf, type CaretAnchor, caretKept, type Events } from "./caret-kept.js";
+import { contentReplaced, wordsReplaced } from "./words.js";
+import { type Bound, COMPLETING, isWritable, written } from "./writable.js";
+
+export { type Bound, COMPLETING };
 
 /**
  * The origin of what the editor writes into the text, and the key of what the binding knows: whether the text holds
  * what this editor cannot show, so that it shows no more of it.
  */
 export const BINDING: PluginKey<boolean> = new PluginKey<boolean>();
-
-/** What says of a transaction that the editor completes with it what the person did. */
-export const COMPLETING: PluginKey<boolean> = new PluginKey<boolean>();
 
 /** The runs of one block of a text: one, or all those of a table. */
 type Group = readonly Run[];
@@ -65,12 +65,6 @@ const touchedIn = (events: Events, runs: readonly Run[]): [number, number] => {
 /** The block that a place of the text is in. */
 const blockAt = (groups: readonly Group[], at: number): number => groups.findLastIndex((group) => group.some(({ start }) => start <= at));
 
-/** Replaces what differs between what is at a position of the editor and what a node holds. */
-const contentReplaced = (tr: Transaction, [from, was, now]: [number, Fragment, Node]): void => {
-  const difference = differenceOf(was, now.content);
-  if (difference !== null) tr.step(new ReplaceStep(from + difference.start, from + difference.was, now.slice(difference.start, difference.now)));
-};
-
 /** Makes blocks, rows or cells of the editor that follow each other as many others. */
 const allReplaced = (tr: Transaction, [from, nodes]: [number, readonly Node[]]): void => {
   nodes.reduce((pos, node) => {
@@ -88,7 +82,8 @@ const blockReplaced = (tr: Transaction, [pos, now]: [number, Node]): void => {
     return;
   }
   if (!was.hasMarkup(now.type, now.attrs)) tr.setNodeMarkup(pos, now.type, now.attrs);
-  if (!now.isTextblock && was.childCount === now.childCount) allReplaced(tr, [pos + 1, now.children]);
+  if (now.isTextblock) wordsReplaced(tr, [pos + 1, was.content, now]);
+  else if (was.childCount === now.childCount) allReplaced(tr, [pos + 1, now.children]);
   else contentReplaced(tr, [pos + 1, was.content, now]);
 };
 
@@ -146,34 +141,36 @@ const shownChange = (state: EditorState, [text, events, isLocal, held]: [Y.Text,
 /** Whether a transaction is of the person, and not one that shows what changed without it. */
 export const isOwn = (transaction: Transaction): boolean => transaction.docChanged && transaction.getMeta(BINDING) === undefined;
 
-/** The text that a person writes into, and the most bytes that one change of it takes. */
-export interface Bound {
-  text: Y.Text;
-  most: number;
-  /** Is told when a change is stopped, for a part of it that cannot be parted is larger than that. */
-  stopped: (unit: TooLarge) => void;
-}
+/** Whether a change brought or took a marker or an atom. Then a thread on a block can show on another one. */
+const isOfMarkers = ({ changes: { added, deleted } }: Y.YEvent<Y.AbstractType<unknown>>): boolean => [...added, ...deleted].some(({ content }) => !(content instanceof Y.ContentString));
 
-/** Writes into the text what the person did. Returns whether more went from the text than from the editor. */
-const written = ({ text, most }: Bound, transactions: readonly Transaction[]): boolean => {
-  const own = transactions.filter(isOwn);
-  return own.length > 0 && stepsWritten(text, [own, { origin: BINDING, most }]);
-};
-
-/** What the editor adds to a change that left a document, under other names: every name is as long. */
-const addedTo = (doc: Node): Transform => {
-  const edit = new Transform(doc);
-  complete(edit, Math.random);
-  return edit;
-};
-
-/** Whether a change of the person can be written, and says so when it cannot. What the editor adds to one is written with it. */
-const isWritable = ({ text, most, stopped }: Bound, transaction: Transaction): boolean => {
-  if (transaction.getMeta(COMPLETING) === true || isTyping(transaction)) return true;
-  const unit = tooLargeOf(text, [[transaction, addedTo(transaction.doc)], most]);
-  if (unit === undefined) return true;
-  stopped(unit);
-  return false;
+const watching = (view: { readonly state: EditorState; dispatch: (tr: Transaction) => void }, text: Y.Text): { destroy: () => void } => {
+  let held: CaretAnchor | null = null;
+  const [spans, again] = [spansOf(yjsOf(text)), againOf(yjsOf(text))];
+  const observe = (events: Y.YEvent<Y.AbstractType<unknown>>[], transaction: Y.Transaction): void => {
+    if (transaction.origin === BINDING) return;
+    if (spans.size > 0 && events.some(isOfMarkers)) {
+      held = null;
+      view.dispatch(shownAll(view.state, text));
+      return;
+    }
+    const shown = shownChange(view.state, [text, events, transaction.local, held]);
+    held = shown.held;
+    view.dispatch(shown.tr);
+  };
+  const observeMarks = (event: Y.YMapEvent<unknown>, transaction: Y.Transaction): void => {
+    if (transaction.origin !== BINDING && (event.target === spans || spans.size > 0)) view.dispatch(shownAll(view.state, text));
+  };
+  text.observeDeep(observe);
+  spans.observe(observeMarks);
+  again.observe(observeMarks);
+  return {
+    destroy: () => {
+      text.unobserveDeep(observe);
+      spans.unobserve(observeMarks);
+      again.unobserve(observeMarks);
+    },
+  };
 };
 
 /** Keeps an editor and a Yjs text the same: what the person does goes to the text, and what others do to the editor. */
@@ -188,31 +185,8 @@ export const binding = (bound: Bound, foreign: boolean): Plugin<boolean> =>
       },
     },
     filterTransaction: (transaction, state) => !isOwn(transaction) || (!isForeign(state) && isWritable(bound, transaction)),
-    appendTransaction: (...[transactions, , state]) => (written(bound, transactions) ? shownAll(state, bound.text) : null),
-    view: (view) => {
-      let held: CaretAnchor | null = null;
-      const observe = (events: Y.YEvent<Y.AbstractType<unknown>>[], transaction: Y.Transaction): void => {
-        if (transaction.origin === BINDING) return;
-        const shown = shownChange(view.state, [bound.text, events, transaction.local, held]);
-        held = shown.held;
-        view.dispatch(shown.tr);
-      };
-      const { text } = bound;
-      const [spans, again] = [spansOf(yjsOf(text)), againOf(yjsOf(text))];
-      const observeMarks = (event: Y.YMapEvent<unknown>, transaction: Y.Transaction): void => {
-        if (transaction.origin !== BINDING && (event.target === spans || spans.size > 0)) view.dispatch(shownAll(view.state, text));
-      };
-      text.observeDeep(observe);
-      spans.observe(observeMarks);
-      again.observe(observeMarks);
-      return {
-        destroy: () => {
-          text.unobserveDeep(observe);
-          spans.unobserve(observeMarks);
-          again.unobserve(observeMarks);
-        },
-      };
-    },
+    appendTransaction: (...[transactions, , state]) => (written(BINDING, { ...bound, transactions }) ? shownAll(state, bound.text) : null),
+    view: (view) => watching(view, bound.text),
   });
 
 /** Whether the text holds something that this editor does not know. */

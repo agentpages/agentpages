@@ -6,6 +6,7 @@ export type IconName =
   | "bullet"
   | "check"
   | "code"
+  | "comment"
   | "contents"
   | "divider"
   | "down"
@@ -33,6 +34,7 @@ export const ICONS: Readonly<Record<IconName, string>> = {
   bullet: "M8 5h9M8 10h9M8 15h9M3.5 5h.01M3.5 10h.01M3.5 15h.01",
   check: "M4 4h12v12H4zM7 10l2.3 2.3L13.5 7.5",
   code: "M7 6l-4 4 4 4M13 6l4 4-4 4",
+  comment: "M4 4h12v9H9l-4 3v-3H4z",
   contents: "M3 5h10M6 10h11M6 15h8",
   divider: "M3 10h14",
   down: "M10 4v12M5 11l5 5 5-5",

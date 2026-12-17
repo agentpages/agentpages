@@ -2,12 +2,12 @@ import { blocksIn, proseModel, schema, stepsWritten, TEXT } from "@agentpages/pr
 import type { DocOp } from "@agentpages/protocol";
 import { Transform } from "prosemirror-transform";
 import { describe, expect, test } from "vitest";
+import { writeEdit } from "./support/body.ts";
 import { seeded } from "./support/doc-company.ts";
 import { once } from "./support/once.ts";
 import { seedsOf } from "./support/play.ts";
 import { bullet, cell, END, partsPut, rowPart, TABLE } from "./support/table-parts.ts";
-import { matching } from "./support/prose.ts";
-import { byEditor, clientIn, docFrom, doneBy, editedIn, editing, kept, type Kept, mergedInto, readText, save, worked, writtenAs } from "./support/prose-live.ts";
+import { byEditor, clientIn, docFrom, doneBy, editedIn, editing, kept, type Kept, mergedInto, readText, save, worked, writtenAs, merging } from "./support/prose-live.ts";
 
 type Random = () => number;
 
@@ -71,7 +71,7 @@ const run = (seed: number): { lost: string[]; doubled: string[]; text: string } 
   const people = ["p", "q"].map((name) => ({ name, copy: fork(store, `${name}-${String(seed)}`) }));
   const sent = people.map((person, at) => editsOf(random, person).map((update) => byEditor(update, [clientIn(person.copy, store), at + 1])));
   const [first = new Set<string>(), second = new Set<string>()] = people.map(({ copy }) => new Set(wordsIn(readText(copy))));
-  for (const update of sent.flat()) save(store, worked(proseModel.merge(store, update)));
+  for (const update of sent.flat()) save(store, worked(merging(store, update)));
   const text = readText(store);
   const words = wordsIn(text);
   const stay = [...new Set([...first, ...second])].filter((word) => /^[pq]/u.test(word) || (first.has(word) && second.has(word)));
@@ -108,7 +108,7 @@ const editedBy = (store: Kept, { client, op }: { client: number; op: DocOp }): U
 const both = (first: DocOp, second: DocOp): string => {
   const store = writtenAs(START);
   const sent = [first, second].flatMap((op, at) => editedBy(store, { client: at + 1, op }));
-  for (const update of sent) save(store, worked(proseModel.merge(store, update)));
+  for (const update of sent) save(store, worked(merging(store, update)));
   return readText(store).split("\n").slice(2).join("\n");
 };
 
@@ -141,7 +141,7 @@ describe("what the Store makes of tables that two people changed", () => {
     expect(both({ op: "delete", target: { blocks: [id], row: 1 }, force: true }, { op: "delete", target: { blocks: [id], row: 2 }, force: true })).toContain("| c1 |");
     const two = writtenAs("| a |\n|---|\n| b |");
     const sent = [1, 2].flatMap((row) => editedBy(two, { client: row, op: { op: "delete", target: { blocks: [idOf(two)], row }, force: true } }));
-    for (const update of sent) save(two, worked(proseModel.merge(two, update)));
+    for (const update of sent) save(two, worked(merging(two, update)));
     expect(readText(two)).not.toContain("|");
   });
 
@@ -150,9 +150,9 @@ describe("what the Store makes of tables that two people changed", () => {
     const id = idOf(store);
     const columns = editedBy(store, { client: 1, op: { op: "insert", at: { blocks: [id], col: 60 }, side: "after", content: { markdown: line(60, "n") } } });
     const rows = editedBy(store, { client: 2, op: { op: "insert", at: { blocks: [id], row: 1 }, side: "after", content: { markdown: Array.from({ length: 99 }, () => "| r |").join("\n") } } });
-    for (const update of columns) save(store, worked(proseModel.merge(store, update)));
+    for (const update of columns) save(store, worked(merging(store, update)));
 
-    expect(rows.map((update) => proseModel.merge(store, update))).toStrictEqual([{ ok: false, refusal: { error: "InvalidParams", message: matching(/more than 10000 cells/u) } }]);
+    expect(rows.map((update) => merging(store, update))).toStrictEqual([{ ok: false, refusal: { error: "InvalidParams", message: expect.stringMatching(/more than 10000 cells/u) as unknown } }]);
   });
 });
 
@@ -188,6 +188,21 @@ describe("markers of tables, which editors write in any order", () => {
   test("[PROSE-25] two cells of one column in a row are one, and one whose column is empty gets a column", () => {
     expect(withMarkers(TABLE, rowPart("r1"), cell("c1"), bullet("b1"), cell("c1"), bullet("b2"), cell(""), END)).toBe("before\n| - <br>-  |  |\n|---|---|");
   });
+});
+
+test("[PROSE-19] words that two people move to another cell at once, in before they go, stand once", () => {
+  const document = writtenAs("| a | one |\n|---|---|\n| b | c |");
+  const moved = (): Uint8Array => doneBy(document, (text) => {
+    const edit = new Transform(schema.node("doc", null, blocksIn(text)));
+    const cells = edit.doc.child(0).child(0);
+    const words = cells.child(1).child(0);
+    const end = 1 + cells.child(0).nodeSize;
+    const at = end + 2 + words.nodeSize;
+    writeEdit(text, edit.insert(end, words).replaceWith(at, at + words.nodeSize, schema.node("textblock")));
+  });
+  for (const update of [moved(), moved()]) mergedInto(document, update);
+
+  expect(readText(document).match(/one/gu)).toStrictEqual(["one"]);
 });
 
 /** The updates that an editor whose Store takes few bytes makes of a change to a document. */

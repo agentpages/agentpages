@@ -1,0 +1,217 @@
+import { writeEdit } from "./support/body.ts";
+import { AGAIN, decided, decisionWritten, proseModel, schema, spansOf, suggestionsIn, TEXT } from "@agentpages/prose";
+import { Schema } from "prosemirror-model";
+import { expect, test, vi } from "vitest";
+import * as Y from "yjs";
+import { isObject } from "./support/json.ts";
+import { blocksOf, docFrom, doneBy, type Kept, linesOf, mergedAs, personAt, refusalOf, writtenAs } from "./support/prose-live.ts";
+import { ANN, BEN, docOf, type Edit, suggesting } from "./support/suggested.ts";
+
+/** A document in which Ann proposes the word "ab", and the id of its first letter. */
+const suggestedIn = (): { document: Kept; first: string } => {
+  const document = writtenAs("one two");
+  mergedAs(document, { update: suggesting(document, ["sugg1", ANN, (edit) => edit.insert(6, schema.text("ab"))]), by: ANN });
+  const entry = [...spansOf(docFrom(proseModel.state(document))).values()].find(isObject);
+  return { document, first: String(entry?.runs).split(".").slice(0, 2).join(".") };
+};
+
+/** What an editor sends that takes a decision back, writes letters at the start and says which they are copies of. */
+const copying = (document: Kept, [letters, first]: [string, string]): Uint8Array =>
+  doneBy(document, (text, yjs) => {
+    const next = Y.getState(yjs.store, yjs.clientID);
+    text.insert(0, letters);
+    for (const [key, entry] of spansOf(yjs)) if (isObject(entry) && entry.over === "gone") spansOf(yjs).delete(key);
+    yjs.getMap(AGAIN).set(`${String(yjs.clientID)}.${String(next)}`, `${String(letters.length)}.${first}`);
+  });
+
+/** A document as a Store has it that keeps no update of it. */
+const compacted = (document: Kept): Kept => ({ ...document, parts: [proseModel.state(document)] });
+
+const withBlock: Edit = (edit) => edit.insert(9, schema.node("textblock", { id: "block" }, schema.text("ab")));
+
+/** Leaves the document as a Store has it after a checkpoint. */
+const checkpointed = (document: Kept): void => { document.parts = [proseModel.state(document)]; };
+
+const deciding = (text: Y.Text, accept: boolean): void => {
+  const edit = docOf(text);
+  decided(edit, { suggestion: "sugg1", accept });
+  decisionWritten(text, [[edit], {}]);
+};
+
+const rejecting = (text: Y.Text): void => { deciding(text, false); };
+
+/** That document, after Ben rejected the word and the Store made a checkpoint. */
+const rejectedBefore = (): ReturnType<typeof suggestedIn> => {
+  const { document, first } = suggestedIn();
+  mergedAs(document, { update: doneBy(document, rejecting), by: BEN });
+  checkpointed(document);
+  return { document, first };
+};
+
+const NOT_COPIES = { error: "InvalidParams", message: expect.stringContaining("others than they read") as unknown };
+
+test.each<[string, (document: Kept) => void]>([
+  ["stand", () => {}],
+  ["are gone, while the Store has what was written", (document) => { mergedAs(document, { update: doneBy(document, rejecting), by: BEN }); }],
+])("[PROSE-26] [PROSE-36] letters that someone else says are copies of proposed ones, and read otherwise, are refused when those %s", (_, before) => {
+  const { document, first } = suggestedIn();
+  before(document);
+
+  expect(refusalOf(proseModel.merge(document, { update: copying(document, ["ZZ", first]), by: BEN }))).toStrictEqual(NOT_COPIES);
+});
+
+test("[PROSE-36] words that are said to be copies of proposed ones which nobody can compare are proposed by who wrote them", () => {
+  const { document, first } = rejectedBefore();
+  mergedAs(document, { update: copying(document, ["ZZ", first]), by: BEN });
+
+  expect(linesOf(document)).toStrictEqual([expect.stringMatching(/^<ins s="(?!sugg1)\w{5}" by="Ben">ZZ<\/ins>one two$/u)]);
+});
+
+test.each<[string, { held: string[]; accept: boolean; change: Edit }]>([
+  ["words that a person rejected", { held: ['one <ins s="own" by="Ben">ab</ins>two'], accept: false, change: (edit) => edit.insert(5, schema.text("ab")) }],
+  ["words in place of others that a person rejected", { held: ['on<del s="sugg1" by="Ann">e</del><ins s="own" by="Ben">ab</ins> two'], accept: false, change: (edit) => edit.delete(3, 4).insert(3, schema.text("ab")) }],
+  ["words that a person let go", { held: ['<del s="own" by="Ben">one</del> two'], accept: true, change: (edit) => edit.delete(1, 4) }],
+  ["blocks that a person rejected", { held: ["one two", '<ins s="own" by="Ben">ab</ins>'], accept: false, change: withBlock }],
+])("[PROSE-36] [PROSE-38] %s before a checkpoint are proposed in their name when they undo that", (_, { held, accept, change }) => {
+  const document = writtenAs("one two");
+  mergedAs(document, { update: suggesting(document, ["sugg1", ANN, change]), by: ANN });
+  const ben = personAt(document, BEN);
+  deciding(ben.text, accept);
+  ben.save();
+  const left = linesOf(document);
+  checkpointed(document);
+  ben.history.undo();
+  ben.save();
+  const undone = linesOf(document).map((line) => line.replaceAll(/s="(?!sugg1)\w{5}"/gu, 's="own"'));
+  ben.history.redo();
+  ben.save();
+
+  expect([undone, linesOf(document)]).toStrictEqual([held, left]);
+});
+
+test("[PROSE-36] a block that a person rejected before a checkpoint is theirs as a whole when they undo that", () => {
+  const document = writtenAs("one two");
+  mergedAs(document, { update: suggesting(document, ["sugg1", ANN, withBlock]), by: ANN });
+  const ben = personAt(document, BEN);
+  rejecting(ben.text);
+  ben.save();
+  checkpointed(document);
+  ben.history.undo();
+  ben.save();
+  const all = suggestionsIn(docOf(docFrom(proseModel.state(document)).getText(TEXT)).doc);
+
+  expect([...all.values()]).toStrictEqual([{ ...BEN, s: expect.not.stringMatching("sugg1") as unknown }]);
+});
+
+test("[PROSE-36] words that come back in several updates are one suggestion", () => {
+  const { document, first } = rejectedBefore();
+  const [client, clock] = first.split(".").map(Number);
+  const second = `${String(client)}.${String(Number(clock) + 1)}`;
+  mergedAs(document, { update: copying(document, ["b", second]), by: BEN });
+  mergedAs(document, { update: copying(document, ["a", first]), by: BEN });
+
+  expect(linesOf(document)).toStrictEqual([expect.stringMatching(/^<ins s="\w{5}" by="Ben">ab<\/ins>one two$/u)]);
+});
+
+test.each<[string, { proposal: string; change: Edit }]>([
+  ["words", { proposal: 'one <ins s="sugg1" by="Ann">ab</ins>two', change: (edit) => edit.insert(5, schema.text("ab")) }],
+  ["words in place of others", { proposal: 'on<del s="sugg1" by="Ann">e</del><ins s="sugg1" by="Ann">ab</ins> two', change: (edit) => edit.delete(3, 4).insert(3, schema.text("ab")) }],
+])("[PROSE-36] [PROSE-38] a person who undoes that they rejected %s brings them back in the name of their author", (_, { proposal, change }) => {
+  const document = writtenAs("one two");
+  mergedAs(document, { update: suggesting(document, ["sugg1", ANN, change]), by: ANN });
+  const ben = personAt(document);
+  rejecting(ben.text);
+  ben.save();
+  const rejected = linesOf(document);
+  ben.history.undo();
+  ben.save();
+
+  expect([rejected, linesOf(document)]).toStrictEqual([["one two"], [proposal]]);
+});
+
+test("[PROSE-36] proposed words that someone else writes again twice before they save stay proposed", () => {
+  const { document, first } = suggestedIn();
+  const twice = doneBy(document, (text, yjs) => {
+    const [client, next] = [String(yjs.clientID), Y.getState(yjs.store, yjs.clientID)];
+    const again = yjs.getMap(AGAIN);
+    text.delete(5, 2);
+    text.insert(0, "ab");
+    again.set(`${client}.${String(next)}`, `2.${first}`);
+    text.delete(0, 2);
+    text.insert(0, "ab");
+    again.set(`${client}.${String(next + 3)}`, `2.${client}.${String(next)}`);
+  });
+  mergedAs(document, { update: twice, by: BEN });
+
+  expect(linesOf(document)).toStrictEqual(['<ins s="sugg1" by="Ann">ab</ins>one two']);
+});
+
+test("[PROSE-36] words that their author moved while someone else did are still also where the first ones are gone", () => {
+  const { document, first } = suggestedIn();
+  const [others, own] = [copying(document, ["ab", first]), copying(document, ["ab", first])];
+  const store = compacted(document);
+  mergedAs(store, { update: own, by: ANN });
+  const later = compacted(store);
+  mergedAs(later, { update: others, by: BEN });
+
+  expect(linesOf(later)).toStrictEqual(['<ins s="sugg1" by="Ann">ab</ins>one two']);
+});
+
+/** Takes back all that was suggested, as its author's editor does. */
+const withdrawn = (document: Kept): Uint8Array =>
+  doneBy(document, (_, yjs) => {
+    const spans = spansOf(yjs);
+    spans.forEach((_entry, key) => { spans.delete(key); });
+  });
+
+test.each<[string, Edit]>([
+  ["remove", (edit) => edit.delete(0, 9)],
+  ["add", (edit) => edit.insert(0, schema.node("textblock", null, schema.text("new")))],
+])("[PROSE-36] a person who splits a block while its author undoes the proposal to %s it is not refused", (_, change) => {
+  const document = writtenAs("one two\n\nthree");
+  mergedAs(document, { update: suggesting(document, ["sugg1", ANN, change]), by: ANN });
+  const split = doneBy(document, (text) => { writeEdit(text, docOf(text).split(2)); });
+  mergedAs(document, { update: withdrawn(document), by: ANN });
+
+  expect(refusalOf(proseModel.merge(document, { update: split, by: BEN }))).toBe("done");
+  expect(blocksOf(document).join("\n")).not.toContain("sugg1");
+  expect(linesOf(document).join("\n")).not.toContain("sugg1");
+});
+
+/** How many spans are read while a suggested letter is merged into a document in which so many suggestions were made before. */
+const spansReadAfter = (suggestions: number): number => {
+  const document = writtenAs("one two");
+  for (let at = 0; at < suggestions; at += 1) mergedAs(document, { update: suggesting(document, [`s${String(at).padStart(4, "0")}`, ANN, (edit) => edit.insert(2, schema.text("x"))]), by: ANN });
+  const update = suggesting(document, ["benbn", BEN, (edit) => edit.insert(1, schema.text("y"))]);
+  const read = vi.spyOn(Schema.prototype, "mark");
+  mergedAs(document, { update, by: BEN });
+  const { length } = read.mock.calls;
+  read.mockRestore();
+  return length;
+};
+
+test("[LIVE-3] a suggested letter costs as much after 100 suggestions as after 10", () => {
+  expect(spansReadAfter(100)).toBe(spansReadAfter(10));
+});
+
+test("[PROSE-36] a person whose name changed goes on with what they suggested, and splits it", () => {
+  const document = writtenAs("one two");
+  const renamed = { ...ANN, name: "Anna" };
+  mergedAs(document, { update: suggesting(document, ["sugg1", ANN, (edit) => edit.insert(6, schema.text("ab")).setNodeAttribute(0, "kind", "heading")]), by: ANN });
+  mergedAs(document, { update: doneBy(document, (text) => { writeEdit(text, docOf(text).split(5)); }), by: renamed });
+  mergedAs(document, { update: suggesting(document, ["sugg1", renamed, (edit) => edit.insert(2, schema.text("xy"))]), by: renamed });
+
+  expect(linesOf(document)).toStrictEqual(['o<ins s="sugg1" by="Anna">xy</ins>ne', 't<ins s="sugg1" by="Ann">ab</ins>wo']);
+  expect(blocksOf(document)).toStrictEqual([expect.stringContaining("set=sugg1"), expect.stringContaining("set=sugg1")]);
+});
+
+test.each<[string, Edit]>([
+  ["become", (edit) => edit.setNodeAttribute(0, "kind", "heading")],
+  ["be removed", (edit) => edit.delete(0, 9)],
+])("[PROSE-36] both halves of a block that someone else splits would %s, as its author proposed", (_, change) => {
+  const document = writtenAs("one two");
+  mergedAs(document, { update: suggesting(document, ["sugg1", ANN, change]), by: ANN });
+  mergedAs(document, { update: doneBy(document, (text) => { writeEdit(text, docOf(text).split(5)); }), by: BEN });
+
+  expect(blocksOf(document)).toStrictEqual([expect.stringContaining("=sugg1"), expect.stringContaining("=sugg1")]);
+});

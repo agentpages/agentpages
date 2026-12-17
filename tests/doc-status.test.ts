@@ -10,7 +10,7 @@ test("[REL-15] [REL-21] a document that was not read yet is not current, and has
   const seen: unknown[] = [];
   session.watch((...told) => { seen.push(told); });
 
-  expect(seen).toStrictEqual([[null, { saved: true, current: false, readOnly: false }]]);
+  expect(seen).toStrictEqual([[null, { saved: true, current: false, readOnly: false, notices: [] }]]);
 });
 
 test("[REL-21] a session that is closed watches its saves no more", () => {

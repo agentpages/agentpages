@@ -3,6 +3,7 @@ import { createLive } from "../live.js";
 import { type Make, makeButton } from "../make.js";
 import type { Part } from "../part.js";
 import { createDraft } from "./draft.js";
+import { wordsShown } from "./thread.js";
 import { createThreads } from "./threads.js";
 
 export interface Commenting {
@@ -16,6 +17,10 @@ export const createPanel = (make: Make, { shell, close }: Commenting): Part<Scre
   const problem = createLive(make, "alert");
   const threads = createThreads(make, shell);
   const start = createDraft(make, { shell, target: null, label: "Add a comment", action: "Comment" });
+  const on = make("blockquote", {});
+  const drop = makeButton(make, ["On the whole page", () => { shell.compose(); }]);
+  const chosen = make("div", { attributes: { class: "chosen" }, children: [on, drop] });
+  start.element.prepend(chosen);
   const anonymous = make("p", { children: ["Sign in to comment."] });
   const title = make("div", { children: [make("h2", { children: ["Comments"] }), makeButton(make, ["Close", close])] });
   const element = make("aside", {
@@ -23,9 +28,15 @@ export const createPanel = (make: Make, { shell, close }: Commenting): Part<Scre
     children: [title, threads.element, problem.element, start.element, anonymous],
   });
   const showPage = ({ comments, signedIn }: PageScreen): void => {
-    threads.show(comments.threads.map((thread) => ({ ...thread, signedIn })));
+    threads.show(comments.threads.map((thread) => ({ ...thread, signedIn, selected: thread.thread.id === comments.selected })));
     problem.show(comments.problem);
     start.show(comments.start);
+    const { quote } = comments.start;
+    const before = on.textContent;
+    chosen.hidden = quote === undefined;
+    on.textContent = quote === undefined ? "" : wordsShown(quote);
+    const isNew = quote !== undefined && on.textContent !== before;
+    if (isNew) start.element.querySelector("textarea")?.focus();
     start.element.hidden = !signedIn;
     anonymous.hidden = signedIn;
   };

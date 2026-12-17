@@ -1,17 +1,28 @@
 import { DOC_ALIGNS, DOC_COLORS, DOC_FONTS, DOC_KINDS, DOC_WIDTHS, type DocKind, ID_PATTERN } from "@agentpages/protocol";
-import { type AttributeSpec, type NodeSpec, Schema } from "prosemirror-model";
+import { type Attrs, type AttributeSpec, type MarkSpec, type NodeSpec, Schema } from "prosemirror-model";
 
 export type BlockName = "textblock" | "divider" | "contents" | "pending" | "picture" | "embed" | "table" | "end";
 
 /** What a table is made of. */
 export type TablePart = "row" | "cell";
 
-export type MarkName = "link" | "underline" | "highlight" | "color" | "bold" | "italic" | "strike" | "code";
+/** The spans that are marks of letters. */
+export type SpanMark = "link" | "comment" | "ins" | "del";
 
-/** The marks that stay with their letters whatever others write. The rest are attributes of letters in a Yjs text. */
-export const SPAN_NAMES = ["link"] as const;
+export type MarkName = SpanMark | "underline" | "highlight" | "color" | "bold" | "italic" | "strike" | "code";
 
-export type SpanName = (typeof SPAN_NAMES)[number];
+/**
+ * What stays with its letters whatever others write, where the other marks are attributes of letters in a Yjs text. A
+ * marker has spans too, for its block: `set` proposes other attributes for that, and `move` another place, after the
+ * sibling it names, or first.
+ */
+export type SpanName = SpanMark | "set" | "move";
+
+/** A span that something has: its kind and fields. */
+export interface Cover {
+  kind: SpanName;
+  fields: Attrs;
+}
 
 /** What a chip is: a day, a person, a choice of a list, or a tab. */
 export const CHIPS = ["date", "mention", "pick", "tab"] as const;
@@ -64,15 +75,55 @@ const upTo =
   (value: unknown): boolean =>
     Number.isInteger(value) && Number(value) >= 0 && Number(value) <= most;
 
+/** The attributes by which blocks, rows and cells are found and what is said of them, which are no part of what they are. */
+export const NAMES: ReadonlySet<string> = new Set(["id", "column", "spans"]);
+
 /** A whole number of at most six digits. */
 const isCount = upTo(999_999);
 
 const ID: AttributeSpec = { default: null, validate: "string|null" };
 
+export const isRecord = (value: unknown): value is Attrs => typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** The suggestion something is part of, who makes it, and what they are called. */
+const SUGGESTION: Record<string, AttributeSpec> = {
+  s: valid((value) => typeof value === "string" && /^[a-z0-9]{5}$/u.test(value)),
+  by: { validate: "string" },
+  name: { default: null, validate: "string|null" },
+};
+
+/** Marks that others of their kind do not end, and that letters typed at their edges do not get. */
+const beside = (attrs: Record<string, AttributeSpec>): MarkSpec => ({ attrs, inclusive: false, excludes: "" });
+
+const SPAN_MARKS: Record<SpanMark, MarkSpec> = {
+  link: { attrs: { href: valid((value) => LINK_PATTERN.test(String(value))) }, inclusive: false },
+  comment: beside({ thread: { validate: "string" } }),
+  ins: beside(SUGGESTION),
+  del: beside(SUGGESTION),
+};
+
+/** Whether something is attributes that a kind of block has, and no name of one. */
+const areAttrs = (value: unknown): boolean => {
+  if (!isRecord(value)) return false;
+  const type = Object.values(schema.nodes).find(({ spec: { attrs = {} } }) => Object.keys(value).every((name) => !NAMES.has(name) && Object.hasOwn(attrs, name)));
+  type?.create(type.name === "picture" ? { file: "any", ...value } : value).check();
+  return type !== undefined;
+};
+
+/** What each kind of span says, as marks so that their fields are checked as those are. */
+export const spans: Schema<"doc" | "text", SpanName> = new Schema({
+  nodes: { doc: {}, text: {} },
+  marks: { ...SPAN_MARKS, set: { attrs: { ...SUGGESTION, to: valid(areAttrs) } }, move: { attrs: { ...SUGGESTION, after: { validate: "string" } } } },
+});
+
+/** The spans of the marker of a block, a row, a cell or a table. */
+const SPANS: AttributeSpec = { default: null, ...valid((value) => value === null || Array.isArray(value)) };
+
 const atom = (attrs: Record<string, AttributeSpec>): NodeSpec => ({ group: "inline", inline: true, atom: true, attrs, leafText: () => ATOM_LETTER });
 
 const PLACE: Record<string, AttributeSpec> = {
   id: ID,
+  spans: SPANS,
   depth: { default: 0, ...valid(upTo(MAX_DEPTH)) },
 };
 
@@ -105,6 +156,7 @@ const PICTURE: Record<string, AttributeSpec> = {
 
 const CELL: Record<string, AttributeSpec> = {
   column: ID,
+  spans: SPANS,
   colspan: { default: 1, ...valid(isSpan) },
   rowspan: { default: 1, ...valid(isSpan) },
   align: oneOf([null, "center", "right"]),
@@ -142,7 +194,7 @@ export const schema: DocSchema = new Schema({
     picture: { group: "block", attrs: { ...PLACE, ...PICTURE } },
     embed: { group: "block", attrs: { ...PLACE, url: valid((value) => typeof value === "string" && PAGE_LINK.test(value)) } },
     table: { group: "block", content: "row*", attrs: { ...PLACE, header: oneOf([true, false]) } },
-    row: { content: "cell*", attrs: { id: ID } },
+    row: { content: "cell*", attrs: { id: ID, spans: SPANS } },
     cell: { content: "textblock*", attrs: CELL },
     end: { group: "block" },
     text: { group: "inline" },
@@ -153,7 +205,7 @@ export const schema: DocSchema = new Schema({
     tab: atom({ tab: { validate: "string" } }),
   },
   marks: {
-    link: { attrs: { href: valid((value) => LINK_PATTERN.test(String(value))) }, inclusive: false },
+    ...SPAN_MARKS,
     underline: {},
     highlight: COLORED,
     color: COLORED,

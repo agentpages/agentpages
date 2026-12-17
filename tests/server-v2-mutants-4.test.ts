@@ -28,6 +28,7 @@ test("[PROSE-15] editing another block ignores unchanged broken visuals and unch
     ops: [{ op: "insert", at: { root: true }, side: "end", content: { text: "added" } }],
     random: () => 0.5,
     names: { tabs: [], enums: [], people: [], me: "u1" },
+    by: { id: "agent" },
   });
   expect(result).toMatchObject({ files: [] });
 });

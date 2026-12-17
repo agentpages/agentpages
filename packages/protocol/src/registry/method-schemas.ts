@@ -1,4 +1,5 @@
 import type { ExchangeSchemas, Schema } from "../common/validate.js";
+import { NOTICE_SCHEMAS } from "../comments/notice-schemas.js";
 import { CONVERT_METHOD_SCHEMAS, DOWNLOAD_METHOD_SCHEMAS } from "../convert/schemas.js";
 import { FILES_METHOD_SCHEMAS } from "../files/schemas.js";
 import { FrameMessageSchema, FRAMES_METHOD_SCHEMAS } from "../frames/schemas.js";
@@ -24,6 +25,7 @@ export const NOTIFICATION_SCHEMAS: {
   "agentpages/state/committed": { params: CommittedSchema },
   "agentpages/frames/send": { params: FrameMessageSchema },
   "agentpages/frames/receive": { params: FrameMessageSchema },
+  ...NOTICE_SCHEMAS,
   "agentpages/presence/set": { params: PresenceSetSchema },
   "agentpages/presence/others": { params: PresenceOthersSchema },
 };

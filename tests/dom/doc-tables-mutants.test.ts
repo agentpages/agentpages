@@ -1,7 +1,8 @@
 import { TextSelection } from "prosemirror-state";
 import { expect, test } from "vitest";
 import { editing, paste, press, type } from "../support/doc-editor.ts";
-import { caretAfter, click, editingTable, posOf, readBack } from "../support/doc-tables.ts";
+import { caretAfter, click, posOf } from "../support/doc-caret.ts";
+import { editingTable, readBack } from "../support/doc-tables.ts";
 
 const pastedHeader = (html: string): unknown => {
   const editor = editing(["|"]);

@@ -1,17 +1,15 @@
 import { chance, type KindRule, liveThings, opsFrom, type Thing, treeOf } from "@agentpages/things";
 import { expect, test } from "vitest";
 import * as Y from "yjs";
-import { agentDoes, entriesOf, invalid, merging, opened, personPuts, readingOf, saying, thing, updateOf } from "./support/things-live.ts";
-import { MAX_UPDATE_BYTES, refusalOf, worked } from "./support/prose-live.ts";
-
-const withEdit = (edit: unknown): { edit: unknown; maxUpdateBytes: number } => ({ edit, maxUpdateBytes: MAX_UPDATE_BYTES });
+import { agentDoes, entriesOf, invalid, merging, opened, personPuts, readingOf, saying, thing, updateOf, withEdit } from "./support/things-live.ts";
+import { refusalOf, worked } from "./support/prose-live.ts";
 import { grouped, shape, sheetWith, SHEETS } from "./support/sheets.ts";
 
 const LONGEST = "z".repeat(1024);
 
 test("[THING-2] an order is at most 1,024 characters", () => {
   const sheet = grouped();
-  const write = (order: string): unknown => refusalOf(SHEETS.model.merge(sheet, personPuts(sheet, { "a/place": { order } })));
+  const write = (order: string): unknown => refusalOf(SHEETS.model.merge(sheet, { update: personPuts(sheet, { "a/place": { order } }), by: { id: "agent" } }));
 
   expect([write(LONGEST), write(`${LONGEST}z`)]).toStrictEqual(["done", invalid("attribute_value", expect.stringContaining("at most 1024 letters and digits"))]);
 });

@@ -65,7 +65,7 @@ test("[PROSE-12] [LIVE-18] admit accepts a non-overlapping adjacent again entry 
     const source = idAt(text, 1);
     againOf(writer).set(`${String(copy.client)}.${String(copy.clock)}`, `1.${String(source.client)}.${String(source.clock)}`);
   });
-  const verdict = proseModel.merge(document, Y.encodeStateAsUpdate(writer, before));
+  const verdict = proseModel.merge(document, { update: Y.encodeStateAsUpdate(writer, before), by: { id: "user" } });
 
   expect(verdict.ok).toBe(true);
 });

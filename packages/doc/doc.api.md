@@ -11,6 +11,7 @@ import { Files } from '@agentpages/client';
 import { Frames } from '@agentpages/client';
 import { Identity } from '@agentpages/client';
 import { State } from '@agentpages/client';
+import { Threads } from '@agentpages/client';
 import { Timers } from '@agentpages/protocol';
 import { TypesPublishParams } from '@agentpages/protocol';
 import { ViewerAccess } from '@agentpages/protocol';
@@ -46,6 +47,7 @@ export interface DocSession {
 // @public
 export interface DocStatus {
     current: boolean;
+    notices: readonly string[];
     readOnly: boolean;
     saved: boolean;
 }
@@ -59,12 +61,11 @@ export interface DocTypeOptions {
 }
 
 // Warning: (ae-forgotten-export) The symbol "Behavior" needs to be exported by the entry point index.d.ts
+// Warning: (ae-forgotten-export) The symbol "ReviewSources" needs to be exported by the entry point index.d.ts
 //
 // @public
-export interface EditorPorts extends DocPorts, Behavior {
+export interface EditorPorts extends DocPorts, Behavior, ReviewSources {
     first: string;
-    // (undocumented)
-    identity?: Identity;
 }
 
 // @public

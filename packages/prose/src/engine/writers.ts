@@ -10,14 +10,14 @@ const structsOf = (update: Uint8Array): Struct[] => {
   }
 };
 
-/** The Yjs clients under which an update brings something that the document does not have. None for bytes that Yjs cannot read. */
-export const writersIn = (yjs: Y.Doc, update: Uint8Array): string[] => {
-  const fresh = structsOf(update).filter(({ id, length }) => id.clock + length > Y.getState(yjs.store, id.client));
-  return [...new Set(fresh.map(({ id }) => String(id.client)))];
-};
+/** The structs of an update that bring something that the document does not have. None for bytes that Yjs cannot read. */
+export const freshIn = (yjs: Y.Doc, update: Uint8Array): Struct[] => structsOf(update).filter(({ id, length }) => id.clock + length > Y.getState(yjs.store, id.client));
+
+/** The Yjs clients under which an update brings something that the document does not have. */
+export const writersIn = (yjs: Y.Doc, update: Uint8Array): string[] => [...new Set(freshIn(yjs, update).map(({ id }) => String(id.client)))];
 
 /** What Yjs leaves of either half of a pair that a letter was typed into. */
-const HALF = "�";
+export const HALF = "�";
 
 /** Whether the document holds something else where an update has letters. What was deleted is not known any more. */
 const isRewritten =
