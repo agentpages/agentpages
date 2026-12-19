@@ -6,7 +6,7 @@ import { covered, lettersOf, type Respanned, uncovered, without } from "./cover.
 import { startOf } from "./flat.js";
 import { rootsOf } from "./roots.js";
 import { spannedIn } from "./spans.js";
-import { hasSpan, type isThreadLaterThan, threadHomesIn, wantedIn } from "./wanted.js";
+import { type isThreadLaterThan, threadHomesIn, wantedIn } from "./wanted.js";
 import type { YjsWrite } from "./writing.js";
 
 const changesIn = (text: Y.Text, [at, blocks]: [number, readonly Node[]]): Respanned[] => {
@@ -50,7 +50,7 @@ interface Spanning {
  */
 export const spansWritten = function* (text: Y.Text, { was, now, keeps = () => false }: Spanning): Generator<YjsWrite> {
   const touched = touchedIn(was, now);
-  if (touched === null || !touched.blocks.some(hasSpan)) return;
+  if (touched === null) return;
   const [yjs, { at, blocks: [before, after] }] = [yjsOf(text), touched];
   const isRehomed = threadHomesIn(before) !== threadHomesIn(after);
   const changes = changesIn(text, isRehomed ? [0, now.children] : [at, after]);

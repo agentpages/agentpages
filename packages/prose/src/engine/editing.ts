@@ -3,7 +3,8 @@ import type { ProseRefusal } from "../model/refusal.js";
 import { changing, type Made, readIn } from "./cache.js";
 import { asked as changeOf } from "./changes.js";
 import { checked } from "./checked.js";
-import { randomIn, recorded, writing } from "./fold.js";
+import { canDecide } from "../model/decision.js";
+import { randomIn, recorded, textOf, writing } from "./fold.js";
 import { decisionTooLarge, tooLargeFor } from "./large.js";
 import { editWritten } from "./making.js";
 
@@ -20,10 +21,10 @@ export const editOf: LiveModel["edit"] = (document, { edit: asked, by, maxUpdate
     const { transform, says, answer, files } = result;
     const tooLarge = tooLargeFor(maxUpdateBytes, [was, transform.doc]);
     if (tooLarge !== undefined) return [null, refusedWith(tooLarge)];
+    if (says === "decision" && !canDecide(textOf(yjs), [[transform], maxUpdateBytes])) return [null, refusedWith(decisionTooLarge(maxUpdateBytes))];
     const done = recorded(yjs);
     writing(yjs, [document, () => { editWritten(yjs, { transform, says }); }]);
     const made = done();
-    if (says === "decision" && made !== null && made.update.length > maxUpdateBytes) return [undefined, refusedWith(decisionTooLarge(maxUpdateBytes))];
     return [made, { ok: true, value: { change: made, answer, files } }];
   });
 };
